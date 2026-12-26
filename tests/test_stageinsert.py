@@ -34,4 +34,4 @@ def test_a_scene_with_rain_is_built_wet_and_no_list_is_called():
     code = (S / "paper.js").read_text(encoding="utf-8")
     assert "K.rain(" not in code and "weather: P.shots.some(s => s.light === 'rain') ? 'wet' : 'dry'" in code
     cat = json.loads((S / "places.json").read_text(encoding="utf-8"))
-    assert {n for n, e in cat.items() if "rain" in e["lights"]} == {f.stem[6:] for f in S.glob("place_*.js") if "weather(o)" in f.read_text(encoding="utf-8")} == {"coffee", "kitchen", "square", "street"}
+    assert {n for n, e in cat.items() if "rain" in e["lights"]} == {f.stem[6:] for f in S.glob("place_*.js") if "weather(o)" in f.read_text(encoding="utf-8")} == {"coffee", "kitchen", "runway", "square", "street"}

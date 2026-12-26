@@ -1,0 +1,42 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p out; WI_NO_SKIPS=1 python -m pytest -q -p no:cacheprovider --durations=6 tests/test_livesim_hard_25dec.py -k \"middle and clips\" > out/tests.txt 2>&1"
+          - "mkdir -p out; python -m pytest -q -p no:cacheprovider -p no:xdist -o addopts=  tests/test_a3_clock.py tests/test_audit_15dec.py tests/test_c4_hooks.py tests/test_duet25_mends_t21t14.py tests/test_hit_22dec.py tests/test_lasting_voices_22dec.py tests/test_m6_picture_stop.py tests/test_m_t1b_scene_mend.py tests/test_ow16_drive.py tests/test_ownfilm_24dec.py tests/test_pr14_short_pictures.py tests/test_repair_hears_shorts.py tests/test_s1d_clips.py tests/test_s1f_free_mend.py tests/test_stage1_road.py tests/test_t3_george.py tests/test_v12_hdgate.py tests/test_v12_motion.py tests/test_v12_repairc_2.py tests/test_v12_money.py::test_whole_shorts_pay_exactly_the_seconds_their_plan_said > out/tests.txt 2>&1"
+          - "mkdir -p out; python -m pytest -q -p no:cacheprovider -p no:xdist -o addopts=  tests/test_af_L1.py tests/test_b1b_second_look.py tests/test_closed_24dec.py tests/test_duet25_mends_t6t8.py tests/test_job54_short_mends.py tests/test_layers_there_24dec.py tests/test_m_gates_guarded.py tests/test_mend2_11dec.py tests/test_ow2_remake.py tests/test_ownhand_24dec.py tests/test_qc_mend_15dec.py tests/test_review1_s.py tests/test_s1d_joins.py tests/test_short_fixes.py tests/test_stage1_trial.py tests/test_third_t9.py tests/test_v12_ladder.py tests/test_v12_owner.py tests/test_v12_short.py tests/test_v12_money.py::test_whole_shorts_pay_exactly_the_seconds_their_plan_said > out/tests.txt 2>&1"
+          - "mkdir -p out; python -m pytest -q -p no:cacheprovider -p no:xdist -o addopts=  tests/test_alone_25dec.py tests/test_batch2_join_22dec.py tests/test_company_short.py tests/test_first_pictures.py tests/test_job57_slate.py tests/test_learn_trial.py tests/test_m_keep_after_make.py tests/test_mend_11dec.py tests/test_ow30_quiet.py tests/test_partb_d_reorder.py tests/test_read69_24dec.py tests/test_roles_r.py tests/test_s1d_look.py tests/test_slate_22dec.py tests/test_stage1b.py tests/test_update2_h2.py tests/test_v12_learn_11.py tests/test_v12_pk3.py tests/test_watch_25dec.py tests/test_v12_money.py::test_whole_shorts_pay_exactly_the_seconds_their_plan_said > out/tests.txt 2>&1"
+          - "mkdir -p out; python -m pytest -q -p no:cacheprovider -p no:xdist -o addopts=  tests/test_ask_24dec.py tests/test_beat_22dec.py tests/test_cuts_22dec.py tests/test_hangs_22dec.py tests/test_joinb.py tests/test_m5_voice_roads.py tests/test_m_t10_free_first.py tests/test_onepr_d.py tests/test_ow4_hard.py tests/test_patch1_publish.py tests/test_rehearse_22dec.py tests/test_rulings_22dec.py tests/test_s1d_whole.py tests/test_slate_back_22dec.py tests/test_story_noask_24dec.py tests/test_v11_shorts.py tests/test_v12_look.py tests/test_v12_release.py tests/test_v12_money.py::test_whole_shorts_pay_exactly_the_seconds_their_plan_said > out/tests.txt 2>&1"
+          - "mkdir -p out; python -m pytest -q -p no:cacheprovider tests/test_job62_ownchange.py tests/test_halfprice_26dec.py > out/tests.txt 2>&1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2

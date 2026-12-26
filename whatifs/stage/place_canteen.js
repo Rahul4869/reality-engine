@@ -21,6 +21,7 @@ export function place(o = {}) {
   add(stain(0.7, 0.4, '#8a7a5a', 1.6, 0.006, 2.4, { rx: -Math.PI / 2 }));
   const Cl = new Kit({ line: 0.8, cast: false, flat: 1 }); Cl.box(W + 0.4, 0.1, D + 1, '#9fc8d0', 0, HH + 0.05, D / 2 + 0.5, { solid: false }); Cl.build(root); const Lt = new Kit({ glow: 1, line: 0, cast: false, nosolid: true }); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) Lt.box(1.4, 0.03, 0.3, '#f4f0e2', -3.4 + i * 3.4, HH - 0.02, 1.6 + j * 3); Lt.build(root);
   S.build(root);
+  K.inside = [-W / 2, W / 2, 0, HH, 0, D + 0.2];      // the inside box, from its own walls: side and back walls, floor, ceiling; the front is open
   K.spots = { counter_l: { x: -2.0, z: 1.95, yaw: 0, what: 'counter' }, counter_m: { x: 0.2, z: 2.0, yaw: 0, what: 'counter' }, counter_r: { x: 2.2, z: 1.95, yaw: -0.3, what: 'counter' },
     table_a: { x: -1.3, z: 6.0, yaw: Math.PI, what: 'long table' }, table_b: { x: 1.5, z: 6.1, yaw: Math.PI, what: 'long table' }, side: { x: -3.6, z: 4.8, yaw: -1.2, what: 'small table' } };
   K.views = { front: { p: [0.0, 1.85, 9.0], look: [0.0, 1.2, 0], fov: 50 }, left: { p: [-4.6, 1.8, 8.6], look: [1.6, 1.1, 1.4], fov: 48 }, right: { p: [4.6, 1.8, 8.6], look: [-1.6, 1.1, 1.4], fov: 48 } };
