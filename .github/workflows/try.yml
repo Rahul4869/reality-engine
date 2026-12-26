@@ -1,0 +1,42 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "WI_NO_SKIPS=1 python -m pytest tests/test_af_L2.py tests/test_film_switches_24dec.py tests/test_job4b_face.py tests/test_learn_trial.py tests/test_m_t10_free_first.py tests/test_ow24_cells.py tests/test_patch2_whole.py tests/test_rest_m2_outlier_line.py tests/test_s1e_first_films.py tests/test_standin_writer_25dec.py tests/test_thirty_days.py tests/test_update_watch.py tests/test_v12_council_1.py tests/test_v12_council_8.py tests/test_v12_drawn.py tests/test_v12_inside.py tests/test_v12_learn_14.py tests/test_v12_org.py tests/test_v12_repairb_3.py tests/test_v12_strategy.py tests/test_v12_u1fix_202.py tests/test_v12_v4c_7.py tests/test_v12_v5_7.py tests/test_v82.py tests/test_v91_core.py tests/test_v92_voice.py tests/test_v9_render.py -q -rf -p no:cacheprovider > out/full.txt 2>&1; rc=$?; grep -E '^FAILED|^ERROR| passed| failed' out/full.txt | cut -c1-250; exit $rc"
+          - "WI_NO_SKIPS=1 python -m pytest tests/test_b_years_24dec.py tests/test_fm4_public_log.py tests/test_job62_hitshape.py tests/test_long_l1.py tests/test_mend2_11dec.py tests/test_ow27_privacy.py tests/test_paused_learn_22dec.py tests/test_roles_b1.py tests/test_s1z_fit.py tests/test_steady2_24dec.py tests/test_thirty_days_part2.py tests/test_v10_future.py tests/test_v12_council_10.py tests/test_v12_council_9.py tests/test_v12_drawn_b.py tests/test_v12_ladder.py tests/test_v12_learn_5.py tests/test_v12_owner.py tests/test_v12_repairc_1.py tests/test_v12_u1c_fix.py tests/test_v12_v4c_12.py tests/test_v12_v4c_8.py tests/test_v12_v5_8.py tests/test_v85.py tests/test_v91_flaky_root.py tests/test_v92_writer.py tests/test_v9_show.py -q -rf -p no:cacheprovider > out/full.txt 2>&1; rc=$?; grep -E '^FAILED|^ERROR| passed| failed' out/full.txt | cut -c1-250; exit $rc"
+          - "WI_NO_SKIPS=1 python -m pytest tests/test_comicidea.py tests/test_ideas_15dec.py tests/test_job_imports.py tests/test_long_l2.py tests/test_money_screen.py tests/test_ow30_quiet.py tests/test_pr11_growth.py tests/test_roles_o.py tests/test_second_channel_key.py tests/test_tableread.py tests/test_thirty_days_part3.py tests/test_v10_growth.py tests/test_v12_council_2.py tests/test_v12_creative.py tests/test_v12_drawn_film.py tests/test_v12_launch.py tests/test_v12_learn_7.py tests/test_v12_palace.py tests/test_v12_rnd.py tests/test_v12_u1fix_175.py tests/test_v12_v4c_13.py tests/test_v12_v4c_9.py tests/test_v12_v5_m275.py tests/test_v86.py tests/test_v91_insights.py tests/test_v9_community.py tests/test_viewers_23dec.py -q -rf -p no:cacheprovider > out/full.txt 2>&1; rc=$?; grep -E '^FAILED|^ERROR| passed| failed' out/full.txt | cut -c1-250; exit $rc"
+          - "WI_NO_SKIPS=1 python -m pytest tests/test_docs_current.py tests/test_integration.py tests/test_join6_rewrite_slot.py tests/test_long_l3.py tests/test_newworld_26dec.py tests/test_partb_d_paid_again.py tests/test_red1_two_trials.py tests/test_roles_r.py tests/test_seed_s.py tests/test_tabs_24dec.py tests/test_tv_bad_day.py tests/test_v12_afb_bowner.py tests/test_v12_council_3.py tests/test_v12_cutdowns.py tests/test_v12_exec.py tests/test_v12_layman.py tests/test_v12_learn_b8b_rules.py tests/test_v12_pk.py tests/test_v12_seat.py tests/test_v12_u1fix_192.py tests/test_v12_v4c_2.py tests/test_v12_v5_2.py tests/test_v810.py tests/test_v87.py tests/test_v91_matrix.py tests/test_v9_cost.py tests/test_wa_price.py -q -rf -p no:cacheprovider > out/full.txt 2>&1; rc=$?; grep -E '^FAILED|^ERROR| passed| failed' out/full.txt | cut -c1-250; exit $rc"
+          - "WI_NO_SKIPS=1 python -m pytest tests/test_evenjan_23dec.py tests/test_job41_long_hook.py tests/test_joinb.py tests/test_long_l5.py tests/test_onepr_g.py tests/test_patch1_publish.py tests/test_refused_24dec.py tests/test_s1e_checks.py tests/test_stage1_outages.py tests/test_third_demo.py tests/test_update_scout.py tests/test_v12_b10.py tests/test_v12_council_5.py tests/test_v12_desk9_8.py tests/test_v12_formats.py tests/test_v12_learn_13.py tests/test_v12_opening_e2e.py tests/test_v12_repair_7.py tests/test_v12_short.py tests/test_v12_u1fix_201.py tests/test_v12_v4c_6.py tests/test_v12_v5_6.py tests/test_v811.py tests/test_v89.py tests/test_v92_titles_setup.py tests/test_v9_matrix.py tests/test_watch_25dec.py -q -rf -p no:cacheprovider > out/full.txt 2>&1; rc=$?; grep -E '^FAILED|^ERROR| passed| failed' out/full.txt | cut -c1-250; exit $rc"
+          - "mkdir -p fonts; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; WI_FAKE=1 WI_SMALL=1 WI_WORK=rh python -m whatifs.cli rehearsal > out/r.txt 2>&1; rc=$?; tail -30 out/r.txt | cut -c1-250; exit $rc"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
