@@ -23,7 +23,8 @@ def test_a_the_cell_is_stage_as_shipped():
 
 
 @pytest.mark.parametrize("base, calls_were, rows_were, keys", [(T.Writer, "99d56d136fdac4f1a11716bcc3a9ff91", "b187c327cf775a6fda97c26b83152191", 3), (T.Shooter, "e08a47756078db9830befd404f8bc93d", "97aecfb4caeb9da5a21472d781252435", 4)])
-def test_a_with_cutout_the_orders_and_the_rows_are_byte_for_byte_as_before(tmp_path, base, calls_were, rows_were, keys):
+def test_a_with_cutout_the_orders_and_the_rows_are_byte_for_byte_as_before(tmp_path, monkeypatch, base, calls_were, rows_were, keys):
+    cell(monkeypatch, "cutout")
     calls = []; got = CW.run(T.IDEA, "G1", ask=_keep_calls(base, calls), work=str(tmp_path), **QUIET)
     assert len(calls) == keys and h(calls) == calls_were and h(got["rows"]) == rows_were and sorted(got) == ["chapters", "left", "lines", "paper", "rows", "rupees", "soft"]
 

@@ -3,6 +3,10 @@ import copy
 import pytest
 from whatifs import comicwrite as CW
 
+
+@pytest.fixture(autouse=True)
+def bought_drawings(setting): setting("COMIC_DRAWER", "cutout")      # this file tests the road of the cut-out drawings; the stage is the drawer as shipped
+
 N = 150                    # lines of 12 words: 1,800 words, 643 s at 2.8 words a second
 
 
