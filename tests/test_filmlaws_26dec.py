@@ -1,4 +1,4 @@
-"""THE NINE LAWS OF A FILM'S PAPER (whatifs/filmlaws.py): each law breaks its own made-up paper and no other law; the writer is told each; the long film's writing gives one repair try. Made-up stories only."""
+"""THE TEN LAWS OF A FILM'S PAPER (whatifs/filmlaws.py): each law breaks its own made-up paper and no other law; the writer is told each; the long film's writing gives one repair try. Made-up stories only."""
 import copy, json
 import pytest
 from whatifs import comicwrite as CW, filmlaws as FL, storyshort as SS
@@ -95,6 +95,56 @@ CASES = [      # law, kind, spoil, words of the sentence
 ]
 
 
+def move_first_loss(ls): ls[4]["loss"] = ls[0].pop("loss")
+def hide_two_worries(ls):
+    ls[10]["loss"].update(what="his tea", size=1); ls[20]["loss"].update(what="his tea", size=1)
+def drop_two_outs(ls): ls[49].pop("loss"); ls[59].pop("loss")
+def huge_first_third(ls):
+    for i in (0, 9, 10, 19, 20, 29, 30, 39, 40, 49): ls[i]["loss"]["size"] = 8
+def early_biggest(ls): ls[20]["loss"]["size"] = 10
+def falling_climb(ls): ls[130]["loss"]["size"] = 8
+def no_paid_from(ls): ls[136]["loss"].pop("paid_from")
+def long_tail(ls): ls[149]["say"] += " and they wait here for the morning"
+
+T_CASES = [
+    ("the first loss starts at", move_first_loss),
+    ("without a new worry", hide_two_worries),
+    ("without an \"out\"", drop_two_outs),
+    ("mean loss size", huge_first_third),
+    ("biggest size 10", early_biggest),
+    ("size of the last danger falls", falling_climb),
+    ("paid_from", no_paid_from),
+    ("after the last out", long_tail),
+]
+
+
+@pytest.mark.parametrize("words, spoil", T_CASES, ids=[f"T{n}-{c[0].split()[0]}" for n, c in enumerate(T_CASES, 1)])
+def test_tension_each_fault_breaks_only_its_count(words, spoil):
+    ls = GOOD["long"](); spoil(ls)
+    got = FL.faults(FL.named(ls), "long")
+    assert broken("long", ls) == ["_tension"] and len(got) == 1 and words in got[0], got
+    assert got[0].startswith("line ") and ": " in got[0] and got[0].isascii()
+
+
+def test_no_loss_at_all_gets_one_fault():
+    ls = GOOD["long"]()
+    for l in ls: l.pop("loss", None)
+    got = FL.faults(FL.named(ls), "long")
+    assert len(got) == 1 and "no line says what can be lost" in got[0], got
+
+
+@pytest.mark.parametrize("bad", ["not an object", {"what": "his tea", "size": 0, "way": "up"}, {"what": "his tea", "size": 5, "way": "later"}, {"what": " ", "size": 5, "way": "up"}])
+def test_a_malformed_loss_names_its_line_and_is_left_out_of_the_counts(bad):
+    ls = GOOD["long"](); ls[149]["loss"] = bad
+    got = FL.faults(FL.named(ls), "long")
+    assert len(got) == 1 and got[0].startswith("line 149 (at ") and "loss" in got[0], got
+
+
+def test_a_short_is_untouched_by_tension():
+    ls = short(); ls[0]["loss"] = {"what": "", "size": 99, "way": "bad"}
+    assert FL.faults(FL.named(ls), "short") == []
+
+
 @pytest.mark.parametrize("law, kind, spoil, words", CASES, ids=[f"{c[0][1:]}-{c[1]}-{n}" for n, c in enumerate(CASES)])
 def test_each_law_breaks_its_own_paper_and_no_other(law, kind, spoil, words):
     ls = GOOD[kind](); spoil(ls)
@@ -127,14 +177,17 @@ def test_the_long_writers_instructions_hold_each_law():
                      4: (f"over {FL.PLACE_MOST_S:g} s",), 5: (f"at most {FL.SAD_MOST_S:g} s", '"sad"', '"climax"'),
                      6: (f"{FL.MOMENTS['long'][0]} to {FL.MOMENTS['long'][1]} big moments", f"{FL.OUT_S[0]:g} to {FL.OUT_S[1]:g} s", '"moment"', "out_from", "out_to", "hit_sound", "face_from", "face_to", "build"),
                      7: ("one hidden thing", '"find"', "two thirds"), 8: ("subscribe, comment or share", "after the story's end"),
-                     9: (f"more than {FL.POWERS_MOST}", f"within {FL.POWERS_S:g} s", f"at most {FL.POWERS_WORDS} spoken words", '"power"')}.items():
+                     9: (f"more than {FL.POWERS_MOST}", f"within {FL.POWERS_S:g} s", f"at most {FL.POWERS_WORDS} spoken words", '"power"'),
+                     10: ("TENSION", '"loss"', '"paid_from"', "60 s", "90 s", "85 to 96", "75 to 150", "at least 4 loss marks")}.items():
         for w in words: assert w in t[f"L{n}"], (n, w)
+    assert len(t["L10"]) <= 900 and "THE FILM'S TEN LAWS" in law
+    arc = law.split("THE ARC AND THE ENDS", 1)[1]; assert "32. TENSION." in arc
     for step in (CW.SPINE, CW.MEND, CW.WORDS_ASK, CW.WEAK_ASK, CW.BORED, CW.LAWS_ASK): assert all(l in CW._system(step) for l in t.values())
 
 
 def test_the_short_writers_text_holds_each_law():
     t = numbered(FL.SHORT_TEXT); assert list(t) == [f"L{n}" for n in range(1, len(FL.LAWS) + 1)]
-    for n, w in ((1, "at most 1 s"), (2, "What if"), (3, "at most 2.5 s"), (4, "90 s"), (5, "15 s"), (6, "1 to 3 big moments"), (7, "hidden thing"), (8, "subscribe"), (9, "at most 6 spoken words")): assert w in t[f"L{n}"], n
+    for n, w in ((1, "at most 1 s"), (2, "What if"), (3, "at most 2.5 s"), (4, "90 s"), (5, "15 s"), (6, "1 to 3 big moments"), (7, "hidden thing"), (8, "subscribe"), (9, "at most 6 spoken words"), (10, "Of long films only: what can be lost")): assert w in t[f"L{n}"], n
 
 
 # ------------------------------------------------------------------ the live path: comicwrite.write

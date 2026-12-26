@@ -23,7 +23,7 @@ def good():
 
 
 def marked(lines):
-    """The marks of the film's nine laws (whatifs/filmlaws) on the made-up lines: an opening with a second one in it, five big moments, one hidden thing, the story's end and one ask after it."""
+    """The marks of the film's ten laws (whatifs/filmlaws) on the made-up lines: an opening with a second one in it, five big moments, one hidden thing, the story's end and one ask after it."""
     lines[0].update(say="what if the kettle sets the man down", power="kettle", in_picture=["man", "Tom"], to_hero="Tom", opening="impossible")
     lines[1].update(say="the man sets the kettle down near window 1 again", in_picture=["man"], opening="proof", new=True); lines[2].update(say="the man sets the kettle down near window 2 again", in_picture=["man"], opening="question")
     for k, i in enumerate((30, 70, 86, 116, 142)):      # outside the runs the older tests make still or hold
@@ -31,6 +31,20 @@ def marked(lines):
                                                      "hit_sound": ("gong", "bell", "knock", "thud", "snap")[k], "face_from": "calm", "face_to": "surprised"}); lines[i + 1]["new"] = True
     lines[40]["find"] = {"what": "spoon", "first_comment": "Did you see the spoon?"}; lines[120]["climax"] = True
     lines[147]["answer"] = False; lines[148].update(answer=True, story_end=True); lines[149].update(say="the man and the kettle wait now", shown="subscribe")
+    return with_losses(lines)
+
+
+def with_losses(lines):
+    """The loss marks (law 10) of the long made-up paper: a small danger let go again and again, then the last climb of the bakery."""
+    plan = ((0, "his tea", 1, "up"), (9, "his tea", 1, "out"), (10, "his evening", 2, "up"), (19, "his evening", 2, "out"),
+            (20, "his job", 3, "up"), (29, "his job", 3, "out"), (30, "his home", 3, "up"), (39, "his home", 3, "out"),
+            (40, "his shop", 4, "up"), (49, "his shop", 4, "out"), (50, "his holiday", 4, "up"), (59, "his holiday", 4, "out"),
+            (60, "his boat", 5, "up"), (69, "his boat", 5, "out"), (70, "his garden", 5, "up"), (79, "his garden", 5, "out"),
+            (80, "his name", 6, "up"), (89, "his name", 6, "out"), (90, "his freedom", 7, "up"), (99, "his freedom", 7, "out"),
+            (102, "the bakery", 5, "up"), (112, "the bakery", 7, "up"), (123, "the bakery", 9, "up"), (130, "the bakery", 10, "up"),
+            (136, "the bakery", 10, "out"))
+    for i, what, size, way in plan: lines[i]["loss"] = {"what": what, "size": size, "way": way}
+    lines[136]["loss"]["paid_from"] = 20
     return lines
 
 
@@ -350,7 +364,7 @@ from whatifs import storyshort as SS
 def test_the_law_keeps_its_seven_rules_and_adds_the_arc_and_the_ends_numbered():
     t = SS._file("LONG_LAW.md"); head, arc = t.split("THE ARC AND THE ENDS", 1)
     assert t.isascii() and "\r" not in t and len([l for l in t.splitlines() if l.startswith("- ")]) == 7 and not [l for l in arc.splitlines() if l.startswith("- ")]
-    nums = [int(l.split(".")[0]) for l in arc.splitlines() if l[:1].isdigit()]; assert nums == list(range(1, 32))      # Job 82: 20 to 24; 26 Dec: 25 to 31
+    nums = [int(l.split(".")[0]) for l in arc.splitlines() if l[:1].isdigit()]; assert nums == list(range(1, 33))      # Job 82: 20 to 24; 26 Dec: 25 to 31; 32: tension
     for w in ("1,340 to 1,850 words", "0 to 15 s", "To 3:30", "At 40 to 55 per cent", "To 75 per cent", "To 90 per cent", "first picture returns", "9 s between two new", "35 s", "paid twice",
               "40 per cent of the jokes", "No joke while", "None to two true facts", "Exactly one question", "last 120 s", "14 words", "by 12 s the rule", "by 25 s the first laugh",
               "by 30 s one second of the worst", "no greeting", "8 to 12 chapters", "named as a joke", "heart, laugh, riddle", "2.5 s after the line that answers"):
@@ -750,7 +764,7 @@ def test_job82_e20_what_one_call_reads_is_at_most_2700_letters_longer_than_befor
     law = len(CW.law()) - JOB81_LETTERS["LAW"]
     grew = {k: len(getattr(CW, k)) - JOB81_LETTERS[k] + (law if k in ("SPINE", "MEND", "WORDS_ASK", "WEAK_ASK", "BORED") else 0) for k in JOB81_LETTERS if k not in ("LAW", "SEEN_NOTE")}
     grew["SHOTS"] += len(CW.SEEN_NOTE); print("letters more than before Job 82:", grew)
-    assert all(v <= 5600 for v in grew.values()), grew      # 4600 until job 90 (three steps, the find, the powers, the marks: about 200 tokens a call); 2700 until the film's nine laws stood in LONG_LAW.md (about 450 tokens a call); 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call)
+    assert all(v <= 7000 for v in grew.values()), grew      # 4600 until job 90 (three steps, the find, the powers, the marks: about 200 tokens a call); 2700 until the film's nine laws stood in LONG_LAW.md (about 450 tokens a call); 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call); 7000 with the tenth law, tension (about 950 tokens a call)
 
 
 # ------------------------------------------------------------------ Job 82 TESTS: a made-up paper of 12 scenes with seen, hold, still, felt passes whole; the price of a 600 s film
