@@ -1,0 +1,47 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: |
+          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.9,<5"; mkdir -p fonts; curl -sfL -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf
+          (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund | tail -1); WI_FAKE=1 python try_film.py keep.mp4 && ls -la keep.mp4*
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: stills
+          path: |
+            keep.mp4
+            keep.mp4.scenes/*.json
+          retention-days: 3
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: espeak-ng fonts-dejavu-core
+      - run: |
+          pip install -q -r requirements.txt pytest pytest-xdist pyyaml 2>&1 | tail -2
+          WI_FAKE=1 python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider --tb=short tests/test_af_L7a.py tests/test_af_L7b.py tests/test_af_L7d.py tests/test_alarms_24dec.py tests/test_alonelong_25dec.py tests/test_b_years_24dec.py tests/test_battle_a_22dec.py tests/test_comiccheck.py tests/test_comicfilm.py tests/test_comicshots.py tests/test_comicwrite.py tests/test_cutout_24dec.py tests/test_dash1_aged.py tests/test_dash1_held.py tests/test_dash1_plan.py tests/test_dash1_renew.py tests/test_dash1_taps.py tests/test_dash1_words.py tests/test_dash1_yardstick.py tests/test_day_25dec.py tests/test_docs_current.py tests/test_duet_resil_font.py tests/test_duet_resil_pins.py tests/test_finish_7dec.py tests/test_finish_7dec_b.py tests/test_free_takes.py tests/test_freemotion.py tests/test_g2b_mends_23dec.py tests/test_job45_stills_gate.py tests/test_job58_freemotion.py tests/test_job61_doors.py tests/test_job61_joined.py tests/test_job61_long.py tests/test_job61_maker.py tests/test_job61_month.py tests/test_job62_badrule.py tests/test_job62_size.py tests/test_job62_thirdalarm.py tests/test_job_imports.py tests/test_join5_type.py tests/test_judge_here.py tests/test_livesim_watched_24dec.py tests/test_long_l4.py tests/test_long_l5.py tests/test_long_l6.py tests/test_long_l7.py tests/test_look_ahead.py tests/test_m0_kinds.py tests/test_m0_samples.py tests/test_m0_workflow.py tests/test_m4_design_look.py tests/test_mend2_11dec.py tests/test_mend3_hdwait.py tests/test_mend3_held.py tests/test_mend3_idea_words.py tests/test_mend3_lapse_words.py tests/test_mend3_old_default.py tests/test_mend3_protective.py tests/test_mend3_sweeps.py tests/test_mend3_tap.py tests/test_mend3_words.py tests/test_nofilm_24dec.py tests/test_onepost.py tests/test_ow30_quiet.py tests/test_ow8_pace.py tests/test_ownfilm_24dec.py tests/test_partb_to.py tests/test_patch1_wf.py tests/test_paused_learn_22dec.py tests/test_pr10_machine_time.py tests/test_pr11_growth.py tests/test_rehearse_22dec.py tests/test_repair_hears_shorts.py tests/test_repair_yes_24dec.py tests/test_rest_m2_outlier_line.py tests/test_rest_w2_mode_tap.py tests/test_rest_w3_protective_taps.py tests/test_rest_w4_old_videos.py tests/test_rest_w6_cold_words.py tests/test_rest_w7_weekly_yardstick.py tests/test_review1_b.py tests/test_review1_s.py tests/test_s1e_checks.py tests/test_s1e_topic_gate.py tests/test_s1j_workflow.py tests/test_safety.py tests/test_second_channel_key.py tests/test_set_film.py tests/test_set_first_24dec.py tests/test_set_plan.py tests/test_setjoin_25dec.py tests/test_short_fixes.py tests/test_sound_anew_24dec.py tests/test_split_suite.py tests/test_stage1_onemaker.py tests/test_stagejob.py tests/test_tools_i_no_plan.py tests/test_tv_bad_day.py tests/test_v10_growth.py tests/test_v111_enforce.py tests/test_v11_audit.py tests/test_v11_stage_a.py tests/test_v12_b0b.py tests/test_v12_b10.py tests/test_v12_council_1.py tests/test_v12_cutdowns.py tests/test_v12_exec.py tests/test_v12_formats.py tests/test_v12_layman.py tests/test_v12_learn_1.py tests/test_v12_learn_7.py tests/test_v12_money.py tests/test_v12_motion.py tests/test_v12_org.py tests/test_v12_owner.py tests/test_v12_owner_face.py tests/test_v12_repair_9.py tests/test_v12_seat.py tests/test_v12_short.py tests/test_v12_strategy.py tests/test_v12_v4c_17.py tests/test_v82.py tests/test_v83.py tests/test_v85.py tests/test_v89.py tests/test_v891.py tests/test_v931.py tests/test_v94a.py tests/test_v94b.py tests/test_years_24dec.py  tests/test_comicstage.py tests/test_stageshot.py tests/test_stagejob.py 2>&1 | tail -60
