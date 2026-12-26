@@ -1,0 +1,44 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p out; pip install -q pytest-xdist > /dev/null 2>&1; python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider tests/test_v12_launch.py tests/test_newmodel_24dec.py tests/test_flex_world_26dec.py > out/tests.txt 2>&1"
+          - "mkdir -p out; pip install -q pytest-xdist > /dev/null 2>&1; python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider tests/test_v12_owner.py tests/test_stagejob.py tests/test_roles_b2.py tests/test_longage_30dec.py > out/tests.txt 2>&1"
+          - "mkdir -p out; pip install -q pytest-xdist > /dev/null 2>&1; python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider tests/test_v12_strategy.py tests/test_af_L3.py tests/test_job67_dollars.py tests/test_job42_rnd_topics.py tests/test_job68_side.py tests/test_ow31_resumeday.py tests/test_stagefilm.py tests/test_cut_26dec.py > out/tests.txt 2>&1"
+          - "mkdir -p out; pip install -q pytest-xdist > /dev/null 2>&1; python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider tests/test_v12_drift.py tests/test_freecredit_26dec.py tests/test_clickrules_26dec.py tests/test_stage1c.py tests/test_facts.py tests/test_the_end_27dec.py tests/test_ideas_15dec.py tests/test_stagemends.py tests/test_v12_v5_13.py tests/test_job2b_models.py tests/test_seen_26dec.py > out/tests.txt 2>&1"
+          - "mkdir -p out; pip install -q pytest-xdist > /dev/null 2>&1; python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider tests/test_pr11_growth.py tests/test_review1_b.py tests/test_k2_losses.py tests/test_v12_fx_e.py tests/test_job89.py tests/test_patch1_selfgrow.py tests/test_longlearn_26dec.py tests/test_v12_v4c_2.py tests/test_duet_outage_text.py tests/test_v91_matrix.py tests/test_job8_flex_film_26dec.py tests/test_update_scout.py tests/test_long_l4.py > out/tests.txt 2>&1"
+          - "mkdir -p out; pip install -q pytest-xdist > /dev/null 2>&1; python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider tests/test_comicwrite.py tests/test_codex1_24dec.py tests/test_job_imports.py tests/test_v12_v4c_5.py tests/test_scenecut_26dec.py tests/test_paintedcover_27dec.py tests/test_job90.py tests/test_filmlaws_26dec.py tests/test_flex_25dec.py tests/test_long_road.py tests/test_flex_tries_26dec.py tests/test_loss_sticks_26dec.py tests/test_v92_writer.py tests/test_ow5_effort.py > out/tests.txt 2>&1"
+          - "mkdir -p out; pip install -q pytest-xdist > /dev/null 2>&1; python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider tests/test_livesim_watched_24dec.py tests/test_job66_switches.py tests/test_halfprice_26dec.py tests/test_v811.py tests/test_v94a.py tests/test_comicidea.py tests/test_longfirst_25dec.py tests/test_levelexam_27dec.py tests/test_paused_learn_22dec.py tests/test_comicstage.py tests/test_flex_clock_26dec.py tests/test_flex_books_26dec.py tests/test_stage1b_oldrests.py tests/test_j91_a.py > out/tests.txt 2>&1"
+          - "mkdir -p out; pip install -q pytest-xdist > /dev/null 2>&1; python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider tests/test_short_fixes.py tests/test_comicfilm.py tests/test_stagewrite.py tests/test_comiccheck.py tests/test_longmoney_26dec.py tests/test_taken_away_long_26dec.py tests/test_k2_reading.py tests/test_v12_v4c_13.py tests/test_stagecloud.py tests/test_newworld_26dec.py tests/test_stagesound.py tests/test_v9_matrix.py tests/test_stagecrowd_26dec.py tests/test_claude_gone_22dec.py > out/tests.txt 2>&1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
