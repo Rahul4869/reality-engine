@@ -169,6 +169,14 @@ class Kit:
 
 
 # ------------------------------------------------------------------ the world
+def film_by_sha(rows, sha):
+    """(number, seconds) of the film whose master this file is, by the record on tab Specials; ("", None) = none. A long film's file carries no mark of its own."""
+    r = next((r for r in rows if sha and str(r.get("sha") or "") == sha), None)
+    if not r: return "", None
+    try: return str(r.get("id") or ""), float(r.get("sec"))
+    except (TypeError, ValueError): return str(r.get("id") or ""), None
+
+
 class World:
     """One memory, one life. handle() answers one request at the world's time `t` (seconds since 1970, UTC)."""
     def __init__(self, life, kit, seed="1"):
@@ -726,7 +734,7 @@ class World:
                 if self.f("cut"): self.faults.pop("cut"); S_["got"] = (e - a) // 2; raise Wire("ConnectionError", "the upload was cut")
                 S_["got"] = e + 1
                 if e + 1 < n: return 308, {"Range": f"bytes=0-{e}"}, b"", wait
-                self.aired += 1; k = f"OUR{self.aired:03d}xxxxx"; B = S_["body"]; S_["vid"] = k; st = dict(B["status"]); self.videos[k] = {"snippet": dict(B["snippet"]), "status": st, "paid": B.get("paidProductPlacementDetails"), "at": t, "sha": hashlib.sha256(b).hexdigest(), "job": job, "bytes": n, "film": hint.get("film") or "", "ch": self.channel(h), "sec": hint.get("sec") or 50, "sent": S_["at"]}; self.landed = k
+                self.aired += 1; k = f"OUR{self.aired:03d}xxxxx"; B = S_["body"]; S_["vid"] = k; st = dict(B["status"]); self.videos[k] = {"snippet": dict(B["snippet"]), "status": st, "paid": B.get("paidProductPlacementDetails"), "at": t, "sha": hashlib.sha256(b).hexdigest(), "job": job, "bytes": n, "film": hint.get("film") or film_by_sha(self.rows("Specials"), hashlib.sha256(b).hexdigest())[0], "ch": self.channel(h), "sec": hint.get("sec") or film_by_sha(self.rows("Specials"), hashlib.sha256(b).hexdigest())[1] or 50, "sent": S_["at"]}; self.landed = k
                 if st.get("privacyStatus") == "public": self.went_public(k, t)
                 return js({"id": k, "status": st, "snippet": B["snippet"]}, 200, wait)
             s = f"s{len(self.uploads) + 1}"; self.uploads[s] = {"body": json.loads(b), "got": 0, "at": t}; return 200, {"Location": f"https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&session={s}"}, b"", 0.8
