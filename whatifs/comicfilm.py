@@ -686,6 +686,9 @@ def make(p, wd, now, have=None):
         SF._store(p, "voice", wd, ["voice.wav", "voice.json"])
     v = load("voice.json"); p["seconds"] = v["seconds"]
     if "pictures" not in script:
+        if staged(script):      # JOB 91: the shots on the real voice (kept with the pictures below, so a killed job does it again)
+            from whatifs import stagewrite as SW
+            script["rows"] = SW.measure(script["rows"], script["lines"], script.get("paper"), script.get("rooms") or [], v["clock"])
         script["pictures"] = wanted(script, v["clock"], pictures_most(p)); dump("script.json", script); SF._store(p, "script", wd, ["script.json"])
     p["pictures_all"] = len(script["pictures"]); lost = set(p.get("lost") or []); todo = [x for x in script["pictures"] if f"pic-{x['file'][:-4]}" not in have and x["file"][:-4] not in lost]; p["pictures_left"] = len(todo)
     for x in todo:                                                         # 4. the pictures, the most used first, each kept at once

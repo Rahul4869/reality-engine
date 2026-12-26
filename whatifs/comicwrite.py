@@ -936,8 +936,8 @@ def _start(r, clock):
     return clock["words"][k]["t0"] if 0 <= k < len(clock["words"]) else 0.0
 
 
-def lengths(rows, lines):
-    clock = estimate(lines); s = [_start(r, clock) for r in rows]; end = clock["words"][-1]["t1"] if clock["words"] else 0.0
+def lengths(rows, lines, clock=None):
+    clock = clock or estimate(lines); s = [_start(r, clock) for r in rows]; end = clock["words"][-1]["t1"] if clock["words"] else 0.0
     return [b - a for a, b in zip(s, s[1:] + [end])]
 
 

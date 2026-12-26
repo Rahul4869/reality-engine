@@ -269,9 +269,9 @@ def _jumps(rows):
     return out
 
 
-def bare_early(rows, lines):
+def bare_early(rows, lines, clock=None):
     """The rows of the first filmlaws.ALIVE_S seconds with no living being in them; one short insert is free (law 1)."""
-    clock = CW.estimate(lines); at = sorted((CW._start(r, clock), i) for i, r in enumerate(rows) if isinstance(r, dict) and _line_ok(r, lines) and isinstance(r.get("word"), int)); out = []; free = True
+    clock = clock or CW.estimate(lines); at = sorted((CW._start(r, clock), i) for i, r in enumerate(rows) if isinstance(r, dict) and _line_ok(r, lines) and isinstance(r.get("word"), int)); out = []; free = True
     for n, (a, i) in enumerate(at):
         if a >= FL.ALIVE_S: break
         if rows[i].get("who"): continue
@@ -281,9 +281,9 @@ def bare_early(rows, lines):
     return out
 
 
-def hard_faults(rows, lines, people, rooms):
+def hard_faults(rows, lines, people, rooms, clock=None):
     """The faults the drawer cannot draw, each "row 3: why"."""
-    F = [(i, f) for i, r in enumerate(rows) for f in row_faults(r, lines, people, rooms)] + _jumps(rows) + [(i, f"no living being in the picture in the first {FL.ALIVE_S:g} s") for i in bare_early(rows, lines)]
+    F = [(i, f) for i, r in enumerate(rows) for f in row_faults(r, lines, people, rooms)] + _jumps(rows) + [(i, f"no living being in the picture in the first {FL.ALIVE_S:g} s") for i in bare_early(rows, lines, clock)]
     return [f"row {i}: {f}" for i, f in sorted(F, key=lambda x: x[0])]
 
 
@@ -335,9 +335,9 @@ def stand_in(line, word, lines, rooms, like=None):
             "things": [], "insert": None, "beats": [], "wants": f"{who} {STANDIN_WANTS}", "sound": ""}, lines, rooms)
 
 
-def _order(rows, lines, rooms):
+def _order(rows, lines, rooms, clock=None):
     """One row a moment (the last written stays), in time order, opening on the first word; where the place changes a new shot starts."""
-    clock = CW.estimate(lines); by = {(r["line"], r["word"]): r for r in rows}
+    clock = clock or CW.estimate(lines); by = {(r["line"], r["word"]): r for r in rows}
     for i, l in enumerate(lines):
         if l["say"].split() and (i == 0 or l["place"] != lines[i - 1]["place"]) and (i, 0) not in by: by[(i, 0)] = stand_in(i, 0, lines, rooms)
     written = {i for i, _w in by}
@@ -444,12 +444,13 @@ def _view(v): views = SR.WORDS["view"]; return views[(views.index(v) + 1) % len(
 
 def _cut(rows, j, clock, at, among=None):
     """The word on which row j can be cut, nearest the second `at`: strictly inside it (of line `among` when given)."""
-    a = CW._start(rows[j], clock); b = a + CW.lengths(rows, clock["said"])[j]
-    can = [(i, k) for i, c in enumerate(clock["lines"]) if among in (None, i) for k in range(c["last"] - c["first"] + 1) if a + 0.3 < CW._start({"line": i, "word": k}, clock) < b - 0.3]
+    a = CW._start(rows[j], clock); b = a + CW.lengths(rows, clock["said"], clock)[j]
+    said = lambda i: max(1, len(CW._say(clock["said"][i]).split()))      # a voice may count more words than the line has: a row's word is a word of the line
+    can = [(i, k) for i, c in enumerate(clock["lines"]) if among in (None, i) for k in range(min(c["last"] - c["first"] + 1, said(i))) if a + 0.3 < CW._start({"line": i, "word": k}, clock) < b - 0.3]
     return min(can, key=lambda p: abs(CW._start({"line": p[0], "word": p[1]}, clock) - at), default=None)
 
 
-def _clock(lines): return dict(CW.estimate(lines), said=lines)
+def _clock(lines, clock=None): return dict(clock or CW.estimate(lines), said=lines)
 
 
 def _parts(r, f):
@@ -462,11 +463,11 @@ def _parts(r, f):
     return first, who, [dict(b, at=round((b["at"] - f) / (1 - f), 3)) for b in beats if b["at"] >= f]
 
 
-def fill(rows, lines, rooms):
+def fill(rows, lines, rooms, clock=None):
     """The table in time order with no shot over comicwrite.LONGEST_S and no mean over stagerows.MEAN_MOST: a long one goes on a size nearer from another view, in the same room."""
-    rows = _order(rows, lines, rooms); clock = _clock(lines)
+    rows = _order(rows, lines, rooms, clock); clock = _clock(lines, clock)
     for _ in range(4 * max(1, len(clock["words"]))):
-        d = CW.lengths(rows, lines); mean = sum(d) / len(d)      # about 30 shots a minute (stagerows.MEAN_MOST)
+        d = CW.lengths(rows, lines, clock); mean = sum(d) / len(d)      # about 30 shots a minute (stagerows.MEAN_MOST)
         for j in sorted(range(len(d)), key=lambda x: -d[x]):
             if d[j] <= CW.LONGEST_S and mean <= SR.MEAN_MOST: return settle(rows)
             a = CW._start(rows[j], clock); cut = _cut(rows, j, clock, a + d[j] / 2)
@@ -508,11 +509,11 @@ def _lines_of(rows, k, lines):
     return range(a, len(lines) if n is None else max(a, n["line"] - (0 if n["word"] else 1)) + 1)
 
 
-def inserts(rows, lines):
+def inserts(rows, lines, clock=None):
     """Where INSERT_EVERY_S pass without an insert, the next shot whose line has words to show is followed (or, when too short, replaced) by one."""
-    out = list(rows); clock = _clock(lines); last = 0.0; k = 0
+    out = list(rows); clock = _clock(lines, clock); last = 0.0; k = 0
     while k < len(out):
-        r = out[k]; a = CW._start(r, clock); d = CW.lengths(out, lines)[k]
+        r = out[k]; a = CW._start(r, clock); d = CW.lengths(out, lines, clock)[k]
         if r["kind"] == "insert": last = a
         elif a + d - last > SR.INSERT_EVERY_S:
             has = k and any(x.get("what") for x in out[k - 1]["things"]) or k and any(p["holds"] for p in out[k - 1]["who"])      # a bare number stands beside a thing of the shot before
@@ -578,9 +579,9 @@ def shown(rows, lines, rooms):
     return out
 
 
-def stills(rows, lines):
+def stills(rows, lines, clock=None):
     """More than MOVES_MOST of the shots move the camera: the least needed stand still (a followed walk is needed most, then the longer shot)."""
-    d = CW.lengths(rows, lines); moved = [i for i, r in enumerate(rows) if r["camera"]["move"] != "still"]; over = len(moved) - int(SR.MOVES_MOST * len(rows))
+    d = CW.lengths(rows, lines, clock); moved = [i for i, r in enumerate(rows) if r["camera"]["move"] != "still"]; over = len(moved) - int(SR.MOVES_MOST * len(rows))
     need = lambda i: (rows[i]["camera"]["move"] == "follow" and any(p["action"] in SR.GOES for p in rows[i]["who"]), d[i])
     drop = set(sorted(moved, key=need)[:max(0, over)])
     return [dict(r, camera=dict(r["camera"], move="still")) if i in drop else r for i, r in enumerate(rows)]
@@ -594,9 +595,9 @@ def _ends_changed(r):
     return bool(bs) and bool(bs[-1]["face"]) and bs[-1]["face"] != face[bs[-1]["who"]]
 
 
-def close(rows, lines):
+def close(rows, lines, clock=None):
     """The soft counts code can mend: the eyes rarely, half of the shots near, no two neighbours of one view and size, a face that changes at the end of a shot."""
-    out = [dict(r, camera=dict(r["camera"])) for r in rows]; clock = _clock(lines); d = CW.lengths(out, lines); eyes = None
+    out = [dict(r, camera=dict(r["camera"])) for r in rows]; clock = _clock(lines, clock); d = CW.lengths(out, lines, clock); eyes = None
     for r in out:
         if r["kind"] != "insert" and r["camera"]["size"] == "eyes":
             a = CW._start(r, clock)
@@ -617,6 +618,33 @@ def close(rows, lines):
         at = max(0.6, min(0.98, bs[-1]["at"] + 0.05)) if bs else 0.6
         r["beats"] = bs + [{"at": round(at, 3), "who": k, "action": None, "face": next(f for f in CW.LIVEN_FACES if f != now), "faces": None}]
     return out
+
+
+# ------------------------------------------------------------------ after the voice: the same mends on the real clock
+def _off(rows, lines, clock):
+    """Does the table break a count of time on this clock: a shot over LONGEST_S, the mean over MEAN_MOST, two inserts in a row, twice INSERT_EVERY_S without one where a line has words to show?"""
+    d = CW.lengths(rows, lines, clock); at = [0.0] + [CW._start(r, clock) for r in rows if r["kind"] == "insert"] + [clock["words"][-1]["t1"]]
+    return (max(d) > CW.LONGEST_S + 1e-6 or sum(d) / len(d) > SR.MEAN_MOST + 1e-6 or any(a["kind"] == b["kind"] == "insert" for a, b in zip(rows, rows[1:]))
+            or (any(b - a > 2 * SR.INSERT_EVERY_S for a, b in zip(at, at[1:])) and inserts(rows, lines, clock) != rows))
+
+
+def measure(rows, lines, spine, rooms, clock):
+    """JOB 91: the shot table was made on an estimated clock; on the clock of the real voice what breaks its rule is split or joined by the functions that made it. A row's line and word stay. No paid call.
+    A table that keeps its rules comes back as it is; so does one whose mend would bring a fault the drawer cannot draw."""
+    if not rows or not clock.get("words") or not _off(rows, lines, clock): return rows
+    new = fill(rows, lines, rooms, clock)
+    new = carry(inserts(new, lines, clock), lines, spine, rooms)
+    new = settle(close(stills(new, lines, clock), lines, clock))
+    new = put_find(settle(shown(new, lines, rooms)), spine, rooms)      # shown: never a card after a card
+    for i in bare_early(new, lines, clock): new[i] = stand_in(new[i]["line"], new[i]["word"], lines, rooms, new[i])
+    new = settle(new)
+    people = CW.cast(lines, spine) - {"dog"}; kind = lambda t, c=None: {f.split(": ", 1)[1] for f in hard_faults(t, lines, people, rooms, c)}
+    worse = kind(new, clock) - kind(rows)
+    if worse:
+        from whatifs.core import log
+        log(f"the shot table on the real voice: kept as written, its mend would bring: {'; '.join(sorted(worse)[:3])}", "WARN")
+        return rows
+    return new
 
 
 # ------------------------------------------------------------------ the film's writing for the stage
