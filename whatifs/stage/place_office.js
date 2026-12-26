@@ -3,26 +3,26 @@
 // in hard cones from two ceiling fittings. The contract is place_kitchen.js's head.
 import * as THREE from 'three'; import { U } from './ink.js'; import { drawTex } from './shapes.js';
 import { Kit, group, tiles, floorSheet, flat, stain, cable, lights, plant, bin, clock, viewTex } from './stock.js'; import { pools, near } from './law.js'; import { officechair } from './props.js';
-const TEAL = '#4d8c80', MINT = '#b6cdc8', PETROL = '#27546e', NAVY = '#1c2c4a', WOOD = '#d99a38', CREAM = '#f4ecd8', CORAL = '#b9523d';
+const TEAL = '#4d8c80', MINT = '#9fd4c4', PETROL = '#27546e', NAVY = '#1c2c4a', WOOD = '#d99a38', CREAM = '#f4ecd8', CORAL = '#b9523d';
 // a mug with its own colour
 const mug = (k, col, x, y, z) => { k.cyl(0.045, 0.04, 0.1, col, x, y + 0.05, z, { s: 12, solid: false }); k.add(new THREE.TorusGeometry(0.028, 0.008, 5, 12), col, x + 0.052, y + 0.052, z); };
 export function place(o = {}) {
-  const root = new THREE.Group(), K = { root, sat: 1.4, edge: [WOOD, PETROL] }, add = x => { root.add(x); return x; }, W = 10, D = 8.6, HH = 3.0;
+  const root = new THREE.Group(), K = { root, sat: 1.8, edge: [WOOD, PETROL] }, add = x => { root.add(x); return x; }, W = 10, D = 8.6, HH = 3.0;
   add(floorSheet(W + 0.4, D + 0.4, tiles('#2f5874', '#2b516c', '#00000018', 2), 0, D / 2, [W / 1.2, D / 1.2]));
   const S = new Kit({ line: 0.8 }); const wx0 = 2.95, wx1 = 4.6, wy0 = 0.9, wy1 = 2.2;
   S.box(wx0 + W / 2, HH, 0.12, TEAL, (-W / 2 + wx0) / 2, HH / 2, -0.06).box(W / 2 - wx1, HH, 0.12, TEAL, (wx1 + W / 2) / 2, HH / 2, -0.06).box(wx1 - wx0, wy0, 0.12, TEAL, (wx0 + wx1) / 2, wy0 / 2, -0.06).box(wx1 - wx0, HH - wy1, 0.12, TEAL, (wx0 + wx1) / 2, (HH + wy1) / 2, -0.06);
-  S.box(0.12, HH, D + 1.4, TEAL, -W / 2 - 0.06, HH / 2, D / 2 + 0.7, { line: 0 }).box(0.12, HH, D + 1.4, TEAL, W / 2 + 0.06, HH / 2, D / 2 + 0.7, { line: 0 });
+  S.box(0.12, HH, D + 1.4, TEAL, -W / 2 - 0.06, HH / 2, D / 2 + 0.7, { line: 0, lit: true }).box(0.12, HH, D + 1.4, TEAL, W / 2 + 0.06, HH / 2, D / 2 + 0.7, { line: 0, lit: true });
   // the two bands round the room: mint over the heads, petrol under the hands
   S.box(wx1 < W / 2 ? W : W, 0.7, 0.02, MINT, 0, 2.62, 0.006, { solid: false, line: 0.5 }).box(wx0 + W / 2, 0.62, 0.025, PETROL, (-W / 2 + wx0) / 2, 0.31, 0.01, { solid: false }).box(W / 2 - wx0, 0.62, 0.025, PETROL, (wx0 + W / 2) / 2, 0.31, 0.01, { solid: false });
-  for (const x of [-W / 2 + 0.012, W / 2 - 0.012]) S.box(0.02, 0.7, D, MINT, x, 2.62, D / 2, { solid: false, line: 0.5 }).box(0.025, 0.62, D, PETROL, x, 0.31, D / 2, { solid: false });
+  for (const x of [-W / 2 + 0.012, W / 2 - 0.012]) S.box(0.02, 0.7, D, MINT, x, 2.62, D / 2, { solid: false, line: 0.5, lit: true }).box(0.025, 0.62, D, PETROL, x, 0.31, D / 2, { solid: false, lit: true });
   for (let i = 0; i <= 2; i++) S.box(0.06, wy1 - wy0, 0.1, CREAM, wx0 + i * (wx1 - wx0) / 2, (wy0 + wy1) / 2, 0.0, { solid: false }); for (const y of [wy0, wy1]) S.box(wx1 - wx0, 0.06, 0.12, CREAM, (wx0 + wx1) / 2, y, 0.02, { solid: false }); S.box(wx1 - wx0 + 0.1, 0.05, 0.25, CREAM, (wx0 + wx1) / 2, wy0 - 0.05, 0.1, { solid: false });
   // a glass door in the right wall, its badge reader beside it
   S.box(0.04, 2.2, 1.0, NAVY, W / 2 - 0.02, 1.1, 4.2, { solid: false }).box(0.02, 2.04, 0.86, '#6fa8c0', W / 2 - 0.045, 1.04, 4.2, { solid: false, line: 0.4 }).box(0.03, 0.05, 0.86, CREAM, W / 2 - 0.05, 1.05, 4.2, { solid: false }).box(0.04, 0.16, 0.1, NAVY, W / 2 - 0.04, 1.2, 4.88, { solid: false }).box(0.015, 0.03, 0.04, '#7fd08a', W / 2 - 0.065, 1.24, 4.88, { solid: false, line: 0 });
   const town = viewTex('town', 1024, 512); add(flat(wx1 - wx0 + 0.5, wy1 - wy0 + 0.5, town, (wx0 + wx1) / 2, (wy0 + wy1) / 2, -0.5)); K.town = town;
   // the lift: a steel frame, a dark car behind, two doors
-  const lx = -3.1; S.box(1.5, 2.45, 0.14, PETROL, lx, 1.225, 0.02, { solid: false }); S.box(1.2, 2.2, 0.05, NAVY, lx, 1.1, -0.9, { solid: false }); S.box(0.05, 2.2, 0.9, '#5a5e66', lx - 0.6, 1.1, -0.45, { solid: false }).box(0.05, 2.2, 0.9, '#5a5e66', lx + 0.6, 1.1, -0.45, { solid: false }).box(1.2, 0.04, 0.9, '#6a6458', lx, 0.0, -0.45, { solid: false });
+  const lx = -3.1; S.box(1.5, 2.45, 0.14, '#3d7a8c', lx, 1.225, 0.02, { solid: false }); S.box(1.2, 2.2, 0.05, NAVY, lx, 1.1, -0.9, { solid: false }); S.box(0.05, 2.2, 0.9, '#5a5e66', lx - 0.6, 1.1, -0.45, { solid: false }).box(0.05, 2.2, 0.9, '#5a5e66', lx + 0.6, 1.1, -0.45, { solid: false }).box(1.2, 0.04, 0.9, '#6a6458', lx, 0.0, -0.45, { solid: false });
   S.box(0.1, 0.22, 0.04, '#5c6066', lx + 0.95, 1.2, 0.03, { solid: false }); S.ball(0.025, 0.025, 0.01, '#d8c07a', lx + 0.95, 1.25, 0.055, { solid: false, line: 0 }); S.ball(0.025, 0.025, 0.01, '#d8c07a', lx + 0.95, 1.15, 0.055, { solid: false, line: 0 });
-  K.liftDoors = [-1, 1].map(s => { const g = group(lx + s * 0.3, 0, 0.06), d = new Kit({ line: 0.8 }); d.box(0.6, 2.2, 0.04, '#3d7a8c', 0, 1.1, 0, { solid: false }); d.box(0.01, 2.0, 0.045, NAVY, -s * 0.29, 1.1, 0.002, { line: 0, solid: false }); d.build(g); add(g); return { g, s }; });
+  K.liftDoors = [-1, 1].map(s => { const g = group(lx + s * 0.3, 0, 0.06), d = new Kit({ line: 0.8 }); d.box(0.6, 2.2, 0.04, '#4a8a9a', 0, 1.1, 0, { solid: false }); d.box(0.01, 2.0, 0.045, NAVY, -s * 0.29, 1.1, 0.002, { line: 0, solid: false }); d.build(g); add(g); return { g, s }; });
   // desks, screens, wheeled chairs: two of them with a mug each, and one bigger desk
   const desk = (x, z, ry, n) => { const g = group(x, 0, z, ry), k = new Kit({ line: 0.8 }); k.box(1.4, 0.045, 0.72, WOOD, 0, 0.74, 0).box(0.05, 0.72, 0.68, NAVY, -0.66, 0.36, 0).box(0.05, 0.72, 0.68, NAVY, 0.66, 0.36, 0).box(1.3, 0.35, 0.02, PETROL, 0, 0.5, -0.33, { solid: false });
     k.box(0.56, 0.34, 0.03, NAVY, 0.1, 1.06, -0.18, { solid: false }); const sc = new Kit({ glow: 1, line: 0, cast: false, nosolid: true }); sc.box(0.5, 0.28, 0.005, '#7fc0c8', 0.1, 1.06, -0.163); sc.build(g); k.box(0.05, 0.16, 0.05, NAVY, 0.1, 0.84, -0.18, { solid: false }).box(0.2, 0.012, 0.15, NAVY, 0.1, 0.766, -0.16, { solid: false }).box(0.44, 0.015, 0.14, NAVY, 0.1, 0.768, 0.1, { solid: false, line: 0.5 });
@@ -40,7 +40,7 @@ export function place(o = {}) {
   add(stain(0.12, 0.12, '#6a4a3a', 0.4, 0.762, 2.75, { rx: -Math.PI / 2 }));
   P.box(0.05, 1.0, 1.6, WOOD, -W / 2 + 0.04, 1.6, 2.2, { solid: false }); for (const [y, z, c, r] of [[1.85, 1.75, CREAM, 0.05], [1.8, 2.15, '#e2b866', -0.04], [1.45, 1.9, CREAM, 0.02], [1.5, 2.5, MINT, 0.08], [1.85, 2.6, CREAM, -0.03]]) P.box(0.01, 0.28, 0.21, c, -W / 2 + 0.075, y, z, { rx: r, solid: false, line: 0.5 }); P.build(root); // a pinboard, papers, no words
   // ceiling: two long fittings and no more, casting nothing
-  const Cl = new Kit({ line: 0.8, cast: false, flat: 1 }); Cl.box(W + 0.4, 0.1, D + 0.4, '#c3d8d4', 0, HH + 0.05, D / 2, { solid: false }); Cl.build(root); const Lt = new Kit({ glow: 1, line: 0, cast: false, nosolid: true }); for (const [x, z] of [[-2.0, 2.4], [1.9, 4.6]]) Lt.box(1.5, 0.03, 0.4, '#fff4d6', x, HH - 0.02, z); Lt.build(root);
+  const Cl = new Kit({ line: 0.8, cast: false, flat: 1 }); Cl.box(W + 0.4, 0.1, D + 0.4, '#8fc4c0', 0, HH + 0.05, D / 2, { solid: false }); Cl.build(root); const Lt = new Kit({ glow: 1, line: 0, cast: false, nosolid: true }); for (const [x, z] of [[-2.0, 2.4], [1.9, 4.6]]) Lt.box(1.5, 0.03, 0.4, '#fff4d6', x, HH - 0.02, z); Lt.build(root);
   S.build(root);
   K.spots = { lift: { x: -3.1, z: 1.1, yaw: 0, what: 'lift' }, clock: { x: -0.7, z: 1.25, yaw: 0, what: 'clock' }, window: { x: 2.1, z: 1.3, yaw: 0.2, what: 'window' },
     desks: { x: -3.9, z: 3.8, yaw: 0.8, what: 'desk' }, aisle: { x: 0.8, z: 3.85, yaw: Math.PI, what: '' }, front: { x: 3.9, z: 6.6, yaw: Math.PI, what: '' } };

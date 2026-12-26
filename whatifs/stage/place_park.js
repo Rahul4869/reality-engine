@@ -4,7 +4,7 @@
 import * as THREE from 'three'; import { U } from './ink.js'; import { drawTex } from './shapes.js';
 import { Kit, floorSheet, flat, stain, lights, bench, tree, bin, lampPost } from './stock.js'; import { pools, near } from './law.js'; import { cityBus } from './props.js';
 // the backdrop by state: sky and pond one calm colour at the height of a head; far = the bank, sun = the low light at the upper right
-const SKY = { day: ['#4a78b4', '#3f6aa2', '#2c4a70', '#8fc0e8'], evening: ['#5d508d', '#52467e', '#362e58', '#e8893e'], night: ['#566cb4', '#4a5e9e', '#2a3666', '#8a9ad8'] };
+const SKY = { day: ['#4a78b4', '#3f6aa2', '#2c4a70', '#8fc0e8'], evening: ['#6a5c9e', '#5e528e', '#3c3462', '#e8893e'], night: ['#566cb4', '#4a5e9e', '#2a3666', '#8a9ad8'] };
 export function place(o = {}) {
   const root = new THREE.Group(), K = { root, sat: 1.45, edge: ['#25404a', '#c87a32'] }, add = x => { root.add(x); return x; };
   const grass = drawTex(256, 256, (g, w, h) => { g.fillStyle = '#4f8246'; g.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { g.fillStyle = i % 3 ? 'rgba(60,90,40,0.22)' : 'rgba(170,190,110,0.2)'; g.fillRect((i * 97.3) % w, (i * 57.1) % h, 2, 5 + i % 4); } }, { repeat: 1 });
@@ -28,7 +28,7 @@ export function place(o = {}) {
   add(stain(1.6, 0.9, '#8a6a48', 2.8, 0.008, 4.0, { rx: -Math.PI / 2, rz: 0.4 }));
   // the stop beyond the grass on the left, and a bus that only passes, far off across the water
   const st = new Kit({ line: 0.8 }); st.cyl(0.035, 0.035, 2.4, '#25404a', -8.4, 1.2, 3.3, { s: 8, solid: false }).box(0.42, 0.3, 0.05, '#c87a32', -8.4, 2.45, 3.3, { solid: false }).box(0.3, 0.1, 0.06, '#f4ecd8', -8.4, 2.46, 3.3, { solid: false, line: 0 }); st.build(root);
-  const far = cityBus({}); far.root.position.set(16, -0.1, -20); far.root.scale.setScalar(0.7); add(far.root);
+  const far = cityBus({}); far.root.position.set(6.5, -0.1, -20); far.root.scale.setScalar(0.7); add(far.root);
   K.spots = { bench_left: { x: -4.6, z: 1.15, yaw: 0, what: 'bench_left', seat: [-4.6, 0.46, 0.55] }, bench_right: { x: 4.6, z: 1.15, yaw: 0, what: 'bench_right', seat: [4.6, 0.46, 0.55] },
     path_a: { x: -2.2, z: 2.1, yaw: 0.6, what: '' }, path_b: { x: 0.3, z: 2.3, yaw: 0, what: '' }, path_c: { x: 2.6, z: 2.2, yaw: -0.6, what: '' }, grass: { x: -0.9, z: 4.1, yaw: Math.PI, what: '' } };
   K.views = { front: { p: [0.0, 1.7, 8.6], look: [0.0, 1.35, 0], fov: 48 }, left: { p: [-8.8, 1.7, 4.2], look: [2.6, 1.05, 1.0], fov: 46 }, right: { p: [9.0, 1.7, 4.3], look: [-2.6, 1.05, 1.0], fov: 46 } };
@@ -39,7 +39,7 @@ export function place(o = {}) {
   K.light = n => { const s = STATES[n] ? n : 'day', S = STATES[s]; lp.set(s); paint(s); far.root.visible = true; lights(s, {}); U.uRimOn.value = s === 'night' ? 1 : 0; U.uKeyRoom.value.set(S.lit); U.uShRoom.value.set(S.shade);
     pools([...(s === 'night' ? [{ kind: 'cone', at: [-6.9, 3.6, 0.4], to: [-5.4, 0, 1.6], deg: 32, col: '#ffe2a0', gain: 1.45 }] : []), { kind: 'ground', at: [8, 0, 0.0], dir: [-1, 0, 0.14], len: 18, w: [0.35, 0.55], col: s === 'evening' ? '#ffc078' : '#fff2c8', gain: s === 'evening' ? 1.6 : 1.25, k: s === 'night' ? 0 : 1 }]);
     return { key: S.key, back: SKY[s][0] }; };
-  K.update = t => { far.root.position.x = 16 - ((t * 1.1) % 34); };
+  K.update = t => { far.root.position.x = ((23.5 - t * 1.1) % 34 + 34) % 34 - 17; };
   K.things = {}; // nothing here opens
   K.put = { bench: [0.0, 0.47, 0.5], bin: [2.3, 0.79, 0.45] }; K.walls = { lamp: { x: -7.4, y: 1.6, z: 0.47, yaw: 0 }, tree: { x: -7.7, y: 1.4, z: -1.02, yaw: 0 } };
   K.reset = () => {};

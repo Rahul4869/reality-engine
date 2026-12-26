@@ -24,7 +24,7 @@ function smooth(g) { // ink hull normals: the mean of the normals that meet in o
 export const ROLES = [''];
 export const role = n => { let i = ROLES.indexOf(n); if (i < 0) i = ROLES.push(n) - 1; return i; };
 export class Kit { // o: {line, glow, flat, cast, pal}
-  constructor(o = {}) { this.o = o; this.parts = []; this.solids = []; }
+  constructor(o = {}) { this.o = o; this.parts = []; this.solids = []; }   // a part with {lit: true} keeps its lit tone and casts nothing
   add(geo, col, x, y, z, o = {}) {
     let g = geo.index ? geo.toNonIndexed() : geo; g.deleteAttribute('uv'); g.setAttribute('onormal', o.hard ? g.getAttribute('normal').clone() : smooth(g));
     const M = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0, o.order || 'YXZ')), new THREE.Vector3(1, 1, 1));
@@ -33,7 +33,7 @@ export class Kit { // o: {line, glow, flat, cast, pal}
     let r = 0; if (col[0] === '$') { r = role(col.slice(1)); col = this.o.pal?.[col.slice(1)] || '#808080'; }
     const n = g.getAttribute('position').count, a = new Float32Array(n * 3), s = new Float32Array(n * 3), c1 = C(col), c2 = C(o.sh || dark(col)); g.setAttribute('aRole', new THREE.BufferAttribute(new Float32Array(n).fill(r), 1)); for (let i = 0; i < n; i++) { a.set([c1.r, c1.g, c1.b], i * 3); s.set([c2.r, c2.g, c2.b], i * 3); }
     g.setAttribute('aCol', new THREE.BufferAttribute(a, 3)); g.setAttribute('aSh', new THREE.BufferAttribute(s, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
-    const L = o.line ?? this.o.line ?? 1; this.parts.push({ g, L }); if (o.solid !== false && !this.o.nosolid) { g.computeBoundingBox(); this.solids.push(g.boundingBox.clone()); } return this;
+    const L = o.line ?? this.o.line ?? 1; this.parts.push({ g, L: o.lit ? L + '|lit' : L }); if (o.solid !== false && !this.o.nosolid) { g.computeBoundingBox(); this.solids.push(g.boundingBox.clone()); } return this;
   }
   box(w, h, d, col, x, y, z, o = {}) { return this.add(new THREE.BoxGeometry(w, h, d), col, x, y, z, o); }
   cyl(r0, r1, h, col, x, y, z, o = {}) { return this.add(new THREE.CylinderGeometry(r0, r1, h, o.s ?? 10, 1), col, x, y, z, o); }
@@ -43,7 +43,7 @@ export class Kit { // o: {line, glow, flat, cast, pal}
   rod(a, b, r, col, o = {}) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(r, r, d.length(), o.s ?? 6, 1); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); const m = A.add(B).multiplyScalar(0.5); return this.add(g, col, m.x, m.y, m.z, o); }
   build(parent) { // one mesh and one hull for each line width
     const g = new THREE.Group(), by = {}; for (const p of this.parts) (by[p.L] ||= []).push(p.g);
-    for (const [L, gs] of Object.entries(by)) { const geo = mergeGeometries(gs, false); const m = new THREE.Mesh(geo, vcMat(this.o)); m.castShadow = this.o.cast ?? true; m.receiveShadow = true; m.frustumCulled = false; g.add(m); if (+L > 0) { const h = new THREE.Mesh(geo, inkMat({ px: +L })); h.frustumCulled = false; g.add(h); } }
+    for (const [L, gs] of Object.entries(by)) { const geo = mergeGeometries(gs, false); const flat_ = L.endsWith('|lit'), m = new THREE.Mesh(geo, vcMat(flat_ ? { ...this.o, flat: 1 } : this.o)); m.castShadow = !flat_ && (this.o.cast ?? true); m.receiveShadow = true; m.frustumCulled = false; g.add(m); if (parseFloat(L) > 0) { const h = new THREE.Mesh(geo, inkMat({ px: parseFloat(L) })); h.frustumCulled = false; g.add(h); } }
     g.userData.solids = this.solids; if (parent) parent.add(g); return g;
   }
 }
@@ -144,13 +144,13 @@ export function fence(o = {}) { const { l = 4, h = 1.1, col = '#6f7378', wire = 
   K.build(root); return { root }; }
 // ---- house front, facing +z: n windows a floor, floors, one balcony. The glass of most windows is part of the wall (one mesh, a
 // lit set for evening and night); o.real windows are real ones that open (open(k)). set(n, wet) follows the light.
-export function houseFront(o = {}) { const { w = 6, floors = 3, col = '#a89584', trim = '#d8cfbd', n = 3, roof = '#5e4e4a', door: hasDoor = true, balcony = 1, real = [[0, 0]], seed = 0, doorCol = ['#4f5e52', '#6e4440', '#4a5264', '#6a5a44'][seed % 4] } = o, root = group(), K = new Kit(), Gd = new Kit({ line: 0, cast: false, nosolid: true }), Gl = new Kit({ line: 0, cast: false, glow: 1, nosolid: true }), fh = 3.0, H = floors * fh + 0.4;
+export function houseFront(o = {}) { const { w = 6, floors = 3, col = '#a89584', trim = '#d8cfbd', glass = '#3a4250', n = 3, roof = '#5e4e4a', door: hasDoor = true, balcony = 1, real = [[0, 0]], seed = 0, doorCol = ['#4f5e52', '#6e4440', '#4a5264', '#6a5a44'][seed % 4] } = o, root = group(), K = new Kit(), Gd = new Kit({ line: 0, cast: false, nosolid: true }), Gl = new Kit({ line: 0, cast: false, glow: 1, nosolid: true }), fh = 3.0, H = floors * fh + 0.4;
   K.box(w, H, 0.3, col, 0, H / 2, -0.15); K.box(w + 0.2, 0.3, 0.45, roof, 0, H + 0.15, -0.1); for (let f = 1; f < floors; f++) K.box(w + 0.04, 0.12, 0.34, trim, 0, f * fh, -0.13, { solid: false, line: 0.7 }); K.box(w + 0.02, 0.5, 0.32, dark(col, 0.85), 0, 0.25, -0.14, { solid: false });
   const wins = []; let k = 0; for (let f = 0; f < floors; f++) for (let i = 0; i < n; i++) { const x = -w / 2 + (i + 0.5) * w / n, y = f * fh + 1.55;
     if (hasDoor && f === 0 && i === Math.floor(n / 2)) { K.box(1.1, 2.3, 0.06, trim, x, 1.15, 0.03, { solid: false }); K.box(0.95, 2.15, 0.05, doorCol, x, 1.1, 0.05, { solid: false }); K.ball(0.03, 0.03, 0.03, '#c9b07a', x + 0.32, 1.05, 0.09, { solid: false, s: 8, s2: 6 }); K.box(1.3, 0.1, 0.3, trim, x, 2.35, 0.12, { solid: false }); K.box(1.2, 0.16, 0.4, dark(trim, 0.85), x, 0.08, 0.2); continue; }
     if (real.some(([F, I]) => F === f && I === i)) { const W = window({ w: 0.9, h: 1.3, kind: 'room', frame: trim }); W.root.position.set(x, y, 0.03); root.add(W.root); wins.push(W); }
     else { for (const [ww, hh, xx, yy] of [[1.02, 0.06, 0, 0.68], [1.02, 0.06, 0, -0.68], [0.06, 1.3, -0.48, 0], [0.06, 1.3, 0.48, 0], [0.04, 1.3, 0, 0]]) K.box(ww, hh, 0.08, trim, x + xx, y + yy, 0.02, { solid: false, line: 0.7 }); K.box(1.14, 0.05, 0.18, trim, x, y - 0.73, 0.07, { solid: false, line: 0.7 });
-      const lit = ((k * 7 + seed * 3) % 5) < 2; (lit ? Gl : Gd).box(0.9, 1.3, 0.01, lit ? '#e4bf7a' : '#3a4250', x, y, lit ? 0.008 : 0.0, { solid: false }); if (lit) Gd.box(0.9, 1.3, 0.01, '#5d6b76', x, y, 0.0, { solid: false }); k++; }
+      const lit = ((k * 7 + seed * 3) % 5) < 2; (lit ? Gl : Gd).box(0.9, 1.3, 0.01, lit ? '#e4bf7a' : glass, x, y, lit ? 0.008 : 0.0, { solid: false }); if (lit) Gd.box(0.9, 1.3, 0.01, '#5d6b76', x, y, 0.0, { solid: false }); k++; }
     if (f === balcony && i === n - 1) { K.box(1.6, 0.1, 0.8, trim, x, f * fh + 0.85, 0.4, { solid: false }); for (let j = 0; j <= 8; j++) K.box(0.025, 0.85, 0.025, '#3f4247', x - 0.78 + j * 0.195, f * fh + 1.3, 0.78, { line: 0.5, solid: false }); K.box(1.6, 0.04, 0.04, '#3f4247', x, f * fh + 1.73, 0.78, { solid: false }); K.box(0.3, 0.25, 0.3, '#8a6a52', x + 0.5, f * fh + 1.03, 0.55, { solid: false }); } }
   K.build(root); const gd = Gd.build(root), gl = Gl.build(root);
   return { root, wins, set: (n, wet) => { gl.visible = n !== 'day'; wins.forEach((W, i) => W.tex.set(n === 'day' ? 'day' : i % 2 ? 'room_dark' : 'room_lit', wet)); }, open: k => wins.forEach(W => W.open(k)) }; }
@@ -177,7 +177,7 @@ export function bus(o = {}) {
   K.box(0.04, 0.16, 0.5, '#dcd6c0', L / 2 + 0.01, 0.72, 0.8, { solid: false }).box(0.04, 0.16, 0.5, '#dcd6c0', L / 2 + 0.01, 0.72, -0.8, { solid: false }).box(0.04, 0.24, 0.24, '#7d3a34', -L / 2 - 0.01, 0.8, 0.95, { solid: false }).box(0.04, 0.24, 0.24, '#7d3a34', -L / 2 - 0.01, 0.8, -0.95, { solid: false });
   K.box(0.03, 0.34, 1.3, '#2c3036', L / 2 + 0.005, 2.78, 0, { solid: false, line: 0.6 }); K.box(0.6, 0.04, 0.06, '#2c3036', L / 2 - 0.1, 2.55, W / 2 + 0.25, { solid: false }); // blank number board, mirror arm
   K.build(out);
-  const leaves = doors.map(x => [-1, 1].map(s => { const g = group(x + s * dw / 2, 0, W / 2 - 0.01), D = new Kit({ line: 0.8 }); D.box(dw / 2 - 0.02, H - 0.75, 0.04, col, -s * (dw / 4), floor + (H - 0.75) / 2 - 0.1, 0, { solid: false }); D.box(dw / 2 - 0.14, 1.05, 0.015, '#2a323c', -s * (dw / 4), 1.75, 0.022, { solid: false, line: 0.4 }); D.build(g); out.add(g); return { g, s }; })).flat();
+  const leaves = doors.map(x => [-1, 1].map(s => { const g = group(x + s * dw / 2, 0, W / 2 - 0.01), D = new Kit({ line: 0.8 }); D.box(dw / 2 - 0.02, H - 0.75, 0.04, col, -s * (dw / 4), floor + (H - 0.75) / 2 - 0.1, 0, { solid: false }); D.box(dw / 2 - 0.14, 1.05, 0.015, o.glass || '#2a323c', -s * (dw / 4), 1.75, 0.022, { solid: false, line: 0.4 }); D.build(g); out.add(g); return { g, s }; })).flat();
   // inside
   const I = new Kit(), Gl = new Kit({ glow: 1, line: 0, cast: false, nosolid: true }); I.box(L - 0.2, 0.02, W - 0.2, '#5e544a', 0, floor + 0.01, 0, { solid: false, line: 0.4 }); I.box(L - 0.2, 0.02, W - 0.2, inner, 0, H - 0.1, 0, { solid: false });
   for (const s of [-1, 1]) I.box(L - 0.3, win[0] - floor - 0.05, 0.03, inner, 0, (floor + win[0]) / 2, s * (W / 2 - t - 0.02), { solid: false });

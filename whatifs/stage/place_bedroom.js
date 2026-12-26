@@ -3,11 +3,11 @@
 import * as THREE from 'three'; import { U } from './ink.js'; import { drawTex } from './shapes.js';
 import { Kit, group, dark, planks, floorSheet, flat, stain, cable, lights, bed, wardrobe, window, lamp, chair, shelf } from './stock.js';
 export function place(o = {}) {
-  const root = new THREE.Group(), K = { root, sat: 1.35, tint: true }, add = x => { root.add(x); return x; }, W = 6.2, D = 5.6, HH = 2.7, wall = '#5084a8', wsh = '#3c6888';
+  const root = new THREE.Group(), K = { root, sat: 1.5, tint: true }, add = x => { root.add(x); return x; }, W = 6.2, D = 5.6, HH = 2.7, wall = '#5084a8', wsh = '#3c6888';
   add(floorSheet(W + 0.4, D + 1.6, planks('#b07a4c', '#a47046', '#00000038', 8), 0, D / 2 + 0.6, [W / 1.4, D / 1.4]));
   const S = new Kit({ line: 0.8 }), wx0 = 2.05, wx1 = 2.95, wy0 = 0.85, wy1 = 2.35;
   S.box(wx0 + W / 2, HH, 0.12, wall, (-W / 2 + wx0) / 2, HH / 2, -0.06, { sh: wsh }).box(W / 2 - wx1, HH, 0.12, wall, (wx1 + W / 2) / 2, HH / 2, -0.06, { sh: wsh }).box(wx1 - wx0, wy0, 0.12, wall, (wx0 + wx1) / 2, wy0 / 2, -0.06, { sh: wsh }).box(wx1 - wx0, HH - wy1, 0.12, wall, (wx0 + wx1) / 2, (HH + wy1) / 2, -0.06, { sh: wsh });
-  S.box(0.12, HH, D + 1.4, dark(wall, 0.93), -W / 2 - 0.06, HH / 2, D / 2 + 0.7, { sh: wsh, line: 0 }).box(0.12, HH, D + 1.4, dark(wall, 0.93), W / 2 + 0.06, HH / 2, D / 2 + 0.7, { sh: wsh, line: 0 }); S.box(W, 0.08, 0.03, '#5e4a3c', 0, 0.04, 0.015, { solid: false });
+  S.box(0.12, HH, D + 1.4, dark(wall, 0.93), -W / 2 - 0.06, HH / 2, D / 2 + 0.7, { sh: wsh, line: 0, lit: true }).box(0.12, HH, D + 1.4, dark(wall, 0.93), W / 2 + 0.06, HH / 2, D / 2 + 0.7, { sh: wsh, line: 0, lit: true }); S.box(W, 0.08, 0.03, '#5e4a3c', 0, 0.04, 0.015, { solid: false });
   const win = window({ w: wx1 - wx0 - 0.1, h: wy1 - wy0 - 0.1, kind: 'sky', frame: '#e2dacb' }); win.root.position.set((wx0 + wx1) / 2, (wy0 + wy1) / 2, 0.0); add(win.root);
   for (const s of [-1, 1]) S.box(0.42, 1.75, 0.06, '#5a7ab8', (wx0 + wx1) / 2 + s * ((wx1 - wx0) / 2 + 0.22), 1.6, 0.14, { solid: false, sh: '#44609a' }); S.rod([wx0 - 0.6, 2.5, 0.16], [wx1 + 0.6, 2.5, 0.16], 0.012, '#3c3a38', { solid: false });
   // the bed, its head to the back wall; a duvet half off; a sock on the floor; a chair with clothes
@@ -18,7 +18,7 @@ export function place(o = {}) {
   // the shelf and its alarm clock; the wardrobe on the right wall; a lamp from the ceiling
   const sh = shelf({ w: 0.7, rows: 1, items: false }); sh.root.position.set(-0.55, 2.05, 0); add(sh.root); const bk = new Kit({ line: 0.7 }); for (let i = 0; i < 4; i++) bk.box(0.045, 0.2 + 0.03 * (i % 2), 0.17, ['#7a5a4c', '#5c6a7a', '#8a7a5a', '#6a7a5c'][i], -0.8 + i * 0.05, 2.17, 0.12, { solid: false }); bk.build(root);
   const al = group(-0.35, 2.07, 0.12), ak = new Kit({ line: 0.8 }); ak.cyl(0.07, 0.07, 0.05, '#8a3c38', 0, 0.08, 0, { rx: Math.PI / 2, s: 14, solid: false }).cyl(0.058, 0.058, 0.01, '#ece6d6', 0, 0.08, 0.026, { rx: Math.PI / 2, s: 14, solid: false, line: 0 }).ball(0.03, 0.02, 0.03, '#b8a06a', -0.05, 0.155, 0, { solid: false, s: 8, s2: 5 }).ball(0.03, 0.02, 0.03, '#b8a06a', 0.05, 0.155, 0, { solid: false, s: 8, s2: 5 }).box(0.008, 0.04, 0.004, '#1f1d24', 0, 0.095, 0.033, { solid: false, line: 0 }).box(0.03, 0.006, 0.004, '#1f1d24', 0.012, 0.08, 0.033, { solid: false, line: 0 }).rod([-0.04, 0.03, 0], [-0.055, 0.0, 0], 0.006, '#3c3a38', { solid: false }).rod([0.04, 0.03, 0], [0.055, 0.0, 0], 0.006, '#3c3a38', { solid: false }); ak.build(al); add(al); K.alarm = al;
-  const wr = wardrobe({ w: 1.1, h: 2.05, d: 0.6, col: '#527e9e' }); wr.root.position.set(W / 2, 0, 2.6); wr.root.rotation.y = -Math.PI / 2; add(wr.root);
+  const wr = wardrobe({ w: 1.1, h: 2.05, d: 0.6, col: '#527e9e' }); wr.root.position.set(W / 2, 0, 2.6); wr.root.rotation.y = -Math.PI / 2; add(wr.root); wr.root.traverse(o => { if (o.isMesh && o.material.side !== THREE.BackSide && o.material.uniforms?.uFlat) { o.material.uniforms.uFlat.value = 1; o.castShadow = false; } });
   const lm = lamp({ kind: 'hang', shade: '#e2b866', len: 0.5 }); lm.root.position.set(0.2, HH, 2.4); add(lm.root);
   add(stain(0.6, 0.4, '#6a5a44', -2.9, 2.2, 1.0, { ry: Math.PI / 2 })); // a mark on the wall where the bed rubs
   const Cl = new Kit({ line: 0.8, cast: false, flat: 1 }); Cl.box(W + 0.4, 0.1, D + 1.4, '#d4dcec', 0, HH + 0.05, D / 2 + 0.7, { solid: false }); Cl.build(root); S.build(root);
