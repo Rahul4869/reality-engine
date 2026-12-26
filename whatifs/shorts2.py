@@ -190,7 +190,8 @@ def _hand_title(r):
 
 def _past(r, now=None):
     """Was this film finished longer ago than the window in which films are sent (release.settle)? Then the pipeline does not upload it any more; what a person puts up is still opened."""
-    m = parse_iso(r.get("made")); return not m or ((now or now_utc()) - m).days > max(1, S("LADDER_WINDOW_DAYS", int))
+    from whatifs import release as REL
+    m = parse_iso(r.get("made")); return not m or REL._past(m, None, now or now_utc())      # one rule: what release.settle sends (a film of the present channel however old it is)
 
 def hand_text(rec):
     """The card of one film: one line and its link. All else the pipeline writes itself."""
@@ -200,10 +201,30 @@ def hand_text(rec):
 def _hand_card(r): return next((x for x in store().rows("Owner_Actions") if x.get("dedupe_key") == f"special|{r['id']}"), None)
 
 HAND_AGAIN_H = (24, 96)      # the card of a film that still waits is sent again after so many hours, and no more; never for what the pipeline does itself by then (POST_BY_HAND_H)
+NOBODY_ROW = 2      # Job 67 part 6: from the second film in a row that nobody put up, the next ones no longer wait POST_BY_HAND_H hours: the pipeline puts each up at its own hour
+def nobody_row(most=NOBODY_ROW):
+    """How many finished films in a row, the newest last, nobody put up: the pipeline uploaded them itself after their hours (publicdoor.record_hand, own). A film a person put up ends the row (its private file found,
+    publicdoor.hand_in; or posted whole, release.PUT_UP). Films of neither kind (the trial, a refused one, one still waiting) are passed over. Counted up to `most`. A tab that cannot be read = 0: the hours hold."""
+    from whatifs import publicdoor as DOOR, release as REL
+    from whatifs.core import safe_rows
+    try:
+        last = {}
+        for x in sorted((x for x in store().rows("Feature_Ledger") if x.get("stage") == DOOR.STAGE and x.get("feature") == "by_hand"), key=lambda x: str(x.get("ts") or "")): last[str(x.get("episode_id") or "")] = x.get("status")
+        whole = {str(x.get("id")) for x in safe_rows(REL.TAB) if x.get("platform") == "youtube" and x.get("note") == REL.PUT_UP}; n = 0
+        for r in sorted((r for r in _rows() if _made(r)), key=lambda r: str(r.get("made")), reverse=True):
+            fid = str(r.get("id")); k = last.get(fid)
+            if k == "in" or fid in whole: break
+            if k == "own": n += 1
+            if n >= most: break
+        return n
+    except Exception as e: log(f"the films nobody put up were not counted ({scrub(e)[:100]}): each waits its hours", "WARN"); return 0
+
 def hand_words(r=None, now=None):
     """What becomes of a film nobody puts up, as its card says it."""
     if r and _past(r, now): return "it waits until somebody puts it up: it is too old for the pipeline to do that itself"
-    h = S("POST_BY_HAND_H", float); return f"{h:g} hours after this card the pipeline puts it up itself" if h > 0 else "it waits until somebody puts it up"
+    h = S("POST_BY_HAND_H", float)
+    if h > 0 and nobody_row() >= NOBODY_ROW: return "nobody put the last films up: the pipeline puts this one up itself at its hour, unless somebody puts it up first"
+    return f"{h:g} hours after this card the pipeline puts it up itself" if h > 0 else "it waits until somebody puts it up"
 
 def _hand_again(now):
     """The two reminders, on the card's own way (mail, WhatsApp): `count` on its row says how often it went out. One message a day at most: it speaks for every film that waits. Never in a pause."""
@@ -310,12 +331,14 @@ def on_youtube(r):
 
 def _too_late(clear, now):
     """The ONE film the pipeline puts up itself now, or None: the oldest that waits, once its card is POST_BY_HAND_H hours old, not in a pause and not while another film of ours is on its way: the others wait on, a person may still put them up.
-    `clear` = the ids that are surely not on the channel. One made longer ago than the window in which films are sent stays the person's: release.settle would never send it (row L82, 25 Dec 2026)."""
-    from whatifs import publicdoor as DOOR
+    Job 67 part 6: from the second film in a row that nobody put up (nobody_row) it does not wait those hours again: its card stays open until its own hour (the release queue's, release._near and _same_day), a person may
+    still be faster; as soon as a person puts one up, the hours hold again. `clear` = the ids that are surely not on the channel. One too old for release.settle to send stays the person's (_past)."""
+    from whatifs import publicdoor as DOOR, release as REL
     from whatifs.manage import paused
     h = S("POST_BY_HAND_H", float); rows = _rows()
     if h <= 0 or paused() or any(r.get("status") != HAND_WAITS for r in on_way(rows, now)): return None
     r = min((r for r in rows if r["id"] in clear and r.get("status") == HAND_WAITS and not _past(r, now) and DOOR.verdict(r["id"])[0] == "pass"), key=lambda r: str(r.get("made")), default=None); t = parse_iso((_hand_card(r) or {}).get("created")) if r else None
+    if t and nobody_row() >= NOBODY_ROW: return None if REL._near(r["id"], now) or REL._same_day(r["id"], now) else r
     return r if t and (now - t).total_seconds() > h * 3600 else None
 
 HIDDEN = ("private", "unlisted")      # put up and not public yet
