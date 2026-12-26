@@ -212,7 +212,7 @@ def quietly(n=40):
 def test_d_a_long_shot_is_split_by_the_next_size_nearer_and_another_view_never_by_a_jump_of_place():
     lines = quietly(); rows = [plain(0, lines=lines, camera={"view": "front", "on": "all", "size": "room"}), plain(14, lines=lines), plain(27, lines=lines)]
     got = ST.fill(rows, lines, rooms())
-    assert max(flat(got, lines)) <= CW.LONGEST_S and sum(flat(got, lines)) / len(got) <= CW.MEAN_MOST
+    assert max(flat(got, lines)) <= CW.LONGEST_S and sum(flat(got, lines)) / len(got) <= SR.MEAN_MOST
     a, b = got[0], got[1]
     assert (a["camera"]["size"], b["camera"]["size"]) == ("room", "whole") and a["camera"]["view"] != b["camera"]["view"] and b["place"] == a["place"] == "kitchen"
     assert all(r["place"] == lines[r["line"]]["place"] for r in got) and ST.hard_faults(got, lines, CW.cast(lines, SPINE), rooms()) == []
@@ -307,7 +307,7 @@ def test_e_the_whole_paper_goes_through_rooms_shots_refused_rows_stand_ins_and_c
     cut = json.dumps(rooms_answer())[:60]
     w = Planted(rooms=[cut, None], shots=[rough, json.dumps({"rows": []})[:8], rough, rough]); got = run(tmp_path, w)
     assert w.steps() == ["rooms", "rooms", "shots", "shots", "shots", "shots", "reshoot"] and hard(got) == []
-    d = CW.lengths(got["rows"], got["lines"]); assert max(d) <= CW.LONGEST_S and sum(d) / len(d) <= CW.MEAN_MOST and any(r["kind"] == "insert" for r in got["rows"])
+    d = CW.lengths(got["rows"], got["lines"]); assert max(d) <= CW.LONGEST_S and sum(d) / len(d) <= SR.MEAN_MOST and any(r["kind"] == "insert" for r in got["rows"])
     soft = ST.count_faults(got["rows"], got["lines"]); assert all("no insert for" in f for f in soft), soft
     assert [f for f in got["soft"] if f.startswith("row ")] == soft
 

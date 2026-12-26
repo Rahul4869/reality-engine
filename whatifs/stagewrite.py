@@ -101,9 +101,9 @@ Write the rows of the lines below. A row starts on a word of a line. Answer ONLY
   "wants": "what somebody in the picture wants or fears now", "sound": "a recording's name or empty"}]}
 Leave out a field that is null or empty: code fills it. An insert row has no who.
 THE RULES
-1. A shot is 3 to 4.5 seconds at the longest, 2.9 on average (about 21 a minute).
-2. The camera looks at ONE person, ONE thing, or "all" (everybody in the picture: where two people are seen together). It stands ("still") while a face, a joke or a number is read.
-   It moves only when the move tells something (follow somebody, uncover something): at most one shot in four.
+1. A shot is 3 to 4.5 seconds at the longest, 2.9 on average (about 21 a minute); code cuts the longer ones once more, nearer, to about 30 a minute.
+2. The camera looks at ONE person, ONE thing, or "all" (everybody in the picture: where two people are seen together). Write "still" nearly everywhere: code lays a slow push in on more
+   than half of those shots by itself, and none where words or a number are read. Another move only when it tells something (follow somebody, uncover something): at most one shot in four.
 3. At least half of the shots are near (eyes, face, waist, thing). Never two shots beside each other with the same view and size. "eyes" at most once in two minutes.
 4. An insert at least every 20 seconds (never later than 40), never two in a row: the rule on its note, a number, a clock, a phone. Each claim gets a proof one can see. A number stands beside its thing ("with").
 5. The first two seconds show the what-if itself and say it. No silent walk as an opening.
@@ -291,7 +291,7 @@ def count_faults(rows, lines, clock=None):
     """The counts over the film (the order's points 2, 3, 4, 7 and the eyes), each "row 3: why": code mends what it can, the rest is noted and holds nothing. clock: the film's real clock, else the estimate."""
     n = len(rows); clock = clock or _clock(lines); s = [CW._start(r, clock) for r in rows]; d = [b - a for a, b in zip(s, s[1:] + [clock["words"][-1]["t1"] if clock["words"] else 0.0])]; F = []; cam = [r["camera"] for r in rows]
     moved = [i for i, c in enumerate(cam) if c["move"] != "still"]
-    if len(moved) > SR.MOVES_MOST * n: F.append(f"row {moved[0]}: {len(moved)} of {n} shots move the camera, at most one in four")
+    if len(moved) > SR.MOVES_MOST * n: F.append(f"row {moved[0]}: {len(moved)} of {n} shots have a camera move of the writer's, at most one in four")
     far = [i for i, r in enumerate(rows) if r["kind"] != "insert" and r["camera"]["size"] not in NEAR]
     if 2 * (n - len(far)) < n: F.append(f"row {far[0]}: {n - len(far)} of {n} shots are near, fewer than half")
     F += [f"row {i}: the same view and size as the shot before" for i in range(1, n) if "insert" not in (rows[i - 1]["kind"], rows[i]["kind"]) and (cam[i - 1]["view"], cam[i - 1]["size"]) == (cam[i]["view"], cam[i]["size"])]
@@ -463,12 +463,12 @@ def _parts(r, f):
 
 
 def fill(rows, lines, rooms):
-    """The table in time order with no shot over comicwrite.LONGEST_S and no mean over MEAN_MOST: a long one goes on a size nearer from another view, in the same room."""
+    """The table in time order with no shot over comicwrite.LONGEST_S and no mean over stagerows.MEAN_MOST: a long one goes on a size nearer from another view, in the same room."""
     rows = _order(rows, lines, rooms); clock = _clock(lines)
     for _ in range(4 * max(1, len(clock["words"]))):
-        d = CW.lengths(rows, lines); mean = sum(d) / len(d)
+        d = CW.lengths(rows, lines); mean = sum(d) / len(d)      # about 30 shots a minute (stagerows.MEAN_MOST)
         for j in sorted(range(len(d)), key=lambda x: -d[x]):
-            if d[j] <= CW.LONGEST_S and mean <= CW.MEAN_MOST: return settle(rows)
+            if d[j] <= CW.LONGEST_S and mean <= SR.MEAN_MOST: return settle(rows)
             a = CW._start(rows[j], clock); cut = _cut(rows, j, clock, a + d[j] / 2)
             if cut is None: continue
             r = rows[j]; f = (CW._start({"line": cut[0], "word": cut[1]}, clock) - a) / d[j]

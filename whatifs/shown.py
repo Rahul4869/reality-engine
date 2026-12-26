@@ -31,19 +31,21 @@ def story_film(row):
     from whatifs import storyshort as STY
     return bool(STY.told(row) or scene_mark(row)[0])
 
+def public_hour(r, now=None):
+    """When a long film (a row of kind "setfilm" with its address) went public: the HD gate's own note, the day of its slot, the minute our code first saw it public, else its row's hour. None = not public yet."""
+    from whatifs import comicfilm as CF, hdgate as HG, publish as PUB
+    y = str(r.get("yt_id")); st = store(); w = next((x for x in st.rows(HG.TAB) if str(x.get("vid")) == y), None) or {}
+    if w and w.get("state") not in (HG.PUBLIC, HG.CAP): return None
+    at = parse_iso(CF._tried(str(r.get("id"))).get("at"))
+    if at and at > (now or now_utc()): return None
+    up = next((x.get("public_at") or x.get("ts") for x in st.rows(PUB.LEDGER) if str(x.get("yt_id")) == y), None)
+    return parse_iso(w.get("public_at")) or at or parse_iso(up) or parse_iso(r.get("ts"))
+
 def long_films(now=None):
     """[(row of tab Specials, when it went public)] of every public long film (kind "setfilm"), newest first: POSTED with its address; one the HD gate still holds private is not public."""
-    from whatifs import hdgate as HG, publish as PUB
-    now = now or now_utc(); st = store()
-    rows = [r for r in st.rows("Specials") if r.get("kind") == "setfilm" and r.get("status") == "POSTED" and str(r.get("yt_id") or "").strip()]
-    if not rows: return []
-    wait = {str(r.get("vid")): r for r in st.rows(HG.TAB)}; up = {str(r.get("yt_id")): r.get("public_at") or r.get("ts") for r in st.rows(PUB.LEDGER)}; out = []
-    for r in rows:
-        w = wait.get(str(r["yt_id"]))
-        if w and w.get("state") not in (HG.PUBLIC, HG.CAP): continue
-        t = parse_iso((w or {}).get("public_at") or up.get(str(r["yt_id"])) or r.get("ts"))
-        if t and t <= now: out.append((r, t))
-    return sorted(out, key=lambda x: x[1], reverse=True)
+    now = now or now_utc()
+    rows = [r for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("status") == "POSTED" and str(r.get("yt_id") or "").strip()]
+    return sorted(((r, t) for r in rows if (t := public_hour(r, now)) and t <= now), key=lambda x: x[1], reverse=True)
 
 def _told():
     try: v = json.loads(S("SHOWN_LOOKED") or "{}")

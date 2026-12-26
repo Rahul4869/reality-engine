@@ -29,7 +29,10 @@ FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly",
 KEYS = ("line", "word", "kind", "place", "set", "light", "camera", "who", "things", "insert", "beats", "wants", "sound")
 PERSON = ("person", "spot", "to_spot", "action", "target", "faces", "face", "holds")
 WHO_MOST = 3                    # people with a part in one shot; more are the crowd of the place
-MOVES_MOST = 0.25               # the camera stands: at most one shot in four moves it
+MOVES_MOST = 0.25               # the writer's own moves (a walk followed, something uncovered, round somebody): at most so many of the shots; the slow push in is laid by code (comicstage.pushes)
+PUSH_SHARE, PUSH_LEAST, PUSH_MOST = 0.6, 0.5, 2 / 3      # 26 Dec 2026, counted on 23 films (the desk): a slow eased push in on half to two thirds of the shots, the others stand
+PUSH_RATE, PUSH_S, PUSH_SHORT_S = 0.0014, 1.0, 0.5       # so much of the picture a frame on the mean of the move, about so many seconds long, never shorter than the last
+MEAN_MOST = 2.1                 # seconds of a shot on the mean: about 30 shots a minute
 INSERT_EVERY_S = 20.0           # a flat insert (a number, a note, a dial) at least so often
 EYES_EVERY_S = 120.0            # the eyes alone (chin and hair cut) at most so often: between them it is a face
 

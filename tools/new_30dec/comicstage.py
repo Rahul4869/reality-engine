@@ -1,0 +1,180 @@
+"""THE STAGE'S SHELL: a long film drawn by our own stage (whatifs/stage, three.js in a headless browser), called like comicshots.film. See docs/CURRENT/SYSTEM.md."""
+# `film` replaces comicshots.film for such films: the rows in a row with one place are a scene, a scene is its own file, a later run draws only what is missing or changed, and the scenes are joined without coding again. The rows' form: stagerows.py.
+from __future__ import annotations
+
+import glob, hashlib, json, os, shutil, subprocess, tempfile
+
+from whatifs import comicshots as CS, stagerows as SR
+
+STAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stage")
+LAST = {"drawn": [], "kept": [], "notes": [], "rows": {}, "lacks": {}}      # what the last film() did: the scenes it drew, the scenes it found made, what it noted, the drawer's note of each row, the places and spots a scene lacked (by its first row)
+
+SHAPE = "scale=in_range=full:out_range=limited,format=yuv420p,setparams=colorspace=unknown"      # a JPEG is full range; the other pieces of a film are not, and they are joined as they are
+scenes = CS.scenes      # [[row indices]]: the rows in a row with one place
+
+
+class NotDrawn(RuntimeError):
+    """The stage could not draw it; the words say why."""
+
+
+def _rare_eyes(rows, sp, fps):
+    """The rows as they are drawn: a shot of the eyes within two minutes of the last one becomes a face. The rows given stay as they are."""
+    out, last = [], None
+    for r, (a, _) in zip(rows, sp):
+        c = r.get("camera") or {}
+        if c.get("size") == "eyes":
+            if last is not None and a / fps - last < SR.EYES_EVERY_S: r = dict(r, camera=dict(c, size="face"))
+            else: last = a / fps
+        out.append(r)
+    return out
+
+
+def _reads(r):
+    """Has this shot words or a number to read (an insert, a thing with words on it)?"""
+    return r.get("kind") == "insert" or bool(r.get("insert")) or any(str(t.get("text") or "").strip() for t in r.get("things") or [])
+
+
+def pushes(rows, clock, fps=SR.FPS):
+    """{row: (first frame, frame after the last)} of the slow push in, laid by code on PUSH_SHARE of all shots, spread evenly over those that may have one: not while words or a number are read, not in a held
+    picture, not in the last picture, not where the camera moves already."""
+    sp = CS.spans(rows, clock, fps); held = [(round(x * fps), round(y * fps)) for x, y in clock.get("held") or []]; free = {}
+    for i, (r, (a, b)) in enumerate(zip(rows, sp)):
+        if i == len(rows) - 1 or _reads(r) or (r.get("camera") or {}).get("move") != "still": continue
+        for x, y in sorted(h for h in held if h[0] < b and h[1] > a):      # before the held picture, else after it
+            if x - a >= SR.PUSH_SHORT_S * fps: b = x; break
+            a = max(a, y)
+        if b - a >= SR.PUSH_SHORT_S * fps: free[i] = (a, min(b, a + round(SR.PUSH_S * fps)))
+    want = min(1.0, SR.PUSH_SHARE * len(rows) / len(free)) if free else 0.0; out, owed = {}, 0.5
+    for i, x in free.items():
+        owed += want
+        if owed >= 1.0 - 1e-9: owed -= 1.0; out[i] = x
+    return out
+
+
+def pushed_share(rows, clock, fps=SR.FPS):
+    """What part of the shots has the slow push in."""
+    return len(pushes(rows, clock, fps)) / len(rows) if rows else 0.0
+
+
+def paper(rows, clock, k, fps=SR.FPS):
+    """What the drawer needs of scene k. Frames are rounded on the film's clock and then counted from the scene's first, so the scenes add up to the film's length exactly."""
+    g = scenes(rows)[k]; sp = CS.spans(rows, clock, fps); rows = _rare_eyes(rows, sp, fps); a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
+    shots = [dict(rows[i], row=i, **{"from": sp[i][0] - a, "to": sp[i][1] - a}) for i in g]
+    for x, y in clock.get("held") or []:      # the held picture of a big moment, in the shot it begins in
+        x, y = round(x * fps) - a, round(y * fps) - a; s = next((s for s in shots if s["from"] <= x < s["to"]), None)
+        if s and min(y, s["to"]) > x: s.setdefault("held", []).append([x, min(y, s["to"])])
+    for i, (x, y) in pushes(rows, clock, fps).items():
+        if i in g: shots[i - g[0]]["push"] = [x - a, y - a, round(SR.PUSH_RATE * (y - x), 5)]      # from, to, how much of the picture in all
+    said = []
+    for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
+        who = None if ln is None else clock["lines"][ln].get("who")      # the narrator has no name here: he moves no mouth
+        if who and w["t1"] > t0 and w["t0"] < t1: said.append({"who": who, "w": w.get("w") or "", "t0": round(max(w["t0"], t0) - t0, 3), "t1": round(min(w["t1"], t1) - t0, 3)})
+    return {"fps": fps, "place": rows[g[0]].get("set") or rows[g[0]].get("place"), "frames": b - a, "t0": t0, "shots": shots, "said": said}
+
+
+def ready():
+    """Said before the first frame: what this machine lacks."""
+    if not shutil.which("node"): raise NotDrawn("node is not installed on this machine, and the stage draws with it")
+    if not os.path.isdir(os.path.join(STAGE, "node_modules", "three")): raise NotDrawn("three.js is not installed: run npm ci in whatifs/stage")
+
+
+def run_draw(paper, out, a, b, procs=2, gl="", limit=5000, size=()):
+    """Frames a to b of a scene paper into the folder out, by draw.mjs; its last line says how it went."""
+    ready()
+    cmd = ["node", os.path.join(STAGE, "draw.mjs"), f"paper={paper}", f"out={out}", f"from={a}", f"to={b}", f"procs={procs}", f"limit={limit}", *([f"gl={gl}"] if gl else []), *([f"w={size[0]}", f"h={size[1]}"] if size else [])]
+    try: r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=limit + 120)      # a little more: the drawer stops itself first
+    except subprocess.TimeoutExpired: raise NotDrawn(f"the drawer did not end within {limit + 120} seconds")
+    lines = [x for x in (r.stdout or "").splitlines() if x.strip()]
+    try: got = json.loads(lines[-1]); missing, black = int(got["missing"]), int(got["black"])
+    except (IndexError, KeyError, TypeError, ValueError): raise NotDrawn(f"the drawer gave no report: {((r.stderr or '').strip() or (lines[-1] if lines else 'it said nothing'))[-600:]}")
+    if missing: raise NotDrawn(f"{missing} frames are missing: {got.get('why') or 'no reason given'}")
+    if black: raise NotDrawn(f"{black} black pictures")
+    return got
+
+
+def stage_mark(place):
+    """What draws a scene of this place: a change in it draws the scene anew; another place's room does not."""
+    h = hashlib.md5()
+    for f in sorted(glob.glob(os.path.join(glob.escape(STAGE), "*.js")), key=os.path.basename):
+        n = os.path.basename(f)
+        if n.startswith("place_") and n != f"place_{place}.js": continue
+        with open(f, "rb") as s: h.update(n.encode() + b"\0" + s.read() + b"\0")
+    return h.hexdigest()[:12]
+
+
+def files(rows, clock, fps=SR.FPS):
+    """The file name of each scene: the same name = the same pictures (its paper and the drawer's code are in it)."""
+    P = [paper(rows, clock, k, fps) for k in range(len(scenes(rows)))]
+    return [f"scene{k:03d}_" + hashlib.md5((json.dumps(p, sort_keys=True) + stage_mark(p["place"])).encode()).hexdigest()[:12] + ".mp4" for k, p in enumerate(P)]
+
+
+def shares(rows, clock, n, fps=SR.FPS):
+    """[the scenes of machine 0, of machine 1, ...]: the longest first, each to the machine with the fewest frames so far; the same answer on every machine."""
+    frames = [paper(rows, clock, k, fps)["frames"] for k in range(len(scenes(rows)))]; load, whose = [0] * n, [set() for _ in range(n)]
+    for i in sorted(range(len(frames)), key=lambda i: (-frames[i], i)): m = load.index(min(load)); load[m] += frames[i]; whose[m].add(i)
+    return whose
+
+
+def draw(rows, clock, k, path, fps=SR.FPS, size=()):
+    """Scene k alone, into path. size = drawn smaller and enlarged to the film's own shape (where a machine's minutes are counted)."""
+    _draw_scene(paper(rows, clock, k, fps), path, None, **({"size": size} if size else {}))
+
+
+def code_words(fps, size=()):
+    """ffmpeg's words between a scene's pictures and its file: the one shape all film pieces have."""
+    return ["-vf", ("scale=1920:1080:flags=lanczos," if size else "") + SHAPE, *CS._code(fps)]
+
+
+def note_file(p, got, path):
+    """A scene's notes beside its film, by film row."""
+    with open(path[:-4] + ".json", "w", encoding="utf-8", newline="\n") as f: json.dump({str(p["shots"][int(i)]["row"]) if i.isdigit() else i: v for i, v in got.items()}, f)
+
+
+def _draw_scene(p, path, procs, size=()):
+    """One scene as its own file, in the one shape all film pieces have: written beside, then put in its place, so a stopped run leaves no half scene. Its notes lie beside it, by film row."""
+    tmp = tempfile.mkdtemp(prefix="stage_"); part = path + ".part.mp4"
+    try:
+        sheet = os.path.join(tmp, "paper.json"); frames = os.path.join(tmp, "frames")
+        with open(sheet, "w", encoding="utf-8", newline="\n") as f: json.dump(p, f)
+        run_draw(sheet, frames, 0, p["frames"], **({} if procs is None else {"procs": procs}), **({"size": size} if size else {}))
+        noted = os.path.join(frames, "notes.json"); got = {}
+        if os.path.isfile(noted):
+            with open(noted, encoding="utf-8") as f: got = json.load(f)
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{p['fps']:g}", "-i", os.path.join(frames, "f%05d.jpg"), *code_words(p["fps"], size), part], capture_output=True, text=True, errors="replace")
+        if r.returncode: raise NotDrawn(f"its file could not be written: {(r.stderr or '').strip()[-600:]}")
+        note_file(p, got, path)
+        os.replace(part, path)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+        if os.path.exists(part): os.remove(part)
+
+
+def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None, share=None):
+    """The film without sound, as long as the clock's end, to the frame. A scene whose file is there for the same paper and the same drawer is not drawn again, so a later run goes on where one stopped. share=(k, n): only the scenes of
+    machine k of n are drawn, nothing is joined and "" comes back. places and lib are not needed here (the rooms are the stage's own); they keep comicshots.film's call."""
+    notes = notes if notes is not None else []; parts = out + ".scenes"; os.makedirs(parts, exist_ok=True)
+    LAST.update(drawn=[], kept=[], notes=notes, rows={}, lacks={})
+    papers = [paper(rows, clock, k, fps) for k in range(len(scenes(rows)))]; names = files(rows, clock, fps); paths = [os.path.join(parts, n) for n in names]
+    mine = range(len(papers)) if share is None else shares(rows, clock, share[1], fps)[share[0]]
+    for k, (p, path) in enumerate(zip(papers, paths)):      # one after another: draw.mjs itself uses two browsers
+        if k not in mine: continue
+        if os.path.isfile(path): LAST["kept"].append(k)
+        else:
+            try: _draw_scene(p, path, procs)
+            except NotDrawn as e: raise NotDrawn(f"scene {k} ({p['place']}): {e}") from e
+            LAST["drawn"].append(k)
+            for n in os.listdir(parts):
+                if n.startswith(f"scene{k:03d}_") and not n.startswith(names[k][:-4]): os.remove(os.path.join(parts, n))      # what earlier rows or an earlier drawer made of this scene
+        if os.path.isfile(path[:-4] + ".json"):
+            with open(path[:-4] + ".json", encoding="utf-8") as f: got = json.load(f)
+            lacked = got.pop("lacks", None) or {}
+            for x in lacked:      # drawn with a plain stand-in
+                if f"the stage lacks {x}" not in notes: notes.append(f"the stage lacks {x}")
+            wrong = sorted(x for x in lacked if x.startswith(("place ", "spot ")))      # a room or a spot that is not there makes a wrong film: comiccheck fails it
+            if wrong: LAST["lacks"][str(p["shots"][0]["row"])] = wrong
+            LAST["rows"].update(got)
+    if share is not None: return ""
+    lst = out + ".list.txt"
+    with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in paths))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy", "-an", "-movflags", "+faststart", out], check=True, timeout=900)
+    return out

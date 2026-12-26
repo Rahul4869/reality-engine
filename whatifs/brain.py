@@ -233,8 +233,12 @@ def _short_ids():
     try:
         from whatifs import ladder as LAD; went = LAD.posted_at()      # v12 V2c-b: a Short the owner approved first went public later than it was made
     except Exception: went = {}
+    from whatifs import shown as SHOWN
     for s in _rows("Specials"):
-        if s.get("yt_id"): out.append((s.get("id"), s.get("yt_id"), went.get(s.get("id")) or s.get("ts"), s.get("title", ""), s.get("format", "")))
+        if s.get("yt_id") and s.get("kind") == "setfilm":      # 30 Dec 2026: a long film's age counts from the hour it became public (made days before, it waits for its slot); not public yet = not in the list
+            t = SHOWN.public_hour(s)
+            if t: out.append((s.get("id"), s.get("yt_id"), iso(t), s.get("title", ""), s.get("format", "")))
+        elif s.get("yt_id"): out.append((s.get("id"), s.get("yt_id"), went.get(s.get("id")) or s.get("ts"), s.get("title", ""), s.get("format", "")))
     for p in _rows("Pilots"):
         if p.get("yt_id"): out.append((p.get("id"), p.get("yt_id"), p.get("ts"), p.get("hook", ""), p.get("premise", "")))
     return out
