@@ -11,7 +11,8 @@ import re
 
 KINDS = ("long", "short")
 SECOND_BY_S, ALIVE_S, INSERT_MOST_S = 2.0, 8.0, {"long": 2.0, "short": 1.0}      # law 1
-STEPS = ("impossible", "proof", "question"); STEP_BY_S, WHAT_IF_BY_S = (3.0, 8.0, 11.0), 2.5      # law 2
+STEPS = ("impossible", "proof", "question"); STEP_BY_S, WHAT_IF_BY_S = (1.0, 4.0, 8.0), 2.5      # law 2 (long): each step starts by its second
+STEP_S, SHORT_STEP_BY_S = (2.0, 4.0), (3.0, 8.0, 11.0)      # law 2: a long film's step lasts so long; a short's starts
 END_AFTER_S, ANSWER_LAST_S = 2.5, 10.0             # law 3: short, long
 PLACE_MOST_S = 90.0                                # law 4 (long)
 SAD_MOST_S = 15.0                                  # law 5
@@ -28,7 +29,7 @@ ASK = re.compile(r"\bsubscrib\w*|(?:^|[.!?]\s*|\bplease\s+)(?:like|share|follow|
 # The short's stand here for the writer of a short drawn by our own stage: there is no such writer yet, so nothing sends them.
 SHORT_TEXT = "\n".join((
     f'L1. A second person or creature does or says something to the hero by second {SECOND_BY_S:g} ("to_hero": its name). Every line of the first {ALIVE_S:g} s names the living beings in its picture ("in_picture": [names]); one picture at most has none (an insert, as words on a note), at most {INSERT_MOST_S["short"]:g} s.',
-    f'L2. Mark three lines "opening": "impossible" (by second {STEP_BY_S[0]:g}), then "proof" (by second {STEP_BY_S[1]:g}), then "question" (by second {STEP_BY_S[2]:g}); the sentence "What if ..." starts by second {WHAT_IF_BY_S:g}.',
+    f'L2. Mark three lines "opening": "impossible" (by second {SHORT_STEP_BY_S[0]:g}), then "proof" (by second {SHORT_STEP_BY_S[1]:g}), then "question" (by second {SHORT_STEP_BY_S[2]:g}); the sentence "What if ..." starts by second {WHAT_IF_BY_S:g}.',
     f'L3. The line that answers the film\'s question is marked "answer": true; the story ends at most {END_AFTER_S:g} s after that line ends.',
     f'L4. Of long films only: no stay in one place over {PLACE_MOST_S:g} s in one go.',
     f'L5. Mark sad lines "sad": true and the climax "climax": true; before the climax a run of sad lines lasts at most {SAD_MOST_S:g} s.',
@@ -93,12 +94,17 @@ def _second_by_2(f):
 def _three_steps(f):
     out, got = [], []
     o = f.p.get("opening") if isinstance(f.p.get("opening"), dict) else {}
-    for n, by in zip(STEPS, STEP_BY_S):
+    for n, by in zip(STEPS, STEP_BY_S if f.kind == "long" else SHORT_STEP_BY_S):
         i = f.i(o.get(n))
         if i is None: out.append(f'line 0: no line is the opening\'s "{n}": mark one "opening": "{n}" that starts by second {by:g}.'); continue
         got.append(i)
         if f.T[i][0] > by + 1e-6: out.append(f'{f.at(i)}: the opening\'s "{n}" starts after second {by:g}: move it earlier or shorten the lines before it.')
     if any(b <= a for a, b in zip(got, got[1:])): out.append(f'line {got[0]}: the opening is out of order: the impossible comes first, then the proof, then the question.')
+    elif f.kind == "long" and len(got) == len(STEPS):
+        for n, i, j in zip(STEPS, got, got[1:] + [None]):
+            d = (f.stop(i) if j is None else f.T[j][0]) - f.T[i][0]
+            if not STEP_S[0] - 1e-6 <= d <= STEP_S[1] + 1e-6: out.append(f'{f.at(i)}: the opening\'s step "{n}" lasts {d:.1f} s, not {STEP_S[0]:g} to {STEP_S[1]:g}: make its lines shorter or longer.')
+    if f.kind == "long" and not str(f.lines[0].get("power") or "").strip(): out.append('line 0: the first sentence does not show the power at work: let it act there and give that line "power": its name.')
     t = None
     for i, l in enumerate(f.lines):
         w = [_word(x) for x in _say(l).split()]

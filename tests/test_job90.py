@@ -30,3 +30,11 @@ def test_a_a_stage_film_is_told_it_is_jointed_people_who_do_things(monkeypatch):
     assert "drawn comic" in CW._system(CW.SPINE)
     cell(monkeypatch, COMIC_DRAWER="stage"); s = CW._system(CW.SPINE)
     assert "jointed people who DO things" in s and "camera stands still" in s and "drawn comic:" not in s
+
+
+# D: the first ten seconds are three steps
+def test_d_the_opening_is_three_steps_of_two_to_four_seconds_with_the_power_in_the_first():
+    assert FL.faults(FL.named(T.good()), "long") == []
+    ls = T.good(); ls[1]["say"] += " and waits there for long"; got = FL.faults(FL.named(ls), "long"); assert any('"proof" lasts' in s and "2 to 4" in s for s in got), got
+    ls = T.good(); ls[0].pop("power"); assert any("first sentence" in s for s in FL.faults(FL.named(ls), "long"))
+    for w in ("three steps", "2 to 4 s", "second question", "by second 2.5", "by second 2", "first sentence"): assert w in CW.WORDS_ASK, w

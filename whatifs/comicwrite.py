@@ -579,6 +579,8 @@ WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). A
  "chapters": [{{"name": "a chapter name that is a joke and never tells the end", "line": index of its first line in THIS act}}]}}
 Give "seen" on every line; leave out any other field that is empty, false or 0.
 When the idea strikes, never the same way twice running: the hero says it, somebody else does it, or we only see it; its result comes within one line.
+In act 1 the first ten seconds are three steps of 2 to 4 s each: the impossible thing seen; the proof that it is so; a second question before the first one dies.
+The power is at work in the first sentence, "What if" starts by second 2.5, and the second person (where the story has one) does something by second 2.
 The hero speaks aloud by 10 s, a second voice by 35 s; never 40 s with the narrator alone.
 Mark "still": true on the lines of the great choice and of one still scene (two runs at most, up to 60 s and 40 s): no joke is asked there.
 Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up; 3 people praise or curse the hero to the face without knowing it was the hero; 4 an earlier joke returns, changed;

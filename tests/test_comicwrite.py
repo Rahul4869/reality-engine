@@ -20,8 +20,8 @@ def good():
 
 def marked(lines):
     """The marks of the film's nine laws (whatifs/filmlaws) on the made-up lines: an opening with a second one in it, five big moments, one hidden thing, the story's end and one ask after it."""
-    lines[0].update(say="what if " + lines[0]["say"], in_picture=["man", "Tom"], to_hero="Tom", opening="impossible")
-    lines[1].update(in_picture=["man"], opening="proof", new=True); lines[2].update(in_picture=["man"], opening="question")
+    lines[0].update(say="what if the kettle sets the man down", power="kettle", in_picture=["man", "Tom"], to_hero="Tom", opening="impossible")
+    lines[1].update(say="the man sets the kettle down near window 1 again", in_picture=["man"], opening="proof", new=True); lines[2].update(say="the man sets the kettle down near window 2 again", in_picture=["man"], opening="question")
     for k, i in enumerate((30, 70, 86, 116, 142)):      # outside the runs the older tests make still or hold
         lines[i].update(hold=1.25, new=True, moment={"word": "", "at": 0, "build": [{"from": -1, "to": 0, "sound": "a rising hum", "cut": "near"}], "out_from": 0, "out_to": 1.2,
                                                      "hit_sound": f"clang {k}", "face_from": "calm", "face_to": "surprised"}); lines[i + 1]["new"] = True
@@ -37,8 +37,8 @@ def faults(lines, rows=()):
 def test_the_good_set_has_no_fault_and_its_clock_runs_at_the_speed_of_speech():
     lines = good(); clock = CW.estimate(lines)
     assert faults(lines) == []
-    assert len(clock["words"]) == 12 * N + 2 and len(clock["lines"]) == N and clock["lines"][3] == {"first": 38, "last": 49, "who": ""}      # line 0 begins "what if"
-    assert clock["words"][-1]["t1"] == pytest.approx((12 * N + 2) / CW.WPS + 5 * 1.25)      # and five moments hold 1.25 s
+    assert len(clock["words"]) == 12 * N - 8 and len(clock["lines"]) == N and clock["lines"][3] == {"first": 28, "last": 39, "who": ""}      # the three steps of the opening are short lines
+    assert clock["words"][-1]["t1"] == pytest.approx((12 * N - 8) / CW.WPS + 5 * 1.25)      # and five moments hold 1.25 s
 
 
 def _set(i, **kw):

@@ -43,7 +43,7 @@ THE ARC AND THE ENDS (25 Dec 2026, JOB 71): the comic films of 8 to 11 minutes. 
 
 THE FILM'S NINE LAWS (26 Dec 2026): code checks each. The words in quotes are fields of a line, added to its JSON where they apply; keep them when you write a line again.
 L1. A second person or creature does or says something to the hero by second 2 ("to_hero": its name). Every line of the first 8 s names the living beings in its picture ("in_picture": [names]); one picture at most has none (an insert, as words on a note), at most 2 s.
-L2. Mark three lines "opening": "impossible" (by second 3), then "proof" (by second 8), then "question" (by second 11); the sentence "What if ..." starts by second 2.5.
+L2. THE FIRST TEN SECONDS ARE THREE STEPS, each 2 to 4 s. Mark their lines "opening": "impossible" (the impossible thing is SEEN, by second 1), then "proof" (the proof that it is so, by second 4), then "question" (a second question before the first one dies, by second 8). The first sentence shows the power at work ("power": its name); the sentence "What if ..." starts by second 2.5.
 L3. The line that answers the film's question is marked "answer": true and lies in the last 10 s; the story's last line is marked "story_end": true.
 L4. No stay in one place over 90 s in one go.
 L5. Mark sad lines "sad": true and the climax "climax": true; before the climax a run of sad lines lasts at most 15 s.
