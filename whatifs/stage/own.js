@@ -2,6 +2,7 @@
 // The row stays a whole row: when the file is missing or fails in any frame, the row's own deed is drawn and the notes say why. The form, with an example: own_example.js.
 import { wider } from './shot.js';
 const TALLER = 1.5;      // so much more of the height an upright picture shows when the scene gives no camera of its own for it
+// Besides people, things, camera and upright it may give hide: names of parts of the place that stand before its camera (K.<name> or K.things.<name>, with a root); nobody of the street walks through a moment unless it gives life: true.
 // all rows of one name inside one scene are ONE moment: its clock starts with the first and runs on, also over a card between them
 export function moments(shots, fps) { const M = {}; shots.forEach((s, i) => { if (!s.own) return; const m = M[s.own] ||= { name: s.own, t0: s.from / fps, dur: 0, rows: [] }; m.rows.push(i); m.dur = s.to / fps - m.t0; }); return M; }
 const three = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);

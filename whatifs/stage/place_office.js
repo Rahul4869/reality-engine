@@ -42,6 +42,7 @@ export function place(o = {}) {
   // ceiling: two long fittings and no more, casting nothing
   const Cl = new Kit({ line: 0.8, cast: false, flat: 1 }); Cl.box(W + 0.4, 0.1, D + 0.4, '#8fc4c0', 0, HH + 0.05, D / 2, { solid: false }); Cl.build(root); const Lt = new Kit({ glow: 1, line: 0, cast: false, nosolid: true }); for (const [x, z] of [[-2.0, 2.4], [1.9, 4.6]]) Lt.box(1.5, 0.03, 0.4, '#fff4d6', x, HH - 0.02, z); Lt.build(root);
   S.build(root);
+  K.inside = [-W / 2, W / 2, 0, HH, 0, D + 0.2];      // the inside box, from its own walls: side and back walls, floor, ceiling; the front (past the floor's end) is open
   K.spots = { lift: { x: -3.1, z: 1.1, yaw: 0, what: 'lift' }, clock: { x: -0.7, z: 1.25, yaw: 0, what: 'clock' }, window: { x: 2.1, z: 1.3, yaw: 0.2, what: 'window' },
     desks: { x: -3.9, z: 3.8, yaw: 0.8, what: 'desk' }, aisle: { x: 0.8, z: 3.85, yaw: Math.PI, what: '' }, front: { x: 3.9, z: 6.6, yaw: Math.PI, what: '' } };
   K.views = { front: { p: [0.3, 1.95, 8.4], look: [0.3, 1.15, 0], fov: 50 }, left: { p: [-4.4, 1.7, 7.9], look: [2.0, 1.25, 1.0], fov: 48 }, right: { p: [4.5, 1.7, 7.9], look: [-2.0, 1.25, 1.0], fov: 48 } };

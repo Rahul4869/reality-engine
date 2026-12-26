@@ -87,10 +87,10 @@ CASES = [      # law, kind, spoil, words of the sentence
     ("_moments", "long", moment(70, word="giraffe"), "which the line does not say"),
     ("_hidden_thing", "long", on(60, find="a blue cup"), "2 hidden things"),
     ("_hidden_thing", "long", drop(40, "find"), "0 hidden things"),
-    ("_hidden_thing", "long", both(drop(40, "find"), on(110, find="a red spoon")), "told too late"),
-    ("_one_ask", "long", on(60, say="please share this with the man who waits"), "2 lines ask"),
+    ("_hidden_thing", "long", both(drop(40, "find"), on(110, find="a red spoon")), "lies too late"),
+    ("_one_ask", "long", on(60, say="please share this with the man who waits"), "asks the viewer to subscribe"),
     ("_one_ask", "short", on(6, say="then he waits"), "0 lines ask"),
-    ("_one_ask", "long", both(drop(149, "shown"), on(60, shown="subscribe")), "before the story has ended"),
+    ("_one_ask", "long", both(drop(149, "shown"), on(60, shown="subscribe")), "asks the viewer to subscribe"),
     ("_numbers", "long", both(on(50, power="kettle"), on(51, power="lid"), on(52, power="spout")), "cut it to 6"),
 ]
 
@@ -178,7 +178,7 @@ def test_the_long_writers_instructions_hold_each_law():
                      2: tuple(f"by second {x:g}" for x in (*FL.STEP_BY_S, FL.WHAT_IF_BY_S)) + ("opening", "What if"), 3: (f"last {FL.ANSWER_LAST_S:g} s", '"answer"', '"story_end"'),
                      4: (f"over {FL.PLACE_MOST_S:g} s",), 5: (f"at most {FL.SAD_MOST_S:g} s", '"sad"', '"climax"'),
                      6: (f"{FL.MOMENTS['long'][0]} to {FL.MOMENTS['long'][1]} big moments", f"{FL.OUT_S[0]:g} to {FL.OUT_S[1]:g} s", '"moment"', "out_from", "out_to", "hit_sound", "face_from", "face_to", "build"),
-                     7: ("one hidden thing", '"find"', "two thirds"), 8: ("subscribe, comment or share", "after the story's end"),
+                     7: ("one hidden thing", '"find"', "two thirds", "the first comment alone"), 8: ("subscribe, comment or share", "after the story's end", "point 33"),
                      9: (f"more than {FL.POWERS_MOST}", f"within {FL.POWERS_S:g} s", f"at most {FL.POWERS_WORDS} spoken words", '"power"'),
                      10: ("TENSION", '"loss"', '"decides"', "60 s", "90 s", "85 to 96", "75 to 150", "at least 4 loss marks")}.items():
         for w in words: assert w in t[f"L{n}"], (n, w)
@@ -236,4 +236,4 @@ def test_the_laws_and_the_stages_drawing_files_never_go_live_by_a_repair():
     import glob, os
     from tools import repair as RP
     js = [f"whatifs/stage/{os.path.basename(f)}" for f in glob.glob(os.path.join(RP.ROOT, "whatifs", "stage", "*.js"))]
-    assert len(js) >= 30 and [f for f in js + ["whatifs/filmlaws.py"] if f not in RP.PROTECTED] == []
+    assert len(js) >= 30 and [f for f in js + ["whatifs/filmlaws.py"] if not RP.guards(f)] == []      # guards() holds the whole folder: a drawing file of next year needs no line in the list
