@@ -520,6 +520,8 @@ def run(spine, lines, chapters, book, purse, ask):
     rooms = rooms_step(lines, purse, ask, book)
     rows = settle(_order(shots_step(lines, spine, rooms, purse, ask, book), lines, rooms))
     rows = settle(close(stills(carry(inserts(fill(rows, lines, rooms), lines), lines, spine, rooms), lines), lines))
+    wet = [r for r in rows if r["light"] == "rain" and "rain" not in SR.catalogue()[r["set"]]["lights"]]      # street and square hold K.rain as a list, which the drawer would call
+    for r in wet: r["light"] = "day"
     left = hard_faults(rows, lines, CW.cast(lines, spine), rooms)
     if left: raise CW.Held("the shot table still breaks: " + "; ".join(left[:6]))
-    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine) + room_notes(rooms) + count_faults(rows, lines)}
+    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine) + room_notes(rooms) + ([f"{len(wet)} shots asked for rain: these sets do no rain, drawn by day"] if wet else []) + count_faults(rows, lines)}

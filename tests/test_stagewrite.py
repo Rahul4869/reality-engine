@@ -409,3 +409,11 @@ def test_f87_a_film_of_office_bus_and_park_has_only_spots_puts_and_walls_of_each
         e = SR.catalogue()[r["set"]]; assert r["place"] == got["lines"][r["line"]]["place"] == r["set"]
         assert all(p["spot"] in e["spots"] and (p["to_spot"] is None or p["to_spot"] in e["spots"]) for p in r["who"]), r
         assert all(t["at"] in set(e["spots"]) | set(e["put"]) | set(e["walls"]) for t in r["things"]), r
+
+
+def test_d87_rain_on_a_set_that_does_none_is_drawn_by_day_and_noted(tmp_path):
+    """street and square hold a LIST as K.rain, which paper.js would call: a "rain" row must never reach them."""
+    def wet(prompt):
+        return {"rows": [dict(r, light="rain") for r in Planted().shots(prompt)["rows"]]}
+    got = run(tmp_path, Planted(shots=[wet, wet, wet]))
+    assert {r["light"] for r in got["rows"]} == {"day"} and any("no rain" in n for n in got["soft"])
