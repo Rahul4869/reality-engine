@@ -2154,7 +2154,7 @@ def _picture_eye(img, say, picture, ep):
         got, mk = {}, getattr(COST_MARK, "name", "")
         def look():
             try:
-                with cost_mark(mk):
+                with cost_mark(mk), _MQ.normal_looks():      # JOB 68 part 4 (a): a 60-second look asks at the normal price
                     got["r"] = ask_vision("You look at one AI-made picture of a short vertical video before its moving clip is bought. Judge only what you see.",
                                           PICTURE_EYE.format(say=q(say), picture=q(picture)), [(mime, base64.b64encode(raw).decode())], episode=ep)
             except Exception as e: got["e"] = e
@@ -2442,7 +2442,7 @@ def _stills_eye(paths, ep, roles=None):
         got, mk = {}, getattr(COST_MARK, "name", "")
         def look():
             try:
-                with cost_mark(mk):
+                with cost_mark(mk), _MQ.normal_looks():      # JOB 68 part 4 (a): a 60-second look asks at the normal price
                     got["r"] = ask_vision(STILLS_SYSTEM, stills_prompt(len(pics)), pics, episode=ep, **({"roles": tuple(roles)} if roles else {}))
             except Exception as e: got["e"] = e
         t = threading.Thread(target=look, name=f"stills-look-{ep}", daemon=True); t.start(); t.join(PICTURE_LOOK_S)

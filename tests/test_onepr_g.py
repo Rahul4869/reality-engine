@@ -107,6 +107,7 @@ def test_s1_the_name_mark_shows_at_its_moments_above_the_labels_and_nothing_else
     import numpy as np
     from tests.test_third_t10 import C_PLAN, _unit
     assert (core.DEFAULTS["SHORT_NAME_MARK_ON"][0], core.DEFAULTS["SHORT_NAME_MARK_OPACITY"][0]) == ("TRUE", "0.5")
+    setting("SHORT_TITLE_KEPT_ON", "FALSE")      # the kept title line shares that place, and in the film's own font (there since 27 Dec 2026) it leaves the mark no room (type: mark_none): here the mark alone is held
     setting("CHANNEL_NAME", "Moon Court Tales");      # a made-up name of the same length (the package scan keeps his channel's own name out of the tests)
     words = [_unit("Your garden is growing now.", 0.0), _unit("It cracks your path.", 4.0), _unit("You run.", 10.0)]
     def made(on, name):
