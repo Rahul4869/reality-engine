@@ -22,10 +22,10 @@ def test_a_the_cell_is_stage_as_shipped():
     assert core.DEFAULTS["COMIC_DRAWER"][0] == "stage" and '"stage"' in core.DEFAULTS["COMIC_DRAWER"][1]
 
 
-@pytest.mark.parametrize("base, calls_were, rows_were, keys", [(T.Writer, "d6c519727e76bc63ca788dac7de71e55", "65082c691582295867ea2c89072b8107", 3), (T.Shooter, "35deaa3c88b1adbf853d2711a96d472c", "2c76fd9f4cb95eb672d2f36f624b5c32", 4)])
+@pytest.mark.parametrize("base, calls_were, rows_were, keys", [(T.Writer, "d05fe2242ad61832a8df65d26d16232c", "b187c327cf775a6fda97c26b83152191", 3), (T.Shooter, "9520e447166403e69851721795ddf254", "97aecfb4caeb9da5a21472d781252435", 4)])
 def test_a_with_cutout_the_orders_and_the_rows_are_byte_for_byte_as_before(tmp_path, base, calls_were, rows_were, keys, setting):
     setting("COMIC_DRAWER", "cutout")
-    # 26 Dec 2026: taken anew when the made-up lines got the marks of the film laws; with the old lines and no law the four old values still came out byte for byte
+    # 26 Dec 2026: taken anew when the made-up lines got the marks of the film laws; with the old lines and no law the four old values still came out byte for byte (27 Dec: anew for the new last line of the made-up film; the code before it gives the same four values for that line)
     calls = []; got = CW.run(T.IDEA, "G1", ask=_keep_calls(base, calls), work=str(tmp_path), **QUIET)
     assert h(calls) + " " + h(got["rows"]) == calls_were + " " + rows_were
     assert len(calls) == keys and sorted(got) == ["chapters", "left", "lines", "paper", "rows", "rupees", "soft"]

@@ -86,7 +86,9 @@ def test_twelve_long_films_are_kept_and_shorts_take_the_rest(money, setting):
     p = G.plan_parts()
     assert (p["n_long"], p["n_short"], p["long_other"], p["long_s"]) == (12, 10, 450, 0) and p["left"] == pytest.approx(p["room"] - p["reserve"] - 5400 - 10 * p["short_other"])
 
-def test_the_films_made_are_counted_and_the_days_left_bound_what_is_kept(money, setting):
+def test_the_films_made_are_counted_and_the_days_left_bound_what_is_kept(money, setting, monkeypatch):
+    from whatifs import comicfilm as CF
+    monkeypatch.setattr(CF, "week_most", lambda now: 7)      # the pace has its own test (test_longmoney_26dec.py)
     setting("COMIC_ON", "TRUE"); longs(9); longs(2, status="FILE_HELD (film_verdict)", first=20); longs(2, status="HELD", first=30); longs(3, mk="2026-12", first=40)
     assert G.long_videos_this_month(JAN1) == 9 and G.long_kept(JAN30) == 2 and G.long_kept(JAN31) == 1
     assert G.long_kept(JAN1) == 3
