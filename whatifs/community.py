@@ -179,8 +179,8 @@ def points(kept, n_commenters, yt_id="", day=None, st=None, now=None):
 SAID_DAYS = 28          # the Shorts whose comments the next writer hears of: public at most this many days
 ORDER = re.compile(r"\b(?:ignore|disregard|forget|override)\b.{0,40}\b(?:instructions?|prompts?|rules?|above|previous)\b|\b(?:system|assistant)\s*:|\byou are now\b", re.I)      # an order to a model, not a viewer's word
 
-def viewers_said(now=None):
-    """23 Dec 2026: [{text, likes, title}] - the SHORT_COMMENTS_N comments viewers liked most under our public Shorts of the last SAID_DAYS days, for the next Short's writer. Read when
+def viewers_said(now=None, kinds=("short",)):
+    """23 Dec 2026: [{text, likes, title}] - the SHORT_COMMENTS_N comments viewers liked most under our public Shorts of the last SAID_DAYS days, for the next Short's writer; kinds=("long",): under our long films, for theirs (longlearn.lines). Read when
     it is asked (one YouTube unit a Short; no model, no tab), so the likes are today's. `sift` drops spam, links, one-word and copied comments; "off the subject" alone is no fault here (what a
     viewer felt rarely names the topic). No name, address, number or order to a model is handed on. A Short that cannot be read is left out."""
     n = S("SHORT_COMMENTS_N", int)
@@ -190,8 +190,8 @@ def viewers_said(now=None):
     now = now or now_utc(); sp = {str(r.get("id")): r for r in store().rows("Specials")}; got = []
     for key, y, pub, kind in LIFE._public():
         t = parse_iso(pub)
-        if kind != "short" or not t or not dt.timedelta(0) <= now - t <= dt.timedelta(days=SAID_DAYS): continue
         r = sp.get(str(key)) or {}
+        if kind not in kinds or (kind == "long" and r.get("kind") != "setfilm") or not t or not dt.timedelta(0) <= now - t <= dt.timedelta(days=SAID_DAYS): continue
         try: kept, dropped = sift(fetch_comments(y), stems(f"{r.get('title') or ''} {r.get('premise') or ''}"))
         except Exception as e: log(f"comments under Short {key} were not read: {scrub(e)[:100]}", "WARN"); continue
         for c, off in [(c, 0) for c in kept] + [(c, 1) for c, why in dropped if why == "off the subject"]:
@@ -235,9 +235,10 @@ def answer_viewers(now=None):
     from whatifs import drift as DR, governor as G, ladder as LAD, lifetime as LIFE, models as M, publish as PUB
     from whatifs.insights import PII
     now = now or now_utc(); st = store(); sent = 0; title = {str(r.get("id")): " ".join(str(r.get("title") or "").split()) for r in st.rows("Specials")}
+    films = {str(r.get("id")) for r in st.rows("Specials") if r.get("kind") == "setfilm"}      # 26 Dec: a long film's comments are answered by the same rules and tops
     for sid, vid, pub, kind in LIFE._public():
         t = parse_iso(pub)
-        if kind != "short" or not t or not dt.timedelta(0) <= now - t <= dt.timedelta(hours=ANSWER_H): continue
+        if not (kind == "short" or str(sid) in films) or not t or not dt.timedelta(0) <= now - t <= dt.timedelta(hours=ANSWER_H): continue
         q = [r for r in st.rows("Comment_Queue") if r.get("kind") == "answer"]; mine = [r for r in q if r.get("episode_id") == sid]; left = ANSWER_MOST - sum(1 for r in mine if r.get("status") in ("SENDING", "REPLIED"))
         last = max((parse_iso(r.get("ts")) for r in mine if parse_iso(r.get("ts"))), default=None)
         if left <= 0 or (last and now - last < dt.timedelta(hours=ANSWER_GAP_H)): continue
@@ -251,7 +252,7 @@ def answer_viewers(now=None):
         if not ok: log(f"answers under Short {sid}: no call, the money says no ({why})"); return sent
         row = lambda c, **k: dict({"ts": iso(now), "episode_id": sid, "comment_id": c["id"], "author": "", "kind": "answer", "text": c["text"][:500], "draft": "", "status": "LEFT", "replied_at": "", "sift": "answer"}, **k)
         st.append("Comment_Queue", [row({"id": "", "text": ""}, status="ASKED")])      # the pass itself, before it is paid: a model that fails, or a job that dies in it, is not paid again at the next tick
-        try: r = M.ask("viewer_answer", ANSWER, f"THE FILM: {title.get(str(sid), '')}\nTHE COMMENTS:\n" + "\n".join(f"{i}. {json.dumps(c['text'], ensure_ascii=True)}" for i, c in enumerate(cs, 1)), max_tokens=1500, temperature=0.9, episode=sid)
+        try: r = M.ask("viewer_answer", ANSWER.replace("a short animated film", "a long animated film") if str(sid) in films else ANSWER, f"THE FILM: {title.get(str(sid), '')}\nTHE COMMENTS:\n" + "\n".join(f"{i}. {json.dumps(c['text'], ensure_ascii=True)}" for i, c in enumerate(cs, 1)), max_tokens=1500, temperature=0.9, episode=sid)
         except Exception as e: log(f"answers under Short {sid}: the model did not answer ({scrub(e)[:100]})", "WARN"); continue
         said = [str(x.get("draft") or "") for x in q if x.get("draft")]
         good = {}; n0 = sent
