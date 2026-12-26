@@ -78,3 +78,12 @@ def test_two_people_in_one_picture_stand_beside_each_other():
     two = {"nina": {"x": -2.3, "z": 2.4}, "hero": {"x": -2.3, "z": 1.0}}
     for view in VIEWS:
         c = cam("waist", on="all", view=view, people=two); a, b = (seen(c, p["x"], 1.4, p["z"])[0] for p in two.values()); assert abs(a - b) > 0.4 and max(abs(a), abs(b)) < 0.95, (view, a, b)
+
+def test_no_head_is_cut_in_a_shot_of_two():
+    """Seen in the second drawn scene: the nearer of two people had the top of her head outside the picture."""
+    for spots in (((-0.1, 1.0), (-2.3, 2.4)), ((-2.3, 2.4), (-2.3, 1.0)), ((-0.1, 1.0), (2.4, 2.5))):
+        two = {n: {"x": x, "z": z} for n, (x, z) in zip(("hero", "nina"), spots)}
+        for view in VIEWS:
+            for size in ("waist", "whole"):
+                c = cam(size, on="all", view=view, people=two)
+                for p in two.values(): x, y = seen(c, p["x"], 1.88, p["z"]); assert y < 0.99 and abs(x) < 0.95, (spots, view, size, x, y)

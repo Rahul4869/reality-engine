@@ -20,6 +20,10 @@ export function camera(cam, views, people, things, asp, k = 0, now = null) {
   const beside = a => { let m = 9; who.forEach((n, i) => who.slice(i + 1).forEach(o => { m = Math.min(m, Math.abs((people[n].x - people[o].x) * Math.cos(a) - (people[n].z - people[o].z) * Math.sin(a))); })); return m; };      // how far two people of the picture stand apart across it
   let best = null; for (const o of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2]) { const q = at(base + o + swing), gap = Math.min(9, ...others.map(m => near(m, c, q.p))), score = Math.min(gap, 0.42) + Math.min(beside(base + o + swing), 0.75) - Math.abs(o) * 0.02; if (!best || score > best.score + 1e-9) best = { ...q, score }; }
   const high = thing ? y + 0.12 * flat(c, best.p) : cam.size === 'whole' ? 1.3 : cam.size === 'waist' ? 1.42 : y + 0.02, out = { p: [best.p[0], high, best.p[2]], look: c, fov: best.fov };
+  if (who.length > 1) {      // no head is cut: the lens opens until the top of each is inside; where it can open no further the picture looks higher
+    const f = [0, 1, 2].map(i => out.look[i] - out.p[i]), L = Math.hypot(f[0], f[2]), top = () => Math.max(...pts.map(p => { const u = ((p[0] - out.p[0]) * f[0] + (p[2] - out.p[2]) * f[2]) / L; return Math.atan2(1.88 - out.p[1], Math.max(u, 0.2)); })), up = Math.atan2(f[1], L);
+    const need = top() - up, half = Math.min(37.5, Math.max(out.fov / 2, need * 180 / Math.PI * 1.04)); out.fov = 2 * half; const over = need - half * Math.PI / 180 * 0.97; if (over > 0) out.look = [c[0], out.p[1] + L * Math.tan(up + over), c[2]];
+  }
   if (cam.move === 'follow' && now && who.length === 1) { const dx = now.x - c[0], dz = now.z - c[2]; out.look = [c[0] + dx, y, c[2] + dz]; out.p = [clamp(out.p[0] + dx, box[0], box[1]), high, clamp(out.p[2] + dz, box[2], box[3])]; }
   return out;
 }
