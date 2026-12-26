@@ -1,0 +1,40 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "bash oc/run.sh deepseek-v4.1-flash-free oc/job1.md 45 tests/test_s1f_google_credit.py tests/test_p1_credit.py tests/test_p1_share.py tests/test_noultra_25dec.py tests/test_g2b_mends_23dec.py tests/test_job64_asks.py tests/test_v12_owner.py tests/test_years_24dec.py tests/test_b_years2_24dec.py tests/test_m_allin_tap.py"
+          - "bash oc/run.sh muse-ember-1.1-free oc/job1.md 45 tests/test_s1f_google_credit.py tests/test_p1_credit.py tests/test_p1_share.py tests/test_noultra_25dec.py tests/test_g2b_mends_23dec.py tests/test_job64_asks.py tests/test_v12_owner.py tests/test_years_24dec.py tests/test_b_years2_24dec.py tests/test_m_allin_tap.py"
+          - "bash oc/run.sh big-pickle oc/job1.md 45 tests/test_s1f_google_credit.py tests/test_p1_credit.py tests/test_p1_share.py tests/test_noultra_25dec.py tests/test_g2b_mends_23dec.py tests/test_job64_asks.py tests/test_v12_owner.py tests/test_years_24dec.py tests/test_b_years2_24dec.py tests/test_m_allin_tap.py"
+          - "bash oc/run.sh flint-v1.1-free oc/job1.md 45 tests/test_s1f_google_credit.py tests/test_p1_credit.py tests/test_p1_share.py tests/test_noultra_25dec.py tests/test_g2b_mends_23dec.py tests/test_job64_asks.py tests/test_v12_owner.py tests/test_years_24dec.py tests/test_b_years2_24dec.py tests/test_m_allin_tap.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
