@@ -1232,6 +1232,7 @@ def learn():
     try:                                                        # v10 (K141/K142): daily pilot measurements and the Outlier Lab (never near a release)
         from whatifs import brain as BRN; BRN.daily()           # v11 (K155): Shorts outcomes, both technique libraries, forecast scoring
         from whatifs import reach as RCH; RCH.daily()           # v11 (K162): impressions + CTR (Reporting API)
+        from whatifs import clickrules as CKR; CKR.after_posting()      # by those numbers a long film's second cover is put on by itself (CLICK_RULES_ON)
         from whatifs import pilots as PLT
         PLT.measure()                                          # v12 B5: the Outlier Lab and the search-demand scores run in R&D's daily run (whatifs/org/rnd.py)
     except Exception as x: log(f"pilots / Outlier Lab skipped: {scrub(x)}", "WARN")
