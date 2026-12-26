@@ -619,8 +619,53 @@ def _fake_join(prompt):
                        "links": [f"That was story {i}. Hold on to that feeling, because story {i + 1} starts somewhere else." for i in range(1, n)],
                        "ending": "Twelve days, twelve strange things, and you got through every one of them in the end.", "thumb": {"story": 1, "words": "TWELVE DAYS"}})
 
+_COMIC_VERBS = ("Hummed To|Waved At|Thanked|Counted|Fed|Folded|Polished|Whistled At|Painted|Saluted|Tied|Named|Carried|Washed|Borrowed|Dusted|Drew|Guarded|Mended|Measured|Planted|Rang|Sewed|Turned|Walked|Wrote").split("|")
+_COMIC_OBJECTS = ("Kettle|Napkin|Pebble|Shoelace|Puddle|Ribbon|Pillar|Umbrella|Clock|Basket|Bottle|Stair|Candle|Ticket|Fence|Bucket|Ladder|Curtain|Lantern|Mirror|Notebook|Pencil|Scarf|Spoon|Pillow|Broom").split("|")
+
+def _fake_comic_wish(prompt):
+    """JOB 75: a plain wish for one long hit's title, one of our own that is not the title again."""
+    from whatifs import comicidea as CI
+    m = re.search(r"THE TITLE: (.*)", prompt)
+    title = m.group(1).strip() if m else ""
+    own = CI.OWN_WISHES; start = sum(ord(c) for c in title) % len(own)
+    for k in range(len(own)):
+        w = own[(start + k) % len(own)]
+        try: CI.read_wish({"wish": w}, title); return json.dumps({"wish": w})
+        except ValueError: continue
+    return json.dumps({"wish": "to be seen"})
+
+def _fake_comic_ideas(prompt):
+    """JOB 75: MAKE ideas of the closed words allowed now, each answering one of the wishes given, a different batch for another brief."""
+    from whatifs import comicidea as CI
+    ws = [line.strip() for line in (prompt.split("THE WISHES:", 1)[1].split("THE WORDS ALLOWED NOW:", 1)[0] if "THE WISHES:" in prompt else "").splitlines() if line.strip().startswith("- ")]
+    ws = [w[2:].strip() for w in ws if w[2:].strip()] or list(CI.OWN_WISHES)
+    free = {}
+    for k, default in (("engine", CI.ENGINES), ("palette", CI.PALETTES), ("opening", CI.OPENINGS), ("ending", CI.ENDINGS)):
+        m = re.search(rf"^{k}: (.+)$", prompt, re.M)
+        got = [x.strip() for x in m.group(1).split(",") if x.strip()] if m else []
+        free[k] = got or list(default)
+    pairs = [(v, o) for v in _COMIC_VERBS for o in _COMIC_OBJECTS]
+    random.Random("comic_ideas|" + prompt).shuffle(pairs)
+    out = []
+    for i, (v, o) in enumerate(pairs[:CI.MAKE]):
+        action = v.split()[0].lower()
+        out.append({"title": f"What If You {v} Every {o} For Years", "wish": ws[i % len(ws)],
+                    "engine": free["engine"][i % len(free["engine"])], "palette": free["palette"][i % len(free["palette"])],
+                    "opening": free["opening"][i % len(free["opening"])], "ending": free["ending"][i % len(free["ending"])],
+                    "rule": f"every {o.lower()} you {action} answers you once", "catch": f"one {o.lower()} a day is lost for ever",
+                    "stakes": f"your home and the next {o.lower()}"})
+    return json.dumps({"ideas": out})
+
+def _fake_comic_judge(prompt):
+    """JOB 75: the judge says yes to every idea it is shown, best for the first."""
+    ns = [int(n) for n in re.findall(r"^(\d+)\. ", prompt, re.M)]
+    return json.dumps({"ideas": [{"n": n, "friend": "yes", "loses": "yes", "see": "yes", "stakes": "yes", "rule": "yes", "catch": "yes", "best": max(1, len(ns) - k)} for k, n in enumerate(ns)]})
+
 def fake_reply(key, prompt):
     r = random.Random(len(prompt))
+    if key == "comic_wish": return _fake_comic_wish(prompt)
+    if key == "comic_ideas": return _fake_comic_ideas(prompt)
+    if key == "comic_judge": return _fake_comic_judge(prompt)
     if key == "cite_again":                                          # v12 B7c: the offline department quotes its own final answer, as a compliant model would
         from whatifs.org import cite as CITE
         return json.dumps({"answer": prompt.split(CITE.MARK, 1)[-1][:4000]})
