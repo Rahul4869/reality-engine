@@ -256,8 +256,8 @@ def test_the_settle_rule_of_each_kind():
     v = _step("audio", PCM); v["usage"] = {"total_output_tokens": 1000, "total_input_tokens": 100}
     assert paid("voice_google", v) == pytest.approx(1000 * 18e-6 + 100 * 1e-6)
     p = _step("image", PNG); p["usage"] = {"total_output_tokens": 1120, "total_input_tokens": 2000, "total_thought_tokens": 100}
-    assert paid("pic_google", p) == pytest.approx(2000 * 1.5e-6 + 1220 * 30e-6)
-    p["usage"]["total_output_tokens"] = 3000; assert paid("pic_google", p) > SK.KINDS["pic_google"]["bound"]     # above the bound is said, never hidden
+    assert paid("pic_google", p) == pytest.approx(2000 * 1.5e-6 + 1120 * 30e-6 + 100 * 7.5e-6)      # CHANGED BY Job 67 part 4: a picture's thinking is billed at the text rate (Google's page), not at the picture's
+    p["usage"]["total_output_tokens"] = 5000; assert paid("pic_google", p) > SK.KINDS["pic_google"]["bound"]     # above the bound is said, never hidden (Job 67 part 4: 5,000 tokens, as 3,000 now cost less than the bound)
 
 
 # ------------------------------------------------------------------ R2: what a fault costs (failed = 0, unsettled = the bound)

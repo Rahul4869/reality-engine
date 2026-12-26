@@ -267,7 +267,7 @@ def _usd(kind, text, j):
         out, inp = _usage(j)
         if out is None: return None
         if kind == "voice_google": return out * 18e-6 + inp * 1e-6          # the 2027 rates, the higher (core.py:650-653)
-        return out * 30e-6 + inp * 1.5e-6      # input 1.50 a million (page); output 30 a million = 0.0336 / 1,120 tokens a 1K picture: INFERRED, thinking at the picture rate
+        return min(out, 1120) * 30e-6 + max(0, out - 1120) * 7.5e-6 + inp * 1.5e-6      # input 1.50 a million (page); the 1,120 tokens of the 1K picture BODY asks for at 30 a million (0.0336), the rest of the answer (words, thinking) at the text rate 7.50 (Job 67 part 4: the practice life booked Rs 259 of pictures billed Rs 203; fewer tokens than a picture: all at 30)
     return None                                 # H3 Turbo and Omni: their pages show no billed figure
 
 
