@@ -38,7 +38,7 @@ export function place(o = {}) {
   const ck = K.clock = clock({ r: 0.32, second: true, rim: NAVY, face: CREAM }); ck.root.position.set(-0.8, 2.32, 0.05); add(ck.root);
   const pl = plant({ h: 0.9, leaf: '#3d8a6a', pot: CORAL }); pl.root.position.set(4.6, 0, 0.6); add(pl.root); const b = bin({ col: NAVY }); b.root.scale.setScalar(0.6); b.root.position.set(4.2, 0, 3.4); add(b.root);
   add(stain(0.12, 0.12, '#6a4a3a', 0.4, 0.762, 2.75, { rx: -Math.PI / 2 }));
-  P.box(0.05, 1.0, 1.6, WOOD, -W / 2 + 0.04, 1.6, 2.2, { solid: false }); for (const [y, z, c, r] of [[1.85, 1.75, CREAM, 0.05], [1.8, 2.15, '#e2b866', -0.04], [1.45, 1.9, CREAM, 0.02], [1.5, 2.5, MINT, 0.08], [1.85, 2.6, CREAM, -0.03]]) P.box(0.01, 0.28, 0.21, c, -W / 2 + 0.075, y, z, { rx: r, solid: false, line: 0.5 }); P.build(root); // a pinboard, papers, no words
+  P.box(0.05, 1.0, 1.6, '#9c6e48', -W / 2 + 0.04, 1.6, 2.2, { solid: false, lit: true }); for (const [y, z, c, r] of [[1.85, 1.75, CREAM, 0.05], [1.8, 2.15, '#e2b866', -0.04], [1.45, 1.9, CREAM, 0.02], [1.5, 2.5, MINT, 0.08], [1.85, 2.6, CREAM, -0.03]]) P.box(0.01, 0.28, 0.21, c, -W / 2 + 0.075, y, z, { rx: r, solid: false, lit: true, line: 0.5 }); P.build(root); // a pinboard, papers, no words
   // ceiling: two long fittings and no more, casting nothing
   const Cl = new Kit({ line: 0.8, cast: false, flat: 1 }); Cl.box(W + 0.4, 0.1, D + 0.4, '#8fc4c0', 0, HH + 0.05, D / 2, { solid: false }); Cl.build(root); const Lt = new Kit({ glow: 1, line: 0, cast: false, nosolid: true }); for (const [x, z] of [[-2.0, 2.4], [1.9, 4.6]]) Lt.box(1.5, 0.03, 0.4, '#fff4d6', x, HH - 0.02, z); Lt.build(root);
   S.build(root);

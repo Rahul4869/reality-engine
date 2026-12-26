@@ -12,6 +12,8 @@ export function place(o = {}) {
   S.box(W / 2 + wx0, 1.0, 0.03, pan, (-W / 2 + wx0) / 2, 0.5, 0.015, { solid: false }).box(W / 2 - wx1, 1.0, 0.03, pan, (wx1 + W / 2) / 2, 0.5, 0.015, { solid: false }).box(0.03, 1.0, D, pan, -W / 2 + 0.015, 0.5, D / 2, { solid: false, lit: true }).box(W, 0.05, 0.05, '#1c2c4a', 0, 1.0, 0.03, { solid: false }).box(0.05, 0.05, D, '#1c2c4a', -W / 2 + 0.03, 1.0, D / 2, { solid: false, lit: true });
   for (let i = 0; i <= 3; i++) S.box(0.07, wy1 - wy0, 0.1, '#1c2c4a', wx0 + i * (wx1 - wx0) / 3, (wy0 + wy1) / 2, 0.0, { solid: false }); S.box(wx1 - wx0, 0.08, 0.12, '#1c2c4a', (wx0 + wx1) / 2, wy1, 0.0, { solid: false }).box(wx1 - wx0 + 0.1, 0.06, 0.35, '#8a4a2a', (wx0 + wx1) / 2, wy0, 0.14);
   const st = viewTex('street', 1024, 512); add(flat(wx1 - wx0 + 2, wy1 - wy0 + 1.5, st, (wx0 + wx1) / 2, (wy0 + wy1) / 2 + 0.2, -1.2)); K.street = st; const view = root.children[root.children.length - 1];
+  // the pane is tinted: the street behind a face is one calm colour, not a chequer of windows
+  const pane = drawTex(4, 4, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(74,134,168,0.62)'; g.fillRect(0, 0, w, h); }); add(flat(wx1 - wx0, wy1 - wy0, pane, (wx0 + wx1) / 2, (wy0 + wy1) / 2, -0.08, { flat: 1, transparent: true, order: 2 }));
   const bd = door({ col: '#b9523d', frame: '#1c2c4a' }); bd.root.position.set(2.75, 0, 0.0); add(bd.root);
   // the counter along the right, its machine, a glass case, cups, a board with no words
   S.box(0.75, 1.0, 3.6, '#8a4a2a', 3.15, 0.5, 2.8, { sh: '#6e3820' }).box(0.85, 0.05, 3.7, '#f4ecd8', 3.12, 1.025, 2.8).box(0.04, 0.85, 3.5, '#b9523d', 2.76, 0.45, 2.8, { solid: false });

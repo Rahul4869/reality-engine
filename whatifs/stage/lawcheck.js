@@ -10,8 +10,11 @@ export async function film(R, W, H, grab, q, log) {
       K.reset(); const light = K.light(state); K.update(1); U.uPx.value = 3.4; U.uPxRoom.value = 2.0;
       const wide = draw(light, K.views.front, 'front', false), m = LW.measure(wide); m.key = light.key; const k = U.uKeyRoom.value, s = U.uShRoom.value; m.lit = LW.luma(k.r, k.g, k.b); m.shade = LW.luma(s.r, s.g, s.b); m.edges = {};
       for (const v of ['front', 'left', 'right']) { const A = draw(light, K.views[v], v, false), Z = draw(light, K.views[v], v, true); let d = 0, all = 0; for (let i = (H - (H >> 2)) * W * 4; i < A.length; i += 4) { all++; if (Math.abs(A[i] - Z[i]) + Math.abs(A[i + 1] - Z[i + 1]) + Math.abs(A[i + 2] - Z[i + 2]) > 20) d++; } m.edges[v] = d / all; if (v === 'front') await grab(`${n}_${state}.jpg`); }
+      const shots = [];
       m.faces = Object.entries(K.spots).map(([spot, p]) => { const c = camera({ view: 'front', on: 'p', size: 'face', move: 'still' }, K.views, { p: { x: p.x, z: p.z } }, {}, asp), A = draw(light, c, side(c, K.views), false), [x0, x1, y0, y1] = headBox(c, { x: p.x, z: p.z }, asp), mx = (x1 - x0) * 0.2, cl = (v, m) => Math.min(Math.max(Math.round(v), 0), m);
+        if (q.faces?.split(',').includes(spot)) shots.push([`face_${n}_${state}_${spot}.jpg`, c]);
         return { spot, ...LW.behind(A, W, cl((x0 - mx) * W, W - 1), cl((x1 + mx) * W, W), cl((1 - y1 - 0.04) * H, H - 1), cl((1 - y0) * H, H)) }; });
+      for (const [name, c] of shots) { draw(light, c, side(c, K.views), false); await grab(name); }
       const why = LW.judge(`${n}, ${state}`, m); bad.push(...why);
       log(`${why.length ? 'REFUSED' : 'ok'} ${n} ${state}: chroma ${m.chroma.toFixed(1)}, colours ${m.colours}, faces ${m.faces.map(f => f.spot + ' ' + f.luma.toFixed(0) + '/' + (f.calm * 100).toFixed(0)).join(' ')}, edges ${Object.values(m.edges).map(v => (v * 100).toFixed(0)).join(' ')}, calls ${R.info.render.calls}`);
     }
