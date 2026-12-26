@@ -2234,6 +2234,8 @@ DEFAULTS = {
  "LEVEL_EXAM_ON": ("TRUE", "27 Dec 2026: TRUE = new models, vendor fallbacks and effort drops are gated by the level exam (whatifs/levelexam.py); FALSE = off"),
  "LEVEL_EXAM_INR": ("40", "27 Dec 2026: upper stop in rupees for one level exam run (whatifs/levelexam.py); never takes money a begun film needs"),
  "LEVEL_EXAM_STATE": ("", "auto - 27 Dec 2026: examined candidates, scores, live replacements and notices sent (whatifs/levelexam.py)"),
+ "LESSON_BOOK_ON": ("TRUE", "27 Dec 2026: TRUE = the lesson book (whatifs/lessons.py) learns from our films, market pairs and blind readers; FALSE = off"),
+ "LESSON_PAIR_INR": ("60", "27 Dec 2026: weekly upper stop in rupees for watching one market pair (whatifs/lessons.py)"),
 "COMIC_DRAWER": ("stage", "JOB 84: who draws a long film: \"cutout\" (the library of flat drawings) or \"stage\" (our own stage, jointed figures in real rooms); a film is written for the drawer it will have and keeps it"),
  "STAGE_ROAD": ("auto", "Where the scenes of a film of the stage are drawn: auto = GitHub's machines while the code is public, Modal's ordinary processors (inside FREE_MOTION_USD_MONTH) once it is private; machines or modal = always there. What Modal does not bring home GitHub draws"),
  "COMIC_WEEK_FIRST": ("3", "The comic films: at most so many films are begun in 7 days (a film given up does not count)"),

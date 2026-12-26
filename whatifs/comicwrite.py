@@ -184,6 +184,12 @@ def counts(lines, clock, rows=()):
     words, voice = all_words(), seconds()
     if not words[0] <= n <= words[1]: F.append((0.0, f"{n} words in all, not {words[0]} to {words[1]}"))
     if not voice[0] <= end <= voice[1]: F.append((end, f"the voice lasts {end:.0f} s, not {voice[0]:.0f} to {voice[1]:.0f}"))
+    try:
+        from whatifs import lessons as LS
+        F += LS.count_warnings(lines, clock)
+    except Exception as e:
+        from whatifs.core import log, scrub
+        log(f"comic writing: lesson warnings were not read ({scrub(e)[:100]})", "WARN")
     return [f"at {t:.0f} s: {say}" for t, say in sorted(F, key=lambda x: x[0])]
 
 
@@ -905,7 +911,7 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
     if len(pitch) > PITCH_MOST: raise Held(f"the idea's pitch has {len(pitch)} letters, over {PITCH_MOST}")
     more = (f"\npitch (THE PITCH: its power, its catch, its price and what sticks stay as they are; all else is yours): {pitch}" if pitch else "") + (f"\nwhat our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else "")
     if others: more += "\n\nTHESE ARE WRITTEN ALREADY. Take the idea another way: other clashes, other ways out, another greatest moment.\n" + "\n\n".join(tell(o) for o in others)
-    return book.get("spine" if k == 1 else f"spine_{k}", purse, lambda: ask_read(purse, ask, "spine", _system(SPINE), _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", learned()), lambda d: read_spine(d, strict=True, last=(list(lost) + [""])[0])))
+    return book.get("spine" if k == 1 else f"spine_{k}", purse, lambda: ask_read(purse, ask, "spine", _system(SPINE), _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", learned(idea.get("trial_lessons"))), lambda d: read_spine(d, strict=True, last=(list(lost) + [""])[0])))
 
 
 def strangers_step(spine, purse, ask, book, key):
@@ -1173,7 +1179,8 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
             was = lines, chapters; lines, chapters = laws_step(lines, chapters, broken, purse, ask, book, "laws" + (str(n + 1) if n else ""))
             if told and len(held(*was)) <= len(held(lines, chapters)): lines, chapters = was
     lines = one_place(lines); E = ends(lines, chapters, idea["title"])
-    F = E + counts(lines, estimate(lines)) + FL.faults(judged(lines), "long")
+    from whatifs import lessons as LS
+    F = E + [x for x in counts(lines, estimate(lines)) if not LS.is_warning(x)] + FL.faults(judged(lines), "long")
     if F: raise NotReady(F, spine, lines)
     lines, gone = drop_sounds(lines); paper = FL.named(lines)
     spine = dict(spine, moments=paper["moments"], find=paper["find"][0], **({"dropped": gone} if gone else {}), **({"reading": found} if found else {}))      # K2 I: what the readers named, mended and cut
@@ -1188,16 +1195,24 @@ def paper_notes(paper):
     return ["moment sounds that are not ours, left out: " + ", ".join(dict.fromkeys(gone))] if gone else []
 
 
-def learned():
-    """What our own films have taught (whatifs/longlearn, another desk's): "" while there is no such module or it cannot be read."""
+def learned(trial_ids=None):
+    """What our own films have taught (whatifs/longlearn and whatifs/lessons): "" while there is no such module or it cannot be read."""
+    book = []
+    try:
+        from whatifs import lessons as LS
+        book = LS.writer_lines(trial_ids=trial_ids, max_lines=LS.MAX_WRITER_LINES)
+    except Exception as e:
+        from whatifs.core import log, scrub
+        log(f"comic writing: lesson book could not be read ({scrub(e)[:100]})", "WARN")
     try:
         from whatifs import longlearn
         got = longlearn.lines(8)
-    except ImportError: return ""
+    except ImportError: got = []
     except Exception as e:
         from whatifs.core import log, scrub
-        log(f"comic writing: the lessons could not be read ({scrub(e)[:100]})", "WARN"); return ""
-    text = "\n".join(str(x) for x in got) if isinstance(got, (list, tuple)) else str(got or "")
+        log(f"comic writing: the lessons could not be read ({scrub(e)[:100]})", "WARN"); got = []
+    items = (book + (list(got) if isinstance(got, (list, tuple)) else ([str(got)] if got else [])))[:12]
+    text = "\n".join(str(x) for x in items)
     return "WHAT OUR FILMS HAVE TAUGHT\n" + text if text.strip() else ""
 
 

@@ -1191,6 +1191,9 @@ def learn():
     try:                                                         # 26 Dec 2026: the plan against the facts, one row a day a pair (tab Plan_Facts), never in a pause, Rs 0 of its own
         from whatifs import facts as FCT; FCT.daily()
     except Exception as x: log(f"the plan was not compared with the facts: {scrub(x)}", "WARN")
+    try:
+        from whatifs import lessons as LS; LS.teach_market()
+    except Exception as x: log(f"lesson book: weekly market pair skipped: {scrub(x)[:120]}", "WARN")
     try:                                                         # Job 67 part 5: may the pipeline upload the films itself again (cell POST_BY_HAND_STATE), from YouTube's views by source
         from whatifs import handback as HB; HB.daily()
     except Exception as x: log(f"the way back to uploading by program was not read: {scrub(x)}", "WARN")
@@ -2690,6 +2693,11 @@ def monthly_brief():
               "likely to raise click-through or retention, with the evidence), then a short list of other ideas. Recommend only: budget and visuals are never changed automatically."),
               "Write it.", want_json=False, fake_key="brief")
     except (EnvelopeFull, BatchOpen) as e: log(f"monthly brief skipped: {scrub(e)}", "WARN"); return
+    try:
+        from whatifs import lessons as LS
+        ml = LS.monthly_lines()
+        if ml: txt = str(txt) + "\n\n" + "\n".join(ml)
+    except Exception as e: log(f"monthly brief: lesson book lines skipped: {scrub(e)[:100]}", "WARN")
     NT.mail("monthly_brief", "Monthly brief", "<pre style='font-family:sans-serif;white-space:pre-wrap'>" + txt + "</pre>",
             dedupe_key=NT.said_key("monthly_brief", NT._india_day(), hashlib.sha1(str(txt).encode("utf-8")).hexdigest()[:12]))      # FINISHED BY FABLE (CA3-11; B4 (ii)): a second brief of one India day is its own row, the newest; the same brief twice is one
 
