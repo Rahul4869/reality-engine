@@ -144,7 +144,7 @@ def paper(script, voice, c):
         for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
             who = None if ln is None else clock["lines"][ln].get("who")
             if who and w["t1"] > x and w["t0"] < y: said.append({"who": who, "w": w.get("w") or "", "t0": round(max(w["t0"], x) - x + base, 3), "t1": round(min(w["t1"], y) - x + base, 3)})
-    return {"fps": FPS, "place": rows[c["s"]].get("set") or rows[c["s"]].get("place"), "frames": b - a + lead, "t0": a / FPS, "shots": shots, "said": said}
+    return {"fps": FPS, "place": rows[c["s"]].get("set") or rows[c["s"]].get("place"), "frames": b - a + lead, "t0": a / FPS, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0}
 
 def pieces(voice, c):
     """[(from, to, seconds it fills)] of the film's sound the Short is made of: its "What if ...", then the run, to the frame."""

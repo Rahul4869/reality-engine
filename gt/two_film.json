@@ -1,0 +1,1897 @@
+{
+"rows": [
+{
+"line": 0,
+"word": 0,
+"kind": "scene",
+"place": "office",
+"set": "office",
+"light": "evening",
+"camera": {
+"view": "front",
+"on": "hero",
+"size": "waist",
+"move": "still"
+},
+"who": [
+{
+"person": "hero",
+"spot": "desks",
+"to_spot": null,
+"action": "reach",
+"target": null,
+"faces": "you",
+"face": "calm",
+"holds": null
+}
+],
+"things": [],
+"insert": null,
+"beats": [
+{
+"at": 0.55,
+"who": 0,
+"action": "idle",
+"face": null,
+"faces": null
+},
+{
+"at": 0.75,
+"who": 0,
+"action": null,
+"face": "surprised",
+"faces": null
+}
+],
+"wants": "Find his key",
+"sound": ""
+},
+{
+"line": 1,
+"word": 0,
+"kind": "scene",
+"place": "office",
+"set": "office",
+"light": "evening",
+"camera": {
+"view": "front",
+"on": "Grubb",
+"size": "whole",
+"move": "still"
+},
+"who": [
+{
+"person": "Grubb",
+"spot": "lift",
+"to_spot": null,
+"action": "talk",
+"target": null,
+"faces": "you",
+"face": "calm",
+"holds": "mug"
+}
+],
+"things": [],
+"insert": null,
+"beats": [
+{
+"at": 0.8,
+"who": 0,
+"action": null,
+"face": "happy",
+"faces": null
+}
+],
+"wants": "Go home and leave the locking to him",
+"sound": "lift_ding"
+},
+{
+"line": 2,
+"word": 0,
+"kind": "scene",
+"place": "office",
+"set": "office",
+"light": "evening",
+"camera": {
+"view": "front",
+"on": "hero",
+"size": "waist",
+"move": "still"
+},
+"who": [
+{
+"person": "hero",
+"spot": "desks",
+"to_spot": null,
+"action": "talk",
+"target": null,
+"faces": "you",
+"face": "happy",
+"holds": null
+}
+],
+"things": [],
+"insert": null,
+"beats": [
+{
+"at": 0.5,
+"who": 0,
+"action": "reach",
+"face": null,
+"faces": null
+},
+{
+"at": 0.85,
+"who": 0,
+"action": null,
+"face": "blink",
+"faces": null
+}
+],
+"wants": "Look sure while he hunts for the key",
+"sound": ""
+},
+{
+"line": 3,
+"word": 0,
+"kind": "scene",
+"place": "office",
+"set": "office",
+"light": "evening",
+"camera": {
+"view": "front",
+"on": "hero",
+"size": "face",
+"move": "still"
+},
+"who": [
+{
+"person": "hero",
+"spot": "desks",
+"to_spot": null,
+"action": "idle",
+"target": null,
+"faces": "you",
+"face": "happy",
+"holds": null
+}
+],
+"things": [],
+"insert": null,
+"beats": [
+{
+"at": 0.5,
+"who": 0,
+"action": null,
+"face": "blink",
+"faces": null
+},
+{
+"at": 0.7,
+"who": 0,
+"action": null,
+"face": "happy",
+"faces": null
+}
+],
+"wants": "Keep the smile on",
+"sound": ""
+},
+{
+"line": 4,
+"word": 0,
+"kind": "scene",
+"place": "office",
+"set": "office",
+"light": "evening",
+"camera": {
+"view": "front",
+"on": "all",
+"size": "whole",
+"move": "still"
+},
+"who": [
+{
+"person": "Grubb",
+"spot": "lift",
+"to_spot": null,
+"action": "idle",
+"target": null,
+"faces": "you",
+"face": "calm",
+"holds": "mug"
+},
+{
+"person": "Nina",
+"spot": "clock",
+"to_spot": null,
+"action": "hold",
+"target": null,
+"faces": "you",
+"face": "calm",
+"holds": "key"
+}
+],
+"things": [],
+"insert": null,
+"beats": [
+{
+"at": 0.6,
+"who": 1,
+"action": null,
+"face": "sly",
+"faces": null
+}
+],
+"wants": "Nina wants him to see she has the key",
+"sound": "keys_jingle"
+},
+{
+"line": 5,
+"word": 0,
+"kind": "scene",
+"place": "office",
+"set": "office",
+"light": "evening",
+"camera": {
+"view": "front",
+"on": "hero",
+"size": "face",
+"move": "still"
+},
+"who": [
+{
+"person": "hero",
+"spot": "desks",
+"to_spot": null,
+"action": "talk",
+"target": null,
+"faces": "you",
+"face": "scared",
+"holds": null
+}
+],
+"things": [],
+"insert": null,
+"beats": [
+{
+"at": 0.7,
+"who": 0,
+"action": null,
+"face": "happy",
+"faces": null
+}
+],
+"wants": "Stop Nina before Grubb sees",
+"sound": ""
+},
+{
+"line": 6,
+"word": 0,
+"kind": "scene",
+"place": "office",
+"set": "office",
+"light": "evening",
+"camera": {
+"view": "front",
+"on": "Grubb",
+"size": "waist",
+"move": "follow"
+},
+"who": [
+{
+"person": "Grubb",
+"spot": "lift",
+"to_spot": "aisle",
+"action": "walk",
+"target": null,
+"faces": "you",
+"face": "calm",
+"holds": "mug"
+}
+],
+"things": [],
+"insert": null,
+"beats": [
+{
+"at": 0.6,
+"who": 0,
+"action": null,
+"face": "surprised",
+"faces": null
+}
+],
+"wants": "Know what he is refusing",
+"sound": ""
+},
+{
+"line": 7,
+"word": 0,
+"kind": "scene",
+"place": "office",
+"set": "office",
+"light": "evening",
+"camera": {
+"view": "front",
+"on": "hero",
+"size": "face",
+"move": "still"
+},
+"who": [
+{
+"person": "hero",
+"spot": "desks",
+"to_spot": null,
+"action": "talk",
+"target": null,
+"faces": "you",
+"face": "happy",
+"holds": null
+}
+],
+"things": [],
+"insert": null,
+"beats": [
+{
+"at": 0.75,
+"who": 0,
+"action": null,
+"face": "blink",
+"faces": null
+}
+],
+"wants": "Talk his way out of it",
+"sound": ""
+},
+{
+"line": 8,
+"word": 0,
+"kind": "scene",
+"place": "office",
+"set": "office",
+"light": "evening",
+"camera": {
+"view": "left",
+"on": "all",
+"size": "whole",
+"move": "still"
+},
+"who": [
+{
+"person": "Nina",
+"spot": "clock",
+"to_spot": "front",
+"action": "walk",
+"target": null,
+"faces": "you",
+"face": "calm",
+"holds": "key"
+},
+{
+"person": "Grubb",
+"spot": "aisle",
+"to_spot": null,
+"action": "idle",
+"target": null,
+"faces": "hero",
+"face": "calm",
+"holds": null
+},
+{
+"person": "hero",
+"spot": "desks",
+"to_spot": null,
+"action": "idle",
+"target": null,
+"faces": "Nina",
+"face": "happy",
+"holds": null
+}
+],
+"things": [
+{
+"what": "mug",
+"at": "desk",
+"state": "",
+"text": ""
+}
+],
+"insert": null,
+"beats": [
+{
+"at": 0.6,
+"who": 0,
+"action": "reach",
+"face": null,
+"faces": null
+},
+{
+"at": 0.82,
+"who": 2,
+"action": null,
+"face": "scared",
+"faces": null
+}
+],
+"wants": "Nina wants to slip him the key unseen",
+"sound": "keys"
+},
+{
+"line": 9,
+"word": 0,
+"kind": "insert",
+"place": "office",
+"set": "office",
+"light": "evening",
+"camera": {
+"view": "front",
+"on": "all",
+"size": "waist",
+"move": "still"
+},
+"who": [],
+"things": [],
+"insert": {
+"what": "number",
+"text": "1 HAND AWAY"
+},
+"beats": [],
+"wants": "",
+"sound": ""
+},
+{
+"line": 9,
+"word": 3,
+"kind": "scene",
+"place": "office",
+"set": "office",
+"light": "evening",
+"camera": {
+"view": "front",
+"on": "key",
+"size": "thing",
+"move": "still"
+},
+"who": [
+{
+"person": "Grubb",
+"spot": "aisle",
+"to_spot": null,
+"action": "reach",
+"target": "key",
+"faces": null,
+"face": "calm",
+"holds": null
+}
+],
+"things": [
+{
+"what": "key",
+"at": "desk",
+"state": "",
+"text": ""
+},
+{
+"what": "mug",
+"at": "desk",
+"state": "",
+"text": ""
+}
+],
+"insert": null,
+"beats": [
+{
+"at": 0.8,
+"who": 0,
+"action": null,
+"face": "surprised",
+"faces": null
+}
+],
+"wants": "Grubb wants to see what lies by his mug",
+"sound": ""
+},
+{
+"line": 10,
+"word": 0,
+"kind": "scene",
+"place": "office",
+"set": "office",
+"light": "evening",
+"camera": {
+"view": "front",
+"on": "Grubb",
+"size": "waist",
+"move": "still"
+},
+"who": [
+{
+"person": "Grubb",
+"spot": "aisle",
+"to_spot": null,
+"action": "talk",
+"target": null,
+"faces": "you",
+"face": "surprised",
+"holds": "key"
+}
+],
+"things": [
+{
+"what": "mug",
+"at": "desk",
+"state": "",
+"text": ""
+}
+],
+"insert": null,
+"beats": [
+{
+"at": 0.75,
+"who": 0,
+"action": null,
+"face": "angry",
+"faces": null
+}
+],
+"wants": "Learn who has had his key",
+"sound": ""
+},
+{
+"line": 11,
+"word": 0,
+"kind": "scene",
+"place": "office",
+"set": "office",
+"light": "evening",
+"camera": {
+"view": "front",
+"on": "Nina",
+"size": "face",
+"move": "still"
+},
+"who": [
+{
+"person": "Nina",
+"spot": "front",
+"to_spot": null,
+"action": "talk",
+"target": null,
+"faces": "you",
+"face": "calm",
+"holds": null
+}
+],
+"things": [],
+"insert": null,
+"beats": [
+{
+"at": 0.8,
+"who": 0,
+"action": null,
+"face": "blink",
+"faces": null
+}
+],
+"wants": "Take the blame for him",
+"sound": ""
+},
+{
+"line": 12,
+"word": 0,
+"kind": "scene",
+"place": "office",
+"set": "office",
+"light": "evening",
+"camera": {
+"view": "right",
+"on": "hero",
+"size": "waist",
+"move": "still"
+},
+"who": [
+{
+"person": "hero",
+"spot": "desks",
+"to_spot": null,
+"action": "talk",
+"target": null,
+"faces": "you",
+"face": "happy",
+"holds": null
+}
+],
+"things": [],
+"insert": null,
+"beats": [
+{
+"at": 0.65,
+"who": 0,
+"action": null,
+"face": null,
+"faces": null
+},
+{
+"at": 0.85,
+"who": 0,
+"action": null,
+"face": "calm",
+"faces": null
+}
+],
+"wants": "Back her story without showing what he feels",
+"sound": ""
+},
+{
+"line": 13,
+"word": 0,
+"kind": "scene",
+"place": "office",
+"set": "office",
+"light": "evening",
+"camera": {
+"view": "front",
+"on": "Grubb",
+"size": "waist",
+"move": "still"
+},
+"who": [
+{
+"person": "Grubb",
+"spot": "aisle",
+"to_spot": null,
+"action": "hold",
+"target": null,
+"faces": "you",
+"face": "calm",
+"holds": "key"
+}
+],
+"things": [
+{
+"what": "mug",
+"at": "desk",
+"state": "",
+"text": ""
+}
+],
+"insert": null,
+"beats": [
+{
+"at": 0.3,
+"who": 0,
+"action": null,
+"face": null,
+"faces": null
+},
+{
+"at": 0.6,
+"who": 0,
+"action": null,
+"face": null,
+"faces": null
+},
+{
+"at": 0.85,
+"who": 0,
+"action": null,
+"face": "sly",
+"faces": null
+}
+],
+"wants": "Work out what is between them",
+"sound": ""
+},
+{
+"line": 14,
+"word": 0,
+"kind": "scene",
+"place": "office",
+"set": "office",
+"light": "evening",
+"camera": {
+"view": "left",
+"on": "Grubb",
+"size": "waist",
+"move": "still"
+},
+"who": [
+{
+"person": "Grubb",
+"spot": "aisle",
+"to_spot": null,
+"action": "talk",
+"target": null,
+"faces": "you",
+"face": "sly",
+"holds": "key"
+}
+],
+"things": [
+{
+"what": "mug",
+"at": "desk",
+"state": "",
+"text": ""
+}
+],
+"insert": null,
+"beats": [
+{
+"at": 0.6,
+"who": 0,
+"action": "reach",
+"face": null,
+"faces": null
+},
+{
+"at": 0.85,
+"who": 0,
+"action": null,
+"face": "happy",
+"faces": null
+}
+],
+"wants": "Keep the key and punish him",
+"sound": ""
+},
+{
+"line": 14,
+"word": 5,
+"kind": "scene",
+"place": "office",
+"set": "office",
+"light": "evening",
+"camera": {
+"view": "front",
+"on": "all",
+"size": "whole",
+"move": "pull_back"
+},
+"who": [
+{
+"person": "Grubb",
+"spot": "aisle",
+"to_spot": "lift",
+"action": "walk",
+"target": null,
+"faces": "you",
+"face": "happy",
+"holds": null
+},
+{
+"person": "hero",
+"spot": "desks",
+"to_spot": null,
+"action": "idle",
+"target": null,
+"faces": "you",
+"face": "happy",
+"holds": null
+},
+{
+"person": "Nina",
+"spot": "front",
+"to_spot": null,
+"action": "idle",
+"target": null,
+"faces": "you",
+"face": "calm",
+"holds": null
+}
+],
+"things": [
+{
+"what": "mug",
+"at": "desk",
+"state": "",
+"text": ""
+}
+],
+"insert": null,
+"beats": [
+{
+"at": 0.5,
+"who": 2,
+"action": null,
+"face": null,
+"faces": "hero"
+},
+{
+"at": 0.8,
+"who": 1,
+"action": null,
+"face": "surprised",
+"faces": null
+}
+],
+"wants": "Both want to know what the other will say now",
+"sound": "steps_wood"
+}
+],
+"lines": [
+{
+"say": "The key is not in your pocket.",
+"who": "",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "He stands at his desk with his coat on and feels his pocket. It is flat.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "Lock up tonight, will you?",
+"who": "Grubb",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "Grubb in the doorway, coat on, mug in his hand.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "Of course.",
+"who": "hero",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "A big smile. Behind his back he feels the other pocket.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "SILENCE 1.6",
+"who": "",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "The other pocket is flat too. The smile stays where it is.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "You lent it to someone at lunch.",
+"who": "",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "Behind Grubb, Nina leans in the corridor and holds up a key.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "No.",
+"who": "hero",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "It slips out. He means Nina: not now.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "No what?",
+"who": "Grubb",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "Grubb lowers his mug.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "No problem.",
+"who": "hero",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "He nods far too long.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "SILENCE 2.2",
+"who": "",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "Nina reaches past Grubb's elbow and lays the key on the desk, a hand's breadth from his mug.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "One hand's breadth. One boss.",
+"who": "",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "The mug, the key, Grubb's fingers coming down.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "Is that my key?",
+"who": "Grubb",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "He has it between two fingers.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "Mine. I locked myself out.",
+"who": "Nina",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "She says it to Grubb and does not look at the hero.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "She does that.",
+"who": "hero",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "He looks at her a moment too long.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "SILENCE 2.0",
+"who": "",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "Grubb weighs the key in his palm. He looks from one to the other.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "Then he can lock up without one.",
+"who": "Grubb",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "He drops the key into his own pocket and goes. Both stand there.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+}
+],
+"clock": {
+"words": [
+{
+"w": "The",
+"t0": 0.0,
+"t1": 0.357
+},
+{
+"w": "key",
+"t0": 0.357,
+"t1": 0.714
+},
+{
+"w": "is",
+"t0": 0.714,
+"t1": 1.071
+},
+{
+"w": "not",
+"t0": 1.071,
+"t1": 1.429
+},
+{
+"w": "in",
+"t0": 1.429,
+"t1": 1.786
+},
+{
+"w": "your",
+"t0": 1.786,
+"t1": 2.143
+},
+{
+"w": "pocket.",
+"t0": 2.143,
+"t1": 2.5
+},
+{
+"w": "Lock",
+"t0": 2.5,
+"t1": 2.857
+},
+{
+"w": "up",
+"t0": 2.857,
+"t1": 3.214
+},
+{
+"w": "tonight,",
+"t0": 3.214,
+"t1": 3.571
+},
+{
+"w": "will",
+"t0": 3.571,
+"t1": 3.929
+},
+{
+"w": "you?",
+"t0": 3.929,
+"t1": 4.286
+},
+{
+"w": "Of",
+"t0": 4.286,
+"t1": 4.643
+},
+{
+"w": "course.",
+"t0": 4.643,
+"t1": 5.0
+},
+{
+"w": "SILENCE",
+"t0": 5.0,
+"t1": 5.357
+},
+{
+"w": "1.6",
+"t0": 5.357,
+"t1": 5.714
+},
+{
+"w": "You",
+"t0": 5.714,
+"t1": 6.071
+},
+{
+"w": "lent",
+"t0": 6.071,
+"t1": 6.429
+},
+{
+"w": "it",
+"t0": 6.429,
+"t1": 6.786
+},
+{
+"w": "to",
+"t0": 6.786,
+"t1": 7.143
+},
+{
+"w": "someone",
+"t0": 7.143,
+"t1": 7.5
+},
+{
+"w": "at",
+"t0": 7.5,
+"t1": 7.857
+},
+{
+"w": "lunch.",
+"t0": 7.857,
+"t1": 8.214
+},
+{
+"w": "No.",
+"t0": 8.214,
+"t1": 8.571
+},
+{
+"w": "No",
+"t0": 8.571,
+"t1": 8.929
+},
+{
+"w": "what?",
+"t0": 8.929,
+"t1": 9.286
+},
+{
+"w": "No",
+"t0": 9.286,
+"t1": 9.643
+},
+{
+"w": "problem.",
+"t0": 9.643,
+"t1": 10.0
+},
+{
+"w": "SILENCE",
+"t0": 10.0,
+"t1": 10.357
+},
+{
+"w": "2.2",
+"t0": 10.357,
+"t1": 10.714
+},
+{
+"w": "One",
+"t0": 10.714,
+"t1": 11.071
+},
+{
+"w": "hand's",
+"t0": 11.071,
+"t1": 11.429
+},
+{
+"w": "breadth.",
+"t0": 11.429,
+"t1": 11.786
+},
+{
+"w": "One",
+"t0": 11.786,
+"t1": 12.143
+},
+{
+"w": "boss.",
+"t0": 12.143,
+"t1": 12.5
+},
+{
+"w": "Is",
+"t0": 12.5,
+"t1": 12.857
+},
+{
+"w": "that",
+"t0": 12.857,
+"t1": 13.214
+},
+{
+"w": "my",
+"t0": 13.214,
+"t1": 13.571
+},
+{
+"w": "key?",
+"t0": 13.571,
+"t1": 13.929
+},
+{
+"w": "Mine.",
+"t0": 13.929,
+"t1": 14.286
+},
+{
+"w": "I",
+"t0": 14.286,
+"t1": 14.643
+},
+{
+"w": "locked",
+"t0": 14.643,
+"t1": 15.0
+},
+{
+"w": "myself",
+"t0": 15.0,
+"t1": 15.357
+},
+{
+"w": "out.",
+"t0": 15.357,
+"t1": 15.714
+},
+{
+"w": "She",
+"t0": 15.714,
+"t1": 16.071
+},
+{
+"w": "does",
+"t0": 16.071,
+"t1": 16.429
+},
+{
+"w": "that.",
+"t0": 16.429,
+"t1": 16.786
+},
+{
+"w": "SILENCE",
+"t0": 16.786,
+"t1": 17.143
+},
+{
+"w": "2.0",
+"t0": 17.143,
+"t1": 17.5
+},
+{
+"w": "Then",
+"t0": 17.5,
+"t1": 17.857
+},
+{
+"w": "he",
+"t0": 17.857,
+"t1": 18.214
+},
+{
+"w": "can",
+"t0": 18.214,
+"t1": 18.571
+},
+{
+"w": "lock",
+"t0": 18.571,
+"t1": 18.929
+},
+{
+"w": "up",
+"t0": 18.929,
+"t1": 19.286
+},
+{
+"w": "without",
+"t0": 19.286,
+"t1": 19.643
+},
+{
+"w": "one.",
+"t0": 19.643,
+"t1": 20.0
+}
+],
+"lines": [
+{
+"first": 0,
+"last": 6,
+"who": ""
+},
+{
+"first": 7,
+"last": 11,
+"who": "Grubb"
+},
+{
+"first": 12,
+"last": 13,
+"who": "hero"
+},
+{
+"first": 14,
+"last": 15,
+"who": ""
+},
+{
+"first": 16,
+"last": 22,
+"who": ""
+},
+{
+"first": 23,
+"last": 23,
+"who": "hero"
+},
+{
+"first": 24,
+"last": 25,
+"who": "Grubb"
+},
+{
+"first": 26,
+"last": 27,
+"who": "hero"
+},
+{
+"first": 28,
+"last": 29,
+"who": ""
+},
+{
+"first": 30,
+"last": 34,
+"who": ""
+},
+{
+"first": 35,
+"last": 38,
+"who": "Grubb"
+},
+{
+"first": 39,
+"last": 43,
+"who": "Nina"
+},
+{
+"first": 44,
+"last": 46,
+"who": "hero"
+},
+{
+"first": 47,
+"last": 48,
+"who": ""
+},
+{
+"first": 49,
+"last": 55,
+"who": "Grubb"
+}
+],
+"said": [
+{
+"say": "The key is not in your pocket.",
+"who": "",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "He stands at his desk with his coat on and feels his pocket. It is flat.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "Lock up tonight, will you?",
+"who": "Grubb",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "Grubb in the doorway, coat on, mug in his hand.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "Of course.",
+"who": "hero",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "A big smile. Behind his back he feels the other pocket.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "SILENCE 1.6",
+"who": "",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "The other pocket is flat too. The smile stays where it is.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "You lent it to someone at lunch.",
+"who": "",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "Behind Grubb, Nina leans in the corridor and holds up a key.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "No.",
+"who": "hero",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "It slips out. He means Nina: not now.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "No what?",
+"who": "Grubb",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "Grubb lowers his mug.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "No problem.",
+"who": "hero",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "He nods far too long.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "SILENCE 2.2",
+"who": "",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "Nina reaches past Grubb's elbow and lays the key on the desk, a hand's breadth from his mug.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "One hand's breadth. One boss.",
+"who": "",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "The mug, the key, Grubb's fingers coming down.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "Is that my key?",
+"who": "Grubb",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "He has it between two fingers.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "Mine. I locked myself out.",
+"who": "Nina",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "She says it to Grubb and does not look at the hero.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "She does that.",
+"who": "hero",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "He looks at her a moment too long.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "SILENCE 2.0",
+"who": "",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "Grubb weighs the key in his palm. He looks from one to the other.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+},
+{
+"say": "Then he can lock up without one.",
+"who": "Grubb",
+"place": "office",
+"new": false,
+"joke": 0,
+"hurt": false,
+"fact": false,
+"source": "",
+"danger": false,
+"plant": "",
+"pay": "",
+"ask": false,
+"answer": false,
+"face": "calm",
+"tone": "",
+"name": [],
+"strike": false,
+"seen": "He drops the key into his own pocket and goes. Both stand there.",
+"shown": "",
+"hold": 0.0,
+"felt": "",
+"still": false
+}
+]
+}
+}

@@ -71,7 +71,7 @@ def test_a_spoiled_count_does_not_stop_a_matter_from_coming_again(bad):
 def _repair(monkeypatch, tmp_path, src, fixed):
     from tests.test_af_L7b import _bench, _error, _merges
     from whatifs import models
-    RP, calls, told, _asked = _bench(monkeypatch, tmp_path, {"REPAIR_ENGINE": "api", "AUTO_MERGE_REPAIRS": "TRUE"}); monkeypatch.setattr(RP, "_recent_repairs", lambda *a, **k: 0); monkeypatch.setattr(RP, "_same_error_recently", lambda sig: False)
+    RP, calls, told, _asked = _bench(monkeypatch, tmp_path, {"REPAIR_ENGINE": "api", "AUTO_MERGE_REPAIRS": "TRUE", "REPAIR_READ_ON": "FALSE"}); monkeypatch.setattr(RP, "_recent_repairs", lambda *a, **k: 0); monkeypatch.setattr(RP, "_same_error_recently", lambda sig: False)      # the second reader has its own test (test_k1_repairread.py)
     monkeypatch.setattr(BLD, "_ROOT", str(tmp_path / "repo")); open("whatifs/plainmod.py", "w", encoding="utf-8").write(src); monkeypatch.setattr(models, "ask", lambda *a, **k: fixed)
     monkeypatch.setattr(BLD, "_guarded_uses", lambda: {("whatifs/plainmod.py", "used")}); _error("/home/runner/work/re/re/whatifs/plainmod.py"); RP.main(); return _merges(calls), told
 

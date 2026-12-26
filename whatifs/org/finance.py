@@ -4,7 +4,7 @@
 from __future__ import annotations
 import calendar, hashlib, json, math, re, time
 import datetime as dt
-from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub, parse_iso
+from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub, parse_iso, booked_rate, row_usd
 
 COVER_TTL_S = 600                     # tab Cost_Log is read at most once in this many seconds a process (forget() for tests; the family of open issue 214)
 SUMMARY_ITEM = "cost_lines_summary"      # costguard.reconcile's row; models.py writes another summary row (ai_per_video_summary) that holds no cost lines (V4's repair C23)
@@ -97,23 +97,30 @@ def free_until(now=None):
         if l["from"] <= (_day(end) + dt.timedelta(days=1)).isoformat(): end = max(end, l["until"])
     return end
 
-def _spend(now, own=False):
+def _rows_now_inr(rows, at=None, rate=None):
+    """The rows' own dollars at today's rupee rate (Job 67 part 7): the one basis line_state, wide_room and wide_run compare and count in."""
+    at = at or booked_rate(); rate = rate or S("USD_INR", float) or 117.0
+    return sum(row_usd(r, at) for r in rows) * rate
+
+def _spend(now, own=False, booked=False):
     """Each meter row (provider anthropic, not a summary) is charged to the line with the OLDEST expiry that is open on the row's day (our allocation: the
-    provider's page does not order two monthly lines). -> (lines, spent_inr per line, spent before this month per line)."""
-    L = lines(now); first = now.strftime("%Y-%m-01"); sp = [0.0] * len(L); bf = [0.0] * len(L)
+    provider's page does not order two monthly lines). -> (lines, spent_inr per line, spent before this month per line). Job 67 part 7 (25 Dec 2026): spent_inr is
+    the rows' own DOLLARS at today's rate, as each line's amount_inr is, so a new rate changes nothing of what is left; booked=True = the rupees as they were booked
+    (the month's cover, which comes off the month's own rupees)."""
+    L = lines(now); first = now.strftime("%Y-%m-01"); sp = [0.0] * len(L); bf = [0.0] * len(L); at = booked_rate(); rate = S("USD_INR", float) or 117.0
     for r in _cost_rows():
         if r.get("provider") != "anthropic" or r.get("basis") == "summary": continue
         if own and is_wide(r): continue                                              # v12 V4c (step 2, K4): own=True = V4's own rows only (a wide row is the wide cover's)
         day = _rday(r)
         for i, l in enumerate(L):                                                   # sorted by until: the first line open on that day is the oldest expiry
             if l["from"] <= day <= l["until"]:
-                v = _f(r.get("inr")); sp[i] += v; bf[i] += v if day < first else 0.0; break
+                v = _f(r.get("inr")) if booked else row_usd(r, at) * rate; sp[i] += v; bf[i] += v if day < first else 0.0; break
     return L, sp, bf
 
 def _credit_of_lines(now):
     """credit()'s sums over the lines OPEN today (the shape V4's readers use): the amount, the spend charged to them, the covered part of this month; `until` = the
     nearest end among them (what lapses first). The day after every `until` nothing is open."""
-    L, sp, bf = _spend(now); _, osp, obf = _spend(now, own=True); today = now.strftime("%Y-%m-%d"); floor = S("CREDIT_FLOOR_INR", float)
+    L, sp, bf = _spend(now); _, osp, obf = _spend(now, own=True, booked=True); today = now.strftime("%Y-%m-%d"); floor = S("CREDIT_FLOOR_INR", float)
     op = [i for i, l in enumerate(L) if l["from"] <= today <= l["until"]]
     amount = sum(L[i]["amount_inr"] for i in op); spent = sum(sp[i] for i in op); before = sum(bf[i] for i in op); left = amount - spent
     usable = max(0.0, amount - floor); covered = max(0.0, min(sum(osp[i] for i in op), usable) - min(sum(obf[i] for i in op), usable))          # v12 V4c (step 2, K4): wide rows are not covered_month
@@ -127,6 +134,7 @@ def line_state(now=None):
     CREDIT_CURVE_BAND_PCT of the amount, else "on". will_lapse = max(0, left - CREDIT_FLOOR_INR - day_est x days_left): day_est = the line's own spend / the days
     elapsed since its `from` (0 on its first day) - the meter's measured pace, never a forecast."""
     now = now or now_utc(); L, sp, _ = _spend(now); today = now.date(); floor = S("CREDIT_FLOOR_INR", float); out = []
+    at = booked_rate(); rate = S("USD_INR", float) or 117.0
     for l, s in zip(L, sp):
         try: d0, d1 = dt.date.fromisoformat(l["from"]), dt.date.fromisoformat(l["until"])
         except ValueError: continue
@@ -137,8 +145,8 @@ def line_state(now=None):
         wl = {"doctor": 0.0, "gold": 0.0, "exam": 0.0, "explore": 0.0}
         for r in wide_rows(now, l):                                                  # v12 V4c step 5 (THE REPORT): the wide rows by the lane name inside the id
             ln = str(r.get("episode_id") or "").split("-")[1:2]
-            if ln and ln[0] in wl: wl[ln[0]] += _f(r.get("inr"))
-        v4 = round(sum(float(r.get("measured_inr") or 0) for r in _cost_rows() if r.get("item") == "v4b_lane_summary" and _in(l, _rday(r))), 2)          # RULINGS_U3m C2
+            if ln and ln[0] in wl: wl[ln[0]] += row_usd(r, at) * rate
+        v4 = round(sum(_f(r.get("measured_inr")) / at(r.get("ts")) * rate for r in _cost_rows() if r.get("item") == "v4b_lane_summary" and _in(l, _rday(r))), 2)          # RULINGS_U3m C2
         by_lane = {"base": round(max(0.0, s - sum(wl.values()) - v4), 2), "lanes_v4b": v4, **{k: round(v, 2) for k, v in wl.items()}}
         out.append({**l, "open": d0 <= today <= d1, "spent_inr": round(s, 2), "left_inr": round(left, 2), "target_inr": round(target, 2), "behind_inr": round(target - s, 2),
                     "will_lapse_inr": round(max(0.0, left - floor - day_est * days_left), 2),
@@ -231,7 +239,7 @@ def credit(now=None):
     frm, until = _day(S("CLAUDE_CREDIT_FROM")), _day(S("CLAUDE_CREDIT_UNTIL")); bad = window_issues(now)          # v12 V4c step 18: days are dates; a window with an issue is no window
     floor = S("CREDIT_FLOOR_INR", float); today = now.date(); first = today.replace(day=1)
     rows = [r for r in _cost_rows() if r.get("provider") == "anthropic" and r.get("basis") != "summary" and _day(r.get("ts")) is not None and frm <= _day(r.get("ts")) <= until] if (amount > 0 and frm and until and not bad) else []
-    spent = sum(_f(r.get("inr")) for r in rows)
+    at = booked_rate(); spent = sum(row_usd(r, at) for r in rows) * (S("USD_INR", float) or 117.0)      # Job 67 part 7: the rows' own dollars at today's rate, as the amount is
     own = [r for r in rows if not is_wide(r)]                        # v12 V4c (step 2): a wide row (id CRD) is the wide cover's, never V4's - the line counts it (spent, left), covered_month does not
     own_spent = sum(_f(r.get("inr")) for r in own); before = sum(_f(r.get("inr")) for r in own if _day(r.get("ts")) < first)
     left = amount - spent; usable = max(0.0, amount - floor)
@@ -281,11 +289,15 @@ def google_cover(now=None):
 def google_credit_paid_usd(now=None):
     """Group 2b, f (23 Dec 2026): the dollars of Google's bills his Google AI Pro credit paid, not the prepaid balance - each month he said Google's own page shows it (cell GOOGLE_CREDIT_MONTHS
     'YYYY-MM=rupees', written by that Yes), at most that month's rows; this month's through google_cover, so nothing while Google holds the credit back."""
-    now = now or now_utc(); mk = now.strftime("%Y-%m"); paid = google_cover(now)
+    now = now or now_utc(); mk = now.strftime("%Y-%m"); at = booked_rate()
+    def usd(m, inr):                                                                  # Job 67 part 7 (25 Dec 2026): the month's rupees paid, at the rate that month's rows were booked with
+        rows = [r for r in _cost_rows() if r.get("provider") == "google" and r.get("basis") != "summary" and str(r.get("ts") or "").startswith(m)]
+        booked = sum(_f(r.get("inr")) for r in rows); return min(inr, booked) * sum(row_usd(r, at) for r in rows) / booked if booked > 0 else 0.0
+    paid = usd(mk, google_cover(now))
     for part in str(S("GOOGLE_CREDIT_MONTHS") or "").split(","):
         m, _e, inr = part.strip().partition("=")
-        if m and m < mk: paid += min(_f(inr), sum(_f(r.get("inr")) for r in _cost_rows() if r.get("provider") == "google" and r.get("basis") != "summary" and str(r.get("ts") or "").startswith(m)))
-    return paid / (S("USD_INR", float) or 117.0)
+        if m and m < mk: paid += usd(m, _f(inr))
+    return paid
 
 def google_line_inr(L):
     """Rupees of the lines of one video's estimate (costguard.lines) billed wholly by Google: GOOGLE_LINES, a picture line only when every picture
@@ -741,7 +753,7 @@ def wide_room(now=None, lane=""):
     now = now or now_utc()
     if not wide_open(now, lane): return 0.0
     line = _open_lines(now)[0]; elapsed, days_left = _days(line, now)
-    base_day = max(0.0, _f(line["spent_inr"]) - sum(_f(r.get("inr")) for r in wide_rows(now, line))) / elapsed if elapsed > 0 else 0.0
+    base_day = max(0.0, _f(line["spent_inr"]) - _rows_now_inr(wide_rows(now, line))) / elapsed if elapsed > 0 else 0.0
     room = line["left_inr"] - (0.0 if lane == "story" and days_left <= FLOOR_FREE_D else S("CREDIT_FLOOR_INR", float)) - base_day * days_left
     return round(max(0.0, room), 2)
 
@@ -770,7 +782,7 @@ def wide_run(lane, est_inr, fn, now=None):
     if why: return "closed", why
     if _failed().get(lane) == day: return "failed", f"{lane} failed earlier today and is not tried again until tomorrow"
     today = [r for r in wide_rows(now) if _day_of(r) == day]
-    left = wide_day(now, lane) - sum(_f(r.get("inr")) for r in today)
+    left = wide_day(now, lane) - _rows_now_inr(today)
     if est_inr > left: return "no room", f"{lane} needs Rs {est_inr:.0f} and the day's share has Rs {max(0.0, left):.0f} left"
     if len(today) >= S("CREDIT_WIDE_CALLS_DAY", int): return "quota", f"{len(today)} wide calls today - the day's quota is reached"
     try: return "ran", fn()

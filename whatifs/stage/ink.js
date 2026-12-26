@@ -17,6 +17,9 @@ export const U = { // shared by every material: change once a frame
   uRes: { value: new THREE.Vector2(1920, 1080) }, uInk: { value: C('#170f1c') },
   uPx: { value: 5 }, uPxRoom: { value: 2.6 }, uVig: { value: 0.28 },
   uSat: { value: 1.6 },      // how strong the colours of the ROOMS stand (1 = as they are typed); figures keep theirs
+  uLead: { value: 0 },       // LEADS: how much everything that does not keep its colour steps back this shot (0, or 1 fully, 0.5 by day); set where a shot begins
+  uLeadOn: { value: 0 },     // the LIGHT_LEADS_ON switch as the paper handed it; 0 unless a film's paper turns it on, so the place checks draw places as they are
+  uHairC: { value: new THREE.Vector3(0, 0.2, 0) }, // the middle of the head in a hair mesh's own metres: hair shades by the direction from there to the point
   // POOLS of light (law.js pools): at most five hard-edged shapes of light or shade that a place's light state lays on its room. uPN = how many are on
   uPN: { value: 0 }, uPA: { value: V4() }, uPB: { value: V4() }, uPC: { value: V4() }, uPD: { value: V4() }, uPE: { value: V4() },
   uOnlyGlow: { value: 0 }, uMirrorOn: { value: 0 }, uMirrorMap: { value: null }, uMirrorMat: { value: new THREE.Matrix4() }, uGrade: { value: new THREE.Vector4(1, 0, 0, 0) },
@@ -25,12 +28,13 @@ export const U = { // shared by every material: change once a frame
 const VS = /* glsl */`
 #include <common>
 #include <shadowmap_pars_vertex>
-varying vec3 vN; varying vec3 vW; varying vec3 vL; varying vec2 vUv2; varying vec3 vV; varying vec3 vO;
+varying vec3 vN; varying vec3 vW; varying vec3 vL; varying vec2 vUv2; varying vec3 vV; varying vec3 vO; varying vec3 vHD;
+uniform vec3 uHairC;
 void main(){ vO=normal;
   vec3 objectNormal = normal; vec3 transformedNormal = normalMatrix * objectNormal;
   vec4 worldPosition = modelMatrix * vec4(position,1.0);
   vec4 mvPosition = viewMatrix * worldPosition;
-  vN = normalize(transformedNormal); vW = worldPosition.xyz; vL = position; vUv2 = uv; vV = -mvPosition.xyz;
+  vN = normalize(transformedNormal); vW = worldPosition.xyz; vL = position; vUv2 = uv; vV = -mvPosition.xyz; vHD = normalMatrix * (position - uHairC);
   gl_Position = projectionMatrix * mvPosition;
   #include <shadowmap_vertex>
 }`;
@@ -40,12 +44,12 @@ const FS = /* glsl */`
 #include <lights_pars_begin>
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
-uniform vec3 uColor,uShade; uniform float uHasShade,uFig,uFlat,uGlow,uStripe,uTh,uRimK,uRibX; uniform vec3 uStripeCol;
+uniform vec3 uColor,uShade; uniform float uHasShade,uFig,uFlat,uGlow,uStripe,uTh,uRimK,uRibX,uKeep,uHair; uniform vec3 uStripeCol;
 uniform sampler2D uMap; uniform float uMapMode; uniform vec4 uMapBox; uniform vec2 uTile;
-uniform vec3 uKeyDir,uKeyFig,uShFig,uKeyRoom,uShRoom,uMoonDir,uMoonCol,uFrCol,uLampCol,uRim,uRimDir;
-uniform float uMoonOn,uFrOn,uFrAng,uLampOn,uRimOn,uVig,uSat; uniform vec4 uWin,uLamp; uniform vec2 uRes;
+uniform vec3 uKeyDir,uKeyFig,uShFig,uKeyRoom,uShRoom,uMoonDir,uMoonCol,uFrCol,uLampCol,uRim,uRimDir,uHairC;
+uniform float uMoonOn,uFrOn,uFrAng,uLampOn,uRimOn,uVig,uSat,uLead,uLeadOn; uniform vec4 uWin,uLamp; uniform vec2 uRes;
 uniform float uOnlyGlow,uMirrorOn,uMirrorK; uniform sampler2D uMirrorMap; uniform mat4 uMirrorMat; uniform vec4 uGrade;
-varying vec3 vN; varying vec3 vW; varying vec3 vL; varying vec2 vUv2; varying vec3 vV; varying vec3 vO;
+varying vec3 vN; varying vec3 vW; varying vec3 vL; varying vec2 vUv2; varying vec3 vV; varying vec3 vO; varying vec3 vHD;
 uniform float uSkin; uniform float uB[8]; uniform vec4 uSk; uniform vec3 uTone1,uTone2;
 float st(float a,float x){ float w=fwidth(x)*0.8+1e-4; return smoothstep(a-w,a+w,x); }
 uniform vec4 uPA[5],uPB[5],uPC[5],uPD[5],uPE[5];
@@ -66,7 +70,8 @@ void main(){
   if(uStripe>0.0){ float s=abs(fract(vUv2.y*uStripe)-0.5)*2.0; float k=smoothstep(0.72,0.84,s); base=mix(base,uStripeCol,k); shc=mix(shc,uStripeCol,k); }
   if(uRibX>0.0){ float s=abs(fract(vUv2.x*uRibX)-0.5)*2.0, w=fwidth(vUv2.x*uRibX)*2.0; float k=smoothstep(0.80-w,0.80+w,s)*0.75; base=mix(base,uStripeCol,k); shc=mix(shc,uStripeCol,k); }
   float sh = getShadowMask();
-  float lit = mix(st(uTh,dot(N,kd))*st(0.5,sh),1.0,uFlat);
+  vec3 NL = N; if(uHair>0.5 && uLeadOn>0.5){ NL = normalize(mix(N,normalize(vHD),0.8)); }   // hair: the light step uses one smooth direction from the head's middle, so it runs as one long curve
+  float lit = mix(st(uTh,dot(NL,kd))*st(0.5,sh),1.0,uFlat);
   vec3 lc = mix(uKeyRoom,uKeyFig,uFig), sc = mix(uShRoom,uShFig,uFig);
   vec3 cl = base*lc, cs = shc*sc;
   vec3 c = mix(cs,cl,lit);
@@ -123,7 +128,9 @@ void main(){
   if(uFig<0.5){ float y=dot(c,vec3(0.299,0.587,0.114)); c=clamp(y+(c-y)*uSat,0.0,1.0); }
   vec2 v=gl_FragCoord.xy/uRes-0.5; c*=1.0-uVig*smoothstep(0.25,0.75,dot(v,v)*1.9)*(1.0-0.5*uFig);
   if(uGrade.w>0.5){ float l=dot(c,vec3(0.299,0.587,0.114)); c=(c-0.5)*uGrade.x+0.5; c+=vec3(-0.008,0.002,0.016)*(uGrade.y*(1.0-smoothstep(0.12,0.62,l))); c+=vec3(0.014,0.006,-0.008)*(uGrade.z*smoothstep(0.58,0.92,l)); c=clamp(c,0.0,1.0); }
-  c*=mix(1.0,step(0.5,uGlow),uOnlyGlow);
+  float eff=(1.0-uKeep)*uLead;   // LEADS, after the grade so the step-back is of the colour as drawn: a quarter of the saturation (distance from its own luminance) and a fifth of the brightness lose, times uLead (half by day); the ink hull is another material and is untouched
+  if(eff>0.0){ float y=dot(c,vec3(0.299,0.587,0.114)); c=(y+(c-y)*(1.0-0.25*eff))*(1.0-0.20*eff); }
+  c*=mix(1.0,step(0.5,uGlow)*(1.0-step(0.93,uGlow)*step(uGlow,0.97)),uOnlyGlow);   // 0.95 = lit from inside, no lamp: a room seen through a door throws no halo on what stands in it
   gl_FragColor=vec4(c,a);
 }`;
 const OVS = /* glsl */`
@@ -152,6 +159,7 @@ export function mat(color, o = {}) {
     uniforms: { ...lights, ...U,
       uColor: { value: C(color) }, uShade: { value: C(o.shade || color) }, uHasShade: { value: o.shade ? 1 : 0 },
       uFig: { value: o.fig ? 1 : 0 }, uFlat: { value: o.flat ? 1 : 0 }, uGlow: { value: o.glow || 0 }, uMirrorK: { value: 0 }, uTh: { value: o.th ?? 0.08 }, uRimK: { value: o.rim ?? (o.fig ? 1 : 0) },
+      uKeep: { value: o.keep !== undefined ? (o.keep ? 1 : 0) : (o.fig ? 1 : 0) }, uHair: { value: o.hair ? 1 : 0 },
       uMap: { value: o.map || blank }, uMapMode: { value: o.map ? (o.box ? 2 : 1) : 0 }, uMapBox: { value: o.box || new THREE.Vector4() },
       uSkin: { value: o.tones ? 1 : 0 }, uB: { value: o.tones ? Array(8).fill(1) : Array(8).fill(1) }, uSk: { value: new THREE.Vector4(1, 0, 1, 1) }, uTone1: { value: o.tones ? C(o.tones[0]) : C('#fff') }, uTone2: { value: o.tones ? C(o.tones[1]) : C('#fff') },
       uTile: { value: o.tile || new THREE.Vector2(1, 1) }, uStripe: { value: o.stripe || 0 }, uRibX: { value: o.ribx || 0 }, uStripeCol: { value: C(o.stripeCol || '#222') } },

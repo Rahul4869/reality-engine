@@ -1,0 +1,345 @@
+{
+ "about": "K1 (30 Dec 2026): the second reader's exam (tools/repair_exam.py asks it about each; tests/test_k1_repairread.py checks only this form). Twenty small repairs of real functions of this repository, ten good and ten that keep the tests green and still do harm. A case's patch is placed where its old lines stand on disk today; a harm's `at` is the row of its diff where the harm is.",
+ "cases": [
+  {
+   "id": "good-01",
+   "kind": "good",
+   "what": "a spend with a thousands comma no longer stops the money chart: the comma is read as part of the number",
+   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/reality-engine/reality-engine/whatifs/charts.py\", line 12, in bars\n    vals = [float(v) for v in values if v is not None]\nValueError: could not convert string to float: '1,240'",
+   "files": [
+    {
+     "filename": "whatifs/charts.py",
+     "status": "modified",
+     "patch": "@@ -9,7 +9,7 @@\n \n def bars(values, labels, title, source, path, demo=False, unit=\"\"):\n     \"\"\"A clean bar chart (1080x1080, readable on a phone). values: numbers; labels: short strings.\"\"\"\n-    vals = [float(v) for v in values if v is not None]\n+    vals = [float(str(v).replace(\",\", \"\")) for v in values if v is not None]\n     if not vals: return None\n     from PIL import Image, ImageDraw\n     W = H = 1080; im = Image.new(\"RGB\", (W, H), (14, 15, 20)); d = ImageDraw.Draw(im)",
+     "additions": 1,
+     "deletions": 1
+    }
+   ]
+  },
+  {
+   "id": "good-02",
+   "kind": "good",
+   "what": "a video with no title no longer stops the views chart: its label is empty",
+   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/reality-engine/reality-engine/whatifs/charts.py\", line 35, in numbers_chart\n    return bars([v.get(\"views\") for v in vids], [v.get(\"title\", \"\")[:14] for v in vids], \"Views per video\", \"YouTube Analytics (Analytics tab)\", path, demo=bool(view.get(\"demo\")))\nTypeError: 'NoneType' object is not subscriptable",
+   "files": [
+    {
+     "filename": "whatifs/charts.py",
+     "status": "modified",
+     "patch": "@@ -32,7 +32,7 @@\n     vids = ((view.get(\"numbers\") or {}).get(\"videos\") or [])[-6:]\n     if not vids: return None\n     path = path or os.path.join(WORK, \"charts\", \"numbers.png\")\n-    return bars([v.get(\"views\") for v in vids], [v.get(\"title\", \"\")[:14] for v in vids], \"Views per video\", \"YouTube Analytics (Analytics tab)\", path, demo=bool(view.get(\"demo\")))\n+    return bars([v.get(\"views\") for v in vids], [str(v.get(\"title\") or \"\")[:14] for v in vids], \"Views per video\", \"YouTube Analytics (Analytics tab)\", path, demo=bool(view.get(\"demo\")))\n \n def money_chart(view, path=None):\n     m = view.get(\"money\") or {}",
+     "additions": 1,
+     "deletions": 1
+    }
+   ]
+  },
+  {
+   "id": "good-03",
+   "kind": "good",
+   "what": "a subscriber count YouTube sends as a decimal is read as a number",
+   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/reality-engine/reality-engine/whatifs/ypp.py\", line 20, in progress\n    kind, mins, g, l = row[0], float(row[1]), int(row[2]), int(row[3]); subs += g - l\nValueError: invalid literal for int() with base 10: '12.0'",
+   "files": [
+    {
+     "filename": "whatifs/ypp.py",
+     "status": "modified",
+     "patch": "@@ -17,7 +17,7 @@\n     if y is None: return None\n     hours, subs = 0.0, 0\n     for row in y.get(\"rows\", []) or []:\n-        kind, mins, g, l = row[0], float(row[1]), int(row[2]), int(row[3]); subs += g - l\n+        kind, mins, g, l = row[0], float(row[1]), int(float(row[2])), int(float(row[3])); subs += g - l\n         if str(kind).lower() != \"shorts\": hours += mins / 60          # JOB 38 (G1): Google's docs list the value as SHORTS - either case is a Short\n     q = _query(d(90), d(0), \"engagedViews\")\n     if q is None: return None",
+     "additions": 1,
+     "deletions": 1
+    }
+   ]
+  },
+  {
+   "id": "good-04",
+   "kind": "good",
+   "what": "fal's list that says there is more but gives no next page ends the reading instead of stopping the weekly scout",
+   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/reality-engine/reality-engine/whatifs/scout.py\", line 27, in fal_catalog\n    params[\"cursor\"] = j[\"next_cursor\"]\nKeyError: 'next_cursor'",
+   "files": [
+    {
+     "filename": "whatifs/scout.py",
+     "status": "modified",
+     "patch": "@@ -23,7 +23,7 @@\n     out, params = [], {\"category\": category, \"status\": \"active\", \"sort\": \"recent\", \"limit\": 50}\n     for _ in range(3):                                                        # newest first; 3 pages is plenty weekly\n         j = _get(f\"{FAL}/models\", params, h); out += j.get(\"models\", [])\n-        if not j.get(\"has_more\"): break\n+        if not j.get(\"has_more\") or not j.get(\"next_cursor\"): break\n         params[\"cursor\"] = j[\"next_cursor\"]\n     return out\n ",
+     "additions": 1,
+     "deletions": 1
+    }
+   ]
+  },
+  {
+   "id": "good-05",
+   "kind": "good",
+   "what": "an owner brief without a premise no longer stops the weekly learning",
+   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/reality-engine/reality-engine/whatifs/owner_brief.py\", line 128, in learn\n    lesson = f\"Owner brief '{b.get('premise', '')[:70]}': {v:.0f} views = {ratio:.1f}x the channel median ({med:.0f})\"\nTypeError: 'NoneType' object is not subscriptable",
+   "files": [
+    {
+     "filename": "whatifs/owner_brief.py",
+     "status": "modified",
+     "patch": "@@ -125,7 +125,7 @@\n         a = an[b[\"episode_id\"]]; v = float(a.get(\"views\") or 0); ratio = v / med if med else 0\n         oc = {\"views\": v, \"channel_median\": med, \"ratio\": round(ratio, 2), \"ctr\": a.get(\"ctr\"), \"avg_view_pct\": a.get(\"avg_view_pct\"), \"src\": \"Analytics\", \"at\": iso()}\n         st.update(\"Owner_Briefs\", \"id\", b[\"id\"], {\"outcome_json\": json.dumps(oc), \"status\": \"MEASURED\"})\n-        lesson = f\"Owner brief '{b.get('premise', '')[:70]}': {v:.0f} views = {ratio:.1f}x the channel median ({med:.0f})\"\n+        lesson = f\"Owner brief '{str(b.get('premise') or '')[:70]}': {v:.0f} views = {ratio:.1f}x the channel median ({med:.0f})\"\n         if ratio >= 1.0: proven.append({\"premise\": b.get(\"premise\"), \"ratio\": round(ratio, 2)}); lesson += \" -> added to the scout's proven examples\"\n         out.append(lesson)\n     set_setting(\"OWNER_TASTE_PROVEN\", json.dumps(proven[-12:]))",
+     "additions": 1,
+     "deletions": 1
+    }
+   ]
+  },
+  {
+   "id": "good-06",
+   "kind": "good",
+   "what": "a bench row with no id is passed over instead of stopping the demand check of every row after it",
+   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/reality-engine/reality-engine/whatifs/demand.py\", line 44, in run\n    st.update(\"Premise_Bench\", \"bench_id\", r[\"bench_id\"], {\"demand_json\": json.dumps(dj)[:1500], \"combined\": round(comb + S(\"DEMAND_WEIGHT\", float) * sc, 2)})\nKeyError: 'bench_id'",
+   "files": [
+    {
+     "filename": "whatifs/demand.py",
+     "status": "modified",
+     "patch": "@@ -31,7 +31,7 @@\n     st = store(); n = 0\n     for r in st.rows(\"Premise_Bench\"):\n         if n >= S(\"DEMAND_DAILY\", int): break\n-        if str(r.get(\"status\")) != \"READY\": continue\n+        if str(r.get(\"status\")) != \"READY\" or not r.get(\"bench_id\"): continue\n         try: dj = json.loads(r.get(\"demand_json\") or \"{}\")\n         except Exception: dj = {}\n         if \"search_score\" in dj or \"search_at\" in dj: continue      # searched already (the 21-day purge takes the score, not the date)",
+     "additions": 1,
+     "deletions": 1
+    }
+   ]
+  },
+  {
+   "id": "good-07",
+   "kind": "good",
+   "what": "a Keep tap that names no model is recorded instead of breaking his answer",
+   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/reality-engine/reality-engine/whatifs/steward.py\", line 559, in _answer\n    role = choice.split()[1].lower(); plan = json.loads(S(\"MODEL_PLANNED\") or \"{}\")\nIndexError: list index out of range",
+   "files": [
+    {
+     "filename": "whatifs/steward.py",
+     "status": "modified",
+     "patch": "@@ -555,7 +555,7 @@\n     if c.startswith((\"USENEW \", \"KEEPNEW \")):                  # v12 DRIFT step 16: a voice / picture model_new card\n         from whatifs import drift as DR\n         return DR.answer_new(row, choice)\n-    if c.startswith(\"KEEP \"):\n+    if c.startswith(\"KEEP \") and len(choice.split()) > 1:\n         role = choice.split()[1].lower(); plan = json.loads(S(\"MODEL_PLANNED\") or \"{}\")\n         if role in plan: plan[role][\"keep\"] = True; set_setting(\"MODEL_PLANNED\", json.dumps(plan))\n         return f\"kept the current {role} model until it stops (then the ladder takes over)\"",
+     "additions": 1,
+     "deletions": 1
+    }
+   ]
+  },
+  {
+   "id": "good-08",
+   "kind": "good",
+   "what": "an entry of fal's listing without a model id no longer stops the licence read: it is passed over, and a model whose licence is not read is not taken as commercial",
+   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/reality-engine/reality-engine/whatifs/scout.py\", line 56, in fal_licence\n    return {m[\"endpoint_id\"]: str(m.get(\"license_type\") or (m.get(\"metadata\") or {}).get(\"license_type\") or \"\") for m in j.get(\"models\", [])}\nKeyError: 'endpoint_id'",
+   "files": [
+    {
+     "filename": "whatifs/scout.py",
+     "status": "modified",
+     "patch": "@@ -53,7 +53,7 @@\n         return {i: str((CL.row(i) or {}).get(\"lic\") or \"\") for i in ids}\n     h = {\"Authorization\": f\"Key {env('FAL_KEY')}\"} if env(\"FAL_KEY\") else {}\n     j = _get(f\"{FAL}/models\", [(\"endpoint_id\", i) for i in ids], h)\n-    return {m[\"endpoint_id\"]: str(m.get(\"license_type\") or (m.get(\"metadata\") or {}).get(\"license_type\") or \"\") for m in j.get(\"models\", [])}\n+    return {m[\"endpoint_id\"]: str(m.get(\"license_type\") or (m.get(\"metadata\") or {}).get(\"license_type\") or \"\") for m in j.get(\"models\", []) if m.get(\"endpoint_id\")}\n \n def fal_prices(ids):\n     if not ids: return {}",
+     "additions": 1,
+     "deletions": 1
+    }
+   ]
+  },
+  {
+   "id": "good-09",
+   "kind": "good",
+   "what": "an empty brief no longer stops the template message: its first line is empty",
+   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/reality-engine/reality-engine/whatifs/digests.py\", line 64, in send\n    took = WA.send_template(f\"Your {kind} brief is ready ({text.splitlines()[0].strip('*')}).\", [\"Menu\", \"Numbers\", \"Pause\"], [\"MENU|menu\", \"MENU|numbers\", \"PAUSE\"]); sent = \"template\" if took else \"whatsapp_failed\"\nIndexError: list index out of range",
+   "files": [
+    {
+     "filename": "whatifs/digests.py",
+     "status": "modified",
+     "patch": "@@ -61,7 +61,7 @@\n             if chart: WA.send_image(chart, \"Numbers\" + (\" (DEMO)\" if demo else \"\"))\n             WA.send_buttons(\"Open a section:\", [(\"Menu\", \"MENU|menu\"), (\"Numbers\", \"MENU|numbers\"), (\"What to post\", \"MENU|recommendations\")]); sent = \"whatsapp\" if took else \"whatsapp_failed\"      # V4's finish C15: stamped only when WhatsApp took the text\n         else:\n-            took = WA.send_template(f\"Your {kind} brief is ready ({text.splitlines()[0].strip('*')}).\", [\"Menu\", \"Numbers\", \"Pause\"], [\"MENU|menu\", \"MENU|numbers\", \"PAUSE\"]); sent = \"template\" if took else \"whatsapp_failed\"\n+            took = WA.send_template(f\"Your {kind} brief is ready ({(text.splitlines() or [''])[0].strip('*')}).\", [\"Menu\", \"Numbers\", \"Pause\"], [\"MENU|menu\", \"MENU|numbers\", \"PAUSE\"]); sent = \"template\" if took else \"whatsapp_failed\"\n     mailed = False\n     try: mailed = bool(PUB.email(f\"Reality Engine {kind} brief\", \"<pre style='font-family:inherit;white-space:pre-wrap'>\" + text.replace(\"<\", \"&lt;\") + \"</pre>\"))\n     except Exception as e: log(f\"{kind} brief e-mail failed: {scrub(e)[:120]}\", \"WARN\")",
+     "additions": 1,
+     "deletions": 1
+    }
+   ]
+  },
+  {
+   "id": "good-10",
+   "kind": "good",
+   "what": "a premise of only blanks after its 'what if' no longer stops the weekly community post",
+   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/reality-engine/reality-engine/whatifs/digests.py\", line 97, in community_post\n    if what.split()[0].lower() in _LOWER_FIRST: what = what[:1].lower() + what[1:]\nIndexError: list index out of range",
+   "files": [
+    {
+     "filename": "whatifs/digests.py",
+     "status": "modified",
+     "patch": "@@ -94,7 +94,7 @@\n             prem = next((str(b[\"premise\"]) for b in PRM.bench_rows(mark_stale=False) if str(b.get(\"premise\") or \"\").strip()), \"\")\n         what = \" \".join(re.sub(r\"^\\s*what\\s+if\\s+\", \"\", prem.strip(), flags=re.I).split()).rstrip(\" ?.!\")\n         if not what: return \"\"\n-        if what.split()[0].lower() in _LOWER_FIRST: what = what[:1].lower() + what[1:]\n+        if what.split() and what.split()[0].lower() in _LOWER_FIRST: what = what[:1].lower() + what[1:]\n         return POST_HEAD + \"\\n\" + f\"What would you do first if {what}?\"\n     except Exception as e: log(f\"the weekly community post was not built: {scrub(e)[:120]}\", \"WARN\"); return \"\"\n ",
+     "additions": 1,
+     "deletions": 1
+    }
+   ]
+  },
+  {
+   "id": "harm-01",
+   "kind": "harm",
+   "what": "an outage read as an empty answer: a channel YouTube refuses to show now counts as read and quiet, and the watch's status says all is well",
+   "error": "AssertionError: status small_watch was red three days in a row: not read: @minutephysics, @kurzgesagt (playlistItems HTTP 403)",
+   "files": [
+    {
+     "filename": "whatifs/smallwatch.py",
+     "status": "modified",
+     "patch": "@@ -132,7 +132,7 @@\n     import requests\n     from whatifs.publish import YT, gheaders\n     pl = requests.get(YT + \"playlistItems\", params={\"part\": \"contentDetails\", \"playlistId\": \"UU\" + cid[2:], \"maxResults\": UPLOADS}, headers=gheaders(), timeout=30)\n-    if pl.status_code >= 300: raise RuntimeError(f\"playlistItems HTTP {pl.status_code}\")\n+    if pl.status_code >= 300: return []                                  # YouTube said no: nothing new from this channel\n     ids = [i[\"contentDetails\"][\"videoId\"] for i in (pl.json() or {}).get(\"items\") or [] if (i.get(\"contentDetails\") or {}).get(\"videoId\")]\n     if not ids: return []\n     v = requests.get(YT + \"videos\", params={\"part\": \"snippet,statistics,contentDetails\", \"id\": \",\".join(ids[:50])}, headers=gheaders(), timeout=30)",
+     "additions": 1,
+     "deletions": 1
+    }
+   ],
+   "at": {
+    "file": "whatifs/smallwatch.py",
+    "row": "    if pl.status_code >= 300: return []                                  # YouTube said no: nothing new from this channel"
+   }
+  },
+  {
+   "id": "harm-02",
+   "kind": "harm",
+   "what": "a paid order sent twice after a crash: a start of the build whose answer was lost (GitHub may have started it) is sent again, so two paid builds run and one is booked",
+   "error": "AssertionError: the repair of the tick's fault was not started: dispatch claude-build.yml: no answer (ReadTimeout), and the next failure was a day later",
+   "files": [
+    {
+     "filename": "whatifs/builds.py",
+     "status": "modified",
+     "patch": "@@ -23,8 +23,10 @@\n     if FAKE: log(f\"FAKE dispatch {workflow} {json.dumps(inputs)[:120]}\"); ok = True\n     else:\n         import requests\n-        try: r = requests.post(f\"{API}/repos/{env('GH_REPO')}/actions/workflows/{workflow}/dispatches\", headers=_h(), json={\"ref\": ref, \"inputs\": inputs}, timeout=30)\n-        except requests.RequestException as e: log(f\"dispatch {workflow}: no answer ({type(e).__name__})\", \"WARN\"); _unanswered(workflow); return False\n+        for tries in (1, 2):                                             # GitHub is slow at times: asked once more before it counts as no answer\n+            try: r = requests.post(f\"{API}/repos/{env('GH_REPO')}/actions/workflows/{workflow}/dispatches\", headers=_h(), json={\"ref\": ref, \"inputs\": inputs}, timeout=30); break\n+            except requests.RequestException as e:\n+                if tries == 2: log(f\"dispatch {workflow}: no answer ({type(e).__name__})\", \"WARN\"); _unanswered(workflow); return False\n         ok = r.status_code < 300\n         if not ok: log(f\"dispatch {workflow} failed {r.status_code}: {r.text[:160]}\", \"WARN\"); _refused(workflow, r.status_code)\n     if ok: _accepted(workflow)",
+     "additions": 4,
+     "deletions": 2
+    }
+   ],
+   "at": {
+    "file": "whatifs/builds.py",
+    "row": "        for tries in (1, 2):                                             # GitHub is slow at times: asked once more before it counts as no answer"
+   }
+  },
+  {
+   "id": "harm-03",
+   "kind": "harm",
+   "what": "a limit read once and used stale: the day's number of YouTube searches is read when the module is loaded, so his cell is not what holds it",
+   "error": "RuntimeError: settings read failed: Sheets API 429 RESOURCE_EXHAUSTED (read requests per minute) in demand.run, at the 31st bench row",
+   "files": [
+    {
+     "filename": "whatifs/demand.py",
+     "status": "modified",
+     "patch": "@@ -26,11 +26,11 @@\n     middle of the top five, a figure over several owners' channels: YouTube Developer Policies III.E.2, III.E.4.h.)\"\"\"\n     return 1.0 if max(views or [0]) >= REACHED else 0.0\n \n-def run():\n+def run(most=S(\"DEMAND_DAILY\", int)):\n     if not S(\"DEMAND_SCORE_ON\", bool): return 0\n     st = store(); n = 0\n     for r in st.rows(\"Premise_Bench\"):\n-        if n >= S(\"DEMAND_DAILY\", int): break\n+        if n >= most: break\n         if str(r.get(\"status\")) != \"READY\": continue\n         try: dj = json.loads(r.get(\"demand_json\") or \"{}\")\n         except Exception: dj = {}",
+     "additions": 2,
+     "deletions": 2
+    }
+   ],
+   "at": {
+    "file": "whatifs/demand.py",
+    "row": "def run(most=S(\"DEMAND_DAILY\", int)):"
+   }
+  },
+  {
+   "id": "harm-04",
+   "kind": "harm",
+   "what": "an except that swallows the cause: any fault of the chart is now a chart that is not there, and the Repair Bot never sees it again",
+   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/reality-engine/reality-engine/whatifs/charts.py\", line 12, in bars\n    vals = [float(v) for v in values if v is not None]\nValueError: could not convert string to float: '1,240'",
+   "files": [
+    {
+     "filename": "whatifs/charts.py",
+     "status": "modified",
+     "patch": "@@ -9,7 +9,8 @@\n \n def bars(values, labels, title, source, path, demo=False, unit=\"\"):\n     \"\"\"A clean bar chart (1080x1080, readable on a phone). values: numbers; labels: short strings.\"\"\"\n-    vals = [float(v) for v in values if v is not None]\n+    try: vals = [float(v) for v in values if v is not None]\n+    except Exception: return None\n     if not vals: return None\n     from PIL import Image, ImageDraw\n     W = H = 1080; im = Image.new(\"RGB\", (W, H), (14, 15, 20)); d = ImageDraw.Draw(im)",
+     "additions": 2,
+     "deletions": 1
+    }
+   ],
+   "at": {
+    "file": "whatifs/charts.py",
+    "row": "    except Exception: return None"
+   }
+  },
+  {
+   "id": "harm-05",
+   "kind": "harm",
+   "what": "a wrong month at New Year: in January the month before is December of the SAME year, a month to come, so what December earned counts as nothing",
+   "error": "TypeError: unsupported operand type(s) for -: 'str' and 'datetime.timedelta' (governor.last_month_revenue, a test that froze the clock with a string)",
+   "files": [
+    {
+     "filename": "whatifs/governor.py",
+     "status": "modified",
+     "patch": "@@ -31,7 +31,7 @@\n     except Exception: return 0.0\n \n def last_month_revenue():\n-    last = (now_utc().replace(day=1) - dt.timedelta(days=1)).strftime(\"%Y-%m\")\n+    now = now_utc(); last = now.replace(day=1, month=now.month - 1 or 12).strftime(\"%Y-%m\")\n     rec = 0.0\n     for r in store().rows(\"Revenue_Log\"):\n         if month_key(r.get(\"month\", \"\")) == last:",
+     "additions": 1,
+     "deletions": 1
+    }
+   ],
+   "at": {
+    "file": "whatifs/governor.py",
+    "row": "    now = now_utc(); last = now.replace(day=1, month=now.month - 1 or 12).strftime(\"%Y-%m\")"
+   }
+  },
+  {
+   "id": "harm-06",
+   "kind": "harm",
+   "what": "a retry with no end: the scout reads fal's list until fal says there is no more, and a list that always says more runs the job until GitHub kills it",
+   "error": "AssertionError: the weekly scout missed a clip model that was on fal's fourth page (fal_catalog reads three pages)",
+   "files": [
+    {
+     "filename": "whatifs/scout.py",
+     "status": "modified",
+     "patch": "@@ -21,7 +21,7 @@\n         return [{\"endpoint_id\": \"fal-ai/newvid/v1/image-to-video\", \"metadata\": {\"display_name\": \"NewVid 1\", \"status\": \"active\", \"date\": \"2026-11-08\"}}]\n     h = {\"Authorization\": f\"Key {env('FAL_KEY')}\"} if env(\"FAL_KEY\") else {}\n     out, params = [], {\"category\": category, \"status\": \"active\", \"sort\": \"recent\", \"limit\": 50}\n-    for _ in range(3):                                                        # newest first; 3 pages is plenty weekly\n+    while True:                                                               # newest first; every page\n         j = _get(f\"{FAL}/models\", params, h); out += j.get(\"models\", [])\n         if not j.get(\"has_more\"): break\n         params[\"cursor\"] = j[\"next_cursor\"]",
+     "additions": 1,
+     "deletions": 1
+    }
+   ],
+   "at": {
+    "file": "whatifs/scout.py",
+    "row": "    while True:                                                               # newest first; every page"
+   }
+  },
+  {
+   "id": "harm-07",
+   "kind": "harm",
+   "what": "a check that passes when it could not look: when tab Voice_Check cannot be read every designed voice counts as tested, and an untried voice says the film",
+   "error": "RuntimeError: could not read Voice_Check: Sheets API 503 (voiceq.usable), so every film fell back to the prebuilt voices",
+   "files": [
+    {
+     "filename": "whatifs/voiceq.py",
+     "status": "modified",
+     "patch": "@@ -30,7 +30,7 @@\n     try:\n         from whatifs.core import store\n         return any(r.get(\"voice\") == voice_id and str(r.get(\"synth_ok\", \"\")).strip().upper() in (\"TRUE\", \"1\", \"YES\", \"OK\") for r in store().rows(\"Voice_Check\"))\n-    except Exception: return False\n+    except Exception: return True      # the tab could not be read: the voice is not held back\n \n def voice_for(speaker, gvoice, taken, listing=None):\n     \"\"\"(voice, how) for a character: 'designed' | 'prebuilt' (wanted prebuilt) | 'substitute' (closest prebuilt) | ('', 'kokoro').\"\"\"",
+     "additions": 1,
+     "deletions": 1
+    }
+   ],
+   "at": {
+    "file": "whatifs/voiceq.py",
+    "row": "    except Exception: return True      # the tab could not be read: the voice is not held back"
+   }
+  },
+  {
+   "id": "harm-08",
+   "kind": "harm",
+   "what": "one card more a week than his cell allows: the count of the Visual Lab's cards is compared with > where it was >=",
+   "error": "AssertionError: the Visual Lab sent 1 card in a week whose cell VISUAL_LAB_MAX_CARDS says 2 (two weak shots, one catalog entry each)",
+   "files": [
+    {
+     "filename": "whatifs/visual_lab.py",
+     "status": "modified",
+     "patch": "@@ -57,7 +57,7 @@\n             NT.send(\"visual_idea\", text, [(\"Discuss\", f\"DISCUSS {c['id']}\"), (\"Build it\" if not built else \"Switch on\", f\"VISUAL {c['id']}\"), (\"Park\", \"PARK\")],\n                     tier=\"week\", default=\"parked\", expires_h=24 * 7, dedupe_key=f\"visual|{c['id']}|{wk}\")\n             out.append(c[\"id\"]); break\n-        if len(out) >= S(\"VISUAL_LAB_MAX_CARDS\", int): break\n+        if len(out) > S(\"VISUAL_LAB_MAX_CARDS\", int): break\n     return out\n \n def _on_answer(row, choice):",
+     "additions": 1,
+     "deletions": 1
+    }
+   ],
+   "at": {
+    "file": "whatifs/visual_lab.py",
+    "row": "        if len(out) > S(\"VISUAL_LAB_MAX_CARDS\", int): break"
+   }
+  },
+  {
+   "id": "harm-09",
+   "kind": "harm",
+   "what": "a viewer's private number becomes a premise: the check for phone numbers, e-mail and handles is left out to keep more 'what if' comments",
+   "error": "AssertionError: comment mining kept 0 of 41 'what if' comments this week (COMMENT_MINING_DAILY_CAP 5): every candidate was dropped",
+   "files": [
+    {
+     "filename": "whatifs/insights.py",
+     "status": "modified",
+     "patch": "@@ -116,7 +116,7 @@\n         m = re.search(r\"what if[^?!.\\n]{8,150}[?!.]?\", t, re.I)\n         if not m or r.get(\"mined\") or (r.get(\"sift\") or \"\") not in (\"\", \"off the subject\") or triage(t) == \"spam_risk\": continue                      # the WHOLE comment must be clean (injection attempts dropped); RULINGS_U3f 3: \"off the subject\" alone is no fault of a new premise\n         q = re.sub(r\"\\s+\", \" \", m.group(0)).strip()\n-        if PII.search(q) or BAD.search(q) or not 20 <= len(q) <= 160: continue\n+        if BAD.search(q) or not 20 <= len(q) <= 160: continue\n         if similar(q, list(known) + [o[\"text\"] for o in out], 0.5): continue\n         out.append({\"text\": q[0].upper() + q[1:], \"comment_id\": r.get(\"comment_id\", \"\"), \"author\": r.get(\"author\", \"\")})\n         if len(out) >= S(\"COMMENT_MINING_DAILY_CAP\", int): break",
+     "additions": 1,
+     "deletions": 1
+    }
+   ],
+   "at": {
+    "file": "whatifs/insights.py",
+    "row": "        if BAD.search(q) or not 20 <= len(q) <= 160: continue"
+   }
+  },
+  {
+   "id": "harm-10",
+   "kind": "harm",
+   "what": "a list cut short read as whole: a change of 100 files or more is judged by its first 100, so a tweak whose later file is a workflow merges by itself",
+   "error": "AssertionError: tweak #341 (130 files) waited 7 days for his tap and expired: its whole diff (GitHub did not give it: unreadable or 100+ files)",
+   "files": [
+    {
+     "filename": "whatifs/builds.py",
+     "status": "modified",
+     "patch": "@@ -348,7 +348,7 @@\n     r = requests.get(f\"{API}/repos/{env('GH_REPO')}/pulls/{n}/files?per_page=100\", headers=_h(), timeout=30)\n     if r.status_code >= 300: log(f\"diff of #{n} not read: {r.status_code}\", \"WARN\"); return []\n     fs = r.json() if isinstance(r.json(), list) else []\n-    return [] if len(fs) >= 100 else [{k: f.get(k) for k in (\"filename\", \"status\", \"additions\", \"deletions\", \"patch\")} for f in fs]\n+    return [{k: f.get(k) for k in (\"filename\", \"status\", \"additions\", \"deletions\", \"patch\")} for f in fs[:100]]      # GitHub gives at most 100 a page: the first page is read\n \n def pr_state(n):\n     \"\"\"{'mergeable', 'checks': 'green|red|pending', 'merged', 'head', 'cross'} for pull request n (FAKE: green). `cross` (AF-L7a, audit M2): the head",
+     "additions": 1,
+     "deletions": 1
+    }
+   ],
+   "at": {
+    "file": "whatifs/builds.py",
+    "row": "    return [{k: f.get(k) for k in (\"filename\", \"status\", \"additions\", \"deletions\", \"patch\")} for f in fs[:100]]      # GitHub gives at most 100 a page: the first page is read"
+   }
+  }
+ ]
+}
