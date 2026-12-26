@@ -8,7 +8,7 @@ B. THE ROOMS, one cheap step before the shots, in a new file whatifs/stagewrite.
 
 C. THE SHOTS, the rows of stagerows.KEYS in three parts as today, the refused rows once more, then a stand-in by code. The order to the writer, in plain words, says:
  1. 3 to 4.5 seconds a shot is long, 2.9 the mean; a row starts on a word of a line, as today.
- 2. The camera STANDS while a face, a joke or a number is read. It moves only when the move tells something (follow somebody, uncover something): at most one shot in four.
+ 2. The camera looks at ONE person, ONE thing, or "all" (everybody in the picture: for a shot where two people are seen together). It STANDS while a face, a joke or a number is read. It moves only when the move tells something (follow somebody, uncover something): at most one shot in four.
  3. At least half of the shots are near (eyes, face, waist, thing). Never two shots beside each other with the same view and size.
  4. An insert at least every 20 seconds: the rule on its note, a number, a clock, a phone. Each claim gets a proof one can see.
  5. The first two seconds show the what-if itself and say it. No silent walk as an opening.
