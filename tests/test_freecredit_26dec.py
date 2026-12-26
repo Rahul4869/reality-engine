@@ -190,3 +190,11 @@ def test_a_person_the_library_does_not_know_is_never_drawn_as_the_hero(tmp_path,
     rows = [{"person": n, "pose": "stand", "file": f"{n}.png", "facing": "right"} for n in ("hero", "man")]
     monkeypatch.setattr(FIG, "library", lambda lib: {"pieces": rows, "faces": []}); monkeypatch.setattr(FIG, "_there", lambda f: True); FIG._WAY.clear()
     assert FIG._find(str(tmp_path), "NOBODY", "stand", "calm", "shut")[0]["person"] == "man" and FIG._find(str(tmp_path), "hero", "stand", "calm", "shut")[0]["person"] == "hero"; FIG._WAY.clear()
+
+
+def test_the_research_question_names_the_channel_as_it_is_now(monkeypatch):
+    """L180: the question about another channel's hit still asked for a stop-motion courtroom comedy; it asks for what core.channel_is says."""
+    from whatifs.org import rnd
+    core.set_setting("STORY_ON", "TRUE"); core.store().append("Outlier_Lab", [{"ts": core.iso(core.now_utc()), "video_id": "VIDX", "title": "What if the Moon fell", "status": "added"}])
+    asked = [str(g) for g in rnd.gaps(core.store()) if "VIDX" in str(g)]
+    assert asked and all("courtroom" not in q and core.channel_is() in q for q in asked), asked
