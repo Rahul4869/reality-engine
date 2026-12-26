@@ -1,4 +1,4 @@
-Create branch duet/job81-comichands from origin/duet/job80-comicmove at a4fc2313 (Duet Job 81). First read DUET/QUEUE_RULES.md on branch duet/queue-20dec; every rule there holds, except its last step: open NO pull request. MODEL Opus. This Task does only Job 81. STOP: USD 20 of its own cost or 27 Dec 12:00 UTC, whichever is first. Ask nobody anything: the owner has said yes to every test and install this job needs. Where the text is silent, take the simplest way that keeps every test green and write it in the report.
+Create branch duet/job81-comichands from origin/duet/job80-comicmove at a4fc2313 (Duet Job 81). First read DUET/QUEUE_RULES.md on branch duet/queue-20dec; every rule there holds, except its last step: open NO pull request. MODEL Opus. This Task does Job 81, then DUET/JOB_82.md on the same branch; both together stop at USD 40 of its own cost or on 27 Dec 14:00 UTC, whichever is first. Ask nobody anything: the owner has said yes to every test and install this job needs. Where the text is silent, take the simplest way that keeps every test green and write it in the report.
 
 WHY: a real scene of 20 seconds was made with the modules of Job 80 and a real drawn library. It moves well now. But nine things had to be done by hand outside the modules, and the maker must do them alone, in every film. Each is named with its line in whatifs/comicshots.py of this base.
 
@@ -26,4 +26,4 @@ THE PARTS
 TIME: python -m whatifs.comicshots time on one processor stays at 0.12 s a frame or less, measured.
 
 FILES: whatifs/comicshots.py, comicfig.py, comicwrite.py, their test files, DUET/job81_strips/, DUET/REPORT_JOB_81.md. Raise comicshots.VERSION. Nothing else; never whatifs/comicfilm.py, filmjudge.py, setjudge.py, setfilm.py, core.py, proving/, shim/; no art into whatifs/data/comic. ASCII and LF only.
-THE REPORT, at most 45 lines: each part with commit and test red/green; seconds a frame; the memory figure; which drawings a library must now have, by name; what is not checked. Push after every part. Merge nothing.
+THEN go on with DUET/JOB_82.md. THE REPORT, at most 45 lines: each part with commit and test red/green; seconds a frame; the memory figure; which drawings a library must now have, by name; what is not checked. Push after every part. Merge nothing.
