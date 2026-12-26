@@ -22,6 +22,8 @@ REST_H = 24.0                   # after a job that found no money for it
 MINUTES = {"script": 30, "voice": 15, "pictures": 15, "scenes": 40, "sound": 10, "check": 10}      # what the job must still have for the step: an ESTIMATE, no film was made yet
 MOOD = {"warm": "TENDER", "cool": "MYSTERY", "candy": "PLAYFUL", "autumn": "TENDER", "night": "MYSTERY", "sea": "EPIC"}      # the palette's music (storysound's moods)
 VOICES = ("MAN", "WOMAN", "HE", "SHE")      # the figures' voices (storysound.CAST), given in the order they first speak
+CAST_VOICE = {"you": "HE", "hero": "HE", "nina": "SHE", "grubb": "MAN", "driver": "MAN2", "lady": "WOMAN"}      # the lasting cast of our stage (whatifs/stage/people.js LOOKS): one voice each, in every film
+CAST_MORE = {"MAN2": "Caleb"}      # voices of the cast beyond storysound.CAST (a name of eleven.LASTING), laid in while the film is spoken
 SOUND_PEAK = 0.4                # a row's recording on the bed's scale (storysound.HIT_PEAK)
 LOW_DB = 12.0                   # a line is missed when the finished sound is so much quieter than its voice there, or not heard at all
 COVERS = 2                      # two covers are laid; the first goes
@@ -209,12 +211,12 @@ def _back_in(p):
 
 
 # ------------------------------------------------------------------ the voices and the clock
-KINDS = {"HE": "he", "MAN": "he", "SHE": "she", "WOMAN": "she"}      # Job 82: the kind of each voice of VOICES
+KINDS = {"HE": "he", "MAN": "he", "MAN2": "he", "SHE": "she", "WOMAN": "she"}      # Job 82: the kind of each voice of VOICES
 
 def cast_voices(who, people=()):
     """Job 82: {speaker: a key of VOICES}. The paper's people (comicwrite: "people", the hero first) take their voices in the paper's order, not in the order they first speak: each the voice
     the paper gives, or another of the same kind while that one is taken and another of its kind is free; the hero ("hero" or the first person's name) speaks with the first person's.
-    A speaker the paper does not give takes the next free voice. The narrator's is never among them."""
+    A speaker the paper does not give takes the next free voice. The narrator's is never among them. The lasting cast (CAST_VOICE) is asked first: each of them keeps its own voice in every film."""
     first = next((str(q.get("name") or "").strip().lower() for q in people or () if isinstance(q, dict)), "")
     key = lambda w: "hero" if w.lower() in ("hero", first) else w.lower()
     by = {}
@@ -223,6 +225,9 @@ def cast_voices(who, people=()):
         if v and v not in used: return v
         if v: return next((x for x in free if KINDS[x] == KINDS[v]), v)
         return free[0] if free else VOICES[len(by) % len(VOICES)]
+    for n in [str(q.get("name") or "").strip() for q in people or () if isinstance(q, dict)] or list(who):      # the lasting cast takes its voices before anyone
+        v = CAST_VOICE.get(n.lower())
+        if v and key(n) not in by and v not in by.values(): by[key(n)] = v
     for q in people or ():
         if isinstance(q, dict) and str(q.get("name") or "").strip() and key(str(q["name"]).strip()) not in by:
             v = str(q.get("voice") or "").strip().upper(); by[key(str(q["name"]).strip())] = pick(v if v in VOICES else "")
@@ -263,6 +268,17 @@ def silence(line):
     return min(QUIET_S[1], max(QUIET_S[0], float(n[-1]) if n else 0.0))
 
 def spoken_lines(lines): return [l for l in lines if silence(l) is None]
+
+def _more_voices():
+    """The cast's voices beyond storysound.CAST are in it while the film is spoken."""
+    import contextlib
+    from whatifs import storysound as SS
+    @contextlib.contextmanager
+    def laid():
+        was = dict(SS.CAST); SS.CAST.update(CAST_MORE)
+        try: yield
+        finally: SS.CAST.clear(); SS.CAST.update(was)
+    return laid()
 
 def pieces(lines):
     """[[line numbers]] of the pieces it is spoken in: VOICE_S seconds at most each, by the words. A silent line is in none."""
@@ -309,7 +325,7 @@ def speak(p, lines, wd, people=()):
         if not os.path.exists(js):
             SF._clock(MINUTES["voice"]); _pays(p, f"the voices from piece {k + 1}", lambda q: voice_inr(words(k), (q.get("flags") or {}).get("cheap"), most=True), "voice")
             _sent(p, f"voice{k}")
-            with (_cheap() if (p.get("flags") or {}).get("cheap") else contextlib.nullcontext()):
+            with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else contextlib.nullcontext()):
                 v = SV.speak(_story([lines[i] for i in run], people), p["id"], os.path.join(wd, f"voice_{k}"))
             x, r = sf.read(v["wav"], dtype="float32"); x = x if x.ndim == 1 else x.mean(1); size = int(round(v["seconds"] * r)); sf.write(wav, np.pad(x[:size], (0, max(0, size - len(x)))), r)
             with open(js, "w", encoding="utf-8", newline="\n") as f: json.dump({"seconds": v["seconds"], "units": v["timeline"]["units"]}, f)
