@@ -372,7 +372,8 @@ LESSONS_A_MEND = 3
 def _door(role, prompt, system="", max_tokens=6000, episode=None, step=""):
     """The writer's ask when none is given: models.ask (it routes, falls back and writes the cost on the ledger)."""
     from whatifs import models as M
-    return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}")
+    with M.normal_looks():      # JOB 68: the writer's reads by Gemini Pro stay at the normal price
+        return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}")
 
 
 def _json(r):
