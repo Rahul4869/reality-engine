@@ -1,5 +1,5 @@
-"""THE STAGE'S DRAWING JOB (26 Dec 2026): a film of the stage has about 15,000 frames, too many for one machine's job. Four free machines draw its scenes at once (.github/workflows/stage.yml), each scene is kept in his Drive as soon as it is
-made; the film's own job (comicfilm) asks for them, waits and joins. Nothing here is paid. See docs/CURRENT/SYSTEM.md."""
+"""THE STAGE'S DRAWING JOB: four free machines draw the scenes of one film of the stage at once. See docs/CURRENT/SYSTEM.md."""
+# Such a film has about 15,000 frames, too many for one machine's job (.github/workflows/stage.yml). Each scene is kept in Drive as soon as it is made; the film's own job (comicfilm) asks for them, waits and joins. Nothing here is paid.
 from __future__ import annotations
 import datetime as dt, json, os, re
 

@@ -22,7 +22,7 @@ def test_each_size_shows_what_its_name_says():
     eyes, face, waist, whole = (cam(s) for s in ("eyes", "face", "waist", "whole"))
     for c, low, high in ((eyes, 1.42, 1.6), (face, 1.25, 1.72), (waist, 0.85, 1.72), (whole, 0.02, 1.78)):
         for y in (low, high): x, v = seen(c, HERO["x"], y, HERO["z"]); assert abs(x) < 0.5 and abs(v) < 0.99, (c, y, v)
-    assert abs(seen(eyes, HERO["x"], 1.2, HERO["z"])[1]) > 1 and abs(seen(face, HERO["x"], 1.0, HERO["z"])[1]) > 1 and abs(seen(waist, HERO["x"], 0.3, HERO["z"])[1]) > 1
+    assert abs(seen(eyes, HERO["x"], 1.2, HERO["z"])[1]) > 1 and abs(seen(face, HERO["x"], 0.9, HERO["z"])[1]) > 1 and abs(seen(waist, HERO["x"], 0.3, HERO["z"])[1]) > 1
     assert cam("room")["p"] == VIEWS["front"]["p"]
 
 def test_the_view_is_the_side_the_camera_stands_on():
@@ -87,3 +87,97 @@ def test_no_head_is_cut_in_a_shot_of_two():
             for size in ("waist", "whole"):
                 c = cam(size, on="all", view=view, people=two)
                 for p in two.values(): x, y = seen(c, p["x"], 1.88, p["z"]); assert y < 0.99 and abs(x) < 0.95, (spots, view, size, x, y)
+
+# THE FIVE RULES OF THE CAMERA (help desk 4, 26 Dec 2026, on the first scene drawn from words)
+CHIN, EYE, HAIR, WIDE = 1.33, 1.5, 1.88, 0.21      # a standing figure's head, metres
+TWOS = {n: dict(zip(("hero", "nina"), ({"x": a[0], "z": a[1]}, {"x": b[0], "z": b[1]}))) for n, (a, b) in enumerate([((-0.1, 1.0), (0.2, 2.9)), ((-0.1, 1.0), (-2.3, 2.4)), ((-2.3, 1.0), (-2.3, 2.4)), ((-0.1, 1.0), (2.4, 2.5)), ((2.45, 1.55), (2.4, 2.5)), ((-2.3, 2.4), (2.4, 2.5))])}
+
+def head(c, p):
+    """The box of a head in the picture, 0 to 1 from the left and from below; None = behind the camera."""
+    f = (c["look"][0] - c["p"][0], c["look"][2] - c["p"][2]); n = math.hypot(*f); r = (-f[1] / n, f[0] / n)
+    if (p["x"] - c["p"][0]) * f[0] / n + (p["z"] - c["p"][2]) * f[1] / n < 0.2: return None
+    q = [seen(c, p["x"] + s * WIDE * r[0], y, p["z"] + s * WIDE * r[1]) for s in (-1, 1) for y in (CHIN, HAIR)]; X, Y = [0.5 + v[0] / 2 for v in q], [0.5 + v[1] / 2 for v in q]
+    return min(X), max(X), min(Y), max(Y)
+
+def test_rule_2_two_people_are_both_whole_or_one_is_not_there():
+    """No head is cut by the edge and none stands before another, also when the camera is on one of them and the other only listens."""
+    for n, two in TWOS.items():
+        for view in VIEWS:
+            for size, on in (("waist", "all"), ("whole", "all"), ("waist", "nina"), ("waist", "hero"), ("face", "nina"), ("face", "hero")):
+                c = cam(size, on=on, view=view, people=two); B = {k: head(c, p) for k, p in two.items()}; there = {k: b for k, b in B.items() if b and b[1] > 0 and b[0] < 1 and b[3] > 0 and b[2] < 1}; at = (n, view, size, on, B)
+                assert set(two if on == "all" else [on]) <= set(there), at
+                for b in there.values(): assert b[0] >= 0.039 and b[1] <= 0.961 and b[3] <= 0.965, at
+                if len(there) == 2: a, b = there.values(); assert min(a[1], b[1]) - max(a[0], b[0]) <= 0.101 * min(a[1] - a[0], b[1] - b[0]), at
+
+def test_rule_3_a_close_picture_holds_chin_and_hair_with_air_above():
+    c = cam("face"); b = head(c, HERO); eye = 0.5 + seen(c, HERO["x"], EYE, HERO["z"])[1] / 2
+    assert b[2] > 0.1 and 0.94 <= b[3] <= 0.965 and 0.5 < eye < 0.7 and b[3] - b[2] > 0.55
+    for size in ("waist", "whole"): assert head(cam(size), HERO)[3] <= 0.965, size
+
+def plan(*shots, two=None):
+    """The cameras of shots in a row: (camera words, people)."""
+    L = [None if s is None else {"cam": dict({"view": "front", "on": "hero", "size": "waist", "move": "still"}, **s[0]), "people": s[1], "things": {}, "say": s[2] if len(s) > 2 else []} for s in shots]
+    return js("(() => { const P = S.picks(D.L, D.views, 16/9); return D.L.map((s, i) => s && S.camera(s.cam, D.views, s.people, s.things, 16/9, 0, null, P[i])); })()", L=L, views=VIEWS)
+
+def angle(c, p): return math.atan2(c["p"][0] - p["x"], c["p"][2] - p["z"])
+def tall(c, p): return 2 * math.tan(math.radians(c["fov"] / 2)) * math.hypot(c["p"][0] - p["x"], c["p"][2] - p["z"])
+
+def test_rule_4_a_cut_changes_the_size_or_the_side():
+    for a, b in (({"size": "waist"}, {"size": "waist"}), ({"size": "face"}, {"size": "waist"}), ({"size": "face"}, {"size": "face", "view": "front"})):
+        x, y = plan((a, {"hero": HERO}), (b, {"hero": HERO})); r = tall(y, HERO) / tall(x, HERO); d = abs(math.remainder(angle(x, HERO) - angle(y, HERO), 2 * math.pi))
+        assert r >= 1.32 or r <= 0.76 or d >= math.radians(29.9), (a, b, r, math.degrees(d))
+
+def test_rule_4_both_people_stay_on_their_side():
+    for n, two in TWOS.items():
+        side = lambda c: ((two["nina"]["x"] - two["hero"]["x"]) * (c["p"][2] - two["hero"]["z"]) - (two["nina"]["z"] - two["hero"]["z"]) * (c["p"][0] - two["hero"]["x"])) > 0
+        for order in (("left", "right", "front"), ("right", "left", "right"), ("front", "right", "left")):
+            got = plan(({"on": "all", "size": "whole", "view": order[0]}, two), ({"on": "nina", "view": order[1]}, two), None, ({"on": "hero", "view": order[2]}, two)); s = {side(c) for c in got if c}; assert len(s) == 1, (n, order)
+
+def test_no_camera_looks_out_of_the_open_front_of_the_room():
+    for n, two in TWOS.items():
+        for view in VIEWS:
+            for size, on in (("waist", "all"), ("waist", "nina"), ("face", "hero")): c = cam(size, on=on, view=view, people=two); assert c["p"][2] > c["look"][2], (n, view, size, on)
+
+def test_rule_1_who_speaks_shows_the_face():
+    """Three quarters front at the least, in every size but the whole room; who only listens may look away further."""
+    for size in ("eyes", "face", "waist", "whole"):
+        for z in (1.0, 5.0, 2.4):
+            t = js("S.turned({x: 0.2, z: 2.9, yaw: Math.PI}, D.f, D.t, {p: [2.2, 1.4, 4.6]}, D.s, true)", f="hero", t=[-0.1, 1.5, z], s=size); to = math.atan2(2.0, 1.7); assert abs(math.remainder(t["body"] + t["head"] - to, 2 * math.pi)) <= 0.66 and abs(math.remainder(t["body"] - to, 2 * math.pi)) <= 0.66, (size, z, t)
+    far = js("S.turned({x: 0.2, z: 2.9, yaw: Math.PI}, D.f, D.t, {p: [2.2, 1.4, 4.6]}, 'whole')", f="hero", t=[-0.1, 1.5, 1.0]); assert abs(math.remainder(far["body"] - math.atan2(2.0, 1.7), 2 * math.pi)) > 1.2
+
+def test_rule_1_the_camera_goes_where_the_speakers_face_is():
+    """She speaks to him: the camera stands before her, not behind her ear."""
+    for n, two in TWOS.items():
+        h, m = two["hero"], two["nina"]; look = math.atan2(h["x"] - m["x"], h["z"] - m["z"]); c = plan(({"on": "nina"}, {"hero": h, "nina": dict(m, look=look)}, ["nina"]))[0]
+        off = abs(math.degrees(math.remainder(angle(c, m) - look, 2 * math.pi))); back = abs(math.degrees(look)) > 130      # he stands nearer the back wall than she: no camera of an open room sees her front, so she turns to us (the test before)
+        assert off < (130 if back else 100), (n, off)
+
+def ins(expr, **data):
+    code = f"import * as S from {json.dumps((S / 'insert.js').as_uri())}; const D = {json.dumps(data)}; console.log(JSON.stringify({expr}))"
+    r = subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, timeout=60); assert r.returncode == 0, r.stderr[-900:]
+    return json.loads(r.stdout)
+
+def test_rule_5_a_number_stands_beside_the_thing_it_belongs_to():
+    T = {"11 minutes": "clock", "3 hours": "clock", "40 seconds": "clock", "$ 900": "money", "12,000 dollars": "money", "14 days": "calendar", "2 years": "calendar", "87%": "dial", "87 per cent": "dial", "No. 7": "plate", "41": "plate"}
+    assert ins("D.t.map(x => S.beside(x))", t=list(T)) == list(T.values()) and ins("S.beside('41', 'clock')") == "clock" and ins("S.beside('41', 'nonsense')") == "plate"
+    for x in ("11 minutes", "$ 900", "14 days", "87%"):
+        l = ins("S.halves(D.x)", x=x); a, b = l["thing"], l["number"]; assert a[1] - a[0] >= 0.42 and b[1] - b[0] >= 0.4 and a[1] <= b[0] and a[0] >= 0.03 and b[1] <= 0.97, (x, l)
+
+def test_the_wall_that_opens_is_the_one_the_camera_looks_through():
+    """Seen in the third drawn scene: the camera had gone round to the other side, the row's word still opened the left wall, and two people stood before nothing."""
+    for want, x in (("left", -2.5), ("right", 2.6), ("front", 0.3)): assert js("S.side(D.c, D.v)", c={"p": [x, 1.4, 4.0 if want != "front" else 5.6], "look": [0.1, 1.2, 1.5]}, v=VIEWS) == want
+
+def test_nobody_leaves_a_sleeve_at_the_edge():
+    """A listener is in the picture with his head or not at all: his shoulder is wider than his head."""
+    for n, two in TWOS.items():
+        for on, other in (("nina", "hero"), ("hero", "nina")):
+            for view in VIEWS:
+                b = head(cam("waist", on=on, view=view, people=two), two[other])
+                if b and (b[0] >= 1 or b[1] <= 0): w = b[1] - b[0]; assert b[0] > 1 + 0.55 * w or b[1] < -0.55 * w, (n, on, view, b)
+
+def test_who_walks_is_seen_from_before_him():
+    walk = {"hero": {"x": -0.1, "z": 1.0, "to": {"x": -2.3, "z": 1.0}, "look": -math.pi / 2}}; c = plan(({"size": "whole", "move": "follow", "view": "right"}, walk))[0]
+    assert abs(math.remainder(angle(c, walk["hero"]) + math.pi / 2, 2 * math.pi)) < 1.5
+
+def test_a_number_with_a_word_before_it_stays_whole():
+    assert ins("['No. 7', '$ 900', '11 minutes', '87%'].map(S.parts)") == [["No. 7", ""], ["$ 900", ""], ["11", "minutes"], ["87%", ""]]

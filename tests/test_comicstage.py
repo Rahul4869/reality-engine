@@ -94,3 +94,9 @@ def test_what_the_library_lacks_is_said_once(tmp_path, drawn, monkeypatch):
     def run(paper, out, a, b, **k): got = good(paper, out, a, b, **k); json.dump({"0": {"life": 0.01}, "lacks": {"deed hug": 1}}, open(os.path.join(out, "notes.json"), "w")); return got
     monkeypatch.setattr(CG, "run_draw", run); out = str(tmp_path / "silent.mp4")
     for _ in range(2): notes = []; CG.film(ROWS[:4], {}, clock(4), out, notes=notes); assert notes == ["the stage lacks deed hug"] and CG.LAST["rows"]["2"] == {"life": 0.01}
+
+def test_the_eyes_alone_fill_the_picture_at_most_once_in_two_minutes():
+    """A shot of the eyes cuts chin and hair: a word of its own, rare. The next one within two minutes is drawn as a face; the rows themselves stay as written."""
+    eyes = {"view": "front", "on": "hero", "size": "eyes", "move": "still"}; rows = [row(i, camera=dict(eyes)) for i in range(6)]
+    size = lambda ck: [s["camera"]["size"] for s in CG.paper(rows, ck, 0)["shots"]]
+    assert size(clock()) == ["eyes"] + ["face"] * 5 and rows[1]["camera"]["size"] == "eyes" and size(clock(w=10.0)) == ["eyes", "face", "face", "eyes", "face", "face"]

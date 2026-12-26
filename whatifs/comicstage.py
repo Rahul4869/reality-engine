@@ -1,5 +1,5 @@
-"""THE STAGE'S SHELL (26 Dec 2026): a long film drawn by our own stage (whatifs/stage, three.js in a headless browser). `film` is called like comicshots.film, which it replaces for such films: the rows in a row with one place are a scene,
-a scene is its own file, a later run draws only what is missing or changed, and the scenes are joined without coding again. The rows' form: whatifs/stagerows.py."""
+"""THE STAGE'S SHELL: a long film drawn by our own stage (whatifs/stage, three.js in a headless browser), called like comicshots.film. See docs/CURRENT/SYSTEM.md."""
+# `film` replaces comicshots.film for such films: the rows in a row with one place are a scene, a scene is its own file, a later run draws only what is missing or changed, and the scenes are joined without coding again. The rows' form: stagerows.py.
 from __future__ import annotations
 
 import glob, hashlib, json, os, shutil, subprocess, tempfile
@@ -17,9 +17,21 @@ class NotDrawn(RuntimeError):
     """The stage could not draw it; the words say why."""
 
 
+def _rare_eyes(rows, sp, fps):
+    """The rows as they are drawn: a shot of the eyes within two minutes of the last one becomes a face. The rows given stay as they are."""
+    out, last = [], None
+    for r, (a, _) in zip(rows, sp):
+        c = r.get("camera") or {}
+        if c.get("size") == "eyes":
+            if last is not None and a / fps - last < SR.EYES_EVERY_S: r = dict(r, camera=dict(c, size="face"))
+            else: last = a / fps
+        out.append(r)
+    return out
+
+
 def paper(rows, clock, k, fps=SR.FPS):
     """What the drawer needs of scene k. Frames are rounded on the film's clock and then counted from the scene's first, so the scenes add up to the film's length exactly."""
-    g = scenes(rows)[k]; sp = CS.spans(rows, clock, fps); a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
+    g = scenes(rows)[k]; sp = CS.spans(rows, clock, fps); rows = _rare_eyes(rows, sp, fps); a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
     shots = [dict(rows[i], row=i, **{"from": sp[i][0] - a, "to": sp[i][1] - a}) for i in g]
     said = []
     for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
