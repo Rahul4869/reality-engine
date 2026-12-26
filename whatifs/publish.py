@@ -741,17 +741,6 @@ def yt_set_label(vid, on=True):
         return True
     except Exception as e: log(f"AI label update failed: {e}", "WARN"); return False
 
-def yt_delete(vid):
-    """Deletes a video. Nothing of ours calls it (26 Dec 2026: the upload check's clip stays too), and a video on the upload ledger is refused."""
-    if S("ANTI_MYTH_ON", bool) and vid and any(str(r.get("yt_id")) == str(vid) for r in store().rows(LEDGER)):
-        raise RuntimeError(f"refused: {vid} is on the upload ledger (tab {LEDGER}) - an uploaded video is never deleted by code")
-    if FAKE: return True
-    _yt_count("main", "delete")
-    r = requests.delete(YT + f"videos?id={vid}", headers=gheaders(), timeout=30)
-    _yt_seen(r)
-    if r.status_code >= 400: raise RuntimeError(f"delete failed {r.status_code}: {r.text[:200]}")
-    return True
-
 def yt_engaged_views(vid, start_date):
     """v9.3.1 (L5): engaged views of one video since start_date (YouTube Analytics `engagedViews`, added 2025-03; public views count from the first
     frame since 2026-08-24, so they measure exposure, not interest). None when unavailable (the caller falls back to the public count)."""
