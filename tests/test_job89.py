@@ -190,3 +190,22 @@ def test_i_under_it_two_sentences_of_the_story_then_chapters_then_the_search_wor
 def test_j_the_films_row_has_its_line_map_hook_and_slate(road):
     r = CF.run(NOW); x = row(r["id"]); m = json.loads(x["line_map"])
     assert len(m) == 10 and m[0][:3] == [0.0, 3.15, 0] and m[0][5] == "the man puts the kettle down number 0" and x["hook"] == "the man puts the kettle down number 0" and x["slate"] == "comic:idea-kettle"
+
+
+# ------------------------------------------------------------------ K: one person, one voice, in every film
+def test_k_the_cast_keeps_its_voices_and_no_two_share_one():
+    from whatifs import storysound as SS, eleven as EL, comicwrite as CW
+    people = [{"name": "lady", "voice": "MAN"}, {"name": "driver", "voice": "HE"}, {"name": "grubb", "voice": "HE"}, {"name": "you", "voice": "SHE"}]
+    got = CF.cast_voices(["grubb", "you", "lady", "driver"], people)
+    assert got == {"grubb": "MAN", "you": "HE", "lady": "WOMAN", "driver": "MAN2"}
+    assert CF.cast_voices(["nina", "grubb"]) == {"nina": "SHE", "grubb": "MAN"} and CF.cast_voices(["driver"]) == {"driver": "MAN2"}
+    names = {CF.CAST_MORE.get(k) or SS.CAST[k] for k in set(CF.CAST_VOICE.values())}
+    assert len(names) == len(set(CF.CAST_VOICE.values())) and "Darian" not in names and names <= set(EL.LASTING)
+
+def test_k_the_voice_of_a_cast_member_is_really_asked_for(road, monkeypatch, tmp_path):
+    from whatifs import storyvoice as SV, storysound as SS, setfilm as SF
+    had = dict(SS.CAST); asked = []; was = SV.speak
+    monkeypatch.setattr(SV, "speak", lambda st, ep, wd: asked.append(SV.voices(st)) or was(st, ep, wd))
+    for m, n in ((CF, "_pays"), (CF, "_keep"), (SF, "_store"), (SF, "_clock")): monkeypatch.setattr(m, n, lambda *a, **k: None)
+    CF.speak({"id": "SC-K", "flags": {}}, [{"say": "where to", "who": "driver"}], str(tmp_path), [{"name": "driver"}])
+    assert asked[0]["driver"] == "Caleb" and SS.CAST == had
