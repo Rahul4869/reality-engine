@@ -171,3 +171,17 @@ def test_h_the_hourly_job_of_the_papers_asks_for_one(monkeypatch):
     asked = []; monkeypatch.setattr(CF, "write_ahead", lambda now=None: asked.append(1) or {"written": 0}); monkeypatch.setattr(MG, "paused", lambda: True)
     PP.run(); assert asked == [1]
     PP.run(check_only=True); assert asked == [1]
+
+
+# ------------------------------------------------------------------ I: captions, the words under it, its tags
+def test_i_the_captions_go_up_after_the_film_from_its_clock(road, monkeypatch):
+    from whatifs import publish as PUB
+    got = []; monkeypatch.setattr(PUB, "yt_captions", lambda vid, path: got.append((vid, open(path).read())))
+    assert CF.run(NOW)["ok"] and got[0][0] == "vidPUB" and "00:00:00,000 --> " in got[0][1] and "the man puts the kettle down number" in got[0][1]
+
+def test_i_under_it_two_sentences_of_the_story_then_chapters_then_the_search_words_and_tags_of_its_own(road, monkeypatch):
+    from whatifs import spinoff as SPO
+    tags = []; monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, **k: tags.append((desc, list(k["tags"]))) or {"yt_id": "v", "status": "POSTED"})
+    assert CF.run(NOW)["ok"]; desc, t = tags[0]; ls = desc.split("\n")
+    assert ls[0] == "The Kettle That Flew?" and ls[1] == "One wish starts it: a kettle that flies." and ls[3] == "0:00 part 0" and "#" in desc.split("part 7")[1]
+    assert "comic" not in t and "story" not in t and "kettle" in " ".join(t).lower()

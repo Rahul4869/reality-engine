@@ -529,10 +529,24 @@ def chapters(script, clock):
         out.append([0.0 if not out else round(t, 1), c["name"]])
     return out
 
-def describe(rec, nxt=""):
-    """The words under the film: the next film first, when there is one; then its chapters."""
-    return "\n".join(([f"The next film: https://www.youtube.com/watch?v={nxt}", ""] if nxt else []) + [f"{int(t // 60)}:{int(t % 60):02d} {n}" for t, n in rec["chapters"]])
+def under_words(rec):
+    """What seo.py offers a story, asked with this film's own what-if and wish: {"description", "tags", ...} of YouTube."""
+    from whatifs import seo
+    title = str(rec.get("title") or ""); wish = str(rec.get("wish") or "").strip().rstrip(".")
+    return seo.texts({"id": rec.get("id"), "title": title, "premise": title}, title, title if title.endswith("?") else title + "?", f"One wish starts it: {wish}." if wish else "")["youtube"]
 
+def describe(rec, nxt="", words=None):
+    """The words under the film: the next film first, when there is one; two sentences of its story; its chapters; the search words."""
+    head, _, tail = (words or under_words(rec))["description"].partition("\n\n")
+    return "\n".join(([f"The next film: https://www.youtube.com/watch?v={nxt}", ""] if nxt else []) + [head, ""] + [f"{int(t // 60)}:{int(t % 60):02d} {n}" for t, n in rec["chapters"]] + (["", tail] if tail else []))
+
+def line_units(lines, clock):
+    """The spoken lines with their seconds on the finished voice, from the clock: [{"i","start","end","text","words"}]; a silent line has no word and is left out."""
+    out = []
+    for i, l in enumerate(clock["lines"]):
+        w = [x for x in clock["words"][l["first"]:l["last"] + 1] if x["w"]]
+        if w: out.append({"i": i, "start": w[0]["t0"], "end": w[-1]["t1"], "text": lines[i].get("say") or "", "words": [{"w": x["w"], "s": x["t0"], "e": x["t1"]} for x in w]})
+    return out
 
 # ------------------------------------------------------------------ the writing, also ahead of its film
 def _write(p, wd, have, ep=None, ask=None):
@@ -669,7 +683,7 @@ def record(p, script, v, made):
         from whatifs import comicstage as CG
         N = CG.LAST["rows"]; more = {"drawer": "stage", **{k: {i: n[k] for i, n in N.items() if k in n} for k in ("life", "inside", "texts")}}
         if CG.LAST["lacks"]: more["lacks"] = dict(CG.LAST["lacks"])
-    return {**more, "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"],
+    return {**more, "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"], "wish": pl.get("wish"),
             "lines": [{k: l.get(k, "") for k in ("say", "who", "place", "seen", "shown")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],
             "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"]}
 
@@ -722,6 +736,12 @@ def _went(row, got, wd):
     if str(row.get("cover") or "").startswith("drive:"):
         try: PUB.yt_thumbnail(got["yt_id"], PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg")))
         except Exception as x: log(f"comic film {row['id']} is up; its cover is not: {scrub(x)[:160]}", "WARN", row["id"])
+    try:      # its own captions, from the clock of its voice (as a set's long film gets them)
+        from whatifs import render as RN
+        SF._back({"id": row["id"]}, wd, "rec")
+        with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
+        PUB.yt_captions(got["yt_id"], RN.srt({"units": line_units(rec["lines"], rec["clock"])}, os.path.join(wd, "words.srt")))
+    except Exception as x: log(f"comic film {row['id']} is up; its captions are not: {scrub(x)[:160]}", "WARN", row["id"])
     return got
 
 def _found(row, private, now, wd):
@@ -753,12 +773,12 @@ def send(row, private, now=None):
     path, _sha = REL.master(row); SF._back({"id": fid}, wd, "rec")
     with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
     later = [r for r in store().rows("Specials") if r.get("format") == FORMAT and str(r.get("ts") or "") > str(row.get("ts") or "") and str(r.get("yt_id") or "").strip()]
-    desc = describe(rec, later[0]["yt_id"] if later else "")
+    words = under_words(rec); desc = describe(rec, later[0]["yt_id"] if later else "", words); tags = words["tags"]
     at = None if private else publish_slot(now)
     _try(fid, {"n": n, "after": later_at, **({"at": at} if at else {})}, now); store().update("Specials", "id", fid, {"status": SENDING})
     try:
-        if private: got = {"yt_id": PUB.yt_upload(path, row["title"], desc, ["comic", "story"], privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "PRIVATE (the desk looks at it and opens it)"}
-        else: got = SPO._publish_long(path, row["title"], desc, fid, kind=KIND, tags=["comic", "story"], publish_at=at)
+        if private: got = {"yt_id": PUB.yt_upload(path, row["title"], desc, tags, privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "PRIVATE (the desk looks at it and opens it)"}
+        else: got = SPO._publish_long(path, row["title"], desc, fid, kind=KIND, tags=tags, publish_at=at)
     except DR.QuotaHeld as x: log(f"comic film {fid}: {scrub(x)[:160]}", "INFO", fid); _try(fid, old, now); store().update("Specials", "id", fid, {"status": was}); return {"status": was}      # no request was sent: the next job asks again
     except Exception as x:
         log(f"comic film {fid}: its upload broke: {scrub(x)[:160]}", "WARN", fid)
