@@ -658,7 +658,10 @@ def make(p, wd, now, have=None):
     SPL._row(REC, p["id"], now, json=SPL._js(short_rec(p, rec, script)))
     row = next((r for r in store().rows("Specials") if str(r.get("id")) == p["id"]), None)
     if not row:
-        row = {"ts": iso(now), "id": p["id"], "kind": KIND, "format": FORMAT, "title": p["title"], "status": DOOR.NO_VERDICT, "premise": (p["plan"].get("wish") or "")[:300], "sec": round(v["seconds"], 1),
+        from whatifs.org import learning as LRN
+        heard = line_units(script["lines"], v["clock"])
+        row = {"line_map": json.dumps(LRN.line_map(heard, []), separators=(",", ":")), "hook": re.split(r"(?<=[.?!])\s+", heard[0]["text"].strip())[0] if heard else "", "slate": f"comic:{p.get('idea') or ''}",
+               "ts": iso(now), "id": p["id"], "kind": KIND, "format": FORMAT, "title": p["title"], "status": DOOR.NO_VERDICT, "premise": (p["plan"].get("wish") or "")[:300], "sec": round(v["seconds"], 1),
                "script": "\n".join(l["say"] for l in spoken_lines(script["lines"]))[:40000], "yt_id": "", **SH._keep_master(p["id"], at("film.mp4"), cv[0], now)}
         store().append("Specials", [row]); p["mastered"] = int(p.get("again") or 0); _keep(p)
     elif int(p.get("again") or 0) != int(p.get("mastered") or 0):      # drawn again after the door's no: the row holds the new cut and waits for its judge
