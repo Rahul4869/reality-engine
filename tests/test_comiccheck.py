@@ -310,3 +310,25 @@ def test_the_maker_may_hand_over_the_full_record_with_the_film_at_hand(film, sho
     lk = Looks(); s, ev = CC.verdict(rec(id="SC0500"), str(film), see=lk.see, watch=lk.watch); assert s == "pass" and len(lk.asked) == 2, ev      # comicfilm (Job 74) calls it so, before its row is written
     assert CC.verdict(rec(id="SC0501", missed=[1]), str(film), see=lk.see, watch=lk.watch)[1]["mend"] == [{"line": 1}]
     assert CC.verdict(rec(id="SC0502"), None)[0] == "void" and CC.verdict(rec(id="SC0502"), str(tmp_path / "none.mp4"))[0] == "void"
+
+
+# ------------------------------------------------------------------ 26 Dec 2026 (gap 70): the door does not pay for the maker's question a second time, it asks a stranger's
+def test_the_door_asks_a_stranger_what_the_maker_did_not_ask(film, short, tmp_path, monkeypatch):
+    from whatifs import release as REL
+    asked = []; said = {"about": "a man whose kettle tells the truth", "leave": [{"second": 41, "why": "the same joke again"}], "lost": []}
+    def watch(small, prompt, seconds, ep=None): asked.append(prompt); return said
+    never = lambda *a, **k: pytest.fail("the maker's question was paid again")
+    store_rec("SC0600", rec(id="SC0600", looked=REL.sha(str(film))), tmp_path); s, ev = CC.verdict(film_row("SC0600", film), str(film), see=never, watch=watch)
+    assert s == "pass" and asked == [CC.STRANGER_Q] and ev["stranger"] == said, ev
+    ch = row_of("SC0600")["checks"]; assert "a stranger: a man whose kettle tells the truth" in ch and "would leave at 41 s: the same joke again" in ch
+
+
+def test_a_stranger_who_cannot_be_had_holds_no_film_the_maker_looked_at(film, short, tmp_path):
+    from whatifs import release as REL
+    def broken(*a, **k): raise RuntimeError("no answer")
+    for i, w in enumerate((broken, lambda *a, **k: "no list")):
+        fid = f"SC061{i}"; store_rec(fid, rec(id=fid, looked=REL.sha(str(film))), tmp_path); s, ev = CC.verdict(film_row(fid, film), str(film), watch=w); assert s == "pass" and "what a stranger says of it" in ev["not_checked"], ev
+
+
+def test_a_film_other_than_the_one_the_maker_looked_at_is_looked_at_anew(film, short, tmp_path):
+    lk = Looks(); store_rec("SC0620", rec(id="SC0620", looked="0" * 64), tmp_path); s, ev = CC.verdict(film_row("SC0620", film), str(film), see=lk.see, watch=lk.watch); assert s == "pass" and len(lk.asked) == 2, ev
