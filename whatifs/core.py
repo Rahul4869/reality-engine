@@ -2210,6 +2210,7 @@ DEFAULTS = {
  "COMIC_PAPERS_ON": ("TRUE", "The comic films: TRUE = papers (scripts) are written ahead on the free Claude credit, also while COMIC_ON is FALSE; no picture, voice or upload comes of it"),
  "COMIC_STOCK": ("6", "The comic films: so many finished papers wait ahead at most"),
  "COMIC_STOCK_CREDIT": ("16", "The comic films: so many instead while a free Claude credit is open: it lapses on its last day, and a paper written on it costs nothing"),
+ "STORY_3D_ON": ("FALSE", "Are Shorts still made as 3D stories out of bought pictures and clips? FALSE = none is begun: a Short is a scene of a long film of the stage, drawn again upright. The stories, their shelf and STORY_ON are not touched by it"),
 }
 _settings_cache = None
 def settings(refresh=False) -> dict:
