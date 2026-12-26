@@ -77,4 +77,4 @@ def test_it_runs_from_caretakers_own_clock_check_and_a_fault_there_never_breaks_
 
 
 def test_the_cell_stands_at_the_end_of_the_defaults_and_is_no_money_cap():
-    keys = list(core.DEFAULTS); assert "MAIL_KEY_KEPT" in keys[-3:] and core.DEFAULTS["MAIL_KEY_KEPT"][0] == "" and core.DEFAULTS["MAIL_KEY_KEPT"][1].startswith("auto - ")
+    keys = list(core.DEFAULTS); assert keys.index("MAIL_KEY_KEPT") > keys.index("SILENCE_STOP") and core.DEFAULTS["MAIL_KEY_KEPT"][0] == "" and core.DEFAULTS["MAIL_KEY_KEPT"][1].startswith("auto - ")

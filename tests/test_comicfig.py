@@ -11,6 +11,12 @@ BODY = {"hero": (40, 90, 200), "dog": (150, 110, 60), "man": (60, 160, 70)}
 FACE_RGB = {"calm": (220, 30, 30), "happy": (30, 200, 30), "sad": (30, 30, 220), "blink": (200, 200, 30)}
 
 
+@pytest.fixture
+def warned(monkeypatch):
+    """The module's warnings, as said. (The proofs' own runner has no caplog.)"""
+    out = []; monkeypatch.setattr(CF.LOG, "warning", lambda m, *a: out.append(m % a if a else m)); return out
+
+
 def _piece(path, rgb, w=200, h=400, head=(0.5, 0.15, 0.1)):
     """A plain coloured round-head figure: a body, two legs, a blank round head; RGBA saved as a PNG."""
     im = np.zeros((h, w, 4), np.uint8); c = tuple(int(v) for v in rgb[::-1]) + (255,)
@@ -77,12 +83,12 @@ def test_a_second_call_composes_nothing(tmp_path):
     CF.draw("hero", "point", "calm", "shut", 1.0, lib=lib); assert CF.COMPOSED == n + 1
 
 
-def test_a_faulty_row_is_left_out_with_one_log_line(tmp_path, caplog):
+def test_a_faulty_row_is_left_out_with_one_log_line(tmp_path, warned):
     bad = [{"person": "man", "pose": "stand", "file": "nothere.png", "head": [0.5, 0.15, 0.1], "hands": [[0.2, 0.5], [0.8, 0.5]], "feet": [0.5, 1.0], "facing": "right"},
            {"person": "man", "pose": "walk1", "file": "hero_stand.png", "head": [0.5, 1.3, 0.1], "hands": [[0.2, 0.5], [0.8, 0.5]], "feet": [0.5, 1.0], "facing": "right"}]
-    with caplog.at_level("WARNING"): lib = _lib(tmp_path, extra=bad); got = CF.people(lib)
+    lib = _lib(tmp_path, extra=bad); got = CF.people(lib)
     assert "man" not in got["poses"] and got["poses"]["hero"][:2] == ["stand", "walk1"]
-    lines = [r for r in caplog.records if r.name == "whatifs.comicfig"]; assert len(lines) == 2 and "nothere.png" in lines[0].getMessage()
+    lines = warned; assert len(lines) == 2 and "nothere.png" in lines[0]
 
 
 @pytest.mark.parametrize("how", ["missing", "empty", "badjson"])
@@ -292,9 +298,9 @@ def _whole_lib(tmp, head=(0.5, 0.15, 0.1), tilt=None, faces=None):
 def _orange(im): return (im[..., 0] > 200) & (im[..., 1] > 90) & (im[..., 1] < 150) & (im[..., 2] < 40) & (im[..., 3] > 200)
 
 
-def test_a_whole_head_is_laid_2r_wide_on_the_heads_centre_not_cut_to_the_circle(tmp_path, caplog):
-    with caplog.at_level("WARNING"): lib = _whole_lib(tmp_path); im, (ax, ay) = CF.draw("hero", "stand", "calm", "shut", 1.0, lib=lib)
-    assert not [r for r in caplog.records if r.name == "whatifs.comicfig"]                        # a body without a drawn head is normal: no fault
+def test_a_whole_head_is_laid_2r_wide_on_the_heads_centre_not_cut_to_the_circle(tmp_path, warned):
+    lib = _whole_lib(tmp_path); im, (ax, ay) = CF.draw("hero", "stand", "calm", "shut", 1.0, lib=lib)
+    assert not warned                        # a body without a drawn head is normal: no fault
     h, w = im.shape[:2]; k = 648 / 400; cx, cy, r = 0.5 * w, 0.15 * 400 * k, 0.1 * 400 * k
     ys, xs = np.nonzero(_orange(im)); assert len(xs)
     assert abs((xs.max() - xs.min() + 1) - 2 * r) <= 3 and abs((xs.max() + xs.min()) / 2 - cx) <= 2 and abs((ys.max() + ys.min()) / 2 - cy) <= 2      # 2 r wide, its middle on the centre
@@ -327,9 +333,9 @@ def test_the_head_tilts_by_its_bodys_degrees(tmp_path):
     assert x1 > x0 + 8 and x2 < x0 - 8 and y1 > y0                                                # its top goes toward where it faces (right) for plus, back for minus
 
 
-def test_a_tilt_that_is_no_number_leaves_the_row_out(tmp_path, caplog):
-    with caplog.at_level("WARNING"): lib = _whole_lib(tmp_path, tilt="much"); got = CF.people(lib)
-    assert "hero" not in got["poses"] and any("tilt" in r.getMessage() for r in caplog.records if r.name == "whatifs.comicfig")
+def test_a_tilt_that_is_no_number_leaves_the_row_out(tmp_path, warned):
+    lib = _whole_lib(tmp_path, tilt="much"); got = CF.people(lib)
+    assert "hero" not in got["poses"] and any("tilt" in m for m in warned)
 
 
 # ------------------------------------------------------------------ Job 72 part 3: the drawn view faces right; three more poses and moves
@@ -375,11 +381,11 @@ def test_six_more_poses_with_their_nearest():
     assert CF.NEAR["windup"][1] == "throw" and CF.NEAR["hit"][1] == "point"
 
 
-def test_a_plant_is_read_and_one_outside_the_piece_leaves_the_row_out(tmp_path, caplog):
+def test_a_plant_is_read_and_one_outside_the_piece_leaves_the_row_out(tmp_path, warned):
     lib = _lib(tmp_path, people={"hero": ["stand"]}, extra=[{"person": "man", "pose": "walk1", "file": "hero_stand.png", "head": [0.5, 0.15, 0.1], "hands": [[0.2, 0.5], [0.8, 0.5]], "feet": [0.5, 1.0], "plant": [0.7, 1.0]},
                                                          {"person": "dog", "pose": "walk1", "file": "hero_stand.png", "head": [0.5, 0.15, 0.1], "hands": [[0.2, 0.5], [0.8, 0.5]], "feet": [0.5, 1.0], "plant": [1.7, 1.0]}])
     assert CF.plant("man", "walk1", lib) == [0.7, 1.0] and CF.plant("hero", "stand", lib) is None
-    assert "dog" not in CF.people(lib)["poses"] and any("plant" in m for m in caplog.messages)
+    assert "dog" not in CF.people(lib)["poses"] and any("plant" in m for m in warned)
 
 
 # ------------------------------------------------------------------ Job 81: hold and dive; the hands' point and the head; memory: a picture is read when it is drawn

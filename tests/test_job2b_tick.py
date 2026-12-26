@@ -32,6 +32,15 @@ def _on_sheet(monkeypatch, hold=True):
             return _Resp({"valueRanges": [{"values": copy.deepcopy(G[r.strip("'")])} for r in kw["params"]["ranges"]]})
         if method == "GET" and tab in G: return _Resp({"values": copy.deepcopy(G[tab])})
         if method == "GET": return _Resp({"sheets": [{"properties": {"title": t, "sheetId": i, "gridProperties": {"columnCount": 60}}} for i, t in enumerate(G)]})
+        if url.endswith("/values:batchUpdate"):                                 # 26 Dec 2026: update() writes only the cells that changed, in one request
+            sent.pop()
+            for x in kw["json"]["data"]:
+                t, col, n = re.match(r"'?(\w+)'?!([A-Z]+)(\d+)$", x["range"]).groups(); c = 0; n = int(n)
+                for ch in col: c = c * 26 + ord(ch) - 64
+                while len(G[t]) < n: G[t].append([])
+                row = G[t][n - 1]; row += [""] * (c - len(row)); row[c - 1] = x["values"][0][0]
+                if sent[-1:] != [(method, t)]: sent.append((method, t))
+            return _Resp({})
         if tab in G and ":append" in url: G[tab].extend(kw["json"]["values"])
         elif tab in G and ":clear" in url: G[tab][1:] = []
         elif tab in G and method == "PUT":

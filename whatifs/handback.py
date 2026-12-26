@@ -28,6 +28,10 @@ def state():
 
 def _keep(st): set_setting(CELL, json.dumps(st, separators=(",", ":"), sort_keys=True))
 
+def asked():
+    """May a person be asked to put up what an upload by code could not (release.by_phone)? The cell alone, whoever uploads now."""
+    return S("POST_BY_HAND_ON", bool)
+
 def by_hand(row=None, take=False, now=None):
     """THE one question the readers of POST_BY_HAND_ON ask: does this film (its row of tab Specials) go up by a person? `row` None = the channel as it stands now. Cell POST_BY_HAND_ON FALSE = no film, as before. A trial
     film never; a film made while the program uploads for good never. `take` = the ONE place a finished film's road is chosen (storyrun): while a trial is open and none is taken yet, this film is taken - unless it is a

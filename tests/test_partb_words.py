@@ -250,7 +250,8 @@ def test_w12_producing_holds_a_resume_an_approval_wait_a_qc_hold_and_a_failed_ro
 def test_w12_a_stall_reaches_him_once_and_leaves_when_a_video_is_in_the_making(setting):
     from whatifs.org import memos as M
     setting("TWO_SCREENS_ON", "TRUE")                                                           # as shipped: the stall is an alarm, with its Seen button
-    st = core.store(); now = core.now_utc(); old = (now - dt.timedelta(days=12)).strftime(Z)
+    from whatifs.manage import next_slots; now = next_slots(1, after=core.now_utc() - dt.timedelta(days=8))[0] + dt.timedelta(hours=1)      # an hour after a slot: a week's slots move by hours, so at some hours of a slot's day none lies in the last seven days
+    st = core.store(); old = (now - dt.timedelta(days=12)).strftime(Z)
     st.append("Episodes", [{"episode_id": "EPOLD", "status": "LIVE", "yt_id": "y1", "slot_et": old, "updated": old}])
     assert M.stall(st, now)
     for h in (1, 30, 24 * 9): assert M.stall(st, now + dt.timedelta(hours=h)) == ""         # the same stall: never a second message, however many slots it misses

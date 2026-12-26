@@ -335,6 +335,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
            "script": text, "sec": round(total, 2), "slate": f"{ST.MARK}{lid}.{p['scene']}", "turns": f"story_scene_of={lid};story_scene={p['scene']}",
            "line_map": json.dumps([[round(u["start"], 2), round(u["end"], 2), u["line"], "", False, u["text"][:40]] for u in said], separators=(",", ":"))}
     g = STR.gate(ep, "short", [("story_script", "", f"a scene of the public film {lid}, lines {p['i']} to {p['j']}, in the words its voices spoke", "a scene of ours that is whole and cut once")])
+    from whatifs import handback as HB
     bad, found = STR.seen({"path": out}, text, ep)
     lost = CF.missed(out, voices, said)
     size = _shape(out); wrong = bad or ("" if size == f"{SIZE[0]},{SIZE[1]}" else f"its picture is {size or 'not read'}, not upright")
@@ -346,7 +347,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     if not str(rec.get("file") or ""): return {"ok": False, "id": ep, "why": "its file was not kept in Drive: the next job makes it again"}      # no row: the drawn pictures are kept, only this step is made again
     SH._put(rec)
     if not gf["ok"]: rec.update(SH._file_hold(rec, gf, True)); SH._put(rec)
-    elif S("POST_BY_HAND_ON", bool): rec["status"] = SH.HAND_WAITS; SH._put(rec)
+    elif HB.by_hand(rec): rec["status"] = SH.HAND_WAITS; SH._put(rec)
     else:
         reviewed = sum(1 for r in SH._rows() if not SH._unmade(r) and not SH._kept(r))
         rec.update(SH._hand_over(rec, {"title": title, "beats": [{"line": u["text"]} for u in said]}, out, cov, reviewed, now, gates=(g, gf)))

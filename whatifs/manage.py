@@ -38,7 +38,7 @@ def paused():
     if bad:
         if not _IN_PAUSED:
             _IN_PAUSED = True
-            try: NT.send("paused_bad", f"Settings cell {bad[0]} cannot be read ({bad[1][:40]}), so the pipeline stays paused.", tier="now", dedupe_key=f"paused_bad|{bad[0]}|{bad[1][:40]}")
+            try: NT.send("paused_bad", f"Settings cell {bad[0]} cannot be read ({bad[1][:40]}), so the pipeline stays paused. Please type {'TRUE or FALSE' if bad[0] == 'PAUSED' else 'a date like 2027-01-31, or leave it empty'}.", tier="now", default="the pipeline stays paused", dedupe_key=f"paused_bad|{bad[0]}|{bad[1][:40]}")
             finally: _IN_PAUSED = False
         return True
     return False

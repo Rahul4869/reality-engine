@@ -313,15 +313,16 @@ class SheetStore:
         st = self.__dict__.get("_sheet_mem")
         if st is None: st = self.__dict__["_sheet_mem"] = {"tabs": {}, "sent": {"read": [], "write": []}, "gen": 0}      # lazily and per instance: a subclass may skip __init__; never a class-level dict
         return st
-    def _forget(self, url):
-        """Forget the kept values of the tab a write's URL names (after '/values/' up to the first '!', ':' or '?'); a URL that names no tab forgets every tab."""
+    def _forget(self, url, body=None):
+        """Forget the kept values of the tab a write's URL names (after '/values/' up to the first '!', ':' or '?') or of the tabs its ranges name (values:batchUpdate); a write that names no tab forgets every tab."""
         st = self._sheet_state(); kept = st["tabs"]; st["gen"] += 1      # every forget counts: a read in flight meanwhile is then not kept
         tab = re.split(r"[!:?]", url.split("/values/", 1)[1], maxsplit=1)[0] if "/values/" in url else ""
-        if tab: kept.pop(tab, None)
-        else: kept.clear()      # e.g. ':batchUpdate' names no tab: every kept tab is forgotten
+        tabs = {tab} if tab else {str(x["range"]).split("!")[0].strip("'") for x in (body or {}).get("data") or []} if url.endswith("/values:batchUpdate") else set()
+        for x in tabs: kept.pop(x, None)
+        if not tabs: kept.clear()      # e.g. ':batchUpdate' names no tab: every kept tab is forgotten
     def _req(self, method, url, **kw):
         sent = self._sheet_state()["sent"]["read" if method == "GET" else "write"]      # Google counts reads and writes apart
-        if method != "GET": self._forget(url)      # a write: its tab's kept copy is forgotten BEFORE it is sent ...
+        if method != "GET": self._forget(url, kw.get("json"))      # a write: its tab's kept copy is forgotten BEFORE it is sent ...
         try:
             tries = 0; quota_s = 0
             while True:
@@ -342,7 +343,7 @@ class SheetStore:
                 if r.status_code >= 400: raise RuntimeError(f"Sheets {r.status_code}: {r.text[:300]}")
                 return r.json() if r.text else {}
         finally:
-            if method != "GET": self._forget(url)      # ... and again AFTER it returned or raised
+            if method != "GET": self._forget(url, kw.get("json"))      # ... and again AFTER it returned or raised
     def ensure_tabs(self):
         meta = self._req("GET", self.API + self.id + "?fields=sheets.properties(sheetId,title,gridProperties.columnCount)")
         have = {s["properties"]["title"] for s in meta.get("sheets", [])}
@@ -2436,13 +2437,34 @@ def rupees(v):
     try: x = float(t or 0)
     except ValueError: return None
     return x if abs(x) < float("inf") else None      # nan and inf are no figures
+def month_key(s):
+    """'2027-03', '2027-03-01', '01/03/2027', '3/1/2027', 'Mar 2027' or a Sheets date number -> '2027-03'. Unknown -> ''."""
+    s = str(s or "").strip()
+    if not s: return ""
+    m = re.match(r"^(\d{4})[-/.](\d{1,2})", s)
+    if m: return f"{int(m.group(1)):04d}-{int(m.group(2)):02d}"
+    m = re.match(r"^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})", s)
+    if m:
+        a, b, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if a == 1 and b != 1: mon = b          # 01/03/2027 = day first (a typed month becomes the 1st)
+        elif b == 1 and a != 1: mon = a        # 3/1/2027 = month first
+        elif a > 12: mon = b
+        elif b > 12: mon = a
+        else: mon = b
+        return f"{y:04d}-{mon:02d}" if 1 <= mon <= 12 else ""
+    if re.match(r"^\d{5}(\.\d+)?$", s):     # Sheets serial date
+        d = dt.date(1899, 12, 30) + dt.timedelta(days=int(float(s))); return d.strftime("%Y-%m")
+    for f in ("%b %Y", "%B %Y", "%b-%Y", "%B-%Y", "%b %y", "%B %y", "%b-%y"):
+        try: return dt.datetime.strptime(s, f).strftime("%Y-%m")
+        except Exception: pass
+    return ""
+
 def cost_note(r):
     """A row of Cost_Log that is no cost of ours: no seller, no order number and no sum - something typed there by hand. It counts as nothing and holds nothing back."""
     return not any(str(r.get(k) or "").strip() for k in ("provider", "cid", "inr"))
 def _spend_base():
     if _base["v"] is not None and _base["v"].get("m", "") != now_utc().strftime("%Y-%m"): refresh_spend()      # JOB 14: the month turned inside this job - its rows are flushed and the new month is read again (never last month's spend as this month's; REVIEW1 B9)
     if _base["v"] is None:
-        from whatifs.governor import month_key
         life, month, m, unread, seen = {}, {}, now_utc().strftime("%Y-%m"), 0, set()
         for r in store().rows("Cost_Log"):
             if not any(r.values()): continue
@@ -2493,6 +2515,7 @@ def cost(item, provider, units, usd, episode=None, **detail):
         except Exception: pass
     if due: flush_costs()        # v8.3: spend reaches the Sheet within seconds, so a killed or timed-out job cannot lose it
     return inr
+UNREAD = []           # each returns how many sums its own tab holds that nobody can read (whatifs/outbook.py puts its own in)
 COSTS_STAND = []      # called when a job's cost rows stand in the Sheet (whatifs/outbook.py puts its own in): core imports no module of the makers, the repair job loads core alone
 _cost_unsure = set()      # JOB 19 (6): ids of rows whose append failed - it may have been written (the answer lost): they are looked up before they are written again
 def flush_costs():
@@ -2526,8 +2549,7 @@ def month_spend(provider=None) -> float:
     return sum(b.values()) + sum(_session.values())
 def unread_costs() -> int:
     """How many cost cells of this month cannot be read: while there is one, nobody knows what is left and nothing is bought (governor.remaining_inr)."""
-    from whatifs import outbook as OB
-    return _spend_base().get("unread", 0) + OB._seen.get("unread", 0)
+    return _spend_base().get("unread", 0) + sum(f() for f in UNREAD)
 def lifetime_spend_usd(provider) -> float:
     return (_spend_base()["life"].get(provider, 0) + _session.get(provider, 0)) / S("USD_INR", float)
 

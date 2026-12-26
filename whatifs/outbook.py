@@ -105,7 +105,7 @@ def close():
         print("the orders' book was not closed:", scrub(e))
         with _lock: _done[:0] = todo
 
-core.COSTS_STAND.append(close)
+core.COSTS_STAND.append(close); core.UNREAD.append(lambda: _seen.get("unread", 0))
 
 class Numbered:
     """requests, but the seller's answer to an order is read for the order's number (samplekinds.call takes it as `http`)."""

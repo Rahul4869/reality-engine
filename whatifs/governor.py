@@ -1,28 +1,7 @@
 """The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. See docs/CURRENT/SYSTEM.md."""
 import contextlib, datetime as dt, re, threading
-from whatifs.core import S, store, month_spend, unread_costs, lifetime_spend_usd, now_utc, set_setting, log
+from whatifs.core import S, store, month_spend, unread_costs, lifetime_spend_usd, now_utc, set_setting, log, month_key
 
-def month_key(s):
-    """'2027-03', '2027-03-01', '01/03/2027', '3/1/2027', 'Mar 2027' or a Sheets date number -> '2027-03'. Unknown -> ''."""
-    s = str(s or "").strip()
-    if not s: return ""
-    m = re.match(r"^(\d{4})[-/.](\d{1,2})", s)
-    if m: return f"{int(m.group(1)):04d}-{int(m.group(2)):02d}"
-    m = re.match(r"^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})", s)
-    if m:
-        a, b, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        if a == 1 and b != 1: mon = b          # 01/03/2027 = day first (a typed month becomes the 1st)
-        elif b == 1 and a != 1: mon = a        # 3/1/2027 = month first
-        elif a > 12: mon = b
-        elif b > 12: mon = a
-        else: mon = b
-        return f"{y:04d}-{mon:02d}" if 1 <= mon <= 12 else ""
-    if re.match(r"^\d{5}(\.\d+)?$", s):     # Sheets serial date
-        d = dt.date(1899, 12, 30) + dt.timedelta(days=int(float(s))); return d.strftime("%Y-%m")
-    for f in ("%b %Y", "%B %Y", "%b-%Y", "%B-%Y", "%b %y", "%B %y", "%b-%y"):
-        try: return dt.datetime.strptime(s, f).strftime("%Y-%m")
-        except Exception: pass
-    return ""
 
 def money_num(s):
     """'1,234.50', '₹ 1,234', 'INR 900' -> float. Unknown -> 0."""
@@ -70,6 +49,7 @@ def tell_unreadable():
     for r in NT.open_rows():
         k = str(r.get("dedupe_key") or "")
         if k.startswith("money_cell|") and k not in {f"money_cell|{c}|{v}"[:200] for c, v in bad}: NT.close_key(k, "the cell can be read again")
+        if k.startswith("paused_bad|") and str(S(k.split("|")[1]) or "").strip()[:40] != k.split("|", 2)[2]: NT.close_key(k, "the cell was typed again")
     for c, v in bad:
         key = f"money_cell|{c}|{v}"[:200]
         if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): continue

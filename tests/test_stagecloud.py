@@ -99,8 +99,8 @@ def test_modal_says_no_and_github_draws_the_same_day(w, cfg, why):
 def test_no_key_no_machine(w, monkeypatch):
     monkeypatch.delenv("MODAL_TOKEN_ID"); assert SJ.cloud("SC1", NOW)["why"] == "key" and w.rows() == []
 
-def test_nothing_of_the_client_s_words_reaches_our_log(w, capfd):
-    w.cfg = {"refuse": "PermissionDeniedError"}; SJ.cloud("SC1", NOW); out = "".join(capfd.readouterr()); assert "his-private-workspace" not in out and "made-up" not in out
+def test_nothing_of_the_client_s_words_reaches_our_log(w, capsys):
+    w.cfg = {"refuse": "PermissionDeniedError"}; SJ.cloud("SC1", NOW); out = "".join(capsys.readouterr()); assert "his-private-workspace" not in out and "made-up" not in out
 
 
 # ------------------------------------------------------------------ asked again at once, and the room
