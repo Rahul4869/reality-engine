@@ -63,6 +63,8 @@ def paper(rows, clock, k, fps=SR.FPS):
     for x, y in clock.get("held") or []:      # the held picture of a big moment, in the shot it begins in
         x, y = round(x * fps) - a, round(y * fps) - a; s = next((s for s in shots if s["from"] <= x < s["to"]), None)
         if s and min(y, s["to"]) > x: s.setdefault("held", []).append([x, min(y, s["to"])])
+    nxt = rows[g[-1] + 1] if g[-1] + 1 < len(rows) else None      # a whip into the next scene (another place): this scene's last shot turns away too (paper.js: whip_out)
+    if shots and (nxt or {}).get("camera", {}).get("join"): shots[-1]["whip_out"] = nxt["camera"]["join"]
     for i, (x, y) in pushes(rows, clock, fps).items():
         if i in g: shots[i - g[0]]["push"] = [x - a, y - a, round(SR.PUSH_RATE * (y - x), 5)]      # from, to, how much of the picture in all
     said = []
@@ -78,10 +80,10 @@ def ready():
     if not os.path.isdir(os.path.join(STAGE, "node_modules", "three")): raise NotDrawn("three.js is not installed: run npm ci in whatifs/stage")
 
 
-def run_draw(paper, out, a, b, procs=2, gl="", limit=5000, size=()):
+def run_draw(paper, out, a, b, procs=2, gl="", limit=5000, size=(), more=()):
     """Frames a to b of a scene paper into the folder out, by draw.mjs; its last line says how it went."""
     ready()
-    cmd = ["node", os.path.join(STAGE, "draw.mjs"), f"paper={paper}", f"out={out}", f"from={a}", f"to={b}", f"procs={procs}", f"limit={limit}", *([f"gl={gl}"] if gl else []), *([f"w={size[0]}", f"h={size[1]}"] if size else [])]
+    cmd = ["node", os.path.join(STAGE, "draw.mjs"), f"paper={paper}", f"out={out}", f"from={a}", f"to={b}", f"procs={procs}", f"limit={limit}", *([f"gl={gl}"] if gl else []), *([f"w={size[0]}", f"h={size[1]}"] if size else []), *more]
     try: r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=limit + 120)      # a little more: the drawer stops itself first
     except subprocess.TimeoutExpired: raise NotDrawn(f"the drawer did not end within {limit + 120} seconds")
     lines = [x for x in (r.stdout or "").splitlines() if x.strip()]
@@ -97,7 +99,7 @@ def stage_mark(place):
     h = hashlib.md5()
     for f in sorted(glob.glob(os.path.join(glob.escape(STAGE), "*.js")), key=os.path.basename):
         n = os.path.basename(f)
-        if n.startswith("place_") and n != f"place_{place}.js" or n.startswith("own_"): continue      # a moment typed by hand: own_mark
+        if n == "cover.js" or n.startswith("place_") and n != f"place_{place}.js" or n.startswith("own_"): continue      # the cover's drawer draws no scene; a moment typed by hand: own_mark
         with open(f, "rb") as s: h.update(n.encode() + b"\0" + s.read() + b"\0")
     return h.hexdigest()[:12]
 

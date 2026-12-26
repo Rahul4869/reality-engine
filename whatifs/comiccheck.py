@@ -168,7 +168,7 @@ def stage_faults(path, rec):
     from whatifs import comicshots as CS, comicwrite as CW, stagerows as SR, stagewrite as ST
     rows, clock = rec["rows"], rec["clock"]; fr = stage_frames(path, rows, clock); sp = _spans(rows, clock); out = []
     at = lambda i: sp[i][0] / SR.FPS
-    add = lambda t, what, i: out.append((t, what, mend_of_row(rows, i)))
+    add = lambda t, what, i: out.append((t, what, _mend(dict(rec, drawer="stage"), rows, i)))
     for t, what in picture_faults(fr, fr["seconds"], STAGE_FROZEN_S): add(t, what, _row_at(rows, clock, t))
     for i in fr["undrawn"]: add(at(i), f"row {i} was not drawn: the picture does not change where it starts", i)
     for i, (a, b) in enumerate(sp):
@@ -295,6 +295,10 @@ def mend_of_row(rows, i, what=""):
     if 0 <= i < len(rows) and isinstance(rows[i], dict) and rows[i].get("kind") == "picture": return {"picture": i}
     return {"scene": next((g[0] for g in CS.scenes(rows) if i in g), max(0, i))}
 
+def _mend(rec, rows, i):
+    """mend_of_row, and for a film of our stage the shot itself: drawn again from the same paper it comes out the same, so its maker draws that shot from a plainer one."""
+    m = mend_of_row(rows, i); return dict(m, row=i) if rec.get("drawer") == "stage" and "scene" in m and 0 <= i < len(rows) else m
+
 def lack_faults(rec):
     """[(fault, None)] of a film of the stage: a scene whose room or spot the drawer lacked is drawn as something else. No mend: drawn again it comes out the same."""
     from whatifs import comicshots as CS
@@ -332,7 +336,7 @@ def code_faults(path, rec):
     nb = SJ.bars(path)
     if nb >= 2: add(0, f"bars: {nb} s of the film stand between black bars", None)
     if not q["no_long_black"][0]:
-        for t in QC.scan_times(str(path))["black"] or [0.0]: add(t, "black: the picture is black", mend_of_row(rows, _row_at(rows, clock, t)))
+        for t in QC.scan_times(str(path))["black"] or [0.0]: add(t, "black: the picture is black", _mend(rec, rows, _row_at(rows, clock, t)))
     if not q["has_audio"][0]: add(0, "silent: there is no sound", None)
     else:
         if not q["loudness"][0]: add(0, f"loudness: {q['loudness'][1]} LUFS", None)
@@ -487,12 +491,12 @@ def looks(p, rec, fid, seconds, see=None, watch=None):
     with tempfile.TemporaryDirectory(prefix="comic_look_") as d:
         room(stills_inr(), "the look at its stills"); a = read_look((see or _see)(page(p, seconds, os.path.join(d, "page.jpg")), STILLS_Q, fid), "still", STILLS)
         if a is None: raise Void("the look at its stills could not be read")
-        for k, what in a: t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), mend_of_row(rows, _row_at(rows, clock, t))))
+        for k, what in a: t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
         if out: return out
         room(watch_inr(seconds), "the look at the whole film"); small = SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4"))
         b = read_look((watch or _watch)(small, WATCH_Q, seconds, fid), "second", seconds)
         if b is None: raise Void("the look at the whole film could not be read")
-        for t, what in b: out.append((_at(t, f"{what} (a look)"), mend_of_row(rows, _row_at(rows, clock, t))))
+        for t, what in b: out.append((_at(t, f"{what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
     return out
 
 

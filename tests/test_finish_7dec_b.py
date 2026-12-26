@@ -81,7 +81,7 @@ def test_11_the_tick_publishes_once_at_its_end(cf, monkeypatch, tmp_path):
 
 ASKS = {"tick", "dash_drain", "dash_action", "wa_inbound", "produce", "$RELEASE_ACTION", "special", "learn", "trends", "research", "bakeoff", "voices",
         "sheets", "fixheld", "preview", "previewdecide", "build_ready", "prready", "floorkit", "$CMD", "upload_check"}
-NEVER = {"stage": "draws scenes and starts the film's own job; that job writes the cards (a refused start is told by the tick, which starts it again)", "brief": "the monthly brief is an inform row (nothing to tap)", "preprod": "drafts only; preprod.py writes no owner row",
+NEVER = {"stagepart": "one machine's share of a film's scenes; it holds no key and writes no row", "stage": "draws scenes and starts the film's own job; that job writes the cards (a refused start is told by the tick, which starts it again)", "brief": "the monthly brief is an inform row (nothing to tap)", "preprod": "drafts only; preprod.py writes no owner row",
          "setup": "writes the Sheet's tabs; no owner row", "wa_templates": "WhatsApp's templates; no owner row",
          "freepics": "pictures drawn free outside are laid in or looked at, by hand; no owner row", "remix": "another sound for a made film nobody can see yet, by hand; no owner row", "build_used": "a build's minutes on its ticket (an inform row)", "rehearsal": "fake mode in Checks: no key, no dashboard"}
 
