@@ -156,7 +156,7 @@ def test_the_keep_and_the_stop_are_arguments():
 import json
 
 IDEA = {"title": "What if your kettle sang when you lied", "wish": "a man wants a quiet cup of tea"}
-RULE, LOSS = "the kettle sings whenever its owner tells a lie", "the man loses his quiet tea for good"
+RULE, LOSS = "the kettle sings whenever its owner tells a lie", "the man loses the bakery he built alone"
 
 
 def old_spine():

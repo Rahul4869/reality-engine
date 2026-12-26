@@ -6,7 +6,7 @@ from tests import test_comicwrite as T
 
 
 @pytest.fixture(autouse=True)
-def plan(monkeypatch): monkeypatch.setattr(CF, "SECONDS", (480.0, 660.0))
+def plan(monkeypatch, setting): setting("COMIC_DRAWER", "cutout"); monkeypatch.setattr(CF, "SECONDS", (480.0, 660.0))      # the made-up papers have people of the flat drawings; the stage's tests set their own drawer
 
 
 def cell(monkeypatch, **cells):
@@ -198,10 +198,18 @@ def test_j_an_idea_without_stakes_rule_or_catch_is_out_and_the_judge_asks_each()
 
 def test_k_two_weeks_of_ideas_wait_under_their_own_cell_one_round_a_day(monkeypatch):
     from whatifs import comicidea as CI
-    cell(monkeypatch, COMIC_FILMS_MONTH="12"); assert CI.stock() == 6 and not CI.ideas_on()
-    cell(monkeypatch, COMIC_FILMS_MONTH="20", COMIC_ON="TRUE"); assert CI.stock() == 10 and CI.ideas_on()      # no cell yet: it follows COMIC_ON
+    cell(monkeypatch, COMIC_FILMS_MONTH="12", COMIC_IDEAS_ON=""); assert CI.stock() == 6 and not CI.ideas_on()
+    cell(monkeypatch, COMIC_FILMS_MONTH="20", COMIC_ON="TRUE", COMIC_IDEAS_ON=""); assert CI.stock() == 10 and CI.ideas_on()      # no cell yet: it follows COMIC_ON
     cell(monkeypatch, COMIC_ON="TRUE", COMIC_IDEAS_ON="FALSE"); assert not CI.ideas_on()
     cell(monkeypatch, COMIC_IDEAS_ON="TRUE"); assert CI.ideas_on()
+
+
+def test_k_no_round_of_ideas_is_paid_while_the_pipeline_is_paused(monkeypatch):
+    from whatifs import comicidea as CI, manage as MG
+    paid = []; monkeypatch.setattr(CI, "_round", lambda *a, **k: (paid.append(1), ([], []))[1]); monkeypatch.setattr(CI, "ideas_on", lambda: True)
+    from whatifs import governor as G; monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
+    monkeypatch.setattr(MG, "paused", lambda *a: True); assert CI.weekly([], ask=lambda *a, **k: {}) is None and paid == []
+    monkeypatch.setattr(MG, "paused", lambda *a: False); assert CI.weekly([], ask=lambda *a, **k: {}) is not None and paid == [1]
 
 
 # L: what our films have taught
@@ -213,4 +221,23 @@ def test_l_the_lessons_stand_in_the_ideas_order_and_the_spine_when_the_module_is
     monkeypatch.setitem(sys.modules, "whatifs.longlearn", types.SimpleNamespace(lines=lambda n: ["a made-up lesson %d" % n]))
     CI.make(["to be seen"], lambda role, prompt, **kw: asked.append(prompt) or {})
     CW.spine_step({"title": "t", "wish": "w"}, CW.Purse("L1", spent=lambda ep: 0.0), lambda role, prompt, **kw: asked.append(prompt) or T.spine(), CW.Book("L1", str(tmp_path)))
-    assert all("a made-up lesson 12" in p for p in asked) and len(asked) == 2
+    assert all("a made-up lesson 8" in p for p in asked) and len(asked) == 2
+
+
+# the two strangers: a loss both told alike is not refused
+def _told(loss, rule=T.RULE): return {"retell": "a man and a kettle", "rule": rule, "loss": loss, "leave": 0, "next": "", "back": False}
+
+def test_two_strangers_who_tell_the_same_loss_agree_though_the_bill_tells_a_mechanism():
+    d = dict(T.spine(), bill="Every song costs a coin from the jar. The jar is what the fair pays him in. When it sings all night the jar runs dry. The judge counts it at noon. He signs the paper.")
+    d["gives_up"] = dict(d["gives_up"], what="4,300 pounds of the fair's purse, two winters of rent")
+    a, b = _told("He walks away from 4,300 pounds, two winters' rent."), _told("the 4300 he had won, enough for two winters of rent")
+    assert CW.agree(d, [a, b]) == [] and not CW.alike(a["loss"], d["bill"])
+
+
+@pytest.mark.parametrize("a, b", [("he loses his bakery", "he loses his sister"), ("the man gives up 4,300 pounds", "the man gives up his boat for good"), ("he loses 300 pounds", "he loses 9,000 pounds of flour")])
+def test_two_strangers_with_different_losses_do_not_agree(a, b):
+    d = T.spine(); assert [x for x in CW.agree(d, [_told(a), _told(b)]) if x.startswith("the loss")]
+
+
+def test_two_strangers_who_agree_with_each_other_but_not_with_the_story_do_not_pass():
+    assert any(x.startswith("the loss") for x in CW.agree(T.spine(), [_told("he loses his dog in the snow"), _told("his dog, lost in the snow")]))

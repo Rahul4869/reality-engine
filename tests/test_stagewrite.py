@@ -289,7 +289,7 @@ def test_e_a_person_who_jumps_without_having_gone_there_is_a_hard_fault():
 def test_e_the_points_2_3_4_and_7_are_counted_over_the_film():
     lines = quietly(); rows = [plain(i, lines=lines, camera={"view": "front", "size": "whole", "move": "push_in"}, beats=[]) for i in range(10)]; rows[2]["camera"]["size"] = rows[7]["camera"]["size"] = "eyes"
     got = ST.count_faults(rows, lines)
-    for why in ("row 0: 10 of 10 shots move the camera", "row 0: 2 of 10 shots are near", "row 1: the same view and size as the shot before", "no insert for", "row 0: no face changes at its end", "row 7: the eyes again"):
+    for why in ("row 0: 10 of 10 shots have a camera move of the writer's", "row 0: 2 of 10 shots are near", "row 1: the same view and size as the shot before", "no insert for", "row 0: no face changes at its end", "row 7: the eyes again"):
         assert any(why in f for f in got), (why, got)
     assert all(f.startswith("row ") and ": " in f for f in got) and ST.faults(rows, lines, CW.cast(lines, SPINE), rooms())[-len(got):] == got
     assert ST.count_faults(good_rows(paper(4)), paper(4)) == []

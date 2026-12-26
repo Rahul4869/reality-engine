@@ -274,8 +274,8 @@ def weekly(longs, now=None, ask=None, views=None, spent=None):
     """From the end of smallwatch.run: at most one a day, only while ideas_on(), only while fewer than stock() ideas wait, and only when the month's extras have room:
     one round of at most ROUND_INR. A broken round writes no wish and no idea and is one line in the log. Returns {wishes, ideas, searches} or None."""
     from whatifs.core import S, log, scrub, now_utc
-    from whatifs import comicwrite as CW, governor as G, setplan as SPL
-    if not ideas_on(): return None
+    from whatifs import comicwrite as CW, governor as G, manage as MG, setplan as SPL
+    if not ideas_on() or MG.paused(): return None      # the small watch reads on in a pause; a round is paid, so it waits
     now = now or now_utc()
     if _today(now) or not needed(): return None
     ok, why = G.extras_allowed(ROUND_INR, kind="extra")

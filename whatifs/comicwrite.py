@@ -502,11 +502,26 @@ def alike(a, b):
     return bool(A and B) and len(A & B) / min(len(A), len(B)) >= AGREE
 
 
+_LOSING = {"lose", "lo", "lost", "losing", "give", "giving", "gave", "hero", "man", "woman", "good", "foreve", "money", "pound", "dollar", "euro", "rupee"}      # words of every loss: they do not tell which one
+_COUNTED = {w: str(n) for n, w in enumerate("one two three four five six seven eight nine ten eleven twelve".split(), 1)}
+
+
+def losses_alike(a, b):
+    """Is it the same loss? Its telling words and its numbers (26 Dec 2026: a loss is often a number, and storyshort.own drops them); "nine" and "9" are one."""
+    from whatifs import storyshort as SS
+    def own(t):
+        t = str(t or "").lower(); n = {x.replace(",", "").rstrip(".") for x in re.findall(r"\d[\d,.]*", t)} | {_COUNTED[w] for w in re.findall(r"[a-z]+", t) if w in _COUNTED}
+        return n | {w for w in SS.own(t) if w not in _LOSING and w not in _COUNTED}
+    A, B = own(a), own(b)
+    return bool(A and B) and len(A & B) / min(len(A), len(B)) >= AGREE
+
+
 def agree(spine, two):
-    """Do both strangers tell the same rule and the same loss, the spine's own? [] = yes, else what is not told alike."""
-    out = []
-    for k, mine in (("rule", spine["rule"]), ("loss", spine["bill"])):
-        if not (alike(two[0][k], two[1][k]) and all(alike(s[k], mine) for s in two)): out.append(f"the {k}: one stranger says '{two[0][k]}', the other '{two[1][k]}'")
+    """Do both strangers tell the same rule and the same loss, the spine's own? [] = yes, else what is not told alike. The loss is held against the one short line of what he loses (gives_up), not against
+    the bill, which tells the mechanism in several sentences: two strangers who told it right failed against that (26 Dec 2026). A paper of the old form has only its bill."""
+    out = []; short = (spine.get("gives_up") or {}).get("what") or spine["bill"]
+    for k, mine, same in (("rule", spine["rule"], alike), ("loss", short, losses_alike)):
+        if not (same(two[0][k], two[1][k]) and all(same(s[k], mine) for s in two)): out.append(f"the {k}: one stranger says '{two[0][k]}', the other '{two[1][k]}'")
     if all(s.get("back") for s in two): out.append("both strangers say he has back at the end what he gave up: the loss must stick")
     return out
 
@@ -608,7 +623,7 @@ SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answ
  "planted": [{"id": "one word", "plant": scene number where it is planted, "pay": later scene number where it pays}],
  "first": "the first picture", "last": "the last picture (the first one returns, one thing changed)",
  "first_again": "what the viewer sees in the first picture when it returns in the middle that he could not know before",
- "gives_up": {"what": "what he loses for good at that choice, with its number", "kind": "%(losses)s", "scene": its scene, "gets": "the person he gets instead"},
+ "gives_up": {"what": "what he loses for good at that choice, at most 12 words, with its number", "kind": "%(losses)s", "scene": its scene, "gets": "the person he gets instead"},
  "choice": {"could": "what the hero could do that gives him everything", "instead": "what he does instead", "own": "why what he gives up is his own"},
  "ways_out": [{"way": "a way a clever viewer would think of to get round the rule", "shut": "the picture in which it is shut", "at": its second, at most 50}],
  "people": [{"name": "the hero first", "want": "what he wants", "habit": "one funny habit", "voice": "%(voices)s", "moves": scene number where the habit comes back and moves us}],
