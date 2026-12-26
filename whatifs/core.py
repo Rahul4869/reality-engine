@@ -1652,8 +1652,6 @@ DEFAULTS = {
  "BAD_RULE_BOOK": ("", "JOB 62 part 6 (25 Dec 2026), auto - the last stops of films and of stories by check, and the checks he was told of because they stopped three in a row (badrule); each ends by itself when that check passes again"),
  "STORY_FILMS_AHEAD": ("0", "Finished films in stock (24 Dec 2026): so many finished stories may wait for their day. While fewer wait, one is made every day; they go public evenly over the month, so a refused film leaves no hole. 0 = none: each film is made for its own day and knows the numbers of all before it."),
  "STORY_AHEAD_N": ("30", "Written ahead (24 Dec 2026): so many stories may wait on the shelf (tab Stories, kind 'ahead'); the hourly job writes them, only while the free Claude credit has room for the day and never with your money; in a pause only with STORY_AHEAD_IN_PAUSE_ON. They are told after the first list, oldest first. 0 = none is written ahead"),
- "STORY_AHEAD_LAST_N": ("45", "Written ahead (24 Dec 2026): in the last three days of a free Claude credit STORY_AHEAD_N takes this number by itself, so the credit is written and not lost, and gets its own number back afterwards"),
- "STORY_AHEAD_WAS": ("", "auto - 24 Dec 2026: the number STORY_AHEAD_N goes back to after a free credit's last days"),
  "STORY_STANDIN": ("gem_pro", "The second writer (L81, 25 Dec 2026): while Claude has no money and fewer than three stories lie ready, this model of Google's writes and directs, behind the same checks, so that the channel does not stand still. One story has one writer; the card that asks for the recharge stays. gem_pro or gem_flash; empty = nobody stands in: then no film is made once the ready stories are used up"),
  "STORY_AHEAD_IN_PAUSE_ON": ("TRUE", "GAP A row 1 (24 Dec 2026): TRUE = stories are written ahead while the pipeline is paused too, on the free Claude credit alone (a credit line with an end date; it lapses on that day, paused or not), never with your money; everything else stays paused. FALSE = the pause stops them too"),
  "STORY_AHEAD_EST_INR": ("115", "Written ahead: the allowance for one story on the credit (one try: a draft, its judge, one rewrite, a second mend, its readers, a second version of its weakest lines), read before each one starts, so that the day's room is not passed. Each order is written once"),
@@ -2221,11 +2219,13 @@ DEFAULTS = {
  "COMIC_WEEK_THEN": ("5", "The comic films: so many in 7 days instead, while the last three finished films passed every look at once; one that did not holds the first number for a week"),
  "COMIC_PAPERS_ON": ("TRUE", "The comic films: TRUE = papers (scripts) are written ahead on the free Claude credit, also while COMIC_ON is FALSE; no picture, voice or upload comes of it"),
  "COMIC_STOCK": ("6", "The comic films: so many finished papers wait ahead at most"),
- "COMIC_STOCK_CREDIT": ("16", "The comic films: so many instead while a free Claude credit is open: it lapses on its last day, and a paper written on it costs nothing"),
+ "COMIC_STOCK_CREDIT": ("24", "The comic films: so many instead while a free Claude credit is open: it lapses on its last day, and a paper written on it costs nothing"),
  "STORY_3D_ON": ("FALSE", "Are Shorts still made as 3D stories out of bought pictures and clips? FALSE = none is begun: a Short is a scene of a long film of the stage, drawn again upright. The stories, their shelf and STORY_ON are not touched by it"),
  "COMIC_IDEAS_ON": ("TRUE", "Ideas for long films are made, at most one round a day, while fewer than two weeks of films wait; none while the pipeline is paused"),
  "SCENE_ON": ("FALSE", "The upright scene (26 Dec 2026): TRUE = every Short and reel is one scene of a public film of our stage, drawn again by an upright camera (whatifs/scenecut.py): one scene a film, a second only when the first passed 1,500 views. No model writes it and no picture or voice is bought. FALSE = none is made"),
  "CREDITCARD_FLIPS_DONE": ("", "auto - 26 Dec 2026: set once GOOGLE_CREDIT_CARD_FROM moved from 9999-01-01 (never) to the day of its default, and what it wrote"),
+ "COMIC_STOCK_LAST": ("36", "The comic films: in the last three days of a free Claude credit COMIC_STOCK_CREDIT takes this number by itself, so the credit is written and not lost, and gets its own number back afterwards"),
+ "COMIC_STOCK_WAS": ("", "auto - 26 Dec 2026: the number COMIC_STOCK_CREDIT goes back to after a free credit's last days"),
 }
 _settings_cache = None
 def settings(refresh=False) -> dict:

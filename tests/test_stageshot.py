@@ -25,6 +25,12 @@ def test_each_size_shows_what_its_name_says():
     assert abs(seen(eyes, HERO["x"], 1.2, HERO["z"])[1]) > 1 and abs(seen(face, HERO["x"], 0.9, HERO["z"])[1]) > 1 and abs(seen(waist, HERO["x"], 0.3, HERO["z"])[1]) > 1
     assert cam("room")["p"] == VIEWS["front"]["p"]
 
+def test_the_whole_room_never_cuts_the_one_it_is_about():
+    """The upright camera of the airport cut the hero in half at its edge (26 Dec 2026): a picture of the whole room turns until the head it is about is well inside; where it is inside already nothing moves."""
+    up = lambda x: js("(() => { const p = {hero: {x: D.x, z: 0}}, c = S.camera({view: 'front', on: 'hero', size: 'room', move: 'still'}, D.views, p, {}, 9/16); return [c, S.headBox(c, p.hero, 9/16)]; })()", x=x, views=VIEWS)
+    for x in (1.25, -0.9, 1.9): c, b = up(x); assert b[0] > 0.05 and b[1] < 0.95 and c["p"] == VIEWS["front"]["p"], (x, b)
+    assert up(0.3)[0]["look"] == VIEWS["front"]["look"]
+
 def test_the_view_is_the_side_the_camera_stands_on():
     assert cam("waist", view="left")["p"][0] < HERO["x"] - 0.5 < HERO["x"] + 0.5 < cam("waist", view="right")["p"][0]
 

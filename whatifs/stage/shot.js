@@ -19,9 +19,15 @@ export const wider = (c, f) => f === 1 ? c : { ...c, fov: 2 * Math.atan(Math.tan
 const tall0 = m => (m && m.eye ? m.eye - HEAD.eye : 0);      // so much higher or lower than his are this one's eyes; hair = so much higher stands the hair (a bun)
 const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), near = (p, a, b) => { const dx = b[0] - a[0], dz = b[2] - a[2], k = clamp(((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / (dx * dx + dz * dz || 1)); return Math.hypot(p[0] - a[0] - k * dx, p[2] - a[2] - k * dz); };
 const seat = (cam, people, things) => { const who = cam.on === 'all' ? Object.keys(people) : people[cam.on] ? [cam.on] : [], thing = !who.length && things[cam.on]; return { who, thing, open: !SIZES[cam.size] || (!who.length && !thing) }; };
+// a picture of the whole room turns, no more than it must, until the head of the one it is about (m) is well inside: an upright picture is narrow and cut him in half
+function kept(c, m, asp) {
+  const b = m && headBox(c, m, asp); if (!b || (b[0] >= 0.06 && b[1] <= 0.94)) return c;
+  const T = 2 * asp * Math.tan(c.fov * Math.PI / 360), [is, to] = b[1] > 0.94 ? [b[1], 0.88] : [b[0], 0.12], t = Math.atan((is - 0.5) * T) - Math.atan((to - 0.5) * T), x = c.look[0] - c.p[0], z = c.look[2] - c.p[2];
+  return { ...c, look: [c.p[0] + x * Math.cos(t) - z * Math.sin(t), c.look[1], c.p[2] + z * Math.cos(t) + x * Math.sin(t)] };
+}
 // The camera of a shot. cam = {view, on, size, move}; people = {name: {x, z, to: {x, z}, look: the way he faces}}; things = {name: [x, y, z]}; k = 0 to 1 of the shot; now = where the one it is on stands now (for "follow"); pick = how far round and how far back it stands (picks), else it is chosen here
 export function camera(cam, views, people, things, asp, k = 0, now = null, pick = null) {
-  const v = views[cam.view] || views.front, { who, thing, open } = seat(cam, people, things); if (open) return { p: [...v.p], look: [...v.look], fov: v.fov };
+  const v = views[cam.view] || views.front, { who, thing, open } = seat(cam, people, things); if (open) return kept({ p: [...v.p], look: [...v.look], fov: v.fov }, people[cam.on], asp);
   pick ||= choose(cam, views, people, things, asp).pick; const [round, wide] = pick;
   let [h, y, fov] = who.length ? SIZES[cam.size === 'thing' ? 'waist' : cam.size] : SIZES.thing; if (thing) y = thing[1]; const lift = who.length ? who.reduce((a, n) => a + tall0(people[n]), 0) / who.length : 0, bun = who.length === 1 && cam.size === 'face' ? people[who[0]].hair || 0 : 0; if (who.length) { y += cam.size === 'whole' ? lift / 2 : lift; h += bun; y += bun / 2; }
   const portrait = asp < 1; if (portrait) h = !who.length ? UPRIGHT.thing : (UPRIGHT[cam.size === 'thing' ? 'waist' : cam.size === 'eyes' ? 'face' : cam.size] || UPRIGHT.waist) + bun;
