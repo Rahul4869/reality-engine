@@ -1,0 +1,25 @@
+// OWN: a moment typed by hand. A row that carries "own": "<name>" is drawn by own_<name>.js: its scene(c) says for each second where the row's people, things and camera are. It draws nothing itself, so every check sees the same people as in any shot.
+// The row stays a whole row: when the file is missing or fails in any frame, the row's own deed is drawn and the notes say why. The form, with an example: own_example.js.
+import { wider } from './shot.js';
+const TALLER = 1.5;      // so much more of the height an upright picture shows when the scene gives no camera of its own for it
+// all rows of one name inside one scene are ONE moment: its clock starts with the first and runs on, also over a card between them
+export function moments(shots, fps) { const M = {}; shots.forEach((s, i) => { if (!s.own) return; const m = M[s.own] ||= { name: s.own, t0: s.from / fps, dur: 0, rows: [] }; m.rows.push(i); m.dur = s.to / fps - m.t0; }); return M; }
+const three = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+function numbers(v, at) { if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`${at} is no number`); if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) numbers(x, `${at}.${k}`); }
+// what scene(c) gave back, or an error that names the wrong word
+export function read(r) {
+  if (!r || typeof r !== 'object') throw new Error('it gave nothing back'); const o = { ...r, people: r.people || {}, things: r.things || {} };
+  for (const [n, p] of Object.entries(o.people)) { if (!p || typeof p !== 'object') throw new Error(`people.${n} is no pose`); numbers(p, `people.${n}`); }
+  for (const [n, v] of Object.entries(o.things)) for (const k of ['at', 'turn']) if (v?.[k] !== undefined && !three(v[k])) throw new Error(`things.${n}.${k} is not three numbers`);
+  for (const n of ['camera', 'upright']) { const c = o[n]; if (!c) continue; if (!three(c.p) || !three(c.look)) throw new Error(`${n} needs p and look, three numbers each`); if (!(c.fov >= 8 && c.fov <= 80)) throw new Error(`${n}.fov is not between 8 and 80`); }
+  return o; }
+// a whole body carried to another place: its feet and the hands that hold a point of the world go with it (to = {x, z, y, yaw}, what is left out stays)
+export function carry(P, to) {
+  const x = to.x ?? P.x, z = to.z ?? P.z, yaw = to.yaw ?? P.yaw, y = to.y ?? P.y ?? 0, d = yaw - P.yaw, c = Math.cos(d), s = Math.sin(d), up = y - (P.y || 0), go = p => [x + (p[0] - P.x) * c + (p[2] - P.z) * s, p[1] + up, z - (p[0] - P.x) * s + (p[2] - P.z) * c], way = v => v && [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c], Q = { ...P, x, z, y, yaw };
+  for (const f of ['fL', 'fR']) if (P[f]) Q[f] = { ...P[f], p: go(P[f].p), yaw: (P[f].yaw || 0) + d };
+  for (const h of ['hL', 'hR']) if (P[h]) Q[h] = [].concat(P[h]).map(a => a.rel ? a : { ...a, p: go(a.p), ...(a.dir ? { dir: way(a.dir) } : {}), ...(a.nor ? { nor: way(a.nor) } : {}) });
+  return Q; }
+// every frame is asked for once before the first is drawn: '' or why the moment is not used. So each browser that draws a part of the scene decides the same
+export function trial(m, shots, fps, at) { try { for (const s of shots) for (let n = s.from; n < s.to; n++) at(n / fps); return ''; } catch (e) { return String(e.message || e).slice(0, 160); } }
+// the camera of the picture: the moment's own, or the row's (c)
+export function eye(r, asp, c) { const o = r?.camera; if (!o) return c; return asp >= 1 ? { ...c, ...o } : { ...c, ...(r.upright || wider(o, TALLER)) }; }
