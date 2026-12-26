@@ -256,10 +256,29 @@ Object.assign(DEEDS, { stand_listen: DEEDS.listen, slap_note: DEEDS.stick, write
 // seconds from the start to the moment that counts (grip, slap, landing): for sounds and for the thing in the hand
 export const eventOf = (name, c) => DEEDS[name](c).event;
 // ---------- laid over a deed by whoever plays it
+// the three curves of a look, the one definition look() below and gazeTurn() both play: eyes in 2 frames,
+// the head from frame 2 to frame 8 with a soft start and end (at most 4 per cent over), the chest from frame 5 to 13
+export function lookK(t, still = 0) { return { ke: seg(t, 0, f(2), 'out'), kh: seg(t, f(2), f(8), 'io') + 0.04 * ring(t, f(8), 3, 10) * (1 - still), kb: seg(t, f(5), f(13)) }; }
+// the head pitch towards a point p from the eyes e, as look() has always made it (positive: down)
+export const hpTo = (p, e) => { const hp = -Math.atan2(p[1] - e[1], Math.hypot(p[0] - e[0], p[2] - e[2])); return clamp(hp * 0.62 + 0.07 * clamp((hp - 0.2) / 0.15), -0.45, 0.67); };
 // look at p (null: straight on), t seconds after he began to: eyes first (2 frames), head after them (5), chest last. o.from = the point before, o.head 0..1
-export function look(P, fig, p, t = 1, o = {}) { if (P.gaze === false || P.frozen) return P; const e = fig.at('eyes', P), hd = o.head ?? 1, turnOf = (q, h) => { if (!q) return { hy: P.hy, tw: 0, hp: 0 }; const a = wrap(Math.atan2(q[0] - e.x, q[2] - e.z) - P.yaw - (P.tw || 0)) * clamp((Math.hypot(q[0] - e.x, q[2] - e.z) - 0.12) * 2.2), over = Math.sign(a) * Math.max(Math.abs(a) - 0.8, 0), hp = -Math.atan2(q[1] - e.y, Math.hypot(q[0] - e.x, q[2] - e.z)); return { hy: lerp(P.hy, clamp(a * 0.76 - over * 0.25, -1.2, 1.2), h), tw: clamp(a * 0.10 + over * 0.40, -0.6, 0.6) * h, hp: clamp(hp * 0.62 + 0.07 * clamp((hp - 0.2) / 0.15), -0.45, 0.67) * h }; };
-  const ke = seg(t, 0, f(2), 'out'), kh = seg(t, f(2), f(7), 'out') + 0.04 * ring(t, f(7), 3, 10) * (1 - (P.still || 0)), kb = seg(t, f(5), f(13)), A = turnOf(o.from, o.fromHead ?? 1), B = turnOf(p, hd); P.hy = lerp(A.hy, B.hy, kh); P.tw += lerp(A.tw, B.tw, kb); P.hp += lerp(A.hp, B.hp, kh);
+export function look(P, fig, p, t = 1, o = {}) { if (P.gaze === false || P.frozen) return P; const e = fig.at('eyes', P), hd = o.head ?? 1, turnOf = (q, h) => { if (!q) return { hy: P.hy, tw: 0, hp: 0 }; const a = wrap(Math.atan2(q[0] - e.x, q[2] - e.z) - P.yaw - (P.tw || 0)) * clamp((Math.hypot(q[0] - e.x, q[2] - e.z) - 0.12) * 2.2), over = Math.sign(a) * Math.max(Math.abs(a) - 0.8, 0); return { hy: lerp(P.hy, clamp(a * 0.76 - over * 0.25, -1.2, 1.2), h), tw: clamp(a * 0.10 + over * 0.40, -0.6, 0.6) * h, hp: hpTo(q, [e.x, e.y, e.z]) * h }; };
+  const { ke, kh, kb } = lookK(t, P.still || 0), A = turnOf(o.from, o.fromHead ?? 1), B = turnOf(p, hd); P.hy = lerp(A.hy, B.hy, kh); P.tw += lerp(A.tw, B.tw, kb); P.hp += lerp(A.hp, B.hp, kh);
   if (p) { P.eyes = o.from && ke < 1 ? p.map((v, i) => lerp(o.from[i], v, ke)) : p; P.eyesK = o.from ? 1 : ke; } else if (o.from) { P.eyes = o.from; P.eyesK = 1 - ke; } return P; }
+// a change of "faces" in a paper (paper.js pose), between the two turned() states it stands between: prev and cur
+// are {body, head, eyes, pitch, word} (turned()'s numbers plus a pitch for away/down/up, 0 else), t seconds since
+// the beat. Returns {body, head, eyes, pitch, shut}: the turned() numbers to play at t (head and eyes on top of
+// body's), pitch the head's pitch to add, shut the lids (0 open, 1 shut: closed in 3 frames, opened in 4).
+export function gazeTurn(prev, cur, t) {
+  const { ke, kh, kb } = lookK(Math.max(t, 0)), fr = Math.max(t, 0) * 25, between = (a, b, k) => a + wrap(b - a) * k;
+  const pHead = prev.body + prev.head, pGaze = pHead + prev.eyes, cHead = cur.body + cur.head, cGaze = cHead + cur.eyes, pPitch = prev.pitch || 0, cPitch = cur.pitch || 0;
+  if (cur.word === 'shut') return { body: prev.body, head: prev.head, eyes: prev.eyes, pitch: pPitch, shut: prev.word === 'shut' ? 1 : clamp(fr / 3), ke, kh, kb, near: false };
+  const near = Math.abs(wrap(cGaze - pHead)) <= 25 * PI / 180 && Math.abs(cPitch - pPitch) <= 25 * PI / 180;
+  const headTo = near ? pHead + wrap(cHead - pHead) * 0.2 : cHead, pitchTo = near ? pPitch + (cPitch - pPitch) * 0.2 : cPitch;
+  const body = near ? prev.body : between(prev.body, cur.body, kb), headAbs = between(pHead, headTo, kh), eyesAbs = between(pGaze, cGaze, ke);
+  return { body, head: wrap(headAbs - body), eyes: wrap(eyesAbs - headAbs), pitch: pPitch + (pitchTo - pPitch) * kh,
+    shut: prev.word === 'shut' ? 1 - clamp(fr / 4) : 0, ke, kh, kb, near };
+}
 // THE SLY LOOK, frame by frame (x = frames since its start). Sizes against his face: corner up 4.5 H and out, width 25 -> 32 W; lid on that side open 48 %, the other 78 %; cheek up 2.5 H; other brow up 3 H, its outer end turned 9 degrees; this brow down 1.5 H; highlights 65 %
 export const SLY_CHIN = 3 * PI / 180, SLY_W = (0.25 * 0.30 - 0.006) / 2;
 export function slyFace(base, side, x, size = 1) { const s = side === 'R' ? 'R' : 'L', q = s === 'L' ? 'R' : 'L', sg = s === 'L' ? 1 : -1, F = { ...base, w: SLY_W, c: 0.02, s: 0, o: 0, t: 0, ch: 0, mp: 0 }, m = E.out3(clamp((x - 2) / 5)) * size, l = E.io(clamp((x - 3) / 3)) * size, b = E.io(clamp((x - 4) / 3)) * size, H = 0.36, W = 0.30;

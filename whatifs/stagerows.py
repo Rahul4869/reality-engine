@@ -36,6 +36,7 @@ DEED_LINES = {"pull_resist": "pull_resist: one pulls hard, the other holds back 
               "scared": "scared: one starts back in fright, hands up, then stands shaking (one person, about 3 s)",
               "walk_rec": "walk_rec: one walks with a walk taken from a real recording (one person, about 3 s across a room)"}
 FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
+GAZE_WORDS = ("away", "down", "up", "shut")      # "faces" words that name no person or thing: to the side with fewer people (a little down), to the floor before his feet, over the heads, eyes shut and held shut
 CROWD_DEEDS = ("stand", "sit", "walk_by", "queue", "look_at", "hold_phone", "clap", "laugh", "jump_back", "duck", "point_at", "freeze")      # whatifs/stage/people_crowd.js
 ANIMAL_DEEDS = {"dog": ("stand", "sit", "walk", "trot", "run", "jump", "bark", "wag", "sniff", "look_at", "shake", "freeze"), "cat": ("sit", "walk", "jump", "arch", "wash", "look_at", "sleep"),
                 "pigeon": ("peck", "walk", "fly_off")}      # animals.js; the first word is what one does of whom nothing fitting was said

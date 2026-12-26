@@ -102,10 +102,10 @@ SHOTS = """STEP: THE SHOT TABLE FOR THE STAGE. The film is drawn by jointed figu
 Write the rows of the lines below. A row starts on a word of a line. Answer ONLY with this JSON:
 {"rows": [{"line": line number, "word": index of the word inside the line on which the shot starts, "kind": "%(kind)s", "place": "the line's place", "light": "%(light)s",
   "camera": {"view": "%(view)s", "on": "a person of who, a thing of things, or all", "size": "%(size)s", "move": "%(move)s"},
-  "who": [{"person": "%(people)s", "spot": "a spot of the line's room", "to_spot": "a spot of that room or null", "action": "%(actions)s", "target": "a person, a thing, a spot or null", "faces": "you, a name or null", "face": "%(faces)s", "holds": "a thing's name or null"}],
+  "who": [{"person": "%(people)s", "spot": "a spot of the line's room", "to_spot": "a spot of that room or null", "action": "%(actions)s", "target": "a person, a thing, a spot or null", "faces": "you, a name, away, down, up, shut or null", "face": "%(faces)s", "holds": "a thing's name or null"}],
   "things": [{"what": "one plain word", "at": "a spot, a put or a wall of the line's room", "state": "", "text": ""}],
   "insert": null, or in a row of kind insert {"what": "%(insert)s", "text": "the few words on it", "with": "%(with)s or empty"},
-  "beats": [{"at": 0.0 to 1.0 of the shot, "who": the number of the person in who, "action": "an action or null", "face": "a face or null", "faces": "a name (he may stand outside the picture) or null"}],
+  "beats": [{"at": 0.0 to 1.0 of the shot, "who": the number of the person in who, "action": "an action or null", "face": "a face or null", "faces": "you, a name (he may stand outside the picture), away, down, up, shut or null"}],
   "wants": "what somebody in the picture wants or fears now", "sound": "a recording's name or empty"}]}
 Leave out a field that is null or empty: code fills it. An insert row has no who.
 THE RULES
@@ -119,6 +119,7 @@ THE RULES
 7. A shot ends on a face that has understood something: the last beat of a scene shot changes a face, unless the shot is under 1.5 seconds.
 8. A line's "seen" is what the shot shows; "shown" is the insert's or the thing's text.
 9. Who is where stays true from shot to shot: a person changes his spot only by "to_spot" (%(goes)s want one); a thing that was taken is held or laid down.
+A look comes before the deed: give a beat with only faces 0.2 to 0.6 seconds before a hand moves; the one who hides something looks away or down; shut only for a feeling held at least 0.6 seconds.
 While a person speaks no hand is between the camera and the mouth, the face is shown, and "eyes" is never on them. Two people shown together are both whole.
 Whoever speaks is seen from the front or three quarters ("faces": "you"). From one shot to the next of the same person change the size by at least a third, or the view; "face" holds chin and hair.
 Below, THE ROOMS says for each place of the lines the set it is drawn in and its names: the spots where somebody stands, "put" where a thing is laid down, "walls" where it hangs. Use no other name.
@@ -254,7 +255,7 @@ def row_faults(r, lines, people, rooms):
         word(p["action"], SR.ACTIONS, "action"); word(p["face"], SR.FACES, "face"); word(p["spot"], spots, "spot")
         if p["to_spot"] is not None: word(p["to_spot"], spots, "to_spot")
         if p["action"] in SR.GOES and p["to_spot"] in (None, p["spot"]): F.append(f"{p['action']} without a to_spot")
-        for k, ok in (("target", there), ("faces", there | {"you"})):
+        for k, ok in (("target", there), ("faces", there | {"you"} | set(SR.GAZE_WORDS))):
             if p[k] is not None and p[k] not in ok: F.append(f"{k} '{p[k]}' is not in the picture or the room")
     for k, v in (("spot", [p["spot"] for p in who]), ("end", [p["to_spot"] or p["spot"] for p in who])):
         if len(set(v)) != len(v): F.append(f"two people on one spot ({k})"); break
@@ -280,7 +281,7 @@ def row_faults(r, lines, people, rooms):
         if b["action"] is not None:
             word(b["action"], SR.ACTIONS, "action")
             if b["action"] in SR.GOES and b["action"] != who[b["who"]]["action"]: F.append(f"a beat cannot start a {b['action']}")
-        if b["faces"] is not None and b["faces"] not in there | {"you"}: F.append(f"faces '{b['faces']}' is not in the picture or the room")
+        if b["faces"] is not None and b["faces"] not in there | {"you"} | set(SR.GAZE_WORDS): F.append(f"faces '{b['faces']}' is not in the picture or the room")
     if not isinstance(r["wants"], str) or not isinstance(r["sound"], str): F.append("wants and sound must be text")
     return F
 

@@ -117,6 +117,20 @@ export function turned(s, faces, target, c, size, speaks = false) {
   const from = faces === 'you' ? you + clamp(turnTo(s.yaw - you), -0.35, 0.35) : s.yaw + turnTo(want - s.yaw) * 0.85, body = you + clamp(turnTo(from - you), -lim, lim), rest = turnTo(want - body), head = clamp(rest, -1.05, 1.05);
   return { body, head: Math.abs(rest) > 2.2 ? 0 : head, eyes: Math.abs(rest) > 2.2 ? 0 : clamp(rest - head, -0.6, 0.6) };
 }
+// the new words of "faces": a place to look that is no person and no thing (paper.js turns towards it through turned(), as towards any person or thing)
+export const GAZE_WORDS = ['away', 'down', 'up', 'shut'];
+export const gazeKey = p => (p && (p.faces || p.target)) || null;      // what a piece looks at, as paper.js pose resolves it (faces, else its target)
+export function gazePoint(word, me, others = [], eyeY = 1.49) {
+  if (word === 'down') return [me.x + Math.sin(me.yaw) * 0.5, 0, me.z + Math.cos(me.yaw) * 0.5];      // the floor half a metre before his feet
+  if (word === 'up') return [me.x + Math.sin(me.yaw), eyeY + 0.55, me.z + Math.cos(me.yaw)];      // over the heads, a metre on
+  if (word !== 'away') return null;      // shut has no place: the head stays, the lids close (gazeTurn in actions.js)
+  const rel = a => Math.atan2(Math.sin(a), Math.cos(a)), dirs = others.map(o => rel(Math.atan2(o.x - me.x, o.z - me.z) - me.yaw)).filter(a => Math.abs(a) > 1e-6);
+  const s = dirs.filter(a => a < 0).length < dirs.filter(a => a > 0).length ? -1 : 1;      // the side with fewer people on it
+  let best = null;
+  for (let k = 11; k <= 25; k++) { const off = s * k * 0.05, far = dirs.length ? Math.min(...dirs.map(a => Math.abs(rel(off - a)))) : 9 - Math.abs(Math.abs(off) - 0.9) * 5, score = far - Math.abs(Math.abs(off) - 0.9) * 0.05;
+    if (!best || score > best.score) best = { off, score }; }
+  return [me.x + Math.sin(me.yaw + best.off), eyeY - 0.32, me.z + Math.cos(me.yaw + best.off)];      // to that side, a little down, at nobody there
+}
 // For each shot, for each of its people: the pieces of what he does, [{action, face, faces, target, holds, spot, to_spot, at: second of the scene from which it holds, t0: second the deed began, d: its seconds}]. A deed that goes on over a cut keeps its beginning.
 export function deeds(shots, fps) {
   const S = shots.map(s => s.who.map((p, i) => { const a = s.from / fps, b = s.to / fps, out = [{ ...p, at: a, t0: a, end: b }];
@@ -125,6 +139,13 @@ export function deeds(shots, fps) {
     return out; }));
   const same = (p, q) => p.person === q.person && p.action === q.action && p.spot === q.spot && (p.to_spot || null) === (q.to_spot || null) && (p.target || null) === (q.target || null);
   S.forEach((s, i) => s.forEach(g => { const l = i && S[i - 1].map(x => x[x.length - 1]).find(x => same(x, g[0])); if (l) { const old = g[0].t0; g.forEach(x => { if (x.t0 === old) x.t0 = l.t0; }); } }));
+  // where a piece's look begins turning: at its beat, from the piece before it in the same shot. A shot's first
+  // piece is at rest (gazeFrom null), unless the same deed goes on over the cut: then the look that began in the
+  // shot before goes on, and gazeAt is that beat's second (long past, so the first frame is at rest, unless the
+  // beat fell in the shot's last frames, when the turn is still going over the cut)
+  S.forEach(s => s.forEach(g => g.forEach((x, k) => { x.gazeFrom = k && gazeKey(g[k - 1]) !== gazeKey(x) ? gazeKey(g[k - 1]) : null; x.gazeAt = x.at; })));
+  S.forEach((s, i) => { if (!i) return; s.forEach(g => { const prevs = S[i - 1].find(h => h[0] && h[0].person === g[0].person), l = prevs && prevs[prevs.length - 1];
+    if (l && same(l, g[0]) && gazeKey(l) && gazeKey(l) !== gazeKey(g[0])) { g[0].gazeFrom = gazeKey(l); g[0].gazeAt = l.at; } }); });
   const end = {}, id = p => [p.person, p.action, p.spot, p.to_spot, p.t0].join('|'); S.flat(2).forEach(p => { end[id(p)] = Math.max(end[id(p)] || 0, p.end); }); S.flat(2).forEach(p => { p.d = +(end[id(p)] - p.t0).toFixed(4); delete p.end; }); return S;
 }
 // what each one says, as sentences for the lips (mouth.js): the words as the voice's clock has them, joined where no pause lies between them, the letters of a word spread over its own time
