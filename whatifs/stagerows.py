@@ -8,6 +8,7 @@
 #  "insert": null,
 #  "beats": [{"at": 0.6, "who": 0, "action": null, "face": "surprised", "faces": null}],
 #  "wants": "he must reach the door before she wakes", "sound": ""}
+# "place" is the story's place (scenes are cut by it), "set" the room of the stage it is drawn in (catalogue; code writes it; a row without it is drawn as its place). "spot"s are the set's own; a thing's "at" is a spot, a put or a wall of it.
 # An insert (kind "insert") has no people: {"insert": {"what": "note", "text": "ONE RULE"} (a number may name its thing: "with": "clock"), "who": [], ...}: a flat, sharp picture by code.
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ WORDS = {"kind": ("scene", "insert"),
 ACTIONS = ("idle", "talk", "sing", "listen", "walk", "sneak", "run", "sit", "stand_up", "reach", "take", "give", "hold", "stick", "write", "point", "hit", "throw", "push", "eat", "jump", "dive", "fall", "sleep", "panic", "celebrate", "hug", "shrug")
 GOES = ("walk", "sneak", "run", "dive", "push")      # these want a to_spot
 FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
-KEYS = ("line", "word", "kind", "place", "light", "camera", "who", "things", "insert", "beats", "wants", "sound")
+KEYS = ("line", "word", "kind", "place", "set", "light", "camera", "who", "things", "insert", "beats", "wants", "sound")
 PERSON = ("person", "spot", "to_spot", "action", "target", "faces", "face", "holds")
 WHO_MOST = 3                    # people with a part in one shot; more are the crowd of the place
 MOVES_MOST = 0.25               # the camera stands: at most one shot in four moves it

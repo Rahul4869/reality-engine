@@ -100,3 +100,9 @@ def test_the_eyes_alone_fill_the_picture_at_most_once_in_two_minutes():
     eyes = {"view": "front", "on": "hero", "size": "eyes", "move": "still"}; rows = [row(i, camera=dict(eyes)) for i in range(6)]
     size = lambda ck: [s["camera"]["size"] for s in CG.paper(rows, ck, 0)["shots"]]
     assert size(clock()) == ["eyes"] + ["face"] * 5 and rows[1]["camera"]["size"] == "eyes" and size(clock(w=10.0)) == ["eyes", "face", "face", "eyes", "face", "face"]
+
+def test_the_drawer_is_given_the_set_the_scenes_are_cut_by_the_storys_place():
+    """Job 87 D: a row's "set" is the room that is drawn and whose change draws the scene anew; two places of the story in one set stay two scenes."""
+    rows = [row(0, "the shop", set="hall"), row(1, "the yard", set="hall"), row(2, "kitchen")]
+    assert CG.scenes(rows) == [[0], [1], [2]] and [CG.paper(rows, clock(3), k)["place"] for k in range(3)] == ["hall", "hall", "kitchen"]
+    assert CG.files(rows, clock(3))[0].split("_")[1] != CG.files([row(0, "the shop", set="office")] + rows[1:], clock(3))[0].split("_")[1]

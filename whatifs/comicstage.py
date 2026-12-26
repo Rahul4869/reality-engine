@@ -37,7 +37,7 @@ def paper(rows, clock, k, fps=SR.FPS):
     for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
         who = None if ln is None else clock["lines"][ln].get("who")      # the narrator has no name here: he moves no mouth
         if who and w["t1"] > t0 and w["t0"] < t1: said.append({"who": who, "t0": round(max(w["t0"], t0) - t0, 3), "t1": round(min(w["t1"], t1) - t0, 3)})
-    return {"fps": fps, "place": rows[g[0]].get("place"), "frames": b - a, "t0": t0, "shots": shots, "said": said}
+    return {"fps": fps, "place": rows[g[0]].get("set") or rows[g[0]].get("place"), "frames": b - a, "t0": t0, "shots": shots, "said": said}
 
 
 def ready():

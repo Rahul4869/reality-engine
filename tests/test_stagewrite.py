@@ -160,7 +160,7 @@ def test_c_a_refused_row_is_asked_once_more_and_then_stood_in_for_by_code(tmp_pa
 
 
 def test_c_an_answer_cut_in_the_middle_is_asked_again_and_comes_out_without_a_hard_fault(tmp_path):
-    cut = json.dumps(rooms_answer())[:120]; rows = json.dumps(Planted().shots("THE LINES\n" + json.dumps([{"i": 0, "place": "kitchen"}])))[:90]
+    cut = json.dumps(rooms_answer())[:60]; rows = json.dumps(Planted().shots("THE LINES\n" + json.dumps([{"i": 0, "place": "kitchen"}])))[:90]
     w = Planted(rooms=[cut, None], shots=[rows, None, None, None]); got = run(tmp_path, w)
     assert w.steps() == ["rooms", "rooms", "shots", "shots", "shots", "shots"] and "COULD NOT BE USED" in w.log[3][2] and hard(got) == []
 
@@ -295,7 +295,7 @@ def test_e_the_whole_paper_goes_through_rooms_shots_refused_rows_stand_ins_and_c
             if k % 7 == 0: r["who"][0]["face"] = "smug"
             r.pop("beats")
         return {"rows": rows + ["no row", {"line": 999}]}
-    cut = json.dumps(rooms_answer())[:200]
+    cut = json.dumps(rooms_answer())[:60]
     w = Planted(rooms=[cut, None], shots=[rough, json.dumps({"rows": []})[:8], rough, rough]); got = run(tmp_path, w)
     assert w.steps() == ["rooms", "rooms", "shots", "shots", "shots", "shots", "reshoot"] and hard(got) == []
     d = CW.lengths(got["rows"], got["lines"]); assert max(d) <= CW.LONGEST_S and sum(d) / len(d) <= CW.MEAN_MOST and any(r["kind"] == "insert" for r in got["rows"])
