@@ -1,0 +1,48 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 -p no:cacheprovider --tb=short tests/test_v12_strategy.py tests/test_longlearn_26dec.py tests/test_job57_slate.py tests/test_day_25dec.py tests/test_v11_breakout.py tests/test_patch2_runs.py"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 -p no:cacheprovider --tb=short tests/test_v12_owner.py tests/test_t3_winner_seven.py tests/test_job56_first_five.py tests/test_v111_enforce.py tests/test_lostdays_24dec.py tests/test_row49_24dec.py"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 -p no:cacheprovider --tb=short tests/test_ownhand_24dec.py tests/test_follow1_answers.py tests/test_c2_long_stop.py tests/test_lessons_24dec.py tests/test_job4_face.py tests/test_paper_24dec.py tests/test_dashwish.py"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 -p no:cacheprovider --tb=short tests/test_v12_launch.py tests/test_hit_22dec.py tests/test_v12_learn_14.py tests/test_c4_hooks.py tests/test_short_fixes.py tests/test_g2b_mends_23dec.py tests/test_job62_leavelook.py"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 -p no:cacheprovider --tb=short tests/test_story_write.py tests/test_follow1_cold.py tests/test_v12_learn_b8b_notes.py tests/test_v12_learn_11.py tests/test_update_shorts.py tests/test_v12_pk4.py tests/test_byhand_counts_24dec.py tests/test_v12_learn_10.py"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 -p no:cacheprovider --tb=short tests/test_alone_25dec.py tests/test_v12_short.py tests/test_roles_r.py tests/test_v12_fx_e.py tests/test_review1_a.py tests/test_v12_learn_3.py tests/test_points_24dec.py tests/test_job64_blame.py"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 -p no:cacheprovider --tb=short tests/test_alarms_24dec.py tests/test_v12_craftbook_f309.py tests/test_v12_learn_15.py tests/test_shortlearn_23dec.py tests/test_forever_silence.py tests/test_onepr_g.py tests/test_v12_learn_6.py tests/test_v12_learn_4.py tests/test_partb_d_thumbs.py"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 -p no:cacheprovider --tb=short tests/test_posting_24dec.py tests/test_film_switches_24dec.py tests/test_steady2_24dec.py tests/test_watched_24dec.py tests/test_v12_learn_1.py tests/test_stage1c.py tests/test_v12_learn_b8b_rules.py tests/test_v12_learn_9.py tests/test_row21_24dec.py"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 -p no:cacheprovider --tb=short tests/test_story_run.py tests/test_joinb.py tests/test_pr11_growth.py tests/test_hitjoin_22dec.py tests/test_nofilm_24dec.py tests/test_v12_learn_14b.py tests/test_hunt_outside_25dec.py tests/test_v12_learn_8.py tests/test_job62_hitshape.py"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 -p no:cacheprovider --tb=short tests/test_years_24dec.py tests/test_asks_22dec.py tests/test_v12_ladder.py tests/test_docs_current.py tests/test_v12_learn_b8b.py tests/test_ow13_follow.py tests/test_paused_learn_22dec.py tests/test_from_comment_24dec.py tests/test_job64_week.py"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 -p no:cacheprovider --tb=short tests/test_kept_25dec.py tests/test_longfirst_25dec.py tests/test_mend_11dec.py tests/test_lifetime.py tests/test_monthcount_24dec.py tests/test_v12_learn_2.py tests/test_v9_community.py tests/test_v12_learn_12.py tests/test_v11_feel.py"
+          - "pip install -q pytest-xdist && python -m pytest -q -n 4 -p no:cacheprovider --tb=short tests/test_b_years_24dec.py tests/test_livesim_watched_24dec.py tests/test_v10_growth.py tests/test_learn_trial.py tests/test_v12_learn_13.py tests/test_hour6_25dec.py tests/test_v12_learn_5.py tests/test_v11_brain.py tests/test_duet25_mends_t21t14.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
