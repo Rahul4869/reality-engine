@@ -275,10 +275,10 @@ class LocalStore:
         self.d[tab] = []; self.append(tab, rows)
     def plain_text(self, tab, col): return True      # local store keeps everything as text already
     def update(self, tab, key_col, key, changes):
-        for r in self.d.get(tab, []):
-            if str(r.get(key_col)) == str(key):
-                r.update({k: _cell(v) for k, v in changes.items() if k in TABS[tab]}); self.save(); return True
-        return False
+        hit = [r for r in self.d.get(tab, []) if str(r.get(key_col)) == str(key)]      # every row of the key, as the Sheet does
+        for r in hit: r.update({k: _cell(v) for k, v in changes.items() if k in TABS[tab]})
+        if hit: self.save()
+        return bool(hit)
     def update_many(self, tab, key_col, changes):
         """Several rows in one write: {key: {column: value}} (the first row of each key). Returns how many rows were changed."""
         left, n = {str(k): v for k, v in changes.items()}, 0
