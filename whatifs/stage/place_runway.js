@@ -8,9 +8,9 @@
 // second t; open(k) sets how hard it blows}, desk_lamp {on(k) its bulb, open(k) tilts its head}. The contract is place_kitchen.js's head.
 import * as THREE from 'three'; import { U, mat } from './ink.js'; import { drawTex } from './shapes.js';
 import { Kit, group, dark, floorSheet, flat, stain, lights } from './stock.js'; import { pools } from './law.js'; import { wearPools } from './ink.js'; import { weather } from './place_kitchen.js';
-const NAVY = '#22365e', JETC = '#263f6e', CREAM = '#f2e4bc', RED = '#c53b2e', ORANGE = '#e07b2e', SLATE = '#5d7ca8', DESKC = '#2a4f86';
+const NAVY = '#22365e', JETC = '#263f6e', CREAM = '#f2e4bc', RED = '#c53b2e', ORANGE = '#e07b2e', SLATE = '#4d6a94', DESKC = '#2a4f86';
 const PAL = {
-  night: { sky: ['#46669e', '#5578b4', '#6888c0'], hill: '#46689c', glow: 1, stars: 1, grass: '#2a7550', asphalt: '#3d5a9c', key: [-0.35, 0.82, 0.45], lit: '#eef0ff', shade: '#6c76b0' },
+  night: { sky: ['#3d5f94', '#4c6ea6', '#5b7cae'], hill: '#46689c', glow: 1, stars: 1, grass: '#214f3a', asphalt: '#2c3e5e', key: [-0.35, 0.82, 0.45], lit: '#eef0ff', shade: '#6c76b0' },
   evening: { sky: ['#404a86', '#756e9e', '#bd7a4c'], hill: '#4d6394', glow: 0.55, stars: 0.35, grass: '#357a56', asphalt: '#465e96', key: [-0.65, 0.42, 0.55], lit: '#fff0e0', shade: '#807cb4' },
   day: { sky: ['#3a6a9e', '#527fb2', '#759cc2'], hill: '#527a5e', glow: 0, stars: 0, grass: '#3f9a4f', asphalt: '#5a74a4', key: [-0.4, 0.8, 0.5], lit: '#fffaf2', shade: '#93a4c8' },
   rain: { sky: ['#3f5c82', '#5b7a9e', '#7e96b0'], hill: '#557a6e', glow: 0.3, stars: 0, grass: '#2e7d55', asphalt: '#46609c', key: [-0.15, 0.92, 0.35], lit: '#eef2ff', shade: '#7d8ab4' },
@@ -22,26 +22,27 @@ export function place(o = {}) {
   const grassTex = drawTex(256, 256, () => {}, { repeat: 1 }), asphTex = drawTex(256, 256, () => {}, { repeat: 1 });
   const drawGrass = n => grassTex.redraw((g, w, h) => { g.fillStyle = PAL[n].grass; g.fillRect(0, 0, w, h); for (let i = 0; i < 340; i++) { g.fillStyle = i % 3 ? 'rgba(10,26,18,0.18)' : 'rgba(205,232,200,0.10)'; g.fillRect((i * 97.3) % w, (i * 57.1) % h, 2, 4 + i % 4); } });
   const drawAsph = n => asphTex.redraw((g, w, h) => { g.fillStyle = PAL[n].asphalt; g.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { g.fillStyle = i % 4 ? 'rgba(8,12,30,0.14)' : 'rgba(210,224,250,0.07)'; g.fillRect((i * 83.7) % w, (i * 47.9) % h, 2 + i % 3, 2); } for (let i = 0; i < 7; i++) { g.strokeStyle = 'rgba(10,16,36,0.35)'; g.lineWidth = 1; g.beginPath(); const x = (i * 61) % w; g.moveTo(x, 0); g.lineTo(x + 14, h); g.stroke(); } });
-  add(floorSheet(320, 140, grassTex, 0, 42, [106, 47]));
+  add(floorSheet(300, 300, grassTex, 0, 52, [100, 100]));
   const asph = add(floorSheet(16, 104, asphTex, 0, 46, [3, 26])); asph.position.y = 0.01;
-  // ---- the far sky: a flat picture (stars, moon, city glow behind a low hill), redrawn for each light; side skies for the side views
-  const skyTex = drawTex(1024, 256, () => {});
+  // ---- the sky: one dome round the whole field (stars, moon, city glow behind a low hill all round), redrawn for each light, so no
+  // picture edge ever finds the end of a backdrop, wherever the camera stands or turns; the glow fades inside the picture, box-less
+  const skyTex = drawTex(1024, 512, () => {});
   const drawSky = n => { const P = PAL[n]; skyTex.redraw((g, w, h) => {
-    const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, P.sky[0]); q.addColorStop(0.55, P.sky[1]); q.addColorStop(1, P.sky[2]); g.fillStyle = q; g.fillRect(0, 0, w, h);
-    if (P.stars) { g.fillStyle = '#fff6da'; for (let i = 0; i < 170 * P.stars; i++) { const ax = Math.abs(Math.sin(i * 12.9898) * 43758.5453), ay = Math.abs(Math.sin(i * 78.233) * 12543.21), s = 1 + (i % 5 === 0 ? 1 : 0); g.globalAlpha = 0.35 + 0.6 * ((i * 37) % 10) / 10; g.fillRect((ax - Math.floor(ax)) * w, (ay - Math.floor(ay)) * h * 0.6, s, s); } g.globalAlpha = 1; }
-    if (n === 'night' || n === 'evening') { g.fillStyle = n === 'night' ? '#f2ecd4' : '#e8dcc0'; g.beginPath(); g.arc(w * 0.79, h * 0.2, 13, 0, 7); g.fill(); g.fillStyle = P.sky[0]; g.beginPath(); g.arc(w * 0.79 + 7, h * 0.2 - 4, 11, 0, 7); g.fill(); }
-    if (n === 'day' || n === 'rain') { g.fillStyle = n === 'day' ? 'rgba(255,255,255,0.75)' : 'rgba(190,200,212,0.55)'; for (let i = 0; i < 9; i++) { const x = (i * 173 + 60) % w, y = 18 + (i * 29) % 70; g.beginPath(); g.ellipse(x, y, 42 + (i % 3) * 16, 9 + (i % 2) * 4, 0, 0, 7); g.fill(); } }
-    if (P.glow) { const x = w * 0.66, y = h * 0.8, r = g.createRadialGradient(x, y, 8, x, y, w * 0.27); r.addColorStop(0, `rgba(244,184,108,${0.5 * P.glow})`); r.addColorStop(1, 'rgba(244,184,108,0)'); g.fillStyle = r; g.fillRect(x - w * 0.28, y - h * 0.55, w * 0.56, h * 0.6); }
-    g.fillStyle = P.hill; g.beginPath(); g.moveTo(0, h); g.lineTo(0, h * 0.8); for (let x = 0; x <= w; x += 16) g.lineTo(x, h * 0.8 - 9 * Math.sin(x * 0.012) - ((x * 7) % 13)); g.lineTo(w, h); g.fill();
-    if (P.glow) { g.fillStyle = '#e8b878'; for (let i = 0; i < 130 * P.glow; i++) { const ax = Math.abs(Math.sin(i * 12.9898) * 43758.5453), ay = Math.abs(Math.sin(i * 78.233) * 12543.21); g.fillRect(w * 0.47 + (ax - Math.floor(ax)) * w * 0.38, h * 0.76 + (ay - Math.floor(ay)) * h * 0.1, 1, 1); } }
+    const hz = h / 2, q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, P.sky[0]); q.addColorStop(0.36, P.sky[0]); q.addColorStop(0.46, P.sky[1]); q.addColorStop(0.517, P.sky[2]); q.addColorStop(0.53, P.hill); q.addColorStop(1, P.hill); g.fillStyle = q; g.fillRect(0, 0, w, h);
+    if (P.stars) { g.fillStyle = '#fff6da'; for (let i = 0; i < 170 * P.stars; i++) { const ax = Math.abs(Math.sin(i * 12.9898) * 43758.5453), ay = Math.abs(Math.sin(i * 78.233) * 12543.21), s = 1 + (i % 5 === 0 ? 1 : 0), x = (ax - Math.floor(ax)) * w, y = (ay - Math.floor(ay)) * h * 0.46; g.globalAlpha = 0.35 + 0.6 * ((i * 37) % 10) / 10; for (const ox of [-w, 0, w]) g.fillRect(x + ox, y, s, s); } g.globalAlpha = 1; }
+    if (n === 'night' || n === 'evening') { const cut = '#' + new THREE.Color(P.sky[0]).lerp(new THREE.Color(P.sky[1]), 0.6).getHexString(); g.fillStyle = n === 'night' ? '#f2ecd4' : '#e8dcc0'; g.beginPath(); g.arc(w * 0.68, h * 0.42, 6, 0, 7); g.fill(); g.fillStyle = cut; g.beginPath(); g.arc(w * 0.68 + 3, h * 0.42 - 2, 5, 0, 7); g.fill(); }
+    if (n === 'day' || n === 'rain') { g.fillStyle = n === 'day' ? 'rgba(255,255,255,0.75)' : 'rgba(190,200,212,0.55)'; for (let i = 0; i < 9; i++) { const x = (i * 173 + 60) % w, y = h * (0.3 + (i * 29 % 40) / 512); for (const ox of [-w, 0, w]) { g.beginPath(); g.ellipse(x + ox, y, 12 + (i % 3) * 5, 3 + (i % 2) * 1.5, 0, 0, 7); g.fill(); } } }
+    if (P.glow) { const x = w * 0.71, y = hz, r = g.createRadialGradient(x, y, 8, x, y, 85); r.addColorStop(0, `rgba(244,184,108,${0.5 * P.glow})`); r.addColorStop(1, 'rgba(244,184,108,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); }
+    const hillY = x => hz - 6 - 3.5 * Math.sin(x / w * Math.PI * 6) - 2 * (0.5 + 0.5 * Math.sin(x / w * Math.PI * 14 + 1.3));
+    g.fillStyle = P.hill; g.beginPath(); g.moveTo(0, h); g.lineTo(0, hillY(0)); for (let x = 0; x <= w; x += 16) g.lineTo(x, hillY(x)); g.lineTo(w, h); g.fill();
+    if (P.glow) { g.fillStyle = '#e8b878'; for (let i = 0; i < 130 * P.glow; i++) { const ax = Math.abs(Math.sin(i * 12.9898) * 43758.5453), ay = Math.abs(Math.sin(i * 78.233) * 12543.21); g.fillRect(w * 0.6 + (ax - Math.floor(ax)) * w * 0.22, hz - 3 + (ay - Math.floor(ay)) * 5, 1, 1); } }
   }); };
-  add(flat(280, 52, skyTex, 0, 19, -24));
-  add(flat(280, 46, skyTex, -160, 16, 30, { ry: Math.PI / 2 })); add(flat(280, 46, skyTex, 160, 16, 30, { ry: -Math.PI / 2 }));
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(135, 48, 24), mat('#ffffff', { map: skyTex, flat: 1, side: THREE.BackSide })); skyDome.position.set(0, 0, 52); skyDome.userData.nosolid = true; skyDome.castShadow = false; skyDome.receiveShadow = false; add(skyDome);
   // ---- static things: edge lines, thresholds, apron, fence, desk, tall lamp pole, tower, windsock pole, drums, cones
   const S = new Kit({ line: 0.9 });
   for (const sx of [-7.55, 7.55]) S.box(0.18, 0.012, 96, CREAM, sx, 0.014, 48, { solid: false, line: 0 });
   for (const z of [3, 95]) for (let i = 0; i < 8; i++) S.box(1.1, 0.012, 2.4, CREAM, -6.3 + i * 1.8, 0.014, z, { solid: false, line: 0 });
-  S.box(28, 0.03, 13, '#4a689c', 0, -0.004, 103.5); // the near apron the desk stands on
+  const apron = add(floorSheet(28, 13, asphTex, 0, 103.5, [6, 3])); apron.position.y = 0.016; // the near apron the desk stands on: the same asphalt the light paints
   for (const sx of [-17, 17]) { for (let i = 0; i <= 8; i++) S.box(0.09, 1.1, 0.09, SLATE, sx, 0.55, 15 + i * 10); S.box(0.05, 0.07, 82, SLATE, sx, 0.98, 55, { solid: false }).box(0.05, 0.07, 82, SLATE, sx, 0.55, 55, { solid: false }); }
   // the desk: open underneath, cream top, navy front, both sides striped red and white
   const DX = 5.8, DZ = 99.5;
@@ -93,16 +94,16 @@ export function place(o = {}) {
   // ---- what moves when K.run(m) is called: seams, centre stripe dashes, lamp posts and heads, wet patches, verge tufts (period 6 m)
   const moveG = group(); add(moveG);
   const M = new Kit({ line: 0.6, cast: false, nosolid: true });
-  for (let z = 7.5; z <= 109.5; z += 6) { M.box(0.38, 0.012, 3.0, CREAM, 0, 0.014, z, { line: 0 }); M.box(15.6, 0.006, 0.14, '#48639c', 0, 0.012, z - 3, { line: 0 }); }
+  for (let z = 7.5; z <= 109.5; z += 6) { M.box(0.38, 0.012, 3.0, CREAM, 0, 0.014, z, { line: 0 }); M.box(15.6, 0.006, 0.14, '#33465f', 0, 0.012, z - 3, { line: 0 }); }
   const lampG = group(); moveG.add(lampG); const LP = new Kit({ line: 0.8, cast: false, nosolid: true });
   for (let z = 7.5; z <= 109.5; z += 6) for (const sx of [-8.4, 8.4]) { LP.box(0.22, 0.16, 0.22, NAVY, sx, 0.08, z).cyl(0.045, 0.045, 0.34, NAVY, sx, 0.32, z, { s: 8 }); }
   LP.build(lampG);
   const LG = new Kit({ line: 0, glow: 1, cast: false, nosolid: true });
   for (let z = 7.5; z <= 109.5; z += 6) for (const sx of [-8.4, 8.4]) { LG.ball(0.17, 0.14, 0.17, '#ffe9b0', sx, 0.56, z, { s: 8, s2: 6 }); LG.box(0.3, 0.008, 1.7, '#ffdf9a', sx * 0.96, 0.02, z + 0.9, { line: 0 }); }
   const lampGlowW = LG.build(lampG);
-  for (let z = 4.5; z <= 106; z += 6) { M.ball(0.17, 0.1, 0.17, '#2a6a4c', -10.6, 0.08, z, { solid: false, s: 7, s2: 5 }).ball(0.15, 0.09, 0.15, '#2a6a4c', 10.8, 0.07, z + 3, { solid: false, s: 7, s2: 5 }); }
+  for (let z = 4.5; z <= 106; z += 6) { M.ball(0.17, 0.1, 0.17, '#27684a', -10.6, 0.08, z, { solid: false, s: 7, s2: 5 }).ball(0.15, 0.09, 0.15, '#27684a', 10.8, 0.07, z + 3, { solid: false, s: 7, s2: 5 }); }
   M.build(moveG);
-  for (let z = 4.5; z <= 106; z += 6) { moveG.add(stain(1.15, 2.7, '#c7d9ec', -5.1, 0.02, z, { rx: -Math.PI / 2, rz: 0.12 })); moveG.add(stain(1.0, 2.3, '#d9e6f2', 5.3, 0.02, z + 3, { rx: -Math.PI / 2, rz: -0.1 })); }
+  for (let z = 4.5; z <= 106; z += 6) { moveG.add(stain(1.15, 2.7, '#8fa5c0', -5.1, 0.02, z, { rx: -Math.PI / 2, rz: 0.12 })); moveG.add(stain(1.0, 2.3, '#9db2ca', 5.3, 0.02, z + 3, { rx: -Math.PI / 2, rz: -0.1 })); }
   // rain: three streak curtains that fall with t, only in the rain light
   const rainTex = drawTex(256, 512, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(225,232,240,0.55)'; g.lineWidth = 1.5; for (let i = 0; i < 90; i++) { const x = (i * 83.7) % w, y = (i * 151.3) % h; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 3, y + 26); g.stroke(); } }, { repeat: 1 });
   const rainG = group(); rainG.visible = false; add(rainG); K.rain = [20, 48, 76].map((z, i) => { const m = flat(56, 17, rainTex, 0, 8.5, z, { transparent: true, glow: 0.5, order: 2 }); m.material.uniforms.uTile.value.set(9 + i * 3, 3); m.material.uniforms.uColor.value.set('#ffffff'); m.castShadow = false; rainG.add(m); return m; });

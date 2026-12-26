@@ -31,18 +31,21 @@ export function place(o = {}) {
   // its mirror and clock, the ticket window, the solid right wall with its wide open door, lamps outside it, the floor sign
   let manualClock = null;
   const C2 = new Kit({ line: 0.8 });
-  C2.box(W, HH, 0.12, WALL, 0, HH / 2, D + 0.14, { lit: true }).box(W, 0.12, 0.04, NAVY, 0, 0.06, D + 0.06, { solid: false, lit: true });
-  C2.box(1.9, 1.0, 0.7, DESK, 4.05, 0.5, 0.95).box(1.97, 0.05, 0.78, CREAM, 4.05, 1.025, 0.95).box(0.36, 0.22, 0.04, NAVY, 4.55, 1.18, 0.82, { ry: 0.25 }).box(0.42, 0.03, 0.3, CREAM, 3.6, 1.07, 1.12, { ry: 0.2, solid: false });
+  C2.box(W, HH, 0.12, '#38748f', 0, HH / 2, D + 0.14, { lit: true }).box(W, 0.12, 0.04, NAVY, 0, 0.06, D + 0.06, { solid: false, lit: true }); // the south wall, darker and calm: it is what the mirror shows behind a face
   C2.build(root);
-  const MF = new Kit({ line: 0.8 }); MF.box(2.16, 1.46, 0.08, NAVY, 0, 0, -0.03, { solid: false }).box(2.16, 0.07, 0.05, AMBER, 0, 0.72, 0.01, { solid: false }).box(2.16, 0.07, 0.05, AMBER, 0, -0.72, 0.01, { solid: false }); const mfG = group(4.05, 1.78, 0.12); root.add(mfG); MF.build(mfG);
-  const mirrorG = group(4.05, 1.78, 0.17); root.add(mirrorG);
+  const counter2G = group(4.05, 0, 0.95); root.add(counter2G); const C3 = new Kit({ line: 0.8 });
+  C3.box(1.9, 1.0, 0.7, DESK, 0, 0.5, 0).box(1.97, 0.05, 0.78, CREAM, 0, 1.025, 0).box(0.36, 0.22, 0.04, NAVY, 0.5, 1.18, -0.13, { ry: 0.25 }).box(0.42, 0.03, 0.3, CREAM, -0.45, 1.07, 0.17, { ry: 0.2, solid: false });
+  C3.build(counter2G);
+  const MF = new Kit({ line: 0.8 }); MF.box(2.16, 1.46, 0.08, NAVY, 0, 0, -0.03, { solid: false }).box(2.16, 0.07, 0.05, AMBER, 0, 0.72, 0.01, { solid: false }).box(2.16, 0.07, 0.05, AMBER, 0, -0.72, 0.01, { solid: false }); const mfG = group(0, 1.78, -0.83); counter2G.add(mfG); MF.build(mfG);
+  const mirrorG = group(0, 1.78, -0.78); counter2G.add(mirrorG);
   const mirrorShader = { name: 'AirportMirror', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } }, vertexShader: Reflector.ReflectorShader.vertexShader,
-    fragmentShader: `uniform sampler2D tDiffuse; varying vec4 vUv; void main(){ vec4 b = texture2DProj(tDiffuse, vUv); float l = dot(b.rgb, vec3(0.299, 0.587, 0.114)); float nl = 0.44 + 0.16 * tanh((l - 0.44) * 2.6); gl_FragColor = vec4(b.rgb * (nl / max(l, 0.03)) * vec3(0.94, 0.99, 1.05), 1.0);
+    fragmentShader: `uniform sampler2D tDiffuse; varying vec4 vUv; void main(){ vec4 b = texture2DProj(tDiffuse, vUv); float l = dot(b.rgb, vec3(0.299, 0.587, 0.114)); float s = clamp((l * 0.26 + 0.32) / max(l, 0.03), 0.72, 3.0); gl_FragColor = vec4(b.rgb * s, 1.0);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` };
-  const mirror = new Reflector(new THREE.PlaneGeometry(1.95, 1.25), { clipBias: 0.003, textureWidth: 768, textureHeight: 512, color: 0x8fa5ad, multisample: 0, shader: mirrorShader });
+  const mirror = new Reflector(new THREE.PlaneGeometry(1.95, 1.25), { clipBias: 0.003, textureWidth: 1024, textureHeight: 656, color: 0x808080, multisample: 0, shader: mirrorShader });
   mirror.userData.nosolid = true; mirror.castShadow = false; mirrorG.add(mirror);
+  const ST = new Kit({ line: 0, flat: 1, cast: false, nosolid: true }); ST.box(1.4, 0.028, 0.006, '#eaf6ff', -0.2, 0.08, 0.012, { rz: -0.16, solid: false }); ST.build(mirrorG); // one thin bright streak: the only sign it is a mirror
   const ck2 = clock({ r: 0.38, second: true, rim: NAVY, face: CREAM }); ck2.root.position.set(4.05, 3.4, 0.14); add(ck2.root);
   const TX = 5.42, tk = drawTex(256, 128, (g, w, h) => { g.fillStyle = '#d99a38'; g.fillRect(0, 0, w, h); g.fillStyle = '#1c2c4a'; g.beginPath(); g.moveTo(w * 0.5, h * 0.18); g.lineTo(w * 0.62, h * 0.55); g.lineTo(w * 0.95, h * 0.62); g.lineTo(w * 0.62, h * 0.68); g.lineTo(w * 0.58, h * 0.85); g.lineTo(w * 0.47, h * 0.85); g.lineTo(w * 0.44, h * 0.68); g.lineTo(w * 0.08, h * 0.62); g.lineTo(w * 0.42, h * 0.55); g.closePath(); g.fill(); });
   const T2 = new Kit({ line: 0.8 });
@@ -57,7 +60,7 @@ export function place(o = {}) {
   RW.box(0.06, 2.7, 0.1, AMBER, W / 2 - 0.03, 1.35, 6.5, { solid: false }).box(0.06, 2.7, 0.1, AMBER, W / 2 - 0.03, 1.35, 8.1, { solid: false }).box(0.06, 0.1, 1.7, AMBER, W / 2 - 0.03, 2.72, 7.3, { solid: false }).box(0.34, 0.03, 1.6, CREAM, W / 2, 0.015, 7.3, { solid: false });
   RW.build(root);
   const leafG = group(W / 2 - 0.06, 0, 8.08); leafG.rotation.y = Math.PI - 0.12; root.add(leafG); const DL = new Kit({ line: 0.9 });
-  DL.box(0.05, 2.55, 1.56, NAVY, 0, 1.32, -0.78).box(0.025, 1.65, 1.05, '#2c4a72', 0.045, 1.4, -0.78, { solid: false }).ball(0.045, 0.045, 0.045, AMBER, 0.09, 1.05, -1.42, { solid: false, s: 8, s2: 6 }); DL.build(leafG);
+  DL.box(0.05, 2.55, 1.56, '#3d6a8a', 0, 1.32, -0.78).box(0.025, 1.65, 1.05, '#54829f', 0.045, 1.4, -0.78, { solid: false }).ball(0.045, 0.045, 0.045, AMBER, 0.09, 1.05, -1.42, { solid: false, s: 8, s2: 6 }); DL.build(leafG);
   const apron = add(floorSheet(5.5, 13, tiles('#33415e', '#2c3852', '#00000030', 2), 8.6, 4.75, [4, 10])); apron.position.y = 0.005;
   const EL = new Kit({ line: 0.7, cast: false, nosolid: true }), EG = new Kit({ line: 0, glow: 1, cast: false, nosolid: true });
   for (const [x, off] of [[6.9, 1.45], [7.8, 1.1], [8.7, 0.8], [9.3, 0.55]]) for (const s of [-1, 1]) { EL.box(0.16, 0.12, 0.16, NAVY, x, 0.06, 7.3 + s * off).cyl(0.035, 0.035, 0.3, NAVY, x, 0.26, 7.3 + s * off, { s: 8 }); EG.ball(0.11, 0.09, 0.11, '#ffe9b0', x, 0.46, 7.3 + s * off, { s: 8, s2: 6 }); }
@@ -95,7 +98,7 @@ export function place(o = {}) {
     glass: { x: 4.9, z: 2.6, yaw: -Math.PI / 2, what: 'glass door' }, seats: { x: -4.2, z: 4.6, yaw: -1.3, what: 'seats' }, front: { x: 0.8, z: 6.2, yaw: Math.PI, what: '' },
     counter2: { x: 3.55, z: 2.0, yaw: Math.PI, what: 'counter' }, counter2_front: { x: 3.0, z: 3.0, yaw: Math.PI, what: 'counter' } };
   K.views = { front: { p: [0.2, 1.6, 9.2], look: [0.2, 1.5, 0], fov: 46 }, left: { p: [-5.3, 1.65, 8.9], look: [2.5, 1.3, 2.0], fov: 46 }, right: { p: [5.4, 1.65, 8.9], look: [-2.2, 1.3, 2.0], fov: 46 },
-    counter: { p: [3.98, 1.38, 0.42], look: [3.95, 1.42, 2.2], fov: 48 }, mirror: { p: [4.6, 1.65, 2.7], look: [4.0, 1.75, 0.15], fov: 42 }, over: { p: [-0.8, 4.3, 8.8], look: [2.4, 0, 4.6], fov: 55 } };
+    counter: { p: [3.98, 1.38, 0.42], look: [3.95, 1.42, 2.2], fov: 48 }, mirror: { p: [3.3, 1.6, 1.7], look: [3.35, 1.62, 0.17], fov: 20 }, over: { p: [-0.8, 4.3, 8.8], look: [2.4, 0, 4.6], fov: 55 } };
   // before the lens: the top of a counter and a post with its belt
   near(K, 'front', { x: -0.6, top: 0.09, w: 0.5, d: 1.8 }, (k, w, h) => { k.box(w, 0.05, 0.3, CREAM, 0, -0.025, -0.08); k.box(w * 0.96, h, 0.06, DESK, 0, -0.05 - h / 2, -0.01); });
   near(K, 'front', { x: 0.7, top: 0.2, w: 0.3, d: 2.1 }, (k, w, h) => { k.cyl(0.035, 0.035, h, AMBER, w * 0.2, -h / 2, 0, { s: 10 }).cyl(0.055, 0.055, 0.1, NAVY, w * 0.2, -0.02, 0, { s: 10 }).box(w * 0.7, 0.055, 0.012, NAVY, -w * 0.15, -0.03, 0); });
@@ -104,9 +107,10 @@ export function place(o = {}) {
   K.light = n => { const s = STATES[n] ? n : 'day', S = STATES[s]; paint(s); lights(s, {}); U.uRimOn.value = s === 'night' ? 1 : 0; U.uKeyRoom.value.set(S.lit); U.uShRoom.value.set(S.shade); extGlow.visible = s !== 'day';
     pools([[0.8, 3.6], [-3.2, 2.4]].map(([x, z]) => ({ kind: 'cone', at: [x, HH - 0.05, z], to: [x, 0, z - 0.1], deg: 19, col: '#ffefc8', gain: S.pool }))); return { key: S.key, back: S.back }; };
   K.things = { barrier: { open: k => K.belts.forEach(g => g.scale.x = Math.max(1 - k, 0.02)), at: [0.6, 0.95, 3.0] }, door: { open: k => { door.rotation.y = -1.2 * k; }, at: [W / 2 - 0.1, 1.05, 4.8] },
-    ticket_window: { open: k => fallShutter(k), fall: k => fallShutter(k), at: [TX, 1.65, 0.3] } };
+    ticket_window: { open: k => fallShutter(k), fall: k => fallShutter(k), at: [TX, 1.65, 0.3] },
+    counter2: { root: counter2G, open: k => { const q = Math.min(1, Math.max(0, +k || 0)); mfG.rotation.x = mirrorG.rotation.x = -0.22 * q; }, at: [4.05, 1.05, 1.32] } };
   K.clock = (h, m, s = 0) => { manualClock = { h: +h || 0, m: +m || 0, s: +s || 0 }; ck.set(manualClock.h, manualClock.m, manualClock.s); ck2.set(manualClock.h, manualClock.m, manualClock.s); };
   K.put = { desk: [-3.2, 1.1, 0.95], counter2: [4.05, 1.06, 0.95] }; K.walls = { pillar: { x: -5.6, y: 1.6, z: 0.23, yaw: 0 }, glass: { x: W / 2 - 0.03, y: 1.5, z: 6.5, yaw: -Math.PI / 2 }, ticket: { x: TX, y: 1.65, z: 0.26, yaw: 0 } };
-  K.reset = () => { K.things.barrier.open(0); K.things.door.open(0); fallShutter(0); manualClock = null; }; K.update = t => { const s = manualClock ? manualClock.h * 3600 + manualClock.m * 60 + manualClock.s + (+t || 0) % 60 : 7 * 3600 + 24 * 60 + (+t || 0); ck.set(Math.floor(s / 3600), Math.floor(s / 60) % 60, Math.floor(s % 60)); ck2.set(Math.floor(s / 3600), Math.floor(s / 60) % 60, Math.floor(s % 60)); };
+  K.reset = () => { K.things.barrier.open(0); K.things.door.open(0); fallShutter(0); K.things.counter2.open(0); manualClock = null; }; K.update = t => { const s = manualClock ? manualClock.h * 3600 + manualClock.m * 60 + manualClock.s + (+t || 0) % 60 : 7 * 3600 + 24 * 60 + (+t || 0); ck.set(Math.floor(s / 3600), Math.floor(s / 60) % 60, Math.floor(s % 60)); ck2.set(Math.floor(s / 3600), Math.floor(s / 60) % 60, Math.floor(s % 60)); };
   return K;
 }

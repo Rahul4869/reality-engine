@@ -19,7 +19,7 @@ function solids(root) { // the boxes a person may not stand in: a Kit's own list
 }
 function count(root) { let calls = 0, tris = 0; root.updateMatrixWorld(true); root.traverse(o => { if (!o.isMesh || !shown(o)) return; const g = o.geometry, n = (g.index ? g.index.count : g.getAttribute('position').count) / 3; calls++; tris += n; if (o.castShadow) { calls++; tris += n; } }); return { calls, tris: Math.round(tris) }; }
 function snap(K, withU) { const a = [], seen = new Set(); K.root.updateMatrixWorld(true); K.root.traverse(o => { a.push(o.visible ? 1 : 0, ...o.matrixWorld.elements.map(v => +v.toFixed(5))); const p = o.geometry?.getAttribute?.('position'); if (p && !seen.has(p)) { seen.add(p); let s = 0; for (let i = 0; i < p.array.length; i += 7) s += p.array[i] * (i % 13 + 1); a.push(+s.toFixed(4)); } });
-  if (withU) for (const [k, u] of Object.entries(U)) { const v = u.value; a.push(k, typeof v === 'number' ? v : v.toArray ? v.toArray().map(x => +x.toFixed(5)).join() : String(v)); } return JSON.stringify(a); }
+  if (withU) for (const [k, u] of Object.entries(U)) { const v = u.value; a.push(k, typeof v === 'number' ? v : v?.toArray ? v.toArray().map(x => +x.toFixed(5)).join() : String(v)); } return JSON.stringify(a); }
 export function check(K, name = 'place') {
   const bad = [], say = s => bad.push(`${name}: ${s}`);
   const spots = Object.entries(K.spots || {}), want = { runway: 7, airport: 8 }[name] || 6; if (spots.length !== want) say(`${spots.length} spots, not ${want}`);

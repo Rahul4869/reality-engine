@@ -4,24 +4,31 @@ import { mat } from './ink.js'; import { drawTex } from './shapes.js'; import { 
 const kit = (o = {}) => new Kit({ fig: 1, rim: 0, line: 0.8, nosolid: true, ...o });
 const S = { s: 10, s2: 6 };
 const oct = (r, n = 8) => Array.from({ length: n }, (_, i) => { const a = (i + 0.5) / n * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r]; });
-// ---- canoe: a white hull 3.6 m long, brass caps at both ends, seats and a dark cockpit; loop(point) draws the red rope loop tight to that point at the nose
+// ---- canoe: an open white hull 3.6 m long (outer and inner shells joined at the rim, so one looks into it), brass caps at both ends,
+// two benches, ribs and floor slats inside with room for one who sits between them; loop(point) draws the red rope loop tight to that point at the nose, open(k) lifts it
 export function canoe(o = {}) {
-  const root = group(), K = kit({ line: 0.9 }), col = o.col || '#f4f1e8', N = 11, hw = t => Math.max(0.018, 0.46 * Math.pow(Math.sin(Math.PI * Math.min(0.985, Math.max(0.015, t))), 0.65)), topY = t => 0.34 + 0.15 * Math.pow(Math.abs(t * 2 - 1), 3), botY = t => 0.02 + 0.17 * Math.pow(Math.abs(t * 2 - 1), 2.5);
-  const cross = t => { const w = hw(t), tp = topY(t), bt = botY(t), md = (tp + bt) / 2; return [[-w, tp, 0], [-w * 0.96, md, 0], [-w * 0.62, bt + 0.03, 0], [0, bt, 0], [w * 0.62, bt + 0.03, 0], [w * 0.96, md, 0], [w, tp, 0], [w * 0.6, tp + 0.012, 0], [0, tp + 0.018, 0], [-w * 0.6, tp + 0.012, 0]]; };
-  const pos = [], idx = []; const secs = []; for (let i = 0; i <= N; i++) { const t = i / N, x = -1.8 + 3.6 * t, c = cross(t); secs.push(c); for (const p of c) pos.push(x, p[1], p[0]); }
-  const M = 10; for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * M + j, b = i * M + (j + 1) % M, c = (i + 1) * M + j, d = (i + 1) * M + (j + 1) % M; idx.push(a, c, b, b, c, d); }
-  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); hg.setIndex(idx); hg.computeVertexNormals(); K.add(hg, col, 0, 0, 0, { sh: '#cfc8b4', hard: true });
-  for (const s of [-1, 1]) { for (let i = 0; i < N; i++) { const t0 = i / N, t1 = (i + 1) / N, x0 = -1.8 + 3.6 * t0, x1 = -1.8 + 3.6 * t1; K.rod([x0, topY(t0) + 0.005, s * hw(t0)], [x1, topY(t1) + 0.005, s * hw(t1)], 0.017, '#7a5a44', { s: 6 }); K.rod([x0, (topY(t0) + botY(t0)) / 2, s * hw(t0) * 0.97], [x1, (topY(t1) + botY(t1)) / 2, s * hw(t1) * 0.97], 0.007, '#b8402f', { s: 5, line: 0.4 }); } }
-  const cock = new THREE.CylinderGeometry(0.17, 0.17, 0.018, 14); cock.scale(3.0, 1, 1.7); K.add(cock, '#4a4038', 0, 0.36, 0, { line: 0.5 });
-  K.box(0.07, 0.018, 0.44, '#c9a878', -0.3, 0.372, 0).box(0.07, 0.018, 0.44, '#c9a878', 0.3, 0.372, 0).box(0.36, 0.015, 0.05, '#8a6a48', 0, 0.37, 0, { line: 0.5 });
+  const root = group(), K = kit({ line: 0.9 }), col = o.col || '#f4f1e8', N = 14, hw = t => Math.max(0.018, 0.46 * Math.pow(Math.sin(Math.PI * Math.min(0.985, Math.max(0.015, t))), 0.65)), topY = t => 0.34 + 0.15 * Math.pow(Math.abs(t * 2 - 1), 3), botY = t => 0.02 + 0.17 * Math.pow(Math.abs(t * 2 - 1), 2.5);
+  const outer = t => { const w = hw(t), tp = topY(t), bt = botY(t), md = (tp + bt) / 2; return [[-w, tp], [-w * 0.96, md], [-w * 0.62, bt + 0.03], [0, bt], [w * 0.62, bt + 0.03], [w * 0.96, md], [w, tp]]; };
+  const inner = t => { const w = Math.max(0.012, hw(t) - 0.045), tp = topY(t) - 0.015, bt = botY(t) + 0.045, md = (tp + bt) / 2; return [[-w, tp], [-w * 0.96, md + 0.01], [-w * 0.62, bt + 0.01], [0, bt], [w * 0.62, bt + 0.01], [w * 0.96, md + 0.01], [w, tp]]; };
+  const shell = (fn, flip) => { const pos = [], idx = [], M = 7; for (let i = 0; i <= N; i++) { const t = i / N, x = -1.8 + 3.6 * t; for (const p of fn(t)) pos.push(x, p[1], p[0]); } for (let i = 0; i < N; i++) for (let j = 0; j < M - 1; j++) { const a = i * M + j, b = a + 1, c = (i + 1) * M + j, d = c + 1; flip ? idx.push(a, b, c, b, d, c) : idx.push(a, c, b, b, c, d); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+  K.add(shell(outer, false), col, 0, 0, 0, { sh: '#cfc8b4', hard: true });
+  K.add(shell(inner, true), '#d8cbb2', 0, 0, 0, { sh: '#a89474', hard: true });
+  const RK = kit({ line: 0.9, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) { const pos = [], idx = []; for (let i = 0; i <= N; i++) { const t = i / N, x = -1.8 + 3.6 * t, a = outer(t)[s < 0 ? 0 : 6], b = inner(t)[s < 0 ? 0 : 6]; pos.push(x, a[1], a[0], x, b[1], b[0]); } for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); RK.add(g, '#c9b18c', 0, 0, 0, { sh: '#9a8464', hard: true }); }
+  RK.build(root);
+  for (const s of [-1, 1]) { for (let i = 0; i < N; i++) { const t0 = i / N, t1 = (i + 1) / N, x0 = -1.8 + 3.6 * t0, x1 = -1.8 + 3.6 * t1; K.rod([x0, topY(t0) + 0.005, s * hw(t0)], [x1, topY(t1) + 0.005, s * hw(t1)], 0.02, '#7a5a44', { s: 6 }); K.rod([x0, (topY(t0) + botY(t0)) / 2, s * hw(t0) * 0.97], [x1, (topY(t1) + botY(t1)) / 2, s * hw(t1) * 0.97], 0.007, '#b8402f', { s: 5, line: 0.4 }); } }
+  for (let i = 1; i < N; i++) { const t0 = i / N, t1 = (i + 1) / N, tm = (t0 + t1) / 2, x0 = -1.8 + 3.6 * t0, x1 = -1.8 + 3.6 * t1, wdt = Math.min(0.34, 1.2 * Math.max(0.02, hw(tm) - 0.045)); K.box(x1 - x0 + 0.04, 0.016, wdt, '#a67c52', (x0 + x1) / 2, botY(tm) + 0.052, 0, { rz: Math.atan2(botY(t1) - botY(t0), x1 - x0), sh: '#7d5c38' }); }
+  for (const rx of [-1.15, 0, 1.15]) { const pts = inner((rx + 1.8) / 3.6); for (let j = 0; j < pts.length - 1; j++) K.rod([rx, pts[j][1] + 0.016, pts[j][0] * 0.97], [rx, pts[j + 1][1] + 0.016, pts[j + 1][0] * 0.97], 0.016, '#8a6844', { s: 6 }); }
+  for (const bx of [-0.75, 0.75]) { const t = (bx + 1.8) / 3.6, wi = Math.max(0.012, hw(t) - 0.045), y = topY(t) - 0.075; K.box(0.3, 0.028, 2 * wi + 0.05, '#b08256', bx, y, 0, { sh: '#86603c' }); for (const s of [-1, 1]) K.box(0.05, 0.16, 0.045, '#8a6844', bx, y - 0.09, s * (wi - 0.02), { solid: false }); }
   for (const s of [-1, 1]) { const cap = new THREE.CylinderGeometry(0.004, 0.07, 0.34, 10); cap.scale(1, 1, 0.6); K.add(cap, '#c9a24a', s * 1.83, 0.46, 0, { rz: s > 0 ? -Math.PI / 2 : Math.PI / 2, sh: '#8f6e2c' }); }
-  K.box(0.16, 0.02, 0.002, '#9a958a', 1.15, 0.3, 0.4, { rz: 0.15, line: 0 }).box(0.1, 0.014, 0.002, '#8a857a', -0.7, 0.33, -0.43, { rz: -0.2, line: 0 });
+  { const t1 = 0.75, t2 = 0.31; K.box(0.16, 0.02, 0.003, '#9a958a', -1.8 + 3.6 * t1, (topY(t1) + botY(t1)) / 2 + 0.02, hw(t1) * 0.97, { rz: 0.15, line: 0 }).box(0.1, 0.014, 0.003, '#8a857a', -1.8 + 3.6 * t2, (topY(t2) + botY(t2)) / 2 + 0.02, -hw(t2) * 0.97, { rz: -0.2, line: 0 }); }
   K.build(root);
   const rg = group(); root.add(rg);
   const loop = point => { for (let i = rg.children.length - 1; i >= 0; i--) rg.remove(rg.children[i]); const A = new THREE.Vector3(1.55, 0.46, 0), B = point ? new THREE.Vector3(+point[0] || 0, +point[1] || 0, +point[2] || 0) : new THREE.Vector3(2.08, 0.52, 0);
     const m1 = A.clone().lerp(B, 0.45).add(new THREE.Vector3(0.05, 0.21, 0.22)), m2 = A.clone().lerp(B, 0.45).add(new THREE.Vector3(0.05, 0.21, -0.22));
     const curve = new THREE.CatmullRomCurve3([A, m1, B, m2, A.clone()], true); const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.017, 6, true), mat('#c0392b', { fig: 1, rim: 0 })); m.castShadow = true; rg.add(m); };
-  loop(o.loopPoint); return { root, grip: [0, 0.42, 0.44], loop };
+  const open = k => { const q = Math.min(1, Math.max(0, +k || 0)); loop([2.08, 0.52 + 0.38 * q, 0]); };
+  loop(o.loopPoint); return { root, grip: [0, 0.38, 0.46], loop, open, set: p => loop(p) };
 }
 // foldingchair: a tube-frame folding chair; fold(k) folds the legs under and the back down flat
 export function foldingchair(o = {}) { const root = group(), K = kit(), metal = '#8a929c', fabric = o.col || '#b8523e', fsh = dark(fabric, 0.8);
@@ -33,7 +40,7 @@ export function foldingchair(o = {}) { const root = group(), K = kit(), metal = 
   const rearG = group(0, 0.45, -0.19), Rk = kit(); for (const s of [-1, 1]) { Rk.rod([s * 0.19, 0, 0], [s * 0.19, -0.44, -0.03], 0.013, metal, { s: 8 }).cyl(0.02, 0.022, 0.014, '#2b2d33', s * 0.19, -0.445, -0.03, { rx: Math.PI / 2, s: 8 }); } Rk.rod([-0.19, -0.3, -0.018], [0.19, -0.3, -0.018], 0.009, metal, { s: 6 }); Rk.build(rearG); root.add(rearG);
   Bk.box(0.4, 0.36, 0.02, fabric, 0, 0.34, -0.045, { sh: fsh, rx: -0.1 }).box(0.4, 0.055, 0.016, fsh, 0, 0.14, -0.028, { rx: -0.1 }).box(0.12, 0.09, 0.004, '#d8c8a8', 0.06, 0.3, -0.032, { rz: 0.2, rx: -0.1, line: 0.4 }); Bk.build(backG); root.add(backG);
   const fold = k => { const q = Math.min(1, Math.max(0, +k || 0)); frontG.rotation.x = 1.45 * q; backG.rotation.x = 1.5 * q; rearG.rotation.x = -1.45 * q; }; fold(o.fold || 0);
-  return { root, grip: [0.19, 0.92, -0.26], fold };
+  return { root, grip: [0.19, 0.92, -0.26], fold, open: k => fold(1 - Math.min(1, Math.max(0, +k || 0))) };
 }
 // photocamera: a camera on a three-legged stand with a pop-up flash, and a small printer beside it; flash(k) pops the flash up lit
 export function photocamera(o = {}) { const root = group(), K = kit(), darkm = '#3a3f46';
@@ -58,7 +65,7 @@ export function stopsign(o = {}) { const root = group(), K0 = kit(); K0.cyl(0.07
   if (o.text) { const tex = drawTex(512, 192, (g, W, H) => { g.clearRect(0, 0, W, H); g.fillStyle = '#ffffff'; g.font = '900 120px "Arial Black", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const m = Math.max(g.measureText(o.text).width, 1); g.save(); g.translate(W / 2, H / 2); g.scale(Math.min(W * 0.8 / m, 1), 1); g.fillText(o.text, 0, 0); g.restore(); }); const p = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.165), mat('#ffffff', { map: tex, fig: 1, rim: 0, transparent: true })); p.position.set(0, 0, 0.021); sg.add(p); }
   else { const bar = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.002), mat('#f4f1e8', { fig: 1, rim: 0 })); bar.position.set(0, 0, 0.021); sg.add(bar); }
   const bend = k => { const q = Math.min(1, Math.max(0, +k || 0)); segs.forEach(g => { g.rotation.z = 0.34 * q; g.rotation.x = 0.09 * q; }); }; bend(o.bend || 0);
-  return { root, grip: [0, 1.2, 0], bend };
+  return { root, grip: [0, 1.2, 0], bend, open: k => bend(k) };
 }
 // sheetline: a sheet pegged on a washing line between two T-poles; wave(t) ripples the sheet
 export function sheetline(o = {}) { const root = group(), K = kit();
@@ -72,15 +79,20 @@ export function sheetline(o = {}) { const root = group(), K = kit();
   const P = kit(); for (const x of [-0.72, 0, 0.72]) P.box(0.035, 0.09, 0.02, '#c9a878', x, 1.74, 0.01, { line: 0.5 }); P.build(root);
   return { root, grip: [1.35, 1.84, 0], wave };
 }
-// kettle: a steel kettle whose side carries a bright bent mirror streak
-export function kettle(o = {}) { const K = kit({ line: 0.7 });
+// kettle: a steel kettle whose side carries a bright bent mirror streak; open(k) hinges its lid up at the back
+export function kettle(o = {}) { const root = group(), K = kit({ line: 0.7 });
   K.lathe([[0.001, 0], [0.085, 0], [0.105, 0.015], [0.11, 0.07], [0.1, 0.15], [0.078, 0.195], [0.056, 0.21], [0.053, 0.224], [0.001, 0.23]], '#b9bfc4', 0, 0.012, 0, { s: 16, sh: '#83898f' });
-  K.cyl(0.088, 0.092, 0.016, '#4a4d52', 0, 0.008, 0, { s: 16 }).cyl(0.018, 0.022, 0.018, '#2b2d33', 0, 0.245, 0, { s: 10 }).ball(0.016, 0.013, 0.016, '#26282e', 0, 0.258, 0, S);
+  K.cyl(0.088, 0.092, 0.016, '#4a4d52', 0, 0.008, 0, { s: 16 });
   K.add(new THREE.CylinderGeometry(0.015, 0.029, 0.115, 12), '#aab0b5', -0.115, 0.165, 0, { rz: 0.85, sh: '#7d838a' }).cyl(0.015, 0.015, 0.004, '#33363c', -0.152, 0.2, 0, { rz: 0.85 + Math.PI / 2, s: 10, line: 0 });
   K.add(new THREE.TorusGeometry(0.088, 0.011, 6, 14, Math.PI), '#2b2d33', 0, 0.19, 0);
   for (const [sy, sr, tilt] of [[0.045, 0.108, 0.12], [0.1, 0.105, 0.04], [0.15, 0.094, -0.06]]) K.box(0.017, 0.072, 0.002, '#f8fcfe', 0.032, sy + 0.012, Math.sqrt(Math.max(0.001, sr * sr - 0.001)) + 0.001, { ry: 0.3, rz: tilt, line: 0 });
   K.box(0.026, 0.066, 0.003, '#5e7a8a', 0.058, 0.1, 0.09, { ry: 0.58, rz: -0.22, line: 0.4 });
-  K.ball(0.014, 0.01, 0.004, '#8a9096', -0.07, 0.08, 0.075, { rz: 0.5, line: 0 }); return out(K, [0, 0.278, 0]);
+  K.ball(0.014, 0.01, 0.004, '#8a9096', -0.07, 0.08, 0.075, { rz: 0.5, line: 0 }); K.build(root);
+  const lidG = group(0, 0.228, -0.052); root.add(lidG); const L = kit({ line: 0.7 });
+  L.lathe([[0.001, 0.012], [0.04, 0.01], [0.055, 0.002], [0.055, -0.004], [0.001, -0.004]], '#c6ccd1', 0, 0, 0.052, { s: 16, sh: '#8f959c' }).cyl(0.018, 0.022, 0.018, '#2b2d33', 0, 0.021, 0.052, { s: 10 }).ball(0.016, 0.013, 0.016, '#26282e', 0, 0.034, 0.052, S);
+  L.build(lidG);
+  const open = k => { lidG.rotation.x = -1.15 * Math.min(1, Math.max(0, +k || 0)); }; open(o.open || 0);
+  return { root, grip: [0, 0.278, 0], open };
 }
 const out = (K, grip, more = {}) => { const root = group(); K.build(root); return { root, grip, ...more }; };
 // fridge: 1.75 m tall on small wheels, its door opens to shelves; a magnet and a paper ride on the door
@@ -149,7 +161,7 @@ export function washing_basket(o = {}) { const K = kit(), col = o.col || '#aebfd
 export function trolley_caserow(o = {}) { const root = group(), K = kit(), metal = '#8a9096';
   K.box(1.3, 0.035, 0.56, '#4a4d52', 0, 0.17, 0).box(1.3, 0.03, 0.03, metal, 0, 0.2, 0.27);
   for (const s of [-1, 1]) { K.rod([s * 0.56, 0.18, -0.24], [s * 0.56, 1.28, -0.3], 0.016, metal, { s: 8 }).cyl(0.14, 0.14, 0.035, '#2b2d33', -0.58, 0.14, s * 0.26, { rx: Math.PI / 2, s: 14 }).cyl(0.05, 0.05, 0.03, '#9aa0a6', -0.58, 0.14, s * 0.26, { rx: Math.PI / 2, s: 10 }); }
-  K.rod([-0.56, 1.28, -0.3], [0.56, 1.28, -0.3], 0.016, metal, { s: 8 }).rod([-0.56, 1.28, -0.3], [-0.62, 1.52, -0.42], 0.014, metal, { s: 8 }).rod([0.56, 1.28, -0.3], [0.62, 1.52, -0.42], 0.014, metal, { s: 8 }).box(1.3, 0.035, 0.04, '#3a3d42', 0, 1.52, -0.42);
+  K.rod([-0.56, 1.28, -0.3], [0.56, 1.28, -0.3], 0.016, metal, { s: 8 });
   for (const s of [-1, 1]) { K.box(0.035, 0.09, 0.035, '#565b62', 0.58, 0.115, s * 0.22); K.cyl(0.052, 0.052, 0.03, '#2b2d33', 0.58, 0.052, s * 0.22, { rx: Math.PI / 2, s: 10 }); }
   K.build(root);
   const cases = [[-0.43, 0.38, 0.62, '#b8523e'], [0, 0.43, 0.74, '#4d6e8a'], [0.43, 0.36, 0.55, '#c9a24a']];
@@ -160,6 +172,9 @@ export function trolley_caserow(o = {}) { const root = group(), K = kit(), metal
     for (const s of [-1, 1]) Ck.cyl(0.018, 0.018, 0.014, '#26282e', s * w * 0.32, 0.018, -0.07, { rz: Math.PI / 2, s: 8 });
     if (ci === 1) { Ck.rod([-0.05, h, -0.08], [-0.05, h + 0.42, -0.13], 0.008, metal, { s: 6 }).rod([0.05, h, -0.08], [0.05, h + 0.42, -0.13], 0.008, metal, { s: 6 }).box(0.14, 0.022, 0.025, '#2e2a26', 0, h + 0.43, -0.13); }
     Ck.build(g); root.add(g); });
-  return { root, grip: [0, 1.52, -0.42] };
+  const handleG = group(0, 1.28, -0.3); root.add(handleG); const Hk = kit();
+  Hk.rod([-0.56, 0, 0], [-0.62, 0.24, -0.12], 0.014, metal, { s: 8 }).rod([0.56, 0, 0], [0.62, 0.24, -0.12], 0.014, metal, { s: 8 }).box(1.3, 0.035, 0.04, '#3a3d42', 0, 0.24, -0.12); Hk.build(handleG);
+  const open = k => { handleG.rotation.x = -1.85 * Math.min(1, Math.max(0, +k || 0)); }; open(o.open || 0);
+  return { root, grip: [0, 1.52, -0.42], open };
 }
 export const ALL_BIG = { canoe, foldingchair, photocamera, stopsign, sheetline, kettle, fridge, ticketdesk, moving_box, washing_basket, trolley_caserow };

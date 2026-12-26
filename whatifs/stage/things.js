@@ -73,7 +73,8 @@ export function toyplane(o = {}) { const root = group(), K = kit(), red = '#c23a
   for (const s of [-1, 1]) { K.rod([s * 0.012, -0.008, 0.02], [s * 0.026, -0.028, 0.024], 0.0025, bare, { s: 6 }); K.cyl(0.009, 0.009, 0.004, '#26262b', s * 0.028, -0.032, 0.024, { rz: Math.PI / 2, s: 10 }); }
   K.box(0.012, 0.002, 0.006, bare, 0.011, 0.006, 0.03, { ry: 0.4, line: 0 }).box(0.009, 0.002, 0.005, bare, -0.008, -0.01, -0.02, { ry: -0.3, line: 0 }); K.build(root);
   const wings = {}; for (const s of [-1, 1]) { const g = group(), Wk = kit({ line: 0.7 }); Wk.shape([[s * 0.006, -0.017], [s * 0.09, -0.013], [s * 0.094, 0.013], [s * 0.006, 0.019]], 0.003, red, 0, 0.004, 0.012, { rx: Math.PI / 2, sh }); Wk.box(0.011, 0.0012, 0.008, bare, s * 0.078, 0.0062, 0.008, { ry: s * 0.4, line: 0 }); Wk.build(g); root.add(g); wings[s < 0 ? 'L' : 'R'] = g; }
-  const flap = t => { const a = Math.sin((+t || 0) * 7) * 0.52; wings.R.rotation.z = a; wings.L.rotation.z = -a; return a; }; flap(0); return { root, grip: [0, -0.016, 0], flap }; }
+  const flap = t => { const a = Math.sin((+t || 0) * 7) * 0.52; wings.R.rotation.z = a; wings.L.rotation.z = -a; return a; }; flap(0);
+  const open = k => { const q = Math.min(1, Math.max(0, +k || 0)); wings.R.rotation.z = 0.55 * q; wings.L.rotation.z = -0.55 * q; }; return { root, grip: [0, -0.016, 0], flap, open }; }
 // passport_open: the book open flat, a photo card on the right page; {text} = a line stamped on a page
 export function passport_open(o = {}) { const root = group(), K = kit({ line: 0.6 });
   K.box(0.19, 0.005, 0.128, '#792935', 0, 0.002, 0, { sh: '#571e28' }).box(0.01, 0.006, 0.128, '#571e28', 0, 0.003, 0, { line: 0.4 }); K.build(root);
@@ -136,19 +137,27 @@ export function wristphone_case(o = {}) { const root = group(), K = kit();
   band([[0, 0.07, -0.004], [0, 0.075, -0.07], [0, 0.03, -0.115], [0, -0.03, -0.115], [0, -0.07, -0.07], [0, -0.07, -0.004]]);
   const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.018, 0.007), mat('#c9a24a', { fig: 1, rim: 0 })); buckle.position.set(0, 0.048, -0.1); buckle.rotation.x = 0.5; buckle.castShadow = true; root.add(buckle);
   return { root, grip: [0.045, 0, 0.002] }; }
-// briefcase: a worn case for wearing across the chest; strap(points) lays the wide red strap through the given points
+// briefcase: a worn case for wearing across the chest, its lid hinged at the back (open(k) lifts it); strap(points) lays the wide red strap through the given points
 export function briefcase(o = {}) { const root = group(), K = kit(), col = o.col || '#6e4f36';
-  K.box(0.44, 0.33, 0.11, col, 0, 0, 0, { sh: dark(col, 0.78) }).box(0.405, 0.295, 0.012, dark(col, 0.9), 0, 0, 0.057);
-  for (const x of [-0.13, 0.13]) { K.box(0.032, 0.295, 0.014, '#3f2d20', x, 0, 0.06).box(0.026, 0.032, 0.008, '#c9a24a', x, 0.1, 0.066, { line: 0.5 }); }
-  K.rod([-0.07, 0.165, 0], [-0.07, 0.215, 0], 0.009, '#3f2d20').rod([0.07, 0.165, 0], [0.07, 0.215, 0], 0.009, '#3f2d20').box(0.18, 0.024, 0.03, '#241812', 0, 0.222, 0);
-  for (const x of [-0.2, 0.2]) for (const y of [-0.15, 0.15]) K.box(0.03, 0.03, 0.115, '#3f2d20', x, y, 0, { line: 0.5 });
-  K.cyl(0.02, 0.02, 0.003, '#d9a441', -0.15, -0.06, 0.065, { rx: Math.PI / 2, s: 12, line: 0.4 }).box(0.045, 0.03, 0.003, '#b8402f', 0.12, 0.05, 0.065, { rz: 0.25, line: 0.4 }).box(0.09, 0.008, 0.003, '#c8a878', -0.1, -0.155, 0.057, { line: 0 });
+  K.box(0.44, 0.195, 0.11, col, 0, -0.0675, 0, { sh: dark(col, 0.78) }).box(0.405, 0.19, 0.012, dark(col, 0.9), 0, -0.07, 0.057);
+  for (const x of [-0.13, 0.13]) K.box(0.032, 0.19, 0.014, '#3f2d20', x, -0.07, 0.06);
+  K.box(0.38, 0.015, 0.08, '#2e2118', 0, 0.038, 0, { line: 0.4 }).box(0.3, 0.018, 0.06, '#efe6d2', 0, 0.045, 0, { line: 0.4 });
+  for (const x of [-0.2, 0.2]) K.box(0.03, 0.03, 0.115, '#3f2d20', x, -0.15, 0, { line: 0.5 });
+  K.cyl(0.02, 0.02, 0.003, '#d9a441', -0.15, -0.06, 0.065, { rx: Math.PI / 2, s: 12, line: 0.4 }).box(0.09, 0.008, 0.003, '#c8a878', -0.1, -0.155, 0.057, { line: 0 });
   K.build(root);
+  const lidG = group(0, 0.03, -0.055); root.add(lidG); const L = kit();
+  L.box(0.44, 0.135, 0.11, col, 0, 0.0675, 0.055, { sh: dark(col, 0.78) }).box(0.405, 0.12, 0.012, dark(col, 0.9), 0, 0.07, 0.112);
+  for (const x of [-0.13, 0.13]) { L.box(0.032, 0.13, 0.014, '#3f2d20', x, 0.0675, 0.115).box(0.026, 0.032, 0.008, '#c9a24a', x, 0.07, 0.12, { line: 0.5 }); }
+  L.rod([-0.07, 0.135, 0.055], [-0.07, 0.185, 0.055], 0.009, '#3f2d20').rod([0.07, 0.135, 0.055], [0.07, 0.185, 0.055], 0.009, '#3f2d20').box(0.18, 0.024, 0.03, '#241812', 0, 0.192, 0.055);
+  L.box(0.045, 0.03, 0.003, '#b8402f', 0.12, 0.02, 0.12, { rz: 0.25, line: 0.4 });
+  for (const x of [-0.2, 0.2]) L.box(0.03, 0.03, 0.115, '#3f2d20', x, 0.12, 0.055, { line: 0.5 });
+  L.build(lidG);
+  const open = k => { lidG.rotation.x = -1.7 * Math.min(1, Math.max(0, +k || 0)); }; open(o.open || 0);
   const sg = group(); root.add(sg);
   const strap = ptsIn => { for (let i = sg.children.length - 1; i >= 0; i--) { const c = sg.children[i]; sg.remove(c); }; const pts = (ptsIn || [[-0.34, 0.28, -0.06], [-0.19, 0.15, 0.068], [0.2, -0.17, 0.068], [0.32, -0.28, -0.06]]).map(p => new THREE.Vector3(+p[0] || 0, +p[1] || 0, +p[2] || 0));
     for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], d = b.clone().sub(a), len = d.length(); if (len < 1e-6) continue; const m = new THREE.Mesh(new THREE.BoxGeometry(len + 0.01, 0.055, 0.006), mat('#c03a30', { fig: 1, rim: 0 })); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), d.normalize()); m.castShadow = true; sg.add(m);
       if (i === 0) { const bk = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.068, 0.01), mat('#c9a24a', { fig: 1, rim: 0 })); bk.position.copy(a).lerp(b, 0.45); bk.quaternion.copy(m.quaternion); sg.add(bk); } } };
-  strap(o.strap); return { root, grip: [0, 0.22, 0], strap }; }
+  strap(o.strap); return { root, grip: [0, 0.22, 0], strap, open }; }
 // glasses: two rimmed lenses, bridge, and temple arms folded back, one arm taped
 export function glasses(o = {}) { const root = group(), K = kit({ line: 0.6 }), col = o.col || '#2b2f3a';
   for (const s of [-1, 1]) { const rim = new THREE.TorusGeometry(0.026, 0.0034, 5, 12); rim.scale(1.18, 0.96, 1); K.add(rim, col, s * 0.033, 0, 0);
