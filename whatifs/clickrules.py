@@ -1,4 +1,4 @@
-"""THE CLICK AND THE FIRST SECONDS (26 Dec 2026): a long film's title, its two covers (ordered, drawn by our own stage, measured), its first seconds, and the cover changed by itself after posting. See docs/CURRENT/SYSTEM.md."""
+"""THE CLICK AND THE FIRST SECONDS (26 Dec 2026): a long film's title, its two covers (ordered, drawn by our own stage, painted over by the picture maker and measured), its first seconds, and the cover changed by itself after posting. See docs/CURRENT/SYSTEM.md."""
 # Switch: the cell CLICK_RULES_ON. Nothing here buys anything, and nothing here stops a film: a rule that cannot be kept is noted and the film goes on.
 from __future__ import annotations
 
@@ -322,17 +322,177 @@ def cover_features(o, notes, faults):
             "apart_px": int(b[1][0] - b[0][2]) if len(b) == 2 else 0, "face_share": round(share[0], 2) if share else 0, "faults": [c for c, _ in faults]}
 
 
-def covers(p, script, wd, n=2, run=None):
-    """[cover1.jpg, cover2.jpg] of a film of our stage, each drawn for itself from the writer's order (put right by code where it breaks a rule). Its row keeps what they are made of."""
+# ------------------------------------------------------------------ 3b. the painted cover (board L199, 27 Dec 2026): our stage draws, the picture maker paints over that drawing
+PAINTED_KINDS = {"16:9": "pic_google_wide", "9:16": "pic_google"}      # the sellers kinds of samplekinds.py: wide for a long film, upright for a Short; the maker and its price are never typed here
+PAINTED_SMALL = {"16:9": SMALL_SIZE, "9:16": (SMALL_SIZE[1], SMALL_SIZE[0])}      # a cover as a phone shows it, wide and upright
+PAINTED_TEMPLATE = """Make one picture, {ratio}, from the attached drawing. It is the cover of our own cartoon film and it must win the click on a phone.
+KEEP from the drawing: the same two people with the same faces, hair, skin, glasses and clothes; {A} on the left, {B} on the right; thick black ink outlines, flat cartoon colours. The yellow note with exactly these two lines in heavy black letters: {W1} / {W2}. No other writing anywhere.
+MAKE BETTER: {place}. Bigger faces, cropped close, both from the chest up, each head about half the height of the picture. {deed_a}. {deed_b}. {thing}. {small}. Strong rim light on both: {warm} against {cold}. Background a little brighter and more colourful than in the drawing, a little out of focus, so that skin, note and {thing_word} jump forward. The note is at least a third of the picture's height and its letters are as big as in the drawing; no hand and no thumb covers a letter. Rich shadows on faces and cloth, glossy highlights, clean and sharp at thumbnail size. No logo, no signature, no extra people in front."""
+PAINTED_LOOK_SYSTEM = "You compare a drawing with the painted cover made from it. Answer with JSON only."
+PAINTED_LOOK_Q = """PAINTED COVER LOOK. Picture 1 is our stage drawing, picture 2 is the painted cover made from it, each as small as a phone shows it ({small}). The note's words are: {words}. Answer ONLY with this JSON: {"people": "yes or no: picture 2 has the same two people as picture 1", "clothes": "yes or no: picture 2 keeps the same clothes as picture 1", "sides": "yes or no: {A} is on the left and {B} on the right in picture 2", "words": "exactly the words written on the note in picture 2, or empty", "only_words": "yes or no: no other writing anywhere in picture 2", "hands": "yes or no: every hand in picture 2 has five fingers", "feelings": "yes or no: both feelings are plain in picture 2 at {small}, {A} pleased or sly and {B} beside himself", "mark": "yes or no: a maker's mark or signature shows in picture 2"}"""
+
+
+def painted_on():
+    """Is the painted cover on (the cell COVER_PAINTED_ON)?"""
+    try: return bool(S("COVER_PAINTED_ON", bool))
+    except Exception: return False
+
+
+def _ascii(t): return "".join(c if 32 <= ord(c) < 127 else " " for c in str(t or ""))
+
+
+def _note_lines(words):
+    """The cover words as the two lines of the note, as even as they go."""
+    w = str(words or "").split()
+    if len(w) < 2: return [w[0] if w else "", ""]
+    i = min(range(1, len(w)), key=lambda k: (abs(len(" ".join(w[:k])) - len(" ".join(w[k:]))), k))
+    return [" ".join(w[:i]), " ".join(w[i:])]
+
+
+def paint_words(o, script, aspect="16:9", fault=""):
+    """The one order to the picture maker for a painted cover: PAINTED_TEMPLATE filled only from the writer's order and the script line of its moment (cover a's line is made the film's first by mend_order, so the first frame shows the same moment)."""
+    lines = (script or {}).get("lines") or []; paper = (script or {}).get("paper") or {}
+    i = _int((o or {}).get("line")); line = lines[i] if 0 <= i < len(lines) else (lines[0] if lines else {})
+    A = " ".join(_ascii(o.get("hero") or "the hero").split()); B = " ".join(_ascii(o.get("other") or "the other").split())
+    place = " ".join(_ascii(line.get("place") or paper.get("place") or "the room").split())
+    hour = " ".join(_ascii(line.get("light") or line.get("hour") or "day").split())
+    deed = " ".join(_ascii(line.get("seen") or line.get("say") or o.get("thing") or "the deed").split()).strip(" .")[:160]
+    thing = " ".join(_ascii(o.get("thing") or "the thing").split())
+    small = " ".join(_ascii(paper.get("carrier") or thing).split())
+    feel_b = {"angry": "furious", "scared": "scared stiff", "surprised": "wide-eyed and frozen", "love": "grinning and in love"}.get(_low(o.get("other_face")), "furious")
+    w1, w2 = _note_lines(o.get("words"))
+    vals = {"ratio": aspect, "A": A, "B": B, "W1": w1, "W2": w2, "place": f"{place} in {hour} light",
+            "deed_a": f"{A} in the middle of the deed ({deed}), pleased and {_low(o.get('hero_face')) or 'sly'}",
+            "deed_b": f"{B} stopped in the middle of the deed, {feel_b}, a hand's breadth away",
+            "thing": f"the {thing}, the danger or the prize, right behind or between them",
+            "small": f"one small {small} hanging in the air or spilled", "warm": f"warm light of the {place}",
+            "cold": "cold light behind them", "thing_word": small}
+    text = PAINTED_TEMPLATE if w2 else PAINTED_TEMPLATE.replace("{W1} / {W2}", "{W1}")
+    for k, v in vals.items(): text = text.replace("{" + k + "}", " ".join(str(v).split()))
+    if fault: text += f"\nFix this fault in the picture you make now: {' '.join(_ascii(fault).split())}."
+    return text[:2400]
+
+
+def painted_measure(path, aspect="16:9"):
+    """([faults], facts) of a painted cover measured by code: the yellow note's share of the height and the height of its letters' smallest line, scaled to the picture as a phone shows it (the drawn cover's measure, run again)."""
+    import numpy as np
+    from PIL import Image
+    small_w, small_h = PAINTED_SMALL.get(aspect, SMALL_SIZE)
+    im = Image.open(path).convert("RGB"); W, H = im.size; a = np.asarray(im).astype(int); F = []
+    facts = {"letters_px": 0.0, "note_share": 0.0}
+    want = 16 / 9 if aspect == "16:9" else 9 / 16
+    if abs(W / H - want) > 0.03 * max(W / H, want): F.append(("shape", f"the painted cover is {W} x {H}, not {aspect}"))
+    yellow = (a[..., 0] > 200) & (a[..., 1] > 170) & (a[..., 2] < 140) & ((a[..., 0] - a[..., 2]) > 100) & ((a[..., 1] - a[..., 2]) > 70)
+    if int(yellow.sum()) < max(50, W * H // 200): return F + [("note", "there is no yellow note on the painted cover"), ("letters", "no letters stand on a yellow note")], facts
+    ys, xs = np.where(yellow); y0, y1, x0, x1 = int(ys.min()), int(ys.max()), int(xs.min()), int(xs.max())
+    share = (y1 - y0 + 1) / H; facts["note_share"] = round(float(share), 3)
+    if share < 1 / 3 - 0.01: F.append(("note", f"the note is {share:.0%} of the height, not at least a third".replace("%", " per cent")))
+    ix0, ix1 = int(x0 + 0.04 * (x1 - x0)), int(x1 - 0.04 * (x1 - x0)); iy0, iy1 = int(y0 + 0.04 * (y1 - y0)), int(y1 - 0.04 * (y1 - y0))
+    if ix1 <= ix0 or iy1 <= iy0: return F + [("letters", "no letters stand on the note")], facts
+    dark = a[iy0:iy1, ix0:ix1].max(axis=2) < 90
+    rows = dark.any(axis=1); gap = max(2, int(H * 0.01)); heights, start = [], None
+    joined = list(rows) + [False] * (gap + 1)
+    for n, v in enumerate(joined):
+        if v and start is None: start = n
+        if not v and start is not None and not any(joined[n:n + gap + 1]):
+            if dark[start:n].sum() >= 20: heights.append(n - start)
+            start = None
+    if heights: facts["letters_px"] = round(min(heights) * small_h / H, 1)
+    if facts["letters_px"] < LETTERS_PX - 0.05: F.append(("letters", f"the letters are {facts['letters_px']:.1f} pixels high at {small_w} x {small_h}, not {LETTERS_PX}"))
+    return F, facts
+
+
+def painted_look(drawn, painted, o, ep, aspect="16:9"):
+    """The one look at a painted cover beside its drawing, by the road the film check uses (models.ask_vision, its cost under the film id): a dict, or None when nobody answered."""
+    import base64, io
+    from PIL import Image
+    from whatifs import models as M
+    sw, sh = PAINTED_SMALL.get(aspect, SMALL_SIZE)
+    def painted_pic(path):
+        im = Image.open(path).convert("RGB").resize((sw, sh)).resize((3 * sw, 3 * sh), Image.LANCZOS)
+        buf = io.BytesIO(); im.save(buf, "JPEG", quality=90); return ("image/jpeg", base64.b64encode(buf.getvalue()).decode())
+    prompt = PAINTED_LOOK_Q
+    for k, v in (("small", f"{sw} x {sh}"), ("words", " ".join(str(o.get("words") or "").split())), ("A", o.get("hero") or "the hero"), ("B", o.get("other") or "the other")):
+        prompt = prompt.replace("{" + k + "}", str(v))
+    try: return M.ask_vision(PAINTED_LOOK_SYSTEM, prompt, [painted_pic(drawn), painted_pic(painted)], episode=ep)
+    except Exception: return None
+
+
+def painted_faults(drawn, painted, o, ep, aspect="16:9", said=None, look=None):
+    """[faults] of a painted cover: measured by code, and the one look beside the drawing (the same people, clothes and sides; exactly the note's words and no other writing; five fingers on every hand; both feelings plain at phone size; no maker's mark)."""
+    F, _facts = painted_measure(painted, aspect)
+    if said is None: said = look(drawn, painted, o, ep) if look else painted_look(drawn, painted, o, ep, aspect)
+    if not isinstance(said, dict): return F + [("look", "nobody looked at the painted cover beside the drawing")]
+    yes = lambda v: v is True or str(v or "").strip().lower().startswith(("yes", "y", "true"))
+    for k, why in (("people", "the two people are not the same people as in the drawing"), ("clothes", "the clothes are not the same as in the drawing"),
+                   ("sides", "the two people are not on their drawn sides"), ("hands", "a hand in the painted cover does not have five fingers"),
+                   ("feelings", "the two feelings are not both plain at phone size"), ("only_words", "there is writing in the painted cover besides the note's words")):
+        if not yes(said.get(k)): F.append((k, why))
+    if yes(said.get("mark")): F.append(("mark", "a maker's mark shows on the painted cover"))
+    want, got = " ".join(_words(o.get("words"))), " ".join(_words(said.get("words")))
+    if want and got != want: F.append(("words", f"the note does not say exactly {o.get('words')}"))
+    return F
+
+
+def paint_cover(drawn, o, script, ep, out, aspect="16:9", budget=None, pays=None, done=None, keep=None):
+    """One painted cover over its drawing: bought through the sellers door (refs = the drawing), looked at once beside it and measured; a no gets one second try with the fault named while the film's budget of tries lasts. pays() is asked before each picture, keep(path) is called on a passing picture before done(). -> (the painted file or None, faults, tries). A seller that is away, a money stop that says no, or a second no: None, and the drawn cover goes."""
+    from whatifs import sellers as SL
+    aspect = aspect if aspect in PAINTED_KINDS else "16:9"; budget = [1] if budget is None else budget
+    faults, tries = [], 0
+    while tries < 2:
+        if tries and budget[0] <= 0: break
+        if tries: budget[0] -= 1
+        prompt = paint_words(o, script, aspect, "; ".join(w for _, w in faults) if tries else "")
+        try:
+            if pays: pays()
+        except Exception as e: return None, [("money", scrub(e)[:140])], tries
+        tries += 1
+        try: SL.buy(PAINTED_KINDS[aspect], prompt, ep, out, refs=[drawn])
+        except Exception as e:
+            if done: done()
+            return None, [("seller", f"the picture maker gave no painted cover ({scrub(e)[:140]})")], tries
+        try: faults = painted_faults(drawn, out, o, ep, aspect)
+        except Exception as e: faults = [("painted", f"the painted cover could not be read ({scrub(e)[:120]})")]
+        if not faults:
+            if keep:
+                try: keep(out)
+                except Exception as e: log(f"comic film {ep}: its painted cover was made but not kept ({scrub(e)[:120]})", "WARN", ep)
+            if done: done()
+            return out, [], tries
+        if done: done()
+    return None, faults, tries
+
+
+def covers(p, script, wd, n=2, run=None, aspect="16:9", pays=None, done=None, keep=None, had=None, lost=None):
+    """[cover1.jpg, cover2.jpg] of a film of our stage, each drawn for itself from the writer's order (put right by code where it breaks a rule) and then, while COVER_PAINTED_ON stands, painted over by the picture maker and kept only if its look and its letters pass. Its row keeps what they are made of."""
     from PIL import Image
     from whatifs import comicwrite as CW
+    aspect = aspect if aspect in PAINTED_KINDS else "16:9"
     with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: clock = json.load(f)["clock"]
     paper = script.get("paper") or {}; lines = script["lines"]
     order, wrong = mend_order(script.get("cover_order"), lines, clock, CW.cast(lines, paper), p["title"], paper.get("carrier") or "")
     first = int(hashlib.sha1(str(p["id"]).encode()).hexdigest(), 16) % len(WALLS); out, feats = [], {}
+    retry_budget = [1]      # one second try in all for a film: two covers painted and one try again at most (board L199)
+    lost_keys = {("a" if str(x) in ("1", "paintedcover1") else "b" if str(x) in ("2", "paintedcover2") else str(x)) for x in (lost or ())}
+    had_keys = {("a" if str(x) in ("1", "paintedcover1") else "b" if str(x) in ("2", "paintedcover2") else str(x)): v for x, v in (had or {}).items()}
     for k, key in enumerate(("a", "b")[:n]):
         path, notes, faults = draw_cover(order[key], WALLS[(first + k) % len(WALLS)], os.path.join(wd, f"stagecover_{key}"), run)
-        f = os.path.join(wd, f"cover{k + 1}.jpg"); Image.open(path).convert("RGB").save(f, quality=93); out.append(f); feats[key] = cover_features(order[key], notes, faults)
+        f = os.path.join(wd, f"cover{k + 1}.jpg"); Image.open(path).convert("RGB").save(f, quality=93); out.append(f)
+        feat = dict(cover_features(order[key], notes, faults), painted=False, painted_faults=[], painted_tries=0)
+        kept = had_keys.get(key)
+        if kept and os.path.isfile(kept):
+            try: Image.open(kept).convert("RGB").save(f, quality=93); feat.update(painted=True, painted_kept=True)
+            except Exception as e: log(f"comic film {p['id']}: its kept painted cover {key} could not be read ({scrub(e)[:120]})", "WARN", p["id"])
+        elif painted_on() and key not in lost_keys:
+            got, pfaults, tries = paint_cover(f, order[key], script, p["id"], os.path.join(wd, f"painted_{key}.jpg"), aspect, retry_budget,
+                                              pays=(lambda kk=key: pays(kk)) if pays else None, done=(lambda kk=key: done(kk)) if done else None,
+                                              keep=(lambda pp, kk=key: keep(kk, pp)) if keep else None)
+            feat.update(painted=bool(got), painted_faults=[c for c, _ in pfaults], painted_tries=tries)
+            if got:
+                try: Image.open(got).convert("RGB").save(f, quality=93)
+                except Exception as e: feat.update(painted=False); log(f"comic film {p['id']}: its painted cover {key} could not be kept as the cover ({scrub(e)[:120]})", "WARN", p["id"])
+            elif pfaults: log(f"comic film {p['id']}: cover {key} stays drawn, painted over it failed: " + "; ".join(w for _, w in pfaults), "WARN", p["id"])
+        feats[key] = feat
         if faults: log(f"comic film {p['id']}: cover {key} is not wholly by the rules: " + "; ".join(w for _, w in faults), "WARN", p["id"])
     note(p["id"], covers=feats, order=order, order_faults=wrong)
     return out

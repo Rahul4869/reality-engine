@@ -541,8 +541,26 @@ def covers(p, script, wd):
     from PIL import Image, ImageDraw, ImageFont
     from whatifs import comicfig as CF, growth as GR, clickrules as CK
     if staged(script):
-        if CK.on():      # each cover a picture of its own (clickrules); where the stage cannot draw here, the frames of the film as before
-            try: return CK.covers(p, script, wd, COVERS)
+        if CK.on():      # each cover a picture of its own (clickrules), painted over while COVER_PAINTED_ON stands; where the stage cannot draw here, the frames of the film as before
+            try:
+                import inspect
+                def _before(key):
+                    _pays(p, f"the painted cover {key}", picture_inr(), "check"); _sent(p, "paintedcover" + ("1" if key == "a" else "2"))
+                def _after(key): _back_in(p)
+                def _keep_painted(key, path): SF._store(p, "paintedcover" + ("1" if key == "a" else "2"), wd, [os.path.basename(path)], {"key": key})
+                try: rows = SF._rows(p)
+                except Exception: rows = {}
+                kept, lost = {}, list(p.get("painted_lost") or [])
+                for nn, kk in ((1, "a"), (2, "b")):
+                    path = os.path.join(wd, f"painted_{kk}.jpg")
+                    if f"paintedcover{nn}" in rows and os.path.isfile(path): kept[nn] = path
+                out = str(p.get("out") or "")
+                if out.startswith("paintedcover"):
+                    if out[len("paintedcover"):] not in [str(x) for x in lost] and out not in rows: lost.append(out[len("paintedcover"):])
+                    _back_in(p)
+                params = inspect.signature(CK.covers).parameters; wide = any(q.kind == inspect.Parameter.VAR_KEYWORD for q in params.values())
+                kw = {k: v for k, v in (("pays", _before), ("done", _after), ("keep", _keep_painted), ("had", kept), ("lost", lost)) if wide or k in params}
+                return CK.covers(p, script, wd, COVERS, **kw)
             except Exception as x: log(f"comic film {p.get('id')}: its covers were not drawn for themselves, frames of the film serve: {scrub(x)[:200]}", "WARN", p.get("id"))
         return stage_covers(p, script, wd)
     pics = [x for x in script.get("pictures") or [] if not x["key"].startswith("pic:") and os.path.exists(os.path.join(wd, x["file"]))] or [x for x in script.get("pictures") or [] if os.path.exists(os.path.join(wd, x["file"]))]
@@ -768,7 +786,8 @@ def make(p, wd, now, have=None):
         with open(at(n), "w", encoding="utf-8", newline="\n") as f: json.dump(v, f)
     out = p.get("out")                                                    # A KILLED JOB PAYS NOTHING TWICE: what went out with it and was not kept
     if out and (out in have or (out == "door" and DOOR.verdict(p["id"])[0] != "void") or (out.startswith("write:") and ("script" in have or _book_n(at("write")) > int(out[6:])))): out = None; _back_in(p)      # it was kept before the job died
-    if out and out.startswith("pic-"): p.setdefault("lost", []).append(out[4:]); _back_in(p); log(f"comic film {p['id']}: the picture {out[4:]} was paid by a job that was killed: it is not bought again, its place is drawn flat", "WARN", p["id"])
+    if out and out.startswith("paintedcover"): p.setdefault("painted_lost", []).append(out[len("paintedcover"):]); _back_in(p); log(f"comic film {p['id']}: the painted cover {out[len('paintedcover'):]} was paid by a job that was killed: it is not bought again, its drawn cover goes", "WARN", p["id"])
+    elif out and out.startswith("pic-"): p.setdefault("lost", []).append(out[4:]); _back_in(p); log(f"comic film {p['id']}: the picture {out[4:]} was paid by a job that was killed: it is not bought again, its place is drawn flat", "WARN", p["id"])
     elif out: raise Held(f"a paid call ({out}) went out with a job that was killed and was not kept: it is not paid twice")
     if "script" not in have:                                              # 1. the script
         p["step"] = "script"; SF._clock(MINUTES["script"]); _pays(p, "the script", 0.0, "")
