@@ -883,6 +883,10 @@ def _same_day(sid, now):
         if S("STORY_FILMS_AHEAD", int) > 0 and not SH2.tells(row):      # with a stock the films wait here and not at the maker: evenly over the month; the next film of a hit does not
             h = max(h, SH2.even_out(now, [t for i, t in all_ if i not in hits]))
         from whatifs.notify import IST
+        from whatifs import scenecut as SC
+        if lid := SC.scene_of(row):      # two scenes of one long film never go out on the same day
+            same = {str(r.get("id")) for r in SH2._rows() if SC.scene_of(r) == lid}
+            if any(i in same and t.astimezone(IST).date() == now.astimezone(IST).date() for i, t in all_): return True
         if sum(1 for _i, t in all_ if t.astimezone(IST).date() == now.astimezone(IST).date()) >= DAY_FILMS: return True      # the film of the day and a follow-up: never a third in one India day
         return any(abs((now - t).total_seconds()) < h * 3600 for i, t in all_ if (i in hits) == SH2.tells(row))
     except Exception as e: log(f"release: {sid}: when our other Shorts went public was not read ({scrub(e)[:120]}): it is not held up", "WARN", sid); return False
@@ -1266,10 +1270,10 @@ def put_up(sid, vid, at):
 def _twin(row):
     """24 Dec 2026: the id of another Short on record that is this very film (the words a viewer hears, or the file of a film without words) and lies on a platform; "" = none. A row copied by hand under another id went to
     Instagram and Facebook a second time: YouTube's ledger alone knew it."""
-    from whatifs import publish as PUB, shorts2 as SH
+    from whatifs import publish as PUB, scenecut as SC, shorts2 as SH
     from whatifs.org import audience as AUD
-    said = lambda r: PUB.spoken_sha(AUD.spoken(r.get("script"))) or str(r.get("sha") or ""); mine = said(row)
-    return next((str(r["id"]) for r in SH._rows() if mine and r["id"] != row["id"] and SH._made(r) and said(r) == mine and SH.on_youtube(r)), "")
+    said = lambda r: PUB.spoken_sha(AUD.spoken(r.get("script"))) or str(r.get("sha") or ""); mine = said(row); cut = SC.mark(row)      # cut: a scene Short's long film and scene; the same scene is the same film, cut anew or not
+    return next((str(r["id"]) for r in SH._rows() if r["id"] != row["id"] and SH._made(r) and (mine and said(r) == mine or cut[0] and SC.mark(r) == cut) and SH.on_youtube(r)), "")
 
 def rule(sid, word=False):
     """LIST D (D1, D2; K13): THE RELEASE RULE, read fresh AT THE MOMENT a Short is sent, by every path that sends one (his Good or Approve, his silence,
