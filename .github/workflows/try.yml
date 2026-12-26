@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "printf '%s\\n' tests/test_j91_a.py tests/test_j91_c.py tests/test_job65_answers.py tests/test_job65_real.py tests/test_job65_taught.py tests/test_job65_hitstudio.py tests/test_b_years_24dec.py tests/test_exam_asks_him_23dec.py tests/test_stagewrite.py tests/test_stagejob.py tests/test_job89.py tests/test_job90.py tests/test_comicfilm.py tests/test_v91_matrix.py tests/test_af_L3.py tests/test_af_L4.py tests/test_alone_25dec.py tests/test_asks_22dec.py tests/test_audit_15dec.py tests/test_b_years2_24dec.py tests/test_batch2_join_22dec.py tests/test_battle_a_22dec.py tests/test_beat_22dec.py tests/test_checker_24dec.py tests/test_clipend_24dec.py tests/test_codex1_24dec.py tests/test_comiccheck.py tests/test_comicidea.py tests/test_comicstage.py tests/test_comicwrite.py tests/test_covers_24dec.py tests/test_cuts_22dec.py tests/test_director_24dec.py tests/test_duet20_f1_clip_sound_paid.py tests/test_duet_outage_fal.py tests/test_duet_resil_fal_taken.py tests/test_filmlaws_26dec.py tests/test_first_pictures.py tests/test_follow1_cold.py tests/test_format_c.py tests/test_hunt_money_24dec.py tests/test_hunt_watch_25dec.py tests/test_job40_linkpack.py tests/test_job62_badrule.py tests/test_job62_deed.py tests/test_job62_hitshape.py tests/test_job62_leavelook.py tests/test_job67_books.py tests/test_job_imports.py tests/test_joined_24dec.py tests/test_kept_25dec.py tests/test_layers_there_24dec.py tests/test_lessons_24dec.py tests/test_long_l5.py tests/test_longage_30dec.py tests/test_longfirst_25dec.py tests/test_longlearn_26dec.py tests/test_longposted_26dec.py tests/test_loss_sticks_26dec.py tests/test_m0_kinds.py tests/test_m0_samples.py tests/test_m28_stale_lines.py tests/test_maker_gone.py tests/test_mendonce_24dec.py tests/test_money_screen.py tests/test_motion_25dec.py tests/test_newmodel_24dec.py tests/test_noultra_25dec.py tests/test_onepr_g.py tests/test_orders_out_24dec.py tests/test_patch1_money.py tests/test_patch2_publish.py tests/test_paused_learn_22dec.py tests/test_piece_25dec.py tests/test_points_24dec.py tests/test_pr68_mends_24dec.py tests/test_price_days_24dec.py tests/test_public_log_22dec.py tests/test_q5_25dec.py tests/test_rehearse_22dec.py tests/test_rejudge.py tests/test_remix_24dec.py tests/test_rft1_22dec.py tests/test_row20_24dec.py tests/test_row34_24dec.py tests/test_rules_24dec.py tests/test_s1d_clips.py tests/test_s1d_look.py tests/test_s1d_money.py tests/test_s1d_picks.py tests/test_s1d_plan.py tests/test_s1d_sellers.py tests/test_s1d_voice.py tests/test_s1d_whole.py tests/test_set_film.py tests/test_setjoin_25dec.py tests/test_sheetkeep_26dec.py tests/test_sound_anew_24dec.py tests/test_stage1_outages.py tests/test_stage1b.py tests/test_stagecheck.py tests/test_stagecloud.py tests/test_stagefilm.py tests/test_stagemends.py tests/test_stagesound.py tests/test_standin_writer_25dec.py tests/test_standins_24dec.py tests/test_steady2_24dec.py tests/test_steady_24dec.py tests/test_story_pics.py tests/test_story_write.py tests/test_third_t9.py tests/test_tools_clip_sound.py tests/test_tv_bad_day.py tests/test_twice_roads_24dec.py tests/test_unread_cost_26dec.py tests/test_v101.py tests/test_v101_steward.py tests/test_v102.py tests/test_v10_growth.py tests/test_v12_b10.py tests/test_v12_floor.py tests/test_v12_floor_report.py tests/test_v12_inside.py tests/test_v12_money.py tests/test_v12_motion.py tests/test_v12_repairb_4.py tests/test_v12_v4c_2.py tests/test_v12_v5_6.py tests/test_v83.py tests/test_v89.py tests/test_v891.py tests/test_v91_hero.py tests/test_voice_act_23dec.py tests/test_watch_25dec.py tests/test_weather_24dec.py | timeout 4500 xargs -P 4 -I{} sh -c 'timeout 420 python -m pytest -q -p no:cacheprovider {} > out/$(basename {} .py).log 2>&1; r=$?; echo \"DONE $r {}\"; [ $r = 0 ] || tail -n 12 out/$(basename {} .py).log'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
