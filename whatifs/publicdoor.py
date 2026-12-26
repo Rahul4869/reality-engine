@@ -630,7 +630,7 @@ def waiting(now=None):
     st = store(); out = []
     for r in st.rows("Specials"):
         sid, s = str(r.get("id") or ""), str(r.get("status") or "")
-        if r.get("kind") not in ("short", SETFILM) or not sid or sid.startswith(SAMPLE) or his_refusal(sid, s): continue
+        if r.get("kind") not in ("short", SETFILM) or r.get("format") == "alone" or not sid or sid.startswith(SAMPLE) or his_refusal(sid, s): continue      # alone: the long film without Shorts that the desk itself looks at (setfilm._alone_may)
         if (s == NO_VERDICT or s == "AWAITING_APPROVAL" or _trial(r) or s == SH.HAND_WAITS) and verdict(sid)[0] == "void": out.append((sid, r["kind"], None))
     for e in st.rows("Episodes"):
         ep, s = str(e.get("episode_id") or ""), str(e.get("status") or "")
