@@ -22,6 +22,8 @@ Before any shot, write in one sentence how movement tells THIS story, a language
 - Nothing may be read as one more arm, leg or foot: a hidden limb is shown together with its sleeve or trouser leg (a foot comes out of the bin WITH its trouser).
 - After a big deed one small, human thing (tugs his cardigan, looks whether anybody saw). It is his habit; at the end the habit is broken or given up, and that says what he learned.
 - A deed has its answer at once: somebody or something reacts within half a second.
+- THE EDGE OF THE POWER IS SEEN ONCE, IN A PICTURE: the place where it stops being free, and what it does to him there (the tenth second is over, and the truck still rolls). Never only said.
+- BEFORE THE PUNCH A SHORT HOLD, a quarter to half a second: all is still, only the ONE wrong thing moves (one toe, one shoe, one shadow); then it hits. THE FACE JOINS THE BODY: it answers every pull, jolt and landing with eyes, brows and mouth, never a calm face on a body in trouble.
 
 - Every cause has its size: a small lie lifts a hand's breadth, the biggest one through the roof. The viewer learns the scale and waits for the largest.
 - Somebody does a small kind deed all through the film and nobody notices (a slipper that pushes the chair back). At the end it was the proof. That is what a second viewing is for.

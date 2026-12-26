@@ -120,8 +120,8 @@ def test_a_new_price_on_fals_list_is_in_the_estimate_the_booking_the_count_and_h
     assert (sp["short_inr"] > sp0["short_inr"] + 50 and sp["more"] < sp0["more"]) if x > 1 else sp["short_inr"] == sp0["short_inr"]
 
 @pytest.mark.parametrize("kind", ["pic_google", "clip_omni_720_3s"])
-def test_a_price_of_googles_makers_is_followed_by_nothing(fal, kind):
-    """Only fal's list is read each day. A picture is Google's and its price is typed (samplekinds.KINDS, looks.MEASURED_USD): a change there needs a line of code or a dated row; none is announced in our notes."""
+def test_a_price_of_googles_makers_is_not_on_fals_list(fal, kind):
+    """fal's list says nothing of them: a picture of Google's follows Google's own page, read once a week (googleprices; tests/test_watch_25dec.py)."""
     from whatifs import samplekinds as SK, sellers as SL
     fal("2027-01-13T12:00:00Z")
     with at("2027-01-13T12:00:00Z"): assert SL._today(kind) == 1.0 and SL.usd(kind) == SK.KINDS[kind]["bound"]

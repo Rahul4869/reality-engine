@@ -1,10 +1,8 @@
 """Launch checks: the zero-cost upload check, the private-lock detector and the uploads-open rule. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import os, subprocess, tempfile
-from whatifs.core import S, log, set_setting, iso, now_utc, parse_iso, FAKE
+import hashlib, os, subprocess, tempfile, time
+from whatifs.core import S, env, log, scrub, set_setting, iso, now_utc, parse_iso, FAKE
 from whatifs import notify as NT
-
-_FAKE_RESULT = ["unlisted"]          # tests set this to "private" to simulate a locked project
 
 
 def lock_state():
@@ -38,35 +36,40 @@ def _test_clip(out_dir):
     return path
 
 
+HD_WAIT_S = 1200          # so long the check by hand waits for YouTube's sharp copy of its clip
+
+def _ours(PUB):
+    """Does the key this job holds open our own channel: a key of its own, the channel Setup marked, or the one whose id is written down? None = YouTube did not say."""
+    got = PUB.channel_print(); mine = str(S("YT_CHANNEL_OURS") or "").strip()
+    return None if not got else bool(env("G_REFRESH_YT")) or got in (str(S("YT_CHANNEL_MARK") or "").strip(), hashlib.sha256(mine.encode()).hexdigest()[:16] if mine else "")
+
+def _open_uploads():
+    """A lock that was found stays: a private clip and a free read do not prove it gone."""
+    if lock_state() != "on": set_setting("UPLOAD_LOCK", "off"); set_setting("API_AUDIT_STATUS", "approved"); _status("youtube_api_audit", True, "not needed: YouTube lifted the private lock on 2 Nov 2026")
+
+def _could_not(why):
+    set_setting("UPLOAD_CHECK_AT", iso()); _status("upload_check", False, f"could not run yet: {why[:160]} (it retries in 6 h; nothing is spent)")
+    log(f"upload check could not run: {why}", "WARN"); return "upload check could not run"
+
 def upload_check(force=False):
-    """The ₹0 upload check (L1). Idempotent: once it has passed it does nothing unless force=True. Never raises."""
+    """The free upload check. By itself, before the first paid call of a Sheet that never ran it: one read, does our key open a channel; NO clip is sent. By hand (force: the workflow "Upload check"): one dark clip goes up PRIVATE with its AI answer,
+    its hash and its row on tab HD_Wait, is read back and STAYS; nothing is deleted, and our own channel never gets it. Whether a film can be public is said by the HD gate at the first one (lock_detected). Never raises."""
     if not force and lock_state() == "off": return "upload check already passed (UPLOAD_LOCK = off)"
-    from whatifs import publish as PUB
-    got, vid = "", ""
+    from whatifs import hdgate as HG, publish as PUB, release as REL
     try:
-        if FAKE: got = _FAKE_RESULT[0]; vid = "FAKE_upload_check"
-        else:
-            with tempfile.TemporaryDirectory() as td:
-                clip = _test_clip(td)
-                vid = PUB.yt_upload(clip, "Reality Engine - upload check", "Automatic upload check. This test video is deleted within a minute.",
-                                    ["test"], privacy="unlisted", ai_label=True, verify=False, hd_gate=False, ledger=False)      # v12 B-OWNER (R17 (3 a)): the gate turns only a wanted privacy of public; this is its second wall
-            got = str((PUB.yt_status_full(vid) or {}).get("privacyStatus") or "")
-    except Exception as e:
-        set_setting("UPLOAD_CHECK_AT", iso())
-        _status("upload_check", False, f"could not run yet: {str(e)[:160]} (it retries in 6 h; nothing is spent)")
-        log(f"upload check could not run: {e}", "WARN"); return "upload check could not run"
-    finally:
-        if vid and not FAKE:
-            try: PUB.yt_delete(vid)
-            except Exception as e: log(f"upload check: test video {vid} not deleted ({e}); delete it in Studio", "WARN")
-    set_setting("UPLOAD_CHECK_AT", iso())
-    if got == "unlisted":
-        set_setting("UPLOAD_LOCK", "off"); set_setting("API_AUDIT_STATUS", "approved")
-        _status("upload_check", True, "passed - uploads can go public (YouTube lifted the private lock on 2 Nov 2026)")
-        _status("youtube_api_audit", True, "not needed: the upload check passed")
-        log("upload check passed: UPLOAD_LOCK = off"); return "passed"
-    lock_detected(vid or "upload_check", [f"test upload came back '{got or 'unknown'}' instead of 'unlisted'"])
-    return "locked"
+        ours = _ours(PUB)
+        if ours is None: return _could_not("YouTube did not say which channel our key opens")
+        if not force:
+            set_setting("UPLOAD_CHECK_AT", iso()); _open_uploads(); _status("upload_check", True, "passed: our key opens a channel; no clip was sent (by hand: the workflow Upload check)"); log("upload check passed: UPLOAD_LOCK = off"); return "passed"
+        if ours: return "not sent: this key opens our own channel, and the dark clip never goes there"
+        with tempfile.TemporaryDirectory() as td: vid = PUB.yt_upload(_test_clip(td), f"Upload check {iso()[:10]}", "A dark test clip of twenty seconds. It stays private.", ["test"], privacy="private", ai_label=True, verify=False, guard=False)
+        end = time.time() + HD_WAIT_S; t0 = now_utc(); got = PUB.yt_read(vid)
+        while not HG.ready(got) and time.time() < end and not FAKE: time.sleep(REL.POLL_S); got = PUB.yt_read(vid) or got
+        HG.keep(vid, got, t0)
+    except Exception as e: return _could_not(scrub(e))
+    set_setting("UPLOAD_CHECK_AT", iso()); _open_uploads()
+    said = f"the clip is up, {got.get('privacy') or 'its privacy was not read'}, and stays; AI answer: { {True: 'yes', False: 'no'}.get(got.get('ai'), 'YouTube does not show it')}; HD: {'yes' if HG.ready(got) else 'no'}"
+    _status("upload_check", got.get("privacy") == "private" and got.get("ai") is not False, said); log("upload check: " + said); return said
 
 
 def due_check():

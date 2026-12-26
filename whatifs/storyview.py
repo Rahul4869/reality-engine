@@ -108,4 +108,5 @@ def anew(st, sg, ep):
         for a in ans["shots"]:
             if n < SHOTS and int(a["shot"]) in can: n += DRAW.put(two, int(a["shot"]), a.get("start"), a.get("end"))
     except Exception as e: log(f"Short {ep}: nobody told its weak pictures anew ({scrub(e)[:120]})", "WARN", ep); return None
-    return two if n else None
+    from whatifs import stagefilm as SF
+    return SF.told_anew(st, two, ep) if n else None

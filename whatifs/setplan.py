@@ -29,7 +29,7 @@ ALIKE = 0.5                     # two openings, heroes or circles that share so 
 TRIES = 2 * ST.FIRST_TRIES      # a Short of the set: its own story so often as any story of ours, then another story in its place as often; then the set does without it
 SCRIPT_S, SCRIPT_TRIES = 200.0, 2      # so many seconds of the long film are written in one call; so many jobs may try to write it
 PLAN_TOK, SCRIPT_TOK = (24000, 12000), (30000, 14000)      # tokens in and out of one planning call and of one script call: an ESTIMATE (the book and the forms by their letters)
-SOFT = ("aim", "story_aim", "slop")      # what is written down; every other fault holds the set
+SOFT = ("aim", "story_aim", "slop", "voice")      # what is written down; every other fault holds the set
 
 
 def on(): return S("SET_ON", bool) and ST.on()
@@ -40,6 +40,10 @@ def _share(a, b): a, b = ST.own(a), ST.own(b); return len(a & b) / max(1, len(a 
 
 # ------------------------------------------------------------------ the form, read
 def read(raw):
+    """_read, and in "cut" what of it was too long to be kept (storyshort.whole)."""
+    p, cut = ST.whole(lambda: _read(raw)); return dict(p, cut=cut) if cut else p
+
+def _read(raw):
     """A set as the pipeline uses it, from a file or from the writer: everything there, every name one of its list, every number a number. Raises storyshort.Unread with the first thing that is wrong; what a set
     should be better at is not asked here (faults). A Short may come with its whole story or with its outline alone, the long film with all its beats or with none."""
     raw = ST._dict(raw, "the set"); title = ST._need(raw.get("title"), "title", 120); q = ST._dict(raw.get("question"), "question"); f = ST._dict(raw.get("film"), "film")
@@ -167,6 +171,7 @@ def faults(p, before=()):
     elif not AIM_S[0] <= sec <= AIM_S[1]: add("aim", f"the long film runs {sec:.0f} s; {AIM_S[0]:.0f} to {AIM_S[1]:.0f} is right")
     if not p.get("alone") and len(p["shorts"]) < S("SET_SHORTS_MIN", int): add("shorts", f"{len(p['shorts'])} Shorts; at least {S('SET_SHORTS_MIN', int)}")
     if not p.get("alone") and not any(s["wave"] == 1 for s in p["shorts"]): add("waves", "no Short is in the first wave: two to four go out first")
+    for x in p.get("cut") or []: add("cut" if p.get("alone") else "aim", f"a text of {x['long']} letters stands in it and only {x['most']} are kept: its end would fall off (tools/paper_rows.py says which)")      # a public log: no word of it
     if len(parts) < S("SET_PARTS_MIN", int): add("parts", f"the long film has {len(parts)} parts; at least {S('SET_PARTS_MIN', int)}")
     text = lambda k: " ".join([parts[k]["name"], parts[k]["what"]] + ([ST.shown(fs, i) for i, b in enumerate(fs["beats"], 1) if b["part"] == k + 1] if fs else []))
     for k, x in enumerate(parts[1:], 1):
@@ -196,7 +201,11 @@ def faults(p, before=()):
         new = sum(min(x["fresh"], x["seconds"]) for x in parts) / max(1.0, sec)
         if new < S("SET_NEW_MIN", float): add("new", f"{new:.0%} of the long film is new; at least {S('SET_NEW_MIN', float):.0%}, {S('SET_NEW_MIN', float) + 0.1:.0%} is better")
         return out
-    xs = ST.shots(fs); by = {s["n"]: s for s in p["shorts"]}
+    xs = ST.shots(fs); by = {s["n"]: s for s in p["shorts"]}; heard = {l["who"] for b in fs["beats"] for l in b["lines"]}; kinds = {}
+    for x in fs["figures"]:
+        if x["voice"] and x["id"] in heard: kinds.setdefault(x["voice"], []).append(x["id"])
+    for ids in kinds.values():
+        if len(ids) > 1: add("voice", f"{', '.join(ids)} sound alike: they speak with one kind of voice")
     if p.get("alone"):      # its story hangs on what is heard, so nothing of it is bought while one of its sounds is not there; in a Short such a sound is left out
         from whatifs import storysound as SS
         gone = sorted({h["what"] for b in fs["beats"] for h in b["sound"]["hits"] if h["what"] not in (SS.STOP, SS.GO) and SS._rec(h["what"]) is None})
@@ -404,8 +413,8 @@ def _ask(system, prompt, ep):
 
 def _pays(tok, n, what):
     """The money door before n calls of the writer: (ok, why)."""
-    from whatifs import governor as G, models as MDL
-    w = MDL.prices("sonnet"); inr = n * (tok[0] * float(w["in"]) + tok[1] * float(w["out"])) / 1e6 * S("USD_INR", float); ok, why = G.extras_allowed(inr, kind="extra")
+    from whatifs import governor as G, storyrun as STR
+    w = STR.writer_prices(); inr = n * (tok[0] * float(w["in"]) + tok[1] * float(w["out"])) / 1e6 * S("USD_INR", float); ok, why = G.extras_allowed(inr, kind="extra")
     if not ok: log(f"sets: {what} waits for money: about Rs {inr:.0f} ({why})", "WARN", public=f"sets: {what} waits for money")
     return ok
 
@@ -475,7 +484,7 @@ def write_film(p, ep, now=None):
                 a = ST._dict(_ask(form, ask, ep), "the answer"); r = ST._list(a.get("parts"), "parts", len(g), len(g)); got.update({k: ST._list(ST._dict(x, f"part {k}").get("beats"), f"part {k}: beats", 1, 16) for k, x in zip(g, r)})
                 if isinstance(a.get("thumb"), dict) and isinstance(a["thumb"].get("shot"), int) and str(a["thumb"].get("words") or "").strip(): p["film"]["thumb"] = {"shot": a["thumb"]["shot"], "words": " ".join(str(a["thumb"]["words"]).split()[:3])}
             except (ST.Unread, ValueError) as e: log(f"set {p['id']}: parts {g[0]} to {g[-1]} could not be read: {scrub(str(e))[:160]}", "WARN", ep)
-        try: q = dict(p, film=dict(p["film"], script=script(p, [got.get(k) for k in range(1, len(parts) + 1)]))); bad = _named(q, faults(q))
+        try: beats, cut = ST.whole(lambda: script(p, [got.get(k) for k in range(1, len(parts) + 1)])); q = dict(p, film=dict(p["film"], script=beats), cut=cut); bad = _named(q, faults(q))
         except ST.Unread as e: bad = [str(e)]
         if not bad: keep({k: v for k, v in q.items() if k != "over"}, now); p["film"] = q["film"]; return True
     log(f"set {p['id']}: its long film is not written: {'; '.join(bad)[:400]}", "WARN", ep); return False

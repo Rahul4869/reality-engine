@@ -143,7 +143,7 @@ def test_a_short_held_by_the_guard_keeps_its_tries(monkeypatch):
 
 
 # ------------------------------------------------------------------ where the key is known
-WITHOUT = {"google_signin.yml": "makes the keys itself", "sample.yml": "reads the Sheet and Drive, never YouTube"}
+WITHOUT = {"google_signin.yml": "makes the keys itself", "sample.yml": "reads the Sheet and Drive, never YouTube", "upload_check.yml": "sends a dark clip: it never holds the key of our own channel (launch._ours)"}
 
 def test_every_job_with_the_old_key_knows_the_new_one():
     """A job without it would read and write the OLD channel in silence."""

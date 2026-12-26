@@ -357,14 +357,13 @@ def test_a_case_files_upload_whose_hd_row_cannot_be_written_returns_its_id(monke
     assert HG.row("FAKE_CFHD41.mp4") is None and _sent_privacy("FAKE_CFHD41.mp4") == "private" and _told("FAKE_CFHD41.mp4") == ["hd_blocked"]
 
 def test_the_upload_check_is_untouched(gate_on):
-    """R17 (3 a): the upload check asks for unlisted and compares the answer with unlisted - the gate turns only a wanted privacy of public, and
-    `launch.py` passes `hd_gate=False` as a second wall."""
+    """R17 (3 a), 26 Dec 2026: the upload check asks for private, so the gate, which turns only a wanted privacy of public, never touches it; `launch.py` needs no `hd_gate=False` any more."""
     for kw in ({"hd_gate": False}, {}):
         vid = PUB.yt_upload(f"x/check{len(kw)}.mp4", "Reality Engine - upload check", "Automatic upload check.", ["test"], privacy="unlisted", ai_label=True,
                             verify=False, now=NOW, **kw)
         assert _sent_privacy(vid) == "unlisted" and HG.row(vid) is None
     tree = ast.parse(open(os.path.join(ROOT, "whatifs", "launch.py"), encoding="utf-8").read())
-    assert [k.value.value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "yt_upload" for k in n.keywords if k.arg == "hd_gate"] == [False]
+    assert [k.value.value for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "yt_upload" for k in n.keywords if k.arg == "hd_gate"] == []
 
 # ------------------------------------------------------------------ one door: no upload asks for public, no code but the gate makes public
 def _scan(rel, src):
@@ -383,7 +382,7 @@ def _scan(rel, src):
 
 def test_every_public_upload_passes_the_gate():
     """PART 9: no call of `yt_upload` passes privacy="public" (the body's default IS public, so the gate takes every direct upload - `spinoff.py` lost
-    its argument, R17 (3 b)); only `launch.py` passes `hd_gate=False`; outside `hdgate.py` no call of `yt_set_privacy` makes a video public (V4b's
+    its argument, R17 (3 b)); nobody passes `hd_gate=False`; outside `hdgate.py` no call of `yt_set_privacy` makes a video public (V4b's
     early release calls `hdgate.go_public`). Planted: the old line of spinoff.py and a direct privacy call are found."""
     found = []
     for base in ("whatifs", "tools"):
@@ -392,7 +391,7 @@ def test_every_public_upload_passes_the_gate():
                 if f.endswith(".py"):
                     p = os.path.join(dp, f); rel = os.path.relpath(p, ROOT).replace("\\", "/")
                     found += _scan(rel, open(p, encoding="utf-8").read())
-    assert found == [("gate off", "whatifs/launch.py")], found
+    assert found == [], found
     assert _scan("whatifs/spinoff.py", 'PUB.yt_upload(path, title, desc, [], publish_at=None, privacy="public", ai_label=True)') == [("public upload", "whatifs/spinoff.py")]
     assert _scan("whatifs/x.py", 'PUB.yt_set_privacy(vid, "public")') == [("made public", "whatifs/x.py")] and _scan("whatifs/hdgate.py", 'PUB.yt_set_privacy(vid, "public")') == []
 

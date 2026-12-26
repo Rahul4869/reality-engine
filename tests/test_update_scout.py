@@ -19,8 +19,12 @@ class _R:
     def json(self): return self._j
 
 
-def test_the_weekly_scout_sends_every_source_to_its_model_and_searches_the_niches_words(setting, monkeypatch):
-    setting("SMALL_WATCH_ON", "TRUE"); setting("SCOUT_QUERIES", "what if you|what if earth")
+import pytest
+
+@pytest.mark.parametrize("stories", ["FALSE", "TRUE"])
+def test_the_weekly_scout_sends_every_source_to_its_model_and_searches_the_niches_words(setting, monkeypatch, stories):
+    """While every Short is a story the science chart is neither read nor paid for (help desk 4, 25 Dec 2026); the rest of the watch stays."""
+    setting("STORY_ON", stories); setting("SMALL_WATCH_ON", "TRUE"); setting("SCOUT_QUERIES", "what if you|what if earth")
     qs, prompts = [], []
     def get(url, headers=None, params=None, timeout=None):
         params = params or {}
@@ -41,7 +45,8 @@ def test_the_weekly_scout_sends_every_source_to_its_model_and_searches_the_niche
     M.trend_scout()
     assert qs == ["what if you", "what if earth"], qs
     t = prompts[0]
-    for w in ("outlier 7", "small 5", "chart 0", "trend 3", "found 0"): assert w in t, w
+    for w in ("outlier 7", "small 5", "trend 3", "found 0"): assert w in t, w
+    assert ("chart 0" in t) is (stories == "FALSE")
 
 
 def test_the_search_words_ship_as_cells_with_the_niches_own_words():

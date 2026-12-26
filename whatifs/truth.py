@@ -14,21 +14,18 @@ REQUIRED_DOCS = ("SYSTEM.md", "CONCEPT.md", "OWNER_REQUIREMENTS_LEDGER.md", "ENF
 # the cell CHANNEL_NAME. It may only shrink: an entry above the real count fails, and so does a sum above the ceiling.
 PERSONAL = ("Reality on Trial", "RealityOnTrial", "What If One Day")
 PERSONAL_BASELINE = {
-    "CLAUDE.md": 1,
     "docs/CURRENT/CONCEPT.md": 1,
-    "docs/CURRENT/SYSTEM.md": 3,
+    "docs/CURRENT/SYSTEM.md": 1,
     "tests/test_docs_current.py": 1,
     "tests/test_v12_formats.py": 2,
     "tests/test_v12_release.py": 2,
     "tests/test_v9_render.py": 1,
     "tests/test_v9_show.py": 2,
-    "tools/gen_docs.py": 1,
-    "whatifs/__init__.py": 1,
     "whatifs/core.py": 3,
     "whatifs/show.py": 1,
     "whatifs/truth.py": 3,
 }
-PERSONAL_BASELINE_MAX = 22
+PERSONAL_BASELINE_MAX = 17
 # (file, kind) -> (count, reason): a hit of the other scans (e-mail, telephone, path, key shapes) that is named and explained; may only shrink too.
 SCAN_BASELINE = {
     ("tests/test_v12_drawn.py", "phone"): (8, "a count of people (eight thousand million) in a counter graphic of the tests, never a telephone"),
@@ -50,7 +47,7 @@ RETIRED = [
     {"id": "brand_what_ifs", "pattern": r"\bWhat[ -]Ifs\b|\bWhatIfs\b", "flags": 0, "unless": None, "scopes": ("docs", "prompts"),
      "truth": "the brand is Reality Engine; the show's name is the cell CHANNEL_NAME"},
     {"id": "old_month_cap", "pattern": r"(?:₹|\bRs\.?|\bINR)\s?4,?[07]00\b", "flags": 0, "unless": r"top-up|approved|rest of (the month|November)", "scopes": ("docs", "prompts"),
-     "truth": "the cap is Rs 6,370 a month as shipped (the tools join part B, h6: the month's standing need for a new Sheet; was Rs 5,350, his item 395); the ceiling is Rs 20,000 a month for everything, Google AI Ultra's Rs 6,500 inside it from January 2027 (his items 814 and 830, 18 Dec 2026), and until his tap Set Rs 20,000/month the cap cells stand lower; November 2026 only: Rs 5,226"},
+     "truth": "the cap is Rs 6,370 a month as shipped (the tools join part B, h6: the month's standing need for a new Sheet; was Rs 5,350, his item 395); the ceiling is Rs 20,000 a month for everything, Rs 13,500 of it the pipeline's and the rest his (his items 814, 830 and 1414), and until his tap Set Rs 20,000/month the cap cells stand lower; November 2026 only: Rs 5,226"},
     {"id": "kling_v3_path", "pattern": r"kling-video/v3/standard", "flags": I, "unless": None, "scopes": ("docs", "prompts"),
      "truth": "the hero clip model is the cell FAL_HERO_MODEL, picked by value from the table CLIP_MODELS (whatifs/clips.py); that old path was never a model fal lists"},
     {"id": "kling_25_hero", "pattern": r"Kling 2\.5 Turbo|kling-video/v2\.5-turbo", "flags": I, "unless": r"ladder|fallback|candidate|bake-?off", "scopes": ("docs",),
@@ -72,7 +69,7 @@ RETIRED = [
     {"id": "old_version_tag", "pattern": r"\bv(?:7|8|9|10)(?:\.\d+)*[a-z]?\b", "flags": 0, "unless": None, "scopes": ("docs",),
      "truth": "current docs describe what the code does now, without the history of versions 7 to 10"},
     {"id": "old_long_cadence", "pattern": r"\btwice a week\b|\b2 long videos\b|\b8 (?:long )?videos (?:a|per) month", "flags": I, "unless": None, "scopes": ("docs", "prompts"),
-     "truth": "the plan is 4 long videos a month, one a week (STANDARD_MAX_LONG_PER_MONTH, PUBLISH_DAYS); lines for viewers say 'every week'"},
+     "truth": "the plan is 4 long videos a month, one a week (STANDARD_MAX_LONG_PER_MONTH, PUBLISH_DAYS); lines for viewers say 'every week'; while COMIC_ON is TRUE the long films come first, by the month: COMIC_FILMS_MONTH at most, then SHORTS_BESIDE_LONG Shorts at most"},
     {"id": "no_kling_statement", "pattern": r"ffmpeg[- ]only|\bno[- ]Kling\b|without Kling", "flags": I, "unless": None, "scopes": ("docs",),
      "truth": "every long video has animated scenes of the hero clip model (ANIM_SHOTS) plus the ffmpeg/OpenCV render"},
     {"id": "daily_shorts_cadence", "pattern": r"SHORTS_PER_DAY|SHORTS_KLING_EVERY|REPLAN_MAX_SHORTS_PER_DAY|\bShorts ?(?:per|/) ?day\b|\bdaily Shorts\b|\b1\.5 (?:standalone )?Shorts\b", "flags": I, "unless": None, "scopes": ("docs", "prompts"),

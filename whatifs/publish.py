@@ -236,12 +236,15 @@ def uploads():
     if FAKE: return _fake_uploads()
     def ask(what, **q):
         r = requests.get(YT + what, headers=gheaders(), params=q, timeout=30)
+        if what == "search": _yt_seen(r, "search")
         if r.status_code == 404 and none and "playlistNotFound" in r.text: return []
         if r.status_code >= 300: raise RuntimeError(f"YouTube {what} {r.status_code}: the channel's uploads could not be read")
         return r.json().get("items") or []
     none = False; ch = ask("channels", part="contentDetails,statistics", mine="true")[0]; pl = ch["contentDetails"]["relatedPlaylists"]["uploads"]; none = str((ch.get("statistics") or {}).get("videoCount")) == "0"
     got = ask("playlistItems", part="snippet", playlistId=pl, maxResults=50)
     if none and not got:
+        from whatifs import drift as DR
+        if DR.yt_exceeded("search"): raise DR.QuotaHeld(f"YouTube's search quota is used up until {DR.yt_reset()}: the channel's uploads could not be read")
         _yt_count("search", "search")
         return [(i["id"]["videoId"], _html.unescape(str(i["snippet"].get("title") or "")), i["snippet"].get("publishedAt")) for i in ask("search", part="snippet", forMine="true", type="video", order="date", maxResults=50)]
     return [(i["snippet"]["resourceId"]["videoId"], i["snippet"].get("title"), i["snippet"].get("publishedAt")) for i in got]
@@ -402,7 +405,7 @@ def channel_print(old=False):
         return None if v == "mute" else hashlib.sha256(str(v).encode()).hexdigest()[:16]
     try:
         r = requests.get(YT + "channels?part=id&mine=true", headers={"Authorization": "Bearer " + google_access()} if old else gheaders(), timeout=30)
-        _REFUSED[0] = r.status_code == 401
+        if not old: _REFUSED[0] = r.status_code == 401
         if r.status_code != 200: return None
         it = r.json().get("items") or []
     except Exception as e:
@@ -524,20 +527,20 @@ def story_waits():
             "the word channel, pick the new channel, save the key you get by mail as the secret G_REFRESH_YT, then run Setup. The Short goes out by itself after that.", default="the Shorts wait; nothing goes to the old channel", dedupe_key="pipeline_stop|channel_unmarked")
     return "the key of our new channel is missing"
 
-def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True, category=None):
-    """privacy: v9.3.1 explicit privacy (e.g. 'unlisted' for the upload check); default = private when scheduled, else public.
+def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True, category=None, guard=True):
+    """privacy: v9.3.1 explicit privacy (e.g. 'private' for the upload check); default = private when scheduled, else public.
     verify: v9.3.1 (L2) read the upload back (lock detector + AI-label read-back).
     hd_gate: v12 B-OWNER (PART 9) - with HD_GATE_ON, an upload that would go public at once (no publish_at, a wanted privacy of public) goes up PRIVATE
     and gets its row on tab HD_Wait; `hdgate` makes it public when YouTube shows it in HD, or at its cap. now = the job's clock (the row's upload time).
     script_sha / ledger: v12 V4b step 2 (ANTI_MYTH_ON) - a file or spoken script already seen public is refused BEFORE any request (ReUpload); every
-    upload but the upload check's (ledger=False) writes its row on tab Upload_Hashes."""
+    upload writes its row on tab Upload_Hashes (ledger=False: none)."""
     led = bool(ledger) and S("ANTI_MYTH_ON", bool); fsha = _file_sha(path) if led else ""
     if led and not fsha: raise RuntimeError(f"upload refused: {os.path.basename(str(path))} could not be read to take its hash (ANTI_MYTH_ON) - nothing was sent")      # RUL-U1c C3: an empty hash matches nothing - never an unguarded upload
     if led: _published(fsha, script_sha)                     # v12 V4b step 2: the ledger is read first - before the body, the offline stand-in and every request
     gate = bool(hd_gate) and not publish_at and (privacy or "public") == "public" and S("HD_GATE_ON", bool)
     from whatifs import drift as DR
     if DR.yt_exceeded("upload", now): raise DR.QuotaHeld(f"YouTube's upload quota is used up until {DR.yt_reset()} - the upload waits, no request is sent")      # v12 DRIFT S7 step 22: never hammered
-    _right_channel()                                                       # 23 Dec 2026: only to the channel Setup marked
+    if guard: _right_channel()                                             # 23 Dec 2026: only to the channel Setup marked; guard=False: the upload check's dark clip alone, which asked itself that it is NOT ours (launch._ours)
     if said := raw(clean_meta(title, "", ())[0]): raise RuntimeError(f"upload refused: its title holds order text ('{said[:20]}') - nothing was sent")      # row L109
     body = yt_body(title, description, tags, publish_at, made_for_kids, ai_label, "private" if gate else privacy, category)
     quiet = _no_notice(short)
@@ -737,17 +740,6 @@ def yt_set_label(vid, on=True):
         if rr.status_code >= 400: log(f"AI label update failed {rr.status_code}: {rr.text[:200]}", "WARN"); return False
         return True
     except Exception as e: log(f"AI label update failed: {e}", "WARN"); return False
-
-def yt_delete(vid):
-    """v9.3.1: delete a video (used only for the upload-check clip). v12 V4b step 2: a video on the upload ledger is never deleted."""
-    if S("ANTI_MYTH_ON", bool) and vid and any(str(r.get("yt_id")) == str(vid) for r in store().rows(LEDGER)):
-        raise RuntimeError(f"refused: {vid} is on the upload ledger (tab {LEDGER}) - an uploaded video is never deleted by code; only the upload check's own clip is")
-    if FAKE: return True
-    _yt_count("main", "delete")
-    r = requests.delete(YT + f"videos?id={vid}", headers=gheaders(), timeout=30)
-    _yt_seen(r)
-    if r.status_code >= 400: raise RuntimeError(f"delete failed {r.status_code}: {r.text[:200]}")
-    return True
 
 def yt_engaged_views(vid, start_date):
     """v9.3.1 (L5): engaged views of one video since start_date (YouTube Analytics `engagedViews`, added 2025-03; public views count from the first
@@ -986,9 +978,14 @@ def yt_dress(vid, body):
     if FAKE:
         if "dress" in (_fault("youtube", "refuse") or ()): raise RuntimeError(f"YouTube did not take the words of {vid}")
         return _fake_put("youtube", vid, sent=body)
-    parts = "snippet,status" + (",paidProductPlacementDetails" if body.get("paidProductPlacementDetails") else ""); _yt_count("main", "update")
-    r = requests.put(YT + f"videos?part={parts}", headers=gheaders(), json={"id": vid, **body}, timeout=30); _yt_seen(r)
+    def put(): _yt_count("main", "update"); return _yt_seen(requests.put(YT + f"videos?part={yt_parts(body)}", headers=gheaders(), json={"id": vid, **body}, timeout=30))
+    r = put(); label = paid = None
+    for _ in range(2):      # as at the upload: a field YouTube does not take holds no film, it is set right after
+        if r.status_code == 400 and "containsSyntheticMedia" in r.text and "containsSyntheticMedia" in body["status"]: label = body["status"].pop("containsSyntheticMedia"); r = put()
+        elif r.status_code == 400 and "paidProductPlacement" in r.text and "paidProductPlacementDetails" in body: paid = body.pop("paidProductPlacementDetails"); r = put()
     if r.status_code >= 400: raise RuntimeError(f"YouTube did not take the words of {vid} ({r.status_code}: {r.text[:160]})")
+    if label is not None: yt_set_label(vid, label)
+    if paid and not yt_set_paid(vid): _paid_unset(vid)
 
 @_hands_off(None)
 def yt_comment(vid, text):

@@ -4,7 +4,7 @@ import datetime as dt, math, re, time
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, scrub
 
 TAB = "HD_Wait"
-WAITING, PUBLIC, CAP, BLOCKED, LOCKED = "WAITING", "PUBLIC", "CAP", "BLOCKED", "LOCKED"
+WAITING, PUBLIC, CAP, BLOCKED, LOCKED, KEPT = "WAITING", "PUBLIC", "CAP", "BLOCKED", "LOCKED", "KEPT"      # KEPT: the upload check's clip, private for good
 OLD_NOTE = "kept private: it went up more than CARD_OLD_DAYS days ago (a long pause), so it is not made public by itself"      # MEND3 M7: the mark, once
 UNREAD_MAX = 3          # R22 (4): an unread Short is blocked on its THIRD empty read in a row (and PRIVATE_ALERT_HOURS past its cap), never on one
 
@@ -58,6 +58,10 @@ def _set(vid, **kw): store().update(TAB, "vid", vid, kw)
 
 def _mins(since, now): return max(0, int((now - since).total_seconds() // 60)) if since else 0
 
+def keep(vid, got, up, now=None):
+    """The upload check's clip: its row says how long YouTube took to its sharp copy and that no tick ever makes it public."""
+    store().append(TAB, [{"vid": vid, "kind": "check", "uploaded": iso(up), "cap_min": "", "ai": "TRUE", "state": KEPT, "public_at": "", "hd": "yes" if ready(got) else "no", "minutes": _mins(up, now or now_utc()), "note": "upload check: it stays private"}])
+
 def short_step(uploaded, got, now, cap=None):
     """Pure: ("public", m) when YouTube shows it ready; ("cap", m) when m minutes since the upload reach the cap (HD_SHORT_CAP_MIN); else ("wait", m)."""
     m = _mins(uploaded, now)
@@ -109,7 +113,7 @@ def go_public(vid, now=None, why="public"):
     fid, fkind = DOOR.film_of(vid)                                                  # T11 of job 26 (R4): THE door asks the film judge's door first
     ok, held = DOOR.may_go_public(fid, "R4", None, "long" if fkind == "long" else "short", now, vid=vid) if fid else (False, "no film holds this video")
     if not ok: return False, "held: " + held                                       # (job 26: its own name - `why` is the caller's reason, "cap" makes the state CAP)
-    if r and r.get("state") in (BLOCKED, LOCKED): return False, "blocked: " + str(r.get("note") or r.get("state"))      # a failed check still holds - at THE door, whoever calls it
+    if r and r.get("state") in (BLOCKED, LOCKED, KEPT): return False, "blocked: " + str(r.get("note") or r.get("state"))      # a failed check still holds - at THE door, whoever calls it
     got = PUB.yt_read(vid)
     if not got:                                                                     # R18 (5): a read that failed is not a pass
         _unread(vid, now); return False, "not read"

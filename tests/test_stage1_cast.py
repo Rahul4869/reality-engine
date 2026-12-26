@@ -23,14 +23,16 @@ def tale(*ids, act="he turns his head", start="stands in the park"):
 
 
 def test_every_kept_person_has_a_whole_sheet_and_words_that_fit_a_storys_field():
-    c = {x["id"]: x for x in ST.cast()}; here = os.path.join(ST.DATA, "cast"); assert list(c) == SEVEN and len({x["file"] for x in c.values()}) == 7
+    c = {x["id"]: x for x in ST.cast()}; here = os.path.join(ST.DATA, "cast"); assert list(c) == SEVEN and len({x["file"] for x in c.values()}) == 7 and [i for i in SEVEN if not c[i]["file"]] == ["GRUBB"]      # the boss has a new look since 25 Dec 2026 and no sheet yet (tests/test_newboss_25dec.py)
     for x in c.values():
+        assert x["words"].isascii() and len(x["words"]) <= 700
+        if not x["file"]: assert not x["sha256"]; continue
         b = open(os.path.join(here, x["file"]), "rb").read(); assert hashlib.sha256(b).hexdigest() == x["sha256"] and Image.open(os.path.join(here, x["file"])).size == (1152, 2048), x["id"]
         assert x["words"].isascii() and len(x["words"]) <= 700 and x["voice"] in (*ST.VOICES, "") and ST.read(dict(raw(), figures=[*(f for f in raw()["figures"] if f["id"] != x["id"]), {k: x[k] for k in ("id", "who", "voice", "words")}]))["figures"][-1]["words"] == x["words"], x["id"]
     assert [i for i in SEVEN if c[i].get("animal")] == ["BISCUIT"] and c["MAYA"]["voice"] == "SHE" and c["YOU"]["voice"] == "HE" and c["LILY"]["voice"] == "SHE" and not c["BISCUIT"]["voice"]      # Lily shouts one line in two films: the young woman's voice, from far away, until a girl's own is in storysound.CAST
 
 def test_a_story_with_them_buys_and_draws_no_sheet(road, tmp_path):
-    st = tale("LILY", "MAYA"); by, _go = road(st); sh = SP.sheets(st, "SHST", str(tmp_path), by); assert by[0].asked == by[1].asked == [] and set(sh) == set(SEVEN) and all(os.path.join("data", "story", "cast") in p for p in sh.values())
+    st = tale("LILY", "MAYA"); by, _go = road(st); sh = SP.sheets(st, "SHST", str(tmp_path), by); assert by[0].asked == by[1].asked == [] and set(sh) == set(SEVEN) - {"GRUBB"} and all(os.path.join("data", "story", "cast") in p for p in sh.values())      # the boss is not in this story: nobody draws him
 
 def test_no_word_of_a_hand_goes_out_for_the_dog_in_any_of_the_five_places(eye, tmp_path, road):
     st = tale("BISCUIT"); p = _pic(tmp_path / "a.png"); eye.says("You look for faults", bad("leg", "a fifth leg", draw="four legs"), bad("arm"), bad("hand")); sheet = SP.sheet_words(next(f for f in st["figures"] if f["id"] == "BISCUIT"))

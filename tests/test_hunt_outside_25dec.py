@@ -174,9 +174,11 @@ def test_voice_cue():
 def test_mood():
     st = story("fly-unseen")
     clock = Sound.plain_clock(st)
-    t = next(c["start"] for c in clock if c["beat"] == 3)
+    k = next(i for i, b in enumerate(st["beats"], 1) if b.get("mood"))      # the beat with a mood of its own, wherever the paper has it
+    t = next(c["start"] for c in clock if c["beat"] == k)
     score = Sound.score(st, clock, clock[-1]["end"])
     actual = next(m for a,b,m,how in score["music"] if a <= t < b)
-    shot = 1 + sum(len(b["shots"]) for b in st["beats"][:2])
-    want, light = st["beats"][2]["mood"], P._mood(st, shot)
+    shot = 1 + sum(len(b["shots"]) for b in st["beats"][:k - 1])
+    want, light = st["beats"][k - 1]["mood"], P._mood(st, shot)
+    assert want != st["mood"]["main"]
     assert actual == light == want, f"paper={want}, score={actual}, light={light}"

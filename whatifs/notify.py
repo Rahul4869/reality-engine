@@ -2,7 +2,7 @@
 from __future__ import annotations
 import datetime as dt, itertools, json, re
 from zoneinfo import ZoneInfo
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, env, set_setting, scrub, _plain, FAKE
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, env, set_setting, scrub, _plain, FAKE, count_in
 
 IST = ZoneInfo("Asia/Kolkata")
 TIERS = ("now", "week", "fyi")
@@ -12,7 +12,7 @@ DEFAULTS = {}          # kind -> callable(row) run when the row expires unanswer
 
 def _ensure_handlers():
     """Every feature's answer/default handlers are known before an answer or a default runs (any entry point: email, dashboard, WhatsApp, tick)."""
-    for mod, fn in (("whatifs.builds", "ensure_registered"), ("whatifs.org.appetite", "register"), ("whatifs.visual_lab", "register"), ("whatifs.wa", "register"), ("whatifs.caretaker", "register"), ("whatifs.bakeoff", "register"), ("whatifs.steward", "register"), ("whatifs.drift", "register"), ("whatifs.contract", "register"), ("whatifs.specials", "register"), ("whatifs.sheets", "register"), ("whatifs.breakout", "register"), ("whatifs.ladder", "register"), ("whatifs.replan", "register"), ("whatifs.org.memos", "register"), ("whatifs.org.execute", "register"), ("whatifs.org.floor", "register"), ("whatifs.org.look", "register"), ("whatifs.org.verdicts", "register"), ("whatifs.maker", "register"), ("whatifs.factafter", "register"), ("whatifs.org.strategy", "register"), ("whatifs.org.risk", "register"), ("whatifs.org.desk", "register"), ("whatifs.org.duties", "register"), ("whatifs.machine_time", "register"), ("whatifs.org.finance", "register"), ("whatifs.packaging", "register"), ("whatifs.voice_trial", "register"), ("whatifs.community", "register"), ("whatifs.push", "register"), ("whatifs.smallproof", "register"), ("whatifs.storycold", "register"), ("whatifs.turns", "register"), ("whatifs.allin", "register")):
+    for mod, fn in (("whatifs.builds", "ensure_registered"), ("whatifs.org.appetite", "register"), ("whatifs.visual_lab", "register"), ("whatifs.wa", "register"), ("whatifs.caretaker", "register"), ("whatifs.bakeoff", "register"), ("whatifs.steward", "register"), ("whatifs.googleprices", "register"), ("whatifs.drift", "register"), ("whatifs.contract", "register"), ("whatifs.specials", "register"), ("whatifs.sheets", "register"), ("whatifs.breakout", "register"), ("whatifs.ladder", "register"), ("whatifs.replan", "register"), ("whatifs.org.memos", "register"), ("whatifs.org.execute", "register"), ("whatifs.org.floor", "register"), ("whatifs.org.look", "register"), ("whatifs.org.verdicts", "register"), ("whatifs.maker", "register"), ("whatifs.factafter", "register"), ("whatifs.org.strategy", "register"), ("whatifs.org.risk", "register"), ("whatifs.org.desk", "register"), ("whatifs.org.duties", "register"), ("whatifs.machine_time", "register"), ("whatifs.org.finance", "register"), ("whatifs.packaging", "register"), ("whatifs.voice_trial", "register"), ("whatifs.community", "register"), ("whatifs.push", "register"), ("whatifs.smallproof", "register"), ("whatifs.storycold", "register"), ("whatifs.turns", "register"), ("whatifs.allin", "register")):
         try: getattr(__import__(mod, fromlist=[fn]), fn)()
         except Exception as e: log(f"handlers from {mod} not loaded: {scrub(e)[:80]}", "WARN")
 
@@ -241,6 +241,7 @@ ROW_REASONS = {      # CARDS 2: a kind sent for two matters - (what is looked fo
     "api_drift": ((r"\|(label|paid)\||^(label|paid)\|", ONLY_HE, "In YouTube Studio open"), (r"drift\|move\|", ONLY_HE, "Build the move")),
     "build_ready": ((r"^(?!.*It merges by itself 24 h)", ONLY_HE, "It merges by itself 24 h after every check is green"),),      # his only where the change may not go in by itself
     "build_wait": ((r"BUDGETSET ", HIS_MONEY, "BUDGETSET "),),
+    "scout_price": ((r"GOOGLEPRICE ", HIS_MONEY, "GOOGLEPRICE YES"),),                                                 # 25 Dec 2026: a price that fell too deep to be believed is counted by his tap alone
     "linkpack": ((r"linkpack\|hit\|", ONLY_HE, "linkpack|hit|"),),                                                     # GAP_B 15 (24 Dec 2026): a hit's own card is worth his minute; the weekly list stays optional
     "org_stuck": ((r"Your instruction has not been carried out", ONLY_HE, "Your instruction has not been carried out in time"),),
     "special_ready": ((r"SPECIAL (GOOD|REMAKE short)", OWN, "SPECIAL GOOD "),),                                      # a Short the proven gate passed: Good and Don't publish are his optional taps
@@ -309,7 +310,7 @@ def _again(old, row, fresh=True):
     """CARDS 5: the matter's row updated in place - today's words, taps and clock, how often it came - and open again. `fresh` False: he was told in the
     last AGAIN_DAYS days, so its first time stays."""
     put = {k: row[k] for k in ("text", "buttons", "default_action", "expires_at", "dedupe_key", "tier", "urgent")}
-    store().update("Owner_Actions", "id", old["id"], {**put, "status": "OPEN", "answered_at": "", "answer": "", "channel": "", "count": int(float(old.get("count") or 1)) + 1, "last_at": row["created"],
+    store().update("Owner_Actions", "id", old["id"], {**put, "status": "OPEN", "answered_at": "", "answer": "", "channel": "", "count": count_in(old.get("count"), 1) + 1, "last_at": row["created"],
                                                       **({"created": row["created"]} if fresh else {})})
     return old["id"]
 
@@ -342,16 +343,20 @@ def waiting(now=None):
     low = [r for r in low if not (end and r["dedupe_key"] == "bal:claude")]; said = {r["dedupe_key"] for r in low}
     return joined([r for r in rows if not (r.get("kind") == "recharge" and D.recharge_key(r) in said)] + low, now)
 
-def first_card(now=None):
+def said_once(r, now=None):
+    """A card about a key with no end date heads one morning and then only the weekly message (Duet job 64: it stood first six days running); it stays on his page until it lapses."""
+    now = now or now_utc(); t = lambda x: parse_iso(x.get("created")); return all(x.get("kind") == "token_undated" and t(x) and now - t(x) > dt.timedelta(days=1) for x in r.get("rows") or [r])
+
+def first_card(now=None, weekly=False):
     """24 Dec 2026: the name of the card he should read first while one waits for HIM, "" = none does: an alarm that needs his hand, then "Needs you" in its own order. What every brief's subject and the dashboard's first line go by."""
     from whatifs import plain as PL
-    rows = {r.get("id"): r for r in [r for r in open_rows() if klass(r.get("kind")) == ALARM and reason(r) != STOPPED and not stale(r) and not hushed(r)] + [x for r in waiting(now) for x in r.get("rows") or [r]]}
+    rows = {r.get("id"): r for r in [r for r in open_rows() if klass(r.get("kind")) == ALARM and reason(r) != STOPPED and not stale(r) and not hushed(r)] + [x for r in waiting(now) for x in r.get("rows") or [r] if weekly or not said_once(x, now)]}
     said = [(klass(r.get("kind")) != ALARM, (w := PL.words(r))["rank"], str(r.get("expires_at") or "9999"), w["title"]) for r in rows.values()]
     return min(said)[3] if said else ""
 
 def mail_subject(what, now=None):
     """The subject of a mail that tells him of everything (the morning's, the week's, the digest): never "No action needed" while a card waits for him - it names that card first."""
-    try: first = first_card(now)
+    try: first = first_card(now, weekly=str(what).startswith("weekly"))
     except Exception as e: first = ""; log(f"the first card was not read for the {what}: {scrub(e)[:120]}", "WARN")
     return f"{NEEDS_YOU}{subject(first, 60)} - {what}" if first else f"Reality Engine{':' if 'digest' in what else ''} {what}"
 
@@ -600,6 +605,33 @@ def his_time(t, day=True):
 
 # NO HOUR WHILE PAUSED (24 Dec 2026): in a pause nothing goes public, so an hour at which a film would is untrue on every screen. YouTube's own schedule (a film "goes public by itself at ...") asks no pause: its hour stays
 GOES_OUT = ("special_ready", "creative_review", "floor_eye", "prepublic")      # the cards whose silence lets a film go public
+READY_KINDS = GOES_OUT + ("special_review",)      # Job 64 part 2: the cards that say a film is ready and wait for his tap before it goes out
+
+def gone(row):
+    """Job 64 part 2: why a ready card (READY_KINDS) no longer waits - its film is public, or it was dropped (killed, failed, refused: publicdoor.his_refusal); "" = it still waits.
+    A film kept by its checks is no drop: his tap may still send it out. Never raises."""
+    if row.get("kind") not in READY_KINDS or not str(row.get("episode_id") or "").strip(): return ""
+    try:
+        from whatifs import dash as DS, publicdoor as DOOR, settle as SET
+        tab, r = SET._video(row["episode_id"])
+        if not r: return ""
+        out = (when(r.get("public_at")) or now_utc() + dt.timedelta(days=1)) <= now_utc() or str(r.get("status") or "").upper() in DS.PUBLIC_LONG if tab == "Episodes" else SET._public(tab, r)      # a long video's public_at may be a time still to come (hdgate)
+        if out: return "the video is public"
+        s = str(r.get("status") or "")
+        return "the video was dropped" if s.upper().split(" (")[0] in (*SET.DEAD, "HELD_BY_OWNER") or DOOR.his_refusal(r.get("id") or r.get("episode_id"), s) else ""
+    except Exception as e: log(f"a ready card's film was not looked up ({row.get('id')}): {scrub(e)[:100]}", "WARN"); return ""
+
+def close_ready():
+    """Every tick (Job 64 part 2): a ready card closes itself once its film is public or dropped (gone); nothing with SETTLE_ON FALSE, the switch of every self-close. Returns how many closed."""
+    from whatifs import settle as SET
+    n = 0
+    if not S("SETTLE_ON", bool): return 0
+    for r in open_rows():
+        why = gone(r)
+        if not why: continue
+        try: store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": (SET.PREFIX + why)[:120], "channel": "self"}); n += 1
+        except Exception as e: log(f"the ready card {r.get('id')} was not closed: {scrub(e)[:100]}", "WARN")
+    return n
 _OUT_AT = re.compile(r"\b([Gg]oes (?:public|live))(?:(?: at| on)(?: its slot,| the next free slot,)?)? [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, \d{1,2}:\d\d [ap]m(?: \(India time\))?")
 
 def no_hour(text):
@@ -671,6 +703,49 @@ def close_key(key, why, prefix=False):
     return n
 
 
+# ------------------------------------------------------------------ Job 64 part 3: one cause, one ask - asked once, reminded at most once a week, never twice in one day by two roads
+REMIND_DAYS = 7                                    # a request about one cause that lapsed unanswered is put to him again at most this often
+BILL_NEED = "look for your Ultra credit"           # finance._month_needs' own words for the Google question on the month card (tests/test_job64_asks.py holds the two together)
+
+def _bill(kind, buttons):
+    """Is this a request about Google's bill - his Ultra credit (claim it, does the bill show it)? The claim card, the proof card and a month card that asks it."""
+    if kind in ("google_credit", "google_proof"): return True
+    from whatifs.org import finance as FIN
+    return kind == "month_card" and any(str(v) == FIN.PROOF_YES for _l, v in buttons)
+
+CAUSES = {"google_bill": _bill}                    # one cause -> its test (kind, buttons); every kind found sent more than once for one cause is a line here (DUET/REPORT_JOB_64.md lists them)
+
+def _his(r):
+    """Did HE answer this row - a tap of one of its own buttons? A row closed by a newer one, by itself or by its default is no answer of his."""
+    try: taps = [str(v) for _l, v in json.loads(r.get("buttons") or "[]")]
+    except (TypeError, ValueError): taps = []
+    return r.get("status") == "ANSWERED" and str(r.get("answer") or "") in taps
+
+def _cause_says(kind, buttons):
+    """(the cause, a reason to hold this send back or "" - "open:<its id>" for a request that stands): an open request about the same cause stands (asked once), one went out today (two roads, one day), or the last one lapsed without
+    his answer less than REMIND_DAYS ago (a reminder at most once a week). His own answer ends a request: what follows it is a new question."""
+    cause = next((c for c, test in CAUSES.items() if test(kind, buttons)), "")
+    if not cause: return "", ""
+    now = now_utc(); rows = []
+    for r in store().rows("Owner_Actions"):
+        try: same = CAUSES[cause](r.get("kind"), json.loads(r.get("buttons") or "[]"))
+        except (TypeError, ValueError): same = CAUSES[cause](r.get("kind"), [])
+        if same: rows.append(r)
+    op = next((r for r in rows if r.get("status") in ("OPEN", "QUEUED")), None)
+    if op: return cause, "open:" + str(op.get("id"))
+    last = max(rows, key=lambda r: str(r.get("created") or ""), default=None); t = when(last.get("created")) if last else None
+    if t and t.astimezone(IST).date() == now.astimezone(IST).date(): return cause, "one went out today"
+    if t and not _his(last) and now - t < dt.timedelta(days=REMIND_DAYS): return cause, f"the last one lapsed less than {REMIND_DAYS} days ago"
+    return cause, ""
+
+def _bill_off(text):
+    """The month card without its Google question (it is the last of its numbered needs), or "" when that question was all it asked."""
+    m = re.match(r"^(\S+) needs (\d+) things? from you: (.*?)\. Do nothing", text); n = int(m.group(2)) if m else 0
+    if n < 2 or not m.group(3).endswith(", " + BILL_NEED) or f" {n}. " not in text: return ""
+    head = f"{m.group(1)} needs {n - 1} thing{'s' * (n > 2)} from you: {m.group(3)[:-len(', ' + BILL_NEED)]}. Do nothing"
+    return head + text[m.end():text.rindex(f" {n}. ")]
+
+
 def send(kind, text, buttons=(), episode=None, tier="week", default=None, expires_h=None, urgent=False, dedupe_key=None, mailed=False, hushed=False):
     """Create the owner action (and deliver it if its tier says so). Returns the row id, or the id of an identical open row.
     v12 B-OWNER: mailed=True = the caller has mailed it already (notify.mail): an alarm is then not mailed a second time. With TWO_SCREENS_ON a kind of
@@ -680,6 +755,15 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
         log(f"for the desk, not sent to the owner ({kind}): {scrub(str(text))[:300]}", "WARN"); return ""
     if phone_on() and kind in TECH_KINDS:                         # JOB 4 (a): a technical note that needs no act of his never reaches him - the desk reads it in the log
         log(f"for the desk, not sent to the owner ({kind}): {scrub(str(text))[:300]}", "WARN"); return ""
+    cause, held = _cause_says(kind, buttons)                     # Job 64 part 3: one cause, one ask
+    if held and kind == "month_card":                             # the month card holds his other needs too: it goes without the Google question
+        from whatifs.org import finance as FIN
+        text, buttons = _bill_off(str(text)), [("All done", FIN.MONTH_DONE)]
+        if not text: log(f"not sent: the month card asked only about Google's bill, and {held.split(':')[0]}", "WARN"); return ""
+    elif held.startswith("open:"): return held[5:]                  # the request that stands is the answer, as an open row of the same key
+    elif held: log(f"not sent: {kind} about {cause.replace('_', ' ')}: {held}", "WARN"); return ""
+    if kind in READY_KINDS and episode and gone({"kind": kind, "episode_id": episode}) == "the video is public":      # Job 64 part 2: a public film is never announced as ready
+        log(f"not sent: {kind} for {episode}, which is public already", "WARN"); return ""
     if _on() and klass(kind) == ALARM: return _alarm(kind, text, buttons, episode, default, expires_h, dedupe_key, mailed=mailed)
     if _on(): buttons, default, expires_h, dedupe_key = _shape(kind, episode, buttons, default, expires_h, dedupe_key)
     st = store(); key = dedupe_key or f"{kind}|{episode or ''}"; text = no_hour(text)
@@ -833,7 +917,7 @@ def _alarm(kind, text, buttons, episode, default, expires_h, key, mailed=False, 
     now = now or now_utc(); st = store(); key = key or f"{kind}|{episode or ''}"; s = stand({"kind": kind, "dedupe_key": key, "text": text}) or ("", "", "", False, False)
     r = _incident(kind, key, now)
     if r:
-        n = int(r.get("count") or 1) + 1; put = {"count": n, "last_at": iso(now), "last_text": str(text)[:300]}
+        n = count_in(r.get("count"), 1) + 1; put = {"count": n, "last_at": iso(now), "last_text": str(text)[:300]}
         if hushed(r) and not s[4]:                                    # it was silent, now it refuses: said at once
             r = dict(r, **put, text=str(text)[:1500]); _first_word(r, now); return r["id"]
         owed = not hushed(r) and _owed(r, now)
@@ -956,7 +1040,7 @@ def alarm_retry(now=None):
         if r.get("id") in last and last[r["id"]].get("status") != "failed" and not owed: continue
         if recent.get(r.get("id"), 0) >= 3: continue                   # R1-116: three pushes in 24 h - it waits; the e-mail and the dashboard carry it
         if SETTLE.settled(r): continue                                 # DESK Q1: its matter is gone - SETTLE.run closes it later in this tick
-        k = int(r.get("count") or 1)
+        k = count_in(r.get("count"), 1)
         words = f"x{k} since {his_time(parse_iso(r.get('created')) or now)}: {str(r.get('last_text') or r.get('text'))}" if k > 1 else None      # TOOLS PART B W7
         due.append((r, words))
     if len(due) > 1: return _tell_together([dict(r, text=w) if w else r for r, w in due], now)
@@ -1298,16 +1382,45 @@ def digest_at():
         except Exception: return None
     return t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
 
-def _films(now=None):
-    """The Shorts of the last seven days for the evening message, each by its title and what became of it: those that are public (by the time they went out), then those that are finished and wait or are kept. A try that made no film is no video."""
-    from whatifs import ladder as LAD
-    now = now or now_utc(); posted = LAD.posted_at(); out = []; new = lambda t: bool(t) and dt.timedelta(0) <= now - t < dt.timedelta(days=7)
-    for r in store().rows("Specials"):
-        s, made = str(r.get("status") or "").upper(), when(r.get("made"))
-        if r.get("kind") != "short" or not made: continue
-        out_ = s.startswith("POSTED"); t = (when(posted.get(r.get("id"))) or made) if out_ else made
-        if new(t): out.append((not out_, t, f"{str(r.get('title') or r.get('id'))[:50]} [{'public' if out_ else 'finished, kept: a check said no' if 'HELD' in s else 'finished, waits to go out'}]"))
-    return [x[2] for x in sorted(out)]
+WEEK_FILMS = 6      # Job 64 part 1: the evening message names at most so many of the week's public films, then "and N more"
+
+def _views_read(rows):
+    """{key: the highest view count on record} of rows (key, count): a count only grows, so the highest is the last one read. Empty and unreadable cells are left out."""
+    out = {}
+    for k, v in rows:
+        try: n = int(float(str(v).replace(",", "")))
+        except (TypeError, ValueError): continue
+        if k and n >= 0: out[k] = max(n, out.get(k, -1))
+    return out
+
+def _week_public(now=None):
+    """Job 64 part 1: the films that went PUBLIC in the last seven days, Shorts and long, newest first, each as (when, title, views as last read or None). Public as the silence alarm counts it
+    (silence.last_public): a long video by its public status and slot, a Short by its posted status and the day on its ladder row, a film the gate keeps private (tab HD_Wait) from the hour it opened."""
+    from whatifs import dash as DS, ladder as LAD
+    now = now or now_utc(); st = store(); hd = {str(r.get("vid")): r for r in st.rows("HD_Wait")}; posted = LAD.posted_at(); out = []
+    mon = _views_read((r.get("yt_id"), r.get(c)) for r in st.rows("Monitor48") for c in ("v24", "v48"))
+    ana = _views_read((r.get("episode_id"), r.get("views")) for r in st.rows("Analytics")); lad = _views_read((r.get("id"), r.get("views")) for r in st.rows("Ladder"))
+    def gate(vid, else_):
+        r = hd.get(str(vid))
+        return else_ if r is None else (r.get("public_at") if str(r.get("state")) in ("PUBLIC", "CAP") else "")
+    def add(t, title, *counts):
+        t = when(t); seen = [c for c in counts if c is not None]
+        if t and dt.timedelta(0) <= now - t < dt.timedelta(days=7): out.append((t, str(title)[:50], max(seen) if seen else None))
+    for e in st.rows("Episodes"):
+        if str(e.get("yt_id") or "").strip() and str(e.get("status") or "").upper() in DS.PUBLIC_LONG: add(gate(e["yt_id"], e.get("slot_et")), e.get("title") or e.get("episode_id"), ana.get(e.get("episode_id")), mon.get(e["yt_id"]))
+    for r in st.rows("Specials"):
+        if str(r.get("yt_id") or "").strip() and str(r.get("status") or "").upper().startswith("POSTED"):
+            add(gate(r["yt_id"], posted.get(r.get("id")) or r.get("made") or r.get("ts")), r.get("title") or r.get("id"), lad.get(r.get("id")), mon.get(r["yt_id"]), _views_read([(1, r.get("views_7d"))]).get(1))
+    return sorted(out, key=lambda x: x[0], reverse=True)
+
+def week_line(now=None):
+    """The words after "This week:": the week's public films (_week_public) by title and views, at most WEEK_FILMS, then "and N more"; none = that, and the reason the silence alarm knows (silence.reason)."""
+    now = now or now_utc(); films = _week_public(now)
+    if films:
+        said = ", ".join(f"{title} ({'views not read yet' if v is None else f'{v:,} views'})" for _t, title, v in films[:WEEK_FILMS])
+        return said + (f" and {len(films) - WEEK_FILMS} more" if len(films) > WEEK_FILMS else "")
+    from whatifs import silence as SIL
+    return "nothing went public this week: " + SIL.reason(now, now - dt.timedelta(days=7))[0].rstrip(". ") + "."
 
 def digest(now=None, force=False):
     """The Tue/Sat/Sun evening message: this week's videos, money vs cap, open actions (the 'This week' tier lives here). One per day at most."""
@@ -1315,8 +1428,6 @@ def digest(now=None, force=False):
     from whatifs import governor as G
     raw = str(S("DIGEST_SENT_AT") or ""); prev = digest_at()      # PK1 (R6): the last digest, BEFORE anything is written
     if prev is None and raw.strip(): log("digest: DIGEST_SENT_AT not read - the self-closed alarms of the last 7 days are listed", "WARN")      # CR-PKMS SF5
-    st = store(); eps = st.rows("Episodes"); week_ago = (now_utc() - dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    recent = [e for e in eps if str(e.get("slot_et", "")) >= week_ago]
     opens = [r for r in open_rows("week") + open_rows("now") if r.get("kind") not in INFORM_KINDS]      # v12 V4: "Nothing to do" is never shown as waiting
     if _on(): opens = [x for r in waiting() for x in r.get("rows") or [r]]                                                          # v12 B-OWNER: "Waiting for you" is "Needs you" - one definition (notify.needs)
     try: spent = G.own_spend_inr()                                                     # v12 V4: his own money (= the list-price spend with STRATEGY_ON FALSE)
@@ -1337,10 +1448,15 @@ def digest(now=None, force=False):
         from whatifs import allin as AI
         lines.append("<p>" + "<br>".join(AI.month_lines(now)) + "</p>")
     except Exception as e: log(f"digest: the month's whole money was not listed: {scrub(e)[:120]}", "WARN")
-    films = [f"{str(e.get('title') or e.get('episode_id'))[:50]} [{plain_status(e.get('status'))}]" for e in recent]
-    try: films += _films(now)                                                              # 24 Dec 2026: the Shorts stand on a tab of their own; without them a week of six films read "no videos yet"
-    except Exception as e: log(f"digest: the week's Shorts were not read: {scrub(e)[:120]}", "WARN"); films += ["the week's Shorts could not be read"]
-    lines.append("<p><b>This week:</b> " + (", ".join(films) or "no videos yet").replace("&", "&amp;").replace("<", "&lt;") + "</p>")
+    try: films = week_line(now)                                                            # Job 64 part 1: the week's PUBLIC films, Shorts and long, with their views (a week of public Shorts read "no videos yet")
+    except Exception as e: log(f"digest: the week's public films were not read: {scrub(e)[:120]}", "WARN"); films = "the week's films could not be read"
+    lines.append("<p><b>This week:</b> " + films.replace("&", "&amp;").replace("<", "&lt;") + "</p>")
+    try:                                                                                   # ... and the long videos of the week still on their way, by their status in plain words (never called public)
+        from whatifs import dash as DS, makeup as MU
+        week_ago = iso((now or now_utc()) - dt.timedelta(days=7)); way = [f"{str(e.get('title') or e.get('episode_id'))[:50]} [{plain_status(e.get('status'))}]" for e in store().rows("Episodes")
+                                                                         if str(e.get("slot_et") or "") >= week_ago and str(e.get("status") or "").upper() not in (*DS.PUBLIC_LONG, *MU.LOST_LONG)]
+        if way: lines.append("<p><b>On the way:</b> " + ", ".join(way).replace("&", "&amp;").replace("<", "&lt;") + "</p>")
+    except Exception as e: log(f"digest: the long videos on their way were not read: {scrub(e)[:120]}", "WARN")
     if _on():                                                                              # PK1: every self-close since the previous digest, once
         try:
             from html import escape as _esc
@@ -1384,7 +1500,7 @@ def tick():
     except Exception: pass
     out = {}
     from whatifs import settle as SETTLE                               # JOB 23: a card settled by another route leaves before any default runs
-    for name, fn in (("alarms", alarm_retry), ("old", close_old), ("settled", SETTLE.run), ("flushed", flush), ("defaulted", expire_defaults), ("digest", digest)):
+    for name, fn in (("alarms", alarm_retry), ("old", close_old), ("settled", SETTLE.run), ("ready", close_ready), ("flushed", flush), ("defaulted", expire_defaults), ("digest", digest)):
         try: out[name] = fn()
         except Exception as e: log(f"notify {name} failed: {scrub(e)[:120]}", "WARN")
     return out

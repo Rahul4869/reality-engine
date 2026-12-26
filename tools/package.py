@@ -22,7 +22,7 @@ SEED_SOURCE = "the channel owner's standing requirement"
 HIS_FILE_RE = re.compile(r"OWNER_VERBATIM|handoff 02", re.I)     # an evidence entry whose source names his private file holds his words, whatever its type (REV3 25 (ii), 26 (b))
 BUDGET_KEY = "owner.budget_all_in"
 # REV3 25 (i): the packed summary of BUDGET_KEY is this constant - the tracked summary without its sentence on one month's override figure; the rule of that sentence (a one-month cap) stays, its number goes.
-BUDGET_SUMMARY = ("Rs 20,000 a month for everything is the ceiling, no raise is put to him (his items 814, 830; 18 Dec 2026). From January 2027 Google AI Ultra, which he buys himself, is Rs 6,500 of it. "
+BUDGET_SUMMARY = ("Rs 20,000 a month for everything is the ceiling, no raise is put to him (his items 814, 830; 18 Dec 2026). From January 2027 Rs 13,500 of it is the pipeline's, the rest his. "
                   "A one-month cap the owner sets in MONTH_CAP_OVERRIDES replaces this figure for that month only. Until his tap the cap cells stand lower: obey them. Retries, buffers and research are inside. No new subscriptions.")
 TEXT_EXT = (".py", ".md", ".yml", ".yaml", ".json", ".js", ".mjs", ".html", ".txt", ".toml", ".cfg", ".ini", ".gitignore", ".gitattributes", ".sh", ".csv")
 

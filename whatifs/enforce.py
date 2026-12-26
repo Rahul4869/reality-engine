@@ -201,7 +201,7 @@ CORE = [
      "checks": ["originality", "slop_guard"], "tests": ["test_similarity_guard_flags_a_near_copy", "test_gates_stop_repetition_and_loop_less_bridges"], "item": "core_no_reused_or_repetitive",
      "depts": ["D4", "D14", "D2"], "measures": ["similar", "variety"]},
     {"id": "no_reupload_no_delete", "rule": "The never-forget core, platform policy and monetisation safety: no re-upload or delete.",
-     "checks": [], "tests": ["test_a_ledger_video_is_never_deleted", "test_nothing_but_the_upload_check_calls_yt_delete"], "item": "core_no_reupload_no_delete",
+     "checks": [], "tests": ["test_a_video_uploaded_without_a_row_is_told_and_not_uploaded_again", "test_no_code_of_ours_can_delete_a_video"], "item": "core_no_reupload_no_delete",
      "depts": ["D9", "D12"], "measures": []},
     {"id": "c6_no_bait", "rule": "The never-forget core, platform policy and monetisation safety: no bait or fake engagement (C6).",
      "checks": ["audience_asks"], "tests": ["test_the_never_list_parks_with_its_reason", "test_the_never_list_knows_a_phrase_never_a_word"], "item": "core_c6_no_bait",

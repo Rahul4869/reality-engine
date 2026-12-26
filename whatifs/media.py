@@ -15,9 +15,10 @@ class FalUnsettled(RuntimeError):
 def fal_buy(usd, model_id, args, **k):
     """fal_run for an order of at most `usd`: it leaves only when that still fits (governor.holding)."""
     from whatifs import governor as G
-    with G.holding_usd(usd, model_id, "fal"): return fal_run(model_id, args, **k)
+    with G.holding_usd(usd, model_id, "fal", says=True): return fal_run(model_id, args, **k)
 
 def fal_run(model_id, args, timeout=900):
+    from whatifs import outbook as OB; OB.sent()
     try: r = requests.post(FAL + model_id, headers=FH(), json=args, timeout=60)
     except requests.exceptions.RequestException as e:                  # PATCH2 P2: the buyer writes its row, marked unsettled; 24 Dec 2026: a line cut after the order left as well (core.lost)
         if lost(e): raise FalUnsettled(f"fal submit unread: the job was sent and may be queued and billed ({str(e)[:120]})")
@@ -30,7 +31,7 @@ def fal_run(model_id, args, timeout=900):
     except (ValueError, AttributeError) as e: raise FalUnsettled(f"fal submit answer unreadable: fal took the job and bills it ({str(e)[:120]})")      # PATCH2 P2: a 2xx answer that cannot be read
     if not all(isinstance(u, str) and u.startswith("http") for u in (st_url, res_url)):      # JOB 19 (12, job 15 F8): no job address - never 15 minutes of asking the status of nothing
         raise FalUnsettled("fal submit answer names no job address: fal took the job and may bill it")
-    from whatifs import outbook as OB; OB.number(st_url)
+    OB.number(st_url)
     t0 = time.time()
     while time.time() - t0 < timeout:
         try: s = requests.get(st_url, headers=FH(), timeout=30).json()

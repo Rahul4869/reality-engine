@@ -1,0 +1,719 @@
+{
+ "id": "voices",
+ "set": "set-two",
+ "title": "What If Shaking Hands Swapped Your Voices?",
+ "moment": "When I say something nobody hears it; then a man with a deep voice says the same thing and everybody nods.",
+ "well": "RESPECT",
+ "power": "Whoever shakes hands swaps voices: each walks away with the voice of the other in his throat.",
+ "rule": "Shake hands and your voices swap; a paw counts too.",
+ "one_question": {
+  "question": "Will anybody ever listen to YOU, and not only to the boss's voice?",
+  "asked": 1,
+  "answered": 5
+ },
+ "sign": "A glowing ball of light in the throat, red for the boss's voice, blue for yours, gold for the dog's; it lights up with every word that is spoken.",
+ "never": "No mouth forming words in a close picture, no writing anywhere, nobody choking or in pain, no ball of light anywhere but in an arm, a hand, a paw or a throat, the dog never in clothes and never walking on two legs.",
+ "mood": {
+  "main": "PLAYFUL",
+  "second": "TENDER",
+  "turn_beat": 4,
+  "back_beat": 6
+ },
+ "plant": {
+  "what": "",
+  "first": "",
+  "pays": 0
+ },
+ "why_twice": "The boss who has to stop on one leg at one word in his own voice is the boss who has to sit at the end.",
+ "core": {
+  "want": "To be listened to, for once.",
+  "choice": "He gives the voice that everybody obeys away, for the paw of his dog.",
+  "cost": "The only voice people ever listened to.",
+  "ending": "At the start nobody listens to him; at the end the one he cares for has come to him without a word, and the boss sits on the floor before his dog."
+ },
+ "built": "chain",
+ "shape": "",
+ "topic_words": [
+  "voices",
+  "swap",
+  "hands"
+ ],
+ "send_to": "my sister: imagine Dad's voice coming out of our dog",
+ "own_question": "Whose hand would you shake first?",
+ "other_title": "What If You Could Swap Voices With Your Boss?",
+ "first_frame": "ONE HANDSHAKE / YOUR VOICE IS GONE",
+ "cover": {
+  "draw": "In a bright big office the slim young man and the very tall, thin boss shake hands, and through their joined arms two balls of light change places, so that the big RED one already glows in the young man's throat and the small BLUE one in the boss's long neck; the boss stares down at the young man with his mouth wide open, his glasses flying, and the young man looks up at him quite calmly.",
+  "words": "1 HANDSHAKE",
+  "figures": [
+   "YOU",
+   "GRUBB"
+  ]
+ },
+ "thumb": {
+  "shot": 1,
+  "words": "",
+  "thing": "the boss as tall as a pole who looks at his watch and the small one who talks up at him, a ball of light in each throat",
+  "crop": {
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.94
+  }
+ },
+ "from_comment": "",
+ "openings": [
+  {
+   "say": "Nobody listens to you. Then you and your boss swap voices.",
+   "screen": "YOUR VOICES SWAP",
+   "picture": "Side view, large and bright: at the left the slim young man talks up at the very tall, thin boss, one finger raised, eager, an apple-sized BLUE ball of light glowing in his throat. At the right the very tall, thin boss, an apple-sized RED ball of light in his long neck, does not look at him at all but at his own wristwatch; his big right hand is stretched out for a handshake."
+  },
+  {
+   "say": "Nobody listens to you. Then you and your boss swap voices.",
+   "screen": "VOICES ON THE MOVE",
+   "picture": "Very near and bright: the boss's big right hand has just grabbed the young man's. Above the hands the young man's face talks on, eager, a blue ball of light in his throat; the boss's face looks away at his own wristwatch, a red ball of light in his throat."
+  },
+  {
+   "say": "Nobody listens to you. Then you and your boss swap voices.",
+   "screen": "WHOSE VOICES WOULD YOU SWAP?",
+   "picture": "Seen past the boss's narrow mustard-yellow shoulder and his raised wristwatch: the young man looks up at him with a shy grin, one finger raised, a blue ball of light, as big as an apple, in his throat. The boss's right hand is already stretched out to be rid of him."
+  },
+  {
+   "say": "Nobody listens to you. Then you and your boss swap voices.",
+   "screen": "VOICES: SWAPPED",
+   "picture": "From below, bright sun behind them: the very tall, thin boss on the right looks at his wristwatch, a red ball of light in his long neck; the slim young man on the left talks up at him, a blue ball of light in his throat, their right hands just meeting."
+  },
+  {
+   "say": "Nobody listens to you. Then you and your boss swap voices.",
+   "screen": "TODAY VOICES SWAP",
+   "picture": "Side view, bright: the very tall, thin boss yawns at his wristwatch, a red ball of light in his long neck, and squeezes the right hand of the slim young man without a look at him; the young man talks on with a hopeful smile, a blue ball of light in his throat."
+  }
+ ],
+ "figures": [
+  {
+   "id": "YOU",
+   "who": "the young man",
+   "voice": "HE",
+   "words": "The young man: a grown man of about twenty-seven, slim, a mop of black curls, round thin-rimmed glasses, big dark-brown eyes, thick black eyebrows, warm light-brown skin, clean shaven, a soft chunky-knit MOSS-GREEN cardigan over a cream T-shirt, dark-grey trousers that end above the ankles. On his right foot one BROWN leather shoe; on his left foot no shoe at all, only a thick bright ORANGE knitted sock."
+  },
+  {
+   "id": "GRUBB",
+   "who": "the boss",
+   "voice": "MAN",
+   "words": "The boss: a man of fifty-eight, very tall and as thin as a pole, a long thin neck, a small head, a long pointed chin, side-parted black hair so flat that it looks painted on, tiny round GOLD glasses, thick black eyebrows, pink cheeks, clean shaven, a MUSTARD-YELLOW waistcoat over a light-green shirt with rolled-up sleeves, a RED bow tie with white dots, black trousers, black shoes."
+  },
+  {
+   "id": "BISCUIT",
+   "who": "Biscuit",
+   "voice": "",
+   "animal": true,
+   "words": "Biscuit: a small round sandy-coloured dog, thick soft fur, one ear standing up and the other ear hanging down, big shiny dark eyes, a dark button nose, short legs, a curled tail, no collar."
+  }
+ ],
+ "places": [
+  {
+   "id": "OFFICE",
+   "words": "A corner office high up in the morning sun: glass walls, honey-coloured wood; behind the glass a long bright hall full of desks."
+  },
+  {
+   "id": "STREET",
+   "words": "A big sunny square before a glass tower: broad pale steps, round green trees at the far edge, a deep blue sky with small white clouds."
+  },
+  {
+   "id": "HOME",
+   "words": "A small flat at dusk: blue evening light in the front door, one warm yellow lamp, a big teal armchair, a wooden floor, a low shoe bench beside the door."
+  }
+ ],
+ "seeds": [
+  {
+   "what": "the boss, who has to obey his own voice",
+   "first_beat": 3,
+   "matters_beat": 6
+  },
+  {
+   "what": "Biscuit's small gold ball",
+   "first_beat": 4,
+   "matters_beat": 5
+  },
+  {
+   "what": "the low shoe bench beside the door",
+   "first_beat": 4,
+   "matters_beat": 6
+  }
+ ],
+ "beats": [
+  {
+   "feeling": "startled, giddy",
+   "place": "OFFICE",
+   "figures": [
+    "YOU",
+    "GRUBB"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "Nobody listens to you. Then you and your boss swap voices."
+    },
+    {
+     "who": "GRUBB",
+     "tone": "low",
+     "say": "Hello?",
+     "shot": 2
+    },
+    {
+     "who": "YOU",
+     "tone": "breaking",
+     "say": "Hello?!",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.5,
+     "start": "Side view, large and bright: at the left the slim young man talks up at the very tall, thin boss, one finger raised, eager, an apple-sized BLUE ball of light glowing in his throat. At the right the very tall, thin boss, an apple-sized RED ball of light in his long neck, does not look at him at all but at his own wristwatch; his big right hand is stretched out for a handshake.",
+     "end": "The two right hands are clasped. The red ball glows in the young man's throat, the blue ball in the boss's long neck above the bow tie, and both pairs of eyes are wide open.",
+     "act": "The young man talks and nobody listens, so the boss, his eyes still on his watch, grabs the young man's right hand and shakes it once; because of that shake the red ball rolls down the boss's arm, through the two hands and up into the young man's throat, while the blue ball rolls the other way. The boss's left arm sinks.",
+     "camera": "near two-shot at chest height, a quick push in on the hands, then up with the balls of light to the two throats",
+     "hero": true
+    },
+    {
+     "seconds": 1.8,
+     "start": "The red ball glows in the young man's throat, the blue ball in the boss's throat. The hands are still clasped, both pairs of eyes are wide open.",
+     "end": "The young man's left hand covers his mouth, his glasses sit crooked; the boss's left hand clutches his own bow tie, his tiny gold glasses have jumped off his nose and hang from one ear.",
+     "act": "The boss's deep voice comes out of the young man, so the young man's left hand flies up and covers his mouth; then the young man's light voice comes out of the boss, so the boss's glasses jump off his nose and his left hand grabs his own bow tie. The right hands stay clasped.",
+     "camera": "a snap closer to the two faces, then one beat of stillness",
+     "hero": false,
+     "same": 1,
+     "take": "on"
+    }
+   ],
+   "sound": {
+    "room": "office hum",
+    "inside_of": "",
+    "heart": [
+     80,
+     110
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "hug_cloth",
+      "shot": 1,
+      "at": 1.3
+     },
+     {
+      "what": "plop",
+      "shot": 1,
+      "at": 2.2
+     },
+     {
+      "what": "gulp",
+      "shot": 1,
+      "at": 3.0
+     }
+    ]
+   },
+   "question": "What will he do with the boss's voice?",
+   "because": "",
+   "carry": {
+    "kind": "",
+    "what": ""
+   }
+  },
+  {
+   "feeling": "heard for the first time",
+   "place": "OFFICE",
+   "figures": [
+    "YOU",
+    "GRUBB"
+   ],
+   "lines": [
+    {
+     "who": "YOU",
+     "tone": "rising",
+     "say": "Everybody, sit down!"
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "Now he knows the feeling."
+    },
+    {
+     "who": "GRUBB",
+     "tone": "surprised",
+     "say": "Sit down?",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.4,
+     "start": "On the left, near and in profile, the young man leans in the open glass door, the red ball glowing in his throat, hands at his sides. In the middle the boss stands with his back to us, both arms thrown up, a blue glow at his neck. Far behind, small office people walk between rows of desks in the sun, all turned away.",
+     "end": "The boss's arms have sunk halfway; the small people behind still walk on, turned away; the young man's eyebrows have gone up and he looks at the boss with pity.",
+     "act": "The boss shouts with the young man's light voice, so the boss's arms pump up and down and his gold glasses hop; because nobody listens to that voice, the small people walk on and not one turns round. The young man only lifts his eyebrows, his hands stay at his sides.",
+     "camera": "begins on the shouting boss, slides left and stops close on the young man's face",
+     "hero": false,
+     "crowd": "small office people walking between the desks"
+    },
+    {
+     "seconds": 1.6,
+     "start": "The young man in profile near on the left, the red ball in his throat lit up; the boss in the middle with half-sunk arms; far behind the small people walk between the desks.",
+     "end": "All the small people sit on their chairs, backs straight. Only the boss still stands in the middle, arms out, turned to stone. The young man's eyes are huge.",
+     "act": "The young man tries the same words, and the deep voice rolls out of him; because of it all the small people behind drop onto their chairs at the same moment. The boss alone stays standing, both arms in the air.",
+     "camera": "starts close on the red ball in his throat and whips back to the whole hall as everybody sits",
+     "hero": false,
+     "same": 3,
+     "take": "on",
+     "crowd": "small office people dropping onto their chairs"
+    }
+   ],
+   "sound": {
+    "room": "a big office, steps and phones",
+    "inside_of": "",
+    "heart": [
+     96,
+     116
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "desk_phones",
+      "shot": 1,
+      "at": 1.2
+     },
+     {
+      "what": "chair",
+      "shot": 2,
+      "at": 0.8
+     },
+     {
+      "what": "chair_creak",
+      "shot": 2,
+      "at": 1.1
+     }
+    ]
+   },
+   "question": "If two words can do that, what can a whole sentence do?",
+   "because": "BECAUSE the boss has the voice now that nobody listens to, he shouts for nothing.",
+   "carry": {
+    "kind": "light",
+    "what": "the red ball glowing in the young man's throat"
+   }
+  },
+  {
+   "feeling": "power, pure joy",
+   "place": "STREET",
+   "figures": [
+    "YOU",
+    "GRUBB"
+   ],
+   "lines": [
+    {
+     "who": "GRUBB",
+     "tone": "rising",
+     "say": "Go home! All of you! Full pay!",
+     "heard": "unseen"
+    },
+    {
+     "who": "YOU",
+     "tone": "breaking",
+     "say": "No! No!",
+     "spare": true,
+     "heard": "far"
+    },
+    {
+     "who": "GRUBB",
+     "tone": "calm",
+     "say": "Stop.",
+     "shot": 2,
+     "heard": "unseen"
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.8,
+     "start": "A big sunny square before a glass tower. At the left, large, the young man stands on the top step, the red ball in his throat, one arm flung wide. Small office people run out past him over the square and throw jackets and white papers into the air. In the middle the boss runs after them, both arms stretched out, his long thin legs flying, the blue ball in his throat.",
+     "end": "The small people are gone at the far edge of the square, papers sail down, and the boss is alone in the middle, still running, his back to us.",
+     "act": "The young man calls out in the deep voice, so the small people run faster and faster until the square is empty; the boss runs after them with both arms out and catches nobody. The young man's arm stays up.",
+     "camera": "starts close at the young man's shoulder, then rises over the square with the flying papers",
+     "hero": true,
+     "crowd": "small office people running away over the square",
+     "figures": [
+      "YOU",
+      "GRUBB"
+     ]
+    },
+    {
+     "seconds": 1.8,
+     "start": "The empty sunny square, papers in the air; the boss runs in the middle, both arms out.",
+     "end": "The boss stands on one leg, the other foot in the air, arms stretched out, and looks down in horror at his own foot.",
+     "act": "One word in his own voice, and he has to obey it: the boss stops in the middle of a step, one foot in the air; he wobbles once and stands, and only his eyes go down to his foot.",
+     "camera": "a quick push in on him, then quite still",
+     "hero": false,
+     "same": 5,
+     "take": "on",
+     "near": "the boss",
+     "figures": [
+      "GRUBB"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "a wide street in the wind",
+    "inside_of": "",
+    "heart": [
+     110,
+     130
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "run_off",
+      "shot": 1,
+      "at": 0.4
+     },
+     {
+      "what": "whooping",
+      "shot": 1,
+      "at": 1.2
+     },
+     {
+      "what": "paper",
+      "shot": 1,
+      "at": 2.0
+     },
+     {
+      "what": "shoe_squeak",
+      "shot": 2,
+      "at": 0.5
+     },
+     {
+      "what": "stop",
+      "shot": 2,
+      "at": 0.7
+     },
+     {
+      "what": "go",
+      "shot": 2,
+      "at": 1.6
+     }
+    ]
+   },
+   "question": "Is there anybody left who does not obey him?",
+   "because": "BECAUSE the whole hall sat down at two words of his, he tries a bigger one, and the boss runs after his people.",
+   "carry": {
+    "kind": "figure",
+    "what": "the small people of the hall, who sit down in beat 2 and run out in beat 3"
+   }
+  },
+  {
+   "feeling": "a stranger in his own home",
+   "place": "HOME",
+   "figures": [
+    "YOU",
+    "BISCUIT"
+   ],
+   "lines": [
+    {
+     "who": "GRUBB",
+     "tone": "warm",
+     "say": "Biscuit! I'm home!",
+     "heard": "unseen"
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "quiet",
+     "say": "Everybody obeys you. Your dog doesn't know you.",
+     "shot": 2
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "soft",
+     "say": "He is waiting for your voice.",
+     "shot": 3
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.4,
+     "start": "Low, at a dog's height: the young man in the open front door, blue dusk behind him, arms wide, beaming, the red leash in his right hand, the red ball in his throat. Biscuit runs to him over the wooden floor, barking, ears flying, a small GOLD ball of light in his throat. A low shoe bench by the door, a big teal armchair under a warm lamp on the right.",
+     "end": "Biscuit has stopped in the middle of the floor, ears flat, tail down, the small gold ball in his throat gone dim, staring up at the red ball in the young man's throat. The young man's arms are still open, his smile is going.",
+     "act": "The young man calls, and a deep strange voice comes out of him; because it is not the voice he knows, Biscuit stops, paws sliding on the wood, and his tail sinks. The young man's arms stay open.",
+     "camera": "low at the dog's height, a short glide along with him that stops when he stops",
+     "hero": false
+    },
+    {
+     "seconds": 3.2,
+     "start": "Biscuit stands in the middle of the floor, ears flat, tail down. The young man stands in the open door with open arms, the red leash in his right hand.",
+     "end": "Only Biscuit's face looks out from behind the teal armchair. The young man's arms hang down, the end of the red leash touches the floor.",
+     "act": "Because the deep voice still hangs in the room, Biscuit walks backwards, belly low, until he is behind the armchair and only his face looks out; the young man's arms sink slowly.",
+     "camera": "slow and quiet, slides with the dog to the armchair",
+     "hero": false,
+     "same": 7,
+     "take": "on"
+    },
+    {
+     "seconds": 2.2,
+     "start": "Biscuit's face beside the teal armchair, large, warm lamp on one cheek, blue light of the open door on the other; his eyes look past the young man to the door.",
+     "end": "Closer still: only the big shiny eyes and the button nose, the blue light of the open door in both eyes.",
+     "act": "Biscuit holds his breath and keeps his eyes on the open door, because he has not heard the one he is waiting for.",
+     "camera": "a very slow push in on the eyes",
+     "hero": false,
+     "figures": [
+      "BISCUIT"
+     ],
+     "same": 8,
+     "take": "held",
+     "near": "Biscuit's face beside the armchair"
+    }
+   ],
+   "sound": {
+    "room": "a quiet living room",
+    "inside_of": "",
+    "heart": [
+     96,
+     64
+    ],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 3,
+    "hits": [
+     {
+      "what": "yap",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "small_feet",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "dog_whine",
+      "shot": 2,
+      "at": 1.6
+     }
+    ]
+   },
+   "question": "How can he tell his dog that it is him?",
+   "because": "BECAUSE everybody else has obeyed the big voice, he brings it home and calls with it",
+   "carry": {
+    "kind": "light",
+    "what": "the red ball glowing in the young man's throat"
+   }
+  },
+  {
+   "feeling": "letting go, then found",
+   "place": "HOME",
+   "figures": [
+    "YOU",
+    "BISCUIT"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "whisper",
+     "say": "So you give the big voice away."
+    },
+    {
+     "who": "GRUBB",
+     "tone": "laughing",
+     "say": "You came back! You came back!",
+     "shot": 2,
+     "heard": "unseen"
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "smile",
+     "say": "And you got his bark.",
+     "shot": 3
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.4,
+     "start": "Down at the floor, warm lamp light, blue dusk behind: the young man lies flat on his belly on the wood, lips pressed together, the red ball in his throat, his right arm stretched out, the open palm up. Biscuit stands half out from behind the teal armchair, the small gold ball in his throat, his nose just above the open hand, one ear up.",
+     "end": "Biscuit's front paw lies in the open palm. The two look into each other's eyes, very near, dust floating in the light between them.",
+     "act": "The young man says nothing and keeps his right hand open and still; because the hand smells of the one he knows, Biscuit lifts one front paw and lays it into the palm.",
+     "camera": "slow, long, down at the floor, close on hand and paw, no shake",
+     "hero": true
+    },
+    {
+     "seconds": 2.6,
+     "start": "Biscuit's front paw lies in the young man's open palm; the red ball glows in the young man's throat, a small gold ball in Biscuit's.",
+     "end": "The red ball glows in Biscuit's throat, his head is high, his muzzle open, his tail a blur. The small gold ball glows in the young man's throat, and his eyes shine.",
+     "act": "Because paw and hand touch, the red ball rolls down the young man's arm and through the paw into Biscuit's throat, and the small gold ball rolls the other way. Biscuit's muzzle opens and the deep voice comes out of the little dog; his tail whirls. The young man's arms stay on the floor.",
+     "camera": "follows the red ball along the arm to the dog, then stays on his happy face",
+     "hero": false,
+     "same": 10,
+     "take": "on"
+    },
+    {
+     "seconds": 2.1,
+     "start": "The young man's face near, down at the floor, warm lamp light on one cheek: he beams and draws a breath to answer, the small GOLD ball of light in his throat, his left hand flat on the wood.",
+     "end": "His left hand covers his mouth, his eyes over it are huge, and the gold ball in his throat is bright.",
+     "act": "He wants to answer his dog, but a small yap comes out of him and the gold ball lights up with it, so his left hand flies up a little too fast, bumps his glasses crooked and covers his mouth.",
+     "camera": "near, still until the yap, then a small jolt",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "like": 10
+    }
+   ],
+   "sound": {
+    "room": "a quiet living room",
+    "inside_of": "",
+    "heart": [
+     60,
+     108
+    ],
+    "event": "",
+    "breath": "YOU",
+    "music": "heart",
+    "silence": 2,
+    "hits": [
+     {
+      "what": "sniff",
+      "shot": 1,
+      "at": 0.4
+     },
+     {
+      "what": "plop",
+      "shot": 2,
+      "at": 0.7
+     },
+     {
+      "what": "yap",
+      "shot": 3,
+      "at": 1.4
+     },
+     {
+      "what": "door_knock_hard",
+      "shot": 3,
+      "at": 1.8
+     }
+    ]
+   },
+   "question": "Who is at the door, and who has his voice now?",
+   "because": "BECAUSE his dog does not know him with that voice, he keeps silent and holds out his hand",
+   "carry": {
+    "kind": "figure",
+    "what": "Biscuit, looking out from behind the teal armchair"
+   }
+  },
+  {
+   "feeling": "sweet revenge",
+   "place": "HOME",
+   "figures": [
+    "GRUBB",
+    "BISCUIT"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "wicked",
+     "say": "Now your boss must ask the dog."
+    },
+    {
+     "who": "YOU",
+     "tone": "breaking",
+     "say": "Paw? Please?",
+     "heard": "unseen"
+    },
+    {
+     "who": "GRUBB",
+     "tone": "calm",
+     "say": "Sit.",
+     "shot": 2
+    },
+    {
+     "who": "GRUBB",
+     "tone": "warm",
+     "say": "Good boy.",
+     "shot": 3
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.3,
+     "start": "The front door stands open. The boss stands in it, too tall for the door, folded low like a crane, his bow tie crooked, sweat on his forehead, his open right hand held out, palm up, the blue ball in his throat. Before him Biscuit sits upright on the low shoe bench like a king, chest out, the red ball in his throat, and looks at the hand.",
+     "end": "The boss's hand is still empty, his eyebrows beg. Biscuit has tilted his head and looks him straight in the eye.",
+     "act": "The boss begs with the young man's light voice and pushes his open right hand nearer, the left hand on his heart; because the dog has what he needs, he has to wait. Biscuit gives no paw, he only tilts his head.",
+     "camera": "level with the dog on the bench, a slow slide from the empty hand to the dog's face",
+     "hero": false
+    },
+    {
+     "seconds": 1.7,
+     "start": "Biscuit sits upright on the low shoe bench, head tilted, the red ball in his throat; the boss stands bent before him with the empty right hand held out.",
+     "end": "The boss sits on the floor before the bench, legs stretched out, both hands in his lap, eyes round behind the crooked gold glasses, his long neck bent, his flat black hair level with the dog's chest.",
+     "act": "Biscuit says one word in the boss's own deep voice and the red ball lights up; because of it the boss's knees give way and he drops onto his backside, both hands in his lap.",
+     "camera": "locked, wide enough for both, a small jolt when he lands",
+     "hero": false,
+     "same": 13,
+     "take": "on"
+    },
+    {
+     "seconds": 2.2,
+     "start": "The boss sits on the floor like a good dog, hands in his lap, looking up, his tiny gold glasses flying off. Biscuit sits on the low shoe bench beside him, the red ball in his throat, one front paw on the boss's black hair, flat as paint under it, eyes half closed, content. Behind them the young man laughs with his whole face, a small gold ball in his throat.",
+     "end": "Closer: the small paw on the hair as flat as paint, the dog's content face right above it.",
+     "act": "The paw rests on the boss's head because he has obeyed, and at the praise his glasses jump off his nose; the paw stays, and the view goes nearer.",
+     "camera": "a slow push in on the paw and the two faces",
+     "hero": false,
+     "figures": [
+      "GRUBB",
+      "BISCUIT",
+      "YOU"
+     ],
+     "take": "picture"
+    }
+   ],
+   "sound": {
+    "room": "evening street through the open door",
+    "inside_of": "",
+    "heart": [
+     90,
+     84
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 2,
+    "hits": [
+     {
+      "what": "panting_man",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "thud",
+      "shot": 2,
+      "at": 0.9
+     },
+     {
+      "what": "yap",
+      "shot": 3,
+      "at": 1.5
+     }
+    ]
+   },
+   "question": "Will the dog ever give that voice back?",
+   "because": "BECAUSE the paw took the boss's voice along, the boss, who ran after it all day, now needs the dog's paw",
+   "carry": {
+    "kind": "light",
+    "what": "the red ball glowing in Biscuit's throat"
+   }
+  }
+ ],
+ "note": "CLOSED by the desk 25 Dec 2026 09:14 UTC, with the boss's new look; only a broken picture is mended: he wants his own voice back from second 2; the boss is heard running with the wrong one; the dog knows only the true voice"
+}

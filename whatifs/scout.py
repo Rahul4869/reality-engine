@@ -33,7 +33,9 @@ def fal_balance():
     try:
         c = _get(f"{FAL}/account/billing", {"expand": "credits"}, {"Authorization": f"Key {env('FAL_KEY')}"})["credits"]; v = float(c["current_balance"])
         if c["currency"] != "USD": raise ValueError("not in dollars")
-    except Exception as e: log(f"fal did not tell its balance ({type(e).__name__}: {scrub(e)[:100]}): the pipeline's own count stands", "WARN"); return None
+    except Exception as e: unread = f"fal did not tell its balance ({type(e).__name__}: {scrub(e)[:100]}): the pipeline's own count stands"
+    else: unread = ""
+    if unread: log(unread, "WARN"); return None      # Job 64 part 5: noted after the catch, as in prices
     return v if math.isfinite(v) else None
 
 def fal_status(ids):
@@ -81,20 +83,28 @@ def _bought():
 
 def prices(now=None):
     """Once a day, in the tick before it starts a Short: fal's own price list for what the Shorts buy. A listing up by x percent = our price up by x percent (moved), down too - in the plan, at the money doors and in Cost_Log.
-    A model that cannot be read stays as it was (a line in the log), a nonsense listing is not taken over; that, and a change above TOLD_SHARE, are one plain line to him each."""
+    A model that cannot be read stays as it was (a line in the log), a nonsense listing is not taken over; that, and a change above TOLD_SHARE, are one plain line to him each. A fall is believed as one on Google's page is (googleprices._weigh, 25 Dec 2026): against the first listing seen, on two days, a deep one by his tap."""
+    from whatifs import googleprices as GP
     now = now or now_utc(); day = now.strftime("%Y-%m-%d"); d = _listed()
     if not env("FAL_KEY") or d.get("day") == day: return
     d["day"] = day; ms = d.setdefault("models", {}); say = []
     for mid, what in _bought().items():
-        try: p = fal_prices([mid])[mid]; usd = float(p["unit_price"]); unit = f"{p.get('currency') or 'USD'} a {p.get('unit')}"      # each on its own: one model that left the list hides no other
-        except Exception as e: log(f"fal's price list was not read for {mid} ({type(e).__name__}: {scrub(e)[:120]}): it is counted at the price of before", "WARN"); continue
+        try: p = fal_prices([mid])[mid]; usd = float(p["unit_price"]); unit = f"{p.get('currency') or 'USD'} a {p.get('unit')}"; unread = ""      # each on its own: one model that left the list hides no other
+        except Exception as e: unread = f"fal's price list was not read for {mid} ({type(e).__name__}: {scrub(e)[:120]}): it is counted at the price of before"
+        if unread: log(unread, "WARN"); continue      # Job 64 part 5: noted after the catch, so it is no fault of the code (core.FAULTS) and the silent week never blames this file
         e = ms.setdefault(mid, {}); was = e.get("now")
         if not (math.isfinite(usd) and usd > 0) or was and (unit != e["unit"] or not 1 / NONSENSE_X <= usd / was <= NONSENSE_X):
             log(f"fal lists {mid} at {usd:g} {unit} (before: {was} {e.get('unit')}): not taken over", "WARN")
             if e.get("odd") != str(usd) + unit: e["odd"] = str(usd) + unit; say.append((mid, usd, f"The price list of our seller fal shows something for {what} today that cannot be right. It is not taken over: your films are counted at the price of before, and the list is read again every day. Nothing for you to do."))
             continue
         if not was: e.update(base=usd, told=usd)
-        e.update(now=usd, unit=unit); e.pop("odd", None); k = usd / e["told"] - 1
+        got = GP._weigh((usd,), (was,), (e["base"],), e, "now", now.date()) or ((was,), "odd"); e.pop("odd", None)
+        if got[1]:
+            log(f"fal lists {mid} at {usd:g} {unit} (before: {was}): the price of before stays ({got[1]})", "WARN")
+            if got[1] == "deep": GP._ask(what, mid, (usd,), (was,), None, e, now.date(), True, GP.FAL)
+            continue
+        for k in ("low", "asked", "yes"): e.pop(k, None)
+        e.update(now=usd, unit=unit); k = usd / e["told"] - 1
         if abs(k) > TOLD_SHARE + 1e-9:
             e["told"] = usd; say.append((mid, usd, f"Our seller fal asks {abs(k) * 100:.0f} percent {'more' if k > 0 else 'less'} for {what} than before. From now on every film is counted and booked at the new price, so this month's money may make {'fewer' if k > 0 else 'more'} films. Nothing for you to do."))
     set_setting("PRICES_LISTED", json.dumps(d, separators=(",", ":")))

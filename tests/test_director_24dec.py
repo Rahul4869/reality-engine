@@ -81,12 +81,12 @@ def _clips(st, n):
 
 @pytest.mark.parametrize("clips, calls", [(7, 0), (6, 1), (4, 2)])
 def test_the_director_never_costs_the_film_itself(on, setting, monkeypatch, clips, calls):
-    monkeypatch.setattr(RUN, "carried", lambda: 172.3); st = _clips(paper(), clips); assert (len(ST.pictures(st)), len(ST.filmed(st))) == (8, clips); on.say["story_director"] = [other(_word)]      # what is left under Rs 450 as it ships
+    monkeypatch.setattr(RUN, "carried", lambda *a: 172.3); st = _clips(paper(), clips); assert (len(ST.pictures(st)), len(ST.filmed(st))) == (8, clips); on.say["story_director"] = [other(_word)]      # what is left under Rs 450 as it ships
     two, notes = DIR.directed(st, "SH1"); assert len(asks(on)) == calls and ST.filmed(two) == ST.filmed(st) and any("not asked" in n for n in notes) == (not calls)
     on.log.clear(); DIR.directed(st, "SH2", paper=st); DIR.directed(st, "SHA", ahead=True); assert len(asks(on)) == 4      # a story that lay ready paid for no writing; the credit pays for the shelf
 
 def test_the_writer_is_not_told_one_number_and_stopped_at_another(monkeypatch):
-    for left, p, n in ((None, 8, 7), (400, 8, 7), (193.2, 8, 7), (172.3, 8, 6), (60, 6, 1)): monkeypatch.setattr(RUN, "carried", lambda left=left: left); assert ST.planned() == (p, n) and f"{p} NEW PICTURES AND {n} CLIPS" in ST.form()
+    for left, p, n in ((None, 8, 7), (400, 8, 7), (193.2, 8, 7), (172.3, 8, 6), (60, 6, 1)): monkeypatch.setattr(RUN, "carried", lambda *a, left=left: left); assert ST.planned() == (p, n) and f"{p} NEW PICTURES AND {n} CLIPS" in ST.form()
 
 def test_a_turn_that_is_not_there_any_more_is_named(on):
     st = paper(); assert st["mood"]["second"] and st["mood"]["turn_beat"] > 4; x = other(lambda x: x.update(mood={"turn_beat": 1})); assert any("turn is not in the beat" in w for w in DIR.refused(st, DIR._merged(st, x), x))

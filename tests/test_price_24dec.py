@@ -32,8 +32,8 @@ def test_a_story_past_its_film_s_money_is_told_so_and_held(shipped):
 def test_no_ceiling_no_price(setting):
     setting("STORY_FILM_MAX_INR", "0"); assert STR.dear(40, 40) == 0 and not [1 for c, _t in ST.faults(_dear(copy.deepcopy(SHIPPED()[1]))) if c == "price"]
 
-def test_of_our_own_only_the_shoes_are_dear_and_most_of_theirs_is_paid(shipped):
-    assert [st["id"] for st in SHIPPED() if [1 for c, _t in ST.faults(st) if c == "price"]] == ["shoes"]
+def test_none_of_our_own_is_too_dear_its_writing_is_paid_already(shipped):
+    assert [st["id"] for st in SHIPPED() if [1 for c, _t in ST.faults(st) if c == "price"]] == []      # it was ["shoes"] while a written story was charged for its writing too (test_written_25dec.py)
 
 def test_a_shelf_story_with_paid_pictures_is_finished_though_prices_rose(shipped):
     st = dict(_dear(copy.deepcopy(SHIPPED()[1])), id="SHA20261224"); assert ST._late(st, [])      # nothing of it is paid: it stays on the shelf

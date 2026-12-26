@@ -564,6 +564,9 @@ def tick():
         try:                                                    # TODAY'S PRICE (24 Dec 2026): the seller's own list once a day, before the next film is counted
             from whatifs import scout as SCTP; SCTP.prices()
         except Exception as x: log(f"today's prices were not read: {scrub(x)}", "WARN")
+        try:                                                    # BOARD row Q12 (25 Dec 2026): Google's price page once a week, for every model of Google's in use
+            from whatifs import googleprices as GPR; GPR.read()
+        except Exception as x: log(f"Google's prices were not read: {scrub(x)}", "WARN")
         try:                                                    # BOARD row 17b (24 Dec 2026): the counted balance beside the seller's own, once a day
             from whatifs import unwatched as UNWB; UNWB.balances()
         except Exception as x: log(f"the seller's own balance was not compared: {scrub(x)}", "WARN")
@@ -942,7 +945,8 @@ def trend_scout():
                     for x in v.get("items", []):
                         found.append({"title": x["snippet"]["title"], "channel": x["snippet"]["channelTitle"], "views": x["statistics"].get("viewCount"),
                                       "len": x["contentDetails"]["duration"]})
-            ch = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet,statistics", "chart": "mostPopular",
+            from whatifs import storyshort as STY      # while every Short is a story the science chart teaches nothing: not read, not paid for (25 Dec 2026); the policy watch below stays
+            ch = {} if STY.on() else requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet,statistics", "chart": "mostPopular",
                               "regionCode": "US", "videoCategoryId": "28", "maxResults": 15}, timeout=30).json()
             for x in ch.get("items", []): chart.append({"chart": "US science top", "title": x["snippet"]["title"], "channel": x["snippet"]["channelTitle"], "views": x["statistics"].get("viewCount")})
             outl = _outliers()
@@ -1108,6 +1112,8 @@ def learn():
     except Exception as x: log(f"the standing topics' move skipped: {scrub(x)}", "WARN")
     try: localize_upgrade(st)                                    # 23 Dec 2026: Spanish, Portuguese and German first where the cell holds the old ranking, once
     except Exception as x: log(f"the languages' move skipped: {scrub(x)}", "WARN")
+    try: noultra_upgrade(st)                                     # 25 Dec 2026 (item 1414): no plan of Rs 6,500 and no claim card of Google's credit on his Sheet, once
+    except Exception as x: log(f"the dropped plan's move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -1160,6 +1166,9 @@ def learn():
     try:                                                         # row 29 (24 Dec 2026): the plan's turning points T5, T6 and T7, from the numbers the ticks have read
         from whatifs import turns as TURN; TURN.daily()
     except Exception as x: log(f"the plan's turning points were not read: {scrub(x)}", "WARN")
+    try:                                                         # Job 67 part 5: may the pipeline upload the films itself again (cell POST_BY_HAND_STATE), from YouTube's views by source
+        from whatifs import handback as HB; HB.daily()
+    except Exception as x: log(f"the way back to uploading by program was not read: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
     except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
     try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)
@@ -1246,31 +1255,41 @@ def learn():
     try:                                                        # v12 V4c step 13 (item 151 (5)): the monthly independent audit (department A), in the daily learning job where nobody waits
         from whatifs.org import runner as ORG, audit as AUD; ORG.run("A", "audit", AUD.work, budget="org")
     except Exception as x: log(f"audit skipped: {scrub(x)}", "WARN")
-    wk = None                                                   # CR-PKMS SF1: None = no Sunday block in this run
-    try:                                                        # v9.4a: weekly platform change-log watch + Visual Lab ideas (₹0), never near a release
-        from whatifs import orchestra as OR, visual_lab as VL      # v12 DRIFT S9: facts_watch.run is the probe of book row W1 (drift.run("weekly"), any day heavy_allowed says yes)
+    try:                                                        # v9.4a: weekly platform change-log watch + Visual Lab ideas (Rs 0), never near a release
+        from whatifs import orchestra as OR                         # v12 DRIFT S9: facts_watch.run is the probe of book row W1 (drift.run("weekly"), any day heavy_allowed says yes)
         if OR.heavy_allowed(what="weekly watch") and now_utc().strftime("%a") in ("Sun",):
-            wk = False                                                   # CR-PKMS SF1: the Sunday block began; True once its free steps were reached
-            VL.register(); VL.suggest()
-            from whatifs import specials as SPX; SPX.record_views()       # v10: specials' 7-day engaged views feed the format weights
-            from whatifs import shortslab as SL; SL.link_pack()            # v10 (G2): the weekly winners-only link card
-            from whatifs import occasions as OCC; OCC.refresh_lunar_dates()  # v10 (K136): early December, next year's festival dates
-            from whatifs import microscope as MSC; MSC.learn()                # v10 (K138): data rules from retention
-            from whatifs import caretaker as CTK; CTK.backup(); CTK.backup_proof(); CTK.advisor()  # v10 (K140): weekly Sheet backup + the Advisor card
-            from whatifs import viewers as VWR, ypp as YPPW; VWR.collect(); YPPW.check()   # v10.1 (K147/K148): viewer questions + the 500-tier watch
-            from whatifs import steward as STWD; STWD.watch()                            # v10.1 (K150): retirements and newer models (free)
-            if not paused(): STWD.test_candidates()                                      # the automatic test costs money: never while PAUSED
-            try: STWD.scout_card(now_utc())                                              # MS1: the week's ONE scout card - free, so also while PAUSED (its own try)
+            # Job 67 part 8: each Sunday step stands alone - one that fails (no Claude money, a page that is down) writes one log line and the next is still done (the backup too)
+            def alone(what, fn):
+                try: fn()
+                except Exception as x: log(f"{what} skipped: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import visual_lab as VL; VL.register(); VL.suggest()
+            except Exception as x: log(f"Visual Lab ideas skipped: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import specials as SPX; SPX.record_views()       # v10: specials' 7-day engaged views feed the format weights
+            except Exception as x: log(f"specials' views not read: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import shortslab as SL; SL.link_pack()            # v10 (G2): the weekly winners-only link card
+            except Exception as x: log(f"link card skipped: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import occasions as OCC; OCC.refresh_lunar_dates()  # v10 (K136): early December, next year's festival dates
+            except Exception as x: log(f"festival dates not looked for: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import microscope as MSC; MSC.learn()                # v10 (K138): data rules from retention
+            except Exception as x: log(f"retention rules not learned: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import caretaker as CTK; CTK.backup()               # v10 (K140): weekly Sheet backup
+            except Exception as x: log(f"Sheet backup skipped: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import caretaker as CTK; CTK.backup_proof()                                        # the newest backup read back once a month
+            except Exception as x: log(f"backup proof skipped: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import caretaker as CTK; CTK.advisor()                                           # the Advisor card
+            except Exception as x: log(f"advisor card skipped: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import viewers as VWR; VWR.collect()               # v10.1 (K147): viewer questions
+            except Exception as x: log(f"viewer questions not collected: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import ypp as YPPW; YPPW.check()                   # v10.1 (K148): the 500-tier watch
+            except Exception as x: log(f"500-tier watch skipped: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import steward as STWD; STWD.watch()               # v10.1 (K150): retirements and newer models (free)
+            except Exception as x: log(f"model watch skipped: {scrub(x)[:120]}", "WARN")
+            if not paused(): alone("model test", lambda: STWD.test_candidates())  # the automatic test costs money: never while PAUSED
+            try: from whatifs import steward as STWD; STWD.scout_card(now_utc())                                      # MS1: the week's ONE scout card - free, so also while PAUSED (its own try)
             except Exception as x: log(f"scout card skipped: {scrub(x)[:120]}", "WARN")
             try: _learn_hour(now_utc())                                                  # PK2: the weekly hour writer (one hour, once in 7 days)
             except Exception as x: log(f"publish hour not learned: {scrub(x)[:120]}", "WARN")
-            wk = True
     except Exception as x: log(f"weekly watch skipped: {scrub(x)}", "WARN")
-    if wk is False:                                                 # CR-PKMS SF1: an earlier weekly step raised - the free scout card and the hour learner still run, each in its own try
-        try: from whatifs import steward as STWD; STWD.scout_card(now_utc())
-        except Exception as x: log(f"scout card skipped: {scrub(x)[:120]}", "WARN")
-        try: _learn_hour(now_utc())
-        except Exception as x: log(f"publish hour not learned: {scrub(x)[:120]}", "WARN")
     eps = [e for e in st.rows("Episodes") if e.get("status") in ("LIVE1", "LIVE") and e.get("yt_id")]
     old = st.rows("Analytics"); done = {a["episode_id"] for a in old}
     hist = [a for a in old if str(a.get("data_note") or "ok") == "ok" and GR._num(a.get("views")) is not None]
@@ -1578,6 +1597,19 @@ def localize_upgrade(st):
     if done: log("titles are translated into Spanish, Portuguese and German first")
     return done
 
+def noultra_upgrade(st):
+    """25 Dec 2026 (he dropped Google AI Ultra, item 1414), ONE time (as localize_upgrade moves a cell): an entry in his live OWN_PLANS_INR becomes "2027-01=0", and his GOOGLE_CREDIT_CARD_FROM
+    moves to the default only where it still holds 2027-01-01. No money limit is touched. Stamped (NOULTRA_FLIPS_DONE); never runs twice."""
+    if str(S("NOULTRA_FLIPS_DONE") or "").strip(): return []
+    from whatifs.core import DEFAULTS
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}; done = []; was = have.get("OWN_PLANS_INR")
+    if was and was != "2027-01=0":
+        set_setting("OWN_PLANS_INR", "2027-01=0"); done.append("OWN_PLANS_INR")
+        log(f"Google AI Ultra is dropped: OWN_PLANS_INR was {was}", public="the plan Google AI Ultra is dropped: OWN_PLANS_INR is set")
+    if have.get("GOOGLE_CREDIT_CARD_FROM") == "2027-01-01": set_setting("GOOGLE_CREDIT_CARD_FROM", DEFAULTS["GOOGLE_CREDIT_CARD_FROM"][0]); done.append("GOOGLE_CREDIT_CARD_FROM")
+    set_setting("NOULTRA_FLIPS_DONE", iso() + " wrote " + (",".join(done) or "none"))
+    return done
+
 MAKEUP_FROM_NEW = "2027-01"      # core.DEFAULTS["MAKEUP_FROM"]
 
 def makeupfrom_upgrade(st):
@@ -1707,8 +1739,10 @@ def j3_short_formats(st):
     Shorts; whole stories only as the month's money carries them, rule h10), SHORT_SHARE_S1/S2/S3 to 0 (S1, S2 and S3 stay in the code behind their
     cells). Never runs twice: a share moved after it (by the strategy or by hand) stays. The shares it found are kept in its DONE cell."""
     if str(S("JOB3_SHORTS_DONE") or "").strip(): return []
+    from whatifs import storyshort as STY
+    if STY.on(): set_setting("JOB3_SHORTS_DONE", iso() + " none: every Short is a story"); return []      # B13 (25 Dec 2026): a new or restored Sheet never goes back to the older forms, nor tells him so
     was = ",".join(f"{k[len('SHORT_SHARE_'):]}={S(k)}" for k in ("SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3"))
-    set_setting("SHORT_SHARE_S1", "0"); set_setting("SHORT_SHARE_S2", "0"); set_setting("SHORT_SHARE_S3", "0")
+    set_setting("SHORT_SHARE_S1", "0"); set_setting("SHORT_SHARE_S2", "0"); set_setting("SHORT_SHARE_S3", "0"); set_setting("SHORT_SHARE_D", "0")      # D ships 100 since 25 Dec 2026; on the older road it waits for its sheet (stage1_form_d)
     for k, v in J3_MIX.items(): set_setting("SHORT_SHARE_" + k, str(v))
     set_setting("JOB3_SHORTS_DONE", iso() + " was " + was)
     log("JOB 3: the Shorts are made in formats A, B and C (" + " / ".join(f"{k} {v}" for k, v in J3_MIX.items()) + ") from now on (" + was + " before)")
@@ -1746,8 +1780,8 @@ def stage1_form_d(st):
     they are (looks.ready: the figure's sheet not filed, a pick's cell unreadable) - the forms that can be made keep being made, and the log says why.
     The shares it found are kept in the done cell. Never runs twice: a share moved after it (by the strategy or by hand) stays. Returns the cells written."""
     if not S("STAGE1_FORM_D_ON", bool) or str(S("STAGE1_D_DONE") or "").strip(): return []
-    from whatifs import looks as LK
-    why = LK.ready()
+    from whatifs import looks as LK, storyshort as STY
+    why = "" if STY.on() else LK.ready()                         # B13 (25 Dec 2026): a story is a form-D Short and needs no sheet of the older figure
     if why:
         if str(S("STAGE1_D_WAIT") or "").strip() != why:         # JOB 30 E10: a reason is SAID once (its cell), not at every setup and every tick; another reason is said again
             set_setting("STAGE1_D_WAIT", why); log(f"STAGE 1: the move to form D waits - form D cannot be made yet ({why}); the Shorts keep their forms", "WARN")
@@ -2671,6 +2705,8 @@ def setup():
     except Exception as x: log(f"the standing topics' move skipped: {scrub(x)}", "WARN")
     try: localize_upgrade(st)                                    # 23 Dec 2026: Spanish, Portuguese and German first where the cell holds the old ranking, once
     except Exception as x: log(f"the languages' move skipped: {scrub(x)}", "WARN")
+    try: noultra_upgrade(st)                                     # 25 Dec 2026 (item 1414): no plan of Rs 6,500 and no claim card of Google's credit on his Sheet, once
+    except Exception as x: log(f"the dropped plan's move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape

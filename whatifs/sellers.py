@@ -14,6 +14,10 @@ class Unsettled(RuntimeError):
     """The seller took the request and may bill it, but gave no file: its row is written at the kind's bound and the Short fails."""
 
 
+class Declined(RuntimeError):
+    """The maker does not want to draw this order (its filter, "interests of third-party content providers"): asked again in the same words it says the same. It may have been billed or not (booked_inr says which)."""
+
+
 def item(kind):
     """The Cost_Log item a kind is booked under (a picture: image; a clip: hero_clip, in seconds; a voice or music: its seller's own item)."""
     k = SK.KINDS[kind]
@@ -22,9 +26,9 @@ def item(kind):
 def units(kind): return SECONDS.get(kind, 1)
 
 def _today(kind):
-    """What the seller asks today against the day our price was typed (scout.moved: fal's own list, read once a day)."""
+    """What the seller asks today against the day our price was typed (scout.moved: fal's own list, read once a day; Google's price page, once a week)."""
     from whatifs import scout as SC
-    return SC.moved(SK.KINDS[kind]["model"]) if SK.KINDS[kind]["provider"] == "fal" else 1.0
+    return SC.moved(SK.KINDS[kind]["model"])
 
 def usd(kind):
     """USD one piece of the kind is counted at before it is bought: its bound, at today's price."""
@@ -54,6 +58,9 @@ def _stand_in(kind, text, path, start, seed):
     """Offline: the picture or the clip a kind would give, drawn by code (media's own stand-ins) - no seller is asked."""
     from whatifs import media as MD
     w, h = FAKE_SIZE[::-1] if kind == "pic_google_wide" else FAKE_SIZE; sd = seed if seed is not None else text
+    if SK.KINDS[kind]["ext"] == "png" and "THE GROUND: " in text:      # loose pieces on their flat ground (storypiece)
+        from whatifs import stagefilm as SF
+        return SF.fake_drawing(path, w, h, text)
     if SK.KINDS[kind]["ext"] == "png":
         MD.fake_image(path, w, h, sd, text, fine=True); MD._fake_apart(path, w, h, sd, text, True); return path
     if SK.KINDS[kind]["ext"] != "mp4": raise ValueError(f"{kind} has no offline stand-in: a form-D Short's voice is spoken by the voice job")
@@ -81,17 +88,19 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
     if not ok: raise RuntimeError(why)
     from whatifs import governor as G, outbook as OB
     ask = lambda: SK.call(kind, text, http=OB.Numbered(), start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
-    with G.holding_usd(usd(kind), item(kind), k["provider"], ep):      # its money is held until its charge stands in the ledger: a second worker cannot spend it in between
+    with G.holding_usd(usd(kind), item(kind), k["provider"], ep, says=True):      # its money is held until its charge stands in the ledger: a second worker cannot spend it in between
         r = ask()
         if kind.startswith("pic_google") and r["state"] == "failed" and str(r.get("why")).endswith("(404)") and _next_picture(r["model"]): r = ask()      # nothing was billed: asked once more, of the maker that is there
         for s in BUSY_S:
             if r["state"] != "failed" or not BUSY.search(str(r.get("why"))): break
             time.sleep(s); r = ask()
+        if r["state"] == "failed" and SK.declined(r.get("why")): raise Declined(f"{kind}: {scrub(r['why'])[:200]} - nothing billed")
         if r["state"] == "failed": raise RuntimeError(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
         if r["state"] != "paid" or not r.get("data"):
-            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled")
-            raise Unsettled(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {usd(kind):g}")
-        _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"])      # booked before the file is written, as media's own calls
+            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled", cid=OB.mine())
+            raise (Declined if SK.declined(r.get("why")) else Unsettled)(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {usd(kind):g}")
+        OB.landed(r["data"])
+        _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"], cid=OB.mine())      # booked before the file is written, as media's own calls
     for last in (False, True):      # it is paid: written once more, and never called "nothing billed" (it would be bought again)
         try:
             with open(path, "wb") as f: f.write(r["data"])

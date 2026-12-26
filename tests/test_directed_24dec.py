@@ -29,7 +29,7 @@ def test_a_plant_may_pay_off_anywhere_after_the_turn_and_one_that_never_does_is_
 @pytest.mark.parametrize("camera, way", [("locked, close", 1.0), ("from the front, the camera holds", 1.0), ("low, looking up at him, it does not move", 1.0), ("from above, still", 1.05), ("close, from the front", 1.13), ("locked, then a slow push in", 1.13)])
 def test_a_locked_camera_does_not_push_in(camera, way):
     from whatifs import storytake as TK
-    a, b = TK.moves(camera, {"at": [0.4, 0.6], "zoom": 1.2}, 1.5); assert b["zoom"] == pytest.approx(1.2 * way, abs=1e-3) and a["zoom"] == 1.2 and a["at"] == b["at"] == [0.4, 0.6]
+    a, b = TK.moves(camera, {"at": [0.4, 0.6], "zoom": 1.2}, 1.5); assert b["zoom"] == pytest.approx(1.2 * way, abs=1e-3) and a["zoom"] == 1.2 and a["at"] == [0.4, 0.6] and b["at"][0] == 0.4; crown = 0.6 - 0.5 / 1.2 + 0.013; assert b["at"][1] <= 0.6 and b["at"][1] - 0.5 / b["zoom"] <= crown      # it goes nearer to the upper part: a crown a finger under the edge stays in the picture
 
 def test_the_writer_knows_the_word_and_no_move_is_not_kept_as_a_move():
     said = lambda camera: ST.move_of({"camera": camera, "figures": ["YOU"], "hero": False}); assert "(locked = no move at all)" in ST.form()

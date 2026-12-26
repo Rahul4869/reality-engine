@@ -291,14 +291,15 @@ def _look(day):
     with _at(T0 + day * DAY): return UNW.balances()
 
 
-def test_a_balance_more_than_a_tenth_away_from_fals_own_is_told_once(fal):
+def test_fals_own_balance_becomes_the_count_and_a_tenth_that_went_unbooked_is_told_once(fal):
     left, asked = fal; left[0] = 46.0
-    _look(0); _look(0); assert not _cards() and len(asked) == 1, "8 percent apart is no news; asked once a day"
+    from whatifs import governor as G
+    _look(0); _look(0); assert not _cards() and len(asked) == 1 and G._balance("fal") == pytest.approx(46), "8 percent apart is no news; asked once a day; the count is fal's (row 17b, 25 Dec 2026)"
     assert asked[0] == ("https://api.fal.ai/v1/account/billing", {"expand": "credits"}, {"Authorization": "Key the-key"})
     left[0] = 30.0; _look(1)
-    c, = _cards("advice"); assert "USD 30.00" in c["text"] and "USD 50.00" in c["text"] and "I have recharged" in c["text"] and c["text"].isascii()
-    left[0] = 20.0; _look(2); assert len(_cards("advice", ("OPEN", "QUEUED", "ANSWERED", "CLOSED"))) == 1
-    D.funded("fal", "20"); _look(3); assert not _cards("advice"), "he set the count right: the line leaves"
+    c, = _cards("advice"); assert "USD 30.00" in c["text"] and "USD 46.00" in c["text"] and "Nothing for you to do" in c["text"] and c["text"].isascii() and G._balance("fal") == pytest.approx(30)
+    left[0] = 20.0; _look(2); assert len(_cards("advice", ("OPEN", "QUEUED", "ANSWERED", "CLOSED"))) == 1 and G._balance("fal") == pytest.approx(20)
+    _look(3); assert not _cards("advice"), "the two agree again: the line leaves"
 
 
 @pytest.mark.parametrize("answer", [(RuntimeError("403 authorization_error"), "USD"), (30.0, "EUR"), (float("nan"), "USD"), (None, "USD")])
@@ -348,9 +349,22 @@ def test_one_recharge_card_from_ten_days_before_says_how_much_a_month_needs_and_
     _end(END - 11 * DAY); assert not _cards("recharge")
     for d in (-10, -5, 1): _end(END + d * DAY)
     c, = _cards("recharge"); need = int(re.search(r"Recharge Claude: USD (\d+) ", c["text"])[1])
-    assert need >= 5 and "for a month" in c["text"] and "10 January" in c["text"] and "20 films" in c["text"] and "not on top" in c["text"] and c["text"].isascii() and not _cards("card_rule")
+    assert need >= 5 and "for a month" in c["text"] and "10 January" in c["text"] and "not on top" in c["text"] and c["text"].isascii() and not _cards("card_rule")
     with _at(END + DAY): D.funded("claude", str(need))
     _end(END + DAY); assert not _cards("recharge"), "he bought: the card leaves"
+
+
+def test_the_sum_counts_the_films_the_months_money_pays_not_the_cell(line, setting, monkeypatch):
+    """Board L114 (25 Dec 2026): the cell said 12 films while the money carried 18: the card asked for up to 40 percent too little."""
+    from whatifs import costguard as CG, governor as G, storyrun as STR, unwatched as UNW
+    with _at(END - 5 * DAY):      # one clock for all of it: a film costs more in January than in December
+        one = CG.total(CG.lines("short", fmt=STR.FORM)); setting("SET_ON", "FALSE"); setting("MONTH_RESERVE_INR", "0"); setting("SHORTS_BESIDE_LONG", "40"); room = [18.5 * one]; monkeypatch.setattr(G, "month_room_inr", lambda: room[0])
+        assert UNW.month_films() == 18; need = UNW.month_need_usd(); setting("SHORTS_PER_MONTH", "12"); assert UNW.month_films() == 18 and UNW.month_need_usd() == need
+        _end(END - 5 * DAY); assert "18 films" in _cards("recharge")[0]["text"]
+        room[0] = 99 * one; assert UNW.month_films() == 31      # one a day at most
+        room[0] = 0.0; assert UNW.month_films() == 1
+        setting("SET_ON", "TRUE"); setting("SET_FILMS_MONTH", "1"); setting("SET_COST_MAX_INR", str(3 * one)); room[0] = 18.5 * one; assert UNW.month_films() == 15      # a long film of a set takes its money first
+        setting("SHORTS_BESIDE_LONG", "10"); assert UNW.month_films() == 10      # 25 Dec 2026: the month's top of Shorts (the test's money alone is held above, the top set high)
 
 
 @pytest.mark.parametrize("paused", ["TRUE", "FALSE"])
@@ -363,7 +377,7 @@ def test_the_tick_itself_looks_at_the_end_in_a_pause_too(line, setting, monkeypa
 def test_a_film_that_needs_claude_waits_with_the_card_and_a_story_that_lies_ready_is_filmed(line, monkeypatch):
     from whatifs import publicdoor as DOOR, storyshort as STY, unwatched as UNW
     from whatifs.org import finance as FIN
-    ready = [0]; monkeypatch.setattr(STY, "ready_n", lambda now=None: ready[0]); monkeypatch.setattr(DOOR, "felt_lock", lambda: ""); monkeypatch.setattr(DOOR, "judge_ready", lambda form=None: (True, "ready"))
+    ready = [0]; core.set_setting("STORY_STANDIN", ""); monkeypatch.setattr(STY, "ready_n", lambda now=None: ready[0]); monkeypatch.setattr(DOOR, "felt_lock", lambda: ""); monkeypatch.setattr(DOOR, "judge_ready", lambda form=None: (True, "ready"))
     with _at(END): assert DOOR.may_start("short")[0], "the free credit still pays"
     FIN.forget()
     with _at(END + DAY):
@@ -452,9 +466,9 @@ def test_the_shipped_values_are_the_new_channels():
     assert core.DEFAULTS["CHANNEL_NAME"][0] == truth.PERSONAL[-1] and "Trial" not in core.DEFAULTS["CHANNEL_NAME"][0]
 
 
-def test_what_the_departments_remember_is_the_new_kind_of_film():
-    d = json.load(open("whatifs/org/seed/owner.json", encoding="utf-8")); rows = {r["key"]: r for r in (d["items"] if isinstance(d, dict) else d)}
-    c = rows["owner.concept"]; said = c["title"] + c["summary"]; assert "3D" in said and "impossible power" in said and core.DEFAULTS["CHANNEL_NAME"][0] in said
-    assert "Reality on " + "Trial" not in json.dumps(d), "the old show is named nowhere in it"
+def test_what_the_departments_remember_is_the_new_kind_of_film(setting):
     from whatifs.org import palace as PAL
+    setting("STORY_ON", "TRUE"); setting("CHANNEL_NAME", core.DEFAULTS["CHANNEL_NAME"][0]); d = PAL.seed_items()[0]
+    c = next(r for r in d if r["seed_key"] == "owner.concept"); said = core.channel_text(c["title"] + c["summary"]); assert "3D" in said and "impossible power" in said and core.DEFAULTS["CHANNEL_NAME"][0] in said
+    assert "Reality on " + "Trial" not in json.dumps(d), "the old show is named nowhere in it"
     assert PAL.seed_issues() == [], "an item its own check refuses reaches no department"

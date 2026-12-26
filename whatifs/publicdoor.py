@@ -251,8 +251,8 @@ def _longs_public(mk, but=""):
     return out
 
 
-def _comps_public(mk, kind, but=""):
-    return sum(1 for r in store().rows("Specials") if r.get("kind") == kind and str(r.get("id") or "") != but and str(r.get("yt_id") or "").strip()
+def _comps_public(mk, kind, but="", fmt=None):
+    return sum(1 for r in store().rows("Specials") if r.get("kind") == kind and (fmt is None or r.get("format") == fmt) and str(r.get("id") or "") != but and str(r.get("yt_id") or "").strip()
                and str(r.get("ts") or "").startswith(mk) and str(r.get("status") or "").upper() == "POSTED")
 
 
@@ -262,7 +262,10 @@ def month_full(kind, film_id, now=None):
     from whatifs import shorts2 as SH
     now = now or now_utc(); mk = now.strftime("%Y-%m")
     if kind == "short" and SH._followup({"id": film_id}): return ""      # ONE COUNT (the desk, 22 Dec, point 7): what was made outside the planned count goes out outside it - seven for a hit and the winner's part bounded it where it was made
-    if kind == "short":
+    if kind in ("long", SETFILM) and G.long_first():      # long films first: the month's public comic films - the ones governor.long_videos_this_month counts; a set's film has SET_FILMS_MONTH and takes none of their places (26 Dec 2026)
+        if any(r.get("id") == film_id and r.get("format") != "comic" for r in store().rows("Specials")): return ""
+        have, most = _comps_public(mk, SETFILM, film_id, "comic"), G.max_long_videos()
+    elif kind == "short":
         have, most = _shorts_public(mk, film_id), MU.month_count(mk, now)
     elif kind == "long":
         have, most = _longs_public(mk, film_id), G.max_long_videos()
@@ -367,7 +370,7 @@ LONG_LINE = ("Long videos (the month's compilation too) wait until the film judg
 TOPIC_KINDS = ("short", "long")            # JOB 30 E9: the kinds that voice a new first line - the topic gate's (a compilation and Case Files voice none)
 TOPIC_VOID_LINE = ("No Short or long video is made or paid for meanwhile: the topic gate cannot pass a topic yet ({why}). "
                    "What is not made is owed afterwards within the month's number.")
-FELT_KEY = "feltscene"                     # his rule (item 1081): no Short is paid before a joined ten-second scene made him feel it - told once for the whole wait
+FELT_KEY = "feltscene"                     # the desk's rule after item 1081: no Short is paid before a joined ten-second scene made him feel it - told once for the whole wait
 FELT_LINE = ("No Short is made or paid for yet: first a joined ten-second scene must make you feel it. When one does, set the cell SCENE_FELT_OK to TRUE on your Sheet. "
              "Shorts already made are still checked and published.")
 LOST_DAYS_CELL = "CARD_OLD_DAYS"           # days a film may wait for its verdict, counted only while a calibrated judge could look (B5)
@@ -507,7 +510,7 @@ def may_start(kind, now=None, form=None, follow=False):
     C2 (desk, 22 Dec): judge_ready is earned on Shorts, so a kind outside JUDGED_KINDS is refused after it - the owner is told once that long videos
     wait (one line for ever, open or closed), and that line closes when "long" is in the list.
     follow = the start is the next film of a hit (shorts2.hand_full).
-    HIS RULE (item 1081; for every Short since the order of 22 Dec): a Short of any kind asks felt_lock before the judge; that line too is told once."""
+    THE DESK'S RULE (after item 1081; for every Short since the order of 22 Dec): a Short of any kind asks felt_lock before the judge; that line too is told once."""
     from whatifs import notify as NT
     from whatifs.core import S
     if S("CHANNEL_SHUT_AT"): return False, "YouTube says that our channel is closed"      # the open rows, row 11: also for a start he forces by hand

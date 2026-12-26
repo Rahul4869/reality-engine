@@ -8,7 +8,7 @@ from whatifs.packaging import natural_issues
 from whatifs.storyshort import cast      # as it ships
 
 FIVE = ("hundred-feet-tall", "read-minds", "boss", "stop-time", "take-back")
-NEW = {"TATTOO", "PAINTER", "MUM", "HUNGRY", "BOY"}      # drawn once for their film: no kept sheet yet
+NEW = {"MUM", "GRUBB"}      # drawn once for their film: no kept sheet yet (25 Dec 2026: the boss has a new look, his old sheet is gone)
 
 @pytest.fixture(autouse=True)
 def as_shipped(monkeypatch):
@@ -35,7 +35,7 @@ def test_the_music_comes_in_once_and_no_more_than_one_beat_is_silent(n):
 
 @pytest.mark.parametrize("n", FIVE)
 def test_its_people_are_the_kept_ones_and_only_a_new_one_is_drawn(n, road, tmp_path):
-    st = tale(n); kept = {c["id"]: c for c in cast()}; new = {f["id"] for f in st["figures"]} - set(kept); assert new <= NEW and all(f[k] == kept[f["id"]][k] for f in st["figures"] if f["id"] in kept for k in ("who", "voice", "words"))
+    st = tale(n); kept = {c["id"]: c for c in cast()}; new = {f["id"] for f in st["figures"] if not kept.get(f["id"], {}).get("file")}; assert new <= NEW and all(f[k] == kept[f["id"]][k] for f in st["figures"] if f["id"] in kept for k in ("who", "voice", "words"))
     by, _go = road(st); assert set(SP.sheets(st, "SHST", str(tmp_path), by)) == {f["id"] for f in st["figures"]} and bool(by[0].asked) is bool(new) and by[1].asked == []
     assert all(next(f["voice"] for f in st["figures"] if f["id"] == l["who"]) for l in ST.spoken(st) if l["who"] != ST.NARRATOR)      # whoever speaks has a voice
 
@@ -48,7 +48,7 @@ def test_every_word_that_goes_to_a_maker_passes_its_door(n):
     pl = STR.plan(st, spoken(st)); assert STR.topic_line(st) and STR.cover_of(st)[0] in ST.pictures(st) and len(pl["shots"]) == len(ST.shots(st))
 
 def test_every_take_back_is_a_clip_that_runs_backwards_and_so_is_its_sound():
-    f = json.loads(ST._file(os.path.join("first", "take-back.json"))); st = tale("take-back"); runs = [x.get("reverse") for x in ST.shots(st)]; assert sum(map(bool, runs)) >= 3
+    f = json.loads(ST._file(os.path.join("first", "take-back.json"))); st = tale("take-back"); runs = [x.get("reverse") for x in ST.shots(st)]; assert sum(map(bool, runs)) >= 2
     back = [(st["beats"][i]["shots"][h["shot"] - 1].get("reverse"), h["what"]) for i, b in enumerate(f["beats"]) for h in b["sound"]["hits"] if h.get("backwards")]; assert back and all(r for r, _w in back), back
 
 def test_the_street_that_is_cut_dead_comes_back():

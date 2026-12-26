@@ -2,15 +2,17 @@
 # Called by shorts2.voice for a story only. The voice is eleven.ElevenBackend, as for every Short (its money doors, its cache, its word timings); new here: more than one speaker, the tones, and the clock. A shot
 # lasts as long as the story planned it, or as long as its words need; nobody speaks in a silence; a line marked `spare` is left out when the film would run past its length.
 from __future__ import annotations
-import json, os
+import hashlib, json, os, shutil
 import numpy as np
 from whatifs.core import S, log
 from whatifs import storyshort as ST, storysound as SS
 
 # A story's tone -> the seller's audio tag. ElevenLabs' v4 page (best practices, read 23 Dec 2026) names [whispers] [laughs] [curious] [excited] [exhales] [mischievously] and says that descriptions of
-# a state work as well; one word each, so the word timings stay what they are. A tone without a mark is said as the voice says it.
+# a state work as well. A tone without a mark is said as the voice says it.
 MARKS = {"quiet": "[quietly]", "whisper": "[whispers]", "low": "[quietly]", "calm": "[calmly]", "warm": "[warmly]", "soft": "[softly]", "smile": "[smiling]", "amused": "[amused]", "wicked": "[mischievously]", "laughing": "[laughs]",
-         "quick": "[excited]", "surprised": "[surprised]", "breathless": "[breathless]", "rising": "[excited]", "breaking": "[tearful]", "stiff": "[nervously]"}
+         "quick": "[excited]", "surprised": "[surprised]", "breathless": "[breathless]", "rising": "[excited]", "breaking": "[tearful]", "stiff": "[nervously]",
+         "friend": "[incredulous, like telling a friend]"}      # of three ways to say a joke's line this one was heard as funny; "in awe" made it solemn, and laughter ordered as a word brought a gasp (25 Dec 2026)
+PLAIN = MARKS["calm"]
 FIRST_S, LEAD_S, TAIL_S = 0.05, 0.12, 0.13      # before a film's first word, before a beat's first word, after its last one
 SAME_S, OTHER_S = 0.18, 0.28                    # between two lines of one speaker, of two
 PRESS = ((1.0, 0), (0.95, 0), (0.9, 0), (0.9, 1), (0.8, 1), (0.7, 1), (0.6, 1))      # a film that runs long: the share of its wordless time that is kept, and whether its spare line is left out
@@ -25,25 +27,28 @@ def voices(st):
     return {"NARRATOR": mine, **{f["id"]: own(f["voice"]) for f in st["figures"] if f["voice"]}}
 
 def _units(st):
+    """The story's lines as they are spoken. All lines of one speaker are ONE take: a line that follows another of his always brings a tone, the plain one where its paper names none: before a tone he rested in 103 of 103 places of our own takes, before a mere space not always (25 Dec 2026)."""
     from whatifs.voice import Unit
-    out = []
+    out, spoke = [], set()
     for k, b in enumerate(st["beats"], 1):
-        for l in b["lines"]: u = Unit(l["say"], speaker=l["who"], beat=k, direction=l["tone"]); u.mark, u.heard = MARKS.get(l["tone"], ""), l.get("heard", ""); out.append((u, bool(l.get("spare"))))
+        for l in b["lines"]: u = Unit(l["say"], speaker=l["who"], beat=k, direction=l["tone"]); u.mark, u.heard = MARKS.get(l["tone"], "") or (PLAIN if l["who"] in spoke else ""), l.get("heard", ""); spoke.add(l["who"]); out.append((u, bool(l.get("spare"))))
     return out
 
 def _part(secs, mine, lead, tail):
-    """One run of shots without a silence in it: (its lines' starts, its shots' lengths). A line begins on the shot it belongs to when there is room; else one follows the other, and the shots get longer together."""
-    n, m, plan = len(mine), len(secs), sum(secs)
-    def place(on_shot):
+    """One run of shots without a silence in it: (its lines' starts, its shots' lengths). A line begins on the shot it belongs to. Words that need more than the whole run make their own shots longer, from the one they begin on to the one the next words
+    begin on: the others keep their length and their line (L24, 25 Dec 2026: the whole run was stretched, and the lines left their pictures)."""
+    n, m, secs = len(mine), len(secs), list(secs); own = [i * m // n for i in range(n)]
+    def place(grow):
         out, e = [], 0.0
         for i, (_q, who, d) in enumerate(mine):
             at = e + (0.0 if not i else SAME_S if who == mine[i - 1][1] else OTHER_S)
-            if on_shot or not i: at = max(at, sum(secs[:i * m // n]) + lead)
-            out.append(at); e = at + d
+            if not i or own[i] != own[i - 1] or not grow: at = max(at, sum(secs[:own[i]]) + lead)
+            out.append(at); e = at + d; to = own[i + 1] if i + 1 < n else m; room = sum(secs[own[i]:to]); need = e + (tail if to == m else 0.0) - sum(secs[:own[i]])
+            if grow and to > own[i] and need > room: secs[own[i]:to] = [x * need / room for x in secs[own[i]:to]]
         return out, e + tail if n else tail if tail > TAIL_S else 0.0
-    out, need = place(True)
-    if need > plan: out, need = place(False)
-    return out, [x * max(1.0, need / plan) for x in secs]
+    plan = sum(secs); out, need = place(False)
+    if n and need > plan: out, _need = place(True)
+    return out, secs if n else [x * max(1.0, need / plan) for x in secs]
 
 def _runs(secs, mine, waits, lead, end):
     """These shots and lines as one run, or as two when a line waits for a later shot of its own: what stands before that one keeps its length."""
@@ -97,12 +102,39 @@ def _faster(x, pace, base):
     import soundfile as sf
     y = sf.read(b, dtype="float32")[0]; os.remove(a); os.remove(b); return y
 
+KEPT = ("kept_voice.wav", "kept_voice.json")      # the spoken story beside the film's pieces, in their archive too (storypics.save): a job that was killed after its voice had to pay it again (25 Dec 2026)
+def _said_of(st, kind):
+    """What the voice and its clock were made from: the lines with their tones, who speaks them, and the lengths and silences they are laid on."""
+    return hashlib.sha256(json.dumps([kind, voices(st), ST.LEN_S, [[b["lines"], [x["seconds"] for x in b["shots"]], b["sound"]["silence"]] for b in st["beats"]]], sort_keys=True).encode()).hexdigest()
+
+def _kept(wd, key):
+    """The voice an earlier try of this film paid for, when it says the same words in the same voices; None = there is none."""
+    wav, js = (os.path.join(wd, n) for n in KEPT)
+    try:
+        with open(js, encoding="utf-8") as f: d = json.load(f)
+        if d["key"] != key: return None
+        out = os.path.join(wd, "voice.wav"); shutil.copyfile(wav, out)
+        with open(os.path.join(wd, "voice_timeline.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(d["voice"]["timeline"], f, indent=1)
+        return dict(d["voice"], wav=out, key=key, kept=True)
+    except (OSError, ValueError, KeyError, TypeError): return None
+
+def keep(v, wd):
+    """The voice laid beside the film's pieces for a next try. True = it is new and has to go into their archive. Never raises."""
+    if v.get("kept") or not v.get("key"): return False
+    try:
+        wav, js = (os.path.join(wd, n) for n in KEPT); shutil.copyfile(v["wav"], wav)
+        with open(js, "w", encoding="utf-8", newline="\n") as f: json.dump({"key": v["key"], "voice": {k: x for k, x in v.items() if k not in ("wav", "key")}}, f)
+        return True
+    except Exception as e: log(f"the voice was not laid beside the film's pieces ({type(e).__name__}): a next try speaks it again", "WARN"); return False
+
 def speak(st, ep, wd):
     """The story spoken: {"wav", "timeline", "seconds", "clock", "secs", "left_out", "pace"}, the timeline as voice.narrate writes it (one unit a line, a time for every word). Raises voice.NewVoiceOnce when the voice cannot
     speak now: the Short keeps its story and is voiced again later; storyshort.Held when its words do not fit into the longest film allowed, before any picture is paid."""
     from whatifs import eleven as EL, looks as LK, voice as V, voiceq as VQ
     us = _units(st); units = [u for u, _s in us]; kind = (LK.VOICE_KINDS.get(LK.voice_pick()[0]) or ("", "v4"))[1] or "v4"
     with EL.forcing("eleven", kind):
+        key = _said_of(st, kind)
+        if was := _kept(wd, key): log(f"Short {ep}: its voice was paid for by an earlier try and is used again", "INFO", ep); return was
         if not EL.wanted(short=True): raise V.NewVoiceOnce("the Shorts' voice could not speak: no key, or the month's ElevenLabs money of its plan is used up")
         try: be = EL.ElevenBackend(voices(st), episode=f"{ep}|short", take=True); be.figures = {f["id"] for f in st["figures"] if f["voice"] != ST.NARRATOR}; be.whole = True; be.prime(units)
         except Exception as e:
@@ -133,4 +165,4 @@ def speak(st, ep, wd):
     tl = {"style": "story", "humanized": True, "duration": round(total, 3), "units": rows, "engine": "eleven", "engine_note": "", "align": be.align, "tts_stats": be.stats, "eleven_voices": dict(be.spk), "eleven_notes": list(be.notes), "voice_fallback": []}
     with open(base + "_timeline.json", "w", encoding="utf-8", newline="\n") as f: json.dump(tl, f, indent=1)
     log(f"Short {ep}: {len(rows)} lines in {len(be.spk)} voices, {total:.1f} s" + (f"; left out for its length: {'; '.join(units[i].text for i in out)}" if out else "") + (f"; spoken {pace:g} times as fast" if pace > 1.0 else ""), "INFO", ep)
-    return {"wav": base + ".wav", "timeline": tl, "seconds": round(total, 3), "clock": clock, "secs": [round(c["end"] - c["start"], 3) for c in clock], "left_out": out, "pace": pace}
+    return {"wav": base + ".wav", "timeline": tl, "seconds": round(total, 3), "clock": clock, "secs": [round(c["end"] - c["start"], 3) for c in clock], "left_out": out, "pace": pace, "key": key}

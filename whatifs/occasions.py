@@ -67,13 +67,25 @@ def refresh_lunar_dates(now=None):
     except Exception: cur = {}
     keys = [k for k, (_n, rule, _b) in OCCASIONS.items() if rule == "lunar"]
     if all(str(y) in (cur.get(k) or {}) for k in keys): return False
-    from whatifs.models import ask, learn_paused
-    from whatifs.models import EnvelopeFull
-    if learn_paused("the search for next year's festival dates"): return False
-    try: out = ask("occasions_check", "Return JSON only: {key: 'YYYY-MM-DD'} for the requested festivals in the requested year, from official or widely published calendars.",
-              json.dumps({"year": y, "festivals": {k: OCCASIONS[k][0] for k in keys}}), want_json=True, max_tokens=600, search=True, fake_key="occasions_check")
-    except EnvelopeFull as e:
-        from whatifs.core import log, scrub
+    from whatifs import models as M
+    from whatifs.core import log, scrub
+    if M.learn_paused("the search for next year's festival dates"): return False
+    from whatifs import governor as G
+    asked = ("Return JSON only: {key: 'YYYY-MM-DD'} for the requested festivals in the requested year, from official or widely published calendars.",
+             json.dumps({"year": y, "festivals": {k: OCCASIONS[k][0] for k in keys}}))
+    out = None
+    try:                                                            # Job 67 part 8: Claude alone first; with no Claude money or no answer, Gemini's quick model once
+        if G.claude_allowed():
+            try: out = M.ask("occasions_check", *asked, want_json=True, max_tokens=600, search=True, fake_key="occasions_check")
+            except M.EnvelopeFull: raise
+            except Exception as e: log(f"festival dates: Claude gave no answer ({scrub(e)[:120]}) - the quick Google model is asked once", "WARN")
+        else: M._ring_fence("occasions_check")                      # the month's money door is asked before any other model
+        if out is None:
+            try:
+                with M.cost_as("occasions_check"): out = M.ask("flash", *asked, want_json=True, max_tokens=600, search=True, fake_key="occasions_check")
+            except M.EnvelopeFull: raise
+            except Exception as e: log(f"festival dates: no model answered ({scrub(e)[:120]}) - the next Sunday asks again", "WARN"); return False
+    except M.EnvelopeFull as e:                                     # the door says no: nobody else is asked
         log(f"occasions check skipped: {scrub(e)}", "WARN"); return False
     added = []
     for k in keys:
