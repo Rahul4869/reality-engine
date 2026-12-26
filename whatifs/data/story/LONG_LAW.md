@@ -8,8 +8,8 @@ What a story of eight minutes and more needs beside the Shorts' law. Out of a st
 - The first picture returns near the end, the same view, with one thing changed; that one thing is what moves.
 - The last minute goes heart, laugh, new riddle, in this order.
 
-THE ARC AND THE ENDS (25 Dec 2026, JOB 71): the comic films of 9 to 14 minutes. Code counts every point it can (whatifs/comicwrite.py); the rest is the writer's.
-1. The voice runs 1,700 to 2,000 words, about 2.8 words a second: 540 to 840 seconds.
+THE ARC AND THE ENDS (25 Dec 2026, JOB 71): the comic films of 8 to 11 minutes. Code counts every point it can (whatifs/comicwrite.py); the rest is the writer's.
+1. The voice runs 1,340 to 1,850 words, about 2.8 words a second: 480 to 660 seconds.
 2. 0 to 15 s: one small unfair or impossible thing, SEEN; the first laugh by 25 s. By 45 s it is paid back and the power is shown.
 3. To 3:30: seven to twelve small steps of 16 to 25 s each, each caused by the one before (BUT, SO), never a list.
 4. To 40 per cent of the time: larger, for others, with one warm scene that has no joke.

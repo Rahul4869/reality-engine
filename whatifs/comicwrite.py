@@ -4,9 +4,7 @@ import re
 # ------------------------------------------------------------------ part 1: the counts (Rs 0, before any picture)
 WPS = 2.8                       # words a second of the voice, for the clock that stands in before there is a voice
 LINE_MOST = 14                  # words in one line
-ALL_WORDS = (1596, 2000)        # words in all (Job 80: from ORDER_S[0] at WPS, was 1700)
-VOICE_S = (540, 840)            # the voice's length, 9 to 14 minutes (the arc): the hold
-ORDER_S = (570, 630)            # Job 80: the words are ordered at so many seconds of voice (comicfilm's plan reckons with the top)
+ORDER_SPAN_S = 30               # the words are ordered at the middle of the film's seconds, so many seconds either way
 NEW_GAP_S = 9.0                 # the most seconds between two "new" lines (aim 4 to 8)
 BEAT_GAP_S = 12.0               # the most seconds without a joke, a hurt or a fact
 PLACE_MOST_S = 35.0             # one place at most so long (its still lines not counted); Job 82: the average of 20 s a place went
@@ -31,6 +29,26 @@ def _way(l):
     """Job 82: how the idea strikes in a line: the hero says it, somebody else does it, or we only see it (the narrator's line)."""
     w = str((l or {}).get("who") or "").strip().lower()
     return "the hero says it" if w == "hero" else "somebody else does it" if w else "we only see it"
+
+
+def seconds():
+    """The film's length, its voices: comicfilm.SECONDS, read when asked."""
+    from whatifs import comicfilm
+    return comicfilm.SECONDS
+
+
+def order_s():
+    """Job 80: the seconds of voice the words are ordered at."""
+    m = round(sum(seconds()) / 2); return m - ORDER_SPAN_S, m + ORDER_SPAN_S
+
+
+def all_words(): return tuple(round(s * WPS) for s in seconds())
+
+
+def stage():
+    """Is the next film written for our own stage (cell COMIC_DRAWER)?"""
+    from whatifs.core import S
+    return str(S("COMIC_DRAWER")).strip().lower() == "stage"
 
 
 def _say(l): return " ".join(str((l or {}).get("say") or "").split())
@@ -144,8 +162,9 @@ def counts(lines, clock, rows=()):
     if other is None or other > SECOND_BY_S: F.append((other if other is not None else 0.0, f"no second voice by {SECOND_BY_S:.0f} s"))
     F += _gaps([0.0] + [at(i) for i, w in enumerate(who) if w] + [end], ALONE_MOST_S, "the narrator alone")
     n = sum(len(_say(l).split()) for l in lines)
-    if not ALL_WORDS[0] <= n <= ALL_WORDS[1]: F.append((0.0, f"{n} words in all, not {ALL_WORDS[0]} to {ALL_WORDS[1]}"))
-    if not VOICE_S[0] <= end <= VOICE_S[1]: F.append((end, f"the voice lasts {end:.0f} s, not {VOICE_S[0]} to {VOICE_S[1]}"))
+    words, voice = all_words(), seconds()
+    if not words[0] <= n <= words[1]: F.append((0.0, f"{n} words in all, not {words[0]} to {words[1]}"))
+    if not voice[0] <= end <= voice[1]: F.append((end, f"the voice lasts {end:.0f} s, not {voice[0]:.0f} to {voice[1]:.0f}"))
     return [f"at {t:.0f} s: {say}" for t, say in sorted(F, key=lambda x: x[0])]
 
 
@@ -527,7 +546,7 @@ def _dull(x):
 def _prompt(*parts): return "\n\n".join(p for p in parts if p)
 
 
-ROOM = """You write the words of a story film of 9 to 14 minutes, a quick drawn comic: a narrator and a few voices, pictures drawn once and moved by code.
+ROOM = """You write the words of a story film of %s to %s minutes, %s
 THE LAW of these films follows. Every point of it is a rule for you, above all the section THE ARC AND THE ENDS."""
 SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answer ONLY with this JSON:
 {"want": "what the hero wants", "secret": "what the hero hides, and from whom", "rule": "the ONE rule of the power, one sentence",
@@ -577,7 +596,15 @@ First ask which thing already running could get in the way here: a clash is bett
 Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in the same form]}], "facts": [{"line": line number, "say": "the mended line, or empty: it goes", "source": ""}]}"""
 
 
-def _system(step_text): return _prompt(ROOM, law(), step_text, ONLY_JSON)
+LOOK = {False: "a quick drawn comic: a narrator and a few voices, pictures drawn once and moved by code.",
+        True: "played on a small stage by jointed people who DO things: the camera stands still, and what happens is a deed that is seen, never a drawn picture. A narrator and a few voices."}
+
+
+def room():
+    a, b = seconds(); return ROOM % (f"{a / 60:g}", f"{b / 60:g}", LOOK[stage()])
+
+
+def _system(step_text): return _prompt(room(), law(), step_text, ONLY_JSON)
 
 
 def _heard_seen(l):
@@ -608,7 +635,7 @@ def words_step(spine, purse, ask, book):
     sc = spine["scenes"]; cut = [0, len(sc) // 3, 2 * len(sc) // 3, len(sc)]; lines, chapters, prev = [], [], []
     for a in range(3):
         before = _prompt("THE WHOLE ACT BEFORE\n" + json.dumps([{k: l[k] for k in ("say", "who", "seen", *FL.MARKS) if k in l} for l in prev]), "PLANTED, NOT YET PAID: " + (", ".join(open_plants(lines)) or "none")) if lines else ""
-        got = book.get(f"act{a + 1}", purse, lambda: ask_read(purse, ask, "words", _system(WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=round(sum(ORDER_S) / 2 * WPS / 3), s0=ORDER_S[0], s1=ORDER_S[1])),
+        got = book.get(f"act{a + 1}", purse, lambda: ask_read(purse, ask, "words", _system(WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=round(sum(order_s()) / 2 * WPS / 3), s0=order_s()[0], s1=order_s()[1])),
                                                            _prompt("THE SPINE\n" + json.dumps(spine), before), read_act))
         chapters += [dict(c, line=c["line"] + len(lines)) for c in got["chapters"]]; lines += got["lines"]; prev = got["lines"]
     return lines, chapters
