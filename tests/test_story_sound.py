@@ -143,3 +143,11 @@ def test_what_we_have_no_recording_of_is_left_out_and_said_never_made(monkeypatc
 def test_the_strings_open_when_two_hearts_meet_and_bend_when_they_part():
     a, b = SS.two("join", "TENDER", 3.0), SS.two("away", "TENDER", 3.0); assert level(a, 1.2, 2.0) > 3 * level(a, 0.0, 0.3) and level(b, 1.2, 2.0) > 0.05 and abs(np.corrcoef(a, b)[0, 1]) < 0.9
     assert SS.two("", "TENDER", 3.0) is None and SS.two("miss", "TENDER", 3.0) is None and SS.two("join", "TENDER", 0.5) is None
+
+@pytest.mark.parametrize("narrator", ["Darian", "Sawyer", "Eldrin", "Caleb"])
+def test_every_figures_voice_has_a_stand_in_of_its_own(narrator, setting):
+    """A refused voice without one fell to the narrator: an old man then sounded like the one who tells the film (26 Dec 2026)."""
+    from whatifs import eleven as EL
+    setting("SHORT_VOICE_D", f"voice_el_v4|{narrator}")
+    for kind, v in SS.CAST.items():
+        if v: assert v in EL.CLOSEST and EL.stand_in([v], "figure") not in ("", v, narrator), (kind, v)

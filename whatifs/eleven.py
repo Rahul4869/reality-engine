@@ -36,7 +36,7 @@ ENDS = {old: new for new, (_id, old) in LASTING.items() if old != new}      # a 
 DEFAULT_VOICE = str(DEFAULTS["SHORT_VOICE_D"][0]).partition("|")[2]      # his pick for the Shorts, named in ONE place (core.py, cell SHORT_VOICE_D); any voice nobody knows falls to it
 DOC_VOICES = tuple(LASTING)                             # the voices known here when fal's live schema cannot be read
 SHORT_PICKS = ("Darian", "Sawyer", "Eldrin")            # his ear, 22 Dec 2026 (item 1057): who speaks a Short, in this order - a refused voice's place is taken by the next one
-CLOSEST = {"Eldrin": "Sawyer", "Sawyer": "Darian", "Darian": "Sawyer", "Finley": "Eldrin", "Caleb": "Eddie", "Lawrence": "Warren", "Alicia": "Elara", "Jade": "Talia", "Elara": "Jade", "Florence": "Alicia"}      # a long video's ONE stand-in
+CLOSEST = {"Eldrin": "Sawyer", "Sawyer": "Darian", "Darian": "Sawyer", "Finley": "Eldrin", "Caleb": "Eddie", "Lawrence": "Warren", "Alicia": "Elara", "Jade": "Talia", "Elara": "Jade", "Florence": "Alicia", "Wyatt": "Caleb"}      # a long video's ONE stand-in
 TAGS_USED = ("[whispers]", "[sighs]", "[exhales]", "[curious]", "[excited]", "[laughs]")      # each one on ElevenLabs' v4 list
 MOOD = {"A": "Beat-led instrumental underscore for a short science story: a dry, tight pulse of drums, plucked notes and short bass notes that builds "
              "tension, then awe; minor key; no sustained pads, no held chords, no drones; steady and unobtrusive so a voice can speak over it; no vocals",
@@ -151,6 +151,8 @@ def stand_in(out, short=False):
     """LASTING VOICES: who speaks next once the voices `out` were refused (the first of them is the voice that was asked); '' = nobody is left. A Short:
     the next of SHORT_PICKS; a figure of a story ("figure"): the one closest to it. A long video: ONE voice - the lasting one that follows an old voice, or the closest to a lasting one."""
     if short and short != "figure": return next((v for v in SHORT_PICKS if v not in out), "")
+    if short and len(out) == 1:      # a figure: never the one who tells the film (26 Dec 2026)
+        tells = short_voice() or DEFAULT_VOICE; return next(v for v in (CLOSEST.get(out[0]), "Caleb", "Eddie") if v and v != tells and v not in out)
     return "" if len(out) > 1 else ENDS.get(out[0]) or CLOSEST.get(out[0], DEFAULT_VOICE)
 
 _GONE, _CARD = {}, threading.Lock()
