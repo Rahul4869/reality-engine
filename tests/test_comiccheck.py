@@ -310,3 +310,15 @@ def test_the_maker_may_hand_over_the_full_record_with_the_film_at_hand(film, sho
     lk = Looks(); s, ev = CC.verdict(rec(id="SC0500"), str(film), see=lk.see, watch=lk.watch); assert s == "pass" and len(lk.asked) == 2, ev      # comicfilm (Job 74) calls it so, before its row is written
     assert CC.verdict(rec(id="SC0501", missed=[1]), str(film), see=lk.see, watch=lk.watch)[1]["mend"] == [{"line": 1}]
     assert CC.verdict(rec(id="SC0502"), None)[0] == "void" and CC.verdict(rec(id="SC0502"), str(tmp_path / "none.mp4"))[0] == "void"
+
+
+def test_an_even_surface_is_never_taken_for_words(monkeypatch):
+    """One version of cv2 gives an even surface a full hit; the words that do stand there are still read."""
+    import cv2, numpy as np
+    from whatifs import comiccheck as CC
+    real = cv2.matchTemplate; grey = np.full((1080, 1920, 3), 200, np.uint8)
+    def full(g, t, how):
+        r = real(g, t, how).copy(); h, w = t.shape
+        r[cv2.boxFilter(g, cv2.CV_64F, (w, h), anchor=(0, 0))[:r.shape[0], :r.shape[1]] == g[0, 0]] = 1.0; return r
+    monkeypatch.setattr(cv2, "matchTemplate", full)
+    assert CC.read_words(grey, "GOOD NIGHT")["found"] is False

@@ -223,6 +223,8 @@ def _lum(v):
     c = np.asarray(v, np.float64) / 255.0; c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
     return 0.2126 * c[..., 2] + 0.7152 * c[..., 1] + 0.0722 * c[..., 0]      # BGR
 
+TEXT_FLAT = 4.0                # under this spread (grey levels squared) a piece of the picture is an even surface
+
 def read_words(frame, s, turns=(0,)):
     """Where code reads the words s on one frame (BGR, 1080 high): {"found", "score", "box": (x0, y0, x1, y1), "px": their height, "contrast"}. Found by the edges of their drawing, at every size."""
     import cv2
@@ -231,7 +233,8 @@ def read_words(frame, s, turns=(0,)):
     for px, ang in ((p, a) for p in np.geomspace(20, 260, 52) for a in turns):      # sizes 5 per cent apart; a board or a sign leans a few degrees as comicshots draws it
         t = _turned(_drawn(s, px * k), ang)
         if t.shape[0] >= g.shape[0] or t.shape[1] >= g.shape[1] or t.shape[0] < 4 or t.min() == t.max(): continue
-        r = np.abs(cv2.matchTemplate(g, cv2.GaussianBlur(t, (3, 3), 0).astype(np.float32), cv2.TM_CCOEFF_NORMED)); _lo, sc, _l, loc = cv2.minMaxLoc(r)      # dark words on light and light on dark alike
+        h, w = t.shape; at = (slice(0, g.shape[0] - h + 1), slice(0, g.shape[1] - w + 1)); mean = cv2.boxFilter(g, cv2.CV_64F, (w, h), anchor=(0, 0))[at]; flat = cv2.sqrBoxFilter(g, cv2.CV_64F, (w, h), anchor=(0, 0))[at] - mean ** 2 < TEXT_FLAT      # an even surface holds no words, whatever the comparison says of it (some versions of cv2 call it a full hit)
+        r = np.abs(cv2.matchTemplate(g, cv2.GaussianBlur(t, (3, 3), 0).astype(np.float32), cv2.TM_CCOEFF_NORMED)); r[flat] = 0.0; _lo, sc, _l, loc = cv2.minMaxLoc(r)      # dark words on light and light on dark alike
         if sc > best[0]: best = (float(sc), loc, t, px)
     sc, loc, t, _px = best
     if t is None or sc < TEXT_FIND: return {"found": False, "score": round(max(sc, 0.0), 3)}

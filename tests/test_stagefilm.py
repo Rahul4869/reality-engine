@@ -23,7 +23,8 @@ def test_it_is_drawn_by_the_stage_and_buys_no_picture(stage):
     wd = os.path.join(CF.WORK, "b"); os.makedirs(wd); SF._back({"id": r["id"]}, wd, "rec"); rec = json.load(open(os.path.join(wd, "comic.json")))
     assert rec["drawer"] == "stage" and rec["life"] == {"1": 0.03} and rec["inside"] == {"1": {"TOM": 1}} and rec["texts"] == {"2": {"text": "11", "px": 300}}      # what comiccheck asks of a film of the stage
 
-def test_a_film_of_the_old_drawer_is_as_it_was(road):
+def test_a_film_of_the_old_drawer_is_as_it_was(road, setting):
+    setting("COMIC_DRAWER", "cutout")
     r = CF.run(NOW); assert r["ok"] and road.bought and [c[0] for c in road.calls].count("scenes") == 1; wd = os.path.join(CF.WORK, "b"); os.makedirs(wd); SF._back({"id": r["id"]}, wd, "rec"); assert "drawer" not in json.load(open(os.path.join(wd, "comic.json")))
 
 def test_waiting_for_the_machines_costs_the_film_none_of_its_jobs(stage, monkeypatch):
