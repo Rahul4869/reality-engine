@@ -6,7 +6,7 @@ import { Kit, floorSheet, flat, stain, lights, bench, tree, bin, lampPost } from
 // the backdrop by state: sky and pond one calm colour at the height of a head; far = the bank, sun = the low light at the upper right
 const SKY = { day: ['#4a78b4', '#3f6aa2', '#2c4a70', '#8fc0e8'], evening: ['#6a5c9e', '#5e528e', '#3c3462', '#e8893e'], night: ['#566cb4', '#4a5e9e', '#2a3666', '#8a9ad8'] };
 export function place(o = {}) {
-  const root = new THREE.Group(), K = { root, sat: 1.45, edge: ['#25404a', '#c87a32'] }, add = x => { root.add(x); return x; };
+  const root = new THREE.Group(), K = { root, kind: 'outside', sat: 1.45, edge: ['#25404a', '#c87a32'] }, add = x => { root.add(x); return x; };
   const grass = drawTex(256, 256, (g, w, h) => { g.fillStyle = '#4f8246'; g.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { g.fillStyle = i % 3 ? 'rgba(60,90,40,0.22)' : 'rgba(170,190,110,0.2)'; g.fillRect((i * 97.3) % w, (i * 57.1) % h, 2, 5 + i % 4); } }, { repeat: 1 });
   add(floorSheet(100, 24, grass, 0, 10, [50, 12]));
   const gravel = drawTex(256, 128, (g, w, h) => { g.fillStyle = '#c29862'; g.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { g.fillStyle = i % 2 ? 'rgba(90,80,60,0.18)' : 'rgba(255,250,230,0.18)'; g.fillRect((i * 83.1) % w, (i * 41.7) % h, 3, 2); } }, { repeat: 1 });
@@ -38,7 +38,7 @@ export function place(o = {}) {
   K.see = () => {};
   const STATES = { day: { lit: '#fffaf0', shade: '#8f9cc6', key: [-0.5, 0.72, 0.48] }, evening: { lit: '#ffead6', shade: '#7f78b8', key: [0.78, 0.4, 0.48] }, night: { lit: '#dde4ff', shade: '#6468a8', key: [0.35, 0.8, 0.46] } };
   K.light = n => { const s = STATES[n] ? n : 'day', S = STATES[s]; lp.set(s); paint(s); far.root.visible = true; lights(s, {}); U.uRimOn.value = s === 'night' ? 1 : 0; U.uKeyRoom.value.set(S.lit); U.uShRoom.value.set(S.shade);
-    pools([...(s === 'night' ? [{ kind: 'cone', at: [-6.9, 3.6, 0.4], to: [-5.4, 0, 1.6], deg: 32, col: '#ffe2a0', gain: 1.45 }] : []), { kind: 'ground', at: [8, 0, 0.0], dir: [-1, 0, 0.14], len: 18, w: [0.35, 0.55], col: s === 'evening' ? '#ffc078' : '#fff2c8', gain: s === 'evening' ? 1.6 : 1.25, k: s === 'night' ? 0 : 1 }]);
+    pools([...(s === 'night' ? [{ kind: 'cone', at: [-6.9, 3.6, 0.4], to: [-5.4, 0, 1.6], deg: U.uLeadOn.value > 0.5 ? 23 : 32, col: U.uLeadOn.value > 0.5 ? '#ffd685' : '#ffe2a0', gain: 1.45 }] : []), { kind: 'ground', at: [8, 0, 0.0], dir: [-1, 0, 0.14], len: 18, w: [0.35, 0.55], col: s === 'evening' ? '#ffc078' : '#fff2c8', gain: s === 'evening' ? 1.6 : 1.25, k: s === 'night' ? 0 : 1 }]);   // LEADS at night: the lamp pool about 3.2 m across
     return { key: S.key, back: SKY[s][0] }; };
   K.update = t => { far.root.position.x = ((23.5 - t * 1.1) % 34 + 34) % 34 - 17; };
   K.things = {}; // nothing here opens

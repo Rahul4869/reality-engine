@@ -23,7 +23,8 @@ void main(){ vec3 c=texture2D(tMap,vUv).rgb*0.2042;
 const DOWN_FS = `uniform sampler2D tMap; uniform vec2 uTex; varying vec2 vUv;
 void main(){ vec3 c=texture2D(tMap,vUv+vec2(-uTex.x,-uTex.y)).rgb+texture2D(tMap,vUv+vec2(uTex.x,-uTex.y)).rgb+texture2D(tMap,vUv+vec2(-uTex.x,uTex.y)).rgb+texture2D(tMap,vUv+uTex).rgb; gl_FragColor=vec4(c*0.25,1.0); }`;
 const SCREEN_FS = `uniform sampler2D tNear,tWide,tCore; uniform float uStr; varying vec2 vUv;
-void main(){ vec3 core=texture2D(tCore,vUv).rgb; vec3 halo=max(texture2D(tNear,vUv).rgb-core,vec3(0.0))*0.85+max(texture2D(tWide,vUv).rgb-core,vec3(0.0))*0.55; gl_FragColor=vec4(clamp(halo*uStr,0.0,1.0),1.0); }`;
+void main(){ vec2 px=1.5*vec2(dFdx(vUv.x),dFdy(vUv.y)); vec3 core=texture2D(tCore,vUv).rgb; core=max(core,max(max(texture2D(tCore,vUv+vec2(px.x,0.0)).rgb,texture2D(tCore,vUv-vec2(px.x,0.0)).rgb),max(texture2D(tCore,vUv+vec2(0.0,px.y)).rgb,texture2D(tCore,vUv-vec2(0.0,px.y)).rgb)));   // the ink line beside a lamp stays black
+ vec3 halo=max(texture2D(tNear,vUv).rgb-core,vec3(0.0))*0.85+max(texture2D(tWide,vUv).rgb-core,vec3(0.0))*0.55; gl_FragColor=vec4(clamp(halo*uStr,0.0,1.0),1.0); }`;
 const BEAM_VS = `attribute float aWeight; varying vec3 vW; varying float vWgt; varying vec3 vNv; varying vec3 vVv; varying vec3 vNo;
 void main(){ vec4 wp=modelMatrix*vec4(position,1.0); vec4 mv=viewMatrix*wp; vW=wp.xyz; vWgt=aWeight; vNv=normalMatrix*normal; vVv=-mv.xyz; vNo=normal; gl_Position=projectionMatrix*mv; }`;
 const BEAM_FS = `uniform vec3 uColor,uAt,uDir,uU,uV; uniform vec2 uHalf; uniform float uLen,uStrength,uKind; varying vec3 vW; varying float vWgt; varying vec3 vNv; varying vec3 vVv; varying vec3 vNo;
@@ -169,7 +170,7 @@ export function lit(R, scene, cam, o = {}) {
     if (buildBeams(state)) { scene.add(beamGroup); beamsIn = true; }
     R.setRenderTarget(null); R.autoClear = true; R.render(scene, cam);
     if (oldShadowAuto) R.shadowMap.autoUpdate = false;            // the glow's drawing needs no new ones
-    baseInfo = { ...R.info.render };
+    baseInfo = { ...R.info.render }; delete baseInfo.frame;      // three.js sends a body to the graphics card once a number of `frame`: turned back, the next picture keeps the old pose
     if (beamsIn) { scene.remove(beamGroup); beamsIn = false; }
 
     U.uOnlyGlow.value = 1; U.uMirrorOn.value = 0; U.uGrade.value.w = 0; scene.background = null;
@@ -179,7 +180,7 @@ export function lit(R, scene, cam, o = {}) {
     blurPair(R, T.ga, T.gb, 10 * T.hh / 1080, T.hw, T.hh);
     downMat.uniforms.tMap.value = T.ga.texture; downMat.uniforms.uTex.value.set(0.5 / T.hw, 0.5 / T.hh); quadDraw(R, downMat, T.wa);
     blurPair(R, T.wa, T.wb, 60 * T.qh / 1080, T.qw, T.qh);
-    screenMat.uniforms.tNear.value = T.ga.texture; screenMat.uniforms.tWide.value = T.wa.texture; screenMat.uniforms.tCore.value = T.core.texture; screenMat.uniforms.uStr.value = cfg.glow;
+    screenMat.uniforms.tNear.value = T.ga.texture; screenMat.uniforms.tWide.value = T.wa.texture; screenMat.uniforms.tCore.value = T.core.texture; screenMat.uniforms.uStr.value = cfg.glow * (state === 'night' && U.uLeadOn.value > 0.5 ? 2 / 3 : 1);   // LEADS: the halo at night is cut by a third, so the pools themselves, not their glow, carry the light
     R.autoClear = false; quadDraw(R, screenMat, null);
     if (baseInfo) Object.assign(R.info.render, baseInfo);
   } finally {

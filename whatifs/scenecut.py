@@ -144,7 +144,7 @@ def paper(script, voice, c):
         for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
             who = None if ln is None else clock["lines"][ln].get("who")
             if who and w["t1"] > x and w["t0"] < y: said.append({"who": who, "w": w.get("w") or "", "t0": round(max(w["t0"], x) - x + base, 3), "t1": round(min(w["t1"], y) - x + base, 3)})
-    return {"fps": FPS, "place": rows[c["s"]].get("set") or rows[c["s"]].get("place"), "frames": b - a + lead, "t0": a / FPS, "shots": shots, "said": said}
+    return {"fps": FPS, "place": rows[c["s"]].get("set") or rows[c["s"]].get("place"), "frames": b - a + lead, "t0": a / FPS, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0}
 
 def pieces(voice, c):
     """[(from, to, seconds it fills)] of the film's sound the Short is made of: its "What if ...", then the run, to the frame."""
@@ -207,7 +207,15 @@ def cover(frame, title, path):
     if len(w) > 2: w = [" ".join(w[:2]), w[2]] if len(w[0] + w[1]) <= len(w[1] + w[2]) else [w[0], " ".join(w[1:])]
     wide = lambda: max(dr.textlength(x, font=DR.font(size)) + 2 * (size // 14) for x in w)
     while size > 70 and (wide() > W - 2 * RIGHT or int(size * 1.12) * len(w) > 480): size -= 6
-    font = DR.font(size); step = int(size * 1.12); y = 1620 - step * len(w)
+    from whatifs import clickrules as CK
+    font = DR.font(size); step = int(size * 1.12); y = 1620 - step * len(w); lo, hi = CK.UPRIGHT_BAND[0] * H / CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H / CK.UPRIGHT_SIZE[1]
+    while w:
+        sw = size // 14; ys = [dr.textbbox(((W - dr.textlength(x, font=font)) / 2, y + i * step), x, font=font, stroke_width=sw) for i, x in enumerate(w)]
+        box = [min(b[0] for b in ys), min(b[1] for b in ys), max(b[2] for b in ys), max(b[3] for b in ys)]
+        if not CK.upright_faults((W, H), [("the words", box)]): break
+        if box[3] > hi: y -= int(box[3] - hi) + 1
+        elif box[1] < lo: y += int(lo - box[1]) + 1
+        if (box[3] - box[1]) > (hi - lo) and size > 70: size = max(70, size - 6); font = DR.font(size); step = int(size * 1.12)
     for x in w:
         dr.text(((W - dr.textlength(x, font=font)) / 2, y), x, font=font, fill=(255, 210, 63), stroke_width=size // 14, stroke_fill=(23, 15, 28)); y += step
     im.save(path, quality=92); return path

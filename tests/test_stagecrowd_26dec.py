@@ -65,7 +65,7 @@ def test_an_empty_list_keeps_the_place_empty_for_the_whole_scene():
 def test_a_shots_own_crowd_stands_in_its_shot_and_the_other_shots_keep_the_passers_by():
     p = paper(row(), row(line=1, crowd=[{"n": 4, "deed": "laugh"}])); js = pathlib.Path(SR.__file__).with_name("stage").joinpath("people_crowd.js").read_text(encoding="utf-8")
     assert p["crowd"] and "crowd" not in p["shots"][0] and p["shots"][1]["crowd"] == [{"n": 4, "deed": "laugh"}]
-    assert "if (P.crowd && !s.crowd) want.add" in js and "if (s.crowd?.length) want.add" in js      # never both in one picture
+    assert "life = P.crowd && !s.crowd && !bare;" in js and "if (life) want.add" in js and "if (s.crowd?.length) want.add" in js      # never both in one picture, and nobody in a moment typed by hand
 
 
 def test_the_words_are_the_drawers():

@@ -1,0 +1,43 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p out; python gt/cover_up.py > out/say.txt 2>&1"
+          - "mkdir -p out; python -m pytest -q -p no:cacheprovider tests/test_alarms_24dec.py tests/test_alone_25dec.py tests/test_alonelong_25dec.py tests/test_ask_24dec.py tests/test_clickrules_26dec.py tests/test_comicfilm.py tests/test_comicwrite.py tests/test_cover_field_25dec.py tests/test_cover_middle_27dec.py tests/test_coverpage_26dec.py tests/test_covers_24dec.py tests/test_coverstep_25dec.py tests/test_cut_24dec.py tests/test_director_24dec.py tests/test_filmkeep_25dec.py tests/test_finish_25dec.py tests/test_follow2_voices.py tests/test_four_small_25dec.py tests/test_hands_24dec.py tests/test_hourfilm.py tests/test_hunt_money_24dec.py tests/test_hunt_outside_25dec.py tests/test_job67_dollars.py tests/test_job67_handback.py tests/test_job89.py tests/test_kept_25dec.py tests/test_layers_there_24dec.py tests/test_livesim_watched_24dec.py tests/test_long_road.py tests/test_longlife_26dec.py tests/test_longmoney_26dec.py tests/test_longposted_26dec.py tests/test_looks_24dec.py tests/test_p1_credit.py tests/test_paid_24dec.py tests/test_paintedcover_27dec.py tests/test_s1f_google_credit.py tests/test_scenecut_26dec.py tests/test_set_film.py tests/test_stage1_frame0.py tests/test_stage1_heard.py tests/test_steady2_24dec.py tests/test_story_run.py tests/test_story_voice.py tests/test_tail_24dec.py tests/test_taken_away_26dec.py tests/test_taken_away_long_26dec.py tests/test_v12_owner.py tests/test_v12_strategy.py tests/test_v12_v4c_18.py tests/test_v12_v4c_2.py tests/test_voice_ages_27dec.py  tests/test_docs_current.py > out/tests.txt 2>&1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2

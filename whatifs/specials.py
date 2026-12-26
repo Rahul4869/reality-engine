@@ -215,8 +215,18 @@ def _cover(frame, title, path, W, H):
     from whatifs.media import font
     im = Image.open(frame).convert("RGB"); r = max(W / im.width, H / im.height)
     im = im.resize((int(im.width * r) + 1, int(im.height * r) + 1)); x0, y0 = (im.width - W) // 2, (im.height - H) // 2; im = im.crop((x0, y0, x0 + W, y0 + H))
-    d = ImageDraw.Draw(im); f = font(max(28, W // 9)); y = int(H * 0.70)
-    for line in _wrap(d, title.upper(), f, int(W * 0.9))[:3]:
+    d = ImageDraw.Draw(im); sz = max(28, W // 9); f = font(sz); lines = _wrap(d, title.upper(), f, int(W * 0.9))[:3]; y = int(H * 0.70)
+    if H > W and lines:
+        from whatifs import clickrules as CK
+        lo, hi = CK.UPRIGHT_BAND[0] * H / CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H / CK.UPRIGHT_SIZE[1]
+        while True:
+            step = int(f.size * 1.15); ys = [d.textbbox(((W - d.textlength(ln, font=f)) / 2, y + i * step), ln, font=f) for i, ln in enumerate(lines)]
+            box = [min(b[0] for b in ys), min(b[1] for b in ys), max(b[2] for b in ys) + 3, max(b[3] for b in ys) + 3]
+            if not CK.upright_faults((W, H), [("the words", box)]): break
+            if box[3] > hi: y -= int(box[3] - hi) + 1
+            elif box[1] < lo: y += int(lo - box[1]) + 1
+            if (box[3] - box[1]) > (hi - lo) and sz > 28: sz = max(28, sz - 6); f = font(sz); lines = _wrap(d, title.upper(), f, int(W * 0.9))[:3]
+    for line in lines:
         w = d.textlength(line, font=f); d.text(((W - w) / 2 + 3, y + 3), line, font=f, fill=(0, 0, 0)); d.text(((W - w) / 2, y), line, font=f, fill=(255, 214, 0)); y += int(f.size * 1.15)
     im.save(path, "PNG"); return path
 

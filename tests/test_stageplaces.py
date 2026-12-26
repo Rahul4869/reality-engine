@@ -13,12 +13,17 @@ def cat(): return json.loads(CAT.read_text(encoding="utf-8"))
 def files(): return sorted(f.stem[6:] for f in STAGE.glob("place_*.js"))
 
 
-def test_every_set_has_an_entry_with_six_spots():
+SPOTS = {"airport": 8, "runway": 7}      # every set has six spots, except the airport (its second counter adds two) and the runway (its desk adds a seventh)
+
+
+def test_every_set_has_an_entry_with_its_spots():
     got = cat()
     assert sorted(got) == files() and list(got) == sorted(got)
     for n, e in got.items():
-        assert sorted(e) == ["kind", "lights", "put", "spots", "things", "walls"], n
-        assert len(e["spots"]) == 6 and all(isinstance(v, str) for v in e["spots"].values()), n
+        assert sorted(e) == (["inside", "kind", "lights", "put", "spots", "things", "walls"] if e["kind"] == "inside" else ["kind", "lights", "put", "spots", "things", "walls"]), n
+        if e["kind"] == "inside":
+            assert len(e["inside"]) == 6 and e["inside"][0] < e["inside"][1] and e["inside"][2] < e["inside"][3] and e["inside"][4] < e["inside"][5], (n, e["inside"])
+        assert len(e["spots"]) == SPOTS.get(n, 6) and all(isinstance(v, str) for v in e["spots"].values()), n
         assert e["kind"] in ("inside", "outside", "vehicle") and {"day", "evening", "night"} <= set(e["lights"]), n
         assert all(e[k] == sorted(e[k]) for k in ("things", "put", "walls")), n
 

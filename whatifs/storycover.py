@@ -141,6 +141,17 @@ def set_words(path, words):
     size, rows = max(fits(r) for r in _lines(words)); f = font(max(8, size)); box = f.getbbox("H"); cap = box[3] - box[1]; edge = max(2, size * 9 // 100); step = cap + 2 * edge + size // 8
     y = int((TOP if W >= H else EDGE) * H) + (0 if W >= H else edge + 4); wide = max(d.textlength(r, font=f) for r in rows) + 2 * edge; low = y + step * len(rows)
     bad = ([f"the letters are too small to read at 110 dots ({cap * 110 / W:.0f})"] if cap * 110 / W < CAP_110 else []) + (["the letters reach into the lowest fifth"] if low > LOW * H else []) + (["the letters reach the right edge"] if (W + wide) / 2 > 0.9 * W else [])
+    if H > W and not bad:
+        from whatifs import clickrules as CK
+        lo, hi = CK.UPRIGHT_BAND[0] * H / CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H / CK.UPRIGHT_SIZE[1]
+        for _ in range(3):
+            ys = [d.textbbox(((W - d.textlength(r, font=f)) / 2, y - box[1] + i * step), r, font=f, stroke_width=edge) for i, r in enumerate(rows)]
+            tbox = [min(b[0] for b in ys), min(b[1] for b in ys), max(b[2] for b in ys) + edge, max(b[3] for b in ys) + edge]
+            mf = CK.upright_faults((W, H), [("the words", tbox)])
+            if not mf: break
+            if tbox[1] < lo: y += int(lo - tbox[1]) + 1
+            elif tbox[3] > hi: y -= int(tbox[3] - hi) + 1
+        else: bad.extend(why for _, why in mf)
     if bad: return bad
     for i, row in enumerate(rows):
         x = (W - d.textlength(row, font=f)) / 2; at = y - box[1] + i * step

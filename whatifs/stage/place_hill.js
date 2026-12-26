@@ -4,7 +4,7 @@
 import * as THREE from 'three'; import { U, mat } from './ink.js'; import { drawTex } from './shapes.js';
 import { Kit, group, dark, floorSheet, flat, stain, lights } from './stock.js';
 export function place(o = {}) {
-  const root = new THREE.Group(), K = { root, sat: 1.35, tint: true }, add = x => { root.add(x); return x; };
+  const root = new THREE.Group(), K = { root, kind: 'outside', sat: 1.35, tint: true }, add = x => { root.add(x); return x; };
   const asph = drawTex(256, 256, (g, w, h) => { g.fillStyle = '#38487a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 80; i++) { g.fillStyle = i % 2 ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.05)'; g.fillRect((i * 97) % w, (i * 61) % h, 3, 2); } }, { repeat: 1 });
   const verge = drawTex(128, 128, (g, w, h) => { g.fillStyle = '#2f5a44'; g.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { g.fillStyle = 'rgba(30,40,20,0.3)'; g.fillRect((i * 37) % w, (i * 53) % h, 2, 5); } }, { repeat: 1 });
   add(floorSheet(26, 8, asph, 0, 4.2, [6, 2])); add(floorSheet(60, 5, verge, 0, 10.6, [30, 3])); const upg = group(-13, 0, 0); upg.rotation.z = -0.16; upg.add(floorSheet(30, 8, asph, -15, 4.2, [7, 2])); add(upg); // the road climbing away to the left
