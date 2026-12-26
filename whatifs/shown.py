@@ -20,6 +20,31 @@ def films(now):
     out = [(str(k), str(y), parse_iso(p), kind) for k, y, p, kind in LIFE._public()]
     return sorted((f for f in out if f[2] and f[2] <= now and not LIFE.old(f[2])), key=lambda f: f[2])
 
+def scene_mark(row):
+    """THE ONE READER of a scene Short's mark (a Short cut from a scene of a long film): (the id of its long film, which scene), ("", "") for every other row. The mark stands in the row's `turns`
+    cell, where a row already says what it is: "story_scene_of=<id of the long film>;story_scene=<which scene>"."""
+    got = dict(p.split("=", 1) for p in str((row or {}).get("turns") or "").split(";") if "=" in p)
+    return got.get("story_scene_of", "").strip(), got.get("story_scene", "").strip()
+
+def story_film(row):
+    """Row 44, THE ONE MARK of our story films for the guards against posting a story twice: a story Short (slate story:) or a scene Short (scene_mark). A long film is none: it and its scene Shorts are no copies."""
+    from whatifs import storyshort as STY
+    return bool(STY.told(row) or scene_mark(row)[0])
+
+def long_films(now=None):
+    """[(row of tab Specials, when it went public)] of every public long film (kind "setfilm"), newest first: POSTED with its address; one the HD gate still holds private is not public."""
+    from whatifs import hdgate as HG, publish as PUB
+    now = now or now_utc(); st = store()
+    rows = [r for r in st.rows("Specials") if r.get("kind") == "setfilm" and r.get("status") == "POSTED" and str(r.get("yt_id") or "").strip()]
+    if not rows: return []
+    wait = {str(r.get("vid")): r for r in st.rows(HG.TAB)}; up = {str(r.get("yt_id")): r.get("public_at") or r.get("ts") for r in st.rows(PUB.LEDGER)}; out = []
+    for r in rows:
+        w = wait.get(str(r["yt_id"]))
+        if w and w.get("state") not in (HG.PUBLIC, HG.CAP): continue
+        t = parse_iso((w or {}).get("public_at") or up.get(str(r["yt_id"])) or r.get("ts"))
+        if t and t <= now: out.append((r, t))
+    return sorted(out, key=lambda x: x[1], reverse=True)
+
 def _told():
     try: v = json.loads(S("SHOWN_LOOKED") or "{}")
     except ValueError: v = {}
@@ -184,7 +209,7 @@ def copies(now=None):
     except Exception as e: log(f"shown: the channel's own list was not read for second copies ({scrub(e)[:100]})", "WARN"); return 0
     found = {}; recs = [r for r in safe_rows(REL.TAB) if r.get("platform") == "youtube"]
     for r in safe_rows("Specials") if new else ():
-        if not r.get("made") or not STY.told(r) or r.get("status") == SH.HAND_WAITS: continue
+        if not r.get("made") or not story_film(r) or r.get("status") == SH.HAND_WAITS: continue
         mine = [x for x in recs if str(x.get("id")) == str(r["id"])]; one = DOOR.hand_vid(r["id"]); names = {PUB.plain(SH._hand_title(r))} | {PUB.plain((REL._js(x.get("sent"), {}).get("snippet") or {}).get("title") or "") for x in mine}
         ids = [(v, t) for v, t, _at in new if v != one and PUB.plain(t) and PUB.plain(t) in names]
         if ids and (one or r.get("yt_id") or any(x.get("native_id") for x in mine) or len(ids) > 1): found.update({v: (r["id"], t) for v, t in ids})
@@ -201,7 +226,7 @@ def may_follow(now=None):
     SHOWN_N people, or WAIT_H hours are over. No call of its own: the count of look(), or a higher one that stands on another tab. What cannot be read holds nothing."""
     try:
         if not on() or not S("STORY_ON", bool): return True, ""
-        now = now or now_utc(); out = [f for f in films(now) if not _held(f[1])]
+        now = now or now_utc(); out = [f for f in films(now) if f[3] == "short" and not _held(f[1])]      # row 68: a long film with few views holds no reel back
         if not out or len(out) > FIRST_N or now - out[-1][2] >= dt.timedelta(hours=WAIT_H): return True, ""
         vid = out[-1][1]; n = int(max([LIFE._n((_told()["films"].get(vid) or {}).get("views"))] + [LIFE._n(r.get(k)) for r in safe_rows("Monitor48") if str(r.get("yt_id")) == vid for k in ("v24", "v48")]
                                       + [LIFE.counted(r) for r in safe_rows(LIFE.TAB) if str(r.get("yt_id")) == vid]))

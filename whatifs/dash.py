@@ -948,8 +948,23 @@ def _input(msg, aid):
     "dashboard", ref = this action's id, the card it was typed under); the Dash_Acks row holds the verb and "Saved as input N", never his words."""
     from whatifs.org import desk as DESK
     card = str(msg.get("card") or "")
+    if card == "filmidea": return _film_idea(str(msg.get("text") or ""))
     n, _line = DESK.take(str(msg.get("text") or ""), "dashboard", ref=aid, card=card if CARD_RX.fullmatch(card) else "")
     return (True, f"Saved as input {n}") if n else (False, "nothing to save")
+
+def _film_idea(words):
+    """Row 14: his story idea from the page's field "My film idea" - one waiting row of tab Stories (kind comicidea, as comicidea.py files its own), older than every other so it is written first."""
+    import hashlib
+    from whatifs import setplan as SPL, storyshort as ST
+    words = " ".join(words.split())
+    if not words: return False, "nothing to save"
+    key = "CI" + hashlib.sha1(" ".join(re.findall(r"[a-z0-9']+", words.lower())).encode("utf-8")).hexdigest()[:10]
+    rows = ST.rows("comicidea")
+    if any(str(r.get("id")) == key for r in rows): return True, "This idea is saved already."
+    first = min([t for r in rows if (t := parse_iso(r.get("ts")))] + [now_utc()]) - dt.timedelta(minutes=1)
+    title = words if len(words) <= 100 else words[:100].rsplit(" ", 1)[0]
+    SPL._row("comicidea", key, first, title=title, json=json.dumps({"title": title, "wish": words, "pitch": words, "engine": "", "palette": "", "opening": "", "ending": "", "state": "waiting", "source": "owner"}))
+    return True, "Saved: your film idea is first in the queue."
 
 def handle_action(payload_json):
     """repository_dispatch 'dash_action' entry point. Never prints the verb or any text (public logs, K32)."""
@@ -1172,8 +1187,18 @@ def _released_long(now=None):
         if str(r.get("views") or "").strip() != "": views[r.get("episode_id")] = _f(r.get("views"))
     eps = [e for e in st.rows("Episodes") if e.get("yt_id") and parse_iso(e.get("slot_et")) and parse_iso(e.get("slot_et")) <= now
            and str(e.get("status") or "").upper() in PUBLIC_LONG]                      # FACE2 F4: only a film that is really public (never killed, held, taken down or stuck private)
-    return [{"id": e.get("episode_id"), "kind": "long", "title": str(e.get("title") or "")[:90], "at": e.get("slot_et"), "views": views.get(e.get("episode_id")),
-             "src": "Analytics (72-hour views)"} for e in sorted(eps, key=lambda e: str(e.get("slot_et")), reverse=True)]
+    old = [{"id": e.get("episode_id"), "kind": "long", "title": str(e.get("title") or "")[:90], "at": e.get("slot_et"), "views": views.get(e.get("episode_id")),
+            "src": "Analytics (72-hour views)"} for e in sorted(eps, key=lambda e: str(e.get("slot_et")), reverse=True)]
+    return sorted(_long_films(now) + old, key=lambda x: str(x["at"]), reverse=True)
+
+def _long_films(now):
+    """Row 57: the posted long films (tab Specials, kind setfilm) as long videos, with the most views any tab counted for them (None = none counted yet)."""
+    from whatifs import shown as SHOWN, lifetime as LIFE
+    films = SHOWN.long_films(now)
+    if not films: return []
+    seen = {str(r.get("yt_id")): LIFE.counted(r) for r in store().rows(LIFE.TAB)}
+    most = lambda r: max(_f(r.get("views_7d")) or 0, seen.get(str(r.get("yt_id")), 0)) or None
+    return [{"id": r.get("id"), "kind": "long", "film": True, "title": str(r.get("title") or "")[:90], "at": iso(t), "views": most(r), "src": "Lifetime (views so far)"} for r, t in films]
 
 PUBLIC_LONG = ("LIVE", "LIVE1")      # FACE2 F4: a long video's statuses once its release step saw it public (manage.release, recover_stuck, _give_up_stuck)
 
@@ -1209,7 +1234,7 @@ def _channel():
             "tiles": views + [{"id": "subs", "label": "Subscribers", "v": last["subs"], "change_7d": _change_7d(rows, "subs"), "unit": "", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
                       {"id": "hours", "label": "Watch hours, 12 months", "v": last["hours"], "change_7d": _change_7d(rows, "hours"), "unit": " h", "empty": "Comes with the first daily reading", "src": "Scoreboard"},
                       {"id": "best", "label": "Best video this month", "v": best["views"] if best else None, "unit": " views", "title": best["title"] if best else "",
-                       "empty": "Shows when a video of this month has its 72-hour views", "src": "Analytics (72-hour views)"}],
+                       "empty": "Shows when a video of this month has its 72-hour views", "src": best["src"] if best else "Analytics (72-hour views)"}],
             "series": {"label": "Subscribers, last 28 days", "src": "Scoreboard", "points": pts}}
 
 def _views(SBD, rows, day0):
@@ -1267,8 +1292,14 @@ def _videos():
     if not nxt:      # THE LONG FILM OF A SET has its bar while it is made, judged and sent (Job 61)
         from whatifs import setfilm as SF
         b = SF.bar(now); nxt = {"episode": "", "title": b["title"][:90], "kind": "long", "slot": "", "steps": b["steps"]} if b else None
+    if not nxt:      # row 57: a long film that waits to be sent comes before the next Short
+        from whatifs import publicdoor as DOOR
+        w = next((r for r in reversed(store().rows("Specials")) if r.get("kind") == "setfilm" and not r.get("yt_id") and r.get("status") == DOOR.NO_VERDICT and DOOR.verdict(str(r.get("id")))[0] != "fail"), None)
+        if w: nxt = {"episode": "", "title": str(w.get("title") or "")[:90], "kind": "long", "slot": "", "steps": []}
     if not nxt and OV.next_story(now): nxt = {"episode": "", "title": OV.next_story(now)[:90], "kind": "short", "slot": "", "steps": []}      # while every Short is a story: the next one, without an hour that nobody has promised
     recent = sorted(longs[:5] + shorts[:5], key=lambda x: str(x["at"]), reverse=True)[:5]
+    films = [x for x in longs if x.get("film")]; rest = [x for x in recent if not x.get("film")]      # row 57: his long films stand first, three places at least when other videos fill the rest
+    recent = (films[:max(3, 5 - len(rest))] + rest)[:5]
     for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)], x["kind"]), life=_life(x["id"]),
                               thumb=f"api/thumb/{x['id']}/A" if THUMB_RX.match(str(x.get("id") or "")) else "")      # finish-7dec 19: the picture `put_thumb` stored; none stored -> the page drops the broken picture (its data-thumb error handler)
     sp = G.split(now)

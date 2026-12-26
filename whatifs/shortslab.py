@@ -13,6 +13,7 @@ def _shorts(days=7, now=None):
             v = str(e.get(k) or "")
             if v and not v.startswith("FAKE"): out.append((v, t, e.get("episode_id")))
     for r in store().rows("Specials"):
+        if r.get("kind") == "setfilm": continue      # a long film is no Short
         t = parse_iso(r.get("ts")); v = str(r.get("yt_id") or "")
         if v and t and (now - t).days <= days and not v.startswith("FAKE"): out.append((v, t, r.get("id")))
     return out
@@ -53,14 +54,28 @@ def pairs(now=None):
                 if k: built[str(k)] = r["episode_id"]
     reels = {str(e.get(k)): e.get("episode_id") for e in eps for k in ("reel1_yt", "reel2_yt", "reel3_yt", "reel4_yt") if e.get(k)}
     scored = {a.get("episode_id") for a in an if _pos(a.get("score"))}
-    names = _names(); out = []
+    names = _names(); out = []; longs = _longs(now)
     for yt, t, key in sorted(_shorts(7, now), key=lambda s: s[1]):
         ep = built.get(str(key)) or built.get(yt) or reels.get(yt)
         live = GR.related_episode([e for e in eps if ep and e.get("episode_id") == ep])       # the same "public" rule as growth: live, with an id, not killed
-        how = "made from it"
-        if not live:
+        how = "made from it"; own, newest = longs.get(str(key), ("", ""))
+        if own: live = {"url": own}
+        elif not live and newest: live = {"url": newest}; how = "newest"
+        elif not live:
             live = GR.related_episode(eps, an); how = "related" if live and live["episode_id"] in scored else "newest"
         out.append({"yt_id": yt, "key": key, "name": names.get(str(key)) or names.get(yt) or f"Short of {key}", "url": (live or {}).get("url", ""), "how": how})
+    return out
+
+def _longs(now=None):
+    """{Short id: (its own long film's link, the newest public long film's link)} for every story or scene Short, "" = none; a Short of another kind is not in it."""
+    from whatifs import shown as SHOWN
+    films = SHOWN.long_films(now)
+    if not films: return {}
+    url = {str(r.get("id")): f"https://youtu.be/{r['yt_id']}" for r, _t in films}; newest = f"https://youtu.be/{films[0][0]['yt_id']}"
+    out = {}
+    for r in store().rows("Specials"):
+        film = SHOWN.scene_mark(r)[0]
+        if r.get("kind") == "short" and (film or str(r.get("slate") or "").startswith("story:")): out[str(r.get("id"))] = (url.get(film, ""), newest)
     return out
 
 def _pos(v):
@@ -80,7 +95,8 @@ def link_pack(now=None, views=None):
     winners = sorted([s for s in shorts if v.get(s[0], 0) > med], key=lambda s: -v.get(s[0], 0))[:S("SHORTS_LINK_MAX", int)]
     if not winners: return []
     from whatifs import notify as NT
-    links = "<br>".join(f"<a href='https://studio.youtube.com/video/{s[0]}/edit'>Short of {s[2]}</a> ({v[s[0]]} views) -> Related video = the full episode" for s in winners)
+    longs = _longs(now)
+    links = "<br>".join(f"<a href='https://studio.youtube.com/video/{s[0]}/edit'>Short of {s[2]}</a> ({v[s[0]]} views) -> Related video = {longs.get(str(s[2]), ('',))[0] or 'the full episode'}" for s in winners)
     NT.send("linkpack", f"This week's winning Shorts: link each to its full episode (Studio, about 3 taps each):<br>{links}", [("Done", "LINKED")],
             tier="week", default="Shorts keep the description link and the comment", expires_h=24 * 6, dedupe_key=f"linkpack|{now:%G-W%V}")
     return [s[0] for s in winners]

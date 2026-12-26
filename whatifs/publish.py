@@ -1425,6 +1425,19 @@ def fb_reel_finish(description, vid, ai=None):
     return {**({"is_ai_generated": "true"} if (S("META_AI_LABEL_ON", bool) if ai is None else ai) else {}), "upload_phase": "finish", "video_id": vid,
             "video_state": "PUBLISHED", "description": str(description or "")[:2000]}
 
+def fb_reel_cover(vid, path):
+    """Row 42: the Reel's own cover picture, by the Video's thumbnails edge (the finish call has no field for it). True = Facebook took it; a refusal is logged and the Reel keeps its frame."""
+    try:
+        if FAKE:
+            if _fault("facebook", "cover"): raise RuntimeError("refused")
+            _fake_put("facebook", vid, cover=os.path.basename(str(path))); return True
+        with open(path, "rb") as f:
+            r = requests.post(gv() + f"{vid}/thumbnails", headers=MH(), data={"is_preferred": "true"}, files={"source": f}, timeout=60).json()
+        if r.get("success"): return True
+        log(f"Facebook did not take the cover of {vid}: {scrub(str(r.get('error', r)))[:160]}", "WARN")
+    except Exception as e: log(f"Facebook did not take the cover of {vid}: {scrub(e)[:120]}", "WARN")
+    return False
+
 def fb_read(vid):
     """v12 V2c-b2: what Facebook itself says about a published Reel ({} when it cannot be read): its description, its length and whether it is out."""
     if not vid: return {}

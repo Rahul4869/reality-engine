@@ -38,11 +38,11 @@ def key(ids): return hashlib.sha256("|".join(sorted(ids)).encode()).hexdigest()[
 
 def finished():
     """The story Shorts that are made, passed by the film judge, public on YouTube and kept in his Drive, and in no joined film yet: best first (the most views of their first week, then the newest)."""
-    from whatifs import publicdoor as DOOR, shorts2 as SH
+    from whatifs import publicdoor as DOOR, shorts2 as SH, shown as SHOWN
     told = {str(r.get("short_id")) for r in ST.rows()}; used = {i for _r, ids, _k in joined() for i in ids}; out = []
     for r in store().rows("Specials"):
         sid = str(r.get("id") or "")
-        if r.get("kind") != "short" or sid not in told or sid in used or not SH._made(r) or not str(r.get("yt_id") or "").strip() or not str(r.get("file") or "").startswith("drive:") or DOOR.his_refusal(sid, str(r.get("status") or "")): continue
+        if r.get("kind") != "short" or sid not in told or sid in used or not SH._made(r) or not str(r.get("yt_id") or "").strip() or not str(r.get("file") or "").startswith("drive:") or DOOR.his_refusal(sid, str(r.get("status") or "")) or SHOWN.scene_mark(r)[0]: continue      # row 72: a scene of a long film is not joined into a film again
         if DOOR.verdict(sid)[0] != "pass": continue
         out.append(r)
     views = lambda r: float(re.sub(r"[^\d.]", "", str(r.get("views_7d") or "")) or 0)
