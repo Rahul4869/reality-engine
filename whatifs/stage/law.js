@@ -4,7 +4,7 @@
 //   1 two tones a material, the shade coloured: never grey, never black        2 one key light with a direction and a hard shadow edge
 //   3 the wall behind a face is one calm colour, 45 of 255 away from hair and skin        4 mean chroma of the empty room 30 or more
 //   5 no more than six colours        6 a thing at the lower edge of a wide picture
-import * as THREE from 'three'; import { U } from './ink.js'; import { Kit, ROLES, dark } from './stock.js';
+import * as THREE from 'three'; import { U } from './ink.js'; import { Kit, ROLES, dark } from './stock.js';   // dark() takes a colour, never a '$role'
 export const LAW = { apart: 45, calm: 0.7, chroma: 30, colours: 6, hair: 42, skin: 168, shade: 0.86, black: 0.03, shadeChroma: 10, edge: 0.06 };
 const C = h => new THREE.Color(h), UP = new THREE.Vector3(0, 1, 0), v3 = a => new THREE.Vector3(...a);
 export const luma = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
@@ -45,7 +45,7 @@ export function near(K, view, o, build) {
   in_.position.copy(at); in_.rotation.y = Math.atan2(p.x - at.x, p.z - at.z); const kit = new Kit({ line: 0.9, cast: false, nosolid: true, pal: K.pal }); build(kit, w * 2 * d * t * asp, 2 * d * t * top + 0.2, in_); kit.build(in_);
   K.fg ||= {}; if (!K.fg[view]) { K.fg[view] = g; g.visible = false; K.root.add(g); } K.fg[view].add(in_); return in_;
 }
-const plainEdge = (col, trim) => (k, w, h) => { k.box(w, 0.035, 0.16, trim, 0, -0.018, 0).box(w * 0.96, h, 0.1, col, 0, -0.035 - h / 2, -0.01); k.box(w * 0.14, h, 0.14, dark(col, 0.8), -w * 0.34, -h / 2, 0.02); };
+const plainEdge = (col, trim) => (k, w, h) => { k.box(w, 0.035, 0.16, trim, 0, -0.018, 0).box(w * 0.96, h, 0.1, col, 0, -0.035 - h / 2, -0.01); k.box(w * 0.14, h, 0.14, col, -w * 0.34, -h / 2, 0.02); };
 // ---- a place with no palette of its own: how much its colours are lifted, from what its surfaces are
 export function liftOf(root) {
   let sum = 0, all = 0; const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), seen = new Map();
