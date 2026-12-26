@@ -317,9 +317,9 @@ def look(path, st, k, sheet, ep, width=768):
 FIRST_AGAIN = HARD + ("sign", "swapped")                                                                                                                  # looked at a second time, and made again before every small one
 
 def _off(ep, ext, keys):
-    """" (what it said)" when a provider's weather is why the bought maker brought one of these pieces last, else "": the film's row says whose fault it was (storyrun._run)."""
+    """" (what it said)" when a provider's weather is why the bought maker brought one of these pieces last, else the maker's own code word for its refusal, else "": the film's row says whose fault it was (storyrun._run)."""
     from whatifs import drift as DR
-    return next((f" ({said[:120]})" for k in keys if (said := DR.away(_count(ep).get("why", {}).get((ext, k), "")))), "")
+    return next((f" ({said[:120]})" for k in keys if (said := DR.away(_count(ep).get("why", {}).get((ext, k), "")))), "") or next((f" (its maker's reason: {w})" for k in keys if (w := _count(ep).get("said", {}).get((ext, k)))), "")
 
 def hard(said): return [f for f in said["faults"] if f[0] in HARD]
 def _early(said): return [f for f in said["faults"] if f[0] in FIRST_AGAIN]
@@ -428,7 +428,7 @@ class StandIn:
                 _count(self.ep).setdefault("why", {})[ext, key] = scrub(e)
                 if isinstance(e, SL.Unsettled) or SL.booked_inr() is not None: _count(self.ep)["gone"].add((ext, kind, key))
                 else: _count(self.ep)["spent"] -= p; _count(self.ep)["tried"].discard(("picture" if ext == "png" else "clip", key))      # nothing billed
-            log(f"Short {self.ep}: the stand-in maker gave no {ext} for {key} ({scrub(e)[:140]})", "WARN", self.ep); return None
+            code = SK.reason(); _count(self.ep).setdefault("said", {})[ext, key] = code; log(f"Short {self.ep}: the stand-in maker gave no {ext} for {key} ({scrub(e)[:140]})" + (f" [{code}]" if code else ""), "WARN", self.ep); return None
         if SL.booked_inr() is not None:
             with _LOCK: _count(self.ep)["spent"] += SL.booked_inr() - p
         self.bought.append(path); return path
@@ -503,14 +503,16 @@ def _all(fn, items):
 def sheets(st, ep, wd, by, have=None):
     """{figure: its sheet}: the kept people's own, those of `have` (drawn for an earlier film), a new one drawn once and the best of its tries taken. Raises Held when somebody has none."""
     from PIL import Image
+    from whatifs import samplekinds as SK
     kept = {c["id"]: c for c in ST.cast()}; out, new = dict(have or {}), []
     for f in st["figures"]:
         c = kept.get(f["id"])
         if c and c["words"] == f["words"]: out[f["id"]] = _data(os.path.join("cast", c["file"]))
         elif os.path.exists(p := os.path.join(wd, f"sheet_{f['id']}.png")): out[f["id"]] = p      # drawn for the first picture (frame_zero)
         elif f["id"] not in out and any(f["id"] in x["figures"] for x in ST.shots(st)): new.append(f)
-    for m in by:
-        got = m.sheets([f for f in new if f["id"] not in out]) if any(f["id"] not in out for f in new) else {}
+    said = lambda i: _count(ep).get("said", {}).get(("png", i), "")
+    for m in [*by, *by[-1:]]:      # one that was refused is asked for once more, for a refusal is not billed; never by words the maker blocks (26 Dec 2026)
+        ask = [f for f in new if f["id"] not in out and said(f["id"]) not in SK.BLOCKED]; got = m.sheets(ask) if ask else {}
         for i, files in got.items():
             out[i] = files[0] if len(files) == 1 else files[_pick_sheet(files, next(f for f in new if f["id"] == i), ep)]; m.booked("image")
             with Image.open(out[i]) as im: im.convert("RGB").save(os.path.join(wd, f"sheet_{i}.png")); out[i] = os.path.join(wd, f"sheet_{i}.png")

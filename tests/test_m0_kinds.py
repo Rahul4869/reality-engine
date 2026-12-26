@@ -359,7 +359,7 @@ def test_the_module_books_nothing_and_reads_only_its_two_keys():
     src = open(os.path.join(ROOT, "whatifs", "samplekinds.py"), encoding="utf-8").read(); tree = ast.parse(src)
     mods = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names} | {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
     froms = {(n.module, a.name) for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
-    assert mods <= {"__future__", "base64", "io", "os", "time", "wave", "requests", "PIL", "whatifs", "urllib.parse"}, mods
+    assert mods <= {"__future__", "base64", "io", "os", "re", "threading", "time", "wave", "requests", "PIL", "whatifs", "urllib.parse"}, mods
     assert {f for f in froms if f[0] == "whatifs"} <= {("whatifs", "tts_gemini")}, froms                   # never samples, steward, governor, core's books
     names = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)} | {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
     for bad in ("cost", "store", "safe_append", "door", "tell_account", "fal_allowed", "set_setting", "log", "makedirs", "getenv", "remove", "replace"):
