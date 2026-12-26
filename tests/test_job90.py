@@ -156,3 +156,61 @@ def test_m_the_same_rule_sentence_is_never_said_twice():
     ls = T.good(); ls[50].update(say="the kettle sings at every lie", power="kettle"); ls[90].update(say="the kettle sings at every lie", power="kettle")
     got = FL.faults(FL.named(ls), "long"); assert len(got) == 1 and "twice" in got[0], got
     assert "large numbers" in CW.law()
+
+
+# N, N2 and the first 8 seconds: the shot maker's rules
+def test_n_a_speaker_shows_the_face_with_no_hand_at_the_mouth_two_stand_whole_and_no_card_follows_a_card():
+    from whatifs import stagewrite as ST
+    from tests import test_stagewrite as TS
+    lines = TS.paper(); rooms = TS.rooms()
+    rows = [TS.plain(i, lines=lines) for i in range(12)]
+    rows[1]["camera"] = dict(rows[1]["camera"], size="eyes"); rows[1]["who"][0].update(action="eat", faces=None)      # line 1 is the hero's
+    two = [dict(rows[2]["who"][0]), dict(rows[2]["who"][0], person="Nina", spot="right")]
+    rows[2] = dict(rows[2], who=two, camera={"view": "front", "on": "all", "size": "waist", "move": "still"})
+    card = lambda i: dict(rows[i], kind="insert", who=[], things=[], beats=[], camera=dict(ST.CAMERA, on="all", size="thing"), insert={"what": "number", "text": "3 spoons", "with": ""})
+    rows[6], rows[7] = card(6), card(7)
+    out = ST.shown(rows, lines, rooms)
+    assert out[1]["camera"]["size"] == "face" and out[1]["who"][0]["action"] == "talk" and out[1]["who"][0]["faces"] == "you"
+    assert out[2]["camera"]["size"] == "whole" and out[6]["kind"] == "insert" and out[7]["kind"] == "scene"
+    for w in ("never two in a row", "both whole", "no hand"): assert w in ST.shots_system({"hero"}), w
+
+
+def test_n_a_picture_without_a_living_being_in_the_first_eight_seconds_is_a_hard_fault():
+    from whatifs import stagewrite as ST
+    from tests import test_stagewrite as TS
+    lines = TS.paper(); rooms = TS.rooms(); rows = [TS.plain(i, lines=lines) for i in range(8)]
+    people = {"hero", "Nina", "boss"}
+    assert not [f for f in ST.hard_faults(rows, lines, people, rooms) if "living being" in f]
+    bare = dict(rows[0], who=[], camera=dict(rows[0]["camera"], on="all", size="room"))
+    for k in (0, 1):
+        got = ST.hard_faults(rows[:k] + [dict(bare, line=k)] + rows[k + 1:], lines, people, rooms); assert any(f.startswith(f"row {k}: no living being") for f in got), got
+
+
+# J, K: the ideas
+def test_j_an_idea_without_stakes_rule_or_catch_is_out_and_the_judge_asks_each():
+    from whatifs import comicidea as CI
+    from tests import test_comicidea as TI
+    for k in ("rule", "catch", "stakes"):
+        stand, out = CI.screen([dict(TI.idea(), **{k: ""})]); assert stand == [] and k in out[0][1], out
+        assert k in CI.ASKED and k in CI.JUDGE_SYSTEM and f'"{k}"' in CI.IDEA_SYSTEM
+    assert "one impossible thing" in CI.IDEA_SYSTEM.lower() and "never mostly hurt" in CI.IDEA_SYSTEM
+
+
+def test_k_two_weeks_of_ideas_wait_under_their_own_cell_one_round_a_day(monkeypatch):
+    from whatifs import comicidea as CI
+    cell(monkeypatch, COMIC_FILMS_MONTH="12"); assert CI.stock() == 6 and not CI.ideas_on()
+    cell(monkeypatch, COMIC_FILMS_MONTH="20", COMIC_ON="TRUE"); assert CI.stock() == 10 and CI.ideas_on()      # no cell yet: it follows COMIC_ON
+    cell(monkeypatch, COMIC_ON="TRUE", COMIC_IDEAS_ON="FALSE"); assert not CI.ideas_on()
+    cell(monkeypatch, COMIC_IDEAS_ON="TRUE"); assert CI.ideas_on()
+
+
+# L: what our films have taught
+def test_l_the_lessons_stand_in_the_ideas_order_and_the_spine_when_the_module_is_there(monkeypatch, tmp_path):
+    import sys, types
+    from whatifs import comicidea as CI
+    assert CW.learned() == ""
+    asked = []
+    monkeypatch.setitem(sys.modules, "whatifs.longlearn", types.SimpleNamespace(lines=lambda n: ["a made-up lesson %d" % n]))
+    CI.make(["to be seen"], lambda role, prompt, **kw: asked.append(prompt) or {})
+    CW.spine_step({"title": "t", "wish": "w"}, CW.Purse("L1", spent=lambda ep: 0.0), lambda role, prompt, **kw: asked.append(prompt) or T.spine(), CW.Book("L1", str(tmp_path)))
+    assert all("a made-up lesson 12" in p for p in asked) and len(asked) == 2

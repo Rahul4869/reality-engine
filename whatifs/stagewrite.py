@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json, os, re
 
-from whatifs import comicwrite as CW, stagerows as SR, storysound as SND
+from whatifs import comicwrite as CW, filmlaws as FL, stagerows as SR, storysound as SND
 
 # ------------------------------------------------------------------ the rooms: one cheap step before the shots. The stage has its sets (stagerows.catalogue): the writer picks, nothing is invented
 ROOMS_INR, ROOMS_ROLE = 4, "story_reader"      # the step's usual rupees and who answers; kept here, not in comicwrite.STEP_INR, which prices a film of drawings
@@ -105,12 +105,13 @@ THE RULES
 2. The camera looks at ONE person, ONE thing, or "all" (everybody in the picture: where two people are seen together). It stands ("still") while a face, a joke or a number is read.
    It moves only when the move tells something (follow somebody, uncover something): at most one shot in four.
 3. At least half of the shots are near (eyes, face, waist, thing). Never two shots beside each other with the same view and size. "eyes" at most once in two minutes.
-4. An insert at least every 20 seconds: the rule on its note, a number, a clock, a phone. Each claim gets a proof one can see. A number stands beside its thing ("with").
+4. An insert at least every 20 seconds (never later than 40), never two in a row: the rule on its note, a number, a clock, a phone. Each claim gets a proof one can see. A number stands beside its thing ("with").
 5. The first two seconds show the what-if itself and say it. No silent walk as an opening.
 6. One clear deed a shot, simple and exact. What none of the actions does is told by a hand, a face or an insert.
 7. A shot ends on a face that has understood something: the last beat of a scene shot changes a face, unless the shot is under 1.5 seconds.
 8. A line's "seen" is what the shot shows; "shown" is the insert's or the thing's text.
 9. Who is where stays true from shot to shot: a person changes his spot only by "to_spot" (%(goes)s want one); a thing that was taken is held or laid down.
+While a person speaks no hand is between the camera and the mouth, the face is shown, and "eyes" is never on them. Two people shown together are both whole.
 Whoever speaks is seen from the front or three quarters ("faces": "you"). From one shot to the next of the same person change the size by at least a third, or the view; "face" holds chin and hair.
 Below, THE ROOMS says for each place of the lines the set it is drawn in and its names: the spots where somebody stands, "put" where a thing is laid down, "walls" where it hangs. Use no other name.
 A standing thing the words name which the set has not is a thing of the shot, on a put or a wall.
@@ -268,9 +269,21 @@ def _jumps(rows):
     return out
 
 
+def bare_early(rows, lines):
+    """The rows of the first filmlaws.ALIVE_S seconds with no living being in them; one short insert is free (law 1)."""
+    clock = CW.estimate(lines); at = sorted((CW._start(r, clock), i) for i, r in enumerate(rows) if isinstance(r, dict) and _line_ok(r, lines) and isinstance(r.get("word"), int)); out = []; free = True
+    for n, (a, i) in enumerate(at):
+        if a >= FL.ALIVE_S: break
+        if rows[i].get("who"): continue
+        b = at[n + 1][0] if n + 1 < len(at) else clock["words"][-1]["t1"]
+        if free and rows[i].get("kind") == "insert" and b - a <= FL.INSERT_MOST_S["long"] + 1e-6: free = False; continue
+        out.append(i)
+    return out
+
+
 def hard_faults(rows, lines, people, rooms):
     """The faults the drawer cannot draw, each "row 3: why"."""
-    F = [(i, f) for i, r in enumerate(rows) for f in row_faults(r, lines, people, rooms)] + _jumps(rows)
+    F = [(i, f) for i, r in enumerate(rows) for f in row_faults(r, lines, people, rooms)] + _jumps(rows) + [(i, f"no living being in the picture in the first {FL.ALIVE_S:g} s") for i in bare_early(rows, lines)]
     return [f"row {i}: {f}" for i, f in sorted(F, key=lambda x: x[0])]
 
 
@@ -411,6 +424,8 @@ def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
             if i is None: continue      # a row of no line: the shot before it goes on
             r = stand_in(i, r["word"] if isinstance(r["word"], int) and 0 <= r["word"] < len(lines[i]["say"].split()) else 0, lines, rooms, r)
         out.append(r)
+    for i in bare_early(out, lines):      # the writer's own bare picture there: code's plain shot of somebody stands in
+        out[i] = stand_in(out[i]["line"], out[i]["word"], lines, rooms, out[i])
     gone = [str(r["sound"]) for r in out if strange(r)]
     if gone and notes is not None: notes.append("shot sounds that are not ours, left out: " + ", ".join(dict.fromkeys(gone)))
     return [dict(r, sound="") if strange(r) else r for r in out]
@@ -539,6 +554,30 @@ def put_find(rows, spine, rooms):
     return rows[:k] + [dict(r, things=r["things"] + [{"what": what, "at": at, "state": "", "text": ""}])] + rows[k + 1:]
 
 
+HAND_AT_MOUTH = ("eat", "panic")      # deeds that bring a hand before the mouth
+
+
+def shown(rows, lines, rooms):
+    """The shot maker's rules (Job 90): who speaks shows the face, no hand at the mouth and never only the eyes; two shown together are whole; never a card after a card."""
+    out = []
+    for k, r in enumerate(rows):
+        if r["kind"] == "insert":
+            if out and out[-1]["kind"] == "insert": r = dict(stand_in(r["line"], r["word"], lines, rooms, r), wants="he wants to see the proof")
+            out.append(r); continue
+        said = {str(lines[i].get("who") or "").lower() for i in _lines_of(rows, k, lines)} - {""}
+        c = dict(r["camera"]); who = [dict(p) for p in r["who"]]; beats = [dict(b) for b in r["beats"]]
+        for n, p in enumerate(who):
+            if str(p["person"]).lower() not in said and p["action"] not in ("talk", "sing"): continue
+            p["faces"] = "you"
+            if p["action"] in HAND_AT_MOUTH: p["action"] = "talk"
+            for b in beats:
+                if b["who"] == n and b["action"] in HAND_AT_MOUTH: b["action"] = None
+            if c["size"] == "eyes" and c["on"] in (p["person"], "all"): c["size"] = "face"
+        if len(who) == 2 and c["on"] == "all" and c["size"] not in FAR: c["size"] = "whole"
+        out.append(dict(r, camera=c, who=who, beats=beats))
+    return out
+
+
 def stills(rows, lines):
     """More than MOVES_MOST of the shots move the camera: the least needed stand still (a followed walk is needed most, then the longer shot)."""
     d = CW.lengths(rows, lines); moved = [i for i, r in enumerate(rows) if r["camera"]["move"] != "still"]; over = len(moved) - int(SR.MOVES_MOST * len(rows))
@@ -593,7 +632,7 @@ def run(spine, lines, chapters, book, purse, ask):
     rooms = rooms_step(lines, purse, ask, book)
     notes = []; rows = settle(_order(shots_step(lines, spine, rooms, purse, ask, book, notes), lines, rooms))
     rows = settle(close(stills(carry(inserts(fill(rows, lines, rooms), lines), lines, spine, rooms), lines), lines))
-    rows = put_find(rows, spine, rooms)
+    rows = put_find(settle(shown(rows, lines, rooms)), spine, rooms)
     wet = [r for r in rows if r["light"] == "rain" and "rain" not in SR.catalogue()[r["set"]]["lights"]]      # street and square hold K.rain as a list, which the drawer would call
     for r in wet: r["light"] = "day"
     stood = sum(str(r["wants"]).endswith(STANDIN_WANTS) for r in rows)

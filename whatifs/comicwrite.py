@@ -688,7 +688,7 @@ def spine_step(idea, purse, ask, book, lost=()):
     pitch = " ".join(str(idea.get("pitch") or "").split())
     if len(pitch) > PITCH_MOST: raise Held(f"the idea's pitch has {len(pitch)} letters, over {PITCH_MOST}")
     more = (f"\npitch (THE PITCH: its power, its catch, its price and what sticks stay as they are; all else is yours): {pitch}" if pitch else "") + (f"\nwhat our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else "")
-    return book.get("spine", purse, lambda: ask_read(purse, ask, "spine", _system(SPINE), f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", lambda d: read_spine(d, strict=True, last=(list(lost) + [""])[0])))
+    return book.get("spine", purse, lambda: ask_read(purse, ask, "spine", _system(SPINE), _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", learned()), lambda d: read_spine(d, strict=True, last=(list(lost) + [""])[0])))
 
 
 def strangers_step(spine, purse, ask, book, key):
@@ -815,6 +815,19 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
 def paper_notes(paper):
     gone = paper.get("dropped") or []
     return ["moment sounds that are not ours, left out: " + ", ".join(dict.fromkeys(gone))] if gone else []
+
+
+def learned():
+    """What our own films have taught (whatifs/longlearn, another desk's): "" while there is no such module or it cannot be read."""
+    try:
+        from whatifs import longlearn
+        got = longlearn.lines(12)
+    except ImportError: return ""
+    except Exception as e:
+        from whatifs.core import log, scrub
+        log(f"comic writing: the lessons could not be read ({scrub(e)[:100]})", "WARN"); return ""
+    text = "\n".join(str(x) for x in got) if isinstance(got, (list, tuple)) else str(got or "")
+    return "WHAT OUR FILMS HAVE TAUGHT\n" + text if text.strip() else ""
 
 
 def moments_at(paper, clock):
