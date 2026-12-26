@@ -2557,15 +2557,18 @@ def cost_restate(cid, usd, **cells):
     """JOB 68 part 3: ONE row of Cost_Log, by its cid, takes its true price (a half-price look booked at its most whose answer came late): still unwritten,
     it changes where it stands; written, it changes in the Sheet in place - never a second row. The month's count follows. False = the row is not found (a
     flush in the air): it stays as it was. Never raises."""
-    inr = round(float(usd) * S("USD_INR", float), 2); cells = {k: v for k, v in cells.items() if k in TABS["Cost_Log"]}
+    inr = round(float(usd) * S("USD_INR", float), 2); usd = round(float(usd), 6); cells = dict({k: v for k, v in cells.items() if k in TABS["Cost_Log"]}, inr=inr, usd=usd)
+    def moved(row):      # both counts follow: the month's rupees and the seller's dollars (row_usd)
+        p = row.get("provider"); _session[p] = _session.get(p, 0) + inr - float(row.get("inr") or 0)
+        if _base["v"] is not None: su = _base["v"].setdefault("s_usd", {}); su[p] = su.get(p, 0) + usd - row_usd(row)
     with _clock:
         row = next((r for r in _cost_buf if r.get("cid") == cid), None)
-        if row is not None: _session[row["provider"]] = _session.get(row["provider"], 0) + inr - float(row.get("inr") or 0); row.update(cells, inr=inr); return True
+        if row is not None: moved(row); row.update(cells); return True
     try:
         row = next((r for r in store().rows("Cost_Log") if str(r.get("cid") or "") == str(cid)), None)
-        if row is None or not store().update("Cost_Log", "cid", cid, dict(cells, inr=inr)): return False
+        if row is None or not store().update("Cost_Log", "cid", cid, cells): return False
     except Exception as e: log(f"a cost row could not take its true price ({scrub(e)[:100]}): it stays at its most", "WARN"); return False
-    with _clock: _session[row.get("provider")] = _session.get(row.get("provider"), 0) + inr - float(row.get("inr") or 0)
+    with _clock: moved(row)
     return True
 COSTS_STAND = []      # called when a job's cost rows stand in the Sheet (whatifs/outbook.py puts its own in): core imports no module of the makers, the repair job loads core alone
 _cost_unsure = set()      # JOB 19 (6): ids of rows whose append failed - it may have been written (the answer lost): they are looked up before they are written again
