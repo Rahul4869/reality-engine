@@ -226,3 +226,12 @@ def test_d_nine_days_of_an_unreadable_list_still_find_the_film_and_one_upload_st
     monkeypatch.setattr(PUB, "uploads", down); fid = CF.run(NOW)["id"]; assert row(fid)["status"] == "SENDING"
     monkeypatch.setattr(PUB, "uploads", seen); CF.run(NOW + dt.timedelta(days=9))
     assert row(fid)["yt_id"] == "vidLOST" and len(asked) == 1 and cards == []
+
+# ------------------------------------------------------------------ the maker's own look is on the film's record
+def test_the_record_says_which_cut_the_makers_own_check_passed(road, monkeypatch):
+    import sys
+    from whatifs import release as REL, spinoff as SPO, setfilm as SF
+    sent = []; monkeypatch.setattr(sys.modules["whatifs.comiccheck"], "verdict", lambda rec, path=None: ("pass", {"digest": REL.sha(path)}))
+    monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, **k: sent.append(REL.sha(path)) or {"yt_id": "v", "status": "POSTED"})
+    fid = CF.run(NOW)["id"]; wd = os.path.join(core.WORK, "looked"); os.makedirs(wd, exist_ok=True); SF._back({"id": fid}, wd, "rec")
+    with open(os.path.join(wd, "comic.json")) as f: assert json.load(f)["looked"] == sent[0]
