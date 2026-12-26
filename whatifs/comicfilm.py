@@ -626,9 +626,15 @@ def by_hand():
     return str(S("LONG_ALONE") or "").strip().lower().startswith("comic")
 
 def due(now=None, hand=False):
-    """What a job of the comic films would do now: "send" a passed film, "film" (begin or go on), "" = nothing. Reading only. Without COMIC_ON only by hand."""
+    """What a job of the comic films would do now: "send" a passed film, "film" (begin or go on), "" = nothing. Reading only. Without COMIC_ON only by hand.
+    While YouTube refuses our channel (publicdoor.youtube_refuses) no film is begun, gone on with or sent."""
     now = now or now_utc()
     if not (S("COMIC_ON", bool) or (hand and by_hand())): return ""
+    what = _due(now)
+    from whatifs import publicdoor as DOOR
+    return "" if what and DOOR.youtube_refuses() else what
+
+def _due(now):
     if unsent(): return "send"
     p = current(); after = parse_iso((p or {}).get("after"))
     if p: return "" if after and now < after else "film"
