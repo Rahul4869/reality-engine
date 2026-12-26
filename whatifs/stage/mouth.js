@@ -1,14 +1,23 @@
 // MOUTH: which shape the lips have at which second. Six open shapes and shut. fromText makes the list from the letters.
 import { FACES, faceOf } from './face.js'; import { clamp, lerp } from './motion.js';
-export const SHAPES = { // half width, open, roundness, upper teeth, tongue, teeth on the lip
-  M: { w: 0.029, o: 0, r: 0, t: 0, tg: 0, bite: 0 },        // m b p, silence
-  A: { w: 0.031, o: 0.60, r: 0.30, t: 0.7, tg: 0.6, bite: 0 }, // a i(ce)
-  E: { w: 0.040, o: 0.30, r: 0.10, t: 1.2, tg: 0.2, bite: 0 }, // e i s z k g
-  O: { w: 0.022, o: 0.50, r: 0.95, t: 0.2, tg: 0.3, bite: 0 }, // o
-  U: { w: 0.013, o: 0.26, r: 1.00, t: 0, tg: 0, bite: 0 },    // u w q sh ch
-  F: { w: 0.031, o: 0.22, r: 0.15, t: 1.4, tg: 0, bite: 1 },  // f v
-  L: { w: 0.030, o: 0.34, r: 0.30, t: 0.8, tg: 1.2, bite: 0 }, // l n t d th r
+// THE MOUTH TABLE. Sizes are shares of the face, ink included: width of W (cheek to cheek, no ears), height of H (hairline to chin).
+// In face numbers they are stored against a reference face of W 0.30 and H 0.36; drawFace lays them on each person's own W and H.
+export const REF = { W: 0.30, H: 0.36, ink: 0.006 };
+export const size = (W, H) => ({ w: (W * REF.W - REF.ink) / 2, o: H > 0.035 ? (H * REF.H - REF.ink) / 0.075 : 0, mp: H > 0.025 && H <= 0.035 ? 1 : 0 });
+const shape = (W, H, r, t, tg, bite = 0) => ({ ...size(W, H), r, t, tg, bite });
+export const SHAPES = {
+  R: shape(0.24, 0.02, 0, 0, 0),       // closed, resting
+  M: shape(0.27, 0.03, 0, 0, 0),       // m b p: pressed
+  E: shape(0.31, 0.09, 0.10, 1.0, 0.3),  // ordinary speech: e i s z k g
+  L: shape(0.31, 0.09, 0.20, 0.6, 1.2),  // ordinary speech: l n t d th r
+  F: shape(0.29, 0.05, 0.15, 1.4, 0, 1), // f v: teeth on the lip
+  A: shape(0.35, 0.16, 0.15, 0.7, 0.6),  // wide vowel
+  Am: shape(0.33, 0.15, 0.15, 0.7, 0.6), Es: shape(0.32, 0.10, 0.10, 1.0, 0.3), // between the two
+  O: shape(0.21, 0.14, 1.0, 0, 0.3),    // rounded O
+  U: shape(0.21, 0.13, 1.0, 0, 0),      // u w q sh ch
 };
+// an angry speaker's mouth is stretched: 36 W, 11 H
+const STRETCH = { E: shape(0.36, 0.11, 0.05, 1.0, 0.3), L: shape(0.36, 0.11, 0.10, 0.8, 1.0), F: shape(0.34, 0.05, 0.1, 1.4, 0, 1), A: shape(0.36, 0.16, 0.08, 0.8, 0.6), Am: shape(0.36, 0.15, 0.08, 0.8, 0.6), Es: shape(0.36, 0.11, 0.05, 1.0, 0.3), M: shape(0.30, 0.03, 0, 0, 0) };
 const MAP = { a: 'A', e: 'E', i: 'E', o: 'O', u: 'U', y: 'E', m: 'M', b: 'M', p: 'M', f: 'F', v: 'F', w: 'U', q: 'U', l: 'L', n: 'L', t: 'L', d: 'L', r: 'L', s: 'E', z: 'E', x: 'E', c: 'E', k: 'E', g: 'E', h: 'A', j: 'U' };
 // fromText('You hid my passport.', 0.2, 14) -> { list: [[seconds, shape], ...], words: [{ w, a, b, stress }], end }
 // CAPITALS or *stars* mark a stressed word; with none marked the longest word of each clause is stressed
@@ -21,15 +30,18 @@ export function fromText(text, t0 = 0, rate = 14) {
     W.b = t; words.push(W); clause.push(W); i += raw.length; }
   close(); list.push([t, 'M']); return { list, words, end: t, t0 };
 }
-// the lips at time t: numbers to lay over a face. Shapes last at least 70 ms; each opens in 50 ms; m b p really shut
-export function lips(list, t) {
-  let i = -1; while (i < list.length - 1 && list[i + 1][0] <= t + 0.03) i++; if (i < 0) return null; if (i === list.length - 1 && t > list[i][0] + 0.12) return null;
-  const a = SHAPES[list[Math.max(i - 1, 0)][1]] || SHAPES.M, b = SHAPES[list[i][1]] || SHAPES.M, k0 = clamp((t + 0.03 - list[i][0]) / 0.055), k = b.o > a.o ? 1 - (1 - k0) ** 3 : k0 * k0 * (3 - 2 * k0), o = {}; for (const n in b) o[n] = lerp(a[n], b[n], k); return o; }
+// the lips at time t: numbers to lay over a face. Two frames into a bigger shape, three out of it (less when the next one is nearer)
+const smooth = k => k * k * (3 - 2 * k), LEAD = 0.03;
+export function lips(list, t, angry = false) {
+  const of = n => (angry && STRETCH[n]) || SHAPES[n] || SHAPES.M; if (!list.length || t + LEAD < list[0][0]) return null; if (t > list[list.length - 1][0] + 0.14) return null;
+  let v = { ...of(list[0][1]) };
+  for (let j = 1; j < list.length && list[j][0] - LEAD <= t; j++) { const to = of(list[j][1]), a = list[j][0] - LEAD, nx = j < list.length - 1 ? list[j + 1][0] - LEAD : 1e9, dur = Math.max(Math.min(to.o > v.o ? 2 / 25 : 3 / 25, nx - a), 0.02), k = smooth(clamp((Math.min(t, nx) - a) / dur)); for (const n in to) v[n] = lerp(v[n], to[n], k); }
+  return v; }
 // face while talking: lips over the mood, brows up and a nod on the stressed words
 export function talkFace(f, said, t, loud = 0.8) {
-  const b = faceOf(f), m = lips(said.list, t), s = stress(said, t), up = { biL: b.biL + 0.009 * s, boL: b.boL + 0.010 * s, biR: b.biR + 0.013 * s, boR: b.boR + 0.014 * s }; if (!m) return { ...b, ...up };
-  const L = 0.62 + 0.45 * loud, W = 0.86 + 0.14 * b.w / 0.032, q = lips(said.list, t - 0.04) || SHAPES.M, op = v => v * L * (1 + 0.25 * s); // q: one frame ago, for the late corner and the cheek
-  return { ...b, ...m, o: op(m.o), w: m.w * W, w2: q.w * W, o2: op(q.o), c: b.c * 0.55, s: b.s * 0.5, ch: b.ch * 0.6, my: 0, ...up, apL: b.apL * (1 + 0.10 * s), apR: b.apR * (1 + 0.10 * s) }; }
+  const b = faceOf(f), angry = b.c < -0.3 && b.biL < -0.012, m = lips(said.list, t, angry), s = stress(said, t), up = { biL: b.biL + 0.009 * s, boL: b.boL + 0.010 * s, biR: b.biR + 0.013 * s, boR: b.boR + 0.014 * s }; if (!m) return { ...b, ...up };
+  const L = 0.92 + 0.10 * loud, q = lips(said.list, t - 0.04, angry) || SHAPES.M, op = v => v * L * (1 + 0.07 * s); // q: one frame ago, for the late corner and the cheek
+  return { ...b, ...m, o: op(m.o), w2: q.w, o2: op(q.o), talk: 1, c: b.c * 0.5, s: b.s * 0.5, ch: b.ch * 0.6, my: 0, ...up, apL: b.apL * (1 + 0.10 * s), apR: b.apR * (1 + 0.10 * s) }; }
 // 0..1: how much a stressed word is being hit now (up in 3 frames, down in 5)
 export function stress(said, t) { let k = 0; for (const w of said.words) if (w.stress) { const x = t - w.a + 0.02; if (x > -0.12 && x < 0.34) k = Math.max(k, x < 0 ? 1 + x / 0.12 : x < 0.12 ? 1 : 1 - (x - 0.12) / 0.22); } return k * k * (3 - 2 * k); }
 export const nod = (said, t) => 0.11 * stress(said, t - 0.03) - 0.035 * stress(said, t + 0.12);
