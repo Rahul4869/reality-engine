@@ -239,7 +239,10 @@ DOOR = {"gem_pro": "board_gemini"}      # models.ask knows no chain "gem_pro": i
 SPINE_KEYS = ("want", "secret", "rule", "bill", "reasons", "scenes", "planted", "first", "last", "people", "carrier")      # Job 80: the carrier, the one object that carries the idea
 SCENES, PEOPLE = (9, 20), (3, 4)      # Job 82: 9 to 20 scenes (was 9 to 12)
 SCENE_S = (15, 50)              # Job 82: a scene's own seconds ("s")
-NEW_KEYS = ("first_again", "choice", "ways_out", "carries")      # Job 82: asked for and checked; a paper of the old form without them is read with a soft fault for each
+NEW_KEYS = ("first_again", "choice", "ways_out", "carries", "gives_up")      # Job 82: asked for and checked; a paper of the old form without them is read with a soft fault for each
+LOSSES = ("work", "business", "inheritance", "stage", "keepsake", "home", "money", "years", "name")      # 26 Dec: what he gives up for good, one of these kinds; never the last film's
+GONE = re.compile(r"\b(?:no|not|nothing|never|without|gone|lost|sold|gave|given|left|less|had)\b", re.I)      # a "has" that says the thing is not there
+PITCH_MOST = 3000               # the letters of a desk's pitch (the idea row's field "pitch")
 WAYS_OUT, WAYS_BY_S, CARRIES_LEAST = (2, 3), 50.0, 3
 from whatifs import storysound as _SND
 VOICE_KEYS = tuple(k for k in _SND.CAST if k != "NARRATOR")      # Job 82: a person's voice is a key of storysound.CAST, read from the code
@@ -319,7 +322,27 @@ def soft_faults(d):
     return F
 
 
-def read_spine(d, strict=False):
+def read_loss(d, last=""):
+    """26 Dec: the ONE field of the loss: what he gives up for good, its kind (LOSSES, never the last film's), the scene of the second half where he does it, whom he gets instead; and no later scene gives it back to him."""
+    g = d["gives_up"] if isinstance(d["gives_up"], dict) else {}; n = len(d["scenes"]); _text(g.get("what"), "what he gives up"); _text(g.get("gets"), "what he gets instead")
+    k = str(g.get("kind") or "").strip().lower()
+    if k not in LOSSES: raise ValueError(f"the loss is of the kind '{g.get('kind')}', not one of {', '.join(LOSSES)}")
+    if last and k == last: raise ValueError(f"the loss is of the kind '{k}', as the last film's: choose another")
+    if not n / 2 < _int(g.get("scene")) <= n: raise ValueError(f"he gives it up in scene {g.get('scene')}, not in the second half")
+    hero = str((d["people"][0] or {}).get("name") or "").strip().lower()
+    for i in range(_int(g["scene"]), n):
+        has = " ".join(str(v) for w, v in d["scenes"][i]["has"].items() if str(w).strip().lower() in (hero, "hero"))
+        if any(alike(part, g["what"]) and not GONE.search(part) for part in re.split(r"[,;.]| and ", has)): raise ValueError(f"scene {i + 1} gives him back what he gave up ('{has[:80]}'): the loss sticks")
+    d["gives_up"] = dict(g, kind=k, scene=_int(g["scene"]))
+
+
+def last_losses():
+    """The kinds of loss of our last two long films, the newest first (their short records on tab Stories)."""
+    from whatifs import comicidea as CI
+    return [d["loss"] for _r, d in CI.newest(CI.REC) if d.get("loss")][:2]
+
+
+def read_spine(d, strict=False, last=""):
     """The spine as code holds it: every field there, 9 to 20 scenes of 15 to 50 s joined by BUT or SO, each changing who has what, from the third on two things of the hero's in each other's way,
     every planted thing paid, 3 to 4 people with a want, a habit, a voice of storysound.CAST and the scene it moves us in, the first picture again, the choice, 2 to 3 ways out shut by 50 s,
     3 carries. A field of Job 82 that is there must be right; one that is missing is a soft fault (soft_faults), refused only when strict (a paper the spine step or the mend just wrote)."""
@@ -369,6 +392,7 @@ def read_spine(d, strict=False):
             x = x if isinstance(x, dict) else {}; _text(x.get("bit"), "what bit the hero")
             if not 1 <= _int(x.get("bit_scene")) <= n / 2: raise ValueError(f"a carry bit the hero in scene {x.get('bit_scene')}, not in the first half")
             if not 0.75 * n < _int(x.get("scene")) <= n: raise ValueError(f"a carry carries him in scene {x.get('scene')}, not in the last quarter")
+    if "gives_up" in d: read_loss(d, last)
     return d
 
 
@@ -386,7 +410,7 @@ def tell(spine):
 
 def read_stranger(d):
     for k in ("retell", "rule", "loss"): _text(d.get(k), k)
-    return {"retell": " ".join(d["retell"].split()), "rule": " ".join(d["rule"].split()), "loss": " ".join(d["loss"].split()), "leave": _int(d.get("leave")), "next": " ".join(str(d.get("next") or "").split())}
+    return {"retell": " ".join(d["retell"].split()), "rule": " ".join(d["rule"].split()), "loss": " ".join(d["loss"].split()), "leave": _int(d.get("leave")), "next": " ".join(str(d.get("next") or "").split()), "back": str(d.get("back")).strip().lower() in ("true", "yes", "1")}
 
 
 def alike(a, b):
@@ -400,12 +424,14 @@ def agree(spine, two):
     out = []
     for k, mine in (("rule", spine["rule"]), ("loss", spine["bill"])):
         if not (alike(two[0][k], two[1][k]) and all(alike(s[k], mine) for s in two)): out.append(f"the {k}: one stranger says '{two[0][k]}', the other '{two[1][k]}'")
+    if all(s.get("back") for s in two): out.append("both strangers say he has back at the end what he gave up: the loss must stick")
     return out
 
 
 def named(spine, two):
     """What the strangers named: where they would leave, what they must know next, and what they did not tell alike. [] = nothing to mend."""
     out = agree(spine, two) + [f"a stranger would leave at scene {s['leave']}" for s in two if s["leave"]]
+    if sum(bool(s.get("back")) for s in two) == 1: out.append("a stranger says he has back at the end what he gave up: the loss must stick, and be seen to")      # one is a note for the mend; both after it hold the paper (agree)
     return out + [f"a stranger must know next: {s['next']}" for s in two if out and s["next"]]
 
 
@@ -497,16 +523,17 @@ SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answ
  "planted": [{"id": "one word", "plant": scene number where it is planted, "pay": later scene number where it pays}],
  "first": "the first picture", "last": "the last picture (the first one returns, one thing changed)",
  "first_again": "what the viewer sees in the first picture when it returns in the middle that he could not know before",
+ "gives_up": {"what": "what he loses for good at that choice, with its number", "kind": "%(losses)s", "scene": its scene, "gets": "the person he gets instead"},
  "choice": {"could": "what the hero could do that gives him everything", "instead": "what he does instead", "own": "why what he gives up is his own"},
  "ways_out": [{"way": "a way a clever viewer would think of to get round the rule", "shut": "the picture in which it is shut", "at": its second, at most 50}],
  "people": [{"name": "the hero first", "want": "what he wants", "habit": "one funny habit", "voice": "%(voices)s", "moves": scene number where the habit comes back and moves us}],
  "carries": [{"bit": "a step that bit the hero in the first half", "bit_scene": its scene, "scene": the scene in the last quarter where the same thing carries him}],
  "carrier": "ONE plain word: the object that carries the idea and that a picture can show (a note with the rule on it, a number, a list, the thing wished for)"}
 9 to 20 scenes; every scene changes who has what; 3 to 4 people; everything planted is paid; 2 or 3 ways out; at least 3 carries.
-A way out, made up: the kettle sings at every lie; "then lie in writing"; at 40 s it sings at a written note.""" % {"voices": "|".join(VOICE_KEYS)}
+A way out, made up: the kettle sings at every lie; "then lie in writing"; at 40 s it sings at a written note.""" % {"voices": "|".join(VOICE_KEYS), "losses": "|".join(LOSSES)}
 STRANGER = """You are a stranger. You know nothing of this story but the scenes below. Answer ONLY with this JSON:
 {"retell": "the story told back in five sentences", "rule": "the one rule of the power, as you understood it", "loss": "what the hero loses, as you understood it",
- "leave": the number of the scene where you would stop listening (0 = nowhere), "next": "what you must know next to stay"}"""
+ "leave": the number of the scene where you would stop listening (0 = nowhere), "next": "what you must know next to stay", "back": true if at the end the hero has back what he gave up}"""
 MEND = """STEP: THE MEND. Two strangers read only the scenes of the spine below. Mend ONLY what they named; change nothing else. Answer ONLY with the whole mended spine, the same JSON."""
 WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). About {n} words: the whole voice runs {s0} to {s1} seconds. Write the lines, each marked. Answer ONLY with this JSON:
 {{"lines": [{{"say": "at most 14 words", "who": "hero for the hero's own spoken lines, empty for the narrator, else the person's name", "place": "one word", "new": true if something new happens,
@@ -548,16 +575,19 @@ def _shown_windows(lines, W, ks):
     return "WINDOWS:\n" + json.dumps([{"i": k, "lines": [lines[i] for i in W[k]]} for k in ks])
 
 
-def spine_step(idea, purse, ask, book):
-    return book.get("spine", purse, lambda: ask_read(purse, ask, "spine", _system(SPINE), f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}", lambda d: read_spine(d, strict=True)))
+def spine_step(idea, purse, ask, book, lost=()):
+    pitch = " ".join(str(idea.get("pitch") or "").split())
+    if len(pitch) > PITCH_MOST: raise Held(f"the idea's pitch has {len(pitch)} letters, over {PITCH_MOST}")
+    more = (f"\npitch (THE PITCH: its power, its catch, its price and what sticks stay as they are; all else is yours): {pitch}" if pitch else "") + (f"\nwhat our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else "")
+    return book.get("spine", purse, lambda: ask_read(purse, ask, "spine", _system(SPINE), f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", lambda d: read_spine(d, strict=True, last=(list(lost) + [""])[0])))
 
 
 def strangers_step(spine, purse, ask, book, key):
     return book.get(key, purse, lambda: [ask_read(purse, ask, "strangers", STRANGER, "THE SCENES\n" + tell(spine), read_stranger, role=r) for r in ROLE["strangers"]])
 
 
-def mend_step(spine, notes, purse, ask, book):
-    return book.get("mend", purse, lambda: ask_read(purse, ask, "mend", _system(MEND), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes)), lambda d: read_spine(d, strict=True)))
+def mend_step(spine, notes, purse, ask, book, last=""):
+    return book.get("mend", purse, lambda: ask_read(purse, ask, "mend", _system(MEND), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes)), lambda d: read_spine(d, strict=True, last=last)))
 
 
 def words_step(spine, purse, ask, book):
@@ -623,10 +653,10 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
     """Steps 2 to 8: (paper, lines, chapters, book, purse). Held when the money has no room, a reply cannot be read twice, the strangers still disagree after one mend,
     or the lines still break a count after step 8 (before the shot table is paid for)."""
     ask = ask or _door; purse = Purse(ep, spent, keep, stop); book = Book(ep, work)
-    spine = spine_step(idea, purse, ask, book); two = strangers_step(spine, purse, ask, book, "strangers")
+    lost = last_losses(); spine = spine_step(idea, purse, ask, book, lost); two = strangers_step(spine, purse, ask, book, "strangers")
     notes = named(spine, two)
     if notes:
-        spine = mend_step(spine, notes, purse, ask, book); two = strangers_step(spine, purse, ask, book, "strangers2"); still = agree(spine, two)
+        spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0]); two = strangers_step(spine, purse, ask, book, "strangers2"); still = agree(spine, two)
         if still: raise Held("the strangers still do not tell the same story after one mend: " + "; ".join(still))
     lines, chapters = words_step(spine, purse, ask, book)
     lines = weak_step(lines, purse, ask, book)

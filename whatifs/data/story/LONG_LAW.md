@@ -16,7 +16,7 @@ THE ARC AND THE ENDS (25 Dec 2026, JOB 71): the comic films of 9 to 14 minutes. 
 5. At 40 to 55 per cent: the bill, out of the power's own logic.
 6. To 75 per cent: the gift is taken back, the secret stands beside the one who hunts it, and the hero does the wrong of minute 0.
 7. To 90 per cent: the largest crowd; the great choice (22). In the last quarter every step that bit him in the first half carries him.
-8. The end: the planted things come back, changed; the first picture returns; one riddle is left.
+8. The end: the planted things come back, changed; the first picture returns: the last beat turns the first one round; one riddle is left.
 9. Never more than 9 s between two new things (aim 4 to 8 s), never more than 12 s without a joke, a hurt or a fact.
 10. One place never longer than 35 s; at most 12 places, each named the same way every time. No more than 4 names in any 3 minutes.
 11. Every planted thing is paid, nothing is paid that was not planted, and one planted thing is paid twice.
@@ -25,7 +25,7 @@ THE ARC AND THE ENDS (25 Dec 2026, JOB 71): the comic films of 9 to 14 minutes. 
 14. None to two true facts in the film, each with its source.
 15. Exactly one question asked inside the story, as a joke, between a third and a half of the time. The title's answer only in the last 120 s.
 16. No line over 14 words, no machine phrase, no unsafe word in the voice or on a picture.
-17. The first 30 seconds: 0 to 3 s one tiny wrong thing in a tender picture; by 12 s the rule in one sentence; by 25 s the first laugh; by 30 s one second of the worst moment to come; no greeting.
+17. The first 30 seconds: sentence one = the power at work on a thing of yours (your body, your purse), sentence two = a number or a second blow that makes one smile; by 12 s the rule in one sentence; by 25 s the first laugh; by 30 s one second of the worst moment to come; no greeting.
 18. 8 to 12 chapters, each named as a joke, none telling the end.
 19. The end goes heart, laugh, riddle, in this order. The last picture is never broken: his own situation sends us on. The last 12 s speak into one next film: write NEXT_FILM where its name goes, and code puts the name in.
 20. The rule holds its maker too.
@@ -33,3 +33,10 @@ THE ARC AND THE ENDS (25 Dec 2026, JOB 71): the comic films of 9 to 14 minutes. 
 22. The great choice: he could have it all, does something else, and what he gives up is his own.
 23. The way out of the last trap keeps to the rule; never a trick.
 24. One end, not five.
+25. The power is proved early by an everyday thing and an exact number, and it has ONE mechanical catch (a lock till midnight).
+26. In the first minutes stand a named rival and a named loved one.
+27. The matter is a grown-up's: work, money, love, family, pride. Petty fun first; then the loved one is in real danger, and he gives up the win for that person. No illness and no death is shown.
+28. THE LOSS STICKS: what he gives up at the great choice he never gets back, in no last scene, by no trick. He gets the person instead.
+29. It is worth being selfish about: a job, a seat, a flat, a sum with its number, ten years. A joke, an evening, his pride are nothing.
+30. The power itself causes the price, never bad luck from outside.
+31. Two films in a row never turn on the same kind of loss.
