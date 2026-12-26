@@ -192,13 +192,34 @@ def _back_in(p):
 
 
 # ------------------------------------------------------------------ the voices and the clock
-def _story(lines):
-    """The lines as storyvoice speaks them: one beat a line, the narrator (who is empty) with the Shorts' voice, the others with one of VOICES each."""
+KINDS = {"HE": "he", "MAN": "he", "SHE": "she", "WOMAN": "she"}      # Job 82: the kind of each voice of VOICES
+
+def cast_voices(who, people=()):
+    """Job 82: {speaker: a key of VOICES}. A person of the paper (comicwrite: "people", the hero first) speaks with the voice the paper gives, the hero ("hero" or the first
+    person's name) with the first person's; two speakers never share a voice while another of the same kind is free; a speaker the paper does not give takes the next free one."""
+    want, first = {}, ""
+    for k, q in enumerate(people or ()):
+        if not isinstance(q, dict): continue
+        n, v = str(q.get("name") or "").strip().lower(), str(q.get("voice") or "").strip().upper()
+        if k == 0: first = n
+        if n: want[n] = v if v in VOICES else ""
+    want["hero"] = want.get(first, "") if first else want.get("hero", "")
+    key = lambda w: "hero" if w.lower() in ("hero", first) else w.lower()
+    out, by = {}, {}
+    for w in who:
+        if key(w) in by: out[w] = by[key(w)]; continue
+        used = set(by.values()); v = want.get(key(w), ""); free = [x for x in VOICES if x not in used]
+        if not v or v in used: v = next((x for x in free if v and KINDS[x] == KINDS[v]), v if v else (free[0] if free else VOICES[len(by) % len(VOICES)]))
+        by[key(w)] = out[w] = v
+    return out
+
+def _story(lines, people=()):
+    """The lines as storyvoice speaks them: one beat a line, the narrator (who is empty) with the Shorts' voice, the others with one of VOICES each (cast_voices; the hero never with the narrator's)."""
     who = []
     for l in lines:
         w = str(l.get("who") or "").strip()
         if w and w.upper() != ST.NARRATOR and w not in who: who.append(w)
-    figs = [{"id": w, "voice": VOICES[i % len(VOICES)], "words": ""} for i, w in enumerate(who)]
+    vs = cast_voices(who, people); figs = [{"id": w, "voice": vs[w], "words": ""} for w in who]
     beats = [{"lines": [{"who": (str(l.get("who") or "").strip() if str(l.get("who") or "").strip().upper() != ST.NARRATOR else "") or ST.NARRATOR, "say": l["say"], "tone": l.get("tone") or ""}],
               "shots": [{"seconds": max(1.0, len(l["say"].split()) / ST.WPS)}], "sound": {"silence": 0, "inside_of": "", "rooms": [], "hits": []}} for l in lines]
     return {"figures": figs, "beats": beats}
@@ -218,12 +239,28 @@ def pieces(lines):
     """[[line numbers]] of the pieces it is spoken in: VOICE_S seconds at most each, by the words."""
     runs, t = [[]], 0.0
     for i, l in enumerate(lines):
-        n = len(l["say"].split()) / ST.WPS + 0.4
+        n = len(l["say"].split()) / ST.WPS + 0.4 + _hold(l)
         if runs[-1] and t + n > VOICE_S: runs.append([]); t = 0.0
         runs[-1].append(i); t += n
     return [r for r in runs if r]
 
-def speak(p, lines, wd):
+HOLD_MOST = 1.5                 # Job 82: comicwrite's line "hold", the silence after it (code puts it in; nothing more is bought)
+
+def _hold(l):
+    try: return min(HOLD_MOST, max(0.0, float((l or {}).get("hold") or 0)))
+    except (TypeError, ValueError): return 0.0
+
+def hold_in(x, rate, got, holds):
+    """Job 82: a piece's wave with each line's hold of silence put in after its last word: (wave, [seconds each line of the piece moves later], seconds put in)."""
+    import numpy as np
+    parts, prev, shift, moved = [], 0, 0.0, []
+    for j, h in enumerate(holds):
+        moved.append(shift); u = got[j] if j < len(got) else None; n = int(round(h * rate)) if rate else 0
+        if n and u:
+            c = min(len(x), max(prev, int(round(float(u["end"]) * rate)))); parts += [x[prev:c], np.zeros(n, x.dtype)]; prev = c; shift += n / rate
+    return (np.concatenate(parts + [x[prev:]]) if parts else x), moved, shift
+
+def speak(p, lines, wd, people=()):
     """Every line spoken by the story road's voices, a piece at a time (pieces), each piece kept at once (voice<k>) and asked for at the money stop; then joined (as setfilm.speak): {"seconds", "units", "clock"}
     and voice.wav. The clock: {"words": [{"w","t0","t1"}], "lines": [{"first","last","who"}]}."""
     import contextlib, numpy as np, soundfile as sf
@@ -235,17 +272,17 @@ def speak(p, lines, wd):
             SF._clock(MINUTES["voice"]); _pays(p, f"the voices from piece {k + 1}", lambda q: voice_inr(words(k), (q.get("flags") or {}).get("cheap"), most=True), "voice")
             _sent(p, f"voice{k}")
             with (_cheap() if (p.get("flags") or {}).get("cheap") else contextlib.nullcontext()):
-                v = SV.speak(_story([lines[i] for i in run]), p["id"], os.path.join(wd, f"voice_{k}"))
+                v = SV.speak(_story([lines[i] for i in run], people), p["id"], os.path.join(wd, f"voice_{k}"))
             x, r = sf.read(v["wav"], dtype="float32"); x = x if x.ndim == 1 else x.mean(1); size = int(round(v["seconds"] * r)); sf.write(wav, np.pad(x[:size], (0, max(0, size - len(x)))), r)
             with open(js, "w", encoding="utf-8", newline="\n") as f: json.dump({"seconds": v["seconds"], "units": v["timeline"]["units"]}, f)
             SF._store(p, f"voice{k}", wd, [os.path.basename(js), os.path.basename(wav)]); _back_in(p)
         with open(js, encoding="utf-8") as f: v = json.load(f)
-        x, rate = sf.read(wav, dtype="float32"); waves.append(x); got = v["units"]
+        x, rate = sf.read(wav, dtype="float32"); got = v["units"]; x, moved, put = hold_in(x, rate, got, [_hold(lines[i]) for i in run]); waves.append(x)
         for j, i in enumerate(run):
-            u = got[j] if j < len(got) else None
-            units.append({"line": i, "who": lines[i].get("who") or "", "start": round((u["start"] if u else 0.0) + at, 3), "end": round((u["end"] if u else 0.0) + at, 3),
-                          "words": [{"w": w["w"], "s": round(w["s"] + at, 3), "e": round(w["e"] + at, 3)} for w in (u["words"] if u else [])]})
-        at = round(at + v["seconds"], 3)
+            u = got[j] if j < len(got) else None; a = at + moved[j]
+            units.append({"line": i, "who": lines[i].get("who") or "", "start": round((u["start"] if u else 0.0) + a, 3), "end": round((u["end"] if u else 0.0) + a, 3),
+                          "words": [{"w": w["w"], "s": round(w["s"] + a, 3), "e": round(w["e"] + a, 3)} for w in (u["words"] if u else [])]})
+        at = round(at + v["seconds"] + put, 3)
     sf.write(os.path.join(wd, "voice.wav"), np.concatenate(waves) if waves else np.zeros(1, np.float32), rate or 48000)
     return {"seconds": at, "units": units, "clock": clock_of(units)}
 
@@ -431,7 +468,7 @@ def make(p, wd, now):
         keep_book(); dump("script.json", dict(w, plan=p["plan"])); SF._store(p, "script", wd, ["script.json"]); _back_in(p)
     script = load("script.json")
     if "voice" not in have:                                               # 2. the voices, 3. the clock
-        p["step"] = "voice"; v = speak(p, script["lines"], wd); dump("voice.json", v)
+        p["step"] = "voice"; v = speak(p, script["lines"], wd, (script.get("paper") or {}).get("people") or ()); dump("voice.json", v)
         if not SECONDS[0] <= v["seconds"] <= SECONDS[1]: raise Held(f"its voices make it {v['seconds']:.0f} s long, and it must run {SECONDS[0]:.0f} to {SECONDS[1]:.0f}: held before any picture")
         SF._store(p, "voice", wd, ["voice.wav", "voice.json"])
     v = load("voice.json"); p["seconds"] = v["seconds"]
@@ -483,7 +520,7 @@ def record(p, script, v, made):
     """The full record, comic.json (the interface of jobs 73 to 75)."""
     pl = p["plan"]
     return {"id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"],
-            "lines": [{k: l.get(k, "") for k in ("say", "who", "place")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],
+            "lines": [{k: l.get(k, "") for k in ("say", "who", "place", "seen", "shown")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],
             "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"]}
 
 

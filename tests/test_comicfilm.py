@@ -343,3 +343,28 @@ def test_the_bed_lays_a_hits_sound_on_the_frame_of_the_hit(tmp_path):
     laid = CF.bed({"rows": rows, "plan": {}}, clock, 6.0, "SC1", str(tmp_path / "bed.wav"), 8000)
     sp = CS.spans(rows, clock, CF.FPS); want = [round(round((a / CF.FPS + CS.hit_at(r, (b - a) / CF.FPS)) * CF.FPS) / CF.FPS, 2) for r, (a, b) in zip(rows, sp)]
     assert [t for t, _n in laid] == want and want[0] == pytest.approx(0.4 + 0.23, abs=0.02) and want[1] == pytest.approx(3.0 + 0.5 * 2.9 + 0.23, abs=0.02)      # not on the shot's first frame
+
+
+# ------------------------------------------------------------------ Job 82 A: the silence after a line, the hero's own voice, "seen" handed over
+def test_job82_a2_the_hold_is_put_into_the_voice_and_the_clock_and_nothing_more_is_bought(road, monkeypatch):
+    from whatifs import comicfilm as CF
+    def write(idea, ep, ask=None, spent=None, keep=0, stop=0, work=None, next_title=""):
+        s = script(); s["lines"][0]["hold"] = 1.0; s["lines"][0]["seen"] = "the kettle floats"; s["lines"][0]["shown"] = "TEA"; return s
+    monkeypatch.setattr(CW, "run", write); r = CF.run(NOW); assert r["ok"], r; fid = r["id"]
+    with open(os.path.join(CF.WORK, fid, "voice.json")) as f: v = json.load(f)
+    W, L = v["clock"]["words"], v["clock"]["lines"]
+    assert W[L[1]["first"]]["t0"] == pytest.approx(1 * LINE_S + 1.0, abs=0.03) and W[L[0]["first"]]["t0"] == pytest.approx(0.0, abs=0.03)      # the next line starts later by the hold
+    assert v["seconds"] == pytest.approx(10 * LINE_S + 1.0, abs=0.03) and sf.info(os.path.join(CF.WORK, fid, "voice.wav")).duration == pytest.approx(v["seconds"], abs=0.03)
+    assert sum(c[1] for c in road.calls if c[0] == "voice") == 10, "every line is bought once, the silence is not"
+    rec = CF.record({"id": fid, "plan": {}, "title": "t"}, write(None, None), v, {"sounds": [], "missed": []}); assert rec["lines"][0]["seen"] == "the kettle floats" and rec["lines"][0]["shown"] == "TEA"
+
+
+def test_job82_a3_the_hero_speaks_with_the_voice_of_his_kind_never_the_narrators():
+    from whatifs import comicfilm as CF
+    lines = [{"say": "I can fly", "who": "hero"}, {"say": "he flies", "who": ""}, {"say": "no you cannot", "who": "Mina"}]
+    st = CF._story(lines, [{"name": "Tom", "voice": "HE"}, {"name": "Mina", "voice": "SHE"}])
+    assert {f["id"]: f["voice"] for f in st["figures"]} == {"hero": "HE", "Mina": "SHE"} and st["beats"][1]["lines"][0]["who"] == "NARRATOR"
+    st = CF._story(lines); assert st["figures"][0]["id"] == "hero" and st["figures"][0]["voice"] in CF.VOICES
+    import numpy as np
+    x = np.ones(100, np.float32); y, moved, put = CF.hold_in(x, 10, [{"end": 2.0}, {"end": 6.0}], [1.0, 0.5])
+    assert len(y) == 115 and moved == [0.0, 1.0] and put == pytest.approx(1.5) and y[20:30].sum() == 0 and y[70:75].sum() == 0

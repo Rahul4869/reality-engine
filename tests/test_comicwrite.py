@@ -491,3 +491,66 @@ def test_job81_a_stand_in_writer_holding_the_note_passes_and_a_wrong_shape_is_me
     assert "reshoot" not in steps(w) and sum(1 for r in got["rows"] if r["who"] and r["who"][0].get("holds")) >= 10 and CW.rows_faults(got["rows"], got["lines"]) == []
     w = Holder(bad=True); got = CW.run(IDEA, "E82", ask=w, spent=lambda ep: 0.0, work=str(tmp_path / "b"))
     assert steps(w).count("reshoot") == 1 and CW.rows_faults(got["rows"], got["lines"]) == []
+
+
+# ------------------------------------------------------------------ Job 82 A: what a line carries (seen, shown, hold, who, felt, joke kinds 5 and 6, a sung tone)
+def test_job82_a1_a_line_carries_seen_and_shown_to_the_readers_the_windows_the_strangers_and_the_shots(tmp_path):
+    l = CW.read_line({"say": "he waits", "place": "kitchen", "seen": "the goat eats the sign behind him", "shown": "NO GOATS"})
+    assert (l["seen"], l["shown"]) == ("the goat eats the sign behind him", "NO GOATS") and '"seen"' in CW.WORDS_ASK and '"shown"' in CW.WORDS_ASK and "30 words" in CW.WORDS_ASK
+    with pytest.raises(ValueError, match="seen"): CW.read_line({"say": "he waits", "place": "kitchen", "seen": " ".join(["word"] * 31)})
+    lines = [CW.read_line(dict(x, seen=f"the goat looks at window {i}", shown="SALE" if i == 7 else "")) for i, x in enumerate(good())]
+    w2 = Asked({"readers": {"windows": [], "facts": []}}); CW.readers_step(lines, CW.Purse("A1", spent=lambda ep: 0.0), w2, CW.Book("A1b", str(tmp_path / "r2")))
+    assert all("[seen: the goat looks at window 3]" in p and "[on it: SALE]" in p for _r, _s, p in w2.log)
+    W = CW.windows(lines); assert '"seen": "the goat looks at window 0"' in CW._shown_windows(lines, W, [0])
+    sp = dict(spine()); sp["scenes"] = [dict(s, seen="a kettle on the moon") if k == 2 else s for k, s in enumerate(sp["scenes"])]; assert "3. SO scene 2 with the kettle (seen: a kettle on the moon)" in CW.tell(sp)
+    w3 = Asked({"shots": {"rows": [a_row(i) for i in range(0, 50)]}}); CW.shots_step(lines[:50], spine(), CW.Purse("A1", spent=lambda ep: 0.0), w3, CW.Book("A1c", str(tmp_path / "s")))
+    assert all('"seen": "the goat looks at window 1"' in p for _r, _s, p in w3.log[:1]) and "draw that" in w3.log[0][2]
+    rows = CW.put_shown([a_row(7), a_row(7, 3), a_row(8)], lines); assert rows[0]["words"] == "SALE" and rows[1]["words"] == "" and rows[2]["words"] == ""
+    rows = CW.put_shown([a_row(7, words="SALE today")], lines); assert rows[0]["words"] == "SALE today"
+
+
+def test_job82_a2_a_hold_is_silence_after_the_line_and_every_count_reckons_with_it():
+    assert '"hold"' in CW.WORDS_ASK and "0 to 1.5" in CW.WORDS_ASK
+    lines = good(); lines[3]["hold"] = 1.0; c0, c1 = CW.estimate(good()), CW.estimate(lines)
+    T0, e0 = CW.times(c0); T1, e1 = CW.times(c1)
+    assert T1[3] == T0[3] and T1[4][0] == pytest.approx(T0[4][0] + 1.0, abs=0.002) and e1 == pytest.approx(e0 + 1.0, abs=0.002)
+    assert CW.read_line({"say": "x", "place": "p", "hold": 9})["hold"] == 1.5 and CW.read_line({"say": "x", "place": "p", "hold": -2})["hold"] == 0.0 and CW.read_line({"say": "x", "place": "p", "hold": "half"})["hold"] == 0.0
+    long = good()
+    for i in range(0, 150, 3): long[i]["hold"] = 1.0
+    assert any("s of holds in the film, over 45" in f for f in faults(long)) and not any("holds" in f for f in faults(lines))
+    W = CW.windows(long); assert len(W) > len(CW.windows(good()))
+
+
+def test_job82_a3_who_is_hero_for_the_heros_own_lines_and_empty_for_the_narrator():
+    assert CW.read_line({"say": "x", "place": "p", "who": "Hero"})["who"] == "hero" and CW.read_line({"say": "x", "place": "p", "who": "NARRATOR"})["who"] == "" and "hero for the hero" in CW.WORDS_ASK
+
+
+def test_job82_a4_felt_counts_like_a_joke_a_hurt_or_a_fact():
+    lines = good()
+    for i in range(41, 47): lines[i].update(hurt=False, joke=0)
+    assert any("no joke, hurt or fact" in f for f in faults(lines))
+    for i in (41, 43, 45): lines[i]["felt"] = "wonder"
+    assert not any("no joke, hurt or fact" in f for f in faults(lines))
+    assert CW.read_line({"say": "x", "place": "p", "felt": "Warm"})["felt"] == "warm" and CW.read_line({"say": "x", "place": "p", "felt": "sad"})["felt"] == "" and "wonder|warm|suspense" in CW.WORDS_ASK
+
+
+def test_job82_a5_joke_kinds_five_and_six_at_least_four_kinds_and_six_is_seen():
+    assert CW.read_line({"say": "x", "place": "p", "joke": 6})["joke"] == 6
+    with pytest.raises(ValueError): CW.read_line({"say": "x", "place": "p", "joke": 7})
+    lines = good(); assert faults(lines) == []
+    for l in lines:
+        if l["joke"] == 4: l["joke"] = 5
+    assert faults(lines) == [], "four kinds of six are enough"
+    for l in lines:
+        if l["joke"] == 5: l["joke"] = 1
+    assert any("only 3 joke kinds" in f for f in faults(lines))
+    lines = good(); lines[13]["joke"] = 6; assert any("kind 6 that is not seen" in f for f in faults(lines))
+    lines[13]["seen"] = "the goat eats the sign"; assert not any("kind 6" in f for f in faults(lines))
+    assert "5 two things the hero started" in CW.WORDS_ASK and "6 somebody who never speaks" in CW.WORDS_ASK and "at least four kinds" in CW.WORDS_ASK
+
+
+def test_job82_a6_a_sung_line_keeps_its_tone_and_the_voice_never_speaks_the_word():
+    from whatifs import storyvoice as SV, eleven as EL
+    assert CW.read_line({"say": "la la the kettle", "place": "p", "tone": "sings"})["tone"] == "sings" and "or sings" in CW.WORDS_ASK
+    us = SV._units({"figures": [], "beats": [{"lines": [{"who": "hero", "say": "la la the kettle", "tone": "sings"}]}, {"lines": [{"who": "hero", "say": "and again", "tone": "sings"}]}]})
+    sent = [EL.say(u) for u, _s in us]; assert sent == ["la la the kettle", "[calmly] and again"] and not any("sing" in x for x in sent)
