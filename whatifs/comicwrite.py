@@ -185,15 +185,22 @@ def counts(lines, clock, rows=()):
 KEEP_INR, STOP_INR = 185.0, 450.0      # what the voice, the pictures and the looks still need after the words; the most one film may cost
 STEP_INR = {"spine": 28, "strangers": 7, "mend": 18, "words": 60, "weak": 14, "readers": 10, "bored": 14, "shots": 31, "reshoot": 7}      # the usual rupees of each step (steps 2 to 10)
 ROLE = {"spine": ("story_writer",), "strangers": ("gem_pro", "story_reader"), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
-        "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "shots": ("story_reader",), "reshoot": ("story_reader",)}
+        "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",)}
 CALLS = {"strangers": 2, "words": 3, "readers": 2, "shots": 3}      # calls a step makes; each is sized at its share of the step's rupees
 LEFT_OUT = ("bored",)                   # the only step that is left out, not held, when the money has no room for it
-PRICED_AS = {"laws": "mend"}    # the film laws' one repair try (filmlaws) is sized and priced as the mend; most films do not need it
+REPAIRS = 2                     # the tries to mend a paper that breaks the film's laws (filmlaws); then it is not ready
+LAWS_TOKENS = (14000, 4900)     # one repair: the lines it reads and the lines it writes again
 MIN_TOKENS = 1000                       # no step is asked for a shorter answer than this, whatever its rupees say
 
 
 class Held(RuntimeError):
     """The writing stops here: the money has no room for the next call, a reply could not be read twice, or the story does not hold."""
+
+
+class NotReady(Held):
+    """A paper still faulty after its repairs: it goes back to the shelf as not ready, its faults written, and the next idea is taken."""
+    def __init__(self, faults, paper, lines):
+        super().__init__(f"not ready: the words break {len(faults)} counts and laws after the repairs: " + "; ".join(faults[:6])); self.faults, self.paper, self.lines = faults, paper, lines
 
 
 def answers(role):
@@ -217,6 +224,11 @@ def price(route, tokens=None):
     from whatifs.core import S
     i, o = (1e6, 1e6) if tokens is None else tokens; pin, pout = _usd_m(route)
     return (float(i) * pin + float(o) * pout) / 1e6 * S("USD_INR", float)
+
+
+def repair_inr():
+    """Rupees of one repair of a paper, at today's token prices."""
+    return round(price(ROLE["laws"][0], LAWS_TOKENS), 2)
 
 
 def _in(system, prompt):
@@ -255,7 +267,7 @@ class Purse:
         self.ep, self.spent, self.keep, self.stop = ep, spent or _spent, float(keep), float(stop); self.usual = self.top = 0.0; self.left = []
 
     def call(self, ask, step, system, prompt, role=None):
-        like = PRICED_AS.get(step, step); role = role or ROLE[like][0]; mt = sized(role, STEP_INR[like] / CALLS.get(like, 1), system, prompt); need = most(role, system, prompt, mt); had = float(self.spent(self.ep) or 0)
+        role = role or ROLE[step][0]; mt = sized(role, repair_inr() if step == "laws" else STEP_INR[step] / CALLS.get(step, 1), system, prompt); need = most(role, system, prompt, mt); had = float(self.spent(self.ep) or 0)
         if had + need + self.keep > self.stop:
             why = f"Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {self.keep:.0f} kept is over Rs {self.stop:.0f}"
             if step in LEFT_OUT: self.left.append(f"{step} left out: {why}"); return None
@@ -414,7 +426,7 @@ def read_spine(d, strict=False, last=""):
     pp = d["people"]
     if not isinstance(pp, list) or not PEOPLE[0] <= len(pp) <= PEOPLE[1]: raise ValueError(f"{len(pp) if isinstance(pp, list) else 0} people, not {PEOPLE[0]} to {PEOPLE[1]}")
     for p in pp:
-        _text(p.get("name"), "a name")
+        _text(p.get("name"), "a name"); _in_cast(p["name"])
         for k in ("want", "habit"):
             if k in p: _text(p[k], f"{p.get('name')}'s {k}")
         if "voice" in p and str(p["voice"]).strip().upper() not in VOICE_KEYS: raise ValueError(f"{p.get('name')}'s voice '{p['voice']}' is not one of {', '.join(VOICE_KEYS)}")
@@ -490,6 +502,7 @@ def read_line(d):
     if len(l["seen"].split()) > SEEN_MOST: raise ValueError(f"a line's seen has {len(l['seen'].split())} words, over {SEEN_MOST}")
     l["hold"] = _hold(dict(l, moment=d.get("moment"))); l["felt"] = l["felt"].lower() if l["felt"].lower() in FELT else ""
     if l["who"].lower() in ("hero", "narrator"): l["who"] = "hero" if l["who"].lower() == "hero" else ""
+    _in_cast(l["who"])
     l["name"] = [str(n) for n in (l["name"] if isinstance(l["name"], list) else [l["name"]]) if str(n).strip()]
     l.update({k: d[k] for k in FL.MARKS if d.get(k)})      # the marks of the film's nine laws (filmlaws), only where given
     return l
@@ -595,6 +608,7 @@ When the idea strikes, never the same way twice running: the hero says it, someb
 In act 1 the first ten seconds are three steps of 2 to 4 s each: the impossible thing seen; the proof that it is so; a second question before the first one dies.
 The power is at work in the first sentence, "What if" starts by second 2.5, and the second person (where the story has one) does something by second 2.
 The hero speaks aloud by 10 s, a second voice by 35 s; never 40 s with the narrator alone.
+Give the marks of THE FILM'S NINE LAWS on their lines, as the law words them: "in_picture", "to_hero", "opening", "answer", "story_end", "sad", "climax", "moment", "find", "power".
 Mark "still": true on the lines of the great choice and of one still scene (two runs at most, up to 60 s and 40 s): no joke is asked there.
 Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up; 3 people praise or curse the hero to the face without knowing it was the hero; 4 an earlier joke returns, changed;
 5 two things the hero started run into each other; 6 somebody who never speaks does it alone, only seen. Use at least four kinds, none over 40 per cent of the jokes.
@@ -616,7 +630,20 @@ LOOK = {False: "a quick drawn comic: a narrator and a few voices, pictures drawn
 
 
 def room():
-    a, b = seconds(); return ROOM % (f"{a / 60:g}", f"{b / 60:g}", LOOK[stage()])
+    a, b = seconds(); on = stage(); text = ROOM % (f"{a / 60:g}", f"{b / 60:g}", LOOK[on])
+    return text + "\n" + cast_order() if on else text
+
+
+def cast_order():
+    from whatifs import stagerows as SR
+    return ("THE CAST: these are the only people of the film who have a name and a voice. The first of the spine's people is \"hero\"; anybody else passing by has no name and never speaks.\n"
+            + "\n".join(f"{n}: {t}" for n, t in SR.CAST_TEXT.items()))
+
+
+def _in_cast(name):
+    """A film of our own stage has no person outside its cast."""
+    from whatifs import stagerows as SR
+    if name and stage() and not SR.in_cast(name): raise ValueError(f"'{name}' is not of the cast: {', '.join(SR.CAST_TEXT)}")
 
 
 def _system(step_text): return _prompt(room(), law(), step_text, ONLY_JSON)
@@ -721,10 +748,10 @@ def read_mends(n):
     return read
 
 
-def laws_step(lines, chapters, faults, purse, ask, book):
-    """The ONE repair try of the film's nine laws: the writer gets the faults' sentences and gives the lines it changes. -> (lines, chapters), the chapters still on their lines."""
+def laws_step(lines, chapters, faults, purse, ask, book, key="laws"):
+    """A repair try of the film's nine laws: the writer gets the faults' sentences and gives the lines it changes. -> (lines, chapters), the chapters still on their lines."""
     shown = _prompt("THE LINES\n" + json.dumps([dict(l, i=i) for i, l in enumerate(lines)]), "WHAT THEY BREAK\n" + "\n".join(faults))
-    got = book.get("laws", purse, lambda: ask_read(purse, ask, "laws", _system(LAWS_ASK), shown, read_mends(len(lines))))
+    got = book.get(key, purse, lambda: ask_read(purse, ask, "laws", _system(LAWS_ASK), shown, read_mends(len(lines))))
     out, at = [], []
     for i, l in enumerate(lines): at.append(len(out)); out += got.get(str(i), [l])
     if not out: raise Held("the mend of the film's laws left no line")
@@ -745,14 +772,14 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
     said = []; lines, bored, wrong = readers_step(lines, purse, ask, book, said)
     lines = bored_step(lines, bored, wrong, purse, ask, book, said)
     put_name = lambda ls: [dict(l, say=l["say"].replace(NEXT, next_title or "the next film")) for l in ls]
-    broken = FL.faults(FL.named(put_name(lines)), "long")
-    if broken: lines, chapters = laws_step(lines, chapters, broken, purse, ask, book)      # one repair try
+    for n in range(REPAIRS):
+        broken = FL.faults(FL.named(put_name(lines)), "long")
+        if not broken: break
+        lines, chapters = laws_step(lines, chapters, broken, purse, ask, book, "laws" + (str(n + 1) if n else ""))
     E = ends(lines, chapters, idea["title"])
     lines = put_name(lines)
-    F = E + counts(lines, estimate(lines))
-    if F: raise Held(f"the words break {len(F)} counts after the mends: " + "; ".join(F[:6]))
-    broken = FL.faults(FL.named(lines), "long")
-    if broken: raise Held(f"the words break {len(broken)} of the film's laws after one mend: " + "; ".join(broken[:6]))
+    F = E + counts(lines, estimate(lines)) + FL.faults(FL.named(lines), "long")
+    if F: raise NotReady(F, spine, lines)
     moments = FL.named(lines)["moments"]
     lines = [dict({k: v for k, v in l.items() if k != "moment"}, big=True) if l.get("moment") else l for l in lines]
     return dict(spine, moments=moments), lines, chapters, book, purse

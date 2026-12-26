@@ -114,6 +114,7 @@ THE RULES
 Whoever speaks is seen from the front or three quarters ("faces": "you"). From one shot to the next of the same person change the size by at least a third, or the view; "face" holds chin and hair.
 Below, THE ROOMS says for each place of the lines the set it is drawn in and its names: the spots where somebody stands, "put" where a thing is laid down, "walls" where it hangs. Use no other name.
 A standing thing the words name which the set has not is a thing of the shot, on a put or a wall.
+A line may bring "moment" (a big moment: the shot on its word shows face_from and then face_to), "find" (a hidden thing: it lies in that shot's "things", nobody says or points at it) and "power" (the shot shows the power acting).
 At most %(most)d people in a shot, never two on one spot. Use ONLY these words; any other word refuses the row."""
 CAMERA = {"view": "front", "on": "", "size": "waist", "move": "still"}
 STANDINS_MOST = 0.25      # more of the film's shots than this made by code's plain stand-in: the writer did not write the film, it is held
@@ -387,11 +388,11 @@ def _part_reader(lines, ids):
 
 def shots_step(lines, spine, rooms, purse, ask, book):
     """The rows in comicwrite.PARTS parts, the refused ones asked once more, a row still refused stood in for by code."""
-    people = CW.cast(lines, spine); n = len(lines); cut = [round(k * n / CW.PARTS) for k in range(CW.PARTS + 1)]; rows = []; system = shots_system(set(names(lines, people).values()))
+    people = CW.cast(lines, spine) - {"dog"}; n = len(lines); big = {m["line"]: {k: m[k] for k in ("word", "face_from", "face_to")} for m in (spine or {}).get("moments") or []}; cut = [round(k * n / CW.PARTS) for k in range(CW.PARTS + 1)]; rows = []; system = shots_system(set(names(lines, people).values()))
     for p in range(CW.PARTS):
         ids = range(cut[p], cut[p + 1]); seen = rooms_shown(rooms, dict.fromkeys(lines[i]["place"] for i in ids))
         shown = json.dumps([{"i": i, "say": lines[i]["say"], "who": lines[i]["who"], "place": lines[i]["place"], "words": len(lines[i]["say"].split()),
-                             **{k: lines[i][k] for k in ("seen", "shown") if lines[i].get(k)}} for i in ids])
+                             **{k: lines[i][k] for k in ("seen", "shown", "find", "power") if lines[i].get(k)}, **({"moment": big[i]} if i in big else {})} for i in ids])
         rows += book.get(f"stage{p + 1}", purse, lambda: CW.ask_read(purse, ask, "shots", system, CW._prompt(seen, "THE LINES\n" + shown), _part_reader(lines, ids)))
     rows = [norm(r, lines, rooms, people) for r in rows]
     bad = {i: f for i, f in ((i, row_faults(r, lines, people, rooms)) for i, r in enumerate(rows)) if f}
@@ -584,6 +585,6 @@ def run(spine, lines, chapters, book, purse, ask):
         from whatifs.core import log
         log(f"comic writing: {stood} of {len(rows)} shots are stand-ins", "WARN" if stood > STANDINS_MOST * len(rows) else "INFO", purse.ep)
         if stood > STANDINS_MOST * len(rows): raise CW.Held(f"{stood} of {len(rows)} shots are stand-ins, more than {STANDINS_MOST:.0%}".replace("%", " per cent"))
-    left = hard_faults(rows, lines, CW.cast(lines, spine), rooms)
+    left = hard_faults(rows, lines, CW.cast(lines, spine) - {"dog"}, rooms)
     if left: raise CW.Held("the shot table still breaks: " + "; ".join(left[:6]))
     return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine) + room_notes(rooms) + ([f"{len(wet)} shots asked for rain: these sets do no rain, drawn by day"] if wet else []) + ([f"{stood} of {len(rows)} shots are stand-ins"] if stood else []) + count_faults(rows, lines)}

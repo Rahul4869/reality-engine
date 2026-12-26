@@ -43,3 +43,13 @@ def catalogue():
 def spots_of(place):
     """The spots of one set in its own order; () where the stage has no such set."""
     return tuple((catalogue().get(str(place)) or {}).get("spots") or ())
+
+
+# THE CAST IS FIXED: the people the stage draws (whatifs/stage/people.js; paper.js draws "hero" as its look "you"). A person with a voice is one of these; anybody else passing by has no name.
+CAST_TEXT = {"hero": "curly dark hair, glasses, a green cardigan, one orange sock", "nina": "a young woman, curls tied up, a yellow coat and boots",
+             "grubb": "a big bald man with a moustache, white shirt, a red tie with ducks", "driver": "short grey hair, a blue uniform jacket with a badge",
+             "lady": "a small old woman, a white plait, purple dress, glasses, a red bag"}
+CAST_ALSO = {"boss": "grubb"}      # a name the stage draws as one of them
+
+
+def in_cast(name): n = str(name or "").strip().lower(); return n in CAST_TEXT or n in CAST_ALSO

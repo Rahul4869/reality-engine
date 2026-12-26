@@ -174,7 +174,12 @@ def cell(monkeypatch, value):
 def test_c_comicwrite_calls_the_stage_when_the_cell_says_so_and_a_film_keeps_its_drawer(tmp_path, monkeypatch):
     cell(monkeypatch, "stage")
     class Both(T.Writer):
+        def __init__(self):
+            super().__init__()
+            for l in self.lines: l.update(json.loads(json.dumps(l).replace('"Tom"', '"Nina"')))
         def __call__(self, role, prompt, **kw):
+            if kw["step"] in ("spine", "mend"):
+                d = T.spine(); [p.update(name=n) for p, n in zip(d["people"], ("hero", "Nina", "grubb"))]; self.log.append((role, kw["step"])); return d
             if kw["step"] == "rooms": self.log.append((role, "rooms")); return {"rooms": [{"place": f"place{i}", "set": "kitchen"} for i in range(11)]}
             if kw["step"] == "shots": self.log.append((role, "shots")); return Planted().shots(prompt)
             return super().__call__(role, prompt, **kw)
@@ -182,7 +187,7 @@ def test_c_comicwrite_calls_the_stage_when_the_cell_says_so_and_a_film_keeps_its
     assert T.steps(w)[-4:] == ["rooms", "shots", "shots", "shots"] and got["drawer"] == "stage" and got["rooms"] and sorted(got) == ["chapters", "drawer", "left", "lines", "paper", "rooms", "rows", "rupees", "soft"]
     cell(monkeypatch, "cutout")
     w2 = Both(); again = CW.run(T.IDEA, "K1", ask=w2, work=str(tmp_path), **QUIET); assert w2.log == [] and again["drawer"] == "stage" and again["rows"] == got["rows"], "written for the stage, it stays"
-    old = CW.run(T.IDEA, "K2", ask=T.Writer(), work=str(tmp_path / "old"), **QUIET); cell(monkeypatch, "stage")
+    old = CW.run(T.IDEA, "K2", ask=Both(), work=str(tmp_path / "old"), **QUIET); cell(monkeypatch, "stage")
     w3 = Both(); kept = CW.run(T.IDEA, "K2", ask=w3, work=str(tmp_path / "old"), **QUIET); assert w3.log == [] and "drawer" not in kept and kept["rows"] == old["rows"], "written for drawings, it stays"
 
 

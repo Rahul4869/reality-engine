@@ -154,10 +154,10 @@ def test_a_faulty_paper_gets_one_mend_with_the_sentences_and_goes_on(tmp_path):
     assert "line 0: nobody does or says anything to the hero by second 2" in w.asked[0].split("WHAT THEY BREAK\n", 1)[1]
 
 
-def test_a_paper_still_faulty_after_the_mend_makes_no_film_and_no_row_is_paid(tmp_path):
+def test_a_paper_still_faulty_after_the_mends_makes_no_film_and_no_row_is_paid(tmp_path):
     w = Faulty(lambda l: [l])
-    with pytest.raises(CW.Held, match="film's laws after one mend"): CW.run(IDEA, "F2", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
-    assert steps(w).count("laws") == 1 and "shots" not in steps(w)
+    with pytest.raises(CW.Held, match="not ready"): CW.run(IDEA, "F2", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
+    assert steps(w).count("laws") == 2 and "shots" not in steps(w)
 
 
 def test_a_good_paper_is_not_mended_and_faults_is_asked(tmp_path, monkeypatch):

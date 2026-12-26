@@ -65,3 +65,38 @@ def test_e_moments_at_gives_film_seconds_from_the_word_the_end_and_a_silent_line
     a, b, c = CW.moments_at(paper, clock); w = clock["words"]
     assert a["hit"] == pytest.approx(w[2]["t0"] + 0.5, abs=0.01) and a["build"][0]["from"] == pytest.approx(a["hit"] - 1, abs=0.01) and a["out_to"] == pytest.approx(a["hit"] + 1.5, abs=0.01)
     assert b["hit"] == pytest.approx(w[4]["t0"] + 1.0, abs=0.01) and c["hit"] == pytest.approx(w[-1]["t1"], abs=0.01) and c["hit_sound"] == "gong"
+
+
+# G: the cast is fixed
+def test_g_the_cast_is_the_people_the_stage_draws_and_only_they_have_a_voice(monkeypatch):
+    from whatifs import stagerows as SR
+    here = os.path.join(os.path.dirname(SR.__file__), "stage")
+    looks = set(re.findall(r"^  (\w+): \{ name:", open(os.path.join(here, "people.js"), encoding="utf-8").read(), re.M)) - {"plain"}
+    pairs = dict(re.findall(r"(\w+): '(\w+)'", re.search(r"const NAMES = \{([^}]*)\}", open(os.path.join(here, "paper.js"), encoding="utf-8").read()).group(1)))
+    assert {pairs.get(n, n) for n in SR.CAST_TEXT} == looks and all(pairs[a] == b for a, b in SR.CAST_ALSO.items())
+    assert CW.read_line({"say": "x", "place": "p", "who": "Tom"})["who"] == "Tom"      # a film of drawings draws anybody
+    cell(monkeypatch, COMIC_DRAWER="stage")
+    assert all(f"{n}: {t}" in CW._system(CW.SPINE) for n, t in SR.CAST_TEXT.items())
+    assert CW.read_line({"say": "x", "place": "p", "who": "Nina"})["who"] == "Nina"
+    with pytest.raises(ValueError, match="cast"): CW.read_line({"say": "x", "place": "p", "who": "Tom"})
+    with pytest.raises(ValueError, match="cast"): CW.read_spine(T.spine())
+
+
+# H: marks asked in the orders, two repairs, then not ready
+def test_h_a_faulty_paper_gets_two_repairs_and_then_is_not_ready_with_its_faults(tmp_path):
+    class W(T.Writer):
+        def __init__(self): super().__init__(); self.lines[0].pop("to_hero")
+        def __call__(self, role, prompt, **kw):
+            if kw["step"] != "laws": return super().__call__(role, prompt, **kw)
+            self.log.append((role, "laws")); line = json.loads(prompt.split("THE LINES\n", 1)[1].split("\n\n")[0])[0]
+            return {"lines": [{"i": line.pop("i"), "to": [line]}]}
+    w = W()
+    with pytest.raises(CW.NotReady) as e: CW.run(T.IDEA, "H1", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
+    assert T.steps(w).count("laws") == 2 and "shots" not in T.steps(w) and any("by second 2" in f for f in e.value.faults) and e.value.paper["rule"] == T.RULE and isinstance(e.value, CW.Held)
+
+
+def test_h_one_repair_costs_about_18_rupees_and_the_marks_are_asked(monkeypatch):
+    from whatifs import stagewrite as ST
+    assert 16 <= CW.repair_inr() <= 20
+    for m in FL.MARKS: assert f'"{m}"' in CW.WORDS_ASK, m
+    s = ST.shots_system({"hero"}); assert all(f'"{m}"' in s for m in ("moment", "find", "power"))
