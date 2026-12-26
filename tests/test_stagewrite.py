@@ -299,3 +299,44 @@ def test_e_the_whole_paper_goes_through_rooms_shots_refused_rows_stand_ins_and_c
     d = CW.lengths(got["rows"], got["lines"]); assert max(d) <= CW.LONGEST_S and sum(d) / len(d) <= CW.MEAN_MOST and any(r["kind"] == "insert" for r in got["rows"])
     soft = ST.count_faults(got["rows"], got["lines"]); assert all("no insert for" in f for f in soft), soft
     assert [f for f in got["soft"] if f.startswith("row ")] == soft
+
+
+# ------------------------------------------------------------------ F: the price of a film of 600 s and 200 lines
+WORDS200 = "hero counts his spoons again and then he stops".split()
+
+
+def film200():
+    """200 lines of 8 and 9 words, 600 s of voice, 12 places, every line with what is seen."""
+    return [CW.read_line({"say": " ".join(WORDS200[:9 if i % 5 < 2 else 8]), "who": {1: "hero", 3: "Nina"}.get(i % 8, ""), "place": f"place{i * 12 // 200}", "seen": "he stands by the table and counts the spoons once more", "face": "calm"}) for i in range(200)]
+
+
+def price_table(tmp_path, staged):
+    """[(step, usual Rs, most Rs, answer tokens)] of the calls of the rooms and shot steps of one film, faked."""
+    lines = film200(); seen = []
+    def note(step, role, prompt, kw): seen.append((step, CW.price(role, (CW._in(kw["system"], prompt), kw["max_tokens"])), CW.most(role, kw["system"], prompt, kw["max_tokens"]), kw["max_tokens"]))
+    def ask(role, prompt, **kw):
+        step = kw["step"]; note(step, role, prompt, kw)
+        if step == "rooms": return {"rooms": [{"place": f"place{i}", "kind": "room", "wall": "#d9cdb8", "spots": {}} for i in range(12)]}
+        got = json.loads(prompt.split("THE LINES\n", 1)[1].split("\n\n")[0])
+        if staged: return {"rows": [a_row(l["i"], 0, l) for l in got]}
+        return {"rows": [T.a_row(l["i"], 0, place=l["place"]) for l in got]}
+    purse, book = box(tmp_path, f"P{int(staged)}", spent=lambda ep: sum(x[1] for x in seen))
+    if staged: ST.run(SPINE, lines, [], book, purse, ask)
+    else: CW.shots_step(lines, {}, purse, ask, book)
+    return seen
+
+
+def test_f_a_film_of_600_s_stays_under_the_stop_and_its_shots_cost_at_most_15_per_cent_more(tmp_path):
+    lines = film200(); assert len(lines) == 200 and CW.estimate(lines)["words"][-1]["t1"] == pytest.approx(600, abs=10)
+    old, new = price_table(tmp_path, False), price_table(tmp_path, True)
+    shots = lambda t: sum(u for s, u, *_ in t if s == "shots")
+    assert [s for s, *_ in new] == ["rooms", "shots", "shots", "shots"] and shots(new) <= 1.15 * shots(old)
+    before = [(s, CW.STEP_INR[s]) for s in ("spine", "strangers", "mend", "words", "weak", "readers", "bored")]
+    table = before + [(s, u) for s, u, *_ in new] + [("reshoot", CW.STEP_INR["reshoot"])]
+    for s, u in table: print(f"{s:10s} Rs {u:6.1f}")
+    for s, u, m, mt in new: print(f"{s:10s} usual Rs {u:5.1f} most Rs {m:5.1f} answer tokens {mt}")
+    for s, u, m, mt in old: print(f"today {s:4s} usual Rs {u:5.1f} most Rs {m:5.1f} answer tokens {mt}")
+    print(f"total usual Rs {sum(u for _s, u in table):.1f}, kept Rs {CW.KEEP_INR:.0f}, stop Rs {CW.STOP_INR:.0f}")
+    assert sum(u for _s, u in table) + CW.KEEP_INR <= CW.STOP_INR
+    row = len(json.dumps(dict(a_row(120, 3), place="place11", light="day", things=[{"what": "spoon", "at": "front"}]))) / 3.5      # a full row, tokens of JSON counted high
+    assert min(mt for s, _u, _m, mt in new if s == "shots") >= row * 600 / CW.MEAN_S / CW.PARTS, "a part's rows fit its answer"
