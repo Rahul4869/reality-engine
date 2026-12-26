@@ -137,3 +137,37 @@ def test_g_the_schedule_is_youtubes_own(monkeypatch):
     monkeypatch.setattr(REL, "sha", lambda p: "x"); monkeypatch.setattr(SPO, "channel_name", lambda: "c"); monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: got.update(k) or "v")
     SPO._publish_long("f.mp4", "t", "d", "E1", kind="setfilm", publish_at="2026-12-28T15:00:00Z")
     assert got["publish_at"] == "2026-12-28T15:00:00Z"
+
+
+# ------------------------------------------------------------------ H: papers ahead
+def _lane(monkeypatch, status="ran"):
+    from whatifs.org import finance as FIN
+    seen = []
+    def wide(lane, est, fn, now=None):
+        seen.append((lane, est)); return (status, fn()) if status == "ran" else (status, "no room")
+    monkeypatch.setattr(FIN, "wide_run", wide); return seen
+
+def test_h_one_paper_is_written_ahead_on_the_credit_while_the_road_is_off_and_is_begun_later(road, setting, monkeypatch):
+    setting("COMIC_ON", "FALSE"); seen = _lane(monkeypatch); assert core.DEFAULTS["COMIC_PAPERS_ON"][0] == "TRUE" and core.DEFAULTS["COMIC_STOCK"][0] == "6"
+    assert CF.write_ahead(NOW)["written"] == 1 and seen[0][0] == "story" and looks(road, "script") == 1 and looks(road, "voice") == 0
+    (pr, pd), = paper(); assert pd["step"] == "ready" and CF.current() is None and CF.begun(NOW) == 0 and len(CF.ideas()) == 1
+    setting("COMIC_ON", "TRUE"); r = CF.run(NOW + dt.timedelta(days=1))
+    assert r["ok"], r
+    assert r["id"] == pd["id"] and looks(road, "script") == 1 and CF.begun(NOW + dt.timedelta(days=1)) == 1 and len(CF.ideas()) == 1
+
+def test_h_no_paper_without_the_credit_while_the_road_is_off_or_past_the_stock(road, setting, monkeypatch):
+    setting("COMIC_ON", "FALSE"); _lane(monkeypatch, "no room"); assert CF.write_ahead(NOW)["written"] == 0 and paper() == [] and road.calls == []
+    _lane(monkeypatch); setting("COMIC_STOCK", "1"); assert CF.write_ahead(NOW)["written"] == 1 and CF.write_ahead(NOW)["written"] == 0 and len(paper()) == 1
+
+def test_h_a_paper_refused_by_its_own_faults_is_closed_with_its_reason(road, monkeypatch):
+    from whatifs import comicwrite as CW
+    _lane(monkeypatch)
+    def no(*a, **k): raise CW.Held("the strangers do not agree")
+    monkeypatch.setattr(CW, "run", no); assert CF.write_ahead(NOW)["written"] == 0
+    (pr, pd), = paper(); assert pr["short_id"].startswith("refused: ") and "strangers" in pr["short_id"] and CF.week_most(NOW) == 3 and CF.current() is None
+
+def test_h_the_hourly_job_of_the_papers_asks_for_one(monkeypatch):
+    from whatifs import preprod as PP, manage as MG
+    asked = []; monkeypatch.setattr(CF, "write_ahead", lambda now=None: asked.append(1) or {"written": 0}); monkeypatch.setattr(MG, "paused", lambda: True)
+    PP.run(); assert asked == [1]
+    PP.run(check_only=True); assert asked == [1]

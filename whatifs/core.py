@@ -2207,6 +2207,8 @@ DEFAULTS = {
  "STAGE_ROAD": ("auto", "Where the scenes of a film of the stage are drawn: auto = GitHub's machines while the code is public, Modal's ordinary processors (inside FREE_MOTION_USD_MONTH) once it is private; machines or modal = always there. What Modal does not bring home GitHub draws"),
  "COMIC_WEEK_FIRST": ("3", "The comic films: at most so many films are begun in 7 days (a film given up does not count)"),
  "COMIC_WEEK_THEN": ("5", "The comic films: so many in 7 days instead, while the last three finished films passed every look at once; one that did not holds the first number for a week"),
+ "COMIC_PAPERS_ON": ("TRUE", "The comic films: TRUE = papers (scripts) are written ahead on the free Claude credit, also while COMIC_ON is FALSE; no picture, voice or upload comes of it"),
+ "COMIC_STOCK": ("6", "The comic films: so many finished papers wait ahead at most"),
 }
 _settings_cache = None
 def settings(refresh=False) -> dict:
