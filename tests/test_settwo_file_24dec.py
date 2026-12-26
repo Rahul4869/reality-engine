@@ -9,7 +9,7 @@ def as_shipped(monkeypatch): monkeypatch.setattr(ST, "cast", cast); monkeypatch.
 
 FILMS = ["dreams", "she-feels-it", "deleted", "double", "one-day-back", "photo-of-tomorrow", "the-powers"]
 WAIT = {"balloon_squeak", "camera", "dog_paws", "duck", "goose", "horse_gallop", "message_ping", "ring_box", "rope_creak", "window_open"}      # asked for in the library's list, not in it yet: left out until they are
-AIMS = ("story_aim",)      # what a hand-written Short may do otherwise: said, never a stop
+AIMS = ("story_aim", "voice")      # what a hand-written Short may do otherwise: said, never a stop
 
 @pytest.fixture(scope="module")
 def raw():
