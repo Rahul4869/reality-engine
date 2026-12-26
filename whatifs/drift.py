@@ -371,7 +371,12 @@ def discover(dead=(), get=None):
             for line, ms in sorted(((found.get(key) or {}).get("new") or {}).items()): _new_line(provider, line, ms)
     except Exception as e: log(f"drift: a new model line was not written down: {scrub(e)[:120]}", "WARN")
     found["dead"] = {**(found["claude"].get("dead") or {}), **{r: cur.get(r) for r in dead if r}}
+    for role in [r for r in dead if r in PROOFS]:                     # JOB 66 part 2: a judge whose model ended takes the model that already passed the small proof,
+        from whatifs import judgenext as JN                          # before a newer one that has not (its proof counts at once: smallproof.counts)
+        p = JN.proven(role)
+        if p: found["chosen"][role] = p
     _note_retired(found["dead"]); _expiry((found["claude"] or {}).get("retiring") or {}, cur)
+    _expiry(judge_ends(cur), cur)                                     # JOB 66 part 1: the two judges' end days, from Google's own page, once a week
     return found
 
 NEW_LINE = "new line"          # PATCH1 C4: the role (and, with "_", the kind) of a Model_Changes row that only records a model line no role runs on - never a switch
@@ -402,6 +407,52 @@ def _expiry(retiring, cur):
         item, day = f"Text model {role} ({cur.get(role) or '?'}) is retired by its maker", str(when)[:10]
         if item not in have: st.append("Expiry_Calendar", [{"item": item, "expires": day, "renew": "DRIFT prices and tests a newer model", "reminded": ""}])
         elif have[item].get("expires") != day: st.update("Expiry_Calendar", "item", item, {"expires": day})
+
+ENDS_PAGE = "https://ai.google.dev/gemini-api/docs/deprecations"      # JOB 66 part 1: Google's own page of ending models (read free, once a week)
+_MONTHS = "january|february|march|april|may|june|july|august|september|october|november|december"
+_DAY = re.compile(r"\b(" + _MONTHS + r")\s+(?:(\d{1,2}),\s*)?(\d{4})\b", re.I)
+_ENDS_HEAD = re.compile(r"\bmodel\b.*\brelease date\b.*\bshutdown date\b.*\breplacement\b", re.I)
+
+def ends_of(text, mid):
+    """JOB 66 part 1, pure: the shutdown day ("YYYY-MM-DD") that Google's page of ending models gives the model `mid`, "" = none named, None = the page
+    is not of the form we know (its table head is missing). Only the row whose FIRST cell is the id itself counts: a day on another model's row, or a
+    row that names `mid` only as its replacement, is not its end. Cells: model, release date, shutdown date, replacement. "No shutdown date announced"
+    or "N/A" is no end; a month without a day is read as its first day (the page's days are the earliest possible anyway)."""
+    lines = str(text or "").splitlines()
+    if not any(_ENDS_HEAD.search(x) for x in lines): return None
+    mid = str(mid or "").split("/")[-1].strip().lower()
+    if not mid: return ""
+    for line in lines:
+        cells = line.replace("`", " ").split()
+        if not cells or cells[0].lower() != mid: continue
+        rest = " ".join(cells[1:]); low = rest.lower()
+        if "no shutdown date" in low or re.search(r"(?<![\w/])n/a(?![\w/])", low): return ""
+        days = list(_DAY.finditer(rest))
+        if not days: return ""
+        m = days[1] if len(days) >= 2 else days[0]                     # release, shutdown; a row without a release day holds the shutdown alone
+        month = _MONTHS.split("|").index(m.group(1).lower()) + 1
+        return f"{int(m.group(3)):04d}-{month:02d}-{int(m.group(2) or 1):02d}"
+    return ""
+
+def judge_ends(cur, now=None, fetch=None):
+    """JOB 66 part 1: ONCE an ISO week (cell JUDGE_ENDS_READ), Google's page of ending models is read through _fetch_page, free; returns {role: day}
+    for the models of gem_pro and gem_flash that the page names an end for (what _expiry writes into Expiry_Calendar). A page not read, or of a form
+    we do not know, gives {} and one log line - never "no end": nothing already written is taken away. A page not read is read again at the next
+    look; one of another form waits for the next week."""
+    from whatifs import core as C
+    if C.FAKE and fetch is None and _fetch_page is _FETCH0: return {}             # fake mode never reads a page (as find_price)
+    now = now or now_utc(); week = "%04d-W%02d" % now.isocalendar()[:2]
+    if str(S("JUDGE_ENDS_READ") or "") == week: return {}
+    try: page = (fetch or _fetch_page)(ENDS_PAGE)
+    except Exception as e:
+        log(f"drift: Google's page of ending models was not read ({scrub(e)[:120]}); nothing changed", "WARN"); return {}
+    set_setting("JUDGE_ENDS_READ", week); out = {}
+    for role in sorted(PROOFS):
+        day = ends_of(page, cur.get(role))
+        if day is None:
+            log("drift: Google's page of ending models has a form we do not know; nothing changed", "WARN"); return {}
+        if day: out[role] = day
+    return out
 
 def _tstate():
     """The cell TEXT_MODEL_STATE: {role: {"state", "cand", "cur", "since", "rejected", ...}}; an unreadable cell is an empty state."""
@@ -536,6 +587,8 @@ def revive(role, failed, found=None, probe=None, now=None):
         return _REVIVED[(role, failed)] or None
     key = "gemini" if role.startswith("gem_") else "claude"
     ranked = ((((found or {}).get(key) or {}).get("ranked") or {}).get(role)) or []
+    if role in PROOFS:                                                # JOB 66 part 2: the proven successor of a judge is asked first
+        from whatifs import judgenext as JN; ranked = JN.first(role, ranked)
     skip = set((_tstate().get(role) or {}).get("rejected") or ()) | set((_tstate().get(role) or {}).get("not_found") or ()) | {failed}      # JOB 2B N3: never an id that answered 'not found'
     for mid in [m for m in ranked if m not in skip]:
         ok, why = (probe or _answers)(role, mid)
@@ -809,6 +862,8 @@ def _fetch_page(url):
     import requests
     r = requests.get(url, timeout=25, headers={"User-Agent": "RealityEngine-drift/1.0"}); r.raise_for_status()
     return _lines(r.text)
+
+_FETCH0 = _fetch_page      # JOB 66: the real reader, so fake mode can tell it from a test's stand-in
 
 def _nums(line, names):
     for n in names: line = line.replace(n, " " * len(n))              # the numbers inside an id are not prices
@@ -1143,6 +1198,12 @@ def switch_text(role, cand, why):
     if any(r.get("role") == role for r in st.rows("Models")): st.update("Models", "role", role, {"model": cand, "chosen_at": iso()})
     else: st.append("Models", [{"role": role, "provider": "anthropic" if role in CLAUDE_FAMILIES else "google", "model": cand, "chosen_at": iso()}])
     _put(role, state="probation", prev=old, cur=cand, cand=cand, since=iso(), fails=0, tries=0)
+    if role in PROOFS:                                                # JOB 66 part 2: a judge's successor that passed the small proof while the old model answered:
+        from whatifs import judgenext as JN                          # no proof fell, films go on, nothing to tap
+        if JN._state_of(role, cand) == "pass":
+            log_change(role, old, cand, "switch", why)
+            return NT.send("text_model_new", f"{PROOFS[role][1][:1].upper()}{PROOFS[role][1][1:]} now runs on {cand} (was {old}): {why}. It passed our check of two planted faults "
+                           "before the old model ended, so films go on. Nothing for you to do.", default="it checks from now on", dedupe_key=f"drift|switch|{role}|{cand}")
     log_change(role, old, cand, "switch", why); fell = _fell(role, old, cand, stood)
     return NT.send("text_model_switch", f"{role} now runs on {cand} (was {old}): {why}.{fell} It is on probation for {S('TEXT_PROBATION_DAYS', int)} days and "
                    "failures roll it back by themselves. 'Go back' returns to the older model now.", buttons=(("OK", "OK"), ("Go back", f"BACK {role}")),
@@ -1568,7 +1629,7 @@ def yt_seen(r, bucket="search", now=None, episode=None):
         r = _Reply(int(err.get("code") or 0), json.dumps(r))
     elif not hasattr(r, "status_code"):
         r = r.response if getattr(r, "response", None) is not None else _Reply(0, str(r))
-    if r.status_code == 403 and "quotaExceeded" in r.text: return _yt_mark(bucket, now, episode)
+    if r.status_code in (400, 403) and ("quotaExceeded" in r.text or "uploadLimitExceeded" in r.text): return _yt_mark(bucket, now, episode)
     return False
 
 def _yt_mark(bucket, now=None, episode=None):

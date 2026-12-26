@@ -1231,7 +1231,7 @@ def vision_down():
 
 INLINE_MAX = 20 * 1024 * 1024      # K11: Google's page on video understanding - "Always use the Files API when the total request size ... is larger than 20 MB"
 
-def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_flash", fake=None, max_tokens=2000, think=None):
+def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_flash", fake=None, max_tokens=2000, think=None, low=False):
     """v10 (Outlier Lab): Gemini Flash watches the first `seconds` of a public YouTube video. Parsed JSON, or None (never raises).
     K11 (MEND list, the stranger's eye): `youtube_url` may be a MADE FILE on this machine (a small copy with its sound, made by ffmpeg): it is sent
     INLINE (frames at 1 per second at LOW resolution, and the sound; a .wav / .mp3 / .m4a is a voice alone), never uploaded anywhere; over INLINE_MAX it is not sent (None). `role` =
@@ -1252,7 +1252,7 @@ def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_f
             parts = [{"inlineData": {"mimeType": mime, "data": _b64(youtube_url)}}, {"text": prompt}]
             return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, parts=parts, think=think,
                                       video=(None, 0, "low")))      # the parts are sent; the third member asks LOW media resolution (whatifs.stranger prices its frames at it)
-        return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, video=(youtube_url, seconds)))
+        return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, video=(youtube_url, seconds, "low") if low else (youtube_url, seconds)))
     except Exception as e: _CALL.down = str(e)[:300]; log(f"video look failed: {str(e)[:160]}", "WARN", episode); return None
 
 def ask_sheet(system, prompt, youtube_url, seconds=60):

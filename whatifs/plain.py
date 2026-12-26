@@ -35,6 +35,7 @@ TABLE = {
     "creative_review": (APPROVE, "Review {video}", "{labels}", FREE, "{default}"),
     "floor_eye": (APPROVE, "Watch {video} before it posts", "{labels}", FREE, "{default}"),
     "prepublic": (APPROVE, "{video}: one step before it goes public", "do the step it names, then tap Done", FREE, "{default}"),
+    "end_screen": (APPROVE, "{video}: its end screen", "do the step it names, then tap Done", FREE, "{default}"),
     "shorts_kept": (APPROVE, "A Short is kept back", "Post it sends it out; Keep it keeps it back", FREE, "it stays kept back"),
     # money that will stop videos
     "recharge": (MONEY, "A balance needs you", "recharge it on its own page", "what you add", "the work that needs it waits"),
@@ -128,7 +129,7 @@ TABLE = {
     "balance_low": (MONEY, "{name} runs low", "recharge it on its own page, then tell the dashboard", "what you add", "{until_line}"),
 }
 DASH_KINDS = ("merge", "pick", "sheets", "balance_empty", "balance_low")      # rows the dashboard builds itself
-BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "drive_full", "film_changed", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic")      # a card whose act is one link he must open
+BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "drive_full", "film_changed", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic", "end_screen")      # a card whose act is one link he must open
 
 def labels(row):
     """The card's own button labels, in order."""

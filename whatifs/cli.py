@@ -367,7 +367,7 @@ def main():
                 from whatifs import spinoff as SPO
                 out10 = SPO.compile_month(force="--force" in sys.argv) or {}; print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); flush_log(); return      # FX-D (SILENTFAIL_MG_D 1): the run's Run_Log lines and last cost rows reach the Sheet (the return skips main's own flush)
             if kind == "judge":                                          # PR 0: the films that wait for the judge, on this job's machine (it has ffmpeg); nothing is made
-                from whatifs import judgejob as JJ, smallproof as SMP; SMP.run(); print(json.dumps(JJ.here())); flush_log(); return      # row 25: first the small proof of a judge whose model was retired
+                from whatifs import judgejob as JJ, smallproof as SMP, judgenext as JN; SMP.run(); JN.run(); print(json.dumps(JJ.here())); flush_log(); return      # row 25: first the small proof of a judge whose model was retired; JOB 66: then its next model's, never beside a film
             if kind == "set":                                            # the sets (23 Dec 2026): one job for the long film of a set or for the next plan; a film that is finished is judged where it was made
                 from whatifs import judgejob as JJ, setfilm as SF
                 out_f = SF.run(**({"by_hand": True} if lone else {})); JJ.here(); print(json.dumps({k: out_f[k] for k in ("ok", "did", "id", "skipped") if k in out_f})); flush_log(); return
@@ -438,10 +438,13 @@ def main():
             with open(crash_file(), "w", encoding="utf-8") as f: f.write(scrub(traceback.format_exc()))
         except Exception as w: log(f"crash record not written: {scrub(w)[:120]}", "WARN")
         try:                                                             # G2 (22 Dec 2026): the Google sign-in ended - the job dies here, before any pre-flight: the alarm that needs no Google, once a day
-            from whatifs.core import GoogleSignInDead
+            from whatifs.core import DISK_FULL, GoogleSignInDead, disk_full
             if isinstance(e, GoogleSignInDead):
                 from whatifs import dash as _dash, preflight as _pf
                 if cmd == "tick" or _dash._kv() is not None: _pf.signin_dead(e)      # a job without the once-a-day key (preprod.yml, brief.yml) leaves it to the tick
+            elif disk_full(e):
+                from whatifs import notify as _nt
+                _nt.send("slot_skipped", f"A job stopped because {DISK_FULL}. Nothing was posted; the next job starts on a fresh machine.", dedupe_key="special|lost|disk_full")
             else:
                 from whatifs import notify as _nt; _nt.sheet_down()          # C1: a Sheet that cannot be read for six hours, for whatever reason, is told through GitHub
         except Exception as w: log(f"the alarm of the dead sign-in was not sent: {scrub(w)[:120]}", "WARN")

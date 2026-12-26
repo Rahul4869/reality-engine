@@ -1,4 +1,4 @@
-"""Row Q5, the rest (help desk 4, for update 3): a refused voice is waited for 12 hours and not three days; the weekly look watches the channels whose wish stories broke out, not eight science channels; the auditor comes on by itself on 10 January; no line calls the desk's own pick his."""
+"""Row Q5, the rest (help desk 4, for update 3): a refused voice is waited for 12 hours and not three days; the weekly look watches story channels, not eight science channels; the auditor comes on by itself on 10 January; no line calls the desk's own pick his."""
 import datetime as dt, json, os
 from whatifs import core, costguard as CG, eleven as EL, shorts2 as SH, storyshort as ST
 from whatifs.org import audit as AUD
@@ -6,9 +6,10 @@ from whatifs.org import audit as AUD
 def test_the_next_voice_speaks_at_the_try_after_twelve_hours():
     tried = [sum(SH.VOICE_WAIT_H[:k]) for k in range(1, len(SH.VOICE_WAIT_H) + 1)]; assert EL.REFUSED_H == 12 and 12 in tried and sum(h < 12 for h in tried) >= 2 and tried[-1] >= 72      # a seller nobody reaches is waited for three days as before: no film is set aside for one bad night
 
-def test_the_weekly_look_watches_the_channels_our_story_shapes_came_from():
+def test_the_weekly_look_watches_ten_channels_of_the_long_story_niche():      # 26 Dec 2026: long films first
     seen = [x.strip().lower() for x in core.DEFAULTS["TREND_CHANNELS"][0].split(",")]; assert 0 < len(seen) <= 10 == len(set(seen)), "the look reads ten at most"
-    from_ = {x["source"]["channel"].lower() for x in json.loads(ST._file("shapes.json")) if x["source"]["channel"].startswith("@")}; assert from_ <= set(seen) and not {"@kurzgesagt", "@veritasium", "@vsauce", "@reallifelore", "@mrbeast"} & set(seen)
+    assert all(x.startswith("uc") and len(x) == 24 for x in seen), "channel ids: a repository line names no channel"
+
 
 def test_the_auditor_comes_on_by_itself_on_the_tenth_of_january(setting):
     setting("AUDITOR_FROM", core.DEFAULTS["AUDITOR_FROM"][0]); at = lambda d, m=1: dt.datetime(2027, m, d, 12, tzinfo=dt.timezone.utc)

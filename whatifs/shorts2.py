@@ -85,6 +85,11 @@ def _voice_wait(rec, sc, topic, choice, brk, e, now):
         from whatifs import ladder as LAD
         LAD.order_tried(topic["follow_of"], f"its voice could not be had (try {tries}): the Short is voiced again in {h} h", now)
     log(f"Short {ep}: its voice could not be had (try {tries}: {scrub(e)[:120]}) - its script is kept and it is voiced again in {h} h", "WARN", ep)
+    if tries >= 4:
+        try:
+            from whatifs import notify as NT, steward as STW
+            if STW.account_fault(e) != "money": NT.send("slot_skipped", "The voice seller for your Shorts is not answering. Your story is kept, nothing is paid twice, and it is tried again by itself. Nothing for you to do.", episode=ep, dedupe_key="special|lost|voice")
+        except Exception as x: log(f"the line about {ep}'s voice was not sent: {scrub(x)[:120]}", "WARN", ep)
     return {"ok": False, "skipped": "voice", "id": ep, "why": f"its voice could not be had (try {tries}): voiced again in {h} h"}
 
 def _cut(r, now=None):
@@ -392,9 +397,9 @@ def _file_held(r):
     return _made(r) and str(r.get("status") or "").startswith("FILE_HELD")      # LOST SHORT 15 Dec
 
 def stock(now=None):
-    """How many finished stories wait for their day: made, nothing of them out, none that will never be shown."""
-    from whatifs import storyshort as STY
-    return sum(1 for r in _rows() if _made(r) and STY.told(r) and not str(r.get("yt_id") or "").strip() and str(r.get("status") or "").startswith("UPLOAD_WAITING"))
+    """How many finished stories wait for their day: made, nothing of them out, none that will never be shown. JOB 66 part 5: as on_way counts them - one too old to be
+    sent or whose YouTube record is closed never goes out (four such would keep the stock "full" for ever), and one already in the queue (APPROVED) waits like the others."""
+    return len(on_way(_rows(), now))
 
 def even_out(now, outs):
     """The hours between two stories going public: evenly over the month, counting what waits and what the money still pays; from the first pass of its India day on (makeup.due_from)."""
