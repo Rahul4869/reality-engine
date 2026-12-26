@@ -897,16 +897,17 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
     said = []; lines, bored, wrong = readers_step(lines, purse, ask, book, said)
     lines = bored_step(lines, bored, wrong, purse, ask, book, said)
     mends = range(REPAIRS + (CREDIT_REPAIRS if tries[1] > 1 or book.has(f"laws{REPAIRS + 1}") else 0))
-    for n, new in [x for new in [None, *points] for x in ([(0, new)] if new else []) + [(k, None) for k in range(len(mends))]]:
+    for new in [None, *points]:
         if new:
             import hashlib
             was = lines; tag = "p" + hashlib.sha1("\n".join(new).encode()).hexdigest()[:8] + "_"
             lines, chapters = laws_step(lines, chapters, list(new), purse, ask, book, tag + "points", POINTS_ASK)
-            if lines != was: book.tag += tag
-            continue
-        broken = FL.faults(FL.named(lines), "long") + sound_faults(lines) + tail_faults(lines)
-        if not broken: continue
-        lines, chapters = laws_step(lines, chapters, broken, purse, ask, book, "laws" + (str(n + 1) if n else ""))
+            if lines == was: continue
+            book.tag += tag
+        for n in mends:
+            broken = FL.faults(FL.named(lines), "long") + sound_faults(lines) + tail_faults(lines)
+            if not broken: break
+            lines, chapters = laws_step(lines, chapters, broken, purse, ask, book, "laws" + (str(n + 1) if n else ""))
     E = ends(lines, chapters, idea["title"])
     F = E + counts(lines, estimate(lines)) + FL.faults(FL.named(lines), "long")
     if F: raise NotReady(F, spine, lines)

@@ -295,7 +295,7 @@ def test_the_whole_road_draws_a_real_film_whose_verdict_is_pass(road, monkeypatc
     assert sorted(os.listdir(os.path.join(CF.WORK, r["id"]))) and os.path.exists(os.path.join(CF.WORK, r["id"], "cover1.jpg")) and os.path.exists(os.path.join(CF.WORK, r["id"], "cover2.jpg"))
 
 def _writer(calls):
-    def write(idea, ep, ask=None, spent=None, keep=0, stop=0, work=None, next_title=""):
+    def write(idea, ep, ask=None, spent=None, keep=0, stop=0, work=None, next_title="", tries=(1, 1), points=()):
         for k in ("spine", "strangers", "words"):      # each step asks the money stop before its call, as comicwrite.Purse does
             spent(ep); p = os.path.join(work, f"{k}.json")
             if not os.path.exists(p):
@@ -325,7 +325,7 @@ def test_with_every_price_at_its_highest_the_stop_holds_at_rs_450(road, monkeypa
     from whatifs import comicfilm as CF
     pic, voice, look = CF.picture_inr, CF.voice_inr, CF.look_inr; u = core.S("USD_INR", float)
     monkeypatch.setattr(CF, "picture_inr", lambda: dear * pic()); monkeypatch.setattr(CF, "voice_inr", lambda sec, cheap=False, most=False: dear * voice(sec, cheap, most)); monkeypatch.setattr(CF, "look_inr", lambda sec, most=False: dear * look(sec, most))
-    def write(idea, ep, ask=None, spent=None, keep=0, stop=0, work=None, next_title=""):
+    def write(idea, ep, ask=None, spent=None, keep=0, stop=0, work=None, next_title="", tries=(1, 1), points=()):
         cw = CW.Purse(ep, spent=spent, keep=keep, stop=stop)
         for k in CW.STEP_INR:
             if cw.call(lambda *a, **kw: core.cost("comic writing", "anthropic", 1, dear * CW.STEP_INR[k] * 1.6 / u, ep) or "{}", k, "", "") is None: continue
@@ -359,7 +359,7 @@ def test_the_bed_lays_a_hits_sound_on_the_frame_of_the_hit(tmp_path):
 # ------------------------------------------------------------------ Job 82 A: the silence after a line, the hero's own voice, "seen" handed over
 def test_job82_a2_the_hold_is_put_into_the_voice_and_the_clock_and_nothing_more_is_bought(road, monkeypatch):
     from whatifs import comicfilm as CF
-    def write(idea, ep, ask=None, spent=None, keep=0, stop=0, work=None, next_title=""):
+    def write(idea, ep, ask=None, spent=None, keep=0, stop=0, work=None, next_title="", tries=(1, 1), points=()):
         s = script(); s["lines"][0]["hold"] = 1.0; s["lines"][0]["seen"] = "the kettle floats"; s["lines"][0]["shown"] = "TEA"; return s
     monkeypatch.setattr(CW, "run", write); r = CF.run(NOW); assert r["ok"], r; fid = r["id"]
     with open(os.path.join(CF.WORK, fid, "voice.json")) as f: v = json.load(f)
