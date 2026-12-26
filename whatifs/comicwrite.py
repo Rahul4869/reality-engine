@@ -606,7 +606,9 @@ def words_step(spine, purse, ask, book):
     sc = spine["scenes"]; cut = [0, len(sc) // 3, 2 * len(sc) // 3, len(sc)]; lines, chapters, prev = [], [], []
     for a in range(3):
         before = _prompt("THE WHOLE ACT BEFORE\n" + json.dumps([{k: l[k] for k in ("say", "who", "seen")} for l in prev]), "PLANTED, NOT YET PAID: " + (", ".join(open_plants(lines)) or "none")) if lines else ""
-        got = book.get(f"act{a + 1}", purse, lambda: ask_read(purse, ask, "words", _system(WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=round(sum(ORDER_S) / 2 * WPS / 3), s0=ORDER_S[0], s1=ORDER_S[1])),
+        step = WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=round(sum(ORDER_S) / 2 * WPS / 3), s0=ORDER_S[0], s1=ORDER_S[1])
+        if not a and _click(book): step = _prompt(step, _click(book).OPENING_ASK)
+        got = book.get(f"act{a + 1}", purse, lambda: ask_read(purse, ask, "words", _system(step),
                                                            _prompt("THE SPINE\n" + json.dumps(spine), before), read_act))
         chapters += [dict(c, line=c["line"] + len(lines)) for c in got["chapters"]]; lines += got["lines"]; prev = got["lines"]
     return lines, chapters
@@ -618,9 +620,23 @@ def open_plants(lines):
     return list(dict.fromkeys(p for p in (str(l.get("plant") or "").strip() for l in lines) if p and p not in paid))
 
 
-def weak_step(lines, purse, ask, book):
-    W = windows(lines); ks = worst(lines)
-    new = book.get("weak", purse, lambda: {str(k): v for k, v in ask_read(purse, ask, "weak", _system(WEAK_ASK), _shown_windows(lines, W, ks), read_windows(ks)).items()})
+def _click(book):
+    """clickrules for a film of our own stage while its rules are on, else None."""
+    from whatifs import clickrules as CK, stagewrite as ST
+    return CK if CK.on() and ST.wanted(book) else None
+
+
+def weak_step(lines, purse, ask, book, spine=None):
+    W = windows(lines); ks = worst(lines); CK = _click(book); broken = []
+    if CK:      # what the opening breaks is written again with the weak windows: no call of its own
+        try:
+            bill = f"{(spine or {}).get('bill') or ''} {((spine or {}).get('gives_up') or {}).get('what') or ''}"
+            broken = CK.first_faults(lines, estimate(lines), bill=bill)
+        except Exception as e:
+            from whatifs.core import log, scrub
+            log(f"comic film: its opening was not checked: {scrub(e)[:120]}", "WARN")
+        if broken and 0 not in ks: ks = sorted([0] + ks[:max(0, len(ks) - 1)])
+    new = book.get("weak", purse, lambda: {str(k): v for k, v in ask_read(purse, ask, "weak", _system(WEAK_ASK), _prompt(_shown_windows(lines, W, ks), "THE OPENING BREAKS, mend it in window 0\n" + "\n".join(broken) if broken else ""), read_windows(ks)).items()})
     return put(lines, W, {int(k): v for k, v in new.items()})
 
 
@@ -671,7 +687,7 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
         spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0]); two = strangers_step(spine, purse, ask, book, "strangers2"); still = agree(spine, two)
         if still: raise Held("the strangers still do not tell the same story after one mend: " + "; ".join(still))
     lines, chapters = words_step(spine, purse, ask, book)
-    lines = weak_step(lines, purse, ask, book)
+    lines = weak_step(lines, purse, ask, book, spine)
     said = []; lines, bored, wrong = readers_step(lines, purse, ask, book, said)
     lines = bored_step(lines, bored, wrong, purse, ask, book, said)
     E = ends(lines, chapters, idea["title"])
