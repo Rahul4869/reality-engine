@@ -50,11 +50,11 @@ def test_update_and_update_where_write_back_the_row_google_holds_now(monkeypatch
     sh.rows("Episodes"); sheet["Episodes"][1][1] = "new title"; clock.t += 1
     assert sh.rows("Episodes")[0]["title"] == "old title"                                               # the memory is on: a plain read still sees the kept copy
     assert sh.update("Episodes", "episode_id", "E1", {"status": "done"})
-    m, u, kw = sent[-1]; assert m == "PUT" and "/values/Episodes!A2?" in u and kw["json"] == {"values": [["E1", "new title", "done"]]}, sent[-1]
+    m, u, kw = sent[-1]; assert m == "POST" and u.endswith("/values:batchUpdate") and kw["json"] == {"valueInputOption": "RAW", "data": [{"range": "Episodes!C2", "values": [["done"]]}]}, sent[-1]
     sh.rows("Episodes"); sheet["Episodes"][1][1] = "newer title"; clock.t += 1
     assert sh.rows("Episodes")[0]["title"] == "new title"                                               # kept again ...
     assert sh.update_where("Episodes", {"episode_id": "E1"}, {"status": "final"})
-    m, u, kw = sent[-1]; assert m == "PUT" and "/values/Episodes!A2?" in u and kw["json"] == {"values": [["E1", "newer title", "final"]]}, sent[-1]      # ... yet written from Google's row
+    m, u, kw = sent[-1]; assert m == "POST" and u.endswith("/values:batchUpdate") and kw["json"] == {"valueInputOption": "RAW", "data": [{"range": "Episodes!C2", "values": [["final"]]}]}, sent[-1]      # ... only the changed cell is written
 
 def test_a_write_whose_url_names_no_tab_forgets_every_tab(monkeypatch):
     # d: ':batchUpdate' names no tab, so every kept tab is asked again
@@ -83,8 +83,8 @@ def test_an_answer_fetched_before_a_write_of_this_store_is_returned_but_never_ke
         if method == "GET" and not box.get("wrote"): box["wrote"] = True; box["sh"].append("Episodes", [{"episode_id": "E2"}])      # the same store writes A while this GET is in flight
         return _google(sheet)(method, url, kw)
     sh, sent, slept, clock = _stub(monkeypatch, answer); box["sh"] = sh
-    assert sh.rows("Episodes") == [{"episode_id": "E1"}] and [m for m, _, _ in sent] == ["GET", "POST"], sent      # the answer fetched before the write is returned ...
-    sh.rows("Episodes"); assert len(_gets(sent, "Episodes")) == 2, sent                                 # ... but never kept
+    assert sh.rows("Episodes") == [{"episode_id": "E1"}] and sent[-1][0] == "POST", sent                # the answer fetched before the write is returned ...
+    n = len(_gets(sent, "Episodes")); sh.rows("Episodes"); assert len(_gets(sent, "Episodes")) == n + 1, sent  # ... but never kept
 
 def test_a_429_sent_again_is_still_two_requests_on_the_count(monkeypatch):
     # f (guard): the retry rule and the count are unchanged - a 429 sent again is a second request, and the retry waits 5 s

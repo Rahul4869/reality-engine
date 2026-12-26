@@ -529,7 +529,7 @@ def _named(ls):
     from whatifs.hours import LANG_NAMES
     return ", ".join(sorted(LANG_NAMES.get(l, l) for l in ls))
 
-def _ok(r): return str(r.get("ok") or "").strip().upper()
+def _ok(r): s = str(r.get("ok") or "").strip().upper(); return "TRUE" if s in ("TRUE", "YES", "1", "ON") else s
 
 def _shown(sent, langs, got, late):
     """v12 F302 (receipt 3): the languages sent, as YouTube itself shows them: KEPT (naming the languages of the Short's list that were NOT sent), or DRIFT naming the languages YouTube shows no title in.

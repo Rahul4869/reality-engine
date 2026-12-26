@@ -20,11 +20,27 @@ from whatifs import checkpoint as _CK
 ET = ZoneInfo("America/New_York")
 DAYS = {"Mon": 0, "Tue": 1, "Wed": 2, "Thu": 3, "Fri": 4, "Sat": 5, "Sun": 6}
 
+_IN_PAUSED = False
 def paused():
-    if S("PAUSED", bool): return True
-    if S("CHANNEL_SHUT_AT"): return True      # the open rows, row 11 (23 Dec 2026): YouTube says our channel is closed - nothing paid runs until it shows it again (risk.channel_look)
-    pu = parse_iso(S("PAUSED_UNTIL"))
-    if pu and pu > now_utc(): return True
+    global _IN_PAUSED
+    pv, bad = str(S("PAUSED") or "").strip(), None
+    if pv.upper() in ("TRUE", "YES", "1", "ON"): return True
+    if pv and pv.upper() not in ("FALSE", "NO", "0", "OFF"): bad = ("PAUSED", pv)
+    if bad is None and S("CHANNEL_SHUT_AT"): return True      # the open rows, row 11 (23 Dec 2026): YouTube says our channel is closed - nothing paid runs until it shows it again (risk.channel_look)
+    raw = "" if bad else str(S("PAUSED_UNTIL") or "").strip()
+    if raw:
+        pu = parse_iso(raw)
+        if pu is None and (m := re.fullmatch(r"(\d{1,2})[-/](\d{1,2})[-/](\d{4})", raw)):
+            try: pu = dt.datetime(int(m[3]), int(m[2]), int(m[1]), 23, 59, 59, tzinfo=dt.timezone.utc)
+            except ValueError: pu = None
+        if pu is None: bad = ("PAUSED_UNTIL", raw)
+        elif pu > now_utc(): return True
+    if bad:
+        if not _IN_PAUSED:
+            _IN_PAUSED = True
+            try: NT.send("paused_bad", f"Settings cell {bad[0]} cannot be read ({bad[1][:40]}), so the pipeline stays paused.", tier="now", dedupe_key=f"paused_bad|{bad[0]}|{bad[1][:40]}")
+            finally: _IN_PAUSED = False
+        return True
     return False
 
 def _jitter(day):
@@ -2134,7 +2150,7 @@ def _designed_voices_ok():
         vc = store().rows("Voice_Check")
         ok = {}
         for r in vc:                                             # Voice_Check: voice, source, listed, synth_ok (the latest row per voice wins)
-            ok[str(r.get("voice") or "").strip()] = str(r.get("synth_ok")).upper() == "TRUE"
+            ok[str(r.get("voice") or "").strip()] = str(r.get("synth_ok")).strip().upper() in ("TRUE", "YES", "1", "ON")
         return all(ok.get(v) for v in need)
     except Exception: return False
 

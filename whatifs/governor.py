@@ -456,7 +456,11 @@ def remaining_inr():
     """What the month still has; 0 while a cost of it cannot be read. Near its end, less what other jobs hold for orders that are out and films they are making (outbook, 24 Dec 2026)."""
     from whatifs import outbook as OB
     if costs_unread(): return 0.0
-    left = cap_inr() - own_spend_inr() - lowered_inr(); return left - OB.others_inr() if left < OB.NEAR_INR else left
+    left = cap_inr() - own_spend_inr() - lowered_inr()
+    if left < OB.NEAR_INR:
+        other = OB.others_inr()
+        return 0.0 if costs_unread() else left - other
+    return left
 
 # item 630 (TOOLS I2, AMENDMENT 1): A BUILD IS A MAINTENANCE JOB AND NEVER TAKES MONEY A VIDEO NEEDS
 BUILD_ITEM = "build_claude"          # the Cost_Log item (and role) of a build (builds.dispatch writes it)

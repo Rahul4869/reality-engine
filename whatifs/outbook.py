@@ -13,20 +13,22 @@ BLIP_S = 5.0         # the wait before the Sheet is asked once more to write tha
 FILM_H, DEAD_H = 6.5, 1.0      # no job lives longer than six hours; no order is waited for longer than half an hour
 
 _mine, _done, _late, _now, _lock = set(), [], set(), threading.local(), threading.Lock()
-_seen = {"inr": 0.0, "at": 0.0}
+_seen = {"inr": 0.0, "at": 0.0, "unread": 0}
 
 def forget():
     """A new job begins (the tests' word for another machine)."""
-    _mine.clear(); _done.clear(); _late.clear(); _seen.update(inr=0.0, at=0.0); _now.cid = None
+    _mine.clear(); _done.clear(); _late.clear(); _seen.update(inr=0.0, at=0.0, unread=0); _now.cid = None
 
 HELD = "held"        # the state of an order that is written down and has not left yet; "out" = it may have left
 def _open():
-    return [r for r in core.safe_rows(TAB) if r.get("state") in ("out", HELD)]
+    try: return [r for r in store().rows(TAB) if r.get("state") in ("out", HELD)]
+    except Exception: _seen["unread"] += 1; return []
 
 def _age_h(r, now): t = parse_iso(r.get("ts")); return (now - t).total_seconds() / 3600 if t else 0.0
 def _inr(r):
-    try: return float(r.get("inr") or 0)
-    except (TypeError, ValueError): return 0.0
+    v = core.rupees(core.plain_money(r.get("inr") or ""))
+    if v is None: _seen["unread"] += 1; return 0.0
+    return v
 
 def others_inr(again=False):
     """What other jobs hold now: their orders at the highest price, and of a film that is being made what it has not paid yet (an order of it that is out is part of that). Read at most once a minute; `again` = now."""
@@ -37,7 +39,7 @@ def others_inr(again=False):
 
 def held(ref=""):
     """({a film: what other jobs hold for it}, the films a living job is making). ref = the film that asks: what a dead job of its own held is nobody's any more, the orders it left out still count."""
-    now = now_utc(); rows = [r for r in _open() if r.get("cid") not in _mine]; by = {}; live = set()
+    _seen["unread"] = 0; now = now_utc(); rows = [r for r in _open() if r.get("cid") not in _mine]; by = {}; live = set()
     for r in rows:
         if r.get("item") != FILM: by[str(r.get("episode_id"))] = by.get(str(r.get("episode_id")), 0.0) + _inr(r)
     for r in rows:
