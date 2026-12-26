@@ -480,7 +480,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/coldstart.py | Cold start: the newest Shorts all under the line at 48 hours - topics, title form and opening change by themselves; he is told once a week. |
 | whatifs/comiccheck.py | THE COMIC CHECK: a comic film goes public without a person looking at it, so code finds its faults first (Rs 0) and a model is asked only what is broken and where (Job 73). |
 | whatifs/comicfig.py | THE COMIC FIGURE: a person put together from drawn pieces (a whole body with a blank round head, and square faces) and made alive by code. It draws no person itself. |
-| whatifs/comicfilm.py | THE COMIC FILM'S ROAD (Job 74): an idea on tab Stories becomes a drawn comic story film of 9 to 14 minutes, one film at a time, over as many jobs as it needs. |
+| whatifs/comicfilm.py | THE COMIC FILM'S ROAD (Job 74): an idea on tab Stories becomes a drawn comic story film of 8 to 11 minutes, one film at a time, over as many jobs as it needs. |
 | whatifs/comicidea.py | The comic films' ideas (JOB 75): the wish behind each long hit of the small channels, never their title, and the ideas made from it. |
 | whatifs/comicshots.py | THE COMIC SHOTS: rows of shots on the voice's clock become a film without sound, drawn like a quick comic from a library of art drawn once and moved by code (Job 70). |
 | whatifs/comicstage.py | THE STAGE'S SHELL: a long film drawn by our own stage (whatifs/stage, three.js in a headless browser), called like comicshots.film. |
@@ -611,6 +611,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/spinoff.py | The 'Case Files' countdown spin-off: a long video built from past episodes, with originality gates. |
 | whatifs/stagejob.py | THE STAGE'S DRAWING JOB: the scenes of one film of the stage are drawn at once, by four machines of GitHub's or by Modal's ordinary processors. |
 | whatifs/stagerows.py | THE STAGE'S SHOT ROW: the one form of a shot of a film drawn by our own stage (whatifs/stage: jointed figures in real rooms, any camera). |
+| whatifs/stagesound.py | The sound of a stage film under its voices: the rooms, the music, what each shot does, and its big moments (build, hush, blow). |
 | whatifs/stagewrite.py | JOB 84: the writer's rooms and shot rows for a film of our own stage (the rows' form is stagerows.py), with code's mends and faults. |
 | whatifs/steward.py | Model Steward: watches picture and clip models and prices, proposes upgrades and tells the owner in advance. |
 | whatifs/stillsproof.py | The stills proof (M4 moved to the stills): the known films by their public address, our design plants frame by frame and three sets of our own stills, through the stills look's own question, twice. |

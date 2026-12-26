@@ -64,3 +64,13 @@ def test_a_moment_nobody_can_place_changes_nothing_and_every_place_has_a_room(tm
 def test_plain_mixing_leaves_a_moment_out(tmp_path, monkeypatch):
     """The film is mixed twice (plain, with its moments) and heard blind: the number of a moment that lost stays plain."""
     plain, _ = _bed(tmp_path, monkeypatch); x, _ = _bed(tmp_path, monkeypatch, [M], plain=(0,)); assert np.allclose(x, plain)
+
+
+def test_the_film_maker_lays_this_bed_under_a_stage_film_and_the_old_one_under_a_flat_one(monkeypatch, tmp_path):
+    from whatifs import comicfilm as CF
+    seen = []; monkeypatch.setattr(SO, "bed", lambda script, clock, total, fid, path, rate, music, plain=(): seen.append((fid, rate, len(music(480)))) or [[0.0, "slap"]])
+    clock = {"words": [{"w": "a", "t0": 0.0, "t1": 0.5}], "lines": [{"first": 0, "last": 0, "who": "NARRATOR"}]}
+    monkeypatch.setattr(CF, "staged", lambda s: s["st"]); monkeypatch.setattr(CF, "music", lambda mood, n, name: [0.0] * n)
+    assert CF.bed({"st": True, "rows": [], "plan": {}}, clock, 2.0, "SC1", str(tmp_path / "a.wav"), 48000) == [[0.0, "slap"]] and seen == [("SC1", 48000, 480)]
+    from whatifs import comicshots as CS
+    monkeypatch.setattr(CS, "spans", lambda *a: []); assert CF.bed({"st": False, "rows": [], "plan": {}}, clock, 2.0, "SC1", str(tmp_path / "b.wav"), 48000) == [] and len(seen) == 1 and (tmp_path / "b.wav").exists()

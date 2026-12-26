@@ -401,7 +401,11 @@ def bed(script, clock, total, fid, path, rate):
     """The music under the whole film and each row's recording on the frame its shot begins (storysound's own recordings): written at `rate`. Returns [[seconds, name]] of the sounds laid."""
     import numpy as np, soundfile as sf
     from whatifs import comicshots as CS, storysound as SS
-    n = max(2, int(total * SS._SR)); mood = MOOD.get(str((script.get("plan") or {}).get("palette") or ""), "PLAYFUL"); y = np.array(music(mood, n, fid), dtype=np.float64)[:n]; y = np.pad(y, (0, n - len(y))); laid = []
+    mood = MOOD.get(str((script.get("plan") or {}).get("palette") or ""), "PLAYFUL")
+    if staged(script):      # a film of our own stage: its rooms, its opening slap and its big moments too
+        from whatifs import stagesound as SO
+        return SO.bed(script, clock, total, fid, path, rate, lambda k: music(mood, k, fid))
+    n = max(2, int(total * SS._SR)); y = np.array(music(mood, n, fid), dtype=np.float64)[:n]; y = np.pad(y, (0, n - len(y))); laid = []
     sp = CS.spans(script["rows"], clock, FPS)
     for i, r in enumerate(script["rows"]):
         name = str(r.get("sound") or "").strip(); x = SS._rec(name) if name and i < len(sp) else None

@@ -18,13 +18,8 @@ def _keep_calls(base, calls):
 
 
 # ------------------------------------------------------------------ A: the cell; with "cutout" nothing changes
-<<<<<<< HEAD
-def test_a_the_cell_names_both_drawers():
-    assert core.DEFAULTS["COMIC_DRAWER"][0] in ("cutout", "stage") and '"stage"' in core.DEFAULTS["COMIC_DRAWER"][1]
-=======
 def test_a_the_cell_is_stage_as_shipped():
     assert core.DEFAULTS["COMIC_DRAWER"][0] == "stage" and '"stage"' in core.DEFAULTS["COMIC_DRAWER"][1]
->>>>>>> b26e280d (Job 89 A: a long film of our own stage reckons and buys no picture, and the stage is the drawer as shipped)
 
 
 @pytest.mark.parametrize("base, calls_were, rows_were, keys", [(T.Writer, "99d56d136fdac4f1a11716bcc3a9ff91", "b187c327cf775a6fda97c26b83152191", 3), (T.Shooter, "e08a47756078db9830befd404f8bc93d", "97aecfb4caeb9da5a21472d781252435", 4)])
