@@ -1,0 +1,38 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p out; pip install -q pytest-xdist > /dev/null 2>&1; python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider tests/test_click*.py tests/test_comicfilm.py tests/test_comicidea.py tests/test_comicwrite.py tests/test_stagewrite.py tests/test_filmlaws_26dec.py 2>&1 | tail -40 | tee out/tests.txt"
+          - "mkdir -p out; pip install -q pytest-xdist > /dev/null 2>&1; python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider tests/test_v12_owner.py tests/test_v12_owner_face.py tests/test_comiccheck.py tests/test_comicstage.py tests/test_v11_reach.py tests/test_job23_plain_words.py tests/test_reaches_him_23dec.py tests/test_docs_current.py 2>&1 | tail -40 | tee out/tests.txt"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
