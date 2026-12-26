@@ -1,0 +1,209 @@
+"""THE NINE LAWS OF A FILM'S PAPER (26 Dec 2026): faults(paper, kind) says what a paper breaks, one plain sentence each. See docs/CURRENT/SYSTEM.md."""
+# Code only, nothing is bought. The long film's writer (comicwrite.write) asks here; a faulty paper gets one repair try with these sentences, a paper still faulty makes no film.
+# A paper: {"lines": [{"say", "who", "place", "hold", ...}], "opening": {"impossible": i, "proof": i, "question": i}, "answer": i, "story_end": i, "climax": i,
+#           "moments": [{"line", "word", "at", "build": [{"from", "to", "sound", "cut"}], "out_from", "out_to", "hit_sound", "face_from", "face_to"}], "find": {"what", "told": i}}
+# i = a line's number from 0. A moment's times are seconds from the start of its "word"; "word" empty = from the end of the line, a silent line from its start.
+# The times of the lines are the paper's own planned ones (comicwrite.estimate and times), or those of paper["clock"].
+# A writer of lines marks the lines themselves (MARKS); named() makes the paper's names out of the marks, so a rewritten line keeps its mark.
+from __future__ import annotations
+
+import re
+
+KINDS = ("long", "short")
+SECOND_BY_S, ALIVE_S, INSERT_MOST_S = 2.0, 8.0, {"long": 2.0, "short": 1.0}      # law 1
+STEPS = ("impossible", "proof", "question"); STEP_BY_S, WHAT_IF_BY_S = (3.0, 8.0, 11.0), 2.5      # law 2
+END_AFTER_S, ANSWER_LAST_S = 2.5, 10.0             # law 3: short, long
+PLACE_MOST_S = 90.0                                # law 4 (long)
+SAD_MOST_S = 15.0                                  # law 5
+MOMENTS, OUT_S = {"long": (5, 7), "short": (1, 3)}, (1.2, 3.0)      # law 6
+FIND_BY = 2 / 3                                    # law 7: told before this share of the time
+ASKS = 1                                           # law 8
+POWERS_MOST, POWERS_S, POWERS_WORDS = 2, 12.0, 6      # law 9
+MARKS = ("in_picture", "to_hero", "opening", "sad", "climax", "moment", "find", "power", "story_end")      # a line's fields beside those it had ("answer" was there)
+ASK = re.compile(r"\bsubscrib\w*|(?:^|[.!?]\s*|\bplease\s+)(?:like|share|follow|comment)(?=\s+(?:this|that video|the (?:video|film|channel)|for|if|and|below|with your)\b|\s*[.!]?$)"
+                 r"|\b(?:in the comments|comments? (?:below|down)|leave a comment|hit (?:the )?(?:like|bell)|let (?:me|us) know|tell (?:me|us) below)\b", re.I)
+
+
+# The writers' words for the laws, one line each. The long film's stand in data/story/LONG_LAW.md (every prompt of its writer reads it whole); a test holds their numbers to those above.
+# The short's stand here for the writer of a short drawn by our own stage: there is no such writer yet, so nothing sends them.
+SHORT_TEXT = "\n".join((
+    f'L1. A second person or creature does or says something to the hero by second {SECOND_BY_S:g} ("to_hero": its name). Every line of the first {ALIVE_S:g} s names the living beings in its picture ("in_picture": [names]); one picture at most has none (an insert, as words on a note), at most {INSERT_MOST_S["short"]:g} s.',
+    f'L2. Mark three lines "opening": "impossible" (by second {STEP_BY_S[0]:g}), then "proof" (by second {STEP_BY_S[1]:g}), then "question" (by second {STEP_BY_S[2]:g}); the sentence "What if ..." starts by second {WHAT_IF_BY_S:g}.',
+    f'L3. The line that answers the film\'s question is marked "answer": true; the story ends at most {END_AFTER_S:g} s after that line ends.',
+    f'L4. Of long films only: no stay in one place over {PLACE_MOST_S:g} s in one go.',
+    f'L5. Mark sad lines "sad": true and the climax "climax": true; before the climax a run of sad lines lasts at most {SAD_MOST_S:g} s.',
+    f'L6. {MOMENTS["short"][0]} to {MOMENTS["short"][1]} big moments, each on its line: "moment": {{"word": "a word of the line, or empty", "at": s, "build": [{{"from": s, "to": s, "sound": "", "cut": ""}}], "out_from": s, "out_to": s, "hit_sound": "", "face_from": "", "face_to": ""}}. Times are seconds from that word (empty word: from the end of the line, a silent line from its start). out_from to out_to is {OUT_S[0]:g} to {OUT_S[1]:g} s with no spoken word (give the line a "hold" that long); no two moments have the same hit_sound.',
+    'L7. Exactly one hidden thing to find, told once: "find": "what it is" on that one line, before two thirds of the time.',
+    'L8. Exactly one line asks the viewer for anything (subscribe, comment or share), besides the hidden thing. This is not the field "ask".',
+    f'L9. Mark a line where a rule or a power acts "power": its name. When more than {POWERS_MOST} of them act within {POWERS_S:g} s, the lines between have at most {POWERS_WORDS} spoken words each.'))
+
+
+def _say(l): return " ".join(str(l.get("say") or "").split())
+def _rows(v): return v if isinstance(v, list) else []
+def _num(v): return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+def _word(w): return re.sub(r"[^a-z0-9']+", "", str(w).lower())
+
+
+def named(lines):
+    """The paper of lines that carry their marks."""
+    p = {"lines": lines, "opening": {}, "moments": [], "find": []}
+    for i, l in enumerate(lines):
+        o = str(l.get("opening") or "").strip().lower()
+        if o in STEPS: p["opening"].setdefault(o, i)
+        if l.get("answer"): p["answer"] = i
+        if l.get("story_end"): p["story_end"] = i
+        if l.get("climax"): p.setdefault("climax", i)
+        if l.get("moment"): p["moments"].append(dict(l["moment"] if isinstance(l["moment"], dict) else {}, line=i))
+        if l.get("find"): p["find"].append({"what": l["find"], "told": i})
+    return p
+
+
+class _Film:
+    def __init__(self, paper, kind):
+        from whatifs import comicwrite as CW
+        self.p, self.kind, self.lines = paper or {}, kind, _rows((paper or {}).get("lines"))
+        clock = self.p.get("clock") or CW.estimate(self.lines)
+        self.words, (self.T, _end) = clock.get("words") or [], CW.times(clock)
+        self.hold = [CW._hold(l) for l in self.lines]; self.first = [c.get("first", 0) for c in clock.get("lines") or []]
+        self.end = max([t1 + h for (_t0, t1), h in zip(self.T, self.hold)] or [0.0])
+
+    def i(self, v): return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < len(self.lines) else None
+    def stop(self, i): return self.T[i][1] + self.hold[i]
+    def at(self, i): return f"line {i} (at {self.T[i][0]:.1f} s)"
+    def story_end(self): i = self.i(self.p.get("story_end")); return len(self.lines) - 1 if i is None else i
+
+
+def _second_by_2(f):
+    out, inserts = [], []
+    who = lambda l: [str(x).strip().lower() for x in _rows(l.get("in_picture")) if str(x).strip()]
+    def second(l):
+        n = str(l.get("to_hero") or "").strip().lower()
+        return bool(n) and n != "hero" and n in who(l)
+    if not any(second(l) for i, l in enumerate(f.lines) if f.T[i][0] <= SECOND_BY_S):
+        out.append(f'line 0: nobody does or says anything to the hero by second {SECOND_BY_S:g}: let a second person or creature do it there, and give that line "to_hero": its name and "in_picture": the names in it.')
+    for i, l in enumerate(f.lines):
+        if f.T[i][0] < ALIVE_S and not who(l): inserts.append(i)
+    most = INSERT_MOST_S[f.kind]
+    for n, i in enumerate(inserts):
+        if n: out.append(f'{f.at(i)}: a second picture with no living being in the first {ALIVE_S:g} s: put somebody in it and name them in "in_picture".')
+        elif f.stop(i) - f.T[i][0] > most + 1e-6: out.append(f'{f.at(i)}: its picture has no living being for {f.stop(i) - f.T[i][0]:.1f} s: cut it to {most:g} s, or put somebody in it and name them in "in_picture".')
+    return out
+
+
+def _three_steps(f):
+    out, got = [], []
+    o = f.p.get("opening") if isinstance(f.p.get("opening"), dict) else {}
+    for n, by in zip(STEPS, STEP_BY_S):
+        i = f.i(o.get(n))
+        if i is None: out.append(f'line 0: no line is the opening\'s "{n}": mark one "opening": "{n}" that starts by second {by:g}.'); continue
+        got.append(i)
+        if f.T[i][0] > by + 1e-6: out.append(f'{f.at(i)}: the opening\'s "{n}" starts after second {by:g}: move it earlier or shorten the lines before it.')
+    if any(b <= a for a, b in zip(got, got[1:])): out.append(f'line {got[0]}: the opening is out of order: the impossible comes first, then the proof, then the question.')
+    t = None
+    for i, l in enumerate(f.lines):
+        w = [_word(x) for x in _say(l).split()]
+        k = next((k for k in range(len(w)) if w[k:k + 2] == ["what", "if"]), None)
+        if k is None: continue
+        j = (f.first[i] if i < len(f.first) else 0) + k
+        t = float(f.words[j]["t0"]) if j < len(f.words) else f.T[i][0]
+        if t > WHAT_IF_BY_S + 1e-6: out.append(f'{f.at(i)}: "What if" starts at {t:.1f} s: it must start by second {WHAT_IF_BY_S:g}.')
+        break
+    if t is None: out.append(f'line 0: no line says "What if ...": say it so that it starts by second {WHAT_IF_BY_S:g}.')
+    return out
+
+
+def _end(f):
+    i = f.i(f.p.get("answer"))
+    if i is None: return [f'line {max(0, len(f.lines) - 1)}: no line answers the film\'s question: mark the line that does "answer": true.']
+    if f.kind == "long":
+        if f.T[i][0] < f.end - ANSWER_LAST_S - 1e-6: return [f'{f.at(i)}: the answer comes {f.end - f.T[i][0]:.0f} s before the end: it must lie in the last {ANSWER_LAST_S:g} s.']
+        return []
+    after = f.stop(f.story_end()) - f.T[i][1]
+    return [f'{f.at(i)}: the story goes on {after:.1f} s after the answer: end it at most {END_AFTER_S:g} s after this line.'] if after > END_AFTER_S + 1e-6 else []
+
+
+def _place(f):
+    if f.kind != "long": return []
+    out, runs = [], []
+    for i, l in enumerate(f.lines):
+        p = str(l.get("place") or "").strip().lower()
+        if runs and runs[-1][0] == p: runs[-1][2] = i
+        else: runs.append([p, i, i])
+    for p, a, b in runs:
+        d = f.stop(b) - f.T[a][0]
+        if d > PLACE_MOST_S + 1e-6: out.append(f'{f.at(a)}: the film stays in "{p}" for {d:.0f} s: move somewhere else within {PLACE_MOST_S:g} s.')
+    return out
+
+
+def _sad_beat(f):
+    out, run, climax = [], [], f.i(f.p.get("climax"))
+    for i in range(len(f.lines) + 1):
+        if i < len(f.lines) and f.lines[i].get("sad") and (climax is None or i < climax): run.append(i); continue
+        if run and f.stop(run[-1]) - f.T[run[0]][0] > SAD_MOST_S + 1e-6: out.append(f'{f.at(run[0])}: sad for {f.stop(run[-1]) - f.T[run[0]][0]:.0f} s before the climax: lift it within {SAD_MOST_S:g} s.')
+        run = []
+    return out
+
+
+def _moments(f):
+    out, sounds = [], {}
+    ms = [m for m in _rows(f.p.get("moments")) if isinstance(m, dict)]; lo, hi = MOMENTS[f.kind]
+    if not lo <= len(ms) <= hi: out.append(f'line {f.i(ms[-1].get("line")) or 0 if ms else 0}: {len(ms)} big moments, not {lo} to {hi}: ' + ('mark more lines with a "moment".' if len(ms) < lo else 'take the "moment" off the weakest.'))
+    for m in ms:
+        i = f.i(m.get("line"))
+        if i is None: out.append(f'line 0: a big moment names no line of the film: put its "moment" on a line.'); continue
+        say = _say(f.lines[i]).split(); w = m.get("word")
+        if w in (None, ""): anchor = f.T[i][1] if say else f.T[i][0]
+        else:
+            k = next((k for k, x in enumerate(say) if _word(x) == _word(w)), None)
+            if k is None: out.append(f'{f.at(i)}: its moment counts from the word "{w}", which the line does not say: name a word of the line, or leave "word" empty.'); continue
+            j = (f.first[i] if i < len(f.first) else 0) + k; anchor = float(f.words[j]["t0"]) if j < len(f.words) else f.T[i][0]
+        s = str(m.get("hit_sound") or "").strip().lower()
+        if not s: out.append(f'{f.at(i)}: its moment has no "hit_sound": name one.')
+        elif s in sounds: out.append(f'{f.at(i)}: its hit_sound "{s}" is that of line {sounds[s]}: give it another.')
+        else: sounds[s] = i
+        a, b = _num(m.get("out_from")), _num(m.get("out_to"))
+        if a is None or b is None or not OUT_S[0] - 1e-6 <= b - a <= OUT_S[1] + 1e-6: out.append(f'{f.at(i)}: its moment\'s out_from to out_to must last {OUT_S[0]:g} to {OUT_S[1]:g} s.'); continue
+        hit = next((x for x in f.words if float(x["t0"]) < anchor + b - 1e-3 and float(x["t1"]) > anchor + a + 1e-3), None)
+        if hit: out.append(f'{f.at(i)}: the word "{hit["w"]}" is spoken inside its moment\'s out_from to out_to: give the line a longer "hold" or move those times.')
+    return out
+
+
+def _hidden_thing(f):
+    v = f.p.get("find"); v = v if isinstance(v, list) else [v] if v else []
+    if len(v) != 1: return [f'line {f.i(v[1].get("told")) or 0 if len(v) > 1 and isinstance(v[1], dict) else 0}: {len(v)} hidden things are told, not one: exactly one line has "find": what it is.']
+    x = v[0] if isinstance(v[0], dict) else {}; i = f.i(x.get("told"))
+    if i is None or not str(x.get("what") or "").strip(): return ['line 0: the hidden thing is not told on a line: give that line "find": what it is.']
+    return [f'{f.at(i)}: the hidden thing is told too late: tell it before second {FIND_BY * f.end:.0f}.'] if f.T[i][0] > FIND_BY * f.end + 1e-6 else []
+
+
+def _one_ask(f):
+    v = f.p.get("find"); told = {x.get("told") for x in (v if isinstance(v, list) else [v]) if isinstance(x, dict)}
+    asks = [i for i, l in enumerate(f.lines) if i not in told and (ASK.search(_say(l)) or ASK.search(str(l.get("shown") or "")))]
+    if len(asks) != ASKS:
+        i = asks[1] if len(asks) > 1 else max(0, len(f.lines) - 1)
+        return [f'line {i}: {len(asks)} lines ask the viewer for something, not one: exactly one asks to subscribe, comment or share.']
+    if f.kind == "long":
+        e = f.i(f.p.get("story_end"))
+        if e is None: return [f'line {asks[0]}: no line is the story\'s end: mark it "story_end": true and ask after it.']
+        if asks[0] <= e: return [f'{f.at(asks[0])}: it asks before the story has ended: move the asking line after line {e}.']
+    return []
+
+
+def _numbers(f):
+    ev = [(f.T[i][0], i, str(x).strip().lower()) for i, l in enumerate(f.lines) for x in (l.get("power") if isinstance(l.get("power"), list) else [l.get("power")]) if x and str(x).strip()]
+    bad = set()
+    for t, a, _n in ev:
+        near = [(i, n) for u, i, n in ev if t <= u < t + POWERS_S]
+        if len({n for _i, n in near}) > POWERS_MOST: bad |= {i for i in range(a + 1, max(i for i, _n in near)) if len(_say(f.lines[i]).split()) > POWERS_WORDS}
+    return [f'{f.at(i)}: more than {POWERS_MOST} powers act around it and it has {len(_say(f.lines[i]).split())} spoken words: cut it to {POWERS_WORDS}.' for i in sorted(bad)]
+
+
+LAWS = (_second_by_2, _three_steps, _end, _place, _sad_beat, _moments, _hidden_thing, _one_ask, _numbers)
+
+
+def faults(paper, kind):
+    """[sentence] of every law the paper breaks, each naming the line and what to change. [] = it keeps them all."""
+    if kind not in KINDS: raise ValueError(f"a film is long or short, not {kind!r}")
+    f = _Film(paper, kind)
+    if not f.lines: return ["line 0: the paper has no lines: write them."]
+    return [s for law in LAWS for s in law(f)]

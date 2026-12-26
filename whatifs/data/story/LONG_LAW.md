@@ -40,3 +40,14 @@ THE ARC AND THE ENDS (25 Dec 2026, JOB 71): the comic films of 9 to 14 minutes. 
 29. It is worth being selfish about: a job, a seat, a flat, a sum with its number, ten years. A joke, an evening, his pride are nothing.
 30. The power itself causes the price, never bad luck from outside.
 31. Two films in a row never turn on the same kind of loss.
+
+THE FILM'S NINE LAWS (26 Dec 2026): code checks each. The words in quotes are fields of a line, added to its JSON where they apply; keep them when you write a line again.
+L1. A second person or creature does or says something to the hero by second 2 ("to_hero": its name). Every line of the first 8 s names the living beings in its picture ("in_picture": [names]); one picture at most has none (an insert, as words on a note), at most 2 s.
+L2. Mark three lines "opening": "impossible" (by second 3), then "proof" (by second 8), then "question" (by second 11); the sentence "What if ..." starts by second 2.5.
+L3. The line that answers the film's question is marked "answer": true and lies in the last 10 s; the story's last line is marked "story_end": true.
+L4. No stay in one place over 90 s in one go.
+L5. Mark sad lines "sad": true and the climax "climax": true; before the climax a run of sad lines lasts at most 15 s.
+L6. 5 to 7 big moments, each on its line: "moment": {"word": "a word of the line, or empty", "at": s, "build": [{"from": s, "to": s, "sound": "", "cut": ""}], "out_from": s, "out_to": s, "hit_sound": "", "face_from": "", "face_to": ""}. Times are seconds from that word (empty word: from the end of the line, a silent line from its start). out_from to out_to is 1.2 to 3 s with no spoken word (give the line a "hold" that long); no two moments have the same hit_sound.
+L7. Exactly one hidden thing to find, told once: "find": "what it is" on that one line, before two thirds of the time.
+L8. Exactly one line asks the viewer for anything (subscribe, comment or share), besides the hidden thing, and it comes after the story's end. This is not the field "ask".
+L9. Mark a line where a rule or a power acts "power": its name. When more than 2 of them act within 12 s, the lines between have at most 6 spoken words each.
