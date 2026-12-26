@@ -354,7 +354,7 @@ def test_e_a_list_or_a_table_where_a_word_belongs_is_refused_not_a_crash(tmp_pat
 
 # ------------------------------------------------------------------ JOB 87 B: each set has its own spots
 def office_row(**kw):
-    r = dict(a_row(0), place="office", light="day", word=0, things=[], insert=None, sound="", camera={"view": "front", "on": "hero", "size": "waist", "move": "still"},
+    r = dict(a_row(0), place="office", light="day", word=0, things=[], insert=None, beats=[], sound="", camera={"view": "front", "on": "hero", "size": "waist", "move": "still"},
              who=[{"person": "hero", "spot": "lift", "to_spot": None, "action": "talk", "target": None, "faces": "you", "face": "calm", "holds": None}]); r.update(kw); return r
 
 
