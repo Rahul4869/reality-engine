@@ -97,6 +97,20 @@ def rooms_step(lines, purse, ask, book):
     return rooms
 
 
+CHAPTERS = """STEP: THE CHAPTERS. The film's words are finished and stay as they are. Name its chapters, %d to %d in all, each at least 15 seconds of the film. Answer ONLY with this JSON:
+{"chapters": [{"name": "a joke of at most 5 words that never tells the end", "line": the number of its first line}]}
+The first begins at line 0."""
+
+def chapters_step(lines, title, purse, ask, book):
+    """The chapters of finished words, asked once (again when they break the law of the ends): only a paper of the desk comes without its own."""
+    def read(d):
+        ch = [{"name": CW._text(c.get("name"), "a chapter's name"), "line": CW._int(c.get("line"))} for c in d["chapters"]]
+        if [c["line"] for c in ch] != sorted({c["line"] for c in ch}) or not ch or ch[0]["line"] != 0 or ch[-1]["line"] >= len(lines): raise ValueError("the chapters' lines are not in order from 0")
+        if F := CW.chapter_faults(lines, ch, title): raise ValueError("; ".join(F))
+        return ch
+    return book.get("chapters", purse, lambda: CW.ask_read(_Small(purse), ask, "chapters", CW._prompt(CHAPTERS % CW.CHAPTERS, CW.ONLY_JSON), "THE LINES\n" + json.dumps([{"i": i, "say": l["say"], "who": l.get("who") or ""} for i, l in enumerate(lines)]), read))
+
+
 # ------------------------------------------------------------------ the rows: their words, the order to the writer, the refused ones, the stand-in
 SHOTS = """STEP: THE SHOT TABLE FOR THE STAGE. The film is drawn by jointed figures in real rooms: you say who stands at which spot of the room, what he does to whom, and how the camera looks.
 Write the rows of the lines below. A row starts on a word of a line. Answer ONLY with this JSON:
@@ -533,8 +547,8 @@ def fill(rows, lines, rooms, clock=None):
     """The table in time order with no shot over comicwrite.LONGEST_S and no mean over stagerows.MEAN_MOST: a long one goes on a size nearer from another view, in the same room."""
     rows = _order(rows, lines, rooms, clock); clock = _clock(lines, clock)
     for _ in range(4 * max(1, len(clock["words"]))):
-        d = CW.lengths(rows, lines, clock); mean = sum(d) / len(d)      # about 30 shots a minute (stagerows.MEAN_MOST)
-        for j in sorted(range(len(d)), key=lambda x: -d[x]):
+        d = CW.lengths(rows, lines, clock); free = [j for j in range(len(d)) if not rows[j].get("own")]; mean = sum(d[j] for j in free) / max(1, len(free))      # about 30 shots a minute (stagerows.MEAN_MOST); a moment typed by hand is never cut
+        for j in sorted(free, key=lambda x: -d[x]):
             if d[j] <= CW.LONGEST_S and mean <= SR.MEAN_MOST: return settle(rows)
             a = CW._start(rows[j], clock); cut = _cut(rows, j, clock, a + d[j] / 2)
             if cut is None: continue
@@ -687,14 +701,21 @@ def close(rows, lines, clock=None):
 
 
 # ------------------------------------------------------------------ after the voice: the same mends on the real clock
-def _off(rows, lines, clock):
-    """Does the voice break a count of time: a shot over LONGEST_S, the mean over MEAN_MOST, two inserts in a row, or twice INSERT_EVERY_S without an insert where the estimated clock kept that?"""
-    d = CW.lengths(rows, lines, clock)
+def _off(rows, lines, clock): return bool(off_why(rows, lines, clock))
+
+
+def off_why(rows, lines, clock):
+    """Which counts of time the voice breaks: a shot over LONGEST_S, the mean over MEAN_MOST, two inserts in a row, or twice INSERT_EVERY_S without an insert where the estimated clock kept that. A moment typed by hand
+    ("own") lasts as long as it lasts."""
+    d = CW.lengths(rows, lines, clock); free = [x for x, r in zip(d, rows) if not r.get("own")] or [0.0]
     def gap(c):
         at = [0.0] + [CW._start(r, c) for r in rows if r["kind"] == "insert"] + [c["words"][-1]["t1"]]
         return max(b - a for a, b in zip(at, at[1:]))
-    return (max(d) > CW.LONGEST_S + 1e-6 or sum(d) / len(d) > SR.MEAN_MOST + 1e-6 or any(a["kind"] == b["kind"] == "insert" for a, b in zip(rows, rows[1:]))
-            or gap(clock) > 2 * SR.INSERT_EVERY_S >= gap(CW.estimate(lines)))
+    F = [f"row {i}: {x:.1f} s, at most {CW.LONGEST_S:g}" for i, x in enumerate(d) if x > CW.LONGEST_S + 1e-6 and not rows[i].get("own")]
+    if sum(free) / len(free) > SR.MEAN_MOST + 1e-6: F.append(f"a shot lasts {sum(free) / len(free):.2f} s on the mean, at most {SR.MEAN_MOST:g}")
+    F += [f"row {i + 1}: a card after a card" for i, (a, b) in enumerate(zip(rows, rows[1:])) if a["kind"] == b["kind"] == "insert"]
+    if gap(clock) > 2 * SR.INSERT_EVERY_S >= gap(CW.estimate(lines)): F.append(f"{gap(clock):.0f} s without a card")
+    return F
 
 
 def measure(rows, lines, spine, rooms, clock):

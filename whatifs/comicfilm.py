@@ -23,7 +23,7 @@ REST_H = 24.0                   # after a job that found no money for it
 MINUTES = {"script": 30, "voice": 15, "pictures": 15, "scenes": 40, "sound": 10, "check": 10, "cover": 10}      # what the job must still have for the step: an ESTIMATE, no film was made yet
 MOOD = {"warm": "TENDER", "cool": "MYSTERY", "candy": "PLAYFUL", "autumn": "TENDER", "night": "MYSTERY", "sea": "EPIC"}      # the palette's music (storysound's moods)
 VOICES = ("MAN", "WOMAN", "HE", "SHE")      # the figures' voices (storysound.CAST), given in the order they first speak
-CAST_VOICE = {"you": "HE", "hero": "HE", "nina": "SHE", "grubb": "MAN", "driver": "MAN2", "lady": "WOMAN"}      # the lasting cast of our stage (whatifs/stage/people.js LOOKS): one voice each, in every film
+CAST_VOICE = {"you": "HE", "hero": "HE", "nina": "SHE", "grubb": "MAN", "driver": "OLDWOMAN", "lady": "WOMAN"}      # the lasting cast of our stage (whatifs/stage/people.js LOOKS): one voice each, in every film
 CAST_MORE = {"MAN2": "Caleb"}      # voices of the cast beyond storysound.CAST (a name of eleven.LASTING), laid in while the film is spoken
 SOUND_PEAK = 0.4                # a row's recording on the bed's scale (storysound.HIT_PEAK)
 LOW_DB = 12.0                   # a line is missed when the finished sound is so much quieter than its voice there, or not heard at all
@@ -272,7 +272,7 @@ def cast_voices(who, people=()):
         if v and v not in used: return v
         if v: return next((x for x in free if KINDS[x] == KINDS[v]), v)
         return free[0] if free else VOICES[len(by) % len(VOICES)]
-    for n in [str(q.get("name") or "").strip() for q in people or () if isinstance(q, dict)] or list(who):      # the lasting cast takes its voices before anyone
+    for n in [str(q.get("name") or "").strip() for q in people or () if isinstance(q, dict)] + list(who):      # the lasting cast takes its voices before anyone, also one the paper does not list
         v = CAST_VOICE.get(n.lower())
         if v and key(n) not in by and v not in by.values(): by[key(n)] = v
     for q in people or ():
@@ -689,9 +689,10 @@ def line_units(lines, clock):
     return out
 
 # ------------------------------------------------------------------ the writing, also ahead of its film
-def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None):
+def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed=None):
     """Step 1: the script, each step of it kept as it comes. ep = the id its calls are booked on (the film's own; a paper ahead on the free credit: a credit id, and then it gets its further tries: comicwrite.CREDIT_TRIES).
     points = the new points of the law a finished paper is mended by, once.
+    closed = the desk's closed paper: its words stand, only the parts it lacks are asked (comicwrite.finish).
     how = comicwrite.half_price's words (the paper is written ahead: Claude's steps may be ordered at half price, models.BatchLater = one is out); None = somebody waits: the full price, after an order
     that is out was read or cancelled."""
     from whatifs import comicwrite as CW, models as M
@@ -705,7 +706,7 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None):
         keep_book(); _sent(p, f"write:{_book_n(wk)}"); return _had(ep)
     was_save = CW.Book._on_save; CW.Book._on_save = keep_book
     try:
-        with _no8((p.get("flags") or {}).get("no8")), CW.half_price(p["id"], **(how or {"urgent": True})): w = CW.run(dict(p["plan"], next=p.get("next") or "", **({"trial_lessons": p["trial_lessons"]} if "trial_lessons" in p else {})), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, "") + (0.0 if own else CW.more_inr(tries)), work=wk, tries=tries, points=points)
+        with _no8((p.get("flags") or {}).get("no8")), CW.half_price(p["id"], **(how or {"urgent": True})): w = CW.finish(closed, ep, ask=ask, spent=spent, keep=rest_inr(p, "voice"), stop=stop(p, ""), work=wk) if closed else CW.run(dict(p["plan"], next=p.get("next") or "", **({"trial_lessons": p["trial_lessons"]} if "trial_lessons" in p else {})), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, "") + (0.0 if own else CW.more_inr(tries)), work=wk, tries=tries, points=points)
     except M.BatchLater: keep_book(True); _back_in(p); raise      # an order is out: nothing of this job went unkept
     except CW.Away as x:
         keep_book(); _back_in(p); why = scrub(x)[:160]
@@ -722,11 +723,11 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None):
         raise NotReady(f"its script: {x}")
     except CW.Held as x:
         keep_book(); _back_in(p)
-        if not points: _told(p, x)
+        if not points and not closed: _told(p, x)
         raise Held(f"its script: {x}")
     finally: CW.Book._on_save = was_save
     keep_book()
-    if not points: p["written"] = iso(now or now_utc()); _told(p)
+    if not points and not closed: p["written"] = iso(now or now_utc()); _told(p)
     try:
         from whatifs import lessons as LS
         LS.teach_readers(wk, ep=p["id"], now=now)
@@ -968,6 +969,11 @@ def make(p, wd, now, have=None):
     if "script" not in have:                                              # 1. the script
         p["step"] = "script"; SF._clock(MINUTES["script"]); _pays(p, "the script", 0.0, "script" if p.get("stock") else "")      # from the stock half written: what it has is on the books, the Purse guards the rest
         _write(p, wd, have, now=now)
+    elif p.get("unwritten"):                                              # the desk's paper lacks parts: they are made as for any film; its voices are paid, so what cannot be written closes nothing
+        p["step"] = "script"; SF._clock(MINUTES["script"]); _pays(p, "the missing parts", 0.0, "voice")
+        try: _write(p, wd, have, now=now, closed=load("script.json"))
+        except Held as x: p.update(step="spoken"); raise Waits(f"what the desk's paper lacks ({', '.join(p['unwritten'])}) was not written, its voices are kept: {x}")
+        p.pop("unwritten")
     elif "voice" not in have and (p.get("mending") or (not p.get("own_mend") and CW.new_points(p.get("law")))):      # a paper that waited meets what the law and our films learned meanwhile; on the month's money once a film
         SF._clock(MINUTES["script"]); from whatifs import governor as G; ok, why = G.extras_allowed(relaw_inr(), kind="film", ref=p["id"])
         if not ok: raise Waits(f"money: {why}")
@@ -1078,7 +1084,7 @@ def record(p, script, v, made):
         if CG.LAST["lacks"]: more["lacks"] = dict(CG.LAST["lacks"])
     return {**more, "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"], "wish": pl.get("wish"),
             "lines": [{k: l.get(k, "") for k in ("say", "who", "place", "seen", "shown")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],
-            "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"]}
+            "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"], **_own_words(script, v["clock"])}
 
 
 def paper_of(fid):
@@ -1187,7 +1193,7 @@ def send(row, private, now=None):
     path, _sha = REL.master(row); SF._back({"id": fid}, wd, "rec")
     with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
     later = [r for r in store().rows("Specials") if r.get("format") == FORMAT and str(r.get("ts") or "") > str(row.get("ts") or "") and str(r.get("yt_id") or "").strip()]
-    words = under_words(rec); desc = rec.get("desc") or describe(rec, later[0]["yt_id"] if later else "", words); tags = words["tags"]
+    words = under_words(rec); desc = rec.get("desc") or describe(rec, later[0]["yt_id"] if later else "", words); tags = rec.get("tags") or words["tags"]
     at = None if private else publish_slot(now)
     _try(fid, {"n": n, "after": later_at, "first": first, **({"at": at} if at else {})}, now); store().update("Specials", "id", fid, {"status": SENDING})
     try:
@@ -1234,8 +1240,40 @@ def own_paper(raw):
         if silence(l) is not None: continue
         if re.search(r"[\[\]<>{}*_]|^\s*SILENCE", l["say"]): raise ValueError(f"line {n} holds a mark that would be spoken")
         if (l.get("tone") or "") not in ("", *ST.TONES): raise ValueError(f"line {n}: its tone is none of ours")
-    people = (raw.get("paper") or {}).get("people") or raw.get("people") or []
-    return dict(raw, paper=dict(raw.get("paper") or {}, people=people))
+    paper = dict(raw.get("paper") or {}); paper["people"] = paper.get("people") or raw.get("people") or []; q = dict(raw, paper=paper)
+    if raw.get("rows") and isinstance(raw["rows"], list):
+        q.setdefault("drawer", "stage"); q.setdefault("rooms", [{"place": a, "set": b or a} for a, b in dict((r.get("place"), r.get("set")) for r in raw["rows"] if isinstance(r, dict)).items()])
+    return q
+
+CH_LEAST_S = 10.0      # YouTube shows chapters only when each lasts so long
+def own_faults(q, clock=None, taken=()):
+    """[(part, what is wrong)] of the parts the desk's paper brings, by the laws every film's parts meet, all at once: a broken one is named, never mended in silence. clock = the real voices'; before there are any, the estimate."""
+    from whatifs import clickrules as CK, comicwrite as CW, publish as PUB, stagewrite as SW
+    L, paper = q["lines"], q["paper"]; clock = clock or CW.estimate(L); at = CK.starts(clock); cast = CW.cast(L, paper); F = []; add = lambda part, xs: F.extend((part, str(x)) for x in xs)
+    title = q.get("title"); add("title", ["it has none"] if not isinstance(title, str) or not title.strip() else CK.title_faults(title, taken=taken) if CK.on() else [])
+    for part, most in (("desc", 4500), ("tags", 500)):
+        t = q.get(part)
+        if t is None: continue
+        if not (isinstance(t, str) if part == "desc" else isinstance(t, list) and all(isinstance(x, str) and x.strip() for x in t)): add(part, ["it is not of its form"]); continue
+        s = t if part == "desc" else ",".join(t)
+        if len(s) > most: add(part, [f"{len(s)} letters, at most {most}"])
+        if any(PUB.raw(x) for x in s.splitlines()) or re.search("[<>]", s): add(part, ["it holds a mark no text of ours may carry"])
+    if ch := q.get("chapters"):
+        if not isinstance(ch, list) or not all(isinstance(c, dict) and isinstance(c.get("name"), str) and c["name"].strip() and type(c.get("line")) is int and 0 <= c["line"] < len(L) for c in ch): add("chapters", ["they are not of their form"])
+        else:
+            add("chapters", CW.chapter_faults(L, ch, title or "")); t = [0.0] + [at[c["line"]] for c in ch[1:]] + [clock["words"][-1]["t1"]]
+            add("chapters", [f"chapter {n + 1} lasts {b - a:.1f} s, at least {CH_LEAST_S:g}" for n, (a, b) in enumerate(zip(t, t[1:])) if b - a < CH_LEAST_S])
+    if (o := q.get("cover_order")) and CK.on(): add("cover_order", [f"cover {k}: {f}" for k in "ab" for f in CK.order_faults((o if isinstance(o, dict) else {}).get(k), k, at, cast, title or "")])
+    if R := q.get("rows"):
+        try: add("rows", SW.hard_faults(R, L, cast - {"dog"}, q.get("rooms") or [], clock) + SW.off_why(R, L, clock))
+        except Exception as x: add("rows", [f"they cannot be read ({type(x).__name__})"])
+    return F
+
+def _own_words(script, clock):
+    """The words under the film and its tags, where the desk's paper brings them: as they stand, the chapters after them when they name no times themselves."""
+    d, t = str(script.get("desc") or "").strip(), script.get("tags")
+    if d and not re.search(r"(?m)^\s*\d+:\d\d\b", d): d += "\n\n" + "\n".join(f"{int(s // 60)}:{int(s % 60):02d} {n}" for s, n in chapters(script, clock))
+    return {**({"desc": d} if d else {}), **({"tags": list(t)} if t else {})}
 
 def second(lines): return [l for l in spoken_lines(lines) if int(l.get("takes") or 1) > 1]      # the lines the desk wants to hear twice
 def letters_inr(lines, people=()):
@@ -1266,7 +1304,6 @@ def _own_due():
             if p and p["step"] != "speaking": raise ValueError("its voices lie ready")
             return "voices", q, p
         if not p or p["step"] == "speaking": raise ValueError("its voices are not bought yet")
-        if gone := [k for k in ("rows", "chapters") if not q.get(k)]: raise ValueError(f"it cannot be drawn yet: its {' and '.join(gone)} are missing")
         if (c := current()) and c["id"] != p["id"]: raise ValueError("another film is in the making")
         return "film", q, p
     except ValueError as x: log(f"comic films: the desk's own paper: {scrub(x)[:200]}", "WARN"); return None
@@ -1300,11 +1337,19 @@ def _own_voices(q, p, now):
     return {"ok": True, "did": "voices", "id": p["id"]}
 
 def _own_film(q, p, now):
-    """The desk's paper with its shots takes the place of the words alone, and the film goes on as any other: its voices are there."""
-    if p["step"] != "spoken": return
-    wd = os.path.join(WORK, p["id"]); os.makedirs(wd, exist_ok=True)
-    with open(os.path.join(wd, "script.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(q, f)
-    SF._store(p, "script", wd, ["script.json"]); p.update(step="voice", begun=iso(now), title=q.get("title") or p["title"], plan=dict({"title": q.get("title") or p["title"]}, **{k: q.get(k) or "" for k in ("wish", "engine", "palette", "opening", "ending")})); p.pop("voices_most", None); _keep(p, now)
+    """The desk's paper takes the place of the words alone and the film goes on as any other, from its paid voices; the parts it lacks are made as for any film. "" = it goes on; else why nothing starts: each broken part and
+    the number in it, never its words (the log is public; tools/paper_rows.py shows the desk all of it)."""
+    if p["step"] != "spoken": return ""
+    wd = os.path.join(WORK, p["id"]); os.makedirs(wd, exist_ok=True); SF._back(p, wd)
+    with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: clock = json.load(f)["clock"]
+    if F := own_faults(q, clock, [r.get("title") for r in store().rows("Specials")]):
+        by = {}
+        for part, f in F: by.setdefault(part, []).append((re.match(r"(?:row|chapter|cover) \w+|", f)[0]))
+        why = "; ".join(f"{k} ({', '.join(dict.fromkeys(x for x in v if x)) or len(v)})" for k, v in by.items())
+        log(f"comic film {p['id']}: the desk's paper breaks laws of the code, nothing starts: {why[:600]}", "WARN", p["id"]); return f"the desk's paper breaks laws of the code: {why}"
+    title = q["title"].strip(); plan = dict({"title": title}, **{k: q.get(k) or "" for k in ("wish", "engine", "palette", "opening", "ending")}); miss = [k for k in ("rows", "chapters") if not q.get(k)]
+    with open(os.path.join(wd, "script.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(dict(q, plan=plan), f)
+    SF._store(p, "script", wd, ["script.json"]); p.update(step="voice", begun=iso(now), title=title, plan=plan, **({"unwritten": miss} if miss else {})); p.pop("voices_most", None); _keep(p, now); return ""
 
 
 def by_hand():
@@ -1363,7 +1408,7 @@ def run(now=None, hand=False):
         if what and hand and _owned():
             w, q, p = _own_due()
             if w == "voices": return _own_voices(q, p, now)
-            _own_film(q, p, now)
+            if why := _own_film(q, p, now): return {"ok": False, "why": why, "id": p["id"]}
         if what == "send": u = unsent(now); r = send(u, private or any(d["id"] == u["id"] and d.get("desk") for _r, d in papers()), now); return {"ok": bool(r.get("yt_id")), "did": what, "id": r.get("yt_id") or ""}
         if what == "film": return _film(now, private)
     except GoogleSignInDead: raise
