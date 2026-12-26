@@ -27,7 +27,7 @@ export function check(K, name = 'place') {
   for (const v of ['front', 'left', 'right']) if (!K.views?.[v]) say(`no ${v} view`);
   if (bad.length) return bad;
   for (const [n, l] of ['day', 'evening', 'night'].map(n => [n, K.light(n)])) if (!l || !Array.isArray(l.key) || !l.back) say(`light ${n} returns no key or back`);
-  K.reset(); K.update(0); K.see('front'); const all = solids(K.root), box = new THREE.Box3(); all.forEach(s => box.union(s.b));
+  K.reset(); K.update(0); K.see('front'); const all = solids(K.root), box = new THREE.Box3(); all.forEach(s => box.union(s.b)); K.root.traverse(o => { if (o.isMesh && shown(o) && /Plane/.test(o.geometry.type) && Math.abs(new THREE.Vector3(0, 0, 1).applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion())).y) > 0.9) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } }); // the floor counts as the place
   for (let i = 0; i < spots.length; i++) { const [n, s] = spots[i];
     for (let j = i + 1; j < spots.length; j++) { const [m, q] = spots[j], d = Math.hypot(s.x - q.x, s.z - q.z); if (d < LIMIT.spot) say(`spots ${n} and ${m} are ${d.toFixed(2)} m apart`); }
     if (s.x < box.min.x || s.x > box.max.x || s.z < box.min.z || s.z > box.max.z) say(`spot ${n} is outside the place`);
