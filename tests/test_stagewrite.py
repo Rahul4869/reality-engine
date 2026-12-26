@@ -181,3 +181,72 @@ def test_c_comicwrite_calls_the_stage_when_the_cell_says_so_and_a_film_keeps_its
     w2 = Both(); again = CW.run(T.IDEA, "K1", ask=w2, work=str(tmp_path), **QUIET); assert w2.log == [] and again["drawer"] == "stage" and again["rows"] == got["rows"], "written for the stage, it stays"
     old = CW.run(T.IDEA, "K2", ask=T.Writer(), work=str(tmp_path / "old"), **QUIET); cell(monkeypatch, "stage")
     w3 = Both(); kept = CW.run(T.IDEA, "K2", ask=w3, work=str(tmp_path / "old"), **QUIET); assert w3.log == [] and "drawer" not in kept and kept["rows"] == old["rows"], "written for drawings, it stays"
+
+
+# ------------------------------------------------------------------ D: what code does after the writer
+def flat(rows, lines): return CW.lengths(rows, lines)
+
+
+def plain(line, word=0, lines=None, **kw):
+    lines = lines or paper(); return ST.norm(a_row(line, word, lines[line], **kw), lines, rooms(), CW.cast(lines, SPINE))
+
+
+def rooms(): return ST.read_rooms(rooms_answer(), list(PLACES))
+
+
+def quietly(n=40):
+    """The paper with no line that strikes and no line that shows words or a number."""
+    return [dict(l, strike=False, shown="") for l in paper(n)]
+
+
+def test_d_a_long_shot_is_split_by_the_next_size_nearer_and_another_view_never_by_a_jump_of_place():
+    lines = quietly(); rows = [plain(0, lines=lines, camera={"view": "front", "on": "all", "size": "room"}), plain(14, lines=lines), plain(27, lines=lines)]
+    got = ST.fill(rows, lines, rooms())
+    assert max(flat(got, lines)) <= CW.LONGEST_S and sum(flat(got, lines)) / len(got) <= CW.MEAN_MOST
+    a, b = got[0], got[1]
+    assert (a["camera"]["size"], b["camera"]["size"]) == ("room", "whole") and a["camera"]["view"] != b["camera"]["view"] and b["place"] == a["place"] == "kitchen"
+    assert all(r["place"] == lines[r["line"]]["place"] for r in got) and ST.hard_faults(got, lines, CW.cast(lines, SPINE), rooms()) == []
+    two = ST.fill([plain(0, lines=lines, who=[dict(a_row(0)["who"][0], action="walk", to_spot="right")], beats=[{"at": 0.9, "who": 0, "face": "sly"}])], lines, rooms())[:2]
+    assert two[1]["who"][0]["spot"] == "right" and two[1]["who"][0]["action"] == "idle" and two[0]["beats"] == [], "the walk is over in the second part; a late beat goes with it"
+
+
+def test_d_an_insert_comes_where_twenty_seconds_pass_without_one_and_the_line_has_words_to_show():
+    lines = quietly(); lines[9]["shown"] = "ONE RULE"; lines[20]["say"] = "he owes 300 spoons to the whole street by friday night now"; rows = ST.fill([plain(i, lines=lines) for i in range(40)], lines, rooms())
+    got = ST.inserts(rows, lines)
+    ins = [r for r in got if r["kind"] == "insert"]
+    assert [(r["insert"]["what"], r["insert"]["text"]) for r in ins] == [("note", "ONE RULE"), ("number", "300 spoons")] and all(r["who"] == [] for r in ins)
+    assert ins[0]["line"] == 9 and ins[1]["line"] == 20 and got[0]["kind"] == "scene" and ST.hard_faults(got, lines, CW.cast(lines, SPINE), rooms()) == []
+    assert ST.inserts([plain(i, lines=quietly()) for i in range(40)], quietly()) == [plain(i, lines=quietly()) for i in range(40)], "no words to show: nothing is made up"
+
+
+def test_d_the_carrier_is_held_or_stands_in_every_shot_where_the_idea_strikes():
+    lines = paper(); struck = [i for i, l in enumerate(lines) if l["strike"]]
+    rows = [plain(i) for i in range(40)]; rows[struck[1]] = plain(struck[1], who=[], things=[{"what": "spoon", "at": "front"}], camera={"on": "spoon", "size": "thing"}, beats=[])
+    got = ST.carry(rows, lines, SPINE, rooms())
+    assert struck == [5, 22, 39] and got[5]["who"][0]["holds"] == "note" and got[39]["who"][0]["holds"] == "note"
+    assert [t["what"] for t in got[22]["things"]] == ["spoon", "note"] and got[22]["things"][1]["at"] in SR.SPOTS and got[4] == rows[4]
+    assert ST.hard_faults(got, lines, CW.cast(lines, SPINE), rooms()) == [] and ST.carry(rows, lines, {}, rooms()) == rows
+
+
+def test_d_too_many_camera_moves_the_least_needed_stand_still():
+    lines = quietly()
+    rows = [plain(i, lines=lines, camera={"size": "waist", "move": "push_in"}) for i in range(8)]
+    rows[5] = plain(5, lines=lines, who=[dict(a_row(5)["who"][0], action="walk", to_spot="right")], camera={"size": "whole", "move": "follow"})
+    got = ST.stills(rows, lines); moved = [i for i, r in enumerate(got) if r["camera"]["move"] != "still"]
+    assert len(moved) == 2 and 5 in moved and rows[0]["camera"]["move"] == "push_in", "the walk that is followed keeps its move"
+
+
+def test_d_the_soft_counts_are_mended_near_sizes_neighbours_eyes_and_a_face_at_the_end():
+    lines = quietly(); rows = [plain(i, lines=lines, camera={"view": "front", "size": "whole"}, beats=[]) for i in range(40)]; rows[3]["camera"]["size"] = rows[9]["camera"]["size"] = "eyes"
+    got = ST.close(rows, lines); c = [r["camera"] for r in got]
+    assert sum(x["size"] in ("eyes", "face", "waist", "thing") for x in c) >= len(c) / 2 and sum(x["size"] == "eyes" for x in c) == 1
+    assert all((a["view"], a["size"]) != (b["view"], b["size"]) for a, b in zip(c, c[1:]))
+    d = flat(got, lines); assert all(r["beats"] and r["beats"][-1]["face"] != r["who"][0]["face"] for r, s in zip(got, d) if s >= 1.5)
+
+
+def test_d_a_part_that_brings_only_some_of_its_lines_is_filled_by_code_room_by_room(tmp_path):
+    w = Planted(shots=lambda p: {"rows": Planted().shots(p)["rows"][:3]}); got = run(tmp_path, w)
+    assert hard(got) == [] and all(r["place"] == got["lines"][r["line"]]["place"] for r in got["rows"]) and max(CW.lengths(got["rows"], got["lines"])) <= CW.LONGEST_S
+    for k in (14, 27): assert any((r["line"], r["word"]) == (k, 0) for r in got["rows"]), "a new room starts its own shot"
+
+

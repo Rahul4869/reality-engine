@@ -287,6 +287,141 @@ def shots_step(lines, spine, rooms, purse, ask, book):
     return out
 
 
+# ------------------------------------------------------------------ after the writer: code's mends
+NEARER = {"room": "whole", "whole": "waist", "waist": "face", "face": "waist", "eyes": "face", "thing": "waist"}      # a split shot goes on one size nearer
+NEAR, FAR = ("eyes", "face", "waist", "thing"), ("whole", "room")
+NUMBER = re.compile(r"\b\d[\d.,:]*(?:\s*%| per cent)?(?:\s+[A-Za-z]+)?")      # a number of the words with the thing it counts
+
+
+def _view(v): views = SR.WORDS["view"]; return views[(views.index(v) + 1) % len(views)]
+
+
+def _cut(rows, j, clock, at, among=None):
+    """The word on which row j can be cut, nearest the second `at`: strictly inside it (of line `among` when given)."""
+    a = CW._start(rows[j], clock); b = a + CW.lengths(rows, clock["said"])[j]
+    can = [(i, k) for i, c in enumerate(clock["lines"]) if among in (None, i) for k in range(c["last"] - c["first"] + 1) if a + 0.3 < CW._start({"line": i, "word": k}, clock) < b - 0.3]
+    return min(can, key=lambda p: abs(CW._start({"line": p[0], "word": p[1]}, clock) - at), default=None)
+
+
+def _clock(lines): return dict(CW.estimate(lines), said=lines)
+
+
+def _parts(r, f):
+    """A row cut at the share f: (the first part with its beats, the people as they are at the cut, the beats that are left for after it)."""
+    beats = r["beats"]; first = dict(r, beats=[dict(b, at=round(b["at"] / f, 3)) for b in beats if b["at"] < f]); who = [dict(p) for p in r["who"]]
+    for b in sorted(beats, key=lambda b: b["at"]):
+        if b["at"] < f: who[b["who"]].update({k: b[k] for k in ("action", "face", "faces") if b[k]})
+    for p in who:
+        if p["action"] in SR.GOES: p.update(spot=p["to_spot"] or p["spot"], to_spot=None, action="idle")
+    return first, who, [dict(b, at=round((b["at"] - f) / (1 - f), 3)) for b in beats if b["at"] >= f]
+
+
+def fill(rows, lines, rooms):
+    """The table in time order with no shot over comicwrite.LONGEST_S and no mean over MEAN_MOST: a long one goes on a size nearer from another view, in the same room."""
+    rows = _order(rows, lines, rooms); clock = _clock(lines)
+    for _ in range(4 * max(1, len(clock["words"]))):
+        d = CW.lengths(rows, lines); mean = sum(d) / len(d)
+        for j in sorted(range(len(d)), key=lambda x: -d[x]):
+            if d[j] <= CW.LONGEST_S and mean <= CW.MEAN_MOST: return rows
+            a = CW._start(rows[j], clock); cut = _cut(rows, j, clock, a + d[j] / 2)
+            if cut is None: continue
+            r = rows[j]; f = (CW._start({"line": cut[0], "word": cut[1]}, clock) - a) / d[j]
+            if r["kind"] == "insert": rows.insert(j + 1, stand_in(cut[0], cut[1], lines, rooms, r)); break      # an insert is never split into two inserts
+            first, who, beats = _parts(r, f); c = dict(r["camera"], view=_view(r["camera"]["view"]), move="still")
+            c["size"] = NEARER[c["size"]] if who else ("room" if c["size"] == "thing" else "thing")
+            if c["on"] == "all" and c["size"] == "face" and who: c["on"] = who[0]["person"]
+            rows[j] = first; rows.insert(j + 1, dict(r, line=cut[0], word=cut[1], camera=c, who=who, beats=beats, sound="", things=[dict(t) for t in r["things"]])); break
+        else: break
+    return rows
+
+
+def _show(line):
+    """What a line has to show on an insert: its "shown", else a number it says; "" = nothing."""
+    m = NUMBER.search(line["say"]); t = line.get("shown") or (m.group(0) if m else "")
+    return "" if _unsafe(t) else t
+
+
+def _lines_of(rows, k, lines):
+    """The lines whose words run under row k."""
+    a = rows[k]["line"]; n = rows[k + 1] if k + 1 < len(rows) else None
+    return range(a, len(lines) if n is None else max(a, n["line"] - (0 if n["word"] else 1)) + 1)
+
+
+def inserts(rows, lines):
+    """Where INSERT_EVERY_S pass without an insert, the next shot whose line has words to show is followed (or, when too short, replaced) by one."""
+    out = list(rows); clock = _clock(lines); last = 0.0; k = 0
+    while k < len(out):
+        r = out[k]; a = CW._start(r, clock); d = CW.lengths(out, lines)[k]
+        if r["kind"] == "insert": last = a
+        elif a + d - last > SR.INSERT_EVERY_S:
+            i = next((i for i in _lines_of(out, k, lines) if _show(lines[i])), None)
+            if i is not None:
+                t = _show(lines[i]); cut = _cut(out, k, clock, a + d / 2, i) if d >= 2.4 else None
+                new = {"line": r["line"], "word": r["word"], "kind": "insert", "place": r["place"], "light": r["light"], "camera": dict(CAMERA, on="all", size="thing"), "who": [], "things": [],
+                       "insert": {"what": "number" if t[:1].isdigit() else "note", "text": t, "with": ""}, "beats": [], "wants": "", "sound": ""}
+                if cut:
+                    at = CW._start({"line": cut[0], "word": cut[1]}, clock); out[k] = _parts(r, (at - a) / d)[0]; out.insert(k + 1, dict(new, line=cut[0], word=cut[1])); last = at; k += 1
+                elif k and r["line"] == i: out[k] = new; last = a
+        k += 1
+    return out
+
+
+def carry(rows, lines, spine, rooms):
+    """The object that carries the idea (the spine's carrier) is held or stands in every shot where the idea strikes."""
+    name = CW.carrier_of((spine or {}).get("carrier")) if (spine or {}).get("carrier") else ""
+    if not name: return rows
+    out = list(rows)
+    for k, r in enumerate(out):
+        if r["kind"] == "insert" or not any(lines[i].get("strike") for i in _lines_of(out, k, lines)): continue
+        if name in [p["holds"] for p in r["who"]] + [t["what"] for t in r["things"]]: continue
+        free = [p for p in r["who"] if not p["holds"]]
+        p = next((p for p in free if p["person"] == r["camera"]["on"]), free[0] if free else None)
+        if p: out[k] = dict(r, who=[dict(q, holds=name) if q is p else q for q in r["who"]])
+        else: out[k] = dict(r, things=r["things"] + [{"what": name, "at": _free({p["spot"] for p in r["who"]} | {t["at"] for t in r["things"]}), "state": "", "text": ""}])
+    return out
+
+
+def stills(rows, lines):
+    """More than MOVES_MOST of the shots move the camera: the least needed stand still (a followed walk is needed most, then the longer shot)."""
+    d = CW.lengths(rows, lines); moved = [i for i, r in enumerate(rows) if r["camera"]["move"] != "still"]; over = len(moved) - int(SR.MOVES_MOST * len(rows))
+    need = lambda i: (rows[i]["camera"]["move"] == "follow" and any(p["action"] in SR.GOES for p in rows[i]["who"]), d[i])
+    drop = set(sorted(moved, key=need)[:max(0, over)])
+    return [dict(r, camera=dict(r["camera"], move="still")) if i in drop else r for i, r in enumerate(rows)]
+
+
+def _ends_changed(r):
+    """Does the shot's last beat change a face?"""
+    face = [p["face"] for p in r["who"]]; bs = sorted(r["beats"], key=lambda b: b["at"])
+    for b in bs[:-1]:
+        if b["face"]: face[b["who"]] = b["face"]
+    return bool(bs) and bool(bs[-1]["face"]) and bs[-1]["face"] != face[bs[-1]["who"]]
+
+
+def close(rows, lines):
+    """The soft counts code can mend: the eyes rarely, half of the shots near, no two neighbours of one view and size, a face that changes at the end of a shot."""
+    out = [dict(r, camera=dict(r["camera"])) for r in rows]; clock = _clock(lines); d = CW.lengths(out, lines); eyes = None
+    for r in out:
+        if r["kind"] != "insert" and r["camera"]["size"] == "eyes":
+            a = CW._start(r, clock)
+            if eyes is not None and a - eyes < SR.EYES_EVERY_S: r["camera"]["size"] = "face"
+            else: eyes = a
+    near = lambda: sum(r["kind"] == "insert" or r["camera"]["size"] in NEAR for r in out)
+    far = [r for r in out if r["kind"] != "insert" and r["camera"]["size"] in FAR and r["who"]]
+    for r in far[1::2] + far[0::2]:
+        if 2 * near() >= len(out): break
+        r["camera"]["size"] = "waist"
+    for a, r in zip(out, out[1:]):
+        if "insert" not in (a["kind"], r["kind"]) and (a["camera"]["view"], a["camera"]["size"]) == (r["camera"]["view"], r["camera"]["size"]): r["camera"]["view"] = _view(r["camera"]["view"])
+    for r, s in zip(out, d):
+        if r["kind"] == "insert" or not r["who"] or s < 1.5 or _ends_changed(r): continue
+        k = next((i for i, p in enumerate(r["who"]) if p["person"] == r["camera"]["on"]), 0); now = r["who"][k]["face"]; bs = sorted(r["beats"], key=lambda b: b["at"])
+        for b in bs:
+            if b["who"] == k and b["face"]: now = b["face"]
+        at = max(0.6, min(0.98, bs[-1]["at"] + 0.05)) if bs else 0.6
+        r["beats"] = bs + [{"at": round(at, 3), "who": k, "action": None, "face": next(f for f in CW.LIVEN_FACES if f != now), "faces": None}]
+    return out
+
+
 # ------------------------------------------------------------------ the film's writing for the stage
 def wanted(book):
     """Is this film written for the stage? One with its rooms written stays so, one with rows of drawings stays so, a new one goes by the cell COMIC_DRAWER."""
@@ -299,6 +434,7 @@ def run(spine, lines, chapters, book, purse, ask):
     """The rest of comicwrite.run for a film of the stage: the rooms, the rows, code's mends. Held when a fault the drawer cannot draw is left."""
     rooms = rooms_step(lines, purse, ask, book)
     rows = settle(_order(shots_step(lines, spine, rooms, purse, ask, book), lines, rooms))
+    rows = settle(close(stills(carry(inserts(fill(rows, lines, rooms), lines), lines, spine, rooms), lines), lines))
     left = hard_faults(rows, lines, CW.cast(lines, spine), rooms)
     if left: raise CW.Held("the shot table still breaks: " + "; ".join(left[:6]))
     return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine)}
