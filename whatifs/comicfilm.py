@@ -36,27 +36,40 @@ def _js(r):
 
 def ideas():
     """[(row, its json)] of the ideas that wait, the oldest first; one that a paper names already is taken."""
-    named = {d.get("idea") for _r, d in papers()}
+    named = {d.get("idea") for r, d in papers() if not str(r.get("short_id") or "").startswith("broken")}
     out = [(r, _js(r)) for r in ST.rows(IDEA)]
     return sorted([(r, d) for r, d in out if d.get("state") == "waiting" and r.get("id") not in named and str(d.get("title") or "").strip()], key=lambda x: str(x[0].get("ts") or ""))
 
 def papers(): return [(r, _js(r)) for r in ST.rows(PAPER)]
 def current():
-    """The paper of the film in the making (its id, idea, step, jobs), or None: one film at a time."""
-    return next((d for r, d in papers() if not str(r.get("short_id") or "").strip()), None)
+    """The paper of the film in the making (its id, idea, step, jobs), or None: one film at a time. A paper written ahead and not yet begun is none."""
+    return next((d for r, d in papers() if not str(r.get("short_id") or "").strip() and d.get("step") not in AHEAD_STEPS), None)
+
+AHEAD_STEPS = ("writing", "ready")      # a paper written ahead: being written, waiting for its film
 
 def _keep(p, now=None): SPL._row(PAPER, p["id"], now, json=SPL._js(p))
 def _close(p, how, now=None): p["closed"] = iso(now or now_utc()); SPL._row(PAPER, p["id"], now, short_id=str(how)[:200], json=SPL._js(p))
 
 def begin(now):
-    """The oldest waiting idea is taken: its paper is written first, then the idea says "taken". None = no idea waits."""
+    """The oldest paper written ahead is begun; else the oldest waiting idea is taken: its paper is written first, then the idea says "taken". None = neither waits."""
+    r = next((d for d in _ready()), None)
+    if r: r.update(step="voice", begun=iso(now)); _keep(r, now); return r
     w = ideas()
     if not w: return None
+    p = _paper(w, now); _keep(p, now); _take(w[0], now); return p
+
+def _take(idea, now): SPL._row(IDEA, idea[0]["id"], now, json=SPL._js(dict(idea[1], state="taken")))
+
+def _ready():
+    """The papers written ahead that wait for their film, the oldest first."""
+    return [d for r, d in sorted(papers(), key=lambda x: str(x[0].get("ts") or "")) if not str(r.get("short_id") or "").strip() and d.get("step") == "ready"]
+
+def _paper(w, now):
+    """A new paper of the oldest waiting idea (w = ideas())."""
     row, d = w[0]; nxt = w[1][1]["title"] if len(w) > 1 else ""; had = {r.get("id") for r, _d in papers()}; fid = f"{MARK}{now:%Y%m%d%H%M%S}"; n = 0
     while fid in had: n += 1; fid = f"{MARK}{now:%Y%m%d%H%M%S}{n}"      # two films begun in one second are two films
-    p = {"id": fid, "idea": row["id"], "title": d["title"], "next": nxt, "step": "script", "jobs": 0, "rounds": 0,
+    return {"id": fid, "idea": row["id"], "title": d["title"], "next": nxt, "step": "script", "jobs": 0, "rounds": 0,
          "plan": {k: d.get(k) for k in ("title", "wish", "engine", "palette", "opening", "ending") + (("pitch",) if d.get("pitch") else ())}}
-    _keep(p, now); SPL._row(IDEA, row["id"], now, json=SPL._js(dict(d, state="taken"))); return p
 
 
 # ------------------------------------------------------------------ the money
@@ -521,6 +534,57 @@ def describe(rec, nxt=""):
     return "\n".join(([f"The next film: https://www.youtube.com/watch?v={nxt}", ""] if nxt else []) + [f"{int(t // 60)}:{int(t % 60):02d} {n}" for t, n in rec["chapters"]])
 
 
+# ------------------------------------------------------------------ the writing, also ahead of its film
+def _write(p, wd, have, ep=None, ask=None):
+    """Step 1: the script, each step of it kept as it comes. ep = the id its calls are booked on (the film's own; a paper ahead on the free credit: a credit id)."""
+    from whatifs import comicwrite as CW
+    ep = ep or p["id"]; at = lambda n: os.path.join(wd, n)
+    f = p.get("flags") or {}; log(f"comic film {p['id']}: its plan before the script, at usual prices: " + ", ".join(f"{k} Rs {v:.0f}" for k, v in plan_inr(None, f.get("no8"), pictures_most(p)).items()), "INFO", p["id"]); wk = at("write"); os.makedirs(wk, exist_ok=True); kept = {n for n in os.listdir(wk) if n.endswith(".json")} if "write" in have else set()
+    def keep_book():
+        done = {n for n in os.listdir(wk) if n.endswith(".json")}      # comicwrite's Book writes each step's result once
+        if done - kept: SF._store(p, "write", wd, [os.path.join("write", n) for n in sorted(done)]); kept.update(done)
+    def spent(ep): keep_book(); _sent(p, f"write:{_book_n(wk)}"); return _had(ep)      # before each of its paid calls: what it wrote so far is kept, then the call goes out
+    try:
+        with _no8((p.get("flags") or {}).get("no8")): w = CW.run(dict(p["plan"], next=p.get("next") or ""), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, ""), work=wk)
+    except CW.Held as x: keep_book(); _back_in(p); raise Held(f"its script: {x}")
+    keep_book()
+    with open(at("script.json"), "w", encoding="utf-8", newline="\n") as h: json.dump(dict(w, plan=p["plan"]), h)
+    SF._store(p, "script", wd, ["script.json"]); _back_in(p)
+
+def write_ahead(now=None):
+    """ONE paper is written ahead and kept (step "ready") while fewer than COMIC_STOCK finished papers wait and an idea waits (cell COMIC_PAPERS_ON, also while COMIC_ON is FALSE): on the free Claude credit
+    (finance.wide_run, lane "story", as the stories ahead are); with COMIC_ON TRUE also from the month's money, if its door says yes. Never raises."""
+    from whatifs import comicwrite as CW, governor as G, manage as MG
+    from whatifs.org import finance as FIN
+    now = now or now_utc(); none = lambda why: {"written": 0, "why": why}
+    try:
+        for r, d in papers():      # a job ended in the writing: its idea waits again
+            if not str(r.get("short_id") or "").strip() and d.get("step") == "writing": _dropped(d, "broken: a job ended in its writing", now)
+        if not S("COMIC_PAPERS_ON", bool) or len(_ready()) >= S("COMIC_STOCK", int): return none("off, or the stock is full")
+        w = ideas()
+        if not w: return none("no idea waits")
+        p = _paper(w, now); p["step"] = "writing"; wd = os.path.join(WORK, p["id"]); os.makedirs(wd, exist_ok=True)
+        def job(ep=None, ask=None):
+            _keep(p, now); _take(w[0], now)
+            try: _write(p, wd, {}, ep, ask)
+            except Held as x: return str(x)      # a fault of this paper, not of the lane
+            return ""
+        credit = lambda role, prompt, **kw: CW._door("story_reader" if role == "gem_pro" else role, prompt, **kw)      # the credit pays Claude alone
+        status, why = FIN.wide_run("story", writing_inr(), lambda: job(FIN.wide_id("story", now, p["id"]), credit), now)
+        if status != "ran" and status != "failed" and S("COMIC_ON", bool) and not MG.paused() and G.extras_allowed(writing_inr(), kind="film", ref=p["id"])[0]: status, why = "ran", job()
+        if status != "ran":
+            if any(r.get("id") == p["id"] for r, _d in papers()): _dropped(p, f"broken: {scrub(why)[:120]}", now)
+            return none(f"{status}: {why}")
+        if why: _close(p, f"refused: {scrub(why)[:160]}", now); log(f"comic film {p['id']}: its paper is refused: {scrub(why)[:200]}", "WARN", p["id"]); return none(why)
+        p["step"] = "ready"; p.pop("out", None); _keep(p, now); log(f"comic film {p['id']}: its paper is written ahead", "INFO", p["id"]); return {"written": 1, "id": p["id"]}
+    except Exception as x: log(f"comic films: no paper was written ahead: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return none(scrub(x)[:200])
+
+def _dropped(p, how, now):
+    """A paper that broke, not by its own fault: closed, and its idea waits again."""
+    _close(p, how, now); row = next((r for r in ST.rows(IDEA) if r.get("id") == p.get("idea")), None)
+    if row: SPL._row(IDEA, row["id"], now, json=SPL._js(dict(_js(row), state="waiting")))
+
+
 # ------------------------------------------------------------------ one film, step by step
 def make(p, wd, now, have=None):
     """The film as far as this job carries it. Each step is kept before the next is paid. Returns the finished row; raises Waits (the next job goes on) or Held (there will be none)."""
@@ -536,15 +600,7 @@ def make(p, wd, now, have=None):
     elif out: raise Held(f"a paid call ({out}) went out with a job that was killed and was not kept: it is not paid twice")
     if "script" not in have:                                              # 1. the script
         p["step"] = "script"; SF._clock(MINUTES["script"]); _pays(p, "the script", 0.0, "")
-        f = p.get("flags") or {}; log(f"comic film {p['id']}: its plan before the script, at usual prices: " + ", ".join(f"{k} Rs {v:.0f}" for k, v in plan_inr(None, f.get("no8"), pictures_most(p)).items()), "INFO", p["id"]); wk = at("write"); os.makedirs(wk, exist_ok=True); kept = {n for n in os.listdir(wk) if n.endswith(".json")} if "write" in have else set()
-        def keep_book():
-            done = {n for n in os.listdir(wk) if n.endswith(".json")}      # comicwrite's Book writes each step's result once
-            if done - kept: SF._store(p, "write", wd, [os.path.join("write", n) for n in sorted(done)]); kept.update(done)
-        def spent(ep): keep_book(); _sent(p, f"write:{_book_n(wk)}"); return _had(ep)      # before each of its paid calls: what it wrote so far is kept, then the call goes out
-        try:
-            with _no8((p.get("flags") or {}).get("no8")): w = CW.run(dict(p["plan"], next=p.get("next") or ""), p["id"], spent=spent, keep=rest_inr(p, "script"), stop=stop(p, ""), work=wk)
-        except CW.Held as x: keep_book(); _back_in(p); raise Held(f"its script: {x}")
-        keep_book(); dump("script.json", dict(w, plan=p["plan"])); SF._store(p, "script", wd, ["script.json"]); _back_in(p)
+        _write(p, wd, have)
     script = load("script.json")
     if "voice" not in have:                                               # 2. the voices, 3. the clock
         p["step"] = "voice"; v = speak(p, script["lines"], wd, (script.get("paper") or {}).get("people") or ()); dump("voice.json", v)
@@ -739,25 +795,25 @@ def _due(now):
     if unsent(now): return "send"
     p = current(); after = parse_iso((p or {}).get("after"))
     if p: return "" if after and now < after else "film"
-    return "film" if ideas() and room(now) else ""
+    return "film" if (ideas() or _ready()) and room(now) else ""
 
 def _alive(r):
     """Does this paper count as a film begun: in the making, or made. One given up does not."""
-    return str(r.get("short_id") or "").strip().split(":")[0] in ("", "made")
+    return str(r.get("short_id") or "").strip().split(":")[0] in ("", "made") and _js(r).get("step") not in AHEAD_STEPS
 
 def begun(now):
     """How many comic films of this calendar month (UTC) count: their papers, alive or made."""
-    return sum(1 for r, _d in papers() if _alive(r) and (t := parse_iso(r.get("ts"))) and (t.year, t.month) == (now.year, now.month))
+    return sum(1 for r, d in papers() if _alive(r) and (t := parse_iso(d.get("begun") or r.get("ts"))) and (t.year, t.month) == (now.year, now.month))
 
 def week_most(now):
     """So many films may be begun in 7 days: COMIC_WEEK_THEN only when the last three finished films passed every look at once (no mend round, not drawn again) and none that did not finished in the last 7 days."""
-    done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")), _alive(r) and not d.get("rounds") and not d.get("again")) for r, d in papers() if str(r.get("short_id") or "").strip()), key=lambda x: x[0])
+    done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")), _alive(r) and not d.get("rounds") and not d.get("again")) for r, d in papers() if str(r.get("short_id") or "").split(":")[0] in ("made", "none")), key=lambda x: x[0])
     fast = len(done) >= 3 and all(ok for _t, ok in done[-3:]) and all(ok for t, ok in done if now - t < dt.timedelta(days=7))
     return S("COMIC_WEEK_THEN" if fast else "COMIC_WEEK_FIRST", int)
 
 def room(now):
     """May one more film be begun: inside the month's cell and the week's pace."""
-    week = sum(1 for r, _d in papers() if _alive(r) and (t := parse_iso(r.get("ts"))) and now - t < dt.timedelta(days=7))
+    week = sum(1 for r, d in papers() if _alive(r) and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7))
     return begun(now) < S("COMIC_FILMS_MONTH", int) and week < week_most(now)
 
 def run(now=None, hand=False):
