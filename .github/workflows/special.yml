@@ -112,7 +112,7 @@ jobs:
         timeout-minutes: 30
         uses: ./.github/actions/ffmpeg
         with:
-          extra: espeak-ng fonts-dejavu-core
+          extra: espeak-ng fonts-dejavu-core mesa-vulkan-drivers
       - uses: actions/cache@v5          # REVIEW1 B11: the house fonts are kept as the render job in pipeline.yml keeps them (one key: the same files)
         with:
           path: fonts
@@ -136,6 +136,9 @@ jobs:
         run: |
           pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
+      - name: What the drawing of a scene needs (three.js from its lock file; no script of a package runs)
+        if: env.SPECIAL_KIND == 'set'
+        run: cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
       - name: The free machines' client, in a folder of its own (a story's pictures and clips; not there = they are bought)
         if: env.SPECIAL_KIND == 'short'
         continue-on-error: true
