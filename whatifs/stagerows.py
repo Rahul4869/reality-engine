@@ -11,8 +11,10 @@
 # An insert (kind "insert") has no people: {"insert": {"what": "note", "text": "ONE RULE"} (a number may name its thing: "with": "clock"), "who": [], ...}: a flat, sharp picture by code.
 from __future__ import annotations
 
+import functools, json, os
+
 FPS = 25                        # frames a second of a film of the stage
-SPOTS = ("back_left", "back", "back_right", "left", "right", "front")      # the six places of a room where somebody can stand (whatifs/stage/place_kitchen.js)
+SPOTS = ("back_left", "back", "back_right", "left", "right", "front")      # the KITCHEN's six places where somebody can stand (whatifs/stage/place_kitchen.js); every set has its own: spots_of
 WORDS = {"kind": ("scene", "insert"),
          "light": ("day", "evening", "night", "rain"),
          "view": ("front", "left", "right"),
@@ -29,3 +31,14 @@ WHO_MOST = 3                    # people with a part in one shot; more are the c
 MOVES_MOST = 0.25               # the camera stands: at most one shot in four moves it
 INSERT_EVERY_S = 20.0           # a flat insert (a number, a note, a dial) at least so often
 EYES_EVERY_S = 120.0            # the eyes alone (chin and hair cut) at most so often: between them it is a face
+
+
+@functools.lru_cache(maxsize=1)
+def catalogue():
+    """{set: {"spots": {spot: what stands there or ""}, "things", "put", "walls", "lights", "kind"}} of the sets the stage can draw (whatifs/stage/places.json, made by tools/stage_places.mjs)."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "stage", "places.json"), encoding="utf-8") as f: return json.load(f)
+
+
+def spots_of(place):
+    """The spots of one set in its own order; () where the stage has no such set."""
+    return tuple((catalogue().get(str(place)) or {}).get("spots") or ())

@@ -350,3 +350,21 @@ def test_e_a_list_or_a_table_where_a_word_belongs_is_refused_not_a_crash(tmp_pat
         return {"rows": rows}
     got = run(tmp_path, Planted(shots=[odd, None, None]))
     assert hard(got) == []
+
+
+# ------------------------------------------------------------------ JOB 87 B: each set has its own spots
+def office_row(**kw):
+    r = dict(a_row(0), place="office", light="day", word=0, things=[], insert=None, sound="", camera={"view": "front", "on": "hero", "size": "waist", "move": "still"},
+             who=[{"person": "hero", "spot": "lift", "to_spot": None, "action": "talk", "target": None, "faces": "you", "face": "calm", "holds": None}]); r.update(kw); return r
+
+
+def test_b87_the_spots_of_a_set_come_from_the_catalogue():
+    assert SR.spots_of("kitchen") == SR.SPOTS and SR.spots_of("office") == ("lift", "clock", "window", "desks", "aisle", "front") and SR.spots_of("moon") == ()
+
+
+def test_b87_a_row_is_checked_by_the_spots_of_its_own_place_and_an_unknown_place_is_named():
+    lines = [CW.read_line({"say": "the hero waits by the lift", "who": "hero", "place": "office"})]; people = {"hero"}; R = [{"place": "office", "set": "office"}]
+    assert ST.row_faults(office_row(), lines, people, R) == []
+    got = ST.row_faults(office_row(who=[dict(office_row()["who"][0], spot="back_left")]), lines, people, R); assert any("spot 'back_left'" in f for f in got), got
+    lines = [CW.read_line({"say": "the hero waits", "who": "hero", "place": "moon"})]
+    got = ST.row_faults(office_row(place="moon"), lines, people, [{"place": "moon"}]); assert any("'moon'" in f and "no set" in f for f in got), got

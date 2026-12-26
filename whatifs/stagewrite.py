@@ -27,7 +27,7 @@ def room_of(rooms, place):
     return next((r["place"] for r in rooms if place == r["place"] or place in r.get("also", ())), place)
 
 
-def room_things(rooms, room): return {v for r in rooms if r["place"] == room for v in r["spots"].values() if v}
+def room_things(rooms, room): return {v for r in rooms if r["place"] == room for v in r.get("spots", {}).values() if v}
 
 
 def quiet(colour):
@@ -190,12 +190,15 @@ def row_faults(r, lines, people, rooms):
         if not isinstance(r["word"], int) or not 0 <= r["word"] < max(1, len(CW._say(lines[r["line"]]).split())): F.append(f"word {r['word']} is not a word of line {r['line']}")
         if r["place"] != room_of(rooms, lines[r["line"]]["place"]): F.append(f"place '{r['place']}' is not the line's room")
     known = {str(p).lower() for p in people}; persons = [p["person"] for p in who]
-    there = set(persons) | {t.get("what") for t in things} | {p["holds"] for p in who if p["holds"]} | room_things(rooms, r["place"]) | set(SR.SPOTS)
+    of = r.get("set") or r["place"]; spots = SR.spots_of(of)      # the spots of ITS place
+    if not spots: return F + [f"the place '{of}' has no set of the stage"]
+    stands = room_things(rooms, r["place"])
+    there = set(persons) | {t.get("what") for t in things} | {p["holds"] for p in who if p["holds"]} | stands | set(spots)
     if len(who) > SR.WHO_MOST: F.append(f"{len(who)} people in one shot, at most {SR.WHO_MOST}")
     for p in who:
         if str(p["person"] or "").lower() not in known: F.append(f"person '{p['person']}' is unknown")
-        word(p["action"], SR.ACTIONS, "action"); word(p["face"], SR.FACES, "face"); word(p["spot"], SR.SPOTS, "spot")
-        if p["to_spot"] is not None: word(p["to_spot"], SR.SPOTS, "to_spot")
+        word(p["action"], SR.ACTIONS, "action"); word(p["face"], SR.FACES, "face"); word(p["spot"], spots, "spot")
+        if p["to_spot"] is not None: word(p["to_spot"], spots, "to_spot")
         if p["action"] in SR.GOES and p["to_spot"] in (None, p["spot"]): F.append(f"{p['action']} without a to_spot")
         for k, ok in (("target", there), ("faces", there | {"you"})):
             if p[k] is not None and p[k] not in ok: F.append(f"{k} '{p[k]}' is not in the picture or the room")
@@ -203,7 +206,7 @@ def row_faults(r, lines, people, rooms):
         if len(set(v)) != len(v): F.append(f"two people on one spot ({k})"); break
     for t in things:
         if not str(t.get("what") or "").strip(): F.append("a thing says nothing")
-        word(t.get("at"), SR.SPOTS, "a thing's spot"); F += _unsafe(t.get("text"))
+        word(t.get("at"), spots, "a thing's spot"); F += _unsafe(t.get("text"))
     ins = r["insert"]
     if r["kind"] == "insert":
         if not isinstance(ins, dict): F.append("an insert row without its insert")
@@ -215,7 +218,7 @@ def row_faults(r, lines, people, rooms):
         if ins is not None: F.append("a scene shot carries no insert")
         on = c.get("on")
         if on == "all" and not who: F.append("the camera is on all and nobody is there")
-        elif on != "all" and on not in there - set(SR.SPOTS): F.append(f"camera on '{on}', which is not in the picture")
+        elif on != "all" and on not in (there - set(spots)) | stands: F.append(f"camera on '{on}', which is not in the picture")
     for b in beats:
         if not isinstance(b["at"], (int, float)) or not 0 <= b["at"] <= 1: F.append(f"a beat at {b['at']}")
         if not isinstance(b["who"], int) or not 0 <= b["who"] < len(who): F.append(f"a beat of person {b['who']}, who is not there"); continue
