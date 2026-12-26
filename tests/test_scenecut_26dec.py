@@ -246,6 +246,12 @@ def test_two_who_stand_far_apart_stand_closer_and_who_sits_is_not_moved():
     cam, boxes = upright("all", "waist", {n: dict(m, fixed=1) for n, m in far.items()}, lead="ann")      # who sits is not moved
     assert cam["on"] == "ann" and cam["size"] in ("waist", "face") and _free(boxes["ann"]), (cam, boxes)
 
+def test_an_upright_picture_never_opens_wider_than_the_room():
+    """26 Dec 2026, seen in a drawn sample: two far apart, one of them walking, were both kept, and the picture was half black above and below the kitchen."""
+    walk = {"tom": {"x": 0.2, "z": 1.0}, "ann": {"x": -2.3, "z": 2.4, "to": {"x": 0.2, "z": 2.9}}}      # the kitchen's own spots: back, left to front
+    cam, boxes = upright("all", "whole", walk, lead="ann"); assert cam["on"] == "ann" and cam["move"] == "follow" and _free(boxes["ann"]), (cam, boxes)
+    cam, boxes = upright("all", "waist", {"tom": {"x": -0.9, "z": 1.2}, "ann": {"x": 0.9, "z": 1.2}}); assert cam["on"] == "all" and all(_free(b) for b in boxes.values()), boxes      # two who only stand come closer
+
 def test_who_walks_is_followed_upright():
     cam, _boxes = upright("tom", "waist", {"tom": dict(TOM, to={"x": 1.8, "z": 2.4})})
     assert cam["move"] == "follow"

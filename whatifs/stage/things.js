@@ -2,17 +2,17 @@
 // True to size beside a hand of 0.10 m; a little larger than life where it must be read (the note, the booklet, the phone).
 // Some have more: open(k) (umbrella, suitcase lid), text (the note), picture(tex) (the phone's glass). Lit like the figures.
 import * as THREE from 'three';
-import { mat } from './ink.js'; import { drawTex } from './shapes.js'; import { Kit, group, dark } from './stock.js';
+import { mat } from './ink.js'; import { drawTex } from './shapes.js'; import { Kit, group, dark } from './stock.js'; import { folded } from './shot.js';
 const kit = (o = {}) => new Kit({ fig: 1, rim: 0, line: 0.8, nosolid: true, ...o });
 const out = (K, grip, more = {}) => { const root = group(); K.build(root); return { root, grip, ...more }; };
 const S = { s: 10, s2: 6 };
 export function pad(o = {}) { const K = kit(); K.box(0.15, 0.012, 0.21, '#efd56a', 0, 0.006, 0, { sh: '#c9ad48' }).box(0.15, 0.004, 0.025, '#b9893a', 0, 0.013, -0.093, { line: 0.5 }); for (let i = 0; i < 6; i++) K.box(0.12, 0.0015, 0.002, '#8aa0b8', 0, 0.0128, -0.05 + i * 0.024, { line: 0 }); return out(K, [0, 0.006, 0.07]); }
 export function pencil(o = {}) { const K = kit({ line: 0.6 }); K.cyl(0.0045, 0.0045, 0.16, '#d9a83c', 0, 0, 0, { s: 6 }).cyl(0.0045, 0.0005, 0.02, '#e8cfa6', 0, 0.09, 0, { s: 6 }).cyl(0.0048, 0.0048, 0.015, '#c9746a', 0, -0.087, 0, { s: 6 }); return out(K, [0, -0.02, 0]); }
-// one loose note: the text by options, letters drawn by code, large; o.lines up to three
-export function note(o = {}) { const { lines = ['NOTE'], w = 0.2, h = 0.15, col = '#f4e7a0' } = o, root = group();
-  const tex = drawTex(512, 384, (g, W, H) => { g.fillStyle = col; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(0,0,0,0.06)'; g.fillRect(0, H - 30, W, 30); g.fillStyle = '#1d1a22'; g.textAlign = 'center'; g.textBaseline = 'middle'; const n = lines.length, lh = H * 0.8 / n;
+// one loose note: the text by options (text, or lines up to three), letters drawn by code, large
+export function note(o = {}) { const { w = 0.2, h = 0.15, col = '#f4e7a0' } = o, lines = o.lines || folded(o.text), root = group();
+  const tex = drawTex(512, 384, (g, W, H) => { g.fillStyle = col; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(0,0,0,0.06)'; g.fillRect(0, H - 30, W, 30); g.fillStyle = '#1d1a22'; g.textAlign = 'center'; g.textBaseline = 'middle'; const n = lines.length, lh = H * 0.8 / n; if (!n) for (let i = 0; i < 4; i++) g.fillRect(W * 0.12, H * (0.2 + i * 0.17), W * (i === 3 ? 0.4 : 0.74 - 0.08 * (i % 2)), 14);      // nobody said what it says: strokes of a pen, never the word NOTE
     lines.forEach((s, i) => { g.font = `900 ${Math.round(lh * 0.82)}px "Arial Black", Impact, sans-serif`; const m = Math.max(g.measureText(s).width, 1); g.save(); g.translate(W / 2, H * 0.1 + lh * (i + 0.5)); g.rotate(i % 2 ? 0.015 : -0.02); g.scale(Math.min(W * 0.86 / m, 1.3), 1); g.fillText(s, 0, 0); g.restore(); }); });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 1, 4), mat('#ffffff', { map: tex, fig: 1, rim: 0, side: THREE.DoubleSide })); m.castShadow = true; root.add(m); return { root, grip: [-w / 2 + 0.02, -h / 2 + 0.02, 0], tex }; }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 1, 4), mat('#ffffff', { map: tex, fig: 1, rim: 0, side: THREE.DoubleSide })); m.castShadow = true; root.add(m); return { root, grip: [-w / 2 + 0.005, -h / 2 - 0.02, 0], tex }; }
 export function booklet(o = {}) { const K = kit(); K.box(0.105, 0.15, 0.012, '#6b2a2e', 0, 0, 0, { sh: '#4a1c22' }).box(0.098, 0.143, 0.008, '#efe6d2', 0.004, 0, 0.0005, { line: 0 }).box(0.06, 0.006, 0.0125, '#c4a35a', 0, 0.035, 0, { line: 0 }); return out(K, [-0.03, -0.04, 0]); }
 export function plate(o = {}) { const K = kit(); K.lathe([[0, 0.004], [0.08, 0], [0.09, 0.003], [0.13, 0.022], [0.128, 0.026], [0.09, 0.01], [0, 0.01]], o.col || '#f1ebdf', 0, 0, 0, { s: 18 }); return out(K, [0.12, 0.015, 0]); }
 // a slice of cake on its plate: the one kitchen.js draws, so the two are the same cake

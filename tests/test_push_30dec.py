@@ -1,5 +1,5 @@
 """26 Dec 2026: a slow eased push in on half to two thirds of the shots of a stage film, laid by code; none while words or a number are read, in a held picture or in the last picture; about 30 shots a minute."""
-import pytest
+import json, pytest
 from whatifs import comiccheck as CC, comicstage as CG, stagerows as SR
 from tests.test_comicstage import clock, row
 from tests.test_stageshot import js
@@ -42,3 +42,21 @@ def test_the_push_goes_in_only_eases_and_ends_on_the_named_frame():
 
 def test_the_check_counts_it():
     rows, c = many(); got = CC._pace(rows, c); assert 0.5 <= got["pushes"] <= 0.67 and got["shots_a_minute"] == 30.0
+
+
+# ------------------------------------------------------------------ 26 Dec 2026: a note in a hand said "NOTE" whatever the story wrote on it, sideways and seen from behind
+def _node(code):
+    import pathlib, subprocess
+    js = (pathlib.Path(__file__).resolve().parents[1] / "whatifs" / "stage" / "shot.js").as_uri()
+    r = subprocess.run(["node", "--input-type=module", "-e", f"import * as S from {json.dumps(js)}; console.log(JSON.stringify({code}))"], capture_output=True, text=True, timeout=60); assert r.returncode == 0, r.stderr[-600:]
+    return json.loads(r.stdout)
+
+
+def test_the_words_of_a_note_stand_on_it_in_up_to_three_lines():
+    assert _node("[S.folded('ONE RULE'), S.folded('Nobody may lie after nine tonight'), S.folded('RUN'), S.folded('')]") == [["ONE", "RULE"], ["Nobody may", "lie after", "nine tonight"], ["RUN"], []]
+    stage = open("whatifs/stage/things.js", encoding="utf-8").read(); assert "'NOTE'" not in stage and "folded(o.text)" in stage
+
+
+def test_a_note_in_a_hand_faces_the_viewer_and_is_never_read_from_behind():
+    a = _node("[S.cardTurn({x: 0, z: 1}, {x: 0, z: 5}, 0), S.cardTurn({x: 0, z: 1}, {x: 4, z: 5}, 0.3), S.cardTurn({x: 0, z: 1}, {x: 0, z: 5}, Math.PI)]")
+    assert a[0] == 0 and abs(a[1] - 0.785) < 0.01 and a[2] is None      # his back to us: it lies as the hand holds it

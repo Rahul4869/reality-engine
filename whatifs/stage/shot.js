@@ -3,13 +3,16 @@ import { fromText } from './mouth.js';
 export const clamp = (x, a = 0, b = 1) => Math.min(Math.max(x, a), b), turnTo = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = k => { k = clamp(k); return k * k * (3 - 2 * k); };
 // what a size shows: [height of the picture in metres, the height it looks at, lens]
 export const SIZES = { eyes: [0.34, 1.51, 20], face: [0.92, 1.457, 24], waist: [1.34, 1.27, 30], whole: [2.14, 0.93, 34], thing: [0.55, null, 26] };
-// THE UPRIGHT PICTURE (9:16, a scene of a film drawn again as a Short): the same words, framed for a tall frame. UPRIGHT = the picture's height in metres; a head's top stands HEADROOM under the upper edge; the right UI_RIGHT stays free.
-export const UPRIGHT = { face: 1.35, waist: 1.55, whole: 2.4, thing: 1.3 }, HEADROOM = 0.15, UI_RIGHT = 120 / 1080, NEAR = 1.0;      // NEAR: so far apart, in metres, stand two who did not fit where the wide film has them
+// THE UPRIGHT PICTURE (9:16, a scene of a film drawn again as a Short): the same words, framed for a tall frame. UPRIGHT = the picture's height in metres (most: no picture of two is higher, above and below it the room ends); a head's top stands HEADROOM under the upper edge; the right UI_RIGHT stays free.
+export const UPRIGHT = { face: 1.35, waist: 1.55, whole: 2.4, thing: 1.3, most: 3.4 }, HEADROOM = 0.15, UI_RIGHT = 120 / 1080, NEAR = 1.0;      // NEAR: so far apart, in metres, stand two who did not fit where the wide film has them
 const HEAD = { chin: 1.33, top: 1.88, half: 0.21, eye: 1.493 }, EDGE = 0.04, STEP = Math.PI / 12, CUT = Math.PI / 6;      // a standing head in metres; the air at the picture's edges; the camera goes round by 15 degrees; the known 30 degrees between two pictures of one person
 // the picture that stands at frame n: inside a held stretch of the shot (a big moment) that of its beginning
 export const held = (s, n) => { const h = (s.held || []).find(([a, b]) => n >= a && n < b); return h ? h[0] : n; };
 // the pictures of held stretches, each drawn once: get(n) = the picture that already stands for frame n, or null; the drawing engine never lays the ink's edges twice alike, so a held picture drawn anew would tremble
 export const once = shots => { const kept = {}, key = n => { const s = shots.find(x => n >= x.from && n < x.to), h = s && (s.held || []).find(([a, b]) => n >= a && n < b); return h ? h[0] : null; }; return { get: n => kept[key(n)] ?? null, set: (n, pic) => { const k = key(n); if (k !== null) kept[k] = pic; } }; };
+// A CARD IN THE HAND (a note): its words in up to three lines, and how far round it stands. It faces the viewer, upright, so no word is ever seen from behind; null = he has his back to us, then it lies as the hand holds it
+export const folded = text => { const w = String(text || '').trim().split(/\s+/).filter(Boolean); if (!w.length) return []; const most = Math.max(...w.map(x => x.length), Math.ceil(w.join(' ').length / Math.min(3, w.length))), out = []; for (const x of w) { const l = out.length - 1; if (l >= 0 && (out[l].length + 1 + x.length <= most || out.length === 3)) out[l] += ' ' + x; else out.push(x); } return out; };
+export const cardTurn = (hand, eye, yaw) => { const a = Math.atan2(eye.x - hand.x, eye.z - hand.z); return Math.cos(a - yaw) > -0.2 ? a : null; };
 // the slow push in: the picture is so many times wider than its frame at frame n (push = [from, to, how much in all]); it eases in and out and ends on the frame the row names
 export const pushed = (s, n) => s.push ? 1 + s.push[2] * (1 - ease((n - s.push[0]) / Math.max(s.push[1] - s.push[0], 1))) : 1;
 export const wider = (c, f) => f === 1 ? c : { ...c, fov: 2 * Math.atan(Math.tan(c.fov * Math.PI / 360) * f) * 180 / Math.PI };
@@ -31,7 +34,7 @@ export function camera(cam, views, people, things, asp, k = 0, now = null, pick 
   const H = (pts.length > 1 ? Math.max(h, portrait ? (2 * half + 0.62) / asp * 1.15 : (2 * half + 0.7) / asp * 1.12) : h) * zoom; if (portrait && who.length) c[1] = HEAD.top + Math.max(...who.map(n => tall0(people[n]) + (people[n].hair || 0))) + (HEADROOM - 0.5) * H; const d = H / 2 / Math.tan(fov * Math.PI / 360) + deep; let m = d;
   for (const [i, s] of [[0, Math.sin(a)], [2, Math.cos(a)]]) { const lim = s > 0 ? box[i ? 3 : 1] : box[i ? 2 : 0]; if (Math.abs(s) > 1e-6) m = Math.min(m, Math.max((lim - c[i]) / s, 0.4)); }      // the room ends here: nearer, with a wider lens, the picture stays the same
   const at = [c[0] + m * Math.sin(a), 0, c[2] + m * Math.cos(a)], high = thing ? y + 0.12 * flat(c, at) : portrait ? c[1] + 0.08 : cam.size === 'whole' ? 1.3 : cam.size === 'waist' ? 1.42 + lift : y + 0.02;
-  const out = { p: [at[0], high, at[2]], look: c, fov: clamp(m < d ? 2 * Math.atan(H / 2 / Math.max(m - deep, 0.3)) * 180 / Math.PI : fov, 8, 75) };
+  const out = { tall: H, p: [at[0], high, at[2]], look: c, fov: clamp(m < d ? 2 * Math.atan(H / 2 / Math.max(m - deep, 0.3)) * 180 / Math.PI : fov, 8, 75) };
   if (who.length > 1) {      // no head is cut: the lens opens until the top of each is inside; where it can open no further the picture looks higher
     const f = [0, 1, 2].map(i => out.look[i] - out.p[i]), L = Math.hypot(f[0], f[2]), top = Math.max(...pts.map((p, i) => Math.atan2(HEAD.top + (p[3] || 0) - high, Math.max(((p[0] - at[0]) * f[0] + (p[2] - at[2]) * f[2]) / L - 0.1, 0.2)))), up = Math.atan2(f[1], L);
     const need = top - up, open = Math.min(37.5, Math.max(out.fov / 2, need * 180 / Math.PI * 1.1)); out.fov = 2 * open; const over = need - open * Math.PI / 180 * 0.9; if (over > 0) out.look = [c[0], high + L * Math.tan(up + over), c[2]];
@@ -81,7 +84,7 @@ export function choose(cam, views, people, things, asp, before = {}, say = [], b
 }
 // UPRIGHT: the best place for this shot's camera; a shot that cannot be made upright becomes a closer one of the same person (the row's words are changed), never black bars and never a cut head
 export function upright(s, views, asp, before = {}, blocks = null) {
-  const c = s.cam, ask = () => choose(c, views, s.people, s.things, asp, before, s.say || [], blocks); if (c.size === 'eyes') c.size = 'face';
+  const c = s.cam, ask = () => { const g = choose(c, views, s.people, s.things, asp, before, s.say || [], blocks); return seat(c, s.people, s.things).who.length > 1 && camera(c, views, s.people, s.things, asp, 0, null, g.pick).tall > UPRIGHT.most ? { ...g, bad: Math.max(g.bad, 1) } : g; }; if (c.size === 'eyes') c.size = 'face';
   let { who } = seat(c, s.people, s.things); if (who.length === 1 && s.people[who[0]].to) c.move = 'follow';      // who walks is followed: the picture is not opened to hold the whole way
   let got = ask();
   if (got.bad >= 1 && who.length === 2 && who.every(n => !s.people[n].to && !s.people[n].fixed)) {      // two stand closer, drawn so in the upright picture alone (row.up); nobody who walks or sits is moved
