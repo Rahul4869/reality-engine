@@ -23,6 +23,10 @@ export function camera(cam, views, people, things, asp, k = 0, now = null, pick 
     const f = [0, 1, 2].map(i => out.look[i] - out.p[i]), L = Math.hypot(f[0], f[2]), top = Math.max(...pts.map(p => Math.atan2(HEAD.top - high, Math.max(((p[0] - at[0]) * f[0] + (p[2] - at[2]) * f[2]) / L - 0.1, 0.2)))), up = Math.atan2(f[1], L);
     const need = top - up, open = Math.min(37.5, Math.max(out.fov / 2, need * 180 / Math.PI * 1.1)); out.fov = 2 * open; const over = need - open * Math.PI / 180 * 0.9; if (over > 0) out.look = [c[0], high + L * Math.tan(up + over), c[2]];
   }
+  if (who.length === 1 && (cam.size === 'waist' || cam.size === 'whole') && cam.move === 'still' && !people[who[0]].to) {      // somebody stands beside him: the two of them fill the picture, he himself stays between 0.3 and 0.7 of its width
+    const own = headBox(out, people[who[0]], asp), B = Object.entries(people).filter(([n, m]) => n !== who[0] && !m.to).map(([, m]) => headBox(out, m, asp)).filter(b => b && b[1] > 0 && b[0] < 1);
+    if (own && B.length) { const me = (own[0] + own[1]) / 2, off = clamp((Math.min(own[0], ...B.map(b => b[0])) + Math.max(own[1], ...B.map(b => b[1]))) / 2 - 0.5, me - 0.7, me - 0.3), t = Math.atan(2 * off * asp * Math.tan(out.fov * Math.PI / 360)), x = out.look[0] - out.p[0], z = out.look[2] - out.p[2]; out.look = [out.p[0] + x * Math.cos(t) - z * Math.sin(t), out.look[1], out.p[2] + z * Math.cos(t) + x * Math.sin(t)]; }
+  }
   if (cam.move === 'follow' && now && who.length === 1) { const dx = now.x - c[0], dz = now.z - c[2]; out.look = [c[0] + dx, y, c[2] + dz]; out.p = [clamp(out.p[0] + dx, box[0], box[1]), high, clamp(out.p[2] + dz, box[2], box[3])]; }
   return out;
 }
@@ -60,6 +64,8 @@ export function picks(list, views, asp) {
   let before = {}; return list.map(s => { if (!s) { before = { sides: before.sides }; return null; } const { pick } = choose(s.cam, views, s.people, s.things, asp, before, s.say || []), c = camera(s.cam, views, s.people, s.things, asp, 0, null, pick), one = s.cam.on !== 'all' && SIZES[s.cam.size] && s.people[s.cam.on], still = s.cam.move === 'still';
     before = { m: one && !(one.to) ? one : null, end: still ? c : camera(s.cam, views, s.people, s.things, asp, 1, null, pick), sides: { ...before.sides, ...sides(c, s.people) } }; return pick; });
 }
+// The key light of a shot: the room's own, brought round to the face one looks at (want = where that face looks) until it falls on it from at most 35 degrees beside; never from behind the back wall. Its height stays.
+export function keyTo(key, want) { const a = Math.atan2(key[0], key[2]), off = turnTo(a - want), n = clamp(want + clamp(off, -0.61, 0.61), -1.3, 1.3), r = Math.hypot(key[0], key[2]); return Math.abs(turnTo(n - a)) < 1e-9 ? [...key] : [r * Math.sin(n), key[1], r * Math.cos(n)]; }
 // How far a body may stand away from the camera before its face is lost; the wider the picture, the more
 const AWAY = { eyes: 0.6, face: 0.7, waist: 1.15, whole: 2.0 }, SEEN = { eyes: 0.5, face: 0.9, waist: 1.25, whole: 2.4 }, SPEAKS = 0.65;      // the body; the face itself; whoever speaks is seen three quarters from the front
 // s = {x, z, yaw} where he stands; faces = "you", null or a name whose place is target; returns {body, head, eyes}: turns in radians (head and eyes on top of the body's)

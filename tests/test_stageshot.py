@@ -181,3 +181,21 @@ def test_who_walks_is_seen_from_before_him():
 
 def test_a_number_with_a_word_before_it_stays_whole():
     assert ins("['No. 7', '$ 900', '11 minutes', '87%'].map(S.parts)") == [["No. 7", ""], ["$ 900", ""], ["11", "minutes"], ["87%", ""]]
+
+def test_two_people_fill_the_picture_and_leave_no_empty_third():
+    """The camera is on Nina and the hero stands beside her: the pair stands in the middle, not at one edge; she herself stays in the middle third or near it."""
+    for size in ("waist", "whole"):
+        people = {"nina": {"x": 0.2, "z": 2.9, "look": -2.98}, "hero": {"x": -0.1, "z": 1.0, "look": 0.15}}
+        c = js("S.camera(D.cam, D.views, D.people, {}, 16/9, 0, null, S.picks([{cam: D.cam, people: D.people, things: {}, say: ['nina']}], D.views, 16/9)[0])", cam={"view": "right", "on": "nina", "size": size, "move": "still"}, views=VIEWS, people=people)
+        a, b = (js("S.headBox(D.c, D.m, 16/9)", c=c, m=m) for m in people.values())
+        if b is None or b[1] <= 0 or b[0] >= 1: continue
+        mid = (min(a[0], b[0]) + max(a[1], b[1])) / 2; own = (a[0] + a[1]) / 2; assert 0.28 < own < 0.72 and (abs(mid - 0.5) < 0.06 or own < 0.32 or own > 0.68), (size, a, b)
+        assert min(a[0], b[0]) > 0.04 and max(a[1], b[1]) < 0.96
+
+def test_the_light_falls_on_the_face_that_is_looked_at():
+    """The key light comes from the side the face looks to, at most 35 degrees off, never from behind the back wall, and as high as the room's own."""
+    az = lambda k: math.atan2(k[0], k[2]); turn = lambda a: math.atan2(math.sin(a), math.cos(a)); own = [0.7, 0.55, 0.5]
+    for want in (-1.2, -0.6, 0.0, 0.5, 0.95, 1.25):
+        k = js("S.keyTo(D.k, D.w)", k=own, w=want); assert abs(turn(az(k) - want)) < 0.62 and k[1] == own[1] and abs(math.hypot(k[0], k[2]) - math.hypot(own[0], own[2])) < 1e-6
+    assert js("S.keyTo(D.k, 0.9)", k=own) == own      # where the light is right it stays as the room has it
+    for want in (3.0, -2.6): assert abs(az(js("S.keyTo(D.k, D.w)", k=own, w=want))) <= 1.31
