@@ -1,0 +1,25 @@
+Job 84, a Task of its own; Job 85 (DUET/JOB_85.md) follows in the same Task. Branch duet/job84-stagepaper (it exists: the head of job 81/82 plus whatifs/stagerows.py). Rules: DUET/QUEUE_RULES.md, except its last step: open NO pull request. MODEL Opus. STOP for both jobs together: USD 40 by the Task's own counter, or 27 Dec 12:00 UTC. Ask nobody anything. Offline, stand-ins only (WI_FAKE=1). Commit and push after each letter.
+
+WHY: our long films are now drawn by our own stage: jointed figures in real 3D rooms, any camera angle. Until now the shot table speaks of drawings laid on a flat picture (at, scale, crop, pose). For the stage the writer says WHO is at WHICH SPOT of the room, what he does to whom, and how the camera looks. whatifs/stagerows.py holds that form and its words; it is fixed (the drawer is built on it at the same time): do not change a name in it. Read first: stagerows.py, comicwrite.py from "part 4" on, comicshots.check, data/story/LONG_LAW.md.
+
+A. THE CELL. COMIC_DRAWER at the END of core.DEFAULTS, "cutout" as shipped, "stage" the other word. With "cutout" everything is byte for byte as today (a test holds the orders and the rows). There is NO conversion between the two forms: a film is written for the drawer it will have, and its paper keeps the word ("drawer").
+
+B. THE ROOMS, one cheap step before the shots, in a new file whatifs/stagewrite.py (comicwrite.run calls it when the cell says "stage"; keep comicwrite's own change to a few lines). For each place of the words (at most 12): {"place", "kind": room|street|vehicle|field, "wall": one quiet colour, "spots": {each of SPOTS: one thing or ""}}. Two places that are two ends of one room are named as one room. Code checks: every place there once, only the six spots, one thing a spot, every thing the lines name as standing there has a spot.
+
+C. THE SHOTS, the rows of stagerows.KEYS in three parts as today, the refused rows once more, then a stand-in by code. The order to the writer, in plain words, says:
+ 1. 3 to 4.5 seconds a shot is long, 2.9 the mean; a row starts on a word of a line, as today.
+ 2. The camera STANDS while a face, a joke or a number is read. It moves only when the move tells something (follow somebody, uncover something): at most one shot in four.
+ 3. At least half of the shots are near (eyes, face, waist, thing). Never two shots beside each other with the same view and size.
+ 4. An insert at least every 20 seconds: the rule on its note, a number, a clock, a phone. Each claim gets a proof one can see.
+ 5. The first two seconds show the what-if itself and say it. No silent walk as an opening.
+ 6. One clear deed a shot, simple and exact. What none of ACTIONS does is told by a hand, a face or an insert.
+ 7. A shot ends on a face that has understood something: the last beat of a scene shot changes a face, unless the shot is under 1.5 seconds.
+ 8. "seen" of a line is what the shot shows; "shown" is the insert's or the thing's text.
+ 9. Who is where stays true from shot to shot: a person changes his spot only by to_spot; a thing that was taken is held or laid down.
+D. CODE AFTER THE WRITER (as fill, liven, keep_idea and put_shown do for the old form, written anew for this one, no more than needed): fill splits a shot that is too long by the next size nearer and another view, never by a jump of place; an insert is added where 20 seconds pass without one and the line has words to show; the carrier of the idea is held or stands in every shot where the idea strikes; too many camera moves: the least needed become still.
+E. FAULTS, stagewrite.faults(rows, lines, people, rooms): every wrong word, two people on one spot, a GOES action without to_spot, a person who jumps from one spot to another between two shots of one scene without having gone there, a target that is not in the picture or the room, more than WHO_MOST people, points 2, 3, 4 and 7 counted over the film. Each fault: "row 4: why". Hard: wrong words, spots, targets. Soft (mended by code, else noted): the counts.
+F. THE PRICE. A film of 600 seconds and 200 lines, printed step by step with the rooms step in it: under the stop of 450 as today; the shots step must not cost more than today's by over 15 per cent.
+
+TESTS, tests/test_stagewrite.py: each letter red first; one made-up paper (never a real story of ours) of 40 lines in 3 places goes through rooms, shots, refused rows, stand-ins and code and comes out without a hard fault; the same with an answer cut in the middle; then the old suite of comicwrite unchanged and green.
+FILES: whatifs/stagewrite.py, whatifs/comicwrite.py (the call alone), whatifs/core.py (the one cell), tests/test_stagewrite.py, DUET/REPORT_JOB_84.md; docs/CURRENT by tools/gen_docs.py. NOT whatifs/comicfilm.py, comicshots.py, comicfig.py, stagerows.py, comicstage.py, whatifs/stage/, filmjudge.py, setfilm.py, proving/, shim/. ASCII and LF only; no key, no name, no story of ours.
+THE REPORT, at most 40 lines: each letter with its test red and green; the two orders (rooms, shots) printed whole; the price table; what is not checked. Then go on with DUET/JOB_85.md.
