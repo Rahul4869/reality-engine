@@ -68,7 +68,7 @@ TABS = {
                   "reel3_yt", "reel4_yt", "ig3", "ig4", "fb3", "fb4", "pkg_check", "teacup_json", "kids_check", "render_min", "atmos_json", "shots_json", "drop_posted",
                   "uploaded_at", "public_at", "hd_gate", "voice"],     # v12 B-OWNER (PART 9, step 10): when the long video went up, the time YouTube publishes it now (the HD gate is its one writer; empty = the slot), the gate's line     # v9: teacup placements (t, x, y, scale)     # v8.5 (new columns go at the END so older Sheets keep their order)
  "Cost_Log":     ["ts", "episode_id", "item", "provider", "units", "inr",
-                  "model", "in_tok", "cache_read_tok", "cache_write_tok", "out_tok", "basis", "measured_inr", "est_inr", "role", "ms", "cid", "job"],      # the open rows, row 10c (23 Dec 2026): + job (the workflow and the command that paid; old rows stay empty) | v11: + ms (call latency); JOB 19 (6): + cid (the row's own id: a write whose answer was lost is never written twice)      # v8.11 (appended): measured token detail per AI call
+                  "model", "in_tok", "cache_read_tok", "cache_write_tok", "out_tok", "basis", "measured_inr", "est_inr", "role", "ms", "cid", "job", "usd"],      # Job 67 part 7 (25 Dec 2026): + usd (the row's own dollars: a new day's rate changes no balance; old rows stay empty there)      # the open rows, row 10c (23 Dec 2026): + job (the workflow and the command that paid; old rows stay empty) | v11: + ms (call latency); JOB 19 (6): + cid (the row's own id: a write whose answer was lost is never written twice)      # v8.11 (appended): measured token detail per AI call
                                                                                                        # (basis = measured); one 'summary' row per video: measured vs estimated AI ₹ (inr = 0)
  "Run_Log":      ["ts", "job", "episode_id", "level", "message"],
  "Revenue_Log":  ["month", "source", "inr_received", "note"],
@@ -250,6 +250,8 @@ TABS = {
  "Replays":         ["ts", "card", "case", "a", "b", "a_value", "b_value", "pick", "agree"],
  # tools PART V3 (whatifs/eleven.py): a Short's music beds and moment sounds bought from ElevenLabs on fal, kept on Drive and re-used (kind music / rise / hit, mood = the Short format, bucket = the length bought)
  "Sound_Library":   ["ts", "kind", "mood", "bucket", "file", "seconds", "usd", "model", "prompt"],
+ # 26 Dec 2026 (whatifs/facts.py): one row a day a pair - the plan, the fact, what was done
+ "Plan_Facts":      ["day", "pair", "plan", "fact", "done"],
 }
 
 class LocalStore:
@@ -275,10 +277,11 @@ class LocalStore:
         self.d[tab] = []; self.append(tab, rows)
     def plain_text(self, tab, col): return True      # local store keeps everything as text already
     def update(self, tab, key_col, key, changes):
-        for r in self.d.get(tab, []):
-            if str(r.get(key_col)) == str(key):
-                r.update({k: _cell(v) for k, v in changes.items() if k in TABS[tab]}); self.save(); return True
-        return False
+        """EVERY row of the key, as the Sheet does (26 Dec 2026: with the first row alone, no practice life could see four rows of one film written over by one)."""
+        hit = [r for r in self.d.get(tab, []) if str(r.get(key_col)) == str(key)]
+        for r in hit: r.update({k: _cell(v) for k, v in changes.items() if k in TABS[tab]})
+        if hit: self.save()
+        return bool(hit)
     def update_many(self, tab, key_col, changes):
         """Several rows in one write: {key: {column: value}} (the first row of each key). Returns how many rows were changed."""
         left, n = {str(k): v for k, v in changes.items()}, 0
@@ -578,6 +581,7 @@ DEFAULTS = {
  "META_GRAPH_VERSION": ("v24.0", "Facebook/Instagram Graph API version; raise it when Meta retires this one"),
  # automation
  "AUTO_MERGE_REPAIRS": ("FALSE", "AF-L7b: FALSE = every repair waits for your one tap (Merge) - the safe default; TRUE = a repair of the Repair Bot goes live by itself once all tests are green, when it adds no new network/key/shell code, changes no older test AND touches none of the protected money / quality / publishing files, workflows or tools (those always wait for you); one try a fault a day, one line tells you after, with Take it back. Never a change you ordered or a new feature. Only you set it"),
+ "REPAIR_READ_ON": ("TRUE", "K1 (30 Dec 2026): TRUE = before a repair goes live by itself (AUTO_MERGE_REPAIRS) one model of another maker than the one that wrote it reads it: harm keeps it out (the second time his Merge card says what was found), no answer in 24 hours is his Merge card - never a yes; a reading costs at most its line of the cost model (two asks of all it is given: about Rs 56 at the prices it ships with), paid from the repairs' money. FALSE = no second reader, as before"),
  "REPAIRS_LIVE": ("{}", "auto - the repairs that wait for their checks to go live by themselves, when each fault had its try, and the repairs you took back (builds.repairs_in; only while AUTO_MERGE_REPAIRS is TRUE)"),
  "REPAIR_TAKE_BACK": ("FALSE", "The open rows, row 16 (23 Dec 2026): TRUE = a merged repair of the Repair Bot that turns the tests of main red (they were green before it) is taken back by a pull request of the same bot, merged once its own checks are green, and one line tells you; never a change of yours, never over a later change of the same file. FALSE = nobody takes it back by itself. Rs 0"),
  "REPAIR_TAKEN_BACK": ("", "auto - the last repair taken back: repair | pull request | waits, his (your tap) or done (whatifs/takeback.py)"),
@@ -773,6 +777,7 @@ DEFAULTS = {
  "BATCH_MAX_WAIT_MIN": ("40", "longest wait for a batch before the normal call is used"),
  "BATCH_JOB_WAIT_MIN": ("20", "the desk, 23 Dec 2026: the most minutes the daily job waits in all for half-price answers (Message Batches). After that a small call is asked at the normal price, and the Review Board, the Council and the month's topic bank start in the next day's job: on the day of a Resume ten waits took 28 of its 60 minutes and it was cut. 0 = no limit"),
  "PRICE_BATCH_DISCOUNT": ("0.5", "batch price as a share of the normal price (Nov 2026 docs; verify)"),
+ "FLEX_LOOKS_ON": ("FALSE", "FALSE until the first half-price answer was seen on a real bill (the desk, 26 Dec 2026). TRUE = Gemini looks and judgements (never a judge's exam: calibrate, smallproof, stillsproof) ask serviceTier flex at half price when the film's slot is more than 2 hours away or unset; after 20 minutes or a refusal the same call goes out once normally"),
  "TTS_CACHE_ON": ("TRUE", "TRUE = every voiced request is cached by text + voice + style inside the job, so a retry or a reel never pays for the same audio twice"),
  # tools PART V with AMENDMENT 1 (his items 624, 629, 632; whatifs/eleven.py): ElevenLabs bought THROUGH FAL with the pipeline's FAL_KEY - no account, key or plan of its own
  "VOICE_ENGINE_PICK": ("eleven", "tools V1: which voice speaks the videos: eleven = ElevenLabs Eleven v4 on fal (the desk's pick; his tap on the voice card changes it); google = Google's voice exactly as before [google; also what an absent FAL_KEY means]"),
@@ -1123,7 +1128,7 @@ DEFAULTS = {
  "JOB3_SHORTS_DONE": ("", "auto - when Setup's one-time JOB 3 switch ran (from then on the Shorts are made in the formats of scenes: SHORT_SHARE_S1/S2/S3 to 0, SHORT_SHARE_A and SHORT_SHARE_B to 50; the shares it found are kept here)"),
  "MIX_C_DONE": ("", "auto - THIRD PR T4 (manage.mix_c_move): when the one-time move wrote the decided mix A 42 / B 25 / C 33 on a Sheet whose JOB 3 move ran before format C (and what it found), or that it kept shares moved since by him or the learner - never runs twice"),
  "LIVE_AUDIT_M8_DONE": ("", "auto - when the one-time LIVE_AUDIT M8 move ran (four YouTube Help pages joined the weekly page watch)"),
- "BREAKOUT_FUND_ON": ("FALSE", "TRUE = last month's unspent money is held back as a fund for follow-ups of a hit alone. FALSE since 26 December 2026: long films come first, so the whole month's money is theirs and a hit's follow-up is asked for inside it"),
+ "BREAKOUT_FUND_ON": ("FALSE", "TRUE = of last month's unspent money, what this month's own plan leaves free is held back as a fund for follow-ups of a hit alone. FALSE since 26 December 2026: long films come first, so the whole month's money is theirs and a hit's follow-up is asked for inside it"),
  "BREAKOUT_FUND_CAP_INR": ("1000", "v11: the most that carries over"),
  "BREAKOUT_FUND_INR": ("0", "auto"), "BREAKOUT_FUND_MONTH": ("", "auto"),
  "BREAKOUT_ITEMS": ("breakout,followup", "v11: Cost_Log role/item prefixes paid from the breakout fund"),
@@ -1403,7 +1408,6 @@ DEFAULTS = {
  "GOOGLE_CREDIT_CARD_AT": ("", "auto - when the Google credit's claim card was sent (once)"),
  "REPO_VISIBILITY": ("", "help desk 3 ruling 8.3 (19 Dec 2026): the last read of the code's visibility on GitHub (public / private), written by machine_time.repo_public only; empty = never read, counted as private (the careful side). It sets GitHub's most in his one tap's cells (Rs 250 public, Rs 2,000 private) and counts a public repo's standard machines at nothing"),
  "REPO_PRIVATE_FROM": ("", "auto - 24 Dec 2026: the day the code on GitHub turned from public to private (written by machine_time.repo_public): in that month the money for GitHub's machines is kept out for the private days only"),
-"STAGE_WHERE": ("github", "26 Dec 2026: where the long films are drawn: github or modal. With modal no minute of GitHub is counted for a drawing, so GitHub's most stays Rs 250 in a month the code is private too"),
  "MACHINE_RATES": ("std=0.006,slim=0.002", "PR10: USD a billed minute on GitHub's 2-core and 1-core Linux machines (GitHub's price page, 6 Dec 2026)"),
  "MACHINE_COUNT_FROM": ("2026-12-05T03:39:36Z", "PR10: jobs started before this moment are not billed (the repo went private then); every later month starts on its 1st"),
  "MACHINE_EST_USD": ("base_day=0.25,prod_month=8.2,produce=1.44,short=0.12,build=0.54,checks=1.59,stage=1.3", "PR10: estimates used only until the count has measured each"),
@@ -1703,8 +1707,14 @@ DEFAULTS = {
  "SHORT_KEEP_INR": ("60", "auto - 26 Dec 2026 (governor.keeps_write): what the month's plan counts for a Short that is a long film's scene drawn again - the dearest of the last five and a tenth on top, never above STORY_FILM_MAX_INR; it counts once such a Short exists"),
  "COMIC_FILMS_MONTH": ("20", "The long story films: at most so many are begun in one calendar month (UTC), a top and no promise (the desk's figure); the month's own doors are asked as well"),
  "SHORTS_BESIDE_LONG": ("20", "Long films first: the most Shorts of a month while long films are made; 0 = none. A follow-up of a hit stays outside this count; a lower entry of the month in PUSH_MONTH_SHORTS wins while the push runs (the desk's figure)"),
+"FACTS_OVER": ("", "auto - 26 Dec 2026 (whatifs/facts.py): the month (YYYY-MM) in which the money used went ahead of the days, so that no new long film is begun until the line is met; empty otherwise"),
+"FACTS_STATE": ("", "auto - 26 Dec 2026 (whatifs/facts.py): what the daily check of plan and facts wrote last, so that a value you typed yourself is never touched"),
+"MIX_LONG": ("", "auto - 26 Dec 2026 (whatifs/facts.py): at most so many long films a month while the minutes watched for a rupee speak for the Shorts, never above COMIC_FILMS_MONTH; empty = that top"),
+"MIX_SHORT": ("", "auto - 26 Dec 2026 (whatifs/facts.py): at most so many Shorts a month while the minutes watched for a rupee speak for the long films, never above SHORTS_BESIDE_LONG; empty = that top"),
  "LONG_SHORT_GAP_H": ("6", "How many hours lie between a long film and a Short going public; two Shorts keep PUBLIC_GAP_H between them (the desk's figure)"),
  "SET_LAST_DISPATCH": ("", "Old road, retired 26 December 2026: The sets: when the tick last started a job for them (written by the code)"),
+  "CLICK_RULES_ON": ("TRUE", "A long film's click and first seconds by rule (whatifs/clickrules.py): its title, its two covers drawn by the stage and measured, its opening, and the second cover put on by itself when the first is not clicked; FALSE = as before"),
+  "COVER_PAINTED_ON": ("TRUE", "The painted cover (board L199, 27 Dec 2026): TRUE = after our stage draws and measures a long film cover, the picture maker paints it again from that drawing (wide for a long film, upright for a Short), one vision look beside the drawing and the letters measured again at phone size decide, one second try in all for a film or the drawn cover goes, and the film money stop is asked before each picture; FALSE = the drawn cover as before and nothing is bought for a cover"),
  "COMIC_PICTURES_MOST": ("14", "The comic films: the most pictures that are bought for one film (its places, its drawn pictures and its cover), the most used first"),
  "FREE_MOTION_WAIT_MIN": ("", "The free machines: how many minutes a rented machine waits for the film's next order before it leaves; empty = each as long as its own loading takes (50 s for pictures, 100 s for clips), because waiting costs what loading costs"),
  "FREE_MOTION_USD_MONTH": ("28", "Modal's free 30 dollars are for DRAWING the stage's films (and, on the old road, for pictures and clips): one stop for both uses, from tab Free_Motion. The free machines: the month's own stop in US dollars (calendar month, UTC), counted high on tab Free_Motion; the free credit is 30 a month and no value here lifts the stop above that; what does not fit is bought from the stand-in makers"),
@@ -2222,10 +2232,18 @@ DEFAULTS = {
  "SILENCE_STOP": ("", "auto - FOREVER 1: time|code|why - what last stopped the job that makes the Shorts before it began; empty after a Short was made"),
  "MAIL_KEY_KEPT": ("", "auto - JOB 77 part 2: <ok|refused|failed> <day> - the last weekly refresh of the mail-only key G_REFRESH_MAIL (caretaker.mail_key_alive); the day only, never the key"),
  "EFFORT_CUT": ("", "auto - 26 Dec 2026: per room role, at which effort its answers were cut at their limit, and how often in a row: twice = it starts one effort lower from then on (models._cut). Empty it to try the old effort again"),
+ "LEVEL_EXAM_ON": ("TRUE", "27 Dec 2026: TRUE = new models, vendor fallbacks and effort drops are gated by the level exam (whatifs/levelexam.py); FALSE = off"),
+ "LEVEL_EXAM_INR": ("40", "27 Dec 2026: upper stop in rupees for one level exam run (whatifs/levelexam.py); never takes money a begun film needs"),
+ "LEVEL_EXAM_STATE": ("", "auto - 27 Dec 2026: examined candidates, scores, live replacements and notices sent (whatifs/levelexam.py)"),
+ "LESSON_BOOK_ON": ("TRUE", "27 Dec 2026: TRUE = the lesson book (whatifs/lessons.py) learns from our films, market pairs and blind readers; FALSE = off"),
+ "LESSON_PAIR_INR": ("60", "27 Dec 2026: weekly upper stop in rupees for watching one market pair (whatifs/lessons.py)"),
 "COMIC_DRAWER": ("stage", "JOB 84: who draws a long film: \"cutout\" (the library of flat drawings) or \"stage\" (our own stage, jointed figures in real rooms); a film is written for the drawer it will have and keeps it"),
  "STAGE_ROAD": ("auto", "Where the scenes of a film of the stage are drawn: auto = GitHub's machines while the code is public, Modal's ordinary processors (inside FREE_MOTION_USD_MONTH) once it is private; machines or modal = always there. What Modal does not bring home GitHub draws"),
  "COMIC_WEEK_FIRST": ("3", "The comic films: at most so many films are begun in 7 days (a film given up does not count)"),
  "COMIC_WEEK_THEN": ("5", "The comic films: so many in 7 days instead, while the last three finished films passed every look at once; one that did not holds the first number for a week"),
+ "STORY_HALF_PRICE_ON": ("TRUE", "The long films' writer at half price (26 Dec 2026): TRUE = a paper written ahead on your money orders Claude's steps through Message Batches and reads them at a later visit; a film that is due, and the free credit, are asked directly. FALSE = every call direct, at full price"),
+ "BATCH_VISIT_WAIT_MIN": ("20", "Half-price orders of the long films' writer: the minutes one visit waits for their answers before it leaves them to the next visit; at most 5 once the code is private (REPO_PRIVATE_FROM), because waiting costs GitHub minutes then"),
+ "BATCH_LATER_MOST_H": ("20", "Half-price orders of the long films' writer: one that is older than so many hours is cancelled, read, and only if it gave no answer asked at full price (the seller lets an order lapse after 24 hours)"),
  "COMIC_PAPERS_ON": ("TRUE", "The comic films: TRUE = papers (scripts) are written ahead on the free Claude credit, also while COMIC_ON is FALSE; no picture, voice or upload comes of it"),
  "COMIC_STOCK": ("6", "The comic films: so many finished papers wait ahead at most"),
  "COMIC_STOCK_CREDIT": ("24", "The comic films: so many instead while a free Claude credit is open: it lapses on its last day, and a paper written on it costs nothing"),
@@ -2471,10 +2489,31 @@ def month_key(s):
 def cost_note(r):
     """A row of Cost_Log that is no cost of ours: no seller, no order number and no sum - something typed there by hand. It counts as nothing and holds nothing back."""
     return not any(str(r.get(k) or "").strip() for k in ("provider", "cid", "inr"))
+BOOKED_USD_INR = 117.0      # Job 67 part 7: what a dollar was booked at while the day's rate was read and a row kept no dollars of its own (dollar.DAY_COST, core.DEFAULTS["USD_INR"])
+def booked_rate():
+    """-> rate(ts): the rupees a dollar of a Cost_Log row WITHOUT its own dollars was booked at. BOOKED_USD_INR when DOLLAR_READ shows that the day's rate was looked at on the row's day or
+    after it (the cell moves by itself since: dollar.daily writes it at a read and at a miss alike), else the typed USD_INR, the one figure such a row was ever booked with."""
+    p = (str(S("DOLLAR_READ") or "").split("|") + [""] * 4)[:4]; day = p[0].strip()[:10] if p[3].strip() in ("read", "missed") else ""
+    typed = S("USD_INR", float) or BOOKED_USD_INR
+    return lambda ts: BOOKED_USD_INR if day and str(ts or "")[:10] <= day else typed
+def row_usd(r, rate=None) -> float:
+    """Job 67 part 7: the dollars of one Cost_Log row - its own column usd, else its rupees at the rate it was booked with (booked_rate); 0.0 for a row with no figure."""
+    try:
+        u = str(r.get("usd") if r.get("usd") is not None else "").strip()
+        if u:
+            x = rupees(plain_money(u))
+            if x is not None: return x
+    except (AttributeError, TypeError, ValueError): pass
+    try:
+        inr = rupees(plain_money(r.get("inr")))
+        if inr is None: return 0.0
+        x = inr / (rate or booked_rate())(r.get("ts"))
+        return x if x == x and abs(x) != float("inf") else 0.0
+    except Exception: return 0.0
 def _spend_base():
     if _base["v"] is not None and _base["v"].get("m", "") != now_utc().strftime("%Y-%m"): refresh_spend()      # JOB 14: the month turned inside this job - its rows are flushed and the new month is read again (never last month's spend as this month's; REVIEW1 B9)
     if _base["v"] is None:
-        life, month, m, unread, seen = {}, {}, now_utc().strftime("%Y-%m"), 0, set()
+        life, month, m, unread, seen, usd, at = {}, {}, now_utc().strftime("%Y-%m"), 0, set(), {}, booked_rate()
         for r in store().rows("Cost_Log"):
             if not any(r.values()): continue
             cid = str(r.get("cid") or "").strip()
@@ -2485,9 +2524,11 @@ def _spend_base():
             v = rupees(plain_money(r["inr"])) if "inr" in r else None
             if v is None: unread += rm in ("", m) and not cost_note(r); continue
             rm = rm or m      # its date cannot be read, its sum can: spent this month (never less than the truth; unwatched._mend_unread names the row to him)
-            p = r.get("provider", ""); life[p] = life.get(p, 0) + v
+            p = r.get("provider", ""); life[p] = life.get(p, 0) + v; usd[p] = usd.get(p, 0) + row_usd(r, at)
             if rm == m: month[p] = month.get(p, 0) + v
-        _base["v"] = {"life": life, "month": month, "m": m, "unread": unread}
+        s_usd = {}
+        for r in list(_cost_buf): s_usd[r.get("provider", "")] = s_usd.get(r.get("provider", ""), 0) + row_usd(r, at)      # Job 67 part 7: the unwritten rows' dollars, as refresh_spend counts their rupees
+        _base["v"] = {"life": life, "month": month, "m": m, "unread": unread, "usd": usd, "s_usd": s_usd}
     return _base["v"]
 _last_cost_flush = [time.time()]
 def lost(e):
@@ -2516,8 +2557,10 @@ def cost(item, provider, units, usd, episode=None, **detail):
     _spend_base()
     with _clock:
         _cost_buf.append(dict({k: v for k, v in detail.items() if k in TABS["Cost_Log"]}, ts=iso(), episode_id=episode or JOB["episode"], item=item, provider=provider, units=units, inr=inr,
-                              job=paid_by(), cid=detail.get("cid") or uuid.uuid4().hex[:16]))      # JOB 19 (6): the row's own id; an order's charge has the order's (outbook.mine)
+                              job=paid_by(), cid=detail.get("cid") or uuid.uuid4().hex[:16], usd=round(float(usd), 6)))      # JOB 19 (6): the row's own id; an order's charge has the order's (outbook.mine); Job 67 part 7: its own dollars
+        COST_LAST.cid = _cost_buf[-1]["cid"]
         _session[provider] = _session.get(provider, 0) + inr
+        if _base["v"] is not None: su = _base["v"].setdefault("s_usd", {}); su[provider] = su.get(provider, 0) + round(float(usd), 6)
         due = sum(float(r["inr"]) for r in _cost_buf) >= 1.0 or len(_cost_buf) >= 6 or time.time() - _last_cost_flush[0] > 45      # 24 Dec 2026: never more than a rupee unwritten when a job is killed
     for _fn in COST_TAPS:
         try: _fn(inr, provider, item)
@@ -2525,6 +2568,24 @@ def cost(item, provider, units, usd, episode=None, **detail):
     if due: flush_costs()        # v8.3: spend reaches the Sheet within seconds, so a killed or timed-out job cannot lose it
     return inr
 UNREAD = []           # each returns how many sums its own tab holds that nobody can read (whatifs/outbook.py puts its own in)
+COST_LAST = threading.local()      # JOB 68 part 3: the cid of the last row this thread wrote (a row that may still change: cost_restate)
+def cost_restate(cid, usd, **cells):
+    """JOB 68 part 3: ONE row of Cost_Log, by its cid, takes its true price (a half-price look booked at its most whose answer came late): still unwritten,
+    it changes where it stands; written, it changes in the Sheet in place - never a second row. The month's count follows. False = the row is not found (a
+    flush in the air): it stays as it was. Never raises."""
+    inr = round(float(usd) * S("USD_INR", float), 2); usd = round(float(usd), 6); cells = dict({k: v for k, v in cells.items() if k in TABS["Cost_Log"]}, inr=inr, usd=usd)
+    def moved(row):      # both counts follow: the month's rupees and the seller's dollars (row_usd)
+        p = row.get("provider"); _session[p] = _session.get(p, 0) + inr - float(row.get("inr") or 0)
+        if _base["v"] is not None: su = _base["v"].setdefault("s_usd", {}); su[p] = su.get(p, 0) + usd - row_usd(row)
+    with _clock:
+        row = next((r for r in _cost_buf if r.get("cid") == cid), None)
+        if row is not None: moved(row); row.update(cells); return True
+    try:
+        row = next((r for r in store().rows("Cost_Log") if str(r.get("cid") or "") == str(cid)), None)
+        if row is None or not store().update("Cost_Log", "cid", cid, cells): return False
+    except Exception as e: log(f"a cost row could not take its true price ({scrub(e)[:100]}): it stays at its most", "WARN"); return False
+    with _clock: moved(row)
+    return True
 COSTS_STAND = []      # called when a job's cost rows stand in the Sheet (whatifs/outbook.py puts its own in): core imports no module of the makers, the repair job loads core alone
 _cost_unsure = set()      # JOB 19 (6): ids of rows whose append failed - it may have been written (the answer lost): they are looked up before they are written again
 def flush_costs():
@@ -2560,7 +2621,8 @@ def unread_costs() -> int:
     """How many cost cells of this month cannot be read: while there is one, nobody knows what is left and nothing is bought (governor.remaining_inr)."""
     return _spend_base().get("unread", 0) + sum(f() for f in UNREAD)
 def lifetime_spend_usd(provider) -> float:
-    return (_spend_base()["life"].get(provider, 0) + _session.get(provider, 0)) / S("USD_INR", float)
+    """Job 67 part 7 (25 Dec 2026): the DOLLARS the seller was paid for ever, each row at its own (row_usd) - was the rupees over today's rate, so a new rate moved every balance."""
+    b = _spend_base(); return b["usd"].get(provider, 0) + b.get("s_usd", {}).get(provider, 0)
 
 def safe_append(tab, rows):
     """v7.4: append rows to a tab. A tab missing from an older Sheet is created once. Never raises (reports are optional)."""

@@ -1,8 +1,9 @@
 """Model discovery (names never typed in code), Claude and Gemini calls with prompt caching and routing, JSON repair, fallback and fake mode. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import base64, datetime as dt, hashlib, json, os, re, threading, time, concurrent.futures as cf
+import base64, datetime as dt, functools, hashlib, json, os, re, threading, time, concurrent.futures as cf
 import requests
-from whatifs.core import env, log, cost, S, store, iso, FAKE, status, note_degraded, JOB, lost, now_utc, safe_append, set_setting
+from requests import RequestException
+from whatifs.core import env, log, cost, S, store, iso, FAKE, status, note_degraded, JOB, lost, now_utc, parse_iso, safe_append, set_setting
 
 ANTH = "https://api.anthropic.com/v1/"
 CLAUDE_FAMILIES = ("opus", "sonnet", "haiku", "fable")
@@ -66,6 +67,11 @@ def discover_models(write=True, dead=()) -> dict:
             if not v or k in done: continue
             if old.get(k) and old[k]["model"] != v and not DR.on() and k not in dead and DR.proofs_on(k): chosen[k] = old[k]["model"]; continue      # K2: the silent switch of DRIFT_ON FALSE
             if old.get(k) and old[k]["model"] != v and DR.on(): chosen[k] = v if DR.propose(k, old[k]["model"], v, found) == "switched" else old[k]["model"]      # step 14: the emergency's priced switch stands
+        if old and S("LEVEL_EXAM_ON", bool):
+            try:
+                from whatifs import levelexam as LE
+                chosen = LE.gate_models(old, chosen, dead=dead, skip=done)
+            except Exception as e: log(f"level exam gate failed: {type(e).__name__}", "WARN")
         rows = [{"role": k, "provider": "anthropic" if k in CLAUDE_FAMILIES else "google", "model": v, "chosen_at": iso()} for k, v in chosen.items() if v]
         rows += [r for k, r in old.items() if not chosen.get(k)]
         if rows: store().replace("Models", rows)
@@ -105,6 +111,7 @@ def parse_json(text):
 # Every caller's max_tokens is sized for the ANSWER, so this much extra room is added on top. It is only a ceiling: unused room costs nothing.
 # v8.11: the room grows with the effort level (the docs: "set a large max_tokens at the higher levels").
 THINK_ROOM = 16000
+ROOM_GATE = None      # set by a caller with a money stop (comicwrite.Purse): may an answer that was cut be asked again with so many tokens of room? None = nobody guards it
 THINK_ROOM_BY_EFFORT = {"low": 6000, "medium": 16000, "high": 24000, "xhigh": 32000, "max": 48000}
 TIGHT_NOTE = ("\n\nIMPORTANT (retry after a reply was cut off): keep your private reasoning short and write the final answer directly, in full, "
               "within the length asked. Do not draft it twice.")
@@ -211,6 +218,7 @@ ROUTES = {
     "council_draft_gemini": ("board_g", "creative"), "council_draft_claude": ("board_c", "creative"),      # v12 B6b: the Council's two drafters - the Board's own chains (strong, one family each, no cheap fall-back)
     "council_gemini": ("board_g", "judge"), "council_claude": ("board_c", "judge"),      # v12 B6b: the Council's jury - the Board's own chains
     "owner_desk": ("board_c", "judge"),      # v12 B-OWNER (PART 5, R17 (9 c)): his input is weighed by the Board's own chain - strong, one family, no cheap fall-back (hard rule 9)
+    "repair_read": ("board_g", "judge"),      # K1 (30 Dec 2026): the second mind that reads a repair before it goes in by itself (whatifs/repairread.py) - the repairs are Claude's, so the Board's own Google chain, no cheap fall-back
 }
 SAVER_MEDIUM = ("scout", "showrunner", "bible", "memo", "objections", "director", "director_read", "immersion")      # the open rows, row 5 (23 Dec 2026): the first line (hooks), the topic judge (premise_judge) and the package (packager) think at their full level
 CHAIN_EFFORT = {"opus": "creative", "fable": "creative", "sonnet": "edit", "haiku": "chore"}
@@ -293,24 +301,30 @@ def route(task):
 
 LOWER = {"max": "high", "xhigh": "high", "high": "medium", "medium": "low", "low": "low", "": "medium"}      # what a cut answer is asked again at
 
-def _cut(task, eff, cut):
+def _cut(task, eff, cut, now=None):
     """The first answer of a call was cut at its limit, or came whole. Cut CUTS times in a row at one effort: the role starts one effort lower from then on, kept in the Sheet (EFFORT_CUT) for the jobs after this one -
-    the story writer was cut 13 times in two days, each answer paid and written again (26 Dec 2026). Never fails a call."""
+    with LEVEL_EXAM_ON, the timestamp is kept so the old effort is tried again after 7 days and the owner is told once. Never fails a call."""
     try:
+        from whatifs import levelexam as LE
         with _CUT_LOCK:
-            d = _json_setting("EFFORT_CUT"); mine = d.setdefault(task, {}); n = int(mine.get(eff) or 0)
+            d = _json_setting("EFFORT_CUT"); mine = d.setdefault(task, {}); n = LE.cut_count(mine.get(eff), now=now)
             if n >= CUTS or not (cut or n): return
-            mine[eff] = n + 1 if cut else 0; set_setting("EFFORT_CUT", json.dumps(d))
-        if mine[eff] == CUTS and LOWER[eff] != eff: log(f"{task}: its answers were cut {CUTS} times in a row at effort {eff or 'default'}: from now on it starts at {LOWER[eff]}", "WARN")
+            n2 = n + 1 if cut else 0
+            mine[eff] = {"n": n2, "at": iso(now)} if (n2 >= CUTS and LE.on()) else n2
+            set_setting("EFFORT_CUT", json.dumps(d))
+        if n2 == CUTS and LOWER[eff] != eff:
+            log(f"{task}: its answers were cut {CUTS} times in a row at effort {eff or 'default'}: from now on it starts at {LOWER[eff]}", "WARN")
+            if LE.on(): LE.tell_effort_lowered(task, eff, LOWER[eff])
     except Exception as e: log(f"a cut answer of {task} was not counted: {type(e).__name__}", "WARN")
 
-def effort_for(task, cls):
-    """The effort level a Claude call runs at: EFFORT_OVERRIDES[task] > EFFORT_<CLASS>, one lower for each at which its answers kept being cut (_cut). '' = do not send (the model's default)."""
+def effort_for(task, cls, now=None):
+    """The effort level a Claude call runs at: EFFORT_OVERRIDES[task] > EFFORT_<CLASS>, one lower for each at which its answers kept being cut (_cut), reset automatically after 7 days. '' = do not send (the model's default)."""
+    from whatifs import levelexam as LE
     ab = EFFORT_RUN.get(JOB.get("episode") or "", {}).get(task)
     e = str(ab or _json_setting("EFFORT_OVERRIDES").get(task) or (S("PREMISE_BENCH_EFFORT") if task == "bench" else "")
             or ("medium" if S("AI_SAVER_ON", bool) and task in SAVER_MEDIUM else "") or S("EFFORT_" + str(cls).upper()) or "").strip().lower()
     e = e if e in EFFORTS else ""; at = {} if ab else _json_setting("EFFORT_CUT").get(task) or {}
-    while int(at.get(e) or 0) >= CUTS and LOWER[e] != e: e = LOWER[e]
+    while LE.cut_count(at.get(e), now=now) >= CUTS and LOWER[e] != e: e = LOWER[e]
     return e
 
 def _family(role):
@@ -719,6 +733,204 @@ def _gem_in_most(system, prompt, images=None, video=None, parts=None):
     kinds = [m for m, _b in (images or [])] + [str((p.get("inlineData") or p.get("inline_data") or {}).get("mimeType") or "") for p in (parts or []) if "text" not in p]
     return n + sum(18000 if k.startswith("video") else 1120 for k in kinds) + (300 * int(video[1]) if video else 0)
 
+FLEX_WAIT_S = 20 * 60            # 20 minutes: past this without an answer, fall back once to a normal request
+FLEX_DISCOUNT = 0.5              # Google Gemini Flex pricing: 50% of standard rates (https://ai.google.dev/gemini-api/docs/flex-inference)
+FLEX_SLOT_MIN_H = 2.0            # ask flex only when the film's posting slot is more than 2 hours away (or unset)
+FLEX_TASKS = frozenset(("critic", "jury", "jury_flash", "obs_watch"))
+EXAM_MARKS = ("advisor:film_judge", "advisor:topic_gate")
+
+def _flex_exam(episode):
+    from whatifs.core import COST_MARK
+    mk = str(getattr(COST_MARK, "name", "") or "")
+    if any(mk == x or mk.startswith(x + ":") for x in EXAM_MARKS): return True
+    if str(episode or "").startswith("JUDGE-"): return True
+    return JOB.get("name") == "calibrate"
+
+def _flex_look(search, images, video, parts):
+    if search: return False
+    if images or video or parts: return True
+    if getattr(_CALL, "flex_off", None) is None: return False      # JOB 68: a text judgement is a look only inside one (ask): a task an earlier call left on this thread is none
+    task = str(task_of_call() or getattr(_CUR, "task", "") or "")
+    return task in FLEX_TASKS or (task in ROUTES and ROUTES[task][1] == "judge")
+
+def _film(episode): return str(episode or JOB.get("episode") or "").strip()
+
+def _slot_h(episode):
+    """JOB 68 part 4 (b): hours until the film's own hour - a long video's slot (tab Episodes), a Short's hour on its open card (special_ready: release keeps
+    it), else for a story film the hour storyrun would give it now (storyrun.slot; kept for the job: a later reading is never earlier). None = no hour known
+    (far). A reading that fails = 0 (near: the normal price)."""
+    ep = _film(episode)
+    if not ep: return None
+    from whatifs.core import parse_iso
+    try:
+        with _FLEX_LOCK: t = _REFUSED.get(("flex_slot", ep), "")
+        if t == "":
+            st = store(); row = next((r for r in st.rows("Episodes") if str(r.get("episode_id") or "").strip() == ep), None)
+            t = parse_iso(str((row or {}).get("slot_et") or "")) or next((parse_iso(r.get("expires_at")) for r in st.rows("Owner_Actions")
+                                                                           if r.get("kind") == "special_ready" and r.get("status") == "OPEN" and str(r.get("episode_id") or "") == ep), None)
+            if not t:
+                from whatifs import storyshort as STY
+                sp = next((r for r in st.rows("Specials") if str(r.get("id") or "") == ep), None)
+                if sp is not None and STY.told(sp):
+                    from whatifs import storyrun as RUN; t = RUN.slot(now_utc())
+            with _FLEX_LOCK: _REFUSED[("flex_slot", ep)] = t
+    except Exception as e:
+        log(f"flex: the hour of {ep} could not be read ({type(e).__name__}) - normal request", "WARN", ep); return 0.0
+    return None if not t else (t - now_utc()).total_seconds() / 3600
+
+FLEX_FILM_S = 15 * 60            # JOB 68 part 4 (b): the waits of one film together never take more of its job than this
+FLEX_WAIT_MIN_S = 60             # a wait shorter than this asks at the normal price (Google's usual flex wait is 1 to 15 minutes)
+
+def _flex_wait(episode):
+    """JOB 68 part 4 (b, c): the seconds this look may wait for a half-price answer, 0 = it asks at the normal price. The smaller of FLEX_WAIT_S, what the
+    film's waits have left of FLEX_FILM_S, the job's time left beyond what must still be done (shorts2.time_left_min less shorts2.MAKE_MIN, and the film
+    judge's own judgejob.LEFT_MIN), and the time to two hours before the film's hour. Kept for the film at once (side by side looks share it); _flex_back
+    gives back what was not waited."""
+    ep = _film(episode); room = float(FLEX_WAIT_S)
+    try:
+        from whatifs import shorts2 as SH, judgejob as JJ
+        left = SH.time_left_min()
+        if left is not None: room = min(room, (left - max(SH.MAKE_MIN, JJ.LEFT_MIN)) * 60)
+    except Exception as e: log(f"flex: the job's clock could not be read ({type(e).__name__}) - normal request", "WARN", ep); return 0.0
+    h = _slot_h(ep)
+    if h is not None: room = min(room, (h - FLEX_SLOT_MIN_H) * 3600)
+    with _FLEX_LOCK:
+        used = _REFUSED.get(("flex_film", ep), 0.0); room = min(room, FLEX_FILM_S - used)
+        if room < FLEX_WAIT_MIN_S: return 0.0
+        _REFUSED[("flex_film", ep)] = used + room
+    return room
+
+def _flex_back(episode, seconds):
+    with _FLEX_LOCK: _REFUSED[("flex_film", _film(episode))] = max(0.0, _REFUSED.get(("flex_film", _film(episode)), 0.0) - max(0.0, seconds))
+
+class normal_looks:
+    """JOB 68 part 4 (a): inside this block every look of this thread asks at the normal price - a look with a clock of its own (shorts2.PICTURE_LOOK_S),
+    where half price would only mean "too slow" and a paid look nobody reads."""
+    def __enter__(self): self.was = getattr(_CALL, "normal", False); _CALL.normal = True; return self
+    def __exit__(self, *exc): _CALL.normal = self.was; return False
+
+def _use_flex(search, images, video, parts, episode):
+    if not S("FLEX_LOOKS_ON", bool) or str(episode or "") == "drift" or _flex_exam(episode) or getattr(_CALL, "normal", False): return False
+    if not _flex_look(search, images, video, parts): return False
+    from whatifs.core import COST_MARK
+    from whatifs import filmjudge as FJ
+    mk = str(getattr(COST_MARK, "name", "") or "")
+    return not (mk == FJ.LIVE_MARK or mk.startswith(FJ.LIVE_MARK + ":"))      # JOB 68 part 4 (c): the live judge has one try a job - a refused look would put its film off to a later job
+
+def _flex_refused(r):
+    if r.status_code == 503: return True
+    if r.status_code == 429: return not re.search(r"check your plan|billing details", r.text, re.I)
+    return r.status_code == 400 and bool(re.search(r"flex|service_?tier", r.text, re.I))
+
+def _served_tier(r, j):
+    u = (j or {}).get("usageMetadata") or {}
+    raw = u.get("serviceTier") or u.get("service_tier") or (j or {}).get("serviceTier") or (j or {}).get("service_tier") or ""
+    if not raw:
+        for k, v in (getattr(r, "headers", None) or {}).items():
+            if str(k).lower() == "x-gemini-service-tier": raw = v; break
+    t = str(raw or "").strip().lower()
+    return t[len("service_tier_"):] if t.startswith("service_tier_") else t
+
+class FlexRefused(RuntimeError):
+    """JOB 68 part 2: Google refused the half-price request (its flex queue is full, or the model takes none). Nothing was billed. It is one of the tries the
+    look has today: the same look's further tries ask at the normal price (_flex_normal), never one more request inside _gemini."""
+
+class FlexWaited(RuntimeError):
+    """JOB 68 part 2: the half-price request was given its wait and did not answer in it; it is still out (part 3 books it). One of the look's tries, as above."""
+
+FLEX_OFF_S = 30 * 60             # JOB 68 part 2: after two refusals in a row the whole job asks at the normal price for this long
+_FLEX_LOCK = threading.Lock()    # the half-price memory of this job lives in _REFUSED (one job's, and each test's own): ("flex", "row"), ("flex", "off"), ("flex", <look>)
+def _flex_now(): return time.monotonic()
+
+def _flex_key(body, episode):
+    """The look a request belongs to: what is asked and shown, and of which film - the same look asked again (another model, the caller's next try) has the same key."""
+    return ("flex", hashlib.sha1((json.dumps([body.get("systemInstruction"), body.get("contents")], sort_keys=True) + "|" + str(episode or "")).encode()).hexdigest())
+
+def _flex_open(key):
+    """JOB 68 part 2: may this look ask at half price? Not after a refusal or a wait that ran out of the same look (this thread's look or its key), and not while
+    the job asks at the normal price after two refusals in a row."""
+    if getattr(_CALL, "flex_off", False): return False
+    with _FLEX_LOCK: return key not in _REFUSED and _flex_now() >= _REFUSED.get(("flex", "off"), 0.0)
+
+def _one_look(fn):
+    """JOB 68 part 2: a look (ask, ask_vision, ask_video, ask_watch): its tries share one memory of a refused or waited half-price try (_CALL.flex_off), which
+    ends with the look. A look asked again by its caller is known by its key (_flex_key)."""
+    @functools.wraps(fn)
+    def look(*a, **k):
+        was = getattr(_CALL, "flex_off", None); _CALL.flex_off = False
+        try: return fn(*a, **k)
+        finally:
+            if was is None: _CALL.__dict__.pop("flex_off", None)
+            else: _CALL.flex_off = was
+    return look
+
+def _flex_normal(key, refused, episode=None):
+    """The look `key` asks at the normal price from now on (its further tries); a refusal counts toward two in a row (FLEX_OFF_S for the whole job)."""
+    if getattr(_CALL, "flex_off", None) is not None: _CALL.flex_off = True
+    with _FLEX_LOCK:
+        _REFUSED[key] = True
+        if not refused: return
+        _REFUSED[("flex", "row")] = n = _REFUSED.get(("flex", "row"), 0) + 1
+        if n >= 2: _REFUSED[("flex", "off")] = _flex_now() + FLEX_OFF_S; _REFUSED[("flex", "row")] = 0
+    if n >= 2: log(f"flex: two refusals in a row - every look of this job asks at the normal price for {FLEX_OFF_S // 60} minutes", "WARN", episode)
+
+def _flex_answered():
+    with _FLEX_LOCK: _REFUSED[("flex", "row")] = 0
+
+def _flex_join(t, wait): t.join(wait)          # the wait for the half-price answer; a test puts its own clock in
+
+def _flex_post(url, hdrs, body, dear, episode, mid, est, item, answered, key, wait=None):
+    """JOB 68 (parts 2 and 3): ONE half-price request, waited on for `wait` seconds (FLEX_WAIT_S). Its own thread holds what it can cost at half price
+    (governor.holding_usd) for as long as it is out - also when the look's next try, a normal request that holds its own, is out beside it. Answered: the
+    answer. Refused: FlexRefused, nothing billed, no row. Not answered in the wait, or the line broke after sending: ONE row at the most it can cost at half
+    price, marked not known (basis timeout_unread, as _unread_row); an answer that still comes while the job lives turns that row into its true price
+    (core.cost_restate, by the row's cid: never a second row)."""
+    from whatifs import governor as G
+    wait = FLEX_WAIT_S if wait is None else wait; half = dear * FLEX_DISCOUNT; st = {}; lock = threading.Lock()
+    def send():
+        try:
+            with G.holding_usd(half):
+                try: out = requests.post(url, headers=hdrs, json=dict(body, serviceTier="flex"), timeout=FLEX_WAIT_S)
+                except Exception as e: out = e
+        except Exception as e: out = e                                     # NoRoom: nothing was sent
+        with lock: st["out"] = out; cid = st.get("cid")
+        if cid: _flex_late(cid, out, answered, mid, episode)
+    t = threading.Thread(target=send, name=f"gemini-flex-{mid}", daemon=True); t0 = _flex_now(); t.start(); _flex_join(t, wait); _flex_back(episode, wait - (_flex_now() - t0))
+    with lock: done = "out" in st; out = st.get("out")
+    if done:
+        if isinstance(out, Exception):
+            if lost(out): _flex_left(item, half, episode, mid, est); out.flex_booked = True
+            _flex_normal(key, False, episode); raise out
+        if _flex_refused(out):                                             # JOB 68 part 2: no second request here - the look's next try asks at the normal price
+            _flex_normal(key, True, episode); log(f"flex refused for {mid} ({out.status_code}) - the look's next try asks at the normal price", "WARN", episode)
+            raise FlexRefused(f"Gemini {out.status_code} (flex refused: the half-price queue said no; nothing was billed)")
+        if out.status_code == 200: _flex_answered()
+        return out
+    cid = _flex_left(item, half, episode, mid, est)
+    with lock: st["cid"] = cid; late = "out" in st; out = st.get("out")
+    if late and cid: _flex_late(cid, out, answered, mid, episode)         # its answer came while its row was written
+    _flex_normal(key, False, episode); log(f"flex: no answer from {mid} in {wait:.0f}s - booked at its most until it answers; the look's next try asks at the normal price", "WARN", episode)
+    raise FlexWaited(f"Gemini flex gave no answer in {wait:.0f}s")
+
+def _flex_left(item, half, episode, mid, est):
+    """The row of a half-price request that is out without an answer: at the most it can cost, not known (as _unread_row). Its cid ("" = not written). Never raises."""
+    from whatifs import core as C
+    C.COST_LAST.cid = ""; _unread_row(item, "google", half, episode, mid, est)
+    return getattr(C.COST_LAST, "cid", "")
+
+def _flex_late(cid, out, answered, mid, episode):
+    """The late end of a half-price request whose row stands at its most: an answer = its true price (the tier Google says it served); a refusal = nothing
+    billed (Rs 0); a broken line or any other answer = it stays at its most. In the request's own thread; never raises."""
+    from whatifs import core as C
+    try:
+        if isinstance(out, Exception) or (out.status_code != 200 and not _flex_refused(out)): log(f"flex: the late end of a {mid} request was no answer - its row stays at its most", "WARN", episode); return
+        if out.status_code != 200: C.cost_restate(cid, 0.0, in_tok=0, basis="flex_refused"); return
+        j = out.json(); u = j.get("usageMetadata") or {}; pin, pout, _pro = _gem_prices(answered, mid); tier = _served_tier(out, j)
+        o = int(u.get("candidatesTokenCount", 0) or 0) + int(u.get("thoughtsTokenCount", 0) or 0); i = int(u.get("promptTokenCount", 0) or 0)
+        if not C.cost_restate(cid, (i * pin + o * pout) * (FLEX_DISCOUNT if tier == "flex" else 1.0) / 1e6, units=o, in_tok=i, out_tok=o, basis="measured_flex" if tier == "flex" else "measured"):
+            log(f"flex: the late answer of {mid} could not be put on its row - the row stays at its most", "WARN", episode)
+    except Exception as e: log(f"flex: the late answer of {mid} was not priced ({type(e).__name__}) - its row stays at its most", "WARN", episode)
+
 GEM_REFUSES = ("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "LANGUAGE")      # Google's page of generateContent: the finishReasons that end an answer for what it says (24 Dec 2026)
 MEDIA_ROADS = {"low": "MEDIA_RESOLUTION_LOW", "high": "MEDIA_RESOLUTION_HIGH"}      # JOB 51 (21 Dec): the media resolution a video call may ask; any other road sends none (Google's default, which for Gemini 3 video is the same 70 tokens a frame as low)
 def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None):
@@ -736,11 +948,16 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
     if video and len(video) > 2 and video[2] in MEDIA_ROADS: body["generationConfig"]["mediaResolution"] = MEDIA_ROADS[video[2]]      # v12 V5 (the Observatory): the blind watch asks for low resolution; JOB 51: the stills proof asks for high
     from whatifs import governor as G
     est = _gem_in_most(system, prompt, images, video, parts); pin, pout, pro = _gem_prices(answered, mid); dear = (est * float(pin) + body["generationConfig"]["maxOutputTokens"] * float(pout)) / 1e6      # the most this request can cost
-    _t0 = time.time()
+    url = GEM + f"models/{mid}:generateContent"; hdrs = {"x-goog-api-key": env("GEMINI_KEY")}
+    use_flex = _use_flex(search, images, video, parts, episode)
+    key = _flex_key(body, episode) if use_flex else None; use_flex = bool(use_flex and _flex_open(key)); wait = _flex_wait(episode) if use_flex else 0.0; use_flex = wait > 0
+    _t0 = time.time(); item = "gemini_" + ("pro" if pro else "flash")
     try:
-        with G.holding_usd(dear): r = requests.post(GEM + f"models/{mid}:generateContent", headers={"x-goog-api-key": env("GEMINI_KEY")}, json=body, timeout=600)
+        if not use_flex:
+            with G.holding_usd(dear): r = requests.post(url, headers=hdrs, json=body, timeout=600)
+        else: r = _flex_post(url, hdrs, body, dear, episode, mid, est, item, answered, key, wait)
     except Exception as e:                                                 # PATCH1 A2 (M5): the request was sent - it is on record before the error goes on
-        if lost(e): _unread_row("gemini_" + ("pro" if pro else "flash"), "google", lambda: dear, episode, mid, est)
+        if lost(e) and not getattr(e, "flex_booked", False): _unread_row(item, "google", lambda: dear, episode, mid, est)      # JOB 68 part 3: a half-price one is booked once, at its own most
         raise
     _ms = int((time.time() - _t0) * 1000)                                  # v11: latency per call, for the cost/latency log
     if r.status_code != 200: raise RuntimeError(f"Gemini {r.status_code}: {r.text[:300]}")
@@ -749,8 +966,9 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
     try:    # v8.1: Gemini calls were not in Cost_Log, so the "hard cap" under-counted. Logged from the usage numbers Google returns.
         u = j.get("usageMetadata") or {}; pin, pout, pro = _gem_prices(answered, mid)      # PATCH1 A3 (M6a): a broken price lookup falls back to the cells, never drops the row
         out_tok = int(u.get("candidatesTokenCount", 0) or 0) + int(u.get("thoughtsTokenCount", 0) or 0); in_tok = int(u.get("promptTokenCount", 0) or 0)
-        usd = (in_tok * pin + out_tok * pout) / 1e6
-        cost("gemini_" + ("pro" if pro else "flash"), "google", out_tok, usd, episode, role=getattr(_CUR, "task", ""), model=mid, in_tok=in_tok, out_tok=out_tok, basis="measured", ms=_ms)
+        tier = _served_tier(r, j); mult = FLEX_DISCOUNT if tier == "flex" else 1.0; basis = "measured_flex" if tier == "flex" else "measured"
+        usd = (in_tok * pin + out_tok * pout) * mult / 1e6
+        cost("gemini_" + ("pro" if pro else "flash"), "google", out_tok, usd, episode, role=getattr(_CUR, "task", ""), model=mid, in_tok=in_tok, out_tok=out_tok, basis=basis, ms=_ms)
         CACHE.record_other(episode, usd)
     except Exception as e:                                                 # PATCH1 A3 (M6a): no silent pass - a row that is not written is said, and the video's notes say it
         log(f"Gemini cost row NOT written ({type(e).__name__}): {usd:.5f} USD of {mid} is missing from Cost_Log", "ERROR", episode); note_degraded("a Gemini cost row was not written")
@@ -913,7 +1131,11 @@ def chain_for(role, episode=None):
     """v12 V4c (step 2): the models `ask` walks for a role - its chain as today, and for a credit-only call (id starts CRD) only its Claude models."""
     from whatifs.org import finance as FIN
     chain = list(CHAINS[route(role)[0]]); wide = str(episode or "").startswith(FIN.WIDE_PREFIX)
-    return [m for m in chain if m[0] == "c"] if wide else chain
+    if wide: return [m for m in chain if m[0] == "c"]
+    if S("LEVEL_EXAM_ON", bool):
+        from whatifs import levelexam as LE
+        chain = LE.promoted_chain(role, chain)
+    return chain
 
 def starts_on_claude(chain):
     """v12 V4c (step 3, K4): True when the chain (a key of CHAINS, or a list of (provider, model)) starts on a Claude model - the only chains an exam may examine."""
@@ -959,6 +1181,7 @@ def _held(prov, r=None):
 OPUS_ALONE = ("story_writer", "story_director")      # the roles that ask no smaller model and no other maker when Opus does not answer; without Claude's money unwatched.standin writes
 _ONE_WRITER = {}         # film id -> "c" / "g": who began its story in this job (or the draft that waited: storyshort.write); the other one never goes on with it
 
+@_one_look
 def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, search=False, episode=None, fake_key=None, fanout=False, _direct=False):
     """Never blocks: walks the fallback chain. Claude roles move to Gemini when Claude credit runs out.
     v8.11: role may be a writers'-room task (ROUTES: model + effort chosen by capability) or a chain key as before; system may be a prompts.Packed."""
@@ -1001,13 +1224,13 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
     for prov, r in chain:
         if _held(prov, r):                                                     # JOB 19 (12, F6): its balance or quota ran out earlier in this job
             last = last or RuntimeError(f"{'claude' if prov == 'c' else 'gemini'} refused earlier in this job: its balance or quota ran out"); continue
-        mt = max_tokens
-        for attempt in range(2):
+        mt = max_tokens; room_tries = 0; lowered = False; err_tries = 0
+        for attempt in range(6 if S("LEVEL_EXAM_ON", bool) else 2):
             txt = None
             try:
                 txt = (_claude(r, system, prompt, mt, temperature, search, episode, eff, fanout, task) if prov == "c"
                        else _gemini(r, str(system), prompt, mt, temperature, search, want_json, episode=episode))
-                if prov == "c" and not attempt: _cut(task, eff, False)
+                if prov == "c" and not lowered: _cut(task, eff, False)
                 if want_json:
                     try: res = parse_json(txt)
                     except ValueError:
@@ -1024,22 +1247,41 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
             except Truncated as e:
                 last = e; _drift_report(r, e)
                 if not S("TRUNC_RETRY_LOWER_EFFORT", bool):             # v8.x behaviour (only when the owner switches v9.2 off)
-                    log(f"{task} via {r}: {e} - retrying once with more room", "WARN", episode); mt = min(32000, int(mt * 1.7)); continue
+                    if room_tries >= 1: break
+                    room_tries += 1; log(f"{task} via {r}: {e} - retrying once with more room", "WARN", episode); mt = min(32000, int(mt * 1.7)); continue
+                if S("LEVEL_EXAM_ON", bool):
+                    from whatifs import levelexam as LE
+                    think_r = think_cap(task, eff) if prov == "c" else THINK_ROOM
+                    nxt = None if (lowered or room_tries >= 1) else LE.next_room(mt, think_r, model(r))      # once: the cut answer is paid too
+                    if nxt is not None and (ROOM_GATE is None or ROOM_GATE(nxt + think_r)):
+                        room_tries += 1; mt = nxt
+                        log(f"{task} via {r}: {e} - retrying with more room ({mt + think_r} tokens)", "WARN", episode); continue
+                    if lowered: break
+                    lowered = True
+                    if prov == "c": _cut(task, eff, True)
+                    lower = LOWER[eff]
+                    log(f"{task} via {r}: {e} - room used up, retrying ONCE at lower effort ({eff or 'default'} -> {lower}) with a tighter instruction", "WARN", episode)
+                    eff = lower; prompt = str(prompt) + TIGHT_NOTE; continue
                 if attempt == 1: break                                   # v9.2: ONE retry per model, then the next model; never a bigger limit
                 if prov == "c": _cut(task, eff, True)
                 lower = LOWER[eff]
                 log(f"{task} via {r}: {e} - retrying ONCE at lower effort ({eff or 'default'} -> {lower}) with the same limit and a tighter instruction", "WARN", episode)
                 eff = lower; prompt = str(prompt) + TIGHT_NOTE; continue
             except ValueError as e:                            # not valid JSON: at most 3 such failures per call across the whole chain (each one is paid)
-                last = e; parse_fails += 1; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode)
+                last = e; parse_fails += 1; err_tries += 1; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode)
                 if parse_fails >= 3: raise RuntimeError(f"all models failed for {task}: {last}")
-                time.sleep(3 + 5 * attempt)
+                if err_tries >= 2: break
+                time.sleep(3 + 5 * (err_tries - 1))
             except NoRoom as e: last = e; log(f"{task} via {r}: {e} - a cheaper model may still fit", "WARN", episode); break
+            except (FlexRefused, FlexWaited) as e:
+                last = e; err_tries += 1; log(f"{task} via {r}: {e} - its next try asks at the normal price", "WARN", episode)
+                if err_tries >= 2: break
+                continue      # JOB 68: one of its tries; no fault of the provider
             except Exception as e:
-                last = e; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode)
+                last = e; err_tries += 1; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode)
                 from whatifs import steward as STW; STW.tell_account("claude" if prov == "c" else "google", e)      # JOB 19 (1): a provider's balance ran out - one recharge card
-                if _refusal(prov, e, r) or lost(e): break              # JOB 19 (12, F6): not asked again, no wait; an order that may be billed is not sent a second time either
-                time.sleep(3 + 5 * attempt)
+                if _refusal(prov, e, r) or lost(e) or err_tries >= 2: break              # JOB 19 (12, F6): not asked again, no wait; an order that may be billed is not sent a second time either
+                time.sleep(3 + 5 * (err_tries - 1))
                 if not refreshed and re.search(r"\b404\b|not[_ ]found", str(e), re.I):
                     refreshed = True; _refresh_models(r)
     if task in OPUS_ALONE and not wide and chain[0][0] == "c" and _held("c") and _ONE_WRITER.get(str(episode or "")) != "c" and UNW.standin():      # Claude itself said that its money is gone
@@ -1063,6 +1305,10 @@ def wait_over(what, need_min=1):
 class BatchOpen(RuntimeError):
     """A half-price order that may still be answered and billed. It is never bought a second time: the next run that asks the same reads it by its number."""
 
+class BatchLater(Exception):
+    """An order of ask_batch(later=True) is out: it is read at a later visit. NOT a RuntimeError: nothing asks again for it. batch_id = its number ("" = none heard); gone = the seller no longer keeps its answer."""
+    def __init__(self, what, batch_id="", gone=False): super().__init__(what); self.batch_id, self.gone = batch_id, gone
+
 def _batch_mark(bid, **cells):
     try: store().update("Text_Batches", "batch_id", bid, cells)
     except Exception as e: log(f"batch {bid}: its row was not written ({str(e)[:120]})", "WARN")
@@ -1081,18 +1327,217 @@ def _batches_old(headers):
         for r in [r for r in store().rows("Text_Batches") if r.get("state") == "open" and str(r.get("ts")) < old][:3]:
             st = requests.get(ANTH + f"messages/batches/{r['batch_id']}", headers=headers, timeout=60).json() or {}
             if st.get("processing_status") != "ended": continue
+            if str(r.get("key")).startswith(LATER):                        # an order of its own row (several may share one number): settled by its own name, never booked a second time
+                item = _later_item(r["batch_id"], headers, _later_id(r["key"]))
+                if item.get("type") != "succeeded": _later_close(r, "dead"); continue
+                _later_settle(r, *_later_cost(r, item["message"])[:2]); _later_mark(r, state="done"); continue
             item = json.loads(requests.get(st["results_url"], headers=headers, timeout=120).text.strip().splitlines()[0])["result"]
             if item.get("type") == "succeeded": _batch_cost(r["family"], r["model"], dict(item["message"].get("usage") or {}), r["role"], r["episode_id"], float(r.get("usd") or 0))
             _batch_mark(r["batch_id"], state="done")
     except Exception as e: log(f"an older half-price order was not settled ({str(e)[:120]}): asked again next time", "WARN")
 
-def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=None, fake_key=None, temperature=0.8, force=False, max_wait_min=None):
+# ---------------------------------------------------------------- an order that is left and read at a later visit (the long films' writer)
+LATER = "later|"               # the key of such an order's row on tab Text_Batches begins so: one row an order; its state: sending, open, done, dead (nothing usable: full price), never (it did not arrive)
+LATER_KEPT_D = 29              # the seller keeps an answer so many days
+PRIVATE_WAIT_MIN = 5.0         # a visit's wait once the code on GitHub is private: waiting costs minutes then
+
+def visit_wait_s():
+    """The seconds one visit waits for half-price answers (cell BATCH_VISIT_WAIT_MIN; at most PRIVATE_WAIT_MIN once REPO_PRIVATE_FROM is set)."""
+    most = S("BATCH_VISIT_WAIT_MIN", float)
+    return max(0.0, min(most, PRIVATE_WAIT_MIN) if str(S("REPO_PRIVATE_FROM") or "").strip() else most) * 60
+
+def _later_id(key): return "r" + hashlib.sha256(str(key).encode()).hexdigest()[:40]      # its custom_id at the seller
+
+def _later_rows(): return [r for r in store().rows("Text_Batches") if str(r.get("key")).startswith(LATER)]
+
+def _later_row(key, bid=""):
+    """The row of an order by its number, else by its key; None = no such order ever left."""
+    rows = [r for r in _later_rows() if r["key"] == key and r.get("state") != "never"]
+    if bid: return next((r for r in rows if r.get("batch_id") == bid), None) or {"ts": iso(), "key": key, "batch_id": bid, "episode_id": "", "role": "", "family": "", "model": "", "state": "open", "usd": ""}
+    return rows[-1] if rows else None
+
+def later_known(slot):
+    """Did an order of this slot ever leave? The Sheet says so although its file beside the paper is lost."""
+    return _later_row(LATER + slot) is not None
+
+def _later_mark(row, **cells):
+    try: store().update_where("Text_Batches", {"key": row["key"], "batch_id": row["batch_id"], "state": row["state"]}, cells); row.update(cells)
+    except Exception as e: log(f"batch {row['batch_id']}: its row was not written ({str(e)[:120]})", "WARN")
+
+def _later_cid(row): return f"bl-{_later_id(row['key'])}-{sum(1 for r in _later_rows() if r['key'] == row['key'] and r.get('state') == 'never')}"      # its own row on tab Cost_Log
+
+def _later_booked(row):
+    from whatifs.core import flush_costs
+    flush_costs(); cid = _later_cid(row); return next((r for r in store().rows("Cost_Log") if r.get("cid") == cid), None)
+
+def _later_book(row):
+    """An order that is out stands on the books, once, at the most it can cost."""
+    from whatifs.core import flush_costs
+    if _later_booked(row) is None:
+        cost(f"claude_{row.get('family') or 'opus'}", "anthropic", 0, float(row.get("usd") or 0), row.get("episode_id"), role=row.get("role"), model=row.get("model"), basis="batch_unread", cid=_later_cid(row)); flush_costs()
+
+def _later_cost(row, message):
+    fam = row.get("family") or "opus"; usd, saved, toks = claude_usd(fam, dict(message.get("usage") or {}), row.get("model") or None)
+    return usd * S("PRICE_BATCH_DISCOUNT", float), toks, saved * S("PRICE_BATCH_DISCOUNT", float)
+
+def _later_settle(row, usd, toks=None, basis="measured_batch"):
+    """The booked row of an order gets what it truly cost. Written over, not added: a second reading books nothing more."""
+    from whatifs.core import flush_costs, refresh_spend
+    from whatifs.org import finance as FIN
+    t = toks or {}
+    more = dict(basis=basis, **({"in_tok": t["in"], "cache_read_tok": t["read"], "cache_write_tok": t["w5"] + t["w1h"], "out_tok": t["out"]} if t else {}))
+    if _later_booked(row) is None: cost(f"claude_{row.get('family') or 'opus'}", "anthropic", t.get("out", 0), usd, row.get("episode_id"), role=row.get("role"), model=row.get("model"), cid=_later_cid(row), **more)
+    else: store().update("Cost_Log", "cid", _later_cid(row), dict(more, inr=round(usd * S("USD_INR", float), 2), units=t.get("out", 0)))
+    flush_costs(); refresh_spend(); FIN.forget()
+
+def _later_close(row, state, basis="batch_unbilled"):
+    """An order that gave no answer and was not billed."""
+    _later_settle(row, 0.0, None, basis); _later_mark(row, state=state, **({"batch_id": "-"} if state == "never" else {}))
+
+def _later_opened(rows, bid):
+    """The rows of one order get its number in ONE write: all of them or none, so _later_find never takes a part of it for an order that did not arrive."""
+    changes = {r["batch_id"]: {"batch_id": bid, "state": "open"} for r in rows}
+    try: store().update_many("Text_Batches", "batch_id", changes); [r.update(changes[r["batch_id"]]) for r in rows]
+    except Exception as e: log(f"batch {bid}: its rows were not written ({str(e)[:120]})", "WARN")
+
+def later_send(reqs):
+    """Orders that wait (each {key, role, episode, fam, mid, headers, body, usd}) go to the seller as ONE. Each stands on tab Text_Batches and on the books, at the most it can cost, BEFORE it leaves,
+    so a job killed at any point never sends it twice. -> its number; "" = the seller refused it (nothing billed). BatchLater = nobody heard whether it arrived."""
+    rows = [{"ts": iso(), "key": q["key"], "batch_id": "?" + _later_id(q["key"]), "episode_id": q["episode"] or "", "role": _cost_role(q["role"]), "family": q["fam"], "model": q["mid"], "state": "sending", "usd": round(q["usd"], 5)} for q in reqs]
+    store().append("Text_Batches", rows)                                      # not safe_append: an order that cannot be written down does not leave
+    for row in rows: _later_book(row)
+    try:
+        r = requests.post(ANTH + "messages/batches", headers=reqs[0]["headers"], json={"requests": [{"custom_id": _later_id(q["key"]), "params": q["body"]} for q in reqs]}, timeout=60)
+        if 300 <= r.status_code < 500:                                        # a clear no; a server's own error (5xx) may have taken the order: it is looked for
+            log(f"batch create {r.status_code}: {r.text[:200]} - nothing was ordered", "WARN")
+            for row in rows: _later_close(row, "dead")
+            return ""
+        if r.status_code >= 500: raise ValueError(f"batch create {r.status_code}")
+        bid = str(r.json()["id"])
+    except Exception as e:
+        if isinstance(e, RequestException) and not lost(e):
+            for row in rows: _later_close(row, "never")
+            raise BatchLater("the seller was not reached: nothing left, a later visit orders") from None
+        raise BatchLater(f"the order was sent and its answer lost ({type(e).__name__}): a later visit looks for it at the seller") from None
+    _later_opened(rows, bid)
+    return bid
+
+def _later_item(bid, headers, custom):
+    """The result of one order of an ended batch; None = not ended. Raises when it cannot be read."""
+    st = requests.get(ANTH + f"messages/batches/{bid}", headers=headers, timeout=60).json() or {}
+    if st.get("processing_status") != "ended":
+        if not st.get("processing_status"): raise ValueError("no status")
+        return None
+    lines = [json.loads(x) for x in requests.get(st["results_url"], headers=headers, timeout=120).text.strip().splitlines()]
+    return next(x["result"] for x in lines if x.get("custom_id") == custom)
+
+def _later_find(row, headers):
+    """The number of an order whose number was never heard: among the seller's latest orders that no row of ours names, the one that answers to its custom_id. "" = it did not arrive; None = it cannot be told yet."""
+    custom = _later_id(row["key"]); known = {str(r.get("batch_id")) for r in store().rows("Text_Batches")}; waiting = [r for r in _later_rows() if r.get("state") == "sending"]
+    since = iso((parse_iso(row["ts"]) or now_utc()) - dt.timedelta(hours=1))[:19]; unsure = False
+    try:
+        page = requests.get(ANTH + "messages/batches?limit=1000", headers=headers, timeout=60).json(); data = page["data"]
+        for b in data:
+            if b["id"] in known or str(b.get("created_at"))[:19] < since: continue
+            if b.get("processing_status") != "ended": unsure = True; continue      # its answers cannot be seen yet: ours may be among them
+            ids = {json.loads(x).get("custom_id") for x in requests.get(b["results_url"], headers=headers, timeout=120).text.strip().splitlines()}
+            if custom in ids: _later_opened([r for r in waiting if _later_id(r["key"]) in ids], b["id"]); return b["id"]
+        if page.get("has_more") and data and str(data[-1].get("created_at"))[:19] >= since: unsure = True
+    except Exception as e:
+        log(f"batch: the seller's list was not read ({str(e)[:120]})", "WARN"); return None
+    return None if unsure else ""
+
+def batch_wait(bids, most_s):
+    """Sleeps until one of these orders has ended, at most most_s seconds. -> the numbers that have ended."""
+    headers = AH(); waited = 0.0; t0 = time.time()
+    while waited < most_s and time.time() - t0 < most_s:
+        nap = max(0.0, min(60, 10 + waited / 10, most_s - waited)); time.sleep(nap); waited += nap; WAITED["s"] += nap
+        got = set()
+        for b in bids:
+            try:
+                if (requests.get(ANTH + f"messages/batches/{b}", headers=headers, timeout=60).json() or {}).get("processing_status") == "ended": got.add(b)
+            except Exception as e: log(f"batch {b}: status read failed ({str(e)[:120]})", "WARN")
+        if got: return got
+    return set()
+
+def _later(role, system, prompt, want_json, max_tokens, episode, temperature, slot, bid, gate, full, urgent, wait_s, group, may_cancel, may_order):
+    """ask_batch(later=True). A kept order is READ (never ordered again, whatever the words are today). Without one: ordered, unless urgent or may_order is FALSE (the free credit pays: always direct). full() is the full-price call, taken only when no
+    order was made, or the order is settled: lapsed, failed, unusable, or cancelled and read first. gate() is asked before a new order (the money stop); reading asks nothing."""
+    key = LATER + (slot or hashlib.sha256(json.dumps([role, str(system), str(prompt), int(max_tokens)]).encode()).hexdigest()[:24])
+    row = _later_row(key, bid)
+    if row and row.get("state") == "sending":
+        found = _later_find(row, AH())
+        if found is None: raise BatchLater(f"{role}: whether its order arrived cannot be told yet: it is not sent again", "", (now_utc() - (parse_iso(row.get("ts")) or now_utc())).days > LATER_KEPT_D)
+        if found: row.update(batch_id=found, state="open")
+        else: _later_close(row, "never"); row = None
+    if row is None:
+        chain_key, ecls = route(role)
+        if urgent or not may_order or FAKE or not S("BATCH_ON", bool) or chain_key not in CHAINS or CHAINS[chain_key][0][0] != "c": return full()
+        from whatifs.governor import claude_allowed, monthly_cap_reached, opus_allowed, fits
+        if not claude_allowed() or monthly_cap_reached(maintenance=JOB.get("name") in MAINTENANCE_JOBS) or (chain_key in ("opus", "fable") and not opus_allowed()): return full()
+        fam = CHAINS[chain_key][0][1]
+        body, headers, _info, room, mid, _eff = _claude_body(fam, system, prompt, max_tokens, temperature, False, effort_for(role, ecls))
+        from whatifs import drift as DR
+        if mid in _NO_SAMPLING or f"sampling|{mid}" in DR._known(): body.pop("temperature", None)
+        usd = claude_usd(fam, {"input_tokens": est_tokens(str(system) + str(prompt)), "output_tokens": room}, mid)[0] * S("PRICE_BATCH_DISCOUNT", float)
+        if not fits(usd * S("USD_INR", float)): return full()
+        if gate: gate()
+        body["system"] = str(system)                                          # no cache mark on an order: writing a cache costs more than plain words, and nobody reads it soon
+        req = {"key": key, "role": role, "episode": episode, "fam": fam, "mid": mid, "headers": headers, "body": body, "usd": usd}
+        if group is not None:
+            group.append(req); raise BatchLater(f"{role}: its order goes with the others")
+        bid = later_send([req])
+        if not bid: return full()
+        row = _later_row(key, bid)
+    if row.get("state") == "dead": return full()
+    headers = AH(); bid = str(row["batch_id"]); episode = row.get("episode_id") or episode; waited = 0.0
+    if row.get("state") == "open" and row.get("model"): _later_book(row)
+    while True:
+        age_h = (now_utc() - (parse_iso(row.get("ts")) or now_utc())).total_seconds() / 3600
+        try: item = _later_item(bid, headers, _later_id(key))
+        except Exception as e:
+            log(f"batch {bid} for {role} was not read ({str(e)[:120]}): it is not ordered again", "WARN", episode)
+            raise BatchLater(f"{role}: batch {bid} cannot be read", bid, age_h > LATER_KEPT_D * 24) from None
+        if item is not None: break
+        if may_cancel and (urgent or age_h > S("BATCH_LATER_MOST_H", float)):      # cancelled and read until it has ENDED: never two paid answers
+            shut = _batch_close(bid, headers, episode, _later_id(key))
+            if shut == "open": raise BatchLater(f"{role}: batch {bid} did not end after its cancel", bid)
+            item = shut or {"type": "canceled"}; break
+        if waited >= wait_s: raise BatchLater(f"{role}: batch {bid} is not answered yet", bid)
+        nap = max(0.0, min(60, 10 + waited / 10, wait_s - waited)); time.sleep(nap); waited += nap; WAITED["s"] += nap
+    if item.get("type") != "succeeded":
+        why = _batch_error(item); _later_close(row, "dead"); log(f"batch {bid} for {role}: {item.get('type')}" + (f": {why}" if why else "") + " - nothing billed, asked at the full price", "WARN", episode)
+        if why and re.search(r"temperature|top_p|top_k|sampling", why, re.I):
+            from whatifs import drift as DR
+            _NO_SAMPLING.add(row.get("model")); DR.fell_back("sampling", row.get("model"), episode)
+        return full()
+    j = item["message"]; usd, toks, saved = _later_cost(row, j); first = row.get("state") != "done"; _later_settle(row, usd, toks)
+    try:
+        if j.get("stop_reason") in ("max_tokens", "refusal"): raise ValueError(f"batch stop {j.get('stop_reason')}")
+        txt = "".join(b.get("text", "") for b in j.get("content", []) if b.get("type") == "text")
+        res = (_rtap(role, parse_json(txt)) if REPLY_TAPS else parse_json(txt)) if want_json else txt
+    except ValueError as e:                                                  # paid and no use: the full price, as the other batch road does
+        _later_mark(row, state="dead"); log(f"batch answer for {role} not usable ({str(e)[:140]}) - normal call instead", "WARN", episode); return full()
+    if first:
+        CACHE.record(episode, row.get("model"), toks, usd, saved, {"bps": 0, "ttl": [], "hash": "", "prefix_tokens": 0}); _later_mark(row, state="done")
+    _note_call("claude", row.get("family") or "opus", row.get("model"), usd)
+    if role in OPUS_ALONE and episode: _ONE_WRITER[str(episode)] = "c"
+    return res
+
+def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=None, fake_key=None, temperature=0.8, force=False, max_wait_min=None,
+              later=False, slot="", bid="", gate=None, full=None, urgent=False, group=None, may_cancel=True, may_order=True):
     """One non-urgent Claude call through the Message Batches API when BATCH_ON (bench refill, monthly brief, strategy, research brief). The batch is
     polled for at most BATCH_MAX_WAIT_MIN minutes; on any error or timeout it is cancelled, and only a clear no (refused, cancelled, errored) sends the SAME
     request through ask() once. 24 Dec 2026: its number stands in Text_Batches before it is waited for, so a run that dies leaves it to the next one; while
     nobody knows whether it was answered, BatchOpen is raised - it is booked at the most it can cost, and never bought again. Cost: PRICE_BATCH_DISCOUNT x the normal rate.
-    Prompt caching inside batches is applied as usual; whether the discounts stack was not verified (see the report)."""
+    Prompt caching inside batches is applied as usual; whether the discounts stack was not verified (see the report).
+    later=True (_later): an order not answered when this visit's wait is over is NOT cancelled; it stays booked at its most, its row stays open and BatchLater is raised; a later visit reads it."""
     _wide_door(episode, batch=True)                                           # v12 V4c (step 2): a credit-only call is always direct, never a batch
+    if later:
+        _learn_door(); _ring_fence(role)
+        if ASK_TAPS: system = _tap(role, system, prompt)
+        full = full or (lambda: ask(role, system, prompt, want_json=want_json, max_tokens=max_tokens, episode=episode, fake_key=fake_key, temperature=temperature, _direct=True))
+        return _later(role, system, prompt, want_json, max_tokens, episode, temperature, slot, bid, gate, full, urgent, visit_wait_s() if max_wait_min is None else float(max_wait_min) * 60, group, may_cancel, may_order)
     _learn_door()
     _ring_fence(role)                                                      # v12 V4b step 9: the door
     chain_key, ecls = route(role)
@@ -1183,7 +1628,7 @@ def _batch_error(item):
 BATCH_CLOSE_LOOKS = 18         # AF-L3: _batch_close reads the status at most this many times, BATCH_CLOSE_GAP_S apart (about three minutes)
 BATCH_CLOSE_GAP_S = 10
 
-def _batch_close(bid, headers, episode=None):
+def _batch_close(bid, headers, episode=None, custom=""):
     """AF-L3 (audit c): close an abandoned batch so one request is never paid twice. Cancel it (a failed cancel is told, never raised), then read its status
     until processing_status is "ended" (bounded: BATCH_CLOSE_LOOKS reads). Returns the SUCCEEDED result item (the caller uses it - no direct call), None
     (ended without a usable answer: cancelled, expired or errored - the caller goes direct), or "open" (it never ended, or its answer could not be fetched:
@@ -1198,13 +1643,15 @@ def _batch_close(bid, headers, episode=None):
         if st.get("processing_status") == "ended": break
     else: return "open"
     try:
-        item = json.loads(requests.get(st["results_url"], headers=headers, timeout=120).text.strip().splitlines()[0])["result"]
+        lines = requests.get(st["results_url"], headers=headers, timeout=120).text.strip().splitlines()
+        item = next(x for x in map(json.loads, lines) if x.get("custom_id") == custom)["result"] if custom else json.loads(lines[0])["result"]
         return item if item.get("type") == "succeeded" else None
     except Exception as e:
         log(f"batch {bid}: ended, results not read ({str(e)[:120]})", "WARN", episode); return "open"
 
 VISION_ROLES = ("gem_flash", "gem_pro", "gem_flash")      # ask_vision's roads, in order: Flash, then Pro, then Flash again (JOB 52: the stills proof asks Flash alone)
 
+@_one_look
 def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES):
     """v8.2: independent frame check by Gemini Flash (then Pro). images = [(mime, base64 string)]. Returns parsed JSON, or None if no model could answer
     (the caller then reports 'vision check unavailable' and carries on: a missing judge never blocks and never fakes a pass). roles = the roads tried in order
@@ -1231,6 +1678,7 @@ def vision_down():
 
 INLINE_MAX = 20 * 1024 * 1024      # K11: Google's page on video understanding - "Always use the Files API when the total request size ... is larger than 20 MB"
 
+@_one_look
 def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_flash", fake=None, max_tokens=2000, think=None, low=False):
     """v10 (Outlier Lab): Gemini Flash watches the first `seconds` of a public YouTube video. Parsed JSON, or None (never raises).
     K11 (MEND list, the stranger's eye): `youtube_url` may be a MADE FILE on this machine (a small copy with its sound, made by ffmpeg): it is sent
@@ -1300,6 +1748,7 @@ def _watch_content(views, prompt, caption=None):
         out += [{"type": "image", "source": {"type": "base64", "media_type": _pic_type(f), "data": _b64(f)}} for f in v.get("frames") or []]
     return out + [{"type": "text", "text": prompt}]
 
+@_one_look
 def ask_watch(role, system, prompt, views, max_tokens=800, think=8000, waits=(90, 240), tight=False, episode=None, caption=None):
     """v12 V1c (the judged floor): ONE look of a first-time viewer - the openings of `views` ([{label, clip, frames}], in the order shown) and the prompt, to
     the chain of `role` (Gemini watches and hears the clips; Claude sees the film strips). Returns the parsed JSON (with "_tight" = True when the answer came
@@ -1334,6 +1783,9 @@ def ask_watch(role, system, prompt, views, max_tokens=800, think=8000, waits=(90
                 else: txt = _gemini(r, str(system), pr, max_tokens, 0.2, False, True, episode=episode, parts=_watch_parts(views, pr, caption), think=think)
             except Exception as e:
                 last = e
+                if isinstance(e, (FlexRefused, FlexWaited)):                                                                     # JOB 68: the half-price try was one of the look's tries
+                    if left: left.pop(0); log(f"{task} via {r}: {e} - asked again at the normal price", "WARN", episode); continue
+                    break
                 if _C.month_spend() == s0 and not isinstance(e, Declined):                                                       # (1) unpaid: wait and ask the same attempt again
                     if left:
                         w = left.pop(0); log(f"{task} via {r}: unpaid failure ({type(e).__name__}) - waiting {w}s and asking again", "WARN", episode); time.sleep(w); continue
