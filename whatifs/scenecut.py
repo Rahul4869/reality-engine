@@ -246,18 +246,13 @@ def views(ep):
     except ValueError: pass
     return max(seen, default=0)
 
-def _waits(lid, now):
-    """Is that film up and private until its hour? By the time its own sending wrote down (comicfilm._try); no row or no time = it is not known, the job asks YouTube."""
-    from whatifs import comicfilm as CF
-    at = parse_iso(CF._tried(lid).get("at") or ""); return bool(at and at > (now or now_utc()))
-
 def due(now=None, but=()):
     """The long film a scene job would work on now, "" = none. Reading only: the scene in the making; else the newest public film without one; else one whose only scene passed AGAIN_VIEWS.
     A film that waits for its hour keeps no other from its Short; but = the films this job found not public."""
     if not on(): return ""
-    from whatifs import manage as MG
+    from whatifs import manage as MG, shown as SHOWN
     if MG.paused(): return ""
-    all_ = {str(r.get("id")) for r in ST.rows(KIND)}; got = [i for i in (str(r["id"]) for r in films()) if i not in but and not _waits(i, now)]
+    all_ = {str(r.get("id")) for r in ST.rows(KIND)}; got = [str(r["id"]) for r in films() if str(r["id"]) not in but and SHOWN.public_hour(r, now)]
     begun = next((i for i in all_ if i not in but and _state(i)["now"]), "")
     if begun: return begun
     for lid in got:
