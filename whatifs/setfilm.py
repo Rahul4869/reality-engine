@@ -10,7 +10,8 @@ from whatifs import setjudge as SJ, setplan as SPL, storypics as PICS, storyrun 
 
 KIND, MADE = SJ.KIND, "setmade"
 W, H, FPS = 1920, 1080, 30
-BATCH = 36                      # so many pictures are made and kept in one go
+BATCH = 8                       # so many pictures are made and kept in one go: a job that dies in the middle loses no more than these (it was 36, about Rs 270, 25 Dec 2026)
+FREE_BATCH = 36                 # ... and on the free machine
 PICTURES_MIN, CLIPS_MIN, FILM_MIN = 40, 35, 65      # minutes the job must still have for the next pictures, for the clips, for the film with its look: an ESTIMATE: a wide film of 560 s took 16 minutes to cut offline, enlarging a picture takes 14 s (both measured online 25 Dec 2026)
 VOICE_S = 50.0                  # so much of the film is spoken in one piece (storyvoice.speak holds what runs over 59.5 s)
 LOST_MOST = 3                   # so many pictures may stay without a faultless one: the picture before it is shown instead, from another side; never the first, a hero or a clip
@@ -21,6 +22,11 @@ ZOOM = {"whole": (1.0, 0.5), "left": (1.4, 0.36), "middle": (1.4, 0.5), "right":
 
 class Held(RuntimeError): pass
 
+def _batch():
+    """How many pictures go in one go: few where they are bought; many on the free machine, which is loaded anew for each go and is no money of his."""
+    from whatifs import freemotion as FM
+    return FREE_BATCH if FM.on() else BATCH
+
 
 # ------------------------------------------------------------------ the money
 def price(pics, clips, sec, shown, writing=True, spoken=False, ep="", sheets=0, asks=0, letters=None):
@@ -28,7 +34,7 @@ def price(pics, clips, sec, shown, writing=True, spoken=False, ep="", sheets=0, 
     dollars reach; the rest is bought. sheets = the people drawn for it, asks = the looks that find what its near shots go near to, letters = what its voices speak (extra). credit_inr = what the free share would cost: it is no money of his and is said beside the sum. Wide clips are not measured on the machine (cloud_motion.GEN)."""
     from whatifs import freemotion as FM, looks as LK, models as MDL, samplekinds as SK
     u = S("USD_INR", float); p, c = math.ceil(pics * (1 + STR.AGAIN)), math.ceil(clips * (1 + STR.AGAIN)); w, h = Wide.EDIT; e = FM.CP.MODELS["edit"]
-    usd = (FM.CP.pictures_s("edit", [{"w": w, "h": h, "tries": 1, "refs": [1]}] * p) + (math.ceil(pics / BATCH) - 1) * FM.CP.pictures_s("edit", [])) * e["usd_s"] if p else 0.0
+    usd = (FM.CP.pictures_s("edit", [{"w": w, "h": h, "tries": 1, "refs": [1]}] * p) + (math.ceil(pics / _batch()) - 1) * FM.CP.pictures_s("edit", [])) * e["usd_s"] if p else 0.0
     usd += FM.CM.RATE * FM.CM.takes_s([{"w": Wide.CLIP[0], "h": Wide.CLIP[1], "n": 125, "tries": 1}] * c, False) if c else 0.0; free = 0.0
     if FM.on() and usd:
         try: had = sum(FM._n(r.get("usd"), 1.0) for r in FM._rows() if ep and str(r.get("ep")) == ep); free = max(0.0, min(1.0, (S("SET_FILM_USD", float) - had) / usd, (FM.free_usd() - FM.used_usd()) / usd))
@@ -74,7 +80,7 @@ def _pays(p, ep, pics, clips, sec, spoken=True, have=()):
     from whatifs import governor as G
     from whatifs.core import flush_costs
     flush_costs(); had, rest = _spent(ep), price(pics, clips, sec, _shown(p, sec), writing=False, spoken=spoken, ep=ep, **extra(p, have))["inr"]; most = _most(p)
-    ok, why = (False, f"Rs {had:.0f} are spent on it and Rs {rest:.0f} are to come; Rs {most:.0f} is the most") if had + rest > most else G.extras_allowed(rest, kind="spinoff")
+    ok, why = (False, f"Rs {had:.0f} are spent on it and Rs {rest:.0f} are to come; Rs {most:.0f} is the most") if had + rest > most else G.extras_allowed(rest, kind="film")
     if not ok: _no_money(p, ep, rest, why)
 
 def _no_money(p, ep, rest, why):
@@ -122,6 +128,18 @@ def _store(p, what, wd, names, note=None):
         for n in names: f.write(os.path.join(wd, n), n)
     SPL._row(MADE, f"{p['id']}|{what}", short_id=str(PUB.drive_upload(z, os.path.basename(z))[0]), json=SPL._js(note or {})); os.remove(z)
 
+def _rescued(p, ep, wd, what, had):
+    """The job stops in the middle of a batch: the whole pictures or clips it had got are paid, so they are kept before the error goes on its way (25 Dec 2026). had = {shot: its file}."""
+    from PIL import Image
+    try:
+        for k, f in had.items():
+            if what == "clip": os.replace(f, os.path.join(wd, f"c{k:03d}.mp4"))
+            else:
+                with Image.open(f) as im: im.convert("RGB").save(os.path.join(wd, f"p{k:03d}.png"))
+        if what == "clip": _store(p, "clips", wd, sorted(n for n in os.listdir(wd) if re.fullmatch(r"c\d{3}\.mp4", n)))
+        else: _store(p, f"pictures{min(had):03d}-{now_utc():%d%H%M%S%f}", wd, [f"p{k:03d}.png" for k in had], {"lost": []})
+    except Exception as e: log(f"set film {ep}: what was made before it stopped was not kept ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep)
+
 def _back(p, wd, only=""):
     """Everything earlier jobs made (or that one thing), on this job's disk: {what: its note}."""
     from whatifs import publish as PUB
@@ -142,7 +160,13 @@ class Wide(PICS.Machine):
 class WideStandIn(PICS.StandIn):
     PICTURE = "pic_google_wide"
 
-def words(st, k, short=False): return PICS.picture_words(st, k, short).replace("vertical 9:16", "wide 16:9")
+NAMED = re.compile(r"\b(?:lights?\b(?!-|\s+(?:skin|skinned|hair|haired|wood|wooden|blue|brown|gr[ea]y|green|red|pink|yellow|orange|purple|violet|white|beige|blonde?)\b(?!\s+and\b))|(?:day|moon|sun|star|candle|lamp|torch|fire|street|spot|head|flash|twi)lights?|lit|lamps?(?! posts?\b)|sun(?:ny|rise|set|shine)?|moon|candles?|dawn|dusk|twilight|morning|noon|afternoon|evening|nights?|daytime|sky|skies)\b", re.I)      # words that say what light a picture has: a light, a time of day, a sky; "a flight of stairs", "light brown hair" say none, "the light grey and weak" does
+def words(st, k, short=False):
+    """The words of picture k of a long film: a Short's, wide, with its far background clear in every mood (its shots go near into it) - and where the shot's own words or its place name a light, the light of the music's mood is
+    not said on top of it (25 Dec 2026: a grey photograph was ordered in a violet evening)."""
+    w = PICS.picture_words(st, k, short).replace("vertical 9:16", "wide 16:9"); x = ST.shots(st)[k - 1]; own = f"{x['start']} {next(p['words'] for p in st['places'] if p['id'] == x['place'])}"
+    for near, far in PICS.WIDE.items(): w = w.replace(near, far)
+    return w.replace(" " + PICS.light(st, k), "", 1) if NAMED.search(own) else w
 
 def people(p, ep, wd, by):
     """{figure: its sheet}: the kept people's own, those the set's Shorts were drawn from (their private archives), a new one only for somebody no Short has."""
@@ -362,21 +386,27 @@ def make(p, ep, wd):
             counted(p, ep, by, todo, film_, sec)      # its people are there: from here every picture and clip is counted against the film's own price
         see = lambda k, f: PICS.look(f, fs, k, refs.get(k), ep, width=1360)
         while todo:
-            some = todo[:BATCH]; _clock(PICTURES_MIN); _pays(p, ep, whole, len(film_), sec, have=have); whole -= len(some); tries = max(1, min(3, S("STORY_TRIES", int)))
+            some = todo[:_batch()]; _clock(PICTURES_MIN); _pays(p, ep, whole, len(film_), sec, have=have); whole -= len(some); tries = max(1, min(3, S("STORY_TRIES", int)))
             got, left = {}, list(some)
             while left:      # one that is "like" an earlier picture comes after it and is drawn from it too, as a Short's is (storypics._drawn)
                 now_ = [k for k in left if ST.like(fs, k) not in left]; left = [k for k in left if k not in now_]; page_ = {**refs, **{k: PICS._many(refs.get(k)) + [at(f"p{m:03d}.png")] for k in now_ if (m := ST.like(fs, k)) and os.path.exists(at(f"p{m:03d}.png"))}}
-                new = PICS._rounds("picture", now_, by, lambda m, want: m.pictures(fs, [(k, w, tries) for k, w in want], page_), lambda m, k: words(fs, k, short=m.name != "machine"), see, ep, tally, must=False); got.update(new)
+                try: new = PICS._rounds("picture", now_, by, lambda m, want: m.pictures(fs, [(k, w, tries) for k, w in want], page_), lambda m, k: words(fs, k, short=m.name != "machine"), see, ep, tally, must=False); got.update(new)
+                except Exception:
+                    if had := {k: x[0] for k, x in {**got, **PICS._count(ep)["picture"]}.items() if k in some}: _rescued(p, ep, wd, "picture", had)
+                    raise
                 for k in new:
                     with Image.open(new[k][0]) as im: im.convert("RGB").save(at(f"p{k:03d}.png"))
-            dry = _dry(ep, "picture", some, got); gone = [k for k in some if k not in got and k not in dry]; bad = gone if only else []; gone = [] if only else gone; lost |= set(gone); _lost(xs, lost); _store(p, f"pictures{some[0]:03d}" + (f"-{now_utc():%d%H%M%S%f}" if only or anew else ""), wd, [f"p{k:03d}.png" for k in got], {"lost": gone, **({"anew": cell} if anew and not dry else {})}); todo = todo[BATCH:]
+            dry = _dry(ep, "picture", some, got); gone = [k for k in some if k not in got and k not in dry]; bad = gone if only else []; gone = [] if only else gone; lost |= set(gone); _lost(xs, lost); _store(p, f"pictures{some[0]:03d}" + (f"-{now_utc():%d%H%M%S%f}" if only or anew else ""), wd, [f"p{k:03d}.png" for k in got], {"lost": gone, **({"anew": cell} if anew and not dry else {})}); todo = todo[len(some):]
             if dry: _no_money(p, ep, len(dry) * by[-1]._price(by[-1].PICTURE), f"what this film may cost leaves nothing for the picture of shot {', '.join(map(str, dry))}")
         if only: raise Waits(LOOKS + (f"; no faultless one was made for shot {', shot '.join(map(str, bad))}: the next start asks again" if bad else ""))
         for k in sorted(lost): _other_side(fs, k, lost); _fell(ep, "shots that show another shot's picture", k)
         if film_:
             _clock(CLIPS_MIN); _pays(p, ep, 0, len(film_), sec, have=have); c = v["clock"]
             shoot = lambda m, want: m.clips([(k, w, min(PICS.CLIP_MOST_S, c[k - 1]["end"] - c[k - 1]["start"] + 0.2)) for k, w in want], {k: at(f"p{ST.base(fs, k):03d}.png") for k, _w in want})
-            got = PICS._rounds("clip", film_, by, shoot, lambda m, k: PICS.clip_words(fs, k), see, ep, tally, must=False)
+            try: got = PICS._rounds("clip", film_, by, shoot, lambda m, k: PICS.clip_words(fs, k), see, ep, tally, must=False)
+            except Exception:
+                if had := {k: x[0] for k, x in PICS._count(ep)["clip"].items() if k in film_}: _rescued(p, ep, wd, "clip", had)
+                raise
             for k in got: os.replace(got[k][0], at(f"c{k:03d}.mp4"))
             _store(p, "clips", wd, [f"c{k:03d}.mp4" for k in clips if os.path.exists(at(f"c{k:03d}.mp4"))]); bad = [k for k in film_ if k not in got]
             if dry := _dry(ep, "clip", film_, got): _no_money(p, ep, len(dry) * by[-1]._price(by[-1].CLIPS[0]), f"what this film may cost leaves nothing for the clip of shot {', '.join(map(str, dry))}")

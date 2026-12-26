@@ -41,7 +41,7 @@ def test_the_whole_film_offline_from_its_plan_to_its_row(made):
 
 def test_it_goes_on_in_the_next_job_on_an_empty_disk_and_pays_nothing_twice(made, monkeypatch, tmp_path):
     """Job 1 has time for its voices and its people alone, job 2 for some pictures, job 3 for the rest: what was made comes back out of his Drive."""
-    bought = []; buy = PICS.StandIn._buy; monkeypatch.setattr(PICS.StandIn, "_buy", lambda self, kind, key, *a, **k: bought.append((kind, key)) or buy(self, kind, key, *a, **k)); monkeypatch.setattr(SF, "BATCH", 4); said = []; from whatifs import storyvoice as SV; sp = SV.speak; monkeypatch.setattr(SV, "speak", lambda *a: said.append(1) or sp(*a))
+    bought = []; buy = PICS.StandIn._buy; monkeypatch.setattr(PICS.StandIn, "_buy", lambda self, kind, key, *a, **k: bought.append((kind, key)) or buy(self, kind, key, *a, **k)); monkeypatch.setattr(SF, "_batch", lambda: 4); said = []; from whatifs import storyvoice as SV; sp = SV.speak; monkeypatch.setattr(SV, "speak", lambda *a: said.append(1) or sp(*a))
     left = iter([80, 10]); monkeypatch.setattr(SH, "time_left_min", lambda: next(left, 10)); a = SF.run(NOW); assert "the next job goes on" in a["waits"] and {k for k, _ in bought} <= {"pic_google"}; n = len(said); one = list(bought)
     shutil.rmtree(tmp_path / "job1"); left = iter([80, 10]); monkeypatch.setattr(SH, "time_left_min", lambda: next(left, 10)); b = SF.run(NOW); assert b["waits"] and b["id"] == a["id"] and len(said) == n; two = bought[len(one):]; assert len([1 for k, _ in two if k == "pic_google_wide"]) == 4 and not [1 for k, _ in two if k == "pic_google"]
     shutil.rmtree(tmp_path / "job1"); monkeypatch.setattr(SH, "time_left_min", lambda: None); c = SF.run(NOW); assert c["ok"] and c["id"] == a["id"] and len(said) == n; wide = [k for kind, k in bought if kind == "pic_google_wide"]; assert len(wide) == len(set(wide)) == 9 and len([1 for k, _ in bought if k.startswith("clip")]) == 5
@@ -108,7 +108,7 @@ def test_the_price_counts_every_picture_and_stops_the_film(made, monkeypatch, se
     b = SF.run(NOW + dt.timedelta(hours=25)); assert "Rs 2990 are spent" in b["waits"] and b["id"] == r["id"]      # what was spent on it counts
 
 def test_the_months_own_door_can_say_no(made, monkeypatch):
-    asked = []; monkeypatch.setattr(G, "extras_allowed", lambda inr, kind="", **k: asked.append((inr, kind)) or (False, "the month is full")); r = SF.run(NOW); assert r["waits"] == "money: the month is full" and asked[0][1] == "spinoff" and asked[0][0] > 50
+    asked = []; monkeypatch.setattr(G, "extras_allowed", lambda inr, kind="", **k: asked.append((inr, kind)) or (False, "the month is full")); r = SF.run(NOW); assert r["waits"] == "money: the month is full" and asked[0][1] == "film" and asked[0][0] > 50
 
 
 # ------------------------------------------------------------------ what holds it
