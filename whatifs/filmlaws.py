@@ -70,7 +70,9 @@ def named(lines):
         if l.get("moment"):
             m = l["moment"] if isinstance(l["moment"], dict) else {}
             p["moments"].append(dict({k: m.get(k) for k in MOMENT_KEYS}, word=m.get("word") or "", line=i))
-        if l.get("find"): p["find"].append({"what": l["find"], "told": i})
+        if l.get("find"):
+            x = l["find"] if isinstance(l["find"], dict) else {"what": l["find"]}
+            p["find"].append({"what": x.get("what"), "where_line": i, "first_comment": x.get("first_comment")})
     return p
 
 
@@ -159,8 +161,8 @@ def _place(f):
 def _sad_beat(f):
     out, run, climax = [], [], f.i(f.p.get("climax"))
     for i in range(len(f.lines) + 1):
-        if i < len(f.lines) and f.lines[i].get("sad") and (climax is None or i < climax): run.append(i); continue
-        if run and f.stop(run[-1]) - f.T[run[0]][0] > SAD_MOST_S + 1e-6: out.append(f'{f.at(run[0])}: sad for {f.stop(run[-1]) - f.T[run[0]][0]:.0f} s before the climax: lift it within {SAD_MOST_S:g} s.')
+        if i < len(f.lines) and f.lines[i].get("sad") and (f.kind == "long" or climax is None or i < climax): run.append(i); continue
+        if run and f.stop(run[-1]) - f.T[run[0]][0] > SAD_MOST_S + 1e-6: out.append(f'{f.at(run[0])}: sad for {f.stop(run[-1]) - f.T[run[0]][0]:.0f} s: lift it within {SAD_MOST_S:g} s.')
         run = []
     return out
 
@@ -192,14 +194,20 @@ def _moments(f):
 
 def _hidden_thing(f):
     v = f.p.get("find"); v = v if isinstance(v, list) else [v] if v else []
-    if len(v) != 1: return [f'line {f.i(v[1].get("told")) or 0 if len(v) > 1 and isinstance(v[1], dict) else 0}: {len(v)} hidden things are told, not one: exactly one line has "find": what it is.']
-    x = v[0] if isinstance(v[0], dict) else {}; i = f.i(x.get("told"))
+    if len(v) != 1: return [f'line {f.i(v[1].get("where_line")) or 0 if len(v) > 1 and isinstance(v[1], dict) else 0}: {len(v)} hidden things are told, not one: exactly one line has "find": what it is.']
+    x = v[0] if isinstance(v[0], dict) else {}; i = f.i(x.get("where_line"))
     if i is None or not str(x.get("what") or "").strip(): return ['line 0: the hidden thing is not told on a line: give that line "find": what it is.']
-    return [f'{f.at(i)}: the hidden thing is told too late: tell it before second {FIND_BY * f.end:.0f}.'] if f.T[i][0] > FIND_BY * f.end + 1e-6 else []
+    out = [f'{f.at(i)}: the hidden thing is told too late: tell it before second {FIND_BY * f.end:.0f}.'] if f.T[i][0] > FIND_BY * f.end + 1e-6 else []
+    if f.kind == "long":
+        what = str(x["what"]).strip().lower()
+        if what != _word(what): out.append(f'{f.at(i)}: the hidden thing\'s "what" is not one plain word: name the thing in one word.')
+        elif any(what in {_word(w) for w in _say(l).split()} for l in f.lines): out.append(f'{f.at(i)}: the hidden thing "{what}" is spoken in the film: no line says it.')
+        if not str(x.get("first_comment") or "").strip(): out.append(f'{f.at(i)}: the hidden thing has no "first_comment": write the comment that asks the viewers for it.')
+    return out
 
 
 def _one_ask(f):
-    v = f.p.get("find"); told = {x.get("told") for x in (v if isinstance(v, list) else [v]) if isinstance(x, dict)}
+    v = f.p.get("find"); told = {x.get("where_line") for x in (v if isinstance(v, list) else [v]) if isinstance(x, dict)}
     asks = [i for i, l in enumerate(f.lines) if i not in told and (ASK.search(_say(l)) or ASK.search(str(l.get("shown") or "")))]
     if len(asks) != ASKS:
         i = asks[1] if len(asks) > 1 else max(0, len(f.lines) - 1)
@@ -217,7 +225,12 @@ def _numbers(f):
     for t, a, _n in ev:
         near = [(i, n) for u, i, n in ev if t <= u < t + POWERS_S]
         if len({n for _i, n in near}) > POWERS_MOST: bad |= {i for i in range(a + 1, max(i for i, _n in near)) if len(_say(f.lines[i]).split()) > POWERS_WORDS}
-    return [f'{f.at(i)}: more than {POWERS_MOST} powers act around it and it has {len(_say(f.lines[i]).split())} spoken words: cut it to {POWERS_WORDS}.' for i in sorted(bad)]
+    said, again = set(), []
+    for i in dict.fromkeys(i for _t, i, _n in ev):
+        x = " ".join(_word(w) for w in _say(f.lines[i]).split())
+        if x and x in said: again.append(f'{f.at(i)}: the same rule sentence is said twice: say it once.')
+        said.add(x)
+    return again + [f'{f.at(i)}: more than {POWERS_MOST} powers act around it and it has {len(_say(f.lines[i]).split())} spoken words: cut it to {POWERS_WORDS}.' for i in sorted(bad)]
 
 
 LAWS = (_second_by_2, _three_steps, _end, _place, _sad_beat, _moments, _hidden_thing, _one_ask, _numbers)

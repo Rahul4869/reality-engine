@@ -231,6 +231,32 @@ def repair_inr():
     return round(price(ROLE["laws"][0], LAWS_TOKENS), 2)
 
 
+def sounds_order():
+    return "SOUND NAMES (the sound of a moment or of a shot is one of these and no other): " + ", ".join(_SND.placed())
+
+
+def _sounds(line):
+    """[(the dict, its field)] of every sound a line's moment names."""
+    m = line.get("moment") if isinstance(line.get("moment"), dict) else {}
+    return [(m, "hit_sound")] + [(x, "sound") for x in (m.get("build") if isinstance(m.get("build"), list) else []) if isinstance(x, dict)]
+
+
+def sound_faults(lines):
+    ours = set(_SND.placed())
+    return [f"line {i}: '{d[k]}' is not one of our sound names: take one of SOUND NAMES." for i, l in enumerate(lines) for d, k in _sounds(l) if d.get(k) and d[k] not in ours]
+
+
+def drop_sounds(lines):
+    """A name outside ours that the repair left is taken out: (lines, the names)."""
+    ours = set(_SND.placed()); out, gone = [], []
+    for line in lines:
+        line = json.loads(json.dumps(line))
+        for d, k in _sounds(line):
+            if d.get(k) and d[k] not in ours: gone.append(str(d[k])); d[k] = ""
+        out.append(line)
+    return out, gone
+
+
 def _in(system, prompt):
     from whatifs import models as M
     return M.est_tokens(system) + M.est_tokens(prompt)
@@ -612,7 +638,7 @@ Give the marks of THE FILM'S NINE LAWS on their lines, as the law words them: "i
 Mark "still": true on the lines of the great choice and of one still scene (two runs at most, up to 60 s and 40 s): no joke is asked there.
 Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up; 3 people praise or curse the hero to the face without knowing it was the hero; 4 an earlier joke returns, changed;
 5 two things the hero started run into each other; 6 somebody who never speaks does it alone, only seen. Use at least four kinds, none over 40 per cent of the jokes.
-8 to 12 chapters in the whole film. In act 3, the last 12 seconds speak into the next film: write NEXT_FILM where its name goes."""
+8 to 12 chapters in the whole film. The film ends at most 2.5 s after the line that answers its last question: nothing follows but one short line, and never a word about another film."""
 WEAK_ASK = """STEP: THE WEAK WINDOWS. Below are the windows of 20 seconds that are weakest by the counts (faults, no joke, nothing new). Write each again: same length, same place, same plants and pays, stronger.
 First ask which thing already running could get in the way here: a clash is better than a better sentence.
 Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in the same form]}]}"""
@@ -677,7 +703,7 @@ def words_step(spine, purse, ask, book):
     sc = spine["scenes"]; cut = [0, len(sc) // 3, 2 * len(sc) // 3, len(sc)]; lines, chapters, prev = [], [], []
     for a in range(3):
         before = _prompt("THE WHOLE ACT BEFORE\n" + json.dumps([{k: l[k] for k in ("say", "who", "seen", *FL.MARKS) if k in l} for l in prev]), "PLANTED, NOT YET PAID: " + (", ".join(open_plants(lines)) or "none")) if lines else ""
-        got = book.get(f"act{a + 1}", purse, lambda: ask_read(purse, ask, "words", _system(WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=round(sum(order_s()) / 2 * WPS / 3), s0=order_s()[0], s1=order_s()[1])),
+        got = book.get(f"act{a + 1}", purse, lambda: ask_read(purse, ask, "words", _system(WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=round(sum(order_s()) / 2 * WPS / 3), s0=order_s()[0], s1=order_s()[1]) + "\n" + sounds_order()),
                                                            _prompt("THE SPINE\n" + json.dumps(spine), before), read_act))
         chapters += [dict(c, line=c["line"] + len(lines)) for c in got["chapters"]]; lines += got["lines"]; prev = got["lines"]
     return lines, chapters
@@ -751,7 +777,7 @@ def read_mends(n):
 def laws_step(lines, chapters, faults, purse, ask, book, key="laws"):
     """A repair try of the film's nine laws: the writer gets the faults' sentences and gives the lines it changes. -> (lines, chapters), the chapters still on their lines."""
     shown = _prompt("THE LINES\n" + json.dumps([dict(l, i=i) for i, l in enumerate(lines)]), "WHAT THEY BREAK\n" + "\n".join(faults))
-    got = book.get(key, purse, lambda: ask_read(purse, ask, "laws", _system(LAWS_ASK), shown, read_mends(len(lines))))
+    got = book.get(key, purse, lambda: ask_read(purse, ask, "laws", _system(LAWS_ASK + "\n" + sounds_order()), shown, read_mends(len(lines))))
     out, at = [], []
     for i, l in enumerate(lines): at.append(len(out)); out += got.get(str(i), [l])
     if not out: raise Held("the mend of the film's laws left no line")
@@ -771,20 +797,24 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
     lines = weak_step(lines, purse, ask, book)
     said = []; lines, bored, wrong = readers_step(lines, purse, ask, book, said)
     lines = bored_step(lines, bored, wrong, purse, ask, book, said)
-    put_name = lambda ls: [dict(l, say=l["say"].replace(NEXT, next_title or "the next film")) for l in ls]
     for n in range(REPAIRS):
-        broken = FL.faults(FL.named(put_name(lines)), "long")
+        broken = FL.faults(FL.named(lines), "long") + sound_faults(lines) + tail_faults(lines)
         if not broken: break
         lines, chapters = laws_step(lines, chapters, broken, purse, ask, book, "laws" + (str(n + 1) if n else ""))
     E = ends(lines, chapters, idea["title"])
-    lines = put_name(lines)
     F = E + counts(lines, estimate(lines)) + FL.faults(FL.named(lines), "long")
     if F: raise NotReady(F, spine, lines)
-    moments = FL.named(lines)["moments"]
-    lines = [dict({k: v for k, v in l.items() if k != "moment"}, big=True) if l.get("moment") else l for l in lines]
-    return dict(spine, moments=moments), lines, chapters, book, purse
+    lines, gone = drop_sounds(lines); paper = FL.named(lines)
+    spine = dict(spine, moments=paper["moments"], find=paper["find"][0], **({"dropped": gone} if gone else {}))
+    lines = [dict({k: v for k, v in l.items() if k not in ("moment", "find")}, **({"big": True} if l.get("moment") else {})) for l in lines]
+    return spine, lines, chapters, book, purse
 
 
+
+
+def paper_notes(paper):
+    gone = paper.get("dropped") or []
+    return ["moment sounds that are not ours, left out: " + ", ".join(dict.fromkeys(gone))] if gone else []
 
 
 def moments_at(paper, clock):
@@ -1059,19 +1089,29 @@ def run(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None,
     rows = shots_step(lines, spine, purse, ask or _door, book)
     left = rows_faults(rows, lines, cast(lines, spine)) + counts(lines, estimate(lines), rows=rows)
     if left: raise Held("the shot table still breaks: " + "; ".join(left[:6]))
-    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": soft_faults(spine)}
+    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": soft_faults(spine) + paper_notes(spine)}
 
 
 # ------------------------------------------------------------------ part 5: the ends (the law's section THE ARC AND THE ENDS)
 CHAPTERS = (8, 12)
-NEXT = "NEXT_FILM"              # the writer writes this where the next film's name goes; code puts the name in
-NEXT_LAST_S, FIRST_S = 12.0, 30.0
+NEXT = "NEXT_FILM"              # the old tail into a next film: no line may carry it
+FIRST_S = 30.0
 GREETING = re.compile(r"\b(?:hello|hi|hey|welcome|greetings|good (?:morning|evening|afternoon))\b", re.I)
+
+
+def tail_faults(lines):
+    """The film ends at most filmlaws.END_AFTER_S after the line that answers its last question, and speaks of no next film."""
+    T, end = times(estimate(lines)); F = [f"line {i}: it speaks into a next film: cut that." for i, l in enumerate(lines) if NEXT in l["say"]]
+    said = [i for i, l in enumerate(lines) if l.get("answer")]
+    if said:
+        after = end + _hold(lines[-1]) - T[said[-1]][1]
+        if after > FL.END_AFTER_S + 0.01: F.append(f"line {said[-1]}: the film goes on {after:.1f} s after its last question is answered: end it at most {FL.END_AFTER_S:g} s after this line.")
+    return F
 
 
 def ends(lines, chapters, title=""):
     """What the ends of the law break, as "at 83 s: ...": 8 to 12 chapters, none telling the end (a telling word of the title's answer that the title and the names do not
-    already say), the last 12 s speaking into the next film (NEXT), no greeting in the first 30 s."""
+    already say), no tail after the last answer (tail_faults), no greeting in the first 30 s."""
     from whatifs import storyshort as SS
     T, end = times(estimate(lines)); F = []
     if not CHAPTERS[0] <= len(chapters) <= CHAPTERS[1]: F.append(f"at 0 s: {len(chapters)} chapters, not {CHAPTERS[0]} to {CHAPTERS[1]}")
@@ -1080,6 +1120,6 @@ def ends(lines, chapters, title=""):
     for c in chapters:
         hit = SS.own(c["name"]) & spoil; i = c.get("line") or 0
         if hit: F.append(f"at {T[i][0] if 0 <= i < len(T) else 0:.0f} s: the chapter '{c['name']}' tells the end ({', '.join(sorted(hit))})")
-    if not any(NEXT in l["say"] for i, l in enumerate(lines) if T[i][1] > end - NEXT_LAST_S): F.append(f"at {max(0.0, end - NEXT_LAST_S):.0f} s: the last {NEXT_LAST_S:.0f} s do not speak into the next film ({NEXT})")
+    for f in tail_faults(lines): i = int(f.split(":")[0].split()[1]); F.append(f"at {T[i][0]:.0f} s: {f.split(': ', 1)[1]}" if "goes on" in f else f"at {T[i][0]:.0f} s: a line speaks into a next film")
     F += [f"at {T[i][0]:.0f} s: a greeting" for i, l in enumerate(lines) if T[i][0] < FIRST_S and GREETING.search(l["say"])]
     return F

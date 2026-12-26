@@ -101,8 +101,8 @@ def test_each_law_breaks_its_own_paper_and_no_other(law, kind, spoil, words):
 
 def test_what_is_not_a_fault():
     ls = good(); span(50, 53, power="kettle")(ls); ls[52]["power"] = "lid"; assert FL.faults(FL.named(ls), "long") == []      # two powers
-    ls = good(); span(130, 135, sad=True)(ls); assert FL.faults(FL.named(ls), "long") == []      # sad after the climax
-    ls = good(); ls[30].update(say="the man would like a spoon and does not share it"); assert FL.faults(FL.named(ls), "long") == []      # no ask
+    ls = short(); ls[-1]["sad"] = True; assert FL.faults(FL.named(ls), "short") == []      # a short: sad after the climax
+    ls = good(); ls[30].update(say="the man would like a fork and does not share it"); assert FL.faults(FL.named(ls), "long") == []      # no ask
     ls = short(); ls[3].update(in_picture=[], say="one note"); assert FL.faults(FL.named(ls), "short") == []      # one insert under 1 s
 
 
@@ -150,7 +150,7 @@ def run(w, tmp_path): return CW.write(IDEA, "F1", ask=w, spent=lambda ep: 0.0, w
 
 def test_a_faulty_paper_gets_one_mend_with_the_sentences_and_goes_on(tmp_path):
     w = Faulty(lambda l: [dict(l, to_hero="Tom")]); _spine, lines, _ch, _book, _purse = run(w, tmp_path)
-    assert steps(w).count("laws") == 1 and steps(w)[-1] == "laws" and FL.faults(dict(FL.named(lines), moments=_spine["moments"]), "long") == []
+    assert steps(w).count("laws") == 1 and steps(w)[-1] == "laws" and FL.faults(dict(FL.named(lines), moments=_spine["moments"], find=_spine["find"]), "long") == []
     assert "line 0: nobody does or says anything to the hero by second 2" in w.asked[0].split("WHAT THEY BREAK\n", 1)[1]
 
 

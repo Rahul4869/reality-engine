@@ -100,3 +100,59 @@ def test_h_one_repair_costs_about_18_rupees_and_the_marks_are_asked(monkeypatch)
     assert 16 <= CW.repair_inr() <= 20
     for m in FL.MARKS: assert f'"{m}"' in CW.WORDS_ASK, m
     s = ST.shots_system({"hero"}); assert all(f'"{m}"' in s for m in ("moment", "find", "power"))
+
+
+# F: our sound names
+class Repairs(T.Writer):
+    """The writer whose repair gives every line back as it was."""
+    def __call__(self, role, prompt, **kw):
+        self.said = getattr(self, "said", []) + [(kw["step"], kw["system"], prompt)]
+        if kw["step"] != "laws": return super().__call__(role, prompt, **kw)
+        self.log.append((role, "laws")); line = json.loads(prompt.split("THE LINES\n", 1)[1].split("\n\n")[0])[0]
+        return {"lines": [{"i": line.pop("i"), "to": [line]}]}
+
+
+def test_f_a_sound_that_is_not_ours_gets_a_repair_and_is_then_left_out_with_one_note(tmp_path):
+    from whatifs import storysound as SS, stagewrite as ST
+    w = Repairs(); w.lines[30]["moment"] = dict(w.lines[30]["moment"], hit_sound="a mighty boom")
+    got = CW.run(T.IDEA, "F1", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
+    words = next(s for k, s, _p in w.said if k == "words"); assert ", ".join(SS.placed()) in words and ", ".join(SS.placed()) in ST.shots_system({"hero"})
+    assert any("a mighty boom" in p for k, _s, p in w.said if k == "laws") and got["paper"]["moments"][0]["hit_sound"] == ""
+    assert [n for n in got["soft"] if "a mighty boom" in n] and len([n for n in got["soft"] if "sound" in n]) == 1
+
+
+# B: no tail into a next film
+def test_b_the_film_ends_within_two_and_a_half_seconds_of_its_last_answer():
+    lines = T.good(); ch = [{"name": f"tea {k}", "line": 10 * k} for k in range(10)]
+    assert CW.ends(lines, ch) == []
+    lines[149]["say"] = "the man and the kettle wait now for a very long time again"
+    assert any("after its last question" in f for f in CW.ends(lines, ch))
+    lines = T.good(); lines[149]["say"] = "now see NEXT_FILM"; assert any("next film" in f for f in CW.ends(lines, ch))
+    for text in (CW.WORDS_ASK, CW.law()): assert "NEXT_FILM" not in text and "2.5 s after" in text
+
+
+# C: no sad stretch over 15 s
+def test_c_a_sad_stretch_over_fifteen_seconds_is_a_fault_after_the_climax_too():
+    ls = T.good()
+    for l in ls[130:135]: l["sad"] = True
+    got = FL.faults(FL.named(ls), "long"); assert len(got) == 1 and "sad for 21" in got[0], got
+
+
+# I: one hidden thing
+def test_i_the_find_is_a_thing_that_is_never_spoken_and_stands_in_the_paper(tmp_path, monkeypatch):
+    got = CW.run(T.IDEA, "I1", ask=T.Writer(), spent=lambda ep: 0.0, work=str(tmp_path))
+    assert got["paper"]["find"] == {"what": "spoon", "where_line": 40, "first_comment": "Did you see the spoon?"} and not any("find" in l for l in got["lines"])
+    for spoil, why in ((dict(first_comment=""), "first_comment"), (dict(what="kettle"), "spoken"), (dict(what="a red spoon"), "one plain word")):
+        ls = T.good(); ls[40]["find"].update(spoil); f = FL.faults(FL.named(ls), "long"); assert len(f) == 1 and why in f[0], f
+    from whatifs import stagewrite as ST
+    from tests import test_stagewrite as TS
+    lines = TS.paper(); rooms = TS.rooms(); rows = [TS.plain(i, lines=lines) for i in range(40)]
+    out = ST.put_find(rows, {"find": {"what": "spoon", "where_line": 7}}, rooms)
+    assert [t["what"] for t in out[7]["things"]].count("spoon") == 1 and ST.hard_faults(out, lines, {"hero", "Nina", "boss"}, rooms) == ST.hard_faults(rows, lines, {"hero", "Nina", "boss"}, rooms)
+
+
+# M: a rule sentence is said once
+def test_m_the_same_rule_sentence_is_never_said_twice():
+    ls = T.good(); ls[50].update(say="the kettle sings at every lie", power="kettle"); ls[90].update(say="the kettle sings at every lie", power="kettle")
+    got = FL.faults(FL.named(ls), "long"); assert len(got) == 1 and "twice" in got[0], got
+    assert "large numbers" in CW.law()

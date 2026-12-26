@@ -25,8 +25,8 @@ def marked(lines):
     for k, i in enumerate((30, 70, 86, 116, 142)):      # outside the runs the older tests make still or hold
         lines[i].update(hold=1.25, new=True, moment={"word": "", "at": 0, "build": [{"from": -1, "to": 0, "sound": "beep", "cut": "near"}], "out_from": 0, "out_to": 1.2,
                                                      "hit_sound": ("gong", "bell", "knock", "thud", "snap")[k], "face_from": "calm", "face_to": "surprised"}); lines[i + 1]["new"] = True
-    lines[40]["find"] = "a red spoon"; lines[120]["climax"] = True
-    lines[147]["answer"] = False; lines[148].update(answer=True, story_end=True); lines[149]["shown"] = "subscribe"
+    lines[40]["find"] = {"what": "spoon", "first_comment": "Did you see the spoon?"}; lines[120]["climax"] = True
+    lines[147]["answer"] = False; lines[148].update(answer=True, story_end=True); lines[149].update(say="the man and the kettle wait now", shown="subscribe")
     return lines
 
 
@@ -37,8 +37,8 @@ def faults(lines, rows=()):
 def test_the_good_set_has_no_fault_and_its_clock_runs_at_the_speed_of_speech():
     lines = good(); clock = CW.estimate(lines)
     assert faults(lines) == []
-    assert len(clock["words"]) == 12 * N - 8 and len(clock["lines"]) == N and clock["lines"][3] == {"first": 28, "last": 39, "who": ""}      # the three steps of the opening are short lines
-    assert clock["words"][-1]["t1"] == pytest.approx((12 * N - 8) / CW.WPS + 5 * 1.25)      # and five moments hold 1.25 s
+    assert len(clock["words"]) == 12 * N - 13 and len(clock["lines"]) == N and clock["lines"][3] == {"first": 28, "last": 39, "who": ""}      # the three steps of the opening are short lines
+    assert clock["words"][-1]["t1"] == pytest.approx((12 * N - 13) / CW.WPS + 5 * 1.25)      # and five moments hold 1.25 s
 
 
 def _set(i, **kw):
@@ -182,7 +182,7 @@ def spine():
 class Writer:
     """Faked answers for each step; `say` overrides one step's answer (a callable of the prompt, or a list used in turn)."""
     def __init__(self, **say):
-        self.log, self.say, self.lines = [], say, good(); self.lines[149]["say"] = "the man and the kettle wait now for NEXT_FILM"
+        self.log, self.say, self.lines = [], say, good(); self.lines[149]["say"] = "the man and the kettle wait now"
     def __call__(self, role, prompt, **kw):
         step = kw["step"]; self.log.append((role, step))
         if step in self.say:
@@ -349,7 +349,7 @@ def test_the_law_keeps_its_seven_rules_and_adds_the_arc_and_the_ends_numbered():
     nums = [int(l.split(".")[0]) for l in arc.splitlines() if l[:1].isdigit()]; assert nums == list(range(1, 32))      # Job 82: 20 to 24; 26 Dec: 25 to 31
     for w in ("1,340 to 1,850 words", "0 to 15 s", "To 3:30", "At 40 to 55 per cent", "To 75 per cent", "To 90 per cent", "first picture returns", "9 s between two new", "35 s", "paid twice",
               "40 per cent of the jokes", "No joke while", "None to two true facts", "Exactly one question", "last 120 s", "14 words", "by 12 s the rule", "by 25 s the first laugh",
-              "by 30 s one second of the worst", "no greeting", "8 to 12 chapters", "named as a joke", "heart, laugh, riddle", "last 12 s speak into one next film", "NEXT_FILM"):
+              "by 30 s one second of the worst", "no greeting", "8 to 12 chapters", "named as a joke", "heart, laugh, riddle", "2.5 s after the line that answers"):
         assert w in arc, w
 
 
@@ -364,17 +364,17 @@ def _ends(lines=None, chapters=None, title="What if your kettle sang"):
 
 @pytest.mark.parametrize("spoil, why", [
     (lambda ls, ch: ch.__delitem__(slice(3, None)), "chapters, not 8 to 12"), (lambda ls, ch: ch.extend(copy.deepcopy(ch)), "chapters, not 8 to 12"),
-    (lambda ls, ch: ch[2].update(name="the window waits"), "tells the end"), (lambda ls, ch: ls[149].update(say="the man and the kettle wait"), "next film"),
+    (lambda ls, ch: ch[2].update(name="the window waits"), "tells the end"), (lambda ls, ch: ls[149].update(say="now see NEXT_FILM"), "next film"),
     (lambda ls, ch: ls[2].update(say="hello and welcome to the kettle film"), "greeting")])
 def test_the_ends_are_counted(spoil, why):
     lines = [CW.read_line(l) for l in Writer().lines]; ch = [{"name": f"tea for one {k}", "line": 10 * k} for k in range(10)]
     assert _ends(lines, ch) == []; spoil(lines, ch); got = _ends(lines, ch); assert any(why in f for f in got), got
 
 
-def test_run_returns_the_chapters_and_code_puts_the_next_films_name_in(tmp_path):
+def test_run_returns_the_chapters_and_speaks_into_no_next_film(tmp_path):
     got = CW.run(dict(IDEA, next="The Spoon That Hums"), "E11", ask=Writer(), spent=lambda ep: 0.0, work=str(tmp_path))
     assert [c["name"] for c in got["chapters"]] == [f"tea for one {a}{j}" for a in range(3) for j in range(4)] and [c["line"] for c in got["chapters"]][:5] == [0, 12, 24, 36, 50]
-    assert got["lines"][-1]["say"].endswith("for The Spoon That Hums") and not [l for l in got["lines"] if CW.NEXT in l["say"]]
+    assert not [l for l in got["lines"] if "The Spoon That Hums" in l["say"]] and not [l for l in got["lines"] if CW.NEXT in l["say"]]
 
 
 def test_a_whole_run_whose_every_call_costs_its_most_is_held_before_it_passes_the_stop(tmp_path):

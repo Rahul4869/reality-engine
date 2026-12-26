@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json, os, re
 
-from whatifs import comicwrite as CW, stagerows as SR
+from whatifs import comicwrite as CW, stagerows as SR, storysound as SND
 
 # ------------------------------------------------------------------ the rooms: one cheap step before the shots. The stage has its sets (stagerows.catalogue): the writer picks, nothing is invented
 ROOMS_INR, ROOMS_ROLE = 4, "story_reader"      # the step's usual rupees and who answers; kept here, not in comicwrite.STEP_INR, which prices a film of drawings
@@ -124,7 +124,7 @@ STANDIN_WANTS = "wants to see what comes next"      # a stand-in is known by the
 def shots_system(people):
     w = {k: "|".join(v) for k, v in SR.WORDS.items()}
     w.update(people="|".join(sorted(people)), actions="|".join(SR.ACTIONS), faces="|".join(SR.FACES), goes=", ".join(SR.GOES), most=SR.WHO_MOST)
-    return CW._prompt(SHOTS % w, CW.ONLY_JSON)
+    return CW._prompt(SHOTS % w, CW.sounds_order(), CW.ONLY_JSON)
 
 
 def names(lines, people):
@@ -386,16 +386,18 @@ def _part_reader(lines, ids):
     return read
 
 
-def shots_step(lines, spine, rooms, purse, ask, book):
+def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
     """The rows in comicwrite.PARTS parts, the refused ones asked once more, a row still refused stood in for by code."""
-    people = CW.cast(lines, spine) - {"dog"}; n = len(lines); big = {m["line"]: {k: m[k] for k in ("word", "face_from", "face_to")} for m in (spine or {}).get("moments") or []}; cut = [round(k * n / CW.PARTS) for k in range(CW.PARTS + 1)]; rows = []; system = shots_system(set(names(lines, people).values()))
+    people = CW.cast(lines, spine) - {"dog"}; n = len(lines); big = {m["line"]: {k: m[k] for k in ("word", "face_from", "face_to")} for m in (spine or {}).get("moments") or []}; hid = (spine or {}).get("find") or {}; cut = [round(k * n / CW.PARTS) for k in range(CW.PARTS + 1)]; rows = []; system = shots_system(set(names(lines, people).values()))
     for p in range(CW.PARTS):
         ids = range(cut[p], cut[p + 1]); seen = rooms_shown(rooms, dict.fromkeys(lines[i]["place"] for i in ids))
         shown = json.dumps([{"i": i, "say": lines[i]["say"], "who": lines[i]["who"], "place": lines[i]["place"], "words": len(lines[i]["say"].split()),
-                             **{k: lines[i][k] for k in ("seen", "shown", "find", "power") if lines[i].get(k)}, **({"moment": big[i]} if i in big else {})} for i in ids])
+                             **{k: lines[i][k] for k in ("seen", "shown", "power") if lines[i].get(k)}, **({"moment": big[i]} if i in big else {}), **({"find": hid["what"]} if hid.get("where_line") == i else {})} for i in ids])
         rows += book.get(f"stage{p + 1}", purse, lambda: CW.ask_read(purse, ask, "shots", system, CW._prompt(seen, "THE LINES\n" + shown), _part_reader(lines, ids)))
     rows = [norm(r, lines, rooms, people) for r in rows]
-    bad = {i: f for i, f in ((i, row_faults(r, lines, people, rooms)) for i, r in enumerate(rows)) if f}
+    ours = set(SND.placed()); strange = lambda r: isinstance(r, dict) and bool(r.get("sound")) and r["sound"] not in ours
+    odd = lambda r: [f"sound '{r['sound']}' is not one of SOUND NAMES"] if strange(r) else []
+    bad = {i: f for i, f in ((i, row_faults(r, lines, people, rooms) + odd(r)) for i, r in enumerate(rows)) if f}
     if bad:
         shown = json.dumps([{"i": i, "row": rows[i], "faults": f} for i, f in bad.items()])
         seen = rooms_shown(rooms, dict.fromkeys(lines[rows[i]["line"]]["place"] for i in bad if isinstance(rows[i], dict) and _line_ok(rows[i], lines)))
@@ -409,7 +411,9 @@ def shots_step(lines, spine, rooms, purse, ask, book):
             if i is None: continue      # a row of no line: the shot before it goes on
             r = stand_in(i, r["word"] if isinstance(r["word"], int) and 0 <= r["word"] < len(lines[i]["say"].split()) else 0, lines, rooms, r)
         out.append(r)
-    return out
+    gone = [str(r["sound"]) for r in out if strange(r)]
+    if gone and notes is not None: notes.append("shot sounds that are not ours, left out: " + ", ".join(dict.fromkeys(gone)))
+    return [dict(r, sound="") if strange(r) else r for r in out]
 
 
 # ------------------------------------------------------------------ after the writer: code's mends
@@ -524,6 +528,17 @@ def carry(rows, lines, spine, rooms):
     return out
 
 
+def put_find(rows, spine, rooms):
+    """The one hidden thing lies in the picture of its line: a thing of the shot, never spoken."""
+    hid = (spine or {}).get("find") or {}; what, i = hid.get("what"), hid.get("where_line")
+    if not what: return rows
+    k = next((k for k, r in enumerate(rows) if r["kind"] != "insert" and r["line"] == i), None)
+    if k is None: k = max((k for k, r in enumerate(rows) if r["kind"] != "insert" and r["line"] <= i), default=None)
+    if k is None or what in [t["what"] for t in rows[k]["things"]]: return rows
+    r = rows[k]; at = _free(r.get("set") or r["place"], {p["spot"] for p in r["who"]} | {t["at"] for t in r["things"]})
+    return rows[:k] + [dict(r, things=r["things"] + [{"what": what, "at": at, "state": "", "text": ""}])] + rows[k + 1:]
+
+
 def stills(rows, lines):
     """More than MOVES_MOST of the shots move the camera: the least needed stand still (a followed walk is needed most, then the longer shot)."""
     d = CW.lengths(rows, lines); moved = [i for i, r in enumerate(rows) if r["camera"]["move"] != "still"]; over = len(moved) - int(SR.MOVES_MOST * len(rows))
@@ -576,8 +591,9 @@ def wanted(book):
 def run(spine, lines, chapters, book, purse, ask):
     """The rest of comicwrite.run for a film of the stage: the rooms, the rows, code's mends. Held when a fault the drawer cannot draw is left."""
     rooms = rooms_step(lines, purse, ask, book)
-    rows = settle(_order(shots_step(lines, spine, rooms, purse, ask, book), lines, rooms))
+    notes = []; rows = settle(_order(shots_step(lines, spine, rooms, purse, ask, book, notes), lines, rooms))
     rows = settle(close(stills(carry(inserts(fill(rows, lines, rooms), lines), lines, spine, rooms), lines), lines))
+    rows = put_find(rows, spine, rooms)
     wet = [r for r in rows if r["light"] == "rain" and "rain" not in SR.catalogue()[r["set"]]["lights"]]      # street and square hold K.rain as a list, which the drawer would call
     for r in wet: r["light"] = "day"
     stood = sum(str(r["wants"]).endswith(STANDIN_WANTS) for r in rows)
@@ -587,4 +603,4 @@ def run(spine, lines, chapters, book, purse, ask):
         if stood > STANDINS_MOST * len(rows): raise CW.Held(f"{stood} of {len(rows)} shots are stand-ins, more than {STANDINS_MOST:.0%}".replace("%", " per cent"))
     left = hard_faults(rows, lines, CW.cast(lines, spine) - {"dog"}, rooms)
     if left: raise CW.Held("the shot table still breaks: " + "; ".join(left[:6]))
-    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine) + room_notes(rooms) + ([f"{len(wet)} shots asked for rain: these sets do no rain, drawn by day"] if wet else []) + ([f"{stood} of {len(rows)} shots are stand-ins"] if stood else []) + count_faults(rows, lines)}
+    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine) + CW.paper_notes(spine) + notes + room_notes(rooms) + ([f"{len(wet)} shots asked for rain: these sets do no rain, drawn by day"] if wet else []) + ([f"{stood} of {len(rows)} shots are stand-ins"] if stood else []) + count_faults(rows, lines)}
