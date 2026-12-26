@@ -98,7 +98,7 @@ def test_the_oldest_idea_becomes_a_comic_film_step_by_step_and_goes_up(road):
     assert road.bought == ["place_kitchen.png", "place_garden.png", "place_roof.png", "pic_3.png"]      # the most used first
     assert {"write", "script", "voice", "rec", "film", "pic-place_kitchen", "pic-pic_3", "scene000"} <= made_steps(fid)
     x = row(fid); assert (x["kind"], x["format"], x["title"]) == ("setfilm", "comic", "The Kettle That Flew") and DOOR.verdict(fid)[0] == "pass" and x["yt_id"] == "vidPUB"
-    assert road.up[0][0] == "public" and road.up[0][2].startswith("0:00 part 0")
+    assert road.up[0][0] == "public" and "\n0:00 part 0" in road.up[0][2]
     (pr, pd), = paper(); assert pr["short_id"] == f"made: {fid}"
     short = next(json.loads(s["json"]) for s in ST.rows("comicrec") if s["id"] == fid); assert short == {"title": "The Kettle That Flew", "engine": "grows", "palette": "warm", "opening": "thing", "ending": "return"}
     wd = os.path.join(core.WORK, "back"); os.makedirs(wd, exist_ok=True); SF._back({"id": fid}, wd, "rec"); rec = json.load(open(os.path.join(wd, "comic.json")))
