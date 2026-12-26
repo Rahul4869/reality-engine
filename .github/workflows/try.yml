@@ -1,0 +1,39 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "python -B -m pytest -q -p no:cacheprovider tests/test_clickrules_26dec.py tests/test_comicstage.py tests/test_filmkeep_25dec.py tests/test_j91_a.py tests/test_job61_long.py tests/test_job67_dollars.py tests/test_job90.py tests/test_long_road.py tests/test_longfirst_25dec.py tests/test_longposted_26dec.py tests/test_newworld_26dec.py tests/test_scenecut_26dec.py tests/test_set_first_24dec.py tests/test_sheetkeep_26dec.py tests/test_stagejob.py tests/test_taken_away_long_26dec.py tests/test_wide_near_25dec.py"
+          - "python -B -m pytest -q -p no:cacheprovider tests/test_alonelong_25dec.py tests/test_comiccheck.py tests/test_comicwrite.py tests/test_filmlight_25dec.py tests/test_job61_doors.py tests/test_job61_maker.py tests/test_job89.py tests/test_job_imports.py tests/test_longage_30dec.py tests/test_longlearn_26dec.py tests/test_loss_sticks_26dec.py tests/test_paintedcover_27dec.py tests/test_seams_26dec.py tests/test_set_plan.py tests/test_stagecloud.py tests/test_stagemends.py tests/test_the_end_27dec.py"
+          - "python -B -m pytest -q -p no:cacheprovider tests/test_alonepublic_26dec.py tests/test_comicfilm.py tests/test_cutwords_25dec.py tests/test_freecredit_26dec.py tests/test_job61_joined.py tests/test_job61_month.py tests/test_job8_flex_film_26dec.py tests/test_k2_reading.py tests/test_longbegun_25dec.py tests/test_longmoney_26dec.py tests/test_m0_samples.py tests/test_rehearse_22dec.py tests/test_set_film.py tests/test_setjoin_25dec.py tests/test_stagefilm.py tests/test_stagesound.py tests/test_unread_cost_26dec.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
