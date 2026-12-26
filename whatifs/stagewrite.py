@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json, os, re
 
-from whatifs import comicwrite as CW, filmlaws as FL, stagerows as SR, storysound as SND
+from whatifs import clickrules as CK, comicwrite as CW, filmlaws as FL, stagerows as SR, storysound as SND
 
 # ------------------------------------------------------------------ the rooms: one cheap step before the shots. The stage has its sets (stagerows.catalogue): the writer picks, nothing is invented
 ROOMS_INR, ROOMS_ROLE = 4, "story_reader"      # the step's usual rupees and who answers; kept here, not in comicwrite.STEP_INR, which prices a film of drawings
@@ -86,7 +86,15 @@ def rooms_step(lines, purse, ask, book):
     """The set of each place of the words, asked once (again when refused)."""
     want = places(lines)
     shown = json.dumps([{"place": p, "lines": [l.get("seen") or l["say"] for l in lines if l["place"] == p and (l.get("seen") or any(w in l["say"].lower() for w in STANDING))]} for p in want])
-    return book.get("rooms", purse, lambda: CW.ask_read(_Small(purse), ask, "rooms", rooms_system(), "THE PLACES\n" + shown, lambda d: read_rooms(d, want)))
+    system, prompt, covers = rooms_system(), "THE PLACES\n" + shown, []
+    if CK.on():      # the two covers are ordered in the same call (clickrules): code puts right whatever of it is wrong or missing
+        try: system, prompt = CW._prompt(system, CK.COVER_ASK), CW._prompt(prompt, "THE OPENING\n" + json.dumps(CK.opening(lines)))
+        except Exception: pass      # no order is asked: code builds it from the story
+    def read(d):
+        out = read_rooms(d, want); covers[:] = [d.get("covers")] if isinstance(d.get("covers"), dict) else []; return out
+    rooms = book.get("rooms", purse, lambda: CW.ask_read(_Small(purse), ask, "rooms", system, prompt, read))
+    if covers: book.get("cover_order", purse, lambda: covers[0])
+    return rooms
 
 
 # ------------------------------------------------------------------ the rows: their words, the order to the writer, the refused ones, the stand-in
@@ -128,7 +136,8 @@ def shots_system(people):
     w = {k: "|".join(v) for k, v in SR.WORDS.items()}
     w.update(people="|".join(sorted(people)), actions="|".join(SR.ACTIONS), faces="|".join(SR.FACES), goes=", ".join(SR.GOES), most=SR.WHO_MOST)
     w.update(crowd="|".join(SR.CROWD_DEEDS), crowd_one=SR.CROWD_ONE, animals="|".join(SR.ANIMAL_DEEDS), animal_action="; ".join(f"{k}: " + "|".join(v) for k, v in SR.ANIMAL_DEEDS.items()))
-    return CW._prompt(SHOTS % w, CW.sounds_order(), CW.ONLY_JSON)
+    deeds = "\n".join(SR.DEED_LINES[n] for n in SR.DEED_LINES) + "\nAn old word means the new deed: hug means comfort, pull means pull_resist, cry_c3 means cry, laugh_c3 means laugh. For a two-person deed both people in the shot carry the same action word; the first in \"who\" takes the first part, the other the second (for comfort the first is held and the second holds him)."
+    return CW._prompt(SHOTS % w, deeds, CW.sounds_order(), CW.ONLY_JSON)
 
 
 def names(lines, people):
@@ -178,12 +187,12 @@ def norm(row, lines, rooms, people):
     who = []
     for p in r["who"] if isinstance(r["who"], list) else [] if r["who"] is None else [r["who"]]:
         if isinstance(p, dict):
-            p = {k: p.get(k) or None for k in SR.PERSON}; p.update(person=name(p["person"]), action=p["action"] or "idle", face=p["face"] or (l.get("face") if l.get("face") in SR.FACES else "calm"),
+            p = {k: p.get(k) or None for k in SR.PERSON}; p.update(person=name(p["person"]), action=SR.ACTION_ALIASES.get(p["action"] or "idle", p["action"] or "idle"), face=p["face"] or (l.get("face") if l.get("face") in SR.FACES else "calm"),
                                                                    faces=name(p["faces"]), target=name(p["target"]))
             if p["action"] not in SR.GOES: p["to_spot"] = None
         who.append(p)
     r["who"] = who
-    r["beats"] = [{"at": b.get("at", 0.5), "who": b.get("who") or 0, "action": b.get("action") or None, "face": b.get("face") or None, "faces": name(b.get("faces"))} if isinstance(b, dict) else b for b in r["beats"] or []]
+    r["beats"] = [{"at": b.get("at", 0.5), "who": b.get("who") or 0, "action": SR.ACTION_ALIASES.get(b.get("action"), b.get("action")) or None, "face": b.get("face") or None, "faces": name(b.get("faces"))} if isinstance(b, dict) else b for b in r["beats"] or []]
     c = dict(CAMERA, **{k: v for k, v in (r["camera"] if isinstance(r["camera"], dict) else {}).items() if v}); c["on"] = name(c["on"]) or ""
     if not c["on"]: c["on"] = who[0]["person"] if len(who) == 1 and isinstance(who[0], dict) else "all" if who else str(next((t.get("what") for t in r["things"] if isinstance(t, dict)), None) or "all")
     held = {p["holds"] for p in who if isinstance(p, dict) and p["holds"]}
@@ -337,6 +346,19 @@ def stand_in(line, word, lines, rooms, like=None):
             "camera": {"view": "front", "on": who, "size": "waist", "move": "still"},
             "who": [{"person": who, "spot": _free(of, ()), "to_spot": None, "action": "talk" if l.get("who") else "idle", "target": None, "faces": "you", "face": l.get("face") if l.get("face") in SR.FACES else "calm", "holds": None}],
             "things": [], "insert": None, "beats": [], "wants": f"{who} {STANDIN_WANTS}", "sound": ""}, lines, rooms)
+
+
+def plainer(rows, i, lines, spine, rooms):
+    """The table with shot i drawn more plainly, for a fault seen in its picture: first the same people and deeds from the front with a still camera; when it was that already, was typed by hand or is a card, the plain shot by code.
+    A table that would bring a fault the drawer cannot draw is not taken: then the rows come back as they are."""
+    if not 0 <= i < len(rows): return rows
+    r = rows[i]; c = r["camera"]; front = {"view": "front", "on": c["on"], "size": {"eyes": "face", "room": "whole"}.get(c["size"], c["size"]), "move": "still"}
+    tries = [] if r["kind"] == "insert" or r.get("own") or c == front else [dict(r, camera=front)]
+    people = CW.cast(lines, spine) - {"dog"}; kind = lambda t: {f.split(": ", 1)[1] for f in hard_faults(t, lines, people, rooms)}; had = kind(rows)
+    for new in tries + [stand_in(r["line"], r["word"], lines, rooms, r)]:
+        got = settle(rows[:i] + [new] + rows[i + 1:])
+        if got[i] != r and not kind(got) - had: return got
+    return rows
 
 
 def _order(rows, lines, rooms, clock=None):
@@ -685,4 +707,5 @@ def run(spine, lines, chapters, book, purse, ask):
         if stood > STANDINS_MOST * len(rows): raise CW.Held(f"{stood} of {len(rows)} shots are stand-ins, more than {STANDINS_MOST:.0%}".replace("%", " per cent"))
     left = hard_faults(rows, lines, CW.cast(lines, spine) - {"dog"}, rooms)
     if left: raise CW.Held("the shot table still breaks: " + "; ".join(left[:6]))
-    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine) + CW.paper_notes(spine) + notes + room_notes(rooms) + ([f"{len(wet)} shots asked for rain: these sets do no rain, drawn by day"] if wet else []) + ([f"{stood} of {len(rows)} shots are stand-ins"] if stood else []) + count_faults(rows, lines)}
+    order = book.get("cover_order", purse, dict) if os.path.exists(os.path.join(book.dir, "cover_order.json")) else None
+    return {**({"cover_order": order} if order else {}), "paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine) + CW.paper_notes(spine) + notes + room_notes(rooms) + ([f"{len(wet)} shots asked for rain: these sets do no rain, drawn by day"] if wet else []) + ([f"{stood} of {len(rows)} shots are stand-ins"] if stood else []) + count_faults(rows, lines)}
