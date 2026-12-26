@@ -31,7 +31,7 @@ export function place(o = {}) {
   // its mirror and clock, the ticket window, the solid right wall with its wide open door, lamps outside it, the floor sign
   let manualClock = null;
   const C2 = new Kit({ line: 0.8 });
-  C2.box(W, HH, 0.12, '#38748f', 0, HH / 2, D + 0.14, { lit: true }).box(W, 0.12, 0.04, NAVY, 0, 0.06, D + 0.06, { solid: false, lit: true }); // the south wall, darker and calm: it is what the mirror shows behind a face
+  C2.box(W, HH, 0.12, WALL, 0, HH / 2, D + 0.14, { lit: true }).box(W, 0.12, 0.04, NAVY, 0, 0.06, D + 0.06, { solid: false, lit: true }); // the south wall
   C2.build(root);
   const counter2G = group(4.05, 0, 0.95); root.add(counter2G); const C3 = new Kit({ line: 0.8 });
   C3.box(1.9, 1.0, 0.7, DESK, 0, 0.5, 0).box(1.97, 0.05, 0.78, CREAM, 0, 1.025, 0).box(0.36, 0.22, 0.04, NAVY, 0.5, 1.18, -0.13, { ry: 0.25 }).box(0.42, 0.03, 0.3, CREAM, -0.45, 1.07, 0.17, { ry: 0.2, solid: false });
@@ -45,6 +45,9 @@ export function place(o = {}) {
 }` };
   const mirror = new Reflector(new THREE.PlaneGeometry(1.95, 1.25), { clipBias: 0.003, textureWidth: 1024, textureHeight: 656, color: 0x808080, multisample: 0, shader: mirrorShader });
   mirror.userData.nosolid = true; mirror.castShadow = false; mirrorG.add(mirror);
+  // while the glass is drawn the room gives way to one wide calm wall, a shade lighter because glass takes light away: chairs, belts and windows behind a face would make it restless; the people are not the room's and stay
+  const calmG = group(0, 0, 0); calmG.visible = false; root.add(calmG); const CW = new Kit({ line: 0, cast: false, nosolid: true }); CW.box(60, 24, 0.12, '#57adc8', 0, 4, D + 0.14, { lit: true, solid: false }); CW.build(calmG);
+  const glass = mirror.onBeforeRender; mirror.onBeforeRender = (...a) => { const off = root.children.filter(o => o.visible && o !== counter2G); off.forEach(o => { o.visible = false; }); calmG.visible = true; try { glass.apply(mirror, a); } finally { calmG.visible = false; off.forEach(o => { o.visible = true; }); } };
   const ST = new Kit({ line: 0, flat: 1, cast: false, nosolid: true }); ST.box(1.4, 0.028, 0.006, '#eaf6ff', -0.2, 0.08, 0.012, { rz: -0.16, solid: false }); ST.build(mirrorG); // one thin bright streak: the only sign it is a mirror
   const ck2 = clock({ r: 0.38, second: true, rim: NAVY, face: CREAM }); ck2.root.position.set(4.05, 3.4, 0.14); add(ck2.root);
   const TX = 5.42, tk = drawTex(256, 128, (g, w, h) => { g.fillStyle = '#d99a38'; g.fillRect(0, 0, w, h); g.fillStyle = '#1c2c4a'; g.beginPath(); g.moveTo(w * 0.5, h * 0.18); g.lineTo(w * 0.62, h * 0.55); g.lineTo(w * 0.95, h * 0.62); g.lineTo(w * 0.62, h * 0.68); g.lineTo(w * 0.58, h * 0.85); g.lineTo(w * 0.47, h * 0.85); g.lineTo(w * 0.44, h * 0.68); g.lineTo(w * 0.08, h * 0.62); g.lineTo(w * 0.42, h * 0.55); g.closePath(); g.fill(); });
@@ -60,7 +63,7 @@ export function place(o = {}) {
   RW.box(0.06, 2.7, 0.1, AMBER, W / 2 - 0.03, 1.35, 6.5, { solid: false }).box(0.06, 2.7, 0.1, AMBER, W / 2 - 0.03, 1.35, 8.1, { solid: false }).box(0.06, 0.1, 1.7, AMBER, W / 2 - 0.03, 2.72, 7.3, { solid: false }).box(0.34, 0.03, 1.6, CREAM, W / 2, 0.015, 7.3, { solid: false });
   RW.build(root);
   const leafG = group(W / 2 - 0.06, 0, 8.08); leafG.rotation.y = Math.PI - 0.12; root.add(leafG); const DL = new Kit({ line: 0.9 });
-  DL.box(0.05, 2.55, 1.56, '#3d6a8a', 0, 1.32, -0.78).box(0.025, 1.65, 1.05, '#54829f', 0.045, 1.4, -0.78, { solid: false }).ball(0.045, 0.045, 0.045, AMBER, 0.09, 1.05, -1.42, { solid: false, s: 8, s2: 6 }); DL.build(leafG);
+  DL.box(0.05, 2.55, 1.56, NAVY, 0, 1.32, -0.78).box(0.025, 1.65, 1.05, '#2c4a72', 0.045, 1.4, -0.78, { solid: false }).ball(0.045, 0.045, 0.045, AMBER, 0.09, 1.05, -1.42, { solid: false, s: 8, s2: 6 }); DL.build(leafG);
   const apron = add(floorSheet(5.5, 13, tiles('#33415e', '#2c3852', '#00000030', 2), 8.6, 4.75, [4, 10])); apron.position.y = 0.005;
   const EL = new Kit({ line: 0.7, cast: false, nosolid: true }), EG = new Kit({ line: 0, glow: 1, cast: false, nosolid: true });
   for (const [x, off] of [[6.9, 1.45], [7.8, 1.1], [8.7, 0.8], [9.3, 0.55]]) for (const s of [-1, 1]) { EL.box(0.16, 0.12, 0.16, NAVY, x, 0.06, 7.3 + s * off).cyl(0.035, 0.035, 0.3, NAVY, x, 0.26, 7.3 + s * off, { s: 8 }); EG.ball(0.11, 0.09, 0.11, '#ffe9b0', x, 0.46, 7.3 + s * off, { s: 8, s2: 6 }); }
