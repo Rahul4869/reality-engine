@@ -33,7 +33,15 @@ PROTECTED = ("whatifs/qc.py", "whatifs/org/look.py", "whatifs/org/repairs.py", "
              "whatifs/sheets.py", "whatifs/silence.py", "whatifs/smallproof.py", "whatifs/steward.py", "whatifs/storycold.py", "whatifs/storycover.py", "whatifs/storydraw.py",
              "whatifs/storydirect.py", "whatifs/storyfind.py", "whatifs/storymarks.py", "whatifs/storymask.py", "whatifs/storypics.py", "whatifs/storyrun.py", "whatifs/storyshort.py", "whatifs/storytake.py", "whatifs/storyview.py", "whatifs/storyvoice.py",
              "whatifs/storywords.py", "whatifs/topicroad.py", "whatifs/touches.py", "whatifs/turns.py", "whatifs/unwatched.py", "whatifs/viewers.py", "whatifs/voice.py",
-             "whatifs/voice_lab.py", "whatifs/voice_trial.py", "whatifs/wa.py")
+             "whatifs/voice_lab.py", "whatifs/voice_trial.py", "whatifs/wa.py",
+             # 26 Dec 2026: the nine laws a film's paper is held to, and every drawing file of our own stage (it makes the film the public sees)
+             "whatifs/filmlaws.py",
+             "whatifs/stage/actions.js", "whatifs/stage/basic.js", "whatifs/stage/face.js", "whatifs/stage/figure.js", "whatifs/stage/film.js",
+             "whatifs/stage/ink.js", "whatifs/stage/insert.js", "whatifs/stage/kitchen.js", "whatifs/stage/look.js", "whatifs/stage/motion.js",
+             "whatifs/stage/paper.js", "whatifs/stage/place_airport.js", "whatifs/stage/place_bedroom.js", "whatifs/stage/place_bus.js", "whatifs/stage/place_canteen.js",
+             "whatifs/stage/place_coffee.js", "whatifs/stage/place_field.js", "whatifs/stage/place_hall.js", "whatifs/stage/place_hill.js", "whatifs/stage/place_kitchen.js",
+             "whatifs/stage/place_office.js", "whatifs/stage/place_park.js", "whatifs/stage/place_square.js", "whatifs/stage/place_street.js", "whatifs/stage/player.js",
+             "whatifs/stage/shapes.js", "whatifs/stage/sheet.js", "whatifs/stage/shot.js", "whatifs/stage/stock.js", "whatifs/stage/things.js")
 RISKY = [r"\brequests\.", r"\burllib", r"\bsocket\b", r"\bhttp\.client", r"os\.environ", r"\benv\(", r"\bsubprocess\b", r"os\.system",
          r"\beval\(", r"\bexec\(", r"__import__", r"shutil\.rmtree", r"os\.remove", r"https?://", r"base64", r"pickle"]
 # Job 63 (24 Dec 2026): what makes a file one that never goes live by itself - the same signs on a whole file (the list above) and on a repair's added lines
