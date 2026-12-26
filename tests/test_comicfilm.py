@@ -68,6 +68,7 @@ def road(monkeypatch, setting, tmp_path):
         R.calls.append(("check", rec["id"])); core.cost("look", "google", 1, 0.02, rec["id"])
         return R.verdicts.pop(0) if R.verdicts else ("pass", {"why": "", "faults": [], "mend": [], "not_checked": []})
     cc.verdict, cc.alike = verdict, (lambda row, last: []); monkeypatch.setitem(sys.modules, "whatifs.comiccheck", cc)
+    import whatifs; monkeypatch.setattr(whatifs, "comiccheck", cc, raising=False)      # also where another test file has imported the real one already
     monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, kind="", tags=(): R.up.append(("public", title, desc)) or {"yt_id": "vidPUB", "status": "PUBLIC"})
     monkeypatch.setattr(PUB, "yt_upload", lambda path, title, desc, tags, **k: R.up.append((k.get("privacy"), title, desc)) or "vidPRIV")
     monkeypatch.setattr(PUB, "yt_thumbnail", lambda *a, **k: None)
@@ -117,7 +118,7 @@ def test_a_job_that_runs_out_of_time_is_gone_on_with_by_the_next(road, monkeypat
 
 def test_the_check_mends_what_it_names_alone_two_rounds_at_most(road):
     from whatifs import comicfilm as CF, publicdoor as DOOR
-    road.verdicts += [("fail", {"why": "scene 1 is dull", "mend": [{"scene": 1}]}), ("fail", {"why": "the roof", "mend": [{"place": "roof"}]})]
+    road.verdicts += [("fail", {"why": "scene 1 is dull", "mend": [{"scene": 5}]}), ("fail", {"why": "the roof", "mend": [{"place": "roof"}]})]
     r = CF.run(NOW); assert r["ok"] and DOOR.verdict(r["id"])[0] == "pass" and road.drawn.count(1) == 2 and road.bought.count("place_roof.png") == 2 and road.drawn.count(0) == 1
     road.verdicts += [("fail", {"why": "x", "mend": [{"scene": 0}]})] * 3; r = CF.run(NOW); assert not r["ok"] and "said no" in r["why"] and [c[0] for c in road.calls].count("check") == 3 + 3
 

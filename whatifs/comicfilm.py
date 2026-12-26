@@ -297,9 +297,14 @@ def clock_of(units):
 # ------------------------------------------------------------------ the pictures
 def _slug(s): return re.sub(r"[^a-z0-9]+", "_", str(s).lower()).strip("_")[:40] or "x"
 
+def staged(script):
+    """Is this film drawn by our own stage (its paper was written for it: comicwrite, the cell COMIC_DRAWER)? A film keeps the drawer it was written for."""
+    return (script or {}).get("drawer") == "stage"
+
 def wanted(script, clock, most=None):
     """[{"key", "file", "words", "who", "uses"}] of the pictures the film would buy: each place, each "picture" row; the most used first (seconds on screen)."""
     from whatifs import comicshots as CS
+    if staged(script): return []      # the stage has its own rooms: nothing is bought
     rows, plan = script["rows"], script.get("plan") or {}; sp = CS.spans(rows, clock, FPS); out = {}
     for i, r in enumerate(rows):
         n = max(0, sp[i][1] - sp[i][0]) / FPS if i < len(sp) else 0.0
@@ -370,6 +375,9 @@ def sound(p, script, v, wd, under=0.0):
 # ------------------------------------------------------------------ the scenes
 def scenes(p, script, v, wd):
     """The film without sound by comicshots.film, AT_ONCE scenes at a time; each scene file that is new is kept (its own row), so a later job draws only what is not there."""
+    if staged(script):
+        from whatifs import stagejob as SJ
+        return SJ.scenes(p, script, v, wd)
     from whatifs import comicfig as CF, comicshots as CS
     out = os.path.join(wd, "silent.mp4"); d = out + ".scenes"; os.makedirs(d, exist_ok=True)
     CS.film(script["rows"], places(script, wd), v["clock"], out, CF.LIB, fps=FPS, procs=AT_ONCE)
@@ -400,7 +408,13 @@ def mend(p, script, ev, wd):
     groups = CS.scenes(rows)
     for m in ev.get("mend") or []:
         if not isinstance(m, dict): continue
-        if "scene" in m and isinstance(m["scene"], int): drop(m["scene"])
+        if "scene" in m and isinstance(m["scene"], int):      # comiccheck names it by a row of it (its first)
+            k = next((k for k, g in enumerate(groups) if m["scene"] in g), None)
+            if k is None: continue
+            drop(k)
+            if staged(script):
+                from whatifs import stagejob as SJ
+                SJ.again(p, k)
         elif "line" in m: under = 3.0
         elif "place" in m or "picture" in m:
             key = str(m["place"]) if "place" in m else f"pic:{m['picture']}"; x = next((x for x in script.get("pictures") or [] if x["key"] == key), None)
@@ -416,6 +430,7 @@ def covers(p, script, wd):
     """COVERS covers laid by code on the most used place's picture: our figure enjoying it and another with the opposite face, 1 to 3 words of the title (or its number), the lowest fifth empty. [paths]; the first goes."""
     from PIL import Image, ImageDraw, ImageFont
     from whatifs import comicfig as CF, growth as GR
+    if staged(script): return stage_covers(p, script, wd)
     pics = [x for x in script.get("pictures") or [] if not x["key"].startswith("pic:") and os.path.exists(os.path.join(wd, x["file"]))] or [x for x in script.get("pictures") or [] if os.path.exists(os.path.join(wd, x["file"]))]
     who = [w for x in pics for w in x["who"]] + [str(l.get("who") or "") for l in script["lines"] if str(l.get("who") or "").strip()]; hero = who[0] if who else "hero"; other = next((w for w in who if w != hero), hero)
     num = re.search(r"\d[\d,]*", p["title"]); words = (num.group(0) if num else GR.thumb_words(p["title"], 3)).upper(); out = []
@@ -426,6 +441,29 @@ def covers(p, script, wd):
             x = int((1 - x0 if k else x0) * 1280 - ax); im.paste(fig, (x, low - ay), fig)
         dr = ImageDraw.Draw(im); font = ImageFont.load_default(size=96); w = dr.textlength(words, font=font); x = 40 if not k else 1280 - 40 - w
         dr.text((x, 40), words, font=font, fill=(255, 255, 255), stroke_width=6, stroke_fill=(0, 0, 0))
+        f = os.path.join(wd, f"cover{k + 1}.jpg"); im.save(f, quality=92); out.append(f)
+    return out
+
+FELT = ("scared", "surprised", "angry", "laugh", "sad", "sly", "happy", "calm")      # a cover's face, the strongest first
+
+def cover_rows(rows):
+    """The rows a cover may be taken from, the best first: a near shot (waist, face) of a person with a strong face."""
+    def rank(i):
+        r = rows[i]; c = r.get("camera") or {}; f = next((w.get("face") for w in r.get("who") or [] if w.get("person") == c.get("on")), "calm")
+        return ({"waist": 0, "face": 0, "whole": 2}.get(c.get("size"), 3), FELT.index(f) if f in FELT else 9, i)
+    return sorted((i for i, r in enumerate(rows) if r.get("kind") == "scene" and r.get("who")), key=rank)
+
+def stage_covers(p, script, wd):
+    """COVERS covers out of the finished film: the middle frame of its two strongest near shots, a little more colour, 1 to 3 words of the title (or its number) in the film's own letters at the top."""
+    from PIL import Image, ImageDraw, ImageEnhance
+    from whatifs import comicshots as CS, drawn as DR, growth as GR
+    with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: sp = CS.spans(script["rows"], json.load(f)["clock"], FPS)
+    num = re.search(r"\d[\d,]*", p["title"]); words = (num.group(0) if num else GR.thumb_words(p["title"], 3)).upper(); out = []; pick = cover_rows(script["rows"]) or [0]
+    for k in range(COVERS):
+        i = pick[min(k, len(pick) - 1)]; shot = os.path.join(wd, f"cover{k + 1}.png"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{(sp[i][0] + sp[i][1]) / 2 / FPS:.3f}", "-i", os.path.join(wd, "film.mp4"), "-frames:v", "1", shot], check=True, timeout=300)
+        im = ImageEnhance.Color(Image.open(shot).convert("RGB").resize((1280, 720), Image.LANCZOS)).enhance(1.15); dr = ImageDraw.Draw(im); font = DR.font(190)
+        while dr.textlength(words, font=font) > 1180 and font.size > 60: font = DR.font(int(font.size * 0.9))
+        dr.text((50 if not k else 1230 - dr.textlength(words, font=font), 30), words, font=font, fill=(255, 210, 63), stroke_width=12, stroke_fill=(23, 15, 28)); os.remove(shot)
         f = os.path.join(wd, f"cover{k + 1}.jpg"); im.save(f, quality=92); out.append(f)
     return out
 
@@ -518,8 +556,11 @@ def make(p, wd, now):
 
 def record(p, script, v, made):
     """The full record, comic.json (the interface of jobs 73 to 75)."""
-    pl = p["plan"]
-    return {"id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"],
+    pl = p["plan"]; more = {}
+    if staged(script):      # what the drawer noted of its shots (paper.js, "tell"): comiccheck asks it
+        from whatifs import comicstage as CG
+        N = CG.LAST["rows"]; more = {"drawer": "stage", **{k: {i: n[k] for i, n in N.items() if k in n} for k in ("life", "inside", "texts")}}
+    return {**more, "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"],
             "lines": [{k: l.get(k, "") for k in ("say", "who", "place", "seen", "shown")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],
             "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"]}
 

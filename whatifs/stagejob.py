@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime as dt, json, os, re
 
 from whatifs.core import WORK, iso, log, now_utc, parse_iso, scrub
-from whatifs import comicstage as CG, setfilm as SF
+from whatifs import comicstage as CG, setfilm as SF, setplan as SPL
 
 MACHINES = 4                    # stage.yml's machines
 WAIT_H, STARTS = 3.0, 3         # a run that kept nothing new for so long is dead; so many starts for one round of a film
@@ -37,6 +37,10 @@ def scenes(p, script, v, wd, now=None):
     if int(p.get("draws") or 0) >= STARTS: raise SF.Held(f"the drawing machines were started three times and {len(left)} of its scenes are still missing")
     if not BLD.dispatch("stage.yml", {"film": p["id"]}): raise SF.Waits("the drawing machines did not start: the next job asks again")
     p.update(drawing=iso(now), draws=int(p.get("draws") or 0) + 1); _keep(p); raise SF.Waits(f"its pictures are being drawn: {len(left)} scenes by {MACHINES} machines")
+
+def again(p, k):
+    """The check found scene k broken: what is kept of it no longer counts, so the machines draw it anew (the archive itself stays in Drive)."""
+    SPL._row(SF.MADE, f"{p['id']}|{WHAT.format(k)}", json="{}")
 
 def _film(film, now):
     """The film in the making when it is this one and may be worked on, else the reason why not."""
