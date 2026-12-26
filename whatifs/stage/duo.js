@@ -1,7 +1,7 @@
 // DUO: two people standing in a place, to be judged by eye: node run.mjs scene=duo place=kitchen light=night out=DIR [w= h= name=x spots=back,right]
 // The wide picture from the front, with what stands before the lens. Works with and without law.js (so the same scene draws "before").
 import * as THREE from 'three'; import { U } from './ink.js'; import { V } from './shapes.js'; import { person } from './people.js'; import { sun, aim, stand } from './look.js'; import { split } from './split.js';
-const PAIR = { kitchen: ['back', 'right'], street: ['b', 'c'], bus: ['front', 'aisle1'], office: ['clock', 'window'], park: ['path_a', 'path_b'], airport: ['queue', 'queue2'] };
+const PAIR = { kitchen: ['back_left', 'back_right'], street: ['b', 'c'], bus: ['front', 'mid_door'], office: ['clock', 'window'], park: ['path_a', 'path_b'], airport: ['queue', 'queue2'] };
 export async function film(R, W, H, grab, q, log) {
   const n = (q.place || 'kitchen').replace(/[^a-z_]/g, ''), { place } = await import(`./place_${n}.js`); let LW = null; try { LW = await import('./law.js'); } catch {}
   const K = LW ? LW.load(place) : place(), sc = new THREE.Scene(), L = sun(sc), cam = new THREE.PerspectiveCamera(35, W / H, 0.05, 200), spots = q.spots ? q.spots.split(',') : PAIR[n] || Object.keys(K.spots).slice(0, 2); split(THREE, K.root); sc.add(K.root);
