@@ -5,7 +5,7 @@ import { Kit, group, dark, houseFront, lampPost, bench, bin, tiles, floorSheet, 
 export function place(o = {}) {
   const root = new THREE.Group(), K = { root, sat: 1.55, tint: true }, wet = weather(o) !== 'dry', add = x => { root.add(x); return x; }, F = [0, 0, 5.2];
   const cob = drawTex(256, 256, (g, w, h) => { g.fillStyle = '#b08458'; g.fillRect(0, 0, w, h); for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { g.fillStyle = (r * 3 + c * 5) % 4 ? '#c09464' : '#a07850'; const x = c * 32 + (r % 2) * 16, y = r * 32; g.beginPath(); g.ellipse(x + 16, y + 16, 14, 13, 0, 0, 7); g.fill(); } }, { repeat: 1 });
-  K.floor = add(floorSheet(30, 20, cob, 0, 8, [30 / 1.2, 20 / 1.2]));
+  K.floor = add(floorSheet(30, 20, cob, 0, 8, [30 / 1.2, 20 / 1.2])); if (wet) K.floor.userData.mirror = 0.26;
   const H = [['#4f86a4', '#7aa8c0', -6], ['#4a8a86', '#7aa8c0', 0], ['#4f86a4', '#7aa8c0', 6]], S2 = [['#4a8a86', '#7aa8c0'], ['#4f86a4', '#7aa8c0']];
   K.houses = H.map(([col, trim, x], i) => { const h = houseFront({ w: 6, floors: 3, col, trim, glass: '#35688c', doorCol: '#9a5a48', n: 3, balcony: i === 1 ? 1 : -1, real: [], seed: i + 2, door: true }); h.root.position.set(x, 0, 0); return add(h.root) && h; });
   for (const s of [-1, 1]) S2.forEach(([col, trim], i) => { const h = houseFront({ w: 6, floors: 3, col: s > 0 ? col : dark(col, 0.97), trim, glass: '#35688c', doorCol: '#9a5a48', n: 3, balcony: -1, real: [], seed: i + (s > 0 ? 5 : 7), door: i === 0 }); h.root.position.set(s * 9.2, 0, 3.2 + i * 6); h.root.rotation.y = -s * Math.PI / 2; add(h.root); K.houses.push(h); h.root.traverse(o => { if (o.isMesh && o.material.side !== THREE.BackSide && o.material.uniforms?.uFlat) { o.material.uniforms.uFlat.value = 1; o.castShadow = false; } }); });
@@ -26,7 +26,7 @@ export function place(o = {}) {
   // rain: like the street's, and puddles
   const rt = drawTex(256, 512, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(225,232,240,0.55)'; g.lineWidth = 1.5; for (let i = 0; i < 90; i++) { const x = (i * 83.7) % w, y = (i * 151.3) % h; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 3, y + 26); g.stroke(); } }, { repeat: 1 });
   K.rain = [2.0, 8.0, 12.6].map((z, i) => { const m = flat(36, 18, rt, 0, 9, z, { transparent: true, glow: 0.6, order: 3 }); m.material.uniforms.uTile.value.set(10 + i * 3, 3); return add(m); });
-  K.puddles = new THREE.Group(); for (const [x, z, a, b] of [[-3.2, 7.8, 1.8, 0.8], [2.6, 3.0, 1.2, 0.6], [4.8, 9.6, 2.2, 0.9]]) K.puddles.add(stain(a, b, '#c9d2da', x, 0.012, z, { rx: -Math.PI / 2 })); add(K.puddles);
+  K.puddles = new THREE.Group(); for (const [x, z, a, b] of [[-3.2, 7.8, 1.8, 0.8], [2.6, 3.0, 1.2, 0.6], [4.8, 9.6, 2.2, 0.9]]) { const m = stain(a, b, '#c9d2da', x, 0.012, z, { rx: -Math.PI / 2 }); m.userData.mirror = 0.38; K.puddles.add(m); } add(K.puddles);
   K.spots = { front: { x: 1.0, z: 7.8, yaw: Math.PI, what: 'fountain' }, front_left: { x: -2.5, z: 6.7, yaw: 2.2, what: 'fountain' }, front_right: { x: 2.5, z: 6.8, yaw: -2.2, what: 'fountain' },
     back_left: { x: -2.6, z: 3.3, yaw: 0.9, what: 'fountain' }, back_right: { x: 2.6, z: 3.2, yaw: -0.9, what: 'fountain' }, lamp: { x: 4.6, z: 8.2, yaw: -1.6, what: 'lamp post' } };
   K.views = { front: { p: [0.0, 1.75, 14.4], look: [0.0, 1.5, 3.0], fov: 46 }, left: { p: [-7.2, 1.75, 13.0], look: [1.6, 1.3, 4.0], fov: 48 }, right: { p: [7.2, 1.75, 13.2], look: [-1.6, 1.3, 4.0], fov: 48 } };
