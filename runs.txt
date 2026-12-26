@@ -1,0 +1,9 @@
+procs=1 frames=40
+procs=1 frames=40 every=2
+procs=1 frames=40 aa=0
+procs=1 frames=40 shadow=1024
+procs=2 frames=80
+procs=4 frames=120
+procs=4 frames=120 aa=0
+procs=4 frames=120 w=1280 h=720
+procs=4 frames=120 figs=4
