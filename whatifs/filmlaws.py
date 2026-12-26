@@ -1,4 +1,4 @@
-"""THE NINE LAWS OF A FILM'S PAPER (26 Dec 2026): faults(paper, kind) says what a paper breaks, one plain sentence each. See docs/CURRENT/SYSTEM.md."""
+"""THE TEN LAWS OF A FILM'S PAPER (26 Dec 2026): faults(paper, kind) says what a paper breaks, one plain sentence each. See docs/CURRENT/SYSTEM.md."""
 # Code only, nothing is bought. The long film's writer (comicwrite.write) asks here; a faulty paper gets one repair try with these sentences, a paper still faulty makes no film.
 # A paper: {"lines": [{"say", "who", "place", "hold", ...}], "opening": {"impossible": i, "proof": i, "question": i}, "answer": i, "story_end": i, "climax": i,
 #           "moments": [{"line", "word", "at", "build": [{"from", "to", "sound", "cut"}], "out_from", "out_to", "hit_sound", "face_from", "face_to"}], "find": {"what", "told": i}}
@@ -20,9 +20,12 @@ MOMENTS, OUT_S = {"long": (5, 7), "short": (1, 3)}, (1.2, 3.0)      # law 6
 FIND_BY = 2 / 3                                    # law 7: told before this share of the time
 ASKS = 1                                           # law 8
 POWERS_MOST, POWERS_S, POWERS_WORDS = 2, 12.0, 6      # law 9
+LOSS_BY_S, LOSS_GAP_S, LOSS_OUT_GAP_S = 10.0, 60.0, 90.0      # law 10
+LOSS_BIG, LOSS_OPEN_S = (9, 10), 12.0      # law 10
+LOSS_LAST_S, LOSS_LAST_N, LOSS_OUT_PC, LOSS_TAIL_S = (75.0, 150.0), 4, (0.85, 0.96), 60.0      # law 10
 MOMENT_KEYS = ("word", "at", "build", "out_from", "out_to", "hit_sound", "face_from", "face_to")      # a row of the paper's "moments", beside "line"
 BUILD_KEYS = ("from", "to", "sound", "cut")
-MARKS = ("in_picture", "to_hero", "opening", "sad", "climax", "moment", "find", "power", "story_end")      # a line's fields beside those it had ("answer" was there)
+MARKS = ("in_picture", "to_hero", "opening", "sad", "climax", "moment", "find", "power", "story_end", "loss")      # a line's fields beside those it had ("answer" was there)
 ASK = re.compile(r"\bsubscrib\w*|(?:^|[.!?]\s*|\bplease\s+)(?:like|share|follow|comment)(?=\s+(?:this|that video|the (?:video|film|channel)|for|if|and|below|with your)\b|\s*[.!]?$)"
                  r"|\b(?:in the comments|comments? (?:below|down)|leave a comment|hit (?:the )?(?:like|bell)|let (?:me|us) know|tell (?:me|us) below)\b", re.I)
 
@@ -38,7 +41,8 @@ SHORT_TEXT = "\n".join((
     f'L6. {MOMENTS["short"][0]} to {MOMENTS["short"][1]} big moments, each on its line: "moment": {{"word": "a word of the line, or empty", "at": s, "build": [{{"from": s, "to": s, "sound": "", "cut": ""}}], "out_from": s, "out_to": s, "hit_sound": "", "face_from": "", "face_to": ""}}. Times are seconds from that word (empty word: from the end of the line, a silent line from its start). out_from to out_to is {OUT_S[0]:g} to {OUT_S[1]:g} s with no spoken word (give the line a "hold" that long); no two moments have the same hit_sound.',
     'L7. Exactly one hidden thing to find, told once: "find": "what it is" on that one line, before two thirds of the time.',
     'L8. Exactly one line asks the viewer for anything (subscribe, comment or share), besides the hidden thing. This is not the field "ask".',
-    f'L9. Mark a line where a rule or a power acts "power": its name. When more than {POWERS_MOST} of them act within {POWERS_S:g} s, the lines between have at most {POWERS_WORDS} spoken words each.'))
+    f'L9. Mark a line where a rule or a power acts "power": its name. When more than {POWERS_MOST} of them act within {POWERS_S:g} s, the lines between have at most {POWERS_WORDS} spoken words each.',
+    'L10. Of long films only: what can be lost.'))
 
 
 def _say(l): return " ".join(str(l.get("say") or "").split())
@@ -233,7 +237,119 @@ def _numbers(f):
     return again + [f'{f.at(i)}: more than {POWERS_MOST} powers act around it and it has {len(_say(f.lines[i]).split())} spoken words: cut it to {POWERS_WORDS}.' for i in sorted(bad)]
 
 
-LAWS = (_second_by_2, _three_steps, _end, _place, _sad_beat, _moments, _hidden_thing, _one_ask, _numbers)
+def _tension(f):
+    if f.kind == "short": return []
+    out, marks, seen_loss = [], [], False
+    ways = ("up", "hold", "out")
+    for i, l in enumerate(f.lines):
+        if "loss" not in l: continue
+        seen_loss = True
+        v = l.get("loss")
+        if not isinstance(v, dict):
+            out.append(f'{f.at(i)}: its loss is not an object: give "loss" an object with "what", "size" and "way".'); continue
+        what = v.get("what")
+        size = _num(v.get("size"))
+        way = str(v.get("way") or "").strip().lower()
+        if not isinstance(what, str) or not what.strip():
+            out.append(f'{f.at(i)}: its loss has no "what": say in at most six words whose and what can be lost.'); continue
+        if size is None or not 1 <= size <= 10:
+            out.append(f'{f.at(i)}: its loss has size {v.get("size")!r}, not 1 to 10: give it a size from 1 to 10.'); continue
+        if way not in ways:
+            out.append(f'{f.at(i)}: its loss has way {v.get("way")!r}, not "up", "hold" or "out": give it one of those.'); continue
+        marks.append({"i": i, "t": f.T[i][0], "what": " ".join(what.split()).lower(), "size": size, "way": way, "paid_from": v.get("paid_from")})
+    if not seen_loss:
+        return ['line 0: no line says what can be lost: give a line "loss": {"what": "whose thing", "size": 1..10, "way": "up" | "hold" | "out"}.']
+    if not marks: return out
+    E = f.end
+    first = marks[0]
+    if first["t"] > LOSS_BY_S + 1e-6:
+        out.append(f'{f.at(first["i"])}: the first loss starts at {first["t"]:.1f} s, after second {LOSS_BY_S:g}: put the first loss on a line that starts by second {LOSS_BY_S:g}.')
+    cur, prev_t = None, None
+    for m in marks:
+        if m["way"] == "out": continue
+        if cur is None or m["what"] != cur["what"] or m["size"] >= cur["size"] + 2 - 1e-9:
+            if prev_t is not None and m["t"] - prev_t > LOSS_GAP_S + 1e-6:
+                out.append(f'{f.at(m["i"])}: {m["t"] - prev_t:.1f} s without a new worry, since {prev_t:.1f} s: add a loss with another "what", or the same "what" at least 2 sizes higher.')
+            cur = m; prev_t = m["t"]
+    if prev_t is not None:
+        later = [m for m in marks if m["way"] == "out" and m["t"] > prev_t]
+        h = later[-1] if later else None
+        ht = h["t"] if h else E
+        if ht - prev_t > LOSS_GAP_S + 1e-6:
+            hi = h["i"] if h else len(f.lines) - 1
+            out.append(f'{f.at(hi)}: {ht - prev_t:.1f} s without a new worry, since {prev_t:.1f} s: add a loss with another "what", or the same "what" at least 2 sizes higher.')
+    biggest = max(m["size"] for m in marks)
+    last3 = 2 * E / 3
+    late_big = [m for m in marks if m["size"] == biggest and m["t"] >= last3 - 1e-6]
+    early_big = [m for m in marks if m["size"] == biggest and m["t"] < last3 - 1e-6 and m["t"] > LOSS_OPEN_S + 1e-6]
+    if biggest not in LOSS_BIG:
+        b = next(m for m in marks if m["size"] == biggest)
+        out.append(f'{f.at(b["i"])}: the biggest loss has size {biggest:g}, not 9 or 10: make the last danger size 9 or 10.')
+    elif early_big:
+        b = early_big[0]
+        out.append(f'{f.at(b["i"])}: a loss of the biggest size {biggest:g} stands at {b["t"]:.1f} s, before the last third and after second {LOSS_OPEN_S:g}: keep that size for the last third.')
+    elif not late_big:
+        b = next(m for m in marks if m["size"] == biggest)
+        out.append(f'{f.at(b["i"])}: the biggest size {biggest:g} is not reached in the last third (at {b["t"]:.1f} s): put its first line in the last third.')
+    big_marks = late_big or [m for m in marks if m["size"] == biggest and m["t"] > LOSS_OPEN_S + 1e-6] or [m for m in marks if m["size"] == biggest]
+    big_what = big_marks[0]["what"]
+    climb_start = next((m for m in marks if m["what"] == big_what and m["t"] >= last3 - 1e-6), None)
+    climb_out = None
+    if climb_start is not None:
+        climb_out = next((m for m in marks if m["what"] == big_what and m["way"] == "out" and m["i"] >= climb_start["i"]), None)
+        if climb_out is None:
+            out.append(f'{f.at(climb_start["i"])}: the last danger "{big_what}" has no "out": give its last line "way": "out".')
+        else:
+            d = climb_out["t"] - climb_start["t"]
+            if not LOSS_LAST_S[0] - 1e-6 <= d <= LOSS_LAST_S[1] + 1e-6:
+                out.append(f'{f.at(climb_out["i"])}: the last climb lasts {d:.1f} s from {climb_start["t"]:.1f} s to {climb_out["t"]:.1f} s, not {LOSS_LAST_S[0]:g} to {LOSS_LAST_S[1]:g} s: make it longer or shorter.')
+            in_climb = [m for m in marks if m["what"] == big_what and climb_start["i"] <= m["i"] <= climb_out["i"]]
+            if len(in_climb) < LOSS_LAST_N:
+                out.append(f'{f.at(climb_start["i"])}: the last climb has {len(in_climb)} loss marks, not {LOSS_LAST_N}: add marks to it.')
+            before = [m for m in in_climb if m["i"] < climb_out["i"]]
+            for a, b in zip(before, before[1:]):
+                if b["size"] < a["size"] - 1e-9:
+                    out.append(f'{f.at(b["i"])}: the size of the last danger falls from {a["size"]:g} at {a["t"]:.1f} s to {b["size"]:g} at {b["t"]:.1f} s: never let it fall before the out.')
+    climb_t = climb_start["t"] if climb_start is not None else last3
+    prev, prev_i = 0.0, 0
+    before_out = [m for m in marks if m["way"] == "out" and m["t"] <= climb_t + 1e-6]
+    for m in before_out:
+        if m["t"] - prev > LOSS_OUT_GAP_S + 1e-6:
+            out.append(f'{f.at(m["i"])}: {m["t"] - prev:.1f} s passed without an "out" since {prev:.1f} s before the last climb: let each danger go with an "out" within {LOSS_OUT_GAP_S:g} s.')
+        prev, prev_i = m["t"], m["i"]
+    if climb_t - prev > LOSS_OUT_GAP_S + 1e-6:
+        ci = climb_start["i"] if climb_start is not None else len(f.lines) - 1
+        out.append(f'{f.at(ci)}: {climb_t - prev:.1f} s passed without an "out" since {prev:.1f} s before the last climb: let each danger go with an "out" within {LOSS_OUT_GAP_S:g} s.')
+    active = []
+    for k, m in enumerate(marks):
+        if m["way"] == "out": continue
+        end_t = marks[k + 1]["t"] if k + 1 < len(marks) else E
+        if end_t > m["t"]: active.append((m["t"], end_t, m["size"]))
+    def mean(a, b):
+        tot = w = 0.0
+        for x, y, sz in active:
+            ov = max(0.0, min(y, b) - max(x, a))
+            tot += sz * ov; w += ov
+        return (tot / w if w else 0.0), w
+    m1, w1 = mean(0.0, E / 3); m3, w3 = mean(last3, E)
+    if m3 <= m1 + 1e-9:
+        lm = next((m for m in marks if m["t"] >= last3 - 1e-6), marks[-1])
+        out.append(f'{f.at(lm["i"])}: the last third\'s mean loss size is {m3:.1f}, not above the first third\'s {m1:.1f}: make the losses bigger later.')
+    if climb_out is not None:
+        share = climb_out["t"] / E if E else 0.0
+        if not LOSS_OUT_PC[0] - 1e-6 <= share <= LOSS_OUT_PC[1] + 1e-6:
+            out.append(f'{f.at(climb_out["i"])}: the last "out" at {climb_out["t"]:.1f} s is {share * 100:.0f}% of the film, not {LOSS_OUT_PC[0] * 100:g} to {LOSS_OUT_PC[1] * 100:g}%: move it into the last tenth.')
+        p = _num(climb_out.get("paid_from"))
+        ok_p = p is not None and p == int(p) and 0 <= int(p) < climb_out["i"] and int(p) < len(f.lines)
+        if ok_p and not f.T[int(p)][0] < E / 2 - 1e-9: ok_p = False
+        if not ok_p:
+            out.append(f'{f.at(climb_out["i"])}: the last "out" has no "paid_from" on a line before the first half has ended: give it the number of the early line that showed what decides it.')
+        if E - climb_out["t"] > LOSS_TAIL_S + 1e-6:
+            out.append(f'{f.at(climb_out["i"])}: the film goes on {E - climb_out["t"]:.1f} s after the last out at {climb_out["t"]:.1f} s, over {LOSS_TAIL_S:g} s: end it within {LOSS_TAIL_S:g} s of the out.')
+    return out
+
+
+LAWS = (_second_by_2, _three_steps, _end, _place, _sad_beat, _moments, _hidden_thing, _one_ask, _numbers, _tension)
 
 
 def faults(paper, kind):

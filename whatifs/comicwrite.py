@@ -545,7 +545,7 @@ def read_line(d):
     if l["who"].lower() in ("hero", "narrator"): l["who"] = "hero" if l["who"].lower() == "hero" else ""
     _in_cast(l["who"])
     l["name"] = [str(n) for n in (l["name"] if isinstance(l["name"], list) else [l["name"]]) if str(n).strip()]
-    l.update({k: d[k] for k in FL.MARKS if d.get(k)})      # the marks of the film's nine laws (filmlaws), only where given
+    l.update({k: d[k] for k in FL.MARKS if d.get(k)})      # the marks of the film's ten laws (filmlaws), only where given
     return l
 
 
@@ -649,7 +649,7 @@ When the idea strikes, never the same way twice running: the hero says it, someb
 In act 1 the first ten seconds are three steps of 2 to 4 s each: the impossible thing seen; the proof that it is so; a second question before the first one dies.
 The power is at work in the first sentence, "What if" starts by second 2.5, and the second person (where the story has one) does something by second 2.
 The hero speaks aloud by 10 s, a second voice by 35 s; never 40 s with the narrator alone.
-Give the marks of THE FILM'S NINE LAWS on their lines, as the law words them: "in_picture", "to_hero", "opening", "answer", "story_end", "sad", "climax", "moment", "find", "power".
+Give the marks of THE FILM'S TEN LAWS on their lines, as the law words them: "in_picture", "to_hero", "opening", "answer", "story_end", "sad", "climax", "moment", "find", "power", "loss".
 Mark "still": true on the lines of the great choice and of one still scene (two runs at most, up to 60 s and 40 s): no joke is asked there.
 Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up; 3 people praise or curse the hero to the face without knowing it was the hero; 4 an earlier joke returns, changed;
 5 two things the hero started run into each other; 6 somebody who never speaks does it alone, only seen. Use at least four kinds, none over 40 per cent of the jokes.
@@ -790,7 +790,7 @@ def read_mends(n):
 
 
 def laws_step(lines, chapters, faults, purse, ask, book, key="laws"):
-    """A repair try of the film's nine laws: the writer gets the faults' sentences and gives the lines it changes. -> (lines, chapters), the chapters still on their lines."""
+    """A repair try of the film's ten laws: the writer gets the faults' sentences and gives the lines it changes. -> (lines, chapters), the chapters still on their lines."""
     shown = _prompt("THE LINES\n" + json.dumps([dict(l, i=i) for i, l in enumerate(lines)]), "WHAT THEY BREAK\n" + "\n".join(faults))
     got = book.get(key, purse, lambda: ask_read(purse, ask, "laws", _system(LAWS_ASK + "\n" + sounds_order()), shown, read_mends(len(lines))))
     out, at = [], []
