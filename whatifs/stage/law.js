@@ -18,8 +18,9 @@ const chromaOf = c => { const [, a, b] = lab(c.r * 255, c.g * 255, c.b * 255); r
 export function shadeOf(key, shade) { const k = luma(key.r, key.g, key.b), s = luma(shade.r, shade.g, shade.b); return s <= LAW.shade * k && s >= 0.2 && chromaOf(shade) >= LAW.shadeChroma ? shade : new THREE.Color(key.r * 0.56, key.g * 0.55, Math.min(key.b * 0.82, 1)); }
 // ---- pools of light (ink.js): {kind:'cone', at, to, deg} from a lamp; {kind:'shaft', at, dir, u, v, half:[a,b], bar} through a window;
 // {kind:'ground', at, dir, len, w:[half at the source, half at the end]}. col = what a lit paint is multiplied by, gain, k = how much of it.
+export const POOLS = 2;   // only the first two of a list are laid: each pool is paid for at every pixel of the room
 export function pools(list = []) {
-  list.slice(0, 5).forEach((p, i) => {
+  list.slice(0, POOLS).forEach((p, i) => {
     const c = C(p.col || '#ffffff'), g = p.gain ?? 1; U.uPE.value[i].set(c.r * g, c.g * g, c.b * g, p.k ?? 1);
     const t = p.kind === 'cone' ? 0 : p.kind === 'shaft' ? 1 : 2; U.uPA.value[i].set(...p.at, t);
     const d = (p.to ? v3(p.to).sub(v3(p.at)) : v3(p.dir || [0, -1, 0])).normalize(); if (t === 2) d.setY(0).normalize();
@@ -27,7 +28,7 @@ export function pools(list = []) {
     const u = v3(p.u || [1, 0, 0]).normalize(), w = v3(p.v || [0, 1, 0]).normalize();
     U.uPC.value[i].set(u.x, u.y, u.z, t === 1 ? p.half[1] : t === 2 ? p.w[0] : 0); U.uPD.value[i].set(w.x, w.y, w.z, t === 1 ? p.bar || 0 : t === 2 ? p.w[1] : 0);
   });
-  U.uPN.value = Math.min(list.length, 5);
+  U.uPN.value = Math.min(list.length, POOLS);
 }
 // ---- paint: every surface of a role takes the colour the light state gives it: pal = {role: '#hex' or [lit, shade]}
 export function paint(root, pal) {

@@ -55,7 +55,7 @@ export function place(o = {}) {
   K.see = () => {};
   const STATES = { day: { lit: '#fffcf4', shade: '#98a8cc', key: [-0.35, 0.82, 0.45], back: '#9cc4d8', pool: 1.12 }, evening: { lit: '#fff0dc', shade: '#8682b8', key: [-0.62, 0.55, 0.55], back: '#5c5a8c', pool: 1.25 }, night: { lit: '#eceefa', shade: '#7078b0', key: [-0.3, 0.84, 0.44], back: '#1c2c52', pool: 1.36 } };
   K.light = n => { const s = STATES[n] ? n : 'day', S = STATES[s]; paint(s); lights(s, {}); U.uRimOn.value = s === 'night' ? 1 : 0; U.uKeyRoom.value.set(S.lit); U.uShRoom.value.set(S.shade);
-    pools([[-3.2, 2.4], [0.8, 3.6], [4.2, 3.2]].map(([x, z]) => ({ kind: 'cone', at: [x, HH - 0.05, z], to: [x, 0, z - 0.1], deg: 19, col: '#ffefc8', gain: S.pool }))); return { key: S.key, back: S.back }; };
+    pools([[0.8, 3.6], [-3.2, 2.4]].map(([x, z]) => ({ kind: 'cone', at: [x, HH - 0.05, z], to: [x, 0, z - 0.1], deg: 19, col: '#ffefc8', gain: S.pool }))); return { key: S.key, back: S.back }; };
   K.things = { barrier: { open: k => K.belts.forEach(g => g.scale.x = Math.max(1 - k, 0.02)), at: [0.6, 0.95, 3.0] }, door: { open: k => { door.rotation.y = -1.2 * k; }, at: [W / 2 - 0.1, 1.05, 4.8] } };
   K.put = { desk: [-3.2, 1.1, 0.95] }; K.walls = { pillar: { x: -5.6, y: 1.6, z: 0.23, yaw: 0 }, glass: { x: W / 2 - 0.03, y: 1.5, z: 6.5, yaw: -Math.PI / 2 } };
   K.reset = () => { K.things.barrier.open(0); K.things.door.open(0); }; K.update = t => { const s = 7 * 3600 + 24 * 60 + t; ck.set(Math.floor(s / 3600), Math.floor(s / 60) % 60, Math.floor(s % 60)); };

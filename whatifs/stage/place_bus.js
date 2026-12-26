@@ -17,9 +17,6 @@ export function place(o = {}) {
   // a repair on the side panel: a plate of another blue and its four screws
   sm.box(0.5, 0.34, 0.012, '#4a7ea8', -1.7, 0.83, -(W / 2 - 0.12), { solid: false }); for (const x of [-1.92, -1.48]) for (const y of [0.7, 0.96]) sm.ball(0.012, 0.012, 0.008, CREAM, x, y, -(W / 2 - 0.128), { solid: false, line: 0 }); sm.build(root);
   const needle = new THREE.Group(), nk = new Kit({ line: 0 }); nk.box(0.008, 0.085, 0.008, '#d94035', 0, 0.035, 0, { solid: false }); nk.build(needle); needle.position.set(5.07, 1.27, -0.75); add(needle);
-  // the glass gives back a little of the inside: two slanted bars of light a window pane
-  const glint = drawTex(512, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(190,225,255,0.16)'; for (let i = 0; i < 4; i++) for (const [d, t] of [[18, 16], [46, 6]]) { const x = i * 128 + d; g.beginPath(); g.moveTo(x, h); g.lineTo(x + 46, 0); g.lineTo(x + 46 + t, 0); g.lineTo(x + t, h); g.fill(); } }, { repeat: 1 });
-  for (const s of [-1, 1]) { const q = add(flat(L - 0.6, BUS.win[1] - BUS.win[0], glint, 0, (BUS.win[0] + BUS.win[1]) / 2, s * (W / 2 - 0.02), { ry: s > 0 ? Math.PI : 0, transparent: true, glow: 1, order: 3 })); q.material.uniforms.uTile.value.set(2.2, 1); q.material.depthWrite = false; q.userData.nosolid = true; q.castShadow = false; }
   // outside: a far town and a near row of lamps, two flat strips each side that slide past with t
   const town = drawTex(1024, 256, () => {}), lampT = drawTex(512, 64, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 4; i++) { const x = 64 + i * 128, q = g.createRadialGradient(x, 32, 2, x, 32, 30); q.addColorStop(0, 'rgba(255,236,180,1)'); q.addColorStop(0.35, 'rgba(255,214,140,0.55)'); q.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = q; g.fillRect(x - 32, 0, 64, 64); } }, { repeat: 1 });
   // the sky is a middle blue at the height of a head; the town stays under the sill
@@ -34,7 +31,7 @@ export function place(o = {}) {
   K.see = () => {};
   const STATES = { night: { lit: '#f2f3ff', shade: '#8c9ad4', key: [0.45, 0.72, 0.52], back: '#4a6ea6', pool: 1.2 }, evening: { lit: '#fff0e0', shade: '#9a8cc4', key: [0.55, 0.55, 0.62], back: '#5a68a8', pool: 1.15 }, day: { lit: '#fffaf2', shade: '#aab8e0', key: [0.35, 0.78, 0.52], back: '#4e80b4', pool: 1.08 } };
   K.light = n => { const S = STATES[n] || STATES.day; drawTown(STATES[n] ? n : 'day'); K.strips.forEach(s => s.lp.visible = n !== 'day'); lights(n, {}); U.uRimOn.value = n === 'night' ? 1 : 0;
-    U.uKeyRoom.value.set(S.lit).multiplyScalar(1.09); U.uShRoom.value.set(S.shade).multiplyScalar(1.12); pools([3.2, 0.8, -2.0].map(x => ({ kind: 'cone', at: [x, H - 0.1, 0], to: [x, 0, 0.15], deg: 29, col: CREAM, gain: S.pool }))); return { key: S.key, back: S.back }; };
+    U.uKeyRoom.value.set(S.lit).multiplyScalar(1.09); U.uShRoom.value.set(S.shade).multiplyScalar(1.12); pools([2.4, -0.8].map(x => ({ kind: 'cone', at: [x, H - 0.1, 0], to: [x, 0, 0.15], deg: 29, col: CREAM, gain: S.pool }))); return { key: S.key, back: S.back }; };
   K.things = { doors: { open: k => B.open(k), at: B.at } };
   K.put = { seat: [-3.2, floor + 0.5, -0.73] }; K.walls = { inside: { x: -1.3, y: floor + 0.45, z: -(W / 2 - 0.13), yaw: 0 }, ...B.walls };
   // before the lens: the round top of the seat in front
