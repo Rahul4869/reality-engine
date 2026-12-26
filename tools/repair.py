@@ -17,6 +17,7 @@ PROTECTED = ("whatifs/qc.py", "whatifs/storyclear.py", "whatifs/freepics.py", "w
              "whatifs/org/levers.py", "whatifs/org/execute.py", "whatifs/builds.py", "whatifs/org/rnd.py", "whatifs/org/board.py", "whatifs/org/council.py", "whatifs/org/cite.py", "whatifs/org/canon.py", "whatifs/org/audience.py", "whatifs/org/inside.py", "whatifs/path.py", "whatifs/org/layman.py", "whatifs/org/floor.py", "whatifs/org/verdicts.py", "whatifs/maker.py", "whatifs/story.py", "whatifs/formats.py", "whatifs/org/shortseat.py", "whatifs/shorts2.py",
              "whatifs/contract.py", "whatifs/truth.py", "whatifs/ladder.py", "whatifs/release.py", "whatifs/opening.py", "whatifs/clips.py", "whatifs/costguard.py", "whatifs/motion.py", "whatifs/stock.py", "whatifs/scoreboard.py", "whatifs/org/finance.py", "whatifs/org/strategy.py", "whatifs/org/risk.py", "whatifs/org/desk.py", "whatifs/org/salvo.py", "whatifs/org/psyche.py", "whatifs/hdgate.py", "whatifs/drawn.py", "whatifs/scenes.py",      # v8.11: Kling placement and the model routing / ship-the-best gates      # v8.10: the new paid call (TTS) and the new quality gates
              "whatifs/machine_time.py", "tools/tree_seen.py",      # PR10 R2: the machine-time count and the tested-tree proof
+             "whatifs/repairread.py", "whatifs/facts.py", "whatifs/lessons.py", "whatifs/levelexam.py",      # K1 (30 Dec 2026): the second reader of a repair that would go live by itself (and builds.py, models.py, costguard.py, fakes.py above)
              # desk I1 (22 Dec 2026): what judges, buys and publishes a Short today - the door to the public and its judges, the text and file gates, the sellers and samples, the counts, his money tap
              "whatifs/publicdoor.py", "whatifs/filmjudge.py", "whatifs/stillsproof.py", "whatifs/topicgate.py", "whatifs/stranger.py", "whatifs/shortab.py", "whatifs/shorthook.py", "whatifs/slop.py",
              "whatifs/similarity.py", "whatifs/launch.py", "whatifs/specials.py", "whatifs/spinoff.py", "whatifs/push.py", "whatifs/makeup.py", "whatifs/settle.py", "whatifs/allin.py", "whatifs/sellers.py",
@@ -147,7 +148,11 @@ def _earlier(sig):
         out = subprocess.run(["gh", "pr", "list", "--state", "all", "--search", sig + " in:body", "--json", "number,url,state,title,mergedAt,createdAt", "--limit", "5"], capture_output=True, text=True).stdout
         cut = core.iso(now - dt.timedelta(days=BACK_DAYS)); prs = sorted((p for p in json.loads(out or "[]") if str(p.get("createdAt") or core.iso(now)) > cut), key=lambda p: str(p.get("createdAt") or ""), reverse=True)
     except Exception as e: print("the earlier repairs were not read at GitHub:", str(e)[:120])
-    return {"tries": max(tries, len(prs)), "fresh": bool(fresh), "prs": prs}
+    harm = []
+    try:
+        from whatifs.repairread import harms; harm = harms(sig)          # K1: what the second reader found in its earlier repairs (the tick closed them)
+    except Exception as e: print("what the second reader found was not read:", str(e)[:120])
+    return {"tries": max(tries, len(prs)), "fresh": bool(fresh), "prs": prs, "harm": harm}
 
 def _not_again(e):
     """Why this fault is not repaired now, "" = it is. "soon" = nothing is said: its change is on its way or has its own card."""
@@ -158,6 +163,7 @@ def _not_again(e):
     if e["tries"] >= BACK_MOST:
         return "soon" if e["fresh"] and not went else (f"the same fault was repaired three times in {BACK_DAYS} days and is back, so the pipeline does not try again by itself: you are needed, to have its cause found by a coding assistant, "
                                                       "who has to see what was tried" + (f": {links}" if links else ""))
+    if last.get("state") == "CLOSED" and [str(n) for n, _ in e.get("harm") or ()] == [str(last.get("number"))]: return ""      # K1: its one repair was found harmful and closed by the tick: it is repaired once more, told why (_shown)
     return "soon" if e["fresh"] and not went else ""
 
 def _same_error_recently(sig): return bool(_not_again(_earlier(sig)))
@@ -172,6 +178,7 @@ def _shown(e):
             try: d = str(subprocess.run(["gh", "pr", "diff", str(p["number"])], capture_output=True, text=True).stdout or "")
             except Exception as x: print("an earlier repair was not read:", str(x)[:120])
         out.append(f"{str(p.get('url'))[:120]} ({str(p.get('state')).lower()}): {str(p.get('title') or '')[:80]}" + (f"\n{d[:600]}" if d else ""))
+    out[1:1] = [f"A SECOND READER FOUND HARM in its repair #{n}, so that repair was not let in: {why[:300]}. Do not do that again." for n, why in (e.get("harm") or [])[-2:]]      # K1: what the second reader found, before the cut
     return "\n".join(out)[:1900] + "\n"
 
 FILM_JOBS = ("Pipeline", "Special reel")      # 24 Dec 2026: the tick, which starts and posts every film, and the job that makes the Shorts: a crash of one of them stops the films (builds.STOPS_FILMS)
@@ -271,6 +278,7 @@ def main():
         if request_build(spec, "repair"):
             from whatifs.core import log, flush_log
             log(ATTEMPT + sig + " " + rel); flush_log()          # desk I1: paid from here on, whether or not a pull request comes of it: it counts toward the week and is never started twice
+            from whatifs.repairread import FAULT; log(FAULT + sig + ": " + err[-1300:]); flush_log()          # K1: the error its repair answers, for the second reader (repairread.fault)
             print("repair handed to Claude Code (claude-build.yml)"); return 0
         from whatifs import builds as BLD
         if BLD.LAST.get("held"):                                                                # item 630 (TOOLS I2, AMENDMENT 1): the month's build money does not hold it - it waits for
@@ -305,6 +313,7 @@ def main():
     auto = _setting("AUTO_MERGE_REPAIRS", os.environ.get("AUTO_MERGE", "FALSE")).upper() in ("TRUE", "YES", "1", "ON")
     protected = rel.replace("\\", "/") in PROTECTED or guards(rel, src) or guards(rel, fixed)          # Job 63: a file whose own source pays, before or after the repair
     head = (getattr(subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False), "stdout", "") or "").strip()
+    if auto and not risky and not protected and not held: held = _second_mind(rel, src, fixed, sig, url, head, err)          # K1: the last question on this route too
     if auto and not risky and not protected and not held:
         if subprocess.run(["gh", "pr", "merge", br, "--squash", "--delete-branch"] + (["--match-head-commit", head] if re.fullmatch(r"[0-9a-f]{40}", head) else []), check=False).returncode: _tell_owner(rel, "GitHub did not take the merge", url if url.startswith("https://") else "")      # it waits for him after all
         elif re.search(r"/pull/\d+$", url):      # 24 Dec 2026: he is told after, with the way back
@@ -317,11 +326,30 @@ def main():
         _tell_owner(rel, why, url if url.startswith("https://") else "")
     return 0
 
+def _api_patch(src, fixed):
+    import difflib
+    return "\n".join(list(difflib.unified_diff(src.split("\n"), fixed.split("\n"), lineterm="", n=1))[2:])
+
+def _second_mind(rel, src, fixed, sig, url, head, err):
+    """K1: the API route's repair (Claude wrote it) is read by the same second maker as the tick's (repairread.read) before it goes live by itself: "" = it may, else
+    why it waits for his tap - harm found, no answer, no pull request to name: never a yes. The reader is shown the file as it runs now, so it lies there while it reads."""
+    if _setting("REPAIR_READ_ON", "TRUE").upper() not in ("TRUE", "YES", "1", "ON"): return ""
+    m = re.search(r"/pull/(\d+)$", url or "")
+    if not m: return "GitHub did not name its pull request, so no second reader could read it"
+    try:
+        from whatifs import repairread as RR
+        from whatifs.core import log, flush_log
+        log(RR.FAULT + sig + ": " + err[-1300:]); flush_log()
+        try:
+            open(rel, "w").write(src); v, said = RR.read(m[1], [{"filename": rel, "status": "modified", "patch": _api_patch(src, fixed)}], sig, head=head)
+        finally: open(rel, "w").write(fixed)
+    except Exception as e: return f"its second reader could not be asked ({str(e)[:80]})"
+    return "" if v == "ok" else ("a second reader, a model of another maker, found that it does harm: " if v == "harm" else "") + said
+
 def _api_held(rel, src, fixed):
     """Job 63: the API route's one file, judged as the tick judges a repair's diff (builds._repair_held): "" = it may go in."""
-    import difflib
     from whatifs import builds as BLD
-    patch = "\n".join(x for x in difflib.unified_diff(src.split("\n"), fixed.split("\n"), lineterm="", n=1) if not x.startswith(("--- ", "+++ ")))
+    patch = _api_patch(src, fixed)
     try: return BLD._repair_held([{"filename": rel, "status": "modified", "patch": patch, "deletions": patch.count("\n-")}]) if patch else ""
     except Exception as e: return f"its change could not be judged ({str(e)[:80]})"
 

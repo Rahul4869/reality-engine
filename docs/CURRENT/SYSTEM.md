@@ -586,6 +586,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/release.py | The release sheet (Publishing, D9): every setting of every platform as data - who sets it, what it must be, how it is proven - one master file sent natively to YouTube Shorts, Instagram Reels and Facebook Reels, and a receipt for every row read back from the platform. |
 | whatifs/remake.py | A film a judge refuses is made again, once: cut again from what is paid, or its topic told once more with the reason. |
 | whatifs/render.py | The renderer: segments (parallax stills, crops, clips, graphics, particles) piped into FFmpeg, frame-accurate against the narration clock, with score and effects. |
+| whatifs/repairread.py | A repair that would go live by itself is read first by one model of another maker than the one that wrote it: ok, harm or wait. |
 | whatifs/replan.py | The mid-month re-planner: invests money that is truly free in breakout steps, each one a WhatsApp decision the owner can veto. |
 | whatifs/research.py | Audience and topic research before topic selection, with observed evidence kept apart from interpretation. |
 | whatifs/room.py | Writers' room v1 and the shared room steps: scout, showrunner, production bible, writer, critic and policy-safety gate, promise shot. |
@@ -746,6 +747,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/plan_guard.py | Plan Guard: runs on every push; RED when code breaks a locked rule (typed model names, flagged words, duplicate definitions, retired concepts in current docs or prompts). |
 | tools/rehearsal.py | Full offline rehearsal: setup -> voices -> tick -> produce -> release -> trends -> learn -> brief with fake models, images and voice; proves every stage connects at zero cost. |
 | tools/repair.py | Repair bot: on a crashed job, sends the traceback and the failing file to the model, checks the fixed file with Plan Guard and the offline rehearsal, and opens a pull request. |
+| tools/repair_exam.py | The second reader's exam: twenty small repairs of real functions (tests/data/repair_exam.json) put to it, and found, missed and false alarms printed. |
 | tools/sweep.py | Episode-id sweep: runs the whole fake pipeline once per FIXED episode id (the fake pipeline is seeded by the id) and writes one RESULT line per id; every hold, crash or warning class it shows is a fault to trace. |
 | tools/tree_seen.py | Tree seen: answers whether a successful Checks run already tested this commit's exact tree, so a commit on main is not tested twice. |
 | tools/ugly_film.py | The ugly film of a story as a silent film to watch. |

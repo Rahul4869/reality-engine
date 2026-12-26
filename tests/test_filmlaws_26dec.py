@@ -236,4 +236,4 @@ def test_the_laws_and_the_stages_drawing_files_never_go_live_by_a_repair():
     import glob, os
     from tools import repair as RP
     js = [f"whatifs/stage/{os.path.basename(f)}" for f in glob.glob(os.path.join(RP.ROOT, "whatifs", "stage", "*.js"))]
-    assert len(js) >= 30 and [f for f in js + ["whatifs/filmlaws.py"] if f not in RP.PROTECTED] == []
+    assert len(js) >= 30 and [f for f in js + ["whatifs/filmlaws.py"] if not RP.guards(f)] == []      # guards() holds the whole folder: a drawing file of next year needs no line in the list

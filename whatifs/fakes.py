@@ -633,6 +633,7 @@ def fake_reply(key, prompt):
         return json.dumps({"movement": "offline", "beats": beats})
     if key == "story_retell": return "A young man lies to his grandmother on the telephone. Her tea turns green with each lie. She is angry. He comes home and tells her the truth. I did not understand why there were two cups."
     if key == "story_second": return json.dumps({"lines": [{"n": 3, "say": "You say it."}]})
+    if key == "repair_read": return json.dumps({"harm": "none"})          # K1: the offline second reader finds no harm (the tests plant their own answers)
     if key == "story_view": return json.dumps({k: "yes" for k in ("happened", "wanted", "changed", "cost")})
     if key == "story_odd": return json.dumps({"same": "yes"})
     if key == "story_idea": return json.dumps({"known": "yes", "wait": "yes", "why": ""})

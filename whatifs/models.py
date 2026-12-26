@@ -218,6 +218,7 @@ ROUTES = {
     "council_draft_gemini": ("board_g", "creative"), "council_draft_claude": ("board_c", "creative"),      # v12 B6b: the Council's two drafters - the Board's own chains (strong, one family each, no cheap fall-back)
     "council_gemini": ("board_g", "judge"), "council_claude": ("board_c", "judge"),      # v12 B6b: the Council's jury - the Board's own chains
     "owner_desk": ("board_c", "judge"),      # v12 B-OWNER (PART 5, R17 (9 c)): his input is weighed by the Board's own chain - strong, one family, no cheap fall-back (hard rule 9)
+    "repair_read": ("board_g", "judge"),      # K1 (30 Dec 2026): the second mind that reads a repair before it goes in by itself (whatifs/repairread.py) - the repairs are Claude's, so the Board's own Google chain, no cheap fall-back
 }
 SAVER_MEDIUM = ("scout", "showrunner", "bible", "memo", "objections", "director", "director_read", "immersion")      # the open rows, row 5 (23 Dec 2026): the first line (hooks), the topic judge (premise_judge) and the package (packager) think at their full level
 CHAIN_EFFORT = {"opus": "creative", "fable": "creative", "sonnet": "edit", "haiku": "chore"}

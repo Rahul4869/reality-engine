@@ -83,9 +83,9 @@ def test_defaults_and_exam_suites_have_at_least_eight_pairs_and_pil_images():
 
 
 def test_worse_new_version_stays_out():
-    cur = {"provider": "c", "slot": "sonnet", "model": "claude-sonnet-4", "effort": "high"}
-    cand = {"provider": "c", "slot": "sonnet", "model": "claude-sonnet-5", "effort": "high"}
-    scores = {"claude-sonnet-4": 7, "claude-sonnet-5": 4}
+    cur = {"provider": "c", "slot": "sonnet", "model": "clmodel-sonnet-4", "effort": "high"}
+    cand = {"provider": "c", "slot": "sonnet", "model": "clmodel-sonnet-5", "effort": "high"}
+    scores = {"clmodel-sonnet-4": 7, "clmodel-sonnet-5": 4}
     counts = {}
 
     def caller(exam_role, c, system, prompt, images=None):
@@ -97,15 +97,15 @@ def test_worse_new_version_stays_out():
 
     res = LE.examine("story_reader", cur, cand, caller=caller)
     assert res["decision"] == "keep" and res["passed"] is False
-    assert res["winner"]["model"] == "claude-sonnet-4"
+    assert res["winner"]["model"] == "clmodel-sonnet-4"
     assert res["score"] == 4 and res["cur_score"] == 7
 
 
 def test_better_new_version_goes_in_and_equal_score_also_goes_in():
-    cur = {"provider": "g", "slot": "gem_pro", "model": "gemini-2.5-pro", "effort": ""}
-    cand_better = {"provider": "g", "slot": "gem_pro", "model": "gemini-3.0-pro", "effort": ""}
-    cand_equal = {"provider": "g", "slot": "gem_pro", "model": "gemini-3.1-pro", "effort": ""}
-    scores = {"gemini-2.5-pro": 6, "gemini-3.0-pro": 8, "gemini-3.1-pro": 6}
+    cur = {"provider": "g", "slot": "gem_pro", "model": "gmodel-2.5-pro", "effort": ""}
+    cand_better = {"provider": "g", "slot": "gem_pro", "model": "gmodel-3.0-pro", "effort": ""}
+    cand_equal = {"provider": "g", "slot": "gem_pro", "model": "gmodel-3.1-pro", "effort": ""}
+    scores = {"gmodel-2.5-pro": 6, "gmodel-3.0-pro": 8, "gmodel-3.1-pro": 6}
     counts = {}
 
     def caller(exam_role, c, system, prompt, images=None):
@@ -118,19 +118,19 @@ def test_better_new_version_goes_in_and_equal_score_also_goes_in():
 
     r1 = LE.examine("film_judge", cur, cand_better, caller=caller)
     assert r1["decision"] == "promote" and r1["passed"] is True
-    assert r1["winner"]["model"] == "gemini-3.0-pro"
+    assert r1["winner"]["model"] == "gmodel-3.0-pro"
     assert r1["score"] == 8 and r1["cur_score"] == 6
 
     r2 = LE.examine("film_judge", cur, cand_equal, caller=caller)
     assert r2["decision"] == "promote" and r2["passed"] is True
-    assert r2["winner"]["model"] == "gemini-3.1-pro"
+    assert r2["winner"]["model"] == "gmodel-3.1-pro"
 
 
 def test_vanished_model_is_replaced_by_next_vendor_that_passes():
-    gone_r = {"provider": "c", "slot": "sonnet", "model": "claude-sonnet-gone", "effort": "high"}
-    weak_r = {"provider": "c", "slot": "sonnet", "model": "claude-sonnet-weak", "effort": "high"}
-    pass_g = {"provider": "g", "slot": "gem_pro", "model": "gemini-3.0-pro", "effort": ""}
-    scores = {"claude-sonnet-weak": 3, "gemini-3.0-pro": 7}
+    gone_r = {"provider": "c", "slot": "sonnet", "model": "clmodel-sonnet-gone", "effort": "high"}
+    weak_r = {"provider": "c", "slot": "sonnet", "model": "clmodel-sonnet-weak", "effort": "high"}
+    pass_g = {"provider": "g", "slot": "gem_pro", "model": "gmodel-3.0-pro", "effort": ""}
+    scores = {"clmodel-sonnet-weak": 3, "gmodel-3.0-pro": 7}
     counts = {}
 
     def r_caller(exam_role, c, system, prompt, images=None):
@@ -142,14 +142,14 @@ def test_vanished_model_is_replaced_by_next_vendor_that_passes():
 
     res = LE.replace_vanished("story_reader", gone_r, [weak_r, pass_g], caller=r_caller)
     assert res["decision"] == "promote" and res["passed"] is True
-    assert res["winner"]["provider"] == "g" and res["winner"]["model"] == "gemini-3.0-pro"
+    assert res["winner"]["provider"] == "g" and res["winner"]["model"] == "gmodel-3.0-pro"
     ch = M.chain_for("story_reader")
     assert ch[0] == ("g", "gem_pro")
 
 
 def test_same_candidate_is_not_examined_twice():
-    cur = {"provider": "c", "slot": "sonnet", "model": "claude-sonnet-4", "effort": "high"}
-    cand = {"provider": "c", "slot": "sonnet", "model": "claude-sonnet-5", "effort": "high"}
+    cur = {"provider": "c", "slot": "sonnet", "model": "clmodel-sonnet-4", "effort": "high"}
+    cand = {"provider": "c", "slot": "sonnet", "model": "clmodel-sonnet-5", "effort": "high"}
     caller, calls = _good_reader_caller(8, usd=0.005)
 
     r1 = LE.examine("story_reader", cur, cand, caller=caller)
@@ -164,8 +164,8 @@ def test_same_candidate_is_not_examined_twice():
 def test_money_stop_holds_and_exam_cost_is_booked(setting):
     setting("LEVEL_EXAM_INR", "40")
     setting("USD_INR", "100")
-    cur = {"provider": "c", "slot": "sonnet", "model": "claude-sonnet-4", "effort": "high"}
-    cand = {"provider": "c", "slot": "sonnet", "model": "claude-sonnet-5", "effort": "high"}
+    cur = {"provider": "c", "slot": "sonnet", "model": "clmodel-sonnet-4", "effort": "high"}
+    cand = {"provider": "c", "slot": "sonnet", "model": "clmodel-sonnet-5", "effort": "high"}
     caller, calls = _good_reader_caller(8, usd=0.10)
 
     before_spend = core.month_spend()
@@ -174,7 +174,7 @@ def test_money_stop_holds_and_exam_cost_is_booked(setting):
     after_spend = core.month_spend()
 
     assert res["decision"] == "keep" and res["reason"] == "budget_stop"
-    assert res["winner"]["model"] == "claude-sonnet-4"
+    assert res["winner"]["model"] == "clmodel-sonnet-4"
     assert len(calls) == 4
     assert round(after_spend - before_spend, 2) == 40.0
     cost_rows = [r for r in core.store().rows("Cost_Log") if r.get("item") == "level_exam"]
@@ -182,37 +182,37 @@ def test_money_stop_holds_and_exam_cost_is_booked(setting):
 
 
 def test_no_room_or_begun_film_money_means_no_exam(monkeypatch):
-    cur = {"provider": "c", "slot": "sonnet", "model": "claude-sonnet-4", "effort": "high"}
-    cand = {"provider": "c", "slot": "sonnet", "model": "claude-sonnet-5", "effort": "high"}
+    cur = {"provider": "c", "slot": "sonnet", "model": "clmodel-sonnet-4", "effort": "high"}
+    cand = {"provider": "c", "slot": "sonnet", "model": "clmodel-sonnet-5", "effort": "high"}
     caller, calls = _good_reader_caller(8, usd=0.005)
 
     monkeypatch.setattr(G, "monthly_cap_reached", lambda **k: False)
     monkeypatch.setattr(G, "film_room_inr", lambda **k: 10.0)
     r1 = LE.examine("story_reader", cur, cand, caller=caller)
-    assert r1["decision"] == "keep" and r1["reason"] == "no_room" and r1["winner"]["model"] == "claude-sonnet-4"
+    assert r1["decision"] == "keep" and r1["reason"] == "no_room" and r1["winner"]["model"] == "clmodel-sonnet-4"
     assert len(calls) == 0
 
     monkeypatch.setattr(G, "monthly_cap_reached", lambda **k: True)
     r2 = LE.examine("story_reader", cur, cand, caller=caller)
-    assert r2["decision"] == "keep" and r2["reason"] == "no_room" and r2["winner"]["model"] == "claude-sonnet-4"
+    assert r2["decision"] == "keep" and r2["reason"] == "no_room" and r2["winner"]["model"] == "clmodel-sonnet-4"
     assert len(calls) == 0
 
 
 def test_broken_exam_changes_nothing():
-    cur = {"provider": "c", "slot": "sonnet", "model": "claude-sonnet-4", "effort": "high"}
-    cand = {"provider": "c", "slot": "sonnet", "model": "claude-sonnet-5", "effort": "high"}
+    cur = {"provider": "c", "slot": "sonnet", "model": "clmodel-sonnet-4", "effort": "high"}
+    cand = {"provider": "c", "slot": "sonnet", "model": "clmodel-sonnet-5", "effort": "high"}
 
     def boom(*a, **k):
         raise RuntimeError("exam provider exploded")
 
     res = LE.examine("story_reader", cur, cand, caller=boom)
     assert res["decision"] == "keep" and res["reason"] == "exam_error"
-    assert res["winner"]["model"] == "claude-sonnet-4"
+    assert res["winner"]["model"] == "clmodel-sonnet-4"
 
-    old = {"sonnet": {"role": "sonnet", "provider": "anthropic", "model": "claude-sonnet-4"}}
-    chosen = {"sonnet": "claude-sonnet-5"}
+    old = {"sonnet": {"role": "sonnet", "provider": "anthropic", "model": "clmodel-sonnet-4"}}
+    chosen = {"sonnet": "clmodel-sonnet-5"}
     gated = LE.gate_models(old, chosen, caller=boom)
-    assert gated["sonnet"] == "claude-sonnet-4"
+    assert gated["sonnet"] == "clmodel-sonnet-4"
 
 
 def test_room_before_effort_when_answer_is_cut(monkeypatch, setting):
@@ -231,7 +231,7 @@ def test_room_before_effort_when_answer_is_cut(monkeypatch, setting):
 
     monkeypatch.setattr(M, "FAKE", False)
     monkeypatch.setattr(M, "_claude", fake_claude)
-    monkeypatch.setattr(M, "model", lambda r: "claude-opus-5")
+    monkeypatch.setattr(M, "model", lambda r: "clmodel-opus-5")
     monkeypatch.setattr(G, "monthly_cap_reached", lambda **k: False)
     monkeypatch.setattr(G, "claude_allowed", lambda: True)
     monkeypatch.setattr(G, "opus_allowed", lambda: True)
@@ -279,8 +279,8 @@ def test_owner_is_told_once_and_not_every_day(monkeypatch, setting):
     sent = []
     monkeypatch.setattr(NT, "send", lambda kind, text, **k: (sent.append((kind, text, k.get("dedupe_key"))), "A1")[1])
 
-    cur = {"provider": "c", "slot": "sonnet", "model": "claude-sonnet-4", "effort": "high"}
-    cand = {"provider": "c", "slot": "sonnet", "model": "claude-sonnet-5", "effort": "high"}
+    cur = {"provider": "c", "slot": "sonnet", "model": "clmodel-sonnet-4", "effort": "high"}
+    cand = {"provider": "c", "slot": "sonnet", "model": "clmodel-sonnet-5", "effort": "high"}
     caller, _ = _good_reader_caller(8, usd=0.005)
     d1 = dt.datetime(2026, 12, 27, 9, 0, tzinfo=dt.timezone.utc)
     d2 = dt.datetime(2026, 12, 28, 9, 0, tzinfo=dt.timezone.utc)
@@ -289,7 +289,7 @@ def test_owner_is_told_once_and_not_every_day(monkeypatch, setting):
     LE.examine("story_reader", cur, cand, caller=caller, now=d1)
     LE.examine("story_reader", cur, cand, caller=caller, now=d2)
     LE.examine("story_reader", cur, cand, caller=caller, now=d3)
-    exam_notices = [x for x in sent if "claude-sonnet-5" in x[1]]
+    exam_notices = [x for x in sent if "clmodel-sonnet-5" in x[1]]
     assert len(exam_notices) == 1
 
     LE.tell_effort_lowered("story_writer", "high", "medium")
@@ -300,8 +300,8 @@ def test_owner_is_told_once_and_not_every_day(monkeypatch, setting):
 
 def test_switch_off_skips_exam(setting):
     setting("LEVEL_EXAM_ON", "FALSE")
-    cur = {"provider": "c", "slot": "sonnet", "model": "claude-sonnet-4", "effort": "high"}
-    cand = {"provider": "c", "slot": "sonnet", "model": "claude-sonnet-5", "effort": "high"}
+    cur = {"provider": "c", "slot": "sonnet", "model": "clmodel-sonnet-4", "effort": "high"}
+    cand = {"provider": "c", "slot": "sonnet", "model": "clmodel-sonnet-5", "effort": "high"}
     caller, calls = _good_reader_caller(0, usd=0.005)
     res = LE.examine("story_reader", cur, cand, caller=caller)
     assert res["decision"] == "skip" and res["reason"] == "exam_off" and len(calls) == 0
