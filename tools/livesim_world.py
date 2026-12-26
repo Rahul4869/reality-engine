@@ -669,8 +669,15 @@ class World:
             self.hot.setdefault(v, int(20000 * 10 ** (2.2 * h01("top", v)) if h01("hot", v) < 1 / 40 else usual * (0.4 + 1.4 * h01("low", v))))
         return out
     def found(self, q, t):
-        """A search's answer: ten films by its words and the day, all public since publishedAfter where that is asked for, as YouTube keeps to it."""
-        n = int(q.get("maxResults") or 5); day = int(t // 86400); out = []; since = max(dt.datetime.fromisoformat(q["publishedAfter"].replace("Z", "+00:00")).timestamp(), t - 86400 * 60) if q.get("publishedAfter") else 0
+        """A search's answer: ten films by its words and the day, all public since publishedAfter where that is asked for, as YouTube keeps to it. A phrase in double quotes
+        (a comic idea's own title check) finds only films whose title carries that phrase: the world's invented films do not, so a new made-up title finds none."""
+        raw = str(q.get("q") or "").strip(); mine = raw.startswith('"') and raw.endswith('"'); phrase = " ".join(raw.strip('"').split()).lower()
+        since = max(dt.datetime.fromisoformat(q["publishedAfter"].replace("Z", "+00:00")).timestamp(), t - 86400 * 60) if q.get("publishedAfter") else 0
+        if mine:
+            return [{"id": {"kind": "youtube#video", "videoId": k}, "snippet": {"title": v["snippet"]["title"], "channelId": v.get("ch", "UCours"), "channelTitle": "ours",
+                     "publishedAt": dt.datetime.fromtimestamp(v["at"], dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "description": ""}}
+                    for k, v in self.videos.items() if phrase and phrase in str(v["snippet"]["title"]).lower() and v["at"] >= since]
+        n = int(q.get("maxResults") or 5); day = int(t // 86400); out = []
         for i in range(min(n, 10)):
             v = hashlib.md5(f"{q.get('q')}{i}{day}".encode()).hexdigest()[:11]; at = since + 0.9 * (t - since) * h01("y", v) if since else t - 86400 * 9
             if since: self.young.setdefault(v, at)

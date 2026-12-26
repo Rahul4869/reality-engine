@@ -181,6 +181,8 @@ def child(conn, life, job, t, work, log_path, env):
         subprocess.run = run
     gm = os.path.getmtime; os.path.getmtime = lambda p: CLOCK.now() if gm(p) >= started else gm(p)
     F.install(life, job, CLOCK)
+    from tools import livesim_long as LL
+    LL.install(life, job, CLOCK)
     code = 0
     try:
         if os.environ.get("X_PROFILE") or life.profile:
