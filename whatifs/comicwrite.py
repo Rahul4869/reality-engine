@@ -200,6 +200,10 @@ class Held(RuntimeError):
     """The writing stops here: the money has no room for the next call, a reply could not be read twice, or the story does not hold."""
 
 
+class Away(RuntimeError):
+    """An outside writing service did not answer (5xx, 401, 404, quota/credit closed): the film waits and keeps what it wrote so far."""
+
+
 class NotReady(Held):
     """A paper still faulty after its repairs: it goes back to the shelf as not ready, its faults written, and the next idea is taken."""
     def __init__(self, faults, paper, lines):
@@ -368,7 +372,8 @@ LESSONS_A_MEND = 3
 def _door(role, prompt, system="", max_tokens=6000, episode=None, step=""):
     """The writer's ask when none is given: models.ask (it routes, falls back and writes the cost on the ledger)."""
     from whatifs import models as M
-    return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}")
+    with M.normal_looks():      # JOB 68: the writer's reads by Gemini Pro stay at the normal price
+        return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}")
 
 
 def _json(r):
@@ -378,6 +383,7 @@ def _json(r):
 
 class Book:
     """The work folder of one film's writing: each step's result is kept as it comes, so a second run pays nothing twice."""
+    _on_save = None
     def __init__(self, ep, work=None):
         from whatifs import core
         self.dir = work or os.path.join(core.WORK, "comic", str(ep)); os.makedirs(self.dir, exist_ok=True); self.usual = self.top = 0.0; self.tag = ""      # tag: the steps after a mend by the law's new points stand beside the old ones
@@ -392,6 +398,7 @@ class Book:
             u, t = purse.usual, purse.top; v = make(); d = {"result": v, "usual": round(purse.usual - u, 2), "most": round(purse.top - t, 2)}
             with open(p + ".part", "w", encoding="utf-8") as f: json.dump(d, f)
             os.replace(p + ".part", p)
+            if Book._on_save: Book._on_save()
         self.usual += d["usual"]; self.top += d["most"]; return d["result"]
 
 
@@ -401,10 +408,15 @@ class _Failed(Exception):
 
 def ask_read(purse, ask, step, system, prompt, read, role=None):
     """One step's call and its reading. A call that fails or a reply that cannot be read (none is one) is asked once more, then Held, with one log line. None = step 8 left out for the money."""
+    from whatifs import drift as DR, models as M
     def guarded(*a, **k):
         try: return ask(*a, **k)
-        except Held: raise
-        except RuntimeError as e: raise _Failed(str(e)) from e
+        except (Held, Away): raise
+        except M.Truncated as e: raise Held(f"{step}: the reply was cut off at the token limit ({str(e)[:160]})") from e
+        except RuntimeError as e:
+            if "reply was cut" in str(e).lower(): raise Held(f"{step}: the reply was cut off at the token limit ({str(e)[:160]})") from e
+            if DR.away(e) or isinstance(e, M.LaneClosed) or re.search(r"\b404\b|not[_ ]found|monthly budget cap|no opus today", str(e), re.I): raise Away(str(e)) from e
+            raise _Failed(str(e)) from e
     why = ""
     for n in range(2):
         try:
@@ -797,7 +809,9 @@ def words_step(spine, purse, ask, book, k=1):
     sc = spine["scenes"]; cut = [0, len(sc) // 3, 2 * len(sc) // 3, len(sc)]; lines, chapters, prev = [], [], []
     for a in range(3):
         before = _prompt("THE WHOLE ACT BEFORE\n" + json.dumps([{k: l[k] for k in ("say", "who", "seen", *FL.MARKS) if k in l} for l in prev]), "PLANTED, NOT YET PAID: " + (", ".join(open_plants(lines)) or "none")) if lines else ""
-        got = book.get(f"act{a + 1}" + ("" if k == 1 else f"_{k}"), purse, lambda: ask_read(purse, ask, "words", _system(WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=round(sum(order_s()) / 2 * WPS / 3), s0=order_s()[0], s1=order_s()[1]) + "\n" + sounds_order()),
+        step = WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=round(sum(order_s()) / 2 * WPS / 3), s0=order_s()[0], s1=order_s()[1])
+        if not a and _click(book): step = _prompt(step, _click(book).OPENING_ASK)
+        got = book.get(f"act{a + 1}" + ("" if k == 1 else f"_{k}"), purse, lambda: ask_read(purse, ask, "words", _system(step + "\n" + sounds_order()),
                                                            _prompt("THE SPINE\n" + json.dumps(spine), before), read_act))
         chapters += [dict(c, line=c["line"] + len(lines)) for c in got["chapters"]]; lines += got["lines"]; prev = got["lines"]
     return lines, chapters
@@ -809,9 +823,23 @@ def open_plants(lines):
     return list(dict.fromkeys(p for p in (str(l.get("plant") or "").strip() for l in lines) if p and p not in paid))
 
 
-def weak_step(lines, purse, ask, book):
-    W = windows(lines); ks = worst(lines)
-    new = book.get("weak", purse, lambda: {str(k): v for k, v in ask_read(purse, ask, "weak", _system(WEAK_ASK), _shown_windows(lines, W, ks), read_windows(ks)).items()})
+def _click(book):
+    """clickrules for a film of our own stage while its rules are on, else None."""
+    from whatifs import clickrules as CK, stagewrite as ST
+    return CK if CK.on() and ST.wanted(book) else None
+
+
+def weak_step(lines, purse, ask, book, spine=None):
+    W = windows(lines); ks = worst(lines); CK = _click(book); broken = []
+    if CK:      # what the opening breaks is written again with the weak windows: no call of its own
+        try:
+            bill = f"{(spine or {}).get('bill') or ''} {((spine or {}).get('gives_up') or {}).get('what') or ''}"
+            broken = CK.first_faults(lines, estimate(lines), bill=bill)
+        except Exception as e:
+            from whatifs.core import log, scrub
+            log(f"comic film: its opening was not checked: {scrub(e)[:120]}", "WARN")
+        if broken and 0 not in ks: ks = sorted([0] + ks[:max(0, len(ks) - 1)])
+    new = book.get("weak", purse, lambda: {str(k): v for k, v in ask_read(purse, ask, "weak", _system(WEAK_ASK), _prompt(_shown_windows(lines, W, ks), "THE OPENING BREAKS, mend it in window 0\n" + "\n".join(broken) if broken else ""), read_windows(ks)).items()})
     return put(lines, W, {int(k): v for k, v in new.items()})
 
 
@@ -893,7 +921,7 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
         spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0]); two = strangers_step(spine, purse, ask, book, "strangers2"); still = agree(spine, two)
         if still: raise Held("the strangers still do not tell the same story after one mend: " + "; ".join(still))
     lines, chapters = best("words", tries[1], lambda k, made: words_step(spine, purse, ask, book, k), lambda v: "\n".join((f"{l['who']}: " if l.get("who") else "") + _heard_seen(l) for l in v[0]), purse, ask, book, broken_n)
-    lines = weak_step(lines, purse, ask, book)
+    lines = weak_step(lines, purse, ask, book, spine)
     said = []; lines, bored, wrong = readers_step(lines, purse, ask, book, said)
     lines = bored_step(lines, bored, wrong, purse, ask, book, said)
     mends = range(REPAIRS + (CREDIT_REPAIRS if tries[1] > 1 or book.has(f"laws{REPAIRS + 1}") else 0))
