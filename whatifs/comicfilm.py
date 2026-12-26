@@ -866,10 +866,10 @@ def _click_noted(p, rec, script, now):
     except Exception as x: log(f"comic film {p['id']}: its click rules were not noted: {scrub(x)[:160]}", "WARN", p["id"])
 
 def short_rec(p, rec, script):
-    """The short record on tab Stories: what the next films may not take again (their closed words, and the kind of loss: comicwrite.last_losses), and the question the film ends on, for its first comment."""
+    """The short record on tab Stories: what the next films may not take again (their closed words, and the kind of loss: comicwrite.last_losses), the question the film ends on and the hidden thing's line, both for its first comment."""
     from whatifs import filmlaws as FL
-    L = script.get("lines") or []; q = FL.asking(L)
-    loss = ((script.get("paper") or {}).get("gives_up") or {}).get("kind"); return {"title": p["title"], **{k: rec[k] for k in ("engine", "palette", "opening", "ending")}, **({"loss": loss} if loss else {}), **({"ask": L[q]["say"]} if q is not None else {})}
+    L = script.get("lines") or []; q = FL.asking(L); hid = (script.get("paper") or {}).get("find"); hid = str(hid.get("first_comment") or "").strip() if isinstance(hid, dict) else ""
+    loss = ((script.get("paper") or {}).get("gives_up") or {}).get("kind"); return {"title": p["title"], **{k: rec[k] for k in ("engine", "palette", "opening", "ending")}, **({"loss": loss} if loss else {}), **({"ask": L[q]["say"]} if q is not None else {}), **({"hidden": hid} if hid else {})}
 
 def record(p, script, v, made):
     """The full record, comic.json (the interface of jobs 73 to 75)."""

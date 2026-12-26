@@ -187,10 +187,11 @@ def _the_end(f, a):
 
 
 def _place(f):
+    from whatifs import comicwrite as CW
     if f.kind != "long": return []
     out, runs = [], []
     for i, l in enumerate(f.lines):
-        p = str(l.get("place") or "").strip().lower()
+        p = CW._place_key(l.get("place"))      # K2 G: one place whatever its capitals and its article
         if runs and runs[-1][0] == p: runs[-1][2] = i
         else: runs.append([p, i, i])
     for p, a, b in runs:
@@ -238,7 +239,7 @@ def _hidden_thing(f):
     if len(v) != 1: return [f'line {f.i(v[1].get("where_line")) or 0 if len(v) > 1 and isinstance(v[1], dict) else 0}: {len(v)} hidden things are told, not one: exactly one line has "find": what it is.']
     x = v[0] if isinstance(v[0], dict) else {}; i = f.i(x.get("where_line"))
     if i is None or not str(x.get("what") or "").strip(): return ['line 0: the hidden thing is not told on a line: give that line "find": what it is.']
-    out = [f'{f.at(i)}: the hidden thing is told too late: tell it before second {FIND_BY * f.end:.0f}.'] if f.T[i][0] > FIND_BY * f.end + 1e-6 else []
+    out = [f'{f.at(i)}: the hidden thing lies too late: put it in a picture before second {FIND_BY * f.end:.0f}.'] if f.T[i][0] > FIND_BY * f.end + 1e-6 else []
     if f.kind == "long":
         what = str(x["what"]).strip().lower()
         if what != _word(what): out.append(f'{f.at(i)}: the hidden thing\'s "what" is not one plain word: name the thing in one word.')
@@ -249,6 +250,7 @@ def _hidden_thing(f):
 
 def _one_ask(f):
     v = f.p.get("find"); told = {x.get("where_line") for x in (v if isinstance(v, list) else [v]) if isinstance(x, dict)}
+    if f.kind == "long" and not f.p.get("old_end"): told = set()      # the hidden thing is asked for in the first comment alone
     asks = [i for i, l in enumerate(f.lines) if i not in told and (ASK.search(_say(l)) or ASK.search(str(l.get("shown") or "")))]
     if f.kind == "long" and not f.p.get("old_end"):      # point 33: the film's only ask is its question (_the_end)
         return [f'{f.at(i)}: it asks the viewer to subscribe, comment or share: take those words out, the film asks only its last question.' for i in asks]

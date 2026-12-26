@@ -23,6 +23,7 @@ FELT = ("wonder", "warm", "suspense")   # Job 82: a line's "felt": it counts lik
 ASK_AT = (1 / 3, 1 / 2)         # the one ask stands between a third and a half of the time
 ANSWER_LAST_S = 120.0           # the title's answer only in the last so many seconds
 HERO_BY_S, SECOND_BY_S, ALONE_MOST_S = 10.0, 35.0, 40.0      # Job 82: the hero speaks by 10 s, a second voice by 35 s, never 40 s with the narrator alone
+LEASH_S = 30.0                  # K2 D: never so long without what the hero wants or whom he may lose (a line's "stake" or "loss")
 
 
 def _way(l):
@@ -121,7 +122,7 @@ def counts(lines, clock, rows=()):
     runs = []
     for i, l in enumerate(lines):
         p = str(l.get("place") or ""); quiet = (T[i][1] - T[i][0] + _hold(l)) if l.get("still") else 0.0
-        if runs and runs[-1][0] == p: runs[-1][2] = T[i][1]; runs[-1][3] += quiet
+        if runs and _place_key(runs[-1][0]) == _place_key(p): runs[-1][2] = T[i][1]; runs[-1][3] += quiet      # K2 G: one place whatever its capitals and its article
         else: runs.append([p, T[i][0], T[i][1], quiet])
     F += [(a, f"one place ({p}) for {b - a - q:.0f} s") for p, a, b, q in runs if b - a - q > PLACE_MOST_S]
     named_as = {}
@@ -174,6 +175,10 @@ def counts(lines, clock, rows=()):
     other = next((at(i) for i, w in enumerate(who) if w and w != "hero"), None)
     if other is None or other > SECOND_BY_S: F.append((other if other is not None else 0.0, f"no second voice by {SECOND_BY_S:.0f} s"))
     F += _gaps([0.0] + [at(i) for i, w in enumerate(who) if w] + [end], ALONE_MOST_S, "the narrator alone")
+    tied = [i for i, l in enumerate(lines) if l.get("stake") or isinstance(l.get("loss"), dict)]      # K2 D: a loss mark names what can be lost; no mark said what he wants or that the one he may lose is seen or meant: "stake" does
+    for a, b in zip([-1] + tied, tied + [len(lines)]):
+        t0, t1 = at(a) if a >= 0 else 0.0, at(b) if b < len(lines) else end
+        if t1 - t0 > LEASH_S: F.append((t0, f"a side story of {t1 - t0:.0f} s, lines {a + 1} to {max(a + 1, b - 1)}: nothing of what the hero wants or whom he may lose"))
     n = sum(_spoken(l) for l in lines)
     words, voice = all_words(), seconds()
     if not words[0] <= n <= words[1]: F.append((0.0, f"{n} words in all, not {words[0]} to {words[1]}"))
@@ -334,6 +339,7 @@ VOICE_KEYS = tuple(k for k in _SND.CAST if k != "NARRATOR")      # Job 82: a per
 JOINS = ("BUT", "SO")
 AGREE = 0.34                    # two tellings of a rule (or of the loss) are the same when a third of the telling words of the shorter one are in the other
 WINDOW_S = 20.0                 # the windows the weak pass and the readers look at
+MEND_MOST, LEAVE_BEFORE, TURN_NEAR = 8, 4 / 5, 2      # K2 B: at most so many windows go to the mend; a leaving line counts before the last fifth; a why, one reader's, within so many windows of a turn
 WEAK = (3, 6)                   # so many of the worst windows are written again
 LINE = {"say": "", "who": "", "place": "", "new": False, "joke": 0, "hurt": False, "fact": False, "source": "", "danger": False, "plant": "", "pay": "",
         "ask": False, "answer": False, "face": "calm", "tone": "", "name": [], "strike": False,      # Job 80: strike = the idea strikes here (the rule hits its maker, the count changes, the wish turns)
@@ -592,6 +598,7 @@ def read_line(d):
     _in_cast(l["who"])
     l["name"] = [str(n) for n in (l["name"] if isinstance(l["name"], list) else [l["name"]]) if str(n).strip()]
     l.update({k: d[k] for k in FL.MARKS if d.get(k)})      # the marks of the film's ten laws (filmlaws), only where given
+    if d.get("stake") and str(d["stake"]).lower() not in ("false", "0", "no"): l["stake"] = True      # K2 D: only where given
     return l
 
 
@@ -648,7 +655,14 @@ def read_reader(d):
     w = {_int(x.get("i")): dict({k: bool(x.get(k)) for k in ("laughed", "felt", "wants", "bored", "lost")}, why=" ".join(str(x.get("why") or "").split())) for x in d["windows"]}
     f = {_int(x.get("line")): str(x.get("why") or "") for x in d.get("facts") or [] if x.get("wrong")}
     b = {_int(x.get("line")): " ".join(str(x.get("why") or "").split()) for x in d.get("breaks") or [] if isinstance(x, dict) and str(x.get("line", "")).strip() != ""}
-    return {"windows": w, "wrong": f, "rule": " ".join(str(d.get("rule") or "").split()), "breaks": b}
+    lv = d.get("leave")      # K2 A: the whole film: where he would stop, the same beat again, why could that happen, what it is better without; an answer without them is read as before
+    if lv is not None and not isinstance(lv, dict): raise ValueError("leave is not an object")
+    for k in ("again", "why", "cut"):
+        if not isinstance(d.get(k) or [], list): raise ValueError(f"{k} is not a list")
+    again = [[_int(x["first"]), _int(x["last"])] for x in d.get("again") or []]
+    if any(a > z for a, z in again): raise ValueError("a stretch of the same beat ends before it begins")
+    return {"windows": w, "wrong": f, "rule": " ".join(str(d.get("rule") or "").split()), "breaks": b, "leave": None if (lv or {}).get("line") in (None, "") else {"line": _int(lv["line"]), "why": " ".join(str(lv.get("why") or "").split())},
+            "again": again, "asked": {_int(x["line"]): " ".join(str(x.get("why") or "").split()) for x in d.get("why") or []}, "cut": [_int(x) for x in d.get("cut") or []]}
 
 
 def _dull(x):
@@ -681,36 +695,40 @@ STRANGER = """You are a stranger. You know nothing of this story but the scenes 
 {"retell": "the story told back in five sentences", "rule": "the one rule of the power, as you understood it", "loss": "what the hero loses, as you understood it",
  "leave": the number of the scene where you would stop listening (0 = nowhere), "next": "what you must know next to stay", "back": true if at the end the hero has back what he gave up}"""
 MEND = """STEP: THE MEND. Two strangers read only the scenes of the spine below. Mend ONLY what they named; change nothing else. Answer ONLY with the whole mended spine, the same JSON."""
+LINE_FORM = """THE FORM OF A LINE: {"say": "at most 14 words", "who": "hero for the hero's own spoken lines, empty for the narrator, else the name", "place": "one word", "new": true if something new happens,
+  "seen": "what the picture shows while it is said, one sentence, at most 30 words", "shown": "words on the carrier or a sign then", "hold": seconds of silence after it, 0 to 1.5 (to 3 with a "moment"),
+  "felt": "wonder|warm|suspense", "joke": 0 or the joke kind 1-6, "hurt": true if somebody is hurt or loses something, "fact": true for a fact of the real world, "source": "where it is written",
+  "danger": true if somebody can be lost, "plant": "an id planted here", "pay": "an id paid here", "ask": true for the ONE question inside the story, "answer": true where the title's answer is given,
+  "face": "calm|happy|laugh|surprised|sad|angry|scared|sly", "tone": "one word for the voice, or sings", "name": ["names said"],
+  "strike": true where the idea STRIKES (the rule hits its maker, the count changes, the wish turns), "stake": true where what the hero wants or whom he may lose is seen, named or meant (never 30 s without)}
+Give "seen" on every line; leave out any other field that is empty, false or 0. Give the marks of THE FILM'S TEN LAWS on their lines, as the law words them: "in_picture", "to_hero", "opening", "answer", "story_end", "sad", "climax", "moment", "find", "power", "loss", "decides", "paid_from"."""      # K2 F: the one text of a line's form and its limits (read_line, counts), in every order that asks for lines
 WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). About {n} words: the whole voice runs {s0} to {s1} seconds. Write the lines, each marked. Answer ONLY with this JSON:
-{{"lines": [{{"say": "at most 14 words", "who": "hero for the hero's own spoken lines, empty for the narrator, else the person's name", "place": "one word", "new": true if something new happens,
-  "seen": "what the picture shows while it is said, one sentence, at most 30 words (half the jokes are only seen)", "shown": "words on the carrier or a sign then, else empty",
-  "hold": seconds of silence after the line, 0 to 1.5 (a joke wants 0.5, a hurt 1; up to 3 on a line with a "moment"), "felt": "wonder|warm|suspense or empty", "joke": 0 or the joke kind 1-6,
-  "hurt": true if somebody is hurt or loses something, "fact": true if it says a true fact of the real world, "source": "where that fact is written", "danger": true if somebody can be lost,
-  "plant": "an id planted here or empty", "pay": "an id paid here or empty", "ask": true for the ONE question inside the story, "answer": true where the title's answer is given,
-  "face": "calm|happy|laugh|surprised|sad|angry|scared|sly", "tone": "one word for the voice, or sings", "name": ["names said in the line"],
-  "strike": true where the idea STRIKES (the rule hits its maker, the count changes, the wish turns)}}],
- "chapters": [{{"name": "a chapter name that is a joke and never tells the end", "line": index of its first line in THIS act}}]}}
-Give "seen" on every line; leave out any other field that is empty, false or 0.
+{{"lines": [lines in THE FORM OF A LINE], "chapters": [{{"name": "a joke that never tells the end", "line": index of its first line in THIS act}}]}}
+Half the jokes are only seen; a joke holds 0.5 s, a hurt 1 s.
 When the idea strikes, never the same way twice running: the hero says it, somebody else does it, or we only see it; its result comes within one line.
 In act 1 the first ten seconds are three steps of 2 to 4 s each: the impossible thing seen; the proof that it is so; a second question before the first one dies.
 The power is at work in the first sentence, "What if" starts by second 2.5, and the second person (where the story has one) does something by second 2.
 The hero speaks aloud by 10 s, a second voice by 35 s; never 40 s with the narrator alone.
-Give the marks of THE FILM'S TEN LAWS on their lines, as the law words them: "in_picture", "to_hero", "opening", "answer", "story_end", "sad", "climax", "moment", "find", "power", "loss", "decides"; in act 3 also "paid_from".
 Mark "still": true on the lines of the great choice and of one still scene (two runs at most, up to 60 s and 40 s): no joke is asked there.
 Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up; 3 people praise or curse the hero to the face without knowing it was the hero; 4 an earlier joke returns, changed;
 5 two things the hero started run into each other; 6 somebody who never speaks does it alone, only seen. Use at least four kinds, none over 40 per cent of the jokes.
-8 to 12 chapters in the whole film. The film ends at most 2.5 s after the line that answers its last question: nothing follows but the question to the viewer (point 33), and never a word about another film."""
+8 to 12 chapters in the whole film. The film ends at most 2.5 s after the line that answers its last question: nothing follows but the question to the viewer (point 33), and never a word about another film.
+""" + LINE_FORM.replace("{", "{{").replace("}", "}}")
 END_ASK = 'After the line with "answer": true write the last line of the film, the question to the viewer, shaped {"say": "The lighthouse or the ferry?", "ask": true}: two sides this film has shown, at most 14 words; and after the last "out" give two payoffs or more "paid_from": the id of a "plant" of the first half.'      # point 33: told to the last act alone
 WEAK_ASK = """STEP: THE WEAK WINDOWS. Below are the windows of 20 seconds that are weakest by the counts (faults, no joke, nothing new). Write each again: same length, same place, same plants and pays, stronger.
 First ask which thing already running could get in the way here: a clash is better than a better sentence.
-Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in the same form]}]}"""
+Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in THE FORM OF A LINE]}]}
+""" + LINE_FORM
 READER = """You read a story film's words, window by window (20 seconds each). For each window say honestly whether you laughed, felt something, want to know what comes next, were bored, or were lost (did not follow: say why). Doubt every fact.
 Then: does any step break the ONE rule as you understood it, and where?
+Then the whole film: the line where you would most likely stop, and why; stretches where the same beat comes again; lines where you asked how that could happen; windows the film is better without.
 Answer ONLY with this JSON: {"windows": [{"i": window number, "laughed": true/false, "felt": true/false, "wants": true/false, "bored": true/false, "lost": true/false, "why": "why you were lost, else empty"}],
- "facts": [{"line": line number, "wrong": true/false, "why": ""}], "rule": "the ONE rule as you understood it", "breaks": [{"line": line number, "why": "how it breaks the rule"}]}"""
-BORED = """STEP: THE BORED WINDOWS. Both readers were bored or lost in the windows below, and called the facts below wrong; what they named is below. Write those windows again, and mend each wrong fact or say it goes.
+ "facts": [{"line": line number, "wrong": true/false, "why": ""}], "rule": "the ONE rule as you understood it", "breaks": [{"line": line number, "why": "how it breaks the rule"}],
+ "leave": {"line": line number or null, "why": ""}, "again": [{"first": line number, "last": line number}], "why": [{"line": line number, "why": "what you asked"}], "cut": [window numbers]}"""
+BORED = """STEP: THE BORED WINDOWS. The readers were bored, lost, puzzled or would leave in the windows below, and called the facts below wrong; what they named is below. Write those windows again, and mend each wrong fact or say it goes.
 First ask which thing already running could get in the way here: a clash is better than a better sentence.
-Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in the same form]}], "facts": [{"line": line number, "say": "the mended line, or empty: it goes", "source": ""}]}"""
+Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in THE FORM OF A LINE]}], "facts": [{"line": line number, "say": "the mended line, or empty: it goes", "source": ""}]}
+""" + LINE_FORM
 
 
 LOOK = {False: "a quick drawn comic: a narrator and a few voices, pictures drawn once and moved by code.",
@@ -845,7 +863,7 @@ def weak_step(lines, purse, ask, book, spine=None):
     return put(lines, W, {int(k): v for k, v in new.items()})
 
 
-def readers_step(lines, purse, ask, book, notes=None):
+def readers_step(lines, purse, ask, book, notes=None, found=None):
     W = windows(lines); shown = "\n".join(f"[window {k}] " + " / ".join(f"({i}) {_heard_seen(lines[i])}" for i in w) for k, w in enumerate(W))
     facts = "\n".join(f"line {i}: {l['say']} (source: {l['source']})" for i, l in enumerate(lines) if l["fact"])
     got = book.get("readers", purse, lambda: [ask_read(purse, ask, "readers", READER, _prompt("THE WORDS\n" + shown, "THE FACTS\n" + facts if facts else ""), read_reader, role=r) for r in ROLE["readers"]])
@@ -861,13 +879,67 @@ def readers_step(lines, purse, ask, book, notes=None):
         notes += [f"window {k}, a reader was lost: {g['windows'][k]['why'] or 'no reason given'}" for k in bored for g in got if g["windows"].get(k, {}).get("lost")]
         notes += [f"line {i} breaks the ONE rule: " + " / ".join(g["breaks"][i] for g in got if g["breaks"][i]) for i in breaks]
     wrong = sorted({i for g in got for i in g["wrong"] if 0 <= i < len(lines) and lines[i]["fact"]})
-    return lines, bored, wrong
+    return lines, whole(lines, W, got, bored, notes, found), wrong
 
 
-def bored_step(lines, bored, wrong, purse, ask, book, notes=()):
-    """Step 8: the windows that BOTH readers found bored, and the facts a reader calls wrong, once. Left out for the money: a wrong fact goes, the bored windows stay."""
-    if not bored and not wrong: return lines
-    W = windows(lines)
+def whole(lines, W, got, bored, notes=None, found=None):
+    """K2 B, C, I: what the readers said of the whole film, over the bored windows. To the mend: the windows at and before a leaving line that either reader names before the last fifth,
+    a stretch of the same beat over WINDOW_S that either names, a why both name or one names within TURN_NEAR windows of a turn (a strike, the climax, a big moment); at most MEND_MOST windows
+    with the bored ones, those both named first. Cut instead (code decides, cuttable): a window both would cut, the rest of such a stretch. found gets what was named and cut."""
+    T, end = times(estimate(lines)); n = len(lines); of = {i: k for k, w in enumerate(W) for i in w}; named, cuts = {}, []
+    def name(k, r, say):
+        if 0 <= k < len(W): named.setdefault(k, {}).setdefault(r, say)
+    turns = [of[i] for i, l in enumerate(lines) if l.get("strike") or l.get("climax") or l.get("moment")]
+    asked = [{i: q for i, q in (g.get("asked") or {}).items() if 0 <= _int(i) < n} for g in got]; both = set.intersection(*[{_int(i) for i in a} for a in asked]) if asked else set()
+    for r, g in enumerate(got):
+        lv = g.get("leave") or {}; i = _int(lv.get("line")) if lv else -1
+        if 0 <= i < n and T[i][0] < LEAVE_BEFORE * end:
+            for k in (of[i] - 1, of[i]): name(k, r, f"line {i}: a reader would stop here: {lv.get('why') or 'no reason given'}")
+        for a, z in g.get("again") or []:
+            if 0 <= a <= z < n and T[z][1] - T[a][0] > WINDOW_S:
+                for k in range(of[a], of[z] + 1): name(k, r, f"lines {a} to {z}: a reader says the same beat comes again")
+                cuts += [k for k in range(of[a] + 1, of[z] + 1) if a <= W[k][0] and W[k][-1] <= z]
+        for i, q in asked[r].items():
+            i = _int(i)
+            if i in both or any(abs(of[i] - t) <= TURN_NEAR for t in turns): name(of[i], r, f"line {i}: {'both readers' if i in both else 'a reader'} asked how that could happen: {q or 'no question given'}")
+    both_cut = sorted(set.intersection(*[set(g.get("cut") or []) for g in got]) & set(range(len(W)))) if got else []
+    kept = []
+    for k in dict.fromkeys(both_cut + sorted(set(cuts))):
+        if cuttable(lines, W, kept + [k]): kept.append(k)
+    more = [k for k in sorted(named, key=lambda k: (-len(named[k]), k)) if k not in bored and k not in kept][:max(0, MEND_MOST - len(bored))]
+    out = sorted(set(bored) - set(kept) | set(more))
+    if notes is not None: notes += [f"window {k}, {say}" for k in out for say in dict.fromkeys((named.get(k) or {}).values())]
+    if found is not None and any(g.get(k) for g in got for k in ("leave", "again", "asked", "cut")):
+        found.update(readers=[{"leave": g.get("leave"), "again": g.get("again") or [], "why": {str(i): q for i, q in (g.get("asked") or {}).items()}, "cut": g.get("cut") or []} for g in got],
+                     cut=[{"window": k, "say": [lines[i]["say"] for i in W[k]]} for k in kept], mended=[])
+    return out
+
+
+def _paid(lines):
+    """{plant: how often it is paid after it}."""
+    planted, paid = set(), {}
+    for l in lines:
+        pay, plant = str(l.get("pay") or "").strip(), str(l.get("plant") or "").strip()
+        if pay in planted: paid[pay] = paid.get(pay, 0) + 1
+        if plant: planted.add(plant)
+    return paid
+
+
+def cuttable(lines, W, ks):
+    """K2 C: may these windows go? Only while the voice stays over its shortest (comicfilm.SECONDS), no plant loses its pay and no pay its plant, no line of them carries a mark of the laws,
+    and the lines break no more counts and laws than before."""
+    gone = {i for k in ks for i in W[k]}; out = [l for i, l in enumerate(lines) if i not in gone]
+    if not out or any(lines[i].get(m) for i in gone for m in FL.MARKS + ("answer",)): return False
+    return times(estimate(out))[1] > seconds()[0] and _paid(out) == _paid(lines) and broken_n((out,)) <= broken_n((lines,))
+
+
+def bored_step(lines, bored, wrong, purse, ask, book, notes=(), found=None):
+    """Step 8: the windows that BOTH readers found bored (and those of K2 B), and the facts a reader calls wrong, once. Left out for the money: a wrong fact goes, the bored windows stay.
+    The windows found["cut"] go, by code, whatever the money."""
+    cut = [c["window"] for c in (found or {}).get("cut") or []]
+    if not bored and not wrong and not cut: return lines
+    W = windows(lines); out = {i for k in cut for i in W[k]}
+    if not bored and not wrong: return put(lines, W, {}, out)
     def read(d):
         new = read_windows(bored)(d); fx = {}
         for x in d.get("facts") or []:
@@ -879,15 +951,18 @@ def bored_step(lines, bored, wrong, purse, ask, book, notes=()):
     got = book.get("bored", purse, lambda: ask_read(purse, ask, "bored", _system(BORED), asked, read)) or {"windows": {}, "facts": {}}
     fx = {int(k): v for k, v in got["facts"].items()}
     gone = {i for i in wrong if not (fx.get(i) or {}).get("say") or not (fx.get(i) or {}).get("source")}
-    return put(lines, W, {int(k): v for k, v in got["windows"].items()}, gone, {i: v for i, v in fx.items() if i not in gone})
+    if found: found["mended"] = sorted(int(k) for k in got["windows"])
+    return put(lines, W, {int(k): v for k, v in got["windows"].items()}, gone | out, {i: v for i, v in fx.items() if i not in gone})
 
 
 LAWS_ASK = """STEP: THE FILM'S LAWS. The lines below break the laws named under them. Mend every one and change nothing else: keep every plant, pay and mark, and every count of the law.
-A line keeps its form; its number i is the one the faults name. Answer ONLY with this JSON: {"lines": [{"i": line number, "to": [the line or lines that stand there now; empty: it goes]}]}"""
+A line keeps THE FORM OF A LINE below; its number i is the one the faults name. Answer ONLY with this JSON: {"lines": [{"i": line number, "to": [the line or lines that stand there now; empty: it goes]}]}
+""" + LINE_FORM
 
 
 POINTS_ASK = """STEP: NEW POINTS OF THE LAW. The lines below were written before the points under them stood in the law. Mend every line that breaks one of these points and change nothing else: keep every plant, pay and mark, and every count of the law.
-A line keeps its form. Answer ONLY with this JSON: {"lines": [{"i": line number, "to": [the line or lines that stand there now; empty: it goes]}]}. Breaks none of them a point: {"lines": []}"""
+A line keeps THE FORM OF A LINE below. Answer ONLY with this JSON: {"lines": [{"i": line number, "to": [the line or lines that stand there now; empty: it goes]}]}. Breaks none of them a point: {"lines": []}
+""" + LINE_FORM
 
 
 def read_mends(n, none=False):
@@ -912,6 +987,23 @@ def laws_step(lines, chapters, faults, purse, ask, book, key="laws", order=LAWS_
     return out, [dict(c, line=min(at[c["line"]], len(out) - 1)) for c in chapters]
 
 
+def one_place(lines):
+    """K2 G: a place is one place whatever its capitals and its article: each is named as most of its lines name it (the first of those, on a tie)."""
+    from collections import Counter
+    said = Counter((_place_key(l.get("place")), l.get("place")) for l in lines); best = {}
+    for (k, p), m in said.items():
+        if m > said[(k, best.get(k))]: best[k] = p
+    return [dict(l, place=best[_place_key(l.get("place"))]) for l in lines]
+
+
+def count_lines(lines):
+    """K2 E: the counts' faults, each with the line it stands at ("line 17 (at 83 s): ..."), for the writer's repair."""
+    T, _end = times(estimate(lines)); out = []
+    for f in counts(lines, estimate(lines)):
+        at, say = f.split(": ", 1); i = max([k for k, (t0, _t1) in enumerate(T) if t0 <= float(at.split()[1]) + 0.5] or [0]); out.append(f"line {i} ({at}): {say}")
+    return out
+
+
 def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None, next_title="", tries=(1, 1), points=()):
     """Steps 2 to 8: (paper, lines, chapters, book, purse). Held when the money has no room, a reply cannot be read twice, the strangers still disagree after one mend,
     or the lines still break a count after step 8 (before the shot table is paid for). tries = so many spines and wordings (best). points = the mends of a finished paper, one list of
@@ -926,8 +1018,9 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
         if still: raise Held("the strangers still do not tell the same story after one mend: " + "; ".join(still))
     lines, chapters = best("words", tries[1], lambda k, made: words_step(spine, purse, ask, book, k), lambda v: "\n".join((f"{l['who']}: " if l.get("who") else "") + _heard_seen(l) for l in v[0]), purse, ask, book, broken_n)
     lines = weak_step(lines, purse, ask, book, spine)
-    said = []; lines, bored, wrong = readers_step(lines, purse, ask, book, said)
-    lines = bored_step(lines, bored, wrong, purse, ask, book, said)
+    said, found = [], {}; lines, bored, wrong = readers_step(lines, purse, ask, book, said, found)
+    lines = one_place(bored_step(lines, bored, wrong, purse, ask, book, said, found))
+    held = lambda ls, ch: ends(ls, ch, idea["title"]) + counts(ls, estimate(ls)) + FL.faults(judged(ls), "long")
     mends = range(REPAIRS + (CREDIT_REPAIRS if tries[1] > 1 or book.has(f"laws{REPAIRS + 1}") else 0))
     for new in [None, *points]:
         if new:
@@ -937,14 +1030,16 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
             if lines == was: continue
             book.tag += tag
         for n in mends:
-            broken = FL.faults(judged(lines), "long") + sound_faults(lines) + tail_faults(lines)
+            told = [] if n else count_lines(lines)      # K2 E: the counts' faults go once, with the first repair; only a reply with fewer faults is taken
+            broken = FL.faults(judged(lines), "long") + sound_faults(lines) + tail_faults(lines) + told
             if not broken: break
-            lines, chapters = laws_step(lines, chapters, broken, purse, ask, book, "laws" + (str(n + 1) if n else ""))
-    E = ends(lines, chapters, idea["title"])
+            was = lines, chapters; lines, chapters = laws_step(lines, chapters, broken, purse, ask, book, "laws" + (str(n + 1) if n else ""))
+            if told and len(held(*was)) <= len(held(lines, chapters)): lines, chapters = was
+    lines = one_place(lines); E = ends(lines, chapters, idea["title"])
     F = E + counts(lines, estimate(lines)) + FL.faults(judged(lines), "long")
     if F: raise NotReady(F, spine, lines)
     lines, gone = drop_sounds(lines); paper = FL.named(lines)
-    spine = dict(spine, moments=paper["moments"], find=paper["find"][0], **({"dropped": gone} if gone else {}))
+    spine = dict(spine, moments=paper["moments"], find=paper["find"][0], **({"dropped": gone} if gone else {}), **({"reading": found} if found else {}))      # K2 I: what the readers named, mended and cut
     lines = [dict({k: v for k, v in l.items() if k not in ("moment", "find")}, **({"big": True} if l.get("moment") else {})) for l in lines]
     return spine, lines, chapters, book, purse
 

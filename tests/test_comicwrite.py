@@ -31,6 +31,7 @@ def marked(lines):
                                                      "hit_sound": ("gong", "bell", "knock", "thud", "snap")[k], "face_from": "calm", "face_to": "surprised"}); lines[i + 1]["new"] = True
     lines[40]["find"] = {"what": "spoon", "first_comment": "Did you see the spoon?"}; lines[120]["climax"] = True
     lines[147]["answer"] = False; lines[148].update(answer=True, story_end=True); lines[149].update(say="is it the kettle or the window", ask=True, shown=""); lines[140]["paid_from"], lines[142]["paid_from"] = "kettle", "key"      # law 33: two payoffs and the question to the viewer
+    for l in lines[::5]: l["stake"] = True      # K2 D: what the hero wants or whom he may lose, never 30 s without
     return with_losses(lines)
 
 
@@ -270,9 +271,10 @@ def test_a_killed_run_goes_on_and_pays_nothing_twice(tmp_path):
 
 def test_a_joke_no_reader_saw_does_not_count_and_both_bored_windows_are_mended_once(tmp_path):
     seen = {"windows": [{"i": k, "laughed": k != 2, "felt": True, "bored": k == 5} for k in range(40)], "facts": [{"line": 110, "wrong": True, "why": "made up"}]}
-    w = Writer(readers=lambda p: seen, bored=lambda p: {"windows": [{"i": 5, "lines": json.loads(p.split("WINDOWS:\n", 1)[1].split("\n\n")[0])[0]["lines"]}], "facts": []})
+    w = Writer(readers=lambda p: seen, bored=lambda p: {"windows": [{"i": 5, "lines": json.loads(p.split("WINDOWS:\n", 1)[1].split("\n\n")[0])[0]["lines"]}], "facts": []},
+               laws=lambda p: {"lines": [{"i": 0, "to": [json.loads(p.split("THE LINES\n", 1)[1].split("\n\n")[0])[0]]}]})      # K2 E: the count faults go once to the writer; a reply no better is not taken
     with pytest.raises(CW.Held, match="counts"): CW.run(IDEA, "E7", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
-    assert steps(w)[-1] == "bored" and steps(w).count("bored") == 1
+    assert steps(w)[-2:] == ["bored", "laws"] and steps(w).count("bored") == 1 and steps(w).count("laws") == 1
     lines = [CW.read_line(l) for l in good()]; W = CW.windows(lines)
     out, bored, wrong = CW.readers_step(lines, CW.Purse("E8", spent=lambda ep: 0.0), Writer(readers=lambda p: seen), CW.Book("E8", str(tmp_path / "r")))
     assert all(out[i]["joke"] == 0 for i in W[2]) and any(lines[i]["joke"] for i in W[2]) and bored == [5] and wrong == [110]
