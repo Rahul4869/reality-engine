@@ -1,0 +1,393 @@
+diff --git a/tests/test_job67_dollars.py b/tests/test_job67_dollars.py
+new file mode 100644
+index 00000000..bcb88986
+--- /dev/null
++++ b/tests/test_job67_dollars.py
+@@ -0,0 +1,97 @@
++"""Job 67 part 7 (25 Dec 2026): a new dollar rate changes nothing of what is left. Each Cost_Log row keeps its own dollars (column usd, the last of the tab); the balances at fal,
++Google and Claude are added up in dollars, the month's own sum and its ceiling stay the rupees that were booked. An old row without dollars counts at 117 when the day's rate was read
++since (DOLLAR_READ), else at the typed USD_INR. Rs 0. Offline."""
++import datetime as dt, json
++import pytest, time_machine
++from tests.test_v12_drift import _FakeKV
++from whatifs import core, dash as D, governor as G, unwatched as UNW
++from whatifs.org import finance as FIN
++
++NOW = dt.datetime(2027, 1, 15, 6, 0, tzinfo=dt.timezone.utc)
++
++
++@pytest.fixture(autouse=True)
++def books(setting):
++    for k, v in (("USD_INR", "117"), ("DOLLAR_READ", ""), ("STRATEGY_ON", "TRUE"), ("CLAUDE_CREDIT_LINES", json.dumps([{"usd": 100, "from": "2027-01-01", "until": "2027-01-31"}])),
++                 ("FAL_FUNDED_USD", "200"), ("GEMINI_FUNDED_USD", "300"), ("ANTHROPIC_FUNDED_USD", "30"), ("ANTHROPIC_FUNDED_AT", "2027-01-02T00:00:00Z|30"),
++                 ("GOOGLE_CREDIT_MONTH_INR", "2340"), ("GOOGLE_CREDIT_PROVEN_AT", "2027-01-03T00:00:00Z"), ("GOOGLE_CREDIT_PAUSED", ""), ("GOOGLE_CREDIT_MONTHS", "")):
++        setting(k, v)
++    with time_machine.travel(NOW, tick=False): yield
++
++
++def again():
++    core.flush_costs(); core.refresh_spend(); FIN.forget()
++
++
++def rate(setting, v):
++    setting("USD_INR", str(v)); again()
++
++
++def pay():
++    """USD 50 at fal, 40 at Google and 10 at Claude, all at Rs 117 a dollar."""
++    core.cost("clip", "fal", 1, 50.0); core.cost("gemini", "google", 1, 40.0); core.cost("claude", "anthropic", 1, 10.0); again()
++
++
++def balances():
++    return {"fal": round(G._balance("fal"), 6), "google": round(G.gemini_left_usd(), 6), "claude": round(G._balance("anthropic"), 6)}
++
++
++def rupees(): return round(core.month_spend(), 2), round(G.own_spend_inr(), 2), round(G.cap_inr(), 2)
++
++
++def test_each_cost_row_keeps_its_dollars_in_the_last_column_of_the_tab():
++    assert core.TABS["Cost_Log"][-1] == "usd"
++    core.cost("clip", "fal", 1, 0.42); core.flush_costs()
++    (r,) = core.store().rows("Cost_Log"); assert float(r["usd"]) == pytest.approx(0.42) and float(r["inr"]) == pytest.approx(49.14)
++
++
++def test_a_new_rate_leaves_all_three_balances_the_same_dollars_and_the_month_the_same_rupees(setting):
++    pay(); was, inr = balances(), rupees()
++    assert was == {"fal": 150.0, "google": 280.0, "claude": pytest.approx(120.0)}, "fal 200-50; Google 300-40+20 the Ultra credit paid; Claude 30-10+10 the free line paid +90 left on it"
++    assert inr[0] == 11700.0
++    for r in (125.5, 104):
++        rate(setting, r)
++        assert balances() == pytest.approx(was), f"at Rs {r} a dollar nobody paid anything"
++        assert rupees() == inr, f"at Rs {r} the month's own rupees and its ceiling are the rupees booked"
++        assert core.lifetime_spend_usd("fal") == pytest.approx(50) and core.lifetime_spend_usd("google") == pytest.approx(40) and core.lifetime_spend_usd("anthropic") == pytest.approx(10)
++        c = FIN.credit(); assert c["left_inr"] == pytest.approx(90 * r) and c["spent_inr"] == pytest.approx(10 * r) and c["covered_month"] == pytest.approx(1170)
++        assert G.claude_credit_paid_usd() == pytest.approx(10) and FIN.google_credit_paid_usd() == pytest.approx(20)
++
++
++def test_a_paid_row_not_yet_written_counts_its_dollars_too(setting):
++    core.cost("clip", "fal", 1, 50.0); setting("USD_INR", "125.5")
++    assert core.lifetime_spend_usd("fal") == pytest.approx(50)
++
++
++def test_a_row_without_dollars_counts_at_the_typed_rate_until_a_days_rate_was_read_and_at_117_since(setting):
++    old = {"ts": "2027-01-10T06:00:00Z", "episode_id": "E1", "item": "clip", "provider": "fal", "units": 1, "inr": 5850, "basis": "measured", "cid": "old1"}
++    core.store().append("Cost_Log", [old]); setting("USD_INR", "125"); again()
++    assert core.lifetime_spend_usd("fal") == pytest.approx(5850 / 125), "nobody read a rate: the typed figure is the one it was booked with"
++    setting("DOLLAR_READ", "2027-01-12|92.2000|125|read"); again()
++    assert core.lifetime_spend_usd("fal") == pytest.approx(50), "the rate moves by itself since: an old row was booked at 117"
++    setting("DOLLAR_READ", "2027-01-09|92.2000|125|read"); again()
++    assert core.lifetime_spend_usd("fal") == pytest.approx(5850 / 125), "read before the row was booked: the rate it was booked with is the cell's"
++    assert core.month_spend("fal") == 5850.0
++
++
++def test_a_restored_sheet_gets_its_rows_back_with_their_dollars_and_an_old_copy_is_still_read(monkeypatch, setting):
++    kv = _FakeKV({}); monkeypatch.setattr(D, "_kv", lambda: kv)
++    setting("SPEND_MARK_AT", ""); backup = json.dumps(core.store().d)
++    pay(); was = balances(); UNW.keep_spend("tick")
++    assert all(len(v) == 6 for v in json.loads(kv.d[UNW.MARK])["rows"].values()), "the copy outside the Sheet carries the dollars"
++    core.store().d = json.loads(backup); core.store().save(); core._settings_cache = None
++    for k, v in (("USD_INR", "117"), ("SPEND_MARK_AT", "")): setting(k, v)
++    UNW.check_spend("tick"); rate(setting, 125.5)
++    assert balances() == pytest.approx(was) and core.month_spend() == 11700.0
++    m = json.loads(kv.d[UNW.MARK]); m["rows"] = {k: v[:5] for k, v in m["rows"].items()}; kv.d[UNW.MARK] = json.dumps(m)      # a copy made before the dollars were kept
++    core.store().d = json.loads(backup); core.store().save(); core._settings_cache = None
++    for k, v in (("USD_INR", "117"), ("SPEND_MARK_AT", "")): setting(k, v)
++    UNW.check_spend("tick"); again()
++    assert core.month_spend() == 11700.0 and core.lifetime_spend_usd("fal") == pytest.approx(50)
++
++
++def test_last_months_google_credit_stays_the_dollars_it_paid(setting):
++    core.store().append("Cost_Log", [{"ts": "2026-12-20T06:00:00Z", "episode_id": "E0", "item": "gemini", "provider": "google", "units": 1, "inr": 1170, "usd": 10, "basis": "measured", "cid": "dec"}])
++    setting("GOOGLE_CREDIT_MONTHS", "2026-12=1170"); setting("GOOGLE_CREDIT_MONTH_INR", "0"); again()
++    for r in (117, 125.5, 104):
++        rate(setting, r); assert FIN.google_credit_paid_usd() == pytest.approx(10) and G.gemini_left_usd() == pytest.approx(300), f"at Rs {r}"
+diff --git a/tests/test_ow19_jobname.py b/tests/test_ow19_jobname.py
+index ae5e23df..14911569 100644
+--- a/tests/test_ow19_jobname.py
++++ b/tests/test_ow19_jobname.py
+@@ -3,7 +3,7 @@ from whatifs import core
+ 
+ 
+ def test_the_last_column_names_the_workflow_and_the_command(monkeypatch):
+-    assert core.TABS["Cost_Log"][-1] == "job"                                      # appended: his Sheet's old rows stay empty there
++    assert core.TABS["Cost_Log"][-2:] == ["job", "usd"]                            # appended: his Sheet's old rows stay empty there; Job 67 part 7 put the row's own dollars after it, at the very end
+     monkeypatch.setenv("GITHUB_WORKFLOW", "Pipeline"); monkeypatch.setitem(core.JOB, "name", "tick"); core.cost("tts", "fal", 1, 0.01, episode="SHJ1", role="x"); core.flush_costs()
+     monkeypatch.delenv("GITHUB_WORKFLOW"); monkeypatch.setitem(core.JOB, "name", "produce"); core.cost("tts", "fal", 1, 0.01, episode="SHJ2"); core.flush_costs()
+     got = {r["episode_id"]: r["job"] for r in core.store().rows("Cost_Log")}; assert got["SHJ1"] == "Pipeline: tick" and got["SHJ2"] == "by hand: produce"
+diff --git a/whatifs/core.py b/whatifs/core.py
+index f5056e3e..60643f01 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -68,7 +68,7 @@ TABS = {
+                   "reel3_yt", "reel4_yt", "ig3", "ig4", "fb3", "fb4", "pkg_check", "teacup_json", "kids_check", "render_min", "atmos_json", "shots_json", "drop_posted",
+                   "uploaded_at", "public_at", "hd_gate", "voice"],     # v12 B-OWNER (PART 9, step 10): when the long video went up, the time YouTube publishes it now (the HD gate is its one writer; empty = the slot), the gate's line     # v9: teacup placements (t, x, y, scale)     # v8.5 (new columns go at the END so older Sheets keep their order)
+  "Cost_Log":     ["ts", "episode_id", "item", "provider", "units", "inr",
+-                  "model", "in_tok", "cache_read_tok", "cache_write_tok", "out_tok", "basis", "measured_inr", "est_inr", "role", "ms", "cid", "job"],      # the open rows, row 10c (23 Dec 2026): + job (the workflow and the command that paid; old rows stay empty) | v11: + ms (call latency); JOB 19 (6): + cid (the row's own id: a write whose answer was lost is never written twice)      # v8.11 (appended): measured token detail per AI call
++                  "model", "in_tok", "cache_read_tok", "cache_write_tok", "out_tok", "basis", "measured_inr", "est_inr", "role", "ms", "cid", "job", "usd"],      # Job 67 part 7 (25 Dec 2026): + usd (the row's own dollars: a new day's rate changes no balance; old rows stay empty there)      # the open rows, row 10c (23 Dec 2026): + job (the workflow and the command that paid; old rows stay empty) | v11: + ms (call latency); JOB 19 (6): + cid (the row's own id: a write whose answer was lost is never written twice)      # v8.11 (appended): measured token detail per AI call
+                                                                                                        # (basis = measured); one 'summary' row per video: measured vs estimated AI ₹ (inr = 0)
+  "Run_Log":      ["ts", "job", "episode_id", "level", "message"],
+  "Revenue_Log":  ["month", "source", "inr_received", "note"],
+@@ -2373,13 +2373,15 @@ _base = {"v": None}
+ def _spend_base():
+     if _base["v"] is not None and _base["v"].get("m", "") != now_utc().strftime("%Y-%m"): refresh_spend()      # JOB 14: the month turned inside this job - its rows are flushed and the new month is read again (never last month's spend as this month's; REVIEW1 B9)
+     if _base["v"] is None:
+-        life, month, m = {}, {}, now_utc().strftime("%Y-%m")
++        life, month, m, usd, at = {}, {}, now_utc().strftime("%Y-%m"), {}, booked_rate()
+         for r in store().rows("Cost_Log"):
+             try: v = float(r.get("inr") or 0)
+             except Exception: continue
+-            p = r.get("provider", ""); life[p] = life.get(p, 0) + v
++            p = r.get("provider", ""); life[p] = life.get(p, 0) + v; usd[p] = usd.get(p, 0) + row_usd(r, at)
+             if str(r.get("ts", "")).startswith(m): month[p] = month.get(p, 0) + v
+-        _base["v"] = {"life": life, "month": month, "m": m}
++        s_usd = {}
++        for r in list(_cost_buf): s_usd[r.get("provider", "")] = s_usd.get(r.get("provider", ""), 0) + row_usd(r, at)      # Job 67 part 7: the unwritten rows' dollars, as refresh_spend counts their rupees
++        _base["v"] = {"life": life, "month": month, "m": m, "usd": usd, "s_usd": s_usd}
+     return _base["v"]
+ _last_cost_flush = [time.time()]
+ def lost(e):
+@@ -2408,8 +2410,9 @@ def cost(item, provider, units, usd, episode=None, **detail):
+     _spend_base()
+     with _clock:
+         _cost_buf.append(dict({k: v for k, v in detail.items() if k in TABS["Cost_Log"]}, ts=iso(), episode_id=episode or JOB["episode"], item=item, provider=provider, units=units, inr=inr,
+-                              job=paid_by(), cid=uuid.uuid4().hex[:16]))      # JOB 19 (6): the row's own id
++                              job=paid_by(), cid=uuid.uuid4().hex[:16], usd=round(float(usd), 6)))      # JOB 19 (6): the row's own id; Job 67 part 7: its own dollars
+         _session[provider] = _session.get(provider, 0) + inr
++        if _base["v"] is not None: su = _base["v"].setdefault("s_usd", {}); su[provider] = su.get(provider, 0) + float(usd)
+         due = sum(float(r["inr"]) for r in _cost_buf) >= 1.0 or len(_cost_buf) >= 6 or time.time() - _last_cost_flush[0] > 45      # 24 Dec 2026: never more than a rupee unwritten when a job is killed
+     for _fn in COST_TAPS:
+         try: _fn(inr, provider, item)
+@@ -2448,7 +2451,24 @@ def month_spend(provider=None) -> float:
+     if provider: return b.get(provider, 0) + _session.get(provider, 0)
+     return sum(b.values()) + sum(_session.values())
+ def lifetime_spend_usd(provider) -> float:
+-    return (_spend_base()["life"].get(provider, 0) + _session.get(provider, 0)) / S("USD_INR", float)
++    """Job 67 part 7 (25 Dec 2026): the DOLLARS the seller was paid for ever, each row at its own (row_usd) - was the rupees over today's rate, so a new rate moved every balance."""
++    b = _spend_base(); return b["usd"].get(provider, 0) + b.get("s_usd", {}).get(provider, 0)
++BOOKED_USD_INR = 117.0      # Job 67 part 7: what a dollar was booked at while the day's rate was read and a row kept no dollars of its own (dollar.DAY_COST, core.DEFAULTS["USD_INR"])
++def booked_rate():
++    """-> rate(ts): the rupees a dollar of a Cost_Log row WITHOUT its own dollars was booked at. BOOKED_USD_INR when DOLLAR_READ shows that the day's rate was looked at on the row's day or
++    after it (the cell moves by itself since: dollar.daily writes it at a read and at a miss alike), else the typed USD_INR, the one figure such a row was ever booked with."""
++    p = (str(S("DOLLAR_READ") or "").split("|") + [""] * 4)[:4]; day = p[0].strip()[:10] if p[3].strip() in ("read", "missed") else ""
++    typed = S("USD_INR", float) or BOOKED_USD_INR
++    return lambda ts: BOOKED_USD_INR if day and str(ts or "")[:10] <= day else typed
++def row_usd(r, rate=None) -> float:
++    """Job 67 part 7: the dollars of one Cost_Log row - its own column usd, else its rupees at the rate it was booked with (booked_rate); 0.0 for a row with no figure."""
++    try:
++        u = str(r.get("usd") if r.get("usd") is not None else "").strip()
++        if u: return float(u)
++    except (TypeError, ValueError): pass
++    try: inr = float(r.get("inr") or 0)
++    except (TypeError, ValueError): return 0.0
++    return inr / (rate or booked_rate())(r.get("ts"))
+ 
+ def safe_append(tab, rows):
+     """v7.4: append rows to a tab. A tab missing from an older Sheet is created once. Never raises (reports are optional)."""
+diff --git a/whatifs/org/finance.py b/whatifs/org/finance.py
+index 346c4456..f29eb464 100644
+--- a/whatifs/org/finance.py
++++ b/whatifs/org/finance.py
+@@ -4,7 +4,7 @@
+ from __future__ import annotations
+ import calendar, hashlib, json, math, re, time
+ import datetime as dt
+-from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub, parse_iso
++from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub, parse_iso, booked_rate, row_usd
+ 
+ COVER_TTL_S = 600                     # tab Cost_Log is read at most once in this many seconds a process (forget() for tests; the family of open issue 214)
+ SUMMARY_ITEM = "cost_lines_summary"      # costguard.reconcile's row; models.py writes another summary row (ai_per_video_summary) that holds no cost lines (V4's repair C23)
+@@ -89,23 +89,25 @@ def lines(now=None):
+         if usd > 0 and frm and until and not bad: out.append({"usd": usd, "from": frm.isoformat(), "until": until.isoformat(), "amount_inr": round(usd * rate, 2)})   # step 18: a mistyped window is no window
+     return sorted(out, key=lambda l: (l["until"], l["from"]))
+ 
+-def _spend(now, own=False):
++def _spend(now, own=False, booked=False):
+     """Each meter row (provider anthropic, not a summary) is charged to the line with the OLDEST expiry that is open on the row's day (our allocation: the
+-    provider's page does not order two monthly lines). -> (lines, spent_inr per line, spent before this month per line)."""
+-    L = lines(now); first = now.strftime("%Y-%m-01"); sp = [0.0] * len(L); bf = [0.0] * len(L)
++    provider's page does not order two monthly lines). -> (lines, spent_inr per line, spent before this month per line). Job 67 part 7 (25 Dec 2026): spent_inr is
++    the rows' own DOLLARS at today's rate, as each line's amount_inr is, so a new rate changes nothing of what is left; booked=True = the rupees as they were booked
++    (the month's cover, which comes off the month's own rupees)."""
++    L = lines(now); first = now.strftime("%Y-%m-01"); sp = [0.0] * len(L); bf = [0.0] * len(L); at = booked_rate(); rate = S("USD_INR", float) or 117.0
+     for r in _cost_rows():
+         if r.get("provider") != "anthropic" or r.get("basis") == "summary": continue
+         if own and is_wide(r): continue                                              # v12 V4c (step 2, K4): own=True = V4's own rows only (a wide row is the wide cover's)
+         day = _rday(r)
+         for i, l in enumerate(L):                                                   # sorted by until: the first line open on that day is the oldest expiry
+             if l["from"] <= day <= l["until"]:
+-                v = _f(r.get("inr")); sp[i] += v; bf[i] += v if day < first else 0.0; break
++                v = _f(r.get("inr")) if booked else row_usd(r, at) * rate; sp[i] += v; bf[i] += v if day < first else 0.0; break
+     return L, sp, bf
+ 
+ def _credit_of_lines(now):
+     """credit()'s sums over the lines OPEN today (the shape V4's readers use): the amount, the spend charged to them, the covered part of this month; `until` = the
+     nearest end among them (what lapses first). The day after every `until` nothing is open."""
+-    L, sp, bf = _spend(now); _, osp, obf = _spend(now, own=True); today = now.strftime("%Y-%m-%d"); floor = S("CREDIT_FLOOR_INR", float)
++    L, sp, bf = _spend(now); _, osp, obf = _spend(now, own=True, booked=True); today = now.strftime("%Y-%m-%d"); floor = S("CREDIT_FLOOR_INR", float)
+     op = [i for i, l in enumerate(L) if l["from"] <= today <= l["until"]]
+     amount = sum(L[i]["amount_inr"] for i in op); spent = sum(sp[i] for i in op); before = sum(bf[i] for i in op); left = amount - spent
+     usable = max(0.0, amount - floor); covered = max(0.0, min(sum(osp[i] for i in op), usable) - min(sum(obf[i] for i in op), usable))          # v12 V4c (step 2, K4): wide rows are not covered_month
+@@ -223,7 +225,7 @@ def credit(now=None):
+     frm, until = _day(S("CLAUDE_CREDIT_FROM")), _day(S("CLAUDE_CREDIT_UNTIL")); bad = window_issues(now)          # v12 V4c step 18: days are dates; a window with an issue is no window
+     floor = S("CREDIT_FLOOR_INR", float); today = now.date(); first = today.replace(day=1)
+     rows = [r for r in _cost_rows() if r.get("provider") == "anthropic" and r.get("basis") != "summary" and _day(r.get("ts")) is not None and frm <= _day(r.get("ts")) <= until] if (amount > 0 and frm and until and not bad) else []
+-    spent = sum(_f(r.get("inr")) for r in rows)
++    at = booked_rate(); spent = sum(row_usd(r, at) for r in rows) * (S("USD_INR", float) or 117.0)      # Job 67 part 7: the rows' own dollars at today's rate, as the amount is
+     own = [r for r in rows if not is_wide(r)]                        # v12 V4c (step 2): a wide row (id CRD) is the wide cover's, never V4's - the line counts it (spent, left), covered_month does not
+     own_spent = sum(_f(r.get("inr")) for r in own); before = sum(_f(r.get("inr")) for r in own if _day(r.get("ts")) < first)
+     left = amount - spent; usable = max(0.0, amount - floor)
+@@ -268,11 +270,15 @@ def google_cover(now=None):
+ def google_credit_paid_usd(now=None):
+     """Group 2b, f (23 Dec 2026): the dollars of Google's bills his Ultra credit paid, not the prepaid balance - each month he said Google's own page shows it (cell GOOGLE_CREDIT_MONTHS
+     'YYYY-MM=rupees', written by that Yes), at most that month's rows; this month's through google_cover, so nothing while Google holds the credit back."""
+-    now = now or now_utc(); mk = now.strftime("%Y-%m"); paid = google_cover(now)
++    now = now or now_utc(); mk = now.strftime("%Y-%m"); at = booked_rate()
++    def usd(m, inr):                                                                  # Job 67 part 7 (25 Dec 2026): the month's rupees paid, at the rate that month's rows were booked with
++        rows = [r for r in _cost_rows() if r.get("provider") == "google" and r.get("basis") != "summary" and str(r.get("ts") or "").startswith(m)]
++        booked = sum(_f(r.get("inr")) for r in rows); return min(inr, booked) * sum(row_usd(r, at) for r in rows) / booked if booked > 0 else 0.0
++    paid = usd(mk, google_cover(now))
+     for part in str(S("GOOGLE_CREDIT_MONTHS") or "").split(","):
+         m, _e, inr = part.strip().partition("=")
+-        if m and m < mk: paid += min(_f(inr), sum(_f(r.get("inr")) for r in _cost_rows() if r.get("provider") == "google" and r.get("basis") != "summary" and str(r.get("ts") or "").startswith(m)))
+-    return paid / (S("USD_INR", float) or 117.0)
++        if m and m < mk: paid += usd(m, _f(inr))
++    return paid
+ 
+ def google_line_inr(L):
+     """Rupees of the lines of one video's estimate (costguard.lines) billed wholly by Google: GOOGLE_LINES, a picture line only when every picture
+diff --git a/whatifs/unwatched.py b/whatifs/unwatched.py
+index e9349471..f52be6ea 100644
+--- a/whatifs/unwatched.py
++++ b/whatifs/unwatched.py
+@@ -8,17 +8,21 @@ from whatifs.core import S, iso, log, now_utc, parse_iso, scrub, set_setting, st
+ MARK = "spend:mark"             # the key outside the Sheet (the dashboard's own store): this month's paid rows, each under its own id
+ OLD_H = 48                      # a job of ours ends several times a day, in a pause too: a Sheet whose own note is older than this is an old copy
+ SAME_INR = 1.0                  # less than a rupee apart is rounding
+-KEPT = ("ts", "episode_id", "item", "provider", "inr")
++KEPT = ("ts", "episode_id", "item", "provider", "inr", "usd")      # Job 67 part 7 (25 Dec 2026): + usd, the row's own dollars, at the end; a copy kept without them is still read (zip stops at its inr)
+ LIGHT = ("setup", "demo", "rehearsal", "prready", "build_ready", "build_used", "wa_inbound", "wa_templates", "dash_action", "dash_drain", "dash_snapshot")      # they start no film: the next job looks
+ 
+ def _paid(mk):
+-    """{a cost row's own id: its KEPT values} of one month; a row without an id goes by its hour, item and seller."""
++    """{a cost row's own id: its KEPT values} of one month; a row without an id goes by its hour, item and seller. Its dollars are "" where the row kept none (it is counted as core.row_usd says)."""
+     out = {}
+     for r in store().rows("Cost_Log"):
+         if not str(r.get("ts") or "").startswith(mk): continue
+         try: inr = float(r.get("inr") or 0)
+         except (TypeError, ValueError): inr = 0.0
+-        key = str(r.get("cid") or "|".join(str(r.get(k) or "") for k in ("ts", "item", "provider"))); out[key] = [str(r.get(k) or "") for k in KEPT[:4]] + [round(inr + (out[key][4] if key in out else 0), 2)]
++        try: usd = round(float(str(r.get("usd") or "").strip()), 6) if str(r.get("usd") or "").strip() else ""
++        except ValueError: usd = ""
++        key = str(r.get("cid") or "|".join(str(r.get(k) or "") for k in ("ts", "item", "provider"))); was = out.get(key)
++        if was: usd = round(usd + was[5], 6) if usd != "" and len(was) > 5 and was[5] != "" else ""
++        out[key] = [str(r.get(k) or "") for k in KEPT[:4]] + [round(inr + (was[4] if was else 0), 2), usd]
+     return out
+ 
+ def _mark(kv):
+diff --git a/tests/test_job67_earmark.py b/tests/test_job67_earmark.py
+new file mode 100644
+index 00000000..4f22514c
+--- /dev/null
++++ b/tests/test_job67_earmark.py
+@@ -0,0 +1,101 @@
++"""Job 67 part 10 (A SUM NOBODY MAY SPEND): BUDGET_EARMARK_INR (core.py, Rs 200 a month) is kept out of the films for faces, thumb_eye, owner_chat
++and the dashboard. Reading only, no change to code: with the cell at 0 - set in this test's own stand-in sheet only, never its default - the month's
++plan has Rs 200 more, the chat still answers within its own limit (CHAT_MONTHLY_CAP_INR, then its cheap model), and nothing divides by the cell or
++reads 0 as "no limit"."""
++import ast, math, os
++from whatifs import core, governor as G, wa as WA
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++CELL = "BUDGET_EARMARK_INR"
++
++
++def _money():
++    p = G.plan_parts()
++    return {"month_room": G.month_room_inr(), "plan_room": p["room"], "plan_left": p["left"], "production_room": G.production_room_inr(), "earmark_left": G.earmark_left_inr()}
++
++
++def _chat_spent(inr, role="owner_chat"):
++    """A chat turn's cost row of this month, as models.ask books it (item claude_<family>, role = the ask role)."""
++    core.store().append("Cost_Log", [{"ts": core.iso(), "item": "claude_sonnet", "provider": "anthropic", "units": 1, "inr": inr, "role": role, "episode_id": "owner"}])
++    core.refresh_spend()
++
++
++def test_the_default_is_the_owners_and_stays():
++    assert core.DEFAULTS[CELL][0] == "200", "the default holds money and is the owner's own: this part never changes it"
++    assert core.S(CELL, float) == 200.0, "no cell written: the test's sheet reads the default"
++
++
++def test_at_zero_the_plan_has_rs_200_more(setting):
++    assert G.budget_mode() == "standard"
++    was = _money(); assert was["earmark_left"] == 200.0
++    setting(CELL, "0")
++    now = _money()
++    for k in ("month_room", "plan_room", "plan_left", "production_room"):
++        assert abs(now[k] - was[k] - 200.0) < 1e-6, f"{k}: Rs {was[k]:.2f} -> Rs {now[k]:.2f}, not Rs 200 more"
++    assert now["earmark_left"] == 0.0
++
++
++def test_at_zero_the_chats_money_is_production_money(setting):
++    """What changes at 0: a rupee the chat spends no longer comes out of the earmark first - it is a rupee less for production at once."""
++    base = G.production_room_inr()
++    _chat_spent(150.0)
++    assert abs(G.production_room_inr() - base) < 1e-6, "at Rs 200 the chat's first Rs 200 come out of the earmark, not out of production's room"
++    setting(CELL, "0")
++    assert abs(G.production_room_inr() - (base + 200.0 - 150.0)) < 1e-6, "at 0 the chat's Rs 150 are production's Rs 150"
++    assert G.earmark_left_inr() == 0.0
++
++
++def test_in_runway_zero_changes_nothing(setting):
++    setting("BUDGET_MODE", "runway")
++    was = _money(); setting(CELL, "0"); now = _money()
++    assert was == now and now["earmark_left"] == 0.0
++
++
++def test_the_chat_still_answers_within_its_own_limit(setting):
++    setting(CELL, "0")
++    cap = core.S("CHAT_MONTHLY_CAP_INR", float); assert cap > 0, "the chat's own limit is its own cell, not the earmark"
++    out, _spec, _kind = WA.chat("how is the month going?")
++    assert out.strip() and f"of Rs {cap:.0f})" in out and "cheap model now" not in out
++    _chat_spent(cap + 10.0)
++    out, _spec, _kind = WA.chat("and now?")
++    assert out.strip() and "cheap model now" in out, "past its own cap the chat answers with its cheap model, the earmark at 0 or not"
++    assert G.earmark_left_inr() == 0.0, "a spent earmark of 0 is 0 left, never a negative sum and never the whole cap"
++
++
++def test_zero_is_zero_left_and_never_no_limit(setting):
++    setting(CELL, "0")
++    for spent in (0.0, 5.0, 500.0):
++        if spent: _chat_spent(spent)
++        left = G.earmark_left_inr(); room = G.month_room_inr(); prod = G.production_room_inr()
++        assert left == 0.0 and all(math.isfinite(x) for x in (room, prod)), (spent, left, room, prod)
++        assert room <= G.cap_inr(), "0 is no sum kept back, never a room above the month's cap"
++
++
++def _sources():
++    for top in ("whatifs", "tools"):
++        for d, _subs, files in os.walk(os.path.join(ROOT, top)):
++            for f in files:
++                if f.endswith(".py"): yield os.path.join(d, f)
++
++
++def test_no_reader_divides_by_it_or_reads_its_zero_as_no_limit():
++    """Every place the cell's name stands in the code: a key of core.DEFAULTS, or the first word of an S(...) read whose value is only SUBTRACTED
++    or subtracted from (through a plain `x if c else S(...)` at most) - never divided by, never tested for truth, never compared, so 0 can only mean "nothing kept back"."""
++    readers = []
++    for path in _sources():
++        try: tree = ast.parse(open(path, encoding="utf-8").read())
++        except SyntaxError: continue
++        parent = {}
++        for node in ast.walk(tree):
++            for ch in ast.iter_child_nodes(node): parent[ch] = node
++        for node in ast.walk(tree):
++            if not (isinstance(node, ast.Constant) and node.value == CELL): continue
++            where = f"{os.path.relpath(path, ROOT)}:{node.lineno}"
++            up = parent.get(node)
++            if isinstance(up, ast.Dict) and node in up.keys and path.endswith(os.path.join("whatifs", "core.py")): continue
++            assert isinstance(up, ast.Call) and getattr(up.func, "id", getattr(up.func, "attr", "")) == "S" and up.args and up.args[0] is node, f"{where}: the cell is read another way than S(...)"
++            call, at = up, parent.get(up)
++            while isinstance(at, ast.IfExp) and call is not at.test: call, at = at, parent.get(at)
++            assert isinstance(at, ast.BinOp) and isinstance(at.op, ast.Sub), f"{where}: the cell is used otherwise than in a subtraction ({type(at).__name__})"
++            readers.append(where)
++    assert readers, "the cell is read somewhere (else this test looks at nothing)"
