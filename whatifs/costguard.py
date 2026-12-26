@@ -493,7 +493,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     return L + [_line(k_, "a small community line", 1, v, k_) for k_, v in v91_lines().items() if v]
 
 def estimate_lines():
-    """{stage: INR} for one full long video (the weekly deviation report and the Script Preview read it). Stage names match Cost_Log item prefixes
+    """RETIRED 26 December 2026 with the older long video (the weekly mail compares the drawn films with their own price: film_report). {stage: INR} for one full long video (the weekly deviation report and the Script Preview read it). Stage names match Cost_Log item prefixes
     (see stage_of); the sums come from the one table of lines."""
     L = lines("long"); by = {}
     for l in L: by[l["stage"]] = by.get(l["stage"], 0.0) + l["inr"]
@@ -632,14 +632,27 @@ def deviation_report(days=7):
         if abs(pct) > S("DEVIATION_PCT", float): out.append((st_, round(m, 1), e, round(pct)))
     return out
 
+def film_report(days=7):
+    """(rupees a film cost, the price kept for one) of the long drawn films whose row was written in the last days, or None: today's kind is set beside today's price (comicfilm.plan_inr), never an old long video's estimate."""
+    import datetime as dt
+    from whatifs import comicfilm as CF
+    from whatifs.core import parse_iso
+    since = now_utc() - dt.timedelta(days=days)
+    ids = [str(r.get("id")) for r in store().rows("Specials") if r.get("kind") == CF.KIND and r.get("format") == CF.FORMAT and (parse_iso(str(r.get("ts"))) or since) >= since]
+    return (round(sum(CF._spent(i) for i in ids) / len(ids)), round(CF.plan_inr(pictures=CF.pictures_most({}))["all"])) if ids else None      # a film of our own stage buys no picture
+
 def weekly_deviation_mail():
     wk = now_utc().strftime("%G-W%V")
     if S("DEVIATION_MAIL_WEEK") == wk: return False
-    dev = deviation_report(); set_setting("DEVIATION_MAIL_WEEK", wk)
-    if not dev: return False
-    from whatifs import publish as PUB
-    li = (sum(m for _s, m, _e, _p in dev), sum(e for _s, _m, e, _p in dev))      # TOOLS PART B W4: one plain line - over or under the plan, by how much, what was done
-    NT.mail("cost_check", "Weekly cost check", f"<p>Last week the parts of a video that moved cost {'more' if li[0] > li[1] else 'less'} than planned: about Rs {li[0]:,.0f} a video against Rs {li[1]:,.0f}. The plan's numbers are not changed and the month's budget ceiling holds either way. Nothing to do.</p>")
+    if S("STORY_ON", bool):      # 26 December 2026: the older long videos are made no more, so their estimate (estimate_lines) is compared with nothing
+        got = film_report(); set_setting("DEVIATION_MAIL_WEEK", wk)
+        if not got or not got[1] or abs(got[0] - got[1]) / got[1] * 100 <= S("DEVIATION_PCT", float): return False
+        li, what, each = got, "a long film cost", "a film"
+    else:
+        dev = deviation_report(); set_setting("DEVIATION_MAIL_WEEK", wk)
+        if not dev: return False
+        li, what, each = (sum(m for _s, m, _e, _p in dev), sum(e for _s, _m, e, _p in dev)), "the parts of a video that moved cost", "a video"      # TOOLS PART B W4: one plain line - over or under the plan, by how much, what was done
+    NT.mail("cost_check", "Weekly cost check", f"<p>Last week {what} {'more' if li[0] > li[1] else 'less'} than planned: about Rs {li[0]:,.0f} {each} against Rs {li[1]:,.0f}. The plan's numbers are not changed and the month's budget ceiling holds either way. Nothing to do.</p>")
     return True
 
 def preview_cost_flags(draft_id):

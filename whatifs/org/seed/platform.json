@@ -40,7 +40,7 @@
    "summary": "fal lists models at GET /v1/models (q, category, status, sort, cursor) and prices at /v1/models/pricing (unit_price, unit). Usage and invoice events need a separate key, and queue results carry no cost, so each call's cost is estimated and capped by our own code.",
    "departments": ["D12", "D11", "D6"], "stages": ["ops", "finance", "visual"], "topic_tags": ["api", "fal", "cost"],
    "applied_in": ["whatifs/scout.py", "whatifs/core.py:cost"]},
-  {"key": "plat.kling_hero", "title": "Hero clips: Kling 3.0 Standard on fal",
+  {"key": "plat.kling_hero", "status": "retired", "title": "Hero clips: Kling 3.0 Standard on fal",
    "summary": "Animated hero scenes use Kling 3.0 Standard on fal (fal-ai/kling-video/o3/standard/image-to-video) at about $0.084 per second of clip.",
    "departments": ["D6", "D11"], "stages": ["visual", "finance"], "topic_tags": ["kling", "animation", "cost"],
    "applied_in": ["setting:FAL_HERO_MODEL", "setting:ANIM_SHOTS"]},
@@ -68,6 +68,7 @@
    "summary": "Code builds through Claude Code run on the pipeline's own pay-per-use Claude key (the key the writing uses), never on a personal plan: each build is a maintenance job inside the build money door (an estimate, a hard cap a build, an upper stop a month) and must stay small and efficient.",
    "departments": ["D12", "D11"], "stages": ["ops", "finance"], "topic_tags": ["plan", "builds"],
    "evidence": [{"source": "owner, item 630 (handoff 02)", "date": "2026-12-11", "type": "owner decision", "finding": "nothing of the pipeline rests on a personal Claude account, also after the build is delivered, ever: builds run on the pipeline's own key"}],
-   "applied_in": ["whatifs/builds.py"]}
+   "applied_in": ["whatifs/builds.py"]},
+  {"key": "plat.own_stage", "kind": "strategy", "title": "Every film is drawn by our own stage in code", "summary": "Pictures and movement are drawn by our own flat stage in code: jointed figures, flat colour, ink line, rooms made by code. No bought picture and no bought clip. A Short is a scene of a long film, drawn again by an upright camera.", "departments": ["D6", "D11", "D1", "D9"], "stages": ["visual", "planning", "publishing", "finance"], "topic_tags": ["stage", "animation", "cost"], "evidence": [{"source": "owner, build chat (his items 1450, 1451)", "date": "2026-12-26", "type": "owner decision", "finding": "every film is drawn by our own stage in code; no bought clip"}], "applied_in": ["whatifs/cloud_stage.py", "whatifs/comicfilm.py"]}
  ]
 }

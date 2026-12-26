@@ -148,6 +148,15 @@ def old_shipped(monkeypatch):
     if os.path.basename(os.environ.get("PYTEST_CURRENT_TEST", "").split("::")[0]) in SHIPPED_BEFORE_FILES:
         for k, v in SHIPPED_BEFORE.items(): monkeypatch.setitem(core.DEFAULTS, k, (v, *core.DEFAULTS[k][1:]))
 
+OLD_SHELF_FILES = ("test_b_years2_24dec.py", "test_c2_long_stop.py", "test_claude_end_24dec.py", "test_duet_resil_guards.py", "test_gap_a1_24dec.py", "test_livesim.py", "test_row30_24dec.py", "test_steady_24dec.py", "test_v94a.py")
+
+@pytest.fixture(autouse=True)
+def old_shelf(monkeypatch):
+    """26 December 2026: the free shelf of 3D Short stories and old long drafts is off (preprod.OLD_SHELF, STORY_AHEAD_N 0); the older tests of those roads switch it on. As it ships: test_newworld_26dec.py"""
+    if _test_file() in OLD_SHELF_FILES:
+        from whatifs import preprod as PP
+        monkeypatch.setattr(PP, "OLD_SHELF", True); monkeypatch.setitem(core.DEFAULTS, "STORY_AHEAD_N", ("30", core.DEFAULTS["STORY_AHEAD_N"][1]))
+
 @pytest.fixture(autouse=True)
 def fresh_store(tmp_path):
     core._store = core.LocalStore(str(tmp_path / "sheet.json")); core._store.ensure_tabs()

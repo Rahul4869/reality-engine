@@ -1,0 +1,44 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "RE_SHARD=6/30 WI_NO_SKIPS=1 python -m pytest tests -q -rf -p no:cacheprovider > out/full.txt 2>&1; rc=$?; grep -E '^FAILED|^ERROR| passed| failed' out/full.txt | cut -c1-250; exit $rc"
+          - "RE_SHARD=16/30 WI_NO_SKIPS=1 python -m pytest tests -q -rf -p no:cacheprovider > out/full.txt 2>&1; rc=$?; grep -E '^FAILED|^ERROR| passed| failed' out/full.txt | cut -c1-250; exit $rc"
+          - "RE_SHARD=26/30 WI_NO_SKIPS=1 python -m pytest tests -q -rf -p no:cacheprovider > out/full.txt 2>&1; rc=$?; grep -E '^FAILED|^ERROR| passed| failed' out/full.txt | cut -c1-250; exit $rc"
+          - "WI_NO_SKIPS=1 python -m pytest tests/test_audit_15dec_partc.py tests/test_cliporder_25dec.py tests/test_price_days_24dec.py tests/test_v11_audit.py tests/test_v12_drift.py tests/test_v87.py tests/test_alonelong_25dec.py tests/test_b_years_24dec.py tests/test_c2_long_stop.py tests/test_claude_end_24dec.py tests/test_monthcount_24dec.py tests/test_update2_g18.py tests/test_v12_floor.py tests/test_v12_u1fix_175.py tests/test_view_24dec.py tests/test_b_years2_24dec.py tests/test_livesim.py tests/test_pr10_machine_time.py tests/test_row30_24dec.py tests/test_steady_24dec.py tests/test_update_scout.py tests/test_v12_v5_5.py tests/test_v94a.py tests/test_watch_25dec.py tests/test_comicidea.py tests/test_duet_resil_guards.py tests/test_finish_7dec_b.py -q -rf -p no:cacheprovider > out/full.txt 2>&1; rc=$?; grep -E '^FAILED|^ERROR| passed| failed' out/full.txt | cut -c1-250; exit $rc"
+          - "git fetch -q --depth 1 origin 979cda3f0cd86e749d02d377336b66f45d9051bf && git checkout -q -f FETCH_HEAD && rm -rf .github/workflows/try.yml && WI_NO_SKIPS=1 python -m pytest tests/test_audit_15dec_partc.py tests/test_cliporder_25dec.py tests/test_price_days_24dec.py tests/test_v11_audit.py tests/test_v12_drift.py tests/test_v87.py tests/test_alonelong_25dec.py tests/test_b_years_24dec.py tests/test_c2_long_stop.py tests/test_claude_end_24dec.py tests/test_monthcount_24dec.py tests/test_update2_g18.py tests/test_v12_floor.py tests/test_v12_u1fix_175.py tests/test_view_24dec.py tests/test_b_years2_24dec.py tests/test_livesim.py tests/test_pr10_machine_time.py tests/test_row30_24dec.py tests/test_steady_24dec.py tests/test_update_scout.py tests/test_v12_v5_5.py tests/test_v94a.py tests/test_watch_25dec.py tests/test_comicidea.py tests/test_duet_resil_guards.py tests/test_finish_7dec_b.py -q -rf -p no:cacheprovider > out/full.txt 2>&1; rc=$?; grep -E '^FAILED|^ERROR| passed| failed' out/full.txt | cut -c1-250; exit $rc"
+          - "WI_NO_SKIPS=1 python -m pytest tests/test_judge_here.py tests/test_comicshots.py tests/test_job62_hitshape.py tests/test_points_24dec.py tests/test_q5_25dec.py tests/test_stagecloud.py tests/test_gap_a1_24dec.py tests/test_gravest_24dec.py tests/test_livesim_hard_25dec.py tests/test_looks_24dec.py tests/test_ow24_cells.py tests/test_paused_learn_22dec.py tests/test_rehearse_22dec.py tests/test_v12_owner.py tests/test_v12_palace.py tests/test_hunt_outside_25dec.py tests/test_second_channel_key.py tests/test_stage1_outages.py tests/test_refused_24dec.py tests/test_safety.py tests/test_stage1b_oldrests.py tests/test_v12_b10.py tests/test_v12_council_1.py tests/test_v91_matrix.py tests/test_v12_inside.py tests/test_newworld_26dec.py tests/test_docs_current.py tests/test_split_suite.py -q -rf -p no:cacheprovider > out/full.txt 2>&1; rc=$?; grep -E '^FAILED|^ERROR| passed| failed' out/full.txt | cut -c1-250; exit $rc"
+          - "git fetch -q --depth 1 origin 979cda3f0cd86e749d02d377336b66f45d9051bf && git checkout -q -f FETCH_HEAD && rm -rf .github/workflows/try.yml && WI_NO_SKIPS=1 python -m pytest tests/test_judge_here.py tests/test_comicshots.py tests/test_job62_hitshape.py tests/test_points_24dec.py tests/test_q5_25dec.py tests/test_stagecloud.py tests/test_gap_a1_24dec.py tests/test_gravest_24dec.py tests/test_livesim_hard_25dec.py tests/test_looks_24dec.py tests/test_ow24_cells.py tests/test_paused_learn_22dec.py tests/test_rehearse_22dec.py tests/test_v12_owner.py tests/test_v12_palace.py tests/test_hunt_outside_25dec.py tests/test_second_channel_key.py tests/test_stage1_outages.py tests/test_refused_24dec.py tests/test_safety.py tests/test_stage1b_oldrests.py tests/test_v12_b10.py tests/test_v12_council_1.py tests/test_v91_matrix.py tests/test_v12_inside.py tests/test_docs_current.py tests/test_split_suite.py -q -rf -p no:cacheprovider > out/full.txt 2>&1; rc=$?; grep -E '^FAILED|^ERROR| passed| failed' out/full.txt | cut -c1-250; exit $rc"
+          - "mkdir -p fonts; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf'; WI_FAKE=1 WI_SMALL=1 WI_WORK=rh python -m whatifs.cli rehearsal > out/r.txt 2>&1; rc=$?; tail -30 out/r.txt | cut -c1-250; exit $rc"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2

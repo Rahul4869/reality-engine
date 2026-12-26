@@ -16,6 +16,8 @@ TRIAL = [k for k, f in FMT.FORMATS.items() if f["show"]]
 def palace(setting):
     MG.setup(); setting("ORG_SINCE", "2026-01-01T00:00:00Z")
     st = core.store(); PAL.ensure_seed(st=st); CANON.ensure_cast(st)
+    k = PAL.item_id("seed:fmt.case_files")      # retired since 26 Dec 2026; brought back here as the owner could, the leaving-out still holds for it
+    PAL.transition(k, "proposed", "owner", "brought back for this test"); PAL.transition(k, "accepted", "owner", "brought back for this test")
     aired = "EP202611010900"
     CANON.record(aired, {"spine": {"premise": "What if the Moon walked out?", "show_plan": {"charge": "The Moon is charged with leaving.", "verdict": {"winner": "vale"}}},
                          "script": {"script": "x"}})
