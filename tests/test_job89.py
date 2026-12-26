@@ -25,3 +25,35 @@ def test_c_nothing_is_begun_gone_on_with_or_sent_while_youtube_refuses(road, mon
     monkeypatch.setattr(CF, "current", lambda: {"id": "SC1"}); assert CF.due(NOW) == ""
     monkeypatch.setattr(CF, "unsent", lambda *a: {"id": "SC1"}); assert CF.due(NOW) == ""
     monkeypatch.setattr(DOOR, "youtube_refuses", lambda: ""); assert CF.due(NOW) == "send"
+
+
+# ------------------------------------------------------------------ D: a broken upload is no end, and a film is never there twice
+def _up(monkeypatch, road, lands):
+    """An upload whose answer is always lost; lands = the video is on YouTube nevertheless. Returns (uploads asked, the cards)."""
+    from whatifs import spinoff as SPO, publish as PUB, notify as NT
+    asked, there, cards = [], [], []
+    def publish(path, title, desc, ep, **k):
+        asked.append(ep)
+        if lands: there.append(("vidLOST", title, core.iso(NOW)))
+        raise ConnectionError("the answer was lost")
+    monkeypatch.setattr(SPO, "_publish_long", publish); monkeypatch.setattr(PUB, "uploads", lambda: list(there)); monkeypatch.setattr(PUB, "yt_duration_s", lambda vid: 31.0)
+    monkeypatch.setattr(NT, "send", lambda kind, text, *a, **k: cards.append(text))
+    return asked, cards
+
+def test_d_an_upload_that_succeeded_with_its_answer_lost_is_taken_over_and_not_sent_again(road, monkeypatch):
+    asked, cards = _up(monkeypatch, road, True); fid = CF.run(NOW)["id"]
+    assert row(fid)["yt_id"] == "vidLOST" and len(asked) == 1 and cards == [] and CF.unsent(NOW + dt.timedelta(days=9)) is None
+
+def test_d_one_that_is_not_there_is_sent_three_times_more_a_day_apart_then_held_with_one_card(road, monkeypatch):
+    asked, cards = _up(monkeypatch, road, False); fid = CF.run(NOW)["id"]; day = lambda n: NOW + dt.timedelta(days=n, minutes=n)
+    assert row(fid)["status"] == "SENDING" and CF.unsent(NOW + dt.timedelta(hours=23)) is None
+    for n in (1, 2, 3): assert CF.run(day(n))["did"] == "send" and len(asked) == n + 1 and row(fid)["status"] == "SENDING"
+    CF.run(day(4)); assert row(fid)["status"].startswith("HELD") and len(asked) == 4 and len(cards) == 1 and CF.unsent(day(9)) is None
+
+def test_d_while_the_list_cannot_be_read_nothing_is_sent(road, monkeypatch):
+    from whatifs import publish as PUB
+    asked, cards = _up(monkeypatch, road, False); fid = CF.run(NOW)["id"]
+    def down(): raise RuntimeError("YouTube 500")
+    monkeypatch.setattr(PUB, "uploads", down)
+    for n in (2, 3, 4, 5, 6): CF.run(NOW + dt.timedelta(days=n))
+    assert len(asked) == 1 and row(fid)["status"] == "SENDING" and cards == []

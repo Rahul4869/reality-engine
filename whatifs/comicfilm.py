@@ -574,13 +574,31 @@ def record(p, script, v, made):
 
 
 # ------------------------------------------------------------------ the send
-SENDING = "SENDING"              # the row says so before an upload is asked; a start that finds it holds the film (it may be up already)
+SENDING = "SENDING"              # the row says so before an upload is asked; while it says so our list of uploads on YouTube is asked before anything is sent again
+SENDS = "comicsend"              # the kind of row on tab Stories that counts the sends of one film: {"n": sends after the first, "after": not before}
+RESENDS, RESEND_H = 3, 24        # a broken upload that is not on YouTube is sent again so many times, so many hours apart
+FOUND_DAYS, FOUND_S = 3, 2.0     # ours on the list: the same title, begun in the last days, the length within so many seconds
 
-def unsent():
-    """The made comic film that passed its check and is not on YouTube yet (or whose upload was begun), or None."""
+def _tried(fid): return next((_js(r) for r in ST.rows(SENDS) if r.get("id") == f"{fid}|send"), {})
+def _try(fid, d, now): SPL._row(SENDS, f"{fid}|send", now, json=SPL._js(d))
+
+def unsent(now=None):
+    """The made comic film that passed its check and is not on YouTube yet, or None. One whose upload broke waits its day."""
     from whatifs import publicdoor as DOOR
-    return next((r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") == FORMAT and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:")
-                 and (r.get("status") == SENDING or (r.get("status") == DOOR.NO_VERDICT and DOOR.verdict(r["id"])[0] == "pass"))), None)
+    now = now or now_utc()
+    def ready(r):
+        if r.get("status") == SENDING: t = parse_iso(_tried(r["id"]).get("after")); return not t or now >= t
+        return r.get("status") == DOOR.NO_VERDICT and DOOR.verdict(r["id"])[0] == "pass"
+    return next((r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") == FORMAT and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:") and ready(r)), None)
+
+def _on_youtube(row, now):
+    """The id of this film on our own channel's list of uploads ("" = it is not there). Raises when the list or a length cannot be read: never "not there" on a guess."""
+    from whatifs import publish as PUB
+    for vid, _at in PUB.unheld_all(row["title"], now - dt.timedelta(days=FOUND_DAYS)):
+        sec = PUB.yt_duration_s(vid)
+        if not sec: raise RuntimeError(f"the length of {vid} could not be read yet")
+        if abs(sec - float(row.get("sec") or 0)) <= FOUND_S: return vid
+    return ""
 
 def _held_up(row, why):
     from whatifs import notify as NT
@@ -589,27 +607,57 @@ def _held_up(row, why):
     except Exception as x: log(f"the line about the comic film's upload was not sent: {scrub(x)[:120]}", "WARN")
     return {"status": f"HELD ({why})"}
 
-def send(row, private):
-    """The passed film goes to YouTube: public by the door every long film goes (COMIC_ON TRUE), else PRIVATE; its cover. The row says SENDING before the upload is asked: a start that finds SENDING holds the film with
-    one card (it may be up already); only a send that made no request at all (the quota held it) sets it back."""
-    from whatifs import drift as DR, publish as PUB, release as REL, spinoff as SPO
-    if row.get("status") == SENDING: log(f"comic film {row['id']}: an upload of it was begun by a job that ended: it is not sent again by itself", "WARN", row["id"]); return _held_up(row, "its upload was begun and may be up")
-    wd = os.path.join(WORK, str(row["id"])); os.makedirs(wd, exist_ok=True); path, _sha = REL.master(row); SF._back({"id": row["id"]}, wd, "rec")
-    with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
-    later = [r for r in store().rows("Specials") if r.get("format") == FORMAT and str(r.get("ts") or "") > str(row.get("ts") or "") and str(r.get("yt_id") or "").strip()]
-    desc = describe(rec, later[0]["yt_id"] if later else ""); was = row["status"]; store().update("Specials", "id", row["id"], {"status": SENDING})
-    try:
-        if private: got = {"yt_id": PUB.yt_upload(path, row["title"], desc, ["comic", "story"], privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "PRIVATE (the desk looks at it and opens it)"}
-        else: got = SPO._publish_long(path, row["title"], desc, row["id"], kind=KIND, tags=["comic", "story"])
-    except DR.QuotaHeld as x: log(f"comic film {row['id']}: {scrub(x)[:160]}", "INFO", row["id"]); store().update("Specials", "id", row["id"], {"status": was}); return {"status": was}      # no request was sent: the next job asks again
-    except Exception as x: log(f"comic film {row['id']}: its upload failed: {scrub(x)[:160]}", "WARN", row["id"]); return _held_up(row, "its upload broke")
-    got.pop("premise", None)
-    if not got.get("yt_id"): return _held_up(row, str(got.get("status") or "no video came back")[:80])
-    store().update("Specials", "id", row["id"], got)
+def _went(row, got, wd):
+    """The film is on YouTube: its row says so, and its cover is set."""
+    from whatifs import publish as PUB
+    got.pop("premise", None); store().update("Specials", "id", row["id"], got)
     if str(row.get("cover") or "").startswith("drive:"):
         try: PUB.yt_thumbnail(got["yt_id"], PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg")))
         except Exception as x: log(f"comic film {row['id']} is up; its cover is not: {scrub(x)[:160]}", "WARN", row["id"])
     return got
+
+def _found(row, private, now, wd):
+    """The film taken over from our list of uploads (the answer of its upload was lost): what it got, None = not there. Raises when the list cannot be read."""
+    from whatifs import publicdoor as DOOR, release as REL
+    vid = _on_youtube(row, now)
+    if not vid: return None
+    log(f"comic film {row['id']}: it is on YouTube already ({vid}): it is not sent again", "INFO", row["id"])
+    if not private:
+        try: DOOR.record_sent(row["id"], REL.sha(REL.master(row)[0]), vid)
+        except Exception as x: log(f"comic film {row['id']}: the door's sent row was not written: {scrub(x)[:120]}", "WARN", row["id"])
+    return _went(row, {"yt_id": vid, "status": "PRIVATE (the desk looks at it and opens it)" if private else "POSTED"}, wd)
+
+def send(row, private, now=None):
+    """The passed film goes to YouTube: public by the door every long film goes (COMIC_ON TRUE), else PRIVATE; its cover. The row says SENDING before the upload is asked. A broken upload is no end: our own list
+    of uploads is asked first (the film may be up, its answer lost); only a readable list without it sends it again, RESENDS times, RESEND_H apart, and then it is held with one card. A list that cannot be
+    read sends nothing: the next job asks again."""
+    from whatifs import drift as DR, publish as PUB, release as REL, spinoff as SPO
+    now = now or now_utc(); fid = row["id"]; was = row["status"]; old = _tried(fid); n = 0; later_at = iso(now + dt.timedelta(hours=RESEND_H))
+    wd = os.path.join(WORK, str(fid)); os.makedirs(wd, exist_ok=True)
+    if was == SENDING:
+        try: got = _found(row, private, now, wd)
+        except Exception as x: log(f"comic film {fid}: our list of uploads could not be read, nothing is sent: {scrub(x)[:160]}", "WARN", fid); return {"status": SENDING}
+        if got: return got
+        if not old.get("after"): _try(fid, {"n": 0, "after": later_at}, now); return {"status": SENDING}      # a job ended in its upload: YouTube's list gets its day first
+        if now < parse_iso(old["after"]): return {"status": SENDING}
+        if int(old.get("n") or 0) >= RESENDS: return _held_up(row, f"its upload broke {RESENDS + 1} times")
+        n = int(old.get("n") or 0) + 1
+    path, _sha = REL.master(row); SF._back({"id": fid}, wd, "rec")
+    with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
+    later = [r for r in store().rows("Specials") if r.get("format") == FORMAT and str(r.get("ts") or "") > str(row.get("ts") or "") and str(r.get("yt_id") or "").strip()]
+    desc = describe(rec, later[0]["yt_id"] if later else "")
+    _try(fid, {"n": n, "after": later_at}, now); store().update("Specials", "id", fid, {"status": SENDING})
+    try:
+        if private: got = {"yt_id": PUB.yt_upload(path, row["title"], desc, ["comic", "story"], privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "PRIVATE (the desk looks at it and opens it)"}
+        else: got = SPO._publish_long(path, row["title"], desc, fid, kind=KIND, tags=["comic", "story"])
+    except DR.QuotaHeld as x: log(f"comic film {fid}: {scrub(x)[:160]}", "INFO", fid); _try(fid, old, now); store().update("Specials", "id", fid, {"status": was}); return {"status": was}      # no request was sent: the next job asks again
+    except Exception as x:
+        log(f"comic film {fid}: its upload broke: {scrub(x)[:160]}", "WARN", fid)
+        try: got = _found(dict(row, status=SENDING), private, now, wd)
+        except Exception as y: log(f"comic film {fid}: our list of uploads could not be read: {scrub(y)[:160]}", "WARN", fid); got = None
+        return got or {"status": SENDING}
+    if not got.get("yt_id"): return _held_up(row, str(got.get("status") or "no video came back")[:80])
+    return _went(row, got, wd)
 
 
 # ------------------------------------------------------------------ one job
@@ -635,7 +683,7 @@ def due(now=None, hand=False):
     return "" if what and DOOR.youtube_refuses() else what
 
 def _due(now):
-    if unsent(): return "send"
+    if unsent(now): return "send"
     p = current(); after = parse_iso((p or {}).get("after"))
     if p: return "" if after and now < after else "film"
     return "film" if ideas() and begun(now) < S("COMIC_FILMS_MONTH", int) else ""
@@ -650,7 +698,7 @@ def run(now=None, hand=False):
     if hand: SF._BY_HAND.clear(); SF._BY_HAND.add(1)
     try:
         what = due(now, hand)
-        if what == "send": r = send(unsent(), private); return {"ok": bool(r.get("yt_id")), "did": what, "id": r.get("yt_id") or ""}
+        if what == "send": r = send(unsent(now), private, now); return {"ok": bool(r.get("yt_id")), "did": what, "id": r.get("yt_id") or ""}
         if what == "film": return _film(now, private)
     except Exception as x: log(f"comic films: the job broke: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return {"ok": False, "why": scrub(x)[:200]}
     return {"ok": False, "skipped": "nothing is due"}
@@ -673,5 +721,5 @@ def _film(now, private):
     except Held as x: return _none(p, scrub(x)[:200], now)
     finally: G.film_over()
     _close(p, f"made: {p['id']}", now); log(f"comic film {p['id']}: {float(row['sec'] or 0):.0f} s, made", "INFO", p["id"])
-    sent = send(row, private)
+    sent = send(row, private, now)
     return dict(row, ok=True, sent=sent.get("status") or "")
