@@ -113,6 +113,10 @@ def go_public(vid, now=None, why="public"):
     fid, fkind = DOOR.film_of(vid)                                                  # T11 of job 26 (R4): THE door asks the film judge's door first
     ok, held = DOOR.may_go_public(fid, "R4", None, "long" if fkind == "long" else "short", now, vid=vid) if fid else (False, "no film holds this video")
     if not ok: return False, "held: " + held                                       # (job 26: its own name - `why` is the caller's reason, "cap" makes the state CAP)
+    if fkind == "setfilm":                                                         # row 68: two long films keep the plan's distance - it stays private and is opened on a later day
+        from whatifs import shown as SHOWN
+        day = lambda t: t.astimezone(NT.IST).date()
+        if any(str(x.get("yt_id")) != str(vid) and day(t) == day(now) for x, t in SHOWN.long_films(now)): return False, "held: another long film went public today: one a day"
     if r and r.get("state") in (BLOCKED, LOCKED, KEPT): return False, "blocked: " + str(r.get("note") or r.get("state"))      # a failed check still holds - at THE door, whoever calls it
     got = PUB.yt_read(vid)
     if not got:                                                                     # R18 (5): a read that failed is not a pass
@@ -208,7 +212,20 @@ def tick(now=None):
         except Exception as e: log(f"HD gate: {r.get('vid')} not finished this tick: {scrub(e)[:160]}", "WARN")
     try: long_tick(now)
     except Exception as e: log(f"HD gate: the long videos were not looked at this tick: {scrub(e)[:160]}", "WARN")
+    from whatifs import seo as SEO
+    for step in (film_card, SEO.long_list):                                        # rows 36 and 37: what follows a long film that is public
+        try: step(now)
+        except Exception as e: log(f"HD gate: the public long films were not looked at this tick ({step.__name__}): {scrub(e)[:160]}", "WARN")
     return done
+
+def film_card(now):
+    """Row 37: ONE card per public long film (public under a week) with its Studio page and the taps - no program can set an end screen. Done closes it; a week closes it by itself."""
+    from whatifs import notify as NT, shown as SHOWN
+    for r, t in SHOWN.long_films(now):
+        fid = str(r.get("id")); key = f"linkpack|film|{fid}"
+        if (now - t).days >= 7 or _told(key): continue
+        NT.send("linkpack", f"'{r.get('title') or fid}' is public. Its end screen, about a minute: open https://studio.youtube.com/video/{r['yt_id']}/edit , tap Editor, End screen, add Video (choose another long film) "
+                            "and Subscribe, then Save. Then tap Done.", [("Done", "LINKED")], episode=fid, default="it stays without an end screen", expires_h=24 * 7, dedupe_key=key)
 
 # ------------------------------------------------------------------ the long video (step 10): its public time moves, it is never made public by code
 LONG_STATUSES = ("SCHEDULED", "AWAITING_APPROVAL")       # a video uploaded with its time; only a SCHEDULED one's time is ever moved

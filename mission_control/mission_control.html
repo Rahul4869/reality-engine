@@ -1157,7 +1157,10 @@ function openRow(r) {         // an open row of his inputs with its taps ("Build
 }
 function boxCard() {
   const open = (S.groups || {}).inputs || [];
-  return `<div class="sec-head"><h2>Write to the pipeline</h2><span>${esc((S.desk || {}).line || "Kept word for word")}</span></div>
+  return `<div class="sec-head"><h2>My film idea</h2><span>It is made first</span></div>
+    <div class="card"><textarea class="box" id="ideaBox" maxlength="2000" placeholder="A story you want to see as a long film" aria-label="My film idea">${esc(said._idea || "")}</textarea>
+      <div class="actions"><button class="btn wide" data-idea="1">Save my film idea</button></div></div>
+    <div class="sec-head"><h2>Write to the pipeline</h2><span>${esc((S.desk || {}).line || "Kept word for word")}</span></div>
     <div class="card">${(S.desk || {}).memos ? `<p class="small muted">${esc(S.desk.memos)}</p>` : ""}
       <textarea class="box" id="inputBox" maxlength="2000" placeholder="Type anything: an idea, a wish, a worry" aria-label="Type anything: an idea, a wish, a worry">${esc(said._box || "")}</textarea>
       <div class="actions"><button class="btn primary wide" data-input="1">Send</button></div></div>
@@ -1355,6 +1358,7 @@ document.addEventListener("input", ev => {          // keep what he types throug
   if (t.dataset.sayFor) said[t.dataset.sayFor] = t.value;
   if (t.dataset.fundAmt) said["fund:" + t.dataset.fundAmt] = t.value;
   if (t.id === "inputBox") said._box = t.value;
+  if (t.id === "ideaBox") said._idea = t.value;
 });
 document.addEventListener("toggle", ev => {          // a fold he opened stays open through each re-read
   const d = ev.target; if (!d || !d.dataset || !d.dataset.fold) return;
@@ -1373,6 +1377,10 @@ document.addEventListener("click", async ev => {
   if (t.dataset.say) {
     const box = [...document.querySelectorAll("input[data-say-for]")].find(i => i.dataset.sayFor === t.dataset.say), id = t.dataset.say;
     return sendWords(((box && box.value) || "").trim(), id, () => { if (box) box.value = ""; delete said[id]; });
+  }
+  if (t.dataset.idea) {
+    const box = $("#ideaBox");
+    return sendWords(((box && box.value) || "").trim(), "filmidea", () => { if (box) box.value = ""; delete said._idea; });
   }
   if (t.dataset.input) {
     const box = $("#inputBox");

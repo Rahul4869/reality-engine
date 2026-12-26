@@ -329,11 +329,54 @@ WAIT_KEY = "pipeline_stop|films_wait|"
 ONE_KEY = "film_waits|"
 WHY_CARDS = tuple("pipeline_stop|" + k for k in ("yt_signin", "wrong_channel", "channel_same", "channel_none", "channel_mute", "channel_unmarked"))      # an open one of these says already why no film goes up, and what to do
 
+PHONE_WAIT_H = 24      # an upload that only waits (quota, the channel's limit) goes the way of his phone after a day
+def by_phone(now=None):
+    """Row 39: what an upload by code could not put up goes the way of his phone (cell POST_BY_HAND_ON), as a story Short does: a long film (kind setfilm) and a scene Short (shown.scene_mark), passed by the judge. A scene Short
+    becomes one whose file a person puts up: shorts2.hand_cards writes its card and posted_by_hand finds it. A long film gets its card here, and is found on the channel by its title. Returns how many were handed over."""
+    from whatifs import notify as NT, publicdoor as DOOR, publish as PUB, shorts2 as SH, shown as SHOWN
+    from whatifs.manage import paused
+    if not S("POST_BY_HAND_ON", bool) or paused(): return 0
+    now = now or now_utc(); n = 0; yt = None
+    old = lambda t: bool(t) and (now - t).total_seconds() >= PHONE_WAIT_H * 3600
+    for r in store().rows("Specials"):
+        sid = str(r.get("id") or ""); s = str(r.get("status") or ""); long = r.get("kind") == "setfilm"; fid = str(r.get("file") or "")
+        if not (long or r.get("kind") == "short" and SHOWN.scene_mark(r)[0]) or str(r.get("yt_id") or "").strip() or not fid.startswith("drive:") or s.startswith("HELD (his word"): continue
+        if long and s == SH.HAND_WAITS: _phone_found(r); continue
+        if s == SH.HAND_WAITS: continue
+        if long:
+            if not (old(parse_iso(next((x.get("ts") for x in reversed(DOOR._rows(sid, DOOR.VERDICT))), None))) if s == DOOR.NO_VERDICT else s.startswith("HELD")): continue      # NO_VERDICT: it only waits for its job
+        else:
+            if yt is None: yt = {str(x.get("id")): x for x in records() if x.get("platform") == "youtube"}
+            rec = yt.get(sid) or {}
+            if rec.get("native_id") or not (rec.get("state") == FAILED or rec.get("state") == RETRY and old(parse_iso(r.get("made")))): continue
+        if DOOR.verdict(sid)[0] != "pass" or DOOR.his_refusal(sid) or DOOR.month_full("setfilm" if long else "short", sid, now): continue
+        if long and _phone_found(r): continue
+        store().update("Specials", "id", sid, {"status": SH.HAND_WAITS}); n += 1
+        if not long: _save(sid, "youtube", now, state=SKIPPED, note="handed to a person: YouTube did not take it from the pipeline"); continue
+        title = str(r.get("title") or sid); PUB.drive_rename(fid[6:], SH.file_name(title)); link = lambda f: f"https://drive.google.com/file/d/{f[6:]}/view"
+        NT.send("post_film", f"The long film did not reach YouTube by itself. Put it up with the YouTube app or Studio.\n1. First look in Studio: if it is there already, only tap Done.\n2. File: {link(fid)}\n"
+                             f"3. Title: {title}\n4. Description: {str(r.get('premise') or title)[:600]}\n" + (f"5. Thumbnail: {link(str(r['cover']))}\n" if str(r.get("cover") or "").startswith("drive:") else "")
+                             + f"Then: not made for kids, Altered content {'Yes' if ai_answer(r) else 'No'}, visibility Public, Publish, and tap Done.", [("Done", "OK")], tier="now", episode=sid,
+                default="it stays in your Drive; the pipeline does not send it again", dedupe_key=f"special|{sid}")
+    return n
+
+def _phone_found(r):
+    """Is the long film a person put up public on the channel under its title? Then its row says so and its card leaves."""
+    from whatifs import notify as NT, publish as PUB
+    try: vid = PUB.on_channel(str(r.get("title") or "")); vid = vid if vid and PUB.yt_status(vid) == "public" else ""
+    except Exception as e: log(f"release: the channel was not asked for the long film {r.get('id')}: {scrub(e)[:100]}", "WARN"); return False
+    if not vid: return False
+    store().update("Specials", "id", r["id"], {"yt_id": vid, "status": "POSTED"}); NT.close_key(f"special|{r['id']}", "the film is on the channel")
+    return True
+
 def way_up_tell(now=None):
     """Every tick (24 Dec 2026): when no_way_up has held the new films back for a day he gets ONE card (of the kind "Production stopped"); it closes by itself once a film is up. One film alone that waits so long shuts nothing and is told
     with a line of its own (25 Dec 2026: 50 hours without a word). A card he has seen is not sent again for the same stop."""
     from whatifs import notify as NT
-    now = now or now_utc(); out = _shut(now)
+    now = now or now_utc()
+    try: by_phone(now)
+    except Exception as e: log(f"release: what YouTube did not take was not handed to him this tick: {scrub(e)[:160]}", "WARN")
+    out = _shut(now)
     if out is None: return
     if not out: NT.close_key("pipeline_stop|channel_mute", "no finished film waits any more")
     for r in NT.open_rows():
@@ -805,6 +848,8 @@ def _facebook(row, path, digest, cov, tx, rec, now):
     rc = compare("facebook", {"description": desc}, got) if got else {"description": [SENT, "the Reel could not be read back"]}
     rc["published"] = [SENT, "the Reel could not be read back"] if not got else [KEPT, "published"] if got.get("published") else [WAITING, "Facebook has not published it yet"]
     rc["ai"] = [SENT, "sent (Facebook shows no field to read it back)"] if "is_ai_generated" in sent else [OFF, "META_AI_LABEL_ON is FALSE"]
+    had = ((rec or {}).get("receipts") or {}).get("cover") or []                     # row 42: the Short's own cover, sent once
+    rc["cover"] = had if had[:1] == [SENT] else [OFF, "no cover of its own to give: Facebook picks a frame"] if not (cov and S("SHORT_THUMB_ON", bool)) else [SENT, "the Short's own cover"] if PUB.fb_reel_cover(fid, cov) else [OFF, "Facebook did not take the cover: it shows a frame"]
     rc["file"] = [KEPT, f"sha256 {digest[:12]}: the master"]; rc["fit"] = [KEPT, "3 to 90 s, upright"]
     return fid, sent, got, rc
 
@@ -1460,7 +1505,7 @@ def settle(now=None):
     held = {}                                                                        # Job 67 part 1: {kind: (the oldest film of it that was held this tick, since when it holds the others)}
     for sid, recs in sorted(by.items(), key=lambda x: (not SH.tells(made.get(x[0]) or {}), _made_at(made.get(x[0])))):      # a hit's next film first: the hours between two films then hold the older one; then the one made first
         row = made.get(sid)
-        if not row or all(str(r.get("checked") or "").strip() for r in recs.values()): continue      # judged: finished
+        if not row or all(str(r.get("checked") or "").strip() for r in recs.values()) or row.get("status") == SH.HAND_WAITS: continue      # judged: finished; or a person posts it (row 39)
         t0 = parse_iso(row.get("made"))
         if not t0 or _past(t0, recs.get("youtube"), now) and not DOOR.hand_in(sid): continue      # past the ladder's window nothing is sent any more - but what a person put up is opened (its card says so), and a film of the present channel that YouTube never had is still sent
         try:

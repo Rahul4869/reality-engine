@@ -133,6 +133,25 @@ def playlist(row):
     title = _plain(row.get("title"))
     return next((name, about) for name, rx, about in PLAYLISTS if re.search(rx, title))
 
+LONG_LIST = ("Long what if stories", "The long stories of this channel, each one a single what if.")
+LONG_STAGE, LONG_TRIES = "long_list", 3
+
+def long_list(now=None):
+    """Row 36: every public long film joins the ONE playlist of the long films once (publish.yt_playlist makes it by its name when it is not there). One film a call; a refused one is asked again a day later, LONG_TRIES times
+    at most. Kept on tab Feature_Ledger. Returns the film added, "" = none."""
+    from whatifs import shown as SHOWN, publish as PUB, drift as DR
+    from whatifs.manage import paused
+    now = now or now_utc(); films = SHOWN.long_films(now)
+    if not films or paused() or not DR.yt_allowed("playlist"): return ""
+    kept = [x for x in store().rows("Feature_Ledger") if x.get("stage") == LONG_STAGE]
+    for r, _t in films:
+        fid = str(r.get("id")); mine = [x for x in kept if str(x.get("episode_id")) == fid]
+        if any(x.get("status") == "added" for x in mine) or len(mine) >= LONG_TRIES or mine and (now - parse_iso(mine[-1]["ts"])).total_seconds() < 86400: continue
+        ok = PUB.yt_playlist(str(r["yt_id"]), *LONG_LIST)
+        store().append("Feature_Ledger", [{"ts": iso(now), "episode_id": fid, "stage": LONG_STAGE, "feature": "playlist", "status": "added" if ok else "refused", "evidence": str(r["yt_id"]), "promise": ""}])
+        return fid if ok else ""
+    return ""
+
 def sound(row, name):
     """The Reel's sound: a story's is named after its question; his blank cell (Instagram's 'Original audio') stays blank."""
     return (" ".join(str(row.get("title") or "").split()) or name) if name and is_story(row) else name
