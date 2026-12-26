@@ -883,7 +883,7 @@ def week_most(now):
     """So many films may be begun in 7 days: COMIC_WEEK_THEN only when the last three finished films passed every look at once (no mend round, not drawn again) and none that did not finished in the last 7 days."""
     done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")), _alive(r) and not d.get("rounds") and not d.get("again")) for r, d in papers() if str(r.get("short_id") or "").split(":")[0] in ("made", "none")), key=lambda x: x[0])
     fast = len(done) >= 3 and all(ok for _t, ok in done[-3:]) and all(ok for t, ok in done if now - t < dt.timedelta(days=7))
-    return S("COMIC_WEEK_THEN" if fast else "COMIC_WEEK_FIRST", int)
+    return S("COMIC_WEEK_THEN", int) if fast else S("COMIC_WEEK_FIRST", int)
 
 def room(now):
     """May one more film be begun: inside the month's cell and the week's pace."""
