@@ -6,6 +6,10 @@ from whatifs import setplan as SPL, storyshort as ST
 
 def too_long(kind, raw):
     """What of this paper the pipeline would not take: every text longer than it keeps, with the words that would fall off, or why it cannot be read. [] = nothing. For the desk's own screen: it shows words of the script."""
+    if kind == "comicown":      # a long comic film's paper: its own road reads it (comicfilm.own_paper)
+        from whatifs import comicfilm as CF
+        try: CF.own_paper(raw); return []
+        except ValueError as e: return [f"it cannot be read: {e}"]
     try: cut = ST.whole(lambda: (SPL.read if kind == "alone" else ST.read)(json.loads(json.dumps(raw))))[1]
     except ST.Unread as e: return [f"it cannot be read: {e}"]
     return [f"{x['long']} letters, {x['most']} are kept: '{x['says']}...' would lose '{x['lost']}'" for x in cut]

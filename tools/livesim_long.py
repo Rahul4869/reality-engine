@@ -42,6 +42,11 @@ def _answers():
                 d = copy.deepcopy(T.spine())
                 for p, name in zip(d["people"], ("hero", "Nina", "grubb")):
                     p["name"] = name
+                from whatifs import comicwrite as CW      # the loss: another kind than the last film's, as the real writer is told; a mend keeps the paper's own
+                last = re.search(r"what our last films lost, the newest first: (\w+)", str(prompt)); own = re.search(r'"gives_up": \{[^}]*"kind": "(\w+)"', str(prompt)) if step == "mend" else None
+                kind = own.group(1) if own else d["gives_up"]["kind"]
+                if last and last.group(1) == kind: kind = CW.LOSSES[(CW.LOSSES.index(kind) + 1) % len(CW.LOSSES)]
+                d["gives_up"]["kind"] = kind
                 return d
             if step == "strangers":
                 return {"retell": "a man, a kettle and a lie", "rule": T.RULE, "loss": T.LOSS, "leave": 0, "next": ""}
@@ -145,6 +150,21 @@ def _boards(shots, a, b, out, W, H):
     return got
 
 
+def _cover(table, out):
+    """One cover as the stage's drawer leaves it: the picture, its front (nothing lies before the note) and the boxes of the two faces."""
+    from PIL import Image, ImageDraw
+    from whatifs import clickrules as CR
+    im = Image.new("RGB", CR.SIZE, "#1f6fd0"); d = ImageDraw.Draw(im); heads, boxes = {}, {}
+    for e in table["elements"]:
+        if e.get("kind") not in ("figure", "note"): continue
+        x, y, w, h = e["box"]; boxes[e.get("id") or e["kind"]] = [x, y, x + w, y + h]
+        if e["kind"] == "note": d.rectangle((x, y, x + w, y + h), fill=e.get("col", "#ffd23f")); continue
+        k = float(e.get("headH") or h * 0.6); q = [x + w / 2 - k * 0.38, y + 10, x + w / 2 + k * 0.38, y + 10 + k]; d.ellipse(q, fill="#f0b48c"); heads[e.get("id") or e["who"]] = q
+    im.save(os.path.join(out, "f00000.jpg"), quality=95); Image.new("RGB", CR.SIZE, (255, 0, 255)).save(os.path.join(out, "z00000.png"))
+    with open(os.path.join(out, "notes.json"), "w", encoding="utf-8", newline="\n") as f: json.dump({"cover": {"heads": heads, "boxes": boxes, "hands": []}}, f)
+    return {"frames": 1, "missing": 0, "restarts": 0, "black": 0, "seconds": 0.04}
+
+
 def _run_draw(paper, out, a, b, procs=2, gl="", limit=5000, size=(), more=()):
     from whatifs import comicstage as CG
     try:
@@ -164,6 +184,7 @@ def _run_draw(paper, out, a, b, procs=2, gl="", limit=5000, size=(), more=()):
         tw, th = 64, max(16, round(64 * H / W))
     else:
         th, tw = 64, max(16, round(64 * W / H))
+    if p.get("cover"): return _cover(p["cover"], out)
     shots = [s for s in (p.get("shots") or []) if isinstance(s, dict)]
     overlaps = []
     for si, sh in enumerate(shots):

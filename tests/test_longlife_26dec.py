@@ -24,3 +24,32 @@ def test_the_practice_writer_answers_every_step_of_a_paper_and_the_check_and_an_
         assert LF.hint("POST", "https://api.anthropic.com/v1/messages/batches", body)["texts"] == ['{"b": 2}', '{"a": 1}']
         assert CK.read_look(json.loads(LL.look(CK.STILLS_Q)), "still", CK.STILLS) == [] and json.loads(LL.look(CR.PAINTED_LOOK_Q.replace("{words}", "GET OUT")))["words"] == "GET OUT" and LL.look("What is this?") is None
     finally: LL.NOW.clear(); LF.SAID.clear()
+
+
+def test_the_practice_writer_takes_another_kind_of_loss_than_the_last_film(tmp_path):
+    """On 27 Dec's two practice days the third paper and every one after it fell at the spine: the stand-in answered with one and the same loss, though it is told the last film's. The real writer is told the same."""
+    from tools import livesim_long as LL
+    from whatifs import comicwrite as CW
+    idea = {"title": "What If You Mended Every Basket For Years", "wish": "to be noticed", "engine": "grows", "palette": "warm", "opening": "line", "ending": "warm"}; LL.NOW["says"] = LL._answers()(idea); kinds, lost = [], []
+    ask = lambda role, prompt, system="", step="", **k: json.loads(LL.answer(f"comic_{step}", prompt, system))
+    try:
+        for n in range(4):
+            d = CW.read_spine(ask("w", CW._prompt("THE IDEA\ntitle: x" + (f"\nwhat our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else ""), ""), step="spine"), strict=True, last=(lost + [""])[0])
+            kinds.append(d["gives_up"]["kind"]); lost = [kinds[-1]] + lost[:1]
+            again = ask("w", CW._prompt("THE SPINE\n" + json.dumps(d), "WHAT THE STRANGERS NAMED\nnothing"), step="mend"); assert again["gives_up"]["kind"] == kinds[-1]      # a mend keeps the paper's own loss
+    finally: LL.NOW.clear()
+    assert all(a != b for a, b in zip(kinds, kinds[1:]))
+
+def test_the_practice_drawer_draws_a_cover_with_its_front(tmp_path):
+    """Every long film of the practice days wore a frame of the film: the stand-in drew no cover, so the cover's own road was never walked."""
+    from tools import livesim_long as LL
+    from whatifs import clickrules as CR
+    o = {"line": 0, "hero": "hero", "hero_face": "sly", "other": "grubb", "other_face": "angry", "thing": "clock", "words": "ONE SECOND"}
+    path, notes, faults = CR.draw_cover(o, CR.WALLS[0], str(tmp_path / "c"), LL._run_draw)
+    assert os.path.isfile(path) and notes["cap_px"] > 0 and len(notes["heads"]) == 2 and not faults
+
+def test_a_long_film_is_known_by_its_number_on_the_practice_channel():
+    """The first long film that went public was called 'public without a judge's yes', though the yes stood there for that very file: the practice channel did not know which film it was."""
+    from tools import livesim_world as LW
+    rows = [{"id": "SC1", "sha": "aa", "sec": "601.9"}, {"id": "SC2", "sha": "bb", "sec": ""}]
+    assert LW.film_by_sha(rows, "aa") == ("SC1", 601.9) and LW.film_by_sha(rows, "bb") == ("SC2", None) and LW.film_by_sha(rows, "cc") == ("", None) and LW.film_by_sha([{"id": "X", "sha": ""}], "") == ("", None)
