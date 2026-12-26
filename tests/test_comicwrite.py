@@ -260,7 +260,7 @@ def a_row(line=0, word=0, **kw):
 
 
 def test_the_closed_words_stand_word_for_word_as_in_the_interface():
-    assert CW.WORDS == THE_WORDS and CW.POSES == tuple("stand walk1 walk2 run sit point reach grab lift throw fall jump hug crouch sneak panic celebrate walk3 walk4 sneak2 run2 windup hit".split())
+    assert CW.WORDS == THE_WORDS and CW.POSES == tuple("stand walk1 walk2 run sit point reach grab lift throw fall jump hug crouch sneak panic celebrate walk3 walk4 sneak2 run2 windup hit hold dive".split())      # Job 81: hold, dive
     assert CW.FACES == tuple("calm happy laugh surprised sad angry scared sly blink".split()) and CW.MOUTHS == ("shut", "half", "open")
 
 
@@ -455,3 +455,39 @@ def test_code_gives_every_long_shot_with_a_person_a_beat_every_walk_a_to_and_hol
     assert (got[1]["place"], got[1]["crop"]) != (got[0]["place"], got[0]["crop"]) or got[1]["who"][0]["pose"] != got[0]["who"][0]["pose"]
     assert CW.rows_faults(got, lines) == []
     clock = CW.estimate(lines); sp = CS.spans(got, clock); assert CS.motion_faults(got, [(b - a) / 30 for a, b in sp]) == []
+
+
+# ------------------------------------------------------------------ Job 81 part 11: the writer uses holds, by, states, loop, focus, place_state
+SHOTS_JOB80_LEN = 2764      # the letters of the shot order before Job 81
+
+def test_job81_the_order_names_each_new_field_in_one_line_with_when_it_helps():
+    s = CW._shots_system(CW.cast(good())); ls = s.splitlines()
+    for key, when in (('"holds"', "held, stuck on, eaten, broken"), ('"by": "leap"', "dives"), ('"states"', "changes"), ('"loop"', "chewing"), ('"focus"', "looks at"), ('"place_state"', "shot to the next")):
+        got = [l for l in ls if l.startswith(key)]; assert len(got) == 1 and when in got[0], key
+    assert len(CW.SHOTS) <= SHOTS_JOB80_LEN + 900 and "hold" in CW.POSES and "dive" in CW.POSES
+
+def test_job81_the_paper_check_refuses_a_wrong_shape_of_the_new_fields():
+    lines = good(); ok = a_row(0, move="grab"); ok["who"][0].update(pose="hold", holds={"what": "note", "text": "NO LIES", "scale": 1.0, "until": None})
+    ok.update(focus=[0.6, 0.5], place_state="open"); ok["thing"] = dict(ok["thing"], loop={"states": ["a", "b"], "every": 0.2, "from": 0.0, "to": 1.0}); ok["props"] = [{"what": "cake", "at": [0.5, 0.8], "scale": 0.4, "states": [{"at": 0.5, "state": "bitten"}]}]
+    assert CW.rows_faults([ok], lines) == []
+    for change, why in ((lambda r: r["who"][0].update(holds={"what": ""}), "holds nothing"), (lambda r: r["who"][0].update(by="fly"), "leap"), (lambda r: r.update(focus=[2, 0]), "focus"),
+                        (lambda r: r["thing"].update(loop={"states": ["a"]}), "two states"), (lambda r: r["props"][0].update(states="bitten"), "states"), (lambda r: r.update(place_state=""), "place_state")):
+        r = copy.deepcopy(ok); change(r); assert any(why in f for f in CW.rows_faults([r], lines)), why
+
+class Holder(Writer):
+    """A stand-in writer whose shot rows hold the note, leap and change: the new fields pass through whole; with a wrong holds they are refused and mended once."""
+    def __init__(self, bad=False): super().__init__(); self.bad = bad
+    def __call__(self, role, prompt, **kw):
+        got = super().__call__(role, prompt, **kw)
+        if kw["step"] == "shots":
+            for k, r in enumerate(got["rows"]):
+                if k % 5 == 0: r["who"][0].update(pose="hold", holds={"what": "note", "text": "TEA FOR ONE", "scale": 1.0} if not self.bad else {"what": 7})
+        if kw["step"] == "reshoot":
+            asked = json.loads(prompt.split("REFUSED ROWS\n", 1)[1].split("\n\n")[0]); return {"rows": [dict(x["row"], i=x["i"], who=[dict(x["row"]["who"][0], holds={"what": "note"})]) for x in asked]}
+        return got
+
+def test_job81_a_stand_in_writer_holding_the_note_passes_and_a_wrong_shape_is_mended(tmp_path):
+    w = Holder(); got = CW.run(IDEA, "E81", ask=w, spent=lambda ep: 0.0, work=str(tmp_path / "a"))
+    assert "reshoot" not in steps(w) and sum(1 for r in got["rows"] if r["who"] and r["who"][0].get("holds")) >= 10 and CW.rows_faults(got["rows"], got["lines"]) == []
+    w = Holder(bad=True); got = CW.run(IDEA, "E82", ask=w, spent=lambda ep: 0.0, work=str(tmp_path / "b"))
+    assert steps(w).count("reshoot") == 1 and CW.rows_faults(got["rows"], got["lines"]) == []

@@ -507,7 +507,7 @@ WORDS = {"kind": ("pair","face","hand","crowd","walk","map","count","split","wor
          "camera": ("snap","whip","follow","pull","jolt","drift"),
          "motion": ("still","comes","goes","flies","drops","leans","nods","hops","shakes","becomes","blows","bursts","drains","covers")}
 POSES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch", "sneak", "panic", "celebrate",
-         "walk3", "walk4", "sneak2", "run2", "windup", "hit")      # Job 80: comicfig.POSES
+         "walk3", "walk4", "sneak2", "run2", "windup", "hit", "hold", "dive")      # Job 80, Job 81: comicfig.POSES
 FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
 MOUTHS = ("shut", "half", "open")
 ROW_KEYS = ("line", "kind", "place", "crop", "light", "who", "move", "camera", "thing", "words", "sound")      # "word" may be absent: 0
@@ -624,7 +624,14 @@ a shot of 2.9 seconds on average and never over 4.5 seconds. A row starts on a w
   "wants": "3 to 14 words: what somebody in the picture wants or fears RIGHT NOW (want, must, needs, hopes, fears, afraid, tries, dreads, longs, desperate, before, unless, so that); empty only for count, map, word, sign or a row with nobody in it",
   "beats": [{"at": 0.0 to 1.0 of the shot, "who": 0 or 1, "pose": "a pose or null", "face": "a face or null", "look": "left|right|you|null"}],
   "props": [{"what": "one plain word", "at": [x, y], "scale": 0.4, "keep": true for the object that carries the idea}],
-  and in "thing" a "path" when it has a life of its own: [{"at": 0.0 to 1.0, "xy": [x, y], "state": "its drawing", "motion": "hop|leap|run|hang|stop"}], 2 to 4 keys}]}
+  and in "thing" a "path" when it has a life of its own: [{"at": 0.0 to 1.0, "xy": [x, y], "state": "its drawing", "motion": "hop|leap|run|hang|stop", "flip": true to face left}], 2 to 10 keys}]}
+OPTIONAL, each where it helps:
+"holds" in a person: {"what": "one plain word", "text": "up to 3 short lines or empty", "scale": 1.0, "until": 0.0 to 1.0 or null}, with a pose that has hands (hold, grab, throw, point, hit): the object that carries the idea held, stuck on, eaten, broken, not only spoken of.
+"by": "leap" in a person beside its "to": he jumps or dives across, a freeze on a beat stops him in the air.
+"states" in a prop: up to 3 [{"at": 0.0 to 1.0, "state": "its next drawing"}]: the thing changes (whole, bitten, broken).
+"loop" in "thing": {"states": ["drawing", "drawing"], "every": 0.2, "from": 0.0, "to": 1.0}: chewing, breathing, a tail.
+"focus": [x, y] of the place in a face shot: what he looks at stays in view beside his head.
+"place_state": "a state of the place" (a door shut, open): it changes only from one shot to the next.
 MOTION: every shot with a person that lasts over 2 seconds has 1 to 4 "beats" (from that moment the person holds that pose and face); every walk, run and sneak gives the person a "to": [x, y] where the feet arrive.
 Never two shots beside each other with the same place, crop and pose. At most 3 freezes a film, each standing still at most 1.5 seconds (its beat late in the shot).
 The object that carries the idea (a note with the rule on it, a number, a list, the thing wished for) is a prop with "keep": true where it is first seen and in every shot where the idea strikes.
