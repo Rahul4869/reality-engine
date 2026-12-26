@@ -64,7 +64,7 @@ def collect_youtube(now=None):
             if not DR.yt_allowed("search"): break
             DR.yt_spend("search", None, "search")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
             r = _http(base + "search", {"part": "snippet", "q": q, "type": "video", "order": "viewCount", "publishedAfter": after,
-                                        "maxResults": 8, "relevanceLanguage": "en", "regionCode": "US"}, H)
+                                        "maxResults": 8, "relevanceLanguage": "en", "regionCode": "US", "videoDuration": "medium"}, H)      # 26 Dec 2026: long films (4 to 20 minutes)
             ids = ",".join(i["id"]["videoId"] for i in r.get("items", []) if i.get("id", {}).get("videoId"))
             if not ids: continue
             v = _http(base + "videos", {"part": "snippet,statistics", "id": ids}, H)
@@ -72,7 +72,8 @@ def collect_youtube(now=None):
                 sigs.append({"kind": "youtube_search", "query": q, "title": _clean(x["snippet"]["title"]), "url": "https://www.youtube.com/watch?v=" + x["id"],
                              "observed_at": iso(now), "published": x["snippet"].get("publishedAt", "")[:10],
                              "metrics": {"views": int(x.get("statistics", {}).get("viewCount", 0) or 0), "window_days": 10}})
-        ch = _http(base + "videos", {"part": "snippet,statistics", "chart": "mostPopular", "regionCode": "US", "videoCategoryId": "28", "maxResults": 12}, H)
+        from whatifs import storyshort as STY      # as the weekly scout: while the films are stories the science chart teaches nothing and is not read
+        ch = {} if STY.on() else _http(base + "videos", {"part": "snippet,statistics", "chart": "mostPopular", "regionCode": "US", "videoCategoryId": "28", "maxResults": 12}, H)
         for n, x in enumerate(ch.get("items", []), 1):
             sigs.append({"kind": "youtube_chart", "query": "US Science & Technology chart", "title": _clean(x["snippet"]["title"]),
                          "url": "https://www.youtube.com/watch?v=" + x["id"], "observed_at": iso(now), "published": x["snippet"].get("publishedAt", "")[:10],

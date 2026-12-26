@@ -187,8 +187,9 @@ def run(now=None):
         try: vids = _read(cid, now)
         except Exception as e: log(f"small watch: {key} was not read ({scrub(e)[:100]})", "WARN"); missing.append(key); continue
         read += 1
-        if ring != "reference": longs += long_hits(vids, now)      # JOB 75: in memory only, for the comic ideas' wishes (a reference is technique only)
-        for h in hits(vids, now):
+        far = long_hits(vids, now)      # JOB 75; since 26 Dec 2026 filed beside the Shorts' hits, so the lab watches one whole (outlier_lab)
+        if ring != "reference": longs += far      # for the comic ideas' wishes (a reference is technique only)
+        for h in hits(vids, now) + far:
             if h["video_id"] in have: continue
             have.add(h["video_id"])
             rows.append({"id": "SW" + hashlib.sha1(h["video_id"].encode()).hexdigest()[:10], "ts": iso(now), "ring": ring, "channel": key, "channel_id": cid,
@@ -198,7 +199,7 @@ def run(now=None):
         safe_append(TAB, rows)
         dem = {str(r.get("video_id")) for r in safe_rows("Demand_Signals")}
         add = [{"ts": iso(now), "video_id": r["video_id"], "title": r["title"], "channel": r["channel"], "views": r["views"], "channel_median": "",
-                "multiple": "", "published": r["published"], "used": ""} for r in rows if r["video_id"] not in dem and r["ring"] != "reference"]      # a reference is technique only
+                "multiple": "", "published": r["published"], "used": ""} for r in rows if r["video_id"] not in dem and r["ring"] != "reference" and r["length_s"] <= SHORT_MAX_S]      # a reference is technique only; the idea bench is the Shorts'
         if add: safe_append("Demand_Signals", add)      # the idea bench's proof of demand (premise._demand_text), as craft.file_demand files the long films
     status("small_watch", not missing, ("not read: " + ", ".join(missing[:12])) if missing else f"{read} small channel(s) read")
     log(f"small watch: {read} of {len(ents)} channel(s) read, {len(rows)} new hit(s) of {HIT_VIEWS:,} views or more filed" + (f"; not read: {', '.join(missing[:8])}" if missing else ""))
@@ -328,13 +329,14 @@ def purge(st=None, now=None):
     return n
 
 
-def recent(days=7, now=None, refs=False):
+def recent(days=7, now=None, refs=False, longs=False):
     """The hits filed in the last `days` days (by the Short's own age), most viewed first; purged rows never, nor a row of before 23 Dec 2026 under
-    HIT_VIEWS; the references' (technique only) only with `refs` (the weekly scout)."""
+    HIT_VIEWS; the references' (technique only) only with `refs` (the weekly scout), the long films only with `longs` (the scout and the lab)."""
     now = now or now_utc(); out = []
     for r in safe_rows(TAB):
         t = parse_iso(str(r.get("published") or ""))
         if r.get("purged") or not r.get("video_id") or not t or (now - t).total_seconds() > days * 86400 or (r.get("ring") == "reference" and not refs) or _num(r.get("views")) < HIT_VIEWS: continue
+        if not longs and _num(r.get("length_s")) > SHORT_MAX_S: continue
         out.append(r)
     return sorted(out, key=lambda r: -_num(r.get("views")))
 
@@ -356,4 +358,4 @@ def rising(now=None, n=2):
 def scout_items(now=None, n=15):
     """UPDATE 1 U2 (c): what the weekly scout's model sees of the small channels - this week's hits, as the scout's other items."""
     return [{"small_channel_hit": True, "ring": r.get("ring"), "channel": r.get("channel"), "title": _clean(r.get("title")), "views": r.get("views"),
-             "len_s": r.get("length_s"), "age_days": r.get("age_d")} for r in recent(7, now, refs=True)[:n]]
+             "len_s": r.get("length_s"), "age_days": r.get("age_d")} for r in recent(7, now, refs=True, longs=True)[:n]]
