@@ -737,6 +737,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/livesim.py | LIVESIM: the pipeline's real jobs live day by day (26 Dec 2026 to 5 Mar 2027) against a simulated outside world, and every break is written down. No network, no key, Rs 0. |
 | tools/livesim_checks.py | What must hold every day of a life of tools/livesim.py, read from the outside: the videos, the messages, the runs and the Sheet as they stand, never the pipeline's own word that all is well. |
 | tools/livesim_film.py | Inside a job of tools/livesim.py: the words an offline model answers, handed to the wire with the call, and the ready film that stands for the heavy ffmpeg work. |
+| tools/livesim_long.py | The practice life's long stage films: an instant writer, a local drawer and one upright scene. |
 | tools/livesim_ready.py | The ready film of tools/livesim.py: where the pipeline cuts, zooms and measures a film with ffmpeg, a small finished file stands in its place, with the cuts of the Short's own plan as its record. |
 | tools/livesim_sheet.py | The observer's sheet of one life of tools/livesim.py: the 24 questions an observer asks, answered from what the life left in its folder, never from the pipeline's own word that all is well. |
 | tools/livesim_words.py | The words tools/livesim.py's offline models say where whatifs/fakes.py repeats itself: a writer that hears its brief, and what-ifs that do not run dry by the fake's own poverty. |

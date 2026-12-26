@@ -425,11 +425,11 @@ WATCH_ROLE, WATCH_TOK = "gem_pro", 2000      # the whole film is watched by the 
 STANDIN = {"broken": [], "why": "offline stand-in"}      # the answer of the default roads offline (WI_FAKE): nothing is asked of anybody
 
 def page(path, seconds, out):
-    """One page of STILLS stills spread over the film (the middle of each STILLS-th part), each numbered from 1: a JPEG at out."""
+    """One page of STILLS stills spread over the film (the middle of each STILLS-th part), each numbered from 1: a JPEG at out. The last picture is held for one part more: without it 5 of 14 lengths gave 23 stills, and such a film was never judged."""
     import cv2
     w, h = SIDE; cols, rows = GRID
     with tempfile.TemporaryDirectory(prefix="comic_page_") as d:
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{seconds / STILLS / 2:.3f}", "-i", str(path), "-vf", f"fps={STILLS}/{seconds:.3f},scale={w}:{h}", "-frames:v", str(STILLS), os.path.join(d, "s%02d.png")], check=True, timeout=600)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{seconds / STILLS / 2:.3f}", "-i", str(path), "-vf", f"tpad=stop_mode=clone:stop_duration={seconds / STILLS:.3f},fps={STILLS}/{seconds:.3f},scale={w}:{h}", "-frames:v", str(STILLS), os.path.join(d, "s%02d.png")], check=True, timeout=600)
         got = [cv2.imread(os.path.join(d, n)) for n in sorted(os.listdir(d))]
     if len(got) < STILLS or any(g is None for g in got): raise RuntimeError(f"{len(got)} stills of {STILLS} could be read")
     sheet = np.zeros((rows * h, cols * w, 3), np.uint8)

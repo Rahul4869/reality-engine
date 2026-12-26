@@ -274,12 +274,12 @@ def test_10_the_three_shot_parts_go_in_one_order(seller, tmp_path):
 
 # ------------------------------------------------------------------ 11 to 16: section 7
 def test_11_a_prompt_that_changed_is_not_ordered_again_the_first_order_is_read(seller, tmp_path, monkeypatch):
-    views = ["100 views"]; monkeypatch.setattr(CW, "learned", lambda: "WHAT OUR FILMS HAVE TAUGHT\n" + views[0])
+    views = ["100 views"]; monkeypatch.setattr(CW, "learned", lambda *a: "WHAT OUR FILMS HAVE TAUGHT\n" + views[0])
     visit(tmp_path, seller); views[0] = "900 views"; visit(tmp_path, seller); seller.answer(); visit(tmp_path, seller)
     assert seller.ordered().count("spine") == 1 and not seller.twice() and "100 views" in seller.orders["msgbatch_1"]["requests"][0]["params"]["messages"][-1]["content"]
 
 def test_11b_the_way_back_at_full_price_sends_the_kept_words(seller, tmp_path, monkeypatch):
-    views = ["100 views"]; monkeypatch.setattr(CW, "learned", lambda: "WHAT OUR FILMS HAVE TAUGHT\n" + views[0])
+    views = ["100 views"]; monkeypatch.setattr(CW, "learned", lambda *a: "WHAT OUR FILMS HAVE TAUGHT\n" + views[0])
     visit(tmp_path, seller); views[0] = "900 views"; seller.lapse(); visit(tmp_path, seller)
     assert [d[0] for d in seller.direct] == ["spine"] and "100 views" in seller.direct[0][2]
 
