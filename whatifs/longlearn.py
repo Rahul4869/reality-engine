@@ -39,7 +39,7 @@ def hit(fid, yt, views, now=None):
     """ONE waiting idea for a long film that took off, first among those that wait, once a film; he is told in one line as for any hit. No money. Returns the idea's id, or None."""
     from whatifs import lifetime as LIFE, setplan as SPL, storyshort as ST
     now = now or now_utc(); row = films().get(str(fid)) or {}
-    if not row or row.get("format") in ("joined", "alone") or LIFE.judged(views, row.get("ts"), "long") == "old": return None      # a joined film is our Shorts again: no kind of its own
+    if not row or row.get("format") in ("joined", "alone", "hour") or LIFE.judged(views, row.get("ts"), "long") == "old": return None      # a joined film is our Shorts again: no kind of its own
     ideas = ST.rows(IDEA); iid = "CIH" + hashlib.sha1(str(fid).encode()).hexdigest()[:10]
     if any(r.get("id") == iid for r in ideas): return None
     paper = next((r for r in ST.rows("comicfilm") if r.get("id") == str(fid)), {}); plan = _load(paper).get("plan") or {}
@@ -142,6 +142,11 @@ def lessons():
             if "s" in c: out.append((f"film:{key}", f"OUR LONG FILM '{' '.join(str(mine[key].get('title') or '').split())[:80]}' lost most of its viewers at {mmss(c['s'])}" + (f", on the line '{c['line']}'" if c.get("line") else "")
                                      + ". A line of this story that would lose them for the same reason is mended."))
     except Exception as e: log(f"long films: the lessons for the waiting papers were not read: {scrub(e)[:100]}", "WARN")
+    try:
+        from whatifs import lessons as LS
+        held = LS.holding_for_waiting()
+        if held: return (held + out)[:LS.MAX_WAITING_LESSONS]
+    except Exception as e: log(f"long films: lesson book holding lessons were not read: {scrub(e)[:100]}", "WARN")
     return out
 
 

@@ -3,7 +3,7 @@ from whatifs import core
 
 
 def test_the_last_column_names_the_workflow_and_the_command(monkeypatch):
-    assert core.TABS["Cost_Log"][-1] == "job"                                      # appended: his Sheet's old rows stay empty there
+    assert core.TABS["Cost_Log"][-2:] == ["job", "usd"]                            # appended: his Sheet's old rows stay empty there; Job 67 part 7 put the row's own dollars after it, at the very end
     monkeypatch.setenv("GITHUB_WORKFLOW", "Pipeline"); monkeypatch.setitem(core.JOB, "name", "tick"); core.cost("tts", "fal", 1, 0.01, episode="SHJ1", role="x"); core.flush_costs()
     monkeypatch.delenv("GITHUB_WORKFLOW"); monkeypatch.setitem(core.JOB, "name", "produce"); core.cost("tts", "fal", 1, 0.01, episode="SHJ2"); core.flush_costs()
     got = {r["episode_id"]: r["job"] for r in core.store().rows("Cost_Log")}; assert got["SHJ1"] == "Pipeline: tick" and got["SHJ2"] == "by hand: produce"

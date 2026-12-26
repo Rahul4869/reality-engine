@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { inkMat, tone, U } from './ink.js';
 import { vcMat, dark } from './stock.js';
+import { passersHidden, personBox, pointBox } from './shot.js';
 const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = h => new THREE.Color(h);
 export const clamp = (x, a = 0, b = 1) => Math.min(Math.max(x, a), b), ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
 
@@ -279,6 +280,7 @@ export function lookTo(P, p, target, k) { if (!target || k <= 0) return P; const
 
 // one person in a crowd: what they do at t
 export function poseAt(p, t) {
+  if (p.hidden) return { hidden: 1, x: p.x || 0, z: p.z || 0, yaw: p.yaw || 0, hip: 0 };      // sieved out of this shot (stageExtras): his bones collapse to nothing in the one mesh, the cheapest way to leave him out
   const o = p.o, D = p.R.D, k = D.k; if (p.freeze) { const [a, b] = p.freeze; if (t > a && t < b) t = a; else if (t >= b) t -= b - a; }
   const T = t - (p.delay || 0), r = rng(p.seed * 5 + 3);
   let P;
@@ -438,12 +440,47 @@ export async function stageExtras(P, K, sc) {
     const side = who ? 0.55 : 0, f = base.yaw || 0, it = { kind: a.animal || a.kind || 'dog', breed: a.breed, deed: a.action || a.deed || 'stand', x: base.x + Math.cos(f) * side, z: base.z - Math.sin(f) * side + (who ? 0.15 : 0), yaw: a.yaw ?? f, y: FLOORY[name] || 0, barks: a.barks, t0: a.t0, wag: a.wag };
     if (a.from) it.from = xz(s, a.from); if (a.to) it.to = xz(s, a.to); if (a.target) it.target = point(s, a.target); if (a.leash && who) { const hz = K.spots[who.spot], fall = new THREE.Vector3(hz.x + Math.cos(f) * 0.2, 0.86, hz.z - Math.sin(f) * 0.2 + 0.12); it.leash = () => live.F?.[a.leash]?.J?.armR?.wr?.clone() || fall; } return it; }), { seed: 3, y: FLOORY[name] || 0 });
   const get = (key, mk) => { if (!(key in made)) { made[key] = mk(); for (const x of [].concat(made[key])) sc.add(x.root); } return made[key]; };
-  return { made, frame(s, i, t, c, F) { const want = new Set();
+  // PASSERS-BY: once a shot, at its start, middle and end, who of this crowd is left out of it (shot.js passersHidden); hidden people collapse in the one mesh (poseAt), so nobody pops in or out inside a shot
+  const hideMemo = new Map(), thingPoint = (s, w) => { if (!w || w === 'all') return null; const r = (s.things || []).find(x => x.what === w);
+    if (r) { if (K.put?.[r.at]) return K.put[r.at]; if (K.walls?.[r.at]) { const m = K.walls[r.at]; return [m.x, m.y, m.z]; } const z = K.spots[r.at]; if (z) return [z.x + 0.5, 0, z.z - 0.15]; }
+    if (K.put?.[w]) return K.put[w]; if (K.things?.[w]?.at) return K.things[w].at; if (K.walls?.[w]) { const m = K.walls[w]; return [m.x, m.y, m.z]; }
+    const sp = Object.values(K.spots || {}).find(z => z.what === w); if (sp) return [sp.x, 1.2, sp.z];
+    const p = (s.who || []).find(q => q.person === w); if (p && K.spots[p.spot]) { const z = K.spots[p.spot]; return [z.x, 1.4, z.z]; } return null; };
+  const sieve = (cr, s, i, asked, c, cams, asp) => {
+    const key = i + ':' + (asked ? 1 : 0); let per = hideMemo.get(cr); if (!per) { per = new Map(); hideMemo.set(cr, per); }
+    if (!per.has(key)) {
+      for (const p of cr.people) p.hidden = false;
+      const FPS = P.fps || 25, saidNames = new Set((P.said || []).filter(w => w.t1 > s.from / FPS && w.t0 < s.to / FPS).map(w => w.who));
+      const partAt = f => (s.who || []).filter(p => K.spots[p.spot]).map(p => { const a = K.spots[p.spot], b = p.to_spot && p.to_spot !== p.spot ? K.spots[p.to_spot] : null, up = s.up?.[p.person];
+        const ax = up?.x ?? a.x, az = up?.z ?? a.z; return { x: ax + ((b ? b.x : ax) - ax) * f, z: az + ((b ? b.z : az) - az) * f, k: live.F?.[p.person]?.k || 1, y: 0, person: p.person }; });
+      const instants = [0, 0.5, 1].map(f => {
+        const cam = cams ? cams(f) : c, tt = s.from / FPS + f * (s.to - s.from) / FPS, part = partAt(f), boxes = [];
+        const onPt = s.camera?.on && s.camera.on !== 'all' && !(s.who || []).some(p => p.person === s.camera.on) ? thingPoint(s, s.camera.on) : null;
+        const box = pt => { const b = pointBox(cam, pt, asp, 0.14); if (b) boxes.push(Object.assign(b, { dist: Math.hypot(...pt.map((v, k) => v - cam.p[k])) })); };
+        if (onPt) box(onPt);
+        for (const p of s.who || []) if (p.target && !(s.who || []).some(q => q.person === p.target)) { const pt = thingPoint(s, p.target); if (pt) box(pt); }
+        const dOf = m => Math.hypot(m.x - cam.p[0], 1.2 * (m.k || 1) - cam.p[1], m.z - cam.p[2]);
+        let onDist = null; const on = s.camera?.on;
+        if (on === 'all') onDist = part.length ? Math.max(...part.map(dOf)) : null;
+        else if (part.some(m => m.person === on)) onDist = dOf(part.find(m => m.person === on));
+        else if (onPt) onDist = Math.hypot(onPt[0] - cam.p[0], onPt[1] - cam.p[1], onPt[2] - cam.p[2]);
+        return { cam, asp, size: s.camera?.size, crowd: cr.people.map(p => { const Q = poseAt(p, tt); return { x: Q.x, z: Q.z, k: p.R.D.k, y: p.y || 0 }; }), part, boxes,
+                 faces: asked ? part.filter(m => saidNames.has(m.person)).map(m => personBox(cam, m, asp, 'head')).filter(Boolean) : [], onDist };
+      });
+      const hid = passersHidden(instants, asked);
+      per.set(key, new Set(cr.people.filter((p, j) => hid[j])));
+    }
+    const set = per.get(key); for (const p of cr.people) p.hidden = set.has(p);
+  };
+  return { made, frame(s, i, t, c, F, cams = null, asp = 16 / 9, bare = false) { const want = new Set(), life = P.crowd && !s.crowd && !bare;      // bare: a moment typed by hand is a whole picture: nobody walks through it whom it did not place
     if (P.animals) want.add(get('scene-animals', () => animalsOf(P.animals, shots[0])));
     if (s.animals) want.add(get('animals-' + i, () => animalsOf(s.animals, s)));
     const pets = [made['scene-animals'], made['animals-' + i]].filter(Boolean).flatMap(A => A.items.flatMap(a => a.path ? a.path.flatMap(([x0, z0], j, L) => j ? Array.from({ length: 6 }, (_, u) => [L[j - 1][0] + (x0 - L[j - 1][0]) * u / 5, L[j - 1][1] + (z0 - L[j - 1][1]) * u / 5]) : []) : [[a.o.x ?? 0, a.o.z ?? 0], [(a.o.x ?? 0) + Math.sin(a.o.yaw || 0) * 0.9, (a.o.z ?? 0) + Math.cos(a.o.yaw || 0) * 0.9]]));      // where the animals are and go: no person stands there
-    if (P.crowd && !s.crowd) want.add(get('scene-crowd', () => crowdsOf(P.crowd, shots[0], K.views.front, undefined, pets)));
+    if (life) want.add(get('scene-crowd', () => crowdsOf(P.crowd, shots[0], K.views.front, undefined, pets)));
     if (s.crowd?.length) want.add(get('crowd-' + i, () => crowdsOf(s.crowd, s, c, undefined, pets)));
     for (const v of Object.values(made)) for (const x of [].concat(v)) x.root.visible = want.has(v);
-    live.F = F; for (const v of want) for (const x of [].concat(v)) x.at(t); } };
+    live.F = F;
+    if (life) for (const cr of [].concat(made['scene-crowd'])) sieve(cr, s, i, false, c, cams, asp);
+    if (s.crowd?.length) for (const cr of [].concat(made['crowd-' + i])) sieve(cr, s, i, true, c, cams, asp);
+    for (const v of want) for (const x of [].concat(v)) x.at(t); } };
 }
