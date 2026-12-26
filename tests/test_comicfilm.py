@@ -124,7 +124,7 @@ def test_the_check_mends_what_it_names_alone_two_rounds_at_most(road):
     from whatifs import comicfilm as CF, publicdoor as DOOR
     road.verdicts += [("fail", {"why": "scene 1 is dull", "mend": [{"scene": 5}]}), ("fail", {"why": "the roof", "mend": [{"place": "roof"}]})]
     r = CF.run(NOW); assert r["ok"] and DOOR.verdict(r["id"])[0] == "pass" and road.drawn.count(1) == 2 and road.bought.count("place_roof.png") == 2 and road.drawn.count(0) == 1
-    road.verdicts += [("fail", {"why": "x", "mend": [{"scene": 0}]})] * 3; r = CF.run(NOW); assert not r["ok"] and "said no" in r["why"] and [c[0] for c in road.calls].count("check") == 3 + 3
+    road.verdicts += [("fail", {"why": "x", "mend": [{"scene": 0}]})] * 5; r = CF.run(NOW); assert not r["ok"] and "said no" in r["why"] and [c[0] for c in road.calls].count("check") == 3 + 5      # two mend rounds, then twice drawn again
 
 
 # ------------------------------------------------------------------ part 3: the money
@@ -335,7 +335,7 @@ def test_with_every_price_at_its_highest_the_stop_holds_at_rs_450(road, monkeypa
 
 def test_only_the_doors_judge_writes_a_pass_and_its_no_is_told_once(road, monkeypatch):
     from whatifs import comicfilm as CF, notify as NT, publicdoor as DOOR
-    cards = []; monkeypatch.setattr(NT, "send", lambda kind, text, *a, **k: cards.append(text)); road.door.append(("fail", {"why": "too dark"}))
+    cards = []; monkeypatch.setattr(NT, "send", lambda kind, text, *a, **k: cards.append(text)); road.door += [("fail", {"why": "too dark", "mend": [{"scene": 0}]})] * 3
     r = CF.run(NOW); assert not r["ok"] and DOOR.verdict(r["id"])[0] == "fail" and CF.current() is None and len(cards) == 1 and road.up == []      # the door's own card, no second one
 
 
