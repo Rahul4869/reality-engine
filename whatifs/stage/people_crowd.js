@@ -125,6 +125,25 @@ export const B = { pelvis: 0, chest: 1, head: 2, eyes: 3, mouth: 4, uaL: 5, faL:
 // dims of a person 1.72 m tall (k = 1): legs, arms, where the joints sit
 export const dimsOf = L => { const k = L.k, w = L.w; return { k, w, ank: 0.075 * k, shin: 0.40 * k, thigh: 0.41 * k, hipW: 0.085 * k * Math.sqrt(w), waist: 0.10 * k, shY: 0.385 * k, neck: 0.43 * k, shW: 0.165 * k * (0.85 + 0.15 * w), up: 0.285 * k, fore: 0.25 * k, eye: 0.175 * k }; };
 const HEAD = { rx: 0.094, ry: 0.127, rz: 0.106 };
+// ---- hair seen from behind must read as hair, never as a cap: each kind cuts its shell along a hairline (in units of PI from the crown: fr at the brow,
+// ear over the ear, nape at the back), its lower edge broken into locks (jag, alternate columns) and its outline uneven (lock, n bumps round the head)
+export const EAR = { mid: -0.006, top: 0.024, low: -0.036 };      // the ear, metres from the eye line (k = 1)
+export const HAIRS = { crop: { fr: 0.3, ear: 0.41, nape: 0.7, grow: 1.05, jag: 0.025, lock: 0.02, n: 9 }, long: { fr: 0.33, ear: 0.42, nape: 0.84, grow: 1.09, jag: 0.05, lock: 0.035, n: 7 },
+  bob: { fr: 0.31, ear: 0.43, nape: 0.77, grow: 1.1, jag: 0.06, lock: 0.04, n: 8 }, tail: { fr: 0.27, ear: 0.4, nape: 0.72, grow: 1.05, jag: 0.02, lock: 0.015, n: 10 }, bun: { fr: 0.27, ear: 0.4, nape: 0.73, grow: 1.05, jag: 0.03, lock: 0.02, n: 6 } };
+export function hairRule(H = HAIRS, hb = HEAD) { // the reasons a hair table would read as a cap from behind (empty = good); checked when this file loads
+  const bad = [], y = (t, g) => Math.cos(t * PI) * hb.ry * g; for (const [n, h] of Object.entries(H)) {
+    if (y(h.nape, h.grow) > EAR.low - 0.01) bad.push(`${n}: the hairline at the neck is not lower than the ears`); if (y(h.ear, h.grow) < EAR.top + 0.005) bad.push(`${n}: the hair covers the ears`);
+    if (h.jag < 0.015 && h.lock < 0.015) bad.push(`${n}: a smooth edge and outline, a cap`); }
+  if (new Set(Object.values(H).map(h => [h.nape, h.jag, h.n].join())).size + 2 < 5) bad.push('fewer than five different backs of heads'); return bad; }   // + afro and bald
+{ const bad = hairRule(); if (bad.length) throw new Error('hair from behind: ' + bad.join('; ')); }
+export function hairShell(h, k) { const g = new THREE.SphereGeometry(1, 10, 6), P = g.getAttribute('position'), cols = 10;
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), yy = P.getY(i), z = P.getZ(i), rho = Math.hypot(x, z); if (rho < 1e-4) { P.setXYZ(i, 0, HEAD.ry * k * h.grow, 0); continue; }
+    const a = Math.atan2(z, x), back = -z / rho, col = ((Math.round((a + PI) / (2 * PI) * cols) % cols) + cols) % cols, earM = Math.max(0, 1 - Math.abs(back) / 0.45);
+    let tm = h.fr + (h.nape - h.fr) * ((back + 1) / 2) ** 1.3; tm = tm * (1 - earM) + Math.min(tm, h.ear) * earM; tm += h.jag * (col % 2 ? 1 : -1) * Math.max(back, 0);
+    const th = Math.min(Math.acos(Math.max(-1, Math.min(1, yy))), tm * PI), r = 1 + h.lock * Math.cos(a * h.n) * (th > 0.3 * PI ? 1 : 0.4);
+    P.setXYZ(i, Math.sin(th) * x / rho * r * HEAD.rx * k * h.grow, Math.cos(th) * HEAD.ry * k * h.grow, Math.sin(th) * z / rho * r * HEAD.rz * k * h.grow); }
+  g.computeVertexNormals(); return g; }
+const bumpy = g => { const P = g.getAttribute('position'); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), f = 1 + 0.07 * Math.cos(5 * Math.atan2(z, x)) * Math.sin(3 * Math.acos(Math.max(-1, Math.min(1, y / 0.1)))); P.setXYZ(i, x * f, y, z * f); } g.computeVertexNormals(); return g; };   // the afro's outline in curls
 export function buildPerson(L) {
   const R = new Rig(20), D = dimsOf(L), k = L.k, w = L.w, skin = L.skin, skSh = tone(skin, 'main'), [col, colSh] = L.col, [lg, lgSh] = L.legs, [hc, hcSh] = L.hair, [sc, scSh] = L.shoe, hb = HEAD;
   const long = L.top === 'coat' || L.top === 'dress', sleeve = L.top === 'tee' ? skin : col, sleeveSh = L.top === 'tee' ? skSh : colSh;
@@ -148,12 +167,14 @@ export function buildPerson(L) {
   if (L.beard) R.add(ell(hb.rx * 1.04 * k, hb.ry * 1.02 * k, hb.rz * 1.05 * k, 8, 3, PI * 0.68, PI * 0.32, 0, PI), B.head, hc, hcSh, { m: M4(hc0.x, hc0.y, hc0.z) });
   const cap = (t, tilt, grow = 1.08, wide = 1) => ell(hb.rx * k * (grow + 0.04) * wide, hb.ry * k * (grow + 0.05), hb.rz * k * (grow + 0.04), 9, 4, 0, t).applyMatrix4(M4(hc0.x, hc0.y, hc0.z, -tilt));
   const hk = L.hairKind, HC = [hc, hcSh];
-  if (hk === 'crop') R.add(cap(PI * 0.5, 0.42, 1.07), B.head, ...HC);
-  if (hk === 'long' || hk === 'bob' || hk === 'tail' || hk === 'bun') R.add(cap(PI * (hk === 'bob' ? 0.6 : 0.52), hk === 'bob' ? 0.62 : 0.5, 1.09, hk === 'bob' ? 1.06 : 1), B.head, ...HC);
-  if (hk === 'long') R.add(ell(0.088 * k, 0.15 * k, 0.04 * k, 7, 4), B.head, ...HC, { m: M4(0, hc0.y - 0.08 * k, hc0.z - 0.06 * k, 0.1) });
+  // ears: free of the hair for everyone but the afro and the cap; the hair: a shell cut along a hairline (high at the brow, above the ears, low at the nape)
+  if (hk !== 'afro') for (const s of [-1, 1]) R.add(ell(0.013 * k, 0.03 * k, 0.021 * k, 4, 3), B.head, skin, skSh, { m: M4(s * hb.rx * k * 0.97, hc0.y + EAR.mid * k, hc0.z - 0.012 * k, 0, s * 0.35, 0), hull: false });
+  if (HAIRS[hk]) { R.add(hairShell(HAIRS[hk], k).applyMatrix4(M4(hc0.x, hc0.y, hc0.z)), B.head, ...HC);
+    if (hk === 'long' || hk === 'bob') R.add(disc(0.006 * k, 0.07 * k, 4), B.head, hcSh, hcSh, { m: M4(0.022 * k, hc0.y + hb.ry * k * HAIRS[hk].grow + 0.001, hc0.z - 0.02 * k, -PI / 2, 0, 0), hull: false }); }   // a parting on top
+  if (hk === 'long') for (const s of [-1, 1]) R.add(ell(0.05 * k, 0.13 * k + s * 0.012 * k, 0.034 * k, 4, 3), B.head, ...HC, { m: M4(s * 0.04 * k, hc0.y - 0.085 * k - s * 0.006 * k, hc0.z - 0.075 * k, 0.12, 0, s * 0.12) });   // two locks down the back, not one sheet
   if (hk === 'bun') R.add(ell(0.04 * k, 0.038 * k, 0.038 * k, 6, 4), B.head, ...HC, { m: M4(0, hc0.y + 0.09 * k, hc0.z - 0.07 * k) });
-  if (hk === 'tail') R.add(rod(0.026 * k, 0.012 * k, 0.15 * k, 5), B.head, ...HC, { m: M4(0, hc0.y + 0.03 * k, hc0.z - 0.1 * k, 0.5) });
-  if (hk === 'afro') R.add(ell(0.108 * k, 0.1 * k, 0.1 * k, 9, 6), B.head, ...HC, { m: M4(0, hc0.y + 0.045 * k, hc0.z - 0.03 * k) });
+  if (hk === 'tail') { R.add(rod(0.026 * k, 0.012 * k, 0.15 * k, 5), B.head, ...HC, { m: M4(0, hc0.y + 0.03 * k, hc0.z - 0.1 * k, 0.5) }); R.add(ell(0.02 * k, 0.012 * k, 0.02 * k, 4, 2), B.head, L.col[1], dark(L.col[1], 0.8), { m: M4(0, hc0.y + 0.03 * k, hc0.z - 0.105 * k, 0.5), hull: false }); }   // the band that holds it
+  if (hk === 'afro') R.add(bumpy(ell(0.108 * k, 0.1 * k, 0.1 * k, 9, 6)), B.head, ...HC, { m: M4(0, hc0.y + 0.045 * k, hc0.z - 0.03 * k) });
   if (hk === 'bald') R.add(ell(hb.rx * k * 1.05, hb.ry * k * 1.03, hb.rz * k * 1.05, 7, 3, PI * 0.42, PI * 0.3, PI * 1.12, PI * 0.76), B.head, ...HC, { m: M4(hc0.x, hc0.y, hc0.z, -0.25) });
   if (hk === 'cap') { R.add(cap(PI * 0.42, 0.25, 1.1), B.head, L.col[1], dark(L.col[1], 0.8)); R.add(new THREE.BoxGeometry(0.15 * k, 0.012, 0.07 * k), B.head, L.col[1], dark(L.col[1], 0.8), { m: M4(0, hc0.y + 0.055 * k, hc0.z + 0.1 * k, -0.15) }); }
   if (L.phones) { const pc = '#2a2a32'; for (const s of [-1, 1]) R.add(new THREE.CylinderGeometry(0.032 * k, 0.032 * k, 0.03 * k, 8), B.head, pc, '#1a1a20', { m: M4(s * (hb.rx * k + 0.014), hc0.y, hc0.z, 0, 0, PI / 2) }); R.add(new THREE.TorusGeometry(hb.rx * k + 0.02, 0.008, 4, 10, PI), B.head, pc, '#1a1a20', { m: M4(0, hc0.y + 0.01, hc0.z - 0.01, 0, 0, 0) }); }
@@ -300,6 +321,7 @@ export function seatsOf(name) {
   if (name === 'airport') return [0, 1, 3, 4].map(i => ({ x: -5.27, z: 2.8 + i * 0.62, y: 0.49, yaw: PI / 2 }));
   return [];
 }
+export const BUSY = new Set(['clap', 'duck', 'laugh']);
 const FLOORY = { bus: 0.42 }, WALK = { street: [-22, 0, 22, 2.95] };      // where people stand and walk when nothing is said: the street's pavement, not its road
 // how far a point lies inside the picture of camera c (null = no camera): depth and the screen place
 function view(c, asp) { if (!c) return null; const cam = new THREE.PerspectiveCamera(c.fov, asp || 16 / 9, 0.05, 200); cam.position.set(...c.p); cam.lookAt(...c.look); cam.updateMatrixWorld(true); return { cam, fwd: V(...c.look).sub(V(...c.p)).normalize(), p: V(...c.p), tan: Math.tan(c.fov * PI / 360), asp: asp || 16 / 9 }; }
@@ -314,8 +336,9 @@ export function crowd(o = {}) {
   const taken = o.taken || { kinds: new Map(), looks: [] }, perm = Array.from({ length: KINDS.length }, (_, i) => i).sort((a, b) => hash(seed, a, 3) - hash(seed, b, 3)), looks = [];
   for (let i = 0; looks.length < n && i < 600; i++) { let kind = perm[i % KINDS.length]; if (o.kinds) kind = o.kinds[looks.length % o.kinds.length]; if (o.deed === 'sit' && (KINDS[kind].child || KINDS[kind].stick)) continue;
     const one = q => KINDS[q].child || KINDS[q].stick || KINDS[q].phones, open = q => !(one(q) && (taken.kinds.get(q) || (o.deed === 'sit' && !KINDS[q].phones))), fewest = Math.min(...KINDS.map((_, q) => open(q) ? taken.kinds.get(q) || 0 : 1e9)); if (!o.kinds && (taken.kinds.get(kind) || 0) > fewest) continue;
-    const L = lookOf(kind, seed * 1000 + i), sg = sign(L), clash = taken.looks.some(q => sign(q) === sg || q.kind === L.kind && (q.topI === L.topI || q.hairI === L.hairI || one(kind))); if (clash) continue;
+    const L = lookOf(kind, seed * 1000 + i); if (o.hairs) L.hairKind = o.hairs[looks.length % o.hairs.length]; const sg = sign(L), clash = taken.looks.some(q => sign(q) === sg || q.kind === L.kind && (q.topI === L.topI || q.hairI === L.hairI || one(kind))); if (clash) continue;
     taken.looks.push(L); taken.kinds.set(kind, (taken.kinds.get(kind) || 0) + 1); looks.push(L); }
+  const busy = BUSY.has(o.deed); if (busy) looks.forEach(L => { L.bag = false; });   // a hand that claps, ducks or laughs holds no bag (the phone is the right hand's; the bag hangs in the left)
   const people = looks.map((L, i) => ({ i, R: buildPerson(L), seed: seed * 1000 + i + 0.5, armsKind: L.child || L.bag ? 0 : Math.floor(hash(seed, i, 7) * ARMS.length), y: y0, o, deed: o.deed || 'stand', delay: (o.t0 || 0) + (o.stagger ?? 0.16) * i + 0.08 * hash(seed, i, 8), freeze: o.freeze || (o.deed === 'freeze' ? [o.at ?? 1, o.until ?? 3] : null) }));
   const free = (x, z, rad, others = [], ar = 0.75) => { if (S.floor.max.x > S.floor.min.x && (x < S.floor.min.x + rad || x > S.floor.max.x - rad || z < S.floor.min.z + rad || z > S.floor.max.z - rad)) return false;
     for (const b of S.boxes) { if (b.max.y < y0 + 0.05 || b.min.y > y0 + 1.85) continue; const dx = Math.max(b.min.x - x, 0, x - b.max.x), dz = Math.max(b.min.z - z, 0, z - b.max.z); if (Math.hypot(dx, dz) < rad) return false; }
@@ -378,10 +401,11 @@ export async function film(R, W, H, grab, q, log) {
     freeze: { place: 'street', view: 'front', light: 'day', who: ['you', 'nina'], spots: ['b', 'c'], crowd: { n: 12, deed: 'freeze' } },
     walk_by: { place: 'street', view: 'front', light: 'day', who: ['you'], spots: ['b'], crowd: { n: 8, deed: 'walk_by' } },
     evening: { place: 'street', view: 'left', light: 'evening', who: ['you', 'nina'], spots: ['b', 'c'], crowd: { n: 20, deed: 'mixed' } },
-    close: { place: 'street', view: 'front', light: 'day', who: ['you'], spots: ['c'], crowd: { n: 7, deed: 'stand', kinds: [3, 4, 5, 6, 9, 13, 1], where: [-6.5, 0.3, -2.0, 1.0] } } };
+    close: { place: 'street', view: 'front', light: 'day', who: ['you'], spots: ['c'], crowd: { n: 7, deed: 'stand', kinds: [3, 4, 5, 6, 9, 13, 1], where: [-6.5, 0.3, -2.0, 1.0] } },
+    backs: { place: 'street', view: 'front', light: 'day', who: [], spots: [], cam: { p: [-1.2, 1.62, 5.2], look: [-1.2, 1.45, 1.2], fov: 30 }, crowd: { n: 8, deed: 'stand', kinds: [0, 1, 8, 3, 4, 11, 2, 9], hairs: ['crop', 'long', 'bob', 'tail', 'bun', 'afro', 'bald', 'cap'], where: [-3.6, 0.9, 1.2, 2.2], away: 1 } } };   // the backs of heads: half from behind, half three-quarter
   for (const key of (q.what || 'street').split(',')) { const S = shots[key]; if (!S) continue;
     const { place } = await import(`./place_${S.place}.js`), K = place(), sc = new THREE.Scene(), L = sun(sc), cam = new THREE.PerspectiveCamera(35, W / H, 0.05, 200); sc.add(K.root);
-    const c = { ...K.views[S.view], ...(q.cam ? JSON.parse(q.cam) : {}) }, men = S.who.map((nm, i) => { const f = person(nm); sc.add(f.root); f.reset(); f.at = K.spots[S.spots[i]]; return f; });
+    const c = { ...K.views[S.view], ...(S.cam || {}), ...(q.cam ? JSON.parse(q.cam) : {}) }, men = S.who.map((nm, i) => { const f = person(nm); sc.add(f.root); f.reset(); f.at = K.spots[S.spots[i]]; return f; });
     const actors = men.map(f => ({ x: f.at.x, z: f.at.z })), base = { place: K, name: S.place, view: c, asp: W / H, actors, seed: +(q.seed || 3) }, parts = [];
     const d = S.crowd.deed, n = S.crowd.n;
     if (d === 'mixed') { const a = Math.round(n * 0.4), b = Math.round(n * 0.15); base.taken = { kinds: new Map(), looks: [] }; parts.push(crowd({ ...base, n: a, deed: 'stand', where: 'all' })); parts.push(crowd({ ...base, seed: base.seed + 2, n: b, deed: 'hold_phone', where: 'all', avoid: parts.flatMap(c => c.people.map(p => [p.x, p.z])) })); parts.push(crowd({ ...base, seed: base.seed + 1, n: n - a - b, deed: 'walk_by' })); }
@@ -389,7 +413,8 @@ export async function film(R, W, H, grab, q, log) {
     else if (d === 'queue') { base.taken = { kinds: new Map(), looks: [] }; parts.push(crowd({ ...base, n, deed: 'queue', from: [-1.6, 3.65], to: [3.8, 3.65] })); parts.push(crowd({ ...base, seed: base.seed + 2, n: 6, deed: 'stand', where: [-5, 1.6, 5, 3.0] })); }
     else if (d === 'look_at' || d === 'point_at') parts.push(crowd({ ...base, n, deed: d, target: [actors[0].x, 1.6, actors[0].z], t0: 0.2, stagger: 0.14 }));
     else if (d === 'freeze') parts.push(crowd({ ...base, n, deed: 'freeze', at: 1.2, until: 2.4 }));
-    else if (S.crowd.kinds) parts.push(crowd({ ...base, n, deed: d, kinds: S.crowd.kinds, where: S.crowd.where }));
+    else if (S.crowd.kinds) parts.push(crowd({ ...base, n, deed: d, kinds: S.crowd.kinds, hairs: S.crowd.hairs, where: S.crowd.where, front: S.crowd.away }));
+    if (S.crowd.away) parts.forEach(cr => cr.people.forEach((p, i) => { p.yaw = Math.atan2(p.x - c.p[0], p.z - c.p[2]) + (i % 2 ? 0.75 : 0); }));
     else parts.push(crowd({ ...base, n, deed: d, target: [actors[0].x, 1.6, actors[0].z] }));
     if (q.nocrowd) parts.length = 0; parts.forEach(p => sc.add(p.root));      // nocrowd=1: the same picture without them, to measure what they cost
     const times = q.strip ? Array.from({ length: +(q.frames || 8) }, (_, i) => (+q.t || 0) + i * (+q.step || 1) / 25) : [+(q.t ?? 1.5)];
