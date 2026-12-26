@@ -1,5 +1,5 @@
 {
-"airport": {"spots":{"desk":"desk","queue":"queue","queue2":"queue","glass":"glass door","seats":"seats","front":""},"things":["barrier","door"],"put":["desk"],"walls":["glass","pillar"],"lights":["day","evening","night"],"kind":"inside"},
+"airport": {"spots":{"desk":"desk","queue":"queue","queue2":"queue","glass":"glass door","seats":"seats","front":"","counter2":"counter","counter2_front":"counter"},"things":["barrier","door","ticket_window"],"put":["counter2","desk"],"walls":["glass","pillar","ticket"],"lights":["day","evening","night"],"kind":"inside"},
 "bedroom": {"spots":{"bedside":"bed","window":"window","foot":"bed","middle":"","wardrobe":"wardrobe","front":""},"things":["wardrobe","window"],"put":["chest","shelf"],"walls":["wall","wardrobe"],"lights":["day","evening","night"],"kind":"inside"},
 "bus": {"spots":{"front":"seats","aisle1":"seats","mid_door":"middle door","aisle2":"seats","aisle3":"seats","back":"back row"},"things":["doors"],"put":["seat"],"walls":["back","inside","side"],"lights":["day","evening","night"],"kind":"vehicle"},
 "canteen": {"spots":{"counter_l":"counter","counter_m":"counter","counter_r":"counter","table_a":"long table","table_b":"long table","side":"small table"},"things":[],"put":["counter","table"],"walls":["side","wall"],"lights":["day","evening","night"],"kind":"inside"},
@@ -10,6 +10,7 @@
 "kitchen": {"spots":{"back_left":"","back":"window","back_right":"fridge","left":"","right":"","front":""},"things":["door","fridge"],"put":["counter"],"walls":["fridge"],"lights":["day","evening","night","morning","packed","rain"],"kind":"inside"},
 "office": {"spots":{"lift":"lift","clock":"clock","window":"window","desks":"desk","aisle":"","front":""},"things":["lift"],"put":["desk","printer"],"walls":["lift","wall"],"lights":["day","evening","night"],"kind":"inside"},
 "park": {"spots":{"bench_left":"bench_left","bench_right":"bench_right","path_a":"","path_b":"","path_c":"","grass":""},"things":[],"put":["bench","bin"],"walls":["lamp","tree"],"lights":["day","evening","night"],"kind":"outside"},
+"runway": {"spots":{"desk":"desk","desk_front":"desk","desk_post":"post","middle":"","near_left":"","near_right":"","far":"runway"},"things":["desk_lamp","lamps","windsock"],"put":["desk"],"walls":["desk","tower"],"lights":["day","evening","night","rain"],"kind":"outside"},
 "square": {"spots":{"front":"fountain","front_left":"fountain","front_right":"fountain","back_left":"fountain","back_right":"fountain","lamp":"lamp post"},"things":[],"put":["basin","bench"],"walls":["house","lamp"],"lights":["day","evening","night","rain"],"kind":"outside"},
 "street": {"spots":{"a":"bin","b":"house door","c":"","d":"","e":"kerb","f":""},"things":["bus","window"],"put":["bin"],"walls":["bus","house","lamp"],"lights":["day","evening","night","rain"],"kind":"outside"}
 }
