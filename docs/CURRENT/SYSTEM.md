@@ -537,6 +537,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/leavelook.py | Where would you leave: one look at a finished story film after the judge's pass - the second a bored stranger swipes away, and why; a note, never a hold. |
 | whatifs/lifetime.py | Every public video measured for its whole life: its public views at widening ages to day 90, its numbers and its traffic sources day by day, and one plain verdict - reading only, so it runs while the pipeline is paused too. |
 | whatifs/living.py | Living characters: locked expression art in every reaction cutaway, with blink, breathing and mouth movement. |
+| whatifs/longlearn.py | What our long story films teach: a hit's next idea, and the plain lines the writer of the long films reads. |
 | whatifs/lookalike.py | The look guard: a fingerprint of a finished film's sampled pictures, compared with our last ten films of its kind. |
 | whatifs/looks.py | STAGE 1 D5, D7, D8: the look, the figure and the voice of a form-D Short - the sample card's own texts (looks.json), the figure's sheet, who makes which picture and clip, who speaks. |
 | whatifs/machine_time.py | Machine time: the month's GitHub machine minutes counted from job times, the warnings before the monthly limit and the room check before big jobs. |

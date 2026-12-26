@@ -312,7 +312,10 @@ def ingest_shorts(now=None):
     have = {r.get("yt_id"): r for r in st.rows("Analytics")}
     tagged = {r.get("video_key") for r in st.rows("Video_Features")}
     sp = {r.get("id"): r for r in st.rows("Specials") if r.get("kind") == "short"}
+    from whatifs import longlearn as LL
+    longs = LL.long_ids()      # 26 Dec: a long film's marks and numbers never stand under the format 'short'
     for key, y, pub, title, prem in _short_ids():
+        if str(key) in longs: continue
         t = parse_iso(pub)
         if not t or (now - t).total_seconds() < S("BRAIN_SHORT_AGE_H", float) * 3600: continue
         if key not in tagged:

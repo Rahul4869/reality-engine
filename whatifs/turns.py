@@ -38,14 +38,19 @@ def _well(now):
     return _tell("well", "Ten Shorts in a row were shown to strangers and left. From now on the stories also begin with another wish or fear than those ten, in turn. You need do nothing.", r["ids"][-1])
 
 def _kind(now):
-    """T6 (25 Dec 2026): the last KIND_N long story films, each LONG_DAYS days old or older, all under KIND_UNDER views: one card. Their KIND changes, never their number; no cell is written."""
-    mine = {str(r.get("id")) for r in safe_rows("Specials") if r.get("kind") == "setfilm"}
+    """T6 (25 Dec 2026): the last KIND_N long story films, each LONG_DAYS days old or older, all under KIND_UNDER views: the writer of the next ones gets one line (longlearn.lines): another
+    opening, another wish; he is told that. Their number never changes."""
+    mine = {str(r.get("id")): r for r in safe_rows("Specials") if r.get("kind") == "setfilm"}
     rs = [(str(r.get("video_key")), int(LIFE.counted(r))) for r in sorted(safe_rows(LIFE.TAB), key=lambda r: str(r.get("published"))) if r.get("kind") == "long" and str(r.get("video_key")) in mine
           and (parse_iso(r.get("published")) or now) <= now - dt.timedelta(days=LONG_DAYS) and LIFE.judged(LIFE.counted(r), r.get("published"), "long") != "old"][-KIND_N:]
     best = max([n for _i, n in rs] or [0])
     if len(rs) < KIND_N or best >= KIND_UNDER or {i for i, _n in rs} & set(_said().get("kind") or []): return ""
-    _keep("kind", [i for i, _n in rs])
-    return _tell("kind", f"The last {KIND_N} long films had two weeks each and the best got {best:,} views. The pipeline keeps the number of long films and changes their kind: the next ones take another of the kinds in the story's plan. You need do nothing.", rs[-1][0])
+    from whatifs import hitshape as HS
+    k = (int(_said().get("long_open", -1)) + 1) % len(HS.OPENS)      # each turn takes the next opening form
+    wishes = "; ".join(dict.fromkeys(w for i, _n in rs if (w := " ".join(str(mine[i].get("premise") or "").split())[:80])))
+    _keep("kind", [i for i, _n in rs]); _keep("long_open", k)
+    _keep("long_line", f"THE TURN: our last {KIND_N} long films stayed small. Open this one another way than they did: with {HS.OPENS[k]}." + (f" Start from another wish than theirs ({wishes})." if wishes else ""))
+    return _tell("kind", f"The last {KIND_N} long films had two weeks each and the best got {best:,} views. What changes: the writer of the next long films is told to open them with {HS.OPENS[k]} and to start from another wish than those {KIND_N} had. Their number stays. You need do nothing.", rs[-1][0])
 
 def _half(now):
     """T7: from HALF_DAY on, once: under HALF_SUBS subscribers and no film at HALF_VIEWS = one card. A count of subscribers that was not read is waited for."""

@@ -98,7 +98,7 @@ def step(marks, days, covered, age, kind="short"):
     old. From the day-2 mark; when that mark was lost (the video is 3 days old or a later mark exists, and none was taken) from its daily views of days 0
     and 1, said in its words; empty until the mark is ripe, and never guessed (a lost mark whose first two days are not both read stays empty)."""
     out = {"step": "", "views": "", "from": "", "words": ""}
-    if kind != "short": return out
+    if kind not in ("short", "long"): return out      # 26 Dec: the three lines hold for a long film too
     m = (marks or {}).get("2")
     if m and m[1] is not None: v, frm = int(m[1]), "mark"
     elif (age >= 3 or any(int(k) > 2 for k in (marks or {}))) and covered >= 2: v, frm = int(sum(d[1] for d in days or [] if 0 <= int(d[0]) <= 1)), "daily"
@@ -114,12 +114,12 @@ def old(published):
 
 def judged(views, published, kind="short", tested=None, passed=None):
     """"old", "untested", "tested" or "passed" - what `views` (public views) of a film public at `published` may be used for. "old": public before cell JUDGE_FROM. "untested": under
-    STEP_TESTED - YouTube has not tested it: never good, never bad, never in a usual or an example. "passed": STEP_PASSED or more. A long video has no researched line: its shares are
-    read from RETENTION_MIN_VIEWS and it has passed at BREAKOUT_MIN_VIEWS. `tested`, `passed` = other lines (the niche's own). Cell JUDGED_ON FALSE: every number counts, as before."""
+    STEP_TESTED - YouTube has not tested it: never good, never bad, never in a usual or an example. "passed": STEP_PASSED or more. The same lines hold for a long film as for a Short
+    (26 Dec 2026). `tested`, `passed` = other lines (the niche's own). Cell JUDGED_ON FALSE: every number counts, as before."""
     if not S("JUDGED_ON", bool): return "passed"
     if old(published): return "old"
-    lo, hi = (STEP_TESTED, STEP_PASSED) if kind == "short" else (S("RETENTION_MIN_VIEWS", float), S("BREAKOUT_MIN_VIEWS", float)); v = _n(views)
-    return "untested" if v < (lo if tested is None else tested) else "tested" if v < (hi if passed is None else passed) else "passed"
+    v = _n(views)
+    return "untested" if v < (STEP_TESTED if tested is None else tested) else "tested" if v < (STEP_PASSED if passed is None else passed) else "passed"
 
 COUNTS = ("tested", "passed")      # what judged() says of a film a rule may lean on
 

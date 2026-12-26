@@ -115,9 +115,11 @@ def _recent_videos(now):
     """(key, yt_id, published, kind) for long videos and Shorts published in the last BREAKOUT_WINDOW_H + 26 hours."""
     out = []
     from whatifs.brain import _short_ids
+    from whatifs import longlearn as LL
+    longs = LL.long_ids()      # 26 Dec: a long film is a row of tab Specials too, and is read as a long video
     for e in store().rows("Episodes"):
         if e.get("yt_id") and e.get("slot_et"): out.append((e["episode_id"], e["yt_id"], e["slot_et"], "long"))
-    for key, y, pub, _, _ in _short_ids(): out.append((key, y, pub, "short"))
+    for key, y, pub, _, _ in _short_ids(): out.append((key, y, pub, "long" if str(key) in longs else "short"))
     win = (S("BREAKOUT_WINDOW_H", float) + 26) * 3600
     return [x for x in out if parse_iso(x[2]) and 0 <= (now - parse_iso(x[2])).total_seconds() <= win]
 
@@ -250,6 +252,8 @@ def monitor(now=None):
         from whatifs import ladder as LDR; LDR.hits_over(now)
     except Exception as e: log(f"the cards of hits that are over were not looked at: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     vids = _recent_videos(now); views = _views([v[1] for v in vids]) if vids else {}
+    try: from whatifs import longlearn as LL; LL.pushed(vids, views, now)      # a long film at 20,000 views, at any age
+    except Exception as e: log(f"the long films were not looked at for a hit: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     try: from whatifs import unwatched as UNW; UNW.hit_cards([(k, y) for k, y, _p, kind in vids if kind == "short" and views.get(y, 0) >= S("HIT_VIEWS", float) > 0])      # GAP_B 15 (24 Dec 2026)
     except Exception as e: log(f"the card that links a hit to a second film was not sent: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     if not vids: return []
@@ -301,8 +305,15 @@ def monitor(now=None):
         base = statistics.median(hist) if len(hist) >= S("BREAKOUT_MIN_HISTORY", int) else None
         v = float(row[col])
         hit = (v >= S("BREAKOUT_MULT", float) * base) if base else (v >= S("BREAKOUT_MIN_VIEWS", float))
+        from whatifs import lifetime as LIFE, longlearn as LL
+        film = kind == "long" and str(key) in LL.films()
+        if film and v < LIFE.STEP_TESTED: hit = False      # under YouTube's first test nothing is called good
         if hit:
             found.append({"key": key, "yt_id": y, "views": v, "base": base, "kind": kind})
+            if film:      # a long story film: its one idea, no paid follow-up and no card that asks for one
+                try: LL.hit(key, y, v, now)
+                except Exception as e: log(f"the hit of a long film was not kept: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
+                continue
             from whatifs import ladder as LAD
             from whatifs.org import appetite as APP
             if kind == "long" and APP.on() and APP.plan_of(y, key): APP.fire(key, y, v, base, 48, "the 48-hour rule")      # v12 V4b step 6b (memo 3.6): the 48-hour fire is appetite's - its acts (6c) instead of the order-or-card

@@ -1,5 +1,5 @@
 """The alarm of silence: the pipeline runs and nothing goes public - one urgent card with the last true reason. See docs/CURRENT/SYSTEM.md."""
-import datetime as dt, os
+import datetime as dt, json, os
 from whatifs.core import DISK_FULL, FAULTS, S, crash_file, disk_full, hushed, iso, log, now_utc, parse_iso, safe_rows, scrub, set_setting, store
 
 KEY = "pipeline_stop|silence"                       # an alarm of the kind "Production stopped": his mail, his WhatsApp and the dashboard at once
@@ -22,8 +22,8 @@ def _day(t):
     return NT.his_time(t).split(",")[0]
 
 
-def last_public(now=None):
-    """When a film of ours last went public, or None. A long video by its public status; a Short kept private by the gate counts from the hour the gate
+def last_public(now=None, long=False):
+    """When a film of ours (long=True: a long story film) last went public, or None. A long video by its public status; a Short kept private by the gate counts from the hour the gate
     opened it (tab HD_Wait), never from the upload; else from the day on its ladder row."""
     from whatifs import dash as DS, ladder as LAD
     now = now or now_utc(); hd = {str(r.get("vid")): r for r in safe_rows("HD_Wait")}; at = []
@@ -32,9 +32,10 @@ def last_public(now=None):
     def gate(vid, else_):
         r = hd.get(str(vid))
         return else_ if r is None else (r.get("public_at") if str(r.get("state")) in ("PUBLIC", "CAP") else "")
-    for e in safe_rows("Episodes"):
+    for e in ([] if long else safe_rows("Episodes")):
         if str(e.get("yt_id") or "").strip() and str(e.get("status") or "").upper() in DS.PUBLIC_LONG: at.append(gate(e["yt_id"], e.get("slot_et")))
     for r in safe_rows("Specials"):
+        if long and r.get("kind") != "setfilm": continue
         if str(r.get("yt_id") or "").strip() and str(r.get("status") or "").upper().startswith("POSTED"): at.append(gate(r["yt_id"], posted.get(r.get("id")) or r.get("made") or r.get("ts")))
     seen = [t for t in (parse_iso(str(x or "")) for x in at) if t and t <= now]
     return max(seen) if seen else None
@@ -208,12 +209,58 @@ def red(said):
     except Exception as x: log(f"the record of the silent stop was not written: {scrub(x)[:120]}", "WARN")
 
 
+LONG_QUIET_D, LONG_AGAIN_D = 4, 3      # 26 Dec: the long films' own clock - this many days with no public long film, and the same line not again within so many
+LONG_KEY = "longfilm|silence"
+
+
+def long_reason(now):
+    """Why no long film has gone out, in a few plain words, from what is on record."""
+    from whatifs import governor as G, storyshort as STY
+    try:
+        if S("CHANNEL_SHUT_AT"): return "YouTube says that our channel is closed"
+        if G.monthly_cap_reached(): return "this month's money is used up"
+        for r in STY.rows("comicfilm"):
+            if not str(r.get("short_id") or "").strip():
+                try: p = json.loads(r.get("json") or "{}")
+                except ValueError: p = {}
+                return f"one is being made and has not got through (step {p.get('step') or 'unknown'}, {p.get('jobs') or 0} jobs so far)"
+        films = [r for r in safe_rows("Specials") if r.get("kind") == "setfilm" and (t := parse_iso(r.get("ts"))) and now - t <= dt.timedelta(days=14)]
+        if films and not str(films[-1].get("status") or "").upper().startswith("POSTED"): return f"the last one made is not public (its state: {str(films[-1].get('status') or 'unknown').replace('_', ' ')[:120]})"
+        if not any('"state":"waiting"' in str(r.get("json") or "").replace(" ", "") for r in STY.rows("comicidea")): return "no idea for a long film waits"
+    except Exception as x: log(f"why no long film went out could not be read: {scrub(x)[:120]}", "WARN")
+    return "no single cause was found"
+
+
+def long_tick(now, quiet=False):
+    """A clock of its own for the long films (from tick): more than LONG_QUIET_D days with none public = one line with the reason. Nothing while `quiet` (paused, posting rests) or while no long
+    film may start (COMIC_ON not TRUE, or the story road off). Counted from when it was first seen running, his Resume or the last public long film."""
+    from whatifs import notify as NT, storyshort as STY, turns as TURN
+    seen = TURN._said().get("long_clock") or {}
+    if quiet or not S("COMIC_ON", bool) or not STY.on():
+        if seen: TURN._keep("long_clock", {}); NT.close_key(LONG_KEY, "no long film is due now")
+        return "quiet"
+    since = parse_iso(seen.get("since"))
+    if since is None: since = now; seen = {"since": iso(now)}; TURN._keep("long_clock", seen)
+    mine, out = parse_iso(S("RESUMED_AT")), last_public(now, long=True)
+    start = max(t for t in (since, mine if mine and mine <= now else None, out) if t)
+    if now - start <= dt.timedelta(days=LONG_QUIET_D):
+        if seen.get("told"): NT.close_key(LONG_KEY, "a long film went public" if start == out else "the count began again"); TURN._keep("long_clock", {"since": seen["since"]})
+        return "in time"
+    told = parse_iso(seen.get("told"))
+    if told and told > start and now - told < dt.timedelta(days=LONG_AGAIN_D): return "told"
+    said = f"No long film has gone public since {_day(start)}: {long_reason(now)}."
+    NT.send("pipeline_stop", said, tier="now", urgent=True, default="it is tried again by itself; the Shorts are not stopped by this", dedupe_key=LONG_KEY)
+    TURN._keep("long_clock", dict(seen, told=iso(now))); return "sent"
+
+
 def tick(now=None, paused=False):
     """Called by every tick (manage.tick), paused or not. The clock runs from the newest of: the first running tick with a slot in the plan
     (SILENCE_SINCE), his Resume, the last public film. Over limit_days = one alarm; weekly again while it lasts; closed when a film goes out."""
     from whatifs import notify as NT, storycold as COLD
     now = now or now_utc(); rests = COLD.resting(now)      # row 26: posting rests by its own card
     if S("SILENCE_DAYS", float) <= 0: return "off"
+    try: long_tick(now, paused or bool(rests))
+    except Exception as x: log(f"the long films' own clock was not read: {scrub(x)[:120]}", "WARN")
     if paused or rests or not open_slot(now):
         if S("SILENCE_SINCE"): set_setting("SILENCE_SINCE", ""); NT.close_key(KEY, "the pipeline is paused" if paused else "posting rests" if rests else "the plan has no video to send out now")
         return "quiet"
