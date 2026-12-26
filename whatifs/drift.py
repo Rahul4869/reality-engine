@@ -1568,7 +1568,7 @@ def yt_seen(r, bucket="search", now=None, episode=None):
         r = _Reply(int(err.get("code") or 0), json.dumps(r))
     elif not hasattr(r, "status_code"):
         r = r.response if getattr(r, "response", None) is not None else _Reply(0, str(r))
-    if r.status_code == 403 and "quotaExceeded" in r.text: return _yt_mark(bucket, now, episode)
+    if r.status_code in (400, 403) and ("quotaExceeded" in r.text or "uploadLimitExceeded" in r.text): return _yt_mark(bucket, now, episode)
     return False
 
 def _yt_mark(bucket, now=None, episode=None):

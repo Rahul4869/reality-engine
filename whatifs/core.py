@@ -2338,7 +2338,9 @@ def code_lost(at=0):
 DISK_FULL = "the machine's disk is full"
 def disk_full(e):
     import errno
-    return isinstance(e, OSError) and e.errno == errno.ENOSPC
+    if isinstance(e, OSError) and e.errno == errno.ENOSPC: return True
+    if any("no space left on device" in str(x or "").lower() for x in (e, getattr(e, "stderr", ""), getattr(e, "output", ""))): return True
+    return getattr(e, "__cause__", None) is not None and disk_full(e.__cause__)
 
 def _swallowed(said=None):
     """desk I1: such a crash leaves its traceback where cli leaves its own (crash_file), so the job can turn red and the Repair Bot has a file to read - only

@@ -85,6 +85,11 @@ def _voice_wait(rec, sc, topic, choice, brk, e, now):
         from whatifs import ladder as LAD
         LAD.order_tried(topic["follow_of"], f"its voice could not be had (try {tries}): the Short is voiced again in {h} h", now)
     log(f"Short {ep}: its voice could not be had (try {tries}: {scrub(e)[:120]}) - its script is kept and it is voiced again in {h} h", "WARN", ep)
+    if tries >= 4:
+        try:
+            from whatifs import notify as NT, steward as STW
+            if STW.account_fault(e) != "money": NT.send("slot_skipped", "The voice seller for your Shorts is not answering. Your story is kept, nothing is paid twice, and it is tried again by itself. Nothing for you to do.", episode=ep, dedupe_key="special|lost|voice")
+        except Exception as x: log(f"the line about {ep}'s voice was not sent: {scrub(x)[:120]}", "WARN", ep)
     return {"ok": False, "skipped": "voice", "id": ep, "why": f"its voice could not be had (try {tries}): voiced again in {h} h"}
 
 def _cut(r, now=None):

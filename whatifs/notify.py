@@ -1182,7 +1182,7 @@ def _deliver_now(row):
     except Exception: pass
     if hit and not sent and not pushed: st.update("Owner_Actions", "id", row["id"], {"status": "QUEUED"}); return False      # neither the message nor the mail went: he was not told, the next tick tries again
     st.update("Owner_Actions", "id", row["id"], {"status": "OPEN", "channel": "email", "delivered_at": iso()} if sent else {"status": "OPEN", "channel": "dashboard"})      # T17 (job 26, F61): stamped only when the mail went
-    return sent or hit and pushed
+    return sent or pushed
 
 
 def flush():

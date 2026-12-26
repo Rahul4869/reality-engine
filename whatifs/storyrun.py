@@ -476,7 +476,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)
         try: sc = sc or ST.story(ep, {"after": key, "title": _title(key)} if key else None, now, **({"own": True} if own else {}))
         except ST.Unjudged as e: return _ends(ep, key, now, str(e), rec, "HELD", {"held": True})
-        except ST.Held as e: return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "FAILED" if isinstance(e, ST.Unwritten) else "HELD", {"held": True}, say("story"))
+        except ST.Held as e: return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "FAILED" if isinstance(e, ST.Unwritten) else "HELD", {"held": True}, say("outside" if isinstance(e, ST.Unwritten) else "story"), err=e)
         st = sc["story"]; topic = {"premise": st["title"], "origin": "story", "new_subject": True, **({"follow_of": key} if key else {})}; rec["slate"] = ST.MARK + ST._name(st, ep)
         name = ST._name(st, ep); counted = _count_past(name, ep)      # before its pictures are known: what all its tries cost past one ceiling
         if not wait:      # one that waited for its voice has its line already
@@ -484,6 +484,8 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
             rec["ask"], st = COLD.asked(st, rec["slate"]); sc = dict(ST.script(st), story_notes=sc.get("story_notes"))
         rec.update(title=st["title"], premise=st["title"], hook="story", script=ST.text(st))
         notes = sc.get("story_notes") or []; SH.step(ep, "text", "m" if notes else "1"); SH._note_missed(ep, notes)
+        if any("nobody judged it" in x for x in notes):
+            return _ends(ep, key, now, f"{ST.UNJUDGED}: nothing is paid while the judge is away", rec, "HELD", {"held": True}, (lambda: __import__("whatifs.notify", fromlist=["send"]).send("slot_skipped", "The story judge (Gemini) is not answering, so no new Short was started. Nothing was paid, and it is tried again by itself. Nothing for you to do.", episode=ep, dedupe_key="special|lost|judge")) if publish else None)
         from whatifs import storylayer as LAY
         bad = LAY.missing(st); checks = [("story_script", "", ("aims missed, none holds it: " + "; ".join(notes)) if notes else "every aim met", "a story of ours that is whole, safe and new")]
         if bad: checks.append(("story_layers", bad, "", "every layer and cut file of the story is there and readable"))
