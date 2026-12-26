@@ -49,10 +49,10 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
   - `history_pointer`: the only docs to follow are in docs/CURRENT (start at docs/CURRENT/SYSTEM.md).
   - `kernel_rule_number`: the numbered kernel rules are history; current rules are the checks listed in docs/CURRENT/ENFORCEMENT_MATRIX.md.
   - `old_version_tag`: current docs describe what the code does now, without the history of versions 7 to 10.
-  - `old_long_cadence`: the plan is 4 long videos a month, one a week (STANDARD_MAX_LONG_PER_MONTH, PUBLISH_DAYS); lines for viewers say 'every week'; while COMIC_ON is TRUE the long films come first, by the month: COMIC_FILMS_MONTH at most, then SHORTS_BESIDE_LONG Shorts at most.
+  - `old_long_cadence`: long films come first, 3 a week and 5 after three in a row pass at the first try; lines for viewers say 'every week'.
   - `no_kling_statement`: every long video has animated scenes of the hero clip model (ANIM_SHOTS) plus the ffmpeg/OpenCV render.
   - `daily_shorts_cadence`: the Shorts cadence is set in weeks: SHORTS_PER_WEEK (3) and SHORTS_PER_MONTH (12); every topic starts as a Short (whatifs/ladder.py).
-  - `cutdown_reels`: a long video makes no cut-down reels: the channel's short videos are the standalone Shorts (whatifs/shorts2.py), each sent through whatifs/release.py; the pull from a Short to its long video is the related-video link, set by hand.
+  - `cutdown_reels`: a Short is an upright scene of a long film, drawn again for the upright picture and never cut out of the wide one, each sent through whatifs/release.py; the pull from a Short to its long video is the related-video link, set by hand.
   - `presenter_silhouette`: a character is drawn or absent: it appears only as its approved character art (whatifs/living.py); without approved art nobody is shown and no shape is ever drawn in its place.
   - `shorts_cut_from_it`: v12 V4: the next slot is a long video about the Short viewers picked; the Shorts are three a week, each a topic of its own (whatifs/ladder.py) - none is cut from a long video.
 - Every Settings cell must be read by code. 4 cells are read by NO code (their notes start with 'NOT ACTIVE'); changing one changes nothing. The list may only shrink (limit 4); a new unread cell fails Plan Guard, the tests and check `docs_current`:
@@ -183,13 +183,13 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | BUDGET_GUARD_PCT | 90 | at this % of the cap, extras pause (spin-offs, tool tests, follow-up Shorts); long episodes and the Shorts of the cadence keep their money; one alert per month |
 | BREAKOUT_FUND_CAP_INR | 1000 | the most that carries over |
 | BUDGET_MODE | standard | standard / runway (owner's tap: email link 'MODE RUNWAY' / dashboard) / growth (set by itself when revenue exists, GROWTH_AUTO_ON) |
-| STANDARD_MAX_LONG_PER_MONTH | 4 | Standard makes at most this many long videos a month (owner, 10 Nov 2026: 4 - each one built to break out; the Shorts and the spin-offs carry the volume) |
+| STANDARD_MAX_LONG_PER_MONTH | 4 | Old road, retired 26 December 2026 (it counts the older long videos; the drawn story films have COMIC_FILMS_MONTH and the money's own doors): Standard makes at most this many long videos a month (owner, 10 Nov 2026: 4 - each one built to break out; the Shorts and the spin-offs carry the volume) |
 
 **Schedule and formats**
 
 | setting | default | meaning |
 |---|---|---|
-| PUBLISH_DAYS | Sat | US Eastern day(s) of the long-video slots. Owner plan (10 Nov 2026): ONE long video a week, 4 a month; the month's count is capped by STANDARD_MAX_LONG_PER_MONTH and the money governor |
+| PUBLISH_DAYS | Sat | Old road, retired 26 December 2026 (long films are the drawn story films: 3 a week, 5 after three in a row pass at the first try): US Eastern day(s) of the long-video slots. Owner plan (10 Nov 2026): ONE long video a week, 4 a month; the month's count is capped by STANDARD_MAX_LONG_PER_MONTH and the money governor |
 | SHORTS_TRACK_ON | TRUE | standalone Shorts - every topic starts as a Short (v12 V2c-b: SHORTS_PER_WEEK and SHORTS_PER_MONTH set how many) |
 | SHORTS_PER_WEEK | 3 | v12 V2c-b (a lever of the Shorts Studio, D14): standalone Shorts in any 7 days (3 = inside the band of 2 to 4 a week in which a Short does best per post). They are spaced 24 x floor(7 / this) hours apart; a follow-up of a winner comes on top |
 | SHORTS_PER_MONTH | 12 | v12 V2c-b (a lever of the Shorts Studio, D14): standalone Shorts in a calendar month at most (a follow-up of a winner comes on top); the desk's number of that day; this default only seeds a new Sheet. THE TOOLS JOIN PART B (h6): 12 again (MR-U1e had seeded 8 while the seed cap was 5350): at the seed cap, the standing need (BUDGET_FLOOR_INR), 4 long videos and 12 Shorts pay the hero clip with every new tool on. Strategy raises it when month_fit says the money pays more |
@@ -328,7 +328,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Banned | 2 | phrase, reason |  |
 | Strategies | 9 | dimension, name, definition, status, plays, score_sum ... |  |
 | Episodes | 38 | episode_id, slot_et, premise, ptype, presentation_format, title ... |  |
-| Cost_Log | 18 | ts, episode_id, item, provider, units, inr ... |  |
+| Cost_Log | 19 | ts, episode_id, item, provider, units, inr ... |  |
 | Run_Log | 5 | ts, job, episode_id, level, message |  |
 | Revenue_Log | 4 | month, source, inr_received, note |  |
 | Trend_Brief | 6 | week, kind, item, detail, source, mark |  |
@@ -472,6 +472,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/charts.py | Charts as PNG images for WhatsApp and the digests (real numbers only; no data = no chart). |
 | whatifs/checkpoint.py | Saves and restores an episode's expensive state (plan, assets) in the owner's Drive so a retry never pays twice. |
 | whatifs/cli.py | Entry point for every GitHub workflow: python -m whatifs.cli <command>. |
+| whatifs/clickrules.py | THE CLICK AND THE FIRST SECONDS (26 Dec 2026): a long film's title, its two covers (ordered, drawn by our own stage, measured), its first seconds, and the cover changed by itself after posting. |
 | whatifs/clips.py | The clip market (D6): the clip models as the provider's own pages state them, the rule that picks the best-ranked model the month's plan can pay, the request built from a model's row, and clips bought and priced by the second. |
 | whatifs/clipsound.py | Real sound for each moving clip: a video-to-audio model on fal makes the sound of what the clip shows, laid under the voice (CLIP_SOUND_ON). |
 | whatifs/cloud_motion.py | FREE MOTION, the machine's side: an open model turns a Short's pictures into clips on one rented machine that counts its own money. It stands alone. |
@@ -512,6 +513,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/feeling.py | The dead-film floor: does a stranger, sound off, see something done to a body that grows worse; its bars, its set and its exam, not run. |
 | whatifs/filmjudge.py | The film judge: the code half and the model half of one judge of a finished Short, and the run that proves it on named top Shorts. |
 | whatifs/filmlaws.py | THE TEN LAWS OF A FILM'S PAPER (26 Dec 2026): faults(paper, kind) says what a paper breaks, one plain sentence each. |
+| whatifs/filmmodels.py | Every paid model a story film cannot be made without, and what the pipeline does the day its maker ends one. |
 | whatifs/firstrun.py | v12 B10 step 10: the first-run verification is code (issues 18, 92, 117, 212, 214; 01 section 12). |
 | whatifs/fixes.py | Repairs for problems full QC finds, in a fixed order with limits: free fixes first, paid fixes only up to a rupee cap. |
 | whatifs/format_engine.py | Presentation-format controls (Settings cell PRESENTATION_FORMAT) and the code check of the script's format. |
@@ -532,6 +534,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/insights.py | Flag-gated learning and community extras (retention map and others), each fail-safe and bounded. |
 | whatifs/joinfilm.py | THE JOINED FILM: each time twelve finished story Shorts stand that are in no joined film yet, one wide long film of them, made by code, best first, with an opening, links, chapters, an ending, title and thumbnail of its own. |
 | whatifs/judgejob.py | PR 0: where the film judge is asked - in the job that made the Short, else in one job with ffmpeg that the tick starts. |
+| whatifs/judgenext.py | The next model of each judge sits the small proof while the old one still answers, so the door never shuts when Google ends a model. |
 | whatifs/ladder.py | The ladder (Growth and Learning, D10): every topic starts as a Short - each Short's real numbers are written onto one record, the promote rule picks the long video's topic by code, a long video without a promoted Short is refused unless the owner's override is recorded, and a winner's follow-up Short is ordered with a clock. |
 | whatifs/launch.py | Launch checks: the zero-cost upload check, the private-lock detector and the uploads-open rule. |
 | whatifs/leavelook.py | Where would you leave: one look at a finished story film after the judge's pass - the second a bored stranger swipes away, and why; a note, never a hold. |
@@ -758,8 +761,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Every wired department run loads its playbook (section 11); the creative runs (D4 write and draft, D5 package, D6 plan) put it INTO their model
   prompts and cite what they applied (v12 B6a). Not yet wired (later batches): the Librarian's merges, outcome scores.
 
-**Founding knowledge** (254 items in `whatifs/org/seed/`; 0 invalid): breakout.json 15, build.json 165, feel.json 15, owner.json 31, platform.json 15, title_habits.json 13.
-By kind: audience_insight 15, failure_lesson 7, owner_preference 27, plan 2, policy_rule 12, strategy 52, style_rule 6, takeaway 26, technique 79, tool_fact 28.
+**Founding knowledge** (258 items in `whatifs/org/seed/`; 0 invalid): breakout.json 15, build.json 165, feel.json 15, owner.json 34, platform.json 16, title_habits.json 13.
+By kind: audience_insight 15, failure_lesson 7, owner_preference 30, plan 2, policy_rule 12, strategy 53, style_rule 6, takeaway 26, technique 79, tool_fact 28.
 **Pinned core** (12 rows of `whatifs/enforce.py:CORE`, served as Palace items of priority 3 while CORE_PIN_ON is TRUE; v12 V4c step 6, owner's item 146): ai_label, not_for_kids, no_reused_or_repetitive, no_reupload_no_delete, c6_no_bait, slop_guard, accuracy_and_sources, his_taste, the_cast, money_caps, the_floor, breakout_test.
 
 **Life cycle** (`palace.MOVES`; a move that is not listed is illegal for everyone)
@@ -1216,6 +1219,7 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | Card | Kind | Class | Group | If you do not answer |
 |---|---|---|---|---|
 | Channel text kept | channel_text | inform | plan | nothing changes; it is reported in the morning message |
+| A second cover? | cover_swap | card | needs | nothing changes; it is reported in the morning message |
 | Shorts not shown yet | cold_start | inform | posted | nothing changes; it is reported in the morning message |
 | Marked made for kids | kids_flag | alarm | needs | nothing changes; it is reported in the morning message |
 | Policy watch | policy | alarm | needs | nothing changes; it is reported in the morning message |
@@ -1266,6 +1270,7 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | Voice samples | voice_pick | card | needs | nothing changes; it is reported in the morning message |
 | Pick the Shorts' voice | voice_trial | card | needs | nothing changes; it is reported in the morning message |
 | Before it goes public | prepublic | card | needs | nothing changes; it is reported in the morning message |
+| A long film's end screen | end_screen | card | needs | nothing changes; it is reported in the morning message |
 | A serious audit finding | audit_p0 | card | needs | nothing changes; it is reported in the morning message |
 | Google Drive is full | drive_full | card | needs | nothing changes; it is reported in the morning message |
 | A film was changed | film_changed | card | needs | nothing changes; it is reported in the morning message |

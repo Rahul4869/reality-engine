@@ -1,0 +1,40 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "python -B -m pytest -q -p no:cacheprovider tests/test_af_L2.py tests/test_alone_25dec.py tests/test_b_years2_24dec.py tests/test_clickrules_26dec.py tests/test_comicidea.py tests/test_docs_current.py tests/test_duet_outage_youtube.py tests/test_filmlight_25dec.py tests/test_flex_tries_26dec.py tests/test_hunt_watch_25dec.py tests/test_job2b_models.py tests/test_job4b_face.py tests/test_job61_doors.py tests/test_job61_month.py tests/test_job67_dollars.py tests/test_job90.py tests/test_k12_voice.py tests/test_long_road.py tests/test_longlearn_26dec.py tests/test_loss_sticks_26dec.py tests/test_m4_design_look.py tests/test_m_voice_label.py tests/test_new_channel_24dec.py tests/test_ownhand_24dec.py tests/test_patch2_runs.py tests/test_pr11_growth.py tests/test_rawtext_25dec.py tests/test_review1_b.py tests/test_s1f_google_credit.py tests/test_second_channel_key.py tests/test_setjoin_25dec.py tests/test_short_fixes.py tests/test_stagecloud.py tests/test_stagejob.py tests/test_stagewrite.py tests/test_steady_24dec.py tests/test_third_margin.py tests/test_tools_v_eleven.py tests/test_update2_g18.py tests/test_uploadcheck_26dec.py tests/test_v12_c18_f9.py tests/test_v12_council_9.py tests/test_v12_drift.py tests/test_v12_floor_his_word.py tests/test_v12_ladder.py tests/test_v12_look.py tests/test_v12_palace.py tests/test_v12_short.py tests/test_v12_u1fix_236.py tests/test_v12_v5_5.py tests/test_v83.py tests/test_v94a.py tests/test_viewers_23dec.py tests/test_years_24dec.py"
+          - "python -B -m pytest -q -p no:cacheprovider tests/conftest.py tests/test_af_L3.py tests/test_alonelong_25dec.py tests/test_b_years_24dec.py tests/test_codex1_24dec.py tests/test_comicstage.py tests/test_duet20_f12_blind_door.py tests/test_duet_resil_slot.py tests/test_finish_7dec.py tests/test_freecredit_26dec.py tests/test_ideas_15dec.py tests/test_job2b_quiet.py tests/test_job51_high_detail.py tests/test_job61_joined.py tests/test_job62_deed.py tests/test_job67_handback.py tests/test_job_imports.py tests/test_k2_losses.py tests/test_longage_30dec.py tests/test_longmoney_26dec.py tests/test_m0_kinds.py tests/test_m4_pause_owed.py tests/test_maker_gone.py tests/test_newmodel_24dec.py tests/test_partb_words.py tests/test_patch2_selfgrow.py tests/test_pr68_mends_24dec.py tests/test_rehearse_22dec.py tests/test_roles_b2.py tests/test_s1j_calibrate.py tests/test_set_film.py tests/test_setone_file_24dec.py tests/test_signin_dead_22dec.py tests/test_stagecrowd_26dec.py tests/test_stagemends.py tests/test_standin_writer_25dec.py tests/test_t3_held_long.py tests/test_third_t9.py tests/test_tv_bad_day.py tests/test_update2_lh.py tests/test_v10_growth.py tests/test_v12_council_10.py tests/test_v12_creative.py tests/test_v12_f301.py tests/test_v12_floor_report.py tests/test_v12_launch.py tests/test_v12_money.py tests/test_v12_pk.py tests/test_v12_strategy.py tests/test_v12_v4c_15.py tests/test_v810.py tests/test_v89.py tests/test_v9_matrix.py tests/test_watch_25dec.py"
+          - "python -B -m pytest -q -p no:cacheprovider tests/golden_frames.py tests/test_af_L5.py tests/test_alonepublic_26dec.py tests/test_claude_end_24dec.py tests/test_comiccheck.py tests/test_comicwrite.py tests/test_duet20_f2_outage_cap.py tests/test_duet_soak_red_flash.py tests/test_flex_25dec.py tests/test_freepics.py tests/test_j91_a.py tests/test_job2b_tick.py tests/test_job52_insert_rule.py tests/test_job61_long.py tests/test_job63_repairs.py tests/test_job89.py tests/test_join6_rewrite_slot.py tests/test_livesim_watched_24dec.py tests/test_longbegun_25dec.py tests/test_longposted_26dec.py tests/test_m0_samples.py tests/test_m_allin_tap.py tests/test_mend_11dec.py tests/test_newworld_26dec.py tests/test_patch1_money.py tests/test_paused_learn_22dec.py tests/test_price_days_24dec.py tests/test_repair_hears_shorts.py tests/test_s1d_joins.py tests/test_s1j_model_half.py tests/test_set_first_24dec.py tests/test_settwo_file_24dec.py tests/test_stage1c.py tests/test_stagefilm.py tests/test_stageown.py tests/test_standins_24dec.py tests/test_taken_away_26dec.py tests/test_tj_r_quota_hold.py tests/test_unread_cost_26dec.py tests/test_update_scout.py tests/test_v12_b0b.py tests/test_v12_council_6.py tests/test_v12_cutdowns.py tests/test_v12_f302.py tests/test_v12_hdgate.py tests/test_v12_layman.py tests/test_v12_mru1e.py tests/test_v12_release.py tests/test_v12_u1fix_177.py tests/test_v12_v4c_6.py tests/test_v811.py tests/test_v92_titles_setup.py tests/test_v9_render.py tests/test_weather_24dec.py"
+          - "python -B -m pytest -q -p no:cacheprovider tests/paid_calls.py tests/test_af_L6.py tests/test_asks_22dec.py tests/test_claude_gone_22dec.py tests/test_comicfilm.py tests/test_cutwords_25dec.py tests/test_duet_outage_production.py tests/test_filmkeep_25dec.py tests/test_flex_clock_26dec.py tests/test_hardening.py tests/test_job23_needs.py tests/test_job45_stills_gate.py tests/test_job55_own_pair.py tests/test_job61_maker.py tests/test_job66_switches.py tests/test_job8_flex_film_26dec.py tests/test_join_11dec.py tests/test_long_l7.py tests/test_longfirst_25dec.py tests/test_look_ahead.py tests/test_m28_stale_lines.py tests/test_m_p5_voice_price.py tests/test_money_screen.py tests/test_ow22_ends.py tests/test_patch1_selfgrow.py tests/test_pr10_machine_time.py tests/test_push_30dec.py tests/test_rest_m2_outlier_line.py tests/test_s1e_checks.py tests/test_scenecut_26dec.py tests/test_set_plan.py tests/test_sheetkeep_26dec.py tests/test_stagecheck.py tests/test_stageinsert.py tests/test_stagesound.py tests/test_steady2_24dec.py tests/test_taken_away_long_26dec.py tests/test_tools_partb_money.py tests/test_update2_d3.py tests/test_update_watch.py tests/test_v12_b10.py tests/test_v12_council_7.py tests/test_v12_drawn.py tests/test_v12_floor.py tests/test_v12_inside.py tests/test_v12_learn_14b.py tests/test_v12_owner.py tests/test_v12_rnd.py tests/test_v12_u1fix_217.py tests/test_v12_v4c_8.py tests/test_v82.py tests/test_v92_writer.py tests/test_v9_show.py tests/test_wide_near_25dec.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
