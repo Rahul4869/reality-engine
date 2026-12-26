@@ -167,3 +167,12 @@ def test_same_monthly_rupees_with_or_without_usd(setting):
     core.store().replace("Cost_Log", with_more); again()
     assert month() == had
     assert core.lifetime_spend_usd("fal") == pytest.approx(60) and core.lifetime_spend_usd("google") == pytest.approx(9) and core.lifetime_spend_usd("anthropic") == pytest.approx(30)
+
+
+@pytest.mark.parametrize("written", [False, True])
+def test_a_row_that_takes_its_true_price_takes_its_true_dollars_too(written):
+    """The seam of jobs 67 and 68: core.cost_restate changed the rupees only, and the seller's balance kept the guess for ever."""
+    b = core.lifetime_spend_usd("google"); core.cost("gemini_pro", "google", 1, 0.40, "E1"); cid = core.COST_LAST.cid
+    if written: core.flush_costs()
+    assert core.cost_restate(cid, 0.05); core.flush_costs(); core.refresh_spend()
+    assert core.lifetime_spend_usd("google") - b == pytest.approx(0.05, abs=1e-6)
