@@ -1247,7 +1247,7 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | An occasion special | occasion | card | needs | nothing changes; it is reported in the morning message |
 | The week's plan | replan | card | needs | nothing changes; it is reported in the morning message |
 | Link Shorts to videos | linkpack | card | needs | nothing changes; it is reported in the morning message |
-| A hit: link a second film | hit_lead | card | needs | nothing changes; it is reported in the morning message |
+| A hit: link a 2nd film | hit_lead | card | needs | nothing changes; it is reported in the morning message |
 | Look into Studio | studio_week | card | needs | nothing changes; it is reported in the morning message |
 | A model stopped working | model_dead | card | needs | nothing changes; it is reported in the morning message |
 | Pick the show's look | style_pick | card | needs | nothing changes; it is reported in the morning message |
@@ -1307,6 +1307,7 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | Keep this pace of Shorts | push_end | card | money | nothing changes; it is reported in the morning message |
 | The film check needs you | judge_small | card | money | nothing changes; it is reported in the morning message |
 | A sum cannot be read | money_cell | card | money | nothing changes; it is reported in the morning message |
+| Paused: unreadable cell | paused_bad | card | needs | nothing changes; it is reported in the morning message |
 | What this month needs | month_card | card | money | nothing changes; it is reported in the morning message |
 | Posting rests for now | posting_rest | card | needs | nothing changes; it is reported in the morning message |
 | The plan turns | plan_turn | inform | plan | nothing changes; it is reported in the morning message |

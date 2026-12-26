@@ -112,7 +112,7 @@ def test_every_reader_asks_the_one_function_and_the_cell_keeps_its_default():
     assert core.DEFAULTS["POST_BY_HAND_ON"][0] == "TRUE" and core.DEFAULTS["POST_BY_HAND_STATE"][0] == "{}"
     readers = [p for p in glob.glob("whatifs/**/*.py", recursive=True) if 'S("POST_BY_HAND_ON"' in open(p, encoding="utf-8").read()]
     assert readers == ["whatifs/handback.py"], readers
-    want = {"whatifs/release.py": 4, "whatifs/shorts2.py": 1, "whatifs/shown.py": 1, "whatifs/storyrun.py": 1}
+    want = {"whatifs/scenecut.py": 1, "whatifs/release.py": 4, "whatifs/shorts2.py": 1, "whatifs/shown.py": 1, "whatifs/storyrun.py": 1}
     assert {p: open(p, encoding="utf-8").read().count("HB.by_hand(") for p in want} == want
     assert "HB.daily()" in open("whatifs/manage.py", encoding="utf-8").read()
 

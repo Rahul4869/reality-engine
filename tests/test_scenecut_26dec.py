@@ -183,6 +183,12 @@ def road(monkeypatch, setting, tmp_path):
     monkeypatch.setattr(DOOR, "may_start", lambda *a, **k: (True, "")); monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (True, ""))
     return drawn
 
+def test_a_scene_waits_for_no_person_once_the_program_uploads(road, tmp_path, monkeypatch):
+    from whatifs import handback as HB
+    _long(); _kept(tmp_path, *film()); HB._keep({"mode": "program", "program_from": core.iso(NOW - dt.timedelta(days=9))}); went = []
+    monkeypatch.setattr(SH, "_hand_over", lambda rec, *a, **k: went.append(rec["id"]) or {"status": "UPLOAD_PENDING"})
+    got = SC.run(LID, NOW); row = next(r for r in core.store().rows("Specials") if r.get("id") == got["id"]); assert went == [got["id"]] and row["status"] != SH.HAND_WAITS
+
 def test_the_road_of_one_scene_to_its_row(road, tmp_path, monkeypatch):
     _long(); _kept(tmp_path, *film())
     got = SC.run(LID, NOW)

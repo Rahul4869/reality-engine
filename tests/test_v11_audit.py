@@ -12,7 +12,9 @@ def test_every_workflow_parses():
 def test_jobs_that_run_the_pipeline_can_message_the_owner_and_start_jobs():
     for p in glob.glob(".github/workflows/*.yml"):
         t = open(p, encoding="utf-8").read()
-        if "GH_REPO: ${{ github.repository }}" in t:
+        if p.replace("\\", "/").endswith("/stage.yml"):      # THE STAGE (26 Dec 2026, a pin moved BY DESIGN): it draws, writes to nobody, holds no seller's key; only its last job may start the film's job
+            assert "WA_TOKEN" not in t and t.count("GH_MERGE_TOKEN: ${{ secrets.GH_MERGE_TOKEN }}") == 1 and t.index("GH_MERGE_TOKEN:") > t.index("\n  done:"), p
+        elif "GH_REPO: ${{ github.repository }}" in t:
             assert "WA_TOKEN: ${{ secrets.WA_TOKEN }}" in t, p
             if p.replace("\\", "/").endswith("/research.yml"):      # MEND2 M3 (the desk's ruling, 11 Dec): the job that reads web pages through models holds no merge
                 assert "GH_MERGE_TOKEN" not in t and "GH_ACTIONS_TOKEN" not in t and "github.token" not in t, p      # token - MEND2 ruling h2 (a pin moved BY DESIGN): it makes no GitHub call, so it holds no token at all (tests/test_mend2_11dec.py)

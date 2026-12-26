@@ -63,6 +63,7 @@ SHEET = (
     ("facebook", "description", "code", "read", "the title, the hook, at most 3 hashtags; no ask, no courtroom word, no link"),
     ("facebook", "ai", "code", "sent", "Meta's AI label (META_AI_LABEL_ON)"),
     ("facebook", "published", "code", "read", "published, not a draft"),
+    ("facebook", "cover", "code", "sent", "the Short's own cover, else a frame Facebook picks (SHORT_THUMB_ON)"),
 )
 
 def on(): return S("RELEASE_SHEET_ON", bool)
@@ -333,9 +334,9 @@ PHONE_WAIT_H = 24      # an upload that only waits (quota, the channel's limit) 
 def by_phone(now=None):
     """Row 39: what an upload by code could not put up goes the way of his phone (cell POST_BY_HAND_ON), as a story Short does: a long film (kind setfilm) and a scene Short (shown.scene_mark), passed by the judge. A scene Short
     becomes one whose file a person puts up: shorts2.hand_cards writes its card and posted_by_hand finds it. A long film gets its card here, and is found on the channel by its title. Returns how many were handed over."""
-    from whatifs import notify as NT, publicdoor as DOOR, publish as PUB, shorts2 as SH, shown as SHOWN
+    from whatifs import handback as HB, notify as NT, publicdoor as DOOR, publish as PUB, shorts2 as SH, shown as SHOWN
     from whatifs.manage import paused
-    if not S("POST_BY_HAND_ON", bool) or paused(): return 0
+    if not HB.asked() or paused(): return 0
     now = now or now_utc(); n = 0; yt = None
     old = lambda t: bool(t) and (now - t).total_seconds() >= PHONE_WAIT_H * 3600
     for r in store().rows("Specials"):

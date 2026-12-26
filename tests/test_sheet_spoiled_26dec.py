@@ -264,6 +264,15 @@ def test_finding11_formula_error_in_paused_pauses_and_tells_owner_once(gsheet):
     assert "\n" not in rows[0]["text"] and "#REF!" in rows[0]["text"]
 
 
+def test_the_card_of_an_unreadable_pause_has_a_name_says_what_to_type_and_leaves_once_mended(gsheet):
+    from whatifs import governor as G, notify as NT, plain
+    _add(gsheet, "Settings", key="PAUSED_UNTIL", value="next week"); core._settings_cache = None; assert MG.paused() is True
+    r, = core.store().rows("Owner_Actions"); assert r["kind"] in NT.KINDS and r["kind"] in NT.NAMES and r["kind"] in plain.TABLE and "2027-01-31" in r["text"]
+    G.tell_unreadable(); assert [x["kind"] for x in NT.open_rows()] == ["paused_bad"]      # not mended yet: it stands
+    core.set_setting("PAUSED_UNTIL", ""); core._settings_cache = None; assert MG.paused() is False
+    G.tell_unreadable(); assert NT.open_rows() == []
+
+
 # --- Finding 12 (Case 3c): doubled SCHEDULED row in Episodes ---
 def test_finding12_doubled_episode_row_updates_every_copy(gsheet):
     past = core.iso(core.now_utc() - dt.timedelta(hours=2))
