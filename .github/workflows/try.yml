@@ -1,0 +1,47 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: |
+          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.9,<5"; mkdir -p fonts; curl -sfL -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf
+          (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund | tail -1); WI_FAKE=1 python try_film.py keep.mp4 && ls -la keep.mp4*
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: stills
+          path: |
+            keep.mp4
+            keep.mp4.scenes/*.json
+          retention-days: 3
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: espeak-ng fonts-dejavu-core
+      - run: |
+          pip install -q -r requirements.txt pytest pytest-xdist pyyaml 2>&1 | tail -2
+          WI_FAKE=1 python -m pytest -q -n 4 --dist loadfile -p no:cacheprovider --tb=short tests/test_stageshot.py tests/test_comicstage.py tests/test_stagejob.py 2>&1 | tail -60
