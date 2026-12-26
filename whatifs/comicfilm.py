@@ -5,7 +5,7 @@
 from __future__ import annotations
 import datetime as dt, json, math, os, re, subprocess
 
-from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, scrub, store
+from whatifs.core import GoogleSignInDead, S, WORK, disk_full, iso, log, now_utc, parse_iso, scrub, store
 from whatifs import setfilm as SF, setplan as SPL, storyshort as ST
 
 IDEA, REC, PAPER, FORMAT = "comicidea", "comicrec", "comicfilm", "comic"      # kinds of rows on tab Stories (an idea, the short record, the film's paper); the format of its row on Specials
@@ -222,6 +222,17 @@ def _book_n(wk): return len([n for n in os.listdir(wk) if n.endswith(".json")]) 
 def _back_in(p):
     p.pop("out", None); _keep(p)
 
+AWAY_H = 20.0
+def _away(p, kind, line, now=None, at_once=False):
+    """Tell the owner once in one plain line when an outside service stops this film (at once for a dead key, missing model or full disk; after AWAY_H for weather)."""
+    from whatifs import notify as NT
+    now = now or now_utc(); a = p.setdefault("away", {}); t0 = parse_iso(a.get(kind))
+    if not t0: a[kind] = iso(now); t0 = now; _keep(p, now)
+    if a.get(kind + "_told") or (not at_once and now - t0 < dt.timedelta(hours=AWAY_H)): return
+    a[kind + "_told"] = True; _keep(p, now)
+    try: NT.send("slot_skipped", line, episode=p["id"], dedupe_key=f"comic_away|{p['id']}|{kind}")
+    except Exception as x: log(f"the line about the comic film was not sent: {scrub(x)[:120]}", "WARN")
+
 
 # ------------------------------------------------------------------ the voices and the clock
 KINDS = {"HE": "he", "MAN": "he", "MAN2": "he", "SHE": "she", "WOMAN": "she"}      # Job 82: the kind of each voice of VOICES
@@ -318,11 +329,11 @@ def hold_in(x, rate, got, holds):
             c = min(len(x), max(prev, int(round(float(u["end"]) * rate)))); parts += [x[prev:c], np.zeros(n, x.dtype)]; prev = c; shift += n / rate
     return (np.concatenate(parts + [x[prev:]]) if parts else x), moved, shift
 
-def speak(p, lines, wd, people=()):
+def speak(p, lines, wd, people=(), now=None):
     """Every line spoken by the story road's voices, a piece at a time (pieces), each piece kept at once (voice<k>) and asked for at the money stop; then joined (as setfilm.speak): {"seconds", "units", "clock"}
     and voice.wav. The clock: {"words": [{"w","t0","t1"}], "lines": [{"first","last","who"}]}. A silent line is bought from nobody: so many seconds of silence, and one wordless entry of its own in the clock."""
     import contextlib, numpy as np, soundfile as sf
-    from whatifs import storyvoice as SV
+    from whatifs import steward as STW, storyvoice as SV, voice as V
     runs = pieces(lines); units, waves, at, rate = [], [], 0.0, 0; words = lambda k: sum(len(lines[i]["say"].split()) for r in runs[k:] for i in r) / ST.WPS
     quiet = {i: s for i, l in enumerate(lines) if (s := silence(l)) is not None}
     def after(i):      # the silent lines that follow line i (-1 = that open the film)
@@ -337,8 +348,13 @@ def speak(p, lines, wd, people=()):
         if not os.path.exists(js):
             SF._clock(MINUTES["voice"]); _pays(p, f"the voices from piece {k + 1}", lambda q: voice_inr(words(k), (q.get("flags") or {}).get("cheap"), most=True), "voice")
             _sent(p, f"voice{k}")
-            with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else contextlib.nullcontext()):
-                v = SV.speak(_story([lines[i] for i in run], people), p["id"], os.path.join(wd, f"voice_{k}"))
+            try:
+                with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else contextlib.nullcontext()):
+                    v = SV.speak(_story([lines[i] for i in run], people), p["id"], os.path.join(wd, f"voice_{k}"))
+            except V.NewVoiceOnce as e:
+                _back_in(p); fault = STW.account_fault(e)
+                if fault != "money": _away(p, "voice", f"The comic film '{p['title']}' waits at voice piece {k + 1}: the voice seller did not answer ({scrub(e)[:120]}). Paid pieces are kept and it goes on by itself.", now, at_once=fault == "key")
+                raise Waits(f"the voice seller did not answer ({scrub(e)[:120]}): next job resumes from piece {k + 1}")
             x, r = sf.read(v["wav"], dtype="float32"); x = x if x.ndim == 1 else x.mean(1); size = int(round(v["seconds"] * r)); sf.write(wav, np.pad(x[:size], (0, max(0, size - len(x)))), r)
             with open(js, "w", encoding="utf-8", newline="\n") as f: json.dump({"seconds": v["seconds"], "units": v["timeline"]["units"]}, f)
             SF._store(p, f"voice{k}", wd, [os.path.basename(js), os.path.basename(wav)]); _back_in(p)
@@ -603,7 +619,7 @@ def line_units(lines, clock):
     return out
 
 # ------------------------------------------------------------------ the writing, also ahead of its film
-def _write(p, wd, have, ep=None, ask=None, points=()):
+def _write(p, wd, have, ep=None, ask=None, points=(), now=None):
     """Step 1: the script, each step of it kept as it comes. ep = the id its calls are booked on (the film's own; a paper ahead on the free credit: a credit id, and then it gets its further tries: comicwrite.CREDIT_TRIES).
     points = the new points of the law a finished paper is mended by, once."""
     from whatifs import comicwrite as CW
@@ -613,13 +629,24 @@ def _write(p, wd, have, ep=None, ask=None, points=()):
         done = {n for n in os.listdir(wk) if n.endswith(".json")}      # comicwrite's Book writes each step's result once
         if done - kept: SF._store(p, "write", wd, [os.path.join("write", n) for n in sorted(done)]); kept.update(done)
     def spent(ep): keep_book(); _sent(p, f"write:{_book_n(wk)}"); return _had(ep)      # before each of its paid calls: what it wrote so far is kept, then the call goes out
+    was_save = CW.Book._on_save; CW.Book._on_save = keep_book
     try:
         with _no8((p.get("flags") or {}).get("no8")): w = CW.run(dict(p["plan"], next=p.get("next") or ""), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, "") + (0.0 if own else CW.more_inr(tries)), work=wk, tries=tries, points=points)
+    except CW.Away as x:
+        keep_book(); _back_in(p); why = scrub(x)[:160]
+        from whatifs import drift as DR, steward as STW
+        who = DR.whose(DR.away(x)) if DR.away(x) else ("Anthropic (Claude)" if "claude" in why.lower() else "Google" if "gemini" in why.lower() else "a writing service")
+        is404, is_key = bool(re.search(r"\b404\b|not[_ ]found", why, re.I)), STW.account_fault(x) == "key"
+        kind, msg = (("write_key", f"The comic film '{p['title']}' waits: {who} refused our key ({why}). What is written so far is kept and it goes on once the key works.") if is_key
+                     else ("write_404", f"The comic film '{p['title']}' waits: {who} said the model was not found ({why}). What is written so far is kept and it goes on once the model is updated.") if is404
+                     else ("write_down", f"The comic film '{p['title']}' waits: {who} has not answered ({why}). What is written so far is kept and it goes on by itself."))
+        _away(p, kind, msg, now, at_once=is_key or is404); raise Waits(f"writing waits: {why}")
     except CW.NotReady as x:
         keep_book(); _back_in(p)
         if not points: _shelve(p, x.faults)
         raise NotReady(f"its script: {x}")
     except CW.Held as x: keep_book(); _back_in(p); raise Held(f"its script: {x}")
+    finally: CW.Book._on_save = was_save
     keep_book()
     with open(at("script.json"), "w", encoding="utf-8", newline="\n") as h: json.dump(dict(w, plan=p["plan"]), h)
     SF._store(p, "script", wd, ["script.json"]); _back_in(p)
@@ -634,9 +661,10 @@ def _relaw(p, wd, have, now, ep=None, ask=None):
     from whatifs import comicwrite as CW
     points = CW.new_points(p.get("law"))
     if not points: return
-    mends = p.get("mends", []) + [points]
+    mends, was = p.get("mends", []) + [points], p.get("law")
     p["law"] = CW.law_marks(); _keep(p, now)      # said first: a job killed in it does not try again
     try: _write(p, wd, have, ep, ask, mends); p["mends"] = mends; _keep(p, now); log(f"comic film {p['id']}: its paper met {len(points)} new points of the law", "INFO", p["id"])
+    except Waits: p["law"] = was; p.pop("own_mend", None); _keep(p, now); raise      # the writer was away, nothing is judged yet: the next job mends it
     except Held as x: _back_in(p); log(f"comic film {p['id']}: the mend by the law's new points did not hold, the paper stays as it was: {scrub(x)[:200]}", "WARN", p["id"])
 
 def _picked_up():
@@ -700,7 +728,10 @@ def write_ahead(now=None):
             if ep: ep = p.setdefault("ep", ep)      # picked up on another day: the same id, so its own stop still counts what it cost
             _keep(p, now)
             if not half: _take(w[0], now)
-            try: _write(p, wd, SF._back(p, wd) if half else {}, ep, ask)
+            try: _write(p, wd, SF._back(p, wd) if half else {}, ep, ask, now=now)
+            except Waits as x:
+                if half: p["picked"] = max(0, int(p.get("picked") or 1) - 1); _keep(p, now)
+                return f"waits:{x}"
             except Held as x: return str(x)      # a fault of this paper, not of the lane
             return ""
         status, why = FIN.wide_run("story", writing_inr() + CW.more_inr(), lambda: job(FIN.wide_id("story", now, p["id"]), credit), now)
@@ -708,6 +739,7 @@ def write_ahead(now=None):
         if status != "ran":
             if any(r.get("id") == p["id"] for r, _d in papers()) and "write" not in SF._rows(p): _dropped(p, f"broken: {scrub(why)[:120]}", now)
             return none(f"{status}: {why}")
+        if why and why.startswith("waits:"): return none(why)
         if why: _close(p, f"refused: {scrub(why)[:160]}", now); log(f"comic film {p['id']}: its paper is refused: {scrub(why)[:200]}", "WARN", p["id"]); return none(why)
         p["step"] = "ready"; p.pop("out", None); _keep(p, now); log(f"comic film {p['id']}: its paper is written ahead", "INFO", p["id"]); return {"written": 1, "id": p["id"]}
     except Exception as x: log(f"comic films: no paper was written ahead: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return none(scrub(x)[:200])
@@ -740,14 +772,14 @@ def make(p, wd, now, have=None):
     elif out: raise Held(f"a paid call ({out}) went out with a job that was killed and was not kept: it is not paid twice")
     if "script" not in have:                                              # 1. the script
         p["step"] = "script"; SF._clock(MINUTES["script"]); _pays(p, "the script", 0.0, "")
-        _write(p, wd, have)
+        _write(p, wd, have, now=now)
     elif "voice" not in have and not p.get("own_mend") and CW.new_points(p.get("law")):      # a paper that waited meets what the law and our films learned meanwhile; on the month's money once a film
         SF._clock(MINUTES["script"]); from whatifs import governor as G; ok, why = G.extras_allowed(relaw_inr(), kind="film", ref=p["id"])
         if not ok: raise Waits(f"money: {why}")
         p["own_mend"] = True; _relaw(p, wd, have, now)
     script = load("script.json")
     if "voice" not in have:                                               # 2. the voices, 3. the clock
-        p["step"] = "voice"; v = speak(p, script["lines"], wd, (script.get("paper") or {}).get("people") or ())
+        p["step"] = "voice"; v = speak(p, script["lines"], wd, (script.get("paper") or {}).get("people") or (), now=now)
         if staged(script):
             from whatifs import stagesound as SO
             v["clock"]["held"] = SO.held(script, v["clock"])
@@ -779,7 +811,9 @@ def make(p, wd, now, have=None):
             p["rounds"] = int(p.get("rounds") or 0) + 1; _keep(p); under = max(under, mend(p, script, ev, wd)); continue
         p["verdict"] = [status, {k: ev.get(k) for k in ("why", "faults", "mend", "not_checked", "digest")}]; _back_in(p)
     status, ev = p["verdict"]
-    if status == "void": p.pop("verdict"); _keep(p); raise Waits(f"its check gave no verdict ({scrub(ev.get('why') or '')[:120]}): the next job asks again")
+    if status == "void":
+        p.pop("verdict"); _keep(p); _away(p, "check", f"The comic film '{p['title']}' waits: its check judge gave no verdict ({scrub(ev.get('why') or '')[:120]}). The finished film is kept and it goes on by itself.", now)
+        raise Waits(f"its check gave no verdict ({scrub(ev.get('why') or '')[:120]}): the next job asks again")
     if status != "pass":
         if _again(p, script, wd, ev): return make(p, wd, now, _notes(p))
         raise Held(f"its check said no: {scrub(ev.get('why') or '')[:160]}")
@@ -800,12 +834,16 @@ def make(p, wd, now, have=None):
     if not row:
         from whatifs.org import learning as LRN
         heard = line_units(script["lines"], v["clock"])
+        kept = SH._keep_master(p["id"], at("film.mp4"), cv[0], now)
+        if not kept.get("file"): _away(p, "drive", f"The comic film '{p['title']}' waits: Google Drive did not keep its finished file. It tries again by itself.", now); raise Waits("Drive did not keep the finished film: the next job tries again")
         row = {"line_map": json.dumps(LRN.line_map(heard, []), separators=(",", ":")), "hook": re.split(r"(?<=[.?!])\s+", heard[0]["text"].strip())[0] if heard else "", "slate": f"comic:{p.get('idea') or ''}",
                "ts": iso(now), "id": p["id"], "kind": KIND, "format": FORMAT, "title": p["title"], "status": DOOR.NO_VERDICT, "premise": (p["plan"].get("wish") or "")[:300], "sec": round(v["seconds"], 1),
-               "script": "\n".join(l["say"] for l in spoken_lines(script["lines"]))[:40000], "yt_id": "", **SH._keep_master(p["id"], at("film.mp4"), cv[0], now)}
+               "script": "\n".join(l["say"] for l in spoken_lines(script["lines"]))[:40000], "yt_id": "", **kept}
         store().append("Specials", [row]); p["mastered"] = int(p.get("again") or 0); _keep(p)
     elif int(p.get("again") or 0) != int(p.get("mastered") or 0):      # drawn again after the door's no: the row holds the new cut and waits for its judge
-        store().update("Specials", "id", p["id"], {"status": DOOR.NO_VERDICT, "sec": round(v["seconds"], 1), **SH._keep_master(p["id"], at("film.mp4"), cv[0], now)}); p["mastered"] = int(p.get("again") or 0); _keep(p)
+        kept = SH._keep_master(p["id"], at("film.mp4"), cv[0], now)
+        if not kept.get("file"): _away(p, "drive", f"The comic film '{p['title']}' waits: Google Drive did not keep its finished file. It tries again by itself.", now); raise Waits("Drive did not keep the finished film: the next job tries again")
+        store().update("Specials", "id", p["id"], {"status": DOOR.NO_VERDICT, "sec": round(v["seconds"], 1), **kept}); p["mastered"] = int(p.get("again") or 0); _keep(p)
     if DOOR.verdict(p["id"])[0] == "void":                                                             # 9. THE DOOR'S JUDGE: only it writes a pass (publicdoor.sweep, for format comic setjudge's own branch)
         p["step"] = "door"; _pays(p, "the door's look", look_inr(v["seconds"], most=True), "door"); _sent(p, "door"); DOOR.sweep(now, only=p["id"]); p["door"] = True; _back_in(p)
     said = DOOR.verdict(p["id"])[0]
@@ -938,6 +976,7 @@ def send(row, private, now=None):
     wd = os.path.join(WORK, str(fid)); os.makedirs(wd, exist_ok=True)
     if was == SENDING:
         try: got = _found(row, private, now, wd)
+        except GoogleSignInDead: raise
         except Exception as x: log(f"comic film {fid}: our list of uploads could not be read, nothing is sent: {scrub(x)[:160]}", "WARN", fid); return {"status": SENDING}
         if got: return got
         if not old.get("after"): _try(fid, {"n": 0, "after": later_at, "first": first}, now); return {"status": SENDING}      # a job ended in its upload: YouTube's list gets its day first
@@ -953,6 +992,7 @@ def send(row, private, now=None):
     try:
         if private: got = {"yt_id": PUB.yt_upload(path, row["title"], desc, tags, privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "PRIVATE (the desk looks at it and opens it)"}
         else: got = SPO._publish_long(path, row["title"], desc, fid, kind=KIND, tags=tags, publish_at=at)
+    except GoogleSignInDead: _try(fid, dict(old, first=first), now); store().update("Specials", "id", fid, {"status": was}); raise
     except DR.QuotaHeld as x: log(f"comic film {fid}: {scrub(x)[:160]}", "INFO", fid); _try(fid, dict(old, first=first), now); store().update("Specials", "id", fid, {"status": was}); return {"status": was}      # no request was sent: the next job asks again
     except Exception as x:
         log(f"comic film {fid}: its upload broke: {scrub(x)[:160]}", "WARN", fid)
@@ -1018,6 +1058,7 @@ def run(now=None, hand=False):
         what = due(now, hand)
         if what == "send": r = send(unsent(now), private, now); return {"ok": bool(r.get("yt_id")), "did": what, "id": r.get("yt_id") or ""}
         if what == "film": return _film(now, private)
+    except GoogleSignInDead: raise
     except Exception as x: log(f"comic films: the job broke: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return {"ok": False, "why": scrub(x)[:200]}
     return {"ok": False, "skipped": "nothing is due"}
 
@@ -1037,6 +1078,15 @@ def _film(now, private):
         _keep(p, now); return {"ok": False, "waits": str(x), "id": p["id"]}
     except DoorNo as x: _close(p, f"none: {x}", now); return {"ok": False, "why": str(x), "id": p["id"]}
     except Held as x: return _none(p, scrub(x)[:200], now)
+    except Exception as x:
+        from whatifs import drift as DR
+        if disk_full(x):
+            p["jobs"] -= 1; _away(p, "disk", f"The comic film '{p['title']}' waits: the runner's disk filled up while putting it together. Paid pieces are kept and the next job goes on from where it was.", now, at_once=True); _keep(p, now)
+            return {"ok": False, "waits": "disk full", "id": p["id"]}
+        if not p.get("out") and (DR.away(x) or "drive" in str(x).lower()):
+            p["jobs"] -= 1; _away(p, "drive", f"The comic film '{p['title']}' waits: Google Drive could not be reached ({scrub(x)[:120]}). Paid pieces are kept and it goes on by itself.", now); _keep(p, now)
+            return {"ok": False, "waits": scrub(x)[:160], "id": p["id"]}
+        raise
     finally: G.film_over()
     _close(p, f"made: {p['id']}", now); log(f"comic film {p['id']}: {float(row['sec'] or 0):.0f} s, made", "INFO", p["id"])
     sent = send(row, private, now)

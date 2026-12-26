@@ -200,6 +200,10 @@ class Held(RuntimeError):
     """The writing stops here: the money has no room for the next call, a reply could not be read twice, or the story does not hold."""
 
 
+class Away(RuntimeError):
+    """An outside writing service did not answer (5xx, 401, 404, quota/credit closed): the film waits and keeps what it wrote so far."""
+
+
 class NotReady(Held):
     """A paper still faulty after its repairs: it goes back to the shelf as not ready, its faults written, and the next idea is taken."""
     def __init__(self, faults, paper, lines):
@@ -378,6 +382,7 @@ def _json(r):
 
 class Book:
     """The work folder of one film's writing: each step's result is kept as it comes, so a second run pays nothing twice."""
+    _on_save = None
     def __init__(self, ep, work=None):
         from whatifs import core
         self.dir = work or os.path.join(core.WORK, "comic", str(ep)); os.makedirs(self.dir, exist_ok=True); self.usual = self.top = 0.0; self.tag = ""      # tag: the steps after a mend by the law's new points stand beside the old ones
@@ -392,6 +397,7 @@ class Book:
             u, t = purse.usual, purse.top; v = make(); d = {"result": v, "usual": round(purse.usual - u, 2), "most": round(purse.top - t, 2)}
             with open(p + ".part", "w", encoding="utf-8") as f: json.dump(d, f)
             os.replace(p + ".part", p)
+            if Book._on_save: Book._on_save()
         self.usual += d["usual"]; self.top += d["most"]; return d["result"]
 
 
@@ -401,10 +407,15 @@ class _Failed(Exception):
 
 def ask_read(purse, ask, step, system, prompt, read, role=None):
     """One step's call and its reading. A call that fails or a reply that cannot be read (none is one) is asked once more, then Held, with one log line. None = step 8 left out for the money."""
+    from whatifs import drift as DR, models as M
     def guarded(*a, **k):
         try: return ask(*a, **k)
-        except Held: raise
-        except RuntimeError as e: raise _Failed(str(e)) from e
+        except (Held, Away): raise
+        except M.Truncated as e: raise Held(f"{step}: the reply was cut off at the token limit ({str(e)[:160]})") from e
+        except RuntimeError as e:
+            if "reply was cut" in str(e).lower(): raise Held(f"{step}: the reply was cut off at the token limit ({str(e)[:160]})") from e
+            if DR.away(e) or isinstance(e, M.LaneClosed) or re.search(r"\b404\b|not[_ ]found|monthly budget cap|no opus today", str(e), re.I): raise Away(str(e)) from e
+            raise _Failed(str(e)) from e
     why = ""
     for n in range(2):
         try:
