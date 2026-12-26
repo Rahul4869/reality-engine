@@ -18,8 +18,8 @@ def _keep_calls(base, calls):
 
 
 # ------------------------------------------------------------------ A: the cell; with "cutout" nothing changes
-def test_a_the_cell_is_cutout_as_shipped_and_stands_last():
-    assert core.DEFAULTS["COMIC_DRAWER"][0] == "cutout" and '"stage"' in core.DEFAULTS["COMIC_DRAWER"][1] and list(core.DEFAULTS)[-1] == "COMIC_DRAWER"
+def test_a_the_cell_is_stage_as_shipped():
+    assert core.DEFAULTS["COMIC_DRAWER"][0] == "stage" and '"stage"' in core.DEFAULTS["COMIC_DRAWER"][1]
 
 
 @pytest.mark.parametrize("base, calls_were, rows_were, keys", [(T.Writer, "99d56d136fdac4f1a11716bcc3a9ff91", "b187c327cf775a6fda97c26b83152191", 3), (T.Shooter, "e08a47756078db9830befd404f8bc93d", "97aecfb4caeb9da5a21472d781252435", 4)])

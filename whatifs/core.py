@@ -2203,7 +2203,7 @@ DEFAULTS = {
  "SILENCE_SINCE": ("", "auto - FOREVER 1: the first running tick with a slot in the plan (the silence is counted from here); empty in a pause and while the month is all out"),
  "SILENCE_TOLD_AT": ("", "auto - FOREVER 1: when the card of the silence was last sent (again after 7 days)"),
  "SILENCE_STOP": ("", "auto - FOREVER 1: time|code|why - what last stopped the job that makes the Shorts before it began; empty after a Short was made"),
-"COMIC_DRAWER": ("cutout", "JOB 84: who draws a long film: \"cutout\" (the library of flat drawings) or \"stage\" (our own stage, jointed figures in real rooms); a film is written for the drawer it will have and keeps it"),
+"COMIC_DRAWER": ("stage", "JOB 84: who draws a long film: \"cutout\" (the library of flat drawings) or \"stage\" (our own stage, jointed figures in real rooms); a film is written for the drawer it will have and keeps it"),
  "STAGE_ROAD": ("auto", "Where the scenes of a film of the stage are drawn: auto = GitHub's machines while the code is public, Modal's ordinary processors (inside FREE_MOTION_USD_MONTH) once it is private; machines or modal = always there. What Modal does not bring home GitHub draws"),
 }
 _settings_cache = None
