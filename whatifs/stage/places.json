@@ -11,5 +11,5 @@
 "office": {"spots":{"lift":"lift","clock":"clock","window":"window","desks":"desk","aisle":"","front":""},"things":["lift"],"put":["desk","printer"],"walls":["lift","wall"],"lights":["day","evening","night"],"kind":"inside"},
 "park": {"spots":{"bench_left":"bench_left","bench_right":"bench_right","path_a":"","path_b":"","path_c":"","grass":""},"things":[],"put":["bench","bin"],"walls":["lamp","tree"],"lights":["day","evening","night"],"kind":"outside"},
 "square": {"spots":{"front":"fountain","front_left":"fountain","front_right":"fountain","back_left":"fountain","back_right":"fountain","lamp":"lamp post"},"things":[],"put":["basin","bench"],"walls":["house","lamp"],"lights":["day","evening","night","rain"],"kind":"outside"},
-"street": {"spots":{"a":"","b":"house door","c":"","d":"","e":"kerb","f":"bin"},"things":["bus","window"],"put":["bin"],"walls":["bus","house","lamp"],"lights":["day","evening","night","rain"],"kind":"outside"}
+"street": {"spots":{"a":"bin","b":"house door","c":"","d":"","e":"kerb","f":""},"things":["bus","window"],"put":["bin"],"walls":["bus","house","lamp"],"lights":["day","evening","night","rain"],"kind":"outside"}
 }

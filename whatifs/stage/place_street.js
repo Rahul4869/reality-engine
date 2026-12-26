@@ -34,8 +34,8 @@ export function place(o = {}) {
   K.far = [-21, 21].map(x => add(flat(15, 7.5, far, x, 3.75, 6, { ry: x < 0 ? Math.PI / 2 : -Math.PI / 2, transparent: true })));
   const S = new Kit({ line: 0.8 }); cable(S, [-6, 5.0, 0.1], [0, 5.2, 0.1], 0.35); cable(S, [0, 5.2, 0.1], [6, 4.6, 0.1], 0.3);
   // the washing line over the pavement, one cream sheet on it
-  for (const x of [3.7, 5.9]) S.rod([x, 3.0, 0.02], [x, 2.92, 1.25], 0.022, NAVY, { solid: false }); cable(S, [3.7, 2.92, 1.25], [5.9, 2.92, 1.25], 0.06, '#c9d2dc');
-  S.shape([[0, 0], [1.3, 0], [1.34, -0.86], [1.0, -0.8], [0.66, -0.9], [0.3, -0.8], [-0.03, -0.86]], 0.02, '#e4e0d4', 4.05, 2.89, 1.25, { solid: false }); for (const x of [4.38, 4.72, 5.03]) S.box(0.02, 0.72, 0.026, '#c4c4d2', x, 2.5, 1.25, { solid: false, line: 0 }); for (const x of [4.12, 5.28]) S.box(0.04, 0.1, 0.05, WARM, x, 2.92, 1.25, { solid: false });
+  for (const x of [-5.6, -3.4]) S.rod([x, 3.0, 0.02], [x, 2.92, 1.25], 0.022, NAVY, { solid: false }); cable(S, [-5.6, 2.92, 1.25], [-3.4, 2.92, 1.25], 0.06, '#c9d2dc');
+  S.shape([[0, 0], [1.3, 0], [1.34, -0.86], [1.0, -0.8], [0.66, -0.9], [0.3, -0.8], [-0.03, -0.86]], 0.02, '#e4e0d4', -5.2, 2.89, 1.25, { solid: false }); for (const x of [-4.87, -4.53, -4.22]) S.box(0.02, 0.72, 0.026, '#c4c4d2', x, 2.5, 1.25, { solid: false, line: 0 }); for (const x of [-5.13, -3.97]) S.box(0.04, 0.1, 0.05, WARM, x, 2.92, 1.25, { solid: false });
   // five borrowed umbrellas, striped, set down to dry along the fronts
   [['#a8452f', '#e4d8c0', -5.25, 0.5, 0.5], ['#2f6f73', '#c9b48c', -5.9, 0.75, -0.3], ['#d98c37', '#274964', 3.95, 0.45, 0.25], ['#6a5a8c', '#d9cdb8', 4.55, 0.55, -0.45], ['#4f7a52', '#e4d8c0', -8.4, 0.5, 0.2]].forEach(([a, b, x, z, tilt]) => {
     for (let i = 0; i < 8; i++) S.add(new THREE.SphereGeometry(0.36, 3, 4, i * Math.PI / 4, Math.PI / 4, 0, Math.PI * 0.36), i % 2 ? a : b, x, 0.04, z, { rz: tilt, rx: 0.5, solid: false, line: 0.6 }); S.rod([x, 0.1, z + 0.1], [x - tilt * 0.3, 0.62, z + 0.36], 0.012, '#3a3d46', { solid: false }); });
@@ -50,21 +50,20 @@ export function place(o = {}) {
   // rain: three flat curtains of streaks that fall with t, only when wet
   const rt = drawTex(256, 512, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(225,232,240,0.55)'; g.lineWidth = 1.5; for (let i = 0; i < 90; i++) { const x = (i * 83.7) % w, y = (i * 151.3) % h; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 3, y + 26); g.stroke(); } }, { repeat: 1 });
   K.rain = [1.0, 4.1, 8.8].map((z, i) => { const m = flat(36, 18, rt, 0, 9, z - 0.5, { transparent: true, glow: 0.6, order: 2 }); m.material.uniforms.uTile.value.set(10 + i * 3, 3); m.material.uniforms.uColor.value.set('#ffffff'); m.castShadow = false; return add(m); });
-  K.spots = { a: { x: -3.6, z: 1.3, yaw: 0.2, what: '' }, b: { x: -1.5, z: 1.25, yaw: 0, what: 'house door' }, c: { x: 0.9, z: 1.3, yaw: -0.2, what: '' },
-    d: { x: -2.6, z: 2.35, yaw: 0.4, what: '' }, e: { x: 0.0, z: 2.3, yaw: Math.PI, what: 'kerb' }, f: { x: 2.2, z: 2.2, yaw: -0.5, what: 'bin' } };
+  K.spots = { a: { x: -3.6, z: 1.3, yaw: 0.2, what: 'bin' }, b: { x: -1.5, z: 1.25, yaw: 0, what: 'house door' }, c: { x: 0.9, z: 1.3, yaw: -0.2, what: '' },
+    d: { x: -2.6, z: 2.35, yaw: 0.4, what: '' }, e: { x: 0.0, z: 2.3, yaw: Math.PI, what: 'kerb' }, f: { x: 2.2, z: 2.2, yaw: -0.5, what: '' } };
   K.views = { front: { p: [-0.4, 1.55, 9.2], look: [-0.4, 1.6, 0], fov: 42 }, left: { p: [-5.0, 1.6, 8.2], look: [2.0, 1.4, 1.0], fov: 44 }, right: { p: [5.3, 1.6, 8.6], look: [-2.2, 1.4, 1.0], fov: 44 } };
   K.see = () => {};
   K.light = n => { const s = STATES[n] ? n : 'day', S = STATES[s], on = s !== 'day'; K.bulbs.visible = on; real.tex.set(on ? 'room_lit' : 'day', wet); K.puddles.visible = wet; K.rain.forEach(m => m.visible = wet); K.road.material.uniforms.uColor.value.set(wet ? '#a8adc8' : '#ffffff');
     K.far.forEach(f => f.material.uniforms.uColor.value.set(S.far)); lights(s); U.uLampOn.value = 0; U.uRimOn.value = s === 'night' ? 1 : 0;
     const lamp = x => ({ kind: 'cone', at: [x, 3.83, 3.2], to: [x, 0, 2.4], deg: 31, col: '#ffdf9a', gain: 1.75, k: S.lamp });
     pools(on ? [lamp(-1.95), { kind: 'ground', at: [DOOR, 0, -0.05], dir: [0, 0, 1], len: 2.6, w: [0.48, 1.05], col: '#ffbe6a', gain: 1.8, k: s === 'night' ? 1 : 0.6 },
-      { kind: 'ground', at: [5.75, 0, 3.75], dir: [-1, 0, 0], len: 6, w: [0.12, 0.65], col: '#e8f6f4', gain: 2.0, k: s === 'night' ? 1 : 0 }, { kind: 'ground', at: [5.75, 0, 5.1], dir: [-1, 0, 0], len: 6, w: [0.12, 0.65], col: '#e8f6f4', gain: 2.0, k: s === 'night' ? 1 : 0 }, lamp(5.0)] : []);
+      { kind: 'ground', at: [5.75, 0, 3.75], dir: [-1, 0, 0], len: 4.5, w: [0.1, 0.42], col: '#e8f6f4', gain: 1.4, k: s === 'night' ? 0.7 : 0 }, { kind: 'ground', at: [5.75, 0, 5.1], dir: [-1, 0, 0], len: 4.5, w: [0.1, 0.42], col: '#e8f6f4', gain: 1.4, k: s === 'night' ? 0.7 : 0 }, lamp(5.0)] : []);
     const day = wet && !on; U.uKeyRoom.value.set(day ? '#d9dde2' : S.lit); U.uShRoom.value.set(S.shade); return { key: S.key, back: day ? '#8e979e' : wet && on ? '#283050' : S.back }; };
   K.things = { window: { open: k => real.open(k), at: [-2.6, 4.55, 0.1] }, bus: { open: k => B.open(k), at: [6.75, 1.2, 3.1] } };
   K.put = { bin: [-4.9, 0.79, 0.45] }; K.walls = { house: { x: -5.6, y: 1.6, z: 0.012, yaw: 0 }, lamp: { x: -7.5, y: 1.6, z: 2.81, yaw: 0 }, bus: { x: 12.6, y: 0.85, z: 3.14, yaw: Math.PI } };
   // before the lens: the post of a lamp and the top of a rail
   near(K, 'front', { x: -0.68, top: 0.14, w: 0.3, d: 2.2 }, (k, w, h) => { k.rod([-w / 2, -0.02, 0], [w / 2, -0.02, 0], 0.03, NAVY); for (let i = 0; i <= 5; i++) k.rod([-w / 2 + i * w / 5, 0, 0], [-w / 2 + i * w / 5, -h, 0], 0.016, NAVY); });
-  near(K, 'front', { x: 0.62, top: 0.99, w: 0.04, d: 3.2 }, (k, w, h) => { k.cyl(0.08, 0.08, h, '#10203c', 0, -h / 2, 0, { s: 12 }); });
   K.reset = () => { K.things.window.open(0); B.open(0); dw.open(1); }; K.update = t => { K.rain.forEach((m, i) => { m.position.y = 9 - ((t * (5 + 1.5 * i)) % 6); }); }; // the streaks repeat every 6 m: falling is a shift
   return K;
 }
