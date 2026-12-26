@@ -169,7 +169,7 @@ export function lit(R, scene, cam, o = {}) {
     if (buildBeams(state)) { scene.add(beamGroup); beamsIn = true; }
     R.setRenderTarget(null); R.autoClear = true; R.render(scene, cam);
     if (oldShadowAuto) R.shadowMap.autoUpdate = false;            // the glow's drawing needs no new ones
-    baseInfo = { ...R.info.render };
+    baseInfo = { ...R.info.render }; delete baseInfo.frame;      // three.js sends a body to the graphics card once a number of `frame`: turned back, the next picture keeps the old pose
     if (beamsIn) { scene.remove(beamGroup); beamsIn = false; }
 
     U.uOnlyGlow.value = 1; U.uMirrorOn.value = 0; U.uGrade.value.w = 0; scene.background = null;

@@ -93,6 +93,10 @@ export async function film(R, W, H, grab, q, log) {
     }
     await grab('lightcheck_synth.jpg');
   }
+  { // a body whose points moved since the last picture (a figure, at every cut) stands in its new place in the first picture already
+    const S = synth(), P = S.win.geometry.attributes.position; S.shot('lit'); for (let i = 0; i < P.count; i++) P.setX(i, P.getX(i) - 1.0); P.needsUpdate = true;
+    const A = S.shot('lit'), B = S.shot('lit'), d = maxDiff(A, B); say(d === 0, 'moved-body-at-once', `largest difference between the first and the second picture after a move ${d} of 255 (needs 0)`);
+  }
   // ---- a beam cone over a grey room: soft across, gone before the floor, gone along its axis, not drawn by day
   { const sc = new THREE.Scene(), L = sun(sc), cam = new THREE.PerspectiveCamera(45, W / H, 0.05, 200);
     const mk = (geo, x, y, z, rx = 0) => { const m = new THREE.Mesh(geo, mat('#808080', { flat: 1 })); m.position.set(x, y, z); m.rotation.x = rx; m.receiveShadow = true; sc.add(m); return m; };
