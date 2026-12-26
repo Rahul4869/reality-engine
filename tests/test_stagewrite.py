@@ -114,3 +114,70 @@ def test_b_the_rooms_keep_the_money_stop(tmp_path):
     w = Planted(); purse, book = box(tmp_path, spent=lambda ep: CW.STOP_INR - CW.KEEP_INR)
     with pytest.raises(CW.Held, match="money"): ST.rooms_step(paper(), purse, w, book)
     assert w.log == []
+
+
+# ------------------------------------------------------------------ C: the shots
+def run(tmp_path, w, ep="S1", lines=None):
+    purse, book = box(tmp_path, ep)
+    return ST.run(SPINE, lines or paper(), [{"name": "spoons", "line": 0}], book, purse, w)
+
+
+def hard(got):
+    return ST.hard_faults(got["rows"], got["lines"], CW.cast(got["lines"], got["paper"]), got["rooms"])
+
+
+def test_c_the_order_says_the_nine_points_and_the_picture_rules_and_the_stages_words():
+    s = ST.shots_system(CW.cast(paper(), SPINE))
+    for w in ("3 to 4.5 seconds", "2.9", "starts on a word of a line", '"all"', "one shot in four", "half of the shots are near", "same view and size", "once in two minutes", "every 20 seconds",
+              "first two seconds", "No silent walk", "One clear deed", "understood something", "under 1.5 seconds", '"seen"', '"shown"', "to_spot", "held or laid down",
+              "front or three quarters", "at least a third", "chin and hair"):
+        assert w in s, w
+    for words in SR.WORDS.values(): assert "|".join(words) in s or all(w in s for w in words)
+    assert "|".join(SR.SPOTS) in s and "|".join(SR.ACTIONS) in s and "|".join(SR.FACES) in s and all(k in s for k in SR.KEYS)
+
+
+def test_c_the_rows_are_written_in_three_parts_with_the_rooms_and_come_out_in_the_stages_form(tmp_path):
+    w = Planted(); got = run(tmp_path, w)
+    assert w.steps() == ["rooms", "shots", "shots", "shots"] and "THE ROOMS" in w.log[1][2] and "fridge" in w.log[1][2] and {x[0] for x in w.log} == {"story_reader"}
+    assert got["drawer"] == "stage" and [r["place"] for r in got["rooms"]] == list(PLACES) and all(tuple(r) == SR.KEYS for r in got["rows"]) and all(tuple(p) == SR.PERSON for r in got["rows"] for p in r["who"])
+    assert (got["rows"][0]["line"], got["rows"][0]["word"]) == (0, 0) and hard(got) == [] and got["rupees"]["usual"] > 0
+    assert {p["person"] for r in got["rows"] for p in r["who"]} == {"hero", "Nina", "boss"}, "the names are spelt as the lines spell them: the drawer matches them"
+
+
+def test_c_a_refused_row_is_asked_once_more_and_then_stood_in_for_by_code(tmp_path):
+    def spoil(prompt):
+        rows = Planted().shots(prompt)["rows"]
+        for r in rows[2::9]: r["who"][0]["action"] = "moonwalk"
+        for r in rows[5::11]: r["camera"]["size"] = "huge"
+        return {"rows": rows}
+    def mend(prompt):
+        asked = json.loads(prompt.split("REFUSED ROWS\n", 1)[1].split("\n\n")[0]); assert all(x["faults"] for x in asked) and any("moonwalk" in f for x in asked for f in x["faults"])
+        return {"rows": [dict(x["row"], i=x["i"], camera=dict(x["row"]["camera"], size="waist")) for x in asked]}      # the sizes are mended, the deeds are not
+    w = Planted(shots=spoil, reshoot=mend); got = run(tmp_path, w)
+    assert w.steps() == ["rooms", "shots", "shots", "shots", "reshoot"] and hard(got) == [] and "moonwalk" not in json.dumps(got["rows"]) and "huge" not in json.dumps(got["rows"])
+
+
+def test_c_an_answer_cut_in_the_middle_is_asked_again_and_comes_out_without_a_hard_fault(tmp_path):
+    cut = json.dumps(rooms_answer())[:120]; rows = json.dumps(Planted().shots("THE LINES\n" + json.dumps([{"i": 0, "place": "kitchen"}])))[:90]
+    w = Planted(rooms=[cut, None], shots=[rows, None, None, None]); got = run(tmp_path, w)
+    assert w.steps() == ["rooms", "rooms", "shots", "shots", "shots", "shots"] and "COULD NOT BE USED" in w.log[3][2] and hard(got) == []
+
+
+def cell(monkeypatch, value):
+    had = {k: v[0] for k, v in core.DEFAULTS.items()}
+    monkeypatch.setattr(core, "settings", lambda refresh=False: dict(had, COMIC_DRAWER=value))
+
+
+def test_c_comicwrite_calls_the_stage_when_the_cell_says_so_and_a_film_keeps_its_drawer(tmp_path, monkeypatch):
+    cell(monkeypatch, "stage")
+    class Both(T.Writer):
+        def __call__(self, role, prompt, **kw):
+            if kw["step"] == "rooms": self.log.append((role, "rooms")); return {"rooms": [{"place": f"place{i}", "kind": "room", "wall": "#d9cdb8", "spots": {}} for i in range(11)]}
+            if kw["step"] == "shots": self.log.append((role, "shots")); return Planted().shots(prompt)
+            return super().__call__(role, prompt, **kw)
+    w = Both(); got = CW.run(T.IDEA, "K1", ask=w, work=str(tmp_path), **QUIET)
+    assert T.steps(w)[-4:] == ["rooms", "shots", "shots", "shots"] and got["drawer"] == "stage" and got["rooms"] and sorted(got) == ["chapters", "drawer", "left", "lines", "paper", "rooms", "rows", "rupees", "soft"]
+    cell(monkeypatch, "cutout")
+    w2 = Both(); again = CW.run(T.IDEA, "K1", ask=w2, work=str(tmp_path), **QUIET); assert w2.log == [] and again["drawer"] == "stage" and again["rows"] == got["rows"], "written for the stage, it stays"
+    old = CW.run(T.IDEA, "K2", ask=T.Writer(), work=str(tmp_path / "old"), **QUIET); cell(monkeypatch, "stage")
+    w3 = Both(); kept = CW.run(T.IDEA, "K2", ask=w3, work=str(tmp_path / "old"), **QUIET); assert w3.log == [] and "drawer" not in kept and kept["rows"] == old["rows"], "written for drawings, it stays"

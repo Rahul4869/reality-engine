@@ -924,6 +924,8 @@ def keep_idea(rows, lines, spine):
 def run(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None, next_title=""):
     """The comic film's writing: {"paper", "lines", "chapters", "rows", "rupees": {"usual", "most"}, "left"}. next_title (else idea["next"]) is the next film's name, put in by code."""
     spine, lines, chapters, book, purse = write(idea, ep, ask, spent, keep, stop, work, next_title or idea.get("next") or "")
+    from whatifs import stagewrite as ST
+    if ST.wanted(book): return ST.run(spine, lines, chapters, book, purse, ask or _door)      # a film of our own stage: its rooms and its own rows
     rows = shots_step(lines, spine, purse, ask or _door, book)
     left = rows_faults(rows, lines, cast(lines, spine)) + counts(lines, estimate(lines), rows=rows)
     if left: raise Held("the shot table still breaks: " + "; ".join(left[:6]))
