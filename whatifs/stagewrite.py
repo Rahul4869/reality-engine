@@ -217,9 +217,50 @@ def row_faults(r, lines, people, rooms):
     return F
 
 
+def _jumps(rows):
+    """[(row, why)] of every person who stands elsewhere than the shot of the same scene before left them."""
+    out, place, pos = [], None, {}
+    for i, r in enumerate(rows):
+        if not isinstance(r, dict): continue
+        if r.get("place") != place: place, pos = r.get("place"), {}
+        who = [p for p in r.get("who") or [] if isinstance(p, dict) and p.get("person") and p.get("spot")]
+        out += [(i, f"{p['person']} jumps from {pos[p['person']]} to {p['spot']} without having gone there") for p in who if pos.get(p["person"], p["spot"]) != p["spot"]]
+        here = {p["person"]: p.get("to_spot") or p["spot"] for p in who}
+        pos = dict({n: s for n, s in pos.items() if s not in here.values()}, **here)
+    return out
+
+
 def hard_faults(rows, lines, people, rooms):
     """The faults the drawer cannot draw, each "row 3: why"."""
-    return [f"row {i}: {f}" for i, r in enumerate(rows) for f in row_faults(r, lines, people, rooms)]
+    F = [(i, f) for i, r in enumerate(rows) for f in row_faults(r, lines, people, rooms)] + _jumps(rows)
+    return [f"row {i}: {f}" for i, f in sorted(F, key=lambda x: x[0])]
+
+
+def count_faults(rows, lines):
+    """The counts over the film (the order's points 2, 3, 4, 7 and the eyes), each "row 3: why": code mends what it can, the rest is noted and holds nothing."""
+    n = len(rows); clock = _clock(lines); d = CW.lengths(rows, lines); F = []; cam = [r["camera"] for r in rows]
+    moved = [i for i, c in enumerate(cam) if c["move"] != "still"]
+    if len(moved) > SR.MOVES_MOST * n: F.append(f"row {moved[0]}: {len(moved)} of {n} shots move the camera, at most one in four")
+    far = [i for i, r in enumerate(rows) if r["kind"] != "insert" and r["camera"]["size"] not in NEAR]
+    if 2 * (n - len(far)) < n: F.append(f"row {far[0]}: {n - len(far)} of {n} shots are near, fewer than half")
+    F += [f"row {i}: the same view and size as the shot before" for i in range(1, n) if "insert" not in (rows[i - 1]["kind"], rows[i]["kind"]) and (cam[i - 1]["view"], cam[i - 1]["size"]) == (cam[i]["view"], cam[i]["size"])]
+    last, told, eyes = 0.0, False, None
+    for i, r in enumerate(rows):
+        a = CW._start(r, clock); ins = r["kind"] == "insert"; gap = (a if ins else a + d[i]) - last
+        if gap > SR.INSERT_EVERY_S and not told: F.append(f"row {i}: no insert for {gap:.0f} s"); told = True
+        if ins: last, told = a, False; continue
+        if r["camera"]["size"] == "eyes":
+            if eyes is not None and a - eyes < SR.EYES_EVERY_S: F.append(f"row {i}: the eyes again after {a - eyes:.0f} s")
+            eyes = a
+        if r["who"] and d[i] >= 1.5 and not _ends_changed(r): F.append(f"row {i}: no face changes at its end")
+    return F
+
+
+def faults(rows, lines, people, rooms):
+    """Everything wrong with a stage's shot table, each "row 3: why": the faults the drawer cannot draw, then the counts (over the rows whose words are right)."""
+    hard = hard_faults(rows, lines, people, rooms)
+    whole = [r for r in rows if not row_faults(r, lines, people, rooms)]
+    return hard + (count_faults(rows, lines) if len(whole) == len(rows) else [])
 
 
 def stand_in(line, word, lines, rooms, like=None):
@@ -437,4 +478,4 @@ def run(spine, lines, chapters, book, purse, ask):
     rows = settle(close(stills(carry(inserts(fill(rows, lines, rooms), lines), lines, spine, rooms), lines), lines))
     left = hard_faults(rows, lines, CW.cast(lines, spine), rooms)
     if left: raise CW.Held("the shot table still breaks: " + "; ".join(left[:6]))
-    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine)}
+    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine) + count_faults(rows, lines)}

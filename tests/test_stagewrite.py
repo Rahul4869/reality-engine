@@ -69,7 +69,7 @@ class Planted:
         return {"rows": [a_row(l["i"], w, l) for l in lines for w in (0, 7)]}
     def reshoot(self, prompt):
         asked = json.loads(prompt.split("REFUSED ROWS\n", 1)[1].split("\n\n")[0])
-        return {"rows": [dict(x["row"], i=x["i"]) for x in asked]}
+        return {"rows": [dict(x["row"], i=x["i"]) for x in asked if isinstance(x["row"], dict)]}
     def steps(self): return [s for _r, s, *_ in self.log]
 
 
@@ -250,3 +250,52 @@ def test_d_a_part_that_brings_only_some_of_its_lines_is_filled_by_code_room_by_r
     for k in (14, 27): assert any((r["line"], r["word"]) == (k, 0) for r in got["rows"]), "a new room starts its own shot"
 
 
+
+
+# ------------------------------------------------------------------ E: the faults
+def good_rows(lines):
+    return ST.settle(ST.close([plain(i, lines=lines) for i in range(len(lines))], lines))
+
+
+@pytest.mark.parametrize("spoil, why", [
+    (lambda r: r.update(light="noon"), "light 'noon'"), (lambda r: r["camera"].update(view="top"), "view 'top'"), (lambda r: r["camera"].update(move="spin"), "move 'spin'"),
+    (lambda r: r["who"][0].update(spot="roof"), "spot 'roof'"), (lambda r: r["who"][0].update(action="run", to_spot=None), "run without a to_spot"), (lambda r: r["who"][0].update(target="cloud"), "target 'cloud'"),
+    (lambda r: r["camera"].update(on="boss"), "camera on 'boss'"), (lambda r: r["who"].append(dict(r["who"][0], person="Nina")), "two people on one spot"),
+    (lambda r: r.update(who=[dict(r["who"][0], spot=s) for s in SR.SPOTS[:4]]), "4 people"), (lambda r: r.update(things=[{"what": "sign", "at": "front", "state": "", "text": "a gun"}]), "unsafe")])
+def test_e_every_wrong_word_spot_target_and_crowd_is_named_by_its_row(spoil, why):
+    lines = quietly(); rows = [plain(i, lines=lines) for i in range(3)]; people = CW.cast(lines, SPINE); assert ST.hard_faults(rows, lines, people, rooms()) == []
+    spoil(rows[1]); got = ST.faults(rows, lines, people, rooms()); assert any(f.startswith("row 1: ") and why in f for f in got), got
+
+
+def test_e_a_person_who_jumps_without_having_gone_there_is_a_hard_fault():
+    lines = quietly(); people = CW.cast(lines, SPINE); rows = [plain(0, lines=lines), plain(2, lines=lines)]
+    rows[1]["who"][0].update(person="hero", spot="right"); rows[1]["camera"]["on"] = "hero"
+    assert "row 1: hero jumps from left to right without having gone there" in ST.hard_faults(rows, lines, people, rooms())
+    rows[0]["who"][0].update(action="walk", to_spot="right"); assert ST.hard_faults(rows, lines, people, rooms()) == []
+    assert ST.settle([rows[0], dict(rows[1], who=[dict(rows[1]["who"][0], spot="back")])])[1]["who"][0]["spot"] == "right", "code puts him back where he was"
+
+
+def test_e_the_points_2_3_4_and_7_are_counted_over_the_film():
+    lines = quietly(); rows = [plain(i, lines=lines, camera={"view": "front", "size": "whole", "move": "push_in"}, beats=[]) for i in range(10)]; rows[2]["camera"]["size"] = rows[7]["camera"]["size"] = "eyes"
+    got = ST.count_faults(rows, lines)
+    for why in ("row 0: 10 of 10 shots move the camera", "row 0: 2 of 10 shots are near", "row 1: the same view and size as the shot before", "no insert for", "row 0: no face changes at its end", "row 7: the eyes again"):
+        assert any(why in f for f in got), (why, got)
+    assert all(f.startswith("row ") and ": " in f for f in got) and ST.faults(rows, lines, CW.cast(lines, SPINE), rooms())[-len(got):] == got
+    assert ST.count_faults(good_rows(paper(4)), paper(4)) == []
+
+
+def test_e_the_whole_paper_goes_through_rooms_shots_refused_rows_stand_ins_and_code_without_a_hard_fault(tmp_path):
+    def rough(prompt):
+        rows = Planted().shots(prompt)["rows"]
+        for k, r in enumerate(rows):
+            if k % 3 == 0: r["camera"] = {"view": "front", "size": "room", "move": "push_in"}
+            if k % 5 == 0: r["who"][0]["spot"] = ("back", "front", "right")[k % 3]
+            if k % 7 == 0: r["who"][0]["face"] = "smug"
+            r.pop("beats")
+        return {"rows": rows + ["no row", {"line": 999}]}
+    cut = json.dumps(rooms_answer())[:200]
+    w = Planted(rooms=[cut, None], shots=[rough, json.dumps({"rows": []})[:8], rough, rough]); got = run(tmp_path, w)
+    assert w.steps() == ["rooms", "rooms", "shots", "shots", "shots", "shots", "reshoot"] and hard(got) == []
+    d = CW.lengths(got["rows"], got["lines"]); assert max(d) <= CW.LONGEST_S and sum(d) / len(d) <= CW.MEAN_MOST and any(r["kind"] == "insert" for r in got["rows"])
+    soft = ST.count_faults(got["rows"], got["lines"]); assert all("no insert for" in f for f in soft), soft
+    assert [f for f in got["soft"] if f.startswith("row ")] == soft
