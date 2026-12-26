@@ -247,3 +247,18 @@ def test_large_surfaces_are_cut_into_small_ones():
     o = json.loads(r.stdout); p, uv = o["position"], o["uv"]; v = [p[i:i + 3] for i in range(0, len(p), 3)]; T = [v[i:i + 3] for i in range(0, len(v), 3)]; area = 0
     for a, b, c in T: assert max(math.dist(a, b), math.dist(b, c), math.dist(c, a)) <= 1.6; k = ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2; assert k > 0; area += k
     assert abs(area - 21.02) < 1e-4 and len(T) < 200 and all(abs(uv[2 * i] - q[0] / 7) < 1e-5 and abs(uv[2 * i + 1] - q[1] / 3) < 1e-5 for i, q in enumerate(v) if q[0] <= 7)      # the same wall, turned the same way, its picture where it was
+
+def _posted(people, post, on="all", view="front", size="waist"):
+    """The camera of a shot in a room with one round post (x, z, radius) that stands from the floor to the ceiling, and the number of heads the post hides; how often the room was asked."""
+    return js("(() => { const [x, z, r] = D.post, hit = (a, b) => { const dx = b[0] - a[0], dz = b[2] - a[2], k = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - k * dx, z - a[2] - k * dz) < r; }; let n = 0;"
+              " const cam = D.cam, p = S.picks([{ cam, people: D.people, things: {}, say: [] }], D.views, 16/9, D.told ? (c, a, b) => (n++, hit(a, b)) : null)[0], c = S.camera(cam, D.views, D.people, {}, 16/9, 0, null, p);"
+              " return { c, n, hidden: Object.values(D.people).filter(m => hit(c.p, [m.x, 1.5, m.z])).length }; })()", cam={"view": view, "on": on, "size": size, "move": "still"}, views=VIEWS, people=people, post=post, told=True)
+
+def test_the_camera_steps_aside_when_a_post_stands_before_a_face():
+    people = {"hero": {"x": 1.2, "z": 0.8, "look": -1.57}, "nina": {"x": -1.0, "z": 0.8, "look": 1.57}}
+    free = _posted(people, [9, 9, 0.1])["c"]; mid = [(free["p"][0] + people["nina"]["x"]) / 2, (free["p"][2] + 0.8) / 2, 0.1]
+    r = _posted(people, mid); assert r["hidden"] == 0 and r["c"]["p"] != free["p"]
+
+def test_a_free_view_stays_as_it_was_and_the_room_is_asked_little():
+    people = {"hero": {"x": 0.4, "z": 1.0}}; r = _posted(people, [9, 9, 0.1], on="hero", size="face")
+    assert r["c"] == js("S.camera(D.cam, D.views, D.people, {}, 16/9, 0, null, S.picks([{cam: D.cam, people: D.people, things: {}, say: []}], D.views, 16/9)[0])", cam={"view": "front", "on": "hero", "size": "face", "move": "still"}, views=VIEWS, people=people) and r["n"] <= 8

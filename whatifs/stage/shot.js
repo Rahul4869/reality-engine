@@ -46,10 +46,10 @@ const round = (c, m) => Math.atan2(c.p[0] - m.x, c.p[2] - m.z), tall = (c, m) =>
 function sides(c, people) { const out = {}, N = Object.keys(people).filter(n => !people[n].to).sort(); N.forEach((a, i) => N.slice(i + 1).forEach(b => { const p = people[a], q = people[b]; out[[a, p.x, p.z, b, q.x, q.z].join('|')] = (q.x - p.x) * (c.p[2] - p.z) - (q.z - p.z) * (c.p[0] - p.x) > 0; })); return out; }
 // The side of the room the camera really stands on (the name of a view): that wall is opened, whatever word the row gave
 export function side(c, views) { const a = Math.atan2(c.p[0] - c.look[0], c.p[2] - c.look[2]), off = v => Math.abs(turnTo(Math.atan2(v.p[0] - v.look[0], v.p[2] - v.look[2]) - a)); return Object.keys(views).reduce((m, n) => off(views[n]) < off(views[m]) ? n : m); }
-// Where the camera of a shot stands: round by steps of 15 degrees from the side its row names, further back when that is not enough, until the picture is right. before = {one, m, end, sides}: the shot before and the sides kept so far; say = who speaks.
-export function choose(cam, views, people, things, asp, before = {}, say = []) {
+// Where the camera of a shot stands: round by steps of 15 degrees from the side its row names, further back when that is not enough, until the picture is right. before = {one, m, end, sides}: the shot before and the sides kept so far; say = who speaks; blocks(camera, from, to) = does something of the room stand between these two points.
+export function choose(cam, views, people, things, asp, before = {}, say = [], blocks = null) {
   const { who, thing, open } = seat(cam, people, things), one = who.length === 1 ? who[0] : ''; if (open) return { pick: [0, 1], bad: 0 };
-  let best = null; for (const wide of Object.keys(people).length > 1 ? [1, 1.15, 1.35] : [1]) for (const o of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]) {
+  const all = []; for (const wide of Object.keys(people).length > 1 ? [1, 1.15, 1.35] : [1]) for (const o of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]) {
     const pick = [o * STEP, wide], ends = (cam.move === 'still' || cam.move === 'follow' ? [0] : [0, 1]).map(k => camera(cam, views, people, things, asp, k, null, pick)), c = ends[0]; let bad = c.p[2] - c.look[2] < 0.05 * flat(c.p, c.look) ? 3 : 0, nice = 0;      // a room is open to the front: nobody looks out of the set
     for (const e of ends) { const seen = [], late = []; for (const [n, m] of Object.entries(people)) for (const q of m.to && cam.move !== 'follow' ? [m, m.to] : [m]) { const b = headBox(e, q, asp), mine = who.includes(n);
         if (!b || b[1] <= 0 || b[0] >= 1 || b[3] <= 0 || b[2] >= 1) { if (mine) bad += 2; else if (b && (b[0] >= 1 ? b[0] - 1 : b[1] <= 0 ? -b[1] : 9) < 0.6 * (b[1] - b[0])) bad += 0.5; continue; }      // his head is out and his shoulder is not: a sleeve at the edge
@@ -61,12 +61,16 @@ export function choose(cam, views, people, things, asp, before = {}, say = []) {
     for (const n of say) { const m = people[n]; if (m && Number.isFinite(m.look)) nice -= 0.5 * Math.max(0, Math.abs(turnTo(m.look - round(c, m))) - SPEAKS); }
     if (who.length > 1) { const a = Math.atan2(c.p[0] - c.look[0], c.p[2] - c.look[2]); let m = 0.75; who.forEach((n, i) => who.slice(i + 1).forEach(q => { m = Math.min(m, Math.abs((people[n].x - people[q].x) * Math.cos(a) - (people[n].z - people[q].z) * Math.sin(a))); })); nice += m; }      // two people stand well apart across the picture
     const at = thing || [people[who[0]].x, 0, people[who[0]].z], gap = Math.min(0.42, ...Object.entries(people).filter(([n]) => !who.includes(n)).map(([, m]) => near([m.x, 0, m.z], who.length > 1 ? c.look : at, c.p)));
-    const score = gap + nice - Math.abs(o) * 0.006 - (wide - 1) * 0.4 - Math.max(0, c.fov - 50) * 0.01 - 10 * bad; if (!best || score > best.score + 1e-9) best = { pick, bad, score }; }
+    const score = gap + nice - Math.abs(o) * 0.006 - (wide - 1) * 0.4 - Math.max(0, c.fov - 50) * 0.01 - 10 * bad; all.push({ pick, bad, score, ends }); }
+  all.sort((a, b) => b.score - a.score || Math.abs(a.pick[0]) - Math.abs(b.pick[0])); if (!blocks) return all[0];
+  // what stands between the camera and a head that must be seen (a post, a cupboard, a lamp): asked of the best places first, until none of the rest can be better
+  const hides = e => who.flatMap(n => people[n].to && cam.move !== 'follow' ? [people[n], people[n].to] : [people[n]]).filter(m => { const w = flat(e.p, [m.x, 0, m.z]) || 1, r = [(m.z - e.p[2]) / w * 0.12, (e.p[0] - m.x) / w * 0.12], y = HEAD.eye + tall0(m); return [[0, 0], [1, 0], [-1, 0], [0, -0.25]].some(([s, d]) => blocks(e, e.p, [m.x + s * r[0], y + d, m.z + s * r[1]])); }).length;
+  let best = null; for (const a of all) { if (best && best.score >= a.score) break; const n = Math.max(...a.ends.map(hides)), score = a.score - 20 * n; if (!best || score > best.score) best = { ...a, bad: a.bad + 2 * n, score }; }
   return best;
 }
 // The picks of shots in a row, [{cam, people, things, say}] (null = a flat insert): each knows the picture before it, so a cut changes the size or the angle, and two people keep their sides until somebody walks
-export function picks(list, views, asp) {
-  let before = {}; return list.map(s => { if (!s) { before = { sides: before.sides }; return null; } const { pick } = choose(s.cam, views, s.people, s.things, asp, before, s.say || []), c = camera(s.cam, views, s.people, s.things, asp, 0, null, pick), one = s.cam.on !== 'all' && SIZES[s.cam.size] && s.people[s.cam.on], still = s.cam.move === 'still';
+export function picks(list, views, asp, blocks = null) {
+  let before = {}; return list.map(s => { if (!s) { before = { sides: before.sides }; return null; } const { pick } = choose(s.cam, views, s.people, s.things, asp, before, s.say || [], blocks), c = camera(s.cam, views, s.people, s.things, asp, 0, null, pick), one = s.cam.on !== 'all' && SIZES[s.cam.size] && s.people[s.cam.on], still = s.cam.move === 'still';
     before = { m: one && !(one.to) ? one : null, end: still ? c : camera(s.cam, views, s.people, s.things, asp, 1, null, pick), sides: { ...before.sides, ...sides(c, s.people) } }; return pick; });
 }
 // The key light of a shot: the room's own, brought round to the face one looks at (want = where that face looks) until it falls on it from at most 35 degrees beside; never from behind the back wall. Its height stays.
