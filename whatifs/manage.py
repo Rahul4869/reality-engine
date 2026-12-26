@@ -79,7 +79,7 @@ def _learn_hour(now=None):
             log(f"publish hour learned: {cur}:00 -> {new}:00 US Eastern (the channel's own first-24-hour counts)"); return new
     return cur
 
-def next_slots(n=3, after=None):
+def next_slots(n=3, after=None, days=None):
     after = after or now_utc()
     try: hh, mm = [int(x) for x in (S("PUBLISH_HOUR_ET").strip() + ":0").split(":")[:2]]   # '10:00' or '10:00:00' (Sheets time)
     except Exception: hh, mm = 10, 0
@@ -87,7 +87,7 @@ def next_slots(n=3, after=None):
     try: rows = _hour_rows(mm)                                # PK2: read once; a failed read = no trial
     except Exception: rows = []
     from whatifs.governor import publish_days                       # v9.4a: Runway mode publishes on RUNWAY_PUBLISH_DAYS
-    days = [DAYS[d.strip()[:3]] for d in publish_days().split(",") if d.strip()[:3] in DAYS]
+    days = days or [DAYS[d.strip()[:3]] for d in publish_days().split(",") if d.strip()[:3] in DAYS]      # days given = the drawn story films: any day (comicfilm.publish_slot)
     out, d0 = [], after.astimezone(ET).date()
     for k in range(0, 21):
         day = d0 + dt.timedelta(days=k)
