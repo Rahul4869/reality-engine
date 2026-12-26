@@ -2,7 +2,7 @@
 # `film` replaces comicshots.film for such films: the rows in a row with one place are a scene, a scene is its own file, a later run draws only what is missing or changed, and the scenes are joined without coding again. The rows' form: stagerows.py.
 from __future__ import annotations
 
-import glob, hashlib, json, os, shutil, subprocess, tempfile
+import glob, hashlib, json, os, re, shutil, subprocess, tempfile
 
 from whatifs import comicshots as CS, stagerows as SR
 
@@ -60,11 +60,29 @@ def paper(rows, clock, k, fps=SR.FPS):
     """What the drawer needs of scene k. Frames are rounded on the film's clock and then counted from the scene's first, so the scenes add up to the film's length exactly."""
     g = scenes(rows)[k]; sp = CS.spans(rows, clock, fps); rows = [SR.clean(r) for r in _rare_eyes(rows, sp, fps)]; a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
     shots = [dict(rows[i], row=i, **{"from": sp[i][0] - a, "to": sp[i][1] - a}) for i in g]
+    for s in shots:      # a thing under another name is the stage's thing (stagerows.thing_name, as stagewrite.norm reads it): a row drawn straight, without the writer's norm, is read the same
+        if isinstance(s.get("things"), list): s["things"] = [dict(t, what=SR.thing_name(t.get("what"))) if isinstance(t, dict) else t for t in s["things"]]
+        if isinstance(s.get("who"), list):
+            s["who"] = [dict(p, holds=SR.thing_name(p.get("holds")), target=SR.thing_name(p.get("target"))) if isinstance(p, dict) else p for p in s["who"]]
+        if isinstance(s.get("camera"), dict): s["camera"] = dict(s["camera"], on=SR.thing_name(s["camera"].get("on")))
+        if isinstance(s.get("beats"), list): s["beats"] = [dict(b, faces=SR.thing_name(b.get("faces"))) if isinstance(b, dict) else b for b in s["beats"]]
     for x, y in clock.get("held") or []:      # the held picture of a big moment, in the shot it begins in
         x, y = round(x * fps) - a, round(y * fps) - a; s = next((s for s in shots if s["from"] <= x < s["to"]), None)
         if s and min(y, s["to"]) > x: s.setdefault("held", []).append([x, min(y, s["to"])])
+    nxt = rows[g[-1] + 1] if g[-1] + 1 < len(rows) else None      # a whip into the next scene (another place): this scene's last shot turns away too (paper.js: whip_out)
+    if shots and (nxt or {}).get("camera", {}).get("join"): shots[-1]["whip_out"] = nxt["camera"]["join"]
     for i, (x, y) in pushes(rows, clock, fps).items():
         if i in g: shots[i - g[0]]["push"] = [x - a, y - a, round(SR.PUSH_RATE * (y - x), 5)]      # from, to, how much of the picture in all
+    kept, pending = [], None      # a number card for no number (stagerows.number_card_ok) is left out: the shot before, else the next, goes on over its seconds
+    for s in shots:
+        ins = s.get("insert") if s.get("kind") == "insert" else None
+        if isinstance(ins, dict) and ins.get("what") == "number" and not SR.number_card_ok(ins.get("text")):
+            if kept: kept[-1]["to"] = s["to"]
+            elif pending is None: pending = s["from"]
+            continue
+        if pending is not None: s["from"] = pending; pending = None
+        kept.append(s)
+    if kept: shots = kept
     said = []
     for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
         who = None if ln is None else clock["lines"][ln].get("who")      # the narrator has no name here: he moves no mouth
@@ -78,10 +96,10 @@ def ready():
     if not os.path.isdir(os.path.join(STAGE, "node_modules", "three")): raise NotDrawn("three.js is not installed: run npm ci in whatifs/stage")
 
 
-def run_draw(paper, out, a, b, procs=2, gl="", limit=5000, size=()):
+def run_draw(paper, out, a, b, procs=2, gl="", limit=5000, size=(), more=()):
     """Frames a to b of a scene paper into the folder out, by draw.mjs; its last line says how it went."""
     ready()
-    cmd = ["node", os.path.join(STAGE, "draw.mjs"), f"paper={paper}", f"out={out}", f"from={a}", f"to={b}", f"procs={procs}", f"limit={limit}", *([f"gl={gl}"] if gl else []), *([f"w={size[0]}", f"h={size[1]}"] if size else [])]
+    cmd = ["node", os.path.join(STAGE, "draw.mjs"), f"paper={paper}", f"out={out}", f"from={a}", f"to={b}", f"procs={procs}", f"limit={limit}", *([f"gl={gl}"] if gl else []), *([f"w={size[0]}", f"h={size[1]}"] if size else []), *more]
     try: r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=limit + 120)      # a little more: the drawer stops itself first
     except subprocess.TimeoutExpired: raise NotDrawn(f"the drawer did not end within {limit + 120} seconds")
     lines = [x for x in (r.stdout or "").splitlines() if x.strip()]
@@ -97,18 +115,19 @@ def stage_mark(place):
     h = hashlib.md5()
     for f in sorted(glob.glob(os.path.join(glob.escape(STAGE), "*.js")), key=os.path.basename):
         n = os.path.basename(f)
-        if n.startswith("place_") and n != f"place_{place}.js" or n.startswith("own_"): continue      # a moment typed by hand: own_mark
+        if n == "cover.js" or n.startswith("place_") and n != f"place_{place}.js" or n.startswith("own_"): continue      # the cover's drawer draws no scene; a moment typed by hand: own_mark
         with open(f, "rb") as s: h.update(n.encode() + b"\0" + s.read() + b"\0")
     return h.hexdigest()[:12]
 
 
 def own_mark(shots):
-    """The files of the moments typed by hand that these shots name: only their scenes are drawn anew when one changes, comes or goes."""
-    h = hashlib.md5(); names = SR.own_names(shots)
-    for n in names:
+    """The files of the moments typed by hand that these shots name, and those they take from (own_stop_again.js is own_stop.js come back to): only their scenes are drawn anew when one changes, comes or goes."""
+    h = hashlib.md5(); names = SR.own_names(shots); todo = list(names)
+    for n in todo:                                                             # todo grows by what each file takes from
         f = os.path.join(STAGE, f"own_{n}.js"); h.update(n.encode() + b"\0")
         if os.path.isfile(f):
-            with open(f, "rb") as s: h.update(s.read() + b"\0")
+            with open(f, "rb") as s: b = s.read()
+            h.update(b + b"\0"); todo += [m for m in re.findall(r"from './own_([a-z0-9_]+)\.js'", b.decode("utf-8", "replace")) if m not in todo]
     return h.hexdigest()[:12] if names else ""
 
 

@@ -418,7 +418,9 @@ def ends_of(text, mid):
     is not of the form we know (its table head is missing). Only the row whose FIRST cell is the id itself counts: a day on another model's row, or a
     row that names `mid` only as its replacement, is not its end. Cells: model, release date, shutdown date, replacement. "No shutdown date announced"
     or "N/A" is no end; a month without a day is read as its first day (the page's days are the earliest possible anyway)."""
-    lines = str(text or "").splitlines()
+    text = str(text or "")
+    if re.search(r"(?i)<tr\b", text): text = _lines(re.sub(r"(?is)<tr\b.*?</tr\s*>", lambda m: " ".join(m.group(0).split()), text))      # the page as this reader is served it: tags as text, each cell on its own line
+    lines = text.splitlines()
     if not any(_ENDS_HEAD.search(x) for x in lines): return None
     mid = str(mid or "").split("/")[-1].strip().lower()
     if not mid: return ""
@@ -559,19 +561,21 @@ GONE_WHO = {"gem_pro": ("The judge that checks your videos", "Its backup model s
 GONE_FLOOR = ("The first-minute viewer check needs this judge: until it is back each long video comes to you to watch first, and if you do nothing "
               "it goes public on its slot.")      # finish-7dec 4: the floor's Gemini viewer (chain board_g) is gem_pro alone - void floor = episode.py's floor_eye card
 _REVIVED = {}             # (role, failed id) -> the id that answered, or "" (none did): the canary walk runs once per job, a later 404 of the same id only tells
+_OTHER = [""]             # the model that answered in another one's place since the last one-token call began (served)
 _PROBING = [False]        # True during revive's one-token call: price_missing sends no card for it (its cost row is still written, at the dearest price)
 
 def _answers(role, mid):
     """F1 (a): ONE direct call with one token of answer room, `mid` forced (as run_mechanical: no chain, no repair, no retry) - (True, "") when the
     provider served it (a reply cut at the one token is served), else (False, why). Its cost row carries the role drift_canary (forced)."""
     from whatifs import models as M
-    _PROBING[0] = True
+    _PROBING[0] = True; _OTHER[0] = ""
+    other = lambda: _OTHER[0] and (False, f"not found: {mid} is answered by {_OTHER[0]}")      # an ended model's id is answered by another model: that is no answer of its own
     try:
         with forced(role, mid):
             if role in M.CLAUDE_FAMILIES: M._claude(role, "Answer with one word.", "Say OK.", 1, 0.0, False, "drift", "", task="drift_canary", think=0)
             else: M._gemini(role, "Answer with one word.", "Say OK.", 1, 0.0, False, False, episode="drift", think=0)
-        return True, ""
-    except M.Truncated: return True, "cut at its one token: it answered"
+        return other() or (True, "")
+    except M.Truncated: return other() or (True, "cut at its one token: it answered")
     except Exception as e: return False, f"{type(e).__name__}: {scrub(e)}"[:200]
     finally: _PROBING[0] = False
 
@@ -1294,7 +1298,7 @@ def served(role, asked, got):
     """Step 15 (after every 200: models._claude j["model"], models._gemini j["modelVersion"]): the id the reply is costed and noted with. The
     provider naming ANOTHER model than the one asked (date suffixes cut from both) is a re-route (rerouted); a reply that names no model is ok."""
     got = str(got or "").strip().split("/")[-1]
-    if got and base_id(got) != base_id(asked): rerouted(role, asked, got)
+    if got and base_id(got) != base_id(asked): _OTHER[0] = got; rerouted(role, asked, got)
     return asked if not got or base_id(asked) == base_id(got) else got
 
 def rerouted(role, asked, got):
@@ -1361,7 +1365,8 @@ def advance(now=None, ask=None, discover=None):
         for r in redo: _put(r, rediscover=False)
         try:
             if discover is None: from whatifs.models import discover_models as discover
-            discover()
+            judges = tuple(r for r in redo if r in PROOFS)      # Google answers an ended model's id with another model, never with 'not found': for a judge that is its end (its proof stands on the old one)
+            discover(dead=judges) if judges else discover()
         except Exception as e: log(f"the model list after a re-route could not be read: {scrub(e)}", "WARN")
         out.update({r: "rediscovered" for r in redo})
     for role, s in sorted(_tstate().items()):
