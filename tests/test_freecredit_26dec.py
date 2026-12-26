@@ -192,9 +192,9 @@ def test_a_person_the_library_does_not_know_is_never_drawn_as_the_hero(tmp_path,
     assert FIG._find(str(tmp_path), "NOBODY", "stand", "calm", "shut")[0]["person"] == "man" and FIG._find(str(tmp_path), "hero", "stand", "calm", "shut")[0]["person"] == "hero"; FIG._WAY.clear()
 
 
-def test_the_research_question_names_the_channel_as_it_is_now(monkeypatch):
-    """L180: the question about another channel's hit still asked for a stop-motion courtroom comedy; it asks for what core.channel_is says."""
+def test_the_research_question_asks_for_our_stories_and_is_never_cut(monkeypatch):
+    """L180: the question about another channel's hit still asked for a stop-motion courtroom comedy, and a long title cut its end off (300 letters)."""
     from whatifs.org import rnd
-    core.set_setting("STORY_ON", "TRUE"); core.store().append("Outlier_Lab", [{"ts": core.iso(core.now_utc()), "video_id": "VIDX", "title": "What if the Moon fell", "status": "added"}])
-    asked = [str(g) for g in rnd.gaps(core.store()) if "VIDX" in str(g)]
-    assert asked and all("courtroom" not in q and core.channel_is() in q for q in asked), asked
+    core.store().append("Outlier_Lab", [{"ts": core.iso(core.now_utc()), "video_id": "VIDX1234567", "title": "What if the Moon fell " * 9, "status": "added"}])
+    q, = [g["question"] for g in rnd.gaps(core.store()) if g["ref"] == "VIDX1234567"]
+    assert "courtroom" not in q and "what-if stories" in q and q.endswith("what evidence shows they work?"), q

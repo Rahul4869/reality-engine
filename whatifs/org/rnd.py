@@ -3,7 +3,7 @@ from __future__ import annotations
 import calendar, datetime as dt, hashlib, json, re, statistics
 from collections import Counter
 from urllib.parse import urlsplit, parse_qsl, urlencode
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub, FAKE, channel_is, channel_name, channel_text
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub, FAKE, channel_name, channel_text
 from whatifs.org import DEPARTMENTS, registry as REG, memos as MEM, schemas as SC, palace as PAL
 
 TAB = "Research_Agenda"
@@ -320,8 +320,8 @@ def gaps(st=None, now=None):
     try:
         ol = [r for r in _recent(st.rows("Outlier_Lab"), OUTLIER_DAYS, now) if r.get("video_id") and not str(r.get("status") or "").startswith(("intake failed", "no answer"))]
         for r in ol[-3:]:
-            add("outlier", r["video_id"], f"The video '{str(r.get('title') or '')[:120]}' (YouTube id {r['video_id']}) of another channel was among the most watched of its kind this fortnight. "
-                f"Which of its techniques would work in {channel_is()}, and what evidence shows they work beyond this one video?",
+            add("outlier", r["video_id"], f"The video '{str(r.get('title') or '')[:80]}' (YouTube id {r['video_id']}) of another channel was among the most watched of its kind this fortnight. "
+                "Which of its techniques would work in animated what-if stories, and what evidence shows they work?",
                 "technique", ["D4", "D5"], "P2", 2)
     except Exception as e: log(f"research agenda: outliers not read: {scrub(e)[:120]}", "WARN")
     try:
