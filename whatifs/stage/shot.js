@@ -95,3 +95,5 @@ export function sentences(said) {
     if (last && t0 - last.end < 0.3) { last.list.push(...list); last.words.push(...words); last.end = t1; } else L.push({ list: [[t0 - 0.05, 'M'], ...list], words, t0, end: t1 }); }
   for (const s of Object.values(out).flat()) { s.list.push([s.end, 'M']); const m = s.words.reduce((a, b) => (b.n >= a.n ? b : a)); s.words.forEach(w => { w.stress = w === m || w.n > 6 ? 1 : 0; }); }      // the longest word of a sentence is the one that is hit
   return out; }
+// Is a hand of theirs at work? Then the picture must show it too, not only the head.
+export const works = p => !!(p.holds || /reach|take|give|hold|stick|write|point|hit|throw|push|eat/.test(p.action || ''));
