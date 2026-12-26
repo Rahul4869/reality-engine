@@ -1466,7 +1466,7 @@ DEFAULTS = {
  "EFFORT_JUDGE": ("high", "Claude effort for judgment (premise judge, Owner's Cut)"),
  "EFFORT_EDIT": ("high", "Claude effort for edits (format, fact fix, humanize, length, packager, reels, memos, Director). high = the Sonnet default, i.e. v8.10 behaviour"),
  "EFFORT_CHORE": ("low", "Claude effort for mechanical chores (JSON repair)"),
- "EFFORT_OVERRIDES": ("", "optional JSON per room role, e.g. {\"writer\": \"xhigh\"}; blank = the four EFFORT_* cells"),
+ "EFFORT_OVERRIDES": ('{"story_writer": "medium"}', "optional JSON per room role, e.g. {\"writer\": \"xhigh\"}; blank = the four EFFORT_* cells. The story writer thinks at medium: at high its answers were cut at their limit 13 times in two days and paid twice (26 Dec 2026)"),
  "PRICE_HAIKU_IN": ("0.10", "USD per million input, Claude Haiku 5.5 (prompts up to 100k tokens; Nov 2026 list price, verify on platform.claude.com)"), "PRICE_HAIKU_OUT": ("0.50", "USD per million output"),
  "PRICE_FABLE_IN": ("10", "USD per million input, Claude Fable 5.1 (Nov 2026 list price, verify)"), "PRICE_FABLE_OUT": ("50", "USD per million output"),
  "PRICE_OPUS_CACHE_READ": ("0.05", "cache read price as a share of the Opus input price (0.05x for Opus 5.5 per the prompt-caching price table, Nov 2026; older Opus 0.1)"),
@@ -2208,6 +2208,7 @@ DEFAULTS = {
  "SILENCE_TOLD_AT": ("", "auto - FOREVER 1: when the card of the silence was last sent (again after 7 days)"),
  "SILENCE_STOP": ("", "auto - FOREVER 1: time|code|why - what last stopped the job that makes the Shorts before it began; empty after a Short was made"),
  "MAIL_KEY_KEPT": ("", "auto - JOB 77 part 2: <ok|refused|failed> <day> - the last weekly refresh of the mail-only key G_REFRESH_MAIL (caretaker.mail_key_alive); the day only, never the key"),
+ "EFFORT_CUT": ("", "auto - 26 Dec 2026: per room role, at which effort its answers were cut at their limit, and how often in a row: twice = it starts one effort lower from then on (models._cut). Empty it to try the old effort again"),
 }
 _settings_cache = None
 def settings(refresh=False) -> dict:
