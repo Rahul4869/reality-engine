@@ -15,6 +15,18 @@ def good():
              "danger": i in (63, 67), "plant": {4: "kettle", 8: "key"}.get(i, ""), "pay": {100: "kettle", 140: "kettle", 120: "key"}.get(i, ""),
              "ask": i == 61, "answer": i == 147, "face": "calm", "tone": "plain", "name": ["Tom"] if i in (10, 90) else []}
         lines.append(l)
+    return marked(lines)
+
+
+def marked(lines):
+    """The marks of the film's nine laws (whatifs/filmlaws) on the made-up lines: an opening with a second one in it, five big moments, one hidden thing, the story's end and one ask after it."""
+    lines[0].update(say="what if " + lines[0]["say"], in_picture=["man", "Tom"], to_hero="Tom", opening="impossible")
+    lines[1].update(in_picture=["man"], opening="proof", new=True); lines[2].update(in_picture=["man"], opening="question")
+    for k, i in enumerate((30, 70, 86, 116, 142)):      # outside the runs the older tests make still or hold
+        lines[i].update(hold=1.25, new=True, moment={"word": "", "at": 0, "build": [{"from": -1, "to": 0, "sound": "a rising hum", "cut": "near"}], "out_from": 0, "out_to": 1.2,
+                                                     "hit_sound": f"clang {k}", "face_from": "calm", "face_to": "surprised"}); lines[i + 1]["new"] = True
+    lines[40]["find"] = "a red spoon"; lines[120]["climax"] = True
+    lines[147]["answer"] = False; lines[148].update(answer=True, story_end=True); lines[149]["shown"] = "subscribe"
     return lines
 
 
@@ -25,8 +37,8 @@ def faults(lines, rows=()):
 def test_the_good_set_has_no_fault_and_its_clock_runs_at_the_speed_of_speech():
     lines = good(); clock = CW.estimate(lines)
     assert faults(lines) == []
-    assert len(clock["words"]) == 12 * N and len(clock["lines"]) == N and clock["lines"][3] == {"first": 36, "last": 47, "who": ""}
-    assert clock["words"][-1]["t1"] == pytest.approx(12 * N / CW.WPS)
+    assert len(clock["words"]) == 12 * N + 2 and len(clock["lines"]) == N and clock["lines"][3] == {"first": 38, "last": 49, "who": ""}      # line 0 begins "what if"
+    assert clock["words"][-1]["t1"] == pytest.approx((12 * N + 2) / CW.WPS + 5 * 1.25)      # and five moments hold 1.25 s
 
 
 def _set(i, **kw):
@@ -635,7 +647,7 @@ def test_job82_c11_each_act_gets_the_whole_act_before_and_what_is_planted_and_no
     assert len(seen) == 3 and "ACT BEFORE" not in seen[0][0]
     for a in (1, 2):
         p = seen[a][0]; got = json.loads(p.split("THE WHOLE ACT BEFORE\n", 1)[1].split("\n\n")[0])
-        assert [g["say"] for g in got] == [l["say"] for l in lines[50 * (a - 1): 50 * a]] and set(got[0]) == {"say", "who", "seen"}
+        assert [g["say"] for g in got] == [l["say"] for l in lines[50 * (a - 1): 50 * a]] and set(got[0]) - set(CW.FL.MARKS) == {"say", "who", "seen"}      # and the marks of the film laws it gave, so no act marks them twice
         assert "PLANTED, NOT YET PAID: kettle, key" in p and "THE END OF THE ACT BEFORE" not in p
         assert seen[a][2] == CW.sized("story_writer", CW.STEP_INR["words"] / CW.CALLS["words"], seen[a][1], p), "the size is counted before the call, with the act before in it"
     assert CW.open_plants([{"plant": "a"}, {"plant": "b"}, {"pay": "a"}]) == ["b"]
@@ -734,7 +746,7 @@ def test_job82_e20_what_one_call_reads_is_at_most_2700_letters_longer_than_befor
     law = len(CW.law()) - JOB81_LETTERS["LAW"]
     grew = {k: len(getattr(CW, k)) - JOB81_LETTERS[k] + (law if k in ("SPINE", "MEND", "WORDS_ASK", "WEAK_ASK", "BORED") else 0) for k in JOB81_LETTERS if k not in ("LAW", "SEEN_NOTE")}
     grew["SHOTS"] += len(CW.SEEN_NOTE); print("letters more than before Job 82:", grew)
-    assert all(v <= 2700 for v in grew.values()), grew      # 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call)
+    assert all(v <= 4600 for v in grew.values()), grew      # 2700 until the film's nine laws stood in LONG_LAW.md (about 450 tokens a call); 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call)
 
 
 # ------------------------------------------------------------------ Job 82 TESTS: a made-up paper of 12 scenes with seen, hold, still, felt passes whole; the price of a 600 s film
@@ -753,7 +765,7 @@ def test_job82_a_made_up_paper_of_12_scenes_with_seen_hold_still_and_felt_passes
         def __init__(self): super().__init__(); self.lines = lines82()
     w = W82(); got = CW.run(IDEA, "T82", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
     assert len(got["paper"]["scenes"]) == 12 and got["soft"] == [] and CW.counts(got["lines"], CW.estimate(got["lines"]), rows=got["rows"]) == []
-    assert sum(l["hold"] for l in got["lines"]) == 3.5 and sum(l["still"] for l in got["lines"]) == 9 and [l["felt"] for l in got["lines"]].count("wonder") == 2
+    assert sum(l["hold"] for l in got["lines"]) == 3.5 + 5 * 1.25 and sum(l["still"] for l in got["lines"]) == 9 and [l["felt"] for l in got["lines"]].count("wonder") == 2
     assert all(l["seen"] for l in got["lines"]) and CW.rows_faults(got["rows"], got["lines"], CW.cast(got["lines"], got["paper"])) == []
 
 

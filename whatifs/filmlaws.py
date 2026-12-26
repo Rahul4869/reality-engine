@@ -24,20 +24,18 @@ ASK = re.compile(r"\bsubscrib\w*|(?:^|[.!?]\s*|\bplease\s+)(?:like|share|follow|
                  r"|\b(?:in the comments|comments? (?:below|down)|leave a comment|hit (?:the )?(?:like|bell)|let (?:me|us) know|tell (?:me|us) below)\b", re.I)
 
 
-def writer_text(kind):
-    """The nine laws in a writer's words, one line each. LONG_LAW.md holds those of the long film word for word (a test holds the two together)."""
-    long = kind == "long"
-    return "\n".join((
-        f'L1. A second person or creature does or says something to the hero by second {SECOND_BY_S:g} ("to_hero": its name). Every line of the first {ALIVE_S:g} s names the living beings in its picture ("in_picture": [names]); one picture at most has none (an insert, as words on a note), at most {INSERT_MOST_S[kind]:g} s.',
-        f'L2. Mark three lines "opening": "impossible" (by second {STEP_BY_S[0]:g}), then "proof" (by second {STEP_BY_S[1]:g}), then "question" (by second {STEP_BY_S[2]:g}); the sentence "What if ..." starts by second {WHAT_IF_BY_S:g}.',
-        f'L3. The line that answers the film\'s question is marked "answer": true and lies in the last {ANSWER_LAST_S:g} s; the story\'s last line is marked "story_end": true.' if long else
-        f'L3. The line that answers the film\'s question is marked "answer": true; the story ends at most {END_AFTER_S:g} s after that line ends.',
-        f'L4. No stay in one place over {PLACE_MOST_S:g} s in one go.' if long else f'L4. Of long films only: no stay in one place over {PLACE_MOST_S:g} s in one go.',
-        f'L5. Mark sad lines "sad": true and the climax "climax": true; before the climax a run of sad lines lasts at most {SAD_MOST_S:g} s.',
-        f'L6. {MOMENTS[kind][0]} to {MOMENTS[kind][1]} big moments, each on its line: "moment": {{"word": "a word of the line, or empty", "at": s, "build": [{{"from": s, "to": s, "sound": "", "cut": ""}}], "out_from": s, "out_to": s, "hit_sound": "", "face_from": "", "face_to": ""}}. Times are seconds from that word (empty word: from the end of the line, a silent line from its start). out_from to out_to is {OUT_S[0]:g} to {OUT_S[1]:g} s with no spoken word (give the line a "hold" that long); no two moments have the same hit_sound.',
-        'L7. Exactly one hidden thing to find, told once: "find": "what it is" on that one line, before two thirds of the time.',
-        'L8. Exactly one line asks the viewer for anything (subscribe, comment or share), besides the hidden thing' + (', and it comes after the story\'s end.' if long else '.') + ' This is not the field "ask".',
-        f'L9. Mark a line where a rule or a power acts "power": its name. When more than {POWERS_MOST} of them act within {POWERS_S:g} s, the lines between have at most {POWERS_WORDS} spoken words each.'))
+# The writers' words for the laws, one line each. The long film's stand in data/story/LONG_LAW.md (every prompt of its writer reads it whole); a test holds their numbers to those above.
+# The short's stand here for the writer of a short drawn by our own stage: there is no such writer yet, so nothing sends them.
+SHORT_TEXT = "\n".join((
+    f'L1. A second person or creature does or says something to the hero by second {SECOND_BY_S:g} ("to_hero": its name). Every line of the first {ALIVE_S:g} s names the living beings in its picture ("in_picture": [names]); one picture at most has none (an insert, as words on a note), at most {INSERT_MOST_S["short"]:g} s.',
+    f'L2. Mark three lines "opening": "impossible" (by second {STEP_BY_S[0]:g}), then "proof" (by second {STEP_BY_S[1]:g}), then "question" (by second {STEP_BY_S[2]:g}); the sentence "What if ..." starts by second {WHAT_IF_BY_S:g}.',
+    f'L3. The line that answers the film\'s question is marked "answer": true; the story ends at most {END_AFTER_S:g} s after that line ends.',
+    f'L4. Of long films only: no stay in one place over {PLACE_MOST_S:g} s in one go.',
+    f'L5. Mark sad lines "sad": true and the climax "climax": true; before the climax a run of sad lines lasts at most {SAD_MOST_S:g} s.',
+    f'L6. {MOMENTS["short"][0]} to {MOMENTS["short"][1]} big moments, each on its line: "moment": {{"word": "a word of the line, or empty", "at": s, "build": [{{"from": s, "to": s, "sound": "", "cut": ""}}], "out_from": s, "out_to": s, "hit_sound": "", "face_from": "", "face_to": ""}}. Times are seconds from that word (empty word: from the end of the line, a silent line from its start). out_from to out_to is {OUT_S[0]:g} to {OUT_S[1]:g} s with no spoken word (give the line a "hold" that long); no two moments have the same hit_sound.',
+    'L7. Exactly one hidden thing to find, told once: "find": "what it is" on that one line, before two thirds of the time.',
+    'L8. Exactly one line asks the viewer for anything (subscribe, comment or share), besides the hidden thing. This is not the field "ask".',
+    f'L9. Mark a line where a rule or a power acts "power": its name. When more than {POWERS_MOST} of them act within {POWERS_S:g} s, the lines between have at most {POWERS_WORDS} spoken words each.'))
 
 
 def _say(l): return " ".join(str(l.get("say") or "").split())

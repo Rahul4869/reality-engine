@@ -156,6 +156,7 @@ ROLE = {"spine": ("story_writer",), "strangers": ("gem_pro", "story_reader"), "m
         "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "shots": ("story_reader",), "reshoot": ("story_reader",)}
 CALLS = {"strangers": 2, "words": 3, "readers": 2, "shots": 3}      # calls a step makes; each is sized at its share of the step's rupees
 LEFT_OUT = ("bored",)                   # the only step that is left out, not held, when the money has no room for it
+PRICED_AS = {"laws": "mend"}    # the film laws' one repair try (filmlaws) is sized and priced as the mend; most films do not need it
 MIN_TOKENS = 1000                       # no step is asked for a shorter answer than this, whatever its rupees say
 
 
@@ -222,7 +223,7 @@ class Purse:
         self.ep, self.spent, self.keep, self.stop = ep, spent or _spent, float(keep), float(stop); self.usual = self.top = 0.0; self.left = []
 
     def call(self, ask, step, system, prompt, role=None):
-        role = role or ROLE[step][0]; mt = sized(role, STEP_INR[step] / CALLS.get(step, 1), system, prompt); need = most(role, system, prompt, mt); had = float(self.spent(self.ep) or 0)
+        like = PRICED_AS.get(step, step); role = role or ROLE[like][0]; mt = sized(role, STEP_INR[like] / CALLS.get(like, 1), system, prompt); need = most(role, system, prompt, mt); had = float(self.spent(self.ep) or 0)
         if had + need + self.keep > self.stop:
             why = f"Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {self.keep:.0f} kept is over Rs {self.stop:.0f}"
             if step in LEFT_OUT: self.left.append(f"{step} left out: {why}"); return None
@@ -244,7 +245,7 @@ LOSSES = ("work", "business", "inheritance", "stage", "keepsake", "home", "money
 GONE = re.compile(r"\b(?:no|not|nothing|never|without|gone|lost|sold|gave|given|left|less|had)\b", re.I)      # a "has" that says the thing is not there
 PITCH_MOST = 3000               # the letters of a desk's pitch (the idea row's field "pitch")
 WAYS_OUT, WAYS_BY_S, CARRIES_LEAST = (2, 3), 50.0, 3
-from whatifs import storysound as _SND
+from whatifs import storysound as _SND, filmlaws as FL
 VOICE_KEYS = tuple(k for k in _SND.CAST if k != "NARRATOR")      # Job 82: a person's voice is a key of storysound.CAST, read from the code
 JOINS = ("BUT", "SO")
 AGREE = 0.34                    # two tellings of a rule (or of the loss) are the same when a third of the telling words of the shorter one are in the other
@@ -446,6 +447,7 @@ def read_line(d):
     l["hold"] = _hold(l); l["felt"] = l["felt"].lower() if l["felt"].lower() in FELT else ""
     if l["who"].lower() in ("hero", "narrator"): l["who"] = "hero" if l["who"].lower() == "hero" else ""
     l["name"] = [str(n) for n in (l["name"] if isinstance(l["name"], list) else [l["name"]]) if str(n).strip()]
+    l.update({k: d[k] for k in FL.MARKS if d.get(k)})      # the marks of the film's nine laws (filmlaws), only where given
     return l
 
 
@@ -593,7 +595,7 @@ def mend_step(spine, notes, purse, ask, book, last=""):
 def words_step(spine, purse, ask, book):
     sc = spine["scenes"]; cut = [0, len(sc) // 3, 2 * len(sc) // 3, len(sc)]; lines, chapters, prev = [], [], []
     for a in range(3):
-        before = _prompt("THE WHOLE ACT BEFORE\n" + json.dumps([{k: l[k] for k in ("say", "who", "seen")} for l in prev]), "PLANTED, NOT YET PAID: " + (", ".join(open_plants(lines)) or "none")) if lines else ""
+        before = _prompt("THE WHOLE ACT BEFORE\n" + json.dumps([{k: l[k] for k in ("say", "who", "seen", *FL.MARKS) if k in l} for l in prev]), "PLANTED, NOT YET PAID: " + (", ".join(open_plants(lines)) or "none")) if lines else ""
         got = book.get(f"act{a + 1}", purse, lambda: ask_read(purse, ask, "words", _system(WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=round(sum(ORDER_S) / 2 * WPS / 3), s0=ORDER_S[0], s1=ORDER_S[1])),
                                                            _prompt("THE SPINE\n" + json.dumps(spine), before), read_act))
         chapters += [dict(c, line=c["line"] + len(lines)) for c in got["chapters"]]; lines += got["lines"]; prev = got["lines"]
@@ -649,6 +651,32 @@ def bored_step(lines, bored, wrong, purse, ask, book, notes=()):
     return put(lines, W, {int(k): v for k, v in got["windows"].items()}, gone, {i: v for i, v in fx.items() if i not in gone})
 
 
+LAWS_ASK = """STEP: THE FILM'S LAWS. The lines below break the laws named under them. Mend every one and change nothing else: keep every plant, pay and mark, and every count of the law.
+A line keeps its form; its number i is the one the faults name. Answer ONLY with this JSON: {"lines": [{"i": line number, "to": [the line or lines that stand there now; empty: it goes]}]}"""
+
+
+def read_mends(n):
+    def read(d):
+        got = {}
+        for x in d["lines"]:
+            i = x.get("i")
+            if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < n: raise ValueError(f"line {i} is no line of the film")
+            got[str(i)] = [read_line(y) for y in x["to"]]
+        if not got: raise ValueError("no line was mended")
+        return got
+    return read
+
+
+def laws_step(lines, chapters, faults, purse, ask, book):
+    """The ONE repair try of the film's nine laws: the writer gets the faults' sentences and gives the lines it changes. -> (lines, chapters), the chapters still on their lines."""
+    shown = _prompt("THE LINES\n" + json.dumps([dict(l, i=i) for i, l in enumerate(lines)]), "WHAT THEY BREAK\n" + "\n".join(faults))
+    got = book.get("laws", purse, lambda: ask_read(purse, ask, "laws", _system(LAWS_ASK), shown, read_mends(len(lines))))
+    out, at = [], []
+    for i, l in enumerate(lines): at.append(len(out)); out += got.get(str(i), [l])
+    if not out: raise Held("the mend of the film's laws left no line")
+    return out, [dict(c, line=min(at[c["line"]], len(out) - 1)) for c in chapters]
+
+
 def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None, next_title=""):
     """Steps 2 to 8: (paper, lines, chapters, book, purse). Held when the money has no room, a reply cannot be read twice, the strangers still disagree after one mend,
     or the lines still break a count after step 8 (before the shot table is paid for)."""
@@ -662,10 +690,15 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
     lines = weak_step(lines, purse, ask, book)
     said = []; lines, bored, wrong = readers_step(lines, purse, ask, book, said)
     lines = bored_step(lines, bored, wrong, purse, ask, book, said)
+    put_name = lambda ls: [dict(l, say=l["say"].replace(NEXT, next_title or "the next film")) for l in ls]
+    broken = FL.faults(FL.named(put_name(lines)), "long")
+    if broken: lines, chapters = laws_step(lines, chapters, broken, purse, ask, book)      # one repair try
     E = ends(lines, chapters, idea["title"])
-    lines = [dict(l, say=l["say"].replace(NEXT, next_title or "the next film")) for l in lines]
+    lines = put_name(lines)
     F = E + counts(lines, estimate(lines))
     if F: raise Held(f"the words break {len(F)} counts after the mends: " + "; ".join(F[:6]))
+    broken = FL.faults(FL.named(lines), "long")
+    if broken: raise Held(f"the words break {len(broken)} of the film's laws after one mend: " + "; ".join(broken[:6]))
     return spine, lines, chapters, book, purse
 
 
