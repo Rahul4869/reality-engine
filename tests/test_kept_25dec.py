@@ -155,7 +155,7 @@ def test_a_film_whose_first_try_was_lost_goes_on_when_what_is_missing_fits_once(
         _own(ep="SHOLD", t=TR.NOW + H(3 * i - 12))
         core.store().replace("Cost_Log", [{"ts": core.iso(TR.NOW), "episode_id": "SHOLD", "inr": past, "item": "hero_clip", "provider": "fal", "basis": "x"}]); n = len(quick); r = TR.go(now=TR.NOW + H(3 * i)); return r, "pictures" in [d[0] for d in quick[n:]]
     r, begun = told(430, 1); need, have = (int(x) for x in re.search(r"about Rs (\d+) .* leaves Rs (-?\d+)", str(r)).groups()) if "leaves" in str(r) else pytest.fail(str(r)); assert not begun
-    r, begun = told(430 - (need - have) + 8, 2); assert begun, r
+    setting("STORY_FILM_MAX_INR", str(450 + need - have + 8)); r, begun = told(430, 2); assert begun, r      # what the first try lost counts in the month alone (Job 67 part 3)
 
 def test_what_a_dead_try_still_has_out_counts_into_the_ceiling_of_its_film(shop, setting):
     """Its film is taken up again 90 minutes later; the tick that books its orders may come after that."""

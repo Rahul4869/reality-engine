@@ -29,7 +29,7 @@ def check(quick, setting, monkeypatch):
 
 def test_a_try_stopped_after_eight_pictures_and_two_clips_all_kept_is_followed_by_one_that_buys_only_what_is_missing_and_is_made(check, monkeypatch):
     st = TR.first(); eight = ST.pictures(st)[:8]; two = [k for k in ST.filmed(st) if ST.base(st, k) in eight][:2]; assert len(two) == 2
-    monkeypatch.setattr(SP, "paid", lambda st_, secs, wd: ({k: (f"p{k}.png", "") for k in eight}, {k: (f"c{k}.mp4", "") for k in two}))      # what back() brought, and all of it still fits
+    monkeypatch.setattr(SP, "paid", lambda st_, secs, wd, whole=None: ({k: (f"p{k}.png", "") for k in eight}, {k: (f"c{k}.mp4", "") for k in two}))      # what back() brought, and all of it still fits
     _stopped("SHSTOP", [("image", "fal", 10 * PIC), ("hero_clip", "fal", 2 * CLIP), *WASTED]); core.flush_costs()      # eight pictures and two second tries of them, two clips
     r = TR.go(); assert r["ok"], r
     shots, need, have, past = check[-1]
@@ -43,6 +43,6 @@ def test_a_try_whose_pictures_were_all_lost_leaves_the_next_one_a_whole_ceiling(
 
 def test_a_whole_ceiling_again_once_no_story_costs_more_than_two_ceilings(check, monkeypatch):
     one = TR.first(); monkeypatch.setattr(ST, "first_list", lambda: [copy.deepcopy(one)])      # a story stopped twice lets the others go first: here there is no other
-    _stopped("SHSTOP", [("image", "fal", 10 * PIC), *WASTED]); _stopped("SHSTOP2", [("image", "fal", 700.0), *WASTED]); core.flush_costs(); spent = 10 * PIC + 700 + 2 * sum(x for *_r, x in WASTED)
+    _stopped("SHSTOP", [("image", "fal", 10 * PIC), *WASTED]); _stopped("SHSTOP2", [("image", "fal", 1000.0), *WASTED]); core.flush_costs(); spent = 10 * PIC + 1000 + 2 * sum(x for *_r, x in WASTED)
     r = TR.go(); assert not r["ok"] and r["skipped"] == "film_money", r
     _shots, need, have, past = check[-1]; assert past == pytest.approx(spent - MOST, abs=0.05) and spent + MOST - past == pytest.approx(2 * MOST, abs=0.05) and need > have
