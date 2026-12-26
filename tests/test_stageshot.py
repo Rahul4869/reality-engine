@@ -228,3 +228,22 @@ def test_a_hand_before_a_speaking_mouth_is_seen():
     """Help desk 4's rule: no hand between the camera and the mouth of somebody who speaks. Sums over what the figure tells: where the mouth is, where the hands are, whose they are does not matter."""
     c = {"p": [0, 1.4, 4], "look": [0, 1.4, 0], "fov": 30}; m = [0, 1.4, 0.1]
     got = js("D.h.map(h => S.covers(D.c, D.m, [h]))", c=c, m=m, h=[[0, 1.4, 0.5], [0.05, 1.36, 0.4], [0, 1.4, -0.4], [0.3, 1.4, 0.5], [0, 1.1, 0.5]]); assert got == [True, True, False, False, False]
+
+def test_the_camera_goes_by_the_height_of_the_one_it_is_on():
+    """The old lady's eyes are at 1.08 m, the boss's at 1.59: with one height for all her face lay at the lower edge and her body was never seen. The same size of shot shows each face at the same place of the picture."""
+    for size in ("eyes", "face", "waist"):
+        his = seen(cam(size), HERO["x"], 1.493, HERO["z"])[1]
+        for eye in (1.077, 1.431, 1.589): assert abs(seen(cam(size, people={"hero": dict(HERO, eye=eye)}), HERO["x"], eye, HERO["z"])[1] - his) < 0.06, (size, eye)
+    two = {"hero": dict(HERO, eye=1.589), "nina": {"x": -2.3, "z": 2.4, "eye": 1.077}}; c = cam("waist", on="all", people=two)
+    for m in two.values(): x, v = seen(c, m["x"], m["eye"] + 0.38, m["z"]); assert v < 0.99, (m, v)
+
+def test_hair_that_stands_high_is_not_cut_in_a_near_shot():
+    c = cam("face", people={"hero": dict(HERO, eye=1.431, hair=0.16)}); assert seen(c, HERO["x"], 1.431 + 0.387 + 0.16, HERO["z"])[1] < 0.99 and seen(c, HERO["x"], 1.431 - 0.16, HERO["z"])[1] > -0.99
+
+def test_large_surfaces_are_cut_into_small_ones():
+    """Picture 422 of the test scene had a black hole for a 25th of a second: a wall of two triangles, one corner of it just in the plane of the camera, and the renderer on the processor left the whole triangle out. Cut small, nothing seen has a corner behind the lens."""
+    code = f"import {{ cut }} from {json.dumps((S / 'split.js').as_uri())}; const o = cut({{ position: {{ array: [0,0,0, 7,0,0, 7,3,0, 0,0,0, 7,3,0, 0,3,0, 9,0,0, 9.2,0,0, 9,0.2,0], size: 3 }}, uv: {{ array: [0,0, 1,0, 1,1, 0,0, 1,1, 0,1, 0,0, 1,0, 0,1], size: 2 }} }}, 1.2); console.log(JSON.stringify(o))"
+    r = subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, timeout=60); assert r.returncode == 0, r.stderr[-600:]
+    o = json.loads(r.stdout); p, uv = o["position"], o["uv"]; v = [p[i:i + 3] for i in range(0, len(p), 3)]; T = [v[i:i + 3] for i in range(0, len(v), 3)]; area = 0
+    for a, b, c in T: assert max(math.dist(a, b), math.dist(b, c), math.dist(c, a)) <= 1.6; k = ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2; assert k > 0; area += k
+    assert abs(area - 21.02) < 1e-4 and len(T) < 200 and all(abs(uv[2 * i] - q[0] / 7) < 1e-5 and abs(uv[2 * i + 1] - q[1] / 3) < 1e-5 for i, q in enumerate(v) if q[0] <= 7)      # the same wall, turned the same way, its picture where it was
