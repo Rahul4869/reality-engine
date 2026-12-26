@@ -1,6 +1,6 @@
 """Group 2b (23 Dec 2026): what a fresh reader of pull request 63 found, and January's count as main has it. a: a hit whose series ends because two tries were held
 is told, once. b: with two hits at once the older one's card says where the daily follow-ups go. c: a check at the door that crashes is told the second time in a row and the
-repair hears it. d: a YouTube that could not be asked is no yes. e: the rupee card promises nothing that no code does. f: what Ultra's credit paid is not taken from the
+repair hears it. d: a YouTube that could not be asked is no yes. e: the rupee card promises nothing that no code does. f: what Google AI Pro credit paid is not taken from the
 prepaid balance. j: January's count is push.py's alone (27 by its rate), and December's unmade ones are not carried on top."""
 import datetime as dt, json, os
 import pytest, time_machine
@@ -83,16 +83,16 @@ def _google(ts, usd): core.store().append("Cost_Log", [{"ts": ts, "provider": "g
 def _left(): core.refresh_spend(); FIN._cache.clear(); return round(G.gemini_left_usd(), 2)
 
 def test_what_the_credit_paid_is_not_taken_from_the_prepaid_balance(setting):
-    setting("GEMINI_FUNDED_USD", "50"); setting("GOOGLE_CREDIT_MONTH_INR", str(40 * core.S("USD_INR", float)))
+    setting("GEMINI_FUNDED_USD", "50"); setting("GOOGLE_CREDIT_MONTH_INR", str(10 * core.S("USD_INR", float)))
     with time_machine.travel(T("2027-01-10 10:00")):
         _google("2026-12-20T08:00:00Z", 5); _google("2027-01-05T08:00:00Z", 20); assert _left() == 25                    # claimed, not proven: every dollar is counted, as before
         card = {"id": "A1", "dedupe_key": "google_proof|2027-01|1", "kind": "google_proof", "channel": "dash"}
-        FIN._google_proved(card, FIN.PROOF_YES); assert _left() == 45                                                  # his Yes: January's 20 were the credit's
-        _google("2027-01-09T08:00:00Z", 30); assert _left() == 35                                                        # 50 in January: the credit pays 40, he pays 10
+        FIN._google_proved(card, FIN.PROOF_YES); assert _left() == 35                                                  # his Yes: 10 of January's 20 were the credit's
+        _google("2027-01-09T08:00:00Z", 30); assert _left() == 5                                                         # 50 in January: the credit pays 10, he pays 40
         assert DS.funded("google", "12")[0] and _left() == 12                                                            # the balance he types is the balance
-        setting("GOOGLE_CREDIT_PAUSED", "2027-01-10"); assert _left() < 0; setting("GOOGLE_CREDIT_PAUSED", "")           # Google holds the credit back: nothing of it is counted
+        setting("GOOGLE_CREDIT_PAUSED", "2027-01-10"); assert _left() == 2.0; setting("GOOGLE_CREDIT_PAUSED", "")       # Google holds the credit back: nothing of it is counted
     with time_machine.travel(T("2027-02-03 10:00")):
-        _google("2027-02-02T08:00:00Z", 3); assert _left() == 9                                                          # February unproven: its 3 count, January's 40 stay the credit's
+        _google("2027-02-02T08:00:00Z", 3); assert _left() == 9                                                          # February unproven: its 3 count, January's 10 stay the credit's
 
 
 # ------------------------------------------------------------------ j. January's count is push.py's alone (his items 867, 873 and 1146)

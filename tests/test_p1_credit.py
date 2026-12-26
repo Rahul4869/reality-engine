@@ -1,4 +1,4 @@
-"""P1 B - HIS GOOGLE CREDIT COUNTS ONLY WHEN GOOGLE'S BILL SHOWS IT (22 Dec 2026), and January's one raise 23 -> 27. A claim alone counted Rs 4,680
+"""P1 B - HIS GOOGLE CREDIT COUNTS ONLY WHEN GOOGLE'S BILL SHOWS IT (22 Dec 2026), and January's one raise 23 -> 27. A claim alone counted Rs 924
 every month for ever: where Google bills his card all the same no error comes, and up to that much was spent past the month. Fake mode, no keys."""
 import json
 from whatifs import core, governor as G, notify as NT, push as PU, steward as STW
@@ -8,7 +8,7 @@ from tests.test_p1_share import month, T, _iso, _price, _room_for, _real_clock_a
 
 def _claim(month, when="2027-01-02 06:00"):
     month.setting("GOOGLE_CREDIT_CARD_FROM", "2027-01-01"); month.at(when); aid = FIN.google_card(month.now); row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
-    out = NT.answer(aid, FIN.GOOGLE_CHOICE, who="dash"); assert "Rs 4,680" in out and "once Google's bill shows it" in out, out
+    out = NT.answer(aid, FIN.GOOGLE_CHOICE, who="dash"); assert "Rs 924" in out and "once Google's bill shows it" in out, out
     core.store().update("Owner_Actions", "id", aid, {"answered_at": _iso(month.now)}); month.fresh(); return row
 
 def _open(kind="google_proof"): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == kind and r.get("status") in ("OPEN", "QUEUED")]
@@ -19,7 +19,7 @@ def _prove(month, when="2027-01-05 06:00", choice="GPROOF YES"):
 
 def test_a_claim_alone_counts_0(month):
     row = _claim(month); assert "from then on" not in row["text"] and "once Google's bill shows it" in row["text"]
-    assert core.S("GOOGLE_CREDIT_MONTH_INR", float) == 4680.0 and FIN.google_credit_inr(month.now) == 0.0 == FIN.google_cover(month.now)
+    assert core.S("GOOGLE_CREDIT_MONTH_INR", float) == 924.0 and FIN.google_credit_inr(month.now) == 0.0 == FIN.google_cover(month.now)
     assert G.motion_share()["ahead_inr"] == 0.0 and G.plan_parts()["google_inr"] == 0.0
 
 
@@ -33,8 +33,10 @@ def test_the_proof_is_asked_3_days_after_the_claim_and_counts_on_his_yes(month):
     now = month.at("2027-01-05 06:00"); aid = FIN.google_proof_card(now); assert aid and FIN.google_proof_card(now) == "" and len(_open()) == 1      # one card, not two
     row = _open()[0]; assert json.loads(row["buttons"]) == [["Yes", "GPROOF YES"], ["No or not sure", "GPROOF NO"]] and "billing page" in row["text"] and "Rs 0" in row["text"], row
     assert NT.answer(aid, "GPROOF YES", who="wa").startswith(NT.UNDONE) and FIN.google_credit_inr(now) == 0.0 and len(_open()) == 1          # only from his dashboard, as the claim
-    base = G.motion_share(); out = NT.answer(aid, "GPROOF YES", who="dash"); assert "January" in out and "Rs 4,680" in out, out
-    assert core.S("GOOGLE_CREDIT_PROVEN_AT").startswith("2027-01-05") and FIN.google_credit_inr(now) == 4680.0
+    owed = G.motion_share()["owed"]; gain = min(924.0 / owed * 0.9, (_price(4) - _price(3)) / 2.0)
+    month.room(_room_for(_price(4) - gain, owed, now)); month.fresh(); base = G.motion_share(); assert base["clips"] == 3
+    out = NT.answer(aid, "GPROOF YES", who="dash"); assert "January" in out and "Rs 924" in out, out
+    assert core.S("GOOGLE_CREDIT_PROVEN_AT").startswith("2027-01-05") and FIN.google_credit_inr(now) == 924.0
     sh = G.share_now(); assert sh["ahead_inr"] > 0 and sh["clips"] > base["clips"] and FIN.google_proof_card(now) == ""                     # the money goes into the clips at once; nothing more is asked
 
 
@@ -45,9 +47,9 @@ def test_a_no_counts_nothing_and_is_asked_again_at_most_three_times(month):
 
 
 def test_proof_counts_in_its_calendar_month_only(month):
-    _claim(month); _prove(month, "2027-01-29 06:00"); month.at("2027-01-31 23:00"); assert FIN.google_credit_inr(month.now) == 4680.0
+    _claim(month); _prove(month, "2027-01-29 06:00"); month.at("2027-01-31 23:00"); assert FIN.google_credit_inr(month.now) == 924.0
     now = month.at("2027-02-01 01:00"); assert FIN.google_credit_inr(now) == 0.0 == FIN.google_credit_inr()                                # three days old, another month: 0
-    assert FIN.google_proof_card(now) == ""; assert "February" in _prove(month, "2027-02-04 06:00") and FIN.google_credit_inr(month.now) == 4680.0
+    assert FIN.google_proof_card(now) == ""; assert "February" in _prove(month, "2027-02-04 06:00") and FIN.google_credit_inr(month.now) == 924.0
 
 
 def test_a_card_of_last_month_proves_nothing(month):
@@ -60,10 +62,10 @@ def test_a_billing_error_before_the_proof_is_told_as_any_other(month):
     _claim(month); err = RuntimeError("429 please check your plan and billing details")
     assert FIN.google_pause(err, month.now) is False and not str(core.S("GOOGLE_CREDIT_PAUSED") or "")                                     # nothing is counted: nothing to pause, no word of a credit
     _prove(month); assert FIN.google_pause(err, month.now) is True and FIN.google_credit_inr(month.now) == 0.0
-    STW.account_ok("google") if not FIN.google_unpause() else None; assert FIN.google_credit_inr(month.now) == 4680.0
+    STW.account_ok("google") if not FIN.google_unpause() else None; assert FIN.google_credit_inr(month.now) == 924.0
 
 
 def test_his_credit_tap_prints_no_figure(month, capsys):
     _claim(month); out = capsys.readouterr().out
-    assert "his Google credit tap" in out and "4680" not in out and "4,680" not in out, out
-    core.flush_log(); assert "GOOGLE_CREDIT_MONTH_INR 4680" in " ".join(str(r.get("message")) for r in core.store().rows("Run_Log"))
+    assert "his Google credit tap" in out and "924" not in out and "4,680" not in out, out
+    core.flush_log(); assert "GOOGLE_CREDIT_MONTH_INR 924" in " ".join(str(r.get("message")) for r in core.store().rows("Run_Log"))
