@@ -19,13 +19,16 @@ SAD_MOST_S = 15.0                                  # law 5
 MOMENTS, OUT_S = {"long": (5, 7), "short": (1, 3)}, (1.2, 3.0)      # law 6
 FIND_BY = 2 / 3                                    # law 7: told before this share of the time
 ASKS = 1                                           # law 8
+ASK_BY_S, ASK_WORDS = 6.0, 16                      # point 33 (long): the question to the viewer starts so soon after the answer and has so many words at most
+NEW_DANGER, PAID_N = 7, 2                          # point 33 (long): no loss of this size after the last "out"; so many payoffs there at least
 POWERS_MOST, POWERS_S, POWERS_WORDS = 2, 12.0, 6      # law 9
 LOSS_BY_S, LOSS_GAP_S, LOSS_OUT_GAP_S = 10.0, 60.0, 90.0      # law 10
 LOSS_BIG, LOSS_OPEN_S = (9, 10), 12.0      # law 10
 LOSS_LAST_S, LOSS_LAST_N, LOSS_OUT_PC, LOSS_TAIL_S = (75.0, 150.0), 4, (0.85, 0.96), 60.0      # law 10
+BEG = re.compile(r"\b(?:comments?|likes?|shares?|subscrib\w*)\b", re.I)      # point 33: words the question to the viewer never says
 MOMENT_KEYS = ("word", "at", "build", "out_from", "out_to", "hit_sound", "face_from", "face_to")      # a row of the paper's "moments", beside "line"
 BUILD_KEYS = ("from", "to", "sound", "cut")
-MARKS = ("in_picture", "to_hero", "opening", "sad", "climax", "moment", "find", "power", "story_end", "loss", "decides")      # a line's fields beside those it had ("answer" was there)
+MARKS = ("in_picture", "to_hero", "opening", "sad", "climax", "moment", "find", "power", "story_end", "loss", "decides", "paid_from")      # a line's fields beside those it had ("answer" was there)
 ASK = re.compile(r"\bsubscrib\w*|(?:^|[.!?]\s*|\bplease\s+)(?:like|share|follow|comment)(?=\s+(?:this|that video|the (?:video|film|channel)|for|if|and|below|with your)\b|\s*[.!]?$)"
                  r"|\b(?:in the comments|comments? (?:below|down)|leave a comment|hit (?:the )?(?:like|bell)|let (?:me|us) know|tell (?:me|us) below)\b", re.I)
 
@@ -60,6 +63,12 @@ def anchor(m, own, t0, t1):
     if w in (None, "", 0): return t1 + at
     hit = next((x for x in own if _word(x.get("w")) == _word(w)), None)
     return None if hit is None else float(hit["t0"]) + at
+
+
+def asking(lines):
+    """The question to the viewer: the first "ask" line after the last "answer" line; None = there is none. (The ONE question inside the story stands before the answer.)"""
+    a = max((i for i, l in enumerate(lines) if l.get("answer")), default=None)
+    return None if a is None else next((i for i in range(a + 1, len(lines)) if lines[i].get("ask")), None)
 
 
 def named(lines):
@@ -143,10 +152,38 @@ def _end(f):
     i = f.i(f.p.get("answer"))
     if i is None: return [f'line {max(0, len(f.lines) - 1)}: no line answers the film\'s question: mark the line that does "answer": true.']
     if f.kind == "long":
-        if f.T[i][0] < f.end - ANSWER_LAST_S - 1e-6: return [f'{f.at(i)}: the answer comes {f.end - f.T[i][0]:.0f} s before the end: it must lie in the last {ANSWER_LAST_S:g} s.']
-        return []
+        late = [f'{f.at(i)}: the answer comes {f.end - f.T[i][0]:.0f} s before the end: it must lie in the last {ANSWER_LAST_S:g} s.'] if f.T[i][0] < f.end - ANSWER_LAST_S - 1e-6 else []
+        return late + ([] if f.p.get("old_end") else _the_end(f, i))      # "old_end": a paper written before point 33 is not judged by it
     after = f.stop(f.story_end()) - f.T[i][1]
     return [f'{f.at(i)}: the story goes on {after:.1f} s after the answer: end it at most {END_AFTER_S:g} s after this line.'] if after > END_AFTER_S + 1e-6 else []
+
+
+def _sides_shown(lines, q):
+    """"A or B?": has each side a telling word that an earlier line already says, or holds in a name, a place or a thing?"""
+    from whatifs import storyshort as SS
+    own = lambda t: SS.own(t) | set(re.findall(r"\d+", t))
+    two = re.search(r"([^.:;,!?]*)\bor\b([^.:;,!?]*)", re.sub(r",\s*or\b", " or", _say(lines[q])), re.I)
+    before = own(" ".join(str(v) for l in lines[:q] for k in ("say", "name", "place", "in_picture", "seen", "shown", "plant") for v in (l.get(k) if isinstance(l.get(k), list) else [l.get(k) or ""])))
+    return bool(two) and all(own(side) & before for side in two.groups())
+
+
+def _the_end(f, a):
+    """Point 33 of a long film's law: the question to the viewer after the answer (line a), and after the last "out" no new danger, only payoffs. Without loss marks the last two say nothing."""
+    out, q = [], asking(f.lines)
+    if q is None: out.append(f'{f.at(a)}: no question to the viewer follows the answer: add one line after this one with "ask": true, the hardest choice of the story as two words ("A or B?").')
+    else:
+        n, beg = len(_say(f.lines[q]).split()), BEG.search(_say(f.lines[q]))
+        if n > ASK_WORDS: out.append(f'{f.at(q)}: the question to the viewer has {n} words, over {ASK_WORDS}: cut it to the two sides.')
+        if beg: out.append(f'{f.at(q)}: the question to the viewer says "{beg.group(0)}": take that word out, it asks for the choice and nothing else.')
+        if not _sides_shown(f.lines, q): out.append(f'{f.at(q)}: the film has not shown both sides of the question: ask "A or B?" with a word on each side that an earlier line already says or shows.')
+    marks = [(i, l["loss"], str(l["loss"].get("way") or "").strip().lower()) for i, l in enumerate(f.lines) if isinstance(l.get("loss"), dict)]
+    last = max((i for i, _v, way in marks if way == "out"), default=None)
+    if last is None: return out
+    out += [f'{f.at(i)}: a new danger of size {_num(v["size"]):g} comes after the last danger is decided: take its "loss" out, or make it smaller than {NEW_DANGER}.' for i, v, _way in marks if i > last and (_num(v.get("size")) or 0) >= NEW_DANGER]
+    early = [i for i in range(len(f.lines)) if f.T[i][0] < f.end / 2]; planted = {str(f.lines[i].get("plant") or "").strip() for i in early} - {""}
+    paid = [v for v in (l.get("paid_from") for l in f.lines[last + 1:]) if (v in early if f.i(v) is not None else str(v).strip() in planted)]
+    if len(paid) < PAID_N: out.append(f'{f.at(last)}: {len(paid)} payoffs after the last danger, not {PAID_N}: give {PAID_N} lines after this one "paid_from": the id a line of the first half planted ("plant").')
+    return out
 
 
 def _place(f):
@@ -213,6 +250,8 @@ def _hidden_thing(f):
 def _one_ask(f):
     v = f.p.get("find"); told = {x.get("where_line") for x in (v if isinstance(v, list) else [v]) if isinstance(x, dict)}
     asks = [i for i, l in enumerate(f.lines) if i not in told and (ASK.search(_say(l)) or ASK.search(str(l.get("shown") or "")))]
+    if f.kind == "long" and not f.p.get("old_end"):      # point 33: the film's only ask is its question (_the_end)
+        return [f'{f.at(i)}: it asks the viewer to subscribe, comment or share: take those words out, the film asks only its last question.' for i in asks]
     if len(asks) != ASKS:
         i = asks[1] if len(asks) > 1 else max(0, len(f.lines) - 1)
         return [f'line {i}: {len(asks)} lines ask the viewer for something, not one: exactly one asks to subscribe, comment or share.']

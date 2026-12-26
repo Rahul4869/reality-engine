@@ -151,7 +151,7 @@ def counts(lines, clock, rows=()):
     facts = [at(i) for i, l in enumerate(lines) if l.get("fact")]
     if len(facts) > FACTS_MOST: F.append((facts[FACTS_MOST], f"{len(facts)} facts in the film, over {FACTS_MOST}"))
     F += [(at(i), "a fact without a source") for i, l in enumerate(lines) if l.get("fact") and not str(l.get("source") or "").strip()]
-    asks = [i for i, l in enumerate(lines) if l.get("ask")]
+    asks = [i for i, l in enumerate(lines) if l.get("ask") and i != FL.asking(lines)]      # the question to the viewer after the answer is not the one inside the story
     if len(asks) != 1: F.append((at(asks[1]) if len(asks) > 1 else 0.0, f"{len(asks)} asks, not one"))
     else:
         i = asks[0]
@@ -695,11 +695,12 @@ When the idea strikes, never the same way twice running: the hero says it, someb
 In act 1 the first ten seconds are three steps of 2 to 4 s each: the impossible thing seen; the proof that it is so; a second question before the first one dies.
 The power is at work in the first sentence, "What if" starts by second 2.5, and the second person (where the story has one) does something by second 2.
 The hero speaks aloud by 10 s, a second voice by 35 s; never 40 s with the narrator alone.
-Give the marks of THE FILM'S TEN LAWS on their lines, as the law words them: "in_picture", "to_hero", "opening", "answer", "story_end", "sad", "climax", "moment", "find", "power", "loss", "decides".
+Give the marks of THE FILM'S TEN LAWS on their lines, as the law words them: "in_picture", "to_hero", "opening", "answer", "story_end", "sad", "climax", "moment", "find", "power", "loss", "decides"; in act 3 also "paid_from".
 Mark "still": true on the lines of the great choice and of one still scene (two runs at most, up to 60 s and 40 s): no joke is asked there.
 Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up; 3 people praise or curse the hero to the face without knowing it was the hero; 4 an earlier joke returns, changed;
 5 two things the hero started run into each other; 6 somebody who never speaks does it alone, only seen. Use at least four kinds, none over 40 per cent of the jokes.
-8 to 12 chapters in the whole film. The film ends at most 2.5 s after the line that answers its last question: nothing follows but one short line, and never a word about another film."""
+8 to 12 chapters in the whole film. The film ends at most 2.5 s after the line that answers its last question: nothing follows but the question to the viewer (point 33), and never a word about another film."""
+END_ASK = 'After the line with "answer": true write the last line of the film, the question to the viewer, shaped {"say": "The lighthouse or the ferry?", "ask": true}: two sides this film has shown, at most 14 words; and after the last "out" give two payoffs or more "paid_from": the id of a "plant" of the first half.'      # point 33: told to the last act alone
 WEAK_ASK = """STEP: THE WEAK WINDOWS. Below are the windows of 20 seconds that are weakest by the counts (faults, no joke, nothing new). Write each again: same length, same place, same plants and pays, stronger.
 First ask which thing already running could get in the way here: a clash is better than a better sentence.
 Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in the same form]}]}"""
@@ -811,6 +812,7 @@ def words_step(spine, purse, ask, book, k=1):
         before = _prompt("THE WHOLE ACT BEFORE\n" + json.dumps([{k: l[k] for k in ("say", "who", "seen", *FL.MARKS) if k in l} for l in prev]), "PLANTED, NOT YET PAID: " + (", ".join(open_plants(lines)) or "none")) if lines else ""
         step = WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=round(sum(order_s()) / 2 * WPS / 3), s0=order_s()[0], s1=order_s()[1])
         if not a and _click(book): step = _prompt(step, _click(book).OPENING_ASK)
+        if a == 2: step = _prompt(step, END_ASK)
         got = book.get(f"act{a + 1}" + ("" if k == 1 else f"_{k}"), purse, lambda: ask_read(purse, ask, "words", _system(step + "\n" + sounds_order()),
                                                            _prompt("THE SPINE\n" + json.dumps(spine), before), read_act))
         chapters += [dict(c, line=c["line"] + len(lines)) for c in got["chapters"]]; lines += got["lines"]; prev = got["lines"]
@@ -915,6 +917,8 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
     or the lines still break a count after step 8 (before the shot table is paid for). tries = so many spines and wordings (best). points = the mends of a finished paper, one list of
     new points each: it meets each list once, on top of the mends before it; only when a line changed are the steps after it asked again."""
     ask = ask or _door; purse = Purse(ep, spent, keep, stop); book = Book(ep, work)
+    end_law = book.get("end_law", purse, lambda: not book.has("act3"))      # point 33: a Book that already held its last act was written before it and is not judged by it
+    judged = lambda ls: dict(FL.named(ls), old_end=not end_law)
     lost = last_losses(); spine = best("spine", tries[0], lambda k, made: spine_step(idea, purse, ask, book, lost, k, made), tell, purse, ask, book); two = strangers_step(spine, purse, ask, book, "strangers")
     notes = named(spine, two)
     if notes:
@@ -933,11 +937,11 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
             if lines == was: continue
             book.tag += tag
         for n in mends:
-            broken = FL.faults(FL.named(lines), "long") + sound_faults(lines) + tail_faults(lines)
+            broken = FL.faults(judged(lines), "long") + sound_faults(lines) + tail_faults(lines)
             if not broken: break
             lines, chapters = laws_step(lines, chapters, broken, purse, ask, book, "laws" + (str(n + 1) if n else ""))
     E = ends(lines, chapters, idea["title"])
-    F = E + counts(lines, estimate(lines)) + FL.faults(FL.named(lines), "long")
+    F = E + counts(lines, estimate(lines)) + FL.faults(judged(lines), "long")
     if F: raise NotReady(F, spine, lines)
     lines, gone = drop_sounds(lines); paper = FL.named(lines)
     spine = dict(spine, moments=paper["moments"], find=paper["find"][0], **({"dropped": gone} if gone else {}))
@@ -1251,12 +1255,17 @@ GREETING = re.compile(r"\b(?:hello|hi|hey|welcome|greetings|good (?:morning|even
 
 
 def tail_faults(lines):
-    """The film ends at most filmlaws.END_AFTER_S after the line that answers its last question, and speaks of no next film."""
+    """The film ends at most filmlaws.END_AFTER_S after the line that answers its last question, and speaks of no next film. Where the question to the viewer follows the answer (filmlaws.asking),
+    only that line may stand after it, it starts at most filmlaws.ASK_BY_S after the answer, and the seconds to the end count from it."""
     T, end = times(estimate(lines)); F = [f"line {i}: it speaks into a next film: cut that." for i, l in enumerate(lines) if NEXT in l["say"]]
     said = [i for i, l in enumerate(lines) if l.get("answer")]
     if said:
-        after = end + _hold(lines[-1]) - T[said[-1]][1]
-        if after > FL.END_AFTER_S + 0.01: F.append(f"line {said[-1]}: the film goes on {after:.1f} s after its last question is answered: end it at most {FL.END_AFTER_S:g} s after this line.")
+        a, q = said[-1], FL.asking(lines); i = a if q is None else q
+        if q is not None:
+            F += [f"line {k}: after the answer only the question to the viewer may stand: cut this line." for k in range(a + 1, len(lines)) if k != q]
+            if T[q][0] - T[a][1] > FL.ASK_BY_S + 0.01: F.append(f"line {q}: the question to the viewer starts {T[q][0] - T[a][1]:.1f} s after the answer: start it at most {FL.ASK_BY_S:g} s after it.")
+        after = end + _hold(lines[-1]) - T[i][1]
+        if after > FL.END_AFTER_S + 0.01: F.append(f"line {i}: the film goes on {after:.1f} s after {'its last question is answered' if q is None else 'its question to the viewer'}: end it at most {FL.END_AFTER_S:g} s after this line.")
     return F
 
 
@@ -1271,6 +1280,6 @@ def ends(lines, chapters, title=""):
     for c in chapters:
         hit = SS.own(c["name"]) & spoil; i = c.get("line") or 0
         if hit: F.append(f"at {T[i][0] if 0 <= i < len(T) else 0:.0f} s: the chapter '{c['name']}' tells the end ({', '.join(sorted(hit))})")
-    for f in tail_faults(lines): i = int(f.split(":")[0].split()[1]); F.append(f"at {T[i][0]:.0f} s: {f.split(': ', 1)[1]}" if "goes on" in f else f"at {T[i][0]:.0f} s: a line speaks into a next film")
+    for f in tail_faults(lines): i = int(f.split(":")[0].split()[1]); F.append(f"at {T[i][0]:.0f} s: a line speaks into a next film" if "into a next film" in f else f"at {T[i][0]:.0f} s: {f.split(': ', 1)[1]}")
     F += [f"at {T[i][0]:.0f} s: a greeting" for i, l in enumerate(lines) if T[i][0] < FIRST_S and GREETING.search(l["say"])]
     return F

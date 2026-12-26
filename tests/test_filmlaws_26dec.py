@@ -88,9 +88,9 @@ CASES = [      # law, kind, spoil, words of the sentence
     ("_hidden_thing", "long", on(60, find="a blue cup"), "2 hidden things"),
     ("_hidden_thing", "long", drop(40, "find"), "0 hidden things"),
     ("_hidden_thing", "long", both(drop(40, "find"), on(110, find="a red spoon")), "told too late"),
-    ("_one_ask", "long", on(60, say="please share this with the man who waits"), "2 lines ask"),
+    ("_one_ask", "long", on(60, say="please share this with the man who waits"), "asks the viewer to subscribe"),
     ("_one_ask", "short", on(6, say="then he waits"), "0 lines ask"),
-    ("_one_ask", "long", both(drop(149, "shown"), on(60, shown="subscribe")), "before the story has ended"),
+    ("_one_ask", "long", both(drop(149, "shown"), on(60, shown="subscribe")), "asks the viewer to subscribe"),
     ("_numbers", "long", both(on(50, power="kettle"), on(51, power="lid"), on(52, power="spout")), "cut it to 6"),
 ]
 

@@ -702,7 +702,10 @@ def _long_link(r, st, now=None):
     return "", ""
 
 def _long_question(r):
-    """A long film's first comment: its row's own first_comment, else one question made of its title; no model, no call."""
+    """A long film's first comment: the question the film itself ends on, word for word (comicfilm.short_rec keeps it); else its row's own first_comment, else one question made of its title; no model, no call."""
+    from whatifs import comicidea as CI
+    q = next((str(d.get("ask") or "").strip() for x, d in CI.newest(CI.REC) if x.get("id") == r.get("id")), "")
+    if q: return q if q[-1] in ".?!" else q + "?"
     title = " ".join(str(r.get("title") or "").split()).rstrip("?.! ")
     return str(r.get("first_comment") or "").strip() or (f'"{title}": what would you have done first?' if title else "")
 
