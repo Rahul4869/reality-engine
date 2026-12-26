@@ -175,3 +175,18 @@ def test_while_the_credit_pays_a_paper_gets_two_more_repairs(tmp_path):
     w = _stubborn(3)
     with pytest.raises(CW.NotReady): CW.run(IDEA, "C5", ask=w, spent=lambda ep: 0.0, work=str(tmp_path / "b"))
     assert steps(w).count("laws") == 2
+
+
+# ------------------------------------------------------------------ a half-made film of our stage keeps its money
+def test_the_rest_of_a_half_made_film_is_kept_from_every_other_film(road, setting, monkeypatch):
+    from whatifs import governor as G
+    CF._keep({"id": "SC20261226010000", "idea": "idea-kettle", "title": "x", "step": "voice", "plan": {}, "begun": core.iso(NOW)}, NOW); assert G.begun_films() == [], "nothing is spent yet: nothing is kept"
+    core.cost("voice", "eleven", 1, 0.5, "SC20261226010000"); core.flush_costs(); p = CF.current(); had = CF._had(p["id"]); assert 0 < had < 100
+    assert G.begun_films() == [("SC20261226010000", pytest.approx(CF.stop(p) - had))] and G.film_room_inr() == pytest.approx(G.film_room_inr("SC20261226010000") - (CF.stop(p) - had))
+    setting("COMIC_ON", "FALSE"); assert G.begun_films() == [], "the road is off: the film does not go on and holds nobody up"
+
+def test_a_person_the_library_does_not_know_is_never_drawn_as_the_hero(tmp_path, monkeypatch):
+    from whatifs import comicfig as FIG
+    rows = [{"person": n, "pose": "stand", "file": f"{n}.png", "facing": "right"} for n in ("hero", "man")]
+    monkeypatch.setattr(FIG, "library", lambda lib: {"pieces": rows, "faces": []}); monkeypatch.setattr(FIG, "_there", lambda f: True); FIG._WAY.clear()
+    assert FIG._find(str(tmp_path), "NOBODY", "stand", "calm", "shut")[0]["person"] == "man" and FIG._find(str(tmp_path), "hero", "stand", "calm", "shut")[0]["person"] == "hero"; FIG._WAY.clear()

@@ -118,11 +118,11 @@ def test_a_missing_pose_takes_the_nearest_named_one(tmp_path):
     CF.draw("hero", "run", "calm", "shut", 1.0, lib=lib); assert sum("hero run" in m for m in CF.MISSING) == 1      # said once
 
 
-def test_missing_face_takes_calm_missing_mouth_shut_unknown_person_the_first(tmp_path):
+def test_missing_face_takes_calm_missing_mouth_shut_unknown_person_never_the_hero(tmp_path):
     lib = _lib(tmp_path); calm, _ = CF.draw("hero", "stand", "calm", "shut", 1.0, lib=lib)
     assert np.array_equal(CF.draw("hero", "stand", "angry", "shut", 1.0, lib=lib)[0], calm)
     assert np.array_equal(CF.draw("hero", "stand", "happy", "half", 1.0, lib=lib)[0], CF.draw("hero", "stand", "happy", "shut", 1.0, lib=lib)[0])
-    assert np.array_equal(CF.draw("ghost", "stand", "calm", "shut", 1.0, lib=lib)[0], calm)     # hero is the first person of the library
+    assert np.array_equal(CF.draw("ghost", "stand", "calm", "shut", 1.0, lib=lib)[0], CF.draw("man", "stand", "calm", "shut", 1.0, lib=lib)[0])      # L134: a stranger never wears the hero's face
     said = " | ".join(CF.MISSING); assert "angry" in said and "half" in said and "ghost" in said and len(CF.MISSING) == len(set(CF.MISSING))
 
 

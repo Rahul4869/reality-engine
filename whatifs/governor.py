@@ -354,12 +354,16 @@ def begun_shorts(now=None):
     return out
 
 def begun_films():
-    """[(the film's id, what it may still cost)] of the long films whose paper is open and for which something is spent: the set's while the sets are on, and the one that stands alone."""
+    """[(the film's id, what it may still cost)] of the long films whose paper is open and for which something is spent: the set's while the sets are on, the one that stands alone, and that of our own stage."""
     from whatifs import setfilm as SF, setplan as SPL
     out = {}
     for p in (SPL.current() if S("SET_ON", bool) else None, SPL.alone()):
         ep = str(p["film"].get("ep") or "") if p else ""
         if ep and (had := _paid_for({ep})) > 0: out[ep] = max(0.0, SF._most(p) - had)
+    if S("COMIC_ON", bool):      # the film of our own stage in the making (whatifs/comicfilm.py)
+        from whatifs import comicfilm as CF
+        p = CF.current()
+        if p and (had := CF._had(p["id"])) > 0: out[p["id"]] = max(0.0, CF.stop(p) - had)
     return list(out.items())
 
 def film_room_inr(ref="", but=(), now=None):

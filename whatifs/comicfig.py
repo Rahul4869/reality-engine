@@ -191,7 +191,7 @@ def _find(lib, person, pose, face, mouth):
     L = library(lib); ok = lambda r: _there(os.path.join(d, r["file"]))
     pieces = [p for p in L["pieces"] if ok(p)]; faces = [f for f in L["faces"] if ok(f)]
     if not pieces: _WAY[way] = (None, None); return _WAY[way]
-    who = person if any(p["person"] == person for p in pieces) else pieces[0]["person"]
+    who = person if any(p["person"] == person for p in pieces) else next((p["person"] for p in pieces if p["person"] != "hero"), pieces[0]["person"])      # L134: a stranger never wears the hero's face
     if who != person: _miss(f"no person {person} in {d}: {who} is drawn")
     mine = {p["pose"]: p for p in reversed([p for p in pieces if p["person"] == who])}       # the first row of a pose counts
     order = NEAR.get(pose, (pose, "stand")) + tuple(q for q in POSES if q in mine) + tuple(mine)
