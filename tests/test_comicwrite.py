@@ -10,7 +10,7 @@ def good():
     """One good made-up set of lines: every count holds."""
     lines = []
     for i in range(N):
-        l = {"say": f"the man sets the kettle down near window number {i} and waits", "who": {2: "hero", 7: "Tom"}.get(i % 10, ""), "place": f"place{i // 7}", "new": i % 2 == 0,
+        l = {"say": f"the man sets the kettle down near window number {i} and waits", "who": {2: "hero", 7: "Tom"}.get(i % 10, ""), "place": f"place{(i // 7) % 11}", "new": i % 2 == 0,
              "joke": (i // 4) % 4 + 1 if i % 4 == 1 else 0, "hurt": i % 4 == 3, "fact": i in (20, 110), "source": "a made-up almanac" if i in (20, 110) else "",
              "danger": i in (63, 67), "plant": {4: "kettle", 8: "key"}.get(i, ""), "pay": {100: "kettle", 140: "kettle", 120: "key"}.get(i, ""),
              "ask": i == 61, "answer": i == 147, "face": "calm", "tone": "plain", "name": ["Tom"] if i in (10, 90) else []}
@@ -48,7 +48,7 @@ CASES = [
     ("no new line for", _each(lambda i, l: l.update(new=i % 3 == 0))),
     ("no joke, hurt or fact for", _each(lambda i, l: l.update(hurt=False) if 40 < i < 50 else None)),
     ("one place", _each(lambda i, l: l.update(place="place5") if 35 <= i < 50 else None)),
-    ("places last", _each(lambda i, l: l.update(place=f"p{i // 4}"))),
+    ("places in the film, over 12", _each(lambda i, l: l.update(place=f"p{i // 4}"))),      # Job 82: was "places last" (the average of 20 s a place went)
     ("names in three minutes", _each(lambda i, l: l.update(name=[f"n{i}"]) if i in (30, 32, 34, 36, 38) else None)),
     ("is never paid", _set(12, plant="lid")),
     ("has no plant before it", _set(130, pay="cup")),
@@ -56,8 +56,7 @@ CASES = [
     ("is never used", _each(lambda i, l: l.update(joke=1) if l["joke"] == 4 else None)),
     ("of the jokes", _each(lambda i, l: l.update(joke=1) if l["joke"] in (2, 3) and i % 3 else None)),
     ("a joke while somebody can be lost", _set(65, danger=True)),
-    ("no fact in the first half", _set(20, fact=False, source="")),
-    ("no fact in the second half", _set(110, fact=False, source="")),
+    ("facts in the film, over 2", _set(60, fact=True, source="a made-up atlas")),      # Job 82: was "no fact in the first half / second half" (none to two now, none is no fault)
     ("a fact without a source", _set(20, source="")),
     ("asks, not one", _set(73, ask=True)),
     ("the ask is no joke", _set(61, joke=0)),
@@ -268,7 +267,7 @@ THE_WORDS = {"kind": ("pair", "face", "hand", "crowd", "walk", "map", "count", "
 
 
 def a_row(line=0, word=0, **kw):
-    r = {"line": line, "word": word, "kind": "pair", "place": f"place{line // 7}", "crop": "whole", "light": "day",
+    r = {"line": line, "word": word, "kind": "pair", "place": f"place{(line // 7) % 11}", "crop": "whole", "light": "day",
          "who": [{"person": "hero", "pose": "walk1", "face": "happy", "at": [0.4, 0.9], "scale": 1.0}], "move": "walk", "camera": "follow",
          "thing": {"what": "kettle", "at": [0.6, 0.7], "motion": "shakes"}, "words": "", "sound": "", "wants": "the hero wants the kettle to boil before dawn", "draw": ""}
     r.update(kw); return r
@@ -654,3 +653,64 @@ def test_job82_c12_the_idea_never_strikes_the_same_way_twice_running():
 def test_job82_c13_the_hero_speaks_by_10_s_a_second_voice_by_35_s_and_never_40_s_of_the_narrator_alone(spoil, why):
     lines = good(); assert faults(lines) == []; spoil(lines); assert any(why in f for f in faults(lines)), faults(lines)
     assert "by 10 s, a second voice by 35 s" in CW.WORDS_ASK and "never 40 s with the narrator alone" in CW.WORDS_ASK
+
+
+# ------------------------------------------------------------------ Job 82 D: the counts
+def test_job82_d14_a_window_with_two_hurts_or_felts_is_never_weak_for_want_of_a_joke():
+    lines = [CW.read_line(l) for l in good()]; W = CW.windows(lines)
+    for i in W[3]: lines[i]["joke"] = 0
+    assert 3 in CW.worst(lines)
+    for i in W[3][2:4]: lines[i]["felt"] = "warm"
+    assert 3 not in CW.worst(lines)
+    for i in W[3]: lines[i].update(felt="", hurt=False)
+    for i in W[3]: lines[i]["still"] = True
+    assert 3 not in CW.worst(lines), "a still window asks for no joke"
+
+
+def _still(lines, a, b, place="place5"):
+    for i in range(a, b): lines[i].update(still=True, joke=0, hurt=False, new=(i - a) % 3 == 0, place=place)
+    return lines
+
+
+def test_job82_d14_a_still_run_asks_no_joke_eases_the_place_and_the_new_lines_and_is_held_to_two_runs_of_60_and_40_s():
+    assert faults(_still(good(), 40, 52)) == [], "51 s still: no joke, 73 s in one place of which 51 still, 13 s between new lines"
+    got = faults(_still(good(), 40, 55)); assert any("a still run of 64 s, over 60" in f for f in got), got
+    got = faults(_still(_still(good(), 40, 52), 100, 112, "place3")); assert any("a still run of 51 s, over 40" in f for f in got), got
+    got = faults(_still(_still(_still(good(), 20, 24, "place2"), 60, 64, "place1"), 100, 104, "place3")); assert any("3 still runs, not at most 2" in f for f in got), got
+    ls = good()
+    for i in range(40, 52): ls[i].update(joke=0, hurt=False, new=(i - 40) % 3 == 0, place="place5")
+    got = faults(ls); assert any("no new line for 13 s" in f for f in got) and any("no joke, hurt or fact" in f for f in got) and any("one place (place5)" in f for f in got), "not still: every count holds"
+    assert CW.read_line({"say": "x", "place": "p", "still": "true"})["still"] is True and '"still": true' in CW.WORDS_ASK
+
+
+def test_job82_d15_at_most_twelve_places_each_named_the_same_way_every_time():
+    assert not hasattr(CW, "PLACE_MEAN_S") and CW.PLACES_MOST == 12 and faults(good()) == []
+    ls = good(); ls[30]["place"] = "place13"; ls[31]["place"] = "place14"; assert any("13 places in the film, over 12" in f for f in faults(ls))
+    ls = good(); ls[35]["place"] = "the Place5"; assert any("the place 'place5' is named 2 ways: 'the Place5', 'place5'" in f for f in faults(ls)), faults(ls)
+
+
+def test_job82_d16_none_to_two_true_facts_none_is_no_fault():
+    ls = good()
+    for i in (20, 110): ls[i].update(fact=False, source="")
+    assert faults(ls) == []
+    ls = good(); ls[60].update(fact=True, source="a made-up atlas"); assert any("3 facts in the film, over 2" in f for f in faults(ls))
+    ls = good(); ls[20]["source"] = ""; assert any("a fact without a source" in f for f in faults(ls))
+
+
+def test_job82_d17_the_weak_and_bored_steps_ask_first_what_already_running_could_get_in_the_way():
+    for step in (CW.WEAK_ASK, CW.BORED): assert "which thing already running could get in the way here" in step and "a clash is better than a better sentence" in step
+
+
+def test_job82_d18_readers_say_wants_and_lost_and_name_what_breaks_the_one_rule(tmp_path):
+    assert all(w in CW.READER for w in ('"wants"', '"lost"', '"breaks"', "ONE rule as you understood it", "where?"))
+    lines = [CW.read_line(l) for l in good()]; W = CW.windows(lines)
+    one = {"windows": [{"i": k, "laughed": True, "bored": k in (4, 5, 6), "wants": k == 4, "lost": k == 7, "why": "who is Tom" if k == 7 else ""} for k in range(len(W))], "facts": [],
+           "rule": RULE, "breaks": [{"line": W[9][0], "why": "the kettle sings at a true word"}, {"line": W[10][0], "why": "only one says so"}]}
+    two = dict(one, windows=[dict(x, wants=False, lost=x["i"] == 7, bored=x["i"] in (4, 5, 6)) for x in one["windows"]], breaks=[{"line": W[9][0], "why": "a true word sings"}])
+    said = []; _out, bored, _wrong = CW.readers_step(lines, CW.Purse("D1", spent=lambda ep: 0.0), Writer(readers=[one, two]), CW.Book("D1", str(tmp_path / "r")), said)
+    assert bored == [5, 6, 7, 9], "wants alone is good (4); lost counts as bored (7); a break both name (9); one alone (10) does not"
+    assert "window 7, a reader was lost: who is Tom" in said and f"line {W[9][0]} breaks the ONE rule: the kettle sings at a true word / a true word sings" in said
+    asked = []
+    w = Writer(bored=lambda p: asked.append(p) or {"windows": [], "facts": []})
+    CW.bored_step(lines, bored, [], CW.Purse("D2", spent=lambda ep: 0.0), w, CW.Book("D2", str(tmp_path / "b")), said)
+    assert "WHAT THE READERS NAMED\nwindow 7, a reader was lost: who is Tom" in asked[0]
