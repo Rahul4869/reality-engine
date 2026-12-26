@@ -217,3 +217,12 @@ def test_l_no_cell_stands_twice_in_the_shipped_settings():
     tree = ast.parse(open(core.__file__, encoding="utf-8").read())
     d = next(n.value for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "DEFAULTS")
     assert [k for k, n in collections.Counter(k.value for k in d.keys if isinstance(k, ast.Constant)).items() if n > 1] == []
+
+
+def test_d_nine_days_of_an_unreadable_list_still_find_the_film_and_one_upload_stays_one(road, monkeypatch):
+    from whatifs import publish as PUB
+    asked, cards = _up(monkeypatch, road, True); seen = PUB.uploads
+    def down(): raise RuntimeError("YouTube 500")
+    monkeypatch.setattr(PUB, "uploads", down); fid = CF.run(NOW)["id"]; assert row(fid)["status"] == "SENDING"
+    monkeypatch.setattr(PUB, "uploads", seen); CF.run(NOW + dt.timedelta(days=9))
+    assert row(fid)["yt_id"] == "vidLOST" and len(asked) == 1 and cards == []
