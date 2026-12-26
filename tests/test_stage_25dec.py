@@ -255,6 +255,21 @@ def test_random_papers_never_raise(cuts):
 
 
 # ---- time and memory, measured on GitHub's free machine
+def _memory(what):
+    # Linux's own figure in MB: VmRSS = held now, VmHWM = the most since it was last set back. (0 where there is no such file.)
+    try:
+        with open("/proc/self/status") as f: return next(int(l.split()[1]) for l in f if l.startswith(what + ":")) // 1024
+    except (OSError, StopIteration): return 0
+
+
+def _memory_from_here():
+    # 26 Dec 2026: ru_maxrss is the most since the PROCESS began, so two thousand earlier tests counted as this drawing's (3053 MB, red). Set back, then only what comes now counts
+    try:
+        with open("/proc/self/clear_refs", "w") as f: f.write("5")
+    except OSError: pass
+    return _memory("VmRSS")
+
+
 def test_a_long_shot_with_four_pieces_takes_under_a_minute(cuts, tmp_path):
     if "1" not in (os.environ.get("FILMSIZE"), os.environ.get("WI_NO_SKIPS")): pytest.skip("long: online only")
     import time, warnings
@@ -263,7 +278,5 @@ def test_a_long_shot_with_four_pieces_takes_under_a_minute(cuts, tmp_path):
     quiet = {"pieces": [BOX, MAN, dict(COIN, on="MAN right hand"), QUILT], "twins": [{"id": "MAN2", "of": "MAN"}], "do": [{"who": "MAN", "do": "comes", "from": "left", "at": .1}, {"who": "MAN", "do": "leans", "to": "right", "at": .8}, {"who": "BOX", "do": "drops", "at": 1.4}, {"who": "MAN", "do": "becomes", "to": "MAN2", "at": 1.8}, {"who": "MAN", "do": "hops", "n": 2, "at": 2.0}, {"who": "COIN", "do": "flies", "to": "BOX", "at": 2.8}, {"who": "QUILT", "do": "covers", "at": 3.5}]}
     crowd = {"pieces": [COIN, dict(MAN, on="air", y=.5)], "do": [{"who": "COIN", "do": "drains", "to": "MAN", "n": 150, "at": .5, "secs": 3.0}]}
     for name, st, size in (("four pieces", quiet, None), ("150 coins drain", crowd, None), ("150 coins drain, wide", crowd, LONG)):
-        t = time.time(); G.lay(G.read(st)[0], big, BOXES, BLUE, 4.0, 4.0, str(tmp_path / "a.mp4"), size=size); t = time.time() - t
-        try: import resource; mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
-        except ImportError: mb = 0
+        held = _memory_from_here(); t = time.time(); G.lay(G.read(st)[0], big, BOXES, BLUE, 4.0, 4.0, str(tmp_path / "a.mp4"), size=size); t = time.time() - t; mb = _memory("VmHWM") - held
         warnings.warn(f"MEASURED {name}: {t:.1f} s for 4 s of film, {os.cpu_count()} processors, {mb} MB at most"); assert t < 60 or os.cpu_count() < 2, (name, t); assert mb < 3000
