@@ -19,6 +19,7 @@ export const U = { // shared by every material: change once a frame
   uSat: { value: 1.6 },      // how strong the colours of the ROOMS stand (1 = as they are typed); figures keep theirs
   // POOLS of light (law.js pools): at most five hard-edged shapes of light or shade that a place's light state lays on its room. uPN = how many are on
   uPN: { value: 0 }, uPA: { value: V4() }, uPB: { value: V4() }, uPC: { value: V4() }, uPD: { value: V4() }, uPE: { value: V4() },
+  uOnlyGlow: { value: 0 }, uMirrorOn: { value: 0 }, uMirrorMap: { value: null }, uMirrorMat: { value: new THREE.Matrix4() }, uGrade: { value: new THREE.Vector4(1, 0, 0, 0) },
 };
 
 const VS = /* glsl */`
@@ -43,6 +44,7 @@ uniform vec3 uColor,uShade; uniform float uHasShade,uFig,uFlat,uGlow,uStripe,uTh
 uniform sampler2D uMap; uniform float uMapMode; uniform vec4 uMapBox; uniform vec2 uTile;
 uniform vec3 uKeyDir,uKeyFig,uShFig,uKeyRoom,uShRoom,uMoonDir,uMoonCol,uFrCol,uLampCol,uRim,uRimDir;
 uniform float uMoonOn,uFrOn,uFrAng,uLampOn,uRimOn,uVig,uSat; uniform vec4 uWin,uLamp; uniform vec2 uRes;
+uniform float uOnlyGlow,uMirrorOn,uMirrorK; uniform sampler2D uMirrorMap; uniform mat4 uMirrorMat; uniform vec4 uGrade;
 varying vec3 vN; varying vec3 vW; varying vec3 vL; varying vec2 vUv2; varying vec3 vV; varying vec3 vO;
 uniform float uSkin; uniform float uB[8]; uniform vec4 uSk; uniform vec3 uTone1,uTone2;
 float st(float a,float x){ float w=fwidth(x)*0.8+1e-4; return smoothstep(a-w,a+w,x); }
@@ -114,8 +116,11 @@ void main(){
     vec3 fc=mix(uFrCol,vec3(1.0,0.97,0.90),0.75*smoothstep(0.62,0.80,min(base.r,min(base.g,base.b)))); c=mix(c,min(base*fc*1.18+vec3(0.04,0.03,0.0),vec3(1.0,0.985,0.94)),w*nd*f*uFrOn*0.85); }
   if(uRimK>0.5 && uRimOn>0.0 && !(uSkin>0.5 && (vL.y<0.02 || vO.y<-0.35))){ float r=st(0.80,1.0-max(dot(N,V),0.0))*st(0.25,dot(N,normalize((viewMatrix*vec4(uRimDir,0.0)).xyz))); c=mix(c,base*0.35+uRim*0.62,r*0.75*uRimOn); }
   c=mix(c,uColor*1.0,uGlow);
+  if(uMirrorK>0.0 && uMirrorOn>0.5){ vec4 mp=uMirrorMat*vec4(vW,1.0); vec2 mu=mp.xy/max(mp.w,1e-4); if(mu.x>0.0 && mu.x<1.0 && mu.y>0.0 && mu.y<1.0){ vec2 rp=vec2(sin(vW.z*23.0+vW.x*19.0)+0.5*sin(vW.x*31.0-vW.z*13.0+1.7),cos(vW.x*29.0-vW.z*17.0)+0.5*cos(vW.z*37.0+vW.x*11.0+0.6))*0.0012; vec2 bl=vec2(0.0018,0.0012); vec3 rf=texture2D(uMirrorMap,mu+rp).rgb*0.4; rf+=texture2D(uMirrorMap,mu+rp+bl).rgb*0.15+texture2D(uMirrorMap,mu+rp-bl).rgb*0.15+texture2D(uMirrorMap,mu+rp+vec2(-bl.x,bl.y)).rgb*0.15+texture2D(uMirrorMap,mu+rp+vec2(bl.x,-bl.y)).rgb*0.15; c=mix(c,rf,clamp(uMirrorK,0.0,0.4)); } }
   if(uFig<0.5){ float y=dot(c,vec3(0.299,0.587,0.114)); c=clamp(y+(c-y)*uSat,0.0,1.0); }
   vec2 v=gl_FragCoord.xy/uRes-0.5; c*=1.0-uVig*smoothstep(0.25,0.75,dot(v,v)*1.9)*(1.0-0.5*uFig);
+  if(uGrade.w>0.5){ float l=dot(c,vec3(0.299,0.587,0.114)); c=(c-0.5)*uGrade.x+0.5; c+=vec3(-0.008,0.002,0.016)*(uGrade.y*(1.0-smoothstep(0.12,0.62,l))); c+=vec3(0.014,0.006,-0.008)*(uGrade.z*smoothstep(0.58,0.92,l)); c=clamp(c,0.0,1.0); }
+  c*=mix(1.0,step(0.5,uGlow),uOnlyGlow);
   gl_FragColor=vec4(c,a);
 }`;
 const OVS = /* glsl */`
@@ -123,7 +128,7 @@ uniform vec2 uRes; uniform float uPxM,uPx,uPxRoom,uFig,uBias; attribute vec3 ono
 void main(){ vec3 n=normalize(normalMatrix*onormal); vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.0);
   vec2 d=(projectionMatrix*vec4(n,0.0)).xy; d.x*=uRes.x/uRes.y; float l=length(d); d= l>1e-5? d/l : vec2(0.0);
   float w=mix(uPxRoom,uPx,uFig)*uPxM*(uRes.y/1080.0); p.xy+=d*vec2(uRes.y/uRes.x,1.0)*w*2.0/uRes.y*p.w; vec4 q=projectionMatrix*(modelViewMatrix*vec4(position,1.0)+vec4(0.0,0.0,-uBias,0.0)); p.z=q.z/q.w*p.w; gl_Position=p; }`;
-const OFS = `uniform vec3 uInkM; uniform float uVig; uniform vec2 uRes; void main(){ gl_FragColor=vec4(uInkM,1.0); }`;
+const OFS = `uniform vec3 uInkM; uniform float uVig,uOnlyGlow; uniform vec2 uRes; void main(){ gl_FragColor=vec4(uInkM*(1.0-step(0.5,uOnlyGlow)),1.0); }`;
 
 // SKIN: every skin colour gets its three darker tones by the same ratios: main shadow, narrow contact shadow, inner ear. On the screen: base x ratio
 export const RATIO = { main: [0.850, 0.748, 0.870], contact: [0.635, 0.545, 0.701], ear: [0.811, 0.671, 0.805] };
@@ -143,7 +148,7 @@ export function mat(color, o = {}) {
     vertexShader: VS, fragmentShader: FS, lights: true, transparent: !!o.transparent, side: o.side ?? THREE.FrontSide,
     uniforms: { ...lights, ...U,
       uColor: { value: C(color) }, uShade: { value: C(o.shade || color) }, uHasShade: { value: o.shade ? 1 : 0 },
-      uFig: { value: o.fig ? 1 : 0 }, uFlat: { value: o.flat ? 1 : 0 }, uGlow: { value: o.glow || 0 }, uTh: { value: o.th ?? 0.08 }, uRimK: { value: o.rim ?? (o.fig ? 1 : 0) },
+      uFig: { value: o.fig ? 1 : 0 }, uFlat: { value: o.flat ? 1 : 0 }, uGlow: { value: o.glow || 0 }, uMirrorK: { value: 0 }, uTh: { value: o.th ?? 0.08 }, uRimK: { value: o.rim ?? (o.fig ? 1 : 0) },
       uMap: { value: o.map || blank }, uMapMode: { value: o.map ? (o.box ? 2 : 1) : 0 }, uMapBox: { value: o.box || new THREE.Vector4() },
       uSkin: { value: o.tones ? 1 : 0 }, uB: { value: o.tones ? Array(8).fill(1) : Array(8).fill(1) }, uSk: { value: new THREE.Vector4(1, 0, 1, 1) }, uTone1: { value: o.tones ? C(o.tones[0]) : C('#fff') }, uTone2: { value: o.tones ? C(o.tones[1]) : C('#fff') },
       uTile: { value: o.tile || new THREE.Vector2(1, 1) }, uStripe: { value: o.stripe || 0 }, uRibX: { value: o.ribx || 0 }, uStripeCol: { value: C(o.stripeCol || '#222') } },
