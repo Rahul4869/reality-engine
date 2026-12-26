@@ -1,5 +1,5 @@
 // CHECK: node check.mjs [place=kitchen,street]  loads every place_*.js with a stand-in for the canvas and proves the contract of place_kitchen.js:
-//   six spots on free floor, 0.6 m from each other and outside every thing; the three cameras inside the scene with no thing nearer than 0.4 m
+//   its spots (six; seven at the runway desk, eight at the airport's second counter) on free floor, 0.6 m from each other and outside every thing; the three cameras inside the scene with no thing nearer than 0.4 m
 //   before the lens; update(t) twice with the same t gives the same; reset() really resets; every open(k) moves something; the limit
 //   (draw calls 450, triangles 200,000 in any view without people, counted as the renderer counts them: a mesh, its shadow pass).
 // node check.mjs selftest  plants one fault at a time in a small good place and proves each is caught (and the good place passes).
@@ -22,7 +22,7 @@ function snap(K, withU) { const a = [], seen = new Set(); K.root.updateMatrixWor
   if (withU) for (const [k, u] of Object.entries(U)) { const v = u.value; a.push(k, typeof v === 'number' ? v : v.toArray ? v.toArray().map(x => +x.toFixed(5)).join() : String(v)); } return JSON.stringify(a); }
 export function check(K, name = 'place') {
   const bad = [], say = s => bad.push(`${name}: ${s}`);
-  const spots = Object.entries(K.spots || {}); if (spots.length !== 6) say(`${spots.length} spots, not 6`);
+  const spots = Object.entries(K.spots || {}), want = { runway: 7, airport: 8 }[name] || 6; if (spots.length !== want) say(`${spots.length} spots, not ${want}`);
   for (const k of ['root', 'views', 'see', 'light', 'things', 'reset', 'update', 'put', 'walls']) if (!(k in K)) say(`no ${k}`);
   for (const v of ['front', 'left', 'right']) if (!K.views?.[v]) say(`no ${v} view`);
   if (bad.length) return bad;

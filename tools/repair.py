@@ -44,7 +44,7 @@ PROTECTED = ("whatifs/qc.py", "whatifs/storyclear.py", "whatifs/freepics.py", "w
              "whatifs/stage/mouth.js", "whatifs/stage/paper.js", "whatifs/stage/people.js", "whatifs/stage/place_airport.js", "whatifs/stage/place_bedroom.js", "whatifs/stage/place_bus.js", "whatifs/stage/place_canteen.js",
              "whatifs/stage/place_coffee.js", "whatifs/stage/place_field.js", "whatifs/stage/place_hall.js", "whatifs/stage/place_hill.js", "whatifs/stage/place_kitchen.js",
              "whatifs/stage/place_office.js", "whatifs/stage/place_park.js", "whatifs/stage/place_square.js", "whatifs/stage/place_street.js",
-             "whatifs/stage/shapes.js", "whatifs/stage/sheet.js", "whatifs/stage/shot.js", "whatifs/stage/split.js", "whatifs/stage/stock.js", "whatifs/stage/things.js",
+             "whatifs/stage/shapes.js", "whatifs/stage/sheet.js", "whatifs/stage/shot.js", "whatifs/stage/split.js", "whatifs/stage/stock.js", "whatifs/stage/things.js", "whatifs/stage/things_big.js",
              "whatifs/stage/animals.js", "whatifs/stage/chroma.js", "whatifs/stage/duo.js", "whatifs/stage/law.js", "whatifs/stage/lawcheck.js", "whatifs/stage/people_crowd.js", "whatifs/stage/props.js", "whatifs/stage/things_look.js", "whatifs/stage/timing.js")
 RISKY = [r"\brequests\.", r"\burllib", r"\bsocket\b", r"\bhttp\.client", r"os\.environ", r"\benv\(", r"\bsubprocess\b", r"os\.system",
          r"\beval\(", r"\bexec\(", r"__import__", r"shutil\.rmtree", r"os\.remove", r"https?://", r"base64", r"pickle"]
