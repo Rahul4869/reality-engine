@@ -15,6 +15,7 @@ export const U = { // shared by every material: change once a frame
   uRim: { value: C('#8fe3ff') }, uRimDir: { value: new THREE.Vector3(0.8, 0.35, -0.5).normalize() }, uRimOn: { value: 1 },
   uRes: { value: new THREE.Vector2(1920, 1080) }, uInk: { value: C('#170f1c') },
   uPx: { value: 5 }, uPxRoom: { value: 2.6 }, uVig: { value: 0.28 },
+  uSat: { value: 1.6 },      // how strong the colours of the ROOMS stand (1 = as they are typed); figures keep theirs
 };
 
 const VS = /* glsl */`
@@ -38,7 +39,7 @@ const FS = /* glsl */`
 uniform vec3 uColor,uShade; uniform float uHasShade,uFig,uFlat,uGlow,uStripe,uTh,uRimK,uRibX; uniform vec3 uStripeCol;
 uniform sampler2D uMap; uniform float uMapMode; uniform vec4 uMapBox; uniform vec2 uTile;
 uniform vec3 uKeyDir,uKeyFig,uShFig,uKeyRoom,uShRoom,uMoonDir,uMoonCol,uFrCol,uLampCol,uRim,uRimDir;
-uniform float uMoonOn,uFrOn,uFrAng,uLampOn,uRimOn,uVig; uniform vec4 uWin,uLamp; uniform vec2 uRes;
+uniform float uMoonOn,uFrOn,uFrAng,uLampOn,uRimOn,uVig,uSat; uniform vec4 uWin,uLamp; uniform vec2 uRes;
 varying vec3 vN; varying vec3 vW; varying vec3 vL; varying vec2 vUv2; varying vec3 vV;
 float st(float a,float x){ float w=fwidth(x)*0.8+1e-4; return smoothstep(a-w,a+w,x); }
 void main(){
@@ -77,6 +78,7 @@ void main(){
     vec3 fc=mix(uFrCol,vec3(1.0,0.97,0.90),0.75*smoothstep(0.62,0.80,min(base.r,min(base.g,base.b)))); c=mix(c,min(base*fc*1.18+vec3(0.04,0.03,0.0),vec3(1.0,0.985,0.94)),w*nd*f*uFrOn*0.85); }
   if(uRimK>0.5 && uRimOn>0.0){ float r=st(0.80,1.0-max(dot(N,V),0.0))*st(0.25,dot(N,normalize((viewMatrix*vec4(uRimDir,0.0)).xyz))); c=mix(c,base*0.35+uRim*0.62,r*0.75*uRimOn); }
   c=mix(c,uColor*1.0,uGlow);
+  if(uFig<0.5){ float y=dot(c,vec3(0.299,0.587,0.114)); c=clamp(y+(c-y)*uSat,0.0,1.0); }
   vec2 v=gl_FragCoord.xy/uRes-0.5; c*=1.0-uVig*smoothstep(0.25,0.75,dot(v,v)*1.9)*(1.0-0.5*uFig);
   gl_FragColor=vec4(c,a);
 }`;
