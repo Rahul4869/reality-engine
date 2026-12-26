@@ -183,7 +183,8 @@ def test_three_yes_of_the_judge_stand_best_first():
     assert CI.judge(got, asker("not json")) == [] and CI.judge([], asker()) == []
 
 
-def test_ideas_are_made_only_while_fewer_than_two_weeks_of_films_wait():
+def test_ideas_are_made_only_while_fewer_than_two_weeks_of_films_wait(setting):
+    setting("COMIC_FILMS_MONTH", "12")      # three films a week: a stock of six
     assert CI.needed()
     for n in range(6): kept_idea("waiting", title=f"What If You Waited {n}")
     assert not CI.needed()
@@ -202,7 +203,8 @@ def test_a_title_with_three_films_is_taken_and_a_search_that_raises_keeps_nothin
     assert [i["title"] for i in kept] == [got[0]["title"], got[3]["title"]] and asked == ['"' + i["title"] + '"' for i in got], (kept, asked)
 
 
-def test_never_more_than_six_searches_and_none_once_the_stock_waits():
+def test_never_more_than_six_searches_and_none_once_the_stock_waits(setting):
+    setting("COMIC_FILMS_MONTH", "12")      # three films a week: a stock of six
     got = [idea(title=f"What If You Odd Thing {n}") for n in range(1, 10)]
     asked = []
     kept = CI.untaken(got, lambda q: asked.append(q) or [1, 2, 3])
@@ -252,7 +254,8 @@ def test_off_while_the_cell_is_not_there(monkeypatch, setting):
     assert core.S("COMIC_ON", bool) is False and CI.weekly(LONGS, NOW) is None and ask.calls == []
 
 
-def test_faked_lists_fill_the_stock_and_there_is_one_round_a_day_at_most(round_on, monkeypatch):
+def test_faked_lists_fill_the_stock_and_there_is_one_round_a_day_at_most(round_on, monkeypatch, setting):
+    setting("COMIC_FILMS_MONTH", "12")      # three films a week: a stock of six
     searched = []; monkeypatch.setattr(DM, "_views_for", lambda q: searched.append(q) or [])
     out = CI.weekly(LONGS, NOW)
     assert out == {"wishes": 2, "ideas": 6, "searches": 6}, out

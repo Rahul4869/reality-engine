@@ -21,11 +21,23 @@ WORDS = {"kind": ("scene", "insert"),
          "view": ("front", "left", "right"),
          "size": ("eyes", "face", "waist", "whole", "room", "thing"),
          "move": ("still", "follow", "push_in", "pull_back", "round"),
+         "join": ("whip", "whip_left"),      # camera.join: null by default; a whip pan into this row (shot.js whipCamera), the law in stagewrite.hard_faults
          "insert": ("note", "number", "dial", "clock", "photo", "phone", "sign", "map", "list"),
          "with": ("clock", "money", "calendar", "dial", "plate")}      # a number stands beside its thing; "" = the drawer takes it from the text ("11 minutes" = a clock)
-ACTIONS = ("idle", "talk", "sing", "listen", "walk", "sneak", "run", "sit", "stand_up", "reach", "take", "give", "hold", "stick", "write", "point", "hit", "throw", "push", "eat", "jump", "dive", "fall", "sleep", "panic", "celebrate", "hug", "shrug", "sly_look")
-GOES = ("walk", "sneak", "run", "dive", "push")      # these want a to_spot
+ACTIONS = ("idle", "talk", "sing", "listen", "walk", "sneak", "run", "sit", "stand_up", "reach", "take", "give", "hold", "stick", "write", "point", "hit", "throw", "push", "eat", "jump", "dive", "fall", "sleep", "panic", "celebrate", "hug", "shrug", "sly_look",
+           "pull_resist", "quarrel", "comfort", "stumble_into", "cry", "laugh", "scared", "walk_rec")      # the recorded deeds (whatifs/stage/motion4.js): by the lines below the writer is told what each shows
+GOES = ("walk", "sneak", "run", "dive", "push", "walk_rec")      # these want a to_spot
+ACTION_ALIASES = {"hug": "comfort", "pull": "pull_resist", "cry_c3": "cry", "laugh_c3": "laugh"}      # an old word for comforting, pulling, crying or laughing is read as the new deed (stagewrite.norm, paper.js)
+DEED_LINES = {"pull_resist": "pull_resist: one pulls hard, the other holds back and digs in (two people, about 3.5 s)",
+              "quarrel": "quarrel: two people argue face to face, hands flying, answering each other (two people, about 3.5 s)",
+              "comfort": "comfort: one walks to the other and holds him in a real hug, chest to chest, and he leans in (two people, about 3 s)",
+              "stumble_into": "stumble_into: one trips into the other, who catches the blow, and both recover (two people, about 3 s)",
+              "cry": "cry: one cries, shoulders shaking, a hand wiping an eye (one person, about 3.5 s)",
+              "laugh": "laugh: one laughs, head back, shoulders shaking (one person, about 3.5 s)",
+              "scared": "scared: one starts back in fright, hands up, then stands shaking (one person, about 3 s)",
+              "walk_rec": "walk_rec: one walks with a walk taken from a real recording (one person, about 3 s across a room)"}
 FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
+GAZE_WORDS = ("away", "down", "up", "shut")      # "faces" words that name no person or thing: to the side with fewer people (a little down), to the floor before his feet, over the heads, eyes shut and held shut
 CROWD_DEEDS = ("stand", "sit", "walk_by", "queue", "look_at", "hold_phone", "clap", "laugh", "jump_back", "duck", "point_at", "freeze")      # whatifs/stage/people_crowd.js
 ANIMAL_DEEDS = {"dog": ("stand", "sit", "walk", "trot", "run", "jump", "bark", "wag", "sniff", "look_at", "shake", "freeze"), "cat": ("sit", "walk", "jump", "arch", "wash", "look_at", "sleep"),
                 "pigeon": ("peck", "walk", "fly_off")}      # animals.js; the first word is what one does of whom nothing fitting was said
@@ -64,7 +76,8 @@ LIFE = {"street": {"day": {"walk_by": 12, "hold_phone": 2}, "evening": {"walk_by
         "bus": {"day": {"sit": 10}, "evening": {"sit": 8}, "night": {"sit": 5}},
         "office": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 1}},
         "canteen": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}},
-        "coffee": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}, "rain": {"stand": 3}}}
+        "coffee": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}, "rain": {"stand": 3}},
+        "runway": {"day": {"stand": 3, "walk_by": 2}, "evening": {"stand": 2}, "night": {"stand": 1}, "rain": {"stand": 1}}}
 
 
 def life(rows):
