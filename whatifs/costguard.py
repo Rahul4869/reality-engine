@@ -367,6 +367,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     Short's footage, already paid - one scene and one start picture fewer; its hook lab a ceiling, run only when the Short's hook has no question and no 'you'), 'short' (fmt = its Short format; shots = its real plan once
     it exists; seconds = its real length), 'observatory' (the Observatory's month: its watching), 'outlier' (the Outlier Lab's month, REST M2). Every gate reads this one table (governor, episode, shorts2). v12 V4c (P-E): drawn = True (this video
     is in the drawn arm), False (it is not) or None (no video is named: the share's expected value)."""
+    if kind == "redrawn":                                                     # ruling 8 (26 Dec): a Short that is a long film's scene drawn again by our own stage
+        from whatifs import governor as G
+        return [_line("redrawn_short", "a Short that is a scene of a long film drawn again: what the last ones cost", 1, G.redrawn_inr(), "visuals")]
     if kind == "credit": return _credit_lines()                                  # v12 V4c (step 2): the wide lanes, BEFORE a long video's lines are built
     if kind == "org": return _org_lines()      # v12 V4c step 7: returned before the long video's lines are built
     if kind == "compilation": return _compilation_lines(seconds, cases)      # v12 F301 (M4): the month's compilation - two lines, returned before the long video's lines are built
@@ -493,7 +496,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     return L + [_line(k_, "a small community line", 1, v, k_) for k_, v in v91_lines().items() if v]
 
 def estimate_lines():
-    """{stage: INR} for one full long video (the weekly deviation report and the Script Preview read it). Stage names match Cost_Log item prefixes
+    """RETIRED 26 December 2026 with the older long video (the weekly mail compares the drawn films with their own price: film_report). {stage: INR} for one full long video (the weekly deviation report and the Script Preview read it). Stage names match Cost_Log item prefixes
     (see stage_of); the sums come from the one table of lines."""
     L = lines("long"); by = {}
     for l in L: by[l["stage"]] = by.get(l["stage"], 0.0) + l["inr"]
@@ -556,7 +559,9 @@ def spend_monitor():
     """One email per threshold per month. Returns the thresholds mailed now."""
     from whatifs import governor as G
     from whatifs.org import finance as FIN
-    cap = G.cap_inr(); spent = month_spend() - FIN.cover() - FIN.wide_cover() - FIN.google_cover(); mk = now_utc().strftime("%Y-%m"); sent = str(S("SPEND_WARN_SENT") or "")      # v12 V4: his own money = governor.own_spend_inr() (its own month_spend: tests/test_v9_cost.py plants the spend here)
+    try: G.keeps_write()      # 26 Dec: this runs in the daily money step: what is kept for a film still owed follows what the last ones cost
+    except Exception as e: log(f"the keeps were not written: {type(e).__name__}: {str(e)[:100]} - the stops stand in their place", "WARN")
+    cap = G.cap_inr(); spent = month_spend() - FIN.cover() - G.credit_past_cover_inr() - FIN.wide_cover() - FIN.google_cover(); mk = now_utc().strftime("%Y-%m"); sent = str(S("SPEND_WARN_SENT") or "")      # v12 V4: his own money = governor.own_spend_inr() (its own month_spend: tests/test_v9_cost.py plants the spend here)
     out = []
     for p in sorted(int(x) for x in str(S("SPEND_WARN_PCTS") or "70,90").split(",") if x.strip().isdigit()):
         tag = f"{mk}:{p}"
@@ -632,14 +637,27 @@ def deviation_report(days=7):
         if abs(pct) > S("DEVIATION_PCT", float): out.append((st_, round(m, 1), e, round(pct)))
     return out
 
+def film_report(days=7):
+    """(rupees a film cost, the price kept for one) of the long drawn films whose row was written in the last days, or None: today's kind is set beside today's price (comicfilm.plan_inr), never an old long video's estimate."""
+    import datetime as dt
+    from whatifs import comicfilm as CF
+    from whatifs.core import parse_iso
+    since = now_utc() - dt.timedelta(days=days)
+    ids = [str(r.get("id")) for r in store().rows("Specials") if r.get("kind") == CF.KIND and r.get("format") == CF.FORMAT and (parse_iso(str(r.get("ts"))) or since) >= since]
+    return (round(sum(CF._spent(i) for i in ids) / len(ids)), round(CF.plan_inr(pictures=CF.pictures_most({}))["all"])) if ids else None      # a film of our own stage buys no picture
+
 def weekly_deviation_mail():
     wk = now_utc().strftime("%G-W%V")
     if S("DEVIATION_MAIL_WEEK") == wk: return False
-    dev = deviation_report(); set_setting("DEVIATION_MAIL_WEEK", wk)
-    if not dev: return False
-    from whatifs import publish as PUB
-    li = (sum(m for _s, m, _e, _p in dev), sum(e for _s, _m, e, _p in dev))      # TOOLS PART B W4: one plain line - over or under the plan, by how much, what was done
-    NT.mail("cost_check", "Weekly cost check", f"<p>Last week the parts of a video that moved cost {'more' if li[0] > li[1] else 'less'} than planned: about Rs {li[0]:,.0f} a video against Rs {li[1]:,.0f}. The plan's numbers are not changed and the month's budget ceiling holds either way. Nothing to do.</p>")
+    if S("STORY_ON", bool):      # 26 December 2026: the older long videos are made no more, so their estimate (estimate_lines) is compared with nothing
+        got = film_report(); set_setting("DEVIATION_MAIL_WEEK", wk)
+        if not got or not got[1] or abs(got[0] - got[1]) / got[1] * 100 <= S("DEVIATION_PCT", float): return False
+        li, what, each = got, "a long film cost", "a film"
+    else:
+        dev = deviation_report(); set_setting("DEVIATION_MAIL_WEEK", wk)
+        if not dev: return False
+        li, what, each = (sum(m for _s, m, _e, _p in dev), sum(e for _s, _m, e, _p in dev)), "the parts of a video that moved cost", "a video"      # TOOLS PART B W4: one plain line - over or under the plan, by how much, what was done
+    NT.mail("cost_check", "Weekly cost check", f"<p>Last week {what} {'more' if li[0] > li[1] else 'less'} than planned: about Rs {li[0]:,.0f} {each} against Rs {li[1]:,.0f}. The plan's numbers are not changed and the month's budget ceiling holds either way. Nothing to do.</p>")
     return True
 
 def preview_cost_flags(draft_id):

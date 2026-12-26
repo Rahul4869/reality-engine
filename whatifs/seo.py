@@ -16,6 +16,7 @@ PLAYLISTS = (                   # first fit wins, the last takes the rest: (name
     ("What if you could read minds", r"\b(minds?|thoughts?)\b", "What if stories where nothing stays hidden in a head. You hear what was never said."),
     ("What if you could", r"", "What if stories: one impossible thing happens to you. You find out what you would do with it."),
 )
+LONG_LIST = ("What if it happened to you: the full stories", "The long what-if stories: one impossible thing at a time. Watch one and the next one follows.")      # 26 Dec 2026: the one list of the long films, filled when one is public (hdgate.film_cards)
 # The owner's own channel texts (23 Dec 2026), word for word: he also pastes the description by hand, so another text here would overwrite his page.
 OLD_DESCRIPTION = "Real physics & brutal biology"                  # how the old channel description begins: the one text written over
 CHANNEL_DESCRIPTION = """What if it happened to YOU? Powers, wishes, second chances, love: one impossible day, and you're inside it.
