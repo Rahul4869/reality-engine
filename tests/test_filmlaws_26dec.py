@@ -5,6 +5,10 @@ from whatifs import comicwrite as CW, filmlaws as FL, storyshort as SS
 from tests.test_comicwrite import IDEA, Writer, good, steps
 
 
+@pytest.fixture(autouse=True)
+def _the_flat_drawer(setting): setting("COMIC_DRAWER", "cutout")      # the made-up papers have people of the flat drawings
+
+
 def short():
     """A good made-up short: a man whose shadow walks off with the dog."""
     both = ["man", "dog"]
