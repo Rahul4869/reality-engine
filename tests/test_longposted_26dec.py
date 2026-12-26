@@ -190,3 +190,10 @@ def test_his_film_idea_is_one_waiting_row_first_in_the_queue_and_never_twice():
 def test_the_page_has_the_field_and_sends_it_the_way_it_sends_his_words():
     page = open("mission_control/mission_control.html", encoding="utf-8").read()
     assert 'id="ideaBox"' in page and '"filmidea"' in page and "My film idea" in page
+
+
+def test_a_long_film_that_only_waits_goes_the_way_of_his_phone_after_a_day_not_before(monkeypatch, setting):
+    setting("PAUSED", "FALSE"); setting("POST_BY_HAND_ON", "TRUE"); long("SF1", status=DOOR.NO_VERDICT, yt_id="", file="drive:abc"); DOOR.record("SF1", "pass", {}, "d1")
+    monkeypatch.setattr(PUB, "on_channel", lambda title, since=None: "")
+    assert REL.by_phone(core.now_utc()) == 0 and spec("SF1")["status"] == DOOR.NO_VERDICT      # it is only waiting for its job
+    assert REL.by_phone(core.now_utc() + H(25)) == 1 and spec("SF1")["status"] == SH.HAND_WAITS

@@ -335,7 +335,7 @@ def by_phone(now=None):
         if long and s == SH.HAND_WAITS: _phone_found(r); continue
         if s == SH.HAND_WAITS: continue
         if long:
-            if not (s.startswith("HELD") or s == DOOR.NO_VERDICT and old(parse_iso(next((x.get("ts") for x in reversed(DOOR._rows(sid, DOOR.VERDICT))), None)))): continue
+            if not (old(parse_iso(next((x.get("ts") for x in reversed(DOOR._rows(sid, DOOR.VERDICT))), None))) if s == DOOR.NO_VERDICT else s.startswith("HELD")): continue      # NO_VERDICT: it only waits for its job
         else:
             if yt is None: yt = {str(x.get("id")): x for x in records() if x.get("platform") == "youtube"}
             rec = yt.get(sid) or {}
