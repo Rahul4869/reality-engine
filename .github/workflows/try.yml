@@ -1,0 +1,40 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "python -B -m pytest -q -p no:cacheprovider tests/test_b3_variety.py tests/test_claude_gone_22dec.py tests/test_cut_26dec.py tests/test_flex_25dec.py tests/test_flex_world_26dec.py tests/test_hardening.py tests/test_job54_short_mends.py tests/test_levelexam_27dec.py tests/test_long_l4.py tests/test_mend_11dec.py tests/test_ow29_insert.py tests/test_ow4_hard.py tests/test_patch1_money.py tests/test_paused_learn_22dec.py tests/test_rehearse_22dec.py tests/test_roles_o.py tests/test_s1f_f9_subject.py tests/test_slate_22dec.py tests/test_standins_24dec.py tests/test_tj_r_quota_hold.py tests/test_v12_council_10.py tests/test_v12_council_8.py tests/test_v12_drift.py tests/test_v12_floor_holds.py tests/test_v12_layman.py tests/test_v12_money.py tests/test_v12_rnd.py tests/test_v12_v4c_14.py tests/test_v12_v4c_4.py tests/test_v811.py tests/test_v89.py tests/test_v9_matrix.py tests/test_weather_24dec.py"
+          - "python -B -m pytest -q -p no:cacheprovider tests/conftest.py tests/test_batch2_join_22dec.py tests/test_clear_25dec.py tests/test_cutout_24dec.py tests/test_flex_books_26dec.py tests/test_freepics.py tests/test_hit_22dec.py tests/test_job57_slate.py tests/test_livesim.py tests/test_longlife_26dec.py tests/test_merge_day_24dec.py tests/test_ow2_remake.py tests/test_ow6_bill.py tests/test_patch1_owner.py tests/test_pr11_growth.py tests/test_review1_b.py tests/test_roles_r.py tests/test_ships_24dec.py tests/test_stage1b.py tests/test_steady_24dec.py tests/test_tools_i_no_plan.py tests/test_v12_council_13.py tests/test_v12_council_9.py tests/test_v12_f301b.py tests/test_v12_fx_e.py tests/test_v12_learn_14b.py tests/test_v12_org.py tests/test_v12_strategy.py tests/test_v12_v4c_15.py tests/test_v12_v4c_5.py tests/test_v83.py tests/test_v91_matrix.py tests/test_v9_render.py"
+          - "python -B -m pytest -q -p no:cacheprovider tests/paid_calls.py tests/test_c4_hooks.py tests/test_codex1_24dec.py tests/test_duet_outage_text.py tests/test_flex_clock_26dec.py tests/test_gap_a1_24dec.py tests/test_ideas_15dec.py tests/test_job67_books.py tests/test_livesim_hard_25dec.py tests/test_lostdays_24dec.py tests/test_money_27dec.py tests/test_ow30_quiet.py tests/test_ow7_words.py tests/test_patch1_selfgrow.py tests/test_qc_mend_15dec.py tests/test_roles_b1.py tests/test_row30_24dec.py tests/test_short_fixes.py tests/test_stage1b_oldrests.py tests/test_third_t8.py tests/test_v11_deeptrial.py tests/test_v12_council_6.py tests/test_v12_craftbook_f309.py tests/test_v12_floor.py tests/test_v12_ladder.py tests/test_v12_learn_b8b_notes.py tests/test_v12_owner.py tests/test_v12_v4c_12.py tests/test_v12_v4c_2.py tests/test_v12_v4c_7.py tests/test_v86.py tests/test_v92_writer.py tests/test_v9_show.py"
+          - "python -B -m pytest -q -p no:cacheprovider tests/test_af_L3.py tests/test_claude_end_24dec.py tests/test_comiccheck.py tests/test_fitwords_25dec.py tests/test_flex_tries_26dec.py tests/test_halfprice_26dec.py tests/test_job2b_models.py tests/test_job67_sunday.py tests/test_livesim_watched_24dec.py tests/test_mend2_11dec.py tests/test_ow28_away.py tests/test_ow31_resumeday.py tests/test_paid_24dec.py tests/test_patch2_selfgrow.py tests/test_red1_two_trials.py tests/test_roles_b2.py tests/test_s1f_f2_pause.py tests/test_sign_returns_25dec.py tests/test_standin_writer_25dec.py tests/test_tj_r_leaves.py tests/test_v12_b10.py tests/test_v12_council_7.py tests/test_v12_creative.py tests/test_v12_floor_his_word.py tests/test_v12_launch.py tests/test_v12_look.py tests/test_v12_repairc_1.py tests/test_v12_v4c_13.py tests/test_v12_v4c_3.py tests/test_v12_v5_5.py tests/test_v87.py tests/test_v94a.py tests/test_watched_24dec.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
