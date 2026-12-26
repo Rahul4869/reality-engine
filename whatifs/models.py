@@ -799,6 +799,58 @@ def _flex_answered():
 
 def _flex_join(t, wait): t.join(wait)          # the wait for the half-price answer; a test puts its own clock in
 
+def _flex_post(url, hdrs, body, dear, episode, mid, est, item, answered, key, wait=None):
+    """JOB 68 (parts 2 and 3): ONE half-price request, waited on for `wait` seconds (FLEX_WAIT_S). Its own thread holds what it can cost at half price
+    (governor.holding_usd) for as long as it is out - also when the look's next try, a normal request that holds its own, is out beside it. Answered: the
+    answer. Refused: FlexRefused, nothing billed, no row. Not answered in the wait, or the line broke after sending: ONE row at the most it can cost at half
+    price, marked not known (basis timeout_unread, as _unread_row); an answer that still comes while the job lives turns that row into its true price
+    (core.cost_restate, by the row's cid: never a second row)."""
+    from whatifs import governor as G
+    wait = FLEX_WAIT_S if wait is None else wait; half = dear * FLEX_DISCOUNT; st = {}; lock = threading.Lock()
+    def send():
+        try:
+            with G.holding_usd(half):
+                try: out = requests.post(url, headers=hdrs, json=dict(body, serviceTier="flex"), timeout=FLEX_WAIT_S)
+                except Exception as e: out = e
+        except Exception as e: out = e                                     # NoRoom: nothing was sent
+        with lock: st["out"] = out; cid = st.get("cid")
+        if cid: _flex_late(cid, out, answered, mid, episode)
+    t = threading.Thread(target=send, name=f"gemini-flex-{mid}", daemon=True); t.start(); _flex_join(t, wait)
+    with lock: done = "out" in st; out = st.get("out")
+    if done:
+        if isinstance(out, Exception):
+            if lost(out): _flex_left(item, half, episode, mid, est); out.flex_booked = True
+            _flex_normal(key, False, episode); raise out
+        if _flex_refused(out):                                             # JOB 68 part 2: no second request here - the look's next try asks at the normal price
+            _flex_normal(key, True, episode); log(f"flex refused for {mid} ({out.status_code}) - the look's next try asks at the normal price", "WARN", episode)
+            raise FlexRefused(f"Gemini {out.status_code} (flex refused: the half-price queue said no; nothing was billed)")
+        if out.status_code == 200: _flex_answered()
+        return out
+    cid = _flex_left(item, half, episode, mid, est)
+    with lock: st["cid"] = cid; late = "out" in st; out = st.get("out")
+    if late and cid: _flex_late(cid, out, answered, mid, episode)         # its answer came while its row was written
+    _flex_normal(key, False, episode); log(f"flex: no answer from {mid} in {wait:.0f}s - booked at its most until it answers; the look's next try asks at the normal price", "WARN", episode)
+    raise FlexWaited(f"Gemini flex gave no answer in {wait:.0f}s")
+
+def _flex_left(item, half, episode, mid, est):
+    """The row of a half-price request that is out without an answer: at the most it can cost, not known (as _unread_row). Its cid ("" = not written). Never raises."""
+    from whatifs import core as C
+    C.COST_LAST.cid = ""; _unread_row(item, "google", half, episode, mid, est)
+    return getattr(C.COST_LAST, "cid", "")
+
+def _flex_late(cid, out, answered, mid, episode):
+    """The late end of a half-price request whose row stands at its most: an answer = its true price (the tier Google says it served); a refusal = nothing
+    billed (Rs 0); a broken line or any other answer = it stays at its most. In the request's own thread; never raises."""
+    from whatifs import core as C
+    try:
+        if isinstance(out, Exception) or (out.status_code != 200 and not _flex_refused(out)): log(f"flex: the late end of a {mid} request was no answer - its row stays at its most", "WARN", episode); return
+        if out.status_code != 200: C.cost_restate(cid, 0.0, in_tok=0, basis="flex_refused"); return
+        j = out.json(); u = j.get("usageMetadata") or {}; pin, pout, _pro = _gem_prices(answered, mid); tier = _served_tier(out, j)
+        o = int(u.get("candidatesTokenCount", 0) or 0) + int(u.get("thoughtsTokenCount", 0) or 0); i = int(u.get("promptTokenCount", 0) or 0)
+        if not C.cost_restate(cid, (i * pin + o * pout) * (FLEX_DISCOUNT if tier == "flex" else 1.0) / 1e6, units=o, in_tok=i, out_tok=o, basis="measured_flex" if tier == "flex" else "measured"):
+            log(f"flex: the late answer of {mid} could not be put on its row - the row stays at its most", "WARN", episode)
+    except Exception as e: log(f"flex: the late answer of {mid} was not priced ({type(e).__name__}) - its row stays at its most", "WARN", episode)
+
 GEM_REFUSES = ("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "LANGUAGE")      # Google's page of generateContent: the finishReasons that end an answer for what it says (24 Dec 2026)
 MEDIA_ROADS = {"low": "MEDIA_RESOLUTION_LOW", "high": "MEDIA_RESOLUTION_HIGH"}      # JOB 51 (21 Dec): the media resolution a video call may ask; any other road sends none (Google's default, which for Gemini 3 video is the same 70 tokens a frame as low)
 def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None):
@@ -819,38 +871,13 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
     url = GEM + f"models/{mid}:generateContent"; hdrs = {"x-goog-api-key": env("GEMINI_KEY")}
     use_flex = _use_flex(search, images, video, parts, episode)
     key = _flex_key(body, episode) if use_flex else None; use_flex = bool(use_flex and _flex_open(key))
-    _t0 = time.time()
+    _t0 = time.time(); item = "gemini_" + ("pro" if pro else "flash")
     try:
-        with G.holding_usd(dear):
-            if not use_flex:
-                r = requests.post(url, headers=hdrs, json=body, timeout=600)
-            else:
-                flex_body = dict(body, serviceTier="flex"); state = {"winner": None}; lock = threading.Lock()
-                def _send_flex():
-                    try: resp = requests.post(url, headers=hdrs, json=flex_body, timeout=FLEX_WAIT_S)
-                    except Exception as e:
-                        with lock:
-                            if state["winner"] is None: state["winner"] = "flex"; state["err"] = e
-                        return
-                    with lock:
-                        if state["winner"] is None: state["winner"] = "flex"; state["resp"] = resp; return
-                    log(f"flex: late answer for {mid} ignored after fallback began (not booked twice)", "INFO", episode)
-                t = threading.Thread(target=_send_flex, name=f"gemini-flex-{mid}", daemon=True); t.start(); _flex_join(t, FLEX_WAIT_S)
-                with lock:
-                    if state["winner"] is None: state["winner"] = "normal"
-                    winner = state["winner"]; resp = state.get("resp"); err = state.get("err")
-                if winner == "flex":
-                    if err is not None: _flex_normal(key, False, episode); raise err
-                    r = resp
-                    if _flex_refused(r):                               # JOB 68 part 2: no second request here - the look's next try asks at the normal price
-                        _flex_normal(key, True, episode); log(f"flex refused for {mid} ({r.status_code}) - the look's next try asks at the normal price", "WARN", episode)
-                        raise FlexRefused(f"Gemini {r.status_code} (flex refused: the half-price queue said no; nothing was billed)")
-                    if r.status_code == 200: _flex_answered()
-                else:
-                    _flex_normal(key, False, episode); log(f"flex: no answer from {mid} in {FLEX_WAIT_S}s - the look's next try asks at the normal price", "WARN", episode)
-                    raise FlexWaited(f"Gemini flex gave no answer in {FLEX_WAIT_S}s")
+        if not use_flex:
+            with G.holding_usd(dear): r = requests.post(url, headers=hdrs, json=body, timeout=600)
+        else: r = _flex_post(url, hdrs, body, dear, episode, mid, est, item, answered, key)
     except Exception as e:                                                 # PATCH1 A2 (M5): the request was sent - it is on record before the error goes on
-        if lost(e): _unread_row("gemini_" + ("pro" if pro else "flash"), "google", lambda: dear, episode, mid, est)
+        if lost(e) and not getattr(e, "flex_booked", False): _unread_row(item, "google", lambda: dear, episode, mid, est)      # JOB 68 part 3: a half-price one is booked once, at its own most
         raise
     _ms = int((time.time() - _t0) * 1000)                                  # v11: latency per call, for the cost/latency log
     if r.status_code != 200: raise RuntimeError(f"Gemini {r.status_code}: {r.text[:300]}")

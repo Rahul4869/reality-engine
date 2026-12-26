@@ -2409,6 +2409,7 @@ def cost(item, provider, units, usd, episode=None, **detail):
     with _clock:
         _cost_buf.append(dict({k: v for k, v in detail.items() if k in TABS["Cost_Log"]}, ts=iso(), episode_id=episode or JOB["episode"], item=item, provider=provider, units=units, inr=inr,
                               job=paid_by(), cid=uuid.uuid4().hex[:16]))      # JOB 19 (6): the row's own id
+        COST_LAST.cid = _cost_buf[-1]["cid"]
         _session[provider] = _session.get(provider, 0) + inr
         due = sum(float(r["inr"]) for r in _cost_buf) >= 1.0 or len(_cost_buf) >= 6 or time.time() - _last_cost_flush[0] > 45      # 24 Dec 2026: never more than a rupee unwritten when a job is killed
     for _fn in COST_TAPS:
@@ -2416,6 +2417,21 @@ def cost(item, provider, units, usd, episode=None, **detail):
         except Exception: pass
     if due: flush_costs()        # v8.3: spend reaches the Sheet within seconds, so a killed or timed-out job cannot lose it
     return inr
+COST_LAST = threading.local()      # JOB 68 part 3: the cid of the last row this thread wrote (a row that may still change: cost_restate)
+def cost_restate(cid, usd, **cells):
+    """JOB 68 part 3: ONE row of Cost_Log, by its cid, takes its true price (a half-price look booked at its most whose answer came late): still unwritten,
+    it changes where it stands; written, it changes in the Sheet in place - never a second row. The month's count follows. False = the row is not found (a
+    flush in the air): it stays as it was. Never raises."""
+    inr = round(float(usd) * S("USD_INR", float), 2); cells = {k: v for k, v in cells.items() if k in TABS["Cost_Log"]}
+    with _clock:
+        row = next((r for r in _cost_buf if r.get("cid") == cid), None)
+        if row is not None: _session[row["provider"]] = _session.get(row["provider"], 0) + inr - float(row.get("inr") or 0); row.update(cells, inr=inr); return True
+    try:
+        row = next((r for r in store().rows("Cost_Log") if str(r.get("cid") or "") == str(cid)), None)
+        if row is None or not store().update("Cost_Log", "cid", cid, dict(cells, inr=inr)): return False
+    except Exception as e: log(f"a cost row could not take its true price ({scrub(e)[:100]}): it stays at its most", "WARN"); return False
+    with _clock: _session[row.get("provider")] = _session.get(row.get("provider"), 0) + inr - float(row.get("inr") or 0)
+    return True
 COSTS_STAND = []      # called when a job's cost rows stand in the Sheet (whatifs/outbook.py puts its own in): core imports no module of the makers, the repair job loads core alone
 _cost_unsure = set()      # JOB 19 (6): ids of rows whose append failed - it may have been written (the answer lost): they are looked up before they are written again
 def flush_costs():

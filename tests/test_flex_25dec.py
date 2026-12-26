@@ -119,9 +119,10 @@ def test_too_slow_then_normal_once_and_one_booking(live, monkeypatch):
     assert len(seen) == 2
     assert seen[0]["json"].get("serviceTier") == "flex"
     assert "serviceTier" not in seen[1]["json"]
-    rows = K.cost_rows("google")
-    assert len(rows) == 1 and rows[0]["basis"] == "measured"
-    assert float(rows[0]["inr"]) == pytest.approx(_std_inr(), abs=0.01)
+    for t in [t for t in threading.enumerate() if t.name.startswith("gemini-flex-")]: t.join(2)
+    rows = K.cost_rows("google")      # JOB 68 part 3: two requests, two rows - the left one was booked at its most and its late answer gave it its true price
+    assert len(rows) == 2 and [r["basis"] for r in rows] == ["measured_flex", "measured"]
+    assert float(rows[1]["inr"]) == pytest.approx(_std_inr(), abs=0.01) and float(rows[0]["inr"]) == pytest.approx(_std_inr() * 0.5, abs=0.01)
 
 
 # ------------------------------------------------------------------ 4. an exam never asks flex
