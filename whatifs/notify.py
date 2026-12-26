@@ -50,6 +50,7 @@ KINDS = {
     **_kinds(CARD, "needs", "repair_waiting", "api_audit_wait"),      # 23 Dec 2026 (the reader of pull request 63): a repair that waits for his Merge or did not come off, and Google's audit answer he writes in his Sheet - his, so a card and a mail
     **_kinds(CARD, "needs", "wa_currency"),      # 22 Dec 2026: his WhatsApp account at Meta is not in rupees (wa.currency_watch): told once, no clock, it leaves by itself once the account is in rupees
     **_kinds(CARD, "needs", "post_film"),        # row B22 (24 Dec 2026): a finished film a person posts with the YouTube app (cell POST_BY_HAND_ON): it closes once YouTube shows the film
+    **_kinds(CARD, "needs", "cover_swap"),      # 26 Dec 2026 (clickrules): a long film's showings and clicks could not be read - one tap shows its second cover; silence keeps the first
     **_kinds(CARD, "needs", "old_private"),      # REST W4: a video passed over for its age - Publish it / Leave it private; silence does nothing (OLD_KIND)
     **_kinds(CARD, "plan", "scout_deprecated", "model_switch", "model_plan", "model_new", "model_upgrade", "platform_change", "advisor", "feature_b", "watch_blind", "text_model_new",
              "text_model_switch", "text_model_back", "model_rerouted", "api_drift", "search_lost", "yt_quota", "clip_family_new"),      # V4c step 16 (R16.3): a class B platform change - leave it (default), 7 days
@@ -88,7 +89,7 @@ def group(kind):
     return KINDS.get(kind, (CARD, "needs"))[1]
 
 NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or alarm him - what a list row and the dashboard call it (within 24 characters, WhatsApp's limit for a row's title); a layman reads these, never the code's word
-    "channel_text": "Channel text kept",
+    "channel_text": "Channel text kept", "cover_swap": "A second cover?",
     "cold_start": "Shorts not shown yet",      # UPDATE 1 U5
     "kids_flag": "Marked made for kids", "policy": "Policy watch", "risk_lock": "Uploads locked", "risk_gone": "A video is gone",
     "uploads_private": "Uploads kept private", "money_stop": "Monthly budget reached", "pipeline_stop": "A part stands still", "org_watchdog": "The watchdog stopped", "input_unread": "A message was not read",
@@ -195,7 +196,7 @@ ONLY_HE, HIS_MONEY, HIS_EYE, STOPPED, OWN = "only_he", "his_money", "his_eye", "
 REASONS = {
     **{k: ONLY_HE for k in ("kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "input_unread", "expiry", "recharge", "drive_full", "film_changed", "sheet_full", "backup_bad", "google_credit", "google_proof", "google_testing", "google_signin_dead", "token_undated",
                             "hd_blocked", "door_private", "api_audit", "ypp_tier", "duty", "topup", "advice", "credit_expiry", "credit_line", "balance_empty", "balance_low", "month_card", "posting_rest",
-                            "repair_waiting", "api_audit_wait", "wa_currency", "post_film", "channel_text", "go_back", "monthly_fault", "google_cap")},      # the last three: kinds of the branches joined after this one
+                            "repair_waiting", "api_audit_wait", "wa_currency", "post_film", "channel_text", "cover_swap", "go_back", "monthly_fault", "google_cap")},      # the last three: kinds of the branches joined after this one
     **{k: HIS_MONEY for k in ("money_stop", "budget", "budget_all", "voice_budget", "push", "push_end", "judge_small", "money_cell", "half_year", "org_lever", "budget_pct")},
     **{k: HIS_EYE for k in ("contract_hold", "floor_hold", "look_hold", "special_review", "creative_review", "floor_eye", "special_ready",
                            "fact_wrong", "scene_wait")},      # scene_wait: no Short before he felt a scene (item 1081) - an INFORM line told once, never counted as "Needs you", never said again
