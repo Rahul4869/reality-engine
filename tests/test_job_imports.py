@@ -32,6 +32,7 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("pipeline.yml", "release"): ["release"],          # LONG L7 (G4): the long video's release step under its own line (no ffmpeg, no torch)
              ("sample.yml", "gate"): ["gate"], ("sample.yml", "send"): ["send"], ("sample.yml", "book"): ["book"],      # M0: main's whatifs.samples on the test card and ledger
              ("free_motion.yml", "proof"): ["free_proof"],      # FREE MOTION (22 Dec 2026): the hand-started proof over the stand-in of the free machine's client
+             **{("stage.yml", j): ["stage_film"] for j in ("cloud", "draw", "done")},      # THE STAGE (26 Dec 2026): the three jobs that draw a film, on a film of two scenes; only the browser is a stand-in
              ("sample.yml", "buy"): ["buy"]}      # M0 v3 (T-D): BUY on main - GATE's copy of the test card bought through whatifs.samplekinds over a fake seller
 NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
            ("lookahead.yml", "ahead"): "it runs the unit suite itself under this line, on a day still to come: every test it runs is its proof",
@@ -177,6 +178,19 @@ for scenario in SCEN:
         d = OUT + ".fm"; os.makedirs(d); real = FM._env; os.environ.update(MODAL_TOKEN_ID="made-up-id", MODAL_TOKEN_SECRET="made-up-secret"); FM._py = lambda: sys.executable
         stand_in = {"PYTHONPATH": os.path.join(os.getcwd(), "tests", "fake_modal"), "FAKE_MODAL_LOG": os.path.join(d, "log"), "FREE_MOTION_WEIGHTS": d}
         FM._env = lambda: dict(real(), **stand_in); os.chdir(d); _record(scenario, lambda: FM.main(["proof", "clips"])); results[-1]["action"] = core.S("FREE_MOTION_PROOF").split()[1]
+    elif scenario == "stage_film":
+        def go():
+            from whatifs import comicfilm as CF, comicstage as CG, manage as MG, setfilm as SF, stagejob as SJ
+            p = {"id": "SCJOB", "step": "scenes"}; d = OUT + ".film"; os.makedirs(d); CF.current = lambda: p; SJ._keep = lambda q: None; MG.paused = lambda: False
+            rows = [{"line": i, "word": 0, "kind": "scene", "place": x} for i, x in enumerate(("kitchen", "street"))]
+            clock = {"words": [{"w": "a", "t0": 2.0 * i, "t1": 2.0 * i + 2} for i in range(2)], "lines": [{"first": i, "last": i, "who": ""} for i in range(2)]}
+            for n, v in (("script", {"rows": rows}), ("voice", {"clock": clock})):
+                with open(os.path.join(d, n + ".json"), "w") as f: json.dump(v, f)
+                SF._store(p, n, d, [n + ".json"])
+            def drawn(q, path, procs, size=()):
+                for x in (path, path[:-4] + ".json"): open(x, "w").write("{}")
+            CG._draw_scene = drawn; assert SJ.cloud("SCJOB")["why"] == "key"; assert [SJ.part("SCJOB", k)["ok"] for k in range(4)] == [True] * 4; SJ.done("SCJOB"); assert SJ._shape("no.mp4") == (0, 0, 0)
+        _record(scenario, go)
     elif scenario == "signin_imports": _record(scenario, lambda: importlib.import_module("tools.google_signin"))
     elif scenario == "release":                             # LONG L7 (G4): a SCHEDULED long video that YouTube shows public is released (comment, carousel, LIVE);
         import subprocess as _sp                            # a program the release job does not install (ffmpeg, ffprobe, espeak) is red like a blocked import

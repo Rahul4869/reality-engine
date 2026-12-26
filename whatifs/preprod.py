@@ -28,12 +28,14 @@ def run(force=False, check_only=False):
     """python -m whatifs.cli preprod [--check] [--force]: the next long video's draft, else stories written ahead on the free credit (storyshort.write_ahead). --check prints yes/no and spends nothing."""
     from whatifs import governor as G, manage as MG, storyshort as ST, unwatched as UNW
     if JOB["name"] == "learn": log("pre-production: left to its own hourly job, which has the hours for it"); return {"ok": True, "due": False}      # 25 Dec 2026 (the 70-day life): the credit's sweep (finance.sweep) wrote stories for up to three hours in the nightly job's 60 minutes; it was cut, and a paid call stood in no book
+    if not check_only: __import__("whatifs.comicfilm").comicfilm.write_ahead()      # Job 89 H: one paper of a long film ahead, on the free credit; it never raises
     ahead = lambda: (G.opus_allowed() or bool(UNW.standin())) and ST.ahead_due()      # row 17a (24 Dec 2026): no money for the story's writer = nothing is due (it asks no smaller model, and the job ended red every hour)
+    papers = lambda: __import__("whatifs.comicfilm").comicfilm.ahead_due()      # 26 Dec 2026: a long film's paper is asked for too: only a "yes" here starts the job that writes
     if MG.paused():                                          # GAP A row 1 (24 Dec 2026): in his pause the free credit's stories alone, forced or not; never a long video's draft
         from whatifs.org import finance as FIN
-        go = FIN.ahead_in_pause() and ahead(); return ("yes" if go else "no") if check_only else {"ok": True, "due": False, **({"ahead": ST.write_ahead()} if go else {})}
+        go = FIN.ahead_in_pause() and ahead(); return ("yes" if go or papers() else "no") if check_only else {"ok": True, "due": False, **({"ahead": ST.write_ahead()} if go else {})}
     got = _draft(force, check_only)
-    if check_only: return "yes" if got == "yes" or ahead() or UNW.pictures_due() else "no"
+    if check_only: return "yes" if got == "yes" or ahead() or papers() or UNW.pictures_due() else "no"
     if got.get("due") is False and not ahead() and UNW.pictures_due(): return dict(got, pictures=UNW.pictures_ahead())      # A16: the hour's third choice, and only in a month's last days
     return dict(got, ahead=ST.write_ahead()) if got.get("due") is False and ahead() else got      # one of the two an hour: the long video's draft may use the whole job
 

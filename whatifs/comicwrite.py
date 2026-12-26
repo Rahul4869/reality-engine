@@ -1,0 +1,967 @@
+"""The comic film's writer (JOB 71): the spine, the strangers, the words, the readers and the shot table, each step counted and paid for under one money stop. See docs/CURRENT/SYSTEM.md."""
+import re
+
+# ------------------------------------------------------------------ part 1: the counts (Rs 0, before any picture)
+WPS = 2.8                       # words a second of the voice, for the clock that stands in before there is a voice
+LINE_MOST = 14                  # words in one line
+ALL_WORDS = (1596, 2000)        # words in all (Job 80: from ORDER_S[0] at WPS, was 1700)
+VOICE_S = (540, 840)            # the voice's length, 9 to 14 minutes (the arc): the hold
+ORDER_S = (570, 630)            # Job 80: the words are ordered at so many seconds of voice (comicfilm's plan reckons with the top)
+NEW_GAP_S = 9.0                 # the most seconds between two "new" lines (aim 4 to 8)
+BEAT_GAP_S = 12.0               # the most seconds without a joke, a hurt or a fact
+PLACE_MOST_S = 35.0             # one place at most so long (its still lines not counted); Job 82: the average of 20 s a place went
+PLACES_MOST = 12                # Job 82: so many places in a film at most, each named the same way every time
+FACTS_MOST = 2                  # Job 82: none to two true facts in the film, each with a source
+STILL_NEW_GAP_S = 15.0          # Job 82: in a still run the most seconds between two new lines
+STILL_RUNS, STILL_MOST_S = 2, (60.0, 40.0)      # Job 82: at most two still runs (the great choice, one still scene): the longer up to 60 s, the other up to 40 s
+NAMES_MOST, NAMES_S = 4, 180.0  # the most names said in any three minutes
+JOKE_KINDS = (1, 2, 3, 4, 5, 6)     # 1 a giant answer to a tiny wish; 2 a flat word after a big build-up; 3 praised or cursed to the face (the secret); 4 an earlier joke returns, changed;
+                                # Job 82: 5 two things the hero started run into each other; 6 somebody who never speaks does it alone, only seen
+JOKE_KINDS_LEAST = 4            # Job 82: at least so many kinds are used (not all six must be)
+JOKE_SHARE = 0.40               # the most share of all jokes one kind may have
+SEEN_MOST = 30                  # Job 82: words of a line's "seen" (what the picture shows while it is said) at most
+HOLD_MOST, HOLDS_MOST_S = 1.5, 45.0     # Job 82: a line's "hold" (silence after it) is 0 to 1.5 s; all of them in a film at most 45 s
+FELT = ("wonder", "warm", "suspense")   # Job 82: a line's "felt": it counts like a joke, a hurt or a fact for BEAT_GAP_S
+ASK_AT = (1 / 3, 1 / 2)         # the one ask stands between a third and a half of the time
+ANSWER_LAST_S = 120.0           # the title's answer only in the last so many seconds
+HERO_BY_S, SECOND_BY_S, ALONE_MOST_S = 10.0, 35.0, 40.0      # Job 82: the hero speaks by 10 s, a second voice by 35 s, never 40 s with the narrator alone
+
+
+def _way(l):
+    """Job 82: how the idea strikes in a line: the hero says it, somebody else does it, or we only see it (the narrator's line)."""
+    w = str((l or {}).get("who") or "").strip().lower()
+    return "the hero says it" if w == "hero" else "somebody else does it" if w else "we only see it"
+
+
+def _say(l): return " ".join(str((l or {}).get("say") or "").split())
+def _int(v):
+    try: return int(v or 0)
+    except (TypeError, ValueError): return 0
+def _place_key(p): return re.sub(r"^(?:the|a|an) ", "", " ".join(re.sub(r"[^a-z0-9]+", " ", str(p or "").lower()).split()))
+def _hold(l):
+    try: h = float((l or {}).get("hold") or 0)
+    except (TypeError, ValueError): return 0.0
+    return min(HOLD_MOST, max(0.0, h)) if h == h else 0.0
+
+
+def estimate(lines):
+    """A clock at WPS words a second, for the time before there is a voice: {"words": [{"w","t0","t1"}], "lines": [{"first","last","who"}]}. A line's "hold" (Job 82) is silence after it."""
+    words, out, rest = [], [], 0.0
+    for l in lines:
+        first = len(words)
+        for w in _say(l).split(): k = len(words); words.append({"w": w, "t0": round(k / WPS + rest, 3), "t1": round((k + 1) / WPS + rest, 3)})
+        out.append({"first": first, "last": len(words) - 1, "who": str((l or {}).get("who") or "")}); rest += _hold(l)
+    return {"words": words, "lines": out}
+
+
+def times(clock):
+    """[(t0, t1)] of each line of a clock; a line without words stands at the moment it would begin."""
+    W = clock.get("words") or []; end = W[-1]["t1"] if W else 0.0; out = []
+    for c in clock.get("lines") or []:
+        f, la = _int(c.get("first")), _int(c.get("last"))
+        t0 = float(W[f]["t0"]) if 0 <= f < len(W) else (out[-1][1] if out else 0.0)
+        out.append((t0, float(W[la]["t1"]) if f <= la < len(W) else t0))
+    return out, end
+
+
+def _gaps(points, most, say):
+    return [(a, f"{say} for {b - a:.0f} s") for a, b in zip(points, points[1:]) if b - a > most]
+
+
+def counts(lines, clock, rows=()):
+    """Every count the lines break, each as "at 83 s: ..." (empty = fine). rows = the shot table, whose words on the picture are looked at too."""
+    from whatifs import storyshort as SS, wordcheck as WC
+    if len(lines) != len(clock.get("lines") or []): return [f"at 0 s: {len(lines)} lines but the clock has {len(clock.get('lines') or [])}"]
+    T, end = times(clock); F = []
+    at = lambda i: T[i][0]
+    still = [i for i, l in enumerate(lines) if l.get("still")]; st = [at(i) for i in still]
+    new = [at(i) for i, l in enumerate(lines) if l.get("new")]
+    F += [(a, f"no new line for {b - a:.0f} s") for a, b in zip(new, new[1:]) if b - a > (STILL_NEW_GAP_S if any(a <= t <= b for t in st) else NEW_GAP_S)]
+    F += _gaps([0.0] + [at(i) for i, l in enumerate(lines) if _int(l.get("joke")) or l.get("hurt") or l.get("fact") or l.get("felt") or l.get("still")] + [end], BEAT_GAP_S, "no joke, hurt or fact")
+    sruns = []
+    for i in still:
+        if sruns and sruns[-1][-1] == i - 1: sruns[-1].append(i)
+        else: sruns.append([i])
+    slen = sorted(((T[r[-1]][1] + _hold(lines[r[-1]]) - T[r[0]][0], T[r[0]][0]) for r in sruns), reverse=True)
+    if len(sruns) > STILL_RUNS: F.append((T[sruns[STILL_RUNS][0]][0], f"{len(sruns)} still runs, not at most {STILL_RUNS}"))
+    F += [(t, f"a still run of {d:.0f} s, over {most:.0f}") for (d, t), most in zip(slen, STILL_MOST_S) if d > most]
+    held = sum(_hold(l) for l in lines)
+    if held > HOLDS_MOST_S: F.append((0.0, f"{held:.0f} s of holds in the film, over {HOLDS_MOST_S:.0f}"))
+    runs = []
+    for i, l in enumerate(lines):
+        p = str(l.get("place") or ""); quiet = (T[i][1] - T[i][0] + _hold(l)) if l.get("still") else 0.0
+        if runs and runs[-1][0] == p: runs[-1][2] = T[i][1]; runs[-1][3] += quiet
+        else: runs.append([p, T[i][0], T[i][1], quiet])
+    F += [(a, f"one place ({p}) for {b - a - q:.0f} s") for p, a, b, q in runs if b - a - q > PLACE_MOST_S]
+    named_as = {}
+    for i, l in enumerate(lines):
+        p = str(l.get("place") or "").strip(); named_as.setdefault(_place_key(p), {}).setdefault(p, at(i))
+    if len(named_as) > PLACES_MOST: F.append((0.0, f"{len(named_as)} places in the film, over {PLACES_MOST}"))
+    F += [(sorted(ways.values())[1], f"the place '{k}' is named {len(ways)} ways: {', '.join(repr(w) for w in ways)}") for k, ways in named_as.items() if len(ways) > 1]
+    said = [(at(i), str(n).strip().lower()) for i, l in enumerate(lines) for n in (l.get("name") or []) if str(n).strip()]
+    for t, _n in said:
+        near = {n for u, n in said if t <= u < t + NAMES_S}
+        if len(near) > NAMES_MOST: F.append((t, f"{len(near)} names in three minutes: {', '.join(sorted(near))}")); break
+    planted, paid = {}, {}
+    for i, l in enumerate(lines):
+        pay, plant = str(l.get("pay") or "").strip(), str(l.get("plant") or "").strip()
+        if pay:
+            if pay in planted: paid[pay] = paid.get(pay, 0) + 1
+            else: F.append((at(i), f"the pay '{pay}' has no plant before it"))
+        if plant and plant not in planted: planted[plant] = at(i)
+    F += [(t, f"the plant '{p}' is never paid") for p, t in planted.items() if not paid.get(p)]
+    if not any(n >= 2 for n in paid.values()): F.append((0.0, "no plant is paid twice"))
+    jokes = [_int(l.get("joke")) for l in lines if _int(l.get("joke"))]
+    used = sorted(set(jokes))
+    if len(used) < JOKE_KINDS_LEAST: F.append((0.0, f"only {len(used)} joke kinds are used, not at least {JOKE_KINDS_LEAST}: the joke kind {', '.join(str(k) for k in JOKE_KINDS if k not in used)} is never used"))
+    F += [(at(i), "a joke of kind 6 that is not seen") for i, l in enumerate(lines) if _int(l.get("joke")) == 6 and not str(l.get("seen") or "").strip()]
+    F += [(0.0, f"the joke kind {k} is {100 * jokes.count(k) / len(jokes):.0f}% of the jokes") for k in JOKE_KINDS if jokes and jokes.count(k) / len(jokes) > JOKE_SHARE]
+    F += [(at(i), "a joke while somebody can be lost") for i, l in enumerate(lines) if _int(l.get("joke")) and l.get("danger")]
+    facts = [at(i) for i, l in enumerate(lines) if l.get("fact")]
+    if len(facts) > FACTS_MOST: F.append((facts[FACTS_MOST], f"{len(facts)} facts in the film, over {FACTS_MOST}"))
+    F += [(at(i), "a fact without a source") for i, l in enumerate(lines) if l.get("fact") and not str(l.get("source") or "").strip()]
+    asks = [i for i, l in enumerate(lines) if l.get("ask")]
+    if len(asks) != 1: F.append((at(asks[1]) if len(asks) > 1 else 0.0, f"{len(asks)} asks, not one"))
+    else:
+        i = asks[0]
+        if not _int(lines[i].get("joke")): F.append((at(i), "the ask is no joke inside the story"))
+        if end and not ASK_AT[0] <= at(i) / end <= ASK_AT[1]: F.append((at(i), f"the ask comes at {100 * at(i) / end:.0f}% of the time, not between a third and a half"))
+    F += [(at(i), f"the answer comes before the last {ANSWER_LAST_S:.0f} s") for i, l in enumerate(lines) if l.get("answer") and at(i) < end - ANSWER_LAST_S]
+    F += [(at(i), f"{len(_say(l).split())} words in one line, over {LINE_MOST}") for i, l in enumerate(lines) if len(_say(l).split()) > LINE_MOST]
+    F += [(at(i), f"slop: '{w}'") for i, l in enumerate(lines) for w in SS.slop(_say(l))]
+    for kind, where in WC.hard({"title": "", "beats": [{"line": _say(l)} for l in lines]}):
+        m = re.search(r"'(.+)'", where); i = next((i for i, l in enumerate(lines) if m and m.group(1).lower() in _say(l).lower()), None)
+        F.append((at(i) if i is not None else 0.0, f"unsafe: {kind}, {where}"))
+    for r in rows or ():
+        m = SS.UNSAFE_PICTURE.search(SS.HARMLESS.sub("", str((r or {}).get("words") or "")))
+        if m: i = _int(r.get("line")); F.append((at(i) if 0 <= i < len(T) else 0.0, f"unsafe: a picture says '{m.group(0)}'"))
+    ways = [(at(i), _way(l)) for i, l in enumerate(lines) if l.get("strike")]
+    F += [(t, f"the idea strikes the same way twice running ({w})") for (_u, v), (t, w) in zip(ways, ways[1:]) if v == w]
+    who = [str(l.get("who") or "").strip().lower() for l in lines]
+    hero = next((at(i) for i, w in enumerate(who) if w == "hero"), None)
+    if hero is None or hero > HERO_BY_S: F.append((hero if hero is not None else 0.0, f"the hero says nothing aloud by {HERO_BY_S:.0f} s"))
+    other = next((at(i) for i, w in enumerate(who) if w and w != "hero"), None)
+    if other is None or other > SECOND_BY_S: F.append((other if other is not None else 0.0, f"no second voice by {SECOND_BY_S:.0f} s"))
+    F += _gaps([0.0] + [at(i) for i, w in enumerate(who) if w] + [end], ALONE_MOST_S, "the narrator alone")
+    n = sum(len(_say(l).split()) for l in lines)
+    if not ALL_WORDS[0] <= n <= ALL_WORDS[1]: F.append((0.0, f"{n} words in all, not {ALL_WORDS[0]} to {ALL_WORDS[1]}"))
+    if not VOICE_S[0] <= end <= VOICE_S[1]: F.append((end, f"the voice lasts {end:.0f} s, not {VOICE_S[0]} to {VOICE_S[1]}"))
+    return [f"at {t:.0f} s: {say}" for t, say in sorted(F, key=lambda x: x[0])]
+
+
+# ------------------------------------------------------------------ part 2: the price and the money stop
+KEEP_INR, STOP_INR = 185.0, 450.0      # what the voice, the pictures and the looks still need after the words; the most one film may cost
+STEP_INR = {"spine": 28, "strangers": 7, "mend": 18, "words": 60, "weak": 14, "readers": 10, "bored": 14, "shots": 31, "reshoot": 7}      # the usual rupees of each step (steps 2 to 10)
+ROLE = {"spine": ("story_writer",), "strangers": ("gem_pro", "story_reader"), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
+        "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "shots": ("story_reader",), "reshoot": ("story_reader",)}
+CALLS = {"strangers": 2, "words": 3, "readers": 2, "shots": 3}      # calls a step makes; each is sized at its share of the step's rupees
+LEFT_OUT = ("bored",)                   # the only step that is left out, not held, when the money has no room for it
+MIN_TOKENS = 1000                       # no step is asked for a shorter answer than this, whatever its rupees say
+
+
+class Held(RuntimeError):
+    """The writing stops here: the money has no room for the next call, a reply could not be read twice, or the story does not hold."""
+
+
+def answers(role):
+    """(provider "c" or "g", the family or Google model) that would really answer a role: the first of the chain models.route gives it."""
+    from whatifs import models as M
+    chain = M.route(role)[0]
+    if chain in M.CHAINS: return M.CHAINS[chain][0]
+    return ("g", chain) if chain.startswith("gem") else ("c", chain)
+
+
+def _usd_m(role):
+    from whatifs import models as M
+    prov, r = answers(role)
+    if prov == "c": p = M.prices(r); return float(p["in"]), float(p["out"])
+    pin, pout, _pro = M._gem_prices(r, M.model(r)); return float(pin), float(pout)
+
+
+def price(route, tokens=None):
+    """Rupees of a call of a role: tokens = (input, output); None = a million of each. The price is that of the model that would really answer (models.route),
+    read from models.prices or models._gem_prices, times the cell USD_INR. No model is named here."""
+    from whatifs.core import S
+    i, o = (1e6, 1e6) if tokens is None else tokens; pin, pout = _usd_m(route)
+    return (float(i) * pin + float(o) * pout) / 1e6 * S("USD_INR", float)
+
+
+def _in(system, prompt):
+    from whatifs import models as M
+    return M.est_tokens(system) + M.est_tokens(prompt)
+
+
+def think(role):
+    """The thinking room a call of the role may fill on top of its answer (models: think_cap for Claude, THINK_ROOM for Gemini); it is paid like the answer."""
+    from whatifs import models as M
+    prov, _r = answers(role)
+    return M.think_cap(role, M.effort_for(role, M.route(role)[1])) if prov == "c" else M.THINK_ROOM
+
+
+def sized(role, rs, system, prompt):
+    """The max_tokens at which a call's usual cost (its input and a full answer) is rs rupees; never under MIN_TOKENS."""
+    per = price(role, (0, 1))
+    return max(MIN_TOKENS, int((rs - price(role, (_in(system, prompt), 0))) / per)) if per > 0 else MIN_TOKENS
+
+
+def most(role, system, prompt, max_tokens):
+    """The most a call can cost: its input, its max_tokens full and its thinking room full."""
+    return price(role, (_in(system, prompt), int(max_tokens) + think(role)))
+
+
+def _spent(ep):
+    from whatifs import setfilm as SF
+    from whatifs.core import flush_costs
+    flush_costs(); return SF._spent(ep)
+
+
+class Purse:
+    """The money stop of one film's writing: before each call, what the film has cost + the most this call can cost + keep must stay at most stop.
+    No room: step 8 ("bored") is left out (None); any other step raises Held and the ask is not called."""
+    def __init__(self, ep, spent=None, keep=KEEP_INR, stop=STOP_INR):
+        self.ep, self.spent, self.keep, self.stop = ep, spent or _spent, float(keep), float(stop); self.usual = self.top = 0.0; self.left = []
+
+    def call(self, ask, step, system, prompt, role=None):
+        role = role or ROLE[step][0]; mt = sized(role, STEP_INR[step] / CALLS.get(step, 1), system, prompt); need = most(role, system, prompt, mt); had = float(self.spent(self.ep) or 0)
+        if had + need + self.keep > self.stop:
+            why = f"Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {self.keep:.0f} kept is over Rs {self.stop:.0f}"
+            if step in LEFT_OUT: self.left.append(f"{step} left out: {why}"); return None
+            raise Held(f"money: {why}")
+        self.usual += price(role, (_in(system, prompt), mt)); self.top += need
+        return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
+
+
+# ------------------------------------------------------------------ part 3: the writing steps 2 to 8
+import json, os
+
+LAW = "LONG_LAW.md"             # the long films' law (whatifs/data/story): every writer's prompt reads it whole
+DOOR = {"gem_pro": "board_gemini"}      # models.ask knows no chain "gem_pro": its call goes by the Board's own Google chain, whose only model is Gemini Pro (the same model price() reads)
+SPINE_KEYS = ("want", "secret", "rule", "bill", "reasons", "scenes", "planted", "first", "last", "people", "carrier")      # Job 80: the carrier, the one object that carries the idea
+SCENES, PEOPLE = (9, 20), (3, 4)      # Job 82: 9 to 20 scenes (was 9 to 12)
+SCENE_S = (15, 50)              # Job 82: a scene's own seconds ("s")
+NEW_KEYS = ("first_again", "choice", "ways_out", "carries", "gives_up")      # Job 82: asked for and checked; a paper of the old form without them is read with a soft fault for each
+LOSSES = ("work", "business", "inheritance", "stage", "keepsake", "home", "money", "years", "name")      # 26 Dec: what he gives up for good, one of these kinds; never the last film's
+GONE = re.compile(r"\b(?:no|not|nothing|never|without|gone|lost|sold|gave|given|left|less|had)\b", re.I)      # a "has" that says the thing is not there
+PITCH_MOST = 3000               # the letters of a desk's pitch (the idea row's field "pitch")
+WAYS_OUT, WAYS_BY_S, CARRIES_LEAST = (2, 3), 50.0, 3
+from whatifs import storysound as _SND
+VOICE_KEYS = tuple(k for k in _SND.CAST if k != "NARRATOR")      # Job 82: a person's voice is a key of storysound.CAST, read from the code
+JOINS = ("BUT", "SO")
+AGREE = 0.34                    # two tellings of a rule (or of the loss) are the same when a third of the telling words of the shorter one are in the other
+WINDOW_S = 20.0                 # the windows the weak pass and the readers look at
+WEAK = (3, 6)                   # so many of the worst windows are written again
+LINE = {"say": "", "who": "", "place": "", "new": False, "joke": 0, "hurt": False, "fact": False, "source": "", "danger": False, "plant": "", "pay": "",
+        "ask": False, "answer": False, "face": "calm", "tone": "", "name": [], "strike": False,      # Job 80: strike = the idea strikes here (the rule hits its maker, the count changes, the wish turns)
+        "seen": "", "shown": "", "hold": 0.0, "felt": "", "still": False}      # Job 82 D14: still = the great choice or the one still scene: no joke asked, place and new counts eased      # Job 82: what the picture shows, the words on the carrier or a sign, the silence after the line, wonder|warm|suspense
+ONLY_JSON = "Answer ONLY with the JSON asked, nothing before or after it."
+AGAIN = "\n\nYOUR LAST REPLY COULD NOT BE USED ({why}). Answer once more, ONLY with the JSON asked, every field filled."
+
+
+def law():
+    from whatifs import storyshort as SS
+    return SS._file(LAW)
+
+
+def _door(role, prompt, system="", max_tokens=6000, episode=None, step=""):
+    """The writer's ask when none is given: models.ask (it routes, falls back and writes the cost on the ledger)."""
+    from whatifs import models as M
+    return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}")
+
+
+def _json(r):
+    from whatifs import models as M
+    return M.parse_json(r) if isinstance(r, str) else r
+
+
+class Book:
+    """The work folder of one film's writing: each step's result is kept as it comes, so a second run pays nothing twice."""
+    def __init__(self, ep, work=None):
+        from whatifs import core
+        self.dir = work or os.path.join(core.WORK, "comic", str(ep)); os.makedirs(self.dir, exist_ok=True); self.usual = self.top = 0.0
+
+    def get(self, key, purse, make):
+        p = os.path.join(self.dir, f"{key}.json")
+        if os.path.exists(p):
+            with open(p, encoding="utf-8") as f: d = json.load(f)
+        else:
+            u, t = purse.usual, purse.top; v = make(); d = {"result": v, "usual": round(purse.usual - u, 2), "most": round(purse.top - t, 2)}
+            with open(p + ".part", "w", encoding="utf-8") as f: json.dump(d, f)
+            os.replace(p + ".part", p)
+        self.usual += d["usual"]; self.top += d["most"]; return d["result"]
+
+
+class _Failed(Exception):
+    """The ask itself raised (every model failed, a reply was cut): one more try, as for a reply that cannot be read."""
+
+
+def ask_read(purse, ask, step, system, prompt, read, role=None):
+    """One step's call and its reading. A call that fails or a reply that cannot be read (none is one) is asked once more, then Held, with one log line. None = step 8 left out for the money."""
+    def guarded(*a, **k):
+        try: return ask(*a, **k)
+        except Held: raise
+        except RuntimeError as e: raise _Failed(str(e)) from e
+    why = ""
+    for n in range(2):
+        try:
+            r = purse.call(guarded, step, system, prompt + (AGAIN.format(why=why) if n else ""), role)
+            if r is None and step in LEFT_OUT: return None
+            if r is None: raise ValueError("no answer")
+            return read(_json(r))
+        except (_Failed, ValueError, KeyError, TypeError, AttributeError, IndexError) as e: why = str(e)[:200] or type(e).__name__
+    from whatifs.core import log
+    log(f"comic writing: {step} held after one more try: {why[:160]}", "WARN", purse.ep if hasattr(purse, "ep") else purse.p.ep)
+    raise Held(f"{step}: the reply could not be read twice ({why})")
+
+
+def _text(v, what):
+    if not isinstance(v, str) or not v.strip(): raise ValueError(f"{what} is empty")
+    return " ".join(v.split())
+
+
+def _num(v, what):
+    if isinstance(v, bool) or not isinstance(v, (int, float)): raise ValueError(f"{what} is not a number")
+    return v
+
+
+def soft_faults(d):
+    """Job 82: what a paper of the old form lacks, each named ("the spine lacks first_again"): it is still read (nothing made before breaks); a new paper may lack none (read_spine strict)."""
+    F = [f"the spine lacks {k}" for k in NEW_KEYS if k not in d]
+    for i, s in enumerate(d.get("scenes") or []):
+        if isinstance(s, dict) and "s" not in s: F.append(f"scene {i + 1} lacks its seconds (s)")
+        if isinstance(s, dict) and i >= 2 and "clash" not in s: F.append(f"scene {i + 1} lacks its clash")
+    for p in d.get("people") or []:
+        F += [f"{p.get('name')} lacks {k}" for k in ("want", "habit", "voice", "moves") if isinstance(p, dict) and k not in p]
+    return F
+
+
+def read_loss(d, last=""):
+    """26 Dec: the ONE field of the loss: what he gives up for good, its kind (LOSSES, never the last film's), the scene of the second half where he does it, whom he gets instead; and no later scene gives it back to him."""
+    g = d["gives_up"] if isinstance(d["gives_up"], dict) else {}; n = len(d["scenes"]); _text(g.get("what"), "what he gives up"); _text(g.get("gets"), "what he gets instead")
+    k = str(g.get("kind") or "").strip().lower()
+    if k not in LOSSES: raise ValueError(f"the loss is of the kind '{g.get('kind')}', not one of {', '.join(LOSSES)}")
+    if last and k == last: raise ValueError(f"the loss is of the kind '{k}', as the last film's: choose another")
+    if not n / 2 < _int(g.get("scene")) <= n: raise ValueError(f"he gives it up in scene {g.get('scene')}, not in the second half")
+    hero = str((d["people"][0] or {}).get("name") or "").strip().lower()
+    for i in range(_int(g["scene"]), n):
+        has = " ".join(str(v) for w, v in d["scenes"][i]["has"].items() if str(w).strip().lower() in (hero, "hero"))
+        if any(alike(part, g["what"]) and not GONE.search(part) for part in re.split(r"[,;.]| and ", has)): raise ValueError(f"scene {i + 1} gives him back what he gave up ('{has[:80]}'): the loss sticks")
+    d["gives_up"] = dict(g, kind=k, scene=_int(g["scene"]))
+
+
+def last_losses():
+    """The kinds of loss of our last two long films, the newest first (their short records on tab Stories)."""
+    from whatifs import comicidea as CI
+    return [d["loss"] for _r, d in CI.newest(CI.REC) if d.get("loss")][:2]
+
+
+def read_spine(d, strict=False, last=""):
+    """The spine as code holds it: every field there, 9 to 20 scenes of 15 to 50 s joined by BUT or SO, each changing who has what, from the third on two things of the hero's in each other's way,
+    every planted thing paid, 3 to 4 people with a want, a habit, a voice of storysound.CAST and the scene it moves us in, the first picture again, the choice, 2 to 3 ways out shut by 50 s,
+    3 carries. A field of Job 82 that is there must be right; one that is missing is a soft fault (soft_faults), refused only when strict (a paper the spine step or the mend just wrote)."""
+    miss = [k for k in SPINE_KEYS if k not in d]
+    if miss: raise ValueError(f"the spine lacks {', '.join(miss)}")
+    if strict and soft_faults(d): raise ValueError("; ".join(soft_faults(d)[:6]))
+    for k in ("want", "secret", "rule", "bill", "first", "last"): _text(d[k], k)
+    d["carrier"] = carrier_of(d["carrier"])
+    _text((d["reasons"] or {}).get("funny"), "the funny reason"); _text(d["reasons"].get("true"), "the true reason")
+    sc = d["scenes"]
+    if not isinstance(sc, list) or not SCENES[0] <= len(sc) <= SCENES[1]: raise ValueError(f"{len(sc) if isinstance(sc, list) else 0} scenes, not {SCENES[0]} to {SCENES[1]}")
+    n = len(sc)
+    for i, s in enumerate(sc):
+        _text(s.get("what"), f"scene {i + 1}")
+        if i and str(s.get("join") or "").strip().upper() not in JOINS: raise ValueError(f"scene {i + 1} is not joined by BUT or SO")
+        if not isinstance(s.get("has"), dict) or not s["has"]: raise ValueError(f"scene {i + 1} says nobody has anything")
+        if i and s["has"] == sc[i - 1]["has"]: raise ValueError(f"scene {i + 1} changes nobody's having")
+        if "s" in s and not SCENE_S[0] <= _num(s["s"], f"scene {i + 1}'s seconds") <= SCENE_S[1]: raise ValueError(f"scene {i + 1} lasts {s['s']} s, not {SCENE_S[0]} to {SCENE_S[1]}")
+        if i >= 2 and "clash" in s: _text(s["clash"], f"scene {i + 1}'s clash (two things the hero started in each other's way)")
+    for p in d["planted"] or []:
+        a, b = _int(p.get("plant")), _int(p.get("pay"))
+        if not str(p.get("id") or "").strip() or not 1 <= a < b <= len(sc): raise ValueError(f"the planted '{p.get('id')}' is not paid in a later scene")
+    if not d["planted"]: raise ValueError("nothing is planted")
+    pp = d["people"]
+    if not isinstance(pp, list) or not PEOPLE[0] <= len(pp) <= PEOPLE[1]: raise ValueError(f"{len(pp) if isinstance(pp, list) else 0} people, not {PEOPLE[0]} to {PEOPLE[1]}")
+    for p in pp:
+        _text(p.get("name"), "a name")
+        for k in ("want", "habit"):
+            if k in p: _text(p[k], f"{p.get('name')}'s {k}")
+        if "voice" in p and str(p["voice"]).strip().upper() not in VOICE_KEYS: raise ValueError(f"{p.get('name')}'s voice '{p['voice']}' is not one of {', '.join(VOICE_KEYS)}")
+        if "voice" in p: p["voice"] = str(p["voice"]).strip().upper()
+        if "moves" in p and not 1 <= _int(p["moves"]) <= n: raise ValueError(f"{p.get('name')} moves us in no scene of the spine")
+    if "first_again" in d: _text(d["first_again"], "first_again (what the first picture shows when it returns)")
+    if "choice" in d:
+        c = d["choice"] if isinstance(d["choice"], dict) else {}
+        for k in ("could", "instead", "own"): _text(c.get(k), f"the choice's {k}")
+    if "ways_out" in d:
+        w = d["ways_out"]
+        if not isinstance(w, list) or not WAYS_OUT[0] <= len(w) <= WAYS_OUT[1]: raise ValueError(f"{len(w) if isinstance(w, list) else 0} ways out, not {WAYS_OUT[0]} to {WAYS_OUT[1]}")
+        for x in w:
+            x = x if isinstance(x, dict) else {}; _text(x.get("way"), "a way out"); _text(x.get("shut"), "the picture that shuts a way out")
+            if not 0 <= _num(x.get("at"), "the second a way out is shut") <= WAYS_BY_S: raise ValueError(f"a way out is shut at {x.get('at')} s, not by {WAYS_BY_S:.0f} s")
+    if "carries" in d:
+        c = d["carries"]
+        if not isinstance(c, list) or len(c) < CARRIES_LEAST: raise ValueError(f"{len(c) if isinstance(c, list) else 0} carries, not at least {CARRIES_LEAST}")
+        for x in c:
+            x = x if isinstance(x, dict) else {}; _text(x.get("bit"), "what bit the hero")
+            if not 1 <= _int(x.get("bit_scene")) <= n / 2: raise ValueError(f"a carry bit the hero in scene {x.get('bit_scene')}, not in the first half")
+            if not 0.75 * n < _int(x.get("scene")) <= n: raise ValueError(f"a carry carries him in scene {x.get('scene')}, not in the last quarter")
+    if "gives_up" in d: read_loss(d, last)
+    return d
+
+
+def carrier_of(v):
+    """The object that carries the idea as one plain word a picture can show (a note, a number, a list, the thing wished for): the first word of letters of the text."""
+    m = re.search(r"[A-Za-z][A-Za-z-]+", str(v or ""))
+    if not m: raise ValueError("the carrier is empty: name the one object that carries the idea")
+    return m.group(0).lower()
+
+
+def tell(spine):
+    """What a stranger sees: the scenes as plain text, each with what its picture shows where the spine says it (Job 82), nothing else."""
+    return "\n".join(f"{i + 1}. {(s.get('join') or '').upper() + ' ' if i else ''}{s['what']}" + (f" (seen: {' '.join(str(s['seen']).split())})" if str(s.get("seen") or "").strip() else "") for i, s in enumerate(spine["scenes"]))
+
+
+def read_stranger(d):
+    for k in ("retell", "rule", "loss"): _text(d.get(k), k)
+    return {"retell": " ".join(d["retell"].split()), "rule": " ".join(d["rule"].split()), "loss": " ".join(d["loss"].split()), "leave": _int(d.get("leave")), "next": " ".join(str(d.get("next") or "").split()), "back": str(d.get("back")).strip().lower() in ("true", "yes", "1")}
+
+
+def alike(a, b):
+    from whatifs import storyshort as SS
+    A, B = SS.own(a), SS.own(b)
+    return bool(A and B) and len(A & B) / min(len(A), len(B)) >= AGREE
+
+
+def agree(spine, two):
+    """Do both strangers tell the same rule and the same loss, the spine's own? [] = yes, else what is not told alike."""
+    out = []
+    for k, mine in (("rule", spine["rule"]), ("loss", spine["bill"])):
+        if not (alike(two[0][k], two[1][k]) and all(alike(s[k], mine) for s in two)): out.append(f"the {k}: one stranger says '{two[0][k]}', the other '{two[1][k]}'")
+    if all(s.get("back") for s in two): out.append("both strangers say he has back at the end what he gave up: the loss must stick")
+    return out
+
+
+def named(spine, two):
+    """What the strangers named: where they would leave, what they must know next, and what they did not tell alike. [] = nothing to mend."""
+    out = agree(spine, two) + [f"a stranger would leave at scene {s['leave']}" for s in two if s["leave"]]
+    if sum(bool(s.get("back")) for s in two) == 1: out.append("a stranger says he has back at the end what he gave up: the loss must stick, and be seen to")      # one is a note for the mend; both after it hold the paper (agree)
+    return out + [f"a stranger must know next: {s['next']}" for s in two if out and s["next"]]
+
+
+def read_line(d):
+    if not isinstance(d, dict): raise ValueError("a line is not an object")
+    l = dict(LINE, **{k: d[k] for k in LINE if k in d}); l["say"] = _text(l["say"], "a line"); l["place"] = _text(l["place"], "a line's place")
+    l["joke"] = _int(l["joke"])
+    if l["joke"] not in (0, *JOKE_KINDS): raise ValueError(f"joke kind {l['joke']}")
+    for k in ("new", "hurt", "fact", "danger", "ask", "answer", "strike", "still"): l[k] = bool(l[k]) and str(l[k]).lower() not in ("false", "0", "no")
+    for k in ("who", "source", "plant", "pay", "face", "tone", "seen", "shown", "felt"): l[k] = " ".join(str(l[k] or "").split())
+    if len(l["seen"].split()) > SEEN_MOST: raise ValueError(f"a line's seen has {len(l['seen'].split())} words, over {SEEN_MOST}")
+    l["hold"] = _hold(l); l["felt"] = l["felt"].lower() if l["felt"].lower() in FELT else ""
+    if l["who"].lower() in ("hero", "narrator"): l["who"] = "hero" if l["who"].lower() == "hero" else ""
+    l["name"] = [str(n) for n in (l["name"] if isinstance(l["name"], list) else [l["name"]]) if str(n).strip()]
+    return l
+
+
+def read_act(d):
+    lines = [read_line(x) for x in d["lines"]]
+    if not lines: raise ValueError("an act without lines")
+    ch = [{"name": _text(c.get("name"), "a chapter's name"), "line": _int(c.get("line"))} for c in d.get("chapters") or []]
+    return {"lines": lines, "chapters": [c for c in ch if 0 <= c["line"] < len(lines)]}
+
+
+def windows(lines):
+    """[[line indices]] of each window of WINDOW_S seconds, by the clock that stands in before the voice."""
+    T, end = times(estimate(lines)); out = [[] for _ in range(int(end // WINDOW_S) + 1)]
+    for i, (t0, _t1) in enumerate(T): out[min(len(out) - 1, int(t0 // WINDOW_S))].append(i)
+    return [w for w in out if w]
+
+
+def worst(lines):
+    """The window indices to write again: those the counts find faults in, those without a joke, then without anything new; WEAK[0] to WEAK[1] of them."""
+    W = windows(lines); F = counts(lines, estimate(lines)); hit = [0] * len(W)
+    for f in F:
+        t = float(f.split(" ")[1]); hit[min(len(W) - 1, int(t // WINDOW_S))] += 2
+    for k, w in enumerate(W):
+        calm = sum(1 for i in w if lines[i].get("hurt") or lines[i].get("felt")) >= 2 or any(lines[i].get("still") for i in w)      # Job 82: never weak for want of a joke
+        hit[k] += (not calm and not any(lines[i]["joke"] for i in w)) + (not any(lines[i]["new"] for i in w))
+    order = sorted(range(len(W)), key=lambda k: (-hit[k], k)); n = max(WEAK[0], min(WEAK[1], sum(1 for h in hit if h)))
+    return sorted(order[:n])
+
+
+def read_windows(asked):
+    def read(d):
+        got = {}
+        for w in d["windows"]:
+            k = _int(w.get("i"))
+            if k not in asked: raise ValueError(f"window {k} was not asked")
+            got[k] = [read_line(x) for x in w["lines"]]
+            if not got[k]: raise ValueError(f"window {k} came back empty")
+        return got
+    return read
+
+
+def put(lines, W, new, gone=(), mended=None):
+    """The lines with windows replaced (new: {window index: lines}), facts that go left out and mended facts put in."""
+    first = {W[k][0]: k for k in new}; skip = {i for k in new for i in W[k]}; out = []
+    for i, l in enumerate(lines):
+        if i in first: out += new[first[i]]
+        elif i in skip or i in gone: continue
+        else: out.append(dict(l, **(mended or {}).get(i, {})))
+    return out
+
+
+def read_reader(d):
+    """A reader's answer (Job 82: wants, lost with its why, the rule as understood and the lines that break it; an answer without them is read as before)."""
+    w = {_int(x.get("i")): dict({k: bool(x.get(k)) for k in ("laughed", "felt", "wants", "bored", "lost")}, why=" ".join(str(x.get("why") or "").split())) for x in d["windows"]}
+    f = {_int(x.get("line")): str(x.get("why") or "") for x in d.get("facts") or [] if x.get("wrong")}
+    b = {_int(x.get("line")): " ".join(str(x.get("why") or "").split()) for x in d.get("breaks") or [] if isinstance(x, dict) and str(x.get("line", "")).strip() != ""}
+    return {"windows": w, "wrong": f, "rule": " ".join(str(d.get("rule") or "").split()), "breaks": b}
+
+
+def _dull(x):
+    """Job 82: a reader's window that wants mending: lost (it counts as bored), or bored without wanting to know what comes next (a window with "wants" alone is good)."""
+    return bool(x.get("lost")) or (bool(x.get("bored")) and not x.get("wants"))
+
+
+def _prompt(*parts): return "\n\n".join(p for p in parts if p)
+
+
+ROOM = """You write the words of a story film of 9 to 14 minutes, a quick drawn comic: a narrator and a few voices, pictures drawn once and moved by code.
+THE LAW of these films follows. Every point of it is a rule for you, above all the section THE ARC AND THE ENDS."""
+SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answer ONLY with this JSON:
+{"want": "what the hero wants", "secret": "what the hero hides, and from whom", "rule": "the ONE rule of the power, one sentence",
+ "bill": "the bill that comes out of the power's own logic: what it takes from the hero", "reasons": {"funny": "the first reason, the funny one", "true": "the later, deeper, true one"},
+ "scenes": [{"what": "one or two sentences", "join": "BUT or SO (the first scene: empty)", "has": {"name": "what this person has after the scene"}, "s": its seconds, 15 to 50,
+   "seen": "what its picture shows", "clash": "from the third scene on: two things the hero started that run at once and get in each other's way"}],
+ "planted": [{"id": "one word", "plant": scene number where it is planted, "pay": later scene number where it pays}],
+ "first": "the first picture", "last": "the last picture (the first one returns, one thing changed)",
+ "first_again": "what the viewer sees in the first picture when it returns in the middle that he could not know before",
+ "gives_up": {"what": "what he loses for good at that choice, with its number", "kind": "%(losses)s", "scene": its scene, "gets": "the person he gets instead"},
+ "choice": {"could": "what the hero could do that gives him everything", "instead": "what he does instead", "own": "why what he gives up is his own"},
+ "ways_out": [{"way": "a way a clever viewer would think of to get round the rule", "shut": "the picture in which it is shut", "at": its second, at most 50}],
+ "people": [{"name": "the hero first", "want": "what he wants", "habit": "one funny habit", "voice": "%(voices)s", "moves": scene number where the habit comes back and moves us}],
+ "carries": [{"bit": "a step that bit the hero in the first half", "bit_scene": its scene, "scene": the scene in the last quarter where the same thing carries him}],
+ "carrier": "ONE plain word: the object that carries the idea and that a picture can show (a note with the rule on it, a number, a list, the thing wished for)"}
+9 to 20 scenes; every scene changes who has what; 3 to 4 people; everything planted is paid; 2 or 3 ways out; at least 3 carries.
+A way out, made up: the kettle sings at every lie; "then lie in writing"; at 40 s it sings at a written note.""" % {"voices": "|".join(VOICE_KEYS), "losses": "|".join(LOSSES)}
+STRANGER = """You are a stranger. You know nothing of this story but the scenes below. Answer ONLY with this JSON:
+{"retell": "the story told back in five sentences", "rule": "the one rule of the power, as you understood it", "loss": "what the hero loses, as you understood it",
+ "leave": the number of the scene where you would stop listening (0 = nowhere), "next": "what you must know next to stay", "back": true if at the end the hero has back what he gave up}"""
+MEND = """STEP: THE MEND. Two strangers read only the scenes of the spine below. Mend ONLY what they named; change nothing else. Answer ONLY with the whole mended spine, the same JSON."""
+WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). About {n} words: the whole voice runs {s0} to {s1} seconds. Write the lines, each marked. Answer ONLY with this JSON:
+{{"lines": [{{"say": "at most 14 words", "who": "hero for the hero's own spoken lines, empty for the narrator, else the person's name", "place": "one word", "new": true if something new happens,
+  "seen": "what the picture shows while it is said, one sentence, at most 30 words (half the jokes are only seen)", "shown": "words on the carrier or a sign then, else empty",
+  "hold": seconds of silence after the line, 0 to 1.5 (a joke wants 0.5, a hurt 1), "felt": "wonder|warm|suspense or empty", "joke": 0 or the joke kind 1-6,
+  "hurt": true if somebody is hurt or loses something, "fact": true if it says a true fact of the real world, "source": "where that fact is written", "danger": true if somebody can be lost,
+  "plant": "an id planted here or empty", "pay": "an id paid here or empty", "ask": true for the ONE question inside the story, "answer": true where the title's answer is given,
+  "face": "calm|happy|laugh|surprised|sad|angry|scared|sly", "tone": "one word for the voice, or sings", "name": ["names said in the line"],
+  "strike": true where the idea STRIKES (the rule hits its maker, the count changes, the wish turns)}}],
+ "chapters": [{{"name": "a chapter name that is a joke and never tells the end", "line": index of its first line in THIS act}}]}}
+Give "seen" on every line; leave out any other field that is empty, false or 0.
+When the idea strikes, never the same way twice running: the hero says it, somebody else does it, or we only see it; its result comes within one line.
+The hero speaks aloud by 10 s, a second voice by 35 s; never 40 s with the narrator alone.
+Mark "still": true on the lines of the great choice and of one still scene (two runs at most, up to 60 s and 40 s): no joke is asked there.
+Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up; 3 people praise or curse the hero to the face without knowing it was the hero; 4 an earlier joke returns, changed;
+5 two things the hero started run into each other; 6 somebody who never speaks does it alone, only seen. Use at least four kinds, none over 40 per cent of the jokes.
+8 to 12 chapters in the whole film. In act 3, the last 12 seconds speak into the next film: write NEXT_FILM where its name goes."""
+WEAK_ASK = """STEP: THE WEAK WINDOWS. Below are the windows of 20 seconds that are weakest by the counts (faults, no joke, nothing new). Write each again: same length, same place, same plants and pays, stronger.
+First ask which thing already running could get in the way here: a clash is better than a better sentence.
+Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in the same form]}]}"""
+READER = """You read a story film's words, window by window (20 seconds each). For each window say honestly whether you laughed, felt something, want to know what comes next, were bored, or were lost (did not follow: say why). Doubt every fact.
+Then: does any step break the ONE rule as you understood it, and where?
+Answer ONLY with this JSON: {"windows": [{"i": window number, "laughed": true/false, "felt": true/false, "wants": true/false, "bored": true/false, "lost": true/false, "why": "why you were lost, else empty"}],
+ "facts": [{"line": line number, "wrong": true/false, "why": ""}], "rule": "the ONE rule as you understood it", "breaks": [{"line": line number, "why": "how it breaks the rule"}]}"""
+BORED = """STEP: THE BORED WINDOWS. Both readers were bored or lost in the windows below, and called the facts below wrong; what they named is below. Write those windows again, and mend each wrong fact or say it goes.
+First ask which thing already running could get in the way here: a clash is better than a better sentence.
+Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in the same form]}], "facts": [{"line": line number, "say": "the mended line, or empty: it goes", "source": ""}]}"""
+
+
+def _system(step_text): return _prompt(ROOM, law(), step_text, ONLY_JSON)
+
+
+def _heard_seen(l):
+    """A line as a reader meets it (Job 82): what is said, what is seen meanwhile, the words standing on the carrier or a sign."""
+    return l["say"] + (f" [seen: {l['seen']}]" if l.get("seen") else "") + (f" [on it: {l['shown']}]" if l.get("shown") else "")
+
+
+def _shown_windows(lines, W, ks):
+    return "WINDOWS:\n" + json.dumps([{"i": k, "lines": [lines[i] for i in W[k]]} for k in ks])
+
+
+def spine_step(idea, purse, ask, book, lost=()):
+    pitch = " ".join(str(idea.get("pitch") or "").split())
+    if len(pitch) > PITCH_MOST: raise Held(f"the idea's pitch has {len(pitch)} letters, over {PITCH_MOST}")
+    more = (f"\npitch (THE PITCH: its power, its catch, its price and what sticks stay as they are; all else is yours): {pitch}" if pitch else "") + (f"\nwhat our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else "")
+    return book.get("spine", purse, lambda: ask_read(purse, ask, "spine", _system(SPINE), f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", lambda d: read_spine(d, strict=True, last=(list(lost) + [""])[0])))
+
+
+def strangers_step(spine, purse, ask, book, key):
+    return book.get(key, purse, lambda: [ask_read(purse, ask, "strangers", STRANGER, "THE SCENES\n" + tell(spine), read_stranger, role=r) for r in ROLE["strangers"]])
+
+
+def mend_step(spine, notes, purse, ask, book, last=""):
+    return book.get("mend", purse, lambda: ask_read(purse, ask, "mend", _system(MEND), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes)), lambda d: read_spine(d, strict=True, last=last)))
+
+
+def words_step(spine, purse, ask, book):
+    sc = spine["scenes"]; cut = [0, len(sc) // 3, 2 * len(sc) // 3, len(sc)]; lines, chapters, prev = [], [], []
+    for a in range(3):
+        before = _prompt("THE WHOLE ACT BEFORE\n" + json.dumps([{k: l[k] for k in ("say", "who", "seen")} for l in prev]), "PLANTED, NOT YET PAID: " + (", ".join(open_plants(lines)) or "none")) if lines else ""
+        got = book.get(f"act{a + 1}", purse, lambda: ask_read(purse, ask, "words", _system(WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=round(sum(ORDER_S) / 2 * WPS / 3), s0=ORDER_S[0], s1=ORDER_S[1])),
+                                                           _prompt("THE SPINE\n" + json.dumps(spine), before), read_act))
+        chapters += [dict(c, line=c["line"] + len(lines)) for c in got["chapters"]]; lines += got["lines"]; prev = got["lines"]
+    return lines, chapters
+
+
+def open_plants(lines):
+    """Job 82: the ids planted in the lines so far and not yet paid, in the order they were planted."""
+    paid = {str(l.get("pay") or "").strip() for l in lines}
+    return list(dict.fromkeys(p for p in (str(l.get("plant") or "").strip() for l in lines) if p and p not in paid))
+
+
+def weak_step(lines, purse, ask, book):
+    W = windows(lines); ks = worst(lines)
+    new = book.get("weak", purse, lambda: {str(k): v for k, v in ask_read(purse, ask, "weak", _system(WEAK_ASK), _shown_windows(lines, W, ks), read_windows(ks)).items()})
+    return put(lines, W, {int(k): v for k, v in new.items()})
+
+
+def readers_step(lines, purse, ask, book, notes=None):
+    W = windows(lines); shown = "\n".join(f"[window {k}] " + " / ".join(f"({i}) {_heard_seen(lines[i])}" for i in w) for k, w in enumerate(W))
+    facts = "\n".join(f"line {i}: {l['say']} (source: {l['source']})" for i, l in enumerate(lines) if l["fact"])
+    got = book.get("readers", purse, lambda: [ask_read(purse, ask, "readers", READER, _prompt("THE WORDS\n" + shown, "THE FACTS\n" + facts if facts else ""), read_reader, role=r) for r in ROLE["readers"]])
+    for g in got: g["windows"] = {int(k): v for k, v in g["windows"].items()}; g["wrong"] = {int(k): v for k, v in g["wrong"].items()}; g["breaks"] = {int(k): v for k, v in (g.get("breaks") or {}).items()}
+    lines = [dict(l) for l in lines]
+    for k, w in enumerate(W):
+        if not any(g["windows"].get(k, {}).get("laughed") for g in got):
+            for i in w: lines[i]["joke"] = 0      # a JOKE mark that no reader saw does not count
+    bored = [k for k in range(len(W)) if all(_dull(g["windows"].get(k, {})) for g in got)]
+    breaks = sorted(set.intersection(*[set(g["breaks"]) for g in got]) & set(range(len(lines)))) if got else []      # what both readers name
+    of = {i: k for k, w in enumerate(W) for i in w}; bored = sorted(set(bored) | {of[i] for i in breaks})
+    if notes is not None:
+        notes += [f"window {k}, a reader was lost: {g['windows'][k]['why'] or 'no reason given'}" for k in bored for g in got if g["windows"].get(k, {}).get("lost")]
+        notes += [f"line {i} breaks the ONE rule: " + " / ".join(g["breaks"][i] for g in got if g["breaks"][i]) for i in breaks]
+    wrong = sorted({i for g in got for i in g["wrong"] if 0 <= i < len(lines) and lines[i]["fact"]})
+    return lines, bored, wrong
+
+
+def bored_step(lines, bored, wrong, purse, ask, book, notes=()):
+    """Step 8: the windows that BOTH readers found bored, and the facts a reader calls wrong, once. Left out for the money: a wrong fact goes, the bored windows stay."""
+    if not bored and not wrong: return lines
+    W = windows(lines)
+    def read(d):
+        new = read_windows(bored)(d); fx = {}
+        for x in d.get("facts") or []:
+            i = _int(x.get("line"))
+            if i in wrong: fx[i] = {"say": " ".join(str(x.get("say") or "").split()), "source": " ".join(str(x.get("source") or "").split())}
+        return {"windows": {str(k): v for k, v in new.items()}, "facts": {str(k): v for k, v in fx.items()}}
+    asked = _prompt(_shown_windows(lines, W, bored), "WRONG FACTS\n" + "\n".join(f"line {i}: {lines[i]['say']} (source: {lines[i]['source']})" for i in wrong) if wrong else "",
+                    "WHAT THE READERS NAMED\n" + "\n".join(notes) if notes else "")
+    got = book.get("bored", purse, lambda: ask_read(purse, ask, "bored", _system(BORED), asked, read)) or {"windows": {}, "facts": {}}
+    fx = {int(k): v for k, v in got["facts"].items()}
+    gone = {i for i in wrong if not (fx.get(i) or {}).get("say") or not (fx.get(i) or {}).get("source")}
+    return put(lines, W, {int(k): v for k, v in got["windows"].items()}, gone, {i: v for i, v in fx.items() if i not in gone})
+
+
+def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None, next_title=""):
+    """Steps 2 to 8: (paper, lines, chapters, book, purse). Held when the money has no room, a reply cannot be read twice, the strangers still disagree after one mend,
+    or the lines still break a count after step 8 (before the shot table is paid for)."""
+    ask = ask or _door; purse = Purse(ep, spent, keep, stop); book = Book(ep, work)
+    lost = last_losses(); spine = spine_step(idea, purse, ask, book, lost); two = strangers_step(spine, purse, ask, book, "strangers")
+    notes = named(spine, two)
+    if notes:
+        spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0]); two = strangers_step(spine, purse, ask, book, "strangers2"); still = agree(spine, two)
+        if still: raise Held("the strangers still do not tell the same story after one mend: " + "; ".join(still))
+    lines, chapters = words_step(spine, purse, ask, book)
+    lines = weak_step(lines, purse, ask, book)
+    said = []; lines, bored, wrong = readers_step(lines, purse, ask, book, said)
+    lines = bored_step(lines, bored, wrong, purse, ask, book, said)
+    E = ends(lines, chapters, idea["title"])
+    lines = [dict(l, say=l["say"].replace(NEXT, next_title or "the next film")) for l in lines]
+    F = E + counts(lines, estimate(lines))
+    if F: raise Held(f"the words break {len(F)} counts after the mends: " + "; ".join(F[:6]))
+    return spine, lines, chapters, book, purse
+
+
+
+
+# ------------------------------------------------------------------ part 4: the shot table, steps 9 and 10
+WORDS = {"kind": ("pair","face","hand","crowd","walk","map","count","split","word","sign","thought","picture"),
+         "crop": ("whole","left","middle","right"),
+         "light": ("day","night","dusk"),
+         "move": ("walk","run","turn","point","grab","lift","throw","fall","jump","hug","shiver","laugh","hide","freeze","sneak","panic","celebrate"),
+         "camera": ("snap","whip","follow","pull","jolt","drift"),
+         "motion": ("still","comes","goes","flies","drops","leans","nods","hops","shakes","becomes","blows","bursts","drains","covers")}
+POSES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch", "sneak", "panic", "celebrate",
+         "walk3", "walk4", "sneak2", "run2", "windup", "hit", "hold", "dive")      # Job 80, Job 81: comicfig.POSES
+FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
+MOUTHS = ("shut", "half", "open")
+ROW_KEYS = ("line", "kind", "place", "crop", "light", "who", "move", "camera", "thing", "words", "sound")      # "word" may be absent: 0
+LONGEST_S, MEAN_S, MEAN_MOST = 4.5, 2.9, 3.4      # no shot over 4.5 s; about 21 a minute (mean 2.9 s), never a mean over 3.4 s
+PARTS = 3
+WANT_WORDS = re.compile(r"\b(?:want|wants|must|needs|hopes|fears|afraid|tries|trying|dreads|longs|desperate|before|unless|so that)\b", re.I)
+WANTS = (3, 14)                 # a row's "wants": so many words, holding one of WANT_WORDS - what somebody in the picture wants or fears right now (Job 72)
+FREE_OF_WANTS = ("count", "map", "word", "sign")      # and a row with nobody in it
+DRAW_MOST = 60                  # words of a picture row's "draw" (the order words for the picture maker) at most (Job 72)
+
+
+def _share01(v): return isinstance(v, (list, tuple)) and len(v) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= 1 for x in v)
+
+
+def _row_faults(r, lines, people):
+    from whatifs import storyshort as SS
+    if not isinstance(r, dict): return ["is no row"]
+    miss = [k for k in ROW_KEYS if k not in r]
+    if miss: return [f"lacks {', '.join(miss)}"]
+    F = [f"{k} '{r[k]}' is not one of the words" for k in ("kind", "crop", "light", "move", "camera") if r[k] not in WORDS[k]]
+    i = r["line"]
+    if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(lines): F.append(f"line {i} is not a line of the words")
+    else:
+        w = r.get("word") or 0
+        if not isinstance(w, int) or not 0 <= w < max(1, len(_say(lines[i]).split())): F.append(f"word {w} is not a word of line {i}")
+    if r["place"] not in {l["place"] for l in lines}: F.append(f"place '{r['place']}' is no place of the words")
+    if not isinstance(r["who"], list): F.append("who is not a list")
+    for p in r["who"] if isinstance(r["who"], list) else []:
+        p = p if isinstance(p, dict) else {}
+        if str(p.get("person") or "").lower() not in people: F.append(f"person '{p.get('person')}' is unknown")
+        if p.get("pose") not in POSES: F.append(f"pose '{p.get('pose')}' is unknown")
+        if p.get("face") not in FACES: F.append(f"face '{p.get('face')}' is unknown")
+        if not _share01(p.get("at")): F.append(f"at {p.get('at')} is not two shares of the frame")
+        if not isinstance(p.get("scale"), (int, float)) or isinstance(p.get("scale"), bool) or p["scale"] <= 0: F.append(f"scale {p.get('scale')} is not a size")
+    t = r["thing"]
+    if t is not None:
+        if not isinstance(t, dict) or not str(t.get("what") or "").strip(): F.append("the thing says nothing")
+        else:
+            if t.get("motion") not in WORDS["motion"]: F.append(f"motion '{t.get('motion')}' is not one of the words")
+            if not _share01(t.get("at")): F.append(f"at {t.get('at')} is not two shares of the frame")
+    if not isinstance(r["words"], str) or not isinstance(r["sound"], str): F.append("words and sound must be text")
+    else:
+        m = SS.UNSAFE_PICTURE.search(SS.HARMLESS.sub("", r["words"]))
+        if m: F.append(f"unsafe: the picture says '{m.group(0)}'")
+    if isinstance(r["who"], list) and r["who"] and r["kind"] not in FREE_OF_WANTS:
+        w = r.get("wants")
+        if not isinstance(w, str) or not WANTS[0] <= len(w.split()) <= WANTS[1] or not WANT_WORDS.search(w):
+            F.append(f"wants {w!r} does not say in {WANTS[0]} to {WANTS[1]} words what somebody wants or fears now (want, must, needs, hopes, fears, tries, dreads, before, unless, so that ...)")
+    from whatifs import comicshots as CS
+    F += CS._new_faults(r, r["who"] if isinstance(r["who"], list) else [])      # Job 80: beats, a person's "to", props, a thing's path: comicshots holds their interface
+    d = r.get("draw", "")
+    if not isinstance(d, str): F.append("draw must be text")
+    elif r["kind"] == "picture":
+        if not d.strip() or len(d.split()) > DRAW_MOST: F.append(f"a picture's draw has {len(d.split())} words, not 1 to {DRAW_MOST}")
+        m = SS.UNSAFE_PICTURE.search(SS.HARMLESS.sub("", d))
+        if m: F.append(f"unsafe: the picture's draw says '{m.group(0)}'")
+    return F
+
+
+def cast(lines, spine=None):
+    """The people a row may show: hero and dog, everybody who speaks a line, and the spine's people."""
+    return {"hero", "dog"} | {l["who"].lower() for l in lines if l.get("who")} | {str(p.get("name") or "").lower() for p in (spine or {}).get("people") or []}
+
+
+def rows_faults(rows, lines, people=None):
+    """Every refused row as "row 3: why" (empty = all fine): a word outside WORDS, a missing field, an unknown person, pose or face, a line or word that does not fit the lines."""
+    people = people or cast(lines)
+    return [f"row {i}: {f}" for i, r in enumerate(rows) for f in _row_faults(r, lines, people)]
+
+
+def stand_in(line, word, lines, like=None):
+    """A plain shot made by code at a line's word: its place, whoever says it (else the hero) standing, nothing moving but a slow drift."""
+    l = lines[line]; who = l.get("who") or "hero"
+    return {"line": line, "word": word, "kind": "pair", "place": l["place"], "crop": "whole", "light": (like or {}).get("light") if (like or {}).get("light") in WORDS["light"] else "day",
+            "who": [{"person": who, "pose": "stand", "face": l.get("face") if l.get("face") in FACES else "calm", "at": [0.5, 0.9], "scale": 1.0}],
+            "move": "freeze", "camera": "drift", "thing": None, "words": "", "sound": "", "wants": f"{' '.join(str(who).split()[:4])} wants to see what comes next", "draw": ""}
+
+
+def _start(r, clock):
+    c = clock["lines"][r["line"]]; k = min(c["first"] + (r.get("word") or 0), max(c["first"], c["last"]))
+    return clock["words"][k]["t0"] if 0 <= k < len(clock["words"]) else 0.0
+
+
+def lengths(rows, lines):
+    clock = estimate(lines); s = [_start(r, clock) for r in rows]; end = clock["words"][-1]["t1"] if clock["words"] else 0.0
+    return [b - a for a, b in zip(s, s[1:] + [end])]
+
+
+def fill(rows, lines):
+    """The table in time order, one row a moment (the last one written stays), opening at the first word, and split by code where a shot runs over LONGEST_S or the mean over MEAN_MOST."""
+    clock = estimate(lines); by = {}
+    for r in rows: by[(r["line"], r.get("word") or 0)] = dict(r, word=r.get("word") or 0)
+    rows = sorted(by.values(), key=lambda r: (_start(r, clock), r["line"], r["word"]))
+    if not rows or (rows[0]["line"], rows[0]["word"]) != (0, 0): rows.insert(0, stand_in(0, 0, lines))
+    flat = [(i, k) for i, c in enumerate(clock["lines"]) for k in range(c["last"] - c["first"] + 1)]
+    for _ in range(4 * len(flat)):
+        d = lengths(rows, lines); j = max(range(len(d)), key=lambda x: d[x])
+        if d[j] <= LONGEST_S and sum(d) / len(d) <= MEAN_MOST: break
+        t = _start(rows[j], clock) + d[j] / 2
+        cut = min((p for p in flat if _start({"line": p[0], "word": p[1]}, clock) > _start(rows[j], clock)), key=lambda p: abs(_start({"line": p[0], "word": p[1]}, clock) - t), default=None)
+        if cut is None or (cut[0], cut[1]) in {(r["line"], r["word"]) for r in rows}: break
+        crop = WORDS["crop"][(WORDS["crop"].index(rows[j]["crop"]) + 1) % len(WORDS["crop"])]
+        if rows[j]["kind"] == "picture": rows.insert(j + 1, dict(stand_in(cut[0], cut[1], lines, rows[j]), crop=crop))      # a picture is never split into two pictures
+        else: rows.insert(j + 1, dict(rows[j], line=cut[0], word=cut[1], crop=crop, camera="snap", words="", sound="", place=lines[cut[0]]["place"]))
+    return rows
+
+
+SHOTS = """STEP: THE SHOT TABLE. The film looks like a quick drawn comic: a library of figures drawn once, moved by code. Write the rows of the lines below, about 21 a minute,
+a shot of 2.9 seconds on average and never over 4.5 seconds. A row starts on a word of a line. Answer ONLY with this JSON:
+{"rows": [{"line": line number, "word": index of the word inside the line on which the shot starts, "kind": "%(kind)s", "place": "the line's place",
+  "crop": "%(crop)s", "light": "%(light)s", "who": [{"person": "%(people)s", "pose": "%(poses)s", "face": "%(faces)s", "at": [x, y shares of the frame where the feet stand], "scale": 1.0}],
+  "move": "%(move)s", "camera": "%(camera)s", "thing": {"what": "a file or one plain word", "at": [x, y], "motion": "%(motion)s"} or null, "words": "text on the picture or empty", "sound": "a recording's name or empty",
+  "draw": "kind picture only: the order words for the picture maker, what the whole drawn picture shows, at most 60 words; else empty",
+  "wants": "3 to 14 words: what somebody in the picture wants or fears RIGHT NOW (want, must, needs, hopes, fears, afraid, tries, dreads, longs, desperate, before, unless, so that); empty only for count, map, word, sign or a row with nobody in it",
+  "beats": [{"at": 0.0 to 1.0 of the shot, "who": 0 or 1, "pose": "a pose or null", "face": "a face or null", "look": "left|right|you|null"}],
+  "props": [{"what": "one plain word", "at": [x, y], "scale": 0.4, "keep": true for the object that carries the idea}],
+  and in "thing" a "path" when it has a life of its own: [{"at": 0.0 to 1.0, "xy": [x, y], "state": "its drawing", "motion": "hop|leap|run|hang|stop", "flip": true to face left}], 2 to 10 keys}]}
+OPTIONAL, each where it helps:
+"holds" in a person: {"what": "one plain word", "text": "up to 3 short lines or empty", "scale": 1.0, "until": 0.0 to 1.0 or null}, with a pose that has hands (hold, grab, throw, point, hit): the object that carries the idea held, stuck on, eaten, broken, not only spoken of.
+"by": "leap" in a person beside its "to": he jumps or dives across, a freeze on a beat stops him in the air.
+"states" in a prop: up to 3 [{"at": 0.0 to 1.0, "state": "its next drawing"}]: the thing changes (whole, bitten, broken).
+"loop" in "thing": {"states": ["drawing", "drawing"], "every": 0.2, "from": 0.0, "to": 1.0}: chewing, breathing, a tail.
+"focus": [x, y] of the place in a face shot: what he looks at stays in view beside his head.
+"place_state": "a state of the place" (a door shut, open): it changes only from one shot to the next.
+MOTION: every shot with a person that lasts over 2 seconds has 1 to 4 "beats" (from that moment the person holds that pose and face); every walk, run and sneak gives the person a "to": [x, y] where the feet arrive.
+Never two shots beside each other with the same place, crop and pose. At most 3 freezes a film, each standing still at most 1.5 seconds (its beat late in the shot).
+The object that carries the idea (a note with the rule on it, a number, a list, the thing wished for) is a prop with "keep": true where it is first seen and in every shot where the idea strikes.
+A picture shows an intention, not a situation: not "he walks to the fridge" but "he must reach the fridge before his sister wakes".
+The mix: about half of the shots plain telling; a quarter large faces and reactions (face, hand, thought); about 15 per cent rich moments; and 3 to 6 whole pictures in a long film.
+A "picture" row is one whole drawn picture shown large, no figure laid on it: a rich moment that deserves its own drawing. Never two picture rows side by side.
+Use ONLY these words; any other word refuses the row."""
+SEEN_NOTE = """A line may bring "seen" (what the picture shows while it is said): draw that, it is often the joke; and "shown" (the words on the carrier or a sign then): put them in "words" or a held text."""      # Job 82: beside the lines, not in SHOTS (its length is held)
+RESHOOT = """STEP: THE REFUSED ROWS. The rows below were refused, each with why. Write each again, in the same form, keeping its i. Answer ONLY with this JSON: {"rows": [{"i": row number, ...the row}]}"""
+
+
+def _shots_system(people):
+    w = {k: "|".join(v) for k, v in WORDS.items()}; w.update(people="|".join(sorted(people)), poses="|".join(POSES), faces="|".join(FACES))
+    return _prompt(SHOTS % w, ONLY_JSON)
+
+
+def _read_rows(d):
+    rows = d["rows"]
+    if not isinstance(rows, list) or not rows: raise ValueError("no rows")
+    return rows
+
+
+def shots_step(lines, spine, purse, ask, book):
+    """Steps 9 and 10: the rows in PARTS parts, the refused rows mended once, a row still refused stood in for by code; then the table is filled so that no shot is too long."""
+    people = cast(lines, spine); n = len(lines); cut = [round(k * n / PARTS) for k in range(PARTS + 1)]; rows = []
+    for p in range(PARTS):
+        shown = json.dumps([{"i": i, "say": lines[i]["say"], "who": lines[i]["who"], "place": lines[i]["place"], "words": len(lines[i]["say"].split()),
+                             **{k: lines[i][k] for k in ("seen", "shown") if lines[i].get(k)}} for i in range(cut[p], cut[p + 1])])
+        rows += book.get(f"shots{p + 1}", purse, lambda: ask_read(purse, ask, "shots", _shots_system(people), _prompt(SEEN_NOTE, "THE LINES\n" + shown), _read_rows))
+    bad = {i: _row_faults(r, lines, people) for i, r in enumerate(rows)}; bad = {i: f for i, f in bad.items() if f}
+    if bad:
+        shown = json.dumps([{"i": i, "row": rows[i], "faults": f} for i, f in bad.items()])
+        got = book.get("reshoot", purse, lambda: ask_read(purse, ask, "reshoot", _shots_system(people), _prompt(RESHOOT, "REFUSED ROWS\n" + shown), _read_rows))
+        for r in got:
+            i = _int(r.get("i")) if isinstance(r, dict) else -1
+            if i in bad: rows[i] = {k: v for k, v in r.items() if k != "i"}
+    out = []
+    for r in rows:
+        if _row_faults(r, lines, people):
+            i = r.get("line") if isinstance(r, dict) and isinstance(r.get("line"), int) and 0 <= r["line"] < n else 0; w = r.get("word") if isinstance(r.get("word"), int) else 0
+            r = stand_in(i, w if 0 <= w < len(lines[i]["say"].split()) else 0, lines, r)
+        out.append(r)
+    return liven(keep_idea(put_shown(fill(out, lines), lines), lines, spine), lines)
+
+
+def put_shown(rows, lines):
+    """Job 82: a line's "shown" (the words on the carrier or a sign) stands on the picture: where no row of that line shows them, in its words or a held text, its first row with empty words takes them."""
+    out = [dict(r) for r in rows]; first = {}
+    for k, r in enumerate(out): first.setdefault(r.get("line"), []).append(k)
+    for i, ks in first.items():
+        t = (lines[i].get("shown") or "") if isinstance(i, int) and 0 <= i < len(lines) else ""
+        has = lambda r: t.lower() in (str(r.get("words") or "") + " " + " ".join(str((p.get("holds") or {}).get("text") or "") for p in r.get("who") or [] if isinstance(p, dict) and isinstance(p.get("holds"), dict))).lower()
+        if not t or any(has(out[k]) for k in ks): continue
+        k = next((k for k in ks if not str(out[k].get("words") or "").strip()), None)
+        if k is not None: out[k]["words"] = t
+    return out
+
+
+GOES = ("walk", "run", "sneak")
+LIVEN_FACES = ("surprised", "happy", "sly", "angry", "scared", "sad")
+
+
+def liven(rows, lines):
+    """Job 80, more motion: code makes sure of what the order asks. Every shot with a person over 2.0 s that the writer gave no beat, path or "to" gets a beat (its face turns);
+    every walk, run and sneak gets a "to" (across a third of the frame, the way it faces, inside the frame; not in a walk kind, whose place goes by); a freeze stands still at most comicshots.FREEZE_MOST_S, from a beat near its end,
+    and a film keeps comicshots.FREEZES_MOST of them (the later ones turn); two shots beside each other with the same place, crop and pose: the second takes the next crop."""
+    from whatifs import comicshots as CS
+    d = lengths(rows, lines); out = []; fz = 0
+    for i, r in enumerate(rows):
+        r = dict(r); who = [dict(p) for p in r.get("who") or [] if isinstance(p, dict)]; r["who"] = who if isinstance(r.get("who"), list) else r.get("who")
+        if r.get("move") == "freeze":
+            fz += 1
+            if fz > CS.FREEZES_MOST: r["move"] = "turn"
+        if who and r.get("move") in GOES and who[0].get("to") is None and r.get("kind") != "walk":      # a walk kind walks on the spot while its place goes by
+            x, y = (who[0].get("at") or [0.4, 0.9])[:2]; dx = -0.33 if who[0].get("flip") or x > 0.62 else 0.33; who[0]["to"] = [round(min(0.92, max(0.08, x + dx)), 3), y]
+        if r.get("move") == "freeze" and who:
+            at = round(max(0.0, 1 - (CS.FREEZE_MOST_S - 0.2) / max(1e-6, d[i])), 3); bs = [b for b in r.get("beats") or [] if isinstance(b, dict)]
+            if not bs or float(bs[0].get("at") or 0) < at: r["beats"] = [{"at": at, "who": 0, "face": (bs[0].get("face") if bs else None) or "surprised"}] + [b for b in bs if float(b.get("at") or 0) > at][:CS.BEATS_MOST - 1]
+        if who and d[i] > CS.LONG_SHOT_S and not CS._moving(r):
+            l = lines[r["line"]] if 0 <= _int(r.get("line")) < len(lines) else {}; f = next((x for x in LIVEN_FACES if x != who[0].get("face") and x != l.get("face")), "surprised")
+            r["beats"] = [{"at": 0.5, "who": 0, "face": f}]
+        if out and CS._pose0(r) and (out[-1].get("place"), out[-1].get("crop"), CS._pose0(out[-1])) == (r.get("place"), r.get("crop"), CS._pose0(r)):
+            r["crop"] = WORDS["crop"][(WORDS["crop"].index(r["crop"]) + 1) % len(WORDS["crop"])] if r.get("crop") in WORDS["crop"] else "whole"
+        out.append(r)
+    return out
+
+
+def _names(text, name): return bool(name) and re.search(rf"\b{re.escape(name)}s?\b", str(text or "").lower()) is not None
+
+
+def keep_idea(rows, lines, spine):
+    """Job 80: the object that carries the idea (the spine's carrier) stays in view. It is a prop with "keep": true in the row that shows it first and again in every row of a line
+    where the idea strikes; every other row whose line or "wants" names it shows it too (a prop, "keep" false). A picture row says it in its draw. Code, not the writer, puts it there."""
+    name = carrier_of((spine or {}).get("carrier")) if (spine or {}).get("carrier") else ""
+    if not name: return rows
+    from whatifs import comicshots as CS
+    shows = lambda r: name in {CS._name(q.get("what")) for q in r.get("props") or [] if isinstance(q, dict)} | ({CS._name((r.get("thing") or {}).get("what"))} if isinstance(r.get("thing"), dict) else set())
+    said = lambda r: _names(lines[r["line"]]["say"] if 0 <= _int(r.get("line")) < len(lines) else "", name) or _names(r.get("wants"), name)
+    first = next((i for i, r in enumerate(rows) if shows(r)), None)
+    if first is None: first = next((i for i, r in enumerate(rows) if said(r) and r.get("kind") != "picture"), next((i for i, r in enumerate(rows) if r.get("kind") != "picture"), None))
+    strikes = {i for i, r in enumerate(rows) if 0 <= _int(r.get("line")) < len(lines) and lines[r["line"]].get("strike")}
+    out = []
+    for i, r in enumerate(rows):
+        r = dict(r); keep = i == first or i in strikes
+        if not (keep or said(r)): out.append(r); continue
+        if r.get("kind") == "picture":
+            if not _names(r.get("draw"), name): r["draw"] = f"{str(r.get('draw') or '').rstrip('. ')}, the {name} in plain view".strip(", ")
+            out.append(r); continue
+        props = [dict(q) for q in r.get("props") or [] if isinstance(q, dict)]; mine = next((q for q in props if CS._name(q.get("what")) == name), None)
+        if mine: mine["keep"] = bool(mine.get("keep")) or keep
+        else:
+            th = r.get("thing") if isinstance(r.get("thing"), dict) else {}; at = [0.82, 0.62] if not th or abs(float((th.get("at") or [0, 0])[0]) - 0.82) > 0.15 else [0.18, 0.62]
+            props = props[:1] + [{"what": name, "at": at, "scale": 0.45, "keep": keep}]
+        r["props"] = props; out.append(r)
+    return out
+
+
+def run(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None, next_title=""):
+    """The comic film's writing: {"paper", "lines", "chapters", "rows", "rupees": {"usual", "most"}, "left"}. next_title (else idea["next"]) is the next film's name, put in by code."""
+    spine, lines, chapters, book, purse = write(idea, ep, ask, spent, keep, stop, work, next_title or idea.get("next") or "")
+    from whatifs import stagewrite as ST
+    if ST.wanted(book): return ST.run(spine, lines, chapters, book, purse, ask or _door)      # a film of our own stage: its rooms and its own rows
+    rows = shots_step(lines, spine, purse, ask or _door, book)
+    left = rows_faults(rows, lines, cast(lines, spine)) + counts(lines, estimate(lines), rows=rows)
+    if left: raise Held("the shot table still breaks: " + "; ".join(left[:6]))
+    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": soft_faults(spine)}
+
+
+# ------------------------------------------------------------------ part 5: the ends (the law's section THE ARC AND THE ENDS)
+CHAPTERS = (8, 12)
+NEXT = "NEXT_FILM"              # the writer writes this where the next film's name goes; code puts the name in
+NEXT_LAST_S, FIRST_S = 12.0, 30.0
+GREETING = re.compile(r"\b(?:hello|hi|hey|welcome|greetings|good (?:morning|evening|afternoon))\b", re.I)
+
+
+def ends(lines, chapters, title=""):
+    """What the ends of the law break, as "at 83 s: ...": 8 to 12 chapters, none telling the end (a telling word of the title's answer that the title and the names do not
+    already say), the last 12 s speaking into the next film (NEXT), no greeting in the first 30 s."""
+    from whatifs import storyshort as SS
+    T, end = times(estimate(lines)); F = []
+    if not CHAPTERS[0] <= len(chapters) <= CHAPTERS[1]: F.append(f"at 0 s: {len(chapters)} chapters, not {CHAPTERS[0]} to {CHAPTERS[1]}")
+    known = SS.own(title) | SS.own(" ".join(l.get("who") or "" for l in lines)) | SS.own(" ".join(n for l in lines for n in l.get("name") or []))
+    spoil = SS.own(" ".join(l["say"] for l in lines if l.get("answer"))) - known
+    for c in chapters:
+        hit = SS.own(c["name"]) & spoil; i = c.get("line") or 0
+        if hit: F.append(f"at {T[i][0] if 0 <= i < len(T) else 0:.0f} s: the chapter '{c['name']}' tells the end ({', '.join(sorted(hit))})")
+    if not any(NEXT in l["say"] for i, l in enumerate(lines) if T[i][1] > end - NEXT_LAST_S): F.append(f"at {max(0.0, end - NEXT_LAST_S):.0f} s: the last {NEXT_LAST_S:.0f} s do not speak into the next film ({NEXT})")
+    F += [f"at {T[i][0]:.0f} s: a greeting" for i, l in enumerate(lines) if T[i][0] < FIRST_S and GREETING.search(l["say"])]
+    return F

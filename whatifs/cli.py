@@ -422,6 +422,9 @@ def main():
             what, _, story = (sys.argv[2] if len(sys.argv) > 2 else "").partition(" ")
             if what not in ("place", "take") or not story.replace("-", "").isalnum() or len(story) > 60: print("refused: freepics needs place or take and one story id"); return
             from whatifs import freepics as FP; r_ = (FP.place if what == "place" else FP.take)(story); flush_log(); print(json.dumps(r_, default=str))
+        elif cmd == "stage":                                             # 26 Dec 2026: one machine's scenes of the film in the making, or "done" after the last (stage.yml)
+            from whatifs import stagejob as SJ; what = sys.argv[3] if len(sys.argv) > 3 else ""
+            r_ = SJ.done(sys.argv[2]) if what == "done" else SJ.cloud(sys.argv[2]) if what == "cloud" else SJ.part(sys.argv[2], int(what)); flush_log(); print(json.dumps(r_, default=str))
         elif cmd == "nativetest":                                        # v9.3.1 (L5): the owner runs YouTube's own Test & Compare; the rescue stands aside
             from whatifs.packaging import native_test; print(native_test(sys.argv[2]))
         elif cmd == "upload_check":                                      # v9.3.1 (L1): the ₹0 upload check (replaces the API audit)

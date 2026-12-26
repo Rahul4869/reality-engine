@@ -1699,6 +1699,10 @@ DEFAULTS = {
  "SHORTS_BESIDE_LONG": ("10", "Long films first: the most Shorts of a month while long films are made; 0 = none. A follow-up of a hit stays outside this count; a lower entry of the month in PUSH_MONTH_SHORTS wins (the desk's figure)"),
  "LONG_SHORT_GAP_H": ("6", "How many hours lie between a long film and a Short going public; two Shorts keep PUBLIC_GAP_H between them (the desk's figure)"),
  "SET_LAST_DISPATCH": ("", "The sets: when the tick last started a job for them (written by the code)"),
+ "COMIC_ON": ("FALSE", "The comic films (Job 74, 25 Dec 2026): TRUE = an idea on tab Stories (kind comicidea, state waiting) becomes a drawn comic story film of 8 to 11 minutes over several jobs (whatifs/comicfilm.py), and a passed one goes public. FALSE = nothing of it starts by itself and nothing goes public; by hand (LONG_ALONE beginning comic, his start by hand) one film is made and put up private"),
+ "COMIC_FILM_MAX_INR": ("450", "The comic films: the most rupees one film may cost, everything in it; before every paid call what is spent, what is out and all still to come must fit under it (and under the film's own price of today)"),
+ "COMIC_PICTURES_MOST": ("14", "The comic films: the most pictures that are bought for one film (its places, its drawn pictures and its cover), the most used first"),
+ "COMIC_FILMS_MONTH": ("12", "The comic films: at most so many comic films are begun in one calendar month (UTC); the month's own doors are asked as well"),
  "FREE_MOTION_WAIT_MIN": ("", "The free machines: how many minutes a rented machine waits for the film's next order before it leaves; empty = each as long as its own loading takes (50 s for pictures, 100 s for clips), because waiting costs what loading costs"),
  "FREE_MOTION_USD_MONTH": ("28", "The free machines: the month's own stop in US dollars (calendar month, UTC), counted high on tab Free_Motion; the free credit is 30 a month and no value here lifts the stop above that; what does not fit is bought from the stand-in makers"),
  "FREE_MOTION_SHARP_S": ("0", "The free machines: read by the older one-start order of clips only (freemotion.clips with a folder), which no Short uses now; a story's clips are always 720 x 1280"),
@@ -2210,6 +2214,13 @@ DEFAULTS = {
  "SILENCE_STOP": ("", "auto - FOREVER 1: time|code|why - what last stopped the job that makes the Shorts before it began; empty after a Short was made"),
  "MAIL_KEY_KEPT": ("", "auto - JOB 77 part 2: <ok|refused|failed> <day> - the last weekly refresh of the mail-only key G_REFRESH_MAIL (caretaker.mail_key_alive); the day only, never the key"),
  "EFFORT_CUT": ("", "auto - 26 Dec 2026: per room role, at which effort its answers were cut at their limit, and how often in a row: twice = it starts one effort lower from then on (models._cut). Empty it to try the old effort again"),
+"COMIC_DRAWER": ("stage", "JOB 84: who draws a long film: \"cutout\" (the library of flat drawings) or \"stage\" (our own stage, jointed figures in real rooms); a film is written for the drawer it will have and keeps it"),
+ "STAGE_ROAD": ("auto", "Where the scenes of a film of the stage are drawn: auto = GitHub's machines while the code is public, Modal's ordinary processors (inside FREE_MOTION_USD_MONTH) once it is private; machines or modal = always there. What Modal does not bring home GitHub draws"),
+ "COMIC_WEEK_FIRST": ("3", "The comic films: at most so many films are begun in 7 days (a film given up does not count)"),
+ "COMIC_WEEK_THEN": ("5", "The comic films: so many in 7 days instead, while the last three finished films passed every look at once; one that did not holds the first number for a week"),
+ "COMIC_PAPERS_ON": ("TRUE", "The comic films: TRUE = papers (scripts) are written ahead on the free Claude credit, also while COMIC_ON is FALSE; no picture, voice or upload comes of it"),
+ "COMIC_STOCK": ("6", "The comic films: so many finished papers wait ahead at most"),
+ "COMIC_STOCK_CREDIT": ("16", "The comic films: so many instead while a free Claude credit is open: it lapses on its last day, and a paper written on it costs nothing"),
 }
 _settings_cache = None
 def settings(refresh=False) -> dict:

@@ -1,0 +1,45 @@
+# REPORT JOB 82 (26 Dec 2026): the comic writer's orders and counts, on duet/job81-comichands. No PR (job text). Tests WI_FAKE=1; each point RED on the commit before (git archive copy + new tests), GREEN after.
+A 70594f1c: 1 seen (<=30 words, asked on every line) and shown go to readers' text, weak/bored windows, shot step (SEEN_NOTE beside the lines; code puts shown into a row's words: put_shown), strangers (a scene's seen in tell); comicfilm hands seen/shown over in comic.json. 2 hold 0..1.5 s (clamped) in estimate/times/windows/counts, over 45 s a fault; comicfilm.hold_in puts the silence in the voice and clock (next line later by the hold within 0.03 s, no voice bought twice). 3 who "hero"/""/name; the hero speaks with the first person's voice, never the narrator's. 4 felt counts as a beat. 5 joke kinds 5, 6; at least 4 kinds, none over 40%; kind 6 must be seen. 6 tone "sings": storyvoice gives an unknown tone no mark (first line of a speaker) or [calmly] (later ones), never the word: a sung line sends only its words; storysound/storyvoice untouched.
+B 8124ce07: 7 9 to 20 scenes, "s" 15..50, "clash" from the 3rd on. 8 first_again, choice{could,instead,own}, ways_out 2..3 each shut by 50 s. 9 people name, want, habit, voice (storysound.CAST keys read in code), moves (a scene); thing/lack gone; comicfilm.cast_voices: the paper's order, same-kind free voice before a share. 10 carries >=3, bitten in the first half, carried in the last quarter. Old form: read with a named soft fault each (soft_faults, run()["soft"]); a fresh spine or mend is read strict (asked again).
+C 8446e6f5: 11 each act gets the whole act before (say, who, seen) and PLANTED, NOT YET PAID; sized before the call as before. 12 strike ways never the same twice running (way = hero says / somebody else / narrator = seen). 13 hero by 10 s, second voice by 35 s, never 40 s narrator alone (counts).
+D 5891230d: 14 still lines: runs <=2 (60 s, 40 s), beats, 15 s new gap, place time minus still; worst(): 2 hurt/felt or a still line = no joke asked. 15 <=12 places, one name each (case, "the"). 16 facts 0..2. 17 weak/bored: first ask which running thing could get in the way. 18 READER wants/lost/why/rule/breaks; wants alone good, lost = bored; lost reasons and breaks named by both readers go to the bored step (their windows too).
+E 38098b8e: 19 LONG_LAW points 2 (agrees with 17: first laugh by 25 s), 3, 5, 7, 10, 12, 14, 19 rewritten; new 20-24. 20 letters more per call: SPINE 1500, WORDS_ASK 1486, BORED 647, WEAK 613, MEND 506, READER 334, SHOTS 190 (test prints them; <=1500).
+Red/green: A 8 red/8 green, B 13/13, C 5/5, D 6/6 (+2 changed CASES), E law 2/2; E20, the 12-scene paper and the price test red on c7975507 (E20 green on 5891230d: a guard, a law grown by 1,000 letters fails it).
+Suites at 38098b8e: test_comicwrite 142 passed; test_comicfilm (alone) 46 passed; test_comiccheck + test_comicidea + test_sign_returns_25dec 86 passed. test_comicshots not run (imports neither file).
+Tests changed that pinned old text: CASES "places last" -> "places in the film, over 12"; "no fact in the first/second half" -> one case "facts in the film, over 2"; the law test's numbers 1..19 -> 1..24, "At 40 per cent" -> "At 40 to 55 per cent", "each half" -> "None to two true facts"; fixtures: good() has who hero/Tom and 11 places (mod 11), a_row likewise, spine() is the new form of 12 scenes (old_spine() keeps the old one).
+RUPEES, a 600 s film at today's usual prices (test prints it): writing spine 28 + strangers 7 + mend 18 + words 60 + weak 14 + readers 10 + bored 14 + shots 31 + reshoot 7 = 189 (each call sized to its step's rupees, the longer orders take from the answer's room: words still >4000 tokens); voices (v4, the good voice) 84.24; 14 pictures 98.28; second look 26.77; door's look 26.77; TOTAL Rs 425.06 < 450. To keep the answers in that room the words order says: leave out every field that is empty, false or 0 (seen always).
+SPINE (whole):
+STEP: THE SPINE. Out of the idea below, build the story's spine. Answer ONLY with this JSON:
+{"want": "what the hero wants", "secret": "what the hero hides, and from whom", "rule": "the ONE rule of the power, one sentence",
+ "bill": "the bill that comes out of the power's own logic: what it takes from the hero", "reasons": {"funny": "the first reason, the funny one", "true": "the later, deeper, true one"},
+ "scenes": [{"what": "one or two sentences", "join": "BUT or SO (the first scene: empty)", "has": {"name": "what this person has after the scene"}, "s": its seconds, 15 to 50,
+   "seen": "what its picture shows", "clash": "from the third scene on: two things the hero started that run at once and get in each other's way"}],
+ "planted": [{"id": "one word", "plant": scene number where it is planted, "pay": later scene number where it pays}],
+ "first": "the first picture", "last": "the last picture (the first one returns, one thing changed)",
+ "first_again": "what the viewer sees in the first picture when it returns in the middle that he could not know before",
+ "choice": {"could": "what the hero could do that gives him everything", "instead": "what he does instead", "own": "why what he gives up is his own"},
+ "ways_out": [{"way": "a way a clever viewer would think of to get round the rule", "shut": "the picture in which it is shut", "at": its second, at most 50}],
+ "people": [{"name": "the hero first", "want": "what he wants", "habit": "one funny habit", "voice": "HE|SHE|MAN|WOMAN", "moves": scene number where the habit comes back and moves us}],
+ "carries": [{"bit": "a step that bit the hero in the first half", "bit_scene": its scene, "scene": the scene in the last quarter where the same thing carries him}],
+ "carrier": "ONE plain word: the object that carries the idea and that a picture can show (a note with the rule on it, a number, a list, the thing wished for)"}
+9 to 20 scenes; every scene changes who has what; 3 to 4 people; everything planted is paid; 2 or 3 ways out; at least 3 carries.
+A way out, made up: the kettle sings at every lie; "then lie in writing"; at 40 s it sings at a written note.
+WORDS_ASK (whole, a template):
+STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). About {n} words: the whole voice runs {s0} to {s1} seconds. Write the lines, each marked. Answer ONLY with this JSON:
+{{"lines": [{{"say": "at most 14 words", "who": "hero for the hero's own spoken lines, empty for the narrator, else the person's name", "place": "one word", "new": true if something new happens,
+  "seen": "what the picture shows while it is said, one sentence, at most 30 words (half the jokes are only seen)", "shown": "words on the carrier or a sign then, else empty",
+  "hold": seconds of silence after the line, 0 to 1.5 (a joke wants 0.5, a hurt 1), "felt": "wonder|warm|suspense or empty", "joke": 0 or the joke kind 1-6,
+  "hurt": true if somebody is hurt or loses something, "fact": true if it says a true fact of the real world, "source": "where that fact is written", "danger": true if somebody can be lost,
+  "plant": "an id planted here or empty", "pay": "an id paid here or empty", "ask": true for the ONE question inside the story, "answer": true where the title's answer is given,
+  "face": "calm|happy|laugh|surprised|sad|angry|scared|sly", "tone": "one word for the voice, or sings", "name": ["names said in the line"],
+  "strike": true where the idea STRIKES (the rule hits its maker, the count changes, the wish turns)}}],
+ "chapters": [{{"name": "a chapter name that is a joke and never tells the end", "line": index of its first line in THIS act}}]}}
+Give "seen" on every line; leave out any other field that is empty, false or 0.
+When the idea strikes, never the same way twice running: the hero says it, somebody else does it, or we only see it; its result comes within one line.
+The hero speaks aloud by 10 s, a second voice by 35 s; never 40 s with the narrator alone.
+Mark "still": true on the lines of the great choice and of one still scene (two runs at most, up to 60 s and 40 s): no joke is asked there.
+Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up; 3 people praise or curse the hero to the face without knowing it was the hero; 4 an earlier joke returns, changed;
+5 two things the hero started run into each other; 6 somebody who never speaks does it alone, only seen. Use at least four kinds, none over 40 per cent of the jokes.
+8 to 12 chapters in the whole film. In act 3, the last 12 seconds speak into the next film: write NEXT_FILM where its name goes.
+NOT CHECKED: whether a model writes these fields well; the result within one line after a strike (order only); whether scenes really last their "s" (lines carry no scene number); whether ways_out/carries pictures are drawn; a sung line is not sung by the voice (no tag for it).
+NOT DONE: law point 9 still names joke/hurt/fact only (the still and felt easing is in code; SPINE has no letters left of the 1,500); nothing else left. Where the job was silent: missing new fields are soft for an old paper, hard for a fresh one; felt/hold outside their range are mended (""/clamped), not refused.
