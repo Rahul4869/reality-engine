@@ -364,7 +364,7 @@ def _waiting(k, days, status="UPLOAD_WAITING (one film a day: it goes out on the
 
 @pytest.fixture
 def ahead(setting):
-    for k, v in (("STORY_ON", "TRUE"), ("PAUSED", "FALSE"), ("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_PER_MONTH", "12"), ("SPLIT_ON", "FALSE"), ("PUSH_ON", "FALSE"), ("LAST_MONTH_CAP", "13250"), ("STORY_FILMS_AHEAD", "4")): setting(k, v)
+    for k, v in (("STORY_ON", "TRUE"), ("PAUSED", "FALSE"), ("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_PER_MONTH", "12"), ("SHORTS_BESIDE_LONG", "12"), ("SPLIT_ON", "FALSE"), ("PUSH_ON", "FALSE"), ("LAST_MONTH_CAP", "13250"), ("STORY_FILMS_AHEAD", "4")): setting(k, v)
 
 def test_66_5_four_dead_films_are_no_stock(ahead):
     from whatifs import release as REL
