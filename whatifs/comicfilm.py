@@ -773,7 +773,14 @@ def _no_paper(now):
     """"" = a paper may be written ahead now, as far as the cell, our channel, the stock and the ideas go; else why not."""
     if not S("COMIC_PAPERS_ON", bool) or S("CHANNEL_SHUT_AT"): return "off, or our channel is shut"
     if len(_ready()) + len(_ordered()) >= stock_most(now): return "the stock is full"
+    if _refused_row(now): return "the last three papers were refused at the same step: one try a day until one holds"
     return "" if ideas() else "no idea waits"
+
+def _refused_row(now):
+    """Were the last three papers refused at one and the same step of the writing, the newest less than a day ago? Then the fault is not the idea's, and the next paper would be paid for nothing."""
+    last = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")) or now, str(r.get("short_id"))) for r, d in papers() if str(r.get("short_id") or "").strip()), key=lambda x: x[0])[-3:]
+    step = {tuple(how.split(":")[:3]) for _t, how in last}
+    return len(last) == 3 and len(step) == 1 and last[0][1].startswith("refused") and now - last[-1][0] < dt.timedelta(hours=24)
 
 def _due_soon(now):
     """May a film be begun within 24 hours? Then nobody waits for an order: with no finished paper, the full price."""

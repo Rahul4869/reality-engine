@@ -424,7 +424,7 @@ class Purse:
 
         try:
             out = M.ask_batch(role, system, prompt, want_json=True, max_tokens=mt, episode=L["paper"] if self._credit() else self.ep, temperature=1.0 if role == "story_writer" else 0.2, later=True, may_order=not self._credit(),      # an order is the month's, also when the credit reads it
-                              slot=self._slot(role), bid=(kept or {}).get("batch_id", ""), gate=gate, full=full, urgent=L["urgent"] or not half_on(),
+                              fake_key=f"comic_{step}", slot=self._slot(role), bid=(kept or {}).get("batch_id", ""), gate=gate, full=full, urgent=L["urgent"] or not half_on(),
                               max_wait_min=L["wait"], group=L["group"], may_cancel=L["may"])
         except M.BatchLater as x:
             if x.gone: raise Held(f"{step}: its order's answer is not kept by the seller any more; it is not bought again") from None
