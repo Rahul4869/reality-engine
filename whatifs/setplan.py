@@ -285,7 +285,8 @@ def alone():
             if raw is None:
                 with open(os.path.join(ALONE, m[1] + ".json"), encoding="utf-8") as f: raw = json.load(f)
             quiet(raw); had, p = p, read(raw); bare = lambda q: [[(l["who"], l["say"]) for l in b["lines"]] + [len(b["shots"])] for b in q["film"]["script"]["beats"]]
-            if had: log("the long film's script was changed in its spoken words or its number of shots after it was begun, or has a fault now: the first one stays", "WARN") if bare(had) != bare(p) or broken(faults(p, [q for q in sets() if q["id"] != p["id"]])) else had["film"].update(script=p["film"]["script"]); p = had
+            if had and (bare(had) != bare(p) or broken(faults(p, [q for q in sets() if q["id"] != p["id"]]))): log("the long film's script was changed in its spoken words or its number of shots after it was begun, or has a fault now: the first one stays", "WARN"); p = had
+            elif had: p = dict(p, over=had["over"], film=dict(p["film"], **{k: had["film"][k] for k in ("ep", "jobs", "after") if k in had["film"]}))      # the new paper as a whole, with how far the film is: its people and places lie outside the beats, and the last start reads only what is kept
         if not row:
             bad = broken(faults(p, sets()))
             if bad or not p.get("alone") or not p["film"]["script"] or p["id"] != MARK + m[1]: log(f"the long film {m[1]} is not made: {'; '.join(bad)[:400] or 'its file is no finished long film without Shorts'}", "WARN"); return None

@@ -40,7 +40,7 @@ def price(pics, clips, sec, shown, writing=True, spoken=False, ep="", sheets=0, 
         try: had = sum(FM._n(r.get("usd"), 1.0) for r in FM._rows() if ep and str(r.get("ep")) == ep); free = max(0.0, min(1.0, (S("SET_FILM_USD", float) - had) / usd, (FM.free_usd() - FM.used_usd()) / usd))
         except Exception as x: log(f"set film: the free machines' month was not read ({scrub(x)[:100]}): every picture and clip is counted as bought", "WARN")
     m = MDL.prices("sonnet"); words = 2 * math.ceil(sec / SPL.SCRIPT_S)
-    L = {"pictures": ((1 - free) * p + sheets) * LK.plan_usd() * u, "clips": (1 - free) * c * SK.KINDS["clip_heygen_768_5s"]["bound"] * u, "looks at them": (p + c + sheets + asks) * STR.look_inr(), "voices": 0.0 if spoken else _voices_inr(sec, letters), "judge": SJ.looks_inr(shown),
+    L = {"pictures": ((1 - free) * p + sheets) * LK.plan_usd() * u, "clips": (1 - free) * c * SK.KINDS["clip_heygen_768_5s"]["bound"] * u, "looks at them": (p + c + sheets + asks) * STR.look_inr(), "voices": 0.0 if spoken else _voices_inr(sec, letters), "judge": SJ.looks_inr(shown) if shown else 0.0,
          "script": words * (SPL.SCRIPT_TOK[0] * float(m["in"]) + SPL.SCRIPT_TOK[1] * float(m["out"])) / 1e6 * u if writing else 0.0}
     return {"inr": round(sum(L.values()), 1), "lines": {k: round(v, 1) for k, v in L.items()}, "machine_usd": round(usd * free, 2), "credit_inr": round(usd * free * u, 1)}
 
@@ -119,7 +119,7 @@ def _fell(ep, what, k=None):
 def _fallen(ep): return "; ".join(w + (": " + ", ".join(map(str, sorted(ks))) if ks else "") for w, ks in _FELL.get(ep, {}).items())
 LOOKS = "its first pictures are there: the desk looks at them (cell LONG_ALONE, look)"
 
-def _shown(p, sec): return SJ.shown_s(SJ.pieces(SPL.record(p)["chapters"], sec))
+def _shown(p, sec): return 0 if p.get("alone") else SJ.shown_s(SJ.pieces(SPL.record(p)["chapters"], sec))      # a long film without Shorts goes before no judge: the desk looks at it (publicdoor.waiting)
 
 def _clock(need):
     """Is there time in this job for the next step? And is he paused?"""

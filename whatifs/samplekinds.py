@@ -179,7 +179,7 @@ def reason():
     why = getattr(_SAID, "why", ""); _SAID.why = ""; return why
 
 def _reason(r):
-    try: e = r.json()["error"]; return next((str(c) for c in (e.get("code"), e.get("status")) if re.fullmatch(r"[A-Za-z_]{3,40}", str(c or ""))), "")
+    try: e = r.json()["error"]; return next((str(c).lower() for c in (e.get("code"), e.get("status")) if re.fullmatch(r"[A-Za-z_]{3,40}", str(c or ""))), "")
     except Exception: return ""
 
 def _gem(body, http):

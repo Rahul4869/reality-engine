@@ -57,7 +57,7 @@ class _R:
         if self.body is None: raise ValueError("no json")
         return self.body
 
-@pytest.mark.parametrize("body, said", [({"error": {"code": "image_prohibited_content", "message": "words of the prompt"}}, "image_prohibited_content"), ({"error": {"code": 400, "status": "INVALID_ARGUMENT", "message": "x"}}, "INVALID_ARGUMENT"), ([], ""), (None, ""), ({"error": "no"}, ""), ({"error": {"code": "a b <c>"}}, "")])
+@pytest.mark.parametrize("body, said", [({"error": {"code": "image_prohibited_content", "message": "words of the prompt"}}, "image_prohibited_content"), ({"error": {"code": 400, "status": "INVALID_ARGUMENT", "message": "x"}}, "invalid_argument"), ({"error": {"code": "IMAGE_SAFETY"}}, "image_safety"), ([], ""), (None, ""), ({"error": "no"}, ""), ({"error": {"code": "a b <c>"}}, "")])
 def test_the_makers_own_reason_is_kept_and_its_line_stays_as_it_was(monkeypatch, body, said):
     monkeypatch.setattr(SK, "_key", lambda who: "k"); http = type("H", (), {"post": staticmethod(lambda *a, **k: _R(body))})
     assert SK._gem({}, http) == ("failed", None, "Google refused the request (400)") and SK.reason() == said and SK.reason() == ""      # read once: a later no of another seller never carries it
@@ -94,3 +94,17 @@ def test_a_faulty_picture_of_a_long_film_gets_its_second_try(one, steps, monkeyp
     one("LONG_ALONE", LOOK); monkeypatch.setattr(ST, "ALONE_S", 0.0); fs = SPL.alone()["film"]["script"]; assert len(ST.filmed(fs)) > len(SPL.clips(fs)) + 2; seen = []
     monkeypatch.setattr(PICS, "look", lambda f, fs, k, *a, **q: seen.append(k) or ({"faults": [("arm", "a third arm")], "appeal": 2.0, "draw": "two arms"} if k == 6 and seen.count(6) == 1 else {"faults": [], "appeal": 7.0, "draw": ""})); r = _start(tmp_path)
     assert seen.count(6) == 2 and "shot 6" not in r["waits"], (r, seen)
+
+def test_a_changed_paper_counts_as_a_whole_also_in_the_last_start(one, steps, leaf, tmp_path):
+    """26 Dec 2026: the words of a place and of a person were changed while the desk looked; the last start, without "look", read the old ones again: some sixty pictures would have been ordered by them."""
+    one("LONG_ALONE", LOOK); a = _start(tmp_path); was = SPL.alone(); leaf["places"][0]["words"] = "a wide beach, the fallen wheel flat on its side"; leaf["figures"][0]["words"] += ", bald"
+    (tmp_path / "alone" / "the-photo.json").write_text(json.dumps(leaf), encoding="utf-8"); _start(tmp_path); one("LONG_ALONE", "the-photo 3000"); p = SPL.alone(); fs = p["film"]["script"]
+    assert fs["places"][0]["words"] == "a wide beach, the fallen wheel flat on its side" and fs["figures"][0]["words"].endswith(", bald") and p["places"] == fs["places"]
+    assert p["film"]["ep"] == was["film"]["ep"] == a["id"] and p["film"]["jobs"] == was["film"]["jobs"] and p["over"] == ""
+
+def test_no_judge_takes_the_film_the_desk_looks_at_and_no_money_waits_for_one(one, steps, tmp_path):
+    """It goes to nobody before the desk has seen it (setfilm._alone_may): its price held Rs 58 for looks that never come, and after his Resume the door would have paid them."""
+    from whatifs import publicdoor as DOOR
+    p = SPL.alone(); sec = SPL.planned(p["film"]["script"])[-1]["end"]; q = dict(p, alone=False); line = lambda x: SF.price(5, 2, sec, SF._shown(x, sec))["lines"]["judge"]
+    assert line(p) == 0 and line(q) > 0
+    row = {"kind": SF.KIND, "status": DOOR.NO_VERDICT, "yt_id": ""}; core.store().append("Specials", [dict(row, id="SF1", format="alone"), dict(row, id="SF2", format="set")]); assert [f[0] for f in DOOR.waiting()] == ["SF2"]
