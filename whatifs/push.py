@@ -9,6 +9,10 @@ def _today(now=None):
     from whatifs.notify import IST
     return (now or now_utc()).astimezone(IST).date().isoformat()
 
+LAST_MONTH = "2026-12"   # ruling 28 (26 Dec 2026): from January the push has no money and no counts of its own - long films come first
+
+def _past(now=None): return _month(now) > LAST_MONTH
+
 NO_END = "no end"        # row 28 (24 Dec 2026): the word in PUSH_UNTIL that lets the push go on - written by his tap (ask_end) alone; an empty cell is no such word, it switches the push off
 
 def _until(): return str(S("PUSH_UNTIL") or "").strip()[:10]
@@ -29,7 +33,7 @@ def money():
     daily Shorts}} from cell PUSH_MONEY (the desk's figures; his own figures go in the same cell)."""
     try: m = json.loads(S("PUSH_MONEY") or "{}")
     except Exception: m = {}
-    return {k: v for k, v in (m.items() if isinstance(m, dict) else []) if isinstance(v, dict) and len(str(k)) == 7}
+    return {k: v for k, v in (m.items() if isinstance(m, dict) else []) if isinstance(v, dict) and len(str(k)) == 7 and str(k) <= LAST_MONTH}
 
 def _month(now=None): return (now or now_utc()).strftime("%Y-%m")
 
@@ -44,7 +48,7 @@ def limit_all_in(now=None):
     except ValueError: return None
 
 def winner_part(now=None):
-    if not on(now): return 0.0
+    if not on(now) or _past(now): return 0.0
     try: return max(0.0, float((_entry(money(), _month(now)) or {}).get("winner") or 0))
     except (TypeError, ValueError): return 0.0
 
@@ -70,7 +74,7 @@ def terms(now, per_w, per_m):
     from whatifs import governor as G, storyshort as STY
     if G.long_first(): return per_w, G.shorts_plan(now), None      # long films first: the push never raises the Shorts above the month's count
     top = G.shorts_plan(now) if STY.on() else None
-    if not on(now): return per_w, per_m if top is None else top, None
+    if not on(now) or _past(now): return per_w, per_m if top is None else top, None
     w = max(per_w, week_rate(now)); days = calendar.monthrange(now.year, now.month)[1]
     fixed = month_shorts().get(now.strftime("%Y-%m"))
     return w, max(per_m, fixed if fixed is not None else math.ceil(w * days / 7)) if top is None else top, 24.0 * max(1, 7 // max(1, w))
@@ -94,7 +98,7 @@ def _by_month(key):
     out = {}
     for k, v in (m.items() if isinstance(m, dict) else []):
         try:
-            if len(str(k)) == 7 and int(v) > 0: out[str(k)] = int(v)
+            if len(str(k)) == 7 and str(k) <= LAST_MONTH and int(v) > 0: out[str(k)] = int(v)
         except (TypeError, ValueError): pass
     return out
 

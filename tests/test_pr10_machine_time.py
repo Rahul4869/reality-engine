@@ -71,7 +71,7 @@ def test_t2_a_finished_run_is_counted_once_and_a_running_one_is_kept_apart(monke
     calls = _github(monkeypatch, setting); jobs_calls = lambda: [p for p in calls if p.endswith("/jobs")]
     st = MT.count(NOW)
     assert jobs_calls() == ["/actions/runs/101/jobs", "/actions/runs/103/jobs"]                     # the skipped run made no job call
-    assert st["usd"] == {"base": 0.002, "prod": 0.6, "test": 0.0} and st["live"] == pytest.approx(1.59) and st["avg"]["produce"] == [0.6]      # a running Checks run: its expected 1.59, not in usd
+    assert st["usd"] == {"base": 0.002, "prod": 0.6, "test": 0.0, "stage": 0.0} and st["live"] == pytest.approx(1.59) and st["avg"]["produce"] == [0.6]      # a running Checks run: its expected 1.59, not in usd
     del calls[:]; st2 = MT.count(NOW + dt.timedelta(minutes=30))
     assert jobs_calls() == ["/actions/runs/103/jobs"] and st2["usd"] == st["usd"], st2                # counted once over two passes; the running one is asked again
     assert st2["day"] == "2026-12-10" and set(st2["done"]) == {"101:1", "102:1"} and st2["behind"] is False
@@ -87,7 +87,7 @@ def test_t2_the_cap_stops_a_pass_and_a_new_month_starts_again(monkeypatch, setti
                                               "days": {"2026-11-29": {"base": 0.2, "prod": 0.0, "test": 0.0}}, "live": 0.0, "at": "2026-11-30T23:50:00Z",
                                               "avg": {"produce": [1.3], "short": [], "checks": [1.6]}, "behind": False, "err": "", "last": {}}))
     s = MT._state(NOW)
-    assert s["m"] == "2026-12" and s["usd"] == {"base": 0.0, "prod": 0.0, "test": 0.0} and s["done"] == {} and s["last"]["prod"] == 6.0 and s["at"] == ""
+    assert s["m"] == "2026-12" and s["usd"] == {"base": 0.0, "prod": 0.0, "test": 0.0, "stage": 0.0} and s["done"] == {} and s["last"]["prod"] == 6.0 and s["at"] == ""
     assert s["avg"]["produce"] == [1.3] and "2026-11-29" in s["days"] and s["day"] == "2026-12-10"
     monkeypatch.delenv("GH_ACTIONS_TOKEN"); monkeypatch.delenv("GH_TOKEN", raising=False); monkeypatch.delenv("GH_MERGE_TOKEN", raising=False)
     with pytest.raises(RuntimeError, match="no GitHub token"): MT.count(NOW)                       # a count that cannot run says so (each_tick records it)

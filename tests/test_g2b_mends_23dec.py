@@ -109,3 +109,10 @@ def test_no_cell_that_ships_lowers_january_and_an_empty_cell_still_carries_decem
 def test_a_rate_he_typed_still_wins():
     jan = T("2027-01-10 06:00"); core.set_setting("PUSH_ON", "TRUE"); core.set_setting("PUSH_MONTH_SHORTS", '{"2027-01": 20}'); core.set_setting("PUSH_SHORTS_PER_WEEK", "7")
     with time_machine.travel(jan): assert PU.terms(jan, 3, 12)[:2] == (7, 20)
+
+
+@pytest.fixture(autouse=True)
+def push_months(monkeypatch):
+    """26 Dec 2026 (ruling 28): the push's money and counts end with December (push.LAST_MONTH). These tests hold the push's own working for the months they were written with, so that last month is set far off."""
+    from whatifs import push
+    monkeypatch.setattr(push, "LAST_MONTH", "9999-12")

@@ -893,7 +893,7 @@ def batch_due(task, search=False, now=None):
 
 def _note_batch(task, search):
     from whatifs import costguard as CG
-    if task not in CG.OVERHEAD: return False
+    if task not in CG.OVERHEAD and JOB.get("name") != CG.AHEAD_JOB: return False      # every call of the writing-ahead step waits for nobody
     due, why = batch_due(task, search); LAST_BATCH.update(task=task, due=due, why=why); return due
 
 class LaneClosed(RuntimeError):
