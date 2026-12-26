@@ -476,6 +476,12 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/cloud_motion.py | FREE MOTION, the machine's side: an open model turns a Short's pictures into clips on one rented machine that counts its own money. It stands alone. |
 | whatifs/cloud_pictures.py | FREE MOTION, the pictures' side: open models draw a felt Short's scenes and put the same man into them, each order on one rented machine that counts its own money. It stands alone beside cloud_motion.py. |
 | whatifs/coldstart.py | Cold start: the newest Shorts all under the line at 48 hours - topics, title form and opening change by themselves; he is told once a week. |
+| whatifs/comiccheck.py | THE COMIC CHECK: a comic film goes public without a person looking at it, so code finds its faults first (Rs 0) and a model is asked only what is broken and where (Job 73). |
+| whatifs/comicfig.py | THE COMIC FIGURE: a person put together from drawn pieces (a whole body with a blank round head, and square faces) and made alive by code. It draws no person itself. |
+| whatifs/comicfilm.py | THE COMIC FILM'S ROAD (Job 74): an idea on tab Stories becomes a drawn comic story film of 9 to 14 minutes, one film at a time, over as many jobs as it needs. |
+| whatifs/comicidea.py | The comic films' ideas (JOB 75): the wish behind each long hit of the small channels, never their title, and the ideas made from it. |
+| whatifs/comicshots.py | THE COMIC SHOTS: rows of shots on the voice's clock become a film without sound, drawn like a quick comic from a library of art drawn once and moved by code (Job 70). |
+| whatifs/comicwrite.py | The comic film's writer (JOB 71): the spine, the strangers, the words, the readers and the shot table, each step counted and paid for under one money stop. |
 | whatifs/community.py | The jury outside the video: the in-character jury comment, the keyword-parsed jury tally and viewer finds fed to the next episode. |
 | whatifs/contract.py | Feature Contract: every promised feature is a named HARD check at a stage, judged from real evidence; a FAIL holds the episode and sends the owner a decision message. |
 | whatifs/core.py | Settings, storage (Google Sheet or local rehearsal store), logging, cost log and Google sign-in. |
@@ -600,6 +606,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/sound.py | Sound design: code-generated textures under the shots, per-world beds, story events and a music bed that moves. |
 | whatifs/specials.py | Specials: short cast reels that are not episode cut-downs (cast intro, occasion reels). |
 | whatifs/spinoff.py | The 'Case Files' countdown spin-off: a long video built from past episodes, with originality gates. |
+| whatifs/stagerows.py | THE STAGE'S SHOT ROW (26 Dec 2026): the one form of a shot of a film drawn by our own stage (whatifs/stage: jointed figures in real rooms, any camera). The writer writes it, the checks read it, comicstage draws it. Words only: no share of |
 | whatifs/steward.py | Model Steward: watches picture and clip models and prices, proposes upgrades and tells the owner in advance. |
 | whatifs/stillsproof.py | The stills proof (M4 moved to the stills): the known films by their public address, our design plants frame by frame and three sets of our own stills, through the stills look's own question, twice. |
 | whatifs/stock.py | Real footage (Visual Production, D6): free NASA and Pexels footage as a short 'reality anchor' of a long video - placed by code under its rules, kept with a record of where it came from, changed by the renderer and credited in the description. |
