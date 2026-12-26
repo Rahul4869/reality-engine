@@ -455,7 +455,7 @@ def test_the_tick_sends_the_card_of_a_hit(films, setting, monkeypatch):
     setting("BREAKOUT_MONITOR_ON", "TRUE"); _short("SH1", "AAAAAAAAAAA", "The hit", 100); _short("SH2", "BBBBBBBBBBB", "Another Short", 900)
     monkeypatch.setattr(BR, "_recent_videos", lambda now: [("SH1", "AAAAAAAAAAA", _z(T0 - DAY), "short")]); monkeypatch.setattr(BR, "_views", lambda ids: {"AAAAAAAAAAA": 21000}); monkeypatch.setattr(BR, "hits", lambda *a: [])
     with _at(T0): BR.monitor(T0)
-    assert [r["dedupe_key"] for r in _cards("linkpack")] == ["linkpack|hit|AAAAAAAAAAA"]
+    assert [r["dedupe_key"] for r in _cards("hit_lead")] == ["linkpack|hit|AAAAAAAAAAA"]      # JOB 65 part 5: the hit's card has a kind of its own
 
 
 # ------------------------------------------------------------------ GAP_B 13 and 19: a restored Sheet does not bring the old channel back

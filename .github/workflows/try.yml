@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "export W=$PWD; printf '%s\\n' tests/test_j91_a.py tests/test_j91_c.py tests/test_stagewrite.py tests/test_stagecheck.py tests/test_comicfilm.py tests/test_comicwrite.py tests/test_comicstage.py tests/test_job89.py tests/test_job90.py tests/test_loss_sticks_26dec.py tests/test_stagefilm.py tests/test_stagejob.py tests/test_stagesound.py tests/test_filmlaws_26dec.py tests/test_job63_repairs.py tests/test_job65_answers.py tests/test_job65_real.py tests/test_job65_taught.py tests/test_job65_hitstudio.py tests/test_b_years_24dec.py tests/test_exam_asks_him_23dec.py tests/test_v12_b10.py  | timeout 4700 xargs -P 4 -I{} sh -c 'n=$(basename {} .py); timeout 3000 python -m pytest -v -p no:cacheprovider {} > $W/out/$n.log 2>&1; echo \"DONE $? $n\"'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
