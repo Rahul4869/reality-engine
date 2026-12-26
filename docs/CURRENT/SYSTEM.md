@@ -198,8 +198,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | SHORT_MASTER_KEEP_DAYS | 0 | v12 B10 (issue 114): 0 = keep everything (as shipped). Set a number of days, for example 90: a Short's master and cover then leave your Drive that many days after the Short went public on every platform and was read back - only files this pipeline made, by their recorded id. They do not go to Drive's bin: this cannot be undone. |
 | SHORTS_BREAKOUT_X | 3 | v12 V2c-b: a Short whose public views at the 24-hour or the 48-hour mark reach this many times the median of the channel's earlier Shorts at the same mark is a WINNER: one follow-up Short is ordered with a clock (FOLLOWUP_WITHIN_H) |
 | FOLLOWUP_WITHIN_H | 48 | v12 V2c-b (a lever of the Shorts Studio, D14): a winner's follow-up Short must be made within this many hours of the order (never more than 24, ladder.FOLLOWUP_MOST_H; at twice this figure the order is given up); later the Shorts Studio gets a problem memo that climbs to the owner |
-| CASEFILES_ON | FALSE | one Case Files countdown a month once enough episodes are archived. v12 V4: PAUSED, not built - it publishes a long video no gate has judged (a lever of D1 that needs the owner to switch on) |
-| DEEP_TRIAL_ON | FALSE | one long slot a month becomes a ~20-minute Deep Trial (three acts + a Jury Room segment). v12 V4: PAUSED, not built - it comes back only rebuilt (a lever of D1 that needs the owner to switch on) |
+| CASEFILES_ON | FALSE | one Case Files countdown a month once enough episodes are archived. v12 V4: PAUSED, not built - it publishes a long video no gate has judged (a lever of D1 whose switching on waits for a tap, the desk's ruling) |
+| DEEP_TRIAL_ON | FALSE | one long slot a month becomes a ~20-minute Deep Trial (three acts + a Jury Room segment). v12 V4: PAUSED, not built - it comes back only rebuilt (a lever of D1 whose switching on waits for a tap, the desk's ruling) |
 | PREPROD_ON | TRUE | the writers' room for the next slot runs early (when nobody waits) through Message Batches at half price; production takes the result as written [FALSE = the room runs inside production] |
 | PAUSED | FALSE | TRUE stops everything |
 | SCENE_FELT_OK | FALSE | The desk's rule of 22 Dec 2026 for the older Shorts, without effect while the stories run (STORY_ON); no program sets it: TRUE once a joined ten-second scene made you feel it. While it is not TRUE no Short of any kind is started or paid for, after your Resume too; Shorts already made are still checked and published |
@@ -1247,6 +1247,8 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | An occasion special | occasion | card | needs | nothing changes; it is reported in the morning message |
 | The week's plan | replan | card | needs | nothing changes; it is reported in the morning message |
 | Link Shorts to videos | linkpack | card | needs | nothing changes; it is reported in the morning message |
+| A hit: link a second film | hit_lead | card | needs | nothing changes; it is reported in the morning message |
+| Look into Studio | studio_week | card | needs | nothing changes; it is reported in the morning message |
 | A model stopped working | model_dead | card | needs | nothing changes; it is reported in the morning message |
 | Pick the show's look | style_pick | card | needs | nothing changes; it is reported in the morning message |
 | A visual idea | visual_idea | card | needs | nothing changes; it is reported in the morning message |
