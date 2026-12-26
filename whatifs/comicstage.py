@@ -97,15 +97,25 @@ def stage_mark(place):
     h = hashlib.md5()
     for f in sorted(glob.glob(os.path.join(glob.escape(STAGE), "*.js")), key=os.path.basename):
         n = os.path.basename(f)
-        if n.startswith("place_") and n != f"place_{place}.js": continue
+        if n.startswith("place_") and n != f"place_{place}.js" or n.startswith("own_"): continue      # a moment typed by hand: own_mark
         with open(f, "rb") as s: h.update(n.encode() + b"\0" + s.read() + b"\0")
     return h.hexdigest()[:12]
+
+
+def own_mark(shots):
+    """The files of the moments typed by hand that these shots name: only their scenes are drawn anew when one changes, comes or goes."""
+    h = hashlib.md5(); names = SR.own_names(shots)
+    for n in names:
+        f = os.path.join(STAGE, f"own_{n}.js"); h.update(n.encode() + b"\0")
+        if os.path.isfile(f):
+            with open(f, "rb") as s: h.update(s.read() + b"\0")
+    return h.hexdigest()[:12] if names else ""
 
 
 def files(rows, clock, fps=SR.FPS):
     """The file name of each scene: the same name = the same pictures (its paper and the drawer's code are in it)."""
     P = [paper(rows, clock, k, fps) for k in range(len(scenes(rows)))]
-    return [f"scene{k:03d}_" + hashlib.md5((json.dumps(p, sort_keys=True) + stage_mark(p["place"])).encode()).hexdigest()[:12] + ".mp4" for k, p in enumerate(P)]
+    return [f"scene{k:03d}_" + hashlib.md5((json.dumps(p, sort_keys=True) + stage_mark(p["place"]) + own_mark(p["shots"])).encode()).hexdigest()[:12] + ".mp4" for k, p in enumerate(P)]
 
 
 def shares(rows, clock, n, fps=SR.FPS):
