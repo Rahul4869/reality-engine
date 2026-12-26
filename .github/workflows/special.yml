@@ -141,6 +141,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
         run: python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"
+      - name: The pen for a long film's covers (three.js from its lock file; no script of a package runs; without it the covers are frames of the film)
+        if: env.SPECIAL_KIND == 'set'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
       - name: Make and post the reel (only on SPECIALS_DAYS unless started by hand)
         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
