@@ -26,6 +26,19 @@ def lands(m, clock):
         return round(float(t) + float(m.get("at") or 0), 3)
     except (KeyError, IndexError, TypeError, ValueError): return None
 
+HELD_LEAST = 0.2                # a held picture shorter than this is none
+
+def held(script, clock):
+    """[[from, to]] film seconds of the pictures held whole: the face of each big moment (face_from to face_to, counted from its blow), until somebody in the film speaks (the narrator moves no mouth)."""
+    who = [(float(clock["words"][k]["t0"]), float(clock["words"][k]["t1"])) for l in clock["lines"] if l.get("who") for k in range(int(l["first"]), int(l["last"]) + 1) if str(clock["words"][k].get("w") or "").strip()]; out = []
+    for m in script.get("moments") or []:
+        h = lands(m, clock) if isinstance(m, dict) else None
+        try: a, b = h + float(m["face_from"]), h + float(m["face_to"])
+        except (KeyError, TypeError, ValueError): continue
+        a = max([a] + [e for s, e in who if s < a < e]); b = min([b] + [s for s, _e in who if s >= a])
+        if b - a >= HELD_LEAST - 1e-9: out.append([round(a, 3), round(b, 3)])
+    return out
+
 def hush(at, n):
     """The gain of everything around, sample by sample: HUSH_DB down in FALL_S from each moment's out_from, back in BACK_S from its out_to."""
     from whatifs.storysound import _SR

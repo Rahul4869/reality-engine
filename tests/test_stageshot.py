@@ -262,3 +262,7 @@ def test_the_camera_steps_aside_when_a_post_stands_before_a_face():
 def test_a_free_view_stays_as_it_was_and_the_room_is_asked_little():
     people = {"hero": {"x": 0.4, "z": 1.0}}; r = _posted(people, [9, 9, 0.1], on="hero", size="face")
     assert r["c"] == js("S.camera(D.cam, D.views, D.people, {}, 16/9, 0, null, S.picks([{cam: D.cam, people: D.people, things: {}, say: []}], D.views, 16/9)[0])", cam={"view": "front", "on": "hero", "size": "face", "move": "still"}, views=VIEWS, people=people) and r["n"] <= 8
+
+
+def test_inside_a_held_stretch_every_picture_is_that_of_its_beginning():
+    assert js("[24, 25, 26, 40, 54, 55].map(n => S.held({ held: [[25, 55]] }, n))") == [24, 25, 25, 25, 25, 55] and js("S.held({}, 7)") == 7

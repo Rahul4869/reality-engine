@@ -2209,6 +2209,7 @@ DEFAULTS = {
  "COMIC_WEEK_THEN": ("5", "The comic films: so many in 7 days instead, while the last three finished films passed every look at once; one that did not holds the first number for a week"),
  "COMIC_PAPERS_ON": ("TRUE", "The comic films: TRUE = papers (scripts) are written ahead on the free Claude credit, also while COMIC_ON is FALSE; no picture, voice or upload comes of it"),
  "COMIC_STOCK": ("6", "The comic films: so many finished papers wait ahead at most"),
+ "COMIC_STOCK_CREDIT": ("16", "The comic films: so many instead while a free Claude credit is open: it lapses on its last day, and a paper written on it costs nothing"),
 }
 _settings_cache = None
 def settings(refresh=False) -> dict:

@@ -172,6 +172,34 @@ def test_h_the_hourly_job_of_the_papers_asks_for_one(monkeypatch):
     PP.run(); assert asked == [1]
     PP.run(check_only=True); assert asked == [1]
 
+def test_h_the_hourly_jobs_question_says_yes_for_a_paper_in_a_pause_too(road, setting, monkeypatch):
+    """26 Dec 2026: only "yes" starts the job that writes; the question asked for Shorts alone, so with an empty Shorts shelf no paper was ever written."""
+    from whatifs import preprod as PP, manage as MG, storyshort as ST
+    from whatifs.org import finance as FIN
+    monkeypatch.setattr(ST, "ahead_due", lambda *a: False); monkeypatch.setattr(FIN, "ahead_in_pause", lambda *a: False); monkeypatch.setattr(MG, "paused", lambda *a: True)
+    setting("COMIC_ON", "FALSE"); _lane(monkeypatch); assert CF.ahead_due(NOW) is True and PP.run(check_only=True) == "yes" and road.calls == [] and paper() == []
+    setting("CHANNEL_SHUT_AT", "2026-12-20"); assert not CF.ahead_due(NOW) and CF.write_ahead(NOW)["written"] == 0 and PP.run(check_only=True) == "no"
+    setting("CHANNEL_SHUT_AT", ""); setting("COMIC_PAPERS_ON", "FALSE"); assert not CF.ahead_due(NOW)
+    setting("COMIC_PAPERS_ON", "TRUE"); _lane(monkeypatch, "no room"); assert not CF.ahead_due(NOW)      # paused: never from the month's money
+    setting("COMIC_STOCK", "0"); _lane(monkeypatch); assert not CF.ahead_due(NOW)
+
+def test_h_while_the_credit_that_ends_is_open_sixteen_papers_wait_then_six(setting, monkeypatch):
+    from whatifs.org import finance as FIN
+    monkeypatch.setattr(FIN, "wide_open", lambda now=None, lane="": lane == "story"); assert CF.stock_most(NOW) == 16
+    monkeypatch.setattr(FIN, "wide_open", lambda now=None, lane="": False); assert CF.stock_most(NOW) == 6
+
+def test_h_an_idea_whose_paper_broke_twice_is_not_tried_a_third_time(road, setting, monkeypatch):
+    from whatifs import comicwrite as CW
+    from whatifs.org import finance as FIN
+    def wide(lane, est, fn, now=None):
+        try: return "ran", fn()
+        except Exception as e: return "failed", str(e)
+    monkeypatch.setattr(FIN, "wide_run", wide); setting("COMIC_ON", "FALSE"); n = len(CF.ideas())
+    def broke(*a, **k): raise RuntimeError("the writer answered nothing")
+    monkeypatch.setattr(CW, "run", broke)
+    CF.write_ahead(NOW); assert len(CF.ideas()) == n
+    CF.write_ahead(NOW + dt.timedelta(days=1)); assert len(CF.ideas()) == n - 1 and [r["short_id"][:6] for r, _d in paper()] == ["broken"] * 2
+
 
 # ------------------------------------------------------------------ I: captions, the words under it, its tags
 def test_i_the_captions_go_up_after_the_film_from_its_clock(road, monkeypatch):

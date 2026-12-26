@@ -4,6 +4,8 @@ export const clamp = (x, a = 0, b = 1) => Math.min(Math.max(x, a), b), turnTo = 
 // what a size shows: [height of the picture in metres, the height it looks at, lens]
 export const SIZES = { eyes: [0.34, 1.51, 20], face: [0.92, 1.457, 24], waist: [1.34, 1.27, 30], whole: [2.14, 0.93, 34], thing: [0.55, null, 26] };
 const HEAD = { chin: 1.33, top: 1.88, half: 0.21, eye: 1.493 }, EDGE = 0.04, STEP = Math.PI / 12, CUT = Math.PI / 6;      // a standing head in metres; the air at the picture's edges; the camera goes round by 15 degrees; the known 30 degrees between two pictures of one person
+// the picture that stands at frame n: inside a held stretch of the shot (a big moment) that of its beginning
+export const held = (s, n) => { const h = (s.held || []).find(([a, b]) => n >= a && n < b); return h ? h[0] : n; };
 const tall0 = m => (m && m.eye ? m.eye - HEAD.eye : 0);      // so much higher or lower than his are this one's eyes; hair = so much higher stands the hair (a bun)
 const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), near = (p, a, b) => { const dx = b[0] - a[0], dz = b[2] - a[2], k = clamp(((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / (dx * dx + dz * dz || 1)); return Math.hypot(p[0] - a[0] - k * dx, p[2] - a[2] - k * dz); };
 const seat = (cam, people, things) => { const who = cam.on === 'all' ? Object.keys(people) : people[cam.on] ? [cam.on] : [], thing = !who.length && things[cam.on]; return { who, thing, open: !SIZES[cam.size] || (!who.length && !thing) }; };

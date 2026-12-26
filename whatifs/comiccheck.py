@@ -79,6 +79,10 @@ def _spans(rows, clock):
     from whatifs import comicshots as CS, stagerows as SR
     return CS.spans(rows, clock, SR.FPS)
 
+def unheld(runs, clock):
+    """The still stretches without what the paper holds still on purpose (clock["held"], the face of a big moment)."""
+    return [(a, d - sum(max(0.0, min(a + d, y) - max(a, x)) for x, y in clock.get("held") or [])) for a, d in runs]
+
 def stage_frames(path, rows, clock):
     """The picture of a film of the stage, one reading at the drawer's rate, the whole frame: {"runs": still stretches outside the inserts, "changes": the starts of the rows ON THE PAPER, "seconds",
     "undrawn": [row] whose start changes nothing in the picture (seen in colour: two rooms may be of one grey), "empty": [frame] black or of one colour (inserts and the last second apart),
@@ -106,7 +110,7 @@ def stage_frames(path, rows, clock):
     if p.wait() != 0: raise RuntimeError("the film's frames could not be read")
     if not n: raise RuntimeError("the film has no frame")
     if ref is not None: runs.append((start / fps, (n - start) / fps))
-    return {"runs": [r for r in runs if r[1] > 0], "changes": [a / fps for a in sorted(starts) if a < n], "seconds": n / fps, "undrawn": undrawn, "empty": empty,
+    return {"runs": [r for r in unheld(runs, clock) if r[1] > 1e-6], "changes": [a / fps for a in sorted(starts) if a < n], "seconds": n / fps, "undrawn": undrawn, "empty": empty,
             "colour": (float(np.median([a for a, _ in col])), float(np.median([b for _, b in col])))}
 
 def _people_rows(rows): return [(i, r) for i, r in enumerate(rows) if r.get("kind") != "insert" and r.get("who")]

@@ -290,7 +290,7 @@ def pieces(lines):
         runs[-1].append(i); t += n
     return [r for r in runs if r]
 
-HOLD_MOST = 1.5                 # Job 82: comicwrite's line "hold", the silence after it (code puts it in; nothing more is bought)
+HOLD_MOST = 3.0                 # a line of a big moment may ask for so much, any other for 1.5 s (comicwrite holds each to its own). Job 82: comicwrite's line "hold", the silence after it (code puts it in; nothing more is bought)
 
 def _hold(l):
     try: return min(HOLD_MOST, max(0.0, float((l or {}).get("hold") or 0)))
@@ -585,8 +585,30 @@ def _write(p, wd, have, ep=None, ask=None):
     with open(at("script.json"), "w", encoding="utf-8", newline="\n") as h: json.dump(dict(w, plan=p["plan"]), h)
     SF._store(p, "script", wd, ["script.json"]); _back_in(p)
 
+def stock_most(now):
+    """So many papers may wait: COMIC_STOCK_CREDIT while a free credit is open (it lapses on its last day), else COMIC_STOCK."""
+    from whatifs.org import finance as FIN
+    return max(S("COMIC_STOCK", int), S("COMIC_STOCK_CREDIT", int)) if FIN.wide_open(now, "story") else S("COMIC_STOCK", int)
+
+def _no_paper(now):
+    """"" = a paper may be written ahead now, as far as the cell, our channel, the stock and the ideas go; else why not."""
+    if not S("COMIC_PAPERS_ON", bool) or S("CHANNEL_SHUT_AT"): return "off, or our channel is shut"
+    if len(_ready()) >= stock_most(now): return "the stock is full"
+    return "" if ideas() else "no idea waits"
+
+def ahead_due(now=None):
+    """Would write_ahead pay for a paper now (the hourly job's question, preprod --check)? Pays nothing, writes nothing, never raises."""
+    from whatifs import governor as G, manage as MG
+    from whatifs.org import finance as FIN
+    now = now or now_utc()
+    try:
+        if _no_paper(now): return False
+        if FIN.wide_run("story", writing_inr(), lambda: 0, now)[0] == "ran": return True
+        return bool(S("COMIC_ON", bool) and not MG.paused() and G.extras_allowed(writing_inr(), kind="film")[0])
+    except Exception as x: log(f"comic films: whether a paper is due could not be read: {scrub(x)[:160]}", "WARN"); return False
+
 def write_ahead(now=None):
-    """ONE paper is written ahead and kept (step "ready") while fewer than COMIC_STOCK finished papers wait and an idea waits (cell COMIC_PAPERS_ON, also while COMIC_ON is FALSE): on the free Claude credit
+    """ONE paper is written ahead and kept (step "ready") while fewer than stock_most() finished papers wait and an idea waits (cell COMIC_PAPERS_ON, also while COMIC_ON is FALSE): on the free Claude credit
     (finance.wide_run, lane "story", as the stories ahead are); with COMIC_ON TRUE also from the month's money, if its door says yes. Never raises."""
     from whatifs import comicwrite as CW, governor as G, manage as MG
     from whatifs.org import finance as FIN
@@ -594,9 +616,8 @@ def write_ahead(now=None):
     try:
         for r, d in papers():      # a job ended in the writing: its idea waits again
             if not str(r.get("short_id") or "").strip() and d.get("step") == "writing": _dropped(d, "broken: a job ended in its writing", now)
-        if not S("COMIC_PAPERS_ON", bool) or len(_ready()) >= S("COMIC_STOCK", int): return none("off, or the stock is full")
+        if why := _no_paper(now): return none(why)
         w = ideas()
-        if not w: return none("no idea waits")
         p = _paper(w, now); p["step"] = "writing"; wd = os.path.join(WORK, p["id"]); os.makedirs(wd, exist_ok=True)
         def job(ep=None, ask=None):
             _keep(p, now); _take(w[0], now)
@@ -614,8 +635,10 @@ def write_ahead(now=None):
     except Exception as x: log(f"comic films: no paper was written ahead: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return none(scrub(x)[:200])
 
 def _dropped(p, how, now):
-    """A paper that broke, not by its own fault: closed, and its idea waits again."""
-    _close(p, how, now); row = next((r for r in ST.rows(IDEA) if r.get("id") == p.get("idea")), None)
+    """A paper that broke, not by its own fault: closed, and its idea waits again, once: an idea whose papers broke twice is given up."""
+    _close(p, how, now)
+    if sum(1 for r, d in papers() if d.get("idea") == p.get("idea") and str(r.get("short_id") or "").startswith("broken")) >= 2: return log(f"comic films: the idea {p.get('idea')} broke twice and is given up", "WARN")
+    row = next((r for r in ST.rows(IDEA) if r.get("id") == p.get("idea")), None)
     if row: SPL._row(IDEA, row["id"], now, json=SPL._js(dict(_js(row), state="waiting")))
 
 
@@ -637,7 +660,11 @@ def make(p, wd, now, have=None):
         _write(p, wd, have)
     script = load("script.json")
     if "voice" not in have:                                               # 2. the voices, 3. the clock
-        p["step"] = "voice"; v = speak(p, script["lines"], wd, (script.get("paper") or {}).get("people") or ()); dump("voice.json", v)
+        p["step"] = "voice"; v = speak(p, script["lines"], wd, (script.get("paper") or {}).get("people") or ())
+        if staged(script):
+            from whatifs import stagesound as SO
+            v["clock"]["held"] = SO.held(script, v["clock"])
+        dump("voice.json", v)
         p["silent"] = round(sum(silence(l) or 0.0 for l in script["lines"]), 2)
         if not SECONDS[0] <= v["seconds"] <= SECONDS[1]: raise Held(f"its voices make it {v['seconds']:.0f} s long, and it must run {SECONDS[0]:.0f} to {SECONDS[1]:.0f}: held before any picture")
         SF._store(p, "voice", wd, ["voice.wav", "voice.json"])

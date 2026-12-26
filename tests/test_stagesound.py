@@ -74,3 +74,21 @@ def test_the_film_maker_lays_this_bed_under_a_stage_film_and_the_old_one_under_a
     assert CF.bed({"st": True, "rows": [], "plan": {}}, clock, 2.0, "SC1", str(tmp_path / "a.wav"), 48000) == [[0.0, "slap"]] and seen == [("SC1", 48000, 480)]
     from whatifs import comicshots as CS
     monkeypatch.setattr(CS, "spans", lambda *a: []); assert CF.bed({"st": False, "rows": [], "plan": {}}, clock, 2.0, "SC1", str(tmp_path / "b.wav"), 48000) == [] and len(seen) == 1 and (tmp_path / "b.wav").exists()
+
+
+# ------------------------------------------------------------------ the held picture of a big moment (26 Dec 2026, the director's order)
+def test_the_face_of_a_moment_is_held_until_somebody_in_the_picture_speaks():
+    c = {"words": [{"w": "Go", "t0": 1.0, "t1": 1.3}, {"w": "so", "t0": 1.9, "t1": 2.1}, {"w": "What", "t0": 3.0, "t1": 3.2}], "lines": [{"first": 0, "last": 0, "who": "hero"}, {"first": 1, "last": 1, "who": ""}, {"first": 2, "last": 2, "who": "nina"}]}
+    m = {**M, "line": 0, "word": "", "face_from": 0.2, "face_to": 1.4}
+    assert SO.held({"moments": [m]}, c) == [[1.5, 2.7]]                                       # the narrator moves no mouth
+    assert SO.held({"moments": [{**m, "face_to": 2.4}]}, c) == [[1.5, 3.0]]                 # nina's mouth must move
+    assert SO.held({"moments": [{**m, "face_from": 1.8, "face_to": 1.9}, {**m, "line": 9}, {**m, "face_from": None}]}, c) == [] == SO.held({}, c)      # too short, no such line, no face named
+
+
+def test_the_drawer_gets_the_held_frames_of_the_shot_they_begin_in_and_the_check_takes_them_for_no_fault():
+    from whatifs import comicstage as CG, comiccheck as CC
+    rows = [{"kind": "scene", "set": "kitchen", "line": 0, "who": [], "camera": {"size": "face"}}, {"kind": "scene", "set": "kitchen", "line": 1, "who": [], "camera": {"size": "whole"}}]
+    c = {"words": [{"w": "a", "t0": 0.0, "t1": 1.0}, {"w": "b", "t0": 4.0, "t1": 5.0}], "lines": [{"first": 0, "last": 0, "who": ""}, {"first": 1, "last": 1, "who": ""}]}
+    was = CG.paper(rows, c, 0); assert all("held" not in s for s in was["shots"])
+    s = CG.paper(rows, dict(c, held=[[1.0, 2.2]]), 0)["shots"]; at = next(x for x in s if "held" in x); assert at["held"] == [[25, min(55, at["to"])]] and at["from"] <= 25 < at["to"]
+    assert CC.unheld([(0.96, 1.3), (6.0, 1.0)], dict(c, held=[[1.0, 2.2]])) == [(0.96, pytest.approx(0.1)), (6.0, 1.0)] and CC.unheld([(1.0, 1.0)], c) == [(1.0, 1.0)]
