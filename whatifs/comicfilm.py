@@ -60,7 +60,7 @@ def begin(now):
     if r: r.update(step="voice", begun=iso(now)); _keep(r, now); return r
     r = next((d for d in _ordered()), None)
     if r: r.update(step="script", begun=iso(now), stock=True); r.pop("picked", None); _keep(r, now); return r
-    while w := ideas():
+    while not _refused_row(now) and (w := ideas()):
         p = _paper(w, now); _keep(p, now)
         if _first(p, now): _take(w[0], now); return p
     return None
@@ -715,11 +715,15 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None):
         _away(p, kind, msg, now, at_once=is_key or is404); raise Waits(f"writing waits: {why}")
     except CW.NotReady as x:
         keep_book(); _back_in(p)
-        if not points: _shelve(p, x.faults)
+        if not points: _shelve(p, x.faults); _told(p, x)
         raise NotReady(f"its script: {x}")
-    except CW.Held as x: keep_book(); _back_in(p); raise Held(f"its script: {x}")
+    except CW.Held as x:
+        keep_book(); _back_in(p)
+        if not points: _told(p, x)
+        raise Held(f"its script: {x}")
     finally: CW.Book._on_save = was_save
     keep_book()
+    if not points: p["written"] = iso(now or now_utc()); _told(p)
     try:
         from whatifs import lessons as LS
         LS.teach_readers(wk, ep=p["id"], now=now)
@@ -731,6 +735,19 @@ def relaw_inr():
     """What the mend of a finished paper by the law's new points costs at usual prices: the mend, and its rooms and shots again."""
     from whatifs import comicwrite as CW, stagewrite as STW
     return CW.repair_inr() + CW.STEP_INR["shots"] + CW.STEP_INR["reshoot"] + STW.ROOMS_INR
+
+STEP_OF = re.compile(r"(?:refused: (?:its script: )?|none: its script: )([^:]+)")
+def _step_of(how):
+    """At which step of its writing a closed paper was refused, "" = it was not."""
+    m = STEP_OF.match(str(how)); s = re.sub(r"\d+", "", m[1]).strip() if m else ""; return "strangers" if s.startswith("the strangers") else s
+
+def _told(p, x=None):
+    """A paper refused (x = why) or whole (None) is counted: three refused in a row at one step leave their case for the Repair Bot, the next one a card for the owner, and one that holds ends both (badrule).
+    Of the reason only what the writer's own code says goes along: no word of a story that is not out may stand in a file strangers can open."""
+    from whatifs import badrule as BR, comicwrite as CW, filmlaws as FL
+    if x is None: return BR.counted("paper", p["id"], {}, None, True)
+    s = _step_of(f"refused: {x}"); m = re.search(r"could not be read twice|cut off at the token limit|not kept by the seller|break \d+ counts and laws", str(x))
+    BR.counted("paper", p["id"], {s: f"{s}: {m[0] if m else 'refused'}"}, where={s: FL.faults if s == "not ready" else CW.agree if s == "strangers" else CW.ask_read})
 
 def _relaw(p, wd, have, now, ep=None, ask=None, how=None):
     """L203 (d): what the first films taught reaches the papers that wait: one mend pass against the points the law got since the paper was written, before its voices are bought. It does not hold = the paper stays as it was."""
@@ -778,9 +795,8 @@ def _no_paper(now):
 
 def _refused_row(now):
     """Were the last three papers refused at one and the same step of the writing, the newest less than a day ago? Then the fault is not the idea's, and the next paper would be paid for nothing."""
-    last = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")) or now, str(r.get("short_id"))) for r, d in papers() if str(r.get("short_id") or "").strip()), key=lambda x: x[0])[-3:]
-    step = {tuple(how.split(":")[:3]) for _t, how in last}
-    return len(last) == 3 and len(step) == 1 and last[0][1].startswith("refused") and now - last[-1][0] < dt.timedelta(hours=24)
+    last = sorted(((parse_iso(d.get("written")) or parse_iso(d.get("closed")) or parse_iso(r.get("ts")) or now, _step_of(r.get("short_id"))) for r, d in papers() if d.get("written") or str(r.get("short_id") or "").strip()), key=lambda x: x[0])[-3:]      # written = its words held, whatever became of it later
+    return len(last) == 3 and len({s for _t, s in last}) == 1 and bool(last[0][1]) and now - last[-1][0] < dt.timedelta(hours=24)
 
 def _due_soon(now):
     """May a film be begun within 24 hours? Then nobody waits for an order: with no finished paper, the full price."""
@@ -1208,7 +1224,7 @@ def _due(now):
     if unsent(now): return "send"
     p = current(); after = parse_iso((p or {}).get("after"))
     if p: return "" if after and now < after else "film"
-    return "film" if (ideas() or _ready() or _ordered()) and room(now) else ""
+    return "film" if (_ready() or _ordered() or (ideas() and not _refused_row(now))) and room(now) else ""
 
 def _alive(r):
     """Does this paper count as a film begun: in the making, or made. One given up does not."""
