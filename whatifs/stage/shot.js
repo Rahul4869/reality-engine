@@ -3,6 +3,8 @@ import { fromText } from './mouth.js';
 export const clamp = (x, a = 0, b = 1) => Math.min(Math.max(x, a), b), turnTo = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = k => { k = clamp(k); return k * k * (3 - 2 * k); };
 // what a size shows: [height of the picture in metres, the height it looks at, lens]
 export const SIZES = { eyes: [0.34, 1.51, 20], face: [0.92, 1.457, 24], waist: [1.34, 1.27, 30], whole: [2.14, 0.93, 34], thing: [0.55, null, 26] };
+// THE UPRIGHT PICTURE (9:16, a scene of a film drawn again as a Short): the same words, framed for a tall frame. UPRIGHT = the picture's height in metres; a head's top stands HEADROOM under the upper edge; the right UI_RIGHT stays free.
+export const UPRIGHT = { face: 1.1, waist: 1.55, whole: 2.4, thing: 1.0 }, HEADROOM = 0.15, UI_RIGHT = 120 / 1080;
 const HEAD = { chin: 1.33, top: 1.88, half: 0.21, eye: 1.493 }, EDGE = 0.04, STEP = Math.PI / 12, CUT = Math.PI / 6;      // a standing head in metres; the air at the picture's edges; the camera goes round by 15 degrees; the known 30 degrees between two pictures of one person
 const tall0 = m => (m && m.eye ? m.eye - HEAD.eye : 0);      // so much higher or lower than his are this one's eyes; hair = so much higher stands the hair (a bun)
 const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), near = (p, a, b) => { const dx = b[0] - a[0], dz = b[2] - a[2], k = clamp(((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / (dx * dx + dz * dz || 1)); return Math.hypot(p[0] - a[0] - k * dx, p[2] - a[2] - k * dz); };
@@ -12,15 +14,16 @@ export function camera(cam, views, people, things, asp, k = 0, now = null, pick 
   const v = views[cam.view] || views.front, { who, thing, open } = seat(cam, people, things); if (open) return { p: [...v.p], look: [...v.look], fov: v.fov };
   pick ||= choose(cam, views, people, things, asp).pick; const [round, wide] = pick;
   let [h, y, fov] = who.length ? SIZES[cam.size === 'thing' ? 'waist' : cam.size] : SIZES.thing; if (thing) y = thing[1]; const lift = who.length ? who.reduce((a, n) => a + tall0(people[n]), 0) / who.length : 0, bun = who.length === 1 && cam.size === 'face' ? people[who[0]].hair || 0 : 0; if (who.length) { y += cam.size === 'whole' ? lift / 2 : lift; h += bun; y += bun / 2; }
+  const portrait = asp < 1; if (portrait) h = !who.length ? UPRIGHT.thing : (UPRIGHT[cam.size === 'thing' ? 'waist' : cam.size === 'eyes' ? 'face' : cam.size] || UPRIGHT.waist) + bun;
   const pts = thing ? [[thing[0], y, thing[2]]] : who.flatMap(n => { const m = people[n], a = [[m.x, y, m.z, tall0(m) + (m.hair || 0)]]; if (m.to && cam.move !== 'follow') a.push([m.to.x, y, m.to.z, a[0][3]]); return a; });
   const mid = i => (Math.min(...pts.map(p => p[i])) + Math.max(...pts.map(p => p[i]))) / 2, c = [mid(0), y, mid(2)], K = ease(k); let zoom = wide, swing = 0;
   const far = who.length ? 1.4 : 1; if (cam.move === 'push_in') zoom *= far * (1 - 0.286 * K); else if (cam.move === 'pull_back') zoom *= far * (0.714 + 0.286 * K);      // with a person in it the nearest point of a move is the size its row names: no hair is cut on the way
   else if (cam.move === 'round') swing = -0.3 + 0.6 * K;
   const P = Object.values(views).map(w => w.p), X = P.map(p => p[0]), box = [Math.min(...X) - 0.3, Math.max(...X) + 0.3, 0.3, Math.max(...P.map(p => p[2])) + 0.1];
   const a = Math.atan2(v.p[0] - c[0], v.p[2] - c[2]) + round + swing, r = [Math.cos(a), -Math.sin(a)], half = Math.max(...pts.map(p => Math.abs((p[0] - c[0]) * r[0] + (p[2] - c[2]) * r[1]))), deep = pts.length > 1 ? Math.max(...pts.map(p => (p[0] - c[0]) * Math.sin(a) + (p[2] - c[2]) * Math.cos(a))) : 0;
-  const H = (pts.length > 1 ? Math.max(h, (2 * half + 0.7) / asp * 1.12) : h) * zoom, d = H / 2 / Math.tan(fov * Math.PI / 360) + deep; let m = d;
+  const H = (pts.length > 1 ? Math.max(h, portrait ? (2 * half + 0.62) / asp * 1.15 : (2 * half + 0.7) / asp * 1.12) : h) * zoom; if (portrait && who.length) c[1] = HEAD.top + Math.max(...who.map(n => tall0(people[n]) + (people[n].hair || 0))) + (HEADROOM - 0.5) * H; const d = H / 2 / Math.tan(fov * Math.PI / 360) + deep; let m = d;
   for (const [i, s] of [[0, Math.sin(a)], [2, Math.cos(a)]]) { const lim = s > 0 ? box[i ? 3 : 1] : box[i ? 2 : 0]; if (Math.abs(s) > 1e-6) m = Math.min(m, Math.max((lim - c[i]) / s, 0.4)); }      // the room ends here: nearer, with a wider lens, the picture stays the same
-  const at = [c[0] + m * Math.sin(a), 0, c[2] + m * Math.cos(a)], high = thing ? y + 0.12 * flat(c, at) : cam.size === 'whole' ? 1.3 : cam.size === 'waist' ? 1.42 + lift : y + 0.02;
+  const at = [c[0] + m * Math.sin(a), 0, c[2] + m * Math.cos(a)], high = thing ? y + 0.12 * flat(c, at) : portrait ? c[1] + 0.08 : cam.size === 'whole' ? 1.3 : cam.size === 'waist' ? 1.42 + lift : y + 0.02;
   const out = { p: [at[0], high, at[2]], look: c, fov: clamp(m < d ? 2 * Math.atan(H / 2 / Math.max(m - deep, 0.3)) * 180 / Math.PI : fov, 8, 75) };
   if (who.length > 1) {      // no head is cut: the lens opens until the top of each is inside; where it can open no further the picture looks higher
     const f = [0, 1, 2].map(i => out.look[i] - out.p[i]), L = Math.hypot(f[0], f[2]), top = Math.max(...pts.map((p, i) => Math.atan2(HEAD.top + (p[3] || 0) - high, Math.max(((p[0] - at[0]) * f[0] + (p[2] - at[2]) * f[2]) / L - 0.1, 0.2)))), up = Math.atan2(f[1], L);
@@ -30,7 +33,7 @@ export function camera(cam, views, people, things, asp, k = 0, now = null, pick 
     const own = headBox(out, people[who[0]], asp), B = Object.entries(people).filter(([n, m]) => n !== who[0] && !m.to).map(([, m]) => headBox(out, m, asp)).filter(b => b && b[1] > 0 && b[0] < 1);
     if (own && B.length) { const me = (own[0] + own[1]) / 2, off = clamp((Math.min(own[0], ...B.map(b => b[0])) + Math.max(own[1], ...B.map(b => b[1]))) / 2 - 0.5, me - 0.7, me - 0.3), t = Math.atan(2 * off * asp * Math.tan(out.fov * Math.PI / 360)), x = out.look[0] - out.p[0], z = out.look[2] - out.p[2]; out.look = [out.p[0] + x * Math.cos(t) - z * Math.sin(t), out.look[1], out.p[2] + z * Math.cos(t) + x * Math.sin(t)]; }
   }
-  if (cam.move === 'follow' && now && who.length === 1) { const dx = now.x - c[0], dz = now.z - c[2]; out.look = [c[0] + dx, y, c[2] + dz]; out.p = [clamp(out.p[0] + dx, box[0], box[1]), high, clamp(out.p[2] + dz, box[2], box[3])]; }
+  if (cam.move === 'follow' && now && who.length === 1) { const dx = now.x - c[0], dz = now.z - c[2]; out.look = [c[0] + dx, c[1], c[2] + dz]; out.p = [clamp(out.p[0] + dx, box[0], box[1]), high, clamp(out.p[2] + dz, box[2], box[3])]; }
   return out;
 }
 // The box of a head in the picture, 0 to 1 from the left and from below; null = behind the camera
@@ -48,18 +51,19 @@ function sides(c, people) { const out = {}, N = Object.keys(people).filter(n => 
 export function side(c, views) { const a = Math.atan2(c.p[0] - c.look[0], c.p[2] - c.look[2]), off = v => Math.abs(turnTo(Math.atan2(v.p[0] - v.look[0], v.p[2] - v.look[2]) - a)); return Object.keys(views).reduce((m, n) => off(views[n]) < off(views[m]) ? n : m); }
 // Where the camera of a shot stands: round by steps of 15 degrees from the side its row names, further back when that is not enough, until the picture is right. before = {one, m, end, sides}: the shot before and the sides kept so far; say = who speaks; blocks(camera, from, to) = does something of the room stand between these two points.
 export function choose(cam, views, people, things, asp, before = {}, say = [], blocks = null) {
-  const { who, thing, open } = seat(cam, people, things), one = who.length === 1 ? who[0] : ''; if (open) return { pick: [0, 1], bad: 0 };
+  const { who, thing, open } = seat(cam, people, things), one = who.length === 1 ? who[0] : '', portrait = asp < 1; if (open) return { pick: [0, 1], bad: 0 };
   const all = []; for (const wide of Object.keys(people).length > 1 ? [1, 1.15, 1.35] : [1]) for (const o of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]) {
     const pick = [o * STEP, wide], ends = (cam.move === 'still' || cam.move === 'follow' ? [0] : [0, 1]).map(k => camera(cam, views, people, things, asp, k, null, pick)), c = ends[0]; let bad = c.p[2] - c.look[2] < 0.05 * flat(c.p, c.look) ? 3 : 0, nice = 0;      // a room is open to the front: nobody looks out of the set
     for (const e of ends) { const seen = [], late = []; for (const [n, m] of Object.entries(people)) for (const q of m.to && cam.move !== 'follow' ? [m, m.to] : [m]) { const b = headBox(e, q, asp), mine = who.includes(n);
         if (!b || b[1] <= 0 || b[0] >= 1 || b[3] <= 0 || b[2] >= 1) { if (mine) bad += 2; else if (b && (b[0] >= 1 ? b[0] - 1 : b[1] <= 0 ? -b[1] : 9) < 0.6 * (b[1] - b[0])) bad += 0.5; continue; }      // his head is out and his shoulder is not: a sleeve at the edge
-        if (cam.size !== 'eyes' || !mine) bad += (b[0] < EDGE || b[1] > 1 - EDGE ? 1 : 0) + (b[3] > 1 - EDGE + 0.004 ? 1 : 0); if (q === m) seen.push(b); if (q !== m || !m.to) late.push(b); }
+        if (cam.size !== 'eyes' || !mine) bad += (b[0] < EDGE || b[1] > 1 - EDGE ? 1 : 0) + (b[3] > 1 - EDGE + 0.004 ? 1 : 0); if (portrait && mine && b[1] > 1 - UI_RIGHT + 0.004) bad += 1; if (q === m) seen.push(b); if (q !== m || !m.to) late.push(b); }
       for (const S of [seen, late]) S.forEach((a, i) => S.slice(i + 1).forEach(b => { const w = (Math.min(a[1], b[1]) - Math.max(a[0], b[0])) / Math.min(a[1] - a[0], b[1] - b[0]); if (w > 0.1) bad += 1 + w; })); }
     if (one) { const m = people[one]; if (before.m && Math.hypot(before.m.x - m.x, before.m.z - m.z) < 0.8 && cam.move !== 'follow') { const s = tall(c, m) / tall(before.end, before.m); if (s < 4 / 3 && s > 0.75 && Math.abs(turnTo(round(c, m) - round(before.end, before.m))) < CUT) bad += 1; } }
     const now = sides(c, people); for (const [n, s] of Object.entries(before.sides || {})) if (n in now && now[n] !== s) bad += 1.5;
     for (const n of who) { const m = people[n]; if (m.to && Number.isFinite(m.look)) nice -= 0.3 * Math.max(0, Math.abs(turnTo(m.look - round(c, m))) - 1.2); }      // who walks is seen from before him
     for (const n of say) { const m = people[n]; if (m && Number.isFinite(m.look)) nice -= 0.5 * Math.max(0, Math.abs(turnTo(m.look - round(c, m))) - SPEAKS); }
     if (who.length > 1) { const a = Math.atan2(c.p[0] - c.look[0], c.p[2] - c.look[2]); let m = 0.75; who.forEach((n, i) => who.slice(i + 1).forEach(q => { m = Math.min(m, Math.abs((people[n].x - people[q].x) * Math.cos(a) - (people[n].z - people[q].z) * Math.sin(a))); })); nice += m; }      // two people stand well apart across the picture
+    if (portrait && who.length > 1) nice -= 0.5 * Math.max(...who.map(n => tall(c, people[n])));      // upright: they fill the height, one a little before the other
     const at = thing || [people[who[0]].x, 0, people[who[0]].z], gap = Math.min(0.42, ...Object.entries(people).filter(([n]) => !who.includes(n)).map(([, m]) => near([m.x, 0, m.z], who.length > 1 ? c.look : at, c.p)));
     const score = gap + nice - Math.abs(o) * 0.006 - (wide - 1) * 0.4 - Math.max(0, c.fov - 50) * 0.01 - 10 * bad; all.push({ pick, bad, score, ends }); }
   all.sort((a, b) => b.score - a.score || Math.abs(a.pick[0]) - Math.abs(b.pick[0])); if (!blocks) return all[0];
@@ -68,9 +72,17 @@ export function choose(cam, views, people, things, asp, before = {}, say = [], b
   let best = null; for (const a of all) { if (best && best.score >= a.score) break; const n = Math.max(...a.ends.map(hides)), score = a.score - 20 * n; if (!best || score > best.score) best = { ...a, bad: a.bad + 2 * n, score }; }
   return best;
 }
+// UPRIGHT: the best place for this shot's camera; a shot that cannot be made upright becomes a closer one of the same person (the row's words are changed), never black bars and never a cut head
+export function upright(s, views, asp, before = {}, blocks = null) {
+  const c = s.cam, ask = () => choose(c, views, s.people, s.things, asp, before, s.say || [], blocks); if (c.size === 'eyes') c.size = 'face';
+  let { who } = seat(c, s.people, s.things); if (who.length === 1 && s.people[who[0]].to) c.move = 'follow';      // who walks is followed: the picture is not opened to hold the whole way
+  let got = ask(); if (got.bad >= 1 && who.length > 1) { const one = who.includes(s.lead) ? s.lead : who[0]; Object.assign(c, { on: one, size: 'waist', move: s.people[one].to ? 'follow' : 'still' }); who = [one]; got = ask(); }
+  if (got.bad >= 1 && who.length === 1 && c.size !== 'face') { c.size = 'face'; got = ask(); }
+  return got;
+}
 // The picks of shots in a row, [{cam, people, things, say}] (null = a flat insert): each knows the picture before it, so a cut changes the size or the angle, and two people keep their sides until somebody walks
 export function picks(list, views, asp, blocks = null) {
-  let before = {}; return list.map(s => { if (!s) { before = { sides: before.sides }; return null; } const { pick } = choose(s.cam, views, s.people, s.things, asp, before, s.say || [], blocks), c = camera(s.cam, views, s.people, s.things, asp, 0, null, pick), one = s.cam.on !== 'all' && SIZES[s.cam.size] && s.people[s.cam.on], still = s.cam.move === 'still';
+  let before = {}; return list.map(s => { if (!s) { before = { sides: before.sides }; return null; } const { pick } = asp < 1 ? upright(s, views, asp, before, blocks) : choose(s.cam, views, s.people, s.things, asp, before, s.say || [], blocks), c = camera(s.cam, views, s.people, s.things, asp, 0, null, pick), one = s.cam.on !== 'all' && SIZES[s.cam.size] && s.people[s.cam.on], still = s.cam.move === 'still';
     before = { m: one && !(one.to) ? one : null, end: still ? c : camera(s.cam, views, s.people, s.things, asp, 1, null, pick), sides: { ...before.sides, ...sides(c, s.people) } }; return pick; });
 }
 // The key light of a shot: the room's own, brought round to the face one looks at (want = where that face looks) until it falls on it from at most 35 degrees beside; never from behind the back wall. Its height stays.
