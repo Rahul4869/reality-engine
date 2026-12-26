@@ -97,14 +97,18 @@ def _no_voice(p, ep, why):
     except Exception as x: log(f"the line about the waiting long film was not sent: {scrub(x)[:120]}", "WARN")
     raise Waits(f"voice: {why}")
 
-def _no_people(p, ep, wd, why):
-    """Somebody of the one long film without Shorts got no sheet: the sheets that came are paid, so they are kept, and the film waits, told once - the desk gives that person other words or asks again (26 Dec 2026). Raises Waits."""
+def _stays(p, ep, what, why):
+    """The one long film without Shorts is never given up for a person, a picture or a clip nobody could make: what is paid is kept and the film waits, told once - the desk gives it other words or starts it again (26 Dec 2026). Raises Waits."""
     from whatifs import notify as NT
+    try: NT.send("slot_skipped", f"The long film '{p['title']}' waits: {why}. What is made of it is kept, nothing of it is lost.", episode=ep, dedupe_key=f"set_{what}|{p['id']}")
+    except Exception as x: log(f"the line about the waiting long film was not sent: {scrub(x)[:120]}", "WARN")
+    raise Waits(f"{what}: {why}")
+
+def _no_people(p, ep, wd, why):
+    """Somebody got no sheet: the sheets that came are paid, so they are kept first. Raises Waits."""
     names = sorted(n for n in os.listdir(wd) if re.fullmatch(r"sheet_[A-Z0-9_]+\.png", n))
     if names: _store(p, "sheets", wd, names, {"who": [n[6:-4] for n in names]})
-    try: NT.send("slot_skipped", f"The long film '{p['title']}' waits: {why}. What is made of it is kept, nothing of it is lost.", episode=ep, dedupe_key=f"set_people|{p['id']}")
-    except Exception as x: log(f"the line about the waiting long film was not sent: {scrub(x)[:120]}", "WARN")
-    raise Waits(f"people: {why}")
+    _stays(p, ep, "people", why)
 
 class Waits(RuntimeError): pass
 
@@ -409,7 +413,11 @@ def make(p, ep, wd):
                     raise
                 for k in new:
                     with Image.open(new[k][0]) as im: im.convert("RGB").save(at(f"p{k:03d}.png"))
-            dry = _dry(ep, "picture", some, got); gone = [k for k in some if k not in got and k not in dry]; bad = gone if only else []; gone = [] if only else gone; lost |= set(gone); _lost(xs, lost); _store(p, f"pictures{some[0]:03d}" + (f"-{now_utc():%d%H%M%S%f}" if only or anew else ""), wd, [f"p{k:03d}.png" for k in got], {"lost": gone, **({"anew": cell} if anew and not dry else {})}); todo = todo[len(some):]
+            dry = _dry(ep, "picture", some, got); gone = [k for k in some if k not in got and k not in dry]; bad = gone if only else []; gone = [] if only else gone; stop = _lost(xs, lost | set(gone)) if gone else ""
+            if stop and not p.get("alone"): raise Held(stop)
+            if stop: stop += PICS._off(ep, "png", gone); gone = []      # asked for again by the next start: what came with them is kept
+            lost |= set(gone); _store(p, f"pictures{some[0]:03d}" + (f"-{now_utc():%d%H%M%S%f}" if only or anew or stop else ""), wd, [f"p{k:03d}.png" for k in got], {"lost": gone, **({"anew": cell} if anew and not dry else {})}); todo = todo[len(some):]
+            if stop: _stays(p, ep, "pictures", stop)
             if dry: _no_money(p, ep, len(dry) * by[-1]._price(by[-1].PICTURE), f"what this film may cost leaves nothing for the picture of shot {', '.join(map(str, dry))}")
         if only: raise Waits(LOOKS + (f"; no faultless one was made for shot {', shot '.join(map(str, bad))}: the next start asks again" if bad else ""))
         for k in sorted(lost): _other_side(fs, k, lost); _fell(ep, "shots that show another shot's picture", k)
@@ -423,6 +431,7 @@ def make(p, ep, wd):
             for k in got: os.replace(got[k][0], at(f"c{k:03d}.mp4"))
             _store(p, "clips", wd, [f"c{k:03d}.mp4" for k in clips if os.path.exists(at(f"c{k:03d}.mp4"))]); bad = [k for k in film_ if k not in got]
             if dry := _dry(ep, "clip", film_, got): _no_money(p, ep, len(dry) * by[-1]._price(by[-1].CLIPS[0]), f"what this film may cost leaves nothing for the clip of shot {', '.join(map(str, dry))}")
+            if bad and p.get("alone"): _stays(p, ep, "clips", f"a fault stays in the clip of shot {', '.join(map(str, bad))}" + PICS._off(ep, "mp4", bad))
             if bad: raise Held(f"a fault stays in the clip of shot {', '.join(map(str, bad))}")
     except PICS.Held as x: raise Held(str(x))
     finally:
@@ -445,8 +454,9 @@ def _dry(ep, what, want, got):
     return [k for k in want if k not in got and (what, k) in PICS._count(ep).get("dry", ())]
 
 def _lost(xs, lost):
+    """What stops the film when these shots have no faultless picture; "" = the shot before each is shown instead."""
     must = [k for k in lost if k == 1 or xs[k - 1]["hero"] or any((x["clip"] or x["back"]) and (i == k or x.get("same") == k) for i, x in enumerate(xs, 1))]
-    if must or len(lost) > LOST_MOST: raise Held(f"no faultless picture was made for shot {', '.join(map(str, sorted(must or lost)))}")
+    return f"no faultless picture was made for shot {', '.join(map(str, sorted(must or lost)))}" if must or len(lost) > LOST_MOST else ""
 
 def _other_side(fs, k, lost):
     """Shot k has no picture: it shows the one before it, from another side."""
@@ -473,7 +483,7 @@ def _film(p, now):
         _FELL.pop(ep, None); made, v = make(p, ep, os.path.join(WORK, ep))
     except Waits as x:
         log(f"set film {ep}: {scrub(x)[:200]}", "INFO", ep); q = SPL.alone() if p.get("alone") else SPL.current()
-        if not str(x).endswith("goes on from here"): q["film"].update(jobs=f["jobs"] - 1, **({"after": iso(now + dt.timedelta(hours=REST_H))} if str(x).startswith(("money", "voice", "people")) else {})); SPL.keep({k: v for k, v in q.items() if k != "over"}, now)      # a wait for money, for the voice, for a person or for his Resume is no job lost
+        if not str(x).endswith("goes on from here"): q["film"].update(jobs=f["jobs"] - 1, **({"after": iso(now + dt.timedelta(hours=REST_H))} if str(x).startswith(("money", "voice", "people", "pictures", "clips")) else {})); SPL.keep({k: v for k, v in q.items() if k != "over"}, now)      # a wait for money, for the voice, for a piece nobody could make or for his Resume is no job lost
         return {"ok": False, "waits": str(x), "id": ep}
     except (Held, ST.Held) as x: return _none(p, scrub(x)[:200], now)
     finally: G.film_over()

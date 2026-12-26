@@ -172,18 +172,20 @@ def _fal(model, args, http):
 
 
 _SAID = threading.local()       # Google's own reason for the last refusal of this thread (26 Dec 2026): read by who writes the log, for call() itself never writes one
+# its page "API errors", Generation blocked codes (read 26 Dec 2026): "When you receive one of these codes, modify your input" - the same words sent again are refused again
+BLOCKED = ("safety", "recitation", "language", "prohibited_content", "spii", "blocklist", "jailbreak", "image_safety", "image_prohibited_content", "image_recitation", "image_other", "content_blocked")
 def reason():
-    """(its code word, its sentence) of this thread's last answer from Google; ("", "") = it was no refusal, or it gave none. The sentence may repeat the order's words: it belongs into no public log."""
-    why = getattr(_SAID, "why", ("", "")); _SAID.why = ("", ""); return why      # read once: a later no of another seller never carries it
+    """The code word of this thread's last refusal by Google, read once, so a later no of another seller never carries it; "" = it was none, or it gave no word. Its sentence is never kept: it may repeat the order's words."""
+    why = getattr(_SAID, "why", ""); _SAID.why = ""; return why
 
 def _reason(r):
-    try: e = r.json()["error"]; code = next((str(c) for c in (e.get("code"), e.get("status")) if re.fullmatch(r"[A-Za-z_]{3,40}", str(c or ""))), ""); return code, " ".join(str(e.get("message") or "").split())[:300]
-    except Exception: return "", ""
+    try: e = r.json()["error"]; return next((str(c) for c in (e.get("code"), e.get("status")) if re.fullmatch(r"[A-Za-z_]{3,40}", str(c or ""))), "")
+    except Exception: return ""
 
 def _gem(body, http):
     """ONE Google Interactions request (synchronous). -> (state, reply, why). R2: a refused request or no connection = failed; else not readable = unsettled.
     A 5xx is a refusal too: Google bills no request it answers with a 4xx or a 5xx (its page Billing, "Am I charged for failed, blocked, or canceled requests?", read 24 Dec 2026)."""
-    h = {"x-goog-api-key": _key("google"), "content-type": "application/json"}; _SAID.why = ("", "")
+    h = {"x-goog-api-key": _key("google"), "content-type": "application/json"}; _SAID.why = ""
     try: r = http.post(GEM, headers=h, json=body, timeout=(10, 600))
     except requests.exceptions.ConnectTimeout: return "failed", None, "Google: no connection"
     except Exception as e: return "unsettled", None, "Google unanswered (%s): it may be billed" % type(e).__name__

@@ -2,7 +2,7 @@
 import json, shutil
 import pytest
 from whatifs import core, samplekinds as SK, setfilm as SF, setplan as SPL, storypics as PICS
-from tests.test_alonelong_25dec import job, one, paper      # noqa: F401 - fixtures
+from tests.test_alonelong_25dec import job, one, paper, steps      # noqa: F401 - fixtures
 from tests.test_set_film import made      # noqa: F401 - fixture
 from tests.test_story_run import road      # noqa: F401 - fixture
 
@@ -14,7 +14,7 @@ def leaf(road):
 
 LOOK = "the-photo 3000 look 1,6"
 
-def _refuses(monkeypatch, who, times):
+def _refuses(monkeypatch, who, times, code=""):
     """The maker refuses the sheet of `who` so many times (nothing is billed), and brings everything else."""
     left = [times]; asked = []
     from whatifs import sellers as SL
@@ -23,7 +23,7 @@ def _refuses(monkeypatch, who, times):
         key = str(path).rsplit("bought_", 1)[-1].rsplit("_", 1)[0]
         if kind == "pic_google":
             asked.append(key)
-            if key == who and left[0] > 0: left[0] -= 1; raise RuntimeError("pic_google: Google refused the request (400) - nothing billed")
+            if key == who and left[0] > 0: left[0] -= 1; SK._SAID.why = code; raise RuntimeError("pic_google: Google refused the request (400) - nothing billed")
         return real(kind, text, ep, path, **k)
     monkeypatch.setattr(SL, "buy", door); return asked
 
@@ -60,12 +60,28 @@ class _R:
 @pytest.mark.parametrize("body, said", [({"error": {"code": "image_prohibited_content", "message": "words of the prompt"}}, "image_prohibited_content"), ({"error": {"code": 400, "status": "INVALID_ARGUMENT", "message": "x"}}, "INVALID_ARGUMENT"), ([], ""), (None, ""), ({"error": "no"}, ""), ({"error": {"code": "a b <c>"}}, "")])
 def test_the_makers_own_reason_is_kept_and_its_line_stays_as_it_was(monkeypatch, body, said):
     monkeypatch.setattr(SK, "_key", lambda who: "k"); http = type("H", (), {"post": staticmethod(lambda *a, **k: _R(body))})
-    assert SK._gem({}, http) == ("failed", None, "Google refused the request (400)") and SK.reason()[0] == said and SK.reason() == ("", "")      # read once: a later no of another seller never carries it
-    ok = type("H", (), {"post": staticmethod(lambda *a, **k: type("R", (), {"status_code": 200, "json": lambda self: {}})())}); SK._gem({}, ok); assert SK.reason() == ("", "")
+    assert SK._gem({}, http) == ("failed", None, "Google refused the request (400)") and SK.reason() == said and SK.reason() == ""      # read once: a later no of another seller never carries it
+    ok = type("H", (), {"post": staticmethod(lambda *a, **k: type("R", (), {"status_code": 200, "json": lambda self: {}})())}); SK._gem({}, ok); assert SK.reason() == ""
 
-def test_the_public_log_says_the_reason_and_never_the_makers_sentence(one, monkeypatch, tmp_path, capsys):
-    one("LONG_ALONE", LOOK); new = _new(); _refuses(monkeypatch, new[0], 9); monkeypatch.setattr(SK, "reason", lambda: ("image_safety", "the prompt says a secret line")); _start(tmp_path)
-    out = capsys.readouterr().out; assert "image_safety" in out and "secret line" not in out; core.flush_log(); assert "secret line" in json.dumps(core.store().rows("Run_Log"))
+def test_the_log_and_the_card_say_the_makers_code_word_and_words_it_refuses_are_not_sent_again(one, monkeypatch, tmp_path, capsys):
+    """Google's own page: "When you receive one of these codes, modify your input": the same words once more are a wasted start."""
+    from whatifs import notify as NT
+    one("LONG_ALONE", LOOK); new = _new(); asked = _refuses(monkeypatch, new[0], 9, "image_recitation"); told = []; monkeypatch.setattr(NT, "send", lambda kind, text, **k: told.append(text) or "id"); r = _start(tmp_path)
+    assert asked.count(new[0]) == 1 and "image_recitation" in r["waits"] and any("image_recitation" in t for t in told) and "image_recitation" in capsys.readouterr().out
+
+def _all_pictures(monkeypatch, bad):
+    monkeypatch.setattr(PICS, "look", lambda f, fs, k, *a, **q: {"faults": [("arm", "a third arm")], "appeal": 2.0, "draw": "two arms"} if k in bad else {"faults": [], "appeal": 7.0, "draw": ""})
+
+def test_a_must_picture_nobody_could_make_waits_and_the_others_of_its_batch_are_kept(one, steps, monkeypatch, tmp_path):
+    """Before: the film was closed for it, and the whole batch round it was paid and lost."""
+    one("LONG_ALONE", "the-photo 3000"); _all_pictures(monkeypatch, {1}); a = _start(tmp_path); p = SPL.alone(); assert a.get("waits", "").startswith("pictures:") and "shot 1" in a["waits"] and p and p["film"]["jobs"] == 0, a
+    drew = {k for kind, k in steps if kind == "pic_google_wide"}; assert len(drew) > 1; steps.clear(); _all_pictures(monkeypatch, set()); b = _start(tmp_path)
+    assert b["ok"] and b["id"] == a["id"] and [k for kind, k in steps if kind == "pic_google_wide"] == [1], (b, steps)
+
+def test_a_clip_with_a_fault_waits_too_and_the_whole_ones_are_kept(one, steps, monkeypatch, tmp_path):
+    one("LONG_ALONE", "the-photo 3000"); clips = SPL.clips(SPL.alone()["film"]["script"]); assert len(clips) > 1; good = {"faults": [], "appeal": 7.0, "draw": ""}
+    monkeypatch.setattr(PICS, "look", lambda f, fs, k, *a, **q: {"faults": [("arm", "a third arm")], "appeal": 2.0, "draw": "two arms"} if k == clips[0] and str(f).endswith(".mp4") else good); a = _start(tmp_path)
+    assert a.get("waits", "").startswith("clips:") and SPL.alone(), a; steps.clear(); monkeypatch.setattr(PICS, "look", lambda *a, **q: good); b = _start(tmp_path); assert b["ok"] and {k for _, k in steps} == {clips[0]}, (b, steps)
 
 def test_a_film_the_old_code_closed_goes_on_when_the_desk_empties_that_cell(one, monkeypatch, tmp_path):
     """Its row says "none: nobody could draw ...": emptied by hand it is the same film, with its voices, its number and what it has spent."""
