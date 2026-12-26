@@ -1,0 +1,5 @@
+// EXAMPLE: the four moving cameras, one after the other (a film may use a moving camera in one shot of four at most)
+import { place } from './kitchen.js'; import { box } from './shapes.js';
+export const scene = { d: 10, place, build(root, api, K) { K.plate.visible = false; K.note.visible = false; },
+  cast: { you: { at: { x: -1.6, z: 1.5, yaw: 1.57 }, seed: 1, deeds: [{ t: 0, do: 'walk', to: { x: 1.0, z: 1.7, yaw: 0.2 } }, { t: 3.0, do: 'look_at_watch' }, { t: 5.2, do: 'shrug' }, { t: 7.4, do: 'listen', arms: 'crossed' }], face: [[0, 'calm'], [3.4, 'doubt'], [5.2, 'proud'], [7.5, 'deadpan']], look: [[2.7, 'camera', { head: 0.7 }]] } },
+  shots: [{ name: 'follow', t0: 0, t1: 2.8, size: 'whole', on: 'you', from: 20, move: 'follow' }, { name: 'push_in', t0: 2.8, t1: 5.1, size: 'face', on: 'you', from: 10, move: 'push_in', start: 2.2 }, { name: 'pull_back', t0: 5.1, t1: 7.2, size: 'waist', on: 'you', from: -12, move: 'pull_back' }, { name: 'round', t0: 7.2, t1: 10, size: 'waist', on: 'you', from: 20, move: 'round', deg: 60 }] };
