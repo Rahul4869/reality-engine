@@ -128,8 +128,8 @@ def test_g_a_public_film_is_scheduled_at_the_plans_hour_on_a_day_of_its_own(road
     from whatifs import spinoff as SPO, manage as MG
     at = []; monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, publish_at=None, **k: at.append(publish_at) or {"yt_id": f"vid{len(at)}", "status": "POSTED"})
     assert CF.run(NOW)["ok"] and CF.run(NOW)["ok"]
-    a, b = (core.parse_iso(x) for x in at); plan = MG.next_slots(5, after=NOW)
-    assert a == plan[0] and b == plan[1] and a.astimezone(MG.ET).date() != b.astimezone(MG.ET).date()
+    a, b = (core.parse_iso(x) for x in at); plan = MG.next_slots(5, after=NOW, days=range(7))      # any day, two days apart at three a week (26 Dec 2026)
+    assert a == plan[0] and b == plan[2] and a.astimezone(MG.ET).date() != b.astimezone(MG.ET).date()
 
 def test_g_the_schedule_is_youtubes_own(monkeypatch):
     from whatifs import spinoff as SPO, publish as PUB, publicdoor as DOOR, release as REL
