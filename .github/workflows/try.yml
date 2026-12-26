@@ -1,0 +1,49 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "python tests/_try_stills.py"
+          - "python tools/gen_docs.py && cp docs/CURRENT/SYSTEM.md out/"
+          - "python tools/gen_docs.py >/dev/null 2>&1; python -m pytest -q -p no:cacheprovider tests/test_scenecut_26dec.py tests/test_stageshot.py tests/test_stageinsert.py tests/test_comicstage.py tests/test_stagefilm.py tests/test_stageplaces.py tests/test_stagejob.py tests/test_comicfilm.py tests/test_docs_current.py tests/test_v12_b0b.py tests/test_mend_11dec.py tests/test_seo_words.py"
+          - "python tools/gen_docs.py >/dev/null 2>&1; python -m pytest -q -p no:cacheprovider tests/test_stagewrite.py tests/test_v12_b10.py tests/test_v12_floor_report.py tests/test_rehearse_22dec.py tests/test_v12_drawn.py tests/test_v12_drift.py tests/test_v12_org.py tests/test_v12_exec.py tests/test_v82.py"
+          - "git fetch -q --depth 1 origin 979cda3f && git checkout -qf FETCH_HEAD && python -m pytest -q -p no:cacheprovider tests/test_stagewrite.py tests/test_v12_b10.py tests/test_v12_floor_report.py tests/test_rehearse_22dec.py tests/test_v12_drawn.py tests/test_v12_drift.py tests/test_v12_org.py tests/test_v12_exec.py tests/test_v82.py"
+          - "python tools/gen_docs.py >/dev/null 2>&1; python -m pytest -q -p no:cacheprovider tests/test_alarms_24dec.py tests/test_closed_24dec.py tests/test_day_25dec.py tests/test_firstpush_lock_24dec.py tests/test_follow1_page.py tests/test_follow2_parts.py tests/test_g2b_mends_23dec.py tests/test_hunt_money_24dec.py tests/test_job61_doors.py tests/test_k2_losses.py tests/test_m9_public_door.py tests/test_new_channel_24dec.py tests/test_ownhand_24dec.py tests/test_partb_to.py tests/test_pr2_mends_24dec.py tests/test_rawtext_25dec.py tests/test_rulings2_24dec.py tests/test_second_channel_key.py tests/test_setjoin_25dec.py tests/test_shown_24dec.py tests/test_stock_24dec.py tests/test_update2_g15.py tests/test_v12_f314.py tests/test_v12_ladder.py tests/test_v12_money.py tests/test_v12_owner.py tests/test_v12_u1fix_187.py tests/test_youtube_refuses_22dec.py"
+          - "python tools/gen_docs.py >/dev/null 2>&1; python -m pytest -q -p no:cacheprovider tests/test_af_L1.py tests/test_audit_15dec_partc.py tests/test_codex1_24dec.py tests/test_duet20_f3_judged_word.py tests/test_fm1_one_sender.py tests/test_follow1_question.py tests/test_format_c.py tests/test_gravest_24dec.py tests/test_hunt_outside_25dec.py tests/test_job61_joined.py tests/test_kept_25dec.py tests/test_mendonce_24dec.py tests/test_onepost.py tests/test_partb_d_contract.py tests/test_patch2_runs.py tests/test_pr68_mends_24dec.py tests/test_read69_24dec.py tests/test_s1d_joins.py tests/test_seo_terms_24dec.py tests/test_short_parts_23dec.py tests/test_stage1_life.py tests/test_story_noask_24dec.py tests/test_update2_g8.py tests/test_v12_floor.py tests/test_v12_launch.py tests/test_v12_motion.py tests/test_v12_release.py tests/test_watch_25dec.py"
+          - "python tools/gen_docs.py >/dev/null 2>&1; python -m pytest -q -p no:cacheprovider tests/test_ai_answer_24dec.py tests/test_byhand_24dec.py tests/test_comiccheck.py tests/test_film_switches_24dec.py tests/test_fm4_public_log.py tests/test_follow2_gap.py tests/test_full_size_23dec.py tests/test_hangs_22dec.py tests/test_hunt_watch_25dec.py tests/test_judge_here.py tests/test_m3_thirteenth.py tests/test_monthcount_24dec.py tests/test_ow8_pace.py tests/test_partb_d_release.py tests/test_posting_24dec.py tests/test_public_log_22dec.py tests/test_review1_s.py tests/test_s1d_sellers.py tests/test_set_judge.py tests/test_shortlearn_23dec.py tests/test_steady2_24dec.py tests/test_twice_roads_24dec.py tests/test_v12_f302.py tests/test_v12_hdgate.py tests/test_v12_look.py tests/test_v12_opening.py tests/test_v12_repairc_2.py tests/test_years_24dec.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
