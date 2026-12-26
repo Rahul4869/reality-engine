@@ -43,7 +43,8 @@ def figures(ids, seen, end):
     return len(ids), len(seen), max(gaps)
 
 @pytest.mark.parametrize("every", [1, 5, 7], ids=["the hourly clock", "a tick every five hours", "a tick every seven hours"])      # GitHub's cron is often hours late (the practice lives: five to nine hours between two ticks)
-def test_thirty_days_nobody_ever_puts_a_file_up(ready, every):
+def test_thirty_days_nobody_ever_puts_a_file_up(ready, setting, every):
+    setting("SHORTS_BESIDE_LONG", "40")      # one film a day is more than the ten Shorts January has: this test is about the upload, not about the count
     sid, channel, sent = ready; ids = [sid]; end = DAYS * 24; seen = life(ids, range(1, end + 1), channel, every=every)
     made, out, longest = figures(ids, seen, end)
     print(f"\n30 days, nobody puts a file up, a tick every {every} h: {made} films made, {out} public, longest silence {longest} h")
