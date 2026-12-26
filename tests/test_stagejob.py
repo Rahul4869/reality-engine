@@ -24,6 +24,7 @@ def world(monkeypatch, tmp_path):
         if p["place"] in W.broken: raise CG.NotDrawn("12 frames are missing")
         W.drawn.append(p["place"]); open(path, "wb").write(p["place"].encode()); open(path[:-4] + ".json", "w").write("{}")
     monkeypatch.setattr(CG, "_draw_scene", draw); monkeypatch.setattr(CG.subprocess, "run", lambda cmd, **k: open(cmd[-1], "wb").write(b"film"))
+    from whatifs import machine_time as MT; monkeypatch.setattr(MT, "repo_public", lambda: True)
     monkeypatch.setattr(BLD, "dispatch", lambda w, i, ref="main": W.sent.append((w, i)) or True); monkeypatch.setattr(MG, "paused", lambda: W.off); monkeypatch.setattr(SF, "_BY_HAND", set())
     W.p = {"id": "SC1", "step": "scenes"}; W.wd = lambda n: str(tmp_path / n); monkeypatch.setattr(SJ, "WORK", str(tmp_path / "work")); monkeypatch.setattr(SJ, "_keep", lambda p: None)
     store(W.p, "script", *(lambda d: (d, ["script.json"]))(_dump(tmp_path, "script.json", SCRIPT))); store(W.p, "voice", *(lambda d: (d, ["voice.json"]))(_dump(tmp_path, "voice.json", V)))
@@ -33,9 +34,9 @@ def world(monkeypatch, tmp_path):
 def _dump(d, n, v): open(d / n, "w").write(json.dumps(v)); return str(d)
 
 def test_the_film_asks_for_four_machines_once_and_waits(world):
-    for h in (0, 1):
+    for h in (0, 0.9):
         with pytest.raises(SF.Waits, match="drawn"): SJ.scenes(world.p, SCRIPT, V, world.wd("a"), NOW + dt.timedelta(hours=h))
-    assert world.sent == [("stage.yml", {"film": "SC1"})] and world.drawn == []
+    assert world.sent == [("stage.yml", {"film": "SC1", "road": "machines"})] and world.drawn == []
 
 def test_each_machine_draws_its_share_and_keeps_each_scene_at_once(world):
     for k in range(4): assert SJ.part("SC1", k, NOW)["ok"]
@@ -47,11 +48,11 @@ def test_a_scene_that_failed_does_not_take_the_others_with_it_and_is_asked_again
     with pytest.raises(SF.Waits): SJ.scenes(world.p, SCRIPT, V, world.wd("c"), NOW)
     world.broken = set(); world.drawn.clear(); [SJ.part("SC1", k, NOW) for k in range(4)]; assert world.drawn == ["bus"] and SJ.scenes(world.p, SCRIPT, V, world.wd("c"), NOW)
 
-def test_a_run_that_died_is_started_again_after_three_hours_and_three_times_at_most(world):
+def test_a_run_that_brought_no_end_is_asked_again_after_an_hour_and_three_times_at_most(world):
     t = NOW
     for n in range(1, 4):
         with pytest.raises(SF.Waits): SJ.scenes(world.p, SCRIPT, V, world.wd("d"), t)
-        assert len(world.sent) == n; t += dt.timedelta(hours=3, minutes=1)
+        assert len(world.sent) == n; t += dt.timedelta(hours=1, minutes=1)
     with pytest.raises(SF.Held, match="three"): SJ.scenes(world.p, SCRIPT, V, world.wd("d"), t)
 
 def test_a_new_round_of_mends_has_its_own_three_starts(world):
@@ -72,11 +73,11 @@ def test_another_film_or_none_draws_nothing(world):
     assert SJ.part("SC2", 0, NOW)["ok"] is False and SJ.part("../x", 0, NOW)["ok"] is False and world.drawn == []
 
 def test_the_last_machine_wakes_the_film_only_when_all_is_there(world):
-    assert SJ.done("SC1", NOW) is False and world.sent == []; [SJ.part("SC1", k, NOW) for k in range(4)]; assert SJ.done("SC1", NOW) is True and world.sent == [("special.yml", {"kind": "set"})]
+    assert SJ.done("SC1", NOW) is False and [x[0] for x in world.sent] == ["stage.yml"]; world.sent.clear(); [SJ.part("SC1", k, NOW) for k in range(4)]; assert SJ.done("SC1", NOW) is True and world.sent == [("special.yml", {"kind": "set"})]
     world.sent.clear(); world.p["hand"] = True; SJ.done("SC1", NOW); assert world.sent == [("special.yml", {"kind": "set", "rehearse": "true"})]
 
 def test_the_workflow_gives_the_machines_no_paid_key_and_names_four():
     root = os.path.dirname(os.path.dirname(os.path.abspath(SJ.__file__))); txt = open(os.path.join(root, ".github", "workflows", "stage.yml"), encoding="utf-8").read(); y = yaml.safe_load(txt); draw = y["jobs"]["draw"]
-    assert draw["strategy"] == {"fail-fast": False, "matrix": {"part": [0, 1, 2, 3]}} and SJ.MACHINES == 4 and draw["timeout-minutes"] <= 150 and y["jobs"]["done"]["needs"] == "draw"
-    for k in ("ANTHROPIC", "GEMINI", "FAL", "ELEVEN", "MODAL", "META", "WA_"): assert k not in txt
+    assert draw["strategy"] == {"fail-fast": False, "matrix": {"part": [0, 1, 2, 3]}} and SJ.MACHINES == 4 and draw["timeout-minutes"] <= 150 and y["jobs"]["done"]["needs"] == ["cloud", "draw"]
+    for k in ("ANTHROPIC", "GEMINI", "FAL", "ELEVEN", "META", "WA_"): assert k not in txt
     assert y["permissions"] == {"contents": "read"} and "npm ci --ignore-scripts" in txt and "mesa-vulkan-drivers" in txt and '"$FILM"' in txt      # the film's id goes in as a value, never as words of the script

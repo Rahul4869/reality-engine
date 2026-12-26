@@ -24,7 +24,10 @@ PROTECTED = ("whatifs/qc.py", "whatifs/org/look.py", "whatifs/org/repairs.py", "
              # Job 63 (24 Dec 2026): what tests/test_job63_repairs.py COMPUTES from the source (PAYS below): every file in whatifs/ that buys, holds a price or a ceiling,
              # writes to the public, deletes, judges a film or reads a key
              "whatifs/anim.py", "whatifs/badrule.py", "whatifs/bakeoff.py", "whatifs/beat.py", "whatifs/breakout.py", "whatifs/caretaker.py", "whatifs/carousel.py", "whatifs/cli.py", "whatifs/clipsound.py",
-             "whatifs/cloud_motion.py", "whatifs/cloud_pictures.py", "whatifs/coldstart.py", "whatifs/community.py", "whatifs/dash.py", "whatifs/doctor.py", "whatifs/enforce.py",
+             "whatifs/cloud_motion.py", "whatifs/cloud_pictures.py", "whatifs/cloud_stage.py",
+             # the long film of the stage (26 Dec 2026): who writes, draws, checks and sends it; every file of the drawer (whatifs/stage/) is one of them too: guards() below
+             "whatifs/comiccheck.py", "whatifs/comicfig.py", "whatifs/comicfilm.py", "whatifs/comicidea.py", "whatifs/comicshots.py", "whatifs/comicstage.py", "whatifs/comicwrite.py", "whatifs/storylife.py", "whatifs/stagejob.py", "whatifs/stagerows.py", "whatifs/stagewrite.py",
+             "whatifs/coldstart.py", "whatifs/community.py", "whatifs/dash.py", "whatifs/doctor.py", "whatifs/enforce.py",
              "whatifs/engage.py", "whatifs/facts_watch.py", "whatifs/fakes.py", "whatifs/feeling.py", "whatifs/firstrun.py", "whatifs/format_engine.py", "whatifs/freemotion.py", "whatifs/googleprices.py",
              "whatifs/hooks.py", "whatifs/hours.py", "whatifs/joinfilm.py", "whatifs/judgejob.py", "whatifs/leavelook.py", "whatifs/lifetime.py", "whatifs/living.py", "whatifs/looks.py", "whatifs/media.py", "whatifs/notdone.py",
              "whatifs/notify.py", "whatifs/observatory.py", "whatifs/occasions.py", "whatifs/org/appetite.py", "whatifs/org/audit.py", "whatifs/org/craftbook.py", "whatifs/org/duties.py",
@@ -62,7 +65,7 @@ def pays(src):
 def guards(rel, src=None):
     """Job 63: never live by itself - on PROTECTED, or a file of whatifs/ whose own source pays (a file of next year that nobody listed yet)."""
     rel = str(rel or "").replace("\\", "/")
-    if rel in PROTECTED: return True
+    if rel in PROTECTED or rel.startswith("whatifs/stage/"): return True      # the stage's own files decide how a film looks
     if src is None and rel.startswith("whatifs/") and rel.endswith(".py"):
         try: src = open(os.path.join(ROOT, rel), encoding="utf-8").read()
         except OSError: return False

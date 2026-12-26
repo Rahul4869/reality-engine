@@ -46,10 +46,10 @@ def ready():
     if not os.path.isdir(os.path.join(STAGE, "node_modules", "three")): raise NotDrawn("three.js is not installed: run npm ci in whatifs/stage")
 
 
-def run_draw(paper, out, a, b, procs=2, gl="", limit=5000):
+def run_draw(paper, out, a, b, procs=2, gl="", limit=5000, size=()):
     """Frames a to b of a scene paper into the folder out, by draw.mjs; its last line says how it went."""
     ready()
-    cmd = ["node", os.path.join(STAGE, "draw.mjs"), f"paper={paper}", f"out={out}", f"from={a}", f"to={b}", f"procs={procs}", f"limit={limit}", *([f"gl={gl}"] if gl else [])]
+    cmd = ["node", os.path.join(STAGE, "draw.mjs"), f"paper={paper}", f"out={out}", f"from={a}", f"to={b}", f"procs={procs}", f"limit={limit}", *([f"gl={gl}"] if gl else []), *([f"w={size[0]}", f"h={size[1]}"] if size else [])]
     try: r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=limit + 120)      # a little more: the drawer stops itself first
     except subprocess.TimeoutExpired: raise NotDrawn(f"the drawer did not end within {limit + 120} seconds")
     lines = [x for x in (r.stdout or "").splitlines() if x.strip()]
@@ -83,24 +83,34 @@ def shares(rows, clock, n, fps=SR.FPS):
     return whose
 
 
-def draw(rows, clock, k, path, fps=SR.FPS):
-    """Scene k alone, into path."""
-    _draw_scene(paper(rows, clock, k, fps), path, None)
+def draw(rows, clock, k, path, fps=SR.FPS, size=()):
+    """Scene k alone, into path. size = drawn smaller and enlarged to the film's own shape (where a machine's minutes are counted)."""
+    _draw_scene(paper(rows, clock, k, fps), path, None, **({"size": size} if size else {}))
 
 
-def _draw_scene(p, path, procs):
+def code_words(fps, size=()):
+    """ffmpeg's words between a scene's pictures and its file: the one shape all film pieces have."""
+    return ["-vf", ("scale=1920:1080:flags=lanczos," if size else "") + SHAPE, *CS._code(fps)]
+
+
+def note_file(p, got, path):
+    """A scene's notes beside its film, by film row."""
+    with open(path[:-4] + ".json", "w", encoding="utf-8", newline="\n") as f: json.dump({str(p["shots"][int(i)]["row"]) if i.isdigit() else i: v for i, v in got.items()}, f)
+
+
+def _draw_scene(p, path, procs, size=()):
     """One scene as its own file, in the one shape all film pieces have: written beside, then put in its place, so a stopped run leaves no half scene. Its notes lie beside it, by film row."""
     tmp = tempfile.mkdtemp(prefix="stage_"); part = path + ".part.mp4"
     try:
         sheet = os.path.join(tmp, "paper.json"); frames = os.path.join(tmp, "frames")
         with open(sheet, "w", encoding="utf-8", newline="\n") as f: json.dump(p, f)
-        run_draw(sheet, frames, 0, p["frames"], **({} if procs is None else {"procs": procs}))
+        run_draw(sheet, frames, 0, p["frames"], **({} if procs is None else {"procs": procs}), **({"size": size} if size else {}))
         noted = os.path.join(frames, "notes.json"); got = {}
         if os.path.isfile(noted):
             with open(noted, encoding="utf-8") as f: got = json.load(f)
-        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{p['fps']:g}", "-i", os.path.join(frames, "f%05d.jpg"), "-vf", SHAPE, *CS._code(p["fps"]), part], capture_output=True, text=True, errors="replace")
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{p['fps']:g}", "-i", os.path.join(frames, "f%05d.jpg"), *code_words(p["fps"], size), part], capture_output=True, text=True, errors="replace")
         if r.returncode: raise NotDrawn(f"its file could not be written: {(r.stderr or '').strip()[-600:]}")
-        with open(path[:-4] + ".json", "w", encoding="utf-8", newline="\n") as f: json.dump({str(p["shots"][int(i)]["row"]) if i.isdigit() else i: v for i, v in got.items()}, f)
+        note_file(p, got, path)
         os.replace(part, path)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
