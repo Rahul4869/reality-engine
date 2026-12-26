@@ -1,7 +1,7 @@
 name: Upload check
-# v9.3.1 (L1): the ₹0 upload check. Renders a 20-second test clip (no paid call), uploads it UNLISTED, reads the privacy back and deletes it.
-# Passed -> UPLOAD_LOCK = off: uploads can go public and the YouTube API audit is not needed (YouTube lifted the private lock on 2 Nov 2026).
-# The Pipeline also runs this check by itself before the first paid call, so pressing this button is optional.
+# The free upload check, by hand: a dark clip of 20 seconds goes up PRIVATE on the channel the older Google key opens, is read back (privacy, AI answer, HD) and stays.
+# This job never gets the key of the new channel, and the code refuses our own channel (launch._ours): no test clip ever goes there.
+# Before the first paid call of a new Sheet the pipeline only reads which channel its key opens; it sends no clip.
 on:
   workflow_dispatch:
 permissions:
@@ -9,13 +9,12 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     env:
       SHEET_ID: ${{ secrets.SHEET_ID }}
       G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
       G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
       G_REFRESH: ${{ secrets.G_REFRESH }}
-      G_REFRESH_YT: ${{ secrets.G_REFRESH_YT }}
       G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
       OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
       GH_REPO: ${{ github.repository }}

@@ -66,25 +66,13 @@ def test_a_copy_that_never_went_public_does_not_block_its_retry(setting, tmp_pat
     a = PUB.yt_upload(p, "S", "d", ["t"], short=True, script_sha="s-three"); b = PUB.yt_upload(p, "S", "d", ["t"], short=True, script_sha="s-three")      # held private, then retried
     assert a and b and [(k, s) for _v, k, _f, s, _p in _dr_ledger()] == [("short", "s-three"), ("short", "s-three")]
 
-def test_the_upload_check_writes_no_row_and_its_clip_is_deleted(monkeypatch, setting, tmp_path):
-    """V4b step 2: the upload check is the one upload off the ledger (`ledger=False`) and its clip the one video code deletes - walked on its REAL road."""
-    from whatifs import publish as PUB, launch as LA
-    setting("ANTI_MYTH_ON", "TRUE")
-    assert PUB.yt_upload(_dr_render(tmp_path, "EPDR04.mp4"), "X", "d", ["t"], ledger=False) and _dr_ledger() == []
-    deleted = []; real = PUB.yt_delete
-    monkeypatch.setattr(LA, "FAKE", False); monkeypatch.setattr(LA, "_test_clip", lambda td: _dr_render(tmp_path, "check.mp4"))
-    monkeypatch.setattr(PUB, "yt_delete", lambda vid: deleted.append((vid, real(vid))) or True)
-    LA.upload_check(force=True)
-    assert _dr_ledger() == [] and deleted == [("FAKE_check.mp4", True)], (deleted, _dr_ledger())
-
 def test_a_ledger_video_is_never_deleted(setting, tmp_path):
     from whatifs import publish as PUB
     setting("ANTI_MYTH_ON", "TRUE"); vid = PUB.yt_upload(_dr_render(tmp_path, "EPDR05.mp4"), "X", "d", ["t"])
     with pytest.raises(RuntimeError, match="never deleted"): PUB.yt_delete(vid)
-    assert PUB.yt_delete("FAKE_check.mp4") is True                                                    # the check clip is on no ledger
 
 def test_nothing_but_the_upload_check_calls_yt_delete():
-    """V4b step 2: a code scan - `yt_delete(` is called in `whatifs/launch.py` only (its upload check's clip)."""
+    """A code scan: `yt_delete(` is called nowhere (26 Dec 2026: the upload check keeps its clip too, tests/test_uploadcheck_26dec.py)."""
     def calls(src): return [n.lineno for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Call) and getattr(n.func, "attr", getattr(n.func, "id", "")) == "yt_delete"]
     found = {}
     for top in ("whatifs", "tools"):
@@ -93,7 +81,7 @@ def test_nothing_but_the_upload_check_calls_yt_delete():
                 if f.endswith(".py"):
                     rel = os.path.relpath(os.path.join(d, f), ROOT).replace(os.sep, "/"); n = calls(open(os.path.join(d, f), encoding="utf-8").read())
                     if n: found[rel] = n
-    assert list(found) == ["whatifs/launch.py"] and len(found["whatifs/launch.py"]) == 1, found
+    assert found == {}, found
     assert calls("from whatifs import publish as PUB\nPUB.yt_delete(vid)\n") == [2]                  # planted: a call is seen
 
 def test_a_short_that_went_public_marks_its_render_public(setting, tmp_path):

@@ -527,20 +527,20 @@ def story_waits():
             "the word channel, pick the new channel, save the key you get by mail as the secret G_REFRESH_YT, then run Setup. The Short goes out by itself after that.", default="the Shorts wait; nothing goes to the old channel", dedupe_key="pipeline_stop|channel_unmarked")
     return "the key of our new channel is missing"
 
-def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True, category=None):
-    """privacy: v9.3.1 explicit privacy (e.g. 'unlisted' for the upload check); default = private when scheduled, else public.
+def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True, category=None, guard=True):
+    """privacy: v9.3.1 explicit privacy (e.g. 'private' for the upload check); default = private when scheduled, else public.
     verify: v9.3.1 (L2) read the upload back (lock detector + AI-label read-back).
     hd_gate: v12 B-OWNER (PART 9) - with HD_GATE_ON, an upload that would go public at once (no publish_at, a wanted privacy of public) goes up PRIVATE
     and gets its row on tab HD_Wait; `hdgate` makes it public when YouTube shows it in HD, or at its cap. now = the job's clock (the row's upload time).
     script_sha / ledger: v12 V4b step 2 (ANTI_MYTH_ON) - a file or spoken script already seen public is refused BEFORE any request (ReUpload); every
-    upload but the upload check's (ledger=False) writes its row on tab Upload_Hashes."""
+    upload writes its row on tab Upload_Hashes (ledger=False: none)."""
     led = bool(ledger) and S("ANTI_MYTH_ON", bool); fsha = _file_sha(path) if led else ""
     if led and not fsha: raise RuntimeError(f"upload refused: {os.path.basename(str(path))} could not be read to take its hash (ANTI_MYTH_ON) - nothing was sent")      # RUL-U1c C3: an empty hash matches nothing - never an unguarded upload
     if led: _published(fsha, script_sha)                     # v12 V4b step 2: the ledger is read first - before the body, the offline stand-in and every request
     gate = bool(hd_gate) and not publish_at and (privacy or "public") == "public" and S("HD_GATE_ON", bool)
     from whatifs import drift as DR
     if DR.yt_exceeded("upload", now): raise DR.QuotaHeld(f"YouTube's upload quota is used up until {DR.yt_reset()} - the upload waits, no request is sent")      # v12 DRIFT S7 step 22: never hammered
-    _right_channel()                                                       # 23 Dec 2026: only to the channel Setup marked
+    if guard: _right_channel()                                             # 23 Dec 2026: only to the channel Setup marked; guard=False: the upload check's dark clip alone, which asked itself that it is NOT ours (launch._ours)
     if said := raw(clean_meta(title, "", ())[0]): raise RuntimeError(f"upload refused: its title holds order text ('{said[:20]}') - nothing was sent")      # row L109
     body = yt_body(title, description, tags, publish_at, made_for_kids, ai_label, "private" if gate else privacy, category)
     quiet = _no_notice(short)
@@ -742,9 +742,9 @@ def yt_set_label(vid, on=True):
     except Exception as e: log(f"AI label update failed: {e}", "WARN"); return False
 
 def yt_delete(vid):
-    """v9.3.1: delete a video (used only for the upload-check clip). v12 V4b step 2: a video on the upload ledger is never deleted."""
+    """Deletes a video. Nothing of ours calls it (26 Dec 2026: the upload check's clip stays too), and a video on the upload ledger is refused."""
     if S("ANTI_MYTH_ON", bool) and vid and any(str(r.get("yt_id")) == str(vid) for r in store().rows(LEDGER)):
-        raise RuntimeError(f"refused: {vid} is on the upload ledger (tab {LEDGER}) - an uploaded video is never deleted by code; only the upload check's own clip is")
+        raise RuntimeError(f"refused: {vid} is on the upload ledger (tab {LEDGER}) - an uploaded video is never deleted by code")
     if FAKE: return True
     _yt_count("main", "delete")
     r = requests.delete(YT + f"videos?id={vid}", headers=gheaders(), timeout=30)
