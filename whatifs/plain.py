@@ -79,6 +79,7 @@ TABLE = {
     "audit_p0": (DEADLINE, "A serious audit finding", "{labels}", FREE, "{default}"),
     "wa_currency": (DEADLINE, "Your WhatsApp account is not in rupees", "say yes in your chat to a rupee account, then tap Done", FREE, "WhatsApp may stop on 1 January 2027; your dashboard and your e-mail carry everything"),
     "post_film": (OPEN, "A film to post by hand", "put its file up as private; the pipeline writes the words and opens it", FREE, "{default}"),
+    "cover_swap": (DEADLINE, "A second cover for {video}", "show the second cover, or keep the first", FREE, "{default}"),
     "duty": (OPEN, "A dated duty of yours", "do it, then tap Done", FREE, WAITS),
     "split": (DEADLINE, "How many Shorts this month", "{labels}", FREE, "{default}"),
     "clip_price": (DEADLINE, "A clip price changed", "{labels}", FREE, "{default}"),
