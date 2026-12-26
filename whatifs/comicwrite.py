@@ -1495,6 +1495,16 @@ def run(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None,
     return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": soft_faults(spine) + paper_notes(spine)}
 
 
+def finish(own, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None):
+    """A paper the desk closed by hand: its words and the parts it brings stand as they are; its chapters, its rooms and its shot table are asked as for any film where it has none."""
+    from whatifs import stagewrite as ST
+    ask = ask or _door; purse = Purse(ep, spent, keep, stop); book = Book(ep, work); lines = own["lines"]; order = own.get("cover_order")
+    if order: book.get("cover_order", purse, lambda: order)
+    ch = own.get("chapters") or ST.chapters_step(lines, own.get("title") or "", purse, ask, book)
+    if own.get("rows"): return dict(own, chapters=ch)
+    got = ST.run(own["paper"], lines, ch, book, purse, ask); return {**got, **own, "chapters": ch, "rooms": got["rooms"], "drawer": got["drawer"]}
+
+
 # ------------------------------------------------------------------ part 5: the ends (the law's section THE ARC AND THE ENDS)
 CHAPTERS = (8, 12)
 NEXT = "NEXT_FILM"              # the old tail into a next film: no line may carry it
@@ -1517,17 +1527,24 @@ def tail_faults(lines):
     return F
 
 
-def ends(lines, chapters, title=""):
-    """What the ends of the law break, as "at 83 s: ...": 8 to 12 chapters, none telling the end (a telling word of the title's answer that the title and the names do not
-    already say), no tail after the last answer (tail_faults), no greeting in the first 30 s."""
+def chapter_faults(lines, chapters, title=""):
+    """What the chapters break of it: their number, and a name that tells the end."""
     from whatifs import storyshort as SS
-    T, end = times(estimate(lines)); F = []
+    T, _end = times(estimate(lines)); F = []
     if not CHAPTERS[0] <= len(chapters) <= CHAPTERS[1]: F.append(f"at 0 s: {len(chapters)} chapters, not {CHAPTERS[0]} to {CHAPTERS[1]}")
     known = SS.own(title) | SS.own(" ".join(l.get("who") or "" for l in lines)) | SS.own(" ".join(n for l in lines for n in l.get("name") or []))
     spoil = SS.own(" ".join(l["say"] for l in lines if l.get("answer"))) - known
     for c in chapters:
         hit = SS.own(c["name"]) & spoil; i = c.get("line") or 0
         if hit: F.append(f"at {T[i][0] if 0 <= i < len(T) else 0:.0f} s: the chapter '{c['name']}' tells the end ({', '.join(sorted(hit))})")
+    return F
+
+
+def ends(lines, chapters, title=""):
+    """What the ends of the law break, as "at 83 s: ...": 8 to 12 chapters, none telling the end (a telling word of the title's answer that the title and the names do not
+    already say), no tail after the last answer (tail_faults), no greeting in the first 30 s."""
+    from whatifs import storyshort as SS
+    T, end = times(estimate(lines)); F = chapter_faults(lines, chapters, title)
     for f in tail_faults(lines): i = int(f.split(":")[0].split()[1]); F.append(f"at {T[i][0]:.0f} s: a line speaks into a next film" if "into a next film" in f else f"at {T[i][0]:.0f} s: {f.split(': ', 1)[1]}")
     F += [f"at {T[i][0]:.0f} s: a greeting" for i, l in enumerate(lines) if T[i][0] < FIRST_S and GREETING.search(l["say"])]
     return F

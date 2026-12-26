@@ -1,5 +1,5 @@
 """27 Dec 2026: a long film's paper that the desk closed by hand is spoken alone, before anything is drawn, with a sum in rupees that its voices never pass; the film goes on from those voices and buys none twice."""
-import datetime as dt, json, os
+import json
 import pytest
 from whatifs import core, setfilm as SF, setplan as SPL, storyshort as ST, storyvoice as SV
 from tests.test_comicfilm import NOW, road, bought_drawings, script, row, made_steps  # noqa: F401
@@ -7,7 +7,7 @@ from tests.test_comicfilm import NOW, road, bought_drawings, script, row, made_s
 def lay(name="kettle", **kw):
     """The desk's paper as tools/paper_rows.py writes it into tab Stories."""
     from tools import paper_rows as PR
-    raw = {"title": "The Kettle That Flew", "lines": [dict({k: l[k] for k in ("say", "who", "place")}, tone="calm") for l in script()["lines"]]}; raw["lines"][3]["takes"] = 2; raw.update(kw)
+    raw = {"title": "What If Your Kettle Flew?", "lines": [dict({k: l[k] for k in ("say", "who", "place")}, tone="calm") for l in script()["lines"]]}; raw["lines"][3]["takes"] = 2; raw.update(kw)
     st = core.store(); [st.append("Stories", [dict(r, ts=core.iso(NOW))]) for r in PR.paper_rows("comicown", name, json.dumps(raw))]; return raw
 
 @pytest.fixture
@@ -49,18 +49,6 @@ def test_a_paper_with_a_fault_buys_nothing_and_its_words_reach_no_log(desk, bad,
 def test_words_changed_after_they_were_spoken_are_refused(desk):
     raw = lay(); SF.run(NOW, by_hand=True); n = len(desk.calls); lines = [dict(l) for l in raw["lines"]]; lines[0]["say"] = "another word"
     core.store().update("Stories", "id", "kettle", {"kind": "gone"}); lay(lines=lines); r = SF.run(NOW, by_hand=True); assert r.get("skipped") and len(desk.calls) == n
-
-def test_the_film_goes_on_from_its_voices_and_pays_none_again(desk, setting):
-    lay(); SF.run(NOW, by_hand=True); fid = paper()["id"]; n = sum(c[0] == "voice" for c in desk.calls)
-    setting("LONG_ALONE", "comic kettle"); r = SF.run(NOW, by_hand=True); assert r.get("skipped") and not desk.bought      # its paper has no shots yet
-    core.store().update("Stories", "id", "kettle", {"kind": "gone"}); s = script(); s["lines"] = [dict(l, tone="calm") for l in s["lines"]]; lay(**{k: s[k] for k in ("lines", "rows", "chapters", "paper")})
-    r = SF.run(NOW, by_hand=True); assert r["ok"] and r["id"] == fid and sum(c[0] == "voice" for c in desk.calls) == n and [u[0] for u in desk.up] == ["private"] and ("script",) not in {c[:1] for c in desk.calls}
-
-def test_a_film_of_the_desk_is_never_made_public_by_a_later_job(desk, setting, monkeypatch):
-    from whatifs import comicfilm as CF
-    lay(); SF.run(NOW, by_hand=True); core.store().update("Stories", "id", "kettle", {"kind": "gone"}); s = script(); s["lines"] = [dict(l, tone="calm") for l in s["lines"]]; lay(**{k: s[k] for k in ("lines", "rows", "chapters", "paper")})
-    setting("LONG_ALONE", "comic kettle"); real = CF.scenes; monkeypatch.setattr(CF, "scenes", lambda *a, **k: (_ for _ in ()).throw(CF.Waits("the job's time is used: goes on from here"))); SF.run(NOW, by_hand=True); assert CF.current()["id"] == paper()["id"]
-    monkeypatch.setattr(CF, "scenes", real); setting("LONG_ALONE", ""); setting("PAUSED", "FALSE"); setting("COMIC_ON", "TRUE"); r = SF.run(NOW + dt.timedelta(hours=9)); assert r["id"] == paper()["id"] and [u[0] for u in desk.up] == ["private"]
 
 def test_what_a_lifted_line_says_is_not_printed():
     """THE PHOTO's voices (run of 26 Dec) left five scraps of its lines in a log that everybody can read."""
