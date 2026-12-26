@@ -1857,14 +1857,16 @@ def scene81(out, strips=None, procs=None, lib=None):
     pl = scene_art81(lib, work); bad = check(rows, clock)
     if bad: raise SystemExit("check: " + "; ".join(bad))
     print("check: no fault"); notes = []; t = time.time(); film(rows, pl, clock, out, lib, procs=procs, notes=notes)
-    fr = list(read(out)); share = still_share(fr, 30, freeze_frames(rows, clock, 30))
+    share = still_share(read(out), 30, freeze_frames(rows, clock, 30))      # frame by frame: the whole film is never held in memory
     print(f"made {out}: {end(clock):.2f} s, {len(rows)} shots, {time.time() - t:.1f} s; still {100 * share:.1f} per cent (freezes aside)" + (f"; {said}" if said else ""))
     for x in notes: print("noted:", x)
     if strips:
         os.makedirs(strips, exist_ok=True); sp = spans(rows, clock, 30)
+        last = round(end(clock) * 30) - 1; want = {}
         for k, u, name in STRIPS81:
-            a, b = sp[k]; f0 = max(0, a + int(u * (b - a))); cells = [cv2.resize(fr[min(len(fr) - 1, f0 + 3 * i)], (240, 135), interpolation=cv2.INTER_AREA) for i in range(8)]
-            cv2.imwrite(os.path.join(strips, f"strip{k + 1}_{name}.png"), np.hstack(cells), [cv2.IMWRITE_PNG_COMPRESSION, 9])
+            a, b = sp[k]; f0 = max(0, a + int(u * (b - a))); want[name] = [min(last, f0 + 3 * i) for i in range(8)]
+        need = {n for v in want.values() for n in v}; got = {n: cv2.resize(f, (240, 135), interpolation=cv2.INTER_AREA) for n, f in enumerate(read(out)) if n in need}
+        for k, u, name in STRIPS81: cv2.imwrite(os.path.join(strips, f"strip{k + 1}_{name}.png"), np.hstack([got[n] for n in want[name]]), [cv2.IMWRITE_PNG_COMPRESSION, 9])
         print(f"{len(STRIPS81)} strips in {strips}")
     return out
 
