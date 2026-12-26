@@ -209,3 +209,11 @@ def test_k_the_voice_of_a_cast_member_is_really_asked_for(road, monkeypatch, tmp
     for m, n in ((CF, "_pays"), (CF, "_keep"), (SF, "_store"), (SF, "_clock")): monkeypatch.setattr(m, n, lambda *a, **k: None)
     CF.speak({"id": "SC-K", "flags": {}}, [{"say": "where to", "who": "driver"}], str(tmp_path), [{"name": "driver"}])
     assert asked[0]["driver"] == "Caleb" and SS.CAST == had
+
+
+# ------------------------------------------------------------------ L: no cell name stands twice
+def test_l_no_cell_stands_twice_in_the_shipped_settings():
+    import ast, collections
+    tree = ast.parse(open(core.__file__, encoding="utf-8").read())
+    d = next(n.value for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "DEFAULTS")
+    assert [k for k, n in collections.Counter(k.value for k in d.keys if isinstance(k, ast.Constant)).items() if n > 1] == []
