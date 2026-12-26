@@ -267,9 +267,9 @@ def hard_faults(rows, lines, people, rooms):
     return [f"row {i}: {f}" for i, f in sorted(F, key=lambda x: x[0])]
 
 
-def count_faults(rows, lines):
-    """The counts over the film (the order's points 2, 3, 4, 7 and the eyes), each "row 3: why": code mends what it can, the rest is noted and holds nothing."""
-    n = len(rows); clock = _clock(lines); d = CW.lengths(rows, lines); F = []; cam = [r["camera"] for r in rows]
+def count_faults(rows, lines, clock=None):
+    """The counts over the film (the order's points 2, 3, 4, 7 and the eyes), each "row 3: why": code mends what it can, the rest is noted and holds nothing. clock: the film's real clock, else the estimate."""
+    n = len(rows); clock = clock or _clock(lines); s = [CW._start(r, clock) for r in rows]; d = [b - a for a, b in zip(s, s[1:] + [clock["words"][-1]["t1"] if clock["words"] else 0.0])]; F = []; cam = [r["camera"] for r in rows]
     moved = [i for i, c in enumerate(cam) if c["move"] != "still"]
     if len(moved) > SR.MOVES_MOST * n: F.append(f"row {moved[0]}: {len(moved)} of {n} shots move the camera, at most one in four")
     far = [i for i, r in enumerate(rows) if r["kind"] != "insert" and r["camera"]["size"] not in NEAR]

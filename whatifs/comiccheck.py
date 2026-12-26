@@ -23,6 +23,13 @@ SILENT_DB, SILENT_S = -50, 1.0  # a silence: under this level for this long or l
 TEXT_PX, TEXT_CONTRAST, TEXT_FLOOR = 40, 4.5, 0.8      # words on a picture: at least so many pixels high at 1080, at least this contrast, never below this share of the height (the lowest fifth is the captions')
 TEXT_FIND = 0.7                 # the words are found where their drawing (drawn.font, at any size) matches the grey frame at least this well; else code cannot read them
 TURNS = (-4, -2, 0, 2, 4)       # the degrees a board or a sign is tried at
+# a film of our own stage (rec["drawer"] == "stage"): it moves in every frame, its camera turns through a room, so its own limits; its cuts come from the paper; its frames are read at the drawer's rate, edges and all
+STAGE_FROZEN_S = 0.8
+LONGEST_SHOT_S = 4.5
+LIFE_LEAST = 0.002              # a figure that lives changes at least this share of the pixels while the camera is held (the drawer notes it: rec["life"])
+INSIDE_LEAST = 0.9              # of the head (and the working hand) of the one the camera is on, inside the picture (rec["inside"])
+EMPTY_MEAN, ONE_SHARE, ONE_GREY = 6, 0.97, 2      # black: mean brightness under; empty: more than this share within ONE_GREY levels of one grey
+CHROMA, CHROMA_SHARE, CHROMA_MEAN = 35, 0.22, 20      # strong colour: the median frame has this LAB chroma on this share, and this mean chroma
 NOT_CHECKED = ("is it funny", "is it felt", "voice by ear", "a title already taken")      # what no code and no look here can see
 FINAL = "no mend reaches it"
 
@@ -51,9 +58,9 @@ def frames(path, fps=FPS):
     if not n: raise RuntimeError("the film has no frame")
     runs.append((start / fps, (n - start) / fps)); return {"runs": [r for r in runs if r[1] > 0], "changes": cuts, "seconds": n / fps}
 
-def picture_faults(fr, seconds):
+def picture_faults(fr, seconds, frozen=FROZEN_S):
     """[(s, fault)] of the picture: frozen, still, too few changes in a minute."""
-    out = [(a, f"frozen: nothing changes for {d:.1f} s, over {FROZEN_S} s") for a, d in fr["runs"] if d > FROZEN_S + 1e-9]
+    out = [(a, f"frozen: nothing changes for {d:.1f} s, over {frozen} s") for a, d in fr["runs"] if d > frozen + 1e-9]
     still = [(a, d) for a, d in fr["runs"] if d >= STILL_RUN_S - 1e-9]; tot = sum(d for _a, d in still)
     if seconds > 0 and tot / seconds > STILL_MOST: out.append((still[0][0], f"still: {tot:.1f} s of {seconds:.0f} s stand still ({tot / seconds:.1%}), over {STILL_MOST:.0%}".replace("%", " per cent")))
     cuts = fr["changes"]
@@ -64,6 +71,117 @@ def picture_faults(fr, seconds):
             if n < CHANGES_LEAST: out.append((a, f"{n} picture changes in the minute from here, under {CHANGES_LEAST}")); break
     elif len(cuts) < int(CHANGES_LEAST * seconds / 60.0): out.append((0.0, f"{len(cuts)} picture changes in {seconds:.0f} s, under {CHANGES_LEAST} a minute"))
     return out
+
+
+# ------------------------------------------------------------------ a film of the stage
+def _spans(rows, clock):
+    """[(first frame, frame after the last)] of every row at the drawer's rate, as the paper says (comicstage draws by the same count)."""
+    from whatifs import comicshots as CS, stagerows as SR
+    return CS.spans(rows, clock, SR.FPS)
+
+def stage_frames(path, rows, clock):
+    """The picture of a film of the stage, one reading at the drawer's rate, the whole frame: {"runs": still stretches outside the inserts, "changes": the starts of the rows ON THE PAPER, "seconds",
+    "undrawn": [row] whose start changes nothing in the picture (seen in colour: two rooms may be of one grey), "empty": [frame] black or of one colour (inserts and the last second apart),
+    "colour": (the share of strong colour, the mean LAB chroma) of the median frame, one frame a second}."""
+    import cv2
+    from whatifs import stagerows as SR
+    fps = SR.FPS; sp = _spans(rows, clock); starts = {a: i for i, (a, _b) in enumerate(sp) if i}; total = sp[-1][1] if sp else 0
+    insert = set().union(*[range(a, b) for r, (a, b) in zip(rows, sp) if r.get("kind") == "insert"] or [()])
+    w, h = SIDE; p = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-i", str(path), "-vf", f"fps={fps},scale={w}:{h}:flags=area,format=bgr24", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    ref, start, prev, runs, undrawn, empty, col, n = None, 0, None, [], [], [], [], 0
+    with p.stdout:
+        while len(raw := p.stdout.read(w * h * 3)) == w * h * 3:
+            bgr = np.frombuffer(raw, np.uint8).reshape(h, w, 3); u = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY); g = u.astype(np.int16)
+            moved = ref is None or float((np.abs(g - ref) > MOVE_GREY).mean()) > MOVE_SHARE
+            if moved or n in insert:
+                if ref is not None: runs.append((start / fps, (n - start) / fps))
+                ref, start = (None, n) if n in insert else (g, n)
+            if n in starts and prev is not None and float((cv2.absdiff(bgr, prev).max(axis=2) > CUT_GREY).mean()) <= CUT_SHARE: undrawn.append(starts[n])
+            if n not in insert and n < total - fps:
+                c = np.bincount(u.ravel(), minlength=256)
+                if u.mean() < EMPTY_MEAN or np.convolve(c, np.ones(2 * ONE_GREY + 1), "same").max() > ONE_SHARE * u.size: empty.append(n)
+            if n % fps == 0:
+                lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB).astype(np.float32); c = np.hypot(lab[..., 1] - 128, lab[..., 2] - 128); col.append((float((c > CHROMA).mean()), float(c.mean())))
+            prev = bgr; n += 1
+    if p.wait() != 0: raise RuntimeError("the film's frames could not be read")
+    if not n: raise RuntimeError("the film has no frame")
+    if ref is not None: runs.append((start / fps, (n - start) / fps))
+    return {"runs": [r for r in runs if r[1] > 0], "changes": [a / fps for a in sorted(starts) if a < n], "seconds": n / fps, "undrawn": undrawn, "empty": empty,
+            "colour": (float(np.median([a for a, _ in col])), float(np.median([b for _, b in col])))}
+
+def _people_rows(rows): return [(i, r) for i, r in enumerate(rows) if r.get("kind") != "insert" and r.get("who")]
+
+def _on(r):
+    """The person the camera is on, or None (it is on a thing, or on all)."""
+    on = (r.get("camera") or {}).get("on"); return on if any(p.get("person") == on for p in r.get("who") or []) else None
+
+def note_faults(rows, rec):
+    """[(row, fault)] of what the drawer noted of the middle of each shot: nobody moves, the one the camera is on is not in the picture."""
+    life, inside, out = rec.get("life") or {}, rec.get("inside") or {}, []
+    for i, r in _people_rows(rows):
+        v = life.get(str(i))
+        if v is not None and v < LIFE_LEAST: out.append((i, f"nobody moves in row {i}"))
+        on = _on(r); v = (inside.get(str(i)) or {}).get(on) if on else None
+        if v is not None and v < INSIDE_LEAST: out.append((i, f"row {i}: {on} is only {v * 100:.0f} per cent inside the picture, under {INSIDE_LEAST * 100:.0f}"))
+    return out
+
+def unnoted(rec):
+    """What of this film of the stage the drawer gave no note for: said as not checked, never a pass in silence."""
+    rows = rec.get("rows") or []; life, inside = rec.get("life") or {}, rec.get("inside") or {}
+    some = lambda ids: ", ".join(f"row {i}" for i in ids[:6]) + (f" and {len(ids) - 6} more" if len(ids) > 6 else "")
+    a = [i for i, _r in _people_rows(rows) if life.get(str(i)) is None]
+    b = [i for i, r in _people_rows(rows) if _on(r) and (inside.get(str(i)) or {}).get(_on(r)) is None]
+    return ([f"nobody moves (no note of the drawer): {some(a)}"] if a else []) + ([f"face and hands in the picture (no note of the drawer): {some(b)}"] if b else [])
+
+def _said(ins):
+    """The words insert.js writes in one piece for this insert: a number's figure, a clock's words beside its time, the first of a list, else the text."""
+    what, t = ins.get("what"), " ".join(str(ins.get("text") or "").split())
+    if what == "number": m = re.match(r"\D{0,4}[\d.,:]+\s?%?", t); return m.group(0).strip() if m else t
+    if what == "clock": return " ".join(re.sub(r"\d{1,2}[:.]\d{2}", "", t).split())
+    if what == "list": return re.split(r"\s*[;|]\s*", t)[0]
+    return t
+
+def insert_faults(path, rows, clock, texts):
+    """[(s, row, fault)] of every insert whose words code cannot read in the middle of its shot; texts: the drawer's note {row: {"text", "px"}} of what it wrote and how large."""
+    from whatifs import stagerows as SR
+    out = []
+    for i, (r, (a, b)) in enumerate(zip(rows, _spans(rows, clock))):
+        if r.get("kind") != "insert": continue
+        note = (texts or {}).get(str(i)) or {}; ins = dict(r.get("insert") or {}, **({"text": note["text"]} if note.get("text") else {})); s = _said(ins)
+        if not s: continue
+        t = (a + b) / 2 / SR.FPS; frame = _frame_at(path, t); got = read_words(frame, s)
+        if not got["found"] and len(s.split()) > 1: got = read_words(frame, max(s.split(), key=len))      # the drawer breaks long words into lines: then its longest word
+        if not got["found"]: out.append((t, i, f"the words '{s}' cannot be read by code")); continue
+        px = note.get("px") or got["px"]
+        if px < TEXT_PX: out.append((t, i, f"the words '{s}' are {px:.0f} pixels high, under {TEXT_PX}"))
+        if got["contrast"] < TEXT_CONTRAST: out.append((t, i, f"the words '{s}' stand at a contrast of {got['contrast']:.1f} to 1, under {TEXT_CONTRAST} to 1"))
+        if got["box"][3] > TEXT_FLOOR * 1080: out.append((t, i, f"the words '{s}' stand in the lowest fifth, under a caption"))
+    return out
+
+def stage_faults(path, rec):
+    """([(s, fault, mend)], [soft notes], the frames read) of a film of the stage."""
+    from whatifs import comicshots as CS, comicwrite as CW, stagerows as SR, stagewrite as ST
+    rows, clock = rec["rows"], rec["clock"]; fr = stage_frames(path, rows, clock); sp = _spans(rows, clock); out = []
+    at = lambda i: sp[i][0] / SR.FPS
+    add = lambda t, what, i: out.append((t, what, mend_of_row(rows, i)))
+    for t, what in picture_faults(fr, fr["seconds"], STAGE_FROZEN_S): add(t, what, _row_at(rows, clock, t))
+    for i in fr["undrawn"]: add(at(i), f"row {i} was not drawn: the picture does not change where it starts", i)
+    for i, (a, b) in enumerate(sp):
+        if (b - a) / SR.FPS > LONGEST_SHOT_S + 0.05: add(at(i), f"row {i}: the shot runs {(b - a) / SR.FPS:.1f} s, over {LONGEST_SHOT_S}", i)
+    seen = set()
+    for n in fr["empty"]:
+        i = next((k for k, (a, b) in enumerate(sp) if a <= n < b), len(rows) - 1); g = mend_of_row(rows, i)["scene"]
+        if g not in seen: seen.add(g); add(n / SR.FPS, f"black or empty: the scene of row {g} is not drawn", i)
+    for i, what in note_faults(rows, rec): add(at(i), what, i)
+    for t, i, what in insert_faults(path, rows, clock, rec.get("texts")): add(t, f"row {i}: {what}", i)
+    lines = rec.get("lines") or []; people = CW.cast(lines, {"people": [{"name": p.get("person")} for r in rows for p in r.get("who") or []]})
+    rooms = [{"place": p, "set": s} for p, s in dict((r.get("place"), r.get("set") or r.get("place")) for r in rows).items()]
+    for f in ST.hard_faults(rows, lines, people, rooms):
+        m = re.match(r"row (\d+): ", f); i = int(m.group(1)); add(CS._start(rows[i], clock) if i < len(rows) and isinstance(rows[i], dict) and str(rows[i].get("line", "")).isdigit() and int(rows[i]["line"]) < len(clock["lines"]) else 0.0, f, i)
+    soft = ST.count_faults(rows, lines, clock) if not [r for r in rows if ST.row_faults(r, lines, people, rooms)] else []
+    share, mean = fr["colour"]
+    if share < CHROMA_SHARE or mean < CHROMA_MEAN: soft.append(f"weak colour: {share * 100:.0f} per cent of the median frame is strong (at least {CHROMA_SHARE * 100:.0f}), mean chroma {mean:.0f} (at least {CHROMA_MEAN})")
+    return out, soft, fr
 
 
 # ------------------------------------------------------------------ the sound
@@ -188,7 +306,7 @@ def line_at(clock, t):
 def code_faults(path, rec):
     """([(fault, mend or None)], what was measured) of a made film and its record, Rs 0. A film that cannot be read raises: never a pass."""
     from whatifs import comicshots as CS, qc as QC, setjudge as SJ
-    rows, clock = rec["rows"], rec["clock"]; out = []; add = lambda t, what, mend: out.append((_at(t, what), mend))
+    rows, clock = rec["rows"], rec["clock"]; out = []; add = lambda t, what, mend: out.append((_at(t, what), mend)); stage = rec.get("drawer") == "stage"
     ok, q = QC.check_video(str(path), float(rec.get("seconds") or CS.end(clock))); sec = float(q["duration"][1])
     if sec <= 0: raise RuntimeError("the film has no length")
     lo, hi = LENGTH_S
@@ -203,8 +321,13 @@ def code_faults(path, rec):
         if not q["loudness"][0]: add(0, f"loudness: {q['loudness'][1]} LUFS", None)
         if not q["true_peak"][0]: add(0, f"loudness: its peak is {q['true_peak'][1]} dB", None)
         for a, d in silences(path): add(a, f"silent: nothing is heard for {d:.1f} s" if d is not None else "silent: nothing is heard from here to the end", {"line": line_at(clock, a)})
-    fr = frames(path)
-    for t, what in picture_faults(fr, sec): add(t, what, mend_of_row(rows, _row_at(rows, clock, t)))
+    soft = []
+    if stage:
+        found, soft, fr = stage_faults(path, rec)
+        for t, what, mend in found: add(t, what, mend)
+    else:
+        fr = frames(path)
+        for t, what in picture_faults(fr, sec): add(t, what, mend_of_row(rows, _row_at(rows, clock, t)))
     out += lack_faults(rec)
     lines = clock.get("lines") or []; ws = clock.get("words") or []
     for n in rec.get("missed") or []:
@@ -222,12 +345,12 @@ def code_faults(path, rec):
             try: t = CS._start(r, clock)
             except Exception: t = 0.0
             add(t, f"row {i}: its sound '{s}' is never placed", mend_of_row(rows, i))
-    for t, i, what in word_faults(path, rows, clock): add(t, f"row {i}: {what}", mend_of_row(rows, i))
-    for f in CS.check(rows, clock):
+    for t, i, what in [] if stage else word_faults(path, rows, clock): add(t, f"row {i}: {what}", mend_of_row(rows, i))
+    for f in [] if stage else CS.check(rows, clock):
         m = re.match(r"row (\d+) at ([\d.]+) s: (.*)", f)
         if m: add(float(m.group(2)), f"row {m.group(1)}: {m.group(3)}", mend_of_row(rows, int(m.group(1)), m.group(3)))
         else: add(0, f, None)
-    m = {"seconds": sec, "size": q["has_video"][1], "lufs": q["loudness"][1], "bars_s": nb, "changes": len(fr["changes"]), "longest_still_s": max((d for _a, d in fr["runs"]), default=0.0)}
+    m = {"seconds": sec, "size": q["has_video"][1], "lufs": q["loudness"][1], "bars_s": nb, "changes": len(fr["changes"]), "longest_still_s": max((d for _a, d in fr["runs"]), default=0.0), **({"soft": soft} if stage else {})}
     return out, m
 
 
@@ -260,7 +383,7 @@ def alike(row, last, path=None):
     if path:
         best, who = LA.check(LA.signature(str(path)), fid, "comic")
         if best > S("LOOK_SIMILAR_MAX", float): out.append(f"frames: {best:.0%} of them near those of film {who}, over {S('LOOK_SIMILAR_MAX', float):.0%}".replace("%", " per cent"))
-    if isinstance(me.get("rows"), list) and isinstance(me.get("clock"), dict):
+    if isinstance(me.get("rows"), list) and isinstance(me.get("clock"), dict) and me.get("drawer") != "stage":
         for f in CS.check(me["rows"], me["clock"]):
             m = re.match(r"row (\d+) at ([\d.]+) s: (.*)", f)
             if m and any(w in m.group(3) for w in INSIDE): out.append(_at(float(m.group(2)), f"row {m.group(1)}: {m.group(3)}"))
@@ -374,6 +497,7 @@ def not_checked(rec):
     rows = rec.get("rows") if isinstance(rec, dict) else None; out = list(NOT_CHECKED)
     for kind, what in (("picture", "words inside a drawn picture"), ("count", "the running numbers of a count")):
         if any(isinstance(r, dict) and r.get("kind") == kind and str(r.get("words") or "").strip() for r in rows or []): out.append(what)
+    if isinstance(rec, dict) and rec.get("drawer") == "stage": out += unnoted(rec)
     return out
 
 def _mark(fid, row, said, nc):
@@ -409,6 +533,7 @@ def verdict(row, path=None, see=None, watch=None):
     try: found, m = code_faults(p, rec)
     except Exception as e: return void(f"the film could not be measured: {type(e).__name__}: {e}", digest=digest)
     nc = not_checked(rec); ev = {"digest": digest, "measures": m, "faults": [f for f, _m in found], "mend": _mends(found), "not_checked": nc}
+    if m.get("soft"): log(f"comic check: {fid} notes: {'; '.join(m['soft'])[:300]}", "INFO", fid)
     def say(status, what):
         try: return _ruled(fid, row, status, dict(ev, why=what), found, nc)
         except Exception as e: return void(f"its row could not be written: {type(e).__name__}: {e}", digest=digest, measures=m)      # a round that is not on record would be asked again and again
