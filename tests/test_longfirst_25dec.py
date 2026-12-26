@@ -9,6 +9,11 @@ H = dt.timedelta(hours=1)
 def T(s): return dt.datetime.strptime(s, "%Y-%m-%d %H:%M").replace(tzinfo=UTC)
 JAN1, JAN30, JAN31 = T("2027-01-01 12:00"), T("2027-01-30 12:00"), T("2027-01-31 12:00")
 
+@pytest.fixture(autouse=True)
+def tops(setting):
+    """26 Dec 2026: the month's tops are now 20 and 20 (COMIC_FILMS_MONTH, SHORTS_BESIDE_LONG). These tests read how a top holds, so they plant the 12 and 10 they were written with."""
+    setting("COMIC_FILMS_MONTH", "12"); setting("SHORTS_BESIDE_LONG", "10")
+
 def plant(monkeypatch, now):
     for m in (G, PU, MU, SH): monkeypatch.setattr(m, "now_utc", lambda: now)
 
@@ -67,6 +72,7 @@ def test_with_the_long_films_off_no_text_names_another_count(setting, monkeypatc
 
 def test_with_the_story_road_off_the_counts_are_the_bases(setting, monkeypatch):
     """STORY_ON FALSE: December as on the base (18, his entry). January follows its rate, 27 - the base's code decided 23 or 27 itself; that is out by point 15."""
+    monkeypatch.setattr(PU, "LAST_MONTH", "9999-12")      # 26 Dec (ruling 28) ends the push's counts with December; this holds its working for January
     _ten_road(setting, monkeypatch, JAN1); setting("STORY_ON", "FALSE"); dec = T("2026-12-20 12:00")
     assert (PU.terms(dec, 3, 12)[1], G.shorts_plan(dec), PU.terms(JAN1, 3, 12)[1], G.shorts_plan(JAN1)) == (18, 12, 27, 12)
 
@@ -109,7 +115,7 @@ def test_follow_ups_past_a_small_count_divide_by_nothing(money, setting, monkeyp
     core.store().append("Specials", [{"kind": "short", "id": f"SH{i}", "ts": core.iso(JAN31 - (i + 2) * 24 * H), "status": "POSTED", "made": core.iso(JAN31 - (i + 2) * 24 * H), "follow_of": "x" if i else ""} for i in range(3)])
     assert SH.cadence(JAN31) is not None
 
-@pytest.mark.parametrize("said,most", [('{"2027-01": 18}', 10), ('{"2027-01": 4}', 4), ("", 10)])
+@pytest.mark.parametrize("said,most", [('{"2027-01": 18}', 10), ('{"2027-01": 4}', 10), ("", 10)])      # 26 Dec: an entry of January is not read any more (ruling 28)
 def test_the_push_never_raises_the_shorts_above_it(money, setting, said, most):
     for k, v in (("COMIC_ON", "TRUE"), ("PUSH_ON", "TRUE"), ("PUSH_UNTIL", "2027-01-31"), ("PUSH_MONTH_SHORTS", said)): setting(k, v)
     assert PU.terms(JAN1, 3, 12)[1:] == (most, None) and MU.month_count("2027-01", JAN1) == most and MU.short_terms(JAN1, 3, 12, 0)[1] == most and G.split(JAN1)["plan"] == most
@@ -117,6 +123,7 @@ def test_the_push_never_raises_the_shorts_above_it(money, setting, said, most):
 
 # ------------------------------------------------------------------ f, g: the two old turns, out
 def test_january_is_not_decided_and_nothing_is_said_about_it(setting, monkeypatch):
+    monkeypatch.setattr(PU, "LAST_MONTH", "9999-12")      # 26 Dec (ruling 28) ends the push's counts with December; this holds its working for January
     setting("PUSH_ON", "TRUE"); setting("PUSH_UNTIL", "2027-01-31"); plant(monkeypatch, JAN1)
     assert PU.terms(JAN1, 3, 12)[1] == 27      # the rate (6 a week) over 31 days, like every month
     assert not [r for r in core.store().rows("Feature_Ledger") if r.get("stage") == "push"] and not [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key")).startswith("push|jan")]

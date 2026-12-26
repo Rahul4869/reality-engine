@@ -91,8 +91,9 @@ def _resume():
     with _at(JAN28): ok, said = dash.route("RESUME"); assert ok and said == "resumed"
     return cards("push|noend")
 
-def test_28_his_tap_on_the_card_of_his_resume_keeps_the_count_in_february(his_cells):
+def test_28_his_tap_on_the_card_of_his_resume_keeps_the_count_in_february(his_cells, monkeypatch):
     from whatifs import push as PU, makeup as MU, governor as G, dash
+    monkeypatch.setattr(PU, "LAST_MONTH", "9999-12")      # 26 Dec (ruling 28) ends the push's money and counts with December; this holds the working of "no end" for the months it was written with
     card, = _resume(); t = card["text"]; plain(t); assert "31 Jan" in t and "12" in t and "money" in t and json.loads(card["buttons"])[0] == ["No end date", "PUSH NOEND"], t
     was = {k: core.S(k) for k in MONEY}
     with _at(JAN28): jan = MU.month_count("2027-01"); NT.answer(card["id"], "PUSH NOEND")

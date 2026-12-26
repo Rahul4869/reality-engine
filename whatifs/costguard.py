@@ -18,7 +18,8 @@ PRODUCTION = ("scout", "showrunner", "bible", "premise_bank", "bench", "premise_
     "short_writer", "story_writer", "story_director", "story_retell", "story_words", "story_reader", "story_draw", "story_view", "viewer_answer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude", "scene_judge", "scene_turn")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap; v12 B8 step 16: the drawn scenes' judge, at most DRAWN_JUDGE_MAX looks a video
 UNCAPPED = ("strategy", "brief", "technique_intake", "occasions_check", "premortem", "auditor")      # the overhead roles with no cap of their own: the door (models._ring_fence) refuses them at BUDGET_MAINT_RESERVE_INR
 OVERHEAD_LABELS = ("card_replay",)      # FX-E2 (RVD_E LOW-2): the models.cost_as labels that are no ROUTES key and are the organisation's own money: a row "card_replay:<judge>" is the replay's, on the organisation's daily line (where _org_lines plans it)
-BATCH_JOBS = ("learn", "research", "brief", "money", "trends")     # the jobs nobody waits for: an overhead call in one of them may go through the Batch API at half price (models.batch_due)
+AHEAD_JOB = "comicahead"      # 26 Dec: a long film's paper is written days ahead: nobody waits, so half price once no free credit pays it
+BATCH_JOBS = ("learn", "research", "brief", "money", "trends", AHEAD_JOB)     # the jobs nobody waits for: an overhead call in one of them may go through the Batch API at half price (models.batch_due)
 
 def _month_rows(now=None):
     from whatifs.core import store, now_utc
@@ -367,6 +368,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     Short's footage, already paid - one scene and one start picture fewer; its hook lab a ceiling, run only when the Short's hook has no question and no 'you'), 'short' (fmt = its Short format; shots = its real plan once
     it exists; seconds = its real length), 'observatory' (the Observatory's month: its watching), 'outlier' (the Outlier Lab's month, REST M2). Every gate reads this one table (governor, episode, shorts2). v12 V4c (P-E): drawn = True (this video
     is in the drawn arm), False (it is not) or None (no video is named: the share's expected value)."""
+    if kind == "redrawn":                                                     # ruling 8 (26 Dec): a Short that is a long film's scene drawn again by our own stage
+        from whatifs import governor as G
+        return [_line("redrawn_short", "a Short that is a scene of a long film drawn again: what the last ones cost", 1, G.redrawn_inr(), "visuals")]
     if kind == "credit": return _credit_lines()                                  # v12 V4c (step 2): the wide lanes, BEFORE a long video's lines are built
     if kind == "org": return _org_lines()      # v12 V4c step 7: returned before the long video's lines are built
     if kind == "compilation": return _compilation_lines(seconds, cases)      # v12 F301 (M4): the month's compilation - two lines, returned before the long video's lines are built
@@ -556,7 +560,9 @@ def spend_monitor():
     """One email per threshold per month. Returns the thresholds mailed now."""
     from whatifs import governor as G
     from whatifs.org import finance as FIN
-    cap = G.cap_inr(); spent = month_spend() - FIN.cover() - FIN.wide_cover() - FIN.google_cover(); mk = now_utc().strftime("%Y-%m"); sent = str(S("SPEND_WARN_SENT") or "")      # v12 V4: his own money = governor.own_spend_inr() (its own month_spend: tests/test_v9_cost.py plants the spend here)
+    try: G.keeps_write()      # 26 Dec: this runs in the daily money step: what is kept for a film still owed follows what the last ones cost
+    except Exception as e: log(f"the keeps were not written: {type(e).__name__}: {str(e)[:100]} - the stops stand in their place", "WARN")
+    cap = G.cap_inr(); spent = month_spend() - FIN.cover() - G.credit_past_cover_inr() - FIN.wide_cover() - FIN.google_cover(); mk = now_utc().strftime("%Y-%m"); sent = str(S("SPEND_WARN_SENT") or "")      # v12 V4: his own money = governor.own_spend_inr() (its own month_spend: tests/test_v9_cost.py plants the spend here)
     out = []
     for p in sorted(int(x) for x in str(S("SPEND_WARN_PCTS") or "70,90").split(",") if x.strip().isdigit()):
         tag = f"{mk}:{p}"
