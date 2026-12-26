@@ -49,9 +49,7 @@ SPINE = {"people": [{"name": "hero"}, {"name": "Nina"}, {"name": "boss"}], "carr
 
 
 def rooms_answer(*_):
-    return {"rooms": [{"place": "kitchen", "kind": "room", "wall": "#d9cdb8", "spots": {"back": "window", "back_right": "fridge", "left": "table"}},
-                      {"place": "street", "kind": "street", "wall": "#b8c4cc", "spots": {"back_left": "tree"}},
-                      {"place": "office", "kind": "room", "wall": "#c9d2c0", "spots": {"back": "desk", "right": "chair"}}]}
+    return {"rooms": [{"place": p, "set": p} for p in ("kitchen", "street", "office")]}
 
 
 class Planted:
@@ -76,7 +74,9 @@ class Planted:
 def a_row(line, word=0, l=None, **kw):
     """A good row: the speaker (else the hero) talks at the left spot, seen near."""
     who = (l or {}).get("who") or "hero"; spot = {"hero": "left", "Nina": "right", "boss": "front"}.get(who, "left")
-    r = {"line": line, "word": word, "kind": "scene", "place": (l or {}).get("place") or "kitchen", "camera": {"view": "front" if word else "left", "on": who, "size": "waist" if word else "face"},
+    place = (l or {}).get("place") or "kitchen"
+    if place != "kitchen" and SR.spots_of(place): spot = SR.spots_of(place)[{"hero": 0, "Nina": 1, "boss": 2}.get(who, 0)]
+    r = {"line": line, "word": word, "kind": "scene", "place": place, "camera": {"view": "front" if word else "left", "on": who, "size": "waist" if word else "face"},
          "who": [{"person": who, "spot": spot, "action": "talk", "faces": "you", "face": "calm"}], "beats": [{"at": 0.5, "who": 0, "face": "surprised"}], "wants": "he wants to keep his spoons"}
     r.update(kw); return r
 
@@ -86,28 +86,30 @@ def box(tmp_path, ep="S1", spent=lambda ep: 0.0):
 
 
 # ------------------------------------------------------------------ B: the rooms
-def test_b_the_rooms_are_asked_once_for_the_places_of_the_words_and_read(tmp_path):
+def test_b_the_rooms_are_asked_once_and_each_place_picks_a_set_of_the_stage(tmp_path):
     w = Planted(); purse, book = box(tmp_path); got = ST.rooms_step(paper(), purse, w, book)
-    assert w.steps() == ["rooms"] and [r["place"] for r in got] == list(PLACES) and all(tuple(r["spots"]) == SR.SPOTS for r in got)
-    assert got[0]["spots"]["back_right"] == "fridge" and got[0]["spots"]["front"] == "" and got[0]["kind"] == "room" and got[0]["wall"] == "#d9cdb8"
-    prompt = w.log[0][2]; assert all(p in prompt for p in PLACES) and "by the fridge" in prompt and 0 < purse.usual < 6 and ST.rooms_step(paper(), purse, w, book) == got and len(w.log) == 1
+    assert w.steps() == ["rooms"] and got == [{"place": p, "set": p} for p in PLACES]
+    system, prompt = w.log[0][3], w.log[0][2]
+    for n, e in SR.catalogue().items():
+        one = [x for x in system.splitlines() if x.startswith(f"{n} (")]; assert len(one) == 1 and all(s in one[0] for s in e["spots"]) and all(t in one[0] for t in e["things"] + e["put"] + e["walls"]), n
+    assert '"wall"' not in system and '"spots"' not in system and "why" not in system and all(p in prompt for p in PLACES) and "by the fridge" in prompt
+    assert 0 < purse.usual < 6 and ST.rooms_step(paper(), purse, w, book) == got and len(w.log) == 1
 
 
-@pytest.mark.parametrize("spoil, why", [(lambda d: d["rooms"].pop(), "office"), (lambda d: d["rooms"].append(dict(d["rooms"][0])), "twice"), (lambda d: d["rooms"][0]["spots"].update(roof="bird"), "roof"),
-                                        (lambda d: d["rooms"][0]["spots"].update(back=["window", "sink"]), "one thing"), (lambda d: d["rooms"][0]["spots"].update(back="window and sink"), "one thing"),
-                                        (lambda d: d["rooms"][0].update(kind="cave"), "cave"), (lambda d: d["rooms"][1].update(same_as="moon"), "moon")])
+@pytest.mark.parametrize("spoil, why", [(lambda d: d["rooms"].pop(), "office"), (lambda d: d["rooms"].append(dict(d["rooms"][0])), "twice"), (lambda d: d["rooms"][0].update(set="moon"), "moon"),
+                                        (lambda d: d["rooms"][0].pop("set"), "set"), (lambda d: d["rooms"][0].update(place="cave"), "cave"), (lambda d: d["rooms"][1].update(same_as="moon"), "moon")])
 def test_b_a_wrong_room_is_refused_with_its_reason_and_asked_once_more(tmp_path, spoil, why):
     bad = rooms_answer(); spoil(bad)
     with pytest.raises(ValueError, match=why): ST.read_rooms(bad, list(PLACES))
     w = Planted(rooms=[bad, None]); purse, book = box(tmp_path); assert [r["place"] for r in ST.rooms_step(paper(), purse, w, book)] == list(PLACES) and w.steps() == ["rooms", "rooms"]
 
 
-def test_b_two_ends_of_one_room_are_one_room_a_loud_wall_is_quietened_and_a_thing_the_lines_name_gets_a_spot(tmp_path):
-    d = rooms_answer(); d["rooms"][1] = {"place": "street", "same_as": "kitchen"}; d["rooms"][0].update(wall="#ff0000", spots={"back": "window"})
-    w = Planted(rooms=d); purse, book = box(tmp_path); got = ST.rooms_step(paper(), purse, w, book)
-    assert [r["place"] for r in got] == ["kitchen", "office"] and got[0]["also"] == ["street"] and ST.room_of(got, "street") == "kitchen" and ST.room_of(got, "office") == "office"
-    assert got[0]["wall"] != "#ff0000" and ST.quiet(got[0]["wall"]) and ST.quiet("a nice blue") == ""
-    assert "fridge" in got[0]["spots"].values() and got[0]["spots"]["back"] == "window" and sorted(v for v in got[0]["spots"].values() if v) == ["fridge", "window"]
+def test_b_one_place_twice_named_is_one_room_and_a_set_used_again_or_far_off_is_noted_never_stopped():
+    d = rooms_answer(); d["rooms"][1] = {"place": "street", "same_as": "kitchen"}; got = ST.read_rooms(d, list(PLACES))
+    assert [r["place"] for r in got] == ["kitchen", "office"] and got[0]["also"] == ["street"] and ST.set_of(got, "street") == "kitchen" and ST.room_notes(got) == []
+    d = rooms_answer(); d["rooms"][1].update(set="kitchen", wall="#ff0000", spots={"back": "a dragon"}); d["rooms"][2].update(set="hall", far=True); got = ST.read_rooms(d, list(PLACES))
+    assert got[1] == {"place": "street", "set": "kitchen", "again": True} and got[2] == {"place": "office", "set": "hall", "far": True}
+    notes = ST.room_notes(got); assert any("'street'" in n and "'kitchen'" in n for n in notes) and "the words want 'office', the stage has 'hall'" in notes
 
 
 def test_b_the_rooms_keep_the_money_stop(tmp_path):
@@ -133,12 +135,12 @@ def test_c_the_order_says_the_nine_points_and_the_picture_rules_and_the_stages_w
               "front or three quarters", "at least a third", "chin and hair"):
         assert w in s, w
     for words in SR.WORDS.values(): assert "|".join(words) in s or all(w in s for w in words)
-    assert "|".join(SR.SPOTS) in s and "|".join(SR.ACTIONS) in s and "|".join(SR.FACES) in s and all(k in s for k in SR.KEYS)
+    assert "|".join(SR.SPOTS) not in s and "a spot of the line's room" in s and "|".join(SR.ACTIONS) in s and "|".join(SR.FACES) in s and all(k in s for k in SR.KEYS)
 
 
 def test_c_the_rows_are_written_in_three_parts_with_the_rooms_and_come_out_in_the_stages_form(tmp_path):
     w = Planted(); got = run(tmp_path, w)
-    assert w.steps() == ["rooms", "shots", "shots", "shots"] and "THE ROOMS" in w.log[1][2] and "fridge" in w.log[1][2] and {x[0] for x in w.log} == {"story_reader"}
+    assert w.steps() == ["rooms", "shots", "shots", "shots"] and "THE ROOMS" in w.log[1][2] and "fridge" in w.log[1][2] and "printer" in w.log[3][2] and "printer" not in w.log[1][2] and {x[0] for x in w.log} == {"story_reader"}
     assert got["drawer"] == "stage" and [r["place"] for r in got["rooms"]] == list(PLACES) and all(tuple(r) == SR.KEYS for r in got["rows"]) and all(tuple(p) == SR.PERSON for r in got["rows"] for p in r["who"])
     assert (got["rows"][0]["line"], got["rows"][0]["word"]) == (0, 0) and hard(got) == [] and got["rupees"]["usual"] > 0
     assert {p["person"] for r in got["rows"] for p in r["who"]} == {"hero", "Nina", "boss"}, "the names are spelt as the lines spell them: the drawer matches them"
@@ -172,7 +174,7 @@ def test_c_comicwrite_calls_the_stage_when_the_cell_says_so_and_a_film_keeps_its
     cell(monkeypatch, "stage")
     class Both(T.Writer):
         def __call__(self, role, prompt, **kw):
-            if kw["step"] == "rooms": self.log.append((role, "rooms")); return {"rooms": [{"place": f"place{i}", "kind": "room", "wall": "#d9cdb8", "spots": {}} for i in range(11)]}
+            if kw["step"] == "rooms": self.log.append((role, "rooms")); return {"rooms": [{"place": f"place{i}", "set": "kitchen"} for i in range(11)]}
             if kw["step"] == "shots": self.log.append((role, "shots")); return Planted().shots(prompt)
             return super().__call__(role, prompt, **kw)
     w = Both(); got = CW.run(T.IDEA, "K1", ask=w, work=str(tmp_path), **QUIET)
@@ -221,10 +223,10 @@ def test_d_an_insert_comes_where_twenty_seconds_pass_without_one_and_the_line_ha
 
 def test_d_the_carrier_is_held_or_stands_in_every_shot_where_the_idea_strikes():
     lines = paper(); struck = [i for i, l in enumerate(lines) if l["strike"]]
-    rows = [plain(i) for i in range(40)]; rows[struck[1]] = plain(struck[1], who=[], things=[{"what": "spoon", "at": "front"}], camera={"on": "spoon", "size": "thing"}, beats=[])
+    rows = [plain(i) for i in range(40)]; rows[struck[1]] = plain(struck[1], who=[], things=[{"what": "spoon", "at": "a"}], camera={"on": "spoon", "size": "thing"}, beats=[])
     got = ST.carry(rows, lines, SPINE, rooms())
     assert struck == [5, 22, 39] and got[5]["who"][0]["holds"] == "note" and got[39]["who"][0]["holds"] == "note"
-    assert [t["what"] for t in got[22]["things"]] == ["spoon", "note"] and got[22]["things"][1]["at"] in SR.SPOTS and got[4] == rows[4]
+    assert [t["what"] for t in got[22]["things"]] == ["spoon", "note"] and got[22]["things"][1]["at"] in SR.spots_of("street") and got[4] == rows[4]
     assert ST.hard_faults(got, lines, CW.cast(lines, SPINE), rooms()) == [] and ST.carry(rows, lines, {}, rooms()) == rows
 
 
@@ -316,7 +318,7 @@ def price_table(tmp_path, staged):
     def note(step, role, prompt, kw): seen.append((step, CW.price(role, (CW._in(kw["system"], prompt), kw["max_tokens"])), CW.most(role, kw["system"], prompt, kw["max_tokens"]), kw["max_tokens"]))
     def ask(role, prompt, **kw):
         step = kw["step"]; note(step, role, prompt, kw)
-        if step == "rooms": return {"rooms": [{"place": f"place{i}", "kind": "room", "wall": "#d9cdb8", "spots": {}} for i in range(12)]}
+        if step == "rooms": return {"rooms": [{"place": f"place{i}", "set": "kitchen"} for i in range(12)]}
         got = json.loads(prompt.split("THE LINES\n", 1)[1].split("\n\n")[0])
         if staged: return {"rows": [a_row(l["i"], 0, l) for l in got]}
         return {"rows": [T.a_row(l["i"], 0, place=l["place"]) for l in got]}
@@ -368,3 +370,25 @@ def test_b87_a_row_is_checked_by_the_spots_of_its_own_place_and_an_unknown_place
     got = ST.row_faults(office_row(who=[dict(office_row()["who"][0], spot="back_left")]), lines, people, R); assert any("spot 'back_left'" in f for f in got), got
     lines = [CW.read_line({"say": "the hero waits", "who": "hero", "place": "moon"})]
     got = ST.row_faults(office_row(place="moon"), lines, people, [{"place": "moon"}]); assert any("'moon'" in f and "no set" in f for f in got), got
+
+
+# ------------------------------------------------------------------ JOB 87 D: the shots are written for the set, the row keeps the story's place
+def rows87(place, set_, **line):
+    lines = [CW.read_line(dict({"say": "the hero waits here for a while and then goes", "who": "hero", "place": place}, **line))]; return lines, [{"place": place, "set": set_}]
+
+
+def test_d87_the_row_keeps_the_storys_place_and_code_writes_the_set():
+    lines, R = rows87("the night shift", "office")
+    r = ST.norm(a_row(0, who=[dict(a_row(0)["who"][0], spot="lift")], place="anything", set="moon"), lines, R, {"hero"})
+    assert r["place"] == "the night shift" and r["set"] == "office" and "set" in SR.KEYS and ST.row_faults(r, lines, {"hero"}, R) == []
+    s = ST.stand_in(0, 0, lines, R); assert (s["set"], s["who"][0]["spot"]) == ("office", "lift") and ST.row_faults(s, lines, {"hero"}, R) == []
+
+
+def test_d87_a_free_spot_is_the_first_of_the_sets_own_with_front_last():
+    assert ST._free("office", ()) == "lift" and ST._free("office", {"lift", "clock", "window", "desks"}) == "aisle" and ST._free("bus", ()) == "aisle1" and ST._free("square", {"front_left", "front_right", "back_left", "back_right", "lamp"}) == "front"
+
+
+def test_d87_a_thing_may_lie_on_a_put_or_a_wall_and_a_standing_thing_the_set_has_not_is_put_there():
+    lines, R = rows87("the office", "office", seen="he sits on a sofa by the window")
+    r = ST.norm(a_row(0, who=[dict(a_row(0)["who"][0], spot="lift")], things=[{"what": "note", "at": "printer"}, {"what": "cup", "at": "wall"}]), lines, R, {"hero"})
+    at = {t["what"]: t["at"] for t in r["things"]}; assert at["note"] == "printer" and at["sofa"] in ("desk", "printer", "lift", "wall") and "window" not in at and ST.row_faults(r, lines, {"hero"}, R) == []

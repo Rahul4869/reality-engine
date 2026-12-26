@@ -1,75 +1,74 @@
 """JOB 84: the writer's rooms and shot rows for a film of our own stage (the rows' form is stagerows.py), with code's mends and faults. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 
-import colorsys, json, os, re
+import json, os, re
 
 from whatifs import comicwrite as CW, stagerows as SR
 
-# ------------------------------------------------------------------ the rooms: one cheap step before the shots
-ROOM_KINDS = ("room", "street", "vehicle", "field")
+# ------------------------------------------------------------------ the rooms: one cheap step before the shots. The stage has its sets (stagerows.catalogue): the writer picks, nothing is invented
 ROOMS_INR, ROOMS_ROLE = 4, "story_reader"      # the step's usual rupees and who answers; kept here, not in comicwrite.STEP_INR, which prices a film of drawings
-WALL = "#d8cfc0"                # the wall code paints where the writer gave no quiet colour
 STANDING = ("fridge", "table", "chair", "sofa", "bed", "window", "door", "counter", "sink", "stove", "oven", "desk", "shelf", "cupboard", "wardrobe", "bench", "lamp", "tree", "mirror", "piano", "fence", "stall")
-FREE_FIRST = ("left", "right", "back_left", "back_right", "back", "front")      # the order in which code takes a free spot
-ROOMS = """STEP: THE ROOMS. The film is drawn on a small stage of real 3D rooms. For each place below say what it is, so that it looks the same in every shot. Answer ONLY with this JSON:
-{"rooms": [{"place": "the place's name as given", "kind": "%s", "wall": "#rrggbb, one quiet colour",
-  "spots": {%s}}]}
-The six spots are where somebody can stand or one thing stands; the front camera looks from "front" towards "back". One thing a spot, at most; "" where there is none.
-Every thing the lines name as standing in a place gets a spot. Keep "front" empty and leave room for people.
-Two places that are two ends of one room are one room: give the second only as {"place": "its name", "same_as": "the first one's name"}.""" % ("|".join(ROOM_KINDS), ", ".join(f'"{s}": ""' for s in SR.SPOTS))
+ROOMS = """STEP: THE ROOMS. The film is drawn on a small stage. It has these sets and no others, each with the spots where somebody can stand and the things in it:
+%s
+For each place below say in which set it is drawn. Answer ONLY with this JSON:
+{"rooms": [{"place": "the place's name as given", "set": "one of the sets"}]}
+Two places of the words that are one place in the story (two ends of one room) are one: give the second only as {"place": "its name", "same_as": "the first one's name"}.
+Two different places may take the same set. Where no set fits a place, give the nearest one and add "far": true."""
+
+
+def _things(e): return sorted(set(e["things"] + e["put"] + e["walls"]))
+
+
+def rooms_system():
+    one = lambda n, e: f"{n} ({e['kind']}): spots " + ", ".join(s if w in ("", s) else f"{s} ({w})" for s, w in e["spots"].items()) + "; things " + (", ".join(_things(e)) or "none")
+    return CW._prompt(ROOMS % "\n".join(one(n, e) for n, e in SR.catalogue().items()), CW.ONLY_JSON)
 
 
 def places(lines): return list(dict.fromkeys(l["place"] for l in lines))
 
 
-def room_of(rooms, place):
-    """The room a place of the words is drawn in: its own, or the one it is an end of."""
-    return next((r["place"] for r in rooms if place == r["place"] or place in r.get("also", ())), place)
+def _room(rooms, place): return next((r for r in rooms if place == r["place"] or place in r.get("also", ())), None)
 
 
-def room_things(rooms, room): return {v for r in rooms if r["place"] == room for v in r.get("spots", {}).values() if v}
+def set_of(rooms, place):
+    """The set of the stage a place of the words is drawn in."""
+    r = _room(rooms, place); return r.get("set", r["place"]) if r else place
 
 
-def quiet(colour):
-    """The colour when it is a quiet wall (#rrggbb, not loud, not near black), else ""."""
-    m = re.fullmatch(r"#([0-9a-fA-F]{6})", str(colour or "").strip())
-    if not m: return ""
-    _h, s, v = colorsys.rgb_to_hsv(*(int(m.group(1)[i:i + 2], 16) / 255 for i in (0, 2, 4)))
-    return m.group(0).lower() if s <= 0.45 and v >= 0.35 else ""
+def room_names(of):
+    """Every name of a thing in a set: what stands at its spots, what opens, where a thing lies or hangs."""
+    e = SR.catalogue().get(of); return {v for v in e["spots"].values() if v} | set(_things(e)) if e else set()
 
 
 def read_rooms(d, want):
-    """The writer's rooms: every place of the words once, only the six spots, one thing a spot; a ValueError says what is wrong."""
-    got, same = {}, {}
+    """The writer's picks: every place of the words once, each in a set the stage has; a ValueError says what is wrong. A set used again is marked here, whatever the writer says."""
+    got, same, sets = {}, {}, SR.catalogue()
     for r in d["rooms"]:
         p = str(r.get("place") or "")
         if p not in want: raise ValueError(f"'{p}' is no place of the words")
         if p in got or p in same: raise ValueError(f"the place '{p}' is there twice")
         if r.get("same_as"): same[p] = str(r["same_as"]); continue
-        if r.get("kind") not in ROOM_KINDS: raise ValueError(f"'{p}': kind '{r.get('kind')}' is not one of {', '.join(ROOM_KINDS)}")
-        spots = r.get("spots") or {}
-        extra = [k for k in spots if k not in SR.SPOTS]
-        if extra: raise ValueError(f"'{p}': '{extra[0]}' is none of the six spots")
-        for k, v in spots.items():
-            if v and (not isinstance(v, str) or re.search(r"[,;+]| and ", v)): raise ValueError(f"'{p}': one thing a spot, '{k}' has {v!r}")
-        got[p] = {"place": p, "kind": r["kind"], "wall": quiet(r.get("wall")) or WALL, "spots": {s: " ".join(str(spots.get(s) or "").lower().split()) for s in SR.SPOTS}}
+        if str(r.get("set") or "") not in sets: raise ValueError(f"'{p}': set '{r.get('set')}' is not one of {', '.join(sets)}")
+        got[p] = dict({"place": p, "set": r["set"]}, **({"far": True} if r.get("far") else {}))
     miss = [p for p in want if p not in got and p not in same]
     if miss: raise ValueError(f"no room for {', '.join(miss)}")
     for p, to in same.items():
         if to not in got: raise ValueError(f"'{p}' is the same room as '{to}', which is no room of the list")
         got[to].setdefault("also", []).append(p)
-    return [got[p] for p in want if p in got]
+    out = [got[p] for p in want if p in got]
+    for i, r in enumerate(out):
+        if any(x["set"] == r["set"] for x in out[:i]): r["again"] = True
+    return out
 
 
-def _stand(rooms, lines):
-    """A standing thing the lines name in a room (seen or said) has a spot: code puts it on a free one."""
+def room_notes(rooms):
+    """The soft notes of the picks: a set that is only near, a set that stands for two places."""
+    first, out = {}, []
     for r in rooms:
-        text = " ".join(f"{l.get('seen') or ''} {l['say']}" for l in lines if room_of(rooms, l["place"]) == r["place"]).lower()
-        for w in STANDING:
-            if not re.search(rf"\b{w}s?\b", text) or any(w in v for v in r["spots"].values()): continue
-            s = next((s for s in ("back", "back_left", "back_right", "left", "right", "front") if not r["spots"][s]), None)
-            if s: r["spots"][s] = w
-    return rooms
+        if r.get("far"): out.append(f"the words want '{r['place']}', the stage has '{r['set']}'")
+        if r.get("again"): out.append(f"'{r['place']}' is drawn in the set of '{first[r['set']]}' again ({r['set']})")
+        first.setdefault(r["set"], r["place"])
+    return out
 
 
 class _Small:
@@ -84,10 +83,10 @@ class _Small:
 
 
 def rooms_step(lines, purse, ask, book):
-    """The rooms of the places of the words, asked once (again when refused), the named things given their spots."""
+    """The set of each place of the words, asked once (again when refused)."""
     want = places(lines)
     shown = json.dumps([{"place": p, "lines": [l.get("seen") or l["say"] for l in lines if l["place"] == p and (l.get("seen") or any(w in l["say"].lower() for w in STANDING))]} for p in want])
-    return book.get("rooms", purse, lambda: _stand(CW.ask_read(_Small(purse), ask, "rooms", CW._prompt(ROOMS, CW.ONLY_JSON), "THE PLACES\n" + shown, lambda d: read_rooms(d, want)), lines))
+    return book.get("rooms", purse, lambda: CW.ask_read(_Small(purse), ask, "rooms", rooms_system(), "THE PLACES\n" + shown, lambda d: read_rooms(d, want)))
 
 
 # ------------------------------------------------------------------ the rows: their words, the order to the writer, the refused ones, the stand-in
@@ -492,4 +491,4 @@ def run(spine, lines, chapters, book, purse, ask):
     rows = settle(close(stills(carry(inserts(fill(rows, lines, rooms), lines), lines, spine, rooms), lines), lines))
     left = hard_faults(rows, lines, CW.cast(lines, spine), rooms)
     if left: raise CW.Held("the shot table still breaks: " + "; ".join(left[:6]))
-    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine) + count_faults(rows, lines)}
+    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine) + room_notes(rooms) + count_faults(rows, lines)}
