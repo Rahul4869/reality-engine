@@ -19,7 +19,7 @@ def claude(monkeypatch, setting):
         room = min(M.OUT_CEILING, int(mt) + M.think_cap(task, eff)); seen.append(room)
         if room < 60000: raise M.Truncated("cut")
         return '{"ok": true}'
-    monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(M, "_claude", say); monkeypatch.setattr(M, "model", lambda r: "claude-opus-5-6"); monkeypatch.setattr("whatifs.governor.monthly_cap_reached", lambda **k: False)
+    monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(M, "_claude", say); monkeypatch.setattr(M, "model", lambda r: "clmodel-opus-5"); monkeypatch.setattr("whatifs.governor.monthly_cap_reached", lambda **k: False)
     monkeypatch.setattr("whatifs.governor.claude_allowed", lambda *a, **k: True); monkeypatch.setattr("whatifs.governor.opus_allowed", lambda *a, **k: True); monkeypatch.setattr(M.time, "sleep", lambda s: None); setting("LEVEL_EXAM_ON", "TRUE"); return seen
 
 def _ask(): return M.ask("story_writer", "s", "p", max_tokens=16000)
