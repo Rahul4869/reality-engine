@@ -1,0 +1,66 @@
+"""A MOMENT TYPED BY HAND (26 Dec 2026): a row that names "own" is drawn by whatifs/stage/own_<name>.js with the same people in the same place; without a sound file it is its plain row. Sums only, no browser."""
+import json, pathlib, shutil, subprocess
+import pytest
+from whatifs import comicstage as CG, stagerows as SR, stagewrite as SW
+S = pathlib.Path(__file__).resolve().parents[1] / "whatifs" / "stage"
+
+def js(body, **data):
+    if not shutil.which("node"): pytest.skip("node is not installed")
+    code = f"import * as O from {json.dumps((S / 'own.js').as_uri())}; const D = {json.dumps(data)}; const out = await (async () => {{ {body} }})(); console.log(JSON.stringify(out))"
+    r = subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, timeout=60); assert r.returncode == 0, r.stderr[-900:]
+    return json.loads(r.stdout)
+
+def shot(a, b, own=None, **k): return {"from": a, "to": b, "who": [{"person": "hero"}], **({"own": own} if own else {}), **k}
+
+def test_rows_of_one_name_are_one_moment_and_its_clock_runs_on():
+    got = js("return O.moments(D.shots, 25)", shots=[shot(0, 50), shot(50, 100, "tow"), shot(100, 125), shot(125, 200, "tow"), shot(200, 250, "slide")])
+    assert got == {"tow": {"name": "tow", "t0": 2.0, "dur": 6.0, "rows": [1, 3]}, "slide": {"name": "slide", "t0": 8.0, "dur": 2.0, "rows": [4]}}
+
+def test_what_a_moment_gives_back_is_read_strictly():
+    ok = {"people": {"hero": {"x": 1, "hR": [{"w": 1, "p": [0, 1, 0]}], "face": "scared"}}, "things": {"strap": {"set": [[0, 1, 0], [1, 1, 0]]}, "bus": {"at": [1, 0, 2], "turn": [0, 1, 0]}}, "camera": {"p": [0, 1, 5], "look": [0, 1, 0], "fov": 30}}
+    assert js("return O.read(D.r)", r=ok) == ok and js("return O.read({})") == {"people": {}, "things": {}}
+    why = lambda r: js(f"try {{ O.read({r}); return ''; }} catch (e) {{ return e.message; }}")
+    assert "nothing" in why("undefined") and "people.hero.x" in why("{people: {hero: {x: NaN}}}") and "people.hero.hR.0.p.1" in why("{people: {hero: {hR: [{w: 1, p: [0, 1 / 0, 0]}]}}}")
+    assert "camera" in why("{camera: {p: [0, 1, 5]}}") and "fov" in why("{camera: {p: [0, 1, 5], look: [0, 1, 0], fov: 170}}") and "things.bus.at" in why("{things: {bus: {at: [1, 2]}}}")
+
+def test_a_body_is_carried_with_its_feet_and_the_hands_that_hold_the_world():
+    p = {"x": 1, "z": 2, "yaw": 0, "fL": {"p": [1.1, 0, 2], "yaw": 0.2}, "fR": {"p": [0.9, 0, 2], "yaw": -0.2}, "hL": [{"w": 1, "p": [1, 1, 2.4]}], "hR": [{"w": 1, "rel": "hip", "p": [0, 0, 0.2]}], "lean": 0.3}
+    q = js("return O.carry(D.p, {x: 3, z: 2, y: 0.5, yaw: Math.PI / 2})", p=p); near = lambda a, b: all(abs(x - y) < 1e-6 for x, y in zip(a, b))
+    assert (q["x"], q["z"], q["y"], q["lean"]) == (3, 2, 0.5, 0.3) and near(q["fL"]["p"], [3, 0.5, 1.9]) and near(q["hL"][0]["p"], [3.4, 1.5, 2]) and q["hR"] == p["hR"] and abs(q["fL"]["yaw"] - 1.7708) < 1e-3
+
+def test_a_moment_that_fails_anywhere_is_off_for_the_whole_film():
+    """Two browsers draw parts of one scene: a fault in second 3 must not leave seconds 0 to 3 by hand and the rest by the row."""
+    run = "return O.trial({name: 'tow', t0: 2, dur: 4}, D.rows.length ? [{from: 50, to: 150}] : [], 25, t => { seen.push(t); if (t > 5 && D.bad) throw new Error('no strap'); });"
+    assert js("const seen = []; " + run, rows=[1], bad=True) == "no strap" and js("const seen = []; " + run, rows=[1], bad=False) == ""
+    assert js("const seen = []; " + run.replace("return", "const r =", 1) + " return [seen.length, seen[0], seen.at(-1)]", rows=[1], bad=False) == [100, 2, 5.96]
+
+def test_an_upright_picture_of_its_camera_is_its_own_or_wider():
+    c = {"p": [0, 1, 5], "look": [0, 1, 0], "fov": 30}; u = {"p": [0, 1, 7], "look": [0, 1, 0], "fov": 40}
+    assert js("return O.eye(D.r, 16 / 9, {fov: 1, extra: 1})", r={"camera": c}) == {**c, "extra": 1} and js("return O.eye(D.r, 9 / 16, {fov: 1})", r={"camera": c, "upright": u}) == u
+    assert js("return O.eye(D.r, 9 / 16, {fov: 1})", r={"camera": c})["fov"] > 40 and js("return O.eye({}, 1, {fov: 1})") == {"fov": 1} and js("return O.eye(null, 1, {fov: 1})") == {"fov": 1}
+
+# ------------------------------------------------------------------ the rows
+def row(line, own=None, **k):
+    r = {"line": line, "word": 0, "kind": "scene", "place": "street", "set": "street", "light": "day", "camera": {"view": "front", "on": "hero", "size": "whole", "move": "still"}, "who": [{"person": "hero", "spot": "c", "to_spot": None, "action": "idle", "target": None, "faces": None, "face": "calm", "holds": None}],
+         "things": [], "insert": None, "beats": [], "wants": "x", "sound": "", **k}
+    return {**r, **({"own": own} if own is not None else {})}
+
+def test_a_name_is_a_plain_word_or_it_is_left_out():
+    assert SR.clean(row(0, "tow_2"))["own"] == "tow_2"
+    for bad in ("../x", "Tow", "", 7, None, "a" * 30, ["tow"]): assert "own" not in SR.clean({**row(0), "own": bad}), bad
+    assert SR.own_names([row(0, "tow"), row(1), row(2, "slide"), row(3, "tow")]) == ["slide", "tow"]
+
+def test_the_shot_table_keeps_it_and_never_cuts_it_with_a_card():
+    lines = [{"say": "one two three four five six seven", "who": "hero", "place": "street"}, {"say": "it cost 40 dollars and nobody was there to pay a thing for him or for her that night", "who": None, "place": "street"}]
+    lines += [dict(lines[1]) for _ in range(5)]; rows = [row(i, "tow") for i in range(len(lines))]
+    assert [r["kind"] for r in SW.inserts(rows, lines)] == ["scene"] * len(rows) and any(r["kind"] == "insert" for r in SW.inserts([row(i) for i in range(len(lines))], lines))
+    assert all(r["own"] == "tow" for r in SW.fill(rows, lines, []) if r["kind"] == "scene" and r["who"][0]["person"] == "hero")
+
+def test_a_changed_moment_draws_its_own_scenes_anew_and_no_other(tmp_path, monkeypatch):
+    for n in ("paper.js", "own_tow.js", "own_slide.js"): (tmp_path / n).write_text(n)
+    monkeypatch.setattr(CG, "STAGE", str(tmp_path)); words = [{"w": "a", "t0": 0.0, "t1": 1.0}, {"w": "b", "t0": 2.0, "t1": 4.0}]
+    clock = {"lines": [{"say": "a", "who": None}, {"say": "b", "who": None}], "words": words, "said": [{"say": "a"}, {"say": "b"}]}
+    monkeypatch.setattr(CG, "paper", lambda rows, clock, k, fps: {"place": rows[k]["place"], "shots": [rows[k]]}); monkeypatch.setattr(CG, "scenes", lambda rows: [[i] for i in range(len(rows))])
+    rows = [row(0, "tow"), row(1)]; a = CG.files(rows, clock); (tmp_path / "own_slide.js").write_text("new"); assert CG.files(rows, clock) == a
+    (tmp_path / "own_tow.js").write_text("new"); b = CG.files(rows, clock); assert b[0] != a[0] and b[1] == a[1]
+    (tmp_path / "own_tow.js").unlink(); c = CG.files(rows, clock); assert c[0] not in (a[0], b[0]) and c[1] == a[1]

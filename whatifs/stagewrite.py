@@ -167,7 +167,7 @@ def norm(row, lines, rooms, people):
     if not isinstance(row, dict): return row
     row = _plain(row); N = names(lines, people); name = lambda v: N.get(str(v).strip().lower(), v) if v else None
     r = {k: row.get(k) for k in SR.KEYS}
-    r.update({k: row[k] for k in SR.OPTIONAL if k in row})
+    r.update({k: row[k] for k in SR.OPTIONAL + ("own",) if k in row})
     for k in ("line", "word"):
         if isinstance(r[k], str) and r[k].strip().isdigit(): r[k] = int(r[k])
     l = lines[r["line"]] if _line_ok(r, lines) else {}
@@ -519,7 +519,7 @@ def inserts(rows, lines, clock=None):
     while k < len(out):
         r = out[k]; a = CW._start(r, clock); d = CW.lengths(out, lines, clock)[k]
         if r["kind"] == "insert": last = a
-        elif a + d - last > SR.INSERT_EVERY_S:
+        elif a + d - last > SR.INSERT_EVERY_S and not r.get("own"):      # a moment typed by hand is never cut by a card
             has = k and any(x.get("what") for x in out[k - 1]["things"]) or k and any(p["holds"] for p in out[k - 1]["who"])      # a bare number stands beside a thing of the shot before
             i = next((i for i in _lines_of(out, k, lines) if _show(lines[i]) and (has or _known(_show(lines[i])))), None)
             if i is not None:
