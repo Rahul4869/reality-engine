@@ -2412,16 +2412,22 @@ _clock = threading.Lock()
 _cost_buf, _session = [], {}
 COST_TAPS = []          # v12: listeners called with (rupees, provider, item) on every logged cost (the department runner attributes spend to the run in flight)
 _base = {"v": None}
+def rupees(v):
+    """The figure of a cost cell (empty = 0, "1,234.50" with its thousands marks); None = it cannot be read, and is never taken for 0 (26 Dec 2026)."""
+    t = str(v if v is not None else "").strip(); t = t.replace(",", "") if re.fullmatch(r"\d{1,3}(,\d{2,3})*,\d{3}(\.\d+)?", t) else t
+    try: x = float(t or 0)
+    except ValueError: return None
+    return x if abs(x) < float("inf") else None      # nan and inf are no figures
 def _spend_base():
     if _base["v"] is not None and _base["v"].get("m", "") != now_utc().strftime("%Y-%m"): refresh_spend()      # JOB 14: the month turned inside this job - its rows are flushed and the new month is read again (never last month's spend as this month's; REVIEW1 B9)
     if _base["v"] is None:
-        life, month, m = {}, {}, now_utc().strftime("%Y-%m")
+        life, month, m, unread = {}, {}, now_utc().strftime("%Y-%m"), 0
         for r in store().rows("Cost_Log"):
-            try: v = float(r.get("inr") or 0)
-            except Exception: continue
+            v = rupees(r.get("inr"))
+            if v is None: unread += str(r.get("ts", "")).startswith(m); continue
             p = r.get("provider", ""); life[p] = life.get(p, 0) + v
             if str(r.get("ts", "")).startswith(m): month[p] = month.get(p, 0) + v
-        _base["v"] = {"life": life, "month": month, "m": m}
+        _base["v"] = {"life": life, "month": month, "m": m, "unread": unread}
     return _base["v"]
 _last_cost_flush = [time.time()]
 def lost(e):
@@ -2489,6 +2495,9 @@ def month_spend(provider=None) -> float:
     b = _spend_base()["month"]
     if provider: return b.get(provider, 0) + _session.get(provider, 0)
     return sum(b.values()) + sum(_session.values())
+def unread_costs() -> int:
+    """How many cost cells of this month cannot be read: while there is one, nobody knows what is left and nothing is bought (governor.remaining_inr)."""
+    return _spend_base().get("unread", 0)
 def lifetime_spend_usd(provider) -> float:
     return (_spend_base()["life"].get(provider, 0) + _session.get(provider, 0)) / S("USD_INR", float)
 

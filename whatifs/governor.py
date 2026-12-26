@@ -1,6 +1,6 @@
 """The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. See docs/CURRENT/SYSTEM.md."""
 import contextlib, datetime as dt, re, threading
-from whatifs.core import S, store, month_spend, lifetime_spend_usd, now_utc, set_setting, log
+from whatifs.core import S, store, month_spend, unread_costs, lifetime_spend_usd, now_utc, set_setting, log
 
 def month_key(s):
     """'2027-03', '2027-03-01', '01/03/2027', '3/1/2027', 'Mar 2027' or a Sheets date number -> '2027-03'. Unknown -> ''."""
@@ -304,7 +304,8 @@ def _decision(ref):
 def extras_allowed(est_inr, kind="extra", ref=None):
     """v9.4a (K124, protected core): (ok, reason) for any growth extra (Shorts Lab, research, chat...). Allowed only while (a) the month's extras stay inside
     GROWTH_ALLOWANCE_INR and (b) after this spend the remaining slots' production still fits. Extras pause first; production is never squeezed.
-    kind="film" (25 Dec 2026): a long or a joined film is no research, so (a) does not hold it; the guard and (b) do. Long films first: instead of (b) what is begun keeps its money (film_room_inr); ref = the film that asks."""
+    kind="film" (25 Dec 2026): a long or a joined film is no research, so (a) does not hold it; the guard and (b) do. Long films first: instead of (b) what is begun keeps its money (film_room_inr); ref = the film that asks; one that names none (a joined film) is none of the films owed: it leaves each of them its money."""
+    if costs_unread(): return False, UNREAD
     if kind == "quality":                                                                     # v12 V4c step 14: the quality pocket pays only a change that WON its experiment
         row = _decision(ref)
         won = row is not None and str(row.get("class")) == "C" and str(row.get("state")) in ("kept", "verified")
@@ -335,9 +336,9 @@ def extras_allowed(est_inr, kind="extra", ref=None):
     if kind != "film" and spent + est_inr > S("GROWTH_ALLOWANCE_INR", float): return False, f"growth allowance used (Rs {spent:.0f} of Rs {S('GROWTH_ALLOWANCE_INR', float):.0f})"
     if pre: return True, "production's own precondition: nothing can publish until it passes"
     if kind == "film" and long_first():
-        try: room = film_room_inr(ref)
+        try: kept = 0 if ref else long_kept(); room = film_room_inr(ref) - kept * long_price()
         except Exception as e: log(f"money door: what is begun was not read, no film is started or gone on with: {str(e)[:100]}", "WARN"); return False, "what is begun was not read"
-        return (True, "ok") if est_inr <= room else (False, f"Rs {room:,.0f} are left for films once what is begun keeps its money, Rs {est_inr:,.0f} are needed")
+        return (True, "ok") if est_inr <= room else (False, f"Rs {room:,.0f} are left for films once what is begun{f' and {kept} film(s) still owed' if kept else ''} keeps its money, Rs {est_inr:,.0f} are needed")
     return _production_kept(est_inr)
 
 def begun_shorts(now=None):
@@ -442,9 +443,19 @@ def lowered_inr():
     """BOARD row 18 (24 Dec 2026): by how much this month's cost rows were made smaller by hand (unwatched.check_spend): the stop goes by what was paid."""
     mk, _bar, inr = str(S("SPEND_LOWERED") or "").partition("|"); return float(inr) if mk == now_utc().strftime("%Y-%m") and inr.replace(".", "", 1).isdigit() else 0.0
 
+_UNREAD_SAID = set()
+UNREAD = "a cost of this month cannot be read in the Sheet (tab Cost_Log): nothing is bought until it can"
+def costs_unread():
+    """True while a cost cell of this month cannot be read: every door that spends is shut (unwatched.check_spend mends the cell or tells him). One log line a month and job."""
+    if not unread_costs(): return False
+    mk = now_utc().strftime("%Y-%m")
+    if mk not in _UNREAD_SAID: _UNREAD_SAID.add(mk); log(UNREAD, "WARN", public=UNREAD)
+    return True
+
 def remaining_inr():
-    """What the month still has. Near its end, less what other jobs hold for orders that are out and films they are making (outbook, 24 Dec 2026)."""
+    """What the month still has; 0 while a cost of it cannot be read. Near its end, less what other jobs hold for orders that are out and films they are making (outbook, 24 Dec 2026)."""
     from whatifs import outbook as OB
+    if costs_unread(): return 0.0
     left = cap_inr() - own_spend_inr() - lowered_inr(); return left - OB.others_inr() if left < OB.NEAR_INR else left
 
 # item 630 (TOOLS I2, AMENDMENT 1): A BUILD IS A MAINTENANCE JOB AND NEVER TAKES MONEY A VIDEO NEEDS

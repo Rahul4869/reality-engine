@@ -251,8 +251,8 @@ def _longs_public(mk, but=""):
     return out
 
 
-def _comps_public(mk, kind, but=""):
-    return sum(1 for r in store().rows("Specials") if r.get("kind") == kind and str(r.get("id") or "") != but and str(r.get("yt_id") or "").strip()
+def _comps_public(mk, kind, but="", fmt=None):
+    return sum(1 for r in store().rows("Specials") if r.get("kind") == kind and (fmt is None or r.get("format") == fmt) and str(r.get("id") or "") != but and str(r.get("yt_id") or "").strip()
                and str(r.get("ts") or "").startswith(mk) and str(r.get("status") or "").upper() == "POSTED")
 
 
@@ -262,8 +262,9 @@ def month_full(kind, film_id, now=None):
     from whatifs import shorts2 as SH
     now = now or now_utc(); mk = now.strftime("%Y-%m")
     if kind == "short" and SH._followup({"id": film_id}): return ""      # ONE COUNT (the desk, 22 Dec, point 7): what was made outside the planned count goes out outside it - seven for a hit and the winner's part bounded it where it was made
-    if kind in ("long", SETFILM) and G.long_first():      # long films first: the public long story films of the month
-        have, most = _comps_public(mk, SETFILM, film_id), G.max_long_videos()
+    if kind in ("long", SETFILM) and G.long_first():      # long films first: the month's public comic films - the ones governor.long_videos_this_month counts; a set's film has SET_FILMS_MONTH and takes none of their places (26 Dec 2026)
+        if any(r.get("id") == film_id and r.get("format") != "comic" for r in store().rows("Specials")): return ""
+        have, most = _comps_public(mk, SETFILM, film_id, "comic"), G.max_long_videos()
     elif kind == "short":
         have, most = _shorts_public(mk, film_id), MU.month_count(mk, now)
     elif kind == "long":

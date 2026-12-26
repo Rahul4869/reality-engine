@@ -45,6 +45,17 @@ def keep_spend(cmd, now=None):
         return True
     except Exception as e: log(f"the month's cost rows were not kept outside the Sheet: {scrub(e)[:120]}", "WARN"); return False
 
+def _mend_unread(rows, now):
+    """A cost cell of this month that cannot be read (26 Dec 2026): where the count kept outside the Sheet knows it, its figure is written back; else nothing is bought (governor.costs_unread) and he is told once, till it can be read."""
+    from whatifs import notify as NT
+    mk = now.strftime("%Y-%m"); bad = [r for r in store().rows("Cost_Log") if str(r.get("ts") or "").startswith(mk) and core.rupees(r.get("inr")) is None]
+    known = {str(r["cid"]): {"inr": rows[str(r["cid"])][4]} for r in bad if r.get("cid") and str(r["cid"]) in rows}
+    if known: store().update_many("Cost_Log", "cid", known); core.refresh_spend(); log(f"{len(known)} cost cell(s) that could not be read have their figure again", "WARN")
+    left = [r for r in bad if str(r.get("cid") or "") not in known]
+    if not left: NT.close_key("cost_unread|", "every cost of the month can be read", prefix=True); return
+    _say_once(f"In your Sheet, tab Cost_Log, {len(left)} cost(s) of this month cannot be read as a number (the first is of {str(left[0].get('ts'))[:16]}, column inr). Nothing is bought until a number stands there: type what it cost, or 0 if you do not know.",
+              f"cost_unread|{mk}|{left[0].get('ts')}", "nothing is bought until it can be read")
+
 def check_spend(cmd, now=None):
     """The start of a job, before anything is paid: a paid row of this month that is GONE (the Sheet came back from a backup) is written again under its own id, so no door counts it as unspent. A row that stands
     there with a SMALLER figure was changed by hand: it stays as it is, he is told once, and the month's stop goes by the larger one (SPEND_LOWERED, governor.remaining_inr). An old Sheet and nothing kept outside
@@ -52,12 +63,13 @@ def check_spend(cmd, now=None):
     try:
         from whatifs import dash as D
         kv = D._kv(); now = now or now_utc(); mk = now.strftime("%Y-%m")
-        if kv is None or cmd in LIGHT: return
+        if cmd in LIGHT: return
+        if kv is None: _mend_unread({}, now); return
         m = _mark(kv); at = parse_iso(S("SPEND_MARK_AT"))
         if not m and at and now - at > dt.timedelta(hours=OLD_H):
             _say_once("Your Google Sheet is an older copy, and no other count of this month's spending is there to compare it with. The pipeline goes on by the Sheet's own count: a cost paid after that copy was made is not in it.",
                       f"spend_unknown|{mk}", "the work goes on")
-        rows = m["rows"] if m.get("month") == mk else {}; have = _paid(mk) if rows else {}
+        rows = m["rows"] if m.get("month") == mk else {}; _mend_unread(rows, now); have = _paid(mk) if rows else {}
         gone = {k: v for k, v in rows.items() if k not in have and v[4] > 0}
         if gone:
             store().append("Cost_Log", [dict(zip(KEPT, v), units=0, basis="restored", cid=k) for k, v in gone.items()]); core.refresh_spend()
