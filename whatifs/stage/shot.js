@@ -12,7 +12,8 @@ export function camera(cam, views, people, things, asp, k = 0, now = null, pick 
   let [h, y, fov] = who.length ? SIZES[cam.size === 'thing' ? 'waist' : cam.size] : SIZES.thing; if (thing) y = thing[1];
   const pts = thing ? [[thing[0], y, thing[2]]] : who.flatMap(n => { const m = people[n], a = [[m.x, y, m.z]]; if (m.to && cam.move !== 'follow') a.push([m.to.x, y, m.to.z]); return a; });
   const mid = i => (Math.min(...pts.map(p => p[i])) + Math.max(...pts.map(p => p[i]))) / 2, c = [mid(0), y, mid(2)], K = ease(k); let zoom = wide, swing = 0;
-  if (cam.move === 'push_in') zoom *= 1 - 0.28 * K; else if (cam.move === 'pull_back') zoom *= 0.68 + 0.32 * K; else if (cam.move === 'round') swing = -0.3 + 0.6 * K;
+  const far = who.length ? 1.4 : 1; if (cam.move === 'push_in') zoom *= far * (1 - 0.286 * K); else if (cam.move === 'pull_back') zoom *= far * (0.714 + 0.286 * K);      // with a person in it the nearest point of a move is the size its row names: no hair is cut on the way
+  else if (cam.move === 'round') swing = -0.3 + 0.6 * K;
   const P = Object.values(views).map(w => w.p), X = P.map(p => p[0]), box = [Math.min(...X) - 0.3, Math.max(...X) + 0.3, 0.3, Math.max(...P.map(p => p[2])) + 0.1];
   const a = Math.atan2(v.p[0] - c[0], v.p[2] - c[2]) + round + swing, r = [Math.cos(a), -Math.sin(a)], half = Math.max(...pts.map(p => Math.abs((p[0] - c[0]) * r[0] + (p[2] - c[2]) * r[1]))), deep = pts.length > 1 ? Math.max(...pts.map(p => (p[0] - c[0]) * Math.sin(a) + (p[2] - c[2]) * Math.cos(a))) : 0;
   const H = (pts.length > 1 ? Math.max(h, (2 * half + 0.7) / asp * 1.12) : h) * zoom, d = H / 2 / Math.tan(fov * Math.PI / 360) + deep; let m = d;

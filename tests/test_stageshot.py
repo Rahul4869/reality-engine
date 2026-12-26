@@ -199,3 +199,10 @@ def test_the_light_falls_on_the_face_that_is_looked_at():
         k = js("S.keyTo(D.k, D.w)", k=own, w=want); assert abs(turn(az(k) - want)) < 0.62 and k[1] == own[1] and abs(math.hypot(k[0], k[2]) - math.hypot(own[0], own[2])) < 1e-6
     assert js("S.keyTo(D.k, 0.9)", k=own) == own      # where the light is right it stays as the room has it
     for want in (3.0, -2.6): assert abs(az(js("S.keyTo(D.k, D.w)", k=own, w=want))) <= 1.31
+
+def test_a_move_never_cuts_the_hair():
+    """A camera that comes nearer ends on the size its row names, and one that goes back begins there: chin and hair stay inside from the first frame to the last."""
+    for size in ("face", "waist", "whole"):
+        for move in ("push_in", "pull_back"):
+            for k in (0.0, 0.5, 1.0): h = head(cam(size, move=move, k=k), HERO); assert h[3] <= 0.965 and h[2] > 0, (size, move, k, h)
+    a, b = (head(cam("face", move="push_in", k=k), HERO) for k in (0.0, 1.0)); assert b[3] - b[2] > 1.3 * (a[3] - a[2])
