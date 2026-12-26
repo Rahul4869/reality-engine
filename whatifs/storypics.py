@@ -428,7 +428,7 @@ class StandIn:
                 _count(self.ep).setdefault("why", {})[ext, key] = scrub(e)
                 if isinstance(e, SL.Unsettled) or SL.booked_inr() is not None: _count(self.ep)["gone"].add((ext, kind, key))
                 else: _count(self.ep)["spent"] -= p; _count(self.ep)["tried"].discard(("picture" if ext == "png" else "clip", key))      # nothing billed
-            log(f"Short {self.ep}: the stand-in maker gave no {ext} for {key} ({scrub(e)[:140]})", "WARN", self.ep); return None
+            code, said = SK.reason(); line = f"Short {self.ep}: the stand-in maker gave no {ext} for {key} ({scrub(e)[:140]})" + (f" [{code}]" if code else ""); log(line + (f" It said: {said}" if said else ""), "WARN", self.ep, public=line); return None
         if SL.booked_inr() is not None:
             with _LOCK: _count(self.ep)["spent"] += SL.booked_inr() - p
         self.bought.append(path); return path
@@ -509,7 +509,7 @@ def sheets(st, ep, wd, by, have=None):
         if c and c["words"] == f["words"]: out[f["id"]] = _data(os.path.join("cast", c["file"]))
         elif os.path.exists(p := os.path.join(wd, f"sheet_{f['id']}.png")): out[f["id"]] = p      # drawn for the first picture (frame_zero)
         elif f["id"] not in out and any(f["id"] in x["figures"] for x in ST.shots(st)): new.append(f)
-    for m in by:
+    for m in [*by, *by[-1:]]:      # one that was refused is asked for once more: a refusal is not billed (26 Dec 2026)
         got = m.sheets([f for f in new if f["id"] not in out]) if any(f["id"] not in out for f in new) else {}
         for i, files in got.items():
             out[i] = files[0] if len(files) == 1 else files[_pick_sheet(files, next(f for f in new if f["id"] == i), ep)]; m.booked("image")

@@ -70,8 +70,8 @@ def _letters(fs):
 
 def extra(p, have=()):
     """{"sheets", "asks", "letters"} still to be paid for this film beside its pictures and clips: the sheets of people who are not of the kept cast (a set's are drawn for its Shorts), and one look for each picture that shots go near to, one for each such shot on a clip."""
-    fs = p["film"]["script"]; xs = ST.shots(fs); near = [k for k, x in enumerate(xs, 1) if x.get("near")]; kept = {c["id"]: c["words"] for c in ST.cast()}; on = {i for x in xs for i in x["figures"]}
-    return {"sheets": sum(1 for f in fs.get("figures") or [] if f["id"] in on and kept.get(f["id"]) != f["words"]) if p.get("alone") and "people" not in have else 0,
+    fs = p["film"]["script"]; xs = ST.shots(fs); near = [k for k, x in enumerate(xs, 1) if x.get("near")]; kept = {c["id"]: c["words"] for c in ST.cast()}; on = {i for x in xs for i in x["figures"]}; there = ((have.get("sheets") or {}).get("who") or []) if isinstance(have, dict) else []
+    return {"sheets": sum(1 for f in fs.get("figures") or [] if f["id"] in on and f["id"] not in there and kept.get(f["id"]) != f["words"]) if p.get("alone") and "people" not in have else 0,
             "asks": (len({ST.base(fs, k) for k in near if xs[k - 1].get("take") == "picture"}) if "places" not in have else 0) + sum(1 for k in near if xs[k - 1].get("take") != "picture"), "letters": max(0, _letters(fs) - sum(int(n.get("letters") or 0) for n in (have.values() if isinstance(have, dict) else ())))}      # a kept piece of the voice is counted as spent
 
 def _pays(p, ep, pics, clips, sec, spoken=True, have=()):
@@ -96,6 +96,15 @@ def _no_voice(p, ep, why):
     try: NT.send("slot_skipped", f"The long film '{p['title']}' waits for its voice: {why}. It is asked again later. Nothing of it is lost.", episode=ep, dedupe_key=f"set_voice|{p['id']}")
     except Exception as x: log(f"the line about the waiting long film was not sent: {scrub(x)[:120]}", "WARN")
     raise Waits(f"voice: {why}")
+
+def _no_people(p, ep, wd, why):
+    """Somebody of the one long film without Shorts got no sheet: the sheets that came are paid, so they are kept, and the film waits, told once - the desk gives that person other words or asks again (26 Dec 2026). Raises Waits."""
+    from whatifs import notify as NT
+    names = sorted(n for n in os.listdir(wd) if re.fullmatch(r"sheet_[A-Z0-9_]+\.png", n))
+    if names: _store(p, "sheets", wd, names, {"who": [n[6:-4] for n in names]})
+    try: NT.send("slot_skipped", f"The long film '{p['title']}' waits: {why}. What is made of it is kept, nothing of it is lost.", episode=ep, dedupe_key=f"set_people|{p['id']}")
+    except Exception as x: log(f"the line about the waiting long film was not sent: {scrub(x)[:120]}", "WARN")
+    raise Waits(f"people: {why}")
 
 class Waits(RuntimeError): pass
 
@@ -376,7 +385,11 @@ def make(p, ep, wd):
             if "people" in have: sh = {n[6:-4]: at(n) for n in os.listdir(wd) if re.fullmatch(r"sheet_[A-Z0-9_]+\.png", n)}
             else:
                 _clock(PICTURES_MIN); _pays(p, ep, whole, len(film_), sec, have=have); sh = {}
-                for i, f in people(p, ep, wd, by).items():
+                try: drawn = people(p, ep, wd, by)
+                except PICS.Held as x:
+                    if not p.get("alone"): raise
+                    _no_people(p, ep, wd, scrub(x))
+                for i, f in drawn.items():
                     with Image.open(f) as im: im.convert("RGB").save(at(f"sheet_{i}.png")); sh[i] = at(f"sheet_{i}.png")
                 _store(p, "people", wd, [f"sheet_{i}.png" for i in sh]); have["people"] = {}
             for k, x in enumerate(xs, 1):
@@ -460,7 +473,7 @@ def _film(p, now):
         _FELL.pop(ep, None); made, v = make(p, ep, os.path.join(WORK, ep))
     except Waits as x:
         log(f"set film {ep}: {scrub(x)[:200]}", "INFO", ep); q = SPL.alone() if p.get("alone") else SPL.current()
-        if not str(x).endswith("goes on from here"): q["film"].update(jobs=f["jobs"] - 1, **({"after": iso(now + dt.timedelta(hours=REST_H))} if str(x).startswith(("money", "voice")) else {})); SPL.keep({k: v for k, v in q.items() if k != "over"}, now)      # a wait for money, for the voice or for his Resume is no job lost
+        if not str(x).endswith("goes on from here"): q["film"].update(jobs=f["jobs"] - 1, **({"after": iso(now + dt.timedelta(hours=REST_H))} if str(x).startswith(("money", "voice", "people")) else {})); SPL.keep({k: v for k, v in q.items() if k != "over"}, now)      # a wait for money, for the voice, for a person or for his Resume is no job lost
         return {"ok": False, "waits": str(x), "id": ep}
     except (Held, ST.Held) as x: return _none(p, scrub(x)[:200], now)
     finally: G.film_over()

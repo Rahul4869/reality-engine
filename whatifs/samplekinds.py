@@ -2,7 +2,7 @@
 # Main fixes the model, the size and the seconds of every kind; a card names only the kind, the words, the start picture, the references and the voice.
 # call() never books, never writes to the store, never asks a money door, reads only FAL_KEY and GEMINI_KEY, and imports nothing of whatifs.samples.
 from __future__ import annotations
-import base64, io, os, time, wave
+import base64, io, os, re, threading, time, wave
 from urllib.parse import urlsplit
 import requests
 
@@ -171,14 +171,23 @@ def _fal(model, args, http):
     return "unsettled", None, "fal result unreadable"
 
 
+_SAID = threading.local()       # Google's own reason for the last refusal of this thread (26 Dec 2026): read by who writes the log, for call() itself never writes one
+def reason():
+    """(its code word, its sentence) of this thread's last answer from Google; ("", "") = it was no refusal, or it gave none. The sentence may repeat the order's words: it belongs into no public log."""
+    return getattr(_SAID, "why", ("", ""))
+
+def _reason(r):
+    try: e = r.json()["error"]; code = next((str(c) for c in (e.get("code"), e.get("status")) if re.fullmatch(r"[A-Za-z_]{3,40}", str(c or ""))), ""); return code, " ".join(str(e.get("message") or "").split())[:300]
+    except Exception: return "", ""
+
 def _gem(body, http):
     """ONE Google Interactions request (synchronous). -> (state, reply, why). R2: a refused request or no connection = failed; else not readable = unsettled.
     A 5xx is a refusal too: Google bills no request it answers with a 4xx or a 5xx (its page Billing, "Am I charged for failed, blocked, or canceled requests?", read 24 Dec 2026)."""
-    h = {"x-goog-api-key": _key("google"), "content-type": "application/json"}
+    h = {"x-goog-api-key": _key("google"), "content-type": "application/json"}; _SAID.why = ("", "")
     try: r = http.post(GEM, headers=h, json=body, timeout=(10, 600))
     except requests.exceptions.ConnectTimeout: return "failed", None, "Google: no connection"
     except Exception as e: return "unsettled", None, "Google unanswered (%s): it may be billed" % type(e).__name__
-    if 400 <= r.status_code < 500: return "failed", None, "Google refused the request (%d)" % r.status_code
+    if 400 <= r.status_code < 500: _SAID.why = _reason(r); return "failed", None, "Google refused the request (%d)" % r.status_code
     if r.status_code >= 500: return "failed", None, "Google answered %d" % r.status_code
     if not 200 <= r.status_code < 300: return "unsettled", None, "Google answered %d: it may be billed" % r.status_code
     try:
