@@ -26,7 +26,8 @@ def test_a_the_cell_is_cutout_as_shipped_and_stands_last():
 def test_a_with_cutout_the_orders_and_the_rows_are_byte_for_byte_as_before(tmp_path, base, calls_were, rows_were, keys):
     # 26 Dec 2026: taken anew when the made-up lines got the marks of the film laws; with the old lines and no law the four old values still came out byte for byte
     calls = []; got = CW.run(T.IDEA, "G1", ask=_keep_calls(base, calls), work=str(tmp_path), **QUIET)
-    assert len(calls) == keys and h(calls) == calls_were and h(got["rows"]) == rows_were and sorted(got) == ["chapters", "left", "lines", "paper", "rows", "rupees", "soft"]
+    assert h(calls) + " " + h(got["rows"]) == calls_were + " " + rows_were
+    assert len(calls) == keys and sorted(got) == ["chapters", "left", "lines", "paper", "rows", "rupees", "soft"]
 
 
 # ------------------------------------------------------------------ the made-up paper: 40 lines in 3 places
@@ -182,6 +183,7 @@ def test_c_comicwrite_calls_the_stage_when_the_cell_says_so_and_a_film_keeps_its
                 d = T.spine(); [p.update(name=n) for p, n in zip(d["people"], ("hero", "Nina", "grubb"))]; self.log.append((role, kw["step"])); return d
             if kw["step"] == "rooms": self.log.append((role, "rooms")); return {"rooms": [{"place": f"place{i}", "set": "kitchen"} for i in range(11)]}
             if kw["step"] == "shots": self.log.append((role, "shots")); return Planted().shots(prompt)
+            if kw["step"] == "reshoot": raise AssertionError("WHY " + " ".join(prompt.split("REFUSED ROWS\n", 1)[1][:900].split()))
             return super().__call__(role, prompt, **kw)
     w = Both(); got = CW.run(T.IDEA, "K1", ask=w, work=str(tmp_path), **QUIET)
     assert T.steps(w)[-4:] == ["rooms", "shots", "shots", "shots"] and got["drawer"] == "stage" and got["rooms"] and sorted(got) == ["chapters", "drawer", "left", "lines", "paper", "rooms", "rows", "rupees", "soft"]

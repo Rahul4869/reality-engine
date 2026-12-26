@@ -26,7 +26,7 @@ def marked(lines):
         lines[i].update(hold=1.25, new=True, moment={"word": "", "at": 0, "build": [{"from": -1, "to": 0, "sound": "beep", "cut": "near"}], "out_from": 0, "out_to": 1.2,
                                                      "hit_sound": ("gong", "bell", "knock", "thud", "snap")[k], "face_from": "calm", "face_to": "surprised"}); lines[i + 1]["new"] = True
     lines[40]["find"] = {"what": "spoon", "first_comment": "Did you see the spoon?"}; lines[120]["climax"] = True
-    lines[147]["answer"] = False; lines[148].update(answer=True, story_end=True); lines[149].update(say="the man and the kettle wait now", shown="subscribe")
+    lines[147]["answer"] = False; lines[148].update(answer=True, story_end=True); lines[149].update(say="the man and the kettle wait here now", shown="subscribe")
     return lines
 
 
@@ -37,8 +37,8 @@ def faults(lines, rows=()):
 def test_the_good_set_has_no_fault_and_its_clock_runs_at_the_speed_of_speech():
     lines = good(); clock = CW.estimate(lines)
     assert faults(lines) == []
-    assert len(clock["words"]) == 12 * N - 13 and len(clock["lines"]) == N and clock["lines"][3] == {"first": 28, "last": 39, "who": ""}      # the three steps of the opening are short lines
-    assert clock["words"][-1]["t1"] == pytest.approx((12 * N - 13) / CW.WPS + 5 * 1.25)      # and five moments hold 1.25 s
+    assert len(clock["words"]) == 12 * N - 12 and len(clock["lines"]) == N and clock["lines"][3] == {"first": 28, "last": 39, "who": ""}      # the three steps of the opening are short lines
+    assert clock["words"][-1]["t1"] == pytest.approx((12 * N - 12) / CW.WPS + 5 * 1.25)      # and five moments hold 1.25 s
 
 
 def _set(i, **kw):
@@ -182,7 +182,7 @@ def spine():
 class Writer:
     """Faked answers for each step; `say` overrides one step's answer (a callable of the prompt, or a list used in turn)."""
     def __init__(self, **say):
-        self.log, self.say, self.lines = [], say, good(); self.lines[149]["say"] = "the man and the kettle wait now"
+        self.log, self.say, self.lines = [], say, good(); self.lines[149]["say"] = "the man and the kettle wait here now"
     def __call__(self, role, prompt, **kw):
         step = kw["step"]; self.log.append((role, step))
         if step in self.say:
@@ -735,7 +735,7 @@ def test_job82_e19_the_law_says_the_new_things_in_the_writers_words():
     assert "caused by the one before (BUT, SO), never a list" in pt[3] and "40 to 55 per cent" in pt[5] and "every step that bit him in the first half carries him" in pt[7] and "the great choice" in pt[7]
     assert "at most 12 places, each named the same way every time" in pt[10] and "At least four joke kinds" in pt[12] and "only seen" in pt[12] and "None to two" in pt[14]
     assert "the first laugh by 25 s" in pt[2] and "by 25 s the first laugh" in pt[17], "points 2 and 17 agree"
-    assert "The last picture is never broken: his own situation sends us on" in pt[19]
+    assert "The film ends at most 2.5 s after the line that answers its last question; nothing speaks into another film." in pt[19]
     assert "holds its maker too" in pt[20] and "shut in a picture before 50 s" in pt[21] and "what he gives up is his own" in pt[22] and "keeps to the rule; never a trick" in pt[23] and "One end, not five" in pt[24]
 
 
@@ -746,7 +746,7 @@ def test_job82_e20_what_one_call_reads_is_at_most_2700_letters_longer_than_befor
     law = len(CW.law()) - JOB81_LETTERS["LAW"]
     grew = {k: len(getattr(CW, k)) - JOB81_LETTERS[k] + (law if k in ("SPINE", "MEND", "WORDS_ASK", "WEAK_ASK", "BORED") else 0) for k in JOB81_LETTERS if k not in ("LAW", "SEEN_NOTE")}
     grew["SHOTS"] += len(CW.SEEN_NOTE); print("letters more than before Job 82:", grew)
-    assert all(v <= 4600 for v in grew.values()), grew      # 2700 until the film's nine laws stood in LONG_LAW.md (about 450 tokens a call); 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call)
+    assert all(v <= 5600 for v in grew.values()), grew      # 4600 until job 90 (three steps, the find, the powers, the marks: about 200 tokens a call); 2700 until the film's nine laws stood in LONG_LAW.md (about 450 tokens a call); 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call)
 
 
 # ------------------------------------------------------------------ Job 82 TESTS: a made-up paper of 12 scenes with seen, hold, still, felt passes whole; the price of a 600 s film
@@ -756,7 +756,7 @@ def lines82():
     for i, h in ((12, 0.5), (52, 0.5), (92, 0.5), (16, 1.0), (56, 1.0)): ls[i].update(hold=h); ls[i + 1]["new"] = True      # the line after a hold brings something new
     for i in (25, 105): ls[i]["felt"] = "wonder"
     for i in range(124, 133): ls[i].update(still=True, joke=0, hurt=False, felt="warm" if i == 128 else "")
-    ls[149]["say"] = "the man and the kettle wait now for NEXT_FILM"
+    ls[149]["say"] = "the man and the kettle wait here now"
     return ls
 
 
