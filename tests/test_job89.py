@@ -277,3 +277,15 @@ def test_a_paper_that_is_not_ready_goes_back_with_its_faults_and_nobody_is_told(
     monkeypatch.setattr(CW, "run", lambda *a, **k: (_ for _ in ()).throw(CW.NotReady(["law 3 is broken"], {}, [])))
     with pytest.raises(CF.NotReady): CF._write({"id": "SCx", "idea": "CIx", "title": "A Made-Up One", "plan": {}}, str(tmp_path), {})
     d = CF._js(next(r for r in ST.rows(CF.IDEA) if r["id"] == "CIx")); assert d["state"] == "not ready" and d["faults"] == ["law 3 is broken"] and CF.ideas() == [] and told == [] and issubclass(CF.NotReady, CF.DoorNo)
+
+
+def test_a_part_two_whose_film_has_no_paper_still_gets_a_whole_plan():
+    from whatifs import comicidea as CI
+    CF.SPL._row(CF.REC, "SCold", core.now_utc(), json='{"title": "Old", "engine": "grows", "palette": "warm", "opening": "thing", "ending": "return"}')
+    plan = CF._paper([({"id": "CIH1"}, {"title": "What If You Waved, Part Two", "wish": "to be noticed", "state": "waiting", "palette": "sea"})], core.now_utc())["plan"]
+    assert plan["palette"] == "sea" and plan["engine"] in CI.ENGINES and plan["opening"] in CI.OPENINGS and plan["ending"] in CI.ENDINGS and (plan["engine"], plan["opening"], plan["ending"]) != ("grows", "thing", "return")
+
+
+def test_the_check_asks_the_length_the_maker_makes():
+    from whatifs import comiccheck as CC
+    assert CC.LENGTH_S[0] <= CF.SECONDS[0] and CF.SECONDS[1] <= CC.LENGTH_S[1] and CC.LENGTH_S[1] - CF.SECONDS[1] <= 2

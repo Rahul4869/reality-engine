@@ -29,6 +29,33 @@ def _rare_eyes(rows, sp, fps):
     return out
 
 
+def _reads(r):
+    """Has this shot words or a number to read (an insert, a thing with words on it)?"""
+    return r.get("kind") == "insert" or bool(r.get("insert")) or any(str(t.get("text") or "").strip() for t in r.get("things") or [])
+
+
+def pushes(rows, clock, fps=SR.FPS):
+    """{row: (first frame, frame after the last)} of the slow push in, laid by code on PUSH_SHARE of all shots, spread evenly over those that may have one: not while words or a number are read, not in a held
+    picture, not in the last picture, not where the camera moves already."""
+    sp = CS.spans(rows, clock, fps); held = [(round(x * fps), round(y * fps)) for x, y in clock.get("held") or []]; free = {}
+    for i, (r, (a, b)) in enumerate(zip(rows, sp)):
+        if i == len(rows) - 1 or _reads(r) or (r.get("camera") or {}).get("move") != "still": continue
+        for x, y in sorted(h for h in held if h[0] < b and h[1] > a):      # before the held picture, else after it
+            if x - a >= SR.PUSH_SHORT_S * fps: b = x; break
+            a = max(a, y)
+        if b - a >= SR.PUSH_SHORT_S * fps: free[i] = (a, min(b, a + round(SR.PUSH_S * fps)))
+    want = min(1.0, SR.PUSH_SHARE * len(rows) / len(free)) if free else 0.0; out, owed = {}, 0.5
+    for i, x in free.items():
+        owed += want
+        if owed >= 1.0 - 1e-9: owed -= 1.0; out[i] = x
+    return out
+
+
+def pushed_share(rows, clock, fps=SR.FPS):
+    """What part of the shots has the slow push in."""
+    return len(pushes(rows, clock, fps)) / len(rows) if rows else 0.0
+
+
 def paper(rows, clock, k, fps=SR.FPS):
     """What the drawer needs of scene k. Frames are rounded on the film's clock and then counted from the scene's first, so the scenes add up to the film's length exactly."""
     g = scenes(rows)[k]; sp = CS.spans(rows, clock, fps); rows = _rare_eyes(rows, sp, fps); a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
@@ -36,6 +63,8 @@ def paper(rows, clock, k, fps=SR.FPS):
     for x, y in clock.get("held") or []:      # the held picture of a big moment, in the shot it begins in
         x, y = round(x * fps) - a, round(y * fps) - a; s = next((s for s in shots if s["from"] <= x < s["to"]), None)
         if s and min(y, s["to"]) > x: s.setdefault("held", []).append([x, min(y, s["to"])])
+    for i, (x, y) in pushes(rows, clock, fps).items():
+        if i in g: shots[i - g[0]]["push"] = [x - a, y - a, round(SR.PUSH_RATE * (y - x), 5)]      # from, to, how much of the picture in all
     said = []
     for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
         who = None if ln is None else clock["lines"][ln].get("who")      # the narrator has no name here: he moves no mouth

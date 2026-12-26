@@ -8,6 +8,9 @@ const HEAD = { chin: 1.33, top: 1.88, half: 0.21, eye: 1.493 }, EDGE = 0.04, STE
 export const held = (s, n) => { const h = (s.held || []).find(([a, b]) => n >= a && n < b); return h ? h[0] : n; };
 // the pictures of held stretches, each drawn once: get(n) = the picture that already stands for frame n, or null; the drawing engine never lays the ink's edges twice alike, so a held picture drawn anew would tremble
 export const once = shots => { const kept = {}, key = n => { const s = shots.find(x => n >= x.from && n < x.to), h = s && (s.held || []).find(([a, b]) => n >= a && n < b); return h ? h[0] : null; }; return { get: n => kept[key(n)] ?? null, set: (n, pic) => { const k = key(n); if (k !== null) kept[k] = pic; } }; };
+// the slow push in: the picture is so many times wider than its frame at frame n (push = [from, to, how much in all]); it eases in and out and ends on the frame the row names
+export const pushed = (s, n) => s.push ? 1 + s.push[2] * (1 - ease((n - s.push[0]) / Math.max(s.push[1] - s.push[0], 1))) : 1;
+export const wider = (c, f) => f === 1 ? c : { ...c, fov: 2 * Math.atan(Math.tan(c.fov * Math.PI / 360) * f) * 180 / Math.PI };
 const tall0 = m => (m && m.eye ? m.eye - HEAD.eye : 0);      // so much higher or lower than his are this one's eyes; hair = so much higher stands the hair (a bun)
 const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), near = (p, a, b) => { const dx = b[0] - a[0], dz = b[2] - a[2], k = clamp(((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / (dx * dx + dz * dz || 1)); return Math.hypot(p[0] - a[0] - k * dx, p[2] - a[2] - k * dz); };
 const seat = (cam, people, things) => { const who = cam.on === 'all' ? Object.keys(people) : people[cam.on] ? [cam.on] : [], thing = !who.length && things[cam.on]; return { who, thing, open: !SIZES[cam.size] || (!who.length && !thing) }; };

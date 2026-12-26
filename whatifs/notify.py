@@ -133,6 +133,7 @@ ASKS_NOTHING = r"(?!.*(?:Nothing for you to do|did not answer when it was asked)
 SHORTS_GO_ON, OUT_GO_ON, MADE_GO_ON = "the Shorts have their own job, which goes on", "finished films still go out, and it is asked again at every run", "films are still made; once two of them wait, the next is made when one is up"
 STAND = (      # ONE MATTER, ONE CARD (24 Dec 2026): (the start of a stop's key, and what its words must hold; its name, 24 letters at most; what goes on meanwhile; does it need his hand; does it mostly heal within a day)
     (r"^pipeline_stop\|films_wait\|", "Production stopped", "", False, False),      # the only one that says so: no new film is made and none goes up
+    (r"^longfilm\|silence", "Long videos stopped", SHORTS_GO_ON, False, False),
     (r"^pipeline_stop\|silence" + ASKS_NOTHING, "Nothing has gone out", "", True, False), (r"^pipeline_stop\|silence", "Nothing has gone out", "", False, False),
     (r"^pipeline_stop\|github\|" + ASKS_NOTHING, "A job was not started", OUT_GO_ON, True, False), (r"^pipeline_stop\|github\|", "GitHub does not answer", OUT_GO_ON, False, True),
     (r"^pipeline_stop\|clock_silent", "The outside clock stands", "GitHub's own clock goes on", True, True),

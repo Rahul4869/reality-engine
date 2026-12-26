@@ -6,10 +6,11 @@ import json, os, re, subprocess, tempfile
 
 import numpy as np
 
+from whatifs.comicfilm import SECONDS
 from whatifs.core import S, log, scrub, store
 
 SAYS = "this check stops broken films, it says nothing about whether a film is good"
-LENGTH_S = (540.0, 840.0)       # a comic film runs so many seconds
+LENGTH_S = (SECONDS[0] - 2.0, SECONDS[1] + 2.0)      # a comic film runs so many seconds: the maker's own bounds (comicfilm.SECONDS), and two seconds for the joins
 SIZE = "1920x1080"
 FPS = 10                        # the frames code reads a second
 SIDE = (480, 270)               # at this size, grey
@@ -311,6 +312,14 @@ def line_at(clock, t):
         if float(ws[int(ln["first"])]["t0"]) <= t + 1e-9: k = n
     return k
 
+def _pace(rows, clock):
+    """Counted, never a fault (code lays both): the part of the shots with the slow push in and the shots a minute; one line says it when the push is outside half to two thirds."""
+    from whatifs import comicshots as CS, comicstage as CG, stagerows as SR
+    part, mins = CG.pushed_share(rows, clock), CS.end(clock) / 60
+    if not SR.PUSH_LEAST <= part <= SR.PUSH_MOST: log(f"comic check: the camera pushes in on {part:.0%} of {len(rows)} shots, the rule is half to two thirds", "WARN")
+    return {"pushes": round(part, 2), "shots_a_minute": round(len(rows) / mins, 1) if mins else 0.0}
+
+
 def code_faults(path, rec):
     """([(fault, mend or None)], what was measured) of a made film and its record, Rs 0. A film that cannot be read raises: never a pass."""
     from whatifs import comicshots as CS, qc as QC, setjudge as SJ
@@ -358,7 +367,7 @@ def code_faults(path, rec):
         m = re.match(r"row (\d+) at ([\d.]+) s: (.*)", f)
         if m: add(float(m.group(2)), f"row {m.group(1)}: {m.group(3)}", mend_of_row(rows, int(m.group(1)), m.group(3)))
         else: add(0, f, None)
-    m = {"seconds": sec, "size": q["has_video"][1], "lufs": q["loudness"][1], "bars_s": nb, "changes": len(fr["changes"]), "longest_still_s": max((d for _a, d in fr["runs"]), default=0.0), **({"soft": soft} if stage else {})}
+    m = {"seconds": sec, "size": q["has_video"][1], "lufs": q["loudness"][1], "bars_s": nb, "changes": len(fr["changes"]), "longest_still_s": max((d for _a, d in fr["runs"]), default=0.0), **({"soft": soft, **_pace(rows, clock)} if stage else {})}
     return out, m
 
 
