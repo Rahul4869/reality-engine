@@ -19,7 +19,7 @@ ROUNDS = 2                      # the check's mends: so many rounds at most, the
 AGAINS = 2                      # after a no that stands (the check's or the door's): the shots are drawn again and both looks asked once more, so often a film at most
 JOBS_MOST = 12                  # the jobs one film gets
 REST_H = 24.0                   # after a job that found no money for it
-MINUTES = {"script": 30, "voice": 15, "pictures": 15, "scenes": 40, "sound": 10, "check": 10}      # what the job must still have for the step: an ESTIMATE, no film was made yet
+MINUTES = {"script": 30, "voice": 15, "pictures": 15, "scenes": 40, "sound": 10, "check": 10, "cover": 10}      # what the job must still have for the step: an ESTIMATE, no film was made yet
 MOOD = {"warm": "TENDER", "cool": "MYSTERY", "candy": "PLAYFUL", "autumn": "TENDER", "night": "MYSTERY", "sea": "EPIC"}      # the palette's music (storysound's moods)
 VOICES = ("MAN", "WOMAN", "HE", "SHE")      # the figures' voices (storysound.CAST), given in the order they first speak
 CAST_VOICE = {"you": "HE", "hero": "HE", "nina": "SHE", "grubb": "MAN", "driver": "MAN2", "lady": "WOMAN"}      # the lasting cast of our stage (whatifs/stage/people.js LOOKS): one voice each, in every film
@@ -60,9 +60,15 @@ def begin(now):
     if r: r.update(step="voice", begun=iso(now)); _keep(r, now); return r
     r = next((d for d in _ordered()), None)
     if r: r.update(step="script", begun=iso(now), stock=True); r.pop("picked", None); _keep(r, now); return r
-    w = ideas()
-    if not w: return None
-    p = _paper(w, now); _keep(p, now); _take(w[0], now); return p
+    while w := ideas():
+        p = _paper(w, now); _keep(p, now)
+        if _first(p, now): _take(w[0], now); return p
+    return None
+
+def _first(p, now):
+    """Two jobs at once (a film, a paper written ahead) may take one idea: the row that stands first in the tab keeps it; this later one is closed before it pays anything, and names the idea no more."""
+    if next((d["id"] for r, d in papers() if d.get("idea") == p["idea"] and not str(r.get("short_id") or "").strip()), p["id"]) == p["id"]: return True
+    log(f"comic films: another job took the idea {p['idea']} first: this one leaves it"); _close(dict(p, idea=""), "broken: another job took its idea first", now); return False
 
 def _take(idea, now): SPL._row(IDEA, idea[0]["id"], now, json=SPL._js(dict(idea[1], state="taken")))
 
@@ -77,12 +83,12 @@ def _ordered():
     """The papers that wait for a half-price order, the oldest first."""
     return _open("ordered")
 
-def _paper(w, now):
+def _paper(w, now, ahead=False):
     """A new paper of the oldest waiting idea (w = ideas())."""
     from whatifs import comicidea as CI
     row, d = w[0]; free = CI.allowed(); d = dict(d, **{k: free[k][0] for k in free if not d.get(k)})      # an idea without its engine, palette, opening or ending (a hit's Part Two of a film with no paper) gets one the last films did not have
-    nxt = w[1][1]["title"] if len(w) > 1 else ""; had = {r.get("id") for r, _d in papers()}; fid = f"{MARK}{now:%Y%m%d%H%M%S}"; n = 0
-    while fid in had: n += 1; fid = f"{MARK}{now:%Y%m%d%H%M%S}{n}"      # two films begun in one second are two films
+    nxt = w[1][1]["title"] if len(w) > 1 else ""; had = {r.get("id") for r, _d in papers()}; stem = fid = f"{MARK}{now:%Y%m%d%H%M%S}" + "9" * ahead; n = 0      # 9: a paper written ahead never bears the name of a film begun by another job in the same second
+    while fid in had: n += 1; fid = f"{stem}{n}"      # two films begun in one second are two films
     trials = []
     try:
         from whatifs import lessons as LS
@@ -818,7 +824,9 @@ def _go_on(p, now, credit, urgent=False, half=False, idea=None):
         if ep: ep = p.setdefault("ep", ep)      # picked up on another day: the same id, so its own stop still counts what it cost
         have = {} if idea or half else SF._back(p, wd)      # before a waiting paper's row changes: an archive that cannot be fetched leaves it as it was
         _keep(p, now)
-        if idea: _take(idea, now)
+        if idea:
+            if not _first(p, now): return "gone"
+            _take(idea, now)
         how = {"urgent": urgent, "may_spend": spend, "wait_min": 0}      # the visit waits once for all its papers (write_ahead)
         try:
             if half: have = SF._back(p, wd)
@@ -844,7 +852,7 @@ def _go_on(p, now, credit, urgent=False, half=False, idea=None):
     if why == "out":
         if not mend: p["step"] = "ordered"; p.pop("out", None); p.pop("picked", None); _keep(p, now)      # a visit is not a broken job
         return "out"
-    if why.startswith("waits:"): return why
+    if why == "gone" or why.startswith("waits:"): return why
     if mend: return "mended"
     if why: _close(p, f"refused: {scrub(why)[:160]}", now); log(f"comic film {p['id']}: its paper is refused: {scrub(why)[:200]}", "WARN", p["id"]); return why
     p["step"] = "ready"; p.pop("out", None); _keep(p, now); log(f"comic film {p['id']}: its paper is written ahead", "INFO", p["id"]); return "ready"
@@ -876,7 +884,7 @@ def write_ahead(now=None):
             why = go(p, urgent=_due_soon(now) if first else due and not half and p is waiting[0])
         if not half and not (due and waiting):
             why = _no_paper(now)
-            if not why: w = ideas(); why = go(_paper(w, now), idea=w[0], urgent=due)
+            if not why: w = ideas(); why = go(_paper(w, now, ahead=True), idea=w[0], urgent=due)
             else:
                 old = _old_law()
                 if old:
@@ -985,7 +993,7 @@ def make(p, wd, now, have=None):
             dump("comic.json", record(p, script, v, made)); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "of": _of(p)})
     rec = load("comic.json")                                                                           # 8. the cover, the title, the chapters
     if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
-    else: cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
+    else: SF._clock(MINUTES["cover"]); cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
     if status == "pass" and ev.get("digest") and rec.get("looked") != ev["digest"] and ev["digest"] == REL.sha(at("film.mp4")):      # our own check passed this very cut: the door's judge need not pay for the same looks
         rec["looked"] = ev["digest"]; dump("comic.json", rec); have.pop("rec", None)
     if "rec" not in have or p.get("again"): SF._store(p, "rec", wd, ["comic.json", "script.json"])      # small, and never cleared: paper_of
