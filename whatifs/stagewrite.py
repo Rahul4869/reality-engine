@@ -136,7 +136,8 @@ def shots_system(people):
     w = {k: "|".join(v) for k, v in SR.WORDS.items()}
     w.update(people="|".join(sorted(people)), actions="|".join(SR.ACTIONS), faces="|".join(SR.FACES), goes=", ".join(SR.GOES), most=SR.WHO_MOST)
     w.update(crowd="|".join(SR.CROWD_DEEDS), crowd_one=SR.CROWD_ONE, animals="|".join(SR.ANIMAL_DEEDS), animal_action="; ".join(f"{k}: " + "|".join(v) for k, v in SR.ANIMAL_DEEDS.items()))
-    return CW._prompt(SHOTS % w, CW.sounds_order(), CW.ONLY_JSON)
+    deeds = "\n".join(SR.DEED_LINES[n] for n in SR.DEED_LINES) + "\nAn old word means the new deed: hug means comfort, pull means pull_resist, cry_c3 means cry, laugh_c3 means laugh. For a two-person deed both people in the shot carry the same action word; the first in \"who\" takes the first part, the other the second (for comfort the first is held and the second holds him)."
+    return CW._prompt(SHOTS % w, deeds, CW.sounds_order(), CW.ONLY_JSON)
 
 
 def names(lines, people):
@@ -186,12 +187,12 @@ def norm(row, lines, rooms, people):
     who = []
     for p in r["who"] if isinstance(r["who"], list) else [] if r["who"] is None else [r["who"]]:
         if isinstance(p, dict):
-            p = {k: p.get(k) or None for k in SR.PERSON}; p.update(person=name(p["person"]), action=p["action"] or "idle", face=p["face"] or (l.get("face") if l.get("face") in SR.FACES else "calm"),
+            p = {k: p.get(k) or None for k in SR.PERSON}; p.update(person=name(p["person"]), action=SR.ACTION_ALIASES.get(p["action"] or "idle", p["action"] or "idle"), face=p["face"] or (l.get("face") if l.get("face") in SR.FACES else "calm"),
                                                                    faces=name(p["faces"]), target=name(p["target"]))
             if p["action"] not in SR.GOES: p["to_spot"] = None
         who.append(p)
     r["who"] = who
-    r["beats"] = [{"at": b.get("at", 0.5), "who": b.get("who") or 0, "action": b.get("action") or None, "face": b.get("face") or None, "faces": name(b.get("faces"))} if isinstance(b, dict) else b for b in r["beats"] or []]
+    r["beats"] = [{"at": b.get("at", 0.5), "who": b.get("who") or 0, "action": SR.ACTION_ALIASES.get(b.get("action"), b.get("action")) or None, "face": b.get("face") or None, "faces": name(b.get("faces"))} if isinstance(b, dict) else b for b in r["beats"] or []]
     c = dict(CAMERA, **{k: v for k, v in (r["camera"] if isinstance(r["camera"], dict) else {}).items() if v}); c["on"] = name(c["on"]) or ""
     if not c["on"]: c["on"] = who[0]["person"] if len(who) == 1 and isinstance(who[0], dict) else "all" if who else str(next((t.get("what") for t in r["things"] if isinstance(t, dict)), None) or "all")
     held = {p["holds"] for p in who if isinstance(p, dict) and p["holds"]}
