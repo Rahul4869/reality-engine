@@ -1603,7 +1603,7 @@ def sheet_down(now=None):
     unreadable for SHEET_DOWN_H hours, for whatever reason, tells him through GitHub. Never raises."""
     if FAKE: return
     from whatifs import core as C
-    try: C.settings(refresh=True); reads = True
+    try: C.settings(refresh=True); C.store().rows("Episodes"); reads = True
     except Exception: reads = False
     try:
         from whatifs import dash as D

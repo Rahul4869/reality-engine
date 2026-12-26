@@ -448,27 +448,33 @@ class SheetStore:
         for row in v[1:]:
             out.append({h: (row[i] if i < len(row) else "") for i, h in enumerate(hdr)})
         return out
+    def _cols(self, tab):
+        hdr = list((self._all(tab) or [[]])[0]) or list(TABS[tab])
+        miss = [c for c in TABS[tab] if c not in hdr]
+        if miss:
+            hdr += miss
+            self._req("PUT", self.API + self.id + f"/values/{tab}!A1?valueInputOption=RAW", json={"values": [hdr]})
+        return hdr
     def append(self, tab, rows):
         if not rows: return
-        vals = [[_cell(r.get(c, "")) for c in TABS[tab]] for r in rows]
+        cols = self._cols(tab)
+        vals = [[_cell(r.get(c, "")) for c in cols] for r in rows]
         self._req("POST", self.API + self.id + f"/values/{tab}!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS", json={"values": vals})
     def replace(self, tab, rows):
         self._req("POST", self.API + self.id + f"/values/{tab}!A2:{col_letter(max(len(TABS[tab]), 26) + 26)}:clear", json={})      # v8.9.1: was A2:Z (columns AA+ were never cleared)
         if rows:
-            vals = [[_cell(r.get(c, "")) for c in TABS[tab]] for r in rows]
+            cols = self._cols(tab)
+            vals = [[_cell(r.get(c, "")) for c in cols] for r in rows]
             self._req("PUT", self.API + self.id + f"/values/{tab}!A2?valueInputOption=RAW", json={"values": vals})
     def update(self, tab, key_col, key, changes):
-        v = self._all(tab, fresh=True)      # the WHOLE row is written back: from a kept copy it would overwrite a cell another process changed meanwhile
+        v = self._all(tab, fresh=True)
         if not v: return False
-        hdr = v[0]; ki = hdr.index(key_col)
+        hdr = v[0]; ki = hdr.index(key_col); data, hit = [], False
         for n, row in enumerate(v[1:], start=2):
             if ki < len(row) and str(row[ki]) == str(key):
-                full = [(row[i] if i < len(row) else "") for i in range(len(hdr))]
-                for c, val in changes.items():
-                    if c in hdr: full[hdr.index(c)] = _cell(val)
-                self._req("PUT", self.API + self.id + f"/values/{tab}!A{n}?valueInputOption=RAW", json={"values": [full]})
-                return True
-        return False
+                hit = True; data += [{"range": f"{tab}!{col_letter(hdr.index(c) + 1)}{n}", "values": [[_cell(val)]]} for c, val in changes.items() if c in hdr]
+        if data: self._req("POST", self.API + self.id + "/values:batchUpdate", json={"valueInputOption": "RAW", "data": data})
+        return hit
     def update_many(self, tab, key_col, changes):
         """Several rows in ONE request (the desk, 23 Dec 2026: 300 single writes took the daily job 11 minutes): {key: {column: value}}, the first row of each key; only the
         named cells are written, so nothing another process changed meanwhile is written back. Returns how many rows were changed."""
@@ -488,11 +494,9 @@ class SheetStore:
         hdr = v[0]
         if any(k not in hdr for k in match): return False
         for n, row in enumerate(v[1:], start=2):
-            full = [(row[i] if i < len(row) else "") for i in range(len(hdr))]
-            if all(str(full[hdr.index(k)]) == str(val) for k, val in match.items()):
-                for c, val in changes.items():
-                    if c in hdr: full[hdr.index(c)] = _cell(val)
-                self._req("PUT", self.API + self.id + f"/values/{tab}!A{n}?valueInputOption=RAW", json={"values": [full]})
+            if all(str(row[hdr.index(k)] if hdr.index(k) < len(row) else "") == str(val) for k, val in match.items()):
+                data = [{"range": f"{tab}!{col_letter(hdr.index(c) + 1)}{n}", "values": [[_cell(val)]]} for c, val in changes.items() if c in hdr]
+                if data: self._req("POST", self.API + self.id + "/values:batchUpdate", json={"valueInputOption": "RAW", "data": data})
                 return True
         return False
 
@@ -2248,6 +2252,7 @@ def S(key, cast=str):
         said = (key, dt.datetime.now(dt.timezone.utc).date().isoformat())
         if said not in _SAFETY_SAID: _SAFETY_SAID.add(said); log(f"Settings: {key} is blank or unreadable ({str(v)[:20]!r}) - its gate stays on (the shipped default)", "WARN")
         v = DEFAULTS[key][0]
+    if cast is bool and key == "PAUSED" and str(v).strip() and str(v).strip().upper() not in ("TRUE", "YES", "1", "ON", "FALSE", "NO", "0", "OFF"): return True
     if cast is bool: return str(v).strip().upper() in ("TRUE", "YES", "1", "ON")
     if key in MONTH_CELLS and cast is str: return plain_money(v)
     try: return cast(v)
@@ -2433,12 +2438,20 @@ def rupees(v):
 def _spend_base():
     if _base["v"] is not None and _base["v"].get("m", "") != now_utc().strftime("%Y-%m"): refresh_spend()      # JOB 14: the month turned inside this job - its rows are flushed and the new month is read again (never last month's spend as this month's; REVIEW1 B9)
     if _base["v"] is None:
-        life, month, m, unread = {}, {}, now_utc().strftime("%Y-%m"), 0
+        from whatifs.governor import month_key
+        life, month, m, unread, seen = {}, {}, now_utc().strftime("%Y-%m"), 0, set()
         for r in store().rows("Cost_Log"):
-            v = rupees(r.get("inr"))
-            if v is None: unread += str(r.get("ts", "")).startswith(m); continue
+            if not any(r.values()): continue
+            cid = str(r.get("cid") or "").strip()
+            if cid:
+                if cid in seen: continue
+                seen.add(cid)
+            rm = month_key(r.get("ts", ""))
+            if not rm: unread += 1; continue
+            v = rupees(plain_money(r["inr"])) if "inr" in r else None
+            if v is None: unread += rm == m; continue
             p = r.get("provider", ""); life[p] = life.get(p, 0) + v
-            if str(r.get("ts", "")).startswith(m): month[p] = month.get(p, 0) + v
+            if rm == m: month[p] = month.get(p, 0) + v
         _base["v"] = {"life": life, "month": month, "m": m, "unread": unread}
     return _base["v"]
 _last_cost_flush = [time.time()]
@@ -2509,7 +2522,8 @@ def month_spend(provider=None) -> float:
     return sum(b.values()) + sum(_session.values())
 def unread_costs() -> int:
     """How many cost cells of this month cannot be read: while there is one, nobody knows what is left and nothing is bought (governor.remaining_inr)."""
-    return _spend_base().get("unread", 0)
+    from whatifs import outbook as OB
+    return _spend_base().get("unread", 0) + OB._seen.get("unread", 0)
 def lifetime_spend_usd(provider) -> float:
     return (_spend_base()["life"].get(provider, 0) + _session.get(provider, 0)) / S("USD_INR", float)
 

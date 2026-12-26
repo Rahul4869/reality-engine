@@ -223,15 +223,24 @@ def experiments():
 
 def money():
     from whatifs import governor as G
-    month = now_utc().strftime("%Y-%m")
-    spent = sum(_f(r.get("inr"), 0) or 0 for r in _rows("Cost_Log") if str(r.get("ts", "")).startswith(month))
-    by = {}
+    from whatifs.core import plain_money, rupees
+    month, seen, spent, by, unread = now_utc().strftime("%Y-%m"), set(), 0.0, {}, 0
     for r in _rows("Cost_Log"):
-        if str(r.get("ts", "")).startswith(month): by[r.get("provider") or "other"] = by.get(r.get("provider") or "other", 0) + (_f(r.get("inr"), 0) or 0)
+        if not any(r.values()): continue
+        cid = str(r.get("cid") or "").strip()
+        if cid:
+            if cid in seen: continue
+            seen.add(cid)
+        rm = G.month_key(r.get("ts", ""))
+        if not rm: unread += 1; continue
+        if rm != month: continue
+        v = rupees(plain_money(r["inr"])) if "inr" in r else None
+        if v is None: unread += 1; continue
+        spent += v; by[r.get("provider") or "other"] = by.get(r.get("provider") or "other", 0) + v
     from whatifs.org import finance as FIN
     cover = FIN.cover()                                                                       # v12 V4: his own money - the Claude credit's cover is not his (0 with STRATEGY_ON FALSE)
-    return {"month_spend": round(spent - cover), "cap": int(round(G.cap_inr())), "cover": round(cover), "by_provider": {k: round(v) for k, v in sorted(by.items(), key=lambda kv: -kv[1])},
-            "src": "Cost_Log", "date": _date(iso())}
+    return {"month_spend": None if unread else round(spent - cover), "unread": unread, "cap": int(round(G.cap_inr())), "cover": round(cover),
+            "by_provider": {k: round(v) for k, v in sorted(by.items(), key=lambda kv: -kv[1])}, "src": "Cost_Log", "date": _date(iso())}
 
 def build(demo=False):
     if demo: return demo_view()
