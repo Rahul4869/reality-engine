@@ -376,8 +376,12 @@ class Purse:
             if step in LEFT_OUT: self.left.append(f"{step} left out: {why}"); return None
             raise Held(f"money: {why}")
         self.usual += price(role, (_in(system, prompt), mt)); self.top += need
+        return self._asked(ask, role, prompt, system, mt, step, had + need)
+
+    def _asked(self, ask, role, prompt, system, mt, step, gone):
+        """The direct call. gone = what the film has cost with this answer at its most: an answer that was cut is asked again with more room only when the stop holds both."""
         from whatifs import models as M
-        was = M.ROOM_GATE; M.ROOM_GATE = lambda out: had + need + price(role, (_in(system, prompt), int(out))) + self.keep <= self.stop      # a cut answer is asked again with more room only when the stop holds both
+        was = M.ROOM_GATE; M.ROOM_GATE = lambda out: gone + price(role, (_in(system, prompt), int(out))) + self.keep <= self.stop
         try: return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
         finally: M.ROOM_GATE = was
 
@@ -410,7 +414,7 @@ class Purse:
 
         def full():
             room(); self.usual += usual; self.top += need; self.direct = True; paid.append(1)
-            return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
+            return self._asked(ask, role, prompt, system, mt, step, float(self.spent(self.ep) or 0) + need)
 
         try:
             out = M.ask_batch(role, system, prompt, want_json=True, max_tokens=mt, episode=L["paper"] if self._credit() else self.ep, temperature=1.0 if role == "story_writer" else 0.2, later=True, may_order=not self._credit(),      # an order is the month's, also when the credit reads it

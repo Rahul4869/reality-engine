@@ -56,7 +56,7 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
         const loc = clamp((dx * Math.cos(Q.yaw || 0) - dz * Math.sin(Q.yaw || 0)) / dist, -1, 1);
         Q.side = (Q.side || 0) + loc * 0.055 * kk * amt; Q.sx = (Q.sx || 0) + loc * 0.035 * kk * amt; Q.roll = (Q.roll || 0) - loc * 0.03 * kk; Q.shrug = (Q.shrug || 0) + 0.28 * kk * amt;
         if (!Q['h' + R.hand]) Q['a' + R.hand] = mix(Q['a' + R.hand] || { sw: 0.05, out: 0.13, el: 0.34 }, { sw: 0.5, out: 0.34, el: 1.15 }, clamp(0.45 * kk * amt)); } }
-    Q.blink = Q.asleep ? 1 : Math.max(ACT.blinkAt(t + P.t0, f.seed), n0 && g[k].face !== g[k - 1].face ? FC.closure((t - g[k].at + 0.04) * 25) : 0);      // and one over each change of expression
+    Q.blink = Q.asleep ? 1 : Math.max(Q.shut || 0, ACT.blinkAt(t + P.t0, f.seed), n0 && g[k].face !== g[k - 1].face ? FC.closure((t - g[k].at + 0.04) * 25) : 0);      // and one over each change of expression
     if (said) { if (g[k].action !== 'talk' && Q.gaze !== false) Q.hp = (Q.hp || 0) + nod(said, t); const px = Q.face.px; Q.face = { ...talkFace(Q.face, said, t), px }; } return Q; };
   const placed = (s, p) => ({ ...spot(p.spot), ...s.up?.[p.person] });      // where he is drawn: an upright picture may have two stand closer (shot.js upright)
   const marks = s => Object.fromEntries(s.who.map(p => { const a = placed(s, p), b = p.to_spot && p.to_spot !== p.spot && spot(p.to_spot); return [p.person, { x: a.x, z: a.z, fixed: !!(a.seat || p.action === 'sit'), eye: eyeY(p.person), hair: F[p.person]?.look?.hairKind === 'curls_up' ? 0.16 : 0, ...(b ? { to: { x: b.x, z: b.z } } : {}) }]; }));

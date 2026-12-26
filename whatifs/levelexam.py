@@ -1,4 +1,4 @@
-"""THE LEVEL EXAM (27 Dec 2026): gates new models, effort drops and vendor fallbacks for the long-film writer, cold reader and finished-film judge. Plain ASCII, no external files."""
+"""The level exam: a new or a standing-in model writes, reads or judges a long film only when it does at least as well as the present one on our own questions, the same day. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 
 import base64
@@ -32,6 +32,7 @@ FALLBACK_VENDORS = {
 PASS_FLOOR = {"story_writer": 7, "story_reader": 6, "film_judge": 6}
 EFFORT_RETRY_DAYS = 7
 DEFAULT_CAP_INR = 40.0
+WHO = {"story_writer": "the writer of the long films", "story_reader": "the reader of our stories", "film_judge": "the judge of the finished films"}      # his words
 _LOCK = threading.Lock()
 
 
@@ -125,7 +126,7 @@ def _tell_once(event_key: str, text: str, episode: str | None = None) -> str:
     try:
         from whatifs import notify as NT
         return NT.send(
-            "level_exam",
+            "advice",
             text,
             tier="fyi",
             episode=episode,
@@ -139,11 +140,7 @@ def _tell_once(event_key: str, text: str, episode: str | None = None) -> str:
 
 def tell_effort_lowered(task: str, old_eff: str, new_eff: str) -> str:
     key = f"effort|{task}|{old_eff or 'default'}|{new_eff}"
-    msg = (
-        f"Role {task} ran out of output room even at its model limit, so its effort was lowered "
-        f"from {old_eff or 'default'} to {new_eff}. The old effort will be tried again automatically "
-        f"after {EFFORT_RETRY_DAYS} days."
-    )
+    msg = f"The answers of {WHO.get(task, 'one of our AI helpers')} were cut off again and again, so its effort was lowered for {EFFORT_RETRY_DAYS} days; then the old one is tried again by itself."
     return _tell_once(key, msg)
 
 
@@ -743,14 +740,14 @@ def examine(exam_role: str, current, candidate, caller=None, now=None, need_inr:
         if passed:
             _tell_once(
                 f"promote|{ckey}",
-                f"Level exam for {exam_role}: {cand['model']} scored {cand_score}/{top} "
-                f"(vs {cur['model']} {cur_score}/{top}) on {today} and is now live.",
+                f"A newer AI model is now {WHO[exam_role]}: {cand['model']} got {cand_score} of {top} in our own test, "
+                f"{cur['model']} got {cur_score}.",
             )
         else:
             _tell_once(
                 f"reject|{ckey}",
-                f"Level exam for {exam_role}: {cand['model']} scored {cand_score}/{top}, below "
-                f"{cur['model']} ({cur_score}/{top}) on {today}. Keeping {cur['model']}.",
+                f"A newer AI model stays out: {cand['model']} got {cand_score} of {top} in our own test, "
+                f"{cur['model']} got {cur_score} and stays {WHO[exam_role]}.",
             )
 
         return {
@@ -840,8 +837,8 @@ def replace_vanished(exam_role: str, vanished, candidates, caller=None, now=None
             if passed:
                 _tell_once(
                     f"vanished|{exam_role}|{gone['model']}|{cand['model']}",
-                    f"Level exam for {exam_role}: {gone['model']} is gone. {cand['model']} scored "
-                    f"{sc}/{top} (bar {bar}/{top}) and is now live in its place.",
+                    f"{gone['model']} is no longer offered. {cand['model']} passed our own test ({sc} of {top}, at least {bar} were needed) "
+                    f"and is now {WHO[exam_role]}.",
                 )
                 return {
                     "decision": "promote",
@@ -855,7 +852,7 @@ def replace_vanished(exam_role: str, vanished, candidates, caller=None, now=None
 
         _tell_once(
             f"vanished_none|{exam_role}|{gone['model']}",
-            f"Level exam for {exam_role}: {gone['model']} is gone and no replacement passed the exam.",
+            f"{gone['model']} is no longer offered and no other model passed our own test as {WHO[exam_role]}: the usual stand-in works until one does.",
         )
         return {"decision": "keep", "reason": "none_passed", "passed": False, "winner": gone}
     except Exception as e:
@@ -952,7 +949,7 @@ def next_room(cur_mt: int, think: int, mid: str | None = None) -> int | None:
     cur_room = int(cur_mt) + int(think)
     if cur_room >= limit:
         return None
-    target = min(limit, max(cur_room + 8000, int(cur_room * 1.5)))
+    target = min(limit, max(cur_room + 8000, cur_room * 2))      # asked again once only (models.ask), so with room enough
     nxt = target - int(think)
     if nxt <= int(cur_mt):
         nxt = min(limit - int(think), int(cur_mt) + 1)

@@ -65,7 +65,7 @@ export async function film(R, W, H, grab, q, log) {
       U.uPx.value = 3.8; U.uPxRoom.value = 2.1;
       for (let j = 0; j < S.people.length; j++) { const p = S.people[j], Q = { ...p.fn(t) };
         if (p.watch !== undefined) { const R = reactionFor(plan, j, t, { seed: p.seed, hitOf: pc => pc.hit, aimOf }); react(Q, p.fig, R); }
-        Q.face = FC.FACES[p.face(t)] || FC.FACES.calm; Q.blink = ACT.blinkAt(t, p.seed);
+        Q.face = FC.FACES[p.face(t)] || FC.FACES.calm; Q.blink = Math.max(Q.shut || 0, ACT.blinkAt(t, p.seed));
         p.fig.eye = V(...c.p); if (n > 0) p.fig.sim(Q, 1 / 25); p.fig.apply(Q); }
       cam.position.set(...c.p); cam.fov = c.fov; cam.updateProjectionMatrix(); cam.lookAt(...c.look);
       if (pass) lit(R, sc, cam, { state: K.state, on: true }); else R.render(sc, cam);

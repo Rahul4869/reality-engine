@@ -239,8 +239,8 @@ def test_room_before_effort_when_answer_is_cut(monkeypatch, setting):
 
     out = M.ask("story_writer", "sys", "prompt", max_tokens=16000)
     assert out == {"ok": True}
-    assert [e for e, _, _ in seen] == ["high", "high", "high"]
-    assert [r for _, _, r in seen] == [32000, 48000, 64000]
+    assert [e for e, _, _ in seen] == ["high", "high"]
+    assert [r for _, _, r in seen] == [32000, 64000]      # once, with room enough: each cut answer is paid
     assert M.effort_for("story_writer", "creative") == "high"
 
     seen.clear()

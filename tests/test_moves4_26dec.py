@@ -157,8 +157,8 @@ def test_who_walks_up_to_another_stops_beside_him():
     """)
     for name in ("walk", "run"):
         e = end[name]
-        assert abs(e["x"]) >= 0.36, (name, e)                            # a shoulder's gap, on the free (+x) side
-        assert 0.36 <= _dist([e["x"], e["z"]], [0, 2]) <= 0.85, (name, e)
+        assert abs(e["x"]) >= 0.36, (name, e)                            # never nose to nose: an arm's length apart
+        assert 0.7 <= _dist([e["x"], e["z"]], [0, 2]) <= 0.95, (name, e)
         assert abs(e["z"] - 2) <= 0.4, (name, e)                        # beside him, not in front of him
         overlap = max(0.0, 0.36 - abs(e["x"])) / 0.36                   # front camera: share of the other's width covered
         assert overlap <= 0.2, (name, e, overlap)
@@ -166,11 +166,12 @@ def test_who_walks_up_to_another_stops_beside_him():
 
 def test_he_stops_on_the_side_he_comes_from_unless_somebody_stands_there():
     got = js(r"""
-      const other = {x: 0, z: 2, k: 1}, side = (from, others) => SH.stopBeside({x: 0, z: 2, k: 1}, other, [1, 0], others, from).sign, end = x0 => { const fn = A.DEEDS.run({from: {x: x0, z: 2.1, yaw: x0 < 0 ? Math.PI / 2 : -Math.PI / 2}, to: {x: 0, z: 2}, seed: 1, beside: {x: 0, z: 2, k: 1, axis: [1, 0]}}); return fn(fn.d + 0.5).x; };
-      return {left: side({x: -2, z: 2}, [other]), right: side({x: 2, z: 2}, [other]), taken: side({x: -2, z: 2}, [other, {x: -0.45, z: 2}]), ends: [end(-2.5), end(2.5)]};
+      const other = {x: 0, z: 2, k: 1}, side = (from, others) => SH.stopBeside({x: 0, z: 2, k: 1}, other, [1, 0], others, from).sign, end = x0 => { const fn = A.DEEDS.run({from: {x: x0, z: 2.1, yaw: x0 < 0 ? Math.PI / 2 : -Math.PI / 2}, to: {x: 0, z: 2}, seed: 1, beside: {x: 0, z: 2, k: 1, axis: [1, 0]}}); return fn(fn.d + 0.5); };
+      return {left: side({x: -2, z: 2}, [other]), right: side({x: 2, z: 2}, [other]), taken: side({x: -2, z: 2}, [other, {x: -0.8, z: 2}]), ends: [end(-2.5), end(2.5)].map(P => ({x: P.x, yaw: P.yaw}))};
     """)
     assert (got["left"], got["right"], got["taken"]) == (-1, 1, 1), got      # never through him to the far side
-    assert got["ends"][0] < -0.3 and got["ends"][1] > 0.3, got
+    assert got["ends"][0]["x"] < -0.3 and got["ends"][1]["x"] > 0.3, got
+    assert math.sin(got["ends"][0]["yaw"]) > 0.8 and math.sin(got["ends"][1]["yaw"]) < -0.8, got      # and he looks at him, not away
 
 # ------------------------------------------------------------------ 5. the names
 def test_every_new_deed_is_known_to_the_writers_list_and_to_actions():

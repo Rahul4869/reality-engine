@@ -55,8 +55,8 @@ export const GAITS = {
   flee: { step: 0.88, rate: 0.22, lift: 0.280, bob: 0.070, crouch: 0.070, lean: 0.20, hp: -0.18, arm: 0.65, armF: 0.75, el: 1.25, sway: 0.020, roll: 0.06, hip: 0.22, tw: 0.30, heel: 0.05, air: 0.34, out: 0.45, shrug: 0.5, curl: 0.2 } };
 const before = c => typeof c.prev === 'function' ? c.prev(1e3) : c.prev || null; // the pose he comes from
 // who walks up to another stops BESIDE him: c.beside = {x, z, k, axis:[x,z], sign} (the other one, and the free side to stop on; no sign = the side he comes from).
-// The end keeps a shoulder's gap from the other's middle, on that side, facing him; a destination already beside him stands.
-export function besideEnd(c, B) { const o = c.beside; if (!o || !c.to) return B; const A = c.from, ok = o.k || 1, ownK = c.fig ? c.fig.k : 1, gap = 0.21 * ok + 0.21 * ownK + 0.03;
+// The end keeps an arm's length from the other's middle (they face each other: nearer their noses touch), on that side, facing him; a destination already beside him stands.
+export function besideEnd(c, B) { const o = c.beside; if (!o || !c.to) return B; const A = c.from, ok = o.k || 1, ownK = c.fig ? c.fig.k : 1, gap = 0.37 * ok + 0.37 * ownK + 0.04;
   const dx = B.x - A.x, dz = B.z - A.z, L = Math.hypot(dx, dz); if (L < 0.01) return B; const fx = dx / L, fz = dz / L, ax0 = o.axis ? o.axis : [fz, -fx], al = Math.hypot(ax0[0], ax0[1]) || 1, axis = [ax0[0] / al, ax0[1] / al];
   const rel = [B.x - o.x, B.z - o.z], lat = rel[0] * axis[0] + rel[1] * axis[1], fwd = rel[0] * fx + rel[1] * fz, dist = Math.hypot(...rel);
   if (dist > gap + 0.35 || Math.abs(lat) >= gap * 0.92) return B;
@@ -64,7 +64,7 @@ export function besideEnd(c, B) { const o = c.beside; if (!o || !c.to) return B;
   if (o.face !== false) nb.yaw = Math.atan2(o.x - nb.x, o.z - nb.z); return nb; }
 export function gait(c, G) {
   const A = c.from, sz = c.fig ? c.fig.k * c.fig.D.thigh / 0.332 : 1, B = besideEnd(c, { yaw: A.yaw, ...(c.to || { x: A.x + S(A.yaw) * 1.5, z: A.z + C(A.yaw) * 1.5 }) }), dx = B.x - A.x, dz = B.z - A.z, L = Math.hypot(dx, dz), go = L > 0.05 ? Math.atan2(dx, dz) : A.yaw, w = width(c), first = c.side === 'R' ? -1 : 1, back = L > 0.05 && Math.abs(wrap(go - A.yaw)) > 2.3 && c.back;
-  const yw = back ? A.yaw : go, endYaw = c.to && c.to.yaw !== undefined && !back ? c.to.yaw : yw; let n = Math.max(1, Math.round(L / (G.step * sz))), rate = G.rate * Math.sqrt(sz); if (c.d) { const want = c.d / (n + 1); rate = clamp(want, G.rate * 0.72, G.rate * 1.6); } if (G.walk) rate = clamp(rate, 9 / 25, 12 / 25); const sl = L / n, total = (n + 1) * rate, air = G.air || 0, fx = S(go), fz = C(go), lx = C(yw), lz = -S(yw), sA = stand(A.x, A.z, A.yaw, { w }), sB = stand(B.x, B.z, endYaw, { w }), Q0 = before(c); if (Q0 && !Q0.trail) for (const n of ['fL', 'fR']) if (Q0[n] && Math.hypot(Q0[n].p[0] - A.x, Q0[n].p[2] - A.z) < 0.75) sA[n] = { p: [Q0[n].p[0], 0, Q0[n].p[2]], yaw: Q0[n].yaw, pitch: 0, toe: 0 };
+  const yw = back ? A.yaw : go, endYaw = c.to && c.to.yaw !== undefined && !back ? B.yaw : yw; let n = Math.max(1, Math.round(L / (G.step * sz))), rate = G.rate * Math.sqrt(sz); if (c.d) { const want = c.d / (n + 1); rate = clamp(want, G.rate * 0.72, G.rate * 1.6); } if (G.walk) rate = clamp(rate, 9 / 25, 12 / 25); const sl = L / n, total = (n + 1) * rate, air = G.air || 0, fx = S(go), fz = C(go), lx = C(yw), lz = -S(yw), sA = stand(A.x, A.z, A.yaw, { w }), sB = stand(B.x, B.z, endYaw, { w }), Q0 = before(c); if (Q0 && !Q0.trail) for (const n of ['fL', 'fR']) if (Q0[n] && Math.hypot(Q0[n].p[0] - A.x, Q0[n].p[2] - A.z) < 0.75) sA[n] = { p: [Q0[n].p[0], 0, Q0[n].p[2]], yaw: Q0[n].yaw, pitch: 0, toe: 0 };
   const land = (i, sd) => i < 0 ? sA['f' + (sd > 0 ? 'L' : 'R')] : i >= n - 1 && (i === n || (n - 1 - i) === 0 && false) ? sB['f' + (sd > 0 ? 'L' : 'R')] : i === n - 1 ? sB['f' + (sd > 0 ? 'L' : 'R')] : { p: [A.x + fx * (i + 1) * sl + lx * sd * w * 0.85, 0, A.z + fz * (i + 1) * sl + lz * sd * w * 0.85], yaw: yw + sd * 0.09 };
   const foot = (u, sd) => { let i0 = -1, i1 = -1, k = -1; for (let i = 0; i <= n; i++) { if ((i % 2 === 0 ? first : -first) !== sd) continue; const a = i === 0 ? 0 : i - air, b = i + 1 - (air ? 0 : 0.10), p = (u - a) / (b - a); if (p >= 1) i0 = i; else { if (p > 0) { k = p; i1 = i; } break; } }
     const a = land(i0, sd); if (k < 0) { const since = u - (i0 + 1 - (air ? 0 : 0.10)), hs = i0 >= 0 && i0 < n - 1 ? G.heel : i0 >= 0 ? G.heel * 0.3 : 0; let pitch = 0, toe = 0, y = 0, sh = 0; if (hs > 0) { const q = hs * (1 - E.out(clamp(since / 0.16))); pitch = -q; toe = -q; y = 0.115 * S(q); sh = -0.115 * (1 - C(q)); } else if (hs < 0) pitch = -hs * (1 - 0.2 * seg(since, 0, 0.2)); // tiptoe
@@ -227,7 +227,7 @@ deed('comfort', 78, 34, c => {
   const arrT = g ? g.total - f(5) : (nE + 1) * clamp(dWant / (nE + 1), 0.29, 0.64), feetArr = g ? g(arrT) : null;
   const shHand = sideSign > 0 ? 'L' : 'R', bkHand = sideSign > 0 ? 'R' : 'L';
   return (tt, P, t) => {
-    const cl = seg(t, arrT, arrT + f(12)), op = seg(t, arrT - f(6), arrT + f(2));
+    const cl = seg(t, arrT, arrT + f(12)), op = seg(t, arrT - f(6), arrT + f(2)); P.shut = seg(t, arrT + f(10), arrT + f(18));      // who is held or holds closes his eyes
     if (role === 'b') {
       if (t < arrT && g) { const G = g(t); for (const n of ['x', 'z', 'yaw', 'dy', 'lean', 'roll', 'side', 'hipYaw', 'tw', 'hp', 'hy', 'hr', 'shrug', 'aL', 'aR', 'gL', 'gR', 'fL', 'fR']) P[n] = G[n]; }
       else { P.x = hugC.x + left[0] * sideShift * cl; P.z = hugC.z + left[1] * sideShift * cl; P.yaw = yawF; if (feetArr) { P.fL = feetArr.fL; P.fR = feetArr.fR; } }
