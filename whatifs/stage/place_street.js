@@ -33,7 +33,7 @@ export function place(o = {}) {
   H.build(root); const glow = lit.build(root), mirror = sky.build(root);   // a lit pane at dusk and night, the same pane mirroring the sky by day
   const real = pane({ w: 0.9, h: 1.3, kind: 'room', frame: TRIM }); real.root.position.set(-2.6, 4.55, 0.04); add(real.root); K.houses = [null, null, { open: k => real.open(k) }];
   const dw = K.kitchenDoor = doorway({ w: DW, h: 2.14, real: true, leafCol: '#a8452f' }); dw.root.position.set(DOOR, 0, 0.02); add(dw.root);
-  const lamplit = []; dw.root.traverse(m => { if (m.isMesh && m.material.uniforms?.uGlow?.value > 0) lamplit.push([m, m.material.uniforms.uGlow.value]); });   // by day the room through the door is lit by the day, not by its lamp
+  const lamplit = []; dw.root.traverse(m => { if (m.isMesh && m.material.uniforms?.uGlow?.value > 0) lamplit.push([m, Math.min(m.material.uniforms.uGlow.value, 0.95)]); });   // by day the room through the door is lit by the day, not by its lamp
   const far = drawTex(512, 256, (g, w, h) => { g.clearRect(0, 0, w, h); ['#567386', '#274964', '#4a5f80', '#2c4a70', '#567386'].forEach((c, i) => { const x = i * w / 5, top = 40 + (i * 37) % 60; g.fillStyle = c; g.fillRect(x, top, w / 5 + 1, h); g.fillStyle = WARM; for (let yy = top + 18; yy < h - 20; yy += 40) for (let xx = x + 12; xx < x + w / 5 - 14; xx += 30) if ((xx * 7 + yy + i) % 5 < 2) g.fillRect(xx, yy, 11, 17); }); });
   K.far = [-21, 21].map(x => add(flat(15, 7.5, far, x, 3.75, 6, { ry: x < 0 ? Math.PI / 2 : -Math.PI / 2, transparent: true })));
   const S = new Kit({ line: 0.8 }); cable(S, [-6, 5.0, 0.1], [0, 5.2, 0.1], 0.35); cable(S, [0, 5.2, 0.1], [6, 4.6, 0.1], 0.3);

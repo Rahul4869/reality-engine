@@ -53,6 +53,10 @@ def claude_usd(fam, u):
     pin, pout, read = CLAUDE[fam]; w = u.get("cache_creation") or {}; w5, w1 = w.get("ephemeral_5m_input_tokens", 0), w.get("ephemeral_1h_input_tokens", 0)
     if fam == "haiku" and u["input_tokens"] + u["cache_read_input_tokens"] + w5 + w1 > 100000: pin, pout = 0.50, 2.50      # a prompt over 100,000 tokens
     return ((u["input_tokens"] + u["cache_read_input_tokens"] * read + w5 * 1.25 + w1 * 2) * pin + u["output_tokens"] * pout) / 1e6 + SEARCH * (u.get("server_tool_use") or {}).get("web_search_requests", 0)
+def flex_of(b):
+    """(the part of the price, what the answer says of it) of a request to Google: one that asks serviceTier flex costs half."""
+    return (0.5, {"serviceTier": "flex"}) if (json.loads(b) or {}).get("serviceTier") == "flex" else (1.0, {})
+
 def google_usd(t, mid, tin, tout):
     """What Google's page asks for one answer in words: tokens in and out (its thinking is out)."""
     new = t >= NEW_YEAR
@@ -411,10 +415,10 @@ class World:
             if g_ == "blocked": return js({"promptFeedback": {"blockReason": "PROHIBITED_CONTENT"}, "usageMetadata": {"promptTokenCount": len(b) // 4, "totalTokenCount": len(b) // 4}, "modelVersion": mid})      # a refused question: code 200 and no candidate at all
             vids = len(uris) + raw.count('"mimeType": "video/mp4"'); pics = raw.count('"mimeType": "image/'); chars = len(re.sub(r'"data": "[^"]+"', "", raw))
             tin = chars // 4 + vids * 75 * 100 + pics * 300; think = min(int((cfg.get("thinkingConfig") or {}).get("thinkingBudget") or 700), 3600 if vids else 1200); txt = self._rubbish(self.judge(hint) or hint.get("text") or '{"ok": true}')
-            out = len(txt) // 4; self.pay(t, "google", google_usd(t, mid, tin, out + think) * (2.0 if self.f("google_double") else 1.0), "a look at a film" if vids else "a look at pictures" if pics else "words", mid)
+            out = len(txt) // 4; half, tier = flex_of(b); self.pay(t, "google", google_usd(t, mid, tin, out + think) * half * (2.0 if self.f("google_double") else 1.0), "a look at a film" if vids else "a look at pictures" if pics else "words", mid)
             said = json.loads(b); self.note("google", mid, "\n".join(told(said.get("contents")) + uris), txt, "\n".join(told(said.get("systemInstruction") or said.get("system_instruction"))))
             return js({"candidates": [dict({"content": {"parts": [{"text": txt}], "role": "model"}, "finishReason": "STOP"}, **({"groundingMetadata": hint["ground"]} if hint.get("ground") else {}))], "modelVersion": mid,
-                       "usageMetadata": {"promptTokenCount": tin, "candidatesTokenCount": out, "thoughtsTokenCount": think, "totalTokenCount": tin + out + think}}, 200, 13.0 if vids else 5.0 + think / 200.0)
+                       "usageMetadata": {"promptTokenCount": tin, "candidatesTokenCount": out, "thoughtsTokenCount": think, "totalTokenCount": tin + out + think, **tier}}, 200, 13.0 if vids else 5.0 + think / 200.0)
         return None
     def judge(self, hint):
         """The film judge's answer: a film is good or not, by its id (5 in 6 good; every one in a life of stories, which loses a film only where one was planted: 24 Dec 2026), or as the day's trouble says. A look is never unread but on a rubbish day."""
