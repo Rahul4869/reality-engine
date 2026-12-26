@@ -134,4 +134,42 @@ export function sentences(said) {
   for (const s of Object.values(out).flat()) { s.list.push([s.end, 'M']); const m = s.words.reduce((a, b) => (b.n >= a.n ? b : a)); s.words.forEach(w => { w.stress = w === m || w.n > 6 ? 1 : 0; }); }      // the longest word of a sentence is the one that is hit
   return out; }
 // Is a hand of theirs at work? Then the picture must show it too, not only the head.
-export const works = p => !!(p.holds || /reach|take|give|hold|stick|write|point|hit|throw|push|eat/.test(p.action || ''));
+export const works = p => !!(p.holds || /reach|take|give|hold|stick|write|point|hit|throw|push|eat|comfort|quarrel|pull_resist|stumble_into|cry|laugh|scared/.test(p.action || ''));
+// NOBODY IS A STATUE: whoever is in the picture with no deed of his own at that moment reacts ONCE to what another
+// does, at its hit (o.hitOf) or its fastest moment: 4 to 10 frames after it, by his seed, different for each
+// person, and then he stays there (k rises over 5 frames and never falls). plan = deeds()'s plan (pieces per
+// person, with at/t0/d/action); o = {seed, held, frozen, still, hitOf(piece, who), aimOf(who, piece)}.
+// A held stretch of the paper, a frozen or still figure, and a watcher busy with his own deed get nothing.
+const hashR = (n, s = 0) => { const v = Math.sin(n * 91.7 + s * 37.3) * 4373.1; return v - Math.floor(v); };
+const WATCHING = ['idle', 'listen', 'sit'], NOT_DEED = ['sleep', 'sly_look', 'last_look'];
+export function reactionFor(plan, j, t, o = {}) {
+  if (o.held || o.frozen || o.still) return null;
+  const mine = plan[j] || [], at = tt => { let p = null; for (const x of mine) if (x.at <= tt) p = x; return p; }, cur = at(t);
+  if (!cur || !WATCHING.includes(cur.action)) return null;
+  let best = null;
+  plan.forEach((pieces, i) => { if (i === j) return; for (const p of pieces || []) {
+    if (!p.action || WATCHING.includes(p.action) || NOT_DEED.includes(p.action)) continue;
+    const hit = o.hitOf ? o.hitOf(p, i) : p.t0 + 0.45 * (p.d || 1);
+    if (hit > t || hit < cur.at) continue;
+    const then = at(hit); if (!then || !WATCHING.includes(then.action)) continue;
+    if (!best || hit > best.hit) best = { hit, actor: i, piece: p }; } });
+  if (!best) return null;
+  const hf = Math.round(best.hit * 25), seed = o.seed || 0, delayF = 4 + Math.floor(hashR(hf, seed * 13.7) * 7), start = best.hit + delayF / 25;
+  if (t < start) return null;
+  const u = clamp((t - start) * 25 / 5), k = u * u * (3 - 2 * u);
+  return { k, start, hit: best.hit, delayF, hand: hashR(hf * 3 + 1, seed * 7.1) > 0.5 ? 'L' : 'R', amount: 0.7 + 0.45 * hashR(hf * 5 + 2, seed * 3.3), aim: o.aimOf ? o.aimOf(best.actor, best.piece) : [0, 1.3, 0], actor: best.actor };
+}
+// WHO WALKS UP TO ANOTHER STOPS BESIDE HIM: to, adjusted so he neither ends on the other nor covers him as the
+// camera (axis = its right across the picture) sees it: an arm's length across the picture (they face each other), on the side he comes from
+// (from = where he starts: he never walks through him), unless a third one stands there (others = the third ones' places);
+// without from the side with the most room. A destination already beside him stands.
+export function stopBeside(to, other, axis, others = [], from = null) {
+  const al = Math.hypot(axis[0], axis[1]) || 1, ax = [axis[0] / al, axis[1] / al], fw = [-ax[1], ax[0]], ok = other.k || 1, wk = to.k || 1, gap = 0.37 * ok + 0.37 * wk + 0.04;
+  const rel = [to.x - other.x, to.z - other.z], lat = rel[0] * ax[0] + rel[1] * ax[1], fwd = clamp(rel[0] * fw[0] + rel[1] * fw[1], -0.18, 0.18);
+  if (Math.hypot(...rel) > gap + 0.35 || Math.abs(lat) >= gap * 0.92) return { ...to, sign: lat < 0 ? -1 : 1, moved: false };
+  const at = sign => ({ x: other.x + ax[0] * sign * gap + fw[0] * fwd, z: other.z + ax[1] * sign * gap + fw[1] * fwd });
+  const room = sign => { const p = at(sign), near = others.filter(m => Math.hypot(m.x - other.x, m.z - other.z) > 1e-6); return near.length ? Math.min(...near.map(m => Math.hypot(p.x - m.x, p.z - m.z))) : 9; };
+  const came = from ? (from.x - other.x) * ax[0] + (from.z - other.z) * ax[1] : 0, near = came < 0 ? -1 : 1;
+  const sign = Math.abs(came) > 0.05 ? (room(near) > gap * 0.9 || room(-near) <= gap * 0.9 ? near : -near) : room(1) === room(-1) ? (lat < 0 ? -1 : 1) : (room(1) > room(-1) ? 1 : -1), p = at(sign);
+  return { ...p, yaw: Math.atan2(other.x - p.x, other.z - p.z), sign, moved: true };
+}
