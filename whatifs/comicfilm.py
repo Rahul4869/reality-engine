@@ -293,13 +293,20 @@ def _cheap():
 
 QUIET = re.compile(r"^\s*SILENCE\s*\[(.*)\]\s*$", re.S)      # a line that is not spoken: "SILENCE [what is seen, seconds]"
 QUIET_S = (0.4, 4.0)            # so long it may last
+QUIET_AT_S = 8.0                # ... and in a paper that carries its own times ("at" on its lines)
+
+def at_of(line):
+    """The second of the film a line begins at, where its paper says so (a paper closed by hand: "at"); None = right after the line before it."""
+    try: a = float((line or {})["at"])
+    except (KeyError, TypeError, ValueError): return None
+    return a if 0 <= a < float("inf") else None
 
 def silence(line):
-    """The seconds of a silent line, held to QUIET_S; None = a line that is spoken."""
+    """The seconds of a silent line, held to QUIET_S (QUIET_AT_S where the line carries its time); None = a line that is spoken."""
     m = QUIET.match(str((line or {}).get("say") or ""))
     if not m: return None
     n = re.findall(r"\d+(?:\.\d+)?", m.group(1).rsplit(",", 1)[-1])
-    return min(QUIET_S[1], max(QUIET_S[0], float(n[-1]) if n else 0.0))
+    return min(QUIET_S[1] if at_of(line) is None else QUIET_AT_S, max(QUIET_S[0], float(n[-1]) if n else 0.0))
 
 def spoken_lines(lines): return [l for l in lines if silence(l) is None]
 
@@ -339,6 +346,19 @@ def hold_in(x, rate, got, holds):
             c = min(len(x), max(prev, int(round(float(u["end"]) * rate)))); parts += [x[prev:c], np.zeros(n, x.dtype)]; prev = c; shift += n / rate
     return (np.concatenate(parts + [x[prev:]]) if parts else x), moved, shift
 
+def rests(lines, run, got, at, secs, quiet):
+    """The silence after each line of a piece that begins at `at`: ([seconds], {silent line: its start}). A line's hold and the silent lines after it; and where the paper carries its own times, what is still missing until the
+    next line's: the words land on their second and the time between them stays for the deed. Words that need longer than their time push the next line on; the rests after it win that back."""
+    out, laid, shift = [], {}, 0.0
+    for j, i in enumerate(run):
+        u = got[j] if j < len(got) else None; e = b = (u["end"] if u else 0.0) + at + shift; b += _hold(lines[i]); k = i + 1
+        while k in quiet: laid[k] = max(b, at_of(lines[k]) or 0.0); b = laid[k] + quiet[k]; k += 1
+        if u and k < len(lines) and at_of(lines[k]) is not None:
+            n = got[j + 1]["start"] if j + 1 < len(run) and j + 1 < len(got) else secs
+            b = max(b, e + at_of(lines[k]) - (n + at + shift))
+        out.append(b - e); shift += out[-1] if u else 0.0
+    return out, laid
+
 def speak(p, lines, wd, people=(), now=None):
     """Every line spoken by the story road's voices, a piece at a time (pieces), each piece kept at once (voice<k>) and asked for at the money stop; then joined (as setfilm.speak): {"seconds", "units", "clock"}
     and voice.wav. The clock: {"words": [{"w","t0","t1"}], "lines": [{"first","last","who"}]}. A silent line is bought from nobody: so many seconds of silence, and one wordless entry of its own in the clock."""
@@ -369,13 +389,12 @@ def speak(p, lines, wd, people=(), now=None):
             with open(js, "w", encoding="utf-8", newline="\n") as f: json.dump({"seconds": v["seconds"], "units": v["timeline"]["units"]}, f)
             SF._store(p, f"voice{k}", wd, [os.path.basename(js), os.path.basename(wav)]); _back_in(p)
         with open(js, encoding="utf-8") as f: v = json.load(f)
-        x, rate = sf.read(wav, dtype="float32"); got = v["units"]; x, moved, put = hold_in(x, rate, got, [_hold(lines[i]) + sum(quiet[q] for q in after(i)) for i in run]); waves.append(x)
+        x, rate = sf.read(wav, dtype="float32"); got = v["units"]; rest, laid = rests(lines, run, got, at, v["seconds"], quiet); x, moved, put = hold_in(x, rate, got, rest); waves.append(x)
         for j, i in enumerate(run):
             u = got[j] if j < len(got) else None; a = at + moved[j]
             units.append({"line": i, "who": lines[i].get("who") or "", "start": round((u["start"] if u else 0.0) + a, 3), "end": round((u["end"] if u else 0.0) + a, 3),
                           "words": [{"w": w["w"], "s": round(w["s"] + a, 3), "e": round(w["e"] + a, 3)} for w in (u["words"] if u else [])]})
-            b = (u["end"] if u else 0.0) + a + _hold(lines[i])
-            for q in after(i): b = hush(q, b)
+            for q in after(i): hush(q, laid[q])
         at = round(at + v["seconds"] + put, 3)
     if lead: waves.insert(0, np.zeros(int(round(lead * (rate or 48000))), np.float32))
     sf.write(os.path.join(wd, "voice.wav"), np.concatenate(waves) if waves else np.zeros(1, np.float32), rate or 48000)
