@@ -273,7 +273,8 @@ def cast_voices(who, people=()):
         if v and v not in used: return v
         if v: return next((x for x in free if KINDS[x] == KINDS[v]), v)
         return free[0] if free else VOICES[len(by) % len(VOICES)]
-    for n in [str(q.get("name") or "").strip() for q in people or () if isinstance(q, dict)] + list(who):      # the lasting cast takes its voices before anyone, also one the paper does not list
+    given = [str(q.get("name") or "").strip() for q in people or () if isinstance(q, dict)]; known = {key(n) for n in given}
+    for n in given + [w for w in who if key(w) not in known]:      # the lasting cast takes its voices before anyone, also one the paper does not list
         v = CAST_VOICE.get(n.lower())
         if v and key(n) not in by and v not in by.values(): by[key(n)] = v
     for q in people or ():
