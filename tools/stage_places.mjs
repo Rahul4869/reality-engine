@@ -4,7 +4,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath, 
 const stage = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'whatifs', 'stage');
 const arg = Object.fromEntries(process.argv.slice(2).map(s => s.split(/=(.*)/s).slice(0, 2)));
 // where each set is: a set that is not named here stops the tool
-const KIND = { airport: 'inside', bedroom: 'inside', bus: 'vehicle', canteen: 'inside', coffee: 'inside', field: 'outside', hall: 'inside', hill: 'outside', kitchen: 'inside', office: 'inside', park: 'outside', square: 'outside', street: 'outside' };
+const KIND = { airport: 'inside', bedroom: 'inside', bus: 'vehicle', canteen: 'inside', coffee: 'inside', field: 'outside', hall: 'inside', hill: 'outside', kitchen: 'inside', office: 'inside', park: 'outside', runway: 'outside', square: 'outside', street: 'outside' };
 const stub = () => new Proxy(function () {}, { get: (t, k) => k === 'width' ? 0 : k === 'measureText' ? () => ({ width: 100 }) : k === Symbol.toPrimitive ? () => 0 : stub(), set: () => true, apply: () => stub() });
 globalThis.document = { createElement: () => ({ width: 1, height: 1, getContext: () => stub(), style: {}, addEventListener() {} }) };
 const names = fs.readdirSync(stage).filter(f => /^place_[a-z_]+\.js$/.test(f)).map(f => f.slice(6, -3)).sort(), out = {};
@@ -13,7 +13,7 @@ for (const n of names) {
   if (!KIND[n]) throw new Error(`the set ${n} has no kind in tools/stage_places.mjs`);
   const { place } = await import(pathToFileURL(path.join(stage, `place_${n}.js`)).href), K = place();
   out[n] = { spots: Object.fromEntries(Object.entries(K.spots).map(([s, v]) => [s, String(v.what || '')])), things: sorted(K.things), put: sorted(K.put), walls: sorted(K.walls),
-    lights: [...new Set(['day', 'evening', 'night', ...(K.states || [])]), ...(/weather\(o\)/.test(fs.readFileSync(path.join(stage, `place_${n}.js`), 'utf8')) ? ['rain'] : [])], kind: KIND[n] };
+    lights: [...new Set(['day', 'evening', 'night', ...(K.states || []), ...(/weather\(o\)/.test(fs.readFileSync(path.join(stage, `place_${n}.js`), 'utf8')) ? ['rain'] : [])])], kind: KIND[n] };
 }
 fs.writeFileSync(arg.out || path.join(stage, 'places.json'), '{\n' + names.map(n => `${JSON.stringify(n)}: ${JSON.stringify(out[n])}`).join(',\n') + '\n}\n');
 console.log(`${names.length} sets written`);
