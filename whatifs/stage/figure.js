@@ -64,6 +64,7 @@ export class Figure {
     if (L.tie) { const tx = L.tie.draw ? drawTex(256, 1024, L.tie.draw) : null; add('tie', tx ? { mat: M('#ffffff', '#c9a9b4', { map: tx }) } : two(L.tie.col, L.tie.sh), { line: 0.75 }); add('knot', two(L.tie.col2 || L.tie.col, L.tie.sh), { line: 0.7 }); }
     const bare = this.bare = L.sleeve ?? 1;
     for (const s of 'LR') { const kind = this.kind(s);
+      if (kind === 'shoe' && L.sock) add('bare' + s, m.skin);
       add('leg' + s, L.stock ? two(L.stock, L.stockSh) : m.legs); if (!L.stock) add('cuffleg' + s, m.legs, { line: 0.8 }); add('ank' + s, kind === 'sock' ? m.sock : kind === 'boot' ? m.shoe : L.stock ? two(L.stock, L.stockSh) : m.sock2); add('foot' + s, kind === 'sock' ? m.sock : m.shoe); if (kind !== 'sock') { add('sole' + s, m.sole); if (kind === 'shoe' && !L.stock) for (let i = 0; i < 3; i++) add('lace' + s + i, m.sock2, { line: 0.5, small: 1 }); }
       add('arm' + s, this.top ? m.top : m.tee, bi); add('cuff' + s, this.top ? m.cuff : m.tee, { line: 0.8 }); if (bare < 1) add('fore' + s, m.skin); add('palm' + s, m.skin); for (let i = 0; i < 5; i++) add('f' + s + i, m.skin, { line: 0.8, bias: 0.006, small: 1 }); }
     this.studs = []; const stud = (s, x, c, sh, a, b) => { const n = 'stud' + this.studs.length; add(n, two(c, sh), { line: 0.6, small: 1 }); this.studs.push({ n, s, x, a, b }); };
@@ -133,7 +134,7 @@ export class Figure {
   }
   // world position of a part, after joints(P): head, eyes, mouth, chest, hip, handL, handR, footL, footR, watch
   at(part, P = this.P) { const J = P ? this.joints(P) : this.j, h = (x, y, z) => V(x, y, z).multiplyScalar(this.hk).applyQuaternion(J.qH).add(J.headPos); let v;
-    switch (part) { case 'head': case 'eyes': v = h(0, 0.21, 0.1); break; case 'mouth': v = h(0, 0.076, 0.15); break; case 'chest': v = J.p1.clone().lerp(J.nb, 0.6).add(V(0, 0, 0.12).applyQuaternion(J.qC)); break; case 'hip': v = J.hip.clone(); break; case 'handL': case 'handR': { const a = J['arm' + part[4]]; v = a.wr.clone().addScaledVector(a.hd, 0.07); break; } case 'footL': case 'footR': v = J['leg' + part[4]].ballP.clone().add(V(0, 0.04, 0)); break; default: v = h(0, 0.2, 0.1); } return v.multiplyScalar(this.k); }
+    switch (part) { case 'head': case 'eyes': v = h(0, 0.21, 0.1); break; case 'mouth': v = h(0, 0.076, 0.15); break; case 'chest': v = J.p1.clone().lerp(J.nb, 0.6).add(V(0, 0, 0.12).applyQuaternion(J.qC)); break; case 'hip': v = J.hip.clone(); break; case 'shL': case 'shR': v = J['arm' + part[2]].sh.clone(); break; case 'wrL': case 'wrR': v = J['arm' + part[2]].wr.clone(); break; case 'handL': case 'handR': { const a = J['arm' + part[4]]; v = a.wr.clone().addScaledVector(a.hd, 0.07); break; } case 'footL': case 'footR': v = J['leg' + part[4]].ballP.clone().add(V(0, 0.04, 0)); break; default: v = h(0, 0.2, 0.1); } return v.multiplyScalar(this.k); }
   // where a thing lies in the hand: position and axes (x to the thumb, y along the fingers, z out of the palm), world
   grip(s, J = this.j) { const a = J['arm' + s], y = a.hd.clone(), z = a.hn.clone(), x = V().crossVectors(y, z).normalize(); return { p: a.wr.clone().addScaledVector(y, 0.075).addScaledVector(z, 0.030).multiplyScalar(this.k), q: Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)) }; }
   hold(s, obj, o = {}) { const g = this.grip(s); obj.quaternion.copy(g.q); if (o.rot) obj.quaternion.multiply(Q().setFromEuler(new THREE.Euler(...o.rot))); obj.position.copy(g.p); if (o.at) obj.position.add(A(o.at).applyQuaternion(g.q)); return obj; }
@@ -190,7 +191,7 @@ export class Figure {
     const cl = x => [clamp(x[0], -0.06, 0.06), clamp(x[1], -0.045, 0.06), clamp(x[2], -0.06, 0.06)].map(v => v * calm), Z = this.springs;
     for (const c of this.chains) c(J, Z, P); this.batch.flush();
     this.setFace(P, J); const rot = {}; for (const n in this.hair) rot[n] = this.hair[n].get(calm); this.baked.lag({ jaw: [0, -this.jaw, 0] }, rot);
-    const S = new THREE.Matrix4(); if (P.smear && P.smear.k !== 1) { const d = A(P.smear.d).normalize(), k = P.smear.k, w = 1 / Math.sqrt(k), o = P.smear.o ? A(P.smear.o).divideScalar(this.k) : J.hip, e = new THREE.Matrix4().set(w + (k - w) * d.x * d.x, (k - w) * d.x * d.y, (k - w) * d.x * d.z, 0, (k - w) * d.x * d.y, w + (k - w) * d.y * d.y, (k - w) * d.y * d.z, 0, (k - w) * d.x * d.z, (k - w) * d.y * d.z, w + (k - w) * d.z * d.z, 0, 0, 0, 0, 1); S.makeTranslation(o.x, o.y, o.z).multiply(e).multiply(new THREE.Matrix4().makeTranslation(-o.x, -o.y, -o.z)); }
+    const S = new THREE.Matrix4(); if (P.smear && P.smear.k !== 1 && P.smears) { /* animated on ones: no smears (deeds may still ask, nothing is stretched) */ const d = A(P.smear.d).normalize(), k = P.smear.k, w = 1 / Math.sqrt(k), o = P.smear.o ? A(P.smear.o).divideScalar(this.k) : J.hip, e = new THREE.Matrix4().set(w + (k - w) * d.x * d.x, (k - w) * d.x * d.y, (k - w) * d.x * d.z, 0, (k - w) * d.x * d.y, w + (k - w) * d.y * d.y, (k - w) * d.y * d.z, 0, (k - w) * d.x * d.z, (k - w) * d.y * d.z, w + (k - w) * d.z * d.z, 0, 0, 0, 0, 1); S.makeTranslation(o.x, o.y, o.z).multiply(e).multiply(new THREE.Matrix4().makeTranslation(-o.x, -o.y, -o.z)); }
     this.root.matrix.makeScale(this.k, this.k, this.k).multiply(S); this.root.matrixWorldNeedsUpdate = true; if (this.after) this.after(J, P);
   }
   setFace(P, J) { { const f = V(0, 0, 1).applyQuaternion(J.qH); this.nodDown = Math.asin(clamp(-f.y, -1, 1)); }
@@ -228,8 +229,20 @@ export class Figure {
       if (kb > 0.10) { const b = clamp(kb * 1.3); I.arc(g.kn.clone().addScaledVector(kd, -0.034), kd, kq(kd), 0.064 * lr, -1.4 * (0.5 + 0.5 * b), 1.0 * b, lw * b, 0.01); I.arc(g.kn.clone().addScaledVector(sh, 0.030), sh, kq(sh), 0.063 * lr, -1.0 * b, 1.4 * (0.5 + 0.5 * b), lw * b, -0.012); }
       const ce = g.ank.clone().lerp(g.kn, hemL).addScaledVector(sh, -0.068); I.arc(ce, sh, hv, 0.0585 * lr, -1.3, 0.1, lw * 0.9, 0.016); I.arc(ce.addScaledVector(sh, -0.034), sh, hv, 0.0590 * lr, 0.2, 1.5, lw * 0.8, -0.016); }
     const small = look.foot || 1, F0 = kind === 'sock' ? [[-0.17, 0.090, 0.040], [-0.115, 0.106, 0.043], [-0.06, 0.096, 0.044], [0, 0.068, 0.050], [0.045, 0.056, 0.048], [0.09, 0.044, 0.040]] : look.heel ? [[-0.165, 0.112, 0.036], [-0.115, 0.118, 0.040], [-0.055, 0.096, 0.040], [0, 0.066, 0.044], [0.05, 0.054, 0.042], [0.105, 0.042, 0.030]] : [[-0.18, 0.108, 0.046], [-0.115, 0.120, 0.049], [-0.055, 0.104, 0.050], [0, 0.082, 0.057], [0.05, 0.072, 0.056], [0.11, 0.060, 0.048]], F = F0.map(([z, h, w]) => [z, h, w * small * (0.6 + 0.4 * lr)]), z0 = F[0][0], z1 = F[5][0], NZ = 15;
-    const ez = z => { const t = clamp((z + 0.035) / 0.07); return t * t * (3 - 2 * t); }, qz = z => g.qHeel.clone().slerp(g.qToe, ez(z)), foot = (y0, hh, ww) => Array.from({ length: NZ }, (_, i) => { const n = Math.sin((i / (NZ - 1) - 0.5) * PI), z = lerp(z0, z1, (n + 1) / 2), r = Math.max(1 - Math.abs(n) ** 4.5, 0) ** (1 / 3.4), [h, w] = table(F, z), H = (hh || h) * Math.max(r, 0.02), q = qz(z); return { c: V(0, y0 + H / 2 + (hh ? 0 : (h - H) * 0.12), z).applyQuaternion(q).add(g.ballP), u: u(q), v: up(q), pts: oval(Math.max((w + ww) * r, 0.0008), H / 2, H / 2, 2.6, 14) }; });
-    L['foot' + s].set(foot(0.003, 0, 0)); if (kind !== 'sock') { L['sole' + s].set(foot(0, 0.024, 0.005)); if (L['lace' + s + 0]) for (let i = 0; i < 3; i++) { const z = -0.050 + i * 0.026, q = qz(z), h = table(F, z)[0]; tube(L['lace' + s + i], [[-0.030, h - 0.012], [0, h + 0.006], [0.030, h - 0.012]].map(([x, y]) => V(x, y, z).applyQuaternion(q).add(g.ballP)), () => 0.0045, V(0, 1, 0), { n: 4, S: 5 }); } }
+    const ez = z => { const t = clamp((z + 0.035) / 0.07); return t * t * (3 - 2 * t); }, qz = (z, part = g) => part.qHeel.clone().slerp(part.qToe, ez(z)), foot = (y0, hh, ww, part = g, scale = 1) => Array.from({ length: NZ }, (_, i) => { const n = Math.sin((i / (NZ - 1) - 0.5) * PI), z = lerp(z0, z1, (n + 1) / 2), r = Math.max(1 - Math.abs(n) ** 4.5, 0) ** (1 / 3.4), [h, w] = table(F, z), H = (hh || h) * Math.max(r, 0.02), q = qz(z, part); return { c: V(0, scale * (y0 + H / 2 + (hh ? 0 : (h - H) * 0.12)), z).applyQuaternion(q).add(part.ballP), u: u(q), v: up(q), pts: oval(Math.max((w + ww) * r, 0.0008), scale * H / 2, scale * H / 2, 2.6, 14) }; });
+    // The detached mesh keeps its material, sole and laces. No new draw order or mutable state.
+    const bare = kind === 'shoe' && look.sock && L['bare' + s], loose = bare && P['f' + s]?.loose;
+    if (bare) {
+      const a = loose ? 1 : 0.01, O = g.ballP.clone().add(V(0, 0.044, -0.066).applyQuaternion(g.qHeel));
+      // Keep one batch layout even on the frames before the foot comes free.
+      bare.set(foot(0, 0, -0.006, g, 0.83).map(r => {
+        const c = r.c.clone().sub(O);
+        return { ...r, c: O.clone().addScaledVector(c, a), pts: r.pts.map(([x, y]) => [x * a, y * a]) };
+      }));
+    }
+    const shoe = loose ? { ballP: A(loose.p).divideScalar(this.k), qHeel: ry(loose.yaw), qToe: ry(loose.yaw) } : g;
+    const scale = loose ? loose.height : 1;
+    L['foot' + s].set(foot(0.003, 0, 0, shoe, scale)); if (kind !== 'sock') { L['sole' + s].set(foot(0, 0.024, 0.005, shoe, scale)); if (L['lace' + s + 0]) for (let i = 0; i < 3; i++) { const z = -0.050 + i * 0.026, q = qz(z, shoe), h = table(F, z)[0]; tube(L['lace' + s + i], [[-0.030, h - 0.012], [0, h + 0.006], [0.030, h - 0.012]].map(([x, y]) => V(x, y * scale, z).applyQuaternion(q).add(shoe.ballP)), () => 0.0045 * scale, V(0, 1, 0), { n: 4, S: 5 }); } }
   }
   // ONE SHADOW FOLD, a wedge from the elbow up 16 % of the upper arm, lying on the sleeve, turned to the side that is seen. Deeper (further round) the more the arm bends
   fold(s, joints, rs, inn, bend, l0, l1, l2) {
