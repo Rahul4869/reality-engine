@@ -46,7 +46,7 @@ export class Skin {
     const sg = this.sgeo = new THREE.BufferGeometry(); this.spos = new THREE.BufferAttribute(new Float32Array(this.sbindP.length), 3); sg.setAttribute('position', this.spos); sg.setIndex(off('SI', this.sb)); sg.setDrawRange(0, 0);
     const root = this.root = new THREE.Group(); root.name = o.name || 'crowd';
     const m = this.mesh = new THREE.Mesh(g, vcMat({ fig: 1 })); m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false;
-    const hl = this.hull = new THREE.Mesh(h, inkMat({ px: o.line ?? 0.8, fig: 1 })); hl.frustumCulled = false;
+    const hl = this.hull = new THREE.Mesh(h, inkMat({ px: o.line ?? 0.7, fig: 1 })); hl.frustumCulled = false;
     const sm = this.shad = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); sm.castShadow = true; sm.frustumCulled = false; sm.userData.nosolid = true; m.userData.nosolid = hl.userData.nosolid = true;
     sm.onBeforeShadow = () => sg.setDrawRange(0, Infinity); sm.onAfterShadow = () => sg.setDrawRange(0, 0);      // drawn in the shadow pass only: the main pass skips a range of nothing
     root.add(m, hl, sm); this.mats = rigs.map(r => new Float32Array(r.NB * 16));
@@ -135,7 +135,6 @@ export function buildPerson(L) {
   R.add(lathe([[0, -0.09 * k], [tw * 0.96, -0.07 * k], [belly, 0.10 * k], [tw * 1.06, 0.25 * k], [tw * 1.12, 0.34 * k], [tw * 0.86, 0.405 * k], [0.05 * k, 0.44 * k], [0, 0.445 * k]], 8).scale(1, 1, 0.66 * (w > 1.15 ? 1.1 : 1)), B.chest, col, colSh);
   if (L.top === 'suit') { R.add(disc(0.042 * k, 0.12 * k, 3), B.chest, '#f2ebdc', '#cfc3ae', { m: M4(0, 0.35 * k, tw * 0.69 + 0.004, 0, 0, PI, [1, 1, 1]), hull: false }); R.add(new THREE.BoxGeometry(0.022 * k, 0.17 * k, 0.006), B.chest, '#6a2a34', '#4a1c24', { m: M4(0, 0.31 * k, tw * 0.7 + 0.008, -0.08), hull: false }); }
   if (L.top === 'hood') R.add(ell(0.11 * k, 0.05 * k, 0.07 * k, 8, 4), B.chest, col, colSh, { m: M4(0, 0.43 * k, -0.045 * k, 0.3) });
-  if (L.top === 'tee' || L.top === 'sweater' || L.top === 'dress') R.add(disc(0.045 * k, 0.03 * k, 6), B.chest, skin, skSh, { m: M4(0, 0.425 * k, tw * 0.62, -0.45), hull: false });
   // head: neck, skull with a jaw, nose, eyes, brows, mouth; then the hair
   R.add(new THREE.CylinderGeometry(0.042 * k, 0.045 * k, 0.1 * k, 6, 1, true), B.head, skin, skSh, { m: M4(0, 0.03 * k, 0) });
   const skull = ell(hb.rx * k, hb.ry * k, hb.rz * k, 8, 6), sp = skull.getAttribute('position'); for (let i = 0; i < sp.count; i++) { const y = sp.getY(i) / (hb.ry * k); if (y < 0) { const f = 1 - 0.22 * (-y) ** 1.4; sp.setX(i, sp.getX(i) * f); sp.setZ(i, sp.getZ(i) * (1 - 0.08 * (-y))); } } skull.computeVertexNormals();
@@ -146,7 +145,7 @@ export function buildPerson(L) {
     R.add(disc(0.0155 * k, 0.0125 * k, 8), B.eyes, '#fff4dd', '#e8d8bf', { m: M4(ex, ey, ez, 0, s * 0.32, 0), hull: false }); R.add(disc(0.0085 * k, 0.0095 * k, 6), B.eyes, '#170f1c', '#170f1c', { m: M4(ex + s * 0.001, ey - 0.001, ez + 0.0012, 0, s * 0.32, 0), hull: false });
     R.add(disc(0.016 * k, 0.0032 * k, 4), B.head, hcSh, hcSh, { m: M4(ex, ey + 0.026 * k, fz(ex, 0.03 * k) + 0.002, 0, s * 0.3, -s * (0.08 + 0.1 * L.age)), hull: false }); }
   R.add(disc(0.017 * k, 0.0045 * k, 6), B.mouth, '#4a1420', '#4a1420', { m: M4(0, hc0.y - 0.052 * k, fz(0, -0.052 * k) + 0.001, -0.25), hull: false });
-  if (L.beard) R.add(ell(hb.rx * 0.95 * k, 0.05 * k, hb.rz * 0.9 * k, 8, 4, PI * 0.5, PI * 0.5), B.head, hc, hcSh, { m: M4(0, hc0.y - 0.045 * k, hc0.z + 0.004) });
+  if (L.beard) R.add(ell(hb.rx * 1.04 * k, hb.ry * 1.02 * k, hb.rz * 1.05 * k, 8, 3, PI * 0.68, PI * 0.32, 0, PI), B.head, hc, hcSh, { m: M4(hc0.x, hc0.y, hc0.z) });
   const cap = (t, tilt, grow = 1.08, wide = 1) => ell(hb.rx * k * (grow + 0.04) * wide, hb.ry * k * (grow + 0.05), hb.rz * k * (grow + 0.04), 9, 4, 0, t).applyMatrix4(M4(hc0.x, hc0.y, hc0.z, -tilt));
   const hk = L.hairKind, HC = [hc, hcSh];
   if (hk === 'crop') R.add(cap(PI * 0.5, 0.42, 1.07), B.head, ...HC);
@@ -155,7 +154,7 @@ export function buildPerson(L) {
   if (hk === 'bun') R.add(ell(0.04 * k, 0.038 * k, 0.038 * k, 6, 4), B.head, ...HC, { m: M4(0, hc0.y + 0.09 * k, hc0.z - 0.07 * k) });
   if (hk === 'tail') R.add(rod(0.026 * k, 0.012 * k, 0.15 * k, 5), B.head, ...HC, { m: M4(0, hc0.y + 0.03 * k, hc0.z - 0.1 * k, 0.5) });
   if (hk === 'afro') R.add(ell(0.108 * k, 0.1 * k, 0.1 * k, 9, 6), B.head, ...HC, { m: M4(0, hc0.y + 0.045 * k, hc0.z - 0.03 * k) });
-  if (hk === 'bald') R.add(ell(hb.rx * k * 1.05, hb.ry * k * 1.03, hb.rz * k * 1.05, 9, 3, PI * 0.46, PI * 0.2, PI * 0.8, PI * 1.4), B.head, ...HC, { m: M4(hc0.x, hc0.y, hc0.z, -0.25) });
+  if (hk === 'bald') R.add(ell(hb.rx * k * 1.05, hb.ry * k * 1.03, hb.rz * k * 1.05, 7, 3, PI * 0.42, PI * 0.3, PI * 1.12, PI * 0.76), B.head, ...HC, { m: M4(hc0.x, hc0.y, hc0.z, -0.25) });
   if (hk === 'cap') { R.add(cap(PI * 0.42, 0.25, 1.1), B.head, L.col[1], dark(L.col[1], 0.8)); R.add(new THREE.BoxGeometry(0.15 * k, 0.012, 0.07 * k), B.head, L.col[1], dark(L.col[1], 0.8), { m: M4(0, hc0.y + 0.055 * k, hc0.z + 0.1 * k, -0.15) }); }
   if (L.phones) { const pc = '#2a2a32'; for (const s of [-1, 1]) R.add(new THREE.CylinderGeometry(0.032 * k, 0.032 * k, 0.03 * k, 8), B.head, pc, '#1a1a20', { m: M4(s * (hb.rx * k + 0.014), hc0.y, hc0.z, 0, 0, PI / 2) }); R.add(new THREE.TorusGeometry(hb.rx * k + 0.02, 0.008, 4, 10, PI), B.head, pc, '#1a1a20', { m: M4(0, hc0.y + 0.01, hc0.z - 0.01, 0, 0, 0) }); }
   // arms and hands, legs and shoes
@@ -271,7 +270,7 @@ export function poseAt(p, t) {
   if (deed === 'look_at' && o.target) lookTo(P, p, o.target, ease((T - 0) / 0.35));
   else if (deed === 'hold_phone') { const ear = p.seed % 3 === 0, s = sideOf(P.yaw), f = fwdOf(P.yaw), base = V(P.x, (p.y || 0) + P.hip, P.z); P.phone = 1;
     if (ear) { const q = base.clone().add(V(0, D.waist + D.neck + D.eye - 0.02 * k, 0)).addScaledVector(s, -0.1 * k).addScaledVector(f, 0.02); P.aR = { to: q.toArray(), pole: [-0.6, -1, -0.2] }; P.hy = 0.1; }
-    else { const q = base.clone().add(V(0, D.waist + 0.24 * k, 0)).addScaledVector(f, 0.24 * k).addScaledVector(s, -0.04); P.aR = { to: q.toArray(), pole: [-0.5, -1, -0.3], palm: [f.x, 0.6, f.z] }; P.aL = { to: q.clone().addScaledVector(s, 0.07).add(V(0, -0.03, 0)).toArray(), pole: [0.5, -1, -0.3] }; P.hp = 0.42; P.hy = 0; } }
+    else { const q = base.clone().add(V(0, D.waist + 0.24 * k, 0)).addScaledVector(f, 0.24 * k).addScaledVector(s, -0.04); P.aR = { to: q.toArray(), pole: [-0.5, -1, -0.3], palm: [f.x, 0.6, f.z] }; if (!p.R.look.bag) P.aL = { to: q.clone().addScaledVector(s, 0.07).add(V(0, -0.03, 0)).toArray(), pole: [0.5, -1, -0.3] }; P.hp = 0.42; P.hy = 0; } }
   else if (deed === 'clap') { const s = sideOf(P.yaw), f = fwdOf(P.yaw), c = V(P.x, (p.y || 0) + P.hip + D.waist + 0.2 * k, P.z).addScaledVector(f, 0.3 * k), hz = 2.4 + 0.5 * hash(p.seed, 9), ph = hash(p.seed, 10), g = 0.02 + 0.09 * Math.abs(Math.sin(PI * (tt * hz + ph))) * ease(T / 0.2);
     P.aL = { to: c.clone().addScaledVector(s, g).toArray(), pole: [1, -1, -0.2] }; P.aR = { to: c.clone().addScaledVector(s, -g).toArray(), pole: [-1, -1, -0.2] }; P.hp = -0.05; P.mouth = 0.15; }
   else if (deed === 'laugh') { const hz = 3.6 + hash(p.seed, 11), u = ease(T / 0.3), b = Math.abs(Math.sin(PI * tt * hz)) * u; P.lean = 0.1 * b - 0.08 * u; P.lean2 = 0.06 * b; P.hp = -0.25 * u + 0.12 * b; P.mouth = 0.5 * u + 0.25 * b; P.blink = 0.7 * u; P.hip -= 0.01 * b;
@@ -301,7 +300,7 @@ export function seatsOf(name) {
   if (name === 'airport') return [0, 1, 3, 4].map(i => ({ x: -5.27, z: 2.8 + i * 0.62, y: 0.49, yaw: PI / 2 }));
   return [];
 }
-const FLOORY = { bus: 0.42 };
+const FLOORY = { bus: 0.42 }, WALK = { street: [-22, 0, 22, 2.95] };      // where people stand and walk when nothing is said: the street's pavement, not its road
 // how far a point lies inside the picture of camera c (null = no camera): depth and the screen place
 function view(c, asp) { if (!c) return null; const cam = new THREE.PerspectiveCamera(c.fov, asp || 16 / 9, 0.05, 200); cam.position.set(...c.p); cam.lookAt(...c.look); cam.updateMatrixWorld(true); return { cam, fwd: V(...c.look).sub(V(...c.p)).normalize(), p: V(...c.p), tan: Math.tan(c.fov * PI / 360), asp: asp || 16 / 9 }; }
 
@@ -310,25 +309,31 @@ function view(c, asp) { if (!c) return null; const cam = new THREE.PerspectiveCa
 //     t0 (when the deed starts), stagger (s between one and the next), freeze: [t0, t1], actors: [{x, z, head:[x,y,z]}], view: {p, look, fov}, asp, front: true (may stand nearer than the actors), speed}
 export function crowd(o = {}) {
   const n = Math.min(o.n ?? 12, 30), seed = o.seed ?? 1, K = o.place, name = o.name || '', r = rng(seed * 17 + 5), y0 = o.y ?? FLOORY[name] ?? 0;
-  const S = K ? solidsOf(K.root) : { boxes: [], floor: new THREE.Box3(V(-10, 0, -10), V(10, 0, 10)) }, actors = o.actors || Object.values(o.spots || {}), vw = view(o.view, o.asp), aDepth = -1e9;      // the rule is per face below: nearer than an actor only where no face is covered
-  const looks = [], used = new Set(), perm = Array.from({ length: KINDS.length }, (_, i) => i).sort((a, b) => hash(seed, a, 3) - hash(seed, b, 3));
-  for (let i = 0; looks.length < n && i < 400; i++) { let kind = perm[i % KINDS.length]; if (o.kinds) kind = o.kinds[looks.length % o.kinds.length]; if (o.deed === 'sit' && (KINDS[kind].child || KINDS[kind].stick)) continue; const L = lookOf(kind, seed * 1000 + i), sg = sign(L), sameTop = looks.some(q => q.kind === L.kind && (q.topI === L.topI || q.hairI === L.hairI)); if (used.has(sg) || sameTop) continue; used.add(sg); looks.push(L); }
-  const people = looks.map((L, i) => ({ i, R: buildPerson(L), seed: seed * 1000 + i + 0.5, armsKind: L.child ? 0 : Math.floor(hash(seed, i, 7) * ARMS.length), y: y0, o, deed: o.deed || 'stand', delay: (o.t0 || 0) + (o.stagger ?? 0.16) * i + 0.08 * hash(seed, i, 8), freeze: o.freeze || (o.deed === 'freeze' ? [o.at ?? 1, o.until ?? 3] : null) }));
+  const S = K ? solidsOf(K.root) : { boxes: [], floor: new THREE.Box3(V(-10, 0, -10), V(10, 0, 10)) }, actors = o.actors || Object.values(o.spots || {}), vw = view(o.view, o.asp), aDepth = vw && actors.length ? Math.min(...actors.map(a => V(a.x, 1.5, a.z).sub(vw.p).dot(vw.fwd))) : -1e9;      // never nearer than the nearest actor; and before no actor's face (below)
+  // no two alike in one picture: o.taken carries the people of the other crowds of the same picture (kinds first, then looks)
+  const taken = o.taken || { kinds: new Map(), looks: [] }, perm = Array.from({ length: KINDS.length }, (_, i) => i).sort((a, b) => hash(seed, a, 3) - hash(seed, b, 3)), looks = [];
+  for (let i = 0; looks.length < n && i < 600; i++) { let kind = perm[i % KINDS.length]; if (o.kinds) kind = o.kinds[looks.length % o.kinds.length]; if (o.deed === 'sit' && (KINDS[kind].child || KINDS[kind].stick)) continue;
+    const one = q => KINDS[q].child || KINDS[q].stick || KINDS[q].phones, open = q => !(one(q) && (taken.kinds.get(q) || (o.deed === 'sit' && !KINDS[q].phones))), fewest = Math.min(...KINDS.map((_, q) => open(q) ? taken.kinds.get(q) || 0 : 1e9)); if (!o.kinds && (taken.kinds.get(kind) || 0) > fewest) continue;
+    const L = lookOf(kind, seed * 1000 + i), sg = sign(L), clash = taken.looks.some(q => sign(q) === sg || q.kind === L.kind && (q.topI === L.topI || q.hairI === L.hairI || one(kind))); if (clash) continue;
+    taken.looks.push(L); taken.kinds.set(kind, (taken.kinds.get(kind) || 0) + 1); looks.push(L); }
+  const people = looks.map((L, i) => ({ i, R: buildPerson(L), seed: seed * 1000 + i + 0.5, armsKind: L.child || L.bag ? 0 : Math.floor(hash(seed, i, 7) * ARMS.length), y: y0, o, deed: o.deed || 'stand', delay: (o.t0 || 0) + (o.stagger ?? 0.16) * i + 0.08 * hash(seed, i, 8), freeze: o.freeze || (o.deed === 'freeze' ? [o.at ?? 1, o.until ?? 3] : null) }));
   const free = (x, z, rad, others = [], ar = 0.75) => { if (S.floor.max.x > S.floor.min.x && (x < S.floor.min.x + rad || x > S.floor.max.x - rad || z < S.floor.min.z + rad || z > S.floor.max.z - rad)) return false;
     for (const b of S.boxes) { if (b.max.y < y0 + 0.05 || b.min.y > y0 + 1.85) continue; const dx = Math.max(b.min.x - x, 0, x - b.max.x), dz = Math.max(b.min.z - z, 0, z - b.max.z); if (Math.hypot(dx, dz) < rad) return false; }
-    for (const a of actors) if (Math.hypot(a.x - x, a.z - z) < ar) return false; for (const q of others) if (Math.hypot(q[0] - x, q[1] - z) < 0.62) return false;
-    if (vw) { const d = V(x, 1.5, z).sub(vw.p).dot(vw.fwd); if (d < 2.2) return false; if (!o.front && d < aDepth + 0.35) return false; if (!o.front) for (const f of faces) { if (d >= f.d + 0.3) continue; for (const h of [0.9, 1.3, 1.7]) { const q = V(x, y0 + h, z).project(vw.cam), rr = 0.3 / (d * vw.tan); if (Math.abs(q.x - f.s.x) * vw.asp < f.r + rr && Math.abs(q.y - f.s.y) < f.r + rr) return false; } } }
+    for (const a of actors) if (Math.hypot(a.x - x, a.z - z) < ar) return false; for (const q of others) if (Math.hypot(q[0] - x, q[1] - z) < 0.62) return false; for (const q of o.avoid || []) if (Math.hypot(q[0] - x, q[1] - z) < 0.6) return false;
+    if (vw) { const d = V(x, 1.5, z).sub(vw.p).dot(vw.fwd); if (d < 2.2) return false; if (!o.front && !o.inLine && d < aDepth + 0.35) return false; if (!o.front) for (const f of faces) { if (d >= f.d + 0.3) continue; for (const h of [0.9, 1.3, 1.7]) { const q = V(x, y0 + h, z).project(vw.cam), rr = 0.3 / (d * vw.tan); if (Math.abs(q.x - f.s.x) * vw.asp < f.r + rr && Math.abs(q.y - f.s.y) < f.r + rr) return false; } } }
     return true; };
   const faces = vw ? actors.map(a => { const p = V(a.x, y0 + 1.55, a.z), d = p.clone().sub(vw.p).dot(vw.fwd); return { d, s: p.clone().project(vw.cam), r: 0.16 / (Math.max(d, 0.5) * vw.tan) }; }) : [];
   const inView = (x, z) => { if (!vw) return true; const q = V(x, (y0 || 0) + 1.2, z).project(vw.cam); return Math.abs(q.x) < 1.05 && Math.abs(q.y) < 1.1 && q.z < 1; };
   let rect = Array.isArray(o.where) ? o.where : null; if (!rect && typeof o.where === 'string' && K?.spots?.[o.where]) { const s = K.spots[o.where]; rect = [s.x - 2, s.z - 1.5, s.x + 2, s.z + 1.5]; }
-  if (!rect) rect = S.floor.max.x > S.floor.min.x ? [S.floor.min.x, S.floor.min.z, S.floor.max.x, S.floor.max.z] : [-6, 0, 6, 6];
+  if (!rect) rect = WALK[name] || (S.floor.max.x > S.floor.min.x ? [S.floor.min.x, S.floor.min.z, S.floor.max.x, S.floor.max.z] : [-6, 0, 6, 6]);
   const deed = o.deed || 'stand';
   if (deed === 'sit') { const seats = (o.seats || seatsOf(name)).filter(s => actors.every(a => Math.hypot(a.x - s.x, a.z - s.z) > 0.6)).sort((a, b) => hash(seed, a.x, a.z) - hash(seed, b.x, b.z)); people.splice(seats.length); people.forEach((p, i) => { p.seat = seats[i]; p.x = seats[i].x; p.z = seats[i].z; p.yaw = seats[i].yaw; p.deed = 'sit'; p.y = y0; }); }
   else if (deed === 'walk_by' || (deed === 'freeze' && (o.from || o.base === 'walk_by' || !o.base))) walkers(people, o, free, rect, vw, y0, r);
-  else if (deed === 'queue') queuers(people, { ...o, actors }, free, K);
-  else { const pts = []; for (const p of people) { let ok = null; for (let tries = 0; tries < 300 && !ok; tries++) { const x = rect[0] + (rect[2] - rect[0]) * r(), z = rect[1] + (rect[3] - rect[1]) * r(); if (free(x, z, 0.3, pts) && (tries > 200 || inView(x, z))) ok = [x, z]; } if (!ok) { p.out = 1; continue; } pts.push(ok); p.x = ok[0]; p.z = ok[1];
-      const tc = vw ? vw.p : V(0, 0, 10), face = Math.atan2(tc.x - p.x, tc.z - p.z); p.yaw = face + (hash(seed, p.i, 4) - 0.5) * 1.6; }
+  else if (deed === 'queue') { o.inLine = 1; queuers(people, { ...o, actors }, free, K); }      // a queue stands in line with the actors in it: only their faces are kept free
+  else { const pts = [...(o.avoid || [])]; for (const p of people) { let ok = null; for (let tries = 0; tries < 300 && !ok; tries++) { const x = rect[0] + (rect[2] - rect[0]) * r(), z = rect[1] + (rect[3] - rect[1]) * r(); if (free(x, z, 0.3, pts) && (tries > 200 || inView(x, z))) ok = [x, z]; } if (!ok) { p.out = 1; continue; } pts.push(ok); p.x = ok[0]; p.z = ok[1];
+      const tc = vw ? vw.p : V(0, 0, 10), face = Math.atan2(tc.x - p.x, tc.z - p.z), h = hash(seed, p.i, 4); p.yaw = face + (h < 0.2 ? (h - 0.1) * 3 : h < 0.55 ? (h < 0.375 ? 1 : -1) * (1.3 + h) : h < 0.75 ? PI + (h - 0.65) * 4 : (h - 0.85) * 6); }
+    // two who stand near each other turn to each other, as people who talk
+    for (let i = 0; i < people.length; i++) { const a = people[i]; if (a.pair || a.out) continue; for (let j = i + 1; j < people.length; j++) { const b = people[j]; if (b.pair || b.out || hash(seed, i, j) > 0.7) continue; const d = Math.hypot(a.x - b.x, a.z - b.z); if (d < 1.25) { a.yaw = Math.atan2(b.x - a.x, b.z - a.z) + 0.25; b.yaw = Math.atan2(a.x - b.x, a.z - b.z) - 0.25; a.pair = b.pair = 1; break; } } }
     for (let i = people.length - 1; i >= 0; i--) if (people[i].out) people.splice(i, 1); }
   const skin = new Skin(people.map(p => p.R), { name: 'crowd' }), J = [];
   const at = t => { people.forEach((p, k) => { p.P = poseAt(p, t); J[k] = poseBones(skin.mats[k], p.R, p.P); }); skin.commit(); return J; };
@@ -371,20 +376,23 @@ export async function film(R, W, H, grab, q, log) {
     office: { place: 'office', view: 'front', light: 'day', who: ['you'], spots: ['clock'], crowd: { n: 10, deed: 'mixed' } },
     look_at: { place: 'street', view: 'front', light: 'day', who: ['you', 'nina'], spots: ['b', 'c'], crowd: { n: 12, deed: 'look_at' } },
     freeze: { place: 'street', view: 'front', light: 'day', who: ['you', 'nina'], spots: ['b', 'c'], crowd: { n: 12, deed: 'freeze' } },
-    walk_by: { place: 'street', view: 'front', light: 'day', who: ['you'], spots: ['b'], crowd: { n: 8, deed: 'walk_by' } } };
+    walk_by: { place: 'street', view: 'front', light: 'day', who: ['you'], spots: ['b'], crowd: { n: 8, deed: 'walk_by' } },
+    evening: { place: 'street', view: 'left', light: 'evening', who: ['you', 'nina'], spots: ['b', 'c'], crowd: { n: 20, deed: 'mixed' } },
+    close: { place: 'street', view: 'front', light: 'day', who: ['you'], spots: ['c'], crowd: { n: 7, deed: 'stand', kinds: [3, 4, 5, 6, 9, 13, 1], where: [-6.5, 0.3, -2.0, 1.0] } } };
   for (const key of (q.what || 'street').split(',')) { const S = shots[key]; if (!S) continue;
     const { place } = await import(`./place_${S.place}.js`), K = place(), sc = new THREE.Scene(), L = sun(sc), cam = new THREE.PerspectiveCamera(35, W / H, 0.05, 200); sc.add(K.root);
     const c = { ...K.views[S.view], ...(q.cam ? JSON.parse(q.cam) : {}) }, men = S.who.map((nm, i) => { const f = person(nm); sc.add(f.root); f.reset(); f.at = K.spots[S.spots[i]]; return f; });
     const actors = men.map(f => ({ x: f.at.x, z: f.at.z })), base = { place: K, name: S.place, view: c, asp: W / H, actors, seed: +(q.seed || 3) }, parts = [];
     const d = S.crowd.deed, n = S.crowd.n;
-    if (d === 'mixed') { const tg = [actors[0].x, 1.6, actors[0].z]; parts.push(crowd({ ...base, n: Math.round(n * 0.55), deed: 'stand', where: 'all' })); parts.push(crowd({ ...base, seed: base.seed + 1, n: n - Math.round(n * 0.55), deed: 'walk_by' })); void tg; }
-    else if (d === 'sit+stand') { parts.push(crowd({ ...base, n: 22, deed: 'sit' })); parts.push(crowd({ ...base, seed: base.seed + 1, n: 8, deed: 'stand', where: [-4.5, -0.3, 3.4, 0.3], front: true })); }
-    else if (d === 'queue') { parts.push(crowd({ ...base, n, deed: 'queue', from: [-1.6, 3.65], to: [3.8, 3.65] })); parts.push(crowd({ ...base, seed: base.seed + 2, n: 6, deed: 'stand', where: [-5, 4.6, 5, 8] })); }
+    if (d === 'mixed') { const a = Math.round(n * 0.4), b = Math.round(n * 0.15); base.taken = { kinds: new Map(), looks: [] }; parts.push(crowd({ ...base, n: a, deed: 'stand', where: 'all' })); parts.push(crowd({ ...base, seed: base.seed + 2, n: b, deed: 'hold_phone', where: 'all', avoid: parts.flatMap(c => c.people.map(p => [p.x, p.z])) })); parts.push(crowd({ ...base, seed: base.seed + 1, n: n - a - b, deed: 'walk_by' })); }
+    else if (d === 'sit+stand') { base.taken = { kinds: new Map(), looks: [] }; parts.push(crowd({ ...base, n: 22, deed: 'sit' })); parts.push(crowd({ ...base, seed: base.seed + 1, n: 8, deed: 'stand', where: [-4.6, -0.35, 1.4, 0.35] })); }
+    else if (d === 'queue') { base.taken = { kinds: new Map(), looks: [] }; parts.push(crowd({ ...base, n, deed: 'queue', from: [-1.6, 3.65], to: [3.8, 3.65] })); parts.push(crowd({ ...base, seed: base.seed + 2, n: 6, deed: 'stand', where: [-5, 1.6, 5, 3.0] })); }
     else if (d === 'look_at' || d === 'point_at') parts.push(crowd({ ...base, n, deed: d, target: [actors[0].x, 1.6, actors[0].z], t0: 0.2, stagger: 0.14 }));
     else if (d === 'freeze') parts.push(crowd({ ...base, n, deed: 'freeze', at: 1.2, until: 2.4 }));
+    else if (S.crowd.kinds) parts.push(crowd({ ...base, n, deed: d, kinds: S.crowd.kinds, where: S.crowd.where }));
     else parts.push(crowd({ ...base, n, deed: d, target: [actors[0].x, 1.6, actors[0].z] }));
-    parts.forEach(p => sc.add(p.root));
-    const times = q.strip ? Array.from({ length: +(q.frames || 8) }, (_, i) => (+q.t || 0) + i / 25) : [+(q.t ?? 1.5)];
+    if (q.nocrowd) parts.length = 0; parts.forEach(p => sc.add(p.root));      // nocrowd=1: the same picture without them, to measure what they cost
+    const times = q.strip ? Array.from({ length: +(q.frames || 8) }, (_, i) => (+q.t || 0) + i * (+q.step || 1) / 25) : [+(q.t ?? 1.5)];
     for (const [ti, t] of times.entries()) { K.reset(); const l = K.light(S.light); K.see(S.view); K.update(t); sc.background = new THREE.Color(l.back); aim(L, l.key, c, W / H); U.uPx.value = 3.4; U.uPxRoom.value = 2.2; for (const f of men) { f.eye = V(...c.p); f.apply(STAND(f.at)); }
       parts.forEach(p => p.at(t)); cam.position.set(...c.p); cam.fov = c.fov; cam.updateProjectionMatrix(); cam.lookAt(...c.look); R.render(sc, cam);
       await grab(`${key}${q.strip ? '_' + String(ti).padStart(2, '0') : ''}.jpg`, 0.9); log(`${key} t=${t.toFixed(2)}: calls ${R.info.render.calls}, triangles ${R.info.render.triangles}, people ${parts.reduce((s, p) => s + p.people.length, 0)}`); }
@@ -395,21 +403,22 @@ export async function film(R, W, H, grab, q, log) {
 // on the scene (for every shot, placed once from the place's front view, so nobody jumps at a cut) or on a shot (placed for that shot's camera).
 // A name (a person of the scene, a spot of the place) stands for its place; 'near: nina' puts an animal at her side; 'leash: nina' ties it to her right hand.
 export async function stageExtras(P, K, sc) {
-  const shots = P.shots || [], anyAnimal = !!(P.animals || shots.some(s => s.animals)), AN = anyAnimal ? await import('./animals.js') : null, made = {};
+  const live = { F: null }, shots = P.shots || [], anyAnimal = !!(P.animals || shots.some(s => s.animals)), AN = anyAnimal ? await import('./animals.js') : null, made = {};
   const spotsUsed = [...new Set(shots.flatMap(s => (s.who || []).flatMap(p => [p.spot, p.to_spot]).filter(Boolean)))].map(n => K.spots[n]).filter(Boolean), name = String(P.place || '').toLowerCase();
   const point = (s, w, F) => { if (Array.isArray(w)) return w.length === 2 ? [w[0], 1.2, w[1]] : w; if (F && F[w]?.J) return F[w].J.headPos.toArray(); const p = (s?.who || []).find(q => q.person === w); const z = K.spots[p ? p.spot : w]; return z ? [z.x, 1.4, z.z] : null; };
   const xz = (s, w) => { const p = point(s, w); return p ? [p[0], p[2]] : undefined; };
-  const crowdsOf = (list, s, view) => list.map((c, j) => crowd({ place: K, name, n: c.n, seed: (c.seed ?? 7) + j * 13, deed: c.deed || c.action || 'stand', where: c.where === 'back' ? undefined : c.where, view, asp: 16 / 9, actors: spotsUsed,
+  const crowdsOf = (list, s, view, taken = { kinds: new Map(), looks: [] }, avoid = []) => list.map((c, j) => crowd({ place: K, name, taken, avoid, n: c.n, seed: (c.seed ?? 7) + j * 13, deed: c.deed || c.action || 'stand', where: c.where === 'back' ? undefined : c.where, view, asp: 16 / 9, actors: spotsUsed,
     from: c.from ? xz(s, c.from) : undefined, to: c.to ? xz(s, c.to) : undefined, target: c.target ? point(s, c.target) : undefined, t0: c.t0 ?? (c.at !== undefined && c.deed !== 'freeze' ? c.at : 0), at: c.at, until: c.until, front: !!c.front, stagger: c.stagger }));
   const animalsOf = (list, s) => AN.animals(list.map(a => { const sp = a.spot ? K.spots[a.spot] : null, who = a.near ? (s?.who || []).find(q => q.person === a.near) : null, base = sp || (who && K.spots[who.spot]) || K.spots[Object.keys(K.spots)[0]];
     const side = who ? 0.55 : 0, f = base.yaw || 0, it = { kind: a.animal || a.kind || 'dog', breed: a.breed, deed: a.action || a.deed || 'stand', x: base.x + Math.cos(f) * side, z: base.z - Math.sin(f) * side + (who ? 0.15 : 0), yaw: a.yaw ?? f, y: FLOORY[name] || 0, barks: a.barks, t0: a.t0, wag: a.wag };
-    if (a.from) it.from = xz(s, a.from); if (a.to) it.to = xz(s, a.to); if (a.target) it.target = point(s, a.target); if (a.leash && who) { const hz = K.spots[who.spot]; it.leash = [hz.x + Math.cos(f) * 0.2, 0.86, hz.z - Math.sin(f) * 0.2 + 0.12]; } return it; }), { seed: 3, y: FLOORY[name] || 0 });
+    if (a.from) it.from = xz(s, a.from); if (a.to) it.to = xz(s, a.to); if (a.target) it.target = point(s, a.target); if (a.leash && who) { const hz = K.spots[who.spot], fall = new THREE.Vector3(hz.x + Math.cos(f) * 0.2, 0.86, hz.z - Math.sin(f) * 0.2 + 0.12); it.leash = () => live.F?.[a.leash]?.J?.armR?.wr?.clone() || fall; } return it; }), { seed: 3, y: FLOORY[name] || 0 });
   const get = (key, mk) => { if (!(key in made)) { made[key] = mk(); for (const x of [].concat(made[key])) sc.add(x.root); } return made[key]; };
   return { made, frame(s, i, t, c, F) { const want = new Set();
-    if (P.crowd) want.add(get('scene-crowd', () => crowdsOf(P.crowd, shots[0], K.views.front)));
-    if (s.crowd) want.add(get('crowd-' + i, () => crowdsOf(s.crowd, s, c)));
     if (P.animals) want.add(get('scene-animals', () => animalsOf(P.animals, shots[0])));
     if (s.animals) want.add(get('animals-' + i, () => animalsOf(s.animals, s)));
+    const pets = [made['scene-animals'], made['animals-' + i]].filter(Boolean).flatMap(A => A.items.flatMap(a => a.path ? a.path.flatMap(([x0, z0], j, L) => j ? Array.from({ length: 6 }, (_, u) => [L[j - 1][0] + (x0 - L[j - 1][0]) * u / 5, L[j - 1][1] + (z0 - L[j - 1][1]) * u / 5]) : []) : [[a.o.x ?? 0, a.o.z ?? 0], [(a.o.x ?? 0) + Math.sin(a.o.yaw || 0) * 0.9, (a.o.z ?? 0) + Math.cos(a.o.yaw || 0) * 0.9]]));      // where the animals are and go: no person stands there
+    if (P.crowd) want.add(get('scene-crowd', () => crowdsOf(P.crowd, shots[0], K.views.front, undefined, pets)));
+    if (s.crowd) want.add(get('crowd-' + i, () => crowdsOf(s.crowd, s, c, undefined, pets)));
     for (const v of Object.values(made)) for (const x of [].concat(v)) x.root.visible = want.has(v);
-    for (const v of want) for (const x of [].concat(v)) x.at(t); void F; } };
+    live.F = F; for (const v of want) for (const x of [].concat(v)) x.at(t); } };
 }

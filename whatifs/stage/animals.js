@@ -47,14 +47,14 @@ function poseQuad(out, R, P, lag) {
   const S = R.spec, m = i => out.subarray(i * 16, i * 16 + 16), y0 = P.y || 0, f = fwdOf(P.yaw), qy = qa(AY, P.yaw);
   const hip = V(P.x, y0 + P.hip, P.z), pitch = Math.atan2(P.chest - P.hip, S.len), qb = qy.clone().multiply(qa(AX, -pitch)).multiply(qa(AZ, P.roll || 0)), sh = hip.clone().add(V(0, 0, S.len).applyQuaternion(qb));
   fromQ(m(QB.hind), hip, qb.clone().multiply(qa(AX, (P.flex || 0) * 0.5))); fromQ(m(QB.chest), sh, qb.clone().multiply(qa(AX, -(P.flex || 0) * 0.5)));
-  const qn = qb.clone().multiply(qa(AY, (P.hy || 0) * 0.4)).multiply(qa(AX, -(S.neckA + (P.neckUp || 0)))), nb = sh.clone().add(V(0, S.girth * 0.55, S.girth * 0.35).applyQuaternion(qb)), ne = nb.clone().add(V(0, S.neck, 0).applyQuaternion(qn));
+  const qn = qb.clone().multiply(qa(AY, (P.hy || 0) * 0.4)).multiply(qa(AX, S.neckA - (P.neckUp || 0))), nb = sh.clone().add(V(0, S.girth * 0.55, S.girth * 0.35).applyQuaternion(qb)), ne = nb.clone().add(V(0, S.neck, 0).applyQuaternion(qn));
   limb(m(QB.neck), ne, nb, V(0, 0, 1).applyQuaternion(qn)); // its parts are built pointing down from the top; the matrix flips them up
-  { const e = m(QB.neck); const mm = new THREE.Matrix4().compose(nb, qn, V(1, 1, 1)).multiply(new THREE.Matrix4().makeRotationX(PI)); e.set(mm.elements); }
+  fromQ(m(QB.neck), nb, qn);      // the neck is built pointing up from its base
   const qh = qy.clone().multiply(qa(AY, P.hy || 0)).multiply(qa(AX, (P.hp || 0))).multiply(qa(AZ, P.hr || 0)), hc = ne.clone().add(V(0, S.skull[1] * 0.4, S.skull[2] * 0.3).applyQuaternion(qh)); fromQ(m(QB.head), hc, qh);
   const jaw = hc.clone().add(V(0, -S.skull[1] * 0.55, S.skull[2] * 0.45).applyQuaternion(qh)); fromQ(m(QB.jaw), jaw, qh.clone().multiply(qa(AX, (P.jaw || 0) * 0.55)));
   { const ec = hc.clone().add(V(0, S.skull[1] * 0.25, 0).applyQuaternion(qh)), b = 1 - 0.9 * clamp(P.blink || 0), mm = new THREE.Matrix4().compose(ec, qh, V(1, b, 1)).multiply(new THREE.Matrix4().makeTranslation(0, -S.skull[1] * 0.25, 0)); m(QB.eyes).set(mm.elements); }
   // ears and tail: put on the body as it stood 0.1 s before (lag), so they follow
-  const lq = lag || { qh, qb }, ear = sg => { const p = hc.clone().add(V(sg * S.skull[0] * 0.62, S.skull[1] * 0.72, -S.skull[2] * 0.25).applyQuaternion(qh)), q = lq.qh.clone().multiply(qa(AZ, -sg * (S.ear === 'flop' ? 0.35 : 0.2) - sg * (P.ears || 0))).multiply(qa(AX, S.ear === 'flop' ? 0.2 : -0.1)); return fromQ(m(sg > 0 ? QB.earL : QB.earR), p, q); };
+  const lq = lag || { qh, qb }, ear = sg => { const p = hc.clone().add(V(sg * S.skull[0] * (S.ear === 'flop' ? 0.92 : 0.6), S.skull[1] * (S.ear === 'flop' ? 0.5 : 0.75), -S.skull[2] * 0.2).applyQuaternion(qh)), q = lq.qh.clone().multiply(qa(AZ, sg * (S.ear === 'flop' ? 0.25 : -0.2) - sg * (P.ears || 0))).multiply(qa(AX, S.ear === 'flop' ? 0.2 : -0.1)); return fromQ(m(sg > 0 ? QB.earL : QB.earR), p, q); };
   ear(1); ear(-1);
   const tb = hip.clone().add(V(0, S.girth * 0.75, -S.len * 0.06).applyQuaternion(qb)), [ty, tp] = P.tail || [0, 0.6], tq1 = lq.qb.clone().multiply(qa(AY, ty)).multiply(qa(AX, PI + 0.0 - tp)), tq2 = tq1.clone().multiply(qa(AY, (P.tail2 ?? ty) * 0.6)).multiply(qa(AX, P.tailCurl || 0.25));
   fromQ(m(QB.t1), tb, tq1); const t1e = tb.clone().add(V(0, -S.tail, 0).applyQuaternion(tq1)); fromQ(m(QB.t2), t1e, tq2);
@@ -116,16 +116,16 @@ function buildPigeon() { const R = new Rig(8), c = '#8e96a4', s = '#666e7e', nec
   R.add(ell(0.07, 0.07, 0.13, 8, 6), 0, c, s, { m: M4(0, 0, 0, -0.25) }); R.add(ell(0.05, 0.06, 0.06, 7, 4), 0, neck, dark(neck), { m: M4(0, 0.04, 0.08) });
   R.add(ell(0.032, 0.034, 0.038, 7, 5), 1, '#7d8594', s); R.add(new THREE.ConeGeometry(0.008, 0.028, 4).rotateX(PI / 2), 1, '#3a3236', '#2a2226', { m: M4(0, -0.004, 0.045) });
   for (const sg of [-1, 1]) R.add(disc(0.0065, 0.0065, 6), 2, '#c8642a', '#c8642a', { m: M4(sg * 0.026, 0.01, 0.018, 0, sg * 1.1, 0), hull: false });
-  for (const [b, sg] of [[3, 1], [4, -1]]) R.add(ell(0.012, 0.055, 0.14, 4, 5), b, s, dark(s), { m: M4(sg * 0.012, -0.02, -0.06, 0.2) });
+  for (const [b, sg] of [[3, 1], [4, -1]]) R.add(ell(0.01, 0.042, 0.115, 4, 5), b, s, dark(s), { m: M4(sg * 0.004, 0.0, -0.045, 0.25) });
   R.add(ell(0.045, 0.012, 0.08, 6, 3), 5, '#5a6070', '#444a58', { m: M4(0, 0, -0.06) });
-  for (const b of [6, 7]) { R.add(rod(0.006, 0.006, 0.07, 4, 0, 0), b, '#c8606a', '#9a4650'); R.add(new THREE.BoxGeometry(0.03, 0.006, 0.035), b, '#c8606a', '#9a4650', { m: M4(0, -0.07, 0.01), hull: false }); }
+  for (const b of [6, 7]) { R.add(rod(0.0065, 0.0065, 0.07, 4, 0, 0), b, '#c8606a', '#9a4650'); R.add(new THREE.BoxGeometry(0.03, 0.006, 0.035), b, '#c8606a', '#9a4650', { m: M4(0, -0.07, 0.01), hull: false }); }
   R.shadow(0.12, 0.1, 0.2, 0, 0, 0, 0); R.kind = 'pigeon'; return R; }
-function posePigeon(out, R, P) { const m = i => out.subarray(i * 16, i * 16 + 16), qy = qa(AY, P.yaw), f = fwdOf(P.yaw), body = V(P.x, (P.y || 0) + 0.11 + (P.lift || 0), P.z), qb = qy.clone().multiply(qa(AX, P.pitch || 0)); fromQ(m(0), body, qb);
+function posePigeon(out, R, P) { const m = i => out.subarray(i * 16, i * 16 + 16), qy = qa(AY, P.yaw), f = fwdOf(P.yaw), body = V(P.x, (P.y || 0) + 0.135 + (P.lift || 0), P.z), qb = qy.clone().multiply(qa(AX, P.pitch || 0)); fromQ(m(0), body, qb);
   const head = body.clone().add(V(0, 0.1, 0.11 + (P.bob || 0)).applyQuaternion(qy)).add(V(0, -(P.peck || 0) * 0.15, (P.peck || 0) * 0.05).applyQuaternion(qy)), qh = qy.clone().multiply(qa(AY, P.hy || 0)).multiply(qa(AX, (P.peck || 0) * 1.2)); fromQ(m(1), head, qh);
   { const b = 1 - 0.9 * clamp(P.blink || 0), mm = new THREE.Matrix4().compose(head, qh, V(1, b, 1)); m(2).set(mm.elements); }
-  for (const [i, sg] of [[3, 1], [4, -1]]) { const a = body.clone().add(V(sg * 0.05, 0.03, 0.02).applyQuaternion(qb)), fl = P.flap ?? 0; fromQ(m(i), a, qb.clone().multiply(qa(AZ, sg * (0.1 + 1.6 * fl))).multiply(qa(AX, -0.1 * fl))); }
+  for (const [i, sg] of [[3, 1], [4, -1]]) { const a = body.clone().add(V(sg * 0.055, 0.035, 0.0).applyQuaternion(qb)), fl = P.flap ?? 0; fromQ(m(i), a, qb.clone().multiply(qa(AZ, sg * (0.1 + 1.6 * fl))).multiply(qa(AX, -0.1 * fl))); }
   fromQ(m(5), body.clone().add(V(0, 0.0, -0.1).applyQuaternion(qb)), qb.clone().multiply(qa(AX, -0.1)));
-  for (const [i, ft] of [[6, P.fL], [7, P.fR]]) { const hip = body.clone().add(V(i === 6 ? 0.025 : -0.025, -0.04, 0.0).applyQuaternion(qy)), T = V(ft.x, ft.y + 0.003, ft.z); if (P.lift > 0.05) { limb(m(i), hip, hip.clone().add(V(0, -0.05, -0.04).applyQuaternion(qy)), f); continue; } limb(m(i), hip, T, f); const e = m(i), L = hip.distanceTo(T) / 0.07; for (let k = 4; k < 7; k++) e[k] *= L; }
+  for (const [i, ft] of [[6, P.fL], [7, P.fR]]) { const hip = body.clone().add(V(i === 6 ? 0.025 : -0.025, -0.045, 0.01).applyQuaternion(qy)), T = V(ft.x, ft.y + 0.003, ft.z); if (P.lift > 0.05) { limb(m(i), hip, hip.clone().add(V(0, -0.05, -0.04).applyQuaternion(qy)), f); continue; } limb(m(i), hip, T, f); const e = m(i), L = hip.distanceTo(T) / 0.07; for (let k = 4; k < 7; k++) e[k] *= L; }
   void f; return { head, body }; }
 function pigeonPose(a, t) { const o = a.o, y0 = o.y || 0; let x = o.x ?? 0, z = o.z ?? 0, yaw = o.yaw ?? 0; const deed = o.deed || 'peck', T = t - (o.t0 || 0), f = fwdOf(yaw), s = sideOf(yaw);
   const P = { x, z, y: y0, yaw, blink: blinkAt(t * 1.3, a.seed), fL: { x: x + s.x * 0.025, z: z + s.z * 0.025, y: y0 }, fR: { x: x - s.x * 0.025, z: z - s.z * 0.025, y: y0 } };
@@ -169,19 +169,20 @@ export function animals(list, o = {}) {
 export async function film(R, W, H, grab, q, log) {
   const { sun, aim, stand } = await import('./look.js'), { person } = await import('./people.js'), { U } = await import('./ink.js');
   const shows = {
-    dog: { place: 'street', actor: ['nina', 'c'], list: s => [{ kind: 'dog', x: s.x + 0.55, z: s.z + 0.15, yaw: 0.5, deed: 'sit', wag: 1, leash: () => V(s.x + 0.2, 0.86, s.z + 0.12) }], cam: { p: [1.6, 1.1, 4.6], look: [1.1, 0.7, 1.4], fov: 32 } },
+    dog: { place: 'street', actor: ['nina', 'c'], list: (s, f) => [{ kind: 'dog', x: s.x + 0.55, z: s.z + 0.15, yaw: 0.5, deed: 'sit', wag: 1, leash: () => f?.J?.armR?.wr?.clone() || V(s.x + 0.2, 0.86, s.z + 0.12) }], cam: { p: [1.6, 1.1, 4.6], look: [1.1, 0.7, 1.4], fov: 32 } },
     dog_walk: { place: 'street', actor: ['you', 'b'], list: () => [{ kind: 'dog', deed: 'walk', from: [-5, 1.0], to: [1, 1.0] }, { kind: 'dog', breed: 'terrier', deed: 'trot', from: [3, 2.3], to: [-3, 2.3] }], cam: { p: [-1.4, 1.0, 5.2], look: [-1.4, 0.5, 1.2], fov: 38 } },
     dog_run: { place: 'park', actor: null, list: () => [{ kind: 'dog', deed: 'run', from: [-6, 2.6], to: [6, 2.6] }], cam: { p: [0, 1.0, 7.5], look: [0, 0.45, 2.6], fov: 34 } },
     dog_jump: { place: 'park', actor: null, list: () => [{ kind: 'dog', deed: 'jump', x: -0.6, z: 2.6, yaw: PI / 2, t0: 0.6 }], cam: { p: [0.2, 1.0, 6.4], look: [0.2, 0.65, 2.6], fov: 30 } },
     dog_bark: { place: 'street', actor: ['you', 'b'], list: s => [{ kind: 'dog', x: s.x + 1.2, z: s.z + 0.6, yaw: -2.2, deed: 'bark', barks: [0.4, 0.9, 1.3] }], cam: { p: [-0.6, 1.0, 4.6], look: [-0.9, 0.6, 1.6], fov: 34 } },
     cat: { place: 'kitchen', actor: null, list: () => [{ kind: 'cat', x: -0.2, z: 1.6, yaw: 0.4, deed: 'sit' }, { kind: 'cat', x: 0.6, z: 1.9, yaw: -0.8, deed: 'arch' }, { kind: 'cat', x: -1.0, z: 2.2, yaw: 1.2, deed: 'sleep' }, { kind: 'bowl', x: 0.2, z: 2.3 }], cam: { p: [0.0, 0.9, 4.4], look: [-0.1, 0.3, 1.8], fov: 34 } },
-    pigeon: { place: 'square', actor: null, list: () => [{ kind: 'pigeon', x: -0.4, z: 3.2, yaw: 0.3, deed: 'peck' }, { kind: 'pigeon', x: 0.1, z: 3.4, yaw: -1.2, deed: 'walk' }, { kind: 'pigeon', x: 0.6, z: 3.0, yaw: 2.2, deed: 'fly_off', t0: 0.4 }, { kind: 'pigeon', x: -0.9, z: 3.6, yaw: 1.4, deed: 'peck' }], cam: { p: [0.0, 0.7, 5.4], look: [0.0, 0.25, 3.2], fov: 30 } },
+    pigeon: { place: 'square', actor: null, list: () => [{ kind: 'pigeon', x: -0.4, z: 10.6, yaw: 0.3, deed: 'peck' }, { kind: 'pigeon', x: 0.1, z: 10.8, yaw: -1.2, deed: 'walk' }, { kind: 'pigeon', x: 0.6, z: 10.4, yaw: 2.2, deed: 'fly_off', t0: 0.4 }, { kind: 'pigeon', x: -0.9, z: 11.0, yaw: 1.4, deed: 'peck' }], cam: { p: [0.0, 0.7, 13.4], look: [0.0, 0.25, 10.6], fov: 30 } },
+    zoo: { place: 'park', actor: null, list: () => [{ kind: 'dog', x: -1.5, z: 3, yaw: PI / 2 }, { kind: 'dog', breed: 'terrier', x: -0.45, z: 3, yaw: PI / 2 }, { kind: 'cat', x: 0.35, z: 3, yaw: PI / 2 }, { kind: 'pigeon', x: 1.0, z: 3, yaw: PI / 2, deed: 'stand' }, { kind: 'dog', x: 1.9, z: 3.1, yaw: -0.4, deed: 'sit' }], cam: { p: [0.1, 0.75, 6.2], look: [0.1, 0.35, 3], fov: 32 } },
   };
   for (const key of (q.what || 'dog').split(',')) { const S = shows[key]; if (!S) continue;
     const { place } = await import(`./place_${S.place}.js`), K = place(), sc = new THREE.Scene(), L = sun(sc), cam = new THREE.PerspectiveCamera(35, W / H, 0.05, 200); sc.add(K.root);
     let f = null; if (S.actor) { f = person(S.actor[0]); sc.add(f.root); f.reset(); f.at = K.spots[S.actor[1]]; }
-    const A = animals(S.list(f ? f.at : {}), { seed: 2 }); sc.add(A.root); const c = { ...(q.cam ? JSON.parse(q.cam) : S.cam) };
-    const times = q.strip ? Array.from({ length: +(q.frames || 8) }, (_, i) => (+q.t || 0) + i / 25) : [+(q.t ?? 1.2)];
+    const A = animals(S.list(f ? f.at : {}, f), { seed: 2 }); sc.add(A.root); const c = { ...(q.cam ? JSON.parse(q.cam) : S.cam) };
+    const times = q.strip ? Array.from({ length: +(q.frames || 8) }, (_, i) => (+q.t || 0) + i * (+q.step || 1) / 25) : [+(q.t ?? 1.2)];
     for (const [ti, t] of times.entries()) { K.reset(); const l = K.light('day'); K.see('front'); K.update(t); sc.background = new THREE.Color(l.back); aim(L, l.key, c, W / H, 4); U.uPx.value = 3.4; U.uPxRoom.value = 2.2; if (f) { f.eye = V(...c.p); f.apply(stand(f.at)); }
       A.at(t); cam.position.set(...c.p); cam.fov = c.fov; cam.updateProjectionMatrix(); cam.lookAt(...c.look); R.render(sc, cam); await grab(`${key}${q.strip ? '_' + String(ti).padStart(2, '0') : ''}.jpg`, 0.9); log(`${key} t=${t.toFixed(2)}: calls ${R.info.render.calls}, triangles ${R.info.render.triangles}`); } }
 }
