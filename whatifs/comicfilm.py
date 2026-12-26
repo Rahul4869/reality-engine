@@ -1111,6 +1111,7 @@ RESENDS, RESEND_H = 3, 24        # a broken upload that is not on YouTube is sen
 FOUND_DAYS, FOUND_S = 3, 2.0     # ours on the list: the same title, begun in the last days, the length within so many seconds
 
 def _tried(fid): return next((_js(r) for r in ST.rows(SENDS) if r.get("id") == f"{fid}|send"), {})
+def hours(): return {str(r.get("id")).removesuffix("|send"): at for r in ST.rows(SENDS) if (at := _js(r).get("at"))}      # {film: the hour it opens or opened}, as its sending wrote it down
 def _try(fid, d, now): SPL._row(SENDS, f"{fid}|send", now, json=SPL._js(d))
 
 def unsent(now=None):
