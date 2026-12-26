@@ -92,8 +92,8 @@ def test_one_google_picture_is_booked_at_its_bill_never_below(world, tmp_path):
     line = [b for b in world.bill if b["who"] == "google"]; core.flush_costs()
     row = [r for r in core.store().rows("Cost_Log") if r.get("episode_id") == "SHJ67P4B" and r.get("item") == "image"]
     assert len(line) == 1 and len(row) == 1, (line, row)
-    assert float(row[0]["usd"]) >= line[0]["usd"] - 1e-6, (row[0]["usd"], line[0]["usd"])      # never booked below what it was billed
-    assert float(row[0]["usd"]) == pytest.approx(line[0]["usd"], rel=0.01), (row[0]["usd"], line[0]["usd"])
+    billed, wrote = line[0]["usd"] * core.S("USD_INR", float), float(row[0]["inr"]); assert wrote >= billed - 0.01, (wrote, billed)      # never booked below what it was billed (a row holds whole paise)
+    assert wrote == pytest.approx(billed, rel=0.01), (wrote, billed)
 
 
 def test_a_picture_whose_answer_holds_fewer_tokens_than_a_picture_is_booked_all_at_the_picture_rate():
