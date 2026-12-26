@@ -48,7 +48,14 @@ def keep_spend(cmd, now=None):
 def _mend_unread(rows, now):
     """A cost cell of this month that cannot be read (26 Dec 2026): where the count kept outside the Sheet knows it, its figure is written back; else nothing is bought (governor.costs_unread) and he is told once, till it can be read."""
     from whatifs import notify as NT
-    mk = now.strftime("%Y-%m"); bad = [r for r in store().rows("Cost_Log") if str(r.get("ts") or "").startswith(mk) and core.rupees(r.get("inr")) is None]
+    from whatifs.governor import month_key
+    mk = now.strftime("%Y-%m"); bad = []
+    for n, r in enumerate(store().rows("Cost_Log"), 2):      # n = its row in the Sheet (row 1 holds the names)
+        if not any(str(v or "").strip() for v in r.values()): continue
+        day, no_sum = month_key(r.get("ts", "")), core.rupees(core.plain_money(r.get("inr"))) is None
+        if core.cost_note(r): _say_once(f"In your Sheet, tab Cost_Log, row {n} is no cost of the pipeline: it has no seller, no order number and no sum. It counts as nothing and holds nothing back. A note is safer in a tab of its own.", f"cost_note|{n}", "it counts as nothing")
+        elif no_sum and day in ("", mk): bad.append(r)
+        elif not day: _say_once(f"In your Sheet, tab Cost_Log, row {n}, the date cannot be read. Its Rs {core.rupees(core.plain_money(r.get('inr'))):,.0f} count as spent this month until a date stands there, for example {now:%Y-%m-%d}.", f"cost_day|{n}", "it counts as spent this month")
     known = {str(r["cid"]): {"inr": rows[str(r["cid"])][4]} for r in bad if r.get("cid") and str(r["cid"]) in rows}
     if known: store().update_many("Cost_Log", "cid", known); core.refresh_spend(); log(f"{len(known)} cost cell(s) that could not be read have their figure again", "WARN")
     left = [r for r in bad if str(r.get("cid") or "") not in known]

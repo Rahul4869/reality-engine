@@ -175,10 +175,30 @@ def test_finding5a_date_dd_mm_yyyy_in_cost_log(gsheet):
     assert core.month_spend() == 1500.0 and OV.money()["month_spend"] == 1500
 
 
-def test_finding5b_text_date_in_cost_log_counts_as_unread(gsheet):
+def test_finding5b_a_cost_whose_date_cannot_be_read_counts_as_spent_this_month(gsheet):
+    """Never less than the truth, and no door shut for weeks over one cell; its sum unreadable too = nobody knows: shut."""
     _add(gsheet, "Cost_Log", ts="not a date", episode_id="EP1", item="clip", provider="fal", inr="1500", cid="c1")
     core._base["v"] = None
-    assert core.unread_costs() > 0 and G.remaining_inr() == 0.0
+    assert core.unread_costs() == 0 and core.month_spend() == 1500.0 and G.remaining_inr() > 0
+
+
+def test_finding5b_neither_its_date_nor_its_sum_can_be_read_shuts_the_doors(gsheet):      # a test of its own: the store keeps a tab it has read
+    _add(gsheet, "Cost_Log", ts="not a date", episode_id="EP1", item="clip", provider="fal", inr="#REF!", cid="c2")
+    core._base["v"] = None
+    assert core.unread_costs() == 1 and G.remaining_inr() == 0.0
+
+
+@pytest.mark.parametrize("when", ["note to me", "", "today"])
+def test_a_note_typed_into_cost_log_holds_nothing_back_and_is_named_once_with_its_row(gsheet, monkeypatch, when):
+    from whatifs import dash as DS, unwatched as UNW
+    monkeypatch.setattr(DS, "_kv", lambda: None)
+    _add(gsheet, "Cost_Log", ts=core.iso(), episode_id="EP1", item="clip", provider="fal", inr="40", cid="c1")
+    _add(gsheet, "Cost_Log", ts=core.iso() if when == "today" else when, item="ask the bank about this", inr="")
+    core._base["v"] = None
+    assert core.unread_costs() == 0 and core.month_spend() == 40.0 and G.remaining_inr() > 0
+    UNW.check_spend("produce"); UNW.check_spend("produce")
+    said = [r["text"] for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("cost_note|")]
+    assert len(said) == 1 and "row 3" in said[0]
 
 
 # --- Finding 6 (Case 1a): Orders_Out tab renamed ---

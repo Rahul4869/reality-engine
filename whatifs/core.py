@@ -2435,6 +2435,9 @@ def rupees(v):
     try: x = float(t or 0)
     except ValueError: return None
     return x if abs(x) < float("inf") else None      # nan and inf are no figures
+def cost_note(r):
+    """A row of Cost_Log that is no cost of ours: no seller, no order number and no sum - something typed there by hand. It counts as nothing and holds nothing back."""
+    return not any(str(r.get(k) or "").strip() for k in ("provider", "cid", "inr"))
 def _spend_base():
     if _base["v"] is not None and _base["v"].get("m", "") != now_utc().strftime("%Y-%m"): refresh_spend()      # JOB 14: the month turned inside this job - its rows are flushed and the new month is read again (never last month's spend as this month's; REVIEW1 B9)
     if _base["v"] is None:
@@ -2447,9 +2450,9 @@ def _spend_base():
                 if cid in seen: continue
                 seen.add(cid)
             rm = month_key(r.get("ts", ""))
-            if not rm: unread += 1; continue
             v = rupees(plain_money(r["inr"])) if "inr" in r else None
-            if v is None: unread += rm == m; continue
+            if v is None: unread += rm in ("", m) and not cost_note(r); continue
+            rm = rm or m      # its date cannot be read, its sum can: spent this month (never less than the truth; unwatched._mend_unread names the row to him)
             p = r.get("provider", ""); life[p] = life.get(p, 0) + v
             if rm == m: month[p] = month.get(p, 0) + v
         _base["v"] = {"life": life, "month": month, "m": m, "unread": unread}
