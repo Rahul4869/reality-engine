@@ -195,23 +195,23 @@ def _back_in(p):
 KINDS = {"HE": "he", "MAN": "he", "SHE": "she", "WOMAN": "she"}      # Job 82: the kind of each voice of VOICES
 
 def cast_voices(who, people=()):
-    """Job 82: {speaker: a key of VOICES}. A person of the paper (comicwrite: "people", the hero first) speaks with the voice the paper gives, the hero ("hero" or the first
-    person's name) with the first person's; two speakers never share a voice while another of the same kind is free; a speaker the paper does not give takes the next free one."""
-    want, first = {}, ""
-    for k, q in enumerate(people or ()):
-        if not isinstance(q, dict): continue
-        n, v = str(q.get("name") or "").strip().lower(), str(q.get("voice") or "").strip().upper()
-        if k == 0: first = n
-        if n: want[n] = v if v in VOICES else ""
-    want["hero"] = want.get(first, "") if first else want.get("hero", "")
+    """Job 82: {speaker: a key of VOICES}. The paper's people (comicwrite: "people", the hero first) take their voices in the paper's order, not in the order they first speak: each the voice
+    the paper gives, or another of the same kind while that one is taken and another of its kind is free; the hero ("hero" or the first person's name) speaks with the first person's.
+    A speaker the paper does not give takes the next free voice. The narrator's is never among them."""
+    first = next((str(q.get("name") or "").strip().lower() for q in people or () if isinstance(q, dict)), "")
     key = lambda w: "hero" if w.lower() in ("hero", first) else w.lower()
-    out, by = {}, {}
+    by = {}
+    def pick(v):
+        used = set(by.values()); free = [x for x in VOICES if x not in used]
+        if v and v not in used: return v
+        if v: return next((x for x in free if KINDS[x] == KINDS[v]), v)
+        return free[0] if free else VOICES[len(by) % len(VOICES)]
+    for q in people or ():
+        if isinstance(q, dict) and str(q.get("name") or "").strip() and key(str(q["name"]).strip()) not in by:
+            v = str(q.get("voice") or "").strip().upper(); by[key(str(q["name"]).strip())] = pick(v if v in VOICES else "")
     for w in who:
-        if key(w) in by: out[w] = by[key(w)]; continue
-        used = set(by.values()); v = want.get(key(w), ""); free = [x for x in VOICES if x not in used]
-        if not v or v in used: v = next((x for x in free if v and KINDS[x] == KINDS[v]), v if v else (free[0] if free else VOICES[len(by) % len(VOICES)]))
-        by[key(w)] = out[w] = v
-    return out
+        if key(w) not in by: by[key(w)] = pick("")
+    return {w: by[key(w)] for w in who}
 
 def _story(lines, people=()):
     """The lines as storyvoice speaks them: one beat a line, the narrator (who is empty) with the Shorts' voice, the others with one of VOICES each (cast_voices; the hero never with the narrator's)."""

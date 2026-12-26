@@ -368,3 +368,12 @@ def test_job82_a3_the_hero_speaks_with_the_voice_of_his_kind_never_the_narrators
     import numpy as np
     x = np.ones(100, np.float32); y, moved, put = CF.hold_in(x, 10, [{"end": 2.0}, {"end": 6.0}], [1.0, 0.5])
     assert len(y) == 115 and moved == [0.0, 1.0] and put == pytest.approx(1.5) and y[20:30].sum() == 0 and y[70:75].sum() == 0
+
+
+def test_job82_b9_each_person_speaks_with_the_papers_voice_and_two_share_one_only_when_no_other_of_the_kind_is_free():
+    from whatifs import comicfilm as CF
+    people = [{"name": "Tom", "voice": "MAN"}, {"name": "Bob", "voice": "MAN"}, {"name": "Ann", "voice": "SHE"}, {"name": "Eve", "voice": "SHE"}]
+    got = CF.cast_voices(["Eve", "Bob", "hero", "Ann", "Zed"], people)
+    assert got == {"hero": "MAN", "Bob": "HE", "Ann": "SHE", "Eve": "WOMAN", "Zed": got["Zed"]} and got["Zed"] in CF.VOICES, "the paper's order, not the order they speak"
+    assert CF.cast_voices(["Tom", "Al"], [{"name": "Tom", "voice": "HE"}, {"name": "Cy", "voice": "MAN"}, {"name": "Al", "voice": "HE"}]) == {"Tom": "HE", "Al": "HE"}, "no other of the kind is free"
+    assert CF.cast_voices(["a", "b", "c"]) == {"a": "MAN", "b": "WOMAN", "c": "HE"} and CF.VOICES == ("MAN", "WOMAN", "HE", "SHE"), "without a paper: as before, in the order they speak"

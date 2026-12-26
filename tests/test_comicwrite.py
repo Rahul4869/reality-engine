@@ -144,12 +144,27 @@ IDEA = {"title": "What if your kettle sang when you lied", "wish": "a man wants 
 RULE, LOSS = "the kettle sings whenever its owner tells a lie", "the man loses his quiet tea for good"
 
 
-def spine():
+def old_spine():
+    """A paper of the old form (before Job 82): 10 scenes, people with a thing and a lack, none of the new fields."""
     return {"want": "a quiet cup of tea", "secret": "he lies to his sister", "rule": RULE, "bill": LOSS,
             "reasons": {"funny": "the kettle hates tea bags", "true": "the kettle was his mother's"},
             "scenes": [{"what": f"scene {i} with the kettle", "join": "" if i == 0 else ("BUT" if i % 2 else "SO"), "has": {"man": f"thing {i}"}} for i in range(10)],
             "planted": [{"id": "kettle", "plant": 1, "pay": 9}], "first": "a kettle on a cold stove", "last": "the kettle on a warm stove",
             "people": [{"name": "man", "thing": "a kettle", "lack": "quiet"}, {"name": "sister", "thing": "a cup", "lack": "trust"}, {"name": "dog", "thing": "a bone", "lack": "a name"}], "carrier": "a note"}
+
+
+def spine():
+    """Job 82: a made-up paper of the new form, 12 scenes."""
+    d = old_spine()
+    d["scenes"] = [dict({"what": f"scene {i} with the kettle", "join": "" if i == 0 else ("BUT" if i % 2 else "SO"), "has": {"man": f"thing {i}"}, "s": 50, "seen": f"the kettle in picture {i}"},
+                        **({"clash": "the lie to his sister and the singing kettle at the same table"} if i >= 2 else {})) for i in range(12)]
+    d["planted"] = [{"id": "kettle", "plant": 1, "pay": 11}]
+    d["people"] = [{"name": "man", "want": "a quiet tea", "habit": "he taps the lid twice", "voice": "HE", "moves": 11}, {"name": "sister", "want": "the truth", "habit": "she hums", "voice": "SHE", "moves": 9},
+                   {"name": "dog", "want": "the biscuit", "habit": "he sits on shoes", "voice": "MAN", "moves": 10}]
+    d.update(first_again="the kettle was already singing when he was a boy", choice={"could": "lie and keep the tea", "instead": "he tells the truth", "own": "the quiet was his mother's gift to him"},
+             ways_out=[{"way": "lie in writing", "shut": "the kettle sings at a written note", "at": 40}, {"way": "lie far away", "shut": "it sings from the next street", "at": 48}],
+             carries=[{"bit": "the singing", "bit_scene": 2, "scene": 10}, {"bit": "the sister's ear", "bit_scene": 4, "scene": 11}, {"bit": "the dog's shoes", "bit_scene": 6, "scene": 12}])
+    return d
 
 
 class Writer:
@@ -554,3 +569,56 @@ def test_job82_a6_a_sung_line_keeps_its_tone_and_the_voice_never_speaks_the_word
     assert CW.read_line({"say": "la la the kettle", "place": "p", "tone": "sings"})["tone"] == "sings" and "or sings" in CW.WORDS_ASK
     us = SV._units({"figures": [], "beats": [{"lines": [{"who": "hero", "say": "la la the kettle", "tone": "sings"}]}, {"lines": [{"who": "hero", "say": "and again", "tone": "sings"}]}]})
     sent = [EL.say(u) for u, _s in us]; assert sent == ["la la the kettle", "[calmly] and again"] and not any("sing" in x for x in sent)
+
+
+# ------------------------------------------------------------------ Job 82 B: the spine
+def _strict(d): return CW.read_spine(d, strict=True)
+
+
+def test_job82_b7_nine_to_twenty_scenes_of_15_to_50_s_and_from_the_third_on_a_clash():
+    d = spine(); d["scenes"] += [dict(d["scenes"][-1], has={"man": f"more {k}"}, join="SO") for k in range(8)]; [c.update(scene=c["scene"] + 8) for c in d["carries"]]; assert len(_strict(d)["scenes"]) == 20
+    for spoil, why in ((lambda d: d["scenes"].append(dict(d["scenes"][-1], has={"man": "x"})), "21 scenes"), (lambda d: d["scenes"][4].update(s=14), "lasts 14 s"),
+                       (lambda d: d["scenes"][4].update(s=51), "lasts 51 s"), (lambda d: d["scenes"][3].update(clash=""), "clash"), (lambda d: d["scenes"][3].pop("clash"), "scene 4 lacks its clash")):
+        d = spine()
+        if "21" in why: d["scenes"] += [dict(d["scenes"][-1], has={"man": f"more {k}"}, join="SO") for k in range(8)]
+        spoil(d)
+        with pytest.raises(ValueError, match=why): _strict(d)
+    assert CW.SCENES == (9, 20) and "9 to 20 scenes" in CW.SPINE and '"clash"' in CW.SPINE and "15 to 50" in CW.SPINE and '"seen"' in CW.SPINE
+
+
+@pytest.mark.parametrize("spoil, why", [(lambda d: d.pop("first_again"), "lacks first_again"), (lambda d: d.pop("choice"), "lacks choice"), (lambda d: d.pop("ways_out"), "lacks ways_out"),
+                                        (lambda d: d["choice"].update(own=""), "choice's own"), (lambda d: d["ways_out"][0].update(at=60), "not by 50 s"),
+                                        (lambda d: d["ways_out"].extend([d["ways_out"][0]] * 2), "4 ways out"), (lambda d: d["ways_out"].pop(), "1 ways out"), (lambda d: d.update(first_again=" "), "first_again")])
+def test_job82_b8_the_first_picture_again_the_choice_and_the_ways_out_are_asked_for_and_checked(spoil, why):
+    assert _strict(spine()) and all(f'"{k}"' in CW.SPINE for k in ("first_again", "choice", "could", "instead", "own", "ways_out", "shut")) and "at most 50" in CW.SPINE
+    d = spine(); spoil(d)
+    with pytest.raises(ValueError, match=why): _strict(d)
+
+
+def test_job82_b9_people_have_a_want_a_habit_a_voice_of_the_code_and_the_scene_that_moves_us():
+    from whatifs import storysound as SND
+    keys = [k for k in SND.CAST if k != "NARRATOR"]; assert ('"voice": "' + "|".join(keys) + '"') in CW.SPINE and CW.VOICE_KEYS == tuple(keys)
+    assert '"habit"' in CW.SPINE and '"moves"' in CW.SPINE and '"thing"' not in CW.SPINE and '"lack"' not in CW.SPINE
+    assert _strict(dict(spine(), people=[dict(p, voice=p["voice"].lower()) for p in spine()["people"]]))["people"][0]["voice"] == "HE"
+    for spoil, why in ((lambda d: d["people"][1].update(voice="ROBOT"), "not one of"), (lambda d: d["people"][1].update(moves=99), "moves us in no scene"), (lambda d: d["people"][0].update(habit=""), "habit"),
+                       (lambda d: d["people"][2].pop("voice"), "dog lacks voice")):
+        d = spine(); spoil(d)
+        with pytest.raises(ValueError, match=why): _strict(d)
+
+
+def test_job82_b10_at_least_three_carries_bitten_in_the_first_half_carried_in_the_last_quarter():
+    assert '"carries"' in CW.SPINE and "at least 3 carries" in CW.SPINE
+    for spoil, why in ((lambda d: d["carries"].pop(), "2 carries"), (lambda d: d["carries"][0].update(bit_scene=7), "not in the first half"), (lambda d: d["carries"][0].update(scene=9), "not in the last quarter"),
+                       (lambda d: d.pop("carries"), "lacks carries")):
+        d = spine(); spoil(d)
+        with pytest.raises(ValueError, match=why): _strict(d)
+
+
+def test_job82_b_the_old_form_is_still_read_with_a_named_soft_fault_for_each_missing_field(tmp_path):
+    old = old_spine(); assert CW.read_spine(copy.deepcopy(old))["rule"] == RULE
+    soft = CW.soft_faults(old)
+    assert [f for f in soft if f.startswith("the spine lacks")] == [f"the spine lacks {k}" for k in ("first_again", "choice", "ways_out", "carries")]
+    assert "scene 1 lacks its seconds (s)" in soft and "scene 3 lacks its clash" in soft and "scene 2 lacks its clash" not in soft and "man lacks habit" in soft and "dog lacks voice" in soft
+    with pytest.raises(ValueError): _strict(old)
+    assert CW.soft_faults(spine()) == [] and CW.run(IDEA, "B1", ask=Writer(), spent=lambda ep: 0.0, work=str(tmp_path))["soft"] == []
+    w = Writer(spine=[old_spine(), spine()]); CW.run(IDEA, "B2", ask=w, spent=lambda ep: 0.0, work=str(tmp_path / "b")); assert steps(w)[:2] == ["spine", "spine"], "a new paper of the old form is asked again"

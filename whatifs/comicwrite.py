@@ -205,7 +205,12 @@ import json, os
 LAW = "LONG_LAW.md"             # the long films' law (whatifs/data/story): every writer's prompt reads it whole
 DOOR = {"gem_pro": "board_gemini"}      # models.ask knows no chain "gem_pro": its call goes by the Board's own Google chain, whose only model is Gemini Pro (the same model price() reads)
 SPINE_KEYS = ("want", "secret", "rule", "bill", "reasons", "scenes", "planted", "first", "last", "people", "carrier")      # Job 80: the carrier, the one object that carries the idea
-SCENES, PEOPLE = (9, 12), (3, 4)
+SCENES, PEOPLE = (9, 20), (3, 4)      # Job 82: 9 to 20 scenes (was 9 to 12)
+SCENE_S = (15, 50)              # Job 82: a scene's own seconds ("s")
+NEW_KEYS = ("first_again", "choice", "ways_out", "carries")      # Job 82: asked for and checked; a paper of the old form without them is read with a soft fault for each
+WAYS_OUT, WAYS_BY_S, CARRIES_LEAST = (2, 3), 50.0, 3
+from whatifs import storysound as _SND
+VOICE_KEYS = tuple(k for k in _SND.CAST if k != "NARRATOR")      # Job 82: a person's voice is a key of storysound.CAST, read from the code
 JOINS = ("BUT", "SO")
 AGREE = 0.34                    # two tellings of a rule (or of the loss) are the same when a third of the telling words of the shorter one are in the other
 WINDOW_S = 20.0                 # the windows the weak pass and the readers look at
@@ -266,27 +271,72 @@ def _text(v, what):
     return " ".join(v.split())
 
 
-def read_spine(d):
-    """The spine as code holds it: every field there, 9 to 12 scenes joined by BUT or SO, each changing who has what, every planted thing paid, 3 to 4 people with one thing and one lack."""
+def _num(v, what):
+    if isinstance(v, bool) or not isinstance(v, (int, float)): raise ValueError(f"{what} is not a number")
+    return v
+
+
+def soft_faults(d):
+    """Job 82: what a paper of the old form lacks, each named ("the spine lacks first_again"): it is still read (nothing made before breaks); a new paper may lack none (read_spine strict)."""
+    F = [f"the spine lacks {k}" for k in NEW_KEYS if k not in d]
+    for i, s in enumerate(d.get("scenes") or []):
+        if isinstance(s, dict) and "s" not in s: F.append(f"scene {i + 1} lacks its seconds (s)")
+        if isinstance(s, dict) and i >= 2 and "clash" not in s: F.append(f"scene {i + 1} lacks its clash")
+    for p in d.get("people") or []:
+        F += [f"{p.get('name')} lacks {k}" for k in ("want", "habit", "voice", "moves") if isinstance(p, dict) and k not in p]
+    return F
+
+
+def read_spine(d, strict=False):
+    """The spine as code holds it: every field there, 9 to 20 scenes of 15 to 50 s joined by BUT or SO, each changing who has what, from the third on two things of the hero's in each other's way,
+    every planted thing paid, 3 to 4 people with a want, a habit, a voice of storysound.CAST and the scene it moves us in, the first picture again, the choice, 2 to 3 ways out shut by 50 s,
+    3 carries. A field of Job 82 that is there must be right; one that is missing is a soft fault (soft_faults), refused only when strict (a paper the spine step or the mend just wrote)."""
     miss = [k for k in SPINE_KEYS if k not in d]
     if miss: raise ValueError(f"the spine lacks {', '.join(miss)}")
+    if strict and soft_faults(d): raise ValueError("; ".join(soft_faults(d)[:6]))
     for k in ("want", "secret", "rule", "bill", "first", "last"): _text(d[k], k)
     d["carrier"] = carrier_of(d["carrier"])
     _text((d["reasons"] or {}).get("funny"), "the funny reason"); _text(d["reasons"].get("true"), "the true reason")
     sc = d["scenes"]
     if not isinstance(sc, list) or not SCENES[0] <= len(sc) <= SCENES[1]: raise ValueError(f"{len(sc) if isinstance(sc, list) else 0} scenes, not {SCENES[0]} to {SCENES[1]}")
+    n = len(sc)
     for i, s in enumerate(sc):
         _text(s.get("what"), f"scene {i + 1}")
         if i and str(s.get("join") or "").strip().upper() not in JOINS: raise ValueError(f"scene {i + 1} is not joined by BUT or SO")
         if not isinstance(s.get("has"), dict) or not s["has"]: raise ValueError(f"scene {i + 1} says nobody has anything")
         if i and s["has"] == sc[i - 1]["has"]: raise ValueError(f"scene {i + 1} changes nobody's having")
+        if "s" in s and not SCENE_S[0] <= _num(s["s"], f"scene {i + 1}'s seconds") <= SCENE_S[1]: raise ValueError(f"scene {i + 1} lasts {s['s']} s, not {SCENE_S[0]} to {SCENE_S[1]}")
+        if i >= 2 and "clash" in s: _text(s["clash"], f"scene {i + 1}'s clash (two things the hero started in each other's way)")
     for p in d["planted"] or []:
         a, b = _int(p.get("plant")), _int(p.get("pay"))
         if not str(p.get("id") or "").strip() or not 1 <= a < b <= len(sc): raise ValueError(f"the planted '{p.get('id')}' is not paid in a later scene")
     if not d["planted"]: raise ValueError("nothing is planted")
     pp = d["people"]
     if not isinstance(pp, list) or not PEOPLE[0] <= len(pp) <= PEOPLE[1]: raise ValueError(f"{len(pp) if isinstance(pp, list) else 0} people, not {PEOPLE[0]} to {PEOPLE[1]}")
-    for p in pp: _text(p.get("name"), "a name"); _text(p.get("thing"), f"{p.get('name')}'s thing"); _text(p.get("lack"), f"{p.get('name')}'s lack")
+    for p in pp:
+        _text(p.get("name"), "a name")
+        for k in ("want", "habit"):
+            if k in p: _text(p[k], f"{p.get('name')}'s {k}")
+        if "voice" in p and str(p["voice"]).strip().upper() not in VOICE_KEYS: raise ValueError(f"{p.get('name')}'s voice '{p['voice']}' is not one of {', '.join(VOICE_KEYS)}")
+        if "voice" in p: p["voice"] = str(p["voice"]).strip().upper()
+        if "moves" in p and not 1 <= _int(p["moves"]) <= n: raise ValueError(f"{p.get('name')} moves us in no scene of the spine")
+    if "first_again" in d: _text(d["first_again"], "first_again (what the first picture shows when it returns)")
+    if "choice" in d:
+        c = d["choice"] if isinstance(d["choice"], dict) else {}
+        for k in ("could", "instead", "own"): _text(c.get(k), f"the choice's {k}")
+    if "ways_out" in d:
+        w = d["ways_out"]
+        if not isinstance(w, list) or not WAYS_OUT[0] <= len(w) <= WAYS_OUT[1]: raise ValueError(f"{len(w) if isinstance(w, list) else 0} ways out, not {WAYS_OUT[0]} to {WAYS_OUT[1]}")
+        for x in w:
+            x = x if isinstance(x, dict) else {}; _text(x.get("way"), "a way out"); _text(x.get("shut"), "the picture that shuts a way out")
+            if not 0 <= _num(x.get("at"), "the second a way out is shut") <= WAYS_BY_S: raise ValueError(f"a way out is shut at {x.get('at')} s, not by {WAYS_BY_S:.0f} s")
+    if "carries" in d:
+        c = d["carries"]
+        if not isinstance(c, list) or len(c) < CARRIES_LEAST: raise ValueError(f"{len(c) if isinstance(c, list) else 0} carries, not at least {CARRIES_LEAST}")
+        for x in c:
+            x = x if isinstance(x, dict) else {}; _text(x.get("bit"), "what bit the hero")
+            if not 1 <= _int(x.get("bit_scene")) <= n / 2: raise ValueError(f"a carry bit the hero in scene {x.get('bit_scene')}, not in the first half")
+            if not 0.75 * n < _int(x.get("scene")) <= n: raise ValueError(f"a carry carries him in scene {x.get('scene')}, not in the last quarter")
     return d
 
 
@@ -402,11 +452,18 @@ THE LAW of these films follows. Every point of it is a rule for you, above all t
 SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answer ONLY with this JSON:
 {"want": "what the hero wants", "secret": "what the hero hides, and from whom", "rule": "the ONE rule of the power, one sentence",
  "bill": "the bill that comes out of the power's own logic: what it takes from the hero", "reasons": {"funny": "the first reason, the funny one", "true": "the later, deeper, true one"},
- "scenes": [{"what": "one or two sentences", "join": "BUT or SO (the first scene: empty)", "has": {"name": "what this person has after the scene"}}],
+ "scenes": [{"what": "one or two sentences", "join": "BUT or SO (the first scene: empty)", "has": {"name": "what this person has after the scene"}, "s": its seconds, 15 to 50,
+   "seen": "what its picture shows", "clash": "from the third scene on: the two things the hero started that run at once and get in each other's way"}],
  "planted": [{"id": "one word", "plant": scene number where it is planted, "pay": later scene number where it pays}],
- "first": "the first picture", "last": "the last picture (the first one returns, one thing changed)", "people": [{"name": "", "thing": "the one thing this person has", "lack": "the one thing this person lacks"}],
+ "first": "the first picture", "last": "the last picture (the first one returns, one thing changed)",
+ "first_again": "what the viewer sees in the first picture when it returns in the middle that he could not know before",
+ "choice": {"could": "what the hero could do that gives him everything", "instead": "what he does instead", "own": "why what he gives up is his own"},
+ "ways_out": [{"way": "a way a clever viewer would think of to get round the rule", "shut": "the picture in which it is shut", "at": its second, at most 50}],
+ "people": [{"name": "the hero first", "want": "what he wants", "habit": "one funny habit", "voice": "%(voices)s", "moves": scene number where the habit comes back and moves us}],
+ "carries": [{"bit": "a step that bit the hero in the first half", "bit_scene": its scene, "scene": the scene in the last quarter where the same thing carries him}],
  "carrier": "ONE plain word: the object that carries the idea and that a picture can show (a note with the rule on it, a number, a list, the thing wished for)"}
-9 to 12 scenes; every scene changes who has what; 3 to 4 people; everything planted is paid."""
+9 to 20 scenes; every scene changes who has what; 3 to 4 people; everything planted is paid; 2 or 3 ways out; at least 3 carries.
+A way out, made up: the kettle sings at every lie; "then lie in writing"; at 40 s it sings at a written note.""" % {"voices": "|".join(VOICE_KEYS)}
 STRANGER = """You are a stranger. You know nothing of this story but the scenes below. Answer ONLY with this JSON:
 {"retell": "the story told back in five sentences", "rule": "the one rule of the power, as you understood it", "loss": "what the hero loses, as you understood it",
  "leave": the number of the scene where you would stop listening (0 = nowhere), "next": "what you must know next to stay"}"""
@@ -445,7 +502,7 @@ def _shown_windows(lines, W, ks):
 
 
 def spine_step(idea, purse, ask, book):
-    return book.get("spine", purse, lambda: ask_read(purse, ask, "spine", _system(SPINE), f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}", read_spine))
+    return book.get("spine", purse, lambda: ask_read(purse, ask, "spine", _system(SPINE), f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}", lambda d: read_spine(d, strict=True)))
 
 
 def strangers_step(spine, purse, ask, book, key):
@@ -453,7 +510,7 @@ def strangers_step(spine, purse, ask, book, key):
 
 
 def mend_step(spine, notes, purse, ask, book):
-    return book.get("mend", purse, lambda: ask_read(purse, ask, "mend", _system(MEND), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes)), read_spine))
+    return book.get("mend", purse, lambda: ask_read(purse, ask, "mend", _system(MEND), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes)), lambda d: read_spine(d, strict=True)))
 
 
 def words_step(spine, purse, ask, book):
@@ -781,7 +838,7 @@ def run(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None,
     rows = shots_step(lines, spine, purse, ask or _door, book)
     left = rows_faults(rows, lines, cast(lines, spine)) + counts(lines, estimate(lines), rows=rows)
     if left: raise Held("the shot table still breaks: " + "; ".join(left[:6]))
-    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left}
+    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": soft_faults(spine)}
 
 
 # ------------------------------------------------------------------ part 5: the ends (the law's section THE ARC AND THE ENDS)
