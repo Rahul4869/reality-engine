@@ -27,7 +27,7 @@ export function cityBus(o = {}) {
   const dx = 4.15, dw = 0.85, top = 2.5; K.box(dw + 0.16, top - 0.34, 0.02, '#3a3d46', dx, (top + 0.34) / 2, W / 2 + 0.004, { line: 0.6, solid: false }); G.box(dw, top - 0.46, 0.012, '#f2c673', dx, (top + 0.4) / 2, W / 2 + 0.018, { solid: false }); G.box(0.05, top - 0.6, 0.014, '#b0683a', dx + 0.12, (top + 0.4) / 2, W / 2 + 0.02, { solid: false }); K.box(dw, 0.1, 0.16, '#6a6c74', dx, 0.42, W / 2 + 0.03, { solid: false });
   K.build(root); G.build(root);
   const leaves = [-1, 1].map(s => { const g = group(dx + s * dw / 2, 0, W / 2 + 0.035), D = new Kit({ line: 0.8, nosolid: true }); D.box(dw / 2 - 0.012, top - 0.42, 0.03, red, -s * dw / 4, (top + 0.42) / 2, 0); D.box(dw / 2 - 0.1, 1.25, 0.012, glass, -s * dw / 4, 1.62, 0.018, { line: 0.4 }); D.build(g); root.add(g); return { g, s }; });
-  const panel = (w, h, x, y, z, ry) => { const m = card(w, h, label(512, 128, text, '#225a9d', '#fff4dc'), { fig: 0, flat: 1, glow: 0.7 }); m.position.set(x, y, z); m.rotation.y = ry; root.add(m); };
+  const panel = (w, h, x, y, z, ry) => { const m = card(w, h, label(512, 128, text, '#225a9d', '#fff4dc'), { fig: 0, flat: 1 }); m.position.set(x, y, z); m.rotation.y = ry; root.add(m); };
   panel(1.5, 0.3, L / 2 + 0.035, 2.86, 0, Math.PI / 2); panel(1.6, 0.32, 1.55, 2.82, W / 2 + 0.022, 0); panel(1.6, 0.32, -1.55, 2.82, -W / 2 - 0.022, Math.PI);
   const open = k => leaves.forEach(({ g, s }) => { g.rotation.y = s * 1.75 * k; }); open(0);
   return { root, grip: [dx, 1.1, W / 2], open, at: [dx, 1.2, W / 2 + 0.05], size: { L, W, H: 3.15, door: dx }, walls: { side: { x: -1.7, y: 0.85, z: W / 2 + 0.02, yaw: 0 } } };
@@ -47,7 +47,7 @@ export function doorway(o = {}) {
     const t = drawTex(256, 576, (g, W, H) => { const poly = (c, p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * W, y * H)); g.closePath(); g.fill(); };
       poly(side, [[0, 0], [1, 0], [1, 1], [0, 1]]); poly(wall, [[0.2, 0.16], [0.82, 0.16], [0.82, 0.72], [0.2, 0.72]]); poly(floor, [[0.2, 0.72], [0.82, 0.72], [1, 1], [0, 1]]); poly(dark(side, 0.8), [[0, 0], [1, 0], [0.82, 0.16], [0.2, 0.16]]); poly('#fff6d6', [[0.56, 0.24], [0.74, 0.24], [0.74, 0.42], [0.56, 0.42]]); poly(side, [[0.59, 0.27], [0.71, 0.27], [0.71, 0.39], [0.59, 0.39]]);
       if (things) { poly('#c9823a', [[0.24, 0.62], [0.68, 0.62], [0.72, 0.66], [0.2, 0.66]]); poly('#8a5530', [[0.26, 0.66], [0.3, 0.66], [0.3, 0.84], [0.26, 0.84]]); poly('#8a5530', [[0.62, 0.66], [0.66, 0.66], [0.66, 0.84], [0.62, 0.84]]); poly('#683a26', [[0.34, 0.565], [0.52, 0.565], [0.52, 0.62], [0.34, 0.62]]); poly('#f7e5c9', [[0.34, 0.55], [0.52, 0.55], [0.52, 0.575], [0.34, 0.575]]); } });
-    const m = card(w, h, t, { fig: 0, flat: 1, glow: 1 }); m.position.set(0, h / 2, 0.008); root.add(m);
+    const m = card(w, h, t, { fig: 0, flat: 1 }); m.position.set(0, h / 2, 0.008); root.add(m);
   }
   const leaf = group(-w / 2, 0, 0.07), P = new Kit({ line: 0.9, nosolid: true }); P.box(w - 0.02, h - 0.02, 0.045, leafCol, w / 2, h / 2, 0); P.box(w * 0.68, h * 0.34, 0.012, dark(leafCol, 0.88), w / 2, h * 0.7, 0.028, { line: 0.5 }).box(w * 0.68, h * 0.3, 0.012, dark(leafCol, 0.88), w / 2, h * 0.27, 0.028, { line: 0.5 }).ball(0.035, 0.035, 0.035, '#d5b56a', w - 0.1, 1.02, 0.05); P.build(leaf); root.add(leaf);
   const open = k => { leaf.rotation.y = -2.55 * k; }; open(1);
@@ -82,7 +82,7 @@ export function cake(o = {}) {
 // ---- a passport, 125 x 88 mm, lying on its back cover; its red corner is made to be seen from under a plate
 export function passport(o = {}) {
   const root = group(), K = own({ line: 0.6 }), w = 0.088, l = 0.125; K.shape(rounded(-w / 2, -l / 2, w / 2, l / 2, 0.006, 3), 0.004, '#792935', 0, 0.002, 0, { rx: Math.PI / 2 }); K.box(w - 0.006, 0.0022, l - 0.006, '#f0e8d8', 0.001, 0.0052, 0, { line: 0 }); K.shape(rounded(-w / 2, -l / 2, w / 2, l / 2, 0.006, 3), 0.002, '#792935', 0, 0.0072, 0, { rx: Math.PI / 2 });
-  K.add(new THREE.TorusGeometry(0.018, 0.0022, 5, 16), '#d5b56a', 0, 0.0086, -0.012, { rx: Math.PI / 2 }); K.box(0.036, 0.001, 0.003, '#d5b56a', 0, 0.0086, -0.012, { line: 0 }).box(0.044, 0.001, 0.006, '#d5b56a', 0, 0.0086, 0.026, { line: 0 }).box(0.03, 0.001, 0.004, '#d5b56a', 0, 0.0086, 0.04, { line: 0 });
+  K.add(new THREE.TorusGeometry(0.018, 0.0022, 5, 16), '#d5b56a', 0, 0.0086, -0.012, { rx: Math.PI / 2 }); { const oval_ = new THREE.TorusGeometry(0.018, 0.0018, 5, 16); oval_.scale(0.45, 1, 1); K.add(oval_, '#d5b56a', 0, 0.0086, -0.012, { rx: Math.PI / 2 }); } K.box(0.036, 0.001, 0.0022, '#d5b56a', 0, 0.0086, -0.012, { line: 0 }).box(0.044, 0.001, 0.006, '#d5b56a', 0, 0.0086, 0.026, { line: 0 }).box(0.03, 0.001, 0.004, '#d5b56a', 0, 0.0086, 0.04, { line: 0 });
   K.build(root); return { root, grip: [-w / 2 + 0.01, 0.004, l / 2 - 0.02] };
 }
 // ---- a small red metal aeroplane, its middle of weight at the origin, nose towards +z; {text} = letters along a wing
