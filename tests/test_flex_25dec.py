@@ -189,29 +189,4 @@ def test_non_look_calls_never_ask_flex(live, monkeypatch):
     assert all("serviceTier" not in c["json"] for c in seen)
 
 
-# ------------------------------------------------------------------ 8. parallel looks wait side by side
-def test_storyrun_judged_waits_for_independent_looks_side_by_side(monkeypatch):
-    from whatifs import contract as CON, storymarks as MK, storyview as VIEW, stranger as STRG
-    started = []; lock = threading.Lock(); barrier = threading.Barrier(3, timeout=1.0)
-    def slow(name, ret):
-        def fn(*a, **k):
-            with lock: started.append(name)
-            barrier.wait()
-            return ret
-        return fn
-    monkeypatch.setattr(RUN, "seen", lambda *a, **k: ("", "ok"))
-    monkeypatch.setattr(RUN, "heard", lambda *a, **k: ("", "ok"))
-    monkeypatch.setattr(RUN, "gate", lambda *a, **k: {"ok": True, "failed": [], "rows": []})
-    monkeypatch.setattr(STRG, "look", slow("look", {"status": "pass", "why": "", "line": "", "answer": None}))
-    monkeypatch.setattr(VIEW, "seen", lambda st, path, sg, ep, wd: sg)
-    monkeypatch.setattr(STRG, "frames", slow("frames", json.dumps({"frames": {"status": "pass", "why": "", "answer": {"about": "ok"}}})))
-    monkeypatch.setattr(MK, "film", slow("marks", json.dumps({"marks": {"status": "marked", "why": "", "answer": {"fit": 8.0}}})))
-    monkeypatch.setattr(CON, "run", lambda *a, **k: {"ok": True, "failed": [], "rows": []})
-    rec = {"script": "hi", "stranger": ""}
-    st = {"title": "T", "topic_words": ["t"]}
-    v = {"timeline": {"units": []}}
-    res = RUN.judged({"path": "f.mp4", "sound": {}}, st, v, {}, rec, "SHPAR1", ".")
-    assert res["ok"] is True
-    assert set(started) == {"look", "frames", "marks"}
-    got = json.loads(rec["stranger"])
-    assert got["eye"]["status"] == "pass" and got["frames"]["status"] == "pass" and got["marks"]["status"] == "marked"
+# 8. Job 68 part 5: the three looks of storyrun.judged run one after the other again, as on a5cc4b02 (side by side they lost the thread's task and last call): tests/test_job68_side.py
