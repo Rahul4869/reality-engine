@@ -6,7 +6,7 @@ from __future__ import annotations
 import datetime as dt, json, os, re, shutil, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
-from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, scrub, store
+from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, store
 from whatifs import cloud_stage as CD, comicstage as CG, setfilm as SF, setplan as SPL
 
 MACHINES = 4                    # stage.yml's machines
@@ -78,7 +78,7 @@ def _load(p, wd):
     for what, n in (("script", "script.json"), ("voice", "voice.json")):
         SF._back(p, wd, what)
         with open(os.path.join(wd, n), encoding="utf-8") as f: got.append(json.load(f))
-    return got[0]["rows"], got[1]["clock"]
+    quiet(got[0]); return got[0]["rows"], got[1]["clock"]      # the job's log is public and the film is not out
 
 def _shape(path):
     """(width, height, frames) of a film; zeros when it cannot be read."""

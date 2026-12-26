@@ -53,3 +53,15 @@ def test_words_changed_after_they_were_spoken_are_refused(desk):
 def test_what_a_lifted_line_says_is_not_printed():
     """THE PHOTO's voices (run of 26 Dec) left five scraps of its lines in a log that everybody can read."""
     src = open(SV.__file__, encoding="utf-8").read(); logs = [l for l in src.splitlines() if "log(f\"Short" in l]; assert logs and not [l for l in logs if ".text" in l]
+
+def test_the_hero_keeps_his_voice_when_the_paper_lists_another_person_first():
+    """V14's people were the driver and the clerk alone: the first of them was taken for the hero, who would have spoken with an old woman's voice."""
+    from whatifs import comicfilm as CF
+    q = CF.own_paper({"lines": [{"say": "one word", "who": w} for w in ("hero", "Nina", "driver", "clerk")], "people": [{"name": "driver", "voice": "Alicia"}, {"name": "clerk", "voice": "Florence"}]})
+    with CF._more_voices(): got = SV.voices(CF._story(q["lines"], q["paper"]["people"]))
+    assert {k: got[k] for k in ("hero", "Nina", "driver", "clerk")} == {"hero": "Lawrence", "Nina": "Elara", "driver": "Alicia", "clerk": "Florence"}
+    assert CF.cast_voices(["hero", "clerk"], [{"name": "clerk", "voice": "WOMAN"}]) == {"hero": "HE", "clerk": "WOMAN"} and CF.cast_voices(["hero"], [{"name": "Tom", "voice": "MAN"}]) == {"hero": "HE"}
+
+def test_a_voice_that_is_none_of_ours_is_refused():
+    from whatifs import comicfilm as CF
+    with pytest.raises(ValueError, match="voice"): CF.own_paper({"lines": [{"say": "one word", "who": "clerk"}], "people": [{"name": "clerk", "voice": "Gandalf"}]})

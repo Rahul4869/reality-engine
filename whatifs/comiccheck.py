@@ -7,7 +7,7 @@ import json, os, re, subprocess, tempfile
 import numpy as np
 
 from whatifs.comicfilm import SECONDS
-from whatifs.core import S, log, scrub, store
+from whatifs.core import S, log, quiet, scrub, store
 
 SAYS = "this check stops broken films, it says nothing about whether a film is good"
 LENGTH_S = (SECONDS[0] - 2.0, SECONDS[1] + 2.0)      # a comic film runs so many seconds: the maker's own bounds (comicfilm.SECONDS), and two seconds for the joins
@@ -558,7 +558,7 @@ def verdict(row, path=None, see=None, watch=None):
     Code first; the two looks only when it finds no fault (see, watch: the looks' callables, default the roads models.ask_vision and models.ask_video). Never raises."""
     from whatifs import release as REL
     fid = str((row or {}).get("id") or ""); nc = list(NOT_CHECKED)
-    def void(why, **ev): log(f"comic check: {fid} is not judged - {scrub(str(why))[:160]}", "WARN", fid); return "void", dict(ev, why=scrub(str(why))[:200], faults=[], mend=[], not_checked=nc)
+    def void(why, **ev): log(f"comic check: {fid} is not judged - {scrub(str(why))[:160]}", "WARN", fid, public=f"comic check: {fid} is not judged (the reason is in the run log)"); return "void", dict(ev, why=scrub(str(why))[:200], faults=[], mend=[], not_checked=nc)
     if given(row):      # the maker hands over the full record itself, with the film at hand, before any row of tab Specials is written (comicfilm, Job 74)
         rec = row
         if not (path and os.path.isfile(str(path))): return void("its film is not at hand")
@@ -569,6 +569,7 @@ def verdict(row, path=None, see=None, watch=None):
         with tempfile.TemporaryDirectory(prefix="comic_check_") as wd:
             try: rec = record(row, wd)
             except Exception as e: return void(f"its record could not be read: {type(e).__name__}: {e}", digest=digest)
+    quiet(rec.get("title"), rec.get("wish"), rec.get("lines"), rec.get("chapters"))      # the job's log is public and the film is not out
     try: found, m = code_faults(p, rec)
     except Exception as e: return void(f"the film could not be measured: {type(e).__name__}: {e}", digest=digest)
     nc = not_checked(rec); ev = {"digest": digest, "measures": m, "faults": [f for f, _m in found], "mend": _mends(found), "not_checked": nc}
@@ -576,12 +577,12 @@ def verdict(row, path=None, see=None, watch=None):
     def say(status, what):
         try: return _ruled(fid, row, status, dict(ev, why=what), found, nc)
         except Exception as e: return void(f"its row could not be written: {type(e).__name__}: {e}", digest=digest, measures=m)      # a round that is not on record would be asked again and again
-    if found: log(f"comic check: {fid} fails: {'; '.join(ev['faults'])[:300]}", "WARN", fid); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
+    if found: log(f"comic check: {fid} fails: {'; '.join(ev['faults'])[:300]}", "WARN", fid, public=f"comic check: {fid} fails: {len(ev['faults'])} fault(s) (named in the run log)"); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
     if not given(row) and rec.get("looked") == digest:      # the door (gap 70, 26 Dec 2026): its maker's two looks saw these very bytes; they are not paid again, a stranger's question is asked instead
         s = stranger(p, fid, m["seconds"], watch); nc = nc if s else nc + ["what a stranger says of it"]; ev.update(not_checked=nc, **({"stranger": s} if s else {})); return say("pass", f"code and its maker's two looks found no fault ({SAYS})")
     try: found = looks(p, rec, fid, m["seconds"], see, watch)
     except Void as e: return void(str(e), digest=digest, measures=m)
     except Exception as e: return void(f"the looks could not be made: {type(e).__name__}: {e}", digest=digest, measures=m)
     ev.update(faults=[f for f, _m in found], mend=_mends(found))
-    if found: log(f"comic check: {fid} fails its looks: {'; '.join(ev['faults'])[:300]}", "WARN", fid); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
+    if found: log(f"comic check: {fid} fails its looks: {'; '.join(ev['faults'])[:300]}", "WARN", fid, public=f"comic check: {fid} fails its looks: {len(ev['faults'])} fault(s) (named in the run log)"); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
     return say("pass", f"code and two looks found no fault ({SAYS})")
