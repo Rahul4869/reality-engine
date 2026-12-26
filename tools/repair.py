@@ -20,10 +20,10 @@ PROTECTED = ("whatifs/qc.py", "whatifs/storyclear.py", "whatifs/freepics.py", "w
              # desk I1 (22 Dec 2026): what judges, buys and publishes a Short today - the door to the public and its judges, the text and file gates, the sellers and samples, the counts, his money tap
              "whatifs/publicdoor.py", "whatifs/filmjudge.py", "whatifs/stillsproof.py", "whatifs/topicgate.py", "whatifs/stranger.py", "whatifs/shortab.py", "whatifs/shorthook.py", "whatifs/slop.py",
              "whatifs/similarity.py", "whatifs/launch.py", "whatifs/specials.py", "whatifs/spinoff.py", "whatifs/push.py", "whatifs/makeup.py", "whatifs/settle.py", "whatifs/allin.py", "whatifs/sellers.py",
-             "whatifs/samples.py", "whatifs/samplekinds.py", "whatifs/eleven.py", "whatifs/drift.py",
+             "whatifs/samples.py", "whatifs/samplekinds.py", "whatifs/eleven.py", "whatifs/drift.py", "whatifs/judgenext.py", "whatifs/filmmodels.py",
              # Job 63 (24 Dec 2026): what tests/test_job63_repairs.py COMPUTES from the source (PAYS below): every file in whatifs/ that buys, holds a price or a ceiling,
              # writes to the public, deletes, judges a film or reads a key
-             "whatifs/anim.py", "whatifs/badrule.py", "whatifs/bakeoff.py", "whatifs/beat.py", "whatifs/breakout.py", "whatifs/caretaker.py", "whatifs/carousel.py", "whatifs/cli.py", "whatifs/clipsound.py",
+             "whatifs/anim.py", "whatifs/badrule.py", "whatifs/bakeoff.py", "whatifs/beat.py", "whatifs/breakout.py", "whatifs/caretaker.py", "whatifs/carousel.py", "whatifs/cli.py", "whatifs/clickrules.py", "whatifs/clipsound.py",
              "whatifs/cloud_motion.py", "whatifs/cloud_pictures.py", "whatifs/cloud_stage.py",
              # the long film of the stage (26 Dec 2026): who writes, draws, checks and sends it; every file of the drawer (whatifs/stage/) is one of them too: guards() below
              "whatifs/comiccheck.py", "whatifs/comicfig.py", "whatifs/comicfilm.py", "whatifs/comicidea.py", "whatifs/comicshots.py", "whatifs/comicstage.py", "whatifs/comicwrite.py", "whatifs/storylife.py", "whatifs/stagejob.py", "whatifs/stagerows.py", "whatifs/stagewrite.py",
@@ -44,8 +44,9 @@ PROTECTED = ("whatifs/qc.py", "whatifs/storyclear.py", "whatifs/freepics.py", "w
              "whatifs/stage/mouth.js", "whatifs/stage/paper.js", "whatifs/stage/people.js", "whatifs/stage/place_airport.js", "whatifs/stage/place_bedroom.js", "whatifs/stage/place_bus.js", "whatifs/stage/place_canteen.js",
              "whatifs/stage/place_coffee.js", "whatifs/stage/place_field.js", "whatifs/stage/place_hall.js", "whatifs/stage/place_hill.js", "whatifs/stage/place_kitchen.js",
              "whatifs/stage/place_office.js", "whatifs/stage/place_park.js", "whatifs/stage/place_square.js", "whatifs/stage/place_street.js",
-             "whatifs/stage/shapes.js", "whatifs/stage/sheet.js", "whatifs/stage/shot.js", "whatifs/stage/split.js", "whatifs/stage/stock.js", "whatifs/stage/things.js",
-             "whatifs/stage/animals.js", "whatifs/stage/chroma.js", "whatifs/stage/duo.js", "whatifs/stage/law.js", "whatifs/stage/lawcheck.js", "whatifs/stage/people_crowd.js", "whatifs/stage/props.js", "whatifs/stage/things_look.js", "whatifs/stage/timing.js")
+             "whatifs/stage/shapes.js", "whatifs/stage/sheet.js", "whatifs/stage/shot.js", "whatifs/stage/split.js", "whatifs/stage/stock.js", "whatifs/stage/things.js", "whatifs/stage/things_big.js",
+             "whatifs/stage/animals.js", "whatifs/stage/chroma.js", "whatifs/stage/duo.js", "whatifs/stage/law.js", "whatifs/stage/lawcheck.js", "whatifs/stage/people_crowd.js", "whatifs/stage/props.js", "whatifs/stage/things_look.js", "whatifs/stage/timing.js",
+             "whatifs/stage/cover.js", "whatifs/stage/light.js", "whatifs/stage/lightcheck.js", "whatifs/stage/own.js", "whatifs/stage/own_example.js", "whatifs/stage/place_runway.js", "whatifs/stage/rope.js")
 RISKY = [r"\brequests\.", r"\burllib", r"\bsocket\b", r"\bhttp\.client", r"os\.environ", r"\benv\(", r"\bsubprocess\b", r"os\.system",
          r"\beval\(", r"\bexec\(", r"__import__", r"shutil\.rmtree", r"os\.remove", r"https?://", r"base64", r"pickle"]
 # Job 63 (24 Dec 2026): what makes a file one that never goes live by itself - the same signs on a whole file (the list above) and on a repair's added lines
