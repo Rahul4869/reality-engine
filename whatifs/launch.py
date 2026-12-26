@@ -60,7 +60,7 @@ def upload_check(force=False):
         ours = _ours(PUB)
         if ours is None: return _could_not("YouTube did not say which channel our key opens")
         if not force:
-            set_setting("UPLOAD_CHECK_AT", iso()); _open_uploads(); _status("upload_check", True, "our key opens a channel; no clip was sent (by hand: the workflow Upload check)"); log("upload check passed: UPLOAD_LOCK = off"); return "passed"
+            set_setting("UPLOAD_CHECK_AT", iso()); _open_uploads(); _status("upload_check", True, "passed: our key opens a channel; no clip was sent (by hand: the workflow Upload check)"); log("upload check passed: UPLOAD_LOCK = off"); return "passed"
         if ours: return "not sent: this key opens our own channel, and the dark clip never goes there"
         with tempfile.TemporaryDirectory() as td: vid = PUB.yt_upload(_test_clip(td), f"Upload check {iso()[:10]}", "A dark test clip of twenty seconds. It stays private.", ["test"], privacy="private", ai_label=True, verify=False, guard=False)
         end = time.time() + HD_WAIT_S; t0 = now_utc(); got = PUB.yt_read(vid)
