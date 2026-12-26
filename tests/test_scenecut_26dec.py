@@ -274,3 +274,16 @@ def test_the_sets_job_makes_the_scene_when_nothing_else_is_due(setting, monkeypa
 def test_the_drawing_has_its_machine_in_the_job_of_the_sets():
     with open(".github/workflows/special.yml", encoding="utf-8") as f: y = f.read()
     assert "mesa-vulkan-drivers" in y and "cd whatifs/stage && npm ci --ignore-scripts" in y
+
+
+def test_a_film_that_waits_for_its_hour_does_not_keep_the_public_ones_from_their_short(setting):
+    """Practice days of 27 Dec 2026: the newest film was up and private until its hour; four public ones stood ready for four days and no Short was cut."""
+    setting("SCENE_ON", "TRUE"); _long("SC20261220000001", NOW - dt.timedelta(days=3)); _long("SC20261222000002", NOW - dt.timedelta(hours=5))
+    core.store().append("Stories", [{"ts": core.iso(NOW), "kind": "comicsend", "id": "SC20261222000002|send", "json": json.dumps({"n": 0, "at": core.iso(NOW + dt.timedelta(days=2))})}])
+    assert SC.due(NOW) == "SC20261220000001" and SC.due(NOW + dt.timedelta(days=2, minutes=1)) == "SC20261222000002"
+
+def test_a_film_that_is_not_public_for_another_reason_is_passed_over_too(setting, monkeypatch):
+    setting("SCENE_ON", "TRUE"); _long("SC20261220000001", NOW - dt.timedelta(days=3)); _long("SC20261222000002", NOW - dt.timedelta(hours=5)); asked = []
+    monkeypatch.setattr(PUB, "yt_status", lambda v: asked.append(v) or ("private" if v == "vid22000002" else "public")); monkeypatch.setattr(SC.SF, "_back", lambda film, *a, **k: {})
+    assert SC.run(SC.due(NOW), NOW)["id"] == "SC20261220000001" and asked == ["vid22000002", "vid20000001"]
+    monkeypatch.setattr(PUB, "yt_status", lambda v: "private"); assert SC.run("SC20261222000002", NOW) == {"ok": False, "skipped": "its film is not public yet", "id": "SC20261222000002"}

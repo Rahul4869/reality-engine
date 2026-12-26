@@ -9,6 +9,7 @@ import subprocess
 
 
 _PLACES = ("kitchen", "street", "office")
+ASKS = 61      # the last line but one of its room (lines 56 to 62)
 _CHAPTERS = ("morning light", "open door", "long table", "quiet corner", "busy room", "late hour",
              "old stair", "small chair", "cold street", "warm hand", "plain wall", "last look")
 
@@ -25,6 +26,7 @@ def _lines(idea):
     from tests import test_comicwrite as T
     out = json.loads(json.dumps(T.good()).replace("kettle", _tag((idea or {}).get("title"))).replace("Tom", "Nina"))
     for i, l in enumerate(out): l["place"] = _PLACES[(i // 7) % len(_PLACES)]
+    out[ASKS]["say"] = " ".join(out[ASKS]["say"].split()) + "?"      # one room ends on a question and its answer, as every story of ours has: the Short is cut there (scenecut)
     return out
 
 
