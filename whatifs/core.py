@@ -250,6 +250,8 @@ TABS = {
  "Replays":         ["ts", "card", "case", "a", "b", "a_value", "b_value", "pick", "agree"],
  # tools PART V3 (whatifs/eleven.py): a Short's music beds and moment sounds bought from ElevenLabs on fal, kept on Drive and re-used (kind music / rise / hit, mood = the Short format, bucket = the length bought)
  "Sound_Library":   ["ts", "kind", "mood", "bucket", "file", "seconds", "usd", "model", "prompt"],
+ # 26 Dec 2026 (whatifs/facts.py): one row a day a pair - the plan, the fact, what was done
+ "Plan_Facts":      ["day", "pair", "plan", "fact", "done"],
 }
 
 class LocalStore:
@@ -1704,6 +1706,10 @@ DEFAULTS = {
  "SHORT_KEEP_INR": ("60", "auto - 26 Dec 2026 (governor.keeps_write): what the month's plan counts for a Short that is a long film's scene drawn again - the dearest of the last five and a tenth on top, never above STORY_FILM_MAX_INR; it counts once such a Short exists"),
  "COMIC_FILMS_MONTH": ("20", "The long story films: at most so many are begun in one calendar month (UTC), a top and no promise (the desk's figure); the month's own doors are asked as well"),
  "SHORTS_BESIDE_LONG": ("20", "Long films first: the most Shorts of a month while long films are made; 0 = none. A follow-up of a hit stays outside this count; a lower entry of the month in PUSH_MONTH_SHORTS wins while the push runs (the desk's figure)"),
+"FACTS_OVER": ("", "auto - 26 Dec 2026 (whatifs/facts.py): the month (YYYY-MM) in which the money used went ahead of the days, so that no new long film is begun until the line is met; empty otherwise"),
+"FACTS_STATE": ("", "auto - 26 Dec 2026 (whatifs/facts.py): what the daily check of plan and facts wrote last, so that a value you typed yourself is never touched"),
+"MIX_LONG": ("", "auto - 26 Dec 2026 (whatifs/facts.py): at most so many long films a month while the minutes watched for a rupee speak for the Shorts, never above COMIC_FILMS_MONTH; empty = that top"),
+"MIX_SHORT": ("", "auto - 26 Dec 2026 (whatifs/facts.py): at most so many Shorts a month while the minutes watched for a rupee speak for the long films, never above SHORTS_BESIDE_LONG; empty = that top"),
  "LONG_SHORT_GAP_H": ("6", "How many hours lie between a long film and a Short going public; two Shorts keep PUBLIC_GAP_H between them (the desk's figure)"),
  "SET_LAST_DISPATCH": ("", "Old road, retired 26 December 2026: The sets: when the tick last started a job for them (written by the code)"),
   "CLICK_RULES_ON": ("TRUE", "A long film's click and first seconds by rule (whatifs/clickrules.py): its title, its two covers drawn by the stage and measured, its opening, and the second cover put on by itself when the first is not clicked; FALSE = as before"),
@@ -2225,10 +2231,16 @@ DEFAULTS = {
  "SILENCE_STOP": ("", "auto - FOREVER 1: time|code|why - what last stopped the job that makes the Shorts before it began; empty after a Short was made"),
  "MAIL_KEY_KEPT": ("", "auto - JOB 77 part 2: <ok|refused|failed> <day> - the last weekly refresh of the mail-only key G_REFRESH_MAIL (caretaker.mail_key_alive); the day only, never the key"),
  "EFFORT_CUT": ("", "auto - 26 Dec 2026: per room role, at which effort its answers were cut at their limit, and how often in a row: twice = it starts one effort lower from then on (models._cut). Empty it to try the old effort again"),
+ "LEVEL_EXAM_ON": ("TRUE", "27 Dec 2026: TRUE = new models, vendor fallbacks and effort drops are gated by the level exam (whatifs/levelexam.py); FALSE = off"),
+ "LEVEL_EXAM_INR": ("40", "27 Dec 2026: upper stop in rupees for one level exam run (whatifs/levelexam.py); never takes money a begun film needs"),
+ "LEVEL_EXAM_STATE": ("", "auto - 27 Dec 2026: examined candidates, scores, live replacements and notices sent (whatifs/levelexam.py)"),
 "COMIC_DRAWER": ("stage", "JOB 84: who draws a long film: \"cutout\" (the library of flat drawings) or \"stage\" (our own stage, jointed figures in real rooms); a film is written for the drawer it will have and keeps it"),
  "STAGE_ROAD": ("auto", "Where the scenes of a film of the stage are drawn: auto = GitHub's machines while the code is public, Modal's ordinary processors (inside FREE_MOTION_USD_MONTH) once it is private; machines or modal = always there. What Modal does not bring home GitHub draws"),
  "COMIC_WEEK_FIRST": ("3", "The comic films: at most so many films are begun in 7 days (a film given up does not count)"),
  "COMIC_WEEK_THEN": ("5", "The comic films: so many in 7 days instead, while the last three finished films passed every look at once; one that did not holds the first number for a week"),
+ "STORY_HALF_PRICE_ON": ("TRUE", "The long films' writer at half price (26 Dec 2026): TRUE = a paper written ahead on your money orders Claude's steps through Message Batches and reads them at a later visit; a film that is due, and the free credit, are asked directly. FALSE = every call direct, at full price"),
+ "BATCH_VISIT_WAIT_MIN": ("20", "Half-price orders of the long films' writer: the minutes one visit waits for their answers before it leaves them to the next visit; at most 5 once the code is private (REPO_PRIVATE_FROM), because waiting costs GitHub minutes then"),
+ "BATCH_LATER_MOST_H": ("20", "Half-price orders of the long films' writer: one that is older than so many hours is cancelled, read, and only if it gave no answer asked at full price (the seller lets an order lapse after 24 hours)"),
  "COMIC_PAPERS_ON": ("TRUE", "The comic films: TRUE = papers (scripts) are written ahead on the free Claude credit, also while COMIC_ON is FALSE; no picture, voice or upload comes of it"),
  "COMIC_STOCK": ("6", "The comic films: so many finished papers wait ahead at most"),
  "COMIC_STOCK_CREDIT": ("24", "The comic films: so many instead while a free Claude credit is open: it lapses on its last day, and a paper written on it costs nothing"),

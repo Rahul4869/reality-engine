@@ -427,12 +427,13 @@ def _part_reader(lines, ids):
 
 def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
     """The rows in comicwrite.PARTS parts, the refused ones asked once more, a row still refused stood in for by code."""
-    people = CW.cast(lines, spine) - {"dog"}; n = len(lines); big = {m["line"]: {k: m[k] for k in ("word", "face_from", "face_to")} for m in (spine or {}).get("moments") or []}; hid = (spine or {}).get("find") or {}; cut = [round(k * n / CW.PARTS) for k in range(CW.PARTS + 1)]; rows = []; system = shots_system(set(names(lines, people).values()))
-    for p in range(CW.PARTS):
+    people = CW.cast(lines, spine) - {"dog"}; n = len(lines); big = {m["line"]: {k: m[k] for k in ("word", "face_from", "face_to")} for m in (spine or {}).get("moments") or []}; hid = (spine or {}).get("find") or {}; cut = [round(k * n / CW.PARTS) for k in range(CW.PARTS + 1)]; system = shots_system(set(names(lines, people).values()))
+    def part(p):
         ids = range(cut[p], cut[p + 1]); seen = rooms_shown(rooms, dict.fromkeys(lines[i]["place"] for i in ids))
         shown = json.dumps([{"i": i, "say": lines[i]["say"], "who": lines[i]["who"], "place": lines[i]["place"], "words": len(lines[i]["say"].split()),
                              **{k: lines[i][k] for k in ("seen", "shown", "power") if lines[i].get(k)}, **({"moment": big[i]} if i in big else {}), **({"find": hid["what"]} if hid.get("where_line") == i else {})} for i in ids])
-        rows += book.get(f"stage{p + 1}", purse, lambda: CW.ask_read(purse, ask, "shots", system, CW._prompt(seen, "THE LINES\n" + shown), _part_reader(lines, ids)))
+        return book.get(f"stage{p + 1}", purse, lambda: CW.ask_read(purse, ask, "shots", system, CW._prompt(seen, "THE LINES\n" + shown), _part_reader(lines, ids)))
+    rows = [r for got in CW.in_one_order(CW.PARTS, part) for r in got]
     rows = [norm(r, lines, rooms, people) for r in rows]
     ours = set(SND.placed()); strange = lambda r: isinstance(r, dict) and bool(r.get("sound")) and r["sound"] not in ours
     odd = lambda r: [f"sound '{r['sound']}' is not one of SOUND NAMES"] if strange(r) else []

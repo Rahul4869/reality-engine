@@ -448,6 +448,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Cards | 11 | card, version, ts, by, expert_move, raw_material ... |  |
 | Replays | 9 | ts, card, case, a, b, a_value ... |  |
 | Sound_Library | 9 | ts, kind, mood, bucket, file, seconds ... |  |
+| Plan_Facts | 5 | day, pair, plan, fact, done |  |
 
 ## 9. Modules
 | module | purpose |
@@ -508,6 +509,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/engage.py | Engagement engine and emotion beats: typed, in-character audience prompts and one earned emotion beat in the writer brief. |
 | whatifs/episode.py | One full episode in resumable stages: plan (writing, voice, shots), assets (paid pictures and clips) and the final render with its checks and packaging. |
 | whatifs/factafter.py | A fact found wrong after publishing: a claim the fact check of a later film finds false, met in a public film of ours, is one card for him. |
+| whatifs/facts.py | The pipeline compares its plan with the facts once a day, one row a pair on tab Plan_Facts, and on the 1st the mix of long films and Shorts by the minutes watched for a rupee. |
 | whatifs/facts_watch.py | Platform Facts watcher: weekly fingerprint of the official change-log pages; a changed page is classified by the organisation (one call a week, never handed to the owner), and switched off it sends the owner one message. |
 | whatifs/fakes.py | Offline stand-ins for every model call (rehearsal mode WI_FAKE=1), including a fake prompt-cache server; zero cost. |
 | whatifs/feeling.py | The dead-film floor: does a stranger, sound off, see something done to a body that grows worse; its bars, its set and its exam, not run. |
@@ -538,6 +540,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/ladder.py | The ladder (Growth and Learning, D10): every topic starts as a Short - each Short's real numbers are written onto one record, the promote rule picks the long video's topic by code, a long video without a promoted Short is refused unless the owner's override is recorded, and a winner's follow-up Short is ordered with a clock. |
 | whatifs/launch.py | Launch checks: the zero-cost upload check, the private-lock detector and the uploads-open rule. |
 | whatifs/leavelook.py | Where would you leave: one look at a finished story film after the judge's pass - the second a bored stranger swipes away, and why; a note, never a hold. |
+| whatifs/levelexam.py | THE LEVEL EXAM (27 Dec 2026): gates new models, effort drops and vendor fallbacks for the long-film writer, cold reader and finished-film judge. Plain ASCII, no external files. |
 | whatifs/lifetime.py | Every public video measured for its whole life: its public views at widening ages to day 90, its numbers and its traffic sources day by day, and one plain verdict - reading only, so it runs while the pipeline is paused too. |
 | whatifs/living.py | Living characters: locked expression art in every reaction cutaway, with blink, breathing and mouth movement. |
 | whatifs/longlearn.py | What our long story films teach: a hit's next idea, and the plain lines the writer of the long films reads. |

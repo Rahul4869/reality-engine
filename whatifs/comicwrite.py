@@ -1,4 +1,5 @@
 """The comic film's writer (JOB 71): the spine, the strangers, the words, the readers and the shot table, each step counted and paid for under one money stop. See docs/CURRENT/SYSTEM.md."""
+import contextlib
 import re
 
 # ------------------------------------------------------------------ part 1: the counts (Rs 0, before any picture)
@@ -209,6 +210,10 @@ class Away(RuntimeError):
     """An outside writing service did not answer (5xx, 401, 404, quota/credit closed): the film waits and keeps what it wrote so far."""
 
 
+class _NoRoom(Held):
+    """The money stop of an order or of its way back."""
+
+
 class NotReady(Held):
     """A paper still faulty after its repairs: it goes back to the shelf as not ready, its faults written, and the next idea is taken."""
     def __init__(self, faults, paper, lines):
@@ -305,13 +310,66 @@ def _spent(ep):
     flush_costs(); return SF._spent(ep)
 
 
+# ------------------------------------------------------------------ half price when nobody waits (cell STORY_HALF_PRICE_ON): Claude's steps go through models.ask_batch(later=True)
+LATER = None      # set only inside half_price(): the paper being written and how it may be asked
+
+
+@contextlib.contextmanager
+def half_price(paper, urgent=False, may_spend=True, wait_min=None):
+    """The writer's Claude calls made inside may be ordered at half price. paper = the paper's own id (the orders are found again by it); urgent = somebody waits: nothing is ordered, an order that
+    is out is read, or cancelled and read before the full price is paid; may_spend FALSE = nothing is bought or cancelled, what is answered is read; wait_min = the wait of one order (None = a visit's)."""
+    global LATER
+    was = LATER; LATER = {"paper": str(paper), "urgent": bool(urgent), "may": bool(may_spend), "wait": wait_min, "group": None, "held": 0.0, "files": []}
+    try: yield
+    finally: LATER = was
+
+
+def half_on():
+    from whatifs.core import S
+    return S("STORY_HALF_PRICE_ON", bool) and S("BATCH_ON", bool)
+
+
+def _load(f):
+    with open(f, encoding="utf-8") as h: return json.load(h)
+
+
+def _dump(f, v):
+    with open(f + ".part", "w", encoding="utf-8") as h: json.dump(v, h)
+    os.replace(f + ".part", f)
+
+
+def in_one_order(n, one):
+    """The parts of a step that do not need each other (the shot parts): [one(p) for p in range(n)], all asked in one visit and their orders sent to the seller as ONE."""
+    from whatifs import models as M
+    L = LATER
+    if L is None: return [one(p) for p in range(n)]
+    out, waits, group, files = [], None, [], []
+    L.update(group=group, held=0.0, files=files)
+    try:
+        for p in range(n):
+            try: out.append(one(p))
+            except M.BatchLater as x: waits = x
+    finally: L.update(group=None, held=0.0, files=[])
+    if group:
+        bid = M.later_send(group)
+        for f in files: _dump(f, dict(_load(f), batch_id=bid))
+    if waits: raise waits
+    return out
+
+
 class Purse:
     """The money stop of one film's writing: before each call, what the film has cost + the most this call can cost + keep must stay at most stop.
-    No room: step 8 ("bored") is left out (None); any other step raises Held and the ask is not called."""
+    No room: step 8 ("bored") is left out (None); any other step raises Held and the ask is not called. Inside half_price() a Claude call of a step the Book keeps may be ordered (_later):
+    the stop still reckons with the full price of it, and reading an order that is out asks for no room."""
     def __init__(self, ep, spent=None, keep=KEEP_INR, stop=STOP_INR):
         self.ep, self.spent, self.keep, self.stop = ep, spent or _spent, float(keep), float(stop); self.usual = self.top = 0.0; self.left = []
+        self.at, self.n, self.direct = None, 0, False      # at = (the Book, the step's key) while a step is made; n = the try; direct = this step went back to the full price
 
     def call(self, ask, step, system, prompt, role=None):
+        if LATER is not None and self.at and answers(role or ROLE[step][0])[0] == "c":      # Gemini's calls stay direct
+            role = role or ROLE[step][0]; book, key = self.at; f = book.file(key, f".{role}.{self.n}.order.json"); kept = _load(f) if os.path.exists(f) else None
+            from whatifs import models as M
+            if kept or (half_on() and not LATER["urgent"] and not self.direct and not self._credit()) or M.later_known(self._slot(role)): return self._later(ask, step, system, prompt, role, f, kept)      # an order that is out is always read first
         role = role or ROLE[step][0]; mt = sized(role, repair_inr() if step == "laws" else {**STEP_INR, **MORE_INR}[step] / CALLS.get(step, 1), system, prompt); need = most(role, system, prompt, mt); had = float(self.spent(self.ep) or 0)
         if had + need + self.keep > self.stop:
             why = f"Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {self.keep:.0f} kept is over Rs {self.stop:.0f}"
@@ -320,9 +378,56 @@ class Purse:
         self.usual += price(role, (_in(system, prompt), mt)); self.top += need
         return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
 
+    def _credit(self):
+        """Does the free credit pay? Then nothing new is ordered."""
+        from whatifs.org import finance as FIN
+        return str(self.ep).startswith(FIN.WIDE_PREFIX)
+
+    def _slot(self, role):
+        """The name an order of this call is found again by: the paper, the step, the reader and the try."""
+        book, key = self.at; return f"{LATER['paper']}|{book.tag}{key}|{role}|{self.n}"
+
+    def _later(self, ask, step, system, prompt, role, f, kept):
+        """One Claude call through models.ask_batch(later=True). f = its order's file beside the step: the words are kept there BEFORE the order leaves, and an order that is out is read by them,
+        never by a new prompt; the way back at full price sends them too. BatchLater passes up: the step is made at a later visit."""
+        from whatifs import models as M
+        L = LATER; book, key = self.at
+        if kept: system, prompt, mt = kept["system"], kept["prompt"], kept["max_tokens"]
+        else: mt = sized(role, repair_inr() if step == "laws" else {**STEP_INR, **MORE_INR}[step] / CALLS.get(step, 1), system, prompt)
+        need, usual, paid = most(role, system, prompt, mt), price(role, (_in(system, prompt), mt)), []
+        together = len(L["group"] or ())
+
+        def room():
+            had = float(self.spent(self.ep) or 0) + L["held"]
+            if had + need + self.keep > self.stop: raise _NoRoom(f"money: Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {self.keep:.0f} kept is over Rs {self.stop:.0f}")
+
+        def gate():      # before a new order: room for its FULL price, so the way back is always paid for
+            room(); _dump(f, {"batch_id": "", "role": role, "system": system, "prompt": prompt, "max_tokens": mt, "usual": round(usual, 4), "most": round(need, 4)})
+            self.spent(self.ep)      # ... and the words are kept before the order leaves
+
+        def full():
+            room(); self.usual += usual; self.top += need; self.direct = True; paid.append(1)
+            return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
+
+        try:
+            out = M.ask_batch(role, system, prompt, want_json=True, max_tokens=mt, episode=L["paper"] if self._credit() else self.ep, temperature=1.0 if role == "story_writer" else 0.2, later=True, may_order=not self._credit(),      # an order is the month's, also when the credit reads it
+                              slot=self._slot(role), bid=(kept or {}).get("batch_id", ""), gate=gate, full=full, urgent=L["urgent"] or not half_on(),
+                              max_wait_min=L["wait"], group=L["group"], may_cancel=L["may"])
+        except M.BatchLater as x:
+            if x.gone: raise Held(f"{step}: its order's answer is not kept by the seller any more; it is not bought again") from None
+            if len(L["group"] or ()) > together: L["held"] += need; L["files"].append(f)      # not sent yet: its room is held for it
+            elif x.batch_id and os.path.exists(f): _dump(f, dict(_load(f), batch_id=x.batch_id))
+            raise
+        except _NoRoom as x:
+            if step in LEFT_OUT: self.left.append(f"{step} left out: {x}"); return None
+            raise
+        if not paid: self.usual += usual; self.top += need      # an order that was read
+        return out
+
 
 # ------------------------------------------------------------------ part 3: the writing steps 2 to 8
 import json, os
+import glob
 
 LAW = "LONG_LAW.md"             # the long films' law (whatifs/data/story): every writer's prompt reads it whole
 DOOR = {"gem_pro": "board_gemini"}      # models.ask knows no chain "gem_pro": its call goes by the Board's own Google chain, whose only model is Gemini Pro (the same model price() reads)
@@ -396,14 +501,27 @@ class Book:
 
     def has(self, key): return os.path.exists(os.path.join(self.dir, f"{self.tag}{key}.json"))
 
+    def file(self, key, end): return os.path.join(self.dir, f"{self.tag}{key}{end}")
+
+    def pinned(self, name, value):
+        """What a step's words or its reading hang on and another day may change: kept beside the paper at its first ordering visit, and the kept one stands."""
+        f = self.file(name, ".pin.json")
+        if os.path.exists(f): return _load(f)
+        if LATER is not None and half_on(): _dump(f, value)
+        return value
+
     def get(self, key, purse, make):
         p = os.path.join(self.dir, f"{self.tag}{key}.json")
         if os.path.exists(p):
             with open(p, encoding="utf-8") as f: d = json.load(f)
         else:
-            u, t = purse.usual, purse.top; v = make(); d = {"result": v, "usual": round(purse.usual - u, 2), "most": round(purse.top - t, 2)}
+            u, t = purse.usual, purse.top; purse.at = (self, key)
+            try: v = make()
+            finally: purse.at = None
+            d = {"result": v, "usual": round(purse.usual - u, 2), "most": round(purse.top - t, 2)}
             with open(p + ".part", "w", encoding="utf-8") as f: json.dump(d, f)
             os.replace(p + ".part", p)
+            for f in glob.glob(glob.escape(self.file(key, ".")) + "*.order.json"): os.remove(f)      # the result is kept: its orders' files go
             if Book._on_save: Book._on_save()
         self.usual += d["usual"]; self.top += d["most"]; return d["result"]
 
@@ -423,16 +541,27 @@ def ask_read(purse, ask, step, system, prompt, read, role=None):
             if "reply was cut" in str(e).lower(): raise Held(f"{step}: the reply was cut off at the token limit ({str(e)[:160]})") from e
             if DR.away(e) or isinstance(e, M.LaneClosed) or re.search(r"\b404\b|not[_ ]found|monthly budget cap|no opus today", str(e), re.I): raise Away(str(e)) from e
             raise _Failed(str(e)) from e
-    why = ""
+    why = ""; at = getattr(purse, "at", None); said = None
+    if at and len(ROLE.get(step, ())) > 1:      # two readers: what one said is kept while the other's order is out, so it is paid once
+        said = at[0].file(at[1], f".{role or ROLE[step][0]}.reply.json")
+        if os.path.exists(said):
+            d = _load(said)
+            if "held" in d: raise Held(d["held"])
+            return d["result"]
+    keep = lambda d: said and LATER is not None and half_on() and _dump(said, d)
+    if at: purse.direct = False
     for n in range(2):
         try:
+            if at: purse.n = n
             r = purse.call(guarded, step, system, prompt + (AGAIN.format(why=why) if n else ""), role)
             if r is None and step in LEFT_OUT: return None
             if r is None: raise ValueError("no answer")
-            return read(_json(r))
+            out = read(_json(r)); keep({"result": out})
+            return out
         except (_Failed, ValueError, KeyError, TypeError, AttributeError, IndexError) as e: why = str(e)[:200] or type(e).__name__
     from whatifs.core import log
     log(f"comic writing: {step} held after one more try: {why[:160]}", "WARN", purse.ep if hasattr(purse, "ep") else purse.p.ep)
+    keep({"held": f"{step}: the reply could not be read twice ({why})"})
     raise Held(f"{step}: the reply could not be read twice ({why})")
 
 
@@ -809,12 +938,13 @@ def best(what, n, make, show, purse, ask, book, faults=lambda v: 0):
     if n == 1: return made[1]
     def choose():
         order = sorted(made); random.Random(f"{purse.ep}|{what}").shuffle(order); reads = []
-        for r, seen in zip(ROLE["choose"], (order, order[::-1])) if len(made) > 1 else ():
+        order = [k for k in book.pinned(key, order) if k in made]; voted = {k: made[k] for k in order}      # a later visit shows the readers the same letters
+        for r, seen in zip(ROLE["choose"], (order, order[::-1])) if len(voted) > 1 else ():
             names = dict(zip("ABCDEFGH", seen))
             try: reads.append(dict(ask_read(purse, ask, "choose", CHOOSE, "\n\n".join(f"VERSION {a}\n{show(made[k])}" for a, k in names.items()), read_choice(names), role=r), shown=seen))
             except Held as x: log(f"comic writing: a reader did not choose between the versions of the {what}: {str(x)[:120]}", "WARN", purse.ep)
-        won = min(made, key=lambda k: (sum(x["order"].index(k) for x in reads), faults(made[k]), k))
-        log(f"comic writing: of {len(made)} versions of the {what} number {won} goes on ({len(reads)} readers)", "INFO", purse.ep)
+        won = min(voted, key=lambda k: (sum(x["order"].index(k) for x in reads), faults(made[k]), k))
+        log(f"comic writing: of {len(voted)} versions of the {what} number {won} goes on ({len(reads)} readers)", "INFO", purse.ep)
         return {"won": won, "reads": reads}
     return made[book.get(key, purse, choose)["won"]]
 
@@ -1011,7 +1141,7 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
     ask = ask or _door; purse = Purse(ep, spent, keep, stop); book = Book(ep, work)
     end_law = book.get("end_law", purse, lambda: not book.has("act3"))      # point 33: a Book that already held its last act was written before it and is not judged by it
     judged = lambda ls: dict(FL.named(ls), old_end=not end_law)
-    lost = last_losses(); spine = best("spine", tries[0], lambda k, made: spine_step(idea, purse, ask, book, lost, k, made), tell, purse, ask, book); two = strangers_step(spine, purse, ask, book, "strangers")
+    lost = book.pinned("lost", last_losses()); spine = best("spine", tries[0], lambda k, made: spine_step(idea, purse, ask, book, lost, k, made), tell, purse, ask, book); two = strangers_step(spine, purse, ask, book, "strangers")
     notes = named(spine, two)
     if notes:
         spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0]); two = strangers_step(spine, purse, ask, book, "strangers2"); still = agree(spine, two)
@@ -1235,11 +1365,12 @@ def _read_rows(d):
 
 def shots_step(lines, spine, purse, ask, book):
     """Steps 9 and 10: the rows in PARTS parts, the refused rows mended once, a row still refused stood in for by code; then the table is filled so that no shot is too long."""
-    people = cast(lines, spine); n = len(lines); cut = [round(k * n / PARTS) for k in range(PARTS + 1)]; rows = []
-    for p in range(PARTS):
+    people = cast(lines, spine); n = len(lines); cut = [round(k * n / PARTS) for k in range(PARTS + 1)]
+    def part(p):
         shown = json.dumps([{"i": i, "say": lines[i]["say"], "who": lines[i]["who"], "place": lines[i]["place"], "words": len(lines[i]["say"].split()),
                              **{k: lines[i][k] for k in ("seen", "shown") if lines[i].get(k)}} for i in range(cut[p], cut[p + 1])])
-        rows += book.get(f"shots{p + 1}", purse, lambda: ask_read(purse, ask, "shots", _shots_system(people), _prompt(SEEN_NOTE, "THE LINES\n" + shown), _read_rows))
+        return book.get(f"shots{p + 1}", purse, lambda: ask_read(purse, ask, "shots", _shots_system(people), _prompt(SEEN_NOTE, "THE LINES\n" + shown), _read_rows))
+    rows = [r for got in in_one_order(PARTS, part) for r in got]
     bad = {i: _row_faults(r, lines, people) for i, r in enumerate(rows)}; bad = {i: f for i, f in bad.items() if f}
     if bad:
         shown = json.dumps([{"i": i, "row": rows[i], "faults": f} for i, f in bad.items()])

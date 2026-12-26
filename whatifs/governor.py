@@ -242,11 +242,19 @@ def shorts_plan(now=None):
     from whatifs import storyshort as STY
     if not STY.on(): return max(0, S("SHORTS_PER_MONTH", int))
     from whatifs import push as PU
-    most = max(0, S("SHORTS_BESIDE_LONG", int)); said = PU.month_shorts().get((now or now_utc()).strftime("%Y-%m")) if PU.on(now) else None      # ruling 7 (26 Dec): an entry counts only while the push runs
+    most = max(0, S("SHORTS_BESIDE_LONG", int)); most = _mix("MIX_SHORT", most) if long_first() else most; said = PU.month_shorts().get((now or now_utc()).strftime("%Y-%m")) if PU.on(now) else None      # ruling 7 (26 Dec): an entry counts only while the push runs
     return most if said is None else min(most, said)
 
+def _mix(cell, top):
+    """A month's count as the mix moved it (cell MIX_LONG / MIX_SHORT, whatifs/facts.py): never above its top, which stands where the cell holds no number."""
+    v = str(S(cell) or "").strip(); return min(top, int(v)) if v.isdigit() else top
+
+def comic_month():
+    """So many long story films may be begun this month."""
+    return _mix("MIX_LONG", max(0, S("COMIC_FILMS_MONTH", int)))
+
 def max_long_videos():
-    if long_first(): return max(0, S("COMIC_FILMS_MONTH", int))
+    if long_first(): return comic_month()
     return {"runway": S("RUNWAY_MAX_LONG_PER_MONTH", int), "growth": S("GROWTH_MAX_LONG_PER_MONTH", int)}.get(budget_mode(), S("STANDARD_MAX_LONG_PER_MONTH", int))
 
 def long_videos_this_month(now=None):
