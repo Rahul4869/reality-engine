@@ -131,10 +131,21 @@ def names(lines, people):
 def _line_ok(r, lines): return isinstance(r.get("line"), int) and not isinstance(r.get("line"), bool) and 0 <= r["line"] < len(lines)
 
 
+def _plain(d):
+    """A row as the writer sent it, with a list or a table that stands where one word belongs turned into text, so that it is refused and nothing breaks."""
+    one = lambda v: v if v is None or isinstance(v, (str, int, float)) else str(v)
+    each = lambda v, keys: {k: (x if k in keys else one(x)) for k, x in v.items()} if isinstance(v, dict) else v
+    out = each(d, ("camera", "who", "things", "insert", "beats"))
+    out["camera"], out["insert"] = each(out.get("camera"), ()), each(out.get("insert"), ())
+    for k in ("who", "things", "beats"):
+        v = out.get(k); out[k] = [each(x, ()) for x in v] if isinstance(v, list) else each(v, ()) if isinstance(v, dict) else None
+    return out
+
+
 def norm(row, lines, rooms, people):
     """The writer's row in the stage's full form: what was left out is filled, the place is the room of its line, a wrong word stays to be refused."""
     if not isinstance(row, dict): return row
-    N = names(lines, people); name = lambda v: N.get(str(v).strip().lower(), v) if v else None
+    row = _plain(row); N = names(lines, people); name = lambda v: N.get(str(v).strip().lower(), v) if v else None
     r = {k: row.get(k) for k in SR.KEYS}; l = lines[r["line"]] if _line_ok(r, lines) else {}
     r.update(word=r["word"] or 0, kind=r["kind"] or ("insert" if r["insert"] else "scene"), light=r["light"] or "day", wants=r["wants"] or "", sound=r["sound"] or "",
              insert=r["insert"] or None, place=room_of(rooms, l["place"]) if l else r["place"])

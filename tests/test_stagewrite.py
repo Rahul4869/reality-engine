@@ -340,3 +340,13 @@ def test_f_a_film_of_600_s_stays_under_the_stop_and_its_shots_cost_at_most_15_pe
     assert sum(u for _s, u in table) + CW.KEEP_INR <= CW.STOP_INR
     row = len(json.dumps(dict(a_row(120, 3), place="place11", light="day", things=[{"what": "spoon", "at": "front"}]))) / 3.5      # a full row, tokens of JSON counted high
     assert min(mt for s, _u, _m, mt in new if s == "shots") >= row * 600 / CW.MEAN_S / CW.PARTS, "a part's rows fit its answer"
+
+
+def test_e_a_list_or_a_table_where_a_word_belongs_is_refused_not_a_crash(tmp_path):
+    def odd(prompt):
+        rows = Planted().shots(prompt)["rows"]
+        rows[0]["who"][0].update(person=["hero", "Nina"]); rows[1]["who"][0].update(spot=["left"]); rows[2]["who"][0].update(target={"a": 1}); rows[3]["camera"].update(on=["hero"])
+        rows[4].update(things=[{"what": ["spoon"], "at": {"x": 1}}]); rows[5]["beats"] = [{"at": "soon", "who": "one", "faces": ["x"]}]; rows[6]["who"][0].update(holds=["note"]); rows[7].update(place=["moon"], line="7")
+        return {"rows": rows}
+    got = run(tmp_path, Planted(shots=[odd, None, None]))
+    assert hard(got) == []
