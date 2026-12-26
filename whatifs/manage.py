@@ -79,7 +79,7 @@ def _learn_hour(now=None):
             log(f"publish hour learned: {cur}:00 -> {new}:00 US Eastern (the channel's own first-24-hour counts)"); return new
     return cur
 
-def next_slots(n=3, after=None):
+def next_slots(n=3, after=None, days=None):
     after = after or now_utc()
     try: hh, mm = [int(x) for x in (S("PUBLISH_HOUR_ET").strip() + ":0").split(":")[:2]]   # '10:00' or '10:00:00' (Sheets time)
     except Exception: hh, mm = 10, 0
@@ -87,7 +87,7 @@ def next_slots(n=3, after=None):
     try: rows = _hour_rows(mm)                                # PK2: read once; a failed read = no trial
     except Exception: rows = []
     from whatifs.governor import publish_days                       # v9.4a: Runway mode publishes on RUNWAY_PUBLISH_DAYS
-    days = [DAYS[d.strip()[:3]] for d in publish_days().split(",") if d.strip()[:3] in DAYS]
+    days = days or [DAYS[d.strip()[:3]] for d in publish_days().split(",") if d.strip()[:3] in DAYS]      # days given = the drawn story films: any day (comicfilm.publish_slot)
     out, d0 = [], after.astimezone(ET).date()
     for k in range(0, 21):
         day = d0 + dt.timedelta(days=k)
@@ -1188,6 +1188,9 @@ def learn():
     try:                                                         # row 29 (24 Dec 2026): the plan's turning points T5, T6 and T7, from the numbers the ticks have read
         from whatifs import turns as TURN; TURN.daily()
     except Exception as x: log(f"the plan's turning points were not read: {scrub(x)}", "WARN")
+    try:                                                         # 26 Dec 2026: the plan against the facts, one row a day a pair (tab Plan_Facts), never in a pause, Rs 0 of its own
+        from whatifs import facts as FCT; FCT.daily()
+    except Exception as x: log(f"the plan was not compared with the facts: {scrub(x)}", "WARN")
     try:                                                         # Job 67 part 5: may the pipeline upload the films itself again (cell POST_BY_HAND_STATE), from YouTube's views by source
         from whatifs import handback as HB; HB.daily()
     except Exception as x: log(f"the way back to uploading by program was not read: {scrub(x)}", "WARN")
@@ -1262,6 +1265,9 @@ def learn():
         from whatifs import pilots as PLT
         PLT.measure()                                          # v12 B5: the Outlier Lab and the search-demand scores run in R&D's daily run (whatifs/org/rnd.py)
     except Exception as x: log(f"pilots / Outlier Lab skipped: {scrub(x)}", "WARN")
+    try:                                                        # 26 Dec 2026 (clickrules): by those numbers a long film's second cover is put on by itself
+        from whatifs import clickrules as CKR; CKR.after_posting()
+    except Exception as x: log(f"the covers were not judged: {scrub(x)}", "WARN")
     try:                                                        # v12 V4 (the scoreboard, D10): one row a day of the Partner Program's own numbers
         from whatifs import scoreboard as SB; SB.keep(); SB.apply_now()
     except Exception as x: log(f"scoreboard reading skipped: {scrub(x)}", "WARN")
