@@ -561,12 +561,14 @@ def covers(p, script, wd):
             try:
                 import inspect
                 def _before(key):
-                    _pays(p, f"the painted cover {key}", picture_inr(), "check"); _sent(p, "paintedcover" + ("1" if key == "a" else "2"))
+                    _pays(p, f"the painted cover {key}", picture_inr(), "check"); n = "1" if key == "a" else "2"
+                    if n not in p.setdefault("painted_paid", []): p["painted_paid"].append(n)      # also one that fails its look, or that Drive does not keep, is not bought again by the next job
+                    _sent(p, "paintedcover" + n)
                 def _after(key): _back_in(p)
                 def _keep_painted(key, path): SF._store(p, "paintedcover" + ("1" if key == "a" else "2"), wd, [os.path.basename(path)], {"key": key})
                 try: rows = SF._rows(p)
                 except Exception: rows = {}
-                kept, lost = {}, list(p.get("painted_lost") or [])
+                kept, lost = {}, list(p.get("painted_lost") or []) + list(p.get("painted_paid") or [])
                 for nn, kk in ((1, "a"), (2, "b")):
                     path = os.path.join(wd, f"painted_{kk}.jpg")
                     if f"paintedcover{nn}" in rows and os.path.isfile(path): kept[nn] = path
@@ -883,6 +885,10 @@ def _dropped(p, how, now):
 
 
 # ------------------------------------------------------------------ one film, step by step
+def _of(p):
+    """Which film of this paper: the check's mends and the door's. It stands on the kept film itself, so a job killed between saying and keeping never leaves the film before the mend as the mended one."""
+    return f"{int(p.get('rounds') or 0)}.{int(p.get('again') or 0)}"
+
 def make(p, wd, now, have=None):
     """The film as far as this job carries it. Each step is kept before the next is paid. Returns the finished row; raises Waits (the next job goes on) or Held (there will be none)."""
     from whatifs import comicwrite as CW, publicdoor as DOOR, release as REL, shorts2 as SH
@@ -926,11 +932,11 @@ def make(p, wd, now, have=None):
     p["pictures_left"] = 0; under = float(p.get("under") or 0)
     if (p.get("flags") or {}).get("nosecond") and not p.get("verdict"): p["verdict"] = ["pass", {"why": "no check of its own: the money has no room for a second look, the door's judge is its one look"}]
     while not p.get("verdict"):
-        if "film" in have and p.get("filmed") == int(p.get("rounds") or 0): rec = load("comic.json"); made = {"path": at("film.mp4"), "missed": rec["missed"], "sounds": rec["sounds"]}; have.pop("film")      # kept by a job that ended
+        if "film" in have and p.get("filmed") == int(p.get("rounds") or 0) and (have["film"] or {}).get("of") == _of(p): rec = load("comic.json"); made = {"path": at("film.mp4"), "missed": rec["missed"], "sounds": rec["sounds"]}; have.pop("film")      # kept by a job that ended
         else:
             p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd)                  # 5. the scenes
             p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)       # 6. the sound and the music
-            rec = record(p, script, v, made); dump("comic.json", rec); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"]})
+            rec = record(p, script, v, made); dump("comic.json", rec); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "of": _of(p)})
         p["step"] = "check"; SF._clock(MINUTES["check"]); _pays(p, "a look of its check", look_inr(v["seconds"], most=True), "check")
         _sent(p, "check"); status, ev = judge(rec, made["path"]); ev = dict(ev or {}); p["out"] = None      # 7. the check
         if status == "fail" and ev.get("mend") and int(p.get("rounds") or 0) < mend_rounds(p, v["seconds"]):
@@ -944,10 +950,10 @@ def make(p, wd, now, have=None):
         if _again(p, script, wd, ev): return make(p, wd, now, _notes(p))
         raise Held(f"its check said no: {scrub(ev.get('why') or '')[:160]}")
     if not os.path.exists(at("film.mp4")) or p.get("filmed") == -1:                                                             # no check of its own: the film is made here, once
-        if "film" in have and p.get("filmed") == int(p.get("rounds") or 0): pass
+        if "film" in have and p.get("filmed") == int(p.get("rounds") or 0) and (have["film"] or {}).get("of") == _of(p): pass
         else:
             p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd); p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)
-            dump("comic.json", record(p, script, v, made)); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"]})
+            dump("comic.json", record(p, script, v, made)); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "of": _of(p)})
     rec = load("comic.json")                                                                           # 8. the cover, the title, the chapters
     if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
     else: cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
@@ -1175,9 +1181,11 @@ def week_most(now):
     return S("COMIC_WEEK_THEN", int) if fast else S("COMIC_WEEK_FIRST", int)
 
 def room(now):
-    """May one more film be begun: inside the month's cell and the week's pace, and not while the money used is ahead of the days (facts.held)."""
+    """May one more film be begun: inside the month's count and the week's pace, and not while the money used is ahead of the days (facts.held). One given up frees its place in the week; two given up in a row do not: whatever refuses them may refuse every film, and each is paid."""
     from whatifs import facts as FCT, governor as G
-    week = sum(1 for r, d in papers() if _alive(r) and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7))
+    P = papers(); done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")) or now, str(r.get("short_id")).startswith("none")) for r, d in P if str(r.get("short_id") or "").split(":")[0] in ("made", "none")), key=lambda x: x[0])
+    row = len(done) > 1 and all(no for _t, no in done[-2:])
+    week = sum(1 for r, d in P if (_alive(r) or row and str(r.get("short_id") or "").startswith("none")) and (t := parse_iso(d.get("begun") or r.get("ts"))) and now - t < dt.timedelta(days=7))
     return begun(now) < G.comic_month() and week < week_most(now) and not FCT.held(now)
 
 def run(now=None, hand=False):

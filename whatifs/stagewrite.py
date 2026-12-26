@@ -105,7 +105,7 @@ Write the rows of the lines below. A row starts on a word of a line. Answer ONLY
   "who": [{"person": "%(people)s", "spot": "a spot of the line's room", "to_spot": "a spot of that room or null", "action": "%(actions)s", "target": "a person, a thing, a spot or null", "faces": "you, a name or null", "face": "%(faces)s", "holds": "a thing's name or null"}],
   "things": [{"what": "one plain word", "at": "a spot, a put or a wall of the line's room", "state": "", "text": ""}],
   "insert": null, or in a row of kind insert {"what": "%(insert)s", "text": "the few words on it", "with": "%(with)s or empty"},
-  "beats": [{"at": 0.0 to 1.0 of the shot, "who": the number of the person in who, "action": "an action or null", "face": "a face or null", "faces": "a name or null"}],
+  "beats": [{"at": 0.0 to 1.0 of the shot, "who": the number of the person in who, "action": "an action or null", "face": "a face or null", "faces": "a name (he may stand outside the picture) or null"}],
   "wants": "what somebody in the picture wants or fears now", "sound": "a recording's name or empty"}]}
 Leave out a field that is null or empty: code fills it. An insert row has no who.
 THE RULES
@@ -201,6 +201,22 @@ def norm(row, lines, rooms, people):
     if there and c["on"] not in held and c["on"] not in {t.get("what") for t in r["things"] if isinstance(t, dict)}: r["things"].append({"what": c["on"], "at": there, "state": "", "text": ""})      # the camera looks at a thing of the room
     r["camera"] = c
     return SR.clean(_furnish(r, lines, rooms))
+
+
+def outside(rows):
+    """Somebody may look at one who stands outside the picture: the look goes to the spot where that one last stood in this place, else where he stands next; never there = no look. (Refused, such a shot became a plain stand-in.)"""
+    who = lambda r: [p for p in r.get("who") or [] if isinstance(p, dict)] if isinstance(r, dict) else []
+    stood = [(i, r.get("place"), p.get("person"), p.get("spot"), p.get("to_spot")) for i, r in enumerate(rows) for p in who(r)]; known = {n for _, _, n, _, _ in stood}
+    for i, r in enumerate(rows):
+        inside = {p.get("person") for p in who(r)}; own = {q.get("spot") for q in who(r)}
+        def at(n):
+            if not isinstance(n, str) or n not in known or n in inside: return n
+            here = [x for x in stood if x[2] == n and x[1] == r.get("place")]; last = [x for x in here if x[0] < i]
+            spot = (last[-1][4] or last[-1][3]) if last else here[0][3] if here else None
+            return None if spot in own else spot      # somebody stands there now: no look at an own foot
+        for x in who(r) + [b for b in (r.get("beats") if isinstance(r, dict) else None) or [] if isinstance(b, dict)]:
+            if x.get("faces") is not None: x["faces"] = at(x["faces"])
+    return rows
 
 
 def _unsafe(text):
@@ -434,7 +450,7 @@ def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
                              **{k: lines[i][k] for k in ("seen", "shown", "power") if lines[i].get(k)}, **({"moment": big[i]} if i in big else {}), **({"find": hid["what"]} if hid.get("where_line") == i else {})} for i in ids])
         return book.get(f"stage{p + 1}", purse, lambda: CW.ask_read(purse, ask, "shots", system, CW._prompt(seen, "THE LINES\n" + shown), _part_reader(lines, ids)))
     rows = [r for got in CW.in_one_order(CW.PARTS, part) for r in got]
-    rows = [norm(r, lines, rooms, people) for r in rows]
+    rows = outside([norm(r, lines, rooms, people) for r in rows])
     ours = set(SND.placed()); strange = lambda r: isinstance(r, dict) and bool(r.get("sound")) and r["sound"] not in ours
     odd = lambda r: [f"sound '{r['sound']}' is not one of SOUND NAMES"] if strange(r) else []
     bad = {i: f for i, f in ((i, row_faults(r, lines, people, rooms) + odd(r)) for i, r in enumerate(rows)) if f}
@@ -444,6 +460,7 @@ def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
         for r in book.get("stage_reshoot", purse, lambda: CW.ask_read(purse, ask, "reshoot", system, CW._prompt(CW.RESHOOT, seen, "REFUSED ROWS\n" + shown), CW._read_rows)):
             i = CW._int(r.get("i")) if isinstance(r, dict) else -1
             if i in bad: rows[i] = norm({k: v for k, v in r.items() if k != "i"}, lines, rooms, people)
+        outside(rows)
     out = []
     for r in rows:
         if row_faults(r, lines, people, rooms):

@@ -446,9 +446,10 @@ def own_spend_inr(now=None):
 
 def credit_past_cover_inr(now=None):
     """Ruling 35 (26 Dec 2026): what the free credit pays is covered by the credit's own rest, not counted as the month's money - also past CREDIT_COVER_MONTH_MAX_INR, where finance.cover ends. The meter's covered part never
-    passes the credit less its floor; the month's held figure (CLAUDE_CREDIT_COVERED) keeps it after the line's last day."""
+    passes the credit less its floor; the month's held figure (CLAUDE_CREDIT_COVERED) keeps it after the line's last day.
+    It is of the long films' plan (long_first): while none are made, the cover's monthly most is the breaker it was."""
     from whatifs.org import finance as FIN
-    if not FIN.on(): return 0.0
+    if not FIN.on() or not long_first(): return 0.0
     now = now or now_utc(); paid = max(FIN._f(FIN._held().get(now.strftime("%Y-%m"))), FIN.credit(now)["covered_month"])
     return max(0.0, paid - FIN.cover(now))
 
