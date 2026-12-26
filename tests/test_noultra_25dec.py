@@ -33,6 +33,21 @@ def test_the_move_touches_its_own_cells_only_and_leaves_what_he_changed(his, mon
     core.set_setting("MONEY_SCREEN_DONE", ""); core.store().replace("Settings", [r for r in core.store().rows("Settings") if r["key"] != "OWN_PLANS_INR"]); core._settings_cache = None
     MG.money_screen_move(core.store()); assert core.S("OWN_PLANS_INR") == "", core.S("OWN_PLANS_INR")                       # the money screen's own move puts no 6500 back
 
+def test_a_sheet_that_ran_the_update_before_gets_the_claim_cards_day_back_once(his, monkeypatch):
+    """Update 3 (pull request 79) wrote "never" into GOOGLE_CREDIT_CARD_FROM and stamped its move: the new default alone would never reach that cell."""
+    from whatifs.org import finance as FIN
+    _january(his, monkeypatch)
+    for k, v in (("OWN_PLANS_INR", "2027-01=0"), ("GOOGLE_CREDIT_CARD_FROM", "9999-01-01"), ("NOULTRA_FLIPS_DONE", "2026-12-28T15:00:00Z wrote OWN_PLANS_INR,GOOGLE_CREDIT_CARD_FROM")): core.set_setting(k, v)
+    before = _cells(); assert MG.creditcard_upgrade(core.store()) == ["GOOGLE_CREDIT_CARD_FROM"]; after = _cells()
+    assert {k for k in after if after[k] != before.get(k)} == {"GOOGLE_CREDIT_CARD_FROM", "CREDITCARD_FLIPS_DONE"} and after["GOOGLE_CREDIT_CARD_FROM"] == "2026-12-31"
+    assert FIN.google_card(his["now"])                                                                                     # and the card goes out
+    core.set_setting("GOOGLE_CREDIT_CARD_FROM", "9999-01-01"); assert MG.creditcard_upgrade(core.store()) == [] and core.S("GOOGLE_CREDIT_CARD_FROM") == "9999-01-01"      # once: a "never" typed later stays
+    core.set_setting("CREDITCARD_FLIPS_DONE", ""); core.set_setting("GOOGLE_CREDIT_CARD_FROM", "2027-03-01"); assert MG.creditcard_upgrade(core.store()) == [] and core.S("GOOGLE_CREDIT_CARD_FROM") == "2027-03-01"
+
+def test_the_first_job_after_the_merge_does_it(his, monkeypatch):
+    _january(his, monkeypatch); core.set_setting("GOOGLE_CREDIT_CARD_FROM", "9999-01-01"); core.set_setting("NOULTRA_FLIPS_DONE", "2026-12-28T15:00:00Z wrote none")
+    assert CM.first_job("tick") is True and core.S("GOOGLE_CREDIT_CARD_FROM") == "2026-12-31"
+
 def test_the_google_credit_card_goes_out_from_its_day_and_no_ultra(his, monkeypatch):
     from whatifs.org import finance as FIN
     assert core.DEFAULTS["GOOGLE_CREDIT_CARD_FROM"][0] == "2026-12-31"

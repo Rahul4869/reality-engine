@@ -1130,6 +1130,8 @@ def learn():
     except Exception as x: log(f"the languages' move skipped: {scrub(x)}", "WARN")
     try: noultra_upgrade(st)                                     # 25 Dec 2026 (item 1414): no plan of Rs 6,500 and no claim card of Google's credit on his Sheet, once
     except Exception as x: log(f"the dropped plan's move skipped: {scrub(x)}", "WARN")
+    try: creditcard_upgrade(st)                                  # 26 Dec 2026: the claim card of Google's free credit has its day again where update 3 wrote "never", once
+    except Exception as x: log(f"the credit card's date move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -1622,6 +1624,16 @@ def noultra_upgrade(st):
         set_setting("OWN_PLANS_INR", "2027-01=0"); done.append("OWN_PLANS_INR")
         log(f"Google AI Ultra is dropped: OWN_PLANS_INR was {was}", public="the plan Google AI Ultra is dropped: OWN_PLANS_INR is set")
     set_setting("NOULTRA_FLIPS_DONE", iso() + " wrote " + (",".join(done) or "none"))
+    return done
+
+def creditcard_upgrade(st):
+    """26 Dec 2026, ONE time: update 3 had written "never" (9999-01-01) into GOOGLE_CREDIT_CARD_FROM; the monthly credit is free without a plan, so the cell gets the default's day. Any other date stays.
+    Stamped (CREDITCARD_FLIPS_DONE); never runs twice."""
+    if str(S("CREDITCARD_FLIPS_DONE") or "").strip(): return []
+    from whatifs.core import DEFAULTS
+    done = ["GOOGLE_CREDIT_CARD_FROM"] if {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}.get("GOOGLE_CREDIT_CARD_FROM") == "9999-01-01" else []
+    if done: set_setting("GOOGLE_CREDIT_CARD_FROM", DEFAULTS["GOOGLE_CREDIT_CARD_FROM"][0]); log("the claim card of Google's free credit may be sent: its date was 9999-01-01")
+    set_setting("CREDITCARD_FLIPS_DONE", iso() + " wrote " + (",".join(done) or "none"))
     return done
 
 MAKEUP_FROM_NEW = "2027-01"      # core.DEFAULTS["MAKEUP_FROM"]
@@ -2721,6 +2733,8 @@ def setup():
     except Exception as x: log(f"the languages' move skipped: {scrub(x)}", "WARN")
     try: noultra_upgrade(st)                                     # 25 Dec 2026 (item 1414): no plan of Rs 6,500 and no claim card of Google's credit on his Sheet, once
     except Exception as x: log(f"the dropped plan's move skipped: {scrub(x)}", "WARN")
+    try: creditcard_upgrade(st)                                  # 26 Dec 2026: the claim card of Google's free credit has its day again where update 3 wrote "never", once
+    except Exception as x: log(f"the credit card's date move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape

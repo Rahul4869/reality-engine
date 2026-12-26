@@ -2225,6 +2225,7 @@ DEFAULTS = {
  "STORY_3D_ON": ("FALSE", "Are Shorts still made as 3D stories out of bought pictures and clips? FALSE = none is begun: a Short is a scene of a long film of the stage, drawn again upright. The stories, their shelf and STORY_ON are not touched by it"),
  "COMIC_IDEAS_ON": ("TRUE", "Ideas for long films are made, at most one round a day, while fewer than two weeks of films wait; none while the pipeline is paused"),
  "SCENE_ON": ("FALSE", "The upright scene (26 Dec 2026): TRUE = every Short and reel is one scene of a public film of our stage, drawn again by an upright camera (whatifs/scenecut.py): one scene a film, a second only when the first passed 1,500 views. No model writes it and no picture or voice is bought. FALSE = none is made"),
+ "CREDITCARD_FLIPS_DONE": ("", "auto - 26 Dec 2026: set once GOOGLE_CREDIT_CARD_FROM moved from 9999-01-01 (never) to the day of its default, and what it wrote"),
 }
 _settings_cache = None
 def settings(refresh=False) -> dict:
