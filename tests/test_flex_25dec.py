@@ -87,6 +87,8 @@ def test_default_cell_is_true_and_critic_judgement_uses_flex(live, monkeypatch):
 ])
 def test_refused_then_normal_call_once(live, monkeypatch, refusal):
     seen = _plant(monkeypatch, lambda m, u, kw: refusal if kw["json"].get("serviceTier") == "flex" else _ok(tier="standard"))
+    with pytest.raises(M.FlexRefused): _look()      # JOB 68 part 2: the refusal is the look's try (no second request inside _gemini); its next try asks normally
+    assert len(seen) == 1 and K.cost_rows("google") == []
     out = _look()
     assert json.loads(out) == {"ok": 1}
     assert len(seen) == 2
@@ -108,6 +110,7 @@ def test_too_slow_then_normal_once_and_one_booking(live, monkeypatch):
             return _ok(tier="flex", text='{"from": "late_flex"}')
         return _ok(tier="standard", text='{"from": "normal"}')
     seen = _plant(monkeypatch, handler)
+    with pytest.raises(M.FlexWaited): _look(episode="SHFLEXSLOW")      # JOB 68 part 2: the wait that ran out is the look's try; its next try asks normally
     out = _look(episode="SHFLEXSLOW")
     assert json.loads(out) == {"from": "normal"}
     release.set()

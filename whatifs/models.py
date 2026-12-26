@@ -1,6 +1,6 @@
 """Model discovery (names never typed in code), Claude and Gemini calls with prompt caching and routing, JSON repair, fallback and fake mode. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import base64, datetime as dt, hashlib, json, os, re, threading, time, concurrent.futures as cf
+import base64, datetime as dt, functools, hashlib, json, os, re, threading, time, concurrent.futures as cf
 import requests
 from whatifs.core import env, log, cost, S, store, iso, FAKE, status, note_degraded, JOB, lost, now_utc, safe_append
 
@@ -751,6 +751,54 @@ def _served_tier(r, j):
     t = str(raw or "").strip().lower()
     return t[len("service_tier_"):] if t.startswith("service_tier_") else t
 
+class FlexRefused(RuntimeError):
+    """JOB 68 part 2: Google refused the half-price request (its flex queue is full, or the model takes none). Nothing was billed. It is one of the tries the
+    look has today: the same look's further tries ask at the normal price (_flex_normal), never one more request inside _gemini."""
+
+class FlexWaited(RuntimeError):
+    """JOB 68 part 2: the half-price request was given its wait and did not answer in it; it is still out (part 3 books it). One of the look's tries, as above."""
+
+FLEX_OFF_S = 30 * 60             # JOB 68 part 2: after two refusals in a row the whole job asks at the normal price for this long
+_FLEX_LOCK = threading.Lock()    # the half-price memory of this job lives in _REFUSED (one job's, and each test's own): ("flex", "row"), ("flex", "off"), ("flex", <look>)
+def _flex_now(): return time.monotonic()
+
+def _flex_key(body, episode):
+    """The look a request belongs to: what is asked and shown, and of which film - the same look asked again (another model, the caller's next try) has the same key."""
+    return ("flex", hashlib.sha1((json.dumps([body.get("systemInstruction"), body.get("contents")], sort_keys=True) + "|" + str(episode or "")).encode()).hexdigest())
+
+def _flex_open(key):
+    """JOB 68 part 2: may this look ask at half price? Not after a refusal or a wait that ran out of the same look (this thread's look or its key), and not while
+    the job asks at the normal price after two refusals in a row."""
+    if getattr(_CALL, "flex_off", False): return False
+    with _FLEX_LOCK: return key not in _REFUSED and _flex_now() >= _REFUSED.get(("flex", "off"), 0.0)
+
+def _one_look(fn):
+    """JOB 68 part 2: a look (ask, ask_vision, ask_video, ask_watch): its tries share one memory of a refused or waited half-price try (_CALL.flex_off), which
+    ends with the look. A look asked again by its caller is known by its key (_flex_key)."""
+    @functools.wraps(fn)
+    def look(*a, **k):
+        was = getattr(_CALL, "flex_off", None); _CALL.flex_off = False
+        try: return fn(*a, **k)
+        finally:
+            if was is None: _CALL.__dict__.pop("flex_off", None)
+            else: _CALL.flex_off = was
+    return look
+
+def _flex_normal(key, refused, episode=None):
+    """The look `key` asks at the normal price from now on (its further tries); a refusal counts toward two in a row (FLEX_OFF_S for the whole job)."""
+    if getattr(_CALL, "flex_off", None) is not None: _CALL.flex_off = True
+    with _FLEX_LOCK:
+        _REFUSED[key] = True
+        if not refused: return
+        _REFUSED[("flex", "row")] = n = _REFUSED.get(("flex", "row"), 0) + 1
+        if n >= 2: _REFUSED[("flex", "off")] = _flex_now() + FLEX_OFF_S; _REFUSED[("flex", "row")] = 0
+    if n >= 2: log(f"flex: two refusals in a row - every look of this job asks at the normal price for {FLEX_OFF_S // 60} minutes", "WARN", episode)
+
+def _flex_answered():
+    with _FLEX_LOCK: _REFUSED[("flex", "row")] = 0
+
+def _flex_join(t, wait): t.join(wait)          # the wait for the half-price answer; a test puts its own clock in
+
 GEM_REFUSES = ("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "LANGUAGE")      # Google's page of generateContent: the finishReasons that end an answer for what it says (24 Dec 2026)
 MEDIA_ROADS = {"low": "MEDIA_RESOLUTION_LOW", "high": "MEDIA_RESOLUTION_HIGH"}      # JOB 51 (21 Dec): the media resolution a video call may ask; any other road sends none (Google's default, which for Gemini 3 video is the same 70 tokens a frame as low)
 def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None):
@@ -770,6 +818,7 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
     est = _gem_in_most(system, prompt, images, video, parts); pin, pout, pro = _gem_prices(answered, mid); dear = (est * float(pin) + body["generationConfig"]["maxOutputTokens"] * float(pout)) / 1e6      # the most this request can cost
     url = GEM + f"models/{mid}:generateContent"; hdrs = {"x-goog-api-key": env("GEMINI_KEY")}
     use_flex = _use_flex(search, images, video, parts, episode)
+    key = _flex_key(body, episode) if use_flex else None; use_flex = bool(use_flex and _flex_open(key))
     _t0 = time.time()
     try:
         with G.holding_usd(dear):
@@ -786,19 +835,20 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
                     with lock:
                         if state["winner"] is None: state["winner"] = "flex"; state["resp"] = resp; return
                     log(f"flex: late answer for {mid} ignored after fallback began (not booked twice)", "INFO", episode)
-                t = threading.Thread(target=_send_flex, name=f"gemini-flex-{mid}", daemon=True); t.start(); t.join(FLEX_WAIT_S)
+                t = threading.Thread(target=_send_flex, name=f"gemini-flex-{mid}", daemon=True); t.start(); _flex_join(t, FLEX_WAIT_S)
                 with lock:
                     if state["winner"] is None: state["winner"] = "normal"
                     winner = state["winner"]; resp = state.get("resp"); err = state.get("err")
                 if winner == "flex":
-                    if err is not None: raise err
+                    if err is not None: _flex_normal(key, False, episode); raise err
                     r = resp
-                    if _flex_refused(r):
-                        log(f"flex refused for {mid} ({r.status_code}) - sending normal request once", "WARN", episode)
-                        r = requests.post(url, headers=hdrs, json=body, timeout=600)
+                    if _flex_refused(r):                               # JOB 68 part 2: no second request here - the look's next try asks at the normal price
+                        _flex_normal(key, True, episode); log(f"flex refused for {mid} ({r.status_code}) - the look's next try asks at the normal price", "WARN", episode)
+                        raise FlexRefused(f"Gemini {r.status_code} (flex refused: the half-price queue said no; nothing was billed)")
+                    if r.status_code == 200: _flex_answered()
                 else:
-                    log(f"flex timed out for {mid} after {FLEX_WAIT_S}s - sending normal request once", "WARN", episode)
-                    r = requests.post(url, headers=hdrs, json=body, timeout=600)
+                    _flex_normal(key, False, episode); log(f"flex: no answer from {mid} in {FLEX_WAIT_S}s - the look's next try asks at the normal price", "WARN", episode)
+                    raise FlexWaited(f"Gemini flex gave no answer in {FLEX_WAIT_S}s")
     except Exception as e:                                                 # PATCH1 A2 (M5): the request was sent - it is on record before the error goes on
         if lost(e): _unread_row("gemini_" + ("pro" if pro else "flash"), "google", lambda: dear, episode, mid, est)
         raise
@@ -1019,6 +1069,7 @@ def _held(prov, r=None):
 
 OPUS_ALONE = ("story_writer", "story_director")      # the roles that ask no smaller model and no other maker when Opus does not answer
 
+@_one_look
 def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, search=False, episode=None, fake_key=None, fanout=False, _direct=False):
     """Never blocks: walks the fallback chain. Claude roles move to Gemini when Claude credit runs out.
     v8.11: role may be a writers'-room task (ROUTES: model + effort chosen by capability) or a chain key as before; system may be a prompts.Packed."""
@@ -1091,6 +1142,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 if parse_fails >= 3: raise RuntimeError(f"all models failed for {task}: {last}")
                 time.sleep(3 + 5 * attempt)
             except NoRoom as e: last = e; log(f"{task} via {r}: {e} - a cheaper model may still fit", "WARN", episode); break
+            except (FlexRefused, FlexWaited) as e: last = e; log(f"{task} via {r}: {e} - its next try asks at the normal price", "WARN", episode); continue      # JOB 68: one of its tries; no fault of the provider
             except Exception as e:
                 last = e; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode)
                 from whatifs import steward as STW; STW.tell_account("claude" if prov == "c" else "google", e)      # JOB 19 (1): a provider's balance ran out - one recharge card
@@ -1259,6 +1311,7 @@ def _batch_close(bid, headers, episode=None):
 
 VISION_ROLES = ("gem_flash", "gem_pro", "gem_flash")      # ask_vision's roads, in order: Flash, then Pro, then Flash again (JOB 52: the stills proof asks Flash alone)
 
+@_one_look
 def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES):
     """v8.2: independent frame check by Gemini Flash (then Pro). images = [(mime, base64 string)]. Returns parsed JSON, or None if no model could answer
     (the caller then reports 'vision check unavailable' and carries on: a missing judge never blocks and never fakes a pass). roles = the roads tried in order
@@ -1285,6 +1338,7 @@ def vision_down():
 
 INLINE_MAX = 20 * 1024 * 1024      # K11: Google's page on video understanding - "Always use the Files API when the total request size ... is larger than 20 MB"
 
+@_one_look
 def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_flash", fake=None, max_tokens=2000, think=None):
     """v10 (Outlier Lab): Gemini Flash watches the first `seconds` of a public YouTube video. Parsed JSON, or None (never raises).
     K11 (MEND list, the stranger's eye): `youtube_url` may be a MADE FILE on this machine (a small copy with its sound, made by ffmpeg): it is sent
@@ -1354,6 +1408,7 @@ def _watch_content(views, prompt, caption=None):
         out += [{"type": "image", "source": {"type": "base64", "media_type": _pic_type(f), "data": _b64(f)}} for f in v.get("frames") or []]
     return out + [{"type": "text", "text": prompt}]
 
+@_one_look
 def ask_watch(role, system, prompt, views, max_tokens=800, think=8000, waits=(90, 240), tight=False, episode=None, caption=None):
     """v12 V1c (the judged floor): ONE look of a first-time viewer - the openings of `views` ([{label, clip, frames}], in the order shown) and the prompt, to
     the chain of `role` (Gemini watches and hears the clips; Claude sees the film strips). Returns the parsed JSON (with "_tight" = True when the answer came
@@ -1389,6 +1444,9 @@ def ask_watch(role, system, prompt, views, max_tokens=800, think=8000, waits=(90
                 else: txt = _gemini(r, str(system), pr, max_tokens, 0.2, False, True, episode=episode, parts=_watch_parts(views, pr, caption), think=think)
             except Exception as e:
                 last = e
+                if isinstance(e, (FlexRefused, FlexWaited)):                                                                     # JOB 68: the half-price try was one of the look's tries
+                    if left: left.pop(0); log(f"{task} via {r}: {e} - asked again at the normal price", "WARN", episode); continue
+                    break
                 if _C.month_spend() == s0 and not isinstance(e, Declined):                                                       # (1) unpaid: wait and ask the same attempt again
                     if left:
                         w = left.pop(0); log(f"{task} via {r}: unpaid failure ({type(e).__name__}) - waiting {w}s and asking again", "WARN", episode); time.sleep(w); continue
