@@ -60,7 +60,7 @@ class _R:
 @pytest.mark.parametrize("body, said", [({"error": {"code": "image_prohibited_content", "message": "words of the prompt"}}, "image_prohibited_content"), ({"error": {"code": 400, "status": "INVALID_ARGUMENT", "message": "x"}}, "INVALID_ARGUMENT"), ([], ""), (None, ""), ({"error": "no"}, ""), ({"error": {"code": "a b <c>"}}, "")])
 def test_the_makers_own_reason_is_kept_and_its_line_stays_as_it_was(monkeypatch, body, said):
     monkeypatch.setattr(SK, "_key", lambda who: "k"); http = type("H", (), {"post": staticmethod(lambda *a, **k: _R(body))})
-    assert SK._gem({}, http) == ("failed", None, "Google refused the request (400)") and SK.reason()[0] == said
+    assert SK._gem({}, http) == ("failed", None, "Google refused the request (400)") and SK.reason()[0] == said and SK.reason() == ("", "")      # read once: a later no of another seller never carries it
     ok = type("H", (), {"post": staticmethod(lambda *a, **k: type("R", (), {"status_code": 200, "json": lambda self: {}})())}); SK._gem({}, ok); assert SK.reason() == ("", "")
 
 def test_the_public_log_says_the_reason_and_never_the_makers_sentence(one, monkeypatch, tmp_path, capsys):

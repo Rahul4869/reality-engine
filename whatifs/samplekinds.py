@@ -174,7 +174,7 @@ def _fal(model, args, http):
 _SAID = threading.local()       # Google's own reason for the last refusal of this thread (26 Dec 2026): read by who writes the log, for call() itself never writes one
 def reason():
     """(its code word, its sentence) of this thread's last answer from Google; ("", "") = it was no refusal, or it gave none. The sentence may repeat the order's words: it belongs into no public log."""
-    return getattr(_SAID, "why", ("", ""))
+    why = getattr(_SAID, "why", ("", "")); _SAID.why = ("", ""); return why      # read once: a later no of another seller never carries it
 
 def _reason(r):
     try: e = r.json()["error"]; code = next((str(c) for c in (e.get("code"), e.get("status")) if re.fullmatch(r"[A-Za-z_]{3,40}", str(c or ""))), ""); return code, " ".join(str(e.get("message") or "").split())[:300]
