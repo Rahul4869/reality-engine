@@ -70,10 +70,21 @@ def hint(method, url, body):
     return out
 
 
+def carry():
+    """A half-price look leaves on a thread of its own (models._flex_post): who asked goes with it, or the world would not know what to answer."""
+    real = threading.Thread.start
+    def start(self):
+        if str(self.name).startswith("gemini-flex-"):
+            kept, run = dict(TLS.__dict__), self.run
+            def go(): TLS.__dict__.update(kept); run()
+            self.run = go
+        return real(self)
+    threading.Thread.start = start
+
 def install(life, job, clock):
     """Put the notes beside models' doors and the judge's, and the ready film in place of the heavy work. Every other line of the pipeline stays as it is."""
     from whatifs import models as M, filmjudge as FJ
-    names = {"ask": ("role", "system", "prompt", "want_json", "max_tokens", "temperature", "search", "episode", "fake_key"), "ask_batch": ("role", "system", "prompt", "want_json", "max_tokens", "episode", "fake_key"),
+    carry(); names = {"ask": ("role", "system", "prompt", "want_json", "max_tokens", "temperature", "search", "episode", "fake_key"), "ask_batch": ("role", "system", "prompt", "want_json", "max_tokens", "episode", "fake_key"),
              "ask_vision": ("system", "prompt", "images", "episode"), "ask_video": ("system", "prompt", "youtube_url", "seconds", "episode", "role", "fake"), "ask_sheet": ("system", "prompt", "youtube_url", "seconds"),
              "ask_watch": ("role", "system", "prompt", "views")}
     def beside(kind, real):

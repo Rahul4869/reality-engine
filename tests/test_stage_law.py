@@ -4,7 +4,9 @@ import json, os, pathlib, shutil, subprocess
 import pytest
 
 STAGE = pathlib.Path(__file__).resolve().parents[1] / "whatifs" / "stage"
-THINGS = ("bus", "chair", "officechair", "cake", "passport", "plane", "boardingpass", "doorway")
+THINGS = ("bus", "chair", "officechair", "cake", "passport", "plane", "boardingpass", "doorway",
+          "envelope", "lanyard", "toyplane", "passport_open", "photostrip", "stamp", "notebook_cover", "keys", "wristphone_case", "briefcase", "glasses", "umbrella_open",
+          "canoe", "foldingchair", "photocamera", "stopsign", "sheetline", "kettle", "fridge", "ticketdesk", "moving_box", "washing_basket", "trolley_caserow")
 BROWSERS = ("/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", "C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
 
 
