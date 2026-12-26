@@ -33,6 +33,8 @@ def test_waiting_for_the_machines_costs_the_film_none_of_its_jobs(stage, monkeyp
 
 def test_the_named_scene_is_drawn_again_not_another(stage, monkeypatch):
     """comiccheck names a scene by its FIRST ROW; the roof is scene 2 and begins at row 8."""
+    from whatifs import stagewrite as SW
+    monkeypatch.setattr(SW, "measure", lambda rows, *a: rows)      # JOB 91: these made-up shots last 3 s each, the measuring on the voice (tests/test_j91_a.py) would cut them
     again = []; monkeypatch.setattr(SJ, "again", lambda p, k: again.append(k)); s = stage_script(); m = CC.mend_of_row(s["rows"], 9); assert m == {"scene": 8}
     stage.verdicts.append(("fail", {"why": "black", "mend": [m]})); r = CF.run(NOW); assert r["ok"] and again == [2] and len(stage.stage) == 2
 

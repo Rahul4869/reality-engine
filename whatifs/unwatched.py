@@ -177,8 +177,8 @@ def claude_waits(now=None):
     claude_card(now); return "Claude's credit is used up and no written story lies ready"
 
 def credit_end(now=None):
-    """The tick, in a pause too."""
-    for f in (shelf_rises, claude_card):
+    """The tick, in a pause too (JOB 65 part 6: studio_week sends nothing in a pause)."""
+    for f in (shelf_rises, claude_card, studio_week):
         try: f(now)
         except Exception as e: log(f"the end of the free Claude credit: {f.__name__} did not run: {scrub(e)[:160]}", "WARN")
 
@@ -207,9 +207,32 @@ def hit_cards(live=()):
         two = _second_film(key, yt); had.add(HIT_KEY + yt)
         if not two: continue
         name = SLAB._names().get(yt) or SLAB._names().get(key) or "your Short"
-        NT.send("linkpack", f"'{name}' is a hit. One minute sends its viewers on to a second film: open https://studio.youtube.com/video/{yt}/edit , tap Related video, choose '{two[0]}' ({two[1]}) and save. Then tap Done.",
+        NT.send(HIT_KIND, f"'{name}' is a hit. One minute sends its viewers on to a second film. 1. Open https://studio.youtube.com/video/{yt}/edit . 2. Tap Related video and choose '{two[0]}' ({two[1]}). 3. Tap Save, then tap Done here.",
                 [("Done", "LINKED")], tier="now", default="the hit goes on without a second film under it", expires_h=24 * 7, dedupe_key=HIT_KEY + yt); out.append(yt)
     return out
+
+HIT_KIND = "hit_lead"           # JOB 65 part 5: the hit's own card (it was a "linkpack" row beside the weekly list); its key stays HIT_KEY, so a film that had one never gets another
+
+
+# ------------------------------------------------------------------ JOB 65 part 6: once a week, a look into Studio
+STUDIO_KIND = "studio_week"
+STUDIO_TEXT = "Open https://studio.youtube.com and look at the bell and at Content, Restrictions: any warning, claim or message? Answer it there, then tap Done."
+
+def studio_week(now=None):
+    """ONE card a week, on the weekday of the first one: open Studio and look for a warning, a claim or a message (no program can read them). Done closes it; one
+    not answered closes itself when the next one comes - never two at once; none while the pipeline is paused, none before a film is public, and a missed weekday is
+    not made up. Its key is duties' own (STUDIO_KEY): the older weekly card of the duties sees this one and stays silent. Returns 1 when one was sent."""
+    from whatifs import manage as MG, notify as NT, silence as SIL
+    from whatifs.org import duties as DUT
+    now = now or now_utc()
+    if MG.paused() or SIL.last_public(now) is None: return 0
+    mine = [r for r in store().rows("Owner_Actions") if r.get("dedupe_key") == DUT.STUDIO_KEY]
+    first = next((parse_iso(r.get("created")) for r in mine if r.get("kind") == STUDIO_KIND and parse_iso(r.get("created"))), None)
+    last = max((parse_iso(r.get("created")) for r in mine if parse_iso(r.get("created"))), default=None)
+    if last and (last.date() == now.date() or now - last < dt.timedelta(days=6)): return 0
+    if first and now.weekday() != first.weekday(): return 0
+    NT.close_key(DUT.STUDIO_KEY, "the next week's look took its place")
+    NT.send(STUDIO_KIND, STUDIO_TEXT, [("Done", "DONE")], tier="week", default="it closes itself when next week's look comes", dedupe_key=DUT.STUDIO_KEY); return 1
 
 
 # ------------------------------------------------------------------ A16: the USD 40 a month of Google AI Ultra, used in full
