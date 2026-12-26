@@ -101,7 +101,7 @@ def rooms_step(lines, purse, ask, book):
 SHOTS = """STEP: THE SHOT TABLE FOR THE STAGE. The film is drawn by jointed figures in real rooms: you say who stands at which spot of the room, what he does to whom, and how the camera looks.
 Write the rows of the lines below. A row starts on a word of a line. Answer ONLY with this JSON:
 {"rows": [{"line": line number, "word": index of the word inside the line on which the shot starts, "kind": "%(kind)s", "place": "the line's place", "light": "%(light)s",
-  "camera": {"view": "%(view)s", "on": "a person of who, a thing of things, or all", "size": "%(size)s", "move": "%(move)s"},
+  "camera": {"view": "%(view)s", "on": "a person of who, a thing of things, or all", "size": "%(size)s", "move": "%(move)s", "join": "%(join)s or null"},
   "who": [{"person": "%(people)s", "spot": "a spot of the line's room", "to_spot": "a spot of that room or null", "action": "%(actions)s", "target": "a person, a thing, a spot or null", "faces": "you, a name, away, down, up, shut or null", "face": "%(faces)s", "holds": "a thing's name or null"}],
   "things": [{"what": "one plain word", "at": "a spot, a put or a wall of the line's room", "state": "", "text": ""}],
   "insert": null, or in a row of kind insert {"what": "%(insert)s", "text": "the few words on it", "with": "%(with)s or empty"},
@@ -112,6 +112,7 @@ THE RULES
 1. A shot is 3 to 4.5 seconds at the longest, 2.9 on average (about 21 a minute); code cuts the longer ones once more, nearer, to about 30 a minute.
 2. The camera looks at ONE person, ONE thing, or "all" (everybody in the picture: where two people are seen together). Write "still" nearly everywhere: code lays a slow push in on more
    than half of those shots by itself, and none where words or a number are read. Another move only when it tells something (follow somebody, uncover something): at most one shot in four.
+join: whip only when one thought leaps to another place, at most twice a film; else leave it out.
 3. At least half of the shots are near (eyes, face, waist, thing). Never two shots beside each other with the same view and size. "eyes" at most once in two minutes.
 4. An insert at least every 20 seconds (never later than 40), never two in a row: the rule on its note, a number, a clock, a phone. Each claim gets a proof one can see. A number stands beside its thing ("with").
 5. The first two seconds show the what-if itself and say it. No silent walk as an opening.
@@ -128,7 +129,7 @@ Passers-by of a public place are put there by code. Ask for people of your own o
 A dog, a cat or pigeons where they do something: "animals": [{"animal": "%(animals)s", "action": "%(animal_action)s", "near": "a person of who", "spot": "a spot", "from": "a spot", "to": "a spot", "leash": "who holds it"}]. Leave both out everywhere else.
 A line may bring "moment" (a big moment: the shot on its word shows face_from and then face_to), "find" (a hidden thing: it lies in that shot's "things", nobody says or points at it) and "power" (the shot shows the power acting).
 At most %(most)d people in a shot, never two on one spot. Use ONLY these words; any other word refuses the row."""
-CAMERA = {"view": "front", "on": "", "size": "waist", "move": "still"}
+CAMERA = {"view": "front", "on": "", "size": "waist", "move": "still", "join": None}      # join: a whip pan into this row, null by default (shot.js whipCamera)
 STANDINS_MOST = 0.25      # more of the film's shots than this made by code's plain stand-in: the writer did not write the film, it is held
 STANDIN_WANTS = "wants to see what comes next"      # a stand-in is known by these words
 
@@ -238,6 +239,7 @@ def row_faults(r, lines, people, rooms):
     things = [t for t in r["things"] or [] if isinstance(t, dict)]; beats = [b for b in r["beats"] or [] if isinstance(b, dict)]
     word(r["kind"], W["kind"], "kind"); word(r["light"], W["light"], "light")
     for k in ("view", "size", "move"): word(c.get(k), W[k], k)
+    if c.get("join") not in (None, *W["join"]): F.append(f"join '{c.get('join')}' is not one of the words")
     if not _line_ok(r, lines): F.append(f"line {r['line']} is not a line of the words")
     else:
         if not isinstance(r["word"], int) or not 0 <= r["word"] < max(1, len(CW._say(lines[r["line"]]).split())): F.append(f"word {r['word']} is not a word of line {r['line']}")
@@ -311,9 +313,28 @@ def bare_early(rows, lines, clock=None):
     return out
 
 
+def _whip_faults(rows, lines, clock=None):
+    """[(row, why)] of the whip law: at most two whips in a film, never two within 40 seconds, never in the middle of a line, only where the later row's line is the next one or the same."""
+    whips = [(i, r) for i, r in enumerate(rows) if isinstance(r, dict) and isinstance(r.get("camera"), dict) and r["camera"].get("join")]
+    if not whips: return []
+    clock = _clock(lines, clock); F = []; last_t = None
+    for n, (i, r) in enumerate(whips):
+        if i == 0: F.append((i, "a whip with no row before it"))
+        else:
+            p = rows[i - 1]
+            if _line_ok(r, lines) and isinstance(p, dict) and _line_ok(p, lines):
+                if r["line"] not in (p["line"], p["line"] + 1): F.append((i, "a whip joins rows that are not one thought: its line is not the next one or the same"))
+                if isinstance(r.get("word"), int) and r["word"] > 0: F.append((i, "a whip in the middle of a line"))
+        if n >= 2: F.append((i, "a third whip: at most two whips in a film"))
+        t = CW._start(r, clock) if _line_ok(r, lines) else None
+        if t is not None and last_t is not None and t - last_t < 40: F.append((i, f"a whip only {t - last_t:.0f} s after the one before: whips are at least 40 seconds apart"))
+        if t is not None: last_t = t
+    return F
+
+
 def hard_faults(rows, lines, people, rooms, clock=None):
     """The faults the drawer cannot draw, each "row 3: why"."""
-    F = [(i, f) for i, r in enumerate(rows) for f in row_faults(r, lines, people, rooms)] + _jumps(rows) + [(i, f"no living being in the picture in the first {FL.ALIVE_S:g} s") for i in bare_early(rows, lines, clock)]
+    F = [(i, f) for i, r in enumerate(rows) for f in row_faults(r, lines, people, rooms)] + _jumps(rows) + [(i, f"no living being in the picture in the first {FL.ALIVE_S:g} s") for i in bare_early(rows, lines, clock)] + _whip_faults(rows, lines, clock)
     return [f"row {i}: {f}" for i, f in sorted(F, key=lambda x: x[0])]
 
 

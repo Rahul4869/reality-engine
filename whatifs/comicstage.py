@@ -63,6 +63,8 @@ def paper(rows, clock, k, fps=SR.FPS):
     for x, y in clock.get("held") or []:      # the held picture of a big moment, in the shot it begins in
         x, y = round(x * fps) - a, round(y * fps) - a; s = next((s for s in shots if s["from"] <= x < s["to"]), None)
         if s and min(y, s["to"]) > x: s.setdefault("held", []).append([x, min(y, s["to"])])
+    nxt = rows[g[-1] + 1] if g[-1] + 1 < len(rows) else None      # a whip into the next scene (another place): this scene's last shot turns away too (paper.js: whip_out)
+    if shots and (nxt or {}).get("camera", {}).get("join"): shots[-1]["whip_out"] = nxt["camera"]["join"]
     for i, (x, y) in pushes(rows, clock, fps).items():
         if i in g: shots[i - g[0]]["push"] = [x - a, y - a, round(SR.PUSH_RATE * (y - x), 5)]      # from, to, how much of the picture in all
     said = []

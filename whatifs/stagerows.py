@@ -21,6 +21,7 @@ WORDS = {"kind": ("scene", "insert"),
          "view": ("front", "left", "right"),
          "size": ("eyes", "face", "waist", "whole", "room", "thing"),
          "move": ("still", "follow", "push_in", "pull_back", "round"),
+         "join": ("whip", "whip_left"),      # camera.join: null by default; a whip pan into this row (shot.js whipCamera), the law in stagewrite.hard_faults
          "insert": ("note", "number", "dial", "clock", "photo", "phone", "sign", "map", "list"),
          "with": ("clock", "money", "calendar", "dial", "plate")}      # a number stands beside its thing; "" = the drawer takes it from the text ("11 minutes" = a clock)
 ACTIONS = ("idle", "talk", "sing", "listen", "walk", "sneak", "run", "sit", "stand_up", "reach", "take", "give", "hold", "stick", "write", "point", "hit", "throw", "push", "eat", "jump", "dive", "fall", "sleep", "panic", "celebrate", "hug", "shrug", "sly_look",

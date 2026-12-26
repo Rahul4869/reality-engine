@@ -16,6 +16,21 @@ export const cardTurn = (hand, eye, yaw) => { const a = Math.atan2(eye.x - hand.
 // the slow push in: the picture is so many times wider than its frame at frame n (push = [from, to, how much in all]); it eases in and out and ends on the frame the row names
 export const pushed = (s, n) => s.push ? 1 + s.push[2] * (1 - ease((n - s.push[0]) / Math.max(s.push[1] - s.push[0], 1))) : 1;
 export const wider = (c, f) => f === 1 ? c : { ...c, fov: 2 * Math.atan(Math.tan(c.fov * Math.PI / 360) * f) * 180 / Math.PI };
+// THE WHIP PAN: off = frame from the cut (-4..-1 the last frames of the row before, 0..3 the first of this one); the turn speeds up from rest to the cut and slows to rest after it, eased either way
+export const WHIP_FRAMES = 4, WHIP_TURN = 1.15;      // frames each side of the cut; the turn when the other shot stands in another place (its yaw says nothing here)
+export function whipProgress(f) { const k = clamp((f + WHIP_FRAMES) / (2 * WHIP_FRAMES)); return k * k * (3 - 2 * k); }
+export function whipSpeed(f) { return whipProgress(f + 1) - whipProgress(f); }      // share of the turn in the frame starting f frames from the cut: greatest at the cut, the same either side of it
+const whipYaw = c => Math.atan2(c.look[0] - c.p[0], c.look[2] - c.p[2]);
+// own = this side's camera (before the cut off < 0, after it off >= 0), other = the camera across the cut or null in another place; join null: own unchanged
+export function whipCamera(own, other, off, join, asp = 16 / 9, width = 1920) {
+  if (!join || !own) return own;
+  const sign = join === 'whip_left' ? -1 : 1, s = off + 0.5, yaw = whipYaw(own);
+  let amt = WHIP_TURN;
+  if (other) { const prev = off < 0 ? yaw : whipYaw(other), next = off < 0 ? whipYaw(other) : yaw; amt = ((sign * (next - prev)) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) || WHIP_TURN; }
+  const delta = sign * amt * (off < 0 ? whipProgress(s) : whipProgress(s) - 1), dist = Math.hypot(own.look[0] - own.p[0], own.look[2] - own.p[2]), ny = yaw + delta;
+  const speed = whipSpeed(off), smear = amt * speed / (2 * Math.atan(Math.tan(own.fov * Math.PI / 360) * asp)) * width;      // as long as the camera moves in one frame, in pictures
+  return { ...own, look: [own.p[0] + dist * Math.sin(ny), own.look[1], own.p[2] + dist * Math.cos(ny)], amt, speed, smear, whip: { off, sign, amt, speed, smear } };
+}
 const tall0 = m => (m && m.eye ? m.eye - HEAD.eye : 0);      // so much higher or lower than his are this one's eyes; hair = so much higher stands the hair (a bun)
 const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), near = (p, a, b) => { const dx = b[0] - a[0], dz = b[2] - a[2], k = clamp(((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / (dx * dx + dz * dz || 1)); return Math.hypot(p[0] - a[0] - k * dx, p[2] - a[2] - k * dz); };
 const seat = (cam, people, things) => { const who = cam.on === 'all' ? Object.keys(people) : people[cam.on] ? [cam.on] : [], thing = !who.length && things[cam.on]; return { who, thing, open: !SIZES[cam.size] || (!who.length && !thing) }; };

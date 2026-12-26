@@ -273,7 +273,7 @@ export function gazeTurn(prev, cur, t) {
   const { ke, kh, kb } = lookK(Math.max(t, 0)), fr = Math.max(t, 0) * 25, between = (a, b, k) => a + wrap(b - a) * k;
   const pHead = prev.body + prev.head, pGaze = pHead + prev.eyes, cHead = cur.body + cur.head, cGaze = cHead + cur.eyes, pPitch = prev.pitch || 0, cPitch = cur.pitch || 0;
   if (cur.word === 'shut') return { body: prev.body, head: prev.head, eyes: prev.eyes, pitch: pPitch, shut: prev.word === 'shut' ? 1 : clamp(fr / 3), ke, kh, kb, near: false };
-  const near = Math.abs(wrap(cGaze - pHead)) <= 25 * PI / 180 && Math.abs(cPitch - pPitch) <= 25 * PI / 180;
+  const near = Math.abs(wrap(cGaze - pHead)) <= 25 * PI / 180 && Math.abs(cPitch - pPitch) <= 7 * PI / 180;      // the eyes have no height of their own: a look up or down is the head's, however small
   const headTo = near ? pHead + wrap(cHead - pHead) * 0.2 : cHead, pitchTo = near ? pPitch + (cPitch - pPitch) * 0.2 : cPitch;
   const body = near ? prev.body : between(prev.body, cur.body, kb), headAbs = between(pHead, headTo, kh), eyesAbs = between(pGaze, cGaze, ke);
   return { body, head: wrap(headAbs - body), eyes: wrap(eyesAbs - headAbs), pitch: pPitch + (pitchTo - pPitch) * kh,
