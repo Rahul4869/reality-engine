@@ -17,7 +17,7 @@ export const U = { // shared by every material: change once a frame
   uRes: { value: new THREE.Vector2(1920, 1080) }, uInk: { value: C('#170f1c') },
   uPx: { value: 5 }, uPxRoom: { value: 2.6 }, uVig: { value: 0.28 },
   uSat: { value: 1.6 },      // how strong the colours of the ROOMS stand (1 = as they are typed); figures keep theirs
-  // POOLS of light (law.js pools): at most five hard-edged shapes of light or shade that a place's light state lays on its room. uPN = how many are on; 0 costs one test a pixel
+  // POOLS of light (law.js pools): at most five hard-edged shapes of light or shade that a place's light state lays on its room. uPN = how many are on
   uPN: { value: 0 }, uPA: { value: V4() }, uPB: { value: V4() }, uPC: { value: V4() }, uPD: { value: V4() }, uPE: { value: V4() },
 };
 
@@ -46,13 +46,12 @@ uniform float uMoonOn,uFrOn,uFrAng,uLampOn,uRimOn,uVig,uSat; uniform vec4 uWin,u
 varying vec3 vN; varying vec3 vW; varying vec3 vL; varying vec2 vUv2; varying vec3 vV; varying vec3 vO;
 uniform float uSkin; uniform float uB[8]; uniform vec4 uSk; uniform vec3 uTone1,uTone2;
 float st(float a,float x){ float w=fwidth(x)*0.8+1e-4; return smoothstep(a-w,a+w,x); }
-uniform float uPN; uniform vec4 uPA[5],uPB[5],uPC[5],uPD[5],uPE[5];
-float poolAt(int i){ // 0 a cone from a lamp, 1 a shaft of parallel light through a window (with its cross bars), 2 a shape on the ground that widens from its source
-  vec4 a=uPA[i],b=uPB[i],u=uPC[i],v=uPD[i]; vec3 q=vW-a.xyz;
-  if(a.w<0.5) return smoothstep(b.w-0.006,b.w+0.006,dot(q,b.xyz)/max(length(q),1e-4));
-  if(a.w<1.5){ vec3 n=cross(u.xyz,v.xyz); float t=dot(q,n)/dot(b.xyz,n); if(t<0.0) return 0.0; vec3 r=q-b.xyz*t; vec2 s=abs(vec2(dot(r,u.xyz)/b.w,dot(r,v.xyz)/u.w));
-    return (1.0-smoothstep(0.985,1.015,s.x))*(1.0-smoothstep(0.985,1.015,s.y))*(v.w>0.0?step(v.w,s.x)*step(v.w,s.y):1.0); }
-  float k=dot(q,b.xyz)/b.w; if(k<0.0||k>1.0||vW.y>a.y+0.07) return 0.0; return 1.0-smoothstep(0.97,1.03,abs(dot(q,cross(vec3(0.0,1.0,0.0),b.xyz)))/mix(u.w,v.w,k)); }
+uniform vec4 uPA[5],uPB[5],uPC[5],uPD[5],uPE[5];
+// a cone from a lamp; a shaft of parallel light through a window (with its cross bars); a shape on the ground that widens from its source
+float coneAt(vec4 a,vec4 b){ vec3 q=vW-a.xyz; return smoothstep(b.w-0.006,b.w+0.006,dot(q,b.xyz)/max(length(q),1e-4)); }
+float shaftAt(vec4 a,vec4 b,vec4 u,vec4 v){ vec3 q=vW-a.xyz, n=cross(u.xyz,v.xyz); float t=dot(q,n)/dot(b.xyz,n); vec3 r=q-b.xyz*t; vec2 s=abs(vec2(dot(r,u.xyz)/b.w,dot(r,v.xyz)/u.w));
+  return step(0.0,t)*(1.0-smoothstep(0.985,1.015,s.x))*(1.0-smoothstep(0.985,1.015,s.y))*(v.w>0.0?step(v.w,s.x)*step(v.w,s.y):1.0); }
+float groundAt(vec4 a,vec4 b,vec4 u,vec4 v){ vec3 q=vW-a.xyz; float k=dot(q,b.xyz)/b.w; return step(0.0,k)*step(k,1.0)*step(vW.y,a.y+0.07)*(1.0-smoothstep(0.97,1.03,abs(q.z*b.x-q.x*b.z)/mix(u.w,v.w,clamp(k,0.0,1.0)))); }
 void main(){
   vec3 N = normalize(vN); if(!gl_FrontFacing) N=-N;
   vec3 V = normalize(vV);
@@ -76,7 +75,25 @@ void main(){
     float zb=0.055-0.34*vL.y+0.9*pow(max(0.09-vL.y,0.0),1.0)*0.5; m=max(m,st(0.03,vL.x*uSk.w)*st(vL.z,zb-(1.0-uSk.y)*0.22)*step(0.01,uSk.y));
     m=max(m,st(0.50,-normalize(vO).y)); float hc=(1.0-st(0.5,sh))*st(uSk.z-0.16*vL.x*vL.x*8.0,vL.y);
     c=cl*mix(mix(vec3(1.0),uTone1,m),uTone2,hc); }
-  if(uPN>0.5 && uGlow<0.5){ for(int i=0;i<5;i++){ if(float(i)>=uPN) break; float p=poolAt(i)*uPE[i].a; if(p>0.0){ vec3 tn=mix(shc*mix(uShRoom,vec3(1.0),0.55),base,lit)*uPE[i].rgb; c=mix(c,tn,p*(1.0-0.8*uFig)); } } }
+#ifdef POOL0
+  // pools of light, only as many as the place's light state lays (wearPools): a place without them pays nothing
+  vec3 shp=shc*mix(uShRoom,vec3(1.0),0.55); float on=(1.0-0.8*uFig)*step(uGlow,0.5);
+#endif
+#ifdef POOL0
+  c=mix(c,mix(shp,base,lit)*uPE[0].rgb,POOL0*uPE[0].a*on);
+#endif
+#ifdef POOL1
+  c=mix(c,mix(shp,base,lit)*uPE[1].rgb,POOL1*uPE[1].a*on);
+#endif
+#ifdef POOL2
+  c=mix(c,mix(shp,base,lit)*uPE[2].rgb,POOL2*uPE[2].a*on);
+#endif
+#ifdef POOL3
+  c=mix(c,mix(shp,base,lit)*uPE[3].rgb,POOL3*uPE[3].a*on);
+#endif
+#ifdef POOL4
+  c=mix(c,mix(shp,base,lit)*uPE[4].rgb,POOL4*uPE[4].a*on);
+#endif
   // warm lamp: three flat pools on the room, figures only get a lift
   if(uLampOn>0.0){ float d=distance(vW*vec3(1.0,0.8,1.0),uLamp.xyz*vec3(1.0,0.8,1.0))/uLamp.w;
     float p=1.0-smoothstep(0.25,1.15,d); p*=1.0-uGlow;
@@ -113,6 +130,12 @@ export const RATIO = { main: [0.850, 0.748, 0.870], contact: [0.635, 0.545, 0.70
 export const tone = (skin, n) => { const c = C(skin), r = RATIO[n], k = U.uKeyFig.value, s = U.uShFig.value; return new THREE.Color(c.r * r[0] * k.r / s.r, c.g * r[1] * k.g / s.g, c.b * r[2] * k.b / s.b); }; // as the shade of a figure's material
 export const toneLit = (skin, n) => { const c = C(skin), r = RATIO[n]; return '#' + new THREE.Color(c.r * r[0], c.g * r[1], c.b * r[2]).getHexString(THREE.LinearSRGBColorSpace); };
 let blank = null;
+// the shader of a material carries only the pools that are on, each written out for its kind (a loop over five cost half as much time again)
+export function wearPools(root) {
+  const d = {}; for (let i = 0; i < U.uPN.value; i++) { const k = U.uPA.value[i].w, a = `uPA[${i}],uPB[${i}]`; d['POOL' + i] = k < 0.5 ? `coneAt(${a})` : `${k < 1.5 ? 'shaftAt' : 'groundAt'}(${a},uPC[${i}],uPD[${i}])`; }
+  const key = JSON.stringify(d);
+  root.traverse(o => { for (const m of [].concat(o.material || [])) { if (!m.fragmentShader?.includes('POOL0') || (m.userData.pools || '{}') === key) continue; const n = { ...m.defines }; for (let i = 0; i < 5; i++) delete n['POOL' + i]; m.defines = Object.assign(n, d); m.userData.pools = key; m.needsUpdate = true; } });
+}
 export function mat(color, o = {}) {
   if (!blank) { blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blank.needsUpdate = true; }
   const lights = THREE.UniformsUtils.clone(THREE.UniformsLib.lights);

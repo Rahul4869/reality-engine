@@ -4,7 +4,7 @@
 //   1 two tones a material, the shade coloured: never grey, never black        2 one key light with a direction and a hard shadow edge
 //   3 the wall behind a face is one calm colour, 45 of 255 away from hair and skin        4 mean chroma of the empty room 30 or more
 //   5 no more than six colours        6 a thing at the lower edge of a wide picture
-import * as THREE from 'three'; import { U } from './ink.js'; import { Kit, ROLES, dark } from './stock.js';   // dark() takes a colour, never a '$role'
+import * as THREE from 'three'; import { U, wearPools } from './ink.js'; import { Kit, ROLES, dark } from './stock.js';   // dark() takes a colour, never a '$role'
 export const LAW = { apart: 45, calm: 0.7, chroma: 30, colours: 6, hair: 42, skin: 168, shade: 0.86, black: 0.03, shadeChroma: 10, edge: 0.06 };
 const C = h => new THREE.Color(h), UP = new THREE.Vector3(0, 1, 0), v3 = a => new THREE.Vector3(...a);
 export const luma = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
@@ -62,7 +62,7 @@ export function load(make, o = {}) {
   const K = make(o), L = K.light, S = K.see || (() => {}); K.states ||= ['day', 'evening', 'night']; K.fg ||= {};
   for (const v of ['front', 'left', 'right']) if (K.views?.[v] && !K.fg[v]) near(K, v, { x: v === 'right' ? 0.5 : -0.5 }, plainEdge(K.edge?.[0] || '#1d2c52', K.edge?.[1] || '#c58a3c'));
   const sat = K.sat ?? liftOf(K.root);
-  K.light = n => { const s = K.states.includes(n) ? n : K.states.includes(ALIAS[n]) ? ALIAS[n] : 'day'; U.uPN.value = 0; U.uSat.value = 1.6; const r = L(s); U.uSat.value = sat; if (K.tint) { const [a, b] = TINTS[s] || TINTS.day; U.uKeyRoom.value.set(a); U.uShRoom.value.set(b); } U.uShRoom.value.copy(shadeOf(U.uKeyRoom.value, U.uShRoom.value)); K.state = s; return r; };
+  K.light = n => { const s = K.states.includes(n) ? n : K.states.includes(ALIAS[n]) ? ALIAS[n] : 'day'; U.uPN.value = 0; U.uSat.value = 1.6; const r = L(s); wearPools(K.root); U.uSat.value = sat; if (K.tint) { const [a, b] = TINTS[s] || TINTS.day; U.uKeyRoom.value.set(a); U.uShRoom.value.set(b); } U.uShRoom.value.copy(shadeOf(U.uKeyRoom.value, U.uShRoom.value)); K.state = s; return r; };
   K.see = (v, wide = false) => { S(v); for (const [k, g] of Object.entries(K.fg)) g.visible = !!wide && k === v; };
   return K;
 }
