@@ -23,7 +23,7 @@ WORDS = {"kind": ("scene", "insert"),
          "move": ("still", "follow", "push_in", "pull_back", "round"),
          "insert": ("note", "number", "dial", "clock", "photo", "phone", "sign", "map", "list"),
          "with": ("clock", "money", "calendar", "dial", "plate")}      # a number stands beside its thing; "" = the drawer takes it from the text ("11 minutes" = a clock)
-ACTIONS = ("idle", "talk", "sing", "listen", "walk", "sneak", "run", "sit", "stand_up", "reach", "take", "give", "hold", "stick", "write", "point", "hit", "throw", "push", "eat", "jump", "dive", "fall", "sleep", "panic", "celebrate", "hug", "shrug")
+ACTIONS = ("idle", "talk", "sing", "listen", "walk", "sneak", "run", "sit", "stand_up", "reach", "take", "give", "hold", "stick", "write", "point", "hit", "throw", "push", "eat", "jump", "dive", "fall", "sleep", "panic", "celebrate", "hug", "shrug", "sly_look")
 GOES = ("walk", "sneak", "run", "dive", "push")      # these want a to_spot
 FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
 KEYS = ("line", "word", "kind", "place", "set", "light", "camera", "who", "things", "insert", "beats", "wants", "sound")

@@ -13,6 +13,9 @@ export function K(t, keys) {
 }
 export const seg = (t, a, b, e = 'io') => E[e](clamp((t - a) / (b - a)));
 export const ring = (t, t0, f = 5, d = 5) => t < t0 ? 0 : Math.exp(-d * (t - t0)) * Math.sin((t - t0) * f * 2 * Math.PI);
+// A STRUCK THING ON A WALL (lamp, picture, clock): one large swing that dies, never a flicker. Degrees round its fixing, t0 = the moment it is struck; size 1 = 13 degrees. Its shadow follows by itself
+const WOB = [[0, 0], [2, -13], [5, 8], [8, -4.5], [12, 2.2], [16, -0.9], [19, 0]];
+export function wobble(t, t0, size = 1) { const x = (t - t0) * 25; if (x <= 0 || x >= 19) return 0; let i = 1; while (WOB[i][0] < x) i++; const [a, p] = WOB[i - 1], [b, q] = WOB[i]; return size * (p + (q - p) * (0.5 - 0.5 * Math.cos(Math.PI * (x - a) / (b - a)))); }
 export const noise = (t, s = 0) => (Math.sin(t * 1.7 + s * 5.1) + Math.sin(t * 2.9 + s * 2.3) * 0.6 + Math.sin(t * 5.3 + s * 7.7) * 0.25) / 1.85;
 export const blink = (t, times, len = 0.2) => { let b = 0; for (const x of times) { const k = (t - x) / len; if (k > 0 && k < 1) b = Math.max(b, k < 0.35 ? k / 0.35 : k < 0.5 ? 1 : 1 - (k - 0.5) / 0.5); } return b; };
 // pose data: plain objects of numbers / arrays, mixed part by part
