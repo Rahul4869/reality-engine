@@ -228,7 +228,7 @@ def test_a_job_killed_in_a_paid_call_never_pays_it_twice(road, monkeypatch):
     with pytest.raises(Killed): CF.run(NOW)
     v = len([c for c in road.calls if c[0] == "voice"]); r = CF.run(NOW); assert not r["ok"] and "paid" in r["why"] and len([c for c in road.calls if c[0] == "voice"]) == v
 
-def test_the_row_says_sending_before_an_upload_and_a_start_that_finds_it_holds_the_film(road, monkeypatch):
+def test_the_row_says_sending_before_an_upload_and_a_start_that_finds_it_asks_our_list_first(road, monkeypatch):
     from whatifs import comicfilm as CF, drift as DR, notify as NT
     cards = []; monkeypatch.setattr(NT, "send", lambda kind, text, *a, **k: cards.append(text)); seen = []
     def quota(path, title, desc, ep, **k): seen.append(row(ep)["status"]); raise DR.QuotaHeld("no request was sent")
@@ -236,9 +236,9 @@ def test_the_row_says_sending_before_an_upload_and_a_start_that_finds_it_holds_t
     def dies(path, title, desc, ep, **k): seen.append(row(ep)["status"]); raise Killed()
     monkeypatch.setattr(SPO, "_publish_long", dies)
     with pytest.raises(Killed): CF.run(NOW)
-    assert row(fid)["status"] == "SENDING" and CF.due(NOW) == "send"; r = CF.run(NOW); assert not r["ok"] and row(fid)["status"].startswith("HELD") and len(seen) == 2 and len(cards) == 1
+    assert row(fid)["status"] == "SENDING" and CF.due(NOW) != "send" and len(seen) == 2 and cards == []      # its upload waits its day (tests/test_job89.py, D)
     ups = []; monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, **k: ups.append(ep) or {"yt_id": "v2", "status": "PUBLIC"})
-    assert CF.due(NOW) != "send" and CF.run(NOW)["ok"] and fid not in ups and len(ups) == 1 and row(fid)["status"].startswith("HELD")
+    assert CF.run(NOW)["ok"] and fid not in ups and len(ups) == 1 and row(fid)["status"] == "SENDING"
 
 def test_the_paper_is_closed_before_anything_after_it_can_fail(road, monkeypatch):
     from whatifs import comicfilm as CF, notify as NT, storyshort as ST
