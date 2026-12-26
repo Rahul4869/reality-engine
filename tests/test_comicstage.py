@@ -87,3 +87,10 @@ def test_the_drawer_is_asked_with_node_and_its_last_line_is_read(tmp_path, monke
 def test_a_machine_without_node_or_three_says_so_plainly(monkeypatch):
     monkeypatch.setattr(CG.shutil, "which", lambda n: None)
     with pytest.raises(CG.NotDrawn, match="node"): CG.ready()
+
+def test_what_the_library_lacks_is_said_once(tmp_path, drawn, monkeypatch):
+    """The drawer puts a stand-in where a deed or a thing is missing and names it beside its notes: that goes into the film's notes, never lost and never a crash."""
+    good = CG.run_draw
+    def run(paper, out, a, b, **k): got = good(paper, out, a, b, **k); json.dump({"0": {"life": 0.01}, "lacks": {"deed hug": 1}}, open(os.path.join(out, "notes.json"), "w")); return got
+    monkeypatch.setattr(CG, "run_draw", run); out = str(tmp_path / "silent.mp4")
+    for _ in range(2): notes = []; CG.film(ROWS[:4], {}, clock(4), out, notes=notes); assert notes == ["the stage lacks deed hug"] and CG.LAST["rows"]["2"] == {"life": 0.01}
