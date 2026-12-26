@@ -46,7 +46,7 @@ def current():
     return next((d for r, d in papers() if not str(r.get("short_id") or "").strip()), None)
 
 def _keep(p, now=None): SPL._row(PAPER, p["id"], now, json=SPL._js(p))
-def _close(p, how, now=None): SPL._row(PAPER, p["id"], now, short_id=str(how)[:200], json=SPL._js(p))
+def _close(p, how, now=None): p["closed"] = iso(now or now_utc()); SPL._row(PAPER, p["id"], now, short_id=str(how)[:200], json=SPL._js(p))
 
 def begin(now):
     """The oldest waiting idea is taken: its paper is written first, then the idea says "taken". None = no idea waits."""
@@ -162,7 +162,7 @@ def _pays(p, what, need, after):
         raise Held(f"money: Rs {had:.0f} are spent or out, {what} costs Rs {n:.0f} at most and Rs {rest:.0f} are still to come; Rs {top:.0f} is the most" + (f" (tried: {', '.join(tried)})" if tried else ""))
     n = need(p) if callable(need) else float(need); rest = rest_inr(p, after)
     if f != was: log(f"comic film {p['id']}: for its money it goes on with {', '.join(tried)}", "INFO", p["id"]); _keep(p)
-    ok, why = G.extras_allowed(n + rest, kind="spinoff")
+    ok, why = G.extras_allowed(n + rest, kind="film", ref=p["id"])
     if not ok: raise Waits(f"money: {why}")
 
 @__import__("contextlib").contextmanager
@@ -731,11 +731,26 @@ def _due(now):
     if unsent(now): return "send"
     p = current(); after = parse_iso((p or {}).get("after"))
     if p: return "" if after and now < after else "film"
-    return "film" if ideas() and begun(now) < S("COMIC_FILMS_MONTH", int) else ""
+    return "film" if ideas() and room(now) else ""
+
+def _alive(r):
+    """Does this paper count as a film begun: in the making, or made. One given up does not."""
+    return str(r.get("short_id") or "").strip().split(":")[0] in ("", "made")
 
 def begun(now):
-    """How many comic films were begun in this calendar month (UTC): their papers."""
-    return sum(1 for r, _d in papers() if (t := parse_iso(r.get("ts"))) and (t.year, t.month) == (now.year, now.month))
+    """How many comic films of this calendar month (UTC) count: their papers, alive or made."""
+    return sum(1 for r, _d in papers() if _alive(r) and (t := parse_iso(r.get("ts"))) and (t.year, t.month) == (now.year, now.month))
+
+def week_most(now):
+    """So many films may be begun in 7 days: COMIC_WEEK_THEN only when the last three finished films passed every look at once (no mend round, not drawn again) and none that did not finished in the last 7 days."""
+    done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")), _alive(r) and not d.get("rounds") and not d.get("again")) for r, d in papers() if str(r.get("short_id") or "").strip()), key=lambda x: x[0])
+    fast = len(done) >= 3 and all(ok for _t, ok in done[-3:]) and all(ok for t, ok in done if now - t < dt.timedelta(days=7))
+    return S("COMIC_WEEK_THEN" if fast else "COMIC_WEEK_FIRST", int)
+
+def room(now):
+    """May one more film be begun: inside the month's cell and the week's pace."""
+    week = sum(1 for r, _d in papers() if _alive(r) and (t := parse_iso(r.get("ts"))) and now - t < dt.timedelta(days=7))
+    return begun(now) < S("COMIC_FILMS_MONTH", int) and week < week_most(now)
 
 def run(now=None, hand=False):
     """One job of the comic films. hand = started by hand (LONG_ALONE "comic..."): its film goes up private. Never raises."""
@@ -750,8 +765,8 @@ def run(now=None, hand=False):
 
 def _film(now, private):
     from whatifs import governor as G
-    p = current() or (begin(now) if begun(now) < S("COMIC_FILMS_MONTH", int) else None)
-    if not p: return {"ok": False, "skipped": "no idea waits, or this month began its films"}
+    p = current() or (begin(now) if room(now) else None)
+    if not p: return {"ok": False, "skipped": "no idea waits, or the week or the month began its films"}
     p["jobs"] = int(p.get("jobs") or 0) + 1; p.pop("after", None); _keep(p, now)
     try:
         if p["jobs"] > JOBS_MOST: raise Held(f"{JOBS_MOST} jobs did not finish it")

@@ -93,3 +93,31 @@ def test_n_a_silent_line_buys_no_voice_and_moves_the_lines_after_it(road, monkey
     assert road.calls == [("voice", 2)] and got["seconds"] == 11.5 and abs(sf.info(os.path.join(wd, "voice.wav")).duration - 11.5) < 0.01
     assert len(ls) == 4 and all(ls[i]["first"] == ls[i]["last"] for i in (0, 2)) and words[ls[0]["first"]] == {"w": "", "t0": 0.0, "t1": 1.5} and words[ls[2]["first"]] == {"w": "", "t0": 4.0, "t1": 8.0}
     assert words[ls[1]["first"]]["t0"] == 1.5 and words[ls[3]["first"]]["t0"] == 8.5 and CF.pieces(lines) == [[1, 3]]
+
+
+# ------------------------------------------------------------------ F: the month's door, one count, the pace of a week
+def _done(n, days=1, state="made", rounds=0, again=0):
+    """A closed paper of a film begun and closed `days` ago."""
+    from whatifs import setplan as SPL
+    at = NOW - dt.timedelta(days=days); fid = f"SC-{state}-{n}-{days}"
+    SPL._row(CF.PAPER, fid, at, short_id=f"{state}: x", json=SPL._js({"id": fid, "rounds": rounds, "again": again, "closed": core.iso(at)}))
+
+def test_f_the_film_asks_the_months_door_as_a_film_with_its_id(road, monkeypatch):
+    from whatifs import governor as G
+    asked = []; monkeypatch.setattr(G, "extras_allowed", lambda inr, kind="extra", ref=None: asked.append((kind, ref)) or (True, ""))
+    r = CF.run(NOW); assert r["ok"] and asked and set(asked) == {("film", r["id"])}
+
+def test_f_a_film_given_up_does_not_count_as_begun():
+    _done(1); _done(2, state="none")
+    assert CF.begun(NOW) == 1
+
+def test_f_three_a_week_and_five_only_after_three_films_that_passed_every_look(road):
+    assert core.DEFAULTS["COMIC_WEEK_FIRST"][0] == "3" and core.DEFAULTS["COMIC_WEEK_THEN"][0] == "5"
+    for n in range(3): _done(n, days=2)
+    assert CF.week_most(NOW) == 5 and CF.due(NOW) == "film"
+    _done(7, days=3, rounds=1); assert CF.week_most(NOW) == 3 and CF.due(NOW) == ""
+
+def test_f_a_film_that_did_not_pass_clean_holds_the_first_pace_for_a_week():
+    _done(9, days=6, again=1)
+    for n in range(3): _done(n, days=1)
+    assert CF.week_most(NOW) == 3 and CF.week_most(NOW + dt.timedelta(days=2)) == 5
