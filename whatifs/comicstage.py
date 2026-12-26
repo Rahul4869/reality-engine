@@ -46,10 +46,10 @@ def ready():
     if not os.path.isdir(os.path.join(STAGE, "node_modules", "three")): raise NotDrawn("three.js is not installed: run npm ci in whatifs/stage")
 
 
-def run_draw(paper, out, a, b, procs=2, gl="", limit=5000, size=()):
+def run_draw(paper, out, a, b, procs=2, gl="", limit=5000, size=(), more=()):
     """Frames a to b of a scene paper into the folder out, by draw.mjs; its last line says how it went."""
     ready()
-    cmd = ["node", os.path.join(STAGE, "draw.mjs"), f"paper={paper}", f"out={out}", f"from={a}", f"to={b}", f"procs={procs}", f"limit={limit}", *([f"gl={gl}"] if gl else []), *([f"w={size[0]}", f"h={size[1]}"] if size else [])]
+    cmd = ["node", os.path.join(STAGE, "draw.mjs"), f"paper={paper}", f"out={out}", f"from={a}", f"to={b}", f"procs={procs}", f"limit={limit}", *([f"gl={gl}"] if gl else []), *([f"w={size[0]}", f"h={size[1]}"] if size else []), *more]
     try: r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=limit + 120)      # a little more: the drawer stops itself first
     except subprocess.TimeoutExpired: raise NotDrawn(f"the drawer did not end within {limit + 120} seconds")
     lines = [x for x in (r.stdout or "").splitlines() if x.strip()]
@@ -65,7 +65,7 @@ def stage_mark(place):
     h = hashlib.md5()
     for f in sorted(glob.glob(os.path.join(glob.escape(STAGE), "*.js")), key=os.path.basename):
         n = os.path.basename(f)
-        if n.startswith("place_") and n != f"place_{place}.js": continue
+        if n == "cover.js" or n.startswith("place_") and n != f"place_{place}.js": continue      # the cover's drawer draws no scene
         with open(f, "rb") as s: h.update(n.encode() + b"\0" + s.read() + b"\0")
     return h.hexdigest()[:12]
 
