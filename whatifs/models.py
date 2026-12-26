@@ -316,6 +316,15 @@ def _cut(task, eff, cut, now=None):
             if LE.on(): LE.tell_effort_lowered(task, eff, LOWER[eff])
     except Exception as e: log(f"a cut answer of {task} was not counted: {type(e).__name__}", "WARN")
 
+def _roomy(task, cut=None):
+    """Does this role start with more room (levelexam.next_room)? Yes once CUTS answers in a row were cut and came whole with more room: each of them was paid twice. cut = what the last answer showed; kept in EFFORT_CUT. Never fails a call."""
+    try:
+        with _CUT_LOCK:
+            d = _json_setting("EFFORT_CUT"); mine = d.setdefault(task, {}); n = int(mine.get("room") or 0)
+            if n < CUTS and (cut or cut is False and n): n = n + 1 if cut else 0; mine["room"] = n; set_setting("EFFORT_CUT", json.dumps(d))
+        return n >= CUTS
+    except Exception as e: log(f"the room of {task} was not read: {type(e).__name__}", "WARN"); return False
+
 def effort_for(task, cls, now=None):
     """The effort level a Claude call runs at: EFFORT_OVERRIDES[task] > EFFORT_<CLASS>, one lower for each at which its answers kept being cut (_cut), reset automatically after 7 days. '' = do not send (the model's default)."""
     from whatifs import levelexam as LE
@@ -1223,13 +1232,19 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
     for prov, r in chain:
         if _held(prov, r):                                                     # JOB 19 (12, F6): its balance or quota ran out earlier in this job
             last = last or RuntimeError(f"{'claude' if prov == 'c' else 'gemini'} refused earlier in this job: its balance or quota ran out"); continue
-        mt = max_tokens; room_tries = 0; lowered = False; err_tries = 0
+        mt = max_tokens; room_tries = 0; lowered = False; err_tries = 0; wider = False
+        if prov == "c" and S("LEVEL_EXAM_ON", bool) and S("TRUNC_RETRY_LOWER_EFFORT", bool) and _roomy(task):
+            from whatifs import levelexam as LE
+            nxt = LE.next_room(mt, think_cap(task, eff), model(r))
+            if nxt is not None and (ROOM_GATE is None or ROOM_GATE(nxt + think_cap(task, eff))): mt, room_tries, wider = nxt, 1, True
         for attempt in range(6 if S("LEVEL_EXAM_ON", bool) else 2):
             txt = None
             try:
                 txt = (_claude(r, system, prompt, mt, temperature, search, episode, eff, fanout, task) if prov == "c"
                        else _gemini(r, str(system), prompt, mt, temperature, search, want_json, episode=episode))
-                if prov == "c" and not lowered: _cut(task, eff, False)
+                if prov == "c" and not lowered:
+                    _cut(task, eff, False)
+                    if not wider and S("LEVEL_EXAM_ON", bool): _roomy(task, bool(room_tries))
                 if want_json:
                     try: res = parse_json(txt)
                     except ValueError:
@@ -1271,7 +1286,9 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 if parse_fails >= 3: raise RuntimeError(f"all models failed for {task}: {last}")
                 if err_tries >= 2: break
                 time.sleep(3 + 5 * (err_tries - 1))
-            except NoRoom as e: last = e; log(f"{task} via {r}: {e} - a cheaper model may still fit", "WARN", episode); break
+            except NoRoom as e:
+                if wider: mt, room_tries, wider = max_tokens, 0, False; continue      # nothing was sent: the usual room may still fit
+                last = e; log(f"{task} via {r}: {e} - a cheaper model may still fit", "WARN", episode); break
             except (FlexRefused, FlexWaited) as e:
                 last = e; err_tries += 1; log(f"{task} via {r}: {e} - its next try asks at the normal price", "WARN", episode)
                 if err_tries >= 2: break
@@ -1386,7 +1403,7 @@ def _later_settle(row, usd, toks=None, basis="measured_batch"):
     t = toks or {}
     more = dict(basis=basis, **({"in_tok": t["in"], "cache_read_tok": t["read"], "cache_write_tok": t["w5"] + t["w1h"], "out_tok": t["out"]} if t else {}))
     if _later_booked(row) is None: cost(f"claude_{row.get('family') or 'opus'}", "anthropic", t.get("out", 0), usd, row.get("episode_id"), role=row.get("role"), model=row.get("model"), cid=_later_cid(row), **more)
-    else: store().update("Cost_Log", "cid", _later_cid(row), dict(more, inr=round(usd * S("USD_INR", float), 2), units=t.get("out", 0)))
+    else: store().update("Cost_Log", "cid", _later_cid(row), dict(more, inr=round(usd * S("USD_INR", float), 2), usd=round(float(usd), 6), units=t.get("out", 0)))
     flush_costs(); refresh_spend(); FIN.forget()
 
 def _later_close(row, state, basis="batch_unbilled"):
