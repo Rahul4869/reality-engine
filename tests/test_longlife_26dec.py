@@ -20,6 +20,12 @@ def test_the_practice_writer_answers_every_step_of_a_paper_and_the_check_and_an_
     def ask(role, prompt, system="", step="", **k): steps.append(step); return json.loads(LL.answer(f"comic_{step}", prompt, system))
     try:
         got = CW.run(idea, "SCPRACTICE", ask=ask, spent=lambda ep: 0.0, keep=0, stop=5000, work=str(tmp_path / "w"), tries=(2, 1)); assert len(got["lines"]) > 100 and {"spine", "choose", "words", "readers"} <= set(steps)
+        from whatifs import scenecut as SC      # 27 Dec: five films public, no Short cut of any: no practice line asked anything
+        words, ls, us = [], [], []
+        for i, l in enumerate(got["lines"]):
+            w = l["say"].split(); first = len(words); words += [{"w": x, "t0": round(4 * i + 3.8 * k / len(w), 3), "t1": round(4 * i + 3.8 * (k + 1) / len(w), 3)} for k, x in enumerate(w)]
+            ls.append({"first": first, "last": len(words) - 1, "who": "NAR"}); us.append({"line": i, "words": [{"w": x["w"], "s": x["t0"], "e": x["t1"]} for x in words[first:]]})
+        c = SC.choose(got, {"units": us, "clock": {"words": words, "lines": ls}}); assert c and c["j"] == LL.ASKS + 1 and c["question"].endswith("?")
         LF.SAID.update({"first": '{"a": 1}', "second": '{"b": 2}'}); body = json.dumps({"requests": [{"custom_id": x, "params": {"messages": [{"role": "user", "content": c}]}} for x, c in (("1", "second"), ("2", [{"type": "text", "text": "first"}]))]})
         assert LF.hint("POST", "https://api.anthropic.com/v1/messages/batches", body)["texts"] == ['{"b": 2}', '{"a": 1}']
         assert CK.read_look(json.loads(LL.look(CK.STILLS_Q)), "still", CK.STILLS) == [] and json.loads(LL.look(CR.PAINTED_LOOK_Q.replace("{words}", "GET OUT")))["words"] == "GET OUT" and LL.look("What is this?") is None

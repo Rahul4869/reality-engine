@@ -17,6 +17,7 @@ TAIL_S = 2.5                           # it ends at most so long after the answe
 WHATIF_PAUSE = 0.25                    # between the film's "What if ..." and the scene
 SECOND_BY_S = 2.0                      # a second person or creature is in the picture by then
 AGAIN_VIEWS = 1500                     # the first scene of a film passed: a second one may be cut (lifetime.STEP_PASSED)
+NOT_PUBLIC = "its film is not public yet"
 TRIES = 3                              # so many tries to draw and finish one scene
 STRONG = ("scared", "surprised", "angry", "laugh", "sad")
 QUIET = (None, "", "idle", "talk", "listen", "sit", "stand_up")      # what is no deed
@@ -245,13 +246,19 @@ def views(ep):
     except ValueError: pass
     return max(seen, default=0)
 
-def due(now=None):
-    """The long film a scene job would work on now, "" = none. Reading only: the scene in the making; else the newest public film without one; else one whose only scene passed AGAIN_VIEWS."""
+def _waits(lid, now):
+    """Is that film up and private until its hour? By the time its own sending wrote down (comicfilm._try); no row or no time = it is not known, the job asks YouTube."""
+    from whatifs import comicfilm as CF
+    at = parse_iso(CF._tried(lid).get("at") or ""); return bool(at and at > (now or now_utc()))
+
+def due(now=None, but=()):
+    """The long film a scene job would work on now, "" = none. Reading only: the scene in the making; else the newest public film without one; else one whose only scene passed AGAIN_VIEWS.
+    A film that waits for its hour keeps no other from its Short; but = the films this job found not public."""
     if not on(): return ""
     from whatifs import manage as MG
     if MG.paused(): return ""
-    all_ = {str(r.get("id")) for r in ST.rows(KIND)}; got = [str(r["id"]) for r in films()]
-    begun = next((i for i in all_ if _state(i)["now"]), "")
+    all_ = {str(r.get("id")) for r in ST.rows(KIND)}; got = [i for i in (str(r["id"]) for r in films()) if i not in but and not _waits(i, now)]
+    begun = next((i for i in all_ if i not in but and _state(i)["now"]), "")
     if begun: return begun
     for lid in got:
         st = _state(lid)
@@ -263,11 +270,14 @@ def due(now=None):
 
 
 # ------------------------------------------------------------------ one scene, step by step
-def run(lid, now=None):
+def run(lid, now=None, but=()):
     """The scene of film `lid` as far as this job carries it; a job that breaks off is taken up by the next. Never raises."""
     now = now or now_utc()
     if not on(): return {"ok": False, "skipped": "off"}
-    try: return _run(lid, now)
+    try:
+        out = _run(lid, now)
+        if out.get("skipped") == NOT_PUBLIC and (other := due(now, (*but, lid))): return run(other, now, (*but, lid))      # one that is private or taken away keeps no other from its Short
+        return out
     except Exception as x:
         log(f"scene of {lid}: the job broke: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return {"ok": False, "why": scrub(x)[:200], "id": lid}
 
@@ -278,7 +288,7 @@ def _run(lid, now):
     from whatifs import publicdoor as DOOR, publish as PUB, shorts2 as SH, storyrun as STR
     long_ = next((r for r in films() if str(r["id"]) == lid), None)
     if not long_: return {"ok": False, "skipped": "no public film of this id", "id": lid}
-    if PUB.yt_status(long_["yt_id"]) != "public": return {"ok": False, "skipped": "its film is not public yet", "id": lid}
+    if PUB.yt_status(long_["yt_id"]) != "public": return {"ok": False, "skipped": NOT_PUBLIC, "id": lid}
     st = _state(lid); film = {"id": lid}; wd = os.path.join(WORK, f"{lid}_scene"); src = os.path.join(wd, "film"); os.makedirs(src, exist_ok=True)
     have = SF._back(film, src, "script"); have.update(SF._back(film, src, "voice"))
     if not {"script", "voice"} <= set(have): st.update(no="its script and voices are not kept", now=None); _keep(lid, st, now); return {"ok": False, "why": st["no"], "id": lid}
