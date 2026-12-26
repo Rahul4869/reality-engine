@@ -64,7 +64,8 @@ LIFE = {"street": {"day": {"walk_by": 12, "hold_phone": 2}, "evening": {"walk_by
         "bus": {"day": {"sit": 10}, "evening": {"sit": 8}, "night": {"sit": 5}},
         "office": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 1}},
         "canteen": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}},
-        "coffee": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}, "rain": {"stand": 3}}}
+        "coffee": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}, "rain": {"stand": 3}},
+        "runway": {"day": {"stand": 3, "walk_by": 2}, "evening": {"stand": 2}, "night": {"stand": 1}, "rain": {"stand": 1}}}
 
 
 def life(rows):
