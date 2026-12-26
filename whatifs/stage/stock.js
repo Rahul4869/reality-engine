@@ -20,14 +20,18 @@ function smooth(g) { // ink hull normals: the mean of the normals that meet in o
   for (let i = 0; i < p.count; i++) { const a = map.get(key(i)), l = Math.hypot(...a) || 1; out[i * 3] = a[0] / l; out[i * 3 + 1] = a[1] / l; out[i * 3 + 2] = a[2] / l; }
   return new THREE.BufferAttribute(out, 3);
 }
-export class Kit { // o: {line, glow, flat, cast}
+// PAINT: a colour written as '$name' is a role: its colour comes from the Kit's o.pal and a light state may repaint it (law.js paint)
+export const ROLES = [''];
+export const role = n => { let i = ROLES.indexOf(n); if (i < 0) i = ROLES.push(n) - 1; return i; };
+export class Kit { // o: {line, glow, flat, cast, pal}
   constructor(o = {}) { this.o = o; this.parts = []; this.solids = []; }
   add(geo, col, x, y, z, o = {}) {
     let g = geo.index ? geo.toNonIndexed() : geo; g.deleteAttribute('uv'); g.setAttribute('onormal', o.hard ? g.getAttribute('normal').clone() : smooth(g));
     const M = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx || 0, o.ry || 0, o.rz || 0, o.order || 'YXZ')), new THREE.Vector3(1, 1, 1));
     if (o.m) M.premultiply(o.m); g.applyMatrix4(M); const on = g.getAttribute('onormal'), nm = new THREE.Matrix3().getNormalMatrix(M), v = new THREE.Vector3();
     for (let i = 0; i < on.count; i++) { v.fromBufferAttribute(on, i).applyMatrix3(nm).normalize(); on.setXYZ(i, v.x, v.y, v.z); }
-    const n = g.getAttribute('position').count, a = new Float32Array(n * 3), s = new Float32Array(n * 3), c1 = C(col), c2 = C(o.sh || dark(col)); for (let i = 0; i < n; i++) { a.set([c1.r, c1.g, c1.b], i * 3); s.set([c2.r, c2.g, c2.b], i * 3); }
+    let r = 0; if (col[0] === '$') { r = role(col.slice(1)); col = this.o.pal?.[col.slice(1)] || '#808080'; }
+    const n = g.getAttribute('position').count, a = new Float32Array(n * 3), s = new Float32Array(n * 3), c1 = C(col), c2 = C(o.sh || dark(col)); g.setAttribute('aRole', new THREE.BufferAttribute(new Float32Array(n).fill(r), 1)); for (let i = 0; i < n; i++) { a.set([c1.r, c1.g, c1.b], i * 3); s.set([c2.r, c2.g, c2.b], i * 3); }
     g.setAttribute('aCol', new THREE.BufferAttribute(a, 3)); g.setAttribute('aSh', new THREE.BufferAttribute(s, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
     const L = o.line ?? this.o.line ?? 1; this.parts.push({ g, L }); if (o.solid !== false && !this.o.nosolid) { g.computeBoundingBox(); this.solids.push(g.boundingBox.clone()); } return this;
   }

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 THREE.ColorManagement.enabled = false;
 
 const C = h => new THREE.Color(h);
+const V4 = () => Array.from({ length: 5 }, () => new THREE.Vector4());
 export const U = { // shared by every material: change once a frame
   uKeyDir: { value: new THREE.Vector3(-0.35, 0.8, 0.55).normalize() },
   uKeyFig: { value: C('#fff6e6') }, uShFig: { value: C('#b3a6c4') },   // figures: lit / shade tint
@@ -16,6 +17,8 @@ export const U = { // shared by every material: change once a frame
   uRes: { value: new THREE.Vector2(1920, 1080) }, uInk: { value: C('#170f1c') },
   uPx: { value: 5 }, uPxRoom: { value: 2.6 }, uVig: { value: 0.28 },
   uSat: { value: 1.6 },      // how strong the colours of the ROOMS stand (1 = as they are typed); figures keep theirs
+  // POOLS of light (law.js pools): at most five hard-edged shapes of light or shade that a place's light state lays on its room. uPN = how many are on; 0 costs one test a pixel
+  uPN: { value: 0 }, uPA: { value: V4() }, uPB: { value: V4() }, uPC: { value: V4() }, uPD: { value: V4() }, uPE: { value: V4() },
 };
 
 const VS = /* glsl */`
@@ -43,6 +46,13 @@ uniform float uMoonOn,uFrOn,uFrAng,uLampOn,uRimOn,uVig,uSat; uniform vec4 uWin,u
 varying vec3 vN; varying vec3 vW; varying vec3 vL; varying vec2 vUv2; varying vec3 vV; varying vec3 vO;
 uniform float uSkin; uniform float uB[8]; uniform vec4 uSk; uniform vec3 uTone1,uTone2;
 float st(float a,float x){ float w=fwidth(x)*0.8+1e-4; return smoothstep(a-w,a+w,x); }
+uniform float uPN; uniform vec4 uPA[5],uPB[5],uPC[5],uPD[5],uPE[5];
+float poolAt(int i){ // 0 a cone from a lamp, 1 a shaft of parallel light through a window (with its cross bars), 2 a shape on the ground that widens from its source
+  vec4 a=uPA[i],b=uPB[i],u=uPC[i],v=uPD[i]; vec3 q=vW-a.xyz;
+  if(a.w<0.5) return smoothstep(b.w-0.006,b.w+0.006,dot(q,b.xyz)/max(length(q),1e-4));
+  if(a.w<1.5){ vec3 n=cross(u.xyz,v.xyz); float t=dot(q,n)/dot(b.xyz,n); if(t<0.0) return 0.0; vec3 r=q-b.xyz*t; vec2 s=abs(vec2(dot(r,u.xyz)/b.w,dot(r,v.xyz)/u.w));
+    return (1.0-smoothstep(0.985,1.015,s.x))*(1.0-smoothstep(0.985,1.015,s.y))*(v.w>0.0?step(v.w,s.x)*step(v.w,s.y):1.0); }
+  float k=dot(q,b.xyz)/b.w; if(k<0.0||k>1.0||vW.y>a.y+0.07) return 0.0; return 1.0-smoothstep(0.97,1.03,abs(dot(q,cross(vec3(0.0,1.0,0.0),b.xyz)))/mix(u.w,v.w,k)); }
 void main(){
   vec3 N = normalize(vN); if(!gl_FrontFacing) N=-N;
   vec3 V = normalize(vV);
@@ -66,6 +76,7 @@ void main(){
     float zb=0.055-0.34*vL.y+0.9*pow(max(0.09-vL.y,0.0),1.0)*0.5; m=max(m,st(0.03,vL.x*uSk.w)*st(vL.z,zb-(1.0-uSk.y)*0.22)*step(0.01,uSk.y));
     m=max(m,st(0.50,-normalize(vO).y)); float hc=(1.0-st(0.5,sh))*st(uSk.z-0.16*vL.x*vL.x*8.0,vL.y);
     c=cl*mix(mix(vec3(1.0),uTone1,m),uTone2,hc); }
+  if(uPN>0.5 && uGlow<0.5){ for(int i=0;i<5;i++){ if(float(i)>=uPN) break; float p=poolAt(i)*uPE[i].a; if(p>0.0){ vec3 tn=mix(shc*mix(uShRoom,vec3(1.0),0.55),base,lit)*uPE[i].rgb; c=mix(c,tn,p*(1.0-0.8*uFig)); } } }
   // warm lamp: three flat pools on the room, figures only get a lift
   if(uLampOn>0.0){ float d=distance(vW*vec3(1.0,0.8,1.0),uLamp.xyz*vec3(1.0,0.8,1.0))/uLamp.w;
     float p=1.0-smoothstep(0.25,1.15,d); p*=1.0-uGlow;
