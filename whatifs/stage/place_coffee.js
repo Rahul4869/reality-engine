@@ -31,6 +31,7 @@ export function place(o = {}) {
   K.lamps = [-2.6, -0.4, 3.1].map((x, i) => { const l = lamp({ kind: 'hang', shade: '#1c2c4a', len: 0.9 }); l.root.position.set(x, HH, i === 2 ? 2.4 : 1.5); return add(l.root); });
   const p = plant({ h: 1.1, leaf: '#2f7a5a', pot: '#8a4a2a' }); p.root.position.set(-3.55, 0, 3.4); add(p.root);
   const Cl = new Kit({ line: 0.8, cast: false, flat: 1 }); Cl.box(W + 0.4, 0.1, D + 0.4, '#23506a', 0, HH + 0.05, D / 2, { solid: false }); Cl.build(root);
+  K.inside = [-W / 2, W / 2, 0, HH, 0, D + 0.2];      // the inside box, from its own walls: side and back walls, floor, ceiling; the front is open
   K.spots = { window: { x: -1.5, z: 1.35, yaw: 0, what: 'window' }, counter: { x: 1.75, z: 1.8, yaw: -Math.PI / 2, what: 'counter' }, door: { x: 2.0, z: 0.75, yaw: 0, what: 'back door' },
     tables: { x: -2.6, z: 2.7, yaw: Math.PI, what: 'table' }, middle: { x: 0.0, z: 3.0, yaw: 0.5, what: '' }, front: { x: 1.3, z: 4.6, yaw: Math.PI, what: '' } };
   K.views = { front: { p: [0.4, 1.7, 7.1], look: [0.2, 1.3, 0], fov: 52 }, left: { p: [-3.35, 1.7, 6.6], look: [2.2, 1.25, 1.2], fov: 50 }, right: { p: [1.6, 1.7, 6.9], look: [-2.2, 1.25, 1.0], fov: 50 } };

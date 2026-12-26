@@ -183,6 +183,8 @@ def child(conn, life, job, t, work, log_path, env):
     F.install(life, job, CLOCK)
     code = 0
     try:
+        if "setup" not in str(job.argv):                         # long films: not before the Sheet has its cells
+            from tools import livesim_long as LL; LL.install(life, job, CLOCK)
         if os.environ.get("X_PROFILE") or life.profile:
             import cProfile; pr = cProfile.Profile(REAL["perf"]); pr.enable(); import atexit
         if callable(job.argv): job.argv()
