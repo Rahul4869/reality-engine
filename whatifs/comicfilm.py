@@ -96,7 +96,10 @@ PICTURES_LEAST = 10             # a cut for the money takes the pictures from CO
 CUTS = ("step 8 of the writer", "a picture (the place seen least)", "one mend round instead of two")      # the cuts, in their order; never the second look, never the cheaper voice
 
 def pictures_most(p):
-    """The pictures this film buys at most: the cell, or fewer where the money cut them (flags["pictures"])."""
+    """The pictures this film buys at most: the cell, or fewer where the money cut them (flags["pictures"]). A film of our own stage buys none (comicwrite's own rooms or rows say which it is)."""
+    from types import SimpleNamespace
+    from whatifs import stagewrite as ST
+    if ST.wanted(SimpleNamespace(dir=os.path.join(WORK, str(p.get("id") or "-"), "write"))): return 0
     n = S("COMIC_PICTURES_MOST", int); f = (p.get("flags") or {}).get("pictures"); return min(n, int(f)) if isinstance(f, int) and not isinstance(f, bool) else n
 
 def _left(p, after):

@@ -246,7 +246,8 @@ def test_d_the_soft_counts_are_mended_near_sizes_neighbours_eyes_and_a_face_at_t
     d = flat(got, lines); assert all(r["beats"] and r["beats"][-1]["face"] != r["who"][0]["face"] for r, s in zip(got, d) if s >= 1.5)
 
 
-def test_d_a_part_that_brings_only_some_of_its_lines_is_filled_by_code_room_by_room(tmp_path):
+def test_d_a_part_that_brings_only_some_of_its_lines_is_filled_by_code_room_by_room(tmp_path, monkeypatch):
+    monkeypatch.setattr(ST, "STANDINS_MOST", 1.0)      # job 88: so thin an answer is held in a real run (test_stagemends m4); here: what code would fill
     w = Planted(shots=lambda p: {"rows": Planted().shots(p)["rows"][:3]}); got = run(tmp_path, w)
     assert hard(got) == [] and all(r["place"] == got["lines"][r["line"]]["place"] for r in got["rows"]) and max(CW.lengths(got["rows"], got["lines"])) <= CW.LONGEST_S
     for k in (14, 27): assert any((r["line"], r["word"]) == (k, 0) for r in got["rows"]), "a new room starts its own shot"

@@ -290,14 +290,26 @@ class Book:
         self.usual += d["usual"]; self.top += d["most"]; return d["result"]
 
 
+class _Failed(Exception):
+    """The ask itself raised (every model failed, a reply was cut): one more try, as for a reply that cannot be read."""
+
+
 def ask_read(purse, ask, step, system, prompt, read, role=None):
-    """One step's call and its reading. A reply that cannot be read is asked once more, then Held. None = step 8 left out for the money."""
+    """One step's call and its reading. A call that fails or a reply that cannot be read (none is one) is asked once more, then Held, with one log line. None = step 8 left out for the money."""
+    def guarded(*a, **k):
+        try: return ask(*a, **k)
+        except Held: raise
+        except RuntimeError as e: raise _Failed(str(e)) from e
     why = ""
     for n in range(2):
-        r = purse.call(ask, step, system, prompt + (AGAIN.format(why=why) if n else ""), role)
-        if r is None: return None
-        try: return read(_json(r))
-        except (ValueError, KeyError, TypeError, AttributeError, IndexError) as e: why = str(e)[:200] or type(e).__name__
+        try:
+            r = purse.call(guarded, step, system, prompt + (AGAIN.format(why=why) if n else ""), role)
+            if r is None and step in LEFT_OUT: return None
+            if r is None: raise ValueError("no answer")
+            return read(_json(r))
+        except (_Failed, ValueError, KeyError, TypeError, AttributeError, IndexError) as e: why = str(e)[:200] or type(e).__name__
+    from whatifs.core import log
+    log(f"comic writing: {step} held after one more try: {why[:160]}", "WARN", purse.ep if hasattr(purse, "ep") else purse.p.ep)
     raise Held(f"{step}: the reply could not be read twice ({why})")
 
 
