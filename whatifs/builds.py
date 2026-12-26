@@ -980,7 +980,8 @@ def _repair_held(files):
     return ""
 
 def _repair_look(n, went, now):
-    """(what to do with a repair that waits, why, its fault's tag): "wait", "card" (his tap after all), "gone" (settled on GitHub), "told" (it went in and he was not told yet) or "go"."""
+    """(what to do with a repair that waits, why, its fault's tag): "wait", "card" (his tap after all), "gone" (settled on GitHub), "told" (it went in and he was not told yet), "harm" (K1: the second reader
+    found harm - it does not go in) or "go"."""
     from whatifs.core import parse_iso
     if not S("AUTO_MERGE_REPAIRS", bool): return "card", "", ""      # he took his yes back
     st = pr_state(n)
@@ -1000,6 +1001,13 @@ def _repair_look(n, went, now):
     if why: return "card", why, ""
     again = pr_state(n)                                                                                       # Job 63: a commit pushed while the diff was read
     if again.get("head") != st.get("head") or again.get("checks") != "green": return "wait", "its code changed after its checks went green", ""
+    if S("REPAIR_READ_ON", bool):                                                                             # K1 (30 Dec 2026): the last question - a second mind of another maker reads it (whatifs/repairread.py)
+        from whatifs import repairread as RR
+        v, said = RR.read(n, files, sig, now, head=st.get("head"))
+        if v == "harm":                                                                                       # the first harmful repair of a fault is closed and the fault may be repaired once more; the second is his card
+            twice = len(RR.harms(sig)) > 1
+            return ("card" if twice else "harm"), f"a second reader, a model of another maker than the one that wrote it, found that it does harm: {said}" + (" (an earlier repair of the same fault was found harmful too)" if twice else ""), sig
+        if v != "ok": return "wait", said or "its second reader did not answer", ""
     _PIN[str(n)] = str(st.get("head") or ""); return "go", "", sig
 
 def told_live(n):
@@ -1020,6 +1028,8 @@ def repairs_in(now=None):
         if do == "wait" and (now - (parse_iso(since) or now)).total_seconds() >= REPAIR_WAIT_H * 3600: do = "card"
         if do == "wait": continue
         try:
+            if do == "harm":                                                                                  # K1: it does not go in; its sentence stays with the fault (repairread.harms) for the next repair
+                log(f"repair #{n} does not go in: {why}", "WARN"); do = "gone" if close_pr(n) else "card"
             if do == "go":
                 d["went"].pop(sig, None); d["went"][sig] = [iso(now), n]; _live_put(d)      # written down before it is tried: whatever happens now, this fault has no second try today
                 ok, msg = merge_pr(n, "his yes on repairs: every check is green"); do, why = ("told", "") if ok else ("card", _plain(msg))
