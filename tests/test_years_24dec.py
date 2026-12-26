@@ -195,9 +195,9 @@ def _jan(day, hour=6): return _utc(2027, 1, 1, hour) + (day - 1) * D
 
 @pytest.fixture
 def month1(live, setting):
-    """His cells on 1 January: the Ultra credit claimed in December and not proven this month, fal nearly empty, Google's balance never told, a sign-in that ends on the 20th."""
+    """His cells on 1 January: the Google AI Pro credit claimed in December and not proven this month, fal nearly empty, Google's balance never told, a sign-in that ends on the 20th."""
     rate = core.S("USD_INR", float)
-    for k, v in (("GOOGLE_CREDIT_MONTH_INR", "4680"), ("GEMINI_FUNDED_USD", "0"), ("FAL_FUNDED_USD", "30"), ("ANTHROPIC_FUNDED_USD", "900"), ("SCENE_FELT_OK", "TRUE")): setting(k, v)
+    for k, v in (("GOOGLE_CREDIT_MONTH_INR", "924"), ("GEMINI_FUNDED_USD", "0"), ("FAL_FUNDED_USD", "30"), ("ANTHROPIC_FUNDED_USD", "900"), ("SCENE_FELT_OK", "TRUE")): setting(k, v)
     core.store().append("Owner_Actions", [{"id": "OLDCLAIM", "kind": "google_credit", "status": "ANSWERED", "created": _z(_utc(2026, 12, 20)), "answered_at": _z(_utc(2026, 12, 20)), "dedupe_key": "google_credit"}])
     core.store().append("Cost_Log", [{"ts": _z(_utc(2026, 12, 20 + k)), "provider": "fal", "item": "clip", "role": "x", "inr": 2.6 * rate, "units": 1} for k in range(11)])
     core.store().append("Expiry_Calendar", [{"item": "The YouTube sign-in", "expires": "2027-01-20"}]); core.refresh_spend()
@@ -207,7 +207,7 @@ def test_27_one_card_on_the_first_holds_all_that_needs_him_and_comes_once_more(m
     with _at(_utc(2026, 12, 29, 6)): assert not FIN.month_card(), "a month is asked about at its start"
     with _at(_jan(1)):
         assert FIN.month_card() and not FIN.month_card(); c, = cards("month_card"); t = c["text"]; plain(re.sub(r"https?://\S+", "", t))
-        assert t.startswith("January needs 4 things from you") and all(w in t for w in ("fal", "Google", "Ultra credit", "The YouTube sign-in", "20 Jan", "only fewer")), t
+        assert t.startswith("January needs 4 things from you") and all(w in t for w in ("fal", "Google", "Google AI Pro credit", "The YouTube sign-in", "20 Jan", "only fewer")), t
         assert [b[1] for b in json.loads(c["buttons"])] == ["GPROOF YES", "GPROOF NO"] and "January needs" in NT.phone(c) and "only fewer" in NT.phone(c)
     with _at(_jan(2)): assert not FIN.month_card()
     with _at(_jan(3, 7)): assert FIN.month_card() and [r["status"] for r in cards("month_card")][1:] == ["OPEN"] and len(cards("month_card", "OPEN")) == 1
@@ -216,7 +216,7 @@ def test_27_one_card_on_the_first_holds_all_that_needs_him_and_comes_once_more(m
 def test_27_his_one_tap_ends_it_and_counts_the_credit_and_nothing_to_do_is_no_card(month1, setting):
     from whatifs.org import finance as FIN
     with _at(_jan(1)):
-        FIN.month_card(); c, = cards("month_card"); assert "January" in str(NT.answer(c["id"], "GPROOF YES", who="dash")) and FIN.google_credit_inr() == 4680
+        FIN.month_card(); c, = cards("month_card"); assert "January" in str(NT.answer(c["id"], "GPROOF YES", who="dash")) and FIN.google_credit_inr() == 924
     with _at(_jan(4)): assert not FIN.month_card()
     with _at(_utc(2027, 2, 1, 6)): setting("PAUSED", "TRUE"); assert not FIN.month_card(); setting("PAUSED", "FALSE")
     for k, v in (("GOOGLE_CREDIT_MONTH_INR", "0"), ("GEMINI_FUNDED_USD", "900"), ("FAL_FUNDED_USD", "900")): setting(k, v)

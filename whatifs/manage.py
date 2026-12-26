@@ -1598,15 +1598,13 @@ def localize_upgrade(st):
     return done
 
 def noultra_upgrade(st):
-    """25 Dec 2026 (he dropped Google AI Ultra, item 1414), ONE time (as localize_upgrade moves a cell): an entry in his live OWN_PLANS_INR becomes "2027-01=0", and his GOOGLE_CREDIT_CARD_FROM
-    moves to the default only where it still holds 2027-01-01. No money limit is touched. Stamped (NOULTRA_FLIPS_DONE); never runs twice."""
+    """25 Dec 2026 (he dropped Google AI Ultra, item 1414), ONE time (as localize_upgrade moves a cell): an entry in his live OWN_PLANS_INR becomes "2027-01=0".
+    No money limit is touched. Stamped (NOULTRA_FLIPS_DONE); never runs twice."""
     if str(S("NOULTRA_FLIPS_DONE") or "").strip(): return []
-    from whatifs.core import DEFAULTS
     have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}; done = []; was = have.get("OWN_PLANS_INR")
     if was and was != "2027-01=0":
         set_setting("OWN_PLANS_INR", "2027-01=0"); done.append("OWN_PLANS_INR")
         log(f"Google AI Ultra is dropped: OWN_PLANS_INR was {was}", public="the plan Google AI Ultra is dropped: OWN_PLANS_INR is set")
-    if have.get("GOOGLE_CREDIT_CARD_FROM") == "2027-01-01": set_setting("GOOGLE_CREDIT_CARD_FROM", DEFAULTS["GOOGLE_CREDIT_CARD_FROM"][0]); done.append("GOOGLE_CREDIT_CARD_FROM")
     set_setting("NOULTRA_FLIPS_DONE", iso() + " wrote " + (",".join(done) or "none"))
     return done
 

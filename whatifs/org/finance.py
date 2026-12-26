@@ -252,18 +252,23 @@ def cover(now=None):
     return min(S("CREDIT_COVER_MONTH_MAX_INR", float), max(held, credit(now)["covered_month"]))
 
 # ------------------------------------------------------------------ ruling 9 (help desk 3, 19 Dec 2026): THE GOOGLE CREDIT LINE
-GOOGLE_USD = 40                       # his Gemini Ultra's Google developer credit a month (developers.google.com/profile/help/benefits: "Google AI Ultra 5x: $40 USD per month"; NOTES/GEMINI_ULTRA/FACTS.md 3a)
+GOOGLE_USD = 10                       # his Google AI Pro plan's Google Cloud credit a month
+GOOGLE_INR = 924                      # Google's own rupee figure for that credit, read 26 December 2026
+GOOGLE_UNTIL = "2028-03-13"           # the last day Google gives the monthly credit (from 14 March 2028 on it counts 0)
 GOOGLE_LINES = ("pictures", "start_frames", "stranger", "stranger_ear", "short_hook_score", "film_judge", "drawn_judge", "drawn_turn")      # DUET/FIT_JOB_34A.md section 4 (A3): the plan's lines billed wholly by Google
-GOOGLE_CHOICE = "GCREDIT 40"
+GOOGLE_CHOICE = "GCREDIT 10"
 GOOGLE_BILLING = ("billing", "exceeded your current quota", "prepay", "prepaid", "payment required", "insufficient")      # (b): Google's words for a billing or quota stop
 
 def google_credit_inr(now=None):
-    """Ruling 9: the rupees a month his Google credit pays of the lines billed wholly by Google - (a) the cell GOOGLE_CREDIT_MONTH_INR, 0 until his
+    """Ruling 9: the rupees a month his free Google credit pays of the lines billed wholly by Google - (a) the cell GOOGLE_CREDIT_MONTH_INR, 0 until his
     claim tap; (b) 0 at once while a Google billing or quota error holds (GOOGLE_CREDIT_PAUSED: Google pauses the credit when the prepaid is at 0);
-    (c) P1 B (22 Dec 2026): 0 until GOOGLE_CREDIT_PROVEN_AT lies in THIS calendar month - a claim alone counted Rs 4,680 every month for ever, and
-    where Google bills his card all the same no error comes: only his word that the billing page shows it (google_proof_card) counts it, a month."""
+    (c) P1 B (22 Dec 2026): 0 until GOOGLE_CREDIT_PROVEN_AT lies in THIS calendar month - a claim alone counted the credit every month for ever, and
+    where Google bills his card all the same no error comes: only his word that the billing page shows it (google_proof_card) counts it, a month;
+    (d) 0 from 14 March 2028 on (GOOGLE_UNTIL is the last day)."""
+    now = now or now_utc()
+    if now.strftime("%Y-%m-%d") > GOOGLE_UNTIL: return 0.0
     if str(S("GOOGLE_CREDIT_PAUSED") or "").strip(): return 0.0
-    if str(S("GOOGLE_CREDIT_PROVEN_AT") or "").strip()[:7] != (now or now_utc()).strftime("%Y-%m"): return 0.0
+    if str(S("GOOGLE_CREDIT_PROVEN_AT") or "").strip()[:7] != now.strftime("%Y-%m"): return 0.0
     return max(0.0, S("GOOGLE_CREDIT_MONTH_INR", float))
 
 def google_cover(now=None):
@@ -274,7 +279,7 @@ def google_cover(now=None):
     return min(c, sum(_f(r.get("inr")) for r in _cost_rows() if r.get("provider") == "google" and r.get("basis") != "summary" and str(r.get("ts") or "").startswith(mk)))
 
 def google_credit_paid_usd(now=None):
-    """Group 2b, f (23 Dec 2026): the dollars of Google's bills his Ultra credit paid, not the prepaid balance - each month he said Google's own page shows it (cell GOOGLE_CREDIT_MONTHS
+    """Group 2b, f (23 Dec 2026): the dollars of Google's bills his Google AI Pro credit paid, not the prepaid balance - each month he said Google's own page shows it (cell GOOGLE_CREDIT_MONTHS
     'YYYY-MM=rupees', written by that Yes), at most that month's rows; this month's through google_cover, so nothing while Google holds the credit back."""
     now = now or now_utc(); mk = now.strftime("%Y-%m"); paid = google_cover(now)
     for part in str(S("GOOGLE_CREDIT_MONTHS") or "").split(","):
@@ -309,7 +314,7 @@ def google_pause(err, now=None):
     try:
         from whatifs import notify as NT
         from whatifs.dash import recharge_urls
-        NT.send("recharge", "Google paused your Gemini Ultra credit: its prepaid balance is at USD 0, and Google pauses the credit then. Until it is "
+        NT.send("recharge", "Google paused your Google AI Pro credit: its prepaid balance is at USD 0, and Google pauses the credit then. Until it is "
                 f"above USD 0 the plan counts it as Rs 0. Add at least USD 5: {recharge_urls()['google']}", [("Seen", "SEEN")], tier="now",
                 default="nothing changes: every run tries Google again by itself and the credit counts again once a call works", expires_h=72, dedupe_key="recharge|google")
     except Exception as e: log(f"the Google credit's line was not written: {scrub(e)[:120]}", "WARN")
@@ -323,25 +328,25 @@ def google_unpause():
     return True
 
 def google_card(now=None):
-    """Ruling 9 (a): from GOOGLE_CREDIT_CARD_FROM (his Ultra starts in January), ONCE, from the daily learning job: the hand-served claim step with
+    """Ruling 9 (a): from GOOGLE_CREDIT_CARD_FROM, ONCE, from the daily learning job: the hand-served claim step with
     its one tap; none while the credit is set. Returns the card's id, or ''."""
     from whatifs import notify as NT
     now = now or now_utc()
     if S("GOOGLE_CREDIT_MONTH_INR", float) > 0 or str(S("GOOGLE_CREDIT_CARD_AT") or "").strip(): return ""
     if now.strftime("%Y-%m-%d") < str(S("GOOGLE_CREDIT_CARD_FROM") or "9999"): return ""
-    aid = NT.send("google_credit", "Your Gemini Ultra gives USD 40 a month of Google credit for the pipeline's Google calls. Once: in Google AI Studio, "
-                  "with your own Google account, claim the Ultra credit, tick Auto-apply future Google Developer Program credits on the pipeline's billing "
-                  "account and keep at least USD 5 prepaid there. Then tap Google credit added: it counts once Google's bill shows it (you are asked 3 days later).",
-                  [("Google credit added", GOOGLE_CHOICE)], tier="week", default="nothing changes: the plan counts no Google credit", dedupe_key="google_credit|40")
+    aid = NT.send("google_credit", "Google gives 10 dollars a month (about Rs 924) of free Google credit for the pipeline's Google calls since 26 December. "
+                  "It is already switched on, and the credit is spent before the prepaid money: the prepaid balance there must stay above 0. "
+                  "You claim nothing. Once: tap Google credit added - it counts once Google's bill shows it (you are asked 3 days later).",
+                  [("Google credit added", GOOGLE_CHOICE)], tier="week", default="nothing changes: the plan counts no Google credit", dedupe_key="google_credit|10")
     set_setting("GOOGLE_CREDIT_CARD_AT", iso(now))
     return aid
 
 def _google_claimed(row, choice):
-    """His claim tap - only the exact choice, only from his dashboard: GOOGLE_CREDIT_MONTH_INR = USD 40 at today's rate; the pause, if any, is lifted."""
+    """His claim tap - only the exact choice, only from his dashboard: GOOGLE_CREDIT_MONTH_INR = GOOGLE_INR (Rs 924); the pause, if any, is lifted."""
     from whatifs import notify as NT
     no = _google_refused(row, choice, (GOOGLE_CHOICE,))
     if no: return NT.UNDONE + no
-    inr = int(round(GOOGLE_USD * (S("USD_INR", float) or 117.0)))
+    inr = GOOGLE_INR
     set_setting("GOOGLE_CREDIT_MONTH_INR", str(inr)); set_setting("GOOGLE_CREDIT_PAUSED", "")
     try:
         from whatifs import governor as G
@@ -379,7 +384,7 @@ def google_proof_card(now=None):
     asked = [t for t in (parse_iso(r.get("created")) for r in mine) if t]
     if len(mine) >= GOOGLE_PROOF_MOST or any(r.get("status") in ("OPEN", "QUEUED") for r in mine) or (asked and now < max(asked) + dt.timedelta(days=GOOGLE_PROOF_GAP_D)): return ""
     left_h = (calendar.monthrange(now.year, now.month)[1] - now.day + 1) * 24.0
-    return NT.send("google_proof", f"Open Google's billing page (AI Studio, your own Google account): does it show your Ultra credit used in {now:%B}? On Yes the plan counts "
+    return NT.send("google_proof", f"Open Google's billing page (AI Studio, your own Google account): does it show your Google AI Pro credit used in {now:%B}? On Yes the plan counts "
                    f"up to Rs {inr:,.0f} of Google's own lines for {now:%B} and the Shorts get more moving clips. Without a Yes it counts Rs 0.",
                    [("Yes", PROOF_YES), ("No or not sure", PROOF_NO)], tier="week", default="the plan counts no Google credit this month", expires_h=min(left_h, 24.0 * GOOGLE_PROOF_GAP_D),
                    dedupe_key=f"google_proof|{mk}|{len(mine) + 1}")
@@ -388,7 +393,7 @@ def google_proof_card(now=None):
 MONTH_KEY, MONTH_DAYS, MONTH_AGAIN_H, MONTH_DONE = "month_card", 7, 48, "MONTH DONE"
 
 def _month_needs(now):
-    """[(the need in a few words, its whole sentence)]: a balance that is not told, runs low or ends before the month does; whether Google shows his Ultra credit; a key or a sign-in that ends this month."""
+    """[(the need in a few words, its whole sentence)]: a balance that is not told, runs low or ends before the month does; whether Google shows his Google AI Pro credit; a key or a sign-in that ends this month."""
     from whatifs import caretaker as CT, dash as DS
     end = (now.replace(day=28) + dt.timedelta(days=4)).replace(day=1).date(); out = []; day = lambda d: f"{d.day} {d:%b}"
     for b in DS._balance_rows():
@@ -405,7 +410,7 @@ def _month_needs(now):
         d = _day(k.get("date"))
         if d and now.date() <= d < end: out.append((f"renew {k['name']}", f"{k['name']} ends on {day(d)}: renew it on its own page before then."))
     if S("GOOGLE_CREDIT_MONTH_INR", float) > 0 and not str(S("GOOGLE_CREDIT_PAUSED") or "").strip() and google_credit_inr(now) <= 0:
-        out.append(("look for your Ultra credit", f"Google's billing page (AI Studio): does it show your Ultra credit used last month? If yes, about Rs {S('GOOGLE_CREDIT_MONTH_INR', float):,.0f} more goes into this month's Shorts."))
+        out.append(("look for your Google AI Pro credit", f"Google's billing page (AI Studio): does it show your Google AI Pro credit used last month? If yes, about Rs {S('GOOGLE_CREDIT_MONTH_INR', float):,.0f} more goes into this month's Shorts."))
     return out
 
 def month_card(now=None):
@@ -418,7 +423,7 @@ def month_card(now=None):
     needs = _month_needs(now)
     if mine: NT.close_key(mine[0]["dedupe_key"], "asked once more" if needs else "nothing needs you any more")
     if not needs: return ""
-    asks = needs[-1][0] == "look for your Ultra credit"; n = len(needs)
+    asks = needs[-1][0] == "look for your Google AI Pro credit"; n = len(needs)
     text = (f"{now:%B} needs {n} thing{'s' * (n > 1)} from you: " + ", ".join(w for w, _t in needs) + ". Do nothing and films go on, only fewer, until a balance or a key really ends. "
             + " ".join(f"{i}. {t}" for i, (_w, t) in enumerate(needs, 1)))
     left_h = (calendar.monthrange(now.year, now.month)[1] - now.day + 1) * 24.0

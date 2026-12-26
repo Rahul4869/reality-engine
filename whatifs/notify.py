@@ -706,10 +706,10 @@ def close_key(key, why, prefix=False):
 
 # ------------------------------------------------------------------ Job 64 part 3: one cause, one ask - asked once, reminded at most once a week, never twice in one day by two roads
 REMIND_DAYS = 7                                    # a request about one cause that lapsed unanswered is put to him again at most this often
-BILL_NEED = "look for your Ultra credit"           # finance._month_needs' own words for the Google question on the month card (tests/test_job64_asks.py holds the two together)
+BILL_NEED = "look for your Google AI Pro credit"           # finance._month_needs' own words for the Google question on the month card (tests/test_job64_asks.py holds the two together)
 
 def _bill(kind, buttons):
-    """Is this a request about Google's bill - his Ultra credit (claim it, does the bill show it)? The claim card, the proof card and a month card that asks it."""
+    """Is this a request about Google's bill - his free Google credit (claim it, does the bill show it)? The claim card, the proof card and a month card that asks it."""
     if kind in ("google_credit", "google_proof"): return True
     from whatifs.org import finance as FIN
     return kind == "month_card" and any(str(v) == FIN.PROOF_YES for _l, v in buttons)
