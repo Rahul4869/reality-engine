@@ -76,7 +76,7 @@ def test_the_old_long_videos_gates_do_not_miss_what_rests(monkeypatch, setting):
 # ------------------------------------------------------------------ one text of what this channel is
 def test_every_reader_that_still_works_is_told_what_the_channel_is_now(setting):
     from whatifs import facts_watch as FW
-    now = core.channel_is(); assert "court" not in now and "stories" in now and "3D" in now
+    now = core.channel_is(); assert "court" not in now and "stories" in now and "flat stage" in now
     for t in (BRD.BOARD_SYSTEM, RND.RESEARCH_SYSTEM, FW.SYSTEM): assert core.CHANNEL_IS in t and "courtroom" not in t.replace("the show's courtroom", "")
     assert now in core.channel_text(FW.SYSTEM)
-    setting("STORY_ON", "FALSE"); assert core.channel_is() == "a YouTube channel of stop-motion courtroom comedies about science what-ifs"      # letter for letter as it was
+    setting("STORY_ON", "FALSE"); assert core.channel_is() == now      # 26 Dec 2026: one kind, whatever the older switch says

@@ -273,7 +273,7 @@ def test_the_memory_follows_the_cell_of_the_channels_name_and_its_kind(setting):
     setting("STORY_ON", "TRUE"); PAL.ensure_seed(); assert PAL.seed_issues() == []; one = next(r for r in PAL.rows() if "owner.concept" in str(r["body_ref"])); assert core.CHANNEL_TOKEN in one["title"] and core.CHANNEL_IS in one["summary"], "the row holds the word, never a name"
     for name in ('A "New" Name', "Another Name"):
         setting("CHANNEL_NAME", name); said = _handed(PAL); assert name in said and core.channel_is() in said and "<<" not in said, "what a writer is handed follows the cells at once"
-    setting("STORY_ON", "FALSE"); assert core.channel_is() in _handed(PAL) and "3D" not in core.channel_is() and PAL.ensure_seed()["updated"] == 0
+    setting("STORY_ON", "FALSE"); assert core.channel_is() in _handed(PAL) and PAL.ensure_seed()["updated"] == 0
 
 def _handed(PAL):
     """That row as the palace hands it to a department's writer."""
@@ -285,7 +285,7 @@ def test_an_empty_sheet_makes_a_story_of_the_new_channel_and_nothing_of_the_old_
     from whatifs import dash as D, formats as F, manage as MG, notify as NT, publicdoor as DOOR, release as REL, shorts2 as SH, storyrun as RUN, storyshort as STY
     st = core.store(); st.replace("Settings", []); core._settings_cache = None; MG.setup(); core._settings_cache = None
     assert {k: core.S(k) for k in RULED} == RULED
-    assert STY.on() and F.short_shares() == {"D": 100} and core.channel_name() == core.DEFAULTS["CHANNEL_NAME"][0] and "3D" in core.channel_is()
+    assert STY.on() and F.short_shares() == {"D": 100} and core.channel_name() == core.DEFAULTS["CHANNEL_NAME"][0] and "flat stage" in core.channel_is()
     assert not DOOR.may_start("long")[0] and D._sheet_line() == "" and "#science" not in REL.hashtags(5)
     assert not [r for r in st.rows("Owner_Actions") if "shapes" in str(r["text"])], "no card about the older forms"
     seen = []; monkeypatch.setattr(RUN, "run", lambda *a, **k: seen.append("story") or {"status": "HELD"}); monkeypatch.setattr(SH, "cadence", lambda *a, **k: (True, "")); monkeypatch.setattr(DOOR, "may_start", lambda *a, **k: (True, ""))

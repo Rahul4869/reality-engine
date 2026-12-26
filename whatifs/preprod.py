@@ -24,8 +24,13 @@ def due(now=None):
 
 PREPROD_MAX_H = 5.0      # JOB 19 (12, job 6): preprod.yml's job stops at 330 minutes - the guard (15 minutes before these hours), the close and the save fit inside 5 h; a larger Sheet value is held to it
 
+OLD_SHELF = False      # 26 Dec 2026 (the one kind: long drawn story films): this job writes no 3D Short story, no draft of a closed long kind and buys no picture, forced or not; the older tests of these roads switch it on (tests/conftest.py)
+
 def run(force=False, check_only=False):
-    """python -m whatifs.cli preprod [--check] [--force]: the next long video's draft, else stories written ahead on the free credit (storyshort.write_ahead). --check prints yes/no and spends nothing."""
+    """python -m whatifs.cli preprod [--check] [--force]: writes nothing while OLD_SHELF is off (it wrote the next long video's draft, else Short stories ahead on the free credit). --check prints yes/no and spends nothing."""
+    if not OLD_SHELF:
+        if check_only: return "no"
+        log("pre-production: nothing to write here - the older kinds are closed"); return {"ok": True, "due": False}
     from whatifs import governor as G, manage as MG, storyshort as ST, unwatched as UNW
     if JOB["name"] == "learn": log("pre-production: left to its own hourly job, which has the hours for it"); return {"ok": True, "due": False}      # 25 Dec 2026 (the 70-day life): the credit's sweep (finance.sweep) wrote stories for up to three hours in the nightly job's 60 minutes; it was cut, and a paid call stood in no book
     ahead = lambda: (G.opus_allowed() or bool(UNW.standin())) and ST.ahead_due()      # row 17a (24 Dec 2026): no money for the story's writer = nothing is due (it asks no smaller model, and the job ended red every hour)

@@ -1,0 +1,39 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "WI_NO_SKIPS=1 python -m pytest tests/test_evenjan_23dec.py tests/test_job41_long_hook.py tests/test_joinb.py tests/test_long_l5.py tests/test_onepr_g.py tests/test_patch1_publish.py tests/test_refused_24dec.py tests/test_s1e_checks.py tests/test_stage1_outages.py tests/test_third_demo.py tests/test_update_scout.py tests/test_v12_b10.py tests/test_v12_council_5.py tests/test_v12_desk9_8.py tests/test_v12_formats.py tests/test_v12_learn_13.py tests/test_v12_opening_e2e.py tests/test_v12_repair_7.py tests/test_v12_short.py tests/test_v12_u1fix_201.py tests/test_v12_v4c_6.py tests/test_v12_v5_6.py tests/test_v811.py tests/test_v89.py tests/test_v92_titles_setup.py tests/test_v9_matrix.py tests/test_watch_25dec.py -q -rf -p no:cacheprovider > out/full.txt 2>&1; rc=$?; grep -E '^FAILED|^ERROR| passed| failed' out/full.txt | cut -c1-250; exit $rc"
+          - "git fetch -q --depth 1 origin 979cda3f0cd86e749d02d377336b66f45d9051bf && git checkout -q -f FETCH_HEAD && WI_NO_SKIPS=1 python -m pytest tests/test_evenjan_23dec.py tests/test_job41_long_hook.py tests/test_joinb.py tests/test_long_l5.py tests/test_onepr_g.py tests/test_patch1_publish.py tests/test_refused_24dec.py tests/test_s1e_checks.py tests/test_stage1_outages.py tests/test_third_demo.py tests/test_update_scout.py tests/test_v12_b10.py tests/test_v12_council_5.py tests/test_v12_desk9_8.py tests/test_v12_formats.py tests/test_v12_learn_13.py tests/test_v12_opening_e2e.py tests/test_v12_repair_7.py tests/test_v12_short.py tests/test_v12_u1fix_201.py tests/test_v12_v4c_6.py tests/test_v12_v5_6.py tests/test_v811.py tests/test_v89.py tests/test_v92_titles_setup.py tests/test_v9_matrix.py tests/test_watch_25dec.py -q -rf -p no:cacheprovider > out/full.txt 2>&1; rc=$?; grep -E '^FAILED|^ERROR| passed| failed' out/full.txt | cut -c1-250; exit $rc"
+          - "WI_NO_SKIPS=1 python -m pytest tests/test_v12_learn_7.py tests/test_newworld_26dec.py tests/test_watch_25dec.py -q -rf -p no:cacheprovider > out/full.txt 2>&1; rc=$?; grep -E '^FAILED|^ERROR| passed| failed' out/full.txt | cut -c1-250; exit $rc"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
