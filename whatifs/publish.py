@@ -1270,6 +1270,7 @@ def reel_out(platform, box):
     from whatifs.release import _same
     at = parse_iso(box.get("at")); late = bool(at) and (now_utc() - at).total_seconds() >= NOT_OUT_MIN * 60; cid = str(box["container"]); no = False
     def ask(what, **q): return requests.get(gv() + what, headers=MH(), params=q, timeout=30).json()
+    if platform == "instagram" and box.get("waiting"): return _reel_waiting(box, at, ask)
     try:
         if platform == "instagram":
             said = ask(cid, fields="status_code").get("status_code"); no = said in ("ERROR", "EXPIRED") or (said == "FINISHED" and late)
@@ -1285,6 +1286,25 @@ def reel_out(platform, box):
     except Exception as e: said = type(e).__name__                # never its words: they can carry the account's id, and the log is public
     if no: return ""
     raise Unsure(f"{platform.capitalize()} has not said yet whether the Reel went out ({said}): it is asked again, not sent again")
+
+WAIT_DAY_H = 24      # JOB 65 (1c): how long a Reel still being worked on is asked again (Instagram's container page: a container not published in 24 hours expires)
+
+def _reel_waiting(box, at, ask):
+    """JOB 65 (1c): a container still being worked on when its ten minutes ran out (no publishing call was sent). FINISHED = published now, the same
+    container; IN_PROGRESS inside a day = Unsure (asked again at the next tick); ERROR, EXPIRED or a day gone = before a second one may be made, the
+    account is asked whether the first is out (reel_there): its id, or "" = surely not. Anything else = Unsure."""
+    cid = str(box["container"]); old = not at or (now_utc() - at).total_seconds() >= WAIT_DAY_H * 3600
+    try: said = ask(cid, fields="status_code").get("status_code")
+    except Exception as e: said = type(e).__name__
+    if said == "PUBLISHED": return reel_out("instagram", {k: v for k, v in box.items() if k != "waiting"})
+    if said == "FINISHED":
+        try: mid = requests.post(gv() + f"{S('IG_USER_ID')}/media_publish", headers=MH(), data={"creation_id": cid}, timeout=60).json().get("id")
+        except Exception: mid = ""
+        if mid: return mid
+        raise Unsure("Instagram: the kept Reel was sent to be published and has not said whether it is out: it is asked again, not sent again")
+    if said in ("ERROR", "EXPIRED") or (said == "IN_PROGRESS" and old):
+        return reel_there("instagram", [box.get("caption")], at)
+    raise Unsure(f"Instagram: the Reel is still being worked on ({said}): asked again at the next tick, not made again")
 
 def reel_there(platform, words, since):
     """25 Dec 2026: is a Reel with one of these captions on our account since then, whoever or whatever sent it? Its id, "" = surely not, Unsure = no answer, or one that does not say. The account's own list: GET <account>/media,
@@ -1312,7 +1332,10 @@ def _ig_finish(ig, cid, base=None, before=None):
         if s.get("status_code") == "FINISHED": break
         if s.get("status_code") == "ERROR": raise RuntimeError(f"IG processing: {s}")
         time.sleep(10)
-    else: raise RuntimeError("IG processing: not FINISHED after 60 polls - nothing was published")      # PATCH1 B1 (B12): never published unprocessed
+    else:                                                        # PATCH1 B1 (B12): never published unprocessed
+        if not before: raise RuntimeError("IG processing: not FINISHED after 60 polls - nothing was published")
+        before(dict(base or {}, container=cid, at=iso(now_utc()), waiting=True))      # JOB 65 (1c): kept with its container id; the next tick asks it again (reel_out), for a day
+        raise Unsure("Instagram: the Reel is still being worked on after ten minutes - its container is kept and asked again, never made again")
     box = dict(base or {}, container=cid, at=iso(now_utc()))
     if before: before(box)                                       # ONEPOST: on record BEFORE the call that makes it public (a raise here publishes nothing)
     try: p = requests.post(gv() + f"{ig}/media_publish", headers=MH(), data={"creation_id": cid}, timeout=60).json(); mid = p.get("id")

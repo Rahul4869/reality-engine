@@ -777,6 +777,57 @@ def _counts(seen):
     got = sorted(((k, v) for k, v in by.items() if len(v) >= COUNT_LEAST), key=lambda x: -mid(x[1]))
     return f"COUNTED OVER ALL our films with {COUNT_VIEWS} views or more (a hint, never a rule): " + "; ".join(f"{k}: {len(v)} films, middle views {mid(v):,}" for k, v in got) if got else ""
 
+TAUGHT_LEAST, TAUGHT_SIDE = 8, 3      # JOB 65 part 3: our own films are set side by side from so many public films on; a difference is said only when it rests on so many films a side
+BANDS = ((0, "at night"), (6, "in the morning"), (12, "in the afternoon"), (18, "in the evening"))      # the hour a film went out, India time, in four bands
+
+def traits(st, published=None):
+    """JOB 65 part 3: what code counts of one film from its story: {"length", "first" (the seconds its first picture holds), "first_voice" ("the narrator" or "a person in it"), "hour" (the band of the hour it went out, India time; absent when unknown)}."""
+    import datetime as dt
+    from whatifs.core import parse_iso
+    sh = shots(st); out = {"length": seconds(st)}      # JOB 91: nothing about the number of bought clips (a film of our own stage buys none)
+    k = 1
+    while k <= len(sh) and base(st, k) == 1: k += 1
+    out["first"] = round(sum(x["seconds"] for x in sh[:k - 1]), 1)
+    said = spoken(st)
+    if said: out["first_voice"] = "the narrator" if str(said[0].get("who") or "").upper() == "NARRATOR" else "a person in it"
+    t = parse_iso(published) if published else None
+    if t: h = (t + dt.timedelta(hours=5, minutes=30)).hour; out["hour"] = next(w for f, w in reversed(BANDS) if h >= f)
+    return out
+
+def _apart(films):
+    """What the best third (films sorted best first) had that the weakest third had not: [words]; each rests on TAUGHT_SIDE films a side or more."""
+    n = len(films); k = max(TAUGHT_SIDE, int(n / 3 + 0.5)); best, weak = films[:k], films[-k:]; said = []
+    mid = lambda v: sorted(v)[len(v) // 2] if len(v) % 2 else (sorted(v)[len(v) // 2 - 1] + sorted(v)[len(v) // 2]) / 2
+    for key, words, enough in (("length", "ran {a:g} s against {b:g} s", lambda a, b: abs(a - b) >= max(2.0, 0.15 * b)), ("first", "their first picture held {a:g} s against {b:g} s", lambda a, b: abs(a - b) >= max(0.5, 0.15 * b))):
+        x, y = [f[key] for f in best if key in f], [f[key] for f in weak if key in f]
+        if len(x) >= TAUGHT_SIDE and len(y) >= TAUGHT_SIDE and enough(a := mid(x), b := mid(y)): said.append(words.format(a=a, b=b))
+    for key, words in (("first_voice", "{v} spoke first ({i} of {n}, against {j} of {m})"), ("hour", "went out {v}, India time ({i} of {n}, against {j} of {m})")):
+        x, y = [f[key] for f in best if key in f], [f[key] for f in weak if key in f]
+        for v in dict.fromkeys(x):
+            i, j = x.count(v), y.count(v)
+            if i >= TAUGHT_SIDE and len(y) - j >= TAUGHT_SIDE and i / len(x) - j / max(1, len(y)) >= 0.34: said.append(words.format(v=v, i=i, n=len(x), j=j, m=len(y)))
+    return said
+
+def taught(seen):
+    """JOB 65 part 3: ONE line, counted by code and new each time, of what the best third of our public films had that the weakest third had not - by views
+    and by who stayed (lifetime.standin) - over TAUGHT_LEAST films or more; films under COUNT_VIEWS views count too. "" = too few films, or nothing differs
+    on TAUGHT_SIDE films a side. A hint the writer and the director read (came_back); nothing is held by it."""
+    from whatifs import lifetime as LIFE
+    life = {str(x.get("yt_id")): x for x in safe_rows(LIFE.TAB)}; films = []
+    for r in rows():
+        yt, n, _at48 = seen.get(str(r.get("short_id") or "")) or ("", None, True)
+        if not yt or n is None: continue
+        try: st = json.loads(r.get("json") or "{}"); f = traits(st, (life.get(yt) or {}).get("published"))
+        except (ValueError, KeyError, TypeError, IndexError): continue
+        stay = LIFE.standin(life[yt]) if yt in life else {}
+        films.append(dict(f, views=n, stayed=stay.get("glance")))
+    parts = []
+    for how, key, got in (("by views", "views", films), ("by who stayed", "stayed", [f for f in films if f.get("stayed") is not None])):
+        if len(got) < TAUGHT_LEAST: continue
+        said = _apart(sorted(got, key=lambda f: (-f[key], -f["views"])))
+        if said: parts.append(f"the best third {how} " + ", ".join(said))
+    return (f"WHAT OUR OWN FILMS TEACH, counted by code over {len(films)} films (films under {COUNT_VIEWS} views count too; a hint, never a rule): " + "; ".join(parts) + ".") if parts else ""
+
 def turn_at(st):
     """Where in the film the story turns, as a share of its length: the beat at which its second mood begins, else the one in which the planted thing is understood."""
     k = st["mood"]["turn_beat"] or st["plant"]["pays"]; return round(sum(x["seconds"] for b in st["beats"][:k - 1] for x in b["shots"]) / (seconds(st) or 1), 4)
@@ -811,7 +862,7 @@ def came_back(now=None):
             part += [f"  a viewer wrote: \"{_clean(c['text'])}\"" for c in said]; _WROTE.update({_clean(c["text"]): str(c.get("author") or "") for c in said})
         out.append("\n".join(part))
         if len(out) >= BACK_N: break
-    return "\n".join(out + [x for x in [_counts(seen), _loose().told()] if x])
+    return "\n".join(out + [x for x in [_counts(seen), _loose().told(), taught(seen)] if x])
 
 def lead(now=None):
     """The well a new story is asked from first, or "": the well of the best story that became a hit (HIT_VIEWS, `views`) and has had no story from its well since. A passed test (1,500) is a note for the writer, it leads nothing."""
