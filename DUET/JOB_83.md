@@ -1,25 +1,26 @@
 Job 83, a Task of its own. Continue on branch duet/job83-places (it exists; its base is ready there). Rules: DUET/QUEUE_RULES.md on branch duet/queue-20dec, except its last step: open NO pull request. MODEL Opus. STOP: USD 25 by the Task's own counter, or two hours, whichever comes first; push after each place, so that a stop loses nothing. Ask nobody anything: installing node packages and a browser (Chrome or Chromium) in your own workspace is allowed. Where the text is silent, take the simplest way and write it in the report.
 
-WHY: our long films are drawn by our own code: jointed figures with flat colours and an ink line, in real 3D rooms, any camera angle, no picture bought. The figures are being built elsewhere. YOU build the rooms and the things. The first film needs twelve places. They are judged by eye, beside the best grown-up drawn comedy channels: a viewer of 20 to 35 must not take it for a children's programme.
+WHY: our long films are drawn by our own code: jointed figures with flat colours and an ink line, in real 3D rooms, any camera angle, no picture bought. The figures are being built elsewhere. YOU build the rooms and the things. The first film needs seven places, the next ones six more. They are judged by eye, beside the best grown-up drawn comedy channels: a viewer of 20 to 35 must not take it for a children's programme.
 
 START: cd whatifs/stage; npm ci --ignore-scripts; node run.mjs scene=look place=kitchen w=1600 h=900 out=/some/dir. That gives nine stills of the kitchen (three lights, three views, the hero on all six spots) without a graphics chip, about 2 s each. LOOK at them. Read place_kitchen.js (its head is the contract every place keeps), look.js, kitchen.js, shapes.js (box, ball, cyl, lathe, tube, sheet, drawTex), ink.js (mat, inked, U).
 
 BUILD
 A. stock.js: what several places share, each once, as a function with options (size, colour): door in a frame (opens), window (day, evening, night or rain behind it; opens), table, chair, bed, wardrobe (opens), shelf, counter, lamp, wall clock (hands set by hour and minute), mirror, stairs, plant, lamp post, tree, bench, bin, fence, house front with windows and a balcony, car (three colours), bus. THE BUS is one thing in two parts: the outside (doors that open, a windscreen and side windows one can look through, a flat free place on its back and side for a note) and the inside.
 B. things.js: what a hand holds: {root, grip: [x, y, z]}, true to size beside a hand of 0.10 m, a little larger than life where it must be read: pad of yellow paper, pencil, one loose note (text given by options, letters drawn by code, large), small dark-red booklet, slice of cake on a plate (it stands in kitchen.js), plate, fork, spoon, bowl, coffee cup, umbrella (opens), phone (a picture can be put on its glass), suitcase, folded coat, sock, broom, cooking strainer, hand microphone, paper bag, stack of paper, magnet, jam jar, guitar, tuba, ladder.
-C. The places, each place_NAME.js, in this order:
+C. The places, each place_NAME.js, in this order. THE FIRST SEVEN are the first film: all seven stand, whole and pushed, before the eighth is begun. The other six are for the next films; if the stop comes before them, say so and end.
  1 kitchen (carry on place_kitchen.js): the other side of the room: a small table with two worn chairs, a door with a strip of light under it, a framed picture beside it, a round clock over the door; the window by day, evening and in rain; the fridge can be moved across the floor (things.fridge.move(x)).
- 2 bus: the inside: driver's seat and wheel, mirror, rows of seats with an aisle, back row, steps, lamps passing outside at night (moves with t).
- 3 office: desks, a large wall clock with a thin red second hand, a lift with two doors, a printer, a window high above a town.
- 4 street: a row of old town houses with windows that open and one balcony, a kerb, lamp posts, a bin, room for the bus and a line of cars; dry and wet.
- 5 airport: one bright hall with a belt barrier that folds, and at its side a glass wall with a glass door and a small sign with one person and one plane (drawn by code).
- 6 bedroom: bed, wardrobe, window with a wide night sky, shelf with an alarm clock, ceiling lamp.
- 7 hall: narrow, a door, a mirror, coat hooks, stairs going down.
- 8 hill: a plain road going up at night, a rail, the glow of a town and of runway lamps far off, wide sky.
- 9 square: a round fountain with moving water, a lamp post, house fronts round it; dry and in rain.
- 10 canteen: one long table and small ones at the walls, a serving counter.
- 11 coffee: a counter with a machine, a large window to a street, a back door.
- 12 field: wet grass, a wire fence, a long lit runway, a puddle that mirrors nothing (a flat light shape is enough).
+ 2 street: a row of old town houses with windows that open and one balcony, a kerb, lamp posts, a bin, room for the bus and a line of cars; dry and wet.
+ 3 airport: one bright hall with a belt barrier that folds, and at its side a glass wall with a glass door and a small sign with one person and one plane (drawn by code).
+ 4 bus: the inside: driver's seat and wheel, mirror, rows of seats with an aisle, back row, steps, lamps passing outside at night (moves with t).
+ 5 office: desks, a large wall clock with a thin red second hand, a lift with two doors, a printer, a window high above a town.
+ 6 coffee: a counter with a machine, a large window to a street, a back door.
+ 7 park: a path with three benches in a row, each far enough from the next that two strangers sit alone, grass, two trees, a bin, houses far behind; people sit on the benches, so two of the six spots are seats; by day.
+ 8 bedroom: bed, wardrobe, window with a wide night sky, shelf with an alarm clock, ceiling lamp.
+ 9 hall: narrow, a door, a mirror, coat hooks, stairs going down.
+ 10 hill: a plain road going up at night, a rail, the glow of a town and of runway lamps far off, wide sky.
+ 11 square: a round fountain with moving water, a lamp post, house fronts round it; dry and in rain.
+ 12 canteen: one long table and small ones at the walls, a serving counter.
+ 13 field: wet grass, a wire fence, a long lit runway, a puddle that mirrors nothing (a flat light shape is enough).
 Lamps far off, houses at the back and rain are cheap flat shapes (sheet), never hundreds of solids.
 
 THE LOOK, for every place
