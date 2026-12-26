@@ -10,7 +10,7 @@ def good():
     """One good made-up set of lines: every count holds."""
     lines = []
     for i in range(N):
-        l = {"say": f"the man sets the kettle down near window number {i} and waits", "who": "", "place": f"place{i // 7}", "new": i % 2 == 0,
+        l = {"say": f"the man sets the kettle down near window number {i} and waits", "who": {2: "hero", 7: "Tom"}.get(i % 10, ""), "place": f"place{i // 7}", "new": i % 2 == 0,
              "joke": (i // 4) % 4 + 1 if i % 4 == 1 else 0, "hurt": i % 4 == 3, "fact": i in (20, 110), "source": "a made-up almanac" if i in (20, 110) else "",
              "danger": i in (63, 67), "plant": {4: "kettle", 8: "key"}.get(i, ""), "pay": {100: "kettle", 140: "kettle", 120: "key"}.get(i, ""),
              "ask": i == 61, "answer": i == 147, "face": "calm", "tone": "plain", "name": ["Tom"] if i in (10, 90) else []}
@@ -622,3 +622,35 @@ def test_job82_b_the_old_form_is_still_read_with_a_named_soft_fault_for_each_mis
     with pytest.raises(ValueError): _strict(old)
     assert CW.soft_faults(spine()) == [] and CW.run(IDEA, "B1", ask=Writer(), spent=lambda ep: 0.0, work=str(tmp_path))["soft"] == []
     w = Writer(spine=[old_spine(), spine()]); CW.run(IDEA, "B2", ask=w, spent=lambda ep: 0.0, work=str(tmp_path / "b")); assert steps(w)[:2] == ["spine", "spine"], "a new paper of the old form is asked again"
+
+
+# ------------------------------------------------------------------ Job 82 C: the words
+def test_job82_c11_each_act_gets_the_whole_act_before_and_what_is_planted_and_not_yet_paid_sized_before_the_call(tmp_path):
+    seen = []
+    class Keeps(Writer):
+        def __call__(self, role, prompt, **kw):
+            if kw["step"] == "words": seen.append((prompt, kw["system"], kw["max_tokens"]))
+            return super().__call__(role, prompt, **kw)
+    CW.run(IDEA, "C1", ask=Keeps(), spent=lambda ep: 0.0, work=str(tmp_path)); lines = good()
+    assert len(seen) == 3 and "ACT BEFORE" not in seen[0][0]
+    for a in (1, 2):
+        p = seen[a][0]; got = json.loads(p.split("THE WHOLE ACT BEFORE\n", 1)[1].split("\n\n")[0])
+        assert [g["say"] for g in got] == [l["say"] for l in lines[50 * (a - 1): 50 * a]] and set(got[0]) == {"say", "who", "seen"}
+        assert "PLANTED, NOT YET PAID: kettle, key" in p and "THE END OF THE ACT BEFORE" not in p
+        assert seen[a][2] == CW.sized("story_writer", CW.STEP_INR["words"] / CW.CALLS["words"], seen[a][1], p), "the size is counted before the call, with the act before in it"
+    assert CW.open_plants([{"plant": "a"}, {"plant": "b"}, {"pay": "a"}]) == ["b"]
+
+
+def test_job82_c12_the_idea_never_strikes_the_same_way_twice_running():
+    lines = good()
+    for i, w in ((30, "hero"), (60, "Tom"), (90, "")): lines[i].update(strike=True, who=w)
+    assert not any("strikes the same way" in f for f in faults(lines))
+    lines[90].update(who="Tom"); assert any("the same way twice running (somebody else does it)" in f for f in faults(lines))
+    assert "never the same way twice running" in CW.WORDS_ASK and "within one line" in CW.WORDS_ASK
+
+
+@pytest.mark.parametrize("spoil, why", [(lambda ls: ls[2].update(who=""), "the hero says nothing aloud by 10 s"), (lambda ls: ls[7].update(who=""), "no second voice by 35 s"),
+                                        (lambda ls: [l.update(who="") for l in ls[60:76]], "the narrator alone for")])
+def test_job82_c13_the_hero_speaks_by_10_s_a_second_voice_by_35_s_and_never_40_s_of_the_narrator_alone(spoil, why):
+    lines = good(); assert faults(lines) == []; spoil(lines); assert any(why in f for f in faults(lines)), faults(lines)
+    assert "by 10 s, a second voice by 35 s" in CW.WORDS_ASK and "never 40 s with the narrator alone" in CW.WORDS_ASK

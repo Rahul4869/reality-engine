@@ -20,6 +20,13 @@ HOLD_MOST, HOLDS_MOST_S = 1.5, 45.0     # Job 82: a line's "hold" (silence after
 FELT = ("wonder", "warm", "suspense")   # Job 82: a line's "felt": it counts like a joke, a hurt or a fact for BEAT_GAP_S
 ASK_AT = (1 / 3, 1 / 2)         # the one ask stands between a third and a half of the time
 ANSWER_LAST_S = 120.0           # the title's answer only in the last so many seconds
+HERO_BY_S, SECOND_BY_S, ALONE_MOST_S = 10.0, 35.0, 40.0      # Job 82: the hero speaks by 10 s, a second voice by 35 s, never 40 s with the narrator alone
+
+
+def _way(l):
+    """Job 82: how the idea strikes in a line: the hero says it, somebody else does it, or we only see it (the narrator's line)."""
+    w = str((l or {}).get("who") or "").strip().lower()
+    return "the hero says it" if w == "hero" else "somebody else does it" if w else "we only see it"
 
 
 def _say(l): return " ".join(str((l or {}).get("say") or "").split())
@@ -111,6 +118,14 @@ def counts(lines, clock, rows=()):
     for r in rows or ():
         m = SS.UNSAFE_PICTURE.search(SS.HARMLESS.sub("", str((r or {}).get("words") or "")))
         if m: i = _int(r.get("line")); F.append((at(i) if 0 <= i < len(T) else 0.0, f"unsafe: a picture says '{m.group(0)}'"))
+    ways = [(at(i), _way(l)) for i, l in enumerate(lines) if l.get("strike")]
+    F += [(t, f"the idea strikes the same way twice running ({w})") for (_u, v), (t, w) in zip(ways, ways[1:]) if v == w]
+    who = [str(l.get("who") or "").strip().lower() for l in lines]
+    hero = next((at(i) for i, w in enumerate(who) if w == "hero"), None)
+    if hero is None or hero > HERO_BY_S: F.append((hero if hero is not None else 0.0, f"the hero says nothing aloud by {HERO_BY_S:.0f} s"))
+    other = next((at(i) for i, w in enumerate(who) if w and w != "hero"), None)
+    if other is None or other > SECOND_BY_S: F.append((other if other is not None else 0.0, f"no second voice by {SECOND_BY_S:.0f} s"))
+    F += _gaps([0.0] + [at(i) for i, w in enumerate(who) if w] + [end], ALONE_MOST_S, "the narrator alone")
     n = sum(len(_say(l).split()) for l in lines)
     if not ALL_WORDS[0] <= n <= ALL_WORDS[1]: F.append((0.0, f"{n} words in all, not {ALL_WORDS[0]} to {ALL_WORDS[1]}"))
     if not VOICE_S[0] <= end <= VOICE_S[1]: F.append((end, f"the voice lasts {end:.0f} s, not {VOICE_S[0]} to {VOICE_S[1]}"))
@@ -478,6 +493,8 @@ WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). A
   "strike": true where the idea STRIKES (the rule hits its maker, the count changes, the wish turns)}}],
  "chapters": [{{"name": "a chapter name that is a joke and never tells the end", "line": index of its first line in THIS act}}]}}
 Give "seen" on every line; leave out any other field that is empty, false or 0.
+When the idea strikes, never the same way twice running: the hero says it, somebody else does it, or we only see it; its result comes within one line.
+The hero speaks aloud by 10 s, a second voice by 35 s; never 40 s with the narrator alone.
 Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up; 3 people praise or curse the hero to the face without knowing it was the hero; 4 an earlier joke returns, changed;
 5 two things the hero started run into each other; 6 somebody who never speaks does it alone, only seen (say "the goat eats the sign" in seen). Use at least four kinds, none over 40 per cent of the jokes.
 8 to 12 chapters in the whole film. In act 3, the last 12 seconds speak into the next film: write NEXT_FILM where its name goes."""
@@ -514,13 +531,19 @@ def mend_step(spine, notes, purse, ask, book):
 
 
 def words_step(spine, purse, ask, book):
-    sc = spine["scenes"]; cut = [0, len(sc) // 3, 2 * len(sc) // 3, len(sc)]; lines, chapters = [], []
+    sc = spine["scenes"]; cut = [0, len(sc) // 3, 2 * len(sc) // 3, len(sc)]; lines, chapters, prev = [], [], []
     for a in range(3):
-        before = "THE END OF THE ACT BEFORE\n" + json.dumps(lines[-8:]) if lines else ""
+        before = _prompt("THE WHOLE ACT BEFORE\n" + json.dumps([{k: l[k] for k in ("say", "who", "seen")} for l in prev]), "PLANTED, NOT YET PAID: " + (", ".join(open_plants(lines)) or "none")) if lines else ""
         got = book.get(f"act{a + 1}", purse, lambda: ask_read(purse, ask, "words", _system(WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=round(sum(ORDER_S) / 2 * WPS / 3), s0=ORDER_S[0], s1=ORDER_S[1])),
                                                            _prompt("THE SPINE\n" + json.dumps(spine), before), read_act))
-        chapters += [dict(c, line=c["line"] + len(lines)) for c in got["chapters"]]; lines += got["lines"]
+        chapters += [dict(c, line=c["line"] + len(lines)) for c in got["chapters"]]; lines += got["lines"]; prev = got["lines"]
     return lines, chapters
+
+
+def open_plants(lines):
+    """Job 82: the ids planted in the lines so far and not yet paid, in the order they were planted."""
+    paid = {str(l.get("pay") or "").strip() for l in lines}
+    return list(dict.fromkeys(p for p in (str(l.get("plant") or "").strip() for l in lines) if p and p not in paid))
 
 
 def weak_step(lines, purse, ask, book):
