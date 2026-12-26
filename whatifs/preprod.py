@@ -24,9 +24,15 @@ def due(now=None):
 
 PREPROD_MAX_H = 5.0      # JOB 19 (12, job 6): preprod.yml's job stops at 330 minutes - the guard (15 minutes before these hours), the close and the save fit inside 5 h; a larger Sheet value is held to it
 
+OLD_SHELF = False      # 26 Dec 2026 (the one kind: long drawn story films): this job writes no 3D Short story, no draft of a closed long kind and buys no picture, forced or not; the older tests of these roads switch it on (tests/conftest.py)
+
 def run(force=False, check_only=False):
-    """python -m whatifs.cli preprod [--check] [--force]: the next long video's draft, else stories written ahead on the free credit (storyshort.write_ahead). --check prints yes/no and spends nothing."""
-    from whatifs import governor as G, manage as MG, storyshort as ST, unwatched as UNW
+    """python -m whatifs.cli preprod [--check] [--force]: while OLD_SHELF is off it writes the long films' papers ahead and nothing else (before, the next long video's draft, else Short stories ahead on the free credit). --check prints yes/no and spends nothing."""
+    from whatifs import comicfilm as CF, governor as G, manage as MG, storyshort as ST, unwatched as UNW
+    if not OLD_SHELF:                                        # 26 Dec 2026: the older kinds are closed; the long films' papers are this job's one work, in his pause too (comicfilm asks every door itself)
+        if check_only: return "yes" if CF.ahead_due() else "no"
+        if JOB["name"] == "learn": log("pre-production: left to its own hourly job, which has the hours for it"); return {"ok": True, "due": False}
+        got = CF.write_ahead(); return {"ok": True, "due": bool(got.get("written")), "paper": got}
     if JOB["name"] == "learn": log("pre-production: left to its own hourly job, which has the hours for it"); return {"ok": True, "due": False}      # 25 Dec 2026 (the 70-day life): the credit's sweep (finance.sweep) wrote stories for up to three hours in the nightly job's 60 minutes; it was cut, and a paid call stood in no book
     if not check_only: __import__("whatifs.comicfilm").comicfilm.write_ahead()      # Job 89 H: one paper of a long film ahead, on the free credit; it never raises
     ahead = lambda: (G.opus_allowed() or bool(UNW.standin())) and ST.ahead_due()      # row 17a (24 Dec 2026): no money for the story's writer = nothing is due (it asks no smaller model, and the job ended red every hour)
@@ -37,7 +43,7 @@ def run(force=False, check_only=False):
     got = _draft(force, check_only)
     if check_only: return "yes" if got == "yes" or ahead() or papers() or UNW.pictures_due() else "no"
     if got.get("due") is False and not ahead() and UNW.pictures_due(): return dict(got, pictures=UNW.pictures_ahead())      # A16: the hour's third choice, and only in a month's last days
-    return dict(got, ahead=ST.write_ahead()) if got.get("due") is False and ahead() else got      # one of the two an hour: the long video's draft may use the whole job
+    return dict(got, ahead=_write(long_due, CA)) if got.get("due") is False and ahead() else got      # one of the two an hour: the long video's draft may use the whole job
 
 def _draft(force, check_only):
     """The next long video's script, when it is due."""

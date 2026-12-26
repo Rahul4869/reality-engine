@@ -355,12 +355,14 @@ def planned():
     from whatifs import looks as LK, sellers as SL, storyrun as RUN
     p, c, most, u = PICTURES, most_clips(), RUN.carried(_AHEAD[0]), S("USD_INR", float)
     if most is None: return p, c
-    a, b = LK.plan_usd() * u, SL.usd("clip_heygen_768_5s") * u; return next(((x, y) for y in range(c, 0, -1) for x in (p, p - 1, p - 2) if x * a + y * b <= most), (p - 2, 1))
+    from whatifs import filmmodels as FMD
+    a, b = LK.plan_usd() * u, SL.usd(FMD.clip_maker()) * u; return next(((x, y) for y in range(c, 0, -1) for x in (p, p - 1, p - 2) if x * a + y * b <= most), (p - 2, 1))
 
 def prices():
     """What one picture and one clip more cost, in the writer's words: a price to plan with, and where the money of one film ends."""
     from whatifs import looks as LK, sellers as SL, storyrun as RUN
-    u = S("USD_INR", float); return f"one more costs about Rs {LK.plan_usd() * u:.0f}, one more clip about Rs {SL.usd('clip_heygen_768_5s') * u:.0f}" + (f"; all of them together may cost about Rs {most:.0f}, and a story past that is not filmed" if (most := RUN.carried(_AHEAD[0])) is not None else "")
+    from whatifs import filmmodels as FMD
+    u = S("USD_INR", float); return f"one more costs about Rs {LK.plan_usd() * u:.0f}, one more clip about Rs {SL.usd(FMD.clip_maker()) * u:.0f}" + (f"; all of them together may cost about Rs {most:.0f}, and a story past that is not filmed" if (most := RUN.carried(_AHEAD[0])) is not None else "")
 
 MOVES = re.compile(r"\b(?<!not )(?:push|pull|tilt|pan|track|follow|mov|glid|ris|sink|orbit|dolly|zoom|drift|circl|punch|shake|whip)\w*\b", re.I)      # a camera's words that say how it moves
 
@@ -1383,9 +1385,13 @@ def _told_ids():
     done = {str(r.get("id")) for r in SH._rows() if SH._made(r) or SH.story_no(r)}
     return {str(r.get("id")) for r in rows() if str(r.get("short_id") or "") in done}
 
+def shelf_most():
+    """How many stories the shelf may hold: STORY_AHEAD_N; 0 while the long films are made (COMIC_ON) - their papers take the free credit then (ruling 23, 26 Dec)."""
+    return 0 if S("COMIC_ON", bool) else S("STORY_AHEAD_N", int)
+
 def _room():
     """How many stories the shelf still takes: STORY_AHEAD_N less those that wait; one that waits for a month with room (_dear) takes no place."""
-    told = _told_ids(); return S("STORY_AHEAD_N", int) - sum(str(r.get("id")) not in told and '"whole":true' not in str(r.get("json")) for r in rows("ahead"))
+    told = _told_ids(); return shelf_most() - sum(str(r.get("id")) not in told and '"whole":true' not in str(r.get("json")) for r in rows("ahead"))
 
 STOCK_LEAST = 3                 # so many ready stories always wait (24 Dec 2026): what is filmed on a day the writer does not answer
 def ready_n(now=None):
@@ -1400,7 +1406,7 @@ def _stock_due(now=None):
 def ahead_due(now=None):
     """Is there a story to write ahead: the shelf has room and the credit that would lapse has some today (finance.wide_run's own doors), or fewer than STOCK_LEAST wait? Or is a round of the shelf due (rejudge_due) and the credit has room? Asks nobody, pays nothing."""
     from whatifs.org import finance as FIN
-    return on() and (_room() > 0 or rejudge_due(now)) and (FIN.wide_run("story", S("STORY_AHEAD_EST_INR", float), lambda: 0, now)[0] == "ran" or (_room() > 0 and _stock_due(now)))
+    return on() and (_room() > 0 or shelf_most() > 0 and rejudge_due(now)) and (FIN.wide_run("story", S("STORY_AHEAD_EST_INR", float), lambda: 0, now)[0] == "ran" or (_room() > 0 and _stock_due(now)))
 
 AHEAD_S = 3 * 3600               # one round of the hourly job (preprod.yml: 330 minutes)
 def write_ahead(now=None):
@@ -1408,7 +1414,7 @@ def write_ahead(now=None):
     ideas first. Each order is written once (nobody chooses between stories: asked which of two real films had six times the views, a reader was right in 12 of 24, a coin). Each passes what a story of the day passes (write) and waits on tab Stories, kind "ahead". Two refused in a row, or a silent judge, end the round."""
     from whatifs import storydirect as DIR
     from whatifs.org import finance as FIN
-    t0 = time.monotonic(); n = bad = k = 0; why = ""; again = rejudge(now) if on() else {}      # what the first films taught reaches the stories that wait, before a new one is written
+    t0 = time.monotonic(); n = bad = k = 0; why = ""; again = rejudge(now) if on() and shelf_most() > 0 else {}      # what the first films taught reaches the stories that wait, before a new one is written
     while on() and _room() > 0 and bad < 2 and time.monotonic() - t0 < AHEAD_S:
         t = now or now_utc(); his = open_idea()
         def job():

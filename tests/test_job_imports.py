@@ -158,6 +158,7 @@ for scenario in SCEN:
         os.environ["WA_PAYLOAD"] = sealed({"messages": [dict(m, id=f"wamid.{scenario}", ts=int(now.timestamp()))]}); cli(scenario, "wa_inbound")
     elif scenario.startswith("look"):
         look = ["special", "--kind", "special", "--if-due", "--check"] if WF == "special.yml" else ["preprod", "--check"]
+        from whatifs import preprod; preprod.OLD_SHELF = True      # 26 Dec 2026: off as it ships; the old road's look keeps its imports proven
         if scenario == "look": cli(scenario, *look)
         else: del PRICED[:]; _record(scenario, lambda s=scenario, lk=look: armed_look(s, lk)); results[-1]["action"] = ",".join(PRICED)
     elif scenario == "research_new_models":                 # finish-7dec 6: the brief's model call meets a 'not found' - models.ask then runs _refresh_models

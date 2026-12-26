@@ -202,7 +202,8 @@ def clip_order(st, k):
     The shots that go on with this clip (follow) are in the order too, deed after deed, with the last one's end alone (25 Dec 2026: the maker was told the first deed only, and the son who rises to his father was never ordered); for them everything else gives way.
     A paid clip is known by clip_words alone (_note_paid, paid): these sentences never make one be bought again."""
     from whatifs import samplekinds as SK
-    most = SK.text_most("clip_heygen_768_5s") - DONE_BY; after = follow(st, k); own, ln = st, ST.shots(st)
+    from whatifs import filmmodels as FMD
+    most = SK.text_most(FMD.clip_maker()) - DONE_BY; after = follow(st, k); own, ln = st, ST.shots(st)
     if after: end = ln[after[-1] - 1]["end"]; deeds = [ln[j - 1]["act"] for j in (k, *after)]; st = _as_one(own, k, deeds, end)
     w = clip_words(st, k); side, on = stays(st, k), "" if after and LEFT.search(f"{ST.shots(st)[k - 1]['act']} {end}") else goes_on(st, k)
     for more in dict.fromkeys((" ".join(t for t in (side, on) if t), side, on)):
@@ -422,7 +423,10 @@ class StandIn:
     CLIPS = ("clip_heygen_768_5s", "clip_h3turbo_768_3s")      # who is asked for a film's clips, and who when the first brings none of them: its 3 seconds play a little slower in a longer shot (storyrun.film)
     home = about = None      # make's: called with each picture and clip the moment it is bought (_keeper); what is written behind the number of a clip's order (_about)
     PICTURE = "pic_google"          # a set's wide film buys wide ones (setfilm)
-    def __init__(self, ep, wd): self.ep, self.wd, self.no, self.bought, self.order = ep, wd, itertools.count(1), [], list(self.CLIPS)
+    def __init__(self, ep, wd):
+        from whatifs import filmmodels as FMD
+        self.ep, self.wd, self.no, self.bought, self.order = ep, wd, itertools.count(1), [], FMD.clip_order(self.CLIPS)      # JOB 66 part 3: a maker that answered 'gone' is not asked
+        if not self.order and not _FREE.get(ep): FMD.both_gone(); raise Held("no clip maker is there: both answered that their model is gone, so no picture is bought for a film that cannot be finished")      # JOB 66 part 4: nothing paid before its clips can be made; a free machine's film goes on
 
     def _let(self):
         c = _count(self.ep)
@@ -491,18 +495,23 @@ class StandIn:
     def pictures(self, st, want, refs): return self._all(self.PICTURE, lambda x, p: self._buy(self.PICTURE, x[0], x[1], "png", refs=_many(refs.get(x[0])), p=p), want)
     def clips(self, want, pics):
         """ONE CLIP MAKER A FILM (24 Dec 2026): who brings the first of its clips makes all of them. The second is asked only while the film has none (the first is away), or for every shot of it (anew)."""
+        from whatifs import filmmodels as FMD
         c = _count(self.ep)
+        if not self.order and not c["by"] and want: FMD.both_gone(); raise Held("no clip maker is there: both answered that their model is gone; the pictures are kept")      # JOB 66 part 3 (e): never a still film in its place
         for kind in [c["by"]] if c["by"] else self.order:
             long = int(kind.rsplit("_", 1)[1][:-1]); by = lambda s: f" The whole action is done by second {QUICK * (s - 0.2):.1f}." if QUICK * (s - 0.2) < long - 0.3 else ""      # of a much longer clip the film can show only so much (_fit)
             got = self._all(kind, lambda x, p: self._buy(kind, x[0], x[1] + by(x[2]), "mp4", start=pics[x[0]], p=p), want)
+            if FMD.ended([y for w in want for y in [str(c.get("why", {}).get(("mp4", w[0]), ""))] if y.startswith(kind + ":")]): FMD.clip_ended(kind)      # JOB 66 part 3 (a): kept for the next films; this one goes on as before
             if got: c["by"] = kind; return got
         return {}
     def anew(self):
         """Every clip of this film from one bought maker: the other one when a bought one left it half made, the first when a free machine did. The month is asked for all of them before one is ordered."""
-        from whatifs import shorts2 as SH2, storyrun as STR
+        from whatifs import filmmodels as FMD, shorts2 as SH2, storyrun as STR
         c = _count(self.ep); need = rest_inr(c["st"], dict(c, clip={}, by="", anew=True)); ok, why = STR.rest(self.ep, need)
         if not ok: raise Held(f"{SH2.WAITS}: its clips are made once more by one maker, about Rs {need:.0f}, and the money says no ({str(why)[:80]})")
-        self.order = [k for k in self.CLIPS if k != c["by"]]; c.update(by="", anew=True); c["clip"].clear(); c["tried"] = {t for t in c["tried"] if t[0] != "clip"}
+        self.order = [k for k in FMD.clip_order(self.CLIPS) if k != c["by"]]
+        if not self.order: FMD.both_gone(); raise Held(f"{SH2.WAITS}: its clips are made once more by one maker, and none is there: both answered that their model is gone")      # JOB 66 part 3 (e)
+        c.update(by="", anew=True); c["clip"].clear(); c["tried"] = {t for t in c["tried"] if t[0] != "clip"}
         c.update(most=c["spent"] + need, asked=True); log(f"Short {self.ep}: a maker left its clips half made: all of them are made by {self.order[0]}, about Rs {need:.0f}", "WARN", self.ep)
     def booked(self, item): pass
     def close(self): pass
@@ -623,8 +632,8 @@ def _eye(see, kf):
 def _rounds(what, todo, by, bring, words, see, ep, tally, must=True, gone=None):
     """{shot: (its file, what was said of it)}: each shot from the first maker that brings it home without a fault. A maker has ROUNDS tries at it, the second one told what to draw instead; a shot with only soft
     faults stands after its second try. must: a shot without a file, or with a hard fault that stays, raises Held; else it is left out. gone: a dict that takes such shots instead, {shot: why}."""
-    from whatifs import samplekinds as SK, storytries as TRY
-    best, note, tried = {}, {k: said for (w, k), said in _count(ep).get("wrong", {}).items() if w == what}, {}; own, most = words, SK.text_most("pic_google" if what == "picture" else "clip_heygen_768_5s"); words = lambda m, k: TRY.with_(what, own(m, k), _count(ep), most)      # and what films before this one taught about its maker
+    from whatifs import filmmodels as FMD, samplekinds as SK, storytries as TRY
+    best, note, tried = {}, {k: said for (w, k), said in _count(ep).get("wrong", {}).items() if w == what}, {}; own, most = words, SK.text_most("pic_google" if what == "picture" else FMD.clip_maker()); words = lambda m, k: TRY.with_(what, own(m, k), _count(ep), most)      # and what films before this one taught about its maker
     stands = lambda k: k in best and not hard(best[k][1]) and (not best[k][1]["faults"] or tried[k] >= ROUNDS)
     for m in by:
         for _r in range(ROUNDS + (what == "clip" and 1 in todo and m is by[-1])):      # L70: the clip of the first shot is made a third time when two of them have a grave fault
