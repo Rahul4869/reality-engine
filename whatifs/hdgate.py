@@ -262,6 +262,23 @@ def window(e, slot, got, now):
                 else f" at {tn}: the wait for HD is switched off, so its time does not move.")                       # DQ-D1: R22's words with the gate off
         NT.send("hd_late", f"{title}: YouTube does not show it in HD yet (at {NT.his_time(now, day=False)}). " + says + tail, episode=ep, dedupe_key=f"hd_late|{ep}")
 
+FILM_CARD_DAYS = 30      # how long after its row a long film is still looked for in public (one quota unit a look, until its card is sent)
+
+def film_cards(now):
+    """26 December 2026: a long film is a row of Specials and has no slot: at the first tick YouTube shows it public he gets ONE card with its Studio page (the end screen: the next film), once, and the film
+    is put into the long films' one list (seo.LONG_LIST). Never raises."""
+    from whatifs import publish as PUB, notify as NT, seo as SEO, setfilm as SF
+    try: films = [r for r in store().rows("Specials") if r.get("kind") == SF.KIND and r.get("yt_id") and (parse_iso(str(r.get("ts"))) or now) >= now - dt.timedelta(days=FILM_CARD_DAYS)]
+    except Exception: return
+    for r in films:
+        fid, vid = str(r.get("id")), str(r["yt_id"]); key = f"end_screen|{fid}"
+        try:
+            if _told(key) or (PUB.yt_read(vid).get("privacy") or "") != "public": continue
+            NT.send("end_screen", f"'{r.get('title') or fid}' is public. Optional: its end screen with the next film, about 30 seconds in Studio, then tap Done: https://studio.youtube.com/video/{vid}/edit",
+                    [("Done", "DONE")], episode=fid, default="it stays without an end screen", expires_h=168, dedupe_key=key)
+            if _told(key) and not PUB.yt_playlist(vid, *SEO.LONG_LIST): log(f"long film {fid}: it could not be put into the long films' list", "WARN", fid)      # only once the card is on record, so it is listed once
+        except Exception as x: log(f"long film {fid}: its end-screen card was not looked at: {scrub(x)[:160]}", "WARN")
+
 def long_tick(now=None):
     """The long video's gate and his window, at every tick, with HD_GATE_ON (switched off, the gate stops moving times and YouTube's own schedule
     publishes the video - R18 (4 a)). Only a SCHEDULED video's time is moved: a held or waiting one is never touched. YouTube is read first: a video it
@@ -272,6 +289,7 @@ def long_tick(now=None):
     now = now or now_utc(); moved = []
     on = S("HD_GATE_ON", bool)                                                     # DQ-D1: what touches a video's privacy or its time stands behind HD_GATE_ON
     if not on and not S("TWO_SCREENS_ON", bool): return moved                      # DQ-D1: his window and the receipt run when either cell is TRUE
+    film_cards(now)                                                                # the long films of Specials: the same card, once they are public
     lead = dt.timedelta(minutes=S("HD_LONG_LEAD_MIN", float)); today = now.astimezone(NT.IST).date()
     try: eps = [e for e in store().rows("Episodes") if e.get("status") in LONG_STATUSES and e.get("yt_id") and parse_iso(e.get("slot_et"))]
     except Exception: return moved

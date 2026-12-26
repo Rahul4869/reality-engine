@@ -1,7 +1,9 @@
 """Outlier Lab: daily, videos doing unusually well in the wider space are analysed and their techniques stored for the writers. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json
-from whatifs.core import S, log, store, iso, now_utc, FAKE, scrub
+import datetime as dt, json
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, scrub
+
+LONG_LOOK_S, LONG_EVERY_D = 660, 7      # 26 Dec 2026: the long films are the product - one long hit a week is watched whole (to so many seconds, low resolution) and asked about its turns, chapters and end
 
 def _search():
     if FAKE: return [{"id": "FAKEvid1", "title": "What if the Sun vanished for 8 minutes"}]
@@ -18,6 +20,44 @@ def _small():
     first - what the lab watches while the wide daily search stays ended (OBS_LAB_ENDS_ON)."""
     from whatifs import smallwatch as SW
     return [{"id": r["video_id"], "title": r.get("title") or "", "length_s": r.get("length_s") or 0} for r in SW.recent(14) if r.get("video_id")]
+
+def _long(seen):
+    """The one long hit the lab watches whole this week (the most viewed it has not seen), or None when it has had its week's look or there is none. The small channels are read here for it and nothing of the read
+    is kept (smallwatch keeps no long hit: technique only)."""
+    from whatifs import smallwatch as SW, drift as DR
+    now = now_utc(); since = now - dt.timedelta(days=LONG_EVERY_D)
+    if any('"long"' in str(r.get("shape")) and (parse_iso(str(r.get("ts"))) or since) > since for r in store().rows("Outlier_Lab")): return None
+    try:
+        if not SW.entries() or not DR.yt_allowed("main"): return None
+        pairs = SW.resolve(SW.entries())[0]; DR.yt_spend("main", 2 * len(pairs), "small_watch"); found = []
+        for _ring, key, cid in pairs:
+            try: found += SW.long_hits(SW._read(cid, now), now)
+            except Exception as e: log(f"Outlier Lab: {key} was not read ({scrub(e)[:100]})", "WARN")
+    except Exception as e: log(f"Outlier Lab: no long film was looked for ({scrub(e)[:120]})", "WARN"); return None
+    new = [h for h in found if h["video_id"] not in seen and SW.id_mark(h["video_id"]) not in seen]
+    return {"id": max(new, key=lambda h: float(h.get("views") or 0))["video_id"], "length_s": int(max(new, key=lambda h: float(h.get("views") or 0))["length_s"])} if new else None
+
+def _watch_long(c):
+    """The second question, for a long hit alone: the whole film's turns, chapters and end. True when a look was paid for."""
+    from whatifs import governor as G, craft as CR
+    from whatifs.models import ask_video
+    sec = min(c["length_s"], LONG_LOOK_S); ok, why = G.extras_allowed(S("OBS_WATCH_EST_INR", float) * sec / 60.0, "outlier")
+    if not ok: log(f"Outlier Lab: the long film waits: {why}"); return False
+    url = f"https://www.youtube.com/watch?v={c['id']}"
+    with _booked():
+        card = ask_video("You are a long-form story analyst. Watch the whole film. Describe the TECHNIQUE, never the content to copy. JSON only: {hook_device, first_frame, turns (at which seconds the story turns, "
+                         "and by what kind of turn), chapters (how it is cut into parts and what carries a viewer from one to the next), end (how it ends and what it leaves), sound_moment, why_it_works, how_to_adapt}",
+                         "Analyse this whole film: its turns, its chapters and its end.", url, sec, max_tokens=3000, low=True)
+    status = "no answer"
+    if isinstance(card, dict) and card.get("why_it_works"):
+        try:
+            res = CR.intake_technique({"video_id": c["id"], "title": "", "source_url": url, "hook_device": card.get("hook_device", ""), "first_3s_visual": card.get("first_frame", ""),
+                                       "cut_rhythm": f"turns: {card.get('turns', '')}", "sound_moment": card.get("sound_moment", ""), "payoff_structure": f"chapters: {card.get('chapters', '')}; end: {card.get('end', '')}",
+                                       "evidence": card.get("why_it_works", ""), "applies_when": card.get("how_to_adapt", "")}, None)
+            status = str((res or {}).get("status") if isinstance(res, dict) else res)[:40]
+        except Exception as e: status = f"intake failed: {str(e)[:60]}"
+    store().append("Outlier_Lab", [{"ts": iso(), "video_id": c["id"], "title": "", "status": status, "shape": '{"long":1}'}])      # none of their words; no four answers: hitshape's week is the Shorts'
+    return True
 
 LINE = "outlier_lab"          # REST M2: the name of the lab's line (costguard.lines("outlier")) and of its watches' Cost_Log role
 
@@ -54,7 +94,8 @@ def run():
     from whatifs.models import ask_video, learn_paused
     from whatifs import craft as CR, hitshape as HS
     done = []
-    if cands and learn_paused("the Outlier Lab"): return done                 # not filed as seen: they are watched after his Resume
+    far = _long(seen) if small else None
+    if (cands or far) and learn_paused("the Outlier Lab"): return done        # not filed as seen: they are watched after his Resume
     for c in cands:
         ok, why = G.extras_allowed(watch_inr(), "outlier")                    # UPDATE 1 U4: growth allowance, then production first - never money a video needs
         if not ok: log(f"Outlier Lab paused: {why}"); break
@@ -74,4 +115,5 @@ def run():
         shape = HS.read(card, min(float(c.get("length_s") or S("OUTLIER_LAB_SECONDS", int)), S("OUTLIER_LAB_SECONDS", int)))      # JOB 62 part 2: its four answers alone, never its words
         store().append("Outlier_Lab", [{"ts": iso(), "video_id": c["id"], "title": str(c["title"])[:120], "status": status, "shape": json.dumps(shape, separators=(",", ":")) if shape else ""}])
         done.append(c["id"])
+    if far and _watch_long(far): done.append(far["id"])
     return done
