@@ -287,3 +287,11 @@ def test_a_film_that_is_not_public_for_another_reason_is_passed_over_too(setting
     monkeypatch.setattr(PUB, "yt_status", lambda v: asked.append(v) or ("private" if v == "vid22000002" else "public")); monkeypatch.setattr(SC.SF, "_back", lambda film, *a, **k: {})
     assert SC.run(SC.due(NOW), NOW)["id"] == "SC20261220000001" and asked == ["vid22000002", "vid20000001"]
     monkeypatch.setattr(PUB, "yt_status", lambda v: "private"); assert SC.run("SC20261222000002", NOW) == {"ok": False, "skipped": "its film is not public yet", "id": "SC20261222000002"}
+
+def test_the_line_that_leads_to_the_long_film_is_no_fault_and_any_other_link_is():
+    """Practice days of 27 Dec 2026: the sheet of every Short cut from a long film failed on our own line, and a memo was written each time."""
+    from whatifs import release as REL
+    ours = "He waits at the window.\nFull story: https://youtu.be/vidLONG1234\n\nOriginal story and characters.\n#whatif"
+    assert REL.text_issues("youtube", ours) == [] and REL.text_issues("facebook", ours) == []
+    assert "a link" in REL.text_issues("youtube", ours + "\nhttps://example.com") and "a link" in REL.text_issues("youtube", "Full story: https://example.com/x")
+    assert REL.text_issues("youtube", "Watch the full story on my channel") and REL.text_issues("youtube", ours.replace("\n\n", "\nFull story: https://youtu.be/vidLONG9999\n"))

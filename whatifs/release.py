@@ -209,12 +209,13 @@ def _texts(row):
             "instagram": {"caption": "\n".join(x for x in (hook, "", title, HOW, tags("instagram")) if x is not None).strip()},
             "facebook": {"description": "\n".join(x for x in (title, hook, HOW, tags("facebook")) if x is not None).strip()}}
 
+FULL_LINE = re.compile(r"^Full story: https://youtu\.be/[\w-]{6,15}$", re.M)
 def text_issues(platform, text):
     """What is recognisably wrong with a text next to a Short ([] = nothing): an ask (the Short's own rule), a courtroom word (a Short is never a
     trial), a link, more hashtags than the platform's row allows. Only what code can RECOGNISE is named."""
     from whatifs import formats as FMT
     from whatifs.org import shortseat as SEAT
-    t = str(text or ""); out = []
+    t = FULL_LINE.sub("", str(text or ""), count=1); out = []      # 27 Dec 2026: the one line of ours that leads a scene to its long film (seo.texts) is meant
     m = SEAT.ASK_RX.search(t)
     if m: out.append(f"an ask ('{m.group(0)}')")
     c = FMT._TRIAL_RX.search(t)
