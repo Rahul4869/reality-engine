@@ -106,7 +106,9 @@ def texts(row, title, hook, two):
     how = f"Original story and characters by {channel_name()}."      # row L109: the line about AI tools stands once, on the channel's own page
     said = said or None; yt = " ".join(marks(REL.LIMITS["youtube"]))
     tags = ([typed] if typed else []) + [t.lstrip("#") for t in marks(8)] + ["what if"] + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + words
-    desc = "\n".join(x for x in (hook, said, two or None, "", how, yt) if x is not None).strip()
+    from whatifs import scenecut as SC
+    full = SC.long_of(row); full = f"Full story: https://youtu.be/{full}" if full else None      # a scene of a long film leads to it, never to another
+    desc = "\n".join(x for x in (hook, said, two or None, full, "", how, yt) if x is not None).strip()
     yt_tags = list(dict.fromkeys(t for t in tags if len(t) <= REL.TAG_MAX))
     terms = terms_for(row, title, hook, words)
     if terms:      # in the tags alone: a list of them in the description is spam by YouTube's own page; the twin above is its one sentence
@@ -118,7 +120,7 @@ def texts(row, title, hook, two):
                 yt_tags.append(t); seen.add(t.lower()); cost += add
     return {"youtube": {"title": title[:100], "description": desc, "tags": yt_tags, "category": CATEGORY},
             "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, "", title, how, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
-            "facebook": {"description": under(row, "\n".join(x for x in (title, hook, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
+            "facebook": {"description": under(row, "\n".join(x for x in (title, hook, full, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
 
 def under(row, text):
     """A caption with the film's own question as its last line of words, before the hashtags; as it was when the film has none or says it already."""
