@@ -64,7 +64,7 @@ export function place(o = {}) {
     pools(on ? [lamp(-1.95), { kind: 'ground', at: [DOOR, 0, -0.05], dir: [0, 0, 1], len: 2.6, w: [0.48, 1.05], col: '#ffbe6a', gain: 1.8, k: s === 'night' ? 1 : 0.6 },
       { kind: 'ground', at: [5.75, 0, 3.75], dir: [-1, 0, 0], len: 4.5, w: [0.1, 0.42], col: '#e8f6f4', gain: 1.4, k: s === 'night' ? 0.7 : 0 }, { kind: 'ground', at: [5.75, 0, 5.1], dir: [-1, 0, 0], len: 4.5, w: [0.1, 0.42], col: '#e8f6f4', gain: 1.4, k: s === 'night' ? 0.7 : 0 }, lamp(5.0)] : []);
     const day = wet && !on; U.uKeyRoom.value.set(day ? '#d9dde2' : S.lit); U.uShRoom.value.set(S.shade); return { key: S.key, back: day ? '#8e979e' : wet && on ? '#283050' : S.back }; };
-  K.things = { window: { open: k => real.open(k), at: [-2.6, 4.55, 0.1] }, bus: { open: k => B.open(k), at: [6.75, 1.2, 3.1] } };
+  K.things = { window: { open: k => real.open(k), at: [-2.6, 4.55, 0.1] }, bus: { root: B.root, open: k => B.open(k), at: [6.75, 1.2, 3.1] } };
   K.put = { bin: [-4.9, 0.79, 0.45] }; K.walls = { house: { x: -5.6, y: 1.6, z: 0.012, yaw: 0 }, lamp: { x: -7.5, y: 1.6, z: 2.81, yaw: 0 }, bus: { x: 12.6, y: 0.85, z: 3.14, yaw: Math.PI } };
   // before the lens: the post of a lamp and the top of a rail
   near(K, 'front', { x: -0.68, top: 0.14, w: 0.3, d: 2.2 }, (k, w, h) => { k.rod([-w / 2, -0.02, 0], [w / 2, -0.02, 0], 0.03, NAVY); for (let i = 0; i <= 5; i++) k.rod([-w / 2 + i * w / 5, 0, 0], [-w / 2 + i * w / 5, -h, 0], 0.016, NAVY); });

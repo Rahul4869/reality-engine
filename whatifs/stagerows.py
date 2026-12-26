@@ -12,7 +12,7 @@
 # An insert (kind "insert") has no people: {"insert": {"what": "note", "text": "ONE RULE"} (a number may name its thing: "with": "clock"), "who": [], ...}: a flat, sharp picture by code.
 from __future__ import annotations
 
-import functools, json, os
+import functools, json, os, re
 
 FPS = 25                        # frames a second of a film of the stage
 SPOTS = ("back_left", "back", "back_right", "left", "right", "front")      # the KITCHEN's six places where somebody can stand (whatifs/stage/place_kitchen.js); every set has its own: spots_of
@@ -33,6 +33,7 @@ SEATS = ("bus", "airport")      # the sets whose seats the crowd knows
 CROWDS_MOST, CROWD_ONE, CROWD_ALL, ANIMALS_MOST = 3, 20, 30, 3      # of one picture: groups, people in a group, people in all (crowd_check.mjs: 30 stay under its 60,000 triangles), animals
 CROWD_SCENES = 2                # so many scenes of a film may have a crowd the writer asked for (the desk, 26 Dec 2026)
 OPTIONAL = ("crowd", "animals")      # a row may carry them; "crowd": [] = this place is empty on purpose
+OWN = re.compile(r"[a-z][a-z0-9_]{0,23}")      # "own": the name of a moment typed by hand (whatifs/stage/own_<name>.js); no writer is told of it
 KEYS = ("line", "word", "kind", "place", "set", "light", "camera", "who", "things", "insert", "beats", "wants", "sound")
 PERSON = ("person", "spot", "to_spot", "action", "target", "faces", "face", "holds")
 WHO_MOST = 3                    # people with a part in one shot; more are the crowd of the place
@@ -79,11 +80,12 @@ def life(rows):
 
 def clean(row):
     """The row with its crowd and animals in words the drawer knows: a wrong name is left out, a wrong deed becomes a plain one, a wrong number or animal goes. Never a reason to hold a film."""
-    if not isinstance(row, dict) or not any(k in row for k in OPTIONAL): return row
+    if not isinstance(row, dict) or not any(k in row for k in OPTIONAL + ("own",)): return row
     row = dict(row); of = row.get("set") or row.get("place"); spots = spots_of(of); people = [p.get("person") for p in row.get("who") or [] if isinstance(p, dict)]; first = people[0] if people else None
     known = lambda x, names: {k: x[k] for k in ("target", "from", "to", "spot", "near", "leash") if isinstance(x.get(k), str) and x[k] in names[k]}
     for k in OPTIONAL:
         if k in row and not isinstance(row[k], list): row.pop(k)      # null = the writer said nothing
+    if "own" in row and not (isinstance(row["own"], str) and OWN.fullmatch(row["own"])): row.pop("own")
     if row.get("crowd"):
         out, left = [], CROWD_ALL
         for x in row["crowd"]:
@@ -106,6 +108,11 @@ def clean(row):
             out.append(a)
         row["animals"] = out
     return row
+
+
+def own_names(rows):
+    """The moments typed by hand that these rows name."""
+    return sorted({r["own"] for r in rows if r.get("own")})
 
 
 # THE CAST IS FIXED: the people the stage draws (whatifs/stage/people.js; paper.js draws "hero" as its look "you"). A person with a voice is one of these; anybody else passing by has no name.
