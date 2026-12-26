@@ -1511,7 +1511,7 @@ def settle(now=None):
     try: _missing_past(made, now)                                                   # v12 B7c (issue 115): past the window a Short's own memo closes itself
     except Exception as e: log(f"release settle: memos past the window not closed: {scrub(e)[:140]}", "WARN")
     from whatifs import publicdoor as DOOR, shorts2 as SH
-    if LA.due_check() and any(r.get("state") in (QUEUED, RETRY) for r in rs): LA.upload_check()      # 27 Dec 2026: the free check was asked by the jobs of the 3D Shorts and the old long videos alone; a Short cut from a long film would wait for ever
+    if LA.due_check() and any(r.get("state") in (QUEUED, RETRY) for r in rs): LA.free_check()      # 27 Dec 2026: the free check was asked by the jobs of the 3D Shorts and the old long videos alone; a Short cut from a long film would wait for ever
     held = {}                                                                        # Job 67 part 1: {kind: (the oldest film of it that was held this tick, since when it holds the others)}
     for sid, recs in sorted(by.items(), key=lambda x: (not SH.tells(made.get(x[0]) or {}), _made_at(made.get(x[0])))):      # a hit's next film first: the hours between two films then hold the older one; then the one made first
         row = made.get(sid)
