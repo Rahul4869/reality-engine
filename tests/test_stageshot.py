@@ -67,3 +67,14 @@ def test_what_a_person_does_goes_on_over_a_cut_and_beats_change_it():
 def test_a_mouth_moves_only_while_its_own_word_is_said():
     said = [{"who": "hero", "t0": 1.0, "t1": 1.4}, {"who": "nina", "t0": 1.6, "t1": 2.0}]
     got = js("D.t.map(t => S.word(D.said, 'hero', t))", said=said, t=[0.5, 1.1, 1.5, 1.8]); assert got[0] is None and 0.2 < got[1] < 0.3 and got[2] is None and got[3] is None
+
+def test_the_face_itself_never_turns_away_in_a_near_shot():
+    """Seen in the first drawn scene: Nina's body stood right and her head looked past it, so a talking woman showed her hair."""
+    for size, most in (("face", 0.95), ("waist", 1.3)):
+        t = js("S.turned({x: 0.2, z: 2.9, yaw: Math.PI}, D.f, D.t, {p: [2.2, 1.4, 4.6]}, D.s)", f="hero", t=[-0.1, 1.5, 1.0], s=size); to = math.atan2(2.0, 1.7); assert abs(math.remainder(t["body"] + t["head"] - to, 2 * math.pi)) <= most + 0.01, (size, t)
+
+def test_two_people_in_one_picture_stand_beside_each_other():
+    """From the left view one stood behind the other: the camera goes round until both are seen."""
+    two = {"nina": {"x": -2.3, "z": 2.4}, "hero": {"x": -2.3, "z": 1.0}}
+    for view in VIEWS:
+        c = cam("waist", on="all", view=view, people=two); a, b = (seen(c, p["x"], 1.4, p["z"])[0] for p in two.values()); assert abs(a - b) > 0.4 and max(abs(a), abs(b)) < 0.95, (view, a, b)

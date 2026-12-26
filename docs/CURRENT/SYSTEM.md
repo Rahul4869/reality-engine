@@ -311,6 +311,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | setup.yml | Setup | - | workflow_dispatch | setup, voices |
 | sheets.yml | sheets | - | workflow_dispatch | sheets |
 | special.yml | Special reel | 40 14 * * * | workflow_dispatch | remix, special |
+| stage.yml | Stage | - | workflow_dispatch | stage |
 | trends.yml | Trend Scout | 23 5 * * 1 | workflow_dispatch | trends |
 | upload_check.yml | Upload check | - | workflow_dispatch | upload_check |
 | voices.yml | Voice Lab | - | workflow_dispatch | voices |
@@ -481,6 +482,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/comicfilm.py | THE COMIC FILM'S ROAD (Job 74): an idea on tab Stories becomes a drawn comic story film of 9 to 14 minutes, one film at a time, over as many jobs as it needs. |
 | whatifs/comicidea.py | The comic films' ideas (JOB 75): the wish behind each long hit of the small channels, never their title, and the ideas made from it. |
 | whatifs/comicshots.py | THE COMIC SHOTS: rows of shots on the voice's clock become a film without sound, drawn like a quick comic from a library of art drawn once and moved by code (Job 70). |
+| whatifs/comicstage.py | THE STAGE'S SHELL (26 Dec 2026): a long film drawn by our own stage (whatifs/stage, three.js in a headless browser). `film` is called like comicshots.film, which it replaces for such films: the rows in a row with one place are a scene, |
 | whatifs/comicwrite.py | The comic film's writer (JOB 71): the spine, the strangers, the words, the readers and the shot table, each step counted and paid for under one money stop. |
 | whatifs/community.py | The jury outside the video: the in-character jury comment, the keyword-parsed jury tally and viewer finds fed to the next episode. |
 | whatifs/contract.py | Feature Contract: every promised feature is a named HARD check at a stage, judged from real evidence; a FAIL holds the episode and sends the owner a decision message. |
@@ -606,6 +608,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/sound.py | Sound design: code-generated textures under the shots, per-world beds, story events and a music bed that moves. |
 | whatifs/specials.py | Specials: short cast reels that are not episode cut-downs (cast intro, occasion reels). |
 | whatifs/spinoff.py | The 'Case Files' countdown spin-off: a long video built from past episodes, with originality gates. |
+| whatifs/stagejob.py | THE STAGE'S DRAWING JOB (26 Dec 2026): a film of the stage has about 15,000 frames, too many for one machine's job. Four free machines draw its scenes at once (.github/workflows/stage.yml), each scene is kept in his Drive as soon as it is |
 | whatifs/stagerows.py | THE STAGE'S SHOT ROW (26 Dec 2026): the one form of a shot of a film drawn by our own stage (whatifs/stage: jointed figures in real rooms, any camera). The writer writes it, the checks read it, comicstage draws it. Words only: no share of |
 | whatifs/steward.py | Model Steward: watches picture and clip models and prices, proposes upgrades and tells the owner in advance. |
 | whatifs/stillsproof.py | The stills proof (M4 moved to the stills): the known films by their public address, our design plants frame by frame and three sets of our own stills, through the stills look's own question, twice. |

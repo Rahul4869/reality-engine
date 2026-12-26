@@ -17,16 +17,17 @@ export function camera(cam, views, people, things, asp, k = 0, now = null) {
     const H = pts.length > 1 ? Math.max(h, (2 * wide + 0.7) / asp * 1.12) : h; let d = H * zoom / 2 / Math.tan(fov * Math.PI / 360) + (pts.length > 1 ? deep : 0);
     let m = d; for (const [i, s] of [[0, Math.sin(a)], [2, Math.cos(a)]]) { const lim = s > 0 ? box[i ? 3 : 1] : box[i ? 2 : 0]; if (Math.abs(s) > 1e-6) m = Math.min(m, Math.max((lim - c[i]) / s, 0.4)); }      // the room ends here: nearer, with a wider lens, the picture stays the same
     return { p: [c[0] + m * Math.sin(a), 0, c[2] + m * Math.cos(a)], fov: clamp(m < d ? 2 * Math.atan(H * zoom / 2 / Math.max(m - (pts.length > 1 ? deep : 0), 0.3)) * 180 / Math.PI : fov, 8, 75) }; };
-  let best = null; for (const o of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2]) { const q = at(base + o + swing), gap = Math.min(9, ...others.map(m => near(m, c, q.p))), score = Math.min(gap, 0.42) - Math.abs(o) * 0.02; if (!best || score > best.score + 1e-9) best = { ...q, score }; }
+  const beside = a => { let m = 9; who.forEach((n, i) => who.slice(i + 1).forEach(o => { m = Math.min(m, Math.abs((people[n].x - people[o].x) * Math.cos(a) - (people[n].z - people[o].z) * Math.sin(a))); })); return m; };      // how far two people of the picture stand apart across it
+  let best = null; for (const o of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2]) { const q = at(base + o + swing), gap = Math.min(9, ...others.map(m => near(m, c, q.p))), score = Math.min(gap, 0.42) + Math.min(beside(base + o + swing), 0.75) - Math.abs(o) * 0.02; if (!best || score > best.score + 1e-9) best = { ...q, score }; }
   const high = thing ? y + 0.12 * flat(c, best.p) : cam.size === 'whole' ? 1.3 : cam.size === 'waist' ? 1.42 : y + 0.02, out = { p: [best.p[0], high, best.p[2]], look: c, fov: best.fov };
   if (cam.move === 'follow' && now && who.length === 1) { const dx = now.x - c[0], dz = now.z - c[2]; out.look = [c[0] + dx, y, c[2] + dz]; out.p = [clamp(out.p[0] + dx, box[0], box[1]), high, clamp(out.p[2] + dz, box[2], box[3])]; }
   return out;
 }
 // How far a body may stand away from the camera before its face is lost; the wider the picture, the more
-const AWAY = { eyes: 0.6, face: 0.7, waist: 1.15, whole: 2.0 };
+const AWAY = { eyes: 0.6, face: 0.7, waist: 1.15, whole: 2.0 }, SEEN = { eyes: 0.5, face: 0.9, waist: 1.25, whole: 2.4 };      // the body; the face itself
 // s = {x, z, yaw} where he stands; faces = "you", null or a name whose place is target; returns {body, head, eyes}: turns in radians (head and eyes on top of the body's)
 export function turned(s, faces, target, c, size) {
-  const you = Math.atan2(c.p[0] - s.x, c.p[2] - s.z), want = faces === 'you' ? you : target ? Math.atan2(target[0] - s.x, target[2] - s.z) : s.yaw, lim = AWAY[size] ?? Math.PI;
+  const you = Math.atan2(c.p[0] - s.x, c.p[2] - s.z), most = SEEN[size] ?? Math.PI, lim = AWAY[size] ?? Math.PI, look = faces === 'you' ? you : target ? Math.atan2(target[0] - s.x, target[2] - s.z) : s.yaw, want = you + clamp(turnTo(look - you), -most, most);
   const from = faces === 'you' ? you + clamp(turnTo(s.yaw - you), -0.35, 0.35) : s.yaw + turnTo(want - s.yaw) * 0.85, body = you + clamp(turnTo(from - you), -lim, lim), rest = turnTo(want - body), head = clamp(rest, -1.05, 1.05);
   return { body, head: Math.abs(rest) > 2.2 ? 0 : head, eyes: Math.abs(rest) > 2.2 ? 0 : clamp(rest - head, -0.6, 0.6) };
 }

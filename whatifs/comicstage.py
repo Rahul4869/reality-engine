@@ -58,12 +58,22 @@ def stage_mark(place):
     return h.hexdigest()[:12]
 
 
-def _share(frames, k, n):
-    """The scenes of machine k of n: the longest first, each to the machine with the fewest frames so far; the same answer on every machine."""
-    load, whose = [0] * n, {}
-    for i in sorted(range(len(frames)), key=lambda i: (-frames[i], i)):
-        m = load.index(min(load)); load[m] += frames[i]; whose[i] = m
-    return {i for i, m in whose.items() if m == k}
+def files(rows, clock, fps=SR.FPS):
+    """The file name of each scene: the same name = the same pictures (its paper and the drawer's code are in it)."""
+    P = [paper(rows, clock, k, fps) for k in range(len(scenes(rows)))]
+    return [f"scene{k:03d}_" + hashlib.md5((json.dumps(p, sort_keys=True) + stage_mark(p["place"])).encode()).hexdigest()[:12] + ".mp4" for k, p in enumerate(P)]
+
+
+def shares(rows, clock, n, fps=SR.FPS):
+    """[the scenes of machine 0, of machine 1, ...]: the longest first, each to the machine with the fewest frames so far; the same answer on every machine."""
+    frames = [paper(rows, clock, k, fps)["frames"] for k in range(len(scenes(rows)))]; load, whose = [0] * n, [set() for _ in range(n)]
+    for i in sorted(range(len(frames)), key=lambda i: (-frames[i], i)): m = load.index(min(load)); load[m] += frames[i]; whose[m].add(i)
+    return whose
+
+
+def draw(rows, clock, k, path, fps=SR.FPS):
+    """Scene k alone, into path."""
+    _draw_scene(paper(rows, clock, k, fps), path, None)
 
 
 def _draw_scene(p, path, procs):
@@ -90,11 +100,9 @@ def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None,
     machine k of n are drawn, nothing is joined and "" comes back. places and lib are not needed here (the rooms are the stage's own); they keep comicshots.film's call."""
     notes = notes if notes is not None else []; parts = out + ".scenes"; os.makedirs(parts, exist_ok=True)
     LAST.update(drawn=[], kept=[], notes=notes, rows={})
-    papers = [paper(rows, clock, k, fps) for k in range(len(scenes(rows)))]
-    names = [f"scene{k:03d}_" + hashlib.md5((json.dumps(p, sort_keys=True) + stage_mark(p["place"])).encode()).hexdigest()[:12] for k, p in enumerate(papers)]
-    files = [os.path.join(parts, n + ".mp4") for n in names]
-    mine = range(len(papers)) if share is None else _share([p["frames"] for p in papers], *share)
-    for k, (p, path) in enumerate(zip(papers, files)):      # one after another: draw.mjs itself uses two browsers
+    papers = [paper(rows, clock, k, fps) for k in range(len(scenes(rows)))]; names = files(rows, clock, fps); paths = [os.path.join(parts, n) for n in names]
+    mine = range(len(papers)) if share is None else shares(rows, clock, share[1], fps)[share[0]]
+    for k, (p, path) in enumerate(zip(papers, paths)):      # one after another: draw.mjs itself uses two browsers
         if k not in mine: continue
         if os.path.isfile(path): LAST["kept"].append(k)
         else:
@@ -102,7 +110,7 @@ def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None,
             except NotDrawn as e: raise NotDrawn(f"scene {k} ({p['place']}): {e}") from e
             LAST["drawn"].append(k)
             for n in os.listdir(parts):
-                if n.startswith(f"scene{k:03d}_") and not n.startswith(names[k]): os.remove(os.path.join(parts, n))      # what earlier rows or an earlier drawer made of this scene
+                if n.startswith(f"scene{k:03d}_") and not n.startswith(names[k][:-4]): os.remove(os.path.join(parts, n))      # what earlier rows or an earlier drawer made of this scene
         if os.path.isfile(path[:-4] + ".json"):
             with open(path[:-4] + ".json", encoding="utf-8") as f: got = json.load(f)
             for x in got.pop("lacks", None) or {}:      # drawn with a plain stand-in
@@ -110,6 +118,6 @@ def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None,
             LAST["rows"].update(got)
     if share is not None: return ""
     lst = out + ".list.txt"
-    with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in files))
+    with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in paths))
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy", "-an", "-movflags", "+faststart", out], check=True, timeout=900)
     return out
