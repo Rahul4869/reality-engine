@@ -81,3 +81,15 @@ def test_e_twice_at_most_then_there_is_no_film(road):
 def test_e_a_no_that_names_no_shot_draws_the_whole_film_anew_once(road):
     road.verdicts += [("fail", {"why": "flat", "mend": []})] * 9; r = CF.run(NOW)
     assert not r["ok"] and looks(road, "check") == 2 and looks(road, "script") == 1 and road.drawn.count(0) == 2 and road.drawn.count(1) == 2
+
+
+# ------------------------------------------------------------------ N: a silent line is bought from nobody
+def test_n_a_silent_line_buys_no_voice_and_moves_the_lines_after_it(road, monkeypatch, tmp_path):
+    import soundfile as sf
+    from whatifs import setfilm as SF
+    for m, n in ((CF, "_pays"), (CF, "_keep"), (SF, "_store"), (SF, "_clock")): monkeypatch.setattr(m, n, lambda *a, **k: None)
+    lines = [{"say": "SILENCE [rain on a roof, 1.5]"}, {"say": "the man waits"}, {"say": "SILENCE [a cup, 9]"}, {"say": "then he drinks"}]
+    wd = str(tmp_path); got = CF.speak({"id": "SC-N", "flags": {}}, lines, wd); words, ls = got["clock"]["words"], got["clock"]["lines"]
+    assert road.calls == [("voice", 2)] and got["seconds"] == 11.5 and abs(sf.info(os.path.join(wd, "voice.wav")).duration - 11.5) < 0.01
+    assert len(ls) == 4 and all(ls[i]["first"] == ls[i]["last"] for i in (0, 2)) and words[ls[0]["first"]] == {"w": "", "t0": 0.0, "t1": 1.5} and words[ls[2]["first"]] == {"w": "", "t0": 4.0, "t1": 8.0}
+    assert words[ls[1]["first"]]["t0"] == 1.5 and words[ls[3]["first"]]["t0"] == 8.5 and CF.pieces(lines) == [[1, 3]]

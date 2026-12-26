@@ -114,7 +114,7 @@ def rest_inr(p, after):
     """THE STEPS AND LOOKS STILL TO COME after the step `after`, at today's USUAL prices (Job 80): the writing, the voices (of the film's seconds, before there is a voice the top of ORDER_S),
     the pictures and the two looks."""
     w, v, n, looks = _left(p, after); f = p.get("flags") or {}; sec = float(p.get("seconds") or ORDER_S[1])
-    return (writing_inr(f.get("no8")) if w else 0.0) + (voice_inr(sec) if v else 0.0) + n * picture_inr() + looks * look_inr(sec)
+    return (writing_inr(f.get("no8")) if w else 0.0) + (voice_inr(sec - float(p.get("silent") or 0)) if v else 0.0) + n * picture_inr() + looks * look_inr(sec)
 
 def plan_inr(sec=None, no8=False, pictures=None):
     """{step: rupees} of a whole film at today's usual prices, as the plan before the script reckons it (sec = ORDER_S[1] when None)."""
@@ -125,7 +125,7 @@ def plan_inr(sec=None, no8=False, pictures=None):
 def price_inr(p):
     """TODAY'S PRICE OF THE WHOLE FILM at its most, whatever is spent already: its writing, its voices, every picture it buys and every look of its check, each call at its own stop, at today's prices."""
     f = p.get("flags") or {}; sec = float(p.get("seconds") or SECONDS[1]); n = int(p["pictures_all"] if "pictures_all" in p else pictures_most(p))
-    return writing_inr(f.get("no8"), most=True) + voice_inr(sec, f.get("cheap"), most=True) + n * picture_inr() + (2 + ROUNDS + 2 * int(p.get("again") or 0)) * look_inr(sec, most=True)
+    return writing_inr(f.get("no8"), most=True) + voice_inr(sec - float(p.get("silent") or 0), f.get("cheap"), most=True) + n * picture_inr() + (2 + ROUNDS + 2 * int(p.get("again") or 0)) * look_inr(sec, most=True)
 
 def _out(fid):
     """What the open orders of this film may cost (tab Orders_Out): an order that a killed job left out is counted at its highest price until it is booked."""
@@ -239,10 +239,23 @@ def _cheap():
         finally: LK.voice_pick = was
     return turbo()
 
+QUIET = re.compile(r"^\s*SILENCE\s*\[(.*)\]\s*$", re.S)      # a line that is not spoken: "SILENCE [what is seen, seconds]"
+QUIET_S = (0.4, 4.0)            # so long it may last
+
+def silence(line):
+    """The seconds of a silent line, held to QUIET_S; None = a line that is spoken."""
+    m = QUIET.match(str((line or {}).get("say") or ""))
+    if not m: return None
+    n = re.findall(r"\d+(?:\.\d+)?", m.group(1).rsplit(",", 1)[-1])
+    return min(QUIET_S[1], max(QUIET_S[0], float(n[-1]) if n else 0.0))
+
+def said(lines): return [l for l in lines if silence(l) is None]
+
 def pieces(lines):
-    """[[line numbers]] of the pieces it is spoken in: VOICE_S seconds at most each, by the words."""
+    """[[line numbers]] of the pieces it is spoken in: VOICE_S seconds at most each, by the words. A silent line is in none."""
     runs, t = [[]], 0.0
     for i, l in enumerate(lines):
+        if silence(l) is not None: continue
         n = len(l["say"].split()) / ST.WPS + 0.4 + _hold(l)
         if runs[-1] and t + n > VOICE_S: runs.append([]); t = 0.0
         runs[-1].append(i); t += n
@@ -266,10 +279,18 @@ def hold_in(x, rate, got, holds):
 
 def speak(p, lines, wd, people=()):
     """Every line spoken by the story road's voices, a piece at a time (pieces), each piece kept at once (voice<k>) and asked for at the money stop; then joined (as setfilm.speak): {"seconds", "units", "clock"}
-    and voice.wav. The clock: {"words": [{"w","t0","t1"}], "lines": [{"first","last","who"}]}."""
+    and voice.wav. The clock: {"words": [{"w","t0","t1"}], "lines": [{"first","last","who"}]}. A silent line is bought from nobody: so many seconds of silence, and one wordless entry of its own in the clock."""
     import contextlib, numpy as np, soundfile as sf
     from whatifs import storyvoice as SV
     runs = pieces(lines); units, waves, at, rate = [], [], 0.0, 0; words = lambda k: sum(len(lines[i]["say"].split()) for r in runs[k:] for i in r) / ST.WPS
+    quiet = {i: s for i, l in enumerate(lines) if (s := silence(l)) is not None}
+    def after(i):      # the silent lines that follow line i (-1 = that open the film)
+        k = i + 1
+        while k in quiet: yield k; k += 1
+    def hush(i, a):
+        units.append({"line": i, "who": "", "start": round(a, 3), "end": round(a + quiet[i], 3), "words": [{"w": "", "s": round(a, 3), "e": round(a + quiet[i], 3)}]}); return a + quiet[i]
+    for i in after(-1): at = hush(i, at)
+    lead = at
     for k, run in enumerate(runs):
         js, wav = (os.path.join(wd, f"voice{k}.{e}") for e in ("json", "wav"))
         if not os.path.exists(js):
@@ -281,12 +302,15 @@ def speak(p, lines, wd, people=()):
             with open(js, "w", encoding="utf-8", newline="\n") as f: json.dump({"seconds": v["seconds"], "units": v["timeline"]["units"]}, f)
             SF._store(p, f"voice{k}", wd, [os.path.basename(js), os.path.basename(wav)]); _back_in(p)
         with open(js, encoding="utf-8") as f: v = json.load(f)
-        x, rate = sf.read(wav, dtype="float32"); got = v["units"]; x, moved, put = hold_in(x, rate, got, [_hold(lines[i]) for i in run]); waves.append(x)
+        x, rate = sf.read(wav, dtype="float32"); got = v["units"]; x, moved, put = hold_in(x, rate, got, [_hold(lines[i]) + sum(quiet[q] for q in after(i)) for i in run]); waves.append(x)
         for j, i in enumerate(run):
             u = got[j] if j < len(got) else None; a = at + moved[j]
             units.append({"line": i, "who": lines[i].get("who") or "", "start": round((u["start"] if u else 0.0) + a, 3), "end": round((u["end"] if u else 0.0) + a, 3),
                           "words": [{"w": w["w"], "s": round(w["s"] + a, 3), "e": round(w["e"] + a, 3)} for w in (u["words"] if u else [])]})
+            b = (u["end"] if u else 0.0) + a + _hold(lines[i])
+            for q in after(i): b = hush(q, b)
         at = round(at + v["seconds"] + put, 3)
+    if lead: waves.insert(0, np.zeros(int(round(lead * (rate or 48000))), np.float32))
     sf.write(os.path.join(wd, "voice.wav"), np.concatenate(waves) if waves else np.zeros(1, np.float32), rate or 48000)
     return {"seconds": at, "units": units, "clock": clock_of(units)}
 
@@ -364,7 +388,7 @@ def missed(film, voice, units):
     wav = film + ".wav"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", film, "-vn", "-ac", "1", wav], check=True, timeout=300)
     a, ra = sf.read(wav, dtype="float64"); v, rv = sf.read(voice, dtype="float64"); a = a if a.ndim == 1 else a.mean(1); v = v if v.ndim == 1 else v.mean(1); os.remove(wav)
     db = lambda x, r, s, e: 20 * math.log10(float(np.sqrt(np.mean(x[int(s * r):max(int(s * r) + 1, int(e * r))] ** 2))) + 1e-9) if int(s * r) < len(x) else -200.0
-    return [u["line"] for u in units if u["words"] and (db(a, ra, u["start"], u["end"]) < db(v, rv, u["start"], u["end"]) - LOW_DB or db(a, ra, u["start"], u["end"]) < -60)]
+    return [u["line"] for u in units if any(w["w"] for w in u["words"]) and (db(a, ra, u["start"], u["end"]) < db(v, rv, u["start"], u["end"]) - LOW_DB or db(a, ra, u["start"], u["end"]) < -60)]
 
 def sound(p, script, v, wd, under=0.0):
     """film.mp4: the silent film with the voices over the bed (shortab.mix), and what was missed. Returns {"path", "sounds", "missed"}."""
@@ -524,6 +548,7 @@ def make(p, wd, now, have=None):
     script = load("script.json")
     if "voice" not in have:                                               # 2. the voices, 3. the clock
         p["step"] = "voice"; v = speak(p, script["lines"], wd, (script.get("paper") or {}).get("people") or ()); dump("voice.json", v)
+        p["silent"] = round(sum(silence(l) or 0.0 for l in script["lines"]), 2)
         if not SECONDS[0] <= v["seconds"] <= SECONDS[1]: raise Held(f"its voices make it {v['seconds']:.0f} s long, and it must run {SECONDS[0]:.0f} to {SECONDS[1]:.0f}: held before any picture")
         SF._store(p, "voice", wd, ["voice.wav", "voice.json"])
     v = load("voice.json"); p["seconds"] = v["seconds"]
@@ -564,7 +589,7 @@ def make(p, wd, now, have=None):
     row = next((r for r in store().rows("Specials") if str(r.get("id")) == p["id"]), None)
     if not row:
         row = {"ts": iso(now), "id": p["id"], "kind": KIND, "format": FORMAT, "title": p["title"], "status": DOOR.NO_VERDICT, "premise": (p["plan"].get("wish") or "")[:300], "sec": round(v["seconds"], 1),
-               "script": "\n".join(l["say"] for l in script["lines"])[:40000], "yt_id": "", **SH._keep_master(p["id"], at("film.mp4"), cv[0], now)}
+               "script": "\n".join(l["say"] for l in said(script["lines"]))[:40000], "yt_id": "", **SH._keep_master(p["id"], at("film.mp4"), cv[0], now)}
         store().append("Specials", [row]); p["mastered"] = int(p.get("again") or 0); _keep(p)
     elif int(p.get("again") or 0) != int(p.get("mastered") or 0):      # drawn again after the door's no: the row holds the new cut and waits for its judge
         store().update("Specials", "id", p["id"], {"status": DOOR.NO_VERDICT, "sec": round(v["seconds"], 1), **SH._keep_master(p["id"], at("film.mp4"), cv[0], now)}); p["mastered"] = int(p.get("again") or 0); _keep(p)
