@@ -247,8 +247,8 @@ def round_on(setting, monkeypatch):
 LONGS = [vid(1, 5, 900_000, title="I Made Up A Film"), vid(2, 9, 700_000, title="Another Made Up Film")]
 
 
-def test_off_while_the_cell_is_not_there(monkeypatch):
-    ask = writer(); monkeypatch.setattr(CWR, "_door", ask)
+def test_off_while_the_cell_is_not_there(monkeypatch, setting):
+    ask = writer(); monkeypatch.setattr(CWR, "_door", ask); setting("COMIC_IDEAS_ON", "")      # the ideas have a cell of their own now, shipped TRUE; empty = they follow COMIC_ON
     assert core.S("COMIC_ON", bool) is False and CI.weekly(LONGS, NOW) is None and ask.calls == []
 
 

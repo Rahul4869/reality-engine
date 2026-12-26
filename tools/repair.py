@@ -38,7 +38,7 @@ PROTECTED = ("whatifs/qc.py", "whatifs/storyclear.py", "whatifs/freepics.py", "w
              "whatifs/storywords.py", "whatifs/topicroad.py", "whatifs/touches.py", "whatifs/turns.py", "whatifs/unwatched.py", "whatifs/viewers.py", "whatifs/voice.py",
              "whatifs/voice_lab.py", "whatifs/voice_trial.py", "whatifs/wa.py", "whatifs/storypiece.py",
              # 26 Dec 2026: the nine laws a film's paper is held to, and every drawing file of our own stage (it makes the film the public sees)
-             "whatifs/filmlaws.py",
+             "whatifs/filmlaws.py", "whatifs/longlearn.py", "whatifs/scenecut.py",
              "whatifs/stage/actions.js", "whatifs/stage/face.js", "whatifs/stage/figure.js", "whatifs/stage/figure_batch.js", "whatifs/stage/figure_hair.js", "whatifs/stage/film.js",
              "whatifs/stage/ink.js", "whatifs/stage/insert.js", "whatifs/stage/kitchen.js", "whatifs/stage/look.js", "whatifs/stage/motion.js",
              "whatifs/stage/mouth.js", "whatifs/stage/paper.js", "whatifs/stage/people.js", "whatifs/stage/place_airport.js", "whatifs/stage/place_bedroom.js", "whatifs/stage/place_bus.js", "whatifs/stage/place_canteen.js",

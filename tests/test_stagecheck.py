@@ -128,7 +128,7 @@ def test_the_camera_counts_are_stagewrites_and_hold_nothing(tmp_path, monkeypatc
     r = rec([row(i, camera={"view": "front", "on": "hero", "size": "whole", "move": "push_in"}) for i in range(4)])
     seen = []; real = ST.count_faults; monkeypatch.setattr(ST, "count_faults", lambda *a, **k: seen.append(a) or real(*a, **k))
     out, m = check(tmp_path, r, BASE())
-    assert seen and out == [] and all(any(w in s for s in m["soft"]) for w in ("move the camera", "are near", "same view and size")), (out, m["soft"])
+    assert seen and out == [] and all(any(w in s for s in m["soft"]) for w in ("camera move of the writer's", "are near", "same view and size")), (out, m["soft"])
 
 
 def test_the_counts_go_by_the_films_clock_not_by_an_estimate():

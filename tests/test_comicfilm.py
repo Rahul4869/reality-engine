@@ -154,11 +154,16 @@ def test_at_todays_prices_a_film_of_600_seconds_starts_with_no_cut(monkeypatch):
     CF, p = _plan(monkeypatch); CF._pays(p, "the script", 0.0, "")
     assert p["flags"] == {} and CF.ORDER_S == (540.0, 600.0) and CW.order_s() == (540, 600) and CF.SECONDS == (480.0, 660.0)
     pl = CF.plan_inr(); assert pl["all"] <= 450 and set(pl) == {"writing", "voices", "pictures", "second look", "door's look", "all"} and pl["voices"] == pytest.approx(CF.voice_inr(600.0))
-    assert CF.rest_inr(p, "") == pytest.approx(pl["all"], abs=0.01) and CF.plan_inr(600.0)["all"] < pl["all"]
+    assert CF.rest_inr(p, "") == pytest.approx(pl["all"], abs=0.01) and CF.plan_inr(540.0)["all"] < pl["all"]
 
-@pytest.mark.parametrize("k, flags", [(1.06, {"no8": True}), (1.105, {"no8": True, "pictures": 12}), (1.15, {"no8": True, "pictures": 10})])
+# 26 Dec 2026: one mend of the paper by the film's laws is in the usual price now (Rs 18), so the cuts come a little earlier. A film of our own stage buys no picture: test below
+@pytest.mark.parametrize("k, flags", [(1.03, {"no8": True}), (1.06, {"no8": True, "pictures": 13}), (1.105, {"no8": True, "pictures": 10})])
 def test_the_cuts_come_one_at_a_time_in_their_order(monkeypatch, k, flags):
     CF, p = _plan(monkeypatch, k); CF._pays(p, "the script", 0.0, ""); assert p["flags"] == flags, (k, p["flags"], CF.plan_inr())
+
+def test_a_film_of_our_own_stage_buys_no_picture_and_has_room_for_dearer_days(monkeypatch, setting):
+    setting("COMIC_DRAWER", "stage"); CF, p = _plan(monkeypatch, 1.25); pl = CF.plan_inr(); assert pl["pictures"] == 0 and pl["all"] < 450
+    CF._pays(p, "the script", 0.0, ""); assert p["flags"] == {}
 
 def test_at_1_3_times_the_cuts_come_in_their_order_and_then_it_is_held_and_never_the_voice_or_the_second_look(monkeypatch):
     CF, p = _plan(monkeypatch, 1.3)

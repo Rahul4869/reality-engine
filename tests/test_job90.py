@@ -218,7 +218,7 @@ def test_l_the_lessons_stand_in_the_ideas_order_and_the_spine_when_the_module_is
     from whatifs import comicidea as CI
     assert CW.learned() == ""
     asked = []
-    monkeypatch.setitem(sys.modules, "whatifs.longlearn", types.SimpleNamespace(lines=lambda n: ["a made-up lesson %d" % n]))
+    import whatifs; made = types.SimpleNamespace(lines=lambda n: ["a made-up lesson %d" % n]); monkeypatch.setitem(sys.modules, "whatifs.longlearn", made); monkeypatch.setattr(whatifs, "longlearn", made, raising=False)      # the real one is here now and stands on the package too
     CI.make(["to be seen"], lambda role, prompt, **kw: asked.append(prompt) or {})
     CW.spine_step({"title": "t", "wish": "w"}, CW.Purse("L1", spent=lambda ep: 0.0), lambda role, prompt, **kw: asked.append(prompt) or T.spine(), CW.Book("L1", str(tmp_path)))
     assert all("a made-up lesson 8" in p for p in asked) and len(asked) == 2
