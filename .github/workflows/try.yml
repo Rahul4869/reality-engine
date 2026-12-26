@@ -1,0 +1,41 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p out; python -m pytest -q -p no:cacheprovider tests/test_livesim.py > out/tests.txt 2>&1"
+          - "mkdir -p out; python -m pytest -q -p no:cacheprovider tests/test_livesim_hard_25dec.py tests/test_merge_day_24dec.py > out/tests.txt 2>&1"
+          - "mkdir -p out; python -m pytest -q -p no:cacheprovider tests/test_clickrules_26dec.py tests/test_codex1_24dec.py tests/test_filmlaws_26dec.py tests/test_freecredit_26dec.py tests/test_gap_a1_24dec.py tests/test_row30_24dec.py tests/test_newworld_26dec.py tests/test_longmoney_26dec.py tests/test_judge_here.py > out/tests.txt 2>&1"
+          - "mkdir -p out; python -m pytest -q -p no:cacheprovider tests/test_desk_carry_after_floor.py tests/test_hitjoin_22dec.py tests/test_j91_c.py tests/test_money_screen.py tests/test_ow6_bill.py tests/test_s1z_fit.py tests/test_slate_back_22dec.py tests/test_tools_partb_money.py tests/test_v11_stage_a.py > out/tests.txt 2>&1"
+          - "mkdir -p out; python -m pytest -q -p no:cacheprovider tests/test_job61_doors.py tests/test_job66_switches.py tests/test_job89.py tests/test_stock_24dec.py tests/test_v12_b10.py tests/test_v12_council_1.py tests/test_v12_floor.py tests/test_v12_learn_7.py tests/test_v12_money.py tests/test_v12_strategy.py > out/tests.txt 2>&1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
