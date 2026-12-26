@@ -186,9 +186,9 @@ KEEP_INR, STOP_INR = 185.0, 450.0      # what the voice, the pictures and the lo
 STEP_INR = {"spine": 28, "strangers": 7, "mend": 18, "words": 60, "weak": 14, "readers": 10, "bored": 14, "shots": 31, "reshoot": 7}      # the usual rupees of each step (steps 2 to 10)
 ROLE = {"spine": ("story_writer",), "strangers": ("gem_pro", "story_reader"), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
         "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader")}
-MORE_INR = {"choose": 12}       # a step only the free credit pays (L203): two readers choose, blind, between the versions of a spine or of the words
+MORE_INR = {"choose": 12}       # a step beside the one plain road (L203, item 1471): two readers choose, blind, between the versions of a spine or of the words
 CREDIT_REPAIRS = 2              # so many repairs more while the free credit pays: ten laws are many for two tries
-CREDIT_TRIES = (3, 2)           # so many spines and so many wordings while the free credit pays the paper; (1, 1) else
+CREDIT_TRIES = (3, 2)           # so many spines and so many wordings while the free credit pays the paper; else OWN_TRIES
 CALLS = {"strangers": 2, "words": 3, "readers": 2, "shots": 3, "choose": 2}      # calls a step makes; each is sized at its share of the step's rupees
 LEFT_OUT = ("bored",)                   # the only step that is left out, not held, when the money has no room for it
 REPAIRS = 2                     # the tries to mend a paper that breaks the film's laws (filmlaws); then it is not ready
@@ -234,9 +234,11 @@ def repair_inr():
     return round(price(ROLE["laws"][0], LAWS_TOKENS), 2)
 
 
+OWN_TRIES = (2, 1)              # item 1471: so many where the month's money pays and has room for the second spine; else one and one
+
 def more_inr(tries=CREDIT_TRIES):
     """Rupees the further tries of a paper cost at usual prices: the spines and the wordings beside the first, the choice between them and the further repairs."""
-    return (tries[0] - 1) * STEP_INR["spine"] + (tries[1] - 1) * STEP_INR["words"] + sum(n > 1 for n in tries) * MORE_INR["choose"] + (CREDIT_REPAIRS * repair_inr() if max(tries) > 1 else 0.0)
+    return (tries[0] - 1) * STEP_INR["spine"] + (tries[1] - 1) * STEP_INR["words"] + sum(n > 1 for n in tries) * MORE_INR["choose"] + (CREDIT_REPAIRS * repair_inr() if tries[1] > 1 else 0.0)
 
 
 def sounds_order():
@@ -894,7 +896,7 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
     lines = weak_step(lines, purse, ask, book)
     said = []; lines, bored, wrong = readers_step(lines, purse, ask, book, said)
     lines = bored_step(lines, bored, wrong, purse, ask, book, said)
-    mends = range(REPAIRS + (CREDIT_REPAIRS if max(tries) > 1 or book.has(f"laws{REPAIRS + 1}") else 0))
+    mends = range(REPAIRS + (CREDIT_REPAIRS if tries[1] > 1 or book.has(f"laws{REPAIRS + 1}") else 0))
     for n, new in [x for new in [None, *points] for x in ([(0, new)] if new else []) + [(k, None) for k in range(len(mends))]]:
         if new:
             import hashlib

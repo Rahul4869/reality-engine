@@ -132,7 +132,17 @@ def rest_inr(p, after):
     """THE STEPS AND LOOKS STILL TO COME after the step `after`, at today's USUAL prices (Job 80): the writing, the voices (of the film's seconds, before there is a voice the top of ORDER_S),
     the pictures and the two looks."""
     w, v, n, looks = _left(p, after); f = p.get("flags") or {}; sec = float(p.get("seconds") or ORDER_S[1])
-    return (writing_inr(f.get("no8")) if w else 0.0) + (voice_inr(sec - float(p.get("silent") or 0)) if v else 0.0) + n * picture_inr() + looks * look_inr(sec)
+    return (writing_inr(f.get("no8")) + _plot_inr(p) if w else 0.0) + (voice_inr(sec - float(p.get("silent") or 0)) if v else 0.0) + n * picture_inr() + looks * look_inr(sec)
+
+def _plot_inr(p):
+    from whatifs import comicwrite as CW
+    return CW.more_inr(CW.OWN_TRIES) if p.get("two") else 0.0
+
+def _two_plots(p):
+    """Item 1471: on the month's money too two plots compete and one is chosen blind, while the film's own most and the month have room for the second. Said once a film, before its first plot."""
+    from whatifs import comicwrite as CW, governor as G
+    if "two" not in p: p["two"] = True; p["two"] = bool(_fits(p, 0.0, "") and G.extras_allowed(rest_inr(p, ""), kind="film", ref=p["id"])[0])
+    return CW.OWN_TRIES if p["two"] else (1, 1)
 
 def plan_inr(sec=None, no8=False, pictures=None):
     """{step: rupees} of a whole film at today's usual prices, as the plan before the script reckons it (sec = ORDER_S[1] when None)."""
@@ -143,7 +153,7 @@ def plan_inr(sec=None, no8=False, pictures=None):
 def price_inr(p):
     """TODAY'S PRICE OF THE WHOLE FILM at its most, whatever is spent already: its writing, its voices, every picture it buys and every look of its check, each call at its own stop, at today's prices."""
     f = p.get("flags") or {}; sec = float(p.get("seconds") or SECONDS[1]); n = int(p["pictures_all"] if "pictures_all" in p else pictures_most(p))
-    return writing_inr(f.get("no8"), most=True) + voice_inr(sec - float(p.get("silent") or 0), f.get("cheap"), most=True) + n * picture_inr() + (2 + ROUNDS + 2 * int(p.get("again") or 0)) * look_inr(sec, most=True)
+    return writing_inr(f.get("no8"), most=True) + _plot_inr(p) + voice_inr(sec - float(p.get("silent") or 0), f.get("cheap"), most=True) + n * picture_inr() + (2 + ROUNDS + 2 * int(p.get("again") or 0)) * look_inr(sec, most=True)
 
 def _out(fid):
     """What the open orders of this film may cost (tab Orders_Out): an order that a killed job left out is counted at its highest price until it is booked."""
@@ -583,14 +593,14 @@ def _write(p, wd, have, ep=None, ask=None, points=()):
     """Step 1: the script, each step of it kept as it comes. ep = the id its calls are booked on (the film's own; a paper ahead on the free credit: a credit id, and then it gets its further tries: comicwrite.CREDIT_TRIES).
     points = the new points of the law a finished paper is mended by, once."""
     from whatifs import comicwrite as CW
-    tries = CW.CREDIT_TRIES if ep and not points else (1, 1); ep = ep or p["id"]; at = lambda n: os.path.join(wd, n); p.setdefault("law", CW.law_marks())
+    tries = (1, 1) if points else CW.CREDIT_TRIES if ep else _two_plots(p); own = not ep; ep = ep or p["id"]; at = lambda n: os.path.join(wd, n); p.setdefault("law", CW.law_marks())
     f = p.get("flags") or {}; log(f"comic film {p['id']}: its plan before the script, at usual prices: " + ", ".join(f"{k} Rs {v:.0f}" for k, v in plan_inr(None, f.get("no8"), pictures_most(p)).items()), "INFO", p["id"]); wk = at("write"); os.makedirs(wk, exist_ok=True); kept = {n for n in os.listdir(wk) if n.endswith(".json")} if "write" in have else set()
     def keep_book():
         done = {n for n in os.listdir(wk) if n.endswith(".json")}      # comicwrite's Book writes each step's result once
         if done - kept: SF._store(p, "write", wd, [os.path.join("write", n) for n in sorted(done)]); kept.update(done)
     def spent(ep): keep_book(); _sent(p, f"write:{_book_n(wk)}"); return _had(ep)      # before each of its paid calls: what it wrote so far is kept, then the call goes out
     try:
-        with _no8((p.get("flags") or {}).get("no8")): w = CW.run(dict(p["plan"], next=p.get("next") or ""), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, "") + CW.more_inr(tries), work=wk, tries=tries, points=points)
+        with _no8((p.get("flags") or {}).get("no8")): w = CW.run(dict(p["plan"], next=p.get("next") or ""), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, "") + (0.0 if own else CW.more_inr(tries)), work=wk, tries=tries, points=points)
     except CW.NotReady as x:
         keep_book(); _back_in(p)
         if not points: _shelve(p, x.faults)
@@ -766,7 +776,7 @@ def make(p, wd, now, have=None):
     else: cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
     if status == "pass" and ev.get("digest") and rec.get("looked") != ev["digest"] and ev["digest"] == REL.sha(at("film.mp4")):      # our own check passed this very cut: the door's judge need not pay for the same looks
         rec["looked"] = ev["digest"]; dump("comic.json", rec); have.pop("rec", None)
-    if "rec" not in have or p.get("again"): SF._store(p, "rec", wd, ["comic.json"])
+    if "rec" not in have or p.get("again"): SF._store(p, "rec", wd, ["comic.json", "script.json"])      # small, and never cleared: paper_of
     SPL._row(REC, p["id"], now, json=SPL._js(short_rec(p, rec, script)))
     row = next((r for r in store().rows("Specials") if str(r.get("id")) == p["id"]), None)
     if not row:
@@ -801,6 +811,19 @@ def record(p, script, v, made):
     return {**more, "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"], "wish": pl.get("wish"),
             "lines": [{k: l.get(k, "") for k in ("say", "who", "place", "seen", "shown")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],
             "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"]}
+
+
+def paper_of(fid):
+    """The finished film's paper with its marks and the clock of its voices, or None: {everything of script.json (paper, lines, rows, chapters, plan), clock, seconds}. Out of its small record (tab Stories, kind setmade, id
+    "<film>|rec", the archive in Drive): neither the film nor its voice is fetched. What its readers said of the plots lies beside it in "<film>|write" (choose_spine.json)."""
+    import tempfile
+    if "rec" not in SF._rows({"id": fid}): return None
+    with tempfile.TemporaryDirectory() as wd:
+        SF._back({"id": fid}, wd, "rec"); d = {}
+        for n in ("script.json", "comic.json"):
+            if os.path.exists(os.path.join(wd, n)):
+                with open(os.path.join(wd, n), encoding="utf-8") as f: d[n] = json.load(f)
+    return dict(d.get("script.json") or {}, **{k: d["comic.json"][k] for k in ("clock", "seconds")})
 
 
 # ------------------------------------------------------------------ the send

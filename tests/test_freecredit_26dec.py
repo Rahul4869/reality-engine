@@ -122,12 +122,31 @@ def writes(monkeypatch, then=None):
         return dict(script(), rupees={"usual": len(got), "most": 2.0})
     monkeypatch.setattr(CW, "run", run); return got
 
-def test_the_credit_pays_three_and_two_on_its_own_id_and_the_month_pays_one(road, setting, monkeypatch):
+def test_the_credit_pays_three_and_two_on_its_own_id_and_the_month_pays_two_plots(road, setting, monkeypatch):
     setting("COMIC_ON", "FALSE"); seen = []; lane(monkeypatch, seen=seen); got = writes(monkeypatch); assert CF.write_ahead(NOW)["written"] == 1
     p = paper()[0][1]; assert got[0]["tries"] == (3, 2) and got[0]["ep"].startswith("CRD-story-") and seen[0] == pytest.approx(CF.writing_inr() + CW.more_inr()) and got[0]["stop"] == pytest.approx(CF.stop(p) + CW.more_inr())
-    setting("COMIC_ON", "TRUE"); lane(monkeypatch, "closed"); from whatifs import governor as G, manage as MG
+    setting("COMIC_ON", "TRUE"); setting("COMIC_DRAWER", "stage"); lane(monkeypatch, "closed"); from whatifs import governor as G, manage as MG
     monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, "")); monkeypatch.setattr(MG, "paused", lambda: False)
-    assert CF.write_ahead(NOW + dt.timedelta(hours=1))["written"] == 1 and got[1]["tries"] == (1, 1) and got[1]["ep"].startswith(CF.MARK)
+    assert CF.write_ahead(NOW + dt.timedelta(hours=1))["written"] == 1 and got[1]["tries"] == (2, 1) and got[1]["ep"].startswith(CF.MARK)
+
+@pytest.mark.parametrize("room, top, tries", [(True, "450", (2, 1)), (False, "450", (1, 1)), (True, "350", (1, 1))])
+def test_on_the_months_money_two_plots_and_one_wording_unless_there_is_no_room(road, setting, monkeypatch, room, top, tries):
+    """Item 1471, help desk 4 (26 Dec): the plot decides the film; one plot only when the month or the film's own most has no room for the second. The film's most is never raised for it."""
+    from whatifs import governor as G
+    setting("COMIC_ON", "TRUE"); setting("COMIC_DRAWER", "stage"); setting("COMIC_FILM_MAX_INR", top); got = writes(monkeypatch); plan = CF.plan_inr(pictures=CF.pictures_most({}))["all"]
+    monkeypatch.setattr(G, "extras_allowed", lambda est, **k: (room or est <= plan + 1, "no room")); p = {"id": "SC1", "plan": {}, "flags": {}}; monkeypatch.setattr(CF, "_keep", lambda *a, **k: None); monkeypatch.setattr(CF.SF, "_store", lambda *a, **k: None)
+    monkeypatch.setattr(CF, "plan_inr", lambda *a, **k: {}); more = CW.more_inr(CW.OWN_TRIES); assert more == CW.STEP_INR["spine"] + CW.MORE_INR["choose"]
+    CF._write(p, CF._wd(p), {}); assert got[0]["tries"] == tries and got[0]["stop"] <= float(top) and got[0]["ep"] == "SC1", got
+
+def test_the_two_plots_of_the_months_money_get_one_wording_and_no_further_repairs(tmp_path):
+    w = Many(likes=("spine two",)); go(w, tmp_path, tries=CW.OWN_TRIES); s = steps(w); assert s.count("spine") == 2 and s.count("words") == 3 and s.count("choose") == 2
+    w = _stubborn(3)
+    with pytest.raises(CW.NotReady): go(w, tmp_path / "b", tries=CW.OWN_TRIES)
+
+def test_a_finished_films_paper_and_clock_are_read_back_without_its_film(road):
+    """L204: the lesson book reads the marks and the clock of every finished film, months later; neither its film nor its voice is fetched for it."""
+    r = CF.run(NOW); assert r["ok"], r; got = CF.paper_of(r["id"]); s = script()
+    assert [l["say"] for l in got["lines"]] == [l["say"] for l in s["lines"]] and got["clock"]["words"] and got["seconds"] > 0 and got["paper"] == s["paper"] and len(got["rows"]) == len(s["rows"]) and CF.paper_of("none") is None
 
 def test_a_paper_whose_job_was_killed_is_picked_up_and_not_begun_again(road, setting, monkeypatch):
     setting("COMIC_ON", "FALSE"); lane(monkeypatch); got = writes(monkeypatch, lambda n: (_ for _ in ()).throw(KeyboardInterrupt) if n == 1 else None)
