@@ -352,8 +352,8 @@ def road(name):
         return None
 
 def _begun_comic():
-    """Ruling 13 (26 Dec): (its id, what it may still cost) of the long film of the film road that is in the making and has something spent, or None."""
-    CF = road("comicfilm"); p = CF.current() if CF else None
+    """Ruling 13 (26 Dec): (its id, what it may still cost) of the long film of the film road that is in the making and has something spent, or None. While COMIC_ON is FALSE it does not go on and keeps nothing."""
+    CF = road("comicfilm") if S("COMIC_ON", bool) else None; p = CF.current() if CF else None
     had = CF._had(p["id"]) if p else 0.0                     # what is spent and what is ordered; what it may still cost is up to its own stop
     return (str(p["id"]), max(0.0, CF.stop(p) - had)) if had > 0 else None
 

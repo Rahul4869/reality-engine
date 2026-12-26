@@ -7,6 +7,14 @@ NOW = dt.datetime(2026, 12, 26, 9, 0, tzinfo=dt.timezone.utc)
 TITLE = "What If You Could Stop The Kettle"
 
 
+@pytest.fixture(autouse=True)
+def _letters_of_this_machine(monkeypatch):
+    """The made-up covers are measured with the house font; a test machine that never fetched it letters them with a wider one, so its letters come out lower: the same rule, its own least height."""
+    from whatifs import clickrules as CK
+    house = any(os.path.isfile(f) for f in ("fonts/Anton-Regular.ttf", os.path.join(os.environ.get("WINDIR") or "", "Fonts", "impact.ttf")))
+    if not house: monkeypatch.setattr(CK, "LETTERS_PX", 7)
+
+
 def lines(n=20):
     """Made-up lines: a man, a kettle, his neighbour."""
     out = [{"say": f"you hold the kettle still and number {i} goes by slowly", "who": {1: "hero", 3: "grubb"}.get(i % 6, ""), "place": "kitchen", "seen": "", "shown": "ONE RULE" if i == 2 else "", "hurt": i == 1} for i in range(n)]
@@ -156,12 +164,11 @@ def test_the_check_names_a_table_that_breaks_the_rules(tmp_path):
 def test_a_faulty_cover_is_drawn_again_at_most_twice_and_the_best_stays(tmp_path):
     from whatifs import clickrules as CK
     seen = []; _, _, faults = CK.draw_cover(good(), "#2f8f9d", str(tmp_path / "a"), fake_drawer(seen, {"heads": {"hero": [60, 250, 410, 470], "other": [870, 260, 1220, 440]}}))
-    if not os.path.isfile("fonts/Anton-Regular.ttf"): faults = [f for f in faults if f[0] != "letters"]      # a test machine without the house font has wider letters
     assert faults == [] and len(seen) == 2 and next(e for e in seen[1][0]["elements"] if e["kind"] == "figure")["headH"] > next(e for e in seen[0][0]["elements"] if e["kind"] == "figure")["headH"]
     seen = []
     def bad(paper, out, a, b, **kw): seen.append(1); drawn(out, bg=(150, 150, 150), skin=(150, 150, 150))
     _, _, faults = CK.draw_cover(good(), "#2f8f9d", str(tmp_path / "b"), bad)
-    assert len(seen) == 3 and {c for c, _ in faults} - ({"letters"} if not os.path.isfile("fonts/Anton-Regular.ttf") else set()) == {"colour"}
+    assert len(seen) == 3 and {c for c, _ in faults} == {"colour"}
 
 
 def test_a_film_of_the_stage_gets_two_covers_of_their_own_and_its_row_says_what_they_are_made_of(tmp_path):
