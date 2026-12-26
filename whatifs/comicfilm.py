@@ -249,7 +249,7 @@ def silence(line):
     n = re.findall(r"\d+(?:\.\d+)?", m.group(1).rsplit(",", 1)[-1])
     return min(QUIET_S[1], max(QUIET_S[0], float(n[-1]) if n else 0.0))
 
-def said(lines): return [l for l in lines if silence(l) is None]
+def spoken_lines(lines): return [l for l in lines if silence(l) is None]
 
 def pieces(lines):
     """[[line numbers]] of the pieces it is spoken in: VOICE_S seconds at most each, by the words. A silent line is in none."""
@@ -589,7 +589,7 @@ def make(p, wd, now, have=None):
     row = next((r for r in store().rows("Specials") if str(r.get("id")) == p["id"]), None)
     if not row:
         row = {"ts": iso(now), "id": p["id"], "kind": KIND, "format": FORMAT, "title": p["title"], "status": DOOR.NO_VERDICT, "premise": (p["plan"].get("wish") or "")[:300], "sec": round(v["seconds"], 1),
-               "script": "\n".join(l["say"] for l in said(script["lines"]))[:40000], "yt_id": "", **SH._keep_master(p["id"], at("film.mp4"), cv[0], now)}
+               "script": "\n".join(l["say"] for l in spoken_lines(script["lines"]))[:40000], "yt_id": "", **SH._keep_master(p["id"], at("film.mp4"), cv[0], now)}
         store().append("Specials", [row]); p["mastered"] = int(p.get("again") or 0); _keep(p)
     elif int(p.get("again") or 0) != int(p.get("mastered") or 0):      # drawn again after the door's no: the row holds the new cut and waits for its judge
         store().update("Specials", "id", p["id"], {"status": DOOR.NO_VERDICT, "sec": round(v["seconds"], 1), **SH._keep_master(p["id"], at("film.mp4"), cv[0], now)}); p["mastered"] = int(p.get("again") or 0); _keep(p)
