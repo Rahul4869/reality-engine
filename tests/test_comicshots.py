@@ -787,7 +787,7 @@ def test_the_state_picture_is_drawn_on_its_place_with_its_shadow(tmp_path):
 def test_a_path_outside_the_interface_is_a_fault():
     base = good(); ok = dict(base[3]["thing"] or {"what": "mouse", "at": [0.5, 0.5], "motion": "still"}, path=LEAP)
     rs = copy.deepcopy(base); rs[3]["thing"] = ok; assert faults(rs) == faults(base)
-    for bad, why in ((LEAP[:1], "2 to 4"), (LEAP + LEAP[:1], "2 to 4"), ([LEAP[1], LEAP[0]], "do not rise"), ([LEAP[0], dict(LEAP[1], motion="swim")], "'swim'"),
+    for bad, why in ((LEAP[:1], "2 to 10"), (LEAP * 3, "2 to 10"), ([LEAP[1], LEAP[0]], "do not rise"), ([LEAP[0], dict(LEAP[1], motion="swim")], "'swim'"),
                      ([LEAP[0], dict(LEAP[1], state="")], "no state"), ([LEAP[0], dict(LEAP[1], xy=[1.4, 0.2])], "inside the frame")):
         rs = copy.deepcopy(base); rs[3]["thing"] = dict(ok, path=bad); assert any(f.startswith("row 3 ") and why in f for f in faults(rs)), (why, faults(rs))
 
@@ -909,3 +909,216 @@ def test_the_follow_camera_never_goes_past_the_edge_of_the_place():
     st = CS.Stage([r], {}, clock(), None, 30)
     for t in (0.5, 1.5, 2.9):
         C = st.camera(r, t, 3.0); left = C @ np.float32([0, 0, 1]); right = C @ np.float32([CS.W, 0, 1]); assert left[0] <= 1e-3 and right[0] >= CS.W - 1e-3, (t, left, right)
+
+
+# ------------------------------------------------------------------ Job 81: hands, leaps, states, the jolt, light, the thing's drawings, texts, a face that shows what he sees, the check, memory
+import math
+
+def _scene81(tmp_path):
+    lib = _real(tmp_path); pl = CS.scene_art81(lib, str(tmp_path)); rs, c = CS.demo_scene81(); return rs, c, lib, pl
+
+def _seg(p, a, b):
+    (px, py), (ax, ay), (bx, by) = p, a, b; dx, dy = bx - ax, by - ay; u = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / max(1e-9, dx * dx + dy * dy))); return math.hypot(px - ax - u * dx, py - ay - u * dy)
+
+def _inside(p, q):
+    s = [(b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) for a, b in zip(q, q[1:] + q[:1])]; return all(v >= 0 for v in s) or all(v <= 0 for v in s)
+
+def test_job81_a_held_thing_sits_at_the_hands_follows_the_body_and_never_covers_the_head(tmp_path):
+    rs, c, lib, pl = _scene81(tmp_path); st = CS.Stage(rs, pl, c, lib, 30); seen = []
+    for k in (0, 2):
+        a, b = st.sp[k]; rel = CS.release(rs[k], 0, rs[k]["who"][0], (b - a) / 30)
+        for n in range(a, b, 2):
+            if rel is not None and (n - a) / 30 >= rel: break
+            st.frame(n); h = st.last_held; q = h["quad"]; d = min(_seg(h["hand"], x, y) for x, y in zip(q, q[1:] + q[:1])); seen.append(h["hand"])
+            assert d <= 12.0, (k, n, d)                                                                         # the thing's edge on the hand, at 1080
+            (hx, hy), hr = h["head"]; assert not _inside((hx, hy), q) and min(_seg((hx, hy), x, y) for x, y in zip(q, q[1:] + q[:1])) >= hr / 1.15 - 1, (k, n)      # never over the head
+    assert len({(round(x), round(y)) for x, y in seen}) > 3                                                     # it follows the body's moves
+
+def test_job81_a_slapped_thing_stays_on_the_place_from_the_hit_frame_with_the_palm_over_it(tmp_path):
+    rs, c, lib, pl = _scene81(tmp_path); st = CS.Stage(rs, pl, c, lib, 30); a, b = st.sp[2]; dur = (b - a) / 30; hit = CS.hit_at(rs[2], dur)
+    assert CS.release(rs[2], 0, rs[2]["who"][0], dur) == hit and CS.reach_of(rs[2], dur)[1] == "hit"
+    put = []
+    for n in range(a + math.ceil(hit * 30), b, 5):
+        st.frame(n); C = np.vstack([st.camera(rs[2], (n - a) / 30, dur), [0, 0, 1]]); q = np.float32([[x, y, 1] for x, y in st.last_held["quad"]]) @ np.linalg.inv(C).T; put.append(q[:, :2])
+    assert all(np.allclose(put[0], x, atol=0.5) for x in put)                                                    # on the place, the camera aside
+    lay = []; was = st.held; st.held = lambda *a_: (lay.append("thing"), was(*a_))[1]; wb = st.body_of; st.body_of = lambda *a_, **k_: (lay.append("body") if a_[0] is not None else None, wb(*a_, **k_))[1]
+    st.frame(a + math.ceil((hit + 0.1) * 30)); assert lay[-2:] == ["thing", "body"]                              # under the body (the palm over it)
+    lay.clear(); st.frame(a + 2); assert lay[:2] == ["body", "thing"]                                           # before the hit: over the body
+
+def test_job81_the_fingers_lie_over_the_held_thing_when_the_library_has_them(tmp_path):
+    import cv2, json
+    rs, c, lib, pl = _scene81(tmp_path); d = json.load(open(os.path.join(lib, "library.json"))); hold = next(p for p in d["pieces"] if p["person"] == "hero" and p["pose"] == "hold")
+    im = cv2.imread(os.path.join(lib, hold["file"]), cv2.IMREAD_UNCHANGED); f = np.zeros_like(im); h, w = im.shape[:2]; cv2.circle(f, (int(CS.HANDS["hold"][0] * (w - 1)), int(CS.HANDS["hold"][1] * (h - 1))), 40, (0, 255, 0, 255), -1)
+    cv2.imwrite(os.path.join(lib, "hero_hold_fingers.png"), f); d["pieces"].append(dict(hold, pose="hold_fingers", file="hero_hold_fingers.png")); json.dump(d, open(os.path.join(lib, "library.json"), "w")); CFIG.forget()
+    st = CS.Stage(rs, pl, c, lib, 30); dst = st.frame(st.sp[0][0] + 10); x, y = (int(v) for v in st.last_held["hand"]); px = dst[y, x].astype(int)
+    assert px[1] > 200 and px[0] < 80 and px[2] < 80, px                                                        # the green fingers over the board
+
+def test_job81_a_row_without_the_new_fields_is_drawn_byte_for_byte_as_with_them_empty(fig, tmp_path):
+    rs, c = CS.demo_set(8.0); pl = places(tmp_path, ["kitchen", "street", "park"])
+    bare = [copy.deepcopy(r) for r in rs]; empty = copy.deepcopy(rs)
+    for r in empty:
+        r.update(focus=None, place_state=None); r["props"] = [dict(q, states=[]) for q in r.get("props") or []]
+        for p in r["who"]: p.update(holds=None)
+        if r.get("thing"): r["thing"] = dict(r["thing"], loop=None)
+    a, b = CS.Stage(bare, pl, c, str(tmp_path), 30), CS.Stage(empty, pl, c, str(tmp_path), 30)
+    for n in range(0, round(CS.end(c) * 30), 7): assert np.array_equal(a.frame(n), b.frame(n)), n
+
+def test_job81_a_leap_crouches_flies_a_true_arc_in_its_dive_lands_with_a_squash():
+    dur, hp = 2.6, 486.0; at, to = (300.0, 1040.0), (1300.0, 1040.0); g = lambda t: CS.leap_at(at, to, t, dur, hp)
+    assert g(0.07)["pose"] == "crouch" and g(0.07)["sy"] < 0.95 and g(0.07)["x"] == at[0]
+    fl = [g(t) for t in np.linspace(0.16, g(0)["land"] - 0.01, 30)]; assert all(x["pose"] == "dive" and x["air"] for x in fl)
+    ys = [x["y"] for x in fl]; k = int(np.argmin(ys)); assert 10 <= k <= 20 and min(ys) < at[1] - 0.45 * hp           # a true arc, highest in the middle
+    xs = [x["x"] for x in fl]; assert all(b_ > a_ for a_, b_ in zip(xs, xs[1:]))
+    assert fl[5]["ang"] > 10 and abs(fl[k]["ang"]) > 40                                                         # the body along the way of flight
+    land = g(g(0)["land"] + 0.05); assert land["pose"] == "crouch" and land["sy"] < 0.95 and land["x"] == to[0]; assert g(dur - 0.01)["pose"] == "stand"
+    z0, _ = CS.shade(0.0); z1, _ = CS.shade(fl[k]["high"] / CS.H); assert z1 < 0.7 * z0                          # the shadow smaller with height
+
+def test_job81_a_freeze_in_the_air_stands_still_from_its_beat(tmp_path):
+    rs, c, lib, pl = _scene81(tmp_path); st = CS.Stage(rs, pl, c, lib, 30); a, b = st.sp[5]; dur = (b - a) / 30; f0 = a + math.ceil(round(0.52 * (b - a), 6))
+    assert CS.leap_at((0, 0), (1, 0), 0.52 * dur, dur, 1.0)["air"]
+    first = st.frame(f0)
+    for n in range(f0 + 1, b, 3): assert np.array_equal(st.frame(n), first), n                                   # the difference is 0
+    assert not np.array_equal(st.frame(a + 6), st.frame(a + 12))
+
+def test_job81_a_prop_changes_its_drawing_at_its_moment_with_a_pop(tmp_path, monkeypatch):
+    q = {"what": "sock.png", "states": [{"at": 0.0, "state": "whole"}, {"at": 0.55, "state": "holed"}]}
+    assert CS.prop_state(q, 0.5, 2.2)[0] == "whole" and CS.prop_state(q, 1.3, 2.2)[0] == "holed" and CS.prop_state({"what": "x"}, 1.0, 2.0) == (None, None)
+    rs, c, lib, pl = _scene81(tmp_path); st = CS.Stage(rs, pl, c, lib, 30); got = []; was = CS._lay; a, b = st.sp[4]
+    monkeypatch.setattr(st, "state_sprite", lambda what, state, light, h: (got.append(state), CS.Stage.state_sprite(st, what, state, light, h))[1])
+    zs = []; monkeypatch.setattr(CS, "_lay", lambda dst, spr, M: (zs.append(abs(np.linalg.det(np.float32(M)[:, :2]))), was(dst, spr, M))[1])
+    t = 0.55 * (b - a) / 30; n1 = a + math.ceil(t * 30) + 1; st.frame(n1 - 4); z_before = zs[-1]; st.frame(n1); z_pop = zs[-1]
+    assert "whole" in got[:3] and got[-1] == "holed" and z_pop > 1.05 * z_before                                # a small pop
+
+def test_job81_a_place_with_states_changes_by_a_hard_cut_between_two_shots(tmp_path, monkeypatch):
+    rs, c, lib, pl = _scene81(tmp_path); st = CS.Stage(rs, pl, c, lib, 30); seen = {}; was = st.ground
+    monkeypatch.setattr(st, "ground", lambda place, light, state=None: (seen.setdefault(st._k, set()).add(state), was(place, light, state))[1])
+    wf = st.frame; st.frame = lambda n: (setattr(st, "_k", max(0, __import__("bisect").bisect_right(st.starts, n) - 1)), wf(n))[1]
+    a5, b5 = st.sp[5]; a6, b6 = st.sp[6]
+    for n in list(range(a5, b5, 4)) + [b5 - 1, a6] + list(range(a6, b6, 4)): st.frame(n)
+    assert seen[5] == {"shut"} and seen[6] == {"open"}                                                          # one state a shot: the change is the cut
+    assert not np.array_equal(st.ground("yard", "day", "shut"), st.ground("yard", "day", "open"))
+
+def test_job81_the_jolt_starts_at_the_hit_frame_or_at_a_landing(tmp_path):
+    rs, c, lib, pl = _scene81(tmp_path); st = CS.Stage(rs, pl, c, lib, 30); r = rs[2]; a, b = st.sp[2]; dur = (b - a) / 30; hit = CS.hit_at(r, dur)
+    calm = lambda tau: CS._aff(z=1.0 + 0.025 * tau / max(0.5, dur) + 0.05, at=(CS.W / 2, CS.H / 2), to=(CS.W / 2, CS.H / 2))
+    for n in range(0, math.floor(hit * 30) + 1): assert np.allclose(st.camera(r, n / 30, dur), calm(n / 30), atol=1e-4), n      # nothing before the hit frame
+    n = math.floor(hit * 30) + 2; assert not np.allclose(st.camera(r, n / 30, dur), calm(n / 30), atol=0.5)
+    lp = dict(rs[5], camera="jolt", move=""); land = CS.jolt_at(lp, dur); assert land == pytest.approx(CS.leap_at((0, 0), (1, 0), 0, dur, 1)["land"])
+    old = dict(good(3)[1], camera="jolt", move="walk", beats=[]); assert CS.jolt_at(old, 2.0) is None
+    assert not np.allclose(st.camera(old, 0.2, 2.0), calm(0.2), atol=0.5)                                       # without either: as before
+
+def test_job81_the_ink_stays_ink_in_night_light_and_the_glow_lies_on_the_lit_side(tmp_path):
+    lib = _real(tmp_path); a, _ = CFIG.draw("hero", "stand", "calm", "shut", 0.6, lib=lib); spr = np.ascontiguousarray(a[:, :, [2, 1, 0, 3]])
+    L = {"from": (1800.0, 100.0), "glow": CS._hex("#b8d0ff"), "dark": CS._hex("#0c1430"), "s": 0.85}; out = CS._lit(spr, L, 1.0)
+    ink = (spr[:, :, :3].max(axis=2) < 60) & (spr[:, :, 3] > 200); assert ink.sum() > 500
+    v0, v1 = spr[:, :, :3].max(axis=2)[ink].astype(float), out[:, :, :3].max(axis=2)[ink].astype(float); assert np.all(v1 < 60) and np.all(np.abs(v1 - v0) <= 0.1 * np.maximum(v0, 10))
+    nog = CS._lit(spr, dict(L, glow=np.float32([0, 0, 0])), 1.0); w = spr.shape[1]; assert np.array_equal(out[:, : w // 2], nog[:, : w // 2]) and not np.array_equal(out[:, w // 2:], nog[:, w // 2:])
+
+def test_job81_a_place_painted_in_the_light_comes_out_equal_to_its_file(tmp_path):
+    import cv2
+    rs, c, lib, pl = _scene81(tmp_path); st = CS.Stage(rs, pl, c, lib, 30); dst = np.empty((CS.H, CS.W, 3), np.uint8)
+    st.back(dict(rs[0], crop="whole"), CS._aff(), dst); assert np.array_equal(dst, cv2.imread(pl["yard"]["states"]["shut"]))
+    night = dict(pl, yard=dict(pl["yard"], painted=[])); st2 = CS.Stage(rs, night, c, lib, 30); st2.back(dict(rs[0], crop="whole", light="night"), CS._aff(), dst)
+    assert not np.array_equal(dst, cv2.imread(pl["yard"]["states"]["shut"]))                                     # not painted at night: tinted
+
+def test_job81_a_path_of_ten_keys_a_loop_no_second_squash_and_a_thing_that_faces_left():
+    keys = [{"at": i / 10, "xy": [0.1 + 0.08 * i, 0.9], "state": "sit", "motion": "hop"} for i in range(10)]; r = dict(good(3)[1], thing={"what": "goat", "at": [0.5, 0.9], "motion": "still", "path": keys})
+    assert not [f for f in CS.check([r] + good(3)[1:], clock()) if "path" in f]
+    lp = {"states": ["chew1", "chew2"], "every": 0.2, "from": 0.1, "to": 0.9}; got = [CS.loop_state(lp, t, 2.0) for t in (0.1, 0.25, 0.45, 0.65, 0.85, 1.9)]
+    assert got == [None, "chew1", "chew2", "chew1", "chew2", None]
+    leap = [{"at": 0.0, "xy": [0.2, 0.9], "state": "crouch", "motion": "leap"}, {"at": 0.5, "xy": [0.6, 0.9], "state": "land", "motion": "stop"}]
+    assert CS.path_at(leap, 0.05, 2.0)["sy"] == 1.0 and CS.landing(leap, 1.05, 2.0) == 1.0                     # a crouch and a land drawing are not squashed again
+    assert CS.path_at([dict(leap[0], state="sit"), leap[1]], 0.05, 2.0)["sy"] < 0.95                          # another drawing is
+    fly = [{"at": 0.0, "xy": [0.2, 0.9], "state": "fly", "motion": "leap"}, {"at": 0.6, "xy": [0.7, 0.9], "state": "sit", "motion": "stop"}]
+    assert CS.path_at(fly, 0.6, 2.0)["sx"] == 1.0 and CS.path_at([dict(fly[0], state="sit"), fly[1]], 0.6, 2.0)["sx"] > 1.05
+    st = [{"at": 0.0, "xy": [0.5, 0.9], "state": "sit", "motion": "stop", "flip": True}]; assert CS.path_at(st, 1.0, 2.0)["dir"] == -1.0 and CS.path_at([dict(st[0], flip=False)], 1.0, 2.0)["dir"] == 1.0
+
+@pytest.mark.parametrize("n", [1, 12, 28, 60])
+def test_job81_a_text_of_up_to_three_lines_never_cut_at_the_largest_size(n):
+    words = "WE ALL LIKE A GOOD WARM SOCK ON A COLD DAY BUT NOT THE GOAT WHO EATS THEM".split(); s = ""
+    for w_ in words * 3:
+        if len(s) >= n: break
+        s = (s + " " + w_).strip()
+    s = s[:n] if n == 1 else s; lines, px = CS.text_layout(s, 560.0, 300.0)
+    assert 1 <= len(lines) <= 3 and " ".join(lines) == s and px > 0                                              # broken at spaces, never cut
+    from whatifs import drawn as DR
+    f = DR.font(px); assert all(f.getbbox(x)[2] - f.getbbox(x)[0] <= 560 * (1 - 2 * CS.TEXT_MARGIN) + 2 for x in lines) and len(lines) * px * CS.TEXT_LEAD <= 300 * (1 - 2 * CS.TEXT_MARGIN) + 1
+    if n <= 12: assert CS.letters_px(px) >= CS.TEXT_LEAST
+
+def test_job81_a_text_writes_itself_letter_by_letter_with_the_breaks_fixed_from_the_first_letter(tmp_path, monkeypatch):
+    from PIL import ImageDraw
+    calls = []; was = ImageDraw.ImageDraw.text; monkeypatch.setattr(ImageDraw.ImageDraw, "text", lambda self, xy, t, **k: (calls.append((tuple(round(v, 2) for v in xy), t)), was(self, xy, t, **k))[1])
+    st = CS.Stage([], {}, clock(), None, 30); spr = np.zeros((300, 420, 4), np.uint8); s = "DO NOT EAT MY LAST SOCK"
+    st.labelled(spr, s); full = [xy for xy, _ in calls]; assert len(full) == 3
+    for n in (1, 5, 9, 14, 18):
+        calls.clear(); st.labelled(spr, s, n=n); assert sum(len(t.replace(" ", "")) for _, t in calls) == n
+        p = [xy for xy, _ in calls]; assert p == full[:len(p)]                                                 # each line where it stands from the first letter on
+
+def test_job81_check_reports_letters_too_small_to_read():
+    rs, c = CS.demo_scene81(); r = copy.deepcopy(rs); r[7]["props"][0]["scale"] = 0.4; r[7]["props"][0]["text"] = "a rule of sixty letters that no goat will ever read in a hurry"
+    assert any("under 40" in f and f.startswith("row 7 ") for f in CS.check(r, c))
+    r = copy.deepcopy(rs); r[7]["props"][0]["text"] = "NO GOATS"; assert CS.check(r, c) == []
+
+def test_job81_a_face_shot_keeps_what_he_sees_in_the_picture_beside_the_head(tmp_path):
+    for focus in ([0.86, 0.8], [0.1, 0.2], [0.5, 0.5], [0.95, 0.95]):
+        for side in (1.0, -1.0):
+            F = CS.face_focus(focus, (0.5 * CS.W, 0.4 * CS.H, 0.16 * CS.H), side); x, y = F["at"]
+            assert 0 <= x <= CS.W and 0 <= y <= CS.H and not (abs(x - 0.5 * CS.W) < 0.16 * CS.H and abs(y - 0.4 * CS.H) < 0.16 * CS.H), (focus, side)
+            M = np.vstack([F["M"], [0, 0, 1]]); assert np.allclose(M @ np.float32([focus[0] * CS.W, focus[1] * CS.H, 1]), [x, y, 1], atol=1e-2)
+            for cx, cy in ((0, 0), (CS.W, CS.H)): pass
+            lo = M @ np.float32([0, 0, 1]); hi = M @ np.float32([CS.W, CS.H, 1]); assert lo[0] <= 1e-3 and lo[1] <= 1e-3 and hi[0] >= CS.W - 1e-3 and hi[1] >= CS.H - 1e-3      # the place fills the frame
+    rs, c, lib, pl = _scene81(tmp_path); st = CS.Stage(rs, pl, c, lib, 30); a, b = st.sp[1]; st.frame((a + b) // 2); F = st.last_focus; (hx, hy, hr), (x, y) = F["head"], F["at"]
+    assert x > hx and not (abs(x - hx) < hr and abs(y - hy) < hr)                                                # he looks right: it stands right of the head
+
+def test_job81_check_tells_the_truth():
+    rs, c = CS.demo_scene81(); assert CS.check(rs, c) == [] and rs[0]["move"] == "" and rs[0]["thing"]["loop"]   # an empty move, a loop: no false report
+    r = copy.deepcopy(rs); r[0]["who"][0].update(at=[0.3, 1.4], crop="waist", scale=2.0); assert CS.check(r, c) == []        # cut off at the feet on purpose
+    r[0]["who"][0].pop("crop"); assert any("outside the frame" in f for f in CS.check(r, c))
+    r = copy.deepcopy(rs); r[0]["who"][0]["scale"] = 0.7; assert any(f.startswith("row 0 ") and "speaks" in f and "65 per cent" in f for f in CS.check(r, c))
+    r = copy.deepcopy(rs); r[0]["who"][0]["pose"] = "stand"; r[0]["beats"] = [{"at": 0.4, "who": 0, "face": "angry"}]; assert any("without a pose that has hands" in f for f in CS.check(r, c))
+    r = copy.deepcopy(rs); r[3]["crop"] = r[4]["crop"] = r[5]["crop"]; r[4]["kind"] = "pair"; r[4]["who"] = copy.deepcopy(r[5]["who"]); r[4]["who"][0].pop("by"); r[4]["who"][0].pop("to"); r[4]["beats"] = [{"at": 0.4, "who": 0, "face": "sad"}]; r[4]["wants"] = "he must stop the goat"
+    assert any("three shots running" in f for f in CS.check(r, c))
+    for bad, why in (({"what": ""}, "holds nothing"), ({"what": "sign", "until": 2}, "until"), ({"what": "sign", "scale": 0}, "scale")):
+        r = copy.deepcopy(rs); r[0]["who"][0]["holds"] = bad; assert any(why in f for f in CS.check(r, c)), why
+    r = copy.deepcopy(rs); r[5]["who"][0]["by"] = "fly"; assert any("only \"leap\"" in f for f in CS.check(r, c))
+    r = copy.deepcopy(rs); r[0]["thing"]["loop"]["states"] = ["a"]; assert any("no two states" in f for f in CS.check(r, c))
+    r = copy.deepcopy(rs); r[4]["props"][0]["states"] = [{"at": 0.6, "state": "a"}, {"at": 0.2, "state": "b"}]; assert any("do not rise" in f for f in CS.check(r, c))
+    r = copy.deepcopy(rs); r[1]["focus"] = [1.3, 0.2]; assert any("focus" in f for f in CS.check(r, c))
+    assert CS.check(good(), clock()) == [] and not CS.job81(good())                                             # what was made before is checked as before
+
+def test_job81_the_peak_memory_of_a_20_second_scene_with_a_library_of_60_drawings_of_1024_pixels(tmp_path):
+    import time
+    out = str(tmp_path / "m.mp4"); cmd = ["/usr/bin/time", "-v", sys.executable, "-m", "whatifs.comicshots", "memory", out] if os.path.exists("/usr/bin/time") else [sys.executable, "-m", "whatifs.comicshots", "memory", out]
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); peak = 0
+    def tree(pid):
+        try: kids = open(f"/proc/{pid}/task/{pid}/children").read().split()
+        except OSError: return []
+        return [pid] + [q for k in kids for q in tree(int(k))]
+    def rss(pid):
+        try: return next(int(l.split()[1]) for l in open(f"/proc/{pid}/status") if l.startswith("VmRSS")) * 1024
+        except (OSError, StopIteration): return 0
+    while p.poll() is None: peak = max(peak, sum(rss(q) for q in tree(p.pid))); time.sleep(0.2)
+    so, se = p.communicate(); assert p.returncode == 0, se[-2000:]
+    m = [l for l in se.splitlines() if "Maximum resident set size" in l]; print(f"peak of the whole tree {peak / 2 ** 20:.0f} MB; /usr/bin/time: {m}")
+    assert "library: 60 drawings" in so and peak < 700 * 2 ** 20, peak
+
+def test_job81_python_m_demo81_makes_the_scene_with_six_strips(tmp_path):
+    out = str(tmp_path / "s.mp4"); strips = str(tmp_path / "strips")
+    r = subprocess.run([sys.executable, "-m", "whatifs.comicshots", "demo81", out, strips], capture_output=True, text=True, timeout=900, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    assert r.returncode == 0, r.stderr[-2000:]
+    rs, c = CS.demo_scene81(); assert frames_of(out) == round(CS.end(c) * 30) and "check: no fault" in r.stdout and 19.5 <= CS.end(c) <= 20.5
+    import cv2
+    got = sorted(n for n in os.listdir(strips) if n.endswith(".png")); assert len(got) == 6 and all(cv2.imread(os.path.join(strips, n)).shape == (135, 8 * 240, 3) for n in got)
+
+def test_job81_the_six_strips_are_kept_small():
+    d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "DUET", "job81_strips"); ps = sorted(n for n in os.listdir(d) if n.endswith(".png"))
+    assert len(ps) == 6 and all(os.path.getsize(os.path.join(d, n)) < 400_000 for n in ps)
+
+def test_job81_the_scene_holds_what_the_job_asks():
+    rs, c = CS.demo_scene81(); assert CS.check(rs, c) == []
+    assert rs[0]["who"][0]["holds"]["text"] and rs[2]["camera"] == "jolt" and rs[2]["beats"][0]["pose"] == "hit"      # he holds a sign and writes on it; slaps it, the jolt on the slap
+    assert rs[4]["thing"]["loop"] and rs[4]["props"][0]["states"] and rs[5]["who"][0]["by"] == "leap" and rs[5]["move"] == "freeze"      # a goat chews a thing that changes; he dives and freezes
+    assert rs[5]["place_state"] != rs[6]["place_state"] and rs[1]["focus"] and "cake" not in json.dumps(rs) and "mouse" not in json.dumps(rs)
+
+def test_job81_a_frame_on_one_processor_takes_at_most_0_12_s():
+    whole, _ = CS.timing(8.0); assert whole <= 0.12, whole

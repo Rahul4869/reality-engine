@@ -12,7 +12,8 @@ from whatifs.storystage import _cl, _eo, _lerp, _over as _layer, _pm, _ss      #
 LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "comic")
 HIGH = 648                      # scale 1.0 = a piece drawn so many pixels high
 POSES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch", "sneak", "panic", "celebrate",      # Job 72: three more beside the 14
-         "walk3", "walk4", "sneak2", "run2", "windup", "hit")      # Job 80: the in-betweens of a walk that goes somewhere, and the two of a hit
+         "walk3", "walk4", "sneak2", "run2", "windup", "hit",      # Job 80: the in-betweens of a walk that goes somewhere, and the two of a hit
+         "hold", "dive")      # Job 81: holding a thing in the hands, and a person flying in a leap
 FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
 MOUTHS = ("shut", "half", "open")
 FACING = ("left", "right", "front")      # the drawn view is "right" (three-quarter, looking right; a row without "facing" is so): a flip gives left
@@ -28,14 +29,16 @@ NEAR = {"stand": ("stand",), "walk1": ("walk1", "walk2", "stand"), "walk2": ("wa
         "jump": ("jump", "run", "walk2", "walk1", "stand"), "hug": ("hug", "reach", "grab", "stand"), "crouch": ("crouch", "sit", "stand"),
         "sneak": ("sneak", "crouch", "walk1", "stand"), "panic": ("panic", "run", "reach", "stand"), "celebrate": ("celebrate", "jump", "lift", "stand"),
         "walk3": ("walk3", "walk1", "walk2", "stand"), "walk4": ("walk4", "walk2", "walk1", "stand"), "sneak2": ("sneak2", "sneak", "crouch", "walk1", "stand"),
-        "run2": ("run2", "run", "walk2", "walk1", "stand"), "windup": ("windup", "throw", "reach", "stand"), "hit": ("hit", "point", "reach", "stand")}      # a missing pose takes the first there is; an unknown word: stand; no stand: the first pose of the person
+        "run2": ("run2", "run", "walk2", "walk1", "stand"), "windup": ("windup", "throw", "reach", "stand"), "hit": ("hit", "point", "reach", "stand"),
+        "hold": ("hold", "grab", "reach", "point", "stand"), "dive": ("dive", "throw", "jump", "reach", "stand")}      # a missing pose takes the first there is; an unknown word: stand; no stand: the first pose of the person
 MISSING: list = []              # each replacement once, in words: what was asked, what was drawn instead
 COMPOSED = 0                    # how many times a pose + face + mouth was put together (each only once: then it is kept)
 LOG = logging.getLogger(__name__)
 _LIBS: dict = {}                # folder -> its read library
 _MADE: dict = {}                # (folder, piece file, face file) -> (RGBA, (ax, ay)) at the piece's own size, the oldest first
-KEEP = 400                      # compositions kept at most: past it the oldest goes (Job 72)
-_IMGS: dict = {}                # file -> RGBA or None
+KEEP = 40                       # compositions kept at most: past it the oldest goes (Job 72: 400; Job 81: 40, a library of 1024 pixel drawings held 1 GB)
+IMGS_KEEP = 40                  # pictures read from the library kept at most (Job 81): a picture is read when it is drawn, never to know whether it is there
+_IMGS: dict = {}                # file -> RGBA or None, the oldest first
 _WAY: dict = {}                 # what was asked -> what is drawn
 
 
@@ -59,7 +62,7 @@ def _bad_piece(p, lib):
     h = p.get("head")
     if not (isinstance(h, (list, tuple)) and len(h) == 3 and all(_share(x) for x in h) and h[2] > 0): return "has a head outside 0 to 1"
     hd = p.get("hands")
-    if not (isinstance(hd, (list, tuple)) and len(hd) == 2 and all(_pt(x) for x in hd)): return "has hands outside 0 to 1"
+    if not (_pt(hd) or (isinstance(hd, (list, tuple)) and len(hd) == 2 and all(_pt(x) for x in hd))): return "has hands outside 0 to 1"      # Job 81: one [x, y] = where the hands hold
     if not _pt(p.get("feet")): return "has feet outside 0 to 1"
     if p.get("facing", "right") not in FACING: return 'has a "facing" that is not left, right, front'
     if "plant" in p and not _pt(p["plant"]): return "has a plant (the foot that carries the weight) outside 0 to 1"
@@ -104,13 +107,20 @@ def library(lib=None):
 
 
 def _img(path):
-    """RGBA of a PNG with alpha, or None."""
-    if path not in _IMGS:
-        import cv2
-        im = cv2.imread(path, cv2.IMREAD_UNCHANGED)
-        _IMGS[path] = cv2.cvtColor(im, cv2.COLOR_BGRA2RGBA) if im is not None and im.ndim == 3 and im.shape[2] == 4 else None
-        if _IMGS[path] is None: LOG.warning("comic library: %s is no picture with alpha: left out", path)
+    """RGBA of a PNG with alpha, or None. At most IMGS_KEEP are kept (Job 81)."""
+    if path in _IMGS: _IMGS[path] = _IMGS.pop(path); return _IMGS[path]
+    import cv2
+    im = cv2.imread(path, cv2.IMREAD_UNCHANGED)
+    _IMGS[path] = cv2.cvtColor(im, cv2.COLOR_BGRA2RGBA) if im is not None and im.ndim == 3 and im.shape[2] == 4 else None
+    if _IMGS[path] is None: LOG.warning("comic library: %s is no picture with alpha: left out", path)
+    while len(_IMGS) > IMGS_KEEP: _IMGS.pop(next(iter(_IMGS)))
     return _IMGS[path]
+
+
+def _there(path):
+    """Is the file there (and not empty)? Job 81: _find looks at the file only; the picture is read when it is drawn."""
+    try: return os.path.getsize(path) > 0
+    except OSError: return False
 
 
 def _over(dst, src):
@@ -178,7 +188,7 @@ def _find(lib, person, pose, face, mouth):
     """(piece row, face row or None) to draw, the nearest there is (each replacement named once in MISSING), or (None, None): the library has no piece at all."""
     d = _folder(lib); way = (d, person, pose, face, mouth)
     if way in _WAY: return _WAY[way]
-    L = library(lib); ok = lambda r: _img(os.path.join(d, r["file"])) is not None
+    L = library(lib); ok = lambda r: _there(os.path.join(d, r["file"]))
     pieces = [p for p in L["pieces"] if ok(p)]; faces = [f for f in L["faces"] if ok(f)]
     if not pieces: _WAY[way] = (None, None); return _WAY[way]
     who = person if any(p["person"] == person for p in pieces) else pieces[0]["person"]
@@ -210,8 +220,11 @@ def _compose(lib, person, pose, face, mouth):
         if piece is None:
             _miss(f"no piece for {person} {pose} in {d}: a plain stand-in figure"); im, anc = _stand_in(); base = im.shape[0]
         else:
-            im = _img(os.path.join(d, piece["file"])); h, w = im.shape[:2]; base = h
-            im, (px, py) = _lay_face(im, _img(os.path.join(d, fr["file"])) if fr is not None else _plain_face(), piece["head"], bool(fr and fr.get("whole")), piece.get("tilt", 0))
+            im = _img(os.path.join(d, piece["file"]))
+            if im is None: im = _stand_in()[0]; _miss(f"{person} {pose}: {piece['file']} is no picture with alpha: a plain stand-in figure")
+            h, w = im.shape[:2]; base = h
+            fi = _img(os.path.join(d, fr["file"])) if fr is not None else None
+            im, (px, py) = _lay_face(im, fi if fi is not None else _plain_face(), piece["head"], bool(fr and fr.get("whole")), piece.get("tilt", 0))
             anc = (piece["feet"][0] * w + px, piece["feet"][1] * h + py)
         _MADE[key] = (im, anc, piece, base)
         while len(_MADE) > KEEP: _MADE.pop(next(iter(_MADE)))
@@ -234,6 +247,18 @@ def plant(person, pose, lib=None):
     """[x, y] shares of the piece drawn for (person, pose) where the foot that carries the weight stands (its row's "plant"), or None: the feet are the anchor."""
     piece = _find(lib, person, pose, "calm", "shut")[0]
     return list(piece["plant"]) if piece and _pt(piece.get("plant")) else None
+
+
+def hand(person, pose, lib=None):
+    """[x, y] shares of the piece drawn for (person, pose) where its hands hold a thing: its row's "hands" when that is one point (Job 81), else None (comicshots takes its table by pose)."""
+    piece = _find(lib, person, pose, "calm", "shut")[0]
+    return list(piece["hands"]) if piece and _pt(piece.get("hands")) else None
+
+
+def head(person, pose, lib=None):
+    """[x, y, r] of the head of the piece drawn for (person, pose) (shares; r of its height), or None."""
+    piece = _find(lib, person, pose, "calm", "shut")[0]
+    return list(piece["head"]) if piece else None
 
 
 def way(person, pose, lib=None):
@@ -405,7 +430,7 @@ def crowd(n, seed, lib=None):
         face = faces[int(rng.integers(len(faces)))]; flip = bool(rng.integers(2)); scale = float(rng.uniform(.45, .8))
         im, anc = draw(person, pose, face, "shut", scale, flip, lib); k = seen.get(person, 0); seen[person] = k + 1
         if k:
-            piece = _find(lib, person, pose, face, "shut")[0]; head = list(piece["head"]) if piece else [.5, .15, .1]; hands = [list(x) for x in piece["hands"]] if piece else []
+            piece = _find(lib, person, pose, face, "shut")[0]; head = list(piece["head"]) if piece else [.5, .15, .1]; hands = ([list(piece["hands"])] if _pt(piece["hands"]) else [list(x) for x in piece["hands"]]) if piece else []
             if flip: head[0] = 1 - head[0]; hands = [[1 - x, y] for x, y in hands]
             im = _recolour(im, head, hands, k)
         out.append((im, anc))

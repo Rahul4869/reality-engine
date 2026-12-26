@@ -256,14 +256,14 @@ def test_the_time_draws_three_figures_15_a_second_on_frames_of_30(tmp_path):
     assert got["changed"] > 0.02                                                                # the figures are on the frame
 
 
-# ------------------------------------------------------------------ Job 72 part 1: compositions kept are limited to 400, the oldest go
-def test_the_401st_composition_drops_the_oldest(tmp_path):
-    faces = [(f"f{i}", "shut") for i in range(401)]; lib = _lib(tmp_path, people={"hero": ["stand"]}, faces=faces)
-    for i in range(401): CF.draw("hero", "stand", f"f{i}", "shut", 0.2, lib=lib)
-    assert CF.KEEP == 400 and len(CF._MADE) == 400
-    keys = [k[2] for k in CF._MADE]; assert "face_f0_shut.png" not in keys and keys[0] == "face_f1_shut.png" and keys[-1] == "face_f400_shut.png"
+# ------------------------------------------------------------------ Job 72 part 1: compositions kept are limited (400; Job 81: 40), the oldest go
+def test_the_41st_composition_drops_the_oldest(tmp_path):
+    faces = [(f"f{i}", "shut") for i in range(41)]; lib = _lib(tmp_path, people={"hero": ["stand"]}, faces=faces)
+    for i in range(41): CF.draw("hero", "stand", f"f{i}", "shut", 0.2, lib=lib)
+    assert CF.KEEP == 40 and len(CF._MADE) == 40
+    keys = [k[2] for k in CF._MADE]; assert "face_f0_shut.png" not in keys and keys[0] == "face_f1_shut.png" and keys[-1] == "face_f40_shut.png"
     n = CF.COMPOSED; CF.draw("hero", "stand", "f0", "shut", 0.2, lib=lib); assert CF.COMPOSED == n + 1      # the oldest is composed again
-    CF.draw("hero", "stand", "f400", "shut", 0.2, lib=lib); assert CF.COMPOSED == n + 1                    # a kept one is not
+    CF.draw("hero", "stand", "f40", "shut", 0.2, lib=lib); assert CF.COMPOSED == n + 1                    # a kept one is not
 
 
 # ------------------------------------------------------------------ Job 72 part 2: whole heads, faces of one person, a body with no head, the head's tilt
@@ -370,7 +370,7 @@ def test_the_drawn_view_faces_right_and_a_flip_gives_left(tmp_path):
 
 # ------------------------------------------------------------------ Job 80: the in-betweens and the two poses of a hit, and the foot that carries the weight
 def test_six_more_poses_with_their_nearest():
-    assert CF.POSES[17:] == ("walk3", "walk4", "sneak2", "run2", "windup", "hit")
+    assert CF.POSES[17:23] == ("walk3", "walk4", "sneak2", "run2", "windup", "hit")
     assert CF.NEAR["walk3"][1] == "walk1" and CF.NEAR["walk4"][1] == "walk2" and CF.NEAR["sneak2"][1] == "sneak" and CF.NEAR["run2"][1] == "run"
     assert CF.NEAR["windup"][1] == "throw" and CF.NEAR["hit"][1] == "point"
 
@@ -380,3 +380,30 @@ def test_a_plant_is_read_and_one_outside_the_piece_leaves_the_row_out(tmp_path, 
                                                          {"person": "dog", "pose": "walk1", "file": "hero_stand.png", "head": [0.5, 0.15, 0.1], "hands": [[0.2, 0.5], [0.8, 0.5]], "feet": [0.5, 1.0], "plant": [1.7, 1.0]}])
     assert CF.plant("man", "walk1", lib) == [0.7, 1.0] and CF.plant("hero", "stand", lib) is None
     assert "dog" not in CF.people(lib)["poses"] and any("plant" in m for m in caplog.messages)
+
+
+# ------------------------------------------------------------------ Job 81: hold and dive; the hands' point and the head; memory: a picture is read when it is drawn
+def test_hold_and_dive_with_their_nearest():
+    assert CF.POSES[23:] == ("hold", "dive") and CF.NEAR["hold"][1] == "grab" and CF.NEAR["dive"][1] == "throw"
+
+
+def test_one_point_of_hands_is_where_they_hold_and_two_points_are_none(tmp_path):
+    lib = _lib(tmp_path, people={"hero": ["stand"]}, extra=[{"person": "hero", "pose": "hold", "file": "hero_stand.png", "head": [0.5, 0.15, 0.1], "hands": [0.7, 0.4], "feet": [0.5, 1.0]}])
+    assert CF.hand("hero", "hold", lib) == [0.7, 0.4] and CF.hand("hero", "stand", lib) is None and CF.head("hero", "hold", lib) == [0.5, 0.15, 0.1]
+    assert len(CF.crowd(4, 2, lib)) == 4                                                       # one point of hands is a row the crowd can colour
+
+
+def test_find_reads_no_picture_and_at_most_forty_are_kept(tmp_path, monkeypatch):
+    poses = [f"p{i}" for i in range(60)]; lib = _lib(tmp_path, people={"hero": ["stand"] + poses}); read = []
+    import cv2
+    was = cv2.imread; monkeypatch.setattr(cv2, "imread", lambda p, *a: (read.append(p), was(p, *a))[1])
+    for p in poses: CF._find(lib, "hero", p, "calm", "shut")
+    assert read == []                                                                           # whether a piece is there: the file, never the picture
+    for p in poses: CF.draw("hero", p, "calm", "shut", 0.3, lib=lib)
+    assert read and len(CF._IMGS) <= CF.IMGS_KEEP == 40 and len(CF._MADE) <= 40
+
+
+def test_an_empty_file_is_not_there_and_a_broken_one_is_drawn_as_the_stand_in(tmp_path):
+    lib = _lib(tmp_path, people={"hero": ["stand", "point"], "man": ["stand"]}); (tmp_path / "hero_point.png").write_bytes(b""); (tmp_path / "man_stand.png").write_bytes(b"no picture")
+    assert CF._find(lib, "hero", "point", "calm", "shut")[0]["pose"] == "stand"
+    im, (ax, ay) = CF.draw("man", "stand", "calm", "shut", 1.0, lib=lib); assert im.shape[0] >= 640 and any("stand-in" in m for m in CF.MISSING)
