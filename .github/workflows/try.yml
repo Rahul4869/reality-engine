@@ -1,0 +1,23 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg > /dev/null 2>&1; mkdir -p fonts keep; curl -fsSL -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf || true
+          cd whatifs/stage; npm ci --ignore-scripts --no-audit --no-fund | tail -1; while read -r p l; do mkdir -p ../../keep/$p; node run.mjs scene=look place=$p light=$l view=front,left out=/tmp/$p gl=vk < /dev/null || echo "FAILED $p"; cp /tmp/$p/*.jpg ../../keep/$p/ || true; done < ../../runs.txt
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: stills
+          path: keep
+          retention-days: 3

@@ -1,0 +1,13 @@
+kitchen day,night
+street day,night
+airport day
+bus night
+office day,night
+coffee evening
+park day,evening
+bedroom night
+hall evening
+hill night
+square day
+canteen day
+field night

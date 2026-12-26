@@ -1,0 +1,124 @@
+// INK: flat two-tone material + ink outline (inverted hull, width in screen pixels).
+// One shadow map (the key light); moon window and fridge light are worked out in the shader.
+import * as THREE from 'three';
+THREE.ColorManagement.enabled = false;
+
+const C = h => new THREE.Color(h);
+export const U = { // shared by every material: change once a frame
+  uKeyDir: { value: new THREE.Vector3(-0.35, 0.8, 0.55).normalize() },
+  uKeyFig: { value: C('#fff6e6') }, uShFig: { value: C('#b3a6c4') },   // figures: lit / shade tint
+  uKeyRoom: { value: C('#ffffff') }, uShRoom: { value: C('#7d86b8') }, // room: lit / shade tint
+  uMoonOn: { value: 1 }, uMoonDir: { value: new THREE.Vector3(0.18, 0.72, -0.62).normalize() },
+  uMoonCol: { value: C('#9fe6ff') }, uWin: { value: new THREE.Vector4(-0.95, 1.2, 0.75, 2.3) }, // window rect at z=0
+  uFrOn: { value: 0 }, uFrAng: { value: 0 }, uFrCol: { value: C('#ffeab2') },
+  uLamp: { value: new THREE.Vector4(0.2, 2.1, 1.0, 1.6) }, uLampCol: { value: C('#ffb84d') }, uLampOn: { value: 1 },
+  uRim: { value: C('#8fe3ff') }, uRimDir: { value: new THREE.Vector3(0.8, 0.35, -0.5).normalize() }, uRimOn: { value: 1 },
+  uRes: { value: new THREE.Vector2(1920, 1080) }, uInk: { value: C('#170f1c') },
+  uPx: { value: 5 }, uPxRoom: { value: 2.6 }, uVig: { value: 0.28 },
+  uSat: { value: 1.6 },      // how strong the colours of the ROOMS stand (1 = as they are typed); figures keep theirs
+};
+
+const VS = /* glsl */`
+#include <common>
+#include <shadowmap_pars_vertex>
+varying vec3 vN; varying vec3 vW; varying vec3 vL; varying vec2 vUv2; varying vec3 vV;
+void main(){
+  vec3 objectNormal = normal; vec3 transformedNormal = normalMatrix * objectNormal;
+  vec4 worldPosition = modelMatrix * vec4(position,1.0);
+  vec4 mvPosition = viewMatrix * worldPosition;
+  vN = normalize(transformedNormal); vW = worldPosition.xyz; vL = position; vUv2 = uv; vV = -mvPosition.xyz;
+  gl_Position = projectionMatrix * mvPosition;
+  #include <shadowmap_vertex>
+}`;
+const FS = /* glsl */`
+#include <common>
+#include <packing>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+#include <shadowmask_pars_fragment>
+uniform vec3 uColor,uShade; uniform float uHasShade,uFig,uFlat,uGlow,uStripe,uTh,uRimK,uRibX; uniform vec3 uStripeCol;
+uniform sampler2D uMap; uniform float uMapMode; uniform vec4 uMapBox; uniform vec2 uTile;
+uniform vec3 uKeyDir,uKeyFig,uShFig,uKeyRoom,uShRoom,uMoonDir,uMoonCol,uFrCol,uLampCol,uRim,uRimDir;
+uniform float uMoonOn,uFrOn,uFrAng,uLampOn,uRimOn,uVig,uSat; uniform vec4 uWin,uLamp; uniform vec2 uRes;
+varying vec3 vN; varying vec3 vW; varying vec3 vL; varying vec2 vUv2; varying vec3 vV;
+float st(float a,float x){ float w=fwidth(x)*0.8+1e-4; return smoothstep(a-w,a+w,x); }
+void main(){
+  vec3 N = normalize(vN); if(!gl_FrontFacing) N=-N;
+  vec3 V = normalize(vV);
+  vec3 kd = normalize((viewMatrix*vec4(uKeyDir,0.0)).xyz);
+  vec3 base=uColor; vec3 shc = uHasShade>0.5 ? uShade : uColor;
+  float a=1.0;
+  if(uMapMode>1.5){ // flat drawing laid on the front of the head
+    vec2 q=(vL.xy-uMapBox.xy)/uMapBox.zw; if(vL.z>0.0 && q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0){ vec3 t=texture2D(uMap,q).rgb; base=t; shc=t*uShade/max(uColor,vec3(0.01));} }
+  else if(uMapMode>0.5){ vec4 t=texture2D(uMap,vUv2*uTile); base*=t.rgb; shc*=t.rgb; a=t.a; }
+  if(uStripe>0.0){ float s=abs(fract(vUv2.y*uStripe)-0.5)*2.0; float k=smoothstep(0.72,0.84,s); base=mix(base,uStripeCol,k); shc=mix(shc,uStripeCol,k); }
+  if(uRibX>0.0){ float s=abs(fract(vUv2.x*uRibX)-0.5)*2.0, w=fwidth(vUv2.x*uRibX)*2.0; float k=smoothstep(0.80-w,0.80+w,s)*0.75; base=mix(base,uStripeCol,k); shc=mix(shc,uStripeCol,k); }
+  float sh = getShadowMask();
+  float lit = mix(st(uTh,dot(N,kd))*st(0.5,sh),1.0,uFlat);
+  vec3 lc = mix(uKeyRoom,uKeyFig,uFig), sc = mix(uShRoom,uShFig,uFig);
+  vec3 cl = base*lc, cs = shc*sc;
+  vec3 c = mix(cs,cl,lit);
+  // warm lamp: three flat pools on the room, figures only get a lift
+  if(uLampOn>0.0){ float d=distance(vW*vec3(1.0,0.8,1.0),uLamp.xyz*vec3(1.0,0.8,1.0))/uLamp.w;
+    float p=1.0-smoothstep(0.25,1.15,d); p*=1.0-uGlow;
+    c=mix(c,(base*0.75+0.25*base.brg*0.0+0.12)*uLampCol*1.25,p*uLampOn*mix(0.55,0.12,uFig)*(0.45+0.55*lit)); }
+  // moon through the window panes: trace back along the moon to the wall plane z=0
+  if(uMoonOn>0.0 && vW.z>0.02){ float k=vW.z/(-uMoonDir.z); vec2 w=vW.xy+uMoonDir.xy*k; vec2 g=(w-uWin.xy)/(uWin.zw-uWin.xy);
+    float in1=step(0.0,g.x)*step(g.x,1.0)*step(0.0,g.y)*step(g.y,1.0);
+    vec2 b=abs(fract(g*vec2(2.0,2.0))-0.5); float bar=step(b.x,0.46)*step(b.y,0.455);
+    float nd=st(0.05,dot(N,normalize((viewMatrix*vec4(uMoonDir,0.0)).xyz)));
+    c=mix(c,base*uMoonCol*1.25+0.06,in1*bar*nd*uMoonOn*mix(0.75,0.55,uFig)); }
+  // fridge light: a wedge that opens with the door (hinge right at x=2.9, mouth at z=0.8)
+  if(uFrOn>0.0 && vW.z<0.8 && vW.x>2.0 && vW.x<2.9 && vW.y<1.92){ float nd=st(-0.05,dot(N,normalize((viewMatrix*vec4(vec3(2.40,1.75,0.72)-vW,0.0)).xyz))); c=mix(c,base*uFrCol*1.12+vec3(0.05,0.04,0.0),(0.25+0.65*nd*(0.4+0.6*st(0.5,sh)))*uFrOn); }
+  else if(uFrOn>0.0 && vW.z>0.8){ vec2 s=vec2(2.4,0.30); float an=atan(vW.x-s.x,vW.z-s.y); float aL=atan(1.98-s.x,0.5);
+    vec2 dt=vec2(2.9-0.92*cos(uFrAng),0.8+0.92*sin(uFrAng)); float aR=min(atan(dt.x-s.x,dt.y-s.y),atan(2.9-s.x,0.5));
+    float w=smoothstep(aL-0.01,aL+0.01,an)*(1.0-smoothstep(aR-0.012,aR+0.012,an));
+    vec3 toL=normalize((viewMatrix*vec4(vec3(2.45,1.35,0.5)-vW,0.0)).xyz); float nd=st(0.02,dot(N,toL));
+    float d=distance(vW,vec3(2.45,1.0,0.5)); float f=1.0-0.35*st(1.7,d)-0.35*st(2.5,d);
+    vec3 fc=mix(uFrCol,vec3(1.0,0.97,0.90),0.75*smoothstep(0.62,0.80,min(base.r,min(base.g,base.b)))); c=mix(c,min(base*fc*1.18+vec3(0.04,0.03,0.0),vec3(1.0,0.985,0.94)),w*nd*f*uFrOn*0.85); }
+  if(uRimK>0.5 && uRimOn>0.0){ float r=st(0.80,1.0-max(dot(N,V),0.0))*st(0.25,dot(N,normalize((viewMatrix*vec4(uRimDir,0.0)).xyz))); c=mix(c,base*0.35+uRim*0.62,r*0.75*uRimOn); }
+  c=mix(c,uColor*1.0,uGlow);
+  if(uFig<0.5){ float y=dot(c,vec3(0.299,0.587,0.114)); c=clamp(y+(c-y)*uSat,0.0,1.0); }
+  vec2 v=gl_FragCoord.xy/uRes-0.5; c*=1.0-uVig*smoothstep(0.25,0.75,dot(v,v)*1.9)*(1.0-0.5*uFig);
+  gl_FragColor=vec4(c,a);
+}`;
+const OVS = /* glsl */`
+uniform vec2 uRes; uniform float uPxM,uPx,uPxRoom,uFig,uBias; attribute vec3 onormal;
+void main(){ vec3 n=normalize(normalMatrix*onormal); vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+  vec2 d=(projectionMatrix*vec4(n,0.0)).xy; d.x*=uRes.x/uRes.y; float l=length(d); d= l>1e-5? d/l : vec2(0.0);
+  float w=mix(uPxRoom,uPx,uFig)*uPxM*(uRes.y/1080.0); p.xy+=d*vec2(uRes.y/uRes.x,1.0)*w*2.0/uRes.y*p.w; vec4 q=projectionMatrix*(modelViewMatrix*vec4(position,1.0)+vec4(0.0,0.0,-uBias,0.0)); p.z=q.z/q.w*p.w; gl_Position=p; }`;
+const OFS = `uniform vec3 uInkM; uniform float uVig; uniform vec2 uRes; void main(){ gl_FragColor=vec4(uInkM,1.0); }`;
+
+let blank = null;
+export function mat(color, o = {}) {
+  if (!blank) { blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blank.needsUpdate = true; }
+  const lights = THREE.UniformsUtils.clone(THREE.UniformsLib.lights);
+  const m = new THREE.ShaderMaterial({
+    vertexShader: VS, fragmentShader: FS, lights: true, transparent: !!o.transparent, side: o.side ?? THREE.FrontSide,
+    uniforms: { ...lights, ...U,
+      uColor: { value: C(color) }, uShade: { value: C(o.shade || color) }, uHasShade: { value: o.shade ? 1 : 0 },
+      uFig: { value: o.fig ? 1 : 0 }, uFlat: { value: o.flat ? 1 : 0 }, uGlow: { value: o.glow || 0 }, uTh: { value: o.th ?? 0.08 }, uRimK: { value: o.rim ?? (o.fig ? 1 : 0) },
+      uMap: { value: o.map || blank }, uMapMode: { value: o.map ? (o.box ? 2 : 1) : 0 }, uMapBox: { value: o.box || new THREE.Vector4() },
+      uTile: { value: o.tile || new THREE.Vector2(1, 1) }, uStripe: { value: o.stripe || 0 }, uRibX: { value: o.ribx || 0 }, uStripeCol: { value: C(o.stripeCol || '#222') } },
+  });
+  m.userData.o = o; return m;
+}
+export function inkMat(o = {}) {
+  return new THREE.ShaderMaterial({ vertexShader: OVS, fragmentShader: OFS, side: THREE.BackSide,
+    uniforms: { ...U, uPxM: { value: o.px ?? 1 }, uFig: { value: o.fig ? 1 : 0 }, uBias: { value: o.bias ?? 0.002 }, uInkM: { value: C(o.ink || (o.fig ? '#170f1c' : '#14203a')) } } });
+}
+// mesh + its ink hull in one object
+export function inked(geo, material, o = {}) {
+  const g = new THREE.Group(), fig = material.userData.o.fig;
+  if (!geo.getAttribute('onormal')) geo.setAttribute('onormal', o.smooth ? smoothNormals(geo) : geo.getAttribute('normal'));
+  const m = new THREE.Mesh(geo, material); m.castShadow = o.cast ?? true; m.receiveShadow = o.receive ?? true; m.frustumCulled = false; g.add(m); g.main = m;
+  if (o.line !== 0) { const h = new THREE.Mesh(geo, inkMat({ px: o.line ?? 1, fig, bias: o.bias, ink: o.ink })); h.frustumCulled = false; g.add(h); g.hull = h; }
+  return g;
+}
+function smoothNormals(geo) {
+  const p = geo.getAttribute('position'), n = geo.getAttribute('normal'), map = new Map(), out = new Float32Array(p.count * 3);
+  const key = i => [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v * 1e4)).join();
+  for (let i = 0; i < p.count; i++) { const k = key(i), a = map.get(k) || [0, 0, 0]; a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); map.set(k, a); }
+  for (let i = 0; i < p.count; i++) { const a = map.get(key(i)), l = Math.hypot(...a) || 1; out.set(a.map(v => v / l), i * 3); }
+  return new THREE.BufferAttribute(out, 3);
+}

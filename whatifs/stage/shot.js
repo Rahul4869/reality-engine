@@ -1,0 +1,89 @@
+// SHOT: the words of a paper's row (whatifs/stagerows.py) as sums: where the camera stands, which way a person turns, what he does when, when his mouth moves. No drawing here, so node alone can prove it (tests/test_stageshot.py).
+export const clamp = (x, a = 0, b = 1) => Math.min(Math.max(x, a), b), turnTo = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = k => { k = clamp(k); return k * k * (3 - 2 * k); };
+// what a size shows: [height of the picture in metres, the height it looks at, lens]
+export const SIZES = { eyes: [0.34, 1.51, 20], face: [0.92, 1.457, 24], waist: [1.34, 1.27, 30], whole: [2.14, 0.93, 34], thing: [0.55, null, 26] };
+const HEAD = { chin: 1.33, top: 1.88, half: 0.21 }, EDGE = 0.04, STEP = Math.PI / 12, CUT = Math.PI / 6;      // a standing head in metres; the air at the picture's edges; the camera goes round by 15 degrees; the known 30 degrees between two pictures of one person
+const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), near = (p, a, b) => { const dx = b[0] - a[0], dz = b[2] - a[2], k = clamp(((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / (dx * dx + dz * dz || 1)); return Math.hypot(p[0] - a[0] - k * dx, p[2] - a[2] - k * dz); };
+const seat = (cam, people, things) => { const who = cam.on === 'all' ? Object.keys(people) : people[cam.on] ? [cam.on] : [], thing = !who.length && things[cam.on]; return { who, thing, open: !SIZES[cam.size] || (!who.length && !thing) }; };
+// The camera of a shot. cam = {view, on, size, move}; people = {name: {x, z, to: {x, z}, look: the way he faces}}; things = {name: [x, y, z]}; k = 0 to 1 of the shot; now = where the one it is on stands now (for "follow"); pick = how far round and how far back it stands (picks), else it is chosen here
+export function camera(cam, views, people, things, asp, k = 0, now = null, pick = null) {
+  const v = views[cam.view] || views.front, { who, thing, open } = seat(cam, people, things); if (open) return { p: [...v.p], look: [...v.look], fov: v.fov };
+  pick ||= choose(cam, views, people, things, asp).pick; const [round, wide] = pick;
+  let [h, y, fov] = who.length ? SIZES[cam.size === 'thing' ? 'waist' : cam.size] : SIZES.thing; if (thing) y = thing[1];
+  const pts = thing ? [[thing[0], y, thing[2]]] : who.flatMap(n => { const m = people[n], a = [[m.x, y, m.z]]; if (m.to && cam.move !== 'follow') a.push([m.to.x, y, m.to.z]); return a; });
+  const mid = i => (Math.min(...pts.map(p => p[i])) + Math.max(...pts.map(p => p[i]))) / 2, c = [mid(0), y, mid(2)], K = ease(k); let zoom = wide, swing = 0;
+  const far = who.length ? 1.4 : 1; if (cam.move === 'push_in') zoom *= far * (1 - 0.286 * K); else if (cam.move === 'pull_back') zoom *= far * (0.714 + 0.286 * K);      // with a person in it the nearest point of a move is the size its row names: no hair is cut on the way
+  else if (cam.move === 'round') swing = -0.3 + 0.6 * K;
+  const P = Object.values(views).map(w => w.p), X = P.map(p => p[0]), box = [Math.min(...X) - 0.3, Math.max(...X) + 0.3, 0.3, Math.max(...P.map(p => p[2])) + 0.1];
+  const a = Math.atan2(v.p[0] - c[0], v.p[2] - c[2]) + round + swing, r = [Math.cos(a), -Math.sin(a)], half = Math.max(...pts.map(p => Math.abs((p[0] - c[0]) * r[0] + (p[2] - c[2]) * r[1]))), deep = pts.length > 1 ? Math.max(...pts.map(p => (p[0] - c[0]) * Math.sin(a) + (p[2] - c[2]) * Math.cos(a))) : 0;
+  const H = (pts.length > 1 ? Math.max(h, (2 * half + 0.7) / asp * 1.12) : h) * zoom, d = H / 2 / Math.tan(fov * Math.PI / 360) + deep; let m = d;
+  for (const [i, s] of [[0, Math.sin(a)], [2, Math.cos(a)]]) { const lim = s > 0 ? box[i ? 3 : 1] : box[i ? 2 : 0]; if (Math.abs(s) > 1e-6) m = Math.min(m, Math.max((lim - c[i]) / s, 0.4)); }      // the room ends here: nearer, with a wider lens, the picture stays the same
+  const at = [c[0] + m * Math.sin(a), 0, c[2] + m * Math.cos(a)], high = thing ? y + 0.12 * flat(c, at) : cam.size === 'whole' ? 1.3 : cam.size === 'waist' ? 1.42 : y + 0.02;
+  const out = { p: [at[0], high, at[2]], look: c, fov: clamp(m < d ? 2 * Math.atan(H / 2 / Math.max(m - deep, 0.3)) * 180 / Math.PI : fov, 8, 75) };
+  if (who.length > 1) {      // no head is cut: the lens opens until the top of each is inside; where it can open no further the picture looks higher
+    const f = [0, 1, 2].map(i => out.look[i] - out.p[i]), L = Math.hypot(f[0], f[2]), top = Math.max(...pts.map(p => Math.atan2(HEAD.top - high, Math.max(((p[0] - at[0]) * f[0] + (p[2] - at[2]) * f[2]) / L - 0.1, 0.2)))), up = Math.atan2(f[1], L);
+    const need = top - up, open = Math.min(37.5, Math.max(out.fov / 2, need * 180 / Math.PI * 1.1)); out.fov = 2 * open; const over = need - open * Math.PI / 180 * 0.9; if (over > 0) out.look = [c[0], high + L * Math.tan(up + over), c[2]];
+  }
+  if (who.length === 1 && (cam.size === 'waist' || cam.size === 'whole') && cam.move === 'still' && !people[who[0]].to) {      // somebody stands beside him: the two of them fill the picture, he himself stays between 0.3 and 0.7 of its width
+    const own = headBox(out, people[who[0]], asp), B = Object.entries(people).filter(([n, m]) => n !== who[0] && !m.to).map(([, m]) => headBox(out, m, asp)).filter(b => b && b[1] > 0 && b[0] < 1);
+    if (own && B.length) { const me = (own[0] + own[1]) / 2, off = clamp((Math.min(own[0], ...B.map(b => b[0])) + Math.max(own[1], ...B.map(b => b[1]))) / 2 - 0.5, me - 0.7, me - 0.3), t = Math.atan(2 * off * asp * Math.tan(out.fov * Math.PI / 360)), x = out.look[0] - out.p[0], z = out.look[2] - out.p[2]; out.look = [out.p[0] + x * Math.cos(t) - z * Math.sin(t), out.look[1], out.p[2] + z * Math.cos(t) + x * Math.sin(t)]; }
+  }
+  if (cam.move === 'follow' && now && who.length === 1) { const dx = now.x - c[0], dz = now.z - c[2]; out.look = [c[0] + dx, y, c[2] + dz]; out.p = [clamp(out.p[0] + dx, box[0], box[1]), high, clamp(out.p[2] + dz, box[2], box[3])]; }
+  return out;
+}
+// The box of a head in the picture, 0 to 1 from the left and from below; null = behind the camera
+export function headBox(c, m, asp) {
+  let f = [0, 1, 2].map(i => c.look[i] - c.p[i]); const n = Math.hypot(...f); f = f.map(v => v / n); const w = Math.hypot(f[0], f[2]), r = [-f[2] / w, f[0] / w], u = [-r[1] * f[1], w, r[0] * f[1]], t = Math.tan(c.fov * Math.PI / 360), X = [], Y = [];
+  for (const s of [-1, 1]) for (const y of [HEAD.chin, HEAD.top]) { const d = [m.x + s * HEAD.half * r[0] - c.p[0], y - c.p[1], m.z + s * HEAD.half * r[1] - c.p[2]], z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2]; if (z < 0.2) return null; X.push(0.5 + (d[0] * r[0] + d[2] * r[1]) / z / t / asp / 2); Y.push(0.5 + (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / z / t / 2); }
+  return [Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)];
+}
+const round = (c, m) => Math.atan2(c.p[0] - m.x, c.p[2] - m.z), tall = (c, m) => 2 * Math.tan(c.fov * Math.PI / 360) * Math.hypot(c.p[0] - m.x, c.p[2] - m.z);
+// which side of the line between two people the camera stands on, for each two who both stay where they are: {"their places": true or false}
+function sides(c, people) { const out = {}, N = Object.keys(people).filter(n => !people[n].to).sort(); N.forEach((a, i) => N.slice(i + 1).forEach(b => { const p = people[a], q = people[b]; out[[a, p.x, p.z, b, q.x, q.z].join('|')] = (q.x - p.x) * (c.p[2] - p.z) - (q.z - p.z) * (c.p[0] - p.x) > 0; })); return out; }
+// The side of the room the camera really stands on (the name of a view): that wall is opened, whatever word the row gave
+export function side(c, views) { const a = Math.atan2(c.p[0] - c.look[0], c.p[2] - c.look[2]), off = v => Math.abs(turnTo(Math.atan2(v.p[0] - v.look[0], v.p[2] - v.look[2]) - a)); return Object.keys(views).reduce((m, n) => off(views[n]) < off(views[m]) ? n : m); }
+// Where the camera of a shot stands: round by steps of 15 degrees from the side its row names, further back when that is not enough, until the picture is right. before = {one, m, end, sides}: the shot before and the sides kept so far; say = who speaks.
+export function choose(cam, views, people, things, asp, before = {}, say = []) {
+  const { who, thing, open } = seat(cam, people, things), one = who.length === 1 ? who[0] : ''; if (open) return { pick: [0, 1], bad: 0 };
+  let best = null; for (const wide of Object.keys(people).length > 1 ? [1, 1.15, 1.35] : [1]) for (const o of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]) {
+    const pick = [o * STEP, wide], ends = (cam.move === 'still' || cam.move === 'follow' ? [0] : [0, 1]).map(k => camera(cam, views, people, things, asp, k, null, pick)), c = ends[0]; let bad = c.p[2] - c.look[2] < 0.05 * flat(c.p, c.look) ? 3 : 0, nice = 0;      // a room is open to the front: nobody looks out of the set
+    for (const e of ends) { const seen = []; for (const [n, m] of Object.entries(people)) for (const q of m.to && cam.move !== 'follow' ? [m, m.to] : [m]) { const b = headBox(e, q, asp), mine = who.includes(n);
+        if (!b || b[1] <= 0 || b[0] >= 1 || b[3] <= 0 || b[2] >= 1) { if (mine) bad += 2; else if (b && (b[0] >= 1 ? b[0] - 1 : b[1] <= 0 ? -b[1] : 9) < 0.6 * (b[1] - b[0])) bad += 0.5; continue; }      // his head is out and his shoulder is not: a sleeve at the edge
+        if (cam.size !== 'eyes' || !mine) bad += (b[0] < EDGE || b[1] > 1 - EDGE ? 1 : 0) + (b[3] > 1 - EDGE + 0.004 ? 1 : 0); if (q === m) seen.push(b); }
+      seen.forEach((a, i) => seen.slice(i + 1).forEach(b => { const w = (Math.min(a[1], b[1]) - Math.max(a[0], b[0])) / Math.min(a[1] - a[0], b[1] - b[0]); if (w > 0.1) bad += 1 + w; })); }
+    if (one) { const m = people[one]; if (before.m && Math.hypot(before.m.x - m.x, before.m.z - m.z) < 0.8 && cam.move !== 'follow') { const s = tall(c, m) / tall(before.end, before.m); if (s < 4 / 3 && s > 0.75 && Math.abs(turnTo(round(c, m) - round(before.end, before.m))) < CUT) bad += 1; } }
+    const now = sides(c, people); for (const [n, s] of Object.entries(before.sides || {})) if (n in now && now[n] !== s) bad += 1.5;
+    for (const n of who) { const m = people[n]; if (m.to && Number.isFinite(m.look)) nice -= 0.3 * Math.max(0, Math.abs(turnTo(m.look - round(c, m))) - 1.2); }      // who walks is seen from before him
+    for (const n of say) { const m = people[n]; if (m && Number.isFinite(m.look)) nice -= 0.5 * Math.max(0, Math.abs(turnTo(m.look - round(c, m))) - SPEAKS); }
+    if (who.length > 1) { const a = Math.atan2(c.p[0] - c.look[0], c.p[2] - c.look[2]); let m = 0.75; who.forEach((n, i) => who.slice(i + 1).forEach(q => { m = Math.min(m, Math.abs((people[n].x - people[q].x) * Math.cos(a) - (people[n].z - people[q].z) * Math.sin(a))); })); nice += m; }      // two people stand well apart across the picture
+    const at = thing || [people[who[0]].x, 0, people[who[0]].z], gap = Math.min(0.42, ...Object.entries(people).filter(([n]) => !who.includes(n)).map(([, m]) => near([m.x, 0, m.z], who.length > 1 ? c.look : at, c.p)));
+    const score = gap + nice - Math.abs(o) * 0.006 - (wide - 1) * 0.4 - Math.max(0, c.fov - 50) * 0.01 - 10 * bad; if (!best || score > best.score + 1e-9) best = { pick, bad, score }; }
+  return best;
+}
+// The picks of shots in a row, [{cam, people, things, say}] (null = a flat insert): each knows the picture before it, so a cut changes the size or the angle, and two people keep their sides until somebody walks
+export function picks(list, views, asp) {
+  let before = {}; return list.map(s => { if (!s) { before = { sides: before.sides }; return null; } const { pick } = choose(s.cam, views, s.people, s.things, asp, before, s.say || []), c = camera(s.cam, views, s.people, s.things, asp, 0, null, pick), one = s.cam.on !== 'all' && SIZES[s.cam.size] && s.people[s.cam.on], still = s.cam.move === 'still';
+    before = { m: one && !(one.to) ? one : null, end: still ? c : camera(s.cam, views, s.people, s.things, asp, 1, null, pick), sides: { ...before.sides, ...sides(c, s.people) } }; return pick; });
+}
+// The key light of a shot: the room's own, brought round to the face one looks at (want = where that face looks) until it falls on it from at most 35 degrees beside; never from behind the back wall. Its height stays.
+export function keyTo(key, want) { const a = Math.atan2(key[0], key[2]), off = turnTo(a - want), n = clamp(want + clamp(off, -0.61, 0.61), -1.3, 1.3), r = Math.hypot(key[0], key[2]); return Math.abs(turnTo(n - a)) < 1e-9 ? [...key] : [r * Math.sin(n), key[1], r * Math.cos(n)]; }
+// How far a body may stand away from the camera before its face is lost; the wider the picture, the more
+const AWAY = { eyes: 0.6, face: 0.7, waist: 1.15, whole: 2.0 }, SEEN = { eyes: 0.5, face: 0.9, waist: 1.25, whole: 2.4 }, SPEAKS = 0.65;      // the body; the face itself; whoever speaks is seen three quarters from the front
+// s = {x, z, yaw} where he stands; faces = "you", null or a name whose place is target; returns {body, head, eyes}: turns in radians (head and eyes on top of the body's)
+export function turned(s, faces, target, c, size, speaks = false) {
+  const you = Math.atan2(c.p[0] - s.x, c.p[2] - s.z), most = Math.min(SEEN[size] ?? Math.PI, speaks ? SPEAKS : 9), lim = Math.min(AWAY[size] ?? Math.PI, speaks ? SPEAKS : 9), look = faces === 'you' ? you : target ? Math.atan2(target[0] - s.x, target[2] - s.z) : s.yaw, want = you + clamp(turnTo(look - you), -most, most);
+  const from = faces === 'you' ? you + clamp(turnTo(s.yaw - you), -0.35, 0.35) : s.yaw + turnTo(want - s.yaw) * 0.85, body = you + clamp(turnTo(from - you), -lim, lim), rest = turnTo(want - body), head = clamp(rest, -1.05, 1.05);
+  return { body, head: Math.abs(rest) > 2.2 ? 0 : head, eyes: Math.abs(rest) > 2.2 ? 0 : clamp(rest - head, -0.6, 0.6) };
+}
+// For each shot, for each of its people: the pieces of what he does, [{action, face, faces, target, holds, spot, to_spot, at: second of the scene from which it holds, t0: second the deed began, d: its seconds}]. A deed that goes on over a cut keeps its beginning.
+export function deeds(shots, fps) {
+  const S = shots.map(s => s.who.map((p, i) => { const a = s.from / fps, b = s.to / fps, out = [{ ...p, at: a, t0: a, end: b }];
+    for (const x of (s.beats || []).filter(x => (x.who || 0) === i).sort((m, n) => m.at - n.at)) { const l = out[out.length - 1], at = a + x.at * (b - a), n = { ...l, face: x.face || l.face, faces: x.faces || l.faces, at };
+      if (x.action && x.action !== l.action) { l.end = at; Object.assign(n, { action: x.action, t0: at, end: b, spot: l.to_spot || l.spot, to_spot: null }); } out.push(n); }
+    return out; }));
+  const same = (p, q) => p.person === q.person && p.action === q.action && p.spot === q.spot && (p.to_spot || null) === (q.to_spot || null) && (p.target || null) === (q.target || null);
+  S.forEach((s, i) => s.forEach(g => { const l = i && S[i - 1].map(x => x[x.length - 1]).find(x => same(x, g[0])); if (l) { const old = g[0].t0; g.forEach(x => { if (x.t0 === old) x.t0 = l.t0; }); } }));
+  const end = {}, id = p => [p.person, p.action, p.spot, p.to_spot, p.t0].join('|'); S.flat(2).forEach(p => { end[id(p)] = Math.max(end[id(p)] || 0, p.end); }); S.flat(2).forEach(p => { p.d = +(end[id(p)] - p.t0).toFixed(4); delete p.end; }); return S;
+}
+// 0 to 1 inside the word this person is saying at t, else null
+export function word(said, person, t) { const w = said.find(w => w.who === person && t >= w.t0 && t < w.t1); return w ? (t - w.t0) / (w.t1 - w.t0) : null; }
