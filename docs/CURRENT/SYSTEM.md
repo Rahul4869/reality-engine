@@ -530,6 +530,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/herostill.py | Hero-still reels, per-character cinematic grammar and the courtroom composition (code only). |
 | whatifs/hitshape.py | Hits teach shapes: the week's hits of the watched small channels become ONE shape (its opening, first turn, turns a minute, its end), set beside our last film's for the writer. |
 | whatifs/hooks.py | Opening-line candidates per episode: written, validated by code, scored by an independent judge; the best one opens the video. |
+| whatifs/hourfilm.py | THE TRUE HOUR: our own long films joined into one film of about an hour, with a new opening, a bridge between two films and a new end. |
 | whatifs/hours.py | Hours engine: more watch hours without new videos (localised titles and descriptions, and related helpers). |
 | whatifs/immersion.py | First-person immersion: the Immersion Director maps the script to a viewer-inside-the-scene vantage, sensation and camera effects. |
 | whatifs/inserts.py | The drawn moment of a form-D Short: one distance its sentence says, painted by code on the scene's own bought picture ("1 MILE"). Ships off (SHORT_INSERT_ON). |

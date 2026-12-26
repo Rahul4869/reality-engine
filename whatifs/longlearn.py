@@ -39,7 +39,7 @@ def hit(fid, yt, views, now=None):
     """ONE waiting idea for a long film that took off, first among those that wait, once a film; he is told in one line as for any hit. No money. Returns the idea's id, or None."""
     from whatifs import lifetime as LIFE, setplan as SPL, storyshort as ST
     now = now or now_utc(); row = films().get(str(fid)) or {}
-    if not row or row.get("format") in ("joined", "alone") or LIFE.judged(views, row.get("ts"), "long") == "old": return None      # a joined film is our Shorts again: no kind of its own
+    if not row or row.get("format") in ("joined", "alone", "hour") or LIFE.judged(views, row.get("ts"), "long") == "old": return None      # a joined film is our Shorts again: no kind of its own
     ideas = ST.rows(IDEA); iid = "CIH" + hashlib.sha1(str(fid).encode()).hexdigest()[:10]
     if any(r.get("id") == iid for r in ideas): return None
     paper = next((r for r in ST.rows("comicfilm") if r.get("id") == str(fid)), {}); plan = _load(paper).get("plan") or {}

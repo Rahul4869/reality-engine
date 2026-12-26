@@ -27,7 +27,7 @@ PROTECTED = ("whatifs/qc.py", "whatifs/storyclear.py", "whatifs/freepics.py", "w
              "whatifs/anim.py", "whatifs/badrule.py", "whatifs/bakeoff.py", "whatifs/beat.py", "whatifs/breakout.py", "whatifs/caretaker.py", "whatifs/carousel.py", "whatifs/cli.py", "whatifs/clickrules.py", "whatifs/clipsound.py",
              "whatifs/cloud_motion.py", "whatifs/cloud_pictures.py", "whatifs/cloud_stage.py",
              # the long film of the stage (26 Dec 2026): who writes, draws, checks and sends it; every file of the drawer (whatifs/stage/) is one of them too: guards() below
-             "whatifs/comiccheck.py", "whatifs/comicfig.py", "whatifs/comicfilm.py", "whatifs/comicidea.py", "whatifs/comicshots.py", "whatifs/comicstage.py", "whatifs/comicwrite.py", "whatifs/storylife.py", "whatifs/stagejob.py", "whatifs/stagerows.py", "whatifs/stagewrite.py",
+             "whatifs/comiccheck.py", "whatifs/comicfig.py", "whatifs/comicfilm.py", "whatifs/hourfilm.py", "whatifs/comicidea.py", "whatifs/comicshots.py", "whatifs/comicstage.py", "whatifs/comicwrite.py", "whatifs/storylife.py", "whatifs/stagejob.py", "whatifs/stagerows.py", "whatifs/stagewrite.py",
              "whatifs/coldstart.py", "whatifs/community.py", "whatifs/dash.py", "whatifs/doctor.py", "whatifs/enforce.py",
              "whatifs/engage.py", "whatifs/facts_watch.py", "whatifs/fakes.py", "whatifs/feeling.py", "whatifs/firstrun.py", "whatifs/format_engine.py", "whatifs/freemotion.py", "whatifs/googleprices.py",
              "whatifs/hooks.py", "whatifs/hours.py", "whatifs/joinfilm.py", "whatifs/judgejob.py", "whatifs/leavelook.py", "whatifs/lifetime.py", "whatifs/living.py", "whatifs/looks.py", "whatifs/media.py", "whatifs/notdone.py",

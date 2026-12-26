@@ -1150,7 +1150,7 @@ def send(row, private, now=None):
     path, _sha = REL.master(row); SF._back({"id": fid}, wd, "rec")
     with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
     later = [r for r in store().rows("Specials") if r.get("format") == FORMAT and str(r.get("ts") or "") > str(row.get("ts") or "") and str(r.get("yt_id") or "").strip()]
-    words = under_words(rec); desc = describe(rec, later[0]["yt_id"] if later else "", words); tags = words["tags"]
+    words = under_words(rec); desc = rec.get("desc") or describe(rec, later[0]["yt_id"] if later else "", words); tags = words["tags"]
     at = None if private else publish_slot(now)
     _try(fid, {"n": n, "after": later_at, "first": first, **({"at": at} if at else {})}, now); store().update("Specials", "id", fid, {"status": SENDING})
     try:
