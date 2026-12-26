@@ -2,7 +2,7 @@
 the frame, no pose drawing. See docs/CURRENT/SYSTEM.md."""
 # One row:
 # {"line": 12, "word": 0, "kind": "scene", "place": "kitchen", "light": "night",
-#  "camera": {"view": "left", "on": "hero", "size": "waist", "move": "still"},
+#  "camera": {"view": "left", "on": "hero", "size": "waist", "move": "still"},      ("on": a person of "who", a thing of "things", or "all" = everybody in the picture)
 #  "who": [{"person": "hero", "spot": "back_right", "to_spot": null, "action": "hold", "target": "note", "faces": "you", "face": "sly", "holds": "note"}],
 #  "things": [{"what": "suitcase", "at": "front", "state": "", "text": ""}],
 #  "insert": null,
