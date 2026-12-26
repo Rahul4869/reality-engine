@@ -523,11 +523,15 @@ def _again(p, script, wd, ev):
 def covers(p, script, wd):
     """COVERS covers laid by code on the most used place's picture: our figure enjoying it and another with the opposite face, 1 to 3 words of the title (or its number), the lowest fifth empty. [paths]; the first goes."""
     from PIL import Image, ImageDraw, ImageFont
-    from whatifs import comicfig as CF, growth as GR
-    if staged(script): return stage_covers(p, script, wd)
+    from whatifs import comicfig as CF, growth as GR, clickrules as CK
+    if staged(script):
+        if CK.on():      # each cover a picture of its own (clickrules); where the stage cannot draw here, the frames of the film as before
+            try: return CK.covers(p, script, wd, COVERS)
+            except Exception as x: log(f"comic film {p.get('id')}: its covers were not drawn for themselves, frames of the film serve: {scrub(x)[:200]}", "WARN", p.get("id"))
+        return stage_covers(p, script, wd)
     pics = [x for x in script.get("pictures") or [] if not x["key"].startswith("pic:") and os.path.exists(os.path.join(wd, x["file"]))] or [x for x in script.get("pictures") or [] if os.path.exists(os.path.join(wd, x["file"]))]
     who = [w for x in pics for w in x["who"]] + [str(l.get("who") or "") for l in script["lines"] if str(l.get("who") or "").strip()]; hero = who[0] if who else "hero"; other = next((w for w in who if w != hero), hero)
-    num = re.search(r"\d[\d,]*", p["title"]); words = (num.group(0) if num else GR.thumb_words(p["title"], 3)).upper(); out = []
+    num = re.search(r"\d[\d,]*", p["title"]); words = _cover_words(p, script, wd) or (num.group(0) if num else GR.thumb_words(p["title"], 3)).upper(); out = []
     for k in range(COVERS):
         im = Image.open(os.path.join(wd, pics[0]["file"])).convert("RGB").resize((1280, 720)) if pics else Image.new("RGB", (1280, 720), (196, 210, 222)); low = int(720 * 0.8)
         for j, (who_, face, x0) in enumerate(((hero, "laugh", 0.30), (other, "scared", 0.72))):
@@ -537,6 +541,15 @@ def covers(p, script, wd):
         dr.text((x, 40), words, font=font, fill=(255, 255, 255), stroke_width=6, stroke_fill=(0, 0, 0))
         f = os.path.join(wd, f"cover{k + 1}.jpg"); im.save(f, quality=92); out.append(f)
     return out
+
+def _cover_words(p, script, wd):
+    """With the click's rules on, a cover never says the title again: its words come out of the story ("" = as before)."""
+    from whatifs import clickrules as CK
+    if not CK.on(): return ""
+    try:
+        with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: at = CK.starts(json.load(f)["clock"])
+        return CK._words_of(script["lines"], at, p["title"], (script.get("paper") or {}).get("carrier"), [])
+    except Exception as x: log(f"comic film {p.get('id')}: its cover's words are the title's: {scrub(x)[:120]}", "WARN", p.get("id")); return ""
 
 FELT = ("scared", "surprised", "angry", "laugh", "sad", "sly", "happy", "calm")      # a cover's face, the strongest first
 
@@ -552,7 +565,7 @@ def stage_covers(p, script, wd):
     from PIL import Image, ImageDraw, ImageEnhance
     from whatifs import comicshots as CS, drawn as DR, growth as GR
     with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: sp = CS.spans(script["rows"], json.load(f)["clock"], FPS)
-    num = re.search(r"\d[\d,]*", p["title"]); words = (num.group(0) if num else GR.thumb_words(p["title"], 3)).upper(); out = []; pick = cover_rows(script["rows"]) or [0]
+    num = re.search(r"\d[\d,]*", p["title"]); words = _cover_words(p, script, wd) or (num.group(0) if num else GR.thumb_words(p["title"], 3)).upper(); out = []; pick = cover_rows(script["rows"]) or [0]
     for k in range(COVERS):
         i = pick[min(k, len(pick) - 1)]; shot = os.path.join(wd, f"cover{k + 1}.png"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{(sp[i][0] + sp[i][1]) / 2 / FPS:.3f}", "-i", os.path.join(wd, "film.mp4"), "-frames:v", "1", shot], check=True, timeout=300)
         im = ImageEnhance.Color(Image.open(shot).convert("RGB").resize((1280, 720), Image.LANCZOS)).enhance(1.15); dr = ImageDraw.Draw(im); font = DR.font(190)
@@ -567,7 +580,8 @@ def chapters(script, clock):
     for c in script.get("chapters") or []:
         i = int(c.get("line") or 0); f = L[i]["first"] if 0 <= i < len(L) else 0; t = float(T[f]["t0"]) if 0 <= f < len(T) else 0.0
         out.append([0.0 if not out else round(t, 1), c["name"]])
-    return out
+    from whatifs import clickrules as CK
+    return CK.chapters_fix(out) if CK.on() else out
 
 def under_words(rec):
     """What seo.py offers a story, asked with this film's own what-if and wish: {"description", "tags", ...} of YouTube."""
@@ -780,6 +794,7 @@ def make(p, wd, now, have=None):
     if status == "pass" and ev.get("digest") and rec.get("looked") != ev["digest"] and ev["digest"] == REL.sha(at("film.mp4")):      # our own check passed this very cut: the door's judge need not pay for the same looks
         rec["looked"] = ev["digest"]; dump("comic.json", rec); have.pop("rec", None)
     if "rec" not in have or p.get("again"): SF._store(p, "rec", wd, ["comic.json", "script.json"])      # small, and never cleared: paper_of
+    _click_noted(p, rec, script, now)
     SPL._row(REC, p["id"], now, json=SPL._js(short_rec(p, rec, script)))
     row = next((r for r in store().rows("Specials") if str(r.get("id")) == p["id"]), None)
     if not row:
@@ -799,6 +814,18 @@ def make(p, wd, now, have=None):
         if _again(p, script, wd, DOOR._ev(DOOR._rows(p["id"], DOOR.VERDICT)[-1])): return make(p, wd, now, _notes(p))
         raise DoorNo("the door's judge said no")
     return next(r for r in store().rows("Specials") if str(r.get("id")) == p["id"])
+
+def _click_noted(p, rec, script, now):
+    """The film's row of the click: what its title is made of and which rules of the first seconds its finished paper breaks. A broken check is noted, never a stop."""
+    from whatifs import clickrules as CK
+    from whatifs.core import channel_name
+    if not CK.on(): return
+    try:
+        paper = script.get("paper") or {}; bill = f"{paper.get('bill') or ''} {(paper.get('gives_up') or {}).get('what') or ''}"
+        F = CK.first_faults(script["lines"], rec["clock"], rec["chapters"], rec["rows"] if staged(script) else (), CK.row(p["id"]).get("order"), bill, channel_name())
+        CK.note(p["id"], now, title=CK.title_features(p["title"]), title_faults=CK.title_faults(p["title"]), first=F)
+        if F: log(f"comic film {p['id']}: its first seconds break {len(F)} rule(s): " + "; ".join(F[:4]), "WARN", p["id"])
+    except Exception as x: log(f"comic film {p['id']}: its click rules were not noted: {scrub(x)[:160]}", "WARN", p["id"])
 
 def short_rec(p, rec, script):
     """The short record on tab Stories: what the next films may not take again (their closed words, and the kind of loss: comicwrite.last_losses)."""
@@ -872,13 +899,17 @@ def publish_slot(now):
     held = {t.astimezone(MG.ET).date() for t in took if t}
     return next((iso(t) for t in MG.next_slots(30, after=now) if t.astimezone(MG.ET).date() not in held), None)
 
-def _went(row, got, wd):
+def _went(row, got, wd, public):
     """The film is on YouTube: its row says so, and its cover is set."""
     from whatifs import publish as PUB
     got.pop("premise", None); store().update("Specials", "id", row["id"], got)
     if str(row.get("cover") or "").startswith("drive:"):
         try: PUB.yt_thumbnail(got["yt_id"], PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg")))
         except Exception as x: log(f"comic film {row['id']} is up; its cover is not: {scrub(x)[:160]}", "WARN", row["id"])
+    from whatifs import clickrules as CK
+    if CK.on():
+        try: CK.posted(row["id"], got["yt_id"], public=public)
+        except Exception as x: log(f"comic film {row['id']}: its cover will not be judged by itself: {scrub(x)[:120]}", "WARN", row["id"])
     try:      # its own captions, from the clock of its voice (as a set's long film gets them)
         from whatifs import render as RN
         SF._back({"id": row["id"]}, wd, "rec")
@@ -896,7 +927,7 @@ def _found(row, private, now, wd):
     if not private:
         try: DOOR.record_sent(row["id"], REL.sha(REL.master(row)[0]), vid)
         except Exception as x: log(f"comic film {row['id']}: the door's sent row was not written: {scrub(x)[:120]}", "WARN", row["id"])
-    return _went(row, {"yt_id": vid, "status": "PRIVATE (the desk looks at it and opens it)" if private else "POSTED"}, wd)
+    return _went(row, {"yt_id": vid, "status": "PRIVATE (the desk looks at it and opens it)" if private else "POSTED"}, wd, not private)
 
 def send(row, private, now=None):
     """The passed film goes to YouTube: public by the door every long film goes (COMIC_ON TRUE), else PRIVATE; its cover. The row says SENDING before the upload is asked. A broken upload is no end: our own list
@@ -929,7 +960,7 @@ def send(row, private, now=None):
         except Exception as y: log(f"comic film {fid}: our list of uploads could not be read: {scrub(y)[:160]}", "WARN", fid); got = None
         return got or {"status": SENDING}
     if not got.get("yt_id"): return _held_up(row, str(got.get("status") or "no video came back")[:80])
-    return _went(row, got, wd)
+    return _went(row, got, wd, not private)
 
 
 # ------------------------------------------------------------------ one job
