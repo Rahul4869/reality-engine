@@ -175,7 +175,7 @@ export function bus(o = {}) {
   K.build(out);
   const leaves = doors.map(x => [-1, 1].map(s => { const g = group(x + s * dw / 2, 0, W / 2 - 0.01), D = new Kit({ line: 0.8 }); D.box(dw / 2 - 0.02, H - 0.75, 0.04, col, -s * (dw / 4), floor + (H - 0.75) / 2 - 0.1, 0, { solid: false }); D.box(dw / 2 - 0.14, 1.05, 0.015, '#2a323c', -s * (dw / 4), 1.75, 0.022, { solid: false, line: 0.4 }); D.build(g); out.add(g); return { g, s }; })).flat();
   // inside
-  const I = new Kit(), Gl = new Kit({ glow: 1, line: 0, cast: false, nosolid: true }); I.box(L - 0.2, 0.02, W - 0.2, '#4f5359', 0, floor + 0.01, 0, { solid: false, line: 0.4 }); I.box(L - 0.2, 0.02, W - 0.2, inner, 0, H - 0.1, 0, { solid: false });
+  const I = new Kit(), Gl = new Kit({ glow: 1, line: 0, cast: false, nosolid: true }); I.box(L - 0.2, 0.02, W - 0.2, '#5e544a', 0, floor + 0.01, 0, { solid: false, line: 0.4 }); I.box(L - 0.2, 0.02, W - 0.2, inner, 0, H - 0.1, 0, { solid: false });
   for (const s of [-1, 1]) I.box(L - 0.3, win[0] - floor - 0.05, 0.03, inner, 0, (floor + win[0]) / 2, s * (W / 2 - t - 0.02), { solid: false });
   const row = (x, z, w = 0.9) => { I.box(w, 0.1, 0.44, seat, x, floor + 0.44, z); I.box(w, 0.6, 0.08, seat, x - 0.24, floor + 0.78, z, { rz: -0.12 }); I.box(w * 0.9, 0.04, 0.06, '#c9c4b4', x - 0.28, floor + 1.12, z, { solid: false }); I.box(0.06, 0.4, 0.06, '#3a3d44', x, floor + 0.2, z); };
   const sx = [2.7, 1.85, 1.0, -0.65, -1.5, -2.35, -3.2, -4.05]; for (const x of sx) { row(x, -0.73, 0.88); if (!gaps.some(([g0, g1]) => x > g0 - 0.3 && x < g1 + 0.3)) row(x, 0.73, 0.88); }
