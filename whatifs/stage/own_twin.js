@@ -1,0 +1,2 @@
+export function scene(c) { const t = c.t, s = c.spots.c, P = c.base.hero, M = c.deed('talk', 'hero#2', { from: { x: s.x - 1.5, z: s.z, yaw: 0.5 }, d: 3 })(t);
+  return { people: { hero: { yaw: -0.5, hR: [{ w: 1, p: [s.x + 0.25, 1.35, s.z + 0.35], dir: [0, 1, 0.1], nor: [0, 0, 1] }], face: 'laugh' }, 'hero#2': { ...M, face: 'sly' } }, things: { cup: { hand: ['hero', 'L'] }, 'cup#2': { at: [s.x - 0.75, 0.9 + 0.1 * Math.sin(3 * t), s.z + 0.2] }, bus: { open: 1 } } }; }
