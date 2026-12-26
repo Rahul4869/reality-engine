@@ -115,6 +115,8 @@ While a person speaks no hand is between the camera and the mouth, the face is s
 Whoever speaks is seen from the front or three quarters ("faces": "you"). From one shot to the next of the same person change the size by at least a third, or the view; "face" holds chin and hair.
 Below, THE ROOMS says for each place of the lines the set it is drawn in and its names: the spots where somebody stands, "put" where a thing is laid down, "walls" where it hangs. Use no other name.
 A standing thing the words name which the set has not is a thing of the shot, on a put or a wall.
+Passers-by of a public place are put there by code. Ask for people of your own only where many must SEE or DO something for the story (a rule that holds for all, a square, a queue), in one or two scenes of the film: "crowd": [{"n": 1 to %(crowd_one)s, "deed": "%(crowd)s", "target": "a person of who or a spot", "from": "a spot", "to": "a spot"}]; "crowd": [] = the place is empty on purpose.
+A dog, a cat or pigeons where they do something: "animals": [{"animal": "%(animals)s", "action": "%(animal_action)s", "near": "a person of who", "spot": "a spot", "from": "a spot", "to": "a spot", "leash": "who holds it"}]. Leave both out everywhere else.
 A line may bring "moment" (a big moment: the shot on its word shows face_from and then face_to), "find" (a hidden thing: it lies in that shot's "things", nobody says or points at it) and "power" (the shot shows the power acting).
 At most %(most)d people in a shot, never two on one spot. Use ONLY these words; any other word refuses the row."""
 CAMERA = {"view": "front", "on": "", "size": "waist", "move": "still"}
@@ -125,6 +127,7 @@ STANDIN_WANTS = "wants to see what comes next"      # a stand-in is known by the
 def shots_system(people):
     w = {k: "|".join(v) for k, v in SR.WORDS.items()}
     w.update(people="|".join(sorted(people)), actions="|".join(SR.ACTIONS), faces="|".join(SR.FACES), goes=", ".join(SR.GOES), most=SR.WHO_MOST)
+    w.update(crowd="|".join(SR.CROWD_DEEDS), crowd_one=SR.CROWD_ONE, animals="|".join(SR.ANIMAL_DEEDS), animal_action="; ".join(f"{k}: " + "|".join(v) for k, v in SR.ANIMAL_DEEDS.items()))
     return CW._prompt(SHOTS % w, CW.sounds_order(), CW.ONLY_JSON)
 
 
@@ -140,7 +143,7 @@ def _plain(d):
     """A row as the writer sent it, with a list or a table that stands where one word belongs turned into text, so that it is refused and nothing breaks."""
     one = lambda v: v if v is None or isinstance(v, (str, int, float)) else str(v)
     each = lambda v, keys: {k: (x if k in keys else one(x)) for k, x in v.items()} if isinstance(v, dict) else v
-    out = each(d, ("camera", "who", "things", "insert", "beats"))
+    out = each(d, ("camera", "who", "things", "insert", "beats", "crowd", "animals"))
     out["camera"], out["insert"] = each(out.get("camera"), ()), each(out.get("insert"), ())
     for k in ("who", "things", "beats"):
         v = out.get(k); out[k] = [each(x, ()) for x in v] if isinstance(v, list) else each(v, ()) if isinstance(v, dict) else None
@@ -164,6 +167,7 @@ def norm(row, lines, rooms, people):
     if not isinstance(row, dict): return row
     row = _plain(row); N = names(lines, people); name = lambda v: N.get(str(v).strip().lower(), v) if v else None
     r = {k: row.get(k) for k in SR.KEYS}
+    r.update({k: row[k] for k in SR.OPTIONAL if k in row})
     for k in ("line", "word"):
         if isinstance(r[k], str) and r[k].strip().isdigit(): r[k] = int(r[k])
     l = lines[r["line"]] if _line_ok(r, lines) else {}
@@ -187,7 +191,7 @@ def norm(row, lines, rooms, people):
     there = next((s for s, v in e["spots"].items() if v and v == c["on"]), c["on"] if c["on"] in e["put"] else None)
     if there and c["on"] not in held and c["on"] not in {t.get("what") for t in r["things"] if isinstance(t, dict)}: r["things"].append({"what": c["on"], "at": there, "state": "", "text": ""})      # the camera looks at a thing of the room
     r["camera"] = c
-    return _furnish(r, lines, rooms)
+    return SR.clean(_furnish(r, lines, rooms))
 
 
 def _unsafe(text):
@@ -627,6 +631,13 @@ def wanted(book):
     return has("rooms") or (str(S("COMIC_DRAWER")).strip().lower() == "stage" and not has("shots1"))
 
 
+def few_crowds(rows):
+    """A crowd the writer asked for stands in at most SR.CROWD_SCENES scenes of a film, the last ones: the story's greatest moment comes late. The others get the place's own life."""
+    from whatifs.comicshots import scenes
+    own = [g for g in scenes(rows) if any(rows[i].get("crowd") for i in g)]; off = {i for g in own[:-SR.CROWD_SCENES] for i in g if rows[i].get("crowd")}
+    return [{k: v for k, v in r.items() if k != "crowd"} if i in off else r for i, r in enumerate(rows)]
+
+
 def run(spine, lines, chapters, book, purse, ask):
     """The rest of comicwrite.run for a film of the stage: the rooms, the rows, code's mends. Held when a fault the drawer cannot draw is left."""
     rooms = rooms_step(lines, purse, ask, book)
@@ -635,6 +646,7 @@ def run(spine, lines, chapters, book, purse, ask):
     rows = put_find(settle(shown(rows, lines, rooms)), spine, rooms)
     wet = [r for r in rows if r["light"] == "rain" and "rain" not in SR.catalogue()[r["set"]]["lights"]]      # street and square hold K.rain as a list, which the drawer would call
     for r in wet: r["light"] = "day"
+    rows = few_crowds(rows)
     stood = sum(str(r["wants"]).endswith(STANDIN_WANTS) for r in rows)
     if stood:
         from whatifs.core import log

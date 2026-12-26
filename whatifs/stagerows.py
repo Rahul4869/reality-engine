@@ -26,6 +26,13 @@ WORDS = {"kind": ("scene", "insert"),
 ACTIONS = ("idle", "talk", "sing", "listen", "walk", "sneak", "run", "sit", "stand_up", "reach", "take", "give", "hold", "stick", "write", "point", "hit", "throw", "push", "eat", "jump", "dive", "fall", "sleep", "panic", "celebrate", "hug", "shrug", "sly_look")
 GOES = ("walk", "sneak", "run", "dive", "push")      # these want a to_spot
 FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
+CROWD_DEEDS = ("stand", "sit", "walk_by", "queue", "look_at", "hold_phone", "clap", "laugh", "jump_back", "duck", "point_at", "freeze")      # whatifs/stage/people_crowd.js
+ANIMAL_DEEDS = {"dog": ("stand", "sit", "walk", "trot", "run", "jump", "bark", "wag", "sniff", "look_at", "shake", "freeze"), "cat": ("sit", "walk", "jump", "arch", "wash", "look_at", "sleep"),
+                "pigeon": ("peck", "walk", "fly_off")}      # animals.js; the first word is what one does of whom nothing fitting was said
+SEATS = ("bus", "airport")      # the sets whose seats the crowd knows
+CROWDS_MOST, CROWD_ONE, CROWD_ALL, ANIMALS_MOST = 3, 20, 30, 3      # of one picture: groups, people in a group, people in all (crowd_check.mjs: 30 stay under its 60,000 triangles), animals
+CROWD_SCENES = 2                # so many scenes of a film may have a crowd the writer asked for (the desk, 26 Dec 2026)
+OPTIONAL = ("crowd", "animals")      # a row may carry them; "crowd": [] = this place is empty on purpose
 KEYS = ("line", "word", "kind", "place", "set", "light", "camera", "who", "things", "insert", "beats", "wants", "sound")
 PERSON = ("person", "spot", "to_spot", "action", "target", "faces", "face", "holds")
 WHO_MOST = 3                    # people with a part in one shot; more are the crowd of the place
@@ -46,6 +53,59 @@ def catalogue():
 def spots_of(place):
     """The spots of one set in its own order; () where the stage has no such set."""
     return tuple((catalogue().get(str(place)) or {}).get("spots") or ())
+
+
+# THE LIFE OF A PLACE: who is there although no row asks for it, by the light. A private place (kitchen, bedroom, hall, hill, field) has nobody.
+LIFE = {"street": {"day": {"walk_by": 12, "hold_phone": 2}, "evening": {"walk_by": 7, "hold_phone": 1}, "night": {"walk_by": 4}, "rain": {"walk_by": 4}},
+        "square": {"day": {"walk_by": 8, "stand": 2}, "evening": {"walk_by": 6, "stand": 1}, "night": {"walk_by": 3}, "rain": {"walk_by": 2}},
+        "park": {"day": {"walk_by": 6}, "evening": {"walk_by": 4}, "night": {"walk_by": 2}},
+        "airport": {"day": {"queue": 8, "sit": 4}, "evening": {"queue": 6, "sit": 3}, "night": {"queue": 3, "sit": 2}},
+        "bus": {"day": {"sit": 10}, "evening": {"sit": 8}, "night": {"sit": 5}},
+        "office": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 1}},
+        "canteen": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}},
+        "coffee": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}, "rain": {"stand": 3}}}
+
+
+def life(rows):
+    """What code puts into a scene by itself, from its rows: {"crowd": [...], "animals": [...]}, or nothing where a row says the place is empty."""
+    of, light = rows[0].get("set") or rows[0].get("place"), rows[0].get("light")
+    if any(r.get("crowd") == [] for r in rows): return {}
+    out = {"crowd": [{"n": n, "deed": d} for d, n in (LIFE.get(of) or {}).get(light, {}).items()]}
+    if of == "park" and light == "day":      # two pigeons where nobody of the scene stands
+        used = {p.get(k) for r in rows for p in r.get("who") or [] for k in ("spot", "to_spot")}
+        out["animals"] = [{"animal": "pigeon", "action": "peck", "spot": s} for s in [s for s in reversed(spots_of(of)) if s not in used][:2]]
+    return {k: v for k, v in out.items() if v}
+
+
+def clean(row):
+    """The row with its crowd and animals in words the drawer knows: a wrong name is left out, a wrong deed becomes a plain one, a wrong number or animal goes. Never a reason to hold a film."""
+    if not isinstance(row, dict) or not any(k in row for k in OPTIONAL): return row
+    row = dict(row); of = row.get("set") or row.get("place"); spots = spots_of(of); people = [p.get("person") for p in row.get("who") or [] if isinstance(p, dict)]; first = people[0] if people else None
+    known = lambda x, names: {k: x[k] for k in ("target", "from", "to", "spot", "near", "leash") if isinstance(x.get(k), str) and x[k] in names[k]}
+    for k in OPTIONAL:
+        if k in row and not isinstance(row[k], list): row.pop(k)      # null = the writer said nothing
+    if row.get("crowd"):
+        out, left = [], CROWD_ALL
+        for x in row["crowd"]:
+            if not isinstance(x, dict) or type(x.get("n")) is not int or not 1 <= x["n"] <= CROWD_ONE or len(out) == CROWDS_MOST or not left: continue
+            c = {"n": min(x["n"], left), "deed": x.get("deed"), **known(x, {"target": [*people, *spots], "from": spots, "to": spots, "spot": (), "near": (), "leash": ()})}
+            if c["deed"] in ("look_at", "point_at") and not c.get("target") and first: c["target"] = first
+            if c["deed"] not in CROWD_DEEDS or c["deed"] == "sit" and of not in SEATS or c["deed"] in ("look_at", "point_at") and not c.get("target"): c["deed"] = "stand"
+            left -= c["n"]; out.append(c)
+        row["crowd"] = out
+        if not out: row.pop("crowd")      # all of it was wrong: the place's own life, not an empty place
+    if row.get("animals"):
+        out = []
+        for x in row["animals"]:
+            deeds = ANIMAL_DEEDS.get(str(x.get("animal"))) if isinstance(x, dict) else None
+            if not deeds or len(out) == ANIMALS_MOST: continue
+            a = {"animal": x["animal"], "action": x.get("action"), **known(x, {"target": [*people, *spots], "from": spots, "to": spots, "spot": spots, "near": people, "leash": people if x["animal"] == "dog" else ()})}
+            if a["action"] not in deeds or a["action"] in ("walk", "trot", "run") and not (a.get("from") and a.get("to")): a["action"] = deeds[0]      # who runs needs a way
+            if a.get("leash"): a["near"] = a["leash"]
+            if not (a.get("spot") or a.get("near") or a.get("from")): a.update({"near": first} if first and x["animal"] != "pigeon" else {"spot": spots[-1]} if spots else {})
+            out.append(a)
+        row["animals"] = out
+    return row
 
 
 # THE CAST IS FIXED: the people the stage draws (whatifs/stage/people.js; paper.js draws "hero" as its look "you"). A person with a voice is one of these; anybody else passing by has no name.

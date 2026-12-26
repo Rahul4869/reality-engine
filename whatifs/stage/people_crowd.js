@@ -442,8 +442,8 @@ export async function stageExtras(P, K, sc) {
     if (P.animals) want.add(get('scene-animals', () => animalsOf(P.animals, shots[0])));
     if (s.animals) want.add(get('animals-' + i, () => animalsOf(s.animals, s)));
     const pets = [made['scene-animals'], made['animals-' + i]].filter(Boolean).flatMap(A => A.items.flatMap(a => a.path ? a.path.flatMap(([x0, z0], j, L) => j ? Array.from({ length: 6 }, (_, u) => [L[j - 1][0] + (x0 - L[j - 1][0]) * u / 5, L[j - 1][1] + (z0 - L[j - 1][1]) * u / 5]) : []) : [[a.o.x ?? 0, a.o.z ?? 0], [(a.o.x ?? 0) + Math.sin(a.o.yaw || 0) * 0.9, (a.o.z ?? 0) + Math.cos(a.o.yaw || 0) * 0.9]]));      // where the animals are and go: no person stands there
-    if (P.crowd) want.add(get('scene-crowd', () => crowdsOf(P.crowd, shots[0], K.views.front, undefined, pets)));
-    if (s.crowd) want.add(get('crowd-' + i, () => crowdsOf(s.crowd, s, c, undefined, pets)));
+    if (P.crowd && !s.crowd) want.add(get('scene-crowd', () => crowdsOf(P.crowd, shots[0], K.views.front, undefined, pets)));
+    if (s.crowd?.length) want.add(get('crowd-' + i, () => crowdsOf(s.crowd, s, c, undefined, pets)));
     for (const v of Object.values(made)) for (const x of [].concat(v)) x.root.visible = want.has(v);
     live.F = F; for (const v of want) for (const x of [].concat(v)) x.at(t); } };
 }
