@@ -312,3 +312,12 @@ def test_the_set_is_priced_at_the_address_road_inside_the_bound(monkeypatch):
 def test_the_workflow_installs_nothing_for_the_stills_mode():
     text = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".github", "workflows", "calibrate.yml"), encoding="utf-8").read()
     assert "yt-dlp" not in text and "yt_dlp" not in text
+
+
+# ---- 26 Dec 2026: A SCENE OF OUR STAGE - NOBODY LOOKED AT ITS STILLS, SO THE PAID LOOKS ARE ASKED FOR THE FIGURES -----------------------------------------
+@pytest.mark.parametrize("figure, said", [(True, "pass"), (False, "fail")])
+def test_a_scene_whose_stills_nobody_looked_at_is_judged_by_the_paid_looks_figures_and_all(monkeypatch, tmp_path, figure, said):
+    _ready(monkeypatch); film = make_film(tmp_path / "f.mp4", 60, shot=1.6); _no_design(monkeypatch); _made("SJ45S", film)
+    core.store().update("Specials", "id", "SJ45S", {"slate": "story:SF1.2"}); PD.record_stills("SJ45S", "void", {"why": "NOT CHECKED", "judge_looks": True})
+    _looks(monkeypatch, [dict(YES, same_figure=figure)], ["ours"]); s, ev = FJ.film_verdict("SJ45S", "short")
+    assert s == said and (ev["stills"] == "not checked") and (figure or "figure changes" in ev["why"]), ev

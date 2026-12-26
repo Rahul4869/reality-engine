@@ -1212,8 +1212,9 @@ def film_verdict(film_id, kind, path=None):
         said = " and ".join({"figure": "the figure is not drawn the same", "style": "the pictures are not in one style"}.get(k, k) for k in (sev.get("noes") or ["figure"]))
         log(f"film judge: {fid} fails its stills answer: {said} - held for a remake", "WARN", fid)
         return "fail", dict(ev, stills="fail", remake=True, why=f"the stills: {said} (held for a remake)")
-    if sa != "pass": return void(f"its stills answer is {sa} ({scrub(str(sev.get('why') or 'no answer on record'))[:80]}): it waits", digest=digest)
-    ev["stills"] = "pass"
+    unseen = sa == "void" and sev.get("judge_looks") is True      # a scene of our stage (scenecut): no look at its stills was bought, the looks below are asked for the figures as well
+    if sa != "pass" and not unseen: return void(f"its stills answer is {sa} ({scrub(str(sev.get('why') or 'no answer on record'))[:80]}): it waits", digest=digest)
+    ev["stills"] = "not checked" if unseen else "pass"
     tries = tries_of(fid)
     if tries >= LIVE_TRIES: return void(f"{tries} tries ended void: nobody looks again", digest=digest)
     try: tops = [address(t["id"]) for t in load_set()["tops"][:PUBLISH_TOPS]]
@@ -1224,7 +1225,7 @@ def film_verdict(film_id, kind, path=None):
         most, room = (LIVE_LOOKS + LIVE_THIRD) * _worst_inr(m["length_s"]) + (0 if story else LIVE_PAIRS) * _worst_inr(m["length_s"] + SECONDS), G.production_room_inr()
     except Exception as e: return void(f"the money could not be read: {e}", digest=digest)
     if room < most: return void(f"the money door said no: Rs {most:.2f} for the looks, Rs {room:.0f} of production money left this month", digest=digest)
-    figure = bool((FMT.SHORTS.get(form) or {}).get("figure")) and not story      # a story has several people, or a hero nobody can see: each is held against his own sheet, picture by picture (storypics.look)
+    figure = bool((FMT.SHORTS.get(form) or {}).get("figure")) and not story or unseen      # a story has several people, or a hero nobody can see: each is held against his own sheet, picture by picture (storypics.look)
     fields = PUBLISH_ROWS + (("same_figure",) if figure else ()); choice = None
     half = PD._ev((PD._rows(fid, SEEN) or [{}])[-1]); half = half["looks"] if half.get("digest") == digest and half.get("version") == v and isinstance(half.get("looks"), list) else []; looks = list(half)
     work = tempfile.mkdtemp(prefix=LIVE_WORK); small = os.path.join(work, f"{fid}.mp4")
