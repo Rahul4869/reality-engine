@@ -1,7 +1,7 @@
 """JOB 89: the long film's maker held against today's plan. Offline, WI_FAKE=1."""
 import datetime as dt, json, os
 import pytest
-from whatifs import core, comicfilm as CF
+from whatifs import core, comicfilm as CF, comicwrite as CW
 from tests.test_comicfilm import NOW, road, script, row, paper      # noqa: F401  (road is a fixture)
 
 
@@ -263,3 +263,17 @@ def test_the_record_says_which_cut_the_makers_own_check_passed(road, monkeypatch
     monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, **k: sent.append(REL.sha(path)) or {"yt_id": "v", "status": "POSTED"})
     fid = CF.run(NOW)["id"]; wd = os.path.join(core.WORK, "looked"); os.makedirs(wd, exist_ok=True); SF._back({"id": fid}, wd, "rec")
     with open(os.path.join(wd, "comic.json")) as f: assert json.load(f)["looked"] == sent[0]
+
+
+# ------------------------------------------------------------------ the writer of job 90 on this road
+def test_the_estimate_holds_the_mends_of_a_paper_and_a_moments_line_holds_longer():
+    assert CF.writing_inr() == pytest.approx(sum(CW.STEP_INR.values()) + CW.repair_inr()) and CF.writing_inr(most=True) > CF.writing_inr() + CW.repair_inr()
+    assert (CF._hold({"hold": 2.6}), CF._hold({"hold": 2.6, "big": True}), CF._hold({"hold": 9, "moment": {"at": 0}}), CF._hold({"hold": "x"})) == (1.5, 2.6, 3.0, 0.0)
+
+
+def test_a_paper_that_is_not_ready_goes_back_with_its_faults_and_nobody_is_told(monkeypatch, tmp_path):
+    from whatifs import notify as NT, storyshort as ST
+    told = []; monkeypatch.setattr(NT, "send", lambda *a, **k: told.append(a)); CF.SPL._row(CF.IDEA, "CIx", core.now_utc(), title="A Made-Up One", json='{"title": "A Made-Up One", "state": "waiting"}')
+    monkeypatch.setattr(CW, "run", lambda *a, **k: (_ for _ in ()).throw(CW.NotReady(["law 3 is broken"], {}, [])))
+    with pytest.raises(CF.NotReady): CF._write({"id": "SCx", "idea": "CIx", "title": "A Made-Up One", "plan": {}}, str(tmp_path), {})
+    d = CF._js(next(r for r in ST.rows(CF.IDEA) if r["id"] == "CIx")); assert d["state"] == "not ready" and d["faults"] == ["law 3 is broken"] and CF.ideas() == [] and told == [] and issubclass(CF.NotReady, CF.DoorNo)

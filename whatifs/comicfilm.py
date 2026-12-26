@@ -29,6 +29,7 @@ LOW_DB = 12.0                   # a line is missed when the finished sound is so
 COVERS = 2                      # two covers are laid; the first goes
 Held, Waits = SF.Held, SF.Waits
 class DoorNo(Held): """The door's judge said no: its own card told him (publicdoor), so no second one is sent."""
+class NotReady(DoorNo): """A paper that breaks the film's laws after its repairs: the next idea is taken, nobody is told."""
 
 
 # ------------------------------------------------------------------ the rows of tab Stories
@@ -99,15 +100,15 @@ def writing_inr(no8=False, most=False):
     """The script: at its usual price (comicwrite's rupees of each step), or at its most (every call of every step at its own stop, comicwrite.most, with the law read whole)."""
     from whatifs import comicwrite as CW
     steps = [k for k in CW.STEP_INR if not (no8 and k in CW.LEFT_OUT)]
-    if not most: return float(sum(CW.STEP_INR[k] for k in steps))
+    if not most: return float(sum(CW.STEP_INR[k] for k in steps)) + CW.repair_inr()      # one mend of the paper by the film's laws is usual
     try: system = CW._prompt(CW.ROOM, CW.law())
     except Exception: system = CW.ROOM
     out = 0.0
     for k in steps: n = CW.CALLS.get(k, 1); role = CW.ROLE[k][0]; out += n * CW.most(role, system, "", CW.sized(role, CW.STEP_INR[k] / n, system, ""))
-    return out
+    return out + CW.REPAIRS * CW.repair_inr()
 
 ORDER = ("script", "voice", "pictures", "check", "door")
-ORDER_S = (570.0, 630.0)        # Job 80: the paper is ordered at so many seconds (comicwrite.ORDER_S); before there is a voice the plan reckons with the top of it (the hold stays SECONDS)
+ORDER_S = (540.0, 600.0)        # Job 80: the paper is ordered at so many seconds (comicwrite.order_s); before there is a voice the plan reckons with the top of it (the hold stays SECONDS)
 PICTURES_LEAST = 10             # a cut for the money takes the pictures from COMIC_PICTURES_MOST down to so many, the places seen for the shortest time first (they are drawn flat)
 CUTS = ("step 8 of the writer", "a picture (the place seen least)", "one mend round instead of two")      # the cuts, in their order; never the second look, never the cheaper voice
 
@@ -290,11 +291,10 @@ def pieces(lines):
         runs[-1].append(i); t += n
     return [r for r in runs if r]
 
-HOLD_MOST = 3.0                 # a line of a big moment may ask for so much, any other for 1.5 s (comicwrite holds each to its own). Job 82: comicwrite's line "hold", the silence after it (code puts it in; nothing more is bought)
-
 def _hold(l):
-    try: return min(HOLD_MOST, max(0.0, float((l or {}).get("hold") or 0)))
-    except (TypeError, ValueError): return 0.0
+    """Job 82: comicwrite's line "hold", the silence after it (code puts it in; nothing more is bought): the writer's own rule, so a line of a big moment holds longer."""
+    from whatifs import comicwrite as CW
+    return CW._hold(l)
 
 def hold_in(x, rate, got, holds):
     """Job 82: a piece's wave with each line's hold of silence put in after its last word: (wave, [seconds each line of the piece moves later], seconds put in)."""
@@ -486,11 +486,19 @@ def mend(p, script, ev, wd):
     return under
 
 
+def _named(ev): return [m for m in (ev or {}).get("mend") or [] if isinstance(m, dict) and any(k in m for k in ("scene", "line", "place", "picture"))]
+
+def _more(p, ev): return int(p.get("again") or 0) < AGAINS and bool(_named(ev) or not p.get("anew"))
+
+def goes_on(fid, ev):
+    """Is this film drawn again after the no `ev`? Then nobody is told of the no."""
+    p = current(); return bool(p) and p["id"] == fid and _more(p, ev)
+
 def _again(p, script, wd, ev):
     """A no is mended, not the end: the shots it names are drawn again from the kept paper and voices (a no that names none: the whole film, once), and both looks are asked once more. False = no more."""
     from whatifs import comicshots as CS, publicdoor as DOOR
-    n = int(p.get("again") or 0); named = [m for m in (ev or {}).get("mend") or [] if isinstance(m, dict) and any(k in m for k in ("scene", "line", "place", "picture"))]
-    if n >= AGAINS or (not named and p.get("anew")): return False
+    n = int(p.get("again") or 0); named = _named(ev)
+    if not _more(p, ev): return False
     if not named: p["anew"] = True; named = [{"scene": g[0]} for g in CS.scenes(script["rows"])]
     p.pop("verdict", None); p["again"], p["door"], p["filmed"] = n + 1, False, -1; _keep(p)
     log(f"comic film {p['id']}: a no ({scrub((ev or {}).get('why') or '')[:120]}): its shots are drawn again, time {n + 1} of {AGAINS}", "INFO", p["id"])
@@ -580,6 +588,7 @@ def _write(p, wd, have, ep=None, ask=None):
     def spent(ep): keep_book(); _sent(p, f"write:{_book_n(wk)}"); return _had(ep)      # before each of its paid calls: what it wrote so far is kept, then the call goes out
     try:
         with _no8((p.get("flags") or {}).get("no8")): w = CW.run(dict(p["plan"], next=p.get("next") or ""), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, ""), work=wk)
+    except CW.NotReady as x: keep_book(); _back_in(p); _shelve(p, x.faults); raise NotReady(f"its script: {x}")
     except CW.Held as x: keep_book(); _back_in(p); raise Held(f"its script: {x}")
     keep_book()
     with open(at("script.json"), "w", encoding="utf-8", newline="\n") as h: json.dump(dict(w, plan=p["plan"]), h)
@@ -633,6 +642,11 @@ def write_ahead(now=None):
         if why: _close(p, f"refused: {scrub(why)[:160]}", now); log(f"comic film {p['id']}: its paper is refused: {scrub(why)[:200]}", "WARN", p["id"]); return none(why)
         p["step"] = "ready"; p.pop("out", None); _keep(p, now); log(f"comic film {p['id']}: its paper is written ahead", "INFO", p["id"]); return {"written": 1, "id": p["id"]}
     except Exception as x: log(f"comic films: no paper was written ahead: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return none(scrub(x)[:200])
+
+def _shelve(p, faults):
+    """The idea of a paper that is not ready says so, with its faults: a person may mend it and set it to waiting again."""
+    row = next((r for r in ST.rows(IDEA) if r.get("id") == p.get("idea")), None)
+    if row: SPL._row(IDEA, row["id"], None, json=SPL._js(dict(_js(row), state="not ready", faults=[str(f)[:200] for f in faults[:20]])))
 
 def _dropped(p, how, now):
     """A paper that broke, not by its own fault: closed, and its idea waits again, once: an idea whose papers broke twice is given up."""

@@ -128,7 +128,8 @@ def rec(n, engine, palette, opening, ending, title=None):
 
 
 def idea(title="What If You Waved At Every Bus For Ten Years", wish="to be seen", engine="grows", palette="warm", opening="thing", ending="gift"):
-    return {"title": title, "wish": wish, "engine": engine, "palette": palette, "opening": opening, "ending": ending}
+    return {"title": title, "wish": wish, "engine": engine, "palette": palette, "opening": opening, "ending": ending, "rule": "every wave is answered", "catch": "one wave a day is lost", "stakes": "your home",
+            "pitch": "Its rule: every wave is answered. Its catch: one wave a day is lost. Its stakes: your home."}
 
 
 def kept_idea(state, **kw):
@@ -175,15 +176,16 @@ def test_twelve_ideas_are_asked_of_the_writer_from_at_most_four_wishes():
 
 def test_three_yes_of_the_judge_stand_best_first():
     got = [idea(title=f"What If You Odd Thing {n}") for n in range(1, 5)]
-    ask = asker({"ideas": [{"n": 1, "friend": "yes", "loses": "yes", "see": "yes", "best": 5}, {"n": 2, "friend": "yes", "loses": "no", "see": "yes", "best": 9},
-                           {"n": 3, "friend": "yes", "loses": "yes", "see": "yes", "best": 8}, {"n": 4, "friend": "yes", "see": "yes", "best": 10}]})
+    more = {"stakes": "yes", "rule": "yes", "catch": "yes"}
+    ask = asker({"ideas": [dict(more, **v) for v in ({"n": 1, "friend": "yes", "loses": "yes", "see": "yes", "best": 5}, {"n": 2, "friend": "yes", "loses": "no", "see": "yes", "best": 9},
+                           {"n": 3, "friend": "yes", "loses": "yes", "see": "yes", "best": 8}, {"n": 4, "friend": "yes", "see": "yes", "best": 10})]})
     assert [i["title"] for i in CI.judge(got, ask)] == [got[2]["title"], got[0]["title"]] and ask.calls[0]["role"] == "gem_pro"
     assert CI.judge(got, asker("not json")) == [] and CI.judge([], asker()) == []
 
 
-def test_ideas_are_made_only_while_fewer_than_three_wait():
+def test_ideas_are_made_only_while_fewer_than_two_weeks_of_films_wait():
     assert CI.needed()
-    for n in range(3): kept_idea("waiting", title=f"What If You Waited {n}")
+    for n in range(6): kept_idea("waiting", title=f"What If You Waited {n}")
     assert not CI.needed()
 
 
@@ -200,14 +202,14 @@ def test_a_title_with_three_films_is_taken_and_a_search_that_raises_keeps_nothin
     assert [i["title"] for i in kept] == [got[0]["title"], got[3]["title"]] and asked == ['"' + i["title"] + '"' for i in got], (kept, asked)
 
 
-def test_never_more_than_six_searches_and_none_once_three_wait():
+def test_never_more_than_six_searches_and_none_once_the_stock_waits():
     got = [idea(title=f"What If You Odd Thing {n}") for n in range(1, 10)]
     asked = []
     kept = CI.untaken(got, lambda q: asked.append(q) or [1, 2, 3])
     assert kept == [] and len(asked) == 6, asked
     asked.clear(); kept = CI.untaken(got, lambda q: asked.append(q) or [])
-    assert len(kept) == 3 and len(asked) == 3                # three wait: no fourth search
-    asked.clear(); assert CI.untaken(got, lambda q: asked.append(q) or [], waiting=2) == got[:1] and len(asked) == 1
+    assert len(kept) == 6 and len(asked) == 6                # six wait: no seventh search
+    asked.clear(); assert CI.untaken(got, lambda q: asked.append(q) or [], waiting=5) == got[:1] and len(asked) == 1
 
 
 def test_a_kept_idea_waits_on_tab_stories_with_the_closed_words():
@@ -230,7 +232,7 @@ def writer(fail=None):
         if step == fail: raise RuntimeError("the model is gone")
         if step == "wish": return {"wish": "to be noticed by " + ("someone", "everyone", "the world")[len(ask.calls) % 3]}
         if step == "ideas": return {"ideas": [idea(title=f"What If You {v} Every {o} For Years", wish=f"to be loved by every {o.lower()}") for v, o in PAIRS]}
-        return {"ideas": [{"n": n, "friend": "yes", "loses": "yes", "see": "yes", "best": n} for n in range(1, 13)]}
+        return {"ideas": [{"n": n, "friend": "yes", "loses": "yes", "see": "yes", "stakes": "yes", "rule": "yes", "catch": "yes", "best": n} for n in range(1, 13)]}
     ask.calls = []
     return ask
 
@@ -250,14 +252,14 @@ def test_off_while_the_cell_is_not_there(monkeypatch):
     assert core.S("COMIC_ON", bool) is False and CI.weekly(LONGS, NOW) is None and ask.calls == []
 
 
-def test_faked_lists_give_three_waiting_ideas_and_a_second_round_the_same_week_asks_nobody(round_on, monkeypatch):
+def test_faked_lists_fill_the_stock_and_there_is_one_round_a_day_at_most(round_on, monkeypatch):
     searched = []; monkeypatch.setattr(DM, "_views_for", lambda q: searched.append(q) or [])
     out = CI.weekly(LONGS, NOW)
-    assert out == {"wishes": 2, "ideas": 3, "searches": 3}, out
-    assert [s for s, _r, _e in round_on.calls] == ["wish", "wish", "ideas", "judge"] and {e for _s, _r, e in round_on.calls} == {"CIR-2026-W51"}
-    assert len(CI.ideas("waiting")) == 3 and [i["title"] for i in CI.ideas("waiting")] and len(searched) == 3
-    n = len(round_on.calls); assert CI.weekly(LONGS, NOW + dt.timedelta(days=3)) is None and len(round_on.calls) == n and len(searched) == 3      # asks nobody
-    assert CI.weekly(LONGS, NOW + dt.timedelta(days=7)) == {"wishes": 2, "ideas": 0, "searches": 0} and len(round_on.calls) == n + 2      # a week on: wishes only, three wait
+    assert out == {"wishes": 2, "ideas": 6, "searches": 6}, out
+    assert [s for s, _r, _e in round_on.calls] == ["wish", "wish", "ideas", "judge"] and {e for _s, _r, e in round_on.calls} == {"CIR-2026-12-20"}
+    assert len(CI.ideas("waiting")) == 6 and len(searched) == 6
+    n = len(round_on.calls)
+    for days in (0, 1): assert CI.weekly(LONGS, NOW + dt.timedelta(days=days)) is None and len(round_on.calls) == n and len(searched) == 6      # today's round is done; then the stock is full
 
 
 def test_the_price_is_asked_before_each_call_and_a_round_holds_rs_20(round_on):
@@ -290,7 +292,7 @@ def test_the_daily_read_hands_its_long_hits_to_the_round_and_keeps_none_of_them(
     from whatifs import drift as DR
     monkeypatch.setattr(DR, "yt_allowed", lambda b: True); monkeypatch.setattr(DR, "yt_spend", lambda b, u, w: None)
     monkeypatch.setattr(SW, "_read", lambda cid, now: plain() + [vid(1, 5, 900_000, title="I Made Up A Film")])
-    assert SW.run(NOW) == {"read": 1, "listed": 1, "filed": 0, "missing": []} and len(CI.ideas("waiting")) == 3
+    assert SW.run(NOW) == {"read": 1, "listed": 1, "filed": 0, "missing": []} and len(CI.ideas("waiting")) == 6
     stored = repr(core.store().rows("Stories")) + repr(core.store().rows(SW.TAB)) + repr(core.store().rows("Settings"))
     for tab in ("Stories", SW.TAB, "Settings"):
         for r in core.store().rows(tab): assert "I Made Up A Film" not in repr(r) and "900000" not in repr(r) and "'v1'" not in repr(r), (tab, r)

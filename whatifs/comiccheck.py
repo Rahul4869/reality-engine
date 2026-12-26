@@ -223,6 +223,8 @@ def _lum(v):
     c = np.asarray(v, np.float64) / 255.0; c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
     return 0.2126 * c[..., 2] + 0.7152 * c[..., 1] + 0.0722 * c[..., 0]      # BGR
 
+TEXT_LEAST = 1.1               # a find under this contrast is no words: our narrow letters, very small, match any stripes
+
 def read_words(frame, s, turns=(0,)):
     """Where code reads the words s on one frame (BGR, 1080 high): {"found", "score", "box": (x0, y0, x1, y1), "px": their height, "contrast"}. Found by the edges of their drawing, at every size."""
     import cv2
@@ -239,7 +241,9 @@ def read_words(frame, s, turns=(0,)):
     ink = cv2.resize((t < 128).astype(np.uint8), (x1 - x0, y1 - y0), interpolation=cv2.INTER_NEAREST).astype(bool); rows = np.where(ink.any(axis=1))[0]
     near = cv2.dilate(ink.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool); lum = _lum(frame[y0:y1, x0:x1])
     a, b = float(np.median(lum[ink])), float(np.median(lum[~near])) if (~near).any() else float(np.median(lum[ink]))
-    return {"found": True, "score": round(sc, 3), "box": (x0, y0, x1, y1), "px": int(rows[-1] - rows[0] + 1) if len(rows) else 0, "contrast": round((max(a, b) + 0.05) / (min(a, b) + 0.05), 2)}
+    contrast = (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    if contrast < TEXT_LEAST: return {"found": False, "score": round(sc, 3)}
+    return {"found": True, "score": round(sc, 3), "box": (x0, y0, x1, y1), "px": int(rows[-1] - rows[0] + 1) if len(rows) else 0, "contrast": round(contrast, 2)}
 
 def _frame_at(path, t):
     import cv2
@@ -401,6 +405,9 @@ STILLS_Q = ("These are 24 numbered stills of ONE drawn comic film, in its order.
             "a word on the picture that cannot be read. Name nothing else. Answer ONLY with this JSON: {\"broken\": [{\"still\": <its number>, \"what\": \"<a few words>\"}]}; an empty list when nothing is broken.")
 WATCH_Q = ("This is ONE drawn comic film with its sound, from its first second to its last. Say ONLY what is broken in it, and at which second: a drawing that breaks, a word on the picture that cannot be read, "
            "a voice or a sound that breaks off or jumps. Name nothing else. Answer ONLY with this JSON: {\"broken\": [{\"second\": <the second>, \"what\": \"<a few words>\"}]}; an empty list when nothing is broken.")
+STRANGER_Q = ("You are a stranger who found this video by chance; you watch it once, with its sound. Say in one plain sentence what it is about. Then name the seconds at which you would leave, and why; and the seconds at which you "
+              "no longer understood what happens. Do not praise and do not rate it. Answer ONLY with this JSON: {\"about\": \"<one sentence>\", \"leave\": [{\"second\": <the second>, \"why\": \"<a few words>\"}], "
+              "\"lost\": [{\"second\": <the second>, \"why\": \"<a few words>\"}]}; at most three of each.")
 WATCH_ROLE, WATCH_TOK = "gem_pro", 2000      # the whole film is watched by the strongest model that takes a film with its sound (models.ask_video), its answer room
 STANDIN = {"broken": [], "why": "offline stand-in"}      # the answer of the default roads offline (WI_FAKE): nothing is asked of anybody
 
@@ -480,6 +487,21 @@ def looks(p, rec, fid, seconds, see=None, watch=None):
     return out
 
 
+def stranger(p, fid, seconds, watch=None):
+    """What somebody who does not know the film says of it: {"about", "leave", "lost"}, or None = not asked (no money, no answer). It holds no film: a model cannot tell a hit, its words stand beside the real curve later."""
+    from whatifs import governor as G, setjudge as SJ
+    try:
+        if float(G.production_room_inr()) < watch_inr(seconds): return None
+        with tempfile.TemporaryDirectory(prefix="comic_look_") as d: a = (watch or _watch)(SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4")), STRANGER_Q, seconds, fid)
+        a = a[0] if isinstance(a, list) and len(a) == 1 else a; about = scrub(str(a.get("about") or "")).strip()[:160]
+        spots = lambda k: [{"second": int(float(x["second"])), "why": scrub(str(x.get("why") or ""))[:60]} for x in (a.get(k) or [])[:3] if 0 <= float(x["second"]) <= seconds]
+        return {"about": about, "leave": spots("leave"), "lost": spots("lost")} if about else None
+    except Exception as e: log(f"comic check: {fid}: no stranger looked at it ({scrub(str(e))[:100]})", "WARN", fid); return None
+
+def told(s):
+    """A stranger's words as they stand on the film's row."""
+    return "a stranger: " + "; ".join([s["about"]] + [f"would leave at {x['second']} s: {x['why']}" for x in s["leave"]] + [f"lost at {x['second']} s: {x['why']}" for x in s["lost"]])
+
 # ------------------------------------------------------------------ the verdict
 def _mends(found):
     out = []
@@ -513,7 +535,7 @@ def _mark(fid, row, said, nc):
 def _ruled(fid, row, status, ev, found, nc):
     """The verdict with its round, written on the row before it is said: a fail at round ROUNDS, or with a fault no mend reaches, is final (no mend asked); else the next round of mends is asked."""
     k = round_of(row); after = f" after mend {k}" if k else ""
-    if status == "pass": _mark(fid, row, "code and two looks: no fault found" + after, nc); return status, ev
+    if status == "pass": _mark(fid, row, "code and two looks: no fault found" + after + (f" | {told(ev['stranger'])}" if ev.get("stranger") else ""), nc); return status, ev
     if k >= ROUNDS or any(m is None for _f, m in found):
         _mark(fid, row, f"final: {len(found)} faults" + (after if k >= ROUNDS else f", one of them {FINAL}") + (f" (mend {k})" if k else ""), nc); return status, dict(ev, mend=[], final=True)
     _mark(fid, row, f"mend {k + 1}: {len(ev['mend'])} to mend", nc); return status, dict(ev, final=False)
@@ -542,6 +564,8 @@ def verdict(row, path=None, see=None, watch=None):
         try: return _ruled(fid, row, status, dict(ev, why=what), found, nc)
         except Exception as e: return void(f"its row could not be written: {type(e).__name__}: {e}", digest=digest, measures=m)      # a round that is not on record would be asked again and again
     if found: log(f"comic check: {fid} fails: {'; '.join(ev['faults'])[:300]}", "WARN", fid); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
+    if not given(row) and rec.get("looked") == digest:      # the door (gap 70, 26 Dec 2026): its maker's two looks saw these very bytes; they are not paid again, a stranger's question is asked instead
+        s = stranger(p, fid, m["seconds"], watch); nc = nc if s else nc + ["what a stranger says of it"]; ev.update(not_checked=nc, **({"stranger": s} if s else {})); return say("pass", f"code and its maker's two looks found no fault ({SAYS})")
     try: found = looks(p, rec, fid, m["seconds"], see, watch)
     except Void as e: return void(str(e), digest=digest, measures=m)
     except Exception as e: return void(f"the looks could not be made: {type(e).__name__}: {e}", digest=digest, measures=m)

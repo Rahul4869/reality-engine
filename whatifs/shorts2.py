@@ -781,6 +781,8 @@ def due(now=None, skip_wait=False):
     now = now or now_utc()
     from whatifs.manage import paused                                               # AF-L1 (ruling a): PAUSED_UNTIL (the policy watch, his timed pause) stops the cadence too
     if not S("SHORTS_TRACK_ON", bool) or paused(): return False
+    from whatifs import storyshort as STY
+    if STY.on() and not S("STORY_3D_ON", bool): return False      # 26 Dec 2026: no story is made in 3D any more; asked here too, else a job was started every day only to end red
     if S("SHORTS_NEED_MASTERS", bool) and not masters_ready(): return False
     from whatifs.notify import IST
     if now.astimezone(IST).hour < S("SHORTS_START_HOUR_IST", int): return False

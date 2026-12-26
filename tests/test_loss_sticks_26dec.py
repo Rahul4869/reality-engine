@@ -4,6 +4,10 @@ import pytest
 from whatifs import comicidea as CI, comicwrite as CW, core, setplan as SPL, storyshort as SS
 from tests.test_comicwrite import IDEA, Writer, spine
 
+
+@pytest.fixture(autouse=True)
+def bought_drawings(setting): setting("COMIC_DRAWER", "cutout")      # this file tests the road of the cut-out drawings; the stage is the drawer as shipped
+
 def _strict(d, **kw): return CW.read_spine(json.loads(json.dumps(d)), strict=True, **kw)
 def points(): return {int(l.split(".")[0]): l for l in SS._file("LONG_LAW.md").split("THE ARC AND THE ENDS", 1)[1].splitlines() if l[:1].isdigit()}
 

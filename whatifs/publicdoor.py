@@ -672,6 +672,11 @@ def _set_failed(sid):
     from whatifs import notify as NT
     try:
         store().update("Specials", "id", sid, {"status": "FILE_HELD (film_verdict)"})
+        row = next((r for r in store().rows("Specials") if str(r.get("id") or "") == str(sid)), {})
+        if row.get("format") == "comic":      # a long story film is drawn again after a no: he is told only when that is over
+            from whatifs import comicfilm as CF
+            if not CF.goes_on(sid, _ev(_rows(sid, VERDICT)[-1])): NT.send("slot_skipped", f"The long film '{row.get('title') or sid}' is finished and stays private: its check found a fault that could not be mended.", episode=sid, dedupe_key=f"setfilm|{sid}")
+            return
         joined = str(sid).startswith("SJ")      # Job 61: a joined film of our Shorts (joinfilm.run names it so)
         NT.send("slot_skipped", "A joined film of our Shorts is finished and stays private: its check found a fault in it. The Shorts in it stand as they are." if joined else "The long film of a set is finished and stays private: its check found a fault in it. Its Shorts stand as they are.", episode=sid, dedupe_key=f"setfilm|{sid}")
     except Exception as x: log(f"set film {sid}: the judge said no, but its row or its line was not written ({scrub(x)[:120]})", "WARN", sid)

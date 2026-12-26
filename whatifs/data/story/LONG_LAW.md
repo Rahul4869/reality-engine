@@ -8,8 +8,8 @@ What a story of eight minutes and more needs beside the Shorts' law. Out of a st
 - The first picture returns near the end, the same view, with one thing changed; that one thing is what moves.
 - The last minute goes heart, laugh, new riddle, in this order.
 
-THE ARC AND THE ENDS (25 Dec 2026, JOB 71): the comic films of 9 to 14 minutes. Code counts every point it can (whatifs/comicwrite.py); the rest is the writer's.
-1. The voice runs 1,700 to 2,000 words, about 2.8 words a second: 540 to 840 seconds.
+THE ARC AND THE ENDS (25 Dec 2026, JOB 71): the comic films of 8 to 11 minutes. Code counts every point it can (whatifs/comicwrite.py); the rest is the writer's.
+1. The voice runs 1,340 to 1,850 words, about 2.8 words a second: 480 to 660 seconds.
 2. 0 to 15 s: one small unfair or impossible thing, SEEN; the first laugh by 25 s. By 45 s it is paid back and the power is shown.
 3. To 3:30: seven to twelve small steps of 16 to 25 s each, each caused by the one before (BUT, SO), never a list.
 4. To 40 per cent of the time: larger, for others, with one warm scene that has no joke.
@@ -27,7 +27,7 @@ THE ARC AND THE ENDS (25 Dec 2026, JOB 71): the comic films of 9 to 14 minutes. 
 16. No line over 14 words, no machine phrase, no unsafe word in the voice or on a picture.
 17. The first 30 seconds: sentence one = the power at work on a thing of yours (your body, your purse), sentence two = a number or a second blow that makes one smile; by 12 s the rule in one sentence; by 25 s the first laugh; by 30 s one second of the worst moment to come; no greeting.
 18. 8 to 12 chapters, each named as a joke, none telling the end.
-19. The end goes heart, laugh, riddle, in this order. The last picture is never broken: his own situation sends us on. The last 12 s speak into one next film: write NEXT_FILM where its name goes, and code puts the name in.
+19. The end goes heart, laugh, riddle, in this order, all before or with the answer. The last picture is never broken. The film ends at most 2.5 s after the line that answers its last question; nothing speaks into another film.
 20. The rule holds its maker too.
 21. Every way round the rule a clever viewer would find is shut in a picture before 50 s.
 22. The great choice: he could have it all, does something else, and what he gives up is his own.
@@ -40,3 +40,14 @@ THE ARC AND THE ENDS (25 Dec 2026, JOB 71): the comic films of 9 to 14 minutes. 
 29. It is worth being selfish about: a job, a seat, a flat, a sum with its number, ten years. A joke, an evening, his pride are nothing.
 30. The power itself causes the price, never bad luck from outside.
 31. Two films in a row never turn on the same kind of loss.
+
+THE FILM'S NINE LAWS (26 Dec 2026): code checks each. The words in quotes are fields of a line, added to its JSON where they apply; keep them when you write a line again.
+L1. A second person or creature does or says something to the hero by second 2 ("to_hero": its name). Every line of the first 8 s names the living beings in its picture ("in_picture": [names]); one picture at most has none (an insert, as words on a note), at most 2 s.
+L2. THE FIRST TEN SECONDS ARE THREE STEPS, each 2 to 4 s. Mark their lines "opening": "impossible" (the impossible thing is SEEN, by second 1), then "proof" (the proof that it is so, by second 4), then "question" (a second question before the first one dies, by second 8). The first sentence shows the power at work ("power": its name); the sentence "What if ..." starts by second 2.5.
+L3. The line that answers the film's question is marked "answer": true and lies in the last 10 s; the story's last line is marked "story_end": true.
+L4. No stay in one place over 90 s in one go.
+L5. Mark sad lines "sad": true and the climax "climax": true; a run of sad lines lasts at most 15 s, anywhere.
+L6. 5 to 7 big moments, each on its line: "moment": {"word": "a word of the line, or empty", "at": s, "build": [{"from": s, "to": s, "sound": "", "cut": ""}], "out_from": s, "out_to": s, "hit_sound": "", "face_from": "", "face_to": ""}. It lands "at" seconds after that word starts (empty word: after the end of the line; a silent line: after its start); from, to, out_from and out_to count from there, minus = before. No field is empty but word. out_from to out_to is 1.2 to 3 s with no spoken word (give the line a "hold" that long); no two moments have the same hit_sound.
+L7. Exactly one hidden thing to find, told once on the line in whose picture it lies, before two thirds of the time: "find": {"what": "one plain word", "first_comment": "the first comment under the film, which asks the viewers to find it"}. No line ever says the word.
+L8. Exactly one line asks the viewer for anything (subscribe, comment or share), besides the hidden thing, and it comes after the story's end. This is not the field "ask".
+L9. Mark a line where a rule or a power acts "power": its name. When more than 2 of them act within 12 s, the picture shows their large numbers and the voice says only the short order of two: at most 6 spoken words a line. The same rule sentence is never said twice.

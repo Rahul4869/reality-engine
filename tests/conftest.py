@@ -149,6 +149,11 @@ def old_shipped(monkeypatch):
         for k, v in SHIPPED_BEFORE.items(): monkeypatch.setitem(core.DEFAULTS, k, (v, *core.DEFAULTS[k][1:]))
 
 @pytest.fixture(autouse=True)
+def the_3d_road(monkeypatch):
+    """The 3D story Shorts ship OFF (26 Dec 2026, test_no3d_26dec.py); the tests of that road, whose code stays, run it."""
+    if "test_no3d_26dec.py" not in os.environ.get("PYTEST_CURRENT_TEST", ""): monkeypatch.setitem(core.DEFAULTS, "STORY_3D_ON", ("TRUE", *core.DEFAULTS["STORY_3D_ON"][1:]))
+
+@pytest.fixture(autouse=True)
 def fresh_store(tmp_path):
     core._store = core.LocalStore(str(tmp_path / "sheet.json")); core._store.ensure_tabs()
     core._settings_cache = None

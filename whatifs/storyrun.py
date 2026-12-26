@@ -397,6 +397,7 @@ def rest(ep, need):
 def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, rehearse=False, own=0.0):
     """shorts2.run for a story, under its own ceiling (governor.film_starts). Returns its record, or {"ok": False, "skipped" or "held" ...}."""
     from whatifs import governor as G
+    if not S("STORY_3D_ON", bool) and not rehearse and not own: return {"ok": False, "skipped": "no 3D", "why": "no story is made in 3D pictures any more: a Short is a scene of a long film of the stage (cell STORY_3D_ON)"}
     try: return _run(force, publish, now, episode_id, skip_wait, rehearse, own)
     finally: G.film_over()
 

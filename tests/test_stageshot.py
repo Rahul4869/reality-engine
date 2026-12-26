@@ -266,3 +266,8 @@ def test_a_free_view_stays_as_it_was_and_the_room_is_asked_little():
 
 def test_inside_a_held_stretch_every_picture_is_that_of_its_beginning():
     assert js("[24, 25, 26, 40, 54, 55].map(n => S.held({ held: [[25, 55]] }, n))") == [24, 25, 25, 25, 25, 55] and js("S.held({}, 7)") == 7
+
+
+def test_a_held_picture_is_drawn_once_and_sent_for_every_frame_of_its_stretch():
+    """The drawing engine lays the ink's edges a little differently each time it draws one and the same second (seen 26 Dec 2026), so a held picture drawn anew would tremble."""
+    assert js("(() => { const shots = [{ from: 0, to: 20 }, { from: 20, to: 60, held: [[25, 28], [40, 42]] }], O = S.once(shots), got = []; for (const n of [19, 24, 25, 26, 27, 28, 40, 41]) { const k = O.get(n); got.push(k); if (!k) O.set(n, 'p' + n); } return got; })()") == [None, None, None, "p25", "p25", None, None, "p40"]
