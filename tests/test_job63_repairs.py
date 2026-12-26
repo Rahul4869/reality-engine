@@ -173,3 +173,8 @@ def test_the_api_route_merges_only_the_commit_it_pushed(monkeypatch, tmp_path):
     monkeypatch.setattr(RP2.subprocess, "run", lambda cmd, *a, **k: types.SimpleNamespace(returncode=0, stdout="a" * 40 + "\n") if list(cmd)[:2] == ["git", "rev-parse"] else inner(cmd, *a, **k))
     _error("/home/runner/work/re/re/whatifs/plainmod.py"); RP2.main()
     m, = _merges(calls); assert m[-2:] == ["--match-head-commit", "a" * 40], m
+
+
+def test_no_repair_changes_how_a_film_of_the_stage_looks_by_itself():
+    """26 Dec 2026: the drawer's files hold no price and no key, but they decide the picture: a repair of them waits for his Merge."""
+    assert all(RP.guards(f"whatifs/stage/{f}") for f in ("face.js", "shot.js", "places.json", "place_bus.js")) and not RP.guards("docs/x.md")

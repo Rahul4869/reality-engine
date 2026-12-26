@@ -168,6 +168,13 @@ class Function:
         finally: p.kill(); p.join()
 
     def remote_gen(self, *args): return self._read(args)
+    def map(self, inputs, order_outputs=True, return_exceptions=False):
+        """One machine an input, one after another here."""
+        for i in inputs:
+            try: yield from self._read((i,))
+            except exception.Error as e:
+                if not return_exceptions: raise
+                yield e
     def remote(self, *args):
         for x in self._read(args): return x
 
