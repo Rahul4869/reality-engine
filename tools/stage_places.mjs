@@ -13,7 +13,7 @@ for (const n of names) {
   if (!KIND[n]) throw new Error(`the set ${n} has no kind in tools/stage_places.mjs`);
   const { place } = await import(pathToFileURL(path.join(stage, `place_${n}.js`)).href), K = place();
   out[n] = { spots: Object.fromEntries(Object.entries(K.spots).map(([s, v]) => [s, String(v.what || '')])), things: sorted(K.things), put: sorted(K.put), walls: sorted(K.walls),
-    lights: ['day', 'evening', 'night', ...(/weather\(o\)/.test(fs.readFileSync(path.join(stage, `place_${n}.js`), 'utf8')) ? ['rain'] : [])], kind: KIND[n] };
+    lights: [...new Set(['day', 'evening', 'night', ...(K.states || [])]), ...(/weather\(o\)/.test(fs.readFileSync(path.join(stage, `place_${n}.js`), 'utf8')) ? ['rain'] : [])], kind: KIND[n] };
 }
 fs.writeFileSync(arg.out || path.join(stage, 'places.json'), '{\n' + names.map(n => `${JSON.stringify(n)}: ${JSON.stringify(out[n])}`).join(',\n') + '\n}\n');
 console.log(`${names.length} sets written`);

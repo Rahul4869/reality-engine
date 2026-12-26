@@ -25,7 +25,7 @@ STATES.packed = { ...STATES.evening, pool: [...STATES.evening.pool] }; // the sa
 const C = h => new THREE.Color(h);
 export const weather = o => o.weather || (globalThis.location ? new URLSearchParams(globalThis.location.search).get('weather') : '') || 'dry';
 export function place(o = {}) {
-  const R = room(o), K = { root: R.root, room: R, pal: { ...NIGHT }, sat: 1.12, edge: ['$cab', '$wood'], states: ['day', 'evening', 'night', 'packed'] }, wet = weather(o) !== 'dry'; K.spots = {
+  const R = room(o), K = { root: R.root, room: R, pal: { ...NIGHT }, sat: 1.12, edge: ['$cab', '$wood'], states: ['day', 'evening', 'night', 'morning', 'packed'] }, wet = weather(o) !== 'dry'; K.spots = {
     back_left: { x: -2.3, z: 1.0, yaw: 0, what: '' }, back: { x: -0.1, z: 1.0, yaw: 0, what: 'window' }, back_right: { x: 2.45, z: 1.55, yaw: Math.PI, what: 'fridge' },
     left: { x: -2.3, z: 2.4, yaw: 0.9, what: '' }, right: { x: 2.4, z: 2.5, yaw: -0.9, what: '' }, front: { x: 0.2, z: 2.9, yaw: Math.PI, what: '' } };
   K.views = { front: { p: [0.2, 1.45, 5.6], look: [0.2, 1.15, 0], fov: 38 }, left: { p: [-2.7, 1.6, 4.3], look: [1.3, 1.05, 0.6], fov: 42 }, right: { p: [2.9, 1.6, 4.3], look: [-1.2, 1.05, 0.6], fov: 42 }, back: { p: [1.0, 1.6, 0.75], look: [-0.5, 1.15, 4.6], fov: 50 } };
@@ -49,7 +49,7 @@ export function place(o = {}) {
   { const k = new Kit({ line: 0.7, cast: false, nosolid: true }); k.box(0.05, 0.045, 0.012, '#d9a86a', 0.42 * W, -0.16 - 0.3, 0.035, { rz: 0.2 }); k.build(on.night); } // a folded card under one leg
   { const c = cake(); c.root.position.set(-0.12 * W, 0, -0.1); on.day.add(c.root); const p = passport(); p.root.position.set(-0.12 * W + 0.13, 0.002, -0.04); p.root.rotation.y = 0.9; on.day.add(p.root); }
   { const k = new Kit({ line: 0.7, cast: false, nosolid: true }); for (const x of [-0.24, 0.2]) k.cyl(0.11, 0.1, 0.012, '#f4ecd8', x * W, 0.006, -0.1, { s: 20 }); k.cyl(0.032, 0.028, 0.1, '#bfe0ea', 0.06 * W, 0.05, -0.2, { s: 10 }); k.build(on.packed); const ph = phone(); ph.root.position.set(0.06 * W, 0.076, -0.14); ph.root.rotation.x = -0.21; on.packed.add(ph.root); }
-  K.light = n => { const s = STATES[n] ? n : 'day', S = STATES[s]; R.view.set(s === 'packed' ? 'evening' : s, wet); paint(R.root, S.paint); Object.entries(extra).forEach(([m, g]) => { g.visible = m === s; }); Object.entries(on).forEach(([m, g]) => { g.visible = m === s; }); shade.visible = bulb.visible = s !== 'packed';
+  K.light = n => { const s = n === 'morning' ? 'day' : STATES[n] ? n : 'day', S = STATES[s]; R.view.set(s === 'packed' ? 'evening' : s, wet); paint(R.root, S.paint); Object.entries(extra).forEach(([m, g]) => { g.visible = m === s; }); Object.entries(on).forEach(([m, g]) => { g.visible = m === s; }); shade.visible = bulb.visible = s !== 'packed';
     U.uMoonOn.value = 0; U.uLampOn.value = 0; U.uRimOn.value = s === 'night' ? 1 : 0; U.uFrOn.value = 0; pools(S.pool); bulb.children[0].material.uniforms.uGlow.value = s === 'night' ? 1 : 0.25;
     U.uKeyRoom.value.copy(C(S.lit)); U.uShRoom.value.copy(C(S.shade)); U.uKeyFig.value.copy(C('#fff6e6')); U.uShFig.value.copy(C('#b3a6c4')); return { key: S.key, back: S.back }; };
   K.things = { fridge: { open: k => { R.door.rotation.y = 1.9 * k; U.uFrAng.value = 1.9 * k; U.uFrOn.value = R.fridge.position.x ? 0 : k; }, at: [2.06, 1.22, 0.95], move: x => { R.moveFridge(x); if (R.fridge.position.x) U.uFrOn.value = 0; } },
