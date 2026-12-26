@@ -244,6 +244,15 @@ def round_on(setting, monkeypatch):
     return ask
 
 
+def test_the_offline_stand_in_fills_the_idea_shelf_without_a_writer(monkeypatch):
+    """Offline (rehearsal and the practice life): the stand-in answers the wish, the ideas and the judge with a round the code accepts."""
+    monkeypatch.setattr(GOV, "extras_allowed", lambda inr, kind="extra", ref=None: (True, "room"))
+    monkeypatch.setattr(DM, "_views_for", lambda q: [])
+    out = CI.weekly(LONGS, NOW)
+    assert out and out["wishes"] == 2 and out["ideas"] >= 1 and out["searches"] == out["ideas"], out
+    assert len(CI.ideas("waiting")) >= 1
+
+
 LONGS = [vid(1, 5, 900_000, title="I Made Up A Film"), vid(2, 9, 700_000, title="Another Made Up Film")]
 
 
