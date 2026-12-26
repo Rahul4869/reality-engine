@@ -16,6 +16,7 @@ SECONDS = (480.0, 660.0)        # its voices, all of them: else it is held befor
 VOICE_S = 50.0                  # so much is spoken in one piece (storyvoice.speak holds what runs over 59.5 s)
 FPS, AT_ONCE = 30, 4            # frames a second; scenes drawn at a time (comicshots.film)
 ROUNDS = 2                      # the check's mends: so many rounds at most, then its no stands
+AGAINS = 2                      # after a no that stands (the check's or the door's): the shots are drawn again and both looks asked once more, so often a film at most
 JOBS_MOST = 12                  # the jobs one film gets
 REST_H = 24.0                   # after a job that found no money for it
 MINUTES = {"script": 30, "voice": 15, "pictures": 15, "scenes": 40, "sound": 10, "check": 10}      # what the job must still have for the step: an ESTIMATE, no film was made yet
@@ -124,7 +125,7 @@ def plan_inr(sec=None, no8=False, pictures=None):
 def price_inr(p):
     """TODAY'S PRICE OF THE WHOLE FILM at its most, whatever is spent already: its writing, its voices, every picture it buys and every look of its check, each call at its own stop, at today's prices."""
     f = p.get("flags") or {}; sec = float(p.get("seconds") or SECONDS[1]); n = int(p["pictures_all"] if "pictures_all" in p else pictures_most(p))
-    return writing_inr(f.get("no8"), most=True) + voice_inr(sec, f.get("cheap"), most=True) + n * picture_inr() + (2 + ROUNDS) * look_inr(sec, most=True)
+    return writing_inr(f.get("no8"), most=True) + voice_inr(sec, f.get("cheap"), most=True) + n * picture_inr() + (2 + ROUNDS + 2 * int(p.get("again") or 0)) * look_inr(sec, most=True)
 
 def _out(fid):
     """What the open orders of this film may cost (tab Orders_Out): an order that a killed job left out is counted at its highest price until it is booked."""
@@ -428,6 +429,19 @@ def mend(p, script, ev, wd):
     return under
 
 
+def _again(p, script, wd, ev):
+    """A no is mended, not the end: the shots it names are drawn again from the kept paper and voices (a no that names none: the whole film, once), and both looks are asked once more. False = no more."""
+    from whatifs import comicshots as CS, publicdoor as DOOR
+    n = int(p.get("again") or 0); named = [m for m in (ev or {}).get("mend") or [] if isinstance(m, dict) and any(k in m for k in ("scene", "line", "place", "picture"))]
+    if n >= AGAINS or (not named and p.get("anew")): return False
+    if not named: p["anew"] = True; named = [{"scene": g[0]} for g in CS.scenes(script["rows"])]
+    p.pop("verdict", None); p["again"], p["door"], p["filmed"] = n + 1, False, -1; _keep(p)
+    log(f"comic film {p['id']}: a no ({scrub((ev or {}).get('why') or '')[:120]}): its shots are drawn again, time {n + 1} of {AGAINS}", "INFO", p["id"])
+    p["under"] = max(float(p.get("under") or 0), mend(p, script, {"mend": named}, wd)); _keep(p)
+    if DOOR.verdict(p["id"])[0] != "void": DOOR.record(p["id"], "void", {"why": "drawn again: judged anew"})
+    return True
+
+
 # ------------------------------------------------------------------ the cover, the chapters, the words under it
 def covers(p, script, wd):
     """COVERS covers laid by code on the most used place's picture: our figure enjoying it and another with the opposite face, 1 to 3 words of the title (or its number), the lowest fifth empty. [paths]; the first goes."""
@@ -484,10 +498,10 @@ def describe(rec, nxt=""):
 
 
 # ------------------------------------------------------------------ one film, step by step
-def make(p, wd, now):
+def make(p, wd, now, have=None):
     """The film as far as this job carries it. Each step is kept before the next is paid. Returns the finished row; raises Waits (the next job goes on) or Held (there will be none)."""
     from whatifs import comicwrite as CW, publicdoor as DOOR, release as REL, shorts2 as SH
-    os.makedirs(wd, exist_ok=True); at = lambda n: os.path.join(wd, n); have = SF._back(p, wd)
+    os.makedirs(wd, exist_ok=True); at = lambda n: os.path.join(wd, n); have = SF._back(p, wd) if have is None else have      # given = drawn again after a no: what lies here is kept
     def load(n):
         with open(at(n), encoding="utf-8") as f: return json.load(f)
     def dump(n, v):
@@ -519,7 +533,7 @@ def make(p, wd, now):
     for x in todo:                                                         # 4. the pictures, the most used first, each kept at once
         p["step"] = "pictures"; SF._clock(MINUTES["pictures"]); p["pictures_left"] -= 1; _pays(p, f"the picture {x['file']}", picture_inr(), "pictures")
         _sent(p, "pic-" + x["file"][:-4]); buy(p, x, wd); SF._store(p, "pic-" + x["file"][:-4], wd, [x["file"]], {"key": x["key"]}); _back_in(p)
-    p["pictures_left"] = 0; under = 0.0
+    p["pictures_left"] = 0; under = float(p.get("under") or 0)
     if (p.get("flags") or {}).get("nosecond") and not p.get("verdict"): p["verdict"] = ["pass", {"why": "no check of its own: the money has no room for a second look, the door's judge is its one look"}]
     while not p.get("verdict"):
         if "film" in have and p.get("filmed") == int(p.get("rounds") or 0): rec = load("comic.json"); made = {"path": at("film.mp4"), "missed": rec["missed"], "sounds": rec["sounds"]}; have.pop("film")      # kept by a job that ended
@@ -534,8 +548,10 @@ def make(p, wd, now):
         p["verdict"] = [status, {k: ev.get(k) for k in ("why", "faults", "mend", "not_checked")}]; _back_in(p)
     status, ev = p["verdict"]
     if status == "void": p.pop("verdict"); _keep(p); raise Waits(f"its check gave no verdict ({scrub(ev.get('why') or '')[:120]}): the next job asks again")
-    if status != "pass": raise Held(f"its check said no: {scrub(ev.get('why') or '')[:160]}")
-    if not os.path.exists(at("film.mp4")):                                                             # no check of its own: the film is made here, once
+    if status != "pass":
+        if _again(p, script, wd, ev): return make(p, wd, now, _notes(p))
+        raise Held(f"its check said no: {scrub(ev.get('why') or '')[:160]}")
+    if not os.path.exists(at("film.mp4")) or p.get("filmed") == -1:                                                             # no check of its own: the film is made here, once
         if "film" in have and p.get("filmed") == int(p.get("rounds") or 0): pass
         else:
             p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd); p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd)
@@ -543,18 +559,22 @@ def make(p, wd, now):
     rec = load("comic.json")                                                                           # 8. the cover, the title, the chapters
     if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
     else: cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
-    if "rec" not in have: SF._store(p, "rec", wd, ["comic.json"])
+    if "rec" not in have or p.get("again"): SF._store(p, "rec", wd, ["comic.json"])
     SPL._row(REC, p["id"], now, json=SPL._js(short_rec(p, rec, script)))
     row = next((r for r in store().rows("Specials") if str(r.get("id")) == p["id"]), None)
     if not row:
         row = {"ts": iso(now), "id": p["id"], "kind": KIND, "format": FORMAT, "title": p["title"], "status": DOOR.NO_VERDICT, "premise": (p["plan"].get("wish") or "")[:300], "sec": round(v["seconds"], 1),
                "script": "\n".join(l["say"] for l in script["lines"])[:40000], "yt_id": "", **SH._keep_master(p["id"], at("film.mp4"), cv[0], now)}
-        store().append("Specials", [row])
+        store().append("Specials", [row]); p["mastered"] = int(p.get("again") or 0); _keep(p)
+    elif int(p.get("again") or 0) != int(p.get("mastered") or 0):      # drawn again after the door's no: the row holds the new cut and waits for its judge
+        store().update("Specials", "id", p["id"], {"status": DOOR.NO_VERDICT, "sec": round(v["seconds"], 1), **SH._keep_master(p["id"], at("film.mp4"), cv[0], now)}); p["mastered"] = int(p.get("again") or 0); _keep(p)
     if DOOR.verdict(p["id"])[0] == "void":                                                             # 9. THE DOOR'S JUDGE: only it writes a pass (publicdoor.sweep, for format comic setjudge's own branch)
         p["step"] = "door"; _pays(p, "the door's look", look_inr(v["seconds"], most=True), "door"); _sent(p, "door"); DOOR.sweep(now, only=p["id"]); p["door"] = True; _back_in(p)
     said = DOOR.verdict(p["id"])[0]
     if said == "void": p["door"] = False; _keep(p); raise Waits("the door's judge gave no verdict yet: the next job asks again")
-    if said != "pass": raise DoorNo("the door's judge said no")
+    if said != "pass":
+        if _again(p, script, wd, DOOR._ev(DOOR._rows(p["id"], DOOR.VERDICT)[-1])): return make(p, wd, now, _notes(p))
+        raise DoorNo("the door's judge said no")
     return next(r for r in store().rows("Specials") if str(r.get("id")) == p["id"])
 
 def short_rec(p, rec, script):

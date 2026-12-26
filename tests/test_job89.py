@@ -57,3 +57,27 @@ def test_d_while_the_list_cannot_be_read_nothing_is_sent(road, monkeypatch):
     monkeypatch.setattr(PUB, "uploads", down)
     for n in (2, 3, 4, 5, 6): CF.run(NOW + dt.timedelta(days=n))
     assert len(asked) == 1 and row(fid)["status"] == "SENDING" and cards == []
+
+
+# ------------------------------------------------------------------ E: a no is mended, not the end
+NO = ("fail", {"why": "scene 1 is dull", "mend": [{"scene": 5}]})
+def looks(road, what): return sum(c[0] == what for c in road.calls)
+
+def test_e_a_no_after_the_checks_rounds_draws_the_named_shots_again_and_keeps_paper_and_voices(road):
+    road.verdicts += [NO] * 3; r = CF.run(NOW)
+    assert r["ok"], r
+    assert looks(road, "check") == 4 and looks(road, "door") == 1 and looks(road, "script") == 1 and looks(road, "voice") == 4 and road.drawn.count(1) == 4 and road.drawn.count(0) == 1
+    assert paper()[0][1]["again"] == 1
+
+def test_e_the_doors_no_is_mended_too_and_both_looks_are_asked_again(road):
+    road.door += [("fail", {"why": "scene 1", "mend": [{"scene": 5}]})]; r = CF.run(NOW)
+    assert r["ok"], r
+    assert looks(road, "check") == 2 and looks(road, "door") == 2 and row(r["id"])["yt_id"] == "vidPUB" and road.drawn.count(1) == 2 and len(road.up) == 1
+
+def test_e_twice_at_most_then_there_is_no_film(road):
+    road.verdicts += [NO] * 9; r = CF.run(NOW)
+    assert not r["ok"] and "said no" in r["why"] and looks(road, "check") == 5 and paper()[0][1]["again"] == 2 and paper()[0][0]["short_id"].startswith("none")
+
+def test_e_a_no_that_names_no_shot_draws_the_whole_film_anew_once(road):
+    road.verdicts += [("fail", {"why": "flat", "mend": []})] * 9; r = CF.run(NOW)
+    assert not r["ok"] and looks(road, "check") == 2 and looks(road, "script") == 1 and road.drawn.count(0) == 2 and road.drawn.count(1) == 2
