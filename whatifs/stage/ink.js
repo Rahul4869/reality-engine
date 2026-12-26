@@ -123,7 +123,7 @@ void main(){
   if(uFig<0.5){ float y=dot(c,vec3(0.299,0.587,0.114)); c=clamp(y+(c-y)*uSat,0.0,1.0); }
   vec2 v=gl_FragCoord.xy/uRes-0.5; c*=1.0-uVig*smoothstep(0.25,0.75,dot(v,v)*1.9)*(1.0-0.5*uFig);
   if(uGrade.w>0.5){ float l=dot(c,vec3(0.299,0.587,0.114)); c=(c-0.5)*uGrade.x+0.5; c+=vec3(-0.008,0.002,0.016)*(uGrade.y*(1.0-smoothstep(0.12,0.62,l))); c+=vec3(0.014,0.006,-0.008)*(uGrade.z*smoothstep(0.58,0.92,l)); c=clamp(c,0.0,1.0); }
-  c*=mix(1.0,step(0.5,uGlow),uOnlyGlow);
+  c*=mix(1.0,step(0.5,uGlow)*(1.0-step(0.93,uGlow)*step(uGlow,0.97)),uOnlyGlow);   // 0.95 = lit from inside, no lamp: a room seen through a door throws no halo on what stands in it
   gl_FragColor=vec4(c,a);
 }`;
 const OVS = /* glsl */`

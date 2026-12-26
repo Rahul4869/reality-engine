@@ -43,7 +43,7 @@ def run(force=False, check_only=False):
     got = _draft(force, check_only)
     if check_only: return "yes" if got == "yes" or ahead() or papers() or UNW.pictures_due() else "no"
     if got.get("due") is False and not ahead() and UNW.pictures_due(): return dict(got, pictures=UNW.pictures_ahead())      # A16: the hour's third choice, and only in a month's last days
-    return dict(got, ahead=_write(long_due, CA)) if got.get("due") is False and ahead() else got      # one of the two an hour: the long video's draft may use the whole job
+    return dict(got, ahead=ST.write_ahead()) if got.get("due") is False and ahead() else got      # one of the two an hour: the long video's draft may use the whole job
 
 def _draft(force, check_only):
     """The next long video's script, when it is due."""

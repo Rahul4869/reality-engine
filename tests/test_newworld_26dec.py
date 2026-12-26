@@ -36,9 +36,8 @@ def _old_seed(to):
 
 def test_a_memory_that_holds_the_old_plan_ends_up_with_the_new_one(tmp_path, monkeypatch):
     old = tmp_path / "seed"; old.mkdir(); _old_seed(str(old)); st = core.store()
-    with monkeypatch.context() as m:
-        m.setattr(PAL, "SEED_DIR", str(old)); PAL._SEED.clear(); PAL.ensure_seed(st=st)
-    PAL._SEED.clear()
+    new = PAL.SEED_DIR; monkeypatch.setattr(PAL, "SEED_DIR", str(old)); PAL._SEED.clear(); PAL.ensure_seed(st=st)
+    monkeypatch.setattr(PAL, "SEED_DIR", new); PAL._SEED.clear()
     assert PAL.get(_id("owner.cadence_4_a_month"))["status"] == "accepted" and "plain what-if" in PAL.get(_id("owner.not_adopted"))["summary"]
     got = PAL.ensure_seed(st=st)
     assert PAL.seed_issues() == [] and got["added"] == len(ADDED) and got["retired"] == len(RETIRED) and got["updated"] >= len(WAS)
@@ -68,7 +67,7 @@ def test_the_old_shelf_is_off_and_no_model_is_asked(setting, monkeypatch):
     for mod, name in ((ST, "write_ahead"), (ST, "ahead_due"), (UNW, "pictures_ahead"), (UNW, "pictures_due"), (M, "ask"), (PP, "_draft")): monkeypatch.setattr(mod, name, never)
     setting("STORY_ON", "TRUE"); setting("PREPROD_ON", "TRUE"); setting("STORY_AHEAD_N", "30")      # the live Sheet may still say 30
     assert core.DEFAULTS["STORY_AHEAD_N"][0] == "0" and PP.OLD_SHELF is False
-    for force in (False, True): assert PP.run(check_only=True, force=force) == "no" and PP.run(force=force) == {"ok": True, "due": False}
+    for force in (False, True): assert PP.run(check_only=True, force=force) == "no" and PP.run(force=force) == {"ok": True, "due": False, "paper": {"written": 0, "why": "no idea waits"}}      # the long films' papers are its one work
     setting("PAUSED", "TRUE"); assert PP.run(check_only=True) == "no" and PP.run()["due"] is False
 
 
