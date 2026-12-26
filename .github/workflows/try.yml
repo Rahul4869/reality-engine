@@ -1,0 +1,43 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "cd whatifs/stage && node run.mjs scene=lawcheck soft=1 gl=swift w=480 h=270 limit=1500 out=../../out; node run.mjs scene=duo place=kitchen gl=swift w=1280 h=720 light=night,day,evening,packed out=../../out; for p in street bus office park airport; do node run.mjs scene=duo place=$p gl=swift w=1280 h=720 light=night,day,evening out=../../out; done; node run.mjs scene=things_look gl=swift w=640 h=480 out=../../out"
+          - "python -m pytest tests/test_stage_law.py tests/test_stagecheck.py tests/test_stagecloud.py tests/test_stagefilm.py tests/test_stageinsert.py tests/test_stagejob.py tests/test_stagemends.py tests/test_stageplaces.py tests/test_stageshot.py tests/test_stagewrite.py tests/test_stage_25dec.py tests/test_comicstage.py tests/test_stage1_shots.py tests/test_stage1_sounds.py -q -p no:cacheprovider 2>&1 | tail -30; cd whatifs/stage && node check.mjs && node check.mjs selftest; git -C ../.. fetch -q --depth 1 origin desk/stagejoin-26dec && git -C ../.. worktree add -q /tmp/base FETCH_HEAD && cp chroma.js timing.js /tmp/base/whatifs/stage/ && cp -r node_modules /tmp/base/whatifs/stage/ && echo CHROMA_AFTER && node run.mjs scene=chroma gl=swift w=480 h=270 limit=900 out=../../out && echo TIME_AFTER && node run.mjs scene=timing gl=swift w=1280 h=720 n=16 limit=1500 out=../../out && cd /tmp/base/whatifs/stage && echo CHROMA_BEFORE && node run.mjs scene=chroma gl=swift w=480 h=270 limit=900 out=/tmp/o1 && echo TIME_BEFORE && node run.mjs scene=timing gl=swift w=1280 h=720 n=16 limit=1500 out=/tmp/o2"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
