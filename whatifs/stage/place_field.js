@@ -3,7 +3,7 @@
 import * as THREE from 'three'; import { U } from './ink.js'; import { drawTex } from './shapes.js';
 import { Kit, group, dark, floorSheet, flat, stain, lights, fence } from './stock.js';
 export function place(o = {}) {
-  const root = new THREE.Group(), K = { root, sat: 1.35, tint: true }, add = x => { root.add(x); return x; };
+  const root = new THREE.Group(), K = { root, kind: 'outside', sat: 1.35, tint: true }, add = x => { root.add(x); return x; };
   const grass = drawTex(256, 256, () => {}); const drawGrass = n => grass.redraw((g, w, h) => { g.fillStyle = n === 'day' ? '#4a8a4a' : n === 'evening' ? '#2f6a44' : '#23603c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 320; i++) { g.fillStyle = i % 3 ? 'rgba(20,30,20,0.3)' : 'rgba(190,210,200,0.16)'; g.fillRect((i * 97.3) % w, (i * 57.1) % h, 2, 5 + i % 4); } }); grass.wrapS = grass.wrapT = THREE.RepeatWrapping;
   add(floorSheet(120, 60, grass, 0, -14, [60, 30]));
   const run = drawTex(512, 64, (g, w, h) => { g.fillStyle = '#34406a'; g.fillRect(0, 0, w, h); g.fillStyle = '#c9c4b0'; for (let i = 0; i < 16; i++) g.fillRect(i * 32 + 4, h / 2 - 1, 16, 2); g.fillRect(0, 4, w, 2); g.fillRect(0, h - 6, w, 2); }, { repeat: 1 });
