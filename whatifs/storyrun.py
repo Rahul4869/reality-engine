@@ -256,7 +256,23 @@ def judged(made, st, v, pl, rec, ep, wd):
     from whatifs import contract as CON, storymarks as MK, storyview as VIEW, stranger as STRG
     g = gate(ep, "short_file", [("story_film", *seen(made, rec["script"], ep), "a finished film that is whole: its length, its end, and it moves"), ("story_sound", *heard(made, v["timeline"]["units"]), "its voices are heard, its silences are silent")])
     if not g["ok"]: return g                                    # it is held already: no look is paid for
-    sg = VIEW.seen(st, made["path"], STRG.look(made["path"], st["title"], st["title"], ep, wd), ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg); rec["stranger"] = STRG.frames(rec["stranger"], made["path"], st["topic_words"], ep); rec["stranger"] = MK.film(rec["stranger"], made["path"], st, v["timeline"]["units"], ep)      # notes, no gate
+    import concurrent.futures as cf
+    from whatifs.core import COST_MARK, cost_mark
+    mk = getattr(COST_MARK, "name", "")
+    def _in(fn):
+        def _go():
+            with cost_mark(mk): return fn()
+        return _go
+    with cf.ThreadPoolExecutor(max_workers=3) as ex:
+        f_eye = ex.submit(_in(lambda: STRG.look(made["path"], st["title"], st["title"], ep, wd)))
+        f_fr = ex.submit(_in(lambda: STRG.frames("", made["path"], st["topic_words"], ep)))
+        f_mk = ex.submit(_in(lambda: MK.film("", made["path"], st, v["timeline"]["units"], ep)))
+        raw_sg, raw_fr, raw_mk = f_eye.result(), f_fr.result(), f_mk.result()
+    sg = VIEW.seen(st, made["path"], raw_sg, ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg)
+    for part in (raw_fr, raw_mk):
+        try: d = json.loads(part) if part else {}
+        except ValueError: d = {}
+        for k, val in (d.items() if isinstance(d, dict) else ()): rec["stranger"] = STRG.record(rec.get("stranger"), k, val)
     x = CON.run("short_file", {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"]["units"], "sound": made["sound"], "format": FORM, "plan": pl}, "stranger": sg}, ep, only=[CON.p_short_stranger])
     return {"ok": g["ok"] and x["ok"], "failed": g["failed"] + x["failed"], "rows": g["rows"] + x["rows"], "lost": sg if sg.get("lost") else None, "eye": "" if x["ok"] else str(sg.get("why") or "")}
 

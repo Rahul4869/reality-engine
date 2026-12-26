@@ -703,6 +703,54 @@ def _gem_in_most(system, prompt, images=None, video=None, parts=None):
     kinds = [m for m, _b in (images or [])] + [str((p.get("inlineData") or p.get("inline_data") or {}).get("mimeType") or "") for p in (parts or []) if "text" not in p]
     return n + sum(18000 if k.startswith("video") else 1120 for k in kinds) + (300 * int(video[1]) if video else 0)
 
+FLEX_WAIT_S = 20 * 60            # 20 minutes: past this without an answer, fall back once to a normal request
+FLEX_DISCOUNT = 0.5              # Google Gemini Flex pricing: 50% of standard rates (https://ai.google.dev/gemini-api/docs/flex-inference)
+FLEX_SLOT_MIN_H = 2.0            # ask flex only when the film's posting slot is more than 2 hours away (or unset)
+FLEX_TASKS = frozenset(("critic", "jury", "jury_flash", "obs_watch"))
+EXAM_MARKS = ("advisor:film_judge", "advisor:topic_gate")
+
+def _flex_exam(episode):
+    from whatifs.core import COST_MARK
+    mk = str(getattr(COST_MARK, "name", "") or "")
+    if any(mk == x or mk.startswith(x + ":") for x in EXAM_MARKS): return True
+    if str(episode or "").startswith("JUDGE-"): return True
+    return JOB.get("name") == "calibrate"
+
+def _flex_look(search, images, video, parts):
+    if search: return False
+    if images or video or parts: return True
+    task = str(task_of_call() or getattr(_CUR, "task", "") or "")
+    return task in FLEX_TASKS or (task in ROUTES and ROUTES[task][1] == "judge")
+
+def _slot_far(episode, hours=FLEX_SLOT_MIN_H):
+    ep = str(episode or JOB.get("episode") or "").strip()
+    if not ep: return True
+    try: row = next((r for r in store().rows("Episodes") if str(r.get("episode_id") or "").strip() == ep), None)
+    except Exception as e:
+        log(f"flex: slot for {ep} could not be read ({type(e).__name__}) - normal request", "WARN", ep); return False
+    from whatifs.core import parse_iso
+    slot = parse_iso(str((row or {}).get("slot_et") or ""))
+    return True if not slot else (slot - now_utc()).total_seconds() > hours * 3600
+
+def _use_flex(search, images, video, parts, episode):
+    if not S("FLEX_LOOKS_ON", bool) or str(episode or "") == "drift" or _flex_exam(episode): return False
+    if not _flex_look(search, images, video, parts): return False
+    return _slot_far(episode)
+
+def _flex_refused(r):
+    if r.status_code == 503: return True
+    if r.status_code == 429: return not re.search(r"check your plan|billing details", r.text, re.I)
+    return r.status_code == 400 and bool(re.search(r"flex|service_?tier", r.text, re.I))
+
+def _served_tier(r, j):
+    u = (j or {}).get("usageMetadata") or {}
+    raw = u.get("serviceTier") or u.get("service_tier") or (j or {}).get("serviceTier") or (j or {}).get("service_tier") or ""
+    if not raw:
+        for k, v in (getattr(r, "headers", None) or {}).items():
+            if str(k).lower() == "x-gemini-service-tier": raw = v; break
+    t = str(raw or "").strip().lower()
+    return t[len("service_tier_"):] if t.startswith("service_tier_") else t
+
 GEM_REFUSES = ("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "LANGUAGE")      # Google's page of generateContent: the finishReasons that end an answer for what it says (24 Dec 2026)
 MEDIA_ROADS = {"low": "MEDIA_RESOLUTION_LOW", "high": "MEDIA_RESOLUTION_HIGH"}      # JOB 51 (21 Dec): the media resolution a video call may ask; any other road sends none (Google's default, which for Gemini 3 video is the same 70 tokens a frame as low)
 def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None):
@@ -720,9 +768,37 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
     if video and len(video) > 2 and video[2] in MEDIA_ROADS: body["generationConfig"]["mediaResolution"] = MEDIA_ROADS[video[2]]      # v12 V5 (the Observatory): the blind watch asks for low resolution; JOB 51: the stills proof asks for high
     from whatifs import governor as G
     est = _gem_in_most(system, prompt, images, video, parts); pin, pout, pro = _gem_prices(answered, mid); dear = (est * float(pin) + body["generationConfig"]["maxOutputTokens"] * float(pout)) / 1e6      # the most this request can cost
+    url = GEM + f"models/{mid}:generateContent"; hdrs = {"x-goog-api-key": env("GEMINI_KEY")}
+    use_flex = _use_flex(search, images, video, parts, episode)
     _t0 = time.time()
     try:
-        with G.holding_usd(dear): r = requests.post(GEM + f"models/{mid}:generateContent", headers={"x-goog-api-key": env("GEMINI_KEY")}, json=body, timeout=600)
+        with G.holding_usd(dear):
+            if not use_flex:
+                r = requests.post(url, headers=hdrs, json=body, timeout=600)
+            else:
+                flex_body = dict(body, serviceTier="flex"); state = {"winner": None}; lock = threading.Lock()
+                def _send_flex():
+                    try: resp = requests.post(url, headers=hdrs, json=flex_body, timeout=FLEX_WAIT_S)
+                    except Exception as e:
+                        with lock:
+                            if state["winner"] is None: state["winner"] = "flex"; state["err"] = e
+                        return
+                    with lock:
+                        if state["winner"] is None: state["winner"] = "flex"; state["resp"] = resp; return
+                    log(f"flex: late answer for {mid} ignored after fallback began (not booked twice)", "INFO", episode)
+                t = threading.Thread(target=_send_flex, name=f"gemini-flex-{mid}", daemon=True); t.start(); t.join(FLEX_WAIT_S)
+                with lock:
+                    if state["winner"] is None: state["winner"] = "normal"
+                    winner = state["winner"]; resp = state.get("resp"); err = state.get("err")
+                if winner == "flex":
+                    if err is not None: raise err
+                    r = resp
+                    if _flex_refused(r):
+                        log(f"flex refused for {mid} ({r.status_code}) - sending normal request once", "WARN", episode)
+                        r = requests.post(url, headers=hdrs, json=body, timeout=600)
+                else:
+                    log(f"flex timed out for {mid} after {FLEX_WAIT_S}s - sending normal request once", "WARN", episode)
+                    r = requests.post(url, headers=hdrs, json=body, timeout=600)
     except Exception as e:                                                 # PATCH1 A2 (M5): the request was sent - it is on record before the error goes on
         if lost(e): _unread_row("gemini_" + ("pro" if pro else "flash"), "google", lambda: dear, episode, mid, est)
         raise
@@ -733,8 +809,9 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
     try:    # v8.1: Gemini calls were not in Cost_Log, so the "hard cap" under-counted. Logged from the usage numbers Google returns.
         u = j.get("usageMetadata") or {}; pin, pout, pro = _gem_prices(answered, mid)      # PATCH1 A3 (M6a): a broken price lookup falls back to the cells, never drops the row
         out_tok = int(u.get("candidatesTokenCount", 0) or 0) + int(u.get("thoughtsTokenCount", 0) or 0); in_tok = int(u.get("promptTokenCount", 0) or 0)
-        usd = (in_tok * pin + out_tok * pout) / 1e6
-        cost("gemini_" + ("pro" if pro else "flash"), "google", out_tok, usd, episode, role=getattr(_CUR, "task", ""), model=mid, in_tok=in_tok, out_tok=out_tok, basis="measured", ms=_ms)
+        tier = _served_tier(r, j); mult = FLEX_DISCOUNT if tier == "flex" else 1.0; basis = "measured_flex" if tier == "flex" else "measured"
+        usd = (in_tok * pin + out_tok * pout) * mult / 1e6
+        cost("gemini_" + ("pro" if pro else "flash"), "google", out_tok, usd, episode, role=getattr(_CUR, "task", ""), model=mid, in_tok=in_tok, out_tok=out_tok, basis=basis, ms=_ms)
         CACHE.record_other(episode, usd)
     except Exception as e:                                                 # PATCH1 A3 (M6a): no silent pass - a row that is not written is said, and the video's notes say it
         log(f"Gemini cost row NOT written ({type(e).__name__}): {usd:.5f} USD of {mid} is missing from Cost_Log", "ERROR", episode); note_degraded("a Gemini cost row was not written")
