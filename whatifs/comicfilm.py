@@ -551,12 +551,14 @@ def covers(p, script, wd):
             try:
                 import inspect
                 def _before(key):
-                    _pays(p, f"the painted cover {key}", picture_inr(), "check"); _sent(p, "paintedcover" + ("1" if key == "a" else "2"))
+                    _pays(p, f"the painted cover {key}", picture_inr(), "check"); n = "1" if key == "a" else "2"
+                    if n not in p.setdefault("painted_paid", []): p["painted_paid"].append(n)      # also one that fails its look, or that Drive does not keep, is not bought again by the next job
+                    _sent(p, "paintedcover" + n)
                 def _after(key): _back_in(p)
                 def _keep_painted(key, path): SF._store(p, "paintedcover" + ("1" if key == "a" else "2"), wd, [os.path.basename(path)], {"key": key})
                 try: rows = SF._rows(p)
                 except Exception: rows = {}
-                kept, lost = {}, list(p.get("painted_lost") or [])
+                kept, lost = {}, list(p.get("painted_lost") or []) + list(p.get("painted_paid") or [])
                 for nn, kk in ((1, "a"), (2, "b")):
                     path = os.path.join(wd, f"painted_{kk}.jpg")
                     if f"paintedcover{nn}" in rows and os.path.isfile(path): kept[nn] = path
@@ -829,7 +831,7 @@ def make(p, wd, now, have=None):
         else:
             p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd)                  # 5. the scenes
             p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)       # 6. the sound and the music
-            rec = record(p, script, v, made); dump("comic.json", rec); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"]})
+            rec = record(p, script, v, made); dump("comic.json", rec); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"]}); p["filmed"] = int(p.get("rounds") or 0); _keep(p)      # said only when it is kept: else a killed job leaves the film before it as this one
         p["step"] = "check"; SF._clock(MINUTES["check"]); _pays(p, "a look of its check", look_inr(v["seconds"], most=True), "check")
         _sent(p, "check"); status, ev = judge(rec, made["path"]); ev = dict(ev or {}); p["out"] = None      # 7. the check
         if status == "fail" and ev.get("mend") and int(p.get("rounds") or 0) < mend_rounds(p, v["seconds"]):
@@ -846,7 +848,7 @@ def make(p, wd, now, have=None):
         if "film" in have and p.get("filmed") == int(p.get("rounds") or 0): pass
         else:
             p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd); p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)
-            dump("comic.json", record(p, script, v, made)); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"]})
+            dump("comic.json", record(p, script, v, made)); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"]}); p["filmed"] = int(p.get("rounds") or 0); _keep(p)
     rec = load("comic.json")                                                                           # 8. the cover, the title, the chapters
     if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
     else: cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
