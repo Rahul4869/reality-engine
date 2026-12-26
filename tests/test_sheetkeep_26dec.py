@@ -87,3 +87,10 @@ def test_a_film_the_old_code_closed_goes_on_when_the_desk_empties_that_cell(one,
     """Its row says "none: nobody could draw ...": emptied by hand it is the same film, with its voices, its number and what it has spent."""
     one("LONG_ALONE", LOOK); new = _new(); _refuses(monkeypatch, new[0], 2); a = _start(tmp_path); p = SPL.alone(); SPL.end(p, "none: nobody could draw the mother"); assert SPL.alone() is None
     core.store().update("Stories", "id", p["id"], {"short_id": ""}); spoken = []; speak = SF.speak; monkeypatch.setattr(SF, "speak", lambda *x: spoken.append(1) or speak(*x)); b = _start(tmp_path); assert b["id"] == a["id"] and "the desk looks" in b["waits"] and not spoken, b
+
+def test_a_faulty_picture_of_a_long_film_gets_its_second_try(one, steps, monkeypatch, tmp_path):
+    """Run 51870381754: "no second picture is bought for 5: the film has used what a bought film may cost", after Rs 33 of 976. The Short's rule (a person seen for longer than ALONE_S is a clip) counted 90 clips as still owed to a film that has 4."""
+    from whatifs import storyshort as ST
+    one("LONG_ALONE", LOOK); monkeypatch.setattr(ST, "ALONE_S", 0.0); fs = SPL.alone()["film"]["script"]; assert len(ST.filmed(fs)) > len(SPL.clips(fs)) + 2; seen = []
+    monkeypatch.setattr(PICS, "look", lambda f, fs, k, *a, **q: seen.append(k) or ({"faults": [("arm", "a third arm")], "appeal": 2.0, "draw": "two arms"} if k == 6 and seen.count(6) == 1 else {"faults": [], "appeal": 7.0, "draw": ""})); r = _start(tmp_path)
+    assert seen.count(6) == 2 and "shot 6" not in r["waits"], (r, seen)

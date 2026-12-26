@@ -445,7 +445,7 @@ def counted(p, ep, by, todo, clips, sec):
     spent, less the looks and the judge that are to come."""
     from whatifs.core import flush_costs
     xs = ST.shots(p["film"]["script"]); m = by[-1]; again = lambda n: math.ceil(n * (1 + STR.AGAIN))      # at the price its seller books (sellers.usd), never below the price line's: a line that counts low would let it buy more
-    PICS._counted(by, p["film"]["script"], ep, {k: [""] for k in SPL.drawn(p["film"]["script"]) if k not in todo}, {k: [""] for k, x in enumerate(xs, 1) if x["clip"] and k not in clips})
+    PICS._counted(by, p["film"]["script"], ep, {k: [""] for k in SPL.drawn(p["film"]["script"]) if k not in todo}, {k: [""] for k in range(1, len(xs) + 1) if k not in clips})      # every other shot is no clip still to come: the Short's rule (storyshort.filmed) found 90 in a film that has 4, and no second try was ever bought (26 Dec 2026)
     flush_costs(); L = price(len(todo), len(clips), sec, _shown(p, sec), writing=False, spoken=True, ep=ep, **extra(p, ("people",)))["lines"]; left = _most(p) - _spent(ep) - sum(v for k, v in L.items() if k not in ("pictures", "clips"))
     c = PICS._count(ep); c.update(most=round(max(0.0, min(left, again(len(todo)) * m._price(m.PICTURE) + again(len(clips)) * m._price(m.CLIPS[0]))), 2), spent=0.0, asked=True)      # its own stop, from its own price lines: never the Short's (storypics.rest_inr counts a Short's shots)
 
