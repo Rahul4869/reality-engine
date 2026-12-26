@@ -2203,6 +2203,7 @@ DEFAULTS = {
  "SILENCE_SINCE": ("", "auto - FOREVER 1: the first running tick with a slot in the plan (the silence is counted from here); empty in a pause and while the month is all out"),
  "SILENCE_TOLD_AT": ("", "auto - FOREVER 1: when the card of the silence was last sent (again after 7 days)"),
  "SILENCE_STOP": ("", "auto - FOREVER 1: time|code|why - what last stopped the job that makes the Shorts before it began; empty after a Short was made"),
+"COMIC_DRAWER": ("cutout", "JOB 84: who draws a long film: \"cutout\" (the library of flat drawings) or \"stage\" (our own stage, jointed figures in real rooms); a film is written for the drawer it will have and keeps it"),
 }
 _settings_cache = None
 def settings(refresh=False) -> dict:
