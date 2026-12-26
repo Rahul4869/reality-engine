@@ -333,9 +333,9 @@ from whatifs import storyshort as SS
 def test_the_law_keeps_its_seven_rules_and_adds_the_arc_and_the_ends_numbered():
     t = SS._file("LONG_LAW.md"); head, arc = t.split("THE ARC AND THE ENDS", 1)
     assert t.isascii() and "\r" not in t and len([l for l in t.splitlines() if l.startswith("- ")]) == 7 and not [l for l in arc.splitlines() if l.startswith("- ")]
-    nums = [int(l.split(".")[0]) for l in arc.splitlines() if l[:1].isdigit()]; assert nums == list(range(1, 20))
-    for w in ("1,700 to 2,000 words", "0 to 15 s", "To 3:30", "At 40 per cent", "To 75 per cent", "To 90 per cent", "first picture returns", "9 s between two new", "35 s", "paid twice",
-              "40 per cent of the jokes", "No joke while", "each half", "Exactly one question", "last 120 s", "14 words", "0 to 3 s one tiny wrong thing", "by 12 s the rule", "by 25 s the first laugh",
+    nums = [int(l.split(".")[0]) for l in arc.splitlines() if l[:1].isdigit()]; assert nums == list(range(1, 25))      # Job 82: 20 to 24 are new (was 1 to 19)
+    for w in ("1,700 to 2,000 words", "0 to 15 s", "To 3:30", "At 40 to 55 per cent", "To 75 per cent", "To 90 per cent", "first picture returns", "9 s between two new", "35 s", "paid twice",
+              "40 per cent of the jokes", "No joke while", "None to two true facts", "Exactly one question", "last 120 s", "14 words", "0 to 3 s one tiny wrong thing", "by 12 s the rule", "by 25 s the first laugh",
               "by 30 s one second of the worst", "no greeting", "8 to 12 chapters", "named as a joke", "heart, laugh, riddle", "last 12 s speak into one next film", "NEXT_FILM"):
         assert w in arc, w
 
@@ -714,3 +714,58 @@ def test_job82_d18_readers_say_wants_and_lost_and_name_what_breaks_the_one_rule(
     w = Writer(bored=lambda p: asked.append(p) or {"windows": [], "facts": []})
     CW.bored_step(lines, bored, [], CW.Purse("D2", spent=lambda ep: 0.0), w, CW.Book("D2", str(tmp_path / "b")), said)
     assert "WHAT THE READERS NAMED\nwindow 7, a reader was lost: who is Tom" in asked[0]
+
+
+# ------------------------------------------------------------------ Job 82 E: the law in the writer's words, and no order grows without need
+def test_job82_e19_the_law_says_the_new_things_in_the_writers_words():
+    t = SS._file("LONG_LAW.md"); arc = t.split("THE ARC AND THE ENDS", 1)[1]; pt = {int(l.split(".")[0]): l for l in arc.splitlines() if l[:1].isdigit()}
+    assert "caused by the one before (BUT, SO), never a list" in pt[3] and "40 to 55 per cent" in pt[5] and "every step that bit him in the first half carries him" in pt[7] and "the great choice" in pt[7]
+    assert "at most 12 places, each named the same way every time" in pt[10] and "At least four joke kinds" in pt[12] and "only seen" in pt[12] and "None to two" in pt[14]
+    assert "the first laugh by 25 s" in pt[2] and "by 25 s the first laugh" in pt[17], "points 2 and 17 agree"
+    assert "The last picture is never broken: his own situation sends us on" in pt[19]
+    assert "holds its maker too" in pt[20] and "shut in a picture before 50 s" in pt[21] and "what he gives up is his own" in pt[22] and "keeps to the rule; never a trick" in pt[23] and "One end, not five" in pt[24]
+
+
+JOB81_LETTERS = {"LAW": 3225, "SPINE": 1144, "MEND": 174, "WORDS_ASK": 1426, "WEAK_ASK": 296, "READER": 359, "BORED": 364, "STRANGER": 387, "SHOTS": 3646, "SEEN_NOTE": 0}      # the letters before Job 82
+
+
+def test_job82_e20_what_one_call_reads_is_at_most_1500_letters_longer_than_before():
+    law = len(CW.law()) - JOB81_LETTERS["LAW"]
+    grew = {k: len(getattr(CW, k)) - JOB81_LETTERS[k] + (law if k in ("SPINE", "MEND", "WORDS_ASK", "WEAK_ASK", "BORED") else 0) for k in JOB81_LETTERS if k not in ("LAW", "SEEN_NOTE")}
+    grew["SHOTS"] += len(CW.SEEN_NOTE); print("letters more than before Job 82:", grew)
+    assert all(v <= 1500 for v in grew.values()), grew
+
+
+# ------------------------------------------------------------------ Job 82 TESTS: a made-up paper of 12 scenes with seen, hold, still, felt passes whole; the price of a 600 s film
+def lines82():
+    ls = good()
+    for i, l in enumerate(ls): l["seen"] = f"the kettle steams by window {i}"
+    for i, h in ((12, 0.5), (52, 0.5), (92, 0.5), (16, 1.0), (56, 1.0)): ls[i].update(hold=h); ls[i + 1]["new"] = True      # the line after a hold brings something new
+    for i in (25, 105): ls[i]["felt"] = "wonder"
+    for i in range(124, 133): ls[i].update(still=True, joke=0, hurt=False, felt="warm" if i == 128 else "")
+    ls[149]["say"] = "the man and the kettle wait now for NEXT_FILM"
+    return ls
+
+
+def test_job82_a_made_up_paper_of_12_scenes_with_seen_hold_still_and_felt_passes_whole(tmp_path):
+    class W82(Writer):
+        def __init__(self): super().__init__(); self.lines = lines82()
+    w = W82(); got = CW.run(IDEA, "T82", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
+    assert len(got["paper"]["scenes"]) == 12 and got["soft"] == [] and CW.counts(got["lines"], CW.estimate(got["lines"]), rows=got["rows"]) == []
+    assert sum(l["hold"] for l in got["lines"]) == 3.5 and sum(l["still"] for l in got["lines"]) == 9 and [l["felt"] for l in got["lines"]].count("wonder") == 2
+    assert all(l["seen"] for l in got["lines"]) and CW.rows_faults(got["rows"], got["lines"], CW.cast(got["lines"], got["paper"])) == []
+
+
+def test_job82_the_price_of_a_600_s_film_with_the_longer_orders_stays_under_the_stop_of_450(capsys):
+    from whatifs import comicfilm as CF
+    sp = json.dumps(spine()); act = json.dumps([{"say": l["say"], "who": l["who"], "seen": l["seen"]} for l in lines82()[:50]]); win = CW._shown_windows([CW.read_line(l) for l in lines82()], CW.windows(lines82()), range(6))
+    asked = {"spine": (CW._system(CW.SPINE), "THE IDEA\n" + IDEA["title"]), "strangers": (CW.STRANGER, CW.tell(spine())), "mend": (CW._system(CW.MEND), sp), "words": (CW._system(CW.WORDS_ASK), sp + act),
+             "weak": (CW._system(CW.WEAK_ASK), win), "readers": (CW.READER, win), "bored": (CW._system(CW.BORED), win), "shots": (CW._shots_system(CW.cast(good())), CW.SEEN_NOTE + win), "reshoot": (CW._shots_system(CW.cast(good())), win)}
+    steps_inr = {}
+    for k, (system, prompt) in asked.items():
+        role, n = CW.ROLE[k][0], CW.CALLS.get(k, 1); mt = CW.sized(role, CW.STEP_INR[k] / n, system, prompt)
+        steps_inr[k] = round(n * CW.price(role, (CW._in(system, prompt), mt)), 2)
+        assert mt > 4000 or k in ("strangers", "readers", "reshoot", "weak", "bored"), (k, mt)      # the words still have room for an act of lines with their seen
+    plan = CF.plan_inr(600); total = sum(steps_inr.values()) + plan["voices"] + plan["pictures"] + plan["second look"] + plan["door's look"]
+    print("Job 82 price of a 600 s film, rupees:", steps_inr, "writing", round(sum(steps_inr.values()), 2), {k: round(v, 2) for k, v in plan.items() if k not in ("writing", "all")}, "total", round(total, 2))
+    assert total < CF.S("COMIC_FILM_MAX_INR", float) == 450.0 and plan["voices"] == pytest.approx(CF.voice_inr(600)) and CF.voice_inr(600) > CF.voice_inr(600, cheap=True), "the good voice, both looks"
