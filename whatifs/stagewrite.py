@@ -622,10 +622,10 @@ def close(rows, lines, clock=None):
 
 # ------------------------------------------------------------------ after the voice: the same mends on the real clock
 def _off(rows, lines, clock):
-    """Does the table break a count of time on this clock: a shot over LONGEST_S, the mean over MEAN_MOST, two inserts in a row, twice INSERT_EVERY_S without one where a line has words to show?"""
-    d = CW.lengths(rows, lines, clock); at = [0.0] + [CW._start(r, clock) for r in rows if r["kind"] == "insert"] + [clock["words"][-1]["t1"]]
+    """Does the voice break a count of time: a shot over LONGEST_S, the mean over MEAN_MOST, two inserts in a row, or twice INSERT_EVERY_S without an insert where the estimated clock kept that?"""
+    d = CW.lengths(rows, lines, clock); gap = lambda c: max(b - a for a, b in zip(x := [0.0] + [CW._start(r, c) for r in rows if r["kind"] == "insert"], x[1:] + [c["words"][-1]["t1"]]))
     return (max(d) > CW.LONGEST_S + 1e-6 or sum(d) / len(d) > SR.MEAN_MOST + 1e-6 or any(a["kind"] == b["kind"] == "insert" for a, b in zip(rows, rows[1:]))
-            or (any(b - a > 2 * SR.INSERT_EVERY_S for a, b in zip(at, at[1:])) and inserts(rows, lines, clock) != rows))
+            or gap(clock) > 2 * SR.INSERT_EVERY_S >= gap(CW.estimate(lines)))
 
 
 def measure(rows, lines, spine, rooms, clock):

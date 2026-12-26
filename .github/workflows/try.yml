@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "git fetch -q --depth=1 origin a32b992d33d4e77b1d9c9ec6503b0ed4913b5cce && git worktree add -q /tmp/base FETCH_HEAD && echo BASE-OK; export W=$PWD; printf '%s\\n' new:tests/test_comicfilm.py base:tests/test_comicfilm.py new:tests/test_comicidea.py base:tests/test_comicidea.py new:tests/test_filmlaws_26dec.py base:tests/test_filmlaws_26dec.py new:tests/test_job90.py base:tests/test_job90.py new:tests/test_loss_sticks_26dec.py base:tests/test_loss_sticks_26dec.py new:tests/test_rehearse_22dec.py base:tests/test_rehearse_22dec.py new:tests/test_stagecheck.py base:tests/test_stagecheck.py new:tests/test_stagefilm.py base:tests/test_stagefilm.py new:tests/test_stagewrite.py base:tests/test_stagewrite.py new:tests/test_b_years2_24dec.py base:tests/test_b_years2_24dec.py new:tests/test_j91_a.py new:tests/test_stagejob.py new:tests/test_job89.py new:tests/test_job65_taught.py new:tests/test_v12_b10.py new:tests/test_v12_money.py new:tests/test_sheetkeep_26dec.py new:tests/test_comiccheck.py new:tests/test_set_film.py new:tests/test_stage1b.py new:tests/test_sound_anew_24dec.py new:tests/test_remix_24dec.py new:tests/test_batch2_join_22dec.py new:tests/test_v12_floor.py new:tests/test_v12_floor_report.py new:tests/test_v12_inside.py new:tests/test_v12_motion.py new:tests/test_tools_clip_sound.py  | timeout 4700 xargs -P 4 -I{} sh -c 'x={}; s=${x%%:*}; f=${x#*:}; n=$s-$(basename $f .py); d=$W; [ $s = base ] && d=/tmp/base; cd $d && timeout 2000 python -m pytest -v -p no:cacheprovider $f > $W/out/$n.log 2>&1; r=$?; echo \"DONE $r $n\"'"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2

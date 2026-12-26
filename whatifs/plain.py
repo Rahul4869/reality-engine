@@ -61,6 +61,8 @@ TABLE = {
     "occasion": (DEADLINE, "An occasion special", "{labels}", FREE, "{default}"),
     "replan": (DEADLINE, "The week's plan", "Approve all starts it; Not now keeps the plan you have", FREE, "{default}"),
     "linkpack": (DEADLINE, "Link each Short to its long video", "add the links in YouTube Studio, then tap Done", FREE, "{default}"),
+    "hit_lead": (DEADLINE, "A hit: send its viewers on", "set its Related video in YouTube Studio, then tap Done", FREE, "{default}"),      # JOB 65 part 5
+    "studio_week": (DEADLINE, "Look into YouTube Studio", "look for a warning, a claim or a message, then tap Done", FREE, "{default}"),      # JOB 65 part 6
     "api_audit_wait": (STOPS, "Google's audit answer", "when Google approves, write approved in your Sheet, on the line the card names", FREE, "new videos stay paused"),
     "repair_waiting": (DEADLINE, "The pipeline's code needs a repair", "open its page and do what the card says, then tap Done", FREE, "the fault stays as it is"),
     "model_dead": (STOPS, "A model stopped working", "{labels}", FREE, "{default}"),

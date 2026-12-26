@@ -37,6 +37,7 @@ def fal_run(model_id, args, timeout=900):
         try: s = requests.get(st_url, headers=FH(), timeout=30).json()
         except (requests.RequestException, ValueError) as e:          # v8.9.3: one bad status answer no longer abandons a job that is already paid for
             log(f"fal status check failed ({str(e)[:120]}) - asking again", "WARN"); time.sleep(5); continue
+        if s.get("status") == "COMPLETED" and (s.get("error") or s.get("error_type")): raise RuntimeError(f"fal failed: the job said COMPLETED with an error inside ({str(s.get('error_type') or 'error')[:60]})")      # JOB 65 (1d): fal's queue page - a failed request is COMPLETED too, with error or error_type: a failed job, its result never fetched
         if s.get("status") == "COMPLETED": break
         if s.get("status") in ("FAILED", "ERROR"): raise RuntimeError(f"fal failed: {s}")
         time.sleep(3)
@@ -65,6 +66,7 @@ def fal_settle(err, timeout=600):
     while time.time() - t0 < timeout:
         try: s = requests.get(st_url, headers=FH(), timeout=30).json()
         except (requests.RequestException, ValueError) as e: log(f"fal status check failed ({str(e)[:120]}) - asking again", "WARN"); time.sleep(5); continue
+        if s.get("status") == "COMPLETED" and (s.get("error") or s.get("error_type")): return None      # JOB 65 (1d): a failed job, as fal_run reads it
         if s.get("status") == "COMPLETED": break
         if s.get("status") in ("FAILED", "ERROR"): return None
         time.sleep(3)
@@ -245,7 +247,7 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
     if seed is not None: args["seed"] = int(hashlib.md5(str(seed).encode()).hexdigest()[:7], 16)
     def _run(m):                                             # PATCH1 A1 (M4): a job fal took and may bill leaves its row (marked unsettled), then the error goes on
         usd = S("PRICE_THUMB_USD", float) if premium else still_usd(w, h)
-        try: return fal_buy(usd, m, args)
+        try: o = fal_buy(usd, m, args)
         except FalUnsettled as u:
             cost("image_premium" if premium else "image", "fal", 1, usd, episode, basis="unsettled")
             def _settle(u=u):                                # JOB 19 (4): the same job, asked again - its picture fetched, nothing bought (its row is the one above; u is bound now: the except's name is gone after it)
@@ -253,6 +255,10 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
                 if not o: return None
                 url_ = o["images"][0]["url"]; _paid_dl(url_, path); return path, url_
             u.settle = _settle; raise
+        if isinstance(o, dict) and isinstance(o.get("has_nsfw_concepts"), list) and True in o["has_nsfw_concepts"]:      # JOB 65 (1a): fal's own safety flag (its page's output schema): paid, a black picture -
+            cost("image_premium" if premium else "image", "fal", 1, usd, episode)                                     # booked, never fetched or looked at; the steward's next maker draws it, as after a refusal
+            raise RuntimeError(f"{m}: fal's own safety check refused the picture (paid, never used)")
+        return o
     if not watched: out = _run(model)
     else:
         from whatifs import steward as STW
