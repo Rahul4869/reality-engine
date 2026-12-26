@@ -148,6 +148,22 @@ def old_shipped(monkeypatch):
     if os.path.basename(os.environ.get("PYTEST_CURRENT_TEST", "").split("::")[0]) in SHIPPED_BEFORE_FILES:
         for k, v in SHIPPED_BEFORE.items(): monkeypatch.setitem(core.DEFAULTS, k, (v, *core.DEFAULTS[k][1:]))
 
+SHELF_ON_FILES = ("test_b_years2_24dec.py", "test_c2_long_stop.py", "test_claude_end_24dec.py", "test_duet_resil_guards.py", "test_gap_a1_24dec.py", "test_livesim.py", "test_refused_24dec.py", "test_standin_writer_25dec.py", "test_row30_24dec.py", "test_steady_24dec.py", "test_v94a.py")
+
+@pytest.fixture(autouse=True)
+def old_shelf(monkeypatch):
+    """26 December 2026: the free shelf of 3D Short stories and old long drafts is off (preprod.OLD_SHELF, STORY_AHEAD_N 0); the older tests of those roads switch it on. As it ships: test_newworld_26dec.py"""
+    if _test_file() in SHELF_ON_FILES:
+        from whatifs import preprod as PP
+        monkeypatch.setattr(PP, "OLD_SHELF", True); monkeypatch.setitem(core.DEFAULTS, "STORY_AHEAD_N", ("30", core.DEFAULTS["STORY_AHEAD_N"][1]))
+
+@pytest.fixture(autouse=True)
+def no_long_look(monkeypatch):
+    """26 December 2026: the lab's weekly long film is picked from fresh uploads, which in fake mode change by the day: only its own test looks (test_newworld_26dec.py)."""
+    if _test_file() != "test_newworld_26dec.py":
+        from whatifs import outlier_lab as OL
+        monkeypatch.setattr(OL, "_long", lambda seen: None)
+
 @pytest.fixture(autouse=True)
 def the_3d_road(monkeypatch):
     """The 3D story Shorts ship OFF (26 Dec 2026, test_no3d_26dec.py); the tests of that road, whose code stays, run it."""

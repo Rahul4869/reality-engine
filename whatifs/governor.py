@@ -1,6 +1,6 @@
 """The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. See docs/CURRENT/SYSTEM.md."""
-import contextlib, datetime as dt, re, threading
-from whatifs.core import S, store, month_spend, unread_costs, lifetime_spend_usd, now_utc, set_setting, log
+import contextlib, datetime as dt, json, re, threading
+from whatifs.core import DEFAULTS, S, store, month_spend, unread_costs, lifetime_spend_usd, now_utc, set_setting, log
 
 def month_key(s):
     """'2027-03', '2027-03-01', '01/03/2027', '3/1/2027', 'Mar 2027' or a Sheets date number -> '2027-03'. Unknown -> ''."""
@@ -257,12 +257,12 @@ def long_first():
     return STY.on() and S("COMIC_ON", bool)
 
 def shorts_plan(now=None):
-    """The count of Shorts the month plans: SHORTS_PER_MONTH; while the story road runs: SHORTS_BESIDE_LONG at most, less where the month's entry in PUSH_MONTH_SHORTS says less.
+    """The count of Shorts the month plans: SHORTS_PER_MONTH; while the story road runs: SHORTS_BESIDE_LONG at most, less where the month's entry in PUSH_MONTH_SHORTS says less while the push runs.
     It holds with COMIC_ON FALSE too: that cell switches only the long films' money, price and count."""
     from whatifs import storyshort as STY
     if not STY.on(): return max(0, S("SHORTS_PER_MONTH", int))
     from whatifs import push as PU
-    most = max(0, S("SHORTS_BESIDE_LONG", int)); said = PU.month_shorts().get((now or now_utc()).strftime("%Y-%m"))
+    most = max(0, S("SHORTS_BESIDE_LONG", int)); said = PU.month_shorts().get((now or now_utc()).strftime("%Y-%m")) if PU.on(now) else None      # ruling 7 (26 Dec): an entry counts only while the push runs
     return most if said is None else min(most, said)
 
 def max_long_videos():
@@ -360,11 +360,22 @@ def begun_films():
     for p in (SPL.current() if S("SET_ON", bool) else None, SPL.alone()):
         ep = str(p["film"].get("ep") or "") if p else ""
         if ep and (had := _paid_for({ep})) > 0: out[ep] = max(0.0, SF._most(p) - had)
-    if S("COMIC_ON", bool):      # the film of our own stage in the making (whatifs/comicfilm.py)
-        from whatifs import comicfilm as CF
-        p = CF.current()
-        if p and (had := CF._had(p["id"])) > 0: out[p["id"]] = max(0.0, CF.stop(p) - had)
+    if c := _begun_comic(): out[c[0]] = c[1]
     return list(out.items())
+
+def road(name):
+    """A module of the film road (whatifs/<name>.py) where this version has it, else None: missing = as before. One that is there and breaks still raises."""
+    import importlib
+    try: return importlib.import_module("whatifs." + name)
+    except ModuleNotFoundError as e:
+        if e.name != "whatifs." + name: raise
+        return None
+
+def _begun_comic():
+    """Ruling 13 (26 Dec): (its id, what it may still cost) of the long film of the film road that is in the making and has something spent, or None."""
+    CF = road("comicfilm"); p = CF.current() if CF else None
+    had = CF._had(p["id"]) if p else 0.0                     # what is spent and what is ordered; what it may still cost is up to its own stop
+    return (str(p["id"]), max(0.0, CF.stop(p) - had)) if had > 0 else None
 
 def film_room_inr(ref="", but=(), now=None):
     """LONG FILMS FIRST: what a film may take now - production's room, less what other jobs hold, less what is begun and has no living job still needs, so that no half-made Short or film is left standing. A Short that is not
@@ -372,7 +383,9 @@ def film_room_inr(ref="", but=(), now=None):
     from whatifs import outbook as OB
     others = OB.others_inr(again=True); by, live = OB.held(ref); near = cap_inr() - own_spend_inr() - lowered_inr() < OB.NEAR_INR
     room = production_room_inr() + (others if near else 0.0) - sum(by.values())      # near the month's end remaining_inr took them off already
-    return room - sum(r for _n, ids, r in begun_shorts(now) if not ids & (live | set(but))) - sum(r for ep, r in begun_films() if ep != ref and ep not in live)
+    # long_kept counts the film road's begun film among those still owed: a new ask that takes `kept` off as well (no ref, no begun Short) must not take its money twice
+    c = _begun_comic() if not ref and not but and long_first() else None; twice = c[0] if c and long_kept(now) else None
+    return room - sum(r for _n, ids, r in begun_shorts(now) if not ids & (live | set(but))) - sum(r for ep, r in begun_films() if ep not in (ref, twice) and ep not in live)
 
 def begun_next(now=None):
     """The begun Short that the road takes up next, as begun_shorts says it, or None."""
@@ -441,7 +454,15 @@ def own_spend_inr(now=None):
     less the credit's wide lanes' own cover (finance.wide_cover, v12 V4c step 2: a row of a wide lane is never his money) and less what his Google
     credit paid of Google's own rows (finance.google_cover, ruling 9: 0 until his claim tap and while Google pauses it)."""
     from whatifs.org import finance as FIN
-    return month_spend() - FIN.cover(now) - FIN.wide_cover(now) - FIN.google_cover(now)
+    return month_spend() - FIN.cover(now) - credit_past_cover_inr(now) - FIN.wide_cover(now) - FIN.google_cover(now)
+
+def credit_past_cover_inr(now=None):
+    """Ruling 35 (26 Dec 2026): what the free credit pays is covered by the credit's own rest, not counted as the month's money - also past CREDIT_COVER_MONTH_MAX_INR, where finance.cover ends. The meter's covered part never
+    passes the credit less its floor; the month's held figure (CLAUDE_CREDIT_COVERED) keeps it after the line's last day."""
+    from whatifs.org import finance as FIN
+    if not FIN.on(): return 0.0
+    now = now or now_utc(); paid = max(FIN._f(FIN._held().get(now.strftime("%Y-%m"))), FIN.credit(now)["covered_month"])
+    return max(0.0, paid - FIN.cover(now))
 
 def lowered_inr():
     """BOARD row 18 (24 Dec 2026): by how much this month's cost rows were made smaller by hand (unwatched.check_spend): the stop goes by what was paid."""
@@ -576,10 +597,63 @@ def long_kept(now=None, left=None):
     return min(left, keep)
 
 def long_price(margin=False):
-    """What one of long_kept's long films costs (long films first: COMIC_FILM_MAX_INR, its own stop): while the stories run the most a set's film may cost (its own stop, so no margin on top), else the old long video's estimate, with the safety margin when it is asked for."""
+    """What one of long_kept's long films costs (long films first: COMIC_KEEP_INR, what the last ones really cost, never above COMIC_FILM_MAX_INR, its own stop): while the stories run the most a set's film may cost (its own stop, so no margin on top), else the old long video's estimate, with the safety margin when it is asked for."""
     from whatifs import storyshort as STY
-    if long_first(): return S("COMIC_FILM_MAX_INR", float)
+    if long_first(): return _kept_inr("COMIC_KEEP_INR", S("COMIC_FILM_MAX_INR", float))
     return S("SET_COST_MAX_INR", float) if STY.on() else full_episode_inr() * (S("BUDGET_SAFETY_MARGIN", float) if margin else 1.0)
+
+# ---------------------------------------------------------------- 26 Dec 2026: WHAT IS KEPT FOLLOWS WHAT A FILM REALLY COSTS (rulings 4 and 8). No stop moves: the keeps are only what the month's sums count
+REDRAWN = "story_scene_of"      # the maker of a Short out of a long film's scene marks the Short's row, or its story's json on tab Stories
+
+def _kept_inr(cell, stop):
+    """What a keep cell says, never above the stop; the stop itself where it says nothing."""
+    try: k = float(S(cell) or 0)
+    except (TypeError, ValueError): k = 0.0
+    return min(k, stop) if k > 0 else stop
+
+def redrawn_shorts():
+    """The rows of the Shorts that are a long film's scene drawn again (REDRAWN)."""
+    from whatifs import shorts2 as SH, storyshort as STY
+    marked = set()
+    for r in STY.rows():
+        try:
+            if json.loads(r.get("json") or "{}").get(REDRAWN): marked.add(str(r.get("short_id") or ""))
+        except (ValueError, AttributeError): pass
+    return [r for r in SH._rows() if r.get(REDRAWN) or str(r.get("id") or "") in marked]
+
+def short_redrawn():
+    """Does the month's plan count a Short as a scene drawn again? Long films first, and one such Short is there. Until then every Short keeps today's price."""
+    return long_first() and bool(redrawn_shorts())
+
+def _short_stop():
+    """The most one Short may cost: STORY_FILM_MAX_INR; 0 there switches that stop off, and a keep still never passes the figure the cell came with."""
+    most = S("STORY_FILM_MAX_INR", float); return most if most > 0 else float(DEFAULTS["STORY_FILM_MAX_INR"][0])
+
+def redrawn_inr():
+    """What the plan counts for one redrawn Short (SHORT_KEEP_INR), never above the Short's stop. The stop itself is not touched."""
+    return _kept_inr("SHORT_KEEP_INR", _short_stop())
+
+def keeps_write():
+    """THE ONE WRITER of the two keeps; the daily money step calls it (costguard.spend_monitor). A long film still owed keeps the dearest of the last three finished ones and a tenth, never above COMIC_FILM_MAX_INR; fewer than three: empty = that stop.
+    A redrawn Short: the dearest of the last five and a tenth, never above STORY_FILM_MAX_INR; none yet: the cell stays. A film's cost is every row of Cost_Log with its id. Nothing is written while a cost cannot be read.
+    Returns the cells written."""
+    if costs_unread(): return {}
+    from whatifs import shorts2 as SH
+    def dearest(rows, n):
+        got = []
+        for r in sorted(rows, key=lambda r: str(r.get("ts") or ""), reverse=True):
+            cost = _paid_for({str(r["id"])}) if r.get("id") else 0.0
+            if cost > 0: got.append(cost)
+            if len(got) == n: break
+        return got
+    keep = lambda got, stop: str(round(min(max(got) * 1.1, stop), 2))
+    films = dearest([r for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("format") == "comic"], 3)
+    shorts = dearest([r for r in redrawn_shorts() if SH._made(r)], 5)
+    want = {"COMIC_KEEP_INR": keep(films, S("COMIC_FILM_MAX_INR", float)) if len(films) == 3 else ""}
+    if shorts: want["SHORT_KEEP_INR"] = keep(shorts, _short_stop())
+    moved = {k: v for k, v in want.items() if str(S(k) or "") != v}
+    for k, v in moved.items(): set_setting(k, v)
+    return moved
 
 def long_shut_note(now=None):
     """P1: the tick writes the month in which long videos were last shut (LONG_SHUT_MONTH), once a month; a read never writes."""
@@ -911,6 +985,7 @@ def full_episode_inr(kling=None, kind=None, ep=None):
 def short_inr():
     """What one Short costs as the month's plan counts it: the estimate of each Short format, weighted by the formats' shares."""
     from whatifs import costguard as CG, formats as FMT
+    if short_redrawn(): return CG.total(CG.lines("redrawn"))      # ruling 8 (26 Dec): a long film's scene drawn again has its own price line
     sh = FMT.plan_shares(); tot = sum(sh.values()) or 1                # PART B C, rule h10: a whole story is counted as the month carries it (formats.whole_carried)
     return sum(CG.total(CG.lines("short", fmt=f)) * w for f, w in sh.items() if w) / tot
 
@@ -953,6 +1028,7 @@ def plan_parts():
     LL = [] if lf else CG.lines("long"); lo, ls = (long_price(), 0.0) if lf else split_of(LL); ml = 1.0 if lf else m; sh = FMT.plan_shares(); tot = sum(sh.values()) or 1; so = ss = gs = 0.0      # PART B C, rule h10: a whole story counts as the month carries it
     for f, w in sh.items():
         SL = CG.lines("short", fmt=f); o, s_ = split_of(SL); so += o * w / tot; ss += s_ * w / tot; gs += FIN.google_line_inr(SL) * w / tot
+    if short_redrawn(): so, ss, gs = short_inr(), 0.0, 0.0      # no bought second, no line of Google's
     gcr = min(FIN.google_credit_inr(), n_long * FIN.google_line_inr(LL) + n_short * gs)      # ruling 9: his Google credit pays Google's own lines - the month's room for the rest grows by it
     room = month_room_inr() + gcr; res = max(0.0, S("MONTH_RESERVE_INR", float))
     secs = n_long * ls * ml + n_short * ss; left = room - res - n_long * lo * ml - n_short * so

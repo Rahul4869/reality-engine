@@ -4,8 +4,7 @@ request, so setup writes its shipped value on his Sheet: no one-time move is nee
 from whatifs import core
 
 
-def test_the_survival_words_are_searched_by_the_weekly_scout():
+def test_the_weekly_scout_searches_the_long_story_niches_own_words():      # 26 Dec 2026: the survival words were a kind that is closed
     qs = [x.strip() for x in core.DEFAULTS["SCOUT_QUERIES"][0].split("|")]
-    assert qs[:4] == ["what if you", "what if your", "what if earth", "what if the"]
-    assert {"if you ever", "what to do if", "how to survive"} <= set(qs) and len(qs) == len(set(qs)) == 7
+    assert qs == ["what if you", "what if your", "what if you could", "what if you woke up", "what if you were the only", "what if you had"]
     assert core.DEFAULTS["TECHNIQUE_QUERY"][0] == "what if you" == core.DEFAULTS["OUTLIER_LAB_QUERY"][0]
