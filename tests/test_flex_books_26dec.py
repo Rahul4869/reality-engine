@@ -31,7 +31,7 @@ def live(monkeypatch):
         held.append(G._OUT["inr"]); return _ok(tier="standard")
     seen = K.install(monkeypatch, net)
     yield {"gate": gate, "done": done, "late": late, "held": held, "net": seen}
-    gate.set()
+    gate.set(); M._CUR.task = ""; M._CALL.task = ""
 
 
 def _ok(tier=None, in_tok=1000, out_tok=200):

@@ -18,7 +18,8 @@ def live(monkeypatch):
     core.set_setting("BATCH_ON", "FALSE")
     core.set_setting("FLEX_LOOKS_ON", "TRUE")
     M._CUR.task = ""; M._CALL.task = ""; M._CALL.last = {}
-    return known
+    yield known
+    M._CUR.task = ""; M._CALL.task = ""      # JOB 68: a look's task never reaches the next test of this thread (a later bare _gemini call would read it as a judgement)
 
 
 def _ok(tier=None, in_tok=1000, out_tok=200, text='{"ok": 1}', headers=None):
@@ -101,7 +102,7 @@ def test_refused_then_normal_call_once(live, monkeypatch, refusal):
 
 # ------------------------------------------------------------------ 3. too slow, then normal once and one booking (late answer never doubles)
 def test_too_slow_then_normal_once_and_one_booking(live, monkeypatch):
-    monkeypatch.setattr(M, "FLEX_WAIT_S", 0.05)
+    monkeypatch.setattr(M, "FLEX_WAIT_S", 0.05); monkeypatch.setattr(M, "FLEX_WAIT_MIN_S", 0.01)      # JOB 68 part 4: a wait under FLEX_WAIT_MIN_S asks normally - this one is short only to keep the test fast
     release = threading.Event(); late_done = threading.Event()
     def handler(method, url, kw):
         if kw["json"].get("serviceTier") == "flex":

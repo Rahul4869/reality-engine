@@ -23,7 +23,8 @@ def live(monkeypatch, tmp_path):
     K.waits(monkeypatch)
     M._CUR.task = ""; M._CALL.task = ""; M._CALL.last = {}
     pic = tmp_path / "a.png"; pic.write_bytes(b"\x89PNG0000")
-    return {"views": [{"label": "A", "frames": [str(pic)]}]}
+    yield {"views": [{"label": "A", "frames": [str(pic)]}]}
+    M._CUR.task = ""; M._CALL.task = ""      # a look's task never reaches the next test of this thread
 
 
 def _ok(text='{"ok": 1}', finish="STOP"):

@@ -719,23 +719,73 @@ def _flex_exam(episode):
 def _flex_look(search, images, video, parts):
     if search: return False
     if images or video or parts: return True
+    if getattr(_CALL, "flex_off", None) is None: return False      # JOB 68: a text judgement is a look only inside one (ask): a task an earlier call left on this thread is none
     task = str(task_of_call() or getattr(_CUR, "task", "") or "")
     return task in FLEX_TASKS or (task in ROUTES and ROUTES[task][1] == "judge")
 
-def _slot_far(episode, hours=FLEX_SLOT_MIN_H):
-    ep = str(episode or JOB.get("episode") or "").strip()
-    if not ep: return True
-    try: row = next((r for r in store().rows("Episodes") if str(r.get("episode_id") or "").strip() == ep), None)
-    except Exception as e:
-        log(f"flex: slot for {ep} could not be read ({type(e).__name__}) - normal request", "WARN", ep); return False
+def _film(episode): return str(episode or JOB.get("episode") or "").strip()
+
+def _slot_h(episode):
+    """JOB 68 part 4 (b): hours until the film's own hour - a long video's slot (tab Episodes), a Short's hour on its open card (special_ready: release keeps
+    it), else for a story film the hour storyrun would give it now (storyrun.slot; kept for the job: a later reading is never earlier). None = no hour known
+    (far). A reading that fails = 0 (near: the normal price)."""
+    ep = _film(episode)
+    if not ep: return None
     from whatifs.core import parse_iso
-    slot = parse_iso(str((row or {}).get("slot_et") or ""))
-    return True if not slot else (slot - now_utc()).total_seconds() > hours * 3600
+    try:
+        with _FLEX_LOCK: t = _REFUSED.get(("flex_slot", ep), "")
+        if t == "":
+            st = store(); row = next((r for r in st.rows("Episodes") if str(r.get("episode_id") or "").strip() == ep), None)
+            t = parse_iso(str((row or {}).get("slot_et") or "")) or next((parse_iso(r.get("expires_at")) for r in st.rows("Owner_Actions")
+                                                                           if r.get("kind") == "special_ready" and r.get("status") == "OPEN" and str(r.get("episode_id") or "") == ep), None)
+            if not t:
+                from whatifs import storyshort as STY
+                sp = next((r for r in st.rows("Specials") if str(r.get("id") or "") == ep), None)
+                if sp is not None and STY.told(sp):
+                    from whatifs import storyrun as RUN; t = RUN.slot(now_utc())
+            with _FLEX_LOCK: _REFUSED[("flex_slot", ep)] = t
+    except Exception as e:
+        log(f"flex: the hour of {ep} could not be read ({type(e).__name__}) - normal request", "WARN", ep); return 0.0
+    return None if not t else (t - now_utc()).total_seconds() / 3600
+
+FLEX_FILM_S = 15 * 60            # JOB 68 part 4 (b): the waits of one film together never take more of its job than this
+FLEX_WAIT_MIN_S = 60             # a wait shorter than this asks at the normal price (Google's usual flex wait is 1 to 15 minutes)
+
+def _flex_wait(episode):
+    """JOB 68 part 4 (b, c): the seconds this look may wait for a half-price answer, 0 = it asks at the normal price. The smaller of FLEX_WAIT_S, what the
+    film's waits have left of FLEX_FILM_S, the job's time left beyond what must still be done (shorts2.time_left_min less shorts2.MAKE_MIN, and the film
+    judge's own judgejob.LEFT_MIN), and the time to two hours before the film's hour. Kept for the film at once (side by side looks share it); _flex_back
+    gives back what was not waited."""
+    ep = _film(episode); room = float(FLEX_WAIT_S)
+    try:
+        from whatifs import shorts2 as SH, judgejob as JJ
+        left = SH.time_left_min()
+        if left is not None: room = min(room, (left - max(SH.MAKE_MIN, JJ.LEFT_MIN)) * 60)
+    except Exception as e: log(f"flex: the job's clock could not be read ({type(e).__name__}) - normal request", "WARN", ep); return 0.0
+    h = _slot_h(ep)
+    if h is not None: room = min(room, (h - FLEX_SLOT_MIN_H) * 3600)
+    with _FLEX_LOCK:
+        used = _REFUSED.get(("flex_film", ep), 0.0); room = min(room, FLEX_FILM_S - used)
+        if room < FLEX_WAIT_MIN_S: return 0.0
+        _REFUSED[("flex_film", ep)] = used + room
+    return room
+
+def _flex_back(episode, seconds):
+    with _FLEX_LOCK: _REFUSED[("flex_film", _film(episode))] = max(0.0, _REFUSED.get(("flex_film", _film(episode)), 0.0) - max(0.0, seconds))
+
+class normal_looks:
+    """JOB 68 part 4 (a): inside this block every look of this thread asks at the normal price - a look with a clock of its own (shorts2.PICTURE_LOOK_S),
+    where half price would only mean "too slow" and a paid look nobody reads."""
+    def __enter__(self): self.was = getattr(_CALL, "normal", False); _CALL.normal = True; return self
+    def __exit__(self, *exc): _CALL.normal = self.was; return False
 
 def _use_flex(search, images, video, parts, episode):
-    if not S("FLEX_LOOKS_ON", bool) or str(episode or "") == "drift" or _flex_exam(episode): return False
+    if not S("FLEX_LOOKS_ON", bool) or str(episode or "") == "drift" or _flex_exam(episode) or getattr(_CALL, "normal", False): return False
     if not _flex_look(search, images, video, parts): return False
-    return _slot_far(episode)
+    from whatifs.core import COST_MARK
+    from whatifs import filmjudge as FJ
+    mk = str(getattr(COST_MARK, "name", "") or "")
+    return not (mk == FJ.LIVE_MARK or mk.startswith(FJ.LIVE_MARK + ":"))      # JOB 68 part 4 (c): the live judge has one try a job - a refused look would put its film off to a later job
 
 def _flex_refused(r):
     if r.status_code == 503: return True
@@ -815,7 +865,7 @@ def _flex_post(url, hdrs, body, dear, episode, mid, est, item, answered, key, wa
         except Exception as e: out = e                                     # NoRoom: nothing was sent
         with lock: st["out"] = out; cid = st.get("cid")
         if cid: _flex_late(cid, out, answered, mid, episode)
-    t = threading.Thread(target=send, name=f"gemini-flex-{mid}", daemon=True); t.start(); _flex_join(t, wait)
+    t = threading.Thread(target=send, name=f"gemini-flex-{mid}", daemon=True); t0 = _flex_now(); t.start(); _flex_join(t, wait); _flex_back(episode, wait - (_flex_now() - t0))
     with lock: done = "out" in st; out = st.get("out")
     if done:
         if isinstance(out, Exception):
@@ -870,12 +920,12 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
     est = _gem_in_most(system, prompt, images, video, parts); pin, pout, pro = _gem_prices(answered, mid); dear = (est * float(pin) + body["generationConfig"]["maxOutputTokens"] * float(pout)) / 1e6      # the most this request can cost
     url = GEM + f"models/{mid}:generateContent"; hdrs = {"x-goog-api-key": env("GEMINI_KEY")}
     use_flex = _use_flex(search, images, video, parts, episode)
-    key = _flex_key(body, episode) if use_flex else None; use_flex = bool(use_flex and _flex_open(key))
+    key = _flex_key(body, episode) if use_flex else None; use_flex = bool(use_flex and _flex_open(key)); wait = _flex_wait(episode) if use_flex else 0.0; use_flex = wait > 0
     _t0 = time.time(); item = "gemini_" + ("pro" if pro else "flash")
     try:
         if not use_flex:
             with G.holding_usd(dear): r = requests.post(url, headers=hdrs, json=body, timeout=600)
-        else: r = _flex_post(url, hdrs, body, dear, episode, mid, est, item, answered, key)
+        else: r = _flex_post(url, hdrs, body, dear, episode, mid, est, item, answered, key, wait)
     except Exception as e:                                                 # PATCH1 A2 (M5): the request was sent - it is on record before the error goes on
         if lost(e) and not getattr(e, "flex_booked", False): _unread_row(item, "google", lambda: dear, episode, mid, est)      # JOB 68 part 3: a half-price one is booked once, at its own most
         raise
