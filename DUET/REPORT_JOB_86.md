@@ -12,7 +12,8 @@ CHECK: node crowd_check.mjs -> 11 ok (same t same picture, seed, no two alike al
   no foot slides > 12 mm on drawn soles/paws [walk_by, queue, dog walk/run, terrier trot, cat walk], nobody in a thing or another person [8 places],
   no actor's face covered [4 places x 3 views], freeze holds and lets go [crowd and a dog in the air], the limits, no Math.random/clock, ASCII/LF,
   clothes quiet). node crowd_check.mjs selftest -> good build passes, 11 of 11 planted faults caught. Red before: on a git archive of 979cda3f the check
-  cannot load people_crowd.js (exit 1).
+  cannot load people_crowd.js (exit 1). The repo's tests that read the stage (7 files): 153 pass, 1 fails (test_stagecloud, row stands at its
+  most) and fails the same on 979cda3f: not touched here.
 A SCENE ASKS (on the paper, or on one shot for that shot's camera; names are people of the scene or spots of the place):
   1. "crowd": [{"n": 14, "deed": "walk_by"}, {"n": 6, "deed": "look_at", "target": "nina", "at": 0.6}]
   2. "crowd": [{"n": 10, "deed": "queue", "from": "queue", "to": [3.8, 3.65]}], "animals": [{"animal": "pigeon", "action": "peck", "spot": "front"}]
