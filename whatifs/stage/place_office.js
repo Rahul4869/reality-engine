@@ -50,7 +50,7 @@ export function place(o = {}) {
   K.see = () => {};
   const STATES = { day: { lit: '#fffaf2', shade: '#93a4c8', key: [-0.4, 0.75, 0.52], back: '#8fc4d8', pool: 1.18 }, evening: { lit: '#ffeeda', shade: '#807cb4', key: [0.62, 0.5, 0.58], back: '#4c5a8c', pool: 1.28 }, night: { lit: '#eef0ff', shade: '#6c76b0', key: [-0.35, 0.82, 0.45], back: '#1c2c52', pool: 1.42 } };
   K.light = n => { const S = STATES[n] || STATES.day; town.set(STATES[n] ? n : 'day'); lights(n, {}); U.uRimOn.value = n === 'night' ? 1 : 0; U.uKeyRoom.value.set(S.lit); U.uShRoom.value.set(S.shade);
-    pools([[-2.0, 2.4, -2.3, 1.4], [1.9, 4.6, 2.2, 4.8]].map(([x, z, tx, tz]) => ({ kind: 'cone', at: [x, HH - 0.04, z], to: [tx, 0, tz], deg: 27, col: '#ffedc4', gain: S.pool }))); return { key: S.key, back: S.back }; };
+    pools([[1.9, 4.6, 2.2, 4.8]].map(([x, z, tx, tz]) => ({ kind: 'cone', at: [x, HH - 0.04, z], to: [tx, 0, tz], deg: 27, col: '#ffedc4', gain: S.pool }))); return { key: S.key, back: S.back }; };
   K.things = { lift: { open: k => K.liftDoors.forEach(({ g, s }) => g.position.x = lx + s * (0.3 + 0.56 * k)), at: [lx + 0.95, 1.2, 0.1] } };
   K.put = { desk: [0.7, 0.76, 2.6], printer: [-4.55, 1.03, 4.2] }; K.walls = { wall: { x: -4.4, y: 1.6, z: 0.012, yaw: 0 }, lift: { x: -1.9, y: 1.5, z: 0.012, yaw: 0 } };
   K.reset = () => K.things.lift.open(0); K.update = t => { const s = 9 * 3600 + 41 * 60 + 12 + t; ck.set(Math.floor(s / 3600), Math.floor(s / 60) % 60, Math.floor(s % 60)); }; // the second hand ticks, it does not glide

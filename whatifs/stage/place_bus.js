@@ -31,7 +31,7 @@ export function place(o = {}) {
   K.see = () => {};
   const STATES = { night: { lit: '#f2f3ff', shade: '#8c9ad4', key: [0.45, 0.72, 0.52], back: '#4a6ea6', pool: 1.2 }, evening: { lit: '#fff0e0', shade: '#9a8cc4', key: [0.55, 0.55, 0.62], back: '#5a68a8', pool: 1.15 }, day: { lit: '#fffaf2', shade: '#aab8e0', key: [0.35, 0.78, 0.52], back: '#4e80b4', pool: 1.08 } };
   K.light = n => { const S = STATES[n] || STATES.day; drawTown(STATES[n] ? n : 'day'); K.strips.forEach(s => s.lp.visible = n !== 'day'); lights(n, {}); U.uRimOn.value = n === 'night' ? 1 : 0;
-    U.uKeyRoom.value.set(S.lit).multiplyScalar(1.09); U.uShRoom.value.set(S.shade).multiplyScalar(1.12); pools([2.4, -0.8].map(x => ({ kind: 'cone', at: [x, H - 0.1, 0], to: [x, 0, 0.15], deg: 29, col: CREAM, gain: S.pool }))); return { key: S.key, back: S.back }; };
+    U.uKeyRoom.value.set(S.lit).multiplyScalar(1.09); U.uShRoom.value.set(S.shade).multiplyScalar(1.12); pools([1.6].map(x => ({ kind: 'cone', at: [x, H - 0.1, 0], to: [x, 0, 0.15], deg: 29, col: CREAM, gain: S.pool }))); return { key: S.key, back: S.back }; };
   K.things = { doors: { open: k => B.open(k), at: B.at } };
   K.put = { seat: [-3.2, floor + 0.5, -0.73] }; K.walls = { inside: { x: -1.3, y: floor + 0.45, z: -(W / 2 - 0.13), yaw: 0 }, ...B.walls };
   // before the lens: the round top of the seat in front

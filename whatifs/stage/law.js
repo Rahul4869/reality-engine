@@ -20,6 +20,7 @@ export function shadeOf(key, shade) { const k = luma(key.r, key.g, key.b), s = l
 // {kind:'ground', at, dir, len, w:[half at the source, half at the end]}. col = what a lit paint is multiplied by, gain, k = how much of it.
 export const POOLS = 2;   // only the first two of a list are laid: each pool is paid for at every pixel of the room
 export function pools(list = []) {
+  list = list.filter(p => (p.k ?? 1) > 0);   // a pool that lays nothing costs nothing
   list.slice(0, POOLS).forEach((p, i) => {
     const c = C(p.col || '#ffffff'), g = p.gain ?? 1; U.uPE.value[i].set(c.r * g, c.g * g, c.b * g, p.k ?? 1);
     const t = p.kind === 'cone' ? 0 : p.kind === 'shaft' ? 1 : 2; U.uPA.value[i].set(...p.at, t);
