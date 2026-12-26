@@ -303,7 +303,7 @@ def test_a_paused_december_keeps_the_months_real_own_spend(paused_dec):
 
 @pytest.mark.parametrize("spent,old,true", [(2653, 1000, 1000), (7500, 1000, 275), (9000, 1000, 0)])
 def test_a_pause_over_the_new_year_carries_from_decembers_real_figure_once(paused_dec, spent, old, true):
-    _spent(paused_dec, spent); assert min(1000, 7775 - 816) == old                                          # what the figures of 17 Dec would have carried (BREAKOUT_FUND_CAP_INR is Rs 1,000)
+    core.set_setting("BREAKOUT_FUND_ON", "TRUE"); _spent(paused_dec, spent); assert min(1000, 7775 - 816) == old                                          # what the figures of 17 Dec would have carried (BREAKOUT_FUND_CAP_INR is Rs 1,000)
     _tick(paused_dec, "2026-12-31 23:10"); dec = _close(); assert dec == ("7775", str(spent))
     for day in ("2027-01-01 00:10", "2027-01-02 06:00", "2027-01-05 06:00"):
         paused_dec["now"] = T(day); _spent(paused_dec, 40); _tick(paused_dec, day)

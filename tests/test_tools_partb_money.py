@@ -349,10 +349,17 @@ def test_h8_the_push_january_is_9000_all_in_and_its_shorts_are_priced(setting, m
     Rs 12,030 (it was 10,970) and at Rs 8,875 the floor itself leaves Rs 576 uncovered - nothing he hears yields, the 27 stay planned, the
     month's money stop holds the last of them. No limit is raised by code (DUET/FIT_JOB_34.md has the month's figures after his tap).
     MOVED BY JOB 53 item 2: January counts 23 until December's first tries earn 27 - with nothing measured here, 23 Shorts and Rs 11,270.
-    25 Dec 2026: the code no longer decides 23 or 27: January is 27 by its rate, Rs 12,030 and Rs 576 uncovered."""
+    25 Dec 2026: the code no longer decides 23 or 27: January is 27 by its rate, Rs 12,030 and Rs 576 uncovered.
+    26 Dec 2026 (ruling 28): the push's money and counts end with December. His Start as shipped writes December alone and January is the plain month: the first block. The rest holds the push's January, for the month it was written with."""
     from whatifs import push as PU
     _shipped(setting, monkeypatch); _fill(); _cap(setting, 5800)
     start = dt.datetime(2026, 12, 13, 6, tzinfo=dt.timezone.utc); _clock(monkeypatch, start); assert PU.start(start)
+    _clock(monkeypatch, JAN); y = G.yields()
+    # January as shipped: the cap is his cells' 5,800, the count 12, no winner's part. Left for the hero's seconds: 5,800 - the maintenance 100 - the earmark 200 - the thinking caps 610 = 4,890, less the reserve 300,
+    # 4 long films x 639.84 x 1.1 and 12 Shorts x 88.535 = 712.28. The seconds (4 x 108 x 1.1 + 12 x 25 = 775.2 at USD 0.035 and Rs 117) cost 3,174.44: need = 5,800 + 3,174.44 - 712.28 = 8,262.16, up to the next ten.
+    # Uncovered: what the standing test reads at the seed 6,370 (581.28) and the 570 this cap is under it.
+    assert G.cap_inr() == 5800 and G.push_shorts(12) == 12 and PU.winner_part() == 0 and G.month_need_inr() == 8270 and y["off"] == frozenset() and y["bridge"]["short_inr"] == pytest.approx(581.28 + 570, abs=0.01), y
+    PU.stop("the walk again", start); monkeypatch.setattr(PU, "LAST_MONTH", "2027-01"); _clock(monkeypatch, start); assert PU.start(start)
     _clock(monkeypatch, JAN)
     assert G.cap_inr() == 8875 and G.push_shorts(12) == 27 and PU.winner_part() == 900
     with G.assume((), None): p = G.plan_parts()
