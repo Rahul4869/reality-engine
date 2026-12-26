@@ -564,6 +564,7 @@ def record(p, script, v, made):
     if staged(script):      # what the drawer noted of its shots (paper.js, "tell"): comiccheck asks it
         from whatifs import comicstage as CG
         N = CG.LAST["rows"]; more = {"drawer": "stage", **{k: {i: n[k] for i, n in N.items() if k in n} for k in ("life", "inside", "texts")}}
+        if CG.LAST["lacks"]: more["lacks"] = dict(CG.LAST["lacks"])
     return {**more, "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"],
             "lines": [{k: l.get(k, "") for k in ("say", "who", "place", "seen", "shown")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],
             "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"]}

@@ -7,7 +7,7 @@ import glob, hashlib, json, os, shutil, subprocess, tempfile
 from whatifs import comicshots as CS, stagerows as SR
 
 STAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stage")
-LAST = {"drawn": [], "kept": [], "notes": [], "rows": {}}      # what the last film() did: the scenes it drew, the scenes it found made, what it noted, the drawer's note of each row
+LAST = {"drawn": [], "kept": [], "notes": [], "rows": {}, "lacks": {}}      # what the last film() did: the scenes it drew, the scenes it found made, what it noted, the drawer's note of each row, the places and spots a scene lacked (by its first row)
 
 SHAPE = "scale=in_range=full:out_range=limited,format=yuv420p,setparams=colorspace=unknown"      # a JPEG is full range; the other pieces of a film are not, and they are joined as they are
 scenes = CS.scenes      # [[row indices]]: the rows in a row with one place
@@ -111,7 +111,7 @@ def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None,
     """The film without sound, as long as the clock's end, to the frame. A scene whose file is there for the same paper and the same drawer is not drawn again, so a later run goes on where one stopped. share=(k, n): only the scenes of
     machine k of n are drawn, nothing is joined and "" comes back. places and lib are not needed here (the rooms are the stage's own); they keep comicshots.film's call."""
     notes = notes if notes is not None else []; parts = out + ".scenes"; os.makedirs(parts, exist_ok=True)
-    LAST.update(drawn=[], kept=[], notes=notes, rows={})
+    LAST.update(drawn=[], kept=[], notes=notes, rows={}, lacks={})
     papers = [paper(rows, clock, k, fps) for k in range(len(scenes(rows)))]; names = files(rows, clock, fps); paths = [os.path.join(parts, n) for n in names]
     mine = range(len(papers)) if share is None else shares(rows, clock, share[1], fps)[share[0]]
     for k, (p, path) in enumerate(zip(papers, paths)):      # one after another: draw.mjs itself uses two browsers
@@ -125,8 +125,11 @@ def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None,
                 if n.startswith(f"scene{k:03d}_") and not n.startswith(names[k][:-4]): os.remove(os.path.join(parts, n))      # what earlier rows or an earlier drawer made of this scene
         if os.path.isfile(path[:-4] + ".json"):
             with open(path[:-4] + ".json", encoding="utf-8") as f: got = json.load(f)
-            for x in got.pop("lacks", None) or {}:      # drawn with a plain stand-in
+            lacked = got.pop("lacks", None) or {}
+            for x in lacked:      # drawn with a plain stand-in
                 if f"the stage lacks {x}" not in notes: notes.append(f"the stage lacks {x}")
+            wrong = sorted(x for x in lacked if x.startswith(("place ", "spot ")))      # a room or a spot that is not there makes a wrong film: comiccheck fails it
+            if wrong: LAST["lacks"][str(p["shots"][0]["row"])] = wrong
             LAST["rows"].update(got)
     if share is not None: return ""
     lst = out + ".list.txt"

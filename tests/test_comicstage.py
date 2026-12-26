@@ -106,3 +106,18 @@ def test_the_drawer_is_given_the_set_the_scenes_are_cut_by_the_storys_place():
     rows = [row(0, "the shop", set="hall"), row(1, "the yard", set="hall"), row(2, "kitchen")]
     assert CG.scenes(rows) == [[0], [1], [2]] and [CG.paper(rows, clock(3), k)["place"] for k in range(3)] == ["hall", "hall", "kitchen"]
     assert CG.files(rows, clock(3))[0].split("_")[1] != CG.files([row(0, "the shop", set="office")] + rows[1:], clock(3))[0].split("_")[1]
+
+def test_a_scene_that_lacked_its_place_or_a_spot_is_a_fault_of_the_film_by_scene(tmp_path, drawn, monkeypatch):
+    """Job 87 E: the drawer draws a plain stand-in (the kitchen) where it lacks a place or a spot; that film is wrong, so it is kept by scene, goes into the record and the check fails it."""
+    from whatifs import comiccheck as CC, comicfilm as CF
+    good = CG.run_draw
+    def run(paper, out, a, b, **k):
+        got = good(paper, out, a, b, **k)
+        if json.load(open(paper, encoding="utf-8"))["place"] == "street": json.dump({"0": {"life": 0.01}, "lacks": {"place street": 1, "spot roof": 1, "deed hug": 1}}, open(os.path.join(out, "notes.json"), "w"))
+        return got
+    monkeypatch.setattr(CG, "run_draw", run); out = str(tmp_path / "silent.mp4")
+    for _ in range(2): CG.film(ROWS, {}, clock(), out); assert CG.LAST["lacks"] == {"2": ["place street", "spot roof"]}      # also when the scene was kept
+    rec = CF.record({"plan": {}, "id": "SC1", "title": "t"}, {"drawer": "stage", "lines": [], "rows": ROWS}, {"seconds": 12.0, "clock": clock()}, {"sounds": [], "missed": []})
+    assert rec["lacks"] == CG.LAST["lacks"]
+    got = CC.lack_faults(rec); assert [(f, m) for f, m in got] == [("at 4 s: the stage lacks place street, spot roof: the scene of row 2 is drawn as something else", None)]
+    CG.film(ROWS[:2], {}, clock(2), str(tmp_path / "other.mp4")); assert CG.LAST["lacks"] == {}

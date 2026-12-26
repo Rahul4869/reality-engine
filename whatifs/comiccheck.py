@@ -168,6 +168,16 @@ def mend_of_row(rows, i, what=""):
     if 0 <= i < len(rows) and isinstance(rows[i], dict) and rows[i].get("kind") == "picture": return {"picture": i}
     return {"scene": next((g[0] for g in CS.scenes(rows) if i in g), max(0, i))}
 
+def lack_faults(rec):
+    """[(fault, None)] of a film of the stage: a scene whose room or spot the drawer lacked is drawn as something else. No mend: drawn again it comes out the same."""
+    from whatifs import comicshots as CS
+    out = []
+    for k, what in sorted((rec.get("lacks") or {}).items(), key=lambda x: int(x[0])):
+        try: t = CS._start(rec["rows"][int(k)], rec["clock"])
+        except Exception: t = 0.0
+        out.append((_at(t, f"the stage lacks {', '.join(what)}: the scene of row {k} is drawn as something else"), None))
+    return out
+
 def line_at(clock, t):
     """The line heard at t, else the last one before it."""
     ws, k = clock.get("words") or [], 0
@@ -195,6 +205,7 @@ def code_faults(path, rec):
         for a, d in silences(path): add(a, f"silent: nothing is heard for {d:.1f} s" if d is not None else "silent: nothing is heard from here to the end", {"line": line_at(clock, a)})
     fr = frames(path)
     for t, what in picture_faults(fr, sec): add(t, what, mend_of_row(rows, _row_at(rows, clock, t)))
+    out += lack_faults(rec)
     lines = clock.get("lines") or []; ws = clock.get("words") or []
     for n in rec.get("missed") or []:
         try: t = float(ws[int(lines[int(n)]["first"])]["t0"])
