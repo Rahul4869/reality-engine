@@ -114,7 +114,7 @@ THE RULES
    than half of those shots by itself, and none where words or a number are read. Another move only when it tells something (follow somebody, uncover something): at most one shot in four.
 join: whip only when one thought leaps to another place, at most twice a film; else leave it out.
 3. At least half of the shots are near (eyes, face, waist, thing). Never two shots beside each other with the same view and size. "eyes" at most once in two minutes.
-4. An insert at least every 20 seconds (never later than 40), never two in a row: the rule on its note, a number, a clock, a phone. Each claim gets a proof one can see. A number stands beside its thing ("with").
+4. An insert at least every 20 seconds (never later than 40), never two in a row: the rule on its note, a number (only two or more, money, a time, an age, or a distance in units), a clock, a phone. Each claim gets a proof one can see. A number stands beside its thing ("with").
 5. The first two seconds show the what-if itself and say it. No silent walk as an opening.
 6. One clear deed a shot, simple and exact. What none of the actions does is told by a hand, a face or an insert.
 7. A shot ends on a face that has understood something: the last beat of a scene shot changes a face, unless the shot is under 1.5 seconds.
@@ -139,7 +139,8 @@ def shots_system(people):
     w.update(people="|".join(sorted(people)), actions="|".join(SR.ACTIONS), faces="|".join(SR.FACES), goes=", ".join(SR.GOES), most=SR.WHO_MOST)
     w.update(crowd="|".join(SR.CROWD_DEEDS), crowd_one=SR.CROWD_ONE, animals="|".join(SR.ANIMAL_DEEDS), animal_action="; ".join(f"{k}: " + "|".join(v) for k, v in SR.ANIMAL_DEEDS.items()))
     deeds = "\n".join(SR.DEED_LINES[n] for n in SR.DEED_LINES) + "\nAn old word means the new deed: hug means comfort, pull means pull_resist, cry_c3 means cry, laugh_c3 means laugh. For a two-person deed both people in the shot carry the same action word; the first in \"who\" takes the first part, the other the second (for comfort the first is held and the second holds him)."
-    return CW._prompt(SHOTS % w, deeds, CW.sounds_order(), CW.ONLY_JSON)
+    things = f"The stage has these things: {','.join(SR.STAGE_THINGS)}. A thing the story is about must be one of them or be shown as a word on a note."
+    return CW._prompt(SHOTS % w, deeds, things, CW.sounds_order(), CW.ONLY_JSON)
 
 
 def names(lines, people):
@@ -185,17 +186,17 @@ def norm(row, lines, rooms, people):
     r.update(word=r["word"] or 0, kind=r["kind"] or ("insert" if r["insert"] else "scene"), light=r["light"] or "day", wants=r["wants"] or "", sound=r["sound"] or "",
              insert=r["insert"] or None, place=l["place"] if l else r["place"])
     r["set"] = set_of(rooms, r["place"])
-    r["things"] = [dict({"what": "", "at": "", "state": "", "text": ""}, **t) if isinstance(t, dict) else t for t in r["things"] or []]
+    r["things"] = [dict(dict({"what": "", "at": "", "state": "", "text": ""}, **t), what=SR.thing_name(t.get("what"))) if isinstance(t, dict) else t for t in r["things"] or []]      # an everyday name is the stage's thing; its text stands as written
     who = []
     for p in r["who"] if isinstance(r["who"], list) else [] if r["who"] is None else [r["who"]]:
         if isinstance(p, dict):
             p = {k: p.get(k) or None for k in SR.PERSON}; p.update(person=name(p["person"]), action=SR.ACTION_ALIASES.get(p["action"] or "idle", p["action"] or "idle"), face=p["face"] or (l.get("face") if l.get("face") in SR.FACES else "calm"),
-                                                                   faces=name(p["faces"]), target=name(p["target"]))
+                                                                   faces=name(p["faces"]), target=SR.thing_name(name(p["target"])), holds=SR.thing_name(p["holds"]))
             if p["action"] not in SR.GOES: p["to_spot"] = None
         who.append(p)
     r["who"] = who
-    r["beats"] = [{"at": b.get("at", 0.5), "who": b.get("who") or 0, "action": SR.ACTION_ALIASES.get(b.get("action"), b.get("action")) or None, "face": b.get("face") or None, "faces": name(b.get("faces"))} if isinstance(b, dict) else b for b in r["beats"] or []]
-    c = dict(CAMERA, **{k: v for k, v in (r["camera"] if isinstance(r["camera"], dict) else {}).items() if v}); c["on"] = name(c["on"]) or ""
+    r["beats"] = [{"at": b.get("at", 0.5), "who": b.get("who") or 0, "action": SR.ACTION_ALIASES.get(b.get("action"), b.get("action")) or None, "face": b.get("face") or None, "faces": SR.thing_name(name(b.get("faces")))} if isinstance(b, dict) else b for b in r["beats"] or []]
+    c = dict(CAMERA, **{k: v for k, v in (r["camera"] if isinstance(r["camera"], dict) else {}).items() if v}); c["on"] = SR.thing_name(name(c["on"])) or ""
     if not c["on"]: c["on"] = who[0]["person"] if len(who) == 1 and isinstance(who[0], dict) else "all" if who else str(next((t.get("what") for t in r["things"] if isinstance(t, dict)), None) or "all")
     held = {p["holds"] for p in who if isinstance(p, dict) and p["holds"]}
     e = SR.catalogue().get(r["set"]) or {"spots": {}, "put": []}
@@ -494,7 +495,7 @@ def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
         out[i] = stand_in(out[i]["line"], out[i]["word"], lines, rooms, out[i])
     gone = [str(r["sound"]) for r in out if strange(r)]
     if gone and notes is not None: notes.append("shot sounds that are not ours, left out: " + ", ".join(dict.fromkeys(gone)))
-    return [dict(r, sound="") if strange(r) else r for r in out]
+    return drop_numbers([dict(r, sound="") if strange(r) else r for r in out])
 
 
 # ------------------------------------------------------------------ after the writer: code's mends
@@ -575,6 +576,17 @@ def _lines_of(rows, k, lines):
     return range(a, len(lines) if n is None else max(a, n["line"] - (0 if n["word"] else 1)) + 1)
 
 
+def _bad_number(r):
+    """Is this a number card for no number (stagerows.number_card_ok)? Such a card is left out and the shot before or after goes on; nothing is refused."""
+    ins = r.get("insert") if isinstance(r, dict) else None
+    return r.get("kind") == "insert" and isinstance(ins, dict) and ins.get("what") == "number" and not SR.number_card_ok(ins.get("text"))
+
+
+def drop_numbers(rows):
+    """The rows without a number card for no number: the shot before or after covers its seconds."""
+    return [r for r in rows if not _bad_number(r)]
+
+
 def inserts(rows, lines, clock=None):
     """Where INSERT_EVERY_S pass without an insert, the next shot whose line has words to show is followed (or, when too short, replaced) by one."""
     out = list(rows); clock = _clock(lines, clock); last = 0.0; k = 0
@@ -583,7 +595,7 @@ def inserts(rows, lines, clock=None):
         if r["kind"] == "insert": last = a
         elif a + d - last > SR.INSERT_EVERY_S and not r.get("own"):      # a moment typed by hand is never cut by a card
             has = k and any(x.get("what") for x in out[k - 1]["things"]) or k and any(p["holds"] for p in out[k - 1]["who"])      # a bare number stands beside a thing of the shot before
-            i = next((i for i in _lines_of(out, k, lines) if _show(lines[i]) and (has or _known(_show(lines[i])))), None)
+            i = next((i for i in _lines_of(out, k, lines) if _show(lines[i]) and (has or _known(_show(lines[i]))) and (not NUMBER.match(_show(lines[i])) or SR.number_card_ok(_show(lines[i])))), None)
             if i is not None:
                 t = _show(lines[i]); cut = _cut(out, k, clock, a + d / 2, i) if d >= 2.4 else None
                 new = {"line": r["line"], "word": r["word"], "kind": "insert", "place": r["place"], "set": r["set"], "light": r["light"], "camera": dict(CAMERA, on="all", size="thing"), "who": [], "things": [],
@@ -700,6 +712,7 @@ def _off(rows, lines, clock):
 def measure(rows, lines, spine, rooms, clock):
     """JOB 91: the shot table was made on an estimated clock; on the clock of the real voice what breaks its rule is split or joined by the functions that made it. A row's line and word stay. No paid call.
     A table that keeps its rules comes back as it is; so does one whose mend would bring a fault the drawer cannot draw."""
+    rows = drop_numbers(rows)
     if not rows or not clock.get("words") or not _off(rows, lines, clock): return rows
     new = fill(rows, lines, rooms, clock)
     new = carry(inserts(new, lines, clock), lines, spine, rooms)

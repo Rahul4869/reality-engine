@@ -16,7 +16,7 @@ const PAL = {
   rain: { sky: ['#3f5c82', '#5b7a9e', '#7e96b0'], hill: '#557a6e', glow: 0.3, stars: 0, grass: '#2e7d55', asphalt: '#46609c', key: [-0.15, 0.92, 0.35], lit: '#eef2ff', shade: '#7d8ab4' },
 };
 export function place(o = {}) {
-  const root = new THREE.Group(), K = { root, sat: 1.8, tint: true, edge: [NAVY, ORANGE], states: ['night', 'evening', 'day', 'rain'] }, add = x => { root.add(x); return x; };
+  const root = new THREE.Group(), K = { root, kind: 'outside', sat: 1.8, tint: true, edge: [NAVY, ORANGE], states: ['night', 'evening', 'day', 'rain'] }, add = x => { root.add(x); return x; };
   let cur = 'night', lampK = 1, lampUpK = 0, deskK = 1, deskTiltK = 0, sockK = 0.55, lastT = 0, runM = 0; const wet = weather(o) !== 'dry';
   // ---- ground: grass, the dark runway slab, the near apron
   const grassTex = drawTex(256, 256, () => {}, { repeat: 1 }), asphTex = drawTex(256, 256, () => {}, { repeat: 1 });

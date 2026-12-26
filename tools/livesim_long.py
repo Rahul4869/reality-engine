@@ -45,8 +45,10 @@ def _answers():
                 return d
             if step == "strangers":
                 return {"retell": "a man, a kettle and a lie", "rule": T.RULE, "loss": T.LOSS, "leave": 0, "next": ""}
+            if step == "choose":
+                return {"order": re.findall(r"^VERSION ([A-H])$", str(prompt), re.M), "why": {}}
             if step == "words":
-                a = sum(1 for _r, s in self.log if s == "words") - 1
+                a = int(re.search(r"act (\d) of 3", str(kw.get("system"))).group(1)) - 1      # a job may go on with a later act: which one stands in the order
                 cuts = (0, 50, 100, 150)
                 part = self.lines[cuts[a]:cuts[a + 1]]
                 n = len(part)
@@ -73,7 +75,7 @@ def _answers():
             if step == "rooms":
                 from tests import test_stagewrite as ST
                 return ST.rooms_answer()
-            return {}
+            return None
 
         def _two_people(self, rows):
             from whatifs import stagerows as SR
@@ -105,6 +107,28 @@ def _answers():
             return rows
 
     return Answers
+
+
+NOW = {}      # the paper this job writes
+
+
+def answer(key, prompt, system):
+    """What the practice writer or reader says to one of the long film's own steps, or None: the call itself goes the real road, with its money and its half-price orders."""
+    if not str(key).startswith("comic_") or not NOW.get("says"):
+        return None
+    said = NOW["says"](key, prompt, step=str(key)[6:], system=system)
+    return None if said is None else json.dumps(said)
+
+
+def look(prompt):
+    """What the practice eye says to the film check's page of stills and to a painted cover: nothing is broken."""
+    from whatifs import comiccheck as CK
+    if str(prompt) == CK.STILLS_Q:
+        return '{"broken": []}'
+    if str(prompt).startswith("PAINTED COVER LOOK."):
+        note = re.search(r"The note's words are: (.*?)\. Answer ONLY", str(prompt))
+        return json.dumps(dict(dict.fromkeys(re.findall(r'"(\w+)": "yes or no', str(prompt)), "yes"), words=note.group(1) if note else "", mark="no"))
+    return None
 
 
 def _boards(shots, a, b, out, W, H):
@@ -198,9 +222,7 @@ def install(life, job, clock):
     orig = CW.run
 
     def run(*a, **k):
-        if k.get("ask") is None:
-            idea = a[0] if a else k.get("idea") or {}
-            k["ask"] = Answers(idea)
+        NOW["says"] = Answers(a[0] if a else k.get("idea") or {})
         return orig(*a, **k)
 
     CW.run = run

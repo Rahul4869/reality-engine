@@ -1,9 +1,9 @@
-"""THE TRUE HOUR: our own long films joined into one film of about an hour, with a new opening, a bridge between two films and a new end. See docs/CURRENT/SYSTEM.md."""
+"""THE TRUE HOUR: our own long films joined into one film of about an hour: the best one starts it at once, a new bridge stands between two films and a new end after the last. See docs/CURRENT/SYSTEM.md."""
 # Called by setfilm.due / setfilm.run (special --kind set), after the comic films were asked. comicfilm.py is the model: every step is kept in his Drive (setfilm._store) before the next is paid, a paid call
 # says so on the paper first (p["out"]), and the next job on an empty disk goes on from there. Its row on Specials is a long film's ("setfilm"), format "hour": its check is code (setjudge -> verdict), and it goes
 # to YouTube by comicfilm.send (the door, the declaration, the hour of posting, one long film a day). Waits = the next job goes on; Held = one card, never again.
 from __future__ import annotations
-import datetime as dt, itertools, json, os, re, subprocess
+import datetime as dt, itertools, json, math, os, re, subprocess
 
 from whatifs.core import GoogleSignInDead, S, WORK, disk_full, iso, log, now_utc, parse_iso, scrub, store
 from whatifs import comicfilm as CF, setfilm as SF, setplan as SPL, storyshort as ST
@@ -14,14 +14,15 @@ Held, Waits = SF.Held, SF.Waits
 class CheckNo(Held): """The check of the finished file said no: the door told him (publicdoor._set_failed), so no second card."""
 TAKE_MOST = 9                   # seven (cell HOUR_FILMS) to nine films
 AGE_DAYS, APART_DAYS = 3, 28    # a film stands so long on YouTube first; so long between two joined films
-OPENING_S, BRIDGE_S, END_S = 20.0, (5.0, 9.0), 15.0
+BRIDGE_S, END_S = (5.0, 9.0), 15.0      # no new part before the first film: who clicked its cover gets it at once
 BLINK_S, PAD_S = 0.4, 0.4       # the black before and after a bridge; a new picture stays so much longer than its words
 FAST_MOST = 1.2                 # words that run over their seconds are spoken so much faster at most: never bought again
-WORDS = {"opening": (20, 45), "bridge": (12, 20), "end": (16, 34)}      # spoken words of each new part (comicwrite: 2.8 a second)
+WORDS = {"bridge": (12, 20), "end": (16, 34)}      # spoken words of each new part (comicwrite: 2.8 a second)
 NAME_MOST = 19                  # letters of a story's name in the title: two of them always fit into TITLE_MOST
 TITLE_MOST = 90
 TRIES = 3                       # tries of the one writing call
-JOBS_MOST = 30                  # the jobs one joined film gets: more than it has kept steps (of nine films: words, ten voices, ten pictures, covers, record)
+JOBS_MOST = 30                  # the jobs one joined film gets: more than it has kept steps (of nine films: words, nine voices, nine pictures, covers, record)
+WAITS_HOURLY, WAITS_MOST = 12, 30      # waits in a row (money apart) with no step kept between them: so many hour by hour, then one try a day and he is told; at the last it is given up
 REST_H = 24.0                   # after a job that found no money for it
 LETTERS = 2000                  # the letters of its voice, as the estimate reckons them
 WRITE_INR = 8                   # the writing call at its usual size
@@ -146,21 +147,21 @@ def voice_inr(letters):
     return CF.voice_inr(letters / EL.chars(1.0))
 
 def _pays(p, what, need, rest=0.0):
-    """THE MONEY STOP before every paid call, and once before the first for the whole estimate: what is spent and ordered for this film + this + what is still to come stays under HOUR_MAX_INR; then the month's
+    """THE MONEY STOP (this film is none of the long films the month owes, so each of them keeps its money: owed=False) before every paid call, and once before the first for the whole estimate: what is spent and ordered for this film + this + what is still to come stays under HOUR_MAX_INR; then the month's
     own door (governor.extras_allowed), as for every film."""
     from whatifs import governor as G
     had, most = CF._had(p["id"]), S("HOUR_MAX_INR", float)
     if had + need + rest > most + 1e-9: raise Held(f"money: Rs {had:.0f} are spent or out, {what} costs Rs {need:.0f} and Rs {rest:.0f} are still to come; Rs {most:.0f} is the most")
-    ok, why = G.extras_allowed(need + rest, kind="film", ref=p["id"])
+    ok, why = G.extras_allowed(need + rest, kind="film", ref=p["id"], owed=False)
     if not ok: raise Waits(f"money: {why}")
 
 
 # ------------------------------------------------------------------ the new words: one call of the comic writer's role, in its prompt style, three tries at most
 ASK = """STEP: THE TRUE HOUR. %(n)d of our films are joined into one film of about an hour, in the order below. Write ONLY the new words between them; the narrator speaks all of them. Answer ONLY with this JSON:
-{"opening": [lines], "bridges": [[lines], ... %(b)d of them], "end": [lines], "choice": [a, b], "names": ["story %(one)d in a few words", "story %(two)d in a few words"]}
-- "opening": %(opening)s words; it promises something of story %(n)d, the LAST one.
-- bridge k, between story k and story k+1: %(bridge)s words; it carries one thing or thought out of story k into the first picture of story k+1, where the hero stands beside the thing named there.
-- "end": %(end)s words; it keeps the opening's promise, and its last line asks the viewer one choice between two of the stories, "... this or that?"; "choice" names the two by number.
+{"bridges": [[lines], ... %(b)d of them], "end": [lines], "choice": [a, b], "names": ["story %(one)d in a few words", "story %(two)d in a few words"]}
+The film starts with story 1 itself: no word stands before it.
+- bridge k, between story k and story k+1: %(bridge)s words; it carries one thing or thought out of story k into the first picture of story k+1, where the hero stands beside the thing named there. The FIRST bridge also promises something of story %(n)d, the LAST one, that one wants to wait for.
+- "end": %(end)s words; it keeps the first bridge's promise, and its last line asks the viewer one choice between two of the stories, "... this or that?"; "choice" names the two by number.
 - "names": stories %(one)d and %(two)d as a title would call them, at most %(name)d letters each.
 - Every line at most %(line)d words. No greeting; no request to subscribe, like, comment or share."""
 
@@ -185,7 +186,7 @@ def word_faults(w, n):
     br = w.get("bridges")
     if not isinstance(br, list) or len(br) != n - 1: return [f"there must be {n - 1} bridges"]
     F, every = [], []
-    for what, lines in [("opening", w.get("opening")), *[("bridge", x) for x in br], ("end", w.get("end"))]:
+    for what, lines in [*[("bridge", x) for x in br], ("end", w.get("end"))]:
         if not isinstance(lines, list) or not lines or not all(isinstance(x, str) and x.strip() for x in lines): F.append(f"the {what} is not a list of lines"); continue
         lo, hi = WORDS[what]; c = sum(len(x.split()) for x in lines); every += lines
         if not lo <= c <= hi: F.append(f"a {what} of {c} words, not {lo} to {hi}")
@@ -270,14 +271,13 @@ def _picture(p, k, thing, clock, wd, have):
 # ------------------------------------------------------------------ the cut and the join
 def cut_at(lines, clock):
     """Where a film ends inside the joined one: at the start of the line that asks the viewer (marked "ask", or a request by the film's law 8), else at the end of the line that answers its question.
-    Only a line after the answer counts: the field "ask" also marks the joke question in the first half of the story."""
+    Only a line after the answer counts: the field "ask" also marks the joke question in the first half of the story; with no answer marked, only one of the last three lines. On a whole picture: never into the word that is cut off, never out of the last one heard."""
     from whatifs import comicwrite as CW, filmlaws as FL
     T, end = CW.times(clock); answer = max((i for i, l in enumerate(lines[:len(T)]) if l.get("answer")), default=None)
     for i, l in enumerate(lines[:len(T)]):
         asks = FL.ASK.search(str(l.get("say") or "")) or FL.ASK.search(str(l.get("shown") or ""))
-        if answer is not None and i > answer and (l.get("ask") or asks): return T[i][0]
-        if answer is None and asks: return T[i][0]
-    return T[answer][1] if answer is not None else end
+        if answer is not None and i > answer and (l.get("ask") or asks) or answer is None and asks and i >= len(T) - 3: return math.floor(T[i][0] * FPS + 1e-6) / FPS
+    return math.ceil(T[answer][1] * FPS - 1e-6) / FPS if answer is not None else end
 
 def _ff(*a): subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *a], check=True, timeout=1800)
 
@@ -386,13 +386,13 @@ def _build(p, wd, now):
         with open(js, "w", encoding="utf-8", newline="\n") as h: json.dump(w, h)
         SF._store(p, "words", wd, ["words.json"]); _back_in(p)
     with open(js, encoding="utf-8") as h: w = json.load(h)
-    n = len(films); says = [w["opening"], *w["bridges"], w["end"]]
+    n = len(films); says = [*w["bridges"], w["end"]]      # part k is said after film k
     spoken = [_voice(p, k, lines, wd, have, sum(len(x) for part in says[k + 1:] for x in part)) for k, lines in enumerate(says)]
     new = []
     for k, (v, wav) in enumerate(spoken):
-        kind, lo, hi = ("opening", 0.0, OPENING_S) if k == 0 else ("end", 0.0, END_S) if k == n else ("bridge", *BRIDGE_S)
+        kind, lo, hi = ("end", 0.0, END_S) if k == n - 1 else ("bridge", *BRIDGE_S)
         frames, fast = _fit(v["seconds"], lo, hi); clock = _clock_of(v["units"], fast, frames / FPS)
-        new.append({"kind": kind, "frames": frames, "fast": fast, "wav": wav, "clock": clock, "lines": says[k], "video": _picture(p, k, films[k]["thing"] if kind == "bridge" else "", clock, wd, have)})
+        new.append({"kind": kind, "frames": frames, "fast": fast, "wav": wav, "clock": clock, "lines": says[k], "video": _picture(p, k, films[k + 1]["thing"] if kind == "bridge" else "", clock, wd, have)})
     SF._clock(MINUTES["join"]); black = _black(wd); seq, lines, words, marks, chapters, t = [], [], [], [], [], 0
 
     def heard(clock, says_, cut):
@@ -410,13 +410,12 @@ def _build(p, wd, now):
         _picture_piece(x["video"], v, x["frames"]); _sound_piece(x["wav"], a, x["frames"], x["fast"]); heard(x["clock"], x["lines"], x["frames"] / FPS)
         put({"kind": x["kind"], "video": v, "sound": a, "frames": x["frames"]})
 
-    put_new(new[0], 0)
     for k, f in enumerate(films):
-        if k: put(black); put_new(new[k], k); put(black)
+        if k: put(black); put_new(new[k - 1], k - 1); put(black)
         frames = round(f["cut"] * FPS); v, a = os.path.join(wd, f"f{k}.mp4"), os.path.join(wd, f"f{k}.wav")
-        _picture_piece(f["path"], v, frames); _sound_piece(f["path"], a, frames); chapters.append([round(t / FPS, 2) if k else 0.0, str(f["row"].get("title") or f"Story {k + 1}")])
+        _picture_piece(f["path"], v, frames); _sound_piece(f["path"], a, frames); chapters.append([round(t / FPS, 2), str(f["row"].get("title") or f"Story {k + 1}")])
         heard(f["rec"]["clock"], [str(l.get("say") or "") for l in f["rec"]["lines"]], f["cut"]); put({"kind": "film", "video": v, "sound": a, "frames": frames})
-    put_new(new[n], n)
+    put_new(new[-1], n - 1)
     fid = p["id"]; path = os.path.join(wd, f"{fid}.mp4"); join(seq, path); sec = float(_probe(path))
     name = title(sec, *[x.strip() for x in w["names"]]); best = films[p["best"][0]]
     if "covers" in have: cv = [os.path.join(wd, f"cover{k}.jpg") for k in (1, 2)]
@@ -487,9 +486,9 @@ def due(now=None):
     what = "send" if unsent(now) else ("" if after and now < after else "film") if p else "film" if ready(now) else ""
     return "" if what and DOOR.youtube_refuses() else what
 
-def _tell(p, line):
+def _tell(p, line, key="hour_none"):
     from whatifs import notify as NT
-    try: NT.send("slot_skipped", line, episode=p["id"], dedupe_key=f"hour_none|{p['id']}")
+    try: NT.send("slot_skipped", line, episode=p["id"], dedupe_key=f"{key}|{p['id']}")
     except Exception as x: log(f"the line about the joined film was not sent: {scrub(x)[:120]}", "WARN")
 
 def run(now=None):
@@ -499,7 +498,7 @@ def run(now=None):
         what = due(now)
         if what == "send":
             row = unsent(now); films = [_special(f) for f in json.loads(row.get("line_map") or "{}").get("films") or []]
-            if row.get("status") != CF.SENDING and not _still_public(films):      # read again just before its upload (spinoff._cases_left)
+            if row.get("status") != CF.SENDING and not (all(films) and _still_public(films)):      # read again just before its upload (spinoff._cases_left)
                 store().update("Specials", "id", row["id"], {"status": "HELD (a film in it left the channel)"})
                 _tell(row, "The joined film of our long films stays private: a film in it left the channel. It is kept in your Drive."); return {"ok": False, "why": "a film in it left the channel", "id": row["id"]}
             r = CF.send(row, False, now); return {"ok": bool(r.get("yt_id")), "did": what, "id": r.get("yt_id") or ""}
@@ -508,6 +507,21 @@ def run(now=None):
     except Waits as x: log(f"joined film: {scrub(x)[:200]}", "INFO"); return {"ok": False, "waits": str(x)}
     except Exception as x: log(f"joined film: the job broke: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return {"ok": False, "why": scrub(x)[:200]}
     return {"ok": False, "skipped": "nothing is due"}
+
+def _gives_up(p, why, now):
+    _close(p, f"none: {why}", now); log(f"joined film {p['id']}: given up: {why}", "WARN", p["id"])
+    _tell(p, f"The joined film of our long films was given up: {why}. Nothing more is spent on it."); return {"ok": False, "why": why, "id": p["id"]}
+
+def _waits(p, why, now):
+    """A job that could not go on is no used-up job. For money it rests a day. For anything else the next hour tries again, but never for ever: the open paper stands before every other long film's step (setfilm._due)."""
+    if why.startswith("money"): p["jobs"] -= 1; p["after"] = iso(now + dt.timedelta(hours=REST_H))
+    elif not why.endswith("goes on from here"):
+        p["jobs"] -= 1; kept = len(SF._rows(p)); n = p["waits"] = int(p.get("waits") or 0) + 1 if p.get("waits_at") == kept else 1; p["waits_at"] = kept
+        if n >= WAITS_MOST: return _gives_up(p, f"{n} tries in a row waited for the same step ({why[:120]})", now)
+        if n >= WAITS_HOURLY:
+            p["after"] = iso(now + dt.timedelta(hours=REST_H))
+            _tell(p, f"The joined film of our long films waits: {why[:120]}. It is tried once a day now; the other films go on.", "hour_waits")
+    _keep(p, now); return {"ok": False, "waits": why, "id": p["id"]}
 
 def _film(now):
     from whatifs import drift as DR, governor as G
@@ -520,16 +534,12 @@ def _film(now):
         row = make(p, os.path.join(WORK, p["id"]), now)
     except Waits as x:
         log(f"joined film {p['id']}: {scrub(x)[:200]}", "INFO", p["id"])
-        if not str(x).endswith("goes on from here"): p["jobs"] -= 1
-        if str(x).startswith("money"): p["after"] = iso(now + dt.timedelta(hours=REST_H))
-        _keep(p, now); return {"ok": False, "waits": str(x), "id": p["id"]}
+        return _waits(p, str(x), now)
     except CheckNo as x: _close(p, f"none: {x}", now); return {"ok": False, "why": str(x), "id": p["id"]}
-    except Held as x:
-        why = scrub(x)[:200]; _close(p, f"none: {why}", now); log(f"joined film {p['id']}: given up: {why}", "WARN", p["id"])
-        _tell(p, f"The joined film of our long films was given up: {why}. Nothing more is spent on it."); return {"ok": False, "why": why, "id": p["id"]}
+    except Held as x: return _gives_up(p, scrub(x)[:200], now)
     except Exception as x:
         if not (disk_full(x) or not p.get("out") and (DR.away(x) or "drive" in str(x).lower())): raise
-        p["jobs"] -= 1; _keep(p, now); return {"ok": False, "waits": scrub(x)[:160], "id": p["id"]}
+        return _waits(p, scrub(x)[:160], now)
     finally: G.film_over()
     _close(p, f"made: {p['id']}", now); log(f"joined film {p['id']}: {float(row.get('sec') or 0):.0f} s of {len(p['films'])} films, made", "INFO", p["id"])
     sent = CF.send(row, False, now)

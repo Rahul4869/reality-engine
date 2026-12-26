@@ -289,10 +289,10 @@ def _decision(ref):
     except Exception: cls = None
     row["class"] = cls or ""; return row
 
-def extras_allowed(est_inr, kind="extra", ref=None):
+def extras_allowed(est_inr, kind="extra", ref=None, owed=True):
     """v9.4a (K124, protected core): (ok, reason) for any growth extra (Shorts Lab, research, chat...). Allowed only while (a) the month's extras stay inside
     GROWTH_ALLOWANCE_INR and (b) after this spend the remaining slots' production still fits. Extras pause first; production is never squeezed.
-    kind="film" (25 Dec 2026): a long or a joined film is no research, so (a) does not hold it; the guard and (b) do. Long films first: instead of (b) what is begun keeps its money (film_room_inr); ref = the film that asks; one that names none (a joined film) is none of the films owed: it leaves each of them its money."""
+    kind="film" (25 Dec 2026): a long or a joined film is no research, so (a) does not hold it; the guard and (b) do. Long films first: instead of (b) what is begun keeps its money (film_room_inr); ref = the film that asks; one that names none (a joined film), or says owed=False (the hour film), is none of the films owed: it leaves each of them its money."""
     if costs_unread(): return False, UNREAD
     if kind == "quality":                                                                     # v12 V4c step 14: the quality pocket pays only a change that WON its experiment
         row = _decision(ref)
@@ -324,7 +324,7 @@ def extras_allowed(est_inr, kind="extra", ref=None):
     if kind != "film" and spent + est_inr > S("GROWTH_ALLOWANCE_INR", float): return False, f"growth allowance used (Rs {spent:.0f} of Rs {S('GROWTH_ALLOWANCE_INR', float):.0f})"
     if pre: return True, "production's own precondition: nothing can publish until it passes"
     if kind == "film" and long_first():
-        try: kept = 0 if ref else long_kept(); room = film_room_inr(ref) - kept * long_price()
+        try: kept = 0 if ref and owed else long_kept(); room = film_room_inr(ref, owed=owed) - kept * long_price()
         except Exception as e: log(f"money door: what is begun was not read, no film is started or gone on with: {str(e)[:100]}", "WARN"); return False, "what is begun was not read"
         return (True, "ok") if est_inr <= room else (False, f"Rs {room:,.0f} are left for films once what is begun{f' and {kept} film(s) still owed' if kept else ''} keeps its money, Rs {est_inr:,.0f} are needed")
     return _production_kept(est_inr)
@@ -365,14 +365,14 @@ def _begun_comic():
     had = CF._had(p["id"]) if p else 0.0                     # what is spent and what is ordered; what it may still cost is up to its own stop
     return (str(p["id"]), max(0.0, CF.stop(p) - had)) if had > 0 else None
 
-def film_room_inr(ref="", but=(), now=None):
+def film_room_inr(ref="", but=(), now=None, owed=True):
     """LONG FILMS FIRST: what a film may take now - production's room, less what other jobs hold, less what is begun and has no living job still needs, so that no half-made Short or film is left standing. A Short that is not
     begun keeps nothing. ref = the film that asks, but = the tries of the begun Short that asks. Raises when it cannot be read."""
     from whatifs import outbook as OB
     others = OB.others_inr(again=True); by, live = OB.held(ref); near = cap_inr() - own_spend_inr() - lowered_inr() < OB.NEAR_INR
     room = production_room_inr() + (others if near else 0.0) - sum(by.values())      # near the month's end remaining_inr took them off already
     # long_kept counts the film road's begun film among those still owed: a new ask that takes `kept` off as well (no ref, no begun Short) must not take its money twice
-    c = _begun_comic() if not ref and not but and long_first() else None; twice = c[0] if c and long_kept(now) else None
+    c = _begun_comic() if not (ref and owed) and not but and long_first() else None; twice = c[0] if c and long_kept(now) else None
     return room - sum(r for _n, ids, r in begun_shorts(now) if not ids & (live | set(but))) - sum(r for ep, r in begun_films() if ep not in (ref, twice) and ep not in live)
 
 def begun_next(now=None):

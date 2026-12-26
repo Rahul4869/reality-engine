@@ -25,8 +25,7 @@ def told(): return [r for r in rows("Owner_Actions") if str(r.get("dedupe_key") 
 
 def words_of(n):
     """What an obedient writer hands in for n films."""
-    return {"opening": ["Stay for the last one, where a kettle decides who eats tonight.", "You will see why the man never drinks tea again."],
-            "bridges": [["He keeps that one thought and takes it along to bed.", "Then a new thing waits for him."] for _ in range(n - 1)],
+    return {"bridges": [["He keeps that one thought and takes it along to bed.", "Then a new thing waits for him."] for _ in range(n - 1)],
             "end": ["Now you saw the kettle keep its promise to the man.", "Which would you keep, the kettle or the spoon?"], "choice": [1, 2], "names": ["The Kettle", "The Spoon"]}
 
 
@@ -162,6 +161,10 @@ def test_the_cut_takes_the_question_away():
     assert HF.cut_at([joke, answer, {"say": "what would you do", "ask": True}], clock) == 3.2      # a line after the answer that carries "ask"
     assert HF.cut_at([joke, answer, {"say": "the kettle sleeps"}], clock) == 3.0      # none: the end of the line that answers
     assert HF.cut_at([joke, {"say": "no mark"}, {"say": "none here"}], clock) == 3.9, "the joke question inside the story never cuts"
+    five = {"words": [{"w": "a", "t0": float(i), "t1": i + 0.61} for i in range(5)], "lines": [{"first": i, "last": i} for i in range(5)]}; plain = {"say": "the man waits"}
+    assert HF.cut_at([{"say": "Subscribe for more."}, plain, plain, plain, plain], five) == 4.61, "with no answer marked, a request far before the end never cuts the story"
+    odd = {"words": [{"w": "a", "t0": 0.0, "t1": 1.01}, {"w": "b", "t0": 2.03, "t1": 3.0}], "lines": [{"first": 0, "last": 0}, {"first": 1, "last": 1}]}
+    assert HF.cut_at([answer, {"say": "Subscribe for more."}], odd) == 2.0 and HF.cut_at([answer, plain], odd) == 1.04      # whole pictures: before the word that is cut off, after the last one heard
 
 
 # ------------------------------------------------------------------ the whole film
@@ -169,19 +172,20 @@ def test_the_hour_film_is_as_long_as_its_parts_and_its_title_tells_the_truth(roa
     from whatifs import comicfilm as CF, hourfilm as HF, publicdoor as DOOR, setfilm as SF, storyshort as ST
     ids = made(tmp_path, 7); r = HF.run(NOW); assert r["ok"], (r, told())
     x, = hour_rows(); fid = x["id"]; assert (x["kind"], x["format"]) == ("setfilm", "hour") and x["yt_id"] == "fake" + fid and DOOR.verdict(fid)[0] == "pass"
-    assert [w[:3] for w in road.writes] == [("story_writer", "hour", fid)] and len(road.voices) == 8 and len(road.drawn) == 8      # one writing call; opening, six bridges, end
+    assert [w[:3] for w in road.writes] == [("story_writer", "hour", fid)] and len(road.voices) == 7 and len(road.drawn) == 7      # one writing call; six bridges, end
     (ep, title, desc, sec, _got), = road.up
     rec = json.loads(x["line_map"]); assert rec["films"] == [ids[i] for i in (0, 1, 4, 6, 5, 3, 2)]
-    parts = rec["parts"]; assert [p[0] for p in parts] == ["opening", "film"] + ["black", "bridge", "black", "film"] * 6 + ["end"]
+    parts = rec["parts"]; assert [p[0] for p in parts] == ["film"] + ["black", "bridge", "black", "film"] * 6 + ["end"], "the best film starts it: nothing stands before it"
     assert all(n == 10 for kind, n in parts if kind == "black") and all(n == round(CUT_S * 25) for kind, n in parts if kind == "film")      # 0.4 s of black; each film cut before its request
-    assert all(125 <= n <= 225 for kind, n in parts if kind == "bridge") and parts[0][1] <= 500 and parts[-1][1] <= 375
+    assert all(125 <= n <= 225 for kind, n in parts if kind == "bridge") and parts[-1][1] <= 375
     want = sum(n for _k, n in parts) / 25; assert abs(sec - want) < 0.2 and abs(float(x["sec"]) - want) < 0.2
     assert 60 <= want < 120 and len(title) <= 90 and title == "1 Minute of What If Stories (The Kettle, The Spoon and More)"      # the file is just over a minute
     for i, k in enumerate(rec["films"]):
         f = special(k); assert f["title"] in desc and f"https://www.youtube.com/watch?v={f['yt_id']}" in desc
     assert "\n0:00 What If Film Number 0\n" in desc and len(rec["chapters"]) == 7
-    hero = [s["who"][0]["person"] for s, in road.drawn]; assert hero == ["hero"] * 8 and {s["light"] for s, in road.drawn} == {"night"} and len({s["place"] for s, in road.drawn}) == 1
-    assert [t["what"] for s, in road.drawn[1:-1] for t in s["things"]] == [f"thing{int(k[-2:])}" for k in rec["films"][1:]]      # at each bridge one thing of the next film, never a fixture of a room
+    at_ = [sum(n for _k, n in parts[:i]) / 25 for i, (k, _n) in enumerate(parts) if k == "film"]; assert [c[0] for c in rec["chapters"]] == [round(x, 2) for x in at_], "each chapter starts where its film starts"
+    hero = [s["who"][0]["person"] for s, in road.drawn]; assert hero == ["hero"] * 7 and {s["light"] for s, in road.drawn} == {"night"} and len({s["place"] for s, in road.drawn}) == 1
+    assert [t["what"] for s, in road.drawn[:-1] for t in s["things"]] == [f"thing{int(k[-2:])}" for k in rec["films"][1:]]      # at each bridge one thing of the next film, never a fixture of a room
     assert rows("Cost_Log") and all(str(c["episode_id"]).split("|")[0] == fid for c in rows("Cost_Log"))
     assert road.pen == ["1 MINUTE"] * 2      # a file under an hour never says "1 HOUR"
     (p,) = [json.loads(q["json"]) for q in ST.rows("hourfilm")]; assert [q["short_id"] for q in ST.rows("hourfilm")] == [f"made: {fid}"] and p["id"] == fid
@@ -208,7 +212,7 @@ def test_its_shots_are_shots_the_stage_can_draw():
 
 def test_words_that_break_the_film_s_word_checks_are_written_again_and_after_three_tries_given_up_and_told_once(road, tmp_path):
     from whatifs import hourfilm as HF, storyshort as ST
-    made(tmp_path, 7); long_ = words_of(7); long_["opening"] = ["one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone"]
+    made(tmp_path, 7); long_ = words_of(7); long_["bridges"][0] = ["one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twentyone"]
     ask = words_of(7); ask["end"] = ["Now you saw the kettle keep its promise to the man.", "Subscribe, or would you keep the spoon or not?"]
     road.answers[:] = [long_, ask, "not json at all"]
     r = HF.run(NOW); assert not r["ok"] and len(road.writes) == 3 and road.voices == [] and road.drawn == [] and len(told()) == 1
@@ -261,8 +265,8 @@ def test_killed_after_every_step_it_goes_on_and_pays_nothing_twice(road, tmp_pat
             if not r["ok"]: break
         except Dead: pass
         shutil.rmtree(HF.WORK, ignore_errors=True)      # the next job starts on an empty disk
-    assert died[:2] == ["words", "voice0"] and {f"voice{k}" for k in range(8)} | {f"pic{k}" for k in range(8)} | {"covers", "rec", "row", "judged", "closed", "send"} <= set(died), died
-    assert len(road.writes) == 1 and len(road.voices) == 8 and len(road.drawn) == 8 and len(road.up) == 1 and len(hour_rows()) == 1 and hour_rows()[0]["yt_id"]
+    assert died[:2] == ["words", "voice0"] and {f"voice{k}" for k in range(7)} | {f"pic{k}" for k in range(7)} | {"covers", "rec", "row", "judged", "closed", "send"} <= set(died), died
+    assert len(road.writes) == 1 and len(road.voices) == 7 and len(road.drawn) == 7 and len(road.up) == 1 and len(hour_rows()) == 1 and hour_rows()[0]["yt_id"]
     assert HF.due(NOW) == "" and told() == []
 
 
@@ -321,3 +325,34 @@ def test_the_retired_compilation_cannot_start_while_stories_are_on(setting):
     from whatifs import publicdoor as DOOR
     setting("STORY_ON", "TRUE")
     assert core.S("COMPILATION_ON", bool) and DOOR.may_start("compilation") == (False, DOOR.OLD_LONGS_REST)
+
+
+def test_a_step_that_never_comes_is_told_rests_and_is_given_up(road, tmp_path, monkeypatch):
+    from whatifs import comicstage as CG, hourfilm as HF, storyshort as ST
+    made(tmp_path, 7)
+    def none(*a, **k): raise CG.NotDrawn("no browser")
+    monkeypatch.setattr(CG, "film", none); at = NOW; tries = 0; free = 0
+    for _h in range(24 * 40):
+        if HF.due(at) == "film":
+            r = HF.run(at); tries += 1
+            if "why" in r: break
+        else: free += 1
+        at += dt.timedelta(hours=1)
+    assert tries == HF.WAITS_MOST and free > 24 * 10, "from the twelfth on one try a day: the other films' steps get the hours between"
+    keys = [str(x.get("dedupe_key")) for x in rows("Owner_Actions")]; assert sum(k.startswith("hour_waits|") for k in keys) == 1 and sum(k.startswith("hour_none|") for k in keys) == 1
+    assert len(road.voices) == 7 and [q["short_id"].startswith("none:") for q in ST.rows("hourfilm")] == [True]
+
+
+def test_it_leaves_the_long_films_still_owed_their_money(road, tmp_path, monkeypatch):
+    from whatifs import governor as G, hourfilm as HF
+    made(tmp_path, 7); monkeypatch.setattr(G, "long_first", lambda *a: True); monkeypatch.setattr(G, "long_price", lambda *a: 100.0); monkeypatch.setattr(G, "film_room_inr", lambda *a, **k: 310.0)
+    monkeypatch.setattr(G, "long_kept", lambda *a: 3); r = HF.run(NOW)
+    assert not r["ok"] and r["waits"].startswith("money") and "3 film(s) still owed" in r["waits"] and road.writes == []
+    monkeypatch.setattr(G, "long_kept", lambda *a: 0); assert HF.run(NOW + dt.timedelta(days=2))["ok"]
+
+
+def test_a_film_that_left_the_list_holds_the_joined_one_and_is_told(road, tmp_path, monkeypatch):
+    from whatifs import comicfilm as CF, hourfilm as HF
+    ids = made(tmp_path, 7); real = CF.send; monkeypatch.setattr(CF, "send", lambda *a: {"status": "waits"}); HF.run(NOW); monkeypatch.setattr(CF, "send", real)
+    special_ = HF._special; monkeypatch.setattr(HF, "_special", lambda f: None if f == ids[3] else special_(f))
+    assert HF.due(NOW) == "send"; r = HF.run(NOW); assert not r["ok"] and road.up == [] and hour_rows()[0]["status"].startswith("HELD") and len(told()) == 1

@@ -121,7 +121,7 @@ def test_s1_the_name_mark_shows_at_its_moments_above_the_labels_and_nothing_else
     assert [ln for ln in l_on if ",Mark," not in ln and not ln.startswith("Style: Mark,")] == l_off and len(l_on) == len(l_off) + len(mark) + 1      # same events, timings, styles
     assert [ln.split(",")[1:3] for ln in mark] == [["0:00:03.00", "0:00:07.00"], ["0:00:09.00", "0:00:12.00"]] and all("MOON COURT TALES" in ln and r"\alpha&H80&" in ln for ln in mark), mark
     assert {k: v for k, v in p_on["type"].items() if not k.startswith("mark_")} == p_off["type"] and AB.mark_spans(5.0) == [(3.0, 5.0)] and AB.mark_spans(3.2) == []
-    y0, y1 = (int(1920 * v) for v in p_on["type"]["mark_band"]); assert 0.02 * 1920 <= y0 < y1 <= 0.07 * 1920, (y0, y1)      # the top line's place, above every label
+    y0, y1 = (int(1920 * v) for v in p_on["type"]["mark_band"]); assert 0.02 * 1920 <= y0 < y1 <= 0.08 * 1920, (y0, y1)      # the top line's place, above every label (whose capitals start lower in the film's own font)
     for t in (0.0, 1.0, 2.0, 5.0, 8.0, 10.5):                                                                         # whole frames (2 a second, lossless)
         a8 = AB._frame(f_off, t, 1080, 1920); a_, b_ = a8.astype(int), AB._frame(f_on, t, 1080, 1920).astype(int)
         assert not np.abs(np.delete(b_ - a_, np.s_[y0:y1], axis=0)).any(), t                                        # outside its band nothing moves, ever

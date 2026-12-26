@@ -5,6 +5,7 @@ from __future__ import annotations
 import glob, hashlib, json, os, re, shutil, subprocess, tempfile
 
 from whatifs import comicshots as CS, stagerows as SR
+from whatifs.core import S
 
 STAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stage")
 LAST = {"drawn": [], "kept": [], "notes": [], "rows": {}, "lacks": {}}      # what the last film() did: the scenes it drew, the scenes it found made, what it noted, the drawer's note of each row, the places and spots a scene lacked (by its first row)
@@ -60,6 +61,12 @@ def paper(rows, clock, k, fps=SR.FPS):
     """What the drawer needs of scene k. Frames are rounded on the film's clock and then counted from the scene's first, so the scenes add up to the film's length exactly."""
     g = scenes(rows)[k]; sp = CS.spans(rows, clock, fps); rows = [SR.clean(r) for r in _rare_eyes(rows, sp, fps)]; a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
     shots = [dict(rows[i], row=i, **{"from": sp[i][0] - a, "to": sp[i][1] - a}) for i in g]
+    for s in shots:      # a thing under another name is the stage's thing (stagerows.thing_name, as stagewrite.norm reads it): a row drawn straight, without the writer's norm, is read the same
+        if isinstance(s.get("things"), list): s["things"] = [dict(t, what=SR.thing_name(t.get("what"))) if isinstance(t, dict) else t for t in s["things"]]
+        if isinstance(s.get("who"), list):
+            s["who"] = [dict(p, holds=SR.thing_name(p.get("holds")), target=SR.thing_name(p.get("target"))) if isinstance(p, dict) else p for p in s["who"]]
+        if isinstance(s.get("camera"), dict): s["camera"] = dict(s["camera"], on=SR.thing_name(s["camera"].get("on")))
+        if isinstance(s.get("beats"), list): s["beats"] = [dict(b, faces=SR.thing_name(b.get("faces"))) if isinstance(b, dict) else b for b in s["beats"]]
     for x, y in clock.get("held") or []:      # the held picture of a big moment, in the shot it begins in
         x, y = round(x * fps) - a, round(y * fps) - a; s = next((s for s in shots if s["from"] <= x < s["to"]), None)
         if s and min(y, s["to"]) > x: s.setdefault("held", []).append([x, min(y, s["to"])])
@@ -67,11 +74,21 @@ def paper(rows, clock, k, fps=SR.FPS):
     if shots and (nxt or {}).get("camera", {}).get("join"): shots[-1]["whip_out"] = nxt["camera"]["join"]
     for i, (x, y) in pushes(rows, clock, fps).items():
         if i in g: shots[i - g[0]]["push"] = [x - a, y - a, round(SR.PUSH_RATE * (y - x), 5)]      # from, to, how much of the picture in all
+    kept, pending = [], None      # a number card for no number (stagerows.number_card_ok) is left out: the shot before, else the next, goes on over its seconds
+    for s in shots:
+        ins = s.get("insert") if s.get("kind") == "insert" else None
+        if isinstance(ins, dict) and ins.get("what") == "number" and not SR.number_card_ok(ins.get("text")):
+            if kept: kept[-1]["to"] = s["to"]
+            elif pending is None: pending = s["from"]
+            continue
+        if pending is not None: s["from"] = pending; pending = None
+        kept.append(s)
+    if kept: shots = kept
     said = []
     for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
         who = None if ln is None else clock["lines"][ln].get("who")      # the narrator has no name here: he moves no mouth
         if who and w["t1"] > t0 and w["t0"] < t1: said.append({"who": who, "w": w.get("w") or "", "t0": round(max(w["t0"], t0) - t0, 3), "t1": round(min(w["t1"], t1) - t0, 3)})
-    return {"fps": fps, "place": rows[g[0]].get("set") or rows[g[0]].get("place"), "frames": b - a, "t0": t0, "shots": shots, "said": said, **SR.life([rows[i] for i in g])}      # its "crowd" stands in every shot that has none of its own (people_crowd.js)
+    return {"fps": fps, "place": rows[g[0]].get("set") or rows[g[0]].get("place"), "frames": b - a, "t0": t0, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0, **SR.life([rows[i] for i in g])}      # its "crowd" stands in every shot that has none of its own (people_crowd.js)
 
 
 def ready():

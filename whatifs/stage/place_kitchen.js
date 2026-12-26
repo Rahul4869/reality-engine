@@ -25,7 +25,8 @@ STATES.packed = { ...STATES.evening, pool: [...STATES.evening.pool] }; // the sa
 const C = h => new THREE.Color(h);
 export const weather = o => o.weather || (globalThis.location ? new URLSearchParams(globalThis.location.search).get('weather') : '') || 'dry';
 export function place(o = {}) {
-  const R = room(o), K = { root: R.root, room: R, pal: { ...NIGHT }, sat: 1.12, edge: ['$cab', '$wood'], states: ['day', 'evening', 'night', 'morning', 'packed'] }, wet = weather(o) !== 'dry'; K.spots = {
+  const R = room(o), K = { root: R.root, room: R, pal: { ...NIGHT }, sat: 1.12, edge: ['$cab', '$wood'], states: ['day', 'evening', 'night', 'morning', 'packed'] }, wet = weather(o) !== 'dry'; K.inside = [-3.15, 3.4, 0, 3.15, 0, 4.9];      // the inside box, from its own walls (kitchen.js: side walls at x -3.2 and 3.45, 3.2 high, ending at z 4.9; the back wall at z 0); the front is open
+  K.spots = {
     back_left: { x: -2.3, z: 1.0, yaw: 0, what: '' }, back: { x: -0.1, z: 1.0, yaw: 0, what: 'window' }, back_right: { x: 2.45, z: 1.55, yaw: Math.PI, what: 'fridge' },
     left: { x: -2.3, z: 2.4, yaw: 0.9, what: '' }, right: { x: 2.4, z: 2.5, yaw: -0.9, what: '' }, front: { x: 0.2, z: 2.9, yaw: Math.PI, what: '' } };
   K.views = { front: { p: [0.2, 1.45, 5.6], look: [0.2, 1.15, 0], fov: 38 }, left: { p: [-2.7, 1.6, 4.3], look: [1.3, 1.05, 0.6], fov: 42 }, right: { p: [2.9, 1.6, 4.3], look: [-1.2, 1.05, 0.6], fov: 42 }, back: { p: [1.0, 1.6, 0.75], look: [-0.5, 1.15, 4.6], fov: 50 } };

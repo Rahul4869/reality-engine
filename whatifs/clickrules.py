@@ -137,6 +137,8 @@ def mend_order(order, lines, clock, cast, title="", carrier=""):
 
 # ------------------------------------------------------------------ 3. each cover is drawn for itself from a table, lettered, then measured
 SIZE = (1280, 720)
+UPRIGHT_SIZE = (1080, 1920)
+UPRIGHT_BAND = (260, 1660)           # Instagram's 3:4 page cuts 1920 to 240..1680: words, faces and the one thing stay inside 260..1660
 BIG, SECOND = 0.45, 0.30             # the faces' least share of the height
 SMALL_SIZE, LETTERS_PX = (168, 94), 12      # the picture as a phone's list shows it, and the letters' least height there
 CAP_LEAST = 1 - (-LETTERS_PX * SIZE[1] // SMALL_SIZE[1])      # the same on the picture as it is drawn, 92, and a dot more: a font's size is a whole number
@@ -157,11 +159,36 @@ HANDS = {"angry": [("L", [0.25, 0.04, 0.12], [-0.15, 1, 0], [0.8, 1, 1, 1, 1])],
 FACE_OF = {"sly": ("sly", {}), "calm": ("proud", {}), "angry": ("angry", {"o": 0.30, "t": 0.8, "w": 0.046}), "scared": ("scared", {}), "surprised": ("wide", {}), "love": ("grin", {})}
 
 
-def auto_table(o, wall, fix=None):
+def upright_faults(size, boxes):
+    """[(code, why)] for an upright cover (H > W): every named box [x0, y0, x1, y1] must lie between row 260 and row 1660 of 1920 (scaled to H). Wide covers return []."""
+    W, H = size
+    if H <= W: return []
+    lo, hi = UPRIGHT_BAND[0] * H / UPRIGHT_SIZE[1], UPRIGHT_BAND[1] * H / UPRIGHT_SIZE[1]
+    bad = sorted({what for what, b in boxes if b and (b[1] < lo - 1e-6 or b[3] > hi + 1e-6)})
+    return [("middle", f"Instagram's 3:4 page would cut {', '.join(bad)} (must lie between row {lo:.0f} and row {hi:.0f})")] if bad else []
+
+
+def auto_table(o, wall, fix=None, aspect="16:9"):
     """The table of one cover out of the writer's order: the hero left, the other right, the note between them with the thing above it, the hero's hand on the note."""
     fix = fix or {}; hands = fix.get("hands", True); mine, theirs = (LOOKS.get(str(o[k]).lower(), str(o[k]).lower()) for k in ("hero", "other")); mine, theirs = (w if w in FIGURES else "plain" for w in (mine, theirs)); theirs = theirs if theirs != mine else "lady" if mine != "lady" else "grubb"      # as the film draws them (paper.js), never twins
-    head = min(0.64, 0.56 * fix.get("zoom", 1.0)) * 595; thing = str(o.get("thing") or "").lower()
+    thing = str(o.get("thing") or "").lower()
     emblem = None if fix.get("bare") else next((k for k, rx in EMBLEMS if re.search(rx, thing)), None)
+    if aspect == "9:16":
+        W, H = UPRIGHT_SIZE; lo, hi = UPRIGHT_BAND; head = min(0.56, 0.45 * fix.get("zoom", 1.0)) * W
+        nw = min(W - 80, 800 + fix.get("wide", 0)); nx = (W - nw) // 2; nh = 440
+        ny = max(lo, min(hi - nh, 1180 - fix.get("up", 0)))
+        E = [{"kind": "fill", "id": "wall", "box": [0, 0, W, H], "z": 1, "depth": -1.2, "colors": [wall], "glow": True}]
+        for k, (who, x, side) in enumerate(((mine, 40, 1), (theirs, 600, -1))):
+            feeling = o.get("other_face" if k else "hero_face"); face, edit = FACE_OF.get(feeling) or FACE_OF["angry" if k else "sly"]
+            fig = {"kind": "figure", "id": "other" if k else "hero", "who": who, "box": [x, 520, 440, 620], "z": 6, "depth": 0.0, "headH": head, "yaw": 0.26 * side, "head": 4 * side, "face": face, "edit": edit, "rim": "#4CE0FF" if k else "#FFF266", "hands": []}
+            if hands and k: fig["hands"] = [{"arm": a, "head": p, "dir": d, "curl": c, "spread": 0.5 if c == OPEN else 0, "palm": "out" if feeling == "angry" else "in"} for a, p, d, c in HANDS.get(feeling, [])]
+            E.append(fig)
+        if emblem: E.append({"kind": emblem, "id": emblem, "box": [440, max(lo, 280 - fix.get("up", 0)), 200, 200], "z": 7, "depth": 0.22})
+        E.append({"kind": "note", "id": "note", "box": [nx, ny, nw, nh], "z": 8, "depth": 0.25, "col": "#ffffff" if fix.get("plain") else "#ffd23f", "pin": not emblem, "words": str(o.get("words") or "")})
+        if o.get("other_face") == "love":
+            E += [{"kind": "heart", "id": f"heart{i}", "box": [x, y, 80, 80], "z": 9, "depth": 0.3} for i, (x, y) in enumerate(((820, 300), (940, 340), (960, 440)))]
+        return {"canvas": list(UPRIGHT_SIZE), "outline": 7, "key": "#FFF0D4", "elements": E}
+    head = min(0.64, 0.56 * fix.get("zoom", 1.0)) * 595
     nx, ny, nw, nh = (425, 290, 430, 340) if emblem else (425, 210, 430, 390)
     nx -= fix.get("wide", 0) // 2; nw += fix.get("wide", 0); ny -= fix.get("up", 0)
     E = [{"kind": "fill", "id": "wall", "box": [0, 0, 1280, 720], "z": 1, "depth": -1.2, "colors": [wall], "glow": True}]
@@ -187,7 +214,7 @@ def draw_table(table, d, run=None):
     os.makedirs(d, exist_ok=True); paper = os.path.join(d, "cover.json")
     bare = dict(table, elements=[{k: v for k, v in e.items() if k not in ("words", "lines")} for e in table["elements"]])
     with open(paper, "w", encoding="utf-8", newline="\n") as f: json.dump({"fps": 25, "frames": 1, "cover": bare}, f)
-    (run or CG.run_draw)(paper, d, 0, 1, procs=1, gl="swift", limit=600, size=SIZE, more=("scene=cover",))
+    (run or CG.run_draw)(paper, d, 0, 1, procs=1, gl="swift", limit=600, size=tuple(table.get("canvas") or SIZE), more=("scene=cover",))
     with open(os.path.join(d, "notes.json"), encoding="utf-8") as f: notes = json.load(f).get("cover") or {}
     return os.path.join(d, "f00000.jpg"), os.path.join(d, "z00000.png"), notes
 
@@ -208,14 +235,14 @@ def _splits(words):
     return out + [[" ".join(w[:i]), " ".join(w[i:j]), " ".join(w[j:])] for i in range(1, len(w)) for j in range(i + 1, len(w))]
 
 
-def set_letters(note):
+def set_letters(note, cap_least=CAP_LEAST):
     """([(line, font size, height of its capitals)], gap) as large as the note holds them; a design's own heights ("caps") are kept, never under what a phone needs."""
     w, h = note["box"][2], note["box"][3]; pad, gap = note.get("pad", 26), note.get("gap", 16); ratio = _face_of_letters(200).getbbox("H", anchor="ls"); ratio = -ratio[1] / 200
     best = None
     for lines in [note["lines"]] if note.get("lines") else _splits(str(note.get("words") or "")):
         caps = note.get("caps"); got = []
         for i, t in enumerate(lines):
-            cap = max(caps[i], CAP_LEAST) if caps else (h - 16 - gap * (len(lines) - 1)) / len(lines)
+            cap = max(caps[i], cap_least) if caps else (h - 16 - gap * (len(lines) - 1)) / len(lines)
             px = cap / ratio; wide = _face_of_letters(int(px)).getlength(t)
             got.append([t, int(px * min(1.0, (w - 2 * pad) / max(1.0, wide)))])
         tall = sum(px * ratio for _, px in got) + gap * (len(got) - 1); fit = min(1.0, (h - 8 - gap * (len(got) - 1)) / max(1.0, tall - gap * (len(got) - 1)))
@@ -230,7 +257,7 @@ def letter(table, picture, front, out):
     from PIL import Image, ImageDraw
     im = Image.open(picture).convert("RGB"); note = _note(table)
     if not note or not (note.get("words") or note.get("lines")): im.save(out); return {"cap": 0.0, "covered": 0.0, "box": None}
-    x, y, w, h = note["box"]; cx, cy = x + w / 2, y + h / 2; L, gap = set_letters(note); tall = sum(c for *_, c in L) + gap * (len(L) - 1); top = cy - tall / 2
+    x, y, w, h = note["box"]; cx, cy = x + w / 2, y + h / 2; cap_least = CAP_LEAST if im.size[0] >= im.size[1] else 1 - (-LETTERS_PX * im.size[1] // PAINTED_SMALL["9:16"][1]); L, gap = set_letters(note, cap_least); tall = sum(c for *_, c in L) + gap * (len(L) - 1); top = cy - tall / 2
     layer = Image.new("L", im.size, 0); d = ImageDraw.Draw(layer)
     for t, px, cap in L: d.text((cx, top + cap), t, font=_face_of_letters(px), fill=255, anchor="ms"); top += cap + gap
     layer = layer.rotate(-float(note.get("tilt") or 0), center=(cx, cy), resample=Image.BICUBIC); a = np.asarray(layer)
@@ -259,15 +286,17 @@ def measure(table, notes, lettered, picture):
     if not (any(f in CALM_FACES for f in feel) and any(f in BESIDE_FACES for f in feel)): F.append(("feelings", "the two do not feel opposite things"))
     if any(e.get("words") or e.get("lines") for e in E if e.get("kind") != "note") or sum(e.get("kind") == "note" for e in E) != 1: F.append(("words", "there are words beside the note's"))
     if not words: return F + [("letters", "no letters stand on the note")]
-    share = sorted(((b[3] - b[1]) / H for b in heads), reverse=True)
+    ref_h = min(W, H)
+    share = sorted(((b[3] - b[1]) / ref_h for b in heads), reverse=True)
     if share[0] < BIG: F.append(("small", f"the bigger face is {share[0]:.0%} of the height, not {BIG:.0%}".replace("%", " per cent")))
     if share[1] < SECOND: F.append(("small", f"the second face is {share[1]:.0%} of the height, not {SECOND:.0%}".replace("%", " per cent")))
     if any(_area(b, (0, 0, W, H)) < 0.90 * (b[2] - b[0]) * (b[3] - b[1]) for b in heads): F.append(("cut", "a face is cut by the edge"))
     left, right = sorted(heads, key=lambda b: b[0]); gap = right[0] - left[2]
     if not APART_PX[0] <= gap <= APART_PX[1]: F.append(("apart", f"the faces are {gap:.0f} pixels apart, not {APART_PX[0]} to {APART_PX[1]}"))
     if _note(table)["box"][2] < NOTE_WIDE: F.append(("note", f"the note is narrower than {NOTE_WIDE}: a smudge on a phone"))
-    small = lettered.get("cap", 0) * SMALL_SIZE[1] / H
-    if small < LETTERS_PX - 0.05: F.append(("letters", f"the letters are {small:.1f} pixels high at {SMALL_SIZE[0]} x {SMALL_SIZE[1]}, not {LETTERS_PX}"))
+    sw, sh = SMALL_SIZE if W >= H else PAINTED_SMALL["9:16"]
+    small = lettered.get("cap", 0) * sh / H
+    if small < LETTERS_PX - 0.05: F.append(("letters", f"the letters are {small:.1f} pixels high at {sw} x {sh}, not {LETTERS_PX}"))
     if lettered.get("covered", 0) > COVERED_MOST: F.append(("covered", f"{lettered['covered']:.1%} of the letters lie under something".replace("%", " per cent")))
     area = max(1, (words[2] - words[0]) * (words[3] - words[1]))
     if any(_area(words, b) > 0.08 * area for b in heads): F.append(("overlap", "the words lie on a face"))
@@ -280,8 +309,12 @@ def measure(table, notes, lettered, picture):
     boxes = notes.get("boxes") or {}; n = _note(table)["box"]
     matter = [("a face", b) for b in heads] + [("a hand", b) for b in notes.get("hands") or []] + [("the letters", words), ("the note", [n[0], n[1], n[0] + n[2], n[1] + n[3]])]
     matter += [(e.get("id") or e["kind"], boxes[e.get("id") or e["kind"]]) for e in E if e.get("kind") in MATTER and (e.get("id") or e["kind"]) in boxes]
-    hid = sorted({what for what, b in matter if _area(b, STAMP) > 0})
-    if hid: F.append(("badge", "YouTube's time stamp would hide " + ", ".join(hid)))
+    if W >= H:
+        hid = sorted({what for what, b in matter if _area(b, STAMP) > 0})
+        if hid: F.append(("badge", "YouTube's time stamp would hide " + ", ".join(hid)))
+    else:
+        mid = [(what, b) for what, b in matter if what != "a hand"]
+        F.extend(upright_faults((W, H), mid))
     return F
 
 
@@ -293,6 +326,7 @@ def mend_fix(fix, faults):
     if "letters" in codes: f["wide" if f.get("bare") else "bare"] = f.get("wide", 0) + 40 if f.get("bare") else True
     if codes & {"covered", "overlap"}: f["hands"] = False
     if "badge" in codes: f["up"] = f.get("up", 0) + 40
+    if "middle" in codes: f["up"] = 0; f["zoom"] = min(f.get("zoom", 1.0), 1.0)
     if "contrast" in codes: f["plain"] = True
     if "colour" in codes: f["wall"] = WALLS[(WALLS.index(f["wall"]) + 1) % len(WALLS)] if f.get("wall") in WALLS else WALLS[1]
     return f
@@ -305,11 +339,11 @@ def finish(table, d, run=None):
     return out, notes, measure(table, notes, lettered, out)
 
 
-def draw_cover(o, wall, d, run=None):
+def draw_cover(o, wall, d, run=None, aspect="16:9"):
     """One cover of an order: drawn, lettered, measured, and drawn again at most twice. -> (the best picture, the drawer's notes, its faults)"""
     fix, best = {}, None
     for n in range(3):
-        got = finish(auto_table(o, fix.get("wall", wall), fix), os.path.join(d, str(n)), run)
+        got = finish(auto_table(o, fix.get("wall", wall), fix, aspect=aspect), os.path.join(d, str(n)), run)
         if best is None or len(got[2]) < len(best[2]): best = got
         if not got[2]: break
         fix = mend_fix(dict(fix, wall=fix.get("wall", wall)), got[2])
@@ -476,7 +510,7 @@ def covers(p, script, wd, n=2, run=None, aspect="16:9", pays=None, done=None, ke
     lost_keys = {("a" if str(x) in ("1", "paintedcover1") else "b" if str(x) in ("2", "paintedcover2") else str(x)) for x in (lost or ())}
     had_keys = {("a" if str(x) in ("1", "paintedcover1") else "b" if str(x) in ("2", "paintedcover2") else str(x)): v for x, v in (had or {}).items()}
     for k, key in enumerate(("a", "b")[:n]):
-        path, notes, faults = draw_cover(order[key], WALLS[(first + k) % len(WALLS)], os.path.join(wd, f"stagecover_{key}"), run)
+        path, notes, faults = draw_cover(order[key], WALLS[(first + k) % len(WALLS)], os.path.join(wd, f"stagecover_{key}"), run, aspect=aspect)
         f = os.path.join(wd, f"cover{k + 1}.jpg"); Image.open(path).convert("RGB").save(f, quality=93); out.append(f)
         feat = dict(cover_features(order[key], notes, faults), painted=False, painted_faults=[], painted_tries=0)
         kept = had_keys.get(key)

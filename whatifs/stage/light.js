@@ -180,7 +180,7 @@ export function lit(R, scene, cam, o = {}) {
     blurPair(R, T.ga, T.gb, 10 * T.hh / 1080, T.hw, T.hh);
     downMat.uniforms.tMap.value = T.ga.texture; downMat.uniforms.uTex.value.set(0.5 / T.hw, 0.5 / T.hh); quadDraw(R, downMat, T.wa);
     blurPair(R, T.wa, T.wb, 60 * T.qh / 1080, T.qw, T.qh);
-    screenMat.uniforms.tNear.value = T.ga.texture; screenMat.uniforms.tWide.value = T.wa.texture; screenMat.uniforms.tCore.value = T.core.texture; screenMat.uniforms.uStr.value = cfg.glow;
+    screenMat.uniforms.tNear.value = T.ga.texture; screenMat.uniforms.tWide.value = T.wa.texture; screenMat.uniforms.tCore.value = T.core.texture; screenMat.uniforms.uStr.value = cfg.glow * (state === 'night' && U.uLeadOn.value > 0.5 ? 2 / 3 : 1);   // LEADS: the halo at night is cut by a third, so the pools themselves, not their glow, carry the light
     R.autoClear = false; quadDraw(R, screenMat, null);
     if (baseInfo) Object.assign(R.info.render, baseInfo);
   } finally {

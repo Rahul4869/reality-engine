@@ -346,7 +346,7 @@ class World:
             return js(r) if r else js({"type": "error", "error": {"type": "not_found_error", "message": "model not found"}}, 404)
         if p.startswith("/v1/messages/batches"):
             if m == "POST" and p.endswith("/batches"):
-                bid = f"msgbatch_{len(self.batches)}"; rq = json.loads(b)["requests"]; out = [dict(custom_id=r["custom_id"], result=self._msg(t, r["params"], h, hint, half=True)) for r in rq]
+                bid = f"msgbatch_{len(self.batches)}"; rq = json.loads(b)["requests"]; tx = hint.get("texts") or [None] * len(rq); out = [dict(custom_id=r["custom_id"], result=self._msg(t, r["params"], h, dict(hint, text=x) if x else hint, half=True)) for r, x in zip(rq, tx)]
                 self.batches[bid] = {"at": t, "out": out}; return js({"id": bid, "processing_status": "in_progress", "results_url": None})
             bid = p.split("/")[4]; B = self.batches[bid]; done = t - B["at"] > 40 + 200 * h01(bid, self.seed) or p.endswith("/cancel")
             if p.endswith("/results"): return 200, {"Content-Type": "application/x-jsonl"}, "\n".join(json.dumps(x) for x in B["out"]).encode(), 0.5

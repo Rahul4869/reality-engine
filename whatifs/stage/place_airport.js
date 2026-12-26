@@ -97,6 +97,7 @@ export function place(o = {}) {
   // the queue: posts and belts; open(k) folds each belt back into its post
   const posts = [[-1.4, 3.0], [0.6, 3.0], [2.6, 3.0], [-1.4, 4.3], [0.6, 4.3], [2.6, 4.3]], P = new Kit({ line: 0.8 }); posts.forEach(([x, z]) => P.cyl(0.18, 0.2, 0.04, NAVY, x, 0.02, z, { s: 12 }).cyl(0.03, 0.03, 0.95, AMBER, x, 0.5, z, { s: 8 }).cyl(0.045, 0.045, 0.12, NAVY, x, 0.95, z, { s: 8 })); P.build(root);
   K.belts = [[0, 1], [1, 2], [3, 4], [4, 5], [2, 5]].map(([a, c]) => { const [x0, z0] = posts[a], [x1, z1] = posts[c], g = group(x0, 0.92, z0, -Math.atan2(z1 - z0, x1 - x0)), L = Math.hypot(x1 - x0, z1 - z0), bk = new Kit({ line: 0.6 }); bk.box(L, 0.05, 0.01, NAVY, L / 2, 0, 0); bk.build(g); return add(g); });
+  K.inside = [-W / 2, W / 2, 0, HH, 0, D];      // the inside box, from its own walls: side and back walls, floor, ceiling; the front is open
   K.spots = { desk: { x: -3.2, z: 1.9, yaw: 0, what: 'desk' }, queue: { x: -0.4, z: 3.65, yaw: 0.0, what: 'queue' }, queue2: { x: 1.6, z: 3.65, yaw: Math.PI / 2, what: 'queue' },
     glass: { x: 4.9, z: 2.6, yaw: -Math.PI / 2, what: 'glass door' }, seats: { x: -4.2, z: 4.6, yaw: -1.3, what: 'seats' }, front: { x: 0.8, z: 6.2, yaw: Math.PI, what: '' },
     counter2: { x: 3.55, z: 2.0, yaw: Math.PI, what: 'counter' }, counter2_front: { x: 3.0, z: 3.0, yaw: Math.PI, what: 'counter' } };

@@ -7,6 +7,7 @@ import {clamp, lerp, seg} from './motion.js';
 import {Kit} from './stock.js';
 import {bus as cityBus, cup, suitcase, plane, note, wristphone_case} from './things.js';
 import {animals} from './animals.js';
+import {U} from './ink.js';
 
 const PI=Math.PI, POST=[-1.95,2.72], F=-2.146714195, Z=4.393, SLAP=3/25;
 const mix=(a,b,k)=>a.map((v,i)=>lerp(v,b[i],k));
@@ -219,6 +220,8 @@ function rule(old=false){
   // Paper carries its own colour even inside the bus shadow.
   leaf.tex.colorSpace=T.SRGBColorSpace;
   leaf.root.children[0].material=new T.MeshBasicMaterial({map:leaf.tex,side:T.DoubleSide,toneMapped:false});
+  // It is no lamp: in the pass that gathers light for the halo it is black, else its yellow floods its own letters.
+  leaf.root.children[0].onBeforeRender=(r,s,c,g,m)=>m.color.setScalar(U.uOnlyGlow.value>.5?0:1);
   if(!old){
     // Fold the top towards the lens about the long edge just above the thumb.
     // At contact every vertex is coplanar. The bottom strip stays in the hand.
@@ -326,6 +329,11 @@ function again(t,B){
   if(t<1.21)return {p:B.point(.20,.794,1.178),look:B.point(.20,.791,.78),fov:40};
   return reverse;
 }
+// Everything stands still, so the camera moves: a slow way round to him and nearer, begun once the word has been read.
+function glide(t){
+  const s=seg(t,.9,8.2,'io');
+  return {p:mix(wide.p,[-1.52,1.02,.62],s),look:mix(wide.look,[-1.70,.99,3.06],s),fov:wide.fov};
+}
 function magnify(o,tall){
   const c=new T.PerspectiveCamera(o.fov,tall?9/16:16/9,.01,30);
   c.position.set(...o.p);c.lookAt(...o.look);c.updateMatrixWorld();
@@ -339,8 +347,8 @@ export function scene(c){
   const replay=c.dur<6, t=clamp(c.t,0,replay?4:10),u=clamp(t/(replay?2:SLAP));
   const id=c.base.hero?'hero':'you', B=coach(u), a=brace(c,id,u,t,replay);
   const n=sister(c,B,u,t,replay,a.P.fL.p),d=driver(c,B,u);
-  const camera=replay?again(t,B):wide;
-  const upright=camera===wide||camera===reverse?
+  const camera=replay?again(t,B):glide(t);
+  const upright=!replay||camera===wide||camera===reverse?
     {...camera,fov:78,look:[-1.939,1.05,3]}:{...camera,fov:58};
   const tall=!!c.upright, insert=!replay && t>=8.32 && t<9.32;
   const dt=1-u, cupPos=[-1.313+.224*dt,.783-.054*dt-.085*dt*dt,2.694+.053*dt];
@@ -360,5 +368,5 @@ export function scene(c){
     detail:insert?{show:true,...magnify(tall?upright:camera,tall)}:
       {show:false,at:zero,turn:zero,set:1}
   };
-  return {people:{[id]:a.P,nina:n.P,driver:d.D},camera,upright,things};
+  return {people:{[id]:a.P,nina:n.P,driver:d.D},camera,upright,things,hide:['kitchenDoor'],key:[.5,.8,-.4]}; // its open leaf stands before this lens
 }

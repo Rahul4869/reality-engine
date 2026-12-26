@@ -1,5 +1,5 @@
 """27 Dec 2026, from six practice days in which no long film came out: two jobs that take one idea in one second, and a finished film whose page of stills held 23 of 24. Offline."""
-import json, subprocess
+import datetime as dt, json, subprocess
 import pytest
 from whatifs import comiccheck as CK, comicfilm as CF, storyshort as ST
 from tests.test_comicfilm import NOW, bought_drawings, paper, road      # noqa: F401  (fixtures)
@@ -47,3 +47,19 @@ def test_no_cover_is_begun_when_the_job_has_no_time_left_for_it(road, monkeypatc
     p = CF.begin(NOW)
     with pytest.raises(SF.Waits): CF.make(p, str(CF._wd(p)), NOW)
     assert laid == []; left[0] = 100; monkeypatch.setattr(comiccheck, "verdict", look); CF.make(p, str(CF._wd(p)), NOW); assert laid == [1]
+
+
+# six more practice days: 19 papers in a row were written, paid and refused for one and the same reason
+def _closed(k, how, hours):
+    at = CF.iso(NOW - dt.timedelta(hours=hours)); CF.store().append("Stories", [{"ts": at, "kind": "comicfilm", "id": f"SCR{k}", "short_id": how, "json": json.dumps({"id": f"SCR{k}", "idea": f"i{k}", "step": "writing", "closed": at})}])
+
+def test_three_papers_refused_at_one_step_and_the_writer_tries_once_a_day(road):
+    for k in range(2): _closed(k, f"refused: its script: spine: reason {k}", 9 - k)
+    assert CF._no_paper(NOW) == ""
+    _closed(2, "refused: its script: spine: reason 2", 3); assert "refused" in CF._no_paper(NOW) and CF._no_paper(NOW + dt.timedelta(hours=22)) == ""
+    _closed(3, "refused: its script: spine: reason 3", -22); assert "refused" in CF._no_paper(NOW + dt.timedelta(hours=30))
+
+@pytest.mark.parametrize("last", ["refused: its script: laws: too many", "made", "broken: a job ended in its writing"])
+def test_refusals_of_different_kinds_hold_nothing_up(road, last):
+    for k in range(2): _closed(k, "refused: its script: spine: x", 9 - k)
+    _closed(2, last, 3); assert CF._no_paper(NOW) == ""
