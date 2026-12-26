@@ -1,0 +1,1185 @@
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index 62279d15..f62b05f6 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -49,7 +49,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+   - `history_pointer`: the only docs to follow are in docs/CURRENT (start at docs/CURRENT/SYSTEM.md).
+   - `kernel_rule_number`: the numbered kernel rules are history; current rules are the checks listed in docs/CURRENT/ENFORCEMENT_MATRIX.md.
+   - `old_version_tag`: current docs describe what the code does now, without the history of versions 7 to 10.
+-  - `old_long_cadence`: the plan is 4 long videos a month, one a week (STANDARD_MAX_LONG_PER_MONTH, PUBLISH_DAYS); lines for viewers say 'every week'.
++  - `old_long_cadence`: long films come first, 3 a week and 5 after three in a row pass at the first try; lines for viewers say 'every week'.
+   - `no_kling_statement`: every long video has animated scenes of the hero clip model (ANIM_SHOTS) plus the ffmpeg/OpenCV render.
+   - `daily_shorts_cadence`: the Shorts cadence is set in weeks: SHORTS_PER_WEEK (3) and SHORTS_PER_MONTH (12); every topic starts as a Short (whatifs/ladder.py).
+   - `cutdown_reels`: a long video makes no cut-down reels: the channel's short videos are the standalone Shorts (whatifs/shorts2.py), each sent through whatifs/release.py; the pull from a Short to its long video is the related-video link, set by hand.
+@@ -183,13 +183,13 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | BUDGET_GUARD_PCT | 90 | at this % of the cap, extras pause (spin-offs, tool tests, follow-up Shorts); long episodes and the Shorts of the cadence keep their money; one alert per month |
+ | BREAKOUT_FUND_CAP_INR | 1000 | the most that carries over |
+ | BUDGET_MODE | standard | standard / runway (owner's tap: email link 'MODE RUNWAY' / dashboard) / growth (set by itself when revenue exists, GROWTH_AUTO_ON) |
+-| STANDARD_MAX_LONG_PER_MONTH | 4 | Standard makes at most this many long videos a month (owner, 10 Nov 2026: 4 - each one built to break out; the Shorts and the spin-offs carry the volume) |
++| STANDARD_MAX_LONG_PER_MONTH | 4 | Old road, retired 26 December 2026 (it counts the older long videos; the drawn story films have COMIC_FILMS_MONTH and the money's own doors): Standard makes at most this many long videos a month (owner, 10 Nov 2026: 4 - each one built to break out; the Shorts and the spin-offs carry the volume) |
+ 
+ **Schedule and formats**
+ 
+ | setting | default | meaning |
+ |---|---|---|
+-| PUBLISH_DAYS | Sat | US Eastern day(s) of the long-video slots. Owner plan (10 Nov 2026): ONE long video a week, 4 a month; the month's count is capped by STANDARD_MAX_LONG_PER_MONTH and the money governor |
++| PUBLISH_DAYS | Sat | Old road, retired 26 December 2026 (long films are the drawn story films: 3 a week, 5 after three in a row pass at the first try): US Eastern day(s) of the long-video slots. Owner plan (10 Nov 2026): ONE long video a week, 4 a month; the month's count is capped by STANDARD_MAX_LONG_PER_MONTH and the money governor |
+ | SHORTS_TRACK_ON | TRUE | standalone Shorts - every topic starts as a Short (v12 V2c-b: SHORTS_PER_WEEK and SHORTS_PER_MONTH set how many) |
+ | SHORTS_PER_WEEK | 3 | v12 V2c-b (a lever of the Shorts Studio, D14): standalone Shorts in any 7 days (3 = inside the band of 2 to 4 a week in which a Short does best per post). They are spaced 24 x floor(7 / this) hours apart; a follow-up of a winner comes on top |
+ | SHORTS_PER_MONTH | 12 | v12 V2c-b (a lever of the Shorts Studio, D14): standalone Shorts in a calendar month at most (a follow-up of a winner comes on top); the desk's number of that day; this default only seeds a new Sheet. THE TOOLS JOIN PART B (h6): 12 again (MR-U1e had seeded 8 while the seed cap was 5350): at the seed cap, the standing need (BUDGET_FLOOR_INR), 4 long videos and 12 Shorts pay the hero clip with every new tool on. Strategy raises it when month_fit says the money pays more |
+@@ -747,8 +747,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ - Every wired department run loads its playbook (section 11); the creative runs (D4 write and draft, D5 package, D6 plan) put it INTO their model
+   prompts and cite what they applied (v12 B6a). Not yet wired (later batches): the Librarian's merges, outcome scores.
+ 
+-**Founding knowledge** (254 items in `whatifs/org/seed/`; 0 invalid): breakout.json 15, build.json 165, feel.json 15, owner.json 31, platform.json 15, title_habits.json 13.
+-By kind: audience_insight 15, failure_lesson 7, owner_preference 27, plan 2, policy_rule 12, strategy 52, style_rule 6, takeaway 26, technique 79, tool_fact 28.
++**Founding knowledge** (258 items in `whatifs/org/seed/`; 0 invalid): breakout.json 15, build.json 165, feel.json 15, owner.json 34, platform.json 16, title_habits.json 13.
++By kind: audience_insight 15, failure_lesson 7, owner_preference 30, plan 2, policy_rule 12, strategy 53, style_rule 6, takeaway 26, technique 79, tool_fact 28.
+ **Pinned core** (12 rows of `whatifs/enforce.py:CORE`, served as Palace items of priority 3 while CORE_PIN_ON is TRUE; v12 V4c step 6, owner's item 146): ai_label, not_for_kids, no_reused_or_repetitive, no_reupload_no_delete, c6_no_bait, slop_guard, accuracy_and_sources, his_taste, the_cast, money_caps, the_floor, breakout_test.
+ 
+ **Life cycle** (`palace.MOVES`; a move that is not listed is illegal for everyone)
+@@ -1253,6 +1253,7 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
+ | Voice samples | voice_pick | card | needs | nothing changes; it is reported in the morning message |
+ | Pick the Shorts' voice | voice_trial | card | needs | nothing changes; it is reported in the morning message |
+ | Before it goes public | prepublic | card | needs | nothing changes; it is reported in the morning message |
++| A long film's end screen | end_screen | card | needs | nothing changes; it is reported in the morning message |
+ | A serious audit finding | audit_p0 | card | needs | nothing changes; it is reported in the morning message |
+ | Google Drive is full | drive_full | card | needs | nothing changes; it is reported in the morning message |
+ | A film was changed | film_changed | card | needs | nothing changes; it is reported in the morning message |
+diff --git a/tests/conftest.py b/tests/conftest.py
+index 05526136..2b460fff 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -148,6 +148,22 @@ def old_shipped(monkeypatch):
+     if os.path.basename(os.environ.get("PYTEST_CURRENT_TEST", "").split("::")[0]) in SHIPPED_BEFORE_FILES:
+         for k, v in SHIPPED_BEFORE.items(): monkeypatch.setitem(core.DEFAULTS, k, (v, *core.DEFAULTS[k][1:]))
+ 
++SHELF_ON_FILES = ("test_b_years2_24dec.py", "test_c2_long_stop.py", "test_claude_end_24dec.py", "test_duet_resil_guards.py", "test_gap_a1_24dec.py", "test_livesim.py", "test_refused_24dec.py", "test_standin_writer_25dec.py", "test_row30_24dec.py", "test_steady_24dec.py", "test_v94a.py")
++
++@pytest.fixture(autouse=True)
++def old_shelf(monkeypatch):
++    """26 December 2026: the free shelf of 3D Short stories and old long drafts is off (preprod.OLD_SHELF, STORY_AHEAD_N 0); the older tests of those roads switch it on. As it ships: test_newworld_26dec.py"""
++    if _test_file() in SHELF_ON_FILES:
++        from whatifs import preprod as PP
++        monkeypatch.setattr(PP, "OLD_SHELF", True); monkeypatch.setitem(core.DEFAULTS, "STORY_AHEAD_N", ("30", core.DEFAULTS["STORY_AHEAD_N"][1]))
++
++@pytest.fixture(autouse=True)
++def no_long_look(monkeypatch):
++    """26 December 2026: the lab's weekly long film is picked from fresh uploads, which in fake mode change by the day: only its own test looks (test_newworld_26dec.py)."""
++    if _test_file() != "test_newworld_26dec.py":
++        from whatifs import outlier_lab as OL
++        monkeypatch.setattr(OL, "_long", lambda seen: None)
++
+ @pytest.fixture(autouse=True)
+ def fresh_store(tmp_path):
+     core._store = core.LocalStore(str(tmp_path / "sheet.json")); core._store.ensure_tabs()
+diff --git a/tests/test_b_years_24dec.py b/tests/test_b_years_24dec.py
+index c5c7f34c..2c0fc2c0 100644
+--- a/tests/test_b_years_24dec.py
++++ b/tests/test_b_years_24dec.py
+@@ -468,6 +468,6 @@ def test_the_shipped_values_are_the_new_channels():
+ def test_what_the_departments_remember_is_the_new_kind_of_film(setting):
+     from whatifs.org import palace as PAL
+     setting("STORY_ON", "TRUE"); setting("CHANNEL_NAME", core.DEFAULTS["CHANNEL_NAME"][0]); d = PAL.seed_items()[0]
+-    c = next(r for r in d if r["seed_key"] == "owner.concept"); said = core.channel_text(c["title"] + c["summary"]); assert "3D" in said and "impossible power" in said and core.DEFAULTS["CHANNEL_NAME"][0] in said
++    c = next(r for r in d if r["seed_key"] == "owner.concept"); said = core.channel_text(c["title"] + c["summary"]); assert "flat stage" in said and "one impossible thing" in said and core.DEFAULTS["CHANNEL_NAME"][0] in said
+     assert "Reality on " + "Trial" not in json.dumps(d), "the old show is named nowhere in it"
+     assert PAL.seed_issues() == [], "an item its own check refuses reaches no department"
+diff --git a/tests/test_job_imports.py b/tests/test_job_imports.py
+index 15a52822..1b6bbfaa 100644
+--- a/tests/test_job_imports.py
++++ b/tests/test_job_imports.py
+@@ -158,6 +158,7 @@ for scenario in SCEN:
+         os.environ["WA_PAYLOAD"] = sealed({"messages": [dict(m, id=f"wamid.{scenario}", ts=int(now.timestamp()))]}); cli(scenario, "wa_inbound")
+     elif scenario.startswith("look"):
+         look = ["special", "--kind", "special", "--if-due", "--check"] if WF == "special.yml" else ["preprod", "--check"]
++        from whatifs import preprod; preprod.OLD_SHELF = True      # 26 Dec 2026: off as it ships; the old road's look keeps its imports proven
+         if scenario == "look": cli(scenario, *look)
+         else: del PRICED[:]; _record(scenario, lambda s=scenario, lk=look: armed_look(s, lk)); results[-1]["action"] = ",".join(PRICED)
+     elif scenario == "research_new_models":                 # finish-7dec 6: the brief's model call meets a 'not found' - models.ask then runs _refresh_models
+diff --git a/tests/test_newworld_26dec.py b/tests/test_newworld_26dec.py
+new file mode 100644
+index 00000000..4a4b154e
+--- /dev/null
++++ b/tests/test_newworld_26dec.py
+@@ -0,0 +1,138 @@
++"""26 December 2026: the old plan leaves the texts, seeds and lists the departments live by; the free shelf of 3D Short stories is off; long films get their list and their card."""
++import datetime as dt, glob, json, os, shutil
++
++import pytest
++
++from whatifs import core, costguard as CG, hdgate as HD, manage as MG, models as M, notify as NT, outlier_lab as OL, plain as PL, preprod as PP, publish as PUB, seo as SEO, smallwatch as SW, storyshort as ST, unwatched as UNW
++from whatifs.org import palace as PAL
++
++RETIRED = ("owner.breakout_fund", "owner.cadence_4_a_month", "plat.kling_hero", "fmt.case_files", "fmt.deep_trial", "growth.rpm", "v2cb.winner_gets_one_follow_up", "v2cb.three_a_week",
++           "v2cb2c.no_cutdown_the_short_is_the_product")
++ADDED = ("owner.one_kind", "owner.long_films_first", "owner.voices_narrator_and_figures", "plat.own_stage")
++WAS = {   # the summaries a filled memory holds today
++    "owner.never_cut": "Never cut to save money: packaging tests, the accuracy pass, the opening animated scene, the reserve. Long-episode money is reserved before any extra.",
++    "owner.concept": "The channel <<CHANNEL>> (brand Reality Engine) is <<CHANNEL_IS>>. Never mundane.",
++    "owner.taste_feel": "People must RELATE and FEEL: it happens to YOU, first person, inside the scene, my body. The product is a feeling - dread, wonder, scale, awe, shock.",
++    "owner.not_adopted": "Explored and NOT adopted - do not re-propose unless the owner asks: a plain what-if or 'who would win' channel; small-claims court.",
++}
++OLD_WORDS = ("4 long videos a month", "carries over", "Kling", "3D", "first person", "plain what-if", "Case Files", "science framing", "cut-down")
++NOW = dt.datetime(2026, 12, 26, 12, tzinfo=dt.timezone.utc)
++
++
++def _id(key): return PAL.item_id("seed:" + key)
++
++
++def _old_seed(to):
++    """The founding files as they were: nothing retired, the new items not there, the reworded ones in their old words."""
++    for f in glob.glob(os.path.join(PAL.SEED_DIR, "*.json")):
++        with open(f, encoding="utf-8") as fh: doc = json.load(fh)
++        if os.path.basename(f) in PAL.NOT_FOUNDING or not isinstance(doc, dict) or "items" not in doc: shutil.copy(f, to); continue
++        items = [dict(i) for i in doc["items"] if i["key"] not in ADDED]
++        for i in items:
++            i.pop("status", None) if i["key"] in RETIRED else None
++            if i["key"] in WAS: i["summary"] = WAS[i["key"]]
++        with open(os.path.join(to, os.path.basename(f)), "w", encoding="utf-8") as fh: json.dump(dict(doc, items=items), fh)
++
++
++def test_a_memory_that_holds_the_old_plan_ends_up_with_the_new_one(tmp_path, monkeypatch):
++    old = tmp_path / "seed"; old.mkdir(); _old_seed(str(old)); st = core.store()
++    with monkeypatch.context() as m:
++        m.setattr(PAL, "SEED_DIR", str(old)); PAL._SEED.clear(); PAL.ensure_seed(st=st)
++    PAL._SEED.clear()
++    assert PAL.get(_id("owner.cadence_4_a_month"))["status"] == "accepted" and "plain what-if" in PAL.get(_id("owner.not_adopted"))["summary"]
++    got = PAL.ensure_seed(st=st)
++    assert PAL.seed_issues() == [] and got["added"] == len(ADDED) and got["retired"] == len(RETIRED) and got["updated"] >= len(WAS)
++    by = {r["id"]: r for r in PAL.rows()}
++    assert all(by[_id(k)]["status"] == "retired" for k in RETIRED), "a pinned item too: the plan it states is closed"
++    assert all(by[_id(k)]["status"] == "accepted" for k in ADDED)
++    served = {r["seed_key"]: by[r["id"]]["summary"] for r in PAL.seed_items()[0] if by[r["id"]]["status"] in PAL.SERVABLE}
++    for k in (*WAS, *ADDED): assert not [w for w in OLD_WORDS if w in served[k]], (k, served[k])
++    pb = PAL.playbook("D1", rs=PAL.rows(), record=False)["items"]
++    assert _id("owner.long_films_first") in pb and _id("owner.cadence_4_a_month") not in pb
++    words = " ".join(served[k] for k in ADDED)
++    for w in ("long drawn what-if story films", "one impossible thing", "catch", "upright scenes", "3 a week", "5 once three", "No bought picture and no bought clip", "compilation", "carried over", "its own voice", "no gore"):
++        assert w in words, w
++    again = PAL.ensure_seed(st=st); assert "retired" not in again and again["updated"] == 0 and again["added"] == 0
++    k = _id("growth.rpm"); PAL.transition(k, "proposed", "owner", "he asked for it back"); PAL.transition(k, "accepted", "owner", "he asked for it back")
++    assert "retired" not in PAL.ensure_seed(st=st) and PAL.get(k)["status"] == "accepted", "retired once: what is brought back stays"
++
++
++def test_the_channel_is_one_sentence_of_the_one_kind(setting):
++    for on in ("TRUE", "FALSE"):
++        setting("STORY_ON", on); said = core.channel_is()
++        assert "long drawn what-if stories" in said and "flat stage" in said and "3D" not in said and "court" not in said
++
++
++def test_the_old_shelf_is_off_and_no_model_is_asked(setting, monkeypatch):
++    def never(*a, **k): raise AssertionError("asked")
++    for mod, name in ((ST, "write_ahead"), (ST, "ahead_due"), (UNW, "pictures_ahead"), (UNW, "pictures_due"), (M, "ask"), (PP, "_draft")): monkeypatch.setattr(mod, name, never)
++    setting("STORY_ON", "TRUE"); setting("PREPROD_ON", "TRUE"); setting("STORY_AHEAD_N", "30")      # the live Sheet may still say 30
++    assert core.DEFAULTS["STORY_AHEAD_N"][0] == "0" and PP.OLD_SHELF is False
++    for force in (False, True): assert PP.run(check_only=True, force=force) == "no" and PP.run(force=force) == {"ok": True, "due": False}
++    setting("PAUSED", "TRUE"); assert PP.run(check_only=True) == "no" and PP.run()["due"] is False
++
++
++def _film(i, status="PRIVATE (the desk looks at it and opens it)", fmt="comic", ts=None):
++    core.store().append("Specials", [{"ts": ts or core.iso(NOW), "id": i, "kind": "setfilm", "format": fmt, "title": "T " + i, "yt_id": "v" + i, "status": status}])
++
++
++def test_a_public_long_film_goes_into_the_one_list_and_has_one_card(setting, monkeypatch):
++    setting("TWO_SCREENS_ON", "TRUE"); listed, seen = [], {"vA": "public", "vB": "private"}
++    monkeypatch.setattr(PUB, "yt_read", lambda v: {"privacy": seen[v]}); monkeypatch.setattr(PUB, "yt_playlist", lambda v, name, about="": listed.append((v, name)) or True)
++    _film("A"); _film("B")
++    HD.long_tick(NOW); HD.long_tick(NOW)
++    cards = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "end_screen"]
++    assert len(cards) == 1 and "https://studio.youtube.com/video/vA/edit" in cards[0]["text"] and listed == [("vA", SEO.LONG_LIST[0])]
++    assert "end_screen" in NT.OPTIONAL and "end_screen" in NT.NOBODY and "end_screen" in PL.BY_LINK
++    seen["vB"] = "public"; HD.long_tick(NOW); assert [v for v, _n in listed] == ["vA", "vB"]
++
++
++def test_the_niche_cells_reach_a_filled_sheet_once_and_a_typed_value_stays(setting):
++    st = core.store(); old = dict(MG.NICHE_FLIPS)
++    for k in old: setting(k, old[k][0])
++    setting("RESEARCH_YT_QUERIES", "my own words"); setting("NICHE_MOVE_DONE", "")
++    assert set(MG.niche_move(st)) == set(old) - {"RESEARCH_YT_QUERIES"} and core.S("STORY_AHEAD_N") == "0" and core.S("RESEARCH_YT_QUERIES") == "my own words"
++    seen = core.S("TREND_CHANNELS").split(","); assert len(seen) == len(set(seen)) == 10 and all(SW._ID.match(c) for c in seen)
++    setting("STORY_AHEAD_N", "30"); assert MG.niche_move(st) == [] and core.S("STORY_AHEAD_N") == "30"
++    assert "science" not in core.DEFAULTS["RESEARCH_YT_QUERIES"][0] and "survive" not in core.DEFAULTS["SCOUT_QUERIES"][0]
++
++
++def test_the_weekly_look_reads_a_channel_by_its_id(setting, monkeypatch):
++    asked = []
++    class R:
++        def __init__(self, j): self.j = j
++        def json(self): return self.j
++    def get(url, headers=None, params=None, timeout=0):
++        if url.endswith("channels"): asked.append(params); return R({"items": [{"contentDetails": {"relatedPlaylists": {"uploads": "U"}}}]})
++        if url.endswith("playlistItems"): return R({"items": [{"contentDetails": {"videoId": "a"}}]})
++        return R({"items": [{"snippet": {"title": "t", "channelTitle": "Their Name"}, "statistics": {"viewCount": "5"}, "contentDetails": {"duration": "PT9M"}}]})
++    cid = "UC" + "x" * 22; setting("TREND_CHANNELS", cid + ",@h"); monkeypatch.setattr(MG.requests, "get", get); monkeypatch.setattr(MG, "gheaders", lambda: {})
++    assert [o["channel"] for o in MG._outliers()] == ["Their Name", "Their Name"] and asked[0]["id"] == cid and asked[1]["forHandle"] == "@h"
++
++
++def test_the_lab_watches_one_long_hit_a_week_whole_and_keeps_none_of_their_words(setting, monkeypatch):
++    cid = "UC" + "y" * 22
++    vids = [{"video_id": f"long{k}", "title": f"Their Own Words {k}", "length_s": 600, "published": core.iso(NOW - dt.timedelta(days=3 + k)), "views": 900_000 - k if k < 2 else 1000} for k in range(6)]
++    setting("SMALL_WATCH_ON", "TRUE"); setting("SMALL_WATCH_LIST", cid); monkeypatch.setattr(SW, "_read", lambda c, now: vids); monkeypatch.setattr(OL, "now_utc", lambda: NOW)
++    looks, cards = [], []
++    from whatifs import craft as CR, drift as DR, governor as G, orchestra as OR
++    monkeypatch.setattr(DR, "yt_allowed", lambda b: True); monkeypatch.setattr(DR, "yt_spend", lambda b, u, w: None)
++    monkeypatch.setattr(OR, "heavy_allowed", lambda **k: True); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
++    monkeypatch.setattr(M, "ask_video", lambda system, prompt, url, seconds=60, **k: looks.append((system, seconds, k.get("low"))) or {"why_it_works": "w", "turns": "40 s", "chapters": "3", "end": "answer"})
++    monkeypatch.setattr(CR, "intake_technique", lambda card, *a: cards.append(card) or {"status": "trial"})
++    setting("OUTLIER_LAB_ON", "TRUE"); setting("OBS_LAB_ENDS_ON", "TRUE")
++    assert OL.run() == ["long0"] and len(looks) == 1 and looks[0][1:] == (600, True) and "turns" in looks[0][0] and "chapters" in looks[0][0]
++    assert "chapters: 3" in cards[0]["payoff_structure"] and "40 s" in cards[0]["cut_rhythm"]
++    assert OL.run() == [] and len(looks) == 1, "one long film a week"
++    stored = repr(core.store().rows("Outlier_Lab")) + repr(cards) + repr(core.store().rows(SW.TAB)); assert "Their Own Words" not in stored
++
++
++def test_the_weekly_cost_mail_sets_a_drawn_film_beside_its_own_price(setting, monkeypatch):
++    from whatifs import comicfilm as CF
++    sent = []; monkeypatch.setattr(NT, "mail", lambda *a, **k: sent.append(a)); setting("STORY_ON", "TRUE"); setting("COMIC_DRAWER", "stage")
++    assert CF.pictures_most({}) == 0
++    monkeypatch.setattr(CG, "deviation_report", lambda days=7: [("visuals", 300.0, 200.0, 50)])
++    setting("DEVIATION_MAIL_WEEK", ""); assert CG.weekly_deviation_mail() is False and not sent, "the old long video is compared with nothing"
++    _film("C", ts=core.iso()); core.cost("claude_opus", "anthropic", 1, 20.0, "C"); core.flush_costs()
++    setting("DEVIATION_MAIL_WEEK", ""); assert CG.weekly_deviation_mail() and "a long film cost more than planned: about Rs " in sent[0][2] and "a video" not in sent[0][2]
++    assert f"against Rs {round(CF.plan_inr(pictures=0)['all']):,}." in sent[0][2], "today's kept price, no bought picture in it"
+diff --git a/tests/test_q5_25dec.py b/tests/test_q5_25dec.py
+index a52813fe..90c65f5e 100644
+--- a/tests/test_q5_25dec.py
++++ b/tests/test_q5_25dec.py
+@@ -1,4 +1,4 @@
+-"""Row Q5, the rest (help desk 4, for update 3): a refused voice is waited for 12 hours and not three days; the weekly look watches the channels whose wish stories broke out, not eight science channels; the auditor comes on by itself on 10 January; no line calls the desk's own pick his."""
++"""Row Q5, the rest (help desk 4, for update 3): a refused voice is waited for 12 hours and not three days; the weekly look watches story channels, not eight science channels; the auditor comes on by itself on 10 January; no line calls the desk's own pick his."""
+ import datetime as dt, json, os
+ from whatifs import core, costguard as CG, eleven as EL, shorts2 as SH, storyshort as ST
+ from whatifs.org import audit as AUD
+@@ -6,9 +6,10 @@ from whatifs.org import audit as AUD
+ def test_the_next_voice_speaks_at_the_try_after_twelve_hours():
+     tried = [sum(SH.VOICE_WAIT_H[:k]) for k in range(1, len(SH.VOICE_WAIT_H) + 1)]; assert EL.REFUSED_H == 12 and 12 in tried and sum(h < 12 for h in tried) >= 2 and tried[-1] >= 72      # a seller nobody reaches is waited for three days as before: no film is set aside for one bad night
+ 
+-def test_the_weekly_look_watches_the_channels_our_story_shapes_came_from():
++def test_the_weekly_look_watches_ten_channels_of_the_long_story_niche():      # 26 Dec 2026: long films first
+     seen = [x.strip().lower() for x in core.DEFAULTS["TREND_CHANNELS"][0].split(",")]; assert 0 < len(seen) <= 10 == len(set(seen)), "the look reads ten at most"
+-    from_ = {x["source"]["channel"].lower() for x in json.loads(ST._file("shapes.json")) if x["source"]["channel"].startswith("@")}; assert from_ <= set(seen) and not {"@kurzgesagt", "@veritasium", "@vsauce", "@reallifelore", "@mrbeast"} & set(seen)
++    assert all(x.startswith("uc") and len(x) == 24 for x in seen), "channel ids: a repository line names no channel"
++
+ 
+ def test_the_auditor_comes_on_by_itself_on_the_tenth_of_january(setting):
+     setting("AUDITOR_FROM", core.DEFAULTS["AUDITOR_FROM"][0]); at = lambda d, m=1: dt.datetime(2027, m, d, 12, tzinfo=dt.timezone.utc)
+diff --git a/tests/test_stage1_outages.py b/tests/test_stage1_outages.py
+index c89189d1..0a407dfd 100644
+--- a/tests/test_stage1_outages.py
++++ b/tests/test_stage1_outages.py
+@@ -52,4 +52,4 @@ def test_the_founding_knowledge_is_read_again_on_another_day(monkeypatch):
+     import datetime as dt
+     from whatifs.org import palace as PAL
+     monkeypatch.setattr(PAL, "_SEED", {}); monkeypatch.setattr(PAL, "now_utc", lambda: dt.datetime(2026, 12, 10, tzinfo=dt.timezone.utc)); assert any("not in the future" in b for b in PAL.seed_items()[1])
+-    monkeypatch.setattr(PAL, "now_utc", lambda: dt.datetime(2026, 12, 24, tzinfo=dt.timezone.utc)); assert PAL.seed_items()[1] == []
++    monkeypatch.setattr(PAL, "now_utc", lambda: dt.datetime(2026, 12, 27, tzinfo=dt.timezone.utc)); assert PAL.seed_items()[1] == []      # the newest founding entry is of 26 Dec 2026
+diff --git a/tests/test_stage1b_oldrests.py b/tests/test_stage1b_oldrests.py
+index 8d06cf71..22e3ff34 100644
+--- a/tests/test_stage1b_oldrests.py
++++ b/tests/test_stage1b_oldrests.py
+@@ -76,7 +76,7 @@ def test_the_old_long_videos_gates_do_not_miss_what_rests(monkeypatch, setting):
+ # ------------------------------------------------------------------ one text of what this channel is
+ def test_every_reader_that_still_works_is_told_what_the_channel_is_now(setting):
+     from whatifs import facts_watch as FW
+-    now = core.channel_is(); assert "court" not in now and "stories" in now and "3D" in now
++    now = core.channel_is(); assert "court" not in now and "stories" in now and "flat stage" in now
+     for t in (BRD.BOARD_SYSTEM, RND.RESEARCH_SYSTEM, FW.SYSTEM): assert core.CHANNEL_IS in t and "courtroom" not in t.replace("the show's courtroom", "")
+     assert now in core.channel_text(FW.SYSTEM)
+-    setting("STORY_ON", "FALSE"); assert core.channel_is() == "a YouTube channel of stop-motion courtroom comedies about science what-ifs"      # letter for letter as it was
++    setting("STORY_ON", "FALSE"); assert core.channel_is() == now      # 26 Dec 2026: one kind, whatever the older switch says
+diff --git a/tests/test_update2_g18.py b/tests/test_update2_g18.py
+index b380e2c2..5f3df343 100644
+--- a/tests/test_update2_g18.py
++++ b/tests/test_update2_g18.py
+@@ -4,8 +4,7 @@ request, so setup writes its shipped value on his Sheet: no one-time move is nee
+ from whatifs import core
+ 
+ 
+-def test_the_survival_words_are_searched_by_the_weekly_scout():
++def test_the_weekly_scout_searches_the_long_story_niches_own_words():      # 26 Dec 2026: the survival words were a kind that is closed
+     qs = [x.strip() for x in core.DEFAULTS["SCOUT_QUERIES"][0].split("|")]
+-    assert qs[:4] == ["what if you", "what if your", "what if earth", "what if the"]
+-    assert {"if you ever", "what to do if", "how to survive"} <= set(qs) and len(qs) == len(set(qs)) == 7
++    assert qs == ["what if you", "what if your", "what if you could", "what if you woke up", "what if you were the only", "what if you had"]
+     assert core.DEFAULTS["TECHNIQUE_QUERY"][0] == "what if you" == core.DEFAULTS["OUTLIER_LAB_QUERY"][0]
+diff --git a/tests/test_update_scout.py b/tests/test_update_scout.py
+index 72918723..5af0f519 100644
+--- a/tests/test_update_scout.py
++++ b/tests/test_update_scout.py
+@@ -50,7 +50,7 @@ def test_the_weekly_scout_sends_every_source_to_its_model_and_searches_the_niche
+ 
+ 
+ def test_the_search_words_ship_as_cells_with_the_niches_own_words():
+-    assert core.DEFAULTS["SCOUT_QUERIES"][0] == "what if you|what if your|what if earth|what if the|if you ever|what to do if|how to survive"      # UPDATE2 G18
++    assert core.DEFAULTS["SCOUT_QUERIES"][0] == "what if you|what if your|what if you could|what if you woke up|what if you were the only|what if you had"      # 26 Dec 2026: long stories
+     assert core.DEFAULTS["TECHNIQUE_QUERY"][0] == "what if you" and core.DEFAULTS["OUTLIER_LAB_QUERY"][0] == "what if you"
+ 
+ 
+diff --git a/tests/test_v12_inside.py b/tests/test_v12_inside.py
+index 06e96149..fcba7826 100644
+--- a/tests/test_v12_inside.py
++++ b/tests/test_v12_inside.py
+@@ -942,7 +942,10 @@ def test_the_witness_and_the_third_thumbnail_show_no_shape_and_the_widened_rule_
+     TR.reset(); assert TR.issues() == []                                                                                       # nothing current names such a shape
+ 
+ def test_the_cast_is_left_out_of_a_writers_playbook_outside_a_trial_and_is_not_demanded():
+-    st = core.store(); PAL.ensure_seed(st=st); CANON.ensure_cast(st); rs = PAL.rows(st); cast = set(CANON.cast_ids()); by = {r["id"]: r for r in rs}
++    st = core.store(); PAL.ensure_seed(st=st); CANON.ensure_cast(st)
++    k = PAL.item_id("seed:fmt.case_files")      # retired since 26 Dec 2026; brought back here as the owner could, the leaving-out still holds for it
++    PAL.transition(k, "proposed", "owner", "brought back for this test"); PAL.transition(k, "accepted", "owner", "brought back for this test")
++    rs = PAL.rows(st); cast = set(CANON.cast_ids()); by = {r["id"]: r for r in rs}
+     assert len(cast) == 4 and all(any(n in by[i]["summary"] for n in NAMES) for i in cast)                                     # each cast item names its character
+     for fmt in ("F1", "F3"):
+         with FMT.using(fmt):
+diff --git a/tests/test_v12_learn_7.py b/tests/test_v12_learn_7.py
+index 84d10e27..b3705164 100644
+--- a/tests/test_v12_learn_7.py
++++ b/tests/test_v12_learn_7.py
+@@ -33,12 +33,11 @@ def _left(dept): return PAL.playbook(dept, record=False, now=NOW)["limits_left_o
+ 
+ def test_item_80_reaches_d2_and_d9_after_the_week():
+     PAL.ensure_seed(now=NOW); pid = next(r["id"] for r in PAL.rows() if r["title"].startswith("The platforms' new features"))      # item 80 = owner.platform_features
+-    assert all(pid in _left(d) for d in ("D2", "D9")), "item 80 is not left out of D2's and D9's playbook at HEAD: nothing to prove"
++    assert pid in _left("D2"), "item 80 is not left out of D2's playbook at HEAD: nothing to prove"      # since 26 Dec 2026 D9 has room for it outright (two of its founding lines are retired)
+     LIB.week(now=NOW)
+-    for d in ("D2", "D9"):
+-        pb = PAL.playbook(d, record=False, now=NOW); dig = PAL.item_id(f"librarian.limits.{d}")
+-        assert dig in pb["items"] and pid in PAL.get(dig)["derived_from"] and PAL.get(pid)["title"] in pb["text"]
+-        assert _status(pid) == "accepted"
++    pb = PAL.playbook("D2", record=False, now=NOW); dig = PAL.item_id("librarian.limits.D2")
++    assert dig in pb["items"] and pid in PAL.get(dig)["derived_from"] and PAL.get(pid)["title"] in pb["text"]
++    assert _status(pid) == "accepted" and pid in PAL.playbook("D9", record=False, now=NOW)["items"]
+ 
+ 
+ def test_the_digest_pushes_no_limit_out_of_the_playbook():
+diff --git a/tests/test_v12_owner.py b/tests/test_v12_owner.py
+index ced2cffe..68eb23e9 100644
+--- a/tests/test_v12_owner.py
++++ b/tests/test_v12_owner.py
+@@ -1032,8 +1032,8 @@ def test_every_decision_has_a_plain_name():
+     its own word with spaces."""
+     asked = [k for k, (c, _g) in NT.KINDS.items() if c in (NT.ALARM, NT.HOLD, NT.CARD)]
+     # the open rows, 23 Dec 2026: row 8 brings drive_full, row 11 film_changed, row 12 fact_wrong, row 13 sheet_full, row 17 backup_bad (CARD, needs), row 9 takes owed_money away: 83 -> 87; the reader of pull request 63: + repair_waiting and api_audit_wait (CARD, his) 87 -> 89, pins moved by design
+-    # the years, 24 Dec 2026 (BUILD_LIST rows 25 to 29): + push_end, judge_small, month_card, posting_rest and half_year (CARD) 90 -> 95, and plan_turn (an INFORM line with a name); + money_cell (CARD) 95 -> 96; + post_film (CARD, row B22) 96 -> 97
+-    assert len(asked) == 97 and "input_unread" in asked and set(NT.NAMES) == set(asked) | {"channel_text", "cold_start", "judge_void", "plan_turn", "scene_wait"}, sorted(set(asked) ^ set(NT.NAMES))      # T11/T12 of job 26: + door_private (HOLD) 80 -> 81, P1 follow-up: + owed_money (CARD, money) 81 -> 82, P1 B: + google_proof (CARD, money) 82 -> 83, 22 Dec 2026: + wa_currency (CARD) 83 -> 84, and judge_void (an INFORM line with a plain name of its own, as cold_start), pins moved by design      # 21E (Duet E1-2; DASH1 0015 took "lapsed" out of the table): cold_start (UPDATE 1 U5) is an INFORM row with a plain name of its own      # the join: + shorts_kept (the MEND list's card: Shorts are being kept), 71 -> 72; U1b finding 4: 49 -> 50; DRAWN-b L3 look_hold: 50 -> 51 (re-counted on the U1 stack, RB-U1-d)      # RB-U2-V4c: V4c adds audit_p0 (HOLD, step 13) and feature_b (CARD, step 16): 51 -> 53 (a pin moved BY DESIGN; V4c on its own base: 48 -> 50)      # RB-U3-DRIFT-1: DRIFT adds watch_blind (CARD, the outside check that could not look twice): 53 -> 54 (a pin moved BY DESIGN; DRIFT on its own base: 49 -> 50)      # RB-U3-DRIFT-2: DRIFT-2 adds text_model_new and model_preview_only (both CARD): 54 -> 56 (a pin moved BY DESIGN; DRIFT-2 on its own base: 50 -> 52)      # RB-U3-DRIFT-3: DRIFT-3 adds text_model_price (CARD): 56 -> 57 (a pin moved BY DESIGN; DRIFT-3 on its own base: 52 -> 53)      # RB-U3-DRIFT-6: DRIFT-5 adds text_model_switch, text_model_back, model_rerouted and DRIFT-6 adds api_drift, search_lost (all CARD): 57 -> 62 (a pin moved BY DESIGN; DRIFT-6 on its own base: 53 -> 58)      # RB-U3-DRIFT-7: DRIFT-7 adds yt_quota (CARD): 62 -> 63 (a pin moved BY DESIGN; DRIFT-7 on its own base: 58 -> 59)      # RB-U3-DRIFT-8: DRIFT-8 adds google_testing and token_undated (CARD): 63 -> 65 (a pin moved BY DESIGN; DRIFT-8 on its own base: 59 -> 61)      # RB-U3-DRIFT-9: DRIFT-9 adds voice_gone and clip_family_new (CARD): 65 -> 67 (a pin moved BY DESIGN; DRIFT-9 on its own base: 61 -> 63)      # RB-U3-DRIFT-10: DRIFT-10 adds google_signin_dead (CARD, a Google sign-in that stopped): 67 -> 68 (a pin moved BY DESIGN; DRIFT-10 on its own base: 63 -> 64)      # RB-B10I-3: B10 step 11 adds duty (CARD, a dated duty of his, in WAITS - whatifs/org/duties.py): 68 -> 69 (a pin moved BY DESIGN; B10 on its own base: 68 -> 69)      # JOB 4B F3: short_title 69 -> 70; F4: voice_trial 70 -> 71      # tools V5: voice_budget (CARD, the budget card of the new voice and sound): the tools join 72 -> 73 (a pin moved BY DESIGN; on its own base 71 -> 72)      # TOOLS I2 (item 630, AMENDMENT 1): build_wait (CARD, a build that waits for the 1st): the tools join 73 -> 74 (a pin moved BY DESIGN; on its own base 71 -> 72)      # ROLES B5 (item 639): push (CARD, the push's one card): the tools join 74 -> 75 (a pin moved BY DESIGN; on its own base 71 -> 72)      # JOB 19 (1): + recharge (CARD, a provider says its balance ran out): 75 -> 76 (a pin moved BY DESIGN; Duet's 847c53e on its base: 72 -> 73)      # TOOLS JOIN PART B (the join): R's recharge AND M's budget (the tools join part B h2: the one plain line while a tool waits for money) both: 76 -> 77 (a pin moved BY DESIGN at the join; each on its own base 75 -> 76)      # REST W4: + old_private (78), a pin moved by design      # T27b of job 26: + credit_pays (80), a pin moved by design; JOB 34A A1 (the desk's ruling: his ONE tap): the second tap's kind credit_pays is gone 82 -> 81; STAGE 1 ruling 9 (a): + google_credit (CARD, money: his one claim tap of the Ultra credit) 81 -> 82, a pin moved by design; group 2b (23 Dec): the kinds of both sides together, 86 of group 2 + backup_bad, drive_full, fact_wrong, film_changed, sheet_full - owed_money = 90
++    # the years, 24 Dec 2026 (BUILD_LIST rows 25 to 29): + push_end, judge_small, month_card, posting_rest and half_year (CARD) 90 -> 95, and plan_turn (an INFORM line with a name); + money_cell (CARD) 95 -> 96; + post_film (CARD, row B22) 96 -> 97; + end_screen (CARD, 26 Dec 2026) 97 -> 98
++    assert len(asked) == 98 and "input_unread" in asked and set(NT.NAMES) == set(asked) | {"channel_text", "cold_start", "judge_void", "plan_turn", "scene_wait"}, sorted(set(asked) ^ set(NT.NAMES))      # T11/T12 of job 26: + door_private (HOLD) 80 -> 81, P1 follow-up: + owed_money (CARD, money) 81 -> 82, P1 B: + google_proof (CARD, money) 82 -> 83, 22 Dec 2026: + wa_currency (CARD) 83 -> 84, and judge_void (an INFORM line with a plain name of its own, as cold_start), pins moved by design      # 21E (Duet E1-2; DASH1 0015 took "lapsed" out of the table): cold_start (UPDATE 1 U5) is an INFORM row with a plain name of its own      # the join: + shorts_kept (the MEND list's card: Shorts are being kept), 71 -> 72; U1b finding 4: 49 -> 50; DRAWN-b L3 look_hold: 50 -> 51 (re-counted on the U1 stack, RB-U1-d)      # RB-U2-V4c: V4c adds audit_p0 (HOLD, step 13) and feature_b (CARD, step 16): 51 -> 53 (a pin moved BY DESIGN; V4c on its own base: 48 -> 50)      # RB-U3-DRIFT-1: DRIFT adds watch_blind (CARD, the outside check that could not look twice): 53 -> 54 (a pin moved BY DESIGN; DRIFT on its own base: 49 -> 50)      # RB-U3-DRIFT-2: DRIFT-2 adds text_model_new and model_preview_only (both CARD): 54 -> 56 (a pin moved BY DESIGN; DRIFT-2 on its own base: 50 -> 52)      # RB-U3-DRIFT-3: DRIFT-3 adds text_model_price (CARD): 56 -> 57 (a pin moved BY DESIGN; DRIFT-3 on its own base: 52 -> 53)      # RB-U3-DRIFT-6: DRIFT-5 adds text_model_switch, text_model_back, model_rerouted and DRIFT-6 adds api_drift, search_lost (all CARD): 57 -> 62 (a pin moved BY DESIGN; DRIFT-6 on its own base: 53 -> 58)      # RB-U3-DRIFT-7: DRIFT-7 adds yt_quota (CARD): 62 -> 63 (a pin moved BY DESIGN; DRIFT-7 on its own base: 58 -> 59)      # RB-U3-DRIFT-8: DRIFT-8 adds google_testing and token_undated (CARD): 63 -> 65 (a pin moved BY DESIGN; DRIFT-8 on its own base: 59 -> 61)      # RB-U3-DRIFT-9: DRIFT-9 adds voice_gone and clip_family_new (CARD): 65 -> 67 (a pin moved BY DESIGN; DRIFT-9 on its own base: 61 -> 63)      # RB-U3-DRIFT-10: DRIFT-10 adds google_signin_dead (CARD, a Google sign-in that stopped): 67 -> 68 (a pin moved BY DESIGN; DRIFT-10 on its own base: 63 -> 64)      # RB-B10I-3: B10 step 11 adds duty (CARD, a dated duty of his, in WAITS - whatifs/org/duties.py): 68 -> 69 (a pin moved BY DESIGN; B10 on its own base: 68 -> 69)      # JOB 4B F3: short_title 69 -> 70; F4: voice_trial 70 -> 71      # tools V5: voice_budget (CARD, the budget card of the new voice and sound): the tools join 72 -> 73 (a pin moved BY DESIGN; on its own base 71 -> 72)      # TOOLS I2 (item 630, AMENDMENT 1): build_wait (CARD, a build that waits for the 1st): the tools join 73 -> 74 (a pin moved BY DESIGN; on its own base 71 -> 72)      # ROLES B5 (item 639): push (CARD, the push's one card): the tools join 74 -> 75 (a pin moved BY DESIGN; on its own base 71 -> 72)      # JOB 19 (1): + recharge (CARD, a provider says its balance ran out): 75 -> 76 (a pin moved BY DESIGN; Duet's 847c53e on its base: 72 -> 73)      # TOOLS JOIN PART B (the join): R's recharge AND M's budget (the tools join part B h2: the one plain line while a tool waits for money) both: 76 -> 77 (a pin moved BY DESIGN at the join; each on its own base 75 -> 76)      # REST W4: + old_private (78), a pin moved by design      # T27b of job 26: + credit_pays (80), a pin moved by design; JOB 34A A1 (the desk's ruling: his ONE tap): the second tap's kind credit_pays is gone 82 -> 81; STAGE 1 ruling 9 (a): + google_credit (CARD, money: his one claim tap of the Ultra credit) 81 -> 82, a pin moved by design; group 2b (23 Dec): the kinds of both sides together, 86 of group 2 + backup_bad, drive_full, fact_wrong, film_changed, sheet_full - owed_money = 90
+     for k in asked:
+         n = NT.name(k); assert n == NT.NAMES[k] and 3 < len(n) <= 24 and "_" not in n and n[0].isupper(), (k, n)
+     assert NT.name("floor_eye") == "Watch before it posts" and NT.name("hd_blocked") == "Video kept private" and NT.name("ypp_tier") == "Apply for monetisation"
+diff --git a/tests/test_v12_palace.py b/tests/test_v12_palace.py
+index b855163c..20252243 100644
+--- a/tests/test_v12_palace.py
++++ b/tests/test_v12_palace.py
+@@ -322,7 +322,8 @@ def test_every_founding_item_is_valid_evidenced_and_points_at_real_code():
+ 
+ def test_seeding_is_idempotent_and_never_resurrects_a_status(monkeypatch):
+     r1 = P.ensure_seed(); n = len(P.rows()); v = P.version()
+-    assert r1["added"] == n == r1["seed"] and r1["invalid"] == 0 and all(r["status"] == "accepted" and r["actor"] == "build" for r in P.rows())
++    gone = [i["id"] for i in P.seed_items()[0] if i["status"] == "retired"]      # retired seeds stand as retired rows
++    assert r1["added"] == n == r1["seed"] and r1["invalid"] == 0 and all(r["status"] == ("retired" if r["id"] in gone else "accepted") and r["actor"] == "build" for r in P.rows())
+     assert P.ensure_seed()["added"] == 0 and len(P.rows()) == n and P.version() == v
+     tech = next(i for i in P.seed_items()[0] if i["seed_key"] == "feel.pause_punch"); P.transition(tech["id"], "retired", "council", "own data showed no effect")
+     assert P.ensure_seed() == {"added": 0, "updated": 0, "invalid": 0, "seed": n} and status(tech["id"]) == "retired"
+@@ -439,9 +440,9 @@ def test_snapshot_once_per_palace_state():
+ # ------------------------------------------------------------------ health and the contract check
+ def test_the_contract_check_passes_on_a_fresh_sheet_and_is_a_hard_script_check(setting):
+     row = [f for f in CON.FEATURES if f[0] == "palace_health"]; assert len(row) == 1 and row[0][1] == "script" and row[0][2] is CON.p_palace_health
+-    status_, evd = CON.p_palace_health({}); n = len(P.seed_items()[0])
+-    assert status_ == CON.PASS and f"{n} items ({n} served" in evd and "18 playbooks inside their caps" in evd and len(P.rows()) == n      # upkeep seeded the empty Sheet
+-    h = P.health(); assert h["ok"] and h["stats"]["owner"] >= 25 and h["stats"]["by_status"] == {"accepted": n} and h["stats"]["version"] == n
++    status_, evd = CON.p_palace_health({}); n = len(P.seed_items()[0]); gone = sum(r["status"] == "retired" for r in P.seed_items()[0])      # a retired seed stands as a retired row
++    assert status_ == CON.PASS and f"{n} items ({n - gone} served" in evd and "18 playbooks inside their caps" in evd and len(P.rows()) == n      # upkeep seeded the empty Sheet
++    h = P.health(); assert h["ok"] and h["stats"]["owner"] >= 25 and h["stats"]["by_status"] == {"accepted": n - gone, "retired": gone} and h["stats"]["version"] == n
+     g = CON.run("script", {"d": {}, "room": {"script": "x"}}, "EPPAL1")
+     led = [r for r in core.store().rows("Feature_Ledger") if r["feature"] == "palace_health"]; assert len(led) == 1 and led[0]["status"] == "PASS" and "palace_health" not in [f for f, _ in g["failed"]]
+ 
+diff --git a/tests/test_v12_u1fix_175.py b/tests/test_v12_u1fix_175.py
+index cdc5eb10..9eb31758 100644
+--- a/tests/test_v12_u1fix_175.py
++++ b/tests/test_v12_u1fix_175.py
+@@ -16,6 +16,8 @@ TRIAL = [k for k, f in FMT.FORMATS.items() if f["show"]]
+ def palace(setting):
+     MG.setup(); setting("ORG_SINCE", "2026-01-01T00:00:00Z")
+     st = core.store(); PAL.ensure_seed(st=st); CANON.ensure_cast(st)
++    k = PAL.item_id("seed:fmt.case_files")      # retired since 26 Dec 2026; brought back here as the owner could, the leaving-out still holds for it
++    PAL.transition(k, "proposed", "owner", "brought back for this test"); PAL.transition(k, "accepted", "owner", "brought back for this test")
+     aired = "EP202611010900"
+     CANON.record(aired, {"spine": {"premise": "What if the Moon walked out?", "show_plan": {"charge": "The Moon is charged with leaving.", "verdict": {"winner": "vale"}}},
+                          "script": {"script": "x"}})
+@@ -54,7 +56,7 @@ def test_an_item_naming_the_cast_is_left_out_of_a_writers_playbook_outside_a_tri
+         assert CANON.cast_left_out("D9", fmt) == set() and CANON.cast_left_out("D8", fmt) == set()
+     for fmt in TRIAL:
+         assert CANON.cast_left_out("D4", fmt) == set() and CASE_FILES in PAL.playbook("D4", rs=rs, leave_out=CANON.cast_left_out("D4", fmt), record=False)["items"]
+-    assert CASE_FILES in PAL.playbook("D9", rs=rs, record=False)["items"]                  # the compilations' department still has it
++    assert CASE_FILES in PAL.playbook("D9", rs=rs, record=False, cap=4000)["items"]        # nothing leaves it out for the compilations' department (given room: other rows rank before it)
+ 
+ 
+ def test_the_writers_whole_brief_holds_no_cast_line_outside_a_trial_and_the_trial_keeps_its_own(palace, monkeypatch, setting):
+diff --git a/tests/test_v12_v5_5.py b/tests/test_v12_v5_5.py
+index ab92bc52..4978b4f5 100644
+--- a/tests/test_v12_v5_5.py
++++ b/tests/test_v12_v5_5.py
+@@ -114,7 +114,7 @@ def test_the_older_video_call_is_not_changed(real):
+     M.ask_video("s", "p", URL + "abc", 45)
+     body = real[-1][1]
+     assert "mediaResolution" not in body["generationConfig"] and body["contents"][0]["parts"][0]["videoMetadata"]["endOffset"] == "45s"
+-    assert list(inspect.signature(M.ask_video).parameters) == ["system", "prompt", "youtube_url", "seconds", "episode", "role", "fake", "max_tokens", "think"]      # JOIN4: 8bec652 (K11, MEND list) added four keywords with defaults on purpose; the older call and its body are unchanged
++    assert list(inspect.signature(M.ask_video).parameters) == ["system", "prompt", "youtube_url", "seconds", "episode", "role", "fake", "max_tokens", "think", "low"]      # 26 Dec 2026: low (a long film watched whole, low resolution) joins, off by default; JOIN4: 8bec652 (K11, MEND list) added four keywords with defaults on purpose; the older call and its body are unchanged
+ 
+ 
+ def test_a_trait_is_true_false_or_unclear_never_a_guess():
+diff --git a/tests/test_v91_matrix.py b/tests/test_v91_matrix.py
+index 8023fe5e..0ff59d1b 100644
+--- a/tests/test_v91_matrix.py
++++ b/tests/test_v91_matrix.py
+@@ -103,6 +103,7 @@ def test_upgrade_from_v9_sheet_is_additive_and_idempotent(tmp_path):
+     olds = {}
+     for k, o, n in tuple(MG.V931_FLIPS) + tuple(MG.V101_FLIPS) + tuple(MG.V102_FLIPS) + (MG.V11_KEEP_FLIP,) + tuple(MG.V111_FLIPS) + tuple(MG.V12_FLIPS) + tuple(MG.V12V1_FLIPS) + tuple(MG.V12V2C_FLIPS) + tuple(MG.V12V2DB_FLIPS) + (("BUDGET_FLOOR_INR", "4000", "5000"), ("BUDGET_CEILING_INR", "4000", "5000"), ("USD_INR", "99", MG.USDINR_NEW)):   # v11: + Drive archive 2 -> 12; JOB 34 END: + E4's one-time move of USD_INR (99 -> 117, manage.usdinr_upgrade), a documented flip like the others
+         olds.setdefault(k, set()).add(o)                       # v10.2: chained flips (v2.1 -> v2.5 -> v3) are all documented defaults
++    for k, was in MG.NICHE_FLIPS: olds.setdefault(k, set()).update(was)      # 26 Dec 2026: the long story niche
+     flips = {k: (sorted(v)[0], None) for k, v in olds.items()}      # v9.3/v9.3.1/v9.4a/v10: documented one-time flips (4000 -> 4700 -> 5000)
+     assert all(vals[k] == v for k, v in vals9.items() if not (k in olds and v in olds[k]))      # every other existing value untouched
+     assert all(vals[k] != v for k, v in vals9.items() if k in olds and v in olds[k] and k not in ("BUDGET_FLOOR_INR",))  # a cell still at an old default got a new one
+diff --git a/tests/test_watch_25dec.py b/tests/test_watch_25dec.py
+index 250c99d8..97ef703d 100644
+--- a/tests/test_watch_25dec.py
++++ b/tests/test_watch_25dec.py
+@@ -273,7 +273,7 @@ def test_the_memory_follows_the_cell_of_the_channels_name_and_its_kind(setting):
+     setting("STORY_ON", "TRUE"); PAL.ensure_seed(); assert PAL.seed_issues() == []; one = next(r for r in PAL.rows() if "owner.concept" in str(r["body_ref"])); assert core.CHANNEL_TOKEN in one["title"] and core.CHANNEL_IS in one["summary"], "the row holds the word, never a name"
+     for name in ('A "New" Name', "Another Name"):
+         setting("CHANNEL_NAME", name); said = _handed(PAL); assert name in said and core.channel_is() in said and "<<" not in said, "what a writer is handed follows the cells at once"
+-    setting("STORY_ON", "FALSE"); assert core.channel_is() in _handed(PAL) and "3D" not in core.channel_is() and PAL.ensure_seed()["updated"] == 0
++    setting("STORY_ON", "FALSE"); assert core.channel_is() in _handed(PAL) and PAL.ensure_seed()["updated"] == 0
+ 
+ def _handed(PAL):
+     """That row as the palace hands it to a department's writer."""
+@@ -285,7 +285,7 @@ def test_an_empty_sheet_makes_a_story_of_the_new_channel_and_nothing_of_the_old_
+     from whatifs import dash as D, formats as F, manage as MG, notify as NT, publicdoor as DOOR, release as REL, shorts2 as SH, storyrun as RUN, storyshort as STY
+     st = core.store(); st.replace("Settings", []); core._settings_cache = None; MG.setup(); core._settings_cache = None
+     assert {k: core.S(k) for k in RULED} == RULED
+-    assert STY.on() and F.short_shares() == {"D": 100} and core.channel_name() == core.DEFAULTS["CHANNEL_NAME"][0] and "3D" in core.channel_is()
++    assert STY.on() and F.short_shares() == {"D": 100} and core.channel_name() == core.DEFAULTS["CHANNEL_NAME"][0] and "flat stage" in core.channel_is()
+     assert not DOOR.may_start("long")[0] and D._sheet_line() == "" and "#science" not in REL.hashtags(5)
+     assert not [r for r in st.rows("Owner_Actions") if "shapes" in str(r["text"])], "no card about the older forms"
+     seen = []; monkeypatch.setattr(RUN, "run", lambda *a, **k: seen.append("story") or {"status": "HELD"}); monkeypatch.setattr(SH, "cadence", lambda *a, **k: (True, "")); monkeypatch.setattr(DOOR, "may_start", lambda *a, **k: (True, ""))
+diff --git a/whatifs/cellmoves.py b/whatifs/cellmoves.py
+index fe46892b..803022a1 100644
+--- a/whatifs/cellmoves.py
++++ b/whatifs/cellmoves.py
+@@ -7,7 +7,7 @@ from whatifs.core import DEFAULTS, S, log, scrub, set_setting, settings, store
+ # Every one-time move manage.learn calls, in its order (a test compares the two): each is stamped, so a second run of it changes nothing.
+ MOVES = ("v810_upgrade", "v931_upgrade", "v94a_upgrade", "v10_upgrade", "v101_upgrade", "v102_upgrade", "v11_upgrade", "v12_upgrade", "v12b6a_upgrade", "v12b6b_upgrade", "v12v1_upgrade", "v12v2c_upgrade",
+          "beat_upgrade", "voice_upgrade", "clipprice_upgrade", "ladderprice_upgrade", "waprice_upgrade", "usdinr_upgrade", "stillscap_upgrade", "stillscap51_upgrade", "job56_upgrade", "makeupfrom_upgrade", "rndtopics_upgrade", "localize_upgrade", "v12drawn_upgrade", "v12drawnb_upgrade",
+-         "drift_upgrade", "m8_watch_upgrade", "j3_short_formats", "mix_c_move", "stage1_form_d", "observatory_off_move", "update1_move", "n3_price_rows", "roles_b2_upgrade", "opt_upgrade", "replay_upgrade",
++         "drift_upgrade", "m8_watch_upgrade", "j3_short_formats", "mix_c_move", "stage1_form_d", "observatory_off_move", "update1_move", "niche_move", "n3_price_rows", "roles_b2_upgrade", "opt_upgrade", "replay_upgrade",
+          "v12v2cb_upgrade", "v12v2cb2_upgrade", "v12v2cb2b_upgrade", "v12v2d_upgrade", "v12v2db_upgrade", "retired_marks", "v12v2b_upgrade", "v12v4_upgrade")
+ NOT_HERE = ("learn", "setup", "demo", "rehearsal", "prready", "build_ready")      # the first two do it themselves; the others run beside code that is not merged yet
+ 
+diff --git a/whatifs/core.py b/whatifs/core.py
+index bac2b421..009d34ba 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -528,7 +528,7 @@ DEFAULTS = {
+  "PAUSED_UNTIL": ("", "auto-set by Guardian"),
+  "SCENE_FELT_OK": ("FALSE", "The desk's rule of 22 Dec 2026 for the older Shorts, without effect while the stories run (STORY_ON); no program sets it: TRUE once a joined ten-second scene made you feel it. While it is not TRUE no Short of any kind is started or paid for, after your Resume too; Shorts already made are still checked and published"),
+  "RESUMED_AT": ("", "auto - K2: when his last Resume ended a pause; Shorts held or crashed before it no longer count toward the 72-hour stop (shorts2.cadence)"),
+- "PUBLISH_DAYS": ("Sat", "US Eastern day(s) of the long-video slots. Owner plan (10 Nov 2026): ONE long video a week, 4 a month; the month's count is capped by STANDARD_MAX_LONG_PER_MONTH and the money governor"),
++ "PUBLISH_DAYS": ("Sat", "Old road, retired 26 December 2026 (long films are the drawn story films: 3 a week, 5 after three in a row pass at the first try): US Eastern day(s) of the long-video slots. Owner plan (10 Nov 2026): ONE long video a week, 4 a month; the month's count is capped by STANDARD_MAX_LONG_PER_MONTH and the money governor"),
+  "PUBLISH_HOUR_ET": ("10:00", "centre of slot, US Eastern"),
+  "PUBLISH_JITTER_MIN": ("90", "+/- minutes"),
+  "PUBLISH_HOUR_LEARNED": ("", "v12 PK2: auto - the hour (US Eastern, 0-23) the channel's own first-24-hour views chose for long videos; empty = PUBLISH_HOUR_ET is used; never more than one hour a week; delete it to go back"),
+@@ -597,7 +597,7 @@ DEFAULTS = {
+  "RND_STANDING_TOPICS": ("How does YouTube test a new Short and which signals rank it: chose to view vs swiped away, average view duration and percent viewed, likes, surveys (support.google.com/youtube, blog.youtube)? | Where does YouTube draw the inauthentic and repetitive content line for AI-made channels (YouTube Help answer 1311392)? | What can the YouTube API not do that YouTube Studio or the app can (the Related video link on a Short, Shorts classification)? | What turns Shorts viewers into subscribers and into long-video watch hours, by official or measured sources? | What new ways of uploading, app options or settings do Shorts and Reels creators report in the last 60 days, with their own before-and-after figures, and what speaks against each?", "DUET JOB 42 (G12b): R&D's standing monthly topics, separated by ' | ': each goes on the research agenda (tab Research_Agenda, source standing) once a calendar month as a P1 question, one a weekly run on top of its questions (two when the month has fewer weekly runs left than topics), inside R&D's own cap (Rs 300 a month), never past it; the fifth, what other creators find, is his item 1187 (23 Dec 2026); empty = none"),
+  "RESEARCH_SOURCES": ("youtube,trends,qa", "any of: youtube, trends, qa (public Q&A from Stack Exchange science sites)"),
+  "RESEARCH_QA_SITES": ("physics,astronomy,biology,chemistry,space", "Stack Exchange sites read for public question titles"),
+- "RESEARCH_YT_QUERIES": ("what if|what would happen if|science explained", "YouTube searches (each costs 100 YouTube API quota units), separated by |"),
++ "RESEARCH_YT_QUERIES": ("what if you|what if you could|what if you woke up|what if you were the only one", "YouTube searches for films of 4 to 20 minutes (the long story niche; each costs 100 YouTube API quota units), separated by |"),
+  "RESEARCH_MAX_AGE_DAYS": ("7", "reuse the newest research brief if it is younger than this"),
+  "RESEARCH_TIMEOUT_SEC": ("20", "timeout for each research request"),
+  "RESEARCH_RETRIES": ("3", "tries per research request"),
+@@ -928,7 +928,7 @@ DEFAULTS = {
+  "GROWTH_REVENUE_SHARE": ("0.25", "v9.4a: in Growth mode this share of last month's revenue is added on top of the cap"),
+  "RUNWAY_CAP_INR": ("2400", "v9.4a: the cap in Runway mode"),
+  "RUNWAY_PUBLISH_DAYS": ("Sat", "v9.4a: publishing days in Runway mode (one long video a week)"),
+- "STANDARD_MAX_LONG_PER_MONTH": ("4", "Standard makes at most this many long videos a month (owner, 10 Nov 2026: 4 - each one built to break out; the Shorts and the spin-offs carry the volume)"),
++ "STANDARD_MAX_LONG_PER_MONTH": ("4", "Old road, retired 26 December 2026 (it counts the older long videos; the drawn story films have COMIC_FILMS_MONTH and the money's own doors): Standard makes at most this many long videos a month (owner, 10 Nov 2026: 4 - each one built to break out; the Shorts and the spin-offs carry the volume)"),
+  "RUNWAY_MAX_LONG_PER_MONTH": ("4", "v9.4a: Runway makes at most this many"),
+  "GROWTH_MAX_LONG_PER_MONTH": ("13", "v9.4a: Growth may add revenue-funded videos up to this many"),
+  "BUDGET_EARMARK_INR": ("200", "v9.4a: the owner's extra ₹200 for consistent faces + the dashboard: production can never use it (Standard and Growth)"),
+@@ -1061,7 +1061,7 @@ DEFAULTS = {
+  "CASEFILES_DAY": ("15", "v11: the countdown is made on or after this day of the month"),
+  "CASEFILES_LAST_DISPATCH": ("", "auto"),
+  "SPINOFF_CAP_INR": ("130", "v11 G0: most a spin-off may cost"),
+- "COMPILATION_ON": ("TRUE", "v12 F301 + F301-b: the month's compilation - last month's cases with a new commentary; judges read its new words and code checks its file before upload. FALSE = none is made"),
++ "COMPILATION_ON": ("TRUE", "Old road, retired 26 December 2026 (no monthly compilation set is planned): v12 F301 + F301-b: the month's compilation - last month's cases with a new commentary; judges read its new words and code checks its file before upload. FALSE = none is made"),
+  "COMPILATION_DAY": ("3", "v12 F301: the compilation is made on or after this day of the month"),
+  "COMPILATION_CASES_MIN": ("4", "v12 F301: the fewest of last month's public, watched cases a compilation is made from"),
+  "COMPILATION_MIN_S": ("1800", "v12 F301: the film runs at least this many seconds (30 minutes)"),
+@@ -1427,8 +1427,8 @@ DEFAULTS = {
+  "DEVIATION_MAIL_WEEK": ("", "auto - ISO week of the last weekly cost email"),
+  "KIDS_GUARD_ON": ("TRUE", "TRUE = after upload, YouTube's own made-for-kids value is read (and daily for 7 days); TRUE on YouTube = an email at once"),
+  "COMMENT_AGENT_EST_INR": ("0", "monthly allowance for the comment agent (set by stage 3b; 0 while it is off)"),
+- "VIDEOS_PER_MONTH_EST": ("4", "long videos per month used to spread monthly allowances per video in the estimator (follows the owner plan of 4 a month)"),
+- "FOUND_FOOTAGE_ON": ("TRUE", "v9: the cold open and RECON exhibits look like found footage (helmet-cam vignette, grain, REC dot, timestamp, gentle exposure drift; glitch bursts at intensity 2+, lens crack at 3). Code only, zero cost"),
++ "VIDEOS_PER_MONTH_EST": ("4", "Old road, retired 26 December 2026 (it serves the older long video's estimate alone): long videos per month used to spread monthly allowances per video in that estimator"),
++ "FOUND_FOOTAGE_ON": ("TRUE", "Old road, retired 26 December 2026 (the courtroom videos' look): v9: the cold open and RECON exhibits look like found footage (helmet-cam vignette, grain, REC dot, timestamp, gentle exposure drift; glitch bursts at intensity 2+, lens crack at 3). Code only, zero cost"),
+  "HUD_ON": ("TRUE", "v9: the Survival HUD from the Show Plan (values come from the script's evidence; checked by code)"),
+  "JURY_METER_ON": ("TRUE", "v9: the live Jury Meter bar from the script's [METER] tags; QC checks it ends on the verdict"),
+  "EXHIBIT_PINS_ON": ("TRUE", "v9: 'EXHIBIT A · credit' / 'RECONSTRUCTION' pins when an exhibit is shown"),
+@@ -1480,7 +1480,7 @@ DEFAULTS = {
+  "AI_TIER_BASE_INR": ("198", "the AI allowance the visual tiers were sized with (v8.10: LLM_EST_INR 148 + THINK_EST_INR 30 + ROOM_EXTRA_EST_INR 20)"),
+  "AI_SAVER_ON": ("TRUE", "TRUE = AI-side savings (about Rs 30 per video, no visual cut): planning roles (scout, showrunner, bible, memos, objections, Director, immersion) run at medium effort; the first line, the topic judge and the package do not (23 Dec 2026); the script, rewrites and every edit of the script keep their EFFORT_* level"),
+  "BELOW_BAR_MAIL_ON": ("TRUE", "TRUE = one email per video that was made from a below-the-bar premise or script (scores attached); never an email for normal videos"),
+- "TREND_CHANNELS": ("@MolliKroni3D,@theinsidehow,@sixequalsthree,@MedExplained3,@zackdfilms,@blipstory,@stickadoxy,@IF_Thinkable,@CuriousWhatWouldHappen,@KekLolFilms", "channels the weekly look reads, ten at most: since 25 Dec 2026 those whose films our story shapes were watched on, and small ones of the niche (they were eight big science channels)"),
++ "TREND_CHANNELS": ("UClyTaG_r431PZoQstNv1uQQ,UCjXCoo0SOXZD8BFgb5ABlMg,UCG4Du2Vw0Tj-T8_Pt90qJwg,UC8udQVPipZYeG4GFPrFEPzg,UCAKHpKPS8gcxnRu_sR7Rl7g,UCDWAgvUxpPBHQaodgfnbNkw,UC0wYeUHKfGyF7jhKDpeJ_6Q,UC6AYjWAC_CPRepkeDrFPeFA,UC5oEq279hWDfduip-YdueTQ,UCs2h4vktFnnUwtxDyZWTNIQ", "channels the weekly look reads, ten at most (channel ids or @handles): since 26 December 2026 the channels of long what-if stories with the most hits in the niche count"),
+  # v12: the Knowledge Palace (whatifs/org/palace.py)
+  "PALACE_ON": ("TRUE", "TRUE = the Knowledge Palace is kept up (founding knowledge, expiry, size caps, mirrors of the learning core and the show records) and check palace_health runs on every episode [FALSE = the Palace is left untouched and the check does not apply]"),
+  "PALACE_PLAYBOOK_TOKENS": ("1800", "hard cap, in estimated tokens, of the knowledge block one department receives from the Palace before it acts (200-6000)"),
+@@ -1630,7 +1630,7 @@ DEFAULTS = {
+  "SHORT_PICTURE_MEND_ON": ("TRUE", "PICTURE MEND 15 Dec: each picture of a Short is looked at as it is made (does it show the scene's words; no deformed face or hand, no garbled text) and a faulty one is made again on the spot, at most 2 times, BEFORE its moving clip is bought; FALSE = pictures are first seen on the finished film"),
+  "SHORT_WORD_CHECK_ON": ("TRUE", "The open rows, row 7 (23 Dec 2026): before the voice of a form D Short, its title, first line, description and spoken text pass one free word check (wordcheck): medical advice, a danger to copy, harm to children, advertiser-unsafe words, a title nearly the same as a niche Short we studied. A hit is written again, once; an unsafe one that stays holds that script. Rs 0 beside the writer's one fix, which is in the plan. FALSE = no such check"),
+  "SHORT_NEXT_BEST_ON": ("TRUE", "The open rows, row 4 (23 Dec 2026): a script that after its fix rounds still breaks a hard rule (shorthook.hard_text: what a later gate holds the film for) costs no voice and no picture: the next best of the scripts already written takes its place, Rs 0; none passes = nothing more is paid and the topic goes back with the reason for its next writer. Variety and style never hold. FALSE = the paid mend before the voice, as before"),
+- "STORY_ON": ("TRUE", "The story road (23 Dec 2026; ships TRUE since 24 Dec: a new or restored Sheet never brings the older road back): TRUE = every new Short is a story between people, found, written and made by the pipeline itself: warm stylised 3D, a figure speaks in his or her own voice, the sound comes from inside the one who feels; the older topics, forms and the first list of danger films rest. FALSE = every Short is made as before"),
++ "STORY_ON": ("TRUE", "The story road (23 Dec 2026; ships TRUE since 24 Dec: a new or restored Sheet never brings the older road back): TRUE = every new Short is a story between people, found, written and made by the pipeline itself: a figure speaks in his or her own voice, the sound comes from inside the one who feels; the older topics, forms and the first list of danger films rest. FALSE = every Short is made as before"),
+  "STORY_CLIPS": ("7", "The story road: how many shots of a story are PLANNED as real moving clips, a price told to its writer; more than 7 is counted as 7 (24 Dec 2026). It holds nothing: a story that is better with more has more, and the money of one film (STORY_FILM_MAX_INR) is the wall. A person who is seen for longer than a second is always one, the code moves only camera, light, letters and things"),
+  "STORY_TRIES": ("1", "The story road: how many tries every picture of a story gets on the free machine at once, the one without a fault and with the most appeal is taken (1 to 3); the first picture and the hero pictures get one more"),
+  "STORY_GRADE": ("1.5", "The story road's look (24 Dec 2026): how many times stronger the colours of a pale film become, its pictures and its clips alike, skin protected, and the room behind the people a little darker. A film that is strong already is not touched, one that is near it gets less. 1 = off; 2 is the most"),
+@@ -1646,7 +1646,7 @@ DEFAULTS = {
+  "LEAVE_LOOK_ON": ("TRUE", "JOB 62 part 1 (24 Dec 2026): one cheap look at a finished story film right after the judge's pass - at which second would a bored stranger swipe away, and why. A note on its row (column stranger, leave), in the Sunday reading and one line for the next story's writer; it holds nothing [FALSE = not asked]"),
+  "BAD_RULE_BOOK": ("", "JOB 62 part 6 (25 Dec 2026), auto - the last stops of films and of stories by check, and the checks he was told of because they stopped three in a row (badrule); each ends by itself when that check passes again"),
+  "STORY_FILMS_AHEAD": ("0", "Finished films in stock (24 Dec 2026): so many finished stories may wait for their day. While fewer wait, one is made every day; they go public evenly over the month, so a refused film leaves no hole. 0 = none: each film is made for its own day and knows the numbers of all before it."),
+- "STORY_AHEAD_N": ("30", "Written ahead (24 Dec 2026): so many stories may wait on the shelf (tab Stories, kind 'ahead'); the hourly job writes them, only while the free Claude credit has room for the day and never with your money; in a pause only with STORY_AHEAD_IN_PAUSE_ON. They are told after the first list, oldest first. 0 = none is written ahead"),
++ "STORY_AHEAD_N": ("0", "Written ahead: so many 3D Short stories may wait on the shelf (tab Stories, kind 'ahead'). 0 since 26 December 2026: those Shorts are made no more (a Short is an upright scene of a long film), and the hourly job writes none whatever stands here"),
+  "STORY_AHEAD_LAST_N": ("45", "Written ahead (24 Dec 2026): in the last three days of a free Claude credit STORY_AHEAD_N takes this number by itself, so the credit is written and not lost, and gets its own number back afterwards"),
+  "STORY_AHEAD_WAS": ("", "auto - 24 Dec 2026: the number STORY_AHEAD_N goes back to after a free credit's last days"),
+  "STORY_STANDIN": ("gem_pro", "The second writer (L81, 25 Dec 2026): while Claude has no money and fewer than three stories lie ready, this model of Google's writes and directs, behind the same checks, so that the channel does not stand still. One story has one writer; the card that asks for the recharge stays. gem_pro or gem_flash; empty = nobody stands in: then no film is made once the ready stories are used up"),
+@@ -1674,7 +1674,7 @@ DEFAULTS = {
+  "STORY_REST_DAYS": ("3", "When posting rests (24 Dec 2026): how many days no Short goes out after three in a row that YouTube showed to almost nobody. The films are still made and wait, one card tells you, and posting goes on by itself. 0 = posting never rests"),
+  "POSTING_RESTS_UNTIL": ("", "auto - the day on which posting goes on by itself; empty = it does not rest. Your tap Post again now empties it"),
+  "FREE_MOTION_ON": ("FALSE", "The free machines (22 Dec 2026; ships FALSE since 24 Dec: one maker set a film, so every film looks the same): TRUE = a story's pictures and clips are made by two open models on Modal's monthly free credit, and what they do not bring home is bought from the stand-in makers. It works only when FREE_MOTION_PROOF says pass and the two keys are on GitHub: until then no key is read and no machine started. FALSE = every picture and clip is bought"),
+- "SET_ON": ("FALSE", "The sets (23 Dec 2026): TRUE = one long wide story film of 8 to 9 minutes is planned together with its 5 or 6 Shorts, about the same people, and made from the warm 3D of the Shorts once they are made; it works only beside STORY_ON. FALSE = no set is planned, no such film is made, and every Short, long video and compilation is what it was"),
++ "SET_ON": ("FALSE", "Old road, retired 26 December 2026 (every film is drawn by our own stage, a Short is a scene of a long film): The sets (23 Dec 2026): TRUE = one long wide story film of 8 to 9 minutes is planned together with its 5 or 6 Shorts, about the same people, and made from the warm 3D of the Shorts once they are made; it works only beside STORY_ON. FALSE = no set is planned, no such film is made, and every Short, long video and compilation is what it was"),
+  "JOINED_ON": ("FALSE", "The sets (25 Dec 2026): TRUE = each time twelve finished story Shorts stand in no joined film yet, one long film of them all is made by code; it works only beside SET_ON. FALSE until its better form is built: as it is it opens on one still picture and has a blurred copy at both sides"),
+  "SET_FILM_MIN_S": ("490", "The sets: the fewest seconds a set's long film runs (500 to 560 is the aim)"),
+  "SET_FILM_MAX_S": ("720", "The sets: the most seconds a set's long film runs"),
+@@ -1686,16 +1686,16 @@ DEFAULTS = {
+  "SET_COST_MAX_INR": ("976", "The sets: the most rupees one long film may cost, everything in it; a plan that costs more is written again, a film that would pass it stops before the next purchase"),
+  "SET_FILM_USD": ("3.6", "The sets: the most dollars one long film may take of the month's free machine credit, as FELT_FILM_USD is for a Short; what it does not reach is bought. The month's own stop stands above it"),
+  "SET_GO": ("", "The sets: the ids of sets whose second Shorts and long film are made whatever their first Shorts did, with commas between them. Empty = the first four long films are tries, made in any case; after them a set goes on when one of its first Shorts has 1,500 views at 48 hours, else it ends"),
+- "SET_FILMS_MONTH": ("2", "The sets: at most so many long films of sets in one calendar month; the money of each is asked for as well. A set that waits keeps what its Shorts showed"),
++ "SET_FILMS_MONTH": ("2", "Old road, retired 26 December 2026 (no 3D set film is planned; December's Rs 976 a film is history): The sets: at most so many long films of sets in one calendar month; the money of each is asked for as well. A set that waits keeps what its Shorts showed"),
+  "SET_PROOF_BEGUN": ("", "The sets: the proof of their judge that is running: its version, the rupees asked for so far, its looks (written by the code; empty = none is running)"),
+  "LONG_ALONE": ("", "25 Dec 2026: the one long film without Shorts that is made next: its name and the most rupees it may cost, as: the-photo 900 (its script lies on tab Stories in rows of kind alone, or in data/story/alone). It works with SET_ON FALSE, needs a sum, is made once, and goes to YouTube private. the-photo 900 look 1,9,40 = only these pictures first, then it waits; look 1,9,40 anew 9 = shot 9 drawn once more. Empty = none"),
+- "SET_LAST_DISPATCH": ("", "The sets: when the tick last started a job for them (written by the code)"),
+- "COMIC_ON": ("FALSE", "The comic films (Job 74, 25 Dec 2026): TRUE = an idea on tab Stories (kind comicidea, state waiting) becomes a drawn comic story film of 9 to 14 minutes over several jobs (whatifs/comicfilm.py), and a passed one goes public. FALSE = nothing of it starts by itself and nothing goes public; by hand (LONG_ALONE beginning comic, his start by hand) one film is made and put up private"),
++ "SET_LAST_DISPATCH": ("", "Old road, retired 26 December 2026: The sets: when the tick last started a job for them (written by the code)"),
++ "COMIC_ON": ("FALSE", "The comic films (Job 74, 25 Dec 2026): TRUE = an idea on tab Stories (kind comicidea, state waiting) becomes a drawn comic story film of 8 to 11 minutes over several jobs (whatifs/comicfilm.py), and a passed one goes public. FALSE = nothing of it starts by itself and nothing goes public; by hand (LONG_ALONE beginning comic, his start by hand) one film is made and put up private"),
+  "COMIC_FILM_MAX_INR": ("450", "The comic films: the most rupees one film may cost, everything in it; before every paid call what is spent, what is out and all still to come must fit under it (and under the film's own price of today)"),
+  "COMIC_PICTURES_MOST": ("14", "The comic films: the most pictures that are bought for one film (its places, its drawn pictures and its cover), the most used first"),
+  "COMIC_FILMS_MONTH": ("12", "The comic films: at most so many comic films are begun in one calendar month (UTC); the month's own doors are asked as well"),
+  "FREE_MOTION_WAIT_MIN": ("", "The free machines: how many minutes a rented machine waits for the film's next order before it leaves; empty = each as long as its own loading takes (50 s for pictures, 100 s for clips), because waiting costs what loading costs"),
+- "FREE_MOTION_USD_MONTH": ("28", "The free machines: the month's own stop in US dollars (calendar month, UTC), counted high on tab Free_Motion; the free credit is 30 a month and no value here lifts the stop above that; what does not fit is bought from the stand-in makers"),
++ "FREE_MOTION_USD_MONTH": ("28", "Modal's free 30 dollars are for DRAWING the stage's films (and, on the old road, for pictures and clips): one stop for both uses, from tab Free_Motion. The free machines: the month's own stop in US dollars (calendar month, UTC), counted high on tab Free_Motion; the free credit is 30 a month and no value here lifts the stop above that; what does not fit is bought from the stand-in makers"),
+  "FREE_MOTION_SHARP_S": ("0", "The free machines: read by the older one-start order of clips only (freemotion.clips with a folder), which no Short uses now; a story's clips are always 720 x 1280"),
+  "FREE_MOTION_PROOF": ("", "The free machines: written by the proof started by hand (.github/workflows/free_motion.yml): its time, pass or fail, the US dollars counted; never by hand"),
+  "FREE_MOTION_NOTE": ("", "The free machines: their own trouble of this month (the day and the reason; 'over' once their work came home again), for the one line on the Videos card; written by the code"),
+@@ -2088,12 +2088,13 @@ DEFAULTS = {
+  "LOOK_HOLD_ON": ("FALSE", "v12 V5: a film over LOOK_SIMILAR_MAX is HELD [FALSE = the share is measured, stored and said in the check's words and nothing is held; set TRUE at the pilot once both kinds of pairs are measured on real films (3.P, P3)]"),
+  "OBS_LAB_ENDS_ON": ("TRUE", "v12 V5: the Outlier Lab's daily watching call has ended; its money is the Observatory's [FALSE = the lab watches daily as built]"),
+  # UPDATE 1 (13 Dec 2026, the owner's words: "We need a SOLID tactics actually implemented to get that initial and consistent push throughout"; "We need to learn from others also until we make our channel successful")
+- "SMALL_WATCH_ON": ("TRUE", "UPDATE 1 U2: daily, in the learning run (paused or not, Rs 0), the newest uploads of the channels of SMALL_WATCH_LIST are read (about 2 YouTube quota units a channel); every Short of the last 14 days with 20,000 views or more that is among its channel's 15 most viewed of its newest 50 uploads is filed in tab Small_Watch with its title, length, age and views, goes to the idea bench as proof of demand, is offered to the Short writers and is what the weekly scout sees of small channels [FALSE = nothing is read]"),
++ "SMALL_WATCH_ON": ("TRUE", "UPDATE 1 U2: daily, in the learning run (paused or not, Rs 0), the newest uploads of the channels of SMALL_WATCH_LIST are read (about 2 YouTube quota units a channel); every Short of the last 14 days with 20,000 views or more that is among its channel's 15 most viewed of its newest 50 uploads is filed in tab Small_Watch with its title, length, age and views, goes to the idea bench as proof of demand, is offered to the Short writers and is what the weekly scout sees of small channels; the lab also reads these channels once a week and watches one long film with many views whole (nothing of that read is kept) [FALSE = nothing is read]"),
+  "SMALL_WATCH_LIST": ("seed", "UPDATE 1 U2: the channels the small-channel watch reads, comma separated: @handles or channel ids (UC...); 'grower:' before one keeps it on the growers' ring; the word seed = every channel of the repo's list whatifs/smallwatch.json (the 51 small what-if channels of the count of 12 Dec and the fastest growers). Add a channel after a comma; an @handle is looked up once"),
+  "SMALL_WATCH_IDS": ("", "auto - UPDATE 1 U2: the channel id each @handle of SMALL_WATCH_LIST was found to have (@handle=UC...|...; '-' = no such handle), looked up once"),
+  "MONEY_SCREEN_DONE": ("", "auto - MONEY SCREEN (his item 1014): when the one-time move put OWN_PLANS_INR on the Sheet and December 2026's own GitHub bill beside it, and what it wrote"),
+  "UPDATE1_DONE": ("", "auto - UPDATE 1: when the one-time move put the small-channel watch's list and switch on the Sheet (and moved OUTLIER_LAB_QUERY off the old 'what if' it still held), and what it found"),
+- "SCOUT_QUERIES": ("what if you|what if your|what if earth|what if the|if you ever|what to do if|how to survive", "UPDATE 1 U3: the weekly trend scout's YouTube searches (100 quota units each), separated by | - UPDATE2 G18: the survival what-ifs' own words join them ('if you ever', 'what to do if', 'how to survive'); the niche's own words: the first words of the hit titles of the count of 12 Dec ('what if you' 54 of the 309 hits, 'what if the' 15, 'what if your' 12, 'what if earth' 8)"),
++ "SCOUT_QUERIES": ("what if you|what if your|what if you could|what if you woke up|what if you were the only|what if you had", "the weekly trend scout's YouTube searches for films of 4 to 20 minutes (100 quota units each), separated by | - the long what-if story niche, since 26 December 2026 (the survival words are a closed kind)"),
++ "NICHE_MOVE_DONE": ("", "auto - 26 December 2026: when the one-time move put the long story niche in TREND_CHANNELS and the searches and set STORY_AHEAD_N to 0, and what it wrote"),
+  "TECHNIQUE_QUERY": ("what if you", "UPDATE 1 U3: the search of the weekly technique study (the top longer and short videos of the last 30 days; 100 quota units for each length) - the count's commonest hit-title opening"),
+  "COLD_VIEWS_48H": ("900", "JOB 56 (22 Dec 2026): 900 - a Short under it at 48 hours did not get YouTube's full first test (lifetime.step 1); was 100, his live cell moved once where it still held 100 (manage.job56_upgrade). UPDATE 1 U5: COLD START - when each of the newest 3 Shorts read at their 48-hour mark has fewer public views than this, the next Shorts take their topics from the small channels' hits of the last 14 days (when there are any) and change the title form and the kind of opening from one Short to the next; he is told once (at most once in 7 days); it ends by itself when a Short passes this line [0 = no cold start]"),
+  "COLD_OPENING_AT": ("10", "List 2, row 3 (23 Dec 2026): cold start by count - from 3 Shorts in a row under COLD_VIEWS_48H the next topics come from the small channels' hits, from this many on the opening changes too. 0 = the order of before: how long viewers stay decides what changes"),
+@@ -2256,9 +2257,8 @@ def channel_name():
+         log("CHANNEL_NAME is empty: the shipped default name is used - set your channel's name in tab Settings", "WARN")
+     return DEFAULTS["CHANNEL_NAME"][0]
+ def channel_is():
+-    """What this channel is, in one half sentence: the one text every department that still thinks is told."""
+-    if S("STORY_ON", bool): return "a YouTube channel of short animated what-if stories in a warm, stylised 3D look, in which somebody like the viewer wakes up with one impossible power and it changes a day with the people close to him"
+-    return "a YouTube channel of stop-motion courtroom comedies about science what-ifs"
++    """What this channel is, in one half sentence: the one text every department that still thinks is told. One kind since 26 December 2026, whatever the old road's switch says."""
++    return "a YouTube channel of long drawn what-if stories on our own flat stage, in which you meet one impossible thing whose one rule and its catch are told early"
+ def channel_text(text):
+     """A prompt kept as module data with CHANNEL_TOKEN where the channel is named (and CHANNEL_IS where it says what it is): both are put in when the text is used."""
+     return str(text).replace(CHANNEL_TOKEN, channel_name()).replace(CHANNEL_IS, channel_is())
+diff --git a/whatifs/costguard.py b/whatifs/costguard.py
+index 93f61ecb..7c34c9aa 100644
+--- a/whatifs/costguard.py
++++ b/whatifs/costguard.py
+@@ -493,7 +493,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
+     return L + [_line(k_, "a small community line", 1, v, k_) for k_, v in v91_lines().items() if v]
+ 
+ def estimate_lines():
+-    """{stage: INR} for one full long video (the weekly deviation report and the Script Preview read it). Stage names match Cost_Log item prefixes
++    """RETIRED 26 December 2026 with the older long video (the weekly mail compares the drawn films with their own price: film_report). {stage: INR} for one full long video (the weekly deviation report and the Script Preview read it). Stage names match Cost_Log item prefixes
+     (see stage_of); the sums come from the one table of lines."""
+     L = lines("long"); by = {}
+     for l in L: by[l["stage"]] = by.get(l["stage"], 0.0) + l["inr"]
+@@ -632,14 +632,27 @@ def deviation_report(days=7):
+         if abs(pct) > S("DEVIATION_PCT", float): out.append((st_, round(m, 1), e, round(pct)))
+     return out
+ 
++def film_report(days=7):
++    """(rupees a film cost, the price kept for one) of the long drawn films whose row was written in the last days, or None: today's kind is set beside today's price (comicfilm.plan_inr), never an old long video's estimate."""
++    import datetime as dt
++    from whatifs import comicfilm as CF
++    from whatifs.core import parse_iso
++    since = now_utc() - dt.timedelta(days=days)
++    ids = [str(r.get("id")) for r in store().rows("Specials") if r.get("kind") == CF.KIND and r.get("format") == CF.FORMAT and (parse_iso(str(r.get("ts"))) or since) >= since]
++    return (round(sum(CF._spent(i) for i in ids) / len(ids)), round(CF.plan_inr(pictures=CF.pictures_most({}))["all"])) if ids else None      # a film of our own stage buys no picture
++
+ def weekly_deviation_mail():
+     wk = now_utc().strftime("%G-W%V")
+     if S("DEVIATION_MAIL_WEEK") == wk: return False
+-    dev = deviation_report(); set_setting("DEVIATION_MAIL_WEEK", wk)
+-    if not dev: return False
+-    from whatifs import publish as PUB
+-    li = (sum(m for _s, m, _e, _p in dev), sum(e for _s, _m, e, _p in dev))      # TOOLS PART B W4: one plain line - over or under the plan, by how much, what was done
+-    NT.mail("cost_check", "Weekly cost check", f"<p>Last week the parts of a video that moved cost {'more' if li[0] > li[1] else 'less'} than planned: about Rs {li[0]:,.0f} a video against Rs {li[1]:,.0f}. The plan's numbers are not changed and the month's budget ceiling holds either way. Nothing to do.</p>")
++    if S("STORY_ON", bool):      # 26 December 2026: the older long videos are made no more, so their estimate (estimate_lines) is compared with nothing
++        got = film_report(); set_setting("DEVIATION_MAIL_WEEK", wk)
++        if not got or not got[1] or abs(got[0] - got[1]) / got[1] * 100 <= S("DEVIATION_PCT", float): return False
++        li, what, each = got, "a long film cost", "a film"
++    else:
++        dev = deviation_report(); set_setting("DEVIATION_MAIL_WEEK", wk)
++        if not dev: return False
++        li, what, each = (sum(m for _s, m, _e, _p in dev), sum(e for _s, _m, e, _p in dev)), "the parts of a video that moved cost", "a video"      # TOOLS PART B W4: one plain line - over or under the plan, by how much, what was done
++    NT.mail("cost_check", "Weekly cost check", f"<p>Last week {what} {'more' if li[0] > li[1] else 'less'} than planned: about Rs {li[0]:,.0f} {each} against Rs {li[1]:,.0f}. The plan's numbers are not changed and the month's budget ceiling holds either way. Nothing to do.</p>")
+     return True
+ 
+ def preview_cost_flags(draft_id):
+diff --git a/whatifs/hdgate.py b/whatifs/hdgate.py
+index 4521aab6..955bfb46 100644
+--- a/whatifs/hdgate.py
++++ b/whatifs/hdgate.py
+@@ -262,6 +262,23 @@ def window(e, slot, got, now):
+                 else f" at {tn}: the wait for HD is switched off, so its time does not move.")                       # DQ-D1: R22's words with the gate off
+         NT.send("hd_late", f"{title}: YouTube does not show it in HD yet (at {NT.his_time(now, day=False)}). " + says + tail, episode=ep, dedupe_key=f"hd_late|{ep}")
+ 
++FILM_CARD_DAYS = 30      # how long after its row a long film is still looked for in public (one quota unit a look, until its card is sent)
++
++def film_cards(now):
++    """26 December 2026: a long film is a row of Specials and has no slot: at the first tick YouTube shows it public he gets ONE card with its Studio page (the end screen: the next film), once, and the film
++    is put into the long films' one list (seo.LONG_LIST). Never raises."""
++    from whatifs import publish as PUB, notify as NT, seo as SEO, setfilm as SF
++    try: films = [r for r in store().rows("Specials") if r.get("kind") == SF.KIND and r.get("yt_id") and (parse_iso(str(r.get("ts"))) or now) >= now - dt.timedelta(days=FILM_CARD_DAYS)]
++    except Exception: return
++    for r in films:
++        fid, vid = str(r.get("id")), str(r["yt_id"]); key = f"end_screen|{fid}"
++        try:
++            if _told(key) or (PUB.yt_read(vid).get("privacy") or "") != "public": continue
++            NT.send("end_screen", f"'{r.get('title') or fid}' is public. Optional: its end screen with the next film, about 30 seconds in Studio, then tap Done: https://studio.youtube.com/video/{vid}/edit",
++                    [("Done", "DONE")], episode=fid, default="it stays without an end screen", expires_h=168, dedupe_key=key)
++            if _told(key) and not PUB.yt_playlist(vid, *SEO.LONG_LIST): log(f"long film {fid}: it could not be put into the long films' list", "WARN", fid)      # only once the card is on record, so it is listed once
++        except Exception as x: log(f"long film {fid}: its end-screen card was not looked at: {scrub(x)[:160]}", "WARN")
++
+ def long_tick(now=None):
+     """The long video's gate and his window, at every tick, with HD_GATE_ON (switched off, the gate stops moving times and YouTube's own schedule
+     publishes the video - R18 (4 a)). Only a SCHEDULED video's time is moved: a held or waiting one is never touched. YouTube is read first: a video it
+@@ -272,6 +289,7 @@ def long_tick(now=None):
+     now = now or now_utc(); moved = []
+     on = S("HD_GATE_ON", bool)                                                     # DQ-D1: what touches a video's privacy or its time stands behind HD_GATE_ON
+     if not on and not S("TWO_SCREENS_ON", bool): return moved                      # DQ-D1: his window and the receipt run when either cell is TRUE
++    film_cards(now)                                                                # the long films of Specials: the same card, once they are public
+     lead = dt.timedelta(minutes=S("HD_LONG_LEAD_MIN", float)); today = now.astimezone(NT.IST).date()
+     try: eps = [e for e in store().rows("Episodes") if e.get("status") in LONG_STATUSES and e.get("yt_id") and parse_iso(e.get("slot_et"))]
+     except Exception: return moved
+diff --git a/whatifs/manage.py b/whatifs/manage.py
+index 225f6c39..1cdc58d4 100644
+--- a/whatifs/manage.py
++++ b/whatifs/manage.py
+@@ -937,7 +937,7 @@ def trend_scout():
+                 if not DR.yt_allowed("search"): break      # v12 DRIFT S7 step 22: a research read is skipped, never an upload
+                 DR.yt_spend("search", None, "search")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
+                 r = requests.get("https://www.googleapis.com/youtube/v3/search", headers=gheaders(), params={"part": "snippet", "q": q, "type": "video",
+-                                 "order": "viewCount", "publishedAfter": after, "maxResults": 10, "relevanceLanguage": "en", "regionCode": "US"}, timeout=30).json()
++                                 "order": "viewCount", "publishedAfter": after, "maxResults": 10, "relevanceLanguage": "en", "regionCode": "US", "videoDuration": "medium"}, timeout=30).json()      # 26 Dec 2026: long films (4 to 20 minutes)
+                 DR.yt_seen(r, "search")
+                 ids = ",".join(i["id"]["videoId"] for i in r.get("items", []))
+                 if ids:
+@@ -961,7 +961,7 @@ def trend_scout():
+             from whatifs import smallwatch as SW; small = SW.scout_items()
+     except Exception as e: log(f"the small channels' hits were not read for the scout: {scrub(e)[:120]}", "WARN")
+     api = _scout_items([outl, small, chart, gtr, found])          # UPDATE 1 U1: the measured outliers first, then each source in turn - none falls past the cut
+-    rep = ask("research", P.fill(P.TRENDS, channels=S("TREND_CHANNELS"), api=json.dumps(api)), "Research now. Return the JSON only.",
++    rep = ask("research", P.fill(P.TRENDS, channels=", ".join(dict.fromkeys(str(o["channel"]) for o in outl if o.get("channel"))) or S("TREND_CHANNELS"), api=json.dumps(api)), "Research now. Return the JSON only.",      # their names where the read gave them: an id says nothing to a search
+               search=True, fake_key="research", temperature=0.3)
+     wk = now_utc().strftime("%G-W%V"); rows = []
+     from whatifs import notdone as ND                            # UPDATE 1 U11: every technique filed carries its mark (by code): done by us / can do now / needs
+@@ -1017,13 +1017,13 @@ def _outliers():
+     out, missing = [], []
+     for h in [x.strip() for x in S("TREND_CHANNELS").split(",") if x.strip()][:10]:
+         try:
+-            c = requests.get("https://www.googleapis.com/youtube/v3/channels", headers=gheaders(), params={"part": "contentDetails", "forHandle": h}, timeout=30).json()
++            c = requests.get("https://www.googleapis.com/youtube/v3/channels", headers=gheaders(), params={"part": "contentDetails", ("id" if h.startswith("UC") else "forHandle"): h}, timeout=30).json()
+             up = c["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
+             pl = requests.get("https://www.googleapis.com/youtube/v3/playlistItems", headers=gheaders(), params={"part": "contentDetails", "playlistId": up, "maxResults": 15}, timeout=30).json()
+             ids = ",".join(i["contentDetails"]["videoId"] for i in pl.get("items", []))
+             v = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet,statistics,contentDetails", "id": ids}, timeout=30).json().get("items", [])
+             for x in sorted(v, key=lambda x: -int(x["statistics"].get("viewCount", 0)))[:3]:
+-                out.append({"channel": h, "title": x["snippet"]["title"], "views": int(x["statistics"].get("viewCount", 0)), "len": x["contentDetails"]["duration"]})
++                out.append({"channel": x["snippet"].get("channelTitle") or h, "title": x["snippet"]["title"], "views": int(x["statistics"].get("viewCount", 0)), "len": x["contentDetails"]["duration"]})
+         except Exception as e: log(f"outlier scan {h} failed: {e}", "WARN"); missing.append(h)
+     status("trend_channels", not missing, ("not found: " + ", ".join(missing)) if missing else "all watched channels found")
+     return out
+@@ -1133,6 +1133,8 @@ def learn():
+     except Exception as x: log(f"the Observatory's off move skipped: {scrub(x)}", "WARN")
+     try: update1_move(st)                                        # UPDATE 1: the small-channel watch's switch and list on his Sheet; the lab's search off the old words (once)
+     except Exception as x: log(f"UPDATE 1 move skipped: {scrub(x)}", "WARN")
++    try: niche_move(st)                                          # 26 Dec 2026: the weekly look's channels and search words to the long story niche, the old shelf to 0 (once)
++    except Exception as x: log(f"the niche's move skipped: {scrub(x)}", "WARN")
+     try:                                                         # UPDATE 1 U2: the small channels' watch - daily, paused or not, Rs 0 (about 2 YouTube quota units a channel)
+         from whatifs import smallwatch as SWT; SWT.run()
+     except Exception as x: log(f"the small channels' watch skipped: {scrub(x)}", "WARN")
+@@ -1796,6 +1798,24 @@ def update1_move(st):
+     if done: log("UPDATE 1: " + ", ".join(done) + " written on the Sheet (the small channels' watch: its switch and its list; the lab's search; the Shorts' bed and first word)")
+     return done
+ 
++NICHE_FLIPS = (      # 26 Dec 2026: the cells that still hold a value of the closed plan, moved once and only while they hold what shipped
++    ("TREND_CHANNELS", ("@MolliKroni3D,@theinsidehow,@sixequalsthree,@MedExplained3,@zackdfilms,@blipstory,@stickadoxy,@IF_Thinkable,@CuriousWhatWouldHappen,@KekLolFilms",
++                        "@WhatIfScienceShow,@kurzgesagt,@veritasium,@Vsauce,@RealLifeLore,@TheInfographicsShow,@zackdfilms,@MrBeast")),
++    ("RESEARCH_YT_QUERIES", ("what if|what would happen if|science explained",)),
++    ("SCOUT_QUERIES", ("what if you|what if your|what if earth|what if the|if you ever|what to do if|how to survive", "what if you|what if your|what if earth|what if the")),
++    ("STORY_AHEAD_N", ("30", "45")))
++
++def niche_move(st):
++    """ONE time (26 Dec 2026, its own done cell NICHE_MOVE_DONE): the weekly look and the searches reach the long what-if story niche, and the shelf of the old 3D Short stories goes to 0. A value somebody typed
++    stays; no money cell. Returns the cells written."""
++    if str(S("NICHE_MOVE_DONE") or "").strip(): return []
++    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
++    done = [k for k, olds in NICHE_FLIPS if have.get(k) in olds]
++    for k in done: set_setting(k, DEFAULTS[k][0])
++    set_setting("NICHE_MOVE_DONE", iso() + " wrote " + (",".join(done) or "none"))
++    if done: log("the long story niche: " + ", ".join(done) + " written on the Sheet")
++    return done
++
+ DEC_BILL = {"m": "2026-12", "usd": 26.93, "at": "2026-12-22T05:34:11Z"}      # what GitHub's own bill charged for Actions in December, read by the build on that minute (the jobs' tokens may not read it); USD 0.00 a day since the code is public
+ 
+ def money_screen_fresh():
+@@ -2696,6 +2716,8 @@ def setup():
+     except Exception as x: log(f"STAGE 1 form D move skipped: {scrub(x)}", "WARN")
+     try: observatory_off_move(st)                                # 23 Dec 2026: the Observatory, which counts over several owners' channels, off on his Sheet (once)
+     except Exception as x: log(f"the Observatory's off move skipped: {scrub(x)}", "WARN")
++    try: niche_move(st)                                          # 26 Dec 2026: the long story niche's channels and search words, the old shelf to 0 (once)
++    except Exception as x: log(f"the niche's move skipped: {scrub(x)}", "WARN")
+     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
+     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
+     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)
+diff --git a/whatifs/models.py b/whatifs/models.py
+index 6eb67a63..54a816ee 100644
+--- a/whatifs/models.py
++++ b/whatifs/models.py
+@@ -1213,7 +1213,7 @@ def vision_down():
+ 
+ INLINE_MAX = 20 * 1024 * 1024      # K11: Google's page on video understanding - "Always use the Files API when the total request size ... is larger than 20 MB"
+ 
+-def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_flash", fake=None, max_tokens=2000, think=None):
++def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_flash", fake=None, max_tokens=2000, think=None, low=False):
+     """v10 (Outlier Lab): Gemini Flash watches the first `seconds` of a public YouTube video. Parsed JSON, or None (never raises).
+     K11 (MEND list, the stranger's eye): `youtube_url` may be a MADE FILE on this machine (a small copy with its sound, made by ffmpeg): it is sent
+     INLINE (frames at 1 per second at LOW resolution, and the sound; a .wav / .mp3 / .m4a is a voice alone), never uploaded anywhere; over INLINE_MAX it is not sent (None). `role` =
+@@ -1234,7 +1234,7 @@ def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_f
+             parts = [{"inlineData": {"mimeType": mime, "data": _b64(youtube_url)}}, {"text": prompt}]
+             return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, parts=parts, think=think,
+                                       video=(None, 0, "low")))      # the parts are sent; the third member asks LOW media resolution (whatifs.stranger prices its frames at it)
+-        return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, video=(youtube_url, seconds)))
++        return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, video=(youtube_url, seconds, "low") if low else (youtube_url, seconds)))
+     except Exception as e: _CALL.down = str(e)[:300]; log(f"video look failed: {str(e)[:160]}", "WARN", episode); return None
+ 
+ def ask_sheet(system, prompt, youtube_url, seconds=60):
+diff --git a/whatifs/notify.py b/whatifs/notify.py
+index eebccf5f..51ed6e9c 100644
+--- a/whatifs/notify.py
++++ b/whatifs/notify.py
+@@ -37,7 +37,7 @@ KINDS = {
+     # CARD, a decision with a deadline and a default
+     **_kinds(CARD, "needs", "bakeoff", "breakout", "expiry", "build_ready", "ladder", "occasion", "replan", "linkpack", "model_dead", "style_pick", "visual_idea",
+              "creative_review", "floor_eye", "special_ready", "maker_line", "owner_verdict", "org_stuck", "pin_comment", "title_pick", "short_title", "script_preview", "drive_full", "film_changed", "fact_wrong", "sheet_full", "backup_bad",
+-             "sheets_review", "voice_pick", "voice_trial", "prepublic", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
++             "sheets_review", "voice_pick", "voice_trial", "prepublic", "end_screen", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
+     **_kinds(CARD, "needs", "duty", "shorts_kept"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
+     **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price", "voice_budget", "push", "recharge"),      # JOB 19 (1): "recharge" - a provider says its balance ran out, one card per provider (steward.tell_account); tools V5: the budget card of the new voice and sound, once; ROLES B5: "push" - the one card: Start or Keep present plan; "push_on" (plan): his panel line with Stop
+     **_kinds(CARD, "needs", "posting_rest"),  # row 26: three Shorts in a row that YouTube showed to almost nobody (storycold.rest)
+@@ -99,7 +99,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
+     "model_dead": "A model stopped working", "style_pick": "Pick the show's look", "visual_idea": "A visual idea", "creative_review": "Review the new video",
+     "floor_eye": "Watch before it posts", "special_ready": "Your new Short is ready", "maker_line": "Your line for the film", "owner_verdict": "Your verdict",
+     "org_stuck": "A department is stuck", "pin_comment": "Pin a comment", "title_pick": "Pick title + thumbnail", "short_title": "Pick a Short's title", "script_preview": "A script preview",
+-    "sheets_review": "Character pictures", "voice_pick": "Voice samples", "voice_trial": "Pick the Shorts' voice", "prepublic": "Before it goes public", "audit_p0": "A serious audit finding",
++    "sheets_review": "Character pictures", "voice_pick": "Voice samples", "voice_trial": "Pick the Shorts' voice", "prepublic": "Before it goes public", "end_screen": "A long film's end screen", "audit_p0": "A serious audit finding",
+     "drive_full": "Google Drive is full", "film_changed": "A film was changed", "fact_wrong": "A public fact is wrong", "sheet_full": "Google Sheet nearly full", "backup_bad": "A backup is not whole", "duty": "A dated duty of yours", "shorts_kept": "Shorts are being kept", "budget_guard": "Budget guard", "split": "Shorts this month", "voice_budget": "Budget for new voice", "clip_price": "A clip price changed", "recharge": "A balance needs you", "scout_price": "A price changed",
+     "scout_deprecated": "A model is retiring", "model_switch": "A model was switched", "model_plan": "A planned model switch", "model_new": "A newer model appeared",
+     "model_upgrade": "A model test result", "platform_change": "A platform page changed", "advisor": "The advisor's note", "feature_b": "A change to leave or use", "watch_blind": "A check could not look", "text_model_new": "A new text model", "model_preview_only": "Only a preview model", "text_model_price": "Model price not known",
+@@ -230,7 +230,7 @@ OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really doe
+ }
+ NOBODY = {      # CARDS 3: jobs nobody does by itself today - said here and in the report, never hidden; the card stays as an optional tap (`OPTIONAL`)
+     "org_build_held": "a code change the organisation asks for is not built while ORG_BUILDS_ON is FALSE: the request stays on its ticket",
+-    "linkpack": "YouTube lets no program set a Short's Related video: only a hand in Studio can", "pin_comment": "YouTube lets no program pin a comment", "prepublic": "YouTube lets no program add an end screen",
++    "linkpack": "YouTube lets no program set a Short's Related video: only a hand in Studio can", "pin_comment": "YouTube lets no program pin a comment", "prepublic": "YouTube lets no program add an end screen", "end_screen": "YouTube lets no program add an end screen",
+     "feature_b": "a switch inside an app that only a person can turn: it is left as it is", "visual_idea": "no code builds a visual idea: it stays parked", "old_private": "no code decides to publish a film older than CARD_OLD_DAYS: it stays private",
+ }
+ REASONS.update({k: OWN for k in [*OWN_BY, *NOBODY]})
+@@ -274,7 +274,7 @@ def done_by_itself(now=None, most=5):
+     return [said(k, got[k]) for k in WEEKLY_TOLD if got.get(k)][:most]
+ 
+ OPTIONAL = ("special_ready", "short_title", "title_pick", "ab_ready", "comment_reply", "short_why", "week_pick", "maker_line", "owner_verdict", "script_preview", "sheets_review", "style_pick", "voice_pick", "voice_trial",
+-            "linkpack", "pin_comment", "prepublic", "feature_b", "visual_idea", "old_private", "occasion")      # CARDS 6: the kinds whose taps are his if he likes - they sit on the video's or the topic's own row
++            "linkpack", "pin_comment", "prepublic", "end_screen", "feature_b", "visual_idea", "old_private", "occasion")      # CARDS 6: the kinds whose taps are his if he likes - they sit on the video's or the topic's own row
+ 
+ def optional(row, now=None):
+     """CARDS 6: is this open row an optional tap of his - Good, Don't publish, a title, a topic, a ready reply, a step in Studio? It is shown on the
+diff --git a/whatifs/org/palace.py b/whatifs/org/palace.py
+index 2437d7ed..c5b3fcac 100644
+--- a/whatifs/org/palace.py
++++ b/whatifs/org/palace.py
+@@ -859,7 +859,7 @@ def seed_items():
+             if not key: bad.append(f"{name}[{n}]: every seed item needs a key"); continue
+             clean, p = check(dict(it, key="seed:" + key))
+             status = str(it.get("status") or "accepted")
+-            if status not in ("accepted", "proposed"): p.append("a seed item starts as accepted or proposed")
++            if status not in ("accepted", "proposed", "retired"): p.append("a seed item starts as accepted or proposed, or is retired")
+             if key in seen: p.append(f"duplicate key (also in {seen[key]})")
+             seen.setdefault(key, name)
+             if p: bad += [f"{name}:{key}: {x}" for x in p]; continue
+@@ -875,7 +875,8 @@ def seed_issues():
+ 
+ def ensure_seed(st=None, now=None):
+     """Load the founding knowledge idempotently: a new seed item is added, a reworded one becomes a new version, and a status the organisation
+-    has changed since is never touched (a seed can not resurrect what was retired)."""
++    has changed since is never touched (a seed can not resurrect what was retired). An item the seed itself marks "retired" (a plan that is closed) leaves
++    the served states ONCE, pinned or not: its row and its history stay, and what was derived from it goes back for re-validation."""
+     st = st or store(); now = now or now_utc(); items, bad = seed_items(); have = {r["id"]: r for r in rows(st)}; new, events, changed = [], [], 0
+     for it in items:
+         old = have.get(it["id"])
+@@ -887,9 +888,17 @@ def ensure_seed(st=None, now=None):
+         elif old["content_hash"] != it["content_hash"]:
+             ver = _write_update(old, it, "build", st, now, body_ref=it["body_ref"]); changed += 1
+             events.append(("build", "update", it["id"], ver, old["status"], old["status"], it["seed_key"]))
++    gone = [it for it in items if it["status"] == "retired" and it["id"] in have and have[it["id"]]["status"] in SERVABLE + ("proposed",)]
++    if gone:
++        done = {r.get("item_id") for r in st.rows(VTAB) if r.get("actor") == "build" and r.get("to_status") == "retired"}      # once: what somebody brings back afterwards stays
++        gone = [it for it in gone if it["id"] not in done]
++    for it in gone:
++        st.update(TAB, "id", it["id"], {"status": "retired", "updated": iso(now), "actor": "build", "status_note": "retired by its seed: the plan it states is closed"})
++        events.append(("build", "seed_retire", it["id"], get(it["id"], st)["version"], have[it["id"]]["status"], "retired", it["seed_key"]))
+     if new: st.append(TAB, new)
+     if events: _log(events, st)
+-    return {"added": len(new), "updated": changed, "invalid": len(bad), "seed": len(items)}
++    if gone: _cascade([it["id"] for it in gone], "retired by its seed", st, now)
++    return {"added": len(new), "updated": changed, "invalid": len(bad), "seed": len(items), **({"retired": len(gone)} if gone else {})}
+ 
+ def _fit(parts, n=SUMMARY_MAX):
+     out = ""
+diff --git a/whatifs/org/seed/breakout.json b/whatifs/org/seed/breakout.json
+index 191634d2..d208f79e 100644
+--- a/whatifs/org/seed/breakout.json
++++ b/whatifs/org/seed/breakout.json
+@@ -30,12 +30,12 @@
+    "summary": "48 hours after publishing, a breakout is detected against the channel's own baseline and answered at once: 2 follow-up Shorts and a sequel premise placed at the top of the bench.",
+    "departments": ["D10", "D9", "D4", "D1"], "stages": ["growth", "publishing", "ideation"], "topic_tags": ["breakout", "follow-up"],
+    "applied_in": ["whatifs/breakout.py:monitor", "whatifs/shorts2.py:run", "tab:Monitor48"]},
+-  {"key": "fmt.case_files", "title": "Case Files compilations: new material, loops, varied verdicts",
++  {"key": "fmt.case_files", "status": "retired", "title": "Case Files compilations: new material, loops, varied verdicts",
+    "summary": "Case Files compilations run 25-40 minutes with at least 35% new material, loops between cases and varied verdicts. Dr. Grimm fails in at most 40% of the cases, because YouTube treats 'same situation, same outcome' as repetitive content.",
+    "departments": ["D9", "D4", "D8"], "stages": ["publishing", "writing", "qa"], "topic_tags": ["spinoff", "compilation", "policy"],
+    "evidence": [{"source": "Spin-off and sound research, 9 Nov 2026 (handoff research digest)", "date": "2026-11-09", "type": "research digest"}],
+    "applied_in": ["whatifs/spinoff.py"]},
+-  {"key": "fmt.deep_trial", "kind": "plan", "title": "One Deep Trial special a month",
++  {"key": "fmt.deep_trial", "status": "retired", "kind": "plan", "title": "One Deep Trial special a month",
+    "summary": "One long slot a month is a Deep Trial: a longer, deeper case built for watch hours and for breakout, with the same quality gates as any long video.",
+    "departments": ["D9", "D1", "D4"], "stages": ["publishing", "planning", "writing"], "topic_tags": ["spinoff", "watch-hours"],
+    "evidence": [{"source": "Spin-off and sound research, 9 Nov 2026 (handoff research digest)", "date": "2026-11-09", "type": "research digest"}],
+@@ -56,7 +56,7 @@
+    "summary": "Watch hours come from long videos and spin-offs; Shorts are discovery that funnels viewers to long videos. Honest odds: 4,000 hours by 1 Feb 2027 needs a breakout; the base case is 8,000 hours in months 8-12. Checkpoint: 11 Jan 2027.",
+    "departments": ["D1", "D10", "D9"], "stages": ["planning", "growth"], "topic_tags": ["watch-hours", "ypp", "plan"],
+    "evidence": [{"source": "Growth and money research, 9 Nov 2026 (handoff research digest; requirements ledger section D)", "date": "2026-11-09", "type": "research digest"}]},
+-  {"key": "growth.rpm", "kind": "audience_insight", "title": "Keep the science framing: it pays about 8 times more",
++  {"key": "growth.rpm", "status": "retired", "kind": "audience_insight", "title": "Keep the science framing: it pays about 8 times more",
+    "summary": "The Education & Science RPM median is about $10 against about $1.2 for Health: keep the science framing in titles, descriptions and category. Facebook Reels RPM is tiny, so Facebook is reach only.",
+    "departments": ["D1", "D5", "D9", "D11"], "stages": ["planning", "packaging", "publishing", "finance"], "topic_tags": ["rpm", "revenue", "category"],
+    "evidence": [{"source": "Growth and money research, 9 Nov 2026 (handoff research digest)", "date": "2026-11-09", "type": "research digest"}]},
+diff --git a/whatifs/org/seed/build.json b/whatifs/org/seed/build.json
+index ff5b2fae..05a431c8 100644
+--- a/whatifs/org/seed/build.json
++++ b/whatifs/org/seed/build.json
+@@ -262,8 +262,8 @@
+   {"key": "v2cb.numbers_arrive_late", "batch": "V2c-b", "kind": "tool_fact", "title": "YouTube's true numbers are 48 to 72 hours late: only public views are real-time", "summary": "Engaged views, share watched, subscribers and shares of a Short's first three days exist when it is about five days old; only the public view count is real-time. So the ladder runs two clocks: public views at the 24-hour and 48-hour mark find a winner, the processed numbers pick the long video's topic. A reading is read again daily until it covers three processed days.", "departments": ["D10"], "stages": ["growth", "planning"], "topic_tags": ["shorts", "analytics", "latency", "ladder"], "evidence": [{"source": "YouTube Analytics API, Data Model, section 'Data freshness and latency' (read by the build session)", "date": "2026-09-09", "type": "official", "finding": "'the underlying analytics data is not real-time'; 'Data processing typically introduces a latency of 48 to 72 hours'; the end date 'only includes data up until the last day for which all requested metrics are fully processed'; real-time statistics of single videos: the Data API's videos.list", "url": "https://developers.google.com/youtube/analytics/data_model#data-freshness-and-latency"}, {"source": "YouTube Analytics API, metrics reference and revision history (read by the build session)", "date": "2026-08-27", "type": "official", "finding": "since 30 Apr 2025 a Short's views count every start and replay and engagedViews keeps the old meaning; shares, subscribersGained and averageViewPercentage exist; no metric for 'stayed to watch' or 'viewed against swiped away'", "url": "https://developers.google.com/youtube/analytics/revision_history"}], "applied_in": ["whatifs/brain.py:_short_metrics", "whatifs/brain.py:ingest_shorts", "whatifs/brain.py:reading_complete", "whatifs/breakout.py:monitor", "setting:LADDER_READ_DAYS"]},
+   {"key": "v2cb.every_topic_starts_as_a_short", "batch": "V2c-b", "kind": "strategy", "title": "Every topic starts as a Short: the promote rule picks the long video's topic by real numbers", "summary": "A long video is made only about a topic whose Short real viewers stayed for: when one is about to start, code takes the best unused Short of the last 30 days - a declared winner, else the lowest rank sum over engaged views, share watched, subscribers and shares, else public views at 48 hours. No candidate means no long video and no money, unless the owner's override is on record.", "departments": ["D10"], "stages": ["growth", "planning"], "topic_tags": ["ladder", "promote", "shorts", "long video", "topic"], "evidence": [{"source": "owner, 11 Nov 2026 (his inputs after batch V2a) and the redesign he ordered, section 11.4", "date": "2026-11-11", "type": "owner decision", "finding": "'I hope the reels are also made for breakout virality purpose ... please dont make excuses for this'; the redesign: every topic starts as a Short, the best topics get the long video"}, {"source": "v12 build, batch V2c-b1 (the ladder)", "date": "2026-11-11", "type": "build record", "finding": "the cadence, the reading by processed day, the promote rule, the refusal with the override on record, check topic_ladder and the winner's follow-up with its clock were built and each proven both ways"}], "applied_in": ["whatifs/ladder.py:rank", "whatifs/ladder.py:promote", "whatifs/ladder.py:gate", "whatifs/room.py:scout_and_pick", "contract:topic_ladder", "setting:LADDER_ON", "setting:LADDER_WINDOW_DAYS"]},
+   {"key": "v2cb.rank_small_samples_by_the_lower_bound", "batch": "V2c-b", "kind": "technique", "title": "A rate from few viewers is ranked by its lower bound, and thin evidence goes last", "summary": "Subscribers and shares per engaged view are ranked by the Wilson lower bound, so one subscriber from 40 viewers does not beat thirty from 2,000. The bound alone is not enough - 2 of 20 still beats 30 of 2,000 - so a Short under LADDER_MIN_ENGAGED engaged views, or under a tenth of the pool's best, is ranked after every other Short and its promotion says 'thin evidence'.", "departments": ["D10"], "stages": ["growth"], "topic_tags": ["ladder", "ranking", "small samples", "evidence"], "evidence": [{"source": "E. Miller, How Not To Sort By Average Rating (read by the build session)", "date": "2009-02-06", "type": "practice", "finding": "a raw share ranks an item with 2 of 2 above one with 100 of 101; rank by the lower bound of the Wilson score interval at 95%: 'balance the proportion of positive ratings with the uncertainty of a small number of observations'", "url": "https://www.evanmiller.org/how-not-to-sort-by-average-rating.html"}, {"source": "v12 build, batch V2c-b1 (the ladder)", "date": "2026-11-11", "type": "build record", "finding": "the cadence, the reading by processed day, the promote rule, the refusal with the override on record, check topic_ladder and the winner's follow-up with its clock were built and each proven both ways"}], "applied_in": ["whatifs/ladder.py:wilson", "whatifs/ladder.py:measures", "whatifs/ladder.py:rank", "setting:LADDER_MIN_ENGAGED", "tests/test_v12_ladder.py"]},
+-  {"key": "v2cb.winner_gets_one_follow_up", "batch": "V2c-b", "kind": "strategy", "title": "A winner gets ONE follow-up Short with a clock; overdue becomes a memo", "summary": "A Short whose public views at the 24-hour or 48-hour mark reach SHORTS_BREAKOUT_X times the median of the channel's earlier Shorts at the same mark is a winner. Code orders one follow-up due in FOLLOWUP_WITHIN_H hours, tells the owner (one tap stops it) and pays it from the breakout fund. Past its clock the Shorts Studio gets a problem memo; at twice the clock the order lapses.", "departments": ["D14", "D10"], "stages": ["growth", "writing"], "topic_tags": ["shorts", "winner", "follow-up", "clock", "breakout"], "evidence": [{"source": "Metricool, YouTube Trends 2026 (799,718 videos, 71,177 accounts; read by the build session)", "date": "2026-07-29", "type": "measured", "finding": "'A video usually hits its peak in the first three days'; a Short does best per post at 2 to 4 a week; about 5 Shorts a month: 8,789 views per long video against 4,364 with none; at 35 and more the gain is gone", "url": "https://metricool.com/youtube-trends/"}, {"source": "OverseerOS, Shorts against long videos (938 breakouts of 137 channels; read by the build session)", "date": "2026-08-16", "type": "practice", "finding": "a breakout is 5 times the channel's own baseline per format; in the first 30 days the baseline is a velocity; no minimum number of uploads is stated; the study cannot estimate how likely a breakout is", "url": "https://www.overseeros.com/blog/youtube-shorts-vs-long-form"}, {"source": "v12 build, batch V2c-b1 (the ladder)", "date": "2026-11-11", "type": "build record", "finding": "the cadence, the reading by processed day, the promote rule, the refusal with the override on record, check topic_ladder and the winner's follow-up with its clock were built and each proven both ways"}], "applied_in": ["whatifs/breakout.py:short_winner", "whatifs/ladder.py:order_followup", "whatifs/ladder.py:watch", "whatifs/shorts2.py:order_due", "setting:SHORTS_BREAKOUT_X", "setting:FOLLOWUP_WITHIN_H", "setting:SHORTS_WINNER_MIN_VIEWS"]},
+-  {"key": "v2cb.three_a_week", "batch": "V2c-b", "kind": "strategy", "title": "Three Shorts a week, twelve a month: the cadence is set in weeks", "summary": "A Short does best per post at 2 to 4 a week, and beyond about 35 a month the long videos lose what Shorts gave them. So the Shorts Studio makes 3 a week, 48 hours apart, 12 a calendar month at most; a held Short does not count and is tried again a day later; a winner's follow-up comes on top. More than that needs the owner: it costs money.", "departments": ["D14"], "stages": ["planning", "writing"], "topic_tags": ["shorts", "cadence", "lever"], "evidence": [{"source": "Metricool, YouTube Trends 2026 (799,718 videos, 71,177 accounts; read by the build session)", "date": "2026-07-29", "type": "measured", "finding": "'A video usually hits its peak in the first three days'; a Short does best per post at 2 to 4 a week; about 5 Shorts a month: 8,789 views per long video against 4,364 with none; at 35 and more the gain is gone", "url": "https://metricool.com/youtube-trends/"}, {"source": "v12 build, batch V2c-b1 (the ladder)", "date": "2026-11-11", "type": "build record", "finding": "the cadence, the reading by processed day, the promote rule, the refusal with the override on record, check topic_ladder and the winner's follow-up with its clock were built and each proven both ways"}], "applied_in": ["whatifs/shorts2.py:cadence", "whatifs/shorts2.py:gap_h", "setting:SHORTS_PER_WEEK", "setting:SHORTS_PER_MONTH", "whatifs/manage.py:v12v2cb_upgrade", "truth:daily_shorts_cadence"]},
++  {"key": "v2cb.winner_gets_one_follow_up", "status": "retired", "batch": "V2c-b", "kind": "strategy", "title": "A winner gets ONE follow-up Short with a clock; overdue becomes a memo", "summary": "A Short whose public views at the 24-hour or 48-hour mark reach SHORTS_BREAKOUT_X times the median of the channel's earlier Shorts at the same mark is a winner. Code orders one follow-up due in FOLLOWUP_WITHIN_H hours, tells the owner (one tap stops it) and pays it from the breakout fund. Past its clock the Shorts Studio gets a problem memo; at twice the clock the order lapses.", "departments": ["D14", "D10"], "stages": ["growth", "writing"], "topic_tags": ["shorts", "winner", "follow-up", "clock", "breakout"], "evidence": [{"source": "Metricool, YouTube Trends 2026 (799,718 videos, 71,177 accounts; read by the build session)", "date": "2026-07-29", "type": "measured", "finding": "'A video usually hits its peak in the first three days'; a Short does best per post at 2 to 4 a week; about 5 Shorts a month: 8,789 views per long video against 4,364 with none; at 35 and more the gain is gone", "url": "https://metricool.com/youtube-trends/"}, {"source": "OverseerOS, Shorts against long videos (938 breakouts of 137 channels; read by the build session)", "date": "2026-08-16", "type": "practice", "finding": "a breakout is 5 times the channel's own baseline per format; in the first 30 days the baseline is a velocity; no minimum number of uploads is stated; the study cannot estimate how likely a breakout is", "url": "https://www.overseeros.com/blog/youtube-shorts-vs-long-form"}, {"source": "v12 build, batch V2c-b1 (the ladder)", "date": "2026-11-11", "type": "build record", "finding": "the cadence, the reading by processed day, the promote rule, the refusal with the override on record, check topic_ladder and the winner's follow-up with its clock were built and each proven both ways"}], "applied_in": ["whatifs/breakout.py:short_winner", "whatifs/ladder.py:order_followup", "whatifs/ladder.py:watch", "whatifs/shorts2.py:order_due", "setting:SHORTS_BREAKOUT_X", "setting:FOLLOWUP_WITHIN_H", "setting:SHORTS_WINNER_MIN_VIEWS"]},
++  {"key": "v2cb.three_a_week", "status": "retired", "batch": "V2c-b", "kind": "strategy", "title": "Three Shorts a week, twelve a month: the cadence is set in weeks", "summary": "A Short does best per post at 2 to 4 a week, and beyond about 35 a month the long videos lose what Shorts gave them. So the Shorts Studio makes 3 a week, 48 hours apart, 12 a calendar month at most; a held Short does not count and is tried again a day later; a winner's follow-up comes on top. More than that needs the owner: it costs money.", "departments": ["D14"], "stages": ["planning", "writing"], "topic_tags": ["shorts", "cadence", "lever"], "evidence": [{"source": "Metricool, YouTube Trends 2026 (799,718 videos, 71,177 accounts; read by the build session)", "date": "2026-07-29", "type": "measured", "finding": "'A video usually hits its peak in the first three days'; a Short does best per post at 2 to 4 a week; about 5 Shorts a month: 8,789 views per long video against 4,364 with none; at 35 and more the gain is gone", "url": "https://metricool.com/youtube-trends/"}, {"source": "v12 build, batch V2c-b1 (the ladder)", "date": "2026-11-11", "type": "build record", "finding": "the cadence, the reading by processed day, the promote rule, the refusal with the override on record, check topic_ladder and the winner's follow-up with its clock were built and each proven both ways"}], "applied_in": ["whatifs/shorts2.py:cadence", "whatifs/shorts2.py:gap_h", "setting:SHORTS_PER_WEEK", "setting:SHORTS_PER_MONTH", "whatifs/manage.py:v12v2cb_upgrade", "truth:daily_shorts_cadence"]},
+   {"key": "v2cb.late_bloomers", "batch": "V2c-b", "kind": "audience_insight", "title": "One Short in five still doubles after its first week: the ladder keeps reading for 30 days", "summary": "At day 7 a Short has about 81% of its day-30 views at the median, but one in five at least doubles afterwards and the larger ones grow most. So a Short stays a candidate for LADDER_WINDOW_DAYS days, its numbers are read weekly to day 28, and the promote rule ranks on the numbers to date - a late bloomer can still earn the long video.", "departments": ["D10"], "stages": ["growth"], "topic_tags": ["shorts", "ladder", "late bloomer", "window"], "evidence": [{"source": "OverseerOS, Shorts views after 7 days (4,340 short videos, 823 channels, a matched group of 160; read by the build session)", "date": "2026-10-29", "type": "measured", "finding": "views at day 7 are 80.7% of day 30 at the median (quartiles 56.3% and 91.7%); 21.3% at least doubled after day 7, 3.1% grew five times; not a random sample", "url": "https://www.overseeros.com/blog/youtube-shorts-views-after-7-days"}], "applied_in": ["whatifs/ladder.py:read", "whatifs/ladder.py:candidates", "whatifs/brain.py:ingest_shorts", "setting:LADDER_WINDOW_DAYS"]},
+   {"key": "v2cb.takeaway", "batch": "V2c-b", "kind": "takeaway", "title": "V2c-b1 build takeaway: ask WHEN a number exists before building a rule on it", "summary": "The plan said 'after 48-72 hours the brain reads the Short's real numbers'. The platform's own page says its numbers are 48 to 72 hours late: the rule as written would have ranked fragments. Two clocks came out of one page read before the design. A guard on small samples was trusted until the hostile case was tried: 2 of 20 beat 30 of 2,000. Test a rule with the case built to defeat it.", "departments": ["D8", "D12", "D10"], "stages": ["qa", "ops", "growth"], "topic_tags": ["build", "ladder", "evidence", "small samples", "deliberate breaks"], "evidence": [{"source": "v12 build, batch V2c-b1 (the ladder)", "date": "2026-11-11", "type": "build record", "finding": "31 deliberate breaks of the ladder each failed at least one test; the promote rule's first form let a Short with 20 viewers out-rank one with 2,000 on two rates; a test left from the batch before failed about once in eleven runs on an unseeded random draw; four rehearsals walked the ladder end to end. Only offline numbers have met the rule: no real Short has been measured."}, {"source": "v12 build, batch V2c-b1 (the ladder), the sweep after the green suite", "date": "2026-11-11", "type": "build record", "finding": "The suite and four rehearsals were green while on a NEW Sheet no video could ever be made: 24 of 24 long-video ids of the sweep were refused. The upload check that opens uploads ran only inside the long-video job, which now waits for a posted Short; the rehearsal and the end-to-end test both began with a refused long video, which ran the check by the way. Prove a new first step on an empty Sheet, with nothing run before it. Found beside it: a Short that was made and whose upload was on hold read as 'not made', and a crashed Short left no row."}], "applied_in": ["whatifs/brain.py:_short_days", "whatifs/brain.py:reading_complete", "whatifs/ladder.py:rank", "whatifs/shorts2.py:hook_for", "whatifs/shorts2.py:run", "whatifs/shorts2.py:cadence", "tools/sweep.py", "tests/test_v12_ladder.py", "handoff_v12/BUILD_STATE.md"]},
+   {"key": "v2cb2.release_sheet_with_receipts", "batch": "V2c-b2", "kind": "strategy", "title": "The release sheet: every setting of every platform is a row with a receipt read back from the platform", "summary": "A release is a desired state; the platform's own answer is the current state. For each setting the sheet says who sets it and how it is proven; after the upload the platform is read back and each row is kept, repaired once, drift, sent only, waiting, refused or off. Check release_sheet judges the receipts; a row the platform did not keep is a problem memo to Publishing.", "departments": ["D9"], "stages": ["publishing"], "topic_tags": ["shorts", "platforms", "release sheet", "read-back"], "evidence": [{"source": "Kubernetes documentation, Controllers (read by the build session)", "date": "2026-11-12", "type": "practice", "finding": "a controller compares the desired state with the current state, makes changes 'and then reports the current state back'; the loop does not end", "url": "https://kubernetes.io/docs/concepts/architecture/controller/"}, {"source": "v12 build, batch V2c-b2a (the platforms)", "date": "2026-11-12", "type": "build record", "finding": "one master file went out as three native uploads in every offline run; each request body is a pure function a test reads field by field; every row of the sheet got a receipt from the stand-in platform's own answer"}], "applied_in": ["whatifs/release.py:SHEET", "whatifs/release.py:compare", "whatifs/release.py:report", "whatifs/release.py:short", "contract:release_sheet", "tab:Release_Sheet", "setting:RELEASE_SHEET_ON"]},
+@@ -280,7 +280,7 @@
+   {"key": "v2cb2b.compare_detail_not_a_tiny_hash", "batch": "V2c-b2b", "kind": "technique", "title": "To prove that a finished film shows a clip, compare the detail of both frames, never a hash of a tiny copy", "summary": "A difference hash of a 9 by 8 grey copy follows a vignette on a smooth picture: under the trial's grade it called the film's own footage 22 to 26 of 64 points different. The correlation of detail - each small grey copy minus its own blur - drops brightness, tint and vignette: 0.80 to 0.93 for the same footage, under 0.1 for other pictures. A footage frame without detail is not judged.", "departments": ["D6"], "stages": ["visual"], "topic_tags": ["opening", "measurement", "finished film", "checks"], "evidence": [{"source": "N. Krawetz, Kind of Like That (read by the build session)", "date": "2013-01-21", "type": "practice", "finding": "the difference hash 'won't change if the image is scaled or the aspect ratio changes'; a distance above 10 of 64 bits is 'likely a different image'", "url": "https://www.hackerfactor.com/blog/index.php?/archives/529-Kind-of-Like-That.html"}, {"source": "v12 build, batch V2c-b2b1 (the opening)", "date": "2026-11-12", "type": "measured", "finding": "12 frames of a finished offline film against the footage they show: the difference hash differed in 11 to 26 of 64 points (limit 12) under the trial's vignette, grain and stamp; the correlation of detail gave 0.80 to 0.93, and -0.07 to 0.10 against other pictures"}], "applied_in": ["whatifs/opening.py:alike", "whatifs/opening.py:detail", "whatifs/opening.py:shown_report", "whatifs/contract.py:p_opening_shown"]},
+   {"key": "v2cb2b.own_footage_once_per_upload", "batch": "V2c-b2b", "kind": "strategy", "title": "The channel's own footage in a new video is not what the reuse rules name; as a second short upload it would be", "summary": "YouTube's reused-content rule names content 'already on YouTube or another online source' taken without significant change; its repetition rule allows the same intro across videos whose bulk differs. Neither speaks of a creator's own footage in a new video: the channel's own Short under a new narration is safe ground. As a second short upload it would be the Short again: no cut-down is made.", "departments": ["D6"], "stages": ["visual"], "topic_tags": ["opening", "reused content", "cut-downs", "policy"], "evidence": [{"source": "YouTube Help 1311392, YouTube channel monetization policies (read by the build session)", "date": "2025-07-15", "type": "official", "finding": "reused content: repurposing content 'already on YouTube or another online source without adding significant original commentary, substantive modifications, or educational or entertainment value'; allowed: 'Same intro and outro for your videos, but the bulk of your content is different'", "url": "https://support.google.com/youtube/answer/1311392"}], "applied_in": ["whatifs/opening.py:marked", "whatifs/truth.py:door_issues"]},
+   {"key": "v2cb2b.takeaway", "batch": "V2c-b2b", "kind": "takeaway", "title": "Build takeaway V2c-b2b1: lay a proven thing by one pure rule, mark it, and make every later step skip the mark", "summary": "WORKED: one pure rule lays the footage, a mark carries it, and the break list found eight rules without a test before any break ran. FAILED: a hash of a tiny copy could not recognise its own footage under a vignette; a break run cut off by the tool left a broken line. LIMIT: offline clips are wide - no upright clip has met the window. Every step that touches animated shots must skip the mark.", "departments": ["D6"], "stages": ["visual"], "topic_tags": ["build", "opening", "takeaway"], "evidence": [{"source": "v12 build, batch V2c-b2b1 (the opening)", "date": "2026-11-12", "type": "build record", "finding": "79 deliberate one-line breaks each failed a test (71 seen by fast tests, 8 only by a whole production); four whole productions: on the Short's footage, under an override, with the archive deleted (held before any picture was paid) and a retry on another machine; the paid-call counter shows one hero clip, one start frame and the hook lab's two calls fewer"}], "applied_in": ["whatifs/opening.py:lay", "whatifs/opening.py:mark", "whatifs/opening.py:shown_report", "tests/test_v12_opening.py", "tests/test_v12_opening_e2e.py", "tools/sweep.py", "handoff_v12/BUILD_STATE.md"]},
+-  {"key": "v2cb2c.no_cutdown_the_short_is_the_product", "batch": "V2c-b2b2", "kind": "strategy", "title": "A long video makes no cut-down reels: its topic already has the Short real viewers chose", "summary": "In science, Shorts that are highlight clips or teases of a long video 'give away the payoff entirely or stop too abruptly'; channels that win treat each Short as 'a complete micro-argument' (AIR, 18,000 channels). YouTube asks that a clipped Short 'function as a standalone piece of value'. So the standalone Short is the only short product: nothing is cut from the long video.", "departments": ["D9"], "stages": ["publishing"], "topic_tags": ["shorts", "cut-downs", "long video", "release"], "evidence": [{"source": "AIR Media-Tech, Do YouTube Shorts help your long-form videos? Data from 18,000 channels (read by the build session)", "date": "2026-05-28", "type": "measured", "finding": "science: 'Most science YouTube Shorts are highlight clips or experiment teases that either give away the payoff entirely or stop too abruptly to satisfy'; winners 'treat each one as a complete micro-argument'; its own words: 'Correlation isn't causation'", "url": "https://air.io/en/audience-growth/do-youtube-shorts-help-your-long-form-videos-grow-data-from-18000-channels"}, {"source": "YouTube Official Blog, How to convert YouTube Shorts views into long-form channel growth (read by the build session)", "date": "2026-07-14", "type": "official", "finding": "a Short clipped from a long video must 'function as a standalone piece of value'; the first 5 to 10 seconds of the long video must pay what the Short promised", "url": "https://blog.youtube/creator-and-artist-stories/youtube-related-videos-traffic-guide/"}], "applied_in": ["whatifs/manage.py:release", "whatifs/truth.py:RETIRED", "whatifs/manage.py:v12v2cb2b_upgrade", "tools/rehearsal.py"]},
++  {"key": "v2cb2c.no_cutdown_the_short_is_the_product", "status": "retired", "batch": "V2c-b2b2", "kind": "strategy", "title": "A long video makes no cut-down reels: its topic already has the Short real viewers chose", "summary": "In science, Shorts that are highlight clips or teases of a long video 'give away the payoff entirely or stop too abruptly'; channels that win treat each Short as 'a complete micro-argument' (AIR, 18,000 channels). YouTube asks that a clipped Short 'function as a standalone piece of value'. So the standalone Short is the only short product: nothing is cut from the long video.", "departments": ["D9"], "stages": ["publishing"], "topic_tags": ["shorts", "cut-downs", "long video", "release"], "evidence": [{"source": "AIR Media-Tech, Do YouTube Shorts help your long-form videos? Data from 18,000 channels (read by the build session)", "date": "2026-05-28", "type": "measured", "finding": "science: 'Most science YouTube Shorts are highlight clips or experiment teases that either give away the payoff entirely or stop too abruptly to satisfy'; winners 'treat each one as a complete micro-argument'; its own words: 'Correlation isn't causation'", "url": "https://air.io/en/audience-growth/do-youtube-shorts-help-your-long-form-videos-grow-data-from-18000-channels"}, {"source": "YouTube Official Blog, How to convert YouTube Shorts views into long-form channel growth (read by the build session)", "date": "2026-07-14", "type": "official", "finding": "a Short clipped from a long video must 'function as a standalone piece of value'; the first 5 to 10 seconds of the long video must pay what the Short promised", "url": "https://blog.youtube/creator-and-artist-stories/youtube-related-videos-traffic-guide/"}], "applied_in": ["whatifs/manage.py:release", "whatifs/truth.py:RETIRED", "whatifs/manage.py:v12v2cb2b_upgrade", "tools/rehearsal.py"]},
+   {"key": "v2cb2c.related_video_link_is_the_pull", "batch": "V2c-b2b2", "kind": "tool_fact", "title": "The pull from a Short to its long video is the related-video link, and only a hand in Studio can set it", "summary": "YouTube calls the Related Videos link 'the most effective tool' for moving Shorts viewers to a long video. It needs advanced feature access and a public target on the same channel, and is set per Short in Studio: no API field exists. Only a Short cut with Studio's own clip tool gets it by itself; a cut-down uploaded by code carries no link. It is the owner's row of the release sheet.", "departments": ["D9"], "stages": ["publishing"], "topic_tags": ["shorts", "related video", "release sheet", "owner"], "evidence": [{"source": "YouTube Official Blog, How to convert YouTube Shorts views into long-form channel growth (read by the build session)", "date": "2026-07-14", "type": "official", "finding": "'The most effective tool for this is the Related Videos link'; the post gives no number for how many viewers it moves", "url": "https://blog.youtube/creator-and-artist-stories/youtube-related-videos-traffic-guide/"}, {"source": "YouTube Help 14075157, Add a related video to your YouTube Shorts (read by the build session; the page carries no date)", "date": "2026-11-12", "type": "official", "finding": "'Adding a related video is only available with advanced feature access'; the video 'has to be public or unlisted'; set in YouTube Studio", "url": "https://support.google.com/youtube/answer/14075157"}, {"source": "YouTube Help 15824265, Video Clips & Shorts in YouTube Studio (read by the build session; the page carries no date)", "date": "2026-11-12", "type": "official", "finding": "for a Short cut with Studio's tool 'the source video will be automatically added as a related video'; creators 'won't be penalized for using your content in a video clip or Short'", "url": "https://support.google.com/youtube/answer/15824265"}], "applied_in": ["whatifs/release.py:SHEET", "whatifs/release.py:not_ours"]},
+   {"key": "v2cb2c.more_short_uploads_cost_the_long_videos", "batch": "V2c-b2b2", "kind": "strategy", "title": "Short uploads are counted: past about 35 a month the long videos lose what Shorts gave them", "summary": "Channels with about 5 Shorts a month average twice the views per long video of channels with none; at 35 and more the gain is gone (Metricool). Above 55% Shorts by uploads long videos do worse (AIR). 250 large channels lost long-video views after their first Short (arXiv 2402.18208). All are associations. The code's defaults had summed to about 38 a month; now 12.", "departments": ["D9"], "stages": ["publishing"], "topic_tags": ["shorts", "cadence", "long video", "limit"], "evidence": [{"source": "Metricool, YouTube Trends 2026 (read by the build session)", "date": "2026-07-29", "type": "measured", "finding": "0 Shorts a month: 4,364 views per long video; about 5 a month: 8,789; 'channels posting 35 or more Shorts a month see their long-form performance fall back'; 'Correlation isn't causation here'", "url": "https://metricool.com/youtube-trends/"}, {"source": "Rajendran, Creusy, Garnes, Shorts on the Rise, arXiv 2402.18208 (abstract read by the build session)", "date": "2024-04-08", "type": "measured", "finding": "250 creators with large audiences: 'a significant decrease in both view counts and engagement in long-form videos' after short-form content arrived (before and after; an association)", "url": "https://arxiv.org/abs/2402.18208"}], "applied_in": ["whatifs/truth.py:door_issues", "whatifs/truth.py:OLD_DOORS", "whatifs/shorts2.py:cadence", "whatifs/manage.py:v12v2cb2b_upgrade"]},
+   {"key": "v2cb2c.one_door_for_short_uploads", "batch": "V2c-b2b2", "kind": "technique", "title": "One door: a short video reaches a platform only through Publishing's run; older doors are listed and may only shrink", "summary": "Counted from the code, four functions uploaded short videos, three of them with one text for every platform, an ask and nothing read back. Code now finds every function that uploads an upright video; outside whatifs/release.py only the listed older doors may exist, each off by default; a new one fails Plan Guard, the tests and check docs_current.", "departments": ["D9"], "stages": ["publishing"], "topic_tags": ["release sheet", "uploads", "enforcement"], "evidence": [{"source": "v12 build, batch V2c-b2b2 (the cut-downs): every call that uploads an upright video searched in the code", "date": "2026-11-12", "type": "build record", "finding": "with its defaults the code would have posted about 38 short videos a month: 12 standalone Shorts (release.py), 16 cut-down reels, 8 to 9 pilot Shorts and 2 special reels - the last three through uploads nobody read back"}], "applied_in": ["whatifs/truth.py:short_doors", "whatifs/truth.py:door_issues", "whatifs/truth.py:OLD_DOORS", "whatifs/release.py:short"]},
+diff --git a/whatifs/org/seed/owner.json b/whatifs/org/seed/owner.json
+index 666fa9b8..24d46e8f 100644
+--- a/whatifs/org/seed/owner.json
++++ b/whatifs/org/seed/owner.json
+@@ -51,16 +51,16 @@
+    "departments": ["D11", "D1", "D10"], "topic_tags": ["money", "replan"],
+    "evidence": [{"source": "owner, build chat (handoff 02, A.5 and A.6)", "date": "2026-11-09", "type": "owner decision", "finding": "if we see that money is getting saved, will the remainder be utilized in some best value adding manner"}],
+    "applied_in": ["whatifs/replan.py"]},
+-  {"key": "owner.breakout_fund", "kind": "policy_rule", "title": "Breakout fund: unspent money carries over, capped",
++  {"key": "owner.breakout_fund", "status": "retired", "kind": "policy_rule", "title": "Breakout fund: unspent money carries over, capped",
+    "summary": "Last month's unspent money carries over into a breakout fund capped at Rs 1,000. It may be spent ONLY on breakout follow-ups.",
+    "departments": ["D11", "D10", "D9"], "topic_tags": ["money", "breakout"],
+    "evidence": [{"source": "owner approval recorded in the requirements ledger, section C", "date": "2026-11-09", "type": "owner decision", "finding": "Breakout fund: last month's unspent carries over, capped Rs 1,000, ONLY for breakout follow-ups. Owner-approved."}],
+    "applied_in": ["setting:BREAKOUT_FUND_CAP_INR", "whatifs/governor.py:breakout_fund_left_inr"]},
+   {"key": "owner.never_cut", "kind": "policy_rule", "title": "Never cut these to save money",
+-   "summary": "Never cut to save money: packaging tests, the accuracy pass, the opening animated scene, the reserve. Long-episode money is reserved before any extra.",
++   "summary": "Never cut to save money: the checks of a film's paper and of the finished film, the tests of title and cover, and the reserve. A long film's money is set aside before any extra.",
+    "departments": ["D11", "D1", "D6", "D5"], "topic_tags": ["money", "quality"],
+-   "evidence": [{"source": "owner-approved money rules, requirements ledger section C", "date": "2026-11-09", "type": "owner decision", "finding": "Never cut: packaging tests, accuracy pass, the opening Kling scene, the reserve."}]},
+-  {"key": "owner.cadence_4_a_month", "priority": 3, "title": "Launch cadence: 4 long videos a month, one a week",
++   "evidence": [{"source": "owner, build chat (his items 1450, 1451)", "date": "2026-12-26", "type": "owner decision", "finding": "every film is drawn by our own stage in code; no bought picture, no bought clip"}]},
++  {"key": "owner.cadence_4_a_month", "status": "retired", "priority": 3, "title": "Launch cadence: 4 long videos a month, one a week",
+    "summary": "4 long videos a month, one a week (Saturday, US Eastern). Each long video is built to break out; the Shorts and the two spin-offs carry the volume. Changing this needs the owner.",
+    "departments": ["D1", "D11", "D9", "D4"], "topic_tags": ["cadence", "plan"],
+    "evidence": [{"source": "owner, build session, answer to: launch month 4 long videos or up to 8?", "date": "2026-11-10", "type": "owner decision", "finding": "4 a month"}],
+@@ -71,14 +71,14 @@
+    "evidence": [{"source": "owner, build chat (handoff 02, A.1)", "date": "2026-11-09", "type": "owner decision", "finding": "We can change the plans of posting mid month also depending upon findings or ideas and all, still managing within the remaining budget"}],
+    "applied_in": ["whatifs/replan.py"]},
+   {"key": "owner.concept", "priority": 3, "departments": ["D1", "D2", "D4", "D5", "D6", "D7", "C"], "title": "The show and what it is: <<CHANNEL>>",
+-   "summary": "The channel <<CHANNEL>> (brand Reality Engine) is <<CHANNEL_IS>>. Never mundane.",
++   "summary": "The channel <<CHANNEL>> (brand Reality Engine) is <<CHANNEL_IS>>. Never mundane: the stakes are high; warm and funny, no gore.",
+    "topic_tags": ["concept", "show"],
+-   "evidence": [{"source": "owner, build chat (his items 1132-1135, 1145, 1168, 1233, 1244)", "date": "2026-12-23", "type": "owner decision", "finding": "a new channel: one kind, one public, our own stories only, in warm stylised 3D (the desk's words for his orders)"}],
++   "evidence": [{"source": "owner, build chat (his items 1450, 1451)", "date": "2026-12-26", "type": "owner decision", "finding": "one new channel, one kind, long drawn story films on our own flat stage; Shorts are upright scenes of those films (the desk's words for his orders)"}],
+    "applied_in": ["whatifs/core.py:channel_is", "whatifs/storyshort.py"]},
+   {"key": "owner.taste_feel", "priority": 3, "title": "The product is a feeling: it happens to YOU",
+-   "summary": "People must RELATE and FEEL: it happens to YOU, first person, inside the scene, my body. The product is a feeling - dread, wonder, scale, awe, shock - with witty relatable humour, never a lecture. Nobody cares about a number changing by seconds a year; they care what it does to them.",
++   "summary": "People must RELATE and FEEL: it happens to YOU, told as you from the first seconds, inside the story. The feeling is wonder, stakes and awe, warm and funny, never gore and never a lecture. Nobody cares about a number changing; they care what it does to them.",
+    "departments": ["D4", "D5", "D6", "D7"], "topic_tags": ["taste", "feeling", "writing"],
+-   "evidence": [{"source": "owner, build chat (handoff 02, A.7)", "date": "2026-11-09", "type": "owner decision", "finding": "People want to relate and feel ... the content should be entertaining ... that people take such a mind impression and feel that they would want to come back"}],
++   "evidence": [{"source": "owner, build chat (his items 1450, 1451)", "date": "2026-12-26", "type": "owner decision", "finding": "one kind: you, one impossible thing, one rule with its catch told early; high stakes, warm and funny, no gore"}],
+    "applied_in": ["whatifs/show.py:COLD_OPEN_YOU", "contract:cold_open", "contract:emotion_beat"]},
+   {"key": "owner.taste_edge", "priority": 3, "title": "Weird titles, edge, characters to love, a reason to return",
+    "summary": "Titles are weird and mind-piercing. The channel is edgy and never monotonous, with characters people fall in love with and a reason to come back. Never one more channel in a crowded pool of the same idea.",
+@@ -94,7 +94,7 @@
+    "departments": ["D1", "D4", "D5", "D9"], "topic_tags": ["audience", "revenue"],
+    "evidence": [{"source": "owner, standing requirements 6-9 Nov 2026 (handoff 02, B)", "date": "2026-11-09", "type": "owner decision", "finding": "appeal to non-science viewers; Tier-1 audiences, high RPM, sponsor-ready"}]},
+   {"key": "owner.not_adopted", "title": "Concepts explored and not adopted",
+-   "summary": "Explored and NOT adopted - do not re-propose unless the owner asks: a plain what-if or 'who would win' channel; a 'Science verdict' packaging tweak; 'Sentenced' (real nature charged with crimes - the owner found it boring); small-claims court.",
++   "summary": "Explored and NOT adopted - do not re-propose unless the owner asks: a 'Science verdict' packaging tweak; 'Sentenced' (real nature charged with crimes - the owner found it boring); small-claims court.",
+    "departments": ["D1", "D2", "D4", "C"], "topic_tags": ["concept", "rejected"],
+    "evidence": [{"source": "owner, build chat (handoff 02, A.7); requirements ledger section B", "date": "2026-11-09", "type": "owner decision", "finding": "This also sounds boring to me atleast"}]},
+   {"key": "owner.case_file_parked", "title": "CASE FILE: YOU is parked",
+@@ -141,6 +141,9 @@
+   {"key": "owner.platform_features", "priority": 1, "title": "The platforms' new features: used where the machine can, offered to the owner where his hand helps, never a hold",
+    "summary": "Standing requirement: a watch files each new platform feature as machine-usable, needs his hand, or not useful / not allowed (the monetisation policy first). The first kind is TRIED as an arm with a prediction; the second is an optional task on his release card, NEVER a hold; briefed departments get the dated list. Built by V5 (watch), V4 (trials), B9 (desk), B10 (runbook).",
+    "departments": ["D2", "D9"], "topic_tags": ["platforms", "new features", "release"],
+-   "evidence": [{"source": "owner, build chat (handoff 02, item 80)", "date": "2026-11-15", "type": "owner decision", "finding": "Please make ssure we are using such new features and also the pipeline, brains, ceo and etc all departments are also continuously aware about new things and consider to use them depending upon my involvement and still use it to amximum extent it can by itself and also inform me if i can help use it, but not depend or held because of my non involvement."}]}
++   "evidence": [{"source": "owner, build chat (handoff 02, item 80)", "date": "2026-11-15", "type": "owner decision", "finding": "Please make ssure we are using such new features and also the pipeline, brains, ceo and etc all departments are also continuously aware about new things and consider to use them depending upon my involvement and still use it to amximum extent it can by itself and also inform me if i can help use it, but not depend or held because of my non involvement."}]},
++  {"key": "owner.one_kind", "departments": ["D3", "D10", "D11"], "title": "One kind only: long drawn what-if story films", "summary": "One kind only: long drawn what-if story films on our own flat stage. YOU meet one impossible thing; its one rule and its catch are told early. High stakes, never mundane, warm and funny, no gore. The courtroom, science lesson, survival, countdown and news kinds are closed.", "topic_tags": ["concept", "kind"], "evidence": [{"source": "owner, build chat (his items 1450, 1451)", "date": "2026-12-26", "type": "owner decision", "finding": "one new channel, one kind: you, one impossible thing, one rule with its catch told early; the older kinds are closed"}], "applied_in": ["whatifs/core.py:channel_is"]},
++  {"key": "owner.long_films_first", "priority": 3, "departments": ["D1", "D11", "D9", "D4"], "title": "Long films first: 3 a week, 5 when three pass first time", "summary": "Long films first: 3 a week, 5 once three in a row pass at the first try. Shorts are upright scenes of them. No compilation set; nothing carried over month to month.", "topic_tags": ["cadence", "plan"], "evidence": [{"source": "owner, build chat (his items 1450, 1451)", "date": "2026-12-26", "type": "owner decision", "finding": "long films first; 3 long a week, 5 after three in a row pass at the first try; nothing carried over"}], "applied_in": ["whatifs/comicfilm.py", "truth:old_long_cadence"]},
++  {"key": "owner.voices_narrator_and_figures", "departments": ["D7", "D4"], "title": "Voices: one narrator, and every figure its own", "summary": "One narrator tells every film and each figure speaks in its own voice. No second narrator and no figure that borrows another figure's voice.", "topic_tags": ["voice", "sound"], "evidence": [{"source": "owner, build chat (his items 1450, 1451)", "date": "2026-12-26", "type": "owner decision", "finding": "one narrator, every figure its own voice"}], "applied_in": ["whatifs/comicfilm.py"]}
+  ]
+ }
+diff --git a/whatifs/org/seed/platform.json b/whatifs/org/seed/platform.json
+index 894c260b..17e12ec8 100644
+--- a/whatifs/org/seed/platform.json
++++ b/whatifs/org/seed/platform.json
+@@ -40,7 +40,7 @@
+    "summary": "fal lists models at GET /v1/models (q, category, status, sort, cursor) and prices at /v1/models/pricing (unit_price, unit). Usage and invoice events need a separate key, and queue results carry no cost, so each call's cost is estimated and capped by our own code.",
+    "departments": ["D12", "D11", "D6"], "stages": ["ops", "finance", "visual"], "topic_tags": ["api", "fal", "cost"],
+    "applied_in": ["whatifs/scout.py", "whatifs/core.py:cost"]},
+-  {"key": "plat.kling_hero", "title": "Hero clips: Kling 3.0 Standard on fal",
++  {"key": "plat.kling_hero", "status": "retired", "title": "Hero clips: Kling 3.0 Standard on fal",
+    "summary": "Animated hero scenes use Kling 3.0 Standard on fal (fal-ai/kling-video/o3/standard/image-to-video) at about $0.084 per second of clip.",
+    "departments": ["D6", "D11"], "stages": ["visual", "finance"], "topic_tags": ["kling", "animation", "cost"],
+    "applied_in": ["setting:FAL_HERO_MODEL", "setting:ANIM_SHOTS"]},
+@@ -68,6 +68,7 @@
+    "summary": "Code builds through Claude Code run on the pipeline's own pay-per-use Claude key (the key the writing uses), never on a personal plan: each build is a maintenance job inside the build money door (an estimate, a hard cap a build, an upper stop a month) and must stay small and efficient.",
+    "departments": ["D12", "D11"], "stages": ["ops", "finance"], "topic_tags": ["plan", "builds"],
+    "evidence": [{"source": "owner, item 630 (handoff 02)", "date": "2026-12-11", "type": "owner decision", "finding": "nothing of the pipeline rests on a personal Claude account, also after the build is delivered, ever: builds run on the pipeline's own key"}],
+-   "applied_in": ["whatifs/builds.py"]}
++   "applied_in": ["whatifs/builds.py"]},
++  {"key": "plat.own_stage", "kind": "strategy", "title": "Every film is drawn by our own stage in code", "summary": "Pictures and movement are drawn by our own flat stage in code: jointed figures, flat colour, ink line, rooms made by code. No bought picture and no bought clip. A Short is a scene of a long film, drawn again by an upright camera.", "departments": ["D6", "D11", "D1"], "stages": ["visual", "planning", "publishing", "finance"], "topic_tags": ["stage", "animation", "cost"], "evidence": [{"source": "owner, build chat (his items 1450, 1451)", "date": "2026-12-26", "type": "owner decision", "finding": "every film is drawn by our own stage in code; no bought clip"}], "applied_in": ["whatifs/cloud_stage.py", "whatifs/comicfilm.py"]}
+  ]
+ }
+diff --git a/whatifs/outlier_lab.py b/whatifs/outlier_lab.py
+index c967e3d4..19d9198e 100644
+--- a/whatifs/outlier_lab.py
++++ b/whatifs/outlier_lab.py
+@@ -1,7 +1,9 @@
+ """Outlier Lab: daily, videos doing unusually well in the wider space are analysed and their techniques stored for the writers. See docs/CURRENT/SYSTEM.md."""
+ from __future__ import annotations
+-import json
+-from whatifs.core import S, log, store, iso, now_utc, FAKE, scrub
++import datetime as dt, json
++from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, scrub
++
++LONG_LOOK_S, LONG_EVERY_D = 660, 7      # 26 Dec 2026: the long films are the product - one long hit a week is watched whole (to so many seconds, low resolution) and asked about its turns, chapters and end
+ 
+ def _search():
+     if FAKE: return [{"id": "FAKEvid1", "title": "What if the Sun vanished for 8 minutes"}]
+@@ -19,6 +21,44 @@ def _small():
+     from whatifs import smallwatch as SW
+     return [{"id": r["video_id"], "title": r.get("title") or "", "length_s": r.get("length_s") or 0} for r in SW.recent(14) if r.get("video_id")]
+ 
++def _long(seen):
++    """The one long hit the lab watches whole this week (the most viewed it has not seen), or None when it has had its week's look or there is none. The small channels are read here for it and nothing of the read
++    is kept (smallwatch keeps no long hit: technique only)."""
++    from whatifs import smallwatch as SW, drift as DR
++    now = now_utc(); since = now - dt.timedelta(days=LONG_EVERY_D)
++    if any('"long"' in str(r.get("shape")) and (parse_iso(str(r.get("ts"))) or since) > since for r in store().rows("Outlier_Lab")): return None
++    try:
++        if not SW.entries() or not DR.yt_allowed("main"): return None
++        pairs = SW.resolve(SW.entries())[0]; DR.yt_spend("main", 2 * len(pairs), "small_watch"); found = []
++        for _ring, key, cid in pairs:
++            try: found += SW.long_hits(SW._read(cid, now), now)
++            except Exception as e: log(f"Outlier Lab: {key} was not read ({scrub(e)[:100]})", "WARN")
++    except Exception as e: log(f"Outlier Lab: no long film was looked for ({scrub(e)[:120]})", "WARN"); return None
++    new = [h for h in found if h["video_id"] not in seen and SW.id_mark(h["video_id"]) not in seen]
++    return {"id": max(new, key=lambda h: float(h.get("views") or 0))["video_id"], "length_s": int(max(new, key=lambda h: float(h.get("views") or 0))["length_s"])} if new else None
++
++def _watch_long(c):
++    """The second question, for a long hit alone: the whole film's turns, chapters and end. True when a look was paid for."""
++    from whatifs import governor as G, craft as CR
++    from whatifs.models import ask_video
++    sec = min(c["length_s"], LONG_LOOK_S); ok, why = G.extras_allowed(S("OBS_WATCH_EST_INR", float) * sec / 60.0, "outlier")
++    if not ok: log(f"Outlier Lab: the long film waits: {why}"); return False
++    url = f"https://www.youtube.com/watch?v={c['id']}"
++    with _booked():
++        card = ask_video("You are a long-form story analyst. Watch the whole film. Describe the TECHNIQUE, never the content to copy. JSON only: {hook_device, first_frame, turns (at which seconds the story turns, "
++                         "and by what kind of turn), chapters (how it is cut into parts and what carries a viewer from one to the next), end (how it ends and what it leaves), sound_moment, why_it_works, how_to_adapt}",
++                         "Analyse this whole film: its turns, its chapters and its end.", url, sec, max_tokens=3000, low=True)
++    status = "no answer"
++    if isinstance(card, dict) and card.get("why_it_works"):
++        try:
++            res = CR.intake_technique({"video_id": c["id"], "title": "", "source_url": url, "hook_device": card.get("hook_device", ""), "first_3s_visual": card.get("first_frame", ""),
++                                       "cut_rhythm": f"turns: {card.get('turns', '')}", "sound_moment": card.get("sound_moment", ""), "payoff_structure": f"chapters: {card.get('chapters', '')}; end: {card.get('end', '')}",
++                                       "evidence": card.get("why_it_works", ""), "applies_when": card.get("how_to_adapt", "")}, None)
++            status = str((res or {}).get("status") if isinstance(res, dict) else res)[:40]
++        except Exception as e: status = f"intake failed: {str(e)[:60]}"
++    store().append("Outlier_Lab", [{"ts": iso(), "video_id": c["id"], "title": "", "status": status, "shape": '{"long":1}'}])      # none of their words; no four answers: hitshape's week is the Shorts'
++    return True
++
+ LINE = "outlier_lab"          # REST M2: the name of the lab's line (costguard.lines("outlier")) and of its watches' Cost_Log role
+ 
+ def month_watches():
+@@ -54,7 +94,8 @@ def run():
+     from whatifs.models import ask_video, learn_paused
+     from whatifs import craft as CR, hitshape as HS
+     done = []
+-    if cands and learn_paused("the Outlier Lab"): return done                 # not filed as seen: they are watched after his Resume
++    far = _long(seen) if small else None
++    if (cands or far) and learn_paused("the Outlier Lab"): return done        # not filed as seen: they are watched after his Resume
+     for c in cands:
+         ok, why = G.extras_allowed(watch_inr(), "outlier")                    # UPDATE 1 U4: growth allowance, then production first - never money a video needs
+         if not ok: log(f"Outlier Lab paused: {why}"); break
+@@ -74,4 +115,5 @@ def run():
+         shape = HS.read(card, min(float(c.get("length_s") or S("OUTLIER_LAB_SECONDS", int)), S("OUTLIER_LAB_SECONDS", int)))      # JOB 62 part 2: its four answers alone, never its words
+         store().append("Outlier_Lab", [{"ts": iso(), "video_id": c["id"], "title": str(c["title"])[:120], "status": status, "shape": json.dumps(shape, separators=(",", ":")) if shape else ""}])
+         done.append(c["id"])
++    if far and _watch_long(far): done.append(far["id"])
+     return done
+diff --git a/whatifs/plain.py b/whatifs/plain.py
+index b135e6d2..8b0e5691 100644
+--- a/whatifs/plain.py
++++ b/whatifs/plain.py
+@@ -35,6 +35,7 @@ TABLE = {
+     "creative_review": (APPROVE, "Review {video}", "{labels}", FREE, "{default}"),
+     "floor_eye": (APPROVE, "Watch {video} before it posts", "{labels}", FREE, "{default}"),
+     "prepublic": (APPROVE, "{video}: one step before it goes public", "do the step it names, then tap Done", FREE, "{default}"),
++    "end_screen": (APPROVE, "{video}: its end screen", "do the step it names, then tap Done", FREE, "{default}"),
+     "shorts_kept": (APPROVE, "A Short is kept back", "Post it sends it out; Keep it keeps it back", FREE, "it stays kept back"),
+     # money that will stop videos
+     "recharge": (MONEY, "A balance needs you", "recharge it on its own page", "what you add", "the work that needs it waits"),
+@@ -125,7 +126,7 @@ TABLE = {
+     "balance_low": (MONEY, "{name} runs low", "recharge it on its own page, then tell the dashboard", "what you add", "{until_line}"),
+ }
+ DASH_KINDS = ("merge", "pick", "sheets", "balance_empty", "balance_low")      # rows the dashboard builds itself
+-BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "drive_full", "film_changed", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic")      # a card whose act is one link he must open
++BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "drive_full", "film_changed", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic", "end_screen")      # a card whose act is one link he must open
+ 
+ def labels(row):
+     """The card's own button labels, in order."""
+diff --git a/whatifs/preprod.py b/whatifs/preprod.py
+index b5a97b9c..2e1c8966 100644
+--- a/whatifs/preprod.py
++++ b/whatifs/preprod.py
+@@ -24,8 +24,13 @@ def due(now=None):
+ 
+ PREPROD_MAX_H = 5.0      # JOB 19 (12, job 6): preprod.yml's job stops at 330 minutes - the guard (15 minutes before these hours), the close and the save fit inside 5 h; a larger Sheet value is held to it
+ 
++OLD_SHELF = False      # 26 Dec 2026 (the one kind: long drawn story films): this job writes no 3D Short story, no draft of a closed long kind and buys no picture, forced or not; the older tests of these roads switch it on (tests/conftest.py)
++
+ def run(force=False, check_only=False):
+-    """python -m whatifs.cli preprod [--check] [--force]: the next long video's draft, else stories written ahead on the free credit (storyshort.write_ahead). --check prints yes/no and spends nothing."""
++    """python -m whatifs.cli preprod [--check] [--force]: writes nothing while OLD_SHELF is off (it wrote the next long video's draft, else Short stories ahead on the free credit). --check prints yes/no and spends nothing."""
++    if not OLD_SHELF:
++        if check_only: return "no"
++        log("pre-production: nothing to write here - the older kinds are closed"); return {"ok": True, "due": False}
+     from whatifs import governor as G, manage as MG, storyshort as ST, unwatched as UNW
+     if JOB["name"] == "learn": log("pre-production: left to its own hourly job, which has the hours for it"); return {"ok": True, "due": False}      # 25 Dec 2026 (the 70-day life): the credit's sweep (finance.sweep) wrote stories for up to three hours in the nightly job's 60 minutes; it was cut, and a paid call stood in no book
+     ahead = lambda: (G.opus_allowed() or bool(UNW.standin())) and ST.ahead_due()      # row 17a (24 Dec 2026): no money for the story's writer = nothing is due (it asks no smaller model, and the job ended red every hour)
+diff --git a/whatifs/research.py b/whatifs/research.py
+index 976693b5..2070e0ac 100644
+--- a/whatifs/research.py
++++ b/whatifs/research.py
+@@ -64,7 +64,7 @@ def collect_youtube(now=None):
+             if not DR.yt_allowed("search"): break
+             DR.yt_spend("search", None, "search")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
+             r = _http(base + "search", {"part": "snippet", "q": q, "type": "video", "order": "viewCount", "publishedAfter": after,
+-                                        "maxResults": 8, "relevanceLanguage": "en", "regionCode": "US"}, H)
++                                        "maxResults": 8, "relevanceLanguage": "en", "regionCode": "US", "videoDuration": "medium"}, H)      # 26 Dec 2026: long films (4 to 20 minutes)
+             ids = ",".join(i["id"]["videoId"] for i in r.get("items", []) if i.get("id", {}).get("videoId"))
+             if not ids: continue
+             v = _http(base + "videos", {"part": "snippet,statistics", "id": ids}, H)
+@@ -72,7 +72,8 @@ def collect_youtube(now=None):
+                 sigs.append({"kind": "youtube_search", "query": q, "title": _clean(x["snippet"]["title"]), "url": "https://www.youtube.com/watch?v=" + x["id"],
+                              "observed_at": iso(now), "published": x["snippet"].get("publishedAt", "")[:10],
+                              "metrics": {"views": int(x.get("statistics", {}).get("viewCount", 0) or 0), "window_days": 10}})
+-        ch = _http(base + "videos", {"part": "snippet,statistics", "chart": "mostPopular", "regionCode": "US", "videoCategoryId": "28", "maxResults": 12}, H)
++        from whatifs import storyshort as STY      # as the weekly scout: while the films are stories the science chart teaches nothing and is not read
++        ch = {} if STY.on() else _http(base + "videos", {"part": "snippet,statistics", "chart": "mostPopular", "regionCode": "US", "videoCategoryId": "28", "maxResults": 12}, H)
+         for n, x in enumerate(ch.get("items", []), 1):
+             sigs.append({"kind": "youtube_chart", "query": "US Science & Technology chart", "title": _clean(x["snippet"]["title"]),
+                          "url": "https://www.youtube.com/watch?v=" + x["id"], "observed_at": iso(now), "published": x["snippet"].get("publishedAt", "")[:10],
+diff --git a/whatifs/seo.py b/whatifs/seo.py
+index 5d766fdc..eb640a12 100644
+--- a/whatifs/seo.py
++++ b/whatifs/seo.py
+@@ -16,6 +16,7 @@ PLAYLISTS = (                   # first fit wins, the last takes the rest: (name
+     ("What if you could read minds", r"\b(minds?|thoughts?)\b", "What if stories where nothing stays hidden in a head. You hear what was never said."),
+     ("What if you could", r"", "What if stories: one impossible thing happens to you. You find out what you would do with it."),
+ )
++LONG_LIST = ("What if it happened to you: the full stories", "The long what-if stories: one impossible thing at a time. Watch one and the next one follows.")      # 26 Dec 2026: the one list of the long films, filled when one is public (hdgate.film_cards)
+ # The owner's own channel texts (23 Dec 2026), word for word: he also pastes the description by hand, so another text here would overwrite his page.
+ OLD_DESCRIPTION = "Real physics & brutal biology"                  # how the old channel description begins: the one text written over
+ CHANNEL_DESCRIPTION = """What if it happened to YOU? Powers, wishes, second chances, love: one impossible day, and you're inside it.
+diff --git a/whatifs/truth.py b/whatifs/truth.py
+index c98e58eb..922b5ce0 100644
+--- a/whatifs/truth.py
++++ b/whatifs/truth.py
+@@ -69,7 +69,7 @@ RETIRED = [
+     {"id": "old_version_tag", "pattern": r"\bv(?:7|8|9|10)(?:\.\d+)*[a-z]?\b", "flags": 0, "unless": None, "scopes": ("docs",),
+      "truth": "current docs describe what the code does now, without the history of versions 7 to 10"},
+     {"id": "old_long_cadence", "pattern": r"\btwice a week\b|\b2 long videos\b|\b8 (?:long )?videos (?:a|per) month", "flags": I, "unless": None, "scopes": ("docs", "prompts"),
+-     "truth": "the plan is 4 long videos a month, one a week (STANDARD_MAX_LONG_PER_MONTH, PUBLISH_DAYS); lines for viewers say 'every week'"},
++     "truth": "long films come first, 3 a week and 5 after three in a row pass at the first try; lines for viewers say 'every week'"},
+     {"id": "no_kling_statement", "pattern": r"ffmpeg[- ]only|\bno[- ]Kling\b|without Kling", "flags": I, "unless": None, "scopes": ("docs",),
+      "truth": "every long video has animated scenes of the hero clip model (ANIM_SHOTS) plus the ffmpeg/OpenCV render"},
+     {"id": "daily_shorts_cadence", "pattern": r"SHORTS_PER_DAY|SHORTS_KLING_EVERY|REPLAN_MAX_SHORTS_PER_DAY|\bShorts ?(?:per|/) ?day\b|\bdaily Shorts\b|\b1\.5 (?:standalone )?Shorts\b", "flags": I, "unless": None, "scopes": ("docs", "prompts"),
