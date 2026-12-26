@@ -296,3 +296,22 @@ def test_the_daily_read_hands_its_long_hits_to_the_round_and_keeps_none_of_them(
     stored = repr(core.store().rows("Stories")) + repr(core.store().rows(SW.TAB)) + repr(core.store().rows("Settings"))
     for tab in ("Stories", SW.TAB, "Settings"):
         for r in core.store().rows(tab): assert "I Made Up A Film" not in repr(r) and "900000" not in repr(r) and "'v1'" not in repr(r), (tab, r)
+
+
+# ------------------------------------------------------------------ 26 Dec 2026: a practice life with long films on made NO film in 14 days: no small channel had a hit, so no wish, no idea
+def test_our_own_wishes_are_plain_short_and_each_once():
+    assert len(CI.OWN_WISHES) >= 20 and len(set(CI.OWN_WISHES)) == len(CI.OWN_WISHES)
+    for w in CI.OWN_WISHES: assert CI.read_wish({"wish": w}, "") == w, w
+
+
+def test_with_no_hit_and_no_wish_on_the_shelf_the_round_still_asks_for_ideas(monkeypatch):
+    seen = []; monkeypatch.setattr(CI, "make", lambda ws, *a, **k: (seen.append(list(ws)), ([], []))[1]); monkeypatch.setattr(CI, "judge", lambda got, *a, **k: got); monkeypatch.setattr(CI, "untaken", lambda got, *a: got)
+    monkeypatch.setattr(CI, "needed", lambda: True); purse = type("P", (), {"keep": 0.0})()
+    for d in range(3): CI._round([], NOW + dt.timedelta(days=d), purse, None)
+    assert all(len(ws) == CI.FROM_WISHES and set(ws) <= set(CI.OWN_WISHES) for ws in seen) and len({w for ws in seen for w in ws}) == 3 * CI.FROM_WISHES      # another day, other wishes
+
+
+def test_the_viewers_wishes_come_first_and_one_place_is_always_our_own(monkeypatch):
+    seen = []; monkeypatch.setattr(CI, "make", lambda ws, *a, **k: (seen.append(list(ws)), ([], []))[1]); monkeypatch.setattr(CI, "judge", lambda got, *a, **k: got); monkeypatch.setattr(CI, "untaken", lambda got, *a: got)
+    monkeypatch.setattr(CI, "needed", lambda: True); CI.file_wishes([f"to try the made up thing {n}" for n in "abcdef"], NOW); CI._round([], NOW, type("P", (), {"keep": 0.0})(), None)
+    assert len(seen[0]) == CI.FROM_WISHES and [w in CI.OWN_WISHES for w in seen[0]] == [False] * (CI.FROM_WISHES - 1) + [True]      # the same few wishes for ever would dry up too

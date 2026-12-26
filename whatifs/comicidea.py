@@ -61,6 +61,21 @@ OPENINGS = ("thing", "person", "sound", "chase")
 ENDINGS = ("return", "riddle", "gift", "twist")
 KEYS = ("title", "wish", "engine", "palette", "opening", "ending")
 MAKE, FROM_WISHES = 12, 4       # so many ideas a call, from up to so many wishes (the newest)
+# Wishes nearly everyone has, in our own words: the shelf's place that no hit fills (a round without a wish wrote no idea, and no film was begun, 26 Dec 2026), and one place in every round
+OWN_WISHES = ("to get one lost day back", "to know what people really think", "to never be afraid of anyone", "to finally say what you never said", "to be chosen first for once",
+              "to undo one bad decision", "to be rich enough to say no", "to be in two places at once", "to stop one moment from ending", "to see one day ahead",
+              "to make a liar tell the truth", "to be brilliant at the first try", "to protect the people you love", "to be anywhere in one second", "to be heard by someone powerful",
+              "to beat somebody much stronger", "to mend what everyone threw away", "to never need sleep again", "to find everything you ever lost", "to be believed by everyone",
+              "to win back what was taken", "to be impossible to ignore", "to get the credit you earned", "to be free of a bad boss")
+
+
+def round_wishes(found, now):
+    """The wishes of one round: the viewers' newest first, the last place (every empty one) our own, others each day."""
+    ws = [w for w in dict.fromkeys(found) if w][:FROM_WISHES - 1]; k = now.toordinal() * FROM_WISHES
+    own = [OWN_WISHES[(k + i) % len(OWN_WISHES)] for i in range(len(OWN_WISHES))]
+    return ws + [w for w in own if w not in ws][:FROM_WISHES - len(ws)]
+
+
 NOT_AGAIN = {"engine": 3, "palette": 4, "opening": 2, "ending": 2}      # a word of one of the last so many films is not used again
 PAST_FILMS = 20                 # a title too like one of our last so many films is out
 ALIKE = 0.6                     # storyshort._share at or over this: too like
@@ -262,7 +277,7 @@ def _round(longs, now, purse, views):
         except Held as e: log(f"comic ideas: the wishes stop here ({e})"); break
         if w and w not in wishes: wishes.append(w)
     if not need: return wishes, []
-    ws = list(dict.fromkeys(wishes + [d.get("wish") for _r, d in newest(WISH) if d.get("wish")]))
+    ws = round_wishes(wishes + [d.get("wish") for _r, d in newest(WISH)], now)
     try:
         purse.keep = CW.price(JUDGE_ROLE, (SIZE, JUDGE_TOKENS)); stand, _out = make(ws, purse, theirs=titles)
         purse.keep = 0.0; stand = judge(stand, purse)
