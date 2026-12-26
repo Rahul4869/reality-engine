@@ -64,9 +64,14 @@ def test_what_a_person_does_goes_on_over_a_cut_and_beats_change_it():
     assert (walk["t0"], walk["d"]) == (0, 3.0) and got[1][0]["t0"] == 0 and [p["action"] for p in got[1]] == ["walk", "point"] and got[1][1]["t0"] == 3.0 and got[1][1]["face"] == "surprised" and got[1][1]["faces"] == "you"
     assert got[1][1]["spot"] == "left"      # the walk is over: he is where he went
 
-def test_a_mouth_moves_only_while_its_own_word_is_said():
-    said = [{"who": "hero", "t0": 1.0, "t1": 1.4}, {"who": "nina", "t0": 1.6, "t1": 2.0}]
-    got = js("D.t.map(t => S.word(D.said, 'hero', t))", said=said, t=[0.5, 1.1, 1.5, 1.8]); assert got[0] is None and 0.2 < got[1] < 0.3 and got[2] is None and got[3] is None
+def test_the_lips_follow_the_measured_words_letter_by_letter():
+    """The words as the voice's clock has them become sentences for the lips: each letter inside its own word's time, shut in a pause, and nobody moves his mouth for another one's word."""
+    said = [{"who": "hero", "w": "Stop", "t0": 1.0, "t1": 1.4}, {"who": "hero", "w": "papa.", "t0": 1.45, "t1": 1.9}, {"who": "nina", "w": "No", "t0": 2.2, "t1": 2.5}, {"who": "hero", "w": "Moment", "t0": 3.0, "t1": 3.6}]
+    got = js("S.sentences(D.said)", said=said); assert set(got) == {"hero", "nina"} and [(s["t0"], s["end"]) for s in got["hero"]] == [(1.0, 1.9), (3.0, 3.6)] and [w["w"] for w in got["hero"][0]["words"]] == ["Stop", "papa"]
+    for s in got["hero"] + got["nina"]:
+        ts = [t for t, _ in s["list"]]; assert ts == sorted(ts) and ts[0] >= s["t0"] - 0.06 and s["list"][-1] == [s["end"], "M"] and max(ts) <= s["end"] and any(x != "M" for _, x in s["list"]) and sum(w["stress"] for w in s["words"]) >= 1
+    lips = {round(t, 2): x for t, x in got["hero"][0]["list"]}; assert lips.get(1.45) == "M", lips      # the lips shut on a p
+    assert js("S.sentences([{who: 'hero', t0: 1, t1: 1.3}, {who: 'hero', w: '1,200', t0: 1.4, t1: 2}]).hero[0].list.length") > 3      # a word without letters still moves the lips
 
 def test_the_face_itself_never_turns_away_in_a_near_shot():
     """Seen in the first drawn scene: Nina's body stood right and her head looked past it, so a talking woman showed her hair."""
@@ -206,3 +211,20 @@ def test_a_move_never_cuts_the_hair():
         for move in ("push_in", "pull_back"):
             for k in (0.0, 0.5, 1.0): h = head(cam(size, move=move, k=k), HERO); assert h[3] <= 0.965 and h[2] > 0, (size, move, k, h)
     a, b = (head(cam("face", move="push_in", k=k), HERO) for k in (0.0, 1.0)); assert b[3] - b[2] > 1.3 * (a[3] - a[2])
+
+def test_who_arrives_does_not_stop_before_the_other():
+    """Seen with the new actors: she walked in and ended right before him, her back over his face. Where a walk ends counts like where it starts."""
+    ends = {"front": {"x": 0.2, "z": 2.9}, "right": {"x": 2.4, "z": 2.5}, "back_right": {"x": 2.45, "z": 1.55}}
+    for name, to in ends.items():
+        for view in VIEWS:
+            c = cam("whole", on="all", view=view, people={"hero": HERO, "nina": {"x": -2.3, "z": 2.4, "to": to}}); a, b = head(c, HERO), head(c, to)
+            assert min(a[1], b[1]) - max(a[0], b[0]) <= 0.1 * min(a[1] - a[0], b[1] - b[0]) + 1e-6 and min(a[0], b[0]) > 0.03 and max(a[1], b[1]) < 0.97, (name, view, a, b)
+
+def test_the_kitchen_keeps_its_side_walls():
+    """The camera stops inside of them, so nothing ever has to be opened: a hidden wall was a black hole beside his face for a few frames."""
+    src = (S / "place_kitchen.js").read_text(encoding="utf-8"); see = src.split("K.see = ")[1].split("};")[0]; assert "R.near.visible = false" in see and "left" not in see and "right" not in see, see
+
+def test_a_hand_before_a_speaking_mouth_is_seen():
+    """Help desk 4's rule: no hand between the camera and the mouth of somebody who speaks. Sums over what the figure tells: where the mouth is, where the hands are, whose they are does not matter."""
+    c = {"p": [0, 1.4, 4], "look": [0, 1.4, 0], "fov": 30}; m = [0, 1.4, 0.1]
+    got = js("D.h.map(h => S.covers(D.c, D.m, [h]))", c=c, m=m, h=[[0, 1.4, 0.5], [0.05, 1.36, 0.4], [0, 1.4, -0.4], [0.3, 1.4, 0.5], [0, 1.1, 0.5]]); assert got == [True, True, False, False, False]

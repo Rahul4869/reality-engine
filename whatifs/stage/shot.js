@@ -1,4 +1,5 @@
 // SHOT: the words of a paper's row (whatifs/stagerows.py) as sums: where the camera stands, which way a person turns, what he does when, when his mouth moves. No drawing here, so node alone can prove it (tests/test_stageshot.py).
+import { fromText } from './mouth.js';
 export const clamp = (x, a = 0, b = 1) => Math.min(Math.max(x, a), b), turnTo = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = k => { k = clamp(k); return k * k * (3 - 2 * k); };
 // what a size shows: [height of the picture in metres, the height it looks at, lens]
 export const SIZES = { eyes: [0.34, 1.51, 20], face: [0.92, 1.457, 24], waist: [1.34, 1.27, 30], whole: [2.14, 0.93, 34], thing: [0.55, null, 26] };
@@ -37,6 +38,8 @@ export function headBox(c, m, asp) {
   for (const s of [-1, 1]) for (const y of [HEAD.chin, HEAD.top]) { const d = [m.x + s * HEAD.half * r[0] - c.p[0], y - c.p[1], m.z + s * HEAD.half * r[1] - c.p[2]], z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2]; if (z < 0.2) return null; X.push(0.5 + (d[0] * r[0] + d[2] * r[1]) / z / t / asp / 2); Y.push(0.5 + (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / z / t / 2); }
   return [Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)];
 }
+// does one of these hands lie before the mouth, seen from the camera (a hand is 9 cm round its middle)?
+export function covers(c, mouth, hands) { const d = q => [q[0] - c.p[0], q[1] - c.p[1], q[2] - c.p[2]], m = d(mouth), far = Math.hypot(...m), u = m.map(v => v / far); return hands.some(h => { const v = d(h), a = v[0] * u[0] + v[1] * u[1] + v[2] * u[2]; return a > 0.05 && a < far - 0.03 && Math.hypot(v[0] - a * u[0], v[1] - a * u[1], v[2] - a * u[2]) < 0.09 * a / far + 0.02; }); }
 const round = (c, m) => Math.atan2(c.p[0] - m.x, c.p[2] - m.z), tall = (c, m) => 2 * Math.tan(c.fov * Math.PI / 360) * Math.hypot(c.p[0] - m.x, c.p[2] - m.z);
 // which side of the line between two people the camera stands on, for each two who both stay where they are: {"their places": true or false}
 function sides(c, people) { const out = {}, N = Object.keys(people).filter(n => !people[n].to).sort(); N.forEach((a, i) => N.slice(i + 1).forEach(b => { const p = people[a], q = people[b]; out[[a, p.x, p.z, b, q.x, q.z].join('|')] = (q.x - p.x) * (c.p[2] - p.z) - (q.z - p.z) * (c.p[0] - p.x) > 0; })); return out; }
@@ -47,10 +50,10 @@ export function choose(cam, views, people, things, asp, before = {}, say = []) {
   const { who, thing, open } = seat(cam, people, things), one = who.length === 1 ? who[0] : ''; if (open) return { pick: [0, 1], bad: 0 };
   let best = null; for (const wide of Object.keys(people).length > 1 ? [1, 1.15, 1.35] : [1]) for (const o of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]) {
     const pick = [o * STEP, wide], ends = (cam.move === 'still' || cam.move === 'follow' ? [0] : [0, 1]).map(k => camera(cam, views, people, things, asp, k, null, pick)), c = ends[0]; let bad = c.p[2] - c.look[2] < 0.05 * flat(c.p, c.look) ? 3 : 0, nice = 0;      // a room is open to the front: nobody looks out of the set
-    for (const e of ends) { const seen = []; for (const [n, m] of Object.entries(people)) for (const q of m.to && cam.move !== 'follow' ? [m, m.to] : [m]) { const b = headBox(e, q, asp), mine = who.includes(n);
+    for (const e of ends) { const seen = [], late = []; for (const [n, m] of Object.entries(people)) for (const q of m.to && cam.move !== 'follow' ? [m, m.to] : [m]) { const b = headBox(e, q, asp), mine = who.includes(n);
         if (!b || b[1] <= 0 || b[0] >= 1 || b[3] <= 0 || b[2] >= 1) { if (mine) bad += 2; else if (b && (b[0] >= 1 ? b[0] - 1 : b[1] <= 0 ? -b[1] : 9) < 0.6 * (b[1] - b[0])) bad += 0.5; continue; }      // his head is out and his shoulder is not: a sleeve at the edge
-        if (cam.size !== 'eyes' || !mine) bad += (b[0] < EDGE || b[1] > 1 - EDGE ? 1 : 0) + (b[3] > 1 - EDGE + 0.004 ? 1 : 0); if (q === m) seen.push(b); }
-      seen.forEach((a, i) => seen.slice(i + 1).forEach(b => { const w = (Math.min(a[1], b[1]) - Math.max(a[0], b[0])) / Math.min(a[1] - a[0], b[1] - b[0]); if (w > 0.1) bad += 1 + w; })); }
+        if (cam.size !== 'eyes' || !mine) bad += (b[0] < EDGE || b[1] > 1 - EDGE ? 1 : 0) + (b[3] > 1 - EDGE + 0.004 ? 1 : 0); if (q === m) seen.push(b); if (q !== m || !m.to) late.push(b); }
+      for (const S of [seen, late]) S.forEach((a, i) => S.slice(i + 1).forEach(b => { const w = (Math.min(a[1], b[1]) - Math.max(a[0], b[0])) / Math.min(a[1] - a[0], b[1] - b[0]); if (w > 0.1) bad += 1 + w; })); }
     if (one) { const m = people[one]; if (before.m && Math.hypot(before.m.x - m.x, before.m.z - m.z) < 0.8 && cam.move !== 'follow') { const s = tall(c, m) / tall(before.end, before.m); if (s < 4 / 3 && s > 0.75 && Math.abs(turnTo(round(c, m) - round(before.end, before.m))) < CUT) bad += 1; } }
     const now = sides(c, people); for (const [n, s] of Object.entries(before.sides || {})) if (n in now && now[n] !== s) bad += 1.5;
     for (const n of who) { const m = people[n]; if (m.to && Number.isFinite(m.look)) nice -= 0.3 * Math.max(0, Math.abs(turnTo(m.look - round(c, m))) - 1.2); }      // who walks is seen from before him
@@ -85,5 +88,9 @@ export function deeds(shots, fps) {
   S.forEach((s, i) => s.forEach(g => { const l = i && S[i - 1].map(x => x[x.length - 1]).find(x => same(x, g[0])); if (l) { const old = g[0].t0; g.forEach(x => { if (x.t0 === old) x.t0 = l.t0; }); } }));
   const end = {}, id = p => [p.person, p.action, p.spot, p.to_spot, p.t0].join('|'); S.flat(2).forEach(p => { end[id(p)] = Math.max(end[id(p)] || 0, p.end); }); S.flat(2).forEach(p => { p.d = +(end[id(p)] - p.t0).toFixed(4); delete p.end; }); return S;
 }
-// 0 to 1 inside the word this person is saying at t, else null
-export function word(said, person, t) { const w = said.find(w => w.who === person && t >= w.t0 && t < w.t1); return w ? (t - w.t0) / (w.t1 - w.t0) : null; }
+// what each one says, as sentences for the lips (mouth.js): the words as the voice's clock has them, joined where no pause lies between them, the letters of a word spread over its own time
+export function sentences(said) {
+  const out = {}; for (const { who, w, t0, t1 } of said) { const text = /\p{L}/u.test(w || '') ? w.replace(/[^\p{L}'-]/gu, '') : 'lalala', L = out[who] ||= [], last = L[L.length - 1], one = fromText(text, t0, text.length / Math.max(t1 - t0, 0.08)), list = one.list.slice(1).filter(([t]) => t < t1 - 0.01), words = one.words.map(x => ({ ...x, b: t1 }));
+    if (last && t0 - last.end < 0.3) { last.list.push(...list); last.words.push(...words); last.end = t1; } else L.push({ list: [[t0 - 0.05, 'M'], ...list], words, t0, end: t1 }); }
+  for (const s of Object.values(out).flat()) { s.list.push([s.end, 'M']); const m = s.words.reduce((a, b) => (b.n >= a.n ? b : a)); s.words.forEach(w => { w.stress = w === m || w.n > 6 ? 1 : 0; }); }      // the longest word of a sentence is the one that is hit
+  return out; }
