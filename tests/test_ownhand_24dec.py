@@ -303,7 +303,7 @@ def both(ready, monkeypatch):
 @pytest.mark.parametrize("book", ["TRUE", "FALSE"])      # the upload ledger, on and off
 @pytest.mark.parametrize("gate", ["TRUE", "FALSE"])
 def test_a_person_and_the_pipeline_put_it_up_in_the_same_minutes_and_one_opens(both, setting, monkeypatch, gate, book):
-    sid, channel, sent = both; setting("ANTI_MYTH_ON", book); setting("HD_GATE_ON", gate); gone = []; monkeypatch.setattr(PUB, "yt_delete", lambda v: gone.append(v)); SH.posted_by_hand(WEEK); REL.settle(WEEK); own = next(v for v, *_ in channel if v != VID)
+    sid, channel, sent = both; setting("ANTI_MYTH_ON", book); setting("HD_GATE_ON", gate); gone = []; monkeypatch.setattr(PUB.requests, "delete", lambda *a, **k: gone.append(a)); SH.posted_by_hand(WEEK); REL.settle(WEEK); own = next(v for v, *_ in channel if v != VID)
     assert sent.count("yt_upload") == 1 and public(channel) == [VID] and row(sid)["yt_id"] == VID and gone == []      # the person's is the one that opens, the other stays private: nothing is deleted without a card
     for h in range(1, 60, 6): SH.posted_by_hand(WEEK + TR.H(h)); REL.settle(WEEK + TR.H(h)); SHOWN.copies(WEEK + TR.H(h))
     assert public(channel) == [VID] and sent.count("yt_upload") == 1 and [own in c["text"] for c in copies()] == [True] and gone == []
@@ -422,6 +422,6 @@ def test_the_days_after_it_leave_the_whole_film_as_it_is(whole, monkeypatch, set
     assert [x for x in put if x[0] == VID] == [] and row(whole)["status"] == "POSTED"
 
 def test_every_function_that_changes_a_video_asks_first():
-    """A new one must ask too. Not asked: what takes a film back or deletes it, and the first words of a private one."""
-    free = {"yt_upload", "yt_delete", "yt_dress", "yt_set_privacy", "yt_schedule", "yt_reply"}; found = {n for n, f in vars(PUB).items() if n.startswith("yt_") and callable(f) and re.search(r"requests\.(put|post|delete)\(", inspect.getsource(f))}
+    """A new one must ask too. Not asked: what takes a film back, and the first words of a private one."""
+    free = {"yt_upload", "yt_dress", "yt_set_privacy", "yt_schedule", "yt_reply"}; found = {n for n, f in vars(PUB).items() if n.startswith("yt_") and callable(f) and re.search(r"requests\.(put|post|delete)\(", inspect.getsource(f))}
     assert found - free == set(WRITES) and all(hasattr(getattr(PUB, n), "__wrapped__") for n in WRITES)

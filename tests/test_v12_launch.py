@@ -66,23 +66,24 @@ def test_a_copy_that_never_went_public_does_not_block_its_retry(setting, tmp_pat
     a = PUB.yt_upload(p, "S", "d", ["t"], short=True, script_sha="s-three"); b = PUB.yt_upload(p, "S", "d", ["t"], short=True, script_sha="s-three")      # held private, then retried
     assert a and b and [(k, s) for _v, k, _f, s, _p in _dr_ledger()] == [("short", "s-three"), ("short", "s-three")]
 
-def test_a_ledger_video_is_never_deleted(setting, tmp_path):
-    from whatifs import publish as PUB
-    setting("ANTI_MYTH_ON", "TRUE"); vid = PUB.yt_upload(_dr_render(tmp_path, "EPDR05.mp4"), "X", "d", ["t"])
-    with pytest.raises(RuntimeError, match="never deleted"): PUB.yt_delete(vid)
-
-def test_nothing_but_the_upload_check_calls_yt_delete():
-    """A code scan: `yt_delete(` is called nowhere (26 Dec 2026: the upload check keeps its clip too, tests/test_uploadcheck_26dec.py)."""
-    def calls(src): return [n.lineno for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Call) and getattr(n.func, "attr", getattr(n.func, "id", "")) == "yt_delete"]
+def test_no_code_of_ours_can_delete_a_video():
+    """A code scan (26 Dec 2026): since the upload check keeps its clip nothing sends YouTube a deletion, so the function for it is gone too. Asked of every file: a DELETE to the address of videos, or the old name."""
+    def kills(src):
+        out = []
+        for n in ast.walk(ast.parse(src)):
+            if isinstance(n, ast.FunctionDef) and n.name == "yt_delete": out.append(n.lineno)
+            if isinstance(n, ast.Call) and getattr(n.func, "attr", getattr(n.func, "id", "")) == "yt_delete": out.append(n.lineno)
+            if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "delete" and any("videos?" in ast.unparse(a) or "/videos" in ast.unparse(a) for a in n.args): out.append(n.lineno)
+        return out
     found = {}
     for top in ("whatifs", "tools"):
         for d, _s, fs in os.walk(os.path.join(ROOT, top)):
             for f in fs:
                 if f.endswith(".py"):
-                    rel = os.path.relpath(os.path.join(d, f), ROOT).replace(os.sep, "/"); n = calls(open(os.path.join(d, f), encoding="utf-8").read())
+                    rel = os.path.relpath(os.path.join(d, f), ROOT).replace(os.sep, "/"); n = kills(open(os.path.join(d, f), encoding="utf-8").read())
                     if n: found[rel] = n
     assert found == {}, found
-    assert calls("from whatifs import publish as PUB\nPUB.yt_delete(vid)\n") == [2]                  # planted: a call is seen
+    assert kills("from whatifs import publish as PUB\nPUB.yt_delete(vid)\n") == [2] and kills('requests.delete(YT + f"videos?id={v}")') == [1]      # planted: both are seen
 
 def test_a_short_that_went_public_marks_its_render_public(setting, tmp_path):
     """V4b step 2: `ladder.went_public` is where code SEES a Short public - its ledger row gets the minute (the call is asked whether it RAN), and the
@@ -99,7 +100,7 @@ def test_with_anti_myth_off_the_doors_are_the_base(setting, tmp_path):
     assert core.DEFAULTS["ANTI_MYTH_ON"][0] == "TRUE"
     setting("ANTI_MYTH_ON", "FALSE"); m = _dr_render(tmp_path, "EPDR08.mp4")
     vid = PUB.yt_upload(m, "First", "d", ["t"]); assert _dr_ledger() == [] and PUB.seen_public(vid, NOW_DR) is False
-    assert PUB.yt_upload(m, "Second", "d", ["t"]) == vid and _dr_title(vid) == "Second" and PUB.yt_delete(vid) is True
+    assert PUB.yt_upload(m, "Second", "d", ["t"]) == vid and _dr_title(vid) == "Second"
 
 
 # ------------------------------------------------------------------ step 2 (B4 the doors): no edit inside a test or before the clock; one variable a move (packaging, manage)

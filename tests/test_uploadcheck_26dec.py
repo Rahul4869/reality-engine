@@ -25,16 +25,17 @@ def test_by_hand_the_clip_goes_up_private_with_its_answer_and_is_read_back(clip)
     assert "private" in said and "AI answer: yes" in said and "HD: yes" in said and LA.lock_state() == "off"
 
 def test_it_stays_and_nothing_ever_makes_it_public_or_deletes_it(clip, monkeypatch):
-    gone = []; monkeypatch.setattr(PUB, "yt_delete", lambda v: gone.append(v)); LA.upload_check(force=True)
+    gone = []; monkeypatch.setattr(PUB.requests, "delete", lambda *a, **k: gone.append(a)); LA.upload_check(force=True)
     h = HG.row("FAKE_check.mp4"); assert h["state"] == HG.KEPT and h["hd"] == "yes" and h["state"] != HG.WAITING
     HG.tick(core.now_utc()); assert not HG.go_public("FAKE_check.mp4")[0]
-    assert gone == [] and PUB.yt_read("FAKE_check.mp4")["privacy"] == "private" and "yt_delete" not in open(os.path.join(ROOT, "whatifs", "launch.py"), encoding="utf-8").read()
+    assert gone == [] and PUB.yt_read("FAKE_check.mp4")["privacy"] == "private" and not hasattr(PUB, "yt_delete")
 
 def test_an_answer_that_did_not_hold_or_no_hd_is_said(clip):
     PUB.FAKE_FAULTS["youtube"].update(drift={"ai": False}, sd=True); said = LA.upload_check(force=True)
     assert "AI answer: no" in said and "HD: no" in said and HG.row("FAKE_check.mp4")["state"] == HG.KEPT
 
-def test_by_itself_no_clip_is_sent_and_the_uploads_open(clip):
+def test_when_the_lock_reads_unknown_the_hourly_run_only_reads_and_never_sends(clip):
+    """UPLOAD_LOCK "unknown" (a new channel, a cleared cell): the run by itself asks YouTube which channel the key opens and opens the uploads; no clip is sent, whichever channel it is."""
     assert LA.due_check() and LA.upload_check() == "passed" and _sent() == [] and LA.uploads_open() and not LA.due_check()
 
 def test_by_itself_a_key_that_opens_no_channel_opens_nothing(clip):
