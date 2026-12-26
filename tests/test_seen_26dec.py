@@ -27,9 +27,10 @@ def test_rule_23_release_claim_refuses_while_another_run_is_sending():
     """Rule #23 (whatifs/release.py:447): _claim() itself refuses to claim a Short and leaves the active SENDING mark untouched when another run is already sending it."""
     sid = "SH_SEEN_23"
     other_note = REL._stamp("other-run-12345678")
-    REL._save(sid, "youtube", NOW - dt.timedelta(minutes=5), state=REL.SENDING, sha="deadbeef", note=other_note)
+    now = core.now_utc()      # the note carries the real minute, so the claim is asked at the real minute too
+    REL._save(sid, "youtube", now - dt.timedelta(minutes=5), state=REL.SENDING, sha="deadbeef", note=other_note)
 
-    mark, have = REL._claim(sid, "deadbeef", NOW)
+    mark, have = REL._claim(sid, "deadbeef", now)
     assert mark is None, f"_claim() claimed a Short already being sent by another run: mark={mark!r}"
     assert REL._fresh(sid)["youtube"]["note"] == other_note
 

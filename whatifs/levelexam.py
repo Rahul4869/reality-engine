@@ -900,6 +900,8 @@ def gate_models(old: dict, chosen: dict, dead=(), caller=None, now=None, skip=()
                 out[slot] = win["model"]
             elif res.get("reason") == "exam_error" and new_mid and new_mid != old_mid and (S("DRIFT_ON", bool) or M.FAKE):
                 out[slot] = new_mid
+            elif res.get("reason") in ("no_room", "budget_stop") and new_mid and new_mid != old_mid:
+                out[slot] = new_mid      # nobody could examine it for the money: its own successor writes, never a model that is gone
             else:
                 out[slot] = old_mid
         elif new_mid and new_mid != old_mid:

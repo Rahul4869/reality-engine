@@ -160,14 +160,16 @@ export function reactionFor(plan, j, t, o = {}) {
   return { k, start, hit: best.hit, delayF, hand: hashR(hf * 3 + 1, seed * 7.1) > 0.5 ? 'L' : 'R', amount: 0.7 + 0.45 * hashR(hf * 5 + 2, seed * 3.3), aim: o.aimOf ? o.aimOf(best.actor, best.piece) : [0, 1.3, 0], actor: best.actor };
 }
 // WHO WALKS UP TO ANOTHER STOPS BESIDE HIM: to, adjusted so he neither ends on the other nor covers him as the
-// camera (axis = its right across the picture) sees it: a shoulder's gap of lateral room, on the free side
-// (the side with the most room from the others there; others = their places). A destination already beside him stands.
-export function stopBeside(to, other, axis, others = []) {
+// camera (axis = its right across the picture) sees it: a shoulder's gap of lateral room, on the side he comes from
+// (from = where he starts: he never walks through him), unless a third one stands there (others = the third ones' places);
+// without from the side with the most room. A destination already beside him stands.
+export function stopBeside(to, other, axis, others = [], from = null) {
   const al = Math.hypot(axis[0], axis[1]) || 1, ax = [axis[0] / al, axis[1] / al], fw = [-ax[1], ax[0]], ok = other.k || 1, wk = to.k || 1, gap = 0.21 * ok + 0.21 * wk + 0.03;
   const rel = [to.x - other.x, to.z - other.z], lat = rel[0] * ax[0] + rel[1] * ax[1], fwd = clamp(rel[0] * fw[0] + rel[1] * fw[1], -0.18, 0.18);
   if (Math.hypot(...rel) > gap + 0.35 || Math.abs(lat) >= gap * 0.92) return { ...to, sign: lat < 0 ? -1 : 1, moved: false };
   const at = sign => ({ x: other.x + ax[0] * sign * gap + fw[0] * fwd, z: other.z + ax[1] * sign * gap + fw[1] * fwd });
   const room = sign => { const p = at(sign), near = others.filter(m => Math.hypot(m.x - other.x, m.z - other.z) > 1e-6); return near.length ? Math.min(...near.map(m => Math.hypot(p.x - m.x, p.z - m.z))) : 9; };
-  const sign = room(1) === room(-1) ? (lat < 0 ? -1 : 1) : (room(1) > room(-1) ? 1 : -1), p = at(sign);
+  const came = from ? (from.x - other.x) * ax[0] + (from.z - other.z) * ax[1] : 0, near = came < 0 ? -1 : 1;
+  const sign = Math.abs(came) > 0.05 ? (room(near) > gap * 0.9 || room(-near) <= gap * 0.9 ? near : -near) : room(1) === room(-1) ? (lat < 0 ? -1 : 1) : (room(1) > room(-1) ? 1 : -1), p = at(sign);
   return { ...p, yaw: Math.atan2(other.x - p.x, other.z - p.z), sign, moved: true };
 }

@@ -164,6 +164,14 @@ def test_who_walks_up_to_another_stops_beside_him():
         assert overlap <= 0.2, (name, e, overlap)
     assert _dist([end["plain"]["x"], end["plain"]["z"]], [0, 2]) < 0.12, end   # without the rule he ends on top of him
 
+def test_he_stops_on_the_side_he_comes_from_unless_somebody_stands_there():
+    got = js(r"""
+      const other = {x: 0, z: 2, k: 1}, side = (from, others) => SH.stopBeside({x: 0, z: 2, k: 1}, other, [1, 0], others, from).sign, end = x0 => { const fn = A.DEEDS.run({from: {x: x0, z: 2.1, yaw: x0 < 0 ? Math.PI / 2 : -Math.PI / 2}, to: {x: 0, z: 2}, seed: 1, beside: {x: 0, z: 2, k: 1, axis: [1, 0]}}); return fn(fn.d + 0.5).x; };
+      return {left: side({x: -2, z: 2}, [other]), right: side({x: 2, z: 2}, [other]), taken: side({x: -2, z: 2}, [other, {x: -0.45, z: 2}]), ends: [end(-2.5), end(2.5)]};
+    """)
+    assert (got["left"], got["right"], got["taken"]) == (-1, 1, 1), got      # never through him to the far side
+    assert got["ends"][0] < -0.3 and got["ends"][1] > 0.3, got
+
 # ------------------------------------------------------------------ 5. the names
 def test_every_new_deed_is_known_to_the_writers_list_and_to_actions():
     assert all(n in SR.ACTIONS for n in NEW), [n for n in NEW if n not in SR.ACTIONS]

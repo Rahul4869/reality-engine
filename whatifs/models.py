@@ -111,6 +111,7 @@ def parse_json(text):
 # Every caller's max_tokens is sized for the ANSWER, so this much extra room is added on top. It is only a ceiling: unused room costs nothing.
 # v8.11: the room grows with the effort level (the docs: "set a large max_tokens at the higher levels").
 THINK_ROOM = 16000
+ROOM_GATE = None      # set by a caller with a money stop (comicwrite.Purse): may an answer that was cut be asked again with so many tokens of room? None = nobody guards it
 THINK_ROOM_BY_EFFORT = {"low": 6000, "medium": 16000, "high": 24000, "xhigh": 32000, "max": 48000}
 TIGHT_NOTE = ("\n\nIMPORTANT (retry after a reply was cut off): keep your private reasoning short and write the final answer directly, in full, "
               "within the length asked. Do not draft it twice.")
@@ -1250,8 +1251,8 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 if S("LEVEL_EXAM_ON", bool):
                     from whatifs import levelexam as LE
                     think_r = think_cap(task, eff) if prov == "c" else THINK_ROOM
-                    nxt = None if (lowered or room_tries >= 3) else LE.next_room(mt, think_r, model(r))
-                    if nxt is not None:
+                    nxt = None if (lowered or room_tries >= 1) else LE.next_room(mt, think_r, model(r))      # once: the cut answer is paid too
+                    if nxt is not None and (ROOM_GATE is None or ROOM_GATE(nxt + think_r)):
                         room_tries += 1; mt = nxt
                         log(f"{task} via {r}: {e} - retrying with more room ({mt + think_r} tokens)", "WARN", episode); continue
                     if lowered: break

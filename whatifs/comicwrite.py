@@ -376,7 +376,10 @@ class Purse:
             if step in LEFT_OUT: self.left.append(f"{step} left out: {why}"); return None
             raise Held(f"money: {why}")
         self.usual += price(role, (_in(system, prompt), mt)); self.top += need
-        return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
+        from whatifs import models as M
+        was = M.ROOM_GATE; M.ROOM_GATE = lambda out: had + need + price(role, (_in(system, prompt), int(out))) + self.keep <= self.stop      # a cut answer is asked again with more room only when the stop holds both
+        try: return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
+        finally: M.ROOM_GATE = was
 
     def _credit(self):
         """Does the free credit pay? Then nothing new is ordered."""

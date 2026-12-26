@@ -305,3 +305,21 @@ def test_switch_off_skips_exam(setting):
     caller, calls = _good_reader_caller(0, usd=0.005)
     res = LE.examine("story_reader", cur, cand, caller=caller)
     assert res["decision"] == "skip" and res["reason"] == "exam_off" and len(calls) == 0
+
+
+def test_more_room_is_asked_for_only_when_the_films_stop_holds_the_cut_answer_and_the_new_one(monkeypatch, setting):
+    from whatifs import comicwrite as CW, models as M
+    setting("LEVEL_EXAM_ON", "TRUE"); asked = []
+    def ask(role, prompt, **k): asked.append((M.ROOM_GATE(20000), M.ROOM_GATE(10 ** 7))); return {"ok": 1}
+    step = next(iter(CW.STEP_INR))
+    assert CW.Purse("EPROOM", spent=lambda ep: 0.0, keep=0.0, stop=5000.0).call(ask, step, "s", "p") == {"ok": 1}
+    assert asked == [(True, False)] and M.ROOM_GATE is None      # nobody else's calls are guarded by this film's stop
+
+
+def test_a_model_that_is_gone_is_followed_by_its_own_successor_when_no_money_is_left_for_an_exam(monkeypatch, setting):
+    from whatifs import levelexam as LE
+    setting("LEVEL_EXAM_ON", "TRUE"); monkeypatch.setattr(LE, "free_room_inr", lambda now=None: 0.0)
+    slot = next(s for s in LE.SLOT_TO_ROLE)
+    got = LE.gate_models({slot: {"model": "old-1"}}, {slot: "new-2"}, dead=(slot,))
+    assert got[slot] == "new-2"
+    assert LE.gate_models({slot: {"model": "old-1"}}, {slot: "new-2"})[slot] == "old-1"      # not gone and not examined: the old one stays

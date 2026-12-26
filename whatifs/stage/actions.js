@@ -54,13 +54,13 @@ export const GAITS = {
   run: { step: 1.02, rate: 0.27, lift: 0.300, bob: 0.085, crouch: 0.050, lean: 0.28, hp: -0.02, arm: 1.10, armF: 0.05, el: 1.50, sway: 0.010, roll: 0.05, hip: 0.22, tw: 0.32, heel: 0.12, air: 0.36, out: 0.10, curl: 1.1 },
   flee: { step: 0.88, rate: 0.22, lift: 0.280, bob: 0.070, crouch: 0.070, lean: 0.20, hp: -0.18, arm: 0.65, armF: 0.75, el: 1.25, sway: 0.020, roll: 0.06, hip: 0.22, tw: 0.30, heel: 0.05, air: 0.34, out: 0.45, shrug: 0.5, curl: 0.2 } };
 const before = c => typeof c.prev === 'function' ? c.prev(1e3) : c.prev || null; // the pose he comes from
-// who walks up to another stops BESIDE him: c.beside = {x, z, k, axis:[x,z], sign} (the other one, and the free side to stop on).
+// who walks up to another stops BESIDE him: c.beside = {x, z, k, axis:[x,z], sign} (the other one, and the free side to stop on; no sign = the side he comes from).
 // The end keeps a shoulder's gap from the other's middle, on that side, facing him; a destination already beside him stands.
 export function besideEnd(c, B) { const o = c.beside; if (!o || !c.to) return B; const A = c.from, ok = o.k || 1, ownK = c.fig ? c.fig.k : 1, gap = 0.21 * ok + 0.21 * ownK + 0.03;
   const dx = B.x - A.x, dz = B.z - A.z, L = Math.hypot(dx, dz); if (L < 0.01) return B; const fx = dx / L, fz = dz / L, ax0 = o.axis ? o.axis : [fz, -fx], al = Math.hypot(ax0[0], ax0[1]) || 1, axis = [ax0[0] / al, ax0[1] / al];
   const rel = [B.x - o.x, B.z - o.z], lat = rel[0] * axis[0] + rel[1] * axis[1], fwd = rel[0] * fx + rel[1] * fz, dist = Math.hypot(...rel);
   if (dist > gap + 0.35 || Math.abs(lat) >= gap * 0.92) return B;
-  const sign = o.sign || (Math.abs(lat) > 0.02 ? Math.sign(lat) : 1), fw = clamp(fwd, -0.18, 0.18), nb = { x: o.x + axis[0] * sign * gap + fx * fw, z: o.z + axis[1] * sign * gap + fz * fw, yaw: B.yaw };
+  const sign = o.sign || (Math.abs(lat) > 0.02 ? Math.sign(lat) : fx * axis[0] + fz * axis[1] > 0.05 ? -1 : 1), fw = clamp(fwd, -0.18, 0.18), nb = { x: o.x + axis[0] * sign * gap + fx * fw, z: o.z + axis[1] * sign * gap + fz * fw, yaw: B.yaw };
   if (o.face !== false) nb.yaw = Math.atan2(o.x - nb.x, o.z - nb.z); return nb; }
 export function gait(c, G) {
   const A = c.from, sz = c.fig ? c.fig.k * c.fig.D.thigh / 0.332 : 1, B = besideEnd(c, { yaw: A.yaw, ...(c.to || { x: A.x + S(A.yaw) * 1.5, z: A.z + C(A.yaw) * 1.5 }) }), dx = B.x - A.x, dz = B.z - A.z, L = Math.hypot(dx, dz), go = L > 0.05 ? Math.atan2(dx, dz) : A.yaw, w = width(c), first = c.side === 'R' ? -1 : 1, back = L > 0.05 && Math.abs(wrap(go - A.yaw)) > 2.3 && c.back;
