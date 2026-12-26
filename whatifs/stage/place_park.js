@@ -4,7 +4,7 @@
 import * as THREE from 'three'; import { U } from './ink.js'; import { drawTex } from './shapes.js';
 import { Kit, floorSheet, flat, stain, lights, bench, tree, bin, lampPost } from './stock.js'; import { pools, near } from './law.js'; import { cityBus } from './props.js';
 // the backdrop by state: sky and pond one calm colour at the height of a head; far = the bank, sun = the low light at the upper right
-const SKY = { day: ['#4a78b4', '#3f6aa2', '#2c4a70', '#8fc0e8'], evening: ['#5d508d', '#52467e', '#362e58', '#e8893e'], night: ['#41528a', '#374678', '#222c52', '#6a7ab8'] };
+const SKY = { day: ['#4a78b4', '#3f6aa2', '#2c4a70', '#8fc0e8'], evening: ['#5d508d', '#52467e', '#362e58', '#e8893e'], night: ['#566cb4', '#4a5e9e', '#2a3666', '#8a9ad8'] };
 export function place(o = {}) {
   const root = new THREE.Group(), K = { root, sat: 1.45, edge: ['#25404a', '#c87a32'] }, add = x => { root.add(x); return x; };
   const grass = drawTex(256, 256, (g, w, h) => { g.fillStyle = '#4f8246'; g.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { g.fillStyle = i % 3 ? 'rgba(60,90,40,0.22)' : 'rgba(170,190,110,0.2)'; g.fillRect((i * 97.3) % w, (i * 57.1) % h, 2, 5 + i % 4); } }, { repeat: 1 });
@@ -16,9 +16,9 @@ export function place(o = {}) {
   const paint = n => { const c = SKY[n]; water.redraw((g, w, h) => { g.fillStyle = c[1]; g.fillRect(0, 0, w, h); g.fillStyle = c[3]; for (let i = 0; i < 46; i++) g.fillRect((i * 137) % w, h * 0.55 + (i * 53) % (h * 0.4), 18 + i % 4 * 9, 2); });
     sky.redraw((g, w, h) => { g.fillStyle = c[0]; g.fillRect(0, 0, w, h); const q = g.createRadialGradient(w * 0.78, h * 0.42, 10, w * 0.78, h * 0.42, w * 0.17); q.addColorStop(0, c[3]); q.addColorStop(0.55, c[3] + 'aa'); q.addColorStop(1, c[3] + '00'); g.fillStyle = q; g.fillRect(0, 0, w, h * 0.75);
       g.fillStyle = c[2]; g.fillRect(0, h - 10, w, 10); for (let i = 0; i < 26; i++) { g.beginPath(); g.ellipse((i * 41.7) % w, h - 8, 16 + (i * 7) % 14, 5 + (i * 5) % 6, 0, 0, 7); g.fill(); } }); };
-  paint('day'); const w_ = floorSheet(110, 22, water, 0, -13, [1, 1]); w_.material.uniforms.uFlat.value = 1; w_.material.uniforms.uGlow.value = 1; w_.position.y = -0.005; add(w_);
-  add(flat(110, 26, sky, 0, 13, -24, { glow: 1 })); for (const x of [-34, 34]) add(flat(46, 26, sky, x, 13, -1, { ry: x < 0 ? Math.PI / 2 : -Math.PI / 2, glow: 1 }));
-  const Bk = new Kit({ line: 0.8 }); Bk.box(110, 0.14, 0.22, '#25404a', 0, 0.02, -2.0, { solid: false }); for (let i = 0; i < 30; i++) { const x = -29 + i * 2; if (Math.abs(Math.abs(x) - 6) < 3 || Math.abs(x) < 3) continue; Bk.ball(0.55, 0.24, 0.4, '#25404a', x, 0.12, -1.9, { solid: false, s: 7, s2: 5 }); } Bk.build(root);
+  paint('day'); const w_ = floorSheet(110, 22, water, 0, -13, [1, 1]); w_.material.uniforms.uFlat.value = 1; w_.position.y = -0.005; add(w_);
+  add(flat(110, 26, sky, 0, 13, -24, {})); for (const x of [-34, 34]) add(flat(46, 26, sky, x, 13, -1, { ry: x < 0 ? Math.PI / 2 : -Math.PI / 2 }));
+  const Bk = new Kit({ line: 0.8 }); Bk.box(110, 0.14, 0.22, '#25404a', 0, 0.02, -2.0, { solid: false }).box(110, 0.14, 1.6, '#25404a', 0, -0.07, -20, { solid: false }); // the road across the water, where the bus passes for (let i = 0; i < 30; i++) { const x = -29 + i * 2; if (Math.abs(Math.abs(x) - 6) < 3 || Math.abs(x) < 3) continue; Bk.ball(0.55, 0.24, 0.4, '#25404a', x, 0.12, -1.9, { solid: false, s: 7, s2: 5 }); } Bk.build(root);
   // three benches, two trees, a bin, a lamp post; a paper left on the middle bench, a worn patch where people cut across
   K.benches = [-4.6, 0, 4.6].map((x, i) => { const b = bench({ w: 1.6, col: '#c87a32', iron: '#25404a' }); b.root.position.set(x, 0, 0.55); add(b.root); return b; });
   const pp = new Kit({ line: 0.5 }); pp.box(0.3, 0.012, 0.4, '#e6e0d0', 0.3, 0.465, 0.5, { ry: 0.35, solid: false }).box(0.28, 0.01, 0.38, '#d8d2c2', 0.32, 0.475, 0.52, { ry: 0.5, solid: false }); pp.build(root);
@@ -33,11 +33,11 @@ export function place(o = {}) {
     path_a: { x: -2.2, z: 2.1, yaw: 0.6, what: '' }, path_b: { x: 0.3, z: 2.3, yaw: 0, what: '' }, path_c: { x: 2.6, z: 2.2, yaw: -0.6, what: '' }, grass: { x: -0.9, z: 4.1, yaw: Math.PI, what: '' } };
   K.views = { front: { p: [0.0, 1.7, 8.6], look: [0.0, 1.35, 0], fov: 48 }, left: { p: [-8.8, 1.7, 4.2], look: [2.6, 1.05, 1.0], fov: 46 }, right: { p: [9.0, 1.7, 4.3], look: [-2.6, 1.05, 1.0], fov: 46 } };
   // before the lens: the arm of a near bench, and low leaves
-  near(K, 'front', { x: -0.66, top: 0.17, w: 0.34, d: 1.7 }, (k, w, h) => { k.box(w, 0.045, 0.09, '#c87a32', 0, -0.02, 0); k.box(0.05, h, 0.05, '#25404a', w * 0.42, -0.04 - h / 2, 0); for (let i = 0; i < 9; i++) k.ball(w * 0.13, 0.05 + (i % 3) * 0.015, 0.06, '#25404a', -w / 2 + i * w / 9, -0.14 - (i % 2) * 0.03, -0.05, { s: 7, s2: 5 }); });
+  near(K, 'front', { x: -0.66, top: 0.11, w: 0.34, d: 1.7 }, (k, w, h) => { k.box(w, 0.045, 0.09, '#c87a32', 0, -0.02, 0); k.box(0.05, h, 0.05, '#25404a', w * 0.42, -0.04 - h / 2, 0); for (let i = 0; i < 9; i++) k.ball(w * 0.13, 0.05 + (i % 3) * 0.015, 0.06, '#25404a', -w / 2 + i * w / 9, -0.14 - (i % 2) * 0.03, -0.05, { s: 7, s2: 5 }); });
   K.see = () => {};
-  const STATES = { day: { lit: '#fffaf0', shade: '#8f9cc6', key: [-0.5, 0.72, 0.48] }, evening: { lit: '#ffead6', shade: '#7f78b8', key: [0.78, 0.4, 0.48] }, night: { lit: '#c9d2f4', shade: '#6468a8', key: [0.35, 0.8, 0.46] } };
+  const STATES = { day: { lit: '#fffaf0', shade: '#8f9cc6', key: [-0.5, 0.72, 0.48] }, evening: { lit: '#ffead6', shade: '#7f78b8', key: [0.78, 0.4, 0.48] }, night: { lit: '#dde4ff', shade: '#6468a8', key: [0.35, 0.8, 0.46] } };
   K.light = n => { const s = STATES[n] ? n : 'day', S = STATES[s]; lp.set(s); paint(s); far.root.visible = true; lights(s, {}); U.uRimOn.value = s === 'night' ? 1 : 0; U.uKeyRoom.value.set(S.lit); U.uShRoom.value.set(S.shade);
-    pools([...(s === 'night' ? [{ kind: 'cone', at: [-6.9, 3.6, 0.4], to: [-5.4, 0, 1.6], deg: 32, col: '#ffe2a0', gain: 1.7 }] : []), { kind: 'ground', at: [8, 0, 0.0], dir: [-1, 0, 0.14], len: 18, w: [0.35, 0.55], col: s === 'evening' ? '#ffc078' : '#fff2c8', gain: s === 'evening' ? 1.6 : 1.25, k: s === 'night' ? 0 : 1 }]);
+    pools([...(s === 'night' ? [{ kind: 'cone', at: [-6.9, 3.6, 0.4], to: [-5.4, 0, 1.6], deg: 32, col: '#ffe2a0', gain: 1.45 }] : []), { kind: 'ground', at: [8, 0, 0.0], dir: [-1, 0, 0.14], len: 18, w: [0.35, 0.55], col: s === 'evening' ? '#ffc078' : '#fff2c8', gain: s === 'evening' ? 1.6 : 1.25, k: s === 'night' ? 0 : 1 }]);
     return { key: S.key, back: SKY[s][0] }; };
   K.update = t => { far.root.position.x = 16 - ((t * 1.1) % 34); };
   K.things = {}; // nothing here opens

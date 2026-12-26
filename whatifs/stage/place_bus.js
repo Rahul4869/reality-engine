@@ -27,13 +27,14 @@ export function place(o = {}) {
     for (let i = 0; i < 24; i++) { const x = i * w / 24, top = h * (0.62 + ((i * 37) % 9) * 0.016); g.fillStyle = sky[2 + i % 2]; g.fillRect(x, top, w / 24 + 1, h); if (n !== 'day') { g.fillStyle = '#e2b866'; for (let k = 0; k < 6; k++) if ((i * 5 + k * 3) % 4 === 0) g.fillRect(x + 6 + (k % 3) * 12, top + 8 + Math.floor(k / 3) * 18, 6, 8); } } });
   K.strips = []; for (const s of [-1, 1]) { const tn = add(flat(90, 8, town, 0, 2.6, s * 9, { ry: s > 0 ? Math.PI : 0 })); tn.material.uniforms.uTile.value.set(4, 1); const lp = add(flat(90, 1.6, lampT, 0, 3.2, s * 3.2, { ry: s > 0 ? Math.PI : 0, transparent: true, glow: 1, order: 2 })); lp.material.uniforms.uTile.value.set(16, 1); K.strips.push({ tn, lp }); }
   town.wrapS = THREE.RepeatWrapping; drawTown('day');
+  B.root.traverse(o => { if (o.isMesh) o.castShadow = false; }); // the roof must not put the whole inside in shade
   K.spots = { front: { x: 2.75, z: 0.0, yaw: Math.PI / 2, what: 'seats' }, aisle1: { x: 1.6, z: 0.0, yaw: -Math.PI / 2, what: 'seats' }, mid_door: { x: 0.25, z: 0.62, yaw: Math.PI, what: 'middle door' },
     aisle2: { x: -0.9, z: 0.0, yaw: -Math.PI / 2, what: 'seats' }, aisle3: { x: -1.95, z: 0.0, yaw: Math.PI / 2, what: 'seats' }, back: { x: -3.0, z: 0.0, yaw: Math.PI / 2, what: 'back row' } };
   K.views = { front: { p: [4.85, 1.95, 0.15], look: [-5, 1.25, 0], fov: 58 }, left: { p: [-5.0, 2.08, -0.3], look: [4.5, 1.15, 0.45], fov: 56 }, right: { p: [4.3, 1.7, 0.75], look: [-4, 1.2, -0.55], fov: 56 } };
   K.see = () => {};
   const STATES = { night: { lit: '#f2f3ff', shade: '#6f80b8', key: [-0.4, 0.78, 0.48], back: '#1c2c52', pool: 1.45 }, evening: { lit: '#fff0e0', shade: '#7f7cb4', key: [0.55, 0.55, 0.62], back: '#4c5a9c', pool: 1.28 }, day: { lit: '#fffaf2', shade: '#8ea0c8', key: [-0.35, 0.78, 0.55], back: '#7fb4e0', pool: 1.15 } };
   K.light = n => { const S = STATES[n] || STATES.day; drawTown(STATES[n] ? n : 'day'); K.strips.forEach(s => s.lp.visible = n !== 'day'); lights(n, {}); U.uRimOn.value = n === 'night' ? 1 : 0;
-    U.uKeyRoom.value.set(S.lit); U.uShRoom.value.set(S.shade); pools([3.2, 0.8, -2.0].map(x => ({ kind: 'cone', at: [x, H - 0.1, 0], to: [x, 0, 0.15], deg: 29, col: CREAM, gain: S.pool }))); return { key: S.key, back: S.back }; };
+    U.uKeyRoom.value.set(S.lit).multiplyScalar(1.18); U.uShRoom.value.set(S.shade).multiplyScalar(1.12); pools([3.2, 0.8, -2.0].map(x => ({ kind: 'cone', at: [x, H - 0.1, 0], to: [x, 0, 0.15], deg: 29, col: CREAM, gain: S.pool }))); return { key: S.key, back: S.back }; };
   K.things = { doors: { open: k => B.open(k), at: B.at } };
   K.put = { seat: [-3.2, floor + 0.5, -0.73] }; K.walls = { inside: { x: -1.3, y: floor + 0.45, z: -(W / 2 - 0.13), yaw: 0 }, ...B.walls };
   // before the lens: the round top of the seat in front

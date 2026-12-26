@@ -46,7 +46,7 @@ export function place(o = {}) {
     desks: { x: -3.9, z: 3.8, yaw: 0.8, what: 'desk' }, aisle: { x: 0.8, z: 3.85, yaw: Math.PI, what: '' }, front: { x: 3.9, z: 6.6, yaw: Math.PI, what: '' } };
   K.views = { front: { p: [0.3, 1.95, 8.4], look: [0.3, 1.15, 0], fov: 50 }, left: { p: [-4.4, 1.7, 7.9], look: [2.0, 1.25, 1.0], fov: 48 }, right: { p: [4.5, 1.7, 7.9], look: [-2.0, 1.25, 1.0], fov: 48 } };
   // before the lens: the corner of a desk, its two mugs
-  near(K, 'front', { x: -0.62, top: 0.17, w: 0.42, d: 1.6 }, (k, w, h) => { k.box(w, 0.055, 0.4, WOOD, 0, -0.03, -0.1); k.box(w * 0.94, h, 0.06, NAVY, 0, -0.06 - h / 2, -0.02); mug(k, '#2f8f5a', -0.08 * w, 0, -0.08); mug(k, '#316ea2', 0.12 * w, 0, -0.14); });
+  near(K, 'front', { x: -0.64, top: 0.11, w: 0.42, d: 1.6 }, (k, w, h) => { k.box(w, 0.055, 0.4, WOOD, 0, -0.03, -0.1); k.box(w * 0.94, h, 0.06, NAVY, 0, -0.06 - h / 2, -0.02); mug(k, '#2f8f5a', -0.08 * w, 0, -0.08); mug(k, '#316ea2', 0.12 * w, 0, -0.14); });
   K.see = () => {};
   const STATES = { day: { lit: '#fffaf2', shade: '#93a4c8', key: [-0.4, 0.75, 0.52], back: '#8fc4d8', pool: 1.18 }, evening: { lit: '#ffeeda', shade: '#807cb4', key: [0.62, 0.5, 0.58], back: '#4c5a8c', pool: 1.28 }, night: { lit: '#eef0ff', shade: '#6c76b0', key: [-0.35, 0.82, 0.45], back: '#1c2c52', pool: 1.42 } };
   K.light = n => { const S = STATES[n] || STATES.day; town.set(STATES[n] ? n : 'day'); lights(n, {}); U.uRimOn.value = n === 'night' ? 1 : 0; U.uKeyRoom.value.set(S.lit); U.uShRoom.value.set(S.shade);
