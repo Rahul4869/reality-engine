@@ -83,7 +83,7 @@ def test_a_machine_without_the_quick_engine_draws_with_the_slow_one(w):
 def test_the_row_stands_at_its_most_before_a_machine_is_asked_for_and_is_closed_after(w, monkeypatch):
     real, seen, st = FM._child, [], core.store()
     def child(*a, **k): seen.append([dict(r) for r in st.rows("Free_Motion")]); return real(*a, **k)
-    monkeypatch.setattr(FM, "_child", child); SJ.cloud("SC1", NOW); a, b = seen[0][-1], w.rows()[-1]
+    monkeypatch.setattr(FM, "_child", child); SJ.cloud("SC1", NOW); a, b = seen[-1][-1], w.rows()[-1]      # the call before it only asked the meter
     assert a["state"] == "open" and float(a["usd"]) == float(a["usd_most"]) > 0 and b["state"] == "closed" and 0 < float(b["usd"]) < float(b["usd_most"]) and int(b["used"]) == 3
 
 def test_the_month_s_stop_is_asked_before_a_machine_is(w):
