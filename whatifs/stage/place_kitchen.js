@@ -21,7 +21,7 @@ export const STATES = {
   evening: { paint: { wall: '#316ea2', fr: '#478481', fr2: '#3b706f', cab: '#b95a43', cab2: '#cc6a4c', wood: '#e0a15d', floor: '#38406c', trim: '#f4d8ac' }, key: [-0.8, 0.22, 0.56], lit: '#fff1e2', shade: '#837cb6', back: '#e8a070',
     pool: [{ kind: 'shaft', at: [-1.7, 1.3, 1.7], dir: [0.8, -0.14, -0.6], u: [0.6, 0, 0.8], half: [0.55, 0.13], col: '#ffdca0', gain: 1.5 }, { kind: 'shaft', at: [-2.2, 2.62, 1.2], dir: [0.62, -0.03, -0.78], u: [0.78, 0, 0.62], half: [1.1, 0.14], col: '#ffdca0', gain: 1.42 }] },
 };
-STATES.packed = { ...STATES.evening, pool: [...STATES.evening.pool] }; // the same evening in a room being left
+STATES.packed = { ...STATES.evening, pool: [...STATES.evening.pool] }; // the same evening, half cleared, boxes about
 const C = h => new THREE.Color(h);
 export const weather = o => o.weather || (globalThis.location ? new URLSearchParams(globalThis.location.search).get('weather') : '') || 'dry';
 export function place(o = {}) {
@@ -31,7 +31,7 @@ export function place(o = {}) {
   K.views = { front: { p: [0.2, 1.45, 5.6], look: [0.2, 1.15, 0], fov: 38 }, left: { p: [-2.7, 1.6, 4.3], look: [1.3, 1.05, 0.6], fov: 42 }, right: { p: [2.9, 1.6, 4.3], look: [-1.2, 1.05, 0.6], fov: 42 }, back: { p: [1.0, 1.6, 0.75], look: [-0.5, 1.15, 4.6], fov: 50 } };
   K.see = v => { R.near.visible = false; R.back.visible = v === 'back'; };      // the side walls stay: no camera goes through them
   for (const w of [R.left, R.right]) w.traverse(o => { if (o.isMesh && o.material.uniforms?.uFlat) { o.castShadow = false; if (o.material.side !== THREE.BackSide) o.material.uniforms.uFlat.value = 1; } });
-  // ---- what stands in every state: the lamp on the wall, the open door on the left with the height marks beside it
+  // ---- what stands in every state: the lamp on the wall, the open door on the left with short marks on the wall beside it
   const add = x => { R.root.add(x); return x; }, L = new Kit({ line: 0.9 }); L.box(0.09, 0.2, 0.05, '#6a4a52', LAMP[0], LAMP[1] - 0.04, 0.025, { solid: false }).rod([LAMP[0], LAMP[1] - 0.04, 0.03], [LAMP[0], LAMP[1] + 0.02, 0.17], 0.014, '#6a4a52', { solid: false }); L.build(R.root);
   const Sh = new Kit({ line: 0.9, cast: false }); Sh.lathe([[0.155, -0.11], [0.14, -0.105], [0.085, 0.1], [0.05, 0.11], [0, 0.11]], '#e8702e', LAMP[0], LAMP[1] + 0.03, LAMP[2], { s: 16, solid: false }); const shade = Sh.build(R.root);
   const Bu = new Kit({ line: 0, glow: 1, cast: false }); Bu.ball(0.1, 0.03, 0.1, '#ffe9ae', LAMP[0], LAMP[1] - 0.085, LAMP[2], { solid: false }); const bulb = Bu.build(R.root);

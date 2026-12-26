@@ -36,7 +36,7 @@ export function place(o = {}) {
   // the washing line over the pavement, one cream sheet on it
   for (const x of [-5.6, -3.4]) S.rod([x, 3.0, 0.02], [x, 2.92, 1.25], 0.022, NAVY, { solid: false }); cable(S, [-5.6, 2.92, 1.25], [-3.4, 2.92, 1.25], 0.06, '#c9d2dc');
   S.shape([[0, 0], [1.3, 0], [1.34, -0.86], [1.0, -0.8], [0.66, -0.9], [0.3, -0.8], [-0.03, -0.86]], 0.02, '#e4e0d4', -5.2, 2.89, 1.25, { solid: false }); for (const x of [-4.87, -4.53, -4.22]) S.box(0.02, 0.72, 0.026, '#c4c4d2', x, 2.5, 1.25, { solid: false, line: 0 }); for (const x of [-5.13, -3.97]) S.box(0.04, 0.1, 0.05, WARM, x, 2.92, 1.25, { solid: false });
-  // five borrowed umbrellas, striped, set down to dry along the fronts
+  // striped umbrellas set down to dry along the fronts
   [['#a8452f', '#e4d8c0', -5.25, 0.5, 0.5], ['#2f6f73', '#c9b48c', -5.9, 0.75, -0.3], ['#d98c37', '#274964', 3.95, 0.45, 0.25], ['#6a5a8c', '#d9cdb8', 4.55, 0.55, -0.45], ['#4f7a52', '#e4d8c0', -8.4, 0.5, 0.2]].forEach(([a, b, x, z, tilt]) => {
     for (let i = 0; i < 8; i++) S.add(new THREE.SphereGeometry(0.36, 3, 4, i * Math.PI / 4, Math.PI / 4, 0, Math.PI * 0.36), i % 2 ? a : b, x, 0.04, z, { rz: tilt, rx: 0.5, solid: false, line: 0.6 }); S.rod([x, 0.1, z + 0.1], [x - tilt * 0.3, 0.62, z + 0.36], 0.012, '#3a3d46', { solid: false }); });
   // the stop sign on its pole
