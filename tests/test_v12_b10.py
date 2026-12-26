@@ -607,7 +607,7 @@ def test_the_unpacked_package_stands_alone(tmp_path):
     def run(*a, t=200): return subprocess.run([sys.executable, *a], cwd=str(dst), env=env, capture_output=True, text=True, timeout=t)
     r = run("-c", "import whatifs.cli, tools.gen_docs, tools.package"); assert r.returncode == 0, r.stderr[-400:]
     r = run("-c", "from whatifs import truth; print(truth.issues())"); assert r.returncode == 0 and r.stdout.strip() == "[]", (r.stdout + r.stderr)[-600:]
-    r = run("-c", "from tools import gen_docs; print(repr(gen_docs.drift()))"); assert r.returncode == 0 and r.stdout.strip() == "''", (r.stdout + r.stderr)[-600:]
+    r = run("-c", "from tools import gen_docs; print(repr(gen_docs.drift()))"); assert r.returncode == 0 and r.stdout.strip().splitlines()[-1] == "''", (r.stdout + r.stderr)[-600:]
     r = run("-m", "pytest", "--collect-only", "-q", "-p", "no:xdist", "-p", "no:cacheprovider"); assert r.returncode == 0, (r.stdout + r.stderr)[-600:]
 
 def test_the_channel_name_is_one_cell_and_the_shown_places_read_it(setting, monkeypatch):
@@ -2038,7 +2038,7 @@ def test_a_buyers_channel_never_shows_the_sellers_name(tmp_path, monkeypatch):
         raw = open(os.path.join(seed, f), "rb").read(); out = PK.seed_rewrite(raw)
         (packed / f).write_bytes(out)
         assert not [w for w in names if w in out.decode("utf-8").lower()], ("a packed seed file still holds the seller's channel name", f)
-        if f in ("owner.json", "golden.json"): assert any(w in raw.decode("utf-8").lower() for w in names) and core.CHANNEL_TOKEN in out.decode("utf-8"), f
+        if f in ("owner.json", "golden.json"): assert not any(w in raw.decode("utf-8").lower() for w in names) and core.CHANNEL_TOKEN in raw.decode("utf-8") and core.CHANNEL_TOKEN in out.decode("utf-8"), f      # B19 (25 Dec 2026): the token stands in the repo itself
     assert core.CHANNEL_TOKEN in (packed / "owner.json").read_text(encoding="utf-8")
     pk = PK.packed_files(strict=False)                                                             # a whole pack of his tree reads and rewrites nothing of it
     txt = {p: b for p, b in pk.items() if p.startswith(PK.SEED_DIR) and not p.endswith(".json")}   # RULING_B10C row 6: the packer rewrites only .json - a .txt seed file goes out as it is

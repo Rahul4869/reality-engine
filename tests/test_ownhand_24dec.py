@@ -147,6 +147,19 @@ def test_our_file_under_any_title_is_taken(sized, said):
     sid, channel, _s = sized; said = dict(said, **({"file": said["file"].replace("THE NAME", SH.file_name(title(sid))[:-4]).replace("THE ID", sid) + ".mp4"} if "file" in said else {})); private(channel, "VID 20261224", **said); assert SH.posted_by_hand(LATER) == 1 and not rows_()
     REL.settle(LATER); assert row(sid)["yt_id"] == VID and PUB.yt_read(VID)["privacy"] == "public"
 
+def test_an_older_cut_of_the_film_stays_private_and_the_pipeline_sends_the_right_one(sized):
+    """After a mend (storyrun: a new sound) an earlier download has the film's name, its title and its length, and another size: it was opened (the Dot, 25 Dec 2026)."""
+    sid, channel, sent = sized; name = SH.file_name(title(sid)); private(channel, name[:-4], size=OWN + 7, file=name); assert SH.posted_by_hand(LATER) == 0 and VID in cards(sid)[0]["text"] and "stays private" in cards(sid)[0]["text"]
+    for h in (0, 1, 2): SH.posted_by_hand(WEEK + TR.H(h)); REL.settle(WEEK + TR.H(h))
+    assert PUB.yt_read(VID)["privacy"] == "private" and sent.count("yt_upload") == 1 and row(sid)["status"] == "POSTED" and row(sid)["yt_id"] != VID
+
+def test_an_older_cut_that_everybody_sees_already_is_the_film(sized):
+    """Never a second one beside it."""
+    sid, channel, sent = sized; name = SH.file_name(title(sid)); private(channel, name[:-4], size=OWN + 7, file=name, how="public"); SH.posted_by_hand(LATER); assert row(sid)["yt_id"] == VID and "yt_upload" not in sent
+
+def test_the_right_file_beside_an_older_cut_is_taken(sized):
+    sid, channel, _s = sized; name = SH.file_name(title(sid)); private(channel, name[:-4], vid="OldCut_1234", size=OWN + 7, file=name); private(channel, name[:-4], size=OWN, file=name); assert SH.posted_by_hand(LATER) == 1 and PD.hand_vid(sid) == VID
+
 def test_of_two_private_videos_the_one_with_our_size_is_it(sized):
     sid, channel, _s = sized; private(channel, "Mama's birthday", vid="Family_1234", size=99); private(channel, "VID 1", size=OWN); assert SH.posted_by_hand(LATER) == 1 and PD.hand_vid(sid) == VID
 
@@ -364,8 +377,8 @@ def test_a_table_that_cannot_be_read_is_no_yes_and_is_said_once(film, monkeypatc
     monkeypatch.setattr(type(core.store()), "rows", lambda self, tab, *a, **k: (_ for _ in ()).throw(OSError("no line")) if tab == "Monitor48" else real(self, tab, *a, **k)); assert not may()[0] and not may()[0] and len([m for m in said if "48 hours" in m]) == 1
 
 def test_nobody_puts_a_file_up_for_thirty_days_and_films_still_go_out(ready, setting):
-    """Two that wait never stop the channel for good (help desk 4, 24 Dec 2026): from the first film on a person is away; a new film is made whenever one may start."""
-    setting("PUBLIC_GAP_H", "20"); sid, channel, sent = ready; n = 0; out = {}
+    """Two that wait never stop the channel for good (help desk 4, 24 Dec 2026): from the first film on a person is away; a new film is made whenever one may start. The month's top of ten Shorts (25 Dec 2026) is not what is asked here."""
+    setting("SHORTS_BESIDE_LONG", "31"); setting("PUBLIC_GAP_H", "20"); sid, channel, sent = ready; n = 0; out = {}
     for h in range(6, 24 * 30 + 1, 6):
         now = TR.NOW + TR.H(h)
         if h % 24 == 0 and SH.hand_full() == "":

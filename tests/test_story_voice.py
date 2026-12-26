@@ -42,7 +42,7 @@ def test_a_long_narration_goes_out_as_before():
     us = [V.Unit("One.", speaker="NARRATOR"), V.Unit("Two.", speaker="MIRA"), V.Unit("Three.", speaker="NARRATOR")]; assert EL.chunks(us, 4500) == [[0], [1], [2]]
 
 def test_every_tone_has_its_mark_and_each_mark_is_one_word():
-    assert set(ST.TONES) - set(SV.MARKS) == {"close"} and set(SV.MARKS) <= set(ST.TONES) and all(re.fullmatch(r"\[[a-z]+\]", m) for m in SV.MARKS.values())
+    assert set(ST.TONES) - set(SV.MARKS) == {"close"} and set(SV.MARKS) <= set(ST.TONES) and all(re.fullmatch(r"\[[a-z]+\]", m) for t, m in SV.MARKS.items() if t != "friend") and SV.MARKS["friend"] == "[incredulous, like telling a friend]"      # the one of several words: heard by ear as the funny one, and eleven.word_list leaves all of a tag out
     assert EL.tags(V.Unit("Run.", direction="whispering")) == ["[whispers]"]                                     # any other Short's line: as before
 
 def test_a_refused_figure_is_spoken_by_the_voice_closest_to_it_and_never_by_the_narrator(seller, tmp_path, monkeypatch):
@@ -51,7 +51,7 @@ def test_a_refused_figure_is_spoken_by_the_voice_closest_to_it_and_never_by_the_
         if args["voice"] == EL._voice_id(she): raise RuntimeError("fal result 422: voice not found")
         return real(mid, args)
     from tests.test_lasting_voices_22dec import refused
-    refused(she)      # ONE VOICE (24 Dec 2026, BY DESIGN): only after three days of refusing (tests/test_steady2_24dec.py)
+    refused(she)      # ONE VOICE (24 Dec 2026, BY DESIGN): only after 12 hours of refusing (tests/test_steady2_24dec.py)
     monkeypatch.setattr(EL, "_call", call); v = SV.speak(st, "SHV2", str(tmp_path)); assert v["timeline"]["eleven_voices"]["SHE"] == EL.CLOSEST[she] and v["timeline"]["eleven_voices"]["NARRATOR"] == "Darian"
     card = [r for r in core.store().rows("Owner_Actions") if "voice_refused|figure" in str(r.get("dedupe_key"))]; assert len(card) == 1 and "a figure in your story Shorts" in json.dumps(card[0]) and "long videos" not in json.dumps(card[0])
     assert EL.stand_in(["Darian"], True) == "Sawyer" and EL.stand_in([she], "figure") == EL.CLOSEST[she] and EL.stand_in([she, EL.CLOSEST[she]], "figure") == ""
@@ -101,8 +101,8 @@ def test_a_line_begins_on_its_shot_and_words_that_need_longer_get_the_time():
     st = first(); b = st["beats"][0]; b["shots"] = [dict(b["shots"][0], seconds=2.0), dict(b["shots"][0], seconds=3.0)]; b["sound"]["silence"] = 0; st["beats"] = [b]
     at, clock, total = SV.lay(st, [(1, "NARRATOR", 1.0), (1, "SHE", 1.0)]); assert total == 5.0 and at == {0: SV.FIRST_S, 1: 2.0 + SV.FIRST_S}
     at, clock, total = SV.lay(st, [(1, "NARRATOR", 4.0), (1, "SHE", 3.0)]); assert at[1] == pytest.approx(4.0 + SV.FIRST_S + SV.OTHER_S) and total >= at[1] + 3.0
-    a, b = (c["end"] - c["start"] for c in clock); assert b / a == pytest.approx(1.5, abs=0.03)
-    at, clock, total = SV.lay(st, [(1, "NARRATOR", 1.0), (1, "SHE", 4.0)]); assert at[1] == pytest.approx(1.0 + SV.FIRST_S + SV.OTHER_S) and total < 5.6      # no room to wait for its shot: it follows at once, and the beat grows by no more than its words need
+    a, b = (c["end"] - c["start"] for c in clock); assert a == pytest.approx(4.0 + SV.FIRST_S, abs=0.05) and 3.0 <= b < 3.7      # each shot is as long as its own words need: the second keeps its line (25 Dec, L24)
+    at, clock, total = SV.lay(st, [(1, "NARRATOR", 1.0), (1, "SHE", 4.0)]); assert at[1] == pytest.approx(2.0 + SV.FIRST_S) and total < 6.3      # a line longer than its own shot stays on it, and that shot alone grows, by no more than its words need
 
 def test_a_film_that_runs_long_gives_up_wordless_time_and_then_its_spare_line(seller, tmp_path, monkeypatch):
     st = next(x for x in ST.first_list() if any(l.get("spare") for b in x["beats"] for l in b["lines"])); full = SV.speak(st, "SHV5", str(tmp_path)); spare = [i for i, l in enumerate(ST.spoken(st)) if l.get("spare")]
@@ -131,7 +131,7 @@ def test_a_line_that_belongs_to_a_later_shot_waits_for_it():
 def test_a_line_may_begin_before_its_shot_and_never_over_the_words_before_it():
     """24 Dec 2026, the shoe film: "They point at... Tom." holds a pause before the name, and the name belongs on the first half second of its shot."""
     st = next(s for s in shipped() if s["id"] == "shoes"); ls = [dict(l, beat=k) for k, b in enumerate(st["beats"], 1) for l in b["lines"]]; i = next(n for n, l in enumerate(ls) if l["say"] == "They point at... Tom."); assert ls[i]["early"] == 0.8
-    row = lambda i, l, d, e: (l["beat"], l["who"], d, l.get("shot", 1), e); secs = {l["say"]: 1.0 for l in ls}; secs.update({"Then you look at Maya's.": 1.3, "They point at... Tom.": 1.86, "Of course. Tom.": 1.4})
+    row = lambda i, l, d, e: (l["beat"], l["who"], d, l.get("shot", 1), e); secs = {l["say"]: 1.0 for l in ls}; secs.update({"Then you look at Maya's.": 1.3, "They point at... Tom.": 1.86, "Everybody loves Tom.": 1.4})
     lay = lambda **e: SV.lay(st, [row(n, l, e.get("d", {}).get(l["say"], secs[l["say"]]), e.get("early", l.get("early", 0))) for n, l in enumerate(ls)]); on, clock, _t = lay(); shot = [c for c in clock if c["beat"] == ls[i]["beat"]][0]
     assert shot["start"] - on[i] == pytest.approx(0.8, abs=0.03) and 0.5 <= on[i] + 1.38 - shot["start"] <= 0.85 and on[i + 1] >= on[i] + 1.86 + SV.SAME_S - 0.01      # his name on the shoes, and the next words clear of it
     assert shot["end"] - shot["start"] == pytest.approx(3.2, abs=0.05)      # the shot keeps its planned length

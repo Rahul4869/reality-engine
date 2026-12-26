@@ -85,7 +85,7 @@ def test_the_form_tells_a_price_and_one_range_for_length_and_pace(setting):
 def test_a_room_that_grows_too_tight_takes_from_the_plan_the_writer_is_told_and_never_a_story_that_is_written(setting, monkeypatch):
     assert ST.planned() == (8, 7); _ships(setting); assert ST.planned() == (8, 7); full = _dear(8, 7)      # no ceiling, and today's prices
     for less, size in ((1, (7, 7)), (8, (6, 7)), (16, (8, 6)), (23, (7, 6))):
-        monkeypatch.setattr(RUN, "carried", lambda: full - less); assert ST.planned() == size and _dear(*size) <= full - less, less
+        monkeypatch.setattr(RUN, "carried", lambda *a: full - less); assert ST.planned() == size and _dear(*size) <= full - less, less
         assert f"THE PRICE TO PLAN WITH: {size[0]} NEW PICTURES AND {size[1]} CLIPS" in " ".join(ST.form().split())
     st = ST.read(raw()); n = len(ST.pictures(st)); monkeypatch.setattr(ST, "planned", lambda: (n - 1, 7)); say = dict(ST.faults(st)); assert f"{n} new pictures; {n - 1} are planned for" in say["pictures"] and ST.broken(ST.faults(st)) == []
 
@@ -129,12 +129,13 @@ def test_somebody_who_is_due_to_come_in_may_come_in():
     st = ST.read(raw()); k = next(i for i in ST.filmed(st) if ST.shots(st)[i - 1]["figures"]); x = ST.shots(st)[k - 1]; x["act"] = "She lifts the cup."; x["end"] = "The cup is at her lips."; assert "nothing comes in from the edges" in SP.clip_words(st, k)
     x["act"] = "A goat bursts in through the door."; assert "comes in from the edges" not in SP.clip_words(st, k)
     x["act"] = "His huge hand comes up and waves."; assert "comes in from the edges" not in SP.clip_words(st, k)
+    x["act"] = "Then a big shadow falls over his seat."; assert "comes in from the edges" not in SP.clip_words(st, k)
     for act in ("One heel comes up all the same.", "White sheets of paper fly up.", "White sheets of paper fly through the air.", "Coffee jumps out of the cup."): x["act"] = act; assert "nothing comes in from the edges" in SP.clip_words(st, k), act      # it was in the picture already; the shoe film's paid clips 14 and 15 keep their words
 
 
 # ------------------------------------------------------------------ the music, tried both ways
-@pytest.mark.parametrize("n, how", [(1, ""), (2, ""), (3, "turn"), (4, "first beat"), (5, "turn"), (6, "")])
-def test_films_three_to_five_try_where_the_music_begins(n, how, monkeypatch):
+@pytest.mark.parametrize("n, how", [(1, ""), (2, ""), (3, ""), (4, "turn"), (5, "first beat"), (6, "turn"), (7, "")])
+def test_films_four_to_six_try_where_the_music_begins(n, how, monkeypatch):
     monkeypatch.setattr(ST, "films_n", lambda: n - 1); sc = ST.story("SH1"); st = sc["story"]; assert st.get("music_from", "") == how and any(x.startswith("music:") for x in sc["story_notes"]) is bool(how) and (f"music: from the {how}" in ST.rows()[-1]["note"]) is bool(how)
     ks = range(1, len(st["beats"]) + 1); own = [b["sound"]["music"] for b in st["beats"]]; got = [SS.music_at(st, k) for k in ks]
     if how == "first beat": assert got[0] == "bed" and "out" not in got[:next((i for i, m in enumerate(own) if m != "out"), len(own))]

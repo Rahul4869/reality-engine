@@ -47,8 +47,8 @@ def _room_for(per, owed, now, kept=1, full=1108.0): return per * owed + kept * f
 def test_share_gives_3_4_5_by_money(month):
     now = month.at("2027-01-01 12:00")
     for k in (3, 4, 5, 9):
-        month.room(_room_for(_price(k) + 1, 23, now)); month.fresh(); assert G.motion_clips() == k, (k, G.motion_share())
-        month.room(_room_for(_price(k) - 1, 23, now)); month.fresh(); assert G.motion_clips() == max(3, k - 1), (k, G.motion_share())
+        month.room(_room_for(_price(k) + 1, 27, now)); month.fresh(); assert G.motion_clips() == k, (k, G.motion_share())
+        month.room(_room_for(_price(k) - 1, 27, now)); month.fresh(); assert G.motion_clips() == max(3, k - 1), (k, G.motion_share())
     assert G.d_clip_s() == G.motion_clips() * LK.clip_s() and LK.clip_count() == G.motion_clips()      # what the plan buys and what the estimate counts
 
 
@@ -56,17 +56,17 @@ def test_never_under_3_never_over_12(month):
     month.at("2027-01-01 12:00")
     for room, want in ((-500, 3), (0, 3), (2000, 3), (900000, 12)):
         month.room(room); month.fresh(); assert G.motion_clips() == want, room
-    month.room(900000); month.made(23); month.fresh(); sh = G.motion_share(); assert sh["owed"] == 0 and sh["clips"] == 12      # nothing owed: no division, the count's own door refuses
+    month.room(900000); month.made(27); month.fresh(); sh = G.motion_share(); assert sh["owed"] == 0 and sh["clips"] == 12      # nothing owed: no division, the count's own door refuses
 
 
 def test_share_rises_when_money_is_left(month):
-    now = month.at("2027-01-10 12:00"); month.room(_room_for(_price(5) + 1, 23, now)); a = G.motion_clips()
+    now = month.at("2027-01-10 12:00"); month.room(_room_for(_price(5) + 1, 27, now)); a = G.motion_clips()
     month.made(9); month.fresh(); b = G.motion_clips()                                               # nine made and none of the room spent: the others get more
     assert a == 5 and b > a, (a, b)
 
 
 def test_share_does_not_move_inside_one_short(month):
-    now = month.at("2027-01-05 12:00"); month.room(_room_for(_price(6) + 1, 23, now)); a = G.motion_clips(); assert a == 6
+    now = month.at("2027-01-05 12:00"); month.room(_room_for(_price(6) + 1, 27, now)); a = G.motion_clips(); assert a == 6
     month.box["room"] -= 700; assert G.motion_clips() == 6 and LK.clip_count() == 6 and G.d_clip_s() == 30.0      # its own pictures are paid: the plan, the price and the buy still read one figure
     month.made(1); assert G.motion_clips() == 5, G.motion_share()                                    # the next Short is asked anew
     month.box["room"] += 90000; month.setting("MONTH_CAP_OVERRIDES", "2026-12=15203"); assert G.motion_clips() == 12      # his tap is read at once
@@ -77,8 +77,8 @@ def test_a_resumed_short_is_planned_priced_and_bought_on_one_share(month):
     from tests.test_s1d_plan import SC
     from tests.test_format_c import tl_of
     from whatifs import formats as FMT
-    now = month.at("2027-01-05 12:00"); month.setting("SHORT_SIGHTS_ON", "TRUE"); month.room(_room_for(_price(8) + 1, 23, now)); assert G.motion_clips() == 8
-    month.fresh(); month.box["room"] = _room_for(_price(5) + 1, 23, now)                               # another job, less money
+    now = month.at("2027-01-05 12:00"); month.setting("SHORT_SIGHTS_ON", "TRUE"); month.room(_room_for(_price(8) + 1, 27, now)); assert G.motion_clips() == 8
+    month.fresh(); month.box["room"] = _room_for(_price(5) + 1, 27, now)                               # another job, less money
     est = SH.est_inr("D"); month.box["room"] -= 300
     with FMT.short_using("D"): pl = SH.plan(SC, tl_of(SC), "D")
     paid = [s for s in pl["shots"] if s["type"] == "kling" and s["src"] == "picture"]
@@ -86,15 +86,15 @@ def test_a_resumed_short_is_planned_priced_and_bought_on_one_share(month):
 
 
 def test_carried_shorts_share_what_is_left(month):
-    month.setting("MAKEUP_CARRY", "2027-01:3:0"); now = month.at("2027-01-20 12:00"); month.made(23)
+    month.setting("MAKEUP_CARRY", "2027-01:3:0"); now = month.at("2027-01-20 12:00"); month.made(27)
     month.room(_room_for(_price(5) + 1, 3, now)); sh = G.motion_share()
     assert sh["owed"] == 3 and sh["clips"] == 5, sh                                                    # not 12 for the first and nothing for the third
 
 
 def test_carry_does_not_thin_the_share(month):
-    now = month.at("2027-01-02 12:00"); month.room(_room_for(_price(6) + 1, 23, now)); a = G.motion_share()
+    now = month.at("2027-01-02 12:00"); month.room(_room_for(_price(6) + 1, 27, now)); a = G.motion_share()
     month.setting("MAKEUP_CARRY", "2027-01:5:0"); month.fresh(); b = G.motion_share()
-    assert MU.month_count("2027-01", now) == 28 and (a["owed"], a["clips"]) == (b["owed"], b["clips"]) == (23, 6), (a, b)
+    assert MU.month_count("2027-01", now) == 32 and (a["owed"], a["clips"]) == (b["owed"], b["clips"]) == (27, 6), (a, b)
 
 
 def test_december_shares_over_what_its_days_can_make(month):
@@ -106,7 +106,7 @@ def test_december_shares_over_what_its_days_can_make(month):
 def test_motion_clips_cold_does_not_recurse(month):
     month.at("2027-01-01 12:00"); was = sys.getrecursionlimit(); sys.setrecursionlimit(400)
     try:
-        for ask in (G.motion_clips, G.yields, lambda: G.tool_on("clip_sound"), lambda: SH.est_inr("D"), PU.jan_count, G.split, lambda: G.month_fit(4, 23), G.full_episode_inr):
+        for ask in (G.motion_clips, G.yields, lambda: G.tool_on("clip_sound"), lambda: SH.est_inr("D"), G.split, lambda: G.month_fit(4, 23), G.full_episode_inr):
             month.fresh(); ask()
     finally: sys.setrecursionlimit(was)
     assert G._assumed() is None
@@ -164,20 +164,20 @@ def _walk(month, mk, days, cap=None):
         ks.append(k); month.made(1, inr=est)
     return ks, why
 
-JAN_DAYS = [1 + (i * 30) // 22 for i in range(23)]
+JAN_DAYS = [1 + (i * 30) // 26 for i in range(27)]
 
-def test_a_walked_january_at_the_real_writing_bill_still_makes_all_23(month):
+def test_a_walked_january_at_the_real_writing_bill_still_makes_all_27(month):
     """The open rows, row 6 (23 Dec 2026): the writing counted at its real bill (Rs 124 at three scripts, not 45) takes clips, never a Short and never the room."""
     month.setting("SHORT_SCRIPT_INR", core.DEFAULTS["SHORT_SCRIPT_INR"][0])                         # the real bill: the shared fixture keeps the older price (test_tools_partb_money._shipped)
     ks, why = _walk(month, "2027-01", JAN_DAYS, cap=13250)
-    assert len(ks) == 23 and not why and min(ks) == 3 and ks == sorted(ks) and G.production_room_inr() >= 0, (ks, why)
+    assert len(ks) == 27 and not why and min(ks) == 3 and ks == sorted(ks) and G.production_room_inr() >= 0, (ks, why)
 
 
 def test_a_walked_january_never_passes_the_room(month):
     month.setting("SHORT_SCRIPT_INR", "0")                                                          # the share's own sums, pinned at the written allowance of before row 6 of the open rows
     ks, why = _walk(month, "2027-01", JAN_DAYS, cap=13250)
-    assert len(ks) == 23 and not why, (ks, why)
-    assert all(3 <= k <= 12 for k in ks) and min(ks) >= 4, ks
+    assert len(ks) == 27 and not why, (ks, why)
+    assert all(3 <= k <= 12 for k in ks) and min(ks) >= 3, ks      # 25 Dec 2026: 27 Shorts from the same money, the first ones get 3 clips
     assert ks == sorted(ks) and ks[19] - ks[0] <= 3, ks                                             # early_shorts_do_not_eat_late_ones: no Short gets fewer than one before it; the shut long video's money goes to the last three
     assert G.production_room_inr() >= 0, G.production_room_inr()
 
@@ -186,9 +186,9 @@ def test_untapped_january_refuses_the_last_shorts_and_says_so_once(month):
     month.at("2027-01-01 08:00"); G.split_tell(); tap = month.told("split")
     assert len(tap) == 1 and "January" in tap[0] and "Rs 20,000" in tap[0] and "carried to February" in tap[0] and "Rs 9,260" in tap[0], tap
     ks, why = _walk(month, "2027-01", JAN_DAYS)
-    assert 14 <= len(ks) < 23 and set(ks) == {3} and why, (ks, why)                                  # the opening moves in every one; the last wait
+    assert 14 <= len(ks) < 27 and set(ks) == {3} and why, (ks, why)                                  # the opening moves in every one; the last wait
     G.split_tell(); said = month.told("split"); assert len(said) == 2, said
-    left = 23 - len(ks); assert said[1] == ("Shorts wait: the rest of this month's money is kept for one long video until 27 January. It then pays 3 more Shorts with a moving opening; "
+    left = 27 - len(ks); assert said[1] == ("Shorts wait: the rest of this month's money is kept for one long video until 27 January. It then pays 3 more Shorts with a moving opening; "
                                             f"{left} are carried to February."), (said, len(ks))         # said on the 25th - and true at the month's end
     assert not month.told(MU.OWED_KIND) and all("Add Rs" not in t for t in said)                       # no card asks for money
     rows = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "split"]; assert all(json.loads(r["buttons"] or "[]") in ([], [["OK", "OK"]]) for r in rows), rows
@@ -196,13 +196,13 @@ def test_untapped_january_refuses_the_last_shorts_and_says_so_once(month):
 
 def test_a_month_with_nothing_kept_says_its_last_shorts_are_carried(month):
     month.setting("MONTH_CAP_OVERRIDES", "2027-01=13250"); month.at("2027-01-28 12:00"); month.made(20); month.room(100); aid = G.opening_tell()
-    assert aid and month.told("split") == ["Shorts wait: this month's money no longer pays a moving opening. 3 are carried to February."] and G.opening_tell() == ""
+    assert aid and month.told("split") == ["Shorts wait: this month's money no longer pays a moving opening. 7 are carried to February."] and G.opening_tell() == ""
 
 
 def test_the_freed_money_is_the_clips_never_a_builds(month):
     month.setting("SHORT_SCRIPT_INR", "0")                                                          # as above
     month.setting("MONTH_CAP_OVERRIDES", "2027-01=13250"); month.at("2027-01-01 08:00"); sh = G.motion_share()
-    assert 0 <= G.build_free_inr() <= sh["free_inr"] - sh["owed"] * sh["clips_inr"] + 1 < 23 * 21.1, (G.build_free_inr(), sh)      # what is left once every owed Short has its share: under one clip a Short
+    assert 0 <= G.build_free_inr() <= sh["free_inr"] - sh["owed"] * sh["clips_inr"] + 1 < 27 * 21.1, (G.build_free_inr(), sh)      # what is left once every owed Short has its share: under one clip a Short
 
 
 def test_no_short_of_the_plan_card_while_openings_are_paid(month):
@@ -213,7 +213,7 @@ def test_no_short_of_the_plan_card_while_openings_are_paid(month):
 
 def test_the_cap_and_the_count_are_untouched(month):
     month.at("2027-01-01 08:00"); keys = ("BUDGET_FLOOR_INR", "BUDGET_CEILING_INR", "MONTH_CAP_OVERRIDES", "PUSH_MONTH_SHORTS", "PUSH_SHORTS_PER_WEEK", "SHORTS_PER_MONTH", "SHORT_CLIP_S_MAX")
-    a = ([core.S(k) for k in keys], G.cap_inr(), MU.month_count("2027-01"), G.max_long_videos()); assert a[2] == 23
+    a = ([core.S(k) for k in keys], G.cap_inr(), MU.month_count("2027-01"), G.max_long_videos()); assert a[2] == 27
     month.setting("SHORT_MOTION_ON", "FALSE"); month.fresh(); b = ([core.S(k) for k in keys], G.cap_inr(), MU.month_count("2027-01"), G.max_long_videos())
     month.setting("SHORT_MOTION_ON", "TRUE"); month.fresh(); G.motion_clips(); G.split_tell()
     assert a == b == ([core.S(k) for k in keys], G.cap_inr(), MU.month_count("2027-01"), G.max_long_videos())
@@ -226,35 +226,15 @@ def test_owed_shorts_ask_him_for_no_money_while_the_share_decides(month):
     line = month.told("carry"); assert left > 0 and len(line) == 1 and "after this month's own" in line[0] and not month.told(MU.OWED_KIND), (left, line)
 
 
-# ------------------------------------------------------------------ his Google credit, and January's 27
+# ------------------------------------------------------------------ his Google credit (January is 27, its rate's sum: the code no longer decides 23 or 27, 25 Dec 2026)
 def _credit(month, inr): month.setting("GOOGLE_CREDIT_MONTH_INR", str(inr)); month.setting("GOOGLE_CREDIT_PAUSED", ""); month.setting("GOOGLE_CREDIT_PROVEN_AT", _iso(month.now))      # P1 B: and Google's bill shows it this month
 
 def test_credit_ahead_capped_by_google_lines(month):
-    now = month.at("2027-01-10 12:00"); month.room(_room_for(_price(4) + 1, 23, now)); base = G.motion_share(); assert base["ahead_inr"] == 0.0
+    now = month.at("2027-01-10 12:00"); month.room(_room_for(_price(4) + 1, 27, now)); base = G.motion_share(); assert base["ahead_inr"] == 0.0
     with G.assume((), None): gs, gl = G.google_parts()
-    _credit(month, 900000); month.fresh(); sh = G.motion_share(count=23)                        # (at the push's own count this much money would raise January to 27: P1 B)
-    assert sh["ahead_inr"] == pytest.approx(23 * gs + gl) and sh["free_inr"] == pytest.approx(base["free_inr"] + sh["ahead_inr"])      # never more than the lines Google bills
+    _credit(month, 900000); month.fresh(); sh = G.motion_share(count=27)                        # (at the push's own count)
+    assert sh["ahead_inr"] == pytest.approx(27 * gs + gl) and sh["free_inr"] == pytest.approx(base["free_inr"] + sh["ahead_inr"])      # never more than the lines Google bills
     _credit(month, 1000); month.fresh(); assert G.motion_share()["ahead_inr"] == pytest.approx(1000)
-
-
-def _december_good():
-    for i in range(5):
-        core.store().append("Specials", [{"kind": "short", "id": f"SHDEC{i}", "format": "D", "ts": f"2026-12-2{i}T06:00:00Z", "status": "POSTED", "made": f"2026-12-2{i}T07:00:00Z",
-                                          "steps": json.dumps({"stills": "1", "clips": "1"})}])
-
-def test_jan_27_needs_the_money(month):
-    _december_good(); now = month.at("2027-01-01 08:00")
-    month.room(_room_for(_price(5) - 1, 27, now)); month.fresh(); assert PU.jan_count() == 23                 # four clips at 27: the rate is good, the money is not
-    ev = json.loads(PU.jan_decision()["evidence"]); assert ev["count"] == 23 and ev["clips_at_27"] == 4 and "4 moving clips" in ev["why"], ev
-    assert "January: 23 Shorts, not 27" in month.told("strategy")[-1]
-
-def test_jan_27_when_the_rate_and_the_money_are_there(month):
-    _december_good(); now = month.at("2027-01-01 08:00"); month.room(_room_for(_price(5) + 1, 27, now)); month.fresh()
-    assert PU.jan_count() == 27 and json.loads(PU.jan_decision()["evidence"])["clips_at_27"] == 5
-
-def test_jan_is_not_decided_on_decembers_last_rupees(month):
-    _december_good(); month.at("2026-12-31 19:00"); month.room(900000); month.fresh()                       # 1 Jan in India, still December in the books
-    assert PU.jan_decide(month.now) is None and PU.jan_decision() is None
 
 
 def test_a_wait_the_split_makes_is_said_too(month):

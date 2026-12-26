@@ -114,12 +114,12 @@ def test_the_estimate_counts_the_split_pictures(setting, monkeypatch):
 
 
 def test_the_opening_stands_on_the_shorts_row_beside_its_target(setting, monkeypatch):
-    from whatifs import dash as DS, push as PU
+    from whatifs import dash as DS
     pl = _plan([3.0] * 15, 25, monkeypatch); ep = "SHP1ROW"
     SH.step(ep, "gate", "1"); SH._note_open(ep, pl); SH._put({"kind": "short", "id": ep, "format": "D", "ts": core.iso(), "status": "MAKING", "made": ""})
     st = json.loads(next(r for r in core.store().rows("Specials") if r["id"] == ep)["steps"])
     assert st == {"gate": "1", "open": {"clips": 3, "pictures": 3, "target": 5, "all": 5}}
-    assert "short gate 1 of 1 first time" in DS._pass_line() and PU.first_tries(core.now_utc().strftime("%Y-%m"))["stills"] == (0, 0)      # its other readers are not disturbed
+    assert "short gate 1 of 1 first time" in DS._pass_line()      # its other reader is not disturbed
     src = open(SH.__file__, encoding="utf-8").read(); assert "_note_open(ep, pl)" in src.split("def run(")[1]      # written by the run itself
 
 

@@ -42,7 +42,7 @@ def test_a2_one_wording_for_what_he_types_and_the_box_takes_the_balance(monkeypa
     assert "type the balance its own page shows now, in US dollars." in html and "type the amount" not in html, html      # the top-up mail
     page = open("mission_control/mission_control.html", encoding="utf-8").read()
     assert "USD you added" not in page and "Record USD ${v.toFixed(2)} added to" not in page                   # the box asks for the same thing
-    assert "Balance its page shows, USD" in page and "Type the balance ${b.name}'s own page shows now, in US dollars: 1 to 1,000." in page
+    assert "Balance its page shows, USD" in page and "Type the balance ${b.name}'s own page shows now, in US dollars: 0 to 1,000." in page
     _cost("fal", 12 * 99)
     assert DS.funded("fal", "30")[0] and abs(G._balance("fal") - 30.0) < 0.01             # first recharge: what he typed is what is left
     _cost("fal", 5 * 99)

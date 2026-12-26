@@ -901,6 +901,7 @@
   {
    "name": "gasp_man",
    "what": "a man gasps",
+   "off": "heard blind as a woman's gasp (24 Dec 2026): no script may place it",
    "maker": "ckvoiceover",
    "from": "freesound.org sound 401333",
    "licence": "CC0 1.0",

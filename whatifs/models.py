@@ -2,7 +2,7 @@
 from __future__ import annotations
 import base64, datetime as dt, hashlib, json, os, re, threading, time, concurrent.futures as cf
 import requests
-from whatifs.core import env, log, cost, S, store, iso, FAKE, status, note_degraded, JOB, lost, now_utc, safe_append
+from whatifs.core import env, log, cost, S, store, iso, FAKE, status, note_degraded, JOB, lost, now_utc, safe_append, set_setting
 
 ANTH = "https://api.anthropic.com/v1/"
 CLAUDE_FAMILIES = ("opus", "sonnet", "haiku", "fable")
@@ -150,6 +150,7 @@ def think_cap(task, eff):
     return min(THINK_ROOM_BY_EFFORT.get(eff or "medium", THINK_ROOM), S("THINK_CAP_DEFAULT", int) or 10 ** 9)
 OUT_CEILING = 64000
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
+CUTS, _CUT_LOCK = 2, threading.Lock()      # so many answers in a row cut at their limit: the role starts one effort lower (_cut)
 _NO_SAMPLING = set()              # models that rejected temperature once: not sent to them again in this job (saves a refused request per call)
 _NO_EFFORT = set()                # v8.11: models that rejected output_config.effort once (an older model): sent without it from then on
 _NO_PREWARM = set()               # v8.11: models that rejected a zero-output warm-up: the first job of a fan-out runs serially instead
@@ -290,12 +291,27 @@ def route(task):
         return chain, cls
     return task, CHAIN_EFFORT.get(task, "edit")
 
+LOWER = {"max": "high", "xhigh": "high", "high": "medium", "medium": "low", "low": "low", "": "medium"}      # what a cut answer is asked again at
+
+def _cut(task, eff, cut):
+    """The first answer of a call was cut at its limit, or came whole. Cut CUTS times in a row at one effort: the role starts one effort lower from then on, kept in the Sheet (EFFORT_CUT) for the jobs after this one -
+    the story writer was cut 13 times in two days, each answer paid and written again (26 Dec 2026). Never fails a call."""
+    try:
+        with _CUT_LOCK:
+            d = _json_setting("EFFORT_CUT"); mine = d.setdefault(task, {}); n = int(mine.get(eff) or 0)
+            if n >= CUTS or not (cut or n): return
+            mine[eff] = n + 1 if cut else 0; set_setting("EFFORT_CUT", json.dumps(d))
+        if mine[eff] == CUTS and LOWER[eff] != eff: log(f"{task}: its answers were cut {CUTS} times in a row at effort {eff or 'default'}: from now on it starts at {LOWER[eff]}", "WARN")
+    except Exception as e: log(f"a cut answer of {task} was not counted: {type(e).__name__}", "WARN")
+
 def effort_for(task, cls):
-    """The effort level a Claude call runs at: EFFORT_OVERRIDES[task] > EFFORT_<CLASS>. '' = do not send (the model's default)."""
+    """The effort level a Claude call runs at: EFFORT_OVERRIDES[task] > EFFORT_<CLASS>, one lower for each at which its answers kept being cut (_cut). '' = do not send (the model's default)."""
     ab = EFFORT_RUN.get(JOB.get("episode") or "", {}).get(task)
     e = str(ab or _json_setting("EFFORT_OVERRIDES").get(task) or (S("PREMISE_BENCH_EFFORT") if task == "bench" else "")
             or ("medium" if S("AI_SAVER_ON", bool) and task in SAVER_MEDIUM else "") or S("EFFORT_" + str(cls).upper()) or "").strip().lower()
-    return e if e in EFFORTS else ""
+    e = e if e in EFFORTS else ""; at = {} if ab else _json_setting("EFFORT_CUT").get(task) or {}
+    while int(at.get(e) or 0) >= CUTS and LOWER[e] != e: e = LOWER[e]
+    return e
 
 def _family(role):
     return role if role in CLAUDE_FAMILIES else "sonnet"
@@ -940,7 +956,8 @@ def _held(prov, r=None):
     now = time.monotonic()
     return any(now < _REFUSED.get(k, 0.0) for k in (prov, (prov, r)))
 
-OPUS_ALONE = ("story_writer", "story_director")      # the roles that ask no smaller model and no other maker when Opus does not answer
+OPUS_ALONE = ("story_writer", "story_director")      # the roles that ask no smaller model and no other maker when Opus does not answer; without Claude's money unwatched.standin writes
+_ONE_WRITER = {}         # film id -> "c" / "g": who began its story in this job (or the draft that waited: storyshort.write); the other one never goes on with it
 
 def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, search=False, episode=None, fake_key=None, fanout=False, _direct=False):
     """Never blocks: walks the fallback chain. Claude roles move to Gemini when Claude credit runs out.
@@ -975,8 +992,9 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
         raise RuntimeError("monthly budget cap reached; no new paid model calls will be started")
     chain = chain_for(role, episode)                                          # v12 V4c (step 2): a credit-only call walks Claude models only
     if task in OPUS_ALONE:                                                    # THE STEADY RECIPE (24 Dec 2026): a story of a smaller model is a worse film; no answer = a ready one is made (storyshort.story)
-        chain = [x for x in chain if x[1] == "opus"]
-        if not opus_allowed(): raise RuntimeError(f"no Opus today for {task}: its door is shut")
+        from whatifs import unwatched as UNW
+        by = "c" if wide else _ONE_WRITER.get(str(episode or "")); two = [] if by == "c" else UNW.standin(begun=by == "g"); chain = two or ([] if by == "g" else [x for x in chain if x[1] == "opus"])
+        if not two and (by == "g" or not opus_allowed()): raise RuntimeError(f"no Opus today for {task}: its door is shut")
     if chain_key in ("opus", "fable") and not opus_allowed(): chain = [x for x in chain if x[1] not in ("opus", "fable")] or chain
     if not claude_allowed(): chain = [x for x in chain if x[0] == "g"] + [x for x in chain if x[0] == "c"]     # v8.1: Claude stays the LAST resort (a stale balance estimate must never leave a role with no model)
     last = None; refreshed = False; parse_fails = 0; first = chain[0] if chain else None; eff = effort_for(task, ecls)
@@ -989,6 +1007,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
             try:
                 txt = (_claude(r, system, prompt, mt, temperature, search, episode, eff, fanout, task) if prov == "c"
                        else _gemini(r, str(system), prompt, mt, temperature, search, want_json, episode=episode))
+                if prov == "c" and not attempt: _cut(task, eff, False)
                 if want_json:
                     try: res = parse_json(txt)
                     except ValueError:
@@ -997,6 +1016,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 else: res = txt
                 if (prov, r) != first and chain_key in ("opus", "sonnet", "fable", "critic"): note_degraded(f"{task} answered by backup model {r}")
                 _drift_report(r)
+                if task in OPUS_ALONE and episode: _ONE_WRITER[str(episode)] = prov
                 from whatifs import steward as STW; STW.account_ok("claude" if prov == "c" else "google")      # list R: its recharge card, if one stands, leaves by itself
                 return _rtap(task, res) if (REPLY_TAPS and want_json) else res
             except Declined as e:
@@ -1006,7 +1026,8 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 if not S("TRUNC_RETRY_LOWER_EFFORT", bool):             # v8.x behaviour (only when the owner switches v9.2 off)
                     log(f"{task} via {r}: {e} - retrying once with more room", "WARN", episode); mt = min(32000, int(mt * 1.7)); continue
                 if attempt == 1: break                                   # v9.2: ONE retry per model, then the next model; never a bigger limit
-                lower = {"max": "high", "xhigh": "high", "high": "medium", "medium": "low", "low": "low", "": "medium"}[eff if eff in EFFORTS else ""]
+                if prov == "c": _cut(task, eff, True)
+                lower = LOWER[eff]
                 log(f"{task} via {r}: {e} - retrying ONCE at lower effort ({eff or 'default'} -> {lower}) with the same limit and a tighter instruction", "WARN", episode)
                 eff = lower; prompt = str(prompt) + TIGHT_NOTE; continue
             except ValueError as e:                            # not valid JSON: at most 3 such failures per call across the whole chain (each one is paid)
@@ -1021,6 +1042,8 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 time.sleep(3 + 5 * attempt)
                 if not refreshed and re.search(r"\b404\b|not[_ ]found", str(e), re.I):
                     refreshed = True; _refresh_models(r)
+    if task in OPUS_ALONE and not wide and chain[0][0] == "c" and _held("c") and _ONE_WRITER.get(str(episode or "")) != "c" and UNW.standin():      # Claude itself said that its money is gone
+        return ask(role, system, prompt, want_json, max_tokens, temperature, search, episode, fake_key, fanout, _direct)
     if wide: raise LaneClosed("no Claude model answered a credit-only call")        # v12 V4c (step 2): it never moves to another provider
     raise RuntimeError(f"all models failed for {task}: {last}")
 
@@ -1301,11 +1324,10 @@ def ask_watch(role, system, prompt, views, max_tokens=800, think=8000, waits=(90
     from whatifs.governor import monthly_cap_reached
     if monthly_cap_reached(maintenance=False): raise RuntimeError("monthly budget cap reached; no new paid model calls will be started")
     left = list(waits); last = None; eff0 = effort_for(task, ecls)
-    lower = {"max": "high", "xhigh": "high", "high": "medium", "medium": "low", "low": "low", "": "medium"}
     for prov, r in list(CHAINS[chain_key]):
         t = bool(tight)
         while True:
-            pr = str(prompt) + (TIGHT_NOTE if t else ""); eff = (lower[eff0 if eff0 in EFFORTS else ""] if t else eff0)
+            pr = str(prompt) + (TIGHT_NOTE if t else ""); eff = (LOWER[eff0] if t else eff0)
             s0 = _C.month_spend()
             try:
                 if prov == "c": txt = _claude(r, system, pr, max_tokens, 0.2, False, episode, eff, task=task, content=_watch_content(views, pr, caption), think=think)
@@ -1318,7 +1340,7 @@ def ask_watch(role, system, prompt, views, max_tokens=800, think=8000, waits=(90
                     log(f"{task} via {r}: unpaid failure ({type(e).__name__}) - the next model", "WARN", episode); break
                 if isinstance(e, Truncated):                                                     # (2) cut, paid: one tighter attempt; a tight attempt that is cut ends the call
                     if t: raise RuntimeError(f"{task}: the look was cut twice at its thinking room") from None
-                    log(f"{task} via {r}: cut - asking ONCE more, tighter (effort {eff0 or 'default'} -> {lower[eff0 if eff0 in EFFORTS else '']})", "WARN", episode); t = True; continue
+                    log(f"{task} via {r}: cut - asking ONCE more, tighter (effort {eff0 or 'default'} -> {LOWER[eff0]})", "WARN", episode); t = True; continue
                 log(f"{task} via {r}: paid and useless ({type(e).__name__}) - the next model", "WARN", episode); break      # (3)
             try: res = parse_json(txt)
             except ValueError as e:

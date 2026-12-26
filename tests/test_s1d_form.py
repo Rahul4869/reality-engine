@@ -6,7 +6,7 @@ from whatifs import core, formats as FMT, manage as MG
 def test_d_is_a_form_with_its_own_cells(setting):
     d = FMT.SHORTS["D"]
     assert d["camera"] == "scenes" and d["status"] == "on" and d["scenes"] == (12, 20) and d["share"] == "SHORT_SHARE_D" and d["caption_words"] == 3
-    assert (core.DEFAULTS["SHORT_SHARE_D"][0], core.DEFAULTS["SHORT_MIN_S_D"][0], core.DEFAULTS["SHORT_MAX_S_D"][0]) == ("0", "45", "75")
+    assert (core.DEFAULTS["SHORT_SHARE_D"][0], core.DEFAULTS["SHORT_MIN_S_D"][0], core.DEFAULTS["SHORT_MAX_S_D"][0]) == ("100", "45", "75")
     assert FMT.scenes_cells("D") == (0, 45.0, 75.0) and FMT.short_len("D") == (45.0, 75.0) and "D" not in FMT.short_shares()      # ships 0
     setting("SHORT_SHARE_D", "100"); assert FMT.short_shares().get("D") == 100
     setting("SHORT_MAX_S_D", "300"); assert FMT.short_len("D") == (45.0, FMT.PLATFORM_MAX_S)                                    # never past the platform's three minutes

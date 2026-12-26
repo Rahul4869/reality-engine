@@ -1,7 +1,7 @@
 """His one tap "Set Rs 20,000 a month" (T27 of job 26, his items 795, 826-830): one card, one tap of his on the dashboard writes six cells, and after it no month's cap is above its figure. JOB 34A A1 (the desk, 19 Dec 2026; his item 830: "his ONE tap"): there is no second tap - the Claude credit's floor and month cover are written by this one tap while the credit's lane is open, and no cover is held out of a month's cap. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import datetime as dt, functools, json
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting, scrub
+from whatifs.core import S, log, store, iso, month_entries, now_utc, parse_iso, set_setting, scrub
 
 KIND = "budget_all"
 CHOICE = "BUDGETALL 20000"
@@ -31,13 +31,14 @@ def cells(public="read", now=None):
     return (("BUDGET_ALL_IN_INR", ALL_IN), ("GITHUB_MONTH_MOST_INR", gh), ("BUDGET_FLOOR_INR", cap), ("BUDGET_CEILING_INR", cap), ("ELEVEN_MONTH_USD", "20"))
 OVERRIDES = {"2026-12": "15203"}                        # the month the tap names stands at its own figure (the other keys of the cell are his and kept). JOB 34A A1: December = Rs 20,000 less GitHub's December most at Rs 117 (USD 41 x 117 = Rs 4,797), no cover held out (it was 13,140)
 DROPPED = ("2027-01",)                                  # JOB 34A A1: no January entry - the tap takes the push's own January figure out, so January reads the cells like every later month (it was 8,340)
-TOTAL = 20000                                           # his Rs 20,000 a month for everything, Google AI Ultra inside it (his item 830)
+TOTAL = 20000                                           # his Rs 20,000 a month for everything (his item 830)
+MINE_LINE = f"Rs {int(ALL_IN):,} of your Rs {TOTAL:,} are the pipeline's; the rest is yours."      # item 1414: Google AI Ultra is dropped, its Rs 6,500 are his to place, never the pipeline's
 def _text(head):
     """The card's words: every part of his Rs 20,000, the month the tap names first, then every month from January (his item 1014)."""
     c = dict(cells()); gh = int(c["GITHUB_MONTH_MOST_INR"]); mk = _clock().strftime("%Y-%m")
     dec = "".join(f" {_month_name(m)}: AI and services Rs {int(v):,}, GitHub's machines at most Rs {TOTAL - int(v):,}." for m, v in OVERRIDES.items() if m >= mk)
-    return (f"{head}.{dec} {'From January' if dec else 'Every month'}: AI and services Rs {int(c['BUDGET_FLOOR_INR']):,}, GitHub's machines at most Rs {gh:,}, "
-            f"Google AI Ultra Rs {TOTAL - int(ALL_IN):,}.")
+    return (f"{head}.{dec} {'From January' if dec else 'Every month'}: AI and services Rs {int(c['BUDGET_FLOOR_INR']):,}, GitHub's machines at most Rs {gh:,}. "
+            f"{MINE_LINE}")
 
 def card_text(): return _text("Set Rs 20,000 a month for everything")              # help desk 3 (07:29 UTC 19 Dec): the words follow the cells
 def done_text(): return _text("Rs 20,000 a month for everything is set")
@@ -52,7 +53,7 @@ def done():
 
 def _parse(v):
     out = {}
-    for part in str(v or "").split(","):
+    for part in month_entries(v):
         k, _, x = part.strip().partition("=")
         if k.strip(): out[k.strip()] = x.strip()
     return out
@@ -122,12 +123,17 @@ def _github_part(now, mk):
     if MT.repo_public() is True: note += " The code is public, so its standard machines cost nothing now."      # ruling 8.3: the run's ONE visibility read
     return {"id": "github", "label": "GitHub's machines", "spent": spent, "most": most, "note": note}
 
-def _ultra_part(mk):
+def _plan_part(mk):
+    """A plan he typed himself into OWN_PLANS_INR; None when there is none, in this month or later."""
     x = own_plans(mk); later = next(((k, v) for k, v in sorted(_parse(S("OWN_PLANS_INR")).items()) if k > mk and v.strip("0. ")), None)
-    show = f"from {_month_name(later[0])}" if later and not x else ""
-    if x or not later: note = "A fixed price; you buy it yourself and the pipeline cannot see that bill." if x else "Not in this month's money."
-    else: note = f"Rs {float(later[1]):,.0f} a month from {_month_name(later[0])}; you buy it yourself."
-    return {"id": "ultra", "label": "Google AI Ultra", "spent": x, "most": x, "note": note, "show": show}
+    if not x and not later: return None
+    note = "A fixed price; you buy it yourself and the pipeline cannot see that bill." if x else f"Rs {float(later[1]):,.0f} a month from {_month_name(later[0])}; you buy it yourself."
+    return {"id": "own", "label": "Your own plan", "spent": x, "most": x, "note": note, "show": "" if x else f"from {_month_name(later[0])}"}
+
+def _yours(mk, free):
+    """The part of the month's money nothing holds (`free`) that is his and not the pipeline's: all of it above ALL_IN, less a plan he buys himself (in a month the tap names the pipeline has the whole TOTAL)."""
+    y = 0 if mk in OVERRIDES else TOTAL - int(ALL_IN) - own_plans(mk)
+    return y if 0 < y <= free else 0
 
 def month_parts(now=None):
     """The running month's whole Rs 20,000: {"month", "parts": [{"id", "label", "spent", "most", "note", "show"}], "spent", "most", "total", "over", "read",
@@ -135,10 +141,12 @@ def month_parts(now=None):
     for the tap); a month above it says by how much ("over"). Pure: it reads cells and rows, never the network. A figure not read is None, never 0."""
     from whatifs import notify as NT
     now = _clock(now); mk = now.strftime("%Y-%m")
-    parts = [_ai_part(now), _github_part(now, mk), _ultra_part(mk)]; most = sum(p["most"] for p in parts)
-    if most < TOTAL:
-        parts.append({"id": "rest", "label": "Not set for anything" if done() else "Waits for your tap", "spent": 0, "most": TOTAL - most,
+    parts = [p for p in (_ai_part(now), _github_part(now, mk), _plan_part(mk)) if p]; most = sum(p["most"] for p in parts)
+    yours = _yours(mk, TOTAL - most)
+    if TOTAL - most - yours > 0:
+        parts.append({"id": "rest", "label": "Not set for anything" if done() else "Waits for your tap", "spent": 0, "most": TOTAL - most - yours,
                       "note": "No part of the pipeline may use it." if done() else f"Not in use until you tap {BUTTON[0]}."})
+    if yours: parts.append({"id": "yours", "label": "Yours", "spent": 0, "most": yours, "note": MINE_LINE, "show": "not the pipeline's"})
     for p in parts:                                       # the figure as a screen or a mail shows it
         p["show"] = p.get("show") or (f"Rs {p['most']:,}" if p["id"] == "rest" else f"Rs {p['spent']:,} of Rs {p['most']:,}" if p["spent"] is not None else f"at most Rs {p['most']:,}")
     spent = sum(p["spent"] or 0 for p in parts); unread = [p["label"] for p in parts if p["spent"] is None]
@@ -162,11 +170,12 @@ def month_tile(now=None):
 def month_sum(now=None, ai=None):
     """One sentence: the parts of the running month's Rs 20,000 at their most (`ai`: another figure for AI and services - what a budget tap would set)."""
     now = _clock(now); mk = now.strftime("%Y-%m"); by = {p["id"]: p["most"] for p in month_parts(now)["parts"]}
-    a = int(round(by["ai"] if ai is None else ai)); rest = TOTAL - a - by["github"] - by["ultra"]
+    a = int(round(by["ai"] if ai is None else ai)); own = by.get("own", 0); rest = TOTAL - a - by["github"] - own; yours = _yours(mk, rest); rest -= yours
     return (f"Your Rs {TOTAL:,} for {_month_name(mk)}: AI and services Rs {a:,}, GitHub's machines at most Rs {by['github']:,}"
-            + (f", Google AI Ultra Rs {by['ultra']:,}" if by["ultra"] else "")
+            + (f", your own plan Rs {own:,}" if own else "")
             + (f", {'not set for anything' if done() else 'kept for your Rs 20,000 tap'} Rs {rest:,}" if rest > 0 else "")
-            + (f". That is Rs {-rest:,} above your Rs {TOTAL:,}." if rest < 0 else "."))
+            + (f". That is Rs {-rest:,} above your Rs {TOTAL:,}." if rest < 0 else ".")
+            + (f" {MINE_LINE}" if yours else ""))
 
 @_told
 def most_line():

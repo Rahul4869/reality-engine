@@ -1,0 +1,893 @@
+{
+ "id": "song",
+ "set": "wrote-itself",
+ "title": "What If Everyone Heard The Song In Your Head?",
+ "moment": "I hope nobody ever hears the stupid little song I sing to my dog when we are alone.",
+ "well": "BELONGING",
+ "power": "The song in his head comes out of his ears as fat golden notes, and everybody hears it.",
+ "other_title": "What If People Could Hear The Song In Your Head?",
+ "rule": "The song in his head plays out loud, and whoever hears it has it in his own head too.",
+ "sign": "fat golden music notes that pop out of the ears of everyone who has the song: first his, then the boss's, then a whole city's, at last the dog's",
+ "why_twice": "In the very first picture he holds up the dog's photograph and the empty loop, and the song stops exactly where the dog should bark.",
+ "never": "no singing mouths: lips stay shut while the notes come out of the ears; no headphones, no loudspeaker, no radio, no microphone, no stage, no sheet of music, no writing on the photograph",
+ "one_question": {
+  "question": "The song asks 'Who's a good, good boy?' and stops: who will answer it?",
+  "asked": 1,
+  "answered": 9
+ },
+ "mood": {
+  "main": "PLAYFUL",
+  "second": "TENDER",
+  "turn_beat": 3,
+  "back_beat": 8
+ },
+ "plant": {
+  "what": "the empty loop of the red dog leash",
+  "first": "He holds it up in the very first picture, beside the photograph of the dog.",
+  "pays": 9
+ },
+ "core": {
+  "want": "He wants his lost dog back.",
+  "choice": "He stops hiding the silly song and lets the whole city hear it.",
+  "cost": "Looking cool: from now on everybody knows what he sings to his dog.",
+  "ending": "At the beginning the song asks and nobody barks; at the end the dog barks himself, into the boss's waiting ear."
+ },
+ "built": "chain",
+ "topic_words": [
+  "song",
+  "head"
+ ],
+ "send_to": "a woman to her boyfriend: this is you with the dog when you think I am asleep",
+ "own_question": "Which song would your boss hear right now?",
+ "openings": [
+  {
+   "say": "Everyone hears the song in your head.",
+   "screen": "YOUR SONG. OUT LOUD.",
+   "picture": "A sunny meeting room, side view: the young man and the boss stand nose to nose, both large, lips shut. The young man holds up two things between them: in his left hand a big photograph of a small sandy dog, one ear up, the other hanging, in his right hand a red dog leash with an EMPTY loop. Fat golden music notes shoot out of both his ears and hit the boss's bald head; the boss's duck necktie stands straight out in the gust."
+  },
+  {
+   "say": "Everyone hears the song in your head.",
+   "screen": "NO OFF BUTTON",
+   "picture": "Large, in bright sun: the young man's head from the side, lips shut, eyes rolled towards his own ear, out of which one golden music note as big as a melon squeezes itself. He holds up a red dog leash with an EMPTY loop and a big photograph of a small sandy dog. Smaller golden notes already bounce off the bald head of the boss, who stands nose to nose with him."
+  },
+  {
+   "say": "Everyone hears the song in your head.",
+   "screen": "DO NOT THINK OF A SONG",
+   "picture": "A sunny meeting room, side view: the young man stands nose to nose with the boss, eyes squeezed shut, cheeks round with effort, a red dog leash with an EMPTY loop and a big photograph of a small sandy dog held up between them. Fat golden music notes shoot out of both his ears all the same and bounce off the boss's bald head; the duck necktie flies up."
+  },
+  {
+   "say": "Everyone hears the song in your head.",
+   "screen": "THE SONG GOT OUT",
+   "picture": "A sunny meeting room, side view: sheets of paper hang in the air, the boss's duck necktie lies over his shoulder, his moustache is blown to one side. Nose to nose with him the young man, lips shut, holds up a red dog leash with an EMPTY loop and a big photograph of a small sandy dog, the last fat golden music notes still leaving both his ears."
+  },
+  {
+   "say": "Everyone hears the song in your head.",
+   "screen": "THEY ALL HEAR IT",
+   "picture": "A sunny meeting room, seen along the table: in front, large, the young man and the boss stand nose to nose; the young man holds up a red dog leash with an EMPTY loop and a big photograph of a small sandy dog. Out of his ears two thick streams of golden music notes pour over the boss's bald head and lift his duck necktie."
+  }
+ ],
+ "figures": [
+  {
+   "id": "YOU",
+   "who": "the young man",
+   "voice": "HE",
+   "words": "The young man: a grown man of about twenty-seven, slim, a mop of black curls, round thin-rimmed glasses, big dark-brown eyes, thick black eyebrows, warm light-brown skin, clean shaven, a soft chunky-knit MOSS-GREEN cardigan over a cream T-shirt, dark-grey trousers that end above the ankles. On his right foot one BROWN leather shoe; on his left foot no shoe at all, only a thick bright ORANGE knitted sock."
+  },
+  {
+   "id": "GRUBB",
+   "who": "the boss",
+   "voice": "MAN",
+   "words": "The boss: a grown man of fifty-eight, broad and heavy, bald, a big grey-brown moustache, small stern eyes under bushy eyebrows, pink cheeks, a grey suit, a white shirt, a wide WINE-RED necktie with a pattern of small yellow ducks, black shoes."
+  },
+  {
+   "id": "BISCUIT",
+   "who": "Biscuit",
+   "voice": "",
+   "animal": true,
+   "words": "Biscuit: a small round sandy-coloured dog, thick soft fur, one ear standing up and the other ear hanging down, big shiny dark eyes, a dark button nose, short legs, a curled tail, no collar."
+  }
+ ],
+ "places": [
+  {
+   "id": "OFFICE",
+   "words": "A long meeting room high above the city, honey-coloured late sun, a pale wooden table with white papers, tall windows with two wings, blue sky and warm roofs behind the glass."
+  },
+  {
+   "id": "BRIDGE",
+   "words": "A high old stone bridge at blue dusk, one warm street lamp, behind it a huge city climbing up the hills in deep blue, small warm windows."
+  },
+  {
+   "id": "CITY",
+   "words": "The whole city from above at blue dusk: deep blue roofs, small warm windows, a harbour and the dark sea at the far edge."
+  },
+  {
+   "id": "PIER",
+   "words": "The far end of a long wooden pier over a calm dark sea at blue dusk, one small warm lamp on a post, silver-brown planks, an old crate."
+  }
+ ],
+ "seeds": [
+  {
+   "what": "the boss's hand behind his ear",
+   "first_beat": 3,
+   "matters_beat": 9
+  },
+  {
+   "what": "the name Biscuit, called from the bridge, and his photograph",
+   "first_beat": 4,
+   "matters_beat": 7
+  }
+ ],
+ "beats": [
+  {
+   "feeling": "caught out",
+   "place": "OFFICE",
+   "figures": [
+    "YOU",
+    "GRUBB"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "Everyone hears the song in your head.",
+     "shot": 1
+    },
+    {
+     "who": "YOU",
+     "tone": "smile",
+     "say": "Who's a good, good boy?",
+     "shot": 2
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "low",
+     "say": "That is your boss.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.7,
+     "start": "A sunny meeting room, side view: the young man and the boss stand nose to nose, both large, lips shut. The young man holds up two things between them: in his left hand a big photograph of a small sandy dog, one ear up, the other hanging, in his right hand a red dog leash with an EMPTY loop. Fat golden music notes shoot out of both his ears and hit the boss's bald head; the boss's duck necktie stands straight out in the gust.",
+     "end": "The golden music notes are as big as apples now, the necktie lies over the boss's shoulder, white papers sail off the table; the young man still holds up the photograph and the red leash, lips shut.",
+     "act": "The song pushes out of the young man's head, so the notes pour from both his ears faster and faster; both his hands stay up with the photograph and the leash, only his eyebrows climb; the wind of the notes throws the necktie over the boss's shoulder.",
+     "camera": "side view with both faces large from the first frame, then a quick push into the gap between the two noses",
+     "hero": false,
+     "crowd": "a few colleagues, small, at the far end of the long table"
+    },
+    {
+     "seconds": 2.7,
+     "start": "The boss's face fills the picture: small stern eyes, pink cheeks, the big moustache blown to one side, golden music notes bouncing off his bald head.",
+     "end": "The boss has not blinked once; his bushy eyebrows sit deep over his eyes, and one last golden note rolls slowly across his bald head.",
+     "act": "The song is sung straight into the boss's face, so his eyebrows sink lower and lower and his cheeks turn a deeper pink; both his hands stay down.",
+     "camera": "locked, close, he looks straight past us at the young man",
+     "hero": false,
+     "figures": [
+      "GRUBB"
+     ],
+     "same": 1,
+     "take": "on",
+     "near": "the boss's face"
+    }
+   ],
+   "sound": {
+    "room": "quiet meeting room",
+    "inside_of": "",
+    "heart": [
+     96,
+     110
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "humming",
+      "shot": 1,
+      "at": 0.0
+     },
+     {
+      "what": "cloth_flap",
+      "shot": 1,
+      "at": 0.5
+     },
+     {
+      "what": "paper",
+      "shot": 1,
+      "at": 1.3
+     },
+     {
+      "what": "grunt",
+      "shot": 2,
+      "at": 2.2
+     }
+    ]
+   },
+   "question": "What will the boss do to him now?",
+   "because": "",
+   "carry": {
+    "kind": "sound",
+    "what": "the song in his head, heard from the first frame"
+   }
+  },
+  {
+   "feeling": "glee",
+   "place": "OFFICE",
+   "figures": [
+    "GRUBB"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "wicked",
+     "say": "Whoever hears it catches it.",
+     "shot": 1
+    },
+    {
+     "who": "GRUBB",
+     "tone": "surprised",
+     "say": "Who's a good, good boy?",
+     "shot": 2,
+     "heard": "unseen"
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 1.8,
+     "start": "The boss alone, close, head and shoulders, lips shut under the big moustache, eyes squeezed nearly shut under a rain of golden music notes, both hands half raised, the sunny meeting room behind him.",
+     "end": "One golden note has popped out of the boss's own left ear; both his palms lie flat on his bald head and his eyes are wide open.",
+     "act": "The song has got into the boss: a note pops out of his left ear, so he claps both palms on his bald head.",
+     "camera": "snaps close to his head and stays there",
+     "hero": false
+    },
+    {
+     "seconds": 1.8,
+     "start": "The boss, close, both palms flat on his bald head, eyes wide open, lips shut, one golden note at his left ear.",
+     "end": "Fat golden notes leave both the boss's ears; his cheeks are deep pink and his eyes slide from side to side to see who has heard it.",
+     "act": "His own head sings now, so note after note pops out of both his ears; his palms press down on his bald head, and only his eyes move.",
+     "camera": "locked, close",
+     "hero": false,
+     "same": 3,
+     "take": "on"
+    }
+   ],
+   "sound": {
+    "room": "meeting room",
+    "inside_of": "",
+    "heart": [
+     112,
+     124
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "plop",
+      "shot": 1,
+      "at": 0.4
+     },
+     {
+      "what": "clap_one",
+      "shot": 1,
+      "at": 0.8
+     },
+     {
+      "what": "plop",
+      "shot": 2,
+      "at": 0.3
+     },
+     {
+      "what": "plop",
+      "shot": 2,
+      "at": 1.0
+     }
+    ]
+   },
+   "question": "Will he throw him out, or sing along?",
+   "because": "BECAUSE the song was sung into the boss's face, the boss has it in his own head now.",
+   "carry": {
+    "kind": "figure",
+    "what": "the boss under the golden notes"
+   }
+  },
+  {
+   "feeling": "suspense, then a sting",
+   "place": "OFFICE",
+   "figures": [
+    "GRUBB",
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "GRUBB",
+     "tone": "quiet",
+     "say": "And? What comes next?",
+     "shot": 1
+    },
+    {
+     "who": "YOU",
+     "tone": "quiet",
+     "say": "Then he barks.",
+     "shot": 2
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "soft",
+     "say": "He has been gone three days.",
+     "shot": 3
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 1.9,
+     "start": "The boss, close, his palms sinking from his bald head; all at once the air is empty, not one note.",
+     "end": "The boss leans far towards us, one hand cupped behind his ear, eyebrows high, waiting.",
+     "act": "The song has stopped in the middle and the boss cannot bear it, so he leans in towards us and his right hand goes behind his ear; his left hand sinks.",
+     "camera": "still for a breath, then he comes nearer by himself",
+     "hero": false,
+     "figures": [
+      "GRUBB"
+     ],
+     "same": 4,
+     "take": "on"
+    },
+    {
+     "seconds": 1.8,
+     "start": "The big photograph of the small sandy dog, held up in the young man's left hand, fills the picture.",
+     "end": "The photograph, nearer: the dog's face with one ear up and one ear down.",
+     "act": "The young man holds the photograph still; only the view goes nearer.",
+     "camera": "a slow push to the dog's face in the photograph",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "same": 1,
+     "take": "picture",
+     "near": "the photograph of the small sandy dog",
+     "part": "his left hand with the photograph"
+    },
+    {
+     "seconds": 2.2,
+     "start": "The EMPTY loop of the red dog leash hangs from the young man's right hand, large, nothing in it but air.",
+     "end": "The empty loop has grown until it frames the whole picture, a round red hole with nobody in it.",
+     "act": "Nobody pulls at the leash, so it hangs still; only the view goes nearer.",
+     "camera": "a slow push into the empty loop",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "same": 1,
+     "take": "picture",
+     "near": "the empty loop of the red dog leash",
+     "part": "his right hand with the leash"
+    }
+   ],
+   "sound": {
+    "room": "meeting room gone silent",
+    "inside_of": "",
+    "heart": [
+     100,
+     72
+    ],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "stop",
+      "shot": 1,
+      "at": 0.0
+     },
+     {
+      "what": "go",
+      "shot": 1,
+      "at": 0.6
+     },
+     {
+      "what": "floor_creak",
+      "shot": 1,
+      "at": 0.7
+     },
+     {
+      "what": "keys_jingle",
+      "shot": 3,
+      "at": 0.2
+     },
+     {
+      "what": "breath_in",
+      "shot": 3,
+      "at": 1.4
+     }
+    ]
+   },
+   "question": "Where is the one who barks?",
+   "because": "BECAUSE the boss has the song in his own head now, he must know how it goes on.",
+   "carry": {
+    "kind": "figure",
+    "what": "the boss with both palms on his bald head"
+   }
+  },
+  {
+   "feeling": "missing him, with a smile",
+   "place": "BRIDGE",
+   "figures": [
+    "YOU",
+    "GRUBB"
+   ],
+   "lines": [
+    {
+     "who": "GRUBB",
+     "tone": "rising",
+     "say": "Biscuit!",
+     "shot": 1,
+     "heard": "far"
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "quiet",
+     "say": "Two voices are too small for a city.",
+     "shot": 1
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.4,
+     "start": "Blue dusk. Seen from behind, the huge boss and the slim young man stand side by side on a high bridge under one warm lamp, both hands at their mouths. Each has a knitted cap pulled down over both ears, the boss's far too small; one golden music note squeezes out under each cap. The red leash with its empty loop hangs from the young man's wrist. Before them a huge city climbs up the hills, house over house.",
+     "end": "The two men are only two small dots under one lamp, and the city fills the whole picture.",
+     "act": "They have both called and nobody answers, so they stay as they are, hands at their mouths, listening.",
+     "camera": "starts at their two backs and pulls away, further and further, until they are tiny",
+     "hero": false,
+     "take": "picture",
+     "wears": "both men: a knitted cap over both ears, orange on the young man, yellow on the boss"
+    }
+   ],
+   "sound": {
+    "room": "wind high up, a far city",
+    "inside_of": "YOU",
+    "heart": [
+     84,
+     66
+    ],
+    "event": "miss",
+    "breath": "YOU",
+    "music": "heart",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "wind_whistle",
+      "shot": 1,
+      "at": 0.2
+     }
+    ]
+   },
+   "question": "How can he ever be heard in all that?",
+   "because": "BECAUSE the boss has seen the empty loop, he has come along to look for the dog.",
+   "carry": {
+    "kind": "object",
+    "what": "the red leash with its empty loop"
+   }
+  },
+  {
+   "feeling": "courage, cheeky",
+   "place": "BRIDGE",
+   "figures": [
+    "YOU",
+    "GRUBB"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "rising",
+     "say": "But a silly song goes everywhere. So you let it out.",
+     "shot": 1
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.9,
+     "start": "The bridge at blue dusk, from the front, under the warm lamp: the young man on the left, large, holds his orange knitted cap with both hands, still over his ears; it bulges with golden light. The boss on the right looks at him from the side, his small yellow cap on his bald head. A few people walking by have stopped and grin at them.",
+     "end": "The young man holds the cap high in the air, black curls standing up, a broad stream of golden music notes pours from his ears over the whole bridge into the blue sky; small golden notes pop out of the ears of the people walking by.",
+     "act": "The young man takes a breath and tears the cap off with both hands, so the notes burst out of his ears in a golden stream; the boss's yellow cap flies off by itself, and the people who grinned grab their own ears.",
+     "camera": "starts close on the young man's face, then pulls out and up fast as the cap comes off",
+     "hero": false,
+     "crowd": "four or five people walking by, small",
+     "wears": "both men: a knitted cap over both ears, orange on the young man, yellow on the boss"
+    }
+   ],
+   "sound": {
+    "room": "wind high up, the city far below",
+    "inside_of": "",
+    "heart": [
+     90,
+     124
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "breath_in",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "cloth_flap",
+      "shot": 1,
+      "at": 1.2
+     },
+     {
+      "what": "plop",
+      "shot": 1,
+      "at": 1.7
+     },
+     {
+      "what": "laugh_short",
+      "shot": 1,
+      "at": 2.2
+     },
+     {
+      "what": "birds_take_off",
+      "shot": 1,
+      "at": 2.8
+     }
+    ]
+   },
+   "question": "How far can the silliest song in the world go?",
+   "because": "BECAUSE two voices were too small, he stops hiding the one thing that jumps from head to head.",
+   "carry": {
+    "kind": "figure",
+    "what": "the young man before the whole city"
+   },
+   "mood": "EPIC"
+  },
+  {
+   "feeling": "awe, then holding one's breath",
+   "place": "CITY",
+   "figures": [
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "breathless",
+     "say": "The night bus has it. The mayor has it.",
+     "shot": 1
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "whisper",
+     "say": "Then a whole city waits for one bark.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.4,
+     "start": "The whole city from high above at blue dusk, small warm windows. A broad river of glowing golden music notes runs from a bridge in front over the roofs and down into the streets. Far behind, the thin line of a pier in the dark sea.",
+     "end": "The golden river has forked into every street and reached the harbour; its first notes float out over the dark water towards the thin pier.",
+     "act": "Every head that hears the song sends it on, so the golden river forks from street to street and runs away from us to the sea.",
+     "camera": "flies low over the roofs along with the notes, then rises until the sea is seen",
+     "hero": true,
+     "figures": [],
+     "crowd": "tiny people at open windows and on roofs"
+    },
+    {
+     "seconds": 2.9,
+     "start": "The young man's face on the bridge, large, black curls standing up, golden music notes hanging motionless in the air around him.",
+     "end": "Closer: only his eyes behind the round glasses, wide and wet, and one golden note that does not fall.",
+     "act": "The song has come to the place where the bark belongs, so he holds his breath and listens; nothing moves.",
+     "camera": "a very slow push to his eyes",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "place": "BRIDGE",
+     "same": 9,
+     "take": "held",
+     "near": "the young man's face"
+    }
+   ],
+   "sound": {
+    "room": "a city that hums",
+    "inside_of": "",
+    "heart": [
+     124,
+     92
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "chant",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "bus_brakes",
+      "shot": 1,
+      "at": 1.0
+     },
+     {
+      "what": "stop",
+      "shot": 2,
+      "at": 0.0
+     }
+    ]
+   },
+   "question": "Does anybody answer?",
+   "because": "BECAUSE he let it out, the song jumps from the people on the bridge to everybody.",
+   "carry": {
+    "kind": "object",
+    "what": "the golden river of notes"
+   },
+   "mood": "EPIC"
+  },
+  {
+   "feeling": "hope",
+   "place": "PIER",
+   "figures": [
+    "BISCUIT"
+   ],
+   "lines": [],
+   "shots": [
+    {
+     "seconds": 3.0,
+     "start": "Blue dusk at the far end of a long wooden pier: Biscuit sits alone beside an old crate, large in the picture, his sandy fur tousled, one ear up, the other hanging, his head low. The dark sea lies behind him. One single golden music note floats down out of the sky towards his dark nose and lights up his face.",
+     "end": "Biscuit stands on all fours, the hanging ear now straight up like the other one, chin high, eyes shining, two fat golden notes in the air above him.",
+     "act": "The note touches his nose, so his hanging ear springs up; he jumps to his feet, plants his front paws and barks twice, and with each bark a golden note leaps out of him.",
+     "camera": "at the dog's own height, locked until the ear goes up, then a small quick push",
+     "hero": false
+    }
+   ],
+   "sound": {
+    "room": "small waves",
+    "inside_of": "",
+    "heart": [
+     80,
+     130
+    ],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "go",
+      "shot": 1,
+      "at": 0.0
+     },
+     {
+      "what": "glass_chime",
+      "shot": 1,
+      "at": 0.8
+     },
+     {
+      "what": "dog_bark",
+      "shot": 1,
+      "at": 1.8
+     },
+     {
+      "what": "dog_bark",
+      "shot": 1,
+      "at": 2.4
+     }
+    ]
+   },
+   "question": "But who can hear him, so far out?",
+   "because": "BECAUSE the river of notes reached the harbour, one of them came down on the pier.",
+   "carry": {
+    "kind": "object",
+    "what": "one golden music note in the air"
+   }
+  },
+  {
+   "feeling": "joy, laughing out loud",
+   "place": "CITY",
+   "figures": [
+    "GRUBB",
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "GRUBB",
+     "tone": "surprised",
+     "say": "Woof! Woof!",
+     "shot": 2,
+     "heard": "unseen"
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.0,
+     "start": "The golden river of notes lies over the whole city, its first notes out over the dark water by the pier.",
+     "end": "The golden river has run all the way back over the roofs to the bridge in front.",
+     "act": "Every head that hears the two barks sends them on, so the river turns round and races home, street by street, to the bridge.",
+     "camera": "flies home over the roofs with the notes, fast",
+     "hero": false,
+     "figures": [],
+     "same": 10,
+     "take": "back",
+     "crowd": "tiny people at open windows and on roofs"
+    },
+    {
+     "seconds": 2.4,
+     "start": "The bridge at blue dusk under the warm lamp: the young man and the boss stand nose to nose again, both large, side view. The boss's lips are shut, his eyes huge, both his hands half raised; two fat golden music notes have just popped out of his ears into the young man's face and blow his black curls back.",
+     "end": "The young man has thrown both arms around the boss and laughs with wet eyes; the boss stands stiff as a post, arms sticking out, cheeks pink.",
+     "act": "The answer has come out of the boss's own ears, so the young man stares for one moment, then throws both arms around him; the boss's hands stay in the air.",
+     "camera": "locked on the two noses for the bark, then a small jolt with the hug",
+     "hero": true,
+     "figures": [
+      "YOU",
+      "GRUBB"
+     ],
+     "place": "BRIDGE"
+    }
+   ],
+   "sound": {
+    "room": "a city that cheers",
+    "inside_of": "",
+    "heart": [
+     126,
+     138
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 2,
+    "hits": [
+     {
+      "what": "whooping",
+      "shot": 1,
+      "at": 0.6
+     },
+     {
+      "what": "plop",
+      "shot": 2,
+      "at": 0.1
+     },
+     {
+      "what": "plop",
+      "shot": 2,
+      "at": 0.4
+     },
+     {
+      "what": "hug_cloth",
+      "shot": 2,
+      "at": 1.3
+     },
+     {
+      "what": "grunt",
+      "shot": 2,
+      "at": 1.6
+     }
+    ]
+   },
+   "question": "Will they get to him?",
+   "because": "BECAUSE a bark jumps from head to head just as the song did, the answer finds the one who asked.",
+   "carry": {
+    "kind": "sound",
+    "what": "the two barks: first from Biscuit, then out of the boss"
+   }
+  },
+  {
+   "feeling": "love, with a grin",
+   "place": "PIER",
+   "figures": [
+    "YOU",
+    "BISCUIT",
+    "GRUBB"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "warm",
+     "say": "And in his head?",
+     "shot": 1
+    },
+    {
+     "who": "YOU",
+     "tone": "soft",
+     "say": "Who's a good, good boy?",
+     "shot": 2,
+     "heard": "unseen"
+    },
+    {
+     "who": "GRUBB",
+     "tone": "quiet",
+     "say": "And? What comes next?",
+     "shot": 3
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 1.8,
+     "start": "Biscuit stands at the end of the pier, both ears up, front paws planted, looking straight at us.",
+     "end": "He is in the middle of a great leap towards us, all four paws off the planks, ears flying, and fills the picture.",
+     "act": "He sees who is coming down the pier, so he runs straight at us over the planks, faster and faster, and jumps.",
+     "camera": "low over the planks, waits for him, then tips back as he jumps",
+     "hero": false,
+     "figures": [
+      "BISCUIT"
+     ],
+     "same": 12,
+     "take": "on"
+    },
+    {
+     "seconds": 2.5,
+     "start": "The pier at blue dusk under the small warm lamp. The young man has dropped to his knees and Biscuit has just landed on his chest, front paws on his shoulder, his head right through the loop of the red leash. The young man's arms are closing around the dog. Golden music notes float out of the dog's own two ears. Behind them the huge boss stands bent forward, hands on his knees, out of breath.",
+     "end": "The young man holds quite still, his cheek against the sandy fur; a last golden note leaves the dog's ear. The boss has lifted his head.",
+     "act": "The dog has jumped into his arms, so the young man rocks back with both arms around him; then he hears what comes out of the small ears, stops rocking and listens. The boss stays bent.",
+     "camera": "starts on all three of them, then glides to the dog's ears",
+     "hero": false
+    },
+    {
+     "seconds": 2.8,
+     "start": "The dog's face over the young man's shoulder, close, the red loop round the dog's neck, the air empty of notes; beside it the boss bends down, one hand cupped behind his ear, eyebrows high, very near.",
+     "end": "Biscuit's muzzle is open and the boss's big moustache is blown flat to one side; the boss's eyes are squeezed shut and he smiles.",
+     "act": "The boss cannot bear the gap, so he holds his ear right to the dog's nose; Biscuit barks into it twice, and the moustache flies to one side.",
+     "camera": "locked, close on the ear and the nose",
+     "hero": false,
+     "same": 16,
+     "take": "on"
+    }
+   ],
+   "sound": {
+    "room": "small waves",
+    "inside_of": "",
+    "heart": [
+     130,
+     88
+    ],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "small_feet",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "hug_cloth",
+      "shot": 2,
+      "at": 0.1
+     },
+     {
+      "what": "plop",
+      "shot": 2,
+      "at": 0.7
+     },
+     {
+      "what": "dog_bark",
+      "shot": 3,
+      "at": 1.7
+     },
+     {
+      "what": "dog_bark",
+      "shot": 3,
+      "at": 2.2
+     }
+    ]
+   },
+   "question": "And what would come out of my dog's head?",
+   "because": "BECAUSE the bark showed them the way, they ran out to the pier, and in the dog's head the same song has been playing all along, in his voice.",
+   "carry": {
+    "kind": "sound",
+    "what": "the bark that was missing in the song"
+   }
+  }
+ ],
+ "first_frame": "YOUR HEAD PLAYS OUT LOUD. NO OFF BUTTON.",
+ "thumb": {
+  "shot": 1,
+  "words": "NO MUTE"
+ }
+}

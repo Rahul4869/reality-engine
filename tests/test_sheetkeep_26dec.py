@@ -60,7 +60,7 @@ class _R:
 @pytest.mark.parametrize("body, said", [({"error": {"code": "image_prohibited_content", "message": "words of the prompt"}}, "image_prohibited_content"), ({"error": {"code": 400, "status": "INVALID_ARGUMENT", "message": "x"}}, "invalid_argument"), ({"error": {"code": "IMAGE_SAFETY"}}, "image_safety"), ([], ""), (None, ""), ({"error": "no"}, ""), ({"error": {"code": "a b <c>"}}, "")])
 def test_the_makers_own_reason_is_kept_and_its_line_stays_as_it_was(monkeypatch, body, said):
     monkeypatch.setattr(SK, "_key", lambda who: "k"); http = type("H", (), {"post": staticmethod(lambda *a, **k: _R(body))})
-    assert SK._gem({}, http) == ("failed", None, "Google refused the request (400)") and SK.reason() == said and SK.reason() == ""      # read once: a later no of another seller never carries it
+    assert SK._gem({}, http) == ("failed", None, f"declined (400): {said}" if said in SK.BLOCKED else "Google refused the request (400)") and SK.reason() == said and SK.reason() == ""      # read once: a later no of another seller never carries it
     ok = type("H", (), {"post": staticmethod(lambda *a, **k: type("R", (), {"status_code": 200, "json": lambda self: {}})())}); SK._gem({}, ok); assert SK.reason() == ""
 
 def test_the_log_and_the_card_say_the_makers_code_word_and_words_it_refuses_are_not_sent_again(one, monkeypatch, tmp_path, capsys):
@@ -108,3 +108,8 @@ def test_no_judge_takes_the_film_the_desk_looks_at_and_no_money_waits_for_one(on
     p = SPL.alone(); sec = SPL.planned(p["film"]["script"])[-1]["end"]; q = dict(p, alone=False); line = lambda x: SF.price(5, 2, sec, SF._shown(x, sec))["lines"]["judge"]
     assert line(p) == 0 and line(q) > 0
     row = {"kind": SF.KIND, "status": DOOR.NO_VERDICT, "yt_id": ""}; core.store().append("Specials", [dict(row, id="SF1", format="alone"), dict(row, id="SF2", format="set")]); assert [f[0] for f in DOOR.waiting()] == ["SF2"]
+
+def test_a_refusal_in_a_sentence_is_said_in_our_own_word_and_never_in_its_words(monkeypatch):
+    """The sentence may repeat the order's words; the reason must still be read: likeness is mended by other looks, not by asking again."""
+    monkeypatch.setattr(SK, "_key", lambda who: "k"); body = {"error": {"code": 400, "status": "INVALID_ARGUMENT", "message": "THE SECRET ORDER could not be drawn due to interests of third-party content providers"}}
+    s, _j, why = SK._gem({}, type("H", (), {"post": staticmethod(lambda *a, **k: _R(body))})); assert s == "failed" and SK.declined(why) and "SECRET" not in why and SK.reason() == "third-party" and "third-party" in why

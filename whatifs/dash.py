@@ -236,7 +236,8 @@ def _felt_line():
 def _sheet_line():
     """JOB 30 E6: the figure's sheet on the Videos card - '' while stage 1 is off and once the sheet is filed (its address never reaches his page);
     else 'not yet set' with the reason the pipeline's last look left (SHORT_SHEET_NOTE), and what that means for him."""
-    if not S("STAGE1_FORM_D_ON", bool) or str(S("SHORT_SHEET_FILE") or "").strip(): return ""
+    from whatifs import storyshort as STY
+    if STY.on() or not S("STAGE1_FORM_D_ON", bool) or str(S("SHORT_SHEET_FILE") or "").strip(): return ""      # B13: no story waits for it
     why = str(S("SHORT_SHEET_NOTE") or "").strip().partition(" ")[2].strip() or "the pipeline has not looked for it yet"
     return f"The figure's sheet: not yet set ({why}). No Short in the new form is made until it is."
 
@@ -363,10 +364,11 @@ def _modes():
         return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": "One long case a week (Saturdays), Shorts kept, smaller research and chat caps."},
                 {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": "Two long cases a week (Tue + Sat), the full Shorts Lab, faces, research and chat."},
                 {"id": "growth", "name": "Growth", "cost": None, "text": "Standard plus a share of last month's revenue. Switches on by itself when revenue arrives."}]
-    sh = S("SHORTS_PER_MONTH", int); stay = " A tap switches to this mode from now on, until you tap another; with no tap the mode you are in stays."
-    return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": f"At most {S('RUNWAY_MAX_LONG_PER_MONTH', int)} long videos and {sh} Shorts a month, smaller research and chat." + stay},
-            {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": f"At most {S('STANDARD_MAX_LONG_PER_MONTH', int)} long videos and {sh} Shorts a month, the full Shorts Lab, faces, research and chat." + stay},
-            {"id": "growth", "name": "Growth", "cost": None, "text": f"Standard plus a share of last month's revenue: up to {S('GROWTH_MAX_LONG_PER_MONTH', int)} long videos a month. It switches on by itself when revenue arrives, unless you tapped Runway or Standard. A tap here lets it switch by itself again."}]
+    from whatifs import governor as G
+    sh = G.shorts_plan(); most = lambda cell: G.max_long_videos() if G.long_first() else S(cell, int); stay = " A tap switches to this mode from now on, until you tap another; with no tap the mode you are in stays."
+    return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": f"At most {most('RUNWAY_MAX_LONG_PER_MONTH')} long videos and {sh} Shorts a month, smaller research and chat." + stay},
+            {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": f"At most {most('STANDARD_MAX_LONG_PER_MONTH')} long videos and {sh} Shorts a month, the full Shorts Lab, faces, research and chat." + stay},
+            {"id": "growth", "name": "Growth", "cost": None, "text": f"Standard plus a share of last month's revenue: up to {most('GROWTH_MAX_LONG_PER_MONTH')} long videos a month. It switches on by itself when revenue arrives, unless you tapped Runway or Standard. A tap here lets it switch by itself again."}]
 
 HEALTH_NOTE = {"ok": "",
                "none": "No run has been read yet, so there is nothing to judge. This is not a green light.",
@@ -640,8 +642,9 @@ def _plain_plan(now=None):
     from whatifs import allin as AI, governor as G, owner_view as OV, push as PU
     now = now or now_utc(); out = []
     m = (_videos().get("month") or {}); lg, sh = m.get("long") or {}, m.get("shorts") or {}
-    stories = bool(OV.next_story(now)) and not lg.get("done")                # the older long videos rest while the stories are made
-    out.append("This month: " + ("" if stories else f"{lg.get('done', 0)} of {lg.get('plan', 0)} long videos and ") + f"{sh.get('done', 0)} of {sh.get('plan', 0)} Shorts made.")
+    from whatifs import storyshort as STY
+    lf = G.long_first(); stories = not lf and bool(OV.next_story(now)) and not lg.get("done")                # the older long videos rest while the stories are made
+    out.append("This month: " + ("" if stories else f"{lg.get('done', 0)} of {lg.get('plan', 0)} long {'films' if lf else 'videos'} and ") + f"{sh.get('done', 0)} of {sh.get('plan', 0)} Shorts made.")
     from whatifs import setfilm as SF
     b = SF.bar(now); step = next((x["name"] for x in (b or {}).get("steps", []) if x["state"] in ("now", "held")), "")
     if b and step: out.append(f"Long film '{b['title']}': {'held at' if any(x['state'] == 'held' for x in b['steps']) else 'now at'} {step}.")      # Job 61: the set's long film, one plain line
@@ -653,7 +656,7 @@ def _plain_plan(now=None):
     out.append(f"Money this month: Rs {G.own_spend_inr():,.0f} used of Rs {G.cap_inr():,.0f} for AI and services. {AI.month_tile(now)}")
     if PU.on(now):
         w = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int)))[0]
-        out.append(f"The push runs {PU.till()}: {w} Shorts a week, a winner followed daily.")
+        out.append(f"The push runs {PU.till()}: {'' if STY.on() else f'{w} Shorts a week, '}a winner followed daily.")
     y = _yardstick(now)                                                          # DASH1 Y: his 15-day yardstick, one line while it stands
     if y: out.append(y)
     return [l.replace("*", "") for l in out][:6]
@@ -1271,6 +1274,7 @@ def _videos():
     sp = G.split(now)
     from whatifs.manage import MADE_STATUSES                                       # FACE2 F11: "done" on his page = films really made this month (the money door's own count is untouched)
     made = sum(1 for e in store().rows("Episodes") if str(e.get("slot_et") or "").startswith(now.strftime("%Y-%m")) and str(e.get("status") or "").upper() in MADE_STATUSES)
+    if G.long_first(): made = G.long_videos_this_month(now)                        # long films first: the long story films made, not the older long videos
     making = max(0, G.long_videos_this_month(now) - made)                         # REVIEW1 A7: the money door's count less the made ones - one month, one count, told in two parts
     return {"month": {"long": {"done": made, "making": making, "plan": G.max_long_videos()}, "shorts": {"done": sp["made"], "plan": sp["plan"]},
                       "src": "Episodes, Specials; plan: the long videos of this spending mode and SHORTS_PER_MONTH; in the making: the money door's count of the month less the made ones"},
@@ -1308,8 +1312,12 @@ def _balance_rows():
         return {"id": k, "name": RECHARGE[k][0], "what": RECHARGE[k][1], "v": None if v is None else round(v, 2), "unit": "USD",
                 "inr": None if v is None or k == "github" else round(v * fx), "src": src, "state": state, "until": until, "videos": None,
                 "auto": bool(auto and k in ("fal", "claude")), "url": urls[k], "fund": k, "note": note,
-                "hint": "" if k == "github" else "Right without a recharge too: it sets the count straight." + (f" In US dollars: {google_rupees()}." if k == "google" else "")}
-    ours = lambda k: f"Counted by the pipeline, not {RECHARGE[k][0]}'s own figure."      # MONEY SCREEN C1
+                "hint": "" if k == "github" else "Right without a recharge too: it sets the count straight." + (f" In US dollars: {google_rupees()}." if k == "google" else "") + free(k)}
+    def free(k):                                       # BOARD row 17b (25 Dec 2026): the free Claude line is counted by itself (governor._balance): typed with the rest it would be counted twice
+        from whatifs.org import finance as FIN
+        c = FIN.lane() if k == "claude" else None; return f" Leave the free credit out (USD {c['left_inr'] / fx:.2f} by our count): it is counted by itself." if c else ""
+    read = S("BALANCE_READ_AT").partition("|")
+    ours = lambda k: f"fal's own figure, read on {_dword(read[0])}, less what was paid since." if k == "fal" and read[2] == "fal" else f"Counted by the pipeline, not {RECHARGE[k][0]}'s own figure."      # MONEY SCREEN C1
     out = []
     for k, prov in (("fal", "fal"), ("claude", "anthropic")):
         from whatifs.org import finance as FIN
@@ -1320,7 +1328,7 @@ def _balance_rows():
         if S(FUND_CELLS[k], float) <= 0 and not lane: out.append(row(k, None, None, "UNTRACKED", "not counted: no recharge recorded yet")); continue
         bal, days = G._balance(prov), G.runway_days(prov)
         if auto and bal > 0: days = None                      # the provider tops it up itself: no day it runs out, so never LOW
-        st = balance_word(bal, days)
+        st = balance_word(bal, days, bal <= 0.4)      # governor._left_ok: nothing is bought from here on
         out.append(row(k, bal, days, st, (f"the recharges recorded for {RECHARGE[k][0]}, minus its spending in Cost_Log" + (", plus the open Claude credit line" if lane else ""))
                        if G.fund_told(FUND_CELLS[k]) else f"the open Claude credit line only: no {RECHARGE[k][0]} recharge recorded yet", ours(k)))      # REVIEW1 A2: never a shipped default beside the line
     left = G.gemini_left_usd(); days = MG._pace_days("google", left)
@@ -1398,13 +1406,14 @@ def funded(svc, amount):
     if not cell: return False, "unknown service"
     try: usd = round(float(amount), 2)
     except ValueError: return False, "not a number"
-    if not (1 <= usd <= FUND_MAX_USD): return False, "the amount must be 1 to 1,000 US dollars"
+    if not ((1 if svc == "github" else 0) <= usd <= FUND_MAX_USD): return False, "the amount must be " + ("1" if svc == "github" else "0") + " to 1,000 US dollars"
     old = S(cell, float) if svc == "github" else lifetime_spend_usd({"claude": "anthropic"}.get(svc, svc))
     if svc == "google":
         from whatifs.org import finance as FIN
         old -= FIN.google_credit_paid_usd()      # group 2b, f: gemini_left_usd leaves out what his Ultra credit paid, so what is left stays what he typed
-    if svc == "claude": from whatifs import governor as GOVC; old -= GOVC.claude_credit_paid_usd(); set_setting("ANTHROPIC_FUNDED_AT", f"{iso()}|{old + usd:.2f}")      # C11: governor._balance leaves out what the free lines paid
-    set_setting(cell, f"{old + usd:.2f}")
+    if svc == "claude": from whatifs import governor as GOVC; old -= GOVC.claude_credit_paid_usd(); set_setting("ANTHROPIC_FUNDED_AT", f"{iso()}|{max(0.01, old + usd):.2f}")      # C11: governor._balance leaves out what the free lines paid
+    set_setting(cell, f"{max(0.01, old + usd):.2f}")      # 0.00 in the cell reads as "not told" (governor.fund_told): a typed 0 with nothing spent yet is a cent
+    if svc == "fal": set_setting("BALANCE_READ_AT", "")      # fal's own figure is read again at the next tick (unwatched.balances)
     if svc != "github": _close_topups(svc)
     else:
         try: _machine_raise_told(old + usd)      # T14 (F44): the raise he told withdraws this month's "nearly used" and "over" messages
@@ -1427,13 +1436,14 @@ def _fund_told(cell):
     or empty - S() would then read core.DEFAULTS (10 and 25 USD), an amount nobody loaded."""
     return any(r.get("key") == cell and str(r.get("value") or "").strip() for r in store().rows("Settings"))
 
-def _close_topups(svc):
+def _close_topups(svc, alone=False):
     """FACE2 F2: his recorded recharge closes the open top-up reminders that name this service (the success point closes its own rows, as
-    manage.kill_check does); what is still due is told again by the next daily money check, in fresh numbers. Returns how many closed."""
+    manage.kill_check does); what is still due is told again by the next daily money check, in fresh numbers. The mail's last words name fal and Claude whatever is low: they are not looked at.
+    alone (25 Dec 2026, fal's own daily figure): only a reminder that names no other service. Returns how many closed."""
     from whatifs import notify as NT
-    word = re.compile(r"\b" + re.escape(RECHARGE[svc][0]) + r"\b", re.I); n = 0
+    named = lambda k, r: re.search(r"\b" + re.escape(RECHARGE[k][0]) + r"\b", str(r.get("text") or "").partition("If you do nothing")[0], re.I); n = 0
     for r in NT.open_rows():
-        if r.get("kind") == "topup" and word.search(str(r.get("text") or "")):
+        if r.get("kind") == "topup" and named(svc, r) and not (alone and any(named(k, r) for k in RECHARGE if k != svc)):
             store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": f"done: you recorded a {RECHARGE[svc][0]} recharge"}); n += 1
     return n
 

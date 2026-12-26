@@ -237,7 +237,9 @@ def ai_answer(row):
     """What we answer when YouTube asks whether a film is altered or synthetic. It asks for a yes only where a viewer could take it for REAL (Help 14328491): a drawn film of ours says no; every other film says what the cell says."""
     return not drawn(row) and S("AI_LABEL_DEFAULT", bool)
 
-def drawn_id(film_id): return drawn(next((r for r in store().rows("Specials") if str(r.get("id") or "") == str(film_id)), None))
+def drawn_id(film_id):
+    r = next((r for r in store().rows("Specials") if str(r.get("id") or "") == str(film_id)), None)
+    return drawn(r or ({"kind": "long"} if any(str(e.get("episode_id") or "") == str(film_id) for e in store().rows("Episodes")) else None))      # a long film stands in tab Episodes alone (row L82, 25 Dec 2026)
 
 def want_youtube(tx, ai=None):
     from whatifs import publish as PUB
@@ -315,15 +317,24 @@ def no_way_up(now=None):
     n = len(out); return f"{n} finished Shorts wait because YouTube does not take them now: no new one is made until one of them is up" if n >= SHUT_OUT else ""
 
 WAIT_KEY = "pipeline_stop|films_wait|"
+ONE_KEY = "film_waits|"
 WHY_CARDS = tuple("pipeline_stop|" + k for k in ("yt_signin", "wrong_channel", "channel_same", "channel_none", "channel_mute", "channel_unmarked"))      # an open one of these says already why no film goes up, and what to do
 
 def way_up_tell(now=None):
-    """Every tick (24 Dec 2026): when no_way_up has held the new films back for a day he gets ONE card (of the kind "Production stopped"); it closes by itself once a film is up. A card he has seen is not sent again for the same stop."""
+    """Every tick (24 Dec 2026): when no_way_up has held the new films back for a day he gets ONE card (of the kind "Production stopped"); it closes by itself once a film is up. One film alone that waits so long shuts nothing and is told
+    with a line of its own (25 Dec 2026: 50 hours without a word). A card he has seen is not sent again for the same stop."""
     from whatifs import notify as NT
     now = now or now_utc(); out = _shut(now)
     if out is None: return
     if not out: NT.close_key("pipeline_stop|channel_mute", "no finished film waits any more")
-    if len(out) < SHUT_OUT: NT.close_key(WAIT_KEY, "YouTube takes the films again", prefix=True); return
+    for r in NT.open_rows():
+        if (k := str(r.get("dedupe_key") or "")).startswith(ONE_KEY) and k[len(ONE_KEY):] not in out: NT.close_key(k, "the film waits no more")
+    if len(out) < SHUT_OUT:
+        NT.close_key(WAIT_KEY, "YouTube takes the films again", prefix=True)
+        for sid, t in out.items():
+            if (now - t).total_seconds() < 24 * 3600 or any(r.get("dedupe_key") == ONE_KEY + sid for r in store().rows("Owner_Actions")) or any(str(r.get("dedupe_key") or "").startswith(WHY_CARDS) for r in NT.open_rows()): continue
+            NT.send("slot_skipped", "A finished Short has waited for more than a day: YouTube does not take it now. It is sent again by itself, new Shorts are still made, and this line leaves by itself once it is up. Nothing for you to do.", episode=sid, dedupe_key=ONE_KEY + sid)
+        return
     since = sorted(out.values())[SHUT_OUT - 1]; key = WAIT_KEY + iso(since)
     if (now - since).total_seconds() < 24 * 3600 or any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return
     if any(str(r.get("dedupe_key") or "").startswith((WAIT_KEY, *WHY_CARDS)) for r in NT.open_rows()): return
@@ -408,7 +419,7 @@ def _look_for(row, rec, now):
         if vid and S("POST_BY_HAND_ON", bool) and ST.told(row):      # row L54: its title on a video of another length, or on one YouTube never read to its end, is not it
             f = PUB.yt_file(vid)
             if f is None: raise RuntimeError(f"YouTube did not say how long {vid} is")
-            if not SH._as_long(row, f.get("sec")): vid = ""
+            if not SH._as_long(row, f.get("sec")) or f and SH._other_cut(row, f): vid = ""      # nor is an older cut of it (25 Dec 2026)
         if vid: PUB._ledger_add(vid, "short", "", said, now)      # 24 Dec 2026: a title proves no file - no fingerprint, so the public door stays shut for it and he is told (publicdoor.record_adopted)
     if not vid: return False
     out = (rec or {}).get("state") != SENDING and (PUB.yt_read(vid) or {}).get("privacy") == "public"      # everyone sees it already (a Sheet put back to an older copy): there is no door left to ask
@@ -692,7 +703,7 @@ def _youtube(row, path, digest, cov, tx, rec, now):
     if gated is False and not first and (_js((rec or {}).get("sent"), {}).get("status") or {}).get("privacyStatus") == "private": gated = _rebuild(vid, now, ai)      # CI-1: its record says the gate took it, its row is missing
     if gated: body["status"]["privacyStatus"] = "private"; want.pop("privacy", None)      # the gate's own receipt judges that row, never compare
     elif gated is None: want.pop("privacy", None)                                   # CG-1: HD_Wait unread - `compare` is not asked about the privacy this pass
-    if not (rec or {}).get("receipts") and DOOR.hand_vid(row["id"]) == vid: PUB.yt_dress(vid, body)      # row L36: it bears the file's name and nothing else yet; a refusal raises: it stays private, asked again
+    if not (rec or {}).get("receipts") and DOOR.hand_in(row["id"]) == vid: PUB.yt_dress(vid, body)      # row L36: put up by a person (our own upload has its words), it bears the file's name and nothing else yet; a refusal raises: it stays private, asked again
     got = PUB.yt_read(vid); rc = dict((rec or {}).get("receipts") or {}); was_paid = (rc.get("paid") or [""])[0]
     rc.update(compare("youtube", want, got) if got else {k: [SENT, "the upload could not be read back"] for k in want})
     if gated is False and got.get("privacy") == "private":                          # asked public, came back private: the lock - the detector alerts and production pauses (a gated Short: hdgate.go_public reads it; unread: not judged)
@@ -828,21 +839,25 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
 def outs(sid="", recs=None, long=True):
     """[(id, when)], a long video with no id: when every film of ours but `sid` went public or will. A Short: its minute on tab HD_Wait when it went up private (still waiting for HD =
     its upload; one that stays private never counts), else the ladder's clock, else the upload ledger's row (a job cut off between the two). A long video (not when long is False): its public time or its slot. Only films that are or will be
-    public count, so a wait for them always ends."""
+    public count, so a wait for them always ends. A long film is also a row of tab Specials of kind setfilm that is posted; with long=False none of those either."""
     from whatifs import hdgate as HG, ladder as LAD, publish as PUB
     st = store(); recs = _others(sid) if recs is None else recs
     up = {r.get("yt_id"): r.get("public_at") or r.get("ts") for r in st.rows(PUB.LEDGER)}; up.update({r.get("yt_id"): r["posted"] for r in LAD.rows() if r.get("posted")})
     up.update({r.get("vid"): r.get("public_at") if r.get("state") in (HG.PUBLIC, HG.CAP) else r.get("uploaded") if r.get("state") == HG.WAITING else "" for r in st.rows(HG.TAB)})
     sent = {str(r.get("id")) for r in recs if _out(r)} | {str(sid)}; hand = [(str(r.get("id")), r["posted"]) for r in LAD.rows() if r.get("posted") and str(r.get("id")) not in sent]      # 24 Dec 2026: put up by hand, so no record of ours sent it
     ts = [(str(r.get("id")), up.get(r["native_id"])) for r in recs if _out(r)] + hand + [("", e.get("public_at") or e.get("slot_et")) for e in (st.rows("Episodes") if long else []) if str(e.get("yt_id") or "").strip() and e.get("status") in ("SCHEDULED", "LIVE", "LIVE1")]
-    return [(i, t) for i, x in ts if (t := parse_iso(x))]
+    films = _long_films(); had = {i for i, _x in ts} | {str(sid)}
+    if long: ts += [(i, up.get(r["yt_id"], r.get("ts"))) for i, r in films.items() if i not in had and str(r.get("yt_id") or "").strip() and r.get("status") == "POSTED"]
+    return [(i, t) for i, x in ts if (long or i not in films) and (t := parse_iso(x))]
+
+def _long_films(): return {str(r.get("id")): r for r in store().rows("Specials") if r.get("kind") == "setfilm"}
 
 def gap_to(hit):
-    """The desk, 24 Dec 2026: a hit's follow-up stands beside the film of the day. {hit} = is the film one that follows a hit? Returns f(id) = the hours it keeps from that film of ours: PUBLIC_GAP_H from its own kind and
-    from a long video, makeup.OWED_GAP_MIN_H from a Short of the other kind."""
+    """The desk, 24 Dec 2026: a hit's follow-up stands beside the film of the day. {hit} = is the Short one that follows a hit? Returns f(id) = the hours it keeps from that film of ours: PUBLIC_GAP_H from a Short of its own
+    kind, makeup.OWED_GAP_MIN_H from a Short of the other kind, LONG_SHORT_GAP_H from a long film (an older long video has no id)."""
     from whatifs import makeup as MU, shorts2 as SH
-    h = S("PUBLIC_GAP_H", float); hits = {str(r.get("id")) for r in SH._rows() if SH.tells(r)}
-    return lambda i: h if not i or (i in hits) == bool(hit) else min(h, float(MU.OWED_GAP_MIN_H))
+    h = S("PUBLIC_GAP_H", float); hits = {str(r.get("id")) for r in SH._rows() if SH.tells(r)}; films = _long_films(); lg = S("LONG_SHORT_GAP_H", float)
+    return lambda i: lg if not i or i in films else h if (i in hits) == bool(hit) else min(h, float(MU.OWED_GAP_MIN_H))
 
 def _hits(sid):
     from whatifs import shorts2 as SH
@@ -1267,7 +1282,7 @@ def rule(sid, word=False):
     or `checks` = "his word (...)"), when only judgements kept it (shorts2.judged_only, asked now) - and no look of it could not look
     (`looked_not`): a record's word "pass" written by older code is never trusted over its own ledger. (The ladder's window is settle's own door;
     a late tap is the card's clock: notify.answer runs no handler on a card that closed.)"""
-    from whatifs import shorts2 as SH
+    from whatifs import shorts2 as SH, storyshort as ST
     row = _short_row(sid)
     if not row: return "it is not on record"
     if not str(row.get("made") or "").strip(): return "it was never made"
@@ -1277,6 +1292,7 @@ def rule(sid, word=False):
     if hand: return "it was posted by hand already"
     if row.get("status") == SH.HAND_WAITS: return "a person posts it"
     if two := _twin(row): return f"the same film is out already as {two}"
+    if str(row.get("slate") or "").startswith(ST.MARK) and ST.is_proof(row["slate"][len(ST.MARK):], ("proof", "alone")): return "its text is one the pipeline films once by hand: a person posts it, never the pipeline"      # 25 Dec 2026 (storyshort.paper_of)
     if row.get("status") == SH.TRIAL_KEPT: return "it is the trial film, which the pipeline never posts"      # READ_69 (24 Dec 2026): also not after his Resume
     ck = str(row.get("checks") or "").strip()
     if word or ck.lower().startswith(WORD):
@@ -1362,12 +1378,12 @@ def settle(now=None):
     except Exception: return []
     try: _missing_past(made, now)                                                   # v12 B7c (issue 115): past the window a Short's own memo closes itself
     except Exception as e: log(f"release settle: memos past the window not closed: {scrub(e)[:140]}", "WARN")
-    from whatifs import shorts2 as SH
+    from whatifs import publicdoor as DOOR, shorts2 as SH
     for sid, recs in sorted(by.items(), key=lambda x: not SH.tells(made.get(x[0]) or {})):      # a hit's next film first: the hours between two films then hold the older one
         row = made.get(sid)
         if not row or all(str(r.get("checked") or "").strip() for r in recs.values()): continue      # judged: finished
         t0 = parse_iso(row.get("made"))
-        if not t0 or (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)): continue      # past the ladder's window nothing is sent any more
+        if not t0 or (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)) and not DOOR.hand_in(sid): continue      # past the ladder's window nothing is sent any more - but what a person put up is opened (its card says so)
         try:
             if _busy(recs.values(), now): continue                                       # another run is sending it now: left alone for SENDING_H
             if any(r.get("state") in (QUEUED, RETRY, SENDING) for r in recs.values()):      # an old SENDING: its run died - looked for on the channel, then sent (_look_for)

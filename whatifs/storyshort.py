@@ -2,18 +2,21 @@
 # Cell STORY_ON. FALSE: nothing here is asked and every older Short is made exactly as before. TRUE: every new Short is a story. A story is a KIND of form D (its
 # script carries the key "story"), so the money doors, the assembly, the film judge's proof and the publishing of form D are used as they stand.
 from __future__ import annotations
-import hashlib, json, os, re, time, zlib
+import hashlib, json, os, re, threading, time, zlib
 
-from whatifs.core import iso, log, now_utc, quiet, S, safe_rows, scrub, store
+from whatifs.core import hushed, iso, log, now_utc, quiet, S, safe_rows, scrub, store
 from whatifs import formats as FMT, storyfx as FX, storylift as LIFT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
-BOOKS = {"STORY_BRAIN.md": "aaa1bceb577e40fbd0be7764f72be7afaf62f72a170b4ad113aabbbc94c8f21e",      # the writer's rule book and the moods, word for word as they were approved: another text is
+# The book is the prompt, so what the writer is NOT told stands here (25 Dec 2026): more law lines lost a blind test 0 to 3. "No new rule after second 5" and "the sign that returns" are asked by the judge (JUDGE); "a joke in a picture stands one
+# full second" and "what the words name is in the picture" are held by the motion law and the check of the pictures; "why the easy way out does not help" is one of the book's five questions: a lead, not tested.
+BOOKS = {"STORY_BRAIN.md": "bc0e326591280f52b45ed57aced0794176b1677a14dfe51ee189e9d45a02a7c7",      # the writer's rule book and the moods, word for word as they were approved: another text is
          "MOODS.md": "65e6a9ff15112f3f93e50ff289b832aeef7edc4b56f7349559a0d7f8f8c566da"}      # another book and needs its new sum here (tests/test_story_write.py)
 TAB = "Stories"
 WELLS = ("LOVE", "JEALOUSY", "RESPECT", "WHEN_I_AM_GONE", "ONE_MORE_TIME", "SAVING", "TEMPTATION", "FORBIDDEN", "ONLY_ONE", "BELONGING", "POWER_OR_WISH", "WONDER")      # the wells of the book's section 1, in its order
 MOODS = ("PLAYFUL", "EPIC", "TENDER", "MYSTERY")
 NARRATOR = "NARRATOR"
+COVER_DRAW = 420                # the longest sentence of a story's cover
 KIN = "mother father mum dad sister brother grandmother grandfather grandma grandpa wife husband son daughter"
 MARK = "story:"                 # a story's Short carries this and the story's id in the column "slate" of its row on Specials (told)
 VOICES = {                      # the voices a figure may speak with, as the writer reads them; a new kind is one line here and one in storysound.CAST
@@ -27,7 +30,7 @@ VOICES = {                      # the voices a figure may speak with, as the wri
     "CHILD": "a child",
     NARRATOR: "the narrator's own voice, for the one whose story it is",      # FOLLOW2 row 5 (23 Dec 2026)
 }
-TONES = ("close", "quiet", "whisper", "low", "calm", "warm", "soft", "smile", "amused", "wicked", "laughing", "quick", "surprised", "breathless", "rising", "breaking", "stiff")
+TONES = ("close", "quiet", "whisper", "low", "calm", "warm", "soft", "smile", "amused", "wicked", "laughing", "quick", "surprised", "breathless", "rising", "breaking", "stiff", "friend")
 HEARD = ("", "far", "unseen")      # from where a line is heard: from the front as every line, from far away, or near from somebody the picture does not show (storysound.heard)
 EVENTS = ("", "join", "apart", "miss", "away")      # what a heart does beside beating: two become one, two out of step, one beat missed, fainter and slower with every step
 MUSIC = ("bed", "heart", "out")      # the mood's music; notes on the heart's own beats; none
@@ -58,7 +61,10 @@ SHOT_MOST_S = 6.5               # a 5 s clip slowed 1.3 at most
 CORE = ("want", "choice", "cost", "ending")      # the story in four short lines (24 Dec 2026): no new one shares three of them with the last eight (again), and a viewer of the finished film is asked for all four (storyview)
 FACT_KEYS, MAY_KEYS = ("title", "moment", "well", "power", "rule"), ("sign", "why_twice")      # what a story must say, and what it says when it has it: the form allows both to stay empty
 BROKEN = ("json", "unsafe", "again", "length", "price", "raw")      # ALL that holds a story after its one rewrite: it cannot be read, it is not safe, it was told before, it cannot be told inside LEN_S, or one film's money does not carry it. Every other fault is a note (24 Dec 2026: no rule that rests on one remark or one film holds a story)
-UNSAFE_PICTURE = re.compile(r"\b(naked|nude|topless|underwear|lingerie|blood\w*|gore|corpses?|dead body|guns?|rifles?|pistols?|knife|knives|stab\w*|suicide|noose|hanging himself|hanging herself|cigarettes?|smoking|cocaine|syringes?|swastika)\b", re.I)
+UNSAFE_PICTURE = re.compile(r"\b(naked|nude|topless|underwear|lingerie|blood\w*|gore|corpses?|dead body|guns?|rifles?|pistols?|knife|knives|stab(?:s|bed|bing)?(?!(?:\W+(?:at|a|an|his|her|the|its|one|big|red|stiff|small)){0,4}\W+(?:fingers?|thumbs?|buttons?|air|papers?|page|keys?|screen|phone|map)\b)|suicide|noose|hanging himself|hanging herself|cigarettes?|smoking|cocaine|syringes?|swastika)\b", re.I)
+HARMLESS = re.compile(r"\bbloodhounds?\b|\bblood[- ](?:red|orange)\b|\b(?:water|glue|toy|squirt|bubble|nail|spray|heat|massage)[- ](?:guns?|pistols?)\b|\b(?:butter|bread|cake|cheese|table|plastic|toy)[- ]kni(?:fe|ves)\b|\bkni(?:fe|ves) and forks?\b|\bforks? and kni(?:fe|ves)\b"
+                      r"|\brifl(?:es?|ing) through\b|\bnaked eyes?\b|\bsmoking (?:hot )?(?:toasters?|engines?|cars?|ovens?|pans?|pots?|volcano(?:es)?|chimneys?|machines?|craters?|ruins|wires?|laptops?|phones?|shoes?|ears?|holes?|kettles?)\b"
+                      r"|\b(?:toaster|engine|car|oven|pan|pot|volcano|chimney|machine|crater|laptop|phone|kettle) (?:is|stands|sits|lies|comes out|starts) smoking\b", re.I)      # 25 Dec 2026: the same words where they mean no harm; taken out before UNSAFE_PICTURE looks
 _STOP = set("the and you your yours she her hers him his they them their has had have was were are its for from with into onto over under out off this that these those one two who whom what when where why how "
             "not but all any own very again still now then than there here only more most same another other others some every each both beside behind before after across around through down about".split())
 PAST_N = 120                    # the earlier stories a new one is held against: four months at one a day (row 30, 24 Dec 2026; it was ten, and the eleventh film back could be told again)
@@ -110,7 +116,20 @@ def book():
 # ------------------------------------------------------------------ reading what the writer handed in
 class Unread(ValueError): pass
 
-def _t(v, most=600): return " ".join(str(v if v is not None else "").split())[:most]
+_OVER = threading.local()
+def whole(do):
+    """(what do() gives, [every text it read that was longer than is kept: {"most", "long", "says" = how it begins, "lost" = how the part that fell off begins}]). NO WORD IS CUT IN SILENCE (25 Dec 2026): what a picture was about stood in letters 801 to 813."""
+    was, mine = getattr(_OVER, "list", None), []; _OVER.list = mine
+    try: got = do()
+    finally:
+        _OVER.list = was
+        if was is not None: was += mine
+    return got, [x for i, x in enumerate(mine) if x not in mine[:i]][:12]
+
+def _t(v, most=600):
+    x = " ".join(str(v if v is not None else "").split()); over = getattr(_OVER, "list", None)
+    if len(x) > most and over is not None: over.append({"most": most, "long": len(x), "says": x[:60], "lost": x[most:most + 120]})
+    return x[:most]
 
 def _f(v, lo, hi, name, digits=2):
     try: x = float(v)
@@ -148,6 +167,10 @@ def _dict(v, name):
 def _id(v, name): return re.sub(r"[^A-Z0-9_]", "", _need(v, name, 40).upper().replace(" ", "_")) or "X"
 
 def read(raw):
+    """_read, and in "cut" what of it was too long to be kept, for as long as nobody has written it shorter."""
+    st, cut = whole(lambda: _read(raw)); return dict(st, cut=cut) if cut else st
+
+def _read(raw):
     """The writer's JSON as the road uses it: every field there, every name one of its list, every number a number, nothing else. Raises Unread with the
     first thing that is wrong. What a story should be better at is not asked here (faults)."""
     raw = _dict(raw, "the answer"); raw = raw["story"] if isinstance(raw.get("story"), dict) else raw
@@ -160,7 +183,7 @@ def read(raw):
     st["mood"]["back_beat"] = _i(m.get("back_beat") or 0, 0, n, "mood.back_beat")
     if not st["mood"]["second"] or not st["mood"]["turn_beat"]: st["mood"].update(second="", turn_beat=0, back_beat=0)
     p = _dict(raw.get("plant") or {}, "plant"); st["plant"] = {"what": _t(p.get("what"), 200), "first": _t(p.get("first"), 300), "pays": _i(p.get("pays") or n, 1, n, "plant.pays")}      # empty = this story plants nothing
-    st["core"] = {k: _t(raw["core"][k], 200) for k in CORE if _t(raw["core"].get(k))} if isinstance(raw.get("core"), dict) else {}      # never a reason to refuse a story
+    st["core"] = {k: _t(raw["core"][k], 200) for k in CORE if _t(raw["core"].get(k), 200)} if isinstance(raw.get("core"), dict) else {}      # never a reason to refuse a story
     q = _dict(raw.get("one_question"), "one_question"); st["one_question"] = {"question": _need(q.get("question"), "one_question.question", 200), "asked": _i(q.get("asked"), 1, n, "one_question.asked"), "answered": _i(q.get("answered"), 1, n, "one_question.answered")}
     st["figures"] = []
     for f in _list(raw.get("figures"), "figures", 1, 8):
@@ -171,7 +194,7 @@ def read(raw):
     spots = [x["id"] for x in st["places"]]
     st["seeds"] = [{"what": _need(_dict(x, "a seed").get("what"), "a seed's what", 120), "first_beat": _i(x.get("first_beat"), 1, n, "a seed's first_beat"), "matters_beat": _i(x.get("matters_beat"), 1, n, "a seed's matters_beat")}
                    for x in _list(raw.get("seeds"), "seeds", 0, 12)]
-    st["beats"] = []; shots = 0; layers_bad = []
+    st["beats"] = []; shots = 0; layers_bad = []; stage_notes = []
     for k, b in enumerate(beats, 1):
         at = f"beat {k}"; b = _dict(b, at); figs = [_id(x, f"{at}: a figure") for x in _list(b.get("figures"), f"{at}: figures", 0, 6)]
         if set(figs) - set(ids): raise Unread(f"{at} names a figure that is not in figures: {', '.join(sorted(set(figs) - set(ids)))}")
@@ -200,24 +223,28 @@ def read(raw):
             if x.get("reverse") is not None:
                 if not isinstance(x["reverse"], bool): raise Unread(f"{at}: a shot's reverse is neither true nor false")
                 y.update({"reverse": True} if x["reverse"] else {})      # its finished clip runs backwards (storypics._back)
-            take = _pick(x.get("take"), (*TAKES, "clip", ""), f"{at}: take", ""); y.update({"near": _t(x["near"], 80)} if _t(x.get("near")) else {}); y.update({"flip": True} if x.get("flip") is True else {})
+            take = _pick(x.get("take"), (*TAKES, "clip", ""), f"{at}: take", ""); y.update({c: _t(x[c], 80) for c in ("near", "thing") if _t(x.get(c))}); y.update({"flip": True} if x.get("flip") is True else {})
             if light := _pick(x.get("light"), (*LIGHTS, ""), f"{at}: light", ""): y["light"] = light
             if take and take != "picture" and not y.get("same"): raise Unread(f"{at}: shot {shots} takes '{take}' and stands on no earlier shot (same)")
             if take == "clip": pass      # only in a paper of the desk's: that earlier picture is filmed a second time, a clip of its own (filmed), and may be seen nearer
             elif take == "back": y["reverse"] = True
             elif take or (y.get("same") and not y.get("reverse") and ({"near", "flip", "light"} & set(y) or x.get("lifted") or x.get("effect"))): y["take"] = take or "picture"      # taken again by code, nothing is bought (storytake)
             if x.get("effect"): y["effect"] = _pick(x["effect"], tuple(e.replace(" ", "_") for e in FX.EFFECTS), f"{at}: effect").replace("_", " ")
+            if x.get("written"):      # words our own code writes over the finished shot (storyfx.written); a paper of the desk's asks for them, the writer is not told of them
+                w = _dict(x["written"], f"{at}: written"); y["written"] = {"words": "" if not _t(w.get("words")) and _t(w.get("under")) else _need(w.get("words"), f"{at}: the written words", 200), "how": _pick(w.get("how"), tuple(h.replace(" ", "_") for h in FX.WRITTEN), f"{at}: written").replace("_", " "), **({"under": _t(w["under"], 12)} if _t(w.get("under")) else {})}
+                if len(y["written"]["words"]) > FX.WRITTEN_MOST: raise Unread(f"{at}: the written words are longer than {FX.WRITTEN_MOST} letters")
             if x.get("lifted"): y["lifted"] = LIFT.read(x["lifted"], at, shots, ids)      # cut out of an earlier picture and laid on this one by code
             if x.get("layers"):
                 from whatifs import storylayer as LAY
                 lay = LAY.read(x["layers"], at)
                 if bad := LAY.bad_shot(shots, x["layers"]): layers_bad.append(bad)
                 elif lay: y["layers"] = lay      # laid together and moved by code (storylayer); a file that is not there = drawn and filmed as its words say
+            if x.get("stage") and not y.get("layers"): stage_notes += _loose().read(x["stage"], f"{at}, shot {len(got) + 1}", y, ids); figs += [v for v in y["figures"] if v not in figs]      # loose pieces moved by code (storystage, stagefilm)
             got.append(y)
         for l in lines:
             if l["shot"] > len(got): raise Unread(f"{at}: a line begins on shot {l['shot']}, which is not there")
             if l["shot"] == 1: del l["shot"]
-        s = _dict(b.get("sound") or {}, f"{at}: sound"); h = _list(s.get("heart"), f"{at}: heart", 0, 2); h = [_i(v, 30, 180, f"{at}: a heart's rate") for v in (h * 2 if len(h) == 1 else h)]
+        s = _dict(b.get("sound") or {}, f"{at}: sound"); h = _list(s.get("heart"), f"{at}: heart", 0, 2); h = [] if h and not any(_t(v) not in ("", "0", "0.0") for v in h) else h; h = [_i(v, 30, 180, f"{at}: a heart's rate") for v in (h * 2 if len(h) == 1 else h)]
         inside = _t(s.get("inside_of"), 40).upper()
         if inside and inside != "BOTH" and inside not in ids: raise Unread(f"{at}: we are inside of {inside}, who is no figure")
         breath = _t(s.get("breath"), 40).upper()
@@ -231,7 +258,7 @@ def read(raw):
                                       "music": _pick(s.get("music"), MUSIC, f"{at}: music", "bed"), "silence": _i(s.get("silence") or 0, 0, len(got), f"{at}: silence"), "hits": hits},
                             "question": _t(b.get("question"), 200), "because": _t(b.get("because"), 240), "carry": {"kind": _pick(c.get("kind"), CARRIES + ("",), f"{at}: carry", ""), "what": _t(c.get("what"), 120)}})
     st["openings"] = [{"say": _t(x.get("say"), 300), "screen": _t(x.get("screen"), 60) if _words(x.get("screen")) <= SCREEN_WORDS else "", "picture": _t(x.get("picture"), 800)}      # never a reason to refuse a story: without them its own beat 1 stands
-                      for x in (raw.get("openings") if isinstance(raw.get("openings"), list) else []) if isinstance(x, dict) and _t(x.get("say")) and _t(x.get("picture"))][:OPENINGS]
+                      for x in (raw.get("openings") if isinstance(raw.get("openings"), list) else []) if isinstance(x, dict) and str(x.get("say") or "").strip() and str(x.get("picture") or "").strip()][:OPENINGS]
     w = [" ".join(re.findall(r"[a-z0-9']+", x.lower())) for x in (raw.get("topic_words") if isinstance(raw.get("topic_words"), list) else []) if isinstance(x, str)]; w = [x for x in w if x]
     st["topic_words"] = w if TOPIC_WORDS[0] <= len(w) <= TOPIC_WORDS[1] else []
     st["send_to"] = _t(raw.get("send_to"), 160) if isinstance(raw.get("send_to"), str) else ""
@@ -239,13 +266,18 @@ def read(raw):
     st["own_question"] = own_question(raw.get("own_question"), st)
     a = raw.get("ask_line") if isinstance(raw.get("ask_line"), dict) else {}; from whatifs.storycold import ASK_WORDS
     if 0 < _words(a.get("say")) <= ASK_WORDS and str(a.get("beat")).isdigit(): st["ask_line"] = {"beat": int(a["beat"]), "say": _t(a["say"], 80), "tone": a["tone"] if a.get("tone") in TONES else TONES[0]}      # said only in the films of the trial (storycold.asked)
+    if f := _find(raw.get("find")): st["find"] = f
     if c := _from(raw.get("from_comment")): st["from_comment"] = c
     if raw.get("built") in ("rule", "chain", "wishes"): st["built"] = raw["built"]      # the mix of the book's section 4 is counted by it (_mix)
     if 0 < _words(raw.get("first_frame")) <= SCREEN_WORDS + 3: st["first_frame"] = " ".join(_t(raw["first_frame"], 80).replace("/", " ").split())      # a paper of the desk's: the words of the first frame (storyrun.topic_line) and the cover (storyrun.cover_of)
     if isinstance(t := raw.get("thumb"), dict) and t.get("shot") in range(1, shots + 1): st["thumb"] = {"shot": t["shot"], "words": _t(t.get("words"), 40)}
+    if isinstance(c := raw.get("cover"), dict) and isinstance(c.get("draw"), str) and len(_t(c["draw"], COVER_DRAW)) >= 40:      # the cover in one sentence, for the cover step (board L107); its words are set by code
+        w, ids = _t(c.get("words"), 24), {f["id"] for f in st["figures"]}; st["cover"] = {"draw": _t(c["draw"], COVER_DRAW), "words": w if len(w.split()) <= 3 else "", "figures": [f for f in c.get("figures") or [] if f in ids][:3]}
     st["shape"], st["followed"] = _t(raw.get("shape"), 40), "no shape: it was not asked for one"
     st["screen"], st["opened"] = "", "its own first beat stands: " + ("the reader named none" if st["openings"] else "none were handed in")
+    if any(x.get("stage") for b in st["beats"] for x in b["shots"]): _loose().stand(st)
     if layers_bad: st["_layers_bad"] = layers_bad
+    if stage_notes: st["stage_notes"] = stage_notes      # what of a stage was no word of ours and was left out: it holds nothing (storydirect tells the director when it asks him once more anyway)
     return st
 
 
@@ -261,7 +293,7 @@ def marked(st, ep=""):
     invents a stranger in her coat. Two, because one alone (a foot in his sock) is a detail; never where it would buy a clip that nobody counted, and never in a shot that code lays together. In place; [(shot, figure)]."""
     was, own, out = set(filmed(st)), set(pictures(st)), []
     for k, x in enumerate(shots(st), 1):
-        if k not in own or x.get("layers") or x.get("wears") or x["figures"] and len(x["figures"]) > 3: continue
+        if k not in own or x.get("layers") or x.get("stage") or x.get("wears") or x["figures"] and len(x["figures"]) > 3: continue
         said = _marks(f"{x['start']} {x['act']} {x['end']}"); mine = lambda f: _marks(f"{f['words']} {f.get('sign') or ''}")
         for f in st["figures"]:
             if f["id"] in x["figures"] or len((said & mine(f)).difference(*(mine(o) for o in st["figures"] if o["id"] in x["figures"]))) < 2: continue      # what somebody named there wears too says nothing
@@ -278,6 +310,22 @@ def base(st, k):
     return k
 
 def laid(st, k): return shots(st)[k - 1].get("layers")      # is shot k laid together by code?
+
+def _loose():
+    from whatifs import stagefilm      # late: it reads this file
+    return stagefilm
+
+_ALONE = []
+def stages_on():
+    """Films of loose pieces: both cells or neither. STORY_STAGE_ON alone would ask nobody for a stage, since the director writes them, and it would lay a paper that has one without his rules: said once a job, and taken as off."""
+    if not S("STORY_STAGE_ON", bool): return False
+    if S("STORY_DIRECT_ON", bool): return True
+    if not _ALONE: _ALONE.append(1); log("STORY_STAGE_ON is TRUE and STORY_DIRECT_ON is not: only the director gives a shot its loose pieces, so films are made without them until both are TRUE", "WARN")
+    return False
+
+def staged(st, k):
+    """The stage shot k is laid from: loose pieces on an empty place, moved by code (storystage). None = it has none, it fell back to its own picture (stagefilm.drop), or the cell STORY_STAGE_ON is off: then its start, act and end say the shot, as every shot's do."""
+    x = shots(st)[k - 1]; return x["stage"] if x.get("stage") and not x.get("unstaged") and stages_on() else None
 
 def pictures(st): return [k for k in range(1, len(shots(st)) + 1) if base(st, k) == k and not (laid(st, k) or {}).get("ground")]      # the shots whose picture is drawn; one that is laid on a ground of the desk's own is not
 
@@ -301,17 +349,18 @@ def used(st, k, secs=None):
 
 def most_clips(): return min(CLIPS, S("STORY_CLIPS", int))
 
+_AHEAD = [False]                # True while a story is written for another day (write_ahead): its writing is no cost of its film (storyrun.WRITTEN)
 def planned():
     """So many new pictures and clips the writer plans a film with: the size rule, and less when the money of one film no longer carries it (a new cost line, a dearer maker): first a picture fewer, at most two, then a clip fewer. A story too dear for its film would be refused after it was written."""
     from whatifs import looks as LK, sellers as SL, storyrun as RUN
-    p, c, most, u = PICTURES, most_clips(), RUN.carried(), S("USD_INR", float)
+    p, c, most, u = PICTURES, most_clips(), RUN.carried(_AHEAD[0]), S("USD_INR", float)
     if most is None: return p, c
     a, b = LK.plan_usd() * u, SL.usd("clip_heygen_768_5s") * u; return next(((x, y) for y in range(c, 0, -1) for x in (p, p - 1, p - 2) if x * a + y * b <= most), (p - 2, 1))
 
 def prices():
     """What one picture and one clip more cost, in the writer's words: a price to plan with, and where the money of one film ends."""
     from whatifs import looks as LK, sellers as SL, storyrun as RUN
-    u = S("USD_INR", float); return f"one more costs about Rs {LK.plan_usd() * u:.0f}, one more clip about Rs {SL.usd('clip_heygen_768_5s') * u:.0f}" + (f"; all of them together may cost about Rs {most:.0f}, and a story past that is not filmed" if (most := RUN.carried()) is not None else "")
+    u = S("USD_INR", float); return f"one more costs about Rs {LK.plan_usd() * u:.0f}, one more clip about Rs {SL.usd('clip_heygen_768_5s') * u:.0f}" + (f"; all of them together may cost about Rs {most:.0f}, and a story past that is not filmed" if (most := RUN.carried(_AHEAD[0])) is not None else "")
 
 MOVES = re.compile(r"\b(?<!not )(?:push|pull|tilt|pan|track|follow|mov|glid|ris|sink|orbit|dolly|zoom|drift|circl|punch|shake|whip)\w*\b", re.I)      # a camera's words that say how it moves
 
@@ -321,7 +370,9 @@ def move_of(x, said=""):
 
 def filmed(st):
     """The numbers of the shots that must be real clips: a person is seen in them for longer than ALONE_S, or they are marked "hero", with or without a person."""
-    return [k for k, x in enumerate(shots(st), 1) if (x["hero"] or (x["figures"] and x["seconds"] > ALONE_S)) and not turned(st, k) and not x.get("layers") and not x.get("take")]
+    ks = [k for k, x in enumerate(shots(st), 1) if (x["hero"] or (x["figures"] and x["seconds"] > ALONE_S)) and not turned(st, k) and not x.get("layers") and not x.get("take")]
+    if not any(x.get("stage") for x in shots(st)): return ks
+    return _loose().bought(st, ks)      # one that is laid from pieces is none
 
 def trip(st):
     """The places in the order we are in them, each stay once."""
@@ -353,7 +404,7 @@ def shown(st, k):
     """All that is seen or heard in beat k (from 1), as one text: its lines, its pictures, its figures, its place, its sound."""
     b = st["beats"][k - 1]; who = {f["id"]: f["who"] for f in st["figures"]}; s = b["sound"]
     heart = "heart " if s["heart"] else ""
-    return " ".join([l["say"] for l in b["lines"]] + [x[c] for x in b["shots"] for c in ("start", "end", "act")] + [who[i] for i in b["figures"]] + [p["words"] for p in st["places"] if p["id"] in {x["place"] for x in b["shots"]}]
+    return " ".join([l["say"] for l in b["lines"]] + [x[c] for x in b["shots"] for c in ("start", "end", "act")] + [x["written"]["words"] for x in b["shots"] if x.get("written")] + [who[i] for i in b["figures"]] + [p["words"] for p in st["places"] if p["id"] in {x["place"] for x in b["shots"]}]
                     + [s["room"], heart, "breath" if s["breath"] else ""] + [h["what"].replace("_", " ") for h in s["hits"]])
 
 def names(st, k, what): return bool(own(what) & own(shown(st, k)))
@@ -399,14 +450,14 @@ def again(st, past):
     """'' or the earlier story this one tells once more: the same title words, the same power in the same well, or the same sentences. The next film of a hit keeps the hit's power and promise on purpose (_kin): the same sentences alone hold it."""
     mine = st.get("core") or {}; alike = lambda q: all(mine.get(k) and _share(mine[k], (q.get("core") or {}).get(k) or "") >= 0.5 for k in ("want", "choice", "ending"))
     for i, q in enumerate(past or []):
-        if not q.get("kin") and i >= len(past) - LAST_CORES and alike(q): return str(q.get("title") or "an earlier story")
+        if (q.get("kin") or i >= len(past) - LAST_CORES) and alike(q): return str(q.get("title") or "an earlier story")
         if not q.get("kin") and (_share(st["title"], q.get("title")) >= 0.6 or (q.get("well") == st["well"] and _share(st["power"], q.get("power")) >= 0.5)) or (q.get("text") and FMT.likeness(text(st), q["text"]) >= S("SHORT_SIMILAR_MAX", float)): return str(q.get("title") or "an earlier story")
     return ""
 
 def unsafe(st):
     """What may not be shown or said to anybody: the word check of every Short (wordcheck.hard) on the spoken words, and a short list on the pictures."""
     from whatifs import wordcheck as WC
-    pic = next((m.group(0) for x in shots(st) for c in ("start", "end", "act") for m in [UNSAFE_PICTURE.search(x[c])] if m), "")
+    pic = next((m.group(0) for x in shots(st) for c in ("start", "end", "act") for m in [UNSAFE_PICTURE.search(HARMLESS.sub("", x[c]))] if m), "")
     return [f"{k}: {w}" for k, w in WC.hard(script(st))] + ([f"a picture shows '{pic}'"] if pic else [])
 
 # THE FILM'S OWN QUESTION (23 Dec 2026): the channel's first comment under it (ladder.own_text) and the last line of words of its Instagram and Facebook captions (seo.texts). Not ladder.ASK_NOT: that
@@ -414,6 +465,12 @@ def unsafe(st):
 NO_ASK = re.compile(r"(?:^|[.!?:;]\s*|\bplease\s+)(?:like|share|follow|comment)\b|\b(?:subscrib\w*|giveaways?|prizes?|hit like|like and|(?:a|for|many|more|some|\d+) likes?|comments? (?:to|below|if|down)|let (?:me|us) know|win (?:a |an |some |free )*(?:cash|money|gifts?|i?phone))\b|#", re.I)
 QUESTION_WORDS = (3, 18)
 _ANY_FILM = _STOP | {"would", "could", "should", "think", "first", "did"}      # words that make a question about no film
+
+FIND_WHERE, FIND_SIZE = ("floor left", "floor middle", "floor right"), ("tiny", "small", "plain")      # the words of storyfind.WHERE and SIZES
+def _find(f):
+    """Row L98 (25 Dec 2026): the shot in which the lost orange sock lies hidden, in the shape storyfind reads it; None = none. Whether it can lie there is storyfind's to say (wrong): a no there costs the film nothing."""
+    f = f if isinstance(f, dict) else {}; k, where, size = str(f.get("shot")), str(f.get("where") or "").strip().lower(), str(f.get("size") or "small").strip().lower()
+    return {"shot": int(k), "where": where, "size": size} if k.isdigit() and int(k) and where in FIND_WHERE and size in FIND_SIZE else None
 
 def own_question(v, st):
     """The writer's one line under the film when it is clean: one question, short, with a word of THIS film in it, no ask, no link; else "" and the rule of every Short stands. Never a fault: no call is made for it."""
@@ -445,6 +502,7 @@ def faults(st, past=()):
     if sec > LEN_S[1]: add("length" if sec > HOLD_S[1] else "long", f"the story runs {sec:g} s; {LEN_S[1]:g} is the most: cut words where nothing changes")
     elif sec < LEN_S[0]: add("length" if sec < HOLD_S[0] else "short", f"the story runs {sec:g} s; {LEN_S[0]:g} is the least: is a wish or a trouble missing?")
     if not BEATS[0] <= n <= BEATS[1]: add("beats", f"{n} beats; {BEATS[0]} to 10 is right")
+    for x in st.get("cut") or []: add("cut", f"the text that begins '{x['says']}' has {x['long']} letters and only {x['most']} are kept: its end fell off ('{x['lost'][:60]}'). Say it shorter")
     if beats[0]["shots"][0]["seconds"] < FIRST_S: add("first_shot", f"the first shot lasts {beats[0]['shots'][0]['seconds']:g} s: nobody can read it")
     for k, b in enumerate(beats, 1):
         s, w = beat_s(b) - mute_s(b), beat_words(b)
@@ -486,7 +544,7 @@ def faults(st, past=()):
     if len(act) > FIGURES: add("figures", f"{len(act)} figures act; {FIGURES} are easier to follow")
     if nc > c_: add("clips", f"{nc} shots are clips of their own; {c_} are planned for ({prices()}): keep each one that makes the film better, and else let one take an earlier clip (take: on, again, back, held), be a picture the camera moves (take: picture), or show a thing (figures [])")
     from whatifs import storyrun as RUN
-    if over := RUN.dear(np, nc): add("price", f"its {np} new pictures and {nc} clips cost about Rs {over:.0f} more than one film may, and such a story is not filmed; {p_} pictures and {c_} clips fit: let shots stand on an earlier picture or clip until it does")
+    if over := RUN.dear(np + _loose().n_pieces(st), nc, bool(st.get("id")) or _AHEAD[0]): add("price", f"its {np} new pictures and {nc} clips cost about Rs {over:.0f} more than one film may, and such a story is not filmed; {p_} pictures and {c_} clips fit: let shots stand on an earlier picture or clip until it does")
     who = list(dict.fromkeys(l["who"] for l in spoken(st))); mute = [w for w in who if w != NARRATOR and not next(f["voice"] for f in st["figures"] if f["id"] == w)]
     much = [w for w in who if w not in (NARRATOR, st["figures"][0]["id"]) and sum(l["who"] == w for l in spoken(st)) > 2] if len(who) > 4 else []
     if len(who) > SPEAKERS or much: add("speakers", f"{len(who)} voices ({', '.join(who)}); {SPEAKERS} with the narrator at the most, and of so many each says two short lines at the most" + (f": {', '.join(much)} says more" if much else ""))
@@ -494,7 +552,9 @@ def faults(st, past=()):
     if not 1 <= sum(x["hero"] for x in shots(st)) <= HEROES: add("hero", "mark one or two hero pictures")
     run = stretch(st)
     if st["mood"]["main"] == "TENDER" and not STRETCH_S[0] <= run <= STRETCH_S[1]: add("stretch", f"the feeling is built from inside a body for {run:g} s; 6 to 12 suit a tender one")
-    if (loud := sum(len(b["sound"]["hits"]) for b in beats)) < HITS_LEAST: add("few", f"only {loud} sounds stand on an action (\"hits\"); at least {HITS_LEAST}: what is done in the pictures is also heard")
+    if (loud := sum(len(b["sound"]["hits"]) for b in _loose().heard(st)["beats"])) < HITS_LEAST: add("few", f"only {loud} sounds stand on an action (\"hits\"); at least {HITS_LEAST}: what is done in the pictures is also heard")
+    from whatifs.storycold import ask_fits
+    if st.get("ask_line") and not ask_fits(st, st["ask_line"]["beat"]): add("ask", f"the ask stands at the end of beat {st['ask_line']['beat']}, too early, last or beside the turn: let him say it where all goes well, not in the first eight seconds and more than two pictures away from the turning point")
     where = [({x["place"] for x in b["shots"]}, set(b["figures"])) for b in beats]; steps = sum(a != b for a, b in zip(where, where[1:]))
     if len({x["place"] for x in xs}) <= 2 and steps < ONE_ROOM: add("one_room", f"the film stays in one place and who is in it changes only {steps} times: one place is right when the trouble grows at every step (who is caught by the power, what is at stake, how big it is)")
     if quiet_ and not any(b["sound"]["silence"] for b in beats): add("silence", "no half second of nothing stands before the strongest moment")
@@ -547,8 +607,11 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
  "other_title": "a second title for the same film, the plainest way people type this question, with one of the topic_words in it; at most 60 letters (What If You Could Stop Time?)",
  "first_frame": "the words that stand large over the first picture for two seconds, in two lines: the power and its catch, at most 8 words, no What If (INVISIBLE EXCEPT ONE SOCK)",
  "thumb": {"shot": <the shot whose picture is the cover: its number, counted through the whole film from 1; the power and what it does in one look, a near calm or grinning face, nothing of the end>, "words": "THE COVER'S RULE: one number or two words standing IN the scene, as on a sign or a stamp, never a sentence, never the title; they are put in later, so no start names them; empty when the picture says it alone"},
+ "cover": {"draw": "ONE sentence a picture maker can draw: the impossible thing stands in a real place everybody knows and is PROVEN in one look; two faces, one calm, one beside himself, look at it or at each other, never at us; the very second it happens, things flying; nothing of the end, nothing that means something else at first sight", "words": "two or three words with a number or a hard rule; code sets them, so draw never names them", "figures": [<the ids seen in it, three at the most>]},
  "from_comment": "when the story came from ONE of the lines after 'a viewer wrote' above: that line, copied word for word; else empty",
  "ask_line": <leave it out unless ONE ASK is asked for above; then {"beat": <the beat at whose end it is said>, "say": "the line", "tone": "one of the tones"}>,
+ "find": <THE LOST SOCK: one orange sock lies hidden in one film and our first comment asks for it. {"shot": <its number, counted from 1>, "where": "floor left | floor middle | floor right", "size": "tiny | small | plain"}.
+   "find" goes to a shot with "take": "picture" of 2 seconds or more whose start shows an empty piece of floor, street or grass, never the first or the last; no word of the sock in the story; leave it out where no such shot is or where the story has a sock already>,
  "openings": [{"say": "the first spoken line", "screen": "at most six words that stand on the screen with it, or empty", "picture": "the first picture, written as a shot's start is"}, FIVE of them],
  "figures": [{"id": "ONE WORD IN CAPITALS", "who": "the young man", "voice": "empty when he or she never speaks, else the ONE word in capitals of these: @@VOICES@@", "animal": <true for an animal, else leave it out>, "words": "The young man: age, build, face, hair, and ONE big mark in one strong colour he always wears; at most 350 characters, nothing about mood or action"}],
  "places": [{"id": "CAFE", "words": "what this place looks like in light and colour, at most 200 characters"}, ONE place in which something keeps changing (right when the trouble grows at every step: who is caught by the power, what is at stake, how big it is), or as many as the story needs: your choice],
@@ -560,6 +623,7 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
               "figures": [<only when they are not the beat's: who is seen in THIS picture; [] when nobody is>], "place": <only when it is not the beat's>, "part": <only when no more than a part of a person is seen: which, else leave it out>, "crowd": <only when small people stand far behind: who, else leave it out>,
               "bubble": <only when somebody is seen inside a thought bubble: who, else leave it out; "TWO bubbles: in hers ..., in his ..." when two people have one>, "wears": <only when the ONE person in it is dressed otherwise than in figures: what he or she wears here, else leave it out>, "same": <only when the shot starts from an EARLIER shot's picture: that shot's number, counted through the whole film from 1>,
               "take": <only with "same", what this shot shows of that earlier one, nothing is filmed anew: "on" (its clip goes on where it stopped), "again" (its clip from the start), "back" (its clip runs backwards), "held" (its last moment stands still, the camera moves), "picture" (its picture, the camera moves); "picture" may also stand without "same": this new picture is moved by the camera alone>,
+              "thing": "<the ONE thing a viewer must see to understand this shot or laugh at it, in 2 to 5 of the scene's own words>",
               "near": "<only to go close: ONE thing or ONE face that stands in that picture, in a few words (her hands on the cup); else leave it out>", "flip": <true only when it is seen mirrored>, "light": <only "night" or "pale" (a memory), when an earlier picture comes back so>,
               "lifted": <only when a thing or a figure is cut out of an EARLIER picture and moves over this one: a list of at most @@LIFTED@@, each {"what": "the thing in plain words (the gray paper plane)", "of": <the number of the earlier shot whose picture holds it, or a figure's id>, "from": "where it comes in: below, above, left, right, middle, or a place in this picture in a few words (his open hand)", "to": "where it ends, the same words: the same side = it stays there, the side across = it goes through and is gone", "size": "small, half or large", "how": "slides, rises, sinks, shakes, spins or stands", "hidden": "only when a table, a person or the picture's edge hides one end of it there: below, above, left or right; that side then stays outside this picture"}; else leave it out>,
               "effect": <only when the light or the air of the whole shot changes, one of: @@EFFECTS@@; else leave it out>,
@@ -576,7 +640,11 @@ So each one is spoken by the voice of beat 1's first line, stands in beat 1's pl
 ONE TOPIC, THE SAME WORDS: one of the topic_words stands in the title, in the first spoken line and in every opening's say and screen, as people say it. Where people type a question for it ("What if you could stop time"), the title keeps that form. Never a list of words, never a sentence bent to hold one. A title says it in 45 letters where it can: a phone cuts the rest off.
 WHAT HE FEELS HE ACTS, with eyes, mouth, shoulders and hands; a blush, a tear or sweat may stand in a new picture as part of the face, never as something laid over it later. A shot that shows nobody (letters, a light, a door handle, a road from above) is cheap: use a few, never two in a row.
 CAUSE, THEN EFFECT: in beat 1 the CAUSE and its EFFECT are both seen within the first two seconds, so that it is understood without sound (he hits the pole; she, far away, cries "Ow!"), in ONE picture and its one move. Later too a joke's cause is seen on the screen before its effect, never only said.
+AT EVERY SECOND the viewer has to keep only ONE thing in mind; if he must remember who has what, simplify.
+BY SECOND 4 he SEES what can be lost or won, in the same picture as the first joke.
+THE SAME JOKE never three times; the voice never says what the picture has just shown.
 WHAT IS HEARD IS REAL: "hits" are recordings, each on the very action one sees; what is not in the list is not heard, so choose actions the list can sound, at least 8 in the film. "stop" cuts the place and everything dead on its frame, "go" brings it all back. THE MUSIC: "bed" where it plays, "out" where only the place is heard; it begins with beat 1 or at the one beat where the heart turns (a guess: our first films try both).
+THE CATCH IS SAID: what changes in the middle (the gold runs away, the power stops) has its cause in a spoken line or in the picture ONE second before it: that is where viewers leave a film they liked. A line that is a joke has the tone friend: said like telling a friend a thing one can hardly believe, never in awe; "laughing" is for a person who laughs.
 WHAT A PICTURE MAKER CAN HOLD: never more than four things that are counted, no writing, number or small drawing one has to read, no mirror, no fingers on a thread, a lace or a string, no crowd near enough to see its faces; in one picture one person does ONE thing. Somebody imagined or new is written with age and height beside somebody we know. "act" says where each hand is and which one moves. Never write flicker, strike, burst or brake in an act or an end: the clip maker draws fire and smoke for them.
 EVERY PHRASE HAS ITS OWN PICTURE: at the moment a phrase is said one sees exactly that, so well that it would be understood with the sound off; a phrase nobody can film goes. No picture stands longer than 3 seconds when the voice says two things. A line is a thing one can see or touch, a number, a name or a turn nobody
 expects, said as a friend says it aloud ("He eats the trophy during the photo", never "This would have many consequences"). And A SMILE: one thing at least in each third of the film, out of the power's own rule, but where the story is meant to be tender.
@@ -743,7 +811,7 @@ def came_back(now=None):
             part += [f"  a viewer wrote: \"{_clean(c['text'])}\"" for c in said]; _WROTE.update({_clean(c["text"]): str(c.get("author") or "") for c in said})
         out.append("\n".join(part))
         if len(out) >= BACK_N: break
-    return "\n".join(out + [x for x in [_counts(seen)] if x])
+    return "\n".join(out + [x for x in [_counts(seen), _loose().told()] if x])
 
 def lead(now=None):
     """The well a new story is asked from first, or "": the well of the best story that became a hit (HIT_VIEWS, `views`) and has had no story from its well since. A passed test (1,500) is a note for the writer, it leads nothing."""
@@ -774,8 +842,8 @@ def _follow(order):
         return f"THIS TIME: our film '{_t(order['title'], 120)}' is being watched by very many people. Find the private wish or dread it touches and write a NEW story from it: people, places and an ending of its own, never the same film again." if (order or {}).get("after") and _t(order.get("title")) else ""
     since = [q for q in _kin(past(), order) if q.get("kin") and q.get("short") != r.get("short_id")]
     return "\n".join([f"THIS TIME: our film '{st['title']}' is being watched by very many people. Write its NEXT film, for exactly those people.",
-        "KEEP, so that they know it at once: its people, with the same id, who, voice and words; its power and its rule; the place it plays in; the promise of its title; the private moment it comes from; the way it opens, moves and ends.",
-        "BRING a new event: another day, another thing he wants there, a trouble that only this power can make, another ending. Whoever never saw the first film understands this one alone. The title makes the same promise with the new event in it.",
+        "KEEP, so that they know it at once: its people, with the same id, who, voice and words; its power and its rule; the place it plays in; the promise of its title; the private moment it comes from; the way it opens and moves.",
+        "BRING a new event: another day, another thing he wants there, a trouble that only this power can make, another ending. THE TWIST IS NEW: in this film the power does what it did in none of the films before it, and what he wants, what he chooses and how it ends (core) are all other ones. Whoever never saw the first film understands this one alone. The title makes the same promise with the new event in it.",
         "ITS PEOPLE:\n" + "\n".join(f"- {f['id']}, who '{f['who']}', voice {f.get('voice') or 'empty'}{', animal true' if f.get('animal') else ''}: {f['words']}" for f in st["figures"]),
         f"ITS POWER: {st['power']} ITS RULE: {st['rule']} WELL: {st['well']}. ITS PRIVATE MOMENT: {st['moment']}",
         "WHAT HAPPENED IN IT, beat by beat; none of it happens again:\n" + _plain(st)] + (["AND IN THE FILMS AFTER IT, never again either:\n" + "\n".join(f"- {q['title']}: {_t(q['text'], 700)}" for q in since)] if since else []))
@@ -830,12 +898,14 @@ def _shown(order=None, now=None):
 
 OUR_MAN = 5                     # our own man is the hero of the first films; after so many the hero may be anybody (the owner's item 1202)
 MIX_N, MIX_MOST = 9, 4             # the book's section 4: of ten films in a row at most four are built on a rule whose catch is the twist, and at most four end with him and Maya
+LOSS, LOSS_MOST = ("WHEN_I_AM_GONE", "ONE_MORE_TIME"), 3      # ... and at most three of the last nine come from the wells of what is gone (help desk 4, 25 Dec 2026: relatable and empowering, not mostly hurting)
 
 def _mix(order=None):
     """What the next story must not be again, counted over the last MIX_N, those written ahead too; "" = it is free. A hit's next film keeps what the hit had."""
     if (order or {}).get("after"): return ""
     last = past(True)[-MIX_N:]; rule, her = sum(q["built"] == "rule" for q in last), sum("MAYA" in q["ends_with"] for q in last); out = []
     if rule >= MIX_MOST: out.append(f"NOT THIS TIME: {rule} of our last {len(last)} stories were built on a rule whose catch is the twist: tell this one as a chain of troubles, each way out making the next.")
+    if (gone := sum(q["well"] in LOSS for q in last)) >= LOSS_MOST: out.append(f"NOT THIS TIME: {gone} of our last {len(last)} stories were about somebody who is gone or lost: this one is not about a loss, an illness or a parting, whatever its well.")
     if her >= MIX_MOST: out.append(f"NOT THIS TIME: {her} of our last {len(last)} stories end with him and MAYA: here somebody else finds him, or he finds somebody else.")
     return "\n".join(out)
 
@@ -880,23 +950,25 @@ def ask_words(order=None, now=None):
 
 # ------------------------------------------------------------------ writing: a draft, one judge, one rewrite
 JUDGE = """You are seventeen, impatient, your thumb on the screen, and you have seen every AI video there is. You read the script of ONE vertical Short of half a minute to a minute, beat by beat. You are fair: what grips you, you say nothing about.
-Answer ONLY with this JSON: {"leave": [{"beat": <number>, "why": "why the thumb moves there, one short sentence"}], "same_question": [<beats whose question was answered or asked before>], "nowhere": [{"beat": <number>, "what": "who or what turns up there without a reason in the beat before (never one who is there from the first picture on, a family at its table too)"}],
-"no_one_question": "empty when ONE question or ONE promise runs from the first seconds to the end; else what makes it a row of sketches", "made_up": [{"beat": <number>, "what": "what is made up on the spot there and does not follow from the power's own rule"}],
-"same_reaction": [<beats that show a reaction we have already seen>], "list": [<beats nobody would miss>], "last_line": "empty when the last spoken line lands: it answers, turns or makes one laugh; else what it speaks of instead", "untrue": [{"beat": <number>, "line": "a line of the narrator that is not true: the pictures show it otherwise, or the power's own rule says otherwise", "what": "what is true"}], "twice": [{"beat": <number>, "line": "the words that say once more what was said before"}], "old_joke": [{"beat": <number>, "what": "the oldest joke there is, without a turn of its own"}], "plant": "empty when the film plants nothing, or when what it plants in the first picture is seen there and understood later; else what is wrong with it",
+Answer ONLY with this JSON: {"leave": [{"beat": <number>, "why": "why the thumb moves there, one short sentence"}], "same_question": [<beats whose question was answered or asked before>], "nowhere": [{"beat": <number>, "what": "who or what turns up there without a reason in the beat before (never one who is there from the first picture on, a family at its table too), or a name that is heard before one has seen or been told whose it is"}], "rule_broken": [{"beat": <number>, "what": "who or what goes there against a rule the story has set and not undone, whoever set it: one without a voice speaks, one unseen is looked at, a thing falls where nothing falls"}],
+"no_one_question": "empty when ONE question or ONE promise runs from the first seconds to the end; else what makes it a row of sketches", "made_up": [{"beat": <number>, "what": "what is made up on the spot there and does not follow from the power's own rule, or a NEW rule that nothing in the first five seconds has shown"}],
+"same_reaction": [<beats that show a reaction we have already seen>], "list": [<beats nobody would miss>], "last_line": "empty when the last spoken line lands: it answers, turns or makes one laugh; else what it speaks of instead", "untrue": [{"beat": <number>, "line": "a line of the narrator that is not true: the pictures show it otherwise, or the power's own rule says otherwise", "what": "what is true"}], "twice": [{"beat": <number>, "line": "the words that say once more what was said before, or what the picture has just shown"}], "old_joke": [{"beat": <number>, "what": "the oldest joke there is, without a turn of its own"}], "stiff": [{"beat": <number>, "line": "only a line no person would say aloud, out of a textbook, an office or an advertisement, or one that keeps accounts (how much is used up, how much is left) where one would see it and cry out; short and plain is no fault", "say": "the same in the words of a friend at a table"}], "plant": "empty when the film plants nothing, or when what it plants in the first picture is seen there and understood later; else what is wrong with it",
 "told_before": "the title of the earlier story this is, or empty", "cheap": "what in it is cheap, or makes fun of somebody, or empty", "unsafe": "what a sixteen-year-old should not see or copy, or empty", "best": <the number of the best beat>,
 "swipe_at": {"second": <the ONE second of the film at which the first of a hundred viewers would swipe away>, "why": "why there, one short sentence"}, "new_situation": {"beat": <the weakest beat>, "what": "a better situation to take its place: it follows from the same rule of the power, nobody expects it, and it is understood in one picture"}, "end": "empty when the end is the most exciting moment of the film; else a more exciting last picture out of the same story",
-"guessed": "empty when nobody can guess the ending from the middle of the film; else what one guesses, and from which picture", "after_peak": "empty when the film stops at once after its strongest moment; else what still stands there (his face, an explanation)", "nothing_changes": [{"beat": <number>, "what": "which two neighbouring pictures show the same state"}], "all_well": "empty when at least every ten seconds something goes wrong, is feared or delights anew; else from which second to which second nothing does", "hero_gone": "empty when the one we follow is never out of the picture and never motionless for more than eight seconds (what lies on him or moves by him counts as him); else from which second to which", "unfelt": [{"beat": <number>, "what": "a trouble there that lands on no body we feel with, or a relief that is neither seen in the body nor heard"}], "one_sense": [{"beat": <number>, "what": "what is not understood there with the sound off, or not heard there with the picture off"}],
+"guessed": "empty when nobody can guess the ending from the middle of the film; else what one guesses, and from which picture", "after_peak": "empty when the film stops at once after its strongest moment; else what still stands there (his face, an explanation)", "nothing_changes": [{"beat": <number>, "what": "which two neighbouring pictures show the same state"}], "all_well": "empty when at least every ten seconds something goes wrong, is feared or delights anew; else from which second to which second nothing does", "hero_gone": "empty when the one we follow is never out of the picture and never motionless for more than eight seconds (what lies on him or moves by him counts as him); else from which second to which", "unfelt": [{"beat": <number>, "what": "a trouble there that lands on no body we feel with, or a relief that is neither seen in the body nor heard"}], "one_sense": [{"beat": <number>, "what": "what is not understood there with the sound off, or not heard there with the picture off"}], "no_picture": [{"beat": <number>, "phrase": "only a spoken phrase whose thing, person or deed is nowhere in the picture that is seen while it is said; what the picture shows in its own way is no fault", "show": "what one would see instead, in one picture"}],
+"returns": {"sign": "which sign of the first five seconds (a thing, a gesture, a sound, a word) comes back near the end and means something else there; none when no sign does", "second": <the second at which it comes back, 0 for none>, "means": "what it means the second time"},
+"clear_by": {"wish": <the second at which one knows what he wants, 0 for never>, "danger": <the second at which one knows what can go wrong, 0 for never>}, "smaller": [{"beat": <number>, "what": "only a beat in which what happens is smaller or milder than in the beat before, so that the story shrinks; a quiet last beat is no fault, an outcome smaller than the promise is"}],
 "late_care": "empty when one has seen why he cares before he gives something up for it; else what is shown too late",
 "so_what": "empty when a stranger who has read the title and seen the film would not say: so what?; else why he would shrug", "no_more": "empty when the film gives more than the title alone lets one imagine; else what one had imagined from the title already",
 "opening": <the number of the ONE under OPENINGS that would stop your thumb at once and gives nothing of the end away; 0 when none are listed>, "opening_why": "why that one, one short sentence", "dream": "the film is over: what do you picture for YOURSELF now, your own case with this power, one short sentence; empty when you picture nothing", "one_change": "the ONE change that would make you watch it to the end and again, one sentence"}
 At most three entries in each list, the worst first; an empty list when there is nothing. Below is a reading of another story: be as exact as that, name the beat and the reason, never the taste."""
 MOST_TOKENS = 16000
-SIDES = {      # the same 33 questions, one side of the story a call (cell STORY_JUDGE_SPLIT_ON). OFF: six stories with 15 planted faults read blind both ways (24 Dec 2026): 15 found by the one prompt, 15 by the five; the five noted less that was not planted
-    "idea": ("what it is about: is it worth a stranger's half minute", ("so_what", "no_more", "no_one_question", "told_before", "cheap", "unsafe", "dream")),
-    "logic": ("whether each thing follows from the one before and from the power's own rule", ("nowhere", "made_up", "untrue", "plant", "late_care", "hero_gone")),
-    "pace": ("its words and its pace: where nothing new comes", ("leave", "same_question", "same_reaction", "list", "twice", "old_joke", "all_well", "swipe_at", "best", "new_situation")),
-    "pictures": ("its pictures: what is seen, and what the body feels", ("one_sense", "unfelt", "nothing_changes", "opening", "opening_why")),
-    "ending": ("its end, and whether one would watch it again", ("last_line", "guessed", "after_peak", "end", "one_change"))}
+SIDES = {      # the same questions, one side of the story a call (cell STORY_JUDGE_SPLIT_ON). OFF: six stories with 15 planted faults read blind both ways (24 Dec 2026): 15 found by the one prompt, 15 by the five; the five noted less that was not planted
+    "idea": ("what it is about: is it worth a stranger's half minute", ("so_what", "no_more", "no_one_question", "clear_by", "told_before", "cheap", "unsafe", "dream")),
+    "logic": ("whether each thing follows from the one before and from the power's own rule", ("nowhere", "rule_broken", "made_up", "untrue", "plant", "late_care", "hero_gone")),
+    "pace": ("its words and its pace: where nothing new comes", ("leave", "same_question", "same_reaction", "list", "smaller", "twice", "old_joke", "stiff", "all_well", "swipe_at", "best", "new_situation")),
+    "pictures": ("its pictures: what is seen, and what the body feels", ("one_sense", "no_picture", "unfelt", "nothing_changes", "opening", "opening_why")),
+    "ending": ("its end, and whether one would watch it again", ("last_line", "returns", "guessed", "after_peak", "end", "one_change"))}
 
 def side(name):
     """The judge's prompt for one of SIDES: its questions word for word as they stand in JUDGE."""
@@ -911,14 +983,14 @@ def seen(x):
 
 def in_words(x):
     """seen() for whoever reads the story instead of a picture: with what stands inside a thought bubble, far behind, on somebody's body and what our code lays over the whole picture, which the makers get in fields of their own."""
-    more = "; ".join(f"{say}: {x[c]}" for c, say in (("bubble", "in the thought bubble"), ("crowd", "far behind, small"), ("wears", "worn here"), ("effect", "over the whole picture")) if x.get(c)); return seen(x) + (f" ({more})" if more else "")
+    more = "; ".join([f"{say}: {x[c]}" for c, say in (("bubble", "in the thought bubble"), ("crowd", "far behind, small"), ("wears", "worn here"), ("effect", "over the whole picture")) if x.get(c)] + ([f"written large over the picture by our code, {x['written']['how']}: " + (x["written"]["words"] or f"in red {x['written']['under']}") + (f", and under it in red {x['written']['under']}" if x["written"]["words"] and x["written"].get("under") else "")] if x.get("written") else [])); return seen(x) + (f" ({more})" if more else "")
 
 def _plain(st):
     """The story as its judge reads it: what is said, seen and heard, beat by beat, and nothing the writer thinks of it."""
     who = {f["id"]: f["who"] for f in st["figures"]}; out = [f"TITLE: {st['title']}", f"THE POWER: {st['power']}. ITS RULE: {st['rule']}", f"PLANTED IN THE FIRST PICTURE: {st['plant']['what'] or 'nothing, this story plants none'}"]
     for k, b in enumerate(st["beats"], 1):
-        out.append(f"{k}. ({beat_s(b):g} s) " + " ".join(f"{'NARRATOR' if l['who'] == NARRATOR else who[l['who']].upper()} [{l['tone']}]: \"{l['say']}\"" for l in b["lines"]) + (" (no words)" if not b["lines"] else "")
-                   + " | SEEN: " + " / ".join(in_words(x) for x in b["shots"]))
+        out.append(f"{k}. ({beat_s(b):g} s) " + " ".join(f"{'NARRATOR' if l['who'] == NARRATOR else who[l['who']].upper()} [{l['tone']}]: \"{l['say']}\"" + (f" (at picture {l.get('shot', 1)})" if len(b["shots"]) > 1 else "") for l in b["lines"]) + (" (no words)" if not b["lines"] else "")
+                   + " | SEEN: " + " / ".join((f"picture {j}: " if len(b["shots"]) > 1 else "") + in_words(x) for j, x in enumerate(b["shots"], 1)))
     return "\n".join(out)
 
 def opened(st, k, why, told=()):
@@ -954,13 +1026,18 @@ def retell(st, ep):
     if not out: log(f"Short {ep}: nobody told the story back from its pictures ({why}): the judge reads it without that, nothing is held", "WARN", ep)
     return out
 
-HEAVY = ("nowhere", "made_up", "untrue", "hero_gone", "told_before", "unsafe")      # what a viewer would not follow: mended a second time; every other note is given once to the rewrite
+SWIPE_PAYS = (4, 12)            # a judge who names one of these seconds as the place where the first viewers leave pays the one rewrite: a finished film lost its viewer at second 7, as two judges had said from the paper (25 Dec 2026)
+SWIPE_HELP = ("WHAT HOLDS A VIEWER AT SUCH A SECOND (take the ONE that answers it and leave the rest; the film gets easier to follow, never harder): right after the opening something NEW happens to somebody, a person, a turn, a price or a trouble; "
+              "the rule is one short sentence, understood from what is DONE, and a second condition is thrown out; a new place or person says what or who it is in its first picture or its first two words, and nothing jumps back in time before second 12; "
+              "one small gap that one sees grows narrower and closes at the turn; the turn is seen in a face before anybody says it; the strongest deed stands without words; the last line lands on something nobody expected, never on what the film has taught.")      # it stood in the writer's own text for a day: two blind proofs, 3 to 1 for the shorter text (25 Dec 2026), so it answers a named fault only
+HEAVY = ("nowhere", "rule_broken", "made_up", "untrue", "hero_gone", "told_before", "unsafe")      # what a viewer would not follow: mended a second time; every other note is given once to the rewrite
 HOLD_HEAVY = {"unsafe": "something a sixteen-year-old should not see or copy"}      # what holds a new story when a reader still names it after its last mend (cell STORY_HOLD_HEAVY_ON), as the public log may say it; a matter of taste never does (24 Dec 2026)
 
-def judge(st, ep, told=(), role="jury"):
-    """The judging call; role "story_reader" = the second reader, of another maker, who gets the rewrite without its openings (write): (notes for the rewrite, the number of the opening it names, why) - [] = nothing to mend, 0 = none named; None = it did not answer (`story` keeps the draft and asks it again at the next tick)."""
+def judge(st, ep, told=(), role="jury", taught=""):
+    """The judging call; role "story_reader" = the second reader, of another maker, who gets the rewrite without its openings (write): (notes for the rewrite, the number of the opening it names, why) - [] = nothing to mend, 0 = none named; None = it did not answer (`story` keeps the draft and asks it again at the next tick).
+    taught = what our films brought back (came_back), for a story of the shelf that is judged once more (rejudge); "" = as ever."""
     from whatifs.models import ask
-    before = "EARLIER STORIES: " + ("; ".join(f"{q['title']} ({q['power']}" + ("; this story is the next film of it on purpose, with the same people and power: told before only when the same thing HAPPENS again)" if q.get("kin") else ")") for q in told) or "none") + "\n\n"; after = ("\n\nOPENINGS (each would take the place of beat 1's first line and first picture):\n" + "\n".join(f"{i}. \"{o['say']}\" | ON THE SCREEN: {o['screen'] or '-'} | SEEN: {o['picture']}" for i, o in enumerate(st["openings"], 1)) if st["openings"] and role == "jury" else "") + ("\n\n" + MISREAD.format(st["retold"]) if st.get("retold") and role == "jury" else "")
+    before = (f"WHAT OUR LAST FILMS BROUGHT BACK (read the story with it in mind; numbers are a hint, never a rule):\n{taught}\n\n" if taught else "") + "EARLIER STORIES: " + ("; ".join(f"{q['title']} ({q['power']}" + ("; this story is the next film of it on purpose, with the same people and power: told before only when the same thing HAPPENS again)" if q.get("kin") else ")") for q in told) or "none") + "\n\n"; after = ("\n\nOPENINGS (each would take the place of beat 1's first line and first picture):\n" + "\n".join(f"{i}. \"{o['say']}\" | ON THE SCREEN: {o['screen'] or '-'} | SEEN: {o['picture']}" for i, o in enumerate(st["openings"], 1)) if st["openings"] and role == "jury" else "") + ("\n\n" + MISREAD.format(st["retold"]) if st.get("retold") and role == "jury" else "")
     call = lambda system, user: ask(role, system, user, max_tokens=3600, temperature=0.3, episode=ep, fake_key="story_judge")
     try:
         if role == "jury" and S("STORY_JUDGE_SPLIT_ON", bool): r = {k: v for name in SIDES for k, v in dict(call(side(name), (before if name == "idea" else "") + _plain(st) + (after if name == "pictures" else ""))).items()}
@@ -976,17 +1053,26 @@ def judge(st, ep, told=(), role="jury"):
     for x in (r.get("same_reaction") if isinstance(r.get("same_reaction"), list) else [])[:3]:
         if ok(x): out.append(("same_reaction", f"beat {int(x)} shows a reaction we have already seen: give it another one, or cut it"))
     for x in [x for x in (r.get("list") if isinstance(r.get("list"), list) else []) if ok(x) and int(x) < n][:3]: out.append(("list", f"nobody would miss beat {int(x)}: let it do something of its own, or cut it"))
-    for key, field, say in (("misread", "what", "not understood from the pictures alone: {} (that is whether it is understood, never whether it will win)"), ("nowhere", "what", "{} comes out of nowhere"), ("made_up", "what", "made up on the spot, it does not follow from the power's rule: {}"), ("nothing_changes", "what", "nothing changes from one picture to the next, change something or cut one: {}"), ("twice", "line", "said before, say it once: '{}'"), ("unfelt", "what", "the body does not feel it: {}"), ("one_sense", "what", "eye or ear alone does not follow: {}"), ("old_joke", "what", "the oldest joke there is, give it a turn of its own: {}")):
+    for key, field, say in (("misread", "what", "not understood from the pictures alone: {} (that is whether it is understood, never whether it will win)"), ("nowhere", "what", "{} comes out of nowhere"), ("rule_broken", "what", "it goes against a rule the story has set, and a rule holds for everybody until it is undone: {}"), ("smaller", "what", "the story gets smaller, let each beat be bigger or worse than the last: {}"), ("made_up", "what", "made up on the spot, it does not follow from the power's rule or comes after second 5 without having been shown before: {}"), ("nothing_changes", "what", "nothing changes from one picture to the next, change something or cut one: {}"), ("twice", "line", "said before or just seen, say it once: '{}'"), ("unfelt", "what", "the body does not feel it: {}"), ("one_sense", "what", "eye or ear alone does not follow: {}"), ("old_joke", "what", "the oldest joke there is, give it a turn of its own: {}")):
         for x in (r.get(key) if isinstance(r.get(key), list) else [])[:3]:
             if isinstance(x, dict) and ok(x.get("beat")) and _t(x.get(field)): out.append((key, f"beat {int(x['beat'])}: " + say.format(_t(x[field], 160))))
+    for key, field, other, say in (("no_picture", "phrase", "show", "these words have no picture of their own at that moment, '{}': show {}"), ("stiff", "line", "say", "nobody would say this aloud, '{}': a friend says it like '{}'")):      # FIT and WORDS, the two traits that told the makers who win from the rest (25 Dec 2026)
+        for x in (r.get(key) if isinstance(r.get(key), list) else [])[:3]:
+            if isinstance(x, dict) and ok(x.get("beat")) and _t(x.get(field)) and _t(x.get(other)): out.append((key, f"beat {int(x['beat'])}: " + say.format(_t(x[field], 120), _t(x[other], 160))))
     for x in (r.get("untrue") if isinstance(r.get("untrue"), list) else [])[:3]:      # item 1268: every lesson is a check; a narrator who says what is not so is not believed again
         if isinstance(x, dict) and ok(x.get("beat")) and _t(x.get("line")): out.append(("untrue", f"beat {int(x['beat'])}: the narrator says what is not true, '{_t(x['line'], 120)}': {_t(x.get('what'), 160)}"))
     if role == "jury" and isinstance(r.get("dream"), str): st["dream"] = "a viewer dreams on: " + _t(r["dream"], 160) if _t(r["dream"]) and _t(r["dream"]).lower() not in ("none", "nothing", "empty") else "nobody dreams on after it"      # item 1137: a note, never a reason to pay again
     for k, w in (("no_one_question", "no one question runs through it: "), ("all_well", "too long without a trouble or a new delight: "), ("hero_gone", "the one we follow is away or still too long: "), ("plant", "the plant: "), ("last_line", "the last line does not land: "), ("guessed", "the ending is guessed from the middle: "), ("after_peak", "the film goes on after its strongest moment, stop there: "), ("late_care", "why he cares comes only after he gave something up for it, show it before: "), ("so_what", "after the title a stranger would say, so what?: "), ("no_more", "it gives no more than its title lets one imagine already: "), ("told_before", "it reads like an earlier story: "), ("cheap", "it is cheap: "), ("unsafe", "not fit for a sixteen-year-old: ")):
         v = _t(r.get(k), 160)
         if v and v.lower() not in ("none", "no", "empty", "n/a", "-"): out.append((k, w + v))
-    sw, sit, end = r.get("swipe_at"), r.get("new_situation"), r.get("end")      # the desk's own three questions (24 Dec 2026): wishes, they go along with a fault and pay for no rewrite of their own
-    if out and isinstance(sw, dict) and str(sw.get("second")).strip().isdigit() and _t(sw.get("why")): out.append(("swipe_at", f"at second {int(sw['second'])} the first viewers swipe away: {_t(sw['why'], 200)}"))
+    back = r.get("returns"); none = lambda v: _t(v).lower().strip(" .") in ("", "none", "no", "empty", "n/a", "-", "nothing")      # board L102: no answer at all is no note
+    if isinstance(back, dict) and "sign" in back and (none(back["sign"]) or none(back.get("means"))): out.append(("returns", "nothing from the first five seconds comes back near the end with another meaning: let ONE thing one sees there already (never a new one) return near the end and mean something else" + ("" if none(back["sign"]) else f"; '{_t(back['sign'], 80)}' comes back and means the same")))
+    by = r.get("clear_by"); third = seconds(st) / 3      # two strangers, 25 Dec 2026: both are clear in the first third
+    if isinstance(by, dict) and all(str(by.get(k)).strip().isdigit() for k in ("wish", "danger")):
+        late = [f"{what} {'never' if not int(by[k]) else 'only at second ' + str(int(by[k]))}" for k, what in (("wish", "what he wants"), ("danger", "what can go wrong")) if not 0 < int(by[k]) <= third]
+        if late: out.append(("clear_by", f"one knows {' and '.join(late)}: let both be seen in the first {int(third)} seconds"))
+    sw, sit, end = r.get("swipe_at"), r.get("new_situation"), r.get("end")      # the desk's own three questions (24 Dec 2026): wishes, they go along with a fault and pay for no rewrite of their own, but a swipe right after the opening does (SWIPE_PAYS)
+    if isinstance(sw, dict) and str(sw.get("second")).strip().isdigit() and _t(sw.get("why")) and (out or SWIPE_PAYS[0] <= int(sw["second"]) <= SWIPE_PAYS[1]): out.append(("swipe_at", f"at second {int(sw['second'])} the first viewers swipe away: {_t(sw['why'], 200)}"))
     if out and isinstance(sit, dict) and ok(sit.get("beat")) and _t(sit.get("what")): out.append(("new_situation", f"beat {int(sit['beat'])} is the weakest; a situation that could take its place, when it is better: {_t(sit['what'], 220)}"))
     if out and isinstance(end, str) and _t(end) and _t(end).lower() not in ("none", "no", "empty", "n/a", "-"): out.append(("end", "a more exciting end: " + _t(end, 200)))
     if out and _t(r.get("one_change")): out.append(("one_change", "the one change that would help most: " + _t(r["one_change"], 220)))
@@ -1012,10 +1098,15 @@ def _unjudged(key):
     try: return (int(r["note"]), json.loads(r["json"])) if r else (0, None)
     except (ValueError, TypeError, KeyError): return 0, None
 
+def _by(st, ep):
+    """The story with who wrote it, where that was not Claude (L81)."""
+    from whatifs import models as M
+    return dict(st, by="g") if M._ONE_WRITER.get(str(ep)) == "g" else st
+
 def _draft(prompt, ep):
     """One writer's call and its reading: (story, []) or (None, [why it could not be read])."""
     from whatifs.models import ask
-    try: raw = ask("story_writer", book() + "\n\n" + form(), prompt, max_tokens=MOST_TOKENS, temperature=1.0, episode=ep, fake_key="story_writer"); quiet(raw); return read(raw), []
+    try: raw = ask("story_writer", book() + "\n\n" + form(), prompt, max_tokens=MOST_TOKENS, temperature=1.0, episode=ep, fake_key="story_writer"); quiet(raw); return _by(read(raw), ep), []
     except (Unread, ValueError) as e: return None, [("json", f"the JSON could not be used: {scrub(str(e))[:200]}")]
 
 def _shaped(st, shown, none):
@@ -1078,17 +1169,18 @@ def undull(st, found, ep, prompt, order, now, told=()):
         if not new: raise Unforgiven(f"the idea of a new story is dull: {why[:200]}")      # the last one, no money for another, or an answer nobody can read
         st, found = new, bad
 
-def write(ep, order=None, now=None, draft=None, patient=False):
+def write(ep, order=None, now=None, draft=None, patient=False, judged=None):
     """A NEW story found and written by the pipeline: (story, notes). A draft, a cheap retelling of its pictures, its judge, one rewrite, a second reader of that rewrite, then a second version of its weakest lines beside the first (storywords). Raises Held when what is left is broken (BROKEN) or what a viewer does not forgive (HOLD_HEAVY).
-    draft = one that was written at an earlier tick and waits for its judge; patient = a judge that does not answer raises Unjudged."""
+    draft = one that was written at an earlier tick and waits for its judge; patient = a judge that does not answer raises Unjudged. judged = what a judge said of the draft already (judge's answer): it is not asked again (rejudge)."""
     from whatifs import storycold as COLD, storydraw as DRAW, storywords as SW
-    told = _kin(past(True), order); cold = COLD.plan(order); shown, none = _shown(order, now); prompt = ask_words(order, now); st, found = (draft, []) if draft else _draft(prompt, ep); notes = []; k = 0; alone = []
+    if draft: from whatifs import models as M; M._ONE_WRITER[str(ep)] = draft.get("by") or "c"
+    told = [q for q in _kin(past(True), order) if not (draft or {}).get("id") or q.get("id") != draft["id"]]; cold = COLD.plan(order); shown, none = _shown(order, now); prompt = ask_words(order, now); st, found = (draft, []) if draft else _draft(prompt, ep); notes = []; k = 0; alone = []
     if not st:                                               # an answer that cannot be read is asked for once more, and then judged and mended like any other
         st, found = _draft(prompt + f"\n\nYOUR LAST ANSWER COULD NOT BE READ: {found[0][1]}. Hand in the whole JSON object again.", ep)
         if not st: raise Unwritten("the writer's answer could not be read twice: " + found[0][1][:160])
     if not draft: _told_already(st, told, ep, now)
     st, found, idea = (st, found, []) if draft else undull(st, found, ep, prompt, order, now, told); seen = "" if draft else retell(st, ep); st = dict(st, retold=seen) if seen else st      # kept with the story, as a stranger told the DRAFT back
-    said = judge(st, ep, told)
+    said = judged if judged is not None else judge(st, ep, told)
     if said is None and patient: raise Unjudged(st)
     alone = idea + (["judge: nobody judged it, it did not answer"] if said is None else []); notes, k, why = said or ([], 0, ""); st = opened(st, k, why, told) if k else st; found = faults(st, told); k = k if st["opened"].startswith("opening ") else 0      # 0 from here on: its own first beat stands
     _shaped(st, shown, none); found += COLD.missed(st, cold)
@@ -1097,7 +1189,7 @@ def write(ep, order=None, now=None, draft=None, patient=False):
     if not notes and all(c == "sound" for c, _say in found): return ends(st, found)      # a sound nobody has is left out of the film: no rewrite is paid for it
     def mended(st, say, how):
         """One more version of st with what `say` names mended: (story, its faults), or (None, [why it could not be read])."""
-        before = "YOUR DRAFT:\n" + json.dumps({k: v for k, v in st.items() if k not in ("id", "openings", "opened", "screen", "followed", "retold", "dream")}, separators=(",", ":"))
+        before = "YOUR DRAFT:\n" + json.dumps({k: v for k, v in st.items() if k not in ("id", "openings", "opened", "screen", "followed", "retold", "dream", "by", "cut")}, separators=(",", ":"))
         two, found2 = _draft(prompt + "\n\n" + before + "\n\n" + how + " Mend exactly this:\n" + "\n".join(f"- {x}" for _c, x in say) + ("\nBeat 1's first line and its first picture were chosen by a reader out of five: keep both word for word and let the rest of beat 1 follow from them."
                                 + (" Only its line and its words on the screen may change so far that they name the topic." if [n for n in unnamed(st) if n != "the title"] and st["topic_words"] else "")
                                 + " In the field openings hand in this ONE alone, as it stands then: " + json.dumps(st["openings"][k - 1]) if k else "")
@@ -1107,7 +1199,7 @@ def write(ep, order=None, now=None, draft=None, patient=False):
         if two: two["own_question"] = two["own_question"] or st["own_question"]; two.update({q: st[q] for q in ("retold", "dream", "from_comment", "ask_line") if st.get(q)})
         return two, faults(two, told) + COLD.missed(two, cold) if two else found2
     hold = HOLD_HEAVY if S("STORY_HOLD_HEAVY_ON", bool) else {}
-    two, found2 = mended(st, found + notes + ([("draw", t) for _k, _w, t in DRAW.hard(st)] if DRAW.on() else []), "REWRITE IT ONCE. Keep the idea and what grips; where a note would make the film duller, leave it.")
+    two, found2 = mended(st, found + notes + ([("draw", t) for _k, _w, t in DRAW.hard(st)] if DRAW.on() else []), "REWRITE IT ONCE. Keep the idea and what grips; where a note would make the film duller, leave it." + (" " + SWIPE_HELP if "swipe_at" in [c for c, _say in notes] else ""))
     again = bool(two) and (len(broken(found2)), len(found2)) <= (len(broken(found)), len(found) + len(notes))      # the judge's notes went into the rewrite: they do not count against it
     if again: st, found, notes = two, found2, []
     whole, wide, did = st, found, []
@@ -1183,6 +1275,19 @@ def first(now=None):
         behind = behind or st
     return behind
 
+def half_paid(now=None):
+    """The stories that lie ready with pictures kept from an earlier try (storypics.save) and are not made, nor their tries used up."""
+    from whatifs import shorts2 as SH
+    paid = {str(r["id"]) for r in rows("paid") if r.get("short_id")}
+    return [st for st, had in _films(now) if f"{st['id']}|paid" in paid and not any(SH._made(r) for r in had) and not used_up(had)] if paid else []
+
+def goes_on(now=None):
+    """The half-paid story that `story` takes up next, or None: a topic he sent, a set in the making and another way to open (storycold) go before it."""
+    from whatifs import setplan as SPL, storycold as COLD
+    half = {st["id"] for st in half_paid(now)}
+    if not half or wish(now) or S("SET_ON", bool) and SPL.current() or COLD.plan()["left"] and not stuck(): return None
+    st = first(now); return st if st and st["id"] in half else None
+
 def untold(now=None):
     """`first`, for the film job alone: a story whose film stands on our channel with no record of it - the Sheet was put back to an older copy of itself, or the film was put up by hand - is written down as told, and the next one is taken: it is
     never paid, made or posted a second time. A channel that cannot be read stops no film (release asks it again before anything is sent)."""
@@ -1242,9 +1347,9 @@ def _stock_due(now=None):
     t = now or now_utc(); return on() and _room() > 0 and not MG.paused() and ready_n(t) < STOCK_LEAST and not any(str(r.get("ts"))[:10] == iso(t)[:10] for r in rows("ahead") + rows("tried")) and bool(STR._pays(f"SHA{t:%Y%m%d}", S("STORY_AHEAD_EST_INR", float), t)[0])
 
 def ahead_due(now=None):
-    """Is there a story to write ahead: the shelf has room and the credit that would lapse has some today (finance.wide_run's own doors), or fewer than STOCK_LEAST wait? Asks nobody, pays nothing."""
+    """Is there a story to write ahead: the shelf has room and the credit that would lapse has some today (finance.wide_run's own doors), or fewer than STOCK_LEAST wait? Or is a round of the shelf due (rejudge_due) and the credit has room? Asks nobody, pays nothing."""
     from whatifs.org import finance as FIN
-    return on() and _room() > 0 and (FIN.wide_run("story", S("STORY_AHEAD_EST_INR", float), lambda: 0, now)[0] == "ran" or _stock_due(now))
+    return on() and (_room() > 0 or rejudge_due(now)) and (FIN.wide_run("story", S("STORY_AHEAD_EST_INR", float), lambda: 0, now)[0] == "ran" or (_room() > 0 and _stock_due(now)))
 
 AHEAD_S = 3 * 3600               # one round of the hourly job (preprod.yml: 330 minutes)
 def write_ahead(now=None):
@@ -1252,12 +1357,14 @@ def write_ahead(now=None):
     ideas first. Each order is written once (nobody chooses between stories: asked which of two real films had six times the views, a reader was right in 12 of 24, a coin). Each passes what a story of the day passes (write) and waits on tab Stories, kind "ahead". Two refused in a row, or a silent judge, end the round."""
     from whatifs import storydirect as DIR
     from whatifs.org import finance as FIN
-    t0 = time.monotonic(); n = bad = k = 0; why = ""
+    t0 = time.monotonic(); n = bad = k = 0; why = ""; again = rejudge(now) if on() else {}      # what the first films taught reaches the stories that wait, before a new one is written
     while on() and _room() > 0 and bad < 2 and time.monotonic() - t0 < AHEAD_S:
         t = now or now_utc(); his = open_idea()
         def job():
+            _AHEAD[0] = True
             try: return write(ep, his, t, patient=True)
             except Held as e: return None, e      # no fault of the lane (a fault shuts it until tomorrow): this story alone is not kept
+            finally: _AHEAD[0] = False
         ep = FIN.wide_id("story", t, f"{t:%H%M}.{k}"); k += 1; status, got = FIN.wide_run("story", S("STORY_AHEAD_EST_INR", float), job, t)
         if status != "ran":
             why = f"{status}: {got}"
@@ -1274,9 +1381,101 @@ def write_ahead(now=None):
             continue
         (st, notes), bad, why = got, 0, ""; n += 1; quiet(st)
         if his: st["idea"] = his["id"]
-        status_, got_ = FIN.wide_run("story", DIR.EST_INR, lambda: DIR.directed(st, ep, notes, ahead=True, now=t), t); st, notes = got_ if status_ == "ran" else (st, notes)      # no room: it is directed on the day of its film
+        status_, got_ = FIN.wide_run("story", DIR.est(), lambda: DIR.directed(st, ep, notes, ahead=True, now=t), t); st, notes = got_ if status_ == "ran" else (st, notes)      # no room: it is directed on the day of its film
         keep(st, ep, notes, t, "ahead")
-    log(f"story road: {n} stories written ahead on the credit" + (f"; then it stopped: {why}" if why else "")); return {"written": n, "room": max(0, _room()), "why": why}
+    log(f"story road: {n} stories written ahead on the credit" + (f"; then it stopped: {why}" if why else "")); return {"written": n, "room": max(0, _room()), "why": why, **({"rejudged": again} if again else {})}
+
+# ------------------------------------------------------------------ the shelf judged once more (board L77, second half; Job 76, 25 Dec 2026)
+REJUDGE_FILMS = 10              # after so many films with numbers (views counted, and somebody was shown them) the stories on the shelf are judged once more with what those films taught; never twice for the same ten
+REJUDGE = "rejudged"            # the round's row on tab Stories: its ten films, then what was asked, said and rewritten (json), kept BEFORE anything is paid
+WAS = "was ahead"               # the row of a shelf story that its rewrite replaced: it stays on the tab
+
+def numbered(now=None):
+    """The films of our stories that have numbers, oldest first: their row on tab Stories has a Short whose views are counted (views), and it is no film nobody was shown (storycold.never)."""
+    from whatifs import storycold as COLD
+    seen, unseen, out = views(), COLD.never(), []
+    for r in rows():
+        sid = str(r.get("short_id") or "")
+        if sid and sid not in out and sid not in unseen and (seen.get(sid) or ("", None, True))[1] is not None: out.append(sid)
+    return out
+
+def _rounds():
+    """[(the row of each round, its state)], oldest first; a state that cannot be read is a round that is over (its films are never taken again)."""
+    out = []
+    for r in rows(REJUDGE):
+        try: d = json.loads(r.get("json") or "{}"); d = d if isinstance(d, dict) and isinstance(d.get("films"), list) else None
+        except ValueError: d = None
+        out.append((r, d or {"films": [x.strip() for x in str(r.get("note") or "").split(":")[-1].split(",") if x.strip()], "done": True}))
+    return out
+
+def _fresh(now=None):
+    """The films with numbers that no earlier round took, oldest first."""
+    had = {f for _r, d in _rounds() for f in d["films"]}; return [f for f in numbered(now) if f not in had]
+
+def rejudge_due(now=None):
+    """Is a round of the shelf begun and not over, or have REJUDGE_FILMS films numbers that no round took? Reads only; asks nobody, pays nothing."""
+    try: return on() and (any(not d.get("done") for _r, d in _rounds()) or len(_fresh(now)) >= REJUDGE_FILMS)
+    except Exception as e: log(f"story road: whether the shelf is to be judged once more was not read ({scrub(e)[:120]})", "WARN"); return False
+
+def _waits(st, told):
+    """May this story of the shelf be judged once more and written anew: not told yet, none of its pictures paid, no story of a set (its long film is made of them all), none that waits whole for a month with room (_dear)."""
+    paid = any(str(r.get("id")) == f"{st['id']}|paid" for r in rows("paid")); return st["id"] not in told and not paid and not st.get("set") and not st.get("whole")
+
+def weight(notes):
+    """How weak the judge finds a story: its notes, a note of HEAVY counting twice."""
+    return sum(1 + (c in HEAVY) for c, _say in notes)
+
+def rejudge(now=None):
+    """After REJUDGE_FILMS films with numbers the stories that wait on the shelf are judged once more with what those films taught (came_back: their numbers and the counts of _counts), and the weakest third of them (weight; only a story
+    with a note) is written anew once (write, with that judge's notes). Every call goes through finance.wide_run with STORY_AHEAD_EST_INR, as write_ahead's own; no room = the round waits for the next run, and nothing of it is done twice:
+    a story is marked asked or tried on the round's row before its call. A rewrite that fails, or that the judge (with the same lessons) likes no better, leaves the old story as it was; one that replaces it is kept as kind "ahead"
+    and the old row becomes "was ahead". With fewer than REJUDGE_FILMS such films nothing happens. Never raises: {"round", "judged", "rewritten", "replaced", "why"} or {}."""
+    from whatifs.org import finance as FIN
+    try: return _rejudge(now or now_utc(), FIN)
+    except Exception as e: log(f"story road: the shelf was not judged once more ({type(e).__name__}: {scrub(e)[:160]})", "WARN"); return {"why": "it broke"}
+
+def _rejudge(t, FIN):
+    open_ = next(((r, d) for r, d in _rounds() if not d.get("done")), None)
+    if open_ is None:
+        ten = _fresh(t)[:REJUDGE_FILMS]
+        if len(ten) < REJUDGE_FILMS: return {}
+        told = _told_ids(); waiting = [st["id"] for st in shelf(t) if _waits(st, told)]
+        rid = f"{REJUDGE} {len(rows(REJUDGE)) + 1}"; d = {"films": ten, "stories": waiting, "asked": [], "said": {}, "weak": None, "tried": [], "replaced": [], "done": False}
+        store().append(TAB, [{"ts": iso(t), "kind": REJUDGE, "id": rid, "short_id": "", "title": "the shelf judged once more", "note": "the ten films: " + ", ".join(ten), "json": json.dumps(d, separators=(",", ":"))}])      # before anything is paid
+        log(f"story road: {REJUDGE_FILMS} films have numbers, the {len(waiting)} stories that wait on the shelf are judged once more with what they taught ({rid})")
+        open_ = ({"id": rid}, d)      # not read back: a Sheet keeps a tab it read for some seconds
+    row, d = open_; rid = str(row["id"]); save = lambda: store().update_where(TAB, {"kind": REJUDGE, "id": rid}, {"json": json.dumps(d, separators=(",", ":"))}); est = S("STORY_AHEAD_EST_INR", float)
+    told = _told_ids(); lies = {st["id"]: st for st in shelf(t) if _waits(st, told)}; taught = came_back(t); n = [0]; out = {"round": rid, "why": ""}
+    others = lambda st: [q for q in past() if q.get("id") != st["id"]]
+    def read_once(st, ep):
+        said = judge(dict({k: v for k, v in st.items() if k != "retold"}), ep, others(st), taught=taught); return None if said is None else said[0]      # the stranger's retelling was of its first draft
+    for sid in [x for x in d["stories"] if x not in d["asked"]]:
+        if sid not in lies: d["asked"].append(sid); save(); continue      # told, paid or gone since the round began: left alone
+        def ask_(sid=sid):
+            d["asked"].append(sid); save(); notes = read_once(lies[sid], ep)
+            if notes is not None: d["said"][sid] = [[c, say] for c, say in notes]; save()
+        ep = FIN.wide_id("story", t, f"rj{n[0]}.{t:%H%M}"); n[0] += 1; status, got = FIN.wide_run("story", est, ask_, t)
+        if status != "ran": out["why"] = f"{status}: {got}"; return dict(out, judged=len(d["said"]))
+    if d["weak"] is None:
+        heavy = sorted(((weight(v), k) for k, v in d["said"].items() if v), key=lambda x: (-x[0], d["stories"].index(x[1])))
+        d["weak"] = [k for _w, k in heavy[:len(d["said"]) // 3]]; save()
+    for sid in [x for x in d["weak"] if x not in d["tried"]]:
+        if sid not in lies: d["tried"].append(sid); save(); continue
+        old = lies[sid]; was = [(c, say) for c, say in d["said"][sid]]
+        def anew(sid=sid, old=old, was=was):
+            d["tried"].append(sid); save(); _AHEAD[0] = True      # marked before a word is paid: a run that dies here does not write it a second time
+            try: new, notes = write(ep, None, t, draft=dict(old), patient=True, judged=(was, 0, ""))
+            except Held as e: log(f"story road: the rewrite of '{old['title']}' was not kept, the old one stays ({scrub(e)[:120]})", "WARN"); return False
+            finally: _AHEAD[0] = False
+            new = dict(new, id=sid, **{k: old[k] for k in ("idea", "from_comment") if old.get(k) and not new.get(k)})
+            if text(new) == text(old): return False
+            after = read_once(new, ep)
+            if after is None or weight(after) >= weight(was): log(f"story road: the judge likes the rewrite of '{old['title']}' no better, the old one stays", "WARN"); return False
+            quiet(new); store().update_where(TAB, {"kind": "ahead", "id": sid}, {"kind": WAS}); keep(new, ep, [f"written anew after {rid}", *notes], t, "ahead"); d["replaced"].append(sid); save(); return True
+        ep = FIN.wide_id("story", t, f"rj{n[0]}.{t:%H%M}"); n[0] += 1; status, got = FIN.wide_run("story", est, anew, t)
+        if status != "ran": out["why"] = f"{status}: {got}"; return dict(out, judged=len(d["said"]), rewritten=len(d["tried"]), replaced=len(d["replaced"]))
+    d["done"] = True; save(); log(f"story road: {rid} is over: {len(d['said'])} stories judged once more, {len(d['tried'])} written anew, {len(d['replaced'])} of them kept")
+    return dict(out, judged=len(d["said"]), rewritten=len(d["tried"]), replaced=len(d["replaced"]))
 
 def films_n():
     """How many films of the story road were made and not refused."""
@@ -1285,7 +1484,7 @@ def films_n():
 
 def _name(st, ep): return st.get("id") or re.sub(r"[^a-z0-9]+", "-", st["title"].lower()).strip("-")[:50] or str(ep)
 
-def _note(st, notes): return "; ".join([st["opened"], st["followed"], *([st["dream"]] if st.get("dream") else []), *notes])[:900]
+def _note(st, notes): return "; ".join([st["opened"], st["followed"], *([st["dream"]] if st.get("dream") else []), *(["written by Google's model"] if st.get("by") == "g" else []), *notes])[:900]
 
 def reopened(st, ep, notes=()):
     """The story as it opens now, on its row. Never raises."""
@@ -1306,30 +1505,59 @@ def _judged(key, draft):
 
 def own_story(slate):
     """Is this row's story one the pipeline invented (or one it has not named yet), and none of the desk's list?"""
-    s = str(slate or "").strip(); return s.startswith(MARK) and s[len(MARK):] not in {x["id"] for x in first_list()}
+    s = str(slate or "").strip(); return s.startswith(MARK) and s[len(MARK):] not in {x["id"] for x in first_list()} and not is_proof(s[len(MARK):])
 
 def _begun(order):
     """The story of this winner's order that a provider's weather stopped and that lies ready since: it goes on, nobody writes it again."""
     from whatifs import shorts2 as SH
     return next((st for st, had in _films() if had and not used_up(had) and SH.away(had[-1]) and str(had[-1].get("follow_of") or "") == str(order.get("after") or "-")), None)
 
+def proof(id_):
+    """A story that is filmed by hand alone, to see whether the pipeline reaches a film we made ourselves, or None. Its text lies in his Sheet (paper_of, kind "proof") and on no list. Raises Held, in one plain line that holds no word of it, when it is not whole."""
+    try:
+        if (raw := paper_of("proof", str(id_))) is None: return None
+        quiet(raw); return read(raw) | {"id": str(id_)}
+    except (ValueError, KeyError, TypeError) as e: raise Held(f"the story '{_t(id_, 80)}' of kind proof in tab {TAB} cannot be filmed: {hushed(scrub(e))[:160]}") from None
+
+def is_proof(name, kinds=("proof",)):
+    """Is this the name of such a story? Then no shelf takes it, no later job goes on with it and the money of another trial knows nothing of it."""
+    return bool(name) and any(str(r.get("id") or "").strip() == str(name) for k in kinds for r in rows(k))
+
 PICKED = [""]                   # 25 Dec 2026: the id of the one story a trial films (cli --own "450 <id>"): one of the shelf that was read on paper first, or one of the first list once more
-def listed(): return PICKED[0] if PICKED[0] in {x["id"] for x in first_list()} else ""      # the named story when it is the desk's own: a trial of it may be a second film (governor.trial_row, shorts2.run)
+def listed(): return PICKED[0] if PICKED[0] in {x["id"] for x in first_list()} or is_proof(PICKED[0]) else ""      # the named story when it is the desk's own: a trial of it may be a second film (governor.trial_row, shorts2.run)
 def _picked(id_):
     """That story, or Unwritten before anything is paid: no other is written or filmed in its place."""
-    st = next((x for x in first_list() if x["id"] == id_), None) or next((_carried(x) for x in shelf() if x["id"] == id_), None)
-    if st is None: raise Unwritten(f"no story '{_t(id_, 80)}' lies on the shelf (tab Stories, kind 'ahead') or stands on the first list: nothing is written or filmed in its place")
+    st = next((x for x in first_list() if x["id"] == id_), None) or next((_carried(x) for x in shelf() if x["id"] == id_), None) or proof(id_)
+    if st is None: raise Unwritten(f"no story '{_t(id_, 80)}' lies on the shelf (tab Stories, kind 'ahead' or 'proof') or stands on the first list: nothing is written or filmed in its place")
     return st
+CUT = "FAILED (its job was cut off"      # how the row of a film ends whose job GitHub stopped: written by the job after it, never by its own
+def cut_off(ep, order=None, now=None):
+    """The story of a film whose job was cut off (shorts2._cut: its row still says it is being made): it goes on before any other, ONCE, with what was paid for it (storypics.back), as the film of `ep`. A story the writer had just written lay on no
+    list and was never found again (25 Dec 2026). Cut off a second time it is set aside: it lies on the shelf, where the others go first (first). A winner's follow-up goes on for its own order alone. None = there is none."""
+    from whatifs import shorts2 as SH
+    for r in reversed(SH._rows()):
+        if not told(r) or SH._made(r) or not SH._cut(r, now) or str(r.get("follow_of") or "") != str((order or {}).get("after") or ""): continue
+        mine = next((x for x in reversed(rows()) if str(x.get("short_id")) == str(r["id"])), None); end = lambda why: store().update("Specials", "id", r["id"], {"status": f"{CUT}{why})"})
+        if mine is None: end(" before it had a story"); continue
+        if is_proof(mine["id"]): end("; its story is filmed by hand alone"); continue
+        films = {str(x.get("short_id")) for x in rows() if x["id"] == mine["id"]}
+        if any(str(x.get("id")) in films and str(x.get("status")).startswith(CUT) for x in SH._rows()):
+            end(" a second time: set aside, the other stories go first")
+            if mine["id"] not in {x["id"] for x in first_list() + shelf(now)}: store().append(TAB, [dict(mine, kind="ahead", short_id="")])
+            continue
+        end(f"; its story goes on as {ep}"); log(f"Short {ep}: the job of {r['id']} was cut off: its story goes on", "WARN", ep); return dict(json.loads(mine["json"]), id=str(mine["id"]))
+    return None
+
 
 def story(ep, order=None, now=None, own=False):
     """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then a topic he sent, then a set's Short that is due, then the first list, then the shelf (written ahead), then his open ideas, then one the writer finds. Its row is kept. Raises Held.
     A story of the first list or the shelf that stands alone waits while the last films were left (storycold): the writer opens another way. One of a set never waits: its long film is made of them all. own = the trial of a film the pipeline invents itself: the writer alone, whatever lies ready, or the one story that was named (PICKED)."""
     from whatifs import storycold as COLD, storydirect as DIR
-    his = None if order or own else wish(now); pick = PICKED[0] if own else ""; got = None; notes = []; drawer(now)
-    if not (order or his or own) and S("SET_ON", bool): from whatifs import setplan as SPL; got = SPL.next_story(ep, now)      # a set's Short that is due goes before the first list
-    st = _picked(pick) if pick else got[0] if got else None if order or his or own else untold(now)
+    cut = None if own else cut_off(ep, order, now); his = None if order or own or cut else wish(now); pick = PICKED[0] if own else ""; got = None; notes = []; drawer(now)
+    if not (order or his or own or cut) and S("SET_ON", bool): from whatifs import setplan as SPL; got = SPL.next_story(ep, now)      # a set's Short that is due goes before the first list
+    st = _picked(pick) if pick else got[0] if got else None if order or his or own or cut else untold(now)
     if st is not None and not pick and not got and not st.get("set") and COLD.plan()["left"] and not stuck(): st = None
-    if order and (begun := _begun(order)): st = begun
+    if cut or order and (begun := _begun(order)): st = cut or begun
     paper = None
     if got: paper = st; st = DIR.again(st); notes = got[1]      # a set's Short lay ready: no writing paid, an earlier direction is not paid twice
     elif st is not None: paper = st; st = _otherwise(DIR.again(st)); notes = [f"{c}: {say}" for c, say in faults(st)]
@@ -1356,7 +1584,7 @@ def story(ep, order=None, now=None, own=False):
         if his and his.get("premise"): from whatifs import premise as PRM; PRM.bench_mark_used(ep, his["premise"])
     st, notes = DIR.directed(st, ep, notes, paper, now=now)      # the last word on its movement, before anything is spoken or paid
     from whatifs import storysound as SS
-    if how := SS.music_try(films_n() + 1, st): st = dict(st, music_from=how); notes = [f"music: from the {how}, to compare (film 4 from the first beat, 3 and 5 from the turn)"] + notes
+    if how := SS.music_try(films_n() + 1, st): st = dict(st, music_from=how); notes = [f"music: from the {how}, to compare (film 5 from the first beat, 4 and 6 from the turn)"] + notes
     quiet(st); keep(st, ep, notes, now)      # the job's log is public and the film is not out
     log(f"Short {ep}: the story '{st['title']}' ({seconds(st):g} s, {len(st['beats'])} beats, {len(pictures(st))} pictures)" + (f"; not perfect: {'; '.join(notes)[:300]}" if notes else ""), "INFO", ep)
     return dict(script(st), story_notes=notes)

@@ -186,7 +186,7 @@ def test_the_judge_asks_what_a_hard_reader_found_and_its_notes_reach_the_rewrite
     asked.say["jury"] = [{"no_one_question": "it is a row of sketches", "made_up": [{"beat": 6, "what": "a midnight nobody had named"}], "same_reaction": [3], "twice": [{"beat": 2, "line": "she puts sugar in"}], "old_joke": [{"beat": 4, "what": "a banana skin"}], "plant": "nobody can see it"}]
     st, notes = ST.write("S1"); (_r, system, prompt), again = asked.log[1], asked.log[2][2]; assert notes == [] and len(asked.log) == 3
     assert ST._file("CRITIQUE.md").strip() in system and "ITS RULE: " + st["rule"] in prompt and "PLANTED IN THE FIRST PICTURE" in prompt and "her tongue" not in prompt
-    for w in ("a row of sketches", "beat 6: made up on the spot", "beat 3 shows a reaction we have already seen", "said before, say it once: 'she puts sugar in'", "beat 4: the oldest joke there is", "the plant: nobody can see it"): assert w in again, w
+    for w in ("a row of sketches", "beat 6: made up on the spot", "beat 3 shows a reaction we have already seen", "said before or just seen, say it once: 'she puts sugar in'", "beat 4: the oldest joke there is", "the plant: nobody can see it"): assert w in again, w
 
 def test_a_judge_that_does_not_answer_holds_nothing(asked):
     asked.say["jury"] = [RuntimeError("down")]; st, notes = ST.write("S1"); assert notes == ["judge: nobody judged it, it did not answer"] and st["title"] == RAW["title"]

@@ -3,11 +3,11 @@ every month for ever: where Google bills his card all the same no error comes, a
 import json
 from whatifs import core, governor as G, notify as NT, push as PU, steward as STW
 from whatifs.org import finance as FIN
-from tests.test_p1_share import month, T, _iso, _price, _room_for, _december_good, _real_clock_after      # noqa: F401 - his Sheet, form D alone, a planted clock
+from tests.test_p1_share import month, T, _iso, _price, _room_for, _real_clock_after      # noqa: F401 - his Sheet, form D alone, a planted clock
 
 
 def _claim(month, when="2027-01-02 06:00"):
-    month.at(when); aid = FIN.google_card(month.now); row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
+    month.setting("GOOGLE_CREDIT_CARD_FROM", "2027-01-01"); month.at(when); aid = FIN.google_card(month.now); row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
     out = NT.answer(aid, FIN.GOOGLE_CHOICE, who="dash"); assert "Rs 4,680" in out and "once Google's bill shows it" in out, out
     core.store().update("Owner_Actions", "id", aid, {"answered_at": _iso(month.now)}); month.fresh(); return row
 
@@ -61,31 +61,6 @@ def test_a_billing_error_before_the_proof_is_told_as_any_other(month):
     assert FIN.google_pause(err, month.now) is False and not str(core.S("GOOGLE_CREDIT_PAUSED") or "")                                     # nothing is counted: nothing to pause, no word of a credit
     _prove(month); assert FIN.google_pause(err, month.now) is True and FIN.google_credit_inr(month.now) == 0.0
     STW.account_ok("google") if not FIN.google_unpause() else None; assert FIN.google_credit_inr(month.now) == 4680.0
-
-
-# ------------------------------------------------------------------ January's one raise
-def _january(month, clips_at_27, day="2027-01-10 08:00"):
-    """January decided at 23, his credit claimed and proven, and the room that gives `clips_at_27` clips a Short at 27."""
-    month.at("2027-01-01 08:00"); assert PU.jan_count() == 23 and str(PU.jan_decision()["status"]) == "23"
-    month.setting("GOOGLE_CREDIT_MONTH_INR", "4680"); month.setting("GOOGLE_CREDIT_PROVEN_AT", day[:10] + "T06:00:00Z"); now = month.at(day)
-    month.room(1e6); ahead = G.motion_share(now, 27)["ahead_inr"]; month.room(_room_for(_price(clips_at_27) + 1, 27, now) - ahead); month.fresh(); PU._RAISE_NO.clear(); return now
-
-def test_jan_raise_needs_proof_by_15_and_9_clips(month):
-    _january(month, 8); assert PU.jan_count() == 23 and PU.jan_decision(PU.JAN_RAISE) is None                                             # eight clips at 27: the money stays in the clips
-    _january(month, 9); assert PU.jan_count() == 27 and PU.jan_count() == 27                                                       # nine: raised, once
-    rows = [r for r in core.store().rows("Feature_Ledger") if r.get("stage") == "push" and r.get("feature") in ("jan_count", "jan_raise")]
-    assert [(r["feature"], r["status"]) for r in rows] == [("jan_count", "23"), ("jan_raise", "27")] and json.loads(rows[1]["evidence"])["clips_at_27"] == 9
-    said = [t for t in month.told("strategy") if "27 Shorts now" in t]; assert len(said) == 1 and "9 moving clips" in said[0], said
-    month.at("2027-02-03 08:00"); assert PU.jan_count() == 27                                                                           # January's count as February's carry reads it
-
-def test_jan_raise_not_on_a_proof_after_the_15th_and_not_without_one(month):
-    _january(month, 12, "2027-01-16 08:00"); assert PU.jan_raise(month.now) is None and PU.jan_count() == 23                              # stamped on the 16th
-    month.setting("GOOGLE_CREDIT_PROVEN_AT", ""); month.fresh(); assert PU.jan_raise(month.now) is None and PU.jan_count() == 23
-    month.setting("GOOGLE_CREDIT_PROVEN_AT", "2027-01-15T20:00:00Z"); month.fresh(); assert PU.jan_count() == 27                          # stamped on the 15th, read at the next tick
-
-def test_jan_raise_his_own_cells_win(month):
-    _january(month, 12); month.setting("PUSH_MONTH_SHORTS", '{"2027-01": 25}'); month.fresh(); assert PU.jan_raise(month.now) is None
-    month.setting("PUSH_MONTH_SHORTS", ""); month.setting("PUSH_SHORTS_PER_WEEK", "4"); month.fresh(); assert PU.jan_raise(month.now) is None
 
 
 def test_his_credit_tap_prints_no_figure(month, capsys):

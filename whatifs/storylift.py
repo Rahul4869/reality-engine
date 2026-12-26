@@ -12,6 +12,7 @@ SIZES = {"small": 0.30, "half": 0.58, "large": 0.96}      # the longer side of t
 HOW = ("slides", "rises", "sinks", "shakes", "spins", "stands")
 MOST, FILM_MOST = 2, 5          # so many in a shot; so many shots of a film
 BLOWN = 2.3                     # a thing is never drawn more than this much larger than it was
+COMES_S, PAST = 0.42, 0.035      # a thing is there in so many seconds at most; so far it shoots past its place
 OFF = 0.05                      # so far outside the picture lies the side where a thing was cut off
 TALL = 9 / 16                   # the film's picture: its width over its height
 CLEAR = r"(?:glass|water|rain|ice(?! cream)|smoke|steam|mist|fog)"      # nothing of these is ever cut out: its old ground would stay inside it
@@ -118,7 +119,7 @@ def way(y, wide, high, open_, secs, start=None, end=None):
     if fro in side and side[fro] in open_: a = out[ACROSS[fro]](b)      # it cannot come from there without showing its cut: it comes from the side that was cut off
     if leaves: b = out[to](b)
     S, k = max(0.4, secs), lambda t, p, **m: {"t": round(min(t, secs), 3), "at": [round(p[0], 4), round(p[1], 4)], "w": round(w, 4), "turn": 0.0, "show": True, **m}; tilt = 0.0 if open_ else 1.0; to_ = lambda p, q, u: [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]
-    d = math.dist(a, b) or 1.0; past = [(b[0] - a[0]) / d * 0.02, (b[1] - a[1]) / d * 0.02]; near = [b[0] - past[0] * 0.5, b[1] - past[1] * 0.5]
+    d = math.dist(a, b) or 1.0; past = [(b[0] - a[0]) / d * PAST, (b[1] - a[1]) / d * PAST]; near = [b[0] - past[0] * 0.3, b[1] - past[1] * 0.3]
     if how == "stands": keys = [k(0, b), k(S, b)]
     elif how == "shakes":
         if not (y.get("from") or y.get("to")): b = mid(start); w = w if start is None else (start[2] - start[0]) * 1.05
@@ -126,7 +127,7 @@ def way(y, wide, high, open_, secs, start=None, end=None):
     elif leaves: keys = [k(0, a, turn=-3 * tilt), k(S * 0.95, b, turn=360.0 if how == "spins" else 4 * tilt)]
     elif how == "sinks": keys = [k(0, to_(a, b, 0.12)), k(S * 0.35, [to_(a, b, 0.42)[0] + 0.018, to_(a, b, 0.42)[1]], turn=3.5 * tilt), k(S * 0.68, [to_(a, b, 0.78)[0] - 0.014, to_(a, b, 0.78)[1]], turn=-2.5 * tilt), k(S * 0.96, b)]
     else:
-        come = min(0.8, 0.5 * S); keys = [k(0, to_(a, b, 0.04), turn=-300.0 if how == "spins" else -3 * tilt), k(come, [b[0] + past[0], b[1] + past[1]], turn=1.5 * tilt), k(min(S, come + 0.22), near), k(S, b)]      # a little past its place and back: it has weight
+        come = min(COMES_S, 0.4 * S); keys = [k(0, to_(a, b, 0.04), turn=-300.0 if how == "spins" else -3 * tilt), k(come, [b[0] + past[0], b[1] + past[1]], turn=2.0 * tilt, how="land"), k(min(S, come + 0.14), near), k(min(S, come + 0.26), b), k(S, b)]      # it shoots in, past its place and back: it has weight
     return keys
 
 

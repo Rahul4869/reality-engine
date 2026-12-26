@@ -45,6 +45,17 @@ def keep_spend(cmd, now=None):
         return True
     except Exception as e: log(f"the month's cost rows were not kept outside the Sheet: {scrub(e)[:120]}", "WARN"); return False
 
+def _mend_unread(rows, now):
+    """A cost cell of this month that cannot be read (26 Dec 2026): where the count kept outside the Sheet knows it, its figure is written back; else nothing is bought (governor.costs_unread) and he is told once, till it can be read."""
+    from whatifs import notify as NT
+    mk = now.strftime("%Y-%m"); bad = [r for r in store().rows("Cost_Log") if str(r.get("ts") or "").startswith(mk) and core.rupees(r.get("inr")) is None]
+    known = {str(r["cid"]): {"inr": rows[str(r["cid"])][4]} for r in bad if r.get("cid") and str(r["cid"]) in rows}
+    if known: store().update_many("Cost_Log", "cid", known); core.refresh_spend(); log(f"{len(known)} cost cell(s) that could not be read have their figure again", "WARN")
+    left = [r for r in bad if str(r.get("cid") or "") not in known]
+    if not left: NT.close_key("cost_unread|", "every cost of the month can be read", prefix=True); return
+    _say_once(f"In your Sheet, tab Cost_Log, {len(left)} cost(s) of this month cannot be read as a number (the first is of {str(left[0].get('ts'))[:16]}, column inr). Nothing is bought until a number stands there: type what it cost, or 0 if you do not know.",
+              f"cost_unread|{mk}|{left[0].get('ts')}", "nothing is bought until it can be read")
+
 def check_spend(cmd, now=None):
     """The start of a job, before anything is paid: a paid row of this month that is GONE (the Sheet came back from a backup) is written again under its own id, so no door counts it as unspent. A row that stands
     there with a SMALLER figure was changed by hand: it stays as it is, he is told once, and the month's stop goes by the larger one (SPEND_LOWERED, governor.remaining_inr). An old Sheet and nothing kept outside
@@ -52,12 +63,13 @@ def check_spend(cmd, now=None):
     try:
         from whatifs import dash as D
         kv = D._kv(); now = now or now_utc(); mk = now.strftime("%Y-%m")
-        if kv is None or cmd in LIGHT: return
+        if cmd in LIGHT: return
+        if kv is None: _mend_unread({}, now); return
         m = _mark(kv); at = parse_iso(S("SPEND_MARK_AT"))
         if not m and at and now - at > dt.timedelta(hours=OLD_H):
             _say_once("Your Google Sheet is an older copy, and no other count of this month's spending is there to compare it with. The pipeline goes on by the Sheet's own count: a cost paid after that copy was made is not in it.",
                       f"spend_unknown|{mk}", "the work goes on")
-        rows = m["rows"] if m.get("month") == mk else {}; have = _paid(mk) if rows else {}
+        rows = m["rows"] if m.get("month") == mk else {}; _mend_unread(rows, now); have = _paid(mk) if rows else {}
         gone = {k: v for k, v in rows.items() if k not in have and v[4] > 0}
         if gone:
             store().append("Cost_Log", [dict(zip(KEPT, v), units=0, basis="restored", cid=k) for k, v in gone.items()]); core.refresh_spend()
@@ -73,19 +85,22 @@ def check_spend(cmd, now=None):
 GAP, GAP_USD = 0.10, 1.0        # told from more than a tenth apart, and never for less than a dollar
 
 def balances(now=None):
-    """Once a day: the counted balance beside the seller's own, where the seller tells it to a program: fal (scout.fal_balance). Claude and Google tell it on their pages alone. A gap above GAP is told once a month at most,
-    with the step that sets the count right; its line leaves when the two agree again."""
+    """Once a day: the counted balance is SET to the seller's own, where the seller tells it to a program: fal (scout.fal_balance), a recharge of his included - he types nothing. Claude and Google tell it on their pages alone
+    (their own papers, read 25 Dec 2026: no address gives the prepaid sum): there one tap on the card takes the number (dash.funded). Money that went and stands in no book, more than GAP of it, is told once a month at most."""
     from whatifs import dash as D, governor as G, notify as NT, scout as SC
     now = now or now_utc(); day = now.strftime("%Y-%m-%d")
-    if S("BALANCE_READ_AT") == day or not core.env("FAL_KEY"): return ""
-    set_setting("BALANCE_READ_AT", day); ours = G._balance("fal"); theirs = SC.fal_balance() if ours is not None else None
+    ours = G._balance("fal")
+    if not core.env("FAL_KEY") or S("BALANCE_READ_AT").split("|")[0] == day and G._left_ok("fal"): return ""      # an empty balance is asked again at every tick: one old or wrong 0 never shuts the door for a day (a recharge he records empties the cell: dash.funded)
+    set_setting("BALANCE_READ_AT", day); theirs = SC.fal_balance()
     if theirs is None: return ""
-    key = f"balance_gap|fal|{day[:7]}"; apart = abs(ours - theirs)
-    if apart <= max(GAP_USD, GAP * abs(theirs)): NT.close_key("balance_gap|fal|", "the count and the seller's own balance agree again", prefix=True); return ""
+    set_setting("FAL_FUNDED_USD", f"{max(0.01, core.lifetime_spend_usd('fal') + max(0.0, theirs)):.2f}")      # as dash.funded writes it: what was spent so far and what is left
+    if theirs > (ours or 0.0) + GAP_USD: D._close_topups("fal", alone=True)                                    # he recharged there: the reminder leaves without a tap
+    set_setting("BALANCE_READ_AT", f"{day}|fal"); key = f"balance_gap|fal|{day[:7]}"
+    if ours is None or ours - theirs <= max(GAP_USD, GAP * abs(theirs)): NT.close_key("balance_gap|fal|", "the count and the seller's own balance agree again", prefix=True); return ""
     log(f"fal says USD {theirs:.2f} is left, the count says USD {ours:.2f}", "WARN", public="a counted balance is more than a tenth away from the seller's own")
     if any(str(r.get("dedupe_key") or "") == key for r in store().rows("Owner_Actions")): return ""
-    return NT.send("advice", f"fal's own account says USD {theirs:,.2f} is left; the pipeline counted USD {max(0.0, ours):,.2f}. To set the count right: your dashboard, tab Money, fal, tap I have recharged and type {theirs:.2f}. No money moves by that.",
-                   tier="now", default="the pipeline goes on with its own count", dedupe_key=key)
+    return NT.send("advice", f"fal's own account says USD {theirs:,.2f} is left; the pipeline had counted USD {max(0.0, ours):,.2f}: something cost more than it wrote down. It goes on with fal's figure from now. Nothing for you to do.",
+                   tier="week", default="the pipeline goes on with fal's own figure", expires_h=NT.INFORM_KEEP_H, dedupe_key=key)
 
 
 # ------------------------------------------------------------------ GAP_C C11: the end of a free Claude credit, by its own date
@@ -113,37 +128,52 @@ def shelf_rises(now=None):
         if n == most: set_setting("STORY_AHEAD_N", was)
         set_setting("STORY_AHEAD_WAS", "")
 
+def month_films():
+    """How many films a whole month's money pays, one a day at most and never above the month's top (governor.shorts_plan): what the month has for production, less its reserve and the long films of sets, by the price of one story. (25 Dec 2026: the cell SHORTS_PER_MONTH said 12 where the money carried
+    18, and the card asked for too little.) On the old road the cell counts."""
+    from whatifs import costguard as CG, governor as G, storyrun as STR, storyshort as STY
+    if not STY.on(): return max(1, S("SHORTS_PER_MONTH", int))
+    long = G.max_long_videos() * G.long_price() if G.long_first() else min(S("SET_FILMS_MONTH", int), G.max_long_videos()) * S("SET_COST_MAX_INR", float) if S("SET_ON", bool) else 0.0
+    return max(1, min(31, G.shorts_plan(), int((G.month_room_inr() - S("MONTH_RESERVE_INR", float) - long) / max(1.0, CG.total(CG.lines("short", fmt=STR.FORM))))))
+
 def month_need_usd():
     """What a month asks of Claude: each planned film's own Claude lines of the one cost model, and one repair. In whole five dollars."""
     from whatifs import costguard as CG, models as MDL, storyrun as STR
     mine = lambda l: any(MDL.CHAINS.get(MDL.route(k[5:])[0], [("",)])[0][0] == "c" for k in l["calls"] if k.startswith("text:"))
-    inr = max(1, S("SHORTS_PER_MONTH", int)) * sum(l["inr"] for l in CG.lines("short", fmt=STR.FORM) if mine(l)) + CG.total(CG.lines("build"))
+    inr = month_films() * sum(l["inr"] for l in CG.lines("short", fmt=STR.FORM) if mine(l)) + CG.total(CG.lines("build"))
     return int(5 * -(-inr / (S("USD_INR", float) or 117.0) // 5))
 
 def claude_card(now=None):
-    """ONE card from CARD_DAYS days before the last free line ends, until he bought credit: how much a month needs, and why. It asks for no more money: it is a part of the month's own."""
+    """ONE card from CARD_DAYS days before the free credit ends or has a gap (finance.free_until), until he bought credit or a line runs again: how much a month needs, and why. It asks for no more money: it is a part of the month's own."""
     from whatifs import dash as D, notify as NT
     from whatifs.org import finance as FIN
     now = now or now_utc(); L = FIN.lines(now)
     if not L: return ""
-    end = max(map(_end, L)); left = (end - now.date()).days
-    if left > CARD_DAYS: return ""
+    end = dt.date.fromisoformat(FIN.free_until(now)); left = (end - now.date()).days; later = min((dt.date.fromisoformat(l["from"]) for l in L if l["from"] > end.isoformat()), default=None)
+    if left > CARD_DAYS: NT.close_key(f"recharge|{CLAUDE_KEY}|", "free Claude credit runs again", prefix=True); return ""
     if S("AUTO_RELOAD_ON", bool) or bought_usd() >= BOUGHT_USD: NT.close_key(f"recharge|{CLAUDE_KEY}|", "Claude credit is bought", prefix=True); return ""
     need = month_need_usd(); day = f"{end.day} {end:%B}"
     return NT.send("recharge", f"Recharge Claude: USD {need} (about Rs {need * (S('USD_INR', float) or 117.0):,.0f}) for a month. The free credit {'ends on' if left >= 0 else 'ended on'} {day}; then Claude, who writes your stories and repairs the pipeline, works only on "
-                   f"credit you bought, and of that USD {max(0.0, bought_usd()):.0f} is left. The sum is {S('SHORTS_PER_MONTH', int)} films and one repair, a part of the month's money and not on top. Page: {D.recharge_urls()['claude']} . Then on your dashboard, tab Money, tap I have recharged and "
-                   "type only what you bought.", [("Seen", "SEEN")], tier="now", default="the films whose story is written go on; then no film is started until Claude can write", expires_h=24 * 30, dedupe_key=f"recharge|{CLAUDE_KEY}|{end}")
+                   f"credit you bought, and of that USD {max(0.0, bought_usd()):.0f} is left. {f'The next free credit starts on {later.day} {later:%B}. ' if later else ''}The sum is {month_films()} films and one repair, a part of the month's money and not on top. Page: {D.recharge_urls()['claude']} . Then on your dashboard, tab Money, tap I have recharged and "
+                   "type only what you bought.", [("Seen", "SEEN")], tier="now", default="Google's model writes the stories until Claude can; nothing is repaired by itself" if S("STORY_STANDIN") else "the films whose story is written go on; then no film is started until Claude can write", expires_h=24 * 30, dedupe_key=f"recharge|{CLAUDE_KEY}|{end}")
 
 def claude_empty(now=None):
     """Claude's free line is over and no credit is bought: nothing that asks Claude can start."""
     from whatifs.org import finance as FIN
     return not (S("AUTO_RELOAD_ON", bool) or FIN.lane(now) or not FIN.lines(now) or bought_usd() > EMPTY_USD)
 
+def standin(now=None, begun=False):
+    """The models that write a story in Claude's place (cell STORY_STANDIN), [] = nobody: Claude has no money, by our count or by its own word in this job, and fewer than storyshort.STOCK_LEAST stories lie ready. begun = the story is this writer's already: it is written to its end by the same one."""
+    from whatifs import governor as G, models as MDL, storyshort as STY
+    m = str(S("STORY_STANDIN") or "").strip()
+    if m not in ("gem_pro", "gem_flash") or not STY.on() or G.production_room_inr() <= 150: return []
+    return [("g", m)] if begun or ((claude_empty(now) or MDL._held("c")) and STY.ready_n(now) < STY.STOCK_LEAST) else []
+
 def claude_waits(now=None):
     """The reason why no Short may start, or "": the free line is over, no credit is bought and no written story lies ready, so the film would stop at its writer. A story that lies ready is filmed: the others' work has a stand-in."""
     from whatifs import storyshort as STY
     from whatifs.org import finance as FIN
-    if not STY.on() or not claude_empty(now) or STY.ready_n(now) > 0: return ""
+    if not STY.on() or not claude_empty(now) or STY.ready_n(now) > 0 or standin(now): return ""
     claude_card(now); return "Claude's credit is used up and no written story lies ready"
 
 def credit_end(now=None):

@@ -8,6 +8,7 @@ import yaml
 GUARDED = {"whatifs.judgejob:tick": "PR 0: on a machine without ffmpeg a film that waits for its looks is only stamped; judgejob.start sends for a job that has it"}
 # reached today without ffmpeg - each told in PR 0's text with its next writer; the list only shrinks
 KNOWN = {"whatifs.shorts2:relook": "the tick looks again at a kept Short: the stranger's copy and the look bar's frames need ffmpeg, and its try is counted first (shorts2.py's next writer)",
+         "whatifs.storypics:_keep_deed": "a clip's look alone (look: if clip): pipeline.yml tick and preprod.yml reach it through storypics.ahead, which buys pictures and no clip",
          "whatifs.publish:_dims": "the upload reads the file's shape with ffprobe; it answers None, a WARN line says the shape was not read, the upload goes on",
          "whatifs.sellers:_stand_in": "offline alone (WI_FAKE): the practice picture and clip drawn by code; a real job takes the file its seller made (storypics.ahead buys pictures and no clip)",
          "whatifs.org.floor:_has_video": "floorkit.yml job firstrun, task lookkit: with no ffprobe every file is 'not a video' and the look kit is refused"}

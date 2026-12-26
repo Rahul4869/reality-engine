@@ -5,13 +5,14 @@ from whatifs import core, governor as G, models as MDL, publicdoor as DOOR, setf
 
 NOW = dt.datetime(2026, 12, 28, 12, tzinfo=dt.timezone.utc)
 WHO = {"id": "MIRA", "who": "the girl", "voice": "SHE", "words": "The girl: seventeen, thin, freckles, short black hair, and a huge yellow raincoat she always wears"}
+FIVE = ("invisible", "float", "shoes", "the-powers", "take-back")      # by name: the order of the first list may change, and one of them bears nearly the title of an older story of conftest's
 ROOMS = ["kitchen", "station", "harbour", "attic", "bridge", "market", "library", "garden"]
 LINES = ["Nobody told me the station clock was mine.", "My brother hides letters under his bed.", "Tonight every window in our street went dark.", "She laughed before I said anything.", "Do not open the blue door.", "I lost my own voice on Tuesday."]
 SEEN = ["Mira stares up at a huge station clock, rain on her coat", "A narrow bed, letters spread over the floor, Mira on her knees", "A dark street, one lamp, Mira on a balcony", "An old woman laughs on a bench beside Mira", "A blue door in a long corridor, a hand on its handle", "Mira opens her mouth in a full classroom, all heads turned"]
 
 def _story(i):
     """Short i of the set: a story of the first list with the set's hero in the place of its own, and an opening of its own."""
-    st = copy.deepcopy(ST.first_list()[i % 5]); st = json.loads(json.dumps(st).replace(f'"{st["figures"][0]["id"]}"', '"MIRA"')); st["figures"][0].update(WHO); st["title"] += "" if i < 5 else " Once More"
+    st = ST.read(json.loads(ST._file(os.path.join("first", FIVE[i % 5] + ".json")))); st = json.loads(json.dumps(st).replace(f'"{st["figures"][0]["id"]}"', '"MIRA"')); st["figures"][0].update(WHO); st["title"] += "" if i < 5 else " Once More"
     x = st["beats"][0]; x["shots"][0]["start"] = SEEN[i] + ", " + st["plant"]["what"]
     if x["lines"]: x["lines"][0]["say"] = LINES[i]
     else: x["lines"] = [{"who": "NARRATOR", "tone": "calm", "say": LINES[i]}]
@@ -109,8 +110,8 @@ def test_where_two_moments_do_not_stand_side_by_side(raw, k, how):
     else: assert "beside" in codes(SPL.read(raw))
 
 def test_todays_prices_refuse_ninety_nine_pictures_and_carry_eighty_five(raw, setting):
-    """The desk's figure: 85 pictures and 22 clips at USD 3.6 of the free machine. At 510 s that is one picture every 6.0 s."""
-    setting("FREE_MOTION_ON", "TRUE"); setting("FREE_MOTION_PROOF", "x pass y"); setting("SET_COST_MAX_INR", "976"); assert core.DEFAULTS["SET_FILM_USD"][0] == "3.6" and SF.price(99, 22, 510, 178)["inr"] > 976 >= SF.price(85, 22, 510, 178)["inr"] and SF.room(22, 510) >= int(core.DEFAULTS["SET_PICTURES_MOST"][0]) == 85      # 90 since a look at a picture costs what it costs (look_inr)
+    """The desk's figure: 22 clips at USD 3.6 of the free machine. 25 Dec 2026: the script is priced at the story writer's own model, not the cheaper one, so Rs 976 carries 74 pictures at 510 s and no longer 85."""
+    setting("FREE_MOTION_ON", "TRUE"); setting("FREE_MOTION_PROOF", "x pass y"); setting("SET_COST_MAX_INR", "976"); assert core.DEFAULTS["SET_FILM_USD"][0] == "3.6" and SF.price(99, 22, 510, 178)["inr"] > SF.price(85, 22, 510, 178)["inr"] > 976 >= SF.price(75, 22, 510, 178)["inr"] and SF.room(22, 510) == 74 and int(core.DEFAULTS["SET_PICTURES_MOST"][0]) == 85      # the money, not the 85, holds the pictures now
     for k in range(1, 121):
         x = _shot(raw, k)
         if x.get("same") and not x.get("clip"): x.pop("same"); x.update({"from": "1.2", "start": raw["shorts"][0]["story"]["beats"][1]["shots"][0]["start"]})

@@ -32,7 +32,7 @@
    "id": "GRUBB",
    "who": "the boss",
    "voice": "MAN",
-   "words": "The boss: a grown man of fifty-eight, broad and heavy, bald, a big grey-brown moustache, small stern eyes under bushy eyebrows, pink cheeks, a grey suit, a white shirt, a wide WINE-RED necktie with a pattern of small yellow ducks, black shoes."
+   "words": "The boss: a man of fifty-eight, very tall and as thin as a pole, a long thin neck, a small head, a long pointed chin, side-parted black hair so flat that it looks painted on, tiny round GOLD glasses, thick black eyebrows, pink cheeks, clean shaven, a MUSTARD-YELLOW waistcoat over a light-green shirt with rolled-up sleeves, a RED bow tie with white dots, black trousers, black shoes."
   },
   {
    "id": "MUM",
@@ -2825,7 +2825,6 @@
          "right",
          "left"
         ],
-        "from": "4.9",
         "camera": "wide, the camera from right to left",
         "end": "Nobody in it has moved."
        },
@@ -2844,7 +2843,6 @@
          "middle",
          "middle"
         ],
-        "from": "4.9",
         "camera": "wide, the camera from middle, closer",
         "end": "Nobody in it has moved."
        }
@@ -3132,7 +3130,7 @@
          "MUM"
         ],
         "place": "MUMDOOR",
-        "from": "6.4",
+        "from": "6.3",
         "beside": "6.3",
         "view": [
          "left",
@@ -4084,7 +4082,7 @@
          "right",
          "left"
         ],
-        "from": "5.6",
+        "from": "5.4",
         "camera": "wide, the camera from right to left",
         "end": "Nobody in it has moved."
        }
@@ -4145,7 +4143,7 @@
          "left",
          "left"
         ],
-        "from": "5.6",
+        "from": "5.4",
         "camera": "wide, the camera from left, closer",
         "end": "Nobody in it has moved."
        },
@@ -4389,8 +4387,8 @@
         ],
         "place": "BANK",
         "crowd": "stiff children in three rows of bus seats, arms up",
-        "from": "5.8",
-        "beside": "5.6",
+        "from": "5.6",
+        "beside": "5.4",
         "view": [
          "left",
          "right"
@@ -4450,7 +4448,7 @@
          "left"
         ],
         "near": "the young man, bent double",
-        "from": "5.6",
+        "from": "5.4",
         "camera": "wide, the camera from right to left",
         "end": "Nobody in it has moved."
        }
@@ -4608,7 +4606,7 @@
          "whole",
          "left"
         ],
-        "from": "5.8",
+        "from": "5.6",
         "camera": "wide, the camera from whole to left",
         "end": "Nobody in it has moved."
        }
@@ -4651,7 +4649,7 @@
         "same": 101,
         "clip": true,
         "hero": true,
-        "from": "5.8",
+        "from": "5.6",
         "camera": "wide, from the front, still",
         "end": "Time starts: the bus drops out of the picture behind him, a white wall of water stands up; he falls forward onto the grass, turns on his back, the seat lands upright beside him, and Lily stares at him."
        }
@@ -4709,7 +4707,7 @@
          "whole",
          "whole"
         ],
-        "from": "5.8",
+        "from": "5.6",
         "camera": "wide, the camera from whole, closer",
         "end": "Nobody in it has moved."
        }

@@ -3,15 +3,6 @@ import json, os, re
 import pytest
 from whatifs import setfilm as SF, setjudge as SJ, setplan as SPL, storyshort as ST
 
-WHO = {"N": "NARRATOR", "MAYA": "MAYA", "MOTHER": "MUM", "YOU": "YOU"}
-CHANGED = {      # what stands above the table and changes its words (TO CHANGE WHEN IT IS WRITTEN AS CODE; the desk's check that each film opens on its own)
-    "You hold your breath. The whole world stops.": ["You hold your breath, and the world stands still."],
-    "Six wishes got you here. And one lost sock.": ["Six wishes got you here."],
-    "Last Sunday. Two orange socks. One shoe: Biscuit got the other in March.": ["Last Sunday."],
-    "All but one orange sock. The other one is gone.": ["All but one orange sock. The other one is gone. And one shoe: Biscuit got the other in March."],
-    "Whatever you order gets done. You order a pool in the office.": ["Whatever you order gets done. You order a pool in the office.", "You also order everybody to subscribe. Yes, you too."]}      # ONE ASK: directly after the pool
-
-
 @pytest.fixture(scope="module")
 def p():
     with open(os.path.join(SPL.DOOR, "set-one.json"), encoding="utf-8") as f: return SPL.read(json.load(f))

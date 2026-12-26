@@ -187,14 +187,16 @@ MEASURED_USD = {"pic_google": 0.0503}      # F5 (help desk 3 audit, 19 Dec 2026)
 def plan_usd(figure=True):
     """F5: USD one picture is counted at in the month's PLAN (costguard's Short lines): its maker's measured mean (MEASURED_USD) where one is on
     file, else its bound (usd). The money doors before a buy keep the bound."""
+    from whatifs import sellers as SL
     k = FIGURE_KIND if figure else (plain_kind() if plain_kind() in PLAIN_KINDS else None)
-    return MEASURED_USD.get(k, usd(figure)) if k else usd(figure)
+    return MEASURED_USD[k] * SL._today(k) if k in MEASURED_USD else usd(figure)
 
 def usd(figure=True):
     """USD one picture is counted at before it is bought: its maker's bound (a figure shot: FIGURE_KIND; a shot without the figure: the cell's - a
     mistyped cell is counted at the dearer maker: the Short itself is not started, and an estimate only errs upward)."""
-    if figure: return float(SK.KINDS[FIGURE_KIND]["bound"])
-    return float(SK.KINDS[plain_kind()]["bound"]) if plain_kind() in PLAIN_KINDS else max(float(SK.KINDS[k]["bound"]) for k in PLAIN_KINDS)
+    from whatifs import sellers as SL
+    if figure: return SL.usd(FIGURE_KIND)
+    return SL.usd(plain_kind()) if plain_kind() in PLAIN_KINDS else max(SL.usd(k) for k in PLAIN_KINDS)
 
 def _clip_row():
     """The kind an estimate prices a clip by: the cell's; a mistyped cell is counted at the dearest clip kind (the Short itself is not started)."""
