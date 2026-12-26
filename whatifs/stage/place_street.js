@@ -14,7 +14,7 @@ export const STATES = {
 const P = (c, k) => [c, dark(c, k)], NIGHTLY = { up: P(BLUE), up2: P(BLUE), glass: P(DARK) };
 const PAINT = { day: { up: P('#efd9a6', 0.8), up2: P('#e6bd7a', 0.8), glass: P('#8cc4ea', 0.86) }, evening: NIGHTLY, night: NIGHTLY };
 export function place(o = {}) {
-  const root = new THREE.Group(), K = { root, sat: 1.75, edge: ['#14264a', '#567386'] }, wet = weather(o) !== 'dry', add = x => { root.add(x); return x; };
+  const root = new THREE.Group(), K = { root, kind: 'outside', sat: 1.75, edge: ['#14264a', '#567386'] }, wet = weather(o) !== 'dry', add = x => { root.add(x); return x; };
   // ground: pavement, kerb, road with its marks, a drain, puddles when wet
   const paveDusk = tiles('#4a6680', '#435e78', '#00000030', 2), paveDay = tiles('#ecd3a2', '#e3c792', '#00000026', 2), pave = add(floorSheet(44, 3.2, paveDusk, 0, 1.5, [40 / 1.2, 3.2 / 1.2]));
   const asphalt = c => drawTex(256, 256, (g, w, h) => { g.fillStyle = c; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,0.14)'; for (let i = 0; i < 60; i++) g.fillRect((i * 97) % w, (i * 61) % h, 3 + i % 4, 2); }, { repeat: 1 }), road = asphalt('#263a62'), roadDay = asphalt('#4e6488');
@@ -33,7 +33,7 @@ export function place(o = {}) {
   H.build(root); const glow = lit.build(root), mirror = sky.build(root);   // a lit pane at dusk and night, the same pane mirroring the sky by day
   const real = pane({ w: 0.9, h: 1.3, kind: 'room', frame: TRIM }); real.root.position.set(-2.6, 4.55, 0.04); add(real.root); K.houses = [null, null, { open: k => real.open(k) }];
   const dw = K.kitchenDoor = doorway({ w: DW, h: 2.14, real: true, leafCol: '#a8452f' }); dw.root.position.set(DOOR, 0, 0.02); add(dw.root);
-  const lamplit = []; dw.root.traverse(m => { if (m.isMesh && m.material.uniforms?.uGlow?.value > 0) lamplit.push([m, m.material.uniforms.uGlow.value]); });   // by day the room through the door is lit by the day, not by its lamp
+  const lamplit = []; dw.root.traverse(m => { if (m.isMesh && m.material.uniforms?.uGlow?.value > 0) lamplit.push([m, Math.min(m.material.uniforms.uGlow.value, 0.95)]); });   // by day the room through the door is lit by the day, not by its lamp
   const far = drawTex(512, 256, (g, w, h) => { g.clearRect(0, 0, w, h); ['#567386', '#274964', '#4a5f80', '#2c4a70', '#567386'].forEach((c, i) => { const x = i * w / 5, top = 40 + (i * 37) % 60; g.fillStyle = c; g.fillRect(x, top, w / 5 + 1, h); g.fillStyle = WARM; for (let yy = top + 18; yy < h - 20; yy += 40) for (let xx = x + 12; xx < x + w / 5 - 14; xx += 30) if ((xx * 7 + yy + i) % 5 < 2) g.fillRect(xx, yy, 11, 17); }); });
   K.far = [-21, 21].map(x => add(flat(15, 7.5, far, x, 3.75, 6, { ry: x < 0 ? Math.PI / 2 : -Math.PI / 2, transparent: true })));
   const S = new Kit({ line: 0.8 }); cable(S, [-6, 5.0, 0.1], [0, 5.2, 0.1], 0.35); cable(S, [0, 5.2, 0.1], [6, 4.6, 0.1], 0.3);
@@ -60,9 +60,10 @@ export function place(o = {}) {
   K.see = () => {};
   K.light = n => { const s = STATES[n] ? n : 'day', S = STATES[s], on = s !== 'day'; K.bulbs.visible = on; paint(root, PAINT[s]); glow.visible = on; mirror.visible = !on; pave.material.uniforms.uMap.value = on ? paveDusk : paveDay; K.road.material.uniforms.uMap.value = on ? road : roadDay; lamplit.forEach(([m, g]) => { m.material.uniforms.uGlow.value = on ? g : 0; }); real.tex.set(on ? 'room_lit' : 'day', wet); K.puddles.visible = wet; K.rain.forEach(m => m.visible = wet); K.road.material.uniforms.uColor.value.set(wet ? '#a8adc8' : '#ffffff');
     K.far.forEach(f => f.material.uniforms.uColor.value.set(S.far)); lights(s); U.uLampOn.value = 0; U.uRimOn.value = s === 'night' ? 1 : 0;
-    const lamp = x => ({ kind: 'cone', at: [x, 3.83, 3.2], to: [x, 0, 2.4], deg: 31, col: '#ffdf9a', gain: 1.75, k: S.lamp });
-    pools(on ? [lamp(-1.95), { kind: 'ground', at: [DOOR, 0, -0.05], dir: [0, 0, 1], len: 2.6, w: [0.48, 1.05], col: '#ffbe6a', gain: 1.8, k: s === 'night' ? 1 : 0.6 },
-      { kind: 'ground', at: [5.75, 0, 3.75], dir: [-1, 0, 0], len: 4.5, w: [0.1, 0.42], col: '#e8f6f4', gain: 1.4, k: s === 'night' ? 0.7 : 0 }, { kind: 'ground', at: [5.75, 0, 5.1], dir: [-1, 0, 0], len: 4.5, w: [0.1, 0.42], col: '#e8f6f4', gain: 1.4, k: s === 'night' ? 0.7 : 0 }, lamp(5.0)] : []);
+    const lead = U.uLeadOn.value > 0.5 && s === 'night';   // LEADS: at night the pools are drawn to size (a lamp about 3.2 m across, the open door 1.8 m outward, headlights 4 m long); two a place, as ever
+    const lamp = x => lead ? { kind: 'cone', at: [x, 3.83, 3.2], to: [x, 0, 2.4], deg: 23, col: '#ffd685', gain: 1.75, k: S.lamp } : { kind: 'cone', at: [x, 3.83, 3.2], to: [x, 0, 2.4], deg: 31, col: '#ffdf9a', gain: 1.75, k: S.lamp };
+    pools(on ? [lamp(-1.95), lead ? { kind: 'ground', at: [DOOR, 0, -0.05], dir: [0, 0, 1], len: 1.8, w: [0.45, 0.9], col: '#ffcb73', gain: 1.8, k: 1 } : { kind: 'ground', at: [DOOR, 0, -0.05], dir: [0, 0, 1], len: 2.6, w: [0.48, 1.05], col: '#ffbe6a', gain: 1.8, k: s === 'night' ? 1 : 0.6 },
+      { kind: 'ground', at: [5.75, 0, 3.75], dir: [-1, 0, 0], len: lead ? 4 : 4.5, w: [0.1, 0.42], col: '#e8f6f4', gain: 1.4, k: s === 'night' ? 0.7 : 0 }, { kind: 'ground', at: [5.75, 0, 5.1], dir: [-1, 0, 0], len: lead ? 4 : 4.5, w: [0.1, 0.42], col: '#e8f6f4', gain: 1.4, k: s === 'night' ? 0.7 : 0 }, lamp(5.0)] : []);
     const day = wet && !on; U.uKeyRoom.value.set(day ? '#d9dde2' : S.lit); U.uShRoom.value.set(S.shade); return { key: S.key, back: day ? '#8e979e' : wet && on ? '#283050' : S.back }; };
   K.things = { window: { open: k => real.open(k), at: [-2.6, 4.55, 0.1] }, bus: { root: B.root, open: k => B.open(k), at: [6.75, 1.2, 3.1] } };
   K.put = { bin: [-4.9, 0.79, 0.45] }; K.walls = { house: { x: -5.6, y: 1.6, z: 0.012, yaw: 0 }, lamp: { x: -7.5, y: 1.6, z: 2.81, yaw: 0 }, bus: { x: 12.6, y: 0.85, z: 3.14, yaw: Math.PI } };

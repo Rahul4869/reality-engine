@@ -1,9 +1,9 @@
 // PLACE square: a round fountain with moving water in the middle, a lamp post, house fronts round three sides; dry or in rain
 // (o.weather / ?weather=). The contract is place_kitchen.js's head; the back row of houses stands at z = 0.
 import * as THREE from 'three'; import { U, mat } from './ink.js'; import { drawTex } from './shapes.js'; import { weather } from './place_kitchen.js';
-import { Kit, group, dark, houseFront, lampPost, bench, bin, tiles, floorSheet, flat, stain, lights } from './stock.js';
+import { Kit, group, dark, houseFront, lampPost, bench, bin, tiles, floorSheet, flat, stain, lights } from './stock.js'; import { pools } from './law.js';
 export function place(o = {}) {
-  const root = new THREE.Group(), K = { root, sat: 1.55, tint: true }, wet = weather(o) !== 'dry', add = x => { root.add(x); return x; }, F = [0, 0, 5.2];
+  const root = new THREE.Group(), K = { root, kind: 'outside', sat: 1.55, tint: true }, wet = weather(o) !== 'dry', add = x => { root.add(x); return x; }, F = [0, 0, 5.2];
   const cob = drawTex(256, 256, (g, w, h) => { g.fillStyle = '#b08458'; g.fillRect(0, 0, w, h); for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { g.fillStyle = (r * 3 + c * 5) % 4 ? '#c09464' : '#a07850'; const x = c * 32 + (r % 2) * 16, y = r * 32; g.beginPath(); g.ellipse(x + 16, y + 16, 14, 13, 0, 0, 7); g.fill(); } }, { repeat: 1 });
   K.floor = add(floorSheet(30, 20, cob, 0, 8, [30 / 1.2, 20 / 1.2])); if (wet) K.floor.userData.mirror = 0.26;
   const H = [['#4f86a4', '#7aa8c0', -6], ['#4a8a86', '#7aa8c0', 0], ['#4f86a4', '#7aa8c0', 6]], S2 = [['#4a8a86', '#7aa8c0'], ['#4f86a4', '#7aa8c0']];
@@ -31,7 +31,7 @@ export function place(o = {}) {
     back_left: { x: -2.6, z: 3.3, yaw: 0.9, what: 'fountain' }, back_right: { x: 2.6, z: 3.2, yaw: -0.9, what: 'fountain' }, lamp: { x: 4.6, z: 8.2, yaw: -1.6, what: 'lamp post' } };
   K.views = { front: { p: [0.0, 1.75, 14.4], look: [0.0, 1.5, 3.0], fov: 46 }, left: { p: [-7.2, 1.75, 13.0], look: [1.6, 1.3, 4.0], fov: 48 }, right: { p: [7.2, 1.75, 13.2], look: [-1.6, 1.3, 4.0], fov: 48 } };
   K.see = () => {};
-  K.light = n => { lp.set(n); K.houses.forEach(h => h.set(n, wet)); K.puddles.visible = wet; K.rain.forEach(m => m.visible = wet); K.floor.material.uniforms.uColor.value.set(wet ? '#a4aab0' : '#ffffff'); const L = lights(wet && n === 'day' ? 'evening' : n, { lamp: [4.1, 3.4, 8.6, 2.8], back: { day: wet ? '#5a748c' : '#4a82c0', evening: wet ? '#565c7a' : '#6a5a9c', night: '#46609c' } }); if (wet && n === 'day') { U.uKeyRoom.value.set('#d9dde2'); U.uLampOn.value = 0; } return L; };
+  K.light = n => { lp.set(n); K.houses.forEach(h => h.set(n, wet)); K.puddles.visible = wet; K.rain.forEach(m => m.visible = wet); K.floor.material.uniforms.uColor.value.set(wet ? '#a4aab0' : '#ffffff'); const lead = U.uLeadOn.value > 0.5 && n === 'night'; const L = lights(wet && n === 'day' ? 'evening' : n, { lamp: [4.1, 3.4, 8.6, 2.8], back: { day: wet ? '#5a748c' : '#4a82c0', evening: wet ? '#565c7a' : '#6a5a9c', night: '#46609c' } }); U.uLampCol.value.set(lead ? '#ffd685' : '#ffb84d'); if (lead) pools([{ kind: 'cone', at: [4.1, 3.8, 8.6], to: [4.1, 0, 8.6], deg: 23, col: '#ffd685', gain: 1.75, k: 0.95 }]); if (wet && n === 'day') { U.uKeyRoom.value.set('#d9dde2'); U.uLampOn.value = 0; } return L; };   // LEADS at night: the lamp's pool is about 3.2 m across in #ffd685, laid as a pool so the ground itself carries it with the glow off
   K.things = {}; K.put = { basin: [1.6, 0.5, 5.2], bench: [-6.4, 0.47, 6.0] }; K.walls = { house: { x: -2.0, y: 1.6, z: 0.012, yaw: 0 }, lamp: { x: 3.6, y: 1.6, z: 8.67, yaw: 0 } };
   K.reset = () => {};
   K.update = t => { K.curtain.rotation.y = t * 0.9; K.jet.rotation.y = -t * 1.3; K.water.rotation.z = t * 0.15; K.rain.forEach((m, i) => { m.position.y = 9 - ((t * (5 + 1.5 * i)) % 6); });

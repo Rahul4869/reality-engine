@@ -64,7 +64,9 @@ export function load(make, o = {}) {
   const K = make(o), L = K.light, S = K.see || (() => {}); K.states ||= ['day', 'evening', 'night']; K.fg ||= {};
   for (const v of ['front', 'left', 'right']) if (K.views?.[v] && !K.fg[v]) near(K, v, { x: v === 'right' ? 0.5 : -0.5 }, plainEdge(K.edge?.[0] || '#1d2c52', K.edge?.[1] || '#c58a3c'));
   const sat = K.sat ?? liftOf(K.root);
-  K.light = n => { const s = K.states.includes(n) ? n : K.states.includes(ALIAS[n]) ? ALIAS[n] : 'day'; U.uPN.value = 0; U.uSat.value = 1.6; const r = L(s); wearPools(K.root); U.uSat.value = sat; if (K.tint) { const [a, b] = TINTS[s] || TINTS.day; U.uKeyRoom.value.set(a); U.uShRoom.value.set(b); } U.uShRoom.value.copy(shadeOf(U.uKeyRoom.value, U.uShRoom.value)); K.state = s; return r; };
+  K.light = n => { const s = K.states.includes(n) ? n : K.states.includes(ALIAS[n]) ? ALIAS[n] : 'day'; U.uPN.value = 0; U.uSat.value = 1.6; const r = L(s); wearPools(K.root); U.uSat.value = sat; if (K.tint) { const [a, b] = TINTS[s] || TINTS.day; U.uKeyRoom.value.set(a); U.uShRoom.value.set(b); } U.uShRoom.value.copy(shadeOf(U.uKeyRoom.value, U.uShRoom.value));
+    if (U.uLeadOn.value > 0.5 && K.kind === 'outside' && s === 'night') { U.uKeyRoom.value.multiplyScalar(0.55); U.uShRoom.value.multiplyScalar(0.55); const sl = luma(U.uShRoom.value.r, U.uShRoom.value.g, U.uShRoom.value.b); if (sl < 0.10) U.uShRoom.value.multiplyScalar(0.10 / Math.max(sl, 1e-6)); }   // LEADS at night outside: what no lamp reaches falls to about 0.55 of today's key on the room (never under a luminance of 0.10), so the pools stand out of dark ground
+    K.state = s; return r; };
   K.see = (v, wide = false) => { S(v); for (const [k, g] of Object.entries(K.fg)) g.visible = !!wide && k === v; };
   return K;
 }

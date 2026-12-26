@@ -28,12 +28,16 @@ def _missing(p, rows, clock):
     kept = {k: json.loads(r.get("json") or "{}").get("file") for k, r in SF._rows(p).items()}
     return [k for k, n in enumerate(_names(rows, clock)) if kept.get(WHAT.format(k)) != n]
 
+def where(public):
+    """THE ONE ANSWER to where a film's scenes are drawn as a rule ("machines" or "modal"): the cell STAGE_ROAD; auto = Modal's once the code is private. The money asks here too (allin.cells, machine_time._stage_free)."""
+    cell = str(S("STAGE_ROAD") or "").strip().lower()
+    return cell if cell in JOB_USD else "modal" if public is False else "machines"
+
 def road(p):
     """Who draws next: "machines" (GitHub's) or "modal". The last start of a round, and a round Modal could not serve, are GitHub's."""
     from whatifs import machine_time as MT
     if int(p.get("draws") or 0) >= STARTS - 1 or p.get("no_modal") == int(p.get("rounds") or 0): return "machines"
-    cell = str(S("STAGE_ROAD") or "").strip().lower()
-    return cell if cell in JOB_USD else "modal" if MT.repo_public() is False else "machines"
+    return where(MT.repo_public())
 
 def _ask(p, left, now):
     """The machines are asked for what is missing, when GitHub's month has the room; it always ends in Waits."""

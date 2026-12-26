@@ -81,6 +81,7 @@ PAST_FILMS = 20                 # a title too like one of our last so many films
 ALIKE = 0.6                     # storyshort._share at or over this: too like
 START = "What If You "
 IDEA_ROLE, IDEA_TOKENS = "story_writer", 4000
+RETITLE_TOKENS = 700
 JUDGE_ROLE, JUDGE_TOKENS = "gem_pro", 2000
 ASKED = ("friend", "loses", "see", "stakes", "rule", "catch")      # the judge's questions; every one yes = the idea stands
 CORE = ("rule", "catch", "stakes")      # what every idea must say; it goes to the writer as the idea's "pitch"
@@ -144,9 +145,10 @@ def _ours():
     return [t for t in films + [d.get("title") for d in kept] if t], [w for w in (d.get("wish") for d in kept) if w]
 
 
-def screen(got, theirs=(), recs=None):
+def screen(got, theirs=(), recs=None, later=None):
     """(the ideas that stand, [(title, why)] thrown out): every field of the closed words, none of the last films' words, a title that begins START, nothing too like
-    ours (or one of the batch before it), nothing of their titles (`theirs`, the long hits read, or a title studied on the tabs), nothing unsafe."""
+    ours (or one of the batch before it), nothing of their titles (`theirs`, the long hits read, or a title studied on the tabs), nothing unsafe.
+    With the click's rules on, a title over them too (clickrules.title_faults); `later` then takes [(idea, [why])] of the ideas that fail by their title alone."""
     from whatifs import storyshort as SS, wordcheck as WC
     ok = allowed(recs); titles, wishes = _ours(); out, why = [], []
     for d in got if isinstance(got, list) else []:
@@ -158,12 +160,39 @@ def screen(got, theirs=(), recs=None):
         bad = bad or next((f"its wish is too like '{x}'" for x in wishes + [o["wish"] for o in out] if SS._share(i["wish"], x) >= ALIKE), "")
         bad = bad or ("too like a title of others" if any(echoes(t[len(START):], x) or SS._share(t, x) >= ALIKE for x in theirs) or WC.studied(t) else "")
         said = unsafe(t, " ".join([i["wish"]] + [i[k] for k in CORE])); bad = bad or ("unsafe: " + "; ".join(said) if said else "")
+        if not bad:
+            form = _title_rules(t)
+            if form:
+                bad = "; ".join(form)
+                if later is not None: later.append((i, form))
         if bad: why.append((t, bad))
         else: out.append(dict(i, pitch=" ".join(f"Its {k}: {i[k].rstrip('.')}." for k in CORE)))
     return out, why
 
 
 def _yes(v): return v is True or str(v).strip().lower() == "yes"
+
+
+def _title_rules(t):
+    """What the click's rules say against a title; [] when they are off, or cannot be asked."""
+    from whatifs import clickrules as CK
+    if not CK.on(): return []
+    try:
+        from whatifs.core import store
+        return CK.title_faults(t, taken=[r.get("title") for r in store().rows("Specials")])
+    except Exception as e:
+        from whatifs.core import log, scrub
+        log(f"comic ideas: the title rules were not asked: {scrub(e)[:100]}", "WARN"); return []
+
+
+def retitle(later, ask, theirs=(), episode=None):
+    """The ideas that failed by their title alone, sent back to the writer ONCE with the reason: those whose new title stands. A call that fails gives none."""
+    from whatifs import clickrules as CK, comicwrite as CW
+    from whatifs.core import log, scrub
+    prompt = "THE TITLES:\n" + "\n".join(f"{n}. {i['title']} (because {'; '.join(f)})" for n, (i, f) in enumerate(later, 1))
+    try: new = CW._json(ask(IDEA_ROLE, prompt, system=CK.TITLE_ASK, max_tokens=RETITLE_TOKENS, episode=episode, step="titles"))["titles"]
+    except Exception as e: log(f"comic ideas: no new titles ({scrub(e)[:80]})"); return []
+    return screen([dict(i, title=t) for (i, _f), t in zip(later, new if isinstance(new, list) else [])], theirs)[0]
 
 
 def make(wishes, ask, theirs=(), episode=None):
@@ -175,7 +204,11 @@ def make(wishes, ask, theirs=(), episode=None):
     prompt = CW._prompt(prompt, CW.learned())
     try: d = CW._json(ask(IDEA_ROLE, prompt, system=IDEA_SYSTEM.replace("@@N@@", str(MAKE)), max_tokens=IDEA_TOKENS, episode=episode, step="ideas"))
     except ValueError: return [], [("", "the writer's reply could not be read")]
-    return screen((d or {}).get("ideas") if isinstance(d, dict) else [], theirs)
+    later = []; stand, out = screen((d or {}).get("ideas") if isinstance(d, dict) else [], theirs, later=later)
+    if later:
+        stand += retitle(later, ask, theirs, episode)
+        if not stand: stand = [min(later, key=lambda x: len(x[1]))[0]]      # never a stop for a title's form: the best of them goes on to the judge
+    return stand, out
 
 
 def judge(got, ask, episode=None):

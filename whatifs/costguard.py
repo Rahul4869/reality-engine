@@ -15,7 +15,7 @@ PROTECTED = ("policy_rescue", "owner_chat_cheap")
 PRODUCTION = ("scout", "showrunner", "bible", "premise_bank", "bench", "premise_judge", "owners_cut", "sequel", "psyche", "psyche_g", "challenger", "challenger_base", "depth", "gold", "doctor",
     "writer", "rewrite", "memo", "objections", "director_read", "director", "scene", "length", "format", "retention", "humanize", "factfix",
     "packager", "immersion", "hooks", "repair", "json_repair", "localize", "special", "pilot", "jury", "jury_flash", "jury_claude", "punchup",
-    "short_writer", "story_writer", "story_director", "story_retell", "story_words", "story_reader", "story_draw", "story_view", "viewer_answer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude", "scene_judge", "scene_turn")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap; v12 B8 step 16: the drawn scenes' judge, at most DRAWN_JUDGE_MAX looks a video
+    "short_writer", "story_writer", "story_director", "story_retell", "story_words", "story_reader", "story_draw", "story_view", "viewer_answer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude", "scene_judge", "scene_turn", "repair_read")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap; v12 B8 step 16: the drawn scenes' judge, at most DRAWN_JUDGE_MAX looks a video
 UNCAPPED = ("strategy", "brief", "technique_intake", "occasions_check", "premortem", "auditor")      # the overhead roles with no cap of their own: the door (models._ring_fence) refuses them at BUDGET_MAINT_RESERVE_INR
 OVERHEAD_LABELS = ("card_replay",)      # FX-E2 (RVD_E LOW-2): the models.cost_as labels that are no ROUTES key and are the organisation's own money: a row "card_replay:<judge>" is the replay's, on the organisation's daily line (where _org_lines plans it)
 BATCH_JOBS = ("learn", "research", "brief", "money", "trends")     # the jobs nobody waits for: an overhead call in one of them may go through the Batch API at half price (models.batch_due)
@@ -351,6 +351,14 @@ def _build_lines():
     return [_line("build", "one build of a change or a repair by Claude Code (an estimate; one build's hard cap is BUILD_MAX_USD)", 1,
                   S("BUILD_EST_USD", float) * S("USD_INR", float), "build", "", "build_claude", None)]
 
+def _read_lines():
+    """K1 (30 Dec 2026): ONE reading of a repair by its second reader (repairread.read) at the most it can cost - all the letters it is given and all the room its answer
+    has, asked twice (an answer code does not take is asked once more). Paid only behind the repairs' own money door (governor.build_room_inr(repair=True)); never a
+    line of a video or of month_fit. Its Cost_Log item is gemini_pro (models._gemini writes it)."""
+    from whatifs import repairread as RR, models as M
+    usd = ((RR.MOST + RR.ERR_MOST + len(RR.SYSTEM) + len(RR.ASK)) / 4.0 * S("PRICE_GEM_PRO_IN", float) + (RR.ANSWER_TOKENS + M.THINK_ROOM) * S("PRICE_GEM_PRO_OUT", float)) / 1e6
+    return [_line(RR.ROLE, "one reading of a repair by a model of another maker before it goes live by itself (asked at most twice)", 2, usd * S("USD_INR", float), "build", "", "gemini_pro", {"text:" + RR.ROLE: 2})]
+
 def _outlier_lines():
     """REST M2 (Duet 21E R10): the Outlier Lab's month is a line of the one table - up to OUTLIER_LAB_DAILY watched hits a day for 30 days, each
     priced as outlier_lab.watch_inr; 0 while the lab cannot run (outlier_lab.month_watches). An extra the growth allowance pays (governor.extras_allowed
@@ -376,6 +384,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     if kind == "voice_trial": return _trial_lines()      # UPDATE2 D3: the blind voice card - a one-off card, never a line of a video
     if kind == "outlier": return _outlier_lines()      # REST M2: the Outlier Lab's month - an extra, never a line of a video
     if kind == "build": return _build_lines()      # item 630 (TOOLS I2): one build on the pay-per-use key - a maintenance job, never a line of a video
+    if kind == "repair_read": return _read_lines()      # K1: one reading of a repair by its second reader - paid from the repairs' money, never a line of a video
     from whatifs import governor as G, clips as CL, media as MD
     u = S("USD_INR", float); hero_inr = CL.hero_usd_s() * u
     if kind == "observatory":                                                 # v12 V5 step 9: THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE - each hit, its sibling, one video a week twice
