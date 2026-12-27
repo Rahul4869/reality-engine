@@ -491,12 +491,18 @@ def read_look(a, key, most):
     """[(number, what)] of what an answer names as broken; None = it cannot be read. Only "broken" is read: an answer that only praises adds nothing."""
     if isinstance(a, list) and len(a) == 1: a = a[0]
     if not isinstance(a, dict) or not isinstance(a.get("broken"), list): return None
-    out = []
+    out, malformed = [], False
     for x in a["broken"]:
         try: n, what = float(x[key]), scrub(str(x.get("what") or "")).strip()[:80]
-        except (TypeError, KeyError, ValueError, AttributeError): continue
-        if what and 0 <= n <= most: out.append((n, what))
-    return out
+        except (TypeError, KeyError, ValueError, AttributeError):
+            malformed = True
+            continue
+        if not what or not 0 <= n <= most or (key == "still" and (n < 1 or not n.is_integer())):
+            malformed = True
+            continue
+        out.append((n, what))
+    return None if malformed and not out else out
+
 
 class Void(Exception): pass
 

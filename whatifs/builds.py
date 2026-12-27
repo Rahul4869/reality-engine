@@ -330,6 +330,7 @@ def repair_shut(films=False):
         if est > G.build_room_inr(repair=True) and est > _month_room({"kind": "repair", "spec": STOPS_FILMS if films else REPAIR_SPEC}): return "this month's money for repairs is used up", "Its own card lets you start it sooner", True
     return "", "", False
 
+SUITE_SHARDS = 6
 SUITE_JOB = "guard_and_rehearsal"          # PR10: Checks begins with a one-minute job (already_green); a commit is green only once the suite's own check run exists (a skipped one counts: the tree rule skipped it)
 
 def commit_state(sha):
@@ -338,8 +339,14 @@ def commit_state(sha):
     import requests
     runs = _read(requests.get(f"{API}/repos/{env('GH_REPO')}/commits/{sha}/check-runs", headers=_h(), params={"per_page": 100}, timeout=30), "check-runs", need="check_runs")["check_runs"] if sha else []
     if not runs or not all(r.get("status") == "completed" for r in runs): return "pending"
-    if not any(str(r.get("name") or "").startswith(SUITE_JOB) for r in runs): return "pending"
-    return "green" if all(r.get("conclusion") in ("success", "skipped", "neutral") for r in runs) else "red"
+    suite = {str(r.get("name") or ""): r for r in runs if str(r.get("name") or "").startswith(SUITE_JOB)}
+    if not suite: return "pending"
+    if any(r.get("conclusion") not in ("success", "skipped", "neutral") for r in runs): return "red"
+    expected = {f"{SUITE_JOB} ({i})" for i in range(1, SUITE_SHARDS + 1)}
+    if expected <= suite.keys():
+        return "green" if all(suite[name].get("conclusion") == "success" for name in expected) else "pending"
+    if set(suite) == {SUITE_JOB} and suite[SUITE_JOB].get("conclusion") == "skipped": return "green"
+    return "pending"
 
 def pr_files(n):
     """The real diff of pull request n: [{'filename', 'status', 'additions', 'deletions', 'patch'}] (FAKE: nothing, so nothing merges by itself)."""

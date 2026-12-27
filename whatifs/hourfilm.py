@@ -290,12 +290,15 @@ def _picture_piece(src, out, frames):
     w, h = SIZE
     _ff("-i", src, "-an", "-vf", f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration=10,format=yuv420p", "-frames:v", str(frames), *CS._code(FPS), out)
 
-def _sound_piece(src, out, frames, fast=1.0):
+def _sound_piece(src, out, frames, fast=1.0, *, pad=False):
     """Its sound to the sample, at the loudness the films have (storysound.loud, then shortab.master)."""
     import numpy as np, soundfile as sf
     from whatifs import shortab as AB, storysound as SS
     _ff("-i", src, "-vn", "-ac", "2", "-ar", str(RATE), *(["-af", f"atempo={fast:.4f}"] if fast > 1 else []), out)
-    x = sf.read(out, dtype="float32", always_2d=True)[0]; n = frames * (RATE // FPS); x = np.pad(x[:n], ((0, max(0, n - len(x))), (0, 0)))
+    x = sf.read(out, dtype="float32", always_2d=True)[0]; n = frames * (RATE // FPS)
+    if not pad and n - len(x) > 2 * (RATE // FPS):
+        raise Held(f"a source film's sound ends {(n - len(x)) / RATE:.1f} seconds before its picture is cut")
+    x = np.pad(x[:n], ((0, max(0, n - len(x))), (0, 0)))
     sf.write(out, x, RATE); SS.loud(out); AB.master(out, [])
 
 def _black(wd):
@@ -407,7 +410,7 @@ def _build(p, wd, now):
 
     def put_new(x, k):
         v, a = os.path.join(wd, f"n{k}.mp4"), os.path.join(wd, f"n{k}.wav")
-        _picture_piece(x["video"], v, x["frames"]); _sound_piece(x["wav"], a, x["frames"], x["fast"]); heard(x["clock"], x["lines"], x["frames"] / FPS)
+        _picture_piece(x["video"], v, x["frames"]); _sound_piece(x["wav"], a, x["frames"], x["fast"], pad=True); heard(x["clock"], x["lines"], x["frames"] / FPS)
         put({"kind": x["kind"], "video": v, "sound": a, "frames": x["frames"]})
 
     for k, f in enumerate(films):

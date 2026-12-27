@@ -31,21 +31,39 @@ def story_film(row):
     from whatifs import storyshort as STY
     return bool(STY.told(row) or scene_mark(row)[0])
 
-def public_hour(r, now=None):
-    """When a long film (a row of kind "setfilm" with its address) went public: the HD gate's own note, the day of its slot, the minute our code first saw it public, else its row's hour. None = not public yet."""
+def public_hours(rows, now=None):
+    """Publication times by film id, from one read of each publication tab."""
     from whatifs import comicfilm as CF, hdgate as HG, publish as PUB
-    y = str(r.get("yt_id")); st = store(); w = next((x for x in st.rows(HG.TAB) if str(x.get("vid")) == y), None) or {}
-    if w and w.get("state") not in (HG.PUBLIC, HG.CAP): return None
-    at = parse_iso(CF._tried(str(r.get("id"))).get("at"))
-    if at and at > (now or now_utc()): return None
-    up = next((x.get("public_at") or x.get("ts") for x in st.rows(PUB.LEDGER) if str(x.get("yt_id")) == y), None)
-    return parse_iso(w.get("public_at")) or at or parse_iso(up) or parse_iso(r.get("ts"))
+    if not rows: return {}
+    now, st = now or now_utc(), store()
+    waits, uploads = {}, {}
+    for w in st.rows(HG.TAB):
+        waits.setdefault(str(w.get("vid")), w)
+    for u in st.rows(PUB.LEDGER):
+        uploads.setdefault(str(u.get("yt_id")), u.get("public_at") or u.get("ts"))
+    hours = CF.hours()
+    out = {}
+    for r in rows:
+        fid, vid = str(r.get("id")), str(r.get("yt_id"))
+        w = waits.get(vid) or {}
+        at = parse_iso(hours.get(fid))
+        if w and w.get("state") not in (HG.PUBLIC, HG.CAP) or at and at > now: continue
+        out[fid] = parse_iso(w.get("public_at")) or at or parse_iso(uploads.get(vid)) or parse_iso(r.get("ts"))
+    return out
+
+
+def public_hour(r, now=None):
+    """The HD gate's own note, the slot, the first public sighting, or the row's hour. None when still waiting."""
+    return public_hours([r], now).get(str(r.get("id")))
+
 
 def long_films(now=None):
     """[(row of tab Specials, when it went public)] of every public long film (kind "setfilm"), newest first: POSTED with its address; one the HD gate still holds private is not public."""
     now = now or now_utc()
     rows = [r for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("status") == "POSTED" and str(r.get("yt_id") or "").strip()]
-    return sorted(((r, t) for r in rows if (t := public_hour(r, now)) and t <= now), key=lambda x: x[1], reverse=True)
+    hours = public_hours(rows, now)
+    return sorted(((r, t) for r in rows if (t := hours.get(str(r.get("id")))) and t <= now), key=lambda x: x[1], reverse=True)
+
 
 def _told():
     try: v = json.loads(S("SHOWN_LOOKED") or "{}")

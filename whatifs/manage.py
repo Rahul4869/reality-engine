@@ -5,7 +5,7 @@ import requests
 from zoneinfo import ZoneInfo
 import hashlib
 import html as _html          # AF-L7c (RULING_AUDIT_2 H3, M9): the model's words in a card or mail are escaped (a bare `html` is a local name in one function below)
-from whatifs.core import S, fit_json, store, log, iso, parse_iso, now_utc, set_setting, status, flush_log, JOB, FAKE, env, DEFAULTS, TABS, month_spend, gheaders, WORK, scrub, TICK_READ_KEEP_S, FAULTS
+from whatifs.core import S, fit_json, store, log, iso, parse_iso, now_utc, set_setting, status, flush_log, JOB, FAKE, env, DEFAULTS, TABS, pause_state, month_spend, gheaders, WORK, scrub, TICK_READ_KEEP_S, FAULTS
 from whatifs import prompts as P
 from whatifs.models import ask, discover_models
 from whatifs import publish as PUB
@@ -23,25 +23,12 @@ DAYS = {"Mon": 0, "Tue": 1, "Wed": 2, "Thu": 3, "Fri": 4, "Sat": 5, "Sun": 6}
 _IN_PAUSED = False
 def paused():
     global _IN_PAUSED
-    pv, bad = str(S("PAUSED") or "").strip(), None
-    if pv.upper() in ("TRUE", "YES", "1", "ON"): return True
-    if pv and pv.upper() not in ("FALSE", "NO", "0", "OFF"): bad = ("PAUSED", pv)
-    if bad is None and S("CHANNEL_SHUT_AT"): return True      # the open rows, row 11 (23 Dec 2026): YouTube says our channel is closed - nothing paid runs until it shows it again (risk.channel_look)
-    raw = "" if bad else str(S("PAUSED_UNTIL") or "").strip()
-    if raw:
-        pu = parse_iso(raw)
-        if pu is None and (m := re.fullmatch(r"(\d{1,2})[-/](\d{1,2})[-/](\d{4})", raw)):
-            try: pu = dt.datetime(int(m[3]), int(m[2]), int(m[1]), 23, 59, 59, tzinfo=dt.timezone.utc)
-            except ValueError: pu = None
-        if pu is None: bad = ("PAUSED_UNTIL", raw)
-        elif pu > now_utc(): return True
-    if bad:
-        if not _IN_PAUSED:
-            _IN_PAUSED = True
-            try: NT.send("paused_bad", f"Settings cell {bad[0]} cannot be read ({bad[1][:40]}), so the pipeline stays paused. Please type {'TRUE or FALSE' if bad[0] == 'PAUSED' else 'a date like 2027-01-31, or leave it empty'}.", tier="now", default="the pipeline stays paused", dedupe_key=f"paused_bad|{bad[0]}|{bad[1][:40]}")
-            finally: _IN_PAUSED = False
-        return True
-    return False
+    held, bad = pause_state(S, now_utc)
+    if bad and not _IN_PAUSED:
+        _IN_PAUSED = True
+        try: NT.send("paused_bad", f"Settings cell {bad[0]} cannot be read ({bad[1][:40]}), so the pipeline stays paused. Please type {'TRUE or FALSE' if bad[0] == 'PAUSED' else 'a date like 2027-01-31, or leave it empty'}.", tier="now", default="the pipeline stays paused", dedupe_key=f"paused_bad|{bad[0]}|{bad[1][:40]}")
+        finally: _IN_PAUSED = False
+    return held
 
 def _jitter(day):
     """PK2 (F7): the one jitter line, shared by next_slots and _hour_rows - the same value as before."""

@@ -56,8 +56,9 @@ def _dates(line):
     return out
 
 def _on(lines, tag, day):
-    """(USD on that day, the next day on which another price begins or None): the first figure in force of the lines that carry `tag`, or that carry no tag at all."""
+    """(USD on that day, the next day on which another price begins or None): the latest applicable start, for lines with `tag` or no tag."""
     now = after = None
+    began = dt.date.min
     for line in lines:
         m, said = (ONE_K if tag == "1k" else MONEY).search(line), re.search(r"\(([^)$]*)\)", line)
         if not m or (tag != "1k" and said and tag not in said.group(1).lower()) or "per hour" in line: continue
@@ -66,7 +67,8 @@ def _on(lines, tag, day):
             if word in ("through", "until"): end = d
             else: start = d
         if start and start > day: after = min(after or start, start)
-        elif now is None and (end is None or end >= day): now = float(m.group(1))
+        elif (end is None or end >= day) and (now is None or (start or dt.date.min) > began):
+            now, began = float(m.group(1)), start or dt.date.min
     return now, after
 
 def listed(text, mid, kind, day):

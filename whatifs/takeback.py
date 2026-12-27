@@ -43,7 +43,8 @@ def _find(now):
         if not at or now - at > dt.timedelta(hours=LOOK_BACK_H): return None
         if not n or not BOT_TITLE.match(top): continue
         before = c["parents"][0]["sha"]
-        return (n.group(1), top, c["sha"], before, log_[0]["sha"]) if _tests(c["sha"]) == "red" and _tests(before) == "green" else None
+        if _tests(c["sha"]) == "red" and _tests(before) == "green":
+            return n.group(1), top, c["sha"], before, log_[0]["sha"]
     return None
 
 def _make(n, top, sha, before, head, why="turned the tests of main red"):

@@ -214,10 +214,12 @@ def main_moved(how, sha):
 def _paused():
     """The read of 22 Dec (R1): why no repair is bought now, or "" when he has it running. Read fresh from his Sheet; a pause that cannot be read counts as paused."""
     try:
-        from whatifs import core, manage
+        from whatifs import core
         if not (core.FAKE or core.env("SHEET_ID")): raise RuntimeError("no Sheet to read")
         core.settings(refresh=True)
-        return "the pipeline is paused, so no repair is paid for now; if the fault is still there after your Resume, it is repaired then" if manage.paused() else ""
+        held, bad = core.pause_state()
+        if bad: raise ValueError(f"{bad[0]} cannot be read")
+        return "the pipeline is paused, so no repair is paid for now; if the fault is still there after your Resume, it is repaired then" if held else ""
     except Exception as e: print("the pause was not read:", str(e)[:120]); return "it could not be read whether the pipeline is paused, so no repair is paid for now"
 
 def _red_before():

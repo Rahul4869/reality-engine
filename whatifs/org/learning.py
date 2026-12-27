@@ -792,11 +792,11 @@ def _left(curve, dur, lm):
 def long_curves(st=None, now=None):
     """The watching curve of every long film, pulled on its day 3 and its day 7 once YouTube has processed them (manage._analytics, HEAD's own request) and kept on its row (column stranger,
     "curve"); the day 7 curve is also taught against the row's line map, as a Short's is. Under lifetime.share_ok views no line is named. Returns the readings kept."""
-    from whatifs import brain as BR, leavelook as LK, lifetime as LIFE, longlearn as LL, manage as MG
+    from whatifs import brain as BR, leavelook as LK, lifetime as LIFE, longlearn as LL, manage as MG, publicdoor as DOOR
     st = st or store(); now = now or now_utc(); mine = LL.films(); n = 0
-    for key, y, pub, _kind in (LIFE._public() if mine else []):
+    for key, y, pub, kind in (LIFE._public() if mine else []):
         key = str(key); t = parse_iso(pub)
-        if key not in mine or not t: continue
+        if kind != "long" or key.startswith(DOOR.SAMPLE) or key not in mine or not t or LIFE.old(t): continue
         age = (now - t).total_seconds() / 86400
         for days in LONG_CURVE_DAYS:
             if not days + BR.LATENCY_DAYS <= age < days + BR.LATENCY_DAYS + OWED_DAYS: continue

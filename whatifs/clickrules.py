@@ -620,8 +620,9 @@ OWN_TEST_D = 14      # so many days YouTube's own test runs on a film with "own_
 
 
 def _sum(reach, watch):
-    shown = sum(i for _, i, _ in reach); mins = sum(watch.get(d, 0.0) for d, _, _ in reach)
-    return shown, (sum(i * c for _, i, c in reach) / shown if shown else 0.0), (mins * 60.0 / shown if shown and watch else None)
+    shown = sum(i for _, i, _ in reach)
+    mins = sum(watch[d] for d, i, _ in reach if i) if shown and all(d in watch for d, i, _ in reach if i) else None
+    return shown, (sum(i * c for _, i, c in reach) / shown if shown else 0.0), (mins * 60.0 / shown if mins is not None else None)
 
 
 def decide(age_h, swap, reach, watch, now):
@@ -639,7 +640,7 @@ def decide(age_h, swap, reach, watch, now):
     before = [x for x in reach if x[0] < day]; after = [x for x in reach if x[0] > day]
     if since < TRIED_H or len(after) < 2: return ("keep" if since >= B_DAYS_MOST * 24 else "wait"), {}
     _, ca, wa = _sum(before, watch); sb, cb, wb = _sum(after, watch); got = {"shown": sb, "clicks": round(cb, 4), "clicks_a": round(ca, 4)}
-    if wa is None or wb is None: return "keep", got      # no watch time read: nothing is judged by clicks alone
+    if wa is None or wb is None: return ("keep" if not watch or since >= B_DAYS_MOST * 24 else "wait"), got
     got.update(watch_a=round(wa, 1), watch_b=round(wb, 1))
     return ("A" if wb < wa else "keep"), got
 

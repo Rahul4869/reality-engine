@@ -2396,6 +2396,23 @@ def S(key, cast=str):
             try: return cast(plain_money(v))
             except ValueError: pass
         return cast(DEFAULTS[key][0]) if key in DEFAULTS else v
+def pause_state(read=None, clock=None):
+    """(paused, malformed cell or None), without importing the scheduler or sending alerts."""
+    read, clock = read or S, clock or now_utc
+    value = str(read("PAUSED") or "").strip()
+    if value.upper() in ("TRUE", "YES", "1", "ON"): return True, None
+    if value and value.upper() not in ("FALSE", "NO", "0", "OFF"): return True, ("PAUSED", value)
+    if read("CHANNEL_SHUT_AT"): return True, None
+    raw = str(read("PAUSED_UNTIL") or "").strip()
+    if not raw: return False, None
+    until = parse_iso(raw)
+    if until is None and (m := re.fullmatch(r"(\d{1,2})[-/](\d{1,2})[-/](\d{4})", raw)):
+        try: until = dt.datetime(int(m[3]), int(m[2]), int(m[1]), 23, 59, 59, tzinfo=dt.timezone.utc)
+        except ValueError: pass
+    if until is None: return True, ("PAUSED_UNTIL", raw)
+    return until > clock(), None
+
+
 def count_in(v, default=0):
     """A whole number out of a cell or a field of the Sheet; what holds none ("oops", a list, nan) is `default` and stops no job (row L82, 25 Dec 2026)."""
     try: return int(float(v))

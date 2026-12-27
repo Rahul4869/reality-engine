@@ -3,6 +3,7 @@
 # -> its pictures (the places, the "picture" rows; the wide seller, the most used first) -> its scenes (comicshots.film) -> its sound and music -> its check (comiccheck, its mends) -> its cover, title and chapters
 # -> its records -> the send. Every step is kept in his Drive (setfilm._store) before the next one is paid, so the next job on an empty disk goes on from there. Waits = the next job goes on; Held = one card, never again.
 from __future__ import annotations
+import shutil
 import datetime as dt, json, math, os, re, subprocess
 
 from whatifs.core import GoogleSignInDead, S, WORK, disk_full, iso, log, now_utc, parse_iso, quiet, scrub, store
@@ -31,6 +32,7 @@ SOUND_PEAK = 0.4                # a row's recording on the bed's scale (storysou
 TALK_DUCK_DB, TALK_ATTACK_S, TALK_RELEASE_S = 3.0, 0.08, 0.25      # the bed under somebody talking: so much lower, reached in so long, and back in so long
 LOW_DB = 12.0                   # a line is missed when the finished sound is so much quieter than its voice there, or not heard at all
 COVERS = 2                      # two covers are laid; the first goes
+COVER_WAIT_H = 24                # a cover that cannot be read is waited for so long, then a new one is made out of the film
 Held, Waits = SF.Held, SF.Waits
 class DoorNo(Held): """The door's judge said no: its own card told him (publicdoor), so no second one is sent."""
 class NotReady(DoorNo): """A paper that breaks the film's laws after its repairs: the next idea is taken, nobody is told."""
@@ -405,6 +407,13 @@ def rests(lines, ids, got, at, secs, quiet, zero=None):
         out.append(b - e); shift += out[-1] if u else 0.0
     return out, laid
 
+def _voiced_piece(units, count):
+    return len(units) == count and all(
+        any(w.get("w") and w["e"] > w["s"] for w in unit.get("words") or [])
+        for unit in units
+    )
+
+
 def speak(p, lines, wd, people=(), now=None):
     """Every line spoken by the story road's voices, a piece at a time (pieces), each piece kept at once (voice<k>) and asked for at the money stop; then joined (as setfilm.speak): {"seconds", "units", "clock"}
     and voice.wav. The clock: {"words": [{"w","t0","t1"}], "lines": [{"first","last","who"}]}. A silent line is bought from nobody: so many seconds of silence, and one wordless entry of its own in the clock."""
@@ -431,6 +440,8 @@ def speak(p, lines, wd, people=(), now=None):
             try:
                 with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else contextlib.nullcontext()):
                     v = SV.speak(_story([lines[i] for i in run], people, cast), p["id"], os.path.join(wd, f"voice_{k}"))
+                if not _voiced_piece(v["timeline"]["units"], len(run)):
+                    raise V.NewVoiceOnce("the voice piece lacks a spoken line or its word times")
             except V.NewVoiceOnce as e:
                 _back_in(p); fault = STW.account_fault(e)
                 if fault != "money": _away(p, "voice", f"The comic film '{p['title']}' waits at voice piece {k + 1}: the voice seller did not answer ({scrub(e)[:120]}). Paid pieces are kept and it goes on by itself.", now, at_once=fault == "key")
@@ -439,11 +450,14 @@ def speak(p, lines, wd, people=(), now=None):
             with open(js, "w", encoding="utf-8", newline="\n") as f: json.dump({"seconds": v["seconds"], "units": v["timeline"]["units"]}, f)
             SF._store(p, f"voice{k}", wd, [os.path.basename(js), os.path.basename(wav)]); _back_in(p)
         with open(js, encoding="utf-8") as f: v = json.load(f)
-        x, rate = sf.read(wav, dtype="float32"); got = v["units"]; rest, laid = rests(lines, run, got, at, v["seconds"], quiet, zero); x, moved, put = hold_in(x, rate, got, rest); waves.append(x)
+        got = v["units"]
+        if not _voiced_piece(got, len(run)):
+            raise Held(f"the kept voice piece {k + 1} lacks a spoken line or its word times")
+        x, rate = sf.read(wav, dtype="float32"); rest, laid = rests(lines, run, got, at, v["seconds"], quiet, zero); x, moved, put = hold_in(x, rate, got, rest); waves.append(x)
         for j, i in enumerate(run):
-            u = got[j] if j < len(got) else None; a = at + moved[j]
-            units.append({"line": i, "who": lines[i].get("who") or "", "start": round((u["start"] if u else 0.0) + a, 3), "end": round((u["end"] if u else 0.0) + a, 3),
-                          "words": [{"w": w["w"], "s": round(w["s"] + a, 3), "e": round(w["e"] + a, 3)} for w in (u["words"] if u else [])]})
+            u = got[j]; a = at + moved[j]
+            units.append({"line": i, "who": lines[i].get("who") or "", "start": round(u["start"] + a, 3), "end": round(u["end"] + a, 3),
+                          "words": [{"w": w["w"], "s": round(w["s"] + a, 3), "e": round(w["e"] + a, 3)} for w in u["words"]]})
             for q in after(i): hush(q, laid[q])
         at = round(at + v["seconds"] + put, 3)
     if lead: waves.insert(0, np.zeros(int(round(lead * (rate or 48000))), np.float32))
@@ -1406,12 +1420,12 @@ def publish_slot(now):
     except Exception: shift = dt.timedelta(0)
     return next((iso(t) for t in (x + shift for x in MG.next_slots(30, after=now, days=range(7))) if t.astimezone(MG.ET).date() not in held and evenly(t.astimezone(MG.ET).date(), held, n)), None)
 
-def _went(row, got, wd, public):
+def _went(row, got, wd, public, cover_path=""):
     """The film is on YouTube: its row says so, and its cover is set."""
     from whatifs import publish as PUB
     got.pop("premise", None); store().update("Specials", "id", row["id"], got)
     if str(row.get("cover") or "").startswith("drive:"):
-        try: PUB.yt_thumbnail(got["yt_id"], PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg")))
+        try: PUB.yt_thumbnail(got["yt_id"], cover_path or PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg")))
         except Exception as x: log(f"comic film {row['id']} is up; its cover is not: {scrub(x)[:160]}", "WARN", row["id"])
     from whatifs import clickrules as CK
     if CK.on():
@@ -1441,10 +1455,25 @@ def _found(row, private, now, wd):
         except Exception as x: log(f"comic film {row['id']}: the door's sent row was not written: {scrub(x)[:120]}", "WARN", row["id"])
     return _went(row, {"yt_id": vid, "status": "PRIVATE (the desk looks at it and opens it)" if private else "POSTED"}, wd, not private)
 
+def _cover_anew(row, rec, path, wd):
+    """A new cover out of the finished film itself, by the film's own cover maker: code only, nothing bought. Returns its file; it is kept on the Drive and on the row where the Drive takes it."""
+    from PIL import Image
+    from whatifs import publish as PUB
+    fid = row["id"]
+    with open(os.path.join(wd, "script.json"), encoding="utf-8") as f: script = json.load(f)
+    with open(os.path.join(wd, "voice.json"), "w", encoding="utf-8", newline="\n") as f: json.dump({"clock": rec["clock"]}, f)
+    shutil.copy(path, os.path.join(wd, "film.mp4"))
+    new = stage_covers({"id": fid, "title": row["title"]}, script, wd)[0]
+    with Image.open(new) as im: im.load()
+    try: store().update("Specials", "id", fid, {"cover": "drive:" + str(PUB.drive_upload(new, f"{fid}-cover-new.jpg")[0])})
+    except Exception as x: log(f"comic film {fid}: its new cover is used, the Drive did not keep it: {scrub(x)[:120]}", "WARN", fid)
+    return new
+
 def send(row, private, now=None):
     """The passed film goes to YouTube: public by the door every long film goes (COMIC_ON TRUE), else PRIVATE; its cover. The row says SENDING before the upload is asked. A broken upload is no end: our own list
     of uploads is asked first (the film may be up, its answer lost); only a readable list without it sends it again, RESENDS times, RESEND_H apart, and then it is held with one card. A list that cannot be
     read sends nothing: the next job asks again."""
+    from PIL import Image
     from whatifs import drift as DR, publish as PUB, release as REL, spinoff as SPO
     now = now or now_utc(); fid = row["id"]; was = row["status"]; old = _tried(fid); first = old.get("first") or (row.get("ts") if was == SENDING else "") or iso(now); n = 0; later_at = iso(now + dt.timedelta(hours=RESEND_H))
     fresh = next((r for r in store().rows("Specials") if str(r.get("id")) == str(fid)), None)
@@ -1466,6 +1495,23 @@ def send(row, private, now=None):
     with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
     later = [r for r in store().rows("Specials") if r.get("format") == FORMAT and str(r.get("ts") or "") > str(row.get("ts") or "") and str(r.get("yt_id") or "").strip()]
     words = under_words(rec); desc = rec.get("desc") or describe(rec, later[0]["yt_id"] if later else "", words); tags = rec.get("tags") or words["tags"]
+    cover_path = ""
+    if not private and str(row.get("cover") or "").startswith("drive:"):
+        try:
+            cover_path = PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg"))
+            with Image.open(cover_path) as cover: cover.load()
+        except GoogleSignInDead: raise
+        except Exception as x:
+            log(f"comic film {fid}: its cover could not be read, nothing is sent: {scrub(x)[:160]}", "WARN", fid)
+            bad = old.get("cover_bad") or iso(now); _try(fid, dict(old, cover_bad=bad), now)
+            if now - parse_iso(bad) < dt.timedelta(hours=COVER_WAIT_H): return {"status": was}
+            try: cover_path = _cover_anew(row, rec, path, wd)
+            except Exception as y:
+                log(f"comic film {fid}: no new cover could be made: {scrub(y)[:160]}", "WARN", fid)
+                from whatifs import notify as NT
+                NT.send("slot_skipped", f"The film '{row['title']}' is made, but its cover picture cannot be read and a new one could not be made. The film waits, kept in your Drive, and it goes out by itself once a cover can be read.",
+                        episode=fid, dedupe_key=f"comic_cover|{fid}")
+                return {"status": was}
     at = None if private else publish_slot(now)
     title = (old.get("title") if was == SENDING else None) or row["title"]
     sec = (old.get("sec") if was == SENDING else None) or row.get("sec")
@@ -1482,7 +1528,7 @@ def send(row, private, now=None):
         except Exception as y: log(f"comic film {fid}: our list of uploads could not be read: {scrub(y)[:160]}", "WARN", fid); got = None
         return got or {"status": SENDING}
     if not got.get("yt_id"): return _held_up(row, str(got.get("status") or "no video came back")[:80])
-    return _went(row, got, wd, not private)
+    return _went(row, got, wd, not private, cover_path)
 
 
 # ------------------------------------------------------------------ one job

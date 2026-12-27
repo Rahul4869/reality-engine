@@ -61,14 +61,15 @@ def hit(fid, yt, views, now=None):
 def pushed(vids, views, now=None):
     """The tick (breakout.monitor): a long film at PUSHED public views, by this tick's count or by what tab Lifetime holds, is a hit at any age. vids, views = the monitor's."""
     from whatifs import lifetime as LIFE
-    mine = films()
+    mine = {k: str(r["yt_id"]) for k, r in films().items() if r.get("yt_id")}
     if not mine: return []
     best = {}
     for r in safe_rows(LIFE.TAB):
-        k = str(r.get("video_key") or "")
-        if k in mine: best[k] = (int(LIFE.counted(r)), str(r.get("yt_id") or ""))
+        k, y = str(r.get("video_key") or ""), str(r.get("yt_id") or "")
+        if mine.get(k) == y:
+            best[k] = (max(int(LIFE.counted(r)), best.get(k, (0, ""))[0]), y)
     for key, y, _pub, _kind in vids:
-        if str(key) in mine and views.get(y, 0) > best.get(str(key), (0, ""))[0]: best[str(key)] = (views[y], y)
+        if mine.get(str(key)) == y and views.get(y, 0) > best.get(str(key), (0, ""))[0]: best[str(key)] = (views[y], y)
     return [k for k, (v, y) in best.items() if v >= PUSHED and hit(k, y, v, now)]
 
 
