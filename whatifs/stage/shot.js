@@ -398,3 +398,14 @@ export function nearPlan(shots, spots, views, o = {}) {
   }
   return { at, lacks };
 }
+
+// BOW (27 Dec 2026): who laughs or cries bends far forward (recorded deeds): with somebody 1.15 m before him his head went into the other's face.
+// He takes a step straight back from everybody nearer than BOW_M; where the room has no floor for it he stays. {x, z} or null.
+export const BOW = ['laugh', 'cry'], BOW_M = 1.65;
+export function stepBack(a, others, { inside = null, solids = [] } = {}) {
+  let x = a.x, z = a.z; const r = 0.26;
+  for (const o of others) { const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz) || 1; if (d < BOW_M) { x = o.x + dx / d * BOW_M; z = o.z + dz / d * BOW_M; } }
+  if (Math.hypot(x - a.x, z - a.z) < 0.02 || others.some(o => Math.hypot(x - o.x, z - o.z) < BOW_M - 0.02)) return null;
+  if (inside && (x < inside[0] + r || x > inside[1] - r || z < inside[4] + r || z > inside[5] - r)) return null;
+  return solids.some(b => x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r) ? null : { x, z };
+}

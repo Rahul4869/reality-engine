@@ -269,6 +269,16 @@ function tab(){
     g.strokeStyle='#33222b';type(g,[0,2],23,61,55,88);
     type(g,[3,4],193,22,48,68);type(g,[5,6,7,8],186,116,36,65);
   }),.294,.153);
+  root.userData.readable=true;return {root};
+}
+// Two short strokes on the pane: the eye takes it for glass at once.
+function glints(){
+  const root=new T.Group();
+  for(const [x,w,h] of [[0,.026,.19],[.058,.011,.15]]){
+    const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:0xf2fbff,transparent:true,opacity:.62,depthWrite:false}));
+    m.onBeforeRender=(r,s,c,g,q)=>q.color.setHex(U.uOnlyGlow?.value>.5?0:0xf2fbff);
+    m.position.x=x;m.rotation.z=-.62;root.add(m);
+  }
   return {root};
 }
 function wing(){
@@ -300,7 +310,7 @@ function dial(){
   k.build(cd.second);
   const post=new Kit({line:0,nosolid:true});
   post.rod([0,.113,-.012],[0,2.98,-.012],.005,'#2b5268').build(cd.root);
-  return {root:cd.root,set([s]){cd.second.rotation.z=-s*pi/30;}};
+  cd.root.userData.readable=true;return {root:cd.root,set([s]){cd.second.rotation.z=-s*pi/30;}};
 }
 function child(){
   const root=new T.Group(),tex=paint(512,288,(g,w,h)=>{
@@ -372,7 +382,7 @@ function boat(){
 export const make=()=>({
   coach:cab(), webbing:rope({r:RR,col:'#ee3029',sh:'#af191b',n:192,S:12}),
   bag:satchel(),stub:tab(),seat:chair(),casework:suitcase({col:'#325376'}),
-  finish:ticketdesk({striped:true}),model:plane(),pass:passport(),wing:wing(),single:seatMark(),timer:dial(),
+  finish:ticketdesk({striped:true}),model:plane(),pass:passport(),wing:wing(),single:seatMark(),timer:dial(),glint:glints(),
   photo:child(),hull:boat(),paint:lane(),one:strip(),two:strip(),
   three:law(3),four:law(4)
 });
@@ -402,6 +412,7 @@ function stage(c,t,m,cast0,camera,upright){
     pass:spot([3.673,1.09847,1.179],pi-.04,-.21),
     wing:spot([4.0,1.897,1.441]),single:spot(SEAT),
     timer:{...spot(WATCH,pi),set:[27+t]},
+    glint:spot([3.475,1.655,M+.012]),
     photo:{...spot(OLD),set:[soft]}, hull:spot([4.166,1.094,1.222]),
     paint:spot([0,0,0]),
     one:{...spot([AX,.008,AZ+.49]),show:travel>.338},
@@ -421,7 +432,19 @@ function route(time){
 }
 // The physical lens stays on the counter side of the sitters.
 // Aim through the pane at a virtual mark. There is one trip out of the glass.
+// Close shots taken from where the glass hangs, straight at them: each on the one who matters in that line.
+const CLOSE=[
+  [3.05,5.55,[4.18,1.44,.42],[HIS[0],HIS[1]-.035,HIS[2]],17],
+  [15.25,17.05,[4.02,1.47,.46],[4.33,1.30,2.33],24],
+  [18.35,19.75,[3.83,1.40,.44],[HERS[0],HERS[1]-.02,HERS[2]],22],
+  [20.35,22.15,[3.93,1.47,.62],[4.055,1.065,1.97],21],
+  [23.25,24.55,[4.20,1.33,.70],[OLD[0]-.05,OLD[1]-.004,OLD[2]],19],
+  [24.55,25.95,[4.18,1.42,.42],[HIS[0],HIS[1]-.03,HIS[2]],15],
+  [27.75,28.95,[4.18,1.42,.42],[HIS[0],HIS[1]-.03,HIS[2]],14],
+  [28.95,29.95,[3.86,1.38,.44],[HERS[0],HERS[1]-.02,HERS[2]],18]];
 function lens(t,tall){
+  const near=CLOSE.find(q=>t>=q[0]&&t<q[1]);
+  if(near){const [a,b,p,to,f]=near;return shot(p,to,(tall?1.9:1)*f*(1-.075*seg(t,a,b)));}
   if(t>=8&&t<12.2){
     const q=route(t);
     return tall?{...q,fov:Math.min(79,q.fov*1.72)}:q;

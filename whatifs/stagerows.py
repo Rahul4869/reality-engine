@@ -232,7 +232,7 @@ def own_names(rows):
 CAST_TEXT = {"hero": "curly dark hair, glasses, a green cardigan, one orange sock", "nina": "a young woman, curls tied up, a yellow coat and boots",
              "grubb": "a big bald man with a moustache, white shirt, a red tie with ducks", "driver": "short grey hair, a blue uniform jacket with a badge",
              "lady": "a small old woman, a white plait, purple dress, glasses, a red bag",
-             "father": "a broad slightly bent man of 62, thin grey curls, big eyebrows, brown work jacket over a checked shirt, glasses on a cord",
+             "father": "a broad slightly bent man of 62, thin grey curls, big eyebrows, brown work jacket over a checked shirt, a pencil behind his ear",
              "brother": "a broad man of 34, short dark curls, trimmed beard, orange bomber jacket, easy stance",
              "girl": "a 9-year-old girl, two bunches of hair, red-and-cream striped jumper, blue dungarees, a plaster on her chin",
              "doctor": "a 45-year-old woman, dark brown skin, short grey-black natural hair, white coat over dark green, stethoscope",

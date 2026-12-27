@@ -134,6 +134,8 @@ def test_girl_proportions_eyes_hands_camera():
       hugGirlHasHands: !!(hugG.hL || hugG.hR),
       hpHeroToGirl,
       hpGirlToHero,
+      girlFace: girl.F,
+      girlHead: girl.look.head || {},
       headBox: hb,
       personHeadBox: pb,
     }));
@@ -143,6 +145,10 @@ def test_girl_proportions_eyes_hands_camera():
     assert 0.64 <= out["girlK"] <= 0.72
     assert 0.64 <= out["eyeRatio"] <= 0.74
     assert out["girlHk"] >= 1.18 * out["heroHk"], "girl head must be larger against her body"
+    gf, gh = out["girlFace"], out["girlHead"]
+    assert gf["er"] >= 1.22 and gf["ey"] < 0.20 and gf["ex"] >= 0.068
+    assert gf["nl"] <= 0.50 and gf["nt"] < 0.18 and gf["brow"] <= 0.60 and gf["mscale"] <= 0.82
+    assert gh["chin"] <= -0.015 and gh["fore"] >= 0.015 and gh["cheek"] >= 0.12
     assert out["girlHand"] <= 0.85
     assert out["girlArm"] < 0.70 * out["heroArm"]
     assert out["girlLeg"] < 0.70 * out["heroLeg"]

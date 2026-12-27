@@ -43,11 +43,12 @@ export function place(o = {}) {
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` };
-  const mirror = new Reflector(new THREE.PlaneGeometry(1.95, 1.25), { clipBias: 0.003, textureWidth: 1024, textureHeight: 656, color: 0x808080, multisample: 0, shader: mirrorShader });
+  const mirror = new Reflector(new THREE.PlaneGeometry(1.95, 1.25), { clipBias: 0.003, textureWidth: 2048, textureHeight: 1312, color: 0x808080, multisample: 4, shader: mirrorShader });
   mirror.userData.nosolid = true; mirror.castShadow = false; mirrorG.add(mirror);
   // while the glass is drawn the room gives way to one wide calm wall, a shade lighter because glass takes light away: chairs, belts and windows behind a face would make it restless; the people are not the room's and stay
   const calmG = group(0, 0, 0); calmG.visible = false; root.add(calmG); const CW = new Kit({ line: 0, cast: false, nosolid: true }); CW.box(60, 24, 0.12, '#57adc8', 0, 4, D + 0.14, { lit: true, solid: false }); CW.build(calmG);
-  const glass = mirror.onBeforeRender; mirror.onBeforeRender = (...a) => { const off = root.children.filter(o => o.visible && o !== counter2G); off.forEach(o => { o.visible = false; }); calmG.visible = true; try { glass.apply(mirror, a); } finally { calmG.visible = false; off.forEach(o => { o.visible = true; }); } };
+  // a note or a clock face marked userData.readable is turned for the glass only: a stranger took the mirrored note for a mistake (27 Dec 2026)
+  const glass = mirror.onBeforeRender; mirror.onBeforeRender = (...a) => { const turn = []; a[1].traverseVisible(o => { if (o.userData.readable) turn.push(o); }); const swap = () => turn.forEach(o => { o.scale.x *= -1; o.updateMatrixWorld(true); }); const off = root.children.filter(o => o.visible && o !== counter2G); off.forEach(o => { o.visible = false; }); calmG.visible = true; swap(); try { glass.apply(mirror, a); } finally { swap(); calmG.visible = false; off.forEach(o => { o.visible = true; }); } };
   const ST = new Kit({ line: 0, flat: 1, cast: false, nosolid: true }); ST.box(1.4, 0.028, 0.006, '#eaf6ff', -0.2, 0.08, 0.012, { rz: -0.16, solid: false }); ST.build(mirrorG); // one thin bright streak: the only sign it is a mirror
   const ck2 = clock({ r: 0.38, second: true, rim: NAVY, face: CREAM }); ck2.root.position.set(4.05, 3.4, 0.14); add(ck2.root);
   const TX = 5.42, tk = drawTex(256, 128, (g, w, h) => { g.fillStyle = '#d99a38'; g.fillRect(0, 0, w, h); g.fillStyle = '#1c2c4a'; g.beginPath(); g.moveTo(w * 0.5, h * 0.18); g.lineTo(w * 0.62, h * 0.55); g.lineTo(w * 0.95, h * 0.62); g.lineTo(w * 0.62, h * 0.68); g.lineTo(w * 0.58, h * 0.85); g.lineTo(w * 0.47, h * 0.85); g.lineTo(w * 0.44, h * 0.68); g.lineTo(w * 0.08, h * 0.62); g.lineTo(w * 0.42, h * 0.55); g.closePath(); g.fill(); });

@@ -276,18 +276,30 @@ function linen(){
  const obj=sheetline(),old=obj.root.children.find(x=>x.isMesh&&x.geometry.type==='PlaneGeometry');
  const rack=new T.Group();rack.add(obj.root);obj.root.rotation.y=-HPI;
  obj.root.position.set(LX,0,LZ);obj.root.scale.set(1.07,1.24,1);
- const tex=old.material.uniforms?.uMap?.value||old.material.map;
+ // Bed linen with broad stripes, a patch and a hem: plain white and shining it was taken for a film screen.
+ const art=document.createElement('canvas');art.width=1024;art.height=768;
+ {const g=art.getContext('2d');g.fillStyle='#f1ead9';g.fillRect(0,0,1024,768);
+  g.fillStyle='#a9c6de';for(let i=0;i<8;i++)g.fillRect(24+i*128,0,58,768);
+  g.fillStyle='#d9785f';for(let i=0;i<8;i++)for(let k=0;k<6;k++){g.beginPath();g.arc(117+i*128,70+k*122+(i%2)*56,11,0,7);g.fill();}
+  g.fillStyle='#4f7fae';g.fillRect(0,672,1024,34);g.fillStyle='#e8a58f';g.fillRect(700,430,128,108);
+  g.strokeStyle='#8a4c3c';g.lineWidth=7;g.setLineDash([18,13]);g.strokeRect(700,430,128,108);}
+ const tex=new T.CanvasTexture(art);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
+ // One odd sock at each end of the line: washing, before anything happens to it.
+ {const k=new Kit({line:.8});
+  for(const [x,a,b] of [[-1.245,'#d8452f','#f3e6c8'],[1.245,'#e8a12c','#2f6f8f']]){const y=1.83-.13*Math.cos(x/1.35*HPI);
+   k.box(.085,.19,.022,a,x,y-.10,.004).box(.087,.042,.024,b,x,y-.075,.004).box(.15,.075,.024,a,x+.032,y-.215,.004).box(.028,.07,.022,'#c9a878',x,y+.004,.006);}
+  k.build(obj.root);}
  obj.root.remove(old);
  const grid=new T.PlaneGeometry(1,1,52,44),p=grid.attributes.position,uv=grid.attributes.uv;
- const mat=new T.MeshBasicMaterial({color:0xfffdf5,map:tex||null,transparent:true,side:T.DoubleSide,
+ const mat=new T.MeshBasicMaterial({color:0xd3d5e2,map:tex,transparent:true,side:T.DoubleSide,
    depthWrite:false,vertexColors:true});
- const mesh=new T.Mesh(grid,mat);mesh.frustumCulled=false;mesh.renderOrder=2;mesh.receiveShadow=true;
+ const mesh=new T.Mesh(grid,mat);mesh.onBeforeRender=(r,s,c,b,M)=>M.color.setHex(U.uOnlyGlow?.value>.5?0:0xd3d5e2);mesh.frustumCulled=false;mesh.renderOrder=2;mesh.receiveShadow=true;
  rack.add(mesh);
  const C=new T.BufferAttribute(new Float32Array(p.count*3),3);grid.setAttribute('color',C);
  return {root:rack,set(t){
    const fold=ease(t,11.909,12.99),free=ease(t,13.04,14.74),land=ease(t,14.3,16.64),wet=ease(t,18.79,19.96);
    const A=fold*1.565,ang=HPI*free;
-   mat.opacity=.94-.49*seg(t,11.76,12.27)*(1-seg(t,12.97,13.54))-.49*wet;
+   mat.opacity=.98-.30*seg(t,11.76,12.27)*(1-seg(t,12.97,13.54))-.27*wet;
    for(let i=0;i<p.count;i++){
     const u=2*uv.getX(i)-1,q=1-uv.getY(i),len=2.015*q;
     const ripple=(.044*sin(8*u+t*3.5+3*q)+.029*sin(13*u-6*t))*(.13+.87*q);
@@ -304,7 +316,7 @@ function linen(){
         .08*ring(t,15.92,2.6,4)*q;
     const sz=lerp(z,sheetZ,free)+sin(ang*2)*(.35*q+.14*sin(5*u))+.14*free*(1-land);
     p.setXYZ(i,sx,sy,sz);
-    const c=1-.18*wet-.14*(.5+.5*sin(17*u+q*4))*(1-.81*wet);
+    const c=1-.10*wet-.24*(.5+.5*sin(17*u+q*4))*(1-.7*wet);
     C.setXYZ(i,c,c+.016,c+.035);
    }
    p.needsUpdate=true;C.needsUpdate=true;grid.computeVertexNormals();
