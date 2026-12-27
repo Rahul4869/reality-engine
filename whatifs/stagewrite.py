@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json, os, re
 
-from whatifs import comicwrite as CW, filmlaws as FL, stagerows as SR, storysound as SND
+from whatifs import clickrules as CK, comicwrite as CW, filmlaws as FL, stagerows as SR, storylife as LIFE, storysound as SND
 
 # ------------------------------------------------------------------ the rooms: one cheap step before the shots. The stage has its sets (stagerows.catalogue): the writer picks, nothing is invented
 ROOMS_INR, ROOMS_ROLE = 4, "story_reader"      # the step's usual rupees and who answers; kept here, not in comicwrite.STEP_INR, which prices a film of drawings
@@ -86,49 +86,77 @@ def rooms_step(lines, purse, ask, book):
     """The set of each place of the words, asked once (again when refused)."""
     want = places(lines)
     shown = json.dumps([{"place": p, "lines": [l.get("seen") or l["say"] for l in lines if l["place"] == p and (l.get("seen") or any(w in l["say"].lower() for w in STANDING))]} for p in want])
-    return book.get("rooms", purse, lambda: CW.ask_read(_Small(purse), ask, "rooms", rooms_system(), "THE PLACES\n" + shown, lambda d: read_rooms(d, want)))
+    system, prompt, covers = rooms_system(), "THE PLACES\n" + shown, []
+    if CK.on():      # the two covers are ordered in the same call (clickrules): code puts right whatever of it is wrong or missing
+        try: system, prompt = CW._prompt(system, CK.COVER_ASK), CW._prompt(prompt, "THE OPENING\n" + json.dumps(CK.opening(lines)))
+        except Exception: pass      # no order is asked: code builds it from the story
+    def read(d):
+        out = read_rooms(d, want); covers[:] = [d.get("covers")] if isinstance(d.get("covers"), dict) else []; return out
+    rooms = book.get("rooms", purse, lambda: CW.ask_read(_Small(purse), ask, "rooms", system, prompt, read))
+    if covers: book.get("cover_order", purse, lambda: covers[0])
+    return rooms
+
+
+CHAPTERS = """STEP: THE CHAPTERS. The film's words are finished and stay as they are. Name its chapters, %d to %d in all, each at least 15 seconds of the film. Answer ONLY with this JSON:
+{"chapters": [{"name": "a joke of at most 5 words that never tells the end", "line": the number of its first line}]}
+The first begins at line 0."""
+
+def chapters_step(lines, title, purse, ask, book):
+    """The chapters of finished words, asked once (again when they break the law of the ends): only a paper of the desk comes without its own."""
+    def read(d):
+        ch = [{"name": CW._text(c.get("name"), "a chapter's name"), "line": CW._int(c.get("line"))} for c in d["chapters"]]
+        if [c["line"] for c in ch] != sorted({c["line"] for c in ch}) or not ch or ch[0]["line"] != 0 or ch[-1]["line"] >= len(lines): raise ValueError("the chapters' lines are not in order from 0")
+        if F := CW.chapter_faults(lines, ch, title): raise ValueError("; ".join(F))
+        return ch
+    return book.get("chapters", purse, lambda: CW.ask_read(_Small(purse), ask, "chapters", CW._prompt(CHAPTERS % CW.CHAPTERS, CW.ONLY_JSON), "THE LINES\n" + json.dumps([{"i": i, "say": l["say"], "who": l.get("who") or ""} for i, l in enumerate(lines)]), read))
 
 
 # ------------------------------------------------------------------ the rows: their words, the order to the writer, the refused ones, the stand-in
 SHOTS = """STEP: THE SHOT TABLE FOR THE STAGE. The film is drawn by jointed figures in real rooms: you say who stands at which spot of the room, what he does to whom, and how the camera looks.
 Write the rows of the lines below. A row starts on a word of a line. Answer ONLY with this JSON:
 {"rows": [{"line": line number, "word": index of the word inside the line on which the shot starts, "kind": "%(kind)s", "place": "the line's place", "light": "%(light)s",
-  "camera": {"view": "%(view)s", "on": "a person of who, a thing of things, or all", "size": "%(size)s", "move": "%(move)s"},
-  "who": [{"person": "%(people)s", "spot": "a spot of the line's room", "to_spot": "a spot of that room or null", "action": "%(actions)s", "target": "a person, a thing, a spot or null", "faces": "you, a name or null", "face": "%(faces)s", "holds": "a thing's name or null"}],
+  "camera": {"view": "%(view)s", "on": "a person of who, a thing of things, or all", "size": "%(size)s", "move": "%(move)s", "join": "%(join)s or null"},
+  "who": [{"person": "%(people)s", "spot": "a spot of the line's room", "to_spot": "a spot of that room or null", "action": "%(actions)s", "target": "a person, a thing, a spot or null", "faces": "you, a name, away, down, up, shut or null", "face": "%(faces)s", "holds": "a thing's name or null"}],
   "things": [{"what": "one plain word", "at": "a spot, a put or a wall of the line's room", "state": "", "text": ""}],
   "insert": null, or in a row of kind insert {"what": "%(insert)s", "text": "the few words on it", "with": "%(with)s or empty"},
-  "beats": [{"at": 0.0 to 1.0 of the shot, "who": the number of the person in who, "action": "an action or null", "face": "a face or null", "faces": "a name or null"}],
+  "beats": [{"at": 0.0 to 1.0 of the shot, "who": the number of the person in who, "action": "an action or null", "face": "a face or null", "faces": "you, a name (he may stand outside the picture), away, down, up, shut or null"}],
   "wants": "what somebody in the picture wants or fears now", "sound": "a recording's name or empty"}]}
 Leave out a field that is null or empty: code fills it. An insert row has no who.
 THE RULES
 1. A shot is 3 to 4.5 seconds at the longest, 2.9 on average (about 21 a minute); code cuts the longer ones once more, nearer, to about 30 a minute.
-2. The camera looks at ONE person, ONE thing, or "all" (everybody in the picture: where two people are seen together). Write "still" nearly everywhere: code lays a slow push in on more
-   than half of those shots by itself, and none where words or a number are read. Another move only when it tells something (follow somebody, uncover something): at most one shot in four.
+2. People who talk stand together and look at each other; most pictures of a talk hold both. A face alone only for the one moment that counts; between the words somebody DOES something with a thing. The camera looks at ONE person, ONE thing, or "all" (where two are seen together). Write "still" nearly everywhere: code lays a slow push in on more
+   than half by itself, none where words are read. Another move only when it tells something: at most one shot in four.
+join: whip only when one thought leaps to another place, at most twice a film; else leave it out.
 3. At least half of the shots are near (eyes, face, waist, thing). Never two shots beside each other with the same view and size. "eyes" at most once in two minutes.
-4. An insert at least every 20 seconds (never later than 40), never two in a row: the rule on its note, a number, a clock, a phone. Each claim gets a proof one can see. A number stands beside its thing ("with").
+4. An insert at least every 20 seconds (never later than 40), never two in a row: the rule on its note, a number (only two or more, money, a time, an age, or a distance in units), a clock, a phone. Each claim gets a proof one can see. A number stands beside its thing ("with").
 5. The first two seconds show the what-if itself and say it. No silent walk as an opening.
 6. One clear deed a shot, simple and exact. What none of the actions does is told by a hand, a face or an insert.
 7. A shot ends on a face that has understood something: the last beat of a scene shot changes a face, unless the shot is under 1.5 seconds.
 8. A line's "seen" is what the shot shows; "shown" is the insert's or the thing's text.
 9. Who is where stays true from shot to shot: a person changes his spot only by "to_spot" (%(goes)s want one); a thing that was taken is held or laid down.
+A look comes before the deed: give a beat with only faces 0.2 to 0.6 seconds before a hand moves; the one who hides something looks away or down; shut only for a feeling held at least 0.6 seconds.
+A beat or a row may carry "hold": %(hold)s seconds and "freeze": [persons] (empty = everybody): they and the camera stand still while all else goes on; what the same beat changes happens after it. Only right before or right after the strongest moment, at most %(holds)d a film and %(holds_s)g s in all.
 While a person speaks no hand is between the camera and the mouth, the face is shown, and "eyes" is never on them. Two people shown together are both whole.
-Whoever speaks is seen from the front or three quarters ("faces": "you"). From one shot to the next of the same person change the size by at least a third, or the view; "face" holds chin and hair.
+From one shot to the next of the same person change the size by at least a third, or the view; "face" holds chin and hair.
 Below, THE ROOMS says for each place of the lines the set it is drawn in and its names: the spots where somebody stands, "put" where a thing is laid down, "walls" where it hangs. Use no other name.
 A standing thing the words name which the set has not is a thing of the shot, on a put or a wall.
 Passers-by of a public place are put there by code. Ask for people of your own only where many must SEE or DO something for the story (a rule that holds for all, a square, a queue), in one or two scenes of the film: "crowd": [{"n": 1 to %(crowd_one)s, "deed": "%(crowd)s", "target": "a person of who or a spot", "from": "a spot", "to": "a spot"}]; "crowd": [] = the place is empty on purpose.
 A dog, a cat or pigeons where they do something: "animals": [{"animal": "%(animals)s", "action": "%(animal_action)s", "near": "a person of who", "spot": "a spot", "from": "a spot", "to": "a spot", "leash": "who holds it"}]. Leave both out everywhere else.
 A line may bring "moment" (a big moment: the shot on its word shows face_from and then face_to), "find" (a hidden thing: it lies in that shot's "things", nobody says or points at it) and "power" (the shot shows the power acting).
 At most %(most)d people in a shot, never two on one spot. Use ONLY these words; any other word refuses the row."""
-CAMERA = {"view": "front", "on": "", "size": "waist", "move": "still"}
+CAMERA = {"view": "front", "on": "", "size": "waist", "move": "still", "join": None}      # join: a whip pan into this row, null by default (shot.js whipCamera)
 STANDINS_MOST = 0.25      # more of the film's shots than this made by code's plain stand-in: the writer did not write the film, it is held
 STANDIN_WANTS = "wants to see what comes next"      # a stand-in is known by these words
 
 
 def shots_system(people):
     w = {k: "|".join(v) for k, v in SR.WORDS.items()}
+    w.update(hold=f"{SR.HOLD_S[0]:g} to {SR.HOLD_S[1]:g}", holds=LIFE.HOLDS_MOST, holds_s=LIFE.HOLDS_ALL_S)
     w.update(people="|".join(sorted(people)), actions="|".join(SR.ACTIONS), faces="|".join(SR.FACES), goes=", ".join(SR.GOES), most=SR.WHO_MOST)
     w.update(crowd="|".join(SR.CROWD_DEEDS), crowd_one=SR.CROWD_ONE, animals="|".join(SR.ANIMAL_DEEDS), animal_action="; ".join(f"{k}: " + "|".join(v) for k, v in SR.ANIMAL_DEEDS.items()))
-    return CW._prompt(SHOTS % w, CW.sounds_order(), CW.ONLY_JSON)
+    deeds = "\n".join(SR.DEED_LINES[n] for n in SR.DEED_LINES) + "\nAn old word means the new deed: hug means comfort, pull means pull_resist, cry_c3 means cry, laugh_c3 means laugh. For a two-person deed both people in the shot carry the same action word; the first in \"who\" takes the first part, the other the second (for comfort the first is held and the second holds him)."
+    things = f"The stage has these things: {','.join(SR.STAGE_THINGS)}. A thing the story is about must be one of them or be shown as a word on a note."
+    return CW._prompt(SHOTS % w, deeds, things, CW.sounds_order(), CW.ONLY_JSON)
 
 
 def names(lines, people):
@@ -143,10 +171,11 @@ def _plain(d):
     """A row as the writer sent it, with a list or a table that stands where one word belongs turned into text, so that it is refused and nothing breaks."""
     one = lambda v: v if v is None or isinstance(v, (str, int, float)) else str(v)
     each = lambda v, keys: {k: (x if k in keys else one(x)) for k, x in v.items()} if isinstance(v, dict) else v
-    out = each(d, ("camera", "who", "things", "insert", "beats", "crowd", "animals"))
+    out = each(d, ("camera", "who", "things", "insert", "beats", "crowd", "animals", "near", "freeze"))
     out["camera"], out["insert"] = each(out.get("camera"), ()), each(out.get("insert"), ())
     for k in ("who", "things", "beats"):
-        v = out.get(k); out[k] = [each(x, ()) for x in v] if isinstance(v, list) else each(v, ()) if isinstance(v, dict) else None
+        v = out.get(k); keep = ("freeze",) if k == "beats" else ()
+        out[k] = [each(x, keep) for x in v] if isinstance(v, list) else each(v, keep) if isinstance(v, dict) else None
     return out
 
 
@@ -174,17 +203,21 @@ def norm(row, lines, rooms, people):
     r.update(word=r["word"] or 0, kind=r["kind"] or ("insert" if r["insert"] else "scene"), light=r["light"] or "day", wants=r["wants"] or "", sound=r["sound"] or "",
              insert=r["insert"] or None, place=l["place"] if l else r["place"])
     r["set"] = set_of(rooms, r["place"])
-    r["things"] = [dict({"what": "", "at": "", "state": "", "text": ""}, **t) if isinstance(t, dict) else t for t in r["things"] or []]
+    r["things"] = [dict(dict({"what": "", "at": "", "state": "", "text": ""}, **t), what=SR.thing_name(t.get("what"))) if isinstance(t, dict) else t for t in r["things"] or []]      # an everyday name is the stage's thing; its text stands as written
     who = []
     for p in r["who"] if isinstance(r["who"], list) else [] if r["who"] is None else [r["who"]]:
         if isinstance(p, dict):
-            p = {k: p.get(k) or None for k in SR.PERSON}; p.update(person=name(p["person"]), action=p["action"] or "idle", face=p["face"] or (l.get("face") if l.get("face") in SR.FACES else "calm"),
-                                                                   faces=name(p["faces"]), target=name(p["target"]))
+            p = {k: p.get(k) or None for k in SR.PERSON}; p.update(person=name(p["person"]), action=SR.ACTION_ALIASES.get(p["action"] or "idle", p["action"] or "idle"), face=p["face"] or (l.get("face") if l.get("face") in SR.FACES else "calm"),
+                                                                   faces=name(p["faces"]), target=SR.thing_name(name(p["target"])), holds=SR.thing_name(p["holds"]))
             if p["action"] not in SR.GOES: p["to_spot"] = None
         who.append(p)
     r["who"] = who
-    r["beats"] = [{"at": b.get("at", 0.5), "who": b.get("who") or 0, "action": b.get("action") or None, "face": b.get("face") or None, "faces": name(b.get("faces"))} if isinstance(b, dict) else b for b in r["beats"] or []]
-    c = dict(CAMERA, **{k: v for k, v in (r["camera"] if isinstance(r["camera"], dict) else {}).items() if v}); c["on"] = name(c["on"]) or ""
+    def hold(x):      # a protected hold, as written: a wrong value stays to be refused; no word, no key
+        f = x.get("freeze")
+        return {**({"hold": x["hold"]} if x.get("hold") is not None else {}), **({"freeze": [name(n) if isinstance(n, str) else n for n in f] if isinstance(f, list) else f} if f or f == [] and x.get("hold") is not None else {})}
+    r["beats"] = [{"at": b.get("at", 0.5), "who": b.get("who") or 0, "action": SR.ACTION_ALIASES.get(b.get("action"), b.get("action")) or None, "face": b.get("face") or None, "faces": SR.thing_name(name(b.get("faces"))), **hold(b)} if isinstance(b, dict) else b for b in r["beats"] or []]
+    r.update(hold(row))
+    c = dict(CAMERA, **{k: v for k, v in (r["camera"] if isinstance(r["camera"], dict) else {}).items() if v}); c["on"] = SR.thing_name(name(c["on"])) or ""
     if not c["on"]: c["on"] = who[0]["person"] if len(who) == 1 and isinstance(who[0], dict) else "all" if who else str(next((t.get("what") for t in r["things"] if isinstance(t, dict)), None) or "all")
     held = {p["holds"] for p in who if isinstance(p, dict) and p["holds"]}
     e = SR.catalogue().get(r["set"]) or {"spots": {}, "put": []}
@@ -192,6 +225,22 @@ def norm(row, lines, rooms, people):
     if there and c["on"] not in held and c["on"] not in {t.get("what") for t in r["things"] if isinstance(t, dict)}: r["things"].append({"what": c["on"], "at": there, "state": "", "text": ""})      # the camera looks at a thing of the room
     r["camera"] = c
     return SR.clean(_furnish(r, lines, rooms))
+
+
+def outside(rows):
+    """Somebody may look at one who stands outside the picture: the look goes to the spot where that one last stood in this place, else where he stands next; never there = no look. (Refused, such a shot became a plain stand-in.)"""
+    who = lambda r: [p for p in r.get("who") or [] if isinstance(p, dict)] if isinstance(r, dict) else []
+    stood = [(i, r.get("place"), p.get("person"), p.get("spot"), p.get("to_spot")) for i, r in enumerate(rows) for p in who(r)]; known = {n for _, _, n, _, _ in stood}
+    for i, r in enumerate(rows):
+        inside = {p.get("person") for p in who(r)}; own = {q.get("spot") for q in who(r)}
+        def at(n):
+            if not isinstance(n, str) or n not in known or n in inside: return n
+            here = [x for x in stood if x[2] == n and x[1] == r.get("place")]; last = [x for x in here if x[0] < i]
+            spot = (last[-1][4] or last[-1][3]) if last else here[0][3] if here else None
+            return None if spot in own else spot      # somebody stands there now: no look at an own foot
+        for x in who(r) + [b for b in (r.get("beats") if isinstance(r, dict) else None) or [] if isinstance(b, dict)]:
+            if x.get("faces") is not None: x["faces"] = at(x["faces"])
+    return rows
 
 
 def _unsafe(text):
@@ -212,6 +261,7 @@ def row_faults(r, lines, people, rooms):
     things = [t for t in r["things"] or [] if isinstance(t, dict)]; beats = [b for b in r["beats"] or [] if isinstance(b, dict)]
     word(r["kind"], W["kind"], "kind"); word(r["light"], W["light"], "light")
     for k in ("view", "size", "move"): word(c.get(k), W[k], k)
+    if c.get("join") not in (None, *W["join"]): F.append(f"join '{c.get('join')}' is not one of the words")
     if not _line_ok(r, lines): F.append(f"line {r['line']} is not a line of the words")
     else:
         if not isinstance(r["word"], int) or not 0 <= r["word"] < max(1, len(CW._say(lines[r["line"]]).split())): F.append(f"word {r['word']} is not a word of line {r['line']}")
@@ -229,7 +279,7 @@ def row_faults(r, lines, people, rooms):
         word(p["action"], SR.ACTIONS, "action"); word(p["face"], SR.FACES, "face"); word(p["spot"], spots, "spot")
         if p["to_spot"] is not None: word(p["to_spot"], spots, "to_spot")
         if p["action"] in SR.GOES and p["to_spot"] in (None, p["spot"]): F.append(f"{p['action']} without a to_spot")
-        for k, ok in (("target", there), ("faces", there | {"you"})):
+        for k, ok in (("target", there), ("faces", there | {"you"} | set(SR.GAZE_WORDS))):
             if p[k] is not None and p[k] not in ok: F.append(f"{k} '{p[k]}' is not in the picture or the room")
     for k, v in (("spot", [p["spot"] for p in who]), ("end", [p["to_spot"] or p["spot"] for p in who])):
         if len(set(v)) != len(v): F.append(f"two people on one spot ({k})"); break
@@ -248,6 +298,10 @@ def row_faults(r, lines, people, rooms):
         on = c.get("on")
         if on == "all" and not who: F.append("the camera is on all and nobody is there")
         elif on != "all" and on not in (there - set(spots)) | stands: F.append(f"camera on '{on}', which is not in the picture")
+        if c.get("over") is not None and (c["over"] not in persons or c["over"] == on): F.append(f"camera over '{c['over']}', which is not a person of who to look over")
+    near = r.get("near")
+    if near is not None and not (isinstance(near, dict) and near and all(isinstance(k, str) and isinstance(v, str) and k in persons and v in persons for k, v in near.items())):
+        F.append(f"near '{near}' is not one person of who beside another")
     for b in beats:
         if not isinstance(b["at"], (int, float)) or not 0 <= b["at"] <= 1: F.append(f"a beat at {b['at']}")
         if not isinstance(b["who"], int) or not 0 <= b["who"] < len(who): F.append(f"a beat of person {b['who']}, who is not there"); continue
@@ -255,7 +309,14 @@ def row_faults(r, lines, people, rooms):
         if b["action"] is not None:
             word(b["action"], SR.ACTIONS, "action")
             if b["action"] in SR.GOES and b["action"] != who[b["who"]]["action"]: F.append(f"a beat cannot start a {b['action']}")
-        if b["faces"] is not None and b["faces"] not in there | {"you"}: F.append(f"faces '{b['faces']}' is not in the picture or the room")
+        if b["faces"] is not None and b["faces"] not in there | {"you"} | set(SR.GAZE_WORDS): F.append(f"faces '{b['faces']}' is not in the picture or the room")
+    for x in [r] + beats:
+        h, f = x.get("hold"), x.get("freeze")
+        if h is not None and not SR.hold_ok(h): F.append(f"hold '{h}' is not a number of {SR.HOLD_S[0]:g} to {SR.HOLD_S[1]:g} seconds")
+        if f is not None and not (isinstance(f, list) and all(isinstance(n, str) and n in persons for n in f)): F.append(f"freeze '{f}' is not a list of persons of who")
+        elif f and h is None: F.append("freeze without a hold keeps nobody still")
+    for n, a, t in [(n, p["action"], p["target"]) for n, p in enumerate(who)] + [(b["who"], b["action"], who[b["who"]]["target"]) for b in beats if isinstance(b["who"], int) and 0 <= b["who"] < len(who)]:
+        if a in SR.FAILED and (t is None or t == who[n]["person"] or t in spots and t not in stands): F.append(f"{a} wants a target: a person or a thing by its name")
     if not isinstance(r["wants"], str) or not isinstance(r["sound"], str): F.append("wants and sound must be text")
     return F
 
@@ -285,9 +346,28 @@ def bare_early(rows, lines, clock=None):
     return out
 
 
+def _whip_faults(rows, lines, clock=None):
+    """[(row, why)] of the whip law: at most two whips in a film, never two within 40 seconds, never in the middle of a line, only where the later row's line is the next one or the same."""
+    whips = [(i, r) for i, r in enumerate(rows) if isinstance(r, dict) and isinstance(r.get("camera"), dict) and r["camera"].get("join")]
+    if not whips: return []
+    clock = _clock(lines, clock); F = []; last_t = None
+    for n, (i, r) in enumerate(whips):
+        if i == 0: F.append((i, "a whip with no row before it"))
+        else:
+            p = rows[i - 1]
+            if _line_ok(r, lines) and isinstance(p, dict) and _line_ok(p, lines):
+                if r["line"] not in (p["line"], p["line"] + 1): F.append((i, "a whip joins rows that are not one thought: its line is not the next one or the same"))
+                if isinstance(r.get("word"), int) and r["word"] > 0: F.append((i, "a whip in the middle of a line"))
+        if n >= 2: F.append((i, "a third whip: at most two whips in a film"))
+        t = CW._start(r, clock) if _line_ok(r, lines) else None
+        if t is not None and last_t is not None and t - last_t < 40: F.append((i, f"a whip only {t - last_t:.0f} s after the one before: whips are at least 40 seconds apart"))
+        if t is not None: last_t = t
+    return F
+
+
 def hard_faults(rows, lines, people, rooms, clock=None):
     """The faults the drawer cannot draw, each "row 3: why"."""
-    F = [(i, f) for i, r in enumerate(rows) for f in row_faults(r, lines, people, rooms)] + _jumps(rows) + [(i, f"no living being in the picture in the first {FL.ALIVE_S:g} s") for i in bare_early(rows, lines, clock)]
+    F = [(i, f) for i, r in enumerate(rows) for f in row_faults(r, lines, people, rooms)] + _jumps(rows) + [(i, f"no living being in the picture in the first {FL.ALIVE_S:g} s") for i in bare_early(rows, lines, clock)] + _whip_faults(rows, lines, clock) + LIFE.hold_faults(rows)
     return [f"row {i}: {f}" for i, f in sorted(F, key=lambda x: x[0])]
 
 
@@ -298,7 +378,7 @@ def count_faults(rows, lines, clock=None):
     if len(moved) > SR.MOVES_MOST * n: F.append(f"row {moved[0]}: {len(moved)} of {n} shots have a camera move of the writer's, at most one in four")
     far = [i for i, r in enumerate(rows) if r["kind"] != "insert" and r["camera"]["size"] not in NEAR]
     if 2 * (n - len(far)) < n: F.append(f"row {far[0]}: {n - len(far)} of {n} shots are near, fewer than half")
-    F += [f"row {i}: the same view and size as the shot before" for i in range(1, n) if "insert" not in (rows[i - 1]["kind"], rows[i]["kind"]) and (cam[i - 1]["view"], cam[i - 1]["size"]) == (cam[i]["view"], cam[i]["size"])]
+    F += [f"row {i}: the same view and size as the shot before" for i in range(1, n) if "insert" not in (rows[i - 1]["kind"], rows[i]["kind"]) and (cam[i - 1]["view"], cam[i - 1]["size"], cam[i - 1].get("over") or "") == (cam[i]["view"], cam[i]["size"], cam[i].get("over") or "")]
     last, told, eyes = 0.0, False, None
     for i, r in enumerate(rows):
         a = CW._start(r, clock); ins = r["kind"] == "insert"; gap = (a if ins else a + d[i]) - last
@@ -339,6 +419,19 @@ def stand_in(line, word, lines, rooms, like=None):
             "things": [], "insert": None, "beats": [], "wants": f"{who} {STANDIN_WANTS}", "sound": ""}, lines, rooms)
 
 
+def plainer(rows, i, lines, spine, rooms):
+    """The table with shot i drawn more plainly, for a fault seen in its picture: first the same people and deeds from the front with a still camera; when it was that already, was typed by hand or is a card, the plain shot by code.
+    A table that would bring a fault the drawer cannot draw is not taken: then the rows come back as they are."""
+    if not 0 <= i < len(rows): return rows
+    r = rows[i]; c = r["camera"]; front = {"view": "front", "on": c["on"], "size": {"eyes": "face", "room": "whole"}.get(c["size"], c["size"]), "move": "still"}
+    tries = [] if r["kind"] == "insert" or r.get("own") or c == front else [dict(r, camera=front)]
+    people = CW.cast(lines, spine) - {"dog"}; kind = lambda t: {f.split(": ", 1)[1] for f in hard_faults(t, lines, people, rooms)}; had = kind(rows)
+    for new in tries + [stand_in(r["line"], r["word"], lines, rooms, r)]:
+        got = settle(rows[:i] + [new] + rows[i + 1:])
+        if got[i] != r and not kind(got) - had: return got
+    return rows
+
+
 def _order(rows, lines, rooms, clock=None):
     """One row a moment (the last written stays), in time order, opening on the first word; where the place changes a new shot starts."""
     clock = clock or CW.estimate(lines); by = {(r["line"], r["word"]): r for r in rows}
@@ -351,6 +444,8 @@ def _order(rows, lines, rooms, clock=None):
         if before is None: continue
         r = by[before]; left_out = l["who"].lower() not in [str(p["person"]).lower() for p in r["who"]]
         if not (_unseen(r, l["who"]) or (i not in written and left_out)): continue
+        a = CW._start(r, clock); b = min([CW._start(by[k], clock) for k in by if k > before] + [clock["words"][-1]["t1"]])
+        if any(a + y > CW._start({"line": i, "word": 0}, clock) + 1e-3 for _x, y in _windows(r, b - a)): continue      # a protected hold is not cut short: the speaker waits for the next shot
         soon = min((k for k in by if k[0] == i), default=None)      # the line's own shot a moment later starts with the line: no flash of a stand-in before it
         if soon and not _unseen(by[soon], l["who"]) and CW._start(by[soon], clock) - CW._start({"line": i, "word": 0}, clock) < 0.5: by[(i, 0)] = dict(by.pop(soon), word=0)
         else: by[(i, 0)] = stand_in(i, 0, lines, rooms, r)
@@ -405,22 +500,25 @@ def _part_reader(lines, ids):
 
 def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
     """The rows in comicwrite.PARTS parts, the refused ones asked once more, a row still refused stood in for by code."""
-    people = CW.cast(lines, spine) - {"dog"}; n = len(lines); big = {m["line"]: {k: m[k] for k in ("word", "face_from", "face_to")} for m in (spine or {}).get("moments") or []}; hid = (spine or {}).get("find") or {}; cut = [round(k * n / CW.PARTS) for k in range(CW.PARTS + 1)]; rows = []; system = shots_system(set(names(lines, people).values()))
-    for p in range(CW.PARTS):
+    people = CW.cast(lines, spine) - {"dog"}; n = len(lines); big = {m["line"]: {k: m[k] for k in ("word", "face_from", "face_to")} for m in (spine or {}).get("moments") or []}; hid = (spine or {}).get("find") or {}; cut = [round(k * n / CW.PARTS) for k in range(CW.PARTS + 1)]; system = shots_system(set(names(lines, people).values()))
+    def part(p):
         ids = range(cut[p], cut[p + 1]); seen = rooms_shown(rooms, dict.fromkeys(lines[i]["place"] for i in ids))
         shown = json.dumps([{"i": i, "say": lines[i]["say"], "who": lines[i]["who"], "place": lines[i]["place"], "words": len(lines[i]["say"].split()),
                              **{k: lines[i][k] for k in ("seen", "shown", "power") if lines[i].get(k)}, **({"moment": big[i]} if i in big else {}), **({"find": hid["what"]} if hid.get("where_line") == i else {})} for i in ids])
-        rows += book.get(f"stage{p + 1}", purse, lambda: CW.ask_read(purse, ask, "shots", system, CW._prompt(seen, "THE LINES\n" + shown), _part_reader(lines, ids)))
-    rows = [norm(r, lines, rooms, people) for r in rows]
+        return book.get(f"stage{p + 1}", purse, lambda: CW.ask_read(purse, ask, "shots", system, CW._prompt(seen, "THE LINES\n" + shown), _part_reader(lines, ids)))
+    rows = [r for got in CW.in_one_order(CW.PARTS, part) for r in got]
+    rows = outside([norm(r, lines, rooms, people) for r in rows])
     ours = set(SND.placed()); strange = lambda r: isinstance(r, dict) and bool(r.get("sound")) and r["sound"] not in ours
     odd = lambda r: [f"sound '{r['sound']}' is not one of SOUND NAMES"] if strange(r) else []
     bad = {i: f for i, f in ((i, row_faults(r, lines, people, rooms) + odd(r)) for i, r in enumerate(rows)) if f}
+    for i, f in LIFE.hold_faults(rows): bad.setdefault(i, []).append(f)      # a film's count: the writer gets the ones too many back
     if bad:
         shown = json.dumps([{"i": i, "row": rows[i], "faults": f} for i, f in bad.items()])
         seen = rooms_shown(rooms, dict.fromkeys(lines[rows[i]["line"]]["place"] for i in bad if isinstance(rows[i], dict) and _line_ok(rows[i], lines)))
         for r in book.get("stage_reshoot", purse, lambda: CW.ask_read(purse, ask, "reshoot", system, CW._prompt(CW.RESHOOT, seen, "REFUSED ROWS\n" + shown), CW._read_rows)):
             i = CW._int(r.get("i")) if isinstance(r, dict) else -1
             if i in bad: rows[i] = norm({k: v for k, v in r.items() if k != "i"}, lines, rooms, people)
+        outside(rows)
     out = []
     for r in rows:
         if row_faults(r, lines, people, rooms):
@@ -428,11 +526,14 @@ def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
             if i is None: continue      # a row of no line: the shot before it goes on
             r = stand_in(i, r["word"] if isinstance(r["word"], int) and 0 <= r["word"] < len(lines[i]["say"].split()) else 0, lines, rooms, r)
         out.append(r)
+    for i in dict.fromkeys(i for i, _f in LIFE.hold_faults(out)):      # still too many: the shot stays as written, its hold goes
+        bare = lambda x: {k: v for k, v in x.items() if k not in ("hold", "freeze")}
+        out[i] = dict(bare(out[i]), beats=[bare(b) for b in out[i]["beats"] if "hold" not in b or b["action"] or b["face"] or b["faces"]])      # a beat that only held goes whole
     for i in bare_early(out, lines):      # the writer's own bare picture there: code's plain shot of somebody stands in
         out[i] = stand_in(out[i]["line"], out[i]["word"], lines, rooms, out[i])
     gone = [str(r["sound"]) for r in out if strange(r)]
     if gone and notes is not None: notes.append("shot sounds that are not ours, left out: " + ", ".join(dict.fromkeys(gone)))
-    return [dict(r, sound="") if strange(r) else r for r in out]
+    return drop_numbers([dict(r, sound="") if strange(r) else r for r in out])
 
 
 # ------------------------------------------------------------------ after the writer: code's mends
@@ -446,11 +547,18 @@ UNITS = ("am", "pm", "percent", "dozen", "hundred", "thousand", "million", "bill
 def _view(v): views = SR.WORDS["view"]; return views[(views.index(v) + 1) % len(views)]
 
 
-def _cut(rows, j, clock, at, among=None):
-    """The word on which row j can be cut, nearest the second `at`: strictly inside it (of line `among` when given)."""
-    a = CW._start(rows[j], clock); b = a + CW.lengths(rows, clock["said"], clock)[j]
+def _windows(r, secs):
+    """[(from, to)] in seconds from its start of the protected holds of a row that lasts secs."""
+    return [(at * secs, min(secs, at * secs + h)) for at, h, _who in SR.holds(r)]
+
+
+def _cut(rows, j, clock, at, among=None, past=False):
+    """The word on which row j can be cut, nearest the second `at`: strictly inside it (of line `among` when given), never inside a protected hold; past = only after its last one."""
+    a = CW._start(rows[j], clock); b = a + CW.lengths(rows, clock["said"], clock)[j]; shut = _windows(rows[j], b - a)
+    if past and shut: shut = [(0.0, max(y for _x, y in shut))]
+    free = lambda t: not any(x - 1e-3 < t - a < y - 1e-3 for x, y in shut)
     said = lambda i: max(1, len(CW._say(clock["said"][i]).split()))      # a voice may count more words than the line has: a row's word is a word of the line
-    can = [(i, k) for i, c in enumerate(clock["lines"]) if among in (None, i) for k in range(min(c["last"] - c["first"] + 1, said(i))) if a + 0.3 < CW._start({"line": i, "word": k}, clock) < b - 0.3]
+    can = [(i, k) for i, c in enumerate(clock["lines"]) if among in (None, i) for k in range(min(c["last"] - c["first"] + 1, said(i))) if a + 0.3 < CW._start({"line": i, "word": k}, clock) < b - 0.3 and free(CW._start({"line": i, "word": k}, clock))]
     return min(can, key=lambda p: abs(CW._start({"line": p[0], "word": p[1]}, clock) - at), default=None)
 
 
@@ -471,8 +579,8 @@ def fill(rows, lines, rooms, clock=None):
     """The table in time order with no shot over comicwrite.LONGEST_S and no mean over stagerows.MEAN_MOST: a long one goes on a size nearer from another view, in the same room."""
     rows = _order(rows, lines, rooms, clock); clock = _clock(lines, clock)
     for _ in range(4 * max(1, len(clock["words"]))):
-        d = CW.lengths(rows, lines, clock); mean = sum(d) / len(d)      # about 30 shots a minute (stagerows.MEAN_MOST)
-        for j in sorted(range(len(d)), key=lambda x: -d[x]):
+        d = CW.lengths(rows, lines, clock); free = [j for j in range(len(d)) if not rows[j].get("own")]; mean = sum(d[j] for j in free) / max(1, len(free))      # about 30 shots a minute (stagerows.MEAN_MOST); a moment typed by hand is never cut
+        for j in sorted(free, key=lambda x: -d[x]):
             if d[j] <= CW.LONGEST_S and mean <= SR.MEAN_MOST: return settle(rows)
             a = CW._start(rows[j], clock); cut = _cut(rows, j, clock, a + d[j] / 2)
             if cut is None: continue
@@ -481,7 +589,8 @@ def fill(rows, lines, rooms, clock=None):
             first, who, beats = _parts(r, f); c = dict(r["camera"], view=_view(r["camera"]["view"]), move="still")
             if who: c["size"] = NEARER[c["size"]]
             if c["on"] == "all" and c["size"] == "face" and who: c["on"] = who[0]["person"]
-            nxt = dict(r, line=cut[0], word=cut[1], camera=c, who=who, beats=beats, sound="", things=[dict(t) for t in r["things"]])
+            nxt = dict({k: v for k, v in r.items() if k not in ("hold", "freeze")}, line=cut[0], word=cut[1], camera=c, who=who, beats=beats, sound="", things=[dict(t) for t in r["things"]])      # the row's own hold begins with the first part
+            if SR.holds(nxt) and (not who or _unseen(nxt, lines[cut[0]].get("who"))): continue      # a stand-in would lose the hold: cut elsewhere or not at all
             if not who or _unseen(nxt, lines[cut[0]].get("who")): nxt = stand_in(cut[0], cut[1], lines, rooms, r)      # never an empty room, never a speaker left out
             rows[j] = first; rows.insert(j + 1, nxt); break
         else: break
@@ -513,6 +622,17 @@ def _lines_of(rows, k, lines):
     return range(a, len(lines) if n is None else max(a, n["line"] - (0 if n["word"] else 1)) + 1)
 
 
+def _bad_number(r):
+    """Is this a number card for no number (stagerows.number_card_ok)? Such a card is left out and the shot before or after goes on; nothing is refused."""
+    ins = r.get("insert") if isinstance(r, dict) else None
+    return r.get("kind") == "insert" and isinstance(ins, dict) and ins.get("what") == "number" and not SR.number_card_ok(ins.get("text"))
+
+
+def drop_numbers(rows):
+    """The rows without a number card for no number: the shot before or after covers its seconds."""
+    return [r for r in rows if not _bad_number(r)]
+
+
 def inserts(rows, lines, clock=None):
     """Where INSERT_EVERY_S pass without an insert, the next shot whose line has words to show is followed (or, when too short, replaced) by one."""
     out = list(rows); clock = _clock(lines, clock); last = 0.0; k = 0
@@ -521,14 +641,14 @@ def inserts(rows, lines, clock=None):
         if r["kind"] == "insert": last = a
         elif a + d - last > SR.INSERT_EVERY_S and not r.get("own"):      # a moment typed by hand is never cut by a card
             has = k and any(x.get("what") for x in out[k - 1]["things"]) or k and any(p["holds"] for p in out[k - 1]["who"])      # a bare number stands beside a thing of the shot before
-            i = next((i for i in _lines_of(out, k, lines) if _show(lines[i]) and (has or _known(_show(lines[i])))), None)
+            i = next((i for i in _lines_of(out, k, lines) if _show(lines[i]) and (has or _known(_show(lines[i]))) and (not NUMBER.match(_show(lines[i])) or SR.number_card_ok(_show(lines[i])))), None)
             if i is not None:
-                t = _show(lines[i]); cut = _cut(out, k, clock, a + d / 2, i) if d >= 2.4 else None
+                t = _show(lines[i]); cut = _cut(out, k, clock, a + d / 2, i, past=True) if d >= 2.4 else None      # the card takes the rest of the shot: only after a hold
                 new = {"line": r["line"], "word": r["word"], "kind": "insert", "place": r["place"], "set": r["set"], "light": r["light"], "camera": dict(CAMERA, on="all", size="thing"), "who": [], "things": [],
                        "insert": {"what": "number" if NUMBER.match(t) else "note", "text": t, "with": "" if _known(t) else "plate"}, "beats": [], "wants": "", "sound": ""}
                 if cut:
                     at = CW._start({"line": cut[0], "word": cut[1]}, clock); out[k] = _parts(r, (at - a) / d)[0]; out.insert(k + 1, dict(new, line=cut[0], word=cut[1])); last = at; k += 1
-                elif k and r["line"] == i: out[k] = new; last = a
+                elif k and r["line"] == i and not SR.holds(r): out[k] = new; last = a
         k += 1
     return out
 
@@ -593,7 +713,7 @@ def stills(rows, lines, clock=None):
 
 def _ends_changed(r):
     """Does the shot's last beat change a face?"""
-    face = [p["face"] for p in r["who"]]; bs = sorted(r["beats"], key=lambda b: b["at"])
+    face = [p["face"] for p in r["who"]]; bs = sorted((b for b in r["beats"] if b["face"] or not b.get("hold")), key=lambda b: b["at"])      # a hold alone ends nothing
     for b in bs[:-1]:
         if b["face"]: face[b["who"]] = b["face"]
     return bool(bs) and bool(bs[-1]["face"]) and bs[-1]["face"] != face[bs[-1]["who"]]
@@ -625,19 +745,27 @@ def close(rows, lines, clock=None):
 
 
 # ------------------------------------------------------------------ after the voice: the same mends on the real clock
-def _off(rows, lines, clock):
-    """Does the voice break a count of time: a shot over LONGEST_S, the mean over MEAN_MOST, two inserts in a row, or twice INSERT_EVERY_S without an insert where the estimated clock kept that?"""
-    d = CW.lengths(rows, lines, clock)
+def _off(rows, lines, clock): return bool(off_why(rows, lines, clock))
+
+
+def off_why(rows, lines, clock):
+    """Which counts of time the voice breaks: a shot over LONGEST_S, the mean over MEAN_MOST, two inserts in a row, or twice INSERT_EVERY_S without an insert where the estimated clock kept that. A moment typed by hand
+    ("own") lasts as long as it lasts."""
+    d = CW.lengths(rows, lines, clock); free = [x for x, r in zip(d, rows) if not r.get("own")] or [0.0]
     def gap(c):
         at = [0.0] + [CW._start(r, c) for r in rows if r["kind"] == "insert"] + [c["words"][-1]["t1"]]
         return max(b - a for a, b in zip(at, at[1:]))
-    return (max(d) > CW.LONGEST_S + 1e-6 or sum(d) / len(d) > SR.MEAN_MOST + 1e-6 or any(a["kind"] == b["kind"] == "insert" for a, b in zip(rows, rows[1:]))
-            or gap(clock) > 2 * SR.INSERT_EVERY_S >= gap(CW.estimate(lines)))
+    F = [f"row {i}: {x:.1f} s, at most {CW.LONGEST_S:g}" for i, x in enumerate(d) if x > CW.LONGEST_S + 1e-6 and not rows[i].get("own")]
+    if sum(free) / len(free) > SR.MEAN_MOST + 1e-6: F.append(f"a shot lasts {sum(free) / len(free):.2f} s on the mean, at most {SR.MEAN_MOST:g}")
+    F += [f"row {i + 1}: a card after a card" for i, (a, b) in enumerate(zip(rows, rows[1:])) if a["kind"] == b["kind"] == "insert"]
+    if gap(clock) > 2 * SR.INSERT_EVERY_S >= gap(CW.estimate(lines)): F.append(f"{gap(clock):.0f} s without a card")
+    return F
 
 
 def measure(rows, lines, spine, rooms, clock):
     """JOB 91: the shot table was made on an estimated clock; on the clock of the real voice what breaks its rule is split or joined by the functions that made it. A row's line and word stay. No paid call.
     A table that keeps its rules comes back as it is; so does one whose mend would bring a fault the drawer cannot draw."""
+    rows = drop_numbers(rows)
     if not rows or not clock.get("words") or not _off(rows, lines, clock): return rows
     new = fill(rows, lines, rooms, clock)
     new = carry(inserts(new, lines, clock), lines, spine, rooms)
@@ -669,6 +797,14 @@ def few_crowds(rows):
     return [{k: v for k, v in r.items() if k != "crowd"} if i in off else r for i, r in enumerate(rows)]
 
 
+def _talk(rows, lines):
+    """The talk law (whatifs/talk.py): people in a talk together and facing each other, no impossible walk. The cell TALK_LAW_ON off = the rows as written."""
+    from whatifs.core import S
+    if not S("TALK_LAW_ON", bool): return rows
+    from whatifs import talk as TK
+    return TK.stage(rows, lines)
+
+
 def run(spine, lines, chapters, book, purse, ask):
     """The rest of comicwrite.run for a film of the stage: the rooms, the rows, code's mends. Held when a fault the drawer cannot draw is left."""
     rooms = rooms_step(lines, purse, ask, book)
@@ -678,6 +814,7 @@ def run(spine, lines, chapters, book, purse, ask):
     wet = [r for r in rows if r["light"] == "rain" and "rain" not in SR.catalogue()[r["set"]]["lights"]]      # street and square hold K.rain as a list, which the drawer would call
     for r in wet: r["light"] = "day"
     rows = few_crowds(rows)
+    rows = _talk(rows, lines)
     stood = sum(str(r["wants"]).endswith(STANDIN_WANTS) for r in rows)
     if stood:
         from whatifs.core import log
@@ -685,4 +822,5 @@ def run(spine, lines, chapters, book, purse, ask):
         if stood > STANDINS_MOST * len(rows): raise CW.Held(f"{stood} of {len(rows)} shots are stand-ins, more than {STANDINS_MOST:.0%}".replace("%", " per cent"))
     left = hard_faults(rows, lines, CW.cast(lines, spine) - {"dog"}, rooms)
     if left: raise CW.Held("the shot table still breaks: " + "; ".join(left[:6]))
-    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine) + CW.paper_notes(spine) + notes + room_notes(rooms) + ([f"{len(wet)} shots asked for rain: these sets do no rain, drawn by day"] if wet else []) + ([f"{stood} of {len(rows)} shots are stand-ins"] if stood else []) + count_faults(rows, lines)}
+    order = book.get("cover_order", purse, dict) if os.path.exists(os.path.join(book.dir, "cover_order.json")) else None
+    return {**({"cover_order": order} if order else {}), "paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine) + CW.paper_notes(spine) + notes + room_notes(rooms) + ([f"{len(wet)} shots asked for rain: these sets do no rain, drawn by day"] if wet else []) + ([f"{stood} of {len(rows)} shots are stand-ins"] if stood else []) + count_faults(rows, lines)}

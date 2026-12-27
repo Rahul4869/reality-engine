@@ -85,7 +85,7 @@ jobs:
       - name: This machine's scenes
         env:
           PART: ${{ matrix.part }}
-        run: python -m whatifs.cli stage "$FILM" "$PART"
+        run: python -m whatifs.cli stagepart "$FILM" "$PART"
   done:
     needs: [cloud, draw]
     if: ${{ !cancelled() }}

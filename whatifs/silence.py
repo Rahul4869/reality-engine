@@ -25,7 +25,7 @@ def _day(t):
 def last_public(now=None, long=False):
     """When a film of ours (long=True: a long story film) last went public, or None. A long video by its public status; a Short kept private by the gate counts from the hour the gate
     opened it (tab HD_Wait), never from the upload; else from the day on its ladder row."""
-    from whatifs import dash as DS, ladder as LAD
+    from whatifs import dash as DS, ladder as LAD, shown as SHOWN
     now = now or now_utc(); hd = {str(r.get("vid")): r for r in safe_rows("HD_Wait")}; at = []
     try: posted = LAD.posted_at()
     except Exception: posted = {}
@@ -36,7 +36,11 @@ def last_public(now=None, long=False):
         if str(e.get("yt_id") or "").strip() and str(e.get("status") or "").upper() in DS.PUBLIC_LONG: at.append(gate(e["yt_id"], e.get("slot_et")))
     for r in safe_rows("Specials"):
         if long and r.get("kind") != "setfilm": continue
-        if str(r.get("yt_id") or "").strip() and str(r.get("status") or "").upper().startswith("POSTED"): at.append(gate(r["yt_id"], posted.get(r.get("id")) or r.get("made") or r.get("ts")))
+        if not str(r.get("yt_id") or "").strip() or not str(r.get("status") or "").upper().startswith("POSTED"): continue
+        if r.get("kind") == "setfilm":      # 27 Dec 2026: up days before its hour, it is public from its hour on (the learning's own reader)
+            try: at.append(iso(t) if (t := SHOWN.public_hour(r, now)) else ""); continue
+            except Exception as x: log(f"the hour of a long film was not read, its upload counts: {scrub(x)[:100]}", "WARN")
+        at.append(gate(r["yt_id"], posted.get(r.get("id")) or r.get("made") or r.get("ts")))
     seen = [t for t in (parse_iso(str(x or "")) for x in at) if t and t <= now]
     return max(seen) if seen else None
 
