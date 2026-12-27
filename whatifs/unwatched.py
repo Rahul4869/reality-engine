@@ -248,10 +248,123 @@ HIT_KIND = "hit_lead"           # JOB 65 part 5: the hit's own card (it was a "l
 
 # ------------------------------------------------------------------ JOB 65 part 6: once a week, a look into Studio
 STUDIO_KIND = "studio_week"
-STUDIO_TEXT = "Open https://studio.youtube.com and look at the bell and at Content, Restrictions: any warning, claim or message? Answer it there, then tap Done. A claim is disputed within 5 days of the claim."
+STUDIO_TEXT = "Open https://studio.youtube.com and look at the bell and at Content, Restrictions: any warning, claim or message? Nothing there? Tap All clear. Something there? Tap it below. A claim is disputed within 5 days."
+STUDIO_BUTTONS = (("All clear", "DONE"), ("A claim on a film", "STUDIO CLAIM"), ("The programme said no", "STUDIO REFUSED"),
+                  ("A warning about earnings", "STUDIO INCOME"), ("A strike", "STUDIO STRIKE"))      # 27 Dec 2026: All clear keeps the old Done verb, so a card sent before still answers the same way
+STUDIO_DAYS = 9             # the day question offers today and the eight days before it: a message seen at this week's look is no older
+STUDIO_ASK_H = 24           # hours a follow-up question stays open, and the day within which All clear takes a tap back
+
+def studio_buttons():
+    """The weekly card's taps: All clear, and one tap for each thing only he can see in Studio (27 Dec 2026). Cell LASTDAY_ON FALSE: the dated cards
+    those taps start are off, so the card keeps its one Done tap as before."""
+    return list(STUDIO_BUTTONS) if S("LASTDAY_ON", bool) else [("Done", "DONE")]
+
+def _last_films(now=None, n=10):
+    """(vid, title) of our last n public films, newest first: the channel's own films since JUDGE_FROM (shown.films), each title from our rows."""
+    from whatifs import shown as SHOWN
+    now = now or now_utc(); st = store()
+    titles = {str(r.get("id")): str(r.get("title") or "") for r in st.rows("Specials")} | {str(r.get("episode_id")): str(r.get("title") or "") for r in st.rows("Episodes")}
+    out, seen, films = [(y, titles.get(k) or k) for k, y, _t, _kind in SHOWN.films(now)], set(), []
+    for vid, title in reversed(out):
+        if vid not in seen: seen.add(vid); films.append((vid, title))
+    return films[:n]
+
+def _today(now):
+    """His today (India): the day a message in Studio is dated by, and the default day of the day question."""
+    from whatifs import notify as NT
+    return (now or now_utc()).astimezone(NT.IST).date()
+
+def _cut_words(text, n):
+    """text in whole words only, at most n characters: never half a word."""
+    out = ""
+    for w in str(text or "").split():
+        if out and len(out) + 1 + len(w) > n: break
+        out = f"{out} {w}".strip()
+    return out
+
+def _ask(parent, slug, text, buttons, now):
+    """The one follow-up question of a weekly tap (27 Dec 2026): its own card, answered on every road, open a day. No answer: it leaves by itself
+    and nothing is recorded, exactly as the weekly card lapses."""
+    from whatifs import notify as NT
+    return NT.send(STUDIO_KIND, text, buttons, tier="now", default="nothing is recorded", expires_h=STUDIO_ASK_H,
+                   dedupe_key=f"studio_look|{parent}|{slug}")
+
+def _film_question(parent, now):
+    films = _last_films(now)
+    if not films: return "No public film is on record, so nothing was recorded."
+    lines = "".join(f"\n{i}. Film {i}: {_cut_words(t, 40)}" for i, (_v, t) in enumerate(films, 1))
+    _ask(parent, "film", "Which film has the claim? Tap the film." + lines + " Leave this card and nothing is recorded; it leaves by itself in a day.",
+         [(f"Film {i}", f"STUDIO FILM {vid}") for i, (vid, _t) in enumerate(films, 1)], now)
+    return "One short question: which film has the claim?"
+
+def _day_question(parent, word, now):
+    """word = REFUSED, INCOME or STRIKE: the day the message arrived, today first (the default day), then the eight days before it."""
+    from whatifs import lastday as LD
+    today = _today(now)
+    buttons = [((f"Today {today - dt.timedelta(days=k):%d %b}" if k == 0 else f"{today - dt.timedelta(days=k):%d %b}"),
+                f"STUDIO DAY {word} {(today - dt.timedelta(days=k)).isoformat()}") for k in range(STUDIO_DAYS)] + [("All clear", "DONE")]
+    _ask(parent, word.lower(), f"Which day did the message arrive? Today is {LD.day_words(today)}. Tap the day. "
+         "Leave this card and nothing is recorded; it leaves by itself in a day.", buttons, now)
+    return "One short question: which day did the message arrive?"
+
+def _recorded(parent, result, what):
+    """The taking-back card after a function has sent its dated card: All clear within a day takes that card back (see _undo)."""
+    from whatifs import notify as NT
+    if not result: return "Nothing was recorded."
+    NT.send(STUDIO_KIND, f"Recorded: {what}. If that tap was wrong, tap All clear within a day and it is taken back.",
+            [("All clear", f"STUDIO UNDO {result}")], tier="now", default="it stays recorded", expires_h=STUDIO_ASK_H,
+            dedupe_key=f"studio_look|{parent}|undo|{result}")
+    return f"Recorded: {what}."
+
+def _undo(result, now):
+    """All clear within a day of the tap: the dated card the function sent is closed and its one repeat (lastday's record) is removed, so nothing of
+    it stands. What no tap of ours can take back: the appeal film a refusal or an earnings warning already started making, and YouTube's own week
+    without uploads after a strike - neither is stopped here; the card and its repeat are."""
+    from whatifs import lastday as LD, notify as NT
+    row = next((r for r in store().rows("Owner_Actions") if r.get("id") == result), None)
+    if not row: return "That card is gone: nothing stood recorded for it."
+    born = parse_iso(row.get("created"))
+    if born and now - born > dt.timedelta(hours=STUDIO_ASK_H): return "A day has passed: it stays recorded."
+    key = str(row.get("dedupe_key") or ""); NT.close_key(key, "taken back: you tapped All clear"); NT.close_key(key + "|again", "taken back: you tapped All clear")
+    m = LD._matters(); gone = [k for k, x in m.items() if x.get("dedupe") == key]
+    for k in gone: m.pop(k)
+    if gone: LD._save(m)
+    return "Taken back: it is no longer recorded."
+
+def _studio_answer(row, choice, now=None):
+    """His tap on the weekly card (studio_week, or the duties' older look with the same taps) or on its one follow-up question: All clear records
+    nothing; a claim asks which film, the other three ask which day, and the answer calls the function that sends the dated card, once (a second tap
+    on an answered card is settled by notify.answer and never reaches here)."""
+    words = str(choice or "").strip().split(); words = [w.upper() for w in words[:2]] + words[2:]      # a film's id and a card's id keep their letters: only the verbs are compared in capitals
+    if words == ["DONE"]: return "All clear: nothing is recorded."
+    if len(words) < 2 or words[0] != "STUDIO": return "recorded"
+    now = now or now_utc(); parent = str(row.get("id") or "")
+    if words[1] == "CLAIM": return _film_question(parent, now)
+    if words[1] in ("REFUSED", "INCOME", "STRIKE"): return _day_question(parent, words[1], now)
+    if words[1] == "FILM" and len(words) == 3:
+        from whatifs import shown as SHOWN
+        vid = words[2]; st = store()
+        title = next((str(r.get("title") or "") for tab in ("Specials", "Episodes") for r in st.rows(tab) if str(r.get("yt_id") or "") == vid), "") or vid
+        return _recorded(parent, SHOWN.claim(vid, _today(now), title, now=now), f'a claim on "{_cut_words(title, 60)}"')
+    if words[1] == "DAY" and len(words) == 4 and words[2].upper() in ("REFUSED", "INCOME", "STRIKE"):
+        words[2] = words[2].upper()
+        from whatifs import lastday as LD, ypp as YPP
+        from whatifs.org import risk as RISK
+        try: when = dt.date.fromisoformat(words[3])
+        except ValueError: return "recorded"
+        day = LD.day_words(when)
+        if words[2] == "REFUSED": return _recorded(parent, YPP.refused(when, now=now), f"the programme said no on {day}")
+        if words[2] == "INCOME": return _recorded(parent, YPP.income_stop(when, now=now), f"a warning about earnings on {day}")
+        return _recorded(parent, RISK.strike(when, now=now), f"a strike on {day}")
+    if words[1] == "UNDO" and len(words) == 3: return _undo(words[2], now)
+    return "recorded"
+
+def register():
+    from whatifs import notify as NT
+    NT.register(STUDIO_KIND, on_answer=_studio_answer)
 
 def studio_week(now=None):
-    """ONE card a week, on the weekday of the first one: open Studio and look for a warning, a claim or a message (no program can read them). Done closes it; one
+    """ONE card a week, on the weekday of the first one: open Studio and look for a warning, a claim or a message (no program can read them). All clear closes it; one
     not answered closes itself when the next one comes - never two at once; none while the pipeline is paused, none before a film is public, and a missed weekday is
     not made up. Its key is duties' own (STUDIO_KEY): the older weekly card of the duties sees this one and stays silent. Returns 1 when one was sent."""
     from whatifs import manage as MG, notify as NT, silence as SIL
@@ -264,7 +377,7 @@ def studio_week(now=None):
     if last and (last.date() == now.date() or now - last < dt.timedelta(days=6)): return 0
     if first and now.weekday() != first.weekday(): return 0
     NT.close_key(DUT.STUDIO_KEY, "the next week's look took its place")
-    NT.send(STUDIO_KIND, STUDIO_TEXT, [("Done", "DONE")], tier="week", default="it closes itself when next week's look comes", dedupe_key=DUT.STUDIO_KEY); return 1
+    NT.send(STUDIO_KIND, STUDIO_TEXT, studio_buttons(), tier="week", default="it closes itself when next week's look comes", dedupe_key=DUT.STUDIO_KEY); return 1
 
 
 # ------------------------------------------------------------------ A16: the USD 40 a month of Google AI Ultra, used in full

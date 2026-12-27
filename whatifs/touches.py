@@ -368,6 +368,8 @@ def wa_follow(payload):
         k = str(a.get("dedupe_key") or "").split("|")
         nxt = f"week_pick|{k[1]}|{int(k[2]) + 1}" if len(k) == 3 and k[2].isdigit() else ""
         w = next((x for x in rows if x.get("kind") == "week_pick" and x.get("dedupe_key") == nxt and x.get("status") in ("OPEN", "QUEUED")), None)
+    elif a and a.get("kind") in ("studio_week", "duty"):             # 27 Dec 2026: the weekly Studio look's one follow-up question (and its taking-back card) is the reply
+        w = next((x for x in rows if x.get("kind") == "studio_week" and str(x.get("dedupe_key") or "").startswith(f"studio_look|{a.get('id')}|") and x.get("status") in ("OPEN", "QUEUED")), None)
     return w["id"] if w else None
 
 # ------------------------------------------------------------------ O2 (his item 641): ONE WEEKLY PICK - the topics coming up, he taps the ones he would watch
