@@ -1,7 +1,8 @@
-"""THREE STANDARD FRAMES (27 Dec 2026): a remark in the middle of a line of paper.js took the background, the light and the ink's width of EVERY scene with it, and 69 tests stayed green, because none looked at a picture.
-Three frames are drawn by the stage's own runner and compared with the small ones kept in tests/fixtures/stage_frames: the mean difference, the share of the picture that changed, and the ink. A change that alters every picture is red by itself.
-  python tools/stage_frames.py check [FOLDER]     draws, compares, says which frame changed (FOLDER = keeps the large pictures too)
-  python tools/stage_frames.py renew [FOLDER]     the ONLY way the kept ones are written anew: after a change of the look that was looked at and meant"""
+"""Three standard frames of the stage, drawn and compared with the kept ones, so that a change which alters every picture is red by itself. See docs/CURRENT/SYSTEM.md."""
+# 27 Dec 2026: a remark in the middle of a line of paper.js took the background, the light and the ink's width of EVERY scene with it, and 69 tests stayed green, because none looked at a picture.
+# Compared with tests/fixtures/stage_frames: the mean difference, the share of the picture that changed, and the ink.
+USE = """python tools/stage_frames.py check [FOLDER]     draws, compares, says which frame changed (FOLDER = keeps the large pictures too)
+python tools/stage_frames.py renew [FOLDER]     the ONLY way the kept ones are written anew: after a change of the look that was looked at and meant"""
 import json, os, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, ROOT)
 KEPT, SMALL, SIZE = os.path.join(ROOT, "tests", "fixtures", "stage_frames"), (96, 54), (960, 540)
@@ -70,7 +71,7 @@ def main(what, folder=""):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2 or sys.argv[1] not in ("check", "renew"): sys.exit(__doc__)
+    if len(sys.argv) < 2 or sys.argv[1] not in ("check", "renew"): sys.exit(USE)
     from whatifs import comicstage as CG
     try: sys.exit(1 if main(sys.argv[1], *sys.argv[2:3]) else 0)
     except CG.NotDrawn as x: print(f"NOT CHECKED: {x}"); sys.exit(2)
