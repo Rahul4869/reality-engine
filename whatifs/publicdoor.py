@@ -31,9 +31,27 @@ def _rows(film_id, feature):
     return [r for r in store().rows("Feature_Ledger") if str(r.get("episode_id") or "") == fid and r.get("stage") == STAGE and r.get("feature") == feature]
 
 
+EV_MOST, SHORT = 2000, 160               # the letters of a row's evidence; a text this short is never cut (a digest, an id, a version)
+NEVER = ("digest", "version", "judge_version", "door_version", "design_version", "vid")
+
+def fit(ev, most=EV_MOST):
+    """The record as JSON of at most `most` letters that can always be read back (27 Dec 2026: cut in its middle a pass lost its digest and no long film went out): what is longest gives way,
+    a list its last half, a long text its end, at last a whole entry; what a pass is known by, never."""
+    v = json.loads(json.dumps(ev, ensure_ascii=False, default=str)); text = lambda x: json.dumps(x, ensure_ascii=False)
+    def long(x):
+        for k, y in (list(x.items()) if isinstance(x, dict) else list(enumerate(x))):
+            if (isinstance(y, list) and len(y) > 1) or (isinstance(y, str) and len(y) > SHORT): yield len(text(y)), x, k
+            if isinstance(y, (dict, list)): yield from long(y)
+    while len(text(v)) > most:
+        _n, x, k = max(long(v), key=lambda t: t[0], default=(0, None, None))
+        if x is not None: y = x[k]; x[k] = y[:len(y) // 2] if isinstance(y, list) else y[:max(SHORT, len(y) // 2)]; continue
+        gone = max((k for k in v if k not in NEVER), key=lambda k: len(text(v[k])), default=None)
+        if gone is None: break
+        v.pop(gone)
+    return text(v)
+
 def _put(film_id, feature, status, ev):
-    store().append("Feature_Ledger", [{"ts": iso(), "episode_id": str(film_id), "stage": STAGE, "feature": feature, "status": status,
-                                       "evidence": json.dumps(ev, ensure_ascii=False, default=str)[:2000], "promise": ""}])
+    store().append("Feature_Ledger", [{"ts": iso(), "episode_id": str(film_id), "stage": STAGE, "feature": feature, "status": status, "evidence": fit(ev), "promise": ""}])
 
 
 def verdict(film_id):

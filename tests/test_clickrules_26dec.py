@@ -126,6 +126,24 @@ def test_the_words_never_reach_the_drawer_and_code_letters_them_large(tmp_path):
     assert notes["cap_px"] * 94 / 720 >= 12 and os.path.isfile(path)
 
 
+@pytest.mark.parametrize("words", ["ONE LEFT", "HANDS OFF", "NO", "STOP", "NOBODY MOVES", "I AM LATE"])
+def test_no_letter_stands_on_the_notes_pin(tmp_path, words):
+    """27 Dec 2026, seen on the practice film's cover: a short first word is laid so high that the red pin covered the top of its N."""
+    import numpy as np
+    from PIL import Image
+    from whatifs import clickrules as CK
+    seen = []; path, _notes, _faults = CK.finish(table(words=words, thing="note"), str(tmp_path), fake_drawer(seen)); n = next(e for e in seen[0][0]["elements"] if e["kind"] == "note"); pin = n["pin"]
+    if not pin: return      # no room beside the word: then the note has none
+    x, y = n["box"][0] + (n["box"][2] / 2 if pin is True else pin), n["box"][1] + 4; assert n["box"][0] + 22 <= x <= n["box"][0] + n["box"][2] - 22
+    a = np.asarray(Image.open(path).convert("L"), int); yy, xx = np.mgrid[:a.shape[0], :a.shape[1]]
+    assert not (((xx - x) ** 2 + (yy - y) ** 2 <= 22 ** 2) & (yy > n["box"][1]) & (a < 60)).any()
+
+
+def test_the_pin_stays_in_the_middle_where_the_words_leave_it_room():
+    from whatifs import clickrules as CK
+    n = CK._note(table(words="HANDS OFF", thing="note")); assert CK._pin(n) == n["box"][2] / 2 and CK._pin(dict(n, pin=False)) is False
+
+
 def test_a_letter_under_a_hand_is_named_and_not_drawn_over_it(tmp_path):
     from PIL import Image
     from whatifs import clickrules as CK

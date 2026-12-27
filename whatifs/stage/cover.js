@@ -23,7 +23,7 @@ const DRAW = {
   note(g, w, h, e) { const c = e.curl ? 34 : 0, sheet = [[0, 0], [w, 0], [w, h - c], [w - c, h], [0, h]]; g.save(); g.translate(10, 12); path(g, sheet); ink(g, 'rgba(23,15,28,.30)', 0); g.restore();
     path(g, sheet); ink(g, e.col, 7);
     if (e.curl) { path(g, [[w, h - c], [w - c, h], [w - c + 6, h - c + 6]]); ink(g, e.curl, 4); }
-    if (e.pin) oval(g, w / 2, 4, 18, 18, '#d8402b', 7); },
+    if (e.pin) oval(g, e.pin === true ? w / 2 : e.pin, 4, 18, 18, '#d8402b', 7); },
   bus(g, w, h) { const L = '#1A1E26'; rr(g, 6, 6, w + 60, h - 46, [90, 20, 20, 20], '#e9eef4', 4, L); rr(g, 30, 44, w - 10, 150, 26, '#8fc0ea', 4, L);
     for (const x of [200, 390, 580]) rr(g, x, 44, 16, 150, 0, '#e9eef4', 4, L);
     g.fillStyle = '#2e6fd0'; g.fillRect(8, 236, w + 50, 52); rr(g, 232, 36, 250, h - 90, [30, 30, 0, 0], '#222a38', 4, L); g.fillStyle = '#39445a'; g.fillRect(252, h - 100, 210, 40); rr(g, 488, 44, 34, h - 100, 10, '#c9d4e2', 4, L);
