@@ -6,16 +6,17 @@ TLS = threading.local()
 ROLES = ("ask", "ask_batch", "ask_vision", "ask_video", "ask_sheet", "ask_watch")      # models' doors: called as they are; what each would say offline is kept beside the call
 
 
+SAID = {}      # what each prompt of a half-price order is answered: several leave in one envelope, long after they were asked
 def _now(kind, **k): TLS.ctx = dict(k, kind=kind)
 def _args(names, a, k): return dict(dict(zip(names, a)), **k)
 
 def words():
     """(text, blocks, ground) for the call this thread is making: whatifs/fakes.py's own answer to the same prompt, through the same parsing."""
     from whatifs import fakes as FK, models as M
-    from tools import livesim_words as LW
+    from tools import livesim_long as LL, livesim_words as LW
     c = getattr(TLS, "ctx", None) or {}; kind = c.get("kind"); blocks, ground = [], None
     if kind in ("ask", "ask_batch"):
-        key, prompt = c.get("fake_key") or c.get("role"), c.get("prompt"); txt = LW.answer(key, prompt, c)
+        key, prompt = c.get("fake_key") or c.get("role"), c.get("prompt"); txt = LL.answer(key, prompt, c.get("system")) or LW.answer(key, prompt, c)
         if txt is None: txt = FK.fake_reply(key, prompt)
         if c.get("search"):
             cites, res = FK.fake_search(prompt)
@@ -25,7 +26,7 @@ def words():
             try: txt = json.dumps(FK.fake_cite(M.parse_json(txt), c.get("system")), ensure_ascii=False)
             except Exception: pass
         return txt, blocks, ground
-    if kind == "ask_vision": return LW.vision(c.get("prompt"), c.get("episode")) or FK.fake_reply("vision", c.get("prompt")), [], None
+    if kind == "ask_vision": return LL.look(c.get("prompt")) or LW.vision(c.get("prompt"), c.get("episode")) or FK.fake_reply("vision", c.get("prompt")), [], None
     if kind == "stranger":
         from whatifs import stranger as ST
         from tools.livesim_world import h01
@@ -49,6 +50,9 @@ def film_of(fr):
     from whatifs import core
     return str(core.JOB.get("episode") or "")
 
+def _user(params):
+    c = params["messages"][-1]["content"]; return c if isinstance(c, str) else "".join(str(b.get("text") or "") for b in c)
+
 def hint(method, url, body):
     """What goes to the world with a request (asked before the wire's lock: the words may read the Sheet)."""
     u = urlsplit(url); h = u.hostname or ""; out = {}
@@ -56,6 +60,9 @@ def hint(method, url, body):
         if ":batchGet" in u.path: out["ranges"] = parse_qs(u.query).get("ranges") or []
     elif (h == "api.anthropic.com" and "/messages" in u.path or h == "generativelanguage.googleapis.com" and ":generateContent" in u.path) and method == "POST":
         if getattr(TLS, "in_words", False): return out
+        if u.path.endswith("/batches") and body:
+            out["texts"] = [SAID.get(_user(r["params"])) for r in json.loads(body)["requests"]]
+            if all(out["texts"]): return out
         c = getattr(TLS, "ctx", None) or {}
         if c.get("kind") == "judge": out.update(judge=c["what"], film=c.get("film") or "", ours=c.get("ours")); return out
         out["role"] = str(c.get("fake_key") or c.get("role") or c.get("kind") or ""); TLS.in_words = True
@@ -70,16 +77,28 @@ def hint(method, url, body):
     return out
 
 
+def carry():
+    """A half-price look leaves on a thread of its own (models._flex_post): who asked goes with it, or the world would not know what to answer."""
+    real = threading.Thread.start
+    def start(self):
+        if str(self.name).startswith("gemini-flex-"):
+            kept, run = dict(TLS.__dict__), self.run
+            def go(): TLS.__dict__.update(kept); run()
+            self.run = go
+        return real(self)
+    threading.Thread.start = start
+
 def install(life, job, clock):
     """Put the notes beside models' doors and the judge's, and the ready film in place of the heavy work. Every other line of the pipeline stays as it is."""
     from whatifs import models as M, filmjudge as FJ
-    names = {"ask": ("role", "system", "prompt", "want_json", "max_tokens", "temperature", "search", "episode", "fake_key"), "ask_batch": ("role", "system", "prompt", "want_json", "max_tokens", "episode", "fake_key"),
+    carry(); names = {"ask": ("role", "system", "prompt", "want_json", "max_tokens", "temperature", "search", "episode", "fake_key"), "ask_batch": ("role", "system", "prompt", "want_json", "max_tokens", "episode", "fake_key"),
              "ask_vision": ("system", "prompt", "images", "episode"), "ask_video": ("system", "prompt", "youtube_url", "seconds", "episode", "role", "fake"), "ask_sheet": ("system", "prompt", "youtube_url", "seconds"),
              "ask_watch": ("role", "system", "prompt", "views")}
     def beside(kind, real):
         def f(*a, **k):
             was = getattr(TLS, "ctx", None); _now(kind, **_args(names[kind], a, k))
             if kind == "ask_video" and getattr(TLS, "held", None): TLS.ctx = TLS.held
+            if kind == "ask_batch" and TLS.ctx.get("later"): SAID[str(TLS.ctx.get("prompt"))] = words()[0]
             try: return real(*a, **k)
             finally: TLS.ctx = was
         f.__wrapped__ = real; return f

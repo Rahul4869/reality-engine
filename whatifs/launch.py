@@ -51,16 +51,24 @@ def _could_not(why):
     set_setting("UPLOAD_CHECK_AT", iso()); _status("upload_check", False, f"could not run yet: {why[:160]} (it retries in 6 h; nothing is spent)")
     log(f"upload check could not run: {why}", "WARN"); return "upload check could not run"
 
+def free_check():
+    """The upload check's free reading alone: does our key open a channel? No clip is made or sent, so the tick's machine, which has no ffmpeg, may ask it too. Never raises."""
+    if lock_state() == "off": return "upload check already passed (UPLOAD_LOCK = off)"
+    from whatifs import publish as PUB
+    try:
+        if _ours(PUB) is None: return _could_not("YouTube did not say which channel our key opens")
+        set_setting("UPLOAD_CHECK_AT", iso()); _open_uploads(); _status("upload_check", True, "passed: our key opens a channel; no clip was sent (by hand: the workflow Upload check)"); log("upload check passed: UPLOAD_LOCK = off"); return "passed"
+    except Exception as e: return _could_not(scrub(e))
+
+
 def upload_check(force=False):
     """The free upload check. By itself, before the first paid call of a Sheet that never ran it: one read, does our key open a channel; NO clip is sent. By hand (force: the workflow "Upload check"): one dark clip goes up PRIVATE with its AI answer,
     its hash and its row on tab HD_Wait, is read back and STAYS; nothing is deleted, and our own channel never gets it. Whether a film can be public is said by the HD gate at the first one (lock_detected). Never raises."""
-    if not force and lock_state() == "off": return "upload check already passed (UPLOAD_LOCK = off)"
+    if not force: return free_check()
     from whatifs import hdgate as HG, publish as PUB, release as REL
     try:
         ours = _ours(PUB)
         if ours is None: return _could_not("YouTube did not say which channel our key opens")
-        if not force:
-            set_setting("UPLOAD_CHECK_AT", iso()); _open_uploads(); _status("upload_check", True, "passed: our key opens a channel; no clip was sent (by hand: the workflow Upload check)"); log("upload check passed: UPLOAD_LOCK = off"); return "passed"
         if ours: return "not sent: this key opens our own channel, and the dark clip never goes there"
         with tempfile.TemporaryDirectory() as td: vid = PUB.yt_upload(_test_clip(td), f"Upload check {iso()[:10]}", "A dark test clip of twenty seconds. It stays private.", ["test"], privacy="private", ai_label=True, verify=False, guard=False)
         end = time.time() + HD_WAIT_S; t0 = now_utc(); got = PUB.yt_read(vid)
