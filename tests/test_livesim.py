@@ -19,7 +19,7 @@ def _lived(letter, *more):
     if not hasattr(os, "fork"): pytest.skip("each job of the life is a process of its own (os.fork): Linux only")
     if not shutil.which("ffmpeg"): pytest.skip("the life's clips and voice need ffmpeg")
     d = pathlib.Path(tempfile.mkdtemp(prefix="livesim_test_")); env = {k: v for k, v in os.environ.items() if not k.startswith(("WI_", "GH_", "GITHUB_"))}
-    r = subprocess.run([sys.executable, os.path.join("tools", "livesim.py"), "--life", letter, *more, "--keep", str(d), "--out", str(d / "life.md")], cwd=ROOT, env=env, capture_output=True, text=True, timeout=900)
+    r = subprocess.run([sys.executable, os.path.join("tools", "livesim.py"), "--life", letter, *more, "--keep", str(d), "--out", str(d / "life.md")], cwd=ROOT, env=env, capture_output=True, text=True, timeout=1800)      # nine and a half minutes alone, more beside other tests
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
     with open(d / "world.pkl", "rb") as f: w = pickle.load(f)
     table, sheet = ((d / n).read_text(encoding="ascii") for n in ("life.md", "life_sheet.md")); from tools import livesim_sheet as O; films = O.films(O.load(str(d))); shutil.rmtree(d, ignore_errors=True)

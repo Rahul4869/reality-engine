@@ -209,12 +209,13 @@ def _texts(row):
             "instagram": {"caption": "\n".join(x for x in (hook, "", title, HOW, tags("instagram")) if x is not None).strip()},
             "facebook": {"description": "\n".join(x for x in (title, hook, HOW, tags("facebook")) if x is not None).strip()}}
 
+FULL_LINE = re.compile("^Full story: " + re.escape("https://youtu.be/") + r"[\w-]{6,15}$", re.M)
 def text_issues(platform, text):
     """What is recognisably wrong with a text next to a Short ([] = nothing): an ask (the Short's own rule), a courtroom word (a Short is never a
     trial), a link, more hashtags than the platform's row allows. Only what code can RECOGNISE is named."""
     from whatifs import formats as FMT
     from whatifs.org import shortseat as SEAT
-    t = str(text or ""); out = []
+    t = FULL_LINE.sub("", str(text or ""), count=1); out = []      # 27 Dec 2026: the one line of ours that leads a scene to its long film (seo.texts) is meant
     m = SEAT.ASK_RX.search(t)
     if m: out.append(f"an ask ('{m.group(0)}')")
     c = FMT._TRIAL_RX.search(t)
@@ -933,7 +934,10 @@ def outs(sid="", recs=None, long=True):
     sent = {str(r.get("id")) for r in recs if _out(r)} | {str(sid)}; hand = [(str(r.get("id")), r["posted"]) for r in LAD.rows() if r.get("posted") and str(r.get("id")) not in sent]      # 24 Dec 2026: put up by hand, so no record of ours sent it
     ts = [(str(r.get("id")), up.get(r["native_id"])) for r in recs if _out(r)] + hand + [("", e.get("public_at") or e.get("slot_et")) for e in (st.rows("Episodes") if long else []) if str(e.get("yt_id") or "").strip() and e.get("status") in ("SCHEDULED", "LIVE", "LIVE1")]
     films = _long_films(); had = {i for i, _x in ts} | {str(sid)}
-    if long: ts += [(i, up.get(r["yt_id"], r.get("ts"))) for i, r in films.items() if i not in had and str(r.get("yt_id") or "").strip() and r.get("status") == "POSTED"]
+    if long:
+        from whatifs import comicfilm as CF
+        at = CF.hours()      # 27 Dec 2026: a long film goes up days before its hour; the distance is kept from the hour
+        ts += [(i, at.get(i) or up.get(r["yt_id"], r.get("ts"))) for i, r in films.items() if i not in had and str(r.get("yt_id") or "").strip() and r.get("status") == "POSTED"]
     return [(i, t) for i, x in ts if (long or i not in films) and (t := parse_iso(x))]
 
 def _long_films(): return {str(r.get("id")): r for r in store().rows("Specials") if r.get("kind") == "setfilm"}
@@ -1507,6 +1511,7 @@ def settle(now=None):
     try: _missing_past(made, now)                                                   # v12 B7c (issue 115): past the window a Short's own memo closes itself
     except Exception as e: log(f"release settle: memos past the window not closed: {scrub(e)[:140]}", "WARN")
     from whatifs import publicdoor as DOOR, shorts2 as SH
+    if LA.due_check() and any(r.get("state") in (QUEUED, RETRY) for r in rs): LA.free_check()      # 27 Dec 2026: the free check was asked by the jobs of the 3D Shorts and the old long videos alone; a Short cut from a long film would wait for ever
     held = {}                                                                        # Job 67 part 1: {kind: (the oldest film of it that was held this tick, since when it holds the others)}
     for sid, recs in sorted(by.items(), key=lambda x: (not SH.tells(made.get(x[0]) or {}), _made_at(made.get(x[0])))):      # a hit's next film first: the hours between two films then hold the older one; then the one made first
         row = made.get(sid)

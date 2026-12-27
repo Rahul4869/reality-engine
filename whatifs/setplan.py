@@ -255,7 +255,7 @@ def broken(found): return [say for code, say in found if code not in SOFT]
 # ------------------------------------------------------------------ the memory: tab Stories
 def _row(kind, id_, now=None, **kw):
     if len(kw.get("json", "")) > 48000: raise ValueError(f"{id_} is too long for a cell of the Sheet")      # core cuts a cell at 49,000: half a plan is no plan
-    if any(r["id"] == id_ for r in ST.rows(kind)): store().update(ST.TAB, "id", id_, kw)
+    if any(r["id"] == id_ for r in ST.rows(kind)): store().update_where(ST.TAB, {"kind": kind, "id": id_}, kw)      # by kind too: a long film's paper, record, cover and scene stand under one id (26 Dec 2026)
     else: store().append(ST.TAB, [dict({"ts": iso(now or now_utc()), "kind": kind, "id": id_}, **kw)])
 
 _js = lambda v: json.dumps(v, separators=(",", ":"))

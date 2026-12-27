@@ -3,7 +3,7 @@
 import * as THREE from 'three'; import { U, mat } from './ink.js'; import { drawTex } from './shapes.js'; import { weather } from './place_kitchen.js';
 import { Kit, group, dark, houseFront, lampPost, bench, bin, tiles, floorSheet, flat, stain, lights } from './stock.js';
 export function place(o = {}) {
-  const root = new THREE.Group(), K = { root, sat: 1.55, tint: true }, wet = weather(o) !== 'dry', add = x => { root.add(x); return x; }, F = [0, 0, 5.2];
+  const root = new THREE.Group(), K = { root, kind: 'outside', sat: 1.55, tint: true }, wet = weather(o) !== 'dry', add = x => { root.add(x); return x; }, F = [0, 0, 5.2];
   const cob = drawTex(256, 256, (g, w, h) => { g.fillStyle = '#b08458'; g.fillRect(0, 0, w, h); for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { g.fillStyle = (r * 3 + c * 5) % 4 ? '#c09464' : '#a07850'; const x = c * 32 + (r % 2) * 16, y = r * 32; g.beginPath(); g.ellipse(x + 16, y + 16, 14, 13, 0, 0, 7); g.fill(); } }, { repeat: 1 });
   K.floor = add(floorSheet(30, 20, cob, 0, 8, [30 / 1.2, 20 / 1.2])); if (wet) K.floor.userData.mirror = 0.26;
   const H = [['#4f86a4', '#7aa8c0', -6], ['#4a8a86', '#7aa8c0', 0], ['#4f86a4', '#7aa8c0', 6]], S2 = [['#4a8a86', '#7aa8c0'], ['#4f86a4', '#7aa8c0']];
