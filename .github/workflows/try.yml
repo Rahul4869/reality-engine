@@ -1,0 +1,41 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "python -B -m pytest -q -p no:cacheprovider tests/test_asks_22dec.py tests/test_dash1_words.py tests/test_follow1_notice.py tests/test_freemotion.py tests/test_job41_long_hook.py tests/test_job64_blame.py tests/test_m0_samples.py tests/test_noultra_25dec.py tests/test_paused_learn_22dec.py tests/test_s1d_dash.py tests/test_stageactors.py tests/test_third_t8.py tests/test_update_comment.py tests/test_v11_stage_a.py tests/test_v12_desk9_11.py tests/test_v12_exec.py tests/test_v12_learn_14b.py tests/test_v82.py"
+          - "python -B -m pytest -q -p no:cacheprovider tests/test_b_years_24dec.py tests/test_duet20_f8_stall_made.py tests/test_follow1_page.py tests/test_freepics.py tests/test_job45_stills_gate.py tests/test_k1_repairread.py tests/test_m0_workflow.py tests/test_ow12_floor.py tests/test_pr10_machine_time.py tests/test_s1e_checks.py tests/test_stageplaces.py tests/test_third_t9.py tests/test_v10_growth.py tests/test_v11_stage_e.py tests/test_v12_desk9_6.py tests/test_v12_floor.py tests/test_v12_money.py tests/test_v891.py"
+          - "python -B -m pytest -q -p no:cacheprovider tests/test_battle_a_22dec.py tests/test_duet_resil_pins.py tests/test_follow1_title.py tests/test_g2b_mends_23dec.py tests/test_job58_freemotion.py tests/test_lastjoin_30dec.py tests/test_m_allin_credit.py tests/test_ow17_noraise.py tests/test_repair_hears_shorts.py tests/test_s1e_rupees.py tests/test_stageshot.py tests/test_thirty_days_part3.py tests/test_v111_enforce.py tests/test_v12_b10.py tests/test_v12_desk9_7.py tests/test_v12_formats.py tests/test_v12_org.py tests/test_z6_his_back.py"
+          - "python -B -m pytest -q -p no:cacheprovider tests/test_checker_24dec.py tests/test_fm5_ffmpeg_fault.py tests/test_free_film.py tests/test_gasp_25dec.py tests/test_job62_size.py tests/test_long_l7.py tests/test_mend2_11dec.py tests/test_ow8_pace.py tests/test_rules_24dec.py tests/test_s1e_sheet.py tests/test_stills_step_22dec.py tests/test_tools_v_eleven.py tests/test_v11_audit.py tests/test_v12_craftbook_f309.py tests/test_v12_desk9_8.py tests/test_v12_fx_e.py tests/test_v12_strategy.py tests/test_v12_drift.py"
+          - "python -B -m pytest -q -p no:cacheprovider tests/test_cutout_24dec.py tests/test_follow1_answers.py tests/test_free_takes.py tests/test_job40_linkpack.py tests/test_job63_repairs.py tests/test_m0_kinds.py tests/test_money_screen.py tests/test_patch1_owner.py tests/test_rulings_22dec.py tests/test_s1j_workflow.py tests/test_storylayer_24dec.py tests/test_twice_25dec.py tests/test_v11_room2.py tests/test_v12_desk9_10.py tests/test_v12_desk9_9.py tests/test_v12_inside.py tests/test_v12_v4c_3.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2

@@ -124,6 +124,7 @@ def note_faults(rows, rec):
     """[(row, fault)] of what the drawer noted of the middle of each shot: nobody moves, the one the camera is on is not in the picture."""
     life, inside, out = rec.get("life") or {}, rec.get("inside") or {}, []
     for i, r in _people_rows(rows):
+        if r.get("own"): continue      # a moment typed by hand has its own pauses and its own camera
         v = life.get(str(i))
         if v is not None and v < LIFE_LEAST: out.append((i, f"nobody moves in row {i}"))
         on = _on(r); v = (inside.get(str(i)) or {}).get(on) if on else None
@@ -154,8 +155,8 @@ def insert_faults(path, rows, clock, texts):
         if r.get("kind") != "insert": continue
         note = (texts or {}).get(str(i)) or {}; ins = dict(r.get("insert") or {}, **({"text": note["text"]} if note.get("text") else {})); s = _said(ins)
         if not s: continue
-        t = (a + b) / 2 / SR.FPS; frame = _frame_at(path, t); got = read_words(frame, s)
-        if not got["found"] and len(s.split()) > 1: got = read_words(frame, max(s.split(), key=len))      # the drawer breaks long words into lines: then its longest word
+        t = (a + b) / 2 / SR.FPS; frame = _frame_at(path, t); most = max(260, 1.2 * float(note.get("px") or 0)); got = read_words(frame, s, most=most)      # a number card writes letters up to 465 pixels (insert.js)
+        if not got["found"] and len(s.split()) > 1: got = read_words(frame, max(s.split(), key=len), most=most)      # the drawer breaks long words into lines: then its longest word
         if not got["found"]: out.append((t, i, f"the words '{s}' cannot be read by code")); continue
         px = note.get("px") or got["px"]
         if px < TEXT_PX: out.append((t, i, f"the words '{s}' are {px:.0f} pixels high, under {TEXT_PX}"))
@@ -169,10 +170,14 @@ def stage_faults(path, rec):
     rows, clock = rec["rows"], rec["clock"]; fr = stage_frames(path, rows, clock); sp = _spans(rows, clock); out = []
     at = lambda i: sp[i][0] / SR.FPS
     add = lambda t, what, i: out.append((t, what, _mend(dict(rec, drawer="stage"), rows, i)))
-    for t, what in picture_faults(fr, fr["seconds"], STAGE_FROZEN_S): add(t, what, _row_at(rows, clock, t))
-    for i in fr["undrawn"]: add(at(i), f"row {i} was not drawn: the picture does not change where it starts", i)
+    hand = lambda i: rows[i].get("own"); pause = {a for a, d in fr["runs"] if d <= FROZEN_S and hand(_row_at(rows, clock, a))}      # a moment typed by hand is one picture over its lines: its pauses are longer, no cut stands at a line, a line lasts as long as it lasts
+    for t, what in picture_faults(fr, fr["seconds"], STAGE_FROZEN_S):
+        if not (what.startswith("frozen") and t in pause): add(t, what, _row_at(rows, clock, t))
+    for i in fr["undrawn"]:
+        if hand(i) and hand(i) == hand(i - 1): continue
+        add(at(i), f"row {i} was not drawn: the picture does not change where it starts", i)
     for i, (a, b) in enumerate(sp):
-        if (b - a) / SR.FPS > LONGEST_SHOT_S + 0.05: add(at(i), f"row {i}: the shot runs {(b - a) / SR.FPS:.1f} s, over {LONGEST_SHOT_S}", i)
+        if (b - a) / SR.FPS > LONGEST_SHOT_S + 0.05 and not hand(i): add(at(i), f"row {i}: the shot runs {(b - a) / SR.FPS:.1f} s, over {LONGEST_SHOT_S}", i)
     seen = set()
     for n in fr["empty"]:
         i = next((k for k, (a, b) in enumerate(sp) if a <= n < b), len(rows) - 1); g = mend_of_row(rows, i)["scene"]
@@ -226,12 +231,12 @@ def _lum(v):
 
 TEXT_LEAST = 1.1               # a find under this contrast is no words: our narrow letters, very small, match any stripes
 
-def read_words(frame, s, turns=(0,)):
+def read_words(frame, s, turns=(0,), most=260):
     """Where code reads the words s on one frame (BGR, 1080 high): {"found", "score", "box": (x0, y0, x1, y1), "px": their height, "contrast"}. Found by the edges of their drawing, at every size."""
     import cv2
     H = frame.shape[0]; k = 540.0 / H; small = cv2.resize(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), (round(frame.shape[1] * k), 540), interpolation=cv2.INTER_AREA)
     g = cv2.GaussianBlur(small, (3, 3), 0).astype(np.float32); best = (-1.0, None, None, None)
-    for px, ang in ((p, a) for p in np.geomspace(20, 260, 52) for a in turns):      # sizes 5 per cent apart; a board or a sign leans a few degrees as comicshots draws it
+    for px, ang in ((p, a) for p in np.geomspace(20, most, 52 + max(0, round(20 * np.log(most / 260)))) for a in turns):      # sizes 5 per cent apart; a board or a sign leans a few degrees as comicshots draws it
         t = _turned(_drawn(s, px * k), ang)
         if t.shape[0] >= g.shape[0] or t.shape[1] >= g.shape[1] or t.shape[0] < 4 or t.min() == t.max(): continue
         r = np.abs(cv2.matchTemplate(g, cv2.GaussianBlur(t, (3, 3), 0).astype(np.float32), cv2.TM_CCOEFF_NORMED)); _lo, sc, _l, loc = cv2.minMaxLoc(r)      # dark words on light and light on dark alike
