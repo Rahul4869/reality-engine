@@ -181,3 +181,7 @@ Object.assign(ALL, { canoe, foldingchair, photocamera, stopsign, sheetline, kett
 export { car, van, motorbike, bicycle, piano, televisions, television, pram, ladder, suitcase, CAR_COLS } from './things_street.js';
 import { car, van, motorbike, bicycle, piano, televisions, television, pram, ladder, suitcase } from './things_street.js';
 Object.assign(ALL, { car, van, motorbike, bicycle, piano, televisions, television, pram, ladder, suitcase });
+// fire and smoke of things_fire.js, by the same names: a paper's row asks for them as for any other; update(t) is theirs (paper.js lays the paper's clock on them)
+export { fire, smoke } from './things_fire.js';
+import { fire, smoke } from './things_fire.js';
+Object.assign(ALL, { fire, smoke });

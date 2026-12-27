@@ -49,7 +49,7 @@ CROWD_DEEDS = ("stand", "sit", "walk_by", "queue", "look_at", "hold_phone", "cla
 ANIMAL_DEEDS = {"dog": ("stand", "sit", "walk", "trot", "run", "jump", "bark", "wag", "sniff", "look_at", "shake", "freeze"), "cat": ("sit", "walk", "jump", "arch", "wash", "look_at", "sleep"),
                 "pigeon": ("peck", "walk", "fly_off")}      # animals.js; the first word is what one does of whom nothing fitting was said
 SEATS = ("bus", "airport", "car", "classroom", "restaurant")      # the sets whose seats the crowd knows
-STAGE_THINGS = ("pad", "pencil", "note", "booklet", "plate", "fork", "spoon", "bowl", "cup", "umbrella", "umbrella_open", "phone", "suitcase", "coat", "sock", "broom", "strainer", "microphone", "paperBag", "paperStack", "magnet", "jamJar", "guitar", "tuba", "ladder", "envelope", "lanyard", "toyplane", "passport_open", "photostrip", "stamp", "notebook_cover", "keys", "wristphone_case", "briefcase", "glasses", "bus", "chair", "officechair", "cake", "passport", "plane", "boardingpass", "ticket", "doorway", "canoe", "foldingchair", "photocamera", "stopsign", "sheetline", "kettle", "fridge", "ticketdesk", "moving_box", "washing_basket", "trolley_caserow", "car", "van", "motorbike", "bicycle", "piano", "televisions", "television", "pram")      # ALL in whatifs/stage/things.js, by the name the drawer calls it
+STAGE_THINGS = ("pad", "pencil", "note", "booklet", "plate", "fork", "spoon", "bowl", "cup", "umbrella", "umbrella_open", "phone", "suitcase", "coat", "sock", "broom", "strainer", "microphone", "paperBag", "paperStack", "magnet", "jamJar", "guitar", "tuba", "ladder", "envelope", "lanyard", "toyplane", "passport_open", "photostrip", "stamp", "notebook_cover", "keys", "wristphone_case", "briefcase", "glasses", "bus", "chair", "officechair", "cake", "passport", "plane", "boardingpass", "ticket", "doorway", "canoe", "foldingchair", "photocamera", "stopsign", "sheetline", "kettle", "fridge", "ticketdesk", "moving_box", "washing_basket", "trolley_caserow", "car", "van", "motorbike", "bicycle", "piano", "televisions", "television", "pram", "fire", "smoke")      # ALL in whatifs/stage/things.js, by the name the drawer calls it
 THING_ALIASES = {      # the other names people use for the stage's things, each read as the stage's own name (stagewrite.norm); a name that would draw a wrong picture is left out (a backpack is not a suitcase)
     "writing pad": "pad", "drawing pad": "pad", "notepad": "pad", "paper pad": "pad", "scratch pad": "pad",
     "lead pencil": "pencil", "graphite pencil": "pencil",
@@ -114,7 +114,9 @@ THING_ALIASES = {      # the other names people use for the stage's things, each
     "upright piano": "piano", "old piano": "piano", "home piano": "piano",
     "stack of televisions": "televisions", "three televisions": "televisions", "televisions in boxes": "televisions",
     "tv": "television", "telly": "television", "television set": "television",
-    "baby carriage": "pram", "perambulator": "pram", "pram cart": "pram"}
+    "baby carriage": "pram", "perambulator": "pram", "pram cart": "pram",
+    "flames": "fire", "flame": "fire", "open fire": "fire", "burning fire": "fire",
+    "smoke cloud": "smoke", "column of smoke": "smoke", "smoke column": "smoke", "grey smoke": "smoke"}
 
 def _thing_key(v):
     return " ".join(re.sub(r"[-_]+", " ", str(v).strip().lower()).split())
