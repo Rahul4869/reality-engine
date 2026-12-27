@@ -1084,16 +1084,25 @@ def _release(sid, path, cov, now):
     cov = cover(row, cov); pr = probe(path); tx = texts(row)
     mark, have = _claim(sid, digest, now)                                           # SENDING on record before the first upload: the other job (his tap, the tick) leaves it alone
     if mark is None: return _left_alone(sid, row)
+    from whatifs import lastday as LD
+    from whatifs.org import risk as RISK
     for p in PLATFORMS:
         rec = have.get(p)
         if mark and not _out(rec) and (rec or {}).get("state") not in FINAL and not _ours(sid, p, mark): return _left_alone(sid, row)      # another run took it over (this one hung for more than SENDING_H)
+        if p == "youtube" and not _out(rec) and (rec or {}).get("state") not in FINAL and (until := LD.strike_until(now)):
+            _save(sid, p, now, state=RETRY, note=f"waiting: YouTube strike upload stop until {LD.day_words(until)}"); states[p] = RETRY; continue
+        if p == "youtube" and not _out(rec) and (rec or {}).get("state") not in FINAL and RISK.probe_full(sid, now):
+            _save(sid, p, now, state=RETRY, note="waiting: one test film is being watched for 48 hours"); states[p] = RETRY; continue
         if p in wait: _save(sid, p, now, state=RETRY, note=wait[p]); states[p] = RETRY; continue
         states[p] = rec["state"] if rec and rec.get("state") in FINAL else _one(p, row, path, digest, cov, pr, tx, rec, now)
     recs = {r["platform"]: r for r in records(sid)}; yt = str((recs.get("youtube") or {}).get("native_id") or "")
     was = str(row.get("yt_id") or "")
     st.update("Specials", "id", sid, {"yt_id": yt, "ig": str((recs.get("instagram") or {}).get("native_id") or ""), "fb": str((recs.get("facebook") or {}).get("native_id") or ""),
                                       "status": "POSTED" if yt else f"UPLOAD_WAITING ({str((recs.get('youtube') or {}).get('note') or 'YouTube')[:80]})"})
-    if yt and not was: LAD.went_public(sid, yt, now)                                # the ladder's clock starts when the Short really went public
+    if yt and not was:
+        LAD.went_public(sid, yt, now)                                                # the ladder's clock starts when the Short really went public
+        try: RISK.mark_probe_sent(yt, now)
+        except Exception as e: log(f"risk probe mark failed: {scrub(e)[:120]}", "WARN")
     return {"id": sid, "states": states, "yt_id": yt, "receipts": {p: (recs.get(p) or {}).get("receipts") or {} for p in PLATFORMS}}
 
 def _keep_old_channel(sid, now):

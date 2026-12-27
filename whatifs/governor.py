@@ -531,13 +531,20 @@ def org_left_inr():
     except Exception as e:
         log(f"organisation reserve not computed: {str(e)[:100]}", "WARN"); return 0.0
 
+def spend_floor_inr(now=None):
+    """Month spend gap kept after an auto-restore of Cost_Log: month|gap, 0 for any other month or empty."""
+    now = now or now_utc(); mk, _bar, inr = str(S("SPEND_FLOOR") or "").partition("|")
+    try: return max(0.0, float(inr)) if mk == now.strftime("%Y-%m") else 0.0
+    except ValueError: return 0.0
+
 def own_spend_inr(now=None):
     """v12 V4: what HIS money paid this month - the list-price spend less what the Claude credit covered (finance.cover: 0 with STRATEGY_ON FALSE or
     the lane closed, at most CREDIT_COVER_MONTH_MAX_INR - beyond it Claude's rows count against his cap again and the cap is the breaker it was) and
     less the credit's wide lanes' own cover (finance.wide_cover, v12 V4c step 2: a row of a wide lane is never his money) and less what his Google
     credit paid of Google's own rows (finance.google_cover, ruling 9: 0 until his claim tap and while Google pauses it)."""
     from whatifs.org import finance as FIN
-    return month_spend() - FIN.cover(now) - credit_past_cover_inr(now) - FIN.wide_cover(now) - FIN.google_cover(now)
+    own = month_spend() - FIN.cover(now) - credit_past_cover_inr(now) - FIN.wide_cover(now) - FIN.google_cover(now)
+    return own + spend_floor_inr(now)
 
 def credit_past_cover_inr(now=None):
     """Ruling 35 (26 Dec 2026): what the free credit pays is covered by the credit's own rest, not counted as the month's money - also past CREDIT_COVER_MONTH_MAX_INR, where finance.cover ends. The meter's covered part never

@@ -254,6 +254,27 @@ TABS = {
  "Plan_Facts":      ["day", "pair", "plan", "fact", "done"],
 }
 
+def _note_tabs_recreated(st, tabs, now=None):
+    """Record tabs recreated or given a fresh header by ensure_tabs/fit_tabs in TAB_LOST_SEEN so auto_restore still recovers them."""
+    global _settings_cache
+    tabs = [t for t in tabs if t in TABS and t not in ("WA_Chat", "Backups", "Settings")]
+    if not tabs: return
+    try: srows = st.rows("Settings")
+    except Exception: return
+    if not srows: return
+    cur_raw = next((str(r.get("value") or "") for r in srows if r.get("key") == "TAB_LOST_SEEN"), "{}")
+    try: seen = json.loads(cur_raw or "{}")
+    except (TypeError, ValueError): seen = {}
+    if not isinstance(seen, dict): seen = {}
+    stamp = "recreated|" + iso(now or now_utc()); changed = False
+    for t in tabs:
+        if t not in seen: seen[t] = stamp; changed = True
+    if not changed: return
+    raw = json.dumps(seen, separators=(",", ":"))
+    if not st.update("Settings", "key", "TAB_LOST_SEEN", {"value": raw}):
+        st.append("Settings", [{"key": "TAB_LOST_SEEN", "value": raw, "note": DEFAULTS.get("TAB_LOST_SEEN", ("", ""))[1]}])
+    _settings_cache = None
+
 class LocalStore:
     """Rehearsal store: same interface as SheetStore, kept in a JSON file."""
     def __init__(self, path=None):
@@ -261,8 +282,12 @@ class LocalStore:
         self.d = json.load(open(self.path)) if os.path.exists(self.path) else {t: [] for t in TABS}
     def save(self): json.dump(self.d, open(self.path, "w"), indent=0, default=str)
     def ensure_tabs(self):
-        for t in TABS: self.d.setdefault(t, [])
+        had_ours = bool(set(self.d.keys()) & set(TABS))
+        made = [t for t in TABS if t not in self.d or self.d[t] is None]
+        for t in TABS:
+            if t not in self.d or self.d[t] is None: self.d[t] = []
         self.save()
+        if had_ours and made: _note_tabs_recreated(self, made)
     def rows(self, tab): return [dict(r) for r in self.d.get(tab, [])]
     def cell_counts(self): return {t: len(r) * len(TABS.get(t, [])) for t, r in self.d.items()}      # the open rows, row 13: how full it is, tab by tab
     def header(self, tab): return list(TABS.get(tab, []))      # v12 B10 step 10: it keeps no header row - the columns it writes are TABS'
@@ -359,7 +384,9 @@ class SheetStore:
     def ensure_tabs(self):
         meta = self._req("GET", self.API + self.id + "?fields=sheets.properties(sheetId,title,gridProperties.columnCount)")
         have = {s["properties"]["title"] for s in meta.get("sheets", [])}
-        add = [{"addSheet": {"properties": {"title": t, "gridProperties": {"columnCount": grid_columns(len(TABS[t]))}}}} for t in TABS if t not in have]      # v8.9.1: wide enough (the default grid is A-Z = 26 columns)
+        had_ours = bool(have & set(TABS))
+        made = [t for t in TABS if t not in have]
+        add = [{"addSheet": {"properties": {"title": t, "gridProperties": {"columnCount": grid_columns(len(TABS[t]))}}}} for t in made]      # v8.9.1: wide enough (the default grid is A-Z = 26 columns)
         if add: self._req("POST", self.API + self.id + ":batchUpdate", json={"requests": add})
         # BATTLE A1: row 1 of every tab in ONE read and the widths from the read above (two reads a tab were 245 reads: five minutes of a paid machine at every learning run)
         wide = {s["properties"]["title"]: int((s["properties"].get("gridProperties") or {}).get("columnCount") or 26) for s in meta.get("sheets", [])}
@@ -367,11 +394,13 @@ class SheetStore:
         try: vrs = (self._req("GET", self.API + self.id + "/values:batchGet", params={"ranges": [f"'{t}'!1:1" for t in TABS], "majorDimension": "ROWS"}) or {}).get("valueRanges") or []
         except Exception as x: log("setup", f"row 1 of every tab in one read failed ({str(x)[:80]}): the tabs are read one by one", "WARN"); vrs = []
         row1 = {t: (vr or {}).get("values", []) for t, vr in zip(TABS, vrs)} if len(vrs) == len(TABS) else {}      # one answer too few: no tab may be read as its neighbour
+        recreated = list(made)
         for t in TABS:
             v = row1.get(t) or one(t)      # an empty row 1 is asked once more by itself before a header is written over it
             need = len(v[0]) + len([c for c in TABS[t] if c not in v[0]]) if v else len(TABS[t])
             if wide.get(t, grid_columns(len(TABS[t]))) < grid_columns(need): self.widen(t, need)      # v8.9.1: older tabs grow before a wider header is written
             if not v:
+                if t not in recreated: recreated.append(t)
                 self._req("PUT", self.API + self.id + f"/values/{t}!A1?valueInputOption=RAW", json={"values": [TABS[t]]})
             else:
                 # Existing sheets may predate newly introduced columns. Preserve every existing
@@ -381,17 +410,21 @@ class SheetStore:
                 if missing:
                     self._req("PUT", self.API + self.id + f"/values/{t}!A1?valueInputOption=RAW",
                               json={"values": [header + missing]})
+        if had_ours and recreated: _note_tabs_recreated(self, recreated)
     def fit_tabs(self):
         """What `ensure_tabs` does, in two readings when nothing is missing, so that the first job after a Merge may ask it (cellmoves.first_job; 24 Dec 2026: the first story film stopped at a tab the Sheet had not got yet). A tab of TABS that is
         not there is made with its heading, a heading that lacks a column gets it at its end; nothing else is touched. Returns the tabs it made or widened."""
         meta = self._req("GET", self.API + self.id + "?fields=sheets.properties(sheetId,title,gridProperties.columnCount)"); have = {s["properties"]["title"] for s in meta.get("sheets", [])}
-        new = [t for t in TABS if t not in have]; heads = self.headers([t for t in TABS if t in have]); did = []
+        had_ours = bool(have & set(TABS))
+        new = [t for t in TABS if t not in have]; heads = self.headers([t for t in TABS if t in have]); did = []; recreated = list(new)
         if new: self._req("POST", self.API + self.id + ":batchUpdate", json={"requests": [{"addSheet": {"properties": {"title": t, "gridProperties": {"columnCount": grid_columns(len(TABS[t]))}}}} for t in new]})
         for t in TABS:
             head = list(heads.get(t) or []); lacks = [c for c in TABS[t] if c not in head]
             if not lacks: continue
+            if not head and t not in recreated: recreated.append(t)
             if t in have: self.widen(t, len(head) + len(lacks))
             self._req("PUT", self.API + self.id + f"/values/{t}!A1?valueInputOption=RAW", json={"values": [head + lacks]}); did.append(t)
+        if had_ours and recreated: _note_tabs_recreated(self, recreated)
         return did
     def cell_counts(self):
         """The open rows, row 13 (23 Dec 2026): the cells of every tab as Google counts them (its grid, empty ones too): 20 million is the most one Sheet may hold."""
@@ -462,9 +495,10 @@ class SheetStore:
             out.append({h: (row[i] if i < len(row) else "") for i, h in enumerate(hdr)})
         return out
     def _cols(self, tab):
-        hdr = list((self._all(tab) or [[]])[0]) or list(TABS[tab])
+        raw = list((self._all(tab) or [[]])[0])
+        hdr = list(raw) or list(TABS[tab])
         miss = [c for c in TABS[tab] if c not in hdr]
-        if miss:
+        if not raw or miss:
             hdr += miss
             self._req("PUT", self.API + self.id + f"/values/{tab}!A1?valueInputOption=RAW", json={"values": [hdr]})
         return hdr
@@ -718,6 +752,7 @@ DEFAULTS = {
  "BUDGET_MAIL_MONTH": ("", "auto - month for which the budget-reached email was sent"),
  "SPEND_MARK_AT": ("", "auto - 24 Dec 2026: when a job last ended; the month's paid rows are kept outside this Sheet as well. A Sheet whose hour here is two days old is an old copy"),
  "SPEND_LOWERED": ("", "auto - 24 Dec 2026: month|rupees by which cost rows of this month were made smaller by hand: the month's stop goes by the larger sum. Leaves by itself"),
+ "SPEND_FLOOR": ("", "auto - 27 Dec 2026: month|gap rupees added to counted spending after Cost_Log is restored from a backup (higher of copy plus usual daily spend and fal's bill this month, minus the copy)"),
  "BALANCE_READ_AT": ("", "auto - 24 Dec 2026: the day the counted balance was last set to the seller's own; |fal behind it = fal gave its figure that day"),
  "PRICE_GEM_PRO_IN": ("2", "USD per million input tokens, Gemini Pro class (Gemini 3.1 Pro list price; verify on Google's price page, it changes; logged to Cost_Log)"), "PRICE_GEM_PRO_OUT": ("12", "USD per million output tokens (thinking tokens count as output)"),
  "PRICE_GEM_FLASH_IN": ("0.75", "USD per million input tokens, Gemini Flash class (the Flash price is listed to rise on 1 Jan 2027: re-check then)"), "PRICE_GEM_FLASH_OUT": ("3.75", "USD per million output tokens"),
@@ -944,6 +979,7 @@ DEFAULTS = {
  "CTA_JURY_ON": ("FALSE", "ships FALSE since 24 Dec 2026 (the new channel; a restored Sheet never brings the old one back). v9.3: in the trial format the code-added like / subscribe / share lines, the description footer and the reel asks are spoken by Vale / Grimm / Nana Rosa and make subscribing a seat on the jury [FALSE = v8.3 control-room lines]"),
  # v9.3.1 "Launch" (K118-K120): the ₹0 upload check replaces the API audit (YouTube lifted the private lock on 2 Nov 2026)
  "UPLOAD_LOCK": ("unknown", "v9.3.1: auto - off = the upload check proved uploads can go public; on = YouTube kept an upload private (new videos pause, nothing spent); unknown = not checked yet, treated as locked"),
+ "UPLOAD_LOCK_META": ("{}", "auto - 27 Dec 2026: JSON of UPLOAD_LOCK reason, hour, stage (locked/probe/manual/manual_repeat), wait_days, probe film, and recent rejections so gone (7/14 d) and rejected (14 d) auto-reopen cleanly while repeat rejections and manual locks stay closed"),
  "UPLOAD_VERIFY_ON": ("TRUE", "v9.3.1: every upload is read back (1 quota unit): private-lock detector + AI-label read-back (a dropped label is set again once) [FALSE = v9.3]"),
  "ANTI_MYTH_ON": ("TRUE", "v12 V4b step 2 (B4 the doors, item 124): TRUE = every upload's file and spoken script are hashed onto tab Upload_Hashes, an upload whose file or script was already seen public is refused before any request, nothing deletes a video on that tab (only the upload check's own clip is ever deleted), and a public video's title or thumbnail is not edited inside a YouTube test or before its clock, one variable a move; FALSE = the doors as before"),
  "PKG_TEST_DAYS": ("14", "v12 V4b step 2: the days his YouTube Test & Compare runs from its start - code edits nothing of the video inside them (YouTube's own test length, source 3 of the V4b research)"),
@@ -1076,6 +1112,8 @@ DEFAULTS = {
  "BACKUP_PROOF_ON": ("TRUE", "The open rows, row 17 (23 Dec 2026): TRUE = once a month the newest weekly backup is read back from Drive, rebuilt into an empty store and counted against what was written; a difference = one card, and the next backup is proven a week later. The Sheet is not touched. Rs 0"),
  "BACKUP_PROVEN": ("", "auto - the last proof of a backup: month | backup | whole or not (whatifs/caretaker.py)"),
  "BACKUP_KEEP": ("8", "v10: newest backups kept (older ones deleted)"),
+ "TAB_LOST_SEEN": ("{}", "auto - 27 Dec 2026: JSON of missing/headerless/recreated tabs first-seen time and last auto-restore day (two checks >= 30 min apart, at most once a day)"),
+ "RESTORE_RUNNING": ("", "auto - 27 Dec 2026: timestamp while a manual cli restore runs so daily auto-restore stands aside"),
  "FACE_CHECK_ON": ("TRUE", "v10 G1 (K139): each animated cast clip in a special is checked against the locked portrait (vision model, about ₹0.2); a drifted face is replaced by a slow push-in on the portrait (₹0)"),
  "SLOP_GUARD_ON": ("TRUE", "v10 (K137): an AI-slop risk score per video (still share, template repetition, flat voice, repeated opening); recorded and shown, never a hold by itself"),
  "SLOP_WARN": ("55", "v10: above this score one FYI card names the biggest factor"),

@@ -192,6 +192,8 @@ def main():
     try: own = float(fig)      # the trial film the pipeline invents itself, with the figure he said for it (shorts2.run)
     except ValueError: own = -1.0
     import time; os.environ.setdefault("WI_JOB_T0", str(time.time()))      # row 19 (23 Dec 2026): when this job began (topicroad.first_proof asks how much of its hour is left)
+    if cmd not in ("setup", "demo", "restore"):
+        from whatifs import caretaker as _CTK; _CTK.guard_settings()
     from whatifs import cellmoves as CELLS; CELLS.first_job(cmd)      # the open rows, row 15 (23 Dec 2026): the new settings of a Merge reach his Sheet before the first job works with them, paused or not
     from whatifs import unwatched as UNW; UNW.check_spend(cmd)      # BOARD row 18 (24 Dec 2026): a Sheet restored from a backup never makes the month's spent money look unspent
     try:                                                       # v10.1b: PAUSED also stops the paid side jobs that run on their own schedule
@@ -418,7 +420,10 @@ def main():
                 i = rargs.index("--over-living"); over = rargs[i + 1:i + 3]; rargs = rargs[:i] + rargs[i + 3:]
             if "--write" in rargs:
                 i = rargs.index("--write"); word = rargs[i + 1] if i + 1 < len(rargs) else ""; rargs = rargs[:i] + rargs[i + 2:]
-            res = CTK.restore(tab=rargs[0] if rargs else "", word=word, over_living=tuple(over))
+            from whatifs.core import set_setting, iso
+            set_setting("RESTORE_RUNNING", iso())
+            try: res = CTK.restore(tab=rargs[0] if rargs else "", word=word, over_living=tuple(over))
+            finally: set_setting("RESTORE_RUNNING", "")
             for ln in res["lines"]: print(ln)
             if word and word != CTK.RESTORE_WORD: sys.exit(2)
         elif cmd == "preprod":                                           # v9.4a (WP2): the writers' room early, at half price

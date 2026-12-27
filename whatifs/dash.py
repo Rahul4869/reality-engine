@@ -924,7 +924,7 @@ def route(verb):
         if head == "RESUME":                                                 # FACE2 F3: Resume ends EVERY pause (his "Pause 7 days" too) - the one road of the policy card's Resume
             from whatifs import caretaker as CT
             return True, str(CT._policy_answer({}, "RESUME"))
-        set_setting("PAUSED", "TRUE"); return True, "paused"
+        set_setting("PAUSED", "TRUE"); log("paused by the owner"); return True, "paused"
     if head == "SET" and len(parts) == 3 and parts[1] in SETTINGS_MAP:
         key, kind = SETTINGS_MAP[parts[1]]
         from whatifs.core import DEFAULTS
@@ -937,8 +937,12 @@ def route(verb):
             except ValueError: return False, "not a number"
         if key == "WA_ANSWERS_ON" and val == "TRUE": return False, "WhatsApp answers come back on only with a tap on your dashboard, after its PIN"      # 27 Dec 2026: route serves WhatsApp too - it may stop answers, never resume them
         set_setting(key, val)
-        if key == "UPLOAD_LOCK" and val == "off":                                               # FACE2 F5: his switch opened the uploads - the lock's alarms leave with it
-            NT.close_key("risk_lock|", "you opened the uploads", prefix=True); NT.close_key("uploads_private", "you opened the uploads")
+        if key == "UPLOAD_LOCK":
+            if val == "off":                                                                     # FACE2 F5: his switch opened the uploads - the lock's alarms leave with it
+                set_setting("UPLOAD_LOCK_META", "{}")
+                NT.close_key("risk_lock|", "you opened the uploads", prefix=True); NT.close_key("uploads_private", "you opened the uploads")
+            else:
+                set_setting("UPLOAD_LOCK_META", json.dumps({"reason": "owner", "at": iso(), "stage": "manual"}))
         try:                                                                                     # v12 V4: his own tap on a portfolio key is a hand: the key is frozen
             from whatifs.org import strategy as STR
             if STR.on() and key in STR.PORTFOLIO: STR.hand(key, val)

@@ -135,14 +135,15 @@ def claim_watch(now=None):
         views, rev = per[yt]; film = films.get(yt)
         if film is None or views is None or rev is None or views < 1000 or rev != 0.0: continue
         key = f"copyright_claim|{yt}"
-        if key in already: continue
+        if key in already or f"film_changed|{yt}|claim" in already: continue
         title = " ".join(str(film.get("title") or "").split()) or yt
+        from whatifs import lastday as LD, notify as NT
+        days = LD.FACTS["claim_dispute_days"][0]; dl = LD.deadline(now, days)
         text = (f"'{title}' may have a copyright claim that blocks nothing but takes all its income: {views:,.0f} views in the last 28 days and $0 estimated revenue, while the channel earned in the same days. "
-                f"Open https://studio.youtube.com/video/{yt}/copyright and look at Content, Restrictions: if a claim is shown there, dispute it only if you are sure the music and pictures are yours to use. "
-                "If you do nothing, the film stays up as it is, earns nothing, and nothing else changes.")
-        from whatifs import notify as NT
-        aid = NT.send("copyright_claim", text, [("Seen", "SEEN")], tier="week", default="nothing changes if you do nothing",
-                      episode=film.get("id") or "", expires_h=168, dedupe_key=key)
+                f"Open https://studio.youtube.com/video/{yt}/copyright and look at Content, Restrictions: dispute it by {LD.day_words(dl)} ({days} days before the held income is lost) only if you are sure the music and pictures are yours to use. "
+                "If you do nothing, the held income goes to the claimant, the film stays up as it is, earns nothing, and nothing else changes.")
+        aid = NT.send("copyright_claim", text, [("Seen", "SEEN")], tier="week", default="the held income goes to the claimant",
+                      episode=film.get("id") or "", expires_h=days * 24, dedupe_key=key)
         if aid: out.append(yt); already.add(key)
     return out
 

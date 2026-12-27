@@ -443,6 +443,14 @@ def tick():
     try:                                                               # 27 Dec 2026: a card with a last day is repeated once when a third of its time is left, paused or not, Rs 0
         from whatifs import lastday as LD28; LD28.tick()
     except Exception as x: log(f"the last-day cards were not repeated: {scrub(x)[:160]}", "WARN")
+    try:                                                               # 27 Dec 2026: auto-reopen for gone (7/14 d) and rejected (14 d) locks
+        from whatifs.org import risk as RK27
+        RK27.lock_step()
+    except Exception as x: log(f"upload lock check skipped: {scrub(x)[:160]}", "WARN")
+    try:                                                               # 27 Dec 2026: lost-tab auto-restore
+        from whatifs import caretaker as CTK27
+        CTK27.auto_restore()
+    except Exception as x: log(f"lost tab check skipped: {scrub(x)[:160]}", "WARN")
     if S("TWO_SCREENS_ON", bool):
         try:                                                           # FINISHED BY FABLE (CA3-19, R1-113): the weekly check marked a policy finding and was cut before it told him -
             cell = S("GUARDIAN_SEEN").split("|"); late = [x for x in cell if x.startswith("untold@") and (now_utc() - (parse_iso(x[7:]) or now_utc())).total_seconds() > 45 * 60]
@@ -1070,6 +1078,7 @@ def guardian(items):
 # ---------------- learning loop (daily) ----------------
 def learn():
     JOB["name"] = "learn"; st = store()
+    from whatifs import caretaker as _CTK; _CTK.guard_settings(st)
     try: st.ensure_tabs()                                       # v8.6: new tabs/columns appear by themselves (no manual Setup run needed)
     except Exception as x: log(f"could not refresh Sheet tabs: {scrub(x)}", "WARN")
     _top_up(st)                                                 # v8.7: new strategies (rhythm, sound) and the playbook seed reach older Sheets by themselves
@@ -1282,6 +1291,9 @@ def learn():
     try:                                                        # 22 Dec 2026: is his WhatsApp account in rupees? One free read a day, in a pause too (Meta: from 1 January 2027 others may not be delivered)
         from whatifs import wa as WA1; WA1.currency_watch()
     except Exception as x: log(f"the WhatsApp account's currency was not looked at: {scrub(x)}", "WARN")
+    try:                                                        # 27 Dec 2026: daily so a claim is noticed within a day, before its 5-day dispute deadline
+        from whatifs import ypp as YPPW; YPPW.claim_watch()
+    except Exception as x: log(f"claim watch skipped: {scrub(x)[:120]}", "WARN")
     try:                                                        # v12: Knowledge Palace upkeep, then mirrors of the learning core (just updated above) and the show records
         from whatifs.org import palace as PAL; PAL.daily(st)
     except Exception as x: log(f"palace upkeep skipped: {scrub(x)}", "WARN")
@@ -1320,8 +1332,6 @@ def learn():
             except Exception as x: log(f"viewer questions not collected: {scrub(x)[:120]}", "WARN")
             try: from whatifs import ypp as YPPW; YPPW.check()                   # v10.1 (K148): the 500-tier watch
             except Exception as x: log(f"500-tier watch skipped: {scrub(x)[:120]}", "WARN")
-            try: from whatifs import ypp as YPPW; YPPW.claim_watch()              # 27 Dec 2026: a claim that blocks nothing but takes a film's income, one card a film
-            except Exception as x: log(f"claim watch skipped: {scrub(x)[:120]}", "WARN")
             try: from whatifs import steward as STWD; STWD.watch()               # v10.1 (K150): retirements and newer models (free)
             except Exception as x: log(f"model watch skipped: {scrub(x)[:120]}", "WARN")
             if not paused(): alone("model test", lambda: STWD.test_candidates())  # the automatic test costs money: never while PAUSED

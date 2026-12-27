@@ -245,9 +245,13 @@ def needs_tick(now=None):
     try: went = bool(WA.push("needs", now=now))
     except Exception as e: log(f"the needs list was not pushed: {scrub(e)[:120]}", "WARN")
     n = len(rows); rows = [x for r in rows for x in r.get("rows") or [r]]              # CARDS 7: the mail holds each joined decision whole
-    dg = NT.digest_at()
-    try: went = went and bool(dg) and 0 <= (now - dg).total_seconds() < 3600 or bool(PUB.email(f"Reality Engine: {n} decision{'s' if n != 1 else ''} need you", "<ul>" + "".join(f"<li>{str(r.get('text') or '')[:200].replace('<', '&lt;')}"
-                   + (f" - if you do nothing: {r['default_action']}" if r.get("default_action") else "") + "</li>" for r in rows) + "</ul>")) or went
+    dg = NT.digest_at(); recent = bool(dg) and 0 <= (now - dg).total_seconds() < 3600
+    def _item(r):
+        btns = " ".join(f"<a href='{NT.link(v, r['id'])}'>{l}</a>" for l, v in __import__("json").loads(r.get("buttons") or "[]") if NT.link(v, r["id"]))
+        txt = NT.whole(str(r.get("text") or ""), 300).replace("<", "&lt;")
+        dflt = f" - if you do nothing: {str(r['default_action']).replace('<', '&lt;')}" if r.get("default_action") else ""
+        return f"<li>{txt}{dflt}" + (f" {btns}" if btns else "") + "</li>"
+    try: went = recent or bool(PUB.email(f"Reality Engine: {n} decision{'s' if n != 1 else ''} need you", "<ul>" + "".join(_item(r) for r in rows) + "</ul>")) or went
     except Exception as e: log(f"the needs list e-mail failed: {scrub(e)[:120]}", "WARN")
     if not went: log("the needs list went out neither on WhatsApp nor by e-mail: nothing counts as said, the next tick tries again", "WARN"); return False
     keep(); set_setting("NEEDS_SENT", loc.date().isoformat()); return True

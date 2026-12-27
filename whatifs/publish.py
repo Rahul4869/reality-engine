@@ -546,7 +546,8 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
     if led and not fsha: raise RuntimeError(f"upload refused: {os.path.basename(str(path))} could not be read to take its hash (ANTI_MYTH_ON) - nothing was sent")      # RUL-U1c C3: an empty hash matches nothing - never an unguarded upload
     if led: _published(fsha, script_sha)                     # v12 V4b step 2: the ledger is read first - before the body, the offline stand-in and every request
     gate = bool(hd_gate) and not publish_at and (privacy or "public") == "public" and S("HD_GATE_ON", bool)
-    from whatifs import drift as DR
+    from whatifs import drift as DR, lastday as LD
+    if guard and (until := LD.strike_until(now)): raise RuntimeError(f"upload refused: YouTube strike upload stop until {LD.day_words(until)}")
     if DR.yt_exceeded("upload", now): raise DR.QuotaHeld(f"YouTube's upload quota is used up until {DR.yt_reset()} - the upload waits, no request is sent")      # v12 DRIFT S7 step 22: never hammered
     if guard: _right_channel()                                             # 23 Dec 2026: only to the channel Setup marked; guard=False: the upload check's dark clip alone, which asked itself that it is NOT ours (launch._ours)
     if said := raw(clean_meta(title, "", ())[0]): raise RuntimeError(f"upload refused: its title holds order text ('{said[:20]}') - nothing was sent")      # row L109

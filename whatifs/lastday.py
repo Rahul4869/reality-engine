@@ -141,6 +141,16 @@ def send_strike(when, vid="", now=None):
                  f"uploads open again on {day_words(stop_dl)}", stop_dl, FACTS["strike_upload_stop_days"][0], when, now)
 
 
+def strike_until(now=None):
+    """When an active YouTube strike upload stop ends, or None."""
+    now = _at(now or now_utc()); ends = []
+    for k, x in _matters().items():
+        if str(k).startswith("strike|"):
+            dl = parse_iso(x.get("deadline"))
+            if dl and now < dl: ends.append(dl)
+    return max(ends) if ends else None
+
+
 def tick(now=None):
     """Each still-open matter is repeated once, when a third of its time is left, never twice. Rs 0; nothing while LASTDAY_ON is off."""
     if not on(): return 0
