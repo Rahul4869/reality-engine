@@ -2,7 +2,7 @@
 # they are called by whatifs/skyfx.py like the others: {"piece": "wave" | "knee" | "swords" | "snow" | "mouth", ...}; colours are blue, green, red
 import math
 import cv2, numpy as np
-from whatifs.skyfx import F, INK, col, glow, lay, look, mix, noise, out3, shaped, sm, xy
+from whatifs.skyfx import box, F, INK, col, glow, lay, look, mix, noise, out3, shaped, sm, xy
 
 
 def shifted(m, dx, dy): h, w = m.shape; return cv2.warpAffine(m, np.float32([[1, 0, dx * w], [0, 1, dy * w]]), (w, h), borderMode=cv2.BORDER_REPLICATE)
@@ -31,6 +31,41 @@ def plate(im, w, parts, tone, a, b, C, trim, ink=1.0, n=None):
     im = lay(im, m, c); e = np.abs(cv2.GaussianBlur(m, (0, 0), .0011 * w * ink) - .5); return lay(im, sm((.40 - e) / .2) * .95, INK), m
 
 
+def stones(im, q, z, C):
+    """Broken blocks on their way up and down again, each in a lit and a dark tone."""
+    h, w = im.shape[:2]; g = np.random.RandomState(q.get("seed", 21)); x0, y0 = q["at"][0], q["at"][1] * h / w
+    for _ in range(q["stones"]):
+        sg = 1 if g.rand() < .5 else -1; vx, vy = sg * (.04 + .34 * g.rand() ** 1.4), .16 + .42 * g.rand(); r = .004 + .017 * g.rand() ** 2.5; x = x0 + sg * q.get("free", .1) * g.rand() + vx * z; y = y0 - vy * z + .36 * z * z; a = 6.283 * g.rand() + (3 + 5 * g.rand()) * sg * z; n = 5 + int(3 * g.rand()); p = [(math.cos(a + 6.283 * i / n) * r * k, math.sin(a + 6.283 * i / n) * r * k) for i, k in enumerate(.7 + .5 * g.rand(n))]
+        if y > y0 + .02: continue
+        full = shaped(w, h, [[((x + c) * w, (y + s) * w) for c, s in p]]); lit = shaped(w, h, [[((x + c * .8 - r * .12) * w, (y + s * .55 - r * .30) * w) for c, s in p]]) * full; rim = shaped(w, h, [[((x + c * 1.16) * w, (y + s * 1.16) * w) for c, s in p]]); im = lay(im, rim, INK); im = lay(im, full, C[0] * .62); im = lay(im, lit, C[1])
+    return im
+
+
+def dust(im, q, t):
+    """A wall of dust that runs away from a blow to both sides, and the stones it throws up: {at, t0, h, free, stones, tones}."""
+    h, w = im.shape[:2]; X, Y = xy(im); z = t - q["t0"]; x0, yb = q["at"][0], q["at"][1] * h / w
+    if z <= 0 or not q.get("h", 1): return im
+    C = [col(*c) for c in q.get("tones", [[92, 74, 70], [150, 130, 122], [214, 198, 186]])]; im = stones(im, q, z, C) if q.get("stones") else im
+    for d in ("far", "near"):
+        if q.get("half", d) == d: im = puffs(im, q, z, C if d == "near" else [mix(c, C[2], .45) for c in C], d == "far", X, Y)
+    return im
+
+
+def puffs(im, q, z, C, far, X, Y):
+    """One depth of the dust: torn balls that burst away to both sides, climb, fall back and thin out."""
+    h, w = im.shape[:2]; K = 2 if w < 1400 else 1; g = np.random.RandomState(q.get("seed", 31) + far); x0, yb = q["at"][0], q["at"][1] * h / w; H, free = q.get("h", 1), q.get("free", .1); N = 46 if far else 60; T = np.zeros((h * K, w * K), np.uint8); B = []
+    for _ in range(N):
+        sg = 1 if g.rand() < .5 else -1; a = g.rand(); v = (.10 + (.62 if far else .74) * a ** 1.15); x = x0 + sg * (free * (.5 + .6 * g.rand()) + v * out3(z / (1.1 + .9 * a))); up = H * (.21 if far else .10) * (1 - .55 * a) * (.35 + .85 * g.rand()); y = yb - up * out3(z / .38) * (1 - .86 * float(sm((z - .45 - .15 * a) / 1.15))); r = H * (.052 if far else .046) * (.45 + .9 * g.rand()) * (.30 + .70 * out3(z / .30)) * (1 - .92 * float(sm((z - .75 - .9 * g.rand()) / 1.0))); B.append((y - r, x, y, r))
+    for _, x, y, r in sorted(B):                                                                               # the higher ones stand behind
+        for k, ox, oy, s in ((1, 0, 0, 1.0), (2, -.10, -.16, .80), (3, -.24, -.40, .42)):
+            if r > .0012: cv2.circle(T, (int((x + ox * r) * w * K), int((y + oy * r) * w * K)), max(1, int(r * s * w * K)), k, -1)
+    b = box(T)
+    if b is None: return im
+    k = .030 * H ** .5; e = int((.9 * k + .003) * w) + 3; b = tuple(slice(max(0, s.start // K - e), min(m, s.stop // K + e)) for s, m in zip(b, (h, w))); X, Y, whole, im = X[b], Y[b], im.copy(), im[b]
+    R = lambda i, u, v, e: look(noise(i, 3.0), X * u, Y * v + .11 * z) + e * (look(noise(i + 3, 2.3), X * u * 1.6 + .06 * z, Y * v * 1.6) - .5); n, n2, f = R(83, 3.4, 3.4, .75), R(84, 3.4, 3.4, .75), R(85, 2.6, 3.8, .30); mx, my = ((X + k * (n - .5)) * w * K - .5).astype(F), ((Y + k * (n2 - .5)) * w * K - .5).astype(F); at = lambda i: cv2.remap((T >= i).astype(F), mx, my, cv2.INTER_LINEAR); hole = sm((f - .10 - .30 * float(sm((z - .15) / 1.5)) - .9 * np.clip(yb - Y, 0, .3)) / (6 / w)); foot = sm((yb + .012 + .02 * (n - .5) - Y) * w / 3); m = [at(i) * hole * foot for i in (1, 2, 3)]
+    ink = cv2.dilate(m[0], cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, round(.0011 * w)) + 1,) * 2)); im = lay(im, ink * (.45 if far else .85), INK); im = lay(im, m[0], C[0]); im = lay(im, m[1], C[1]); whole[b] = lay(im, m[2], C[2]); return whole
+
+
 def knee(im, q, t):
     """An armoured knee as large as a mountain: it comes down through the clouds between t0 and t1, strikes, and the dust runs away from it on both sides."""
     h, w = im.shape[:2]; X, Y = xy(im); hw = h / w; T0, T1 = q["t0"], q["t1"]; s = q.get("size", .30); x0 = q.get("at", [.5, .82])[0]; yb = q.get("at", [.5, .82])[1] * hw; k = np.clip((t - T0) / (T1 - T0), 0, 1); y0 = yb - (1 - k ** 1.7) * (hw + s * .6); z = t - T1; y0 += .010 * math.exp(-max(0, z) * 9) * math.sin(60 * max(0, z)) + (.012 * out3(z / .3) if z > 0 else 0); P = lambda a, b: ((x0 + a * s) * w, (y0 - b * s) * w)
@@ -41,9 +76,7 @@ def knee(im, q, t):
     cop = [arc(0, .46, .50, .46, 0, 180) + [P(-.47, .22), P(-.30, -.02), P(0, -.20), P(.30, -.02), P(.47, .22)]]; im, m = plate(im, w, cop, .10, A / .5, (.46 - B) * .8, C, .05 * s, 1.5, n); ridge = [[P(0, .93), P(.062, .50), P(0, -.20), P(-.062, .50)]]; im, _ = plate(im, w, ridge, .22, A / .07, 0 * A, C, 0)
     for i in range(9): g = math.radians(200 + 17.5 * i); p = (P(.41 * math.cos(g), .44 + .40 * math.sin(g))); r = .017 * s * w; cv2.circle(im, (int(p[0]), int(p[1])), max(1, int(r)), INK.tolist(), -1, cv2.LINE_AA); cv2.circle(im, (int(p[0] - r * .25), int(p[1] - r * .25)), max(1, int(r * .62)), (120, 205, 248), -1, cv2.LINE_AA)
     d = np.clip((y0 - Y) / (hw * .95), 0, 1); near = sm((np.abs(A) - .62) / .12) * sm((1.35 - np.abs(A)) / .4); wisp = look(noise(82, 2.2), X * 1.1 + .2, Y * 1.1 + .55 * min(t, T1 + .3)); veil = sm((wisp - .60 + .28 * d + (near - 1) * 1.2) / .03) * sm(d / .25); im = lay(im, veil * .9, mix(*[col(*v) for v in q.get("cloud", [[150, 100, 58], [236, 214, 184]])], sm((wisp - .72 + .2 * d) / .04)[..., None]))
-    if z > 0 and q.get("dust", 1):
-        R = .10 + .75 * out3(z / 1.5); D = np.abs(X - x0); top = .17 * q.get("dust", 1) * out3(z / .5) * np.sqrt(np.clip(1 - (D / R) ** 2, 0, 1)) * (.42 + .58 * sm((D - .4 * s) / (R * .5))); p = look(noise(83, 2.1), (X - x0) * (1.6 - .5 * min(1, z)) + .3 * np.sign(X - x0), Y * 2 + .10 * z); p2 = look(noise(83, 2.1), (X - x0) * (1.6 - .5 * min(1, z)) + .3 * np.sign(X - x0) + .012, Y * 2 + .10 * z + .018); e = (yb + .02 - Y) - top * (.80 + .75 * p); m = sm(-e * w / 4) * (top > .001); l = (p - p2) * 9 + (yb - Y) * 3; im = lay(im, m, mix(mix(col(92, 74, 70), col(150, 130, 122), sm((l - .05) / .05)[..., None]), col(214, 198, 186), sm((l - .45) / .05)[..., None])); im = lay(im, sm(1 - np.abs(e) * w / 3) * (top > .01) * .8, INK)
-    return im
+    return dust(im, {"at": [x0, yb / hw], "t0": T1, "h": q.get("dust", 1), "free": s}, t)
 
 
 def swords(im, q, t):
@@ -107,4 +140,4 @@ def mouth(im, q, t):
     m = o.astype(F) / 255; im = lay(im, sm(cv2.GaussianBlur(m, (0, 0), .0012 * w) * 3), INK); im = lay(im, m, C[1]); edge = sm(1 - np.minimum(np.abs(Y - up), np.abs(Y - lo)) * w / (.0022 * w)) * (np.abs(dx) < 1); return lay(im, edge * .95, INK)
 
 
-PIECES2 = {f.__name__: f for f in (wave, knee, swords, snow, mouth)}
+PIECES2 = {f.__name__: f for f in (dust, wave, knee, swords, snow, mouth)}

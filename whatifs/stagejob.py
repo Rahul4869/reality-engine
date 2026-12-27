@@ -3,7 +3,7 @@
 # TWO ROADS, one cell (STAGE_ROAD): GitHub's four machines while the code is public (they cost nothing then); once it is private their minutes are counted, and Modal's processors draw inside the month's free credit (cloud below,
 # cloud_stage.py over there). What Modal does not bring home GitHub draws at once, smaller while its minutes are counted.
 from __future__ import annotations
-import datetime as dt, json, os, re, shutil, tempfile, time
+import base64, copy, datetime as dt, json, os, re, shutil, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
 from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, set_setting, store
@@ -20,12 +20,19 @@ def _keep(p):
     from whatifs import comicfilm as CF
     CF._keep(p)
 
-def _names(rows, clock):
-    """The file of each scene, by its number: what it is called when it is drawn from these rows by this drawer."""
+def _names(rows, clock, script=None):
+    """The file of each scene, by its number: what it is called when it is drawn from these rows by this drawer. A painted film's segments (paintfilm.files) in place of the stage's scenes."""
+    from whatifs import paintfilm as PF
+    if script is not None and PF.is_painted(script):
+        from whatifs import comicshots as CS
+        return PF.files(script, {"clock": clock, "seconds": CS.end(clock)})
     return CG.files(rows, clock)
 
-def _missing(p, rows, clock):
+def _missing(p, rows, clock, script=None):
     kept = {k: json.loads(r.get("json") or "{}").get("file") for k, r in SF._rows(p).items()}
+    from whatifs import paintfilm as PF
+    if script is not None and PF.is_painted(script):
+        return [k for k, n in enumerate(_names(rows, clock, script)) if kept.get(f"pscene{k:03d}") != n]
     return [k for k, n in enumerate(_names(rows, clock)) if kept.get(WHAT.format(k)) != n]
 
 def where(public):
@@ -138,7 +145,10 @@ def _ask(p, left, now, script=None, wd=None):
     p.update(drawing=iso(now), draws=int(p.get("draws") or 0) + 1); _keep(p); raise SF.Waits(f"its pictures are being drawn: {len(left)} scenes on the road {way}")
 
 def scenes(p, script, v, wd, now=None):
-    """The film's scenes with its written own scenes (script["own"]) laid in the stage folder, so every name and every drawing here matches the machines'; taken away after."""
+    """The film's scenes with its written own scenes (script["own"]) laid in the stage folder, so every name and every drawing here matches the machines'; taken away after. A painted film's segments are joined by paintfilm (no stage folder, no rate chosen here: its script keeps its rate)."""
+    from whatifs import paintfilm as PF
+    if PF.is_painted(script):
+        return _scenes(p, script, v, wd, now)
     _rate(p, script, wd, script["rows"], v["clock"])
     with CG.laid_own(script):
         return _scenes(p, script, v, wd, now)
@@ -146,9 +156,13 @@ def scenes(p, script, v, wd, now=None):
 
 def _scenes(p, script, v, wd, now=None):
     """The film without sound, joined from its scenes, or Waits while the machines draw them. The machines are asked once; asked again when WAIT_H brought no end; after STARTS the film is held."""
-    now = now or now_utc(); rows, clock = script["rows"], v["clock"]; left = _missing(p, rows, clock); r, a = int(p.get("rounds") or 0), int(p.get("again") or 0)
+    now = now or now_utc(); rows, clock = script["rows"], v["clock"]; left = _missing(p, rows, clock, script); r, a = int(p.get("rounds") or 0), int(p.get("again") or 0)
     if not left:
-        SF._back(p, wd); p.update(drawing=None); notes = []; out = CG.film(rows, {}, clock, os.path.join(wd, "silent.mp4"), notes=notes)
+        SF._back(p, wd); p.update(drawing=None)
+        from whatifs import paintfilm as PF
+        if PF.is_painted(script):
+            return PF.film(p, script, v, wd)
+        notes = []; out = CG.film(rows, {}, clock, os.path.join(wd, "silent.mp4"), notes=notes)
         for n in notes: log(f"comic film {p['id']}: {n}", "INFO", p["id"])
         return out
     if p.get("draw_round") != r or int(p.get("draw_again") or 0) != a: p.update(draw_round=r, draw_again=a, draws=0, drawing=None, no_modal=None)      # a no of the check or the door (again) is a round of its own too
@@ -189,9 +203,75 @@ def cloud(film, now=None):
     now = now or now_utc(); p, why = _film(film, now)
     if not p: log(f"stage: nothing is drawn: {why}"); return {"ok": False, "why": why}
     wd = os.path.join(WORK, f"{film}_cloud"); rows, clock, script = _load(p, wd)
+    from whatifs import comicshots as CS, paintfilm as PF
+    if PF.is_painted(script):      # a painted film's segments on Modal's processors, under the same stop and count as the stage's scenes (paintfilm.part is the way back)
+        return _cloud_paint(film, now, p, wd, rows, clock, script)
     _rate(p, script, wd, rows, clock)
     with CG.laid_own(script):      # taken away however this ends, also on an error while the papers are made
         return _cloud(film, now, p, wd, rows, clock)
+
+def _cloud_paint(film, now, p, wd, rows, clock, script):
+    """A painted film's missing segments on Modal's ordinary processors, each kept as it comes: the same free-credit stop (freemotion's tab Free_Motion, one count with the stage's scenes and the clips), the same row at its most before a machine is asked, and on any no the way back to GitHub's machines (road() then asks them). The price before the start is painted pictures at cloud_paint.frame_s (cell PAINT_FRAME_S)."""
+    from whatifs import cloud_paint as CP, comicshots as CS, freemotion as FM, paintfilm as PF, paintshot as PS
+    v = {"clock": clock, "seconds": CS.end(clock)}; names = _names(rows, clock, script); left = _missing(p, rows, clock, script)
+    if not left: return {"ok": True, "made": 0, "failed": []}
+    all_left = list(left); PF.fetch_fields(script, wd, p)
+    segs = PF.segments(script, v); voice = PF._voice_data(wd, v); jobs, shapes, bare = [], {}, {}
+    for k in left:
+        seg = segs[k]; plan = PF._unkey(copy.deepcopy(seg["plan"])); plan["fps"] = int(seg.get("fps") or plan.get("fps") or 30)
+        try: PS.check(plan)
+        except Exception: bare[k] = "its plan would not stand"; continue
+        pics, bad = {}, None
+        for rel in PF._pics_of(plan):
+            fp = os.path.join(wd, rel)
+            if not os.path.isfile(fp): bad = rel; break
+            with open(fp, "rb") as f: pics[rel] = base64.b64encode(f.read()).decode()
+        if bad: bare[k] = bad; continue
+        fps = int(seg["fps"]); factors = [PF.mouth_factor(voice.get("wave"), voice.get("rate") or 0, (int(seg.get("from", 0)) + n) / fps, voice.get("ref"), voice.get("words") or ()) for n in range(int(seg["frames"]))]
+        jobs.append({"i": k, "plan": plan, "seg": {kk: seg.get(kk) for kk in ("from", "shot_from", "fps", "frames")}, "frames": int(seg["frames"]), "fps": fps,
+                     "code": CG.code_words(fps), "pics": pics, "mouth": factors})
+        shapes[k] = (int(plan.get("w") or 1920), int(plan.get("h") or 1080), int(seg["frames"]))
+    jobs.sort(key=lambda j: -j["frames"])      # longest first, as on the machines
+    for k, rel in bare.items(): log(f"stage: {film}: segment {k} is left to the machines: {rel}", "WARN", film)
+    def no(why): p.update(no_modal=int(p.get("rounds") or 0)); _keep(p); log(f"stage: {film}: Modal draws nothing ({why}); GitHub's machines are asked", "WARN", film); return {"ok": False, "why": why, "made": 0, "failed": all_left}
+    if not jobs: return no("a painted picture is missing")
+    if not (all(os.environ.get(k) for k in FM.KEYS) and FM._py()): return no("key")
+    room = min(FM.credit_left(), CP.USD_MOST); need = CP.film_usd(jobs)
+    if room < need * 1.1: return no("credit")
+    most = round(min(room, 2 * need), 4); d = tempfile.mkdtemp(prefix="paint_"); run = f"{film}-paint-{iso(now)}"; parts = os.path.join(wd, "silent.mp4.scenes"); os.makedirs(parts, exist_ok=True); made, r = [], {"closed": True, "usd": 0.0, "why": "crash"}
+    def home():
+        for j in jobs:
+            k = j["i"]; src, name = os.path.join(d, f"c{k}.mp4"), names[k]
+            if k in made or not os.path.isfile(src): continue
+            with open(os.path.join(d, "report.json")) as f: said = (json.load(f).get("segments") or {}).get(str(k))
+            if said is None or said["fault"] or _shape(src) != shapes[k]: continue      # not yet noted, or not what was asked: looked at again on the next turn, and missing at the end
+            shutil.move(src, os.path.join(parts, name))
+            SF._store(p, f"pscene{k:03d}", wd, [os.path.join("silent.mp4.scenes", name)], {"file": name, "shot": segs[k]["shot"]}); made.append(k)
+    try:
+        shutil.copy(CP.__file__, d); pkg = os.path.join(d, "whatifs"); os.makedirs(pkg)
+        here = os.path.dirname(os.path.abspath(CP.__file__))
+        for mn in CP.PAINT_MODULES: shutil.copy(os.path.join(here, mn + ".py"), pkg)
+        shutil.copy(os.path.join(here, "__init__.py"), pkg)
+        with open(os.path.join(d, "in.json"), "w") as f: json.dump({"jobs": jobs, "allow": most, "limit": CP.LIMIT_S, "busy": CP.LIMIT_S, "ahead": 0, "stop": FM.stop_usd()}, f)
+        store().append(FM.TAB, [{"run": run, "month": FM.month(), "ts": iso(), "ep": film, "state": "open", "asked": len(jobs), "used": 0, "usd_most": most, "usd": most, "freed_inr": 0}])
+        if not any(str(x.get("run")) == run for x in FM._rows()): raise RuntimeError("the run's row is not in the Sheet")
+        log(f"stage: {film}: {len(jobs)} painted segments asked of {CP.machines(jobs)} of Modal's processors, at most USD {most:.2f} of its free month", "INFO", film)
+        with ThreadPoolExecutor(1) as hand:
+            child = hand.submit(FM._child, d, CP.LIMIT_S + 60, most, os.path.basename(CP.__file__))
+            while not child.done(): home(); time.sleep(0.5)
+            child.result()
+        home()
+        try:
+            with open(os.path.join(d, "report.json")) as f: r = json.load(f)
+        except (OSError, ValueError): pass
+        why = str(r.get("why") or ""); badsegs = [k for k in all_left if k not in made]; faults = {k: str((r.get("segments") or {}).get(str(k), {}).get("fault") or "") for k in badsegs}
+        row = {"state": "closed", "used": len(made), "usd": round(float(r["usd"]), 4) if r.get("closed") else most, "why": why or " ".join(f"{k}:{x[:40]}" for k, x in faults.items() if x), "closed": iso()}
+        if not store().update(FM.TAB, "run", run, row): log("stage: the run's row was not closed; it stays at its most", "WARN", film)
+        log(f"stage: {film}: {len(made)} of {len(all_left)} painted segments came home, USD {row['usd']:.2f} counted" + (f" ({row['why']})" if row["why"] else ""), "INFO", film)
+        if not made: return no(why or "nothing came home")
+        return {"ok": not badsegs, "made": len(made), "failed": badsegs}
+    finally: shutil.rmtree(d, ignore_errors=True)
+
 
 def _cloud(film, now, p, wd, rows, clock):
     from whatifs import freemotion as FM
@@ -246,6 +326,10 @@ def part(film, k, now=None):
     now = now or now_utc(); p, why = _film(film, now)
     if not p: log(f"stage: nothing is drawn: {why}"); return {"ok": False, "why": why}
     wd = os.path.join(WORK, f"{p['id']}_{k}"); rows, clock, script = _load(p, wd)
+    from whatifs import comicshots as CS, paintfilm as PF
+    if PF.is_painted(script):      # this machine's painted segments (paintfilm.part: its fields fetched, its share drawn and kept at once)
+        got = PF.part(p, script, {"clock": clock, "seconds": CS.end(clock)}, wd, k)
+        log(f"stage: {p['id']} machine {k}: {got['made']} painted segments drawn, {len(got['failed'])} failed", "INFO", p["id"]); return got
     _rate(p, script, wd, rows, clock)
     with CG.laid_own(script):
         names = _names(rows, clock); left = set(_missing(p, rows, clock)); bad = []; made = 0; d = os.path.join(wd, "silent.mp4.scenes"); os.makedirs(d, exist_ok=True)
@@ -265,6 +349,16 @@ def done(film, now=None):
     now = now or now_utc(); p, why = _film(film, now)
     if not p: log(f"stage: {why}"); return False
     wd = os.path.join(WORK, f"{p['id']}_done"); rows, clock, script = _load(p, wd)
+    from whatifs import paintfilm as PF
+    if PF.is_painted(script):
+        left = _missing(p, rows, clock, script)
+        if left:
+            log(f"stage: {p['id']}: {len(left)} painted segments are missing", "WARN", p["id"])
+            if int(p.get("draws") or 0) < STARTS:
+                try: _ask(p, left, now, script, wd)
+                except SF.Waits as x: log(f"stage: {p['id']}: {x}", "INFO", p["id"])
+            return False
+        return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if p.get("hand") else {})}))
     _rate(p, script, wd, rows, clock)
     with CG.laid_own(script):
         left = _missing(p, rows, clock)

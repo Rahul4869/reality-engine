@@ -1,4 +1,4 @@
-"""THE HAND-IN OF PAINTED PICTURES: every asset of the repository's DRAFT release named "painted" (seen only with contents: write, never public) is checked (a painted, head, head-list or painted-sheet-field name, under 12 MB, a png that opens) and put into the pipeline's Drive under its own name, replacing an older one of the same name; one line says how many were new, replaced and refused, with why. See docs/CURRENT/SYSTEM.md."""
+"""THE HAND-IN OF PAINTED PICTURES: every asset of the repository's DRAFT release named "painted" (seen only with contents: write, never public) is checked (a painted, head, head-list or painted-sheet-field name, under 12 MB, a png that opens, and for a head picture its own measured mouth box in the list beside it) and put into the pipeline's Drive under its own name, replacing an older one of the same name; one line says how many were new, replaced and refused, with why. See docs/CURRENT/SYSTEM.md."""
 import io, json, os, sys, tempfile
 import requests
 from PIL import Image
@@ -19,8 +19,10 @@ def _why_name_size(name, size=None):
     return ""
 
 
-def _check(name, data):
-    """Why this asset is refused, else "": its name, under 12 MB, and a png that opens (a json that parses)."""
+def _check(name, data, heads=None):
+    """Why this asset is refused, else "": its name, under 12 MB, and a png that opens (a json that parses);
+    a head picture also needs its own measured mouth box in its heads list (`heads`: {list name: parsed
+    list} from the same hand-in; without it there is no measured box beside it)."""
     data = data or b""
     if why := _why_name_size(name, len(data)): return why
     if str(name).endswith(".png"):
@@ -30,6 +32,17 @@ def _check(name, data):
                 im.verify()
         except Exception:
             return "the png does not open"
+        if SK.head_parts(name) and SK.mouth_on():
+            lst = SK.head_list_name(name); parsed = (heads or {}).get(lst)
+            entry = parsed.get(SK.head_parts(name)[2]) if isinstance(parsed, dict) else None
+            if entry is None:
+                return f"no measured mouth box in {lst} stands beside it"
+            try:
+                with Image.open(io.BytesIO(data)) as im:
+                    pic = im.convert("RGBA"); pic.load()
+            except Exception:
+                return "the png does not open"
+            return SK.mouth_fault(entry, pic)
         return ""
     try:
         json.loads(data.decode("utf-8"))
@@ -93,13 +106,23 @@ def main(argv=(), fetch_release=None, download=None, put=None):
     metas = (fetch_release or _release_assets)(repo, token)
     dl = download or (lambda m: _download(m, token))
     put = put or _put
+    lists, pre = {}, {}      # the heads lists first, wherever they stand in the release: a head picture is judged beside its own list
+    for m in metas:
+        n0 = str(m.get("name") or "")
+        if _why_name_size(n0, m.get("size")) or not SK.HEADS_NAME.match(n0):
+            continue
+        try:
+            pre[n0] = dl(m); lists[n0] = json.loads(pre[n0].decode("utf-8"))
+        except Exception:
+            lists.pop(n0, None)
     new = replaced = 0; refused = []
     for m in metas:
         name = str(m.get("name") or "")
         if why := _why_name_size(name, m.get("size")):
             refused.append((name, why)); continue
-        data = dl(m)
-        if why := _check(name, data):
+        data = pre.get(name)
+        if data is None: data = dl(m)
+        if why := _check(name, data, lists):
             refused.append((name, why)); continue
         if put(name, data): replaced += 1
         else: new += 1

@@ -143,10 +143,32 @@ def look_inr(sec, most=False):
     from whatifs import filmjudge as FJ, setjudge as SJ
     return SJ.looks_inr(sec) if most else FJ._worst_inr(sec)
 
+def _painted_counting(p=None):
+    """Do the prices reckon a painted film: the cell PAINTED_ON, and this film has not taken the way back (its paper's painted_fallback)."""
+    return bool(S("PAINTED_ON", bool)) and not (isinstance(p, dict) and p.get("painted_fallback"))
+
+def _paint_add(lines, most=False):
+    """paintplan's two asks (the sheets, the shots) at the mode of `lines`: their own lines where the one list carries them, else paintfilm's reckoning of the two asks."""
+    by = {x["key"]: x for x in lines or ()}
+    if "paint_sheets" in by or "paint_shots" in by:
+        return round(float(by.get("paint_sheets", {}).get("inr") or 0) + float(by.get("paint_shots", {}).get("inr") or 0), 2)
+    from whatifs import paintfilm as PF
+    return PF.paint_asks_inr(most=most)
+
+def _paint_delta(lines, most=False):
+    """What a paid_steps sum gains and loses while painted films stand: paintplan's two asks in, the stage's shots and moments out (where the list carries them)."""
+    by = {x["key"]: x for x in lines or ()}
+    return round(_paint_add(lines, most) - float(by.get("writing_shots", {}).get("inr") or 0) - float(by.get("writing_moments", {}).get("inr") or 0), 2)
+
 def writing_inr(no8=False, most=False):
-    """The script: at its usual price (comicwrite's rupees of each step), or at its most (every call of every step at its own stop, comicwrite.most, with the law read whole). Read from the one list (costguard.paid_steps): its writing lines, the moments step after the voices left out."""
+    """The script: at its usual price (comicwrite's rupees of each step), or at its most (every call of every step at its own stop, comicwrite.most, with the law read whole). Read from the one list (costguard.paid_steps): its writing lines, the moments step after the voices left out. While painted films stand: paintplan's two asks in place of the stage's shots (the moments step is never in this sum)."""
     from whatifs import costguard as CG
-    return round(sum(x["inr"] for x in CG.paid_steps("long", most=most, no8=no8) if x["key"].startswith("writing_") and x["key"] not in ("writing_plots", "writing_rooms", "writing_moments")), 2)
+    lines = CG.paid_steps("long", most=most, no8=no8)
+    total = sum(x["inr"] for x in lines if x["key"].startswith("writing_") and x["key"] not in ("writing_plots", "writing_rooms", "writing_moments"))
+    if _painted_counting():
+        by = {x["key"]: x for x in lines}
+        total = total - float(by.get("writing_shots", {}).get("inr") or 0) + _paint_add(lines, most)
+    return round(total, 2)
 
 ORDER = ("script", "voice", "pictures", "check", "door")
 ORDER_S = (540.0, 600.0)        # Job 80: the paper is ordered at so many seconds (comicwrite.order_s); before there is a voice the plan reckons with the top of it (the hold stays SECONDS)
@@ -169,9 +191,13 @@ def _left(p, after):
 
 def rest_inr(p, after):
     """THE STEPS AND LOOKS STILL TO COME after the step `after`, at today's USUAL prices (Job 80): the writing, the voices (of the film's seconds, before there is a voice the top of ORDER_S),
-    the pictures and the two looks."""
+    the pictures and the two looks. While painted films stand: paintplan's two asks with the writing, and the painted sheets (one a four fields, as paid_steps counts them) in place of the pictures."""
     w, v, n, looks = _left(p, after); f = p.get("flags") or {}; sec = float(p.get("seconds") or ORDER_S[1])
-    return (writing_inr(f.get("no8")) + _plot_inr(p) if w else 0.0) + (voice_inr(sec - float(p.get("silent") or 0)) if v else 0.0) + n * picture_inr() + looks * look_inr(sec)
+    pics = n * picture_inr()
+    if _painted_counting(p) and (ORDER.index(after) if after in ORDER else -1) < 2:
+        from whatifs import costguard as CG
+        pics = next((float(x["usual_inr"]) for x in CG.paid_steps("long", pictures=n) if x["key"] == "painted_sheets"), 0.0)
+    return (writing_inr(f.get("no8")) + _plot_inr(p) if w else 0.0) + (voice_inr(sec - float(p.get("silent") or 0)) if v else 0.0) + pics + looks * look_inr(sec)
 
 def _plot_inr(p):
     from whatifs import comicwrite as CW
@@ -193,10 +219,20 @@ def plan_inr(sec=None, no8=False, pictures=None):
     return dict(out, all=round(sum(out.values()), 2))
 
 def price_inr(p):
-    """TODAY'S PRICE OF THE WHOLE FILM at its most, whatever is spent already, read from the one list (costguard.paid_steps): its writing and plots, its rooms, its voices, every picture it buys, its painted places and covers and every look of its check, each call at its own stop, at today's prices."""
+    """TODAY'S PRICE OF THE WHOLE FILM at its most, whatever is spent already, read from the one list (costguard.paid_steps): its writing and plots, its rooms, its voices, every picture it buys, its painted places and covers and every look of its check, each call at its own stop, at today's prices. While painted films stand: paintplan's two asks and the painted sheets, not the stage's shots, moments, skins or pictures; a film that took the way back keeps the stage's reckoning (its skins at their most in place of the sheets)."""
     from whatifs import costguard as CG
     f = p.get("flags") or {}; sec = float(p.get("seconds") or SECONDS[1]); n = int(p["pictures_all"] if "pictures_all" in p else pictures_most(p))
-    return round(sum(x["inr"] for x in CG.paid_steps("long", most=True, two_plots=bool(p.get("two")), seconds=sec, pictures=n, no8=f.get("no8"), again=int(p.get("again") or 0), voice_cheap=bool(f.get("cheap")), silent_s=float(p.get("silent") or 0))), 2)
+    lines = CG.paid_steps("long", most=True, two_plots=bool(p.get("two")), seconds=sec, pictures=n, no8=f.get("no8"), again=int(p.get("again") or 0), voice_cheap=bool(f.get("cheap")), silent_s=float(p.get("silent") or 0))
+    total = sum(x["inr"] for x in lines)
+    if _painted_counting(p):
+        total += _paint_delta(lines, most=True)
+    elif S("PAINTED_ON", bool):
+        by = {x["key"]: x for x in lines}
+        total -= float(by.get("painted_sheets", {}).get("inr") or 0)
+        if S("PLACE_SKINS_ON", bool):
+            from whatifs import storyrun as STR
+            total += 2 * max(0, S("SKINS_FILM_MAX", int)) * (picture_inr() + 2 * STR.look_inr())
+    return round(total, 2)
 
 def _out(fid):
     """What the open orders of this film may cost (tab Orders_Out): an order that a killed job left out is counted at its highest price until it is booked."""
@@ -837,6 +873,37 @@ def bed(script, clock, total, fid, path, rate):
     import numpy as np, soundfile as sf
     from whatifs import comicshots as CS, score as SC, storysound as SS
     mood = MOOD.get(str((script.get("plan") or {}).get("palette") or ""), "PLAYFUL")
+    from whatifs import paintfilm as PF
+    if PF.is_painted(script):      # a painted film: the shots' hits go where the stage's deeds go (apart, lifted over the mix in sound), its rooms and music as a stage film's
+        from whatifs import paintfilm as PF2, stagesound as SO
+        n = max(2, int(total * SS._SR))
+        sp = CS.spans(script["rows"], clock, FPS) if script.get("rows") else []
+        try:
+            room_wave = SO.rooms(script["rows"], sp, n, SS._rng(fid, "stage"), clock, (), None) if sp else np.zeros(n)
+        except Exception as e:
+            log(f"comic film {fid}: its rooms were not laid ({scrub(e)[:100]})", "WARN", fid); room_wave = np.zeros(n)
+        if SC.on(script, total):
+            y, laid = SC.wave(script, clock, total, fid); y = np.asarray(y, dtype=np.float64)[:n]; y = np.pad(y, (0, max(0, n - len(y)))); laid = list(laid or [])
+        else:
+            y = np.array(music(mood, n, fid), dtype=np.float64)[:n]; y = np.pad(y, (0, n - len(y))); laid = []
+        SO.LAST.update(notes=[], plan=[], laid=[], left_out=[], blows=[], hush=None)
+        plan = []
+        for t, name in PF2.hits(script, {"clock": clock, "seconds": total}):
+            eff = SO._eff_name(name); x = SS._rec(eff) if eff else None
+            if x is None:
+                continue
+            t = float(t)
+            if SO.in_bed(eff):
+                SS._put(y, t, x, SOUND_PEAK); laid.append([round(t, 2), eff])
+            else:
+                SO.LAST["blows"].append({"t": round(t, 3), "name": eff, "deep": False, "pitch": 0, "under": SO.LIFT_ROW_DB, "gain": 1.0, "x": None, "build": False})
+                laid.append([round(t, 2), eff])
+            plan.append({"t": round(t, 3), "name": eff, "whence": "hit", "gain": SOUND_PEAK})
+        y = y + np.asarray(room_wave, dtype=np.float64)[:n]
+        SO.LAST.update(plan=sorted(plan, key=lambda e: e["t"]), laid=sorted(laid, key=lambda z: z[0]))
+        if rate != SS._SR:
+            y = np.interp(np.linspace(0, n - 1, int(n * rate / SS._SR)), np.arange(n), y)
+        sf.write(path, y.astype(np.float32), rate); return sorted(laid, key=lambda z: z[0])
     if staged(script):      # a film of our own stage: its rooms and its big moments too (counted on 23 films, 27 Dec 2026: no made-up slap on its first frame)
         from whatifs import stagesound as SO
         return SO.bed(script, clock, total, fid, path, rate, lambda k: music(mood, k, fid), apart=True)      # what is done is laid over the mix (sound)
@@ -876,7 +943,8 @@ def sound(p, script, v, wd, under=0.0, reader=None):
         AB.mix(at("bed.wav"), at("voice.wav"), at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under, spans=v["units"], extra_db=extra,
                hits=[float(t) for t, _n in laid])
         SS.loud(at("mix.wav"))
-        if staged(script): from whatifs import stagesound as SO; SO.lift(at("mix.wav"))      # what is done in it, against the voice, not as low as the music; after loud(), which presses the voice's peaks
+        from whatifs import paintfilm as PF
+        if staged(script) or PF.is_painted(script): from whatifs import stagesound as SO; SO.lift(at("mix.wav"))      # what is done in it, against the voice, not as low as the music; after loud(), which presses the voice's peaks
         VH.duck_file(at("mix.wav"), at("voice.wav"), v["units"], extra_db=extra, hits=[float(t) for t, _n in laid])      # the lifted deeds too: nothing over a word stands loud
         AB.master(at("mix.wav"), [])      # as loud as every film of ours (27 Dec 2026: the whole practice film came out at -19.4 LUFS and would have been held); no lines given: the hush at the end stays a hush
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("silent.mp4"), "-i", at("mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{v['seconds']:.3f}", "-movflags", "+faststart", out], check=True, timeout=900)
@@ -890,7 +958,11 @@ def sound(p, script, v, wd, under=0.0, reader=None):
 
 # ------------------------------------------------------------------ the scenes
 def scenes(p, script, v, wd):
-    """The film without sound by comicshots.film, AT_ONCE scenes at a time; each scene file that is new is kept (its own row), so a later job draws only what is not there."""
+    """The film without sound by comicshots.film, AT_ONCE scenes at a time; each scene file that is new is kept (its own row), so a later job draws only what is not there. A painted film's segments are shared over the machines like the stage's scenes (stagejob, paintfilm's names)."""
+    from whatifs import paintfilm as PF
+    if PF.is_painted(script):
+        from whatifs import stagejob as SJ
+        return SJ.scenes(p, script, v, wd)
     if staged(script):
         from whatifs import stagejob as SJ
         return SJ.scenes(p, script, v, wd)
@@ -915,7 +987,10 @@ def judge(rec, path):
     return CC.verdict(rec, path)
 
 def mend(p, script, ev, wd):
-    """What the check named, alone: a scene is drawn again (of our stage: the shot it names from a plainer paper, for the same paper gives the same picture), a place or a picture bought again (and its scenes drawn again), a line mixed again softer under its voice. Returns how many dB further the bed lies."""
+    """What the check named, alone: a scene is drawn again (of our stage: the shot it names from a plainer paper, for the same paper gives the same picture), a place or a picture bought again (and its scenes drawn again), a line mixed again softer under its voice. Returns how many dB further the bed lies. On a painted film: what is named by scene, row, line, place or picture leads to new shots for those lines (paintfilm.mend), drawn again by scenes()."""
+    from whatifs import paintfilm as PF
+    if PF.is_painted(script):
+        return PF.mend(p, script, ev, wd)
     under = 0.0; d = os.path.join(wd, "silent.mp4.scenes"); rows = script["rows"]; anew = False
     def drop(k):
         for n in os.listdir(d) if os.path.isdir(d) else []:
@@ -987,8 +1062,10 @@ def _covers_failed(p, x):
 def covers(p, script, wd):
     """COVERS covers laid by code on the most used place's picture: our figure enjoying it and another with the opposite face, 1 to 3 words of the title (or its number), the lowest fifth empty. [paths]; the first goes."""
     from PIL import Image, ImageDraw, ImageFont
-    from whatifs import comicfig as CF, growth as GR, clickrules as CK
-    if staged(script):
+    from whatifs import comicfig as CF, growth as GR, clickrules as CK, paintfilm as PF
+    if PF.is_painted(script) and PF.on():      # a painted film's covers are bought loud by paintfilm.covers (its face sheet as reference), stills only as its logged way back
+        return PF.covers(p, script, wd)
+    if staged(script) or PF.is_painted(script):
         loud_one = ""      # one loud cover passing fills the first place; the painted cover fills the other (loudcover)
         try:
             from whatifs import loudcover as LC
@@ -998,7 +1075,7 @@ def covers(p, script, wd):
                 if chosen: loud_one = os.path.join(wd, "loud_one.jpg"); shutil.copyfile(chosen[0], loud_one)
         except (Held, Waits) as x: log(f"comic film {p.get('id')}: its loud covers were not made, the painted cover goes: {scrub(x)[:200]}", "WARN", p.get("id"))
         except Exception as x: log(f"comic film {p.get('id')}: its loud covers failed, the painted cover goes: {scrub(x)[:200]}", "WARN", p.get("id"))
-        if CK.on():      # each cover a picture of its own (clickrules), painted over while COVER_PAINTED_ON stands; where the stage cannot draw here, the frames of the film as before
+        if CK.on() and not PF.is_painted(script):      # each cover a picture of its own (clickrules), painted over while COVER_PAINTED_ON stands; where the stage cannot draw here, the frames of the film as before. On a painted film no cover is painted over a stage drawing: the loud covers, else its strongest shot at full size
             try:
                 import inspect
                 def _before(key):
@@ -1024,7 +1101,7 @@ def covers(p, script, wd):
                 return out
             except (Held, Waits) as x: log(f"comic film {p.get('id')}: its covers were not drawn for themselves, frames of the film serve: {scrub(x)[:200]}", "WARN", p.get("id"))
             except Exception as x: _covers_failed(p, x)
-        out = stage_covers(p, script, wd)
+        out = PF.covers(p, script, wd) if PF.is_painted(script) else stage_covers(p, script, wd)
         if loud_one and out: shutil.copyfile(loud_one, out[0])
         return out
     pics = [x for x in script.get("pictures") or [] if not x["key"].startswith("pic:") and os.path.exists(os.path.join(wd, x["file"]))] or [x for x in script.get("pictures") or [] if os.path.exists(os.path.join(wd, x["file"]))]
@@ -1391,7 +1468,9 @@ def _move_mend(p, script, v, wd):
     silent film is measured for motion by itself (whatifs/moves.py) and the numbers stand in the film's
     record. TELLS (27 Dec 2026): the measure only finds the still places; it never chooses a deed and
     never redraws a row by code - that is the viewer's step below. A measurement that cannot be read is
-    logged and the film goes on."""
+    logged and the film goes on. On a painted film the measure does not run at all (its shots are paintings, not the stage's deeds)."""
+    from whatifs import paintfilm as PF
+    if PF.is_painted(script): return None
     try:
         from whatifs import comicshots as CS, moves as MV, stagerows as SR, wholelook as WL
         if not (WL.on() and MV.on()): return None
@@ -1454,8 +1533,9 @@ def _viewer_ev(script, rows):
 
 def _viewer_back(p, script, v, back, ask=None):
     """TELLS sent back: the rows go to the rows writer as before drawing, with what the stranger saw,
-    in one call at the reshoot step's price; only the rows changed come back. No room: nothing asked."""
-    if not staged(script) or not back: return []
+    in one call at the reshoot step's price; only the rows changed come back. No room: nothing asked. On a painted film the rows writer is not asked: its named lines go back to paintplan instead (_viewer)."""
+    from whatifs import paintfilm as PF
+    if PF.is_painted(script) or not staged(script) or not back: return []
     rows = script.get("rows") or []
     from whatifs import comicwrite as CW, stagewrite as SW
     try: _pays(p, "the rows writer for the rows that tell nothing", CW.inr(CW.STEP_INR["reshoot"]), "check")
@@ -1516,17 +1596,31 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
             if isinstance(got.get("strips"), dict): script["told"] = sorted(int(r) for r in (got["strips"].get("told") or {}) if isinstance(r, int) or str(r).isdigit())
             if not got.get("mend") and not back: break
             if rnd >= VW.rounds(): break
-            ev_rows = []
+            ev_rows = []; ev_whys = {}
+            from whatifs import paintfilm as PF
+            painted = PF.is_painted(script)
             if got.get("mend"):
-                if staged(script): ev_rows += _viewer_stage_mend(script, got["mend"])
+                if painted:
+                    for m in got["mend"]:
+                        for i in m.get("rows") or []:
+                            if isinstance(i, int): ev_rows.append(i); ev_whys[i] = str(m.get("why") or "")
+                elif staged(script): ev_rows += _viewer_stage_mend(script, got["mend"])
                 else:
                     _viewer_tell(script, got["mend"])
                     for m in got["mend"]: ev_rows += [i for i in m.get("rows") or [] if isinstance(i, int)]
-            ev_rows += _viewer_back(p, script, v, back, ask=ask)
+            if painted:
+                for b in back or []:
+                    if isinstance(b, dict) and isinstance(b.get("row"), int): ev_rows.append(b["row"]); ev_whys[b["row"]] = str(b.get("saw") or "")
+            else:
+                ev_rows += _viewer_back(p, script, v, back, ask=ask)
             if not ev_rows: break
             p["viewer_rounds"] = rnd + 1; _keep(p)
-            mend(p, script, {"mend": _viewer_ev(script, ev_rows)}, wd)
-            scenes(p, script, v, wd)
+            if painted:      # what the viewer names by scene or line: new shots for those lines (paintplan once more, with their words), drawn again here (only those segments are missing)
+                mend(p, script, {"mend": [{"scene": i, "row": i, "why": ev_whys.get(i, "")} for i in ev_rows]}, wd)
+                PF.film(p, script, v, wd)
+            else:
+                mend(p, script, {"mend": _viewer_ev(script, ev_rows)}, wd)
+                scenes(p, script, v, wd)
             made = sound(p, script, v, wd, float(p.get("under") or 0))      # the same sound under the new pictures: the clock, the voice and the bed are untouched
             left, back = [], []
     except Exception as x:
@@ -1567,6 +1661,7 @@ def make(p, wd, now, have=None):
     elif out and out.startswith("loudcover"): p.setdefault("loud_lost", []).append(out); _back_in(p); log(f"comic film {p['id']}: the loud cover {out[len('loudcover'):]} was paid by a job that was killed: it is not bought again", "WARN", p["id"])
     elif out == "loudideas":
         p["loud_ideas_lost"] = True; _back_in(p); log(f"comic film {p['id']}: the loud cover ideas were paid by a job that was killed and not kept: they are not asked again", "WARN", p["id"])
+    elif out and out.startswith("paint-"): p.setdefault("painted_lost", []).append(out[len("paint-"):]); _back_in(p); log(f"comic film {p['id']}: the painted sheet {out[len('paint-'):]} was paid by a job that was killed: it is not bought again", "WARN", p["id"])
     elif out and out.startswith("pic-"): p.setdefault("lost", []).append(out[4:]); _back_in(p); log(f"comic film {p['id']}: the picture {out[4:]} was paid by a job that was killed: it is not bought again, its place is drawn flat", "WARN", p["id"])
     elif out == "moments": _own_lost(p, wd)
     elif out: raise Held(f"a paid call ({out}) went out with a job that was killed and was not kept: it is not paid twice")
@@ -1602,13 +1697,28 @@ def make(p, wd, now, have=None):
         from whatifs import stagesound as SO
         v["clock"]["held"] = SO.held(script, v["clock"])
     if "pictures" not in script:
-        if staged(script):      # JOB 91: the shots on the real voice (kept with the pictures below, so a killed job does it again)
-            from whatifs import stagewrite as SW
-            script["rows"] = SW.measure(script["rows"], script["lines"], script.get("paper"), script.get("rooms") or [], v["clock"])
-            script = _own_moments(p, script, v, wd)      # the moments step: after the voices are measured, before any scene is drawn; kept in script.json below
-        script["pictures"] = wanted(script, v["clock"], pictures_most(p)); dump("script.json", script); SF._store(p, "script", wd, ["script.json"])
-        if p.get("out") == "moments": _back_in(p)
-    if staged(script) and "skins" not in script:      # the painted skins of its places, bought once inside its purse and kept in Drive, before any scene is drawn; a skin that cannot be had leaves its place plain and the film goes on
+        from whatifs import paintfilm as PFm
+        if PFm.wanted(p, script):
+            p["step"] = "pictures"; SF._clock(MINUTES["pictures"])
+            PFm.prepare(p, script, v, wd)      # the painted road in the place of measure, moments, skins and pictures; on the way back (painted None) the stage way below is taken as today
+            if PFm.is_painted(script):
+                script["pictures"] = []; dump("script.json", script); SF._store(p, "script", wd, ["script.json"])
+            else:
+                if staged(script):
+                    from whatifs import stagewrite as SW
+                    script["rows"] = SW.measure(script["rows"], script["lines"], script.get("paper"), script.get("rooms") or [], v["clock"])
+                    script = _own_moments(p, script, v, wd)
+                script["pictures"] = wanted(script, v["clock"], pictures_most(p)); dump("script.json", script); SF._store(p, "script", wd, ["script.json"])
+                if p.get("out") == "moments": _back_in(p)
+        else:
+            if staged(script):      # JOB 91: the shots on the real voice (kept with the pictures below, so a killed job does it again)
+                from whatifs import stagewrite as SW
+                script["rows"] = SW.measure(script["rows"], script["lines"], script.get("paper"), script.get("rooms") or [], v["clock"])
+                script = _own_moments(p, script, v, wd)      # the moments step: after the voices are measured, before any scene is drawn; kept in script.json below
+            script["pictures"] = wanted(script, v["clock"], pictures_most(p)); dump("script.json", script); SF._store(p, "script", wd, ["script.json"])
+            if p.get("out") == "moments": _back_in(p)
+    from whatifs import paintfilm as PFm2
+    if staged(script) and not PFm2.is_painted(script) and "skins" not in script:      # the painted skins of its places, bought once inside its purse and kept in Drive, before any scene is drawn; a skin that cannot be had leaves its place plain and the film goes on
         from whatifs import skins
         def _skin_pays(need_inr):
             try:
@@ -1616,7 +1726,7 @@ def make(p, wd, now, have=None):
             except Exception:
                 return False
         script["skins"] = skins.ensure(p, script, wd, pays=_skin_pays); dump("script.json", script); SF._store(p, "script", wd, ["script.json"])
-    p["pictures_all"] = len(script["pictures"]); lost = set(p.get("lost") or []); todo = [x for x in script["pictures"] if f"pic-{x['file'][:-4]}" not in have and x["file"][:-4] not in lost]; p["pictures_left"] = len(todo)
+    p["pictures_all"] = len(script["pictures"]) if not PFm2.is_painted(script) else int(p.get("painted_fields") or len((script.get("painted") or {}).get("fields") or {})); lost = set(p.get("lost") or []); todo = [x for x in script["pictures"] if f"pic-{x['file'][:-4]}" not in have and x["file"][:-4] not in lost]; p["pictures_left"] = len(todo)
     for x in todo:                                                         # 4. the pictures, the most used first, each kept at once
         p["step"] = "pictures"; SF._clock(MINUTES["pictures"]); p["pictures_left"] -= 1; _pays(p, f"the picture {x['file']}", picture_inr(), "pictures")
         _sent(p, "pic-" + x["file"][:-4]); buy(p, x, wd); SF._store(p, "pic-" + x["file"][:-4], wd, [x["file"]], {"key": x["key"]}); _back_in(p)
@@ -1702,7 +1812,12 @@ def short_rec(p, rec, script):
 def record(p, script, v, made):
     """The full record, comic.json (the interface of jobs 73 to 75)."""
     pl = p["plan"]; more = {}
-    if staged(script):      # what the drawer noted of its shots (paper.js, "tell"): comiccheck asks it
+    from whatifs import paintfilm as PF
+    if PF.is_painted(script):      # a painted film: no stage notes, lacks or own faults stand on its record; the check looks at it as at any film (comiccheck, drawer "painted")
+        painted = script.get("painted") or {}
+        more = {"drawer": "painted", "painted": {"sheets": [str(s.get("id") or "") for s in painted.get("sheets") or () if isinstance(s, dict) and s.get("ready")],
+                                                 "fields": len(painted.get("fields") or {}), "shots": len(painted.get("plans") or ()), "strongest": PF.strongest(script, v)}}
+    elif staged(script):      # what the drawer noted of its shots (paper.js, "tell"): comiccheck asks it
         from whatifs import comicstage as CG
         N = CG.LAST["rows"]; more = {"drawer": "stage", **{k: {i: n[k] for i, n in N.items() if k in n} for k in ("life", "inside", "texts")}}
         if CG.LAST["lacks"]: more["lacks"] = dict(CG.LAST["lacks"])

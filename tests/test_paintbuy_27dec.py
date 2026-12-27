@@ -99,10 +99,10 @@ def _sheet_look(same=True, seen=None):
 
 # ------------------------------------------------------------------ the seller door
 def test_the_wide_kind_is_the_films_own_and_its_price_is_the_pictures_price():
-    from whatifs import comicfilm as CF, samplekinds as SK
-    assert PB.KIND == "pic_google_wide" == CF.SELLER
-    assert SK.BODY[PB.KIND]("x", None, (), None, 1, CF.SELLER)["response_format"] == {"type": "image", "aspect_ratio": "16:9", "image_size": "1K"}
-    assert PB.sheet_inr() == pytest.approx(CF.picture_inr())
+    from whatifs import comicfilm as CF, samplekinds as SK, sellers as SL
+    assert PB.KIND == "pic_google_wide2k" and PB.FALLBACK_KIND == CF.SELLER == "pic_google_wide"   # 28 Dec: sheets buy the wide picture at 2K, the films' own wide kind at 1K is the way back
+    assert SK.BODY[PB.KIND]("x", None, (), None, 1, CF.SELLER)["response_format"] == {"type": "image", "aspect_ratio": "16:9", "image_size": "2K"}
+    assert PB.sheet_inr() == pytest.approx(SL.usd(PB.KIND) * core.S("USD_INR", float))
     assert PB.on() is False and core.DEFAULTS["PAINTED_ON"][0] == "FALSE"
 
 
@@ -113,7 +113,7 @@ def test_bought_once_by_film_and_sheet_and_kept_for_the_next_machine(tmp_path):
     two = PB.buy_sheet("SCPB1", _sheet(), wd1, buy=buy, pays=lambda need: True)
     three = PB.buy_sheet("SCPB1", _sheet(), wd2, buy=buy, pays=lambda need: True)
     assert one == two and os.path.exists(one) and os.path.exists(three)
-    assert len(calls) == 1 and calls[0]["kind"] == "pic_google_wide" and "refs" in calls[0]
+    assert len(calls) == 1 and calls[0]["kind"] == "pic_google_wide2k" and "refs" in calls[0]
 
 
 def test_the_money_stop_is_asked_before_the_seller_and_a_no_buys_nothing(tmp_path, monkeypatch):
@@ -132,7 +132,7 @@ def test_the_default_road_is_sellers_buy_with_no_batch(tmp_path, monkeypatch):
         calls.append((kind, text, ep, path, kw)); shutil.copy(_good(str(tmp_path / "s.png")), path); return path
     monkeypatch.setattr(SL, "buy", buy)
     got = PB.buy_sheet("SCPB3", _sheet(sid="door"), str(tmp_path / "w"), pays=lambda need: True)
-    assert got and calls[0][0] == "pic_google_wide" and not any("batch" in str(k) for k in calls[0][4])
+    assert got and calls[0][0] == "pic_google_wide2k" and not any("batch" in str(k) for k in calls[0][4])
 
 
 # ------------------------------------------------------------------ cut and its checks
@@ -253,7 +253,7 @@ def test_a_seller_failure_gives_up_at_once_and_never_raises(tmp_path):
     calls = []
     def buy(*a, **k): calls.append(a); raise RuntimeError("the seller is away")
     rec = PB.sheet_ready("SCPB6", _sheet(sid="down"), str(tmp_path / "w"), buy=buy, pays=lambda need: True)
-    assert not rec["ready"] and len(calls) == 1 and "seller" in rec["fault"]
+    assert not rec["ready"] and [c[0] for c in calls] == ["pic_google_wide2k", "pic_google_wide"] and "seller" in rec["fault"]   # 28 Dec: the 2K refusal tries the 1K kind once, then gives up
 
 
 def test_a_ready_sheets_files_travel_the_painted_road(tmp_path):

@@ -348,6 +348,7 @@ def code_faults(path, rec):
     """([(fault, mend or None)], what was measured) of a made film and its record, Rs 0. A film that cannot be read raises: never a pass."""
     from whatifs import comicshots as CS, qc as QC, setjudge as SJ
     rows, clock = rec["rows"], rec["clock"]; out = []; add = lambda t, what, mend: out.append((_at(t, what), mend)); stage = rec.get("drawer") == "stage"
+    painted = rec.get("drawer") == "painted" or isinstance(rec.get("painted"), dict)      # a painted film: looked at as at any film, never by the stage's notes, lacks or row laws
     ok, q = QC.check_video(str(path), float(rec.get("seconds") or CS.end(clock))); sec = float(q["duration"][1])
     if sec <= 0: raise RuntimeError("the film has no length")
     lo, hi = length_of(rec)
@@ -382,12 +383,12 @@ def code_faults(path, rec):
         if 0 <= s <= sec: placed.setdefault(name, []).append(s)
     for i, r in enumerate(rows):
         s = str((r or {}).get("sound") or "") if isinstance(r, dict) else ""
-        if s and s not in placed:
+        if s and s not in placed and not painted:
             try: t = CS._start(r, clock)
             except Exception: t = 0.0
             add(t, f"row {i}: its sound '{s}' is never placed", mend_of_row(rows, i))
-    for t, i, what in [] if stage else word_faults(path, rows, clock): add(t, f"row {i}: {what}", mend_of_row(rows, i))
-    for f in [] if stage else CS.check(rows, clock):
+    for t, i, what in [] if stage or painted else word_faults(path, rows, clock): add(t, f"row {i}: {what}", mend_of_row(rows, i))
+    for f in [] if stage or painted else CS.check(rows, clock):
         m = re.match(r"row (\d+) at ([\d.]+) s: (.*)", f)
         if m: add(float(m.group(2)), f"row {m.group(1)}: {m.group(3)}", mend_of_row(rows, int(m.group(1)), m.group(3)))
         else: add(0, f, None)
@@ -424,7 +425,7 @@ def alike(row, last, path=None):
     if path:
         best, who = LA.check(LA.signature(str(path)), fid, "comic")
         if best > S("LOOK_SIMILAR_MAX", float): out.append(f"frames: {best:.0%} of them near those of film {who}, over {S('LOOK_SIMILAR_MAX', float):.0%}".replace("%", " per cent"))
-    if isinstance(me.get("rows"), list) and isinstance(me.get("clock"), dict) and me.get("drawer") != "stage":
+    if isinstance(me.get("rows"), list) and isinstance(me.get("clock"), dict) and me.get("drawer") not in ("stage", "painted") and not isinstance(me.get("painted"), dict):
         for f in CS.check(me["rows"], me["clock"]):
             m = re.match(r"row (\d+) at ([\d.]+) s: (.*)", f)
             if m and any(w in m.group(3) for w in INSIDE): out.append(_at(float(m.group(2)), f"row {m.group(1)}: {m.group(3)}"))

@@ -1,13 +1,19 @@
-"""PAINTED SHEETS: buy one wide picture of four fields through the sellers door, cut it by halves, check and key each field, and measure its points; a bad sheet is ordered once more, then given up. See docs/CURRENT/SYSTEM.md."""
+"""PAINTED SHEETS: buy one wide picture of a sheet's fields through the sellers door, cut it by its layout, check and key each field, and measure its points; a bad sheet is ordered once more, then given up. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import base64, json, math, os, re
 
 from whatifs.core import S, WORK, log, scrub
 
-KIND = "pic_google_wide"                 # the wide seller kind of the long films (sellers / samplekinds, as the painted skins use)
-SHEET_KINDS = ("figure", "faces", "place", "things")
+KIND = "pic_google_wide2k"               # the seller kind a sheet is bought with by default (cell PAINT_SHEET_KIND; sellers / samplekinds)
+FALLBACK_KIND = "pic_google_wide"        # the 1K wide kind: the way back when the seller refuses the size
+SHEET_KINDS = ("figure", "faces", "place", "things", "move", "back")
+FIGURE_KINDS = ("figure", "faces", "move", "back")   # the kinds whose fields carry a figure to measure (body, stand, points, same being)
+LAYOUTS = {"row": (4, 1), "grid": (2, 2), "six": (3, 2)}   # (columns, rows) of a sheet's fields, by its "layout"
+REF_SENTENCE = "exactly this character, same face, armour or clothes, colours and proportions"
+INDEX = "painted_index.json"             # in a film's sheet folder: which sheet of which being was bought first, and its cut fields
 EDGES_MIN, GROUND_MIN, GROUND_MAX, BODY_MIN = 0.97, 0.25, 0.92, 0.85
-WIDE_MIN = 1920                          # a field narrower than this is enlarged (storylarge), as a skin is
+WIDE_MIN = 1920                          # a non-figure field narrower than this is enlarged (storylarge), as a skin is
+FIG_MIN = 1300                           # a figure field is enlarged until the sheet's tallest figure is at least this many points high
 PLACE_FLAT_MAX, BLACK_MEAN = 0.60, 16.0
 POINTS_SYSTEM = "You measure points on painted cartoon figures. Answer with JSON only."
 
@@ -41,21 +47,92 @@ def field_name(fid, sheet, field):
 
 
 def _seller_kind():
+    """The kind a sheet is bought with: the cell PAINT_SHEET_KIND when it names a kind of the sellers'
+    table, else the default above (pic_google_wide2k); the 1K kind is the way back (buy_sheet)."""
     try:
-        from whatifs import skins as SK
-        return SK._seller_kind()
+        from whatifs import samplekinds as SK
+        k = str(S("PAINT_SHEET_KIND", str) or "").strip()
+        return k if k in SK.KINDS else KIND
     except Exception:
         return KIND
 
 
 def sheet_inr():
-    """One sheet at today's price: the wide seller at its bound (comicfilm.picture_inr, as a skin)."""
+    """One sheet at today's price: the kind in use at its bound (sellers.usd, as a picture is counted)."""
     try:
-        from whatifs import comicfilm as CF
-        return float(CF.picture_inr())
-    except Exception:
         from whatifs import sellers as SL
-        return float(SL.usd(KIND)) * S("USD_INR", float)
+        return float(SL.usd(_seller_kind())) * S("USD_INR", float)
+    except Exception:
+        return 0.0
+
+
+def _of(sheet):
+    """The being (or place) a sheet is of: its "of" (paintplan's word), or "being" where a caller used that."""
+    if not isinstance(sheet, dict):
+        return ""
+    return str(sheet.get("of") or sheet.get("being") or "").strip()
+
+
+def _index_read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _remember(folder, ep, sheet, fields):
+    """Write down, in the sheet folder, that this sheet was bought for its being and where its cut fields
+    lie, in buying order: the first sheet of a being is the reference for every later one (buy_sheet)."""
+    sid, of = _sid(sheet), _of(sheet)
+    if not sid or not of or not fields:
+        return
+    try:
+        os.makedirs(folder, exist_ok=True); path = os.path.join(folder, INDEX)
+        d = _index_read(path)
+        d[sid] = {"of": of, "kind": str(sheet.get("kind") or ""), "ep": str(ep or ""),
+                  "fields": [{"name": str(f.get("name") or ""), "file": str(f.get("file") or "")}
+                             for f in fields if isinstance(f, dict) and f.get("file")]}
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(d, f)
+        os.replace(tmp, path)
+    except Exception:
+        pass
+
+
+def _ref_field(folder, sheet, refs=()):
+    """ONE reference picture for this sheet, as the seller door takes them (comicfilm.buy hands its
+    people's pictures as refs): a handed-in reference first (the refs argument, then the sheet's own
+    "ref" / "reference" / "refs"), else the first cut field of the first sheet bought for the same
+    being in this folder (its index, in the folder or its fields subfolder). None = this is the first."""
+    if refs:
+        one = refs[0] if isinstance(refs, (list, tuple)) else refs
+        if one:
+            return one
+    if isinstance(sheet, dict):
+        for key in ("ref", "reference"):
+            if sheet.get(key):
+                return sheet[key]
+        own = sheet.get("refs")
+        if isinstance(own, (list, tuple)) and own and own[0]:
+            return own[0]
+        if isinstance(own, str) and own:
+            return own
+    of, sid = _of(sheet), _sid(sheet)
+    if not of:
+        return None
+    for sub in ("", "fields"):
+        for osid, ent in _index_read(os.path.join(folder, sub, INDEX) if sub else os.path.join(folder, INDEX)).items():
+            if osid == sid or not isinstance(ent, dict) or str(ent.get("of") or "").strip().lower() != of.lower():
+                continue
+            for f in ent.get("fields") or []:
+                fp = str(f.get("file") or "") if isinstance(f, dict) else ""
+                if fp and os.path.exists(fp):
+                    return fp
+            break
+    return None
 
 
 def _wd(fid, wd=None):
@@ -92,11 +169,14 @@ def _pays(fid, need_inr, pays=None):
         log(f"no painted sheet is bought: {scrub(e)[:120]}", "WARN", _ep(fid)); return False
 
 
-def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False):
-    """ONE sheet bought through the sellers door (the wide kind, refs empty: no other road stands in the
-    code for a picture buy), kept by film and sheet id in Drive (skins._keep/_fetch) so it is never bought
-    twice. The money stop is asked before the seller, as for a painted place. Returns the file, or None
-    when nothing was bought (the caller goes the stage way; this never stops a film)."""
+def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=()):
+    """ONE sheet bought through the sellers door (cell PAINT_SHEET_KIND, pic_google_wide2k by default;
+    the 1K wide kind is tried once when the seller refuses the size and nothing was billed), kept by film
+    and sheet id in Drive (skins._keep/_fetch) so it is never bought twice. A later sheet of a being is
+    ordered with ONE cut field of its first sheet as the reference picture (refs, as comicfilm.buy hands
+    them to sellers.buy) and the sentence naming exactly this character; the first sheet of a being
+    carries no reference. The money stop is asked before the seller, as for a painted place. Returns
+    the file, or None when nothing was bought (the caller goes the stage way; this never stops a film)."""
     ep, sid = _ep(fid), _sid(sheet)
     text = str(sheet.get("text") or "").strip() if isinstance(sheet, dict) else ""
     if not sid or not text:
@@ -113,22 +193,37 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False):
             pass
     if not _pays(fid, sheet_inr(), pays):
         log(f"no painted sheet is bought for {sid}: the money stop said no", "WARN", ep); return None
+    ref = _ref_field(folder, sheet, refs)
+    refs_list = [ref] if ref else []
+    if ref and REF_SENTENCE not in text:
+        text = f"{text} Use the reference picture: {REF_SENTENCE}."
     kind = _seller_kind()
-    try:
-        if buy is not None:
-            try:
-                buy(kind, text, ep, dest, refs=())
-            except TypeError:
-                buy(kind, text, ep, dest)
-        else:
-            from whatifs import sellers as SL
-            SL.buy(kind, text, ep, dest, refs=())
-    except Exception as e:
-        log(f"the painted sheet {name} was not drawn ({scrub(e)[:120]}): the stage way is taken", "WARN", ep)
+    kinds = [kind] + ([FALLBACK_KIND] if kind != FALLBACK_KIND else [])
+    err = None
+    for k in kinds:
         try:
-            if os.path.exists(dest): os.remove(dest)
-        except OSError:
-            pass
+            if buy is not None:
+                try:
+                    buy(k, text, ep, dest, refs=refs_list)
+                except TypeError:
+                    buy(k, text, ep, dest)
+            else:
+                from whatifs import sellers as SL
+                SL.buy(k, text, ep, dest, refs=refs_list)
+        except Exception as e:
+            err = e
+            try:
+                if os.path.exists(dest): os.remove(dest)
+            except OSError:
+                pass
+            if type(e).__name__ in ("Unsettled", "Refused", "Declined") or k == kinds[-1]:
+                break
+            log(f"the painted sheet {name} was refused as {k} ({scrub(e)[:100]}): the 1K kind is tried", "WARN", ep)
+            continue
+        err = None
+        break
+    if err is not None:
+        log(f"the painted sheet {name} was not drawn ({scrub(err)[:120]}): the stage way is taken", "WARN", ep)
         return None
     if not os.path.exists(dest):
         log(f"the painted sheet {name} brought no file: the stage way is taken", "WARN", ep); return None
@@ -153,12 +248,52 @@ def _ground_mask(rgb, ground):
     return np.zeros(rgb.shape[:2], bool)
 
 
+def _rim_bad(line):
+    """Is one rim row or column the ground colour or a separator: at least half its dots ground-coloured (green or magenta), or nine tenths of it one flat colour (a separator line)?"""
+    import numpy as np
+    a = np.asarray(line)
+    if a.ndim != 2 or not len(a) or a.shape[1] < 3:
+        return False
+    ai = a[:, :3].astype(np.int16); r, g, b = ai[:, 0], ai[:, 1], ai[:, 2]
+    if float((((g - np.maximum(r, b) > 70) & (g > 45)).mean())) >= 0.5:
+        return True
+    if float((((np.minimum(r, b) - g > 70) & (np.minimum(r, b) > 45)).mean())) >= 0.5:
+        return True
+    _v, counts = np.unique(ai.reshape(-1, 3), axis=0, return_counts=True)
+    return float(counts.max() / len(ai)) >= 0.9
+
+
+def _trim_place(rgb):
+    """A place field trimmed inward until no rim row or column is the ground colour or a separator, at most 2 percent a side; still bad there, the field is not usable. Returns (trimmed, faults)."""
+    import numpy as np
+    out = np.asarray(rgb); faults = []
+    if out.ndim != 3 or out.shape[0] < 3 or out.shape[1] < 3:
+        return out, faults
+    sides = (("top", 0), ("bottom", 1), ("left", 2), ("right", 3))
+    trimmed = {name: 0 for name, _k in sides}
+    for name, kind in sides:
+        limit = int(0.02 * (out.shape[0] if kind < 2 else out.shape[1]))
+        while trimmed[name] < limit and out.shape[0] > 2 and out.shape[1] > 2:
+            line = out[0] if kind == 0 else out[-1] if kind == 1 else out[:, 0] if kind == 2 else out[:, -1]
+            if not _rim_bad(line):
+                break
+            out = out[1:] if kind == 0 else out[:-1] if kind == 1 else out[:, 1:] if kind == 2 else out[:, :-1]
+            trimmed[name] += 1
+        line = out[0] if kind == 0 else out[-1] if kind == 1 else out[:, 0] if kind == 2 else out[:, -1]
+        if _rim_bad(line):
+            faults.append(f"the place field is not usable: its {name} rim is still the ground colour or a separator after trimming {trimmed[name]} row(s) or column(s) (at most 2 percent a side).")
+    return out, faults
+
+
 def _checks(rgb, name, kind, ground):
     """A field's faults as sentences ("" list = it passes): for a green or magenta ground the four outer
     edges are ground, the ground is 25 to 92 percent, and the figure is one body of at least 85 percent
-    of all that is not ground; for a place, no flat ground and not nearly black."""
+    of all that is not ground; for a place, no flat ground and not nearly black. A figure field also
+    records its figure: "body" the box of its largest piece as parts of the field and "stand" its
+    lowest point (the box's bottom), so a row or six sheet keeps every pose's size and footing."""
     import cv2, numpy as np
-    faults, info = [], {}
+    faults, info = [], {"body": None, "stand": None}
+    h, w = rgb.shape[:2]
     if kind == "place":
         codes = (rgb[:, :, 0].astype(np.int32) << 16) | (rgb[:, :, 1].astype(np.int32) << 8) | rgb[:, :, 2].astype(np.int32)
         _v, counts = np.unique(codes, return_counts=True); flat = float(counts.max() / codes.size); mean = float(rgb.mean())
@@ -184,21 +319,23 @@ def _checks(rgb, name, kind, ground):
         n, _lab, st, _c = cv2.connectedComponentsWithStats(np.uint8(non))
         largest = int(st[1:, cv2.CC_STAT_AREA].max()) if n > 1 else 0
         info["body_share"] = round(largest / total, 4)
+        if n > 1:
+            comp = st[1 + int(st[1:, cv2.CC_STAT_AREA].argmax())]
+            x0, y0, bw, bh = (int(comp[cv2.CC_STAT_LEFT]), int(comp[cv2.CC_STAT_TOP]),
+                              int(comp[cv2.CC_STAT_WIDTH]), int(comp[cv2.CC_STAT_HEIGHT]))
+            info["body"] = [round(x0 / w, 4), round(y0 / h, 4), round((x0 + bw) / w, 4), round((y0 + bh) / h, 4)]
+            info["stand"] = info["body"][3]
+            info["_box_px"] = [x0, y0, x0 + bw, y0 + bh]
         if largest / total < BODY_MIN:
             faults.append(f"the figure in field '{name}' is broken into pieces and is not one body.")
     return faults, info
 
 
-def _enlarge(path, ep=""):
-    """A field narrower than WIDE_MIN made fine by storylarge (only where it runs: offline nothing is
-    enlarged by itself), as a kept skin is made finer; a broken enlarger stops nothing."""
-    try:
-        from PIL import Image
-        with Image.open(path) as im:
-            w = im.width
-    except Exception:
-        return path
-    if w >= WIDE_MIN:
+def _enlarge(path, ep="", do=True):
+    """A field made fine by storylarge where cut says it must be (only where it runs: offline nothing
+    is enlarged by itself), as a kept skin is made finer; the enlarger keeps the field's own shape,
+    never stretching it; a broken enlarger stops nothing."""
+    if not do:
         return path
     try:
         from whatifs import storylarge as LG
@@ -242,16 +379,35 @@ def _keyed(raw, ground, kind, out, ep=""):
     return out
 
 
+def _defaults(layout):
+    return {"grid": ["front", "three", "side", "back"], "row": ["front", "three", "side", "back"],
+            "six": [f"field{i + 1}" for i in range(6)]}.get(layout, ["front", "three", "side", "back"])
+
+
 def cut(pic, sheet=None, out_dir=None, fid=""):
-    """Cut a sheet picture by halves into its four fields: each field checked, enlarged where it runs
-    and written keyed as a PNG with alpha in out_dir under its field name. Returns {ok, faults,
-    fields: [{name, file, ok, faults, shares}], pic, sheet, kind, ground}; a field that fails is still
-    written (its fault is named), and nothing here raises for a bad picture."""
+    """Cut a sheet picture by its layout into equal fields ("row" four side by side, each a quarter of
+    the width and the full height; "grid" 2 by 2, the sheet's default; "six" 3 by 2): each field
+    checked as a field always is, enlarged where it runs and written keyed as a PNG with alpha in
+    out_dir under its field name. A figure sheet is enlarged as one sheet (storylarge on every field
+    when its tallest figure is under FIG_MIN points high, so a kneeling figure keeps its smaller
+    size: the scale comes from the sheet, never from one box) and no field is ever stretched. Each
+    figure field records "body" and "stand"; a move sheet (kind "move" or layout "six") also carries
+    one "ground_line" in every field and at the top: the median stand of its standing fields (those
+    at least 80 percent as tall as its tallest figure). Returns {ok, faults, fields: [{name, file,
+    ok, faults, shares, body, stand}], pic, sheet, kind, ground, layout, ground_line}; a field that
+    fails is still written (its fault is named), and nothing here raises for a bad picture."""
     sheet = sheet or {}
     kind = str(sheet.get("kind") or "figure"); ground = str(sheet.get("ground") or "green")
+    layout = str(sheet.get("layout") or "grid").lower()
+    if layout not in LAYOUTS:
+        layout = "grid"
+    cols, rows = LAYOUTS[layout]; expected = cols * rows
     sid = _sid(sheet) or "sheet"
-    spec = sheet.get("fields") or [{"name": n} for n in ("front", "three", "side", "back")]
-    names = [str(f.get("name") or f"field{i + 1}") if isinstance(f, dict) else str(f) for i, f in enumerate(spec)]
+    spec = sheet.get("fields") or []
+    defaults = _defaults(layout)
+    names = [(str(f.get("name") or "") if isinstance(f, dict) else str(f)) or (defaults[i] if i < len(defaults) else f"field{i + 1}")
+             for i, f in enumerate(spec)]
+    names += [defaults[i] if i < len(defaults) else f"field{i + 1}" for i in range(len(names), expected)]
     pic = str(pic)
     try:
         from PIL import Image
@@ -259,23 +415,63 @@ def cut(pic, sheet=None, out_dir=None, fid=""):
             im.load(); size = im.size; whole = im.convert("RGB")
     except Exception as e:
         log(f"a painted sheet could not be read ({scrub(e)[:100]})", "WARN", _ep(fid))
-        return {"ok": False, "faults": ["the sheet picture could not be read."], "fields": [], "pic": pic, "sheet": sid, "kind": kind, "ground": ground}
+        return {"ok": False, "faults": ["the sheet picture could not be read."], "fields": [], "pic": pic, "sheet": sid,
+                "kind": kind, "ground": ground, "layout": layout, "ground_line": None}
     folder = str(out_dir or os.path.dirname(os.path.abspath(pic))); os.makedirs(folder, exist_ok=True)
-    w, h = size; mx, my = w // 2, h // 2
-    boxes = [(0, 0, mx, my), (mx, 0, w, my), (0, my, mx, h), (mx, my, w, h)]
-    ep = _ep(fid); records, faults_all = [], []
+    w, h = size
+    xs = [round(i * w / cols) for i in range(cols + 1)]; ys = [round(i * h / rows) for i in range(rows + 1)]
+    boxes = [(xs[c], ys[r], xs[c + 1], ys[r + 1]) for r in range(rows) for c in range(cols)]
+    ep = _ep(fid); faults_all = []
     import numpy as np
+    staged = []
     for i, box in enumerate(boxes):
-        name = names[i] if i < len(names) else f"field{i + 1}"
+        name = names[i]
         crop = whole.crop(box); rgb = np.array(crop)
+        trim_faults = []
+        if kind == "place" and on():      # a place field is trimmed of the green ground and separator at its rim before it is checked or kept (PAINTED_ON FALSE: cut exactly as before)
+            rgb, trim_faults = _trim_place(rgb)
+            from PIL import Image as _Im
+            crop = _Im.fromarray(np.ascontiguousarray(rgb))
         faults, info = _checks(rgb, name, kind, ground)
+        faults = trim_faults + faults
         raw = os.path.join(folder, f".{_slug(sid)}_{_slug(name)}.raw.png"); crop.save(raw)
-        _enlarge(raw, ep)
+        staged.append((name, box, raw, faults, info)); faults_all += faults
+    heights = []
+    for _name, _box, _raw, _faults, info in staged:
+        px = info.get("_box_px")
+        heights.append(float(px[3] - px[1]) if px else 0.0)
+    if kind in FIGURE_KINDS:
+        do = [bool(heights) and max(heights) < FIG_MIN] * len(staged)
+    else:
+        do = [(box[2] - box[0]) < WIDE_MIN for _n, box, _r, _f, _i in staged]
+    is_move = kind == "move" or layout == "six"
+    line = None
+    if is_move:
+        measured = [(float(info["_box_px"][3]) / float(box[3] - box[1]), heights[i])
+                    for i, (_n, box, _r, _f, info) in enumerate(staged) if info.get("_box_px")]
+        if measured:
+            top = max(hh for _s, hh in measured)
+            standing = sorted(s for s, hh in measured if top and hh >= 0.8 * top)
+            if standing:
+                mid = len(standing) // 2
+                line = round(standing[mid] if len(standing) % 2 else (standing[mid - 1] + standing[mid]) / 2, 4)
+    records = []
+    for (name, _box, raw, faults, info), enlarge in zip(staged, do):
+        _enlarge(raw, ep, do=enlarge)
         final = os.path.join(folder, field_name(ep, sid, name)); _keyed(raw, ground, kind, final, ep)
         try: os.remove(raw)
         except OSError: pass
-        records.append(dict({"name": name, "file": final, "ok": not faults, "faults": faults}, **info)); faults_all += faults
-    return {"ok": not faults_all and len(records) == 4, "faults": faults_all, "fields": records, "pic": pic, "sheet": sid, "kind": kind, "ground": ground}
+        shown = {k: v for k, v in info.items() if not k.startswith("_")}
+        rec = dict({"name": name, "file": final, "ok": not faults, "faults": faults}, **shown)
+        rec.setdefault("body", None); rec.setdefault("stand", None)
+        if is_move:
+            rec["ground_line"] = line
+        records.append(rec)
+    out = {"ok": not faults_all and len(records) == expected, "faults": faults_all, "fields": records,
+           "pic": pic, "sheet": sid, "kind": kind, "ground": ground, "layout": layout, "ground_line": line}
+    if out["ok"]:
+        _remember(folder, ep, sheet, records)
+    return out
 
 
 # ------------------------------------------------------------------ points
@@ -380,7 +576,20 @@ def _clean(ans, path, kind, ground):
         centre = [(mouth["x0"] + mouth["x1"]) / 2, (mouth["y0"] + mouth["y1"]) / 2]
         corners = [[mouth["x0"], mouth["y0"]], [mouth["x1"], mouth["y0"]], [mouth["x0"], mouth["y1"]], [mouth["x1"], mouth["y1"]]]
         if inside(centre) and sum(inside(c) for c in corners) >= 3:
-            out["mouth"] = mouth
+            # the hand-in's measured-mouth check (skins.mouth_fault): without it the face is still
+            # used, but no mouth point leaves here, so it is never a speaking one
+            try:
+                from PIL import Image as _Im
+                from whatifs import skins as SK
+                with _Im.open(path) as im:
+                    pic = im.convert("RGBA").copy()
+                fault = SK.mouth_fault({"mouth": mouth}, pic)
+            except Exception:
+                fault = ""
+            if fault:
+                mouth = None
+            else:
+                out["mouth"] = mouth
         else:
             mouth = None
     else:
@@ -411,7 +620,7 @@ def _clean(ans, path, kind, ground):
                 zone = float(ys.min()) + 0.4 * (float(ys.max()) - float(ys.min()) + 1)
                 if any(inside(p) and p[1] * (h - 1) <= zone for p in pts):
                     out["hair"] = pts
-    if kind in ("figure", "faces") and isinstance(ans.get("same"), bool):
+    if kind in FIGURE_KINDS and isinstance(ans.get("same"), bool):
         out["same"] = ans["same"]
     return out
 
@@ -470,7 +679,7 @@ def points(field, kind="figure", ground=None, look=None, episode=None):
               '"mouth": {"x0": 0, "y0": 0, "x1": 0, "y1": 0}, "chest": [x, y], "hair": [[x, y], ...]}. '
               "Each eye's upper is the middle of its upper lid and its lower the middle of its lower lid; the mouth is a box; "
               "the hair is a polygon of at most 14 points around the hair.")
-    if kind in ("figure", "faces"):
+    if kind in FIGURE_KINDS:
         prompt += ' Also answer "same": true or false - is it the same being in every field of its sheet?'
     try:
         images = _images([path])
@@ -480,14 +689,15 @@ def points(field, kind="figure", ground=None, look=None, episode=None):
 
 
 def _points_sheet(field_files, sheet, look, episode):
-    """ONE ask with the sheet's four field pictures: the points of each field and "same" (the same
-    being in all four). Returns ([cleaned points x4], same or None)."""
+    """ONE ask with the sheet's field pictures: the points of each field and "same" (the same
+    being in every field). Returns ([cleaned points, one a field], same or None)."""
     kind, ground = str(sheet.get("kind") or "figure"), str(sheet.get("ground") or "green")
-    prompt = ("PAINTED SHEET POINTS. The four pictures are the four fields of one painted sheet, in order. "
+    n = len(field_files)
+    prompt = (f"PAINTED SHEET POINTS. The {n} pictures are the fields of one painted sheet, in order. "
               "All coordinates are parts of 1 within their own picture: x from the left edge, y from the top edge. "
               'Answer with JSON only: {"fields": [{"eyes": {"left": {"upper": [x, y], "lower": [x, y]}, "right": '
               '{"upper": [x, y], "lower": [x, y]}}, "mouth": {"x0": 0, "y0": 0, "x1": 0, "y1": 0}, "chest": [x, y], '
-              '"hair": [[x, y], ...]}, ...], "same": true or false}. "same" is true only if it is the same being in all four pictures. '
+              f'"hair": [[x, y], ...]}}, ...], "same": true or false}}. "same" is true only if it is the same being in all {n} pictures. '
               "Each eye's upper is the middle of its upper lid and its lower the middle of its lower lid; the mouth is a box; "
               "the hair is a polygon of at most 14 points around the hair.")
     try:
@@ -508,32 +718,37 @@ def _points_sheet(field_files, sheet, look, episode):
 
 # ------------------------------------------------------------------ the sheet, whole
 
-def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None):
-    """Buy a sheet, cut and check it, and (for a figure or faces) measure its points and ask whether
-    it is the same being in all four fields. A sheet that fails the cut checks or "same" is ordered
-    ONCE more with one sentence added that names the fault; then it is given up. Returns {ready,
-    fault, sheet_file, fields, points, same, used, inr}: ready False means the caller goes the stage
-    way. Never raises, never stops a film. A ready record's "used" names are the field files kept in the
-    store: put them in script["skins"]["used"] and skins.lay (comicstage, on the drawing machines) lays
-    them in <stage>/painted, as a painted place travels."""
+def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None, refs=()):
+    """Buy a sheet (its first sheet of a being first: every later sheet of it is ordered with one cut
+    field of the first as its reference picture, see buy_sheet), cut and check it by its layout, and
+    (for a figure, faces, back or move sheet) measure its points and ask whether it is the same being
+    in every field. A sheet that fails the cut checks or "same" is ordered ONCE more with one
+    sentence added that names the fault; then it is given up. Returns {ready, fault, sheet_file,
+    fields, points, same, used, inr, layout, ground_line}: ready False means the caller goes the
+    stage way. Never raises, never stops a film. A ready record's "used" names are the field files
+    kept in the store: put them in script["skins"]["used"] and skins.lay (comicstage, on the drawing
+    machines) lays them in <stage>/painted, as a painted place travels."""
     look = look if look is not None else vision
     ep, sid = _ep(fid), _sid(sheet)
     kind = str(sheet.get("kind") or "") if isinstance(sheet, dict) else ""
     ground = str(sheet.get("ground") or "") if isinstance(sheet, dict) else ""
+    layout = str(sheet.get("layout") or "grid").lower() if isinstance(sheet, dict) else "grid"
     fields = sheet.get("fields") if isinstance(sheet, dict) else None
-    if kind not in SHEET_KINDS or ground not in ("green", "magenta", "none") or not isinstance(fields, list) or len(fields) != 4 or not sid:
+    expected = LAYOUTS.get(layout, (0, 0))[0] * LAYOUTS.get(layout, (0, 0))[1]
+    if kind not in SHEET_KINDS or ground not in ("green", "magenta", "none") or layout not in LAYOUTS or not isinstance(fields, list) or len(fields) != expected or not sid:
         fault = "the painted sheet order itself is not whole, so nothing was bought."
-        return {"ready": False, "fault": fault, "sheet_file": None, "fields": [], "points": None, "same": None, "used": [], "inr": 0.0}
+        return {"ready": False, "fault": fault, "sheet_file": None, "fields": [], "points": None, "same": None, "used": [], "inr": 0.0,
+                "layout": layout if layout in LAYOUTS else "grid", "ground_line": None}
     folder = _wd(fid, wd); fault, spent, last = "", 0.0, {}
     for attempt in range(2):
         trial = dict(sheet)
         if fault:
             trial["text"] = f"{str(sheet.get('text') or '').strip()} {fault}"
-        path = buy_sheet(fid, trial, folder, buy=buy, pays=pays, force=attempt > 0)
+        path = buy_sheet(fid, trial, folder, buy=buy, pays=pays, force=attempt > 0, refs=refs)
         if not path:
             return {"ready": False, "fault": f"the painted sheet {sid} was not bought: the seller or the money stop said no.",
                     "sheet_file": None, "fields": last.get("fields") or [], "points": last.get("points"), "same": last.get("same"),
-                    "used": [], "inr": round(spent, 2)}
+                    "used": [], "inr": round(spent, 2), "layout": layout, "ground_line": last.get("ground_line")}
         spent += sheet_inr()
         last = cut(path, sheet, os.path.join(folder, "fields"), fid=ep)
         if last["faults"]:
@@ -542,11 +757,11 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                 continue
             break
         points_list, same = None, None
-        if kind in ("figure", "faces"):
+        if kind in FIGURE_KINDS:
             points_list, same = _points_sheet([f["file"] for f in last["fields"]], sheet, look, ep)
             if same is not True:
-                fault = ("the four fields do not show the same being." if same is False else
-                         "the look gave no answer on whether the four fields show the same being.")
+                fault = (f"the {expected} fields do not show the same being." if same is False else
+                         f"the look gave no answer on whether the {expected} fields show the same being.")
                 last.update(points=points_list, same=same)
                 if attempt == 0:
                     continue
@@ -559,7 +774,9 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                 SK._keep(name, f["file"])
             except Exception:
                 pass
+        _remember(folder, ep, sheet, last["fields"])
         return {"ready": True, "fault": "", "sheet_file": path, "fields": last["fields"], "points": points_list,
-                "same": same, "used": used, "inr": round(spent, 2)}
+                "same": same, "used": used, "inr": round(spent, 2), "layout": layout, "ground_line": last.get("ground_line")}
     return {"ready": False, "fault": fault, "sheet_file": last.get("pic"), "fields": last.get("fields") or [],
-            "points": last.get("points"), "same": last.get("same"), "used": [], "inr": round(spent, 2)}
+            "points": last.get("points"), "same": last.get("same"), "used": [], "inr": round(spent, 2),
+            "layout": layout, "ground_line": last.get("ground_line")}

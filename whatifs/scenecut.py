@@ -57,6 +57,14 @@ def limit():
 
 def on(): return S("SCENE_ON", bool) and limit() > 0
 
+def _painted(script):
+    """Who draws this film's Short: the painted road (whatifs/paintcut.py) only while PAINTED_ON stands and the long film has script["painted"]; else the stage's road, unchanged."""
+    try:
+        from whatifs import paintcut as PC
+        return bool(PC.on() and isinstance((script or {}).get("painted"), dict) and "plans" in (script.get("painted") or {}))
+    except Exception:
+        return False
+
 def learn_on():
     """Is the scene learning on (cell SCENE_LEARN_ON, shipped TRUE)? Off = the plain choice, the record still kept."""
     try: return bool(S("SCENE_LEARN_ON", bool))
@@ -1177,7 +1185,7 @@ def _run(lid, now):
         except Exception: pass
     if not p:
         taken = [x["scene"] for x in st["made"]]
-        if script.get("drawer") != "stage": st["no"] = "it was not drawn by our stage"
+        if script.get("drawer") != "stage" and not _painted(script): st["no"] = "it was not drawn by our stage"
         else:
             c = None
             queued = [x for x in st.get("plan") or [] if x.get("scene") not in taken]
@@ -1212,6 +1220,15 @@ def _run(lid, now):
         _keep(lid, st, now)
     one = {"id": ep}; silent = os.path.join(wd, "silent.mp4")
     if "silent" in SF._rows(one): SF._back(one, wd, "silent")
+    elif _painted(script):
+        from whatifs import paintcut as PC
+        painted = script.get("painted") or {}
+        SF._back({"id": lid}, src, "film")      # its painted pictures travel with the film's kept files
+        at = times(voice); a = at[p["w"]][0] if p.get("pre") and p.get("w") in at else p["t0"]
+        first, last = PC.slice_for_window(painted.get("shots") or [], a, p["t1"])
+        ups = PC.upright(painted.get("plans"), painted.get("shots") or [], painted.get("fields") or {}, first, last, folder=src)
+        PC.draw(ups, src, wd, silent)
+        SF._store(one, "silent", wd, ["silent.mp4"])
     else:
         with CG.laid_own(script):      # the film's written own scenes, laid for this drawing and taken away after: an upright cut of a moment draws it as the film drew it
             draw(paper(script, voice, p), wd, silent)
