@@ -253,11 +253,21 @@ console.log(JSON.stringify({cols: FX.FX_COLS, n: pool.dust.filter(m => m.visible
         assert max(rgb) <= 215 and lum < 0.82, (key, hx, rgb)      # the ground's own warm colours, never white
     assert got["cols"]["dustLight"].lower() not in ("#ffffff", "#fff", "#fefefe")
 
+def _family():
+    """Six places of people who only talk, listen, laugh or stand: rows as the drawer takes them, their lines and an estimated clock (made here: no file outside the repository)."""
+    from whatifs import comicwrite as CW
+    shots = [("livingroom", "evening", "waist", "talk", "listen"), ("bathroom", "night", "waist", "talk", "listen"), ("classroom", "day", "waist", "talk", "listen"), ("hospital", "night", "waist", "talk", None),
+             ("restaurant", "evening", "waist", "laugh", "listen"), ("livingroom", "evening", "face", "talk", "listen"), ("rooftop", "night", "whole", "idle", None)]
+    lines = [CW.read_line({"say": "One of them says something and the other one waits for a while.", "who": "hero", "place": s[0], "face": "calm"}) for s in shots]
+    man = lambda name, spot, act, to: {"person": name, "spot": spot, "to_spot": None, "action": act, "target": None, "faces": to, "face": "calm", "holds": None}
+    rows = [{"line": i, "word": 0, "kind": "scene", "place": p, "set": p, "light": light, "camera": {"view": "front", "on": "all", "size": size, "move": "push"},
+             "who": [man("hero", "talk_l", a, "father")] + ([man("father", "talk_r", b, "hero")] if b else []), "things": [], "insert": None, "beats": [], "wants": "x", "sound": ""} for i, (p, light, size, a, b) in enumerate(shots)]
+    return {"rows": rows, "lines": lines, "clock": CW.estimate(lines)}
+
 def test_the_family_scene_without_deeds_draws_no_effect_at_all():
-    """gt/family_film.json (490 frames, talk/listen/laugh/idle only): no row plans an effect, and with the options paper.js
+    """_family() (talk/listen/laugh/idle only): no row plans an effect, and with the options paper.js
     passes (no clouds asked, a far veil) an update draws nothing and leaves the veil off, so every frame is as before."""
-    import json as _json
-    fam = _json.loads((ROOT / "gt" / "family_film.json").read_text(encoding="utf-8"))
+    fam = _family()
     for r in fam["rows"]:
         for p in r["who"]:
             assert p["action"] in ("talk", "listen", "laugh", "idle", "sit"), r
@@ -285,7 +295,7 @@ def test_the_family_scene_without_deeds_is_pixel_identical_without_effects(tmp_p
     import numpy as np
     from PIL import Image
     from whatifs import comicstage as CG
-    fam = json.loads((ROOT / "gt" / "family_film.json").read_text(encoding="utf-8"))
+    fam = _family()
     clock = dict(fam["clock"], said=fam["lines"])
     for k in range(len(CG.scenes(fam["rows"]))):
         p0 = CG.paper(fam["rows"], clock, k)

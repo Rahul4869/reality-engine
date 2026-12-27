@@ -453,6 +453,7 @@ def _moved(got):
     if (was and was != got) or (not was and env("G_REFRESH_YT")):
         now = iso(); st = store(); had = [f"{k} was '{S(k)}'" for k in (*OF_THE_CHANNEL, "JUDGE_FROM")]; n = 0
         set_setting("YT_CHANNEL_MOVED_AT", now)
+        if was: set_setting("YT_CHANNEL_REPLACED_AT", now)      # one marked channel for another; not the first marking of our own
         for r in st.rows(LIFE.TAB):
             if not str(r.get("verdict") or "").startswith(OLD_CHANNEL): st.update(LIFE.TAB, "yt_id", r["yt_id"], {"closed": r.get("closed") or now, "verdict": f"{OLD_CHANNEL}{r.get('verdict') or ''}"}); n += 1
         log(f"a new YouTube channel is marked: the cells that spoke of the old one are emptied ({'; '.join(had)}), {n} rows of tab Lifetime are closed as the old channel's, our films count from {now}")
@@ -464,8 +465,7 @@ OLD_CHANNEL = "Of the old channel. "
 
 def old_channel_film(row):
     from whatifs import storyshort as ST
-    if ST.told(row): return False      # a story is made for the new channel only (story_waits): it waited for the mark, and it goes
-    moved = parse_iso(S("YT_CHANNEL_MOVED_AT"))
+    moved = parse_iso(S("YT_CHANNEL_REPLACED_AT" if ST.told(row) else "YT_CHANNEL_MOVED_AT"))      # a story is made for our own channel only (story_waits): one that waited for its first mark goes
     made = parse_iso(row.get("made")) or parse_iso(row.get("ts"))
     return bool(moved and made and made < moved)
 
