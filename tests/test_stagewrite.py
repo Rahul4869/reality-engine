@@ -22,10 +22,10 @@ def test_a_the_cell_is_stage_as_shipped():
     assert core.DEFAULTS["COMIC_DRAWER"][0] == "stage" and '"stage"' in core.DEFAULTS["COMIC_DRAWER"][1]
 
 
-@pytest.mark.parametrize("base, calls_were, rows_were, keys", [(T.Writer, "d6c519727e76bc63ca788dac7de71e55", "65082c691582295867ea2c89072b8107", 3), (T.Shooter, "35deaa3c88b1adbf853d2711a96d472c", "2c76fd9f4cb95eb672d2f36f624b5c32", 4)])
+@pytest.mark.parametrize("base, calls_were, rows_were, keys", [(T.Writer, "d05fe2242ad61832a8df65d26d16232c", "b187c327cf775a6fda97c26b83152191", 3), (T.Shooter, "9520e447166403e69851721795ddf254", "97aecfb4caeb9da5a21472d781252435", 4)])
 def test_a_with_cutout_the_orders_and_the_rows_are_byte_for_byte_as_before(tmp_path, base, calls_were, rows_were, keys, setting):
     setting("COMIC_DRAWER", "cutout")
-    # 26 Dec 2026: taken anew when the made-up lines got the marks of the film laws; with the old lines and no law the four old values still came out byte for byte
+    # 26 Dec 2026: taken anew when the made-up lines got the marks of the film laws; with the old lines and no law the four old values still came out byte for byte (27 Dec: anew for the new last line of the made-up film; the code before it gives the same four values for that line)
     calls = []; got = CW.run(T.IDEA, "G1", ask=_keep_calls(base, calls), work=str(tmp_path), **QUIET)
     assert h(calls) + " " + h(got["rows"]) == calls_were + " " + rows_were
     assert len(calls) == keys and sorted(got) == ["chapters", "left", "lines", "paper", "rows", "rupees", "soft"]
@@ -135,7 +135,7 @@ def test_c_the_order_says_the_nine_points_and_the_picture_rules_and_the_stages_w
     s = ST.shots_system(CW.cast(paper(), SPINE))
     for w in ("3 to 4.5 seconds", "2.9", "starts on a word of a line", '"all"', "one shot in four", "half of the shots are near", "same view and size", "once in two minutes", "every 20 seconds",
               "first two seconds", "No silent walk", "One clear deed", "understood something", "under 1.5 seconds", '"seen"', '"shown"', "to_spot", "held or laid down",
-              "front or three quarters", "at least a third", "chin and hair"):
+              "stand together and look at each other", "hold both", "at least a third", "chin and hair"):
         assert w in s, w
     for words in SR.WORDS.values(): assert "|".join(words) in s or all(w in s for w in words)
     assert "|".join(SR.SPOTS) not in s and "a spot of the line's room" in s and "|".join(SR.ACTIONS) in s and "|".join(SR.FACES) in s and all(k in s for k in SR.KEYS)
@@ -144,7 +144,7 @@ def test_c_the_order_says_the_nine_points_and_the_picture_rules_and_the_stages_w
 def test_c_the_rows_are_written_in_three_parts_with_the_rooms_and_come_out_in_the_stages_form(tmp_path):
     w = Planted(); got = run(tmp_path, w)
     assert w.steps() == ["rooms", "shots", "shots", "shots"] and "THE ROOMS" in w.log[1][2] and "fridge" in w.log[1][2] and "printer" in w.log[3][2] and "printer" not in w.log[1][2] and {x[0] for x in w.log} == {"story_reader"}
-    assert got["drawer"] == "stage" and [r["place"] for r in got["rooms"]] == list(PLACES) and all(tuple(r) == SR.KEYS for r in got["rows"]) and all(tuple(p) == SR.PERSON for r in got["rows"] for p in r["who"])
+    assert got["drawer"] == "stage" and [r["place"] for r in got["rooms"]] == list(PLACES) and all(tuple(r)[:len(SR.KEYS)] == SR.KEYS and set(tuple(r)[len(SR.KEYS):]) <= set(SR.OPTIONAL) for r in got["rows"]) and all(tuple(p) == SR.PERSON for r in got["rows"] for p in r["who"])
     assert (got["rows"][0]["line"], got["rows"][0]["word"]) == (0, 0) and hard(got) == [] and got["rupees"]["usual"] > 0
     assert {p["person"] for r in got["rows"] for p in r["who"]} == {"hero", "Nina", "boss"}, "the names are spelt as the lines spell them: the drawer matches them"
 
@@ -308,7 +308,7 @@ def test_e_the_whole_paper_goes_through_rooms_shots_refused_rows_stand_ins_and_c
     w = Planted(rooms=[cut, None], shots=[rough, json.dumps({"rows": []})[:8], rough, rough]); got = run(tmp_path, w)
     assert w.steps() == ["rooms", "rooms", "shots", "shots", "shots", "shots", "reshoot"] and hard(got) == []
     d = CW.lengths(got["rows"], got["lines"]); assert max(d) <= CW.LONGEST_S and sum(d) / len(d) <= SR.MEAN_MOST and any(r["kind"] == "insert" for r in got["rows"])
-    soft = ST.count_faults(got["rows"], got["lines"]); assert all("no insert for" in f for f in soft), soft
+    soft = ST.count_faults(got["rows"], got["lines"]); assert all("no insert for" in f or "the same view and size as the shot before" in f for f in soft), soft      # 27 Dec 2026: the talk law holds one view through a talk; the same speaker's next row is the same over-shoulder picture
     assert [f for f in got["soft"] if f.startswith("row ")] == soft
 
 

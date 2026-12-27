@@ -11,6 +11,7 @@ T = dt.datetime(2027, 1, 12, 9, tzinfo=dt.timezone.utc)      # half past two in 
 @pytest.fixture
 def january(setting):
     for k, v in (("STORY_ON", "TRUE"), ("PAUSED", "FALSE"), ("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_PER_MONTH", "12"), ("SPLIT_ON", "FALSE"), ("PUSH_ON", "FALSE"), ("LAST_MONTH_CAP", "13250")): setting(k, v)
+    setting("SHORTS_BESIDE_LONG", "12")      # 26 Dec 2026: the stories' top is 20 now; these tests read the pace of twelve a month, so they plant the count they were written with
 
 def _film(k, hours, status="POSTED", yt="V", **kw):
     t = core.iso(T - hours * H); core.store().append("Specials", [dict({"ts": t, "made": t, "id": f"SH{k}", "kind": "short", "slate": f"{ST.MARK}s{k}", "status": status, "yt_id": yt and yt + str(k)}, **kw)])
