@@ -209,7 +209,7 @@ def _texts(row):
             "instagram": {"caption": "\n".join(x for x in (hook, "", title, HOW, tags("instagram")) if x is not None).strip()},
             "facebook": {"description": "\n".join(x for x in (title, hook, HOW, tags("facebook")) if x is not None).strip()}}
 
-FULL_LINE = re.compile(r"^Full story: https://youtu\.be/[\w-]{6,15}$", re.M)
+FULL_LINE = re.compile("^Full story: " + re.escape("https://youtu.be/") + r"[\w-]{6,15}$", re.M)
 def text_issues(platform, text):
     """What is recognisably wrong with a text next to a Short ([] = nothing): an ask (the Short's own rule), a courtroom word (a Short is never a
     trial), a link, more hashtags than the platform's row allows. Only what code can RECOGNISE is named."""
