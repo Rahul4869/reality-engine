@@ -33,7 +33,7 @@ def test_the_snow_is_golden_and_falls():
     a = pic(.5, {"piece": "snow", "n": 300}) - pic(.5); m = np.abs(a).max(2) > 60; assert m.any() and a[m][:, 2].mean() > a[m][:, 0].mean() + 30
 
 
-@pytest.mark.parametrize("name", ["skyfx", "living"])
+@pytest.mark.parametrize("name", ["skyfx", "paintshot"])
 def test_the_command_itself_starts_and_knows_the_new_pieces(name, tmp_path):
     import json, subprocess, sys
     d = [{"piece": "snow", "n": 20}]; (tmp_path / "p.json").write_text(json.dumps({"w": 64, "h": 36, "fps": 10, "secs": .1, "do": d, "layers": d})); r = subprocess.run([sys.executable, "-B", "-m", "whatifs." + name, str(tmp_path / "p.json"), str(tmp_path / "o")], capture_output=True, text=True); assert r.returncode == 0 and (tmp_path / "o" / "f00000.jpg").exists(), r.stderr[-300:]
