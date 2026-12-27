@@ -277,7 +277,8 @@ CAST_TEXT = {"hero": "curly dark hair, glasses, a green cardigan, one orange soc
              "gymman": "a small slim man of 30, a yellow headband, a bright red vest, bare arms, a towel round his neck",
              "oldman": "a small man of 80 bent forward, a flat cap, a brown cardigan, big ears, round glasses",
              "firechief": "a broad man of 50, a dark red coat with two pale bands, a white helmet, a grey moustache",
-             "nurse": "a woman of 28, dark brown skin, hair tied up in a bun, a mint green tunic and trousers, a small watch pinned on her chest"}
+             "nurse": "a woman of 28, dark brown skin, hair tied up in a bun, a mint green tunic and trousers, a small watch pinned on her chest",
+             "referee": "a bald referee in a yellow shirt", "player": "a football player in a red shirt", "player2": "a football player in a blue shirt", "teacher": "a teacher, hair in a bun, red glasses, a pink cardigan", "mum": "a woman, red hair in a tail, a blue coat"}
 CAST_ALSO = {"boss": "grubb"}      # a name the stage draws as one of them
 
 
