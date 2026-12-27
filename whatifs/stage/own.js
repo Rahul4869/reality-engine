@@ -27,3 +27,5 @@ export function trial(m, shots, fps, at) { try { for (const s of shots) for (let
 export function eye(r, asp, c, on = '') { const o = r?.camera; if (!o) return c; if (asp >= 1) return { ...c, ...o }; const P = r.people?.[on]; return { ...c, ...(r.upright || wider(P && Number.isFinite(P.x + P.z) ? { ...o, look: [P.x, o.look[1], P.z] } : o, TALLER)) }; }
 // the mouth of a line is laid over the face that speaks it; its look to the side stays. A face made by hand may name none: then the one of the speaking face stands (an unknown one drew the eyes white)
 export const spoken = (face, talking) => face.px === undefined ? talking : { ...talking, px: face.px };
+// a hand-made scene that says how far the lids are shut is obeyed: in a world that stands still nobody blinks
+export const lids = (hand, natural) => hand && typeof hand.blink === 'number' ? hand.blink : natural;

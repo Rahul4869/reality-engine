@@ -12,3 +12,7 @@ def test_a_hand_made_face_that_speaks_keeps_its_pupils():
 def test_who_sits_is_filmed_where_the_seat_is():
     s = read("paper.js"); at = s.index("const marks = s =>")
     assert "a.seat && !b ? a.seat[0] : a.x" in s[at:at + 400] and "a.seat && !b ? a.seat[2] : a.z" in s[at:at + 400]
+
+def test_nobody_blinks_in_a_world_that_stands_still():
+    out = js("""const O = await import(D.own); return [O.lids({blink: 0}, 0.8), O.lids({}, 0.8), O.lids(null, 0.3), O.lids({blink: 1}, 0)];""", own=(S / "own.js").as_uri())
+    assert out == [0, 0.8, 0.3, 1] and read("paper.js").count("OWN.lids(") == 2
