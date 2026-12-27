@@ -1,0 +1,541 @@
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index cc41f362..fbabad2f 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -230,6 +230,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | TTS_ENGINE | gemini | gemini = Gemini TTS (two speakers per request, expression tags, word timings derived by code) with automatic fallback to Kokoro on failure (a long video; a Short is never voiced by Kokoro: it is not made, and the next pass makes one); kokoro = the Kokoro blended voices [kokoro] |
+ | LIGHT_LEADS_ON | TRUE | TRUE = on a shot of a person or a thing everything else stands at 0.85 of its brightness with its colour kept (not in a street at night), and hair shades in one smooth curve; FALSE = every frame is drawn exactly as before |
+ | SCORE_ON | TRUE | The music follows the story (27 Dec 2026): TRUE = a long film (over 120 s, with shot rows) gets scored music part by part in whatifs/score.py instead of one mood for the whole film; FALSE = one mood as before. A Short and a film without rows are unchanged either way |
++| STAGE_EFFECTS_ON | TRUE | TRUE = drawn effects for every deed on our stage (whatifs/stage/effects.js): dust at a run, a stop, a jump, a fall; impact strokes at a hit, a slap, a stick, a push or a table bang; splashes on wet ground and for a spilled cup; sparks for tyres, metal and a trolley; speed lines only above 2.5 m/s; scraps when papers are thrown or a crowd jumps back by a desk; steam over a hot cup or kettle; far things of the outdoor sets and the airport hall under a thin depth veil; clouds that drift. Code brings them from the row's deeds, its rain, its things, its crowd and its named sounds: at most two kinds in a picture, never on a face, never in a row that is read. FALSE = every frame drawn exactly as before |
+ 
+ **Quality gates**
+ 
+diff --git a/tests/test_effects_27dec.py b/tests/test_effects_27dec.py
+new file mode 100644
+index 00000000..d80f84e2
+--- /dev/null
++++ b/tests/test_effects_27dec.py
+@@ -0,0 +1,184 @@
++"""DRAWN EFFECTS FOR EVERY DEED (27 Dec 2026): whatifs/stage/effects.js. A pool of flat drawn shapes, a pure
++function of the film's time and the row's number, brought by code from the row's deeds at their hit moment
++(actions.js eventOf), its rain, its things, a crowd's jump_back and the sounds that name an effect. At most
++two kinds in one picture, none on a face (shot.js head boxes), none in a row that is read, none in a row
++with "own". Off (STAGE_EFFECTS_ON FALSE) draws exactly as before. Sums only, no browser: node runs them."""
++import json, math, pathlib, subprocess
++STAGE = pathlib.Path(__file__).resolve().parents[1] / "whatifs" / "stage"
++ROOT = pathlib.Path(__file__).resolve().parents[1]
++
++def js(code):
++    head = ("const stub=()=>new Proxy(function(){},{get:(t,k)=>k==='width'?0:k==='measureText'?()=>({width:100}):k===Symbol.toPrimitive?()=>0:stub(),set:()=>true,apply:()=>stub()});"
++            "globalThis.document={createElement:()=>({width:1,height:1,getContext:()=>stub(),style:{},addEventListener(){}})};")
++    r = subprocess.run(["node", "--input-type=module", "-e", head + code], capture_output=True, text=True, timeout=180, cwd=STAGE)
++    assert r.returncode == 0, r.stderr[-1200:]
++    return json.loads(r.stdout.strip().splitlines()[-1])
++
++PRE = """
++const FX = await import('./effects.js');
++const P = (action, over = {}) => ({person: 'hero', action, t0: 0, d: 3, from: [0, 1, 0], to: null, target: null, holds: null, holdPos: null, k: 1, mood: 'calm', ...over});
++const base = (over = {}) => ({fps: 25, row: 3, fromF: 0, toF: 75, light: 'day', sound: '', own: null, kind: 'scene', insert: null, wet: false, place: 'kitchen', things: [], who: [P('idle')], crowd: [], steamAt: [], deskAt: null, ...over});
++const ev = d => FX.planShot(d).map(e => [e.kind, +(e.t0 || 0).toFixed(2), e.speed ? +e.speed.toFixed(1) : 0]);
++const kinds = d => [...new Set(FX.planShot(d).map(e => e.kind))].sort();
++"""
++
++def test_each_kind_comes_at_its_deed_and_only_there():
++    got = js(PRE + """
++const tgt = [0.8, 0.9, 1.0], tbl = [0.5, 0.95, 0.4];
++const out = {
++  dust_run: ev(base({who: [P('run', {to: [3, 1]})]})),
++  dust_jump: ev(base({who: [P('jump')]})).filter(e => e[0] === 'dust'),
++  dust_fall: ev(base({who: [P('fall')]})).filter(e => e[0] === 'dust'),
++  dust_stop: ev(base({who: [P('stop')]})).filter(e => e[0] === 'dust'),
++  dust_stop_short: ev(base({who: [P('stop_short', {target: tgt})]})).filter(e => e[0] === 'dust'),
++  dust_idle: ev(base()),
++  wet_fall: ev(base({wet: true, who: [P('fall')]})),
++  impact_hit: ev(base({who: [P('hit', {target: tgt})]})).filter(e => e[0] === 'impact'),
++  impact_stick: ev(base({who: [P('stick', {target: [1, 1.4, 0.2]})]})).filter(e => e[0] === 'impact'),
++  impact_push: ev(base({who: [P('push', {target: tgt})]})).filter(e => e[0] === 'impact'),
++  impact_put_down: ev(base({who: [P('put_down', {target: tbl})]})).filter(e => e[0] === 'impact'),
++  impact_reach: ev(base({who: [P('reach', {target: tgt})]})),
++  splash_walk_wet: ev(base({wet: true, who: [P('walk', {to: [2, 1]})]})).filter(e => e[0] === 'splash'),
++  splash_walk_dry: ev(base({who: [P('walk', {to: [2, 1]})]})),
++  speed_run_fast: ev(base({who: [P('run', {to: [4.5, 1], d: 1.2})]})).filter(e => e[0] === 'speed'),
++  speed_walk: ev(base({who: [P('walk', {to: [4.5, 1], d: 3})]})),
++  speed_run_slow: ev(base({who: [P('run', {to: [1, 1], d: 3})]})),
++  scraps_throw_paper: ev(base({who: [P('throw', {target: tgt, holds: 'note'})]})).filter(e => e[0] === 'scraps'),
++  scraps_throw_cup: ev(base({who: [P('throw', {target: tgt, holds: 'cup'})]})),
++  scraps_crowd_desk: ev(base({crowd: [{deed: 'jump_back', t0: 1.0}], deskAt: [1, 1, 0.5]})).filter(e => e[0] === 'scraps'),
++  scraps_crowd_no_desk: ev(base({crowd: [{deed: 'jump_back', t0: 1.0}]})).filter(e => e[0] === 'scraps'),
++  steam_cup_thing: ev(base({things: [{what: 'cup', text: '', at: [0.4, 0.95, 0.4]}]})).filter(e => e[0] === 'steam'),
++  steam_kettle_held: ev(base({who: [P('hold', {holds: 'kettle', holdPos: [0.3, 1.1, 0.4]})]})).filter(e => e[0] === 'steam'),
++  steam_none: ev(base()).filter(e => e[0] === 'steam'),
++  snd_table_bang: ev(base({sound: 'table_bang', things: [{what: 'table', text: '', at: tbl}]})).filter(e => e[0] === 'impact'),
++  snd_metal: ev(base({sound: 'metal_clang'})).filter(e => e[0] === 'sparks'),
++  snd_tyres: ev(base({sound: 'tyres', things: [{what: 'bus', text: '', at: [3, 0, 4]}]})).filter(e => e[0] === 'sparks'),
++  snd_splat: ev(base({sound: 'splat', things: [{what: 'cup', text: '', at: [0.4, 0.95, 0.4]}]})).filter(e => e[0] === 'splash'),
++  snd_umbrella_wet: ev(base({sound: 'umbrella_drop', wet: true})).filter(e => e[0] === 'splash' || e[0] === 'dust'),
++  snd_umbrella_dry: ev(base({sound: 'umbrella_drop'})).filter(e => e[0] === 'splash' || e[0] === 'dust'),
++  read_row: FX.planShot(base({who: [P('hit', {target: tgt})], things: [{what: 'note', text: '11 MINUTES', at: [1, 1, 0]}]})),
++  insert_row: FX.planShot(base({kind: 'insert', who: [P('hit', {target: tgt})]})),
++  own_row: FX.planShot(base({own: 'stop', who: [P('hit', {target: tgt})]})),
++};
++console.log(JSON.stringify(out));
++""")
++    assert any(k == "dust" and t < 0.1 for k, t, _ in got["dust_run"]), got["dust_run"]          # somebody starts to run
++    assert len(got["dust_jump"]) == 2 and got["dust_jump"][0][1] < got["dust_jump"][1][1], got["dust_jump"]   # jumps: take-off and lands
++    assert len(got["dust_fall"]) == 1 and 0.3 < got["dust_fall"][0][1] < 0.7, got["dust_fall"]    # falls: at the hit (12 f)
++    assert len(got["dust_stop"]) == 1 and 0.1 < got["dust_stop"][0][1] < 0.45, got["dust_stop"]  # stops short (the skid)
++    assert len(got["dust_stop_short"]) == 1, got["dust_stop_short"]
++    assert [k for k, _, _ in got["wet_fall"]] == ["splash"], got["wet_fall"]                      # wet ground raises no dust
++    assert got["dust_idle"] == [], got["dust_idle"]                                               # and only there
++    for name, lo, hi in (("impact_hit", 0.2, 0.5), ("impact_stick", 0.3, 0.6), ("impact_push", 0.2, 0.5), ("impact_put_down", 0.15, 0.45)):
++        assert len(got[name]) == 1 and lo <= got[name][0][1] <= hi, (name, got[name])
++    assert got["impact_reach"] == [], got["impact_reach"]                                         # a reach touches nothing
++    assert 1 <= len(got["splash_walk_wet"]) <= 8, got["splash_walk_wet"]                          # a step on wet ground
++    assert got["splash_walk_dry"] == [], got["splash_walk_dry"]
++    assert len(got["speed_run_fast"]) == 1 and got["speed_run_fast"][0][2] > 2.5, got["speed_run_fast"]
++    assert all(k != "speed" for k, _, _ in got["speed_walk"]), got["speed_walk"]                  # a walk is under 2.5 m/s
++    assert all(k != "speed" for k, _, _ in got["speed_run_slow"]), got["speed_run_slow"]
++    assert len(got["scraps_throw_paper"]) == 1, got["scraps_throw_paper"]
++    assert all(k != "scraps" for k, _, _ in got["scraps_throw_cup"]), got["scraps_throw_cup"]
++    assert len(got["scraps_crowd_desk"]) == 1 and abs(got["scraps_crowd_desk"][0][1] - 1.12) < 0.05, got["scraps_crowd_desk"]
++    assert got["scraps_crowd_no_desk"] == [], got["scraps_crowd_no_desk"]
++    assert len(got["steam_cup_thing"]) == 1 and got["steam_cup_thing"][0][1] == 0, got["steam_cup_thing"]
++    assert len(got["steam_kettle_held"]) == 1, got["steam_kettle_held"]
++    assert got["steam_none"] == [], got["steam_none"]
++    assert len(got["snd_table_bang"]) == 1, got["snd_table_bang"]
++    assert len(got["snd_metal"]) == 1, got["snd_metal"]
++    assert len(got["snd_tyres"]) == 1, got["snd_tyres"]
++    assert len(got["snd_splat"]) == 1, got["snd_splat"]
++    assert [k for k, _, _ in got["snd_umbrella_wet"]] == ["splash"], got["snd_umbrella_wet"]      # wet ground splashes
++    assert [k for k, _, _ in got["snd_umbrella_dry"]] == ["dust"], got["snd_umbrella_dry"]        # dry ground puffs
++    assert got["read_row"] == [] and got["insert_row"] == [] and got["own_row"] == []             # never where words are read, never in an own row
++
++def test_the_same_second_twice_and_a_part_drawn_alone_give_the_same_picture():
++    got = js(PRE + """
++const THREE = await import('three');
++const descs = [base({row: 1, who: [P('run', {to: [3, 1], target: [1, 0.9, 1]})]}), base({row: 2, fromF: 75, toF: 150, who: [P('hit', {t0: 3, target: [0.8, 0.9, 1]})], things: [{what: 'cup', text: '', at: [0.4, 0.95, 0.4]}]})];
++const plans = descs.map(FX.planShot);
++const again = FX.planShot(descs[0]);
++const cam = {p: [0, 1.4, 5], look: [0.5, 1.1, 0.5], fov: 38};
++const snap = pool => { const o = []; pool.root.traverse(m => { o.push([m.isMesh ? 'm' : 'g', m.visible ? 1 : 0, ...m.position.toArray().map(v => +v.toFixed(5)), ...m.scale.toArray().map(v => +v.toFixed(5)), ...m.quaternion.toArray().map(v => +v.toFixed(5))]); }); return JSON.stringify(o); };
++const pool = FX.makePool(), pool2 = FX.makePool(), shots = {};
++for (const t of [0.15, 0.4, 1.0, 3.4, 3.05, 0.15]) { FX.update(pool, plans.flat(), t, cam, 16 / 9, [], {}); shots[t] = snap(pool); }
++FX.update(pool2, plans.flat(), 0.4, cam, 16 / 9, [], {});           // a part of the scene drawn alone, from its first frame on
++const meshes = pool.root; let n = 0; pool.root.traverse(m => { if (m.isMesh) n++; });
++console.log(JSON.stringify({sameTwice: shots[0.15] === snap(pool), planAgain: JSON.stringify(again) === JSON.stringify(plans[0]), alone: snap(pool2) === shots[0.4], meshes: n, kinds: FX.update(pool, plans.flat(), 0.4, cam, 16 / 9, [], {})}));
++""")
++    assert got["planAgain"] and got["alone"] and got["sameTwice"], got            # drawn alone (another browser, another part) the picture fits
++    assert got["meshes"] <= 60, got["meshes"]                # one pool, made once a scene
++    assert len(got["kinds"]) <= 2, got["kinds"]
++
++def test_no_face_is_covered_and_counts_and_sizes_hold():
++    got = js(PRE + """
++const S = await import('./shot.js');
++const cam = {p: [0, 1.4, 5.2], look: [0, 1.2, 0.6], fov: 38};
++const head = {x: 0, z: 0.6, k: 1, eye: 1.493}, asp = 16 / 9;
++const pool = FX.makePool();
++const count = list => list.filter(m => m.visible).length;   // the slot root's own visibility (an inked group's hull mesh keeps its own flag)
++const visAt = (events, t) => { FX.update(pool, events, t, cam, asp, [head], {}); return {dust: count(pool.dust), impact: count(pool.impact), splash: count(pool.drops), speed: count(pool.speed), scraps: count(pool.scraps), steam: count(pool.steam)}; };
++const onFace = FX.planShot(base({who: [P('hit', {target: [0, 1.6, 0.6]})]}));
++const onChest = FX.planShot(base({who: [P('hit', {target: [0, 0.9, 0.6]})]}));
++const many = FX.planShot(base({wet: true, who: [P('run', {to: [4, 1], d: 1.2, target: [0, 0.9, 1]}), P('hit', {person: 'nina', from: [1, 1], target: [0.5, 0.9, 1]})], things: [{what: 'cup', text: '', at: [0.4, 0.95, 0.4]}]}));
++const face = visAt(onFace, 0.4), chest = visAt(onChest, 0.4), mid = visAt(many, 0.4);
++const dust = visAt(FX.planShot(base({who: [P('run', {to: [3, 1]})]})), 0.2);
++const box = S.pointBox(cam, [0, 0.9, 0.6], asp, 0.13), headBox = S.headBox(cam, head, asp);
++const picked = FX.update(pool, many, 0.4, cam, asp, [head], {});
++console.log(JSON.stringify({face, chest, mid, dust, picked, boxH: box ? box[3] - box[2] : 0, chestY: box ? (box[2] + box[3]) / 2 : null, headBox}));
++""")
++    assert got["face"]["impact"] == 0, got["face"]                       # none on a face (shot.js head boxes)
++    assert 5 <= got["chest"]["impact"] <= 7, got["chest"]                # impact: 5 to 7 tapering strokes
++    assert 3 <= got["dust"]["dust"] <= 6, got["dust"]                    # dust: 3 to 6 puffs
++    assert got["mid"]["speed"] == 0 or 3 <= got["mid"]["speed"] <= 5, got["mid"]
++    assert len(got["picked"]) <= 2, got["picked"]                        # at most two kinds in one picture
++    assert got["headBox"] and 0.03 <= got["boxH"] <= 0.14, got           # an effect is 3 to 14 % of the picture's height here
++    b, h = got["boxH"], got["headBox"]
++    assert not h[2] < got["chestY"] < h[3], got                             # (the chest point itself is plainly below the head box)
++
++def test_the_depth_veil_clouds_and_the_switch():
++    got = js(PRE + """
++const INK = await import('./ink.js');
++const K = {kind: 'outside', root: null, views: {front: {p: [0, 1.6, 9], look: [0, 1.4, 0], fov: 42}}};
++const THREE = await import('three'); K.root = new THREE.Group();
++const bx = new THREE.Mesh(new THREE.BoxGeometry(30, 6, 2), new THREE.MeshBasicMaterial()); bx.position.set(0, 3, -1); K.root.add(bx);
++const room = {root: new THREE.Group(), views: K.views};
++const pool = FX.makePool(), cam = {p: [0, 1.6, 9], look: [0, 1.4, 0], fov: 42};
++const cloudAt = t => { FX.update(pool, [], t, cam, 16 / 9, [], {outdoor: true, sky: '#9fd0f2'}); return pool.clouds.map(m => m.visible ? +m.position.x.toFixed(3) : null); };
++const a = cloudAt(2), b = cloudAt(12);
++console.log(JSON.stringify({veilOn: INK.U.uVeilOn.value, f0: FX.veilFactor(3, 30), f6: FX.veilFactor(6, 30), fmid: FX.veilFactor(18, 30), ffar: FX.veilFactor(80, 30), farOut: FX.veilFarFor('street', K), farIn: FX.veilFarFor('kitchen', room), farAirport: FX.veilFarFor('airport', K), a, b}));
++""")
++    assert got["veilOn"] == 0, got                                       # the shader's veil is off unless a frame turns it on
++    assert got["f0"] == 0 and got["f6"] == 0 and 0 < got["fmid"] < 0.22 and got["ffar"] == 0.22, got   # 0 % at 6 m, at most 22 %
++    assert 12 <= got["farOut"] <= 40 and got["farAirport"] > 6, got     # outdoor sets and the airport hall; a room has none
++    assert got["farIn"] == 0, got
++    assert all(x is not None for x in got["a"]), got                     # clouds over an outdoor sky
++    moved = [round((y - x), 2) for x, y in zip(got["a"], got["b"])]
++    assert any(abs(m) > 1 for m in moved), got                           # and they drift (0.02 of the width a second)
++
++def test_off_is_as_before_and_the_cell_defaults_true(setting):
++    from whatifs.core import DEFAULTS, S
++    assert DEFAULTS["STAGE_EFFECTS_ON"][0] == "TRUE" and S("STAGE_EFFECTS_ON", bool) is True
++    from whatifs import comicstage as CG
++    rows = [dict({"line": 0, "word": 0, "kind": "scene", "place": "kitchen", "light": "night", "camera": {"view": "front", "on": "hero", "size": "waist", "move": "still"},
++                  "who": [{"person": "hero", "spot": "back", "to_spot": None, "action": "run", "target": None, "faces": "you", "face": "calm", "holds": None}],
++                  "things": [], "insert": None, "beats": [], "wants": "", "sound": ""})]
++    clock = {"words": [{"w": "word", "t0": i * 0.5, "t1": i * 0.5 + 0.5} for i in range(4)], "lines": [{"first": 0, "last": 3, "who": ""}]}
++    assert CG.paper(rows, clock, 0)["effects"] == 1
++    setting("STAGE_EFFECTS_ON", "FALSE")
++    assert CG.paper(rows, clock, 0)["effects"] == 0
++    src = (STAGE / "paper.js").read_text(encoding="utf-8")
++    assert "P.effects" in src and "FX.makePool" in src and "FX.planShot" in src, "paper.js must gate the pool on the paper's effects flag"
++    assert src.count("FX.planShot") == 1, "the plan is made once a shot, never a frame"   # drawn time stays the scene's own
++
++def test_drawing_time_grows_by_almost_nothing():
++    got = js(PRE + """
++const pool = FX.makePool();
++const events = FX.planShot(base({wet: true, who: [P('run', {to: [4, 1], d: 1.2, target: [0, 0.9, 1]}), P('hit', {person: 'nina', from: [1, 1], target: [0.5, 0.9, 1]})], things: [{what: 'cup', text: '', at: [0.4, 0.95, 0.4]}]}));
++const cam = {p: [0, 1.4, 5.2], look: [0, 1.2, 0.6], fov: 38};
++const t0 = performance.now(); let nk = 0;
++for (let i = 0; i < 2000; i++) nk += FX.update(pool, events, (i % 250) / 25, cam, 16 / 9, [], {outdoor: true, sky: '#9fd0f2', far: 30}).length;
++console.log(JSON.stringify({ms: performance.now() - t0, kinds: nk}));
++""")
++    assert got["kinds"] > 0, got
++    assert got["ms"] < 600, got        # 2000 pure updates (no render): the per-frame work is a few transforms, not a plan
+diff --git a/tools/gen_docs.py b/tools/gen_docs.py
+index 5ffd93ac..881e15ba 100644
+--- a/tools/gen_docs.py
++++ b/tools/gen_docs.py
+@@ -12,7 +12,7 @@ KEY_SETTINGS = [
+     ("Money", ["BUDGET_CEILING_INR", "BUDGET_FLOOR_INR", "MONTH_CAP_OVERRIDES", "BUDGET_GUARD_PCT", "BREAKOUT_FUND_CAP_INR", "BUDGET_MODE", "STANDARD_MAX_LONG_PER_MONTH"]),
+     ("Schedule and formats", ["PUBLISH_DAYS", "SHORTS_TRACK_ON", "SHORTS_PER_WEEK", "SHORTS_PER_MONTH", "LADDER_ON", "LADDER_WINDOW_DAYS", "SHORT_MASTER_KEEP_DAYS", "SHORTS_BREAKOUT_X", "FOLLOWUP_WITHIN_H", "CASEFILES_ON", "DEEP_TRIAL_ON", "PREPROD_ON", "PAUSED", "SCENE_FELT_OK"]),
+     ("Writers' room and show", ["ROOM_MODE", "ROOM_V2_DRAFTS", "SHOW_MODE", "CONSTITUTION", "BRAIN_ON", "BRAIN_HOLDOUT"]),
+-    ("Pictures, motion, voice", ["ART_STYLE", "FAL_HERO_MODEL", "FAL_STILL_MODEL", "ANIM_SHOTS", "PARTICLES_ON", "LIVING_CHARACTERS_ON", "LIFE_LAYER_ON", "VOICE_ENGINE_PICK", "TTS_ENGINE", "LIGHT_LEADS_ON", "SCORE_ON"]),
++    ("Pictures, motion, voice", ["ART_STYLE", "FAL_HERO_MODEL", "FAL_STILL_MODEL", "ANIM_SHOTS", "PARTICLES_ON", "LIVING_CHARACTERS_ON", "LIFE_LAYER_ON", "VOICE_ENGINE_PICK", "TTS_ENGINE", "LIGHT_LEADS_ON", "SCORE_ON", "STAGE_EFFECTS_ON"]),
+     ("Quality gates", ["CONTRACT_ON", "CONTRACT_OFF", "BREAKOUT_HARD_BAR", "REHOOK_MAX_GAP_SEC", "JOKE_EVERY_SEC_LONG", "VISUAL_CHANGE_MAX_S", "PROMISE_BY_SEC", "IDEA_MIN_VIEWS"]),
+     ("Owner", ["WA_ON", "BUILDS_ON", "DASH_ON"]),
+     ("Knowledge Palace", ["PALACE_ON", "PALACE_PLAYBOOK_TOKENS", "PALACE_PLAYBOOK_TOKENS_BY_DEPT", "PALACE_LIMITS_SHARE", "PALACE_CANON_TOKENS", "PALACE_REVIEW_DAYS", "PALACE_KIND_CAPS"]),
+diff --git a/whatifs/comicstage.py b/whatifs/comicstage.py
+index fdb40cd2..d9e26c2c 100644
+--- a/whatifs/comicstage.py
++++ b/whatifs/comicstage.py
+@@ -224,7 +224,7 @@ def paper(rows, clock, k, fps=SR.FPS):
+     for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
+         who = None if ln is None else clock["lines"][ln].get("who")      # the narrator has no name here: he moves no mouth
+         if who and w["t1"] > t0 and w["t0"] < t1: said.append({"who": who, "w": w.get("w") or "", "t0": round(max(w["t0"], t0) - t0, 3), "t1": round(min(w["t1"], t1) - t0, 3)})
+-    return {"fps": fps, "place": rows[g[0]].get("set") or rows[g[0]].get("place"), "frames": b - a, "t0": t0, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0, **SR.life([rows[i] for i in g])}      # its "crowd" stands in every shot that has none of its own (people_crowd.js)
++    return {"fps": fps, "place": rows[g[0]].get("set") or rows[g[0]].get("place"), "frames": b - a, "t0": t0, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0, "effects": 1 if S("STAGE_EFFECTS_ON", bool) else 0, **SR.life([rows[i] for i in g])}      # its "crowd" stands in every shot that has none of its own (people_crowd.js)
+ 
+ 
+ def ready():
+diff --git a/whatifs/core.py b/whatifs/core.py
+index d7d4ccca..2e612f57 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -670,6 +670,7 @@ DEFAULTS = {
+  "STILL_W": ("1872", "v10.1: still width; 1872x1056 = 1.98 MP is billed as 2 MP, the same price as the old 1632x918, with sharper pictures"), "STILL_H": ("1056", ""),
+  "PARALLAX_ON": ("TRUE", "depth parallax on stills"),
+  "LIGHT_LEADS_ON": ("TRUE", "TRUE = on a shot of a person or a thing everything else stands at 0.85 of its brightness with its colour kept (not in a street at night), and hair shades in one smooth curve; FALSE = every frame is drawn exactly as before"),
++ "STAGE_EFFECTS_ON": ("TRUE", "TRUE = drawn effects for every deed on our stage (whatifs/stage/effects.js): dust at a run, a stop, a jump, a fall; impact strokes at a hit, a slap, a stick, a push or a table bang; splashes on wet ground and for a spilled cup; sparks for tyres, metal and a trolley; speed lines only above 2.5 m/s; scraps when papers are thrown or a crowd jumps back by a desk; steam over a hot cup or kettle; far things of the outdoor sets and the airport hall under a thin depth veil; clouds that drift. Code brings them from the row's deeds, its rain, its things, its crowd and its named sounds: at most two kinds in a picture, never on a face, never in a row that is read. FALSE = every frame drawn exactly as before"),
+  "TALK_LAW_ON": ("TRUE", "TRUE = the talk law (whatifs/talk.py): in a talk the two who speak most stand together, face each other, are mostly seen together from one side of the room, and no walk is faster than a person can go; FALSE = the shot rows exactly as written"),
+  "DRIVE_ARCHIVE": ("TRUE", "copy masters to Google Drive"),
+  "DRIVE_ARCHIVE_KEEP": ("12", "how many archived masters to keep in Drive (v11: 12, so Case Files countdowns have their cases; about 4 GB)"),
+diff --git a/whatifs/scenecut.py b/whatifs/scenecut.py
+index 78074724..91584958 100644
+--- a/whatifs/scenecut.py
++++ b/whatifs/scenecut.py
+@@ -397,7 +397,7 @@ def paper(script, voice, c):
+         for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
+             who = None if ln is None else clock["lines"][ln].get("who")
+             if who and w["t1"] > x and w["t0"] < y: said.append({"who": who, "w": w.get("w") or "", "t0": round(max(w["t0"], x) - x + base, 3), "t1": round(min(w["t1"], y) - x + base, 3)})
+-    return {"fps": FPS, "place": rows[c["s"]].get("set") or rows[c["s"]].get("place"), "frames": b - a + lead, "t0": a / FPS, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0}
++    return {"fps": FPS, "place": rows[c["s"]].get("set") or rows[c["s"]].get("place"), "frames": b - a + lead, "t0": a / FPS, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0, "effects": 1 if S("STAGE_EFFECTS_ON", bool) else 0}
+ 
+ def pieces(voice, c):
+     """[(from, to, seconds it fills)] of the film's sound the Short is made of, cut at word borders."""
+diff --git a/whatifs/stage/effects.js b/whatifs/stage/effects.js
+new file mode 100644
+index 00000000..31ac6b71
+--- /dev/null
++++ b/whatifs/stage/effects.js
+@@ -0,0 +1,206 @@
++// EFFECTS: drawn dust, impact, splash, sparks, speed lines, scraps and steam for every deed, a depth veil on far things and drifting clouds, all a pure function of the film's time and the row's number. See docs/CURRENT/SYSTEM.md.
++import * as THREE from 'three';
++import { mat, inked, U } from './ink.js';
++import { clamp, lerp } from './motion.js';
++import { eventOf, GAITS, WALK4 } from './actions.js';
++import { headBox, pointBox } from './shot.js';
++export const DUR = { dust: 0.45, impact: 0.16, splash: 0.45, sparks: 0.4, scraps: 0.8 };
++export const PRIORITY = ['impact', 'sparks', 'splash', 'dust', 'scraps', 'speed', 'steam'];   // at most two kinds in one picture: the momentary ones first, steam (always there) last
++export const VEIL_MAX = 0.22, VEIL_NEAR = 6;
++export const ROOM_HOT = { kitchen: [[1.55, 1.17, 0.25]] };   // the kettle on the kitchen counter (kitchen.js): steam with no thing in the row
++const ALIAS = { hug: 'comfort', pull: 'pull_resist', cry_c3: 'cry', laugh_c3: 'laugh' }, PI = Math.PI;
++const ih = (n, s = 0) => { let x = (Math.imul(n | 0, 2654435761) + Math.imul((s | 0) + 1, 2246822519)) >>> 0; x ^= x >>> 16; x = Math.imul(x, 3266489917) >>> 0; x ^= x >>> 13; return (x >>> 0) / 4294967296; };   // whole-number hash: the same in every browser
++const actOf = a => ALIAS[a] || a;
++const hitOff = (act, d) => { try { const e = eventOf(act, { d: d || 1, seed: 0, from: { x: 0, z: 0, yaw: 0 } }); return e === null || e === undefined || !Number.isFinite(e) ? null : e; } catch (e) { return null; } };
++// how fast a walking piece goes, by gait() own sums (actions.js): the steps, the rate a piece's seconds allow, the peak speed
++function estMove(p) {
++  const act = actOf(p.action), G = act === 'run' ? (p.mood === 'afraid' ? GAITS.flee : GAITS.run) : act === 'walk' ? (WALK4[p.mood] || WALK4.calm) : act === 'sneak' ? GAITS.sneak : act === 'walk_rec' ? { step: 0.59, rate: 0.44 } : act === 'step_back' ? { step: 0.34, rate: 0.26 } : null;
++  if (!G || !p.to) return { speed: 0, total: 0, rate: 1, n: 0 };
++  const dx = p.to[0] - p.from[0], dz = p.to[1] - p.from[1], L = Math.hypot(dx, dz); if (L < 0.05) return { speed: 0, total: 0, rate: 1, n: 0 };
++  const sz = p.k || 1; let n = Math.max(1, Math.round(L / (G.step * sz))), rate = G.rate * Math.sqrt(sz);
++  if (p.d) rate = clamp(p.d / (n + 1), G.rate * 0.72, G.rate * 1.6); if (G.walk) rate = clamp(rate, 9 / 25, 12 / 25);
++  const total = (n + 1) * rate + 9 / 25; return { speed: (L / n) / rate, total, rate, n };   // gait()'s own speed: a stride divided by its rate (fn.speed in actions.js)
++}
++export const readsRow = d => d.kind === 'insert' || !!d.insert || (d.things || []).some(t => String(t.text || '').trim());
++// veilFactor(dist, far): 0 up to 6 m, rising in a straight line to VEIL_MAX at the far distance, never more
++export function veilFactor(dist, far) { return far > VEIL_NEAR ? VEIL_MAX * clamp((dist - VEIL_NEAR) / (far - VEIL_NEAR)) : 0; }
++export const isOutdoor = (place, K) => !!(place === 'airport' || K?.kind === 'outside');
++// veilFarFor(place, K): how far the farthest wall stands from a view's camera, capped: 0 where no veil lies (a room)
++export function veilFarFor(place, K) {
++  if (!isOutdoor(place, K) || !K?.root || !K?.views) return 0;
++  K.root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(K.root), far = Math.max(12, Math.min(40, ...Object.values(K.views).flatMap(v => {
++    const c = []; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) c.push(Math.hypot(x - v.p[0], y - v.p[1], z - v.p[2])); return c;
++  }))); return far;
++}
++// planShot(desc): the events of one shot, made once for the shot (paper.js), from its deeds at their hit moment,
++// its light (wet), its things, its crowd and its sound. desc = {fps,row,fromF,toF,light,sound,own,kind,insert,wet,place,
++// things:[{what,text,at}], who:[{person,action,t0,d,from:[x,z,yaw],to:[x,z]|null,target:[x,y,z]|null,holds,holdPos,k,mood}],
++// crowd:[{deed,t0,seed}], steamAt:[[x,y,z]], deskAt}. An event = {kind,t0,t1,dur,at,dir,seed,size,speed,from,to,midY,arc}.
++export function planShot(d) {
++  if (d.own || readsRow(d)) return [];
++  const fps = d.fps || 25, tStart = (d.fromF || 0) / fps, dur = Math.max(((d.toF || 0) - (d.fromF || 0)) / fps, 0.05), out = [];
++  const thing = re => (d.things || []).find(t => re.test(t.what) && t.at)?.at || null;
++  const seedOf = (kind, i) => (Math.imul((d.row || 0) + 1, 7919) + Math.imul(PRIORITY.indexOf(kind) + 1, 131) + i * 17) | 0;
++  const push = (kind, t0, at, o = {}) => kind === 'dust' && d.wet ? push('splash', t0, at, o) : out.push({ kind, t0, t1: o.t1 !== undefined ? o.t1 : t0 + (DUR[kind] || 0), dur: DUR[kind] || 0, at, dir: o.dir || [0, 1], seed: seedOf(kind, out.length), size: o.size || 1, speed: o.speed || 0, from: o.from || null, to: o.to || null, midY: o.midY || 0.95, arc: o.arc || 0 });
++  const hits = [];
++  (d.who || []).forEach((p, j) => {
++    const act = actOf(p.action), dd = p.d || 1, t0 = p.t0 !== undefined ? p.t0 : tStart, yaw = p.from[2] || 0, fwd = [Math.sin(yaw), Math.cos(yaw)];
++    const to = p.to, L = to ? Math.hypot(to[0] - p.from[0], to[1] - p.from[1]) : 0, dir = L > 0.05 ? [(to[0] - p.from[0]) / L, (to[1] - p.from[1]) / L] : fwd;
++    const feet = [p.from[0], 0.02, p.from[1]], front = (dist = 0.6, y = 1.15) => [p.from[0] + fwd[0] * dist, y, p.from[1] + fwd[1] * dist];
++    const contact = p.target || front();
++    const off = hitOff(act, dd), hit = off === null ? t0 + 0.45 * dd : t0 + off;
++    if (['hit', 'stick', 'push', 'put_down'].includes(act)) hits.push(hit);
++    const move = estMove(p);
++    if (act === 'run') push('dust', t0 + 0.04, feet, { dir });
++    if (act === 'stop' || act === 'stop_short') push('dust', hit, feet, { dir, size: act === 'stop_short' ? 0.8 : 1 });
++    if (act === 'jump') { push('dust', hit, feet, { dir }); push('dust', off === null ? t0 + 0.6 * dd : t0 + off * 3.08, to ? [to[0], 0.02, to[1]] : feet, { dir }); }
++    if (act === 'fall') push('dust', hit, [p.from[0] + fwd[0] * 0.25, 0.02, p.from[1] + fwd[1] * 0.25], { dir: fwd });
++    if (act === 'dive') push('dust', hit, to ? [to[0], 0.02, to[1]] : [p.from[0] + fwd[0] * 1.2, 0.02, p.from[1] + fwd[1] * 1.2], { dir });
++    if (['hit', 'stick', 'push'].includes(act)) push('impact', hit, contact, { dir });
++    if (act === 'put_down' && contact[1] >= 0.55 && contact[1] <= 1.3) push('impact', hit, contact, { dir });
++    if (act === 'throw' && /paper|note|envelope|booklet/.test(p.holds || '')) push('scraps', hit, contact, { dir });
++    if (/^(cup|kettle)$/.test(p.holds || '') && p.holdPos) push('steam', t0, [p.holdPos[0], p.holdPos[1] + 0.1, p.holdPos[2]], { t1: t0 + dd });
++    if (d.wet && ['walk', 'run', 'sneak', 'walk_rec', 'step_back'].includes(act) && to && move.rate > 0) {
++      for (let tt = t0 + move.rate * 0.9, n = 0; tt < t0 + Math.min(dd, move.total) - 0.05 && n < 8; tt += move.rate, n++) {
++        const f = clamp((tt - t0) / Math.max(move.total, 0.05)); push('splash', tt, [lerp(p.from[0], to[0], f), 0.02, lerp(p.from[1], to[1], f)], { dir });
++      }
++    }
++    if (move.speed > 2.5 && to) push('speed', t0 + Math.min(0.12, 0.15 * dd), feet, { t1: t0 + Math.min(dd, move.total) * 0.94, dir, speed: move.speed, from: [p.from[0], p.from[1]], to: [to[0], to[1]] });
++    if (act === 'dive') { const Dd = L > 0.2 ? L : 1.7, sp = Dd / Math.max(dd, 0.2) * 1.35; if (sp > 2.5) push('speed', t0 + 0.2, feet, { t1: t0 + dd * 0.55, dir, speed: sp, from: [p.from[0], p.from[1]], to: [p.from[0] + dir[0] * Dd, p.from[1] + dir[1] * Dd], midY: 0.75, arc: 0.35 }); }
++  });
++  for (const t of d.things || []) if (/cup|kettle/.test(t.what) && t.at) push('steam', tStart, [t.at[0], t.at[1] + 0.14, t.at[2]], { t1: tStart + dur });
++  for (const s of d.steamAt || []) push('steam', tStart, s, { t1: tStart + dur });
++  const desk = d.deskAt || thing(/desk|counter|table/);
++  for (const c of d.crowd || []) if (c.deed === 'jump_back' && desk) push('scraps', (c.t0 !== undefined ? c.t0 : tStart) + 0.12, [desk[0], Math.max(desk[1], 0.95), desk[2]], { dir: [0, -1] });   // c.t0 is the crowd deed's scene second (people_crowd.js delay); a crowd with none jumps as its shot begins
++  const snd = String(d.sound || '').toLowerCase(), first = d.who && d.who[0], fYaw = first ? (first.from[2] || 0) : 0, fPos = first ? first.from : [0, 0, 0];
++  const frontAt = (dist, y) => [fPos[0] + Math.sin(fYaw) * dist, y, fPos[1] + Math.cos(fYaw) * dist];
++  const sTime = hits.length ? Math.min(...hits) : tStart + 0.4 * dur;
++  if (snd === 'table_bang') { const at = thing(/table|desk|counter/); push('impact', sTime, at ? [at[0], at[1] + 0.04, at[2]] : frontAt(0.6, 0.95), {}); }
++  else if (snd === 'splat') { const at = thing(/cup/); push('splash', sTime, at ? [at[0], Math.max(at[1], 0.02), at[2]] : frontAt(0.4, 0.9), {}); }
++  else if (snd === 'metal_clang' || snd === 'trolley') { const at = thing(/trolley|metal|kettle|tray|pan/) || (first?.target || null); push('sparks', sTime, at || frontAt(0.6, 1), {}); }
++  else if (snd === 'tyres' || snd === 'bus_brakes') { const at = thing(/bus|car|trolley|truck/); push('sparks', sTime, at ? [at[0], 0.35, at[2]] : frontAt(0.8, 0.3), {}); }
++  else if (snd === 'umbrella_drop') { const at = thing(/umbrella/) || (first?.holdPos || null); const pos = at ? [at[0], 0.02, at[2]] : [fPos[0] + Math.sin(fYaw) * 0.5, 0.02, fPos[1] + Math.cos(fYaw) * 0.5]; push(d.wet ? 'splash' : 'dust', sTime, pos, {}); }
++  return out.sort((a, b) => a.t0 - b.t0 || a.seed - b.seed);
++}
++export function activeAt(events, t) {
++  return (events || []).filter(e => e.kind === 'steam' || e.kind === 'speed' ? (t >= e.t0 && t <= e.t1) : (t >= e.t0 && t < e.t0 + (e.dur || DUR[e.kind] || 0)));
++}
++const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _m = new THREE.Matrix4(), X = new THREE.Vector3(1, 0, 0);
++function basis(cam) {   // the camera's forward, right and up, as plain arrays
++  const f = [cam.look[0] - cam.p[0], cam.look[1] - cam.p[1], cam.look[2] - cam.p[2]], fl = Math.hypot(...f) || 1; for (let i = 0; i < 3; i++) f[i] /= fl;
++  let r = [-f[2], 0, f[0]], rl = Math.hypot(r[0], r[2]);   // forward x world-up: the screen's right
++  if (rl < 1e-6) r = [1, 0, 0]; else { r[0] /= rl; r[2] /= rl; }
++  const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
++  return { f, r, u };
++}
++const bodyPos = (e, t) => { const u = clamp((t - e.t0) / Math.max(e.t1 - e.t0, 0.05)), f = u * 0.55 + (u * u * (3 - 2 * u)) * 0.45; return [lerp(e.from[0], e.to[0], f), (e.midY || 0.95) + (e.arc || 0) * Math.sin(PI * u), lerp(e.from[1], e.to[1], f)]; };
++const centreOf = (e, t) => e.kind === 'speed' ? bodyPos(e, t) : e.kind === 'dust' ? [e.at[0], e.at[1] + 0.07, e.at[2]] : e.kind === 'steam' ? [e.at[0], e.at[1] + 0.07, e.at[2]] : e.kind === 'scraps' ? [e.at[0], e.at[1] + 0.1, e.at[2]] : e.at;
++const radiusOf = e => e.kind === 'speed' ? 0.38 : e.kind === 'scraps' ? 0.2 : e.kind === 'splash' ? 0.18 : e.kind === 'dust' ? 0.17 : 0.13;
++export function makePool() {
++  const root = new THREE.Group(); root.name = 'fx';
++  const sph = new THREE.SphereGeometry(1, 14, 10);
++  const cone = new THREE.CylinderGeometry(0.03, 0.5, 1, 4, 1); cone.rotateZ(-PI / 2);
++  const ring = new THREE.TorusGeometry(1, 0.05, 6, 28); ring.rotateX(PI / 2);
++  const plane = new THREE.PlaneGeometry(1, 1.35), box = new THREE.BoxGeometry(1, 1, 1);
++  const dustM = mat('#eef4fb', { fig: 1, rim: 0, shade: '#a9bfe0' }), impM = mat('#fff6e8', { fig: 1, flat: 1, rim: 0 }), spkM = mat('#ffc44d', { fig: 1, flat: 1, rim: 0 }),
++    splM = mat('#cfe8f4', { fig: 1, flat: 1, rim: 0, shade: '#8fb6cc' }), ringM = mat('#e8f4fa', { fig: 1, flat: 1, rim: 0 }), spdM = mat('#f4f7fa', { fig: 1, flat: 1, rim: 0 }),
++    scrM = mat('#f7f1e2', { fig: 1, flat: 1, rim: 0, shade: '#d8cbb2', side: THREE.DoubleSide }), stmM = mat('#eef3f6', { fig: 1, rim: 0, shade: '#b9c8d4' });
++  const cloudMat = mat('#ffffff', { fig: 1, flat: 1, rim: 0 });
++  const put = (o, list) => { o.visible = false; o.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; } }); root.add(o); list.push(o); return o; };
++  const pool = { root, cloudMat, dust: [], impact: [], drops: [], sparks: [], speed: [], scraps: [], steam: [], clouds: [], ring: null };
++  for (let i = 0; i < 6; i++) put(inked(sph, dustM, { line: 0.7 }), pool.dust);
++  for (let i = 0; i < 7; i++) put(inked(cone, impM, { line: 0.6 }), pool.impact);
++  for (let i = 0; i < 5; i++) put(new THREE.Mesh(sph, splM), pool.drops);
++  pool.ring = put(new THREE.Mesh(ring, ringM), []);
++  for (let i = 0; i < 5; i++) put(new THREE.Mesh(cone, spkM), pool.sparks);
++  for (let i = 0; i < 5; i++) put(new THREE.Mesh(box, spdM), pool.speed);
++  for (let i = 0; i < 5; i++) put(new THREE.Mesh(plane, scrM), pool.scraps);
++  for (let i = 0; i < 2; i++) put(inked(sph, stmM, { line: 0.5 }), pool.steam);
++  for (let i = 0; i < 3; i++) put(new THREE.Mesh(sph, cloudMat), pool.clouds);
++  let n = 0; root.traverse(m => { if (m.isMesh) n++; }); pool.meshes = n; return pool;
++}
++function hideAll(pool) {
++  for (const list of [pool.dust, pool.impact, pool.drops, pool.sparks, pool.speed, pool.scraps, pool.steam, pool.clouds]) for (const o of list) o.visible = false;
++  if (pool.ring) pool.ring.visible = false;
++}
++function show(o, x, y, z) { o.visible = true; o.position.set(x, y, z); }
++function drawDust(pool, e, t) {
++  const age = t - e.t0, n = Math.min(6, 3 + Math.floor(ih(e.seed, 1) * 4)), perp = [e.dir[1], -e.dir[0]];
++  for (let i = 0; i < n; i++) { const ui = (age - i * 0.018) / 0.4; if (ui <= 0 || ui >= 1) continue;
++    const h = ih(e.seed, i * 3 + 1), h2 = ih(e.seed, i * 7 + 2), back = 1 - (1 - ui) ** 3, s = 0.06 * (e.size || 1) * (0.55 + 0.75 * h2) * Math.sin(PI * ui ** 0.55);
++    if (s < 0.004) continue; const o = pool.dust[i];
++    show(o, e.at[0] - e.dir[0] * back * (0.05 + 0.2 * h) + perp[0] * ((i % 3) - 1) * 0.055 * (0.4 + ui), e.at[1] + 0.025 + 0.09 * ui * (1 - h2) + 0.02 * ih(e.seed, i * 11 + 3), e.at[2] - e.dir[1] * back * (0.05 + 0.2 * h) + perp[1] * ((i % 3) - 1) * 0.055 * (0.4 + ui));
++    o.scale.set(s, s * 0.78, s); o.rotation.set(0, ih(e.seed, i) * 6, 0); }
++}
++function drawImpact(pool, e, t, bs) {
++  const age = t - e.t0, u = clamp(age / 0.16), env = Math.sin(PI * clamp(u * 1.08, 0, 1)); if (env <= 0.02) return;
++  const n = 5 + Math.floor(ih(e.seed, 5) * 3), jit = ih(e.seed, 99) * 0.8, cx = e.at[0] - bs.f[0] * 0.03, cy = e.at[1] - bs.f[1] * 0.03, cz = e.at[2] - bs.f[2] * 0.03;
++  for (let i = 0; i < n; i++) { const a = (i / n) * 2 * PI + jit, dc = [bs.r[0] * Math.cos(a) + bs.u[0] * Math.sin(a), bs.r[1] * Math.cos(a) + bs.u[1] * Math.sin(a), bs.r[2] * Math.cos(a) + bs.u[2] * Math.sin(a)];
++    const len = (0.05 + 0.045 * ih(e.seed, i * 5 + 6)) * (0.35 + 0.65 * env) * (1 - u * 0.35), dist = 0.07 + 0.07 * u + (ih(e.seed, i * 3 + 4) - 0.5) * 0.02, o = pool.impact[i];
++    show(o, cx + dc[0] * (dist + len / 2), cy + dc[1] * (dist + len / 2), cz + dc[2] * (dist + len / 2));
++    o.quaternion.setFromUnitVectors(X, _a.set(dc[0], dc[1], dc[2])); o.scale.set(len, 0.03 * (0.4 + 0.6 * env), 0.03 * (0.4 + 0.6 * env)); }
++}
++function drawSplash(pool, e, t) {
++  const u = clamp((t - e.t0) / 0.45);
++  if (pool.ring) { const R = 0.05 + 0.2 * u; show(pool.ring, e.at[0], e.at[1] + 0.012, e.at[2]); pool.ring.scale.set(R, 0.35, R); pool.ring.quaternion.identity(); }
++  for (let i = 0; i < 5; i++) { const a = ih(e.seed, i * 3) * 2 * PI, h = ih(e.seed, i * 7 + 1), rr = (0.04 + 0.17 * u) * (0.5 + 0.5 * h), s = 0.018 * (1 - u * 0.35) * (0.7 + 0.6 * ih(e.seed, i * 11));
++    show(pool.drops[i], e.at[0] + Math.cos(a) * rr, e.at[1] + 0.02 + 0.11 * Math.sin(PI * u) * (0.4 + 0.6 * h), e.at[2] + Math.sin(a) * rr); pool.drops[i].scale.setScalar(Math.max(s, 0.003)); }
++}
++function drawSparks(pool, e, t, bs) {
++  const age = t - e.t0, u = clamp(age / 0.4);
++  for (let i = 0; i < 5; i++) { const a = ih(e.seed, i * 3 + 2) * PI, dc = [bs.r[0] * Math.cos(a) + bs.u[0] * Math.sin(a), bs.r[1] * Math.cos(a) + bs.u[1] * Math.sin(a), bs.r[2] * Math.cos(a) + bs.u[2] * Math.sin(a)];
++    const dist = (0.08 + 0.22 * ih(e.seed, i * 7)) * u, len = (0.03 + 0.03 * ih(e.seed, i * 11)) * (1 - u * 0.6), o = pool.sparks[i];
++    show(o, e.at[0] + dc[0] * dist, e.at[1] + dc[1] * dist - 1.4 * age * age, e.at[2] + dc[2] * dist);
++    o.quaternion.setFromUnitVectors(X, _a.set(dc[0], dc[1], dc[2])); o.scale.set(Math.max(len, 0.004), 0.016, 0.016); }
++}
++function drawSpeed(pool, e, t) {
++  const u = clamp((t - e.t0) / Math.max(e.t1 - e.t0, 0.05)), env = Math.sin(PI * u) ** 0.6; if (env < 0.05) return;
++  const c = bodyPos(e, t), dl = Math.hypot(e.dir[0], e.dir[1]) || 1, dx = e.dir[0] / dl, dz = e.dir[1] / dl, px = -dz, pz = dx, n = 3 + Math.floor(ih(e.seed, 3) * 3), ys = [0.55, 1.05, 0.8, 1.25, 0.65];
++  for (let i = 0; i < n; i++) { const side = i % 2 ? -1 : 1, lat = side * (0.27 + 0.15 * ih(e.seed, i * 3 + 1)) * (i > 2 ? 1.3 : 1), len = (0.2 + 0.24 * ih(e.seed, i * 13)) * (0.4 + 0.6 * env) * clamp(e.speed / 3.5, 0.7, 1.3), o = pool.speed[i];
++    show(o, c[0] - dx * (0.18 + 0.3 * ih(e.seed, i * 11)) + px * lat, ys[i % 5], c[2] - dz * (0.18 + 0.3 * ih(e.seed, i * 11)) + pz * lat);
++    o.quaternion.setFromUnitVectors(X, _a.set(dx, 0, dz)); o.scale.set(len, 0.014, 0.014); }
++}
++function drawScraps(pool, e, t) {
++  const age = t - e.t0, u = clamp(age / 0.8), perp = [e.dir[1], -e.dir[0]];
++  for (let i = 0; i < 5; i++) { const h = ih(e.seed, i * 3 + 1), h2 = ih(e.seed, i * 7 + 2), h3 = ih(e.seed, i * 11 + 3), o = pool.scraps[i];
++    show(o, e.at[0] + e.dir[0] * (0.08 + 0.35 * u * (0.5 + h)) + perp[0] * (h2 - 0.5) * 0.3 * u,
++      e.at[1] + 0.05 + 0.2 * Math.sin(PI * Math.min(u * 1.2, 1)) * (0.4 + h3) - 0.22 * u * u + 0.05 * h,
++      e.at[2] + e.dir[1] * (0.08 + 0.35 * u * (0.5 + h)) + perp[1] * (h2 - 0.5) * 0.3 * u);
++    o.rotation.set(ih(e.seed, i) * 6 + t * (2 + h * 3), ih(e.seed, i * 5) * 6 + t * (1.5 + h2 * 2), t * (2.5 + h3 * 2)); o.scale.set(0.09, 0.09, 1); }
++}
++function drawSteam(pool, e, t) {
++  for (let c = 0; c < 2; c++) { const period = 2.3, uu = (((t - e.t0 + c * 1.15) % period) + period) % period / period, s = (0.02 + 0.035 * uu) * Math.sqrt(Math.max(Math.sin(PI * Math.min(uu * 1.15, 1)), 0));
++    if (s < 0.004) continue; const o = pool.steam[c];
++    show(o, e.at[0] + (c ? 0.028 : -0.028) + 0.02 * Math.sin(uu * 8 + e.seed + c * 2) * uu, e.at[1] + 0.04 + 0.17 * uu, e.at[2] + 0.01 * Math.cos(uu * 6 + e.seed));
++    o.scale.set(s * 0.75, s * 2.1, s * 0.75); o.rotation.set(0, 0, 0.35 * Math.sin(uu * 7 + e.seed + c)); }
++}
++function drawClouds(pool, t, camRef, bs, asp, sky) {
++  const D = 30, tan = Math.tan((camRef.fov || 40) * PI / 360), H = 2 * D * tan, W = H * asp, range = 1.5 * W, drift = 0.02 * W * t;
++  if (sky) pool.cloudMat.uniforms.uColor.value.set(sky).lerp(new THREE.Color('#ffffff'), 0.45);
++  _m.makeBasis(_a.set(...bs.r), _b.set(...bs.u), _c.set(...bs.f));
++  for (let i = 0; i < 3; i++) { const base = (ih(77, i * 17) - 0.5) * range, x = (((base + drift) % range) + range) % range - range / 2, yo = H * (0.24 + 0.1 * ih(78, i)), o = pool.clouds[i];
++    show(o, camRef.p[0] + bs.f[0] * D + bs.r[0] * x + bs.u[0] * yo, camRef.p[1] + bs.f[1] * D + bs.r[1] * x + bs.u[1] * yo, camRef.p[2] + bs.f[2] * D + bs.r[2] * x + bs.u[2] * yo);
++    o.quaternion.setFromRotationMatrix(_m); o.scale.set(W * (0.16 + 0.08 * ih(79, i)), H * 0.045, H * 0.02); }
++}
++// update(pool, events, t, cam, asp, heads, opts): lays the pool for the second t, in any order: every slot is
++// set or hidden here, from t and the row alone. heads = [{x,z,k,eye,hair}] (shot.js marks). opts = {outdoor, sky, far}.
++export function update(pool, events, t, cam, asp = 16 / 9, heads = [], opts = {}) {
++  if (!pool) return [];
++  if (opts.far > 0) { U.uVeilOn.value = 1; U.uVeilFar.value = opts.far; if (opts.sky) U.uVeilCol.value.set(opts.sky); } else U.uVeilOn.value = 0;
++  hideAll(pool);
++  if (!cam) return [];
++  const bs = basis(cam), boxes = [];
++  for (const m of heads || []) { const b = headBox(cam, m, asp); if (b) boxes.push(b); }
++  const touching = b => b && boxes.some(h => b[0] < h[1] + 0.005 && b[1] > h[0] - 0.005 && b[2] < h[3] + 0.005 && b[3] > h[2] - 0.005);
++  const cands = activeAt(events, t).filter(e => { const b = pointBox(cam, centreOf(e, t), asp, radiusOf(e)); return b && !touching(b); });
++  const picked = [];
++  for (const kind of PRIORITY) { if (picked.length >= 2) break; const e = cands.find(q => q.kind === kind); if (e) picked.push(e); }
++  for (const e of picked) {
++    if (e.kind === 'dust') drawDust(pool, e, t); else if (e.kind === 'impact') drawImpact(pool, e, t, bs);
++    else if (e.kind === 'splash') drawSplash(pool, e, t); else if (e.kind === 'sparks') drawSparks(pool, e, t, bs);
++    else if (e.kind === 'speed') drawSpeed(pool, e, t); else if (e.kind === 'scraps') drawScraps(pool, e, t);
++    else if (e.kind === 'steam') drawSteam(pool, e, t);
++  }
++  if (opts.outdoor) drawClouds(pool, t, cam, bs, asp, opts.sky);
++  return picked.map(e => e.kind);
++}
+diff --git a/whatifs/stage/ink.js b/whatifs/stage/ink.js
+index 347f844f..91ed6726 100644
+--- a/whatifs/stage/ink.js
++++ b/whatifs/stage/ink.js
+@@ -23,6 +23,7 @@ export const U = { // shared by every material: change once a frame
+   // POOLS of light (law.js pools): at most five hard-edged shapes of light or shade that a place's light state lays on its room. uPN = how many are on
+   uPN: { value: 0 }, uPA: { value: V4() }, uPB: { value: V4() }, uPC: { value: V4() }, uPD: { value: V4() }, uPE: { value: V4() },
+   uOnlyGlow: { value: 0 }, uMirrorOn: { value: 0 }, uMirrorMap: { value: null }, uMirrorMat: { value: new THREE.Matrix4() }, uGrade: { value: new THREE.Vector4(1, 0, 0, 0) },
++  uVeilOn: { value: 0 }, uVeilCol: { value: C('#9db8cc') }, uVeilFar: { value: 0 },   // EFFECTS depth veil (effects.js): far room things under the sky's colour, people and ink hulls never
+ };
+ 
+ const VS = /* glsl */`
+@@ -49,6 +50,7 @@ uniform sampler2D uMap; uniform float uMapMode; uniform vec4 uMapBox; uniform ve
+ uniform vec3 uKeyDir,uKeyFig,uShFig,uKeyRoom,uShRoom,uMoonDir,uMoonCol,uFrCol,uLampCol,uRim,uRimDir,uHairC;
+ uniform float uMoonOn,uFrOn,uFrAng,uLampOn,uRimOn,uVig,uSat,uLead,uLeadOn; uniform vec4 uWin,uLamp; uniform vec2 uRes;
+ uniform float uOnlyGlow,uMirrorOn,uMirrorK; uniform sampler2D uMirrorMap; uniform mat4 uMirrorMat; uniform vec4 uGrade;
++uniform vec3 uVeilCol; uniform float uVeilOn,uVeilFar;
+ varying vec3 vN; varying vec3 vW; varying vec3 vL; varying vec2 vUv2; varying vec3 vV; varying vec3 vO; varying vec3 vHD;
+ uniform float uSkin; uniform float uB[8]; uniform vec4 uSk; uniform vec3 uTone1,uTone2;
+ float st(float a,float x){ float w=fwidth(x)*0.8+1e-4; return smoothstep(a-w,a+w,x); }
+@@ -129,6 +131,7 @@ void main(){
+   if(uFig<0.5){ float y=dot(c,vec3(0.299,0.587,0.114)); c=clamp(y+(c-y)*uSat,0.0,1.0); }
+   vec2 v=gl_FragCoord.xy/uRes-0.5; c*=1.0-uVig*smoothstep(0.25,0.75,dot(v,v)*1.9)*(1.0-0.5*uFig);
+   if(uGrade.w>0.5){ float l=dot(c,vec3(0.299,0.587,0.114)); c=(c-0.5)*uGrade.x+0.5; c+=vec3(-0.008,0.002,0.016)*(uGrade.y*(1.0-smoothstep(0.12,0.62,l))); c+=vec3(0.014,0.006,-0.008)*(uGrade.z*smoothstep(0.58,0.92,l)); c=clamp(c,0.0,1.0); }
++  if(uVeilOn>0.5 && uFig<0.5 && uOnlyGlow<0.5 && uVeilFar>6.0){ float vd=length(vW-cameraPosition); c=mix(c,uVeilCol,0.22*clamp((vd-6.0)/(uVeilFar-6.0),0.0,1.0)); }   // EFFECTS veil: 0 at 6 m to at most 22 % at the far wall, by the material's own colour; figures and the glow pass are untouched, and the ink hull (another shader) never veils
+   c*=1.0-0.15*(1.0-uKeep)*uLead;   // LEADS: what is not the one looked at stands at 0.85 of its brightness, its colour kept (asked blind on five scenes, 27 Dec 2026: the person is found first, 5 of 5); the ink hull is another material and is untouched
+   c*=mix(1.0,step(0.5,uGlow)*(1.0-step(0.93,uGlow)*step(uGlow,0.97)),uOnlyGlow);   // 0.95 = lit from inside, no lamp: a room seen through a door throws no halo on what stands in it
+   gl_FragColor=vec4(c,a);
+diff --git a/whatifs/stage/paper.js b/whatifs/stage/paper.js
+index f6a80c28..81576803 100644
+--- a/whatifs/stage/paper.js
++++ b/whatifs/stage/paper.js
+@@ -3,6 +3,7 @@
+ import * as THREE from 'three'; import { U } from './ink.js'; import { V } from './shapes.js'; import { mix, E, clamp, lerp } from './motion.js'; import * as ACT from './actions.js'; import * as FC from './face.js'; import { person, LOOKS } from './people.js'; import { talkFace, nod, listen, heardFor } from './mouth.js'; import { sun, aim } from './look.js'; import { split } from './split.js'; import { cardTurn, camera, moveCamera, turned, deeds, sentences, covers, picks, side, keyTo, SIZES, works, held as stands, once, pushed, wider, reactionFor, stopBeside, GAZE_WORDS, gazeKey, gazePoint, whipCamera, leadWide, nearPlan, goodSides, stepBack, BOW, paused, stilled } from './shot.js'; import * as IN from './insert.js'; import { load } from './law.js'; import * as OWN from './own.js';
+ import { stageExtras, solidsOf } from './people_crowd.js';
+ import { lit } from './light.js';
++import * as FX from './effects.js';
+ const maybe = async f => { try { return await import(f); } catch (e) { if (!/Failed to fetch|Importing|error loading/i.test(String(e))) throw e; return {}; } };
+ const NAMES = { hero: 'you', he: 'you', boss: 'grubb' }, INKED = { eyes: 7, face: 6, waist: 4.8, whole: 3.8, thing: 6, room: 3.2 };
+ // an old word is drawn by the new deed, and a two-person deed knows its parts: for comfort the first named is held
+@@ -61,6 +62,10 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
+   const mod = P.place ? await maybe(`./place_${String(P.place).toLowerCase().replace(/[^a-z_]/g, '')}.js`) : {}, K = load(mod.place || (lack('place', P.place), (await import('./place_kitchen.js')).place), { weather: P.shots.some(s => s.light === 'rain') ? 'wet' : 'dry' });      // rain falls on the whole scene or on none of it
+   split(THREE, K.root); sc.add(K.root); const EX = await stageExtras(P, K, sc);      // people behind the actors and animals, when the paper asks (crowd, animals)
+   const leadsOn = !(q.leads === '0' || q.leads === 0 || q.leads === 'false' || P.leads === 0 || P.leads === '0' || P.leads === false); U.uLeadOn.value = leadsOn ? 1 : 0;   // LIGHT_LEADS_ON, handed by the paper (comicstage.py) or the drawer query; absent = on
++  const effectsOn = !(q.effects === '0' || q.effects === 0 || q.effects === 'false' || P.effects === 0 || P.effects === '0' || P.effects === false);   // STAGE_EFFECTS_ON, handed the same way; absent = on. Off: no pool is made and the veil stays 0, so every frame is drawn exactly as before
++  if (!effectsOn) U.uVeilOn.value = 0;
++  const fxPool = effectsOn ? FX.makePool() : null; if (fxPool) sc.add(fxPool.root);
++  const veilFar = effectsOn ? FX.veilFarFor(P.place, K) : 0;
+   const THINGS = await maybe('./things.js'), DEED = n => ACT.DEEDS[n] || (lack('deed', n), ACT.DEEDS.idle), FACE = n => FC.FACES[n] || (lack('face', n), FC.FACES.calm);
+   const all = [...new Set(P.shots.flatMap(s => s.who.map(p => p.person)))], F = {}; for (const n of all) { const lk = NAMES[n] || n; if (!LOOKS[String(lk || '').toLowerCase()]) lack('person', n); const f = F[n] = person(lk); f.seed = all.indexOf(n) * 1.7 + 0.4; f.rest = f.eyeY; sc.add(f.root); }
+   const made = {}, thing = (what, text = '', copy = '') => { const key = what + '|' + text + copy; if (!(key in made)) { const f = THINGS[what]; made[key] = typeof f === 'function' ? f({ text }) : null; if (!made[key]) lack('thing', what); else sc.add(made[key].root); } return made[key]; };
+@@ -186,6 +191,15 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
+   const NEAR = stand(P.shots);
+   EX.clear(NEAR.at.flatMap(a => Object.values(a || {})).map(a => ({ x: a.x, z: a.z, room: 1.4 })));      // two who talk have the floor around them
+   for (const w of NEAR.lacks) lack('near', w);
++  // DRAWN EFFECTS (effects.js): each shot's events planned once for the whole scene, from the deeds, things, crowd and sound of the row, so a part of the scene drawn alone by another browser fits exactly
++  const wetScene = P.shots.some(x => x.light === 'rain');
++  const fxPlans = effectsOn ? P.shots.map((s, i) => { const things = (s.things || []).map(x => { const l = lies(s, x.what); return { what: x.what, text: x.text || '', at: l ? l.p : (K.things?.[x.what]?.at || K.put?.[x.what] || (K.walls?.[x.what] ? [K.walls[x.what].x, K.walls[x.what].y, K.walls[x.what].z] : null)) }; });
++    return FX.planShot({ fps: FPS, row: s.row ?? i, fromF: s.from, toF: s.to, light: s.light, sound: s.sound, own: s.own, kind: s.kind, insert: s.insert, wet: wetScene, place: P.place, things,
++      who: PLAN[i].flatMap(pieces => pieces.map(p => { const a = placed(s, p), ef = eff(s, p); let tg = p.target ? where(s, i, p.target, p.person) : null; if (tg && s.who.some(q => q.person === p.target)) tg = [tg[0], Math.min(tg[1], eyeY(p.target) - 0.25), tg[2]];
++        const toP = p.to_spot && p.to_spot !== p.spot ? spot(p.to_spot) : null;
++        return { person: p.person, action: ef.act, t0: p.t0, d: p.d, from: [a.x, a.z, a.yaw], to: toP ? [toP.x, toP.z] : null, target: tg, holds: p.holds || null, holdPos: p.holds ? [a.x + Math.sin(a.yaw) * 0.32, a.seat ? a.seat[1] + 0.55 : 1.08, a.z + Math.cos(a.yaw) * 0.32] : null, k: F[p.person]?.k || 1, mood: p.mood || 'calm' }; })),
++      crowd: (s.crowd?.length ? s.crowd : (P.crowd || [])).map(c => ({ deed: c.deed || c.action, t0: s.crowd?.length ? c.t0 : (c.t0 ?? 0) })),
++      steamAt: FX.ROOM_HOT[P.place] || [], deskAt: things.find(t => /desk|counter|table/.test(t.what))?.at || K.put?.desk || K.put?.counter || null }); }) : null;
+   const PICK = picks(look(P.shots, 0), K.views, asp, blocks, K.inside || null);      // chosen once for the whole scene, so each browser that draws a part of it stands in the same place
+   for (const s of P.shots) if (s.camera?.overNote) lack('over', s.camera.overNote);      // a shoulder shot that could not stand became the two together (shot.js choose): said in the lacks, never a fault
+   // A MOMENT TYPED BY HAND (own.js): what own_<name>.js says of second t, laid over the row's own people; null = the row is drawn as it is written
+@@ -235,7 +249,7 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
+     const cs = s.protect ? lens(s, i, a) : c;      // a shot with a hold swings them by one camera, so a held one is the same whatever was drawn before
+     s.who.forEach((p, j) => { const f = F[p.person], u = paused(s, t, FPS, p.person); f.eye = V(...c.p); if (s.protect) f.eye = V(...cs.p); if (simT[p.person] > u + 1e-6) { f.reset(); simT[p.person] = a - 0.4; } while (simT[p.person] < u - 1e-6) { simT[p.person] += DT; f.sim(body(s, i, j, cs, Math.max(simT[p.person], a0)), DT); } if (s.protect) f.eye = V(...c.p); f.root.visible = true; const Q = body(s, i, j, c, u, t); f.apply(Q); if (p.holds) { const o = thing(p.holds, (s.things || []).find(x => x.what === p.holds)?.text || s.shown || ''); if (o) hang(o, f.J, f.eye, Q.yaw ?? 0, 'R', heldSw(f, p.holds), p.action || null, p.holds); } });
+     if (by) { for (const n in by.people) if (!s.who.some(p => p.person === n)) { const f = F[n], at = u => { const q = posed({ x: 0, z: 0, yaw: 0, face: { ...FACE('calm') } }, byHand(s, i, u).people[n]); q.blink = ACT.blinkAt(u + P.t0, f.seed); return q; }; f.eye = V(...c.p); if (simT[n] > t + 1e-6) { f.reset(); simT[n] = a - 0.4; } while (simT[n] < t - 1e-6) { simT[n] += DT; f.sim(at(Math.max(simT[n], a0)), DT); } f.root.visible = true; f.apply(at(t)); } for (const [n, v] of Object.entries(by.things)) laid(s, n, v || { show: false }); }
+-    EX.frame(s, i, t, c, F, f => lens(s, i, (s.from + f * (s.to - s.from)) / FPS), asp, !!by && !by.life); cam.position.set(...c.p); cam.fov = c.fov; cam.updateProjectionMatrix(); cam.lookAt(...c.look); (pass ? lit(R, sc, cam, { state: K.state, on: true }) : R.render(sc, cam)); return { s, i, c }; };
++    EX.frame(s, i, t, c, F, f => lens(s, i, (s.from + f * (s.to - s.from)) / FPS), asp, !!by && !by.life); cam.position.set(...c.p); cam.fov = c.fov; cam.updateProjectionMatrix(); cam.lookAt(...c.look); if (fxPool) FX.update(fxPool, fxPlans[i], t, c, asp, Object.values(marks(s)), { outdoor: FX.isOutdoor(P.place, K), sky: light.back, far: veilFar }); (pass ? lit(R, sc, cam, { state: K.state, on: true }) : R.render(sc, cam)); return { s, i, c }; };
+   const tiny = document.createElement('canvas'); tiny.width = asp < 1 ? 270 : 480; tiny.height = asp < 1 ? 480 : 270; const g3 = tiny.getContext('2d', { willReadFrequently: true }), small = () => { g3.drawImage(R.domElement, 0, 0, tiny.width, tiny.height); return g3.getImageData(0, 0, tiny.width, tiny.height).data; };
+   // what the checks need to know of a shot, taken at its middle: does anybody live while the camera stands, is the face inside the picture, how large are the words
+   const live = (s, k) => !(s.protect || []).some(([a, b]) => k + 6 >= a && k < b), freeAt = n => { const s = P.shots.find(x => n >= x.from && n < x.to); return !s || live(s, n) ? n : [s.from, ...s.protect.map(h => h[1])].find(k => k + 6 < s.to && live(s, k)) ?? n; };      // nor is it asked inside a hold, where everybody may rightly stand
