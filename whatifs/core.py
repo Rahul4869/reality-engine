@@ -2280,6 +2280,7 @@ DEFAULTS = {
  "STORY_3D_ON": ("FALSE", "Are Shorts still made as 3D stories out of bought pictures and clips? FALSE = none is begun: a Short is a scene of a long film of the stage, drawn again upright. The stories, their shelf and STORY_ON are not touched by it"),
  "COMIC_IDEAS_ON": ("TRUE", "Ideas for long films are made, at most one round a day, while fewer than two weeks of films wait; none while the pipeline is paused"),
  "SCENE_ON": ("FALSE", "The upright scene (26 Dec 2026): TRUE = every Short and reel is one scene of a public film of our stage, drawn again by an upright camera (whatifs/scenecut.py): one scene a film, a second only when the first passed 1,500 views. No model writes it and no picture or voice is bought. FALSE = none is made"),
+ "SCENE_SHORTS": ("2", "How many upright Shorts (0 to 2) are cut from each public comic long film (whatifs/scenecut.py): 0 = none, 1 = one, 2 = up to two (first 1 day after the film, second 3 days after)"),
  "CREDITCARD_FLIPS_DONE": ("", "auto - 26 Dec 2026: set once GOOGLE_CREDIT_CARD_FROM moved from 9999-01-01 (never) to the day of its default, and what it wrote"),
  "COMIC_STOCK_LAST": ("36", "The comic films: in the last three days of a free Claude credit COMIC_STOCK_CREDIT takes this number by itself, so the credit is written and not lost, and gets its own number back afterwards"),
  "COMIC_STOCK_WAS": ("", "auto - 26 Dec 2026: the number COMIC_STOCK_CREDIT goes back to after a free credit's last days"),

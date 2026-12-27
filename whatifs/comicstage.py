@@ -159,10 +159,11 @@ def own_mark(shots):
     return h.hexdigest()[:12] if names else ""
 
 
-def files(rows, clock, fps=SR.FPS):
+def files(rows, clock, fps=SR.FPS, size=()):
     """The file name of each scene: the same name = the same pictures (its paper and the drawer's code are in it)."""
     P = [paper(rows, clock, k, fps) for k in range(len(scenes(rows)))]
-    return [f"scene{k:03d}_" + hashlib.md5((json.dumps(p, sort_keys=True) + stage_mark(p["place"]) + own_mark(p["shots"])).encode()).hexdigest()[:12] + ".mp4" for k, p in enumerate(P)]
+    tag = "" if not size or tuple(size) == (1920, 1080) else f"|{size[0]}x{size[1]}"
+    return [f"scene{k:03d}_" + hashlib.md5((json.dumps(p, sort_keys=True) + stage_mark(p["place"]) + own_mark(p["shots"]) + tag).encode()).hexdigest()[:12] + ".mp4" for k, p in enumerate(P)]
 
 
 def shares(rows, clock, n, fps=SR.FPS):
@@ -179,7 +180,10 @@ def draw(rows, clock, k, path, fps=SR.FPS, size=()):
 
 def code_words(fps, size=()):
     """ffmpeg's words between a scene's pictures and its file: the one shape all film pieces have."""
-    return ["-vf", ("scale=1920:1080:flags=lanczos," if size else "") + SHAPE, *CS._code(fps)]
+    if not size or tuple(size) == (1920, 1080): scale = ""
+    elif size[1] > size[0]: scale = f"scale={size[0]}:{size[1]}:flags=lanczos,"
+    else: scale = "scale=1920:1080:flags=lanczos,"
+    return ["-vf", scale + SHAPE, *CS._code(fps)]
 
 
 def note_file(p, got, path):
@@ -206,18 +210,19 @@ def _draw_scene(p, path, procs, size=()):
         if os.path.exists(part): os.remove(part)
 
 
-def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None, share=None):
+def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None, share=None, size=()):
     """The film without sound, as long as the clock's end, to the frame. A scene whose file is there for the same paper and the same drawer is not drawn again, so a later run goes on where one stopped. share=(k, n): only the scenes of
     machine k of n are drawn, nothing is joined and "" comes back. places and lib are not needed here (the rooms are the stage's own); they keep comicshots.film's call."""
+    sz = () if not size or tuple(size) == (1920, 1080) else tuple(size)
     notes = notes if notes is not None else []; parts = out + ".scenes"; os.makedirs(parts, exist_ok=True)
     LAST.update(drawn=[], kept=[], notes=notes, rows={}, lacks={})
-    papers = [paper(rows, clock, k, fps) for k in range(len(scenes(rows)))]; names = files(rows, clock, fps); paths = [os.path.join(parts, n) for n in names]
+    papers = [paper(rows, clock, k, fps) for k in range(len(scenes(rows)))]; names = files(rows, clock, fps, size=sz); paths = [os.path.join(parts, n) for n in names]
     mine = range(len(papers)) if share is None else shares(rows, clock, share[1], fps)[share[0]]
     for k, (p, path) in enumerate(zip(papers, paths)):      # one after another: draw.mjs itself uses two browsers
         if k not in mine: continue
         if os.path.isfile(path): LAST["kept"].append(k)
         else:
-            try: _draw_scene(p, path, procs)
+            try: _draw_scene(p, path, procs, size=sz)
             except NotDrawn as e: raise NotDrawn(f"scene {k} ({p['place']}): {e}") from e
             LAST["drawn"].append(k)
             for n in os.listdir(parts):
