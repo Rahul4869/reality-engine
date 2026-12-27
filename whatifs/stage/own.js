@@ -2,6 +2,7 @@
 // The row stays a whole row: when the file is missing or fails in any frame, the row's own deed is drawn and the notes say why. The form, with an example: own_example.js.
 import { wider } from './shot.js';
 const TALLER = 1.5;      // so much more of the height an upright picture shows when the scene gives no camera of its own for it
+// Besides people, things, camera and upright it may give hide: names of parts of the place that stand before its camera (K.<name> or K.things.<name>, with a root); nobody of the street walks through a moment unless it gives life: true. key: [x, y, z] is where its light comes from, when it looks out of the house and the street's own light would fall on every back.
 // all rows of one name inside one scene are ONE moment: its clock starts with the first and runs on, also over a card between them
 export function moments(shots, fps) { const M = {}; shots.forEach((s, i) => { if (!s.own) return; const m = M[s.own] ||= { name: s.own, t0: s.from / fps, dur: 0, rows: [] }; m.rows.push(i); m.dur = s.to / fps - m.t0; }); return M; }
 const three = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
@@ -11,6 +12,7 @@ export function read(r) {
   if (!r || typeof r !== 'object') throw new Error('it gave nothing back'); const o = { ...r, people: r.people || {}, things: r.things || {} };
   for (const [n, p] of Object.entries(o.people)) { if (!p || typeof p !== 'object') throw new Error(`people.${n} is no pose`); numbers(p, `people.${n}`); }
   for (const [n, v] of Object.entries(o.things)) for (const k of ['at', 'turn']) if (v?.[k] !== undefined && !three(v[k])) throw new Error(`things.${n}.${k} is not three numbers`);
+  if (o.key && !three(o.key)) throw new Error('key is not three numbers');
   for (const n of ['camera', 'upright']) { const c = o[n]; if (!c) continue; if (!three(c.p) || !three(c.look)) throw new Error(`${n} needs p and look, three numbers each`); if (!(c.fov >= 8 && c.fov <= 80)) throw new Error(`${n}.fov is not between 8 and 80`); }
   return o; }
 // a whole body carried to another place: its feet and the hands that hold a point of the world go with it (to = {x, z, y, yaw}, what is left out stays)

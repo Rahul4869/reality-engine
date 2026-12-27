@@ -26,7 +26,7 @@ def run_lightcheck(tmp_path, *args):
 def test_the_light_pass_drawn(tmp_path):
     out = run_lightcheck(tmp_path, "w=480", "h=270")
     for word in ("shadow-street-night", "shadow-office-day", "lamp-halo-street-night", "mirror-airport-warmth",
-                 "pass0-equals-plain", "two-renders-equal", "skin-tone", "black-ink", "glow-window-keeps-colour",
+                 "pass0-equals-plain", "two-renders-equal", "moved-body-at-once", "skin-tone", "black-ink", "glow-window-keeps-colour",
                  "glow-round-window", "mirror-shows-sign", "mirror-keeps-warm-pool", "beam-is-there",
                  "beam-fades-before-floor", "beam-soft-edge", "beam-gone-along-axis", "beam-not-by-day"):
         assert f"ok {word}" in out, word
