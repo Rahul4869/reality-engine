@@ -431,10 +431,8 @@ def render_month_money():
         from whatifs import core
         old, read14 = core._settings_cache, core.settings; ship14 = {k: v[0] for k, v in core.DEFAULTS.items()}; ship14.update(MONTH_START_CELLS); core.settings = lambda refresh=False: ship14
         try:
-            from whatifs import costguard as CG, governor as G
-            shorts = G.redrawn_shorts; G.redrawn_shorts = lambda: [{}]      # the month that will run: its Shorts are scenes of the long films drawn again, though none is made yet on the paper's day
-            try: return CG.month_money_text()
-            finally: G.redrawn_shorts = shorts
+            from whatifs import costguard as CG
+            return CG.month_money_text()
         finally: core._settings_cache, core.settings = old, read14
 
 def main():

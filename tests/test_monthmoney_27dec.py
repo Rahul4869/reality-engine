@@ -260,3 +260,17 @@ def test_no_line_of_a_three_d_short_is_on_the_page_then(setting):
     one_short = GEN.render_month_money().split("## One Short")[1].split("## A month")[0]
     rows = [l for l in one_short.splitlines() if l.startswith("| ")][1:]
     assert len(rows) == 1 and "drawn again" in rows[0]
+
+
+# step 40: a Short is priced right from the first day, before any redrawn one is made
+def test_from_the_start_day_a_short_is_priced_as_a_scene_drawn_again(setting, monkeypatch):
+    from whatifs import costguard as CG, governor as G, unwatched as UNW, models as MDL, storyrun as STR
+    on(setting, monkeypatch); setting("SCENE_ON", "TRUE"); setting("STORY_3D_ON", "FALSE")
+    assert not G.redrawn_shorts() and G.short_redrawn() and G.short_inr() == G.redrawn_inr() < 100
+    assert UNW.month_films() == 20
+    mine = lambda l: any(MDL.CHAINS.get(MDL.route(k[5:])[0], [("",)])[0][0] == "c" for k in l["calls"] if k.startswith("text:"))
+    one_3d = sum(l["inr"] for l in CG.lines("short", fmt=STR.FORM) if mine(l)); assert one_3d > 0
+    new = UNW.month_need_usd()
+    setting("STORY_3D_ON", "TRUE")
+    assert not G.short_redrawn() and G.short_inr() > 300
+    assert UNW.month_films() < 20 and UNW.month_need_usd() != new

@@ -726,8 +726,9 @@ def redrawn_shorts():
     return [r for r in SH._rows() if SHOWN.scene_mark(r)[0] or str(r.get("id") or "") in marked]
 
 def short_redrawn():
-    """Does the month's plan count a Short as a scene drawn again? Long films first, and one such Short is there. Until then every Short keeps today's price."""
-    return long_first() and bool(redrawn_shorts())
+    """Does the month's plan count a Short as a scene drawn again? Long films first, and either the scene road is the only one that can make a Short (SCENE_ON, no 3D story: the price is right
+    from the first day, before one is made) or one such Short is there. Else every Short keeps today's price."""
+    return long_first() and ((S("SCENE_ON", bool) and not S("STORY_3D_ON", bool)) or bool(redrawn_shorts()))
 
 def _short_stop():
     """The most one Short may cost: STORY_FILM_MAX_INR; 0 there switches that stop off, and a keep still never passes the figure the cell came with."""
