@@ -333,13 +333,19 @@ def _pace(rows, clock):
     return {"pushes": round(part, 2), "shots_a_minute": round(len(rows) / mins, 1) if mins else 0.0}
 
 
+def length_of(rec):
+    """LENGTH_S, and for a paper of the desk its own shortest (comicfilm.length_of)."""
+    from whatifs import comicfilm as CF
+    return (CF.length_of(rec)[0] - 2.0, LENGTH_S[1]) if rec.get("desk") else LENGTH_S
+
+
 def code_faults(path, rec):
     """([(fault, mend or None)], what was measured) of a made film and its record, Rs 0. A film that cannot be read raises: never a pass."""
     from whatifs import comicshots as CS, qc as QC, setjudge as SJ
     rows, clock = rec["rows"], rec["clock"]; out = []; add = lambda t, what, mend: out.append((_at(t, what), mend)); stage = rec.get("drawer") == "stage"
     ok, q = QC.check_video(str(path), float(rec.get("seconds") or CS.end(clock))); sec = float(q["duration"][1])
     if sec <= 0: raise RuntimeError("the film has no length")
-    lo, hi = LENGTH_S
+    lo, hi = length_of(rec)
     if not lo <= sec <= hi: add(0, f"length: {sec:.0f} s, a comic film runs {lo:.0f} to {hi:.0f} s", None)
     if q["has_video"][1] != SIZE: add(0, f"size: {q['has_video'][1]}, not {SIZE}", None)
     nb = SJ.bars(path)

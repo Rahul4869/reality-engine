@@ -38,3 +38,25 @@ def test_the_whole_road_keeps_the_times(road, monkeypatch, tmp_path):
     assert [round(W[x["first"]]["t0"], 1) for x in got["clock"]["lines"]] == [0.0, 3.0, 5.0, 9.0, 15.5]      # the voice of the test speaks 2.5 s a line, one every 3 s
     assert abs(sf.info(os.path.join(str(tmp_path), "voice.wav")).duration - got["seconds"]) < 0.02 and 18 < got["seconds"] < 19
     assert road.calls == [("voice", 3)]      # nothing more is bought
+
+
+def test_a_scene_made_by_hand_keeps_its_own_seconds_wherever_it_stands():
+    lines = [L("one", opens=True), L("SILENCE [he runs, 2]", **{"in": 3}), L("two", **{"in": 6}), L("three")]; quiet = {1: 2.0}
+    for start in (10.0, 50.0):
+        zero = {}; rest, laid = CF.rests(lines, [0, 2, 3], GOT, start, 3.2, quiet, zero); _x, moved, _p = CF.hold_in(np.ones(320, np.float32), 100, GOT, rest); at = [g["start"] + start + m for g, m in zip(GOT, moved)]
+        assert abs(at[0] - start - 0.05) < 0.02 and abs(laid[1] - at[0] - 3) < 0.02 and abs(at[1] - at[0] - 6) < 0.02
+        assert rest[1] == 0 and zero["t"] == at[0]      # the line after the scene waits for nothing
+
+
+def test_a_scene_goes_on_in_the_next_piece_and_may_open_with_a_silence():
+    rest, _laid = CF.rests([L("one"), L("two", **{"in": 9})], [0], GOT[:1], 20.0, 1.2, {}, {"t": 15.0}); assert abs(20.0 + 1.2 + rest[0] - 24) < 1e-6
+    zero = {}; _r, laid = CF.rests([L("one"), L("SILENCE [a door, 5]", opens=True), L("two", **{"in": 7})], [0], GOT[:1], 0.0, 1.2, {1: 5.0}, zero); assert zero["t"] == laid[1] == 1.0
+    assert CF.silence(L("SILENCE [a door, 5]", opens=True)) == 5.0 and CF.silence(L("SILENCE [a door, 5]")) == 4.0
+    assert CF.rests([L("one"), L("two", **{"in": 9})], [0], GOT[:1], 20.0, 1.2, {})[0] == [0.0]      # no scene was opened: its second means nothing
+
+
+def test_a_short_line_is_answered_at_once():
+    from whatifs import storyvoice as SV
+    lines = [L("No.", who="hero"), L("Yes, you did.", who="Mina"), L("Oh.", who="hero")]; st = CF._story(lines); say = (0.35, 0.8, 0.3)
+    at, _clock, _t = SV.lay(st, [(k, l["who"], d) for k, (l, d) in enumerate(zip(lines, say), 1)])
+    assert all(0.2 <= at[i + 1] - at[i] - say[i] <= 0.35 for i in (0, 1)), at

@@ -101,6 +101,21 @@ def _gaps(points, most, say):
     return [(a, f"{say} for {b - a:.0f} s") for a, b in zip(points, points[1:]) if b - a > most]
 
 
+PACE_WPS, QUIET_OVER_S, QUIETS_MOST, PACE_FROM_S = 1.95, 2.0, 2.5, 60.0      # 27 Dec 2026, the word times of six films of 1 to 36 million views: 2.27 to 3.49 words a second over the whole film, 0.6 to 2.3 quiets over 2 s a minute (a little under them, for the hand-made scenes); a piece under a minute has no pace
+def paced(clock): W = clock.get("words") or []; return bool(W) and W[-1]["t1"] >= PACE_FROM_S
+
+
+def pace(clock):
+    """What the film's pace breaks: [(second, why)]."""
+    if not paced(clock): return []
+    said = [w for w in clock["words"] if str(w.get("w") or "").strip()]; end = clock["words"][-1]["t1"]; F = []
+    if not said: return [(0.0, "nobody says a word")]
+    if round(len(said) / end, 2) < PACE_WPS: F.append((0.0, f"{len(said) / end:.2f} words a second over the whole film, at least {PACE_WPS:g}: shorter holds and silences, or more words"))
+    q = [a["t1"] for a, b in zip(said, said[1:]) if b["t0"] - a["t1"] > QUIET_OVER_S]
+    if (n := 60 * len(q) / end) > QUIETS_MOST: F.append((q[0], f"{n:.1f} quiets over {QUIET_OVER_S:g} s a minute, at most {QUIETS_MOST:g}"))
+    return F
+
+
 def counts(lines, clock, rows=()):
     """Every count the lines break, each as "at 83 s: ..." (empty = fine). rows = the shot table, whose words on the picture are looked at too."""
     from whatifs import storyshort as SS, wordcheck as WC
@@ -180,6 +195,7 @@ def counts(lines, clock, rows=()):
     for a, b in zip([-1] + tied, tied + [len(lines)]):
         t0, t1 = at(a) if a >= 0 else 0.0, at(b) if b < len(lines) else end
         if t1 - t0 > LEASH_S: F.append((t0, f"a side story of {t1 - t0:.0f} s, lines {a + 1} to {max(a + 1, b - 1)}: nothing of what the hero wants or whom he may lose"))
+    F += pace(clock)
     n = sum(_spoken(l) for l in lines)
     words, voice = all_words(), seconds()
     if not words[0] <= n <= words[1]: F.append((0.0, f"{n} words in all, not {words[0]} to {words[1]}"))
