@@ -633,7 +633,7 @@ def month_lines(n_long=20, n_short=20, now=None):
     weeks = 30 / 7
     pair_week = S("OBS_WATCH_EST_INR", float) * (2 * LS.LONG_LOOK_S) / 60.0
     checks = total(lines("org"))
-    rate = S("USD_INR", float) or 117.9
+    rate = S("USD_INR", float) or 117.0
     build_u = total(lines("build")); read_u = total(lines("repair_read"))
     return [_mline("long_films", f"{n_long} long films at their usual price, painted places apart", n_long, n_long * long_usual, n_long * long_most),
             _mline("shorts", f"{n_short} Shorts at their usual price", n_short, n_short * short_usual, n_short * short_most),
