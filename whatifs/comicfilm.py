@@ -25,8 +25,8 @@ REST_H = 24.0                   # after a job that found no money for it
 MINUTES = {"script": 30, "voice": 15, "pictures": 15, "scenes": 40, "sound": 10, "check": 10, "cover": 10}      # what the job must still have for the step: an ESTIMATE, no film was made yet
 MOOD = {"warm": "TENDER", "cool": "MYSTERY", "candy": "PLAYFUL", "autumn": "TENDER", "night": "MYSTERY", "sea": "EPIC"}      # the palette's music (storysound's moods)
 VOICES = ("MAN", "WOMAN", "HE", "SHE")      # the figures' voices (storysound.CAST), given in the order they first speak
-CAST_VOICE = {"you": "HE", "hero": "HE", "nina": "SHE", "grubb": "MAN", "driver": "OLDWOMAN", "lady": "WOMAN", "father": "OLDMAN", "brother": "MAN2", "girl": "CHILD", "doctor": "WOMAN", "hero_old": "OLDMAN", "mayor": "OLDMAN", "waiter": "MAN2", "barber": "MAN", "gymman": "MAN2", "oldman": "OLDMAN", "firechief": "MAN", "nurse": "WOMAN", "referee": "MAN", "player": "MAN2", "player2": "MAN2", "teacher": "WOMAN", "mum": "WOMAN", "boy": "CHILD"}      # the lasting cast of our stage (whatifs/stage/people.js LOOKS): one voice each, in every film
-CAST_MORE = {"MAN2": "Caleb"}      # voices of the cast beyond storysound.CAST (a name of eleven.LASTING), laid in while the film is spoken
+CAST_VOICE = {"you": "HE", "hero": "HE", "nina": "SHE", "grubb": "MAN", "driver": "OLDWOMAN", "lady": "OLDWOMAN", "father": "OLDMAN", "brother": "MAN2", "girl": "CHILD", "doctor": "WOMAN", "hero_old": "OLDMAN", "mayor": "MAN3", "waiter": "MAN2", "barber": "MAN4", "gymman": "MAN5", "oldman": "OLDMAN", "firechief": "MAN", "nurse": "WOMAN", "referee": "MAN", "player": "MAN2", "player2": "MAN2", "teacher": "WOMAN", "mum": "WOMAN", "boy": "CHILD"}      # the lasting cast of our stage (whatifs/stage/people.js LOOKS): one voice each, in every film; of two with the same one the second speaker takes the next free of its kind
+CAST_MORE = {"MAN2": "Caleb", "MAN3": "Eddie", "MAN4": "Callum", "MAN5": "Baxter", "MAN6": "Warren", "WOMAN2": "Maisie", "WOMAN3": "Talia"}      # voices of the cast beyond storysound.CAST (a name of eleven.LASTING), laid in while the film is spoken
 SOUND_PEAK = 0.4                # a row's recording on the bed's scale (storysound.HIT_PEAK)
 TALK_DUCK_DB, TALK_ATTACK_S, TALK_RELEASE_S = 3.0, 0.08, 0.25      # the bed under somebody talking: so much lower, reached in so long, and back in so long
 LOW_DB = 12.0                   # a line is missed when the finished sound is so much quieter than its voice there, or not heard at all
@@ -261,42 +261,49 @@ def _away(p, kind, line, now=None, at_once=False):
 
 
 # ------------------------------------------------------------------ the voices and the clock
-KINDS = {"HE": "he", "MAN": "he", "MAN2": "he", "BIGMAN": "he", "OLDMAN": "he", "SHE": "she", "WOMAN": "she", "OLDWOMAN": "she", "CHILD": "child"}      # Job 82: the kind of each voice of VOICES, and of those a paper may name
+KINDS = {"HE": "he", "MAN": "he", "MAN2": "he", "MAN3": "he", "MAN4": "he", "MAN5": "he", "MAN6": "he", "BIGMAN": "he", "OLDMAN": "he", "SHE": "she", "WOMAN": "she", "WOMAN2": "she", "WOMAN3": "she", "OLDWOMAN": "she", "CHILD": "child"}      # Job 82: the kind of each voice of VOICES, and of those a paper may name
 
 def cast_voices(who, people=()):
     """Job 82: {speaker: a key of VOICES}. The paper's people (comicwrite: "people", the hero first) take their voices in the paper's order, not in the order they first speak: each the voice
     the paper gives, or another of the same kind while that one is taken and another of its kind is free; the hero ("hero" or the first person's name) speaks with the first person's.
-    A speaker the paper does not give takes the next free voice. The narrator's is never among them. The lasting cast (CAST_VOICE) is asked first: each of them keeps its own voice in every film."""
+    A speaker the paper does not give takes the next free voice: of VOICES, then of CAST_MORE, then any of KINDS; one is given twice only when no other of its kind is left. The narrator's is never among them. The lasting cast (CAST_VOICE) is asked first: each of them keeps its own voice in every film."""
     first = next((str(q.get("name") or "").strip().lower() for q in people or () if isinstance(q, dict)), "")
     if {"hero", first} <= {str(w).lower() for w in who}: first = "hero"      # both speak: the one listed first is somebody else
     key = lambda w: "hero" if w.lower() in ("hero", first) else w.lower()
-    by = {}
+    speaks = {key(w) for w in who}; people = [q for q in people or () if isinstance(q, dict) and key(str(q.get("name") or "").strip()) in speaks]      # who only stands in the picture takes nobody's voice
+    from whatifs import eleven as EL, storysound as SS
+    by, told, named = {}, EL.short_voice() or EL.DEFAULT_VOICE, {**SS.CAST, **CAST_MORE}
     def pick(v):
-        used = set(by.values()); free = [x for x in VOICES if x not in used]
+        used = set(by.values()) | {x for x in KINDS if named[x] == told}; free = [x for x in dict.fromkeys((*VOICES, *CAST_MORE, *KINDS)) if x not in used]
         if v and v not in used: return v
         if v: return next((x for x in free if KINDS[x] == KINDS[v]), v)
         return free[0] if free else VOICES[len(by) % len(VOICES)]
     given = [str(q.get("name") or "").strip() for q in people or () if isinstance(q, dict)]; known = {key(n) for n in given}
-    for n in given + [w for w in who if key(w) not in known]:      # the lasting cast takes its voices before anyone, also one the paper does not list
+    for n in sorted(given + [w for w in who if key(w) not in known], key=lambda n: ([*CAST_VOICE, n.lower()]).index(n.lower())):      # the lasting cast takes its voices before anyone, also one the paper does not list; of two with one voice the first of the table keeps it
         v = CAST_VOICE.get(n.lower())
-        if v and key(n) not in by and v not in by.values(): by[key(n)] = v
+        if v and key(n) not in by and pick(v) == v: by[key(n)] = v
     for q in people or ():
         if isinstance(q, dict) and str(q.get("name") or "").strip() and key(str(q["name"]).strip()) not in by:
-            v = str(q.get("voice") or "").strip().upper(); by[key(str(q["name"]).strip())] = pick(v if v in KINDS else "")
+            n = str(q["name"]).strip(); v = str(q.get("voice") or "").strip().upper(); by[key(n)] = pick(CAST_VOICE.get(n.lower()) or (v if v in KINDS else ""))
     for w in who:
-        if key(w) not in by: by[key(w)] = pick("")
+        if key(w) not in by: by[key(w)] = pick(CAST_VOICE.get(w.lower(), ""))
     return {w: by[key(w)] for w in who}
 
 BETWEEN_S, REST_MOST_S = 0.25, 0.5      # storyvoice's time between two lines; the longest between two spoken ones without a "hold"
 LINE_S = 0.1      # a line lasts as long as it is spoken, then storyvoice's quarter of a second (LEAD_S, TAIL_S) and the next: with a second at least for each, a "No." was answered 0.6 s late (27 Dec 2026); what should rest longer has a "hold"
 FIRST_WORD_MAX_S, FIRST_WORD_LEAD_S = 0.25, 0.05      # counted on 23 films, 27 Dec 2026: the voice's first word starts within this many seconds of the first frame, at its full level (the silence before it is cut)
-def _story(lines, people=()):
+def _cast(lines, people=()):
+    """{speaker: voice} of the whole film: it is spoken piece by piece, and a piece that casts alone gives a person another voice. A line with "voices" (a crowd's) is spoken by those, its others under names of their own (chorus)."""
+    who = [w for l in lines if not l.get("voices") and (w := str(l.get("who") or "").strip()) and w.upper() != ST.NARRATOR]
+    return {**cast_voices(list(dict.fromkeys(who)), people), **{str(x["who"]).strip(): x["voices"][n] for l in lines if l.get("voices") for n, x in enumerate([l, *chorus([l])])}}
+
+def _story(lines, people=(), cast=None):
     """The lines as storyvoice speaks them: one beat a line, the narrator (who is empty) with the Shorts' voice, the others with one of VOICES each (cast_voices; the hero never with the narrator's)."""
     who = []
     for l in lines:
         w = str(l.get("who") or "").strip()
         if w and w.upper() != ST.NARRATOR and w not in who: who.append(w)
-    vs = cast_voices(who, people); figs = [{"id": w, "voice": vs[w], "words": ""} for w in who]
+    vs = cast or cast_voices(who, people); figs = [{"id": w, "voice": vs[w], "words": ""} for w in who]
     beats = [{"lines": [{"who": (str(l.get("who") or "").strip() if str(l.get("who") or "").strip().upper() != ST.NARRATOR else "") or ST.NARRATOR, "say": l["say"], "tone": l.get("tone") or ""}],
               "shots": [{"seconds": LINE_S}], "sound": {"silence": 0, "inside_of": "", "rooms": [], "hits": []}} for l in lines]
     return {"figures": figs, "beats": beats}
@@ -395,7 +402,7 @@ def speak(p, lines, wd, people=(), now=None):
     and voice.wav. The clock: {"words": [{"w","t0","t1"}], "lines": [{"first","last","who"}]}. A silent line is bought from nobody: so many seconds of silence, and one wordless entry of its own in the clock."""
     import contextlib, numpy as np, soundfile as sf
     from whatifs import steward as STW, storyvoice as SV, voice as V
-    runs = pieces(lines); units, waves, at, rate, zero = [], [], 0.0, 0, {}; words = lambda k: sum(len(lines[i]["say"].split()) for r in runs[k:] for i in r) / ST.WPS
+    runs = pieces(lines); cast = _cast(lines, people); units, waves, at, rate, zero = [], [], 0.0, 0, {}; words = lambda k: sum(len(lines[i]["say"].split()) for r in runs[k:] for i in r) / ST.WPS
     quiet = {i: s for i, l in enumerate(lines) if (s := silence(l)) is not None}
     def after(i):      # the silent lines that follow line i (-1 = that open the film)
         k = i + 1
@@ -410,12 +417,12 @@ def speak(p, lines, wd, people=(), now=None):
         js, wav = (os.path.join(wd, f"voice{k}.{e}") for e in ("json", "wav"))
         if not os.path.exists(js):
             SF._clock(MINUTES["voice"])
-            if p.get("step") == "speaking": _voices_hold(p, [lines[i] for i in run], [lines[i] for r in runs[k + 1:] for i in r] + second(lines), people)
+            if p.get("step") == "speaking": _voices_hold(p, [lines[i] for i in run], [lines[i] for r in runs[k + 1:] for i in r] + second(lines) + chorus(lines), people)
             else: _pays(p, f"the voices from piece {k + 1}", lambda q: voice_inr(words(k), (q.get("flags") or {}).get("cheap"), most=True), "voice")
             _sent(p, f"voice{k}")
             try:
                 with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else contextlib.nullcontext()):
-                    v = SV.speak(_story([lines[i] for i in run], people), p["id"], os.path.join(wd, f"voice_{k}"))
+                    v = SV.speak(_story([lines[i] for i in run], people, cast), p["id"], os.path.join(wd, f"voice_{k}"))
             except V.NewVoiceOnce as e:
                 _back_in(p); fault = STW.account_fault(e)
                 if fault != "money": _away(p, "voice", f"The comic film '{p['title']}' waits at voice piece {k + 1}: the voice seller did not answer ({scrub(e)[:120]}). Paid pieces are kept and it goes on by itself.", now, at_once=fault == "key")
@@ -1499,6 +1506,7 @@ def own_paper(raw):
         if v and v.upper() not in KINDS and v.lower() not in keys: raise ValueError("a voice of its people is none of ours")
         if v: x["voice"] = v.upper() if v.upper() in KINDS else keys[v.lower()]
     if any(str(l.get("who") or "").lower() == "hero" for l in raw["lines"]) and not any(str(x.get("name") or "").lower() == "hero" for x in people): people.insert(0, {"name": "hero"})      # the first of the people is the hero (cast_voices)
+    if any(l.get("voices") and not (isinstance(l["voices"], list) and set(map(str, l["voices"])) <= set(KINDS) and str(l.get("who") or "").strip()) for l in raw["lines"]): raise ValueError("the voices of a crowd's line are none of ours")
     paper["people"] = people; q = dict(raw, paper=paper)
     if raw.get("rows") and isinstance(raw["rows"], list):
         q.setdefault("drawer", "stage"); q.setdefault("rooms", [{"place": a, "set": b or a} for a, b in dict((r.get("place"), r.get("set")) for r in raw["rows"] if isinstance(r, dict)).items()])
@@ -1538,6 +1546,7 @@ def _own_words(script, clock):
     return {**({"desc": d} if d else {}), **({"tags": list(t)} if t else {})}
 
 def second(lines): return [l for l in spoken_lines(lines) if int(l.get("takes") or 1) > 1]      # the lines the desk wants to hear twice
+def chorus(lines): return [dict(l, who=f"{str(l['who']).strip()} {n}") for l in spoken_lines(lines) for n in range(2, len(l.get("voices") or []) + 1)]      # a crowd's line: its second voice, its third, each a take of its own
 def letters_inr(lines, people=()):
     """What these lines cost once: their very letters with their tones, as they are sent and billed."""
     from whatifs import eleven as EL, storyvoice as SV
@@ -1584,20 +1593,38 @@ def _own_voices(q, p, now):
         if p.get("out"): raise Held(f"a paid call ({p['out']}) went out with a job that was killed and was not kept: the desk looks at the books first")
         if not G.film_holds(p["id"], max(0.0, most - _had(p["id"]))): raise Waits("money: another job holds the last of this month's money")
         v = speak(p, lines, wd, people, now=now)
-        if (twice := second(lines)) and "takes" not in have:
-            _voices_hold(p, twice, [], people); _sent(p, "takes")
-            with _more_voices(): t = SV.speak(_story(twice, people), p["id"], at("takes_wd"))
-            os.replace(t["wav"], at("takes.wav"))
-            with open(at("takes.json"), "w", encoding="utf-8", newline="\n") as f: json.dump({"lines": [i for i, l in enumerate(lines) if any(l is x for x in twice)], "seconds": t["seconds"], "units": t["timeline"]["units"]}, f)
-            SF._store(p, "takes", wd, ["takes.wav", "takes.json"]); _back_in(p)
+        twice, many = second(lines), chorus(lines); cast = _cast(lines, people)
+        for n, xs, after, of in (("takes", twice, many, [i for i, l in enumerate(lines) if any(l is x for x in twice)]), ("chorus", many, [], [i for i, l in enumerate(lines) for _x in chorus([l])])):
+            if not xs or n in have: continue
+            _voices_hold(p, xs, after, people); _sent(p, n)
+            with _more_voices(): t = SV.speak(_story(xs, people, cast), p["id"], at(f"{n}_wd"))
+            os.replace(t["wav"], at(f"{n}.wav"))
+            with open(at(f"{n}.json"), "w", encoding="utf-8", newline="\n") as f: json.dump({"lines": of, "seconds": t["seconds"], "units": t["timeline"]["units"]}, f)
+            SF._store(p, n, wd, [f"{n}.wav", f"{n}.json"]); _back_in(p)
+        if many:
+            import soundfile as sf
+            (x, rate), (tx, trate) = (sf.read(at(f), dtype="float32") for f in ("voice.wav", "chorus.wav"))
+            with open(at("chorus.json"), encoding="utf-8") as f: sf.write(at("voice.wav"), lay_over(v, x, rate, json.load(f), tx, trate), rate)
         for n, x in (("voice.json", v), ("script.json", q)):
             with open(at(n), "w", encoding="utf-8", newline="\n") as f: json.dump(x, f)
         SF._store(p, "script", wd, ["script.json"]); SF._store(p, "voice", wd, ["voice.wav", "voice.json"])
     except (Held, Waits) as x: log(f"comic film {p['id']}: its voices stop here: {scrub(x)[:200]}", "WARN", p["id"]); _keep(p, now); return {"ok": False, "why": str(x), "id": p["id"]}
     finally: G.film_over()
     p.update(step="spoken", seconds=v["seconds"], silent=round(sum(silence(l) or 0.0 for l in lines), 2)); _keep(p, now)
-    log(f"comic film {p['id']}: its voices are kept: {len(spoken_lines(lines))} lines and {len(twice)} once more, {v['seconds']:.1f} s, Rs {_spent(p['id']):.1f} of Rs {most:g}", "INFO", p["id"])
+    log(f"comic film {p['id']}: its voices are kept: {len(spoken_lines(lines))} lines and {len(twice) + len(many)} once more, {v['seconds']:.1f} s, Rs {_spent(p['id']):.1f} of Rs {most:g}", "INFO", p["id"])
     return {"ok": True, "did": "voices", "id": p["id"]}
+
+CHORUS_AT_S = (0.06, 0.13, 0.1, 0.15)      # how long after the first voice of a crowd's line each other one begins
+def lay_over(v, x, rate, t, tx, trate):
+    """The film's voice with a crowd's other voices laid over its line, each as loud as the first and a little later. No word of the clock moves; what lasts longer than the line runs into the silence after it."""
+    import numpy as np
+    if trate != rate: raise Held("the crowd's voices are of another sample rate")
+    first = np.array(x, np.float32); x = first.copy(); seen = {}; at = lambda s: max(0, int(round(s * rate))); loud = lambda y: float(np.sqrt(np.mean(np.square(y, dtype=np.float64)))) if len(y) else 0.0
+    for i, u in zip(t["lines"], t["units"]):
+        o = next(o for o in v["units"] if o["line"] == i); n = seen[i] = seen.get(i, -1) + 1; y = tx[at(u["start"]):at(u["end"])]; a = at(o["start"] + CHORUS_AT_S[n % len(CHORUS_AT_S)])
+        y = y[:max(0, len(x) - a)] * min(4.0, loud(first[at(o["start"]):at(o["end"])]) / max(1e-6, loud(y))); x[a:a + len(y)] += y
+    peak = float(np.max(np.abs(x))) if len(x) else 0.0
+    return x * np.float32(0.99 / peak) if peak > 0.99 else x
 
 TAKE_LEAD_S, TAKE_TAIL_S, TAKE_FADE_S = 0.05, 0.15, 0.005      # what goes in with a take before its first and after its last word (the breath, the end of the sound), never into another voice; its two ends are faded
 TAKE_PAUSE_S = 0.35             # the pause after such a line is never made shorter than this
