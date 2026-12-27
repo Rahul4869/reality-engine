@@ -306,13 +306,32 @@ def test_numbers_that_cannot_be_read_become_one_card_and_his_tap_shows_the_secon
 
 def test_a_film_in_youtubes_own_test_keeps_its_cover_for_14_days(monkeypatch):
     """27 Dec 2026: cover B put on in the middle ended YouTube's own Test and Compare. The mark by hand counts from the day it is first seen, his tap from the tap."""
-    from whatifs import clickrules as CK, packaging as PK
-    _film(monkeypatch); D = dt.timedelta(days=1); CK.posted("F9", "vid1", NOW - 3 * D)
+    from whatifs import clickrules as CK
+    put = _film(monkeypatch); D = dt.timedelta(days=1); CK.posted("F9", "vid1", NOW - 3 * D)
     core.store().append("Reach", [{"key": f"2026-12-2{d}|vid1", "date": f"2026-12-2{d}", "video_id": "vid1", "impressions": 400, "ctr": 0.015} for d in (4, 5)])
     CK.note("F9", NOW, own_test=True)
     assert CK.after_posting(NOW) == [] and CK.after_posting(NOW + 13.9 * D) == [] and CK.row("F9")["own_test_at"] == core.iso(NOW)
-    assert CK.after_posting(NOW + 14.1 * D) == [("F9", "B")]
-    assert PK.native_test("F9").endswith("/vid1/edit") and CK.row("F9")["own_test"] is True and CK.row("F9")["own_test_at"] > core.iso(NOW) and PK.native_test("nobody") == ""
+    assert CK.after_posting(NOW + 14.1 * D) == [] and CK.row("F9")["swap"] == {"step": "done", "kept": "YouTube's own test"} and CK.after_posting(NOW + 40 * D) == [], "the viewers chose: never touched again"
+    assert put == []
+
+
+def test_the_card_for_youtubes_own_test_goes_out_once_and_only_with_two_covers(monkeypatch, setting):
+    from whatifs import clickrules as CK, notify as NT, packaging as PK, setfilm as SF
+    put = _film(monkeypatch, "F8"); H = dt.timedelta(hours=1); CK.posted("F8", "vid1", NOW + H); back = SF._back
+    cards = lambda: [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "ab_ready"]
+    CK.after_posting(NOW); assert cards() == [], "its public hour has not come"
+    monkeypatch.setattr(SF, "_back", lambda p, wd, *w: open(os.path.join(wd, "cover1.jpg"), "wb").write(b"x") and {}); CK.after_posting(NOW + 5 * H); assert cards() == [], "one cover is no test"
+    monkeypatch.setattr(SF, "_back", back); CK.after_posting(NOW + 25 * H); CK.after_posting(NOW + 30 * H)
+    assert len(cards()) == 1 and "https://studio.youtube.com/video/vid1/edit" in cards()[0]["text"] and "one minute" in cards()[0]["text"] and "NATIVETEST F8" in cards()[0]["buttons"]
+    core.store().append("Reach", [{"key": f"2026-12-2{d}|vid1", "date": f"2026-12-2{d}", "video_id": "vid1", "impressions": 400, "ctr": 0.015} for d in (4, 5)])
+    assert "nothing of this video" in PK._ab_answer(cards()[0], "NATIVETEST F8") and CK.row("F8")["own_test"] is True and PK.native_test("nobody") == ""
+    CK.note("F8", NOW, own_test=False); assert CK.after_posting(NOW + 60 * H) == [("F8", "B")] and put == [("vid1", "cover2.jpg")], "no tap: our own swap after 48 hours as before"
+
+
+def test_no_card_for_the_test_while_his_switch_is_off(monkeypatch, setting):
+    from whatifs import clickrules as CK
+    setting("NATIVE_TEST_REMINDER_ON", "FALSE"); _film(monkeypatch); CK.posted("F9", "vid1", NOW - dt.timedelta(hours=5)); CK.after_posting(NOW)
+    assert not [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "ab_ready"]
 
 
 def test_with_the_cell_off_nothing_of_this_runs(monkeypatch, setting):

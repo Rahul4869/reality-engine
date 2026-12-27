@@ -600,7 +600,7 @@ def note(fid, now=None, **kw):
 # ------------------------------------------------------------------ 5. after posting: cover B by itself
 SHOWN_LEAST, CLICKS_LEAST = 500, 0.03
 AGE_H, TRIED_H, UNREAD_H, LAST_D, B_DAYS_MOST = 48.0, 48.0, 96.0, 14, 10
-OWN_TEST_D = 14      # so many days a film with "own_test": true on its row keeps its cover
+OWN_TEST_D = 14      # so many days YouTube's own test runs on a film with "own_test": true on its row; then its cover is closed for good
 
 
 def _sum(reach, watch):
@@ -633,13 +633,30 @@ def posted(fid, vid, now=None, public=True):
     note(fid, now, vid=vid, **({"posted": iso(now or now_utc())} if public else {}))
 
 
+def _test_card(fid, vid, now):
+    """Once a film, in its first 48 hours and only with both covers in the Drive: one optional card for YouTube's own test. No tap = the swap below goes on as ever."""
+    from whatifs import notify as NT, publish as PUB
+    if not S("NATIVE_TEST_REMINDER_ON", bool) or PUB.yt_status(vid) != "public": return
+    wd = _covers(fid)
+    if not all(os.path.isfile(os.path.join(wd, f"cover{n}.jpg")) for n in (1, 2)): return
+    NT.send("ab_ready", f"Optional, about one minute: YouTube can show both covers of '{_title(fid)}' to viewers and keep the one they watch more: https://studio.youtube.com/video/{vid}/edit , then Test and Compare (Chrome with Desktop site, or a computer). "
+            "Doing nothing is fine.", [("I started it", f"NATIVETEST {fid}"), ("Leave it", "OK")], episode=fid, dedupe_key=f"ab_ready|{fid}")
+    note(fid, now, test_told=iso(now))
+
+
 def _set_cover(fid, vid, n):
     """The film's cover n (1 = A, 2 = B) out of what was kept, put on the video by the one thumbnail call."""
-    from whatifs import publish as PUB, setfilm as SF
-    from whatifs.core import WORK
-    wd = os.path.join(WORK, f"{fid}_cover"); os.makedirs(wd, exist_ok=True); SF._back({"id": fid}, wd, "covers"); path = os.path.join(wd, f"cover{n}.jpg")
+    from whatifs import publish as PUB
+    path = os.path.join(_covers(fid), f"cover{n}.jpg")
     if not os.path.isfile(path): raise RuntimeError(f"cover {n} is not kept")
     return PUB.yt_thumbnail(vid, path) is True
+
+
+def _covers(fid):
+    """The film's kept covers, fetched from the Drive: the folder they lie in."""
+    from whatifs import setfilm as SF
+    from whatifs.core import WORK
+    wd = os.path.join(WORK, f"{fid}_cover"); os.makedirs(wd, exist_ok=True); SF._back({"id": fid}, wd, "covers"); return wd
 
 
 def _card(fid, title):
@@ -663,7 +680,8 @@ def after_posting(now=None):
             if d.get("own_test"):      # YouTube's own Test and Compare runs on it: another cover put on would end that test (27 Dec 2026)
                 began = parse_iso(d.get("own_test_at"))
                 if not began: note(fid, now, own_test_at=iso(now)); continue      # marked by hand: it counts from the day it is first seen
-                if now < began + dt.timedelta(days=OWN_TEST_D): continue
+                if now >= began + dt.timedelta(days=OWN_TEST_D): note(fid, now, swap={"step": "done", "kept": "YouTube's own test"})      # the viewers chose: closed for good
+                continue
             reach = sorted((str(r.get("date") or "")[:10], int(float(r.get("impressions") or 0)), float(r.get("ctr") or 0)) for r in store().rows("Reach") if r.get("video_id") == vid)
             begun = parse_iso(d.get("posted")) or (parse_iso(reach[0][0] + "T00:00:00Z") if reach else None)
             if not begun:      # it went up private: it counts from the day YouTube shows it
@@ -676,6 +694,7 @@ def after_posting(now=None):
                 if str(said.get("answer") or "") == "COVER B" and _set_cover(fid, vid, 2): _changed(fid, now, "B", {}, "done"); done.append((fid, "B"))
                 else: note(fid, now, swap={"step": "done"})
                 continue
+            if 0 <= age < AGE_H and not d.get("test_told"): _test_card(fid, vid, now)
             if age < AGE_H: continue
             watch = RCH.watched(vid, begun, now) if reach else {}
             what, got = decide(age, swap, reach, watch, now)
