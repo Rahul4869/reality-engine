@@ -79,7 +79,8 @@ def one(path, word, r=None):
 # ------------------------------------------------------------------ part 1: code on the film
 def test_the_clean_short_film_has_no_fault(film, short):
     found, m = CC.code_faults(film, rec()); assert found == [], found
-    assert m["size"] == CC.SIZE and m["changes"] >= 20 and m["longest_still_s"] <= 0.2, m
+    assert m["size"] == CC.SIZE and m["changes"] >= 20 and m["longest_still_s"] <= 0.2 and m["still_share"] == 0, m
+    assert CC.still_s_of({"runs": [(0.0, CC.STILL_RUN_S), (9.0, 1.2), (20.0, 0.01)]}) == CC.STILL_RUN_S + 1.2
 
 def test_its_length_outside_540_to_840_s(film):
     got = one(film, "length: 64 s"); assert got[0].startswith("at 0 s: length")
