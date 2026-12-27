@@ -295,3 +295,13 @@ def test_the_line_that_leads_to_the_long_film_is_no_fault_and_any_other_link_is(
     assert REL.text_issues("youtube", ours) == [] and REL.text_issues("facebook", ours) == []
     assert "a link" in REL.text_issues("youtube", ours + "\nhttps://example.com") and "a link" in REL.text_issues("youtube", "Full story: https://example.com/x")
     assert REL.text_issues("youtube", "Watch the full story on my channel") and REL.text_issues("youtube", ours.replace("\n\n", "\nFull story: https://youtu.be/vidLONG9999\n"))
+
+def test_the_log_says_why_no_short_is_started_and_when_a_film_can_give_none(road, tmp_path, monkeypatch, capsys):
+    """27 Dec 2026: thirteen jobs of the practice days said "no room" and none said why; a film without a question and its answer in one room gave no Short, unseen."""
+    _long(); _kept(tmp_path, *film())
+    monkeypatch.setattr(DOOR, "may_start", lambda *a, **k: (False, "two finished films wait")); r = SC.run(LID, NOW); out = capsys.readouterr().out; assert r["skipped"] == "no room" and "two finished films wait" in out
+    monkeypatch.setattr(SC, "choose", lambda *a, **k: None); core.store().update("Stories", "id", LID, {"kind": "gone"}); r = SC.run(LID, NOW); out = capsys.readouterr().out; assert not r["ok"] and "a question and its answer" in out and LID in out
+
+def test_the_writer_is_told_that_one_room_holds_a_question_and_its_answer():
+    from whatifs import comicwrite as CW, storyshort as SS
+    l4 = next(l for l in SS._file("LONG_LAW.md").splitlines() if l.startswith("L4.")); assert "very next line answers it" in l4 and f"{SC.RUN_S[0]:g} to {CW.PLACE_MOST_S:g} s" in l4 and "two people in the picture" in l4 and SC.RUN_S[0] < CW.PLACE_MOST_S <= SC.RUN_S[1]

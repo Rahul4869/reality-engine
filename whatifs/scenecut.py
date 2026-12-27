@@ -303,13 +303,13 @@ def _run(lid, now):
         elif not (c := choose(script, voice, [x["scene"] for x in st["made"]])): st["no"] = "no run of its lines holds a question and its answer with two in the picture" if not st["made"] else "no second scene can be cut of it"
         else: p = st["now"] = dict(c, ep=f"SH{now:%Y%m%d%H%M%S}", tries=0)
         _keep(lid, st, now)
-        if not p: return {"ok": False, "why": st["no"] or "no second scene can be cut of it", "id": lid}
+        if not p: log(f"scene of {lid}: no Short can be cut of this film: {st['no']}", "INFO", lid); return {"ok": False, "why": st["no"] or "no second scene can be cut of it", "id": lid}
     ep = p["ep"]
     made_row = next((r for r in store().rows("Specials") if str(r.get("id")) == ep), None)
     if made_row and made_row.get("made"): return _closed(lid, st, p, now, {"ok": True, "id": ep, "did": "was made"})      # its row stands: Publishing and shorts2.hand_again have it from here
     ok, why = DOOR.may_start("short", now, form=STR.FORM)
     if ok: ok, why = SH._budget_ok(0.0, now)      # a scene costs no rupee of its own; the month's room for a Short is asked as for every Short
-    if not ok: return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
+    if not ok: log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True)
     p["tries"] += 1; _keep(lid, st, now)
     one = {"id": ep}; silent = os.path.join(wd, "silent.mp4")
