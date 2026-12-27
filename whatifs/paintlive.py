@@ -75,8 +75,12 @@ class Layer:
 
     def seen(self, t, shut):
         """The painting with its lids as far down as they are now."""
-        if not self.lids or shut <= 0.01: return self.rgb
-        im = self.rgb.copy()
+        rgb = self.rgb; K = self.L.get("ember")
+        if K:                                                                                                  # seams of fire: keys [[second, how bright], ...]; at 0 they are ash
+            if not hasattr(self, "hot"): b, g, r = cv2.split(rgb); self.hot = (smooth((r - 222) / 25) * smooth((g - 105) / 35) * smooth((r - b - 130) / 40))[..., None]
+            k = float(np.interp(t, *zip(*K))); rgb = rgb * (1 - self.hot * (1 - k)) + self.hot * (1 - k) * np.array([34, 30, 62], np.float32) if k <= 1 else np.minimum(255, rgb + self.hot * (k - 1) * np.array([90, 120, 60], np.float32))
+        if not self.lids or shut <= 0.01: return rgb
+        im = rgb.copy()
         for q in self.lids:
             U, L = q["U"], q["L"]; M = U + (L - U) * shut; ink = q["e"].get("ink", 0.0036) * self.w; lo = np.floor(np.minimum(U, L).min(0) - 14).astype(int); hi = np.ceil(np.maximum(U, L).max(0) + 14).astype(int); K = 4; b = im[lo[1]:hi[1], lo[0]:hi[0]]; sz = (b.shape[1] * K, b.shape[0] * K); m = np.zeros((sz[1], sz[0]), np.uint8); n = m.copy(); f = lambda p: np.round((p - lo) * K).astype(np.int32)
             up = U - [0, ink * 1.1]; cv2.fillPoly(m, [np.r_[f(up), f(M)[::-1]]], 255, cv2.LINE_AA); cv2.polylines(n, [f(M)], False, 255, max(1, int(ink * K)), cv2.LINE_AA)
@@ -121,7 +125,8 @@ def draw(P, layers, n):
         for i, d in enumerate(L.L.get("dots", [])): dot(out, a, L, d, i, t, f, at, (ox, oy), (w, h), (cx, cy))
         if R and j < len(layers) - 1: out = rain(out, R, t, 0 if j == 0 else 1, 0)
     for q in P.get("sweep", []): out = beam(out, q, t)
-    for q in P.get("sparks", []): out = sparks(out, q, t, w)
+    for q in P.get("sparks", []):
+        if q.get("t0", 0) <= t <= q.get("t1", 1e9): out = sparks(out, q, t, w)
     if R: out = rain(out, R, t, 2, 0) if len(layers) == 1 else rain(rain(out, {**R, "n": R["n"] * .5}, t, 1, 0), R, t, 2, 0)
     return np.clip(out, 0, 255).astype(np.uint8)
 

@@ -61,13 +61,13 @@ def sky(im, q, t):
 def city(im, q, t):
     """The rows of a city at the horizon, lit from behind."""
     h, w = im.shape[:2]; X, Y = xy(im); H = q.get("horizon", .8) * h / w; g = np.random.RandomState(q.get("seed", 4)); C = [col(*c) for c in q.get("tones", [[128, 84, 48], [84, 50, 28], [46, 26, 16]])]
-    Z = q.get("out")
+    Z = q.get("out"); Q = q.get("size", 1); K = q.get("crush")
     for j in range(3):
-        parts = []; win = []; x = -.02; s = [.6, 1, 1.7][j]; base = H + [.004, .02, .06][j]
+        parts = []; win = []; x = -.02; s = [.6, 1, 1.7][j]; base = H + [.004, .02, .06][j] * Q
         while x < 1.02:
-            b = s * (.010 + .022 * g.rand()); a = s * (.02 + .085 * g.rand() ** 2.2) * (1.3 if g.rand() < .1 else 1); parts.append([(x * w, base * w), (x * w, (base - a) * w), ((x + b) * w, (base - a * (1 if g.rand() < .93 else .93)) * w), ((x + b) * w, base * w)])
+            b = s * Q * (.010 + .022 * g.rand()); a = s * Q * (.02 + .085 * g.rand() ** 2.2) * (1.3 if g.rand() < .1 else 1); a0 = a; a *= 1 - .86 * math.exp(-((x + b / 2 - K["at"]) / K["r"]) ** 4) * out3((t - K["t0"]) / .16) if K and t > K["t0"] else 1; parts.append([(x * w, base * w), (x * w, (base - a) * w), ((x + b) * w, (base - a * (1 if g.rand() < .93 else .93)) * w), ((x + b) * w, base * w)])
             if g.rand() < .25: parts.append([((x + b * .45) * w, (base - a) * w), ((x + b * .5) * w, (base - a * 1.28) * w), ((x + b * .55) * w, (base - a) * w)])
-            for k in range(int(9 * s * b / .02 * a / .06)): win.append((x + b * (.12 + .74 * g.rand()), base - a * (.08 + .8 * g.rand()), g.rand()))
+            for k in range(int(9 * s * b / .02 * a0 / .06)): win.append((x + b * (.12 + .74 * g.rand()), base - a * (.08 + .8 * g.rand()), g.rand()))
             x += b * (.86 + .3 * g.rand())
         if Z: win = [v for v in win if t <= Z["t0"] + abs(v[0] - Z["at"]) / Z["speed"] + .12 * v[2]]
         m = shaped(w, h, parts); m[int(base * w):] = 1; im = lay(im, m, C[j])

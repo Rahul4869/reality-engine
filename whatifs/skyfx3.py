@@ -89,4 +89,13 @@ def fist(im, q, t):
     return im
 
 
-PIECES3 = {f.__name__: f for f in (ripple, jag, sea, fist)}
+def veil(im, q, t):
+    """Wisps of cloud that drift before something far too tall; they leave its middle free, and at t0 they are blown apart: {y: [heights], x, free, t0}."""
+    h, w = im.shape[:2]; X, Y = xy(im); x0 = q.get("x", .5); u = max(0, t - q.get("t0", 1e9)); go = 1.5 * u ** 1.5; C = [col(*c) for c in q.get("tones", [[110, 74, 96], [150, 150, 220]])]
+    if u > 1.2: return im
+    for i, y in enumerate(q.get("y", [.4])):
+        y = y * h / w; D = np.abs(X - x0); n = look(noise(131 + i, 2.3), (D - go) * 1.0 + .3 * (X > x0) + .02 * t, (Y - y) * 3.2 + .2 * i); p = look(noise(131 + i, 2.3), (D - go) * 1.0 + .3 * (X > x0) + .02 * t + .01, (Y - y) * 3.2 + .2 * i + .03); f = q.get("free", .2); m = n * np.exp(-((Y - y) / q.get("tall", .045)) ** 2) * sm((D - go - f) / .16) * (D > f); a = sm((m - .30 - .5 * u) / .012); im = lay(im, a * q.get("k", .94), mix(C[0], C[1], sm((n - p + (y - Y) * 4 + .02) / .05)[..., None])); im = lay(im, sm(1 - np.abs(m - .31 - .5 * u) / .008) * .4, INK)
+    return im
+
+
+PIECES3 = {f.__name__: f for f in (ripple, jag, sea, fist, veil)}

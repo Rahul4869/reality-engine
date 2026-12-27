@@ -31,6 +31,25 @@ def plate(im, w, parts, tone, a, b, C, trim, ink=1.0, n=None):
     im = lay(im, m, c); e = np.abs(cv2.GaussianBlur(m, (0, 0), .0011 * w * ink) - .5); return lay(im, sm((.40 - e) / .2) * .95, INK), m
 
 
+def stones(im, q, z, C):
+    """Broken blocks on their way up and down again, each in a lit and a dark tone."""
+    h, w = im.shape[:2]; g = np.random.RandomState(q.get("seed", 21)); x0, y0 = q["at"][0], q["at"][1] * h / w
+    for _ in range(q["stones"]):
+        sg = 1 if g.rand() < .5 else -1; vx, vy = sg * (.04 + .34 * g.rand() ** 1.4), .16 + .42 * g.rand(); r = .004 + .017 * g.rand() ** 2.5; x = x0 + sg * q.get("free", .1) * g.rand() + vx * z; y = y0 - vy * z + .36 * z * z; a = 6.283 * g.rand() + (3 + 5 * g.rand()) * sg * z; n = 5 + int(3 * g.rand()); p = [(math.cos(a + 6.283 * i / n) * r * k, math.sin(a + 6.283 * i / n) * r * k) for i, k in enumerate(.7 + .5 * g.rand(n))]
+        if y > y0 + .02: continue
+        full = shaped(w, h, [[((x + c) * w, (y + s) * w) for c, s in p]]); lit = shaped(w, h, [[((x + c * .8 - r * .12) * w, (y + s * .55 - r * .30) * w) for c, s in p]]) * full; rim = shaped(w, h, [[((x + c * 1.16) * w, (y + s * 1.16) * w) for c, s in p]]); im = lay(im, rim, INK); im = lay(im, full, C[0] * .62); im = lay(im, lit, C[1])
+    return im
+
+
+def dust(im, q, t):
+    """A wall of dust that runs away from a blow to both sides, and the stones it throws up: {at, t0, h, free, stones, tones}."""
+    h, w = im.shape[:2]; X, Y = xy(im); z = t - q["t0"]; x0, yb = q["at"][0], q["at"][1] * h / w
+    if z <= 0 or not q.get("h", 1): return im
+    C = [col(*c) for c in q.get("tones", [[92, 74, 70], [150, 130, 122], [214, 198, 186]])]; im = stones(im, q, z, C) if q.get("stones") else im
+    R = .10 + .75 * out3(z / 1.5); D = np.abs(X - x0); top = .17 * q.get("h", 1) * out3(z / .5) * np.sqrt(np.clip(1 - (D / R) ** 2, 0, 1)) * (.42 + .58 * sm((D - .4 * q.get("free", .1)) / (R * .5))); p = look(noise(83, 2.1), D * (1.6 - .5 * min(1, z)) + .12 * (X - x0), Y * 2 + .8 * (X - x0) + .10 * z); p2 = look(noise(83, 2.1), D * (1.6 - .5 * min(1, z)) + .12 * (X - x0) + .012, Y * 2 + .8 * (X - x0) + .10 * z + .018); e = (yb + .02 - Y) - top * (.80 + .75 * p); m = sm(-e * w / 4) * (top > .001); l = (p - p2) * 9 + (yb - Y) * 3; im = lay(im, m, mix(mix(C[0], C[1], sm((l - .05) / .05)[..., None]), C[2], sm((l - .45) / .05)[..., None])); im = lay(im, sm(1 - np.abs(e) * w / 3) * (top > .01) * .8, INK)
+    return im
+
+
 def knee(im, q, t):
     """An armoured knee as large as a mountain: it comes down through the clouds between t0 and t1, strikes, and the dust runs away from it on both sides."""
     h, w = im.shape[:2]; X, Y = xy(im); hw = h / w; T0, T1 = q["t0"], q["t1"]; s = q.get("size", .30); x0 = q.get("at", [.5, .82])[0]; yb = q.get("at", [.5, .82])[1] * hw; k = np.clip((t - T0) / (T1 - T0), 0, 1); y0 = yb - (1 - k ** 1.7) * (hw + s * .6); z = t - T1; y0 += .010 * math.exp(-max(0, z) * 9) * math.sin(60 * max(0, z)) + (.012 * out3(z / .3) if z > 0 else 0); P = lambda a, b: ((x0 + a * s) * w, (y0 - b * s) * w)
@@ -41,9 +60,7 @@ def knee(im, q, t):
     cop = [arc(0, .46, .50, .46, 0, 180) + [P(-.47, .22), P(-.30, -.02), P(0, -.20), P(.30, -.02), P(.47, .22)]]; im, m = plate(im, w, cop, .10, A / .5, (.46 - B) * .8, C, .05 * s, 1.5, n); ridge = [[P(0, .93), P(.062, .50), P(0, -.20), P(-.062, .50)]]; im, _ = plate(im, w, ridge, .22, A / .07, 0 * A, C, 0)
     for i in range(9): g = math.radians(200 + 17.5 * i); p = (P(.41 * math.cos(g), .44 + .40 * math.sin(g))); r = .017 * s * w; cv2.circle(im, (int(p[0]), int(p[1])), max(1, int(r)), INK.tolist(), -1, cv2.LINE_AA); cv2.circle(im, (int(p[0] - r * .25), int(p[1] - r * .25)), max(1, int(r * .62)), (120, 205, 248), -1, cv2.LINE_AA)
     d = np.clip((y0 - Y) / (hw * .95), 0, 1); near = sm((np.abs(A) - .62) / .12) * sm((1.35 - np.abs(A)) / .4); wisp = look(noise(82, 2.2), X * 1.1 + .2, Y * 1.1 + .55 * min(t, T1 + .3)); veil = sm((wisp - .60 + .28 * d + (near - 1) * 1.2) / .03) * sm(d / .25); im = lay(im, veil * .9, mix(*[col(*v) for v in q.get("cloud", [[150, 100, 58], [236, 214, 184]])], sm((wisp - .72 + .2 * d) / .04)[..., None]))
-    if z > 0 and q.get("dust", 1):
-        R = .10 + .75 * out3(z / 1.5); D = np.abs(X - x0); top = .17 * q.get("dust", 1) * out3(z / .5) * np.sqrt(np.clip(1 - (D / R) ** 2, 0, 1)) * (.42 + .58 * sm((D - .4 * s) / (R * .5))); p = look(noise(83, 2.1), (X - x0) * (1.6 - .5 * min(1, z)) + .3 * np.sign(X - x0), Y * 2 + .10 * z); p2 = look(noise(83, 2.1), (X - x0) * (1.6 - .5 * min(1, z)) + .3 * np.sign(X - x0) + .012, Y * 2 + .10 * z + .018); e = (yb + .02 - Y) - top * (.80 + .75 * p); m = sm(-e * w / 4) * (top > .001); l = (p - p2) * 9 + (yb - Y) * 3; im = lay(im, m, mix(mix(col(92, 74, 70), col(150, 130, 122), sm((l - .05) / .05)[..., None]), col(214, 198, 186), sm((l - .45) / .05)[..., None])); im = lay(im, sm(1 - np.abs(e) * w / 3) * (top > .01) * .8, INK)
-    return im
+    return dust(im, {"at": [x0, yb / hw], "t0": T1, "h": q.get("dust", 1), "free": s}, t)
 
 
 def swords(im, q, t):
@@ -107,4 +124,4 @@ def mouth(im, q, t):
     m = o.astype(F) / 255; im = lay(im, sm(cv2.GaussianBlur(m, (0, 0), .0012 * w) * 3), INK); im = lay(im, m, C[1]); edge = sm(1 - np.minimum(np.abs(Y - up), np.abs(Y - lo)) * w / (.0022 * w)) * (np.abs(dx) < 1); return lay(im, edge * .95, INK)
 
 
-PIECES2 = {f.__name__: f for f in (wave, knee, swords, snow, mouth)}
+PIECES2 = {f.__name__: f for f in (dust, wave, knee, swords, snow, mouth)}

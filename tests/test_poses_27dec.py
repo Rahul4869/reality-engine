@@ -70,3 +70,16 @@ def test_a_man_in_a_green_jacket_is_cut_from_magenta(tmp_path):
 def test_a_change_on_the_spot_smears_less_than_a_leap(tmp_path):
     im = np.zeros((200, 200, 4), np.uint8); im[40:195, 70:130] = 255; cv2.imwrite(str(tmp_path / "x.png"), im); p = {"pic": "x.png", "to": [.3, .9], "t": 0}
     smear = lambda **k: PO.Acts({"poses": [p, {**p, "t": 1, "take": .1, **k}]}, str(tmp_path), 540, 960).now(.95).smear; assert 0 < smear() <= .02 * 960 < smear(to=[.7, .9])
+
+
+def test_seams_that_glow_go_dim_and_nothing_else_does(tmp_path):
+    im = np.full((100, 100, 3), (60, 70, 90), np.uint8); im[40:60] = (60, 190, 255); cv2.imwrite(str(tmp_path / "x.png"), im); L = PL.Layer({"pic": "x.png", "ember": [[1, 1], [2, .2]]}, str(tmp_path))
+    a, b = L.seen(.5, 0), L.seen(3, 0); assert np.allclose(a, im, atol=1) and b[50, 50].mean() < .6 * a[50, 50].mean() and np.allclose(a[10, 10], b[10, 10])
+
+
+def test_sparks_have_their_own_stretch_of_time():
+    P = {"w": 320, "h": 180, "fps": 60, "secs": 3, "sparks": [{"at": [.5, .5], "n": 30, "speed": .2, "t0": 1, "t1": 2}]}; s = [int(PL.draw(P, [], round(t * 60)).max()) for t in (.5, 1.5, 2.5)]; assert s[0] == 0 < s[1] and s[2] == 0
+
+
+def test_skin_keeps_its_light_when_the_seams_go_dim(tmp_path):
+    im = np.full((60, 60, 3), (138, 178, 244), np.uint8); cv2.imwrite(str(tmp_path / "s.png"), im); L = PL.Layer({"pic": "s.png", "ember": [[0, 1], [1, 0]]}, str(tmp_path)); assert np.allclose(L.seen(2, 0), im, atol=3)

@@ -41,3 +41,23 @@ def test_a_block_with_cut_corners_never_crosses_itself():
 
 def test_the_gold_can_be_drawn_in_two_halves_so_that_a_figure_stands_inside_it():
     a, b, c = (gold(pic(.9, {**R, **k})) for k in ({}, {"half": "near"}, {"half": "far"})); assert b.sum() > 20 and c.sum() > 20 and (b & c).sum() < .35 * min(b.sum(), c.sum()) and (gold(pic(.9, {**R, "half": "far"}, {**R, "half": "near"})) & a).sum() > .8 * a.sum()
+
+
+def test_a_smaller_city_makes_what_stands_before_it_larger():
+    tall = lambda k: (np.abs(pic(.1, {"piece": "city", "horizon": .8, "size": k, "lamps": 0}) - pic(.1)).max(2) > 5)[:int(.8 * H)].sum(); assert 0 < tall(.4) < .6 * tall(1)
+
+
+def test_dust_runs_to_both_sides_from_the_blow():
+    q = {"piece": "dust", "at": [.5, .9], "t0": .5}; wide = lambda t: np.ptp(np.where(np.abs(pic(t, q) - pic(t)).max(2) > 5)[1]); assert (pic(.4, q) == pic(.4)).all() and 20 < wide(.7) < wide(1.4)
+
+
+def test_wisps_of_cloud_leave_the_middle_free_and_are_blown_away():
+    q = {"piece": "veil", "y": [.4], "x": .5, "free": .2, "t0": 1.0}; d = lambda t: np.abs(pic(t, q) - pic(t)).max(2) > 5; a = d(.5); assert a[:, :90].sum() > 200 and a[:, 145:175].sum() == 0 and d(2.6).sum() == 0
+
+
+def test_a_city_is_crushed_only_under_the_blow():
+    q = {"piece": "city", "horizon": .8, "lamps": 0, "crush": {"at": .5, "t0": .5, "r": .12}}; a, b = pic(.4, q), pic(1.5, q); d = np.abs(a - b).max(2) > 5; assert d[:, 130:190].sum() > 60 and d[:, :70].sum() == 0 and d[:, 250:].sum() == 0
+
+
+def test_stones_fly_up_from_the_blow_and_come_down_again():
+    q = {"piece": "dust", "at": [.5, .9], "t0": .2, "h": .001, "stones": 30}; top = lambda t: np.where(np.abs(pic(t, q) - pic(t)).max(2) > 12)[0]; assert len(top(.15)) == 0 and top(.35).min() > top(.6).min() + 5 and len(top(2.9)) == 0
