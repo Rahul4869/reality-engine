@@ -1,5 +1,5 @@
 // own=rule: a law is made. Even rows: he writes, the words grow under the pencil on a leaf that fills the picture; odd rows: he swings it over his head and slams it onto the glass before us, scraps fly, and he looks over it.
-import { seg, lerp } from './motion.js'; import { kit, sign, hash, unseen } from './daykit.js'; import { throwTo } from './own_rush.js'; import { fit, font } from './insert.js';
+import { flash } from './own.js'; import { seg, lerp } from './motion.js'; import { kit, sign, hash, unseen } from './daykit.js'; import { throwTo } from './own_rush.js'; import { fit, font } from './insert.js';
 // a leaf whose letters come one by one: set({ t: words, p: 0..1 }); no words = lines of scribble
 export const penned = (w, h) => { const s = sign(w, h, (g, W, H) => { g.fillStyle = '#ffdd37'; g.fillRect(0, 0, W, H); }); let was = ''; s.tip = [0, 0]; s.set = ({ t = '', p = 1 } = {}) => { const key = t + '|' + p.toFixed(3); if (key === was) return; was = key; s.tex.redraw((g, W, H) => { g.fillStyle = '#ffdd37'; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(200,130,10,0.35)'; g.fillRect(0, 0, W, H * 0.07); const X = (x, y) => { s.tip[0] = (x / W - 0.5) * w; s.tip[1] = (0.5 - y / H) * h; };
     if (!t) { g.strokeStyle = '#201827'; g.lineWidth = W * 0.02; g.lineCap = 'round'; g.beginPath(); for (let i = 0; i < 90 * p; i++) { const r = Math.floor(i / 30), u = (i % 30) / 29, x = W * (0.12 + 0.76 * u), y = H * (0.3 + 0.22 * r) + H * 0.05 * Math.sin(i * 1.9); i % 30 ? g.lineTo(x, y) : g.moveTo(x, y); X(x, y); } g.stroke(); return; }
@@ -18,4 +18,5 @@ export function scene(c) {
     for (const [h, d] of [['L', 1], ['R', -1]]) P['h' + h] = [{ w: 1, p: [N[0] + 0.29 * d, N[1] - 0.06, N[2] - 0.05], dir: [-0.6 * d, 0.7, 0.2], nor: [0, 0, -1] }];
     P.lean = -0.2 * a * (1 - s) + 0.36 * s - 0.1 * down; P.dy = 0.05 * a * (1 - s) - 0.06 * s; P.hp = -0.1 * s; P.hr = 0.14 * down; P.eyes = [x, 1.5 - low, cz]; camera = { p: [x + 0.02 * e * Math.sin(g * 80), 1.46 - low + 0.025 * e * Math.cos(g * 71), cz], look: [x + 0.03 * e * Math.sin(g * 66), 1.42 - low, z], fov: 40 - 4 * e }; }
   for (const m of ['note', 'pencil', 'phone', 'pad']) th[m] = { show: false }; 
-  unseen(c, people); return { people, things: th, camera }; }
+  const big = c.row % 2 && /scared|panic/.test(c.moods?.[n] || '') ? flash(k, 0.3) : 0;      // only the law he slaps down in fear gets the picture in black and white
+  unseen(c, people); return { people, things: th, camera, flash: big }; }
