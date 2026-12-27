@@ -17,6 +17,9 @@ AIR = ((r"\bsnow\w*|\bblizzard", "snow"), (r"\brain\w*|\bstorm\w*|\bdownpour", "
 
 
 # ------------------------------------------------------------------ who stands there
+STILL_SPARE = 5.0      # 27 Dec 2026: the finished film measured up to 3.2 per cent more than its shots together (22.1 -> 25.3, 22.2 -> 25.1) and was held when all of it was paid: the mending goes on until there is room
+
+
 def loose(pic, wd, name):
     """(the place without its figures, [(figure with its see-through ground, (left, top, right, bottom) of it in shares, the dot of the picture at which it begins)], what each of them holds: see _held) of one picture, back to front. Raises when there is no clean cut."""
     import cv2, numpy as np
@@ -200,7 +203,7 @@ def mended(st, pl, bare, shown, hits, units, wd, ep=None, silences=()):
         if c not in known: known[c] = (FJ.still_time(c), CAM.stands(c))
         return known[c]
     def film(): return tuple(round(sum(look(k)[i] * secs[k - 1] for k in count) / max(0.1, sum(secs[k - 1] for k in count)), 1) for i in (0, 1))
-    over = lambda v: v[0] > RUN.STILL_MOST or v[1] > RUN.STANDS_MOST
+    over = lambda v: v[0] > RUN.STILL_MOST - STILL_SPARE or v[1] > RUN.STANDS_MOST
     try:
         was = now = film(); laid = SF.laid(st)      # one whose stage fell is a picture that stands like any other
         slow = [float(s.get("slow") or 1.0) for s in rows]; life, stopped = {}, _halted(rows, hits); stand = sorted((k for k in count if look(k)[1] >= 50.0 and k not in stopped and k not in laid), key=lambda k: -secs[k - 1]); starts = {k: _starts(xs[k - 1], rows[k - 1], hits, units) for k in stand}
