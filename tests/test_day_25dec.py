@@ -34,6 +34,16 @@ def test_the_card_says_so_in_plain_words_and_no_second_message_asks_for_what_the
 def test_the_silence_card_names_the_same_hours(ready, setting):
     assert "After 24 hours the pipeline does it itself" in silence.reason(LATER)[1]; setting("POST_BY_HAND_H", "0"); assert "does it itself" not in silence.reason(LATER)[1]
 
+from whatifs import launch as LA_
+THE_DOOR = LA_.uploads_open      # the real one: the road of these tests holds it open
+def test_a_short_that_waits_opens_the_upload_door_itself(ready, setting, monkeypatch):
+    """Practice days of 27 Dec 2026: no Short is made in 3D, so the job that asked the free upload check never ran: with the lock still unknown a finished Short waited in the queue for ever."""
+    monkeypatch.setattr(LA_, "uploads_open", THE_DOOR); sid, _c, sent = ready; setting("UPLOAD_LOCK", "unknown"); setting("API_AUDIT_STATUS", "not_sent"); setting("UPLOAD_CHECK_AT", "")
+    assert walk([sid], range(1, 60)) and core.S("UPLOAD_LOCK") == "off" and "yt_upload" in sent
+
+def test_a_shut_upload_door_is_not_opened_by_a_short_that_waits(ready, setting, monkeypatch):
+    monkeypatch.setattr(LA_, "uploads_open", THE_DOOR); sid, _c, sent = ready; setting("UPLOAD_LOCK", "on"); setting("API_AUDIT_STATUS", "not_sent"); assert walk([sid], range(1, 60)) == {} and core.S("UPLOAD_LOCK") == "on" and "yt_upload" not in sent
+
 @pytest.mark.parametrize("typed", [True, False])
 def test_the_film_posted_by_hand_goes_on_to_the_other_two_once_its_address_is_typed(film, monkeypatch, typed):      # noqa: F811
     monkeypatch.setattr(REL, "probe", lambda p: {"w": 360, "h": 640, "sec": 40.0, "fps": 30.0}); sid, channel, sent = film; core.store().update("Specials", "id", sid, {"status": SH.TRIAL_KEPT, **({"yt_id": f"https://youtu.be/{VID}"} if typed else {})}); PD.sweep(TR.NOW, only=sid); channel.append((VID, title(sid), core.iso(UP)))

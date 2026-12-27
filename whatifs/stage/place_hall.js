@@ -23,6 +23,7 @@ export function place(o = {}) {
   add(stain(0.5, 0.25, '#4a4038', x1 - 0.005, 0.7, 6.3, { ry: -Math.PI / 2 }));
   const lm = lamp({ kind: 'hang', shade: '#e2d8c0', len: 0.3 }); lm.root.position.set(0, HH, 3.2); add(lm.root);
   const Cl = new Kit({ line: 0.8, cast: false, flat: 1 }); Cl.box(W + 0.3, 0.1, D, '#d4dcec', 0, HH + 0.05, D / 2, { solid: false }); Cl.build(root); S.build(root);
+  K.inside = [x0, x1, 0, HH, 0, D];      // the inside box, from its own walls: side and back walls, floor, ceiling; the front is open
   K.spots = { door: { x: -0.2, z: 0.95, yaw: Math.PI, what: 'door' }, post: { x: 0.6, z: 1.75, yaw: -0.6, what: 'post' }, mirror: { x: -0.58, z: 2.6, yaw: -Math.PI / 2, what: 'mirror' },
     rail: { x: -0.55, z: 3.35, yaw: Math.PI / 2, what: 'stairs' }, coats: { x: -0.5, z: 4.6, yaw: -Math.PI / 2, what: 'coats' }, front: { x: 0.35, z: 5.3, yaw: Math.PI, what: '' } };
   K.views = { front: { p: [0.05, 1.62, 7.9], look: [0.0, 1.3, 0], fov: 46 }, left: { p: [-0.62, 1.7, 7.8], look: [0.45, 1.2, 1.2], fov: 48 }, right: { p: [0.65, 1.7, 7.8], look: [-0.45, 1.2, 1.2], fov: 48 } };
