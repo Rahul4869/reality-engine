@@ -149,11 +149,12 @@ def screen(got, theirs=(), recs=None, later=None):
     """(the ideas that stand, [(title, why)] thrown out): every field of the closed words, none of the last films' words, a title that begins START, nothing too like
     ours (or one of the batch before it), nothing of their titles (`theirs`, the long hits read, or a title studied on the tabs), nothing unsafe.
     With the click's rules on, a title over them too (clickrules.title_faults); `later` then takes [(idea, [why])] of the ideas that fail by their title alone."""
-    from whatifs import storyshort as SS, wordcheck as WC
-    ok = allowed(recs); titles, wishes = _ours(); out, why = [], []
+    from whatifs import storyshort as SS, topickinds as TK, wordcheck as WC
+    ok = allowed(recs); titles, wishes = _ours(); kinds = TK.kind_names(); out, why = [], []
     for d in got if isinstance(got, list) else []:
         if not isinstance(d, dict): continue
         i = {k: " ".join(str(d.get(k) or "").split()) for k in KEYS + CORE}; t = i["title"]
+        if str(d.get("kind") or "").strip() in kinds: i["kind"] = str(d["kind"]).strip()      # JOB K14: it goes with the idea, also through a new title
         bad = next((f"{k} '{i[k]}' is not allowed now" for k in ok if i[k] not in ok[k]), "")
         bad = bad or ("empty" if not i["wish"] else "") or next((f"says no {k}" for k in CORE if not i[k]), "") or ("" if t.startswith(START) else f"does not begin '{START.strip()}'")
         bad = bad or next((f"too like '{x}'" for x in titles + [o["title"] for o in out] if SS._share(t, x) >= ALIKE), "")
@@ -167,7 +168,7 @@ def screen(got, theirs=(), recs=None, later=None):
                 if later is not None: later.append((i, form))
         if bad: why.append((t, bad))
         else: out.append(dict(i, pitch=" ".join(f"Its {k}: {i[k].rstrip('.')}." for k in CORE)))
-    return out, why
+    return TK.forward(out, got if isinstance(got, list) else []), why      # JOB K14: a kind of topic shifts the order and is no gate
 
 
 def _yes(v): return v is True or str(v).strip().lower() == "yes"
@@ -197,16 +198,17 @@ def retitle(later, ask, theirs=(), episode=None):
 
 def make(wishes, ask, theirs=(), episode=None):
     """(ideas that stand by code, thrown out): MAKE ideas from up to FROM_WISHES wishes, one call of IDEA_ROLE; an unreadable reply = none."""
-    from whatifs import comicwrite as CW
+    from whatifs import comicwrite as CW, topickinds as TK
     ok = allowed(); ws = list(dict.fromkeys(w for w in wishes if w))[:FROM_WISHES]
     if not ws or not all(ok.values()): return [], []
     prompt = "THE WISHES:\n" + "\n".join(f"- {w}" for w in ws) + "\n\nTHE WORDS ALLOWED NOW:\n" + "\n".join(f"{k}: {', '.join(v)}" for k, v in ok.items())
-    prompt = CW._prompt(prompt, CW.learned())
+    prompt = CW._prompt(prompt, TK.lines(), CW.learned())
     try: d = CW._json(ask(IDEA_ROLE, prompt, system=IDEA_SYSTEM.replace("@@N@@", str(MAKE)), max_tokens=IDEA_TOKENS, episode=episode, step="ideas"))
     except ValueError: return [], [("", "the writer's reply could not be read")]
-    later = []; stand, out = screen((d or {}).get("ideas") if isinstance(d, dict) else [], theirs, later=later)
+    reply = (d or {}).get("ideas") if isinstance(d, dict) else []
+    later = []; stand, out = screen(reply, theirs, later=later)
     if later:
-        stand += retitle(later, ask, theirs, episode)
+        stand = TK.forward(stand + retitle(later, ask, theirs, episode), reply if isinstance(reply, list) else [])
         if not stand: stand = [min(later, key=lambda x: len(x[1]))[0]]      # never a stop for a title's form: the best of them goes on to the judge
     return stand, out
 

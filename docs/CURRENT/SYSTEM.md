@@ -676,6 +676,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/takeback.py | A merged repair of the Repair Bot that turns the tests of main red is taken back by a pull request of the same bot, and he reads one line. |
 | whatifs/talk.py | THE TALK LAW: in a talk the two who speak most stand together, face each other and are mostly seen together from one side, and no walk outruns its seconds. |
 | whatifs/topicgate.py | The topic gate: one judge of a topic and of the first words spoken, before any voice is paid, and the run that proves it. |
+| whatifs/topickinds.py | Which kinds of topic explode: once a month a model reads the titles at the top and at the bottom of the watched channels' long films, in two halves of the channels, and the idea step is told the kinds. |
 | whatifs/topicroad.py | The road of a Short's topic: 30 found, 8 kept by free code, the proven judge decides; until it is proven a live hit of others comes first and nothing is held. |
 | whatifs/touches.py | His touches (PART O): his words read back before they act, and every tap of his optional - no tap, no reminder, the pipeline's own choice stands. |
 | whatifs/truth.py | Truth Registry: the single statement of what is current and what is retired, and the scanner that enforces it in docs, docstrings and prompts. |

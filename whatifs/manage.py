@@ -2703,6 +2703,11 @@ def monthly_brief():
         ml = LS.monthly_lines()
         if ml: txt = str(txt) + "\n\n" + "\n".join(ml)
     except Exception as e: log(f"monthly brief: lesson book lines skipped: {scrub(e)[:100]}", "WARN")
+    try:
+        from whatifs import topickinds as TK
+        kinds = TK.sentence()      # JOB K14: one sentence, written by code
+        if kinds: txt = str(txt) + "\n\n" + kinds
+    except Exception as e: log(f"monthly brief: the kinds of topic were skipped: {scrub(e)[:100]}", "WARN")
     NT.mail("monthly_brief", "Monthly brief", "<pre style='font-family:sans-serif;white-space:pre-wrap'>" + txt + "</pre>",
             dedupe_key=NT.said_key("monthly_brief", NT._india_day(), hashlib.sha1(str(txt).encode("utf-8")).hexdigest()[:12]))      # FINISHED BY FABLE (CA3-11; B4 (ii)): a second brief of one India day is its own row, the newest; the same brief twice is one
 

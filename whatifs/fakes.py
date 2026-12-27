@@ -663,6 +663,8 @@ def _fake_comic_judge(prompt):
 
 def fake_reply(key, prompt):
     r = random.Random(len(prompt))
+    if key == "comic_topics": return json.dumps({"top": ["danger_love", "known_disaster", "only_you"], "bottom": ["money_subject"], "new": []})      # JOB K14: a reading that says the start values
+    if key == "comic_ourkinds": return json.dumps({"best": ["only_you"], "worst": ["plain_love"]})
     if key == "comic_wish": return _fake_comic_wish(prompt)
     if key == "comic_ideas": return _fake_comic_ideas(prompt)
     if key == "comic_judge": return _fake_comic_judge(prompt)
