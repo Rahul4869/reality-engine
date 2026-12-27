@@ -321,7 +321,9 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
       PLANS[key] = own ? DIVE.flight(sc, own, DIVE.targets(what, s, F, made, K, own.p), asp) : { why: 'no camera' };
       if (PLANS[key].why) lack('dive', `row ${s.row} ${side === 'from' ? 'into' : 'out of'} ${what}: ${PLANS[key].why}, a plain cut`); } return PLANS[key]; };
   const diving = (i, n, t = null) => { const here = (t ?? n / FPS) * FPS, c = CUTS.find(c => { const off = here - c.at; return c.out === i && off >= -DIVE_FRAMES && off < 0 || c.in === i && off >= 0 && off < DIVE_FRAMES; }); if (!c) return null;
-    const off = here - c.at, side = off < 0 ? 'from' : 'to', other = off < 0 ? 'to' : 'from', plan = planOf(c, side); if (q.bare) note({ dive: { [Math.round((PREF + (t ?? n / FPS)) * OUT) - OUT0]: !plan.why } });
+    const off = here - c.at, side = off < 0 ? 'from' : 'to', other = off < 0 ? 'to' : 'from';
+    if (!q.bare && !STILL[c.at + side]) { lack('dive', `row ${P.shots[i].row}: no way for the camera on this side of the cut, a plain cut`); return null; }      // its own still was not kept: no planning here (planning draws another picture and leaves its mark on the living stage)
+    const plan = planOf(c, side); if (q.bare) note({ dive: { [Math.round((PREF + (t ?? n / FPS)) * OUT) - OUT0]: !plan.why } });
     if (!q.bare && !STILL[c.at + other]) { lack('dive', `row ${P.shots[i].row}: no way on the other side of the cut, a plain cut`); return null; }
     return plan.why ? null : { off, plan, other: q.bare ? null : STILL[c.at + other] }; };
   // a blow of one person at another: its star stands on the fist; a fist that ends further than 0.45 m from the struck body shows none
