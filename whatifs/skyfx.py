@@ -1,5 +1,6 @@
 """PIECES AT THE SCALE OF THE SKY, drawn by code: each has its second, its length and its strength, and lies over any picture. See docs/CURRENT/SYSTEM.md."""
 # usage: python -m whatifs.skyfx PLAN.json OUT_FOLDER [from to | n,n,n]      plan: w h fps secs, base (a colour or a picture), do [{piece, t0, ...}] from the back to the front
+# five more in whatifs/skyfx2.py: wave (stop) knee swords snow (burst) mouth
 # whole pictures: sky (clouds; ring {at t0 far} opens them) stars (die {t0 t1}) giant earth (ring) meteor city | over any picture: ground man bolts embers lines hit sun
 # places are shares of the picture; colours are blue, green, red
 import json, math, os, sys
@@ -212,6 +213,7 @@ def sun(im, q, t):
 
 
 PIECES = {f.__name__: f for f in (sky, city, stars, giant, earth, meteor, man, ground, bolts, embers, lines, hit, sun)}
+if __name__ != "__main__": from whatifs.skyfx2 import PIECES2; PIECES.update(PIECES2)                         # it takes its brushes from this file
 
 
 def draw(P, n, base=None):
@@ -225,4 +227,4 @@ def main(plan, out, a=None, b=None):
     for n in ([int(x) for x in a.split(",")] if a and "," in a else range(int(a or 0), min(N, int(b or N)))): cv2.imwrite(os.path.join(out, f"f{n:05d}.jpg"), draw(P, n, base), [cv2.IMWRITE_JPEG_QUALITY, 95])
 
 
-if __name__ == "__main__": main(*sys.argv[1:])
+if __name__ == "__main__": from whatifs.skyfx import main as run; run(*sys.argv[1:])
