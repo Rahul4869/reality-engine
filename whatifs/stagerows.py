@@ -270,14 +270,7 @@ CAST_TEXT = {"hero": "curly dark hair, glasses, a green cardigan, one orange soc
              "brother": "a broad man of 34, short dark curls, trimmed beard, orange bomber jacket, easy stance",
              "girl": "a 9-year-old girl, two bunches of hair, red-and-cream striped jumper, blue dungarees, a plaster on her chin",
              "doctor": "a 45-year-old woman, dark brown skin, short grey-black natural hair, white coat over dark green, stethoscope",
-             "hero_old": "the hero at 65, grey thinner curls, same glasses, same green cardigan darned at the elbow, slightly bent",
-             "mayor": "a heavy man of 60, silver hair combed back, dark blue suit, red tie, a gold chain of office, one black shoe and one brown shoe",
-             "waiter": "a tall thin man of 30, black waistcoat over a white shirt, bow tie, thin moustache, a white cloth over his forearm",
-             "barber": "a round man of 50, pale blue tunic buttoned at the side, a comb in his chest pocket, thinning dark curls",
-             "gymman": "a small slim man of 30, a yellow headband, a bright red vest, bare arms, a towel round his neck",
-             "oldman": "a small man of 80 bent forward, a flat cap, a brown cardigan, big ears, round glasses",
-             "firechief": "a broad man of 50, a dark red coat with two pale bands, a white helmet, a grey moustache",
-             "nurse": "a woman of 28, dark brown skin, hair tied up in a bun, a mint green tunic and trousers, a small watch pinned on her chest"}
+             "hero_old": "the hero at 65, grey thinner curls, same glasses, same green cardigan darned at the elbow, slightly bent"}
 CAST_ALSO = {"boss": "grubb"}      # a name the stage draws as one of them
 
 
