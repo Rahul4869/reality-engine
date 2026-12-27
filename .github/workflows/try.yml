@@ -1,0 +1,82 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg) >/dev/null 2>&1; pip install -q numpy opencv-python-headless >/dev/null 2>&1; mkdir -p out; (python -B -m whatifs.skyfx private/o_gold.json /tmp/o_gold 0 60 & python -B -m whatifs.skyfx private/o_gold.json /tmp/o_gold 60 120 & wait) 2>&1 | tail -3 | cut -c1-300; ffmpeg -nostdin -y -loglevel error -framerate 60 -start_number 0 -i /tmp/o_gold/f%05d.jpg -c:v libx264 -crf 14 -pix_fmt yuv420p out/o_gold.mp4; ls out | wc -l"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg) >/dev/null 2>&1; pip install -q numpy opencv-python-headless >/dev/null 2>&1; mkdir -p out; (python -B -m whatifs.skyfx private/p_black.json /tmp/p_black 0 60 & python -B -m whatifs.skyfx private/p_black.json /tmp/p_black 60 120 & wait) 2>&1 | tail -3 | cut -c1-300; ffmpeg -nostdin -y -loglevel error -framerate 60 -start_number 0 -i /tmp/p_black/f%05d.jpg -c:v libx264 -crf 14 -pix_fmt yuv420p out/p_black.mp4; ls out | wc -l"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg) >/dev/null 2>&1; pip install -q numpy opencv-python-headless >/dev/null 2>&1; mkdir -p out; (python -B -m whatifs.paintshot private/pd1.json /tmp/pd1 0 102 & python -B -m whatifs.paintshot private/pd1.json /tmp/pd1 102 204 & wait) 2>&1 | tail -3 | cut -c1-300; ffmpeg -nostdin -y -loglevel error -framerate 60 -start_number 0 -i /tmp/pd1/f%05d.jpg -c:v libx264 -crf 14 -pix_fmt yuv420p out/pd1.mp4; ls out | wc -l"
+          - "pip install -q -r requirements.txt pytest numpy opencv-python-headless >/dev/null 2>&1; mkdir -p out; WI_FAKE=1 PYTHONUTF8=1 python -B -m pytest -q -p no:cacheprovider tests/test_skyfx_27dec.py tests/test_skyfx2_27dec.py tests/test_skyfx3_27dec.py tests/test_poses_27dec.py 2>&1 | grep -E '^(FAILED|ERROR|E  )|passed|failed' | cut -c1-240 | tee out/t.txt"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir -p "$RUNNER_TEMP/k" "$RUNNER_TEMP/pub"; openssl req -x509 -newkey rsa:3072 -nodes -days 2 -subj /CN=try -keyout "$RUNNER_TEMP/k/key.pem" -out "$RUNNER_TEMP/pub/pub.pem" 2>/dev/null
+      - uses: actions/upload-artifact@v6
+        with:
+          name: pub-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/pub
+          retention-days: 1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+          BOX: refs/heads/try/skykneel-27180502-box${{ strategy.job-index }}
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out private; K="$RUNNER_TEMP/k"
+          for t in $(seq 120); do git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$BOX" 2>/dev/null && break; sleep 10; done
+          git show FETCH_HEAD:box.bin > "$K/box.bin" 2>/dev/null && git show FETCH_HEAD:box.key > "$K/box.key" 2>/dev/null || { echo no parcel came; exit 9; }
+          openssl cms -decrypt -inform DER -in "$K/box.key" -inkey "$K/key.pem" -recip "$RUNNER_TEMP/pub/pub.pem" -out "$K/k" 2>/dev/null
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$K/box.bin" -pass "file:$K/k" 2>/dev/null | tar x -C private 2>/dev/null || { echo parcel not opened; exit 9; }
+          rm -f "$K"/*; bash -c "$CMD" > out/log.txt 2>&1; X=$?; echo "exit $X"; exit $X
+      - if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/back"; cat > "$RUNNER_TEMP/pc.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIID+zCCAmOgAwIBAgIUHeeSBalzXZdKHcsry99jb4pcTPcwDQYJKoZIhvcNAQEL
+          BQAwDTELMAkGA1UEAwwCcGMwHhcNMjYxMjI3MTgwNTAyWhcNMjYxMjMwMTgwNTAy
+          WjANMQswCQYDVQQDDAJwYzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGB
+          AKGAWRm93NJHFtfcCC9fiefB3UPYoSYl9KFrUAhIEgClNOdNUsyF/xoBWxqYeFqh
+          nDHFc6jy9hB6kJWeO7R1SzUDFx2Eli0n0SUIt4LKySQAYMR4juctANI7C+9MWpO/
+          92MQR7VqdJes7HbWJ7jCLEk7nSY+dNGjbG9Uj9aoSjp+KDzPb75nCArVRk0o51PL
+          4s2/RhVqYWQFs3EYRigiTIRtDZL4fRmyahRcHuIC/wDj4x0kXmuwMFiGxE+rhqRe
+          1j7jl6Cdm4ZhhT0Qp1WQZRhfsjyiA+8ZgSDJ1VX8OVrx0Uw/u5kDh9v9JL6qX3NA
+          Sw/A/nTND1dZvFZogthaH2UytRo4KHMCn7PqsENS6JbTKECY0n0bEBI8/677sHzj
+          iOhDlLFzswZHuZvuF69Tki/hLrNN4wgL/QBNV5l+TNmPOv/RF94B2dC1jbyBnre3
+          ni1OpemH1Rzk0YZ0vgitx0ZCnuTgRKvqbKZML7isKnhBJTNkPuIJQ+TUlVojYGrq
+          RwIDAQABo1MwUTAdBgNVHQ4EFgQUUUUaOId5r8GnJogu5qUhxT5tt8YwHwYDVR0j
+          BBgwFoAUUUUaOId5r8GnJogu5qUhxT5tt8YwDwYDVR0TAQH/BAUwAwEB/zANBgkq
+          hkiG9w0BAQsFAAOCAYEAboGomnIT84ferDaN63fGI5mrYhdymMGm0oOmUpWO394Q
+          GTgBV+Y6Cevb6yX/6bpmj/hCq6V3s2MvQCArosdzFcYEqDjzmmcHP7/c8TK72yHp
+          dYXyCYcmO9xpl519QnsnKMDP8AgJHMmBZqtt+mBnAOn529HgByytSpQKLW+MUWTG
+          JZMV8xDV97tqn3yp7eAdTZymgtr7bC0O7t+JedFV3WXauCGK1WpFNG2auf0L7H32
+          azho0rCFWqRd///ojMfkwVb4pUCILgJD3UMNTvhSFnKlXMN+pcUdPCWqBE1BVusZ
+          JBibIfmbiFt8Q6muo/RRis0/Jd7frPnch3A1hEvpTDSM1NiNEYseI/eCDq3/kqRs
+          m/ovUbQSqESxCDzRNdS3VKlwP+IPK1VYLsMCb7vkkq9DHaPFmgyJCY+EGllOKGf3
+          IEnFiGWFsZnC/NzYn4K5WvEIAnRw9N01gaS673VaUbBHa3uxWB2Ey3cUGz3fCqie
+          /FcCNy4s5CLiv+yILuVV
+          -----END CERTIFICATE-----
+          PEM
+          openssl rand -hex 32 > "$RUNNER_TEMP/k2"; tar c out 2>/dev/null | openssl enc -aes-256-cbc -pbkdf2 -pass "file:$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.bin"
+          openssl cms -encrypt -aes256 -binary -outform DER -in "$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.key" "$RUNNER_TEMP/pc.pem"; rm -f "$RUNNER_TEMP/k2"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/back
+          retention-days: 2
