@@ -4,6 +4,7 @@
 import bisect, itertools, json, math, os, random, subprocess, sys
 import cv2, numpy as np
 
+SHEAR, SOFT = .15, 26      # how much the shift may change from pixel to pixel; how soft the depth is, in pixels at 1920
 FLASH_LEAST, FLASH_APART_S = 0.8, 1.0      # a blow under this only shakes; two flashes never stand in one second (three in one second can hurt people with epilepsy)
 KEEP = 2
 
@@ -87,7 +88,7 @@ class Film:
             if w / h > a: c = int(h * a); i = i[:, (w - c) // 2:(w - c) // 2 + c]
             else: c = int(w / a); i = i[(h - c) // 2:(h - c) // 2 + c]
             if i.shape[1] < s.W: i = cv2.resize(i, (s.W, s.H), interpolation=cv2.INTER_LANCZOS4)
-            i = np.ascontiguousarray(i); d = s.depth(i, name)
+            i = np.ascontiguousarray(i); d = cv2.GaussianBlur(s.depth(i, name), (0, 0), SOFT * i.shape[1] / 1920)
             for w in (s.P.get("words") or {}).get(name, []): i = letter(i, w, s.P.get("font") or any_font())
             while len(s.C) >= KEEP: s.C.pop(next(iter(s.C)))
             s.C[name] = (i, d)
@@ -104,6 +105,12 @@ class Film:
         s.cap = (n, c, at if got is not None else -1 if at < 0 else at)
         return None if got is None else cv2.resize(got, (s.W, s.H))
 
+    def maps(s, v, dep, IW):
+        """The place in the picture each point of the screen shows. THE LAW OF THE WHOLE THING: from one screen pixel to the next the shift by depth changes by SHEAR of a pixel at most, else a face gets a second nose; where the camera asks for more, all depth of that frame grows less."""
+        x0, y0 = where(v, s.X, s.Y, 0); d = cv2.remap(dep, x0 * IW, y0 * IW, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) - .45
+        gx, gy = where(v, s.X, s.Y, d); k = s.W * v["z"]; most = max(float(np.abs(np.diff(m, axis=i)).max()) for m in ((gx - x0) * k, (gy - y0) * k) for i in (0, 1))
+        return (gx, gy) if most <= SHEAR else (x0 + (gx - x0) * (SHEAR / most), y0 + (gy - y0) * (SHEAR / most))
+
     def frame(s, n):
         i = max(0, bisect.bisect_right(s.f0, n) - 1); x = s.shots[i]; a, b = s.f0[i], s.f0[i + 1] if i + 1 < len(s.f0) else s.end; p = s.pic(x["pic"]); t, dt = n / s.fps, (n - a) / s.fps
         if p is None:
@@ -111,7 +118,7 @@ class Film:
             if g is not None: s.last = g
             elif not (x.get("stage") and s.cap[0] == x["stage"] and s.cap[2] >= 0): s.lacks.setdefault(x["pic"] or f"no picture at {round(a / s.fps, 2)} s", round(a / s.fps, 2))
             return s.last
-        img, dep = p; IW = img.shape[1]; v = view(x, (n - a) / max(1, b - a), t, n, s.W / s.H); gx, gy = where(v, s.X, s.Y, 0); d = cv2.remap(dep, gx * IW, gy * IW, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) - .45; gx, gy = where(v, s.X, s.Y, d)
+        img, dep = p; IW = img.shape[1]; v = view(x, (n - a) / max(1, b - a), t, n, s.W / s.H); gx, gy = s.maps(v, dep, IW)
         o = cv2.remap(img, gx * IW, gy * IW, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); w = x.get("whip", 0) * s.k
         if w and dt < .16 and n:
             L = int(w * (1 - dt / .16)) | 1

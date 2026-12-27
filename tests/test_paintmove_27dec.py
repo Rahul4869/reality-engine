@@ -60,3 +60,14 @@ def test_a_view_without_a_picture_shows_its_ready_clip_and_the_film_says_what_it
     c = cv2.VideoCapture(out); f = []
     while (g := c.read())[0]: f.append(g[1])
     assert len(f) == 75 and f[30][90, 160, 2] > 180 > 60 > f[30][90, 160, 0]; assert M.film(str(tmp_path), plan, out, (1, 3))["frames"] == [25, 50]
+
+
+def test_the_depth_never_tears_a_thing_apart(tmp_path):
+    """A hard edge in the depth under the strongest camera: from one screen pixel to the next the shift changes by 0.15 of a pixel at most, and there is still some shift."""
+    pics(tmp_path, "a", w=1280, h=720); e = np.zeros((720, 1280), np.uint8); e[200:500, 500:800] = 255; cv2.imwrite(str(tmp_path / "a_depth.png"), e)
+    f = M.Film(str(tmp_path), {"w": 1280, "h": 720, "fps": 25, "end": 2, "shots": [{"pic": "a", "t0": 0, "t1": 2, "par": .12, "drift": .05, "cam": [[0, .3, .4, 1.0, 0], [1, .7, .6, 1.9, 4, "lin"]]}]}); img, dep = f.pic("a"); most = 0
+    for n in (0, 10, 25, 40, 49):
+        v = M.view(f.shots[0], n / 50, n / 25, n, 16 / 9); a, b = f.maps(v, dep, 1280), M.where(v, f.X, f.Y, 0); k = 1280 * v["z"]
+        for i in (0, 1):
+            m = (a[i] - b[i]) * k; most = max(most, float(np.abs(m).max())); assert max(np.abs(np.diff(m, axis=0)).max(), np.abs(np.diff(m, axis=1)).max()) <= .1501, n
+    assert most > 2
