@@ -53,6 +53,8 @@ def test_a_run_that_brought_no_end_is_asked_again_after_an_hour_and_three_times_
     for n in range(1, 4):
         with pytest.raises(SF.Waits): SJ.scenes(world.p, SCRIPT, V, world.wd("d"), t)
         assert len(world.sent) == n; t += dt.timedelta(hours=1, minutes=1)
+    with pytest.raises(SF.Waits, match="last start"): SJ.scenes(world.p, SCRIPT, V, world.wd("d"), t)      # a run may take 150 minutes: no paid film is given up while it draws
+    t += dt.timedelta(hours=2)
     with pytest.raises(SF.Held, match="three"): SJ.scenes(world.p, SCRIPT, V, world.wd("d"), t)
 
 def test_a_new_round_of_mends_has_its_own_three_starts(world):
