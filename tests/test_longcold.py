@@ -299,9 +299,9 @@ def test_a_film_whose_door_is_not_read_yet_is_neither_kept_nor_taken_back():
     st, _ev = LC._judge(shut + [met("C", 5, None), met("D", 5, None)])
     assert st["change"] == "other_kind" and st["tried"] == [], st
 
-def test_no_phone_card_while_the_by_hand_road_is_not_joined():
-    group(4, imp=30)
-    LC.read(NOW); assert cards("longcold_phone") == []
+def test_the_by_hand_road_is_joined_so_the_phone_card_goes_out():
+    group(4, imp=30)      # 27 Dec 2026: cell LONG_BY_HAND is in the code
+    LC.read(NOW); assert LC._by_hand() and len(cards("longcold_phone")) == 1
 
 
 def test_a_scene_short_is_due_for_the_door0_film(monkeypatch):
@@ -309,3 +309,9 @@ def test_a_scene_short_is_due_for_the_door0_film(monkeypatch):
     SPL._row("longcold", "longcold", NOW, json=json.dumps({"door": 0, "change": "scene_short", "scene_for": "LF1", "activated": _iso(NOW - dt.timedelta(days=1))}))
     monkeypatch.setattr(SC, "on", lambda: True); monkeypatch.setattr(SC, "films", lambda now=None: [{"id": "LF1"}])
     assert SC.due(NOW) == "LF1"
+
+
+def test_the_phone_cards_tap_opens_the_by_hand_road():
+    from whatifs import core, handback as HB
+    assert HB.long_word() == ""
+    assert LC._phone_answer({}, "PHONE UPLOAD").startswith("noted") and HB.long_word() == "private" and core.S("LONG_BY_HAND") == "private"

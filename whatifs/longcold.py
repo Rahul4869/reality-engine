@@ -374,8 +374,10 @@ def _by_hand():
     return "LONG_BY_HAND" in DEFAULTS
 
 def _phone_answer(row, choice):
-    """His tap on the phone card: noted; the next film goes up by phone and its numbers say the rest."""
-    log("long films shown to almost nobody: he will put the next film up from his phone (two minutes)")
+    """His tap on the phone card: the cell LONG_BY_HAND becomes "private", so the next long film is handed to him to put up, and its numbers say the rest."""
+    if str(choice or "").strip().upper() != "PHONE UPLOAD": return "noted"
+    set_setting("LONG_BY_HAND", "private")
+    log("long films shown to almost nobody: the next film goes up from his phone (LONG_BY_HAND private)")
     return "noted: the next film goes up from your phone"
 
 def register():
