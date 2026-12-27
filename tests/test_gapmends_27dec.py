@@ -286,9 +286,11 @@ def test_5_the_sign_in_ended_texts_name_the_mail(monkeypatch):
     assert any("e-mail" in t and "Google Sign-in (one time)" in t for t in texts), texts
 
 
-# ------------------------------------------------------------------ 6: left out - the four functions are not in this working copy
-
-def test_6_the_four_studio_functions_are_absent_in_this_copy_so_point_6_is_left_out():
-    from whatifs import shown
+# ------------------------------------------------------------------ 6: left out by its task, whose working copy lacked the four; on this head they stand (PROOF OF EVERY FILM) and the weekly card's buttons call them
+def test_6_the_four_studio_functions_stand_and_the_buttons_call_them():
+    import inspect
+    from whatifs import shown, unwatched
     from whatifs.org import risk
-    assert not hasattr(shown, "claim") and not hasattr(ypp, "refused") and not hasattr(ypp, "income_stop") and not hasattr(risk, "strike")
+    assert hasattr(shown, "claim") and hasattr(ypp, "refused") and hasattr(ypp, "income_stop") and hasattr(risk, "strike")
+    said = inspect.getsource(unwatched)
+    assert all(w in said for w in ("SHOWN.claim(", "YPP.refused(", "YPP.income_stop(", "RISK.strike("))
