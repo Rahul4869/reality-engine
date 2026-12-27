@@ -62,6 +62,7 @@ def wears_dropped(v):
     return [str(w).strip() for w in words if isinstance(w, str) and w.strip() and w.strip().lower() not in WEARS]
 GAZE_WORDS = ("away", "down", "up", "shut")      # "faces" words that name no person or thing: to the side with fewer people (a little down), to the floor before his feet, over the heads, eyes shut and held shut
 CROWD_DEEDS = ("stand", "sit", "walk_by", "queue", "look_at", "hold_phone", "clap", "laugh", "jump_back", "duck", "point_at", "freeze")      # whatifs/stage/people_crowd.js
+CROWD_REACTS = ("run", "fall", "hit", "slam", "throw", "jump", "scream", "laugh", "cheer", "fly", "rush")      # what the actors/row do that a stand/sit/queue/walk_by crowd answers (people_crowd.js REACT); a crowd group may name one in "react", else the stage reads it from the row
 CROWD_CAST_FACTOR = 1.0             # a crowd figure in a picture with cast may reach this many times the tallest cast figure's share (whatifs/stage/shot.js CROWD_CAST_FACTOR, enforced in people_crowd.js sieve)
 CROWD_NO_CAST_TALLEST = 0.55        # share of the picture's height a crowd figure may reach with no cast figure in the picture, soles to crown (whatifs/stage/shot.js CROWD_NO_CAST_TALLEST)
 CROWD_ABSOLUTE_TALLEST = 0.85       # share of the picture's height no crowd figure may ever reach (whatifs/stage/shot.js CROWD_ABSOLUTE_TALLEST)
@@ -518,7 +519,7 @@ def clean(row):
     if not any(k in row for k in OPTIONAL + ("own", "corner", "painted")) and not has_wears: return row
     row = dict(row); of = row.get("set") or row.get("place"); spots = spots_of(of); people = [p.get("person") for p in row.get("who") or [] if isinstance(p, dict)]; first = people[0] if people else None
     if row.get("still_world") is not True: row.pop("still_world", None)      # only true stands still; false or any other word is no still world
-    known = lambda x, names: {k: x[k] for k in ("target", "from", "to", "spot", "near", "leash") if isinstance(x.get(k), str) and x[k] in names[k]}
+    known = lambda x, names: {k: x[k] for k in ("target", "from", "to", "spot", "near", "leash", "react") if isinstance(x.get(k), str) and x[k] in names[k]}
     for k in OPTIONAL:
         if k in row and k not in ("near", "outside", "effects", "still_world", "plate", "sound_db", "room_db", "does", "still_why") and not isinstance(row[k], list): row.pop(k)      # null = the writer said nothing
     for k, words in (("does", 12), ("still_why", 5)):      # TELLS: what he does / why it stands still, kept as written up to its word count; never drawn as text
@@ -544,7 +545,7 @@ def clean(row):
         out, left = [], CROWD_ALL
         for x in row["crowd"]:
             if not isinstance(x, dict) or type(x.get("n")) is not int or not 1 <= x["n"] <= CROWD_ONE or len(out) == CROWDS_MOST or not left: continue
-            c = {"n": min(x["n"], left), "deed": x.get("deed"), **known(x, {"target": [*people, *spots], "from": spots, "to": spots, "spot": (), "near": (), "leash": ()})}
+            c = {"n": min(x["n"], left), "deed": x.get("deed"), **known(x, {"target": [*people, *spots], "from": spots, "to": spots, "spot": (), "near": (), "leash": (), "react": CROWD_REACTS})}
             if c["deed"] in ("look_at", "point_at") and not c.get("target") and first: c["target"] = first
             if c["deed"] not in CROWD_DEEDS or c["deed"] == "sit" and of not in SEATS or c["deed"] in ("look_at", "point_at") and not c.get("target"): c["deed"] = "stand"
             if x.get("where") == "near": c["where"] = "near"      # placed near the camera: kept, so row_faults can refuse it in a close shot

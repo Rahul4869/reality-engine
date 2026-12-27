@@ -1,6 +1,6 @@
 // PEOPLE_CROWD: people for the background, cheap. Same heads, ink line and two tones as the actors (people.js), true human proportions.
 // All the people of one crowd are ONE mesh with the colour on the vertices, ONE ink hull and ONE shadow pass: three draw calls for 30 people.
-// Each person is a set of rigid parts on 20 bones, moved on the processor every frame (the same t gives the same picture; no Math.random, no clock).
+// Each person is a set of rigid parts on 22 bones, moved on the processor every frame (the same t gives the same picture; no Math.random, no clock).
 // crowd({place: K, n, seed, where, deed, from, to, ...}) -> {root, at(t), people, ...}. scene=people_crowd draws the stills of DUET/job86_stills.
 import * as THREE from 'three';
 import { inkMat, tone, U } from './ink.js';
@@ -91,11 +91,14 @@ export const M4 = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = [1, 1, 1]) =
 
 // ---- who: fourteen people out of parts -----------------------------------------------------------------------------------------------------
 const SKIN = { warm: '#ea965b', pale: '#f3b98f', rose: '#eda184', brown: '#a8663e', deep: '#7b4a33' };
-// clothes one step quieter than the actors' (their green jacket and mustard coat are theirs alone: no green, no yellow here)
-export const TOPS = [['#8a5a52', '#66403c'], ['#5a6b82', '#414f62'], ['#7a6a8c', '#594c68'], ['#9a7e62', '#735c46'], ['#4f5a66', '#39414b'], ['#8c6f70', '#685052'], ['#5e7480', '#44555e'], ['#a69680', '#7c6e5c'], ['#6a5a50', '#4c403a'], ['#9b6b5a', '#734e42'], ['#3f4450', '#2c3039'], ['#b8a88e', '#8a7c68'], ['#6e5262', '#503a47'], ['#86868c', '#626268']];
-const LEGS = [['#3d4150', '#2b2e3a'], ['#4a4038', '#342d27'], ['#555a62', '#3d4148'], ['#2f3a48', '#212934'], ['#5c5650', '#423e39'], ['#6a6470', '#4c4851']];
-const HAIR = [['#2a2026', '#1a1418'], ['#4a2e20', '#321e16'], ['#6b4630', '#4a2e20'], ['#8a6a4a', '#644c34'], ['#a84a2a', '#7a321c'], ['#a9adb9', '#7c8092'], ['#d9d9de', '#a8a8b2']];
-const SHOE = [['#2c1e1e', '#1a1212'], ['#4a3022', '#301e16'], ['#3a3a42', '#26262c'], ['#6a5a4a', '#4a3e32']];
+// clothes one step quieter than the actors' (their green jacket and mustard coat are theirs alone: no green, no mustard here), clear and warm, never grey (27 Dec 2026)
+export const TOPS = [['#d98a68', '#b85f45'], ['#6fa8c8', '#4f7f9c'], ['#4f9a94', '#38736e'], ['#b0503e', '#843a2e'], ['#d9905f', '#b06f42'], ['#e8d9b8', '#bfae8a'], ['#5a7aa8', '#425e84'], ['#d98a7e', '#b0665c'], ['#46587a', '#333f5c'], ['#a85f3a', '#7e4630'], ['#e0a0a8', '#b57d88'], ['#7d9bbd', '#5e7c9c'], ['#e0a07f', '#bd8266'], ['#c06a4e', '#97523c']];
+export const TOPS_PLUM = [['#9a6a94', '#714a6a'], ['#7a557f', '#5a3f62']];      // plum: night or indoors only (by day nothing purple)
+export const LEGS = [['#4f6d96', '#3a587c'], ['#3c587c', '#2b4462'], ['#b08a5e', '#8a6a48'], ['#d9c8a4', '#b3a37f'], ['#8a5f44', '#684630'], ['#497a76', '#38605c'], ['#3d4c68', '#2c3850'], ['#6b5040', '#4f3a30']];
+export const HAIR = [['#2e211a', '#1a120e'], ['#4a2e20', '#321e16'], ['#6b4630', '#4a2e20'], ['#96683c', '#6f4c2c'], ['#c98a4e', '#9a683c'], ['#b9bcc6', '#8a8e9c'], ['#d9d9de', '#a8a8b2']];
+export const SHOE = [['#4a3428', '#33241c'], ['#7a4c30', '#5a3822'], ['#a04a38', '#7a382a'], ['#e0d3b5', '#baa98a'], ['#54707e', '#3e5562'], ['#3a4a68', '#2a3850'], ['#8a5a3c', '#68422c']];
+export const PATTERNS = ['stripes', 'scarf', 'hat', 'bag', 'apron'];      // one on every third person (crowd()): reads at a glance
+const PAT_COLS = [['#e07856', '#b85a40'], ['#7fb2d9', '#5989ad'], ['#4fafa4', '#388078'], ['#c85a44', '#98422f'], ['#e8d9b8', '#bfae8a']];
 // age: 0 young .. 1 old; build: k height, w girth; hair: crop long bun bob bald afro tail cap; top: jacket coat sweater suit tee dress hood
 export const KINDS = [
   { name: 'young man', sex: 'm', age: 0.2, k: 1.03, w: 0.95, hair: ['crop', 'crop'], top: 'jacket', skins: ['pale', 'warm', 'brown'] },
@@ -103,7 +106,7 @@ export const KINDS = [
   { name: 'heavy man', sex: 'm', age: 0.55, k: 1.0, w: 1.32, hair: ['bald', 'crop'], top: 'jacket', skins: ['rose', 'warm', 'brown'] },
   { name: 'woman with a child on the arm', sex: 'f', age: 0.35, k: 0.97, w: 1.0, hair: ['tail', 'bun'], top: 'sweater', child: 1, skins: ['warm', 'brown', 'pale'] },
   { name: 'old lady with a stick', sex: 'f', age: 1, k: 0.9, w: 1.0, hair: ['bun', 'bun'], top: 'coat', stick: 1, stoop: 0.22, skins: ['pale', 'rose', 'warm'], hairCol: [5, 6] },
-  { name: 'man in a suit', sex: 'm', age: 0.45, k: 1.04, w: 1.02, hair: ['crop', 'crop'], top: 'suit', skins: ['pale', 'deep', 'warm'], fixTop: [10, 4, 1] },
+  { name: 'man in a suit', sex: 'm', age: 0.45, k: 1.04, w: 1.02, hair: ['crop', 'crop'], top: 'suit', skins: ['pale', 'deep', 'warm'], fixTop: [8, 6, 1] },
   { name: 'young man with headphones', sex: 'm', age: 0.15, k: 1.0, w: 0.92, hair: ['afro', 'crop'], top: 'hood', phones: 1, skins: ['deep', 'brown', 'pale'] },
   { name: 'tall thin man', sex: 'm', age: 0.4, k: 1.09, w: 0.84, hair: ['crop', 'cap'], top: 'coat', beard: 1, skins: ['pale', 'warm', 'rose'] },
   { name: 'woman with a bob', sex: 'f', age: 0.4, k: 0.95, w: 0.95, hair: ['bob', 'bob'], top: 'jacket', skins: ['warm', 'deep', 'pale'] },
@@ -114,15 +117,16 @@ export const KINDS = [
   { name: 'bearded man', sex: 'm', age: 0.35, k: 1.01, w: 1.08, hair: ['long', 'crop'], top: 'tee', beard: 1, skins: ['warm', 'brown', 'pale'] },
 ];
 // the look of one person: kind and seed; the same pair gives the same person
-export function lookOf(kind, seed) {
-  const K = KINDS[kind % KINDS.length], r = rng(seed * 13 + kind * 101 + 7), pick = a => a[Math.floor(r() * a.length) % a.length];
-  const skin = pick(K.skins), hairI = K.hairCol ? pick(K.hairCol) : K.age > 0.7 ? 5 : (skin === 'brown' || skin === 'deep' ? pick([0, 0, 1]) : Math.floor(r() * 5)), top = K.fixTop ? TOPS[pick(K.fixTop)] : TOPS[Math.floor(r() * TOPS.length)];
-  return { kind, seed, name: K.name, sex: K.sex, age: K.age, k: K.k * (0.97 + 0.06 * r()), w: K.w, skin: SKIN[skin], skinName: skin, hair: HAIR[hairI], hairI, hairKind: pick(K.hair), top: K.top, col: top, topI: TOPS.indexOf(top), legs: pick(LEGS), shoe: pick(SHOE), child: !!K.child, stick: !!K.stick, phones: !!K.phones, beard: !!K.beard, stoop: K.stoop || 0, bag: r() < 0.25 && !K.child && !K.stick };
+export function lookOf(kind, seed, o = {}) {
+  const K = KINDS[kind % KINDS.length], r = rng(seed * 13 + kind * 101 + 7), pick = a => a[Math.floor(r() * a.length) % a.length], pool = o.plum ? TOPS.concat(TOPS_PLUM) : TOPS;
+  const skin = pick(K.skins), hairI = K.hairCol ? pick(K.hairCol) : K.age > 0.7 ? 5 : (skin === 'brown' || skin === 'deep' ? pick([0, 0, 1]) : Math.floor(r() * 5)), top = K.fixTop ? pool[pick(K.fixTop)] : pool[Math.floor(r() * pool.length)];
+  const kScale = 0.97 + 0.06 * r(), hairKind = pick(K.hair), legs = pick(LEGS), shoe = pick(SHOE);      // the same draws in the same order as before: the same seed gives the same people
+  return { kind, seed, name: K.name, sex: K.sex, age: K.age, k: K.k * kScale, w: K.w, skin: SKIN[skin], skinName: skin, hair: HAIR[hairI], hairI, hairKind, top: K.top, col: top, topI: pool.indexOf(top), legs, legsI: LEGS.indexOf(legs), shoe, shoeI: SHOE.indexOf(shoe), child: !!K.child, stick: !!K.stick, phones: !!K.phones, beard: !!K.beard, stoop: K.stoop || 0, bag: r() < 0.25 && !K.child && !K.stick, pattern: null, patCol: null, carryBox: false };
 }
 export const sign = L => [L.kind, L.skinName, L.hairI, L.hairKind, L.topI].join('|');
 
 // ---- the body: 20 bones ----------------------------------------------------------------------------------------------------------------------
-export const B = { pelvis: 0, chest: 1, head: 2, eyes: 3, mouth: 4, uaL: 5, faL: 6, haL: 7, uaR: 8, faR: 9, haR: 10, thL: 11, shL: 12, ftL: 13, thR: 14, shR: 15, ftR: 16, phone: 17, child: 18, stick: 19 };
+export const B = { pelvis: 0, chest: 1, head: 2, eyes: 3, mouth: 4, uaL: 5, faL: 6, haL: 7, uaR: 8, faR: 9, haR: 10, thL: 11, shL: 12, ftL: 13, thR: 14, shR: 15, ftR: 16, phone: 17, child: 18, stick: 19, bag: 20, brow: 21 };
 // dims of a person 1.72 m tall (k = 1): legs, arms, where the joints sit
 export const dimsOf = L => { const k = L.k, w = L.w; return { k, w, ank: 0.075 * k, shin: 0.40 * k, thigh: 0.41 * k, hipW: 0.085 * k * Math.sqrt(w), waist: 0.10 * k, shY: 0.385 * k, neck: 0.43 * k, shW: 0.165 * k * (0.85 + 0.15 * w), up: 0.285 * k, fore: 0.25 * k, eye: 0.175 * k }; };
 const HEAD = { rx: 0.094, ry: 0.127, rz: 0.106 };
@@ -146,7 +150,7 @@ export function hairShell(h, k) { const g = new THREE.SphereGeometry(1, 10, 6), 
   g.computeVertexNormals(); return g; }
 const bumpy = g => { const P = g.getAttribute('position'); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), f = 1 + 0.07 * Math.cos(5 * Math.atan2(z, x)) * Math.sin(3 * Math.acos(Math.max(-1, Math.min(1, y / 0.1)))); P.setXYZ(i, x * f, y, z * f); } g.computeVertexNormals(); return g; };   // the afro's outline in curls
 export function buildPerson(L) {
-  const R = new Rig(20), D = dimsOf(L), k = L.k, w = L.w, skin = L.skin, skSh = tone(skin, 'main'), [col, colSh] = L.col, [lg, lgSh] = L.legs, [hc, hcSh] = L.hair, [sc, scSh] = L.shoe, hb = HEAD;
+  const R = new Rig(22), D = dimsOf(L), k = L.k, w = L.w, skin = L.skin, skSh = tone(skin, 'main'), [col, colSh] = L.col, [lg, lgSh] = L.legs, [hc, hcSh] = L.hair, [sc, scSh] = L.shoe, hb = HEAD, pat = (L.pattern || L.carryBox) ? (L.patCol || PAT_COLS[0]) : null;
   const long = L.top === 'coat' || L.top === 'dress', sleeve = L.top === 'tee' ? skin : col, sleeveSh = L.top === 'tee' ? skSh : colSh;
   // pelvis: trousers (or the coat's lower half); chest: the top
   R.add(lathe([[0, -0.10 * k], [0.10 * w * k, -0.085 * k], [0.145 * w * k, -0.01 * k], [0.142 * w * k, 0.09 * k], [0, 0.11 * k]], 8).scale(1, 1, 0.72), B.pelvis, long ? col : lg, long ? colSh : lgSh);
@@ -155,6 +159,9 @@ export function buildPerson(L) {
   R.add(lathe([[0, -0.09 * k], [tw * 0.96, -0.07 * k], [belly, 0.10 * k], [tw * 1.06, 0.25 * k], [tw * 1.12, 0.34 * k], [tw * 0.86, 0.405 * k], [0.05 * k, 0.44 * k], [0, 0.445 * k]], 8).scale(1, 1, 0.66 * (w > 1.15 ? 1.1 : 1)), B.chest, col, colSh);
   if (L.top === 'suit') { R.add(disc(0.042 * k, 0.12 * k, 3), B.chest, '#f2ebdc', '#cfc3ae', { m: M4(0, 0.35 * k, tw * 0.69 + 0.004, 0, 0, PI, [1, 1, 1]), hull: false }); R.add(new THREE.BoxGeometry(0.022 * k, 0.17 * k, 0.006), B.chest, '#6a2a34', '#4a1c24', { m: M4(0, 0.31 * k, tw * 0.7 + 0.008, -0.08), hull: false }); }
   if (L.top === 'hood') R.add(ell(0.11 * k, 0.05 * k, 0.07 * k, 8, 4), B.chest, col, colSh, { m: M4(0, 0.43 * k, -0.045 * k, 0.3) });
+  if (pat && L.pattern === 'stripes') for (const [ry, rr] of [[0.17, 0.162], [0.28, 0.172]]) R.add(lathe([[rr * w * k, -0.02 * k], [rr * w * k, 0.02 * k]], 6).scale(1, 1, 0.66 * (w > 1.15 ? 1.1 : 1)), B.chest, pat[0], pat[1], { m: M4(0, ry * k, 0), hull: false });      // flush bands on the chest: no ink hull of their own
+  if (pat && L.pattern === 'scarf') { R.add(lathe([[0.112 * k, -0.034 * k], [0.112 * k, 0.034 * k]], 6).scale(1, 1, 0.78), B.chest, pat[0], pat[1], { m: M4(0, 0.405 * k, 0.005 * k, 0.3), hull: false }); R.add(new THREE.PlaneGeometry(0.07 * k, 0.17 * k), B.chest, pat[0], pat[1], { m: M4(0.05 * k, 0.26 * k, tw * 0.72, 0.12), hull: false }); }
+  if (pat && L.pattern === 'apron') R.add(new THREE.PlaneGeometry(0.19 * k * Math.sqrt(w), 0.36 * k), B.chest, pat[0], pat[1], { m: M4(0, 0.13 * k, tw * 0.7 + 0.004, -0.05), hull: false });
   // head: neck, skull with a jaw, nose, eyes, brows, mouth; then the hair
   R.add(new THREE.CylinderGeometry(0.042 * k, 0.045 * k, 0.1 * k, 6, 1, true), B.head, skin, skSh, { m: M4(0, 0.03 * k, 0) });
   const skull = ell(hb.rx * k, hb.ry * k, hb.rz * k, 8, 6), sp = skull.getAttribute('position'); for (let i = 0; i < sp.count; i++) { const y = sp.getY(i) / (hb.ry * k); if (y < 0) { const f = 1 - 0.22 * (-y) ** 1.4; sp.setX(i, sp.getX(i) * f); sp.setZ(i, sp.getZ(i) * (1 - 0.08 * (-y))); } } skull.computeVertexNormals();
@@ -163,7 +170,7 @@ export function buildPerson(L) {
   R.add(ell(0.012 * k, 0.019 * k, 0.014 * k, 4, 3), B.head, skin, skSh, { m: M4(0, hc0.y - 0.012 * k, fz(0, -0.012 * k) - 0.002), hull: false });
   for (const s of [-1, 1]) { const ex = s * 0.033 * k, ey = hc0.y + 0.006 * k, ez = fz(ex, 0.006 * k) + 0.0015; // eyes on bone 'eyes' (they blink), brows on the head
     R.add(disc(0.0155 * k, 0.0125 * k, 8), B.eyes, '#fff4dd', '#e8d8bf', { m: M4(ex, ey, ez, 0, s * 0.32, 0), hull: false }); R.add(disc(0.0085 * k, 0.0095 * k, 6), B.eyes, '#170f1c', '#170f1c', { m: M4(ex + s * 0.001, ey - 0.001, ez + 0.0012, 0, s * 0.32, 0), hull: false });
-    R.add(disc(0.016 * k, 0.0032 * k, 4), B.head, hcSh, hcSh, { m: M4(ex, ey + 0.026 * k, fz(ex, 0.03 * k) + 0.002, 0, s * 0.3, -s * (0.08 + 0.1 * L.age)), hull: false }); }
+    R.add(disc(0.016 * k, 0.0032 * k, 4), B.brow, hcSh, hcSh, { m: M4(ex, ey + 0.026 * k, fz(ex, 0.03 * k) + 0.002, 0, s * 0.3, -s * (0.08 + 0.1 * L.age)), hull: false }); }
   R.add(disc(0.017 * k, 0.0045 * k, 6), B.mouth, '#4a1420', '#4a1420', { m: M4(0, hc0.y - 0.052 * k, fz(0, -0.052 * k) + 0.001, -0.25), hull: false });
   if (L.beard) R.add(ell(hb.rx * 1.04 * k, hb.ry * 1.02 * k, hb.rz * 1.05 * k, 8, 3, PI * 0.68, PI * 0.32, 0, PI), B.head, hc, hcSh, { m: M4(hc0.x, hc0.y, hc0.z) });
   const cap = (t, tilt, grow = 1.08, wide = 1) => ell(hb.rx * k * (grow + 0.04) * wide, hb.ry * k * (grow + 0.05), hb.rz * k * (grow + 0.04), 9, 4, 0, t).applyMatrix4(M4(hc0.x, hc0.y, hc0.z, -tilt));
@@ -178,6 +185,7 @@ export function buildPerson(L) {
   if (hk === 'afro') R.add(bumpy(ell(0.108 * k, 0.1 * k, 0.1 * k, 9, 6)), B.head, ...HC, { m: M4(0, hc0.y + 0.045 * k, hc0.z - 0.03 * k) });
   if (hk === 'bald') R.add(ell(hb.rx * k * 1.05, hb.ry * k * 1.03, hb.rz * k * 1.05, 7, 3, PI * 0.42, PI * 0.3, PI * 1.12, PI * 0.76), B.head, ...HC, { m: M4(hc0.x, hc0.y, hc0.z, -0.25) });
   if (hk === 'cap') { R.add(cap(PI * 0.42, 0.25, 1.1), B.head, L.col[1], dark(L.col[1], 0.8)); R.add(new THREE.BoxGeometry(0.15 * k, 0.012, 0.07 * k), B.head, L.col[1], dark(L.col[1], 0.8), { m: M4(0, hc0.y + 0.055 * k, hc0.z + 0.1 * k, -0.15) }); }
+  if (pat && L.pattern === 'hat') { R.add(ell(0.108 * k, 0.058 * k, 0.108 * k, 6, 2, 0, PI * 0.5), B.head, pat[0], pat[1], { m: M4(hc0.x, hc0.y + 0.082 * k, hc0.z, -0.12) }); R.add(new THREE.CircleGeometry(0.165 * k, 6).rotateX(-PI / 2), B.head, pat[0], pat[1], { m: M4(hc0.x, hc0.y + 0.045 * k, hc0.z, -0.12), hull: false }); }
   if (L.phones) { const pc = '#2a2a32'; for (const s of [-1, 1]) R.add(new THREE.CylinderGeometry(0.032 * k, 0.032 * k, 0.03 * k, 8), B.head, pc, '#1a1a20', { m: M4(s * (hb.rx * k + 0.014), hc0.y, hc0.z, 0, 0, PI / 2) }); R.add(new THREE.TorusGeometry(hb.rx * k + 0.02, 0.008, 4, 10, PI), B.head, pc, '#1a1a20', { m: M4(0, hc0.y + 0.01, hc0.z - 0.01, 0, 0, 0) }); }
   // arms and hands, legs and shoes
   for (const [u, f, h] of [[B.uaL, B.faL, B.haL], [B.uaR, B.faR, B.haR]]) { R.add(rod(0.048 * k * Math.sqrt(w), 0.041 * k * Math.sqrt(w), D.up, 6, 0.3, 0.6), u, col, colSh); R.add(rod(0.04 * k * Math.sqrt(w), 0.031 * k, D.fore, 6), f, sleeve, sleeveSh); R.add(ell(0.034 * k, 0.05 * k, 0.022 * k, 5, 3), h, skin, skSh, { m: M4(0, -0.045 * k, 0) }); }
@@ -186,7 +194,9 @@ export function buildPerson(L) {
   R.add(new THREE.BoxGeometry(0.036, 0.072, 0.009), B.phone, '#26262e', '#18181e', { m: M4(0, -0.075 * k, 0.016 * k), hull: false });
   if (L.child) buildChild(R, L);
   if (L.stick) R.add(rod(0.011, 0.011, 1, 5, 0, 0), B.stick, '#5a3e2c', '#3e2a1e');
-  if (L.bag) R.add(new THREE.BoxGeometry(0.26 * k, 0.22 * k, 0.09 * k), B.haL, L.legs[1], dark(L.legs[1], 0.8), { m: M4(0, -0.17 * k, 0) });
+  if (L.bag) { const bc = L.pattern === 'bag' || L.carryBox ? pat[0] : L.legs[1], bs = L.pattern === 'bag' || L.carryBox ? pat[1] : dark(L.legs[1], 0.8), noHull = L.pattern === 'bag' || L.carryBox;
+    if (L.carryBox) R.add(new THREE.BoxGeometry(0.34 * k, 0.27 * k, 0.24 * k), B.bag, bc, bs, { hull: !noHull });
+    else R.add(new THREE.BoxGeometry(0.26 * k, 0.22 * k, 0.09 * k), B.bag, bc, bs, { m: M4(0, -0.17 * k, 0), hull: !noHull }); }
   // the shadow pass: a few boxes on the same bones
   R.shadow(0.3 * w * k, 0.46 * k, 0.2 * k, B.chest, 0, 0.2 * k, 0).shadow(0.26 * w * k, 0.2 * k, 0.18 * k, B.pelvis, 0, 0, 0).shadow(0.17 * k, 0.24 * k, 0.19 * k, B.head, 0, D.eye, 0);
   for (const b of [B.uaL, B.uaR]) R.shadow(0.08 * k, D.up + D.fore * 0.7, 0.08 * k, b, 0, -(D.up + D.fore * 0.7) / 2, 0);
@@ -213,7 +223,8 @@ export function poseBones(out, R, P) {
   const qc = qp.clone().multiply(qa(AY, P.twist || 0)).multiply(qa(AX, (P.lean2 ?? 0) + L.stoop * 0.6)), chest = hipC.clone().add(V(0, D.waist, 0).applyQuaternion(qp)); fromQ(m(B.chest), chest, qc);
   const qh = qc.clone().multiply(qa(AY, P.hy || 0)).multiply(qa(AX, (P.hp || 0) - L.stoop * 0.5)).multiply(qa(AZ, P.hr || 0)), neck = chest.clone().add(V(0, D.neck, 0.0).applyQuaternion(qc)); fromQ(m(B.head), neck, qh);
   const eyeC = V(0, D.eye + 0.006 * D.k, 0).applyQuaternion(qh).add(neck), bl = 1 - 0.9 * clamp(P.blink || 0); fromQ(m(B.eyes), eyeC, qh, 1, bl, 1); const em = m(B.eyes), off = V(0, -(D.eye + 0.006 * D.k), 0).applyQuaternion(qh); // eyes scale about their own centre
-  { const mm = new THREE.Matrix4().compose(eyeC, qh, V(1, bl, 1)).multiply(new THREE.Matrix4().makeTranslation(0, -(D.eye + 0.006 * D.k), 0)); em.set(mm.elements); }
+  { const mm = new THREE.Matrix4().compose(eyeC, qh, V(1, bl, 1)).multiply(new THREE.Matrix4().makeTranslation(clamp(P.gazeX || 0, -1, 1) * 0.006 * D.k, clamp(P.gazeY || 0, -1, 1) * 0.004 * D.k, 0)).multiply(new THREE.Matrix4().makeTranslation(0, -(D.eye + 0.006 * D.k), 0)); em.set(mm.elements); }
+  if (R.NB > B.brow) { const bm = new THREE.Matrix4().compose(neck, qh, V(1, 1, 1)).multiply(new THREE.Matrix4().makeTranslation(0, clamp(P.brow || 0, 0, 1) * 0.016 * D.k, 0)); m(B.brow).set(bm.elements); }
   { const mc = V(0, D.eye - 0.052 * D.k, 0), o = clamp(P.mouth || 0), mm = new THREE.Matrix4().compose(mc.clone().applyQuaternion(qh).add(neck), qh, V(1 - 0.25 * o, 1 + 4.5 * o, 1)).multiply(new THREE.Matrix4().makeTranslation(0, -mc.y, 0)); m(B.mouth).set(mm.elements); }
   void off;
   const fwdC = V(0, 0, 1).applyQuaternion(qc), J = { hipC, chest, neck, head: V(0, D.eye, 0.01).applyQuaternion(qh).add(neck), qh, fwd: fwdC };
@@ -232,6 +243,7 @@ export function poseBones(out, R, P) {
   }
   // things
   if (P.phone) m(B.phone).set(m(B.haR)); else hide(m(B.phone));
+  if (R.NB > B.bag) { if (P.carryBox && P.carryAt) fromQ(m(B.bag), V(...P.carryAt), qa(AY, P.yaw || 0)); else if (L.bag && !P.drop) m(B.bag).set(m(B.haL)); else hide(m(B.bag)); }
   if (L.child) { const seat = hipC.clone().add(V(0.2 * D.k, 0.1 * D.k, 0.06 * D.k).applyQuaternion(qp)); fromQ(m(B.child), seat, qp.clone().multiply(qa(AY, 0.35)).multiply(qa(AZ, -0.12))); J.childSeat = seat; } else hide(m(B.child));
   if (L.stick) { const tip = V(P.stickAt ? P.stickAt[0] : P.x, y0, P.stickAt ? P.stickAt[1] : P.z), top = J.wrR.clone(); limb(m(B.stick), top.clone().add(V(0, 0.02, 0)), tip, fwdC, 1); const len = top.distanceTo(tip) + 0.02, e = m(B.stick); for (let i = 4; i < 7; i++) e[i] *= len; } else hide(m(B.stick));
   return J;
@@ -278,10 +290,133 @@ export function walkPose(p, path, moves, steps, t) {
 export function lookTo(P, p, target, k) { if (!target || k <= 0) return P; const dx = target[0] - P.x, dz = target[2] - P.z, want = Math.atan2(dx, dz); let a = Math.atan2(Math.sin(want - P.yaw), Math.cos(want - P.yaw)); const body = Math.abs(a) > 1.0 ? (a - Math.sign(a) * 1.0) : 0; P.twist = (P.twist || 0) + body * 0.6 * k; a -= body * 0.6; P.hy = (P.hy || 0) * (1 - k) + clamp(a, -1.1, 1.1) * k;
   const dy = target[1] - (P.y || 0) - 1.55 * p.R.D.k; P.hp = (P.hp || 0) * (1 - k) + clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -0.5, 0.6) * k; return P; }
 
+// ---- reactions: what the actor does -> what the bystanders do ------------------------------------------------------------------------------
+// The table (stimulus -> bystanders' deeds, nearest first then cycling). Every reactor first turns his head and follows the one who acts.
+export const REACT = {
+  run: ['jump_back', 'film', 'duck', 'whisper', 'whisper', 'point', 'help', 'look'],
+  fall: ['duck', 'jump_back', 'film', 'drop', 'whisper', 'whisper', 'point', 'help'],
+  hit: ['jump_back', 'duck', 'film', 'drop', 'whisper', 'whisper', 'point', 'help'],
+  slam: ['duck', 'gasp', 'film', 'drop', 'whisper', 'whisper', 'look', 'point'],
+  throw: ['duck', 'film', 'jump_back', 'whisper', 'whisper', 'point', 'help', 'drop'],
+  jump: ['look', 'gasp', 'film', 'whisper', 'whisper', 'point', 'clap', 'look'],
+  scream: ['jump_back', 'gasp', 'film', 'whisper', 'whisper', 'point', 'help', 'duck'],
+  laugh: ['look', 'laugh', 'film', 'point', 'whisper', 'whisper', 'laugh', 'clap'],
+  cheer: ['clap', 'cheer', 'film', 'point', 'whisper', 'whisper', 'cheer', 'laugh'],
+  fly: ['duck', 'look', 'film', 'point', 'whisper', 'whisper', 'gasp', 'help'],
+  rush: ['jump_back', 'duck', 'film', 'drop', 'whisper', 'whisper', 'point', 'help'],
+  look: ['look', 'gasp', 'look', 'point', 'whisper', 'whisper', 'look', 'film'],
+};
+const REACT_DANGER = new Set(['run', 'fall', 'hit', 'slam', 'throw', 'scream', 'fly', 'rush']);
+const REACT_HELP = new Set(['run', 'fall', 'hit', 'throw', 'scream', 'fly', 'rush']);
+export const REACT_ELIGIBLE = ['stand', 'sit', 'walk_by', 'queue'];
+const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+// Assign (or clear) the reactions of one crowd to one event: {kind, at (seconds), target [x,y,z], to, dur}. Nearest first, 0.05-0.12 s apart.
+// Frozen people and a writer's own busy deed are never given one; the specials are guaranteed where the crowd is big enough.
+export function applyReact(people, react, seed = 1) {
+  for (const p of people) { p.reactKind = null; p.reactAt = null; p.reactRank = -1; p.reactTarget = null; p.reactTo = null; p.reactDur = 0; p.reactWhat = null; }
+  const kind = react && REACT[react.kind] ? react.kind : null; if (!kind) return people;
+  const target = react.target || [0, 1.4, 0];
+  const posOf = p => p.P && Number.isFinite(p.P.x) ? [p.P.x, p.P.z] : p.path && p.path.length > 1 ? [(p.path[0][0] + p.path[p.path.length - 1][0]) / 2, (p.path[0][1] + p.path[p.path.length - 1][1]) / 2] : [p.x || 0, p.z || 0];
+  const sorted = people.filter(p => REACT_ELIGIBLE.includes(p.deed) && !p.freeze && !p.out)
+    .sort((a, b) => { const A = posOf(a), Bq = posOf(b); return (Math.hypot(A[0] - target[0], A[1] - target[2]) - Math.hypot(Bq[0] - target[0], Bq[1] - target[2])) || a.i - b.i; });
+  const rep = REACT[kind]; let at = react.at ?? 0;
+  sorted.forEach((p, rank) => { if (rank) at += 0.05 + 0.07 * hash(seed, rank, 41); p.reactKind = rep[rank % rep.length]; p.reactAt = at; p.reactRank = rank; p.reactTarget = target; p.reactTo = react.to || null; p.reactDur = react.dur || 0; p.reactWhat = kind; });
+  const reserved = new Set(sorted.length ? [0] : []);      // rank 0 keeps the table's first deed (jump back or duck, nearest)
+  const take = (p, k2) => { if (!p || reserved.has(p.reactRank)) return null; p.reactKind = k2; reserved.add(p.reactRank); return p; };
+  if (sorted.length > 1) take(sorted[1], 'film');
+  if (REACT_DANGER.has(kind) && sorted.length > 2) { const bp = sorted.find(p => p.R.look.bag && !reserved.has(p.reactRank)); take(bp || sorted[2], 'drop'); }
+  const young = [...sorted].filter(p => !reserved.has(p.reactRank)).sort((a, b) => a.R.look.age - b.R.look.age || a.reactRank - b.reactRank)[0];
+  take(young, 'point');
+  let wh = 0; for (const p of sorted) { if (wh >= 2) break; if (!reserved.has(p.reactRank)) { take(p, 'whisper'); wh++; } }
+  if (REACT_HELP.has(kind)) for (const p of sorted) { if (take(p, 'help')) break; }
+  return people;
+}
+function reactTargetAt(p, t) {
+  const tg = p.reactTarget || [0, 1.4, 0]; if (!p.reactTo || !p.reactDur) return tg;
+  const u = ease((t - (p.reactAt ?? 0)) / p.reactDur); return [tg[0] + (p.reactTo[0] - tg[0]) * u, tg[1] + (p.reactTo[1] - tg[1]) * u, tg[2] + (p.reactTo[2] - tg[2]) * u];
+}
+function reactPose(P, p, t) {
+  const kind = p.reactKind, D = p.R.D, k = D.k, Tr = t - (p.reactAt ?? 0); if (!kind || Tr < 0) return P;
+  const target = reactTargetAt(p, t), seated = !!p.seat, u = ease(Tr / 0.3), uf = ease(Tr / 0.15), floorY = p.y || 0;
+  lookTo(P, p, target, u * (kind === 'whisper' ? 0.75 : 1));
+  { const dx = target[0] - P.x, dz = target[2] - P.z, rel = wrapA(Math.atan2(dx, dz) - P.yaw); P.gazeX = clamp(rel, -1.1, 1.1) * u;
+    P.gazeY = clamp(-Math.atan2((target[1] - floorY - 1.55 * k), Math.hypot(dx, dz) || 1), -0.6, 0.6) * u; }
+  const browK = { jump_back: 1, duck: 1, gasp: 1, drop: 0.9, film: 0.55, point: 0.6, whisper: 0.5, help: 0.65, look: 0.4, laugh: 0.3, clap: 0.35, cheer: 0.4 }[kind] ?? 0.5;
+  P.brow = Math.max(P.brow || 0, browK * u); P.react = kind;
+  const f = fwdOf(P.yaw), s = sideOf(P.yaw), headY = floorY + P.hip + D.waist + D.neck + D.eye, chestY = floorY + P.hip + D.waist + 0.1 * k;
+  const away = (() => { const dx = P.x - target[0], dz = P.z - target[2], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; })();
+  const toMe = [-away[0], -away[1]];
+  const moveBy = (vx, vz) => { P.x += vx; P.z += vz; if (!seated) for (const ft of [P.fL, P.fR]) { ft.x += vx; ft.z += vz; } };
+  if (kind === 'look') P.mouth = Math.max(P.mouth || 0, 0.18 * u);
+  else if (kind === 'gasp') { P.mouth = Math.max(P.mouth || 0, 0.7 * uf); P.hp -= 0.15 * u; P.aL = { sw: 0.7 * u, out: 0.45, el: 1.2 }; P.aR = { sw: 0.7 * u, out: 0.45, el: 1.2 }; }
+  else if (kind === 'jump_back') { const uu = clamp(Tr / 0.36), back = 0.28 * k * ease(uu);
+    if (!seated) { moveBy(away[0] * back, away[1] * back); const air = Math.sin(PI * uu) * 0.09 * k; for (const ft of [P.fL, P.fR]) ft.y += air; P.hip += air * 0.8; }
+    P.lean = -0.2 * Math.sin(PI * clamp(uu * 1.2)) - (seated ? 0.14 : 0.05) * u; P.hp -= 0.15 * uf; P.mouth = Math.max(P.mouth || 0, 0.6 * uf);
+    P.aL = { sw: 0.9 * uf, out: 0.5, el: 1.6 }; P.aR = { sw: 0.9 * uf, out: 0.5, el: 1.6 }; }
+  else if (kind === 'duck') { if (!seated) P.hip -= 0.3 * k * u; P.lean = (seated ? 0.3 : 0.48) * u; P.hp += 0.28 * u; P.mouth = Math.max(P.mouth || 0, 0.5 * u);
+    const hy = floorY + P.hip + (D.waist + D.neck + 0.22 * k) * Math.cos(0.48 * u) + 0.04;
+    for (const [sg, a] of [[1, 'aL'], [-1, 'aR']]) P[a] = { to: [P.x + f.x * (0.22 * k * u + toMe[0] * 0.1 * k) + s.x * sg * 0.09 * k, hy, P.z + f.z * (0.22 * k * u + toMe[1] * 0.1 * k) + s.z * sg * 0.09 * k], pole: [sg, 0.2, -0.3] }; }
+  else if (kind === 'film') { P.phone = 1; P.mouth = Math.max(P.mouth || 0, 0.25 * u);
+    const q = [P.x + f.x * 0.27 * k + s.x * -0.03, chestY + 0.22 * k, P.z + f.z * 0.27 * k + s.z * -0.03];
+    P.aR = { to: q, pole: [-0.5, -1, -0.3], palm: [f.x, 0.6, f.z] };
+    if (!p.R.look.child && !p.R.look.bag) P.aL = { to: [q[0] + s.x * 0.07, q[1] - 0.03, q[2] + s.z * 0.07], pole: [0.5, -1, -0.3] }; }
+  else if (kind === 'drop') { P.drop = 1; P.mouth = Math.max(P.mouth || 0, 0.55 * uf); P.lean = -0.08 * u;
+    if (!p.R.look.child) P.aL = { sw: 0.75 * u, out: 0.75, el: 0.45 }; P.aR = { sw: 0.75 * u, out: 0.75, el: 0.45 }; }
+  else if (kind === 'whisper') { P.mouth = Math.max(P.mouth || 0, (0.25 + 0.15 * (0.5 + 0.5 * Math.sin(Tr * 9 + p.seed))) * u); P.hr = (P.hr || 0) + ((p.reactRank || 0) % 2 ? -1 : 1) * 0.18 * u; P.hp += 0.1 * u;
+    if (!p.R.look.child) P.aR = { to: [P.x + f.x * 0.17 * k + s.x * -0.05, headY - 0.05 * k, P.z + f.z * 0.17 * k + s.z * -0.05], pole: [-0.7, -0.8, -0.2] }; }
+  else if (kind === 'point') { P.mouth = Math.max(P.mouth || 0, 0.4 * u);
+    const sh = V(P.x, chestY + D.shY - 0.1 * k, P.z).addScaledVector(s, -D.shW), d = V(...target).sub(sh).normalize();
+    P.aR = { to: sh.clone().addScaledVector(d, (D.up + D.fore) * (0.55 + 0.43 * uf)).add(V(0, -0.3 * (1 - uf), 0)).toArray(), pole: [-0.3, -1, 0.2] }; }
+  else if (kind === 'help') { P.mouth = Math.max(P.mouth || 0, 0.3 * u); P.lean = 0.22 * u;
+    if (!seated) { const amt = Math.min(0.45, Math.hypot(target[0] - P.x, target[2] - P.z) * 0.4) * ease(Tr / 0.6); moveBy(toMe[0] * amt, toMe[1] * amt); }
+    P.aR = { to: [P.x + toMe[0] * 0.45 * k, chestY + 0.05 * k, P.z + toMe[1] * 0.45 * k], pole: [-0.3, -1, 0] };
+    if (!p.R.look.child) P.aL = { to: [P.x + toMe[0] * 0.3 * k + s.x * 0.15 * k, chestY - 0.08 * k, P.z + toMe[1] * 0.3 * k + s.z * 0.15 * k], pole: [0.6, -1, -0.2] }; }
+  else if (kind === 'laugh') { const hz = 3.6 + hash(p.seed, 11), b = Math.abs(Math.sin(PI * Tr * hz)) * u; P.lean = 0.1 * b - 0.08 * u; P.lean2 = 0.06 * b; P.hp = -0.25 * u + 0.12 * b; P.mouth = Math.max(P.mouth || 0, 0.5 * u + 0.25 * b); P.blink = Math.max(P.blink || 0, 0.7 * u); if (!seated) P.hip -= 0.01 * b;
+    if (p.seed % 2 && !p.R.look.child) P.aL = { to: [P.x + f.x * 0.16 * k, chestY, P.z + f.z * 0.16 * k], pole: [1, -1, -0.3] }; }
+  else if (kind === 'clap') { const hz = 2.4 + 0.5 * hash(p.seed, 9), g = 0.02 + 0.09 * Math.abs(Math.sin(PI * (Tr * hz + hash(p.seed, 10)))) * u;
+    const c = [P.x + f.x * 0.3 * k, chestY + 0.12 * k, P.z + f.z * 0.3 * k];
+    P.aL = { to: [c[0] + s.x * g, c[1], c[2] + s.z * g], pole: [1, -1, -0.2] }; P.aR = { to: [c[0] - s.x * g, c[1], c[2] - s.z * g], pole: [-1, -1, -0.2] }; P.mouth = Math.max(P.mouth || 0, 0.3 * u); }
+  else if (kind === 'cheer') { P.mouth = Math.max(P.mouth || 0, 0.55 * u); P.hp -= 0.1 * u;
+    const hy2 = headY + 0.34 * k; P.aL = { to: [P.x + s.x * 0.26 * k + f.x * 0.08 * k, hy2, P.z + s.z * 0.26 * k + f.z * 0.08 * k], pole: [1, 0.3, -0.3] };
+    P.aR = { to: [P.x - s.x * 0.26 * k + f.x * 0.08 * k, hy2, P.z - s.z * 0.26 * k + f.z * 0.08 * k], pole: [-1, 0.3, -0.3] };
+    if (!seated) P.hip += Math.abs(Math.sin(Tr * 7 + p.seed)) * 0.035 * k * u * Math.exp(-Tr * 0.35); }
+  return P;
+}
+// where nothing happens they live: one deed each, assigned in crowd() (p.life), never a slow sway
+function lifePose(P, p, t) {
+  const kind = p.life; if (!kind) return P; const D = p.R.D, k = D.k, L = p.R.look, floorY = p.y || 0;
+  P.life = kind; const f = fwdOf(P.yaw), s = sideOf(P.yaw), ph = hash(p.seed, 77) * 6.28;
+  const front = (fx, up, side = 0) => [P.x + f.x * fx + s.x * side, floorY + P.hip + up, P.z + f.z * fx + s.z * side];
+  if (kind === 'talk') { const gate = Math.sin(t * 0.9 + ph) > -0.35 ? 1 : 0.25;
+    if (p.facePt) lookTo(P, p, p.facePt, 0.55); else P.hy = (P.hy || 0) + 0.18 * gate * Math.sin(t * 0.7 + ph);
+    P.hr = (P.hr || 0) + 0.05 * gate * Math.sin(t * 3.7 + ph); P.mouth = Math.max(P.mouth || 0, gate * (0.2 + 0.3 * Math.abs(Math.sin(t * 5.3 + ph))));
+    if (!L.child) P.aL = { sw: 0.35 * gate + 0.2 * Math.sin(t * 2.3 + ph), out: 0.3, el: 0.9 + 0.35 * Math.sin(t * 2.9 + ph * 2) * gate };
+    if (!L.stick) P.aR = { sw: 0.3 + 0.3 * Math.sin(t * 2.6 + ph + 1), out: 0.28, el: 0.8 + 0.3 * Math.cos(t * 3.1 + ph) * gate }; }
+  else if (kind === 'read') { P.phone = 1; P.hp = Math.max(P.hp || 0, 0.42); P.hy = (P.hy || 0) + 0.06 * Math.sin(t * 1.3 + ph); P.gazeY = -0.7;
+    P.aR = { to: front(0.22 * k, D.waist * 0.6, -0.04), pole: [-0.5, -1, -0.3], palm: [f.x, 0.5, f.z] };
+    if (!L.child) P.aL = { to: front(0.2 * k, D.waist * 0.55, 0.08), pole: [0.5, -1, -0.3] }; }
+  else if (kind === 'drink') { P.drink = 1; P.phone = 1; const cyc = ((t / 7 + hash(p.seed, 78)) % 1 + 1) % 1;
+    const raise = cyc < 0.1 ? ease(cyc / 0.1) : cyc < 0.26 ? 1 : cyc < 0.38 ? 1 - ease((cyc - 0.26) / 0.12) : 0;
+    const low = front(0.18 * k, D.waist * 0.7, -0.06), hi = front(0.17 * k, D.waist + D.neck + D.eye - 0.06 * k, -0.04);
+    P.aR = { to: [low[0] + (hi[0] - low[0]) * raise, low[1] + (hi[1] - low[1]) * raise, low[2] + (hi[2] - low[2]) * raise], pole: [-0.6, -1, -0.2] };
+    P.hp = (P.hp || 0) + (1 - raise) * 0.08 - raise * 0.12; P.mouth = Math.max(P.mouth || 0, 0.2 * raise); }
+  else if (kind === 'clock') { P.clock = 1; const cyc = ((t / 6 + hash(p.seed, 79)) % 1 + 1) % 1, look = cyc < 0.16 ? ease(cyc / 0.05) : cyc < 0.22 ? 1 - ease((cyc - 0.16) / 0.06) : 0;
+    P.aL = { to: front(0.17 * k, D.waist + 0.2 * k, 0.1 * k), pole: [0.8, -0.6, -0.3] };
+    P.hy = (P.hy || 0) + 0.45 * look; P.hp = (P.hp || 0) + 0.38 * look; P.gazeX = 0.55 * look; P.gazeY = -0.5 * look; }
+  else if (kind === 'oneleg') { if (p.seat) { P.fR.y = (P.fR.y || 0) + 0.1 * k * (0.5 + 0.5 * Math.sin(t * 1.8 + ph)); P.fR.knee = [0, 0, 0.3]; }
+    else if (!p.path) { const q = P.fL; P.fR.x = q.x + f.x * 0.14 * k; P.fR.z = q.z + f.z * 0.14 * k; P.fR.y = (q.y || floorY) + 0.34 * k; P.fR.knee = [0, 0, 0.35]; P.hip -= 0.045 * k;
+      if (!L.child && !L.bag) P.aL = { to: front(0.02, D.waist * 0.35, 0.2 * k * D.w), pole: [1, -0.4, -0.4] }; } }
+  else if (kind === 'carry') { P.carryBox = 1; const at = front(0.34 * k, D.waist * 0.55); P.carryAt = at;
+    P.aL = { to: [at[0] + s.x * 0.21 * k, at[1], at[2] + s.z * 0.21 * k], pole: [1, -0.8, -0.2] };
+    P.aR = { to: [at[0] - s.x * 0.21 * k, at[1], at[2] - s.z * 0.21 * k], pole: [-1, -0.8, -0.2] }; P.hp = (P.hp || 0) + 0.12; }
+  return P;
+}
+
 // one person in a crowd: what they do at t
 export function poseAt(p, t) {
   if (p.hidden) return { hidden: 1, x: p.x || 0, z: p.z || 0, yaw: p.yaw || 0, hip: 0 };      // sieved out of this shot (stageExtras): his bones collapse to nothing in the one mesh, the cheapest way to leave him out
-  const o = p.o, D = p.R.D, k = D.k; if (p.freeze) { const [a, b] = p.freeze; if (t > a && t < b) t = a; else if (t >= b) t -= b - a; }
+  const o = p.o, D = p.R.D, k = D.k, rawT = t; if (p.freeze) { const [a, b] = p.freeze; if (t > a && t < b) t = a; else if (t >= b) t -= b - a; }
+  const frozenNow = p.freeze && rawT > p.freeze[0] && rawT < p.freeze[1];
   const T = t - (p.delay || 0), r = rng(p.seed * 5 + 3);
   let P;
   if (p.path) { P = walkPose(p, p.path, p.moves, p.steps, t); if (p.hideOut && (t < p.moves[0].t0 - 0.01 || t > p.moves[p.moves.length - 1].t1 + 0.01)) P.hidden = 1; }
@@ -305,6 +440,9 @@ export function poseAt(p, t) {
   if (p.R.look.child) { const f = fwdOf(P.yaw), s = sideOf(P.yaw), seat = V(P.x, (p.y || 0) + P.hip, P.z).addScaledVector(s, 0.13 * k).addScaledVector(f, 0.16 * k).add(V(0, 0.07 * k, 0)); P.aL = { to: seat.toArray(), pole: [1, -0.6, -0.4] }; }
   if (p.R.look.stick && !p.path) { const f = fwdOf(P.yaw), s = sideOf(P.yaw), tip = V(P.x, 0, P.z).addScaledVector(f, 0.3 * k).addScaledVector(s, -0.2 * k); P.stickAt = [tip.x, tip.z]; if (!P.aR.to || deed === 'look_at') P.aR = { to: tip.clone().add(V(0, (p.y || 0) + 0.82 * k, 0)).addScaledVector(f, -0.02).toArray(), pole: [-1, -0.3, -0.6] }; }
   if (p.R.look.stick && p.path) { const f = fwdOf(P.yaw), s = sideOf(P.yaw), tip = V(P.fR.x, 0, P.fR.z).addScaledVector(f, 0.12 * k).addScaledVector(s, -0.12 * k); P.stickAt = [tip.x, tip.z]; P.aR = { to: tip.clone().add(V(0, (p.y || 0) + 0.82 * k, 0)).toArray(), pole: [-1, -0.3, -0.6] }; }
+  if (!frozenNow && REACT_ELIGIBLE.includes(deed) && p.reactKind && t >= (p.reactAt ?? 0)) reactPose(P, p, t);      // the reaction lies over the deed once its moment comes
+  else if (!frozenNow && REACT_ELIGIBLE.includes(deed) && p.life) lifePose(P, p, t);      // before that moment (and where no reaction ever comes) he lives
+  if (p.R.look.stick && !p.path && p.reactKind !== 'point') { const f = fwdOf(P.yaw), s = sideOf(P.yaw), tip = V(P.x, 0, P.z).addScaledVector(f, 0.3 * k).addScaledVector(s, -0.2 * k); P.stickAt = [tip.x, tip.z]; }
   if (P.blink === undefined || P.blink === 0) P.blink = blinkAt(t, p.seed); else P.blink = Math.max(P.blink, blinkAt(t, p.seed));
   return P;
 }
@@ -344,14 +482,25 @@ export function crowd(o = {}) {
   const taken = o.taken || { kinds: new Map(), looks: [] }, perm = Array.from({ length: KINDS.length }, (_, i) => i).sort((a, b) => hash(seed, a, 3) - hash(seed, b, 3)), looks = [];
   for (let i = 0; looks.length < n && i < 600; i++) { let kind = perm[i % KINDS.length]; if (o.kinds) kind = o.kinds[looks.length % o.kinds.length]; if (o.deed === 'sit' && (KINDS[kind].child || KINDS[kind].stick)) continue;
     const one = q => KINDS[q].child || KINDS[q].stick || KINDS[q].phones, open = q => !(one(q) && (taken.kinds.get(q) || (o.deed === 'sit' && !KINDS[q].phones))), fewest = Math.min(...KINDS.map((_, q) => open(q) ? taken.kinds.get(q) || 0 : 1e9)); if (!o.kinds && (taken.kinds.get(kind) || 0) > fewest) continue;
-    const L = lookOf(kind, seed * 1000 + i); if (o.hairs) L.hairKind = o.hairs[looks.length % o.hairs.length]; const sg = sign(L), clash = taken.looks.some(q => sign(q) === sg || q.kind === L.kind && (q.topI === L.topI || q.hairI === L.hairI || one(kind))); if (clash) continue;
+    const L = lookOf(kind, seed * 1000 + i, { plum: o.plum ?? (o.light === 'night' || !!K?.inside) }); if (o.hairs) L.hairKind = o.hairs[looks.length % o.hairs.length]; const sg = sign(L), clash = taken.looks.some(q => sign(q) === sg || q.kind === L.kind && (q.topI === L.topI || q.hairI === L.hairI || one(kind))); if (clash) continue;
     taken.looks.push(L); taken.kinds.set(kind, (taken.kinds.get(kind) || 0) + 1); looks.push(L); }
   const busy = BUSY.has(o.deed); if (busy) looks.forEach(L => { L.bag = false; });   // a hand that claps, ducks or laughs holds no bag (the phone is the right hand's; the bag hangs in the left)
-  const people = looks.map((L, i) => ({ i, R: buildPerson(L), seed: seed * 1000 + i + 0.5, armsKind: L.child || L.bag ? 0 : Math.floor(hash(seed, i, 7) * ARMS.length), y: y0, o, deed: o.deed || 'stand', delay: (o.t0 || 0) + (o.stagger ?? 0.16) * i + 0.08 * hash(seed, i, 8), freeze: o.freeze || (o.deed === 'freeze' ? [o.at ?? 1, o.until ?? 3] : null) }));
+  const rgbD = (a, b) => Math.hypot(...[1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)));
+  { const pool = (o.plum ?? (o.light === 'night' || !!K?.inside)) ? TOPS.concat(TOPS_PLUM) : TOPS;      // neighbours (placed in groups, in this order) never share a top colour
+    looks.forEach((L, i) => { let ix = pool.indexOf(L.col); while (ix >= 0 && (looks[i - 1]?.col === pool[ix] || looks[i - 2]?.col === pool[ix])) { ix = (ix + 1) % pool.length; L.col = pool[ix]; L.topI = ix; } });
+    looks.forEach(L => { let ix = pool.indexOf(L.col); while (ix >= 0 && rgbD(L.col[0], L.skin) < 46) { ix = (ix + 1) % pool.length; L.col = pool[ix]; L.topI = ix; } });      // a top the colour of his skin reads as a bare chest: step round the palette (27 Dec 2026; placed neighbours are settled again below)
+    const pats = busy ? PATTERNS.filter(x => x !== 'bag') : PATTERNS; let patN = Math.floor(hash(seed, 55) * pats.length);
+    looks.forEach((L, i) => { if (i % 3) return; L.pattern = pats[patN % pats.length]; let pc = PAT_COLS[(patN * 2 + (seed | 0)) % PAT_COLS.length]; if (pc[0] === L.col[0]) pc = PAT_COLS[(patN * 2 + (seed | 0) + 1) % PAT_COLS.length]; L.patCol = pc; if (L.pattern === 'bag') L.bag = true; patN++; });
+    if (!busy && looks.length >= 4 && !looks.some(L => L.bag)) { const q = looks.find(L => !L.child && !L.stick); if (q) q.bag = true; }      // somebody carries something, to drop it
+    const lifeLists = { stand: ['talk', 'read', 'drink', 'clock', 'oneleg', 'talk'], sit: ['talk', 'read', 'drink', 'clock', 'oneleg', 'talk'], walk_by: ['carry', 'drink', 'clock', 'talk', 'talk', 'read'], queue: ['talk', 'read', 'drink', 'clock', 'carry', 'talk'] };      // a box is carried through (walk_by/queue), not stood with
+    const list = lifeLists[o.deed || 'stand'], off = list ? Math.floor(hash(seed, 56) * list.length) : 0;
+    looks.forEach((L, i) => { L.life = list ? list[(i + off) % list.length] : null; if (L.life === 'carry' && (L.child || L.stick)) L.life = 'talk'; if (L.life === 'carry') { L.carryBox = true; L.bag = true; } }); }
+  const people = looks.map((L, i) => ({ i, R: buildPerson(L), seed: seed * 1000 + i + 0.5, armsKind: L.child || L.bag ? 0 : Math.floor(hash(seed, i, 7) * ARMS.length), y: y0, o, deed: o.deed || 'stand', life: L.life || null, delay: (o.t0 || 0) + (o.stagger ?? 0.16) * i + 0.08 * hash(seed, i, 8), freeze: o.freeze || (o.deed === 'freeze' ? [o.at ?? 1, o.until ?? 3] : null) }));
   const IN = K?.inside, free = (x, z, rad, others = [], ar = 0.75) => { if (IN && (x < IN[0] + rad || x > IN[1] - rad || z < IN[4] + rad || z > IN[5] - rad)) return false;      // a room ends at its walls (27 Dec 2026: some stood behind them)
     if (S.floor.max.x > S.floor.min.x && (x < S.floor.min.x + rad || x > S.floor.max.x - rad || z < S.floor.min.z + rad || z > S.floor.max.z - rad)) return false;
     for (const b of S.boxes) { if (b.max.y < y0 + 0.05 || b.min.y > y0 + 1.85) continue; const dx = Math.max(b.min.x - x, 0, x - b.max.x), dz = Math.max(b.min.z - z, 0, z - b.max.z); if (Math.hypot(dx, dz) < rad) return false; }
     for (const a of actors) if (Math.hypot(a.x - x, a.z - z) < Math.max(ar, a.room || 0)) return false; for (const q of others) if (Math.hypot(q[0] - x, q[1] - z) < 0.62) return false; for (const q of o.avoid || []) if (Math.hypot(q[0] - x, q[1] - z) < 0.6) return false;
+    if (o.paths && !['queue', 'walk_by'].includes(o.deed || 'stand')) for (const [a, b] of o.paths) { const vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1, tt = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / l2)); if (Math.hypot(x - (a[0] + vx * tt), z - (a[1] + vz * tt)) < 0.8) return false; }      // an actor who travels: nobody stands in his way (a queue or a crossing walker is timed, not placed)
     if (vw) { const d = V(x, 1.5, z).sub(vw.p).dot(vw.fwd); if (d < 2.2) return false; if (!o.front && !o.inLine && d < aDepth + 0.35) return false; if (!o.front) for (const f of faces) { if (d >= f.d + 0.3) continue; for (const h of [0.9, 1.3, 1.7]) { const q = V(x, y0 + h, z).project(vw.cam), rr = 0.3 / (d * vw.tan); if (Math.abs(q.x - f.s.x) * vw.asp < f.r + rr && Math.abs(q.y - f.s.y) < f.r + rr) return false; } } }
     return true; };
   const faces = vw ? actors.map(a => { const p = V(a.x, y0 + 1.55, a.z), d = p.clone().sub(vw.p).dot(vw.fwd); return { d, s: p.clone().project(vw.cam), r: 0.16 / (Math.max(d, 0.5) * vw.tan) }; }) : [];
@@ -362,16 +511,72 @@ export function crowd(o = {}) {
   if (deed === 'sit') { const seats = (o.seats || seatsOf(name)).filter(s => actors.every(a => Math.hypot(a.x - s.x, a.z - s.z) > 0.6)).sort((a, b) => hash(seed, a.x, a.z) - hash(seed, b.x, b.z)); people.splice(seats.length); people.forEach((p, i) => { p.seat = seats[i]; p.x = seats[i].x; p.z = seats[i].z; p.yaw = seats[i].yaw; p.deed = 'sit'; p.y = y0; }); }
   else if (deed === 'walk_by' || (deed === 'freeze' && (o.from || o.base === 'walk_by' || !o.base))) walkers(people, o, free, rect, vw, y0, r);
   else if (deed === 'queue') { o.inLine = 1; queuers(people, { ...o, actors }, free, K); }      // a queue stands in line with the actors in it: only their faces are kept free
-  else { const pts = [...(o.avoid || [])]; for (const p of people) { let ok = null; for (let tries = 0; tries < 300 && !ok; tries++) { const x = rect[0] + (rect[2] - rect[0]) * r(), z = rect[1] + (rect[3] - rect[1]) * r(); if (free(x, z, 0.3, pts) && (tries > 200 || inView(x, z))) ok = [x, z]; } if (!ok) { p.out = 1; continue; } pts.push(ok); p.x = ok[0]; p.z = ok[1];
-      const tc = vw ? vw.p : V(0, 0, 10), face = Math.atan2(tc.x - p.x, tc.z - p.z), h = hash(seed, p.i, 4); p.yaw = face + (h < 0.2 ? (h - 0.1) * 3 : h < 0.55 ? (h < 0.375 ? 1 : -1) * (1.3 + h) : h < 0.75 ? PI + (h - 0.65) * 4 : (h - 0.85) * 6); }
-    // two who stand near each other turn to each other, as people who talk
-    for (let i = 0; i < people.length; i++) { const a = people[i]; if (a.pair || a.out) continue; for (let j = i + 1; j < people.length; j++) { const b = people[j]; if (b.pair || b.out || hash(seed, i, j) > 0.7) continue; const d = Math.hypot(a.x - b.x, a.z - b.z); if (d < 1.25) { a.yaw = Math.atan2(b.x - a.x, b.z - a.z) + 0.25; b.yaw = Math.atan2(a.x - b.x, a.z - b.z) - 0.25; a.pair = b.pair = 1; break; } } }
+  else { const pts = [...(o.avoid || [])];
+    // PEOPLE STAND IN TWOS AND THREES WITH GAPS (27 Dec 2026): groups round a centre, never a line at equal distances (a queue is a queue, above).
+    const sizes = []; { let rem = people.length, three = hash(seed, 61) > 0.5;
+      while (rem > 0) { if (rem === 4) { sizes.push(2, 2); break; } let sz = rem === 1 ? 1 : rem === 2 ? 2 : rem === 3 ? 3 : (three ? 3 : 2); three = !three; sizes.push(sz); rem -= sz;
+        if (rem === 1) { if (sizes[sizes.length - 1] === 2) sizes[sizes.length - 1] = 3; else { sizes[sizes.length - 1] = 2; sizes.push(2); } rem = 0; } } }
+    const cand = []; for (let gx = 0, x = rect[0] + 0.7; x <= rect[2] - 0.3; x += 2.05, gx++) for (let gz = 0, z = rect[1] + 0.65 + (gx % 2) * 0.9; z <= rect[3] - 0.2; z += 1.95, gz++) cand.push([x + (hash(seed, gx, gz, 67) - 0.5) * 0.6, z + (hash(seed, gz, gx, 68) - 0.5) * 0.6]);
+    if (!cand.length) cand.push([(rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2]);
+    cand.sort((a, b) => hash(seed, a[0], a[1], 69) - hash(seed, b[0], b[1], 69));
+    const candIn = cand.filter(c => inView(c[0], c[1])), candOut = cand.filter(c => !inView(c[0], c[1]));      // in the placed-for view first, as the random spots were
+    const anchors = [], placed = new Set(); let ci = 0;
+    const anySpot = p => { let ok = null; for (let tries = 0; tries < 300 && !ok; tries++) { const x = rect[0] + (rect[2] - rect[0]) * r(), z = rect[1] + (rect[3] - rect[1]) * r(); if (free(x, z, 0.3, pts) && (tries > 200 || inView(x, z))) ok = [x, z]; } if (!ok) { p.out = 1; return false; } pts.push(ok); p.x = ok[0]; p.z = ok[1]; return true; };
+    let base = 0;
+    sizes.forEach((sz, gi) => {
+      let anchor = null;
+      while (ci < candIn.length + candOut.length && !anchor) { const c = ci < candIn.length ? candIn[ci] : candOut[ci - candIn.length]; ci++; if (free(c[0], c[1], 0.3, pts) && anchors.every(a => Math.hypot(a[0] - c[0], a[1] - c[1]) >= 1.85)) anchor = c; }
+      if (!anchor) for (let tries = 0; tries < 240 && !anchor; tries++) { const x = rect[0] + (rect[2] - rect[0]) * r(), z = rect[1] + (rect[3] - rect[1]) * r(); if (free(x, z, 0.3, pts) && anchors.every(a => Math.hypot(a[0] - x, a[1] - z) >= 1.4) && (tries > 160 || inView(x, z))) anchor = [x, z]; }
+      if (!anchor) { for (let mi = 0; mi < sz; mi++) { const p = people[base + mi]; if (p && !placed.has(p) && anySpot(p)) { p.group = -1 - gi; placed.add(p); } } base += sz; return; }
+      anchors.push(anchor); const baseA = hash(seed, gi, 62) * 2 * PI;
+      for (let mi = 0; mi < sz; mi++) { const p = people[base + mi]; if (!p) continue; let ok = null;
+        const rad0 = 0.48 + 0.42 * hash(seed, gi * 10 + mi, 65);
+        for (let mt = 0; mt < 140 && !ok; mt++) { const ang = baseA + mi * (2.0 + 0.9 * hash(seed, gi * 10 + mi, 63)) + (hash(seed, gi, 100 + mt) - 0.5) * (mt > 80 ? 3.4 : 1.1);
+          const rad = rad0 * (mt > 80 ? 1.45 : 1);
+          const x = anchor[0] + Math.cos(ang) * rad, z = anchor[1] + Math.sin(ang) * rad;
+          if (free(x, z, 0.3, pts)) ok = [x, z]; }
+        if (!ok) { p.out = 1; continue; }
+        pts.push(ok); p.x = ok[0]; p.z = ok[1]; p.group = gi; p.facePt = [anchor[0], 1.5, anchor[1]]; placed.add(p); }
+      base += sz; });
+    for (const p of people) if (!placed.has(p) && !p.out) anySpot(p);      // any straggler the groups could not take: his own spot, as before
+    for (const p of people) { if (p.out) continue;
+      const tc = vw ? vw.p : V(0, 0, 10), face = Math.atan2(tc.x - p.x, tc.z - p.z), h = hash(seed, p.i, 4);
+      p.yaw = face + (h < 0.2 ? (h - 0.1) * 3 : h < 0.55 ? (h < 0.375 ? 1 : -1) * (1.3 + h) : h < 0.75 ? PI + (h - 0.65) * 4 : (h - 0.85) * 6); }
+    { const targetPt = o.target || o.react?.target || null, byG = new Map();
+      for (const p of people) if (!p.out && p.group >= 0) { if (!byG.has(p.group)) byG.set(p.group, []); byG.get(p.group).push(p); }
+      for (const mem of byG.values()) { if (mem.length < 2) continue;
+        const cx = mem.reduce((s, p) => s + p.x, 0) / mem.length, cz = mem.reduce((s, p) => s + p.z, 0) / mem.length;
+        for (const p of mem) { let fx = targetPt ? targetPt[0] : cx, fz = targetPt ? targetPt[2] : cz;
+          if (!targetPt && Math.hypot(fx - p.x, fz - p.z) <= 0.2) { const near = mem.filter(q => q !== p).sort((a2, b2) => Math.hypot(a2.x - p.x, a2.z - p.z) - Math.hypot(b2.x - p.x, b2.z - p.z))[0]; if (near) { fx = near.x; fz = near.z; } }
+          if (Math.hypot(fx - p.x, fz - p.z) > 0.15) p.yaw = Math.atan2(fx - p.x, fz - p.z) + (hash(seed, p.i, 66) - 0.5) * 0.5;
+          p.facePt = targetPt ? [targetPt[0], targetPt[1] ?? 1.4, targetPt[2]] : [fx, 1.5, fz]; } } }
+    // two who stand near each other turn to each other, as people who talk (only the ungrouped: a group's faces are settled above)
+    for (let i = 0; i < people.length; i++) { const a = people[i]; if (a.pair || a.out || a.group >= 0) continue; for (let j = i + 1; j < people.length; j++) { const b = people[j]; if (b.pair || b.out || b.group >= 0 || hash(seed, i, j) > 0.7) continue; const d = Math.hypot(a.x - b.x, a.z - b.z); if (d < 1.25) { a.yaw = Math.atan2(b.x - a.x, b.z - a.z) + 0.25; b.yaw = Math.atan2(a.x - b.x, a.z - b.z) - 0.25; a.pair = b.pair = 1; a.facePt = [b.x, 1.5, b.z]; b.facePt = [a.x, 1.5, a.z]; break; } } }
     // nobody alone stands in a room with his face to its wall (K.inside: its own walls; the front is open): he turns to the middle of it
     if (K?.inside) { const [x0, x1, , , z0, z1] = K.inside; for (const p of people) { if (p.pair || p.out) continue; const x = p.x + Math.sin(p.yaw) * 0.9, z = p.z + Math.cos(p.yaw) * 0.9; if (x < x0 || x > x1 || z < z0) p.yaw = Math.atan2((x0 + x1) / 2 - p.x, (z0 + z1) / 2 - p.z); } }
-    for (let i = people.length - 1; i >= 0; i--) if (people[i].out) people.splice(i, 1); }
+    for (let i = people.length - 1; i >= 0; i--) if (people[i].out) people.splice(i, 1);
+  }
+  { // no two neighbours in the same colour, whatever the deed (seated and queueing neighbours too, 27 Dec 2026): swap a clash with a faraway person (his vertex colours follow)
+    const pool = (o.plum ?? (o.light === 'night' || !!K?.inside)) ? TOPS.concat(TOPS_PLUM) : TOPS;
+    const posOf = people.map(p => { if (p.seat || !p.path) return [p.x || 0, p.z || 0]; const Q = poseAt(p, (o.t0 || 0) + 1); return [Q.x, Q.z]; });
+    const recolour = (p, entry) => { const R = p.R, swap = (arr, a, b) => { const ca = C(a), cb = C(b); for (let t = 0; t < arr.length; t += 3) if (arr[t] === ca.r && arr[t + 1] === ca.g && arr[t + 2] === ca.b) { arr[t] = cb.r; arr[t + 1] = cb.g; arr[t + 2] = cb.b; } };
+      const old = p.R.look.col; swap(R.C, old[0], entry[0]); swap(R.S, old[1], entry[1]); p.R.look.col = entry; p.R.look.topI = TOPS.concat(TOPS_PLUM).indexOf(entry); };
+    const dist = (i, j) => Math.hypot(posOf[i][0] - posOf[j][0], posOf[i][1] - posOf[j][1]);
+    const neighCols = i => new Set(people.map((q, j) => j !== i && !q.out && dist(i, j) < 1.35 ? q.R.look.col[0] : null).filter(Boolean));
+    for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) { const a = people[i], b = people[j];
+      if (a.out || b.out || dist(i, j) >= 1.35 || a.R.look.col[0] !== b.R.look.col[0]) continue;
+      const mine = neighCols(i);
+      let done = false;
+      for (let qi = 0; qi < people.length; qi++) { const q = people[qi]; if (done || qi === i || q.out || dist(i, qi) < 2.2 || mine.has(q.R.look.col[0]) || neighCols(qi).has(a.R.look.col[0]) || rgbD(q.R.look.col[0], a.R.look.skin) < 46 || rgbD(a.R.look.col[0], q.R.look.skin) < 46) continue;
+        const entry = a.R.look.col; recolour(a, q.R.look.col); recolour(q, entry); done = true; }
+      if (!done) { let ix = pool.indexOf(a.R.look.col); for (let t = 0; t < pool.length && !done; t++) { const e2 = pool[(ix + 1 + t) % pool.length]; if (!mine.has(e2[0]) && rgbD(e2[0], a.R.look.skin) >= 46) { recolour(a, e2); done = true; } } } }
+  }
+  if ((deed === 'stand' || deed === 'sit' || deed === 'walk_by' || deed === 'queue') && o.react) applyReact(people, o.react, seed);
+  else for (const p of people) { p.reactKind = null; p.reactAt = null; p.reactRank = -1; }
+  // walkers and queuers turned to their walk / the head of the queue keep their yaw; group faces stand }
   const skin = new Skin(people.map(p => p.R), { name: 'crowd' }), J = [];
   const at = t => { people.forEach((p, k) => { p.P = poseAt(p, t); J[k] = poseBones(skin.mats[k], p.R, p.P); }); skin.commit(); return J; };
-  const made = { root: skin.root, skin, people, at, joints: J, solids: S, y0 }; ALL.push(made); return made;
+  const made = { root: skin.root, skin, people, at, joints: J, solids: S, y0, seed }; ALL.push(made); return made;
 }
 // walkers: lanes behind the actors, across the picture, half each way; or along from -> to; feet put down step by step
 function walkers(people, o, free, rect, vw, y0, r) {
@@ -456,8 +661,11 @@ export async function stageExtras(P, K, sc) {
   const spotsUsed = [...new Set(shots.flatMap(s => (s.who || []).flatMap(p => [p.spot, p.to_spot]).filter(Boolean)))].map(n => K.spots[n]).filter(Boolean), name = String(P.place || '').toLowerCase();
   const point = (s, w, F) => { if (Array.isArray(w)) return w.length === 2 ? [w[0], 1.2, w[1]] : w; if (F && F[w]?.J) return F[w].J.headPos.toArray(); const p = (s?.who || []).find(q => q.person === w); const z = K.spots[p ? p.spot : w]; return z ? [z.x, 1.4, z.z] : null; };
   const xz = (s, w) => { const p = point(s, w); return p ? [p[0], p[2]] : undefined; };
-  const crowdsOf = (list, s, view, taken = { kinds: new Map(), looks: [] }, avoid = []) => list.map((c, j) => crowd({ place: K, name, taken, avoid, n: c.n, seed: (c.seed ?? 7) + j * 13, deed: c.deed || c.action || 'stand', where: c.where === 'back' ? undefined : c.where, view, asp: 16 / 9, actors: spotsUsed,
-    from: c.from ? xz(s, c.from) : undefined, to: c.to ? xz(s, c.to) : undefined, target: c.target ? point(s, c.target) : undefined, t0: c.t0 ?? (c.at !== undefined && c.deed !== 'freeze' ? c.at : 0), at: c.at, until: c.until, front: !!c.front, stagger: c.stagger }));
+  const crowdsOf = (list, s, view, taken = { kinds: new Map(), looks: [] }, avoid = []) => list.map((c, j) => { const paths = [];
+    for (const w of s?.who || []) { const A = K.spots[w.spot], Bq = w.to_spot ? K.spots[w.to_spot] : null; if (A && Bq && (A.x !== Bq.x || A.z !== Bq.z)) paths.push([[A.x, A.z], [Bq.x, Bq.z]]); }      // where the actors travel: a standing crowd keeps out of their way
+    return crowd({ place: K, name, taken, avoid, n: c.n, seed: (c.seed ?? 7) + j * 13, deed: c.deed || c.action || 'stand', where: c.where === 'back' ? undefined : c.where, view, asp: 16 / 9, actors: spotsUsed, light: s?.light, paths,
+    from: c.from ? xz(s, c.from) : undefined, to: c.to ? xz(s, c.to) : undefined, target: c.target ? point(s, c.target) : undefined, t0: c.t0 ?? (c.at !== undefined && c.deed !== 'freeze' ? c.at : 0), at: c.at, until: c.until, front: !!c.front, stagger: c.stagger,
+    react: c.react && REACT[c.react] ? { kind: c.react, at: (s?.from || 0) / (P.fps || 25) + 0.3, target: c.target ? point(s, c.target) : undefined } : (stimulusOf(s) || undefined) }); });
   const animalsOf = (list, s) => AN.animals(list.map(a => { const sp = a.spot ? K.spots[a.spot] : null, who = a.near ? (s?.who || []).find(q => q.person === a.near) : null, base = sp || (who && K.spots[who.spot]) || K.spots[Object.keys(K.spots)[0]];
     const side = who ? 0.55 : 0, f = base.yaw || 0, it = { kind: a.animal || a.kind || 'dog', breed: a.breed, deed: a.action || a.deed || 'stand', x: base.x + Math.cos(f) * side, z: base.z - Math.sin(f) * side + (who ? 0.15 : 0), yaw: a.yaw ?? f, y: FLOORY[name] || 0, barks: a.barks, t0: a.t0, wag: a.wag };
     if (a.from) it.from = xz(s, a.from); if (a.to) it.to = xz(s, a.to); if (a.target) it.target = point(s, a.target); if (a.leash && who) { const hz = K.spots[who.spot], fall = new THREE.Vector3(hz.x + Math.cos(f) * 0.2, 0.86, hz.z - Math.sin(f) * 0.2 + 0.12); it.leash = () => live.F?.[a.leash]?.J?.armR?.wr?.clone() || fall; } return it; }), { seed: 3, y: FLOORY[name] || 0 });
@@ -468,6 +676,36 @@ export async function stageExtras(P, K, sc) {
     if (K.put?.[w]) return K.put[w]; if (K.things?.[w]?.at) return K.things[w].at; if (K.walls?.[w]) { const m = K.walls[w]; return [m.x, m.y, m.z]; }
     const sp = Object.values(K.spots || {}).find(z => z.what === w); if (sp) return [sp.x, 1.2, sp.z];
     const p = (s.who || []).find(q => q.person === w); if (p && K.spots[p.spot]) { const z = K.spots[p.spot]; return [z.x, 1.4, z.z]; } return null; };
+  // WHAT HAPPENS IN THIS ROW (27 Dec 2026): the event a stand/sit/queue/walk_by crowd must answer, read from the actors' deeds and faces,
+  // their beats, and the row's things and words -- one event, the first that matters. A crowd group may name its own in "react" (stagerows.CROWD_REACTS).
+  const stimulusOf = s => {
+    if (!s || s.still_world) return null;
+    const FPS = P.fps || 25, a = (s.from || 0) / FPS, dur = Math.max(((s.to ?? (s.from || 0) + FPS) - (s.from || 0)) / FPS, 0.2), ev = [];
+    const ACTMAP = { run: 'run', fall: 'fall', stumble_into: 'fall', hit: 'hit', slam: 'slam', throw: 'throw', jump: 'jump', dive: 'jump', panic: 'scream', laugh: 'laugh', celebrate: 'cheer', quarrel: 'hit', push: 'hit' };
+    const PRIO = { fall: 0, rush: 0, hit: 0, scream: 0, run: 1, throw: 1, fly: 1, slam: 2, jump: 2, laugh: 3, cheer: 3, look: 4 };
+    const spotPt = name2 => { const z = K.spots[name2]; return z ? [z.x, 1.4, z.z] : null; };
+    const push = (kind, at, target, to) => { if (kind && target) ev.push({ kind, at, target, to: to || null, dur, prio: PRIO[kind] ?? 4 }); };
+    for (const p of s.who || []) { const from = spotPt(p.spot), to = p.to_spot && p.to_spot !== p.spot ? spotPt(p.to_spot) : null;
+      const k2 = ACTMAP[p.action]; if (k2) push(k2, a + clamp(dur * 0.35, 0.15, 0.8), from, to);
+      if ((p.face === 'scared' || p.face === 'surprised') && ['talk', 'idle', 'listen', null, undefined].includes(p.action)) push('scream', a + 0.3, from, to); }
+    for (const b of s.beats || []) { const p = s.who?.[b.who]; if (!p) continue; const from = spotPt(p.spot), to = p.to_spot && p.to_spot !== p.spot ? spotPt(p.to_spot) : null;
+      const at = a + (typeof b.at === 'number' && b.at <= 1 ? b.at * dur : (b.at || 0) / FPS);
+      const k2 = ACTMAP[b.action]; if (k2) push(k2, at, from, to);
+      if (b.face === 'scared' || b.face === 'surprised') push('scream', at, from, to); else if (b.face === 'laugh') push('laugh', at, from, to); }
+    const thingsTxt = (s.things || []).map(t => `${t.what || ''} ${t.state || ''} ${t.text || ''}`).join(' ');
+    const text = `${s.sound || ''} ${s.wants || ''} ${thingsTxt}`.toLowerCase();
+    const firstThing = (s.things || [])[0], thingPt = firstThing ? thingPoint(s, firstThing.what) : null;
+    const firstActor = s.who?.[0] ? spotPt(s.who[0].spot) : null;
+    if (/\b(falls?|falling|dropped|crash(?:es|ing|ed)?)\b/.test(text) && thingPt) push('fall', a + dur * 0.45, thingPt, null);
+    else if (/\b(fl(?:ies|ew|ying)|thrown|tossed)\b/.test(text)) push(/\b(fl(?:ies|ew|ying))\b/.test(text) ? 'fly' : 'throw', a + dur * 0.4, thingPt || firstActor, null);
+    if (/\b(car|van|bus|motorbike|bicycle|taxi)\b/.test(thingsTxt.toLowerCase()) && /\b(rush(?:es|ing)?|speeds?|speeding|racing|hurtl\w*)\b/.test(text)) push('rush', a + dur * 0.3, thingPt || firstActor, null);
+    if (/\bslam(?:s|med|ming)?\b/.test(text)) push('slam', a + dur * 0.4, thingPt || firstActor, null);
+    if (/\b(scream(?:s|ed|ing)?|shout(?:s|ed|ing)?|yell(?:s|ed|ing)?)\b/.test(text)) push('scream', a + 0.35, firstActor, null);
+    if (/\b(cheer(?:s|ed|ing)?|celebrat\w*|wins?|won)\b/.test(text)) push('cheer', a + dur * 0.4, firstActor, null);
+    ev.sort((x, y) => x.at - y.at || x.prio - y.prio);
+    const named = [...(s.crowd || []), ...(P.crowd || [])].find(c => c.react && REACT[c.react]);
+    if (named) { const base = ev[0]; return { kind: named.react, at: base?.at ?? a + 0.3, target: named.target ? point(s, named.target) : base?.target || firstActor, to: base?.to || null, dur }; }
+    return ev[0] || null; };
   const tall = {};      // shot index -> {moved, out} of the crowd-height law below; paper.js names it in its report
   const homeOf = p => p._tallHome || (p._tallHome = { x: p.x, z: p.z, path: p.path });
   const tallHome = cr => { for (const p of cr.people) { const h = p._tallHome; if (h) { p.x = h.x; p.z = h.z; if (h.path) p.path = h.path; } } };
@@ -552,5 +790,7 @@ export async function stageExtras(P, K, sc) {
     live.F = F;
     if (life) for (const cr of [].concat(made['scene-crowd'])) sieve(cr, s, i, false, c, cams, asp);
     if (s.crowd?.length) for (const cr of [].concat(made['crowd-' + i])) sieve(cr, s, i, true, c, cams, asp);
+    { const stim = stimulusOf(s), key = stim ? [stim.kind, stim.at, stim.target, stim.to].join('|') : 'none';      // one assignment per event and crowd: ranks never reshuffle mid-reaction
+      for (const v of want) for (const cr of [].concat(v)) if (cr.people && cr._reactKey !== key) { applyReact(cr.people, stim, cr.seed || 7); cr._reactKey = key; } }
     for (const v of want) for (const x of [].concat(v)) x.at(warpWorld(t)); } };
 }

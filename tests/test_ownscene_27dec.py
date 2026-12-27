@@ -386,7 +386,7 @@ def test_the_life_crowd_is_sieved_once_a_shot_too():
       const shot = {kind: 'scene', light: 'evening', from: 0, to: 75, camera: {view: 'front', on: 'hero', size: 'waist', move: 'still'},
                     who: [{person: 'hero', spot: 'desks', to_spot: null, action: 'talk', target: null, faces: 'you', face: 'calm', holds: null}],
                     things: [], beats: []};
-      const P = {fps: 25, place: 'office', shots: [shot], crowd: [{n: 3, deed: 'stand'}], said: []};
+      const P = {fps: 25, place: 'office', shots: [shot], crowd: [{n: 3, deed: 'stand', seed: 3}], said: []};      // seed 3 (27 Dec 2026): with grouped spots the default seed's middle man stands at the lens plane and the tall law leaves him out; the sieve law itself is unchanged
       const sc = new THREE.Scene();
       const EX = await PC.stageExtras(P, K, sc);
       const people0 = {hero: {x: K.spots.desks.x, z: K.spots.desks.z}};
@@ -398,9 +398,13 @@ def test_the_life_crowd_is_sieved_once_a_shot_too():
       const flags = cr.people.map(p => !!p.hidden);
       const matsZero = cr.people.map((p, k) => cr.skin.mats[k].every(v => v === 0));
       const saved = cr.people.map(p => { p.hidden = false; return {...PC.poseAt(p, 0), k: p.R.D.k, y: p.y || 0}; });
-      const expect = S.passersHidden([{cam: c, asp: 16/9, size: 'waist', crowd: saved.map(({x,z,k,y}) => ({x,z,k,y})), part: [{...people0.hero, k: 1}], boxes: [], faces: [],
-                                       onDist: Math.hypot(people0.hero.x-c.p[0], 1.2-c.p[1], people0.hero.z-c.p[2])}], false);
-      return {flags, matsZero, expect, n: cr.people.length, at0: saved.map(({x,z}) => ({x,z}))};
+      const entryAt = (p, j, tt) => { const Q = PC.poseAt(p, tt), k = p.R.D.k; if (Q.hidden) return {x: Q.x, z: Q.z, k, y: p.y || 0, h: 1.82 * k, hidden: 1};
+        const J = PC.poseBones(cr.skin.mats[j], p.R, Q), lo = Math.min(Q.fL?.y ?? p.y ?? 0, Q.fR?.y ?? 0); return {x: Q.x, z: Q.z, k, y: lo, h: Math.max(J.head.y + 0.16 * k - lo, 0.1)}; };      // the sieve's own entry (people_crowd.js), at the shot's three instants: the crowd now lives, so t=0 alone is not the shot
+      const expect = S.passersHidden([0, 0.5, 1].map(f2 => ({cam: c, asp: 16/9, size: 'waist', crowd: cr.people.map((p, j) => entryAt(p, j, f2 * 3)), part: [{...people0.hero, k: 1}], boxes: [], faces: [],
+                                       onDist: Math.hypot(people0.hero.x-c.p[0], 1.2-c.p[1], people0.hero.z-c.p[2])})), false);
+      const heroM = {...people0.hero, k: 1, y: 0};      // the sieve also hides whoever stands before the hero taller than he (people_crowd.js tooNear): grouped spots can put a man there
+      const expectAll = expect.map((v, j) => v || [0, 0.5, 1].some(f2 => PC.tooNear(c, entryAt(cr.people[j], j, f2 * 3), heroM, 16/9)));
+      return {flags, matsZero, expect: expectAll, n: cr.people.length, at0: saved.map(({x,z}) => ({x,z}))};
     """, place=(S / "place_office.js").as_uri(), three=(S / "node_modules" / "three" / "build" / "three.module.js").as_uri())
     assert out["n"] >= 1 and out["flags"] == out["expect"], out
     assert all(z == f for z, f in zip(out["matsZero"], out["flags"])), out   # the hidden ones are collapsed in the one mesh

@@ -128,7 +128,7 @@ def test_three_between_the_camera_and_the_hero_are_moved_or_left_out():
       const THREE = await import(D.three);
       const shot = {kind:'scene', light:'day', from:0, to:100, camera:{view:'front',on:'hero',size:'whole',move:'still'},
                     who:[{person:'hero',spot:'c',to_spot:null,action:'talk',target:null,faces:'you',face:'calm',holds:null}], things:[], beats:[]};
-      const P = {fps:25, place:'street', shots:[shot], crowd:[{n:3, deed:'stand', seed:11}], said:[]};
+      const P = {fps:25, place:'street', shots:[shot], crowd:[{n:3, deed:'stand', seed:23}], said:[]};      // seed 23 (27 Dec 2026): with grouped spots (people_crowd.js) this seed's three stand in the cone between the north camera and the hero
       async function setup() { const K = (await import(D.dir + '/place_street.js')).place(); const sc = new THREE.Scene();
         return {K, EX: await PC.stageExtras(P, K, sc)}; }
       let {K, EX} = await setup();
@@ -167,7 +167,7 @@ def test_never_over_085_even_behind_a_taller_hero():
       const THREE = await import(D.three);
       const shot = {kind:'scene', light:'day', from:0, to:100, camera:{view:'front',on:'hero',size:'whole',move:'still'},
                     who:[{person:'hero',spot:'c',to_spot:null,action:'talk',target:null,faces:'you',face:'calm',holds:null}], things:[], beats:[]};
-      const P = {fps:25, place:'street', shots:[shot], crowd:[{n:12, deed:'stand', seed:7}], said:[]};
+      const P = {fps:25, place:'street', shots:[shot], crowd:[{n:12, deed:'stand', seed:16}], said:[]};      // seed 16 (27 Dec 2026): with grouped spots this seed's crowd has three over the cap at the close camera, as seed 7 did before
       async function setup() { const K = (await import(D.dir + '/place_street.js')).place(); const sc = new THREE.Scene();
         return {K, EX: await PC.stageExtras(P, K, sc)}; }
       let {K, EX} = await setup();
@@ -240,7 +240,7 @@ def test_cast_in_the_shot_but_not_in_the_picture_is_still_no_cast_in_the_picture
       const far = {p:[0,1.6,16], look:[0,1.3,0], fov:42};
       EX.frame(shot, 0, 0, far, {}, () => far, 16/9);
       const base = snapOf(EX.made['scene-crowd'][0], [far]);
-      const f = base[0];
+      const f = [...base].sort((a, b) => Math.hypot(b.x - K.spots.c.x, b.z - K.spots.c.z) - Math.hypot(a.x - K.spots.c.x, a.z - K.spots.c.z))[0];      // the figure farthest from the hero (27 Dec 2026: grouped spots put the first elsewhere; the law is the same)
       const close = {p:[f.x,1.5,f.z+2.6], look:[f.x,1.35,f.z], fov:35};
       const heroShare = S.crowdShare(close, {x: K.spots.c.x, z: K.spots.c.z, k: 1, y: 0}, 16/9);
       const before = snapOf(EX.made['scene-crowd'][0], [close]);
