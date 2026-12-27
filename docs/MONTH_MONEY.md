@@ -22,9 +22,10 @@ Made by the code, with the cells of the start day (`whatifs/costguard.py`, `paid
 | the voices, by the second | 1 | 84.24 | 168.48 |
 | the pictures the film buys, the wide seller at its bound | 0 | 0.00 | 0.00 |
 | painted places: a new skin a place and light, looked at once, one more try on a no; kept skins are never bought again | 14 | 116.76 | 270.48 |
-| the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most | 2 | 16.68 | 25.02 |
+| the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed | 1 | 36.38 | 69.74 |
+| the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most | 0 | 0.00 | 25.02 |
 | the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 53.54 | 321.24 |
-| one long film, painted places apart | | 412.48 | 1,303.70 |
+| one long film, painted places apart | | 432.18 | 1,373.44 |
 | its stop (the most one film may cost) | | | 450 |
 
 ## One Short
@@ -37,7 +38,7 @@ Made by the code, with the cells of the start day (`whatifs/costguard.py`, `paid
 
 | line | count | usual (Rs) | at most (Rs) |
 |---|---|---|---|
-| 20 long films at their usual price, painted places apart | 20 | 8,249.60 | 26,074.00 |
+| 20 long films at their usual price, painted places apart | 20 | 8,643.60 | 27,468.80 |
 | 20 Shorts at their usual price | 20 | 1,200.00 | 9,000.00 |
 | new painted places this month, bought once and kept for ever | 1 | 116.76 | 270.48 |
 | WhatsApp to him, at the most a month can cost | 1 | 100.00 | 100.00 |
@@ -47,8 +48,8 @@ Made by the code, with the cells of the start day (`whatifs/costguard.py`, `paid
 | one repair: a build and its second reading | 1 | 231.28 | 289.78 |
 | kept free for what no estimate knows (not spent) | 1 | 300.00 | 300.00 |
 | the month's top | | 13,250 | |
-| planned (usual, with the painted covers' second tries held) | | 10,709.29 | |
-| left under the top | | 2,540.71 | |
+| planned (usual, with the painted covers' second tries held) | | 11,436.89 | |
+| left under the top | | 1,813.11 | |
 
 ## What gives way first when it gets tight
 

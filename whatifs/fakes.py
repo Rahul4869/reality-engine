@@ -607,6 +607,32 @@ def _fake_council(prompt):
     return json.dumps({"answers": ans})
 
 
+def _fake_loud_cover(prompt):
+    """The loud cover offline: five ideas from the film's own seen lines in the prompt, one of them wordless, never a title word."""
+    sec = prompt.split("THE FILM'S LINES (number: what is seen):", 1)[-1].split("THE RULES, IN THIS ORDER:", 1)[0]
+    seen = [(int(i), t.strip()) for i, t in re.findall(r"^(\d+): (.+)$", sec, re.M)]
+    title = (re.search(r"^TITLE: (.+)$", prompt, re.M).group(1) if re.search(r"^TITLE: (.+)$", prompt, re.M) else "").lower()
+    if not seen: seen = [(0, "the deed happens in mid-air")]
+    picks = []
+    for k in range(5):
+        i, t = seen[min(len(seen) - 1, round(k * (len(seen) - 1) / 4))]
+        if i not in [x["from_line"] for x in picks]: picks.append({"i": i, "seen": t})
+    words = ["FREEZE", "", "BOOM", "TOO LATE", "CRASH"]
+    skies = ["electric blue sky, hot orange burst", "violet sky, gold glow", "hot pink sky, orange street glow", "turquoise sky, white glow", "hot orange sky, yellow burst"]
+    airs = [["a flying spoon", "a spinning clock", "a bouncing teacup", "a frozen sausage"],
+            ["a flying alarm bell", "a spinning teapot", "a falling spoon", "a jumping cat"],
+            ["a flying hubcap", "a spinning steering wheel", "a jumping traffic cone", "a frozen pigeon"],
+            ["a flying teacup", "a spinning lid", "a bouncing egg", "a startled spoon"],
+            ["a flying lid", "a spinning stove knob", "a jumping pan", "a frozen splash"]]
+    out = []
+    for k, x in enumerate(picks[:5]):
+        w = words[k] if words[k].lower() not in title.split() else "ZOOM"
+        out.append({"moment": x["seen"][:120], "hero_does": f"in the deed: {x['seen'][:100]}", "hero_face": "eyes wide, huge grin",
+                    "thing_giant": "the giant thing in the deed", "other": "" if k == 1 else "a shocked boss beside him",
+                    "sky_and_colours": skies[k % len(skies)], "word": w, "in_the_air": airs[k % len(airs)], "from_line": x["i"]})
+    return json.dumps({"ideas": out})
+
+
 def _fake_story():
     """The story road: one whole story as the writer hands it in."""
     import os
@@ -699,6 +725,7 @@ def fake_reply(key, prompt):
     if key == "cite_again":                                          # v12 B7c: the offline department quotes its own final answer, as a compliant model would
         from whatifs.org import cite as CITE
         return json.dumps({"answer": prompt.split(CITE.MARK, 1)[-1][:4000]})
+    if key == "loud_cover": return _fake_loud_cover(prompt)
     if key == "story_writer": return _fake_story()
     if key == "join_writer": return _fake_join(prompt)
     if key == "story_director":      # the film as it was written; asked for loose pieces (stagefilm), with some
@@ -920,6 +947,8 @@ def fake_reply(key, prompt):
             "description": "What happens if every pillow on Earth floats away at once?\n\nChapters\n\n#science #whatif #space",
             "tags": ["what if", "science"], "pinned_comment": "Would you chase yours?"})
     if key == "vision":
+        if "LOUD COVER LOOK" in prompt:
+            return json.dumps({"covers": [{"n": int(n), "hero": "yes", "fingers": "yes", "words": "" if w.strip() == "(none)" else w.strip(), "only_words": "yes", "mark": "no", "tells": "yes", "seen": moment.strip(), "scary": "no", "ugly": "no"} for n, w, moment in re.findall(r"^(\d+): word: (.*?); moment: (.*)$", prompt, re.M)]})      # the loud cover offline: every numbered picture is our hero saying its word at its moment, unless a test drives the eye
         if "PAINTED COVER LOOK" in prompt:
             m = re.search(r"note's words are: ([A-Z0-9 ]+)\.", prompt)
             return json.dumps({"people": "yes", "clothes": "yes", "sides": "yes", "words": m.group(1).strip() if m else "", "only_words": "yes", "hands": "yes", "feelings": "yes", "mark": "no"})      # the painted cover offline (board L199): the same people, exactly the note's words, unless a test drives the eye

@@ -268,3 +268,11 @@ def test_a_finished_60_file_is_read_at_the_papers_seconds(tmp_path):
     fr = CC.stage_frames(str(tmp_path / "c.mp4"), rows, clock(1.0, 3))
     assert fr["seconds"] == pytest.approx(3.0, abs=0.08), fr["seconds"]
     assert fr["changes"] == pytest.approx([1.0, 2.0], abs=0.06), fr["changes"]
+
+
+def test_a_rate_the_stage_cannot_draw_is_said_in_the_logs_own_shape(monkeypatch):
+    from whatifs import comicstage as CG
+    said = []
+    monkeypatch.setattr(CG, "log", lambda *a: said.append(a)); monkeypatch.setattr(CG, "_OUT_SAID", set())
+    assert CG._out("24") == 60
+    assert said[0][0].startswith("stage: STAGE_OUT_FPS") and said[0][1] == "WARN"

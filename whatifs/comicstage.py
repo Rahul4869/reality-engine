@@ -26,7 +26,7 @@ def _out(v):
     if n in OUT_OK: return n
     msg = f"STAGE_OUT_FPS {raw!r} is not 25, 30, 50 or 60: 60 pictures a second are drawn"
     if msg not in LAST["notes"]: LAST["notes"].append(msg)
-    if raw not in _OUT_SAID: _OUT_SAID.add(raw); log("stage", msg, "WARN")
+    if raw not in _OUT_SAID: _OUT_SAID.add(raw); log(f"stage: {msg}", "WARN")
     return 60
 
 

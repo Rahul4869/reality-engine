@@ -572,8 +572,13 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
     if S("PLACE_SKINS_ON", bool):
         cap = max(0, S("SKINS_FILM_MAX", int))
         L.append(_step_line("skins", "painted places: a new skin a place and light, looked at once, one more try on a no; kept skins are never bought again", cap, pic + look, "visuals", "sellers.buy+models.ask_vision+models.ask", most_n=2 * cap, most_unit=pic + 2 * look))
-    if S("COVER_PAINTED_ON", bool):
-        L.append(_step_line("painted_covers", "the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most", CF.COVERS, pic + look, "visuals", "sellers.buy+models.ask_vision", most_n=CF.COVERS + 1))
+    loud = S("LOUD_COVER_ON", bool)
+    if loud:
+        from whatifs import loudcover as LC
+        usual, top = LC.IDEAS_INR + LC.FIRST * pic + look, LC.IDEAS_INR + (5 + LC.RETRY_MOST) * pic + 5 * look      # five looks at most: the three together, then each later picture alone
+        L.append(_step_line("loud_covers", "the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed", 1, usual, "visuals", "sellers.buy+models.ask_vision+models.ask", most_unit=top))
+    if S("COVER_PAINTED_ON", bool):      # while the loud covers stand, a painted one is bought only where they fail: in the most alone
+        L.append(_step_line("painted_covers", "the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most", 0 if loud else CF.COVERS, pic + look, "visuals", "sellers.buy+models.ask_vision", most_n=CF.COVERS + 1))
     L.append(_step_line("looks", "the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most", 2, CF.look_inr(sec), "ai_writing", "models.ask_vision+models.ask_video",
                         most_n=2 + CF.ROUNDS + 2 * int(again or 0), most_unit=CF.look_inr(sec, most=True)))
     if S("SHORT_ANSWERS_ON", bool):
