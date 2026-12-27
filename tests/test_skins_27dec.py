@@ -1,4 +1,5 @@
 """PAINTED SKINS (27 Dec 2026): a place of our stage may carry a painted front, a painted distance and a painted ground; our figures act before them. A file that is missing leaves the place as it was. See docs/CURRENT/SYSTEM.md."""
+import pathlib
 import json, pathlib, re, shutil, subprocess
 import pytest
 
@@ -74,3 +75,8 @@ def test_after_the_slap_only_he_moves_and_he_never_stands():
     assert "const t = c.t, still = STOP.scene({ ...c, t: 3.9, dur: 10 })" in r and "'china', 'terrier', 'fetch', 'page'" in r
     assert "export const throwTo" in r and "RUSH.free(" in v and "LEAP" in v          # one way of giving weight, used by both
     assert "blanket()" in w and "SLAM" in w and "POP" in w
+
+
+def test_the_pictures_may_lie_inside_the_stage_folder():
+    t = (pathlib.Path(__file__).resolve().parents[1] / "whatifs" / "stage" / "draw.mjs").read_text(encoding="utf-8")
+    assert "process.env.STAGE_PAINTED || path.join(base, 'painted')" in t

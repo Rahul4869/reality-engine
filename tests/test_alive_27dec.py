@@ -69,3 +69,10 @@ def test_who_is_small_in_the_picture_plays_bigger():
 def test_a_bystander_shifts_about_without_a_jump_for_ever():
     got = js("let most = 0, sum = 0; for (let t = 0; t < 40; t += 0.04) { const p = A.bystander(t, 5), q = A.bystander(t + 0.04, 5); most = Math.max(most, Math.abs(p.x - q.x), Math.abs(p.dy - q.dy)); sum += Math.abs(p.x - q.x); } J([most, sum]);")
     assert got[0] < 0.08 and got[1] > 2
+
+
+def test_a_cell_switches_it_off_and_it_reaches_the_paper():
+    src = (STAGE.parent / "comicstage.py").read_text(encoding="utf-8")
+    assert '"alive": S("ACT_LAYER_ON", bool)' in src
+    from whatifs import core
+    assert core.DEFAULTS["ACT_LAYER_ON"][0] == "TRUE"
