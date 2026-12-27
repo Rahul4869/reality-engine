@@ -513,9 +513,16 @@ def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
     bad = {i: f for i, f in ((i, row_faults(r, lines, people, rooms) + odd(r)) for i, r in enumerate(rows)) if f}
     for i, f in LIFE.hold_faults(rows): bad.setdefault(i, []).append(f)      # a film's count: the writer gets the ones too many back
     if bad:
+        whole = ""
+        try:
+            from whatifs import wholelook as WL
+            if WL.on(): whole = WL.mend_text({"rows": rows, "lines": lines, "paper": spine, "rooms": rooms}, CW.estimate(lines))      # 27 Dec 2026: the whole look's faults (at most 12) join this same mend; no call is added
+        except Exception as e:
+            from whatifs.core import log, scrub
+            log(f"stage writing: the whole look was not counted for the mend ({scrub(e)[:100]})", "WARN", purse.ep)
         shown = json.dumps([{"i": i, "row": rows[i], "faults": f} for i, f in bad.items()])
         seen = rooms_shown(rooms, dict.fromkeys(lines[rows[i]["line"]]["place"] for i in bad if isinstance(rows[i], dict) and _line_ok(rows[i], lines)))
-        for r in book.get("stage_reshoot", purse, lambda: CW.ask_read(purse, ask, "reshoot", system, CW._prompt(CW.RESHOOT, seen, "REFUSED ROWS\n" + shown), CW._read_rows)):
+        for r in book.get("stage_reshoot", purse, lambda: CW.ask_read(purse, ask, "reshoot", system, CW._prompt(CW.RESHOOT, seen, "REFUSED ROWS\n" + shown, whole), CW._read_rows)):
             i = CW._int(r.get("i")) if isinstance(r, dict) else -1
             if i in bad: rows[i] = norm({k: v for k, v in r.items() if k != "i"}, lines, rooms, people)
         outside(rows)

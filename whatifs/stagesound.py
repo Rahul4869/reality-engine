@@ -118,7 +118,12 @@ def bed(script, clock, total, fid, path, rate, music, plain=()):
     import soundfile as sf
     from whatifs import comicshots as CS, storysound as SS
     from whatifs.comicfilm import FPS, SOUND_PEAK
-    n = max(2, int(total * SS._SR)); rows = script["rows"]; sp = CS.spans(rows, clock, FPS); rng = SS._rng(fid, "stage"); y = np.asarray(music(n), np.float64)[:n]; y = np.pad(y, (0, n - len(y))) + rooms(rows, sp, n, rng); laid = [[0.0, OPENING]]
+    n = max(2, int(total * SS._SR)); rows = script["rows"]; sp = CS.spans(rows, clock, FPS); rng = SS._rng(fid, "stage")
+    from whatifs import score as SC
+    if SC.on(script, total):      # a long film: scored music part by part in place of the one mood (whatifs/score.py); the rooms stay under it
+        y, music_laid = SC.wave(script, clock, total, fid); y = np.asarray(y, dtype=np.float64)[:n]; y = np.pad(y, (0, max(0, n - len(y)))) + rooms(rows, sp, n, rng); laid = [[0.0, OPENING]] + list(music_laid)
+    else:
+        y = np.asarray(music(n), np.float64)[:n]; y = np.pad(y, (0, n - len(y))) + rooms(rows, sp, n, rng); laid = [[0.0, OPENING]]
     at = [(h, m) for h, m in ((lands(m, clock), m) for i, m in enumerate(moments(script)) if i not in plain) if h is not None]; last = ""
     for r, (a, b) in zip(rows, sp):
         name = str(r.get("sound") or "").strip(); x = SS._rec(name) if name else None

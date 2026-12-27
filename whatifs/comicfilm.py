@@ -616,12 +616,16 @@ def music(mood, n, name):
 def bed(script, clock, total, fid, path, rate):
     """The music under the whole film and each row's recording on the frame its shot begins (storysound's own recordings): written at `rate`. Returns [[seconds, name]] of the sounds laid."""
     import numpy as np, soundfile as sf
-    from whatifs import comicshots as CS, storysound as SS
+    from whatifs import comicshots as CS, score as SC, storysound as SS
     mood = MOOD.get(str((script.get("plan") or {}).get("palette") or ""), "PLAYFUL")
     if staged(script):      # a film of our own stage: its rooms, its opening slap and its big moments too
         from whatifs import stagesound as SO
         return SO.bed(script, clock, total, fid, path, rate, lambda k: music(mood, k, fid))
-    n = max(2, int(total * SS._SR)); y = np.array(music(mood, n, fid), dtype=np.float64)[:n]; y = np.pad(y, (0, n - len(y))); laid = []
+    scored = SC.on(script, total)
+    if scored:      # a long film: scored music part by part in place of the one mood (whatifs/score.py)
+        y, laid = SC.wave(script, clock, total, fid); y = np.asarray(y, dtype=np.float64); n = len(y)
+    else:
+        n = max(2, int(total * SS._SR)); y = np.array(music(mood, n, fid), dtype=np.float64)[:n]; y = np.pad(y, (0, n - len(y))); laid = []
     sp = CS.spans(script["rows"], clock, FPS)
     for i, r in enumerate(script["rows"]):
         name = str(r.get("sound") or "").strip(); x = SS._rec(name) if name and i < len(sp) else None
@@ -629,7 +633,7 @@ def bed(script, clock, total, fid, path, rate):
         at = sp[i][0] / FPS + (CS.hit_at(r, (sp[i][1] - sp[i][0]) / FPS) or 0.0)      # Job 80: a shot with a hit lays its sound on the frame the hit lands
         a = int(round(at * FPS) / FPS * SS._SR); seg = x[:max(0, n - a)] * SOUND_PEAK; y[a:a + len(seg)] += seg; laid.append([round(round(at * FPS) / FPS, 2), name])
     if rate != SS._SR: y = np.interp(np.linspace(0, n - 1, int(n * rate / SS._SR)), np.arange(n), y)
-    sf.write(path, y.astype(np.float32), rate); return laid
+    sf.write(path, y.astype(np.float32), rate); return sorted(laid, key=lambda x: x[0]) if scored else laid
 
 def missed(film, voice, units):
     """The numbers of the lines that are not found in the finished sound: where it is LOW_DB quieter than the line's own voice, or silent."""
@@ -1095,6 +1099,16 @@ def _dropped(p, how, now):
 
 
 # ------------------------------------------------------------------ one film, step by step
+def _whole_look(p, script):
+    """27 Dec 2026: before any voice or picture is bought, the whole look's page goes to the film's log as one block; a floor missed by more than half is told in one plain line naming the part."""
+    from whatifs import comicwrite as CW, wholelook as WL
+    if not WL.on(): return
+    clock = CW.estimate(script["lines"])
+    log(f"comic film {p['id']}: the whole look\n{WL.page(script, clock)}", "INFO", p["id"])
+    bad = WL.severe(script, clock)
+    p["look"] = bad[:3]      # told, never a wait: nobody is there to end it (L231; the rows' own mend after this count: K14)
+    if bad: log(f"comic film {p['id']}: missed by more than half: {bad[0]}", "WARN", p["id"])
+
 def _of(p):
     """Which film of this paper: the check's mends and the door's. It stands on the kept film itself, so a job killed between saying and keeping never leaves the film before the mend as the mended one."""
     return f"{int(p.get('rounds') or 0)}.{int(p.get('again') or 0)}"
@@ -1127,6 +1141,7 @@ def make(p, wd, now, have=None):
         if not ok: raise Waits(f"money: {why}")
         p["own_mend"] = True; _relaw(p, wd, have, now)
     script = load("script.json")
+    if "voice" not in have: _whole_look(p, script)                        # 27 Dec 2026: counted and logged before a voice or a picture is bought; a floor missed by over half is told here
     if "voice" not in have:                                               # 2. the voices, 3. the clock
         p["step"] = "voice"; v = speak(p, script["lines"], wd, (script.get("paper") or {}).get("people") or (), now=now)
         if staged(script):

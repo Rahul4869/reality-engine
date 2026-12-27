@@ -46,7 +46,7 @@ def test_the_bus_with_two_beside_each_other_is_filmed_from_its_good_view():
     shots = [row()]
     got = js("const before = cams(D.shots), out = run(D.shots); const up = c => Math.atan2(c.look[1] - c.p[1], Math.hypot(c.look[0] - c.p[0], c.look[2] - c.p[2])) * 180 / Math.PI;"
              " return { views: out.views, got: out.got, was: up(before[0]), now: up(cams(out.shots)[0]) };", shots=shots)
-    assert got["was"] > 30 and got["now"] < 10, got
+    assert abs(got["now"]) < 10, got      # the front no longer looks up under the chin (join54), it has another fault: the side is still the better one
     assert got["views"] == ["left"] and got["got"]["faulty"] == 0 and got["got"]["moved"] == [{"row": 0, "last": 0, "from": "front", "to": "left"}]
 
 

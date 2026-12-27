@@ -1408,8 +1408,15 @@ def shots_step(lines, spine, purse, ask, book):
     rows = [r for got in in_one_order(PARTS, part) for r in got]
     bad = {i: _row_faults(r, lines, people) for i, r in enumerate(rows)}; bad = {i: f for i, f in bad.items() if f}
     if bad:
+        whole = ""
+        try:
+            from whatifs import wholelook as WL
+            if WL.on(): whole = WL.mend_text({"rows": rows, "lines": lines, "paper": spine}, estimate(lines))      # 27 Dec 2026: the whole look's faults (at most 12) join this same mend; no call is added
+        except Exception as e:
+            from whatifs.core import log, scrub
+            log(f"comic writing: the whole look was not counted for the mend ({scrub(e)[:100]})", "WARN", purse.ep)
         shown = json.dumps([{"i": i, "row": rows[i], "faults": f} for i, f in bad.items()])
-        got = book.get("reshoot", purse, lambda: ask_read(purse, ask, "reshoot", _shots_system(people), _prompt(RESHOOT, "REFUSED ROWS\n" + shown), _read_rows))
+        got = book.get("reshoot", purse, lambda: ask_read(purse, ask, "reshoot", _shots_system(people), _prompt(RESHOOT, "REFUSED ROWS\n" + shown, whole), _read_rows))
         for r in got:
             i = _int(r.get("i")) if isinstance(r, dict) else -1
             if i in bad: rows[i] = {k: v for k, v in r.items() if k != "i"}
