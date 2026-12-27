@@ -371,7 +371,7 @@ export function crowd(o = {}) {
     for (let i = people.length - 1; i >= 0; i--) if (people[i].out) people.splice(i, 1); }
   const skin = new Skin(people.map(p => p.R), { name: 'crowd' }), J = [];
   const at = t => { people.forEach((p, k) => { p.P = poseAt(p, t); J[k] = poseBones(skin.mats[k], p.R, p.P); }); skin.commit(); return J; };
-  return { root: skin.root, skin, people, at, joints: J, solids: S, y0 };
+  const made = { root: skin.root, skin, people, at, joints: J, solids: S, y0 }; ALL.push(made); return made;
 }
 // walkers: lanes behind the actors, across the picture, half each way; or along from -> to; feet put down step by step
 function walkers(people, o, free, rect, vw, y0, r) {
@@ -435,6 +435,17 @@ export async function film(R, W, H, grab, q, log) {
   }
 }
 
+// A crowd figure is made for the distance: beside the cast it looks like a doll. So it never stands nearer to the camera than the person the picture is about and is never taller in it;
+// in a picture without a person of the cast it is at most half the picture high. crowdNear counts those who break it: [how many, the highest of them, the measure], or null
+const ALL = []; export const NEAR_MOST = 0.5;
+const heightIn = (c, m, asp) => { const b = personBox(c, m, asp); return !b || b[1] < 0.02 || b[0] > 0.98 || b[3] < 0.02 || b[2] > 0.98 ? 0 : b[3] - b[2]; };
+// does this figure stand before the person and higher than they in the picture? no person: is it over half the picture high?
+export const tooNear = (c, q, m, asp) => { const h = heightIn(c, q, asp), d = p => Math.hypot(p.x - c.p[0], p.z - c.p[2]), most = m && heightIn(c, m, asp); return most ? h > 1.08 * most && d(q) < d(m) : h > NEAR_MOST; };
+export const crowdNear = (c, cast, asp) => {
+  const m = cast.reduce((a, b) => !a || heightIn(c, b, asp) > heightIn(c, a, asp) ? b : a, null), most = (m && heightIn(c, m, asp)) || NEAR_MOST, drawn = ALL.filter(k => { for (let o = k.root; o; o = o.parent) if (!o.visible) return false; return true; });
+  const high = drawn.flatMap(k => k.people.filter(p => p.P && !p.hidden && !p.P.hidden).map(p => ({ x: p.P.x + k.root.position.x, z: p.P.z + k.root.position.z, y: (p.P.y || 0) + k.root.position.y, k: p.R.D.k })).filter(q => tooNear(c, q, m, asp)).map(q => heightIn(c, q, asp)));
+  return high.length ? [high.length, +Math.max(...high).toFixed(2), +most.toFixed(2)] : null; };
+
 // ---- the scene file asks in plain words, as it asks for actors (paper.js): crowd: [{n, deed, where, target, from, to, seed}], animals: [{animal, action, spot, near, leash, target, from, to, barks}]
 // on the scene (for every shot, placed once from the place's front view, so nobody jumps at a cut) or on a shot (placed for that shot's camera).
 // A name (a person of the scene, a spot of the place) stands for its place; 'near: nina' puts an animal at her side; 'leash: nina' ties it to her right hand.
@@ -476,7 +487,7 @@ export async function stageExtras(P, K, sc) {
         return { cam, asp, size: s.camera?.size, crowd: cr.people.map(p => { const Q = poseAt(p, tt); return { x: Q.x, z: Q.z, k: p.R.D.k, y: p.y || 0 }; }), part, boxes,
                  faces: asked ? part.filter(m => saidNames.has(m.person)).map(m => personBox(cam, m, asp, 'head')).filter(Boolean) : [], onDist };
       });
-      const hid = passersHidden(instants, asked);
+      const hid = passersHidden(instants, asked), on = s.camera?.on; for (const I of instants) { const m = I.part.find(q => q.person === on) || I.part.reduce((a, b) => !a || heightIn(I.cam, b, asp) > heightIn(I.cam, a, asp) ? b : a, null); if (m && heightIn(I.cam, m, asp)) I.crowd.forEach((q, j) => { if (tooNear(I.cam, q, m, asp)) hid[j] = true; }); }      // the crowd is made for the distance: nobody of it stands before the person the picture is about, larger than they
       per.set(key, new Set(cr.people.filter((p, j) => hid[j])));
     }
     const set = per.get(key); for (const p of cr.people) p.hidden = set.has(p);
