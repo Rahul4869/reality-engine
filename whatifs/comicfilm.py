@@ -242,7 +242,7 @@ def _no8(on):
     from whatifs import comicwrite as CW
     was = CW.Purse.call
     def call(self, ask, step, system, prompt, role=None):
-        if step in CW.LEFT_OUT: self.left.append(f"{step} left out: the film's money has no room for it"); return None
+        if step in CW._left_out(): self.left.append(f"{step} left out: the film's money has no room for it"); return None
         return was(self, ask, step, system, prompt, role)
     if on: CW.Purse.call = call
     try: yield

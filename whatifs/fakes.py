@@ -757,6 +757,7 @@ def fake_reply(key, prompt):
     if key == "comic_worldcard":
         m = re.search(r"The new world's words: (.+)", prompt); words = m.group(1).strip() if m else "a new world"
         return json.dumps({"words": words, "promise": f"to live {words} at its wildest", "force": "whatever in it should win against you", "too_small": "a copy of a film that did well", "nonsense": "odd for being odd", "joins": "one sentence a child repeats to a friend"})
+    if key == "comic_thumb_check": return json.dumps({"pairs": [{"i": int(n), "holds": "same"} for n in re.findall(r"(?m)^WINDOW (\d+)$", prompt)]})      # NO_DEAD_SECOND (27 Dec 2026): the offline reader holds neither version better
     if key == "cite_again":                                          # v12 B7c: the offline department quotes its own final answer, as a compliant model would
         from whatifs.org import cite as CITE
         return json.dumps({"answer": prompt.split(CITE.MARK, 1)[-1][:4000]})
@@ -776,7 +777,7 @@ def fake_reply(key, prompt):
     if key == "story_idea": return json.dumps({"known": "yes", "wait": "yes", "why": ""})
     if key == "story_draw": return json.dumps({"shots": []})
     if key == "story_words": return json.dumps({"picks": [{"n": 3, "pick": "A", "why": "offline"}]})
-    if key == "story_judge": return json.dumps({"leave": [], "same_question": [], "nowhere": [], "told_before": "", "cheap": "", "unsafe": "", "best": 5, "opening": 4, "opening_why": "his lie is already in her cup", "one_change": ""})
+    if key == "story_judge": return json.dumps({"leave": [], "thumb": [], "same_question": [], "nowhere": [], "told_before": "", "cheap": "", "unsafe": "", "best": 5, "opening": 4, "opening_why": "his lie is already in her cup", "one_change": ""})
     if key == "owner_desk": return _fake_desk(prompt)
     if key == "premortem": return json.dumps({"risks": [{"risk": "the Shorts views that count fall under the Partner Programme line", "dept": "D1", "likelihood": 3, "damage": 5, "warning": "shorts_engaged_90d", "threshold": 1000,
                                                          "kind": "lever", "mitigation": "SHORTS_PER_WEEK"}]})      # v12 V4c step 12: one risk code can watch
