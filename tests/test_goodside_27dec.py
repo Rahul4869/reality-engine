@@ -58,7 +58,7 @@ def test_the_writers_view_is_kept_when_it_is_good():
 
 def test_the_whole_run_changes_together_never_one_row_of_it():
     """The second row has no fault from the front by itself; it goes with the first."""
-    lone = row("nina", who=["nina"])      # nina alone: with the hero 1.3 m in front of her face the front view is faulty since the face law (L292)
+    lone = row("nina", who=["nina"])      # nina alone: with the hero 1.3 m in front of her face the front view is faulty since the face law (L292, the new face law of join step 23; do not turn this back)
     assert one(lone)["views"] == ["front"]
     got = one(row(), row("nina", who=["nina"]))
     assert got["views"] == ["left", "left"] and got["got"]["moved"] == [{"row": 0, "last": 1, "from": "front", "to": "left"}] and got["got"]["runs"] == 1
@@ -178,5 +178,6 @@ def test_the_drawer_does_it_and_a_row_drawn_alone_gives_the_frame_of_the_run(tmp
         return r.stdout, json.loads((tmp_path / name / "notes.json").read_text())
     said, notes = draw("all", "from=0", "to=20")
     draw("alone", "from=10", "to=20")
-    assert notes["0"]["side"] == "rows 0-1: left instead of front" and "good side:" in said, (notes, said)
+    # right, not left, since the new face law of join step 23 (left puts one head before the other's face)
+    assert notes["0"]["side"] == "rows 0-1: right instead of front" and "good side:" in said, (notes, said)
     assert (tmp_path / "all" / "f00015.jpg").read_bytes() == (tmp_path / "alone" / "f00015.jpg").read_bytes()

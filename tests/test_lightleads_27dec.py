@@ -102,7 +102,7 @@ def test_subject_keeps_its_colour_and_the_room_steps_back(drawn):
         on, off = pixels(drawn[(place, "on")][12]), pixels(drawn[(place, "off")][12])
         x0, x1, y0, y1 = head_px(place)
         # the subject: the face below the hairline (the top 55% of the head box is hair, whose light step point 3 moves on purpose)
-        mx0, mx1 = x0 + 0.35 * (x1 - x0), x1 - 0.35 * (x1 - x0)
+        mx0, mx1 = x0 + 0.40 * (x1 - x0), x1 - 0.40 * (x1 - x0)      # inside the 16-pixel blocks of the jpg that hold face alone: the block at the ear carries the room's own change
         my0, my1 = y0 + 0.55 * (y1 - y0), y1 - 0.20 * (y1 - y0)
         worst = 0
         po, pf = off.load(), on.load()
