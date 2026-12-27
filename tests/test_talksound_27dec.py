@@ -216,7 +216,7 @@ def _band_ring(x):
 
 def test_the_opening_slap_carries_a_low_thud_and_keeps_its_first_sample_and_peak(tmp_path):
     clock = {"words": [{"w": "one", "t0": 0.5, "t1": 0.9}], "lines": [{"first": 0, "last": 0, "who": ""}]}
-    path = str(tmp_path / "bed.wav"); laid = SO.bed({"rows": [], "moments": [], "plan": {}}, clock, 2.0, "SCSLAP", path, SR, music=lambda n: np.zeros(n))
+    path = str(tmp_path / "bed.wav"); laid = SO.bed({"rows": [], "moments": [{"line": 99, "word": 0, "hit_sound": "slap"}], "plan": {}}, clock, 2.0, "SCSLAP", path, SR, music=lambda n: np.zeros(n))      # counted on 23 films, 27 Dec 2026: only a hand-typed film (moments on the script itself) whose first moment names "slap" keeps the first-frame slap, with its body
     assert laid[0] == [0.0, SO.OPENING] and sf.info(path).duration == 2.0
     x, _r = sf.read(path, dtype="float64"); x = x.mean(1) if x.ndim > 1 else x
     slap = np.zeros(len(x)); s = SS._rec(SO.OPENING) * SS.HIT_PEAK; slap[:min(len(s), len(x))] = s[:min(len(s), len(x))]

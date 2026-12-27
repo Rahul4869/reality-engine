@@ -317,7 +317,7 @@ def test_stagesound_takes_the_scored_music_and_the_rooms_stay_in_the_silence(mon
     setting("SCORE_ON", "TRUE")
     path = str(tmp_path / "stage.wav")
     laid = SO.bed(script, clock, total, "SFSTAGE", path, SR, music=lambda n: asked.append(n) or np.zeros(n))
-    assert laid[0] == [0.0, "slap"] and [x for x in laid if str(x[1]).startswith("music: ")] and asked == []
+    assert [0.0, "slap"] not in laid and [x for x in laid if str(x[1]).startswith("music: ")] and asked == []      # counted on 23 films, 27 Dec 2026: no made-up slap on the first frame (was laid[0] == [0.0, "slap"])
     x, _r = sf.read(path, dtype="float64"); x = x.mean(1) if x.ndim > 1 else x
     assert 0.01 < rms(x, 164, 168) < 0.08                                                                # the room alone
     assert rms(x, 150, 158) > 1.4 * rms(x, 164, 168)

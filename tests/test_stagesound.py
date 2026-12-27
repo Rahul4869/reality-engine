@@ -46,16 +46,16 @@ def _bed(tmp_path, monkeypatch, moments=(), rows=None, **k):
 def test_the_bed_has_its_rooms_its_music_and_the_opening_slap(tmp_path, monkeypatch):
     asked = []; real = SS.room; monkeypatch.setattr(SS, "room", lambda w, n, rng: asked.append(w) or real(w, n, rng))
     x, laid = _bed(tmp_path, monkeypatch); assert asked == ["kitchen", "rain"]                 # a wet street sounds of rain
-    assert laid[0] == [0.0, "slap"] and [8.0, "door"] in laid and np.abs(x).max() < 1.5
+    assert [0.0, "slap"] not in laid and [8.0, "door"] in laid and np.abs(x).max() < 1.5      # counted on 23 films, 27 Dec 2026: no made-up slap on the first frame; the shot's own sound stands
 
 
 def test_a_moment_is_heard_in_the_whole_bed(tmp_path, monkeypatch):
     plain, _ = _bed(tmp_path, monkeypatch); x, laid = _bed(tmp_path, monkeypatch, [M]); assert [8.0, "slap"] in laid
-    assert rms(x, 6.9, 7.9) < rms(plain, 6.9, 7.9) - 20 and rms(x, 4.5, 6.3) == pytest.approx(rms(plain, 4.5, 6.3), abs=0.5) and rms(x, 8.0, 8.2) > rms(x, 6.9, 7.9) + 20
+    assert rms(x, 6.9, 7.9) < rms(plain, 6.9, 7.9) - 12 and rms(x, 4.5, 6.3) == pytest.approx(rms(plain, 4.5, 6.3), abs=0.5) and rms(x, 8.0, 8.2) > rms(x, 6.9, 7.9) + 20      # counted on 23 films, 27 Dec 2026: the room stays 6 dB up under the deep hush, so the whole bed falls less than the old 24 dB
 
 
 def test_a_moment_nobody_can_place_changes_nothing_and_every_place_has_a_room(tmp_path, monkeypatch):
-    plain, _ = _bed(tmp_path, monkeypatch); x, laid = _bed(tmp_path, monkeypatch, [{**M, "line": 40}, {"line": "x"}]); assert np.allclose(x, plain)
+    plain, _ = _bed(tmp_path, monkeypatch); x, laid = _bed(tmp_path, monkeypatch, [{**M, "line": 40, "hit_sound": "gong"}, {"line": "x"}]); assert np.allclose(x, plain)
     import glob, os
     places = {os.path.basename(p)[6:-3] for p in glob.glob(os.path.join(os.path.dirname(SO.__file__), "stage", "place_*.js"))}; assert places and places <= set(SO.ROOM)
     assert all(SS._rec(SS.place(w)) is not None for w in [*SO.ROOM.values(), "rain", "night_street"])
@@ -68,10 +68,10 @@ def test_plain_mixing_leaves_a_moment_out(tmp_path, monkeypatch):
 
 def test_the_film_maker_lays_this_bed_under_a_stage_film_and_the_old_one_under_a_flat_one(monkeypatch, tmp_path):
     from whatifs import comicfilm as CF
-    seen = []; monkeypatch.setattr(SO, "bed", lambda script, clock, total, fid, path, rate, music, plain=(): seen.append((fid, rate, len(music(480)))) or [[0.0, "slap"]])
+    seen = []; monkeypatch.setattr(SO, "bed", lambda script, clock, total, fid, path, rate, music, plain=(): seen.append((fid, rate, len(music(480)))) or [[4.0, "door"]])
     clock = {"words": [{"w": "a", "t0": 0.0, "t1": 0.5}], "lines": [{"first": 0, "last": 0, "who": "NARRATOR"}]}
     monkeypatch.setattr(CF, "staged", lambda s: s["st"]); monkeypatch.setattr(CF, "music", lambda mood, n, name: [0.0] * n)
-    assert CF.bed({"st": True, "rows": [], "plan": {}}, clock, 2.0, "SC1", str(tmp_path / "a.wav"), 48000) == [[0.0, "slap"]] and seen == [("SC1", 48000, 480)]
+    assert CF.bed({"st": True, "rows": [], "plan": {}}, clock, 2.0, "SC1", str(tmp_path / "a.wav"), 48000) == [[4.0, "door"]] and seen == [("SC1", 48000, 480)]
     from whatifs import comicshots as CS
     monkeypatch.setattr(CS, "spans", lambda *a: []); assert CF.bed({"st": False, "rows": [], "plan": {}}, clock, 2.0, "SC1", str(tmp_path / "b.wav"), 48000) == [] and len(seen) == 1 and (tmp_path / "b.wav").exists()
 

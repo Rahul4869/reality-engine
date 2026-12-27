@@ -216,7 +216,7 @@ def _ninety_sec_film(with_whatif=True):
     return script, voice
 
 
-# ------------------------------------------------------------------ Ruling A1: spoken What-if first, moving frame 0, no silent flash, slap under first word, coherent hook
+# ------------------------------------------------------------------ Ruling A1: spoken What-if first, moving frame 0, no silent flash, first word at full level (counted on 23 films, 27 Dec 2026: no slap under it), coherent hook
 def test_ruling_a1_whatif_first_moving_no_silent_flash_and_coherent_hook(tmp_path):
     script, voice = _ninety_sec_film(with_whatif=True)
     picks = SC.pick_scenes(script, voice, n=3)
@@ -248,7 +248,7 @@ def test_ruling_a1_whatif_first_moving_no_silent_flash_and_coherent_hook(tmp_pat
         parts = SC.pieces(v_no, c)
         assert all(y > x for x, y, _ in parts), f"no silent flash piece allowed: {parts}"
 
-    # Slap lies UNDER first word (t=0), never delaying speech
+    # Counted on 23 films, 27 Dec 2026: no slap under the first word; the piece begins at its first word at full level (the source tone's own level)
     src = str(tmp_path / "src.wav")
     sr = 48000
     t_arr = np.arange(int(sr * 10.0)) / sr
@@ -257,7 +257,7 @@ def test_ruling_a1_whatif_first_moving_no_silent_flash_and_coherent_hook(tmp_pat
     SC.cut_sound(src, [(1.0, 4.0, 3.0)], out_wav, loud=False, slap=True)
     y, rate = sf.read(out_wav)
     assert abs(len(y) / rate - 3.0) < 0.05
-    assert float(np.max(np.abs(y[:int(0.15 * rate)]))) > 0.25
+    assert abs(float(np.max(np.abs(y[:int(0.15 * rate)]))) - 0.2) < 0.02
 
 
 # ------------------------------------------------------------------ Ruling A2: seo.py keeps search-first description lines

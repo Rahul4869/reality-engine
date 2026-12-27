@@ -289,6 +289,7 @@ def cast_voices(who, people=()):
 
 BETWEEN_S, REST_MOST_S = 0.25, 0.5      # storyvoice's time between two lines; the longest between two spoken ones without a "hold"
 LINE_S = 0.1      # a line lasts as long as it is spoken, then storyvoice's quarter of a second (LEAD_S, TAIL_S) and the next: with a second at least for each, a "No." was answered 0.6 s late (27 Dec 2026); what should rest longer has a "hold"
+FIRST_WORD_MAX_S, FIRST_WORD_LEAD_S = 0.25, 0.05      # counted on 23 films, 27 Dec 2026: the voice's first word starts within this many seconds of the first frame, at its full level (the silence before it is cut)
 def _story(lines, people=()):
     """The lines as storyvoice speaks them: one beat a line, the narrator (who is empty) with the Shorts' voice, the others with one of VOICES each (cast_voices; the hero never with the narrator's)."""
     who = []
@@ -433,8 +434,9 @@ def speak(p, lines, wd, people=(), now=None):
     if lead: waves.insert(0, np.zeros(int(round(lead * (rate or 48000))), np.float32))
     wave = np.concatenate(waves) if waves else np.zeros(1, np.float32)
     units = heard(units, wave, rate or 48000); wave = _level_join(wave, units, lines, rate or 48000)      # the words as heard, then one level a speaker: both before the clock (and the captions from it) is made
+    wave, units, cut = trim_first(wave, units, rate or 48000)      # counted on 23 films, 27 Dec 2026: the first word starts within FIRST_WORD_MAX_S at its full level; the silence before it is cut and the clock moves with it
     sf.write(os.path.join(wd, "voice.wav"), wave, rate or 48000)
-    return {"seconds": at, "units": units, "clock": clock_of(units)}
+    return {"seconds": round(at - cut, 3), "units": units, "clock": clock_of(units)}
 
 def clock_of(units):
     words, out = [], []
@@ -442,6 +444,23 @@ def clock_of(units):
         first = len(words); words += [{"w": w["w"], "t0": w["s"], "t1": w["e"]} for w in u["words"]]
         out.append({"first": first, "last": len(words) - 1, "who": u["who"]})
     return {"words": words, "lines": out}
+
+
+def trim_first(wave, units, rate):
+    """Counted on 23 films, 27 Dec 2026: cut the silence before the voice's first word so it starts within FIRST_WORD_MAX_S of the first frame (kept FIRST_WORD_LEAD_S of lead, at the level _level_join gave it: no fade is laid on it). (wave, units, seconds cut); a film whose first word already starts in time is unchanged. No sound is made up."""
+    import copy
+    spoken = [float(w["s"]) for u in units or [] for w in (u.get("words") or []) if str(w.get("w") or "").strip()]
+    if not spoken or not rate: return wave, units, 0.0
+    t0 = min(spoken)
+    if t0 <= FIRST_WORD_MAX_S: return wave, units, 0.0
+    cut = int(round((t0 - FIRST_WORD_LEAD_S) * rate)); shift = cut / float(rate); out = []
+    for u in units or []:
+        v = copy.deepcopy(u); v["start"] = round(max(0.0, float(v.get("start") or 0) - shift), 3); v["end"] = round(float(v.get("end") or 0) - shift, 3)
+        if v["end"] < 0: continue
+        for w in v.get("words") or []:
+            w["s"] = round(max(0.0, float(w.get("s") or 0) - shift), 3); w["e"] = round(max(w["s"], float(w.get("e") or 0) - shift), 3)
+        out.append(v)
+    return wave[cut:], out, round(shift, 3)
 
 def _upper(levels):
     """The speaking level of a file: the RMS level of its upper quarter of steps (so a file spoken for less than a quarter of its length still has one)."""
@@ -664,7 +683,7 @@ def bed(script, clock, total, fid, path, rate):
     import numpy as np, soundfile as sf
     from whatifs import comicshots as CS, score as SC, storysound as SS
     mood = MOOD.get(str((script.get("plan") or {}).get("palette") or ""), "PLAYFUL")
-    if staged(script):      # a film of our own stage: its rooms, its opening slap and its big moments too
+    if staged(script):      # a film of our own stage: its rooms and its big moments too (counted on 23 films, 27 Dec 2026: no made-up slap on its first frame)
         from whatifs import stagesound as SO
         return SO.bed(script, clock, total, fid, path, rate, lambda k: music(mood, k, fid))
     scored = SC.on(script, total)
@@ -697,7 +716,7 @@ def sound(p, script, v, wd, under=0.0):
     laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav")); AB.mix(at("bed.wav"), at("voice.wav"), at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under)
     SS.loud(at("mix.wav")); AB.master(at("mix.wav"), [])      # as loud as every film of ours (27 Dec 2026: the whole practice film came out at -19.4 LUFS and would have been held); no lines given: the hush at the end stays a hush
     out = at("film.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("silent.mp4"), "-i", at("mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{v['seconds']:.3f}", "-movflags", "+faststart", out], check=True, timeout=900)
-    AB.under_peak(out, at("mix.wav"), v["seconds"], ("-movflags", "+faststart"))      # the encoder's own peaks (the slap on the first frame)
+    AB.under_peak(out, at("mix.wav"), v["seconds"], ("-movflags", "+faststart"))      # the encoder's own peaks
     return {"path": out, "sounds": laid, "missed": missed(out, at("voice.wav"), v["units"])}
 
 

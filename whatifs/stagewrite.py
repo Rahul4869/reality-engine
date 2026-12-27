@@ -131,6 +131,7 @@ dive only when a thing truly leads there: a photo to its day, a phone to the oth
 3. At least half of the shots are near (eyes, face, waist, thing). Never two shots beside each other with the same view and size. "eyes" at most once in two minutes.
 4. An insert at least every 20 seconds (never later than 40), never two in a row: the rule on its note, a number (only two or more, money, a time, an age, or a distance in units), a clock, a phone. Each claim gets a proof one can see. A number stands beside its thing ("with").
 5. The first two seconds show the what-if itself and say it. No silent walk as an opening.
+somebody DOES something in most pictures, quick and clear, but no hand moves only to be busy.
 6. One clear deed a shot, simple and exact. What none of the actions does is told by a hand, a face or an insert.
 7. A shot ends on a face that has understood something: the last beat of a scene shot changes a face, unless the shot is under 1.5 seconds.
 8. A line's "seen" is what the shot shows; "shown" is the insert's or the thing's text.
@@ -141,7 +142,7 @@ While a person speaks no hand is between the camera and the mouth, the face is s
 From one shot to the next of the same person change the size by at least a third, or the view; "face" holds chin and hair.
 Below, THE ROOMS says for each place of the lines the set it is drawn in and its names: the spots where somebody stands, "put" where a thing is laid down, "walls" where it hangs. Use no other name.
 A standing thing the words name which the set has not is a thing of the shot, on a put or a wall.
-Passers-by of a public place are put there by code. Ask for people of your own only where many must SEE or DO something for the story (a rule that holds for all, a square, a queue), in one or two scenes of the film: "crowd": [{"n": 1 to %(crowd_one)s, "deed": "%(crowd)s", "target": "a person of who or a spot", "from": "a spot", "to": "a spot"}]; "crowd": [] = the place is empty on purpose. %(crowd_line)s
+Passers-by of a public place are put there by code. Ask for people of your own only where many must SEE or DO something for the story (a rule that holds for all, a square, a queue): at most a quarter of the film's shots carry a crowd you ask for: "crowd": [{"n": 1 to %(crowd_one)s, "deed": "%(crowd)s", "target": "a person of who or a spot", "from": "a spot", "to": "a spot"}]; "crowd": [] = the place is empty on purpose. %(crowd_line)s
 A dog, a cat or pigeons where they do something: "animals": [{"animal": "%(animals)s", "action": "%(animal_action)s", "near": "a person of who", "spot": "a spot", "from": "a spot", "to": "a spot", "leash": "who holds it"}]. Leave both out everywhere else.
 A line may bring "moment" (a big moment: the shot on its word shows face_from and then face_to), "find" (a hidden thing: it lies in that shot's "things", nobody says or points at it) and "power" (the shot shows the power acting).
 At most %(most)d people in a shot, never two on one spot. Use ONLY these words; any other word refuses the row."""
@@ -796,7 +797,15 @@ def close(rows, lines, clock=None):
         for b in bs:
             if b["who"] == k and b["face"]: now = b["face"]
         at = max(0.6, min(0.98, bs[-1]["at"] + 0.05)) if bs else 0.6
-        r["beats"] = bs + [{"at": round(at, 3), "who": k, "action": None, "face": next(f for f in CW.LIVEN_FACES if f != now), "faces": None}]
+        line = lines[r["line"]] if isinstance(r.get("line"), int) and not isinstance(r.get("line"), bool) and 0 <= r["line"] < len(lines) else {}
+        feeling = CW.felt_face(line)      # counted on 23 films, 27 Dec 2026: the line's own feeling (face, felt, hurt, joke, danger); never a feeling the paper does not carry
+        if feeling and feeling != now: face, faces = feeling, None
+        else:      # only life: a blink, and the eyes to the one who speaks or the thing that moves (his target)
+            face = "blink"; speaker = str(line.get("who") or "").strip().lower(); faces = None
+            for j, p in enumerate(r["who"]):
+                if j != k and speaker and str(p.get("person") or "").strip().lower() == speaker: faces = p.get("person"); break
+            if faces is None and isinstance(r["who"][k].get("target"), str) and r["who"][k]["target"].strip(): faces = r["who"][k]["target"].strip()
+        r["beats"] = bs + [{"at": round(at, 3), "who": k, "action": None, "face": face, "faces": faces}]
     return out
 
 
@@ -848,10 +857,17 @@ def wanted(book):
 
 
 def few_crowds(rows):
-    """A crowd the writer asked for stands in at most SR.CROWD_SCENES scenes of a film, the last ones: the story's greatest moment comes late. The others get the place's own life."""
+    """Counted on 23 films, 27 Dec 2026: at most a quarter of the film's shots carry a crowd the writer asked for; over it the earliest ones of the scene with the most lose theirs (the others get the place's own life)."""
     from whatifs.comicshots import scenes
-    own = [g for g in scenes(rows) if any(rows[i].get("crowd") for i in g)]; off = {i for g in own[:-SR.CROWD_SCENES] for i in g if rows[i].get("crowd")}
-    return [{k: v for k, v in r.items() if k != "crowd"} if i in off else r for i, r in enumerate(rows)]
+    out = [dict(r) if isinstance(r, dict) else r for r in rows]; limit = int(SR.CROWD_SHARE_MOST * len(out))
+    while sum(1 for r in out if isinstance(r, dict) and r.get("crowd")) > limit:
+        fullest = []
+        for g in scenes(out):
+            ids = [i for i in g if isinstance(out[i], dict) and out[i].get("crowd")]
+            if len(ids) > len(fullest): fullest = ids
+        if not fullest: break
+        i = fullest[0]; out[i] = {k: v for k, v in out[i].items() if k != "crowd"}
+    return out
 
 
 def _talk(rows, lines):

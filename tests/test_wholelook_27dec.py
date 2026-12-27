@@ -51,13 +51,10 @@ def _both(row, action):
 def variant(kind):
     s, c = copy.deepcopy(film()); rows, lines = s["rows"], s["lines"]
     if kind == "empty_share":
-        k = 0
-        for r in rows:      # every second plain deed row, never two empty pictures running: the share breaks, no stretch does
-            if r["kind"] == "scene" and r["who"][0]["action"] == "write" and r["who"][1]["action"] == "point":
-                if k % 2 == 0: _both(r, "talk")
-                k += 1
+        for r in rows:      # every plain deed row talks (counted on 23 films, 27 Dec 2026: the share fault is now over 45 per cent, was 18): the share breaks, no stretch does
+            if r["kind"] == "scene" and r["who"][0]["action"] == "write" and r["who"][1]["action"] == "point": _both(r, "talk")
     elif kind == "empty_gap":
-        for i in (21, 22, 23): _both(rows[i], "idle")
+        for i in range(21, 32): _both(rows[i], "idle")      # 22 s at a stretch: over the counted 20 s (was 4 s)
     elif kind == "big_rate":
         for i, r in enumerate(rows):
             if r["who"] and r["who"][0]["action"] == "run" and i % 10: r["who"][0]["action"] = "write"
@@ -79,9 +76,9 @@ def variant(kind):
     elif kind == "camera":
         for r in rows: r["camera"]["move"] = "still"
     elif kind == "place_first":
-        for r in rows[:30]: r.update(place="kitchen", set="kitchen")
+        for r in rows[:50]: r.update(place="kitchen", set="kitchen")      # 100 s: over the counted 95 s (was 45 s in the first two minutes)
     elif kind == "place_later":
-        for r in rows[120:155]: r.update(place="office", set="office")
+        for r in rows[110:160]: r.update(place="office", set="office")      # 100 s: over the counted 95 s (was 60 s later)
     elif kind == "moments_low": s["paper"]["moments"] = [{"line": m, "word": 0} for m in (35, 70, 105, 140)]
     elif kind == "moments_high": s["paper"]["moments"] = [{"line": m, "word": 0} for m in range(0, 150, 15)]
     elif kind == "moments_gap": s["paper"]["moments"] = [{"line": m, "word": 0} for m in (15, 20, 25, 30, 35, 40)]
@@ -115,12 +112,11 @@ def test_a_film_that_meets_every_floor_has_no_faults_and_is_counted_in_all_its_p
 
 
 @pytest.mark.parametrize("kind, says", [
-    ("empty_share", "per cent of the film"), ("empty_gap", "nobody does anything for"), ("big_rate", "big deeds a minute"),
-    ("big_gap", "no big deed for"), ("touch_gap", "nobody touches anybody"), ("crowd_gap", "no crowd for"),
+    ("empty_share", "per cent of the film"), ("empty_gap", "nobody does anything for"),
     ("deed_sound", "deed rows have a sound"), ("camera", "camera moves in only"), ("place_first", "one place (kitchen)"),
     ("place_later", "one place (office)"), ("moments_low", "only 4 big moments"), ("moments_high", "10 big moments"),
     ("moments_gap", "no big moment for"), ("tone", "one tone (calm)"), ("face", "one face (calm)"),
-])
+])      # counted on 23 films, 27 Dec 2026: big_rate, big_gap, touch_gap and crowd_gap are told as numbers now, never faults, so they are not here
 def test_a_script_breaking_one_floor_alone_gets_exactly_that_fault(kind, says, monkeypatch):
     if kind == "camera":      # the slow push the code lays by itself counts as a moving camera (27 Dec: 61 to 74 in a hundred shots of the hits have it): here it lays none
         from whatifs import comicstage as CG
@@ -139,9 +135,11 @@ def test_a_short_is_judged_by_empty_big_and_deed_sound_only():
     s["paper"]["moments"] = []
     assert WL.faults(s, c) == []      # EMPTY, BIG and DEED_SOUND still hold, so a Short is not judged on the rest
     s, c = film(30, moments=())
-    for i, r in enumerate(s["rows"]):
-        if r["who"] and r["who"][0]["action"] == "run" and i % 10: r["who"][0]["action"] = "write"
-    got = WL.faults(s, c); assert len(got) == 1 and "big deeds a minute" in got[0], got
+    for r in s["rows"]:
+        if r.get("who") and r["who"][0]["action"] == "write":
+            for p in r["who"]:
+                p["action"] = "talk"      # counted on 23 films, 27 Dec 2026: a Short is judged by EMPTY and DEED_SOUND (BIG is told, never a fault)
+    got = WL.faults(s, c); assert len(got) == 1 and "per cent of the film, over 45 per cent" in got[0], got
 
 
 # ------------------------------------------------------------------ the writer's mend and the film's road
@@ -182,10 +180,11 @@ def test_the_writer_sees_at_most_twelve_whole_look_faults_and_no_new_call_is_pai
     assert [s for s, _p in ask.calls] == ["shots", "shots", "shots", "reshoot"]      # the one reshoot of today, nothing added
     people = CW.cast(lines, {})
     normed = [ST.norm(r, lines, rooms, people) for r in ask.shots_rows]
-    assert len(WL.faults({"rows": normed, "lines": lines, "paper": {}, "rooms": rooms}, CW.estimate(lines))) > 12      # more faults than the writer may be shown
+    all_faults = WL.faults({"rows": normed, "lines": lines, "paper": {}, "rooms": rooms}, CW.estimate(lines))
     shown = ask.calls[-1][1].split("THE WHOLE LOOK\n", 1)[1].strip().splitlines()
-    assert 0 < len(shown) <= 12 and any("nobody does anything" in f for f in shown)
-    assert len(WL.mend_text({"rows": normed, "lines": lines, "paper": {}, "rooms": rooms}, CW.estimate(lines)).splitlines()) == 13      # its header and at most 12 faults
+    assert 0 < len(shown) <= 12 and len(shown) == min(12, len(all_faults)) and any("nobody does anything" in f for f in shown)
+    mend = WL.mend_text({"rows": normed, "lines": lines, "paper": {}, "rooms": rooms}, CW.estimate(lines))
+    assert mend.startswith("TOLD, NEVER FAULTS") and len(mend.splitlines()) == 2 + len(shown)      # the told numbers, its header and at most 12 faults (counted on 23 films, 27 Dec 2026: BIG/TOUCH/CROWD are told now)
 
 
 def test_the_drawn_rows_writer_also_gets_the_whole_look_in_its_one_mend(tmp_path, setting):
@@ -203,7 +202,7 @@ def test_the_drawn_rows_writer_also_gets_the_whole_look_in_its_one_mend(tmp_path
     CW.shots_step(lines, {}, CW.Purse("WL2", spent=lambda ep: 0.0), ask, CW.Book("WL2", str(tmp_path / "wl2")))
     assert [s for s, _p in calls] == ["shots", "shots", "shots", "reshoot"]
     shown = calls[-1][1].split("THE WHOLE LOOK\n", 1)[1].strip().splitlines()
-    assert 0 < len(shown) <= 12 and any("big deeds a minute" in f for f in shown)
+    assert 0 < len(shown) <= 12 and any("deed rows have a sound" in f for f in shown)      # counted on 23 films, 27 Dec 2026: big deeds are told, never a fault
 
 
 class _Stop(Exception): pass
@@ -219,7 +218,7 @@ def test_comicfilm_logs_the_page_and_tells_a_severe_floor_but_never_waits(tmp_pa
     def speak(*a, **k): bought.append(1); raise _Stop
     monkeypatch.setattr(CF, "speak", speak)
     with pytest.raises(_Stop): CF.make(p, str(wd), NOW, have={"script": 1})
-    assert bought == [1] and "big deeds a minute" in p["look"][0]      # the worst severe floor first, in one plain line
+    assert bought == [1] and "nobody does anything" in p["look"][0]      # counted on 23 films, 27 Dec 2026: BIG is told, never a fault; the EMPTY floor is the severe one here
     core.flush_log(); logs = [r["message"] for r in core.store().rows("Run_Log")]
     assert any("WHOLE LOOK" in m and "EMPTY" in m for m in logs) and any("missed by more than half" in m for m in logs)
     # and a film that meets its floors has nothing to tell

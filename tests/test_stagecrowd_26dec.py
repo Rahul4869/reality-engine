@@ -102,7 +102,7 @@ def test_an_animal_is_mended_too(asked, got):
 
 def test_a_film_has_the_writers_crowd_in_two_scenes_at_most_and_the_last_ones_stay():
     rows = [row(p, line=i, **({"crowd": [{"n": 5, "deed": "clap"}]} if p != "kitchen" else {})) for i, p in enumerate(("street", "kitchen", "square", "kitchen", "airport"))]
-    assert ["crowd" in r for r in ST.few_crowds(rows)] == [False, False, True, False, True]
+    assert ["crowd" in r for r in ST.few_crowds(rows)] == [False, False, False, False, True]      # counted on 23 films, 27 Dec 2026: at most a quarter of 5 shots (1), the earliest of the fullest scenes go (was: the last two scenes)
     empty = [dict(rows[0], crowd=[])] + rows[1:]; assert ST.few_crowds(empty)[0]["crowd"] == []      # an empty place is no crowd
 
 
@@ -111,5 +111,5 @@ def test_a_row_of_before_is_the_same_row():
 
 
 def test_the_order_says_when_a_crowd_is_worth_it_and_takes_its_words_from_the_code(monkeypatch):
-    s = ST.shots_system({"hero", "nina"}); assert "only where many must SEE or DO something" in s and "in one or two scenes of the film" in s and all(w in s for w in (*SR.CROWD_DEEDS, *SR.ANIMAL_DEEDS, *SR.ANIMAL_DEEDS["cat"]))
+    s = ST.shots_system({"hero", "nina"}); assert "only where many must SEE or DO something" in s and "at most a quarter of the film's shots" in s and all(w in s for w in (*SR.CROWD_DEEDS, *SR.ANIMAL_DEEDS, *SR.ANIMAL_DEEDS["cat"]))      # counted on 23 films, 27 Dec 2026 (was: in one or two scenes)
     monkeypatch.setattr(SR, "CROWD_DEEDS", SR.CROWD_DEEDS + ("moonwalk",)); assert "moonwalk" in ST.shots_system({"hero"})

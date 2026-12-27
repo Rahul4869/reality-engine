@@ -5,12 +5,16 @@ import re
 
 import numpy as np
 
-HUSH_DB, FALL_S, BACK_S = 24.0, 0.33, 0.045      # everything around drops so far, so fast, and is back so fast
+HUSH_DB, FALL_S, BACK_S = 24.0, 0.33, 0.045      # the deep hush: everything around drops so far, so fast, and is back so fast; counted on 23 films, 27 Dec 2026
+BREATH_DB = 15.0                                 # counted on 23 films, 27 Dec 2026: every other big moment's hush is only this deep
+DEEP_OUT_S, BREATH_OUT_S = (1.2, 2.5), (0.5, 0.9)      # counted on 23 films, 27 Dec 2026: the deep hush's seconds, and a breath's
+ROOM_UP_DB = 6.0                                 # counted on 23 films, 27 Dec 2026: under a breath the room's own sound stays this many dB up from there
+SHORT_DEEP_MAX_S, SHORT_S = 1.2, 120.0           # counted on 23 films, 27 Dec 2026: in a Short no deep hush is longer than this; under this many seconds a film is a Short here
 BUILD_PEAK, BUILD_LOW = 0.30, 0.08               # a build's loudest moment on the bed's scale, and what share of it it begins with
 TOUCH_DB, WEIGHT, WEIGHT_S, WEIGHT_G = 4.0, "thud_soft", 0.010, 0.55      # a touch is so much softer than a blow; a blow's weight: a low soft thump, so long after it, so loud beside it
 BLOWS = r"slap|bang|slam|door|thud|crash|knock|break|brake|stamp|hit|fall|crack|gong|explosion|thunder"
 ROOM_G, STEP_S, STEP_DB = 0.45, 0.013, 1.5       # a room beside the music; sounds that repeat never fall alike
-OPENING = "slap"                                 # every long film begins with it, on its first frame
+OPENING = "slap"                                 # counted on 23 films, 27 Dec 2026: no longer laid on every film's first frame; only a film typed by hand whose first moment names it keeps it (see bed)
 OPENING_BODY_S, OPENING_BODY_G = 0.015, 0.0875   # the opening slap's body: a low thud this long after it, at this share of HIT_PEAK (measured on the recordings: about +3 dB at 120..300 Hz over the first 80 ms, ringing longer, the peak unchanged)
 ROOM = {"airport": "cafe", "bathroom": "kitchen", "bedroom": "living_room", "bus": "bus", "canteen": "cafe", "car": "bus", "classroom": "office", "coffee": "cafe", "field": "garden", "hall": "living_room", "hill": "mountain_wind", "hospital": "office",
         "kitchen": "kitchen", "livingroom": "living_room", "office": "office", "park": "park", "restaurant": "cafe", "rooftop": "mountain_wind", "runway": "mountain_wind", "shop": "cafe", "square": "street", "street": "street"}  # the stage's places by our recorded rooms; a hospital room is the quiet office hum, the nearest we have
@@ -48,13 +52,36 @@ def held(script, clock):
         if b - a >= HELD_LEAST - 1e-9: out.append([round(a, 3), round(b, 3)])
     return out
 
-def hush(at, n):
-    """The gain of everything around, sample by sample: HUSH_DB down in FALL_S from each moment's out_from, back in BACK_S from its out_to."""
+def _lines_of(script):
+    if not isinstance(script, dict): return []
+    lines = script.get("lines") or (script.get("paper") or {}).get("lines") or []
+    return lines if isinstance(lines, list) else []
+
+
+def deep_index(ms, lines=()):
+    """The index of the one deep moment: the moment on the last climb's \"out\" line, else the last moment (filmlaws.deep_moment); None = none."""
+    try:
+        from whatifs import filmlaws as FL
+        return FL.deep_moment(ms, lines)
+    except Exception: return len(ms) - 1 if ms else None
+
+
+def hush_window(h, m, is_deep, short=False):
+    """(from, to) in film seconds code actually plays for a moment at h: a longer written hush is shortened to its range (keeping out_to), never refused."""
+    a, b = h + float(m.get("out_from") or 0), h + float(m.get("out_to") or 0)
+    hi = (SHORT_DEEP_MAX_S if short else DEEP_OUT_S[1]) if is_deep else BREATH_OUT_S[1]
+    return (max(a, b - hi), b) if b - a > hi else (a, b)
+
+
+def hush(at, n, deep=None, short=False, room=False):
+    """The gain of everything around, sample by sample: counted on 23 films, 27 Dec 2026, ONE moment is deep (HUSH_DB, shortened to DEEP_OUT_S; in a Short to SHORT_DEEP_MAX_S) and every other is a breath (BREATH_DB, BREATH_OUT_S), down in FALL_S from its played from, back in BACK_S from its played to. `deep` is the index into `at` (None = the last, <0 = none); `room` = the room's own gain, ROOM_UP_DB up from there."""
     from whatifs.storysound import _SR
     d = np.zeros(n); t = np.arange(n) / _SR
-    for h, m in at:
-        a, b = h + float(m.get("out_from") or 0), h + float(m.get("out_to") or 0)
-        if b - a > FALL_S: d = np.maximum(d, np.interp(t, [a, a + FALL_S, b, b + BACK_S], [0.0, HUSH_DB, HUSH_DB, 0.0]))
+    for k, (h, m) in enumerate(at):
+        is_deep = (k == deep) if deep is not None else k == len(at) - 1
+        a, b = hush_window(h, m, is_deep, short)
+        db = (HUSH_DB if is_deep else BREATH_DB) - (ROOM_UP_DB if room else 0.0)
+        if b - a > FALL_S: d = np.maximum(d, np.interp(t, [a, a + FALL_S, b, b + BACK_S], [0.0, db, db, 0.0]))
     return 10 ** (-d / 20)
 
 def build(out, h, m):
@@ -75,7 +102,7 @@ def blow(out, h, m):
     return name
 
 def _body_name():
-    """The opening slap's body, chosen by the words of our recordings' list: the first whose "what" says thud, else knock, else the blows' weight."""
+    """The hand-typed opening slap's body, chosen by the words of our recordings' list: the first whose "what" says thud, else knock, else the blows' weight."""
     from whatifs import storysound as SS
     try: lib = SS.library()
     except Exception: return WEIGHT
@@ -84,8 +111,15 @@ def _body_name():
         if got: return got[0]
     return WEIGHT
 
+def _hand_slap(script):
+    """A film typed by hand (its moments stand on the script itself, not in its paper) whose first moment names \"slap\": True (counted on 23 films, 27 Dec 2026, it alone keeps the first-frame slap)."""
+    top = script.get("moments") if isinstance(script, dict) else None
+    first = top[0] if isinstance(top, list) and top and isinstance(top[0], dict) else {}
+    return str(first.get("hit_sound") or "").strip().lower() == OPENING
+
+
 def _opening(out):
-    """The opening slap on its first frame, with its body under it (OPENING_BODY_S later). Returns its name, "" = none."""
+    """A hand-typed film's opening slap on its first frame, with its body under it (OPENING_BODY_S later); counted on 23 films, 27 Dec 2026, no other film gets it. Returns its name, "" = none."""
     from whatifs import storysound as SS
     x = SS._rec(OPENING)
     if x is None: return ""
@@ -120,18 +154,30 @@ def bed(script, clock, total, fid, path, rate, music, plain=()):
     from whatifs.comicfilm import FPS, SOUND_PEAK
     n = max(2, int(total * SS._SR)); rows = script["rows"]; sp = CS.spans(rows, clock, FPS); rng = SS._rng(fid, "stage")
     from whatifs import score as SC
+    room_wave = rooms(rows, sp, n, rng)
     if SC.on(script, total):      # a long film: scored music part by part in place of the one mood (whatifs/score.py); the rooms stay under it
-        y, music_laid = SC.wave(script, clock, total, fid); y = np.asarray(y, dtype=np.float64)[:n]; y = np.pad(y, (0, max(0, n - len(y)))) + rooms(rows, sp, n, rng); laid = [[0.0, OPENING]] + list(music_laid)
+        y, music_laid = SC.wave(script, clock, total, fid); y = np.asarray(y, dtype=np.float64)[:n]; y = np.pad(y, (0, max(0, n - len(y)))); laid = list(music_laid)
     else:
-        y = np.asarray(music(n), np.float64)[:n]; y = np.pad(y, (0, n - len(y))) + rooms(rows, sp, n, rng); laid = [[0.0, OPENING]]
-    at = [(h, m) for h, m in ((lands(m, clock), m) for i, m in enumerate(moments(script)) if i not in plain) if h is not None]; last = ""
+        y = np.asarray(music(n), np.float64)[:n]; y = np.pad(y, (0, n - len(y))); laid = []
+    hand_slap = _hand_slap(script) and 0 not in plain      # a plain mix leaves that moment (and its slap) out whole
+    if hand_slap: laid.append([0.0, OPENING])      # counted on 23 films, 27 Dec 2026: no slap is laid on every film's first frame; only this hand-typed one keeps it
+    every = moments(script); deep_all = deep_index(every, _lines_of(script))
+    at, deep_at = [], -1
+    for i, m in enumerate(every):
+        if i in plain: continue
+        h = lands(m, clock)
+        if h is None: continue
+        if i == deep_all: deep_at = len(at)
+        at.append((h, m))
+    short = total < SHORT_S or str(script.get("kind") or "").strip().lower() == "short"; last = ""
     for r, (a, b) in zip(rows, sp):
         name = str(r.get("sound") or "").strip(); x = SS._rec(name) if name else None
         if x is None: continue
         t = round((a / FPS + (CS.hit_at(r, (b - a) / FPS) or 0.0)) * FPS) / FPS
         if any(abs(t - h) < 0.3 and name == m.get("hit_sound") for h, m in at): continue      # the moment lays it
         g = 10 ** (rng.uniform(-STEP_DB, STEP_DB) / 20) if name == last else 1.0; SS._put(y, max(0.0, t + (rng.uniform(-STEP_S, STEP_S) if name == last else 0.0)), x, SOUND_PEAK * g); last = name; laid.append([round(t, 2), name])
-    y *= hush(at, n); _opening(y)
+    y = y * hush(at, n, deep_at, short) + room_wave * hush(at, n, deep_at, short, room=True)      # the room's own sound stays ROOM_UP_DB up from the hush
+    if hand_slap: _opening(y)
     for h, m in at:
         build(y, h, m); name = blow(y, h, m)
         if name: laid.append([round(h, 2), name])

@@ -266,20 +266,20 @@ def _levels(parts, strikes):
     return [-RESET_DB if any(abs(t - a) < 1e-9 for t in strikes) else 0.0 for a, _b in parts]
 
 
-def _moment_landings(script, clock):
-    """[(when it lands, its silence [from, to])] of the film's big moments; [] = none that can be placed."""
+def _moment_landings(script, clock, total=None):
+    """[(when it lands, its silence [from, to])] of the film's big moments, shortened as stagesound plays them (one deep, the rest breaths; counted on 23 films, 27 Dec 2026); [] = none that can be placed."""
     try:
         from whatifs import stagesound as SO
-        out = []
-        for m in SO.moments(script):
+        out = []; every = SO.moments(script); deep = SO.deep_index(every, SO._lines_of(script)); short = (total is not None and total < SO.SHORT_S) or str((script or {}).get("kind") or "").strip().lower() == "short"
+        for k, m in enumerate(every):
             h = SO.lands(m, clock)
             if h is None:
                 continue
             try:
-                s, e = h + float(m.get("out_from") or 0), h + float(m.get("out_to") or 0)
+                s, e = SO.hush_window(h, m, k == deep, short)
             except (TypeError, ValueError):
                 s = e = h
-            out.append((float(h), (s, e)))
+            out.append((float(h), (float(s), float(e))))
         return out
     except Exception:
         return []
@@ -331,7 +331,7 @@ def plan(script, clock, total):
             moods[i] = seconds[i]
     strikes = [a for a, _b, d in line_spans if d.get("strike")]
     levels = _levels(pts, strikes)
-    landings = _moment_landings(script, clock)
+    landings = _moment_landings(script, clock, total)
     return {"parts": [[a, b, m, lv] for (a, b), m, lv in zip(pts, moods, levels)], "weights": weights, "faces": faces,
             "silent": _silent(script, clock, total, rows_spans, line_spans, landings), "strikes": strikes,
             "moments": [h for h, _s in landings], "silences": [(h, s[0], s[1]) for h, s in landings],

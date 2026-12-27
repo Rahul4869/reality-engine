@@ -1,19 +1,17 @@
 """THE WHOLE LOOK: every film counted in all its parts at once, what it never uses, and the floors that hold it. See docs/CURRENT/SYSTEM.md."""
-from whatifs import comicshots as CS, stagerows as SR
+from whatifs import comicshots as CS, filmlaws as FL, stagerows as SR
 
 # THE FLOORS: one table, the desk's first guess of 27 Dec 2026, to be replaced by counts from top films (each value says so beside it).
 FLOORS = {
-    "EMPTY_SHARE": 18.0,          # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: EMPTY at most this many per cent of the film
-    "EMPTY_GAP_S": 4.0,           # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: EMPTY never over this many seconds at a stretch
-    "BIG_PER_MIN": 6.0,           # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: BIG at least this many a minute
-    "BIG_GAP_S": 25.0,            # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: never this many seconds without a BIG deed
-    "TOUCH_GAP_S": 60.0,          # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: never this many seconds without a TOUCH when two or more people live in the film
-    "CROWD_GAP_S": 120.0,         # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: never this many seconds without a CROWD in a film with a public place
+    "EMPTY_SHARE": 45.0,          # counted on 23 films, 27 Dec 2026: EMPTY at most this many per cent of the film (a fault only over this)
+    "EMPTY_GAP_S": 20.0,          # counted on 23 films, 27 Dec 2026: EMPTY never over this many seconds at a stretch (a fault only over this)
+    "BIG_PER_MIN": 6.0,           # counted on 23 films, 27 Dec 2026: told to the writer as a number, never a fault nor a mend: about this many BIG deeds a minute
+    "BIG_GAP_S": 25.0,            # counted on 23 films, 27 Dec 2026: told to the writer as a number, never a fault nor a mend: never this many seconds without a BIG deed
+    "TOUCH_GAP_S": 60.0,          # counted on 23 films, 27 Dec 2026: told to the writer as a number, never a fault nor a mend: never this many seconds without a TOUCH when two or more people live in the film
+    "CROWD_GAP_S": 120.0,         # counted on 23 films, 27 Dec 2026: told to the writer, never a fault nor a mend: a CROWD about this often in a film with a public place
     "DEED_SOUND_SHARE": 80.0,     # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: at least this many per cent of the deed rows carry a sound
     "CAMERA_SHARE": 45.0,         # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: at least this many per cent of the pictures move the camera
-    "PLACE_FIRST_S": 45.0,        # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: one place at most this long at a stretch in the first two minutes
-    "PLACE_LATER_S": 60.0,        # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: one place at most this long at a stretch later
-    "PLACE_FIRST_END_S": 120.0,   # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: the first two minutes end here, after it the later limit holds
+    "PLACE_MOST_S": FL.PLACE_MOST_S,      # counted on 23 films, 27 Dec 2026: ONE number for a stay in one place (95 s), the same constant filmlaws and comicwrite use; no ceiling on the number of places
     "MOMENTS_OVER_S": 300.0,      # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: the MOMENTS count holds only in a film over this many seconds
     "MOMENTS_MIN": 5,             # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: at least this many big moments in a film over five minutes
     "MOMENTS_MAX": 9,             # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: at most this many big moments in a film over five minutes
@@ -21,7 +19,7 @@ FLOORS = {
     "TONE_SHARE": 30.0,           # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: no one tone over this many per cent
     "FACE_SHARE": 40.0,           # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: no one face over this many per cent
     "SPEAKER_SHARE": 60.0,        # 27 Dec 2026, told by the desk: who speaks a line stands in the picture, his face to us, for at least this many per cent of its words
-    "SHORT_S": 120.0,             # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: under this many seconds a Short is judged by SPEAKER, EMPTY, BIG and DEED_SOUND only
+    "SHORT_S": 120.0,             # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: under this many seconds a Short is judged by SPEAKER, EMPTY and DEED_SOUND only (BIG is told, never a fault)
 }
 
 QUIET_DEEDS = {"idle", "talk", "listen", "hold", "sit", "stand_up", "stand"}      # a deed that is nobody doing anything (the spec's list, and "stand" for a drawn figure that only stands)
@@ -318,8 +316,9 @@ def _detail(script, clock):
         for rm in script.get("rooms") or []:
             if isinstance(rm, dict) and rm.get("place") and rm.get("set"): room_of[str(rm["place"])] = str(rm["set"])
     public = any(str(r.get("set") or room_of.get(str(r.get("place") or ""), "") or r.get("place") or "").strip().lower() in PUBLIC_PLACES for r in rows)
+    one_place = bool(script.get("one_place") or (isinstance(script.get("paper"), dict) and script["paper"].get("one_place"))) if isinstance(script, dict) else False
     inner = {"rows": rows, "lines": lines, "clock": clock, "intervals": intervals, "total": total, "flags": flags, "deeds": deeds,
-             "place_runs": place_runs, "persons": persons, "public": public, "moments": times}
+             "place_runs": place_runs, "persons": persons, "public": public, "moments": times, "one_place": one_place}
     return m, inner
 
 
@@ -400,17 +399,7 @@ def _fault_objs(script, clock):
             add("EMPTY", d / F_["EMPTY_GAP_S"], d > 1.5 * F_["EMPTY_GAP_S"], a, b, i + 1, j,
                 f"nobody does anything for {d:.0f} s, over {F_['EMPTY_GAP_S']:.0f} s",
                 "give one of them a deed that fits his words")
-    # BIG
-    g = m["BIG"]
-    if g["per_minute"] < F_["BIG_PER_MIN"] - 1e-9:
-        add("BIG", F_["BIG_PER_MIN"] / max(g["per_minute"], 1e-9), g["per_minute"] < F_["BIG_PER_MIN"] / 2, 0.0, total, *whole,
-            f"only {g['per_minute']:.1f} big deeds a minute, under {F_['BIG_PER_MIN']:.0f} a minute",
-            "put a big deed in (run, hit, push, throw, jump, dive, fall, panic, quarrel, pull hard or celebrate)")
-    a, b = g["longest_without"]
-    if b - a > F_["BIG_GAP_S"] + 1e-9:
-        add("BIG", (b - a) / F_["BIG_GAP_S"], b - a > 1.5 * F_["BIG_GAP_S"], a, b, *_rows_between(intervals, a, b),
-            f"no big deed for {b - a:.0f} s, over {F_['BIG_GAP_S']:.0f} s",
-            "put one big deed in here (run, hit, push, throw, jump, dive, fall, panic, quarrel or celebrate)")
+    # BIG, TOUCH and CROWD gaps are told as numbers (told_text), counted on 23 films, 27 Dec 2026; never a fault nor a mend here
     # DEED_SOUND
     ds = m["DEED_SOUND"]
     if ds["rows"] and ds["share"] < F_["DEED_SOUND_SHARE"] - 1e-9:
@@ -421,33 +410,21 @@ def _fault_objs(script, clock):
             f"only {ds['share']:.0f} per cent of the {ds['rows']} deed rows have a sound, under {F_['DEED_SOUND_SHARE']:.0f} per cent",
             "lay a sound on the deed rows that have none")
     if short: return m, [o for _s, _a, _p, o in sorted(F, key=lambda z: (-z[0], z[1], z[2]))]
-    # TOUCH
-    if len(x["persons"]) >= 2:
-        a, b = m["TOUCH"]["longest_without"]
-        if b - a > F_["TOUCH_GAP_S"] + 1e-9:
-            add("TOUCH", (b - a) / F_["TOUCH_GAP_S"], b - a > 1.5 * F_["TOUCH_GAP_S"], a, b, *_rows_between(intervals, a, b),
-                f"nobody touches anybody for {b - a:.0f} s, over {F_['TOUCH_GAP_S']:.0f} s",
-                "give them a touch here (comfort, a hug, give, take, stick, a stumble into each other or pulling against each other)")
-    # CROWD
-    if x["public"]:
-        a, b = m["CROWD"]["longest_without"]
-        if b - a > F_["CROWD_GAP_S"] + 1e-9:
-            add("CROWD", (b - a) / F_["CROWD_GAP_S"], b - a > 1.5 * F_["CROWD_GAP_S"], a, b, *_rows_between(intervals, a, b),
-                f"no crowd for {b - a:.0f} s in a film with a public place, over {F_['CROWD_GAP_S']:.0f} s",
-                "put a crowd in the public place here (stand, walk_by, queue, sit, clap, laugh or point_at)")
     # CAMERA (by pictures, as the floor words it)
     c = m["CAMERA"]
     if c["rows_share"] < F_["CAMERA_SHARE"] - 1e-9:
         add("CAMERA", F_["CAMERA_SHARE"] / max(c["rows_share"], 1e-9), c["rows_share"] < F_["CAMERA_SHARE"] / 2, 0.0, total, *whole,
             f"the camera moves in only {c['rows_share']:.0f} per cent of the {len(rows)} pictures, under {F_['CAMERA_SHARE']:.0f} per cent",
             "move the camera on more pictures (push_in, follow, pull_back or round)")
-    # PLACES
-    for place, a, b, i0, i1 in x["place_runs"]:
-        lim = F_["PLACE_FIRST_S"] if a < F_["PLACE_FIRST_END_S"] else F_["PLACE_LATER_S"]; d = b - a
-        if d > lim + 1e-9:
-            add("PLACES", d / lim, d > 1.5 * lim, a, b, i0, i1,
-                f"one place ({place or 'nowhere'}) for {d:.0f} s, over {lim:.0f} s",
-                f"leave {place or 'that place'} sooner, or change the place")
+    # PLACES: counted on 23 films, 27 Dec 2026, ONE fault at 95 s at a stretch (the spine's one_place is free); no ceiling on their number
+    if not x.get("one_place"):
+        lim = F_["PLACE_MOST_S"]
+        for place, a, b, i0, i1 in x["place_runs"]:
+            d = b - a
+            if d > lim + 1e-9:
+                add("PLACES", d / lim, d > 1.5 * lim, a, b, i0, i1,
+                    f"one place ({place or 'nowhere'}) for {d:.0f} s, over {lim:g} s",
+                    f"move on by about 50 s: leave {place or 'that place'} sooner, or change the place")
     # MOMENTS
     mo = m["MOMENTS"]
     if total > F_["MOMENTS_OVER_S"]:
@@ -493,10 +470,17 @@ def severe(script, clock):
     _m, objs = _fault_objs(script, clock); return [o["text"] for o in objs if o["severe"]]
 
 
+def told_text(script, clock):
+    """The numbers told to the writer and never faults (counted on 23 films, 27 Dec 2026): a touch about every TOUCH_GAP_S seconds where two or more people live, about BIG_PER_MIN big deeds a minute and never BIG_GAP_S seconds without one, and a crowd about every CROWD_GAP_S seconds in a film with a public place."""
+    F_ = FLOORS
+    return (f"TOLD, NEVER FAULTS (counted on 23 films, 27 Dec 2026): a touch about every {F_['TOUCH_GAP_S']:g} s where two or more people live; "
+            f"about {F_['BIG_PER_MIN']:g} big deeds a minute, never {F_['BIG_GAP_S']:g} s without one; a crowd about every {F_['CROWD_GAP_S']:g} s in a film with a public place")
+
+
 def mend_text(script, clock, limit=12):
-    """The faults for the rows writer's mend, at most `limit` of the worst (\"\" = none): the same tries as today, no new call is asked for them."""
-    f = faults(script, clock)[:max(0, int(limit))]
-    return "THE WHOLE LOOK\n" + "\n".join(f) if f else ""
+    """The faults for the rows writer's mend, at most `limit` of the worst, under the numbers that are only told: the same tries as today, no new call is asked for them."""
+    f = faults(script, clock)[:max(0, int(limit))]; told = told_text(script, clock)
+    return told + ("\nTHE WHOLE LOOK\n" + "\n".join(f) if f else "")
 
 
 def page(script, clock):

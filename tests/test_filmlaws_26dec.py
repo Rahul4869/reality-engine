@@ -76,12 +76,12 @@ CASES = [      # law, kind, spoil, words of the sentence
     ("_end", "short", after_the_answer, "at most 2.5 s after"),
     ("_end", "long", both(on(148, answer=False), on(100, answer=True)), "in the last 10 s"),
     ("_end", "short", on(7, answer=False), "no line answers"),
-    ("_place", "long", span(35, 60, place="attic"), "within 90 s"),
+    ("_place", "long", span(35, 60, place="attic"), "within 95 s"),      # counted on 23 films, 27 Dec 2026: 95 s, was 90 s
     ("_sad_beat", "long", span(30, 35, sad=True), "within 15 s"),
     ("_moments", "long", drop(30, "moment"), "4 big moments, not 5 to 7"),
     ("_moments", "short", drop(4, "moment"), "0 big moments, not 1 to 3"),
     ("_moments", "long", moment(70, hit_sound="gong"), "give it another"),
-    ("_moments", "long", moment(70, out_to=1.0), "must last 1.2 to 3 s"),
+    ("_moments", "long", moment(70, out_to=None), "empty fields"),      # counted on 23 films, 27 Dec 2026: a hush of the wrong length is shortened by code, never refused; an empty field still faults
     ("_moments", "long", on(70, hold=0.5), "is spoken inside"),
     ("_moments", "long", moment(70, word="kettle"), "is spoken inside"),
     ("_moments", "long", moment(70, word="giraffe"), "which the line does not say"),
@@ -105,7 +105,9 @@ def early_biggest(ls): ls[20]["loss"]["size"] = 10
 def falling_climb(ls): ls[130]["loss"]["size"] = 8
 def no_decides(ls): ls[20].pop("decides")
 def late_decides(ls): ls[20].pop("decides"); ls[90]["decides"] = True
-def long_tail(ls): ls[149]["say"] += " and they wait here for the morning"
+def long_tail(ls):
+    for _ in range(12):      # counted on 23 films, 27 Dec 2026: the tail fault is now over 100 s (was 60 s), so the spoil runs longer; the line copied is one with no mark of its own
+        ls.insert(137, dict(ls[140], paid_from=""))
 
 T_CASES = [
     ("the first loss starts at", move_first_loss),
@@ -180,7 +182,7 @@ def test_the_long_writers_instructions_hold_each_law():
                      6: (f"{FL.MOMENTS['long'][0]} to {FL.MOMENTS['long'][1]} big moments", f"{FL.OUT_S[0]:g} to {FL.OUT_S[1]:g} s", '"moment"', "out_from", "out_to", "hit_sound", "face_from", "face_to", "build"),
                      7: ("one hidden thing", '"find"', "two thirds", "the first comment alone"), 8: ("subscribe, comment or share", "after the story's end", "point 33"),
                      9: (f"more than {FL.POWERS_MOST}", f"within {FL.POWERS_S:g} s", f"at most {FL.POWERS_WORDS} spoken words", '"power"'),
-                     10: ("TENSION", '"loss"', '"decides"', "60 s", "90 s", "85 to 96", "75 to 150", "at least 4 loss marks")}.items():
+                     10: ("TENSION", '"loss"', '"decides"', "60 s", "90 s", "80 to 96", "100 s", "75 to 150", "at least 4 loss marks")}.items():      # counted on 23 films, 27 Dec 2026: 80 to 96 and within 100 s (was 85 to 96 and 60 s)
         for w in words: assert w in t[f"L{n}"], (n, w)
     assert len(t["L10"]) <= 900 and "THE FILM'S TEN LAWS" in law
     arc = law.split("THE ARC AND THE ENDS", 1)[1]; assert "32. TENSION." in arc
@@ -189,7 +191,7 @@ def test_the_long_writers_instructions_hold_each_law():
 
 def test_the_short_writers_text_holds_each_law():
     t = numbered(FL.SHORT_TEXT); assert list(t) == [f"L{n}" for n in range(1, len(FL.LAWS) + 1)]
-    for n, w in ((1, "at most 1 s"), (2, "What if"), (3, "at most 2.5 s"), (4, "90 s"), (5, "15 s"), (6, "1 to 3 big moments"), (7, "hidden thing"), (8, "subscribe"), (9, "at most 6 spoken words"), (10, "Of long films only: what can be lost")): assert w in t[f"L{n}"], n
+    for n, w in ((1, "at most 1 s"), (2, "What if"), (3, "at most 2.5 s"), (4, "95 s"), (5, "15 s"), (6, "1 to 3 big moments"), (7, "hidden thing"), (8, "subscribe"), (9, "at most 6 spoken words"), (10, "Of long films only: what can be lost")): assert w in t[f"L{n}"], n      # counted on 23 films, 27 Dec 2026: 95 s (was 90 s)
 
 
 # ------------------------------------------------------------------ the live path: comicwrite.write

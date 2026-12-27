@@ -14,9 +14,11 @@ SECOND_BY_S, ALIVE_S, INSERT_MOST_S = 2.0, 8.0, {"long": 2.0, "short": 1.0}     
 STEPS = ("impossible", "proof", "question"); STEP_BY_S, WHAT_IF_BY_S = (1.0, 4.0, 8.0), 2.5      # law 2 (long): each step starts by its second
 STEP_S, SHORT_STEP_BY_S = (2.0, 4.0), (3.0, 8.0, 11.0)      # law 2: a long film's step lasts so long; a short's starts
 END_AFTER_S, ANSWER_LAST_S = 2.5, 10.0             # law 3: short, long
-PLACE_MOST_S = 90.0                                # law 4 (long)
+PLACE_MOST_S = 95.0                                # law 4 (long); counted on 23 films, 27 Dec 2026: the one fault for a stay in one place, used by comicwrite and wholelook too
 SAD_MOST_S = 15.0                                  # law 5
-MOMENTS, OUT_S = {"long": (5, 7), "short": (1, 3)}, (1.2, 3.0)      # law 6
+MOMENTS, DEEP_OUT_S, BREATH_OUT_S = {"long": (5, 7), "short": (1, 3)}, (1.2, 2.5), (0.5, 0.9)      # law 6; counted on 23 films, 27 Dec 2026: one deep hush, the rest breaths (a Short's deep one at most 1.2 s, SHORT_DEEP_MAX_S below)
+OUT_S = DEEP_OUT_S                                 # the deep range, kept as the old name
+SHORT_DEEP_MAX_S = 1.2                             # counted on 23 films, 27 Dec 2026: in a Short no deep hush is longer than this
 FIND_BY = 2 / 3                                    # law 7: told before this share of the time
 ASKS = 1                                           # law 8
 ASK_BY_S, ASK_WORDS = 6.0, 16                      # point 33 (long): the question to the viewer starts so soon after the answer and has so many words at most
@@ -24,7 +26,7 @@ NEW_DANGER, PAID_N = 7, 2                          # point 33 (long): no loss of
 POWERS_MOST, POWERS_S, POWERS_WORDS = 2, 12.0, 6      # law 9
 LOSS_BY_S, LOSS_GAP_S, LOSS_OUT_GAP_S = 10.0, 60.0, 90.0      # law 10
 LOSS_BIG, LOSS_OPEN_S = (9, 10), 12.0      # law 10
-LOSS_LAST_S, LOSS_LAST_N, LOSS_OUT_PC, LOSS_TAIL_S = (75.0, 150.0), 4, (0.85, 0.96), 60.0      # law 10
+LOSS_LAST_S, LOSS_LAST_N, LOSS_OUT_PC, LOSS_TAIL_S = (75.0, 150.0), 4, (0.80, 0.96), 100.0      # law 10; counted on 23 films, 27 Dec 2026: hits end 87, 91, 97 s after the last danger, one decides at 82 of 100
 BEG = re.compile(r"\b(?:comments?|likes?|shares?|subscrib\w*)\b", re.I)      # point 33: words the question to the viewer never says
 MOMENT_KEYS = ("word", "at", "build", "out_from", "out_to", "hit_sound", "face_from", "face_to")      # a row of the paper's "moments", beside "line"
 BUILD_KEYS = ("from", "to", "sound", "cut")
@@ -41,7 +43,7 @@ SHORT_TEXT = "\n".join((
     f'L3. The line that answers the film\'s question is marked "answer": true; the story ends at most {END_AFTER_S:g} s after that line ends.',
     f'L4. Of long films only: no stay in one place over {PLACE_MOST_S:g} s in one go.',
     f'L5. Mark sad lines "sad": true and the climax "climax": true; before the climax a run of sad lines lasts at most {SAD_MOST_S:g} s.',
-    f'L6. {MOMENTS["short"][0]} to {MOMENTS["short"][1]} big moments, each on its line: "moment": {{"word": "a word of the line, or empty", "at": s, "build": [{{"from": s, "to": s, "sound": "", "cut": ""}}], "out_from": s, "out_to": s, "hit_sound": "", "face_from": "", "face_to": ""}}. Times are seconds from that word (empty word: from the end of the line, a silent line from its start). out_from to out_to is {OUT_S[0]:g} to {OUT_S[1]:g} s with no spoken word (give the line a "hold" that long); no two moments have the same hit_sound.',
+    f'L6. {MOMENTS["short"][0]} to {MOMENTS["short"][1]} big moments, each on its line: "moment": {{"word": "a word of the line, or empty", "at": s, "build": [{{"from": s, "to": s, "sound": "", "cut": ""}}], "out_from": s, "out_to": s, "hit_sound": "", "face_from": "", "face_to": ""}}. Times are seconds from that word (empty word: from the end of the line, a silent line from its start). counted on 23 films, 27 Dec 2026: in a Short one deep hush of at most {SHORT_DEEP_MAX_S:g} s and the rest breaths of {BREATH_OUT_S[0]:g} to {BREATH_OUT_S[1]:g} s, with no spoken word in the played span (give the line a "hold" that long); a longer written hush is shortened by code, never refused; no two moments have the same hit_sound.',
     'L7. Exactly one hidden thing to find, told once: "find": "what it is" on that one line, before two thirds of the time.',
     'L8. Exactly one line asks the viewer for anything (subscribe, comment or share), besides the hidden thing. This is not the field "ask".',
     f'L9. Mark a line where a rule or a power acts "power": its name. When more than {POWERS_MOST} of them act within {POWERS_S:g} s, the lines between have at most {POWERS_WORDS} spoken words each.',
@@ -52,6 +54,37 @@ def _say(l): return " ".join(str(l.get("say") or "").split())
 def _rows(v): return v if isinstance(v, list) else []
 def _num(v): return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 def _word(w): return re.sub(r"[^a-z0-9']+", "", str(w).lower())
+
+
+def _climb_out_line(lines):
+    """The line of the last climb's "out": the first "out" of the biggest danger (as _tension finds it) at or after that danger's first mark in the last third; None = no such mark."""
+    marks = [(i, l["loss"].get("what"), _num(l["loss"].get("size")), str(l["loss"].get("way") or "").strip().lower())
+             for i, l in enumerate(lines or []) if isinstance(l, dict) and isinstance(l.get("loss"), dict) and _num(l["loss"].get("size")) is not None and str(l["loss"].get("what") or "").strip()]
+    if not marks: return None
+    biggest = max(m[2] for m in marks); third = 2 * len(lines or []) / 3
+    late = [m for m in marks if m[2] == biggest and m[0] >= third]
+    what = (late or [m for m in marks if m[2] == biggest])[0][1]
+    start = next((m[0] for m in marks if m[1] == what and m[0] >= third), next((m[0] for m in marks if m[1] == what), 0))
+    out = next((m[0] for m in marks if m[1] == what and m[3] == "out" and m[0] >= start), None)
+    return out if out is not None else next((m[0] for m in marks if m[1] == what and m[3] == "out"), None)
+
+
+def deep_moment(moments, lines=()):
+    """The index of the one deep hush: the moment on the last climb's "out" line, else the last moment; None = no moments."""
+    ms = [m for m in moments or [] if isinstance(m, dict)]
+    c = _climb_out_line(lines)
+    if c is not None:
+        for k, m in enumerate(ms):
+            if m.get("line") == c: return k
+    return len(ms) - 1 if ms else None
+
+
+def out_window(m, is_deep, kind="long"):
+    """(out_from, out_to) code actually plays: a longer written hush is shortened to its range (keeping out_to), never refused."""
+    a, b = _num((m or {}).get("out_from")), _num((m or {}).get("out_to"))
+    if a is None or b is None: return a, b
+    hi = (SHORT_DEEP_MAX_S if kind == "short" else DEEP_OUT_S[1]) if is_deep else BREATH_OUT_S[1]
+    return (max(a, b - hi), b) if b - a > hi else (a, b)
 
 
 def anchor(m, own, t0, t1):
@@ -188,7 +221,7 @@ def _the_end(f, a):
 
 def _place(f):
     from whatifs import comicwrite as CW
-    if f.kind != "long": return []
+    if f.kind != "long" or f.p.get("one_place"): return []      # a spine whose idea shuts its people into one place ("one_place": true, with its reason) is free of this
     out, runs = [], []
     for i, l in enumerate(f.lines):
         p = CW._place_key(l.get("place"))      # K2 G: one place whatever its capitals and its article
@@ -196,7 +229,7 @@ def _place(f):
         else: runs.append([p, i, i])
     for p, a, b in runs:
         d = f.stop(b) - f.T[a][0]
-        if d > PLACE_MOST_S + 1e-6: out.append(f'{f.at(a)}: the film stays in "{p}" for {d:.0f} s: move somewhere else within {PLACE_MOST_S:g} s.')
+        if d > PLACE_MOST_S + 1e-6: out.append(f'{f.at(a)}: the film stays in "{p}" for {d:.0f} s: move on (by about 50 s) somewhere else within {PLACE_MOST_S:g} s.')
     return out
 
 
@@ -213,7 +246,8 @@ def _moments(f):
     out, sounds = [], {}
     ms = [m for m in _rows(f.p.get("moments")) if isinstance(m, dict)]; lo, hi = MOMENTS[f.kind]
     if not lo <= len(ms) <= hi: out.append(f'line {f.i(ms[-1].get("line")) or 0 if ms else 0}: {len(ms)} big moments, not {lo} to {hi}: ' + ('mark more lines with a "moment".' if len(ms) < lo else 'take the "moment" off the weakest.'))
-    for m in ms:
+    deep = deep_moment(ms, f.lines)      # counted on 23 films, 27 Dec 2026: one deep hush (the last climb's "out", else the last moment); the rest are breaths; a longer one is shortened by code, never refused
+    for k, m in enumerate(ms):
         i = f.i(m.get("line"))
         if i is None: out.append(f'line 0: a big moment names no line of the film: put its "moment" on a line.'); continue
         build = m.get("build") if isinstance(m.get("build"), list) else []
@@ -227,8 +261,8 @@ def _moments(f):
         s = str(m.get("hit_sound")).strip().lower()
         if s in sounds: out.append(f'{f.at(i)}: its hit_sound "{s}" is that of line {sounds[s]}: give it another.')
         else: sounds[s] = i
-        a, b = _num(m.get("out_from")), _num(m.get("out_to"))
-        if a is None or b is None or not OUT_S[0] - 1e-6 <= b - a <= OUT_S[1] + 1e-6: out.append(f'{f.at(i)}: its moment\'s out_from to out_to must last {OUT_S[0]:g} to {OUT_S[1]:g} s.'); continue
+        a, b = out_window(m, k == deep, f.kind)      # shortened by code where it ran long; its length alone is never a fault
+        if a is None or b is None: continue
         hit = next((x for x in f.words if x["w"] and float(x["t0"]) < t + b - 1e-3 and float(x["t1"]) > t + a + 1e-3), None)
         if hit: out.append(f'{f.at(i)}: the word "{hit["w"]}" is spoken inside its moment\'s out_from to out_to: give the line a longer "hold" or move those times.')
     return out
@@ -379,7 +413,7 @@ def _tension(f):
     if climb_out is not None:
         share = climb_out["t"] / E if E else 0.0
         if not LOSS_OUT_PC[0] - 1e-6 <= share <= LOSS_OUT_PC[1] + 1e-6:
-            out.append(f'{f.at(climb_out["i"])}: the last "out" at {climb_out["t"]:.1f} s is {share * 100:.0f}% of the film, not {LOSS_OUT_PC[0] * 100:g} to {LOSS_OUT_PC[1] * 100:g}%: move it into the last tenth.')
+            out.append(f'{f.at(climb_out["i"])}: the last "out" at {climb_out["t"]:.1f} s is {share * 100:.0f}% of the film, not {LOSS_OUT_PC[0] * 100:g} to {LOSS_OUT_PC[1] * 100:g}%: move it into that span (counted on 23 films, 27 Dec 2026).')
         if not any(l.get("decides") and f.T[i][0] < E / 2 - 1e-9 for i, l in enumerate(f.lines)):      # a mark, not a number: it moves with its line when a repair adds or drops one
             out.append(f'{f.at(climb_out["i"])}: no line before half-time is marked "decides": mark the early line that shows what decides the last "out" with "decides": true, or let an early line show it.')
         if E - climb_out["t"] > LOSS_TAIL_S + 1e-6:

@@ -159,11 +159,11 @@ def test_f_one_text_for_the_form_of_a_line_and_its_limits_in_every_prompt_that_a
 def test_g_a_place_is_one_place_whatever_its_capitals_and_article():
     assert CW._place_key("The Kitchen") == CW._place_key("kitchen") == CW._place_key("a kitchen.")
     ls = good()
-    for i in range(35, 50): ls[i]["place"] = ("Kitchen", "the kitchen")[i % 2]
+    for i in range(35, 60): ls[i]["place"] = ("Kitchen", "the kitchen")[i % 2]      # counted on 23 films, 27 Dec 2026: the run now faults over 95 s (was over comicwrite's 35 s)
     assert any("one place (the kitchen) for" in f for f in faults(ls)), faults(ls)
     ls = good()
     for i in range(35, 60): ls[i]["place"] = ("the attic", "Attic")[i % 2]
-    assert any("within 90 s" in f for f in FL.faults(FL.named(ls), "long"))
+    assert any("within 95 s" in f for f in FL.faults(FL.named(ls), "long"))      # counted on 23 films, 27 Dec 2026: 95 s (was 90 s)
     assert [l["place"] for l in CW.one_place([{"place": "the Kitchen"}, {"place": "kitchen"}, {"place": "hall"}])] == ["the Kitchen", "the Kitchen", "hall"]
 
 

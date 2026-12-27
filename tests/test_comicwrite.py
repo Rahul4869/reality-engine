@@ -78,8 +78,7 @@ def _wordy(ls):
 CASES = [
     ("no new line for", _each(lambda i, l: l.update(new=i % 3 == 0))),
     ("no joke, hurt or fact for", _each(lambda i, l: l.update(hurt=False) if 40 < i < 50 else None)),
-    ("one place", _each(lambda i, l: l.update(place="place5") if 35 <= i < 50 else None)),
-    ("places in the film, over 12", _each(lambda i, l: l.update(place=f"p{i // 4}"))),      # Job 82: was "places last" (the average of 20 s a place went)
+    ("one place", _each(lambda i, l: l.update(place="place5") if 35 <= i < 60 else None)),      # counted on 23 films, 27 Dec 2026: over 95 s at a stretch (was over 35 s)
     ("names in three minutes", _each(lambda i, l: l.update(name=[f"n{i}"]) if i in (30, 32, 34, 36, 38) else None)),
     ("is never paid", _set(12, plant="lid")),
     ("has no plant before it", _set(130, pay="cup")),
@@ -722,14 +721,14 @@ def test_job82_d14_a_still_run_asks_no_joke_eases_the_place_and_the_new_lines_an
     got = faults(_still(_still(good(), 40, 52), 100, 112, "place3")); assert any("a still run of 51 s, over 40" in f for f in got), got
     got = faults(_still(_still(_still(good(), 20, 24, "place2"), 60, 64, "place1"), 100, 104, "place3")); assert any("3 still runs, not at most 2" in f for f in got), got
     ls = good()
-    for i in range(40, 52): ls[i].update(joke=0, hurt=False, new=(i - 40) % 3 == 0, place="place5")
+    for i in range(35, 60): ls[i].update(joke=0, hurt=False, new=(i - 35) % 3 == 0, place="place5")      # counted on 23 films, 27 Dec 2026: the place fault is now over 95 s (was 35 s)
     got = faults(ls); assert any("no new line for 13 s" in f for f in got) and any("no joke, hurt or fact" in f for f in got) and any("one place (place5)" in f for f in got), "not still: every count holds"
     assert CW.read_line({"say": "x", "place": "p", "still": "true"})["still"] is True and '"still": true' in CW.WORDS_ASK
 
 
 def test_job82_d15_at_most_twelve_places_each_named_the_same_way_every_time():
-    assert not hasattr(CW, "PLACE_MEAN_S") and CW.PLACES_MOST == 12 and faults(good()) == []
-    ls = good(); ls[30]["place"] = "place13"; ls[31]["place"] = "place14"; assert any("13 places in the film, over 12" in f for f in faults(ls))
+    assert not hasattr(CW, "PLACE_MEAN_S") and not hasattr(CW, "PLACES_MOST") and faults(good()) == []      # counted on 23 films, 27 Dec 2026: no ceiling on the number of places (was at most 12)
+    ls = good(); ls[30]["place"] = "place13"; ls[31]["place"] = "place14"; assert not any("places in the film, over" in f for f in faults(ls))
     ls = good(); ls[35]["place"] = "the Place5"; assert any("the place 'place5' is named 2 ways: 'the Place5', 'place5'" in f for f in faults(ls)), faults(ls)
 
 
@@ -764,7 +763,7 @@ def test_job82_d18_readers_say_wants_and_lost_and_name_what_breaks_the_one_rule(
 def test_job82_e19_the_law_says_the_new_things_in_the_writers_words():
     t = SS._file("LONG_LAW.md"); arc = t.split("THE ARC AND THE ENDS", 1)[1]; pt = {int(l.split(".")[0]): l for l in arc.splitlines() if l[:1].isdigit()}
     assert "caused by the last (BUT, SO), never a list" in pt[3] and "NEW USE" in pt[3] and "wish" in pt[3] and "40 to 55 per cent" in pt[5] and "every step that bit him in the first half carries him" in pt[7] and "the great choice" in pt[7]
-    assert "at most 12 places, each named the same way every time" in pt[10] and "At least four joke kinds" in pt[12] and "only seen" in pt[12] and "None to two" in pt[14]
+    assert "12 to 20 places in a film of ten minutes" in pt[10] and "each place named the same way every time" in pt[10] and "At least four joke kinds" in pt[12] and "only seen" in pt[12] and "None to two" in pt[14]      # counted on 23 films, 27 Dec 2026 (was: at most 12 places)
     assert "the first laugh by 25 s" in pt[2] and "by 25 s the first laugh" in pt[17], "points 2 and 17 agree"
     assert "The film ends at most 2.5 s after the line that answers its last question; nothing speaks into another film." in pt[19]
     assert "holds its maker too" in pt[20] and "shut in a picture before 50 s" in pt[21] and "what he gives up is his own" in pt[22] and "keeps to the rule; never a trick" in pt[23] and "One end, not five" in pt[24]
@@ -777,7 +776,7 @@ def test_job82_e20_what_one_call_reads_is_at_most_2700_letters_longer_than_befor
     law = len(CW.law()) - JOB81_LETTERS["LAW"]
     grew = {k: len(getattr(CW, k)) - JOB81_LETTERS[k] + (law if k in ("SPINE", "MEND", "WORDS_ASK", "WEAK_ASK", "BORED") else 0) for k in JOB81_LETTERS if k not in ("LAW", "SEEN_NOTE")}
     grew["SHOTS"] += len(CW.SEEN_NOTE); print("letters more than before Job 82:", grew)
-    assert all(v <= 7600 for v in grew.values()), grew      # 7600 with point 33, the end (about 150 tokens a call); 4600 until job 90 (three steps, the find, the powers, the marks: about 200 tokens a call); 2700 until the film's nine laws stood in LONG_LAW.md (about 450 tokens a call); 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call); 7000 with the tenth law, tension (about 950 tokens a call)
+    assert all(v <= 9000 for v in grew.values()), grew      # 7600 with point 33, the end (about 150 tokens a call); 4600 until job 90 (three steps, the find, the powers, the marks: about 200 tokens a call); 2700 until the film's nine laws stood in LONG_LAW.md (about 450 tokens a call); 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call); 7000 with the tenth law, tension (about 950 tokens a call); 9000 counted on 23 films, 27 Dec 2026 (the places, hush and ending words in the law)
 
 
 # ------------------------------------------------------------------ Job 82 TESTS: a made-up paper of 12 scenes with seen, hold, still, felt passes whole; the price of a 600 s film
