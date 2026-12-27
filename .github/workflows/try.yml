@@ -1,0 +1,85 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg) >/dev/null 2>&1; pip install -q numpy opencv-python-headless >/dev/null 2>&1; mkdir -p out; for n in 01 02; do F=$(python -c \"import json;p=json.load(open('private/s$n.json'));print(round(p['secs']*p['fps']))\"); (python -B -m whatifs.paintshot private/s$n.json /tmp/$n 0 $((F/2)) & python -B -m whatifs.paintshot private/s$n.json /tmp/$n $((F/2)) $F & wait) 2>&1 | tail -2 | cut -c1-300; ffmpeg -nostdin -y -loglevel error -framerate 30 -start_number 0 -i /tmp/$n/f%05d.jpg -c:v libx264 -crf 16 -pix_fmt yuv420p out/$n.mp4; done; ls out | wc -l"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg) >/dev/null 2>&1; pip install -q numpy opencv-python-headless >/dev/null 2>&1; mkdir -p out; for n in 03 04 05; do F=$(python -c \"import json;p=json.load(open('private/s$n.json'));print(round(p['secs']*p['fps']))\"); (python -B -m whatifs.paintshot private/s$n.json /tmp/$n 0 $((F/2)) & python -B -m whatifs.paintshot private/s$n.json /tmp/$n $((F/2)) $F & wait) 2>&1 | tail -2 | cut -c1-300; ffmpeg -nostdin -y -loglevel error -framerate 30 -start_number 0 -i /tmp/$n/f%05d.jpg -c:v libx264 -crf 16 -pix_fmt yuv420p out/$n.mp4; done; ls out | wc -l"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg) >/dev/null 2>&1; pip install -q numpy opencv-python-headless >/dev/null 2>&1; mkdir -p out; for n in 06 07 08; do F=$(python -c \"import json;p=json.load(open('private/s$n.json'));print(round(p['secs']*p['fps']))\"); (python -B -m whatifs.paintshot private/s$n.json /tmp/$n 0 $((F/2)) & python -B -m whatifs.paintshot private/s$n.json /tmp/$n $((F/2)) $F & wait) 2>&1 | tail -2 | cut -c1-300; ffmpeg -nostdin -y -loglevel error -framerate 30 -start_number 0 -i /tmp/$n/f%05d.jpg -c:v libx264 -crf 16 -pix_fmt yuv420p out/$n.mp4; done; ls out | wc -l"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg) >/dev/null 2>&1; pip install -q numpy opencv-python-headless >/dev/null 2>&1; mkdir -p out; for n in 09 10; do F=$(python -c \"import json;p=json.load(open('private/s$n.json'));print(round(p['secs']*p['fps']))\"); (python -B -m whatifs.paintshot private/s$n.json /tmp/$n 0 $((F/2)) & python -B -m whatifs.paintshot private/s$n.json /tmp/$n $((F/2)) $F & wait) 2>&1 | tail -2 | cut -c1-300; ffmpeg -nostdin -y -loglevel error -framerate 30 -start_number 0 -i /tmp/$n/f%05d.jpg -c:v libx264 -crf 16 -pix_fmt yuv420p out/$n.mp4; done; ls out | wc -l"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg) >/dev/null 2>&1; pip install -q numpy opencv-python-headless >/dev/null 2>&1; mkdir -p out; for n in 11 12 13; do F=$(python -c \"import json;p=json.load(open('private/s$n.json'));print(round(p['secs']*p['fps']))\"); (python -B -m whatifs.paintshot private/s$n.json /tmp/$n 0 $((F/2)) & python -B -m whatifs.paintshot private/s$n.json /tmp/$n $((F/2)) $F & wait) 2>&1 | tail -2 | cut -c1-300; ffmpeg -nostdin -y -loglevel error -framerate 30 -start_number 0 -i /tmp/$n/f%05d.jpg -c:v libx264 -crf 16 -pix_fmt yuv420p out/$n.mp4; done; ls out | wc -l"
+          - "pip install -q numpy opencv-python-headless >/dev/null 2>&1; mkdir -p out; nproc | tee out/t.txt; A=$(date +%s); (python -B private/tm.py 0 & python -B private/tm.py 24 & wait) 2>&1 | tee -a out/t.txt; echo both $(( $(date +%s) - A )) s | tee -a out/t.txt"
+          - "pip install -q -r requirements.txt pytest numpy opencv-python-headless >/dev/null 2>&1; mkdir -p out; WI_FAKE=1 PYTHONUTF8=1 python -B -m pytest -q -p no:cacheprovider tests/test_place_28dec.py tests/test_quick_28dec.py tests/test_travel_28dec.py tests/test_skyfx_27dec.py tests/test_skyfx2_27dec.py tests/test_skyfx3_27dec.py tests/test_skyfx4_27dec.py tests/test_poses_27dec.py 2>&1 | grep -E '^(FAILED|ERROR|E  )|passed|failed' | cut -c1-240 | tee out/t.txt"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir -p "$RUNNER_TEMP/k" "$RUNNER_TEMP/pub"; openssl req -x509 -newkey rsa:3072 -nodes -days 2 -subj /CN=try -keyout "$RUNNER_TEMP/k/key.pem" -out "$RUNNER_TEMP/pub/pub.pem" 2>/dev/null
+      - uses: actions/upload-artifact@v6
+        with:
+          name: pub-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/pub
+          retention-days: 1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+          BOX: refs/heads/try/greyone-27192956-box${{ strategy.job-index }}
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out private; K="$RUNNER_TEMP/k"
+          for t in $(seq 120); do git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$BOX" 2>/dev/null && break; sleep 10; done
+          git show FETCH_HEAD:box.bin > "$K/box.bin" 2>/dev/null && git show FETCH_HEAD:box.key > "$K/box.key" 2>/dev/null || { echo no parcel came; exit 9; }
+          openssl cms -decrypt -inform DER -in "$K/box.key" -inkey "$K/key.pem" -recip "$RUNNER_TEMP/pub/pub.pem" -out "$K/k" 2>/dev/null
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$K/box.bin" -pass "file:$K/k" 2>/dev/null | tar x -C private 2>/dev/null || { echo parcel not opened; exit 9; }
+          rm -f "$K"/*; bash -c "$CMD" > out/log.txt 2>&1; X=$?; echo "exit $X"; exit $X
+      - if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/back"; cat > "$RUNNER_TEMP/pc.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIID+zCCAmOgAwIBAgIUSRXqpF+L6hZCpvFL54b2Pp45V4UwDQYJKoZIhvcNAQEL
+          BQAwDTELMAkGA1UEAwwCcGMwHhcNMjYxMjI3MTkyOTU2WhcNMjYxMjMwMTkyOTU2
+          WjANMQswCQYDVQQDDAJwYzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGB
+          AKgVSfQzQ/hZpOvXqgDOFyquSgTIriyIm32vUSRabdTZmz1gbUSrJNcmytviyvL1
+          ye2ncKS4VZtdDN3Dv9IKGnwdmMq0Dx8E6sFcreFrAeFZRAqDzzZUwz7ndhuE/Spu
+          E/5VNi2DjhYy/6GL/y+Wangm3IFxrqAVmZQED8hqxEhrTD0fNiIXPSzL98iVv3Fa
+          Gd2G6NeM9LgVkC0lMAPKZA3tn+nPbXWR0K56NLpBhmYk13bC+koZD0b4a8s4yj1p
+          b8YoCS1bZKG90PWW2z27vWgLnx8SbTmtHNd+1lrOUkT9mHBhOu3BrWeqxVMfoZFJ
+          XQErUGq7x8iIzTPVv9Um5ZtK7ZoiHbU8Q+KjZhcUXjFDcO/iiqxCqLvEircwWM3K
+          gVRqppeqyLafP3WrfK1moS25MWMvayQ4dfnA9N3ZJbn5/gbEtUKRFYqYYI0NRAjF
+          LFhcuEifN9b6JRitq2QSC1Eie8gTX7XTeS6rPCJkPfyj6Usbpa9qIAImX1SAwvoe
+          VQIDAQABo1MwUTAdBgNVHQ4EFgQUgmzbwJRdjBJuexOf1QRY2zoAJgowHwYDVR0j
+          BBgwFoAUgmzbwJRdjBJuexOf1QRY2zoAJgowDwYDVR0TAQH/BAUwAwEB/zANBgkq
+          hkiG9w0BAQsFAAOCAYEAZLnB4dZ8h7F3ZZkFrMRu7szcGRXESqDoA20xTxLdGejM
+          SjkMMoYBPjk8cZ+y6uKxDuYNOqE8hq9sv4sf6YBOT7fkRHBCvfQp2JEb0O8/jpy9
+          RPBCLNAk8ENDJu4ghxVnLzNNLrEAfKi/KIODWTvwoM9KXQSA4/tlxvm9pz2F08XK
+          Z4wgQqURIcRsd4/HDqpyPTmom6++C6fzth3rRPU5Qlob1pRtjMg97BD2ENtDjNK5
+          LV2W49fLLPm3Xdwrx/urf5DAwgs0Uv0viaBl4LQWxMhkrl1FJSPd1xr92CGgTLkL
+          QZpCA5KUwAsvcrjg7gphOEOtECgEhlc7WTmb7c/6t3PyPYbetLAKOiuZVWZBTR9J
+          s2dBMiknkP18CPoNUNmCrZpUFKYOwGhu1bwMeU/vmtY1Hjx6qOvL7X8bW/tlSAwZ
+          z4+J1Ns+XmClf6+Y6IUPO93Wphkv2OJK5XzPfmhvVmrJpEGrEXkxcCzdqvVMsMmD
+          VFT4JbQqUuPKaPDJUnHH
+          -----END CERTIFICATE-----
+          PEM
+          openssl rand -hex 32 > "$RUNNER_TEMP/k2"; tar c out 2>/dev/null | openssl enc -aes-256-cbc -pbkdf2 -pass "file:$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.bin"
+          openssl cms -encrypt -aes256 -binary -outform DER -in "$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.key" "$RUNNER_TEMP/pc.pem"; rm -f "$RUNNER_TEMP/k2"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/back
+          retention-days: 2
