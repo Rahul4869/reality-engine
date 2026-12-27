@@ -1,0 +1,73 @@
+diff --git a/tests/test_ownwrite_27dec.py b/tests/test_ownwrite_27dec.py
+index c5ba83b..9b48a12 100644
+--- a/tests/test_ownwrite_27dec.py
++++ b/tests/test_ownwrite_27dec.py
+@@ -136,7 +136,7 @@ def test_brief_system_is_the_same_for_every_moment_and_the_rules_fit():
+     s2, _u2 = OW.brief(got[1], rows, lines, clock, "street")
+     assert s1 == s2
+     rules = (S / "own_rules.txt").read_text(encoding="utf-8")
+-    assert 0 < len(rules) <= 9000, len(rules)
++    assert 0 < len(rules) <= 9500, len(rules)
+     assert s1.startswith(rules)
+     for name in ("own_example.js", "own_chair.js", "own_boat.js", "own_fish.js"):
+         assert (S / name).read_text(encoding="utf-8") in s1, name
+diff --git a/whatifs/ownscene.py b/whatifs/ownscene.py
+index 50adeed..b6acb29 100644
+--- a/whatifs/ownscene.py
++++ b/whatifs/ownscene.py
+@@ -508,6 +508,8 @@ def brief(moment, rows, lines, clock, place):
+     if not said:
+         out.append(moment.get("say") or "")
+     out.append(f"\nWHAT MUST BE SEEN\n{moment.get('must') or ''}")
++    if moment.get("hit") is not None:      # try_out refuses a scene whose fastest move is elsewhere
++        out.append(f"THE ACT LANDS AT {float(moment['hit']):.2f} s: your fastest move is within 0.4 s of it.")
+     out.append("\nWHO IS IN IT (id, height, start spot in metres)")
+     for name in persons:
+         h = heights.get(name) or {}
+@@ -790,8 +792,8 @@ for(const fr of frames){ const {t,row,seg,cam,res}=fr; const asp=16/9;
+      target=null;
+      try{ const rot=frame[1]; const vv=en.p; const q=rot;
+       const x=vv[0]*frame[2],y=vv[1]*frame[2],z=vv[2]*frame[2];
+-      const m=q; const vx=x*m.elements[0]+y*m.elements[4]+z*m.elements[8]; const vy=x*m.elements[1]+y*m.elements[5]+z*m.elements[9]; const vz=x*m.elements[2]+y*m.elements[6]+z*m.elements[10];
+-      target=[(frame[0].x+vx)*k,(frame[0].y+vy)*k,(frame[0].z+vz)*k]; }catch(e){ target=en.p; } }
++      const v3=new frame[0].constructor(x,y,z).applyQuaternion(q);
++      target=[(frame[0].x+v3.x)*k,(frame[0].y+v3.y)*k,(frame[0].z+v3.z)*k]; }catch(e){ target=en.p; } }
+     if(!target) continue;
+     if(!resolved) resolved=target;
+     try{ const shFig=fig?fig.at('sh'+side,pose):null; const sh=shFig?(shFig.toArray?shFig.toArray():shFig):[pose.x,(pose.y||0)+1.35*k,pose.z];
+diff --git a/whatifs/stage/own_rules.txt b/whatifs/stage/own_rules.txt
+index ff64a25..82348c3 100644
+--- a/whatifs/stage/own_rules.txt
++++ b/whatifs/stage/own_rules.txt
+@@ -24,7 +24,8 @@ thing moves by at/turn only if it has a root (fridge, bus); otherwise only open(
+ 
+ POSE WORDS (metres, radians; x right, y up, z towards the audience, back wall z=0; yaw 0 faces +z audience,
+ yaw = atan2(dx,dz) to face a direction, +1.57 faces +x). Start from c.carry(c.base[id],{x,z,yaw}) or c.deed(...),
+-then override only what differs, and delete stale fields you replace (delete P.hL, P.hR, P.aL, P.aR, P.sit).
++then override only what differs. Your pose lies OVER the plain one, so delete does nothing: P.hR = undefined
++frees an arm, P.sit = undefined stands him. hL is his left hand (+x at yaw 0).
+ x,z body centre on the floor plan. y extra height of the feet (0 floor, 0.65 a boat deck). dy hip offset
+ (-0.25 crouch to 0.25). yaw body facing (-3.14..3.14). lean chest pitch forward (-0.15 back to 0.55 in).
+ pitch whole-body pitch (-1.6 back-lying to 1.6 front-lying; fall/dive). hp head pitch (+0.65 down to -0.45 up).
+@@ -67,7 +68,9 @@ k.ball(rx,ry,rz,col,x,y,z,o); k.lathe([[radius,y]...],col,x,y,z,o); k.rod([x,y,z
+ k.shape(pts2d,depth,col,x,y,z,o)},o) returns {root}; options sh/rx/ry/rz/s/s2/line/solid/cast. daykit sign(
+ w,h,textOrPainter,bg,fg) is a flat readable sign; wordsign(w,h,bg,fg) takes set(text) from c.words. rope({r,
+ col,sh}) from rope.js takes set([points]) with the same point count every frame. pets(list,seed), mob({at,
+-seed,tops}), car(i) and carNear(i) from daykit for animals, crowds and near cars.
++seed,tops}), car(i) and carNear(i) from daykit for animals, crowds and near cars. x,y,z is a part's centre; a
++sign faces +z. Furniture the place lacks: make it. The bus has no sizes here: hide it, make the part you need.
++Clothes' colours are unknown: make no clothes.
+ CAMERA AND TIMING. camera {p,look,fov}: fov vertical degrees, stay 24 to 50. Visible height at the subject
+ is 2*distance*tan(fov/2): whole body needs about 2.2*k metres, a face moment at most 1.2*k so the head is
+ large. Put the camera in front at eye height (1.45*k to 1.6*k; look y about 1.25*k for waist), inside the room
+@@ -75,7 +78,9 @@ box (never through side wall, back wall or ceiling; only the open front may be p
+ acting hand inside the 16:9 frame with the top margin kept; nobody's eyes are ever cut. Timing on k: wind up
+ 0.12 to 0.3 s ('back' or 'in'), the one act fast on the word (its t0 in c.says) in 0.25 to 0.5 s, then settle
+ with ring(t,hit) dying away to a held pose. One clear act readable in half a second: one dominant hand, head
+-or body travels at least 0.15 m in that window; everyone else still:1, gaze:false.
++or body travels at least 0.15 m in that window; everyone else still:1, gaze:false. The brief says when the act
++lands: the fastest move is within 0.4 s of it. A watch or note he reads goes BESIDE the face, never before it.
++seg(t,a,b,'in'|'out'|'io'|'back'), ring(t,t0) a wobble (times metres), K(t,[[t,v,ease]]).
+ 
+ THE TEN COMMONEST FAULTS
+ 1. Hands in empty air. Cure: put the hand point on the thing grip (or hand:[id,side]) and close the fingers.
