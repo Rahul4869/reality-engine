@@ -1,0 +1,27 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg > /dev/null 2>&1; mkdir -p fonts keep; curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf || true
+          cd whatifs/stage; npm ci --ignore-scripts --no-audit --no-fund | tail -1; i=0; while read -r pp l; do [ -z "$l" ] && continue; i=$((i+1)); [ $((i%10)) = ${{ matrix.part }} ] || continue; echo "RUN $l"; node draw.mjs paper=../../papers/$pp out=/tmp/d$i $l < /dev/null || echo "FAILED $l"; mkdir -p ../../keep/${pp%.json}_$i; cp /tmp/d$i/notes.json ../../keep/${pp%.json}_$i/ || true; case "$l" in *at=*) cp /tmp/d$i/*.jpg ../../keep/${pp%.json}_$i/;; *) ffmpeg -nostdin -y -loglevel error -framerate 25 -i /tmp/d$i/f%05d.jpg -c:v libx264 -crf 20 -pix_fmt yuv420p ../../keep/${pp%.json}_$i/film.mp4;; esac; done < ../../runs.txt
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: stills${{ matrix.part }}
+          path: keep
+          retention-days: 3
