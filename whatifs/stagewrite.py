@@ -180,7 +180,7 @@ def _plain(d):
     """A row as the writer sent it, with a list or a table that stands where one word belongs turned into text, so that it is refused and nothing breaks."""
     one = lambda v: v if v is None or isinstance(v, (str, int, float)) else str(v)
     each = lambda v, keys: {k: (x if k in keys else one(x)) for k, x in v.items()} if isinstance(v, dict) else v
-    out = each(d, ("camera", "who", "things", "insert", "beats", "crowd", "animals", "near", "freeze", "corner"))
+    out = each(d, ("camera", "who", "things", "insert", "beats", "crowd", "animals", "near", "freeze", "corner", "painted"))
     out["camera"], out["insert"] = each(out.get("camera"), ()), each(out.get("insert"), ())
     for k in ("who", "things", "beats"):
         v = out.get(k); keep = ("freeze",) if k == "beats" else ("wears",) if k == "who" else ()      # a person's wears stands as a word or a list, as written: norm reads it (wears_of)
@@ -205,7 +205,7 @@ def norm(row, lines, rooms, people):
     if not isinstance(row, dict): return row
     row = _plain(row); N = names(lines, people); name = lambda v: N.get(str(v).strip().lower(), v) if v else None
     r = {k: row.get(k) for k in SR.KEYS}
-    r.update({k: row[k] for k in SR.OPTIONAL + ("own", "corner") if k in row})
+    r.update({k: row[k] for k in SR.OPTIONAL + ("own", "corner", "painted") if k in row})
     for k in ("line", "word"):
         if isinstance(r[k], str) and r[k].strip().isdigit(): r[k] = int(r[k])
     l = lines[r["line"]] if _line_ok(r, lines) else {}
