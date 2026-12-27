@@ -198,7 +198,7 @@ def paper(rows, clock, k, fps=SR.FPS, bare=False):
         if isinstance(s.get("things"), list): s["things"] = [dict(t, what=SR.thing_name(t.get("what"))) if isinstance(t, dict) else t for t in s["things"]]
         if isinstance(s.get("who"), list):
             s["who"] = [dict(p, holds=SR.thing_name(p.get("holds")), target=SR.thing_name(p.get("target"))) if isinstance(p, dict) else p for p in s["who"]]
-        if isinstance(s.get("camera"), dict): s["camera"] = dict(s["camera"], on=SR.thing_name(s["camera"].get("on")))
+        if isinstance(s.get("camera"), dict): s["camera"] = dict(s["camera"], on=SR.thing_name(s["camera"].get("on")), **({"past": SR.thing_name(s["camera"]["past"])} if s["camera"].get("past") else {}))
         if (s.get("camera") or {}).get("join") == "dive": s["camera"]["into"] = SR.thing_name(s["camera"]["into"])
         if isinstance(s.get("beats"), list): s["beats"] = [dict(b, faces=SR.thing_name(b.get("faces"))) if isinstance(b, dict) else b for b in s["beats"]]
     for x, y in clock.get("held") or []:      # the held picture of a big moment, in the shot it begins in

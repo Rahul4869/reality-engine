@@ -115,7 +115,7 @@ def chapters_step(lines, title, purse, ask, book):
 SHOTS = """STEP: THE SHOT TABLE FOR THE STAGE. The film is drawn by jointed figures in real rooms: you say who stands at which spot of the room, what he does to whom, and how the camera looks.
 Write the rows of the lines below. A row starts on a word of a line. Answer ONLY with this JSON:
 {"rows": [{"line": line number, "word": index of the word inside the line on which the shot starts, "kind": "%(kind)s", "place": "the line's place", "light": "%(light)s",
-  "camera": {"view": "%(view)s", "on": "a person of who, a thing of things, or all", "size": "%(size)s", "move": "%(move)s", "join": "%(join)s or null"},
+  "camera": {"view": "%(view)s", "on": "a person of who, a thing of things, or all", "size": "%(size)s", "move": "%(move)s", "join": "%(join)s or null", "from": "%(from)s or null", "whose": "person of who (for eyes_of)", "past": "thing or person (for past)"},
   "who": [{"person": "%(people)s", "spot": "a spot of the line's room", "to_spot": "a spot of that room or null", "action": "%(actions)s", "target": "a person, a thing, a spot or null", "faces": "you, a name, away, down, up, shut or null", "face": "%(faces)s", "holds": "a thing's name or null"}],
   "things": [{"what": "one plain word", "at": "a spot, a put or a wall of the line's room", "state": "", "text": ""}],
   "insert": null, or in a row of kind insert {"what": "%(insert)s", "text": "the few words on it", "with": "%(with)s or empty"},
@@ -128,6 +128,12 @@ THE RULES
    than half by itself, none where words are read. Another move only when it tells something: at most one shot in four.
 join: whip only when one thought leaps to another place, at most twice a film; else leave it out.
 dive only when a thing truly leads there: a photo to its day, a phone to the other end, a note to who wrote it; name it in into.
+from (optional camera place - puts the viewer inside what happens):
+- "low": just above the floor (0.12 to 0.45 m), looking up at danger or power (example: {"view":"front","on":"hero","size":"whole","move":"push_in","from":"low"} before a bus).
+- "high": 2.8 to 4.5 m up, looking steeply down at someone alone, lost, trapped or a whole mess (example: {"view":"front","on":"hero","size":"whole","move":"still","from":"high"} alone in an evening street).
+- "eyes_of" with "whose": through that person's eyes (he is not drawn, the other looks into the lens), for what he cannot escape (example: {"view":"front","on":"nina","size":"face","move":"still","from":"eyes_of","whose":"hero"} as she tells him no).
+- "past" with "past": a thing of things or person of who large and cut off at one edge (20 to 35 per cent of width), what matters behind it, for a secret watched or lost thing (example: {"view":"front","on":"girl","size":"waist","move":"still","from":"past","past":"cake"} as she reaches for it).
+Over a whole film at least 35 of 100 scene rows are taken from inside (from, over, or size face/eyes) and at least 15 of 100 use "from"; never more than two rows with the same "from" in a row; never "from" where hands must be seen unless they are.
 3. At least half of the shots are near (eyes, face, waist, thing). Never two shots beside each other with the same view and size. "eyes" at most once in two minutes.
 4. An insert at least every 20 seconds (never later than 40), never two in a row: the rule on its note, a number (only two or more, money, a time, an age, or a distance in units), a clock, a phone. Each claim gets a proof one can see. A number stands beside its thing ("with").
 5. The first two seconds show the what-if itself and say it. No silent walk as an opening.
@@ -220,6 +226,8 @@ def norm(row, lines, rooms, people):
     r["beats"] = [{"at": b.get("at", 0.5), "who": b.get("who") or 0, "action": SR.ACTION_ALIASES.get(b.get("action"), b.get("action")) or None, "face": b.get("face") or None, "faces": SR.thing_name(name(b.get("faces"))), **hold(b)} if isinstance(b, dict) else b for b in r["beats"] or []]
     r.update(hold(row))
     c = dict(CAMERA, **{k: v for k, v in (r["camera"] if isinstance(r["camera"], dict) else {}).items() if v}); c["on"] = SR.thing_name(name(c["on"])) or ""
+    if c.get("whose"): c["whose"] = name(c["whose"])
+    if c.get("past"): c["past"] = SR.thing_name(name(c["past"]))
     if not c["on"]: c["on"] = who[0]["person"] if len(who) == 1 and isinstance(who[0], dict) else "all" if who else str(next((t.get("what") for t in r["things"] if isinstance(t, dict)), None) or "all")
     held = {p["holds"] for p in who if isinstance(p, dict) and p["holds"]}
     e = SR.catalogue().get(r["set"]) or {"spots": {}, "put": []}
@@ -301,6 +309,19 @@ def row_faults(r, lines, people, rooms):
         if on == "all" and not who: F.append("the camera is on all and nobody is there")
         elif on != "all" and on not in (there - set(spots)) | stands: F.append(f"camera on '{on}', which is not in the picture")
         if c.get("over") is not None and (c["over"] not in persons or c["over"] == on): F.append(f"camera over '{c['over']}', which is not a person of who to look over")
+        fr = c.get("from")
+        if fr is not None:
+            word(fr, W["from"], "from")
+            if fr == "eyes_of":
+                wh = c.get("whose")
+                if not wh or wh not in persons or wh == on: F.append(f"camera eyes_of wants whose (a person of who other than on), got '{wh}'")
+                elif SR.hands(r, wh): F.append(f"camera from eyes_of hides {wh}, whose hands must be seen")
+            elif fr == "past":
+                pa = c.get("past")
+                if not pa or pa == on or pa not in (there - set(spots)) | stands: F.append(f"camera past wants a thing or person in the picture other than on, got '{pa}'")
+                elif pa in persons and SR.hands(r, pa): F.append(f"camera from past cuts {pa}, whose hands must be seen")
+            if c.get("size") in ("face", "eyes") and ((on in persons and SR.hands(r, on)) or (on == "all" and any(SR.hands(r, n) for n in persons))):
+                F.append(f"camera from '{fr}' with size '{c.get('size')}' cuts off hands that must be seen")
     near = r.get("near")
     if near is not None and not (isinstance(near, dict) and near and all(isinstance(k, str) and isinstance(v, str) and k in persons and v in persons for k, v in near.items())):
         F.append(f"near '{near}' is not one person of who beside another")
@@ -369,6 +390,92 @@ def _whip_faults(rows, lines, clock=None):
     return F
 
 
+INSIDE_SHARE = 0.35      # at least 35 of 100 scene rows taken from inside (from, over, or size face/eyes)
+FROM_SHARE = 0.15        # at least 15 of 100 scene rows with camera.from
+_DANGER_W = re.compile(r"\b(bus|car|hit|fall|danger|threat|run|crash|edge|cliff|jump|scared|panic|boss|tower|loom|strike|slap)\b", re.I)
+_ALONE_W = re.compile(r"\b(alone|lost|trapped|empty|small|mess|lonely|wait|evening|night|sad|cry|quiet)\b", re.I)
+_WATCH_W = re.compile(r"\b(watch|secret|hide|sneak|reach|want|lost|grab|steal|past|behind|bun|cake|cup|note|key|phone)\b", re.I)
+_EYE_W = re.compile(r"\b(no|refuse|cannot|escape|stare|tell|face|argue|quarrel|look|eye|say)\b", re.I)
+
+
+def _from_run_faults(rows):
+    """[(row, why)] when more than two consecutive scene rows carry the same camera.from."""
+    F, prev, run = [], None, 0
+    for i, r in enumerate(rows):
+        if not isinstance(r, dict) or r.get("kind") == "insert": continue
+        fr = (r.get("camera") or {}).get("from")
+        if fr and fr == prev:
+            run += 1
+            if run > 2: F.append((i, f"three rows in a row with camera.from '{fr}' (at most two)"))
+        else:
+            prev, run = fr, 1 if fr else 0
+    return F
+
+
+def _hands_blocked(r, place):
+    c = r.get("camera") or {}; who = [p["person"] for p in r.get("who") or [] if isinstance(p, dict) and p.get("person")]
+    if c.get("size") in ("face", "eyes") and any(SR.hands(r, n) for n in who): return True
+    if place == "eyes_of" and len(who) >= 2 and SR.hands(r, who[0]): return True
+    return False
+
+
+def suggest_from(rows, lines=None):
+    """[(row_index, place, reason)] of scene rows without camera.from that would gain most from one (danger -> low, alone -> high, looking/refusal -> eyes_of, watched/thing -> past)."""
+    scored = []
+    for i, r in enumerate(rows):
+        if not isinstance(r, dict) or r.get("kind") == "insert" or r.get("own"): continue
+        c = r.get("camera") or {}
+        if c.get("from"): continue
+        who = [p for p in r.get("who") or [] if isinstance(p, dict) and p.get("person")]
+        if not who: continue
+        ln = lines[r["line"]] if lines and _line_ok(r, lines) else {}
+        txt = " ".join(str(x or "") for x in (r.get("wants"), ln.get("say"), ln.get("seen")))
+        acts = {p.get("action") for p in who}
+        faces = {p.get("face") for p in who}
+        things = [t.get("what") for t in r.get("things") or [] if isinstance(t, dict) and t.get("what")]
+        best = (0, "low", "dramatic angle")
+        # danger -> low
+        s_low = (3 if acts & {"scared", "panic", "fall", "hit", "run", "dive", "stop_short"} else 0) + (2 if faces & {"scared", "angry"} else 0) + (2 if _DANGER_W.search(txt) else 0)
+        if s_low > best[0] and not _hands_blocked(r, "low"): best = (s_low, "low", "danger or power")
+        # alone -> high
+        s_high = (2 if len(who) == 1 else 0) + (2 if r.get("light") in ("evening", "night") else 0) + (2 if faces & {"sad"} or acts & {"cry", "idle", "sit"} else 0) + (2 if _ALONE_W.search(txt) else 0)
+        if s_high > best[0] and not _hands_blocked(r, "high"): best = (s_high, "high", "alone, lost or trapped")
+        # looking at / refusal -> eyes_of
+        if len(who) >= 2:
+            s_eye = (2 if acts & {"quarrel", "talk", "listen", "comfort"} else 0) + (2 if any(p.get("faces") in {q["person"] for q in who} for p in who) else 0) + (2 if _EYE_W.search(txt) else 0)
+            if s_eye > best[0] and not _hands_blocked(r, "eyes_of"): best = (s_eye, "eyes_of", "looking directly at someone")
+        # watched or reaching for a thing -> past
+        if things or len(who) >= 2:
+            s_past = (2 if things else 0) + (2 if acts & {"sly_look", "sneak", "reach", "take"} else 0) + (2 if _WATCH_W.search(txt) else 0)
+            if s_past > best[0] and not _hands_blocked(r, "past"): best = (s_past, "past", "watched or framed past a thing")
+        if best[0] > 0: scored.append((best[0], i, best[1], best[2]))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return [(i, pl, why) for _sc, i, pl, why in scored]
+
+
+def from_faults(rows, lines=None):
+    """Whole-film camera.from law: >=35% of scene rows from inside (from, over, face, eyes), >=15% with from, never >2 same from in a row.
+    Below the law: names the exact row numbers that would gain most so the model mends those rows only."""
+    scene = [(i, r) for i, r in enumerate(rows) if isinstance(r, dict) and r.get("kind") != "insert"]
+    n = len(scene)
+    F = [f"row {i}: {why}" for i, why in _from_run_faults(rows)]
+    if not n: return F
+    inside = [i for i, r in scene if (r.get("camera") or {}).get("from") or (r.get("camera") or {}).get("over") or (r.get("camera") or {}).get("size") in ("face", "eyes")]
+    with_from = [i for i, r in scene if (r.get("camera") or {}).get("from")]
+    need_from = max(0, int(-(-FROM_SHARE * n // 1)) - len(with_from))
+    need_in = max(0, int(-(-INSIDE_SHARE * n // 1)) - len(inside))
+    sugg = suggest_from(rows, lines)
+    if need_in > 0:
+        picks = [f"{i} ({pl}: {why})" for i, pl, why in sugg[:max(need_in, 3)]]
+        first = sugg[0][0] if sugg else scene[0][0]
+        F.append(f"row {first}: only {len(inside)} of {n} scene rows are taken from inside (need at least 35%); mend rows: {', '.join(picks)}")
+    if need_from > 0:
+        picks = [f"{i} ({pl}: {why})" for i, pl, why in sugg[:max(need_from, 3)]]
+        first = sugg[0][0] if sugg else scene[0][0]
+        F.append(f"row {first}: only {len(with_from)} of {n} scene rows use camera.from (need at least 15%); mend rows: {', '.join(picks)}")
+    return F
+
+
 DIVE_MOST, DIVE_APART_S = 3, 20.0      # so many dives a film, none so near another join in seconds
 DIVE_AS = {"photo": ("photo", "photostrip"), "sign": ("sign", "stopsign"), "door": ("door", "doorway")}      # one thing, the names it is drawn by (dive.js AS)
 EYES = ("eye", "eyes", "an eye", "the eye")
@@ -413,7 +520,7 @@ def hard_faults(rows, lines, people, rooms, clock=None):
     """The faults the drawer cannot draw, each "row 3: why". A dive that breaks its law (dive_law) is no fault: that row is made a plain cut, here in the rows given."""
     for r, x in zip(rows, dive_law(rows, _clock(lines, clock)) if _has_dive(rows) else rows):
         if x is not r: r["camera"] = x["camera"]
-    F = [(i, f) for i, r in enumerate(rows) for f in row_faults(r, lines, people, rooms)] + _jumps(rows) + [(i, f"no living being in the picture in the first {FL.ALIVE_S:g} s") for i in bare_early(rows, lines, clock)] + _whip_faults(rows, lines, clock) + LIFE.hold_faults(rows)
+    F = [(i, f) for i, r in enumerate(rows) for f in row_faults(r, lines, people, rooms)] + _jumps(rows) + [(i, f"no living being in the picture in the first {FL.ALIVE_S:g} s") for i in bare_early(rows, lines, clock)] + _whip_faults(rows, lines, clock) + LIFE.hold_faults(rows) + _from_run_faults(rows)
     return [f"row {i}: {f}" for i, f in sorted(F, key=lambda x: x[0])]
 
 
@@ -559,6 +666,11 @@ def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
     bad = {i: f for i, f in ((i, row_faults(r, lines, people, rooms) + odd(r)) for i, r in enumerate(rows)) if f}
     for i, f in LIFE.hold_faults(rows): bad.setdefault(i, []).append(f)      # a film's count: the writer gets the ones too many back
     if bad:
+        for i, why in _from_run_faults(rows): bad.setdefault(i, []).append(why)
+        ff = from_faults(rows, lines)
+        if ff:
+            for idx, pl, why in suggest_from(rows, lines)[:6]:
+                if idx not in bad: bad[idx] = [f"film below camera.from law; add camera.from '{pl}' ({why})"]
         whole = ""
         try:
             from whatifs import wholelook as WL
@@ -898,4 +1010,4 @@ def run(spine, lines, chapters, book, purse, ask):
     left = hard_faults(rows, lines, CW.cast(lines, spine) - {"dog"}, rooms)
     if left: raise CW.Held("the shot table still breaks: " + "; ".join(left[:6]))
     order = book.get("cover_order", purse, dict) if os.path.exists(os.path.join(book.dir, "cover_order.json")) else None
-    return {**({"cover_order": order} if order else {}), "paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine) + CW.paper_notes(spine) + notes + room_notes(rooms) + ([f"{len(wet)} shots asked for rain: these sets do no rain, drawn by day"] if wet else []) + ([f"{stood} of {len(rows)} shots are stand-ins"] if stood else []) + count_faults(rows, lines)}
+    return {**({"cover_order": order} if order else {}), "paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine) + CW.paper_notes(spine) + notes + room_notes(rooms) + ([f"{len(wet)} shots asked for rain: these sets do no rain, drawn by day"] if wet else []) + ([f"{stood} of {len(rows)} shots are stand-ins"] if stood else []) + ([f"camera.from: {f}" for f in from_faults(rows, lines)] if from_faults(rows, lines) else []) + count_faults(rows, lines)}
