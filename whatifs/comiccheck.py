@@ -7,7 +7,7 @@ import json, os, re, subprocess, tempfile
 import numpy as np
 
 from whatifs.comicfilm import SECONDS
-from whatifs.core import S, log, scrub, store
+from whatifs.core import S, log, quiet, scrub, store
 
 SAYS = "this check stops broken films, it says nothing about whether a film is good"
 LENGTH_S = (SECONDS[0] - 2.0, SECONDS[1] + 2.0)      # a comic film runs so many seconds: the maker's own bounds (comicfilm.SECONDS), and two seconds for the joins
@@ -168,7 +168,7 @@ def stage_faults(path, rec):
     from whatifs import comicshots as CS, comicwrite as CW, stagerows as SR, stagewrite as ST
     rows, clock = rec["rows"], rec["clock"]; fr = stage_frames(path, rows, clock); sp = _spans(rows, clock); out = []
     at = lambda i: sp[i][0] / SR.FPS
-    add = lambda t, what, i: out.append((t, what, mend_of_row(rows, i)))
+    add = lambda t, what, i: out.append((t, what, _mend(dict(rec, drawer="stage"), rows, i)))
     for t, what in picture_faults(fr, fr["seconds"], STAGE_FROZEN_S): add(t, what, _row_at(rows, clock, t))
     for i in fr["undrawn"]: add(at(i), f"row {i} was not drawn: the picture does not change where it starts", i)
     for i, (a, b) in enumerate(sp):
@@ -295,6 +295,10 @@ def mend_of_row(rows, i, what=""):
     if 0 <= i < len(rows) and isinstance(rows[i], dict) and rows[i].get("kind") == "picture": return {"picture": i}
     return {"scene": next((g[0] for g in CS.scenes(rows) if i in g), max(0, i))}
 
+def _mend(rec, rows, i):
+    """mend_of_row, and for a film of our stage the shot itself: drawn again from the same paper it comes out the same, so its maker draws that shot from a plainer one."""
+    m = mend_of_row(rows, i); return dict(m, row=i) if rec.get("drawer") == "stage" and "scene" in m and 0 <= i < len(rows) else m
+
 def lack_faults(rec):
     """[(fault, None)] of a film of the stage: a scene whose room or spot the drawer lacked is drawn as something else. No mend: drawn again it comes out the same."""
     from whatifs import comicshots as CS
@@ -332,7 +336,7 @@ def code_faults(path, rec):
     nb = SJ.bars(path)
     if nb >= 2: add(0, f"bars: {nb} s of the film stand between black bars", None)
     if not q["no_long_black"][0]:
-        for t in QC.scan_times(str(path))["black"] or [0.0]: add(t, "black: the picture is black", mend_of_row(rows, _row_at(rows, clock, t)))
+        for t in QC.scan_times(str(path))["black"] or [0.0]: add(t, "black: the picture is black", _mend(rec, rows, _row_at(rows, clock, t)))
     if not q["has_audio"][0]: add(0, "silent: there is no sound", None)
     else:
         if not q["loudness"][0]: add(0, f"loudness: {q['loudness'][1]} LUFS", None)
@@ -421,11 +425,11 @@ WATCH_ROLE, WATCH_TOK = "gem_pro", 2000      # the whole film is watched by the 
 STANDIN = {"broken": [], "why": "offline stand-in"}      # the answer of the default roads offline (WI_FAKE): nothing is asked of anybody
 
 def page(path, seconds, out):
-    """One page of STILLS stills spread over the film (the middle of each STILLS-th part), each numbered from 1: a JPEG at out."""
+    """One page of STILLS stills spread over the film (the middle of each STILLS-th part), each numbered from 1: a JPEG at out. The last picture is held for one part more: without it 5 of 14 lengths gave 23 stills, and such a film was never judged."""
     import cv2
     w, h = SIDE; cols, rows = GRID
     with tempfile.TemporaryDirectory(prefix="comic_page_") as d:
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{seconds / STILLS / 2:.3f}", "-i", str(path), "-vf", f"fps={STILLS}/{seconds:.3f},scale={w}:{h}", "-frames:v", str(STILLS), os.path.join(d, "s%02d.png")], check=True, timeout=600)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{seconds / STILLS / 2:.3f}", "-i", str(path), "-vf", f"tpad=stop_mode=clone:stop_duration={seconds / STILLS:.3f},fps={STILLS}/{seconds:.3f},scale={w}:{h}", "-frames:v", str(STILLS), os.path.join(d, "s%02d.png")], check=True, timeout=600)
         got = [cv2.imread(os.path.join(d, n)) for n in sorted(os.listdir(d))]
     if len(got) < STILLS or any(g is None for g in got): raise RuntimeError(f"{len(got)} stills of {STILLS} could be read")
     sheet = np.zeros((rows * h, cols * w, 3), np.uint8)
@@ -487,12 +491,12 @@ def looks(p, rec, fid, seconds, see=None, watch=None):
     with tempfile.TemporaryDirectory(prefix="comic_look_") as d:
         room(stills_inr(), "the look at its stills"); a = read_look((see or _see)(page(p, seconds, os.path.join(d, "page.jpg")), STILLS_Q, fid), "still", STILLS)
         if a is None: raise Void("the look at its stills could not be read")
-        for k, what in a: t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), mend_of_row(rows, _row_at(rows, clock, t))))
+        for k, what in a: t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
         if out: return out
         room(watch_inr(seconds), "the look at the whole film"); small = SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4"))
         b = read_look((watch or _watch)(small, WATCH_Q, seconds, fid), "second", seconds)
         if b is None: raise Void("the look at the whole film could not be read")
-        for t, what in b: out.append((_at(t, f"{what} (a look)"), mend_of_row(rows, _row_at(rows, clock, t))))
+        for t, what in b: out.append((_at(t, f"{what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
     return out
 
 
@@ -554,7 +558,7 @@ def verdict(row, path=None, see=None, watch=None):
     Code first; the two looks only when it finds no fault (see, watch: the looks' callables, default the roads models.ask_vision and models.ask_video). Never raises."""
     from whatifs import release as REL
     fid = str((row or {}).get("id") or ""); nc = list(NOT_CHECKED)
-    def void(why, **ev): log(f"comic check: {fid} is not judged - {scrub(str(why))[:160]}", "WARN", fid); return "void", dict(ev, why=scrub(str(why))[:200], faults=[], mend=[], not_checked=nc)
+    def void(why, **ev): log(f"comic check: {fid} is not judged - {scrub(str(why))[:160]}", "WARN", fid, public=f"comic check: {fid} is not judged (the reason is in the run log)"); return "void", dict(ev, why=scrub(str(why))[:200], faults=[], mend=[], not_checked=nc)
     if given(row):      # the maker hands over the full record itself, with the film at hand, before any row of tab Specials is written (comicfilm, Job 74)
         rec = row
         if not (path and os.path.isfile(str(path))): return void("its film is not at hand")
@@ -565,6 +569,7 @@ def verdict(row, path=None, see=None, watch=None):
         with tempfile.TemporaryDirectory(prefix="comic_check_") as wd:
             try: rec = record(row, wd)
             except Exception as e: return void(f"its record could not be read: {type(e).__name__}: {e}", digest=digest)
+    quiet(rec.get("title"), rec.get("wish"), rec.get("lines"), rec.get("chapters"))      # the job's log is public and the film is not out
     try: found, m = code_faults(p, rec)
     except Exception as e: return void(f"the film could not be measured: {type(e).__name__}: {e}", digest=digest)
     nc = not_checked(rec); ev = {"digest": digest, "measures": m, "faults": [f for f, _m in found], "mend": _mends(found), "not_checked": nc}
@@ -572,12 +577,12 @@ def verdict(row, path=None, see=None, watch=None):
     def say(status, what):
         try: return _ruled(fid, row, status, dict(ev, why=what), found, nc)
         except Exception as e: return void(f"its row could not be written: {type(e).__name__}: {e}", digest=digest, measures=m)      # a round that is not on record would be asked again and again
-    if found: log(f"comic check: {fid} fails: {'; '.join(ev['faults'])[:300]}", "WARN", fid); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
+    if found: log(f"comic check: {fid} fails: {'; '.join(ev['faults'])[:300]}", "WARN", fid, public=f"comic check: {fid} fails: {len(ev['faults'])} fault(s) (named in the run log)"); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
     if not given(row) and rec.get("looked") == digest:      # the door (gap 70, 26 Dec 2026): its maker's two looks saw these very bytes; they are not paid again, a stranger's question is asked instead
         s = stranger(p, fid, m["seconds"], watch); nc = nc if s else nc + ["what a stranger says of it"]; ev.update(not_checked=nc, **({"stranger": s} if s else {})); return say("pass", f"code and its maker's two looks found no fault ({SAYS})")
     try: found = looks(p, rec, fid, m["seconds"], see, watch)
     except Void as e: return void(str(e), digest=digest, measures=m)
     except Exception as e: return void(f"the looks could not be made: {type(e).__name__}: {e}", digest=digest, measures=m)
     ev.update(faults=[f for f, _m in found], mend=_mends(found))
-    if found: log(f"comic check: {fid} fails its looks: {'; '.join(ev['faults'])[:300]}", "WARN", fid); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
+    if found: log(f"comic check: {fid} fails its looks: {'; '.join(ev['faults'])[:300]}", "WARN", fid, public=f"comic check: {fid} fails its looks: {len(ev['faults'])} fault(s) (named in the run log)"); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
     return say("pass", f"code and two looks found no fault ({SAYS})")
