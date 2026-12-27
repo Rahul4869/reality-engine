@@ -6,11 +6,11 @@ from __future__ import annotations
 import datetime as dt, json, os, re, shutil, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
-from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, scrub, store
+from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, store
 from whatifs import cloud_stage as CD, comicstage as CG, setfilm as SF, setplan as SPL
 
 MACHINES = 4                    # stage.yml's machines
-WAIT_H, STARTS = 1.0, 3         # a run that brought no end for so long is asked again (one more waits behind it, and draws only what is missing); so many starts for one round of a film
+WAIT_H, STARTS, LAST_H = 1.0, 3, 2.75         # a run that brought no end for so long is asked again (one more waits behind it, and draws only what is missing); so many starts for one round of a film
 JOB_USD = {"modal": 0.15, "machines": 0.60}      # GitHub's own minutes of a road once the code is private (an estimate: one machine that waits; four that draw at 1280 x 720)
 SMALL = (1280, 720)
 WHAT = "scene{:03d}"
@@ -28,12 +28,16 @@ def _missing(p, rows, clock):
     kept = {k: json.loads(r.get("json") or "{}").get("file") for k, r in SF._rows(p).items()}
     return [k for k, n in enumerate(_names(rows, clock)) if kept.get(WHAT.format(k)) != n]
 
+def where(public):
+    """THE ONE ANSWER to where a film's scenes are drawn as a rule ("machines" or "modal"): the cell STAGE_ROAD; auto = Modal's once the code is private. The money asks here too (allin.cells, machine_time._stage_free)."""
+    cell = str(S("STAGE_ROAD") or "").strip().lower()
+    return cell if cell in JOB_USD else "modal" if public is False else "machines"
+
 def road(p):
     """Who draws next: "machines" (GitHub's) or "modal". The last start of a round, and a round Modal could not serve, are GitHub's."""
     from whatifs import machine_time as MT
     if int(p.get("draws") or 0) >= STARTS - 1 or p.get("no_modal") == int(p.get("rounds") or 0): return "machines"
-    cell = str(S("STAGE_ROAD") or "").strip().lower()
-    return cell if cell in JOB_USD else "modal" if MT.repo_public() is False else "machines"
+    return where(MT.repo_public())
 
 def _ask(p, left, now):
     """The machines are asked for what is missing, when GitHub's month has the room; it always ends in Waits."""
@@ -46,14 +50,15 @@ def _ask(p, left, now):
 
 def scenes(p, script, v, wd, now=None):
     """The film without sound, joined from its scenes, or Waits while the machines draw them. The machines are asked once; asked again when WAIT_H brought no end; after STARTS the film is held."""
-    now = now or now_utc(); rows, clock = script["rows"], v["clock"]; left = _missing(p, rows, clock); r = int(p.get("rounds") or 0)
+    now = now or now_utc(); rows, clock = script["rows"], v["clock"]; left = _missing(p, rows, clock); r, a = int(p.get("rounds") or 0), int(p.get("again") or 0)
     if not left:
         SF._back(p, wd); p.update(drawing=None); notes = []; out = CG.film(rows, {}, clock, os.path.join(wd, "silent.mp4"), notes=notes)
         for n in notes: log(f"comic film {p['id']}: {n}", "INFO", p["id"])
         return out
-    if p.get("draw_round") != r: p.update(draw_round=r, draws=0, drawing=None)
+    if p.get("draw_round") != r or int(p.get("draw_again") or 0) != a: p.update(draw_round=r, draw_again=a, draws=0, drawing=None, no_modal=None)      # a no of the check or the door (again) is a round of its own too
     out = parse_iso(p.get("drawing"))
     if out and now - out < dt.timedelta(hours=WAIT_H): raise SF.Waits(f"its pictures are being drawn: {len(left)} scenes are still to come")
+    if out and int(p.get("draws") or 0) >= STARTS and now - out < dt.timedelta(hours=LAST_H): raise SF.Waits("its pictures: the last start may still be drawing")
     if int(p.get("draws") or 0) >= STARTS: raise SF.Held(f"the drawing machines were started three times and {len(left)} of its scenes are still missing")
     _ask(p, left, now)
 
@@ -74,7 +79,7 @@ def _load(p, wd):
     for what, n in (("script", "script.json"), ("voice", "voice.json")):
         SF._back(p, wd, what)
         with open(os.path.join(wd, n), encoding="utf-8") as f: got.append(json.load(f))
-    return got[0]["rows"], got[1]["clock"]
+    quiet(got[0]); return got[0]["rows"], got[1]["clock"]      # the job's log is public and the film is not out
 
 def _shape(path):
     """(width, height, frames) of a film; zeros when it cannot be read."""
