@@ -1,0 +1,10 @@
+// own=door: two at one front door: the new owner in it, the old one before it. Rows: 0 both, he points at him; 1 his face, the red door and the other behind his shoulder; 2 the man in the door; 3 both; 4 as 1, nearer; 5 both; 6 the man in the door, close.
+import { make as home } from './own_home.js'; import { PI, unseen } from './daykit.js';
+const DX = -0.85, HAVE = ['frame', 'hall', 'leaf']; export const make = () => { const T = home(); return Object.fromEntries(HAVE.map(n => [n, T[n]])); };
+export function scene(c) {
+  const r = c.row, k = c.t - c.rowAt, id = c.base.hero ? 'hero' : 'you', o = Object.keys(c.base).find(n => n !== id), B = c.base[id], G = c.base[o], people = {}, th = { bus: { show: false } }; for (const [n, at, turn] of [['frame', [DX, 0, 0.1], [0, 0, 0]], ['hall', [DX, 0, 0.05], [0, 0, 0]], ['leaf', [DX - 0.46, 0, 0.12], [0, -1.9, 0]]]) th[n] = { show: true, at, turn };
+  const near = r === 1 || r === 4, both = r === 0 || r === 3 || r === 5; let camera;
+  if (G) people[o] = { ...c.carry(G, { x: DX + 0.02, z: 0.46, y: 0.12, yaw: near ? 0.25 : both ? 0.55 : 0.12 }), gaze: false, still: 1, eyes: near ? [DX + 0.6, 1.6, 3.0] : both ? [DX + 0.85, 1.62, 1.55] : r === 6 ? [DX + 0.5, 1.1, 3] : [DX + 0.75, 1.6, 2.6] };
+  if (B) people[id] = near ? { ...c.carry(B, { x: DX + 0.95, z: 3.1, yaw: -0.08 }), gaze: false, still: 1, eyes: [DX + 0.5, 1.45, 6] } : both ? { ...c.carry(B, { x: DX + 0.98, z: 1.6, yaw: PI + 0.7 }), gaze: false, still: 1, eyes: [DX, 1.75, 0.46] } : { ...c.carry(B, { x: DX + 6, z: 1.6, yaw: PI + 0.8 }), gaze: false };
+  if (near) camera = { p: [DX + 0.98, 1.5, 5.25 - 0.1 * k], look: [DX + 0.68, 1.5, 3.0], fov: r === 4 ? 27 : 30 }; else if (both) camera = r === 0 ? { p: [DX - 1.15, 1.55, 3.3], look: [DX + 0.5, 1.35, 0.9], fov: 42 } : { p: [DX - (r === 3 ? 1.75 : 1.45) + 0.08 * k, 1.5, r === 3 ? 3.7 : 3.1], look: [DX + 0.5, 1.4, 1.0], fov: r === 3 ? 35 : 33 }; else camera = { p: [DX + 0.35, 1.5, 3.1 - 0.1 * k], look: [DX + 0.02, r === 6 ? 1.52 : 1.36, 0.46], fov: r === 6 ? 27 : 34 };
+  unseen(c, people); return { people, things: th, camera, hide: ['kitchenDoor'] }; }
