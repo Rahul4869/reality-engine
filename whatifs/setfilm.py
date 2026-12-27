@@ -137,9 +137,15 @@ def _store(p, what, wd, names, note=None):
     """The named files as one archive in his Drive, and its row. A step that could not be kept is made again by the next job, so it stops the film here."""
     from whatifs import publish as PUB
     z = os.path.join(wd, f"{p['id']}_{what}.zip")
-    with zipfile.ZipFile(z, "w", zipfile.ZIP_STORED) as f:
+    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as f:
         for n in names: f.write(os.path.join(wd, n), n)
     SPL._row(MADE, f"{p['id']}|{what}", short_id=str(PUB.drive_upload(z, os.path.basename(z))[0]), json=SPL._js(note or {})); os.remove(z)
+
+THROWN = re.compile(r"scene\d+|silent|voice\d+|pic\d+")      # steps of a film that is public: its scenes without sound, its voice in pieces; the film, its words, voice, record and covers (clickrules swaps one later) stay for ever
+def clean(fid):
+    """A film is out: the big steps on its way leave the Drive (a year of them fills it); how many went."""
+    from whatifs import publish as PUB
+    return sum(bool(r.get("short_id") and PUB.drive_delete(r["short_id"])) for what, r in _rows({"id": fid}).items() if THROWN.fullmatch(what))
 
 def _rescued(p, ep, wd, what, had):
     """The job stops in the middle of a batch: the whole pictures or clips it had got are paid, so they are kept before the error goes on its way (25 Dec 2026). had = {shot: its file}."""
@@ -157,7 +163,7 @@ def _back(p, wd, only=""):
     """Everything earlier jobs made (or that one thing), on this job's disk: {what: its note}."""
     from whatifs import publish as PUB
     out = {}
-    for what, r in _rows(p).items():
+    for what, r in sorted(_rows(p).items(), key=lambda x: x[0] != "rec"):      # the small record first: it holds a second copy of the paper and of comic.json, older than the ones a mend kept since (26 Dec 2026)
         if only and what != only: continue
         z = os.path.join(wd, "back.zip"); PUB.drive_download(r["short_id"], z)
         with zipfile.ZipFile(z) as f: f.extractall(wd)
@@ -536,7 +542,7 @@ def bar(now=None):
 def unsent():
     """The made long films that their judge passed and that are not on YouTube yet."""
     from whatifs import publicdoor as DOOR
-    return [r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") not in (ALONE, "comic") and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:") and r.get("status") == DOOR.NO_VERDICT and DOOR.verdict(r["id"])[0] == "pass"]
+    return [r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") not in (ALONE, "comic", "hour") and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:") and r.get("status") == DOOR.NO_VERDICT and DOOR.verdict(r["id"])[0] == "pass"]
 
 def send(row):
     """A passed long film goes to YouTube: the road every long special goes, with its chapters, its words and its thumbnail. An upload that broke is not tried again by itself (it may be up already): held, told once."""
@@ -621,6 +627,8 @@ def _due(now=None):
     now = now or now_utc()
     from whatifs import comicfilm as CF
     if CF.due(now): return "comic"      # Job 74: a comic film (cell COMIC_ON) is made by its own road, before the sets are asked
+    from whatifs import hourfilm as HF
+    if HF.due(now): return "hour"      # THE TRUE HOUR (cell HOUR_ON): our own long films joined into one, by its own road
     if one := _alone_due(now): return one
     if not SPL.on(): return ""
     if unsent():
@@ -650,6 +658,7 @@ def run(now=None, by_hand=False):
     what = _alone_due(now, paused=True) if by_hand else "" if paused() else due(now); p = SPL.current() if what else None; ep = f"SF{now:%Y%m%d%H%M}"
     try:
         if what == "scene": from whatifs import scenecut as SC; return SC.run(SC.due(now), now)
+        if what == "hour": from whatifs import hourfilm as HF; return HF.run(now)
         if what == "alone": return _film(SPL.alone(), now)
         if what == "up": r = send_private(_alone_up()); return {"ok": bool(r.get("yt_id")), "did": what, "id": r.get("yt_id") or ""}
         if what == "send": return {"ok": True, "did": what, "sent": [send(r).get("status") for r in unsent()[:1]]}
