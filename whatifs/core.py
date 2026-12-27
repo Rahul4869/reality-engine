@@ -986,6 +986,7 @@ DEFAULTS = {
  "YT_CHANNEL_OURS": ("", "24 Dec 2026: the id of the YouTube channel our films go to (it begins with UC), written here BEFORE Setup is run with that channel's key: Setup marks this channel and no other. Empty = no channel is marked, and Setup says the name and the id of the one it found"),
  "YT_CHANNEL_WAS": ("", "auto - the fingerprint of the channel this Sheet's own numbers speak of. When Setup marks another one, the cells and rows that speak of the old channel are emptied or closed by themselves, their old values on the log"),
  "YT_CHANNEL_MOVED_AT": ("", "auto - when Setup marked a replacement YouTube channel. Films made before that time stay with the old channel"),
+ "YT_CHANNEL_REPLACED_AT": ("", "auto - when Setup marked another channel in the place of a marked one. A story made before that time stays with the channel that was replaced"),
  "YT_CHANNEL_MARK": ("", "auto - a fingerprint of the YouTube channel Setup was run with (never its id): a film is sent only while our key still opens that channel. Moving to another channel on purpose: empty this cell, write the new channel's id into YT_CHANNEL_OURS, then run Setup once. Empty = not checked"),
  "UPLOAD_LOCK_ALERT_AT": ("", "auto - last urgent lock email (at most one a day)"),
  "PICK_DEADLINE_BEFORE_SLOT_H": ("2", "v9.3.1: a title/thumbnail pick is applied until this many hours before release (was 6 h after the variants were made, which refused same-day picks)"),
