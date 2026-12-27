@@ -156,7 +156,7 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
         if (!Q['h' + R.hand]) Q['a' + R.hand] = mix(Q['a' + R.hand] || { sw: 0.05, out: 0.13, el: 0.34 }, { sw: 0.5, out: 0.34, el: 1.15 }, clamp(0.45 * kk * amt)); } }
     Q.blink = Q.asleep ? 1 : Math.max(Q.shut || 0, ACT.blinkAt(t + P.t0, f.seed), n0 && g[k].face !== g[k - 1].face ? FC.closure((t - g[k].at + 0.04) * 25) : 0);      // and one over each change of expression
     if (stilled(s, now * FPS, n)) Q.blink = Q.asleep ? 1 : Q.shut || 0;      // a held one never stands in the middle of a blink
-    if (said && g[k].action !== 'talk' && Q.gaze !== false) Q.hp = (Q.hp || 0) + nod(said, t); if (lips) { const px = Q.face.px; Q.face = { ...talkFace(Q.face, lips, now), px }; } else if (!hand && !OPEN_DEEDS.includes(ALIAS[g[k].action] || g[k].action)) Q.face = listen(Q.face, heardFor(SAID, n, now, s.from / FPS, g[k].at)); Q.held = heldNow; return Q; };
+    if (said && g[k].action !== 'talk' && Q.gaze !== false) Q.hp = (Q.hp || 0) + nod(said, t); if (lips) Q.face = OWN.spoken(Q.face, talkFace(Q.face, lips, now)); else if (!hand && !OPEN_DEEDS.includes(ALIAS[g[k].action] || g[k].action)) Q.face = listen(Q.face, heardFor(SAID, n, now, s.from / FPS, g[k].at)); Q.held = heldNow; return Q; };
   // NEAR (27 Dec 2026): before the first frame, one place for every run of rows with the same near pair (shot.js nearPlan/besidePlace):
   // the same place in every shot of the run, 1.15 m from the other, across the run's first view, clear of the room's things (the solids
   // solidsOf knows, as the crowd is kept out of them) and of a third person; no place fits: he stays at his own spot and it is lacked.
