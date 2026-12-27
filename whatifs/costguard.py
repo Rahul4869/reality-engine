@@ -544,6 +544,7 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
     sec = float(seconds if seconds is not None else CF.ORDER_S[1])
     system = _law_system(CW); L = []
     steps = [k for k in CW.STEP_INR if k != "moments" and not (no8 and k in CW.LEFT_OUT)]
+    if not S("ENDING_GUESS_ON", bool): steps = [k for k in steps if k != "guess"]      # the ending-guess step is paid only while its cell stands
     for k in steps:
         n = CW.CALLS.get(k, 1); role = CW.ROLE[k][0]; unit = CW.inr(CW.STEP_INR[k]) / n
         L.append(_step_line(f"writing_{k}", f"the writer's step {k}: {n} call(s)", n, unit, "ai_writing", "models.ask",

@@ -48,7 +48,7 @@ def pay(ep, inr, when, provider="anthropic", item="llm"):
 def test_one_list_carries_every_paid_step_of_a_long_film(setting, monkeypatch):
     on(setting, monkeypatch)
     from whatifs import comicfilm as CF, comicwrite as CW, costguard as CG
-    setting("OWN_SCENES_ON", "TRUE"); setting("SHORT_ANSWERS_ON", "TRUE")
+    setting("OWN_SCENES_ON", "TRUE"); setting("SHORT_ANSWERS_ON", "TRUE"); setting("ENDING_GUESS_ON", "TRUE")      # the guessing step stands in the list while its cell does
     L = CG.paid_steps("long"); by = {x["key"]: x for x in L}
     for step in CW.STEP_INR: assert f"writing_{step}" in by, step                 # the writer's steps, moments included while it is on
     for key in ("writing_laws", "writing_plots", "writing_rooms", "voices", "pictures", "skins", "painted_covers", "looks", "answers"):
