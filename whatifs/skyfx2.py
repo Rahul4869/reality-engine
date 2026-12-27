@@ -75,11 +75,12 @@ def snow(im, q, t):
         for i in range(B.get("n", 520)):
             a, v, r = g.rand() * 6.283, .12 + .95 * g.rand() ** .8, g.rand(4); D = v * (1 - math.exp(-3.4 * u)) * .95; x, y = x0 + math.cos(a) * D, y0 + math.sin(a) * D * .9 + .07 * u * u; s = (.0022 + .014 * r[0] ** 3) * max(0, 1 - u / (1.1 + r[1])); c = L * (.35 + .8 * abs(math.sin(9 * u * (.5 + r[2]) + i))); p = [(int((x + s * math.cos(j * 2.1 + i + 6 * u) * (1.7 if j == 0 else .8)) * w * 16), int((y + s * math.sin(j * 2.1 + i + 6 * u) * (1.7 if j == 0 else .8)) * w * 16)) for j in range(3)]
             if s > .0004: cv2.fillPoly(im, [np.array(p)], c.tolist(), cv2.LINE_AA, 4); cv2.fillPoly(soft, [np.array(p)], 200, cv2.LINE_AA, 4)
+    if "t0" in q: k *= float(sm((t - q["t0"]) / q.get("in", .8)))
     for i in range(int(q.get("n", 1700) * k)):
         z = [.35, .6, 1, 2.1][0 if i % 9 < 4 else 1 if i % 9 < 7 else 2 if i % 45 else 3]; r = g.rand(6); v = (.045 + .03 * r[0]) * z * q.get("fall", 1); y = ((r[1] * 1.15 + v * t / hw) % 1.15 - .07) * hw; x = (r[2] * 1.1 + .012 * z * math.sin(1.3 * t + 6.3 * r[3]) + q.get("wind", .012) * z * t) % 1.1 - .05; s = .0032 * z * (.6 + .9 * r[4]) * w; tw = math.sin((2.2 + 2 * r[5]) * t + i); a = max(.16, abs(tw)); c = (L * (.55 + .45 * a) if tw > 0 else L * [.45, .62, .75]); big = z > 2
         cv2.ellipse(soft if big else im, (int(x * w * 16), int(y * w * 16)), (int(s * 16), int(s * a * 16)), 57 * r[3] * 6.3 + 40 * t * (r[0] - .5), 0, 360, 120 if big else np.minimum(c * 1.15, 255).tolist(), -1, cv2.LINE_AA, 4)
         if not big and z > .5 and a > .8: cv2.circle(soft, (int(x * w * 16), int(y * w * 16)), int(s * 20), 190, -1, cv2.LINE_AA, 4)
-    return glow(im, soft.astype(F) / 255, L, .004, .9)
+    return glow(im, soft.astype(F) / 255, L, .004, q.get("shine", .9))
 
 
 def mouth(im, q, t):
