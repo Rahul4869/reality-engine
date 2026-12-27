@@ -53,7 +53,7 @@ def test_the_page_dresses_the_place_before_its_first_frame():
 
 def test_a_scene_leaves_its_own_houses_out_before_a_painted_street_and_the_opening_becomes_the_old_one():
     t = src("own_open.js"); assert "c.painted ? { show: false }" in t and "painted: !!K.painted" in src("paper.js")
-    t = src("own_rush.js"); assert "own = t < 1.9" in t and "if (!own) return { ...S, things: th };" in t
+    t = src("own_rush.js"); assert "if (t >= SPIN) return act(c, th, id);" in t
 
 
 def test_no_skin_no_change():
@@ -66,3 +66,11 @@ def test_a_follow_on_scene_keeps_the_painting_of_the_scene_it_goes_on_from():
         s = f.read_text(encoding="utf-8"); m = re.search(r"import \{ make,.* scene as from \} from '\./(own_\w+)\.js'", s)
         if m and m[1] in has: n += 1; assert "export { make, pictures }" in s, f.name
     assert n >= 10
+
+
+def test_after_the_slap_only_he_moves_and_he_never_stands():
+    """rows 0 to 3 of the opening and the waking: every number is a number, the dog, the cup and the note hang still, and his body is somewhere else a fifth of a second later"""
+    r, v, w = src("own_rush.js"), src("own_shove.js"), src("own_wake.js")
+    assert "const t = c.t, still = STOP.scene({ ...c, t: 3.9, dur: 10 })" in r and "'china', 'terrier', 'fetch', 'page'" in r
+    assert "export const throwTo" in r and "RUSH.free(" in v and "LEAP" in v          # one way of giving weight, used by both
+    assert "blanket()" in w and "SLAM" in w and "POP" in w
