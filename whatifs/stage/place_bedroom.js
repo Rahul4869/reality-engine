@@ -3,7 +3,7 @@
 import * as THREE from 'three'; import { U } from './ink.js'; import { drawTex } from './shapes.js';
 import { Kit, group, dark, planks, floorSheet, flat, stain, cable, lights, bed, wardrobe, window, lamp, chair, shelf } from './stock.js';
 export function place(o = {}) {
-  const root = new THREE.Group(), K = { root, sat: 1.5, tint: true }, add = x => { root.add(x); return x; }, W = 6.2, D = 5.6, HH = 2.7, wall = '#9a6479', wsh = '#7c4e66';
+  const root = new THREE.Group(), K = { root, sat: 1.5, tint: true }, add = x => { root.add(x); return x; }, W = 6.2, D = 5.6, HH = 2.7, wall = '#f0c684', wsh = '#cf9c62';
   add(floorSheet(W + 0.4, D + 1.6, planks('#b07a4c', '#a47046', '#00000038', 8), 0, D / 2 + 0.6, [W / 1.4, D / 1.4]));
   const S = new Kit({ line: 0.8 }), wx0 = 2.05, wx1 = 2.95, wy0 = 0.85, wy1 = 2.35;
   S.box(wx0 + W / 2, HH, 0.12, wall, (-W / 2 + wx0) / 2, HH / 2, -0.06, { sh: wsh }).box(W / 2 - wx1, HH, 0.12, wall, (wx1 + W / 2) / 2, HH / 2, -0.06, { sh: wsh }).box(wx1 - wx0, wy0, 0.12, wall, (wx0 + wx1) / 2, wy0 / 2, -0.06, { sh: wsh }).box(wx1 - wx0, HH - wy1, 0.12, wall, (wx0 + wx1) / 2, (HH + wy1) / 2, -0.06, { sh: wsh });
