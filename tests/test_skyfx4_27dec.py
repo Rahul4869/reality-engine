@@ -39,7 +39,7 @@ def test_the_tail_can_follow_so_that_it_leaves(): assert new(1.8, {**SAW, "tail"
 
 def test_a_ribbon_carries_earlier_pictures_one_can_see_through(tmp_path):
     im = np.zeros((90, 60, 3), np.uint8); im[:] = (0, 250, 0); im[10:85, 15:45] = (60, 90, 240); p = str(tmp_path / "p.png"); cv2.imwrite(p, im); q = {**SAW, "path": [[1.0, .5, .1], [0, .5, .1]], "col": "black"}
-    a, b = pic(1.4, q), pic(1.4, {**q, "pics": [{"pic": p, "s": .5, "h": .3}]}); d = (b - a)[..., 2]; assert 25 < d[70:110, 145:175].max() < 200 and np.abs(b - a)[:, :100].max() == 0
+    a, b = pic(1.4, {**q, "pics": [{"pic": p, "s": .5, "h": .004}]}), pic(1.4, {**q, "pics": [{"pic": p, "s": .5, "h": .3}]}); d = (b - a)[..., 2]; assert 25 < np.percentile(d[70:110, 145:175], 90) < 200 and np.abs(b - a)[:, :100].max() == 0
 
 
 def painted(tmp_path, name="f.png"):

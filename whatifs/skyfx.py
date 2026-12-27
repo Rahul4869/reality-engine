@@ -1,6 +1,6 @@
 """PIECES AT THE SCALE OF THE SKY, drawn by code: each has its second, its length and its strength, and lies over any picture. See docs/CURRENT/SYSTEM.md."""
 # usage: python -m whatifs.skyfx PLAN.json OUT_FOLDER [from to | n,n,n]      plan: w h fps secs, base (a colour or a picture), do [{piece, t0, ...}] from the back to the front
-# more in whatifs/skyfx2.py: wave (stop) knee swords snow (burst) mouth, and in whatifs/skyfx3.py: ripple (back) jag sea fist (heard) veil slash, and in whatifs/skyfx4.py: tremble saw seam ranks
+# more in whatifs/skyfx2.py: wave (stop) knee swords snow (burst) mouth, and in whatifs/skyfx3.py: ripple (back) jag sea fist (heard) veil slash, and in whatifs/skyfx4.py: tremble saw seam ranks, and in whatifs/skyfx5.py: roar
 # whole pictures: sky (clouds; ring {at t0 far} opens them) stars (die {t0 t1}) giant earth (ring) meteor city | over any picture: ground man bolts embers lines hit sun
 # places are shares of the picture; colours are blue, green, red
 import json, math, os, sys
@@ -230,7 +230,7 @@ def sun(im, q, t):
 
 
 PIECES = {f.__name__: f for f in (sky, city, stars, giant, earth, meteor, man, ground, bolts, embers, lines, hit, sun)}
-if __name__ != "__main__": from whatifs.skyfx2 import PIECES2; from whatifs.skyfx3 import PIECES3; from whatifs.skyfx4 import PIECES4; PIECES.update({**PIECES2, **PIECES3, **PIECES4})                         # it takes its brushes from this file
+if __name__ != "__main__": from whatifs.skyfx2 import PIECES2; from whatifs.skyfx3 import PIECES3; from whatifs.skyfx4 import PIECES4; from whatifs.skyfx5 import PIECES5; PIECES.update({**PIECES2, **PIECES3, **PIECES4, **PIECES5})                         # it takes its brushes from this file
 
 
 def draw(P, n, base=None):

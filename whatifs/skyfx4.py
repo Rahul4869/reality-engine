@@ -37,7 +37,7 @@ def saw(im, q, t):
     def edge(sg, wide, off=0.0):
         o = []
         for k in ks:
-            for dk, r in ((off, .16), (off + .80, 1.0)):
+            for dk, r in ((off, .55 if q.get("pics") else .16), (off + .80, 1.0)):
                 c = k + dk
                 if not c0 <= c <= c1: continue
                 s = np.interp(c, cum, S); x, y, z, vx, vy = at(s); end = min(1, (s1 - s) / (1.1 * z) + .25, (s - s0) / (1.6 * z) if a > 0 or q.get("thin", 1) else 1); r2 = r * (tall(k) if r == 1 else 1) * z * wide * max(0, end); o.append((x - sg * vy * r2, y + sg * vx * r2))
@@ -51,13 +51,15 @@ def saw(im, q, t):
     if q.get("pics"):
         tube = np.maximum(m * .9, sm(cv2.GaussianBlur(shaped(w, h, [(x * w, y * w, z * w * .74, z * w * .74) for x, y, z, _, _ in (at(s) for s in np.linspace(s0, s1, 90))]), (0, 0), .004 * w)))
         for p in q["pics"]: im = window(im, p, at(p["s"] * long), tube, t)
+        sg = 1 if at((s0 + s1) / 2)[3] >= 0 else -1; off = lambda c, r: (lambda x, y, z, vx, vy: ((x - sg * vy * r * z) * w, (y + sg * vx * r * z) * w))(*at(np.interp(c, cum, S))); C0 = np.linspace(c0, c1, 60); T = [np.array([off(k + a, .50), off(k + a + .30, .02 + .16 * tall(k)), off(k + a + .62, .50)]) for k in ks for a in (.1,) if c0 <= k + a and k + a + .62 <= c1]      # the near teeth stand before the pictures and point up into them, out of a rail
+        fr = np.maximum(shaped(w, h, [np.array([off(c, .46) for c in C0] + [off(c, .66) for c in C0[::-1]])]), np.max([shaped(w, h, [p]) for p in T], 0) if T else 0); im = lay(im, cv2.dilate(fr, np.ones((3, 3))), rim * .8 if black else ink); im = lay(im, fr, body); im = lay(im, np.maximum(0, fr - np.roll(fr, int(.035 * zf * w), 0)) * .9, dark)
     if q.get("tiles") and 0 < b < 1: im = tiles(im, q, t, at, s1, w, h)
     return im
 
 
 def window(im, p, at, m, t):
     """An earlier picture of a person inside the ribbon: pale, seen through, only as far as the ribbon goes."""
-    h, w = im.shape[:2]; o = cv2.imread(p["pic"]).astype(F); b, g, r = cv2.split(o); a = 1 - sm((g - np.maximum(b, r) - 28) / 70); k = p.get("h", .3) * h / o.shape[0]; x, y, z, vx, vy = at; M = np.float32([[k, 0, x * w - o.shape[1] * k / 2], [0, k, y * w - o.shape[0] * k / 2]]); fl = cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR; o = cv2.warpAffine(o, M, (w, h), flags=fl); a = cv2.warpAffine(a.astype(F), M, (w, h), flags=fl); y0 = np.clip(o.mean(2), 0, 255)[..., None]; pale = np.minimum(255, y0 * np.array([1.0, .90, .82], F) * 1.35 + 62)
+    h, w = im.shape[:2]; o = cv2.imread(p["pic"]).astype(F); b, g, r = cv2.split(o); a = 1 - sm((g - np.maximum(b, r) - 28) / 70); x, y, z, vx, vy = at; b = math.sin(1.15 * t + 9 * p.get("s", 0)); k = p.get("h", .3) * h / o.shape[0] * (1 + .016 * b); y -= .004 * b * p.get("h", .3); M = np.float32([[k, 0, x * w - o.shape[1] * k / 2], [0, k, y * w - o.shape[0] * k / 2]]); fl = cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR; o = cv2.warpAffine(o, M, (w, h), flags=fl); a = cv2.warpAffine(a.astype(F), M, (w, h), flags=fl); y0 = np.clip(o.mean(2), 0, 255)[..., None]; pale = np.minimum(255, y0 * np.array([1.0, .90, .82], F) * 1.35 + 62)
     return lay(im, a * m * p.get("a", .74), pale)
 
 
@@ -124,8 +126,20 @@ def seam(im, q, t):
     tip = C[e - 1]; T = np.exp(-np.hypot(X - tip[0], Y - tip[1]) / (.03 * near[e - 1])).astype(F) * (0 < k < 1); im = glow(im, m, col(20, 110, 230), .012, .6); return im + (T * 1.1)[..., None] * col(120, 215, 255)
 
 
+def blocks(q, hw):
+    """Blocks of warriors: wide men beside each other, lane men's room between two blocks, each block a fixed step deeper than the last."""
+    H = q.get("horizon", .35) * hw; near = q.get("near", .11); g = np.random.RandomState(q.get("seed", 6)); foot = hw * q.get("foot", 1.12) - H; wide, lane, step = q.get("wide", 9), q.get("lane", 3.4), q.get("step", 1.75); deep, R = q.get("deep", 50), q.get("rows", 120); o = []; n = max(1, round(math.log(deep) / math.log(step))); per = max(3, round(R / n)); gap = near * q.get("gap", .80) * .82; P = (wide + lane) * gap
+    for b in range(n - 1, -1, -1):
+        for i in range(per - 1, -1, -1):
+            d = step ** (b + q.get("full", .62) * i / per); a = np.arange(-int(.62 * d / P) - 2, int(.62 * d / P) + 3); m = (a[:, None] * P + (np.arange(wide)[None] - (wide - 1) / 2) * gap).ravel() + q.get("off", .5) * P; x = .5 + (m + (g.rand(len(m)) - .5) * .16 * gap) / d; x = x[(x > -.12) & (x < 1.12)]; o.append({"z": d, "s": near / d, "y": H + foot / d, "x": x, "j": g.rand(len(x)), "p": g.randint(0, 99, len(x))})
+        d = step ** (b - .16); x = .5 + (np.arange(-int(.62 * d / P) - 2, int(.62 * d / P) + 3) * P + q.get("off", .5) * P) / d; x = x[(x > -.12) & (x < 1.12)]
+        if b and len(x): o.append({"z": d, "s": 1.42 * near / d, "y": H + foot / d, "x": x, "j": np.full(len(x), .2), "p": g.randint(0, 99, len(x)), "lead": 1})
+    return o
+
+
 def places(q, hw):
-    """Where every warrior stands: rows from the horizon to the front, each with its size and its places."""
+    """Where every warrior stands: rows from the horizon to the front, each with its size and its places. blocks: they stand in formation, with lanes of empty ground along and across, and before each block its commander."""
+    if q.get("blocks"): return blocks(q, hw)
     R = q.get("rows", 120); H = q.get("horizon", .35) * hw; near = q.get("near", .19); z = np.geomspace(q.get("deep", 50), 1, R); g = np.random.RandomState(q.get("seed", 6)); o = []
     for i, d in enumerate(z): s = near / d; gap = s * q.get("gap", .80); n = int(1.15 / gap) + 2; x = -.08 + (np.arange(n) - g.rand() + (g.rand(n) - .5) * .22) * gap; o.append({"z": d, "s": s, "y": H + (hw * q.get("foot", 1.12) - H) / d, "x": x, "j": g.rand(n), "p": g.randint(0, 99, n)})
     return o
@@ -150,11 +164,15 @@ def ranks(im, q, t):
             c, a = cache[K]; hh, ww = a.shape[:2]; X0, Y0 = int(round(x * w - ww / 2)), int(round((y + b) * w - hh)) - y0; xa, ya, xb, yb = max(0, X0), max(0, Y0), min(w, X0 + ww), min(y1 - y0, Y0 + hh)
             if xb <= xa or yb <= ya: continue
             q1, q2 = c[ya - Y0:yb - Y0, xa - X0:xb - X0], a[ya - Y0:yb - Y0, xa - X0:xb - X0]; part[ya:yb, xa:xb] = part[ya:yb, xa:xb] * (1 - q2) + q1 * q2
-        im[y0:y1] = part
+        im[y0:y1] = part; ages = t - here - .10 * r["j"]; on = (ages > 0) & (ages < .9)
+        if q.get("dust", 1 if q.get("blocks") else 0) and tall > 5 and on.any():                                    # the order goes over the ground: dust jumps up at their feet
+            a0, a1 = int(max(0, (y - .9 * s) * w)), int(min(h, (y + .5 * s) * w)); m = np.zeros((max(1, a1 - a0), w), np.uint8)
+            for x, j, e in zip(X[on], r["j"][on], ages[on] / .9): R = s * w * (.10 + .30 * e) * (.6 + .8 * j); cv2.ellipse(m, (int((x + (j - .5) * .9 * s * e) * w), int((y - .30 * s * (1 - (1 - e) ** 2) * (.4 + j)) * w) - a0), (max(1, int(R * 1.5)), max(1, int(R * .7))), 0, 0, 360, int(190 * (1 - e)), -1)
+            if a1 > a0: im[a0:a1] = lay(im[a0:a1], (m / 255.0).astype(F), mix(col(226, 236, 246), far, haze * .5))
     if not q.get("blue", 1) or t < T0 or t > T0 + 1.6 / sp + .5: return im
-    X, Y = xy(im); near, F0, H0 = q.get("near", .19), hw * q.get("foot", 1.12), q.get("horizon", .35) * hw; dep = np.log(np.clip((F0 - H0 - .75 * near) / np.maximum(Y - H0, 1e-4), .3, rows[0]["z"])) / zf; o = (dep if q.get("from", "near") == "near" else 1 - dep) + q.get("curve", .35) * (X - q.get("x", .5)) ** 2 * (1 - dep); age = t - T0 - o / sp; on = (Y > H0 + .002) * 1.0; px = np.maximum(np.abs(np.gradient(age, axis=0)), 1e-5); c, l = col(*(q["blue"] if isinstance(q.get("blue"), list) else BLUE)), col(*q.get("light", PALE)); front = sm(age / .012) * np.exp(-np.maximum(age, 0) / .075) * on; im = lay(im, np.clip(front * contours(im) * 1.1, 0, 1).astype(F), l); im = lay(im, (front * .30).astype(F), c); ring = np.zeros((h, w), F)
-    for i in range(3): ring = np.maximum(ring, np.clip((.0011 + .0016 * (1 - dep)) * w * (1 - .25 * i) - np.abs(age - .045 * i) / px + .5, 0, 1) * (1 - .3 * i) * on * (dep < .97))
-    return glow(lay(im, ring.astype(F), l), np.maximum(ring, .5 * front).astype(F), c, .010, .8)
+    X, Y = xy(im); near, F0, H0 = q.get("near", .19), hw * q.get("foot", 1.12), q.get("horizon", .35) * hw; dep = np.log(np.clip((F0 - H0 - .75 * near) / np.maximum(Y - H0, 1e-4), .3, rows[0]["z"])) / zf; o = (dep if q.get("from", "near") == "near" else 1 - dep) + q.get("curve", .35) * (X - q.get("x", .5)) ** 2 * (1 - dep); age = t - T0 - o / sp; on = (Y > H0 + .002) * 1.0; px = np.maximum(np.abs(np.gradient(age, axis=0)), 1e-5); c, l = col(*(q["blue"] if isinstance(q.get("blue"), list) else BLUE)), col(*q.get("light", PALE)); front = sm(age / .012) * np.exp(-np.maximum(age, 0) / .075) * on * (.45 if q.get("blocks") else 1); im = lay(im, np.clip(front * contours(im) * 1.1, 0, 1).astype(F), l); im = lay(im, (front * .30).astype(F), c); ring = np.zeros((h, w), F)
+    for i in range(1 if q.get("blocks") else 3): ring = np.maximum(ring, np.clip((.0011 + .0016 * (1 - dep)) * w * (1 - .25 * i) - np.abs(age - .045 * i) / px + .5, 0, 1) * (1 - .3 * i) * on * (dep < .97))
+    ring = ring * (.40 if q.get("blocks") else 1); return glow(lay(im, ring.astype(F), l), np.maximum(ring, .5 * front).astype(F), c, .010, .8)
 
 
 PIECES4 = {f.__name__: f for f in (tremble, saw, seam, ranks)}
