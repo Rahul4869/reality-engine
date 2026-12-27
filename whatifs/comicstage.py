@@ -59,7 +59,7 @@ def pushes(rows, clock, fps=SR.FPS):
         for x, y in sorted(h for h in held if h[0] < b and h[1] > a):      # before the held picture, else after it
             if x - a >= SR.PUSH_SHORT_S * fps: b = x; break
             a = max(a, y)
-        if b - a >= SR.PUSH_SHORT_S * fps: (sure if thing or _dead(r, clock) else free)[i] = (a, b if thing else min(b, max(a + round(SR.PUSH_S * fps), b - round(SR.PUSH_STAND_S * fps))))
+        if b - a >= SR.PUSH_SHORT_S * fps: (sure if thing or _dead(r, clock) else free)[i] = (a, b if thing or _dead(r, clock) else min(b, max(a + round(SR.PUSH_S * fps), b - round(SR.PUSH_STAND_S * fps))))
     want = min(1.0, max(0.0, SR.PUSH_SHARE * _count(rows) - len(sure)) / len(free)) if free else 0.0; out, owed = dict(sure), 0.5
     for i, x in free.items():
         owed += want
