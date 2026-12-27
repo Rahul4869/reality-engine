@@ -1,6 +1,6 @@
 """What the first whole film of the stage showed (27 Dec 2026): the slow push goes where the picture would stand dead, never into a moment typed by hand; the check of the finished film knows such a moment and reads large words. See docs/CURRENT/SYSTEM.md."""
 import numpy as np
-from whatifs import comiccheck as CC, comicstage as CG, stagerows as SR
+from whatifs import comiccheck as CC, comicshots as CS, comicstage as CG, stagerows as SR
 from tests.test_comicstage import clock, row
 from tests.test_stagecheck import N, picture, make, rec, row as srow, small, texts      # noqa: F401 (small: the short film's own bounds)
 
@@ -30,6 +30,15 @@ def test_no_picture_stands_longer_than_a_second_after_its_push():
     for w in c["words"]: w["t0"] *= 2; w["t1"] *= 2      # shots of four seconds
     got = CG.pushes(rows, c); assert got and all(i * 100 + 100 - b <= SR.PUSH_STAND_S * SR.FPS for i, (_a, b) in got.items())
     assert CG.push_size(25) == SR.PUSH_RATE * 25 and CG.push_size(25) < CG.push_size(75) < SR.PUSH_RATE * 75
+
+
+def test_a_picture_in_which_nobody_acts_is_pushed_in_on_to_its_end():
+    """The second whole film: the push stopped a second before the end of each shot, and twelve pictures froze for 0.9 to 1.0 s (the limit is 0.8)."""
+    rows, c = many(8)
+    for w in c["words"]: w["t0"] *= 2; w["t1"] *= 2
+    rows[3] = dict(rows[3], who=[dict(p, action="idle", to_spot=None) for p in rows[3]["who"]]); c["lines"][3]["who"] = ""
+    got = CG.pushes(rows, c); sp = CS.spans(rows, c, SR.FPS); assert all(sp[i][1] - b <= 0.8 * SR.FPS for i, (_a, b) in got.items())
+    assert got[3][1] == sp[3][1]
 
 
 def hand_film(tmp_path, own):
@@ -66,3 +75,12 @@ def test_the_finished_sound_is_as_loud_as_every_other_film_of_ours(tmp_path, set
     rows = [{"line": 0, "word": 0, "kind": "pair", "who": [{"person": "hero", "pose": "stand", "face": "calm", "at": [0.4, 0.9], "scale": 1.0}], "move": "", "sound": ""}]
     got = CF.sound({"id": "SC1"}, {"rows": rows, "plan": {}}, {"clock": clock, "seconds": 8.0, "units": [{"line": 0, "start": 0.0, "end": 7.9, "words": clock["words"]}]}, str(tmp_path))
     lu, pk = AB.loudness(got["path"]); assert -17.5 <= lu <= -11.5 and pk <= -0.5 and got["missed"] == [], (lu, pk, got["missed"])
+
+
+def test_two_together_in_the_narrow_bus_are_not_seen_from_the_floor():
+    """The practice film's bus: two who stand beside each other were taken from so near that the camera looked 33 degrees up: a ceiling, and two faces cut by the lower edge."""
+    from tests.test_stageshot import js
+    bus = {"front": {"p": [4.85, 1.95, 0.15], "look": [-5, 1.25, 0], "fov": 58}, "left": {"p": [-5.0, 2.08, -0.3], "look": [4.5, 1.15, 0.45], "fov": 56}, "right": {"p": [4.3, 1.7, 0.75], "look": [-4, 1.2, -0.55], "fov": 56}}
+    shots = [{"cam": {"view": v, "on": "all", "size": z, "move": "still"}, "people": {"a": {"x": 1.6, "z": 0.0, "look": -1.14}, "b": {"x": 0.62, "z": 0.45, "look": 2.0}}, "things": {}, "say": ["a"]} for v in bus for z in ("waist", "whole")]
+    got = js("D.L.map(s => { const c = S.camera(s.cam, D.V, s.people, {}, 16/9, 0, null, S.picks([s], D.V, 16/9)[0]); return [s.cam.view + s.cam.size, Math.atan2(c.look[1] - c.p[1], Math.hypot(c.look[0] - c.p[0], c.look[2] - c.p[2])) * 57.3, S.headBox(c, s.people.a, 16/9), S.headBox(c, s.people.b, 16/9)]; })", L=shots, V=bus)
+    for name, up, a, b in got: assert up <= 15 and a and b and min(a[2], b[2]) > 0.05 and min(a[0], b[0]) > 0 and max(a[1], b[1]) < 1, (name, round(up), a, b)
