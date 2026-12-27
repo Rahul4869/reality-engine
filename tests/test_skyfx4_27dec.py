@@ -87,3 +87,8 @@ def test_an_army_that_stands_still_breathes(tmp_path):
 def test_far_rows_stand_in_no_pattern():
     from whatifs.skyfx4 import places
     r = places({}, 9 / 16); o = np.array([((q["x"][q["x"] > .9][0] - .9) / (q["s"] * .80)) for q in r[:60]]); assert np.abs(np.exp(2j * np.pi * np.diff(o, 2)).mean()) < .4      # from row to row the shift itself must not run on evenly
+
+
+def test_the_ripple_is_born_round_not_with_cut_sides(tmp_path):
+    p = painted(tmp_path); q = {"piece": "ranks", "horizon": .3, "rows": 40, "t0": .5, "speed": .95, "pics": [p]}; high = lambda t: (np.abs(pic(t, q) - pic(t, {**q, "blue": 0})).max(2) > 40).sum(0)
+    for t in (.517, .534, .55): assert high(t).max() > 20 and np.abs(np.diff(high(t)[::8])).max() < 14, t      # its height grows from the edge inward, it is no wall
