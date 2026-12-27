@@ -2,7 +2,7 @@
 # Up to two scenes a public film (setting SCENE_SHORTS, 0 to 2, default 2; first posted 1 day after the film, second 3 days after). Its words, voices and sound are the film's own; at most one small story look picks two of the best three
 # (booked in the film's own stop; code picks alone if it fails or money is short). The road of one scene, each step kept before the next: chosen (tab Stories, kind "scenecut") -> drawn (1080 x 1920, kept in Drive) -> sound + hook + captions -> Specials -> Publishing.
 from __future__ import annotations
-import copy, datetime as dt, json, os, re, shutil, subprocess
+import copy, datetime as dt, json, os, re, shutil, statistics, subprocess
 
 from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, scrub, store
 from whatifs import comicshots as CS, comicstage as CG, setfilm as SF, setplan as SPL, stagerows as SR, storyshort as ST
@@ -19,6 +19,8 @@ FLASH_S = 1.0                          # brief moving flash of the strongest sho
 HOOK_S = 2.5                           # how long the opening hook stands on the first frames
 SECOND_BY_S = 2.0                      # a second person or creature is in the picture by then
 AGAIN_VIEWS = 1500                     # the first scene of a film passed: a second one may be cut early (lifetime.STEP_PASSED)
+LEARN_MIN, LEARN_SIDE, FREE_EVERY = 6, 3, 4      # shown scene Shorts before the choice leans, Shorts a side a lean needs, every fourth pick stays free
+TURN_N, TURN_MAX_S = 5, 32.0                     # five shown and none passed: the next five cut the other way, the consequence way at most so many seconds
 FIRST_AFTER_D, SECOND_AFTER_D = 1, 3   # posting schedule after the long film goes public: first +1 day, second +3 days
 NOT_PUBLIC = "its film is not public yet"
 TRIES = 3                              # so many tries to draw and finish one scene
@@ -45,6 +47,11 @@ def limit():
     return max(0, min(2, n))
 
 def on(): return S("SCENE_ON", bool) and limit() > 0
+
+def learn_on():
+    """Is the scene learning on (cell SCENE_LEARN_ON, shipped TRUE)? Off = the plain choice, the record still kept."""
+    try: return bool(S("SCENE_LEARN_ON", bool))
+    except Exception: return True
 
 def mark(row):
     """(the id of its long film, which scene) of a scene Short, ("", "") for every other row: what its `turns` cell says, "story_scene_of=<id>;story_scene=<n>".
@@ -215,9 +222,166 @@ def _clean_title(text, long_title="", fallback=""):
         s = f"{' '.join(str(long_title or 'One moment').split())[:72]} (one moment)"
     return (s[0].upper() + s[1:])[:90]
 
-def pick_scenes(script, voice, taken=(), n=3):
+def _kind_of(script):
+    """The film's kind in plain words: whatifs/topickinds.py when it exists (another job builds it), else the paper's own word, else "not known"."""
+    try:
+        from whatifs import topickinds as TK      # not built yet: a missing module changes nothing
+        got = TK.kind_of(script) if hasattr(TK, "kind_of") else ""
+        if got: return str(got)
+    except Exception: pass
+    return str(script.get("kind") or (script.get("paper") or {}).get("kind") or (script.get("paper") or {}).get("topic_kind") or "not known")
+
+def scene_about(script, voice, c):
+    """What this scene is, in plain words computed from the paper at its first line: how it opens ("consequence" its first picture already
+    shows the trouble or its result, "deed" somebody acts, else "talk"), the first line's tone, seconds, how many people, place, whether it
+    ends on an answer, a question or a turn, hook words, the film's kind, its place among the picks (rank, set by the picker)."""
+    lines, rows = script["lines"], script["rows"]; by = {}
+    for k, r in enumerate(rows): by.setdefault(int(r.get("line", k)), []).append(k)
+    i, j = int(c["i"]), int(c["j"]); first = lines[i] if 0 <= i < len(lines) else {}
+    first_rows = [rows[k] for k in by.get(i, ())]
+    trouble = bool(first.get("strike") or first.get("danger") or first.get("hurt") or first.get("power") or first.get("moment") or first.get("climax") or first.get("felt") == "suspense"
+                   or str(first.get("face") or "").strip().lower() in STRONG or str(first.get("tone") or "").strip().lower() in HOT_TONES
+                   or any(p.get("face") in STRONG for r in first_rows for p in r.get("who") or [])
+                   or any(b.get("face") in STRONG for r in first_rows for b in r.get("beats") or []))
+    deed = deeds(first_rows) > 0
+    people = set()
+    for k in range(i, j + 1):
+        for rk in by.get(k, ()): people |= _people(rows[rk])
+    pl = list(c.get("places") or dict.fromkeys(str(lines[k].get("place") or "") for k in range(i, j + 1) if lines[k].get("place")))
+    last = lines[j] if 0 <= j < len(lines) else {}
+    ends = "question" if _asks(last) else "answer" if (_answer(lines, i, j) or last.get("pay") or last.get("decides") or last.get("climax")) else "turn"
+    first_face = bool(any(p.get("face") in STRONG for r in first_rows for p in r.get("who") or [])
+                      or any(b.get("face") in STRONG for r in first_rows for b in r.get("beats") or [])
+                      or any((r.get("camera") or {}).get("size") in ("face", "eyes") for r in first_rows))
+    try: at = times(voice)
+    except Exception: at = {}
+    tail = round(float(c["t1"]) - at[j][1], 3) if j in at and c.get("t1") is not None else 0.0
+    sec = round(float(c.get("seconds") or 0), 2); hook = str(c.get("hook") or "")
+    return {"opens": "consequence" if trouble else "deed" if deed else "talk",
+            "first_tone": str(first.get("tone") or "").strip().lower(), "seconds": sec,
+            "length": "short" if sec <= TURN_MAX_S else "long", "people": len(people),
+            "place": pl[0] if pl else "", "places": pl, "ends": ends, "hook": hook, "hook_words": hook.split(),
+            "kind": _kind_of(script), "rank": int(c.get("rank") or 0), "first_face": first_face, "first_deed": bool(deed),
+            "tail_s": tail, "turned": str(c.get("turned") or ""), "lean": str(c.get("lean") or "free")}
+
+def _dim(about, dim):
+    if dim == "length": return str((about or {}).get("length") or ("short" if float((about or {}).get("seconds") or 0) <= TURN_MAX_S else "long"))
+    return str((about or {}).get(dim) or "")
+
+def lean_weights(history):
+    """{(opening/length/ending, value): +1/-1}: from LEARN_MIN shown scene Shorts of ours on, a value whose Shorts' median views beat our
+    own overall median gets +1, below it -1, each only with at least LEARN_SIDE Shorts on both sides. No other channel's numbers ever enter."""
+    hs = [h for h in (history or []) if isinstance(h, dict) and isinstance(h.get("about"), dict) and h.get("views") is not None]
+    if len(hs) < LEARN_MIN: return {}
+    try: med = statistics.median([float(h["views"]) for h in hs])
+    except Exception: return {}
+    out = {}
+    for dim in ("opens", "length", "ends"):
+        for v in {_dim(h["about"], dim) for h in hs} - {""}:
+            grp = [float(h["views"]) for h in hs if _dim(h["about"], dim) == v]
+            if len(grp) < LEARN_SIDE or len(hs) - len(grp) < LEARN_SIDE: continue
+            gm = statistics.median(grp)
+            if gm > med: out[(dim, v)] = 1
+            elif gm < med: out[(dim, v)] = -1
+    return out
+
+def _lean_tier(about, weights):
+    """-3..3: the small bonus/malus of one scene's opening, length and ending together (0 = no lean)."""
+    return sum(weights.get((d, _dim(about, d)), 0) for d in ("opens", "length", "ends")) if weights else 0
+
+def _consequence_way(about):
+    """The consequence way of cutting: opens on the trouble already there, at most TURN_MAX_S seconds, a face or a deed at its opening, ends on the answer."""
+    return bool((about or {}).get("opens") == "consequence" and float((about or {}).get("seconds") or 0) <= TURN_MAX_S
+                and ((about or {}).get("first_face") or (about or {}).get("first_deed")) and (about or {}).get("ends") == "answer")
+
+def _other_way(about):
+    """The opposite way: opens on a deed or talk (not the consequence), runs longer, ends on a question (not the answer)."""
+    return bool((about or {}).get("opens") != "consequence" and float((about or {}).get("seconds") or 0) > TURN_MAX_S and (about or {}).get("ends") == "question")
+
+def _way_ok(about, way): return _consequence_way(about) if way == "consequence" else _other_way(about)
+
+def _turn_info(history):
+    """The last TURN_N shown scene Shorts of ours with none passing AGAIN_VIEWS: (the way the next five are cut, their ids, when the last went out) or None.
+    The opposite way when those five were already cut the consequence way."""
+    hs = [h for h in (history or []) if isinstance(h, dict) and h.get("views") is not None]
+    if len(hs) < TURN_N: return None
+    last = hs[-TURN_N:]
+    try:
+        if any(float(h["views"]) >= AGAIN_VIEWS for h in last): return None
+    except Exception: return None
+    return {"way": "other" if all(_consequence_way(h.get("about") or {}) for h in last) else "consequence",
+            "ids": [str(h.get("ep") or "") for h in last], "at": str(last[-1].get("at") or "")}
+
+def _turned_count(way, since=""):
+    """How many scene Shorts were already made the turned way since the five that turned it (their records say so)."""
+    n = 0
+    try: got = ST.rows(KIND)
+    except Exception: return 0
+    for r in got:
+        try: d = json.loads(r.get("json") or "{}")
+        except Exception: continue
+        for m in (d.get("made") or []) if isinstance(d, dict) else []:
+            ab = m.get("about") or {} if isinstance(m, dict) else {}
+            if ab.get("turned") == way and (not since or str(m.get("at") or "") >= since): n += 1
+    return n
+
+def _say_turn(way, ids, now=None):
+    """Say the turn once: one plain sentence in the log and as one row of the lesson book (whatifs/lessons.py, kind "lesson", its own id)."""
+    sentence = ("Five shown scene Shorts passed none. Next five open on the consequence, last at most 32 seconds, face or deed first, ending on the answer." if way == "consequence"
+                else "Five shown scene Shorts passed none. Next five open another way, run longer, and end on a question.")
+    lid = f"LSN-scene-turn-{way}"; now = now or now_utc()
+    try:
+        from whatifs import lessons as LS
+        have = next((l for rid, l in LS.load_lessons() if rid == lid), None)
+        if have and set(ids) <= set(have.get("for") or []): return
+        LS.save_lesson(lid, {"say": sentence, "sign": "", "from": "ours", "for": list(ids), "against": [], "state": "trying",
+                             "since": iso(now), "tried_in": []}, now=now)
+    except Exception as e: log(f"scene learning: the turn was not written in the lesson book ({scrub(e)[:100]})", "WARN")
+    log(sentence, "INFO")
+
+def _history(learned, now=None):
+    if not learn_on(): return []
+    return [h for h in learned if isinstance(h, dict)] if learned is not None else learn_rows(now)
+
+def _made_count():
+    """How many scene Shorts stand made on record (the free pick counts picks made, shown or not)."""
+    n = 0
+    try: got = ST.rows(KIND)
+    except Exception: return 0
+    for r in got:
+        try: d = json.loads(r.get("json") or "{}")
+        except Exception: continue
+        if isinstance(d, dict): n += sum(1 for m in (d.get("made") or []) if isinstance(m, dict) and m.get("ep"))
+    return n
+
+def _learn_plan(history, made_n):
+    """(weights, free, turn): the lean for this pick. Every FREE_EVERY-th pick is free on purpose; a turn that already made its five is spent."""
+    if not learn_on(): return {}, True, None
+    free = (made_n % FREE_EVERY == FREE_EVERY - 1)
+    turn = _turn_info(history)
+    if turn and _turned_count(turn["way"], turn["at"]) >= TURN_N: turn = None
+    return ({} if free else lean_weights(history)), free, turn
+
+def _apply_learn(cands, weights, free, turn, now=None):
+    """The turn first (only among scenes that already pass every gate today; none that way = the plain choice stands), then each scene's lean tier and mark."""
+    if turn:
+        styled = [c for c in cands if _way_ok(c.get("about") or {}, turn["way"])]
+        if styled:
+            cands = styled
+            for c in cands: c["about"]["turned"] = turn["way"]
+            _say_turn(turn["way"], turn["ids"], now)
+    for c in cands:
+        tier = 0 if (free or not weights) else _lean_tier(c.get("about") or {}, weights)
+        c["lean_bonus"] = tier; c["lean"] = "leaned" if (weights and not free) else "free"
+        if isinstance(c.get("about"), dict): c["about"]["lean"] = c["lean"]
+    return cands
+
+def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None):
     """Pure scene picker: whole lines, 20 to 45 s, one place or two, starts on an impossible act or threat, rising tension, stops on a turn or laugh, never an explanation, never the film's final answer.
-    Returns up to n non-overlapping best candidates using the paper's own marks (strike, face, tone, pushes, places)."""
+    Returns up to n non-overlapping best candidates using the paper's own marks (strike, face, tone, pushes, places).
+    Each carries its record ("about", scene_about) and its lean: from six shown scene Shorts of ours the choice leans a little (lean_bonus tier
+    after the first three marks, marks move only among scenes already passing), every fourth pick free; after five shown with none passing the
+    next five are cut the other way when a scene that way passes. `learned` = the shown history ([] = the plain choice, as before)."""
     lines, rows = script["lines"], script["rows"]
     at = times(voice); sp = _spans(script, voice); big = moments(script); scene = places(lines)
     w_idx = what_if(lines, at)
@@ -272,17 +436,20 @@ def pick_scenes(script, voice, taken=(), n=3):
             title = _clean_title(_said(lines[j]) if (j in big or lines[j].get("joke") or lines[j].get("pay") or lines[j].get("climax")) else (_answer(lines, i, j) or _said(lines[j])), long_title=script.get("title") or "", fallback=_said(lines[i]))
             early_price = price_early(lines, at, i)
             score = (i != w_idx, ends_big, ends_turn, big_one, len(set(pl)) == 1, clean_start, marks_n + push_n, round(min(rise, 2.0), 2), deeds([rows[k] for k in ks]), early_price, round(-abs(dur - 32.0), 2))
-            cands.append({
+            cand = {
                 "i": i, "j": j, "scene": scene[i], "scenes": sc_set, "places": list(dict.fromkeys(pl)),
                 "t0": round(t0, 3), "t1": round(t1, 3), "pre": pre, "flash": False, "w": w_idx if pre else 0, "s": s,
                 "seconds": round(total, 2), "question": _answer(lines, i, j), "hook": hook, "title": title, "score": score,
                 "price_early": early_price,
-            })
-    cands.sort(key=lambda c: (c["score"], -c["i"], -c["j"]), reverse=True)
+            }
+            cand["about"] = scene_about(script, voice, cand); cands.append(cand)
+    weights, free, turn = _learn_plan(_history(learned, now), _made_count() if learned is None else len(_history(learned, now)))
+    cands = _apply_learn(cands, weights, free, turn, now)
+    cands.sort(key=lambda c: (c["score"][:3], c["lean_bonus"], c["score"][3:], -c["i"], -c["j"]), reverse=True)
     out = []
     for c in cands:
         if any(not (c["j"] < x["i"] or c["i"] > x["j"]) for x in out): continue
-        out.append(c)
+        c["about"]["rank"] = len(out); out.append(c)
         if len(out) >= n: break
     return out
 
@@ -371,15 +538,21 @@ def candidates(script, voice, taken=()):
             early = [rows[s]] if pre else [rows[k] for k in ks if sp[k][0] < a + SECOND_BY_S * FPS]
             if len(set().union(*[_people(r) for r in early])) < 2 or rows[s].get("kind") != "scene": continue
             big_one = any(i <= k <= j for k in big)
-            out.append({"i": i, "j": j, "scene": scene[i], "t0": round(t0, 3), "t1": round(t1, 3), "pre": pre, "w": w, "s": s, "seconds": round(total, 2), "question": ask,
-                        "price_early": price_early(lines, at, i),
-                        "score": (big_one, deeds([rows[k] for k in ks]), price_early(lines, at, i), -abs(total - 35.0))})
+            cand = {"i": i, "j": j, "scene": scene[i], "t0": round(t0, 3), "t1": round(t1, 3), "pre": pre, "w": w, "s": s, "seconds": round(total, 2), "question": ask,
+                    "places": [lines[i].get("place")], "hook": "", "price_early": price_early(lines, at, i),
+                    "score": (big_one, deeds([rows[k] for k in ks]), price_early(lines, at, i), -abs(total - 35.0))}
+            cand["about"] = scene_about(script, voice, cand); out.append(cand)
     return out
 
-def choose(script, voice, taken=()):
-    """The one scene to cut, or None: one that holds a big moment before every other, then the one with the most deeds, then the one whose first 5 s hold a "loss" or "price" line, then the one nearest 35 s; of equals the earliest."""
+def choose(script, voice, taken=(), learned=None, now=None):
+    """The one scene to cut, or None: one that holds a big moment before every other, then the lean (as in pick_scenes), then the one with the most deeds, then the one whose first 5 s hold a "loss" or "price" line, then the one nearest 35 s; of equals the earliest."""
     got = candidates(script, voice, taken)
-    return max(got, key=lambda c: (c["score"], -c["i"], -c["j"])) if got else None
+    if not got: return None
+    hist = _history(learned, now)
+    weights, free, turn = _learn_plan(hist, _made_count() if learned is None else len(hist))
+    got = _apply_learn(got, weights, free, turn, now)
+    best = max(got, key=lambda c: (c["score"][:1], c["lean_bonus"], c["score"][1:], -c["i"], -c["j"]))
+    best["about"]["rank"] = 0; return best
 
 
 # ------------------------------------------------------------------ the paper of the upright drawing, its words, its sound
@@ -614,6 +787,66 @@ def views(ep):
     except ValueError: pass
     return max(seen, default=0)
 
+def learn_rows(now=None):
+    """What came of our scene Shorts, from the numbers read anyway (no new request): one {"ep", "lid", "about", "views", "glance", "at3",
+    "watched_pct", "at"} a scene Short at least 7 days public whose record and row stand, oldest first. Only our own Shorts, only ones really
+    shown to strangers (storycold._unshown, the measure turns.py uses; a row YouTube says nothing of falls back to that same feed line on
+    its Lifetime row, or to views_7d alone). The share that stayed is lifetime.standin's (glance/at3) and the average watched from its days.
+    A lost or empty record, a deleted or private one (no address, no row): skipped, nothing stops."""
+    if not learn_on(): return []
+    from whatifs import lifetime as LIFE
+    now = now or now_utc(); out, seen = [], set()
+    try: specials = {str(r.get("id")): r for r in store().rows("Specials")}
+    except Exception: return []
+    try: life_rows = {str(r.get("video_key")): r for r in store().rows(LIFE.TAB)}
+    except Exception: life_rows = {}
+    unshown = {}
+    try:
+        from whatifs import storycold as COLD
+        unshown = {str(sid): bool(u) for sid, u in COLD._unshown()}
+    except Exception: unshown = {}
+    try: story_rows = ST.rows(KIND)
+    except Exception: return []
+    for row in story_rows:
+        try: d = json.loads(row.get("json") or "{}")
+        except Exception: continue
+        if not isinstance(d, dict): continue
+        for m in d.get("made") or []:
+            try:
+                if not isinstance(m, dict): continue
+                ep = str(m.get("ep") or ""); about = m.get("about")
+                if not ep or ep in seen or m.get("failed") or not isinstance(about, dict): continue
+                sp = specials.get(ep)
+                if not sp or not str(sp.get("yt_id") or "").strip() or not mark(sp)[0]: continue
+                lr = life_rows.get(ep) or {}
+                pub = parse_iso(lr.get("published")) or parse_iso(sp.get("made")) or parse_iso(sp.get("ts")) or parse_iso(m.get("at"))
+                if not pub or LIFE.old(pub) or now - pub < dt.timedelta(days=7): continue
+                if sp.get("views_7d") in (None, "") and ep not in life_rows: continue
+                v = views(ep)
+                if ep in unshown:
+                    if unshown[ep]: continue
+                elif lr:
+                    try:
+                        from whatifs import storycold as COLD
+                        if COLD.feed(lr) == "never": continue
+                    except Exception: pass
+                    if v < S("STORY_UNSHOWN_UNDER", float): continue
+                elif v < S("STORY_UNSHOWN_UNDER", float): continue
+                seen.add(ep); glance = at3 = watched = ""
+                if lr:
+                    try:
+                        st_ = LIFE.standin(lr); glance, at3 = st_.get("glance", ""), st_.get("at3", "")
+                    except Exception: glance = at3 = ""
+                    try:
+                        days = LIFE._js(lr.get("days") or "[]") or []
+                        tot = sum(float(x[1]) for x in days if len(x) > 3); wat = sum(float(x[3]) for x in days if len(x) > 3)
+                        watched = round(100 * wat / tot, 1) if tot else ""
+                    except Exception: watched = ""
+                out.append({"ep": ep, "lid": str(m.get("lid") or row.get("id") or ""), "about": dict(about),
+                            "views": float(v), "glance": glance, "at3": at3, "watched_pct": watched, "at": iso(pub)})
+            except Exception: continue
+    out.sort(key=lambda r: (r["at"], r["ep"])); return out
+
 def post_wait(row, now=None):
     """'' when a scene Short may post now, else why it waits: long film must be public on YouTube; 1st Short waits 1 day after the film, 2nd waits 3 days after."""
     lid = scene_of(row)
@@ -704,6 +937,9 @@ def _run(lid, now):
     have = SF._back(film, src, "script"); have.update(SF._back(film, src, "voice"))
     if not {"script", "voice"} <= set(have): st.update(no="its script and voices are not kept", now=None); _keep(lid, st, now); return {"ok": False, "why": st["no"], "id": lid}
     script, voice = _load(os.path.join(src, "script.json")), _load(os.path.join(src, "voice.json")); p = st["now"]
+    if p and not isinstance(p.get("about"), dict):      # a scene chosen before its record: computed now, before anything is drawn
+        try: p["about"] = scene_about(script, voice, p)
+        except Exception: pass
     if not p:
         taken = [x["scene"] for x in st["made"]]
         if script.get("drawer") != "stage": st["no"] = "it was not drawn by our stage"
@@ -713,14 +949,18 @@ def _run(lid, now):
             if queued:
                 c = queued[0]; st["plan"] = queued[1:]
             else:
-                cands = pick_scenes(script, voice, taken=taken, n=3)
+                cands = pick_scenes(script, voice, taken=taken, n=3, now=now)
                 if cands:
                     picked = look_pick(script, voice, cands, lid, limit=max(1, cap - len(good)), long_title=str(long_.get("title") or ""))
                     if picked: c, st["plan"] = picked[0], picked[1:]
                 if c is None:
-                    c = choose(script, voice, taken)
+                    c = choose(script, voice, taken, now=now)
             if not c: st["no"] = "no run of its lines holds a question and its answer with two in the picture" if not st["made"] else "no second scene can be cut of it"
-            else: p = st["now"] = dict(c, ep=f"SH{now:%Y%m%d%H%M%S}", tries=0)
+            else:
+                if not isinstance(c.get("about"), dict):
+                    try: c["about"] = scene_about(script, voice, c)
+                    except Exception: pass
+                p = st["now"] = dict(c, ep=f"SH{now:%Y%m%d%H%M%S}", tries=0)
         _keep(lid, st, now)
         if not p: log(f"scene of {lid}: no Short can be cut of this film: {st['no']}", "INFO", lid); return {"ok": False, "why": st["no"] or "no second scene can be cut of it", "id": lid}
     ep = p["ep"]
@@ -738,7 +978,10 @@ def _run(lid, now):
     return _finish(lid, st, p, long_, script, voice, wd, src, silent, now)
 
 def _closed(lid, st, p, now, out, failed=False, wd=None):
-    st["made"].append({"ep": p["ep"], "scene": p["scene"], "at": iso(now), **({"failed": str(out.get("why"))[:120]} if failed else {})}); st["now"] = None; _keep(lid, st, now)
+    rec = {"ep": p["ep"], "scene": p["scene"], "at": iso(now), "lid": lid}      # its record of what the scene is (and how it was leaned/turned) stays with it, for learn_rows
+    if isinstance(p.get("about"), dict): rec["about"] = p["about"]
+    if p.get("lean"): rec["lean"] = p["lean"]
+    st["made"].append({**rec, **({"failed": str(out.get("why"))[:120]} if failed else {})}); st["now"] = None; _keep(lid, st, now)
     try: SF.clean(p["ep"])
     except Exception as x: log(f"scene of {lid}: its steps stay on the Drive: {scrub(x)[:120]}", "WARN", p["ep"])
     if wd:

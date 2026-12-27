@@ -22,7 +22,9 @@ def _tell(name, text, key):
     log(f"a turn of the plan ({name}): {text}"); NT.send("plan_turn", text, tier="week", dedupe_key=f"plan_turn|{name}|{key}"); return name
 
 def _form(now):
-    """T5: the last TRIED_N Shorts that were really shown to strangers and none passed: the next ones are told in form B (storyshort.FORM_B, read from data/story/form_b.md; without a text nothing turns)."""
+    """T5: the last TRIED_N Shorts that were really shown to strangers and none passed: the next ones are told in form B (storyshort.FORM_B, read from data/story/form_b.md; without a text nothing turns).
+    While STORY_3D_ON is FALSE no 3D story is begun, so this turn writes nothing: the upright scene Shorts turn by scenecut's own five (learn_rows)."""
+    if not S("STORY_3D_ON", bool): return ""
     seen = {sid: n for _w, sid, n in COLD.films()}; rows = {str(r.get("video_key")): r for r in safe_rows(LIFE.TAB)}
     ids = [sid for sid, unshown in COLD._unshown() if not unshown][-TRIED_N:]; best = int(max([max(seen[i], LIFE.counted(rows[i])) for i in ids] or [0]))
     if str(S("STORY_FORM")).strip().upper() == "B" or len(ids) < TRIED_N or best >= LIFE.STEP_PASSED or set(ids) & set(_said().get("form") or []): return ""
