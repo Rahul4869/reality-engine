@@ -71,7 +71,7 @@ def test_e_moments_at_gives_film_seconds_from_the_word_the_end_and_a_silent_line
 def test_g_the_cast_is_the_people_the_stage_draws_and_only_they_have_a_voice(monkeypatch):
     from whatifs import stagerows as SR
     here = os.path.join(os.path.dirname(SR.__file__), "stage")
-    looks = set(re.findall(r"^  (\w+): \{ name:", open(os.path.join(here, "people.js"), encoding="utf-8").read(), re.M)) - {"plain"}
+    looks = set(re.findall(r"^  (\w+): \{ name:", "".join(open(os.path.join(here, f), encoding="utf-8").read() for f in ("people.js", "people_small.js")), re.M)) - {"plain"}
     pairs = dict(re.findall(r"(\w+): '(\w+)'", re.search(r"const NAMES = \{([^}]*)\}", open(os.path.join(here, "paper.js"), encoding="utf-8").read()).group(1)))
     assert {pairs.get(n, n) for n in SR.CAST_TEXT} == looks and all(pairs[a] == b for a, b in SR.CAST_ALSO.items())
     assert CW.read_line({"say": "x", "place": "p", "who": "Tom"})["who"] == "Tom"      # a film of drawings draws anybody

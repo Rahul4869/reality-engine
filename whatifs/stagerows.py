@@ -49,7 +49,7 @@ CROWD_DEEDS = ("stand", "sit", "walk_by", "queue", "look_at", "hold_phone", "cla
 ANIMAL_DEEDS = {"dog": ("stand", "sit", "walk", "trot", "run", "jump", "bark", "wag", "sniff", "look_at", "shake", "freeze"), "cat": ("sit", "walk", "jump", "arch", "wash", "look_at", "sleep"),
                 "pigeon": ("peck", "walk", "fly_off")}      # animals.js; the first word is what one does of whom nothing fitting was said
 SEATS = ("bus", "airport", "car", "classroom", "restaurant")      # the sets whose seats the crowd knows
-STAGE_THINGS = ("pad", "pencil", "note", "booklet", "plate", "fork", "spoon", "bowl", "cup", "umbrella", "umbrella_open", "phone", "suitcase", "coat", "sock", "broom", "strainer", "microphone", "paperBag", "paperStack", "magnet", "jamJar", "guitar", "tuba", "ladder", "envelope", "lanyard", "toyplane", "passport_open", "photostrip", "stamp", "notebook_cover", "keys", "wristphone_case", "briefcase", "glasses", "bus", "chair", "officechair", "cake", "passport", "plane", "boardingpass", "ticket", "doorway", "canoe", "foldingchair", "photocamera", "stopsign", "sheetline", "kettle", "fridge", "ticketdesk", "moving_box", "washing_basket", "trolley_caserow")      # ALL in whatifs/stage/things.js, by the name the drawer calls it
+STAGE_THINGS = ("pad", "pencil", "note", "booklet", "plate", "fork", "spoon", "bowl", "cup", "umbrella", "umbrella_open", "phone", "suitcase", "coat", "sock", "broom", "strainer", "microphone", "paperBag", "paperStack", "magnet", "jamJar", "guitar", "tuba", "ladder", "envelope", "lanyard", "toyplane", "passport_open", "photostrip", "stamp", "notebook_cover", "keys", "wristphone_case", "briefcase", "glasses", "bus", "chair", "officechair", "cake", "passport", "plane", "boardingpass", "ticket", "doorway", "canoe", "foldingchair", "photocamera", "stopsign", "sheetline", "kettle", "fridge", "ticketdesk", "moving_box", "washing_basket", "trolley_caserow", "car", "van", "motorbike", "bicycle", "piano", "televisions", "television", "pram")      # ALL in whatifs/stage/things.js, by the name the drawer calls it
 THING_ALIASES = {      # the other names people use for the stage's things, each read as the stage's own name (stagewrite.norm); a name that would draw a wrong picture is left out (a backpack is not a suitcase)
     "writing pad": "pad", "drawing pad": "pad", "notepad": "pad", "paper pad": "pad", "scratch pad": "pad",
     "lead pencil": "pencil", "graphite pencil": "pencil",
@@ -106,7 +106,15 @@ THING_ALIASES = {      # the other names people use for the stage's things, each
     "ticket desk": "ticketdesk", "ticket counter": "ticketdesk",
     "moving box": "moving_box", "cardboard box": "moving_box", "removal box": "moving_box", "packing box": "moving_box",
     "laundry basket": "washing_basket", "laundry hamper": "washing_basket", "wash basket": "washing_basket",
-    "luggage trolley": "trolley_caserow", "airport trolley": "trolley_caserow", "suitcase trolley": "trolley_caserow", "trolley with suitcases": "trolley_caserow"}
+    "luggage trolley": "trolley_caserow", "airport trolley": "trolley_caserow", "suitcase trolley": "trolley_caserow", "trolley with suitcases": "trolley_caserow",
+    "town car": "car", "small car": "car", "motor car": "car",
+    "ice cream van": "van", "icecream van": "van", "ice cream truck": "van",
+    "motorcycle": "motorbike", "motor bike": "motorbike", "power bike": "motorbike",
+    "bike": "bicycle", "push bike": "bicycle", "pedal cycle": "bicycle",
+    "upright piano": "piano", "old piano": "piano", "home piano": "piano",
+    "stack of televisions": "televisions", "three televisions": "televisions", "televisions in boxes": "televisions",
+    "tv": "television", "telly": "television", "television set": "television",
+    "baby carriage": "pram", "perambulator": "pram", "pram cart": "pram"}
 
 def _thing_key(v):
     return " ".join(re.sub(r"[-_]+", " ", str(v).strip().lower()).split())
@@ -262,7 +270,14 @@ CAST_TEXT = {"hero": "curly dark hair, glasses, a green cardigan, one orange soc
              "brother": "a broad man of 34, short dark curls, trimmed beard, orange bomber jacket, easy stance",
              "girl": "a 9-year-old girl, two bunches of hair, red-and-cream striped jumper, blue dungarees, a plaster on her chin",
              "doctor": "a 45-year-old woman, dark brown skin, short grey-black natural hair, white coat over dark green, stethoscope",
-             "hero_old": "the hero at 65, grey thinner curls, same glasses, same green cardigan darned at the elbow, slightly bent"}
+             "hero_old": "the hero at 65, grey thinner curls, same glasses, same green cardigan darned at the elbow, slightly bent",
+             "mayor": "a heavy man of 60, silver hair combed back, dark blue suit, red tie, a gold chain of office, one black shoe and one brown shoe",
+             "waiter": "a tall thin man of 30, black waistcoat over a white shirt, bow tie, thin moustache, a white cloth over his forearm",
+             "barber": "a round man of 50, pale blue tunic buttoned at the side, a comb in his chest pocket, thinning dark curls",
+             "gymman": "a small slim man of 30, a yellow headband, a bright red vest, bare arms, a towel round his neck",
+             "oldman": "a small man of 80 bent forward, a flat cap, a brown cardigan, big ears, round glasses",
+             "firechief": "a broad man of 50, a dark red coat with two pale bands, a white helmet, a grey moustache",
+             "nurse": "a woman of 28, dark brown skin, hair tied up in a bun, a mint green tunic and trousers, a small watch pinned on her chest"}
 CAST_ALSO = {"boss": "grubb"}      # a name the stage draws as one of them
 
 

@@ -1,6 +1,7 @@
 // PEOPLE: each person is data for the same skeleton. person('nina') -> a Figure. passer(n) -> the n-th near passer-by.
 import * as THREE from 'three';
 import { Figure } from './figure.js'; import { FACES } from './face.js'; import { V, Loft, box, tube } from './shapes.js'; import { bake } from './figure_batch.js'; import { clamp } from './motion.js';
+import { SMALL } from './people_small.js';
 export { Figure, FACES };
 const SKIN = { warm: { skin: '#ea965b', skinSh: '#cb7446', lid: '#d9844f' }, pale: { skin: '#f3b98f', skinSh: '#d18d6c', lid: '#e2a07c' }, rose: { skin: '#eda184', skinSh: '#c87764', lid: '#db8b72' }, brown: { skin: '#a8663e', skinSh: '#7f4829', lid: '#955834' }, deep: { skin: '#7b4a33', skinSh: '#583122', lid: '#6b3f2b' } };
 const INK = { ink: '#170f1c', white: '#fff4dd', mouth: '#4a1420', tongue: '#d9606a', brow: '#1d141c' };
@@ -63,6 +64,7 @@ export const LOOKS = {
   hero_old: { name: 'hero_old', k: 0.97, ...INK, ...SKIN.warm, stubble: '#9e8f8a', tick: '#5c5250', hair: '#b4b8c4', hairSh: '#84899a', brow: '#8d91a0', hairKind: 'curls_old', top: 'cardigan', col: '#64893b', colSh: '#456428', rib: '#4c6f2d', ribSh: '#456428', ribLine: '#2f4a1d', tee: '#f7ead0', teeSh: '#d8c4a0', legs: '#434669', legsSh: '#2f3150', shoe: '#8a4e2b', shoeSh: '#633418', sole: '#3a2016', sock: '#ff7d1c', sockSh: '#db5c0c', feet: ['shoe', 'sock'], glasses: { col: '#5a2f22' }, stoop: 0.11, jut: 0.020, armR: 0.94, legR: 0.94, armOut: 0.04, extra: elbowDarn('#c99a56', '#7d5426'),
     dims: { shW: 0.138, hipW: 0.078, neck: 0.080 }, head: { jaw: 0.92, cheek: -0.02, chin: 0.006 }, face: { crook: 0.0030, age: 0.88, brow: 1.08 } },
   plain: { name: 'plain', iris: '#5f7a44', k: 0.98, ...INK, ...SKIN.pale, hair: '#6b4630', hairSh: '#4a2e20', brow: '#4a2e20', hairKind: 'parting', top: 'jacket', col: '#3f8f8a', colSh: '#2a6466', trim: '#378079', trimSh: '#245655', tee: '#f3ead6', teeSh: '#cfc0a8', points: 1, legs: '#4a4a58', legsSh: '#33333f', shoe: '#4a2e24', shoeSh: '#301c18', sole: '#1c1012', feet: 'shoe', head: { jaw: 1.05 }, face: { crook: 0.0024, age: 0.25, brow: 0.9, er: 0.92, mw: 0.95 } },
+  ...SMALL,
 };
 // passer(n): neighbours in n differ in build, hair, coat, colour, skin. All grown-up.
 const BUILDS = [{ k: 1.02 }, { k: 0.92, hand: 0.9, fat: 0.88, armR: 0.86, legR: 0.86, neckR: 0.042, dims: { shW: 0.124 }, headK: 0.96, head: { w: 0.95, jaw: 0.82, sq: -0.3 }, girth: [[-1, 1, 1, 1], [0.2, 0.84, 0.9, 0.92], [0.7, 0.88, 0.98, 0.94], [1.02, 0.84, 0.86, 0.86]], f: 1 }, { k: 1.0, armR: 1.28, legR: 1.24, neckR: 0.070, armOut: 0.2, dims: { shW: 0.172, hipW: 0.094, neck: 0.065 }, head: { w: 1.05, jaw: 1.24, cheek: 0.05, sq: -0.3 }, girth: [[-0.3, 1.25, 1.3, 1.25], [0.2, 1.36, 1.75, 1.3], [0.6, 1.24, 1.5, 1.25], [0.84, 1.16, 1.2, 1.2], [1.02, 1.36, 1.25, 1.25]] },

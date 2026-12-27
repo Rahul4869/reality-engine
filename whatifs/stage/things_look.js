@@ -25,7 +25,17 @@ export async function film(R, W, H, grab, q, log) {
     ['ticketdesk', { striped: true, text: 'ABC' }], ['ticketdesk', { striped: true }, 'front', undefined, 'front'],
     ['moving_box', {}], ['moving_box', {}, 'front', undefined, 'front'],
     ['washing_basket', {}], ['washing_basket', {}, 'front', undefined, 'front'],
-    ['trolley_caserow', {}], ['trolley_caserow', {}, 'front', undefined, 'front']];
+    ['trolley_caserow', {}], ['trolley_caserow', {}, 'front', undefined, 'front'],
+    ['car', { lamps: true, roll: 0.7 }], ['car', {}, 'front', undefined, 'front'],
+    ['van', {}, 'open', 1], ['van', {}, 'shut', 0],
+    ['motorbike', {}], ['motorbike', {}, 'front', undefined, 'front'],
+    ['bicycle', {}], ['bicycle', {}, 'front', undefined, 'front'],
+    ['piano', {}, 'open', 1], ['piano', {}, 'front', 1, 'front'],
+    ['televisions', {}], ['televisions', {}, 'front', undefined, 'front'],
+    ['television', { show: '#7fb8d8' }], ['television', { show: '#e88aa8' }, 'front', undefined, 'front'],
+    ['pram', {}], ['pram', {}, 'front', undefined, 'front'],
+    ['ladder', {}], ['ladder', { lean: 0.35 }, 'leaning', undefined],
+    ['suitcase', {}], ['suitcase', {}, 'front', undefined, 'front']];
   for (const [n, o, tag, k, view] of list) {
     const t = T.ALL[n](o); if (t.open && k !== undefined) t.open(k); else if (t.open && tag === 'shut') t.open(0);
     if (t.fold && k !== undefined) t.fold(k); if (t.bend && k !== undefined) t.bend(k); if (t.flash && k !== undefined) t.flash(k);

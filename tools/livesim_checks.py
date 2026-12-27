@@ -44,7 +44,7 @@ def last_held(sp):
 def shape(text): return re.sub(r"\s+", " ", re.sub(r"\d+", "#", re.sub(r"SH\d{12}|A\d{16,}|https?://\S+", "", text))).strip()[:160].lower()
 
 def day(life, d, pr):
-    from tools import livesim as L; from tools.livesim_world import BOOKED, RUPEE, UNBILLED
+    from tools import livesim as L; from tools.livesim_world import BOOKED, RUPEE, UNBILLED; from whatifs import notify as NT
     w = life.world; t1 = L.START + (d + 1) * 86400; t0 = t1 - 86400; D = L.day_of(t0); mk = D[:7]; S_ = life.seen; sp = [r for r in w.rows("Specials") if r.get("kind") == "short"]
     made = [r for r in sp if str(r.get("made") or "").strip() and str(r.get("ts", "")).startswith(D)]; held = [r for r in sp if str(r.get("ts", "")).startswith(D) and str(r.get("status") or "").startswith(SHORT_BAD)]
     pub = [(t, k, w.videos[k]) for t, k in w.public_log if t0 <= t < t1]; led = w.rows("Feature_Ledger"); cost = [r for r in w.rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("ts", "")).startswith(mk)]
@@ -84,7 +84,7 @@ def day(life, d, pr):
         age = (t1 - L.t_of(r.get("ts"))) / 86400 if r.get("ts") else 0
         if str(r.get("status") or "").startswith(("AWAITING", "MAKING", "QUEUED", "VOICE", "UPLOAD", "WAIT", "PENDING")) and age > 5: life.brk("waits", f"a Short stays '{str(r['status'])[:40]}' for more than 5 days", why=str(r["id"])[:2])
     for r in w.rows("Owner_Actions"):
-        if r.get("status") == "OPEN" and r.get("created") and (t1 - L.t_of(r["created"])) / 86400 > 15: life.brk("waits", f"a question to him of kind {r.get('kind')} stays open for more than 15 days")
+        if r.get("status") == "OPEN" and r.get("created") and (t1 - L.t_of(r["created"])) / 86400 > 15 and not (NT.KINDS.get(r.get("kind"), (NT.CARD,))[0] == NT.INFORM and L.t_of(r.get("expires_at")) > t1): life.brk("waits", f"a question to him of kind {r.get('kind')} stays open for more than 15 days")
     if pr.get("paused") is True and D > L.day_of(L.START): life.brk("paused", "the channel is paused though nobody paused it")
     if pr.get("judge") is False: life.brk("judge", "the film judge is not proven: no Short may start", why=str(pr.get("judge_why"))[:200])
     if getattr(life, "special", {}).get("story"): story(life, sp, D)

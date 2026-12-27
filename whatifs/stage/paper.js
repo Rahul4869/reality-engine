@@ -25,7 +25,8 @@ export const HELD = {
   phone: 'glass', wristphone_case: ['glass', { off: [0.17, 0.02, 0] }],
   note: 'card', booklet: 'card', envelope: 'card', notebook_cover: 'card', photostrip: 'card', glasses: 'card',
   boardingpass: ['flatcard', { off: [0.18, 0.035, 0] }], ticket: ['flatcard', { off: [0.18, 0.035, 0] }], passport: ['flatcard', { off: [0.16, 0.03, 0] }],
-  toyplane: ['flat', { off: [0.19, 0.04, 0.01] }], plane: ['flat', { off: [0.19, 0.04, 0.01] }]
+  toyplane: ['flat', { off: [0.19, 0.04, 0.01] }], plane: ['flat', { off: [0.19, 0.04, 0.01] }],
+  televisions: ['up', { face: 'hd', off: [0.30, 0.03, 0] }], television: ['up', { face: 'hd', off: [0.30, 0.03, 0] }]
 };
 // hang a thing in a hand: its grip point (o.grip, in its own metres) sits where the palm closes. Without a HELD class the thing's own
 // axes lie along the hand's (x to the thumb, y along the fingers, z out of the palm) at wr + hd*0.08, as it always has, and a card with
