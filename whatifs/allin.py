@@ -23,11 +23,12 @@ def _share(days, n): a, b = int(GH_MOST[True]), int(GH_MOST[False]); return -(-(
 def cells(public="read", now=None):
     """The five cells the tap writes (DUET/JOB26/TAP_FIGURES.md section 1: constants, never computed from spend). Ruling 8.3: GitHub's most follows
     machine_time.repo_public (read once a run; None = unread counts as private) and the cap cells are Rs 13,500 less it: public 250 / 13,250,
-    private 2,000 / 11,500, in the month of the flip only for its private days (_private_most). 26 Dec: with the drawing on Modal (cell STAGE_WHERE) no minute of GitHub is counted for it: a private month is 250 / 13,250 too."""
+    private 2,000 / 11,500, in the month of the flip only for its private days (_private_most). 26 Dec: with the drawing on Modal (stagejob.where) no minute of GitHub is counted for it: a private month is 250 / 13,250 too."""
     if public == "read":
         from whatifs import machine_time as MT
         public = MT.repo_public()
-    gh = GH_MOST[True] if public is True or str(S("STAGE_WHERE") or "").strip().lower() == "modal" else str(_private_most(now)); cap = str(int(ALL_IN) - int(gh))
+    from whatifs import governor as G, stagejob as SJ
+    gh = GH_MOST[True] if public is True or (G.long_first() and SJ.where(public) == "modal") else str(_private_most(now)); cap = str(int(ALL_IN) - int(gh))
     return (("BUDGET_ALL_IN_INR", ALL_IN), ("GITHUB_MONTH_MOST_INR", gh), ("BUDGET_FLOOR_INR", cap), ("BUDGET_CEILING_INR", cap), ("ELEVEN_MONTH_USD", "20"))
 OVERRIDES = {"2026-12": "15203"}                        # the month the tap names stands at its own figure (the other keys of the cell are his and kept). JOB 34A A1: December = Rs 20,000 less GitHub's December most at Rs 117 (USD 41 x 117 = Rs 4,797), no cover held out (it was 13,140)
 DROPPED = ("2027-01",)                                  # JOB 34A A1: no January entry - the tap takes the push's own January figure out, so January reads the cells like every later month (it was 8,340)
