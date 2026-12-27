@@ -1,6 +1,7 @@
 """THE UPRIGHT SCENE: a Short, an Instagram reel and a Facebook reel are one scene of a public film of our stage, drawn again by an upright camera, never cut out of the wide picture. See docs/CURRENT/SYSTEM.md."""
 # Up to two scenes a public film (setting SCENE_SHORTS, 0 to 2, default 2; first posted 1 day after the film, second 3 days after). Its words, voices and sound are the film's own; at most one small story look picks two of the best three
-# (booked in the film's own stop; code picks alone if it fails or money is short). The road of one scene, each step kept before the next: chosen (tab Stories, kind "scenecut") -> drawn (1080 x 1920, kept in Drive) -> sound + hook + captions -> Specials -> Publishing.
+# (booked in the film's own stop; code picks alone if it fails or money is short). Its hook words and title are written per Short by one small call of the film's writer (hook_words, booked in the same stop), picked by code law, else the film's wish shortened by code.
+# The road of one scene, each step kept before the next: chosen (tab Stories, kind "scenecut") -> drawn (1080 x 1920, kept in Drive) -> sound + hook + captions -> Specials -> Publishing.
 from __future__ import annotations
 import copy, datetime as dt, json, os, re, shutil, statistics, subprocess
 
@@ -25,6 +26,7 @@ FIRST_AFTER_D, SECOND_AFTER_D = 1, 3   # posting schedule after the long film go
 NOT_PUBLIC = "its film is not public yet"
 TRIES = 3                              # so many tries to draw and finish one scene
 LOOK_ROLE, LOOK_TOKENS = "gem_flash", 400
+HOOK_STEP, HOOK_ROLE, HOOK_INR = "hookwords", "story_writer", 4.0      # the film's writer, at a small step's rupees (stagewrite.ROOMS_INR's size), through the film's own stop
 STRONG = ("scared", "surprised", "angry", "laugh", "sad")
 QUIET = (None, "", "idle", "talk", "listen", "sit", "stand_up")      # what is no deed
 HOT_TONES = frozenset("shout panic urgent whisper sharp gasp scream tense cold shocked frantic yell".split())
@@ -34,9 +36,16 @@ BAN_RX = re.compile(r"(?i)\bwatch\s+the\s+full\s+(video|story|film)\b")
 
 LOOK_SYS = (
     "You pick the best up to two standalone upright Shorts from three candidate scenes of a story film. "
-    'Answer ONLY with JSON: {"picks": [{"index": 0, "hook": "AT MOST SIX WORDS", "title": "Short title"}]}. '
-    "Rules: hook must be 2 to 6 punchy words a stranger understands immediately; never write 'watch the full video'; "
-    "title must be distinct from the long film's title and under 80 chars."
+    'Answer ONLY with JSON: {"picks": [{"index": 0}]}. '
+    "The words on each Short are written later, per Short, by the film's writer; you only choose which scenes."
+)
+
+HOOKWORDS_SYS = (
+    "You write the words on the picture and the title of ONE upright Short cut from a long film. "
+    'Answer ONLY with this JSON: {"hooks": ["2 to 6 words", "2 to 6 words", "2 to 6 words"], "titles": ["at most 60 letters", "at most 60 letters", "at most 60 letters"]}. '
+    "Each hook stands big on the first frame: it names the impossible thing or the danger in this Short so a stranger who has not seen the film understands it alone. "
+    "It holds you or a person and a deed. No question the first picture already answers, no quote that needs the film before it, and no stock filler words. "
+    "Each title is one short line of at most 60 letters, not the long film's title and not the same words as its hook."
 )
 
 
@@ -186,27 +195,99 @@ def _clean_hook(text, max_words=6):
         w.pop()
     return " ".join(w).upper()
 
+PERSON_WORDS = frozenset("you your yours yourself he she they him her his hers who man woman boy girl guy lady gentleman mother father mom dad sister brother friend boss teacher doctor hero everyone everybody nobody somebody anyone anybody every cat dog baby child kid king queen prince soldier".split())
+DEED_BASE = "move fall drop fly freeze stop turn break open close run hide tell lie steal catch save obey follow chase throw push pull lift float rise scream laugh cry whisper shout point jump walk dance sing read write eat drink pour carry hold watch look see hear touch hit kick bite climb swim drive ride sit stand sleep wake wait stay leave arrive escape attack fight win lose buy sell give take make go come put set cut happen happen".split()
+_GENERIC = frozenset("this watch happens see one moment impossible moments happen".split())
+_DANGER = frozenset(("danger", "trap", "fire", "crash", "fall", "collapse", "explosion"))
+STOP_WORDS = frozenset(w.lower() for w in DANGLE) | frozenset("what if when where who then so with from into over under about there here these those will would could can shall should may might must was were been being have has had does did one two all any just now today really very".split())
+QUESTION_STARTERS = frozenset("who what where when why how can could will would is are did do does".split())
+
+def _stem(w):
+    """A crude stem for matching a hook word against the film's own words (drops/drop, falling/fall, flies/fly)."""
+    w = re.sub(r"[^a-z0-9']", "", str(w or "").lower()).strip("'")
+    if len(w) > 4 and w.endswith("ies"): w = w[:-3] + "y"
+    elif len(w) > 4 and re.search(r"(ches|shes|sses|xes|zes)$", w): w = w[:-2]
+    elif len(w) > 5 and w.endswith("ing"):
+        w = w[:-3]
+        if len(w) > 2 and w[-1] == w[-2]: w = w[:-1]
+    elif len(w) > 4 and w.endswith("ed"):
+        w = w[:-2]
+        if len(w) > 2 and w[-1] == w[-2]: w = w[:-1]
+    elif len(w) > 3 and w.endswith("s") and not w.endswith("ss"): w = w[:-1]
+    return w
+
+_DEED_STEMS = frozenset(_stem(w) for w in DEED_BASE)
+
+def _norm_words(text): return re.findall(r"[a-z0-9']+", str(text or "").lower())
+
+def _content_stems(text):
+    return {_stem(w) for w in _norm_words(text) if len(_stem(w)) >= 3 and w not in STOP_WORDS}
+
+def hook_faults(hook, title="", wish="", seen="", short_text="", outside_text="", persons=(), deeds=(), recent=()):
+    """The hook law, each fault one plain sentence; [] = the hook may stand. Pure: every word is matched against the film's wish, this Short's lines and its first picture."""
+    faults = []; raw = str(hook or ""); clean = _clean_hook(raw, 99); toks = [w.lower().strip("?!.") for w in clean.split()]
+    norm = " ".join(toks)
+    if not 2 <= len(toks) <= 6: faults.append(f"hook has {len(toks)} words, not 2 to 6")
+    stock = any(p in f" {norm} " for p in (" watch this ", " this happen ", " impossible moment ")) or (len(toks) >= 2 and set(toks) <= _GENERIC)
+    if stock: faults.append("stock words say nothing a stranger can name")
+    if not any(t in PERSON_WORDS or t in {str(p).lower() for p in persons} for t in toks): faults.append("no you and no person in it")
+    if not any(_stem(t) in _DEED_STEMS or _stem(t) in {_stem(str(d)) for d in deeds} for t in toks): faults.append("no deed in it")
+    grounded = _content_stems(" ".join(x for x in (wish, seen, short_text) if x))
+    if not any(_stem(t) in grounded for t in toks) and not any(_stem(t) in _DANGER for t in toks):
+        faults.append("names no impossible thing or danger from the film or its first picture")
+    is_question = raw.strip().endswith("?") or clean.endswith("?") or (toks and toks[0] in QUESTION_STARTERS)
+    if is_question and len({_stem(t) for t in toks if t not in STOP_WORDS} & _content_stems(seen)) >= 2:
+        faults.append("a question the first picture already answers")
+    if toks and toks[0] in ("then", "so", "and", "but", "wait"):
+        faults.append("a quote that needs the film before it")
+    elif outside_text and norm and norm in " ".join(_norm_words(outside_text)):
+        faults.append("a quote from the film outside this Short")
+    if title:
+        tn = " ".join(_norm_words(title))
+        if norm and (norm == tn or set(toks) == set(tn.split())): faults.append("the same words as its title")
+    if norm and norm in {" ".join(_norm_words(r)) for r in recent}: faults.append("a recent hook, one of the last ten Shorts' hooks")
+    return faults
+
+def _fit60(s):
+    s = " ".join(str(s or "").split()).strip(" ?!.:;,\"'")
+    if len(s) <= 60: return s
+    cut = s[:60]
+    return (cut.rsplit(" ", 1)[0] if " " in cut else cut).rstrip(" ,;:!?")
+
+def _title_ok(raw, long_title="", hook=""):
+    """A title by law: 2+ words, at most 60 letters, not the long film's, not the hook's words. '' = no."""
+    s = " ".join(BAN_RX.sub("", str(raw or "")).split()).strip("\"' ")
+    if not s or len(s) > 60 or len(s.split()) < 2: return ""
+    if s.lower() == str(long_title or "").strip().lower(): return ""
+    hn, tn = " ".join(_norm_words(hook)), " ".join(_norm_words(s))
+    if hn and (hn == tn or set(hn.split()) == set(tn.split())): return ""
+    return s[0].upper() + s[1:]
+
+def wish_text(script):
+    """The film's wish in one line: the paper's wish, its plan's, its want, else its title."""
+    plan = script.get("plan") if isinstance(script.get("plan"), dict) else {}
+    for src in (script.get("wish"), plan.get("wish"), script.get("want"), script.get("title")):
+        if str(src or "").strip(): return " ".join(str(src).strip().splitlines()[0].split())
+    return ""
+
+def wish_hook(script, lines, i, j, w_idx=-1, seen=""):
+    """The film's own wish shortened by code to 2 to 6 words (the what-if lead off, the first clause that stands whole). '' when no source holds two words."""
+    sources = []
+    for src in (wish_text(script), script.get("title") or ""):
+        if src: sources.append(str(src))
+    if 0 <= w_idx < len(lines): sources.append(_said(lines[w_idx]))
+    sources += [_said(lines[k]) for k in (i, j) if 0 <= k < len(lines)]
+    if seen: sources.append(str(seen))
+    for src in sources:
+        core = WHATIF_LEAD_RX.sub("", str(src)).strip(" ?!.")
+        for cl in CLAUSE_SPLIT_RX.split(core):
+            h = _clean_hook(cl, 6)
+            if 2 <= len(h.split()) <= 6: return h
+    return ""
+
 def _premise_hook(script, lines, i, j, w_idx):
-    """A coherent <=6-word premise or danger hook, never a cut-off line of dialogue without its sense."""
-    cands = []
-    for raw in (script.get("title"), _said(lines[w_idx]) if 0 <= w_idx < len(lines) else ""):
-        if not raw: continue
-        core = WHATIF_LEAD_RX.sub("", str(raw).strip()).strip(" ?!.")
-        core = re.sub(r"(?i)^(you|your)\s+(could|can|were|was|woke\s+up\s+and)\s+", "", core)
-        core = " ".join(core.split())
-        if core:
-            if len(core.split()) <= 6: cands.append(core)      # a longer one is never shortened by code: words taken out of it leave no sense
-    for k in (i, j):
-        if 0 <= k < len(lines):
-            for cl in CLAUSE_SPLIT_RX.split(_said(lines[k])):
-                ws = [x for x in re.sub(r"[^A-Za-z0-9'\-\s]", " ", cl).split() if x]
-                if 3 <= len(ws) <= 6 and ws[-1].upper() not in DANGLE:
-                    cands.append(" ".join(ws))
-    for raw in cands:
-        h = _clean_hook(raw, 6)
-        if 2 <= len(h.split()) <= 6:
-            return h
-    return _clean_hook(_said(lines[i]), 6) or "ONE IMPOSSIBLE MOMENT"
+    """The provisional hook of a candidate: the film's wish shortened by code (hook_words writes the standing one per Short)."""
+    return wish_hook(script, lines, i, j, w_idx)
 
 def _turn_end(lines, i, j, big):
     """True when line j ends on a genuine turn, payoff, climax, or laugh (stronger than a mid-scene strike)."""
@@ -214,13 +295,131 @@ def _turn_end(lines, i, j, big):
     return bool(j in big or l.get("joke") or face == "laugh" or l.get("pay") or l.get("climax") or l.get("decides") or _answer(lines, i, j))
 
 def _clean_title(text, long_title="", fallback=""):
-    """Clean Short title, distinct from the long film's title and free of banned phrases."""
-    s = " ".join(BAN_RX.sub("", str(text or "")).split()).strip("\"' ")
+    """Clean Short title of at most 60 letters, distinct from the long film's title and free of banned phrases."""
+    s = _fit60(BAN_RX.sub("", str(text or "")))
     if not s or s.lower() == str(long_title or "").strip().lower():
-        s = " ".join(BAN_RX.sub("", str(fallback or "")).split()).strip("\"' ")
+        s = _fit60(BAN_RX.sub("", str(fallback or "")))
     if not s or s.lower() == str(long_title or "").strip().lower():
-        s = f"{' '.join(str(long_title or 'One moment').split())[:72]} (one moment)"
-    return (s[0].upper() + s[1:])[:90]
+        base = _fit60(long_title or "")
+        s = (base[:51].rstrip(" ,;:!?") + " - scene") if base and base.lower() == str(long_title or "").strip().lower() else base
+    if not s: s = "A strange scene"
+    return s[0].upper() + s[1:]
+
+def _seen_people(script, voice, c):
+    """(what is seen in the Short's first two seconds, its people, its deeds): the paper's own first shots - who stands there doing what, the lines' seen/shown words and the things held."""
+    rows = script.get("rows") or []; lines = script.get("lines") or []
+    i, j = int(c.get("i") or 0), int(c.get("j") or 0)
+    try:
+        sheet = paper(script, voice, c); shots = [s for s in sheet.get("shots") or [] if int(s.get("from") or 0) < 2 * FPS]
+    except Exception:
+        shots = []
+    if not shots:
+        first_lines = ([int(c["w"])] if c.get("pre") and str(c.get("w") or "").lstrip("-").isdigit() else []) + [i]
+        shots = [{"row": k} for k, r in enumerate(rows) if int(r.get("line", k)) in first_lines]
+    parts, persons, actions = [], set(), set()
+    def take(r, keep):
+        for p in r.get("who") or []:
+            if p.get("person"): persons.add(str(p["person"]).lower())
+            if p.get("action"): actions.add(str(p["action"]).lower())
+            if keep and p.get("person"): parts.append(f"{p['person']} {p.get('action') or 'is there'}")
+        for b in r.get("beats") or []:
+            if b.get("person"): persons.add(str(b["person"]).lower())
+            if b.get("action"): actions.add(str(b["action"]).lower())
+        if keep:
+            for t in r.get("things") or []:
+                name = str(t.get("name") or "") if isinstance(t, dict) else str(t or "")
+                if name.strip(): parts.append(name.strip())
+    for sh in shots:
+        k = int(sh.get("row") or 0); r = rows[k] if 0 <= k < len(rows) else {}
+        ln = int(r.get("line", k)) if r else k
+        line = lines[ln] if 0 <= ln < len(lines) else {}
+        for fld in ("seen", "shown"):
+            if str(line.get(fld) or "").strip(): parts.append(str(line[fld]).strip())
+        take(r, True)
+    for r in rows:      # the people and deeds of the whole Short stand beside the first picture
+        if i <= int(r.get("line", 0)) <= j: take(r, False)
+    return "; ".join(dict.fromkeys(parts)), persons, actions
+
+def recent_hooks(n=10):
+    """The hooks of our last n made scene Shorts, newest first (their made records on tab Stories): a new hook is never one of these."""
+    out = []
+    try: got = ST.rows(KIND)
+    except Exception: return []
+    for r in reversed(got):
+        try: d = json.loads(r.get("json") or "{}")
+        except Exception: continue
+        for m in reversed(d.get("made") or []) if isinstance(d, dict) else []:
+            if not isinstance(m, dict): continue
+            h = str((m.get("about") or {}).get("hook") if isinstance(m.get("about"), dict) else "" or m.get("hook") or "").strip()
+            if h: out.append(h)
+            if len(out) >= n: return out
+    return out
+
+class _HookPurse:
+    """The film's money stop for the hook-words step, which comicwrite's price table does not hold (stagewrite._Small's way): sized at HOOK_INR, refused before the ask when the film's own stop has no room."""
+    def __init__(self, lid): self.ep = str(lid); self.usual = self.top = 0.0; self.keep = 0.0
+
+    def call(self, ask, step, system, prompt, role=None):
+        from whatifs import comicfilm as CF, comicwrite as CW
+        role = role or HOOK_ROLE; mt = CW.sized(role, HOOK_INR, system, prompt); need = CW.most(role, system, prompt, mt)
+        had = float(CF._had(self.ep) or 0); stop = _film_stop(self.ep)
+        if had + need + self.keep > stop: raise CW.Held(f"money: Rs {had:.0f} spent + Rs {need:.0f} at most for {step} is over Rs {stop:.0f}")
+        self.usual += CW.price(role, (CW._in(system, prompt), mt)); self.top += need
+        return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
+
+def _fallback_title(script, lines, c, hook, long_title=""):
+    """A lawful title when the writer gave none: the wish, then the hook's own words, then the Short's first line."""
+    for cand in (wish_text(script), str(hook or "").title(), _said(lines[int(c.get("i") or 0)]) if lines else ""):
+        t = _title_ok(_fit60(cand), long_title, hook)
+        if t: return t
+    return _clean_title(str(hook or "") or wish_text(script), long_title, _said(lines[int(c.get("i") or 0)]) if lines else "")
+
+def hook_words(script, voice, c, lid, long_title="", ask=None, recent=None):
+    """The Short's hook and title: ONE small call of the film's writer (comicwrite's purse, one more try on an unreadable reply, its fake), given the film's wish in one line, this Short's own lines and what its first two seconds show; code picks the first hook and title that hold the law.
+    The writer away, no room in the film's stop or the month, the switch off, or every hook breaking the law: the film's wish shortened by code stands, never stock words. Returns {"hook", "title", "words_by"}."""
+    lines = script.get("lines") or []; i, j = int(c.get("i") or 0), int(c.get("j") or 0); w = int(c.get("w") or 0)
+    short_idx = ([w] if c.get("pre") and 0 <= w < len(lines) else []) + [k for k in range(i, j + 1) if 0 <= k < len(lines)]
+    short_text = " ".join(_said(lines[k]) for k in short_idx)
+    outside_text = " ".join(_said(l) for k, l in enumerate(lines) if k not in set(short_idx))
+    seen, persons, actions = _seen_people(script, voice, c)
+    wish = wish_text(script) or (_said(lines[w]) if 0 <= w < len(lines) else "")
+    fb_hook = wish_hook(script, lines, i, j, w if c.get("pre") else -1, seen=seen)
+    def fallback(): return {"hook": fb_hook, "title": _fallback_title(script, lines, c, fb_hook, long_title), "words_by": "wish"}
+    try: on = bool(S("SCENE_HOOKWORDS_ON", bool))
+    except Exception: on = True
+    if not on or not fb_hook and not wish: return fallback()
+    rec = list(recent) if recent is not None else recent_hooks()
+    prompt = ("THE FILM'S WISH (one line): " + wish + "\nTHE SHORT'S LINES:\n" + "\n".join(_said(lines[k]) for k in short_idx)
+              + f"\nSEEN IN ITS FIRST TWO SECONDS: {seen}\nLong film title: {long_title or script.get('title') or ''}"
+              + "\nHooks already used by our last ten Shorts (do not repeat): " + "; ".join(rec))
+    from whatifs import comicwrite as CW, governor as G
+    try: need = CW.most(HOOK_ROLE, HOOKWORDS_SYS, prompt, CW.sized(HOOK_ROLE, HOOK_INR, HOOKWORDS_SYS, prompt))
+    except Exception: need = 0.0
+    if need:
+        ok, why = G.extras_allowed(need, kind="film", ref=str(lid))
+        if not ok:
+            log(f"scene of {lid}: its hook words skipped ({scrub(why)[:120]}); the film's wish shortened stands", "INFO", lid); return fallback()
+    def read(d):
+        if not isinstance(d, dict): raise ValueError("the reply is not an object")
+        hooks, titles = d.get("hooks"), d.get("titles")
+        if not isinstance(hooks, list) or not isinstance(titles, list): raise ValueError("hooks and titles must be lists")
+        hooks = [str(h) for h in hooks if str(h).strip()]; titles = [str(t) for t in titles if str(t).strip()]
+        if not hooks or not titles: raise ValueError("hooks and titles are empty")
+        return hooks, titles
+    try:
+        hooks, titles = CW.ask_read(_HookPurse(lid), ask or CW._door, HOOK_STEP, HOOKWORDS_SYS, prompt, read, role=HOOK_ROLE)
+    except Exception as e:
+        log(f"scene of {lid}: its hook words were not written ({type(e).__name__}: {scrub(e)[:120]}); the film's wish shortened stands", "INFO", lid); return fallback()
+    title = ""
+    for t in titles:
+        title = _title_ok(t, long_title)
+        if title: break
+    for h in hooks:
+        if hook_faults(h, title=title, wish=wish, seen=seen, short_text=short_text, outside_text=outside_text, persons=persons, deeds=actions, recent=rec): continue
+        hook = _clean_hook(h, 6)
+        return {"hook": hook, "title": title or _fallback_title(script, lines, c, hook, long_title), "words_by": "writer"}
+    log(f"scene of {lid}: every written hook broke the law; the film's wish shortened stands", "INFO", lid)
+    return fallback()
 
 def _kind_of(script):
     """The film's kind in plain words: whatifs/topickinds.py when it exists (another job builds it), else the paper's own word, else "not known"."""
@@ -454,10 +653,10 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None):
     return out
 
 def _code_pick(script, cands, n=2, long_title=""):
-    """Deterministic code-only fallback when the small story look fails or money is short."""
+    """Deterministic code-only provisional picks when the small story look fails or money is short: the wish shortened by code, replaced per Short by hook_words before anything is finished."""
     out = []
     for c in cands[:n]:
-        hook = _clean_hook(c.get("hook") or _said(script["lines"][c["i"]]), 6) or "WATCH THIS HAPPEN"
+        hook = _clean_hook(c.get("hook") or "", 6) or _premise_hook(script, script["lines"], c["i"], c["j"], -1)
         title = _clean_title(c.get("title") or c.get("question") or _said(script["lines"][c["j"]]), long_title=long_title, fallback=_said(script["lines"][c["i"]]))
         out.append(dict(c, hook=hook, title=title, picked_by="code"))
     return out
@@ -473,7 +672,7 @@ def _film_stop(lid):
     return cap
 
 def look_pick(script, voice, cands, lid, limit=2, ask=None, long_title=""):
-    """ONE small existing story look over up to 3 best candidates: picks up to limit (<=2), writes a hook (<=6 words) and title.
+    """ONE small existing story look over up to 3 best candidates: picks up to limit (<=2) by index only. The hook and title of each Short are written later, per Short, by hook_words.
     Its price is booked in the film's own stop (episode=lid); if it fails or money is short, code picks alone."""
     if not cands or limit <= 0: return []
     top = list(cands[:3]); fb = _code_pick(script, top, limit, long_title)
@@ -503,10 +702,7 @@ def look_pick(script, voice, cands, lid, limit=2, ask=None, long_title=""):
             idx = p.get("index")
             if not isinstance(idx, int) or not (0 <= idx < len(top)) or idx in used: continue
             used.add(idx)
-            c = top[idx]
-            hook = _clean_hook(p.get("hook") or c.get("hook"), 6) or fb[min(len(out), len(fb) - 1)]["hook"]
-            title = _clean_title(p.get("title") or c.get("title"), long_title=long_title, fallback=fb[min(len(out), len(fb) - 1)]["title"])
-            out.append(dict(c, hook=hook, title=title, picked_by="look"))
+            out.append(dict(top[idx], picked_by="look"))
             if len(out) >= limit: break
         return out or fb
     except Exception as e:
@@ -654,7 +850,9 @@ def hook_overlay(text, path):
     """Render an opening hook (<=6 words, no banned phrases) as a 1080x1920 transparent PNG inside clickrules.UPRIGHT_BAND, clear of app buttons. Returns (clean_text, [x0, y0, x1, y1])."""
     from PIL import Image, ImageDraw
     from whatifs import clickrules as CK, drawn as DR
-    W, H = SIZE; clean = _clean_hook(text, 6) or "WATCH THIS"
+    W, H = SIZE; clean = _clean_hook(text, 6)
+    if not clean:
+        Image.new("RGBA", SIZE, (0, 0, 0, 0)).save(path); return "", [0.0, 0.0, 0.0, 0.0]
     words = clean.split()
     lines = [clean] if len(words) <= 3 else [" ".join(words[:(len(words) + 1) // 2]), " ".join(words[(len(words) + 1) // 2:])]
     im = Image.new("RGBA", SIZE, (0, 0, 0, 0)); dr = ImageDraw.Draw(im)
@@ -971,6 +1169,10 @@ def _run(lid, now):
     if not ok: log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True, wd=wd)
     p["tries"] += 1; _keep(lid, st, now)
+    if not p.get("words_done"):      # once per Short, kept before anything is drawn: its hook words and title by the film's writer, or the wish shortened
+        p.update(hook_words(script, voice, p, lid, long_title=str(long_.get("title") or ""))); p["words_done"] = True
+        if isinstance(p.get("about"), dict): p["about"]["hook"] = p["hook"]
+        _keep(lid, st, now)
     one = {"id": ep}; silent = os.path.join(wd, "silent.mp4")
     if "silent" in SF._rows(one): SF._back(one, wd, "silent")
     else:
@@ -992,12 +1194,16 @@ def _closed(lid, st, p, now, out, failed=False, wd=None):
     return out
 
 def title_of(long_title, p):
-    """The Short's own title, never its long film's (two uploads under one title are taken for copies): the picked title or the scene's question."""
+    """The Short's own title of at most 60 letters, never its long film's (two uploads under one title are taken for copies): the written title, else the scene's question, else the hook's words."""
     t = " ".join(BAN_RX.sub("", str(p.get("title") or "")).split()).strip("\"' ")
-    if t and 6 <= len(t) <= 90 and t.lower() != str(long_title).strip().lower(): return t[0].upper() + t[1:]
+    if t and 6 <= len(t) <= 60 and t.lower() != str(long_title).strip().lower(): return t[0].upper() + t[1:]
     q = " ".join(str(p.get("question") or "").split()).strip("\"' ")
-    if q.endswith("?") and 12 <= len(q) <= 90 and q.lower() != str(long_title).strip().lower(): return q[0].upper() + q[1:]
-    return f"{' '.join(str(long_title).split())[:80]} (one moment)"
+    if q.endswith("?") and 12 <= len(q) <= 60 and q.lower() != str(long_title).strip().lower(): return q[0].upper() + q[1:]
+    h = _fit60(str(p.get("hook") or "").title())
+    if h and h.lower() != str(long_title).strip().lower(): return h
+    base = _fit60(long_title or "")
+    if base and base.lower() != str(long_title).strip().lower(): return base
+    return (base[:51].rstrip(" ,;:!?") + " - scene" + (f" {p['scene']}" if p.get("scene") else ""))[:60].rstrip() or "A strange scene"
 
 def _shape(path):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=60)

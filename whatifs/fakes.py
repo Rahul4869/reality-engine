@@ -634,6 +634,33 @@ def _fake_comic_wish(prompt):
         except ValueError: continue
     return json.dumps({"wish": "to be seen"})
 
+def _fake_hookwords(prompt):
+    """27 Dec 2026: the scene Short's hook words and titles, built from the wish, the Short's lines and its first picture in the prompt, so the offline writer holds the law (scenecut.hook_words)."""
+    wish = re.search(r"^THE FILM'S WISH \(one line\): (.*)$", prompt, re.M)
+    wish = wish.group(1).strip() if wish else ""
+    m = re.search(r"SEEN IN ITS FIRST TWO SECONDS: (.*?)(?:\nLong film title:|\Z)", prompt, re.S)
+    seen = m.group(1).strip() if m else ""
+    lines = []
+    if "THE SHORT'S LINES:\n" in prompt:
+        body = prompt.split("THE SHORT'S LINES:\n", 1)[1].split("\nSEEN IN ITS FIRST TWO SECONDS:", 1)[0]
+        lines = [x.strip() for x in body.splitlines() if x.strip()]
+    dangle = {"the", "a", "an", "on", "in", "at", "to", "of", "and", "or", "but", "with", "for", "from", "into", "as", "by"}
+    def shorten(text, n=6):
+        ws = [w.strip(" ?!.,;:") for w in str(text or "").split() if w.strip(" ?!.,;:")][:n]
+        while len(ws) > 2 and ws[-1].lower() in dangle: ws.pop()
+        return " ".join(ws).upper()
+    def fit60(text):
+        s = " ".join(str(text or "").split()).strip(" ?!.")
+        if len(s) > 60:
+            cut = s[:60]; s = (cut.rsplit(" ", 1)[0] if " " in cut else cut).rstrip(" ,;:!?")
+        return (s[0].upper() + s[1:]) if s else s
+    core = re.sub(r"(?i)^\s*what\s+(if|happens\s+if|would\s+happen\s+if)\s+", "", wish).strip(" ?!.")
+    hooks = [shorten(core), shorten(seen.split(";")[0]), shorten(lines[1] if len(lines) > 1 else (lines[0] if lines else core))]
+    hooks = [h for h in hooks if 2 <= len(h.split()) <= 6] or ["YOU SEE THE ROOM CHANGE"]
+    titles = [fit60(wish), fit60(lines[1] if len(lines) > 1 else (lines[0] if lines else wish)), fit60(seen.split(";")[0])]
+    titles = [t for t in titles if t] or [fit60(core)]
+    return json.dumps({"hooks": (hooks + hooks[:1] * 3)[:3], "titles": (titles + titles[:1] * 3)[:3]})
+
 def _fake_comic_ideas(prompt):
     """JOB 75: MAKE ideas of the closed words allowed now, each answering one of the wishes given, a different batch for another brief."""
     from whatifs import comicidea as CI
@@ -666,6 +693,7 @@ def fake_reply(key, prompt):
     if key == "comic_topics": return json.dumps({"top": ["danger_love", "known_disaster", "only_you"], "bottom": ["money_subject"], "new": []})      # JOB K14: a reading that says the start values
     if key == "comic_ourkinds": return json.dumps({"best": ["only_you"], "worst": ["plain_love"]})
     if key == "comic_wish": return _fake_comic_wish(prompt)
+    if key == "comic_hookwords": return _fake_hookwords(prompt)
     if key == "comic_ideas": return _fake_comic_ideas(prompt)
     if key == "comic_judge": return _fake_comic_judge(prompt)
     if key == "cite_again":                                          # v12 B7c: the offline department quotes its own final answer, as a compliant model would

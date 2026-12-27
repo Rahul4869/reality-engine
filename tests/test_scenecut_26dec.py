@@ -132,7 +132,8 @@ def test_the_cover_has_two_or_three_words_between_row_260_and_row_1660(tmp_path)
 
 def test_the_title_is_never_the_long_film_s():
     assert SC.title_of("What if your kettle could fly?", {"question": "So who will pour the tea now?"}) == "So who will pour the tea now?"
-    assert SC.title_of("What if your kettle could fly?", {"question": ""}) == "What if your kettle could fly? (one moment)"
+    got = SC.title_of("What if your kettle could fly?", {"question": ""})
+    assert got != "What if your kettle could fly?" and len(got) <= 60 and "(one moment)" not in got.lower()
 
 
 # ------------------------------------------------------------------ the switch, which film, how many
@@ -205,7 +206,7 @@ def test_the_road_of_one_scene_to_its_row(road, tmp_path, monkeypatch):
     assert got["ok"], got
     row = next(r for r in core.store().rows("Specials") if r.get("id") == got["id"])
     assert row["kind"] == "short" and SC.mark(row) == (LID, "2") and row["turns"] == f"story_scene_of={LID};story_scene=2" and row["status"] == SH.HAND_WAITS and row["checks"] == "pass" and row["made"] and row["file"] and row["cover"]
-    assert row["title"] == "So who will pour the tea now?" and row["format"] == "D" and float(row["sec"]) == pytest.approx(got["seconds"])
+    assert row["title"] and len(row["title"]) <= 60 and row["title"] != "What if your kettle could fly?" and "(one moment)" not in row["title"].lower() and row["format"] == "D" and float(row["sec"]) == pytest.approx(got["seconds"])
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=width,height:format=duration", "-of", "csv=p=0", got["path"]], capture_output=True, text=True).stdout.split()
     assert r[0] == "1080,1920" and float(r[-1]) == pytest.approx(got["seconds"], abs=0.15)
     said, why = DOOR.stills_answer(got["id"]); assert said == "void" and why["judge_looks"] is True and "NOT CHECKED" in why["why"]      # nobody looked at them: no pass is written
