@@ -11,9 +11,9 @@ TOUCH_DB, WEIGHT, WEIGHT_S, WEIGHT_G = 4.0, "thud_soft", 0.010, 0.55      # a to
 BLOWS = r"slap|bang|slam|door|thud|crash|knock|break|brake|stamp|hit|fall|crack|gong|explosion|thunder"
 ROOM_G, STEP_S, STEP_DB = 0.45, 0.013, 1.5       # a room beside the music; sounds that repeat never fall alike
 OPENING = "slap"                                 # every long film begins with it, on its first frame
-ROOM = {"airport": "cafe", "bedroom": "living_room", "bus": "bus", "canteen": "cafe", "coffee": "cafe", "field": "garden", "hall": "living_room", "hill": "mountain_wind", "kitchen": "kitchen", "office": "office", "park": "park",
-        "square": "street", "street": "street"}  # the stage's places by our recorded rooms
-OUTSIDE = ("field", "hill", "park", "square", "street")
+ROOM = {"airport": "cafe", "bathroom": "kitchen", "bedroom": "living_room", "bus": "bus", "canteen": "cafe", "car": "bus", "classroom": "office", "coffee": "cafe", "field": "garden", "hall": "living_room", "hill": "mountain_wind", "hospital": "office",
+        "kitchen": "kitchen", "livingroom": "living_room", "office": "office", "park": "park", "restaurant": "cafe", "rooftop": "mountain_wind", "runway": "mountain_wind", "shop": "cafe", "square": "street", "street": "street"}  # the stage's places by our recorded rooms; a hospital room is the quiet office hum, the nearest we have
+OUTSIDE = ("field", "hill", "park", "rooftop", "runway", "square", "street")
 
 def _plain(w): return "".join(c for c in str(w or "").lower() if c.isalnum())
 
