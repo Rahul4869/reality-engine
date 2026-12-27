@@ -762,13 +762,14 @@ export function gazePoint(word, me, others = [], eyeY = 1.49) {
     if (!best || score > best.score) best = { off, score }; }
   return [me.x + Math.sin(me.yaw + best.off), eyeY - 0.32, me.z + Math.cos(me.yaw + best.off)];      // to that side, a little down, at nobody there
 }
+export const wearsKey = p => (p && p.wears ? [].concat(p.wears).join(',') : '');      // what he wears in this row (stagerows.WEARS): a piece carries it (it spreads {...p}); a change of clothes ends a piece as a change of deed does
 // For each shot, for each of its people: the pieces of what he does, [{action, face, faces, target, holds, spot, to_spot, at: second of the scene from which it holds, t0: second the deed began, d: its seconds}]. A deed that goes on over a cut keeps its beginning.
 export function deeds(shots, fps) {
   const S = shots.map(s => s.who.map((p, i) => { const a = s.from / fps, b = s.to / fps, out = [{ ...p, at: a, t0: a, end: b }];
     for (const x of (s.beats || []).filter(x => (x.who || 0) === i && !(x.hold && !x.action && !x.face && !x.faces)).sort((m, n) => m.at - n.at)) { const l = out[out.length - 1], at = a + x.at * (b - a), n = { ...l, face: x.face || l.face, faces: x.faces || l.faces, at };
       if (x.action && x.action !== l.action) { l.end = at; Object.assign(n, { action: x.action, t0: at, end: b, spot: l.to_spot || l.spot, to_spot: null }); } out.push(n); }
     return out; }));
-  const same = (p, q) => p.person === q.person && p.action === q.action && p.spot === q.spot && (p.to_spot || null) === (q.to_spot || null) && (p.target || null) === (q.target || null);
+  const same = (p, q) => p.person === q.person && p.action === q.action && p.spot === q.spot && (p.to_spot || null) === (q.to_spot || null) && (p.target || null) === (q.target || null) && wearsKey(p) === wearsKey(q);
   S.forEach((s, i) => s.forEach(g => { const l = i && S[i - 1].map(x => x[x.length - 1]).find(x => same(x, g[0])); if (l) { const old = g[0].t0; g.forEach(x => { if (x.t0 === old) x.t0 = l.t0; }); } }));
   // where a piece's look begins turning: at its beat, from the piece before it in the same shot. A shot's first
   // piece is at rest (gazeFrom null), unless the same deed goes on over the cut: then the look that began in the
@@ -777,7 +778,7 @@ export function deeds(shots, fps) {
   S.forEach(s => s.forEach(g => g.forEach((x, k) => { x.gazeFrom = k && gazeKey(g[k - 1]) !== gazeKey(x) ? gazeKey(g[k - 1]) : null; x.gazeAt = x.at; })));
   S.forEach((s, i) => { if (!i) return; s.forEach(g => { const prevs = S[i - 1].find(h => h[0] && h[0].person === g[0].person), l = prevs && prevs[prevs.length - 1];
     if (l && same(l, g[0]) && gazeKey(l) && gazeKey(l) !== gazeKey(g[0])) { g[0].gazeFrom = gazeKey(l); g[0].gazeAt = l.at; } }); });
-  const end = {}, id = p => [p.person, p.action, p.spot, p.to_spot, p.t0].join('|'); S.flat(2).forEach(p => { end[id(p)] = Math.max(end[id(p)] || 0, p.end); }); S.flat(2).forEach(p => { p.d = +(end[id(p)] - p.t0).toFixed(4); delete p.end; }); return S;
+  const end = {}, id = p => [p.person, p.action, p.spot, p.to_spot, p.t0, wearsKey(p)].join('|'); S.flat(2).forEach(p => { end[id(p)] = Math.max(end[id(p)] || 0, p.end); }); S.flat(2).forEach(p => { p.d = +(end[id(p)] - p.t0).toFixed(4); delete p.end; }); return S;
 }
 // what each one says, as sentences for the lips (mouth.js): the words as the voice's clock has them, joined where no pause lies between them, the letters of a word spread over its own time
 export function sentences(said) {

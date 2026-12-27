@@ -116,7 +116,7 @@ SHOTS = """STEP: THE SHOT TABLE FOR THE STAGE. The film is drawn by jointed figu
 Write the rows of the lines below. A row starts on a word of a line. Answer ONLY with this JSON:
 {"rows": [{"line": line number, "word": index of the word inside the line on which the shot starts, "kind": "%(kind)s", "place": "the line's place", "light": "%(light)s",
   "camera": {"view": "%(view)s", "on": "a person of who, a thing of things, or all", "size": "%(size)s", "move": "%(move)s", "join": "%(join)s or null", "from": "%(from)s or null", "whose": "person of who (for eyes_of)", "past": "thing or person (for past)"},
-  "who": [{"person": "%(people)s", "spot": "a spot of the line's room", "to_spot": "a spot of that room or null", "action": "%(actions)s", "target": "a person, a thing, a spot or null", "faces": "you, a name, away, down, up, shut or null", "face": "%(faces)s", "holds": "a thing's name or null"}],
+  "who": [{"person": "%(people)s", "spot": "a spot of the line's room", "to_spot": "a spot of that room or null", "action": "%(actions)s", "target": "a person, a thing, a spot or null", "faces": "you, a name, away, down, up, shut or null", "face": "%(faces)s", "holds": "a thing's name or null", "wears": "%(wears)s or null"}],
   "things": [{"what": "one plain word", "at": "a spot, a put or a wall of the line's room", "state": "", "text": ""}],
   "insert": null, or in a row of kind insert {"what": "%(insert)s", "text": "the few words on it", "with": "%(with)s or empty"},
   "beats": [{"at": 0.0 to 1.0 of the shot, "who": the number of the person in who, "action": "an action or null", "face": "a face or null", "faces": "you, a name (he may stand outside the picture), away, down, up, shut or null"}],
@@ -142,6 +142,7 @@ somebody DOES something in most pictures, quick and clear, but no hand moves onl
 7. A shot ends on a face that has understood something: the last beat of a scene shot changes a face, unless the shot is under 1.5 seconds.
 8. A line's "seen" is what the shot shows; "shown" is the insert's or the thing's text.
 9. Who is where stays true from shot to shot: a person changes his spot only by "to_spot" (%(goes)s want one); a thing that was taken is held or laid down.
+"wears" is what somebody wears for that shot only, over his own clothes and hair: apron (a kitchen apron over whatever he wears, its tie under the bib) or shaved_stripe (one bald stripe over the head); write it only where the shot needs it: the same person in the next shot without it has not got it, and a word the stage has not is left out.
 A look comes before the deed: give a beat with only faces 0.2 to 0.6 seconds before a hand moves; the one who hides something looks away or down; shut only for a feeling held at least 0.6 seconds.
 A beat or a row may carry "hold": %(hold)s seconds and "freeze": [persons] (empty = everybody): they and the camera stand still while all else goes on; what the same beat changes happens after it. Only right before or right after the strongest moment, at most %(holds)d a film and %(holds_s)g s in all.
 While a person speaks no hand is between the camera and the mouth, the face is shown, and "eyes" is never on them. Two people shown together are both whole.
@@ -160,7 +161,7 @@ STANDIN_WANTS = "wants to see what comes next"      # a stand-in is known by the
 def shots_system(people):
     w = {k: "|".join(v) for k, v in SR.WORDS.items()}
     w.update(hold=f"{SR.HOLD_S[0]:g} to {SR.HOLD_S[1]:g}", holds=LIFE.HOLDS_MOST, holds_s=LIFE.HOLDS_ALL_S)
-    w.update(people="|".join(sorted(people)), actions="|".join(SR.ACTIONS), faces="|".join(SR.FACES), goes=", ".join(SR.GOES), most=SR.WHO_MOST)
+    w.update(people="|".join(sorted(people)), actions="|".join(SR.ACTIONS), faces="|".join(SR.FACES), wears="|".join(SR.WEARS), goes=", ".join(SR.GOES), most=SR.WHO_MOST)
     w.update(crowd="|".join(SR.CROWD_DEEDS), crowd_one=SR.CROWD_ONE, crowd_line=SR.CROWD_LINE, animals="|".join(SR.ANIMAL_DEEDS), animal_action="; ".join(f"{k}: " + "|".join(v) for k, v in SR.ANIMAL_DEEDS.items()))
     deeds = "\n".join(SR.DEED_LINES[n] for n in SR.DEED_LINES) + "\nAn old word means the new deed: hug means comfort, pull means pull_resist, cry_c3 means cry, laugh_c3 means laugh. For a two-person deed both people in the shot carry the same action word; the first in \"who\" takes the first part, the other the second (for comfort the first is held and the second holds him)."
     things = f"The stage has these things: {','.join(SR.STAGE_THINGS)}. A thing the story is about must be one of them or be shown as a word on a note."
@@ -182,7 +183,7 @@ def _plain(d):
     out = each(d, ("camera", "who", "things", "insert", "beats", "crowd", "animals", "near", "freeze", "corner"))
     out["camera"], out["insert"] = each(out.get("camera"), ()), each(out.get("insert"), ())
     for k in ("who", "things", "beats"):
-        v = out.get(k); keep = ("freeze",) if k == "beats" else ()
+        v = out.get(k); keep = ("freeze",) if k == "beats" else ("wears",) if k == "who" else ()      # a person's wears stands as a word or a list, as written: norm reads it (wears_of)
         out[k] = [each(x, keep) for x in v] if isinstance(v, list) else each(v, keep) if isinstance(v, dict) else None
     return out
 
@@ -215,8 +216,9 @@ def norm(row, lines, rooms, people):
     who = []
     for p in r["who"] if isinstance(r["who"], list) else [] if r["who"] is None else [r["who"]]:
         if isinstance(p, dict):
-            p = {k: p.get(k) or None for k in SR.PERSON}; p.update(person=name(p["person"]), action=SR.ACTION_ALIASES.get(p["action"] or "idle", p["action"] or "idle"), face=p["face"] or (l.get("face") if l.get("face") in SR.FACES else "calm"),
+            src, p = p, {k: p.get(k) or None for k in SR.PERSON}; p.update(person=name(p["person"]), action=SR.ACTION_ALIASES.get(p["action"] or "idle", p["action"] or "idle"), face=p["face"] or (l.get("face") if l.get("face") in SR.FACES else "calm"),
                                                                    faces=name(p["faces"]), target=SR.thing_name(name(p["target"])), holds=SR.thing_name(p["holds"]))
+            if w := SR.wears_of(src.get("wears")): p["wears"] = list(w)      # optional and last: without the word the person is exactly as before (no key); an unknown word is dropped (wears_notes says so), never a fault
             if p["action"] not in SR.GOES: p["to_spot"] = None
         who.append(p)
     r["who"] = who
@@ -235,6 +237,16 @@ def norm(row, lines, rooms, people):
     if there and c["on"] not in held and c["on"] not in {t.get("what") for t in r["things"] if isinstance(t, dict)}: r["things"].append({"what": c["on"], "at": there, "state": "", "text": ""})      # the camera looks at a thing of the room
     r["camera"] = c
     return SR.clean(_furnish(r, lines, rooms))
+
+
+def wears_notes(rows):
+    """The note for every wears word the stage does not have, in the rows as written: such a word is left out by norm, it is never a reason to refuse a row."""
+    out = []
+    for i, r in enumerate(rows if isinstance(rows, list) else []):
+        for p in (r.get("who") or []) if isinstance(r, dict) else []:
+            if isinstance(p, dict):
+                for w in SR.wears_dropped(p.get("wears")): out.append(f"row {i}: wears '{w}' is not one the stage has; left out")
+    return out
 
 
 def outside(rows):
@@ -660,6 +672,7 @@ def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
                              **{k: lines[i][k] for k in ("seen", "shown", "power") if lines[i].get(k)}, **({"moment": big[i]} if i in big else {}), **({"find": hid["what"]} if hid.get("where_line") == i else {})} for i in ids])
         return book.get(f"stage{p + 1}", purse, lambda: CW.ask_read(purse, ask, "shots", system, CW._prompt(seen, "THE LINES\n" + shown), _part_reader(lines, ids)))
     rows = [r for got in CW.in_one_order(CW.PARTS, part) for r in got]
+    dropped_wears = wears_notes(rows)
     rows = outside([norm(r, lines, rooms, people) for r in rows])
     ours = set(SND.placed()); strange = lambda r: isinstance(r, dict) and bool(r.get("sound")) and r["sound"] not in ours
     odd = lambda r: [f"sound '{r['sound']}' is not one of SOUND NAMES"] if strange(r) else []
@@ -698,6 +711,7 @@ def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
         out[i] = stand_in(out[i]["line"], out[i]["word"], lines, rooms, out[i])
     gone = [str(r["sound"]) for r in out if strange(r)]
     if gone and notes is not None: notes.append("shot sounds that are not ours, left out: " + ", ".join(dict.fromkeys(gone)))
+    if dropped_wears and notes is not None: notes.extend(dropped_wears)
     return drop_numbers([dict(r, sound="") if strange(r) else r for r in out])
 
 
