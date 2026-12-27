@@ -1193,6 +1193,9 @@ def make(p, wd, now, have=None):
         if staged(script):
             from whatifs import stagesound as SO
             v["clock"]["held"] = SO.held(script, v["clock"])
+            for cl, sl in zip(v["clock"].get("lines") or [], script.get("lines") or []):
+                for k in ("pay", "answer", "hurt", "climax", "felt", "strike", "shown"):
+                    if sl.get(k) and not cl.get(k): cl[k] = sl[k]
         dump("voice.json", v)
         p["silent"] = round(sum(silence(l) or 0.0 for l in script["lines"]), 2)
         lo, hi = length_of(p)

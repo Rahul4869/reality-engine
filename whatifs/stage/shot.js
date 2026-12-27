@@ -242,6 +242,85 @@ export function upright(s, views, asp, before = {}, blocks = null, inside = null
   if (got.bad >= 1 && who.length === 1 && c.size !== 'face') { c.size = 'face'; got = ask(); }
   return got;
 }
+// THE CAMERA LAW (27 Dec 2026): follow (lag + lead air), punch (7% nearer in 3 frames), draw_back (1.2-2s pull back from face/thing), turn_round (10-16 deg arc), each guarded at start, middle and end.
+export function moveCamera(s, views, asp, pick, inside = null, f = 0, now = null) {
+  const box = boxOf(views, inside), mv = s.row?.cam_move, base = camera(s.cam, views, s.people, s.things, asp, 0, null, pick, box);
+  if (!mv) return base;
+  const dur = Math.max((s.row?.to ?? 1) - (s.row?.from ?? 0), 1);
+  if (mv.move === 'follow') {
+    const w = mv.who, m = s.people[w]; if (!m || !m.to) return base;
+    const fCam = { ...s.cam, on: w, size: s.cam.size === 'room' ? 'whole' : s.cam.size, move: 'follow' };
+    const fBase = camera(fCam, views, s.people, s.things, asp, 0, null, pick, box);
+    const lag = mv.lag || 5, u = clamp((f - lag) / Math.max(dur - lag, 1));
+    const at = now || { x: m.x + (m.to.x - m.x) * u, z: m.z + (m.to.z - m.z) * u };
+    const dx = m.to.x - m.x, dz = m.to.z - m.z, len = Math.hypot(dx, dz) || 1, dir = [dx / len, dz / len];
+    const lead = clamp((mv.lead || 0.14) * fBase.tall * asp, 0.14, 0.48);
+    const P = Object.values(views).map(v => v.p), X = P.map(p => p[0]), cbox = [Math.min(...X) - 0.3, Math.max(...X) + 0.3, 0.3, Math.max(...P.map(p => p[2])) + 0.1];
+    const sx = at.x - m.x, sz = at.z - m.z;
+    return { ...fBase, look: [fBase.look[0] + sx + dir[0] * lead, fBase.look[1], fBase.look[2] + sz + dir[1] * lead], p: [clamp(fBase.p[0] + sx + dir[0] * lead * 0.45, cbox[0], cbox[1]), fBase.p[1], clamp(fBase.p[2] + sz + dir[1] * lead * 0.45, cbox[2], cbox[3])] };
+  }
+  if (mv.move === 'punch') {
+    const u = ease(clamp((f - (mv.at ?? 10)) / Math.max(mv.frames || 3, 1))), sc = 1 - (mv.near || 0.07) * u;
+    const look = [base.look[0], base.look[1] + 0.04 * u, base.look[2]];
+    return { ...base, p: [0, 1, 2].map(i => look[i] + (base.p[i] - look[i]) * sc), look, tall: base.tall * sc };
+  }
+  if (mv.move === 'draw_back') {
+    const foc = mv.focus, isThing = !s.people[foc] && !!s.things[foc], isPerson = !!s.people[foc];
+    let startCam = isPerson || isThing ? camera({ ...s.cam, on: foc, size: isThing ? 'thing' : 'face', move: 'still' }, views, s.people, s.things, asp, 0, null, [pick[0], 1], box) : wider(base, 0.65);
+    if (isPerson && Object.entries(s.people).some(([n, o]) => n !== foc && headCutBox(headBox(startCam, o, asp)))) startCam = wider(startCam, 0.80);
+    const u = ease(clamp((f - (mv.from ?? 10)) / Math.max((mv.to ?? 50) - (mv.from ?? 10), 1)));
+    return { p: [0, 1, 2].map(i => startCam.p[i] + (base.p[i] - startCam.p[i]) * u), look: [0, 1, 2].map(i => startCam.look[i] + (base.look[i] - startCam.look[i]) * u), fov: startCam.fov + (base.fov - startCam.fov) * u, tall: startCam.tall + (base.tall - startCam.tall) * u };
+  }
+  if (mv.move === 'turn_round') {
+    const rad = (mv.deg || 13) * Math.PI / 180, u = ease(clamp((f - (mv.from ?? 10)) / Math.max((mv.to ?? dur) - (mv.from ?? 10), 1)));
+    const swing = (mv.bias || 0) + (-0.5 + u) * rad;
+    return camera(s.cam, views, s.people, s.things, asp, 0, null, [pick[0] + swing, pick[1]], box);
+  }
+  return base;
+}
+export function moveOk(s, views, asp, pick, inside = null, blocks = null) {
+  const box = boxOf(views, inside), mv = s.row?.cam_move; if (!mv) return true;
+  const dur = Math.max((s.row?.to ?? 1) - (s.row?.from ?? 0), 1), portrait = asp < 1, maxR = 1 - EDGE - (portrait ? UI_RIGHT : 0);
+  const { who, thing } = seat(s.cam, s.people, s.things);
+  const pts = mv.move === 'follow' ? [0, dur * 0.25, dur * 0.5, dur * 0.75, dur] : [0, dur / 2, dur];
+  const cams = pts.map(f => moveCamera(s, views, asp, pick, box, f, null));
+  const headIn = (e, q) => { const b = headBox(e, q, asp); return !!(b && b[0] >= 0.02 && b[1] <= (portrait ? 0.94 : 0.98) && b[2] >= 0.02 && b[3] <= 0.985); };
+  const blocked = (e, pt) => { if (!blocks) return false; const w = flat(e.p, pt) || 1, r = [(pt[2] - e.p[2]) / w * 0.12, (e.p[0] - pt[0]) / w * 0.12]; return [[0, 0], [1, 0], [-1, 0], [0, -0.25]].some(([k, d]) => blocks(e, e.p, [pt[0] + k * r[0], pt[1] + d, pt[2] + k * r[1]])); };
+  for (let idx = 0; idx < pts.length; idx++) {
+    const e = cams[idx];
+    if (e.p[2] - e.look[2] < 0.05 * flat(e.p, e.look)) return false;
+    if (e.look[1] - e.p[1] > UP_MOST * flat(e.look, e.p)) return false;
+    if (box && (e.fov > 62 || leavesRoom(e, box, asp))) return false;
+    if (mv.move === 'follow') {
+      const w = mv.who, m = s.people[w]; if (!m || !m.to) return false;
+      const lag = mv.lag || 5, u = clamp((pts[idx] - lag) / Math.max(dur - lag, 1));
+      const q = { ...m, x: m.x + (m.to.x - m.x) * u, z: m.z + (m.to.z - m.z) * u };
+      if (!headIn(e, q)) return false;
+      const hpt = [q.x, HEAD.eye + tall0(q), q.z], cpt = [q.x, 1.0 * (q.k || 1), q.z];
+      if (Object.entries(s.people).some(([n, o]) => n !== w && (Math.hypot(o.x - e.p[0], o.z - e.p[2]) < 1.0 || screens(e, o, hpt, asp) || screens(e, o, cpt, asp)))) return false;
+      if (blocked(e, hpt) || blocked(e, cpt)) return false;
+    } else if (mv.move === 'draw_back') {
+      const foc = mv.focus;
+      if (idx === 0) {
+        if (s.people[foc] && !headIn(e, s.people[foc])) return false;
+        const pt = s.people[foc] ? [s.people[foc].x, HEAD.eye + tall0(s.people[foc]), s.people[foc].z] : s.things[foc];
+        if (pt && Object.entries(s.people).some(([n, o]) => n !== foc && screens(e, o, pt, asp))) return false;
+        if (pt && blocked(e, pt)) return false;
+      } else if (idx === 2) {
+        for (const n of who) { const q = s.people[n]; if (!headIn(e, q)) return false; const hpt = [q.x, HEAD.eye + tall0(q), q.z]; if (Object.entries(s.people).some(([k, o]) => !who.includes(k) && screens(e, o, hpt, asp))) return false; if (blocked(e, hpt)) return false; }
+      }
+    } else {
+      for (const n of who) { const q = s.people[n]; if (!headIn(e, q)) return false; const hpt = [q.x, HEAD.eye + tall0(q), q.z]; if (Object.entries(s.people).some(([k, o]) => !who.includes(k) && screens(e, o, hpt, asp))) return false; if (blocked(e, hpt)) return false; }
+      if (thing && Object.values(s.people).some(o => screens(e, o, thing, asp))) return false;
+    }
+  }
+  if (mv.move === 'draw_back') {
+    const d0 = Math.hypot(cams[0].p[0] - cams[0].look[0], cams[0].p[1] - cams[0].look[1], cams[0].p[2] - cams[0].look[2]);
+    const d1 = Math.hypot(cams[2].p[0] - cams[2].look[0], cams[2].p[1] - cams[2].look[1], cams[2].p[2] - cams[2].look[2]);
+    if (!(d1 > d0 * 1.05)) return false;
+  }
+  return true;
+}
 // The picks of shots in a row, [{cam, people, things, say}] (null = a flat insert): each knows the picture before it, so a cut changes the size or the angle, and two people keep their sides until somebody walks
 // With the picks come, for goodSides: bad and score, the sums over the shots, flips, how often two changed sides, and before, what a list that goes on from here is given.
 export function picks(list, views, asp, blocks = null, inside = null, before = {}) {
@@ -258,6 +337,22 @@ export function picks(list, views, asp, blocks = null, inside = null, before = {
       if (who.length > 1 && leaves(pick)) { const one = who.includes(s.lead) ? s.lead : (s.say || []).find(n => who.includes(n)) || who[0];
         Object.assign(s.cam, { on: one, size: 'waist', move: s.people[one].to ? 'follow' : 'still' }); who = [one]; pick = (got = choose(s.cam, views, s.people, s.things, asp, before, s.say || [], blocks, box)).pick; }
       if (who.length === 1 && s.cam.size !== 'face' && s.cam.size !== 'thing' && !s.people[s.cam.on]?.to && leaves(pick)) { s.cam.size = 'face'; pick = (got = choose(s.cam, views, s.people, s.things, asp, before, s.say || [], blocks, box)).pick; }
+    }
+    if (s.row?.cam_move) {
+      const mv = s.row.cam_move;
+      if (mv.move === 'follow' && s.people[mv.who]) {
+        const fCam = { ...s.cam, on: mv.who, size: s.cam.size === 'room' ? 'whole' : s.cam.size, move: 'follow' };
+        const fp = choose(fCam, views, s.people, s.things, asp, before, s.say || [], blocks, box).pick;
+        const okP = [fp, pick, [0, 1], [-STEP, 1], [STEP, 1], [-2 * STEP, 1], [2 * STEP, 1], [-3 * STEP, 1], [3 * STEP, 1], [0, 1.15]].find(pk => moveOk(s, views, asp, pk, box, blocks));
+        if (okP) pick = okP; else s.row.cam_move = null;
+      } else if (mv.move === 'turn_round') {
+        const rad = (mv.deg || 13) * Math.PI / 180;
+        const okBias = [0, rad / 2, -rad / 2].find(b => { mv.bias = b; return moveOk(s, views, asp, pick, box, blocks); });
+        if (okBias === undefined) { delete mv.bias; s.row.cam_move = null; } else mv.bias = okBias;
+      } else if (mv.move === 'draw_back') {
+        const okP = [pick, [0, 1], [-STEP, 1], [STEP, 1], [-2 * STEP, 1], [2 * STEP, 1]].find(pk => moveOk(s, views, asp, pk, box, blocks));
+        if (okP) pick = okP; else s.row.cam_move = null;
+      } else if (!moveOk(s, views, asp, pick, box, blocks)) s.row.cam_move = null;
     }
     const c = camera(s.cam, views, s.people, s.things, asp, 0, null, pick, box), one = s.cam.on !== 'all' && SIZES[s.cam.size] && s.people[s.cam.on], still = s.cam.move === 'still';
     const now = sides(c, s.people); told.bad += got.bad; told.score += got.score || 0; told.flips += Object.keys(now).filter(n => before.sides && n in before.sides && before.sides[n] !== now[n]).length;

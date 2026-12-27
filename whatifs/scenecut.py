@@ -383,9 +383,14 @@ def paper(script, voice, c):
     elif shots and not shots[0].get("push") and (shots[0].get("camera") or {}).get("move", "still") == "still":
         d0 = min(shots[0]["to"] - shots[0]["from"], FPS * 3)
         shots[0]["push"] = [0, d0, round(SR.PUSH_RATE * d0, 5)]
+    c_lines = [dict(cl, **{k: sl.get(k) for k in ("pay", "answer", "hurt", "climax", "felt", "strike", "shown") if sl.get(k) and not cl.get(k)}) for cl, sl in zip(clock.get("lines") or [], script.get("lines") or [])]
+    mv_all = CG.moves(rows, dict(clock, lines=c_lines), FPS)
+    for idx_s, sh in enumerate(shots):
+        if c.get("pre") and lead and idx_s == 0: continue
+        if sh["row"] in mv_all: sh["cam_move"] = mv_all[sh["row"]]
     for sh in shots:
         dur_f = sh["to"] - sh["from"]
-        if dur_f > FPS * 3 and not sh.get("push") and (sh.get("camera") or {}).get("move", "still") == "still" and not any(p.get("to_spot") and p.get("to_spot") != p.get("spot") for p in sh.get("who") or []):
+        if dur_f > FPS * 3 and not sh.get("push") and not sh.get("cam_move") and (sh.get("camera") or {}).get("move", "still") == "still" and not any(p.get("to_spot") and p.get("to_spot") != p.get("spot") for p in sh.get("who") or []):
             sh["push"] = [0, dur_f, round(SR.PUSH_RATE * min(dur_f, FPS * 3), 5)]
     said = []; cuts = ([(at[c["w"]][0], at[c["w"]][1] + 0.05, 0.0)] if c.get("pre") and lead else []) + [(c["t0"], c["t1"], lead / FPS)]
     for x, y, base in cuts:

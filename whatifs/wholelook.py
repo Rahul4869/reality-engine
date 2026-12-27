@@ -223,7 +223,7 @@ def _detail(script, clock):
     persons = []
     try:
         from whatifs import comicstage as CG
-        pushed = set(CG.pushes(rows, clock, SR.FPS)) if rows and all(isinstance(r.get("camera"), dict) for r in rows) else set()      # the slow push the code lays by itself is a moving camera too
+        pushed = set(CG.pushes(rows, clock, SR.FPS)) | set(CG.moves(rows, clock, SR.FPS)) if rows and all(isinstance(r.get("camera"), dict) for r in rows) else set()      # the slow push the code lays by itself is a moving camera too
     except Exception: pushed = set()
     for ri, (r, ds) in enumerate(zip(rows, deeds)):
         who = _people(r); own = bool(r.get("own"))

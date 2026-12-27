@@ -124,7 +124,7 @@ def test_a_film_that_meets_every_floor_has_no_faults_and_is_counted_in_all_its_p
 def test_a_script_breaking_one_floor_alone_gets_exactly_that_fault(kind, says, monkeypatch):
     if kind == "camera":      # the slow push the code lays by itself counts as a moving camera (27 Dec: 61 to 74 in a hundred shots of the hits have it): here it lays none
         from whatifs import comicstage as CG
-        monkeypatch.setattr(CG, "pushes", lambda *a, **k: {})
+        monkeypatch.setattr(CG, "pushes", lambda *a, **k: {}); monkeypatch.setattr(CG, "moves", lambda *a, **k: {})
     s, c = variant(kind); got = WL.faults(s, c)
     assert len(got) == 1 and says in got[0], got
     assert " to " in got[0] and "row" in got[0] and "; " in got[0].split(": ", 1)[1]      # a time, its rows, and what would mend it

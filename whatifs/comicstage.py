@@ -74,6 +74,113 @@ def pushes(rows, clock, fps=SR.FPS):
     return dict(sorted(out.items()))
 
 
+HIT_ACTIONS = {"hit": 8, "slap": 11, "slap_note": 11, "stick": 11, "fall": 12, "fall_flat": 12, "stop_short": 28}
+WALK_ACTIONS = {"walk", "run", "walk_rec", "sneak"}
+PUNCH_GAP_S = 12.0              # at most one punch in 12 s
+DRAW_BACK_GAP_S = 60.0          # at most one draw back in 60 s
+TURN_ROUND_MAX = 3              # at most three turn rounds a film
+CUT_GUARD_S = 0.4               # no move in the first 0.4 s after a cut except follow
+
+
+def _line_of(r, clock):
+    L = clock.get("lines") or []; k = int(r.get("line") or 0)
+    return L[k] if 0 <= k < len(L) else {}
+
+
+def _hit_frame(r, ln, dur_f, fps):
+    """(frame offset from shot start, is_physical_action) of a hit moment in row r, or (None, False)."""
+    for b in sorted(r.get("beats") or [], key=lambda x: float(x.get("at") or 0)):
+        act = str(b.get("action") or "").strip()
+        if act in HIT_ACTIONS:
+            return round(float(b.get("at") or 0) * dur_f) + round(HIT_ACTIONS[act] * fps / 25), True
+    for p in r.get("who") or []:
+        act = str(p.get("action") or "").strip()
+        if act in HIT_ACTIONS:
+            return round(HIT_ACTIONS[act] * fps / 25), True
+    if ln.get("strike") or r.get("strike"):
+        return max(round(CUT_GUARD_S * fps), round(0.35 * dur_f)), False
+    return None, False
+
+
+def _draw_back_focus(r, ln):
+    """Primary subject to begin near for a draw_back: speaker, camera target, first person, or first thing."""
+    cam_on = (r.get("camera") or {}).get("on")
+    who = [p.get("person") for p in r.get("who") or [] if p.get("person")]
+    speaker = ln.get("who")
+    if speaker and speaker in who: return speaker
+    if cam_on and cam_on != "all" and cam_on in who: return cam_on
+    if who: return who[0]
+    things = [SR.thing_name(t.get("what")) for t in r.get("things") or [] if isinstance(t, dict) and t.get("what")]
+    return things[0] if things else None
+
+
+def moves(rows, clock, fps=SR.FPS):
+    """{row: move_spec} of story camera moves laid by code beside pushes:
+    1. follow (one person walks/runs to another spot, 5-frame lag, lead air);
+    2. punch (hit moment >=0.4s after cut, 7% nearer in 3 frames, <=1 per 12s);
+    3. draw_back (pay/answer/turning hurt, 1.2-2s pull back from face/thing, <=1 per 60s);
+    4. turn_round (climax or warm/wonder >3s, 10-16 deg arc, <=3 per film).
+    Never overrides an explicit camera.move, never touches own rows, never while words/numbers are read, never two moves in one row."""
+    sp = CS.spans(rows, clock, fps)
+    cut_guard = round(CUT_GUARD_S * fps)
+    out = {}
+    last_punch_s = None
+    last_back_s = None
+    round_n = 0
+    for i, (r, (a, b)) in enumerate(zip(rows, sp)):
+        if r.get("own"): continue
+        cam = r.get("camera") or {}
+        if cam.get("move") not in (None, "", "still"): continue
+        ln = _line_of(r, clock)
+        if _reads(r) or str(ln.get("shown") or "").strip(): continue
+        dur_f = b - a
+        dur_s = dur_f / fps
+        if dur_f < 6: continue
+        # 1. FOLLOW: exactly one person walks/runs to another spot
+        walkers = [p for p in (r.get("who") or []) if p.get("to_spot") and p.get("to_spot") != p.get("spot") and str(p.get("action") or "") in WALK_ACTIONS]
+        if len(walkers) == 1:
+            w = walkers[0]["person"]
+            if cam.get("on") in (None, "", "all", w):
+                out[i] = {"move": "follow", "who": w, "lag": 5, "lead": 0.14}
+                continue
+        # 2a. PUNCH on explicit physical hit action (hit, slap, stick, stop_short, fall)
+        hit_f, is_act = _hit_frame(r, ln, dur_f, fps)
+        if is_act and hit_f is not None and hit_f >= cut_guard and hit_f + 3 <= dur_f:
+            hit_s = (a + hit_f) / fps
+            if last_punch_s is None or hit_s - last_punch_s >= PUNCH_GAP_S - 1e-6:
+                out[i] = {"move": "punch", "at": int(hit_f), "frames": 3, "near": 0.07}
+                last_punch_s = hit_s
+                continue
+        # 4. TURN ROUND: climax, or felt "warm"/"wonder" lasting over 3 s (<=3 per film)
+        felt = str(ln.get("felt") or r.get("felt") or "").strip().lower()
+        is_climax = bool(ln.get("climax") or r.get("climax"))
+        if round_n < TURN_ROUND_MAX and (is_climax and dur_s >= 1.6 or felt in ("warm", "wonder") and dur_s > 3.0):
+            if dur_f > cut_guard + 10:
+                out[i] = {"move": "turn_round", "from": cut_guard, "to": dur_f, "deg": 13}
+                round_n += 1
+                continue
+        # 3. DRAW BACK: pay, answer, or turning hurt (1.2..2.0 s, <=1 per 60 s)
+        has_pay = bool(str(ln.get("pay") or r.get("pay") or "").strip())
+        has_ans = bool(ln.get("answer") or r.get("answer"))
+        has_hurt = bool(ln.get("hurt") or r.get("hurt"))
+        if (has_pay or has_ans or has_hurt) and dur_s >= CUT_GUARD_S + 1.2:
+            if last_back_s is None or a / fps - last_back_s >= DRAW_BACK_GAP_S - 1e-6:
+                back_s = min(2.0, max(1.2, dur_s - CUT_GUARD_S - 0.3))
+                back_f = round(back_s * fps)
+                if cut_guard + back_f <= dur_f:
+                    out[i] = {"move": "draw_back", "from": cut_guard, "to": cut_guard + back_f, "focus": _draw_back_focus(r, ln)}
+                    last_back_s = a / fps
+                    continue
+        # 2b. PUNCH on line strike (when no physical action/climax/draw_back claimed this row)
+        if not is_act and hit_f is not None and hit_f >= cut_guard and hit_f + 3 <= dur_f:
+            hit_s = (a + hit_f) / fps
+            if last_punch_s is None or hit_s - last_punch_s >= PUNCH_GAP_S - 1e-6:
+                out[i] = {"move": "punch", "at": int(hit_f), "frames": 3, "near": 0.07}
+                last_punch_s = hit_s
+                continue
+    return out
+
+
 def pushed_share(rows, clock, fps=SR.FPS):
     """What part of the shots has the slow push in."""
     return len(pushes(rows, clock, fps)) / max(1, _count(rows))
@@ -96,6 +203,8 @@ def paper(rows, clock, k, fps=SR.FPS):
     if shots and (nxt or {}).get("camera", {}).get("join"): shots[-1]["whip_out"] = nxt["camera"]["join"]
     for i, (x, y) in pushes(rows, clock, fps).items():
         if i in g: shots[i - g[0]]["push"] = [x - a, y - a, round(push_size(y - x, fps), 5)]      # from, to, how much of the picture in all
+    for i, mv in moves(rows, clock, fps).items():
+        if i in g: shots[i - g[0]]["cam_move"] = mv
     kept, pending = [], None      # a number card for no number (stagerows.number_card_ok) is left out: the shot before, else the next, goes on over its seconds
     for s in shots:
         ins = s.get("insert") if s.get("kind") == "insert" else None
