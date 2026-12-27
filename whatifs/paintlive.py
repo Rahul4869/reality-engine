@@ -79,6 +79,10 @@ class Layer:
         if K:                                                                                                  # seams of fire: keys [[second, how bright], ...]; at 0 they are ash
             if not hasattr(self, "hot"): b, g, r = cv2.split(rgb); self.hot = (smooth((r - 222) / 25) * smooth((g - 105) / 35) * smooth((r - b - 130) / 40))[..., None]
             k = float(np.interp(t, *zip(*K))); rgb = rgb * (1 - self.hot * (1 - k)) + self.hot * (1 - k) * np.array([34, 30, 62], np.float32) if k <= 1 else np.minimum(255, rgb + self.hot * (k - 1) * np.array([90, 120, 60], np.float32))
+        if self.L.get("gold"):
+            from whatifs.skyfx4 import Gold
+            if not hasattr(self, "cast"): self.cast = Gold(self.L["gold"], self.rgb, self.a)
+            rgb = self.cast.on(rgb, t)
         if not self.lids or shut <= 0.01: return rgb
         im = rgb.copy()
         for q in self.lids:
