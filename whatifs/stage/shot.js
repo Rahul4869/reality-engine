@@ -243,10 +243,11 @@ export function upright(s, views, asp, before = {}, blocks = null, inside = null
   return got;
 }
 // The picks of shots in a row, [{cam, people, things, say}] (null = a flat insert): each knows the picture before it, so a cut changes the size or the angle, and two people keep their sides until somebody walks
-export function picks(list, views, asp, blocks = null, inside = null) {
-  const box = boxOf(views, inside);
-  let before = {}; return list.map(s => { if (!s) { before = { sides: before.sides }; return null; }
-    let { pick } = asp < 1 ? upright(s, views, asp, before, blocks, box) : choose(s.cam, views, s.people, s.things, asp, before, s.say || [], blocks, box);
+// With the picks come, for goodSides: bad and score, the sums over the shots, flips, how often two changed sides, and before, what a list that goes on from here is given.
+export function picks(list, views, asp, blocks = null, inside = null, before = {}) {
+  const box = boxOf(views, inside), told = { bad: 0, score: 0, flips: 0 };
+  const out = list.map(s => { if (!s) { before = { sides: before.sides }; return null; }
+    let got = asp < 1 ? upright(s, views, asp, before, blocks, box) : choose(s.cam, views, s.people, s.things, asp, before, s.say || [], blocks, box), { pick } = got;
     if (box && asp >= 1) {      // no camera holds them all inside the room: come nearer with the one who matters (who speaks or acts), as upright does
       const leaves = pk => [0, 0.5, 1].some(f => {      // the camera as it is drawn: followed where he walks, widened by the slow push in where code laid one
         let e = camera(s.cam, views, s.people, s.things, asp, f, s.cam.move === 'follow' ? followNow(s.cam, s.people, f) : null, pk, box);
@@ -255,11 +256,38 @@ export function picks(list, views, asp, blocks = null, inside = null) {
       });
       let who = seat(s.cam, s.people, s.things).who;
       if (who.length > 1 && leaves(pick)) { const one = who.includes(s.lead) ? s.lead : (s.say || []).find(n => who.includes(n)) || who[0];
-        Object.assign(s.cam, { on: one, size: 'waist', move: s.people[one].to ? 'follow' : 'still' }); who = [one]; pick = choose(s.cam, views, s.people, s.things, asp, before, s.say || [], blocks, box).pick; }
-      if (who.length === 1 && s.cam.size !== 'face' && s.cam.size !== 'thing' && !s.people[s.cam.on]?.to && leaves(pick)) { s.cam.size = 'face'; pick = choose(s.cam, views, s.people, s.things, asp, before, s.say || [], blocks, box).pick; }
+        Object.assign(s.cam, { on: one, size: 'waist', move: s.people[one].to ? 'follow' : 'still' }); who = [one]; pick = (got = choose(s.cam, views, s.people, s.things, asp, before, s.say || [], blocks, box)).pick; }
+      if (who.length === 1 && s.cam.size !== 'face' && s.cam.size !== 'thing' && !s.people[s.cam.on]?.to && leaves(pick)) { s.cam.size = 'face'; pick = (got = choose(s.cam, views, s.people, s.things, asp, before, s.say || [], blocks, box)).pick; }
     }
     const c = camera(s.cam, views, s.people, s.things, asp, 0, null, pick, box), one = s.cam.on !== 'all' && SIZES[s.cam.size] && s.people[s.cam.on], still = s.cam.move === 'still';
-    before = { m: one && !(one.to) ? one : null, end: still ? c : camera(s.cam, views, s.people, s.things, asp, 1, null, pick, box), sides: { ...before.sides, ...sides(c, s.people) } }; return pick; });
+    const now = sides(c, s.people); told.bad += got.bad; told.score += got.score || 0; told.flips += Object.keys(now).filter(n => before.sides && n in before.sides && before.sides[n] !== now[n]).length;
+    before = { m: one && !(one.to) ? one : null, end: still ? c : camera(s.cam, views, s.people, s.things, asp, 1, null, pick, box), sides: { ...before.sides, ...now } }; return pick; });
+  return Object.assign(out, told, { before });
+}
+// THE GOOD SIDE (K12, 27 Dec 2026): the view a run of rows is filmed from is picked, not taken as it comes. A run = rows one after the other in one place and set that keep one side: the same near pair, or somebody who was in the
+// row before; a card or a row with nobody neither ends it nor is changed. Each view of GENERAL is tried on the whole run (look(rows, index of the first) lays their places for it and gives what picks() takes): the fewest changes of
+// side, then the least bad, then the higher score; the writer's own wins a tie, and without a fault no other is tried. Left as they are: a row with camera.keep, a moment typed by hand, a view a place names for one purpose (every
+// name not in GENERAL), and the whole of a run with a walk from or to a door (a spot whose name or words say door: it is on one side only). Writes camera.view into shots; returns {runs, faulty: runs with no view without fault, moved}.
+export const GENERAL = ['front', 'left', 'right'];      // the views a row may name (stagerows.WORDS); a place's others are for one purpose: mirror, counter, over, back, low, top
+export function goodSides(shots, spots, views, look, asp, blocks = null, inside = null) {
+  const card = s => s.kind === 'insert' && s.insert, who = s => (s.who || []).map(p => p.person), near = s => s.near && JSON.stringify(Object.entries(s.near).sort()), view = s => s.camera?.view || 'front', door = n => /door/i.test(`${n} ${spots[n]?.what || ''}`);
+  const free = s => !card(s) && who(s).length > 0 && !s.own && !s.camera?.keep && GENERAL.includes(view(s));
+  const starts = [0], moved = []; let last = null, before = {}, faulty = 0;
+  shots.forEach((s, i) => { if (card(s) || !who(s).length) return; if (last && (s.place !== last.place || s.set !== last.set || !who(s).some(n => who(last).includes(n)) && !(near(s) && near(s) === near(last)))) starts.push(i); last = s; });
+  starts.forEach((a, k) => {
+    const rows = shots.slice(a, starts[k + 1]), mine = rows.filter(free);
+    const tried = (v, best) => { let t = { view: v, flips: 0, bad: 0, score: 0, before };      // copies: nothing that is only tried is written into the rows; shot by shot, and left as soon as it can no longer beat best
+      for (const x of look(rows.map(s => ({ ...s, camera: { ...s.camera, ...(v && free(s) ? { view: v } : {}) } })), a)) { const P = picks([x], views, asp, blocks, inside, t.before); t = { view: v, flips: t.flips + P.flips, bad: t.bad + P.bad, score: t.score + P.score, before: P.before }; if (best && (t.flips - best.flips || t.bad - best.bad) > 0) break; }
+      return t; };
+    let best = tried(null);
+    if (best.bad > 0 && mine.length && !rows.some(s => (s.who || []).some(p => p.to_spot && p.to_spot !== p.spot && (door(p.spot) || door(p.to_spot))))) {
+      for (const v of GENERAL) if (views[v] && mine.some(s => view(s) !== v)) { const t = tried(v, best); if ((t.flips - best.flips || t.bad - best.bad || best.score - t.score) < 0) best = t; }
+      if (best.bad > 0) faulty++;
+    }
+    if (best.view) { moved.push({ row: a, last: a + rows.length - 1, from: [...new Set(mine.map(view))].join('/'), to: best.view }); for (const s of mine) s.camera = { ...s.camera, view: best.view }; }
+    before = best.before;
+  });
+  return { runs: starts.length, faulty, moved };
 }
 // The key light of a shot: the room's own, brought round to the face one looks at (want = where that face looks) until it falls on it from at most 35 degrees beside; never from behind the back wall. Its height stays.
 export function keyTo(key, want) { const a = Math.atan2(key[0], key[2]), off = turnTo(a - want), n = clamp(want + clamp(off, -0.61, 0.61), -1.3, 1.3), r = Math.hypot(key[0], key[2]); return Math.abs(turnTo(n - a)) < 1e-9 ? [...key] : [r * Math.sin(n), key[1], r * Math.cos(n)]; }

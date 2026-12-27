@@ -3,6 +3,7 @@
 # One row:
 # {"line": 12, "word": 0, "kind": "scene", "place": "kitchen", "light": "night",
 #  "camera": {"view": "left", "on": "hero", "size": "waist", "move": "still"},      ("on": a person of "who", a thing of "things", or "all" = everybody in the picture; "over": a person of "who" whose shoulder the camera looks over)
+#     ("keep": true in "camera", optional: this view is meant; else the drawer may film the whole run of rows it belongs to from another of front, left, right, where the one written has a fault: whatifs/stage/shot.js goodSides)
 #  "who": [{"person": "hero", "spot": "back_right", "to_spot": null, "action": "hold", "target": "note", "faces": "you", "face": "sly", "holds": "note"}],
 #  "things": [{"what": "suitcase", "at": "front", "state": "", "text": ""}],
 #  "insert": null,

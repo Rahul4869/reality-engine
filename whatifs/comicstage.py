@@ -234,6 +234,8 @@ def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None,
                 if f"the stage lacks {x}" not in notes: notes.append(f"the stage lacks {x}")
             wrong = sorted(x for x in lacked if x.startswith(("place ", "spot ")))      # a room or a spot that is not there makes a wrong film: comiccheck fails it
             if wrong: LAST["lacks"][str(p["shots"][0]["row"])] = wrong
+            for x in got.values():      # which run the drawer filmed from another view than written (paper.js, the good side)
+                if isinstance(x, dict) and x.get("side") and f"the stage's side, {x['side']}" not in notes: notes.append(f"the stage's side, {x['side']}")
             LAST["rows"].update(got)
     if share is not None: return ""
     lst = out + ".list.txt"

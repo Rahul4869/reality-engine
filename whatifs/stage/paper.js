@@ -1,6 +1,6 @@
 // PAPER: draws one scene from its paper (/paper.json: whatifs/comicstage.py, whatifs/stagerows.py). Any row can be drawn: a deed, a person or a thing the library lacks gets a plain stand-in and is named once in the notes ("lacks").
 // q: from, to (frames), at=12,40 (these frames only, as stills). The same frame is always the same picture, whichever browser draws it.
-import * as THREE from 'three'; import { U } from './ink.js'; import { V } from './shapes.js'; import { mix, E, clamp, lerp } from './motion.js'; import * as ACT from './actions.js'; import * as FC from './face.js'; import { person, LOOKS } from './people.js'; import { talkFace, nod } from './mouth.js'; import { sun, aim } from './look.js'; import { split } from './split.js'; import { cardTurn, camera, turned, deeds, sentences, covers, picks, side, keyTo, SIZES, works, held as stands, once, pushed, wider, reactionFor, stopBeside, GAZE_WORDS, gazeKey, gazePoint, whipCamera, leadWide, nearPlan, stepBack, BOW, paused, stilled } from './shot.js'; import * as IN from './insert.js'; import { load } from './law.js'; import * as OWN from './own.js';
+import * as THREE from 'three'; import { U } from './ink.js'; import { V } from './shapes.js'; import { mix, E, clamp, lerp } from './motion.js'; import * as ACT from './actions.js'; import * as FC from './face.js'; import { person, LOOKS } from './people.js'; import { talkFace, nod } from './mouth.js'; import { sun, aim } from './look.js'; import { split } from './split.js'; import { cardTurn, camera, turned, deeds, sentences, covers, picks, side, keyTo, SIZES, works, held as stands, once, pushed, wider, reactionFor, stopBeside, GAZE_WORDS, gazeKey, gazePoint, whipCamera, leadWide, nearPlan, goodSides, stepBack, BOW, paused, stilled } from './shot.js'; import * as IN from './insert.js'; import { load } from './law.js'; import * as OWN from './own.js';
 import { stageExtras, solidsOf } from './people_crowd.js';
 import { lit } from './light.js';
 const maybe = async f => { try { return await import(f); } catch (e) { if (!/Failed to fetch|Importing|error loading/i.test(String(e))) throw e; return {}; } };
@@ -157,20 +157,33 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
   // the same place in every shot of the run, 1.15 m from the other, across the run's first view, clear of the room's things (the solids
   // solidsOf knows, as the crowd is kept out of them) and of a third person; no place fits: he stays at his own spot and it is lacked.
   // Both then face each other (their yaws here, turned() as far as it allows in pose). Who walks (to_spot) walks as today that row.
-  const FLOOR = { inside: K.inside || null, solids: solidsOf(K.root).boxes.map(b => ({ min: { x: b.min.x, z: b.min.z }, max: { x: b.max.x, z: b.max.z } })) }, NEAR = nearPlan(P.shots, K.spots, K.views, FLOOR);
-  P.shots.forEach((s, i) => { s.nearAt = NEAR.at[i] || undefined; });
-  EX.clear(NEAR.at.flatMap(a => Object.values(a || {})).map(a => ({ x: a.x, z: a.z, room: 1.4 })));      // two who talk have the floor around them
-  for (const w of NEAR.lacks) lack('near', w);
+  const FLOOR = { inside: K.inside || null, solids: solidsOf(K.root).boxes.map(b => ({ min: { x: b.min.x, z: b.min.z }, max: { x: b.max.x, z: b.max.z } })) };
   const placed = (s, p) => ({ ...spot(p.spot), ...s.nearAt?.[p.person], ...s.up?.[p.person] });      // where he is drawn: beside his near other (above), an upright picture may have two stand closer (shot.js upright, over that)
-  for (const s of P.shots) s.who.forEach((p, k) => {      // who laughs or cries has room to bend (shot.js stepBack)
-    if (s.own || p.to_spot && p.to_spot !== p.spot || ![p.action, ...(s.beats || []).filter(b => (b.who || 0) === k).map(b => b.action)].some(x => BOW.includes(ALIAS[x] || x))) return;
-    const a = placed(s, p); if (a.seat) return; const b = stepBack(a, s.who.filter(q => q !== p).map(q => placed(s, q)), FLOOR); if (b) s.nearAt = { ...s.nearAt, [p.person]: { ...s.nearAt?.[p.person], ...b } }; });
+  const stand = shots => {      // where the people of these rows are drawn: the near places of their views, then room to bend
+    const NEAR = nearPlan(shots, K.spots, K.views, FLOOR);
+    shots.forEach((s, i) => { s.nearAt = NEAR.at[i] || undefined; });
+    for (const s of shots) s.who.forEach((p, k) => {      // who laughs or cries has room to bend (shot.js stepBack)
+      if (s.own || p.to_spot && p.to_spot !== p.spot || ![p.action, ...(s.beats || []).filter(b => (b.who || 0) === k).map(b => b.action)].some(x => BOW.includes(ALIAS[x] || x))) return;
+      const a = placed(s, p); if (a.seat) return; const b = stepBack(a, s.who.filter(q => q !== p).map(q => placed(s, q)), FLOOR); if (b) s.nearAt = { ...s.nearAt, [p.person]: { ...s.nearAt?.[p.person], ...b } }; });
+    return NEAR; };
   const marks = s => Object.fromEntries(s.who.map(p => { const a = placed(s, p), b = p.to_spot && p.to_spot !== p.spot && spot(p.to_spot); return [p.person, { x: a.x, z: a.z, k: F[p.person]?.k || 1, fixed: !!(a.seat || p.action === 'sit'), eye: s.protect && F[p.person] ? F[p.person].rest : eyeY(p.person), hair: F[p.person]?.look?.hairKind === 'curls_up' ? 0.16 : 0, ...(b ? { to: { x: b.x, z: b.z } } : {}) }]; }));
   const seen = (s, i) => { const c = s.camera, M = marks(s), T = {}; if (!M[c.on] && c.on && c.on !== 'all') { const w = where(s, i, c.on); if (w) T[c.on] = w; } for (const p of s.who) { const z = lookOf(s, i, p), m = M[p.person]; if (m.to) m.look = Math.atan2(m.to.x - m.x, m.to.z - m.z); else if (z && p.faces !== 'you') m.look = Math.atan2(z[0] - m.x, z[2] - m.z); } const act = s.who.find(p => !['idle', 'listen', 'sit', 'talk', undefined, null].includes(p.action)); return { row: s, cam: c, people: M, things: T, say: talks(s), lead: talks(s).find(n => M[n]) || act?.person || null }; };      // lead: whom an upright shot goes on when it cannot hold them all
-  const ray = new THREE.Raycaster(), solid = {}, blocks = (c, a, b) => {      // the room as it stands open for this camera: rain, glass and light are no hindrance, nor is what he himself stands or sits at (the last 45 cm)
-    const n = side(c, K.views); if (!solid[n]) { K.see(n); K.root.updateMatrixWorld(true); solid[n] = []; K.root.traverseVisible(m => { if (m.isMesh && !m.material.transparent && m.material.depthWrite !== false && m.material.side !== THREE.BackSide) solid[n].push(m); }); }
-    const d = V(...b).sub(V(...a)), far = d.length(); ray.set(V(...a), d.normalize()); ray.near = 0; ray.far = Math.max(far - 0.45, 0); return ray.intersectObjects(solid[n], false).length > 0; };
-  const PICK = picks(P.shots.map((s, i) => s.kind === 'insert' && s.insert ? null : seen(s, i)), K.views, asp, blocks, K.inside || null);      // chosen once for the whole scene, so each browser that draws a part of it stands in the same place
+  const pieces = m => {      // a large mesh is asked by the ray piece by piece, each with its own bounds: the same triangles and the same answer, in a tenth of the time (the good side asks thousands of times)
+    const g = m.geometry, P = g.attributes.position, I = g.index, n = I ? I.count : P.count; if (m.isInstancedMesh || m.isSkinnedMesh || Array.isArray(m.material) || g.drawRange.count !== Infinity || n <= 96) return [m];
+    return Array.from({ length: Math.ceil(n / 96) }, (_, k) => { const at = Float32Array.from({ length: 3 * Math.min(96, n - 96 * k) }, (_, j) => { const i = 96 * k + (j / 3 | 0); return P.getComponent(I ? I.getX(i) : i, j % 3); }), o = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(at, 3)), m.material); o.geometry.computeBoundingBox(); o.matrixWorld.copy(m.matrixWorld); return o; }); };
+  const ray = new THREE.Raycaster(), solid = {}, asked = new Map(), blocks = (c, a, b) => {      // the room as it stands open for this camera: rain, glass and light are no hindrance, nor is what he himself stands or sits at (the last 45 cm)
+    const n = side(c, K.views), key = `${n}|${a}|${b}`; if (asked.has(key)) return asked.get(key);      // the same line through the same room is asked once: the good side's search asks many again
+    if (!solid[n]) { K.see(n); K.root.updateMatrixWorld(true); solid[n] = []; K.root.traverseVisible(m => { if (m.isMesh && !m.material.transparent && m.material.depthWrite !== false && m.material.side !== THREE.BackSide) solid[n].push(...pieces(m)); }); }
+    const d = V(...b).sub(V(...a)), far = d.length(); ray.set(V(...a), d.normalize()); ray.near = 0; ray.far = Math.max(far - 0.45, 0); const hit = ray.intersectObjects(solid[n], false).length > 0; asked.set(key, hit); return hit; };
+  // THE GOOD SIDE (K12, shot.js goodSides): first of all, a run of rows that is filmed with a fault gets the view of the place with the fewest; its rows change together.
+  const look = (rows, a) => rows.map((s, i) => s.kind === 'insert' && s.insert ? null : seen(s, a + i)), t0 = performance.now(), GOOD = goodSides(P.shots, K.spots, K.views, (rows, a) => { stand(rows); return look(rows, a); }, asp, blocks, K.inside || null);
+  log(`good side: ${GOOD.runs} runs, ${GOOD.moved.length} given another view, ${((performance.now() - t0) / 1000).toFixed(2)} s`);
+  for (const m of GOOD.moved) note({ [m.row]: { side: `rows ${P.shots[m.row].row ?? m.row}-${P.shots[m.last].row ?? m.last}: ${m.to} instead of ${m.from}` } });
+  if (GOOD.faulty) lack('side', `${P.place}: no view without a fault`);
+  const NEAR = stand(P.shots);
+  EX.clear(NEAR.at.flatMap(a => Object.values(a || {})).map(a => ({ x: a.x, z: a.z, room: 1.4 })));      // two who talk have the floor around them
+  for (const w of NEAR.lacks) lack('near', w);
+  const PICK = picks(look(P.shots, 0), K.views, asp, blocks, K.inside || null);      // chosen once for the whole scene, so each browser that draws a part of it stands in the same place
   for (const s of P.shots) if (s.camera?.overNote) lack('over', s.camera.overNote);      // a shoulder shot that could not stand became the two together (shot.js choose): said in the lacks, never a fault
   // A MOMENT TYPED BY HAND (own.js): what own_<name>.js says of second t, laid over the row's own people; null = the row is drawn as it is written
   const posed = (Q, P) => { if (!P) return Q; const px = Q.face?.px || 0; Object.assign(Q, P); if (typeof P.face === 'string') Q.face = { ...FACE(P.face), px }; return Q; }, HAND = OWN.moments(P.shots, FPS), OK = {}, last = {}, said0 = {}, lib = {}, own0 = {};

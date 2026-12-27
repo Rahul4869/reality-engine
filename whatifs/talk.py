@@ -162,7 +162,7 @@ def stage(rows, lines):
             if _exempt(rows[k]):
                 was = None; before = next((low(s) for s in speakers(k)), before); continue
             cam = r.get("camera") if isinstance(r.get("camera"), dict) else {}
-            if cam and view is not None: cam["view"] = view
+            if cam and view is not None and not cam.get("keep"): cam["view"] = view
             of = r.get("set") or r.get("place"); under = list(_lines_of(rows, k)); said = " ".join(str(lines[i].get("say") or lines[i].get("text") or "") for i in under if 0 <= i < len(lines))
             sp = speaker_of(k); third = next((low(s) for s in speakers(k) if low(s) not in pair), None) if not sp else None
             shows = cam.get("on") not in (None, "all") and low(cam["on"]) not in display      # the words are said over a picture of a thing: the thing stays in the picture
