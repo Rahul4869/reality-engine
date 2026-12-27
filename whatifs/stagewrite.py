@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json, os, re
 
-from whatifs import clickrules as CK, comicwrite as CW, filmlaws as FL, stagerows as SR, storylife as LIFE, storysound as SND
+from whatifs import clickrules as CK, comicwrite as CW, filmlaws as FL, saidseen as SAID, stagerows as SR, storylife as LIFE, storysound as SND
 
 # ------------------------------------------------------------------ the rooms: one cheap step before the shots. The stage has its sets (stagerows.catalogue): the writer picks, nothing is invented
 ROOMS_INR, ROOMS_ROLE = 4, "story_reader"      # the step's usual rupees and who answers; kept here, not in comicwrite.STEP_INR, which prices a film of drawings
@@ -684,6 +684,20 @@ def _part_reader(lines, ids):
     return read
 
 
+def words_back(lines, chapters, purse, ask, book, spine=None):
+    """SAID IS SEEN: a named thing we do not own and that carries no make goes back to the words ONCE ("say it with something we can show, or drop it"); it never stops a film."""
+    if not SAID.on(): return lines, chapters
+    try: bad = SAID.unknown_mentions(lines)
+    except Exception: return lines, chapters
+    if not bad: return lines, chapters
+    faults = [f"line {m['line']}: '{m['mention']}' is named but we cannot show it: say it with something we can show, or drop it" for m in bad]
+    try: return CW.saidseen_step(lines, chapters, faults, purse, ask, book, (spine or {}).get("moments") or ())
+    except Exception as e:
+        from whatifs.core import log, scrub
+        log(f"stage writing: what is said but not seen was not sent back to the words ({scrub(e)[:100]})", "WARN", purse.ep)
+        return lines, chapters
+
+
 def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
     """The rows in comicwrite.PARTS parts, the refused ones asked once more, a row still refused stood in for by code."""
     people = CW.cast(lines, spine) - {"dog"}; n = len(lines); big = {m["line"]: {k: m[k] for k in ("word", "face_from", "face_to")} for m in (spine or {}).get("moments") or []}; hid = (spine or {}).get("find") or {}; cut = [round(k * n / CW.PARTS) for k in range(CW.PARTS + 1)]; system = shots_system(set(names(lines, people).values()))
@@ -699,6 +713,13 @@ def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
     odd = lambda r: [f"sound '{r['sound']}' is not one of SOUND NAMES"] if strange(r) else []
     bad = {i: f for i, f in ((i, row_faults(r, lines, people, rooms) + odd(r)) for i, r in enumerate(rows)) if f}
     for i, f in LIFE.hold_faults(rows): bad.setdefault(i, []).append(f)      # a film's count: the writer gets the ones too many back
+    if SAID.on():      # SAID IS SEEN: what is said but not seen joins this same first mend, with the exact row and the thing to put in it; no call is added
+        try:
+            for f in SAID.said_seen(lines, rows):
+                if f["row"] is not None: bad.setdefault(f["row"], []).append(SAID.mend_text(f))
+        except Exception as e:
+            from whatifs.core import log, scrub
+            log(f"stage writing: said is seen was not counted for the mend ({scrub(e)[:100]})", "WARN", purse.ep)
     if bad:
         for i, why in _from_run_faults(rows): bad.setdefault(i, []).append(why)
         ff = from_faults(rows, lines)
@@ -733,7 +754,11 @@ def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
     gone = [str(r["sound"]) for r in out if strange(r)]
     if gone and notes is not None: notes.append("shot sounds that are not ours, left out: " + ", ".join(dict.fromkeys(gone)))
     if dropped_wears and notes is not None: notes.extend(dropped_wears)
-    return drop_numbers([dict(r, sound="") if strange(r) else r for r in out])
+    out = drop_numbers([dict(r, sound="") if strange(r) else r for r in out])
+    if SAID.on() and notes is not None:      # a second look counts what is left
+        try: notes.append(SAID.report_text(lines, out))
+        except Exception: pass
+    return out
 
 
 # ------------------------------------------------------------------ after the writer: code's mends
@@ -1029,6 +1054,7 @@ def _talk(rows, lines):
 
 def run(spine, lines, chapters, book, purse, ask):
     """The rest of comicwrite.run for a film of the stage: the rooms, the rows, code's mends. Held when a fault the drawer cannot draw is left."""
+    if SAID.on(): lines, chapters = words_back(lines, chapters, purse, ask, book, spine)
     rooms = rooms_step(lines, purse, ask, book)
     notes = []; rows = settle(_order(shots_step(lines, spine, rooms, purse, ask, book, notes), lines, rooms))
     rows = settle(close(stills(carry(inserts(fill(rows, lines, rooms), lines), lines, spine, rooms), lines), lines))
@@ -1045,4 +1071,11 @@ def run(spine, lines, chapters, book, purse, ask):
     left = hard_faults(rows, lines, CW.cast(lines, spine) - {"dog"}, rooms)
     if left: raise CW.Held("the shot table still breaks: " + "; ".join(left[:6]))
     order = book.get("cover_order", purse, dict) if os.path.exists(os.path.join(book.dir, "cover_order.json")) else None
-    return {**({"cover_order": order} if order else {}), "paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine) + CW.paper_notes(spine) + notes + room_notes(rooms) + ([f"{len(wet)} shots asked for rain: these sets do no rain, drawn by day"] if wet else []) + ([f"{stood} of {len(rows)} shots are stand-ins"] if stood else []) + ([f"camera.from: {f}" for f in from_faults(rows, lines)] if from_faults(rows, lines) else []) + count_faults(rows, lines)}
+    paper, mk, said_seen_notes = spine, [], []
+    if SAID.on():      # SAID IS SEEN: the makes are collected in the paper (their rows are drawn as today and noted), and the report names how many named things were seen
+        mk = SAID.makes(lines); paper = dict(spine)
+        if mk: paper["makes"] = mk
+        elif "makes" in paper: paper.pop("makes")
+        notes = [n for n in notes if "named things were seen" not in n]      # the shots step's count after its mend stands once, on the finished rows
+        said_seen_notes = [SAID.report_text(lines, rows)] + ([f"{len(mk)} moments to make are collected in the paper and drawn as today until they are made"] if mk else [])
+    return {**({"cover_order": order} if order else {}), "paper": paper, "lines": lines, "chapters": chapters, "rows": rows, "rooms": rooms, "drawer": "stage", "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": CW.soft_faults(spine) + CW.paper_notes(spine) + notes + room_notes(rooms) + said_seen_notes + ([f"{len(wet)} shots asked for rain: these sets do no rain, drawn by day"] if wet else []) + ([f"{stood} of {len(rows)} shots are stand-ins"] if stood else []) + ([f"camera.from: {f}" for f in from_faults(rows, lines)] if from_faults(rows, lines) else []) + count_faults(rows, lines)}

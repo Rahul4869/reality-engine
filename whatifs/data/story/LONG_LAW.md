@@ -1,12 +1,13 @@
 # THE LONG FILMS' LAW (25 Dec 2026). No Short hears it.
-What a story of eight minutes and more needs beside the Shorts' law. Out of a study of a film of twenty minutes that 35 million people watched; the craft is taken, never a scene.
-- He fails before he can: every new skill goes wrong once, and one sees it.
-- An outsider is amazed: somebody who knows nothing sees what the hero himself does not notice.
-- No joke while somebody can be lost: the moment the danger begins, the jokes stop, and they come back only when it is over.
-- There is ONE rule, and every step of the story is tested against it; a step that needs a second rule goes.
-- What was done has two reasons: first the funny one, later the true one, and the second one is deeper.
-- The first picture returns near the end, the same view, with one thing changed; that one thing is what moves.
-- The last minute goes heart, laugh, new riddle, in this order.
+For stories of eight minutes and more, beside the Shorts' law. Craft only, never a scene.
+- He fails before he can: every skill goes wrong once, seen.
+- An outsider is amazed by what the hero does not notice.
+- No joke by the hero or the narrator while somebody can be lost: at most ONE dry line by somebody else, which makes the hero lonelier; the first laugh comes within five seconds after the danger is decided.
+- ONE rule tests every step; a step needing a second goes.
+- Two reasons for what was done: first funny, later true; the second one is deeper.
+- The first picture returns near the end, same view, one thing changed.
+- The last minute: heart, laugh, new riddle.
+SAID IS SEEN: a thing or deed named as a wish, a gag, a proof or a loss is in that line's "seen", made of what we can show. At most five moments of a film may need something we do not own: such a line carries "make": "one sentence: what one sees, in which place, who does what".
 
 THE ARC AND THE ENDS: the comic films of 8 to 11 minutes.
 1. The voice runs 1,340 to 1,850 words, about 2.8 words a second: 480 to 660 seconds.
@@ -17,11 +18,11 @@ THE ARC AND THE ENDS: the comic films of 8 to 11 minutes.
 6. To 75 per cent: the gift is taken back, the secret stands beside the one who hunts it, and the hero does the wrong of minute 0.
 7. To 90 per cent: the largest crowd; the great choice (22). In the last quarter every step that bit him in the first half carries him.
 8. The end: the planted things come back, changed; the first picture returns: the last beat turns the first one round; one riddle is left.
-9. Never more than 9 s between two new things (aim 4 to 8 s), never more than 12 s without a joke, a hurt or a fact.
+9. At most 9 s between two new things (aim 4 to 8 s), 12 s without joke, hurt or fact.
 10. Move on by about 50 s; 12 to 20 places in a film of ten minutes (counted on 23 films, 27 Dec 2026: hits 15.5 places in the middle, 2 to 28; longest stay 52 s in the middle, 11 of 12 under 95 s); no stay in one place over 95 s, and no most number of places; each place named the same way every time. A story whose idea shuts its people into one place ("one_place": true in the spine, with "one_place_why": the reason in words beside it) is free of this. No more than 4 names in any 3 minutes.
-11. Every planted thing is paid, nothing is paid that was not planted, and one planted thing is paid twice.
+11. Every planted thing is paid, nothing unplanted is paid, one planted thing is paid twice.
 12. At least four joke kinds, none over 40 per cent of the jokes: a giant answer to a tiny wish; a flat word after a big build-up; people praise or curse the hero to the face without knowing it was the hero; an earlier joke returns, changed; two things he started collide; a silent one does it, only seen.
-13. No joke while somebody can be lost.
+13. No joke by the hero or the narrator while somebody can be lost; at most one dry line by somebody else.
 14. None to two true facts in the film, each with its source.
 15. Exactly one question asked inside the story, as a joke, between a third and a half of the time. The title's answer only in the last 120 s.
 16. No line over 14 words, no machine phrase, no unsafe word in the voice or on a picture.
@@ -34,10 +35,10 @@ THE ARC AND THE ENDS: the comic films of 8 to 11 minutes.
 23. The way out of the last trap keeps to the rule; never a trick.
 24. One end, not five.
 25. The power is proved early by an everyday thing and an exact number, and it has ONE mechanical catch (a lock till midnight).
-26. In the first minutes stand a named rival and a named loved one.
-27. The matter is a grown-up's: work, money, love, family, pride. Petty fun first; then the loved one is in real danger, and he gives up the win for that person. No illness and no death is shown.
+26. Early: a named rival and a named loved one.
+27. A grown-up matter: work, money, love, family, pride. Petty fun first; then the loved one is in danger and he gives up the win for them. No illness, no death shown.
 28. THE LOSS STICKS: what he gives up at the great choice he never gets back, in no last scene, by no trick. He gets the person instead.
-29. It is worth being selfish about: a job, a seat, a flat, a sum with its number, ten years. A joke, an evening, his pride are nothing.
+29. It is worth being selfish about: a job, seat, flat, a numbered sum, ten years. Not a joke, an evening, his pride.
 30. The power itself causes the price, never bad luck from outside.
 31. Two films in a row never turn on the same kind of loss.
 32. TENSION. In every second something can be lost, and one could say what and whose. It is built and let go again and again, each time a little bigger; no 40 s pass without a new worry. The biggest danger of the film is its last: it grows out of THIS film's one rule, it comes nearer in steps for about two minutes, one sees it with the sound off, and it is decided at 80 to 96 per cent of the film by something the film showed early. Then the film is over within 100 s after it (counted on 23 films, 27 Dec 2026: hits end 87, 91, 97 s after the last danger, one decides at 82 of 100). A riddle, a hidden word or a wise line never stands in its place.
@@ -51,6 +52,6 @@ L4. No stay in one place over 95 s in one go (counted on 23 films, 27 Dec 2026):
 L5. Mark sad lines "sad": true and the climax "climax": true; a run of sad lines lasts at most 15 s, anywhere.
 L6. 5 to 7 big moments, each on its line: "moment": {"word": "a word of the line, or empty", "at": s, "build": [{"from": s, "to": s, "sound": "", "cut": ""}], "out_from": s, "out_to": s, "hit_sound": "", "face_from": "", "face_to": ""}. It lands "at" seconds after that word starts (empty word: after the end of the line; a silent line: after its start); from, to, out_from and out_to count from there, minus = before. No field is empty but word. Counted on 23 films, 27 Dec 2026: of the big moments ONE, the one at the highest stake (the last climb's "out", else the last moment), may be deep, out_from to out_to 1.2 to 2.5 s; all others are a breath, 0.5 to 0.9 s, with no spoken word in the played span (give the line a "hold" that long); a longer written hush is shortened by code, never refused; no two moments have the same hit_sound.
 L7. Exactly one hidden thing to find, in the picture of one line before two thirds of the time: "find": {"what": "one plain word", "first_comment": "the film's first comment, asking viewers to find it"}. No line ever says the word or speaks of a hidden thing: the first comment alone asks for it.
-L8. No line asks the viewer to subscribe, comment or share; the one ask after the story's end is the question of point 33 ("ask": true).
+L8. No spoken line asks the viewer to subscribe, comment or share; the one ask after the story's end is the question of point 33 ("ask": true). The last picture after it may carry ONE silent ask, only as a joke by this story's own law (written on a thing, upper half), and something in it still moves until the end.
 L9. Mark a line where a rule or a power acts "power": its name. When more than 2 of them act within 12 s, the picture shows their large numbers and the voice says only the short order of two: at most 6 spoken words a line. The same rule sentence is never said twice.
 L10. TENSION. Give a line "loss": {"what": "at most six words: whose, and what", "size": 1..10 (1 a snack, 3 an evening, 5 a job, 7 a home, 9 a loved one's safety, 10 a life now), "way": "up" | "hold" | "out"}; it holds until the next loss, and "out" ends it. First loss by 10 s. No more than 60 s without a new worry (another "what", or the same at least 2 sizes higher); before the last climb no more than 90 s without an "out". The last third's mean size is above the first third's. Biggest size 9 or 10, first reached in the last third, no earlier line has it except in the first 12 s. The last climb from that danger's first "what" in the last third to its "out" lasts 75 to 150 s, has at least 4 loss marks, size never falls; its "out" is at 80 to 96 per cent, and the film ends within 100 s after it. What decides it was shown before half-time: mark that early line "decides": true.

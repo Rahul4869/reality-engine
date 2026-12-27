@@ -599,6 +599,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/research.py | Audience and topic research before topic selection, with observed evidence kept apart from interpretation. |
 | whatifs/room.py | Writers' room v1 and the shared room steps: scout, showrunner, production bible, writer, critic and policy-safety gate, promise shot. |
 | whatifs/room2.py | Writers' room v2 (the default): diverse drafts from one strong writer, a blind cross-family jury, one checklist revision and the joke tournament. |
+| whatifs/saidseen.py | What is said is seen: the named things and deeds of a spoken line against the rows that run under it. |
 | whatifs/samplekinds.py | M0 v3 (NOTES/PLAN_SAMPLE_MAKER_18DEC.md R13 (2)-(3), R14 (3), T-B): THE ONE TABLE of what a sample run may buy, and the one call of each kind. |
 | whatifs/sampler.py | The per-episode draw (runtime, counts, strategies): a bandit with exploration. |
 | whatifs/samples.py | The desk's sample runs (workflow Sample): the gate, the books and his private copy, on main's own prices and stops. |

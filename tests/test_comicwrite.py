@@ -375,7 +375,7 @@ def test_the_law_keeps_its_seven_rules_and_adds_the_arc_and_the_ends_numbered():
     assert t.isascii() and "\r" not in t and len([l for l in t.splitlines() if l.startswith("- ")]) == 7 and not [l for l in arc.splitlines() if l.startswith("- ")]
     nums = [int(l.split(".")[0]) for l in arc.splitlines() if l[:1].isdigit()]; assert nums == list(range(1, 34))      # Job 82: 20 to 24; 26 Dec: 25 to 31; 32: tension; 33: the end
     for w in ("1,340 to 1,850 words", "0 to 15 s", "To 3:30", "At 40 to 55 per cent", "To 75 per cent", "To 90 per cent", "first picture returns", "9 s between two new", "35 s", "paid twice",
-              "40 per cent of the jokes", "No joke while", "None to two true facts", "Exactly one question", "last 120 s", "14 words", "by 12 s the rule", "by 25 s the first laugh",
+              "40 per cent of the jokes", "No joke by the hero or the narrator while", "None to two true facts", "Exactly one question", "last 120 s", "14 words", "by 12 s the rule", "by 25 s the first laugh",
               "by 30 s one second of the worst", "no greeting", "8 to 12 chapters", "named as a joke", "heart, laugh, riddle", "2.5 s after the line that answers"):
         assert w in arc, w
 

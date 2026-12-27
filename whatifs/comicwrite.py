@@ -163,7 +163,7 @@ def counts(lines, clock, rows=(), spine=None):
     if len(used) < JOKE_KINDS_LEAST: F.append((0.0, f"only {len(used)} joke kinds are used, not at least {JOKE_KINDS_LEAST}: the joke kind {', '.join(str(k) for k in JOKE_KINDS if k not in used)} is never used"))
     F += [(at(i), "a joke of kind 6 that is not seen") for i, l in enumerate(lines) if _int(l.get("joke")) == 6 and not str(l.get("seen") or "").strip()]
     F += [(0.0, f"the joke kind {k} is {100 * jokes.count(k) / len(jokes):.0f}% of the jokes") for k in JOKE_KINDS if jokes and jokes.count(k) / len(jokes) > JOKE_SHARE]
-    F += [(at(i), "a joke while somebody can be lost") for i, l in enumerate(lines) if _int(l.get("joke")) and l.get("danger")]
+    F += [(at(i), "a joke while somebody can be lost") for i in danger_jokes(lines)]
     facts = [at(i) for i, l in enumerate(lines) if l.get("fact")]
     if len(facts) > FACTS_MOST: F.append((facts[FACTS_MOST], f"{len(facts)} facts in the film, over {FACTS_MOST}"))
     F += [(at(i), "a fact without a source") for i, l in enumerate(lines) if l.get("fact") and not str(l.get("source") or "").strip()]
@@ -822,6 +822,8 @@ def read_line(d):
     l["name"] = [str(n) for n in (l["name"] if isinstance(l["name"], list) else [l["name"]]) if str(n).strip()]
     l.update({k: d[k] for k in FL.MARKS if d.get(k)})      # the marks of the film's ten laws (filmlaws), only where given
     if d.get("stake") and str(d["stake"]).lower() not in ("false", "0", "no"): l["stake"] = True      # K2 D: only where given
+    if isinstance(d.get("make"), dict): l["make"] = {k: d["make"][k] for k in ("what", "place", "people") if k in d["make"]}      # SAID IS SEEN: only where given, so an old line keeps its shape
+    elif str(d.get("make") or "").strip(): l["make"] = " ".join(str(d["make"]).split())
     return l
 
 
@@ -923,7 +925,8 @@ STRANGER = """You are a stranger. You know nothing of this story but the scenes 
  "leave": the number of the scene where you would stop listening (0 = nowhere), "next": "what you must know next to stay", "back": true if at the end the hero has back what he gave up}"""
 MEND = """STEP: THE MEND. Two strangers read only the scenes of the spine below. Mend ONLY what they named; change nothing else. Answer ONLY with the whole mended spine, the same JSON."""
 LINE_FORM = """THE FORM OF A LINE: {"say": "at most 14 words", "who": "hero for the hero's own spoken lines, empty for the narrator, else the name", "place": "one word", "new": true if something new happens,
-  "seen": "what the picture shows while it is said, one sentence, at most 30 words", "shown": "words on the carrier or a sign then", "hold": seconds of silence after it, 0 to 1.5 (to 3 with a "moment"),
+  "seen": "what the picture shows while it is said, one sentence, at most 30 words, made of what we can show", "shown": "words on the carrier or a sign then",
+  "make": "one sentence: what one sees, in which place, who does what (only where we cannot show it; at most five in a film)", "hold": seconds of silence after it, 0 to 1.5 (to 3 with a "moment"),
   "felt": "wonder|warm|suspense", "joke": 0 or the joke kind 1-6, "hurt": true if somebody is hurt or loses something, "fact": true for a fact of the real world, "source": "where it is written",
   "danger": true if somebody can be lost, "plant": "an id planted here", "pay": "an id paid here", "ask": true for the ONE question inside the story, "answer": true where the title's answer is given,
   "face": "calm|happy|laugh|surprised|sad|angry|scared|sly", "tone": "one word for the voice, or sings", "name": ["names said"],
@@ -980,7 +983,9 @@ def _in_cast(name):
     if name and stage() and not SR.in_cast(name): raise ValueError(f"'{name}' is not of the cast: {', '.join(SR.CAST_TEXT)}")
 
 
-def _system(step_text): return _prompt(room(), law(), step_text, ONLY_JSON)
+def _system(step_text):
+    from whatifs import saidseen as SSD
+    return _prompt(room(), law(), SSD.showable_text() if SSD.on() and stage() else "", step_text, ONLY_JSON)      # SAID IS SEEN: a stage film's writer is told what the stage can show, by code from the stage itself
 
 
 def _heard_seen(l):
@@ -1145,6 +1150,18 @@ def whole(lines, W, got, bored, notes=None, found=None):
     return out
 
 
+def danger_jokes(lines):
+    """The lines whose joke the law refuses inside a danger: the hero's and the narrator's always, and of anybody else every one after the first of that danger."""
+    out, others = [], 0
+    for i, l in enumerate(lines):
+        if not l.get("danger"): others = 0; continue
+        if not _int(l.get("joke")): continue
+        if str(l.get("who") or "").strip().lower() in ("", "hero", "narrator"): out.append(i); continue
+        others += 1
+        if others > 1: out.append(i)
+    return out
+
+
 def _paid(lines):
     """{plant: how often it is paid after it}."""
     planted, paid = set(), {}
@@ -1205,6 +1222,28 @@ def read_mends(n, none=False):
         if not got and not none: raise ValueError("no line was mended")
         return got
     return read
+
+
+SAIDSEEN_ASK = """STEP: SAID IS NOT SEEN. The lines below name a thing we cannot show, with no make. For each give one line for each, the same number; leave the thing out of it or say it with something we can show. Never drop or split a line. Keep every plant, pay and mark, and every count of the law; change nothing else.
+A line keeps THE FORM OF A LINE below; its number i is the one the faults name. Answer ONLY with this JSON: {"lines": [{"i": line number, "to": [the ONE line that stands there now]}]}
+""" + LINE_FORM
+
+
+def saidseen_step(lines, chapters, faults, purse, ask, book, moments=()):
+    """SAID IS SEEN, back to the words once: the unowned named things with no make, each as one plain sentence. -> (lines, chapters). ONE LINE FOR ONE LINE: the paper's moments and find
+    count in line numbers, so of the new line only its words and what is seen are taken; none or several lines, or a moment's word lost = the old line stays."""
+    shown = _prompt("THE LINES\n" + json.dumps([dict(l, i=i) for i, l in enumerate(lines)]), "SAID IS NOT SEEN\n" + "\n".join(faults))
+    got = book.get("saidseen_words", purse, lambda: ask_read(purse, ask, "laws", _system(SAIDSEEN_ASK + "\n" + sounds_order()), shown, read_mends(len(lines))))
+    out = list(lines)
+    for i, old in enumerate(lines):
+        to = got.get(str(i))
+        if to is None or len(to) != 1 or not str(to[0].get("say") or "").strip(): continue
+        said = {FL._word(w) for w in str(to[0]["say"]).split()}
+        own = old.get("moment") if isinstance(old.get("moment"), dict) else {}
+        need = [own.get("word")] + [m.get("word") for m in moments if m.get("line") == i]
+        if any(w and FL._word(w) not in said for w in need): continue
+        out[i] = dict({k: v for k, v in old.items() if k not in ("shown", "make")}, **{k: to[0][k] for k in ("say", "seen", "shown", "make") if to[0].get(k)})
+    return out, chapters
 
 
 def laws_step(lines, chapters, faults, purse, ask, book, key="laws", order=LAWS_ASK):
@@ -1270,7 +1309,9 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
     F = E + [x for x in counts(lines, estimate(lines), spine=spine) if not LS.is_warning(x)] + FL.faults(judged(lines), "long")
     if F: raise NotReady(F, spine, lines)
     lines, gone = drop_sounds(lines); paper = FL.named(lines)
-    spine = dict(spine, moments=paper["moments"], find=paper["find"][0], **({"dropped": gone} if gone else {}), **({"reading": found} if found else {}))      # K2 I: what the readers named, mended and cut
+    from whatifs import saidseen as SSD
+    mk = SSD.makes(lines) if SSD.on() else []      # SAID IS SEEN: the moments we cannot show yet, heaviest first; another part of the program will draw them
+    spine = dict(spine, moments=paper["moments"], find=paper["find"][0], **({"dropped": gone} if gone else {}), **({"reading": found} if found else {}), **({"makes": mk} if mk else {}))      # K2 I: what the readers named, mended and cut
     lines = [dict({k: v for k, v in l.items() if k not in ("moment", "find")}, **({"big": True} if l.get("moment") else {})) for l in lines]
     return spine, lines, chapters, book, purse
 
