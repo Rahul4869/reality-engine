@@ -2210,6 +2210,7 @@ DEFAULTS = {
  "SILENCE_STOP": ("", "auto - FOREVER 1: time|code|why - what last stopped the job that makes the Shorts before it began; empty after a Short was made"),
  "MAIL_KEY_KEPT": ("", "auto - JOB 77 part 2: <ok|refused|failed> <day> - the last weekly refresh of the mail-only key G_REFRESH_MAIL (caretaker.mail_key_alive); the day only, never the key"),
  "EFFORT_CUT": ("", "auto - 26 Dec 2026: per room role, at which effort its answers were cut at their limit, and how often in a row: twice = it starts one effort lower from then on (models._cut). Empty it to try the old effort again"),
+  "FILM_VOICES_FOR": ("", "28 Dec 2026: the short name of the one film whose voices may be bought by locked sample cards (voice-film-<name>), at most Rs 140 for that film; empty = shut"),
 }
 _settings_cache = None
 def settings(refresh=False) -> dict:
