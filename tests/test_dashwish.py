@@ -59,10 +59,9 @@ def test_his_wish_from_the_dashboard_reaches_the_card_that_asks_for_his_merge(st
     assert "owner_desk" in asked
 
 
-def test_the_road_breaks_where_a_wish_is_asked_as_a_question_on_the_dashboard(stand_ins):
-    """A KNOWN BREAK, written as a strict xfail is (the proof's serial runner takes no xfail mark: tests/test_v12_floor.py): it passes while the road breaks and turns red the day it is
-    mended. Where: whatifs/touches.py:85 (and whatifs/org/desk.py:523 with the read-back off) - a wish typed as a question on the dashboard is answered by wa.chat, but only its reply [0]
-    is kept; the SPEC line it returns is dropped, so the idea card with Build it (wa.py:552 to :566) is never made from the dashboard."""
+def test_a_wish_asked_as_a_question_on_the_dashboard_gets_its_answer_and_build_it_card(stand_ins):
+    """Mended (27 Dec, tests/test_wish_as_question_27dec.py): a wish typed as a question on the dashboard is answered by wa.chat AND gets the idea
+    card with Build it its plain wording gets (touches.plan: a question whose labels say it needs code / is an order is a wish)."""
     asked, _built = stand_ins
     DS._input({"text": WISH + "?", "card": ""}, "dashwish2"); assert "owner_chat" in asked                          # the chat (wa.chat) answered it, with a SPEC line
-    assert _ideas() == [], "mended: a wish asked as a question now gets its Build it card - turn this test into the green one"
+    card, = _ideas(); assert ["Build it", "BUILD"] in json.loads(card["buttons"]) and WISH in card["text"]         # ONE Build it card, his words on it

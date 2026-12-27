@@ -30,7 +30,8 @@ def marked(lines):
         lines[i].update(hold=1.25, new=True, moment={"word": "", "at": 0, "build": [{"from": -1, "to": 0, "sound": "beep", "cut": "near"}], "out_from": 0, "out_to": 1.2,
                                                      "hit_sound": ("gong", "bell", "knock", "thud", "snap")[k], "face_from": "calm", "face_to": "surprised"}); lines[i + 1]["new"] = True
     lines[40]["find"] = {"what": "spoon", "first_comment": "Did you see the spoon?"}; lines[120]["climax"] = True
-    lines[147]["answer"] = False; lines[148].update(answer=True, story_end=True); lines[149].update(say="the man and the kettle wait now", shown="subscribe")
+    lines[147]["answer"] = False; lines[148].update(answer=True, story_end=True); lines[149].update(say="is it the kettle or the window", ask=True, shown=""); lines[140]["paid_from"], lines[142]["paid_from"] = "kettle", "key"      # law 33: two payoffs and the question to the viewer
+    for l in lines[::5]: l["stake"] = True      # K2 D: what the hero wants or whom he may lose, never 30 s without
     return with_losses(lines)
 
 
@@ -200,7 +201,7 @@ def spine():
 class Writer:
     """Faked answers for each step; `say` overrides one step's answer (a callable of the prompt, or a list used in turn)."""
     def __init__(self, **say):
-        self.log, self.say, self.lines = [], say, good(); self.lines[149]["say"] = "the man and the kettle wait now"
+        self.log, self.say, self.lines = [], say, good(); self.lines[149]["say"] = "is it the kettle or the window"
     def __call__(self, role, prompt, **kw):
         step = kw["step"]; self.log.append((role, step))
         if step in self.say:
@@ -270,9 +271,10 @@ def test_a_killed_run_goes_on_and_pays_nothing_twice(tmp_path):
 
 def test_a_joke_no_reader_saw_does_not_count_and_both_bored_windows_are_mended_once(tmp_path):
     seen = {"windows": [{"i": k, "laughed": k != 2, "felt": True, "bored": k == 5} for k in range(40)], "facts": [{"line": 110, "wrong": True, "why": "made up"}]}
-    w = Writer(readers=lambda p: seen, bored=lambda p: {"windows": [{"i": 5, "lines": json.loads(p.split("WINDOWS:\n", 1)[1].split("\n\n")[0])[0]["lines"]}], "facts": []})
+    w = Writer(readers=lambda p: seen, bored=lambda p: {"windows": [{"i": 5, "lines": json.loads(p.split("WINDOWS:\n", 1)[1].split("\n\n")[0])[0]["lines"]}], "facts": []},
+               laws=lambda p: {"lines": [{"i": 0, "to": [json.loads(p.split("THE LINES\n", 1)[1].split("\n\n")[0])[0]]}]})      # K2 E: the count faults go once to the writer; a reply no better is not taken
     with pytest.raises(CW.Held, match="counts"): CW.run(IDEA, "E7", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
-    assert steps(w)[-1] == "bored" and steps(w).count("bored") == 1
+    assert steps(w)[-2:] == ["bored", "laws"] and steps(w).count("bored") == 1 and steps(w).count("laws") == 1
     lines = [CW.read_line(l) for l in good()]; W = CW.windows(lines)
     out, bored, wrong = CW.readers_step(lines, CW.Purse("E8", spent=lambda ep: 0.0), Writer(readers=lambda p: seen), CW.Book("E8", str(tmp_path / "r")))
     assert all(out[i]["joke"] == 0 for i in W[2]) and any(lines[i]["joke"] for i in W[2]) and bored == [5] and wrong == [110]
@@ -364,7 +366,7 @@ from whatifs import storyshort as SS
 def test_the_law_keeps_its_seven_rules_and_adds_the_arc_and_the_ends_numbered():
     t = SS._file("LONG_LAW.md"); head, arc = t.split("THE ARC AND THE ENDS", 1)
     assert t.isascii() and "\r" not in t and len([l for l in t.splitlines() if l.startswith("- ")]) == 7 and not [l for l in arc.splitlines() if l.startswith("- ")]
-    nums = [int(l.split(".")[0]) for l in arc.splitlines() if l[:1].isdigit()]; assert nums == list(range(1, 33))      # Job 82: 20 to 24; 26 Dec: 25 to 31; 32: tension
+    nums = [int(l.split(".")[0]) for l in arc.splitlines() if l[:1].isdigit()]; assert nums == list(range(1, 34))      # Job 82: 20 to 24; 26 Dec: 25 to 31; 32: tension; 33: the end
     for w in ("1,340 to 1,850 words", "0 to 15 s", "To 3:30", "At 40 to 55 per cent", "To 75 per cent", "To 90 per cent", "first picture returns", "9 s between two new", "35 s", "paid twice",
               "40 per cent of the jokes", "No joke while", "None to two true facts", "Exactly one question", "last 120 s", "14 words", "by 12 s the rule", "by 25 s the first laugh",
               "by 30 s one second of the worst", "no greeting", "8 to 12 chapters", "named as a joke", "heart, laugh, riddle", "2.5 s after the line that answers"):
@@ -764,7 +766,7 @@ def test_job82_e20_what_one_call_reads_is_at_most_2700_letters_longer_than_befor
     law = len(CW.law()) - JOB81_LETTERS["LAW"]
     grew = {k: len(getattr(CW, k)) - JOB81_LETTERS[k] + (law if k in ("SPINE", "MEND", "WORDS_ASK", "WEAK_ASK", "BORED") else 0) for k in JOB81_LETTERS if k not in ("LAW", "SEEN_NOTE")}
     grew["SHOTS"] += len(CW.SEEN_NOTE); print("letters more than before Job 82:", grew)
-    assert all(v <= 7000 for v in grew.values()), grew      # 4600 until job 90 (three steps, the find, the powers, the marks: about 200 tokens a call); 2700 until the film's nine laws stood in LONG_LAW.md (about 450 tokens a call); 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call); 7000 with the tenth law, tension (about 950 tokens a call)
+    assert all(v <= 7600 for v in grew.values()), grew      # 7600 with point 33, the end (about 150 tokens a call); 4600 until job 90 (three steps, the find, the powers, the marks: about 200 tokens a call); 2700 until the film's nine laws stood in LONG_LAW.md (about 450 tokens a call); 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call); 7000 with the tenth law, tension (about 950 tokens a call)
 
 
 # ------------------------------------------------------------------ Job 82 TESTS: a made-up paper of 12 scenes with seen, hold, still, felt passes whole; the price of a 600 s film
@@ -774,7 +776,7 @@ def lines82():
     for i, h in ((12, 0.5), (52, 0.5), (92, 0.5), (16, 1.0), (56, 1.0)): ls[i].update(hold=h); ls[i + 1]["new"] = True      # the line after a hold brings something new
     for i in (25, 105): ls[i]["felt"] = "wonder"
     for i in range(124, 133): ls[i].update(still=True, joke=0, hurt=False, felt="warm" if i == 128 else "")
-    ls[149]["say"] = "the man and the kettle wait now"
+    ls[149]["say"] = "is it the kettle or the window"
     return ls
 
 
