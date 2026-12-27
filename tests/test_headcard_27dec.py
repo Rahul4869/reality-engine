@@ -39,3 +39,10 @@ def test_the_painted_eyes_stand_on_the_heads_eyes():
 def test_without_paintings_nothing_is_changed():
     t = (STAGE / "paper.js").read_text(encoding="utf-8")
     assert "Object.keys(HEADS).length ? HEAD.dresser(HEADS, sc) : null" in t and "wearHeads?.(F" in t
+
+
+def test_the_shovelling_hands_reach_plate_and_mouth_in_every_lap():
+    t = (STAGE / "own_frozen.js").read_text(encoding="utf-8")
+    line = next(x for x in t.splitlines() if x.startswith("export const shovel = ")).replace("export ", "")
+    v = js(line + " console.log(JSON.stringify([0, 0.2, 0.45, 0.7, 0.95].map(k => shovel(k))));")
+    assert v[0] == 1 and v[1] == 0 and v[2] == 1 and v[3] == pytest.approx(0) and v[4] == 1
