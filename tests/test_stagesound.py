@@ -68,7 +68,7 @@ def test_plain_mixing_leaves_a_moment_out(tmp_path, monkeypatch):
 
 def test_the_film_maker_lays_this_bed_under_a_stage_film_and_the_old_one_under_a_flat_one(monkeypatch, tmp_path):
     from whatifs import comicfilm as CF
-    seen = []; monkeypatch.setattr(SO, "bed", lambda script, clock, total, fid, path, rate, music, plain=(): seen.append((fid, rate, len(music(480)))) or [[4.0, "door"]])
+    seen = []; monkeypatch.setattr(SO, "bed", lambda script, clock, total, fid, path, rate, music, plain=(), apart=False: apart and seen.append((fid, rate, len(music(480)))) or [[4.0, "door"]])
     clock = {"words": [{"w": "a", "t0": 0.0, "t1": 0.5}], "lines": [{"first": 0, "last": 0, "who": "NARRATOR"}]}
     monkeypatch.setattr(CF, "staged", lambda s: s["st"]); monkeypatch.setattr(CF, "music", lambda mood, n, name: [0.0] * n)
     assert CF.bed({"st": True, "rows": [], "plan": {}}, clock, 2.0, "SC1", str(tmp_path / "a.wav"), 48000) == [[4.0, "door"]] and seen == [("SC1", 48000, 480)]
