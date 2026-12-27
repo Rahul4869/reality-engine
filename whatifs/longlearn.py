@@ -164,6 +164,10 @@ def lines(n=8):
         from whatifs import longcold as LC
         out += LC.writer_lines()      # JOB K15: the first shut door's lesson, word for word where the door is the opening or the middle
     except Exception as e: log(f"long films: the cold start's line was not read: {scrub(e)[:100]}", "WARN")
+    try:
+        from whatifs import daytwo as DT2
+        out += DT2.writer_lines()
+    except Exception as e: log(f"long films: the day-two lessons were not read: {scrub(e)[:100]}", "WARN")
     for fn in (_ours, _turn, _asked, _outside):
         try: out += fn(now)
         except Exception as e: log(f"long films: a line for the writer was not read ({fn.__name__.strip('_')}): {scrub(e)[:100]}", "WARN")

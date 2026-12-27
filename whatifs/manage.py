@@ -1184,6 +1184,9 @@ def learn():
     try:                                                         # the drawn long films' cold start (JOB K15): the first shut door alone; it reads the Sheet only and works in a pause too
         from whatifs import longcold as LCOLD9; LCOLD9.read()
     except Exception as x: log(f"the long films' cold start was not read: {scrub(x)}", "WARN")
+    try:
+        from whatifs import daytwo as DT2; DT2.read()
+    except Exception as x: log(f"the day-two check was not read: {scrub(x)}", "WARN")
     try:                                                         # 26 Dec 2026: the plan against the facts, one row a day a pair (tab Plan_Facts), never in a pause, Rs 0 of its own
         from whatifs import facts as FCT; FCT.daily()
     except Exception as x: log(f"the plan was not compared with the facts: {scrub(x)}", "WARN")
