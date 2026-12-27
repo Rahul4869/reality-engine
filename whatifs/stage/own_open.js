@@ -10,7 +10,7 @@ export function scene(c) {
   const r = c.row, t = c.t, k1 = t - c.rowAt, u = r === 0 ? -1 : r === 1 ? k1 - 0.35 : 99;
   const things = { bus: { show: false } }, tr = x => (x + 6.4) / 11;
   CAR.forEach(([x, z, , yaw], i) => { const s = z < ROW ? -1 : 1, a = aside(u, tr(x)), d = z === ROW ? 2.9 : z < ROW ? 1.3 : 2.7; things['car' + i] = { at: [x + 0.12 * Math.sin(t * 9 + i) * (u < 0 ? 0.12 : 0), 0, z + s * d * a.k], turn: [s * a.tip, yaw, 0] }; });
-  for (let i = 0; i < 6; i++) things['house' + i] = { at: [-9 + i * 6.4, 0, 12.6], turn: [0, PI, 0] };
+  for (let i = 0; i < 6; i++) things['house' + i] = c.painted ? { show: false } : { at: [-9 + i * 6.4, 0, 12.6], turn: [0, PI, 0] };
   things.light = { at: [-4.6, 0, 3.3], turn: [0, -PI / 2, 0] };
   things.mob = { at: [0, 0, 0], set: { t, go: (i, h) => { const a = aside(u, tr(h.x)), s = h.z < ROW ? -1 : 1; return { z: h.z + s * (0.5 - (s > 0 ? 0.42 : 0) + 0.3 * hash(i, 8)) * a.k, roll: s * a.tip * 1.6, hidden: r === 2 && h.x > P.x + 0.2 ? 1 : 0, ...(a.k > 0.9 ? { look: [-6 + 1.4 * Math.max(u, 0), 1.5, ROW] } : {}) }; } } };
   const H = c.base.hero, x0 = -8.2; let P, camera;
