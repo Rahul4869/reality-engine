@@ -1,6 +1,6 @@
 // PAPER: draws one scene from its paper (/paper.json: whatifs/comicstage.py, whatifs/stagerows.py). Any row can be drawn: a deed, a person or a thing the library lacks gets a plain stand-in and is named once in the notes ("lacks").
 // q: from, to (frames), at=12,40 (these frames only, as stills). The same frame is always the same picture, whichever browser draws it.
-import * as THREE from 'three'; import { U } from './ink.js'; import { V } from './shapes.js'; import { mix, E, clamp, lerp } from './motion.js'; import * as ACT from './actions.js'; import * as FC from './face.js'; import { person, LOOKS } from './people.js'; import { talkFace, nod } from './mouth.js'; import { sun, aim } from './look.js'; import { split } from './split.js'; import { cardTurn, camera, moveCamera, turned, deeds, sentences, covers, picks, side, keyTo, SIZES, works, held as stands, once, pushed, wider, reactionFor, stopBeside, GAZE_WORDS, gazeKey, gazePoint, whipCamera, leadWide, nearPlan, goodSides, stepBack, BOW, paused, stilled } from './shot.js'; import * as IN from './insert.js'; import { load } from './law.js'; import * as OWN from './own.js';
+import * as THREE from 'three'; import { U } from './ink.js'; import { V } from './shapes.js'; import { mix, E, clamp, lerp } from './motion.js'; import * as ACT from './actions.js'; import * as FC from './face.js'; import { person, LOOKS } from './people.js'; import { talkFace, nod, listen, heardFor } from './mouth.js'; import { sun, aim } from './look.js'; import { split } from './split.js'; import { cardTurn, camera, moveCamera, turned, deeds, sentences, covers, picks, side, keyTo, SIZES, works, held as stands, once, pushed, wider, reactionFor, stopBeside, GAZE_WORDS, gazeKey, gazePoint, whipCamera, leadWide, nearPlan, goodSides, stepBack, BOW, paused, stilled } from './shot.js'; import * as IN from './insert.js'; import { load } from './law.js'; import * as OWN from './own.js';
 import { stageExtras, solidsOf } from './people_crowd.js';
 import { lit } from './light.js';
 const maybe = async f => { try { return await import(f); } catch (e) { if (!/Failed to fetch|Importing|error loading/i.test(String(e))) throw e; return {}; } };
@@ -86,6 +86,7 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
   // what each one says, as sentences for the lips: the measured words, joined where no pause lies between them; the letters of a word fill its own time
   const SAID = sentences(P.said || []);
   const says = (n, t) => (SAID[n] || []).find(s => t > s.t0 - 0.12 && t < s.end + 0.15) || null, from0 = (s, d) => s && { t0: s.t0 - d, end: s.end - d, list: s.list.map(([a, b]) => [a - d, b]), words: s.words.map(w => ({ ...w, a: w.a - d, b: w.b - d })) };
+  const OPEN_DEEDS = ['laugh', 'cry', 'sing', 'eat', 'panic', 'celebrate', 'scared'];      // the open mouth is the deed itself
   const talks = s => s.says ||= [...new Set((P.said || []).filter(w => w.t1 > s.from / FPS && w.t0 < s.to / FPS).map(w => w.who))];      // who speaks in this shot
   const eff = (s, p) => { let act = ALIAS[p.action] || p.action, role = p.role; const same = s.who.filter(q => (ALIAS[q.action] || q.action) === act).map(q => q.person);
     const asker = s.who.find(q => q.person !== p.person && q.target === p.person && PAIRS.includes(ALIAS[q.action] || q.action));
@@ -154,7 +155,7 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
         if (!Q['h' + R.hand]) Q['a' + R.hand] = mix(Q['a' + R.hand] || { sw: 0.05, out: 0.13, el: 0.34 }, { sw: 0.5, out: 0.34, el: 1.15 }, clamp(0.45 * kk * amt)); } }
     Q.blink = Q.asleep ? 1 : Math.max(Q.shut || 0, ACT.blinkAt(t + P.t0, f.seed), n0 && g[k].face !== g[k - 1].face ? FC.closure((t - g[k].at + 0.04) * 25) : 0);      // and one over each change of expression
     if (stilled(s, now * FPS, n)) Q.blink = Q.asleep ? 1 : Q.shut || 0;      // a held one never stands in the middle of a blink
-    if (said && g[k].action !== 'talk' && Q.gaze !== false) Q.hp = (Q.hp || 0) + nod(said, t); if (lips) { const px = Q.face.px; Q.face = { ...talkFace(Q.face, lips, now), px }; } Q.held = heldNow; return Q; };
+    if (said && g[k].action !== 'talk' && Q.gaze !== false) Q.hp = (Q.hp || 0) + nod(said, t); if (lips) { const px = Q.face.px; Q.face = { ...talkFace(Q.face, lips, now), px }; } else if (!hand && !OPEN_DEEDS.includes(ALIAS[g[k].action] || g[k].action)) Q.face = listen(Q.face, heardFor(SAID, n, now, s.from / FPS, g[k].at)); Q.held = heldNow; return Q; };
   // NEAR (27 Dec 2026): before the first frame, one place for every run of rows with the same near pair (shot.js nearPlan/besidePlace):
   // the same place in every shot of the run, 1.15 m from the other, across the run's first view, clear of the room's things (the solids
   // solidsOf knows, as the crowd is kept out of them) and of a third person; no place fits: he stays at his own spot and it is lacked.

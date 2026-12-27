@@ -42,6 +42,10 @@ export function talkFace(f, said, t, loud = 0.8) {
   const b = faceOf(f), angry = b.c < -0.3 && b.biL < -0.012, m = lips(said.list, t, angry), s = stress(said, t), up = { biL: b.biL + 0.009 * s, boL: b.boL + 0.010 * s, biR: b.biR + 0.013 * s, boR: b.boR + 0.014 * s }; if (!m) return { ...b, ...up };
   const L = 0.92 + 0.10 * loud, q = lips(said.list, t - 0.04, angry) || SHAPES.M, op = v => v * L * (1 + 0.07 * s); // q: one frame ago, for the late corner and the cheek
   return { ...b, ...m, o: op(m.o), w2: q.w, o2: op(q.o), talk: 1, c: b.c * 0.5, s: b.s * 0.5, ch: b.ch * 0.6, my: 0, ...up, apL: b.apL * (1 + 0.10 * s), apR: b.apR * (1 + 0.10 * s) }; }
+// A LISTENER'S MOUTH IS SHUT (27 Dec 2026: it stood open under another's words and he seemed to say them): for how long somebody else has been heard since this shot (from) and this face (since) began; 0 = nobody yet
+export const heardFor = (SAID, who, t, from, since) => { let a = null; for (const n in SAID) if (n !== who) for (const s of SAID[n]) if (s.end > from && s.t0 <= t) a = a === null ? s.t0 : Math.min(a, s.t0); return a === null ? 0 : Math.max(0, t - Math.max(a, from, since)); };
+// a gasp of 0.4 s is his, then the lips close in four frames; brows and eyes keep the mood
+export function listen(f, heard) { const k = smooth(clamp((heard - 0.36) / 0.16)); return !k || !(f.o > 0.04) ? f : { ...f, o: lerp(f.o, 0, k), t: lerp(f.t || 0, 0, k), r: lerp(f.r || 0, 0, k) }; }
 // 0..1: how much a stressed word is being hit now (up in 3 frames, down in 5)
 export function stress(said, t) { let k = 0; for (const w of said.words) if (w.stress) { const x = t - w.a + 0.02; if (x > -0.12 && x < 0.34) k = Math.max(k, x < 0 ? 1 + x / 0.12 : x < 0.12 ? 1 : 1 - (x - 0.12) / 0.22); } return k * k * (3 - 2 * k); }
 export const nod = (said, t) => 0.11 * stress(said, t - 0.03) - 0.035 * stress(said, t + 0.12);

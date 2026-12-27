@@ -20,7 +20,8 @@ FLOORS = {
     "MOMENTS_GAP_S": 90.0,        # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: never this many seconds without a big moment
     "TONE_SHARE": 30.0,           # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: no one tone over this many per cent
     "FACE_SHARE": 40.0,           # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: no one face over this many per cent
-    "SHORT_S": 120.0,             # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: under this many seconds a Short is judged by EMPTY, BIG and DEED_SOUND only
+    "SPEAKER_SHARE": 60.0,        # 27 Dec 2026, told by the desk: who speaks a line stands in the picture, his face to us, for at least this many per cent of its words
+    "SHORT_S": 120.0,             # desk's first guess of 27 Dec 2026, to be replaced by counts from top films: under this many seconds a Short is judged by SPEAKER, EMPTY, BIG and DEED_SOUND only
 }
 
 QUIET_DEEDS = {"idle", "talk", "listen", "hold", "sit", "stand_up", "stand"}      # a deed that is nobody doing anything (the spec's list, and "stand" for a drawn figure that only stands)
@@ -355,6 +356,25 @@ def unused(script):
             "animals": [v for v in SR.ANIMAL_DEEDS if v not in used["animals"]]}
 
 
+def _speakers(x):
+    """[(line, from, to, what, mend)]: a line with a speaker whom the clock does not name, or who does not stand in the shots that carry its words with his face to us (27 Dec 2026). Words under a card or a thing alone are nobody's."""
+    low = lambda v: SR.CAST_ALSO.get(str(v or "").strip().lower(), str(v or "").strip().lower()); W, L, out = x["clock"].get("words") or [], x["clock"].get("lines") or [], []
+    for k, l in enumerate(x["lines"][:len(L)]):
+        who = low((l or {}).get("who")); c = L[k]; words = W[c["first"]:c["last"] + 1]
+        if not who or not words: continue
+        a, b = words[0]["t0"], words[-1]["t1"]
+        if low(c.get("who")) != who: out.append((k, a, b, f"line {k} has a speaker ({who}) and the clock names {low(c.get('who')) or 'nobody'}: his mouth stays shut", "give the clock's line the speaker of the line")); continue
+        n = {"seen": 0, "back": 0, "gone": 0}
+        for w in words:
+            t = (w["t0"] + w["t1"]) / 2; r = next((r for r, (y, z) in zip(x["rows"], x["intervals"]) if y <= t < z), None)
+            if r is None or r.get("kind") == "insert" or r.get("outside") is True: continue
+            n["gone" if who not in [low(p.get("person")) for p in _people(r)] else "back" if low((r["camera"] if isinstance(r.get("camera"), dict) else {}).get("over")) == who else "seen"] += 1
+        if n["seen"] < FLOORS["SPEAKER_SHARE"] / 100 * sum(n.values()):
+            out.append((k, a, b, f"{who} speaks line {k} and is " + ("not in the picture" if n["gone"] >= n["back"] else "seen from his back") + f" for {100 - 100 * n['seen'] / sum(n.values()):.0f} per cent of its words",
+                        "put him into that picture with his face to us, or give the row \"outside\": true when he is only heard (behind a shut door, on the telephone)"))
+    return out
+
+
 def _fault_objs(script, clock):
     m, x = _detail(script, clock); rows, intervals, total = x["rows"], x["intervals"], x["total"]
     if not rows or total <= 0: return m, []
@@ -364,6 +384,8 @@ def _fault_objs(script, clock):
         F.append((cap(severity), a, part, {"part": part, "severe": bool(is_severe),
                                            "text": f"{_t(a)} to {_t(b)}, {_rows_text(i0, i1)}: {what}; {mend}"}))
     whole = (1, len(rows))
+    # SPEAKER
+    for _k, a, b, what, mend in _speakers(x): add("SPEAKER", 5.0, True, a, b, *_rows_between(intervals, a, b), what, mend)
     # EMPTY
     e = m["EMPTY"]
     if e["share"] > F_["EMPTY_SHARE"] + 1e-9:

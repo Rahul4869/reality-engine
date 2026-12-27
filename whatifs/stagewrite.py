@@ -406,7 +406,7 @@ def faults(rows, lines, people, rooms):
 def _unseen(r, who):
     """Does this shot leave out somebody who speaks under it? A card, a thing and a shot of a listener named so on purpose (face or waist on another who is in it) are free."""
     c = r["camera"]; names = [str(p["person"]).lower() for p in r["who"]]; on = str(c["on"]).lower()
-    if not who or r["kind"] == "insert" or str(who).lower() in names: return False
+    if not who or r["kind"] == "insert" or r.get("outside") is True or str(who).lower() in names: return False
     return not (c["size"] == "thing" or (on not in names and on != "all") or (c["size"] in ("face", "waist") and on in names))
 
 
