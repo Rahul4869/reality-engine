@@ -4,9 +4,14 @@ import { mat } from './ink.js'; import { Kit, group, dark } from './stock.js';
 const kit = (o = {}) => new Kit({ fig: 1, rim: 0, line: 0.8, nosolid: true, ...o });
 const clamp01 = k => Math.min(1, Math.max(0, +k || 0));
 const glassMat = () => new THREE.MeshBasicMaterial({ color: '#a8cede', transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide });
+function stripe(len) { const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 0.04), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = 4; return m; }
 function pane(w, h, x, y, z, o = {}) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat()); m.position.set(x, y, z); m.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0); m.renderOrder = 3; return m; }
+function shapedPane(pts, z, cx, cy, len = 0.3) { const sh = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1]))); const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), glassMat()); m.position.set(0, 0, z); m.renderOrder = 3; const s = stripe(len); s.position.set(cx, cy, z > 0 ? 0.003 : -0.003); s.rotation.z = -0.55; m.add(s); return m; }
+function steeringHub(root, c, q) { const n = new THREE.Vector3(0, 0, 1).applyQuaternion(q); if (n.x < 0) n.negate(); const al = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+  for (const [r, t, d2, col] of [[0.062, 0.018, -0.012, '#26282e'], [0.05, 0.02, -0.02, '#d8dce2']]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, t, 16), mat(col, { fig: 1, rim: 0 })); m.quaternion.copy(q).multiply(al); m.position.copy(V3(c)).addScaledVector(n, d2); m.castShadow = true; root.add(m); } }
+function V3(a) { return new THREE.Vector3(a[0], a[1], a[2]); }
 function wheel(x, y, z, r, wdt, hub = '#c9ccd2') { const g = group(x, y, z), K = kit({ line: 0.8 }); K.cyl(r, r, wdt, '#20242b', 0, 0, 0, { rx: Math.PI / 2, s: 18, sh: '#101216' }).cyl(r * 0.42, r * 0.42, wdt + 0.02, hub, 0, 0, 0, { rx: Math.PI / 2, s: 14, sh: '#7d838c' });
-  for (const s of [-1, 1]) { K.box(r * 0.22, r * 0.22, 0.018, '#e8e4da', r * 0.68, 0, s * (wdt / 2 + 0.012), { rz: 0.4, line: 0.4 }).box(r * 1.1, r * 0.10, 0.014, dark(hub, 0.8), 0, 0, s * (wdt / 2 + 0.008), { rz: 0.7, line: 0.4 }); } K.build(g); return g; }
+  K.build(g); return g; }
 function lampPair(root, x, y, zs, r, on) { const ms = []; for (const z of zs) { const m = mat(on ? '#ffe9ae' : '#c9cfc8', { fig: 1, rim: 0, glow: on ? 0.95 : 0 }); const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, 0.05, 14), m); c.rotation.z = Math.PI / 2; c.position.set(x, y, z); c.castShadow = true; root.add(c); ms.push(m); } 
   const set = v => { const q = v === true || +v > 0; for (const m of ms) { m.uniforms.uGlow.value = q ? 0.95 : 0; m.uniforms.uColor.value.set(q ? '#ffe9ae' : '#c9cfc8'); } }; set(on); return set; }
 export const CAR_COLS = ['#c0392b', '#2e6ea8', '#e0a83c', '#4d8a6a', '#e8e2d4'];
@@ -31,10 +36,10 @@ export function car(o = {}) { const root = group(), K = kit({ line: 0.9 }), col 
   K.build(root);
   const wheelG = [];
   for (const s of [-1, 1]) for (const wx of [-1.25, 1.25]) { const g = wheel(wx, 0.33, s * 0.80, 0.33, 0.17); root.add(g); wheelG.push({ g, front: wx > 0 }); }
-  root.add(pane(1.72, 0.44, -0.14, 1.17, 0.745)).add(pane(1.72, 0.44, -0.14, 1.17, -0.745));
-  { const ws = pane(1.44, 0.56, 0.84, 1.17, 0, { ry: Math.PI / 2 }); ws.rotation.set(0, Math.PI / 2, 0); ws.rotateOnWorldAxis(new THREE.Vector3(0, 0, 1), 0.40); root.add(ws);
-    const rw = pane(1.40, 0.56, -1.02, 1.16, 0, { ry: Math.PI / 2 }); rw.rotation.set(0, Math.PI / 2, 0); rw.rotateOnWorldAxis(new THREE.Vector3(0, 0, 1), -0.45); root.add(rw); }
-  { const sw = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 6, 18), mat('#26282e', { fig: 1, rim: 0 })); sw.position.set(0.72, 0.96, 0.38); sw.rotation.y = Math.PI / 2; sw.rotation.x = 0.4; sw.castShadow = true; root.add(sw); }
+  root.add(shapedPane([[-1.046, 0.96], [0.80, 0.96], [0.715, 1.18], [-0.94, 1.18]], 0.72, 0.40, 1.06)).add(shapedPane([[-1.046, 0.96], [0.80, 0.96], [0.715, 1.18], [-0.94, 1.18]], -0.72, 0.40, 1.06));
+  { const ws = pane(1.26, 0.37, 0.80, 1.15, 0, { ry: Math.PI / 2 }); ws.rotation.set(0, Math.PI / 2, 0); ws.rotateOnWorldAxis(new THREE.Vector3(0, 0, 1), 0.38); root.add(ws);
+    const rw = pane(1.26, 0.39, -1.02, 1.16, 0, { ry: Math.PI / 2 }); rw.rotation.set(0, Math.PI / 2, 0); rw.rotateOnWorldAxis(new THREE.Vector3(0, 0, 1), -0.45); root.add(rw); }
+  { const sw = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 6, 18), mat('#26282e', { fig: 1, rim: 0 })); sw.position.set(0.72, 0.96, 0.38); sw.rotation.y = Math.PI / 2; sw.rotation.x = 0.4; sw.castShadow = true; root.add(sw); steeringHub(root, [0.72, 0.96, 0.38], sw.quaternion.clone()); }
   const setLamps = lampPair(root, 1.93, 0.72, [-0.55, 0.55], 0.10, o.lamps === true);
   const roll = a => { for (const w of wheelG) w.g.rotation.z = -(+a || 0); };
   const steer = a => { for (const w of wheelG) if (w.front) w.g.rotation.y = +a || 0; };
@@ -48,9 +53,9 @@ export function van(o = {}) { const root = group(), K = kit({ line: 0.9 }), crea
   K.shape([[0.85, 0.92], [1.35, 0.92], [1.85, 0.82], [2.08, 0.62], [2.10, 0.30], [0.85, 0.30]], 1.76, pink, 0, 0, 0, { sh: psh });
   K.box(0.95, 0.45, 1.58, pink, 1.30, 1.12, 0, { sh: psh, line: 0.6 }).box(1.05, 0.09, 1.66, cream, 1.28, 1.96, 0, { line: 0.6 }).box(0.08, 0.64, 1.58, pink, 0.90, 1.65, 0, { sh: psh, line: 0.5 });
   for (const s of [-1, 1]) { K.box(0.08, 0.62, 0.08, pink, 1.70, 1.64, s * 0.75, { rz: 0.25, sh: psh }).box(0.08, 0.62, 0.08, pink, 0.94, 1.64, s * 0.75, { sh: psh });
-    K.box(0.42, 0.10, 0.50, '#7a4a56', 1.18, 1.08, s * 0.38, { sh: '#5e3842' }).box(0.11, 0.46, 0.50, '#7a4a56', 0.98, 1.30, s * 0.38, { rz: -0.12, sh: '#5e3842' }); }
+    K.box(0.42, 0.10, 0.50, '#7a4a56', 1.18, 1.08, s * 0.38, { sh: '#5e3842' }).box(0.16, 0.72, 0.50, '#5e3842', 1.05, 1.42, s * 0.38, { rz: -0.12, sh: '#46303a' }); }
   K.box(0.24, 0.14, 1.42, '#3a3236', 1.64, 1.30, 0, { sh: '#2b2529' });
-  K.add(new THREE.TorusGeometry(0.16, 0.02, 6, 16), '#26282e', 1.48, 1.34, 0.38, { ry: Math.PI / 2, rx: 0.4 });
+  K.add(new THREE.TorusGeometry(0.16, 0.02, 6, 16), '#26282e', 1.48, 1.44, 0.38, { ry: Math.PI / 2, rx: 0.4 });
   for (const s of [-1, 1]) { K.box(0.95, 0.72, 0.03, dark(pink, 0.9), 1.30, 0.62, s * 0.905, { line: 0.6 }).box(0.15, 0.03, 0.04, '#26282e', 0.92, 0.86, s * 0.93, { line: 0.5 });
     for (const wx of [-1.55, 1.55]) K.cyl(0.40, 0.40, 0.03, '#17191e', wx, 0.40, s * 0.90, { rx: Math.PI / 2, s: 18, line: 0.5 }); }
   K.box(2.30, 0.95, 0.06, '#4a3428', -0.75, 1.62, 0.86, { line: 0.6 });
@@ -74,8 +79,9 @@ export function van(o = {}) { const root = group(), K = kit({ line: 0.9 }), crea
   H.build(hatchG);
   const A = kit(); for (let i = 0; i < 8; i++) { const c = i % 2 ? '#f7f0e0' : '#d94f70'; A.box(0.30, 0.035, 0.62, c, -1.68 + i * 0.30, 2.30, 1.18, { rx: 0.55, line: 0.6 }); A.ball(0.045, 0.045, 0.045, c, -1.68 + i * 0.30, 2.16, 1.42, { s: 7, s2: 5, line: 0.4 }); } A.build(root);
   for (const s of [-1, 1]) for (const wx of [-1.55, 1.55]) { const g = wheel(wx, 0.36, s * 0.88, 0.36, 0.18); root.add(g); }
-  root.add(pane(0.72, 0.52, 1.32, 1.62, 0.80, {})).add(pane(0.72, 0.52, 1.32, 1.62, -0.80, {}));
-  { const ws = pane(1.44, 0.58, 1.74, 1.62, 0, { ry: Math.PI / 2 }); ws.rotation.set(0, Math.PI / 2, 0); ws.rotateOnWorldAxis(new THREE.Vector3(0, 0, 1), 0.25); root.add(ws); }
+  root.add(shapedPane([[0.96, 1.365], [1.71, 1.365], [1.57, 1.895], [0.96, 1.895]], 0.77, 1.32, 1.63, 0.34)).add(shapedPane([[0.96, 1.365], [1.71, 1.365], [1.57, 1.895], [0.96, 1.895]], -0.77, 1.32, 1.63, 0.34));
+  { const ws = pane(1.30, 0.50, 1.74, 1.62, 0, { ry: Math.PI / 2 }); ws.rotation.set(0, Math.PI / 2, 0); ws.rotateOnWorldAxis(new THREE.Vector3(0, 0, 1), 0.25); root.add(ws); }
+  steeringHub(root, [1.48, 1.44, 0.38], new THREE.Quaternion().setFromEuler(new THREE.Euler(0.4, Math.PI / 2, 0, 'YXZ')));
   const setLamps = lampPair(root, 2.13, 0.78, [-0.62, 0.62], 0.11, o.lamps === true);
   const open = k => { hatchG.rotation.x = -1.12 * clamp01(k === true ? 1 : k); };
   open(o.open === undefined ? 1 : o.open);
