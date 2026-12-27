@@ -2,7 +2,7 @@
 // q: from, to (frames), at=12,40 (these frames only, as stills). The same frame is always the same picture, whichever browser draws it.
 import * as THREE from 'three'; import { U } from './ink.js'; import { V } from './shapes.js'; import { mix, E, clamp, lerp } from './motion.js'; import * as ACT from './actions.js'; import * as FC from './face.js'; import { person, LOOKS } from './people.js'; import { talkFace, nod } from './mouth.js'; import { sun, aim } from './look.js'; import { split } from './split.js'; import { cardTurn, camera, turned, deeds, sentences, covers, picks, side, keyTo, SIZES, works, held as stands, once, pushed, wider, reactionFor, stopBeside, GAZE_WORDS, gazeKey, gazePoint, whipCamera, leadWide, nearPlan, goodSides, stepBack, BOW, paused, stilled } from './shot.js'; import * as IN from './insert.js'; import { load } from './law.js'; import * as OWN from './own.js';
 import { stageExtras, solidsOf } from './people_crowd.js';
-import { lit } from './light.js';
+import { lit } from './light.js'; import './people_more.js';
 const maybe = async f => { try { return await import(f); } catch (e) { if (!/Failed to fetch|Importing|error loading/i.test(String(e))) throw e; return {}; } };
 const NAMES = { hero: 'you', he: 'you', boss: 'grubb' }, INKED = { eyes: 7, face: 6, waist: 4.8, whole: 3.8, thing: 6, room: 3.2 };
 // an old word is drawn by the new deed, and a two-person deed knows its parts: for comfort the first named is held
