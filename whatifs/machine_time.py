@@ -132,8 +132,9 @@ def _need(st):
             "stage": 0.0 if _stage_free() else _mean(a.get("stage")) or est["stage"]}
 
 def _stage_free():
-    """Does a drawing cost no minute of GitHub: the code is public (the last read), or it is drawn on Modal (cell STAGE_WHERE)?"""
-    return str(S("REPO_VISIBILITY") or "").strip().lower() == "public" or str(S("STAGE_WHERE") or "").strip().lower() == "modal"
+    """Does a drawing cost no minute of GitHub: the code is public (the last read), or it is drawn on Modal (stagejob.where)?"""
+    from whatifs import stagejob as SJ
+    seen = str(S("REPO_VISIBILITY") or "").strip().lower(); return seen == "public" or SJ.where(False if seen == "private" else None) == "modal"
 
 def _stage_left(now, each):
     """The drawing's own share: `each` for every long film still planned this month."""

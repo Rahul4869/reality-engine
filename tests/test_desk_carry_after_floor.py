@@ -6,7 +6,7 @@ from tests.test_m_allin_tap import his, _card, _tap, _at   # noqa: F401  (the ta
 REAL_FUND = G.breakout_fund_inr
 
 def _roll(his, monkeypatch, unspent=4000, free=None, boom=False, tap=True):
-    monkeypatch.setattr(G, "breakout_fund_inr", REAL_FUND)
+    monkeypatch.setattr(G, "breakout_fund_inr", REAL_FUND); core.set_setting("BREAKOUT_FUND_ON", "TRUE")      # the fund ships off since 26 Dec 2026 (long films first); how it carries while it is on
     if tap: _tap(_card())
     st = core.store(); keep = [r for r in st.rows("Settings") if r["key"] not in ("LAST_MONTH_CAP_INR", "LAST_MONTH_SPEND_INR", "BREAKOUT_FUND_MONTH")]
     st.replace("Settings", keep + [{"key": "LAST_MONTH_CAP_INR", "value": "15203", "note": ""},

@@ -125,7 +125,7 @@ def test_f_a_sound_that_is_not_ours_gets_a_repair_and_is_then_left_out_with_one_
 def test_b_the_film_ends_within_two_and_a_half_seconds_of_its_last_answer():
     lines = T.good(); ch = [{"name": f"tea {k}", "line": 10 * k} for k in range(10)]
     assert CW.ends(lines, ch) == []
-    lines[149]["say"] = "the man and the kettle wait now for a very long time again"
+    lines[149].update(say="the man and the kettle wait now for a very long time again", ask=False)
     assert any("after its last question" in f for f in CW.ends(lines, ch))
     lines = T.good(); lines[149]["say"] = "now see NEXT_FILM"; assert any("next film" in f for f in CW.ends(lines, ch))
     for text in (CW.WORDS_ASK, CW.law()): assert "NEXT_FILM" not in text and "2.5 s after" in text
