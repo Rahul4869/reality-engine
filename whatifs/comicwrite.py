@@ -1435,6 +1435,12 @@ def learned(trial_ids=None):
         from whatifs.core import log, scrub
         log(f"comic writing: lesson book could not be read ({scrub(e)[:100]})", "WARN")
     try:
+        from whatifs import marketeye as ME
+        book = book + ME.writer_lines(trial_ids)
+    except Exception as e:
+        from whatifs.core import log, scrub
+        log(f"comic writing: the market look could not be read ({scrub(e)[:100]})", "WARN")
+    try:
         from whatifs import longlearn
         got = longlearn.lines(8)
     except ImportError: got = []

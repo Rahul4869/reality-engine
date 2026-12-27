@@ -109,6 +109,10 @@ def _paper(w, now, ahead=False):
         from whatifs import lessons as LS
         trials = LS.assign_trials(fid, now=now)
     except Exception as e: log(f"comic film {fid}: trial lessons were not assigned: {scrub(e)[:100]}", "WARN")
+    try:
+        from whatifs import marketeye as ME
+        trials = list(trials) + ME.assign_trial(fid, now=now)
+    except Exception as e: log(f"comic film {fid}: the market look trial was not assigned: {scrub(e)[:100]}", "WARN")
     return {"id": fid, "idea": row["id"], "title": d["title"], "next": nxt, "step": "script", "jobs": 0, "rounds": 0,
          **({"trial_lessons": trials} if trials else {}),
          "plan": {k: d.get(k) for k in ("title", "wish", "engine", "palette", "opening", "ending") + (("pitch",) if d.get("pitch") else ())}}

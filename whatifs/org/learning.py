@@ -820,9 +820,10 @@ def long_curves(st=None, now=None):
                 if days == LONG_CURVE_DAYS[-1] and lm and "few" not in got: teach({"episode_id": key, "yt_id": y}, a.get("curve"), {"duration_sec": dur, "line_map": lm}, st, now)
                 if days == LONG_CURVE_DAYS[-1] and "few" not in got:
                     try:
-                        from whatifs import lessons as LS
+                        from whatifs import lessons as LS, marketeye as ME
                         LS.teach_ours(key, a.get("curve"), dur, views=a.get("views"), now=now, st=st)
                         LS.review_trials(now=now, st=st)
+                        ME.review_trials(now=now)
                     except Exception as lx: log(f"long film {key}: lesson book update failed: {scrub(lx)[:100]}", "WARN")
             except Exception as x: log(f"long film {key}: where its viewers left was not read: {scrub(x)[:120]}", "WARN")
     return n

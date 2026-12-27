@@ -138,7 +138,8 @@ def _read(cid, now):
     v = requests.get(YT + "videos", params={"part": "snippet,statistics,contentDetails", "id": ",".join(ids[:50])}, headers=gheaders(), timeout=30)
     if v.status_code >= 300: raise RuntimeError(f"videos HTTP {v.status_code}")
     return [{"video_id": x["id"], "title": str((x.get("snippet") or {}).get("title") or ""), "length_s": dur_s((x.get("contentDetails") or {}).get("duration")),
-             "published": str((x.get("snippet") or {}).get("publishedAt") or ""), "views": int((x.get("statistics") or {}).get("viewCount") or 0)}
+             "published": str((x.get("snippet") or {}).get("publishedAt") or ""), "views": int((x.get("statistics") or {}).get("viewCount") or 0),
+             "thumbnail": str(((((x.get("snippet") or {}).get("thumbnails") or {}).get("high") or {}).get("url")) or (((x.get("snippet") or {}).get("thumbnails") or {}).get("default") or {}).get("url") or "")}
             for x in (v.json() or {}).get("items") or []]
 
 
@@ -206,6 +207,10 @@ def run(now=None):
         from whatifs import topickinds as TK
         TK.monthly(uploads, now)      # JOB K14: once a month, while TOPIC_KINDS_ON is TRUE; before the ideas, so that today's round hears it
     except Exception as e: log(f"topic kinds: the reading broke and changed nothing ({scrub(e)[:100]})", "WARN")
+    try:
+        from whatifs import marketeye as ME
+        ME.weekly(uploads, now)      # 27 Dec 2026: once a week, while MARKET_EYE_ON is TRUE; this read's own result is as before
+    except Exception as e: log(f"market eye: the weekly look broke and changed nothing ({scrub(e)[:100]})", "WARN")
     try:
         from whatifs import comicidea as CI
         CI.weekly(longs, now)      # JOB 75: once a week at most, while COMIC_ON is TRUE; this read's own result is as before
