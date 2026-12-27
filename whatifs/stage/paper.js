@@ -317,6 +317,7 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
   // THE DIVE (shot.js diveCamera): the 9 frames either side of such a cut. A side is planned once, on its frame at the cut; the other side's picture is a still draw.mjs made (none = its way is not clear: a plain cut)
   const CUTS = diveCuts(P), STILL = {}, PLANS = {}; if (!q.bare) for (const c of CUTS) for (const side of ['from', 'to']) STILL[c.at + side] = await fetch(`/still/s${c.at}_${side}.jpg`).then(r => r.ok ? r.blob().then(createImageBitmap) : null);
   const planOf = (c, side) => { const key = c.at + side; if (!(key in PLANS)) { const i = side === 'from' ? c.out : c.in, s = P.shots[i], own = frame(side === 'from' ? s.to - 1 : s.from, null, null, true).c;
+      cur = -1;      // the planning picture left the hair and the springs at its own second: the next picture starts them afresh
       const lead = talks(s).find(n => s.who.some(p => p.person === n)) || s.who[0]?.person, on = s.camera.on === 'all' ? lead : s.camera.on, what = side === 'from' ? c.into : on;      // into the thing named; out of the new row's own subject
       PLANS[key] = own ? DIVE.flight(sc, own, DIVE.targets(what, s, F, made, K, own.p), asp) : { why: 'no camera' };
       if (PLANS[key].why) lack('dive', `row ${s.row} ${side === 'from' ? 'into' : 'out of'} ${what}: ${PLANS[key].why}, a plain cut`); } return PLANS[key]; };

@@ -242,7 +242,7 @@ def _no8(on):
     from whatifs import comicwrite as CW
     was = CW.Purse.call
     def call(self, ask, step, system, prompt, role=None):
-        if step in CW.LEFT_OUT: self.left.append(f"{step} left out: the film's money has no room for it"); return None
+        if step in CW._left_out(): self.left.append(f"{step} left out: the film's money has no room for it"); return None
         return was(self, ask, step, system, prompt, role)
     if on: CW.Purse.call = call
     try: yield
@@ -340,7 +340,7 @@ def _own_moments(p, script, v, wd=None, ask=None, look=None, draw=None):
     if any(isinstance(r, dict) and r.get("own") for r in rows): return script
     from whatifs import comicwrite as CW, ownscene as OW
     SF._clock(MINUTES["moments"])
-    rate = S("USD_INR", float) or 117.9; worst = (2 * OW.ASK_USD + OW.LOOK_USD) * rate; share = CW.inr(CW.STEP_INR["moments"])
+    rate = S("USD_INR", float) or 117.0; worst = (2 * OW.ASK_USD + OW.LOOK_USD) * rate; share = CW.inr(CW.STEP_INR["moments"])
     most = 6
     while most > 0 and (most * worst > share + 1e-9 or not _fits(p, most * worst, "voice")): most -= 1
     if not most:
