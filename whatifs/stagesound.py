@@ -1,7 +1,7 @@
 """The sound of a stage film under its voices: the rooms, the music, what each shot does, and its big moments (build, hush, blow). See docs/CURRENT/SYSTEM.md."""
 # A MOMENT is a row of the paper's "moments": {"line", "word", "at", "build": [{"from", "to", "sound", "cut"}], "out_from", "out_to", "hit_sound", "face_from", "face_to"}. line + word = the word on which it lands, "at" = seconds after that
 # word's start; no word = the END of the line; a line that is itself a silence = its start. from / to / out_from / out_to count from there, minus = before. The voices are never touched.
-import re
+import os, re
 
 import numpy as np
 
@@ -16,7 +16,7 @@ BLOWS = r"slap|bang|slam|door|thud|crash|knock|break|brake|stamp|hit|fall|crack|
 ROOM_G, STEP_S, STEP_DB = 0.45, 0.013, 1.5       # a room beside the music; sounds that repeat never fall alike
 OPENING_SAME_S = 1.0            # kept name for the hand-typed opening slap; the one list in bed now holds it within SAME_S like every other sound
 SAME_S, HUSH_BLOW_S = 1.2, 0.5  # the same sound within this long is laid once; a deed hit this long before its moment's blow (or inside its deep hush) is the blow
-LAST = {"notes": [], "plan": [], "laid": [], "left_out": []}      # what the last bed() did: one short note per mend, the one list of the sounds laid, the laid seconds returned, and the sounds left out (world sounds in a stopped world)
+LAST = {"notes": [], "plan": [], "laid": [], "left_out": [], "blows": []}      # what the last bed() did: one short note per mend, the one list of the sounds laid, the laid seconds returned, and the sounds left out (world sounds in a stopped world)
 STILL_DB, STILL_FALL_S, STILL_RETURN_S = 34.0, 0.05, 0.08      # a stopped world: the room falls this far, this fast, and stays there; the world comes back this long after the hit (between 0.05 and 0.12 s)
 STILL_G = 10 ** (-STILL_DB / 20)
 STILL_MUSIC_DB, STILL_MUSIC_FIRST_S, STILL_MUSIC_LAST_S, RETURN_MUSIC_S = 6.0, 8.0, 12.0, 4.0
@@ -313,6 +313,32 @@ def blow(out, h, m, deep=False, pitch=0, **kw):
     if w is not None: SS._put(out, h + WEIGHT_S, _stretch(w, len(w) + int(DEEP_WEIGHT_S * SS._SR)) if deep else w, SS.HIT_PEAK * WEIGHT_G * over)
     return name
 
+STRUCK_HARD = r"slap|slam|bang|crash|explosion"      # a hard blow that is a row's own sound, not a big moment's
+LIFT_BACK_DB, LIFT_STILL_DB = 6.0, 12.0          # under a voice: what a world that comes back sounds of in its first RETURN_MUSIC_S, and what the one person who moves does while it stands
+LIFT_OTHER_DB, LIFT_ROW_DB, LIFT_TALK_DB, LIFT_TOP = 4.0, 8.0, 6.0, 0.89      # under the greatest blow: another moment's; a row's own; one that falls on a spoken word; the file's top (shortab.mix)
+
+def lift(path):
+    """The blows of the last bed() laid over the finished mix at `path`, against the voice in it: the greatest peaks as high as the voice does, the others a little lower. (In the bed alone they lie as far under the voice as the music does: measured 27 Dec 2026, the greatest slap 15 dB under a word.) Returns [[seconds, name, dB against the voice]]."""
+    import soundfile as sf
+    from whatifs import shortab as AB, storysound as SS
+    out = []; at = AB.stem_paths(path); stem = at["voice"]
+    if not LAST.get("blows") or not all(os.path.exists(at[k]) for k in ("voice", "bed")): return out
+    b = np.abs(sf.read(at["bed"], dtype="float64", always_2d=True)[0].mean(1))
+    y, r = sf.read(path, dtype="float64", always_2d=True); v, vr = sf.read(stem, dtype="float64"); av = np.abs(v if v.ndim == 1 else v.mean(1)); on = av > 0.02 * (av.max() if len(av) else 0) + 1e-9
+    if vr != r or not on.any(): return out
+    top = float(np.quantile(av[on], 0.999))
+    for e in LAST["blows"]:
+        z = np.zeros(6 * SS._SR); i = int(round(e["t"] * r))
+        if e["x"] is None: blow(z, 0.0, {"hit_sound": e["name"]}, deep=e["deep"], pitch=e["pitch"])
+        else: x = np.asarray(e["x"], np.float64)[:len(z)]; z[:len(x)] = x
+        pk = float(np.max(np.abs(z)))
+        if pk <= 0 or i >= len(y): continue
+        if r != SS._SR: z = np.interp(np.arange(int(len(z) * r / SS._SR)) * SS._SR / r, np.arange(len(z)), z)
+        z = z[:len(y) - i] / pk; said = av[i:i + int(0.2 * r)]; db = -e["under"] - (LIFT_TALK_DB if len(said) and float(said.max()) > 0.1 * top else 0.0)
+        loud = np.abs(z) > 0.05; full = lambda x: float(np.max(x[i:i + len(z)][loud[:len(x) - i]])) if len(x) > i else 0.0; want = top * 10 ** (db / 20)
+        g = max(0.0, min(want - full(b), LIFT_TOP - full(np.abs(y).max(1)))); y[i:i + len(z)] += (z * g)[:, None]; out.append([round(e["t"], 2), e["name"], round(db, 1)])      # the bed has a part of it already
+    sf.write(path, y.astype(np.float32), r); return out
+
 def _body_name():
     """The hand-typed opening slap's body, chosen by the words of our recordings' list: the first whose "what" says thud, else knock, else the blows' weight."""
     from whatifs import storysound as SS
@@ -371,7 +397,7 @@ def bed(script, clock, total, fid, path, rate, music, plain=()):
     import soundfile as sf
     from whatifs import comicshots as CS, storysound as SS
     from whatifs.comicfilm import FPS, SOUND_PEAK
-    LAST.update(notes=[], plan=[], laid=[], left_out=[])
+    LAST.update(notes=[], plan=[], laid=[], left_out=[], blows=[])
     n = max(2, int(total * SS._SR)); rows = script["rows"]; sp = CS.spans(rows, clock, FPS); rng = SS._rng(fid, "stage")
     from whatifs import score as SC
     hand_slap = _hand_slap(script) and 0 not in plain      # a plain mix leaves that moment (and its slap) out whole; counted on 23 films, 27 Dec 2026: no slap is laid on every film's first frame, only this hand-typed one keeps it
@@ -458,7 +484,7 @@ def bed(script, clock, total, fid, path, rate, music, plain=()):
         elif id(blocker) not in noted:
             e["kept"] = False; noted.add(id(blocker)); notes.append(f"sound once: {e['name']} at {e['t']:g}s is {blocker['name']} at {blocker['t']:g}s: laid once at {blocker['t']:g}s")      # opening first, then a deed at its seen contact, else a moment's hit: the one laid sound; one note no matter how many copies the cluster held
         else: e["kept"] = False
-    hist, pitch_turn, sister_turn, dropped_note, knock_last = {}, {}, {}, set(), {}
+    hist, pitch_turn, sister_turn, knock_last = {}, {}, {}, {}
     for e in sorted([e for e in deeds + hits if e["kept"]], key=lambda e: e["t"]):
         name = e["actual"]
         if "step" in name or name in ("slippers", "small_feet", "run_off", "boots_heavy", "shoes_scuff"): continue      # steps are excepted (the opening slap is not in this list either)
@@ -466,12 +492,10 @@ def bed(script, clock, total, fid, path, rate, music, plain=()):
             knock_last[name] = e["t"]; continue      # four knocks close together are one knocking, counted once
         if "knock" in name: knock_last[name] = e["t"]
         recent = [t for t in hist.get(name, []) if e["t"] - t <= SAME_REC_S + 1e-9]
-        deep_hit = e["whence"] == "moment" and e["at"] == deep_at
-        if len(recent) >= 3 and not deep_hit:
-            e["kept"] = False; hist[name] = recent
-            if name not in dropped_note: dropped_note.add(name); notes.append(f"same sound: {name} at {e['t']:g}s is the fourth in {SAME_REC_S:g}s: not laid")
+        if len(recent) >= 3 and e["whence"] != "moment" and not re.search(STRUCK_HARD, name):      # a big moment's blow, and a slap that is seen, are never left out: they are varied
+            e["kept"] = False; hist[name] = recent; notes.append(f"same sound: {name} at {e['t']:g}s is the fourth in {SAME_REC_S:g}s: not laid")
             continue
-        if len(recent) == 2:
+        if len(recent) >= 2:
             sisters = _sisters_of(name)
             if sisters:
                 idx = sister_turn.get(name, 0); sister_turn[name] = idx + 1; sister = sisters[idx % len(sisters)]; x = SS._rec(sister)
@@ -513,9 +537,19 @@ def bed(script, clock, total, fid, path, rate, music, plain=()):
     y = y * hush(at_adj, n, deep_at, short) + room_wave * room_gain      # the room's own sound stays ROOM_UP_DB up from the hush
     if opening is not None and opening["kept"]: _opening(y)
     hit_by_at = {e["at"]: e for e in hits if e["kept"]}
+    back = [run["ret"] for run in still_info or []]; LAST["blows"] = []; quiet = [hush_window(h, m, k == deep_at, short) for k, (h, m) in enumerate(at_adj)]
+    for e in ([opening] if opening is not None and opening["kept"] else []) + hits + deeds:
+        if not e["kept"] or (e["whence"] == "deed" and any(a - 1e-6 <= e["t"] < b - 1e-6 for a, b in quiet)): continue      # what falls into a hush stays hushed
+        deed = e["whence"] == "deed"; under = 0.0 if e.get("deep") else LIFT_OTHER_DB + (0.0 if re.search(BLOWS, e["actual"]) else TOUCH_DB) if not deed else LIFT_BACK_DB if any(-1e-6 <= e["t"] - t <= RETURN_MUSIC_S for t in back) else LIFT_ROW_DB if re.search(STRUCK_HARD, e["actual"]) else LIFT_STILL_DB if e.get("still") else None
+        if under is not None: LAST["blows"].append({"t": e.get("put_t", e["t"]) if deed else e["t"], "name": e["actual"], "deep": bool(e.get("deep")), "pitch": e.get("pitch", 0), "under": under, "x": e["x"] if deed else None})
+    for b in (at_adj[deep_at][1].get("build") or [] if deep_at is not None and 0 <= deep_at < len(at_adj) else []):      # what grows before the greatest blow
+        h = at_adj[deep_at][0]; t = h + float(b.get("from") or 0); z = np.zeros(int(max(0.0, h - t) * SS._SR) + 1); build(z, h - t, {"build": [b]})
+        if t >= 0 and z.any(): LAST["blows"].append({"t": t, "name": _eff_name(str(b.get("sound") or "")), "deep": False, "pitch": 0, "under": LIFT_ROW_DB, "x": z})
     for k, (h, m) in enumerate(at_adj):
         build(y, h, m)
-        if k in hit_by_at: e = hit_by_at[k]; blow(y, h, m, deep=bool(e.get("deep")), pitch=e.get("pitch", 0), name=e["actual"])
+        if k in hit_by_at:
+            e = hit_by_at[k]; z = np.zeros(len(y)); blow(z, h, m, deep=bool(e.get("deep")), pitch=e.get("pitch", 0), name=e["actual"]); top = float(np.max(np.abs(z)))
+            if top > 0: on = np.abs(z) > 0; y += z * min(1.0, max(0.1, 0.999 - float(np.max(np.abs(y[on])))) / top)      # only the blow gives way to the file's top, never all that is around it: its force comes in lift()
     if deep_entry is not None and deep_entry["kept"]:
         peak = float(np.max(np.abs(y))) if len(y) else 0.0
         if peak > 0.999: y = y * (0.999 / peak)      # the greatest blow is over the others, but the finished file does not clip
