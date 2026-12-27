@@ -10,7 +10,7 @@ export function place(o = {}) {
   K.states = ['day', 'evening'];
   add(floorSheet(W + 0.4, D + 0.4, tiles('#7d5c3a', '#6f5133', '#00000022', 2), 0, D / 2, [W / 1.2, D / 1.2]));
   const S = new Kit({ line: 0.8 }); const wx0 = -3.35, wx1 = -2.15, wy0 = 0.78, wy1 = 2.62;
-  S.box(wx0 + W / 2, HH, 0.12, WALL, (-W / 2 + wx0) / 2, HH / 2, -0.06).box(W / 2 - wx1, HH, 0.12, WALL, (wx1 + W / 2) / 2, HH / 2, -0.06).box(wx1 - wx0, wy0, 0.12, WALL, (wx0 + wx1) / 2, wy0 / 2, -0.06).box(wx1 - wx0, HH - wy1, 0.12, WALL, (wx0 + wx1) / 2, (HH + wy1) / 2, -0.06);
+  S.box(wx0 + W / 2, HH, 0.12, WALL, (-W / 2 + wx0) / 2, HH / 2, -0.06, { line: 0 }).box(W / 2 - wx1, HH, 0.12, WALL, (wx1 + W / 2) / 2, HH / 2, -0.06, { line: 0 }).box(wx1 - wx0, wy0, 0.12, WALL, (wx0 + wx1) / 2, wy0 / 2, -0.06, { line: 0 }).box(wx1 - wx0, HH - wy1, 0.12, WALL, (wx0 + wx1) / 2, (HH + wy1) / 2, -0.06, { line: 0 });
   S.box(0.12, HH, D + 0.4, WALL, -W / 2 - 0.06, HH / 2, D / 2, { line: 0, lit: true }).box(0.12, HH, D + 0.4, WALL, W / 2 + 0.06, HH / 2, D / 2, { line: 0, lit: true });
   // dark wood panelling to 1.2 m on the back wall, its cap rail at a hand's height, stiles between the panels
   const PW = 1.2, PZ = 0.02;
@@ -52,7 +52,7 @@ export function place(o = {}) {
   for (let i = 0; i < 3; i++) CK.box(0.36, 0.05, 0.02, GOLD, -0.16 - i * 0.30, -0.30, 0.028 * Math.sin(i * 1.4), { ry: 0.10 * Math.sin(i * 1.4), line: 0.5 });
   CK.cyl(0.025, 0.025, 0.03, GOLD, 0, 0.24, 0, { s: 10 });
   CK.build(cloth);
-  const EK = new Kit({ line: 0 }); EK.cyl(0.11, 0.11, 0.012, GOLD, -0.50, 0, 0.085, { rx: Math.PI / 2, s: 20 }).cyl(0.11, 0.11, 0.012, GOLD, -0.42, 0, -0.045, { rx: Math.PI / 2, s: 20 }); EK.build(cloth);
+  const EK = new Kit({ line: 0, cast: false }); EK.cyl(0.11, 0.11, 0.012, GOLD, -0.50, 0, 0.085, { rx: Math.PI / 2, s: 20 }).cyl(0.11, 0.11, 0.012, GOLD, -0.42, 0, -0.045, { rx: Math.PI / 2, s: 20 }); EK.build(cloth);
   // the broad desk: two pedestals with drawers, a knee hole, papers, a book, a bell and a lamp on top
   const DK = new Kit({ line: 0.85 });
   DK.box(2.4, 0.06, 0.95, WOOD2, 0, 0.78, 2.7, { sh: WOOD }).box(2.4, 0.025, 0.03, GOLD, 0, 0.762, 3.185, { solid: false, line: 0.5 });

@@ -55,10 +55,10 @@ export function sailboat(o = {}) {
   rock(o.t === undefined ? 0 : o.t);
   return { root, grip: [0, 0.5, 0.3], stand, rock };
 }
-// ---- captaincap: a white-topped peaked cap 0.24 m across, dark band and peak, a gold anchor badge on the front; head is where
+// ---- captaincap: a white-topped peaked cap 0.35 m across (these figures' heads are big), dark band and peak, a gold anchor badge on the front; head is where
 // the head sits inside it, so it can be worn (put that point on a head, turned as the head is) as well as held by its band
 export function captaincap(o = {}) {
-  const root = group(), K = kit({ line: 0.85 }), navy = o.col || '#1d2a4a';
+  const top = group(), root = group(), K = kit({ line: 0.85 }), navy = o.col || '#1d2a4a', BIG = 1.45; root.scale.setScalar(BIG); top.add(root);
   K.ball(0.12, 0.033, 0.112, '#f7f3e6', 0, 0.056, 0, { sh: '#cfc8b4', s: 22, s2: 14 });
   K.cyl(0.112, 0.12, 0.056, navy, 0, 0.028, 0, { s: 16, sh: dark(navy, 0.65) });
   K.ball(0.085, 0.01, 0.062, navy, 0, 0.014, 0.126, { rx: 0.14, sh: dark(navy, 0.6), s: 12, s2: 8 });
@@ -70,7 +70,7 @@ export function captaincap(o = {}) {
   B.rod([0, -0.02, 0.003], [-0.016, -0.007, 0.003], 0.005, '#d9a441', { s: 6 }).rod([0, -0.02, 0.003], [0.016, -0.007, 0.003], 0.005, '#d9a441', { s: 6 });
   B.box(0.011, 0.013, 0.005, '#d9a441', -0.017, -0.004, 0.003, { rz: 0.7, sh: '#a87c28' }).box(0.011, 0.013, 0.005, '#d9a441', 0.017, -0.004, 0.003, { rz: -0.7, sh: '#a87c28' });
   B.build(badge);
-  return { root, grip: [0.1, 0.045, 0.02], head: [0, 0.03, 0] };
+  return { root: top, grip: [0.1 * BIG, 0.045 * BIG, 0.02 * BIG], head: [0, 0.03 * BIG, 0] };
 }
 // ---- alarmclock: a round twin-bell alarm clock 0.16 m tall on two splayed feet, cream face with hands at ten past ten;
 // ring(t) shakes the whole clock and swings the hammer between the bells
