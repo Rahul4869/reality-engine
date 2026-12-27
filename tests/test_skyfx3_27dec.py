@@ -61,3 +61,7 @@ def test_a_city_is_crushed_only_under_the_blow():
 
 def test_stones_fly_up_from_the_blow_and_come_down_again():
     q = {"piece": "dust", "at": [.5, .9], "t0": .2, "h": .001, "stones": 30}; top = lambda t: np.where(np.abs(pic(t, q) - pic(t)).max(2) > 12)[0]; assert len(top(.15)) == 0 and top(.35).min() > top(.6).min() + 5 and len(top(2.9)) == 0
+
+
+def test_a_blade_leaves_an_arc_that_runs_and_is_gone():
+    q = {"piece": "slash", "at": [.5, .6], "r": .25, "a0": 0, "a1": 200, "t0": .5, "t1": .7}; m = lambda t: np.abs(pic(t, q) - pic(t)).max(2) > 40; assert m(.45).sum() == 0 and m(.58)[:, 190:].sum() > 50 and m(.58)[:, :120].sum() == 0 and m(.70)[:, :120].sum() > 50 and m(1.1).sum() == 0

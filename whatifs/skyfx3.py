@@ -98,4 +98,12 @@ def veil(im, q, t):
     return im
 
 
-PIECES3 = {f.__name__: f for f in (ripple, jag, sea, fist, veil)}
+def slash(im, q, t):
+    """The arc a blade draws in the air: white at its front, fire behind it, thin at its tail: {at, r, r1, a0, a1 (degrees, up is 90), t0, t1, w, fade}."""
+    u = (t - q["t0"]) / (q["t1"] - q["t0"]); late = max(0, t - q["t1"]) / q.get("fade", .16)
+    if u <= 0 or late >= 1: return im
+    h, w = im.shape[:2]; X, Y = xy(im); x, y = q["at"][0], q["at"][1] * h / w; u = min(1, u); u = 1 - (1 - u) ** 1.6; a = np.degrees(np.arctan2(y - Y, X - x)); d = 1 if q["a1"] > q["a0"] else -1; full = abs(q["a1"] - q["a0"]); s = ((a - q["a0"]) * d) % 360 / full; back = max(0, late ** .7 * 1.0); k = np.clip((s - back * u) / max(1e-3, u - back * u), 0, 1); on = (s <= u) & (s >= back * u); R = q["r"] + (q.get("r1", q["r"]) - q["r"]) * s; wd = q.get("w", .05) * k ** 1.3 * (1 - late); g = (R - np.hypot(X - x, Y - y)) / np.maximum(wd, 1e-4); n = look(noise(141, 1.6), s * .5, g * .02 + .1); m = on * sm((g + .02) / .06) * sm((1.0 - g - .35 * n) / .12) * (wd > .0012); hot = m * sm((.55 - g) / .15) * sm((k - .25) / .2)
+    im = lay(im, m * .92, col(*q.get("col", [30, 130, 255]))); im = lay(im, hot, col(*q.get("light", [215, 245, 255]))); return glow(im, m, col(20, 90, 220), .02, .8)
+
+
+PIECES3 = {f.__name__: f for f in (ripple, jag, sea, fist, veil, slash)}

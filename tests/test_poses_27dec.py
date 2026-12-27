@@ -83,3 +83,8 @@ def test_sparks_have_their_own_stretch_of_time():
 
 def test_skin_keeps_its_light_when_the_seams_go_dim(tmp_path):
     im = np.full((60, 60, 3), (138, 178, 244), np.uint8); cv2.imwrite(str(tmp_path / "s.png"), im); L = PL.Layer({"pic": "s.png", "ember": [[0, 1], [1, 0]]}, str(tmp_path)); assert np.allclose(L.seen(2, 0), im, atol=3)
+
+
+def test_a_body_that_gives_way_sinks_before_it_is_in_the_next_pose(tmp_path):
+    im = np.zeros((200, 200, 4), np.uint8); im[40:195, 70:130] = 255; cv2.imwrite(str(tmp_path / "x.png"), im); p = {"pic": "x.png", "to": [.5, .9], "t": 0}; A = PO.Acts({"poses": [p, {**p, "t": 1, "take": .12, "wind": .2, "sink": .13}]}, str(tmp_path), 540, 960)
+    q = [A.where(t).squash for t in (.6, .8, .86, .93, .945, 1.0)]; assert q[0] > .99 > q[1] > q[2] >= q[3] and abs(q[3] - .87) < .02 and abs(q[4] - 1) < .03 and A.where(.93).pose == 0 and A.where(.945).pose == 1

@@ -1,5 +1,5 @@
 """A DEED IN PAINTED POSES: one being goes from pose to pose as drawn figures do: wind-up, stretch, an ink smear, a landing with weight, loose parts later. See docs/CURRENT/SYSTEM.md."""
-# a layer of a plan (whatifs/paintlive.py): {"near", "poses": [{"pic", "green" | "mask", "foot": [x, y] in the painting, "to": [x, y] on the screen, "size": its height in screens, "t": second it lands, "take", "wind", "hop", "dir", "lean", "flip", "shadow", "fields", "lids", "late": [{"at", "r", "lag"}]}, ...]}
+# a layer of a plan (whatifs/paintlive.py): {"near", "poses": [{"pic", "green" | "mask", "foot": [x, y] in the painting, "to": [x, y] on the screen, "size": its height in screens, "t": second it lands, "take", "wind", "sink", "hop", "dir", "lean", "flip", "shadow", "fields", "lids", "late": [{"at", "r", "lag"}]}, ...]}
 # the feet stay where they stand: wind-up and too-far are a lean and a squash, never a slide; the change from pose to pose is one picture, never a cross fade
 import math
 from types import SimpleNamespace as NS
@@ -31,6 +31,8 @@ class Acts:
             return (0, 1) if x < 0 or "v" not in b else (2 * .85 * far(b) * b["v"][0] * math.exp(-7 * x) * math.cos(2 * math.pi * 2.6 * x), 1 - (.12 if b["go"] or b["hop"] else .06) * math.exp(-7.5 * x) * math.sin(2 * math.pi * 2.9 * x))
         for a, b in zip(self.P, self.P[1:]):
             go = b["t"] - b["take"]
+            if b.get("sink") and go - b["wind"] <= t < b["t"]:                                                     # the body gives way: it sinks until it is as low as the next pose, and only then is it that pose
+                k = float(PL.smooth((t - go + b["wind"]) / b["wind"])); u = (t - go) / b["take"]; s.squash = 1 - b["sink"] * k if u < .5 else 1; s.u = u if u >= 0 else None; s.v = b["v"]; return s
             if go - b["wind"] <= t < go: k = float(PL.smooth((t - go + b["wind"]) / b["wind"])); r = rest(a, t); s.lean = r[0] - 2 * far(b) * b["v"][0] * k; s.squash = r[1] * (1 - (.10 if b["go"] or b["hop"] else .05) * k); return s
             if go <= t < b["t"]:
                 u = (t - go) / b["take"]; r = rest(a, go); s.u = u; s.v = b["v"]; s.pos = at(a) + (at(b) - at(a)) * u; s.lift = 4 * u * (1 - u) * b["hop"] * W; s.lean = (r[0] - 2 * far(b) * b["v"][0]) * (1 - u) + 2 * .85 * far(b) * b["v"][0] * u; s.stretch = 1 + (.34 if b["go"] or b["hop"] else .14) * math.sin(math.pi * u); s.squash = 1 - .10 * (1 - u) ** 2 * (1 if b["go"] or b["hop"] else .5); return s
