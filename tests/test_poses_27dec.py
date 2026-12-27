@@ -60,3 +60,8 @@ def test_one_plan_holds_figures_poses_and_the_pieces_of_the_sky(two):
 def test_an_unknown_piece_or_handle_is_refused():
     with pytest.raises(AssertionError): LV.piece("skyy")
     with pytest.raises(TypeError): LV.living("a.png", hiar={})
+
+
+def test_a_man_in_a_green_jacket_is_cut_from_magenta(tmp_path):
+    im = np.zeros((90, 90, 3), np.uint8); im[:] = (240, 20, 240); cv2.rectangle(im, (30, 20), (60, 80), (30, 110, 50), -1); cv2.imwrite(str(tmp_path / "m.png"), im); q = PL.Layer({"pic": "m.png", "magenta": 1}, str(tmp_path)); assert q.a[5, 5] == 0 and q.a[50, 45] == 1 and abs(q.rgb[50, 45] - [30, 110, 50]).max() < 1
+    assert LV.living("m.png", magenta=1)["magenta"] == 1

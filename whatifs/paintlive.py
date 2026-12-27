@@ -1,6 +1,6 @@
 """A PAINTING THAT LIVES: layers in depth, each bent by fields of its own (hair, cloth, breath, eyelids, a drink that sinks), with rain, light and camera. See docs/CURRENT/SYSTEM.md."""
 # usage: python -m whatifs.paintlive PLAN.json OUT_FOLDER [from to]      writes f00000.jpg ...; places are shares of the picture (0..1, 0..1), sizes shares of its width
-# plan: w h fps secs, cam {push slide ease}, layers from the back to the front: {pic, green, mask, near, fields, lids, dots} | {poses} (whatifs/poses.py) | {piece} (whatifs/skyfx.py), rain {n, stop, wind, col}, sweep [{x0 x1 t0 t1 w top col k}], sparks [{at n t0 speed}], shade k
+# plan: w h fps secs, cam {push slide ease}, layers from the back to the front: {pic, green | magenta, mask, near, fields, lids, dots} | {poses} (whatifs/poses.py) | {piece} (whatifs/skyfx.py), rain {n, stop, wind, col}, sweep [{x0 x1 t0 t1 w top col k}], sparks [{at n t0 speed}], shade k
 # fields: wave {still, r, amp, f, len, lean} = everything outside the polygon "still" swings, the more the farther from it | pull {at r d} | turn {at r deg} | swell {at r k} | burst {at r amp f len}; each with when {f ph} or {t0 t1} or {shake}, and "in" (a polygon it stays in)
 import json, math, os, sys
 import cv2, numpy as np
@@ -26,7 +26,7 @@ class Layer:
     def __init__(self, L, folder):
         self.L = L; im = cv2.imread(os.path.join(folder, L["pic"]), cv2.IMREAD_UNCHANGED); assert im is not None, f"no picture {L['pic']}"
         im = self.fitted(im, L.get("fit")); self.rgb = im[:, :, :3].astype(np.float32); h, w = self.h, self.w = im.shape[:2]; a = im[:, :, 3].astype(np.float32) / 255 if im.shape[2] == 4 else np.ones((h, w), np.float32)
-        if L.get("green"): a = self.keyed()
+        if L.get("green") or L.get("magenta"): a = self.keyed(bool(L.get("magenta")))
         if L.get("mask"): a = cv2.imread(os.path.join(folder, L["mask"]), 0); a = cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
         self.a = a; self.F = [self.field(f, i) for i, f in enumerate(L.get("fields", []))]; self.lids = [self.lid(e) for e in L.get("lids", [])]
 
@@ -35,9 +35,11 @@ class Layer:
         """A painting shown much smaller than it was painted is made small once, so that its ink lines do not flicker."""
         k = (tall or 1e9) / im.shape[0]; return cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else im
 
-    def keyed(self):
-        """The figure cut from plain green; what is left of the green at its edge is taken out of the colour."""
-        b, g, r = cv2.split(self.rgb); over = g - np.maximum(b, r); a = 1 - smooth((over - 28) / 70); self.rgb[:, :, 1] = np.where(over > 0, np.maximum(b, r) + np.minimum(over, 0) + 0.12 * np.maximum(0, over) * a, g); return cv2.erode(a, np.ones((3, 3)))
+    def keyed(self, magenta=False):
+        """The figure cut from plain green, or from plain magenta if it wears green; what is left of that colour at its edge is taken out."""
+        b, g, r = cv2.split(self.rgb); over = np.minimum(b, r) - g if magenta else g - np.maximum(b, r); a = 1 - smooth((over - 28) / 70); x = np.maximum(over, 0) * (1 - 0.12 * a) * (cv2.dilate(1 - a, np.ones((9, 9))) > 0.02)
+        for c in ((0, 2) if magenta else (1,)): self.rgb[:, :, c] -= x
+        return cv2.erode(a, np.ones((3, 3)))
 
     def grid(self):
         return np.meshgrid(np.arange(self.w, dtype=np.float32), np.arange(self.h, dtype=np.float32))
