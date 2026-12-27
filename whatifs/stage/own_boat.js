@@ -7,6 +7,7 @@ export const make = () => { const b = sailboat({ text: '1 COIN' }); return { boa
   water: kit(k => k.box(44, 0.1, 22, '#4aa8d0', 0, 0.12, 2, { sh: '#3a7fb0', line: 0 }), { cast: false }),
   waves: kit(k => { for (let i = 0; i < 46; i++) k.box(0.5 + 0.9 * hash(i, 1), 0.012, 0.035, '#d8f2fa', -9 + 18 * hash(i, 2), 0.18, -6 + 9 * hash(i, 3), { line: 0 }); }, { cast: false }),
   bow: kit(k => { for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.ball(0.16 - 0.025 * i, 0.07, 0.07, '#ffffff', 1.45 - 0.24 * i, 0.2, s * (0.2 + 0.1 * i), { s: 9, s2: 6, line: 0.5 }); }, { cast: false }) }; };
+export const pictures = { shore: { file: 'park_day_front', for: 'sky', hide: ['sky', 'shore'], at: [X, -5.2, -8.9], w: 36, n: 3, far: 1 } };
 export function scene(c) {
   const k = c.t - c.rowAt, id = c.base.hero ? 'hero' : 'you', B = c.base[id], people = {}, x = X - 0.75 + 0.62 * k, th = { bus: { show: false } };
   for (const [n, at] of [['sky', [X, 6, -16]], ['shore', [X, 0, 0]], ['water', [X, 0, 0]], ['waves', [X - 0.35 * k, 0, 0]], ['bow', [x, 0.03 * Math.sin(k * 9), 0]]]) th[n] = { show: true, at };

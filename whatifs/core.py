@@ -2372,6 +2372,7 @@ DEFAULTS = {
  "COMIC_STOCK_LAST": ("36", "The comic films: in the last three days of a free Claude credit COMIC_STOCK_CREDIT takes this number by itself, so the credit is written and not lost, and gets its own number back afterwards"),
  "COMIC_STOCK_WAS": ("", "auto - 26 Dec 2026: the number COMIC_STOCK_CREDIT goes back to after a free credit's last days"),
  "STORY_AGES_ON": ("TRUE", "27 Dec 2026: TRUE = age-based ffmpeg pitch/formant treatment (CHILD, MAN, OLDMAN, OLDWOMAN) and inter-line gap silencing in storyvoice.py before loudness; FALSE = untreated voices"),
+ "ACT_LAYER_ON": ("TRUE", "27 Dec 2026: TRUE = nobody in a drawn picture stands still: quick poses lie over every deed, a speaker strikes them on his stressed words, listeners and bystanders slower (whatifs/stage/alive.js); who is frozen, asleep or held stays still; FALSE = a pose stands until the next deed"),
 }
 _settings_cache = None
 def settings(refresh=False) -> dict:

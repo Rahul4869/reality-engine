@@ -38,6 +38,7 @@ http.createServer((q, r) => { const u = new URL(q.url, 'http://x'), f = u.pathna
       else if (u.pathname === '/done') { w.busy = false; kill(w); if (W.every(x => !x.busy)) end(); } }); return; }
   if (u.pathname === '/paper.json') { r.setHeader('content-type', 'application/json'); return r.end(text); }
   if (u.pathname.startsWith('/still/')) { const t = path.join(stills, path.basename(u.pathname)); if (!fs.existsSync(t)) { r.statusCode = 404; return r.end(); } return r.end(fs.readFileSync(t)); }
+  if (u.pathname.startsWith('/painted/')) { const t = path.join(process.env.STAGE_PAINTED || path.join(base, 'painted'), path.basename(u.pathname)); if (!fs.existsSync(t)) { r.statusCode = 404; return r.end(); } return r.end(fs.readFileSync(t)); }      // a row's painted picture (painted.js)
   if (u.pathname === '/font') { const t = [process.env.STAGE_FONT, path.join(base, '..', '..', 'fonts', 'Anton-Regular.ttf')].find(p => p && fs.existsSync(p)); if (!t) { r.statusCode = 404; return r.end(); } return r.end(fs.readFileSync(t)); }
   if (!path.resolve(f).startsWith(base) || !fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', TYPES[path.extname(f)] || 'application/octet-stream'); r.end(fs.readFileSync(f)); }).listen(0, '127.0.0.1', function () { port = this.address().port; W.forEach(start); });
 setInterval(() => W.forEach(w => { if (w.busy && Date.now() - w.t > STILL_MS) again(w, 'it stood still'); }), 5000); setTimeout(() => end('time limit'), (+a.limit || 5000) * 1000);

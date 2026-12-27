@@ -16,9 +16,9 @@ export const STATES = {
   night: { paint: NIGHT, key: [-0.55, 0.72, 0.42], lit: '#f7f4ff', shade: '#8a84c4', back: '#14284d',
     pool: [{ kind: 'cone', at: [0.95, 2.35, 0.75], to: [0.55, 1.45, 0], deg: 46, col: '#fff0d4', gain: 1.2 }, { kind: 'cone', at: [0.9, 2.9, 1.7], to: [0.1, 0.0, 2.25], deg: 27, col: '#ffe2ae', gain: 1.45 },
       { kind: 'shaft', at: [1.38, 1.62, 0.5], dir: [0, 0, -1], u: [0.55, -0.83, 0], v: [0.83, 0.55, 0], half: [0.7, 0.12], col: '#8078c4', k: 0.9 }] }, // the lamp's bracket throws one dark diagonal down the wall
-  day: { paint: { wall: '#ead4fc', fr: '#f4e6c2', fr2: '#cdb890', cab: '#c44e32', cab2: '#d8603e', wood: '#d99843', floor: '#a07a9c', trim: '#f8ecd0' }, key: [-0.4, 0.72, 0.55], lit: '#fffaf0', shade: '#97a6cc', back: '#9ecbe0',
+  day: { paint: { wall: '#c4e6f0', fr: '#f4e6c2', fr2: '#cdb890', cab: '#c44e32', cab2: '#d8603e', wood: '#d99843', floor: '#8fb2c0', trim: '#f8ecd0' }, key: [-0.4, 0.72, 0.55], lit: '#fffaf0', shade: '#97a6cc', back: '#9ecbe0',
     pool: [{ kind: 'shaft', at: [-1.45, 1.75, 0.02], dir: [0.46, -0.55, 0.7], half: [0.82, 0.54], bar: 0.06, col: '#fff0c8', gain: 1.38 }, { kind: 'shaft', at: [-2.5, 2.62, 1.0], dir: [-0.35, -0.12, -1], half: [0.75, 0.3], bar: 0.07, col: '#fff0c8', gain: 1.32 }] },
-  evening: { paint: { wall: '#f2d6f6', fr: '#f8e4ba', fr2: '#c9ab80', cab: '#b95a43', cab2: '#cc6a4c', wood: '#e0a15d', floor: '#86607e', trim: '#f4d8ac' }, key: [-0.8, 0.22, 0.56], lit: '#fff1e2', shade: '#b09cc4', back: '#e8a070',
+  evening: { paint: { wall: '#d4e4e2', fr: '#f8e4ba', fr2: '#c9ab80', cab: '#b95a43', cab2: '#cc6a4c', wood: '#e0a15d', floor: '#8c7a68', trim: '#f4d8ac' }, key: [-0.8, 0.22, 0.56], lit: '#fff1e2', shade: '#aa988c', back: '#e8a070',
     pool: [{ kind: 'shaft', at: [-1.7, 1.3, 1.7], dir: [0.8, -0.14, -0.6], u: [0.6, 0, 0.8], half: [0.55, 0.13], col: '#ffdca0', gain: 1.5 }, { kind: 'shaft', at: [-2.2, 2.62, 1.2], dir: [0.62, -0.03, -0.78], u: [0.78, 0, 0.62], half: [1.1, 0.14], col: '#ffdca0', gain: 1.42 }] },
 };
 STATES.packed = { ...STATES.evening, pool: [...STATES.evening.pool] }; // the same evening, half cleared, boxes about

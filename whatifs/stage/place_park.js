@@ -17,9 +17,9 @@ export function place(o = {}) {
     sky.redraw((g, w, h) => { g.fillStyle = c[0]; g.fillRect(0, 0, w, h); const q = g.createRadialGradient(w * 0.78, h * 0.42, 10, w * 0.78, h * 0.42, w * 0.17); q.addColorStop(0, c[3]); q.addColorStop(0.55, c[3] + 'aa'); q.addColorStop(1, c[3] + '00'); g.fillStyle = q; g.fillRect(0, 0, w, h * 0.75);
       g.fillStyle = c[2]; g.fillRect(0, h - 10, w, 10); for (let i = 0; i < 26; i++) { g.beginPath(); g.ellipse((i * 41.7) % w, h - 8, 16 + (i * 7) % 14, 5 + (i * 5) % 6, 0, 0, 7); g.fill(); } }); };
   paint('day'); const w_ = floorSheet(110, 22, water, 0, -13, [1, 1]); w_.material.uniforms.uFlat.value = 1; w_.position.y = -0.005; add(w_);
-  add(flat(110, 26, sky, 0, 13, -24, {})); for (const x of [-34, 34]) add(flat(46, 26, sky, x, 13, -1, { ry: x < 0 ? Math.PI / 2 : -Math.PI / 2 }));
+  const back = [w_, add(flat(110, 26, sky, 0, 13, -24, {}))], pond = add(new THREE.Group()); for (const x of [-34, 34]) back.push(add(flat(46, 26, sky, x, 13, -1, { ry: x < 0 ? Math.PI / 2 : -Math.PI / 2 })));
   const Bk = new Kit({ line: 0.8 }); Bk.box(110, 0.14, 0.22, '#25404a', 0, 0.02, -2.0, { solid: false }).box(110, 0.2, 1.6, '#d8c49c', 0, 0.34, -20, { solid: false }).box(110, 0.07, 0.1, '#25404a', 0, 0.21, -19.15, { solid: false }); for (let x = -30; x <= 30; x += 4) Bk.box(0.5, 0.3, 0.3, '#25404a', x, 0.1, -19.3, { solid: false }); // the bridge across the water, where the bus passes
-  for (let i = 0; i < 30; i++) { const x = -29 + i * 2; if (Math.abs(Math.abs(x) - 6) < 3 || Math.abs(x) < 3) continue; Bk.ball(0.55, 0.24, 0.4, '#25404a', x, 0.12, -1.9, { solid: false, s: 7, s2: 5 }); } Bk.build(root);
+  for (let i = 0; i < 30; i++) { const x = -29 + i * 2; if (Math.abs(Math.abs(x) - 6) < 3 || Math.abs(x) < 3) continue; Bk.ball(0.55, 0.24, 0.4, '#25404a', x, 0.12, -1.9, { solid: false, s: 7, s2: 5 }); } Bk.build(pond);
   // three benches, two trees, a bin, a lamp post; a paper left on the middle bench, a worn patch where people cut across
   K.benches = [-4.6, 0, 4.6].map((x, i) => { const b = bench({ w: 1.6, col: '#c87a32', iron: '#25404a' }); b.root.position.set(x, 0, 0.55); add(b.root); return b; });
   const pp = new Kit({ line: 0.5 }); pp.box(0.3, 0.012, 0.4, '#e6e0d0', 0.3, 0.465, 0.5, { ry: 0.35, solid: false }).box(0.28, 0.01, 0.38, '#d8d2c2', 0.32, 0.475, 0.52, { ry: 0.5, solid: false }); pp.build(root);
@@ -41,6 +41,9 @@ export function place(o = {}) {
     pools([...(s === 'night' ? [{ kind: 'cone', at: [-6.9, 3.6, 0.4], to: [-5.4, 0, 1.6], deg: 32, col: '#ffe2a0', gain: 1.45 }] : []), { kind: 'ground', at: [8, 0, 0.0], dir: [-1, 0, 0.14], len: 18, w: [0.35, 0.55], col: s === 'evening' ? '#ffc078' : '#fff2c8', gain: s === 'evening' ? 1.6 : 1.25, k: s === 'night' ? 0 : 1 }]);
     return { key: S.key, back: SKY[s][0] }; };
   K.update = t => { far.root.position.x = ((23.5 - t * 1.1) % 34 + 34) % 34 - 17; };
+  // the painted view all round: it takes the place of pond, sky and bridge; the lawn goes on to its foot
+  const lawn = add(floorSheet(100, 30, grass, 0, -16.9, [50, 15])); lawn.visible = false; back.push(pond, far.root);
+  K.skin = { gain: { day: 1.3, evening: 1.3, night: 1.5 }, hide: back, front: [{ ring: { r: 21, n: 4, eye: 1.6, sky: 0.33 }, at: [0, 7], far: 1 }], shade: { day: '#8fb09a' }, ground: () => { lawn.visible = true; }, off: () => { lawn.visible = false; back.forEach(o => { o.visible = true; }); } };
   K.things = {}; // nothing here opens
   K.put = { bench: [0.0, 0.47, 0.5], bin: [2.3, 0.79, 0.45] }; K.walls = { lamp: { x: -7.4, y: 1.6, z: 0.47, yaw: 0 }, tree: { x: -7.7, y: 1.4, z: -1.02, yaw: 0 } };
   K.reset = () => {};
