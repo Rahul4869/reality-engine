@@ -1,0 +1,43 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p out fonts; git rm -rqf oc gt 2>/dev/null; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > out/npm.txt 2>&1; pip install -q --only-binary :all: \"skia-python>=144,<145\" pytest-xdist > /dev/null 2>&1; echo aW1wb3J0IHN5cyxwYXRobGliCnN5cy5wYXRoWzowXT1bIi4iLCJ0ZXN0cyJdCmltcG9ydCB0ZXN0X2xpZ2h0bGVhZHNfMjdkZWMgYXMgVApmcm9tIFBJTCBpbXBvcnQgSW1hZ2UKb3V0PXBhdGhsaWIuUGF0aCgib3V0L2xsIikucmVzb2x2ZSgpOyBvdXQubWtkaXIocGFyZW50cz1UcnVlLGV4aXN0X29rPVRydWUpCnNoPVQucGFwZXIoInN0cmVldCIpCm9uPVQuZHJhdyhvdXQsIm9uIixzaCxsZWFkcz0xKTsgb2ZmPVQuZHJhdyhvdXQsIm9mZiIsc2gsbGVhZHM9MCkKYSxiPVQucGl4ZWxzKG9uWzEyXSksVC5waXhlbHMob2ZmWzEyXSk7IHgwLHgxLHkwLHkxPVQuaGVhZF9weCgic3RyZWV0IikKYm94PVtpbnQoeDArMC4zNSooeDEteDApKSxpbnQoeTArMC41NSooeTEteTApKSxpbnQoeDEtMC4zNSooeDEteDApKSxpbnQoeTEtMC4yMCooeTEteTApKV0KcHJpbnQoImhlYWQiLFtpbnQoeDApLGludCh5MCksaW50KHgxKSxpbnQoeTEpXSwiYm94Iixib3gsYS5zaXplKQpwYSxwYj1hLmxvYWQoKSxiLmxvYWQoKQpiYWQ9Wyh4LHkscGFbeCx5XSxwYlt4LHldKSBmb3IgeSBpbiByYW5nZShib3hbMV0sYm94WzNdKSBmb3IgeCBpbiByYW5nZShib3hbMF0sYm94WzJdKSBpZiBtYXgoYWJzKGktaikgZm9yIGksaiBpbiB6aXAocGFbeCx5XSxwYlt4LHldKSk+PTJdCnByaW50KGxlbihiYWQpLChib3hbMl0tYm94WzBdKSooYm94WzNdLWJveFsxXSksYmFkWzo4XSkKZnJvbSBQSUwgaW1wb3J0IEltYWdlRHJhdwpjPWEuY29weSgpOyBJbWFnZURyYXcuRHJhdyhjKS5yZWN0YW5nbGUoYm94LG91dGxpbmU9KDAsMjU1LDApKTsgYy5zYXZlKCJvdXQvb25fYm94LnBuZyIpOyBiLnNhdmUoIm91dC9vZmYucG5nIikK | base64 -d > /tmp/ll.py; python /tmp/ll.py > out/tests.txt 2>&1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2

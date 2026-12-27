@@ -19,7 +19,7 @@ export async function film(R, W, H, grab, q, log) {
         return { spot, ...LW.behind(A, W, cl((x0 - mx) * W, W - 1), cl((x1 + mx) * W, W), cl((1 - y1 - 0.04) * H, H - 1), cl((1 - y0) * H, H)) }; });
       for (const [name, c] of shots) { draw(light, c, side(c, K.views), false); await grab(name); }
       const why = LW.judge(`${n}, ${state}`, m); bad.push(...why);
-      log(`${why.length ? 'REFUSED' : 'ok'} ${n} ${state}: chroma ${m.chroma.toFixed(1)}, colours ${m.colours}, faces ${m.faces.map(f => f.spot + ' ' + f.luma.toFixed(0) + '/' + (f.calm * 100).toFixed(0)).join(' ')}, edges ${Object.values(m.edges).map(v => (v * 100).toFixed(0)).join(' ')}, calls ${R.info.render.calls}`);
+      log(`${why.length ? 'REFUSED' : 'ok'} ${n} ${state}: chroma ${m.chroma.toFixed(1)}, colours ${m.colours}, faces ${m.faces.map(f => f.spot + ' ' + f.luma.toFixed(0) + '/' + f.warm.toFixed(0) + '/' + (f.calm * 100).toFixed(0)).join(' ')}, edges ${Object.values(m.edges).map(v => (v * 100).toFixed(0)).join(' ')}, calls ${R.info.render.calls}`);
     }
   }
   for (let i = 0; i < bad.length; i += 6) log('WHY ' + bad.slice(i, i + 6).join(' | '));

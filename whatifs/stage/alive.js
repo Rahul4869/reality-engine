@@ -3,7 +3,7 @@
 const S = Math.sin, C = Math.cos, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), hash = (n, s = 0) => { const v = S(n * 91.7 + s * 37.3) * 4373.1; return v - Math.floor(v); };
 export const GOES = new Set(['walk', 'run', 'flee', 'chase', 'jump', 'fall', 'climb', 'dance', 'celebrate', 'slip', 'faint', 'hit', 'dodge', 'sleep', 'swim', 'fly']);      // these move by themselves
 // where the world stands still (moments typed by hand, by name) only he who stopped it lives
-const STOPPED = /^(stop|rush|shove|swerve|after|post|frozen|last|alone)(_|$)/, FREE = ['hero', 'you'];
+const STOPPED = /^(stop|rush|shove|after|post|frozen(?!_f)|last|alone)(_|$)/, FREE = ['hero', 'you'];
 // may this person act in this moment, and is he free although the moment holds his body still
 export const lives = (own, who) => !own || !STOPPED.test(own) ? { may: true, free: true } : { may: FREE.includes(who), free: FREE.includes(who) };
 // how big: a body that is small in the picture plays bigger. cam = {p, fov}, at = [x, y, z]
