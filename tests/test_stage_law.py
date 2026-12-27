@@ -37,6 +37,14 @@ def test_the_law_passes_a_strong_room_and_refuses_each_fault_in_words():
         assert why and word in " ".join(why), (word, why)
 
 
+def test_a_blue_wall_as_bright_as_skin_stands_apart_from_it_a_warm_one_does_not():
+    face = lambda luma, warm: {"faces": [{"spot": "a", "luma": luma, "warm": warm, "calm": 0.9}]}; walls = {"teal": face(150, -60), "ochre": face(150, 90), "grey": face(150, 25), "blue like hair": face(60, -80)}
+    got = js(f"const L=await import('./law.js'); const G={json.dumps(GOOD)}; const F={json.dumps(walls)}; console.log(JSON.stringify(Object.fromEntries(Object.entries(F).map(([n,f])=>[n,L.judge('x',{{...G,...f}})]))))")
+    assert got["teal"] == [] and "skin" in got["ochre"][0] and "skin" in got["grey"][0] and "hair" in got["blue like hair"][0]
+    got = js("const L=await import('./law.js'); const px=[]; for (let i=0;i<64;i++) px.push(95,168,184,255); console.log(JSON.stringify(L.behind(new Uint8Array(px),8,0,8,0,8)))")
+    assert got["warm"] == 95 - 184 and got["calm"] == 1
+
+
 def test_the_loader_gives_every_place_coloured_shade_a_near_thing_and_takes_any_state_name():
     got = js("const {load,LAW,luma}=await import('./law.js'); const {U}=await import('./ink.js'); const fs=await import('node:fs'); const out={};"
              "for (const f of fs.readdirSync('.').filter(f=>/^place_[a-z_]+\\.js$/.test(f))) { const n=f.slice(6,-3), K=load((await import('./'+f)).place), r=[];"
