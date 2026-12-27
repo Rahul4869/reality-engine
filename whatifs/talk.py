@@ -144,6 +144,7 @@ def stage(rows, lines):
             if len(alone) >= cap: break
             if k - 1 in alone or k + 1 in alone: continue
             if any(p.get("action") in SR.GOES for p in _who(rows[k])): continue      # who walks is seen walking
+            if SR.hands(rows[k], speaker_of(k)): continue      # whose hand works is seen with it
             alone.add(k)
 
         gone = lambda r: {low(p.get("person")) for p in _who(r) if p.get("action") in SR.GOES}

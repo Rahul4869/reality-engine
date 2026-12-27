@@ -589,6 +589,7 @@ def fill(rows, lines, rooms, clock=None):
             first, who, beats = _parts(r, f); c = dict(r["camera"], view=_view(r["camera"]["view"]), move="still")
             if who: c["size"] = NEARER[c["size"]]
             if c["on"] == "all" and c["size"] == "face" and who: c["on"] = who[0]["person"]
+            if c["size"] in ("face", "eyes") and SR.hands({"who": who, "beats": beats}, c["on"]): c["size"] = "waist"      # as in close()
             nxt = dict({k: v for k, v in r.items() if k not in ("hold", "freeze")}, line=cut[0], word=cut[1], camera=c, who=who, beats=beats, sound="", things=[dict(t) for t in r["things"]])      # the row's own hold begins with the first part
             if SR.holds(nxt) and (not who or _unseen(nxt, lines[cut[0]].get("who"))): continue      # a stand-in would lose the hold: cut elsewhere or not at all
             if not who or _unseen(nxt, lines[cut[0]].get("who")): nxt = stand_in(cut[0], cut[1], lines, rooms, r)      # never an empty room, never a speaker left out
@@ -732,6 +733,8 @@ def close(rows, lines, clock=None):
     for r in far[1::2] + far[0::2]:
         if 2 * near() >= len(out): break
         r["camera"]["size"] = "waist"
+    for r in out:      # whose hand works is seen with it (the drawer's check holds a film for it)
+        if r["kind"] != "insert" and not r.get("own") and r["camera"]["size"] in ("face", "eyes") and SR.hands(r, r["camera"]["on"]): r["camera"]["size"] = "waist"
     for a, r in zip(out, out[1:]):
         if "insert" not in (a["kind"], r["kind"]) and (a["camera"]["view"], a["camera"]["size"]) == (r["camera"]["view"], r["camera"]["size"]): r["camera"]["view"] = _view(r["camera"]["view"])
     for r, s in zip(out, d):

@@ -29,6 +29,7 @@ ACTIONS = ("idle", "talk", "sing", "listen", "walk", "sneak", "run", "sit", "sta
            "stop_short", "miss")
 FAILED = ("stop_short", "miss")      # failed contact (whatifs/stage/actions.js): one person with a target, a person or a thing by its name
 HOLD_S = (0.4, 2.5)      # a protected hold, the seconds of a beat's or a row's "hold"
+HANDS = ("reach", "take", "give", "hold", "stick", "write", "point", "hit", "throw", "push", "eat", "stop_short", "miss")      # the hand is the picture here: never a face alone (27 Dec 2026: 14 of the first film's last 15 faults)
 GOES = ("walk", "sneak", "run", "dive", "push", "walk_rec")      # these want a to_spot
 ACTION_ALIASES = {"hug": "comfort", "pull": "pull_resist", "cry_c3": "cry", "laugh_c3": "laugh"}      # an old word for comforting, pulling, crying or laughing is read as the new deed (stagewrite.norm, paper.js)
 DEED_LINES = {"pull_resist": "pull_resist: one pulls hard, the other holds back and digs in (two people, about 3.5 s)",
@@ -198,6 +199,13 @@ def life(rows):
 
 
 def hold_ok(v): return isinstance(v, (int, float)) and not isinstance(v, bool) and HOLD_S[0] <= v <= HOLD_S[1]
+
+
+def hands(row, name):
+    """This person's hands do something in the row (stagerows.HANDS), or hold something: a face alone would cut them off."""
+    who = row.get("who") or []; mine = [i for i, p in enumerate(who) if isinstance(p, dict) and str(p.get("person") or "").strip().lower() == str(name or "").strip().lower()]
+    acts = [who[i] for i in mine] + [b for b in row.get("beats") or [] if isinstance(b, dict) and b.get("who") in mine]
+    return any(a.get("holds") or a.get("action") in HANDS for a in acts)
 
 
 def holds(row):
