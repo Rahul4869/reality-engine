@@ -1,5 +1,5 @@
 // own=rush: the opening of own=stop with the world still moving. 0 to CUT he runs at us, his note before him, the bus behind him; CUT to HIT his hand flies to the post while the bus brakes, the dog leaps, a hat and papers fly, people run; from HIT nobody and nothing moves. From SPIN on only he moves, through a world that stands: he spins round to us; pops up before the driver and waves; with the next row he vaults the hanging dog and comes to the lens; with the row after it he pulls his last note.
-import * as THREE from 'three'; import * as STOP from './own_stop.js'; import { seg, lerp } from './motion.js'; import { mob, kit, sign, hash, PI, unseen } from './daykit.js';
+import * as THREE from 'three'; import * as STOP from './own_stop.js'; import { seg, lerp } from './motion.js'; import { flash } from './own.js'; import { mob, kit, sign, hash, PI, unseen } from './daykit.js';
 export const HIT = 0.92, CUT = 0.52, SLAP = 8 / 25, FAR = 8.5;
 // who runs: [from, to] in the seconds 0 to 1.4; the far side of the road, then the near pavement behind him
 const RUN = [[[-9.5, 10.2], [-3.2, 9.6]], [[-2.2, 9.4], [-7.6, 9.9]], [[-7.2, 11.4], [-1.6, 11.2]], [[-1.0, 11.8], [-6.4, 11.6]], [[-10.5, 8.6], [-5.0, 8.9]], [[1.6, 10.6], [-3.6, 10.8]], [[4.4, 1.0], [0.6, 1.1]], [[7.0, 1.7], [2.8, 1.5]], [[3.2, 1.9], [6.8, 1.8]], [[9.6, 1.1], [5.2, 1.0]]];
@@ -57,4 +57,4 @@ export function scene(c) {
     else { const w2 = 1 - seg(t, CUT + 0.1, HIT, 'in'), by = [-0.2 * w2, -0.42 * w2, -0.2 * w2], P = people[id] = { ...people[id], lean: people[id].lean - 0.22 * w2, face: 'effort', card: 'strain' }; P.hL = P.hL.map(a => ({ ...a, p: a.p.map((v, i) => v + by[i]) })); th.page = { ...th.page, at: th.page.at.map((v, i) => v + by[i]), set: [0.55 * w2] };
       const q = seg(t, CUT, HIT), wide = a => ({ ...a, p: [a.p[0] - 0.3 * (1 - q), a.p[1] + 0.05, a.p[2]], fov: a.fov + 8 * (1 - q) }); camera = wide(camera); upright = wide(upright); upright.fov = Math.min(80, upright.fov); } }
   if (!before) people[id] = { ...people[id], face: 'effort', card: 'strain' };
-  return { ...S, key: first ? [-0.62, 0.62, -0.3] : S.key, people, things: th, camera: shake(camera), upright: shake(upright) }; }
+  return { ...S, flash: flash(t, HIT), key: first ? [-0.62, 0.62, -0.3] : S.key, people, things: th, camera: shake(camera), upright: shake(upright) }; }

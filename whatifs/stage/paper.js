@@ -311,7 +311,7 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
       else if (n >= s.to - 4 && whip(nxt)) c = whipCamera(c, lens(nxt, i + 1, nxt.from / FPS), n - s.to, nxt.camera.join, asp, W);
       else if (n >= s.to - 4 && s.whip_out) c = whipCamera(c, null, n - s.to, s.whip_out, asp, W); }
     if (c.smear) globalThis.__whipPx = c.smear;
-    while (home.length) { const [o, p, q] = home.pop(); o.position.copy(p); o.rotation.copy(q); } K.reset(); const by = byHand(s, i, t), light = K.light(s.light === 'rain' ? 'day' : s.light); if (leadsOn && i !== leadShot) { leadShot = i; applyLeads(s, by); } for (const o of Object.values(made)) if (o) o.root.visible = false;
+    while (home.length) { const [o, p, q] = home.pop(); o.position.copy(p); o.rotation.copy(q); } K.reset(); const by = byHand(s, i, t); globalThis.__flash = by?.flash || 0; const light = K.light(s.light === 'rain' ? 'day' : s.light); if (leadsOn && i !== leadShot) { leadShot = i; applyLeads(s, by); } for (const o of Object.values(made)) if (o) o.root.visible = false;
     while (away.length) away.pop().visible = true; for (const n of by?.hide || []) { const o = (K[n] || K.things?.[n])?.root; if (o) { o.visible = false; away.push(o); } }      // a moment may leave out a part of the place that stands before its camera
     for (const x of s.things || []) { if (by && x.text) continue; if (K.things?.[x.what]) { if (/open/.test(x.state)) K.things[x.what].open?.(1); continue; } const o = thing(x.what, x.text || '', '', thingOpts(x)), l = lies(s, x.what); if (o) { o.root.visible = true; o.root.position.set(...l.p); o.root.rotation.set(0, l.yaw || 0, 0); } }
     K.see(side(c0, K.views), !SIZES[s.camera.size]); K.update(t + P.t0);
