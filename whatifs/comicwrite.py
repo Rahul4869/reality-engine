@@ -911,8 +911,10 @@ def read_reader(d):
         if not isinstance(d.get(k) or [], list): raise ValueError(f"{k} is not a list")
     again = [[_int(x["first"]), _int(x["last"])] for x in d.get("again") or []]
     if any(a > z for a, z in again): raise ValueError("a stretch of the same beat ends before it begins")
+    st = d.get("story") if isinstance(d.get("story"), dict) else {}
+    story = {k: (st[k] is True or str(st[k]).strip().lower() == "yes") for k in STORY_KEYS if k in st}      # 27 Dec: the story questions; an answer without them is read as before
     return {"windows": w, "wrong": f, "rule": " ".join(str(d.get("rule") or "").split()), "breaks": b, "leave": None if (lv or {}).get("line") in (None, "") else {"line": _int(lv["line"]), "why": " ".join(str(lv.get("why") or "").split())},
-            "again": again, "asked": {_int(x["line"]): " ".join(str(x.get("why") or "").split()) for x in d.get("why") or []}, "cut": [_int(x) for x in d.get("cut") or []]}
+            "again": again, "asked": {_int(x["line"]): " ".join(str(x.get("why") or "").split()) for x in d.get("why") or []}, "cut": [_int(x) for x in d.get("cut") or []], "story": story}
 
 
 def _dull(x):
@@ -976,12 +978,22 @@ WEAK_ASK = """STEP: THE WEAK WINDOWS. Below are the windows of 20 seconds that a
 First ask which thing already running could get in the way here: a clash is better than a better sentence.
 Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in THE FORM OF A LINE]}]}
 """ + LINE_FORM
+STORY_QS = ("Would a stranger tell a friend about this idea?", "Does the wish thrill at once, so nobody can say \"so what?\"?",
+            "Is it never mundane?", "Is it relatable, about a thing everybody knows?",
+            "Does the viewer carry the dream on after the film, thinking what he would do?",
+            "Is something high at stake that can be lost for good?", "Does the end give more than the title promised?",
+            "Is it mostly empowering, and never mostly hurting?", "Is one thing hidden in the pictures that the last line sends the viewer back for?")
+STORY_KEYS = ("friend", "thrill", "mundane", "relatable", "dream", "stakes", "more", "empowering", "hidden")      # 27 Dec: the story rules of LONG_LAW as questions, one question a rule, for both readers
+def _story_ask(who):
+    return f"THE STORY QUESTIONS ({who}): answer yes or no to each: " + "; ".join(f"{k} = {q}" for k, q in zip(STORY_KEYS, STORY_QS))
 READER = """You read a story film's words, window by window (20 seconds each). For each window say honestly whether you laughed, felt something, want to know what comes next, were bored, or were lost (did not follow: say why). Doubt every fact.
 Then: does any step break the ONE rule as you understood it, and where?
 Then the whole film: the line where you would most likely stop, and why; stretches where the same beat comes again; lines where you asked how that could happen; windows the film is better without.
+""" + _story_ask("for the whole film") + """
 Answer ONLY with this JSON: {"windows": [{"i": window number, "laughed": true/false, "felt": true/false, "wants": true/false, "bored": true/false, "lost": true/false, "why": "why you were lost, else empty"}],
  "facts": [{"line": line number, "wrong": true/false, "why": ""}], "rule": "the ONE rule as you understood it", "breaks": [{"line": line number, "why": "how it breaks the rule"}],
- "leave": {"line": line number or null, "why": ""}, "again": [{"first": line number, "last": line number}], "why": [{"line": line number, "why": "what you asked"}], "cut": [window numbers]}"""
+ "leave": {"line": line number or null, "why": ""}, "again": [{"first": line number, "last": line number}], "why": [{"line": line number, "why": "what you asked"}], "cut": [window numbers],
+ "story": {""" + ", ".join(f'"{k}": "yes"' for k in STORY_KEYS) + """}}"""
 BORED = """STEP: THE BORED WINDOWS. The readers were bored, lost, puzzled or would leave in the windows below, and called the facts below wrong; what they named is below. Write those windows again, and mend each wrong fact or say it goes.
 First ask which thing already running could get in the way here: a clash is better than a better sentence.
 Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in THE FORM OF A LINE]}], "facts": [{"line": line number, "say": "the mended line, or empty: it goes", "source": ""}]}
@@ -1043,14 +1055,17 @@ def mend_step(spine, notes, purse, ask, book, last=""):
 
 CHOOSE = """You have one free evening. Below are versions of ONE story film, in no order. Put them in the order in which you would watch them to the end and tell a friend about them.
 Judge only this: does the beginning hold you; do you want to know what comes next, at every step; do you feel with him, and laugh; does the danger grow until the end is the greatest moment; does what he loses stay lost.
-A longer or a tidier version is not a better one. Answer ONLY with this JSON: {"order": ["the letter of the best version", "then the next", ...every letter once], "why": {"A": "one sentence: what held you or lost you", "B": "..."}}"""
+""" + _story_ask("for each version, by its letter") + """
+A longer or a tidier version is not a better one. Answer ONLY with this JSON: {"order": ["the letter of the best version", "then the next", ...every letter once], "why": {"A": "one sentence: what held you or lost you", "B": "..."}, "story": {"A": {""" + ", ".join(f'"{k}": "yes"' for k in STORY_KEYS) + """}, "B": {...}}}"""
 
 
 def read_choice(names):
     def read(d):
         order = [str(x).strip().upper()[-1:] for x in d["order"]]
         if sorted(order) != sorted(names): raise ValueError(f"the order must name each of {', '.join(sorted(names))} once")
-        return {"order": [names[a] for a in order], "why": {str(names[a]): str((d.get("why") or {}).get(a) or "") for a in names}}
+        st = d.get("story") if isinstance(d.get("story"), dict) else {}
+        story = {str(names[a]): {k: (v[k] is True or str(v[k]).strip().lower() == "yes") for k in STORY_KEYS if k in v} for a, v in st.items() if a in names and isinstance(v, dict)}      # 27 Dec: the story questions per version; an answer without them is read as before
+        return {"order": [names[a] for a in order], "why": {str(names[a]): str((d.get("why") or {}).get(a) or "") for a in names}, "story": story}
     return read
 
 
@@ -1130,7 +1145,7 @@ def readers_step(lines, purse, ask, book, notes=None, found=None):
     W = windows(lines); shown = "\n".join(f"[window {k}] " + " / ".join(f"({i}) {_heard_seen(lines[i])}" for i in w) for k, w in enumerate(W))
     facts = "\n".join(f"line {i}: {l['say']} (source: {l['source']})" for i, l in enumerate(lines) if l["fact"])
     got = book.get("readers", purse, lambda: [ask_read(purse, ask, "readers", READER, _prompt("THE WORDS\n" + shown, "THE FACTS\n" + facts if facts else ""), read_reader, role=r) for r in ROLE["readers"]])
-    for g in got: g["windows"] = {int(k): v for k, v in g["windows"].items()}; g["wrong"] = {int(k): v for k, v in g["wrong"].items()}; g["breaks"] = {int(k): v for k, v in (g.get("breaks") or {}).items()}
+    for g in got: g["windows"] = {int(k): v for k, v in g["windows"].items()}; g["wrong"] = {int(k): v for k, v in g["wrong"].items()}; g["breaks"] = {int(k): v for k, v in (g.get("breaks") or {}).items()}; g.setdefault("story", {})
     lines = [dict(l) for l in lines]
     for k, w in enumerate(W):
         if not any(g["windows"].get(k, {}).get("laughed") for g in got):
@@ -1141,6 +1156,8 @@ def readers_step(lines, purse, ask, book, notes=None, found=None):
     if notes is not None:
         notes += [f"window {k}, a reader was lost: {g['windows'][k]['why'] or 'no reason given'}" for k in bored for g in got if g["windows"].get(k, {}).get("lost")]
         notes += [f"line {i} breaks the ONE rule: " + " / ".join(g["breaks"][i] for g in got if g["breaks"][i]) for i in breaks]
+        told = [g["story"] for g in got if g.get("story")]
+        notes += [f"the whole film: the readers answered no to '{STORY_QS[j]}'" for j, k in enumerate(STORY_KEYS) if told and all(s.get(k) is False for s in told)]      # 27 Dec: a story question answered no by every reader who answered it goes to the mend
     wrong = sorted({i for g in got for i in g["wrong"] if 0 <= i < len(lines) and lines[i]["fact"]})
     return lines, whole(lines, W, got, bored, notes, found), wrong
 
@@ -1172,8 +1189,8 @@ def whole(lines, W, got, bored, notes=None, found=None):
     more = [k for k in sorted(named, key=lambda k: (-len(named[k]), k)) if k not in bored and k not in kept][:max(0, MEND_MOST - len(bored))]
     out = sorted(set(bored) - set(kept) | set(more))
     if notes is not None: notes += [f"window {k}, {say}" for k in out for say in dict.fromkeys((named.get(k) or {}).values())]
-    if found is not None and any(g.get(k) for g in got for k in ("leave", "again", "asked", "cut")):
-        found.update(readers=[{"leave": g.get("leave"), "again": g.get("again") or [], "why": {str(i): q for i, q in (g.get("asked") or {}).items()}, "cut": g.get("cut") or []} for g in got],
+    if found is not None and any(g.get(k) for g in got for k in ("leave", "again", "asked", "cut", "story")):
+        found.update(readers=[{"leave": g.get("leave"), "again": g.get("again") or [], "why": {str(i): q for i, q in (g.get("asked") or {}).items()}, "cut": g.get("cut") or [], "story": g.get("story") or {}} for g in got],
                      cut=[{"window": k, "say": [lines[i]["say"] for i in W[k]]} for k in kept], mended=[])
     return out
 
