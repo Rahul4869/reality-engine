@@ -370,7 +370,7 @@ def posted_by_hand(now=None):
             at_, doubt = _look(r, now); _say_doubt(r, doubt, now)
             if not at_ and doubt is not None: clear.add(r["id"])
         m = _its_id(at_)
-        if not m or s == "POSTED" or not _made(r) or not str(r.get("slate") or "").startswith(STY.MARK) or (LAD.row(r["id"]) or {}).get("state") != "MADE": continue
+        if not m or s == "POSTED" or not _made(r) or not str(r.get("slate") or "").startswith(STY.MARK) or (LAD.row(r["id"]) or {"state": "MADE"}).get("state") != "MADE": continue
         vid = m.group(1)
         if any(str(x.get("yt_id")) == vid for x in store().rows(PUB.LEDGER)): continue
         x = (SHOWN._ask([vid]) or {}).get(vid) or {}; seen = (x.get("status") or {}).get("privacyStatus")
