@@ -160,10 +160,10 @@ def _paint_delta(lines, most=False):
     by = {x["key"]: x for x in lines or ()}
     return round(_paint_add(lines, most) - float(by.get("writing_shots", {}).get("inr") or 0) - float(by.get("writing_moments", {}).get("inr") or 0), 2)
 
-def writing_inr(no8=False, most=False):
-    """The script: at its usual price (comicwrite's rupees of each step), or at its most (every call of every step at its own stop, comicwrite.most, with the law read whole). Read from the one list (costguard.paid_steps): its writing lines, the moments step after the voices left out. While painted films stand: paintplan's two asks in place of the stage's shots (the moments step is never in this sum)."""
+def writing_inr(no8=False, most=False, ahead=False):
+    """The script: at its usual price (comicwrite's rupees of each step), or at its most (every call of every step at its own stop, comicwrite.most, with the law read whole). ahead = written ahead, its Claude steps at the batch half price (costguard's ahead figures); due at once every step at full price. Read from the one list (costguard.paid_steps): its writing lines, the moments step after the voices left out. While painted films stand: paintplan's two asks in place of the stage's shots (the moments step is never in this sum)."""
     from whatifs import costguard as CG
-    lines = CG.paid_steps("long", most=most, no8=no8)
+    lines = CG.paid_steps("long", most=most, no8=no8, ahead=ahead)
     total = sum(x["inr"] for x in lines if x["key"].startswith("writing_") and x["key"] not in ("writing_plots", "writing_rooms", "writing_moments"))
     if _painted_counting():
         by = {x["key"]: x for x in lines}
@@ -173,7 +173,22 @@ def writing_inr(no8=False, most=False):
 ORDER = ("script", "voice", "pictures", "check", "door")
 ORDER_S = (540.0, 600.0)        # Job 80: the paper is ordered at so many seconds (comicwrite.order_s); before there is a voice the plan reckons with the top of it (the hold stays SECONDS)
 PICTURES_LEAST = 10             # a cut for the money takes the pictures from COMIC_PICTURES_MOST down to so many, the places seen for the shortest time first (they are drawn flat)
-CUTS = ("step 8 of the writer", "a picture (the place seen least)", "one mend round instead of two")      # the cuts, in their order; never the second look, never the cheaper voice
+SKINS_LEAST = 7                 # ... and the painted places of a stage film down to so many, the places seen for the shortest time first (they stay flat drawn); never fewer for a second plot
+LOUD_LEAST = 2                  # the loud thumbnail pictures stand at least so many; the third is the cut that falls after the skins
+CUTS = ("step 8 of the writer", "a painted place skin (the place seen least)", "a picture (the place seen least)", "the third loud thumbnail picture", "one mend round instead of two")      # the cuts, in their order; never the second look, never the cheaper voice, never under two loud pictures
+
+def _credit_ep(p):
+    """Is this paper written on the free Claude credit (its ep a wide id)? Then its writing counts as it always did: direct, never at the batch half price."""
+    try:
+        from whatifs.org import finance as FIN
+        return str((p or {}).get("ep") or "").startswith(FIN.WIDE_PREFIX)
+    except Exception: return str((p or {}).get("ep") or "").startswith("CRD")
+
+def _ahead(p):
+    """Is this paper written ahead on the month's money (its Claude steps through Message Batches at half price)? Said by _write (flags["ahead"] there); a paper still being written or waiting for its order is ahead, a film begun at once or on the credit is not."""
+    if not isinstance(p, dict) or p.get("desk") or _credit_ep(p): return False
+    if "ahead" in p: return bool(p["ahead"])
+    return p.get("step") in AHEAD_STEPS and not p.get("stock")
 
 def pictures_most(p):
     """The pictures this film buys at most: the cell, or fewer where the money cut them (flags["pictures"]). A film of our own stage buys none (comicwrite's own rooms or rows say which it is)."""
@@ -181,6 +196,41 @@ def pictures_most(p):
     from whatifs import stagewrite as ST
     if ST.wanted(SimpleNamespace(dir=os.path.join(WORK, str(p.get("id") or "-"), "write"))): return 0
     n = S("COMIC_PICTURES_MOST", int); f = (p.get("flags") or {}).get("pictures"); return min(n, int(f)) if isinstance(f, int) and not isinstance(f, bool) else n
+
+def skins_most(p):
+    """The new painted skins this film buys at most: the cell, or fewer where the money cut them (flags["skins"]). A film that is not of the stage, a painted film, or skins off buys none."""
+    if not S("PLACE_SKINS_ON", bool) or S("PAINTED_ON", bool) or pictures_most(p): return 0
+    n = max(0, S("SKINS_FILM_MAX", int)); f = (p.get("flags") or {}).get("skins")
+    return min(n, int(f)) if isinstance(f, int) and not isinstance(f, bool) else n
+
+def _skin_unit_inr():
+    """One new skin at its usual price: the wide picture and its one look (costguard's skins line)."""
+    from whatifs import storyrun as STR
+    return picture_inr() + STR.look_inr()
+
+def _skins_left(p):
+    """New skins still planned: the most this film buys less those already bought for it (skins.ensure keeps the count on the paper)."""
+    bought = p.get("skins_bought")
+    n = len(bought) if isinstance(bought, (list, tuple)) else int(bought) if isinstance(bought, int) and not isinstance(bought, bool) else 0
+    return max(0, skins_most(p) - n)
+
+def _loud_n(p):
+    """The loud thumbnail pictures planned: three together, or two where the money cut the third (flags["loud"]); never under two, and none on a film that is not of the stage or with the loud cover off."""
+    if not S("LOUD_COVER_ON", bool) or pictures_most(p): return 0
+    f = (p.get("flags") or {}).get("loud")
+    return max(LOUD_LEAST, min(3, int(f))) if isinstance(f, int) and not isinstance(f, bool) else 3
+
+def _loud_left_inr(p, least=False):
+    """The loud covers still to come at their usual price: the ideas call (unless it is paid), the pictures not yet bought (the one being bought now is in its own gate, not here), and their one look together (unless it is done). least = only the two pictures that must stand (the third is what falls after the skins, so a gate before the loud covers reserves the two, not the third)."""
+    n = LOUD_LEAST if least else _loud_n(p)
+    if not _loud_n(p): return 0.0
+    from whatifs import loudcover as LC, storyrun as STR
+    paid = [str(x) for x in (p.get("loud_paid") or [])]
+    first_bought = sum(1 for x in paid if x.startswith("loudcover") and not x.endswith("b"))
+    ideas = 0.0 if (p.get("loud_ideas") or p.get("loud_ideas_lost") or paid) else LC.IDEAS_INR
+    pics_left = max(0, n - first_bought - (1 if p.get("loud_buying") else 0))
+    look = 0.0 if p.get("loud_looked") else STR.look_inr()
+    return ideas + pics_left * picture_inr() + look
 
 def _left(p, after):
     """What is still to come after the step `after` ("" = all of it): (script, voice, pictures, looks). The looks: our own check (the second look: without it nothing is mended) and the door's
@@ -190,23 +240,51 @@ def _left(p, after):
     return i < 0, i < 1, max(0, int(p["pictures_left"]) if "pictures_left" in p else pictures_most(p)) if i < 2 else 0, looks
 
 def rest_inr(p, after):
-    """THE STEPS AND LOOKS STILL TO COME after the step `after`, at today's USUAL prices (Job 80): the writing, the voices (of the film's seconds, before there is a voice the top of ORDER_S),
-    the pictures and the two looks. While painted films stand: paintplan's two asks with the writing, and the painted sheets (one a four fields, as paid_steps counts them) in place of the pictures."""
+    """THE STEPS STILL TO COME after the step `after`. Before the first paid call (after="") it is the plan at usual prices: the writing (half for its Claude steps written ahead, full due at
+    once), the voices, the looks, the pictures, the painted places and the loud covers still planned, so the plan gate can cut what is optional. From the first paid call on (after="script",
+    the writer's keep) the voices and the two looks that decide the film stand at their MOST, and at an optional thing's gate (the pictures/skins stage, the loud covers) the looks still to
+    come stand at their most too, so no optional thing takes their room (while painted films stand: the painted sheets, not optional, stand with them until the pictures stage); at the voices' and the check's own gates their own most is the need, and the look after stands at usual there (its
+    gate asks it at its most, and every optional gate before it reserves it at most)."""
+    i = ORDER.index(after) if after in ORDER else -1; plan = i < 0
     w, v, n, looks = _left(p, after); f = p.get("flags") or {}; sec = float(p.get("seconds") or ORDER_S[1])
-    pics = n * picture_inr()
-    if _painted_counting(p) and (ORDER.index(after) if after in ORDER else -1) < 2:
+    per_look = look_inr(sec) if (plan or i == 1 or (i == 3 and not p.get("loud_buying"))) else look_inr(sec, most=True)
+    pics = n * picture_inr() if (plan or i == 1) else 0.0
+    if _painted_counting(p) and i < 2:
         from whatifs import costguard as CG
         pics = next((float(x["usual_inr"]) for x in CG.paid_steps("long", pictures=n) if x["key"] == "painted_sheets"), 0.0)
-    return (writing_inr(f.get("no8")) + _plot_inr(p) if w else 0.0) + (voice_inr(sec - float(p.get("silent") or 0)) if v else 0.0) + pics + looks * look_inr(sec)
+    return ((writing_inr(f.get("no8"), ahead=_ahead(p)) + _plot_inr(p) if w else 0.0)
+            + (voice_inr(sec - float(p.get("silent") or 0), f.get("cheap"), most=not plan) if v else 0.0)
+            + pics + (_skins_left(p) * _skin_unit_inr() if plan else 0.0)
+            + (_loud_left_inr(p, least=(i == 2)) if (plan or i in (2, 3)) else 0.0) + looks * per_look)
 
 def _plot_inr(p):
     from whatifs import comicwrite as CW
-    return CW.more_inr(CW.OWN_TRIES) if p.get("two") else 0.0
+    return CW.more_inr(CW.OWN_TRIES, ahead=_ahead(p)) if p.get("two") else 0.0
+
+def _two_rest(p):
+    """What a second plot asks of this film at usual prices: the writing with both plots (half for its Claude steps written ahead), the voices, the two looks, seven places and two loud pictures. The second plot is asked only when all of that still fits."""
+    from whatifs import comicwrite as CW, loudcover as LC, storyrun as STR
+    f = p.get("flags") or {}; sec = float(p.get("seconds") or ORDER_S[1])
+    w = writing_inr(f.get("no8"), ahead=_ahead(p)) + CW.more_inr(CW.OWN_TRIES, ahead=_ahead(p))
+    skins = SKINS_LEAST * _skin_unit_inr() if skins_most(p) else 0.0
+    pics = SKINS_LEAST * picture_inr() if pictures_most(p) else 0.0
+    loud = LC.IDEAS_INR + LOUD_LEAST * picture_inr() + STR.look_inr() if _loud_n(p) else 0.0
+    return w + voice_inr(sec - float(p.get("silent") or 0), f.get("cheap")) + 2 * look_inr(sec) + skins + pics + loud
+
+def _two_month(p):
+    """What the month is asked for a film with both plots: _two_rest with the places and pictures above their leasts as planned (the whole planned film, not only its minimums)."""
+    extra = 0.0
+    if skins_most(p): extra += max(0, skins_most(p) - SKINS_LEAST) * _skin_unit_inr()
+    if pictures_most(p): extra += max(0, pictures_most(p) - SKINS_LEAST) * picture_inr()
+    if _loud_n(p) > LOUD_LEAST: extra += picture_inr()
+    return _two_rest(p) + extra
 
 def _two_plots(p):
-    """Item 1471: on the month's money too two plots compete and one is chosen blind, while the film's own most and the month have room for the second. Said once a film, before its first plot."""
+    """Item 1471: on the month's money too two plots compete and one is chosen blind, while the film's own most and the month have room for the second. Said once a film, before its first plot.
+    The second plot is asked only when the writing with both plots, the voices, the two looks, two loud pictures and seven places still fit under the stop."""
     from whatifs import comicwrite as CW, governor as G
-    if "two" not in p: p["two"] = True; p["two"] = bool(_fits(p, 0.0, "") and G.extras_allowed(rest_inr(p, ""), kind="film", ref=p["id"])[0])
+    if "two" not in p:
+        p["two"] = bool(_had(p["id"]) + _two_rest(p) <= stop(p, "") + 1e-9 and G.extras_allowed(_two_month(p), kind="film", ref=p["id"])[0])
     return CW.OWN_TRIES if p["two"] else (1, 1)
 
 def plan_inr(sec=None, no8=False, pictures=None):
@@ -222,7 +300,7 @@ def price_inr(p):
     """TODAY'S PRICE OF THE WHOLE FILM at its most, whatever is spent already, read from the one list (costguard.paid_steps): its writing and plots, its rooms, its voices, every picture it buys, its painted places and covers and every look of its check, each call at its own stop, at today's prices. While painted films stand: paintplan's two asks and the painted sheets, not the stage's shots, moments, skins or pictures; a film that took the way back keeps the stage's reckoning (its skins at their most in place of the sheets)."""
     from whatifs import costguard as CG
     f = p.get("flags") or {}; sec = float(p.get("seconds") or SECONDS[1]); n = int(p["pictures_all"] if "pictures_all" in p else pictures_most(p))
-    lines = CG.paid_steps("long", most=True, two_plots=bool(p.get("two")), seconds=sec, pictures=n, no8=f.get("no8"), again=int(p.get("again") or 0), voice_cheap=bool(f.get("cheap")), silent_s=float(p.get("silent") or 0))
+    lines = CG.paid_steps("long", most=True, ahead=_ahead(p), two_plots=bool(p.get("two")), seconds=sec, pictures=n, no8=f.get("no8"), again=int(p.get("again") or 0), voice_cheap=bool(f.get("cheap")), silent_s=float(p.get("silent") or 0))
     total = sum(x["inr"] for x in lines)
     if _painted_counting(p):
         total += _paint_delta(lines, most=True)
@@ -244,31 +322,49 @@ def _had(fid): return _spent(fid) + _out(fid)
 def stop(p, after=""): return min(price_inr(p), S("COMIC_FILM_MAX_INR", float))
 
 def _cuts(p, after):
-    """The cuts the money may still make before the step `after`, in their order, each one step: step 8 (before the script), a picture at a time down to PICTURES_LEAST (before the pictures are
-    chosen). One mend round instead of two is decided at the check (mend_rounds)."""
+    """The cuts the money may still make before the step `after`, in their fixed order, each one step: step 8 (before the script), then a painted place at a time down to SKINS_LEAST (the places
+    seen least first: skins are bought most-seconds first, so what falls is what is seen least) and a picture at a time down to PICTURES_LEAST, then the third loud thumbnail picture (never
+    under LOUD_LEAST). One mend round instead of two is decided at the check (mend_rounds)."""
     i = ORDER.index(after) if after in ORDER else -1; f = p.get("flags") or {}; out = []
     if i < 0 and not f.get("no8"): out.append(("no8", True))
+    if i < 0 and skins_most(p) > SKINS_LEAST: out += [("skins", n) for n in range(skins_most(p) - 1, SKINS_LEAST - 1, -1)]
     if i < 2 and "pictures_left" not in p: out += [("pictures", n) for n in range(pictures_most(p) - 1, PICTURES_LEAST - 1, -1)]
+    if (i < 0 or i == 3) and _loud_n(p) > LOUD_LEAST: out.append(("loud", LOUD_LEAST))
     return out
 
 def _fits(p, need, after):
     """Does the call fit: spent + open orders + the most this call can cost + the steps and looks still to come <= the stop."""
     n = need(p) if callable(need) else float(need); return _had(p["id"]) + n + rest_inr(p, after) <= stop(p, after) + 1e-9
 
+def _cut_words(flag, v):
+    """(the short word for a Held line, the long word for the log line) of one cut."""
+    if flag == "no8": return "step 8 left out", "step 8 of the writer"
+    if flag == "skins": return f"{v} skins", f"a painted place, the place seen least ({v} new skins in all)"
+    if flag == "pictures": return f"{v} pictures", f"a picture, the place seen least ({v} pictures in all)"
+    if flag == "loud": return f"{v} loud covers", "the third loud thumbnail picture"
+    return str(flag), str(flag)
+
 def _pays(p, what, need, after):
-    """THE MONEY STOP before EVERY paid call: what is spent + the open orders of this film + the most this call can cost + the steps and looks still to come (usual prices, rest_inr) <= the smaller of
-    today's price of the whole film and COMIC_FILM_MAX_INR. No room: the cuts one at a time in their order (_cuts: step 8, then the pictures from 14 down to 10, the places seen least first); never the
-    second look, never the cheaper voice. Still no room: Held, with the reason in one line. And the month's own door (governor.extras_allowed): no room there = Waits. need = rupees, or a function of the paper."""
+    """THE MONEY STOP before EVERY paid call: what is spent + the open orders of this film + the most this call can cost + the steps still to come (rest_inr: the voices and the looks at their
+    most, the writing ahead at half or due at once at full) <= the smaller of today's price of the whole film and COMIC_FILM_MAX_INR. No room: what is optional falls one at a time in its fixed
+    order (_cuts: step 8, then the places seen least (skins, then pictures), then the third loud thumbnail picture), each fall said in one log line with the rupees it keeps; never the second
+    look, never the cheaper voice, never under two loud pictures, never the places seen longest. Still no room: Held, with the reason in one line. And the month's own door
+    (governor.extras_allowed): no room there = Waits. need = rupees, or a function of the paper."""
     from whatifs import governor as G
-    f = p.setdefault("flags", {}); was = dict(f); tried = []
+    f = p.setdefault("flags", {}); was = dict(f); tried, fell = [], []
+    prev_rest = rest_inr(p, after)
     for flag, v in [(None, None)] + _cuts(p, after):
-        if flag: f[flag] = v; tried.append("step 8 left out" if flag == "no8" else f"{v} pictures")
+        if flag:
+            f[flag] = v; short, long_ = _cut_words(flag, v); tried.append(short)
+            now_rest = rest_inr(p, after); fell.append((long_, max(0.0, prev_rest - now_rest))); prev_rest = now_rest
         if _fits(p, need, after): break
     else:
         n = need(p) if callable(need) else float(need); had, rest, top = _had(p["id"]), rest_inr(p, after), stop(p, after); p["flags"] = was
         raise Held(f"money: Rs {had:.0f} are spent or out, {what} costs Rs {n:.0f} at most and Rs {rest:.0f} are still to come; Rs {top:.0f} is the most" + (f" (tried: {', '.join(tried)})" if tried else ""))
     n = need(p) if callable(need) else float(need); rest = rest_inr(p, after)
-    if f != was: log(f"comic film {p['id']}: for its money it goes on with {', '.join(tried)}", "INFO", p["id"]); _keep(p)
+    if f != was:
+        for long_, rupees in fell: log(f"comic film {p['id']}: for its money {long_} falls (Rs {rupees:.0f} kept for what must come)", "INFO", p["id"])
+        _keep(p)
     ok, why = G.extras_allowed(n + rest, kind="film", ref=p["id"])
     if not ok: raise Waits(f"money: {why}")
 
@@ -1200,6 +1296,7 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
     how = comicwrite.half_price's words (the paper is written ahead: Claude's steps may be ordered at half price, models.BatchLater = one is out); None = somebody waits: the full price, after an order
     that is out was read or cancelled."""
     from whatifs import comicwrite as CW, models as M
+    p["ahead"] = bool(how and not how.get("urgent", False) and not _credit_ep({"ep": ep}))      # written ahead on the month's money: its Claude steps at half price; due at once or on the credit at full
     tries = (1, 1) if points else CW.CREDIT_TRIES if ep else _two_plots(p); own = not ep; ep = ep or p["id"]; at = lambda n: os.path.join(wd, n); p.setdefault("law", CW.law_marks())
     f = p.get("flags") or {}; log(f"comic film {p['id']}: its plan before the script, at usual prices: " + ", ".join(f"{k} Rs {v:.0f}" for k, v in plan_inr(None, f.get("no8"), pictures_most(p)).items()), "INFO", p["id"]); wk = at("write"); os.makedirs(wk, exist_ok=True); kept = {n for n in os.listdir(wk) if n.endswith(".json")} if "write" in have else set()
     def keep_book(again=False):
@@ -1724,7 +1821,7 @@ def make(p, wd, now, have=None):
             try:
                 _pays(p, "a painted skin", need_inr, "pictures"); return True
             except Exception:
-                return False
+                log(f"comic film {p['id']}: for its money a painted place, the place seen least falls (Rs {float(need_inr):.0f} kept for what must come)", "INFO", p["id"]); return False
         script["skins"] = skins.ensure(p, script, wd, pays=_skin_pays); dump("script.json", script); SF._store(p, "script", wd, ["script.json"])
     p["pictures_all"] = len(script["pictures"]) if not PFm2.is_painted(script) else int(p.get("painted_fields") or len((script.get("painted") or {}).get("fields") or {})); lost = set(p.get("lost") or []); todo = [x for x in script["pictures"] if f"pic-{x['file'][:-4]}" not in have and x["file"][:-4] not in lost]; p["pictures_left"] = len(todo)
     for x in todo:                                                         # 4. the pictures, the most used first, each kept at once

@@ -288,10 +288,13 @@ def _buy_one(p, script, wd, ref, n, idea, part, fname, fault=""):
     """One loud picture bought through the sellers' door inside the film's purse and kept at once: (candidate or None, money stopped)."""
     from whatifs import comicfilm as CF, sellers as SL, setfilm as SF
     path = os.path.join(wd, fname)
+    p["loud_buying"] = True      # its gate counts the pictures still planned after this one, not this one twice
     try:
         CF._pays(p, f"the loud cover {n}" + (" again" if fault else ""), CF.picture_inr(), "check")
     except Exception as e:
         log(f"loud cover {n} for {p.get('id')}: no picture is bought ({scrub(e)[:140]})", "WARN", p.get("id")); return None, True
+    finally:
+        p.pop("loud_buying", None)
     paid = p.setdefault("loud_paid", [])
     if part not in paid: paid.append(part)
     CF._sent(p, part)      # said first: a job killed in the buy never pays this picture twice
@@ -363,13 +366,17 @@ def make(p, script, wd, ref=None):
         cand, stop = _buy_one(p, script, wd, ref, n, idea, part, fname)
         if cand is not None: candidates.append(cand)
         return stop
-    def look(some, name): _vision([c for c in some if os.path.isfile(c["path"]) and not any(code == "seller" for code, _ in c["faults"])], wd, p, name)
-    for n, idea in enumerate(ideas_list[:FIRST], 1):
+    def look(some, name):
+        _vision([c for c in some if os.path.isfile(c["path"]) and not any(code == "seller" for code, _ in c["faults"])], wd, p, name); p["loud_looked"] = True
+    try: planned = int((p.get("flags") or {}).get("loud"))
+    except Exception: planned = FIRST
+    planned = FIRST if not isinstance(planned, int) or isinstance(planned, bool) else max(2, min(FIRST, planned))      # the film's money gate may cut the third picture; never under two
+    for n, idea in enumerate(ideas_list[:planned], 1):
         money_stop = one(n, idea)
         if money_stop: break
     look(candidates, "loud_sheet.jpg")
     for n, idea in enumerate(ideas_list[FIRST:], FIRST + 1):
-        if money_stop or _two(candidates): break
+        if money_stop or planned < FIRST or _two(candidates): break      # cut to two: no fourth or fifth picture is bought in its place
         before = len(candidates); money_stop = one(n, idea); look(candidates[before:], f"loud_sheet{n}.jpg")
     retries = 0
     for at, c in enumerate(list(candidates)):
