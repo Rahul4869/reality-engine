@@ -1,5 +1,5 @@
 """STILL WORLD (27 Dec 2026): a row may stop time for everybody but its own actors. Made-up street rows; the pixel tests draw with the stage's own drawer where a browser is."""
-import json, os, pathlib, shutil, subprocess
+import json, os, pathlib, shutil, subprocess, tempfile
 import pytest
 from PIL import Image
 from whatifs import comicstage as CG, comicwrite as CW, stagerows as SR, stagewrite as ST
@@ -141,9 +141,9 @@ def diffs_outside(a, b):
     return inside, outside
 
 @pytest.fixture(scope="module")
-def drawn(tmp_path_factory):
+def drawn():
     browser()
-    tmp = tmp_path_factory.mktemp("stillworld")
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="stillworld_"))      # the proof's serial runner gives no tmp_path_factory
     still_rows, ck = street_rows(True)
     move_rows, _ = street_rows(False)
     two_rows, ck2 = street_rows(True, two_cameras=True)
