@@ -146,6 +146,7 @@ CONTRAST, COLOUR = 4.5, 1 / 3
 STAMP = (1080, 640, 1280, 720)       # where YouTube lays its time stamp: nothing that matters there
 COVERED_MOST = 0.002                 # of the letters' own dots
 APART_PX = (40, 600)                 # between the two heads: a hand's breadth to an arm
+PIN_LOW = 26                         # so far down from the note's upper edge its pin reaches (cover.js note), its ink line with it
 NOTE_WIDE = 370                      # a narrower note is a smudge at phone size
 CALM_FACES, BESIDE_FACES = frozenset("calm sly happy proud smug deadpan".split()), frozenset("angry scared surprised wide love grin cry".split())
 MATTER = ("cake", "crown", "clock", "money", "phone", "calendar", "heart")      # things that must be seen whole
@@ -212,7 +213,7 @@ def draw_table(table, d, run=None):
     """A table drawn by the stage into the folder d, without its words (they never reach the drawer). -> (the picture, what lies in front of the note, the drawer's notes); NotDrawn when the stage cannot draw here."""
     from whatifs import comicstage as CG
     os.makedirs(d, exist_ok=True); paper = os.path.join(d, "cover.json")
-    bare = dict(table, elements=[{k: v for k, v in e.items() if k not in ("words", "lines")} for e in table["elements"]])
+    bare = dict(table, elements=[{k: v for k, v in (dict(e, pin=_pin(e)) if e.get("pin") else e).items() if k not in ("words", "lines")} for e in table["elements"]])
     with open(paper, "w", encoding="utf-8", newline="\n") as f: json.dump({"fps": 25, "frames": 1, "cover": bare}, f)
     (run or CG.run_draw)(paper, d, 0, 1, procs=1, gl="swift", limit=600, size=tuple(table.get("canvas") or SIZE), more=("scene=cover",))
     with open(os.path.join(d, "notes.json"), encoding="utf-8") as f: notes = json.load(f).get("cover") or {}
@@ -249,6 +250,14 @@ def set_letters(note, cap_least=CAP_LEAST):
         got = [(t, int(px * fit), int(px * fit) * ratio) for t, px in got]; least = min(c for *_, c in got)
         if best is None or least > best[0] * 1.02: best = (least, got)
     return best[1], gap
+
+
+def _pin(note):
+    """Where the note's pin stands, in pixels from its left edge: the middle; left of the first word where that is laid as high as the pin; False = no room for one."""
+    if not note.get("pin") or not (note.get("words") or note.get("lines")): return note.get("pin") or False
+    L, gap = set_letters(note); w, h = note["box"][2], note["box"][3]
+    if (h - sum(c for *_, c in L) - gap * (len(L) - 1)) / 2 >= PIN_LOW: return w / 2
+    free = (w - _face_of_letters(L[0][1]).getlength(L[0][0])) / 2; return round(free / 2) if free >= 2 * PIN_LOW else False
 
 
 def letter(table, picture, front, out):
