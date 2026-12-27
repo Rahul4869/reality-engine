@@ -1523,14 +1523,21 @@ FELT_FACES = {"wonder": "surprised", "warm": "happy", "suspense": "scared"}     
 
 
 def felt_face(line):
-    """The feeling the line itself says, as a face, else None: its "face" first, then its "felt", then hurt (sad), a joke (happy) or danger (scared). Counted on 23 films, 27 Dec 2026: never a feeling the paper does not carry."""
+    """The feeling the line itself says, as a face, else None: its "face" first, then its "felt", then hurt (sad) or danger (scared); a joke is told with a straight face. Counted on 23 films, 27 Dec 2026: never a feeling the paper does not carry."""
     l = line or {}; f = str(l.get("face") or "").strip().lower()
     if f in FACES and f != "blink": return f
     felt = str(l.get("felt") or "").strip().lower()
     if felt in FELT_FACES: return FELT_FACES[felt]
     if l.get("hurt"): return "sad"
-    if _int(l.get("joke")): return "happy"
     if l.get("danger"): return "scared"
+    return None
+
+
+def face_to(who, line):
+    """Who of the picture wears the line's feeling: the one who says it when he stands in it, else the hero when he does, else nobody (None)."""
+    names = [str(p.get("person") or "").strip().lower() for p in who or []]
+    for want in (str((line or {}).get("who") or "").strip().lower(), "hero"):
+        if want and want in names: return names.index(want)
     return None
 
 
@@ -1569,10 +1576,10 @@ def liven(rows, lines):
             at = round(max(0.0, 1 - (CS.FREEZE_MOST_S - 0.2) / max(1e-6, d[i])), 3); bs = [b for b in r.get("beats") or [] if isinstance(b, dict)]
             if not bs or float(bs[0].get("at") or 0) < at: r["beats"] = [{"at": at, "who": 0, "face": (bs[0].get("face") if bs else None) or "surprised"}] + [b for b in bs if float(b.get("at") or 0) > at][:CS.BEATS_MOST - 1]
         if who and d[i] > CS.LONG_SHOT_S and not CS._moving(r):
-            l = lines[r["line"]] if 0 <= _int(r.get("line")) < len(lines) else {}; f = felt_face(l)      # counted on 23 films, 27 Dec 2026: the line's own feeling, else only a blink and the eyes to the speaker or the moving thing
-            if f and f != who[0].get("face"): r["beats"] = [{"at": 0.5, "who": 0, "face": f}]
+            l = lines[r["line"]] if 0 <= _int(r.get("line")) < len(lines) else {}; k = face_to(who, l); f = None if k is None else felt_face(l)      # counted on 23 films, 27 Dec 2026: the line's own feeling, else only a blink and the eyes to the speaker or the moving thing
+            if f and f != who[k].get("face"): r["beats"] = [{"at": 0.5, "who": k, "face": f}]
             else:
-                b = {"at": 0.5, "who": 0, "face": "blink"}; lk = life_look(r, l, 0)
+                j = k or 0; b = {"at": 0.5, "who": j, "face": "blink"}; lk = life_look(r, l, j)
                 if lk: b["look"] = lk
                 r["beats"] = [b]
         if out and CS._pose0(r) and (out[-1].get("place"), out[-1].get("crop"), CS._pose0(out[-1])) == (r.get("place"), r.get("crop"), CS._pose0(r)):

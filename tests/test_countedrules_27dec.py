@@ -230,7 +230,8 @@ def test_7_no_made_up_feeling_a_lines_own_feeling_or_only_a_blink_and_a_look():
     lines[1].update(face="", hurt=True)
     assert ST.close(rows, lines)[1]["beats"][-1]["face"] == "sad"
     lines[1].update(hurt=False, joke=2)
-    assert ST.close(rows, lines)[1]["beats"][-1]["face"] in ("happy", "laugh")
+    assert ST.close(rows, lines)[1]["beats"][-1]["face"] == "blink"      # a joke is told with a straight face
+    assert CW.felt_face({"joke": 2}) is None and CW.felt_face({"joke": 2, "face": "happy"}) == "happy"
     from tests.test_comicwrite import a_row
     dlines = good()
     drow = a_row(10, move="point")
@@ -243,3 +244,28 @@ def test_7_no_made_up_feeling_a_lines_own_feeling_or_only_a_blink_and_a_look():
     dlines[10]["face"] = "sad"
     got = CW.liven(copy.deepcopy(long_rows), dlines)
     assert got[0]["beats"][0]["face"] == "sad"
+
+
+def test_7_the_feeling_goes_to_the_speaker_else_the_hero_else_to_nobody():
+    two = [{"person": "goat"}, {"person": "hero"}, {"person": "father"}]
+    assert CW.face_to(two, {"who": "father"}) == 2 and CW.face_to(two, {"who": "nina"}) == 1
+    assert CW.face_to(two[:1], {"who": "nina"}) is None
+    lines = st_quietly(6)
+    for l in lines:
+        l.update(face="sad", felt="", hurt=False, joke=0, danger=False, who="father")
+    row = st_plain(0, lines=lines, beats=[])
+    first = dict(row["who"][0], person="goat", face="calm"); other = dict(first, person="father")
+    row["who"] = [first, other]; row["camera"] = dict(row["camera"], on="goat")
+    got = ST.close([row], lines)[0]["beats"][-1]
+    assert (got["who"], got["face"]) == (1, "sad")                       # the speaker, not the one the row names first
+    row["who"] = [first]
+    got = ST.close([row], lines)[0]["beats"][-1]
+    assert got["face"] == "blink"                                         # neither speaker nor hero in the picture: nobody
+    from tests.test_comicwrite import a_row
+    dlines = good(); drow = a_row(10, move="point")
+    base = dict(drow["who"][0], face="calm", pose="stand")
+    drow["who"] = [dict(base, person="goat"), dict(base, person="hero")]; drow["beats"] = []
+    dlines[10].update(face="sad", who="hero")
+    b = CW.liven([dict(drow, line=10, word=0)], dlines)[0]["beats"][0]
+    assert (b["who"], b["face"]) == (1, "sad")
+

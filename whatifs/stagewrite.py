@@ -799,7 +799,9 @@ def close(rows, lines, clock=None):
         at = max(0.6, min(0.98, bs[-1]["at"] + 0.05)) if bs else 0.6
         line = lines[r["line"]] if isinstance(r.get("line"), int) and not isinstance(r.get("line"), bool) and 0 <= r["line"] < len(lines) else {}
         feeling = CW.felt_face(line)      # counted on 23 films, 27 Dec 2026: the line's own feeling (face, felt, hurt, joke, danger); never a feeling the paper does not carry
-        if feeling and feeling != now: face, faces = feeling, None
+        t = CW.face_to(r["who"], line)      # the speaker's face, else the hero's, else nobody's: never simply the first person of the row
+        worn = None if t is None else next((b["face"] for b in reversed(bs) if b["who"] == t and b["face"]), r["who"][t]["face"])
+        if feeling and t is not None and feeling != worn: k, face, faces = t, feeling, None
         else:      # only life: a blink, and the eyes to the one who speaks or the thing that moves (his target)
             face = "blink"; speaker = str(line.get("who") or "").strip().lower(); faces = None
             for j, p in enumerate(r["who"]):
