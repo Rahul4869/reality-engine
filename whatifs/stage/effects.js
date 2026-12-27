@@ -43,7 +43,7 @@ export function planShot(d) {
   const fps = d.fps || 25, tStart = (d.fromF || 0) / fps, dur = Math.max(((d.toF || 0) - (d.fromF || 0)) / fps, 0.05), out = [];
   const thing = re => (d.things || []).find(t => re.test(t.what) && t.at)?.at || null;
   const seedOf = (kind, i) => (Math.imul((d.row || 0) + 1, 7919) + Math.imul(PRIORITY.indexOf(kind) + 1, 131) + i * 17) | 0;
-  const push = (kind, t0, at, o = {}) => kind === 'dust' && d.wet ? push('splash', t0, at, o) : out.push({ kind, t0, t1: o.t1 !== undefined ? o.t1 : t0 + (DUR[kind] || 0), dur: DUR[kind] || 0, at, dir: o.dir || [0, 1], seed: seedOf(kind, out.length), size: o.size || 1, speed: o.speed || 0, from: o.from || null, to: o.to || null, midY: o.midY || 0.95, arc: o.arc || 0 });
+  const push = (kind, t0, at, o = {}) => kind === 'dust' && d.wet ? push('splash', t0, at, o) : out.push({ kind, t0, t1: o.t1 !== undefined ? o.t1 : t0 + (DUR[kind] || 0), dur: DUR[kind] || 0, at, dir: o.dir || [0, 1], seed: seedOf(kind, out.length), size: o.size || 1, speed: o.speed || 0, by: o.by || null, on: o.on || null, from: o.from || null, to: o.to || null, midY: o.midY || 0.95, arc: o.arc || 0 });
   const hits = [];
   (d.who || []).forEach((p, j) => {
     const act = actOf(p.action), dd = p.d || 1, t0 = p.t0 !== undefined ? p.t0 : tStart, yaw = p.from[2] || 0, fwd = [Math.sin(yaw), Math.cos(yaw)];
@@ -58,7 +58,7 @@ export function planShot(d) {
     if (act === 'jump') { push('dust', hit, feet, { dir }); push('dust', off === null ? t0 + 0.6 * dd : t0 + off * 3.08, to ? [to[0], 0.02, to[1]] : feet, { dir }); }
     if (act === 'fall') push('dust', hit, [p.from[0] + fwd[0] * 0.25, 0.02, p.from[1] + fwd[1] * 0.25], { dir: fwd });
     if (act === 'dive') push('dust', hit, to ? [to[0], 0.02, to[1]] : [p.from[0] + fwd[0] * 1.2, 0.02, p.from[1] + fwd[1] * 1.2], { dir });
-    if (['hit', 'stick', 'push'].includes(act)) push('impact', hit, contact, { dir });
+    if (['hit', 'stick', 'push'].includes(act) && p.reach !== false) push('impact', hit, contact, { dir, by: p.on ? p.person : null, on: p.on || null });
     if (act === 'put_down' && contact[1] >= 0.55 && contact[1] <= 1.3) push('impact', hit, contact, { dir });
     if (act === 'throw' && /paper|note|envelope|booklet/.test(p.holds || '')) push('scraps', hit, contact, { dir });
     if (/^(cup|kettle)$/.test(p.holds || '') && p.holdPos) push('steam', t0, [p.holdPos[0], p.holdPos[1] + 0.1, p.holdPos[2]], { t1: t0 + dd });
@@ -198,7 +198,7 @@ export function makePool() {
   const spr = (tex, list, order = 8) => { const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0 }); const s = new THREE.Sprite(m); s.renderOrder = order; s.frustumCulled = false; return put(s, list); };
   const pool = { root, cloudMat, dust: [], impact: [], drops: [], sparks: [], speed: [], scraps: [], steam: [], clouds: [], ring: null };
   for (let i = 0; i < 6; i++) spr(T.dust, pool.dust);
-  spr(T.star, pool.impact); for (let i = 0; i < 5; i++) spr(T.stroke, pool.impact);   // the burst, then its five flying strokes: six drawn pieces in all
+  spr(T.star, pool.impact); for (let i = 0; i < 5; i++) spr(T.stroke, pool.impact); for (const o of pool.impact) { o.material.depthTest = false; o.renderOrder = 20; }   // the burst, then its five flying strokes: six drawn pieces in all
   for (let i = 0; i < 9; i++) spr(T.drop, pool.drops);
   const ringM = new THREE.MeshBasicMaterial({ map: T.ring, transparent: true, depthWrite: false, opacity: 0 });
   const ringGeo = new THREE.PlaneGeometry(1, 1); ringGeo.rotateX(-PI / 2);
@@ -230,8 +230,7 @@ function drawDust(pool, e, t, bs) {
 function drawImpact(pool, e, t, bs) {
   const age = t - e.t0; if (age < 0 || age >= 0.16) return;
   const u = age / 0.16, grow = clamp(age / 0.04, 0.55, 1), fade = u < 0.72 ? 1 : 1 - (u - 0.72) / 0.28, env = grow * fade;
-  // why the old burst showed nothing: it was centred 3 cm behind the contact point, and a hit on a person names his middle, so the whole star stood inside his body; and at the contact frame its envelope was 0. Now it stands 17 cm towards the camera (in front of the body it struck, its centre under the fist), at over half size on that first frame and full size one frame later, for 4 frames.
-  const jit = ih(e.seed, 99) * 0.8, D = 0.72 * (e.size || 1) * grow, cx = e.at[0] - bs.f[0] * 0.17, cy = e.at[1] - bs.f[1] * 0.17, cz = e.at[2] - bs.f[2] * 0.17, star = pool.impact[0];
+  const jit = ih(e.seed, 99) * 0.8, D = 0.72 * (e.size || 1) * grow, [cx, cy, cz] = e.at, star = pool.impact[0];   // its middle on the fist (e.at); its material asks no depth: in front of everybody
   show(star, cx, cy, cz); star.scale.set(D * (0.9 + 0.1 * fade), D, 1); star.material.opacity = Math.min(1, fade * 1.5); star.material.rotation = jit + age * 0.5;
   for (let i = 0; i < 5; i++) { const a = jit + i / 5 * 2 * PI + 0.35 * ih(e.seed, i * 7 + 3), dc = [bs.r[0] * Math.cos(a) + bs.u[0] * Math.sin(a), bs.r[1] * Math.cos(a) + bs.u[1] * Math.sin(a), bs.r[2] * Math.cos(a) + bs.u[2] * Math.sin(a)], o = pool.impact[i + 1];
     const len = (0.18 + 0.09 * ih(e.seed, i * 5 + 6)) * env, dist = D * 0.5 + (0.04 + 0.18 * u) * (0.7 + 0.6 * ih(e.seed, i * 3 + 4));

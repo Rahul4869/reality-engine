@@ -584,6 +584,29 @@ export function nearPlan(shots, spots, views, o = {}) {
   return { at, lacks };
 }
 
+// A HIT LANDS (27 Dec 2026): who hits another of the picture stands an arm's length from him (HIT_GAP, root to root: the fist
+// reaches the body and the two noses stay 0.55 m apart), in every shot of the run in which both keep their spots. Where he cannot
+// (he sits, he walks, no floor) and they stand further than HIT_FAR apart, the shot gets noHit: no star, no punch of the camera.
+export const HIT_GAP = 0.95, HIT_FAR = 1.4;
+const hits = (s, p, k) => [p.action, ...(s.beats || []).filter(b => (b.who || 0) === k).map(b => b.action || b.pose)].some(x => x === 'hit' || x === 'slap');
+export function hitStand(shots, placed, { inside = null, solids = [] } = {}) {
+  const r = 0.22, free = (x, z) => !(inside && (x < inside[0] + r || x > inside[1] - r || z < inside[4] + r || z > inside[5] - r)) && !solids.some(b => x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r);
+  const of = (s, n) => (s.who || []).find(p => p.person === n), walks = p => !!p.to_spot && p.to_spot !== p.spot;
+  for (const s of shots) s.noHit = undefined;
+  shots.forEach((s, i) => (s.who || []).forEach((p, k) => {
+    const o = p.target && p.target !== p.person && of(s, p.target); if (s.own || !o || !hits(s, p, k)) return;
+    const same = x => { const a = x && !x.own && of(x, p.person), b = a && of(x, p.target); return !!b && a.spot === p.spot && b.spot === o.spot && !walks(a) && !walks(b); };
+    let from = i, to = i; if (same(s)) { while (same(shots[from - 1])) from--; while (same(shots[to + 1])) to++; }
+    const a = placed(s, p), b = placed(s, o), d = Math.hypot(a.x - b.x, a.z - b.z);
+    let at = null;
+    if (same(s) && !a.seat && Math.abs(d - HIT_GAP) > 0.02) {
+      const way = Math.atan2(a.x - b.x, a.z - b.z), others = shots.slice(from, to + 1).flatMap(x => x.who.filter(q => q.person !== p.person && q.person !== p.target).map(q => placed(x, q)));
+      for (const turn of [0, 0.5, -0.5, 1, -1]) { const x = b.x + Math.sin(way + turn) * HIT_GAP, z = b.z + Math.cos(way + turn) * HIT_GAP; if (free(x, z) && !others.some(q => Math.hypot(x - q.x, z - q.z) < 0.5)) { at = { x, z, yaw: Math.atan2(b.x - x, b.z - z) }; break; } } }
+    if (at) for (let j = from; j <= to; j++) shots[j].nearAt = { ...shots[j].nearAt, [p.person]: { ...shots[j].nearAt?.[p.person], ...at } };
+    else if (d > HIT_FAR) s.noHit = [...(s.noHit || []), p.person];
+  }));
+}
+
 // BOW (27 Dec 2026): who laughs or cries bends far forward (recorded deeds): with somebody 1.15 m before him his head went into the other's face.
 // He takes a step straight back from everybody nearer than BOW_M; where the room has no floor for it he stays. {x, z} or null.
 export const BOW = ['laugh', 'cry'], BOW_M = 1.65;
