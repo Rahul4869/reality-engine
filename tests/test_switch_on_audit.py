@@ -48,12 +48,13 @@ def test_killed_settlement_still_counts_order_on_restart(monkeypatch):
     st = core.store()
     st.append(OB.TAB, [{"cid": "order-one", "episode_id": "SC", "item": "picture",
                        "provider": "fal", "state": "out", "inr": 40, "ts": core.iso(NOW - DAY)}])
-    with monkeypatch.context() as killed:
-        def before_booking(*args, **kwargs):
-            raise Killed()
-        killed.setattr(OB, "cost", before_booking)
-        with pytest.raises(Killed):
-            OB.settle(NOW)
+    def before_booking(*args, **kwargs):
+        raise Killed()
+    real = OB.cost
+    monkeypatch.setattr(OB, "cost", before_booking)
+    with pytest.raises(Killed):
+        OB.settle(NOW)
+    monkeypatch.setattr(OB, "cost", real)
     OB.settle(NOW)
     core.flush_costs()
     charges = [float(r["inr"]) for r in st.rows("Cost_Log") if r["episode_id"] == "SC"]

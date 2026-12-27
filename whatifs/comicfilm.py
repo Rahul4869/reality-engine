@@ -370,13 +370,13 @@ def hold_in(x, rate, got, holds):
             c = min(len(x), max(prev, int(round(float(u["end"]) * rate)))); parts += [x[prev:c], np.zeros(n, x.dtype)]; prev = c; shift += n / rate
     return (np.concatenate(parts + [x[prev:]]) if parts else x), moved, shift
 
-def rests(lines, run, got, at, secs, quiet, zero=None):
+def rests(lines, ids, got, at, secs, quiet, zero=None):
     """The silence after each line of a piece that begins at `at`: ([seconds], {silent line: its start}). A line's hold and the silent lines after it; and where the paper carries its own times, what is still missing until the
     next line's: the words land on their second and the time between them stays for the deed. Words that need longer than their time push the next line on; the rests after it win that back.
     zero = {"t": the second the newest scene made by hand began}, kept from piece to piece: the times "in" count from it (27 Dec 2026: with a second of the whole film on every line, each quick reply waited for it)."""
     out, laid, shift = [], {}, 0.0; zero = {} if zero is None else zero
     def due(l): return at_of(l) if at_of(l) is not None else zero["t"] + in_of(l) if in_of(l) is not None and "t" in zero else None
-    for j, i in enumerate(run):
+    for j, i in enumerate(ids):
         u = got[j] if j < len(got) else None; e = b = (u["end"] if u else 0.0) + at + shift; b += _hold(lines[i]); k = i + 1
         if lines[i].get("opens") and u: zero["t"] = u["start"] + at + shift
         while k in quiet:
@@ -384,7 +384,7 @@ def rests(lines, run, got, at, secs, quiet, zero=None):
             if lines[k].get("opens"): zero["t"] = laid[k]
             k += 1
         if u and k < len(lines) and due(lines[k]) is not None:
-            n = got[j + 1]["start"] if j + 1 < len(run) and j + 1 < len(got) else secs
+            n = got[j + 1]["start"] if j + 1 < len(ids) and j + 1 < len(got) else secs
             b = max(b, e + due(lines[k]) - (n + at + shift))
         out.append(b - e); shift += out[-1] if u else 0.0
     return out, laid
@@ -592,11 +592,11 @@ def plan_clock(lines):
         if i not in quiet: break
         if lines[i].get("opens"): zero["t"] = at
         hush(i, at); at += quiet[i]
-    for run in pieces(lines):
+    for ids in pieces(lines):
         got, t = [], 0.0
-        for i in run: n = len(lines[i]["say"].split()); got.append({"start": t, "end": t + n / CW.WPS}); t += n / CW.WPS + BETWEEN_S
-        rest, laid = rests(lines, run, got, at, t, quiet, zero); shift = 0.0
-        for j, i in enumerate(run):
+        for i in ids: n = len(lines[i]["say"].split()); got.append({"start": t, "end": t + n / CW.WPS}); t += n / CW.WPS + BETWEEN_S
+        rest, laid = rests(lines, ids, got, at, t, quiet, zero); shift = 0.0
+        for j, i in enumerate(ids):
             a = got[j]["start"] + at + shift; units.append({"who": lines[i].get("who") or "", "words": [{"w": w, "s": round(a + k / CW.WPS, 3), "e": round(a + (k + 1) / CW.WPS, 3)} for k, w in enumerate(lines[i]["say"].split())]}); shift += rest[j]; q = i + 1
             while q in quiet: hush(q, laid[q]); q += 1
         at += t + shift

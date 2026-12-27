@@ -463,6 +463,8 @@ def _moved(got):
 OLD_CHANNEL = "Of the old channel. "
 
 def old_channel_film(row):
+    from whatifs import storyshort as ST
+    if ST.told(row): return False      # a story is made for the new channel only (story_waits): it waited for the mark, and it goes
     moved = parse_iso(S("YT_CHANNEL_MOVED_AT"))
     made = parse_iso(row.get("made")) or parse_iso(row.get("ts"))
     return bool(moved and made and made < moved)
