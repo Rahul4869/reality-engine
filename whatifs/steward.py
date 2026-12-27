@@ -18,7 +18,12 @@ def health():
     try: return json.loads(S("MODEL_HEALTH") or "{}")
     except Exception: return {}
 
-def _save(h): set_setting("MODEL_HEALTH", json.dumps(h)[:45000])
+def _save(h):
+    d = dict(h)
+    while len(json.dumps(d)) > 45000 and d:
+        drop = next((k for k, v in d.items() if (v or {}).get("status") not in ("dead", "failing")), next(iter(d)))
+        d.pop(drop, None)
+    set_setting("MODEL_HEALTH", json.dumps(d))
 
 def _log(role, frm, to, why):
     store().append("Model_Changes", [{"ts": iso(), "role": role, "from": frm, "to": to, "why": str(why)[:300]}])

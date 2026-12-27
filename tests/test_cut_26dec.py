@@ -12,7 +12,7 @@ def claude(monkeypatch, setting):
         if (task, eff) in long: raise M.Truncated("cut")
         return '{"ok": true}'
     monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(M, "_claude", say); monkeypatch.setattr(M, "model", lambda r: "m"); monkeypatch.setattr("whatifs.governor.monthly_cap_reached", lambda **k: False)
-    monkeypatch.setattr(M, "claude_allowed", lambda *a, **k: True, raising=False); monkeypatch.setattr(M.time, "sleep", lambda s: None); setting("EFFORT_OVERRIDES", ""); setting("EFFORT_CREATIVE", "high")
+    monkeypatch.setattr(M, "claude_allowed", lambda *a, **k: True, raising=False); monkeypatch.setattr(M.time, "sleep", lambda s: None); setting("EFFORT_OVERRIDES", ""); setting("EFFORT_CREATIVE", "high"); setting("LEVEL_EXAM_ON", "FALSE")          # 27 Dec 2026: room-before-effort and 7-day retry are pinned in test_levelexam_27dec; this pins the LEVEL_EXAM_ON=FALSE path
     return asked, long
 
 def _ask(role="story_writer"): return M.ask(role, "s", "p", max_tokens=16000)
