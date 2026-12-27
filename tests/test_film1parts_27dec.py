@@ -28,4 +28,31 @@ def test_every_hand_made_scene_has_both_parts_and_its_source():
 def test_a_scene_that_goes_on_in_another_starts_at_a_picture_that_exists():
     for f in glob.glob(os.path.join(STAGE, "own_*.js")):
         s = open(f, encoding="utf-8").read(); m = re.search(r"from '\./(own_\w+)\.js'.*row: c\.row \+ (\d+)", s, re.S)
-        if m: assert re.search(rf"\br === {m[2]}\b|\br >= {m[2]}\b", read(m[1] + ".js")), (os.path.basename(f), m[2])
+        if m: assert re.search(rf"\b[rR] === {m[2]}\b|c\.row === {m[2]}\b", read(m[1] + ".js")) or any(int(x) <= int(m[2]) for x in re.findall(r"\b[rR] >= (\d+)", read(m[1] + ".js"))) or any(int(x) < int(m[2]) for x in re.findall(r"\b[rR] > (\d+)", read(m[1] + ".js"))), (os.path.basename(f), m[2])
+
+def test_nobody_of_a_crowd_stands_before_the_person_the_picture_is_about_and_larger():
+    from tests.test_ownscene_27dec import js, S
+    out = js("""
+      const c = {p: [0, 1.4, 8], look: [0, 1.2, 0], fov: 40}, hero = {x: 0, z: 3, k: 1, y: 0}, at = (x, z) => PC.tooNear(c, {x, z, k: 1, y: 0}, hero, 16/9), none = z => PC.tooNear(c, {x: 0, z, k: 1, y: 0}, null, 16/9);
+      const mod = await import(D.place), K = mod.place(), sp = K.spots.desks;
+      const shot = {kind: 'scene', light: 'day', from: 0, to: 75, camera: {view: 'front', on: 'hero', size: 'whole', move: 'still'}, who: [{person: 'hero', spot: 'desks', to_spot: null, action: 'talk', target: null, faces: 'you', face: 'calm', holds: null}], things: [], beats: [], crowd: [{n: 20, deed: 'look_at', target: 'hero'}]};
+      const THREE = await import(D.three), EX = await PC.stageExtras({fps: 25, place: 'office', shots: [shot], said: []}, K, new THREE.Scene()), people = {hero: {x: sp.x, z: sp.z}};
+      const pick = S.picks([{cam: shot.camera, people, things: {}, say: []}], K.views, 16/9)[0], cam = S.camera(shot.camera, K.views, people, {}, 16/9, 0, null, pick);
+      EX.frame(shot, 0, 0, cam, {}, () => cam, 16/9); const P = EX.made['crowd-0'][0].people, bad = p => { const q = PC.poseAt(p, 0); return PC.tooNear(cam, {x: q.x, z: q.z, k: p.R.D.k, y: p.y || 0}, {...people.hero, k: 1, y: 0}, 16/9); };
+      const left = P.filter(p => !p.hidden).length, wrong = P.filter(p => !p.hidden).filter(bad).length; for (const p of P) p.hidden = false; const all = P.filter(bad).length;
+      return {before: at(0.8, 6), behind: at(0.8, 1), beside: at(0.8, 3), out: at(9, 6), far: none(0), close: none(6), n: P.length, left, wrong, all};
+    """, place=(S / "place_office.js").as_uri(), three=(S / "node_modules" / "three" / "build" / "three.module.js").as_uri())
+    assert (out["before"], out["behind"], out["beside"], out["out"], out["far"], out["close"]) == (True, False, False, False, False, True), out
+    assert out["wrong"] == 0 and out["left"] >= 5, out      # the ones before them are left out, the crowd is still one
+
+def test_a_small_plate_in_the_corner_lives_from_the_row_to_the_picture():
+    from whatifs import stagewrite as SW
+    row = {"line": 0, "word": 0, "kind": "scene", "camera": {"view": "front", "size": "whole", "on": "all"}, "who": [], "own": "leaf", "corner": {"text": "23:59:51", "run": True}}
+    r = SR.clean(SW.norm(row, [{"who": "", "say": "One two.", "place": "street"}], [{"place": "street", "set": "street"}], set()))
+    assert r["corner"] == {"text": "23:59:51", "run": True}
+    assert "corner" not in SR.clean(dict(row, corner={"text": "far too many words for a corner"})) and "corner" not in SR.clean(dict(row, corner="23:59"))
+
+def test_the_clock_in_the_corner_runs_and_words_stand():
+    from tests.test_ownscene_27dec import js, S
+    out = js("""const I = await import(D.insert); return [I.cornerText({text: '23:59:51', run: true}, 2.2), I.cornerText({text: '23:59:59.5', run: true}, 0.6), I.cornerText({text: '23:40'}, 9), I.cornerText({text: '31 PEOPLE'}, 9), I.cornerText(null, 1)];""", insert=(S / "insert.js").as_uri())
+    assert out == ["23:59:53", "00:00:00", "23:40", "31 PEOPLE", ""]

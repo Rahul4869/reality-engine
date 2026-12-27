@@ -4,7 +4,7 @@
 import * as THREE from 'three'; import { U } from './ink.js'; import { drawTex } from './shapes.js';
 import { Kit, floorSheet, flat, stain, lights, bench, tree, bin, lampPost } from './stock.js'; import { pools, near } from './law.js'; import { cityBus } from './props.js';
 // the backdrop by state: sky and pond one calm colour at the height of a head; far = the bank, sun = the low light at the upper right
-const SKY = { day: ['#4a78b4', '#3f6aa2', '#2c4a70', '#8fc0e8'], evening: ['#8c70a8', '#80649e', '#5e4c84', '#f4a860'], night: ['#566cb4', '#4a5e9e', '#2a3666', '#8a9ad8'] };
+const SKY = { day: ['#c8ecff', '#7cc4ea', '#5a9cc8', '#fff4cc'], evening: ['#8c70a8', '#80649e', '#5e4c84', '#f4a860'], night: ['#566cb4', '#4a5e9e', '#2a3666', '#8a9ad8'] };
 export function place(o = {}) {
   const root = new THREE.Group(), K = { root, kind: 'outside', sat: 1.45, edge: ['#25404a', '#c87a32'] }, add = x => { root.add(x); return x; };
   const grass = drawTex(256, 256, (g, w, h) => { g.fillStyle = '#4f8246'; g.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { g.fillStyle = i % 3 ? 'rgba(60,90,40,0.22)' : 'rgba(170,190,110,0.2)'; g.fillRect((i * 97.3) % w, (i * 57.1) % h, 2, 5 + i % 4); } }, { repeat: 1 });

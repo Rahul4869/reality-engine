@@ -12,7 +12,7 @@ export function scene(c) {
   CAR.forEach(([x, z, , yaw], i) => { const s = z < ROW ? -1 : 1, a = aside(u, tr(x)), d = z === ROW ? 2.9 : z < ROW ? 1.3 : 2.7; things['car' + i] = { at: [x + 0.12 * Math.sin(t * 9 + i) * (u < 0 ? 0.12 : 0), 0, z + s * d * a.k], turn: [s * a.tip, yaw, 0] }; });
   for (let i = 0; i < 6; i++) things['house' + i] = { at: [-9 + i * 6.4, 0, 12.6], turn: [0, PI, 0] };
   things.light = { at: [-4.6, 0, 3.3], turn: [0, -PI / 2, 0] };
-  things.mob = { at: [0, 0, 0], set: { t, go: (i, h) => { const a = aside(u, tr(h.x)), s = h.z < ROW ? -1 : 1; return { z: h.z + s * (0.5 - (s > 0 ? 0.42 : 0) + 0.3 * hash(i, 8)) * a.k, roll: s * a.tip * 1.6, ...(a.k > 0.9 ? { look: [-6 + 1.4 * Math.max(u, 0), 1.5, ROW] } : {}) }; } } };
+  things.mob = { at: [0, 0, 0], set: { t, go: (i, h) => { const a = aside(u, tr(h.x)), s = h.z < ROW ? -1 : 1; return { z: h.z + s * (0.5 - (s > 0 ? 0.42 : 0) + 0.3 * hash(i, 8)) * a.k, roll: s * a.tip * 1.6, hidden: r === 2 && h.x > P.x + 0.2 ? 1 : 0, ...(a.k > 0.9 ? { look: [-6 + 1.4 * Math.max(u, 0), 1.5, ROW] } : {}) }; } } };
   const H = c.base.hero, x0 = -8.2; let P, camera;
   if (r === 0) { P = { ...c.carry(H, { x: x0, z: ROW, yaw: -PI / 2 + 0.25 }), face: seg(t, 0.2, 0.4) > 0.5 ? 'sly' : 'angry', gaze: false, hy: 0.1 }; const k = K(t, [[0, 0], [0.35, 0], [0.55, 1, 'in'], [2, 1]]), hand = [x0 - 0.42, 1.22 + 0.3 * (1 - k), ROW - 0.34]; P.hR = [{ w: 1, p: hand, dir: [-0.2, 0.95, 0.2], nor: [-1, 0, 0] }]; P.gR = { curl: [0.4, 0.3, 0.3, 0.3, 0.4], spread: 0.05 };
     things.page = { at: [x0 - 0.47, 1.36 + 0.3 * (1 - k), ROW - 0.34], turn: [0, -PI / 2, 0] }; camera = { p: [x0 - 2.35, 1.5, ROW + 0.55], look: [x0 + 1.2, 1.36, ROW - 0.12], fov: 41 }; }
