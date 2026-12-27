@@ -32,6 +32,7 @@ SOUND_PEAK = 0.4                # a row's recording on the bed's scale (storysou
 TALK_DUCK_DB, TALK_ATTACK_S, TALK_RELEASE_S = 3.0, 0.08, 0.25      # the bed under somebody talking: so much lower, reached in so long, and back in so long
 LOW_DB = 12.0                   # a line is missed when the finished sound is so much quieter than its voice there, or not heard at all
 COVERS = 2                      # two covers are laid; the first goes
+COVER_DRAWS = 2                  # so often a cover is drawn before frames of the film serve
 COVER_WAIT_H = 24                # a cover that cannot be read is waited for so long, then a new one is made out of the film
 Held, Waits = SF.Held, SF.Waits
 class DoorNo(Held): """The door's judge said no: its own card told him (publicdoor), so no second one is sent."""
@@ -832,6 +833,14 @@ def _again(p, script, wd, ev):
 
 
 # ------------------------------------------------------------------ the cover, the chapters, the words under it
+def _covers_failed(p, x):
+    """The drawer gave no cover: the film waits for the next job to draw them again (COVER_DRAWS tries in all); after the last it goes on with frames of itself, and its row and the weekly message say so."""
+    from whatifs import clickrules as CK
+    p["cover_draws_failed"] = n = int(p.get("cover_draws_failed") or 0) + 1; _keep(p)
+    log(f"comic film {p.get('id')}: its covers were not drawn (try {n} of {COVER_DRAWS}){'' if n < COVER_DRAWS else ', frames of the film serve'}: {scrub(x)[:200]}", "WARN", p.get("id"))
+    if n < COVER_DRAWS: raise Waits("the covers were not drawn: the next job draws them again")
+    CK.note(p["id"], covers="frames", covers_at=iso(now_utc()))
+
 def covers(p, script, wd):
     """COVERS covers laid by code on the most used place's picture: our figure enjoying it and another with the opposite face, 1 to 3 words of the title (or its number), the lowest fifth empty. [paths]; the first goes."""
     from PIL import Image, ImageDraw, ImageFont
@@ -859,7 +868,8 @@ def covers(p, script, wd):
                 params = inspect.signature(CK.covers).parameters; wide = any(q.kind == inspect.Parameter.VAR_KEYWORD for q in params.values())
                 kw = {k: v for k, v in (("pays", _before), ("done", _after), ("keep", _keep_painted), ("had", kept), ("lost", lost)) if wide or k in params}
                 return CK.covers(p, script, wd, COVERS, **kw)
-            except Exception as x: log(f"comic film {p.get('id')}: its covers were not drawn for themselves, frames of the film serve: {scrub(x)[:200]}", "WARN", p.get("id"))
+            except (Held, Waits) as x: log(f"comic film {p.get('id')}: its covers were not drawn for themselves, frames of the film serve: {scrub(x)[:200]}", "WARN", p.get("id"))
+            except Exception as x: _covers_failed(p, x)
         return stage_covers(p, script, wd)
     pics = [x for x in script.get("pictures") or [] if not x["key"].startswith("pic:") and os.path.exists(os.path.join(wd, x["file"]))] or [x for x in script.get("pictures") or [] if os.path.exists(os.path.join(wd, x["file"]))]
     who = [w for x in pics for w in x["who"]] + [str(l.get("who") or "") for l in script["lines"] if str(l.get("who") or "").strip()]; hero = who[0] if who else "hero"; other = next((w for w in who if w != hero), hero)

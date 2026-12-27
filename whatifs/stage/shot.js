@@ -68,7 +68,7 @@ export function diveCamera(own, t, swing, share, asp = 16 / 9) {
 }
 // the cuts of a paper that are dives: [{at: first frame of the row entered, into, out: the row before, in: the row entered}]; a row that lies in another scene file is null and "paper" is that file's paper (comicstage.py)
 export function diveCuts(P) {
-  const S = P.shots, out = S.flatMap((s, j) => s.camera?.join === 'dive' && (j || s.dive_in) ? [{ at: s.from, into: s.camera.into, out: j ? j - 1 : null, in: j, paper: j ? null : s.dive_in.paper || null }] : []), z = S[S.length - 1];
+  const S = P.shots || [], out = S.flatMap((s, j) => s.camera?.join === 'dive' && (j || s.dive_in) ? [{ at: s.from, into: s.camera.into, out: j ? j - 1 : null, in: j, paper: j ? null : s.dive_in.paper || null }] : []), z = S[S.length - 1];
   if (z?.dive_out) out.push({ at: z.to, into: z.dive_out.into, out: S.length - 1, in: null, paper: z.dive_out.paper || null });
   return out;
 }

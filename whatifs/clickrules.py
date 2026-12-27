@@ -734,6 +734,8 @@ def week_lines(now=None):
     """The weekly message's lines: each cover changed in the last 7 days."""
     now = now or now_utc(); out = []
     for fid, d in _rows():
+        at = parse_iso(d.get("covers_at")) if d.get("covers") == "frames" else None
+        if at and now - at <= dt.timedelta(days=7): out.append(f"The cover of '{_title(fid)[:60]}' is a plain picture out of the film: the cover drawing did not work, twice")
         for c in d.get("changes") or []:
             at = parse_iso(c.get("at"))
             if not at or now - at > dt.timedelta(days=7): continue

@@ -203,7 +203,10 @@ def test_the_comic_films_covers_come_from_here_and_from_its_frames_where_the_sta
     from whatifs import comicfilm as CF, clickrules as CK
     monkeypatch.setattr(CK, "covers", lambda p, s, wd, n: ["x"]); assert CF.covers({"id": "F1", "title": TITLE}, {"drawer": "stage"}, str(tmp_path)) == ["x"]
     monkeypatch.setattr(CK, "covers", lambda *a: (_ for _ in ()).throw(RuntimeError("no node")))
-    monkeypatch.setattr(CF, "stage_covers", lambda p, s, wd: ["frames"]); assert CF.covers({"id": "F1", "title": TITLE}, {"drawer": "stage"}, str(tmp_path)) == ["frames"]
+    monkeypatch.setattr(CF, "stage_covers", lambda p, s, wd: ["frames"]); p = {"id": "F1", "title": TITLE}
+    with pytest.raises(CF.Waits): CF.covers(p, {"drawer": "stage"}, str(tmp_path))      # 27 Dec 2026: drawn again at the next job, not frames at once
+    assert CF.covers(p, {"drawer": "stage"}, str(tmp_path)) == ["frames"] and CK.row("F1")["covers"] == "frames"
+    said, = [x for x in CK.week_lines() if "cover drawing did not work" in x]
 
 
 def test_the_drawers_own_file_changes_no_scene():
