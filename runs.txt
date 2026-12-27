@@ -1,0 +1,4 @@
+s12.json w=960 h=540 at=350
+s12.json w=960 h=540 at=362
+s16.json w=960 h=540 at=232
+s16.json w=960 h=540 at=257
