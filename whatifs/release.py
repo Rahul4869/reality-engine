@@ -356,9 +356,10 @@ def by_phone(now=None):
         store().update("Specials", "id", sid, {"status": SH.HAND_WAITS}); n += 1
         if not long: _save(sid, "youtube", now, state=SKIPPED, note="handed to a person: YouTube did not take it from the pipeline"); continue
         title = str(r.get("title") or sid); PUB.drive_rename(fid[6:], SH.file_name(title)); link = lambda f: f"https://drive.google.com/file/d/{f[6:]}/view"
-        NT.send("post_film", f"The long film did not reach YouTube by itself. Put it up with the YouTube app or Studio.\n1. First look in Studio: if it is there already, only tap Done.\n2. File: {link(fid)}\n"
-                             f"3. Title: {title}\n4. Description: {str(r.get('premise') or title)[:600]}\n" + (f"5. Thumbnail: {link(str(r['cover']))}\n" if str(r.get("cover") or "").startswith("drive:") else "")
-                             + f"Then: not made for kids, Altered content {'Yes' if ai_answer(r) else 'No'}, visibility Public, Publish, and tap Done.", [("Done", "OK")], tier="now", episode=sid,
+        card = SH.hand_taps(r, f"The long film did not reach YouTube by itself. Put it up with the YouTube app or Studio.\n1. First look in Studio: if it is there already, only tap Done.\n2. File: {link(fid)}\n"
+                               f"3. Title: {title}\n4. Description: {str(r.get('premise') or title)[:600]}\n" + (f"5. Thumbnail: {link(str(r['cover']))}\n" if str(r.get("cover") or "").startswith("drive:") else "")
+                               + f"Then: not made for kids, Altered content {'Yes' if ai_answer(r) else 'No'}, visibility Public, Publish, and tap Done.")
+        NT.send("post_film", card, [("Done", "OK")], tier="now", episode=sid,
                 default="it stays in your Drive; the pipeline does not send it again", dedupe_key=f"special|{sid}")
     return n
 

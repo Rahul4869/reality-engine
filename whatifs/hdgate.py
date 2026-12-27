@@ -219,13 +219,8 @@ def tick(now=None):
     return done
 
 def film_card(now):
-    """Row 37: ONE card per public long film (public under a week) with its Studio page and the taps - no program can set an end screen. Done closes it; a week closes it by itself."""
-    from whatifs import notify as NT, shown as SHOWN
-    for r, t in SHOWN.long_films(now):
-        fid = str(r.get("id")); key = f"linkpack|film|{fid}"
-        if (now - t).days >= 7 or _told(key): continue
-        NT.send("linkpack", f"'{r.get('title') or fid}' is public. Its end screen, about a minute: open https://studio.youtube.com/video/{r['yt_id']}/edit , tap Editor, End screen, add Video (choose another long film) "
-                            "and Subscribe, then Save. Then tap Done.", [("Done", "LINKED")], episode=fid, default="it stays without an end screen", expires_h=24 * 7, dedupe_key=key)
+    """End screens of public long films now go into the single weekly Studio card (shortslab.link_pack), never as separate cards."""
+    return None
 
 # ------------------------------------------------------------------ the long video (step 10): its public time moves, it is never made public by code
 LONG_STATUSES = ("SCHEDULED", "AWAITING_APPROVAL")       # a video uploaded with its time; only a SCHEDULED one's time is ever moved

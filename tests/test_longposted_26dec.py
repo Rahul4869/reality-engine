@@ -59,10 +59,11 @@ def test_every_public_long_film_joins_one_playlist_once_and_a_refusal_is_asked_t
     assert [v for v, _n in got[3:]] == ["ytSF2"]
 
 
-def test_the_gate_tick_sends_one_end_screen_card_a_long_film_and_closes_it_in_a_week(setting):
-    setting("PAUSED", "FALSE"); setting("TWO_SCREENS_ON", "TRUE"); long("SF1"); long("SF9", ago=24 * 8)
+def test_the_gate_tick_sends_one_end_screen_card_a_long_film_and_closes_it_in_a_week(setting, monkeypatch):
+    setting("PAUSED", "FALSE"); setting("TWO_SCREENS_ON", "TRUE"); long("SF1")
+    monkeypatch.setattr(PUB, "yt_read", lambda v: {"privacy": "public"}); monkeypatch.setattr(PUB, "yt_playlist", lambda *a, **k: True)
     HG.tick(NOW); HG.tick(NOW + H(1))
-    c, = cards("linkpack|film|"); assert c["dedupe_key"] == "linkpack|film|SF1" and "https://studio.youtube.com/video/ytSF1/edit" in c["text"] and "End screen" in c["text"]
+    c, = cards("end_screen|"); assert c["dedupe_key"] == "end_screen|SF1" and "https://studio.youtube.com/video/ytSF1/edit" in c["text"] and "end screen" in c["text"] and cards("linkpack|film|") == []
     assert core.parse_iso(c["expires_at"]) - core.parse_iso(c["created"]) == dt.timedelta(days=7) and NT.optional(c)
 
 

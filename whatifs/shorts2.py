@@ -198,10 +198,62 @@ def _past(r, now=None):
     from whatifs import release as REL
     m = parse_iso(r.get("made")); return not m or REL._past(m, None, now or now_utc())      # one rule: what release.settle sends (a film of the present channel however old it is)
 
+_MOOD_WORDS = {
+    "PLAYFUL": "light, playful, bouncy",
+    "EPIC": "big, cinematic, rising",
+    "TENDER": "warm, soft piano, gentle",
+    "MYSTERY": "quiet, tense, curious",
+}
+
+def _ascii_line(text):
+    return " ".join(str(text or "").encode("ascii", "ignore").decode("ascii").split())
+
+def _hand_mood(rec):
+    m = str(rec.get("mood") or "").strip().upper()
+    if not m:
+        try:
+            from whatifs import storyshort as ST
+            row = next((r for r in reversed(ST.rows()) if rec.get("id") and str(r.get("short_id")) == str(rec.get("id"))), None)
+            raw = json.loads((row or {}).get("json") or "{}")
+            m = str((raw.get("mood") or {}).get("main") or "").strip().upper()
+        except Exception:
+            m = ""
+    return _MOOD_WORDS.get(m, "calm, warm, matching the film")
+
+def _hand_comment(rec):
+    from whatifs import ladder as LAD
+    txt = ""
+    try:
+        if rec.get("kind") == "setfilm":
+            txt = LAD._long_question(rec)
+        else:
+            r = dict(rec, hook="story") if str(rec.get("slate") or "").startswith("story:") and not rec.get("hook") else rec
+            txt = LAD.own_text(r)
+    except Exception:
+        txt = ""
+    txt = _ascii_line(txt)
+    if not txt:
+        t = _ascii_line(rec.get("title") or "").rstrip("?.! ")
+        txt = f'"{t}": what would you do first?' if t else "What would you do first?"
+    return txt
+
+def hand_taps(rec, text):
+    """Add the two ready hand taps if missing: add a song by mood (volume low) and copy/pin the first comment."""
+    low = str(text or "").lower(); lines = [str(text or "").rstrip()]
+    long = str(rec.get("kind") or "") == "setfilm" or float(rec.get("sec") or 0) > 180      # the app has no "Add sound" for a long film: the song line is an upright Short's alone
+    if not long and "add sound" not in low and "add a song" not in low:
+        lines.append(f"Add a song: https://www.youtube.com/upload - in the app tap Add sound, search for {_hand_mood(rec)}, set volume low.")
+    if "first comment" not in low and "pin" not in low:
+        yt = str(rec.get("yt_id") or "").strip()
+        url = f"https://studio.youtube.com/video/{yt}/comments" if re.fullmatch(r"[\w-]{11}", yt) else "https://studio.youtube.com"
+        lines.append(f"First comment: {url} - paste: {_hand_comment(rec)} Then post it and tap Pin.")
+    return "\n".join(x for x in lines if x)
+
 def hand_text(rec):
-    """The card of one film: one line and its link. All else the pipeline writes itself."""
-    return (f"Put this film on the channel as PRIVATE, with the YouTube app or Studio: '{_hand_title(rec)}'. The pipeline then writes its title and text, sets its cover and opens it at its hour.\n"
+    """The card of one film: its link plus the two ready taps (add a song by mood, first comment to pin). All else the pipeline writes itself."""
+    base = (f"Put this film on the channel as PRIVATE, with the YouTube app or Studio: '{_hand_title(rec)}'. The pipeline then writes its title and text, sets its cover and opens it at its hour.\n"
             f"https://drive.google.com/file/d/{str(rec.get('file')).replace('drive:', '')}/view")
+    return hand_taps(rec, base)
 
 def _hand_card(r): return next((x for x in store().rows("Owner_Actions") if x.get("dedupe_key") == f"special|{r['id']}"), None)
 

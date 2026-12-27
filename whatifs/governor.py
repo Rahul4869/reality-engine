@@ -244,7 +244,7 @@ def cap_inr():
     if ov is not None: base = ov                                                              # v11: the owner's one-month cap
     mode = budget_mode()
     if mode == "runway": return _allin_clamp(min(base, S("RUNWAY_CAP_INR", float)), ov)
-    if mode == "growth": return _allin_clamp(_push_clamp(base + max(0.0, typed) * S("GROWTH_REVENUE_SHARE", float) + breakout_fund_inr()), ov)   # typed revenue funds extra on top of the cap; an estimate never does
+    if mode == "growth": return _allin_clamp(_push_clamp(base + max(0.0, typed) * S("GROWTH_REVENUE_SHARE", float) + breakout_fund_inr()), ov)   # typed revenue only, added before the all-in limits (they cap it); an estimate never funds
     return _allin_clamp(_push_clamp(base + breakout_fund_inr()), ov)                                     # v11: the carried-in breakout fund (breakout use only)
 
 def _allin_clamp(c, ov):

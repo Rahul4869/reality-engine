@@ -41,8 +41,86 @@ def _names():
                 if k: out[str(k)] = t
     return out
 
-def pairs(now=None):
-    """Duet job 40 (G6): every public Short of the last 7 days with the long video to set as its Related video, oldest first: [{yt_id, key, name,
+STUDIO_DAYS = 21
+STUDIO_MAX = 5
+
+def _ascii(text):
+    return " ".join(str(text or "").encode("ascii", "ignore").decode("ascii").split())
+
+def _life_map(st):
+    try:
+        return {str(r.get("yt_id")): r for r in st.rows("Lifetime") if r.get("yt_id")}
+    except Exception:
+        return {}
+
+def _short_rank(yt, posted_at, life_by_yt, views, now):
+    """(tier, score, ts): rising Shorts first (tier 3), long end screens (tier 2), other Shorts (tier 1), community post (tier 0)."""
+    import json
+    from whatifs import lifetime as LIFE
+    r = life_by_yt.get(yt) or {}
+    v = int(views.get(yt) or 0)
+    try:
+        lv = int(LIFE.counted(r)) if r else 0
+    except Exception:
+        lv = 0
+    best_v = max(v, lv)
+    rising = str(r.get("state") or "") == "growing"
+    recent = best_v
+    if not rising and r.get("days"):
+        try:
+            ds = sorted(json.loads(r.get("days") or "[]"), key=lambda d: d[0])
+            if len(ds) >= 2:
+                prev = sum(float(d[1]) for d in ds[:-1]) / max(1, len(ds) - 1)
+                last = float(ds[-1][1])
+                if last >= 50 and last > 1.5 * prev:
+                    rising = True
+                recent = int(last)
+        except Exception:
+            pass
+    age_d = (now - posted_at).total_seconds() / 86400 if posted_at else STUDIO_DAYS
+    if not rising and best_v >= 500 and age_d <= 7:
+        rising = True
+    ts = posted_at.timestamp() if posted_at else 0.0
+    return (3 if rising else 1, recent if rising else best_v, ts)
+
+def _url_titles(st, now):
+    """{youtu.be URL: title} for public Episodes and Specials long films."""
+    from whatifs import shown as SHOWN
+    out = {}
+    for e in st.rows("Episodes"):
+        if e.get("yt_id"):
+            out[f"https://youtu.be/{e['yt_id']}"] = _ascii(e.get("title") or e.get("episode_id") or "the long video")
+    for r, _t in SHOWN.long_films(now):
+        out[f"https://youtu.be/{r['yt_id']}"] = _ascii(r.get("title") or r.get("id") or "the long film")
+    return out
+
+def _done_sets(st, week_key):
+    """(done_ids, hit_ids, community_done): items already answered or already given a hit card (never two cards about the same thing)."""
+    import re
+    done_ids, hit_ids, comm_done = set(), set(), False
+    vid_rx = re.compile(r"studio\.youtube\.com/video/([\w-]+)/edit")
+    for r in st.rows("Owner_Actions"):
+        key = str(r.get("dedupe_key") or "")
+        status = str(r.get("status") or "").upper()
+        ans = str(r.get("answer") or "").upper()
+        ch = str(r.get("channel") or "").lower()
+        answered = status == "ANSWERED" and ch not in ("self", "clock") and ans in ("LINKED", "DONE", "OK", "")
+        if key.startswith("linkpack|hit|"):
+            hit_ids.add(key[len("linkpack|hit|"):])
+        elif key.startswith("end_screen|") and answered:
+            done_ids.add(key[len("end_screen|"):])
+        elif key.startswith("linkpack|film|") and answered:
+            done_ids.add(key[len("linkpack|film|"):])
+        elif r.get("kind") == "linkpack" and key.startswith("linkpack|20") and answered:
+            txt = str(r.get("text") or "")
+            for vid in vid_rx.findall(txt):
+                done_ids.add(vid)
+            if key == week_key and "community tab" in txt.lower():
+                comm_done = True
+    return done_ids, hit_ids, comm_done
+
+def pairs(now=None, days=7):
+    """Duet job 40 (G6): every public Short of the last `days` days with the long video to set as its Related video, oldest first: [{yt_id, key, name,
     url, how}]. `how`: "made from it" (the long video the Ladder row says was built from it, or the episode a reel was cut from), else "related"
     (growth.related_episode, when it found a scored video), else "newest" (the newest public long video); url "" when no long video is public."""
     from whatifs import growth as GR
@@ -55,7 +133,7 @@ def pairs(now=None):
     reels = {str(e.get(k)): e.get("episode_id") for e in eps for k in ("reel1_yt", "reel2_yt", "reel3_yt", "reel4_yt") if e.get(k)}
     scored = {a.get("episode_id") for a in an if _pos(a.get("score"))}
     names = _names(); out = []; longs = _longs(now)
-    for yt, t, key in sorted(_shorts(7, now), key=lambda s: s[1]):
+    for yt, t, key in sorted(_shorts(days, now), key=lambda s: s[1]):
         ep = built.get(str(key)) or built.get(yt) or reels.get(yt)
         live = GR.related_episode([e for e in eps if ep and e.get("episode_id") == ep])       # the same "public" rule as growth: live, with an id, not killed
         how = "made from it"; own, newest = longs.get(str(key), ("", ""))
@@ -83,9 +161,9 @@ def _pos(v):
     except (TypeError, ValueError): return False
 
 def link_pack(now=None, views=None):
-    """Create the weekly link card. LINK_PACK_ALL TRUE (Duet job 40): every public Short of the week with its long video; FALSE: the winners above
-    the week's median views, at most SHORTS_LINK_MAX. Returns the list of Short ids listed."""
-    if S("LINK_PACK_ALL", bool): return _link_all(now or now_utc())
+    """Create the weekly Studio card. LINK_PACK_ALL TRUE: one short weekly list of Studio-only tasks (Short Related video, long film end screen,
+    Community tab post), at most 5 lines, rising Shorts first, items done or older than 21 days dropped. FALSE: the older winners-only rule."""
+    if S("LINK_PACK_ALL", bool): return _link_all(now or now_utc(), views=views)
     now = now or now_utc(); shorts = [s for s in _shorts(7, now) if (now - s[1]).total_seconds() >= 24 * 3600]
     if not shorts: return []
     v = views if views is not None else views_many([s[0] for s in shorts])
@@ -101,19 +179,64 @@ def link_pack(now=None, views=None):
             tier="week", default="Shorts keep the description link and the comment", expires_h=24 * 6, dedupe_key=f"linkpack|{now:%G-W%V}")
     return [s[0] for s in winners]
 
-def _link_all(now):
-    """The card that names, for every public Short of the week, the long video to set as its Related video (one tap list; YouTube Help 14075157:
-    Studio only, the API cannot set it). No card when no long video is public yet."""
-    import html
-    rows = [p for p in pairs(now) if p["url"]]
-    if not rows: return []
-    from whatifs import notify as NT
-    word = {"made from it": "made from it", "related": "best related", "newest": "newest"}
-    links = "<br>".join(f"<a href='https://studio.youtube.com/video/{p['yt_id']}/edit'>{html.escape(p['name'])}</a> -> Related video: "
-                        f"<a href='{p['url']}'>{p['url']}</a> ({word[p['how']]})" for p in rows)
-    NT.send("linkpack", f"This week's Shorts: set each one's Related video in Studio (open the Short, Related video, paste the link):<br>{links}", [("Done", "LINKED")],
-            tier="week", default="Shorts keep the description link and the comment", expires_h=24 * 6, dedupe_key=f"linkpack|{now:%G-W%V}")
-    return [p["yt_id"] for p in rows]
+def _link_all(now, views=None):
+    """ONE short weekly list of things only YouTube Studio can do: Related video on Shorts, end screens on long films, and the Community tab post.
+    At most 5 lines, most viewers first (rising Shorts before old ones), each line one link and one plain sentence; done or older than 21 days leaves by itself."""
+    from whatifs import digests as DG, notify as NT, shown as SHOWN
+    st = store(); week_key = f"linkpack|{now:%G-W%V}"
+    done_ids, hit_ids, comm_done = _done_sets(st, week_key)
+    life_by_yt = _life_map(st); posted = {s[0]: s[1] for s in _shorts(STUDIO_DAYS, now)}
+    vmap = views if views is not None else {}
+    titles = _url_titles(st, now)
+    items = []; seen = set()
+
+    # 1. Related video on Shorts (public in last 21 days, not done, not already given a hit_lead card)
+    for p in pairs(now, days=STUDIO_DAYS):
+        yt = str(p["yt_id"])
+        if not p["url"] or not yt or yt in done_ids or yt in hit_ids or f"related|{yt}" in seen:
+            continue
+        t = posted.get(yt)
+        if t and (now - t).total_seconds() > STUDIO_DAYS * 86400:
+            continue
+        seen.add(f"related|{yt}")
+        target = _ascii(titles.get(p["url"]) or "the long film")
+        name = _ascii(p["name"] or yt)
+        rank = _short_rank(yt, t, life_by_yt, vmap, now)
+        items.append((rank, yt, f"https://studio.youtube.com/video/{yt}/edit - Set Related video on '{name}' to '{target}'."))
+
+    # 2. End screen of public long films: only when its own card of the day it went public (end_screen|id, hdgate.film_cards) ended without Done, and the film is under 21 days old
+    ended = {str(r.get("dedupe_key") or "")[len("end_screen|"):] for r in st.rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("end_screen|") and str(r.get("status") or "").upper() not in ("OPEN", "QUEUED")}
+    for r, t in SHOWN.long_films(now):
+        fid, yt = str(r.get("id") or ""), str(r.get("yt_id") or "")
+        if not yt or (now - t).total_seconds() > STUDIO_DAYS * 86400 or fid not in ended or fid in done_ids or yt in done_ids or f"endscreen|{fid}" in seen:
+            continue
+        seen.add(f"endscreen|{fid}")
+        name = _ascii(r.get("title") or fid)
+        items.append(((2, 0, t.timestamp()), yt, f"https://studio.youtube.com/video/{yt}/edit - Add an end screen on '{name}' to another long film and Subscribe."))
+
+    # 3. Community tab post (from digests.community_post)
+    if not comm_done:
+        try:
+            raw_post = DG.community_post(now)
+        except Exception:
+            raw_post = ""
+        q = _ascii(raw_post.replace(DG.POST_HEAD, "", 1)) if raw_post else ""
+        if q:
+            items.append(((0, 0, now.timestamp()), "community", f'https://studio.youtube.com - Post in your Community tab: "{q}"'))
+
+    if not items:
+        return []
+    items.sort(key=lambda x: x[0], reverse=True)
+    chosen = items[:STUDIO_MAX]
+    # Close any older open weekly Studio card so never two weekly cards sit open at once
+    for row in list(st.rows("Owner_Actions")):
+        k = str(row.get("dedupe_key") or "")
+        if row.get("kind") == "linkpack" and k.startswith("linkpack|20") and k != week_key and str(row.get("status") or "").upper() in ("OPEN", "QUEUED"):
+            NT.close_key(k, "a new weekly Studio list took its place")
+    body = "This week in YouTube Studio (only Studio can do these; tap Done when finished):\n" + "\n".join(line for _, _, line in chosen)
+    NT.send("linkpack", body, [("Done", "LINKED")], tier="week",
+            default="items older than 21 days leave by themselves", expires_h=24 * 6, dedupe_key=week_key)
+    return [ident for _, ident, _ in chosen]
 
 def weekly_count(now=None):
     return len(_shorts(7, now))

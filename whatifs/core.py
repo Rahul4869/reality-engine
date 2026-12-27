@@ -1014,7 +1014,7 @@ DEFAULTS = {
  "BUDGET_MODE": ("standard", "v9.4a: standard | runway (owner's tap: email link 'MODE RUNWAY' / dashboard) | growth (set by itself when revenue exists, GROWTH_AUTO_ON)"),
  "GROWTH_AUTO_ON": ("TRUE", "v9.4a: Growth mode switches on by itself in a month after revenue was logged"),
  "BUDGET_MODE_TAPPED": ("FALSE", "REST W2 (the desk's ruling, 13 Dec 2026): TRUE after his tap on Runway or Standard - GROWTH_AUTO_ON never moves a mode he tapped; his tap on Growth sets it FALSE (the mode follows the revenue again)"),
- "GROWTH_REVENUE_SHARE": ("0.25", "v9.4a: in Growth mode this share of last month's revenue is added on top of the cap"),
+ "GROWTH_REVENUE_SHARE": ("0.25", "v9.4a: in Growth mode this share of last month's revenue is added before the all-in limits (a month override, a push limit, or the Rs 20,000 tap cap it)"),
  "REVENUE_YT_ASKED": ("", "27 Dec 2026: governor.fetch_youtube_revenue's mark for one month (YYYY-MM): '<month>|<failed tries>|<last failed day>' while asks fail (asked again the next day, at most ten days in a month) and '<month>|done' only after its row is written or YouTube answered a readable zero - never written before the question; Revenue_Log itself is read right before any write, so nothing is doubled"),
  "RUNWAY_CAP_INR": ("2400", "v9.4a: the cap in Runway mode"),
  "RUNWAY_PUBLISH_DAYS": ("Sat", "v9.4a: publishing days in Runway mode (one long video a week)"),

@@ -364,12 +364,12 @@ def _modes():
     if not S("DASH_TIDY_ON", bool):
         return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": "One long case a week (Saturdays), Shorts kept, smaller research and chat caps."},
                 {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": "Two long cases a week (Tue + Sat), the full Shorts Lab, faces, research and chat."},
-                {"id": "growth", "name": "Growth", "cost": None, "text": "Standard plus a share of last month's revenue. Switches on by itself when revenue arrives."}]
+                {"id": "growth", "name": "Growth", "cost": None, "text": "Standard plus a share of last month's revenue, capped by any month limit or your Rs 20,000 tap. Switches on by itself when revenue arrives."}]
     from whatifs import governor as G
     sh = G.shorts_plan(); most = lambda cell: G.max_long_videos() if G.long_first() else S(cell, int); stay = " A tap switches to this mode from now on, until you tap another; with no tap the mode you are in stays."
     return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": f"At most {most('RUNWAY_MAX_LONG_PER_MONTH')} long videos and {sh} Shorts a month, smaller research and chat." + stay},
             {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": f"At most {most('STANDARD_MAX_LONG_PER_MONTH')} long videos and {sh} Shorts a month, the full Shorts Lab, faces, research and chat." + stay},
-            {"id": "growth", "name": "Growth", "cost": None, "text": f"Standard plus a share of last month's revenue: up to {most('GROWTH_MAX_LONG_PER_MONTH')} long videos a month. It switches on by itself when revenue arrives, unless you tapped Runway or Standard. A tap here lets it switch by itself again."}]
+            {"id": "growth", "name": "Growth", "cost": None, "text": f"Standard plus a share of last month's revenue, capped by any month limit or your Rs 20,000 tap: up to {most('GROWTH_MAX_LONG_PER_MONTH')} long videos a month. It switches on by itself when revenue arrives, unless you tapped Runway or Standard. A tap here lets it switch by itself again."}]
 
 HEALTH_NOTE = {"ok": "",
                "none": "No run has been read yet, so there is nothing to judge. This is not a green light.",
