@@ -131,7 +131,7 @@ def names():
 def test_the_recordings_are_free_whole_and_used():
     import hashlib, json, os
     d = json.load(open(os.path.join(SS.RECORDED, "list.json"), encoding="ascii"))["sounds"]; assert sorted(x["name"] for x in d) == names()
-    for x in d: assert x["licence"] == "CC0 1.0" and x["maker"] and x["from"] and x["what"] and hashlib.sha256(open(os.path.join(SS.RECORDED, x["name"] + ".ogg"), "rb").read()).hexdigest() == x["sha256"] and REAL(x["name"]) is not None
+    for x in d: assert x["licence"] == ("our own" if x["maker"] == "our own code" else "CC0 1.0") and x["maker"] and x["from"] and x["what"] and hashlib.sha256(open(os.path.join(SS.RECORDED, x["name"] + ".ogg"), "rb").read()).hexdigest() == x["sha256"] and REAL(x["name"]) is not None
     assert "bell" in SS.placed() and "cafe" not in SS.placed() and not set(SS.BODY) & set(SS.placed())
 
 def test_what_we_have_no_recording_of_is_left_out_and_said_never_made(monkeypatch, tmp_path, capsys):

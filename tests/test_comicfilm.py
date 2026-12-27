@@ -385,6 +385,6 @@ def test_job82_b9_each_person_speaks_with_the_papers_voice_and_two_share_one_onl
     from whatifs import comicfilm as CF
     people = [{"name": "Tom", "voice": "MAN"}, {"name": "Bob", "voice": "MAN"}, {"name": "Ann", "voice": "SHE"}, {"name": "Eve", "voice": "SHE"}]
     got = CF.cast_voices(["Eve", "Bob", "hero", "Ann", "Zed"], people)
-    assert got == {"hero": "MAN", "Bob": "HE", "Ann": "SHE", "Eve": "WOMAN", "Zed": got["Zed"]} and got["Zed"] in CF.VOICES, "the paper's order, not the order they speak"
-    assert CF.cast_voices(["Tom", "Al"], [{"name": "Tom", "voice": "HE"}, {"name": "Cy", "voice": "MAN"}, {"name": "Al", "voice": "HE"}]) == {"Tom": "HE", "Al": "HE"}, "no other of the kind is free"
+    assert got == {"hero": "MAN", "Bob": "HE", "Ann": "SHE", "Eve": "WOMAN", "Zed": got["Zed"]} and got["Zed"] in CF.KINDS and list(got.values()).count(got["Zed"]) == 1, "the paper's order, not the order they speak"
+    assert CF.cast_voices(["Tom", "Al"], [{"name": "Tom", "voice": "HE"}, {"name": "Cy", "voice": "MAN"}, {"name": "Al", "voice": "HE"}]) == {"Tom": "HE", "Al": "MAN"}, "a voice is given twice only when no other of its kind is left, and Cy, who never speaks, takes none"
     assert CF.cast_voices(["a", "b", "c"]) == {"a": "MAN", "b": "WOMAN", "c": "HE"} and CF.VOICES == ("MAN", "WOMAN", "HE", "SHE"), "without a paper: as before, in the order they speak"
