@@ -25,3 +25,5 @@ export function carry(P, to) {
 export function trial(m, shots, fps, at) { try { for (const s of shots) for (let n = s.from; n < s.to; n++) at(n / fps); return ''; } catch (e) { return String(e.message || e).slice(0, 160); } }
 // the camera of the picture: the moment's own, or the row's (c). An upright picture has no room at its sides: without a camera of its own for it the same one turns to the person the row is on
 export function eye(r, asp, c, on = '') { const o = r?.camera; if (!o) return c; if (asp >= 1) return { ...c, ...o }; const P = r.people?.[on]; return { ...c, ...(r.upright || wider(P && Number.isFinite(P.x + P.z) ? { ...o, look: [P.x, o.look[1], P.z] } : o, TALLER)) }; }
+// a mouth that speaks leaves the pupils where the face had them; a hand-made face that names no pupil keeps the face's own (without this it was drawn with white eyes)
+export const spoken = (face, talking) => face.px === undefined ? talking : { ...talking, px: face.px };
