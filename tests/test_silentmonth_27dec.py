@@ -747,3 +747,15 @@ def test_restored_money_cells_keep_a_later_lowering_and_never_go_up(setting, mon
     assert cells["BUDGET_CEILING_INR"] == "12000" and cells["MONTH_CAP_OVERRIDES"] == "2027-01=9000"
     cells, _ = _lost_settings(setting, monkeypatch, decisions=[(3, "MONTH_CAP_OVERRIDES", "2027-01=4000")])
     assert cells["MONTH_CAP_OVERRIDES"] == "2027-01=4000"
+
+
+def test_the_lock_of_a_gone_and_of_a_rejected_film_warns_of_the_strike(setting, monkeypatch):
+    from whatifs import notify as NT
+    from whatifs.org import risk as RISK
+    mails = _setup_screens(setting, monkeypatch)
+    for vid, why in (("vg", "gone from YouTube"), ("vr", "rejected (spam)")):
+        setting("UPLOAD_LOCK_META", "")
+        RISK.lock(vid, why, T0, "A film")
+        card = next(r for r in core.store().rows("Owner_Actions") if r["kind"] == "risk_lock" and r["dedupe_key"] == f"risk_lock|{vid}")
+        assert "the next violation inside 90 days is a strike" in card["text"], card["text"]
+    assert sum("the next violation inside 90 days is a strike" in str(m[1]) + str(m[2]) for m in mails) >= 1, mails

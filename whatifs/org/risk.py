@@ -134,6 +134,8 @@ def mark_probe_sent(vid, now=None):
               f"risk_auto|probe|{vid}|{iso(now)[:13]}", now)
     return True
 
+STRIKE = "Look at it in Studio first - the next violation inside 90 days is a strike."      # said of every gone and every rejected film
+
 def lock(vid, why, now=None, title=""):
     """Close the uploads and tell the owner in plain words, with one tap that opens them again."""
     from whatifs import notify as NT
@@ -147,17 +149,17 @@ def lock(vid, why, now=None, title=""):
         if kept: meta["rej_at"] = kept
         _save_lock_meta(meta)
         head = f"Uploads are closed: {title or vid} vanished from YouTube and you did not say that you deleted it."
-        body = f"{head} It stays closed for {days} days, then checks the channel and tries one test film. One tap opens uploads sooner."
+        body = f"{head} It stays closed for {days} days, then checks the channel and tries one test film. {STRIKE} One tap opens uploads sooner."
     elif is_rej:
         recent = _rej_recent(cur, now); vid_s = str(vid)
         prior_other = [x for x in recent if x[0] != vid_s]
         updated = prior_other + [[vid_s, iso(now)]]
         if prior_other:
             _save_lock_meta({"reason": "rejected", "at": iso(now), "stage": "manual_repeat", "wait_days": 0, "vid": vid_s, "reminded_at": iso(now), "rej_at": updated})
-            body = f"Uploads are closed: a second video ({title or vid_s}) was rejected within {REJ_REPEAT_D} days. They stay closed until you open them on your dashboard. You will get this note once a week."
+            body = f"Uploads are closed: a second video ({title or vid_s}) was rejected within {REJ_REPEAT_D} days. They stay closed until you open them on your dashboard. You will get this note once a week. {STRIKE}"
         else:
             _save_lock_meta({"reason": "rejected", "at": iso(now), "stage": "locked", "wait_days": REJ_WAIT_D, "vid": vid_s, "rej_at": updated})
-            body = f"Uploads are closed: {why}. They stay closed for {REJ_WAIT_D} days, then check the channel and try one test film. Look at it in Studio first; one tap opens uploads sooner."
+            body = f"Uploads are closed: {why}. They stay closed for {REJ_WAIT_D} days, then check the channel and try one test film. {STRIKE} One tap opens uploads sooner."
     else:
         _save_lock_meta({"reason": str(why)[:40], "at": iso(now), "stage": "manual", "vid": str(vid)})
         body = f"Uploads are closed: {why}. They stay closed until you open them on your dashboard."
@@ -201,7 +203,7 @@ def lock_step(now=None):
             updated = [x for x in kept if x[0] != new_vid] + [[new_vid, iso(now)]]
             _save_lock_meta({"reason": "rejected", "at": iso(now), "stage": "manual_repeat", "wait_days": 0, "vid": new_vid, "reminded_at": iso(now), "rej_at": updated})
             set_setting("UPLOAD_LOCK", "on")
-            _say_lock(f"A second video was rejected within {REJ_REPEAT_D} days, so uploads stay closed until you open them on your dashboard. You will get this note once a week.",
+            _say_lock(f"A second video was rejected within {REJ_REPEAT_D} days, so uploads stay closed until you open them on your dashboard. You will get this note once a week. {STRIKE}",
                       f"risk_auto|repeat|{new_vid}|{iso(now)[:10]}", now)
             return "manual_repeat"
         if bad_kind == "gone":
@@ -209,7 +211,7 @@ def lock_step(now=None):
             if kept: meta["rej_at"] = kept
             _save_lock_meta(meta)
             set_setting("UPLOAD_LOCK", "on")
-            _say_lock(f"Another video vanished during the wait, so uploads stay closed for {LOCK_EXTEND_D} more days.",
+            _say_lock(f"Another video vanished during the wait, so uploads stay closed for {LOCK_EXTEND_D} more days. {STRIKE}",
                       f"risk_auto|extend|{new_vid}|{iso(now)[:10]}", now)
             return "extended_14d"
         if not ok: return "blocked"
@@ -225,7 +227,7 @@ def lock_step(now=None):
             updated = [x for x in kept if x[0] != new_vid] + [[new_vid, iso(now)]]
             set_setting("UPLOAD_LOCK", "on")
             _save_lock_meta({"reason": "rejected", "at": iso(now), "stage": "manual_repeat", "wait_days": 0, "vid": new_vid, "reminded_at": iso(now), "rej_at": updated})
-            _say_lock(f"A second video was rejected within {REJ_REPEAT_D} days during the {PROBE_WAIT_H}-hour test, so uploads stay closed until you open them on your dashboard.",
+            _say_lock(f"A second video was rejected within {REJ_REPEAT_D} days during the {PROBE_WAIT_H}-hour test, so uploads stay closed until you open them on your dashboard. {STRIKE}",
                       f"risk_auto|repeat|{new_vid}|{iso(now)[:10]}", now)
             return "manual_repeat"
         if bad_kind == "gone":
@@ -233,7 +235,7 @@ def lock_step(now=None):
             meta = {"reason": "gone", "at": iso(now), "stage": "locked", "wait_days": LOCK_EXTEND_D, "vid": new_vid}
             if kept: meta["rej_at"] = kept
             _save_lock_meta(meta)
-            _say_lock(f"Another video vanished during the {PROBE_WAIT_H}-hour test, so uploads closed again for {LOCK_EXTEND_D} days.",
+            _say_lock(f"Another video vanished during the {PROBE_WAIT_H}-hour test, so uploads closed again for {LOCK_EXTEND_D} days. {STRIKE}",
                       f"risk_auto|relock|{new_vid}|{iso(now)[:10]}", now)
             return "relocked_14d"
         pa = parse_iso(m.get("probe_at"))

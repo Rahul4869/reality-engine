@@ -972,7 +972,7 @@ def test_a_limited_video_later_rejected_closes_the_uploads_and_a_failed_act_is_t
     RISK.run(); assert core.S("UPLOAD_LOCK") == "off"                                                      # the act failed: no row - tried again
     monkeypatch.setattr(RISK, "lock", real); RISK.run(); lk = [a for a in core.store().rows("Owner_Actions") if a["kind"] == "risk_lock"]
     assert core.S("UPLOAD_LOCK") == "on" and len(lk) == 1 and lk[0]["text"] == ("Uploads are closed: YouTube rejected Case 1 (inappropriate). They stay closed for 14 days, then check the channel and try one test film. "
-           "Look at it in Studio first; one tap opens uploads sooner."), lk
+           "Look at it in Studio first - the next violation inside 90 days is a strike. One tap opens uploads sooner."), lk
     setting("UPLOAD_LOCK", "off"); live_episode(2, "v2")
     core.store().append("Monitor48", [{"kind": "long", "published": core.iso(core.now_utc()), "v48": "n/a"}])     # an unrelated fault in the review
     states(monkeypatch, {"v1": {"upload": "rejected", "reason": "inappropriate"}, "v2": {"upload": "rejected", "reason": "spam"}})
@@ -1843,7 +1843,7 @@ def test_the_risk_locks_own_words_in_one_row_with_one_tap(setting):
     RISK.lock("v1", "a video was rejected by YouTube"); assert core.S("UPLOAD_LOCK") == "on"
     rows = [x for x in core.store().rows("Owner_Actions") if x["kind"] == "risk_lock"]; assert len(rows) == 1, rows
     a = rows[0]; assert a["tier"] == "now" and a["dedupe_key"] == "risk_lock|v1", a
-    assert a["text"].startswith("Uploads are closed: a video was rejected by YouTube.") and "one tap opens uploads sooner." in a["text"], a["text"]
+    assert a["text"].startswith("Uploads are closed: a video was rejected by YouTube.") and "One tap opens uploads sooner." in a["text"], a["text"]
     assert json.loads(a["buttons"]) == [["Open the uploads", "RISK OPEN v1"]] and a["default_action"] == "uploads stay closed until the wait ends or you open them", a
     RISK.lock("v2", "gone 26 hours")
     b = next(x for x in core.store().rows("Owner_Actions") if x["kind"] == "risk_lock" and x["dedupe_key"] == "risk_lock|v2")
