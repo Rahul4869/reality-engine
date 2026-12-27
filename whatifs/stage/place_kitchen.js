@@ -40,7 +40,7 @@ export function place(o = {}) {
   const mk = new Kit({ line: 0 }); for (let i = 0; i < 9; i++) mk.box(0.012, 0.014, i % 3 ? 0.05 : 0.085, '#f7e5c9', -3.1, 0.65 + i * 0.112, 2.98, { solid: false }); mk.build(R.root);
   // ---- what a state adds: each its own group
   const extra = Object.fromEntries(['night', 'day', 'packed'].map(n => [n, add(group())]));
-  const sc = suitcase({ col: '#8a3f3a' }); sc.root.position.set(-3.0, 0, 1.4); sc.root.rotation.y = Math.PI / 2; extra.day.add(sc.root);
+  const sc = suitcase({ col: '#4d5e6e' }); sc.root.position.set(-3.0, 0, 1.4); sc.root.rotation.y = Math.PI / 2; extra.day.add(sc.root);
   [[-2.45, '#2f8f5a'], [-2.28, '#316ea2']].forEach(([x, c]) => { const u = cup({ col: '#f4ecd8' }); u.root.position.set(x, 0.95, 0.45); u.root.scale.setScalar(1.25); extra.day.add(u.root); const band = new Kit({ line: 0 }); band.cyl(0.047, 0.043, 0.035, c, x, 1.0, 0.45, { s: 14, solid: false }); band.build(extra.day); });
   const bx = new Kit({ line: 1 }); for (const [x, y, ry] of [[-2.47, 1.11, 0.08], [-1.98, 1.11, -0.1]]) { bx.box(0.42, 0.3, 0.34, '#c9914e', x, y, 0.3, { ry }); bx.box(0.43, 0.06, 0.09, '#f0d9a8', x, y + 0.13, 0.3, { ry, line: 0.4, solid: false }); } bx.build(extra.packed);
   const pale = new Kit({ line: 0 }); for (const [x, y, w, h] of [[0.2, 2.55, 0.42, 0.34], [2.78, 2.62, 0.34, 0.44], [-2.9, 2.5, 0.3, 0.4]]) pale.box(w, h, 0.008, '#4a86b4', x, y, 0.006, { solid: false }); pale.box(0.34, 0.018, 0.012, '#e8d8a8', -3.12, 1.62, 3.0, { solid: false }).box(0.022, 0.92, 0.008, '#e8d8a8', -3.085, 1.1, 2.98, { solid: false }); pale.box(0.2, 0.012, 0.13, '#d9b06a', 0.55, 0.955, 0.4, { solid: false }).box(0.04, 0.008, 0.02, '#c9ccd4', 0.6, 0.967, 0.4, { solid: false }); pale.build(extra.packed);

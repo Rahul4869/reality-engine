@@ -281,7 +281,7 @@ CAST_TEXT = {"hero": "curly dark hair, glasses, a green cardigan, one orange soc
              "hero_old": "the hero at 65, grey thinner curls, same glasses, same green cardigan darned at the elbow, slightly bent",
              "mayor": "white hair combed back, a blue suit with gold buttons, a red tie", "waiter": "dark hair combed back, a small moustache, a purple jacket, a red tie", "barber": "bald, a wide red moustache, a mint green jacket",
              "gymman": "a broad man, short blond hair, a pink sports shirt, teal trousers", "oldman": "an old man, thin white hair, glasses, an orange cardigan", "firechief": "a fire chief, a yellow helmet, a moustache, a red coat", "nurse": "a nurse in turquoise, red hair in a bun",
-             "referee": "a bald referee in a yellow shirt", "player": "a football player in a red shirt", "player2": "a football player in a blue shirt", "teacher": "a teacher, hair in a bun, red glasses, a pink cardigan", "mum": "a woman, red hair in a tail, a blue coat"}
+             "referee": "a bald referee in a yellow shirt", "player": "a football player in a red shirt", "player2": "a football player in a blue shirt", "teacher": "a teacher, hair in a bun, red glasses, a pink cardigan", "mum": "a woman, red hair in a tail, a blue coat", "boy": "a boy of seven, short ginger hair, a blue shirt, orange trousers"}
 CAST_ALSO = {"boss": "grubb"}      # a name the stage draws as one of them
 
 

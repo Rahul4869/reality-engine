@@ -8,7 +8,7 @@ read = lambda name: open(os.path.join(STAGE, name), encoding="utf-8").read()
 MORE = re.findall(r"^  (\w+): of\(", read("people_more.js"), re.M)
 
 def test_every_added_part_has_words_and_a_voice():
-    assert MORE == ["mayor", "waiter", "barber", "gymman", "oldman", "firechief", "nurse", "referee", "player", "player2", "teacher", "mum"]
+    assert MORE == ["mayor", "waiter", "barber", "gymman", "oldman", "firechief", "nurse", "referee", "player", "player2", "teacher", "mum", "boy"]
     for n in MORE:
         assert n in SR.CAST_TEXT and SR.in_cast(n), n
         assert n in CF.CAST_VOICE, n
