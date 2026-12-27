@@ -16,7 +16,39 @@ FAR = re.compile(r"cricket|^bee$|^fly$|gulls|hail|pigeons|rain|_far$|leaves|wind
 AIR = ((r"\bsnow\w*|\bblizzard", "snow"), (r"\brain\w*|\bstorm\w*|\bdownpour", "rain"))      # what the scene itself says lies in its air; else it is the dust in the light
 
 
+# ------------------------------------------------------------------ a film of the stage: a protected hold stands on purpose
+HOLDS_MOST, HOLDS_ALL_S = 3, 4.0      # of one film: so many holds and so many seconds of them are wanted stillness; more is a film that stands still
+
+
+def _wanted(rows):
+    """[(row, share of its shot, seconds, wanted?)] of every protected hold of a film, in the order of its rows: wanted while the film has had no more than the most."""
+    from whatifs import stagerows as SR
+    n, all_s, out = 0, 0.0, []
+    for i, r in enumerate(rows):
+        for at, secs, _who in SR.holds(r) if isinstance(r, dict) else []:
+            n += 1; all_s += secs; out.append((i, at, secs, n <= HOLDS_MOST and all_s <= HOLDS_ALL_S + 1e-9))
+    return out
+
+
+def hold_faults(rows):
+    """[(row, why)] of the protected holds over the most, each a fault the writer gets back."""
+    return [(i, f"this hold is one too many: at most {HOLDS_MOST} holds a film and {HOLDS_ALL_S:g} s in all") for i, _at, _secs, ok in _wanted(rows) if not ok]
+
+
+def wanted_stills(rows, clock):
+    """[[from, to]] film seconds in which the picture may stand because a wanted hold says so (comiccheck)."""
+    from whatifs import comicwrite as CW
+    start = [CW._start(r, clock) for r in rows]; ends = start[1:] + [clock["words"][-1]["t1"] if clock.get("words") else 0.0]; out = []
+    for i, at, secs, ok in _wanted(rows):
+        a = start[i] + at * (ends[i] - start[i])
+        if ok and min(ends[i], a + secs) > a: out.append([round(a, 3), round(min(ends[i], a + secs), 3)])
+    return out
+
+
 # ------------------------------------------------------------------ who stands there
+STILL_SPARE = 5.0      # 27 Dec 2026: the finished film measured up to 3.2 per cent more than its shots together (22.1 -> 25.3, 22.2 -> 25.1) and was held when all of it was paid: the mending goes on until there is room
+
+
 def loose(pic, wd, name):
     """(the place without its figures, [(figure with its see-through ground, (left, top, right, bottom) of it in shares, the dot of the picture at which it begins)], what each of them holds: see _held) of one picture, back to front. Raises when there is no clean cut."""
     import cv2, numpy as np
@@ -200,7 +232,7 @@ def mended(st, pl, bare, shown, hits, units, wd, ep=None, silences=()):
         if c not in known: known[c] = (FJ.still_time(c), CAM.stands(c))
         return known[c]
     def film(): return tuple(round(sum(look(k)[i] * secs[k - 1] for k in count) / max(0.1, sum(secs[k - 1] for k in count)), 1) for i in (0, 1))
-    over = lambda v: v[0] > RUN.STILL_MOST or v[1] > RUN.STANDS_MOST
+    over = lambda v: v[0] > RUN.STILL_MOST - STILL_SPARE or v[1] > RUN.STANDS_MOST
     try:
         was = now = film(); laid = SF.laid(st)      # one whose stage fell is a picture that stands like any other
         slow = [float(s.get("slow") or 1.0) for s in rows]; life, stopped = {}, _halted(rows, hits); stand = sorted((k for k in count if look(k)[1] >= 50.0 and k not in stopped and k not in laid), key=lambda k: -secs[k - 1]); starts = {k: _starts(xs[k - 1], rows[k - 1], hits, units) for k in stand}
