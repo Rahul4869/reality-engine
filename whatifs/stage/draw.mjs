@@ -12,8 +12,7 @@ if (!exe) { console.log('no browser found: set CHROME to its path'); process.exi
 // THE DIVE: the page mixes the two pictures at such a cut, so each side it needs is drawn first as a still of its own paper (bare=1), by this same file: one scene, two and the cloud go alike. A side whose way is not clear leaves no still.
 const stills = fs.mkdtempSync(path.join(os.tmpdir(), 'dive_')), dived = new Set(), asked = a.at ? a.at.split(',').map(Number) : Array.from({ length: Z - A }, (_, k) => A + k);
 if (!a.bare) for (const c of diveCuts(paper)) { const lo = outOf25(paper, c.at - DIVE_FRAMES), hi = outOf25(paper, c.at + DIVE_FRAMES); if (!asked.some(n => n >= lo && n < hi)) continue; for (let n = lo; n < hi; n++) dived.add(n);
-  for (const [side, here] of [['from', c.out !== null], ['to', c.in !== null]]) {
-    if (here && (c.out === null || c.in === null)) continue;      // of two scene files only the other one's picture is wanted
+  for (const [side, here] of [['from', c.out !== null], ['to', c.in !== null]]) {      // both sides, its own too: the page plans a side only where its still was kept
     const p = here ? paper : c.paper, n = here ? outOf25(p, side === 'from' ? c.at - 1 : c.at) : outOf25(p, side === 'from' ? p.frames - 1 : 0), dir = path.join(stills, `${c.at}_${side}`), sheet = `${dir}.json`; fs.writeFileSync(sheet, JSON.stringify(p));
     const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2).filter(s => !/^(paper|out|from|to|at|procs)=/.test(s)), `paper=${sheet}`, `out=${dir}`, `at=${n}`, 'procs=1', 'bare=1'], { encoding: 'utf8' });
     let got; try { got = JSON.parse(r.stdout.trim().split('\n').pop()); } catch {} if (!got || got.missing) throw new Error(`the still of a dive is missing: ${got?.why || r.stderr || r.stdout}`);
