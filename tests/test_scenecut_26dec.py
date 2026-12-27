@@ -304,4 +304,4 @@ def test_the_log_says_why_no_short_is_started_and_when_a_film_can_give_none(road
 
 def test_the_writer_is_told_that_one_room_holds_a_question_and_its_answer():
     from whatifs import comicwrite as CW, storyshort as SS
-    l4 = next(l for l in SS._file("LONG_LAW.md").splitlines() if l.startswith("L4.")); assert "very next line answers it" in l4 and f"{SC.RUN_S[0]:g} to {CW.PLACE_MOST_S:g} s" in l4 and "two people in the picture" in l4 and SC.RUN_S[0] < CW.PLACE_MOST_S <= SC.RUN_S[1]
+    l4 = next(l for l in SS._file("LONG_LAW.md").splitlines() if l.startswith("L4.")); assert "the next line answers" in l4 and f"{SC.RUN_S[0]:g} to {CW.PLACE_MOST_S:g} s" in l4 and "one of two people asks" in l4 and SC.RUN_S[0] < CW.PLACE_MOST_S <= SC.RUN_S[1]
