@@ -155,7 +155,7 @@ def carded(path_frames, word, at, px=64):
 
 def test_the_words_of_an_insert_are_read_and_their_size_is_the_notes(monkeypatch):
     seen = []; monkeypatch.setattr(CC, "_frame_at", lambda path, t: np.zeros((1080, 1920, 3), np.uint8))
-    def read(frame, s, turns=(0,), most=260): seen.append(s); return {"found": s != "HIDDEN", "score": 0.9, "box": (0, 100, 200, 200), "px": 80, "contrast": 9.0}
+    def read(frame, s, turns=(0,), most=260, least=20): seen.append(s); return {"found": s != "HIDDEN", "score": 0.9, "box": (0, 100, 200, 200), "px": 80, "contrast": 9.0}
     monkeypatch.setattr(CC, "read_words", read)
     ins = lambda i, what, text: row(i, kind="insert", insert={"what": what, "text": text, "with": ""})
     r = rec([ins(0, "number", "300 spoons"), ins(1, "clock", "9:41 too late"), ins(2, "note", "HIDDEN"), ins(3, "list", "first; second")])
