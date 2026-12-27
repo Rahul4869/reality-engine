@@ -149,7 +149,7 @@ def month_films():
     from whatifs import costguard as CG, governor as G, storyrun as STR, storyshort as STY
     if not STY.on(): return max(1, S("SHORTS_PER_MONTH", int))
     long = G.max_long_videos() * G.long_price() if G.long_first() else min(S("SET_FILMS_MONTH", int), G.max_long_videos()) * S("SET_COST_MAX_INR", float) if S("SET_ON", bool) else 0.0
-    one = G.redrawn_inr() if G.short_redrawn() else CG.total(CG.lines("short", fmt=STR.FORM))
+    one = G.redrawn_inr() if G.short_redrawn() else CG.total(CG.paid_steps("short"))
     return max(1, min(31, G.shorts_plan(), int((G.month_room_inr() - S("MONTH_RESERVE_INR", float) - long) / max(1.0, one))))
 
 def long_planned():
@@ -164,7 +164,11 @@ def paper_claude_inr():
     from whatifs import governor as G
     CW = G.road("comicwrite")
     if CW is None: return 0.0
-    return float(sum(CW.inr(v) for k, v in CW.STEP_INR.items() if CW.answers(CW.ROLE[k][0])[0] == "c"))
+    try:                                            # the one list (costguard.paid_steps): its writing lines that Claude answers, at the full price
+        from whatifs import costguard as CG
+        return float(sum(x["usual_inr"] for x in CG.paid_steps("long") if x["key"].startswith("writing_") and x.get("claude")))
+    except Exception:
+        return float(sum(CW.inr(v) for k, v in CW.STEP_INR.items() if CW.answers(CW.ROLE[k][0])[0] == "c"))
 
 def month_need_usd():
     """What a month asks of Claude: the long films planned times their writing, each planned Short's own Claude lines of the one cost model (a redrawn scene has none), and one repair. In whole five dollars."""

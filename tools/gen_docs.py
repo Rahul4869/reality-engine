@@ -421,10 +421,28 @@ def drift():
     i = next((k for k in range(min(len(a), len(b))) if a[k] != b[k]), min(len(a), len(b)))
     return f"docs/CURRENT/SYSTEM.md differs from the code at line {i + 1} (run python tools/gen_docs.py): code says '{(b[i] if i < len(b) else '<end>')[:110]}'"
 
+MONTH_OUT = os.path.join(ROOT, "docs", "MONTH_MONEY.md")
+
+MONTH_START_CELLS = {"COMIC_ON": "TRUE", "SCENE_ON": "TRUE", "STORY_3D_ON": "FALSE"}      # the cells of the Resume day, so the page tells the month that will really run
+
+def render_month_money():
+    """The January table (docs/MONTH_MONEY.md), made by whatifs/costguard.month_money_text from the shipped cells with the start day's laid over them, on the paper's day, whatever day it is made."""
+    with paper_day():
+        from whatifs import core
+        old, read14 = core._settings_cache, core.settings; ship14 = {k: v[0] for k, v in core.DEFAULTS.items()}; ship14.update(MONTH_START_CELLS); core.settings = lambda refresh=False: ship14
+        try:
+            from whatifs import costguard as CG, governor as G
+            shorts = G.redrawn_shorts; G.redrawn_shorts = lambda: [{}]      # the month that will run: its Shorts are scenes of the long films drawn again, though none is made yet on the paper's day
+            try: return CG.month_money_text()
+            finally: G.redrawn_shorts = shorts
+        finally: core._settings_cache, core.settings = old, read14
+
 def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8", newline="\n") as f: f.write(render())
     print("wrote docs/CURRENT/SYSTEM.md")
+    with open(MONTH_OUT, "w", encoding="utf-8", newline="\n") as f: f.write(render_month_money())
+    print("wrote docs/MONTH_MONEY.md")
     return 0
 
 if __name__ == "__main__":

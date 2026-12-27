@@ -697,7 +697,13 @@ def long_kept(now=None, left=None, pace=True):
 def long_price(margin=False):
     """What one of long_kept's long films costs (long films first: COMIC_KEEP_INR, what the last ones really cost, never above COMIC_FILM_MAX_INR, its own stop): while the stories run the most a set's film may cost (its own stop, so no margin on top), else the old long video's estimate, with the safety margin when it is asked for."""
     from whatifs import storyshort as STY
-    if long_first(): return _kept_inr("COMIC_KEEP_INR", S("COMIC_FILM_MAX_INR", float))
+    if long_first():
+        kept = _kept_inr("COMIC_KEEP_INR", S("COMIC_FILM_MAX_INR", float))
+        try:                                            # the month keeps a film at the one list's most, never above what is kept for it
+            from whatifs import costguard as CG
+            return min(kept, round(sum(x["inr"] for x in CG.paid_steps("long", most=True)), 2))
+        except Exception as e:
+            log(f"what one long film may cost was not read from the one list ({str(e)[:100]}): the kept figure stands", "WARN"); return kept
     return S("SET_COST_MAX_INR", float) if STY.on() else full_episode_inr() * (S("BUDGET_SAFETY_MARGIN", float) if margin else 1.0)
 
 # ---------------------------------------------------------------- 26 Dec 2026: WHAT IS KEPT FOLLOWS WHAT A FILM REALLY COSTS (rulings 4 and 8). No stop moves: the keeps are only what the month's sums count

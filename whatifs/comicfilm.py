@@ -140,15 +140,9 @@ def look_inr(sec, most=False):
     return SJ.looks_inr(sec) if most else FJ._worst_inr(sec)
 
 def writing_inr(no8=False, most=False):
-    """The script: at its usual price (comicwrite's rupees of each step), or at its most (every call of every step at its own stop, comicwrite.most, with the law read whole)."""
-    from whatifs import comicwrite as CW
-    steps = [k for k in CW.STEP_INR if k != "moments" and not (no8 and k in CW.LEFT_OUT)]      # the moments step comes after the voices and is not writing: no stop of the writing changes for it
-    if not most: return float(sum(CW.inr(CW.STEP_INR[k]) for k in steps)) + CW.repair_inr()      # one mend of the paper by the film's laws is usual
-    try: system = CW._prompt(CW.ROOM, CW.law())
-    except Exception: system = CW.ROOM
-    out = 0.0
-    for k in steps: n = CW.CALLS.get(k, 1); role = CW.ROLE[k][0]; out += n * CW.most(role, system, "", CW.sized(role, CW.inr(CW.STEP_INR[k]) / n, system, ""))
-    return out + CW.REPAIRS * CW.repair_inr()
+    """The script: at its usual price (comicwrite's rupees of each step), or at its most (every call of every step at its own stop, comicwrite.most, with the law read whole). Read from the one list (costguard.paid_steps): its writing lines, the moments step after the voices left out."""
+    from whatifs import costguard as CG
+    return round(sum(x["inr"] for x in CG.paid_steps("long", most=most, no8=no8) if x["key"].startswith("writing_") and x["key"] not in ("writing_plots", "writing_rooms", "writing_moments")), 2)
 
 ORDER = ("script", "voice", "pictures", "check", "door")
 ORDER_S = (540.0, 600.0)        # Job 80: the paper is ordered at so many seconds (comicwrite.order_s); before there is a voice the plan reckons with the top of it (the hold stays SECONDS)
@@ -186,15 +180,18 @@ def _two_plots(p):
     return CW.OWN_TRIES if p["two"] else (1, 1)
 
 def plan_inr(sec=None, no8=False, pictures=None):
-    """{step: rupees} of a whole film at today's usual prices, as the plan before the script reckons it (sec = ORDER_S[1] when None)."""
+    """{step: rupees} of a whole film at today's usual prices, as the plan before the script reckons it (sec = ORDER_S[1] when None). Its steps are read from the one list (costguard.paid_steps); the painted places and covers stand in the stop's price, not in this plan."""
+    from whatifs import costguard as CG
     sec = float(sec or ORDER_S[1]); n = pictures_most({}) if pictures is None else pictures
-    out = {"writing": writing_inr(no8), "voices": voice_inr(sec), "pictures": n * picture_inr(), "second look": look_inr(sec), "door's look": look_inr(sec)}
+    by = {x["key"]: x for x in CG.paid_steps("long", seconds=sec, pictures=n, no8=no8)}
+    out = {"writing": writing_inr(no8), "voices": by["voices"]["inr"], "pictures": by["pictures"]["inr"], "second look": by["looks"]["unit_inr"], "door's look": by["looks"]["unit_inr"]}
     return dict(out, all=round(sum(out.values()), 2))
 
 def price_inr(p):
-    """TODAY'S PRICE OF THE WHOLE FILM at its most, whatever is spent already: its writing, its voices, every picture it buys and every look of its check, each call at its own stop, at today's prices."""
+    """TODAY'S PRICE OF THE WHOLE FILM at its most, whatever is spent already, read from the one list (costguard.paid_steps): its writing and plots, its rooms, its voices, every picture it buys, its painted places and covers and every look of its check, each call at its own stop, at today's prices."""
+    from whatifs import costguard as CG
     f = p.get("flags") or {}; sec = float(p.get("seconds") or SECONDS[1]); n = int(p["pictures_all"] if "pictures_all" in p else pictures_most(p))
-    return writing_inr(f.get("no8"), most=True) + _plot_inr(p) + voice_inr(sec - float(p.get("silent") or 0), f.get("cheap"), most=True) + n * picture_inr() + (2 + ROUNDS + 2 * int(p.get("again") or 0)) * look_inr(sec, most=True)
+    return round(sum(x["inr"] for x in CG.paid_steps("long", most=True, two_plots=bool(p.get("two")), seconds=sec, pictures=n, no8=f.get("no8"), again=int(p.get("again") or 0), voice_cheap=bool(f.get("cheap")), silent_s=float(p.get("silent") or 0))), 2)
 
 def _out(fid):
     """What the open orders of this film may cost (tab Orders_Out): an order that a killed job left out is counted at its highest price until it is booked."""
