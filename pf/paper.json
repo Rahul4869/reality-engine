@@ -1,0 +1,687 @@
+{
+ "title": "What If Your Pencil Said No?",
+ "lines": [
+  {
+   "who": "hero",
+   "place": "office",
+   "face": "scared",
+   "tone": "stiff",
+   "say": "Could I borrow your pencil?"
+  },
+  {
+   "who": "Grubb",
+   "place": "office",
+   "at": 2.0,
+   "face": "angry",
+   "tone": "low",
+   "say": "Pencil? This is my only pencil."
+  },
+  {
+   "who": "hero",
+   "place": "office",
+   "at": 4.0,
+   "face": "scared",
+   "tone": "stiff",
+   "say": "Just one minute?"
+  },
+  {
+   "who": "Grubb",
+   "place": "office",
+   "at": 6.0,
+   "face": "calm",
+   "tone": "low",
+   "say": "Fine. But bring it back sharp."
+  },
+  {
+   "who": "hero",
+   "place": "office",
+   "at": 9.0,
+   "face": "happy",
+   "tone": "quick",
+   "say": "Thank you. You are a very kind man today, sir."
+  },
+  {
+   "who": "Grubb",
+   "place": "office",
+   "at": 13.0,
+   "face": "angry",
+   "tone": "low",
+   "say": "Write it down: pencil returned before noon. Sign."
+  },
+  {
+   "who": "hero",
+   "place": "office",
+   "at": 18.0,
+   "face": "happy",
+   "tone": "smile",
+   "say": "Deal."
+  },
+  {
+   "who": "Grubb",
+   "place": "office",
+   "at": 21.0,
+   "face": "sly",
+   "tone": "wicked",
+   "say": "And my old eraser?"
+  }
+ ],
+ "people": [],
+ "rows": [
+  {
+   "line": 0,
+   "word": 0,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "evening",
+   "camera": {
+    "view": "left",
+    "on": "hero",
+    "size": "waist",
+    "move": "still",
+    "join": null
+   },
+   "who": [
+    {
+     "person": "hero",
+     "spot": "aisle",
+     "to_spot": null,
+     "action": "give",
+     "target": null,
+     "faces": null,
+     "face": "scared",
+     "holds": "spoon"
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [
+    {
+     "at": 0.7,
+     "who": 0,
+     "action": null,
+     "face": "happy",
+     "faces": null
+    }
+   ],
+   "wants": "one of them seen from the door",
+   "sound": ""
+  },
+  {
+   "line": 1,
+   "word": 0,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "evening",
+   "camera": {
+    "view": "left",
+    "on": "all",
+    "size": "whole",
+    "move": "still",
+    "join": null
+   },
+   "who": [
+    {
+     "person": "Grubb",
+     "spot": "window",
+     "to_spot": null,
+     "action": "talk",
+     "target": null,
+     "faces": "hero",
+     "face": "angry",
+     "holds": null
+    },
+    {
+     "person": "hero",
+     "spot": "aisle",
+     "to_spot": null,
+     "action": "listen",
+     "target": null,
+     "faces": "Grubb",
+     "face": "scared",
+     "holds": null
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [
+    {
+     "at": 0.7,
+     "who": 1,
+     "action": null,
+     "face": "surprised",
+     "faces": null
+    }
+   ],
+   "wants": "wants to see what comes next",
+   "sound": "",
+   "near": {
+    "Grubb": "hero"
+   }
+  },
+  {
+   "line": 2,
+   "word": 0,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "evening",
+   "camera": {
+    "view": "left",
+    "on": "hero",
+    "size": "waist",
+    "move": "still",
+    "join": null,
+    "over": "Grubb"
+   },
+   "who": [
+    {
+     "person": "hero",
+     "spot": "aisle",
+     "to_spot": null,
+     "action": "talk",
+     "target": null,
+     "faces": "Grubb",
+     "face": "scared",
+     "holds": null
+    },
+    {
+     "person": "Grubb",
+     "spot": "window",
+     "to_spot": null,
+     "action": "listen",
+     "target": null,
+     "faces": "hero",
+     "face": "calm",
+     "holds": null
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [],
+   "wants": "wants to see what comes next",
+   "sound": "",
+   "near": {
+    "Grubb": "hero"
+   }
+  },
+  {
+   "line": 3,
+   "word": 0,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "evening",
+   "camera": {
+    "view": "left",
+    "on": "Grubb",
+    "size": "whole",
+    "move": "still",
+    "join": null
+   },
+   "who": [
+    {
+     "person": "Grubb",
+     "spot": "window",
+     "to_spot": null,
+     "action": "point",
+     "target": null,
+     "faces": null,
+     "face": "calm",
+     "holds": null
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [
+    {
+     "at": 0.6,
+     "who": 0,
+     "action": null,
+     "face": "sly",
+     "faces": null
+    }
+   ],
+   "wants": "one of them seen from the door",
+   "sound": ""
+  },
+  {
+   "line": 3,
+   "word": 1,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "evening",
+   "camera": {
+    "view": "left",
+    "on": "Grubb",
+    "size": "waist",
+    "move": "still",
+    "join": null,
+    "over": "hero"
+   },
+   "who": [
+    {
+     "person": "hero",
+     "spot": "aisle",
+     "to_spot": null,
+     "action": "listen",
+     "target": null,
+     "faces": "Grubb",
+     "face": "surprised",
+     "holds": null
+    },
+    {
+     "person": "Grubb",
+     "spot": "window",
+     "to_spot": null,
+     "action": "shrug",
+     "target": null,
+     "faces": "hero",
+     "face": "calm",
+     "holds": null
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [
+    {
+     "at": 0.5,
+     "who": 0,
+     "action": null,
+     "face": "happy",
+     "faces": null
+    }
+   ],
+   "wants": "wants to see what comes next",
+   "sound": "",
+   "near": {
+    "Grubb": "hero"
+   }
+  },
+  {
+   "line": 4,
+   "word": 0,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "evening",
+   "camera": {
+    "view": "left",
+    "on": "hero",
+    "size": "face",
+    "move": "still",
+    "join": null,
+    "over": "Grubb"
+   },
+   "who": [
+    {
+     "person": "hero",
+     "spot": "aisle",
+     "to_spot": null,
+     "action": "talk",
+     "target": null,
+     "faces": "Grubb",
+     "face": "happy",
+     "holds": null
+    },
+    {
+     "person": "Grubb",
+     "spot": "window",
+     "to_spot": null,
+     "action": "hold",
+     "target": null,
+     "faces": "hero",
+     "face": "calm",
+     "holds": "pencil"
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [],
+   "wants": "wants to see what comes next",
+   "sound": "",
+   "near": {
+    "Grubb": "hero"
+   }
+  },
+  {
+   "line": 4,
+   "word": 4,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "evening",
+   "camera": {
+    "view": "left",
+    "on": "hero",
+    "size": "waist",
+    "move": "still",
+    "join": null
+   },
+   "who": [
+    {
+     "person": "hero",
+     "spot": "aisle",
+     "to_spot": null,
+     "action": "reach",
+     "target": null,
+     "faces": null,
+     "face": "happy",
+     "holds": null
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [
+    {
+     "at": 0.6,
+     "who": 0,
+     "action": null,
+     "face": "sly",
+     "faces": null
+    }
+   ],
+   "wants": "one of them seen from the door",
+   "sound": ""
+  },
+  {
+   "line": 5,
+   "word": 0,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "evening",
+   "camera": {
+    "view": "left",
+    "on": "Grubb",
+    "size": "whole",
+    "move": "still",
+    "join": null
+   },
+   "who": [
+    {
+     "person": "Grubb",
+     "spot": "window",
+     "to_spot": null,
+     "action": "talk",
+     "target": null,
+     "faces": null,
+     "face": "angry",
+     "holds": "pencil"
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [
+    {
+     "at": 0.6,
+     "who": 0,
+     "action": null,
+     "face": "sad",
+     "faces": null
+    }
+   ],
+   "wants": "one of them seen from the door",
+   "sound": ""
+  },
+  {
+   "line": 5,
+   "word": 3,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "evening",
+   "camera": {
+    "view": "left",
+    "on": "Grubb",
+    "size": "waist",
+    "move": "still",
+    "join": null
+   },
+   "who": [
+    {
+     "person": "hero",
+     "spot": "aisle",
+     "to_spot": null,
+     "action": "listen",
+     "target": null,
+     "faces": "Grubb",
+     "face": "scared",
+     "holds": null
+    },
+    {
+     "person": "Grubb",
+     "spot": "window",
+     "to_spot": null,
+     "action": "talk",
+     "target": null,
+     "faces": "hero",
+     "face": "angry",
+     "holds": null
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [
+    {
+     "at": 0.6,
+     "who": 0,
+     "action": null,
+     "face": "calm",
+     "faces": null
+    }
+   ],
+   "wants": "wants to see what comes next",
+   "sound": ""
+  },
+  {
+   "line": 5,
+   "word": 7,
+   "kind": "insert",
+   "place": "office",
+   "set": "office",
+   "light": "evening",
+   "camera": {
+    "view": "front",
+    "on": "all",
+    "size": "thing",
+    "move": "still",
+    "join": null
+   },
+   "who": [],
+   "things": [],
+   "insert": {
+    "what": "note",
+    "text": "PENCIL BACK BEFORE NOON",
+    "with": ""
+   },
+   "beats": [],
+   "wants": "wants to see what comes next",
+   "sound": ""
+  },
+  {
+   "line": 6,
+   "word": 0,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "evening",
+   "camera": {
+    "view": "left",
+    "on": "hero",
+    "size": "face",
+    "move": "still",
+    "join": null
+   },
+   "who": [
+    {
+     "person": "hero",
+     "spot": "aisle",
+     "to_spot": null,
+     "action": "talk",
+     "target": null,
+     "faces": "Grubb",
+     "face": "happy",
+     "holds": null
+    },
+    {
+     "person": "Grubb",
+     "spot": "window",
+     "to_spot": null,
+     "action": "listen",
+     "target": null,
+     "faces": "hero",
+     "face": "calm",
+     "holds": null
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [
+    {
+     "at": 0.35,
+     "who": 0,
+     "action": null,
+     "face": "scared",
+     "faces": null
+    },
+    {
+     "at": 0.75,
+     "who": 0,
+     "action": null,
+     "face": "sad",
+     "faces": null
+    }
+   ],
+   "wants": "wants to see what comes next",
+   "sound": "",
+   "near": {
+    "Grubb": "hero"
+   }
+  },
+  {
+   "line": 7,
+   "word": 0,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "evening",
+   "camera": {
+    "view": "left",
+    "on": "all",
+    "size": "waist",
+    "move": "still",
+    "join": null
+   },
+   "who": [
+    {
+     "person": "Grubb",
+     "spot": "window",
+     "to_spot": null,
+     "action": "talk",
+     "target": null,
+     "faces": "hero",
+     "face": "sly",
+     "holds": null
+    },
+    {
+     "person": "hero",
+     "spot": "aisle",
+     "to_spot": null,
+     "action": "listen",
+     "target": null,
+     "faces": "Grubb",
+     "face": "scared",
+     "holds": null
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [],
+   "wants": "wants to see what comes next",
+   "sound": "",
+   "near": {
+    "Grubb": "hero"
+   }
+  },
+  {
+   "line": 7,
+   "word": 2,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "evening",
+   "camera": {
+    "view": "left",
+    "on": "hero",
+    "size": "face",
+    "move": "still",
+    "join": null
+   },
+   "who": [
+    {
+     "person": "hero",
+     "spot": "aisle",
+     "to_spot": null,
+     "action": "idle",
+     "target": null,
+     "faces": "down",
+     "face": "scared",
+     "holds": null
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [
+    {
+     "at": 0.6,
+     "who": 0,
+     "action": null,
+     "face": "sad",
+     "faces": null
+    }
+   ],
+   "wants": "one of them seen from the door",
+   "sound": ""
+  }
+ ],
+ "rooms": [
+  {
+   "place": "office",
+   "set": "office"
+  }
+ ],
+ "chapters": [
+  {
+   "name": "Part 1",
+   "line": 0
+  }
+ ],
+ "cover_order": {
+  "a": {
+   "line": 0,
+   "hero": "hero",
+   "hero_face": "sly",
+   "other": "Grubb",
+   "other_face": "scared",
+   "thing": "a note",
+   "words": "MY PENCIL"
+  },
+  "b": {
+   "line": 0,
+   "hero": "hero",
+   "hero_face": "sly",
+   "other": "Grubb",
+   "other_face": "angry",
+   "thing": "a note",
+   "words": "MY PENCIL"
+  }
+ },
+ "desc": "Two men and a pencil.",
+ "tags": [
+  "what if",
+  "pencil"
+ ]
+}
