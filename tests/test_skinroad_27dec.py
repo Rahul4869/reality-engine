@@ -265,7 +265,9 @@ def test_art_in_takes_every_good_asset_of_the_draft_painted_release_and_refuses_
         def raise_for_status(self): pass
         def json(self): return rels
     assert [m["name"] for m in AI._release_assets("o/r", "tok", get=lambda url, headers=None, timeout=None: Resp())] == names
-    data = {"u0": png, "u1": png, "u2": b'{"sly": {}}', "u3": png, "u4": b"not a png", "u5": b"small", "u6": png}
+    from tests.test_artmouth_28dec import RIGHT, _face_png, _list_bytes      # a head goes in only with its own measured mouth box (28 Dec 2026)
+    head = _face_png()
+    data = {"u0": png, "u1": head, "u2": _list_bytes(sly=RIGHT), "u3": png, "u4": b"not a png", "u5": b"small", "u6": png}
     fetched, store = [], {WALL: b"old wall"}
     def download(m): fetched.append(m["url"]); return data[m["url"]]
     def put(name, blob):
