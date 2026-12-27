@@ -166,6 +166,7 @@ DIVE_BUILT = {"airport": ("clock",), "bathroom": ("mirror",), "bedroom": ("windo
 CROWDS_MOST, CROWD_ONE, CROWD_ALL, ANIMALS_MOST = 3, 20, 30, 3      # of one picture: groups, people in a group, people in all (crowd_check.mjs: 30 stay under its 60,000 triangles), animals
 CROWD_SCENES = 2                # so many scenes of a film may have a crowd the writer asked for (the desk, 26 Dec 2026)
 OPTIONAL = ("crowd", "animals", "near", "outside", "effects")      # a row may carry them; "effects": false = a serious moment, no drawn burst, dust or splash in it (effects.js); "outside": true = who speaks here is only heard (behind a shut door, on the telephone); "crowd": [] = this place is empty on purpose; "near": {person: person} = the first stands beside the second, turned to each other (whatifs/talk.py lays it)
+CORNER = re.compile(r"[ -~]{1,14}")      # "corner": {"text": "23:59:51", "run": true}: a clock (run = it goes on with the picture) or two words small in the upper corner of a moving picture (whatifs/stage/insert.js); no writer is told of it
 OWN = re.compile(r"[a-z][a-z0-9_]{0,23}")      # "own": the name of a moment typed by hand (whatifs/stage/own_<name>.js); no writer is told of it
 KEYS = ("line", "word", "kind", "place", "set", "light", "camera", "who", "things", "insert", "beats", "wants", "sound")
 PERSON = ("person", "spot", "to_spot", "action", "target", "faces", "face", "holds")
@@ -235,12 +236,16 @@ def holds(row):
 
 def clean(row):
     """The row with its crowd and animals in words the drawer knows: a wrong name is left out, a wrong deed becomes a plain one, a wrong number or animal goes. Never a reason to hold a film."""
-    if not isinstance(row, dict) or not any(k in row for k in OPTIONAL + ("own",)): return row
+    if not isinstance(row, dict) or not any(k in row for k in OPTIONAL + ("own", "corner")): return row
     row = dict(row); of = row.get("set") or row.get("place"); spots = spots_of(of); people = [p.get("person") for p in row.get("who") or [] if isinstance(p, dict)]; first = people[0] if people else None
     known = lambda x, names: {k: x[k] for k in ("target", "from", "to", "spot", "near", "leash") if isinstance(x.get(k), str) and x[k] in names[k]}
     for k in OPTIONAL:
         if k in row and k not in ("near", "outside", "effects") and not isinstance(row[k], list): row.pop(k)      # null = the writer said nothing
     if "own" in row and not (isinstance(row["own"], str) and OWN.fullmatch(row["own"])): row.pop("own")
+    if "corner" in row:
+        c = row["corner"] if isinstance(row["corner"], dict) else {}; x = str(c.get("text") or "").strip()
+        if CORNER.fullmatch(x): row["corner"] = {"text": x, **({"run": True} if c.get("run") is True else {})}
+        else: row.pop("corner")
     if "outside" in row and row["outside"] is not True: row.pop("outside")
     if "effects" in row and row["effects"] is not False: row.pop("effects")
     if "near" in row and not (isinstance(row["near"], dict) and row["near"] and all(isinstance(k, str) and isinstance(v, str) and k in people and v in people for k, v in row["near"].items())): row.pop("near")
@@ -283,7 +288,10 @@ CAST_TEXT = {"hero": "curly dark hair, glasses, a green cardigan, one orange soc
              "brother": "a broad man of 34, short dark curls, trimmed beard, orange bomber jacket, easy stance",
              "girl": "a 9-year-old girl, two bunches of hair, red-and-cream striped jumper, blue dungarees, a plaster on her chin",
              "doctor": "a 45-year-old woman, dark brown skin, short grey-black natural hair, white coat over dark green, stethoscope",
-             "hero_old": "the hero at 65, grey thinner curls, same glasses, same green cardigan darned at the elbow, slightly bent"}
+             "hero_old": "the hero at 65, grey thinner curls, same glasses, same green cardigan darned at the elbow, slightly bent",
+             "mayor": "white hair combed back, a blue suit with gold buttons, a red tie", "waiter": "dark hair combed back, a small moustache, a purple jacket, a red tie", "barber": "bald, a wide red moustache, a mint green jacket",
+             "gymman": "a broad man, short blond hair, a pink sports shirt, teal trousers", "oldman": "an old man, thin white hair, glasses, an orange cardigan", "firechief": "a fire chief, a yellow helmet, a moustache, a red coat", "nurse": "a nurse in turquoise, red hair in a bun",
+             "referee": "a bald referee in a yellow shirt", "player": "a football player in a red shirt", "player2": "a football player in a blue shirt", "teacher": "a teacher, hair in a bun, red glasses, a pink cardigan", "mum": "a woman, red hair in a tail, a blue coat"}
 CAST_ALSO = {"boss": "grubb"}      # a name the stage draws as one of them
 
 
