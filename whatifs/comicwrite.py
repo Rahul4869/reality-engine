@@ -217,13 +217,13 @@ def inr(rs):
     from whatifs.core import S
     fx = S("USD_INR", float) or BASE_USD_INR
     return round(float(rs) * min(SCALE_MOST, max(1.0, fx / BASE_USD_INR)), 2)
-STEP_INR = {"spine": 28, "strangers": 7, "mend": 18, "words": 60, "weak": 14, "readers": 10, "bored": 14, "shots": 31, "reshoot": 7, "moments": 40}      # the usual rupees of each step (steps 2 to 10, and the moments step after the voices: comicfilm._own_moments, not part of the writing)
-ROLE = {"spine": ("story_writer",), "strangers": ("gem_pro", "story_reader"), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
+STEP_INR = {"spine": 28, "guess": 7, "strangers": 7, "mend": 18, "words": 60, "weak": 14, "readers": 10, "bored": 14, "shots": 31, "reshoot": 7, "moments": 40}      # the usual rupees of each step (steps 2 to 10, and the moments step after the voices: comicfilm._own_moments, not part of the writing); the guess (27 Dec 2026) is the strangers' road: two guesses from two thirds of the spine and one judge
+ROLE = {"spine": ("story_writer",), "guess": ("gem_pro", "story_reader"), "strangers": ("gem_pro", "story_reader"), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
         "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader"), "moments": ("story_writer",)}
 MORE_INR = {"choose": 12}       # a step beside the one plain road (L203, item 1471): two readers choose, blind, between the versions of a spine or of the words
 CREDIT_REPAIRS = 2              # so many repairs more while the free credit pays: ten laws are many for two tries
 CREDIT_TRIES = (3, 2)           # so many spines and so many wordings while the free credit pays the paper; else OWN_TRIES
-CALLS = {"strangers": 2, "words": 3, "readers": 2, "shots": 3, "choose": 2}      # calls a step makes; each is sized at its share of the step's rupees
+CALLS = {"guess": 3, "strangers": 2, "words": 3, "readers": 2, "shots": 3, "choose": 2}      # calls a step makes; each is sized at its share of the step's rupees
 LEFT_OUT = ("bored",)                   # the only step that is left out, not held, when the money has no room for it
 REPAIRS = 2                     # the tries to mend a paper that breaks the film's laws (filmlaws); then it is not ready
 LAWS_TOKENS = (14000, 4900)     # one repair: the lines it reads and the lines it writes again
@@ -952,6 +952,10 @@ STRANGER = """You are a stranger. You know nothing of this story but the scenes 
 {"retell": "the story told back in five sentences", "rule": "the one rule of the power, as you understood it", "loss": "what the hero loses, as you understood it",
  "leave": the number of the scene where you would stop listening (0 = nowhere), "next": "what you must know next to stay", "back": true if at the end the hero has back what he gave up}"""
 MEND = """STEP: THE MEND. Two strangers read only the scenes of the spine below. Mend ONLY what they named; change nothing else. Answer ONLY with the whole mended spine, the same JSON."""
+GUESS = """You are a stranger. You know nothing of this story but the scenes below, and they end before the film does. Guess HOW IT ENDS, in one line, as a viewer who has seen only these scenes would. Answer ONLY with this JSON:
+{"guess": "how it ends, one line", "sure": your sureness, 0 to 100}"""
+GUESS_JUDGE = """Below are two guesses at how a story film ends, made from only its first scenes, and then the film's REAL last scenes. Say RIGHT OR WRONG for each guess, in the order given: right only if that guess is how the film really ends. Answer ONLY with this JSON:
+{"right": [true or false, true or false]}"""
 LINE_FORM = """THE FORM OF A LINE: {"say": "at most 14 words", "who": "hero for the hero's own spoken lines, empty for the narrator, else the name", "place": "one word", "new": true if something new happens,
   "seen": "what the picture shows while it is said, one sentence, at most 30 words, made of what we can show", "shown": "words on the carrier or a sign then",
   "make": "one sentence: what one sees, in which place, who does what (only where we cannot show it; at most five in a film)", "hold": seconds of silence after it, 0 to 1.5 (to 3 with a "moment"),
@@ -1043,6 +1047,57 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
     more = (f"\npitch (THE PITCH: its power, its catch, its price and what sticks stay as they are; all else is yours): {pitch}" if pitch else "") + (f"\nwhat our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else "")
     if others: more += "\n\nTHESE ARE WRITTEN ALREADY. Take the idea another way: other clashes, other ways out, another greatest moment.\n" + "\n\n".join(tell(o) for o in others)
     return book.get("spine" if k == 1 else f"spine_{k}", purse, lambda: ask_read(purse, ask, "spine", _system(SPINE), _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", learned(idea.get("trial_lessons")), DESC_ASK), lambda d: read_spine(d, strict=True, last=(list(lost) + [""])[0], title=idea.get("title") or "")))
+
+
+def guess_cut(spine):
+    """The counted place where the guessing stops: the scenes up to about two thirds of the film, so the cut never falls inside the climax at the end."""
+    n = len(spine["scenes"]); return max(1, min(n - 1, round(2 * n / 3)))
+
+
+def read_guess(d):
+    return {"guess": _text(d.get("guess"), "guess"), "sure": max(0, min(100, _int(d.get("sure"))))}
+
+
+def read_right(d):
+    r = d.get("right") if isinstance(d, dict) else None
+    if not isinstance(r, list) or len(r) != 2: raise ValueError("right is not two answers")
+    return [x is True or str(x).strip().lower() in ("true", "yes", "1") for x in r]
+
+
+def _no_guess(): return {"guesses": [], "right": [], "n": 0}
+
+
+def guess_on():
+    from whatifs.core import S
+    return S("ENDING_GUESS_ON", bool)
+
+
+def guess_step(spine, purse, ask, book):
+    """27 Dec 2026: THE GUESS. Each stranger (the strangers' own roles, the same purse road and Book, so a resumed film pays nothing twice) sees only the first scenes up to guess_cut and guesses the ending; one of them, given the guesses and the real last scenes, says which were right: {"guesses": [...], "right": [bool, bool], "n": how many}. A reply that cannot be read, or no money for the step, is nobody guessed (one log line): this step never holds or stops a film (an order out at half price still passes up, to be read at the next visit)."""
+    from whatifs.core import log
+    scenes = tell(spine).splitlines(); k = guess_cut(spine)
+    def skipped(e):
+        log(f"comic writing: ending guess skipped, nobody guessed ({str(e)[:120]})", "WARN", getattr(purse, "ep", None)); return []
+    def guesses():
+        try: return [ask_read(purse, ask, "guess", GUESS, "THE SCENES\n" + "\n".join(scenes[:k]), read_guess, role=r) for r in ROLE["guess"]]
+        except (Held, Away) as e: return skipped(e)
+    got = book.get("guess", purse, guesses)
+    if not got: return _no_guess()
+    def right():
+        try: return ask_read(purse, ask, "guess", GUESS_JUDGE, _prompt("THE GUESSES\n" + "\n".join(g["guess"] for g in got), "THE REAL LAST SCENES\n" + "\n".join(scenes[k:])), read_right, role=ROLE["guess"][0])
+        except (Held, Away) as e: skipped(e); return [False, False]
+    judged = book.get("guess_right", purse, right)
+    return {"guesses": got, "right": judged, "n": sum(1 for x in judged if x)}
+
+
+def guess_notes(guessed):
+    """The note a guessed ending leaves for the mend that is there already (no further paid step): [] = nothing guessed. Both right is the strong note, one right the same note softer."""
+    right = [bool(x) for x in (guessed or {}).get("right") or []]; said = [str((g or {}).get("guess") or "").strip() for g in (guessed or {}).get("guesses") or []]
+    hits = [g for g, ok in zip(said, right) if ok and g]
+    if not hits: return []
+    quoted = ", ".join(f'"{g}"' for g in dict.fromkeys(hits))
+    lead = "both strangers guessed the ending:" if len(hits) == 2 else "one stranger guessed the ending:"
+    return [f"{lead} {quoted} - let this be TRIED in full at about two thirds and FAIL, for a reason planted in the first minute; then comes the end he did not see, by the same one rule, bigger and more dangerous, the hero's own idea, in deeds."]
 
 
 def strangers_step(spine, purse, ask, book, key):
@@ -1325,8 +1380,10 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
     ask = ask or _door; purse = Purse(ep, spent, keep, stop); book = Book(ep, work)
     end_law = book.get("end_law", purse, lambda: not book.has("act3"))      # point 33: a Book that already held its last act was written before it and is not judged by it
     judged = lambda ls: dict(FL.named(ls), old_end=not end_law, **({"one_place": True} if spine.get("one_place") else {}))
-    lost = book.pinned("lost", last_losses()); spine = best("spine", tries[0], lambda k, made: spine_step(idea, purse, ask, book, lost, k, made), tell, purse, ask, book); two = strangers_step(spine, purse, ask, book, "strangers")
-    notes = named(spine, two)
+    lost = book.pinned("lost", last_losses()); spine = best("spine", tries[0], lambda k, made: spine_step(idea, purse, ask, book, lost, k, made), tell, purse, ask, book)
+    guessed = guess_step(spine, purse, ask, book) if guess_on() else _no_guess()      # 27 Dec 2026: THE GUESS, after the spine is chosen and before the mend; never holds the film
+    two = strangers_step(spine, purse, ask, book, "strangers")
+    notes = named(spine, two) + guess_notes(guessed)
     if notes:
         spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0]); two = strangers_step(spine, purse, ask, book, "strangers2"); still = agree(spine, two)
         if still: raise Held("the strangers still do not tell the same story after one mend: " + "; ".join(still))
@@ -1356,7 +1413,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
     lines, gone = drop_sounds(lines); paper = FL.named(lines)
     from whatifs import saidseen as SSD
     mk = SSD.makes(lines) if SSD.on() else []      # SAID IS SEEN: the moments we cannot show yet, heaviest first; another part of the program will draw them
-    spine = dict(spine, moments=paper["moments"], find=paper["find"][0], **({"dropped": gone} if gone else {}), **({"reading": found} if found else {}), **({"makes": mk} if mk else {}))      # K2 I: what the readers named, mended and cut
+    spine = dict(spine, moments=paper["moments"], find=paper["find"][0], guessed=guessed, **({"dropped": gone} if gone else {}), **({"reading": found} if found else {}), **({"makes": mk} if mk else {}))      # K2 I: what the readers named, mended and cut; guessed (27 Dec 2026): the ending guesses and the answer, beside how many stayed
     lines = [dict({k: v for k, v in l.items() if k not in ("moment", "find")}, **({"big": True} if l.get("moment") else {})) for l in lines]
     return spine, lines, chapters, book, purse
 
@@ -1711,11 +1768,11 @@ def run(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_ti
         from whatifs.core import log
         log("comic writing: the big moments land at " + ", ".join(f"{m['hit']:.0f}" for m in moments_at(spine, estimate(lines))) + " s, by the clock before the voices", "INFO", ep)
     from whatifs import stagewrite as ST
-    if ST.wanted(book): return ST.run(spine, lines, chapters, book, purse, ask or _door)      # a film of our own stage: its rooms and its own rows
+    if ST.wanted(book): return dict(ST.run(spine, lines, chapters, book, purse, ask or _door), guessed=spine.get("guessed") or _no_guess())      # a film of our own stage: its rooms and its own rows; the guesses stand on its script too
     rows = shots_step(lines, spine, purse, ask or _door, book)
     left = rows_faults(rows, lines, cast(lines, spine)) + counts(lines, estimate(lines), rows=rows, spine=spine)
     if left: raise Held("the shot table still breaks: " + "; ".join(left[:6]))
-    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": soft_faults(spine) + paper_notes(spine)}
+    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "guessed": spine.get("guessed") or _no_guess(), "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": soft_faults(spine) + paper_notes(spine)}
 
 
 def finish(own, ep, ask=None, spent=None, keep=None, stop=None, work=None):

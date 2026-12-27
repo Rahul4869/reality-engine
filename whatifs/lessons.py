@@ -46,6 +46,7 @@ FEATURES = (
     "big_moment_near",
     "last_danger_timing",
     "opening_three_steps_s",
+    "guessed",
 )
 
 # Plain writer instructions (<= 25 words each, plain ASCII, no channel words or moving figures).
@@ -74,6 +75,8 @@ SAY = {
     ("last_danger_timing", "high"): "Hold the last danger until later in the final third before deciding it.",
     ("opening_three_steps_s", "low"): "Finish the opening three steps sooner inside the first ten seconds.",
     ("opening_three_steps_s", "high"): "Let the opening three steps breathe across the full ten seconds.",
+    ("guessed", "low"): "Hide the end until late: let the expected ending be tried in full and fail.",
+    ("guessed", "high"): "Show the ending's road early, so viewers can guess it and wait for it.",
 }
 
 # Directions that would fight filmlaws.py if turned into warnings in comicwrite.counts.
@@ -99,7 +102,8 @@ MARKET_FORM = (
     "hero_alone_s: max seconds with hero alone or 'not known', "
     "big_moment_near: share 0 to 1 of video within 10s of a big moment or 'not known', "
     "last_danger_timing: average fraction 0 to 1 when last danger starts and ends or 'not known', "
-    "opening_three_steps_s: seconds until the 3 opening steps finish or 'not known'"
+    "opening_three_steps_s: seconds until the 3 opening steps finish or 'not known', "
+    "guessed: share 0 to 1 of strangers who guessed the end from the first two thirds or 'not known'"
     "}"
 )
 
@@ -383,10 +387,21 @@ def _opening_steps_scalar(paper, lines, T, holds):
     return round(float(T[idxs[-1]][1] + holds[idxs[-1]]), 3)
 
 
+def _guessed_share(paper):
+    """Share of the two strangers who guessed this film's ending (script["guessed"], comicwrite.guess_step): 0, 0.5 or 1 beside how long viewers stay; NOT_KNOWN where no guess was read, never 0."""
+    if not isinstance(paper, dict): return NOT_KNOWN
+    g = paper.get("guessed") if isinstance(paper.get("guessed"), dict) else ((paper.get("paper") or {}).get("guessed") if isinstance(paper.get("paper"), dict) else None)
+    if not isinstance(g, dict): return NOT_KNOWN
+    gs, rt = g.get("guesses"), g.get("right")
+    if not isinstance(gs, list) or len(gs) != 2 or not isinstance(rt, list) or len(rt) != 2: return NOT_KNOWN
+    return round(sum(1 for x in rt if x is True or str(x).strip().lower() in ("true", "yes", "1")) / 2, 3)
+
+
 def features_at(paper, sec):
-    """All 12 closed features at film time sec (seconds). Any unmarked feature is 'not known', never 0."""
+    """All 13 closed features at film time sec (seconds). Any unmarked feature is 'not known', never 0."""
     from whatifs import comicwrite as CW
-    out = {k: NOT_KNOWN for k in FEATURES}
+    out = {k: NOT_KNOWN for k in FEATURES}; share = _guessed_share(paper)
+    if share != NOT_KNOWN: out["guessed"] = share
     lines, T, end, holds = _lines_and_clock(paper)
     if not lines or end <= 0:
         return out
@@ -469,9 +484,10 @@ def features_at(paper, sec):
 
 
 def paper_features(paper):
-    """Whole-paper summary of all 12 closed features. Any unmarked feature is 'not known', never 0."""
+    """Whole-paper summary of all 13 closed features. Any unmarked feature is 'not known', never 0."""
     from whatifs import comicwrite as CW
-    out = {k: NOT_KNOWN for k in FEATURES}
+    out = {k: NOT_KNOWN for k in FEATURES}; share = _guessed_share(paper)
+    if share != NOT_KNOWN: out["guessed"] = share
     lines, T, end, holds = _lines_and_clock(paper)
     if not lines or end <= 0:
         return out
@@ -789,7 +805,7 @@ def _parse_market_card(card):
 
 def teach_market(pair=None, ask_video_fn=None, now=None, st=None):
     """Once a week: watch ONE PAIR (fresh long hit + ordinary film from same channel, same months, ~same length)
-    by link through ask_video with the SAME closed form of 12 features.
+    by link through ask_video with the SAME closed form of 13 features.
     Respects LESSON_PAIR_INR (default 60/week) and existing money doors; no room = no pair.
     No title, channel name or words of another channel ever stand in a lesson."""
     if not enabled():
@@ -852,8 +868,8 @@ def teach_market(pair=None, ask_video_fn=None, now=None, st=None):
         "or 'not known' for this exact closed JSON form, with NO titles, names, quotes, or prose: " + MARKET_FORM
     )
     with _booked_pair():
-        c_hit = watch(sys_prompt, "Measure the 12 closed features of this film.", f"https://www.youtube.com/watch?v={hit_v['video_id']}", sec_h, max_tokens=1500, low=True)
-        c_ord = watch(sys_prompt, "Measure the 12 closed features of this film.", f"https://www.youtube.com/watch?v={ord_v['video_id']}", sec_o, max_tokens=1500, low=True)
+        c_hit = watch(sys_prompt, "Measure the 13 closed features of this film.", f"https://www.youtube.com/watch?v={hit_v['video_id']}", sec_h, max_tokens=1500, low=True)
+        c_ord = watch(sys_prompt, "Measure the 13 closed features of this film.", f"https://www.youtube.com/watch?v={ord_v['video_id']}", sec_o, max_tokens=1500, low=True)
 
     f_hit = _parse_market_card(c_hit)
     f_ord = _parse_market_card(c_ord)

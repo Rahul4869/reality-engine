@@ -2351,6 +2351,7 @@ DEFAULTS = {
  "LESSON_BOOK_ON": ("TRUE", "27 Dec 2026: TRUE = the lesson book (whatifs/lessons.py) learns from our films, market pairs and blind readers; FALSE = off"),
  "LESSON_PAIR_INR": ("60", "27 Dec 2026: weekly upper stop in rupees for watching one market pair (whatifs/lessons.py)"),
 "COMIC_DRAWER": ("stage", "JOB 84: who draws a long film: \"cutout\" (the library of flat drawings) or \"stage\" (our own stage, jointed figures in real rooms); a film is written for the drawer it will have and keeps it"),
+ "ENDING_GUESS_ON": ("TRUE", "27 Dec 2026: TRUE = after a long film's spine is chosen, two strangers guess its ending from the first two thirds and one judge says which guesses were right (comicwrite.guess_step); a guessed ending goes to the mend as one note, kept on the film as guessed. A reply that cannot be read, or no money for the step, is nobody guessed and never holds the film. FALSE = no guessing step"),
  "STAGE_ROAD": ("auto", "Where the scenes of a film of the stage are drawn: auto = GitHub's machines while the code is public, Modal's ordinary processors (inside FREE_MOTION_USD_MONTH) once it is private; machines or modal = always there. What Modal does not bring home GitHub draws"),
  "COMIC_WEEK_FIRST": ("3", "The comic films: at most so many films are begun in 7 days (a film given up does not count)"),
  "COMIC_WEEK_THEN": ("5", "The comic films: so many in 7 days instead, while the last three finished films passed every look at once; one that did not holds the first number for a week"),

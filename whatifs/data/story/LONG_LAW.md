@@ -2,13 +2,13 @@
 For stories of eight minutes and more, beside the Shorts' law. Craft only.
 - He fails before he can: every skill goes wrong once, seen.
 - An outsider is amazed by what the hero does not notice.
-- No joke while somebody can be lost (13); a dry line by another makes him lonelier.
+- No joke while somebody can be lost (13).
 - ONE rule tests every step; a step needing a second goes.
+- The first picture returns, changed (8).
+- Last minute: heart, laugh, riddle.
 - Two reasons for what was done: first funny, later true; the second one is deeper.
-- The first picture returns near the end, changed (8).
-- Last minute: heart, laugh, riddle (8).
 SAID IS SEEN: a thing or deed named as a wish, a gag, a proof or a loss is in that line's "seen", made of what we can show. At most five moments of a film may need something we do not own: such a line carries "make": "one sentence: what one sees, in which place, who does what".
-THE STORY RULES THAT HOLD FOR LONG FILMS TOO (27 Dec 2026), most important first: the wish thrills at once, so nobody can say "so what?"; never mundane, never only small things; relatable, a thing everybody knows and can picture himself in; a dream he carries on after the film: he dreams on, thinking what he would do with the power; high stakes that can be lost for good; the end gives more than the title promised, then stops; mostly empowering, never mostly hurting, never pain for its own sake or a lesson; ONE thing hidden in the pictures (L7, never spoken) that the last line sends the viewer back for.
+THE STORY RULES THAT HOLD FOR LONG FILMS TOO, most important first: the wish thrills at once, so nobody can say "so what?"; never mundane, never only small things; relatable, a thing everybody knows and can picture himself in; a dream he carries on after the film: he dreams on, thinking what he would do with the power; high stakes that can be lost for good; the end gives more than the title promised, then stops; mostly empowering, never mostly hurting, never pain for its own sake or a lesson; ONE thing hidden in the pictures (L7, never spoken) that the last line sends the viewer back for.
 
 THE ARC AND THE ENDS: the comic films of 8 to 11 minutes.
 1. The voice runs 1,340 to 1,850 words, about 2.8 words a second: 480 to 660 seconds.
@@ -20,7 +20,7 @@ THE ARC AND THE ENDS: the comic films of 8 to 11 minutes.
 7. To 90 per cent: the largest crowd; the great choice (22). In the last quarter every step that bit him in the first half carries him.
 8. The end: the planted things come back, changed; the first picture returns: the last beat turns the first one round; one riddle is left.
 9. At most 9 s between two new things (aim 4 to 8 s), 12 s without joke, hurt or fact.
-10. Move on by about 50 s; 12 to 20 places in a film of ten minutes (counted on 23 films); no stay in one place over 95 s, and no most number of places; each place named the same way every time. A story whose idea shuts its people into one place ("one_place": true in the spine, with "one_place_why": the reason in words beside it) is free of this. No more than 4 names in any 3 minutes.
+10. Move on by about 50 s; 12 to 20 places in a film of ten minutes; no stay in one place over 95 s, and no most number of places; each place named the same way every time. A story whose idea shuts its people into one place ("one_place": true in the spine, with "one_place_why": the reason in words beside it) is free of this. No more than 4 names in any 3 minutes.
 11. Every planted thing is paid, nothing unplanted is paid, one planted thing is paid twice.
 12. At least four joke kinds, none over 40 per cent of the jokes: a giant answer to a tiny wish; a flat word after a big build-up; people praise or curse the hero to the face without knowing it was the hero; an earlier joke returns, changed; two things he started collide; a silent one does it, only seen.
 13. No joke by the hero or the narrator while somebody can be lost; at most one dry line by somebody else.
@@ -42,14 +42,17 @@ THE ARC AND THE ENDS: the comic films of 8 to 11 minutes.
 29. It is worth being selfish about: a job, seat, flat, a numbered sum, ten years. Not a joke, an evening, his pride.
 30. The power itself causes the price, never bad luck from outside.
 31. Two films in a row never turn on the same kind of loss.
-32. TENSION. In every second something can be lost, and one could say what and whose. It is built and let go again and again, each time a little bigger; no 40 s pass without a new worry. The biggest danger of the film is its last: it grows out of THIS film's one rule, it comes nearer in steps for about two minutes, one sees it with the sound off, and it is decided at 80 to 96 per cent of the film by something the film showed early. Then the film is over within 100 s after it (counted on 23 films). A riddle, a hidden word or a wise line never stands in its place.
+32. TENSION. In every second something can be lost, and one could say what and whose. It is built and let go again and again, each time a little bigger; no 40 s pass without a new worry. The biggest danger of the film is its last: it grows out of THIS film's one rule, it comes nearer in steps for about two minutes, one sees it with the sound off, and it is decided at 80 to 96 per cent of the film by something the film showed early. Then the film is over within 100 s after it.
 33. THE END. After the last danger is decided: no new danger, nothing big decided again. Each person or thing of the last climb: one payoff planted in the first half, five seconds at most. Then one last new thing about THIS story makes its first scene look different. The hero has won what the first minute promised. The last line is a question to the viewer ("ask": true): the story's hardest choice as two words, both shown. No other film named, no comment or subscription begged.
+The ending the viewer expects is tried in full and fails.
+No riddle, hidden word, wise line, keepsake, letter, portrait, locket or last words is the climax: the biggest danger is.
+One rule a child can repeat; a second rule is shown happening, never explained.
 
 THE FILM'S TEN LAWS (26 Dec 2026): code checks each. The words in quotes are fields of a line, added to its JSON where they apply; keep them when you write a line again.
 L1. A second person or creature does or says something to the hero by second 2 ("to_hero": its name). Every line of the first 8 s names the living beings in its picture ("in_picture": [names]); one picture at most has none (an insert, as words on a note), at most 2 s.
 L2. THE FIRST TEN SECONDS ARE THREE STEPS, each 2 to 4 s. Mark their lines "opening": "impossible" (the impossible thing is SEEN, by second 1), then "proof" (the proof that it is so, by second 4), then "question" (a second question before the first one dies, by second 8). The first sentence shows the power at work ("power": its name); the sentence "What if ..." starts by second 2.5.
 L3. The line that answers the film's question is marked "answer": true and lies in the last 10 s; the story's last line is marked "story_end": true.
-L4. No stay in one place over 95 s in one go (counted on 23 films): move on by about 50 s, 12 to 20 places in a film of ten minutes, no most number of places; a spine with "one_place": true and its reason in words is free of this. Once, 20 to 35 s into a place, one of two people asks; the next line answers.
+L4. No stay in one place over 95 s in one go: move on by about 50 s, 12 to 20 places in a film of ten minutes, no most number of places; "one_place" (point 10) is free of this. Once, 20 to 35 s into a place, one of two people asks; the next line answers.
 L5. Mark sad lines "sad": true and the climax "climax": true; a run of sad lines lasts at most 15 s, anywhere.
 L6. 5 to 7 big moments, each on its line: "moment": {"word": "a word of the line, or empty", "at": s, "build": [{"from": s, "to": s, "sound": "", "cut": ""}], "out_from": s, "out_to": s, "hit_sound": "", "face_from": "", "face_to": ""}. It lands "at" seconds after that word starts (empty word: after the end of the line; a silent line: after its start); from, to, out_from and out_to count from there, minus = before. No field is empty but word. ONE, at highest stake (last climb's "out", else last), may be deep (out_from to out_to 1.2 to 2.5 s); all others are a breath, 0.5 to 0.9 s, with no spoken word in the played span (give the line a "hold" that long); a longer written hush is shortened by code, never refused; no two moments have the same hit_sound.
 L7. Exactly one hidden thing to find, in the picture of one line before two thirds of the time: "find": {"what": "one plain word", "first_comment": "the film's first comment, asking viewers to find it"}. No line ever says the word or speaks of a hidden thing: the first comment alone asks for it.
