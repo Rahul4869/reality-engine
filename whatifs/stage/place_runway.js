@@ -10,7 +10,7 @@ import * as THREE from 'three'; import { U, mat } from './ink.js'; import { draw
 import { Kit, group, dark, floorSheet, flat, stain, lights } from './stock.js'; import { pools } from './law.js'; import { wearPools } from './ink.js'; import { weather } from './place_kitchen.js';
 const NAVY = '#22365e', JETC = '#263f6e', CREAM = '#f2e4bc', RED = '#c53b2e', ORANGE = '#e07b2e', SLATE = '#4d6a94', DESKC = '#2a4f86';
 const PAL = {
-  night: { sky: ['#3d5f94', '#4c6ea6', '#5b7cae'], hill: '#46689c', glow: 1, stars: 1, grass: '#214f3a', asphalt: '#2c3e5e', key: [-0.35, 0.82, 0.45], lit: '#eef0ff', shade: '#6c76b0' },
+  night: { sky: ['#6e54a4', '#9a70b0', '#d490a4'], hill: '#7e5ea0', glow: 1, stars: 1, grass: '#5c6e34', asphalt: '#8c78a0', key: [-0.35, 0.82, 0.45], lit: '#fff2de', shade: '#b09cc4' },
   evening: { sky: ['#404a86', '#756e9e', '#bd7a4c'], hill: '#4d6394', glow: 0.55, stars: 0.35, grass: '#357a56', asphalt: '#465e96', key: [-0.65, 0.42, 0.55], lit: '#fff0e0', shade: '#807cb4' },
   day: { sky: ['#3a6a9e', '#527fb2', '#759cc2'], hill: '#527a5e', glow: 0, stars: 0, grass: '#3f9a4f', asphalt: '#5a74a4', key: [-0.4, 0.8, 0.5], lit: '#fffaf2', shade: '#93a4c8' },
   rain: { sky: ['#3f5c82', '#5b7a9e', '#7e96b0'], hill: '#557a6e', glow: 0.3, stars: 0, grass: '#2e7d55', asphalt: '#46609c', key: [-0.15, 0.92, 0.35], lit: '#eef2ff', shade: '#7d8ab4' },

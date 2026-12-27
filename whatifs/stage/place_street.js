@@ -4,20 +4,20 @@
 // The contract is place_kitchen.js's head.
 import * as THREE from 'three'; import { U } from './ink.js'; import { drawTex } from './shapes.js'; import { weather } from './place_kitchen.js';
 import { Kit, group, window as pane, tiles, floorSheet, flat, stain, cable, lights, dark } from './stock.js'; import { cityBus, doorway } from './props.js'; import { pools, near, paint } from './law.js';
-const SLATE = '#567386', BLUE = '#274964', NAVY = '#14264a', TRIM = '#c9b48c', WARM = '#d98c37', DARK = '#1b2f55';
+const SLATE = '#ccaab4', BLUE = '#9a74a8', NAVY = '#14264a', TRIM = '#c9b48c', WARM = '#d98c37', DARK = '#1b2f55';
 export const STATES = {
-  night: { key: [-0.35, 0.75, 0.56], lit: '#e9ecff', shade: '#6e72b4', back: '#10223b', far: '#3a4a80', lamp: 0.95 },
-  evening: { key: [0.72, 0.45, 0.52], lit: '#ffeade', shade: '#827cb8', back: '#7a68ad', far: '#a890c4', lamp: 0.45 },
+  night: { key: [-0.35, 0.75, 0.56], lit: '#fff0dc', shade: '#b09cc4', back: '#6a4e94', far: '#7a5c94', lamp: 0.95 },
+  evening: { key: [0.72, 0.45, 0.52], lit: '#ffeade', shade: '#a894c0', back: '#7a68ad', far: '#a890c4', lamp: 0.45 },
   day: { key: [-0.35, 0.78, 0.55], lit: '#fffaf2', shade: '#8e9ed8', back: '#9fd0f2', far: '#ffffff', lamp: 0 },
 };
 // by day the upper floors are sunlit cream and pale ochre, every pane mirrors the sky, the pavement is warm cream; evening and night keep their colours
 const P = (c, k) => [c, dark(c, k)], NIGHTLY = { up: P(BLUE), up2: P(BLUE), glass: P(DARK) };
 const PAINT = { day: { up: P('#efd9a6', 0.8), up2: P('#e6bd7a', 0.8), glass: P('#8cc4ea', 0.86) }, evening: NIGHTLY, night: NIGHTLY };
 export function place(o = {}) {
-  const root = new THREE.Group(), K = { root, kind: 'outside', sat: 1.75, edge: ['#14264a', '#567386'] }, wet = weather(o) !== 'dry', add = x => { root.add(x); return x; };
+  const root = new THREE.Group(), K = { root, kind: 'outside', sat: 1.75, edge: ['#14264a', '#ccaab4'] }, wet = weather(o) !== 'dry', add = x => { root.add(x); return x; };
   // ground: pavement, kerb, road with its marks, a drain, puddles when wet
-  const paveDusk = tiles('#4a6680', '#435e78', '#00000030', 2), paveDay = tiles('#ecd3a2', '#e3c792', '#00000026', 2), pave = add(floorSheet(44, 3.2, paveDusk, 0, 1.5, [40 / 1.2, 3.2 / 1.2]));
-  const asphalt = c => drawTex(256, 256, (g, w, h) => { g.fillStyle = c; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,0.14)'; for (let i = 0; i < 60; i++) g.fillRect((i * 97) % w, (i * 61) % h, 3 + i % 4, 2); }, { repeat: 1 }), road = asphalt('#263a62'), roadDay = asphalt('#4e6488');
+  const paveDusk = tiles('#b89cbc', '#ae92b2', '#00000030', 2), paveDay = tiles('#ecd3a2', '#e3c792', '#00000026', 2), pave = add(floorSheet(44, 3.2, paveDusk, 0, 1.5, [40 / 1.2, 3.2 / 1.2]));
+  const asphalt = c => drawTex(256, 256, (g, w, h) => { g.fillStyle = c; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,0.14)'; for (let i = 0; i < 60; i++) g.fillRect((i * 97) % w, (i * 61) % h, 3 + i % 4, 2); }, { repeat: 1 }), road = asphalt('#5a4a7c'), roadDay = asphalt('#4e6488');
   K.road = add(floorSheet(40, 9, road, 0, 7.5, [10, 2.25])); const R = new Kit({ line: 0.8 }); R.box(40, 0.13, 0.22, '#8a94a8', 0, 0.065, 3.1); const M = new Kit({ line: 0, cast: false, nosolid: true });
   for (let i = 0; i < 14; i++) M.box(1.6, 0.004, 0.12, '#c9d2dc', -19 + i * 3, 0.003, 7.4); M.box(40, 0.004, 0.1, WARM, 0, 0.003, 3.45); R.box(0.6, 0.02, 0.35, DARK, -4.0, 0.01, 3.4, { solid: false, line: 0.5 }); R.build(root); M.build(root);
   K.puddles = new THREE.Group(); for (const [x, z, a, b] of [[-2.5, 5.0, 2.2, 0.9], [3.8, 6.4, 1.6, 0.7], [-9, 4.6, 2.6, 1.1], [1.2, 1.9, 1.1, 0.5]]) { const m = stain(a, b, '#c9d2da', x, 0.012, z, { rx: -Math.PI / 2 }); m.userData.mirror = 0.38; K.puddles.add(m); } add(K.puddles);
@@ -34,7 +34,7 @@ export function place(o = {}) {
   const real = pane({ w: 0.9, h: 1.3, kind: 'room', frame: TRIM }); real.root.position.set(-2.6, 4.55, 0.04); add(real.root); K.houses = [null, null, { open: k => real.open(k) }];
   const dw = K.kitchenDoor = doorway({ w: DW, h: 2.14, real: true, leafCol: '#a8452f' }); dw.root.position.set(DOOR, 0, 0.02); add(dw.root);
   const lamplit = []; dw.root.traverse(m => { if (m.isMesh && m.material.uniforms?.uGlow?.value > 0) lamplit.push([m, Math.min(m.material.uniforms.uGlow.value, 0.95)]); });   // by day the room through the door is lit by the day, not by its lamp
-  const far = drawTex(512, 256, (g, w, h) => { g.clearRect(0, 0, w, h); ['#567386', '#274964', '#4a5f80', '#2c4a70', '#567386'].forEach((c, i) => { const x = i * w / 5, top = 40 + (i * 37) % 60; g.fillStyle = c; g.fillRect(x, top, w / 5 + 1, h); g.fillStyle = WARM; for (let yy = top + 18; yy < h - 20; yy += 40) for (let xx = x + 12; xx < x + w / 5 - 14; xx += 30) if ((xx * 7 + yy + i) % 5 < 2) g.fillRect(xx, yy, 11, 17); }); });
+  const far = drawTex(512, 256, (g, w, h) => { g.clearRect(0, 0, w, h); ['#b0889c', '#7c5688', '#96709a', '#84608e', '#b0889c'].forEach((c, i) => { const x = i * w / 5, top = 40 + (i * 37) % 60; g.fillStyle = c; g.fillRect(x, top, w / 5 + 1, h); g.fillStyle = WARM; for (let yy = top + 18; yy < h - 20; yy += 40) for (let xx = x + 12; xx < x + w / 5 - 14; xx += 30) if ((xx * 7 + yy + i) % 5 < 2) g.fillRect(xx, yy, 11, 17); }); });
   K.far = [-21, 21].map(x => add(flat(15, 7.5, far, x, 3.75, 6, { ry: x < 0 ? Math.PI / 2 : -Math.PI / 2, transparent: true })));
   const S = new Kit({ line: 0.8 }); cable(S, [-6, 5.0, 0.1], [0, 5.2, 0.1], 0.35); cable(S, [0, 5.2, 0.1], [6, 4.6, 0.1], 0.3);
   // the washing line over the pavement, one cream sheet on it

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { U, mat, inked } from './ink.js'; import { V, Loft, tube, oval, box, ball, cyl, lathe, sheet, drawTex } from './shapes.js'; import { noise, ring, clamp } from './motion.js';
 import { Kit, dark, viewTex, door, clock, table, chair, shelf, radiator, cable, stain } from './stock.js';
 // the paints by role: a light state repaints them (place_kitchen.js PAL); here the night's, which is what the room is built in
-export const NIGHT = { wall: '#2c6aae', fr: '#3f8683', fr2: '#356f6e', cab: '#b94835', cab2: '#c9563d', wood: '#d99a38', floor: '#2b3d70', trim: '#e2d6c4' };
+export const NIGHT = { wall: '#c6b0de', fr: '#e2d2b0', fr2: '#c4ae88', cab: '#b94835', cab2: '#c9563d', wood: '#d99a38', floor: '#a07fa8', trim: '#e2d6c4' };
 const P = { wall: '$wall', wallSh: null, cab: '$cab', cabSh: null, cabHi: '$cab2', up: '$fr2', upSh: null, upHi: '$fr', wood: '$wood', woodSh: null, fr: '$fr', frSh: null, steel: '#c3c9cc', steelSh: '#8b959c', dark: '#1c2650', curtain: '#d99a38', curtainSh: '#a86f26' };
 export function cake() { // slice with its tip to -x; .bite(k) swaps in the bitten one
   const g = new THREE.Group(), O = '#170f1c', mk = bitten => { const q = new THREE.Group(), s = new THREE.Shape(); 

@@ -3,12 +3,12 @@
 // in hard cones from two ceiling fittings. The contract is place_kitchen.js's head.
 import * as THREE from 'three'; import { U } from './ink.js'; import { drawTex } from './shapes.js';
 import { Kit, group, tiles, floorSheet, flat, stain, cable, lights, plant, bin, clock, viewTex } from './stock.js'; import { pools, near } from './law.js'; import { officechair } from './props.js';
-const TEAL = '#4d8c80', MINT = '#9fd4c4', PETROL = '#27546e', NAVY = '#1c2c4a', WOOD = '#d99a38', CREAM = '#f4ecd8', CORAL = '#b9523d';
+const TEAL = '#edd09c', MINT = '#f4e2b6', PETROL = '#84506a', NAVY = '#1c2c4a', WOOD = '#d99a38', CREAM = '#f4ecd8', CORAL = '#b9523d';
 // a mug with its own colour
 const mug = (k, col, x, y, z) => { k.cyl(0.045, 0.04, 0.1, col, x, y + 0.05, z, { s: 12, solid: false }); k.add(new THREE.TorusGeometry(0.028, 0.008, 5, 12), col, x + 0.052, y + 0.052, z); };
 export function place(o = {}) {
   const root = new THREE.Group(), K = { root, sat: 1.8, edge: [WOOD, PETROL] }, add = x => { root.add(x); return x; }, W = 10, D = 8.6, HH = 3.0;
-  add(floorSheet(W + 0.4, D + 0.4, tiles('#2f5874', '#2b516c', '#00000018', 2), 0, D / 2, [W / 1.2, D / 1.2]));
+  add(floorSheet(W + 0.4, D + 0.4, tiles('#946c86', '#8a627c', '#00000018', 2), 0, D / 2, [W / 1.2, D / 1.2]));
   const S = new Kit({ line: 0.8 }); const wx0 = 2.95, wx1 = 4.6, wy0 = 0.9, wy1 = 2.2;
   S.box(wx0 + W / 2, HH, 0.12, TEAL, (-W / 2 + wx0) / 2, HH / 2, -0.06).box(W / 2 - wx1, HH, 0.12, TEAL, (wx1 + W / 2) / 2, HH / 2, -0.06).box(wx1 - wx0, wy0, 0.12, TEAL, (wx0 + wx1) / 2, wy0 / 2, -0.06).box(wx1 - wx0, HH - wy1, 0.12, TEAL, (wx0 + wx1) / 2, (HH + wy1) / 2, -0.06);
   S.box(0.12, HH, D + 1.4, TEAL, -W / 2 - 0.06, HH / 2, D / 2 + 0.7, { line: 0, lit: true }).box(0.12, HH, D + 1.4, TEAL, W / 2 + 0.06, HH / 2, D / 2 + 0.7, { line: 0, lit: true });
@@ -20,9 +20,9 @@ export function place(o = {}) {
   S.box(0.04, 2.2, 1.0, NAVY, W / 2 - 0.02, 1.1, 4.2, { solid: false }).box(0.02, 2.04, 0.86, '#6fa8c0', W / 2 - 0.045, 1.04, 4.2, { solid: false, line: 0.4 }).box(0.03, 0.05, 0.86, CREAM, W / 2 - 0.05, 1.05, 4.2, { solid: false }).box(0.04, 0.16, 0.1, NAVY, W / 2 - 0.04, 1.2, 4.88, { solid: false }).box(0.015, 0.03, 0.04, '#7fd08a', W / 2 - 0.065, 1.24, 4.88, { solid: false, line: 0 });
   const town = viewTex('town', 1024, 512); add(flat(wx1 - wx0 + 0.5, wy1 - wy0 + 0.5, town, (wx0 + wx1) / 2, (wy0 + wy1) / 2, -0.5)); K.town = town;
   // the lift: a steel frame, a dark car behind, two doors
-  const lx = -3.1; S.box(1.5, 2.45, 0.14, '#3d7a8c', lx, 1.225, 0.02, { solid: false }); S.box(1.2, 2.2, 0.05, NAVY, lx, 1.1, -0.9, { solid: false }); S.box(0.05, 2.2, 0.9, '#5a5e66', lx - 0.6, 1.1, -0.45, { solid: false }).box(0.05, 2.2, 0.9, '#5a5e66', lx + 0.6, 1.1, -0.45, { solid: false }).box(1.2, 0.04, 0.9, '#6a6458', lx, 0.0, -0.45, { solid: false });
+  const lx = -3.1; S.box(1.5, 2.45, 0.14, '#8c5a7c', lx, 1.225, 0.02, { solid: false }); S.box(1.2, 2.2, 0.05, NAVY, lx, 1.1, -0.9, { solid: false }); S.box(0.05, 2.2, 0.9, '#5a5e66', lx - 0.6, 1.1, -0.45, { solid: false }).box(0.05, 2.2, 0.9, '#5a5e66', lx + 0.6, 1.1, -0.45, { solid: false }).box(1.2, 0.04, 0.9, '#6a6458', lx, 0.0, -0.45, { solid: false });
   S.box(0.1, 0.22, 0.04, '#5c6066', lx + 0.95, 1.2, 0.03, { solid: false }); S.ball(0.025, 0.025, 0.01, '#d8c07a', lx + 0.95, 1.25, 0.055, { solid: false, line: 0 }); S.ball(0.025, 0.025, 0.01, '#d8c07a', lx + 0.95, 1.15, 0.055, { solid: false, line: 0 });
-  K.liftDoors = [-1, 1].map(s => { const g = group(lx + s * 0.3, 0, 0.06), d = new Kit({ line: 0.8 }); d.box(0.6, 2.2, 0.04, '#4a8a9a', 0, 1.1, 0, { solid: false }); d.box(0.01, 2.0, 0.045, NAVY, -s * 0.29, 1.1, 0.002, { line: 0, solid: false }); d.build(g); add(g); return { g, s }; });
+  K.liftDoors = [-1, 1].map(s => { const g = group(lx + s * 0.3, 0, 0.06), d = new Kit({ line: 0.8 }); d.box(0.6, 2.2, 0.04, '#a0708e', 0, 1.1, 0, { solid: false }); d.box(0.01, 2.0, 0.045, NAVY, -s * 0.29, 1.1, 0.002, { line: 0, solid: false }); d.build(g); add(g); return { g, s }; });
   // desks, screens, wheeled chairs: two of them with a mug each, and one bigger desk
   const desk = (x, z, ry, n) => { const g = group(x, 0, z, ry), k = new Kit({ line: 0.8 }); k.box(1.4, 0.045, 0.72, WOOD, 0, 0.74, 0).box(0.05, 0.72, 0.68, NAVY, -0.66, 0.36, 0).box(0.05, 0.72, 0.68, NAVY, 0.66, 0.36, 0).box(1.3, 0.35, 0.02, PETROL, 0, 0.5, -0.33, { solid: false });
     k.box(0.56, 0.34, 0.03, NAVY, 0.1, 1.06, -0.18, { solid: false }); const sc = new Kit({ glow: 1, line: 0, cast: false, nosolid: true }); sc.box(0.5, 0.28, 0.005, '#7fc0c8', 0.1, 1.06, -0.163); sc.build(g); k.box(0.05, 0.16, 0.05, NAVY, 0.1, 0.84, -0.18, { solid: false }).box(0.2, 0.012, 0.15, NAVY, 0.1, 0.766, -0.16, { solid: false }).box(0.44, 0.015, 0.14, NAVY, 0.1, 0.768, 0.1, { solid: false, line: 0.5 });
@@ -40,7 +40,7 @@ export function place(o = {}) {
   add(stain(0.12, 0.12, '#6a4a3a', 0.4, 0.762, 2.75, { rx: -Math.PI / 2 }));
   P.box(0.05, 1.0, 1.6, '#9c6e48', -W / 2 + 0.04, 1.6, 2.2, { solid: false, lit: true }); for (const [y, z, c, r] of [[1.85, 1.75, CREAM, 0.05], [1.8, 2.15, '#e2b866', -0.04], [1.45, 1.9, CREAM, 0.02], [1.5, 2.5, MINT, 0.08], [1.85, 2.6, CREAM, -0.03]]) P.box(0.01, 0.28, 0.21, c, -W / 2 + 0.075, y, z, { rx: r, solid: false, lit: true, line: 0.5 }); P.build(root); // a pinboard, papers, no words
   // ceiling: two long fittings and no more, casting nothing
-  const Cl = new Kit({ line: 0.8, cast: false, flat: 1 }); Cl.box(W + 0.4, 0.1, D + 0.4, '#8fc4c0', 0, HH + 0.05, D / 2, { solid: false }); Cl.build(root); const Lt = new Kit({ glow: 1, line: 0, cast: false, nosolid: true }); for (const [x, z] of [[-2.0, 2.4], [1.9, 4.6]]) Lt.box(1.5, 0.03, 0.4, '#fff4d6', x, HH - 0.02, z); Lt.build(root);
+  const Cl = new Kit({ line: 0.8, cast: false, flat: 1 }); Cl.box(W + 0.4, 0.1, D + 0.4, '#f0dcb4', 0, HH + 0.05, D / 2, { solid: false }); Cl.build(root); const Lt = new Kit({ glow: 1, line: 0, cast: false, nosolid: true }); for (const [x, z] of [[-2.0, 2.4], [1.9, 4.6]]) Lt.box(1.5, 0.03, 0.4, '#fff4d6', x, HH - 0.02, z); Lt.build(root);
   S.build(root);
   K.inside = [-W / 2, W / 2, 0, HH, 0, D + 0.2];      // the inside box, from its own walls: side and back walls, floor, ceiling; the front (past the floor's end) is open
   K.spots = { lift: { x: -3.1, z: 1.1, yaw: 0, what: 'lift' }, clock: { x: -0.7, z: 1.25, yaw: 0, what: 'clock' }, window: { x: 2.1, z: 1.3, yaw: 0.2, what: 'window' },
@@ -49,7 +49,7 @@ export function place(o = {}) {
   // before the lens: the corner of a desk, its two mugs
   near(K, 'front', { x: -0.64, top: 0.11, w: 0.42, d: 1.6 }, (k, w, h) => { k.box(w, 0.055, 0.4, WOOD, 0, -0.03, -0.1); k.box(w * 0.94, h, 0.06, NAVY, 0, -0.06 - h / 2, -0.02); mug(k, '#2f8f5a', -0.08 * w, 0, -0.08); mug(k, '#316ea2', 0.12 * w, 0, -0.14); });
   K.see = () => {};
-  const STATES = { day: { lit: '#fffaf2', shade: '#93a4c8', key: [-0.4, 0.75, 0.52], back: '#8fc4d8', pool: 1.18 }, evening: { lit: '#ffeeda', shade: '#807cb4', key: [0.62, 0.5, 0.58], back: '#4c5a8c', pool: 1.28 }, night: { lit: '#eef0ff', shade: '#6c76b0', key: [-0.35, 0.82, 0.45], back: '#1c2c52', pool: 1.42 } };
+  const STATES = { day: { lit: '#fffaf2', shade: '#93a4c8', key: [-0.4, 0.75, 0.52], back: '#8fc4d8', pool: 1.18 }, evening: { lit: '#ffeeda', shade: '#ac98c0', key: [0.62, 0.5, 0.58], back: '#4c5a8c', pool: 1.28 }, night: { lit: '#eef0ff', shade: '#6c76b0', key: [-0.35, 0.82, 0.45], back: '#1c2c52', pool: 1.42 } };
   K.light = n => { const S = STATES[n] || STATES.day; town.set(STATES[n] ? n : 'day'); lights(n, {}); U.uRimOn.value = n === 'night' ? 1 : 0; U.uKeyRoom.value.set(S.lit); U.uShRoom.value.set(S.shade);
     pools([[1.9, 4.6, 2.2, 4.8]].map(([x, z, tx, tz]) => ({ kind: 'cone', at: [x, HH - 0.04, z], to: [tx, 0, tz], deg: 27, col: '#ffedc4', gain: S.pool }))); return { key: S.key, back: S.back }; };
   K.things = { lift: { open: k => K.liftDoors.forEach(({ g, s }) => g.position.x = lx + s * (0.3 + 0.56 * k)), at: [lx + 0.95, 1.2, 0.1] } };
