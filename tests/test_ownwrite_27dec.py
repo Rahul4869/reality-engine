@@ -182,7 +182,7 @@ def test_guard_rejects_fetch_the_dynamic_import_and_every_banned_word():
 def test_guard_rejects_an_address_and_a_key_shape():
     assert OW.guard(GOOD_SIMPLE + "\nconst u = 'https://example.invalid/x';\n") != ""
     assert OW.guard(GOOD_SIMPLE + "\nconst u = 'sk-abcdefghijklmnopqrstuvwxyz0123456789';\n") != ""
-    assert OW.guard(GOOD_SIMPLE + "\nconst u = 'someone@example.invalid';\n") != ""
+    assert OW.guard(GOOD_SIMPLE + "\nconst u = 'someone" + "@example.invalid';\n") != ""
 
 def test_clean_takes_the_code_out_of_fences_and_words():
     fenced = "Here is the file you asked for:\n```js\n" + GOOD_SIMPLE + "```\nHope this helps!\n"

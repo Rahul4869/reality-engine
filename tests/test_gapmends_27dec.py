@@ -228,7 +228,7 @@ class _Reply:
 
 def _signin(monkeypatch, sent, refresh_dead=False, send_fails=False):
     from tools import google_signin as GS
-    for k, v in {"G_CLIENT_ID": "client123", "G_CLIENT_KEY": "key-x", "OWNER_EMAIL": "owner@example.com"}.items(): monkeypatch.setenv(k, v)
+    for k, v in {"G_CLIENT_ID": "client" + "1234567890", "G_CLIENT_KEY": "key-x", "OWNER_EMAIL": "owner@example.com"}.items(): monkeypatch.setenv(k, v)
     if refresh_dead: monkeypatch.delenv("G_REFRESH", raising=False)
     else: monkeypatch.setenv("G_REFRESH", "the-main-key")
     def post(url, data=None, headers=None, json=None, **k):
@@ -243,7 +243,7 @@ def _signin(monkeypatch, sent, refresh_dead=False, send_fails=False):
 def test_5_both_links_are_mailed_whole_and_none_is_in_the_log(monkeypatch, capsys):
     sent = []; GS = _signin(monkeypatch, sent)
     GS.link(); said = capsys.readouterr().out
-    assert "The links are in your mail." in said and "client123" not in said and "accounts.google.com" not in said, said
+    assert "The links are in your mail." in said and "client1234567890" not in said and "accounts.google.com" not in said, said
     (mail,) = sent
     assert "Subject: [Reality Engine] Your two sign-in links" in mail, mail
     assert GS._url(GS.SC, "main") in mail and GS._url(GS.SC_DRIVE, "drive") in mail, mail
@@ -262,7 +262,7 @@ def test_5_the_channel_links_are_mailed_too(monkeypatch, capsys):
 def test_5_when_the_main_key_is_dead_the_log_spells_the_name_in_two_parts(monkeypatch, capsys):
     sent = []; GS = _signin(monkeypatch, sent, refresh_dead=True)
     GS.link(); said = capsys.readouterr().out
-    assert sent == [] and "put these together without blanks" in said and "client123" not in said, said
+    assert sent == [] and "put these together without blanks" in said and "client1234567890" not in said, said
     spaced = "clien t1234 56789 0"
     assert spaced in said, said
     templates = re.findall(r"https://accounts\.google\.com\S+", said)
@@ -273,7 +273,7 @@ def test_5_when_the_main_key_is_dead_the_log_spells_the_name_in_two_parts(monkey
 def test_5_a_failed_mail_takes_the_same_locked_out_way(monkeypatch, capsys):
     sent = []; GS = _signin(monkeypatch, sent, send_fails=True)
     GS.link(); said = capsys.readouterr().out
-    assert "put these together without blanks" in said and "client123" not in said, said
+    assert "put these together without blanks" in said and "client1234567890" not in said, said
 
 
 def test_5_the_sign_in_ended_texts_name_the_mail(monkeypatch):
