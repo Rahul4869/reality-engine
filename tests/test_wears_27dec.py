@@ -5,7 +5,7 @@ from whatifs import comicstage as CG, comicwrite as CW, stagerows as SR, stagewr
 from tests.test_stagewrite import a_row, paper, plain, rooms
 
 S = pathlib.Path(__file__).resolve().parents[1] / "whatifs" / "stage"
-BASELINE = {"grubb": "1720eb1c00cfabfecc6fbf58", "you": "69703628ebfca6413e03cec4", "driver": "7e09b841b27bfcf0ca2b78bc", "nina": "63091713bdeacacaa01bfc6f"}      # taken on the code before "wears": geometry of each figure at the same pose, node only (a canvas that only takes notes)
+BASELINE = {"grubb": "1720eb1c00cfabfecc6fbf58", "you": "d489fdd8e9a13c49311ac11c", "driver": "46d3f11847f777a563cd4086", "nina": "6cf413f7b1fa39ace3533363"}      # you, driver, nina pinned anew: the hair is closed at the back of every head now (bald grubb unchanged); first taken on the code before "wears": geometry of each figure at the same pose, node only (a canvas that only takes notes)
 
 
 def worn(line, wears, who="hero"):

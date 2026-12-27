@@ -28,7 +28,7 @@ def test_every_hand_made_scene_has_both_parts_and_its_source():
 def test_a_scene_that_goes_on_in_another_starts_at_a_picture_that_exists():
     for f in glob.glob(os.path.join(STAGE, "own_*.js")):
         s = open(f, encoding="utf-8").read(); m = re.search(r"from '\./(own_\w+)\.js'.*row: c\.row \+ (\d+)", s, re.S)
-        if m: assert re.search(rf"\b[rR] === {m[2]}\b|c\.row === {m[2]}\b", read(m[1] + ".js")) or any(int(x) <= int(m[2]) for x in re.findall(r"\b[rR] >= (\d+)", read(m[1] + ".js"))) or any(int(x) < int(m[2]) for x in re.findall(r"\b[rR] > (\d+)", read(m[1] + ".js"))), (os.path.basename(f), m[2])
+        if m: assert re.search(rf"\b[rR] === {m[2]}\b|c\.row === {m[2]}\b", read(m[1] + ".js")) or any(int(x) <= int(m[2]) for x in re.findall(r"\b[rR] >= (\d+)", read(m[1] + ".js"))) or any(int(x) < int(m[2]) for x in re.findall(r"(?:\b[rR]|c\.row) > (\d+)", read(m[1] + ".js"))) or (int(m[2]) > 0 and re.search(r"\br \? |(?:\br|c\.row) (?:===|>) 0\b", read(m[1] + ".js"))), (os.path.basename(f), m[2])      # a branch on row 0 ("r === 0 ... else", "c.row > 0", "r ? ... : ...") draws every later row too
 
 def test_nobody_of_a_crowd_stands_before_the_person_the_picture_is_about_and_larger():
     from tests.test_ownscene_27dec import js, S

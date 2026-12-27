@@ -267,7 +267,8 @@ def test_the_record_says_which_cut_the_makers_own_check_passed(road, monkeypatch
 
 
 # ------------------------------------------------------------------ the writer of job 90 on this road
-def test_the_estimate_holds_the_mends_of_a_paper_and_a_moments_line_holds_longer():
+def test_the_estimate_holds_the_mends_of_a_paper_and_a_moments_line_holds_longer(setting):
+    setting("ENDING_GUESS_ON", "TRUE"); setting("PROMISE_ON", "TRUE")      # the guessing and promise steps are in the sum while their cells stand
     assert CF.writing_inr() == pytest.approx(sum(v for k, v in CW.STEP_INR.items() if k != "moments") + CW.repair_inr()) and CF.writing_inr(most=True) > CF.writing_inr() + CW.repair_inr()      # the moments step (27 Dec 2026) comes after the voices, not in the writing estimate
     assert (CF._hold({"hold": 2.6}), CF._hold({"hold": 2.6, "big": True}), CF._hold({"hold": 9, "moment": {"at": 0}}), CF._hold({"hold": "x"})) == (1.5, 2.6, 3.0, 0.0)
 
