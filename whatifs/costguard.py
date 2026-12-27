@@ -1,7 +1,7 @@
 """Cost controls that never touch pictures: the per-stage estimator, the spend monitor and the overrun ladder. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json
-from whatifs.core import S, log, store, iso, now_utc, month_spend, set_setting
+from whatifs.core import S, fit_json, log, store, iso, now_utc, month_spend, set_setting
 from whatifs import notify as NT
 
 # ---------------------------------------------------------------- the cost model: ONE table of lines (v12 V2d)
@@ -536,7 +536,7 @@ def reconcile(episode, L, kind=""):
         over = sorted(f"{i}: {paid[i]:g} paid, {want[i]:g} estimated" for i in paid if i in want and i in counted and paid[i] > max(want[i], most[i]) + 1e-6)
         out = {"paid": paid, "lines": want, "unlisted": unlisted, "over": over, "est_inr": total(L)}
         store().append("Cost_Log", [{"ts": iso(), "episode_id": episode, "item": "cost_lines_summary", "provider": "summary", "units": 0, "inr": 0, "basis": "summary",
-                                     "est_inr": out["est_inr"], "role": (f"{kind}: " + json.dumps({"paid": paid, "lines": want, "unlisted": unlisted, "over": over}, sort_keys=True))[:900]}])
+                                     "est_inr": out["est_inr"], "role": f"{kind}: " + fit_json({"paid": paid, "lines": want, "unlisted": unlisted, "over": over}, max(0, 900 - len(kind) - 2), ("over", "unlisted"))}])
         if unlisted or over:
             log(f"cost lines of {episode}: " + "; ".join(([f"paid with no line in the estimate: {', '.join(unlisted)}"] if unlisted else []) + over), "WARN", episode)
         return out

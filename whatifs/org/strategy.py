@@ -3,7 +3,7 @@
 # gate's own arithmetic, frozen when he takes a hand. What stays his is a list (OWNER_ONLY) a test holds.
 from __future__ import annotations
 import calendar, datetime as dt, hashlib, json, math, os, statistics
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting, scrub, DEFAULTS
+from whatifs.core import S, fit_json, log, store, iso, now_utc, parse_iso, set_setting, scrub, DEFAULTS
 
 TAB = "Decisions"
 IN_FORCE = ("decided", "applied")                         # a decision whose ticket the engine has not finished yet
@@ -943,7 +943,7 @@ def file(c, now=None, st=None):
     elif how["lever_class"] == "B" and not LV.owner_of(str(how["target"])): state = f"parked: {how['target']} is not a lever"
     else: state = "filed"
     # code review C18 (5): the policy reading is never cut - a cut dump is no JSON; policy_read bounds its parts (an address <= 300, a sentence <= 400 characters)
-    row = {"id": cid, "ts": iso(now), "kind": kind, "title": title, "how": json.dumps(how, sort_keys=True)[:2000], "sources": json.dumps(src)[:1000],
+    row = {"id": cid, "ts": iso(now), "kind": kind, "title": title, "how": fit_json(how, 2000, ("lever_class", "target", "value", "metric", "owner", "what", "count")), "sources": fit_json(src, 1000),
            "policy": json.dumps(pol, ensure_ascii=False) if pol else str(c.get("policy") or "")[:200], "filed_by": str(c.get("filed_by") or "")[:40], "state": state, "ticket": "", "note": ""}
     st.append(CAND, [row]); return row
 

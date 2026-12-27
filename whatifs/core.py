@@ -542,9 +542,58 @@ def col_letter(n):
     while n > 0: n, r = divmod(n - 1, 26); s = chr(65 + r) + s
     return s
 
+def fit_json(obj, most=2000, keep=()):
+    """The record as JSON of at most `most` letters that can always be read back (27 Dec 2026: a record cut in its middle could not be read back at all, and what a pass was known by was lost with it): what is longest gives way first - a list its last half, a long text its end - and a whole entry only after that, never one of `keep` (the keys the reader needs) while any other entry remains; a kept list gives way before a kept text is cut."""
+    keep = set(keep or ()); short = 160
+    try: v = json.loads(json.dumps(obj, ensure_ascii=False, default=str))
+    except Exception: v = obj
+    text = lambda x: json.dumps(x, ensure_ascii=False)
+    def entries(x, kept=False, root=True):
+        for k, y in (list(x.items()) if isinstance(x, dict) else list(enumerate(x)) if isinstance(x, list) else []):
+            here = kept or (root and isinstance(x, dict) and k in keep)
+            if (isinstance(y, list) and len(y) > 1) or (isinstance(y, str) and len(y) > short): yield len(text(y)), x, k, y, here
+            if isinstance(y, (dict, list)): yield from entries(y, here, False)
+    def shrink(x, k, y):
+        x[k] = y[:len(y) // 2] if isinstance(y, list) else y[:max(short, len(y) // 2)]
+    def shrink_value(y):
+        """One step inside a kept value that has no long string or list left: the shrunken value, or None when nothing can give way."""
+        if isinstance(y, list) and len(y) > 1: return y[:len(y) // 2]
+        if isinstance(y, dict) and y: y.pop(max(y, key=lambda kk: len(text(y[kk])))); return y
+        if isinstance(y, str) and len(y) > 1: return y[:max(1, len(y) // 2)]
+        if isinstance(y, list) and y:
+            inner = shrink_value(y[0]); return [inner] if inner is not None else None
+        return None
+    while len(text(v)) > most:
+        cands = list(entries(v)); non = [c for c in cands if not c[4]]
+        if non:
+            _n, x, k, y, _h = max(non, key=lambda t: t[0]); shrink(x, k, y); continue
+        if isinstance(v, dict):
+            gone = max((k for k in v if k not in keep), key=lambda k: len(text(v[k])), default=None)
+            if gone is not None: v.pop(gone); continue
+        kept = [c for c in cands if c[4]]
+        if kept:
+            lists = [c for c in kept if isinstance(c[3], list)]; _n, x, k, y, _h = max(lists or kept, key=lambda t: t[0]); shrink(x, k, y); continue
+        if isinstance(v, dict) and v:
+            k = max(v, key=lambda kk: len(text(v[kk]))); got = shrink_value(v[k])
+            if got is None: break
+            v[k] = got; continue
+        if isinstance(v, list) and v:
+            if len(v) > 1: v = v[:len(v) // 2]; continue
+            got = shrink_value(v[0])
+            if got is None: break
+            v[0] = got; continue
+        break
+    return text(v)
+
 def _cell(x):
-    if isinstance(x, (dict, list)): x = json.dumps(x, ensure_ascii=False)
+    if isinstance(x, (dict, list)):
+        s = json.dumps(x, ensure_ascii=False, default=str)
+        return s if len(s) <= 49000 else fit_json(x, 49000)
     s = "" if x is None else str(x)
+    if len(s) > 49000:
+        try: parsed = json.loads(s)
+        except Exception: parsed = None
+        if isinstance(parsed, (dict, list)): return fit_json(parsed, 49000)
     return s[:49000]
 
 _store = None

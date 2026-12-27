@@ -1,6 +1,6 @@
 """The learning loop (D10 with every department): every claim the organisation acts on is filed with its day before its numbers exist, heard once on that day by code, and only a verdict moves a rule, a Palace item or the plan. See docs/CURRENT/SYSTEM.md."""
 import hashlib, json, os, re, datetime as dt
-from whatifs.core import S, store, iso, now_utc, parse_iso, log, scrub
+from whatifs.core import S, fit_json, store, iso, now_utc, parse_iso, log, scrub
 from whatifs.org import memos as MEM, registry as REG
 
 TAB = "Docket"
@@ -1723,7 +1723,7 @@ def results_refresh(st=None, now=None):
     rows = st.rows(DIGEST_TAB)
     if rows and str(rows[-1].get("hash") or "") == h: return text
     st.append(DIGEST_TAB, [{"ts": iso(now), "text": text, "hash": h, "measured": data["measured"], "videos": len(data["videos"]),
-                            "json": json.dumps(data, ensure_ascii=False, default=str)[:45000]}])
+                            "json": fit_json(data, 45000, ("read", "videos", "best", "worst", "measured"))}])
     return text
 
 

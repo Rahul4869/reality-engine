@@ -5,7 +5,7 @@ import requests
 from zoneinfo import ZoneInfo
 import hashlib
 import html as _html          # AF-L7c (RULING_AUDIT_2 H3, M9): the model's words in a card or mail are escaped (a bare `html` is a local name in one function below)
-from whatifs.core import S, store, log, iso, parse_iso, now_utc, set_setting, status, flush_log, JOB, FAKE, env, DEFAULTS, TABS, month_spend, gheaders, WORK, scrub, TICK_READ_KEEP_S, FAULTS
+from whatifs.core import S, fit_json, store, log, iso, parse_iso, now_utc, set_setting, status, flush_log, JOB, FAKE, env, DEFAULTS, TABS, month_spend, gheaders, WORK, scrub, TICK_READ_KEEP_S, FAULTS
 from whatifs import prompts as P
 from whatifs.models import ask, discover_models
 from whatifs import publish as PUB
@@ -982,7 +982,7 @@ def trend_scout():
     wk = now_utc().strftime("%G-W%V"); rows = []
     from whatifs import notdone as ND                            # UPDATE 1 U11: every technique filed carries its mark (by code): done by us / can do now / needs
     def _pat(x): p = x.get("patterns", {}); return list(p.values()) if isinstance(p, dict) else [p]
-    for x in rep.get("exploding", [])[:12]: rows.append({"week": wk, "kind": "exploding", "item": x.get("title", ""), "detail": json.dumps(x.get("patterns", {}))[:900], "source": x.get("channel", ""), "mark": ND.row_mark(_pat(x))})
+    for x in rep.get("exploding", [])[:12]: rows.append({"week": wk, "kind": "exploding", "item": x.get("title", ""), "detail": fit_json(x.get("patterns", {}), 900, tuple((x.get("patterns", {}) or {}).keys()) if isinstance(x.get("patterns", {}), dict) else ()), "source": x.get("channel", ""), "mark": ND.row_mark(_pat(x))})
     for x in rep.get("rules_for_room", [])[:8]: rows.append({"week": wk, "kind": "rule", "item": x, "detail": "", "source": "trend scout", "mark": ND.label(*ND.mark(x))})
     for x in rep.get("rising_angles", [])[:6]: rows.append({"week": wk, "kind": "angle", "item": x, "detail": "", "source": "trend scout", "mark": ND.CAN})
     crit = []

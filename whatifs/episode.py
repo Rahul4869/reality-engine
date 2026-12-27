@@ -2,7 +2,7 @@
 from __future__ import annotations
 import os, hashlib, json, re, time, datetime as dt, concurrent.futures as cf
 from PIL import Image
-from whatifs.core import S, log, store, iso, JOB, WORK, FAKE, SMALL, flush_log, now_utc, set_setting, scrub, env, month_spend, refresh_spend, take_degraded, note_degraded
+from whatifs.core import S, fit_json, log, store, iso, JOB, WORK, FAKE, SMALL, flush_log, now_utc, set_setting, scrub, env, month_spend, refresh_spend, take_degraded, note_degraded
 from whatifs import room as ROOM, media as M, render as RN, art as ART, qc as QC, publish as PUB, hooks as HOOKS, cutmap as CUTMAP, tableread as TR
 from whatifs import reactions as RX, checkpoint as CK, fixes as FIX, preflight as PF
 from whatifs.voice import narrate, Blend, NarrationResult
@@ -1395,7 +1395,7 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         deg = take_degraded() if S("DEGRADED_NOTE_ON", bool) else []
         st.update("Episodes", "episode_id", ep, {"title": title, "yt_id": vid, "status": "SCHEDULED", "release_tag": ep, "assets": dict({k: v for k, v in old.items() if k.startswith("_ckpt")}, **assets), "updated": iso(),
                                                "teacup_json": json.dumps(getattr(getattr(job, "show_overlay", None), "cups", None) or []),
-                                               "shots_json": json.dumps([{"t": round(float(units[i]["start"]), 1), "type": s_.get("type")} for i, s_ in enumerate(shots) if i < len(units)])[:20000] if isinstance(shots, list) else "",
+                                               "shots_json": fit_json([{"t": round(float(units[i]["start"]), 1), "type": s_.get("type")} for i, s_ in enumerate(shots) if i < len(units)], 20000) if isinstance(shots, list) else "",
                                                "cost_inr": round(_ep_cost(ep), 1), "notes": CK.set_attempts(("degraded: " + "; ".join(deg))[:300] if deg else "", CK.attempts(cur))})
     except Exception as e:
         try: PUB.yt_set_privacy(vid, "private")          # uploaded but not finished: keep it private so a half-packaged video never publishes on its own
@@ -1421,7 +1421,7 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
             CAST.mark_used(d["cast"])
         nt = d.get("next_tease") or {}
         if nt.get("premise") and S("NEXT_TEASE_ON", bool):      # v8.9: only a video that is really going out sets the promise the next episode keeps
-            set_setting("NEXT_PREMISE", json.dumps(dict({k: nt.get(k, "") for k in ("premise", "headline", "family", "ptype")}, set_at=iso()), ensure_ascii=False)[:600])
+            set_setting("NEXT_PREMISE", fit_json(dict({k: nt.get(k, "") for k in ("premise", "headline", "family", "ptype")}, set_at=iso()), 600, ("premise", "headline", "family", "ptype", "set_at")))
         log(f"SCHEDULED {vid} for {slot_iso}: {title}", public=f"SCHEDULED {vid} for {slot_iso}")
         if not S("PILOT_DONE", bool): set_setting("PILOT_DONE", "TRUE"); log("pilot episode made")
     except Exception as e: log(f"bookkeeping after the upload not written (the video is kept, the review gate is still asked): {scrub(e)[:160]}", "WARN", ep)

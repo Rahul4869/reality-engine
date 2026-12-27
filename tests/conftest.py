@@ -7,6 +7,7 @@ os.environ["WI_FAKE"] = "1"; os.environ["WI_SMALL"] = "1"; os.environ["WI_WORK"]
 for k in ("SHEET_ID", "G_REFRESH", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY"): os.environ.pop(k, None)
 import pytest
 from whatifs import core
+_REAL_NOW = core.now_utc      # the one real clock, held before any test can plant its own in core (27 Dec 2026: a module first imported under a planted core clock kept that clock in its own binding for the rest of the worker - monkeypatch only ever restores core itself, never a binding a new module took from it)
 from whatifs import art as _art      # STAGE 1B item 6: art keeps the media.still it finds when first imported; imported here, before any test, it is the real one - first imported inside a test that
                                      # fakes media.still (episode.py imports art at load time; tests/test_qc_mend_15dec.py), it kept that fake for every later test of the process (5 look tests red in one process)
 
@@ -169,8 +170,17 @@ def the_3d_road(monkeypatch):
     """The 3D story Shorts ship OFF (26 Dec 2026, test_no3d_26dec.py); the tests of that road, whose code stays, run it."""
     if "test_no3d_26dec.py" not in os.environ.get("PYTEST_CURRENT_TEST", ""): monkeypatch.setitem(core.DEFAULTS, "STORY_3D_ON", ("TRUE", *core.DEFAULTS["STORY_3D_ON"][1:]))
 
+def _heal_clocks():
+    """Every loaded whatifs module's own now_utc binding back to the real clock: a module first imported while a test had planted core.now_utc bound the planted clock itself (from core import now_utc at import time), and no undo of core's reaches it - premise._age_days then judged a 60-day-old bench row by the planted day and let it back into the coming lists."""
+    core.now_utc = _REAL_NOW
+    for m in list(sys.modules.values()):
+        try:
+            if str(getattr(m, "__name__", "")).startswith("whatifs") and getattr(m, "now_utc", None) is not None and m.now_utc is not _REAL_NOW: m.now_utc = _REAL_NOW
+        except Exception: pass
+
 @pytest.fixture(autouse=True)
 def fresh_store(tmp_path):
+    _heal_clocks()
     core._store = core.LocalStore(str(tmp_path / "sheet.json")); core._store.ensure_tabs()
     core._settings_cache = None
     with core._clock: core._cost_buf.clear(); core._session.clear()      # v8.1: spend counters are module-level, so every test starts with an empty month
