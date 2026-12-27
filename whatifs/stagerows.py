@@ -54,9 +54,9 @@ CROWD_LINE = "People near the camera are named figures of the cast; a crowd is a
 ANIMAL_DEEDS = {"dog": ("stand", "sit", "walk", "trot", "run", "jump", "bark", "wag", "sniff", "look_at", "shake", "freeze"), "cat": ("sit", "walk", "jump", "arch", "wash", "look_at", "sleep"),
                 "pigeon": ("peck", "walk", "fly_off")}      # animals.js; the first word is what one does of whom nothing fitting was said
 SEATS = ("bus", "airport", "car", "classroom", "restaurant")      # the sets whose seats the crowd knows
-STAGE_THINGS = ("pad", "pencil", "note", "booklet", "plate", "fork", "spoon", "bowl", "cup", "umbrella", "umbrella_open", "phone", "suitcase", "coat", "sock", "broom", "strainer", "microphone", "paperBag", "paperStack", "magnet", "jamJar", "guitar", "tuba", "ladder", "envelope", "lanyard", "toyplane", "passport_open", "photostrip", "stamp", "notebook_cover", "keys", "wristphone_case", "briefcase", "glasses", "bus", "chair", "officechair", "cake", "passport", "plane", "boardingpass", "ticket", "doorway", "canoe", "foldingchair", "photocamera", "stopsign", "sheetline", "kettle", "fridge", "ticketdesk", "moving_box", "washing_basket", "trolley_caserow", "car", "van", "motorbike", "bicycle", "piano", "televisions", "television", "pram", "fire", "smoke", "mayorchair")      # ALL in whatifs/stage/things.js, by the name the drawer calls it
+STAGE_THINGS = ("pad", "pencil", "note", "booklet", "plate", "fork", "spoon", "bowl", "cup", "umbrella", "umbrella_open", "phone", "suitcase", "coat", "sock", "broom", "strainer", "microphone", "paperBag", "paperStack", "magnet", "jamJar", "guitar", "tuba", "ladder", "envelope", "lanyard", "toyplane", "passport_open", "photostrip", "stamp", "notebook_cover", "keys", "wristphone_case", "briefcase", "glasses", "bus", "chair", "officechair", "cake", "passport", "plane", "boardingpass", "ticket", "doorway", "canoe", "foldingchair", "photocamera", "stopsign", "sheetline", "kettle", "fridge", "ticketdesk", "moving_box", "washing_basket", "trolley_caserow", "car", "van", "motorbike", "bicycle", "piano", "televisions", "television", "pram", "fire", "smoke", "mayorchair", "sailboat", "captaincap", "alarmclock", "notepad", "clippers", "fishplate")      # ALL in whatifs/stage/things.js, by the name the drawer calls it
 THING_ALIASES = {      # the other names people use for the stage's things, each read as the stage's own name (stagewrite.norm); a name that would draw a wrong picture is left out (a backpack is not a suitcase)
-    "writing pad": "pad", "drawing pad": "pad", "notepad": "pad", "paper pad": "pad", "scratch pad": "pad",
+    "writing pad": "pad", "drawing pad": "pad", "paper pad": "pad", "scratch pad": "pad",
     "lead pencil": "pencil", "graphite pencil": "pencil",
     "sticky note": "note", "paper note": "note", "handwritten note": "note", "note paper": "note",
     "small book": "booklet", "little book": "booklet", "pamphlet": "booklet", "thin book": "booklet",
@@ -122,7 +122,13 @@ THING_ALIASES = {      # the other names people use for the stage's things, each
     "baby carriage": "pram", "perambulator": "pram", "pram cart": "pram",
     "flames": "fire", "flame": "fire", "open fire": "fire", "burning fire": "fire",
     "smoke cloud": "smoke", "column of smoke": "smoke", "smoke column": "smoke", "grey smoke": "smoke",
-    "mayor chair": "mayorchair", "mayor's chair": "mayorchair", "big red chair": "mayorchair", "throne": "mayorchair"}
+    "mayor chair": "mayorchair", "mayor's chair": "mayorchair", "big red chair": "mayorchair", "throne": "mayorchair",
+    "sail boat": "sailboat", "sailing boat": "sailboat", "model sailboat": "sailboat", "small yacht": "sailboat",
+    "captain cap": "captaincap", "captain hat": "captaincap", "navy cap": "captaincap", "sailor cap": "captaincap",
+    "alarm clock": "alarmclock", "bedside alarm clock": "alarmclock", "twin bell alarm clock": "alarmclock", "wind up alarm clock": "alarmclock",
+    "yellow note pad": "notepad", "note pad": "notepad", "sticky note pad": "notepad", "pad of paper notes": "notepad",
+    "hair clippers": "clippers", "barber clippers": "clippers", "electric hair clippers": "clippers", "barbers clippers": "clippers",
+    "fish plate": "fishplate", "fish on a plate": "fishplate", "cooked fish on a plate": "fishplate", "whole fish on a plate": "fishplate"}
 
 def _thing_key(v):
     return " ".join(re.sub(r"[-_]+", " ", str(v).strip().lower()).split())

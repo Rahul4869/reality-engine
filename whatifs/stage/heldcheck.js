@@ -5,7 +5,7 @@
 // exit 1 with the reasons (soft=1 reports only). sheet=1 draws out/held_after.png: every thing in a hand, named. empty=1 hashes the empty hands' geometry.
 import * as THREE from 'three'; import { U } from './ink.js'; import { person } from './people.js'; import * as ACT from './actions.js';
 import * as TH from './things.js'; import { hang, heldSw, HELD } from './paper.js'; import { V } from './shapes.js';
-const SKIP = new Set(['canoe', 'fridge', 'ticketdesk', 'sheetline', 'trolley_caserow', 'photocamera', 'stopsign', 'bus', 'doorway', 'chair', 'officechair', 'mayorchair', 'car', 'van', 'motorbike', 'bicycle', 'piano', 'televisions', 'television', 'pram']);      // planted or room-sized: no one hand holds them
+const SKIP = new Set(['canoe', 'fridge', 'ticketdesk', 'sheetline', 'trolley_caserow', 'photocamera', 'stopsign', 'bus', 'doorway', 'chair', 'officechair', 'mayorchair', 'car', 'van', 'motorbike', 'bicycle', 'piano', 'televisions', 'television', 'pram', 'sailboat', 'captaincap']);      // planted or room-sized: no one hand holds them (a head-sized cap is worn, not held round)
 const THIN = new Set(['pencil', 'fork', 'spoon', 'keys', 'glasses']);      // thinner than 3 cm across: 45 % seen is enough (the rest: 60 %)
 const VESSELS = new Set(['cup', 'bowl', 'plate', 'jamJar', 'kettle', 'cake']);      // their opening is their own +y: upright while nobody drinks or pours
 const GLASS = new Set(['phone', 'wristphone_case']);
