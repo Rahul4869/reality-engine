@@ -1,5 +1,5 @@
 // CHECK: node check.mjs [place=kitchen,street]  loads every place_*.js with a stand-in for the canvas and proves the contract of place_kitchen.js:
-//   six spots on free floor, 0.6 m from each other and outside every thing; the three cameras inside the scene with no thing nearer than 0.4 m
+//   its spots (six; seven at the runway desk, eight at the airport's second counter) on free floor, 0.6 m from each other and outside every thing; the three cameras inside the scene with no thing nearer than 0.4 m
 //   before the lens; update(t) twice with the same t gives the same; reset() really resets; every open(k) moves something; the limit
 //   (draw calls 450, triangles 200,000 in any view without people, counted as the renderer counts them: a mesh, its shadow pass).
 // node check.mjs selftest  plants one fault at a time in a small good place and proves each is caught (and the good place passes).
@@ -19,10 +19,10 @@ function solids(root) { // the boxes a person may not stand in: a Kit's own list
 }
 function count(root) { let calls = 0, tris = 0; root.updateMatrixWorld(true); root.traverse(o => { if (!o.isMesh || !shown(o)) return; const g = o.geometry, n = (g.index ? g.index.count : g.getAttribute('position').count) / 3; calls++; tris += n; if (o.castShadow) { calls++; tris += n; } }); return { calls, tris: Math.round(tris) }; }
 function snap(K, withU) { const a = [], seen = new Set(); K.root.updateMatrixWorld(true); K.root.traverse(o => { a.push(o.visible ? 1 : 0, ...o.matrixWorld.elements.map(v => +v.toFixed(5))); const p = o.geometry?.getAttribute?.('position'); if (p && !seen.has(p)) { seen.add(p); let s = 0; for (let i = 0; i < p.array.length; i += 7) s += p.array[i] * (i % 13 + 1); a.push(+s.toFixed(4)); } });
-  if (withU) for (const [k, u] of Object.entries(U)) { const v = u.value; a.push(k, typeof v === 'number' ? v : v.toArray ? v.toArray().map(x => +x.toFixed(5)).join() : String(v)); } return JSON.stringify(a); }
+  if (withU) for (const [k, u] of Object.entries(U)) { const v = u.value; a.push(k, typeof v === 'number' ? v : v?.toArray ? v.toArray().map(x => +x.toFixed(5)).join() : String(v)); } return JSON.stringify(a); }
 export function check(K, name = 'place') {
   const bad = [], say = s => bad.push(`${name}: ${s}`);
-  const spots = Object.entries(K.spots || {}); if (spots.length !== 6) say(`${spots.length} spots, not 6`);
+  const spots = Object.entries(K.spots || {}), want = { runway: 7, airport: 8 }[name] || 6; if (spots.length !== want) say(`${spots.length} spots, not ${want}`);
   for (const k of ['root', 'views', 'see', 'light', 'things', 'reset', 'update', 'put', 'walls']) if (!(k in K)) say(`no ${k}`);
   for (const v of ['front', 'left', 'right']) if (!K.views?.[v]) say(`no ${v} view`);
   if (bad.length) return bad;
