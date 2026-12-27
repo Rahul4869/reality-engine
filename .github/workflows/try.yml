@@ -1,0 +1,38 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "pip install -q -r requirements.txt pytest numpy opencv-python-headless >/dev/null 2>&1; mkdir -p out; WI_FAKE=1 PYTHONUTF8=1 python -B -m pytest -q -p no:cacheprovider tests/test_skyfx_27dec.py tests/test_skyfx2_27dec.py tests/test_poses_27dec.py tests/ffmpeg_reach.py tests/test_alarms_24dec.py tests/test_asks_22dec.py tests/test_c2_long_stop.py tests/test_duet20_f8_stall_made.py tests/test_job63_repairs.py tests/test_job67_handback.py tests/test_long_l7.py tests/test_m0_samples.py tests/test_ow12_floor.py tests/test_ow17_noraise.py tests/test_v12_b10.py tests/test_v12_drift.py tests/test_v12_v4c_3.py tests/test_v82.py  2>&1 | grep -E '^(FAILED|ERROR|E  )|passed|failed' | cut -c1-240 | tail -40 | tee out/t.txt"
+          - "pip install -q -r requirements.txt pytest numpy opencv-python-headless >/dev/null 2>&1; mkdir -p out; (WI_FAKE=1 PYTHONUTF8=1 python -B tools/plan_guard.py 2>&1 | tail -4; pip install -q ruff >/dev/null 2>&1; grep -n ruff .github/workflows/checks.yml | head -3; python -m pytest -q -p no:cacheprovider tests/test_v12_drawn.py tests/test_v12_drawn_b.py tests/test_v12_motion.py 2>&1 | tail -3) | cut -c1-240 | tee out/t.txt"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
