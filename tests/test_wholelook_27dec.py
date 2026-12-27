@@ -103,7 +103,7 @@ def test_a_film_that_meets_every_floor_has_no_faults_and_is_counted_in_all_its_p
     assert m["seconds"] == 360.0 and m["rows"] == 180 and m["people"] == ["hero", "Nina"]
     assert m["EMPTY"]["share"] == 0.0 and m["BIG"]["per_minute"] == 6.0 and m["BIG"]["longest_without_s"] <= 25.0
     assert m["DEED_SOUND"] == {"share": 100.0, "rows": 174, "with_sound": 174, "longest_without": (0.0, 0.0), "longest_without_s": 0.0, "per_minute": 29.0}
-    assert m["CAMERA"]["rows_share"] == 50.0 and m["PLACES"]["number"] == 4 and m["PLACES"]["longest_s"] == 20.0
+    assert m["CAMERA"]["rows_share"] >= 50.0 and m["PLACES"]["number"] == 4 and m["PLACES"]["longest_s"] == 20.0
     assert m["MOMENTS"]["number"] == 6 and m["MOMENTS"]["longest_without_s"] <= 90.0
     assert m["TONES"]["different"] == 4 and m["TONES"]["most"][1] == 25.0 and m["FACES"]["most"][1] <= 40.0
     assert sum(m["LIGHT"]["shares"].values()) == pytest.approx(100.0, abs=0.1) and set(m["VOICES"]["shares"]) == {"hero", "Nina", "narrator"}
@@ -121,7 +121,10 @@ def test_a_film_that_meets_every_floor_has_no_faults_and_is_counted_in_all_its_p
     ("place_later", "one place (office)"), ("moments_low", "only 4 big moments"), ("moments_high", "10 big moments"),
     ("moments_gap", "no big moment for"), ("tone", "one tone (calm)"), ("face", "one face (calm)"),
 ])
-def test_a_script_breaking_one_floor_alone_gets_exactly_that_fault(kind, says):
+def test_a_script_breaking_one_floor_alone_gets_exactly_that_fault(kind, says, monkeypatch):
+    if kind == "camera":      # the slow push the code lays by itself counts as a moving camera (27 Dec: 61 to 74 in a hundred shots of the hits have it): here it lays none
+        from whatifs import comicstage as CG
+        monkeypatch.setattr(CG, "pushes", lambda *a, **k: {})
     s, c = variant(kind); got = WL.faults(s, c)
     assert len(got) == 1 and says in got[0], got
     assert " to " in got[0] and "row" in got[0] and "; " in got[0].split(": ", 1)[1]      # a time, its rows, and what would mend it

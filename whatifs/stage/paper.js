@@ -88,7 +88,8 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
   const talks = s => s.says ||= [...new Set((P.said || []).filter(w => w.t1 > s.from / FPS && w.t0 < s.to / FPS).map(w => w.who))];      // who speaks in this shot
   const eff = (s, p) => { let act = ALIAS[p.action] || p.action, role = p.role; const same = s.who.filter(q => (ALIAS[q.action] || q.action) === act).map(q => q.person);
     const asker = s.who.find(q => q.person !== p.person && q.target === p.person && PAIRS.includes(ALIAS[q.action] || q.action));
-    if (act === 'comfort') { if (p.action === 'hug') role = 'b'; else if (asker && (ALIAS[asker.action] || asker.action) === 'comfort') role = 'a'; else if (same.length > 1) role = same[0] === p.person ? 'a' : 'b'; else role = 'b'; }
+    const both = act === 'comfort' && asker && p.target === asker.person && (ALIAS[asker.action] || asker.action) === 'comfort';      // two who name each other: the first is held, the other holds, or the hug never closes
+    if (act === 'comfort') { if (both) role = same[0] === p.person ? 'a' : 'b'; else if (p.action === 'hug') role = 'b'; else if (asker && (ALIAS[asker.action] || asker.action) === 'comfort') role = 'a'; else if (same.length > 1) role = same[0] === p.person ? 'a' : 'b'; else role = 'b'; }
     else if (PAIRS.includes(act)) role = same.indexOf(p.person) === 0 ? 'a' : 'b';
     if (asker && ['idle', 'listen', 'sit', 'talk', undefined, null].includes(act)) { const aa = ALIAS[asker.action] || asker.action; if (PAIRS.includes(aa) && !same.includes(p.person)) { act = aa; role = aa === 'comfort' ? 'a' : 'b'; } }
     if (act === 'sit' && K.seated && placed(s, p).seat) act = 'idle';      // in a car everybody sits from the first frame on

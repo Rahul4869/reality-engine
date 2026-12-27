@@ -60,10 +60,13 @@ def frames(path, fps=FPS):
     if not n: raise RuntimeError("the film has no frame")
     runs.append((start / fps, (n - start) / fps)); return {"runs": [r for r in runs if r[1] > 0], "changes": cuts, "seconds": n / fps}
 
+def still_s_of(fr): return sum(d for _a, d in fr["runs"] if d >= STILL_RUN_S - 1e-9)
+
+
 def picture_faults(fr, seconds, frozen=FROZEN_S):
     """[(s, fault)] of the picture: frozen, still, too few changes in a minute."""
     out = [(a, f"frozen: nothing changes for {d:.1f} s, over {frozen} s") for a, d in fr["runs"] if d > frozen + 1e-9]
-    still = [(a, d) for a, d in fr["runs"] if d >= STILL_RUN_S - 1e-9]; tot = sum(d for _a, d in still)
+    still = [(a, d) for a, d in fr["runs"] if d >= STILL_RUN_S - 1e-9]; tot = still_s_of(fr)
     if seconds > 0 and tot / seconds > STILL_MOST: out.append((still[0][0], f"still: {tot:.1f} s of {seconds:.0f} s stand still ({tot / seconds:.1%}), over {STILL_MOST:.0%}".replace("%", " per cent")))
     cuts = fr["changes"]
     if seconds >= 60.0:
@@ -333,13 +336,19 @@ def _pace(rows, clock):
     return {"pushes": round(part, 2), "shots_a_minute": round(len(rows) / mins, 1) if mins else 0.0}
 
 
+def length_of(rec):
+    """LENGTH_S, and for a paper of the desk its own shortest (comicfilm.length_of)."""
+    from whatifs import comicfilm as CF
+    return (CF.length_of(rec)[0] - 2.0, LENGTH_S[1]) if rec.get("desk") else LENGTH_S
+
+
 def code_faults(path, rec):
     """([(fault, mend or None)], what was measured) of a made film and its record, Rs 0. A film that cannot be read raises: never a pass."""
     from whatifs import comicshots as CS, qc as QC, setjudge as SJ
     rows, clock = rec["rows"], rec["clock"]; out = []; add = lambda t, what, mend: out.append((_at(t, what), mend)); stage = rec.get("drawer") == "stage"
     ok, q = QC.check_video(str(path), float(rec.get("seconds") or CS.end(clock))); sec = float(q["duration"][1])
     if sec <= 0: raise RuntimeError("the film has no length")
-    lo, hi = LENGTH_S
+    lo, hi = length_of(rec)
     if not lo <= sec <= hi: add(0, f"length: {sec:.0f} s, a comic film runs {lo:.0f} to {hi:.0f} s", None)
     if q["has_video"][1] != SIZE: add(0, f"size: {q['has_video'][1]}, not {SIZE}", None)
     nb = SJ.bars(path)
@@ -380,7 +389,7 @@ def code_faults(path, rec):
         m = re.match(r"row (\d+) at ([\d.]+) s: (.*)", f)
         if m: add(float(m.group(2)), f"row {m.group(1)}: {m.group(3)}", mend_of_row(rows, int(m.group(1)), m.group(3)))
         else: add(0, f, None)
-    m = {"seconds": sec, "size": q["has_video"][1], "lufs": q["loudness"][1], "bars_s": nb, "changes": len(fr["changes"]), "longest_still_s": max((d for _a, d in fr["runs"]), default=0.0), **({"soft": soft, **_pace(rows, clock)} if stage else {})}
+    m = {"seconds": sec, "size": q["has_video"][1], "lufs": q["loudness"][1], "bars_s": nb, "changes": len(fr["changes"]), "longest_still_s": max((d for _a, d in fr["runs"]), default=0.0), "still_share": round(still_s_of(fr) / sec, 4), **({"soft": soft, **_pace(rows, clock)} if stage else {})}
     return out, m
 
 

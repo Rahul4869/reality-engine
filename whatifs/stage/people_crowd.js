@@ -319,7 +319,7 @@ export function solidsOf(root) {
 }
 // seats some places have (where people sit when asked to): x, z, the height of the seat, which way they face
 export function seatsOf(name) {
-  if (name === 'bus') { const out = [], gaps = [[3.525, 4.675], [-0.375, 0.775]], fl = 0.42; for (const x of [2.7, 1.85, 1.0, -0.65, -1.5, -2.35, -3.2, -4.05]) { out.push({ x: x - 0.06, z: -0.73, y: fl + 0.49, yaw: PI / 2 }); if (!gaps.some(([a, b]) => x > a - 0.3 && x < b + 0.3)) out.push({ x: x - 0.06, z: 0.73, y: fl + 0.49, yaw: PI / 2 }); } for (const z of [-0.8, -0.27, 0.27, 0.8]) out.push({ x: -5.02, z, y: fl + 0.49, yaw: PI / 2 }); return out.filter(s => !(Math.abs(s.x + 3.26) < 0.1 && s.z < 0)); }
+  if (name === 'bus') { const out = [], gaps = [[3.525, 4.675], [-0.375, 0.775]], fl = 0; for (const x of [2.7, 1.85, 1.0, -0.65, -1.5, -2.35, -3.2, -4.05]) { out.push({ x: x - 0.06, z: -0.73, y: fl + 0.49, yaw: PI / 2 }); if (!gaps.some(([a, b]) => x > a - 0.3 && x < b + 0.3)) out.push({ x: x - 0.06, z: 0.73, y: fl + 0.49, yaw: PI / 2 }); } for (const z of [-0.8, -0.27, 0.27, 0.8]) out.push({ x: -5.02, z, y: fl + 0.49, yaw: PI / 2 }); return out.filter(s => !(Math.abs(s.x + 3.26) < 0.1 && s.z < 0)); }
   if (name === 'airport') return [0, 1, 3, 4].map(i => ({ x: -5.27, z: 2.8 + i * 0.62, y: 0.49, yaw: PI / 2 }));
   if (name === 'restaurant') return [...[-3.9, -3.3, -2.7, -2.1, -1.5].map(x => ({ x, z: 0.55, y: 0.51, yaw: 0 })), // the bench along the back wall
     { x: -0.78, z: 4.3, y: 0.47, yaw: PI / 2 }, { x: 0.78, z: 4.3, y: 0.47, yaw: -PI / 2 }, // the round table's two chairs
@@ -330,7 +330,7 @@ export function seatsOf(name) {
   return [];
 }
 export const BUSY = new Set(['clap', 'duck', 'laugh']);
-const FLOORY = { bus: 0.42 }, WALK = { street: [-22, 0, 22, 2.95] };      // where people stand and walk when nothing is said: the street's pavement, not its road
+const FLOORY = {}, WALK = { street: [-22, 0, 22, 2.95] };      // where people stand and walk when nothing is said: the street's pavement, not its road
 // how far a point lies inside the picture of camera c (null = no camera): depth and the screen place
 function view(c, asp) { if (!c) return null; const cam = new THREE.PerspectiveCamera(c.fov, asp || 16 / 9, 0.05, 200); cam.position.set(...c.p); cam.lookAt(...c.look); cam.updateMatrixWorld(true); return { cam, fwd: V(...c.look).sub(V(...c.p)).normalize(), p: V(...c.p), tan: Math.tan(c.fov * PI / 360), asp: asp || 16 / 9 }; }
 

@@ -1,4 +1,4 @@
-// Row 66 in park lasts 4 s. Rows 67-74 in street last 23.8 s.
+// Row 66 in park lasts 4 s. Rows 67-74 in street last 22.3 s (written for 23.8: brisk).
 // Street starts 0, 3.8, 7.8, 11.4, 12.72, 14.96, 16.28, 18.8.
 // Use hero and nina throughout, plus driver on the street. Dry ground.
 import * as T from 'three';
@@ -415,9 +415,11 @@ function raceLens(t,H,N,park){
  if(t<22.16)return aim([9.03,1.421,9.817],[9.03,1.319,8.701],16.8);
  return aim([9.03,1.374,11.64],[9.03,1.293,8.838],31.5);
 }
+// At the curtain the sign is read within a second and the hands are caught within three: 0.31 s and 0.2 s fall out on the two hard cuts there (19.7 and 20.88 of the street), no movement jumps in a picture.
+const brisk=t=>t<19.7?t:t<20.57?t+.31:t+.51;
 export function scene(c){
  // Place changes normally create a fresh clock. Also accept one continuous preview.
- const park=c.dur<=4.01||c.dur>26&&c.t<4,t=clamp(c.t-((park||c.dur>26)?4:0),-4,23.8);
+ const park=c.dur<=4.01||c.dur>26&&c.t<4,t=clamp(brisk(c.t-((park||c.dur>26)?4:0)),-4,23.8);
  const {H,N,G,right,planeHand,model,pop,scrawl}=action(c,t,park);
  const camera=raceLens(t,H,N,park),upright={...camera,fov:Math.min(54,camera.fov*(t>=15.48&&t<18.8?1.52:1.48))};
  const D=express(c,t),who=c.base.hero?'hero':'you',people={[who]:H,nina:N};

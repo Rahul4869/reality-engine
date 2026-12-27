@@ -14,6 +14,8 @@ KIND = SF.KIND                  # its row on Specials is a long film's ("setfilm
 MARK = "SC"                     # its id begins so
 SELLER = "pic_google_wide"      # the wide seller of the long films (setfilm.WideStandIn)
 SECONDS = (480.0, 660.0)        # its voices, all of them: else it is held before any picture
+OWN_LEAST_S = 400.0             # ... a paper of the desk may be shorter: its words are counted, and spoken at the pace of the films that win they need less time (27 Dec 2026)
+def length_of(p): return (OWN_LEAST_S if p.get("desk") else SECONDS[0], SECONDS[1])
 VOICE_S = 50.0                  # so much is spoken in one piece (storyvoice.speak holds what runs over 59.5 s)
 FPS, AT_ONCE = 30, 4            # frames a second; scenes drawn at a time (comicshots.film)
 ROUNDS = 2                      # the check's mends: so many rounds at most, then its no stands
@@ -285,6 +287,8 @@ def cast_voices(who, people=()):
         if key(w) not in by: by[key(w)] = pick("")
     return {w: by[key(w)] for w in who}
 
+BETWEEN_S, REST_MOST_S = 0.25, 0.5      # storyvoice's time between two lines; the longest between two spoken ones without a "hold"
+LINE_S = 0.1      # a line lasts as long as it is spoken, then storyvoice's quarter of a second (LEAD_S, TAIL_S) and the next: with a second at least for each, a "No." was answered 0.6 s late (27 Dec 2026); what should rest longer has a "hold"
 def _story(lines, people=()):
     """The lines as storyvoice speaks them: one beat a line, the narrator (who is empty) with the Shorts' voice, the others with one of VOICES each (cast_voices; the hero never with the narrator's)."""
     who = []
@@ -293,7 +297,7 @@ def _story(lines, people=()):
         if w and w.upper() != ST.NARRATOR and w not in who: who.append(w)
     vs = cast_voices(who, people); figs = [{"id": w, "voice": vs[w], "words": ""} for w in who]
     beats = [{"lines": [{"who": (str(l.get("who") or "").strip() if str(l.get("who") or "").strip().upper() != ST.NARRATOR else "") or ST.NARRATOR, "say": l["say"], "tone": l.get("tone") or ""}],
-              "shots": [{"seconds": max(1.0, len(l["say"].split()) / ST.WPS)}], "sound": {"silence": 0, "inside_of": "", "rooms": [], "hits": []}} for l in lines]
+              "shots": [{"seconds": LINE_S}], "sound": {"silence": 0, "inside_of": "", "rooms": [], "hits": []}} for l in lines]
     return {"figures": figs, "beats": beats}
 
 def _cheap():
@@ -309,7 +313,7 @@ def _cheap():
 
 QUIET = re.compile(r"^\s*SILENCE\s*\[(.*)\]\s*$", re.S)      # a line that is not spoken: "SILENCE [what is seen, seconds]"
 QUIET_S = (0.4, 4.0)            # so long it may last
-QUIET_AT_S = 8.0                # ... and in a paper that carries its own times ("at" on its lines)
+QUIET_AT_S = 8.0                # ... and in a paper that carries its own times ("at" or "in" on its lines)
 
 def at_of(line):
     """The second of the film a line begins at, where its paper says so (a paper closed by hand: "at"); None = right after the line before it."""
@@ -317,12 +321,16 @@ def at_of(line):
     except (KeyError, TypeError, ValueError): return None
     return a if 0 <= a < float("inf") else None
 
+def in_of(line):
+    """A scene made by hand keeps its own seconds, wherever it comes to stand in the film: the second of the scene this line begins at ("in"), counted from the line that opens it ("opens"); None = the line has none."""
+    return at_of({"at": (line or {}).get("in")})
+
 def silence(line):
-    """The seconds of a silent line, held to QUIET_S (QUIET_AT_S where the line carries its time); None = a line that is spoken."""
+    """The seconds of a silent line, held to QUIET_S (QUIET_AT_S where the line carries its time or opens such a scene); None = a line that is spoken."""
     m = QUIET.match(str((line or {}).get("say") or ""))
     if not m: return None
     n = re.findall(r"\d+(?:\.\d+)?", m.group(1).rsplit(",", 1)[-1])
-    return min(QUIET_S[1] if at_of(line) is None else QUIET_AT_S, max(QUIET_S[0], float(n[-1]) if n else 0.0))
+    return min(QUIET_S[1] if at_of(line) is None and in_of(line) is None and not line.get("opens") else QUIET_AT_S, max(QUIET_S[0], float(n[-1]) if n else 0.0))
 
 def spoken_lines(lines): return [l for l in lines if silence(l) is None]
 
@@ -362,16 +370,22 @@ def hold_in(x, rate, got, holds):
             c = min(len(x), max(prev, int(round(float(u["end"]) * rate)))); parts += [x[prev:c], np.zeros(n, x.dtype)]; prev = c; shift += n / rate
     return (np.concatenate(parts + [x[prev:]]) if parts else x), moved, shift
 
-def rests(lines, run, got, at, secs, quiet):
+def rests(lines, run, got, at, secs, quiet, zero=None):
     """The silence after each line of a piece that begins at `at`: ([seconds], {silent line: its start}). A line's hold and the silent lines after it; and where the paper carries its own times, what is still missing until the
-    next line's: the words land on their second and the time between them stays for the deed. Words that need longer than their time push the next line on; the rests after it win that back."""
-    out, laid, shift = [], {}, 0.0
+    next line's: the words land on their second and the time between them stays for the deed. Words that need longer than their time push the next line on; the rests after it win that back.
+    zero = {"t": the second the newest scene made by hand began}, kept from piece to piece: the times "in" count from it (27 Dec 2026: with a second of the whole film on every line, each quick reply waited for it)."""
+    out, laid, shift = [], {}, 0.0; zero = {} if zero is None else zero
+    def due(l): return at_of(l) if at_of(l) is not None else zero["t"] + in_of(l) if in_of(l) is not None and "t" in zero else None
     for j, i in enumerate(run):
         u = got[j] if j < len(got) else None; e = b = (u["end"] if u else 0.0) + at + shift; b += _hold(lines[i]); k = i + 1
-        while k in quiet: laid[k] = max(b, at_of(lines[k]) or 0.0); b = laid[k] + quiet[k]; k += 1
-        if u and k < len(lines) and at_of(lines[k]) is not None:
+        if lines[i].get("opens") and u: zero["t"] = u["start"] + at + shift
+        while k in quiet:
+            laid[k] = max(b, due(lines[k]) or 0.0); b = laid[k] + quiet[k]
+            if lines[k].get("opens"): zero["t"] = laid[k]
+            k += 1
+        if u and k < len(lines) and due(lines[k]) is not None:
             n = got[j + 1]["start"] if j + 1 < len(run) and j + 1 < len(got) else secs
-            b = max(b, e + at_of(lines[k]) - (n + at + shift))
+            b = max(b, e + due(lines[k]) - (n + at + shift))
         out.append(b - e); shift += out[-1] if u else 0.0
     return out, laid
 
@@ -380,14 +394,16 @@ def speak(p, lines, wd, people=(), now=None):
     and voice.wav. The clock: {"words": [{"w","t0","t1"}], "lines": [{"first","last","who"}]}. A silent line is bought from nobody: so many seconds of silence, and one wordless entry of its own in the clock."""
     import contextlib, numpy as np, soundfile as sf
     from whatifs import steward as STW, storyvoice as SV, voice as V
-    runs = pieces(lines); units, waves, at, rate = [], [], 0.0, 0; words = lambda k: sum(len(lines[i]["say"].split()) for r in runs[k:] for i in r) / ST.WPS
+    runs = pieces(lines); units, waves, at, rate, zero = [], [], 0.0, 0, {}; words = lambda k: sum(len(lines[i]["say"].split()) for r in runs[k:] for i in r) / ST.WPS
     quiet = {i: s for i, l in enumerate(lines) if (s := silence(l)) is not None}
     def after(i):      # the silent lines that follow line i (-1 = that open the film)
         k = i + 1
         while k in quiet: yield k; k += 1
     def hush(i, a):
         units.append({"line": i, "who": "", "start": round(a, 3), "end": round(a + quiet[i], 3), "words": [{"w": "", "s": round(a, 3), "e": round(a + quiet[i], 3)}]}); return a + quiet[i]
-    for i in after(-1): at = hush(i, at)
+    for i in after(-1):
+        if lines[i].get("opens"): zero["t"] = at
+        at = hush(i, at)
     lead = at
     for k, run in enumerate(runs):
         js, wav = (os.path.join(wd, f"voice{k}.{e}") for e in ("json", "wav"))
@@ -407,7 +423,7 @@ def speak(p, lines, wd, people=(), now=None):
             with open(js, "w", encoding="utf-8", newline="\n") as f: json.dump({"seconds": v["seconds"], "units": v["timeline"]["units"]}, f)
             SF._store(p, f"voice{k}", wd, [os.path.basename(js), os.path.basename(wav)]); _back_in(p)
         with open(js, encoding="utf-8") as f: v = json.load(f)
-        x, rate = sf.read(wav, dtype="float32"); got = v["units"]; rest, laid = rests(lines, run, got, at, v["seconds"], quiet); x, moved, put = hold_in(x, rate, got, rest); waves.append(x)
+        x, rate = sf.read(wav, dtype="float32"); got = v["units"]; rest, laid = rests(lines, run, got, at, v["seconds"], quiet, zero); x, moved, put = hold_in(x, rate, got, rest); waves.append(x)
         for j, i in enumerate(run):
             u = got[j] if j < len(got) else None; a = at + moved[j]
             units.append({"line": i, "who": lines[i].get("who") or "", "start": round((u["start"] if u else 0.0) + a, 3), "end": round((u["end"] if u else 0.0) + a, 3),
@@ -565,6 +581,36 @@ def _duck_bed(path, voice_path):
     if bed.ndim > 1: bed = bed * g[:, None]
     else: bed = bed * g[:len(bed)]
     sf.write(path, bed.astype(np.float32), rb)
+
+
+def plan_clock(lines):
+    """The clock before there is a voice, laid as the voice will be (rests): its holds, its silent lines and the times a paper carries; the words at comicwrite.WPS, a quarter of a second between two lines."""
+    from whatifs import comicwrite as CW
+    quiet = {i: s for i, l in enumerate(lines) if (s := silence(l)) is not None}; units, at, zero = [], 0.0, {}
+    def hush(i, a): units.append({"who": "", "words": [{"w": "", "s": round(a, 3), "e": round(a + quiet[i], 3)}]})
+    for i in range(len(lines)):
+        if i not in quiet: break
+        if lines[i].get("opens"): zero["t"] = at
+        hush(i, at); at += quiet[i]
+    for run in pieces(lines):
+        got, t = [], 0.0
+        for i in run: n = len(lines[i]["say"].split()); got.append({"start": t, "end": t + n / CW.WPS}); t += n / CW.WPS + BETWEEN_S
+        rest, laid = rests(lines, run, got, at, t, quiet, zero); shift = 0.0
+        for j, i in enumerate(run):
+            a = got[j]["start"] + at + shift; units.append({"who": lines[i].get("who") or "", "words": [{"w": w, "s": round(a + k / CW.WPS, 3), "e": round(a + (k + 1) / CW.WPS, 3)} for k, w in enumerate(lines[i]["say"].split())]}); shift += rest[j]; q = i + 1
+            while q in quiet: hush(q, laid[q]); q += 1
+        at += t + shift
+    return clock_of(units)
+
+def pace_faults(lines):
+    """The desk's paper against the pace of the films that win (comicwrite.pace), and each reply that waits though nothing is said to happen: "line 7: ..."."""
+    from whatifs import comicwrite as CW
+    clock = plan_clock(lines); T, _end = CW.times(clock); F = [f for _t, f in CW.pace(clock)]
+    if not CW.paced(clock): return F
+    for i, (a, b) in enumerate(zip(lines, lines[1:])):
+        gap = T[i + 1][0] - T[i][1] - _hold(a)
+        if silence(a) is None and silence(b) is None and in_of(b) is None and gap > REST_MOST_S + 1e-6: F.append(f"line {i}: {gap:.1f} s of rest before the reply, at most {REST_MOST_S:g} without a hold")
+    return F
 
 
 # ------------------------------------------------------------------ the pictures
@@ -1149,7 +1195,8 @@ def make(p, wd, now, have=None):
             v["clock"]["held"] = SO.held(script, v["clock"])
         dump("voice.json", v)
         p["silent"] = round(sum(silence(l) or 0.0 for l in script["lines"]), 2)
-        if not SECONDS[0] <= v["seconds"] <= SECONDS[1]: raise Held(f"its voices make it {v['seconds']:.0f} s long, and it must run {SECONDS[0]:.0f} to {SECONDS[1]:.0f}: held before any picture")
+        lo, hi = length_of(p)
+        if not lo <= v["seconds"] <= hi: raise Held(f"its voices make it {v['seconds']:.0f} s long, and it must run {lo:.0f} to {hi:.0f}: held before any picture")
         SF._store(p, "voice", wd, ["voice.wav", "voice.json"])
     v = load("voice.json"); p["seconds"] = v["seconds"]
     if p.get("desk") and staged(script) and "held" not in v["clock"]:
@@ -1245,6 +1292,7 @@ def record(p, script, v, made):
         from whatifs import comicstage as CG
         N = CG.LAST["rows"]; more = {"drawer": "stage", **{k: {i: n[k] for i, n in N.items() if k in n} for k in ("life", "inside", "texts")}}
         if CG.LAST["lacks"]: more["lacks"] = dict(CG.LAST["lacks"])
+    if p.get("desk"): more["desk"] = True
     return {**more, "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"], "wish": pl.get("wish"),
             "lines": [{k: l.get(k, "") for k in ("say", "who", "place", "seen", "shown")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],
             "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"], **_own_words(script, v["clock"])}
@@ -1429,7 +1477,8 @@ CH_LEAST_S = 10.0      # YouTube shows chapters only when each lasts so long
 def own_faults(q, clock=None, taken=()):
     """[(part, what is wrong)] of the parts the desk's paper brings, by the laws every film's parts meet, all at once: a broken one is named, never mended in silence. clock = the real voices'; before there are any, the estimate."""
     from whatifs import clickrules as CK, comicwrite as CW, publish as PUB, stagewrite as SW
-    L, paper = q["lines"], q["paper"]; clock = clock or CW.estimate(L); at = CK.starts(clock); cast = CW.cast(L, paper); F = []; add = lambda part, xs: F.extend((part, str(x)) for x in xs)
+    L, paper = q["lines"], q["paper"]; clock = clock or plan_clock(L); at = CK.starts(clock); cast = CW.cast(L, paper); F = []; add = lambda part, xs: F.extend((part, str(x)) for x in xs)
+    add("pace", pace_faults(L))      # by the paper alone: a voice a little slower than the estimate holds no film that is paid
     title = q.get("title"); add("title", ["it has none"] if not isinstance(title, str) or not title.strip() else CK.title_faults(title, taken=taken) if CK.on() else [])
     use, two = q.get("use_take"), {str(i) for i, l in enumerate(L) if silence(l) is None and int(l.get("takes") or 1) > 1}
     if use: add("use_take", ["it is not of its form"] if not isinstance(use, dict) else [f"line {k}: no line spoken twice, or no take of it" for k, n in use.items() if k not in two or type(n) is not int or n not in (1, 2)])
@@ -1484,6 +1533,7 @@ def _own_due():
         if p and p.get("said") != _said(q): raise ValueError("its words were changed after they were spoken: a new name is a new paper")
         if most is not None:
             if p and p["step"] != "speaking": raise ValueError("its voices lie ready")
+            if not p and (F := pace_faults(q["lines"])): raise ValueError(f"its pace is not that of the films that win, nothing is bought: {'; '.join(F[:6])}")
             return "voices", q, p
         if not p or p["step"] == "speaking": raise ValueError("its voices are not bought yet")
         if (c := current()) and c["id"] != p["id"]: raise ValueError("another film is in the making")

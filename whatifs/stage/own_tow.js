@@ -377,12 +377,15 @@ function lens(t,B) {
   // Match the eyes at 55 percent. Let him outrun the pan, then land on the old lock.
   const aim=lerp(98.19373,100.25,seg(t,9,10.62,"out"));
   const wide=shot([STOP+1.18,1.35,5.9],[aim,1.24,-1.09],22.6);
-  if(t<=12.4)return wide;
+  if(t<=11.1)return wide;
+  // The bus creeps on: how little is left between the bumper and his shin, on the same axis, so that no picture stands over 2.5 s.
+  const near=shot([STOP+.62,.72,3.1],[STOP+.12,.73,-1.09],26);
+  if(t<=12.4)return near;
   // Travel down the clear side of the bus, then hold the line of the slit.
   // Interpolate image scale instead of distance so the last six frames don't rush.
   const k=ease(t,12.4,13), w=k/(2.65-1.65*k);
-  return {p:blend(wide.p,[2.68,.42,100.275],w),
-    look:blend(wide.look,[4.32,.915,100.338],w), fov:lerp(22.6,42.2,w)};
+  return {p:blend(near.p,[2.68,.42,100.275],w),
+    look:blend(near.look,[4.32,.915,100.338],w), fov:lerp(26,42.2,w)};
 }
 export function scene(c) {
   const id=c.base.hero?'hero':'you';
