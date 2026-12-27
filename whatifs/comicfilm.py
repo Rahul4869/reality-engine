@@ -500,10 +500,12 @@ def missed(film, voice, units):
 def sound(p, script, v, wd, under=0.0):
     """film.mp4: the silent film with the voices over the bed (shortab.mix), and what was missed. Returns {"path", "sounds", "missed"}."""
     import soundfile as sf
-    from whatifs import shortab as AB
+    from whatifs import shortab as AB, storysound as SS
     at = lambda n: os.path.join(wd, n); rate = sf.info(at("voice.wav")).samplerate
     laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); AB.mix(at("bed.wav"), at("voice.wav"), at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under)
+    SS.loud(at("mix.wav")); AB.master(at("mix.wav"), [])      # as loud as every film of ours (27 Dec 2026: the whole practice film came out at -19.4 LUFS and would have been held); no lines given: the hush at the end stays a hush
     out = at("film.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("silent.mp4"), "-i", at("mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{v['seconds']:.3f}", "-movflags", "+faststart", out], check=True, timeout=900)
+    AB.under_peak(out, at("mix.wav"), v["seconds"], ("-movflags", "+faststart"))      # the encoder's own peaks (the slap on the first frame)
     return {"path": out, "sounds": laid, "missed": missed(out, at("voice.wav"), v["units"])}
 
 
