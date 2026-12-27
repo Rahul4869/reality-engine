@@ -4,7 +4,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath, 
 const stage = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'whatifs', 'stage');
 const arg = Object.fromEntries(process.argv.slice(2).map(s => s.split(/=(.*)/s).slice(0, 2)));
 // where each set is: a set that is not named here stops the tool
-const KIND = { airport: 'inside', bathroom: 'inside', bedroom: 'inside', bus: 'vehicle', canteen: 'inside', coffee: 'inside', field: 'outside', hall: 'inside', hill: 'outside', hospital: 'inside', kitchen: 'inside', livingroom: 'inside', office: 'inside', park: 'outside', runway: 'outside', shop: 'inside', square: 'outside', street: 'outside' };
+const KIND = { airport: 'inside', bathroom: 'inside', bedroom: 'inside', bus: 'vehicle', canteen: 'inside', car: 'vehicle', classroom: 'inside', coffee: 'inside', field: 'outside', hall: 'inside', hill: 'outside', hospital: 'inside', kitchen: 'inside', livingroom: 'inside', office: 'inside', park: 'outside', restaurant: 'inside', rooftop: 'outside', runway: 'outside', shop: 'inside', square: 'outside', street: 'outside' };
 const stub = () => new Proxy(function () {}, { get: (t, k) => k === 'width' ? 0 : k === 'measureText' ? () => ({ width: 100 }) : k === Symbol.toPrimitive ? () => 0 : stub(), set: () => true, apply: () => stub() });
 globalThis.document = { createElement: () => ({ width: 1, height: 1, getContext: () => stub(), style: {}, addEventListener() {} }) };
 const names = fs.readdirSync(stage).filter(f => /^place_[a-z_]+\.js$/.test(f)).map(f => f.slice(6, -3)).sort(), out = {};

@@ -41,7 +41,7 @@ GAZE_WORDS = ("away", "down", "up", "shut")      # "faces" words that name no pe
 CROWD_DEEDS = ("stand", "sit", "walk_by", "queue", "look_at", "hold_phone", "clap", "laugh", "jump_back", "duck", "point_at", "freeze")      # whatifs/stage/people_crowd.js
 ANIMAL_DEEDS = {"dog": ("stand", "sit", "walk", "trot", "run", "jump", "bark", "wag", "sniff", "look_at", "shake", "freeze"), "cat": ("sit", "walk", "jump", "arch", "wash", "look_at", "sleep"),
                 "pigeon": ("peck", "walk", "fly_off")}      # animals.js; the first word is what one does of whom nothing fitting was said
-SEATS = ("bus", "airport")      # the sets whose seats the crowd knows
+SEATS = ("bus", "airport", "car", "classroom", "restaurant")      # the sets whose seats the crowd knows
 STAGE_THINGS = ("pad", "pencil", "note", "booklet", "plate", "fork", "spoon", "bowl", "cup", "umbrella", "umbrella_open", "phone", "suitcase", "coat", "sock", "broom", "strainer", "microphone", "paperBag", "paperStack", "magnet", "jamJar", "guitar", "tuba", "ladder", "envelope", "lanyard", "toyplane", "passport_open", "photostrip", "stamp", "notebook_cover", "keys", "wristphone_case", "briefcase", "glasses", "bus", "chair", "officechair", "cake", "passport", "plane", "boardingpass", "ticket", "doorway", "canoe", "foldingchair", "photocamera", "stopsign", "sheetline", "kettle", "fridge", "ticketdesk", "moving_box", "washing_basket", "trolley_caserow")      # ALL in whatifs/stage/things.js, by the name the drawer calls it
 THING_ALIASES = {      # the other names people use for the stage's things, each read as the stage's own name (stagewrite.norm); a name that would draw a wrong picture is left out (a backpack is not a suitcase)
     "writing pad": "pad", "drawing pad": "pad", "notepad": "pad", "paper pad": "pad", "scratch pad": "pad",
@@ -165,7 +165,7 @@ def spots_of(place):
     return tuple((catalogue().get(str(place)) or {}).get("spots") or ())
 
 
-# THE LIFE OF A PLACE: who is there although no row asks for it, by the light. A private place (kitchen, bedroom, hall, hill, field, livingroom, hospital) has nobody: a family room and a patient's room hold only the story's own people.
+# THE LIFE OF A PLACE: who is there although no row asks for it, by the light. A private place (kitchen, bedroom, bathroom, hall, hill, field, livingroom, hospital, rooftop, a car) has nobody, nor has the classroom (the crowd knows grown-ups only): a family room and a patient's room hold only the story's own people.
 LIFE = {"street": {"day": {"walk_by": 12, "hold_phone": 2}, "evening": {"walk_by": 7, "hold_phone": 1}, "night": {"walk_by": 4}, "rain": {"walk_by": 4}},
         "square": {"day": {"walk_by": 8, "stand": 2}, "evening": {"walk_by": 6, "stand": 1}, "night": {"walk_by": 3}, "rain": {"walk_by": 2}},
         "park": {"day": {"walk_by": 6}, "evening": {"walk_by": 4}, "night": {"walk_by": 2}},
@@ -174,8 +174,9 @@ LIFE = {"street": {"day": {"walk_by": 12, "hold_phone": 2}, "evening": {"walk_by
         "office": {"day": {"stand": 4}, "evening": {}, "night": {}},      # after hours it is empty but for the story's own people
         "canteen": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}},
         "coffee": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}, "rain": {"stand": 3}},
+        "restaurant": {"day": {"sit": 3, "stand": 1}, "evening": {"sit": 5, "stand": 1}, "night": {"sit": 2}},      # diners at the bench, the tables and the bar; one stander by is the waiter
         "runway": {"day": {"stand": 3, "walk_by": 2}, "evening": {"stand": 2}, "night": {"stand": 1}, "rain": {"stand": 1}},
-        "shop": {"day": {"stand": 5, "hold_phone": 2}, "evening": {"stand": 3, "hold_phone": 1}, "night": {"stand": 1}}}      # shoppers browsing by day, one late hand at night; the bathroom is private, like the kitchen
+        "shop": {"day": {"stand": 5, "hold_phone": 2}, "evening": {"stand": 3, "hold_phone": 1}, "night": {"stand": 1}}}      # shoppers browsing by day, one late hand at night
 
 
 def life(rows):
@@ -230,7 +231,12 @@ def own_names(rows):
 # THE CAST IS FIXED: the people the stage draws (whatifs/stage/people.js; paper.js draws "hero" as its look "you"). A person with a voice is one of these; anybody else passing by has no name.
 CAST_TEXT = {"hero": "curly dark hair, glasses, a green cardigan, one orange sock", "nina": "a young woman, curls tied up, a yellow coat and boots",
              "grubb": "a big bald man with a moustache, white shirt, a red tie with ducks", "driver": "short grey hair, a blue uniform jacket with a badge",
-             "lady": "a small old woman, a white plait, purple dress, glasses, a red bag"}
+             "lady": "a small old woman, a white plait, purple dress, glasses, a red bag",
+             "father": "a broad slightly bent man of 62, thin grey curls, big eyebrows, brown work jacket over a checked shirt, glasses on a cord",
+             "brother": "a broad man of 34, short dark curls, trimmed beard, orange bomber jacket, easy stance",
+             "girl": "a 9-year-old girl, two bunches of hair, red-and-cream striped jumper, blue dungarees, a plaster on her chin",
+             "doctor": "a 45-year-old woman, dark brown skin, short grey-black natural hair, white coat over dark green, stethoscope",
+             "hero_old": "the hero at 65, grey thinner curls, same glasses, same green cardigan darned at the elbow, slightly bent"}
 CAST_ALSO = {"boss": "grubb"}      # a name the stage draws as one of them
 
 
