@@ -18,14 +18,14 @@ export function scene(c) {
   if (r === 7) back(0.4, { base: 'grin', biL: 0.026, biR: 0.030, boL: 0.016, boR: 0.020, apL: 0.86, apR: 0.9, sqL: 0.5, sqR: 0.5, tear: 0.44 });
   if (r >= 4) { const P = people[id] = { ...c.carry(c.base[id], { x: -2.45, z: 3.1, yaw: r === 6 ? -PI / 2 : lerp(1.2, -1.35, seg(u, 0.2, 1.2, 'io')) }), gaze: false, still: 1, face: r === 6 ? 'happy' : 'stunned' }; delete P.hL; delete P.hR; if (r === 6) { const q = c.carry(P, { x: -2.6, z: 5.6, yaw: -0.7 }); q.eyes = [-14, 1.5, 9]; people[id] = q; } }
   if (r === 0) camera = { p: [-2.9, 1.5, 0.35 + 0.22 * k], look: [-3.05, 1.2, 3.5], fov: 62 };   // from the pavement: she in the open door on the left, he in the middle, the wall on the right
-  if (r === 1) camera = { p: [N0.x - 1.75, 1.62, N0.z - 1.85 + 0.05 * k], look: [N0.x - 0.05, 1.6, N0.z], fov: 27 };
+  if (r === 1) camera = { p: [N0.x - 1.75, 1.62, N0.z - 1.85 + 0.05 * k], look: [N0.x - 0.12, 1.47, N0.z], fov: 30.5 };
   if (r === 2) camera = { p: [-1.62, 1.22, 1.35], look: [-1.86, 1.1, 2.7], fov: 36 - 1.2 * k };
   if (r === 3) camera = { p: [-2.9, 1.5, 0.42], look: [-3.05 - 0.7 * seg(k, 0.4, 1.2), 1.25, 3.5], fov: 62 };
   if (r === 4) camera = { p: [-15.2, 1.35, 3.7], look: [-6.0, 1.35, 6.8], fov: 44 };
   if (r === 5) { const q = people.nina; camera = { p: [q.x + 1.35, 1.6, q.z - 1.6], look: [q.x + 0.05, 1.57, q.z - 0.18], fov: 30 }; }
   if (r === 7) { const q = people.nina; camera = { p: [q.x + 1.2 + 0.1 * k, 1.6, q.z - 1.42 - 0.12 * k], look: [q.x + 0.05, 1.57, q.z - 0.18], fov: 16.5 - 1.3 * Math.min(k, 2) }; }
   if (r === 6) camera = { p: [-1.52, 1.6, 6.0], look: [-9, 1.4, 6.6], fov: 34 };
-  if (R === 8) camera = { p: [-3.5 + 0.12 * k, 0.6, 2.5 + 0.08 * k], look: [-2.2, 0.62, 3.6], fov: 40 };   // the inch between the bus and his knee
+  if (R === 8) { const w = seg(k, 0.55, 1.25, 'io'); camera = { p: [-3.5 + 0.12 * k, 0.6 + 0.5 * w, 2.5 - 0.35 * w], look: [-2.2 - 0.1 * w, 0.62 + 0.66 * w, 3.6 - 0.3 * w], fov: 40 + 4 * w }; }   // the inch between the bus and his knee
   if (R === 9) camera = { p: [F - 3.75 + 0.3 * k, 1.45, Z - 0.9], look: [F + 0.2, 1.3, Z - 0.95], fov: 38 };   // from the wall: what it would have had
   if (R >= 10) { const P = people[id] = { ...c.carry(c.base[id], { x: -2.6, z: 3.0, yaw: PI + 0.1 }), gaze: false, still: 1 }, no = R > 10, w = seg(k, 0, 0.18); delete P.hL; delete P.hR;      // he alone at the post, the new note beside him
     if (no) { P.face = { base: 'calm', apL: 1.22, apR: 1.28, biL: 0.030, biR: 0.034, boL: 0.022, boR: 0.028, w: 0.026, c: 0.22 }; P.shrug = 0.95 * w; P.hp = -0.16 * w; P.hr = 0.14 * w; P.eyes = [-2.1, 2.55, 0.2]; P.blink = 0; P.aL = { sw: 0.35, out: 0.62 * w, el: 1.5 * w }; P.aR = { sw: 0.35, out: 0.62 * w, el: 1.5 * w }; }

@@ -34,6 +34,6 @@ export const out = (t, a, b) => { const k = clamp((t - a) / (b - a)); return 1 -
 // SLIDES ASIDE: k 0..1 of a thing at home that gives way by (dx, dz), with a small lean back at the hard stop
 export const aside = (t, t0, len = 0.34) => { const k = out(t, t0, t0 + len), e = t > t0 + len ? Math.exp(-9 * (t - t0 - len)) * Math.sin(26 * (t - t0 - len)) : 0; return { k, tip: -0.16 * Math.sin(PI * clamp((t - t0) / len)) + 0.05 * e }; };
 // who is named in the row and not placed by the moment itself stands out of sight, and not as a stranger at his own spot
-export const unseen = (c, people) => { for (const n of Object.keys(c.base)) if (!people[n]) people[n] = { ...c.carry(c.base[n], { x: 0, z: -30 }), gaze: false }; };
+export const unseen = (c, people) => { for (const n of Object.keys(c.base)) if (!people[n]) people[n] = { ...c.carry(c.base[n], { x: 0, y: -40, z: -30 }), gaze: false }; };
 // a car near the camera (things_street.js): doors, seats, see-through windows; i chooses its colour
 export const carNear = (i = 0) => nearCar({ col: CAR_COLS[((i % 5) + 5) % 5], lamps: true });

@@ -59,3 +59,14 @@ def test_the_crowds_voices_lie_over_each_other_and_move_no_word():
     rate = 1000; x = np.zeros(3000, np.float32); x[1000:1500] = 0.2; tx = np.zeros(1200, np.float32); tx[100:600] = 0.4; tx[700:1200] = 0.1
     v = {"units": [{"line": 4, "start": 1.0, "end": 1.5, "words": [{"w": "Me!", "s": 1.0, "e": 1.5}]}]}; t = {"lines": [4, 4], "units": [{"start": 0.1, "end": 0.6}, {"start": 0.7, "end": 1.2}]}
     y = CF.lay_over(v, x, rate, t, tx, rate); assert len(y) == len(x) and not y[:1000].any() and y[1030] == pytest.approx(0.2) and y[1100] > 0.3 and y[1300] > y[1100] and y[1520] > 0 and not y[1700:].any()
+
+# ------------------------------------------------------------------ the stopped world's key and its heart
+def test_a_row_of_a_stopped_world_keeps_its_key_and_only_true_is_one():
+    from whatifs import stagerows as SR
+    row = lambda v: SR.clean({"line": 0, "kind": "scene", "place": "street", "set": "street", "who": [], "still_world": v})
+    assert "still_world" in SR.OPTIONAL and row(True)["still_world"] is True and all("still_world" not in row(v) for v in (False, "yes", None, []))
+
+def test_the_two_hearts_are_ours_and_their_files_are_the_listed_ones():
+    import hashlib, os
+    for n in ("heart_calm", "heart_race"):
+        x = SS.library()[n]; f = os.path.join(SS.RECORDED, f"{n}.ogg"); assert hashlib.sha256(open(f, "rb").read()).hexdigest() == x["sha256"] and x["maker"] == "our own code" and SS._rec(n) is not None and x["film"] and n not in SS.placed(), "made for one film: no writer is offered it"
