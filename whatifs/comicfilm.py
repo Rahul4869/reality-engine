@@ -26,6 +26,7 @@ VOICES = ("MAN", "WOMAN", "HE", "SHE")      # the figures' voices (storysound.CA
 CAST_VOICE = {"you": "HE", "hero": "HE", "nina": "SHE", "grubb": "MAN", "driver": "OLDWOMAN", "lady": "WOMAN", "father": "OLDMAN", "brother": "MAN2", "girl": "CHILD", "doctor": "WOMAN", "hero_old": "OLDMAN"}      # the lasting cast of our stage (whatifs/stage/people.js LOOKS): one voice each, in every film
 CAST_MORE = {"MAN2": "Caleb"}      # voices of the cast beyond storysound.CAST (a name of eleven.LASTING), laid in while the film is spoken
 SOUND_PEAK = 0.4                # a row's recording on the bed's scale (storysound.HIT_PEAK)
+TALK_DUCK_DB, TALK_ATTACK_S, TALK_RELEASE_S = 3.0, 0.08, 0.25      # the bed under somebody talking: so much lower, reached in so long, and back in so long
 LOW_DB = 12.0                   # a line is missed when the finished sound is so much quieter than its voice there, or not heard at all
 COVERS = 2                      # two covers are laid; the first goes
 Held, Waits = SF.Held, SF.Waits
@@ -414,7 +415,9 @@ def speak(p, lines, wd, people=(), now=None):
             for q in after(i): hush(q, laid[q])
         at = round(at + v["seconds"] + put, 3)
     if lead: waves.insert(0, np.zeros(int(round(lead * (rate or 48000))), np.float32))
-    sf.write(os.path.join(wd, "voice.wav"), np.concatenate(waves) if waves else np.zeros(1, np.float32), rate or 48000)
+    wave = np.concatenate(waves) if waves else np.zeros(1, np.float32)
+    units = heard(units, wave, rate or 48000); wave = _level_join(wave, units, lines, rate or 48000)      # the words as heard, then one level a speaker: both before the clock (and the captions from it) is made
+    sf.write(os.path.join(wd, "voice.wav"), wave, rate or 48000)
     return {"seconds": at, "units": units, "clock": clock_of(units)}
 
 def clock_of(units):
@@ -423,6 +426,145 @@ def clock_of(units):
         first = len(words); words += [{"w": w["w"], "t0": w["s"], "t1": w["e"]} for w in u["words"]]
         out.append({"first": first, "last": len(words) - 1, "who": u["who"]})
     return {"words": words, "lines": out}
+
+def _upper(levels):
+    """The speaking level of a file: the RMS level of its upper quarter of steps (so a file spoken for less than a quarter of its length still has one)."""
+    import numpy as np
+    s = np.sort(np.asarray(levels, np.float64))[::-1]; k = max(1, int(np.ceil(len(s) / 4)))
+    return float(np.sqrt(np.mean(s[:k] ** 2))) if len(s) else 0.0
+
+def heard(units, x, rate):
+    """The units as they are heard in the joined voice x at rate: every spoken word laid inside the sound of its own line. Steps of 10 ms (RMS, lightly smoothed); speaking level = the upper quarter of the file's own steps; silent = over 30 dB under it for at least 60 ms. A line's first word begins at its sound's first step and its last ends at its sound's last step, the words between scaled with them; a word lying wholly in a silence of over 0.25 s is put on the nearest sound of its line. No word is lost or overlaps the next, and wordless silent entries are untouched. A file with no such silence inside the spoken span has no sound edge to find: the units stand as they were."""
+    import copy
+    import numpy as np
+    out = copy.deepcopy(units)
+    try: rate = float(rate)
+    except (TypeError, ValueError): return out
+    if rate <= 0 or not out: return out
+    a = np.asarray(x, np.float64)
+    if a.ndim > 1: a = a.mean(1) if a.shape[0] >= a.shape[1] else a.mean(0)
+    a = a.ravel(); frame = max(1, int(round(rate * 0.01))); fs = frame / rate; m = len(a) // frame
+    if m < 6: return out
+    r = np.sqrt(np.mean(a[:m * frame].reshape(m, frame) ** 2, axis=1))
+    if m >= 3: r = np.convolve(np.pad(r, (1, 1), mode="edge"), [0.25, 0.5, 0.25], mode="valid")
+    ref = _upper(r)
+    if ref <= 1e-12: return out
+    raw = r < ref * 10 ** (-30 / 20); silent = np.zeros(m, bool); runs = []; i = 0
+    while i < m:
+        if not raw[i]: i += 1; continue
+        j = i
+        while j < m and raw[j]: j += 1
+        if j - i >= 6: silent[i:j] = True; runs.append((i * fs, j * fs))
+        i = j
+    sounds = []; i = 0
+    while i < m:
+        if silent[i]: i += 1; continue
+        j = i
+        while j < m and not silent[j]: j += 1
+        sounds.append((i * fs, j * fs)); i = j
+    lines = []
+    for k, u in enumerate(out):
+        ws = u.get("words") or []
+        if not ws or not any(str(w.get("w") or "").strip() for w in ws if isinstance(w, dict)): continue
+        try:
+            got = [w for w in ws if str(w.get("w") or "").strip()]; s0, e0 = float(got[0]["s"]), float(got[-1]["e"]); [float(w["s"]) or float(w["e"]) for w in ws]
+        except (KeyError, TypeError, ValueError, AttributeError): continue
+        if e0 > s0: lines.append((k, s0, e0))
+    if not lines or not sounds: return out
+    lo, hi = min(s for _k, s, _e in lines), max(e for _k, _s, e in lines)
+    if not any(b > lo and a < hi for a, b in runs): return out              # no silence inside the spoken span: no edge to find
+    long_sil = [(a, b) for a, b in runs if b - a > 0.25 + 1e-9]
+    groups = {k: [] for k, _s, _e in lines}
+    for iv in sounds:
+        c = (iv[0] + iv[1]) / 2; groups[min(lines, key=lambda z: (abs(c - (z[1] + z[2]) / 2), z[0]))[0]].append(iv)
+    for k, s0, e0 in lines:
+        if not any(b > s0 and a < e0 for a, b in runs): continue              # its claimed words lie inside its sound with no silence among them: nothing to mend
+        def gap(iv):
+            return 0.0 if iv[0] < e0 and iv[1] > s0 else max(s0 - iv[1], iv[0] - e0)
+        cand = [iv for iv in groups[k] if gap(iv) <= 0.65] or groups[k] or [min(sounds, key=lambda iv: abs((iv[0] + iv[1]) / 2 - (s0 + e0) / 2))]
+        A, B = cand[0][0], cand[-1][1]
+        A, B = max([A] + [out[kk]["words"][-1]["e"] for kk, s, _e in lines if s < s0]), min([B] + [s for _k, s, _e in lines if s > s0])      # never into the words of the line before it or after it
+        if B <= A or e0 <= s0: continue
+        ratio = (B - A) / (e0 - s0)
+        near = A >= s0 - 0.75 and B <= e0 + 0.75 and A <= e0 and B >= s0
+        alone = 0.5 <= ratio <= 2.0 and not any(A < e and B > s for kk, s, e in lines if kk != k)
+        if not ((near or alone) and 0.2 <= ratio <= 5.0): continue
+        scale = (B - A) / (e0 - s0); targets = []
+        for w in out[k]["words"]:
+            s = min(B, max(A, A + (float(w["s"]) - s0) * scale)); e = min(B, max(s, A + (float(w["e"]) - s0) * scale)); targets.append([s, e])
+        for t in targets:                                                    # a word wholly in a long silence goes to its line's nearest sound
+            s, e = t
+            if not any(s >= a - 1e-9 and e <= b + 1e-9 for a, b in long_sil): continue
+            iv = min(cand, key=lambda z: (0.0 if z[0] < e and z[1] > s else max(s - z[1], z[0] - e), 0 if z[0] >= e else 1, z[0]))
+            if iv[0] >= e: t[0], t[1] = iv[0], min(iv[1], iv[0] + (e - s))
+            else: t[1], t[0] = iv[1], max(iv[0], iv[1] - (e - s))
+        placed, prev = [], A
+        for s, e in targets:                                                 # order kept, none overlaps the next, all inside [A, B]
+            ns = max(s, prev, A); ne = min(B, ns + max(0.0, e - s)); placed.append([round(ns, 3), round(max(ns, ne), 3)]); prev = placed[-1][1]
+        for _pass in range(3):                                               # the rounding cannot give an overlap back
+            for jw in range(len(placed)):
+                if jw and placed[jw][0] < placed[jw - 1][1]: placed[jw][0] = placed[jw - 1][1]
+                if placed[jw][1] < placed[jw][0]: placed[jw][1] = placed[jw][0]
+            for jw in range(len(placed) - 1, -1, -1):
+                nxt = placed[jw + 1][0] if jw + 1 < len(placed) else B
+                if placed[jw][1] > nxt: placed[jw][1] = nxt
+                if placed[jw][0] > placed[jw][1]: placed[jw][0] = placed[jw][1]
+        for w, (s, e) in zip(out[k]["words"], placed): w["s"], w["e"] = s, e
+        if placed: out[k]["start"], out[k]["end"] = placed[0][0], placed[-1][1]
+    return out
+
+def _level_join(wave, units, lines, rate):
+    """The joined voice with each line at its speaker's median (storyvoice.speaker_gains on the lines as heard, tones from the paper): the same gain in every piece, so a speaker does not jump between pieces either."""
+    import numpy as np
+    from whatifs import storyvoice as SV
+    a = np.asarray(wave); parts, spans, who, tones = [], [], [], []
+    for u in units:
+        if not any(str(w.get("w") or "").strip() for w in (u.get("words") or []) if isinstance(w, dict)): continue
+        try: i, j = int(round(float(u["start"]) * rate)), int(round(float(u["end"]) * rate))
+        except (KeyError, TypeError, ValueError): continue
+        i, j = max(0, i), min(len(a), j)
+        if j - i < max(1, int(round(0.05 * rate))): continue
+        li = u.get("line"); parts.append(np.asarray(a[i:j])); spans.append((i, j)); who.append(str(u.get("who") or "")); tones.append(str((lines[li] or {}).get("tone") or "") if lines and isinstance(li, int) and 0 <= li < len(lines) and isinstance(lines[li], dict) else "")
+    if not parts: return wave
+    out = np.array(a, copy=True)
+    for (i, j), g in zip(spans, SV.speaker_gains(parts, who, tones)):
+        if not g: continue
+        gain = 10 ** (g / 20); seg = np.asarray(out[i:j], np.float64) * gain; env = np.ones(j - i); f = min(int(round(0.005 * rate)), (j - i) // 2)
+        if f > 0: env[:f] = np.linspace(0, 1, f); env[-f:] = np.linspace(1, 0, f)
+        out[i:j] = (np.asarray(out[i:j], np.float64) * (1 - env) + seg * env).astype(out.dtype) if env.min() < 1 else seg.astype(out.dtype)
+    peak = float(np.max(np.abs(out))) if len(out) else 0.0
+    return out * np.float32(0.99 / peak) if peak > 0.99 else out      # a boosted quiet line never clips the written file; every line goes down together, so their levels stand
+
+def _talk_gain(voice, rate, n):
+    """The bed's gain while somebody talks: TALK_DUCK_DB lower, reached in TALK_ATTACK_S and back in TALK_RELEASE_S (10 ms steps on the voice's own level, ramps in dB: no pumping)."""
+    import numpy as np
+    g = np.ones(max(0, int(n)))
+    try: rate = float(rate)
+    except (TypeError, ValueError): return g
+    if rate <= 0 or not len(g): return g
+    v = np.asarray(voice, np.float64)
+    if v.ndim > 1: v = v.mean(1) if v.shape[0] >= v.shape[1] else v.mean(0)
+    v = v.ravel(); frame = max(1, int(round(rate * 0.01))); fs = frame / rate
+    m = int(np.ceil(max(len(g) / rate, len(v) / rate) / 0.01)) if (len(g) or len(v)) else 0
+    if m < 1: return g
+    r = np.zeros(m * frame); r[:min(len(r), len(v))] = v[:min(len(r), len(v))]
+    lv = np.sqrt(np.mean(r.reshape(m, frame) ** 2, axis=1)); ref = _upper(lv)
+    if ref <= 1e-12: return g
+    duck = np.zeros(m); cur = 0.0; down = TALK_DUCK_DB * fs / TALK_ATTACK_S; up = TALK_DUCK_DB * fs / TALK_RELEASE_S
+    for i, x in enumerate(lv > ref * 10 ** (-30 / 20)):
+        cur = max(-TALK_DUCK_DB, cur - down) if x else min(0.0, cur + up); duck[i] = cur
+    fg = 10 ** (duck / 20); centres = (np.arange(m) + 0.5) * fs
+    return np.interp(np.arange(len(g)) / rate, centres, fg, left=float(fg[0]), right=float(fg[-1]))
+
+def _duck_bed(path, voice_path):
+    """The bed at path ducked under the talk in voice_path, in place (the mix then sets its steady level as before)."""
+    import numpy as np, soundfile as sf
+    bed, rb = sf.read(path, dtype="float64"); voice, rv = sf.read(voice_path, dtype="float64")
+    n = int(round(len(bed) * rv / rb)) if rb else len(bed); g = _talk_gain(voice, rv, n)
+    if rb != rv: g = np.interp(np.arange(len(bed)) / rb, np.arange(len(g)) / rv, g, left=float(g[0]) if len(g) else 1.0, right=float(g[-1]) if len(g) else 1.0)
+    if bed.ndim > 1: bed = bed * g[:, None]
+    else: bed = bed * g[:len(bed)]
+    sf.write(path, bed.astype(np.float32), rb)
 
 
 # ------------------------------------------------------------------ the pictures
@@ -502,7 +644,7 @@ def sound(p, script, v, wd, under=0.0):
     import soundfile as sf
     from whatifs import shortab as AB, storysound as SS
     at = lambda n: os.path.join(wd, n); rate = sf.info(at("voice.wav")).samplerate
-    laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); AB.mix(at("bed.wav"), at("voice.wav"), at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under)
+    laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav")); AB.mix(at("bed.wav"), at("voice.wav"), at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under)
     SS.loud(at("mix.wav")); AB.master(at("mix.wav"), [])      # as loud as every film of ours (27 Dec 2026: the whole practice film came out at -19.4 LUFS and would have been held); no lines given: the hush at the end stays a hush
     out = at("film.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("silent.mp4"), "-i", at("mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{v['seconds']:.3f}", "-movflags", "+faststart", out], check=True, timeout=900)
     AB.under_peak(out, at("mix.wav"), v["seconds"], ("-movflags", "+faststart"))      # the encoder's own peaks (the slap on the first frame)

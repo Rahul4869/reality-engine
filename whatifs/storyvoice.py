@@ -94,6 +94,33 @@ def lifts(parts, who):
         out.append(min(LIFT_DB, max(0.0, float(np.median(others)) - FLOOR_DB - d)) if others and d is not None else 0.0)
     return out
 
+def _speaking_db(x):
+    """How loud a line is on its speaking steps (10 ms RMS steps over -30 dB under the line's own upper quarter: its pauses do not count). None = nothing is there."""
+    from whatifs import voice as V
+    a = np.asarray(x, np.float64).ravel(); w = max(1, int(0.01 * V.SR)); m = len(a) // w
+    if not m: return 20 * float(np.log10(np.sqrt(np.mean(a ** 2)) + 1e-12)) if len(a) and np.max(np.abs(a)) > 1e-9 else None
+    r = np.sqrt(np.mean(a[:m * w].reshape(m, w) ** 2, axis=1)); top = float(np.sqrt(np.mean(np.sort(r)[::-1][:max(1, int(np.ceil(m / 4)))] ** 2)))
+    if top <= 1e-12: return None
+    sp = r[r > top * 10 ** (-30 / 20)]
+    return 20 * float(np.log10(np.sqrt(np.mean(sp ** 2)) + 1e-12)) if len(sp) else None
+
+LEVEL_DB, QUIET_DB, LOUD_DB = 1.5, 4.0, 3.0      # so far may a line lie from its speaker's median: an ordinary one, a quiet one under it, a loud one over it
+QUIET_TONES, LOUD_TONES = ("whisper", "quiet", "low", "soft", "close", "hush", "tender", "breath", "breaking", "murmur", "sad"), ("shout", "yell", "scream", "loud", "angry", "panic", "surprised", "laugh", "furious")
+
+def speaker_gains(parts, who, tones=()):
+    """The gain (dB) of each line, measured on its speaking steps (_speaking_db): only what lies further from its own speaker's median than LEVEL_DB is brought back to that line, so the play inside it stays; a quiet tone may lie
+    QUIET_DB under, a loud one LOUD_DB over it; a line that is not there gets nothing."""
+    db = [_speaking_db(x) for x in parts]; out = [0.0] * len(parts)
+    for sp in dict.fromkeys(who):
+        mine = [d for i, d in enumerate(db) if who[i] == sp and d is not None]
+        if len(mine) < 2: continue
+        med = float(np.median(mine))
+        for i, d in enumerate(db):
+            if who[i] != sp or d is None: continue
+            tone = str(tones[i] if i < len(tones) else "").lower(); lo = QUIET_DB if any(w in tone for w in QUIET_TONES) else LEVEL_DB; hi = LOUD_DB if any(w in tone for w in LOUD_TONES) else LEVEL_DB
+            out[i] = max(-24.0, min(24.0, min(max(d, med - lo), med + hi) - d))
+    return out
+
 def _faster(x, pace, base):
     """A line spoken `pace` times as fast, its pitch kept."""
     import subprocess
@@ -268,7 +295,9 @@ def speak(st, ep, wd):
     for i, u in enumerate(units):
         a, w = be.take(i, u); a, lead = V._trim(a, info=True); parts.append(a * np.float32(10 ** ((level[u.speaker] or 0.0) / 20)))
         words.append([(x["w"], max(0.0, x["s"] - lead), max(0.0, x["e"] - lead)) for x in w])
-    up = lifts(parts, [u.speaker for u in units]); parts = [VQ.limiter(a * np.float32(10 ** (g / 20)), V.SR, S("VOICE_PEAK_DBFS", float)) for a, g in zip(parts, up)]
+    up = lifts(parts, [u.speaker for u in units]); parts = [a * np.float32(10 ** (g / 20)) for a, g in zip(parts, up)]
+    even = speaker_gains(parts, [u.speaker for u in units], [u.direction for u in units]); parts = [a * np.float32(10 ** (g / 20)) for a, g in zip(parts, even)]      # one gain a speaker had (take_gain above) cannot mend his lines against each other: each line now stands near his median
+    parts = [VQ.limiter(a, V.SR, S("VOICE_PEAK_DBFS", float)) for a in parts]
     if any(up): log(f"Short {ep}: lifted, for they lay too far under the narrator: " + ", ".join(f"line {i} by {g:.1f} dB" for i, g in enumerate(up, 1) if g), "INFO", ep)
     spare = [i for i, (_u, s) in enumerate(us) if s]; early = [l.get("early", 0) for l in ST.spoken(st)]; waits = [l.get("shot", 1) for l in ST.spoken(st)]; most = ST.LEN_S[1]
     timed = lambda pace, share, out: lay(st, [(u.beat, u.speaker, len(a) / V.SR / pace, s, e) for u, a, s, e in zip(units, parts, waits, early)], out, share)

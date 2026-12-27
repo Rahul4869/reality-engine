@@ -11,6 +11,7 @@ TOUCH_DB, WEIGHT, WEIGHT_S, WEIGHT_G = 4.0, "thud_soft", 0.010, 0.55      # a to
 BLOWS = r"slap|bang|slam|door|thud|crash|knock|break|brake|stamp|hit|fall|crack|gong|explosion|thunder"
 ROOM_G, STEP_S, STEP_DB = 0.45, 0.013, 1.5       # a room beside the music; sounds that repeat never fall alike
 OPENING = "slap"                                 # every long film begins with it, on its first frame
+OPENING_BODY_S, OPENING_BODY_G = 0.015, 0.0875   # the opening slap's body: a low thud this long after it, at this share of HIT_PEAK (measured on the recordings: about +3 dB at 120..300 Hz over the first 80 ms, ringing longer, the peak unchanged)
 ROOM = {"airport": "cafe", "bathroom": "kitchen", "bedroom": "living_room", "bus": "bus", "canteen": "cafe", "car": "bus", "classroom": "office", "coffee": "cafe", "field": "garden", "hall": "living_room", "hill": "mountain_wind", "hospital": "office",
         "kitchen": "kitchen", "livingroom": "living_room", "office": "office", "park": "park", "restaurant": "cafe", "rooftop": "mountain_wind", "runway": "mountain_wind", "shop": "cafe", "square": "street", "street": "street"}  # the stage's places by our recorded rooms; a hospital room is the quiet office hum, the nearest we have
 OUTSIDE = ("field", "hill", "park", "rooftop", "runway", "square", "street")
@@ -73,6 +74,25 @@ def blow(out, h, m):
     if w is not None: SS._put(out, h + WEIGHT_S, w, SS.HIT_PEAK * WEIGHT_G)
     return name
 
+def _body_name():
+    """The opening slap's body, chosen by the words of our recordings' list: the first whose "what" says thud, else knock, else the blows' weight."""
+    from whatifs import storysound as SS
+    try: lib = SS.library()
+    except Exception: return WEIGHT
+    for word in ("thud", "knock"):
+        got = sorted(n for n, x in lib.items() if word in str(x.get("what") or "").lower())
+        if got: return got[0]
+    return WEIGHT
+
+def _opening(out):
+    """The opening slap on its first frame, with its body under it (OPENING_BODY_S later). Returns its name, "" = none."""
+    from whatifs import storysound as SS
+    x = SS._rec(OPENING)
+    if x is None: return ""
+    SS._put(out, 0.0, x, SS.HIT_PEAK); w = SS._rec(_body_name())
+    if w is not None: SS._put(out, OPENING_BODY_S, w, SS.HIT_PEAK * OPENING_BODY_G)
+    return OPENING
+
 def _room(r):
     """The room's words of a shot, "" = a card or a place without one."""
     p = str(r.get("place") or ""); light = r.get("light")
@@ -106,7 +126,7 @@ def bed(script, clock, total, fid, path, rate, music, plain=()):
         t = round((a / FPS + (CS.hit_at(r, (b - a) / FPS) or 0.0)) * FPS) / FPS
         if any(abs(t - h) < 0.3 and name == m.get("hit_sound") for h, m in at): continue      # the moment lays it
         g = 10 ** (rng.uniform(-STEP_DB, STEP_DB) / 20) if name == last else 1.0; SS._put(y, max(0.0, t + (rng.uniform(-STEP_S, STEP_S) if name == last else 0.0)), x, SOUND_PEAK * g); last = name; laid.append([round(t, 2), name])
-    y *= hush(at, n); blow(y, 0.0, {"hit_sound": OPENING})
+    y *= hush(at, n); _opening(y)
     for h, m in at:
         build(y, h, m); name = blow(y, h, m)
         if name: laid.append([round(h, 2), name])
