@@ -1264,6 +1264,8 @@ def own_faults(q, clock=None, taken=()):
     from whatifs import clickrules as CK, comicwrite as CW, publish as PUB, stagewrite as SW
     L, paper = q["lines"], q["paper"]; clock = clock or CW.estimate(L); at = CK.starts(clock); cast = CW.cast(L, paper); F = []; add = lambda part, xs: F.extend((part, str(x)) for x in xs)
     title = q.get("title"); add("title", ["it has none"] if not isinstance(title, str) or not title.strip() else CK.title_faults(title, taken=taken) if CK.on() else [])
+    use, two = q.get("use_take"), {str(i) for i, l in enumerate(L) if silence(l) is None and int(l.get("takes") or 1) > 1}
+    if use: add("use_take", ["it is not of its form"] if not isinstance(use, dict) else [f"line {k}: no line spoken twice, or no take of it" for k, n in use.items() if k not in two or type(n) is not int or n not in (1, 2)])
     for part, most in (("desc", 4500), ("tags", 500)):
         t = q.get(part)
         if t is None: continue
@@ -1349,20 +1351,73 @@ def _own_voices(q, p, now):
     log(f"comic film {p['id']}: its voices are kept: {len(spoken_lines(lines))} lines and {len(twice)} once more, {v['seconds']:.1f} s, Rs {_spent(p['id']):.1f} of Rs {most:g}", "INFO", p["id"])
     return {"ok": True, "did": "voices", "id": p["id"]}
 
+TAKE_LEAD_S, TAKE_TAIL_S, TAKE_FADE_S = 0.05, 0.15, 0.005      # what goes in with a take before its first and after its last word (the breath, the end of the sound), never into another voice; its two ends are faded
+def take_in(v, x, rate, t, tx, trate, use):
+    """The film's voice with the takes the desk named: (voice, wave, {line: why it keeps its first take}). v, x = the voice and its sound, t, tx = the lines spoken once more and theirs, use = {line: 1 or 2}.
+    The piece of sound changes, as loud as the one it stands for (the two were levelled apart); its words take its own times and everything after it moves by the difference. What was given is not touched."""
+    import numpy as np
+    v = json.loads(json.dumps(v)); U, T, miss = v["units"], t.get("units") or [], {}; mine = dict(zip(t["lines"], range(len(T)))) if len(T) == len(t.get("lines") or []) else {}
+    heard = lambda us: [u for u in us if any(w["w"] for w in u["words"])]
+    def rooms(us, k, end):      # the silence before and after a line, up to the voices beside it
+        return us[k]["start"] - max((u["end"] for u in heard(us[:k])), default=0.0), min((u["start"] for u in heard(us[k + 1:])), default=end) - us[k]["end"]
+    for i in sorted(i for i, n in use.items() if n == 2):
+        k = next((k for k, u in enumerate(U) if u["line"] == i and heard([u])), None); j = mine.get(i)
+        if k is None or j is None: miss[i] = "no second take of it is kept"; continue
+        u, n = U[k], T[j]; ws = n["words"]; edges = [n["start"], *(s for w in ws for s in (w["s"], w["e"])), n["end"]]
+        if trate != rate: miss[i] = "the second take is of another sample rate"; continue
+        if len(ws) != len(u["words"]) or any(b < a - 0.002 for a, b in zip(edges, edges[1:])) or n["end"] - n["start"] < 0.05: miss[i] = "the words of the second take have no times to go by"; continue
+        if n["end"] > len(tx) / rate + 0.01: miss[i] = "the sound of the second take ends too early"; continue
+        gaps = list(zip(rooms(U, k, len(x) / rate), rooms(T, j, len(tx) / rate)))
+        if min(gaps[0][0], gaps[1][0]) < -0.002: miss[i] = "another voice speaks into it"; continue
+        a, b = (max(0.0, min(most, *g)) for most, g in zip((TAKE_LEAD_S, TAKE_TAIL_S), gaps)); at = lambda s: max(0, int(round(s * rate)))
+        loud = lambda y, o: float(np.sqrt(np.mean(np.square(y[at(o["start"]):at(o["end"])], dtype=np.float64)))) if at(o["end"]) > at(o["start"]) else 0.0
+        old, got = loud(x, u), loud(tx, n); new = np.array(tx[at(n["start"] - a):at(n["end"] + b)], np.float32)
+        if got < 1e-4 or old < 1e-4: miss[i] = "one of its takes holds no sound"; continue
+        new *= np.float32(min(old / got, max(0.9, float(np.abs(x).max())) / max(1e-6, float(np.abs(new).max())))); f = min(len(new) // 2, at(TAKE_FADE_S)); ramp = np.linspace(0.0, 1.0, f, dtype=np.float32)
+        if f: new[:f] *= ramp; new[-f:] *= ramp[::-1]
+        lo, hi = at(u["start"] - a), at(u["end"] + b); d = (len(new) - (hi - lo)) / rate; x = np.concatenate([x[:lo], new, x[hi:]]); go = u["start"] - n["start"]
+        U[k] = dict(u, end=round(n["end"] + go, 3), words=[dict(o, s=round(w["s"] + go, 3), e=round(w["e"] + go, 3)) for o, w in zip(u["words"], ws)])
+        for m in range(k + 1, len(U)): U[m] = dict(U[m], start=round(U[m]["start"] + d, 3), end=round(U[m]["end"] + d, 3), words=[dict(w, s=round(w["s"] + d, 3), e=round(w["e"] + d, 3)) for w in U[m]["words"]])
+        v["seconds"] = round(v["seconds"] + d, 3)
+    if len(miss) < sum(n == 2 for n in use.values()): v["clock"] = clock_of(U)
+    return v, x, miss
+
+def _used(q, p, wd):
+    """The kept voice as the desk wants it (its paper's "use_take": {"51": 2}, the lines counted from 0 as in the paper): (voice, its new sound or None, rate). Buys nothing; what cannot be used leaves the first take and says so in the log."""
+    import soundfile as sf
+    at = lambda n: os.path.join(wd, n)
+    with open(at("voice.json"), encoding="utf-8") as f: v = json.load(f)
+    use = {int(k): n for k, n in (q.get("use_take") or {}).items()}
+    if 2 not in use.values(): return v, None, 0
+    try:
+        x, rate = sf.read(at("voice.wav"), dtype="float32"); tx, trate = sf.read(at("takes.wav"), dtype="float32")
+        with open(at("takes.json"), encoding="utf-8") as f: t = json.load(f)
+        got, y, miss = take_in(v, x, rate, t, tx, trate, use)
+    except Exception as e: got, y, miss = v, None, {i: f"its second take could not be read ({type(e).__name__})" for i, n in use.items() if n == 2}
+    for i, why in miss.items(): log(f"comic film {p['id']}: line {i} keeps its first take: {why}", "WARN", p["id"])
+    if went := [i for i, n in use.items() if n == 2 and i not in miss]: log(f"comic film {p['id']}: line {', '.join(map(str, sorted(went)))} in the second take, the film is {got['seconds'] - v['seconds']:+.2f} s", "INFO", p["id"])
+    return (got, y, rate) if went else (v, None, 0)
+
 def _own_film(q, p, now):
     """The desk's paper takes the place of the words alone and the film goes on as any other, from its paid voices; the parts it lacks are made as for any film. "" = it goes on; else why nothing starts: each broken part and
     the number in it, never its words (the log is public; tools/paper_rows.py shows the desk all of it)."""
     if p["step"] != "spoken": return ""
     wd = os.path.join(WORK, p["id"]); os.makedirs(wd, exist_ok=True); SF._back(p, wd)
-    with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: clock = json.load(f)["clock"]
-    if F := own_faults(q, clock, [r.get("title") for r in store().rows("Specials")]):
+    if F := [x for x in own_faults(q) if x[0] == "use_take"]: v, wave = None, None      # which take of which line is not said: nothing to go by
+    else: v, wave, rate = _used(q, p, wd)
+    if F := F or own_faults(q, v["clock"], [r.get("title") for r in store().rows("Specials")]):
         by = {}
-        for part, f in F: by.setdefault(part, []).append((re.match(r"(?:row|chapter|cover) \w+|", f)[0]))
+        for part, f in F: by.setdefault(part, []).append((re.match(r"(?:row|chapter|cover|line) \w+|", f)[0]))
         why = "; ".join(f"{k} ({', '.join(dict.fromkeys(x for x in v if x)) or len(v)})" for k, v in by.items())
         log(f"comic film {p['id']}: the desk's paper breaks laws of the code, nothing starts: {why[:600]}", "WARN", p["id"]); return f"the desk's paper breaks laws of the code: {why}"
     title = q["title"].strip(); plan = dict({"title": title}, **{k: q.get(k) or "" for k in ("wish", "engine", "palette", "opening", "ending")}); miss = [k for k in ("rows", "chapters") if not q.get(k)]
     with open(os.path.join(wd, "script.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(dict(q, plan=plan), f)
-    SF._store(p, "script", wd, ["script.json"]); p.update(step="voice", begun=iso(now), title=title, plan=plan, **({"unwritten": miss} if miss else {})); p.pop("voices_most", None); _keep(p, now); return ""
+    if wave is not None:
+        import soundfile as sf
+        sf.write(os.path.join(wd, "voice.wav"), wave, rate)
+        with open(os.path.join(wd, "voice.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(v, f)
+        SF._store(p, "voice", wd, ["voice.wav", "voice.json"])
+    SF._store(p, "script", wd, ["script.json"]); p.update(step="voice", seconds=v["seconds"], begun=iso(now), title=title, plan=plan, **({"unwritten": miss} if miss else {})); p.pop("voices_most", None); _keep(p, now); return ""
 
 
 def by_hand():
