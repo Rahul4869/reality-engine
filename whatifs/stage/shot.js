@@ -885,7 +885,7 @@ export function nearPlan(shots, spots, views, o = {}) {
 // A HIT LANDS (27 Dec 2026): who hits another of the picture stands an arm's length from him (HIT_GAP, root to root: the fist
 // reaches the body and the two noses stay 0.55 m apart), in every shot of the run in which both keep their spots. Where he cannot
 // (he sits, he walks, no floor) and they stand further than HIT_FAR apart, the shot gets noHit: no star, no punch of the camera.
-export const HIT_GAP = 0.95, HIT_FAR = 1.4;
+export const HIT_GAP = 1.17, HIT_FAR = 1.4;
 const hits = (s, p, k) => [p.action, ...(s.beats || []).filter(b => (b.who || 0) === k).map(b => b.action || b.pose)].some(x => x === 'hit' || x === 'slap');
 export function hitStand(shots, placed, { inside = null, solids = [] } = {}) {
   const r = 0.22, free = (x, z) => !(inside && (x < inside[0] + r || x > inside[1] - r || z < inside[4] + r || z > inside[5] - r)) && !solids.some(b => x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r);
