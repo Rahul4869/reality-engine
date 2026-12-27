@@ -45,9 +45,11 @@ def test_the_old_drawer_too_draws_the_named_scene_again(road):
 def test_again_forgets_the_kept_scene_so_that_the_machines_make_it_anew(monkeypatch):
     kept = {}; monkeypatch.setattr(SJ.SPL, "_row", lambda kind, id_, now=None, **kw: kept.update({id_: kw})); SJ.again({"id": "SC1"}, 2); assert kept == {"SC1|scene002": {"json": "{}"}}
 
-def test_the_cover_is_a_felt_face_out_of_the_film_with_the_titles_words(stage, tmp_path):
+def test_the_cover_is_a_felt_face_out_of_the_film_with_the_titles_words(stage, tmp_path, monkeypatch):
     from PIL import Image
     wd = str(tmp_path); v = {"clock": {"words": [{"w": "a", "t0": i * 1.0, "t1": i * 1.0 + 1} for i in range(10)], "lines": [{"first": i, "last": i, "who": ""} for i in range(10)]}}; json.dump(v, open(os.path.join(wd, "voice.json"), "w"))
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=1920x1080:r=25", "-t", "10", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", os.path.join(wd, "film.mp4")], check=True)
     assert CF.cover_rows(stage_script()["rows"])[0] == 4      # near, and frightened
+    from whatifs import clickrules as CK
+    monkeypatch.setattr(CK, "on", lambda: False)      # this is the road of frames of the film (the drawn covers: tests/test_coverreal_27dec.py)
     got = CF.covers({"title": "Your Kettle Flew For 11 Days"}, stage_script(), wd); assert len(got) == CF.COVERS and all(Image.open(f).size == (1280, 720) for f in got) and got[0] != got[1]

@@ -1,4 +1,5 @@
 """27 Dec 2026: cards that know their last day. Facts read on YouTube's help pages that day; offline."""
+import pytest
 import datetime as dt, json, re
 from tests.test_b_years_24dec import _at
 from whatifs import core, notify as NT
@@ -105,7 +106,7 @@ def test_each_card_is_repeated_once_when_a_third_of_its_time_is_left(setting):
 def test_no_new_kind_of_card_is_born_and_the_switch_still_works(setting):
     from whatifs import lastday as LD, shown as SHOWN
     _setup(setting)
-    assert len(NT.KINDS) == 164
+    assert len(NT.KINDS) == 167      # + phone_lost, copyright_claim, longcold_phone (joined 27 Dec)
     assert {"film_changed", "ypp_tier", "risk_lock"} <= set(NT.KINDS)
     setting("LASTDAY_ON", "FALSE")
     with _at(T0): assert SHOWN.claim("ytCLAIM3", T0, "A Film") in (None, "")
@@ -115,3 +116,11 @@ def test_no_new_kind_of_card_is_born_and_the_switch_still_works(setting):
 def test_the_weekly_studio_look_now_carries_the_five_day_claim_clock(setting):
     from whatifs import unwatched as UNW
     assert "5 days" in UNW.STUDIO_TEXT and len(UNW.STUDIO_TEXT) <= 220
+
+
+def test_no_appeal_film_is_started_on_a_machine_without_ffmpeg(monkeypatch):
+    import shutil
+    from whatifs import lastday as LD, proof as PRF
+    monkeypatch.setattr(PRF, "appeal", lambda *a, **k: pytest.fail("the film was started with no ffmpeg"))
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    assert LD._appeal_link() == ""

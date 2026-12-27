@@ -1882,7 +1882,7 @@ def _finish(row, h, now):
         if at:
             if not PUB.yt_schedule(vid, iso(at)): return False
         elif S("HD_GATE_ON", bool): HG.enter(vid, "video", now, ai=REL.ai_answer({"kind": KIND}))
-        elif not PUB.yt_set_privacy(vid, "public"): return False
+        elif not HG.go_public(vid, now)[0]: return False      # THE one door that makes a video public (never a direct call)
         _hand_keep(fid, h, now, at=iso(at or now))
     _went(dict(row, cover="" if got.get("cover") else row.get("cover")), {"yt_id": vid, "status": "POSTED"}, wd, True)
     _hand_keep(fid, dict(_hand(fid), state="done"), now)

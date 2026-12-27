@@ -775,7 +775,8 @@ def build_snapshot():
             "health": _health(),
             "settings": {"shorts_per_week": S("SHORTS_PER_WEEK", int),
                          "localizations": bool(S("LOCALIZATIONS_ON", bool)) if "LOCALIZATIONS_ON" in __import__("whatifs.core", fromlist=["DEFAULTS"]).DEFAULTS else False,
-                         "visual_lab": bool(S("VISUAL_LAB_ON", bool)), "facts_watch": bool(S("FACTS_WATCH_ON", bool))},
+                         "visual_lab": bool(S("VISUAL_LAB_ON", bool)), "facts_watch": bool(S("FACTS_WATCH_ON", bool)),
+                         "wa_answers": bool(S("WA_ANSWERS_ON", bool))},      # 27 Dec 2026: the page reads it for the phone-lost tap
             "acks": acks, "whatsapp": str(S("WA_BOT_NUMBER") or ""),
             "alarms": _alarms(on), "groups": _groups(on), "inputs": _inputs(on), "learning": _learning(on, learned), "plan": _plan(on), "desk": _desk(on), "program": _program(on)}      # v12 B-OWNER (PART 6)
     needs = _section(_needs_list, on); needs = needs if isinstance(needs, list) or needs is None else None      # JOB 23: the one list (None with its switch off)

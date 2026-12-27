@@ -4,6 +4,7 @@
 # (support.google.com/youtube/answer/9235730); (c) warned that income will be stopped: appeal within 7 days else it is stopped, then appeal within 21 days, an answer within 14, a new application after 90
 # (support.google.com/youtube/answer/9564590); (e) a first Community Guidelines strike stops uploads for one week and goes after 90 days (support.google.com/youtube/answer/2802032).
 from __future__ import annotations
+import shutil
 import datetime as dt, json
 from whatifs.core import S, iso, log, now_utc, parse_iso, scrub, set_setting
 
@@ -71,6 +72,8 @@ def _appeal_link():
         if old.get("link"): return str(old["link"])
     except (TypeError, ValueError):
         pass
+    if not shutil.which("ffmpeg"):      # nothing is bought on a machine that cannot make the film
+        log("lastday: the appeal film could not be made yet (no ffmpeg on this machine)", "WARN"); return ""
     try:
         from whatifs import proof as PRF
         return str((PRF.appeal() or {}).get("link") or "")

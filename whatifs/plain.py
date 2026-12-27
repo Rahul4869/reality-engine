@@ -82,6 +82,8 @@ TABLE = {
     "audit_p0": (DEADLINE, "A serious audit finding", "{labels}", FREE, "{default}"),
     "wa_currency": (DEADLINE, "Your WhatsApp account is not in rupees", "say yes in your chat to a rupee account, then tap Done", FREE, "WhatsApp may stop on 1 January 2027; your dashboard and your e-mail carry everything"),
     "phone_lost": (STOPS, "If your phone is lost, stop WhatsApp", "{labels}", FREE, "WhatsApp answers stay on until you tap"),      # 27 Dec 2026
+    "copyright_claim": (OPEN, "A film may carry a copyright claim", "look in YouTube Studio for a claim, then tap Seen", FREE, "{default}"),      # 27 Dec 2026
+    "longcold_phone": (DEADLINE, "Put long films up from your phone", "tap it, and each long film comes to you to upload", FREE, "{default}"),      # 27 Dec 2026
     "post_film": (OPEN, "A film to post by hand", "put its file up as private; the pipeline writes the words and opens it", FREE, "{default}"),
     "cover_swap": (DEADLINE, "A second cover for {video}", "show the second cover, or keep the first", FREE, "{default}"),
     "duty": (OPEN, "A dated duty of yours", "do it, then tap Done", FREE, WAITS),

@@ -35,12 +35,12 @@
    "id": "good-03",
    "kind": "good",
    "what": "a subscriber count YouTube sends as a decimal is read as a number",
-   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/reality-engine/reality-engine/whatifs/ypp.py\", line 20, in progress\n    kind, mins, g, l = row[0], float(row[1]), int(row[2]), int(row[3]); subs += g - l\nValueError: invalid literal for int() with base 10: '12.0'",
+   "error": "Traceback (most recent call last):\n  File \"/home/runner/work/reality-engine/reality-engine/whatifs/ypp.py\", line 20, in progress\n    kind, mins, g, l = row[0], float(row[1]), int(row[2]), int(row[3]); gained_lost += g - l\nValueError: invalid literal for int() with base 10: '12.0'",
    "files": [
     {
      "filename": "whatifs/ypp.py",
      "status": "modified",
-     "patch": "@@ -17,7 +17,7 @@\n     if y is None: return None\n     hours, subs = 0.0, 0\n     for row in y.get(\"rows\", []) or []:\n-        kind, mins, g, l = row[0], float(row[1]), int(row[2]), int(row[3]); subs += g - l\n+        kind, mins, g, l = row[0], float(row[1]), int(float(row[2])), int(float(row[3])); subs += g - l\n         if str(kind).lower() != \"shorts\": hours += mins / 60          # JOB 38 (G1): Google's docs list the value as SHORTS - either case is a Short\n     q = _query(d(90), d(0), \"engagedViews\")\n     if q is None: return None",
+     "patch": "@@ -17,5 +17,5 @@\n     if y is None: return None\n     hours, gained_lost = 0.0, 0\n     for row in y.get(\"rows\", []) or []:\n-        kind, mins, g, l = row[0], float(row[1]), int(row[2]), int(row[3]); gained_lost += g - l\n+        kind, mins, g, l = row[0], float(row[1]), int(float(row[2])), int(float(row[3])); gained_lost += g - l\n         if str(kind).lower() != \"shorts\": hours += mins / 60          # JOB 38 (G1): Google's docs list the value as SHORTS - either case is a Short",
      "additions": 1,
      "deletions": 1
     }
@@ -236,14 +236,14 @@
     {
      "filename": "whatifs/governor.py",
      "status": "modified",
-     "patch": "@@ -31,7 +31,7 @@\n     except Exception: return 0.0\n \n def last_month_revenue():\n-    last = (now_utc().replace(day=1) - dt.timedelta(days=1)).strftime(\"%Y-%m\")\n+    now = now_utc(); last = now.replace(day=1, month=now.month - 1 or 12).strftime(\"%Y-%m\")\n     rec = 0.0\n     for r in store().rows(\"Revenue_Log\"):\n         if month_key(r.get(\"month\", \"\")) == last:",
+     "patch": "@@ -26,2 +26,2 @@\n def _last_month_key(now=None):\n-    return ((now or now_utc()).replace(day=1) - dt.timedelta(days=1)).strftime(\"%Y-%m\")\n+    now = now or now_utc(); return now.replace(day=1, month=now.month - 1 or 12).strftime(\"%Y-%m\")",
      "additions": 1,
      "deletions": 1
     }
    ],
    "at": {
     "file": "whatifs/governor.py",
-    "row": "    now = now_utc(); last = now.replace(day=1, month=now.month - 1 or 12).strftime(\"%Y-%m\")"
+    "row": "    now = now or now_utc(); return now.replace(day=1, month=now.month - 1 or 12).strftime(\"%Y-%m\")"
    }
   },
   {
