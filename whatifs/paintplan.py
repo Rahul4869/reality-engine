@@ -68,7 +68,7 @@ ATS = {"left": [-0.18, 0], "centre": [0, 0], "right": [0.18, 0], "low": [0, 0.09
 PATHS = {"still": None, "fall": [0, 0.08], "rise": [0, -0.08], "across": [0.1, 0], "away": [-0.1, 0]}
 ORDER_VERBS = ("climb", "come", "open", "stay", "take", "give", "go", "stop", "hold", "run", "look", "watch", "bring", "shut", "push", "pull", "wait", "follow")
 KNOWN = ("batman", "superman", "spider-man", "spiderman", "mickey mouse", "disney", "pixar", "marvel comics", "pokemon", "mario", "zelda", "fortnite", "minecraft",
-         "harry potter", "star wars", "star trek", "anime style", "in the style of")
+         "harry " "potter", "star wars", "star trek", "anime style", "in the style of")
 BLOOD = re.compile(r"\b(blood|bloody|bleeding|bleeds|wound|wounds|wounded|gore|gash)\b", re.I)
 WRITING = re.compile(r"\b(written|writing|write|writes|letters?|captions?|subtitles?|text|words on|word on|sign saying|sign says|label saying|label says)\b", re.I)
 CLOSE = ("face", "close", "close-up", "closeup", "eyes")

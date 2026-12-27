@@ -34,6 +34,7 @@ def screens(setting):
     setting("TWO_SCREENS_ON", "TRUE")
     setting("CARDS_RULE_ON", "TRUE")
     setting("PAUSED", "FALSE")
+    setting("QUIET_HOURS_IST", "00:00-00:00")      # no quiet hours: a card made at night in India is QUEUED, not OPEN, and the run was red by the clock
     setting("CARDS_OLD_CLOSED", "2026-01-01T00:00:00Z")
 
 

@@ -449,7 +449,7 @@ def tick():
     except Exception as x: log(f"upload lock check skipped: {scrub(x)[:160]}", "WARN")
     try:                                                               # 27 Dec 2026: lost-tab auto-restore
         from whatifs import caretaker as CTK27
-        CTK27.auto_restore()
+        CTK27.auto_restore(quick=True)
     except Exception as x: log(f"lost tab check skipped: {scrub(x)[:160]}", "WARN")
     if S("TWO_SCREENS_ON", bool):
         try:                                                           # FINISHED BY FABLE (CA3-19, R1-113): the weekly check marked a policy finding and was cut before it told him -
@@ -1081,6 +1081,8 @@ def learn():
     from whatifs import caretaker as _CTK; _CTK.guard_settings(st)
     try: st.ensure_tabs()                                       # v8.6: new tabs/columns appear by themselves (no manual Setup run needed)
     except Exception as x: log(f"could not refresh Sheet tabs: {scrub(x)}", "WARN")
+    try: from whatifs import caretaker as CTK27; CTK27.auto_restore(st=st)      # the daily look at every page (the tick looks only at what it reads anyway)
+    except Exception as x: log(f"lost tab check skipped: {scrub(x)[:160]}", "WARN")
     _top_up(st)                                                 # v8.7: new strategies (rhythm, sound) and the playbook seed reach older Sheets by themselves
     try: v810_upgrade(st)
     except Exception as x: log(f"v8.10 top-up skipped: {scrub(x)}", "WARN")

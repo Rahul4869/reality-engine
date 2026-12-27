@@ -565,10 +565,21 @@ def _parse_seen_entry(val):
     if s.startswith("recreated|"): return True, parse_iso(s[len("recreated|"):])
     return False, parse_iso(s)
 
-def auto_restore(now=None, st=None):
+def _lost_in_batch(st, cands):
+    """What the tick's one batch read already shows, at no request: a tab the Sheet no longer holds, or one that came with no row at all (read once more, fresh, before it counts)."""
+    mem = st._sheet_state(); lost = {t: "missing" for t in mem.get("missing") or () if t in cands}
+    for t in cands:
+        kept = mem["tabs"].get(t)
+        if kept is not None and not any(kept[1]):
+            mem["tabs"].pop(t, None)
+            if not any(st._all(t, fresh=True) or []): lost[t] = "empty"
+    return lost
+
+def auto_restore(now=None, st=None, quick=False):
     """Daily tick check: a tab wholly missing or completely blank (header + all rows gone), seen twice in a row >= 30 min apart,
     or noted by ensure_tabs/fit_tabs when it had to recreate it, is brought back from the newest good weekly backup (once a day
-    at most; never fewer rows, never RESTORE_NEVER except MONEY_TABS, never during a manual restore). Present rows written since are kept."""
+    at most; never fewer rows, never RESTORE_NEVER except MONEY_TABS, never during a manual restore). Present rows written since are kept.
+    quick (every tick): a quiet tick asks Google nothing for this - only its own batch read is looked at; every page is asked for once one is under watch, and by the daily learning run."""
     now = now or now_utc(); st = st or store()
     if _manual_running(now): return {"restored": [], "skipped": "manual restore running"}
     try: seen = json.loads(S("TAB_LOST_SEEN") or "{}")
@@ -577,7 +588,8 @@ def auto_restore(now=None, st=None):
     today = now.strftime("%Y-%m-%d")
     if seen.get("last_day") == today: return {"restored": [], "skipped": "already restored today"}
     cands = [t for t in TABS if t not in ("WA_Chat", "Backups") and t not in BACKUP_LEFT_OUT and (t not in RESTORE_NEVER or t in MONEY_TABS)]
-    lost_now = _lost_tabs_batch(st, cands)
+    watched = any(t != "last_day" for t in seen)
+    lost_now = _lost_in_batch(st, cands) if quick and not watched and hasattr(st, "_sheet_state") and hasattr(st, "_req") else _lost_tabs_batch(st, cands)
     seen_before = dict(seen); due = []; recreated_due = set()
     for t in list(seen.keys()):
         if t == "last_day" or t not in cands: continue

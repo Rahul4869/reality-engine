@@ -711,7 +711,7 @@ def test_manage_tick_runs_auto_restore_even_if_lock_step_raises(setting, monkeyp
     _setup_screens(setting, monkeypatch)
     src = open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "whatifs", "manage.py"), encoding="utf-8").read()
     pos_lock = src.index("RK27.lock_step()")
-    pos_rest = src.index("CTK27.auto_restore()")
+    pos_rest = src.index("CTK27.auto_restore(quick=True)")
     between = src[pos_lock:pos_rest]
     assert "except Exception" in between and "try:" in between, "lock_step() and auto_restore() must be in separate try blocks"
 
@@ -759,3 +759,13 @@ def test_the_lock_of_a_gone_and_of_a_rejected_film_warns_of_the_strike(setting, 
         card = next(r for r in core.store().rows("Owner_Actions") if r["kind"] == "risk_lock" and r["dedupe_key"] == f"risk_lock|{vid}")
         assert "the next violation inside 90 days is a strike" in card["text"], card["text"]
     assert sum("the next violation inside 90 days is a strike" in str(m[1]) + str(m[2]) for m in mails) >= 1, mails
+
+
+def test_a_quiet_tick_asks_nothing_for_the_lost_page_check(setting, monkeypatch):
+    st, _api, _mails = _fake_sheet_with_backup(setting, monkeypatch)
+    asked = []
+    real = st._req
+    monkeypatch.setattr(st, "_req", lambda method, url, *a, **k: (asked.append((method, url)), real(method, url, *a, **k))[1])
+    st.hold(["Episodes", "Settings"], 60); n = len(asked); core.S("TAB_LOST_SEEN")
+    n = len(asked)
+    assert CTK.auto_restore(now=T0 + dt.timedelta(hours=1), st=st, quick=True)["restored"] == [] and asked[n:] == [], asked[n:]
