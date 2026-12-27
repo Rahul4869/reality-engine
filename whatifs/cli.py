@@ -436,9 +436,9 @@ def main():
             raise SystemExit(f"unknown command {cmd}")
     except Exception as e:
         log(f"{cmd} crashed: {e}\n{traceback.format_exc()[-2500:]}", "ERROR")
-        from whatifs.core import scrub, crash_file
+        from whatifs.core import crash_file, hushed, scrub
         try:                                                             # v12 B10 (issues 110, 266): the record leaves the tree, and writing it can never hide the first error
-            with open(crash_file(), "w", encoding="utf-8") as f: f.write(scrub(traceback.format_exc()))
+            with open(crash_file(), "w", encoding="utf-8") as f: f.write(hushed(scrub(traceback.format_exc())))
         except Exception as w: log(f"crash record not written: {scrub(w)[:120]}", "WARN")
         try:                                                             # G2 (22 Dec 2026): the Google sign-in ended - the job dies here, before any pre-flight: the alarm that needs no Google, once a day
             from whatifs.core import DISK_FULL, GoogleSignInDead, disk_full

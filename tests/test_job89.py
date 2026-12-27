@@ -225,8 +225,8 @@ def test_k_the_cast_keeps_its_voices_and_no_two_share_one():
     from whatifs import storysound as SS, eleven as EL, comicwrite as CW
     people = [{"name": "lady", "voice": "MAN"}, {"name": "driver", "voice": "HE"}, {"name": "grubb", "voice": "HE"}, {"name": "you", "voice": "SHE"}]
     got = CF.cast_voices(["grubb", "you", "lady", "driver"], people)
-    assert got == {"grubb": "MAN", "you": "HE", "lady": "WOMAN", "driver": "MAN2"}
-    assert CF.cast_voices(["nina", "grubb"]) == {"nina": "SHE", "grubb": "MAN"} and CF.cast_voices(["driver"]) == {"driver": "MAN2"}
+    assert got == {"grubb": "MAN", "you": "HE", "lady": "WOMAN", "driver": "OLDWOMAN"}
+    assert CF.cast_voices(["nina", "grubb"]) == {"nina": "SHE", "grubb": "MAN"} and CF.cast_voices(["driver"]) == {"driver": "OLDWOMAN"}
     names = {CF.CAST_MORE.get(k) or SS.CAST[k] for k in set(CF.CAST_VOICE.values())}
     assert len(names) == len(set(CF.CAST_VOICE.values())) and "Darian" not in names and names <= set(EL.LASTING)
 
@@ -236,7 +236,7 @@ def test_k_the_voice_of_a_cast_member_is_really_asked_for(road, monkeypatch, tmp
     monkeypatch.setattr(SV, "speak", lambda st, ep, wd: asked.append(SV.voices(st)) or was(st, ep, wd))
     for m, n in ((CF, "_pays"), (CF, "_keep"), (SF, "_store"), (SF, "_clock")): monkeypatch.setattr(m, n, lambda *a, **k: None)
     CF.speak({"id": "SC-K", "flags": {}}, [{"say": "where to", "who": "driver"}], str(tmp_path), [{"name": "driver"}])
-    assert asked[0]["driver"] == "Caleb" and SS.CAST == had
+    assert asked[0]["driver"] == "Alicia" and SS.CAST == had
 
 
 # ------------------------------------------------------------------ L: no cell name stands twice
