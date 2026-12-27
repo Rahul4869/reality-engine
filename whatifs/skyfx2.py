@@ -32,7 +32,7 @@ def plate(im, w, parts, tone, a, b, C, trim, ink=1.0, n=None):
 
 
 def knee(im, q, t):
-    """The armoured knee of a god, as large as a mountain: it comes down through the clouds between t0 and t1, strikes, and the dust runs away from it on both sides."""
+    """An armoured knee as large as a mountain: it comes down through the clouds between t0 and t1, strikes, and the dust runs away from it on both sides."""
     h, w = im.shape[:2]; X, Y = xy(im); hw = h / w; T0, T1 = q["t0"], q["t1"]; s = q.get("size", .30); x0 = q.get("at", [.5, .82])[0]; yb = q.get("at", [.5, .82])[1] * hw; k = np.clip((t - T0) / (T1 - T0), 0, 1); y0 = yb - (1 - k ** 1.7) * (hw + s * .6); z = t - T1; y0 += .010 * math.exp(-max(0, z) * 9) * math.sin(60 * max(0, z)) + (.012 * out3(z / .3) if z > 0 else 0); P = lambda a, b: ((x0 + a * s) * w, (y0 - b * s) * w)
     C = [col(*c) for c in q.get("tones", [[52, 34, 34], [98, 70, 66], [158, 124, 112]])]; A, B = (X - x0) / s, (y0 - Y) / s; n = look(noise(81, 1.8), A * .35, B * .35); arc = lambda cx, cy, rx, ry, g0, g1, N=18: [P(cx + rx * math.cos(math.radians(g)), cy + ry * math.sin(math.radians(g))) for g in np.linspace(g0, g1, N)]
     im, _ = plate(im, w, [[P(-.46, .30), P(.46, .30), P(.40, -.02), P(.10, -.16), P(-.10, -.16), P(-.40, -.02)]], -.42, A / .46, 0 * A, C, 0, n=n)
@@ -83,7 +83,7 @@ def snow(im, q, t):
 
 
 def mouth(im, q, t):
-    """A smooth face as large as the sky, two eyes and nothing else; at t0 a crack runs through it, and a mouth tears open, threads of the face still between its lips. light: what shines out of its throat."""
+    """A smooth face as large as the sky, two eyes and nothing else; at t0 a crack runs through it, and a mouth tears open, threads of the face still between its lips. light: a glow inside it."""
     h, w = im.shape[:2]; X, Y = xy(im); hw = h / w; T = q["t0"]; u = t - T; cx, cy = q.get("face", [.5, .46]); cy *= hw; s = q.get("size", .40); mx, my = q.get("at", [.5, .72]); my *= hw; run = out3(u / .22) if u > 0 else 0; op = (float(sm((u - .16) / q.get("dur", .55))) * (1 + .10 * math.exp(-max(0, u - .7) * 5) * math.sin(18 * max(0, u - .7))) if u > .16 else 0) * q.get("open", 1); W2 = s * .60 * run + 1e-5; hi = s * .70 * op
     dx = (X - mx) / W2; shape = np.clip(1 - np.abs(dx) ** 2.2, 0, 1) ** .62 * (np.abs(dx) < 1); j1 = (look(noise(91, 2.3), X * 2.4, np.zeros_like(X) + .2) - .5); j2 = (look(noise(92, 2.3), X * 2.4, np.zeros_like(X) + .7) - .5); mid = my - .05 * s * (1 - np.clip(dx, -1.3, 1.3) ** 2) * -1 * op + .035 * s * (look(noise(93, 1.8), X * 1.3, np.zeros_like(X) + .4) - .5); up = mid - hi * .42 * shape * (1 + .55 * j1 + .22 * np.abs((X * 13 + j1) % 1 - .5)) - .0012 * run * (np.abs(dx) < 1); lo = mid + hi * .58 * shape * (1 + .55 * j2 + .22 * np.abs((X * 11 + j2) % 1 - .5)) + .0012 * run * (np.abs(dx) < 1)
     pull = np.exp(-((X - mx) / (s * .75)) ** 2 - ((Y - my) / (s * .5)) ** 2) * hi; fy = Y + (np.where(Y < mid, .40, .55) * np.tanh((mid - Y) / (.16 * s))) * pull * .8; A, B = (X - cx) / (s * 1.02), (fy - cy) / (s * 1.34); taper = 1 - .26 * np.clip(B, 0, 1.2) ** 2; rr = np.hypot(A / taper, B); C = [col(*c) for c in q.get("tones", [[70, 46, 36], [140, 106, 88], [210, 184, 164]])]
@@ -93,9 +93,9 @@ def mouth(im, q, t):
         ex = (A - sg * .36) / .20; ey = (B + .075 + .042 * ex * sg + .016 * ex ** 2) / (.036 * (1 + .45 * op)); o = sm((1 - np.abs(ex) ** 2 - np.abs(ey)) / .10); im = lay(im, sm((1.35 - np.abs(ex) ** 2 - np.abs(ey) * .8) / .10), INK); g = col(*q.get("eyes", [255, 246, 220])); im = lay(im, o, g); im = glow(im, o, g * .8, .012, .9); im = lay(im, sm((.16 - np.hypot(ex * 2.6, ey * .16)) / .05) * o, INK)
     if u <= 0: return im
     ins = sm((Y - up) * w / 1.5) * sm((lo - Y) * w / 1.5) * (np.abs(dx) < 1); d = np.minimum(Y - up, lo - Y); thick = np.maximum(up - Y, Y - lo); im = lay(im, sm((.034 * s * (.4 + shape) - thick) / (.006 * s)) * (1 - ins) * (np.abs(dx) < 1.0) * min(1, op * 4), C[0] * .55); deep = mix(col(26, 14, 52), col(6, 2, 8), sm(d / (.10 * s))[..., None]); im = lay(im, ins, deep)
-    if q.get("light", 1): tl = np.exp(-((X - mx) / (.16 * s)) ** 2 - ((Y - mid - hi * .10) / (.13 * s)) ** 2) * ins * op; gl = col(*q.get("voice", [90, 200, 255])); im = im + tl[..., None] * gl * 1.2; im = im + (np.exp(-((X - mx) / (.05 * s)) ** 2 - ((Y - mid - hi * .10) / (.045 * s)) ** 2) * ins * op)[..., None] * 255
+    if q.get("light", 1): tl = np.exp(-((X - mx) / (.16 * s)) ** 2 - ((Y - mid - hi * .10) / (.13 * s)) ** 2) * ins * op; gl = col(*q.get("glow", [90, 200, 255])); im = im + tl[..., None] * gl * 1.2; im = im + (np.exp(-((X - mx) / (.05 * s)) ** 2 - ((Y - mid - hi * .10) / (.045 * s)) ** 2) * ins * op)[..., None] * 255
     r = np.random.RandomState(5); U = lambda f, x: float(f[0, int(np.clip(x * w, 0, w - 1))]) if f.ndim == 2 else 0; line = lambda f, x: float(f[0, int(np.clip(x * w, 0, w - 1))]); te = []; N = 17
-    for i in range(N):                                                                                         # teeth: uneven, more than there should be
+    for i in range(N):                                                                                         # teeth: uneven, many
         for f, sg, o in ((up, 1, 0), (lo, -1, .5)): x = mx + W2 * .93 * (2 * (i + o) / N - 1 + .02 * (r.rand() - .5)); ww = W2 * (.040 + .024 * r.rand()); ln = hi * (.13 + .17 * r.rand()) * max(0, 1 - ((x - mx) / W2) ** 2) ** .5; y = line(f, x); te.append([(int((x - ww) * w * 16), int((line(f, x - ww) - sg * .002) * w * 16)), (int((x + ww) * w * 16), int((line(f, x + ww) - sg * .002) * w * 16)), (int((x + ww * .25) * w * 16), int((y + sg * ln) * w * 16)), (int((x - ww * .15) * w * 16), int((y + sg * ln * 1.06) * w * 16))])
     for p in te: cv2.fillPoly(im, [np.array(p)], (196, 216, 224), cv2.LINE_AA, 4); cv2.polylines(im, [np.array(p)], True, INK.tolist(), max(1, round(w * .0014)), cv2.LINE_AA, 4)
     o = np.zeros((h, w), np.uint8)
