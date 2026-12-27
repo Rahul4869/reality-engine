@@ -135,10 +135,12 @@ def _apply(gain_db, sr, points):
     gain_db[i0:i1] = np.minimum(gain_db[i0:i1], np.interp(t, ts, [p[1] for p in points]))
 
 
-def gain_for(voice, other, sr, spans, extra_db=0.0, hits=None):
+def gain_for(voice, other, sr, spans, extra_db=0.0, hits=None, keep=None):
     """The gain (one per sample of `other`) that puts everything else at least VOICE_OVER_DB under the voice while anybody speaks:
     reached ATTACK_S before the word, held through the whole line (no pumping between its words), let go RELEASE_S after it, back at
-    its level in a pause; a loud hit on a word (or one within HIT_S of it) is lowered where it stands. Returns (gain, before-measure)."""
+    its level in a pause; a loud hit on a word (or one within HIT_S of it) is lowered where it stands. keep = the seconds of the scene
+    changes: the accent of one that falls in a pause is left at its level (the ramp down to the next line, or up from the last, does
+    not reach into it: nobody speaks there). Returns (gain, before-measure)."""
     sp = spans_of(spans); o = _mono(other); n = len(o); before = measure(voice, o, sr, sp)
     g = np.ones(n); need = need_db()
     if not sp or need <= 0 or n == 0 or sr <= 0: return g, before
@@ -168,6 +170,16 @@ def gain_for(voice, other, sr, spans, extra_db=0.0, hits=None):
         for a, b, dip in dips:
             db = max(span_db - DIP_CAP_DB, -min(60.0, float(dip) + MARGIN_DB))      # a hit on a word is lowered toward the line's ducked level, at most this much further: an accent on a scene change still stands above its bed
             _apply(gain_db, sr, [(a - 0.06, 0.0), (a, db), (b, db), (b + 0.08, 0.0)])
+    if keep:
+        said = np.zeros(n, dtype=bool)
+        for s in sp: said[max(0, int(s["a"] * sr)):max(0, int(s["b"] * sr))] = True
+        open_ = np.zeros(n)
+        for c in keep:
+            i, j = max(0, int((float(c) - 0.04) * sr)), min(n, int((float(c) + 0.12) * sr))
+            if j > i: open_[i:j] = 1.0
+        open_[said] = 0.0; k = max(1, int(0.02 * sr))
+        soft = np.minimum(np.convolve(open_, np.ones(k) / k, mode="same"), 1.0); soft[open_ > 0] = 1.0; soft[said] = 0.0      # 10 ms in and out, never into a word
+        gain_db = gain_db * (1.0 - soft)
     return 10 ** (gain_db / 20.0), before
 
 
