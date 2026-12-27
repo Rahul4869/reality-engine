@@ -5,7 +5,7 @@ frames piped to ffmpeg (no frame files), and the painted road on Modal (tests/fa
 same free-credit stop and month count as the stage, with the way back to GitHub's machines.
 Same picture: mean abs difference under 1.0 of 255 and no 16x16 block mean over 6, fast against slow
 (whatifs.paintlive.FAST off is the old full-frame drawing). No key, no net, no money."""
-import copy, datetime as dt, json, os, subprocess, sys, time
+import copy, datetime as dt, json, os, subprocess, sys
 import cv2, numpy as np, pytest
 from PIL import Image, ImageDraw, ImageFilter
 from whatifs import core, paintlive as PL, paintshot as PS
@@ -121,19 +121,28 @@ def test_the_fast_picture_equals_the_slow_one(assets, monkeypatch, name, plan, f
         assert (again == fast).all(), (name, n, "cache changed the picture")
 
 
-def _bench(plan, layers, frames, count):
-    t0 = time.perf_counter()
-    for k in range(count):
-        PL.draw(plan, layers, frames[k % len(frames)])
-    return (time.perf_counter() - t0) / count * 1000
+def _work(monkeypatch, plan, layers, frames, count):
+    """The pixels OpenCV is asked to warp, remap, blur and resize, a frame: the WORK of a drawing. No stopwatch: two times compared turn red by chance on a busy machine, and a red test stops the pipeline's own repairs."""
+    done = []
+    def counted(fn):
+        def run(*a, **k):
+            out = fn(*a, **k); done.append(out.shape[0] * out.shape[1]); return out
+        return run
+    with monkeypatch.context() as m:
+        for name in ("warpAffine", "remap", "GaussianBlur", "resize"):
+            m.setattr(cv2, name, counted(getattr(cv2, name)))
+        for k in range(count):
+            PL.draw(plan, layers, frames[k % len(frames)])
+    return sum(done) / count
 
 
-def test_fast_is_much_faster_two_plain_layers_and_eight_poses(assets, monkeypatch):
+def test_fast_does_much_less_work_two_plain_layers_and_eight_poses(assets, monkeypatch):
     for name, plan, frames in (p for p in plans() if p[0] in ("plain_two_push_slide", "poses_eight_ribbon")):
         layers = PL.stage(plan, assets)
-        monkeypatch.setattr(PL, "FAST", False); slow = _bench(plan, layers, frames, 10)
-        monkeypatch.setattr(PL, "FAST", True); fast = _bench(plan, layers, frames, 20)
-        assert fast < .65 * slow, (name, slow, fast)
+        monkeypatch.setattr(PL, "FAST", False); slow = _work(monkeypatch, plan, layers, frames, 10)
+        monkeypatch.setattr(PL, "FAST", True); fast = _work(monkeypatch, plan, layers, frames, 20)
+        print(name, round(fast / slow, 3))
+        assert slow > 0 and fast < .65 * slow, (name, slow, fast)
 
 
 def test_maps_are_fixed_point_and_reused_on_a_redraw(assets, monkeypatch):
