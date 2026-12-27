@@ -15,4 +15,4 @@ export function scene(c) {
   let nx = LEFT + Math.min(WIDE, LETTER * a), ny = ROW[i] + jig; if (q > 0) { nx = lerp(nx, LEFT - 0.08, q); ny = lerp(ny, ROW[0], q); } if (x > 0) { nx = LEFT - 0.08 + (WIDE + 0.16) * x; ny = lerp(ROW[0], ROW[1], 0.5); }
   const b = 2.75, d = 0.62, dir = [Math.cos(b) * Math.cos(d), Math.sin(d), -Math.sin(b) * Math.cos(d)], lift = 0.03 + 0.15 * (1 - come) + 0.1 * Math.sin(PI * q) + 0.2 * z; nx += 2.4 * (1 - come) + 2.6 * z;
   const things = { bus: { show: false }, leafy: { show: true, at: [X, Y, 0], turn: [0, 0, 0], set: [L, w, x, g] }, pen: { show: z < 1, at: [X + nx - M * dir[0], Y + ny - M * dir[1], lift - M * dir[2]], turn: [0, b, d] } };
-  unseen(c, people); return { people, things, camera: { p: [X, Y, 3.0 - 0.03 * k], look: [X, Y, 0], fov: 33 }, hide: ['kitchenDoor'] }; }
+  unseen(c, people); return { people, things, camera: { p: [X, Y, 3.0 - 0.03 * k - (r === 2 ? 0.16 * Math.exp(-5 * ((k - AT[2]) % 0.86)) * Math.sin(Math.min(Math.PI, 22 * ((k - AT[2]) % 0.86))) : 0)], look: [X, Y, 0], fov: 33 }, hide: ['kitchenDoor'] }; }
