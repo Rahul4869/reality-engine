@@ -266,7 +266,7 @@ def row_faults(r, lines, people, rooms):
     if not spots: return F + [f"the place '{of}' has no set of the stage"]
     stands = room_names(of); places_of_things = set(spots) | set(SR.catalogue()[of]["put"]) | set(SR.catalogue()[of]["walls"])
     there = set(persons) | {t.get("what") for t in things} | {p["holds"] for p in who if p["holds"]} | stands | set(spots)
-    if len(who) > SR.WHO_MOST: F.append(f"{len(who)} people in one shot, at most {SR.WHO_MOST}")
+    if len(who) > SR.WHO_MOST and not r.get("own"): F.append(f"{len(who)} people in one shot, at most {SR.WHO_MOST}")
     for p in who:
         if str(p["person"] or "").lower() not in known: F.append(f"person '{p['person']}' is unknown")
         word(p["action"], SR.ACTIONS, "action"); word(p["face"], SR.FACES, "face"); word(p["spot"], spots, "spot")
@@ -725,8 +725,9 @@ def off_why(rows, lines, clock):
     ("own") lasts as long as it lasts."""
     d = CW.lengths(rows, lines, clock); free = [x for x, r in zip(d, rows) if not r.get("own")] or [0.0]
     def gap(c):
-        at = [0.0] + [CW._start(r, c) for r in rows if r["kind"] == "insert"] + [c["words"][-1]["t1"]]
-        return max(b - a for a, b in zip(at, at[1:]))
+        most = t = CW._start(rows[0], c) if rows else 0.0
+        for r, x in zip(rows, CW.lengths(rows, lines, c)): t = x if r["kind"] == "insert" else t if r.get("own") else t + x; most = max(most, t)
+        return most
     F = [f"row {i}: {x:.1f} s, at most {CW.LONGEST_S:g}" for i, x in enumerate(d) if x > CW.LONGEST_S + 1e-6 and not rows[i].get("own")]
     if sum(free) / len(free) > SR.MEAN_MOST + 1e-6: F.append(f"a shot lasts {sum(free) / len(free):.2f} s on the mean, at most {SR.MEAN_MOST:g}")
     F += [f"row {i + 1}: a card after a card" for i, (a, b) in enumerate(zip(rows, rows[1:])) if a["kind"] == b["kind"] == "insert"]
