@@ -699,20 +699,30 @@ def _fake_comic_ideas(prompt):
         free[k] = got or list(default)
     pairs = [(v, o) for v in _COMIC_VERBS for o in _COMIC_OBJECTS]
     random.Random("comic_ideas|" + prompt).shuffle(pairs)
+    from whatifs import worlds as WORLDS
+    on = WORLDS.on()
+    wlist = re.findall(r"^WORLD (\w+):", prompt, re.M) if on else []
+    forms = ("power", "survive", "plan", "rule", "limit", "known", "only_you", "rise", "free")
     out = []
     for i, (v, o) in enumerate(pairs[:CI.MAKE]):
         action = v.split()[0].lower()
-        out.append({"title": f"What If You {v} Every {o} For Years", "wish": ws[i % len(ws)],
+        one = {"title": f"What If You {v} Every {o} For Years", "wish": ws[i % len(ws)],
                     "engine": free["engine"][i % len(free["engine"])], "palette": free["palette"][i % len(free["palette"])],
                     "opening": free["opening"][i % len(free["opening"])], "ending": free["ending"][i % len(free["ending"])],
                     "rule": f"every {o.lower()} you {action} answers you once", "catch": f"one {o.lower()} a day is lost for ever",
-                    "stakes": f"your home and the next {o.lower()}"})
+                    "force": f"the rival crew that should win the {o.lower()} harbour", "price": f"the last {o.lower()} at home",
+                    "stakes": f"your home and the next {o.lower()}"}
+        if on:
+            form = forms[i % len(forms)]
+            one.update(world=wlist[i % len(wlist)] if wlist else WORLDS.names()[i % len(WORLDS.names())], form=form, power=form == "power")
+            if i == 0: one.update(world="new", new_world="a city that moves at night")
+        out.append(one)
     return json.dumps({"ideas": out})
 
 def _fake_comic_judge(prompt):
     """JOB 75: the judge says yes to every idea it is shown, best for the first."""
     ns = [int(n) for n in re.findall(r"^(\d+)\. ", prompt, re.M)]
-    return json.dumps({"ideas": [{"n": n, "friend": "yes", "loses": "yes", "see": "yes", "stakes": "yes", "rule": "yes", "catch": "yes", "best": max(1, len(ns) - k)} for k, n in enumerate(ns)]})
+    return json.dumps({"ideas": [{"n": n, "friend": "yes", "loses": "yes", "see": "yes", "stakes": "yes", "wants": "yes", "sense": "yes", "rule": "yes", "catch": "yes", "best": max(1, len(ns) - k)} for k, n in enumerate(ns)]})
 
 def _fake_promise(prompt):
     """27 Dec 2026: the offline promise: 24 wide moments of many kinds and sizes, none of them a too-small thing, for any title and wish."""
@@ -736,7 +746,7 @@ def _fake_promise_pick(prompt):
 
 def fake_reply(key, prompt):
     r = random.Random(len(prompt))
-    if key == "comic_topics": return json.dumps({"top": ["danger_love", "known_disaster", "only_you"], "bottom": ["money_subject"], "new": []})      # JOB K14: a reading that says the start values
+    if key == "comic_topics": return json.dumps({"top": ["danger_love", "known_disaster", "only_you"], "bottom": ["money_subject"], "new": [], "worlds_top": ["school", "crime"], "worlds_bottom": [], "new_worlds": []})      # JOB K14: a reading that says the start values; 27 Dec 2026: of the worlds too, the start ones
     if key == "comic_ourkinds": return json.dumps({"best": ["only_you"], "worst": ["plain_love"]})
     if key == "comic_wish": return _fake_comic_wish(prompt)
     if key == "comic_hookwords": return _fake_hookwords(prompt)
@@ -744,6 +754,9 @@ def fake_reply(key, prompt):
     if key == "comic_judge": return _fake_comic_judge(prompt)
     if key == "comic_promise": return _fake_promise(prompt)
     if key == "comic_promise_pick": return _fake_promise_pick(prompt)
+    if key == "comic_worldcard":
+        m = re.search(r"The new world's words: (.+)", prompt); words = m.group(1).strip() if m else "a new world"
+        return json.dumps({"words": words, "promise": f"to live {words} at its wildest", "force": "whatever in it should win against you", "too_small": "a copy of a film that did well", "nonsense": "odd for being odd", "joins": "one sentence a child repeats to a friend"})
     if key == "cite_again":                                          # v12 B7c: the offline department quotes its own final answer, as a compliant model would
         from whatifs.org import cite as CITE
         return json.dumps({"answer": prompt.split(CITE.MARK, 1)[-1][:4000]})

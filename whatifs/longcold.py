@@ -292,6 +292,13 @@ def other_kinds(exclude=()):
 def pick_idea(waiting, word=None):
     """The waiting idea a new paper takes: first in the queue, a hit's sibling when sibling_next stands, when other_kind stands the first of a standing kind that none of our last three films had."""
     if not waiting: return None
+    try:
+        from whatifs import worlds as WORLDS
+        if WORLDS.on():
+            from whatifs import comicidea as CI2
+            return WORLDS.take(waiting, CI2.ideas("taken"))      # 27 Dec 2026: many worlds - his own first, then the best whose world is not among the last three taken
+    except Exception:
+        pass
     w = word if word is not None else now()
     ours = [it for it in waiting if isinstance(it, (list, tuple)) and len(it) > 1 and isinstance(it[1], dict)]
     if w == "sibling_next":

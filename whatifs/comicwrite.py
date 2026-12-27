@@ -638,10 +638,10 @@ def promise_pick(numbered, answers):
     return out
 
 
-def _promise_make(title, wish, ring, power=False):
-    """Both promise calls through ring(step, system, prompt, read, role): the writer's wide moments (one more call, told what is missing, where kinds or sizes are too few), then another model's picks among them, mixed by a fixed seed and given only the moments and the test viewer's words."""
+def _promise_make(title, wish, ring, power=False, card=""):
+    """Both promise calls through ring(step, system, prompt, read, role): the writer's wide moments (one more call, told what is missing, where kinds or sizes are too few), then another model's picks among them, mixed by a fixed seed and given only the moments and the test viewer's words. While WORLDS_ON, the world's card stands in the first call's prompt after the idea."""
     import random
-    prompt = f"THE IDEA\ntitle: {' '.join(str(title or '').split())}\nwish: {' '.join(str(wish or '').split())}"
+    prompt = f"THE IDEA\ntitle: {' '.join(str(title or '').split())}\nwish: {' '.join(str(wish or '').split())}" + (f"\n\n{card}" if card else "")
     first = ring("promise", PROMISE_ASK, prompt, read_promise, ROLE["promise"][0])
     if missing := promise_missing(first["moments"]):
         try: second = ring("promise", PROMISE_ASK, prompt + "\n\nWHAT IS MISSING: " + "; ".join(missing) + "\nAnswer again with the same JSON, with what is missing now standing among the moments.", read_promise, ROLE["promise"][0])
@@ -696,7 +696,12 @@ def promise_step(idea, purse, ask, book):
                 "moments": [dict(m) for m in (preset.get("moments") or []) if isinstance(m, dict)]}
     if not (str(idea.get("title") or "").strip() or str(idea.get("wish") or "").strip()): return None
     def make():
-        return _promise_make(idea.get("title") or "", idea.get("wish") or "", lambda step, system, prompt, read, role: ask_read(purse, ask, step, system, prompt, read, role=role), power=is_power(idea) is True)
+        card = ""
+        try:
+            from whatifs import worlds as _W
+            if _W.on(): card = _W.card_text_of(idea)
+        except Exception: card = ""
+        return _promise_make(idea.get("title") or "", idea.get("wish") or "", lambda step, system, prompt, read, role: ask_read(purse, ask, step, system, prompt, read, role=role), power=is_power(idea) is True, card=card)
     try: got = book.get("promise", purse, make)
     except (Held, Away) as e:
         log(f"comic writing: the promise step was skipped ({scrub(e)[:120]}): the film is written as before", "WARN", getattr(purse, "ep", None)); return None
@@ -717,7 +722,12 @@ def promise_for(title, wish, episode=None, ask=None, power=False):
         ask = _door
     def ring(step, system, prompt, read, role):
         return read(_json(ask(role, prompt, system=system, max_tokens=6000, episode=episode, step=step)))
-    try: return _promise_make(title, wish, ring, power=power)
+    card = ""
+    try:
+        from whatifs import worlds as _W
+        if _W.on(): card = _W.card_text_of({"title": title, "wish": wish})
+    except Exception: card = ""
+    try: return _promise_make(title, wish, ring, power=power, card=card)
     except Exception as e: log(f"the promise step was skipped ({scrub(e)[:120]}): written as before", "WARN", episode); return None
 
 
@@ -1297,9 +1307,9 @@ def _in_cast(name):
     if name and stage() and not SR.in_cast(name): raise ValueError(f"'{name}' is not of the cast: {', '.join(SR.CAST_TEXT)}")
 
 
-def _system(step_text, power=False):
+def _system(step_text, power=False, card=""):
     from whatifs import saidseen as SSD
-    return _prompt(room(), law_for(power), SSD.showable_text() if SSD.on() and stage() else "", step_text, ONLY_JSON)      # SAID IS SEEN: a stage film's writer is told what the stage can show, by code from the stage itself; 27 Dec 2026: a power film's writer gets POWER_LAW (law_for), a plain film's order is unchanged
+    return _prompt(room(), law_for(power), card, SSD.showable_text() if SSD.on() and stage() else "", step_text, ONLY_JSON)      # SAID IS SEEN: a stage film's writer is told what the stage can show, by code from the stage itself; 27 Dec 2026: a power film's writer gets POWER_LAW (law_for), a plain film's order is unchanged; the world's card stands after the law while WORLDS_ON
 
 
 def _heard_seen(l):
@@ -1320,9 +1330,19 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
     more = (f"\npitch (THE PITCH: its power, its catch, its price and what sticks stay as they are; all else is yours): {pitch}" if pitch else "") + (f"\nwhat our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else "")
     if others: more += "\n\nTHESE ARE WRITTEN ALREADY. Take the idea another way: other clashes, other ways out, another greatest moment.\n" + "\n\n".join(tell(o) for o in others)
     said = is_power(idea) if power_on() else None      # 27 Dec 2026: said once by the idea step; None (an older row) = the spine writer decides it, asked for in this order
+    if said is None and power_on() and str(idea.get("form") or "") == "power":
+        try:
+            from whatifs import worlds as _W
+            if _W.on(): said = True
+        except Exception: pass
     step = SPINE + (POWER_SPINE_ASK if said is None and power_on() else "")
     promised = promise_text(promise_step(idea, purse, ask, book)) if promise_on() else ""      # 27 Dec 2026: THE PROMISE, THEN WIDE, before any plot and in both plots' orders; off or skipped = this order unchanged
-    return book.get("spine" if k == 1 else f"spine_{k}", purse, lambda: ask_read(purse, ask, "spine", _system(step, power=said is True), _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", promised, learned(idea.get("trial_lessons")), DESC_ASK), lambda d: read_spine(d, strict=True, last=(list(lost) + [""])[0], title=idea.get("title") or "", power=said)))
+    card = ""
+    try:
+        from whatifs import worlds as _W
+        if _W.on(): card = _W.card_text_of(idea)
+    except Exception: card = ""
+    return book.get("spine" if k == 1 else f"spine_{k}", purse, lambda: ask_read(purse, ask, "spine", _system(step, power=said is True, card=card), _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", promised, learned(idea.get("trial_lessons")), DESC_ASK), lambda d: read_spine(d, strict=True, last=(list(lost) + [""])[0], title=idea.get("title") or "", power=said)))
 
 
 def guess_cut(spine):

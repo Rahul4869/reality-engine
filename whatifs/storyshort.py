@@ -998,6 +998,7 @@ def ask_words(order=None, now=None):
         outside(now), _left(), _hits(now),
         follow or (f"THIS TIME begin with the well {well}: a story from it was watched by very many people. A new one, never the same." if well else ""),
         cold["say"], COLD.ASK_SAY if COLD.ask() == "TRUE" else "", _mix(order), _elsewhere(order),
+        _worlds_line() if not (order and any(order.get(k) for k in ("wish", "premise", "say", "title", "after"))) else "",
         "Find the story and write it now. Do sections 1, 2 and 6 and the five questions for yourself in silence; hand in the JSON object alone.") if x)
     try:
         from whatifs import comicwrite as CW
@@ -1328,19 +1329,47 @@ def _otherwise(st):
     had = next((h for x, h in _films() if x["id"] == st.get("id")), [])
     return (PICS._other(st, "the film that opened the first way was refused", PICS._ways(st)) if any(SH._row_no(r) for r in had) else None) or st
 
+def _world_take(cands, taken):
+    """The story to take next, by the worlds (27 Dec 2026): the same taking as the long films, with the last Shorts for the taken ones. `taken` newest first."""
+    from whatifs import worlds as W
+    return W.take(list(cands or []), list(taken or []))
+
+
+def _worlds_line():
+    """What the writer is told when the topic comes from the writer itself: the worlds of the last three Shorts, and that this one is of another; "" while WORLDS_ON is FALSE or no Short stands yet."""
+    try:
+        from whatifs import worlds as W
+        if not W.on(): return ""
+        ws = [W.of(q) for q in reversed(past())][:3]
+        return f"THE LAST THREE SHORTS WERE OF THE WORLDS {', '.join(ws)}: this one is of another world." if ws else ""
+    except Exception as e:
+        log(f"story road: the worlds of the last Shorts were not read ({scrub(e)[:100]})", "WARN"); return ""
+
+
 def first(now=None):
     """The next story that lies ready, or None when all are told: the first list in its order, then the shelf (written ahead), each made once. One that is in the making is waited for by its own Short, one that
-    has used up its tries (used_up) is passed over. A film that waits for its maker is no such try. A first picture nobody understood holds no film (storypics.frame_zero)."""
+    has used up its tries (used_up) is passed over. A film that waits for its maker is no such try. A first picture nobody understood holds no film (storypics.frame_zero).
+    While WORLDS_ON, the story taken is the first whose world is not among the last three Shorts' (the longest back if every one is)."""
     from whatifs import shorts2 as SH
     behind = None; laid = shelf(now); told = past() if laid else []
+    try:
+        from whatifs import worlds as _W
+        worlds_on = _W.on()
+    except Exception: worlds_on = False
+    ready = []
     for st, had in _films(now):
         if any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had) or used_up(had): continue
         if st["id"] in {x["id"] for x in laid}:
             st = _carried(st)
             if _late(st, told): continue
         w = sum(SH.WAITS in str(r.get("status")) or SH._failed(r) for r in had if r not in [x for x in had if SH.away(x)][:SH.AWAY_TRIES])      # one that waited twice for its maker, or was stopped twice from outside, lets the others go first (24 Dec 2026)
-        if w < 2: return st
+        if w < 2:
+            if not worlds_on: return st
+            ready.append(st); continue
         behind = behind or st
+    if ready:
+        try: return _world_take(ready, list(reversed(told or past())))
+        except Exception as e: log(f"story road: the worlds were not asked for the next story ({scrub(e)[:100]})", "WARN"); return ready[0]
     return behind
 
 def half_paid(now=None):
