@@ -200,7 +200,7 @@ ROUTES = {
     "short_writer": ("script", "creative"),          # v12 V2c: a Short is written (and fixed once) by the model that writes the long script
     "story_writer": ("script", "creative"),          # the story road: a story is found, written and rewritten once by the model that writes the other scripts (whatifs/storyshort.py; priced in storyrun.lines)
     "story_director": ("script", "creative"),          # 24 Dec 2026: the written story is directed once by the writer's own model, which thinks in movement alone (storydirect.directed; priced in storyrun.lines)
-    "viewer_answer": ("sonnet", "edit"),          # 23 Dec 2026 (ships OFF): the answers to viewers under a Short of its first two days (community.answer_viewers)
+    "viewer_answer": ("sonnet", "edit"),          # 23 Dec 2026 (ships OFF): the answers to viewers under a film of its first two days (community.answer_viewers)
     "story_words": ("sonnet", "judge"),          # 24 Dec 2026: a fresh reader picks the better of two versions of a line, side by side (storywords.better); never the writer's own model
     "story_draw": ("sonnet", "judge"),          # 24 Dec 2026: can each new picture be drawn at the first try, and a simpler one where not (storydraw.simpler)
     "story_view": ("sonnet", "judge"),          # 24 Dec 2026: what a viewer of the finished film says, set beside the story's own four lines (storyview.missed)

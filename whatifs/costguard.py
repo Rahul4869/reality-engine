@@ -461,6 +461,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     from whatifs.org import salvo as SAL
     seq = 1 if SAL.role() == "flagship" else 0                      # v12 V4b (step 3b): the launch flagship's sequel record - ONE call; the line is shown only when above 0 (V4's boost pattern)
     if seq: L.append(_line("salvo_sequel", "the launch flagship's sequel record: Part 2's premise, its answer and the line (one call)", seq, S("SEQUEL_EST_INR", float), "ai_writing", "", None, {"text:sequel": seq}))
+    if S("SHORT_ANSWERS_ON", bool):
+        from whatifs import community as COMA
+        L.append(_line("answers", "answers to viewers in its first two days: one call a pass", COMA.ANSWER_H // COMA.ANSWER_GAP_H, COMA.answer_inr(), "ai_writing", "", None, {"text:viewer_answer": 1}))
     L += _psyche_line("long")                                       # v12 V4b (step 7): the psyche tags (shown only when above 0)
     L += _depth_line()                                              # v12 V4b (step 8a): the depth pass (shown only when above 0)
     L += _challenger_line(kind)                                     # v12 V4b (step 8b): the challenger's cards (shown only when above 0)

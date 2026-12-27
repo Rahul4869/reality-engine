@@ -37,7 +37,7 @@ KINDS = {
     # CARD, a decision with a deadline and a default
     **_kinds(CARD, "needs", "bakeoff", "breakout", "expiry", "build_ready", "ladder", "occasion", "replan", "linkpack", "model_dead", "style_pick", "visual_idea",
              "creative_review", "floor_eye", "special_ready", "maker_line", "owner_verdict", "org_stuck", "pin_comment", "title_pick", "short_title", "script_preview", "drive_full", "film_changed", "fact_wrong", "sheet_full", "backup_bad",
-             "sheets_review", "voice_pick", "voice_trial", "prepublic", "end_screen", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone", "phone_lost"),      # V4c step 13: only a P0 finding of the independent auditor reaches him; 27 Dec 2026: phone_lost - the one card whose tap stops WhatsApp answers
+              "sheets_review", "voice_pick", "voice_trial", "prepublic", "end_screen", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone", "phone_lost", "viewer_distress"),      # V4c step 13: only a P0 finding of the independent auditor reaches him; 27 Dec 2026: phone_lost - the one card whose tap stops WhatsApp answers; viewer_distress - a plea for help under a film, never answered (community.answer_viewers)
     **_kinds(CARD, "needs", "duty", "shorts_kept"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
     **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price", "voice_budget", "push", "recharge"),      # JOB 19 (1): "recharge" - a provider says its balance ran out, one card per provider (steward.tell_account); tools V5: the budget card of the new voice and sound, once; ROLES B5: "push" - the one card: Start or Keep present plan; "push_on" (plan): his panel line with Stop
     **_kinds(CARD, "needs", "posting_rest"),  # row 26: three Shorts in a row that YouTube showed to almost nobody (storycold.rest)
@@ -115,6 +115,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "budget": "New tools wait: money", "budget_all": "Rs 20,000 a month", "google_credit": "Your Google credit", "google_proof": "Credit on Google's bill",      # the tools join part B (h2)
     "old_private": "Old video kept private",      # REST W4
     "wa_currency": "WhatsApp not in rupees",
+    "viewer_distress": "A viewer needs help",
     "phone_lost": "Phone is lost",
     "post_film": "Post this film",
 }
@@ -226,7 +227,7 @@ OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really doe
     "voice_pick": "whatifs.manage:tick", "voice_trial": "whatifs.eleven:picked", "script_preview": "whatifs.preprod:run", "maker_line": "whatifs.maker:attach", "owner_verdict": "whatifs.org.verdicts:sync",
     "scheduled": "whatifs.manage:release", "live": "whatifs.manage:release", "audio_drop": "whatifs.manage:release", "below_bar": "whatifs.premise:below_bar_mail", "slot_skipped": "whatifs.manage:_produce_slot", "hd_late": "whatifs.hdgate:long_tick",
     "plan_turn": "whatifs.turns:daily", "decided_post": "whatifs.contract:approve_by_silence", "special_held": "whatifs.shorts2:_file_hold", "short_shape": "whatifs.publish:short_readback", "short_part": "whatifs.release:_tell_parts", "cold_start": "whatifs.coldstart:mode", "look_run": "whatifs.org.look:run",
-    "floor_kit": "whatifs.org.floor:session", "ab_ready": "whatifs.packaging:rotate_tick", "comment_reply": "whatifs.community:process_comments", "short_why": "whatifs.touches:weigh_picks", "week_pick": "whatifs.touches:picks",
+    "floor_kit": "whatifs.org.floor:session", "ab_ready": "whatifs.packaging:rotate_tick", "comment_reply": "whatifs.community:process_comments", "viewer_distress": "whatifs.community:answer_viewers", "short_why": "whatifs.touches:weigh_picks", "week_pick": "whatifs.touches:picks",
     "ledger_miss": "whatifs.publicdoor:record_adopted", "similar_script": "whatifs.similarity:check", "slop": "whatifs.slop:record", "preview_none": "whatifs.preview:run",
     # the changes of the code, the organisation and what he wrote
     "build_ready": "whatifs.builds:merge_pr", "build_wait": "whatifs.builds:start_waiting", "advisor": "whatifs.org.strategy:next_move", "monthly_brief": "whatifs.manage:monthly_brief", "yearly_look": "whatifs.caretaker:yearly_look",

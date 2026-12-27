@@ -22,6 +22,7 @@ TABLE = {
     "pipeline_stop": (STOPS, "{stop}", "read it and do the step it names; {labels} closes the card", FREE, "{default}"),      # its name: notify.STAND, by its own matter
     "org_watchdog": (STOPS, "The watchdog stopped", "{labels}", FREE, "it is checked again at the next run"),
     "input_unread": (STOPS, "A message of yours was not read", "{labels}", FREE, "your message stays unread"),
+    "viewer_distress": (OPEN, "A viewer under a film asked for help", "open the comment on the film if you want to look", FREE, "no reply was sent"),
     # what stops videos now: the holds
     "contract_hold": (STOPS, "{video} is held by a check", "{labels}", "Fix or Rewrite uses a little of the month's money; the other answers cost nothing", HELD),      # two senders, other buttons: his own labels
     "floor_hold": (STOPS, "{video} is held: a first-time viewer would leave", "Publish anyway sends it out; Drop it ends it", FREE, HELD),
