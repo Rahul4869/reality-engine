@@ -1,0 +1,41 @@
+"""The painted faces: which one a head wears, from which side it may be worn, and where it stands. See docs/CURRENT/SYSTEM.md."""
+import json
+import pathlib
+import shutil
+import subprocess
+
+import pytest
+
+STAGE = pathlib.Path(__file__).resolve().parents[1] / "whatifs" / "stage"
+
+
+def js(code):
+    if not shutil.which("node"):
+        pytest.skip("no node here")
+    r = subprocess.run(["node", "--input-type=module", "-e", code], cwd=STAGE, capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr[-600:]
+    return json.loads(r.stdout)
+
+
+def test_every_face_of_ours_has_its_painting():
+    got = js("""import { FACES, faceOf } from './face.js'; import { which } from './headplan.js';
+      const o = {}; for (const n in FACES) o[n] = which(faceOf(n)); o.own_grin = which(faceOf({ base: 'grin', apL: 1.0, biL: 0.022, biR: 0.026 })); o.lids = which(faceOf('happy'), 1); o.named = which({ ...faceOf('calm'), card: 'strain' }); o.unknown = which({ ...faceOf('calm'), card: 'nonsense' });
+      console.log(JSON.stringify(o));""")
+    want = dict(calm="tender", deadpan="tender", happy="joy", grin="joy", own_grin="joy", sly="sly", angry="angry", scared="shocked", surprised="shocked", wide="shocked", sad="worried", stunned="worried", tired="tired", lids="closed", named="strain", unknown="tender")
+    assert {k: got[k] for k in want} == want
+
+
+def test_the_card_is_worn_from_the_front_only_and_does_not_flicker_at_the_border():
+    got = js("""import { side, FRONT, THREE_Q } from './headplan.js'; const F = ['front'], B = ['front', 'three'];
+      console.log(JSON.stringify([side(0, '', F), side(1.4, '', F), side(FRONT + 0.14, '', F), side(FRONT + 0.14, 'front', F), side(FRONT + 0.05, 'front', B), side(FRONT + 0.05, '', B), side(-0.9, '', B), side(THREE_Q + 0.2, 'three', B), side(3.1, '', B), side(0, '', [])]));""")
+    assert got == ["front", "", "", "front", "front", "three", "three", "", "", ""]
+
+
+def test_the_painted_eyes_stand_on_the_heads_eyes():
+    w = js("""import { place } from './headplan.js'; console.log(JSON.stringify(place({ w: 960, h: 960, eyes: [0.26, 0.38, 0.74, 0.58] }, 0.188)));""")
+    assert abs(w["up"] + (0.5 - 0.48) * w["h"] - 0.188) < 1e-9 and 0.5 < w["h"] < 0.8 and w["w"] == pytest.approx(w["h"])
+
+
+def test_without_paintings_nothing_is_changed():
+    t = (STAGE / "paper.js").read_text(encoding="utf-8")
+    assert "Object.keys(HEADS).length ? HEAD.dresser(HEADS, sc) : null" in t and "wearHeads?.(F" in t

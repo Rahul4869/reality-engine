@@ -69,7 +69,7 @@ def test_a_follow_on_scene_keeps_the_painting_of_the_scene_it_goes_on_from():
 
 
 def test_after_the_slap_only_he_moves_and_he_never_stands():
-    """rows 0 to 3 of the opening and the waking: every number is a number, the dog, the cup and the note hang still, and his body is somewhere else a fifth of a second later"""
+    """read in the source only: what hangs in the air is taken from one still moment, and he alone gets a pose of his own"""
     r, v, w = src("own_rush.js"), src("own_shove.js"), src("own_wake.js")
     assert "const t = c.t, still = STOP.scene({ ...c, t: 3.9, dur: 10 })" in r and "'china', 'terrier', 'fetch', 'page'" in r
     assert "export const throwTo" in r and "RUSH.free(" in v and "LEAP" in v          # one way of giving weight, used by both
