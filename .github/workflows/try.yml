@@ -1,0 +1,45 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "python -B -m pytest -q -p no:cacheprovider tests/test_comiccheck.py tests/test_comicidea.py tests/test_desk_carry_after_floor.py tests/test_deskvoices_27dec.py tests/test_job55_own_pair.py tests/test_job8_flex_film_26dec.py tests/test_lessons_27dec.py tests/test_own_times_27dec.py tests/test_ownhand_24dec.py tests/test_patch1_owner.py tests/test_shown_24dec.py tests/test_stage1_first.py tests/test_stage1_frame0.py tests/test_stage1_lines7.py tests/test_stage1_onemaker.py tests/test_stage1_reverse.py tests/test_stage1_shots.py tests/test_stage1b.py tests/test_stage_law.py tests/test_stagecheck.py tests/test_stagefilm.py tests/test_stagemends.py tests/test_stageshot.py tests/test_talk_27dec.py tests/test_v11_stage_a.py tests/test_v12_cutdowns.py tests/test_v12_desk9_11.py tests/test_v12_desk9_4.py tests/test_v12_desk9_7.py tests/test_v12_owner.py"
+          - "python -B -m pytest -q -p no:cacheprovider tests/stage_stand.py tests/test_comicfig.py tests/test_comicstage.py tests/test_desk_q1_quiet.py tests/test_filmlaws_26dec.py tests/test_job62_ownchange.py tests/test_job90.py tests/test_openingcuts_27dec.py tests/test_ownfilm_24dec.py tests/test_ownscene_27dec.py tests/test_patch2_owner.py tests/test_stage1_cast.py tests/test_stage1_five.py tests/test_stage1_heard.py tests/test_stage1_miss.py tests/test_stage1_outages.py tests/test_stage1_road.py tests/test_stage1_sounds.py tests/test_stage1b_oldrests.py tests/test_stage_light.py tests/test_stagecloud.py tests/test_stageinsert.py tests/test_stageown.py tests/test_stagesound.py tests/test_talkstage_27dec.py tests/test_v11_stage_e.py tests/test_v12_desk9_1.py tests/test_v12_desk9_2.py tests/test_v12_desk9_5.py tests/test_v12_desk9_8.py tests/test_v12_owner_face.py"
+          - "python -B -m pytest -q -p no:cacheprovider tests/test_clickrules_26dec.py tests/test_comicfilm.py tests/test_comicwrite.py tests/test_deskparts_27dec.py tests/test_handshown_27dec.py tests/test_job89.py tests/test_lessons_24dec.py tests/test_ow8_pace.py tests/test_ownfour_27dec.py tests/test_pace_27dec.py tests/test_shelf_lessons_25dec.py tests/test_stage1_fields.py tests/test_stage1_form.py tests/test_stage1_life.py tests/test_stage1_onebad.py tests/test_stage1_pace.py tests/test_stage1_set.py tests/test_stage1_trial.py tests/test_stage1c.py tests/test_stageactors.py tests/test_stagecrowd_26dec.py tests/test_stagejob.py tests/test_stageplaces.py tests/test_stagewrite.py tests/test_usetake_27dec.py tests/test_v12_afb_bowner.py tests/test_v12_desk9_10.py tests/test_v12_desk9_3.py tests/test_v12_desk9_6.py tests/test_v12_desk9_9.py"
+          - "env WI_FAKE=1 PYTHONUTF8=1 python -B tools/plan_guard.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
