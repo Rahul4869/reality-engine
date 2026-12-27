@@ -1,0 +1,92 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg) >/dev/null 2>&1; export STAGE_PAINTED=$PWD/private; mkdir -p out; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q31.json out=/tmp/d w=640 h=360 from=0 to=1041 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m31_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q32.json out=/tmp/d w=640 h=360 from=0 to=219 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m32_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q3.json out=/tmp/d w=640 h=360 from=0 to=51 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m03_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q19.json out=/tmp/d w=640 h=360 from=0 to=42 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m19_00000.mp4; ls out | wc -l"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg) >/dev/null 2>&1; export STAGE_PAINTED=$PWD/private; mkdir -p out; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q31.json out=/tmp/d w=640 h=360 from=1041 to=2082 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 1041 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m31_01041.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q30.json out=/tmp/d w=640 h=360 from=0 to=206 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m30_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q22.json out=/tmp/d w=640 h=360 from=0 to=102 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m22_00000.mp4; ls out | wc -l"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg) >/dev/null 2>&1; export STAGE_PAINTED=$PWD/private; mkdir -p out; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q31.json out=/tmp/d w=640 h=360 from=2082 to=3123 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 2082 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m31_02082.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q7.json out=/tmp/d w=640 h=360 from=0 to=197 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m07_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q27.json out=/tmp/d w=640 h=360 from=0 to=107 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m27_00000.mp4; ls out | wc -l"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg) >/dev/null 2>&1; export STAGE_PAINTED=$PWD/private; mkdir -p out; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q21.json out=/tmp/d w=640 h=360 from=0 to=1005 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m21_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q6.json out=/tmp/d w=640 h=360 from=0 to=244 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m06_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q28.json out=/tmp/d w=640 h=360 from=0 to=63 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m28_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q25.json out=/tmp/d w=640 h=360 from=0 to=35 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m25_00000.mp4; ls out | wc -l"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg) >/dev/null 2>&1; export STAGE_PAINTED=$PWD/private; mkdir -p out; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q12.json out=/tmp/d w=640 h=360 from=0 to=716 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m12_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q16.json out=/tmp/d w=640 h=360 from=0 to=266 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m16_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q29.json out=/tmp/d w=640 h=360 from=0 to=244 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m29_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q15.json out=/tmp/d w=640 h=360 from=0 to=59 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m15_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q13.json out=/tmp/d w=640 h=360 from=0 to=50 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m13_00000.mp4; ls out | wc -l"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg) >/dev/null 2>&1; export STAGE_PAINTED=$PWD/private; mkdir -p out; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q9.json out=/tmp/d w=640 h=360 from=0 to=644 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m09_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q1.json out=/tmp/d w=640 h=360 from=0 to=276 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m01_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q2.json out=/tmp/d w=640 h=360 from=0 to=247 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m02_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q23.json out=/tmp/d w=640 h=360 from=0 to=120 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m23_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q5.json out=/tmp/d w=640 h=360 from=0 to=27 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m05_00000.mp4; ls out | wc -l"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg) >/dev/null 2>&1; export STAGE_PAINTED=$PWD/private; mkdir -p out; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q10.json out=/tmp/d w=640 h=360 from=0 to=468 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m10_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q17.json out=/tmp/d w=640 h=360 from=0 to=291 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m17_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q0.json out=/tmp/d w=640 h=360 from=0 to=260 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m00_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q18.json out=/tmp/d w=640 h=360 from=0 to=178 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m18_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q24.json out=/tmp/d w=640 h=360 from=0 to=80 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m24_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q14.json out=/tmp/d w=640 h=360 from=0 to=25 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m14_00000.mp4; ls out | wc -l"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg) >/dev/null 2>&1; export STAGE_PAINTED=$PWD/private; mkdir -p out; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q26.json out=/tmp/d w=640 h=360 from=0 to=462 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m26_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q11.json out=/tmp/d w=640 h=360 from=0 to=436 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m11_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q8.json out=/tmp/d w=640 h=360 from=0 to=259 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m08_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q20.json out=/tmp/d w=640 h=360 from=0 to=149 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m20_00000.mp4; rm -rf /tmp/d; mkdir -p /tmp/d; node whatifs/stage/draw.mjs paper=private/q4.json out=/tmp/d w=640 h=360 from=0 to=15 procs=2 2>&1 | tail -1 | cut -c1-200; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/m04_00000.mp4; ls out | wc -l"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir -p "$RUNNER_TEMP/k" "$RUNNER_TEMP/pub"; openssl req -x509 -newkey rsa:3072 -nodes -days 2 -subj /CN=try -keyout "$RUNNER_TEMP/k/key.pem" -out "$RUNNER_TEMP/pub/pub.pem" 2>/dev/null
+      - uses: actions/upload-artifact@v6
+        with:
+          name: pub-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/pub
+          retention-days: 1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+          BOX: refs/heads/try/alive3-27155008-box${{ strategy.job-index }}
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out private; K="$RUNNER_TEMP/k"
+          for t in $(seq 120); do git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$BOX" 2>/dev/null && break; sleep 10; done
+          git show FETCH_HEAD:box.bin > "$K/box.bin" 2>/dev/null && git show FETCH_HEAD:box.key > "$K/box.key" 2>/dev/null || { echo no parcel came; exit 9; }
+          openssl cms -decrypt -inform DER -in "$K/box.key" -inkey "$K/key.pem" -recip "$RUNNER_TEMP/pub/pub.pem" -out "$K/k" 2>/dev/null
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$K/box.bin" -pass "file:$K/k" 2>/dev/null | tar x -C private 2>/dev/null || { echo parcel not opened; exit 9; }
+          rm -f "$K"/*; bash -c "$CMD" > out/log.txt 2>&1; X=$?; echo "exit $X"; exit $X
+      - if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/back"; cat > "$RUNNER_TEMP/pc.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIID+zCCAmOgAwIBAgIUDk+u73JOGtGuqUsx5tJKvVxzq3IwDQYJKoZIhvcNAQEL
+          BQAwDTELMAkGA1UEAwwCcGMwHhcNMjYxMjI3MTU1MDA4WhcNMjYxMjMwMTU1MDA4
+          WjANMQswCQYDVQQDDAJwYzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGB
+          AKf00OynBMgBlIYTzeYnrLfEb52Atzb8xPPi1XmDm7QtrdyBKrYKblx++jWQVz27
+          b8aduIkEWkCMAqhSw+0LeLgNQsD2TWNx19YJXFl6nQSSMIxW9Vw4mpLvb10j2dr0
+          FP3gadR66PKwKGurJw4AUe3We8Ph2GS2/C6QcgfWTpGyYIvTfFoBeP9QYDdrwcQ4
+          TVCpEnrYrrlVGtUXJ9lsY5MslDvZU+oEQ7ExmXqrkyGB9HowZK2H4JVjccll0Igf
+          jwf2LnmtvRNiu8lsAwn8Zmq0r8oZH/LhMeiUPC1aLRMDf36ndvkdMSyQt/UL0Baz
+          9ejStqhLnRhrIhG7C2lhsvUsCdl0frl92SmuKnjQuwrNlR4CBm0VRTherfjq5Oss
+          oxyi3hcfcYUQSv9+mBew4Sq9EHU5gM2LKTk0+kicsycUm4GHL5HzHTHszfPZXrJa
+          UXJbRb1v90U4tkVWkRu+MACpsDwFa+11NWe0ENqFfj2zATJH6c9MrBIGEBJX6ix8
+          ywIDAQABo1MwUTAdBgNVHQ4EFgQUiC4iVs1164jmiisdtK0gxzelbdMwHwYDVR0j
+          BBgwFoAUiC4iVs1164jmiisdtK0gxzelbdMwDwYDVR0TAQH/BAUwAwEB/zANBgkq
+          hkiG9w0BAQsFAAOCAYEAk0osE25MuBwFP0EjW054NdZyccbWwflSJo4s+qvOUO/T
+          fHozlOvi75fJf+EvW2f5tgG8Rw/UvF5xaos3VLTXlCHCH0TAq2jdv7XsPmtIHBZb
+          57C8/zy8ijt1BBCig8UxS19kAu+T5+prJuBVsH+QP80C9Ksbag9HXbdvVvVd2+oU
+          XhBX+Z7DgJlGfUhLdpN4N1zlE5EqFYwefuhhvne5hE51Gb3Z6ETUlRBYEWtVwWeI
+          +M9aPL+BgSWXPG/Kl64U1ESXWlm5c+IK3Vva1aPKyaFFfo6bTCSY+OEG1Z1DhtoD
+          mFoAYHEz8Laahq4+aVL5oL54OQB8GqzbPK7p89qYC1RKs8OMnRlisVRzK3HSfV/z
+          L9wfOFLQ4IrNF5+vo5GgE/K/Rm2DYv/U3K2aiWIjSMIH1DJodd6Pf3KJK3CqmxeB
+          5hs4R+rsTA/0rlgZaCsDTnuPjL9ZR8jxV0GitkIUCOpN/34qOavwcFhLZ7F2r1AA
+          pDcq0rDebQ1Ged18Vx6g
+          -----END CERTIFICATE-----
+          PEM
+          openssl rand -hex 32 > "$RUNNER_TEMP/k2"; tar c out 2>/dev/null | openssl enc -aes-256-cbc -pbkdf2 -pass "file:$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.bin"
+          openssl cms -encrypt -aes256 -binary -outform DER -in "$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.key" "$RUNNER_TEMP/pc.pem"; rm -f "$RUNNER_TEMP/k2"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/back
+          retention-days: 2
