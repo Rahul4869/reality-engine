@@ -182,7 +182,7 @@ function openCoach(){
 
 // Sign painting in a four by six grid. Keep the lettering in the prop art.
 // Each path is a pen stroke, alternating x and y. No dependency on installed fonts.
-const p0=['103041453616050110'],p8=['103041423313020110','133344453616050413'];
+const p0=['103041453616050110'],p9=['103041423313020110','41443616'];
 const letters=[
   ['06004640'],['103041453616050110'],['0006','003041423303','033344453606'],
   ['103041453616050110'],['00063645413000'],['002340','2326'],
@@ -210,7 +210,7 @@ function rule(old=false){
       return;
     }
     g.strokeStyle='#9b4923';
-    stroke(g,p0,16,32,26,54,.86);stroke(g,p8,54,32,26,54,.86);
+    stroke(g,p0,16,32,26,54,.86);stroke(g,p9,54,32,26,54,.86);
     g.strokeStyle='#201827';
     letters.forEach((glyph,i)=>{
       const a=i<6,j=a?i:i-6;
