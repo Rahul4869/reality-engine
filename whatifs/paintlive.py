@@ -1,6 +1,6 @@
 """A PAINTING THAT LIVES: layers in depth, each bent by fields of its own (hair, cloth, breath, eyelids, a drink that sinks), with rain, light and camera. See docs/CURRENT/SYSTEM.md."""
 # usage: python -m whatifs.paintlive PLAN.json OUT_FOLDER [from to]      writes f00000.jpg ...; places are shares of the picture (0..1, 0..1), sizes shares of its width
-# plan: w h fps secs, cam {push slide ease}, layers from the back to the front: {pic, green | magenta, mask, near, fields, lids, dots} | {poses} (whatifs/poses.py) | {piece} (whatifs/skyfx.py), rain {n, stop, wind, col}, sweep [{x0 x1 t0 t1 w top col k}], sparks [{at n t0 speed}], shade k
+# plan: w h fps secs, cam {push slide ease}, layers from the back to the front: {pic, green | magenta, mask, near, fields, lids, dots} | {poses} (whatifs/poses.py) | {piece} (whatifs/skyfx.py), rain {n, stop, wind, col}, sweep [{x0 x1 t0 t1 w top col k}], sparks [{at n t0 speed}], shade k, soft [n, r] = the first n layers out of focus, cuts [{t0, look [x, y, times], and anything of the plan}] = several views on one clock
 # fields: wave {still, r, amp, f, len, lean} = everything outside the polygon "still" swings, the more the farther from it | pull {at r d} | turn {at r deg} | swell {at r k} | burst {at r amp f len}; each with when {f ph} or {t0 t1} or {shake}, and "in" (a polygon it stays in)
 import json, math, os, sys
 import cv2, numpy as np
@@ -78,7 +78,7 @@ class Layer:
         rgb = self.rgb; K = self.L.get("ember")
         if K:                                                                                                  # seams of fire: keys [[second, how bright], ...]; at 0 they are ash
             if not hasattr(self, "hot"): b, g, r = cv2.split(rgb); self.hot = (smooth((r - 222) / 25) * smooth((g - 105) / 35) * smooth((r - b - 130) / 40))[..., None]
-            k = float(np.interp(t, *zip(*K))); rgb = rgb * (1 - self.hot * (1 - k)) + self.hot * (1 - k) * np.array([34, 30, 62], np.float32) if k <= 1 else np.minimum(255, rgb + self.hot * (k - 1) * np.array([90, 120, 60], np.float32))
+            k = float(np.interp(t, *zip(*K))); red, ash = np.array([26, 50, 158], np.float32), np.array([34, 30, 62], np.float32); q = min(1, 2 * (1 - k)); cool = red if k > .5 else ash + (red - ash) * 2 * max(0, k); rgb = rgb * (1 - self.hot * q) + self.hot * q * cool if k <= 1 else np.minimum(255, rgb + self.hot * (k - 1) * np.array([90, 120, 60], np.float32))
         if self.L.get("gold"):
             from whatifs.skyfx4 import Gold
             if not hasattr(self, "cast"): self.cast = Gold(self.L["gold"], self.rgb, self.a)
@@ -115,9 +115,27 @@ def rain(im, R, t, part, s):
     a = (o.astype(np.float32) / 255 * al * (1 + .5 * (1 - sp)))[..., None]; return im * (1 - np.minimum(a, 1)) + np.array(R.get("col", [255, 240, 205]), np.float32) * np.minimum(a, 1)
 
 
+def view(P, i):
+    """The plan of one view: what it does not say itself it has from the whole plan; the clock runs on."""
+    V = P["cuts"]; Q = {**{k: v for k, v in P.items() if k != "cuts"}, **V[i], "span": [V[i]["t0"], V[i + 1]["t0"] if i + 1 < len(V) else P["secs"]]}; z = min(2, max(1, Q["look"][2])) if Q.get("look") else 1; Q["w"], Q["h"] = int(round(P["w"] * z)), int(round(P["h"] * z)); return Q
+
+
+def closer(im, q, w, h):
+    """The part of a picture round one place, as large as the whole."""
+    H, W = im.shape[:2]; cw, ch = W / q[2], H / q[2]; x, y = np.clip(q[0] * W, cw / 2, W - cw / 2), np.clip(q[1] * H, ch / 2, H - ch / 2); s = w / cw; return cv2.warpAffine(im, np.float32([[s, 0, w / 2 - x * s], [0, s, h / 2 - y * s]]), (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+
+
+def stage(P, folder):
+    """What a plan needs on its stage: its layers, or those of each view."""
+    if P.get("cuts"): return [stage(view(P, i), folder) for i in range(len(P["cuts"]))]
+    return [layer(x, folder, P["w"], P["h"]) for x in P["layers"]]
+
+
 def draw(P, layers, n):
-    w, h, t = P["w"], P["h"], n / P["fps"]; u = t / P["secs"]; C = P.get("cam", {}); e = 1 - (1 - u) ** 2 if C.get("ease") == "out" else float(smooth(u)) if C.get("ease") == "io" else u; z = C.get("push", [1.03, 1.12]); z = z[0] + (z[1] - z[0]) * e; sl = np.array(C.get("slide", [0, 0]), float) * e; at = C.get("at", [.5, .5]); X, Y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32)); out = np.zeros((h, w, 3), np.float32); shut = shut_at(P, t); R = P.get("rain"); front = None
+    if P.get("cuts"): i = sum(c["t0"] <= n / P["fps"] + 1e-6 for c in P["cuts"]) - 1; Q = view(P, i); im = draw(Q, layers[i], n); return closer(im, Q["look"], P["w"], P["h"]) if Q.get("look") else im
+    w, h, t = P["w"], P["h"], n / P["fps"]; T = P.get("span", [0, P["secs"]]); u = (t - T[0]) / max(1e-6, T[1] - T[0]); C = P.get("cam", {}); e = 1 - (1 - u) ** 2 if C.get("ease") == "out" else float(smooth(u)) if C.get("ease") == "io" else u; z = C.get("push", [1.03, 1.12]); z = z[0] + (z[1] - z[0]) * e; sl = np.array(C.get("slide", [0, 0]), float) * e; at = C.get("at", [.5, .5]); X, Y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32)); out = np.zeros((h, w, 3), np.float32); shut = shut_at(P, t); R = P.get("rain"); front = None
     for j, L in enumerate(layers):
+        if P.get("soft") and j == P["soft"][0]: out = cv2.GaussianBlur(out, (0, 0), P["soft"][1] * w)
         if isinstance(L, dict): from whatifs.skyfx import PIECES; out = PIECES[L["piece"]](out, L, t).astype(np.float32); continue
         near = L.L.get("near", 0); k = (1 + (z - 1) * (.45 + near)) * L.L.get("size", 1)
         if hasattr(L, "now"): out = acted(out, L, t, P["fps"], k, at, sl * (near - .3) * w, shut); continue
@@ -183,7 +201,7 @@ def sparks(im, q, t, w):
 
 
 def main(plan, out, a=None, b=None):
-    P = json.load(open(plan, encoding="utf-8")); os.makedirs(out, exist_ok=True); L = [layer(x, os.path.dirname(os.path.abspath(plan)), P["w"], P["h"]) for x in P["layers"]]; N = int(round(P["secs"] * P["fps"]))
+    P = json.load(open(plan, encoding="utf-8")); os.makedirs(out, exist_ok=True); L = stage(P, os.path.dirname(os.path.abspath(plan))); N = int(round(P["secs"] * P["fps"]))
     at = [int(x) for x in a.split(",")] if a and "," in a else range(int(a or 0), min(N, int(b or N)))
     for n in at: cv2.imwrite(os.path.join(out, f"f{n:05d}.jpg"), draw(P, L, n), [cv2.IMWRITE_JPEG_QUALITY, 95])
 

@@ -29,8 +29,14 @@ def blinks(at, down=.12, stay=.05, up=.18):
     return [[0, 0]] + [k for t in at for k in ([t, 0], [t + down, 1], [t + down + stay, 1], [t + down + stay + up, 0])]
 
 
-def film(layers, secs, camera=None, light=(), blink=(), shut=None, rain=None, sparks=(), shade=None, w=1920, h=1080, fps=60):
-    return {"w": w, "h": h, "fps": fps, "secs": secs, "layers": list(layers), "cam": camera or {"push": [1.02, 1.08]}, "sweep": list(light), "sparks": list(sparks), "shut": shut or blinks(blink), **({"rain": rain} if rain else {}), **({"shade": shade} if shade else {})}
+def view(t, layers=None, camera=None, look=None, soft=None, sparks=None, light=None):
+    """One view of a film from second t on: its own layers, or a closer look [x, y, how many times] into the same picture; soft [n, r] puts the first n layers out of focus. The clock runs on, so one sound can lie under all views."""
+    return {"t0": t, **{k: v for k, v in (("layers", layers), ("cam", camera), ("look", look), ("soft", soft), ("sparks", sparks), ("sweep", light)) if v is not None}}
+
+
+def film(layers, secs, camera=None, light=(), blink=(), shut=None, rain=None, sparks=(), shade=None, w=1920, h=1080, fps=60, cuts=()):
+    assert not cuts or cuts[0]["t0"] == 0 and all(a["t0"] < b["t0"] < secs for a, b in zip(cuts, cuts[1:])), "the first view starts at 0, the others follow in order"
+    return {**({"cuts": list(cuts)} if cuts else {}), "w": w, "h": h, "fps": fps, "secs": secs, "layers": list(layers), "cam": camera or {"push": [1.02, 1.08]}, "sweep": list(light), "sparks": list(sparks), "shut": shut or blinks(blink), **({"rain": rain} if rain else {}), **({"shade": shade} if shade else {})}
 
 
 if __name__ == "__main__": main(*sys.argv[1:])

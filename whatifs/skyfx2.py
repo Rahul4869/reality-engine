@@ -46,8 +46,21 @@ def dust(im, q, t):
     h, w = im.shape[:2]; X, Y = xy(im); z = t - q["t0"]; x0, yb = q["at"][0], q["at"][1] * h / w
     if z <= 0 or not q.get("h", 1): return im
     C = [col(*c) for c in q.get("tones", [[92, 74, 70], [150, 130, 122], [214, 198, 186]])]; im = stones(im, q, z, C) if q.get("stones") else im
-    R = .10 + .75 * out3(z / 1.5); D = np.abs(X - x0); top = .17 * q.get("h", 1) * out3(z / .5) * np.sqrt(np.clip(1 - (D / R) ** 2, 0, 1)) * (.42 + .58 * sm((D - .4 * q.get("free", .1)) / (R * .5))); p = look(noise(83, 2.1), D * (1.6 - .5 * min(1, z)) + .12 * (X - x0), Y * 2 + .8 * (X - x0) + .10 * z); p2 = look(noise(83, 2.1), D * (1.6 - .5 * min(1, z)) + .12 * (X - x0) + .012, Y * 2 + .8 * (X - x0) + .10 * z + .018); e = (yb + .02 - Y) - top * (.80 + .75 * p); m = sm(-e * w / 4) * (top > .001); l = (p - p2) * 9 + (yb - Y) * 3; im = lay(im, m, mix(mix(C[0], C[1], sm((l - .05) / .05)[..., None]), C[2], sm((l - .45) / .05)[..., None])); im = lay(im, sm(1 - np.abs(e) * w / 3) * (top > .01) * .8, INK)
+    for d in ("far", "near"):
+        if q.get("half", d) == d: im = puffs(im, q, z, C if d == "near" else [mix(c, C[2], .45) for c in C], d == "far", X, Y)
     return im
+
+
+def puffs(im, q, z, C, far, X, Y):
+    """One depth of the dust: torn balls that burst away to both sides, climb, fall back and thin out."""
+    h, w = im.shape[:2]; K = 2 if w < 1400 else 1; g = np.random.RandomState(q.get("seed", 31) + far); x0, yb = q["at"][0], q["at"][1] * h / w; H, free = q.get("h", 1), q.get("free", .1); N = 46 if far else 60; T = np.zeros((h * K, w * K), np.uint8); B = []
+    for _ in range(N):
+        sg = 1 if g.rand() < .5 else -1; a = g.rand(); v = (.10 + (.62 if far else .74) * a ** 1.15); x = x0 + sg * (free * (.5 + .6 * g.rand()) + v * out3(z / (1.1 + .9 * a))); up = H * (.21 if far else .10) * (1 - .55 * a) * (.35 + .85 * g.rand()); y = yb - up * out3(z / .38) * (1 - .86 * float(sm((z - .45 - .15 * a) / 1.15))); r = H * (.052 if far else .046) * (.45 + .9 * g.rand()) * (.30 + .70 * out3(z / .30)) * (1 - .92 * float(sm((z - .75 - .9 * g.rand()) / 1.0))); B.append((y - r, x, y, r))
+    for _, x, y, r in sorted(B):                                                                               # the higher ones stand behind
+        for k, ox, oy, s in ((1, 0, 0, 1.0), (2, -.10, -.16, .80), (3, -.24, -.40, .42)):
+            if r > .0012: cv2.circle(T, (int((x + ox * r) * w * K), int((y + oy * r) * w * K)), max(1, int(r * s * w * K)), k, -1)
+    R = lambda i, u, v, e: look(noise(i, 3.0), X * u, Y * v + .11 * z) + e * (look(noise(i + 3, 2.3), X * u * 1.6 + .06 * z, Y * v * 1.6) - .5); n, n2, f = R(83, 3.4, 3.4, .75), R(84, 3.4, 3.4, .75), R(85, 2.6, 3.8, .30); k = .030 * H ** .5; mx, my = ((X + k * (n - .5)) * w * K - .5).astype(F), ((Y + k * (n2 - .5)) * w * K - .5).astype(F); at = lambda i: cv2.remap((T >= i).astype(F), mx, my, cv2.INTER_LINEAR); hole = sm((f - .10 - .30 * float(sm((z - .15) / 1.5)) - .9 * np.clip(yb - Y, 0, .3)) / (6 / w)); foot = sm((yb + .012 + .02 * (n - .5) - Y) * w / 3); m = [at(i) * hole * foot for i in (1, 2, 3)]
+    ink = cv2.dilate(m[0], cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, round(.0011 * w)) + 1,) * 2)); im = lay(im, ink * (.45 if far else .85), INK); im = lay(im, m[0], C[0]); im = lay(im, m[1], C[1]); return lay(im, m[2], C[2])
 
 
 def knee(im, q, t):
