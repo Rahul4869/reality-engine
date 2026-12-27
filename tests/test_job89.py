@@ -235,7 +235,8 @@ def test_k_the_voice_of_a_cast_member_is_really_asked_for(road, monkeypatch, tmp
     had = dict(SS.CAST); asked = []; was = SV.speak
     monkeypatch.setattr(SV, "speak", lambda st, ep, wd: asked.append(SV.voices(st)) or was(st, ep, wd))
     for m, n in ((CF, "_pays"), (CF, "_keep"), (SF, "_store"), (SF, "_clock")): monkeypatch.setattr(m, n, lambda *a, **k: None)
-    CF.speak({"id": "SC-K", "flags": {}}, [{"say": "where to", "who": "driver"}], str(tmp_path), [{"name": "driver"}])
+    paced = []; monkeypatch.setattr(CF, "tell_pace", lambda p, ls, ck: paced.append((p["id"], len(ls), len(ck["words"]))))
+    CF.speak({"id": "SC-K", "flags": {}}, [{"say": "where to", "who": "driver"}], str(tmp_path), [{"name": "driver"}]); assert paced == [("SC-K", 1, 2)]
     assert asked[0]["driver"] == "Alicia" and SS.CAST == had
 
 

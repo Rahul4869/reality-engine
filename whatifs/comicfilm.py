@@ -443,7 +443,8 @@ def speak(p, lines, wd, people=(), now=None):
     units = heard(units, wave, rate or 48000); wave = _level_join(wave, units, lines, rate or 48000)      # the words as heard, then one level a speaker: both before the clock (and the captions from it) is made
     wave, units, cut = trim_first(wave, units, rate or 48000)      # counted on 23 films, 27 Dec 2026: the first word starts within FIRST_WORD_MAX_S at its full level; the silence before it is cut and the clock moves with it
     sf.write(os.path.join(wd, "voice.wav"), wave, rate or 48000)
-    return {"seconds": round(at - cut, 3), "units": units, "clock": clock_of(units)}
+    clock = clock_of(units); tell_pace(p, lines, clock)
+    return {"seconds": round(at - cut, 3), "units": units, "clock": clock}
 
 def clock_of(units):
     words, out = [], []
@@ -628,14 +629,20 @@ def plan_clock(lines):
         at += t + shift
     return clock_of(units)
 
-def pace_faults(lines):
-    """The desk's paper against the pace of the films that win (comicwrite.pace), and each reply that waits though nothing is said to happen: "line 7: ..."."""
+def pace_faults(lines, clock=None):
+    """A paper (or, with clock, its voices as they are spoken) against the pace of the films that win (comicwrite.pace), and each reply that waits though nothing is said to happen: "line 7: ..."."""
     from whatifs import comicwrite as CW
-    clock = plan_clock(lines); T, _end = CW.times(clock); F = [f for _t, f in CW.pace(clock)]
+    clock = clock or plan_clock(lines); T, _end = CW.times(clock); F = [f for _t, f in CW.pace(clock)]
     if not CW.paced(clock): return F
     for i, (a, b) in enumerate(zip(lines, lines[1:])):
         gap = T[i + 1][0] - T[i][1] - _hold(a)
         if silence(a) is None and silence(b) is None and in_of(b) is None and gap > REST_MOST_S + 1e-6: F.append(f"line {i}: {gap:.1f} s of rest before the reply, at most {REST_MOST_S:g} without a hold")
+    return F
+
+def tell_pace(p, lines, clock):
+    """The voices as they are spoken against the same law: told and kept with the paper ("pace"), it stops nothing (they are paid): the desk shortens holds and silent lines before the pictures are drawn."""
+    F = pace_faults(lines, clock)
+    if F and p.get("pace") != F[:6]: p["pace"] = F[:6]; log(f"comic film {p['id']}: its voices are slower than the films that win: {'; '.join(F[:6])}", "WARN", p["id"])
     return F
 
 

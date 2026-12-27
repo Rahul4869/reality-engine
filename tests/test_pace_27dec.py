@@ -45,3 +45,11 @@ def test_nothing_is_paid_for_a_slow_paper(monkeypatch):
 @pytest.mark.parametrize("desk, sec, held", [(True, 455.0, False), (True, 380.0, True), (False, 455.0, True), (False, 500.0, False)])
 def test_a_quick_paper_of_the_desk_may_be_shorter(desk, sec, held):
     lo, hi = CF.length_of({"desk": "kettle"} if desk else {}); assert (not lo <= sec <= hi) is held and CC.length_of({"desk": desk}) == (lo - 2, hi + 2)
+
+
+def test_the_voices_themselves_meet_the_same_law_and_a_slow_reading_is_told(monkeypatch):
+    said = []; monkeypatch.setattr(CF, "log", lambda m, *a: said.append(m)); p = {"id": "SC-P"}
+    assert CF.pace_faults(quick(), CF.plan_clock(quick())) == [] and CF.tell_pace(p, quick(), CF.plan_clock(quick())) == [] and not said and "pace" not in p
+    drawl = CF.plan_clock(quick()); [w.update(t0=w["t0"] * 1.7, t1=w["t1"] * 1.7) for w in drawl["words"]]      # the same quick paper, read slowly
+    F = CF.tell_pace(p, quick(), drawl); assert any("words a second" in f for f in F) and p["pace"] == F[:6] and len(said) == 1 and "word1x" not in said[0], said
+    CF.tell_pace(p, quick(), drawl); assert len(said) == 1, "a job that takes the kept voices up again does not tell it twice"
