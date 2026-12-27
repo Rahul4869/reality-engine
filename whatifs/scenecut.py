@@ -389,9 +389,10 @@ def paper(script, voice, c):
         if c.get("pre") and lead and idx_s == 0: continue
         if sh["row"] in mv_all: sh["cam_move"] = mv_all[sh["row"]]
     for sh in shots:
-        dur_f = sh["to"] - sh["from"]
-        if dur_f > FPS * 3 and not sh.get("push") and not sh.get("cam_move") and (sh.get("camera") or {}).get("move", "still") == "still" and not any(p.get("to_spot") and p.get("to_spot") != p.get("spot") for p in sh.get("who") or []):
-            sh["push"] = [0, dur_f, round(SR.PUSH_RATE * min(dur_f, FPS * 3), 5)]
+        dur_f = sh["to"] - sh["from"]; mv = sh.get("cam_move") or {}
+        if dur_f > FPS * 3 and not sh.get("push") and mv.get("move") not in ("follow", "turn_round") and (sh.get("camera") or {}).get("move", "still") == "still" and not any(p.get("to_spot") and p.get("to_spot") != p.get("spot") for p in sh.get("who") or []):
+            x = sh["from"] + (mv["to"] if mv.get("move") == "draw_back" else 0)      # a pull back stands still after it: the push takes the rest (its frames are the scene's, as the shot's are)
+            sh["push"] = [x, sh["to"], round(SR.PUSH_RATE * min(sh["to"] - x, FPS * 3), 5)]
     said = []; cuts = ([(at[c["w"]][0], at[c["w"]][1] + 0.05, 0.0)] if c.get("pre") and lead else []) + [(c["t0"], c["t1"], lead / FPS)]
     for x, y, base in cuts:
         for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):

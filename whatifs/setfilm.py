@@ -672,7 +672,7 @@ def _due(now=None):
     if HF.due(now): return "hour"      # THE TRUE HOUR (cell HOUR_ON): our own long films joined into one, by its own road
     if one := _alone_due(now): return one
     if not SPL.on(): return ""
-    if unsent():
+    if unsent(now):
         from whatifs import contract as CON
         if not CON._channel_lock(): return "send"
     from whatifs import joinfilm as JF
@@ -702,7 +702,7 @@ def run(now=None, by_hand=False):
         if what == "hour": from whatifs import hourfilm as HF; return HF.run(now)
         if what == "alone": return _film(SPL.alone(), now)
         if what == "up": r = send_private(_alone_up()); return {"ok": bool(r.get("yt_id")), "did": what, "id": r.get("yt_id") or ""}
-        if what == "send": return {"ok": True, "did": what, "sent": [send(r).get("status") for r in unsent()[:1]]}
+        if what == "send": return {"ok": True, "did": what, "sent": [send(r, now).get("status") for r in unsent(now)[:1]]}
         if what == "join": from whatifs import joinfilm as JF; r = JF.run(now); return {"ok": bool(r.get("ok")), "did": what, "film": r.get("id") or r.get("why") or r.get("waits")}
         if what == "plan": q = SPL.plan(ep, now); return {"ok": bool(q), "did": what}
         if what == "prove": r = SJ.prove(p["id"]); return {"ok": r["status"] == "pass", "did": what, "proof": r["status"]}
