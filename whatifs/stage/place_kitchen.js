@@ -25,7 +25,8 @@ STATES.packed = { ...STATES.evening, pool: [...STATES.evening.pool] }; // the sa
 const C = h => new THREE.Color(h);
 export const weather = o => o.weather || (globalThis.location ? new URLSearchParams(globalThis.location.search).get('weather') : '') || 'dry';
 export function place(o = {}) {
-  const R = room(o), K = { root: R.root, room: R, pal: { ...NIGHT }, sat: 1.12, edge: ['$cab', '$wood'], states: ['day', 'evening', 'night', 'morning', 'packed'] }, wet = weather(o) !== 'dry'; K.spots = {
+  const R = room(o), K = { root: R.root, room: R, pal: { ...NIGHT }, sat: 1.12, edge: ['$cab', '$wood'], states: ['day', 'evening', 'night', 'morning', 'packed'] }, wet = weather(o) !== 'dry'; K.inside = [-3.15, 3.4, 0, 3.15, 0, 4.9];      // the inside box, from its own walls (kitchen.js: side walls at x -3.2 and 3.45, 3.2 high, ending at z 4.9; the back wall at z 0); the front is open
+  K.spots = {
     back_left: { x: -2.3, z: 1.0, yaw: 0, what: '' }, back: { x: -0.1, z: 1.0, yaw: 0, what: 'window' }, back_right: { x: 2.45, z: 1.55, yaw: Math.PI, what: 'fridge' },
     left: { x: -2.3, z: 2.4, yaw: 0.9, what: '' }, right: { x: 2.4, z: 2.5, yaw: -0.9, what: '' }, front: { x: 0.2, z: 2.9, yaw: Math.PI, what: '' } };
   K.views = { front: { p: [0.2, 1.45, 5.6], look: [0.2, 1.15, 0], fov: 38 }, left: { p: [-2.7, 1.6, 4.3], look: [1.3, 1.05, 0.6], fov: 42 }, right: { p: [2.9, 1.6, 4.3], look: [-1.2, 1.05, 0.6], fov: 42 }, back: { p: [1.0, 1.6, 0.75], look: [-0.5, 1.15, 4.6], fov: 50 } };
@@ -53,7 +54,7 @@ export function place(o = {}) {
   K.light = n => { const s = n === 'morning' ? 'day' : STATES[n] ? n : 'day', S = STATES[s]; R.view.set(s === 'packed' ? 'evening' : s, wet); paint(R.root, S.paint); Object.entries(extra).forEach(([m, g]) => { g.visible = m === s; }); Object.entries(on).forEach(([m, g]) => { g.visible = m === s; }); shade.visible = bulb.visible = s !== 'packed';
     U.uMoonOn.value = 0; U.uLampOn.value = 0; U.uRimOn.value = s === 'night' ? 1 : 0; U.uFrOn.value = 0; pools(S.pool); bulb.children[0].material.uniforms.uGlow.value = s === 'night' ? 1 : 0.25;
     U.uKeyRoom.value.copy(C(S.lit)); U.uShRoom.value.copy(C(S.shade)); U.uKeyFig.value.copy(C('#fff6e6')); U.uShFig.value.copy(C('#b3a6c4')); return { key: S.key, back: S.back }; };
-  K.things = { fridge: { open: k => { R.door.rotation.y = 1.9 * k; U.uFrAng.value = 1.9 * k; U.uFrOn.value = R.fridge.position.x ? 0 : k; }, at: [2.06, 1.22, 0.95], move: x => { R.moveFridge(x); if (R.fridge.position.x) U.uFrOn.value = 0; } },
+  K.things = { fridge: { root: R.fridgeRoot, open: k => { R.door.rotation.y = 1.9 * k; U.uFrAng.value = 1.9 * k; U.uFrOn.value = Math.abs(R.fridgeRoot.position.x - 2.45) < 1e-6 ? k : 0; }, at: [2.06, 1.22, 0.95], move: x => { R.moveFridge(x); if (Math.abs(R.fridgeRoot.position.x - 2.45) > 1e-6) U.uFrOn.value = 0; } },
     door: { open: k => R.backDoor.open(k), at: [1.2, 1.0, 4.53] } }; // the fridge's light is drawn at its place by the wall: away from it, it stays off
   K.put = { counter: [0.9, 0.95, 0.4] }; K.walls = { fridge: { x: 2.46, y: 1.42, z: 0.894, yaw: 0 } };
   K.reset = () => { R.reset(); R.moveFridge(2.45); K.things.fridge.open(0); K.things.door.open(0); R.note.visible = false; R.plate.visible = false; }; K.update = t => R.update(t, 0); return K;
