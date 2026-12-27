@@ -75,7 +75,7 @@ export function hairOf(fig, h, M) {
         const a = P[5], v = P[5].clone().sub(P[4]).normalize(); tube(t, [a.clone().addScaledVector(v, -0.006), a.clone().addScaledVector(v, 0.016)], () => 0.019, V(0, 0, 1), { n: 3, S: 9 }); tube(e, [a.clone().addScaledVector(v, 0.012), a.clone().addScaledVector(v, 0.040), a.clone().addScaledVector(v, 0.075)], s => 0.016 + 0.012 * Math.sin(Math.PI * s) - 0.012 * s, V(0, 0, 1), { n: 6, S: 9 }); }); },
   };
   const beforeHair = new Set(); h.traverse(o => beforeHair.add(o));
-  (kinds[L.hairKind] || kinds.parting).call(kinds);
+  (kinds[L.hairKind] || kinds.parting).call(kinds); if (!['bald', 'curls_thin'].includes(L.hairKind)) cap(0.156 * hw, 0.150, 0.118, 0.300, -0.088); /* the back of the head is closed: between the clumps over the nape no skin shows */
   // SHAVED STRIPE (wears word "shaved_stripe"): one bald stripe 45 mm wide straight across the hair from forehead to nape, skin coloured, for every hair kind that has hair; on a bald head it does nothing and says so. The hair in the stripe's slab is cut away (its triangles gone, for the caps, clumps and strands alike) and a skin strip follows the hair's own surface over the scalp, so it reads from the front, the side and behind, and where there was no hair it lies on the skin and is nothing.
   if ((fig.wearsList || []).includes('shaved_stripe')) {
     if (L.hairKind === 'bald') { fig.stripeBald = true; (fig.wearsNotes ||= []).push('shaved_stripe: no hair to shave on a bald head'); }

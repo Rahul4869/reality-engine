@@ -5,6 +5,8 @@ const TALLER = 1.5;      // so much more of the height an upright picture shows 
 // Besides people, things, camera and upright it may give hide: names of parts of the place that stand before its camera (K.<name> or K.things.<name>, with a root); nobody of the street walks through a moment unless it gives life: true. key: [x, y, z] is the way its light comes from (a direction, not a place), when it looks out of the house and the street's own light would fall on every back.
 // all rows of one name inside one scene are ONE moment: its clock starts with the first and runs on, also over a card between them
 export function moments(shots, fps) { const M = {}; shots.forEach((s, i) => { if (!s.own) return; const m = M[s.own] ||= { name: s.own, t0: s.from / fps, dur: 0, rows: [] }; m.rows.push(i); m.dur = s.to / fps - m.t0; }); return M; }
+// flash: 1 = this one picture is kept in black and white. Right on a hit, for one picture of 25 or two of 60; at most one a second, only the biggest hits
+export const flash = (t, hit) => t > hit - 0.001 && t < hit + 0.038 ? 1 : 0;
 const three = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
 function numbers(v, at) { if (typeof v === 'number' && !Number.isFinite(v)) throw new Error(`${at} is no number`); if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) numbers(x, `${at}.${k}`); }
 // what scene(c) gave back, or an error that names the wrong word
@@ -12,7 +14,7 @@ export function read(r) {
   if (!r || typeof r !== 'object') throw new Error('it gave nothing back'); const o = { ...r, people: r.people || {}, things: r.things || {} };
   for (const [n, p] of Object.entries(o.people)) { if (!p || typeof p !== 'object') throw new Error(`people.${n} is no pose`); numbers(p, `people.${n}`); }
   for (const [n, v] of Object.entries(o.things)) for (const k of ['at', 'turn']) if (v?.[k] !== undefined && !three(v[k])) throw new Error(`things.${n}.${k} is not three numbers`);
-  if (o.key && !three(o.key)) throw new Error('key is not three numbers');
+  if (o.key && !three(o.key)) throw new Error('key is not three numbers'); if (o.flash !== undefined && !(o.flash === 0 || o.flash === 1)) throw new Error('flash is not 0 or 1');
   for (const n of ['camera', 'upright']) { const c = o[n]; if (!c) continue; if (!three(c.p) || !three(c.look)) throw new Error(`${n} needs p and look, three numbers each`); if (!(c.fov >= 8 && c.fov <= 80)) throw new Error(`${n}.fov is not between 8 and 80`); }
   return o; }
 // a whole body carried to another place: its feet and the hands that hold a point of the world go with it (to = {x, z, y, yaw}, what is left out stays)

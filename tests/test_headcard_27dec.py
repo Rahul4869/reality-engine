@@ -46,3 +46,17 @@ def test_the_shovelling_hands_reach_plate_and_mouth_in_every_lap():
     line = next(x for x in t.splitlines() if x.startswith("export const shovel = ")).replace("export ", "")
     v = js(line + " console.log(JSON.stringify([0, 0.2, 0.45, 0.7, 0.95].map(k => shovel(k))));")
     assert v[0] == 1 and v[1] == 0 and v[2] == 1 and v[3] == pytest.approx(0) and v[4] == 1
+
+
+def test_the_skin_round_the_mouth_is_never_taken_from_a_coloured_lens():
+    got = js("""import { skinOf } from './headplan.js'; const n = 200, d = new Uint8ClampedArray(n * n * 4), b = { mouth: [0.36, 0.58, 0.64, 0.75] };
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) d.set(y < 0.60 * n && x < 0.45 * n ? [246, 200, 70, 255] : [226, 130, 70, 255], (y * n + x) * 4);
+      console.log(JSON.stringify(skinOf(d, n, b)));""")
+    assert got == [226, 130, 70]
+
+
+def test_the_patch_over_a_painted_mouth_hides_all_of_it_and_leaves_the_nose():
+    mouths = [[0.435, 0.668, 0.571, 0.794], [0.367, 0.61, 0.648, 0.741], [0.425, 0.664, 0.581, 0.686]]
+    got = js("import { cover } from './headplan.js'; console.log(JSON.stringify(%s.map(mouth => cover({ mouth }))));" % json.dumps(mouths))
+    for m, c in zip(mouths, got):
+        assert c[0] < m[0] and c[1] < m[1] and c[2] > m[2] and c[3] > m[3] and c[1] >= 0.605, (m, c)
