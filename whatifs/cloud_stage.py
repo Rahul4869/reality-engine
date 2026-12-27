@@ -14,6 +14,36 @@ LIMIT_S, USD_MOST = 2700, 2.0       # the longest an order may take, and the mos
 HERE = os.path.dirname(os.path.abspath(__file__)); STAGE = "/stage" if os.path.isdir("/stage") else os.path.join(HERE, "stage")
 
 
+def measured_values():
+    """The measured seconds a picture of the last closed orders, from cell STAGE_FRAME_S (at home only; the copy on the machine knows no Sheet)."""
+    if not __package__: return []
+    try:
+        from whatifs.core import S
+        out = []
+        for x in str(S("STAGE_FRAME_S") or "").split(","):
+            try: out.append(float(x))
+            except ValueError: pass
+        return out
+    except Exception: return []
+def measured_frame_s():
+    """The middle of the last five measured figures, clamped 0.05 to 1.0; None = none measured yet and the shipped estimate stands."""
+    vals = sorted(measured_values()[-5:])
+    if not vals: return None
+    n = len(vals); mid = vals[n // 2] if n % 2 else (vals[n // 2 - 1] + vals[n // 2]) / 2
+    return min(1.0, max(0.05, mid))
+def frame_s():
+    """Seconds one picture takes on their processors: the measured middle figure once orders have measured it, else FRAME_S."""
+    got = measured_frame_s(); return FRAME_S if got is None else got
+def order_frame_s(scenes, frames):
+    """Seconds a picture of one closed order, from the report the machines brought home: each scene's reported seconds ("s") over its pictures. None = no scene came home whole."""
+    tot_s = tot_f = 0.0
+    for k, v in (scenes or {}).items():
+        n = (frames or {}).get(int(k)) if str(k).lstrip("-").isdigit() else None
+        s = (v or {}).get("s") if isinstance(v, dict) else None
+        if n and not (v or {}).get("fault") and isinstance(s, (int, float)) and s > 0: tot_s += float(s); tot_f += float(n)
+    return min(1.0, max(0.05, tot_s / tot_f)) if tot_f else None
+
+
 def machines(jobs):
     """How many of the processors an order spreads over, by its pictures' rate: 8 at 25 a second, 20 at 60 (and never more than the jobs)."""
     if not jobs: return 1
@@ -21,7 +51,7 @@ def machines(jobs):
     return max(1, min(-(-8 * int(out) // 25), len(jobs)))
 def order_s(jobs):
     """How long an order takes: the scenes side by side, or the longest one alone."""
-    t = [START_S + j["frames"] * FRAME_S for j in jobs]; return max(max(t), 1.3 * sum(t) / machines(jobs))
+    t = [START_S + j["frames"] * frame_s() for j in jobs]; return max(max(t), 1.3 * sum(t) / machines(jobs))
 def film_usd(jobs): return order_s(jobs) * machines(jobs) * RATE
 
 

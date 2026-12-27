@@ -18,9 +18,11 @@ SHARE_S = 1800.0                # most seconds one machine's share of a film sho
 _OUT_SAID = set()
 
 
+_OUT_NOW = []      # while laid_own lays a film: its script["out_fps"] (every machine and later start then draws at the film's own rate, never the cell's)
+
 def _out(v):
-    """The out rate from a value (None = the cell): a whole 25, 30, 50 or 60, else 60 and a note."""
-    raw = str(S("STAGE_OUT_FPS") or "").strip() if v is None else str(v).strip()
+    """The out rate from a value (None = the laid film's own rate, else the cell): a whole 25, 30, 50 or 60, else 60 and a note."""
+    raw = str(_OUT_NOW[-1]) if v is None and _OUT_NOW else str(S("STAGE_OUT_FPS") or "").strip() if v is None else str(v).strip()
     try: n = int(raw)
     except (TypeError, ValueError): n = None
     if n in OUT_OK: return n
@@ -125,6 +127,11 @@ def laid_own(script):
     files = lay_own(script)
     global _SKIN_USED
     prev = _SKIN_USED
+    rate = script.get("out_fps") if isinstance(script, dict) else None
+    try: rate = int(str(rate).strip())
+    except (TypeError, ValueError): rate = None
+    if rate not in OUT_OK: rate = None
+    if rate is not None: _OUT_NOW.append(rate)
     try:
         from whatifs import skins as SK
         try: SK.lay(script, STAGE)
@@ -132,6 +139,7 @@ def laid_own(script):
         _SKIN_USED = SK.used_names(script)
         yield
     finally:
+        if rate is not None and _OUT_NOW: _OUT_NOW.pop()
         _SKIN_USED = prev
         try:
             from whatifs import skins as SK

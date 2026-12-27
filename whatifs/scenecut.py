@@ -783,7 +783,15 @@ def paper(script, voice, c):
         for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
             who = None if ln is None else clock["lines"][ln].get("who")
             if who and w["t1"] > x and w["t0"] < y: said.append({"who": who, "w": w.get("w") or "", "t0": round(max(w["t0"], x) - x + base, 3), "t1": round(min(w["t1"], y) - x + base, 3)})
-    out = CG.out_fps()
+    cell = CG.out_fps(); out = cell
+    film_rate = script.get("out_fps") if isinstance(script, dict) else None
+    try: film_rate = int(str(film_rate).strip())
+    except (TypeError, ValueError): film_rate = None
+    if film_rate not in CG.OUT_OK: film_rate = cell
+    if film_rate != cell:
+        from whatifs import cloud_stage as CD
+        own_usd = CD.film_usd([{"frames": CG.out_count(0, b - a + lead, cell), "paper": {"out_fps": cell, "fps": FPS}}])
+        out = cell if own_usd < 0.15 else film_rate
     return {"fps": FPS, "out_fps": out, "out0": 0, "out_frames": CG.out_count(0, b - a + lead, out), "t_ref": 0.0, "place": rows[c["s"]].get("set") or rows[c["s"]].get("place"), "frames": b - a + lead, "t0": a / FPS, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0, "effects": 1 if S("STAGE_EFFECTS_ON", bool) else 0}
 
 def pieces(voice, c):

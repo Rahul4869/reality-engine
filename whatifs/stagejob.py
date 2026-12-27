@@ -6,7 +6,7 @@ from __future__ import annotations
 import datetime as dt, json, os, re, shutil, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
-from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, store
+from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, set_setting, store
 from whatifs import cloud_stage as CD, comicstage as CG, setfilm as SF, setplan as SPL
 
 MACHINES = 4                    # stage.yml's machines
@@ -39,6 +39,78 @@ def road(p):
     if int(p.get("draws") or 0) >= STARTS - 1 or p.get("no_modal") == int(p.get("rounds") or 0): return "machines"
     return where(MT.repo_public())
 
+def _kept_rate(script):
+    """The rate a film's script already keeps (script["out_fps"]), as a whole 25, 30, 50 or 60; None = no rate kept."""
+    v = script.get("out_fps") if isinstance(script, dict) else None
+    if isinstance(v, bool) or not isinstance(v, (int, str)): return None
+    try: n = int(str(v).strip())
+    except ValueError: return None
+    return n if n in CG.OUT_OK else None
+
+def _film_usd_at(rows, clock, rate):
+    """What one film of this shape costs on Modal's processors at a given out rate (cloud_stage's own sum)."""
+    return CD.film_usd([{"frames": q["out_frames"], "paper": q} for q in (CG.paper(rows, clock, k, out=rate) for k in range(len(CG.scenes(rows))))])
+
+def _films_left(now=None):
+    """Long films still to be drawn this month: the month's plan (governor.max_long_videos) less what is already drawn; at least this film."""
+    from whatifs import governor as G
+    try: return max(1, G.max_long_videos() - G.long_videos_this_month(now))
+    except Exception: return 1
+
+def choose_rate(rows, clock, script=None, now=None):
+    """THE FILM'S RATE, chosen once before its first scene is drawn: a rate the script keeps stands. While the machines cost nothing (the public road) the cell stands. On Modal's road: the free month's credit left against what the films still planned this month need at the cell (plus a tenth for the Shorts) -- enough, the cell; not enough, 30 while this film fits at 30; even that does not fit, 25. Never lower, never a wait."""
+    if (kept := _kept_rate(script)) is not None: return kept
+    cell = CG.out_fps()
+    if cell <= 25: return cell
+    from whatifs import freemotion as FM, machine_time as MT
+    if where(MT.repo_public()) != "modal": return cell
+    left = FM.credit_left()
+    others = _films_left(now) - 1      # the cell for THIS film while what is left carries it and every other one at 30: free time does not lapse
+    if left >= 1.1 * (_film_usd_at(rows, clock, cell) + (others * _film_usd_at(rows, clock, 30) if others else 0.0)): return cell
+    if cell >= 30 and left >= _film_usd_at(rows, clock, 30) * 1.1: return 30
+    return 25
+
+def _note_frame_s(scenes, papers, made, film):
+    """After a closed order: the measured seconds a picture (the report's own "s" over the pictures that came home) joins the cell's last five figures."""
+    try:
+        got = CD.order_frame_s(scenes, {k: papers[k].get("out_frames", papers[k]["frames"]) for k in made if k in papers})
+        if got is None: return
+        set_setting("STAGE_FRAME_S", ",".join(f"{x:g}" for x in (CD.measured_values() + [got])[-5:]))
+        log(f"stage: {film}: measured {got:g} seconds a picture on Modal's processors", "INFO", film)
+    except Exception as e: log(f"stage: {film}: the measured seconds a picture were not kept ({scrub(e)[:100]})", "WARN", film)
+
+def _rate(p, script, wd, rows, clock):
+    """The film's rate before its first scene is drawn, kept in its script ("out_fps") so every machine and later start draws alike. No rate kept and scenes already kept = the cell, as before. At less than the cell, one plain line stands in the film's record and in the weekly mail."""
+    if (kept := _kept_rate(script)) is not None: return kept
+    cell = CG.out_fps(); rate = cell
+    try: begun = any(str(k).startswith("scene") for k in SF._rows(p))
+    except Exception: begun = False
+    if not begun:
+        try: rate = choose_rate(rows, clock, script)
+        except Exception as e: log(f"stage: {p.get('id') if isinstance(p, dict) else ''}: its rate was not chosen ({scrub(e)[:100]}); the cell stands", "WARN", p.get("id") if isinstance(p, dict) else None)
+    if not isinstance(script, dict): return rate
+    script["out_fps"] = rate
+    fid = str(p.get("id") or "") if isinstance(p, dict) else ""
+    if rate < cell:
+        line = f"drawn at {rate} pictures a second, not the cell's {cell}: the free month cannot carry the films still planned at {cell}"
+        script["out_fps_note"] = line
+        if isinstance(p, dict) and fid:
+            p["out_note"] = line
+            try: _keep(p)
+            except Exception: pass
+            try:
+                from whatifs import notify as NT
+                NT.send("machine_time", f"A film is drawn at {rate} pictures a second, not the cell's {cell}, so the free month carries this month's films. Nothing to do.", tier="week", episode=fid, dedupe_key=f"machine_time|rate|{fid}")
+            except Exception as e: log(f"stage: {fid}: the lesser rate was not mailed ({scrub(e)[:100]})", "WARN", fid)
+        log(f"stage: {fid}: {line}", "WARN", fid or None)
+    if wd:
+        try:
+            os.makedirs(wd, exist_ok=True)
+            with open(os.path.join(wd, "script.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(script, f)
+            SF._store(p, "script", wd, ["script.json"])
+        except Exception as e: log(f"stage: {fid}: its rate was not kept in its script ({scrub(e)[:100]})", "WARN", fid or None)
+    return rate
+
 def _drop_lost(p, script, wd):
     """Before a NEW start is asked: drop from the film's "used" every painted or head picture the kept store no longer holds, and keep
     the script, so the next start draws those scenes plain instead of failing on a lost picture for ever. A film never stops for one."""
@@ -67,6 +139,7 @@ def _ask(p, left, now, script=None, wd=None):
 
 def scenes(p, script, v, wd, now=None):
     """The film's scenes with its written own scenes (script["own"]) laid in the stage folder, so every name and every drawing here matches the machines'; taken away after."""
+    _rate(p, script, wd, script["rows"], v["clock"])
     with CG.laid_own(script):
         return _scenes(p, script, v, wd, now)
 
@@ -116,6 +189,7 @@ def cloud(film, now=None):
     now = now or now_utc(); p, why = _film(film, now)
     if not p: log(f"stage: nothing is drawn: {why}"); return {"ok": False, "why": why}
     wd = os.path.join(WORK, f"{film}_cloud"); rows, clock, script = _load(p, wd)
+    _rate(p, script, wd, rows, clock)
     with CG.laid_own(script):      # taken away however this ends, also on an error while the papers are made
         return _cloud(film, now, p, wd, rows, clock)
 
@@ -134,7 +208,7 @@ def _cloud(film, now, p, wd, rows, clock):
     papers = {k: CG.paper(rows, clock, k) for k in left}; jobs = [{"i": k, "paper": q, "frames": q.get("out_frames", q["frames"]), "code": CG.code_words(q.get("out_fps", q["fps"]))} for k, q in sorted(papers.items(), key=lambda x: -x[1].get("out_frames", x[1]["frames"]))]
     room = min(FM.credit_left(), CD.USD_MOST); need = CD.film_usd(jobs)
     if room < need * 1.1: return no("credit")
-    most = round(min(room, 2 * need), 4); d = tempfile.mkdtemp(prefix="stage_"); run = f"{film}-draw-{iso(now)}"; parts = os.path.join(wd, "silent.mp4.scenes"); os.makedirs(parts, exist_ok=True); made, r = [], {"closed": True, "usd": 0.0, "why": "crash"}
+    most = round(min(room, (1.3 if CD.measured_frame_s() is not None else 2) * need), 4); d = tempfile.mkdtemp(prefix="stage_"); run = f"{film}-draw-{iso(now)}"; parts = os.path.join(wd, "silent.mp4.scenes"); os.makedirs(parts, exist_ok=True); made, r = [], {"closed": True, "usd": 0.0, "why": "crash"}
     def home():
         for k in left:
             src, name = os.path.join(d, f"c{k}.mp4"), names[k]
@@ -161,6 +235,7 @@ def _cloud(film, now, p, wd, rows, clock):
         why = str(r.get("why") or ""); bad = [k for k in all_left if k not in made]; faults = {k: str((r.get("scenes") or {}).get(str(k), {}).get("fault") or "") for k in bad}
         row = {"state": "closed", "used": len(made), "usd": round(float(r["usd"]), 4) if r.get("closed") else most, "why": why or " ".join(f"{k}:{x[:40]}" for k, x in faults.items() if x), "closed": iso()}
         if not store().update(FM.TAB, "run", run, row): log("stage: the run's row was not closed; it stays at its most", "WARN", film)
+        _note_frame_s(r.get("scenes") or {}, papers, made, film)
         log(f"stage: {film}: {len(made)} of {len(all_left)} scenes came home, USD {row['usd']:.2f} counted" + (f" ({row['why']})" if row["why"] else ""), "INFO", film)
         if not made: return no(why or "nothing came home")
         return {"ok": not bad, "made": len(made), "failed": bad}
@@ -171,6 +246,7 @@ def part(film, k, now=None):
     now = now or now_utc(); p, why = _film(film, now)
     if not p: log(f"stage: nothing is drawn: {why}"); return {"ok": False, "why": why}
     wd = os.path.join(WORK, f"{p['id']}_{k}"); rows, clock, script = _load(p, wd)
+    _rate(p, script, wd, rows, clock)
     with CG.laid_own(script):
         names = _names(rows, clock); left = set(_missing(p, rows, clock)); bad = []; made = 0; d = os.path.join(wd, "silent.mp4.scenes"); os.makedirs(d, exist_ok=True)
         from whatifs import machine_time as MT
@@ -189,6 +265,7 @@ def done(film, now=None):
     now = now or now_utc(); p, why = _film(film, now)
     if not p: log(f"stage: {why}"); return False
     wd = os.path.join(WORK, f"{p['id']}_done"); rows, clock, script = _load(p, wd)
+    _rate(p, script, wd, rows, clock)
     with CG.laid_own(script):
         left = _missing(p, rows, clock)
         if left:
