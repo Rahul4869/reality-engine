@@ -22,6 +22,7 @@ export function place(o = {}) {
   const lm = lamp({ kind: 'hang', shade: '#e2b866', len: 0.5 }); lm.root.position.set(0.2, HH, 2.4); add(lm.root);
   add(stain(0.6, 0.4, '#6a5a44', -2.9, 2.2, 1.0, { ry: Math.PI / 2 })); // a mark on the wall where the bed rubs
   const Cl = new Kit({ line: 0.8, cast: false, flat: 1 }); Cl.box(W + 0.4, 0.1, D + 1.4, '#d4dcec', 0, HH + 0.05, D / 2 + 0.7, { solid: false }); Cl.build(root); S.build(root);
+  K.inside = [-W / 2, W / 2, 0, HH, 0, D + 1.4];      // the inside box, from its own walls: side and back walls, floor, ceiling; the front is open
   K.spots = { bedside: { x: -0.35, z: 1.05, yaw: -0.4, what: 'bed' }, window: { x: 1.4, z: 0.95, yaw: 0, what: 'window' }, foot: { x: -1.75, z: 2.75, yaw: 0, what: 'bed' },
     middle: { x: 0.55, z: 2.4, yaw: 0.3, what: '' }, wardrobe: { x: 1.75, z: 3.35, yaw: -Math.PI / 2, what: 'wardrobe' }, front: { x: -0.6, z: 3.95, yaw: Math.PI, what: '' } };
   K.views = { front: { p: [0.1, 1.6, 6.3], look: [0.1, 1.2, 0], fov: 50 }, left: { p: [-2.5, 1.65, 5.9], look: [1.5, 1.05, 0.8], fov: 48 }, right: { p: [2.4, 1.65, 6.0], look: [-1.6, 1.05, 0.8], fov: 48 } };

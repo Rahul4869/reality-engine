@@ -12,8 +12,8 @@ BLOWS = r"slap|bang|slam|door|thud|crash|knock|break|brake|stamp|hit|fall|crack|
 ROOM_G, STEP_S, STEP_DB = 0.45, 0.013, 1.5       # a room beside the music; sounds that repeat never fall alike
 OPENING = "slap"                                 # every long film begins with it, on its first frame
 ROOM = {"airport": "cafe", "bedroom": "living_room", "bus": "bus", "canteen": "cafe", "coffee": "cafe", "field": "garden", "hall": "living_room", "hill": "mountain_wind", "kitchen": "kitchen", "office": "office", "park": "park",
-        "square": "street", "street": "street"}  # the stage's places by our recorded rooms
-OUTSIDE = ("field", "hill", "park", "square", "street")
+        "runway": "mountain_wind", "square": "street", "street": "street"}  # the stage's places by our recorded rooms
+OUTSIDE = ("field", "hill", "park", "runway", "square", "street")
 
 def _plain(w): return "".join(c for c in str(w or "").lower() if c.isalnum())
 
