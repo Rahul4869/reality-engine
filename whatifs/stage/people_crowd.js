@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { inkMat, tone, U } from './ink.js';
 import { vcMat, dark } from './stock.js';
+import { passersHidden, personBox, pointBox } from './shot.js';
 const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = h => new THREE.Color(h);
 export const clamp = (x, a = 0, b = 1) => Math.min(Math.max(x, a), b), ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
 
@@ -45,7 +46,7 @@ export class Skin {
     g.setIndex(off('I', this.vb)); const h = this.hgeo = new THREE.BufferGeometry(); h.setAttribute('position', this.pos); h.setAttribute('normal', this.nor); h.setAttribute('onormal', this.onor); h.setIndex(off('H', this.vb));
     const sg = this.sgeo = new THREE.BufferGeometry(); this.spos = new THREE.BufferAttribute(new Float32Array(this.sbindP.length), 3); sg.setAttribute('position', this.spos); sg.setIndex(off('SI', this.sb)); sg.setDrawRange(0, 0);
     const root = this.root = new THREE.Group(); root.name = o.name || 'crowd';
-    const m = this.mesh = new THREE.Mesh(g, vcMat({ fig: 1 })); m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false;
+    const m = this.mesh = new THREE.Mesh(g, vcMat({ fig: 1, keep: 0 })); m.castShadow = false; m.receiveShadow = true; m.frustumCulled = false;   // passers-by step back with the room when the subject leads
     const hl = this.hull = new THREE.Mesh(h, inkMat({ px: o.line ?? 0.7, fig: 1 })); hl.frustumCulled = false;
     const sm = this.shad = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); sm.castShadow = true; sm.frustumCulled = false; sm.userData.nosolid = true; m.userData.nosolid = hl.userData.nosolid = true;
     sm.onBeforeShadow = () => sg.setDrawRange(0, Infinity); sm.onAfterShadow = () => sg.setDrawRange(0, 0);      // drawn in the shadow pass only: the main pass skips a range of nothing
@@ -279,6 +280,7 @@ export function lookTo(P, p, target, k) { if (!target || k <= 0) return P; const
 
 // one person in a crowd: what they do at t
 export function poseAt(p, t) {
+  if (p.hidden) return { hidden: 1, x: p.x || 0, z: p.z || 0, yaw: p.yaw || 0, hip: 0 };      // sieved out of this shot (stageExtras): his bones collapse to nothing in the one mesh, the cheapest way to leave him out
   const o = p.o, D = p.R.D, k = D.k; if (p.freeze) { const [a, b] = p.freeze; if (t > a && t < b) t = a; else if (t >= b) t -= b - a; }
   const T = t - (p.delay || 0), r = rng(p.seed * 5 + 3);
   let P;
@@ -319,6 +321,12 @@ export function solidsOf(root) {
 export function seatsOf(name) {
   if (name === 'bus') { const out = [], gaps = [[3.525, 4.675], [-0.375, 0.775]], fl = 0.42; for (const x of [2.7, 1.85, 1.0, -0.65, -1.5, -2.35, -3.2, -4.05]) { out.push({ x: x - 0.06, z: -0.73, y: fl + 0.49, yaw: PI / 2 }); if (!gaps.some(([a, b]) => x > a - 0.3 && x < b + 0.3)) out.push({ x: x - 0.06, z: 0.73, y: fl + 0.49, yaw: PI / 2 }); } for (const z of [-0.8, -0.27, 0.27, 0.8]) out.push({ x: -5.02, z, y: fl + 0.49, yaw: PI / 2 }); return out.filter(s => !(Math.abs(s.x + 3.26) < 0.1 && s.z < 0)); }
   if (name === 'airport') return [0, 1, 3, 4].map(i => ({ x: -5.27, z: 2.8 + i * 0.62, y: 0.49, yaw: PI / 2 }));
+  if (name === 'restaurant') return [...[-3.9, -3.3, -2.7, -2.1, -1.5].map(x => ({ x, z: 0.55, y: 0.51, yaw: 0 })), // the bench along the back wall
+    { x: -0.78, z: 4.3, y: 0.47, yaw: PI / 2 }, { x: 0.78, z: 4.3, y: 0.47, yaw: -PI / 2 }, // the round table's two chairs
+    { x: -4.32, z: 1.75, y: 0.47, yaw: PI / 2 }, { x: -0.48, z: 1.75, y: 0.47, yaw: -PI / 2 }, // the bench tables' outer chairs
+    ...[2.0, 3.0, 4.0].map(z => ({ x: 3.3, z, y: 0.74, yaw: PI / 2 }))]; // the bar stools
+  if (name === 'classroom') return [3.15, 4.65].flatMap(z => [-2.3, 0, 2.3].map(x => ({ x, z: z + 0.62, y: 0.47, yaw: PI })));
+  if (name === 'car') return [{ x: -0.43, z: 2.02, y: 0.72, yaw: 0 }, { x: 0.43, z: 2.02, y: 0.72, yaw: 0 }, { x: -0.3, z: 1.02, y: 0.72, yaw: 0 }, { x: 0.3, z: 1.02, y: 0.72, yaw: 0 }];
   return [];
 }
 export const BUSY = new Set(['clap', 'duck', 'laugh']);
@@ -340,9 +348,10 @@ export function crowd(o = {}) {
     taken.looks.push(L); taken.kinds.set(kind, (taken.kinds.get(kind) || 0) + 1); looks.push(L); }
   const busy = BUSY.has(o.deed); if (busy) looks.forEach(L => { L.bag = false; });   // a hand that claps, ducks or laughs holds no bag (the phone is the right hand's; the bag hangs in the left)
   const people = looks.map((L, i) => ({ i, R: buildPerson(L), seed: seed * 1000 + i + 0.5, armsKind: L.child || L.bag ? 0 : Math.floor(hash(seed, i, 7) * ARMS.length), y: y0, o, deed: o.deed || 'stand', delay: (o.t0 || 0) + (o.stagger ?? 0.16) * i + 0.08 * hash(seed, i, 8), freeze: o.freeze || (o.deed === 'freeze' ? [o.at ?? 1, o.until ?? 3] : null) }));
-  const free = (x, z, rad, others = [], ar = 0.75) => { if (S.floor.max.x > S.floor.min.x && (x < S.floor.min.x + rad || x > S.floor.max.x - rad || z < S.floor.min.z + rad || z > S.floor.max.z - rad)) return false;
+  const IN = K?.inside, free = (x, z, rad, others = [], ar = 0.75) => { if (IN && (x < IN[0] + rad || x > IN[1] - rad || z < IN[4] + rad || z > IN[5] - rad)) return false;      // a room ends at its walls (27 Dec 2026: some stood behind them)
+    if (S.floor.max.x > S.floor.min.x && (x < S.floor.min.x + rad || x > S.floor.max.x - rad || z < S.floor.min.z + rad || z > S.floor.max.z - rad)) return false;
     for (const b of S.boxes) { if (b.max.y < y0 + 0.05 || b.min.y > y0 + 1.85) continue; const dx = Math.max(b.min.x - x, 0, x - b.max.x), dz = Math.max(b.min.z - z, 0, z - b.max.z); if (Math.hypot(dx, dz) < rad) return false; }
-    for (const a of actors) if (Math.hypot(a.x - x, a.z - z) < ar) return false; for (const q of others) if (Math.hypot(q[0] - x, q[1] - z) < 0.62) return false; for (const q of o.avoid || []) if (Math.hypot(q[0] - x, q[1] - z) < 0.6) return false;
+    for (const a of actors) if (Math.hypot(a.x - x, a.z - z) < Math.max(ar, a.room || 0)) return false; for (const q of others) if (Math.hypot(q[0] - x, q[1] - z) < 0.62) return false; for (const q of o.avoid || []) if (Math.hypot(q[0] - x, q[1] - z) < 0.6) return false;
     if (vw) { const d = V(x, 1.5, z).sub(vw.p).dot(vw.fwd); if (d < 2.2) return false; if (!o.front && !o.inLine && d < aDepth + 0.35) return false; if (!o.front) for (const f of faces) { if (d >= f.d + 0.3) continue; for (const h of [0.9, 1.3, 1.7]) { const q = V(x, y0 + h, z).project(vw.cam), rr = 0.3 / (d * vw.tan); if (Math.abs(q.x - f.s.x) * vw.asp < f.r + rr && Math.abs(q.y - f.s.y) < f.r + rr) return false; } } }
     return true; };
   const faces = vw ? actors.map(a => { const p = V(a.x, y0 + 1.55, a.z), d = p.clone().sub(vw.p).dot(vw.fwd); return { d, s: p.clone().project(vw.cam), r: 0.16 / (Math.max(d, 0.5) * vw.tan) }; }) : [];
@@ -357,6 +366,8 @@ export function crowd(o = {}) {
       const tc = vw ? vw.p : V(0, 0, 10), face = Math.atan2(tc.x - p.x, tc.z - p.z), h = hash(seed, p.i, 4); p.yaw = face + (h < 0.2 ? (h - 0.1) * 3 : h < 0.55 ? (h < 0.375 ? 1 : -1) * (1.3 + h) : h < 0.75 ? PI + (h - 0.65) * 4 : (h - 0.85) * 6); }
     // two who stand near each other turn to each other, as people who talk
     for (let i = 0; i < people.length; i++) { const a = people[i]; if (a.pair || a.out) continue; for (let j = i + 1; j < people.length; j++) { const b = people[j]; if (b.pair || b.out || hash(seed, i, j) > 0.7) continue; const d = Math.hypot(a.x - b.x, a.z - b.z); if (d < 1.25) { a.yaw = Math.atan2(b.x - a.x, b.z - a.z) + 0.25; b.yaw = Math.atan2(a.x - b.x, a.z - b.z) - 0.25; a.pair = b.pair = 1; break; } } }
+    // nobody alone stands in a room with his face to its wall (K.inside: its own walls; the front is open): he turns to the middle of it
+    if (K?.inside) { const [x0, x1, , , z0, z1] = K.inside; for (const p of people) { if (p.pair || p.out) continue; const x = p.x + Math.sin(p.yaw) * 0.9, z = p.z + Math.cos(p.yaw) * 0.9; if (x < x0 || x > x1 || z < z0) p.yaw = Math.atan2((x0 + x1) / 2 - p.x, (z0 + z1) / 2 - p.z); } }
     for (let i = people.length - 1; i >= 0; i--) if (people[i].out) people.splice(i, 1); }
   const skin = new Skin(people.map(p => p.R), { name: 'crowd' }), J = [];
   const at = t => { people.forEach((p, k) => { p.P = poseAt(p, t); J[k] = poseBones(skin.mats[k], p.R, p.P); }); skin.commit(); return J; };
@@ -438,12 +449,48 @@ export async function stageExtras(P, K, sc) {
     const side = who ? 0.55 : 0, f = base.yaw || 0, it = { kind: a.animal || a.kind || 'dog', breed: a.breed, deed: a.action || a.deed || 'stand', x: base.x + Math.cos(f) * side, z: base.z - Math.sin(f) * side + (who ? 0.15 : 0), yaw: a.yaw ?? f, y: FLOORY[name] || 0, barks: a.barks, t0: a.t0, wag: a.wag };
     if (a.from) it.from = xz(s, a.from); if (a.to) it.to = xz(s, a.to); if (a.target) it.target = point(s, a.target); if (a.leash && who) { const hz = K.spots[who.spot], fall = new THREE.Vector3(hz.x + Math.cos(f) * 0.2, 0.86, hz.z - Math.sin(f) * 0.2 + 0.12); it.leash = () => live.F?.[a.leash]?.J?.armR?.wr?.clone() || fall; } return it; }), { seed: 3, y: FLOORY[name] || 0 });
   const get = (key, mk) => { if (!(key in made)) { made[key] = mk(); for (const x of [].concat(made[key])) sc.add(x.root); } return made[key]; };
-  return { made, frame(s, i, t, c, F) { const want = new Set();
+  // PASSERS-BY: once a shot, at its start, middle and end, who of this crowd is left out of it (shot.js passersHidden); hidden people collapse in the one mesh (poseAt), so nobody pops in or out inside a shot
+  const hideMemo = new Map(), thingPoint = (s, w) => { if (!w || w === 'all') return null; const r = (s.things || []).find(x => x.what === w);
+    if (r) { if (K.put?.[r.at]) return K.put[r.at]; if (K.walls?.[r.at]) { const m = K.walls[r.at]; return [m.x, m.y, m.z]; } const z = K.spots[r.at]; if (z) return [z.x + 0.5, 0, z.z - 0.15]; }
+    if (K.put?.[w]) return K.put[w]; if (K.things?.[w]?.at) return K.things[w].at; if (K.walls?.[w]) { const m = K.walls[w]; return [m.x, m.y, m.z]; }
+    const sp = Object.values(K.spots || {}).find(z => z.what === w); if (sp) return [sp.x, 1.2, sp.z];
+    const p = (s.who || []).find(q => q.person === w); if (p && K.spots[p.spot]) { const z = K.spots[p.spot]; return [z.x, 1.4, z.z]; } return null; };
+  const sieve = (cr, s, i, asked, c, cams, asp) => {
+    const key = i + ':' + (asked ? 1 : 0); let per = hideMemo.get(cr); if (!per) { per = new Map(); hideMemo.set(cr, per); }
+    if (!per.has(key)) {
+      for (const p of cr.people) p.hidden = false;
+      const FPS = P.fps || 25, saidNames = new Set((P.said || []).filter(w => w.t1 > s.from / FPS && w.t0 < s.to / FPS).map(w => w.who));
+      const partAt = f => (s.who || []).filter(p => K.spots[p.spot]).map(p => { const a = K.spots[p.spot], b = p.to_spot && p.to_spot !== p.spot ? K.spots[p.to_spot] : null, up = s.up?.[p.person] || s.nearAt?.[p.person];
+        const ax = up?.x ?? a.x, az = up?.z ?? a.z; return { x: ax + ((b ? b.x : ax) - ax) * f, z: az + ((b ? b.z : az) - az) * f, k: live.F?.[p.person]?.k || 1, y: 0, person: p.person }; });
+      const instants = [0, 0.5, 1].map(f => {
+        const cam = cams ? cams(f) : c, tt = s.from / FPS + f * (s.to - s.from) / FPS, part = partAt(f), boxes = [];
+        const onPt = s.camera?.on && s.camera.on !== 'all' && !(s.who || []).some(p => p.person === s.camera.on) ? thingPoint(s, s.camera.on) : null;
+        const box = pt => { const b = pointBox(cam, pt, asp, 0.14); if (b) boxes.push(Object.assign(b, { dist: Math.hypot(...pt.map((v, k) => v - cam.p[k])) })); };
+        if (onPt) box(onPt);
+        for (const p of s.who || []) if (p.target && !(s.who || []).some(q => q.person === p.target)) { const pt = thingPoint(s, p.target); if (pt) box(pt); }
+        const dOf = m => Math.hypot(m.x - cam.p[0], 1.2 * (m.k || 1) - cam.p[1], m.z - cam.p[2]);
+        let onDist = null; const on = s.camera?.on;
+        if (on === 'all') onDist = part.length ? Math.max(...part.map(dOf)) : null;
+        else if (part.some(m => m.person === on)) onDist = dOf(part.find(m => m.person === on));
+        else if (onPt) onDist = Math.hypot(onPt[0] - cam.p[0], onPt[1] - cam.p[1], onPt[2] - cam.p[2]);
+        return { cam, asp, size: s.camera?.size, crowd: cr.people.map(p => { const Q = poseAt(p, tt); return { x: Q.x, z: Q.z, k: p.R.D.k, y: p.y || 0 }; }), part, boxes,
+                 faces: asked ? part.filter(m => saidNames.has(m.person)).map(m => personBox(cam, m, asp, 'head')).filter(Boolean) : [], onDist };
+      });
+      const hid = passersHidden(instants, asked);
+      per.set(key, new Set(cr.people.filter((p, j) => hid[j])));
+    }
+    const set = per.get(key); for (const p of cr.people) p.hidden = set.has(p);
+  };
+  return { made, clear(places) { spotsUsed.push(...places); },      // where two people talk closer than their spots (paper.js NEAR): said before the first frame, no passer-by is placed there
+    frame(s, i, t, c, F, cams = null, asp = 16 / 9, bare = false) { const want = new Set(), life = P.crowd && !s.crowd && !bare;      // bare: a moment typed by hand is a whole picture: nobody walks through it whom it did not place
     if (P.animals) want.add(get('scene-animals', () => animalsOf(P.animals, shots[0])));
     if (s.animals) want.add(get('animals-' + i, () => animalsOf(s.animals, s)));
     const pets = [made['scene-animals'], made['animals-' + i]].filter(Boolean).flatMap(A => A.items.flatMap(a => a.path ? a.path.flatMap(([x0, z0], j, L) => j ? Array.from({ length: 6 }, (_, u) => [L[j - 1][0] + (x0 - L[j - 1][0]) * u / 5, L[j - 1][1] + (z0 - L[j - 1][1]) * u / 5]) : []) : [[a.o.x ?? 0, a.o.z ?? 0], [(a.o.x ?? 0) + Math.sin(a.o.yaw || 0) * 0.9, (a.o.z ?? 0) + Math.cos(a.o.yaw || 0) * 0.9]]));      // where the animals are and go: no person stands there
-    if (P.crowd && !s.crowd) want.add(get('scene-crowd', () => crowdsOf(P.crowd, shots[0], K.views.front, undefined, pets)));
+    if (life) want.add(get('scene-crowd', () => crowdsOf(P.crowd, shots[0], K.views.front, undefined, pets)));
     if (s.crowd?.length) want.add(get('crowd-' + i, () => crowdsOf(s.crowd, s, c, undefined, pets)));
     for (const v of Object.values(made)) for (const x of [].concat(v)) x.root.visible = want.has(v);
-    live.F = F; for (const v of want) for (const x of [].concat(v)) x.at(t); } };
+    live.F = F;
+    if (life) for (const cr of [].concat(made['scene-crowd'])) sieve(cr, s, i, false, c, cams, asp);
+    if (s.crowd?.length) for (const cr of [].concat(made['crowd-' + i])) sieve(cr, s, i, true, c, cams, asp);
+    for (const v of want) for (const x of [].concat(v)) x.at(t); } };
 }
