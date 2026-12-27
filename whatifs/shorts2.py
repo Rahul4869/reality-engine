@@ -1505,6 +1505,11 @@ def write(topic, fmt, hook, ep, hist, title="", brk=False, outcome=""):
     try:
         from whatifs import comicwrite as _CW
         if _CW.is_power(topic) is True and _CW.power_on(): system += "\n" + _CW.power_law().strip()      # 27 Dec 2026: a Short whose topic says power is written by POWER_LAW too; no topic saying it = this order unchanged
+        if _CW.promise_on():      # 27 Dec 2026: THE PROMISE before any plot; kept on the topic in field promise, so a second run pays nothing; off = this order unchanged
+            if not isinstance(topic.get("promise"), dict):
+                _p = _CW.promise_for(str(topic.get("premise") or title or ""), str(topic.get("wish") or topic.get("premise") or title or ""), ep, power=_CW.is_power(topic) is True)
+                if _p: topic["promise"] = _p
+            if isinstance(topic.get("promise"), dict): system += "\n" + _CW.promise_text(topic["promise"])
     except Exception as e: log(f"Short {ep}: the power law was not read for its writers ({scrub(e)[:100]})", "WARN", ep)
     from whatifs.prompts import Packed; system = Packed.as_episode(system)      # the open rows, row 6 (23 Dec 2026): the brief is the same words in every script and every fix - cached after the first (PROMPT_CACHE_ON), not a word changes
     base = f"PREMISE: {topic['premise']}\nSHORT FORMAT: {fmt} \"{FMT.short_name(fmt)}\"\n" + (f"EARLIER SHORTS (format: opener): {' | '.join(before)}\n" if before else "")

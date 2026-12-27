@@ -318,7 +318,7 @@ def owner_idea(text, now=None):
 def file_ideas(got, now=None):
     """Each idea as a row of kind IDEA, state "waiting"."""
     from whatifs import setplan as SPL
-    for i in got: SPL._row(IDEA, _id("CI", i["title"]), now, title=i["title"], json=json.dumps(dict({k: i[k] for k in KEYS + CORE + ("pitch", "kind", "power") if k in i}, state="waiting")))
+    for i in got: SPL._row(IDEA, _id("CI", i["title"]), now, title=i["title"], json=json.dumps(dict({k: i[k] for k in KEYS + CORE + ("pitch", "kind", "power", "promise") if k in i}, state="waiting")))
 
 
 # ------------------------------------------------------------------ part 5: the round, at most one a day

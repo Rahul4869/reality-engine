@@ -217,9 +217,10 @@ def inr(rs):
     from whatifs.core import S
     fx = S("USD_INR", float) or BASE_USD_INR
     return round(float(rs) * min(SCALE_MOST, max(1.0, fx / BASE_USD_INR)), 2)
-STEP_INR = {"spine": 28, "guess": 7, "strangers": 7, "mend": 18, "words": 60, "weak": 14, "readers": 10, "bored": 14, "shots": 31, "reshoot": 7, "moments": 40}      # the usual rupees of each step (steps 2 to 10, and the moments step after the voices: comicfilm._own_moments, not part of the writing); the guess (27 Dec 2026) is the strangers' road: two guesses from two thirds of the spine and one judge
+STEP_INR = {"spine": 28, "guess": 7, "strangers": 7, "mend": 18, "words": 60, "weak": 14, "readers": 10, "bored": 14, "shots": 31, "reshoot": 7, "moments": 40, "promise": 12, "promise_pick": 4}      # the usual rupees of each step (steps 2 to 10, and the moments step after the voices: comicfilm._own_moments, not part of the writing); the guess (27 Dec 2026) is the strangers' road: two guesses from two thirds of the spine and one judge; the promise (27 Dec 2026) is before the spine: the writer's wide moments and a stranger model's pick among them
 ROLE = {"spine": ("story_writer",), "guess": ("gem_pro", "story_reader"), "strangers": ("gem_pro", "story_reader"), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
-        "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader"), "moments": ("story_writer",)}
+        "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader"), "moments": ("story_writer",),
+        "promise": ("story_writer",), "promise_pick": ("gem_pro",)}
 MORE_INR = {"choose": 12}       # a step beside the one plain road (L203, item 1471): two readers choose, blind, between the versions of a spine or of the words
 CREDIT_REPAIRS = 2              # so many repairs more while the free credit pays: ten laws are many for two tries
 CREDIT_TRIES = (3, 2)           # so many spines and so many wordings while the free credit pays the paper; else OWN_TRIES
@@ -466,8 +467,9 @@ import glob
 
 LAW = "LONG_LAW.md"             # the long films' law (whatifs/data/story): every writer's prompt reads it whole
 POWER_LAW = "POWER_LAW.md"      # 27 Dec 2026: the law of a film whose wish is a power (same folder), for its spine, words and shots writers
-TEST_VIEWER = ("You are twenty-two. It is half past midnight. You had a rotten day, someone treated you like nothing, and you lie in bed with the phone. "
-               "You want to feel supremacy over the world and the universe, and not one dull second. Your thumb is on the next film.")      # 27 Dec 2026: who the strangers and the readers are for a power film
+TEST_VIEWER = ("You are twenty-four. You have seen the greatest fights ever drawn, twice, and dream of being the strongest there is. "
+               "It is half past midnight, you had a rotten day, your thumb is on the next film. "
+               "Two kinds of film lose you at once: small everyday tricks with a superpower, and pretty nonsense in which nobody is beaten.")      # 27 Dec 2026: who the strangers and the readers are for a power film; also the words the promise pick is given
 DOOR = {"gem_pro": "board_gemini"}      # models.ask knows no chain "gem_pro": its call goes by the Board's own Google chain, whose only model is Gemini Pro (the same model price() reads)
 SPINE_KEYS = ("want", "secret", "rule", "bill", "reasons", "scenes", "planted", "first", "last", "people", "carrier")      # Job 80: the carrier, the one object that carries the idea
 SCENES, PEOPLE = (9, 20), (3, 4)      # Job 82: 9 to 20 scenes (was 9 to 12)
@@ -553,6 +555,170 @@ def law_for(power=False):
 def _power_film(d):
     """True only where the cell is on and this idea/spine says power: the one place that decides it for every step below."""
     return bool(power_on() and is_power(d) is True)
+
+
+def promise_on():
+    from whatifs.core import S
+    return S("PROMISE_ON", bool)
+
+
+PROMISE_SIZES = ("person", "town", "world", "beyond")
+PROMISE_ASK = """STEP: THE PROMISE, THEN WIDE. Before any plot, for the title and wish below, say what the viewer of THIS topic hopes to feel and see at its very highest. Answer ONLY with this JSON:
+{"promise": "one line: what the viewer of this topic hopes to feel and see at its very highest",
+ "too_small": ["one thing every ordinary film of this topic shows", "a second such thing", "a third such thing"],
+ "nonsense": ["one wild thing that makes no sense or in which nothing is at stake", "a second such thing", "a third such thing"],
+ "moments": [{"foe": "who or what comes at him and should win (a person, a force, a loss, a truth, a clock)", "act": "the one thing he does", "breaks": "what breaks or turns", "seen_by": "who sees it", "kind": "one word for its feeling", "size": "person|town|world|beyond"}, exactly 24 such moments, each a single moment in the direction of the promise]}"""
+PICK_VIEWER = ("It is half past midnight, you had a long day, your thumb is on the next film. You clicked this one because of its title. Two kinds of film lose you at once: the small ordinary version of this topic, "
+               "and wild nonsense in which nothing is at stake.")      # who judges the moments of a topic that is not a power film
+PROMISE_PICK = """For each moment below, numbered, say whether you would want to do or live exactly that moment yourself, and how strong its pulse is for you. Answer ONLY with this JSON: {"picks": [{"n": the moment's number, "want": "yes|no|nonsense", "pulse": a number 0 to 10}, one for every moment]}"""
+
+
+def promise_filter(moments, too_small):
+    """By code, out: a moment without foe, act, breaks or seen_by, and a moment sharing two or more content words with any "too_small" line."""
+    from whatifs import storyshort as SS
+    small = [SS.own(x) for x in too_small or []]
+    out = []
+    for m in moments if isinstance(moments, list) else []:
+        if not isinstance(m, dict): continue
+        get = lambda k: " ".join(str(m.get(k) or "").split())
+        if not all(get(k) for k in ("foe", "act", "breaks", "seen_by")): continue
+        word = lambda v: (re.findall(r"[a-z0-9']+", v.lower()) or [""])[0]
+        kind, size = word(get("kind")), word(get("size"))
+        words = SS.own(" ".join([get(k) for k in ("foe", "act", "breaks", "seen_by", "kind", "size")]))
+        if any(len(words & s) >= 2 for s in small): continue
+        out.append({"foe": get("foe"), "act": get("act"), "breaks": get("breaks"), "seen_by": get("seen_by"), "kind": kind, "size": size})
+    return out
+
+
+def read_promise(d):
+    """One promise reply, filtered by code: {"promise", "too_small", "nonsense", "moments" (those left)}."""
+    if not isinstance(d, dict): raise ValueError("the promise is not an object")
+    texts = lambda v: [" ".join(str(x).split()) for x in (v if isinstance(v, list) else []) if str(x or "").strip()]
+    if not isinstance(d.get("moments"), list): raise ValueError("the promise has no moments")
+    too = texts(d.get("too_small"))
+    return {"promise": _text(d.get("promise"), "promise"), "too_small": too, "nonsense": texts(d.get("nonsense")), "moments": promise_filter(d["moments"], too)}
+
+
+def promise_missing(moments):
+    """What must stand among the moments left and does not: at least 6 different kinds and 3 different sizes."""
+    kinds = {m.get("kind") for m in moments or [] if m.get("kind")}; sizes = {m.get("size") for m in moments or [] if m.get("size") in PROMISE_SIZES}
+    out = []
+    if len(kinds) < 6: out.append(f"at least 6 different kinds must stand (only {len(kinds)} stand)")
+    if len(sizes) < 3: out.append(f"at least 3 different sizes must stand (only {len(sizes)} stand)")
+    return out
+
+
+def read_promise_pick(d):
+    """The stranger model's answers for the numbered moments: [{"n", "want" (yes|no|nonsense), "pulse" 0 to 10}]."""
+    raw = d.get("picks") if isinstance(d, dict) else d
+    if not isinstance(raw, list): raise ValueError("the promise picks are not a list")
+    out = []
+    for x in raw if isinstance(raw, list) else []:
+        if not isinstance(x, dict): continue
+        try: n = int(x.get("n"))
+        except (TypeError, ValueError): continue
+        w = x.get("want"); want = "yes" if w is True else str(w or "").strip().lower()
+        try: pulse = int(round(min(10.0, max(0.0, float(x.get("pulse") or 0)))))
+        except (TypeError, ValueError): pulse = 0
+        out.append({"n": n, "want": want if want in ("yes", "no", "nonsense") else "", "pulse": pulse})
+    return out
+
+
+def promise_pick(numbered, answers):
+    """By code, what is left of the moments: "want" yes with pulse 7 or more, best first, at most 14, no two neighbours of one kind."""
+    by = {}
+    for a in answers or []: by.setdefault(a.get("n"), a)
+    cand = [(i, a["pulse"], m) for i, (n, m) in enumerate(numbered or []) for a in [by.get(n)] if a and a.get("want") == "yes" and a.get("pulse", 0) >= 7]
+    cand.sort(key=lambda t: (-t[1], t[0])); out, prev = [], None
+    for _i, _p, m in cand:
+        kind = m.get("kind") or ""
+        if kind and kind == prev: continue
+        out.append(m); prev = kind
+        if len(out) >= 14: break
+    return out
+
+
+def _promise_make(title, wish, ring, power=False):
+    """Both promise calls through ring(step, system, prompt, read, role): the writer's wide moments (one more call, told what is missing, where kinds or sizes are too few), then another model's picks among them, mixed by a fixed seed and given only the moments and the test viewer's words."""
+    import random
+    prompt = f"THE IDEA\ntitle: {' '.join(str(title or '').split())}\nwish: {' '.join(str(wish or '').split())}"
+    first = ring("promise", PROMISE_ASK, prompt, read_promise, ROLE["promise"][0])
+    if missing := promise_missing(first["moments"]):
+        try: second = ring("promise", PROMISE_ASK, prompt + "\n\nWHAT IS MISSING: " + "; ".join(missing) + "\nAnswer again with the same JSON, with what is missing now standing among the moments.", read_promise, ROLE["promise"][0])
+        except (Held, Away): second = None      # after that one more call, go on with what there is
+        if second:
+            first = dict(first, too_small=list(dict.fromkeys(first["too_small"] + second["too_small"])),
+                         nonsense=list(dict.fromkeys((first.get("nonsense") or []) + (second.get("nonsense") or []))),
+                         moments=promise_filter(first["moments"] + [m for m in second["moments"] if m not in first["moments"]], list(dict.fromkeys(first["too_small"] + second["too_small"]))))
+    presented = list(first["moments"]); random.Random(20261227).shuffle(presented)
+    numbered = list(enumerate(presented, 1))
+    viewer = TEST_VIEWER if power and power_on() else PICK_VIEWER + "\nThe title: " + " ".join(str(title or "").split())
+    picks = ring("promise_pick", viewer + "\n" + PROMISE_PICK, "\n".join(f"{n}. {json.dumps(m, ensure_ascii=False)}" for n, m in numbered), read_promise_pick, ROLE["promise_pick"][0])
+    return dict(first, moments=promise_pick(numbered, picks))
+
+
+def promise_text(p):
+    """The promise block for a writer's order, "" where there is none."""
+    if not isinstance(p, dict) or not str(p.get("promise") or "").strip(): return ""
+    out = [f"THE PROMISE: {' '.join(str(p['promise']).split())}"]
+    if p.get("too_small"): out.append("TOO SMALL: " + "; ".join(" ".join(str(x).split()) for x in p["too_small"] if str(x or "").strip()))
+    if p.get("moments"):
+        out.append("MOMENTS OTHERS WOULD WANT TO LIVE (take the best, chain them by cause, change them freely):")
+        for m in p["moments"]:
+            if not isinstance(m, dict): continue
+            bits = " | ".join(" ".join(str(m.get(k) or "").split()) for k in ("foe", "act", "breaks", "seen_by"))
+            tail = ", ".join(str(m.get(k) or "") for k in ("kind", "size") if str(m.get(k) or "").strip())
+            out.append(f"- {bits}" + (f" ({tail})" if tail else ""))
+    return "\n".join(out)
+
+
+def _keep_promise_row(idea, p):
+    """The promise on the idea's own row (field "promise"), where the idea stands on tab Stories: a second run then pays nothing. No such row = nothing to write."""
+    try:
+        from whatifs import setplan as SPL, storyshort as SS
+        for r in SS.rows("comicidea"):
+            d = json.loads(str(r.get("json") or "{}"))
+            if isinstance(d, dict) and d.get("title") == idea.get("title") and d.get("wish") == idea.get("wish") and d.get("promise") != p:
+                SPL._row("comicidea", r["id"], None, json=json.dumps(dict(d, promise=p))); return
+    except Exception as e:
+        from whatifs.core import log, scrub
+        log(f"comic writing: the promise was not kept on the idea's row ({scrub(e)[:100]})", "WARN")
+
+
+def promise_step(idea, purse, ask, book):
+    """THE PROMISE, THEN WIDE, for one long film: through the film's own purse and Book (kept, so a second run pays nothing), and on the idea (field "promise"). No money or no answer = None, one line in the log, never a stop: the film is written as before."""
+    from whatifs.core import log, scrub
+    if not promise_on() or not isinstance(idea, dict): return None
+    preset = idea.get("promise")
+    if isinstance(preset, dict) and str(preset.get("promise") or "").strip():
+        texts = lambda v: [" ".join(str(x).split()) for x in (v if isinstance(v, list) else []) if str(x or "").strip()]
+        return {"promise": " ".join(str(preset["promise"]).split()), "too_small": texts(preset.get("too_small")), "nonsense": texts(preset.get("nonsense")),
+                "moments": [dict(m) for m in (preset.get("moments") or []) if isinstance(m, dict)]}
+    if not (str(idea.get("title") or "").strip() or str(idea.get("wish") or "").strip()): return None
+    def make():
+        return _promise_make(idea.get("title") or "", idea.get("wish") or "", lambda step, system, prompt, read, role: ask_read(purse, ask, step, system, prompt, read, role=role), power=is_power(idea) is True)
+    try: got = book.get("promise", purse, make)
+    except (Held, Away) as e:
+        log(f"comic writing: the promise step was skipped ({scrub(e)[:120]}): the film is written as before", "WARN", getattr(purse, "ep", None)); return None
+    if got: idea["promise"] = got; _keep_promise_row(idea, got)
+    return got
+
+
+def promise_for(title, wish, episode=None, ask=None, power=False):
+    """The promise step outside the long film's purse (a story Short): the same two calls, behind the month's extras door where no ask of the caller's own is given. None = written as before."""
+    from whatifs.core import log, scrub
+    if not promise_on() or not (str(title or "").strip() or str(wish or "").strip()): return None
+    if ask is None:
+        try:
+            from whatifs import governor as G
+            ok, why = G.extras_allowed(inr(STEP_INR["promise"] + STEP_INR["promise_pick"]), kind="extra")
+            if not ok: log(f"the promise step was skipped ({scrub(why)[:100]}): written as before", "WARN", episode); return None
+        except Exception as e: log(f"the promise step was skipped ({scrub(e)[:100]}): written as before", "WARN", episode); return None
+        ask = _door
+    def ring(step, system, prompt, read, role):
+        return read(_json(ask(role, prompt, system=system, max_tokens=6000, episode=episode, step=step)))
+    try: return _promise_make(title, wish, ring, power=power)
+    except Exception as e: log(f"the promise step was skipped ({scrub(e)[:120]}): written as before", "WARN", episode); return None
 
 
 def _points():
@@ -863,7 +1029,7 @@ def _nums(v, most=None):
 def read_stranger(d):
     for k in ("retell", "rule", "loss"): _text(d.get(k), k)
     return {"retell": " ".join(d["retell"].split()), "rule": " ".join(d["rule"].split()), "loss": " ".join(d["loss"].split()), "leave": _int(d.get("leave")), "next": " ".join(str(d.get("next") or "").split()), "back": str(d.get("back")).strip().lower() in ("true", "yes", "1"),
-            "pulse": _nums(d.get("pulse"), 10), "him": _nums(d.get("him")), "aura": _nums(d.get("aura"))}      # 27 Dec 2026: the test viewer's three fields; an older answer reads as before (empty lists)
+            "pulse": _nums(d.get("pulse"), 10), "him": _nums(d.get("him")), "want": _nums(d.get("want")), "nonsense": _nums(d.get("nonsense")), "aura": _nums(d.get("aura"))}      # 27 Dec 2026: the test viewer's fields; an older answer reads as before (empty lists); him is read only for those older answers, never asked any more
 
 
 def alike(a, b):
@@ -902,12 +1068,14 @@ def _pulse_at(two, s):
 
 
 def power_notes(spine, two):
-    """27 Dec 2026: what the test viewer named in a power film's spine, for its one mend: every scene with a pulse under 7 from either stranger (at most 4, the lowest first, each with its scene and pulse), fewer than 3 scenes in "him" from both, and every scene both name in "aura"."""
+    """27 Dec 2026: what the test viewer named in a power film's spine, for its one mend: every scene with a pulse under 7 from either stranger (at most 4, the lowest first, each with its scene and pulse), every scene either stranger names in "nonsense" (at most 3, with its scene), fewer than half the scenes in "want" of both, and every scene both name in "aura"."""
     n = len(spine.get("scenes") or []); out = []
     low = sorted((min(_pulse_at(two, s)), s) for s in range(1, n + 1) if _pulse_at(two, s) and min(_pulse_at(two, s)) < 7)
     out += [f"scene {s}: pulse {v} from a stranger, under 7: raise scene {s} so there is no scene under pulse 7" for v, s in low[:4]]
-    him = set.intersection(*[set(r.get("him") or []) for r in two]) if two else set()
-    if len(him) < 3: out.append(f"only {len(him)} scene(s) are 'him' for both strangers, fewer than 3: make the hero the viewer himself in at least 3 scenes")
+    nonsense = sorted(set.union(*[set(r.get("nonsense") or []) for r in two]) & set(range(1, n + 1))) if two else []
+    out += [f"scene {s}: a stranger names it in nonsense (it makes no sense by the film's own rule, or nobody is beaten there): mend scene {s} so that it does" for s in nonsense[:3]]
+    want = set.intersection(*[set(r.get("want") or []) for r in two]) & set(range(1, n + 1)) if two else set()
+    if len(want) * 2 < n: out.append(f"only {len(want)} scene(s) are in \"want\" for both strangers, fewer than half of {n} scenes: make more scenes ones the viewer would want to do exactly himself")
     aura = sorted(set.intersection(*[set(r.get("aura") or []) for r in two]) & set(range(1, n + 1))) if two else []
     out += [f"scene {s}: both strangers name it in aura (he begs, strains, jokes or explains without need): take that out of scene {s}" for s in aura]
     return out
@@ -1014,7 +1182,7 @@ def read_reader(d):
     story = {k: (st[k] is True or str(st[k]).strip().lower() == "yes") for k in STORY_KEYS if k in st}      # 27 Dec: the story questions; an answer without them is read as before
     return {"windows": w, "wrong": f, "rule": " ".join(str(d.get("rule") or "").split()), "breaks": b, "leave": None if (lv or {}).get("line") in (None, "") else {"line": _int(lv["line"]), "why": " ".join(str(lv.get("why") or "").split())},
             "again": again, "asked": {_int(x["line"]): " ".join(str(x.get("why") or "").split()) for x in d.get("why") or []}, "cut": [_int(x) for x in d.get("cut") or []], "story": story,
-            "pulse": _nums(d.get("pulse"), 10), "him": _nums(d.get("him")), "aura": _nums(d.get("aura"))}      # 27 Dec 2026: the test viewer's three fields, per window for the readers; an older answer reads as before
+            "pulse": _nums(d.get("pulse"), 10), "him": _nums(d.get("him")), "want": _nums(d.get("want")), "nonsense": _nums(d.get("nonsense")), "aura": _nums(d.get("aura"))}      # 27 Dec 2026: the test viewer's fields, per window for the readers; an older answer reads as before; him is read only for those older answers, never asked any more
 
 
 def _dull(x):
@@ -1052,7 +1220,7 @@ STRANGER = """You are a stranger. You know nothing of this story but the scenes 
 {"retell": "the story told back in five sentences", "rule": "the one rule of the power, as you understood it", "loss": "what the hero loses, as you understood it",
  "leave": the number of the scene where you would stop listening (0 = nowhere), "next": "what you must know next to stay", "back": true if at the end the hero has back what he gave up}"""
 STRANGER_POWER = TEST_VIEWER + "\n" + STRANGER + """
-Three more fields in that same JSON: "pulse": one number 0 to 10 for every scene, in scene order, "him": [the scene numbers in which he is you], "aura": [the scene numbers in which he begs, strains, jokes or explains without need]."""      # 27 Dec 2026: for a power film the strangers answer as the test viewer, in the same calls
+Four more fields in that same JSON: "pulse": one number 0 to 10 for every scene, in scene order, "want": [the scene numbers in which you would want to do exactly that yourself], "nonsense": [the scene numbers that make no sense by the film's own rule or in which nobody is beaten], "aura": [the scene numbers in which he begs, strains, jokes or explains without need]."""      # 27 Dec 2026: for a power film the strangers answer as the test viewer, in the same calls
 MEND = """STEP: THE MEND. Two strangers read only the scenes of the spine below. Mend ONLY what they named; change nothing else. Answer ONLY with the whole mended spine, the same JSON."""
 GUESS = """You are a stranger. You know nothing of this story but the scenes below, and they end before the film does. Guess HOW IT ENDS, in one line, as a viewer who has seen only these scenes would. Answer ONLY with this JSON:
 {"guess": "how it ends, one line", "sure": your sureness, 0 to 100}"""
@@ -1101,7 +1269,7 @@ Answer ONLY with this JSON: {"windows": [{"i": window number, "laughed": true/fa
  "leave": {"line": line number or null, "why": ""}, "again": [{"first": line number, "last": line number}], "why": [{"line": line number, "why": "what you asked"}], "cut": [window numbers],
  "story": {""" + ", ".join(f'"{k}": "yes"' for k in STORY_KEYS) + """}}"""
 READER_POWER = TEST_VIEWER + "\n" + READER + """
-Three more fields in that same JSON: "pulse": one number 0 to 10 for every window, in window order, "him": [the window numbers in which he is you], "aura": [the window numbers in which he begs, strains, jokes or explains without need]."""      # 27 Dec 2026: for a power film the readers answer as the test viewer, in the same calls
+Four more fields in that same JSON: "pulse": one number 0 to 10 for every window, in window order, "want": [the window numbers in which you would want to do exactly that yourself], "nonsense": [the window numbers that make no sense by the film's own rule or in which nobody is beaten], "aura": [the window numbers in which he begs, strains, jokes or explains without need]."""      # 27 Dec 2026: for a power film the readers answer as the test viewer, in the same calls
 BORED = """STEP: THE BORED WINDOWS. The readers were bored, lost, puzzled or would leave in the windows below, and called the facts below wrong; what they named is below. Write those windows again, and mend each wrong fact or say it goes.
 First ask which thing already running could get in the way here: a clash is better than a better sentence.
 Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in THE FORM OF A LINE]}], "facts": [{"line": line number, "say": "the mended line, or empty: it goes", "source": ""}]}
@@ -1153,7 +1321,8 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
     if others: more += "\n\nTHESE ARE WRITTEN ALREADY. Take the idea another way: other clashes, other ways out, another greatest moment.\n" + "\n\n".join(tell(o) for o in others)
     said = is_power(idea) if power_on() else None      # 27 Dec 2026: said once by the idea step; None (an older row) = the spine writer decides it, asked for in this order
     step = SPINE + (POWER_SPINE_ASK if said is None and power_on() else "")
-    return book.get("spine" if k == 1 else f"spine_{k}", purse, lambda: ask_read(purse, ask, "spine", _system(step, power=said is True), _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", learned(idea.get("trial_lessons")), DESC_ASK), lambda d: read_spine(d, strict=True, last=(list(lost) + [""])[0], title=idea.get("title") or "", power=said)))
+    promised = promise_text(promise_step(idea, purse, ask, book)) if promise_on() else ""      # 27 Dec 2026: THE PROMISE, THEN WIDE, before any plot and in both plots' orders; off or skipped = this order unchanged
+    return book.get("spine" if k == 1 else f"spine_{k}", purse, lambda: ask_read(purse, ask, "spine", _system(step, power=said is True), _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", promised, learned(idea.get("trial_lessons")), DESC_ASK), lambda d: read_spine(d, strict=True, last=(list(lost) + [""])[0], title=idea.get("title") or "", power=said)))
 
 
 def guess_cut(spine):
@@ -1320,7 +1489,7 @@ def readers_step(lines, purse, ask, book, notes=None, found=None, spine=None):
     facts = "\n".join(f"line {i}: {l['say']} (source: {l['source']})" for i, l in enumerate(lines) if l["fact"])
     system = READER_POWER if _power_film(spine) else READER      # 27 Dec 2026: a power film's readers are the test viewer, in the same two calls
     got = book.get("readers", purse, lambda: [ask_read(purse, ask, "readers", system, _prompt("THE WORDS\n" + shown, "THE FACTS\n" + facts if facts else ""), read_reader, role=r) for r in ROLE["readers"]])
-    for g in got: g["windows"] = {int(k): v for k, v in g["windows"].items()}; g["wrong"] = {int(k): v for k, v in g["wrong"].items()}; g["breaks"] = {int(k): v for k, v in (g.get("breaks") or {}).items()}; g.setdefault("story", {}); g.setdefault("pulse", []); g.setdefault("him", []); g.setdefault("aura", [])
+    for g in got: g["windows"] = {int(k): v for k, v in g["windows"].items()}; g["wrong"] = {int(k): v for k, v in g["wrong"].items()}; g["breaks"] = {int(k): v for k, v in (g.get("breaks") or {}).items()}; g.setdefault("story", {}); g.setdefault("pulse", []); g.setdefault("him", []); g.setdefault("want", []); g.setdefault("nonsense", []); g.setdefault("aura", [])
     lines = [dict(l) for l in lines]
     for k, w in enumerate(W):
         if not any(g["windows"].get(k, {}).get("laughed") for g in got):
@@ -1335,11 +1504,14 @@ def readers_step(lines, purse, ask, book, notes=None, found=None, spine=None):
         add = [k for _v, k in low if k not in bored][:4]
         aura_both = sorted(set.intersection(*[set(g.get("aura") or []) for g in got]) & set(range(len(W)))) if got else []
         add += [k for k in aura_both if k not in bored and k not in add]
-        him_both = set.intersection(*[set(g.get("him") or []) for g in got]) & set(range(len(W))) if got else set()
+        nonsense_any = sorted(set.union(*[set(g.get("nonsense") or []) for g in got]) & set(range(len(W)))) if got else []
+        add += [k for k in nonsense_any[:3] if k not in bored and k not in add]
+        want_both = set.intersection(*[set(g.get("want") or []) for g in got]) & set(range(len(W))) if got else set()
         pwr_notes = [f"window {k}: pulse {v} from a reader, under 7: raise window {k} so there is no window under pulse 7" for v, k in low[:4]]
+        pwr_notes += [f"window {k}: a reader names it in nonsense (it makes no sense by the film's own rule, or nobody is beaten there): mend window {k} so that it does" for k in nonsense_any[:3]]
         pwr_notes += [f"window {k}: both readers name it in aura (he begs, strains, jokes or explains without need): take that out of window {k}" for k in aura_both]
-        if len(him_both) < 3:
-            pwr_notes.append(f"only {len(him_both)} window(s) are 'him' for both readers, fewer than 3: make the hero the viewer himself in at least 3 windows")
+        if len(want_both) * 2 < len(W):
+            pwr_notes.append(f"only {len(want_both)} window(s) are in \"want\" for both readers, fewer than half of {len(W)} windows: make more windows ones the viewer would want to do exactly himself")
             add += [k for _v, k in low + sorted((min(at(k)) if at(k) else 10, k) for k in range(len(W))) if k not in bored and k not in add][:max(0, 4 - len(add))]
         bored = sorted(set(bored) | set(add))
     if notes is not None:
@@ -1521,7 +1693,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
     notes = named(spine, two) + guess_notes(guessed)
     if _power_film(spine):
         stands, why = power_gate(two, len(spine["scenes"]))
-        if not stands and not any("pulse" in x or "'him'" in x or "aura" in x for x in notes): notes.append(why)      # the gate's reason goes to the one mend even where no mend order named it
+        if not stands and not any("pulse" in x or '"want"' in x or "nonsense" in x or "aura" in x for x in notes): notes.append(why)      # the gate's reason goes to the one mend even where no mend order named it
     if notes:
         spine = mend_step(spine, notes, purse, ask, book, (lost + [""])[0]); two = strangers_step(spine, purse, ask, book, "strangers2"); still = agree(spine, two)
         if still: raise Held("the strangers still do not tell the same story after one mend: " + "; ".join(still))

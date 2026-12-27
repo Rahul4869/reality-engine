@@ -32,7 +32,7 @@ def on(setting, monkeypatch, now=JAN9, cap=13250):
          "STORY_SECOND_WORDS_ON", "STORY_SECOND_READER_ON", "STORY_DRAW_ON", "STORY_VIEW_ON", "STORY_UGLY_ON", "STORY_RETELL_ON",
          "STORY_IDEA_ON", "STORY_FIRST_CLIP_ON", "STORY_DIRECT_ON", "STORY_FRAMES_ON", "SHORT_ANSWERS_ON", "MONTH_RESERVE_INR",
          "WA_MONTHLY_CAP_INR", "LESSON_PAIR_INR", "OBS_WATCH_EST_INR", "COMIC_FILM_MAX_INR", "COMIC_STOCK", "COMIC_STOCK_CREDIT",
-         "COMIC_STOCK_LAST", "COMIC_FILMS_MONTH", "SHORTS_BESIDE_LONG")
+         "COMIC_STOCK_LAST", "COMIC_FILMS_MONTH", "SHORTS_BESIDE_LONG", "PROMISE_ON")
     for k, v in (("STORY_ON", "TRUE"), ("COMIC_ON", "TRUE"), ("SET_ON", "FALSE"), ("STRATEGY_ON", "TRUE"), ("CREDIT_WIDE_ON", "TRUE"),
                  ("CREDIT_TRUE_ZERO_OK", "TRUE"), ("PAUSED", "FALSE"), ("BUDGET_FLOOR_INR", str(cap)), ("BUDGET_CEILING_INR", str(cap)),
                  ("CLAUDE_CREDIT_LINES", "")): setting(k, v)
@@ -87,7 +87,7 @@ DOOR_MAP = {
     ("comicfilm", "look"): "writing_moments", ("comicfilm", "make"): "voices", ("comicfilm", "mend"): "pictures",
     ("comicfilm", "speak"): "voices", ("comicfilm", "write_ahead"): "writing_spine",
     ("comicwrite", "_asked"): "writing_spine", ("comicwrite", "_door"): "writing_spine", ("comicwrite", "_later"): "writing_spine",
-    ("comicwrite", "guarded"): "writing_spine",
+    ("comicwrite", "guarded"): "writing_spine", ("comicwrite", "ring"): "writing_promise",
     ("community", "answer_viewers"): "answers",
     ("filmjudge", "_asked"): "film_judge", ("filmjudge", "_design_paid"): "film_judge", ("filmjudge", "_paid_run"): "film_judge",
     ("lessons", "teach_market"): "market_pair",

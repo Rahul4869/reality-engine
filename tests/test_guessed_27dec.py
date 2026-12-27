@@ -100,7 +100,8 @@ def test_switch_off_skips_the_guess_and_the_cell_ships_true(tmp_path, setting):
     assert "guess" not in steps(w) and got["guessed"] == {"guesses": [], "right": [], "n": 0}
 
 
-def test_the_money_tells_the_guess_step_right():
+def test_the_money_tells_the_guess_step_right(setting):
+    setting("PROMISE_ON", "TRUE")      # the promise steps stand in the writing price while their cell does, as the guess does
     from whatifs import comicfilm as CF
     assert CW.ROLE["guess"] == CW.ROLE["strangers"] and CW.CALLS["guess"] == 3 and CW.STEP_INR["guess"] > 0
     steps_inr = {k: v for k, v in CW.STEP_INR.items() if k not in ("moments", "guess")}

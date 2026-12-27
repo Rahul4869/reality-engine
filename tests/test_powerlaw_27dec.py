@@ -8,30 +8,33 @@ from whatifs import comicwrite as CW
 from whatifs import comicidea as CI
 from tests.test_comicwrite import LOSS, RULE, Writer, spine as cw_spine
 
-POWER_TEXT = """# THE LAW OF A POWER FILM (27 Dec 2026). Where it differs from the long films' law, this one holds. Craft only.
-1. SECOND 0 TO 12: the power near its height, against somebody who has real power over him. He says or does almost nothing; the whole picture obeys. Then the title's question. The film later passes this moment and goes far beyond it.
-2. THEN THE VIEWER'S OWN DAY in one breath, at most 12 seconds: four to six hurts everybody knows (a card that is declined with people behind him, a message seen and not answered, a door that stays shut), one picture and one sound each. One of them he did to somebody who loves him. That one decides the end.
-3. THE POWER IS IN HIM: his voice, his eyes, his hand. Never a paper, a device, an app, a ring.
-4. HE IS CALM; THE OTHERS SWEAT. He never runs, begs, pushes or explains while he has the power. The less he does, the more happens. Best is one quiet word. When he strains, the power is failing, and the viewer is afraid.
-5. EVERY WISH PAYS BACK ONE OF THE HURTS, larger than it was: first for himself, then for others who had the same hurt.
-6. IT CLIMBS: people near him, the city, machines, nations, nature, the sky. Each demonstration is bigger than the last or turns it round, follows from it, and fits into one strong picture a viewer would stop and send to a friend. A new one every 8 to 15 seconds. The same trick never twice.
-7. NO SCENE UNDER PULSE 7. A quiet scene lasts at most 8 seconds and cuts deepest just after the highest point.
-8. ONE RULE, SEEN and never explained, before the second minute. It closes every way round; the enemy uses it; the last word is made of it.
-9. IT COSTS from the first minute, and the cost is counted down before our eyes.
-10. HIS OWN SHOWING OFF makes the great danger. His own careless word of the morning comes back as the enemy, and everything he did comes at him.
-11. THE END: one use left, the highest stake, everybody the viewer has met. He could save himself; he does something nobody could do all day. It turns the title round.
-12. LAST PICTURE: small, warm, a grin; then the power is held out to the viewer.
-13. Cheap, never: animals as bodyguards, dancing policemen, machines that talk or bow, a tied-up loved one, slogans about peace, a joke that makes him small."""
+POWER_TEXT = """# THE LAW OF A POWER FILM (27 Dec 2026, second version). Where it differs from the long films' law, this one holds. Craft only.
+MEASURED on five winning films (265,000 to 1.5 million views): the seconds viewers play again are those in which something STRONG comes at the hero, sure to win, and one calm act breaks it while others watch.
+1. POWER IS FELT ONLY AGAINST SOMETHING. Every show of power names: WHO or WHAT comes at him and should win; the ONE calm act; what breaks; WHO SEES IT and how their face changes. A wonder in which nobody is beaten is not power: out.
+2. THE TEST OF EVERY DEED: would the viewer want to do exactly this himself? "Nonsense" or "so what": out. Wild, and it makes sense by the film's one rule.
+3. SECOND 0 TO 15: the greatest scale of the first half, with the mightiest foe so far, and the deed that breaks him. Then the title's question. The film later passes this moment.
+4. NEVER the smallest use (queues, cars, shops, offices, police). An ordinary touch of heart: at most 15 seconds near the beginning; it carries the end.
+5. THE POWER IS IN HIM. Never a paper, a ring, a device, an app. It is discovered in deadly danger, not in a test.
+6. HE IS CALM; THE OTHERS SWEAT. One quiet word. He loses his calm ONCE, for somebody he loves: that is the hardest moment of the middle.
+7. EACH FOE IS MIGHTIER THAN THE LAST AND COMES BECAUSE OF THE LAST DEED. A new deed every 8 to 15 seconds; no two alike in kind, size, colour or feeling.
+8. ONE FOE IS CLEVER and finds a way round the power; the hero finds a better one. So the rule is learned by watching.
+9. THE RULE HAS A FUNNY FLAW, laughed at early. The flaw becomes his greatest strength in the middle and the last foe's end. The viewer could have known.
+10. THE LAST FOE IS TRULY STRONGER. It takes the power. The lowest point: everything he won bows to the other. No rescue from outside, no new power.
+11. THE WAY OUT stood before our eyes from the first minute and comes out of the title.
+12. LAST PICTURE: small, warm, a grin; it turns the title round.
+13. NO SCENE UNDER PULSE 7 for a tired viewer at night who has seen every great fight. A quiet scene lasts at most 8 seconds and stands right after the highest point.
+14. OUR OWN: no figure, name, blow or picture of a known film, anime or comic."""
 
-TEST_VIEWER = ("You are twenty-two. It is half past midnight. You had a rotten day, someone treated you like nothing, and you lie in bed with the phone. "
-               "You want to feel supremacy over the world and the universe, and not one dull second. Your thumb is on the next film.")
+TEST_VIEWER = ("You are twenty-four. You have seen the greatest fights ever drawn, twice, and dream of being the strongest there is. "
+               "It is half past midnight, you had a rotten day, your thumb is on the next film. "
+               "Two kinds of film lose you at once: small everyday tricks with a superpower, and pretty nonsense in which nobody is beaten.")
 REPLACED = ("He fails before he can", "0 to 15 s: one small unfair", "every step a NEW USE", "12 s without joke",
             "At least four joke kinds", "The first 30 seconds: sentence one")
 
 
 @pytest.fixture(autouse=True)
 def _drawer(setting):
-    setting("COMIC_DRAWER", "cutout"); setting("POWER_LAW_ON", "TRUE")
+    setting("COMIC_DRAWER", "cutout"); setting("POWER_LAW_ON", "TRUE"); setting("PROMISE_ON", "FALSE")
 
 
 class PowerWriter(Writer):
@@ -64,19 +67,19 @@ class PowerWriter(Writer):
 
     def _stranger(self, prompt):
         base = {"retell": "a man, a kettle and a lie", "rule": RULE, "loss": LOSS, "leave": 0, "next": "", "back": False}
-        good = dict(base, pulse=[9] * 12, him=[1, 2, 3], aura=[])
+        good = dict(base, pulse=[9] * 12, want=list(range(1, 9)), nonsense=[], him=[1, 2, 3], aura=[])
         if "plottwo" in prompt: return good
-        if "plotone" in prompt: return dict(base, pulse=[5] * 12, him=[1, 2, 3], aura=[])
+        if "plotone" in prompt: return dict(base, pulse=[5] * 12, want=list(range(1, 9)), nonsense=[], him=[1, 2, 3], aura=[])
         if self.mode == "lowfirst" and self.n_strangers == 1:
-            p = [9] * 12; p[2] = 4; return dict(base, pulse=p, him=[1, 2, 3], aura=[])
-        if self.mode == "himfirst" and self.n_strangers <= 2: return dict(base, pulse=[9] * 12, him=[1], aura=[])
+            p = [9] * 12; p[2] = 4; return dict(base, pulse=p, want=list(range(1, 9)), nonsense=[], him=[1, 2, 3], aura=[])
+        if self.mode == "wantfirst" and self.n_strangers <= 2: return dict(base, pulse=[9] * 12, want=[1], nonsense=[], him=[1], aura=[])
         return good
 
     def _readers(self):
         pulse = [9] * 40
         if self.mode == "readerlow" and self.n_readers == 1: pulse[1] = 3
         return {"windows": [{"i": k, "laughed": True, "felt": True, "bored": False} for k in range(40)], "facts": [],
-                "pulse": pulse, "him": [0, 1, 2], "aura": []}
+                "pulse": pulse, "want": list(range(20)), "nonsense": [], "him": [0, 1, 2], "aura": []}
 
     def by_step(self, step): return [c for c in self.calls if c["step"] == step]
 
@@ -114,7 +117,7 @@ def test_a_power_idea_gets_the_law_in_spine_words_and_shots_and_the_test_viewer(
     assert all("THE LAW OF A POWER FILM" in c["system"] for c in w.by_step("words")) and len(w.by_step("words")) == 3
     assert w.by_step("shots") and all("THE LAW OF A POWER FILM" in c["system"] for c in w.by_step("shots"))
     for c in w.by_step("strangers") + w.by_step("readers"):
-        assert TEST_VIEWER in c["system"] and '"pulse"' in c["system"] and '"him"' in c["system"] and '"aura"' in c["system"], c["step"]
+        assert TEST_VIEWER in c["system"] and '"pulse"' in c["system"] and '"want"' in c["system"] and '"nonsense"' in c["system"] and '"aura"' in c["system"] and '"him"' not in c["system"], c["step"]
     assert [c["step"] for c in w.calls] == ["spine", "strangers", "strangers", "words", "words", "words", "weak", "readers", "readers",
                                             "shots", "shots", "shots"]          # no new paid step: the same calls, longer answers
 
@@ -149,10 +152,10 @@ def test_a_low_pulse_goes_to_the_mend_with_the_scene_number_and_its_reason(tmp_p
     assert "scene 3" in mend[0]["prompt"] and "pulse 4" in mend[0]["prompt"] and "under 7" in mend[0]["prompt"], mend[0]["prompt"][-800:]
 
 
-def test_him_too_thin_is_mended(tmp_path):
-    w = PowerWriter(mode="himfirst"); run_with(tmp_path, w, POWER_IDEA, ep="PW5")
+def test_want_too_thin_is_mended(tmp_path):
+    w = PowerWriter(mode="wantfirst"); run_with(tmp_path, w, POWER_IDEA, ep="PW5")
     mend = w.by_step("mend"); assert len(mend) == 1
-    assert "'him'" in mend[0]["prompt"] and "fewer than 3" in mend[0]["prompt"], mend[0]["prompt"][-800:]
+    assert '"want"' in mend[0]["prompt"] and "fewer than half" in mend[0]["prompt"], mend[0]["prompt"][-800:]
 
 
 def test_a_readers_low_pulse_goes_to_the_bored_mend(tmp_path):
@@ -162,11 +165,13 @@ def test_a_readers_low_pulse_goes_to_the_bored_mend(tmp_path):
 
 def test_power_notes_cap_the_low_scenes_lowest_first_and_name_aura_both_named():
     d = cw_spine(); d["power"] = True
-    two = [{"pulse": [9, 4, 3, 2, 9, 1, 9, 9, 9, 9, 9, 9], "him": [1], "aura": [2, 5]},
-           {"pulse": [9, 5, 9, 9, 5, 9, 9, 9, 9, 9, 9, 9], "him": [1, 2], "aura": [2]}]
+    two = [{"pulse": [9, 4, 3, 2, 9, 1, 9, 9, 9, 9, 9, 9], "want": [1, 2], "nonsense": [2, 5, 9], "aura": [2, 5]},
+           {"pulse": [9, 5, 9, 9, 5, 9, 9, 9, 9, 9, 9, 9], "want": [1], "nonsense": [5, 7], "aura": [2]}]
     notes = CW.power_notes(d, two); low = [n for n in notes if "under 7" in n]
     assert len(low) == 4 and low[0].startswith("scene 6") and {n.split(":")[0] for n in low} == {"scene 6", "scene 3", "scene 4", "scene 2"}, low
-    assert any("'him'" in n and "fewer than 3" in n for n in notes)
+    assert any('"want"' in n and "fewer than half" in n for n in notes) and not any("'him'" in n for n in notes)
+    ns = [n for n in notes if "nonsense" in n]
+    assert len(ns) == 3 and {n.split(":")[0] for n in ns} == {"scene 2", "scene 5", "scene 7"}, ns
     assert any(n.startswith("scene 2") and "aura" in n for n in notes) and not any(n.startswith("scene 5") and "aura" in n for n in notes)
 
 

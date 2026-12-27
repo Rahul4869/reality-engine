@@ -16,6 +16,8 @@ Made by the code, with the cells of the start day (`whatifs/costguard.py`, `paid
 | the writer's step bored: 1 call(s) | 1 | 14.00 | 51.44 |
 | the writer's step shots: 3 call(s) | 3 | 31.00 | 87.16 |
 | the writer's step reshoot: 1 call(s) | 1 | 7.00 | 25.72 |
+| the writer's step promise: 1 call(s) | 1 | 12.00 | 49.44 |
+| the writer's step promise_pick: 1 call(s) | 1 | 4.00 | 26.46 |
 | one mend of the paper by the film's laws, usually; repairs at most | 1 | 18.02 | 36.04 |
 | two plots compete and one is chosen blind (the further spine and the choice between them) | 1 | 40.00 | 40.00 |
 | the rooms of a stage film: the set of each place, with the two covers ordered in the same call | 1 | 4.00 | 22.72 |
@@ -25,7 +27,7 @@ Made by the code, with the cells of the start day (`whatifs/costguard.py`, `paid
 | the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed | 1 | 36.38 | 69.74 |
 | the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most | 0 | 0.00 | 25.02 |
 | the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 53.54 | 321.24 |
-| one long film, painted places apart | | 432.18 | 1,373.44 |
+| one long film, painted places apart | | 448.18 | 1,449.34 |
 | its stop (the most one film may cost) | | | 450 |
 
 ## One Short
@@ -38,7 +40,7 @@ Made by the code, with the cells of the start day (`whatifs/costguard.py`, `paid
 
 | line | count | usual (Rs) | at most (Rs) |
 |---|---|---|---|
-| 20 long films at their usual price, painted places apart | 20 | 8,643.60 | 27,468.80 |
+| 20 long films at their usual price, painted places apart | 20 | 8,963.60 | 28,986.80 |
 | 20 Shorts at their usual price | 20 | 1,200.00 | 9,000.00 |
 | new painted places this month, bought once and kept for ever | 1 | 116.76 | 270.48 |
 | WhatsApp to him, at the most a month can cost | 1 | 100.00 | 100.00 |
@@ -48,8 +50,8 @@ Made by the code, with the cells of the start day (`whatifs/costguard.py`, `paid
 | one repair: a build and its second reading | 1 | 231.28 | 289.78 |
 | kept free for what no estimate knows (not spent) | 1 | 300.00 | 300.00 |
 | the month's top | | 13,250 | |
-| planned (usual, with the painted covers' second tries held) | | 11,436.89 | |
-| left under the top | | 1,813.11 | |
+| planned (usual, with the painted covers' second tries held) | | 11,756.89 | |
+| left under the top | | 1,493.11 | |
 
 ## What gives way first when it gets tight
 

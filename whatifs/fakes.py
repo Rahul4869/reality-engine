@@ -714,6 +714,26 @@ def _fake_comic_judge(prompt):
     ns = [int(n) for n in re.findall(r"^(\d+)\. ", prompt, re.M)]
     return json.dumps({"ideas": [{"n": n, "friend": "yes", "loses": "yes", "see": "yes", "stakes": "yes", "rule": "yes", "catch": "yes", "best": max(1, len(ns) - k)} for k, n in enumerate(ns)]})
 
+def _fake_promise(prompt):
+    """27 Dec 2026: the offline promise: 24 wide moments of many kinds and sizes, none of them a too-small thing, for any title and wish."""
+    m = re.search(r"^wish: (.+)$", prompt, re.M); wish = (m.group(1).strip()[:80] if m else "")
+    kinds = ("awe", "joy", "dread", "love", "pride", "wonder", "fury", "warmth"); sizes = ("person", "town", "world", "beyond")
+    foes = ("the storm over the square that should win", "the rival crew that should win the harbour", "the locked gate of the old mill",
+            "the rising river that should take the bridge", "the clock of the last train home", "the giant who guards the valley pass",
+            "the fire in the tall warehouse", "the wall of ice below the pass")
+    moments = [{"foe": f"{foes[i % len(foes)]} number {i + 1}", "act": f"he stills it with one calm deed {i + 1} before the crowd",
+                "breaks": f"the danger {i + 1} breaks open and turns aside", "seen_by": f"the whole valley {i + 1} watches and gasps",
+                "kind": kinds[i % len(kinds)], "size": sizes[i % len(sizes)]} for i in range(24)]
+    return json.dumps({"promise": f"to live {wish} at its very highest" if wish else "to feel this wish at its very highest",
+                       "too_small": ["skipping the queue at the shop", "cutting through traffic on the road", "a favour from a clerk"],
+                       "nonsense": ["floating stars over a quiet field", "ribbons of light with nobody at stake", "a pretty glow that changes nothing"],
+                       "moments": moments})
+
+def _fake_promise_pick(prompt):
+    """27 Dec 2026: the offline stranger model would live every numbered moment, pulse 9."""
+    ns = [int(n) for n in re.findall(r"^(\d+)\.\s+\{", prompt, re.M)]
+    return json.dumps({"picks": [{"n": n, "want": "yes", "pulse": 9} for n in ns]})
+
 def fake_reply(key, prompt):
     r = random.Random(len(prompt))
     if key == "comic_topics": return json.dumps({"top": ["danger_love", "known_disaster", "only_you"], "bottom": ["money_subject"], "new": []})      # JOB K14: a reading that says the start values
@@ -722,6 +742,8 @@ def fake_reply(key, prompt):
     if key == "comic_hookwords": return _fake_hookwords(prompt)
     if key == "comic_ideas": return _fake_comic_ideas(prompt)
     if key == "comic_judge": return _fake_comic_judge(prompt)
+    if key == "comic_promise": return _fake_promise(prompt)
+    if key == "comic_promise_pick": return _fake_promise_pick(prompt)
     if key == "cite_again":                                          # v12 B7c: the offline department quotes its own final answer, as a compliant model would
         from whatifs.org import cite as CITE
         return json.dumps({"answer": prompt.split(CITE.MARK, 1)[-1][:4000]})
