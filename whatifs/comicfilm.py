@@ -1251,7 +1251,8 @@ def _film(now, private):
     p["jobs"] = int(p.get("jobs") or 0) + 1; p.pop("after", None); _keep(p, now)
     try:
         if p["jobs"] > JOBS_MOST: raise Held(f"{JOBS_MOST} jobs did not finish it")
-        if not G.film_holds(p["id"], rest_inr(p, "")): raise Waits("money: another job holds the last of this month's money")
+        after = "check" if p.get("verdict") else "pictures" if p.get("seconds") and "pictures_left" in p and not int(p["pictures_left"] or 0) else "voice" if p.get("seconds") else "script" if p.get("step") in ("voice", "ready") else ""      # only what is still to pay is held again
+        if not G.film_holds(p["id"], rest_inr(p, after)): raise Waits("money: another job holds the last of this month's money")
         row = make(p, os.path.join(WORK, p["id"]), now)
     except (Waits, M.BatchLater) as x:      # BatchLater: an order could not be read or stopped: asked again by the next job
         log(f"comic film {p['id']}: {scrub(x)[:200]}", "INFO", p["id"])

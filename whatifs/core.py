@@ -595,7 +595,7 @@ DEFAULTS = {
  "FAL_HERO_MODEL": ("heygen/heygen-video/image-to-video", "the hero clip model: every second of a Short and the animated scenes of a long video (v12 V2d: picked by value from the table CLIP_MODELS - the best-ranked model the month's plan can pay, bought by the second; whatifs/clips.py makes the pick again every week and the Model Steward switches and tells you)"),
  "STILL_W": ("1872", "v10.1: still width; 1872x1056 = 1.98 MP is billed as 2 MP, the same price as the old 1632x918, with sharper pictures"), "STILL_H": ("1056", ""),
  "PARALLAX_ON": ("TRUE", "depth parallax on stills"),
- "LIGHT_LEADS_ON": ("FALSE", "TRUE = on a shot of a person or a thing the room steps back in colour while the subject keeps its own, at night outside the unlit ground falls dark so the lamp pools stand out, and hair shades in one smooth curve; FALSE = every frame is drawn exactly as before"),
+ "LIGHT_LEADS_ON": ("TRUE", "TRUE = on a shot of a person or a thing everything else stands at 0.85 of its brightness with its colour kept (not in a street at night), and hair shades in one smooth curve; FALSE = every frame is drawn exactly as before"),
  "DRIVE_ARCHIVE": ("TRUE", "copy masters to Google Drive"),
  "DRIVE_ARCHIVE_KEEP": ("12", "how many archived masters to keep in Drive (v11: 12, so Case Files countdowns have their cases; about 4 GB)"),
  "KILL_CHECK": ("TRUE", "type KILL in Episodes.kill to stop a video before it goes live"),
