@@ -677,6 +677,7 @@ def _set_failed(sid):
             from whatifs import comicfilm as CF
             if not CF.goes_on(sid, _ev(_rows(sid, VERDICT)[-1])): NT.send("slot_skipped", f"The long film '{row.get('title') or sid}' is finished and stays private: its check found a fault that could not be mended.", episode=sid, dedupe_key=f"setfilm|{sid}")
             return
+        if row.get("format") == "hour": NT.send("slot_skipped", "The joined film of our long films is finished and stays private: its check found a fault in it. It is kept in your Drive, and the films in it stand as they are.", episode=sid, dedupe_key=f"setfilm|{sid}"); return
         joined = str(sid).startswith("SJ")      # Job 61: a joined film of our Shorts (joinfilm.run names it so)
         NT.send("slot_skipped", "A joined film of our Shorts is finished and stays private: its check found a fault in it. The Shorts in it stand as they are." if joined else "The long film of a set is finished and stays private: its check found a fault in it. Its Shorts stand as they are.", episode=sid, dedupe_key=f"setfilm|{sid}")
     except Exception as x: log(f"set film {sid}: the judge said no, but its row or its line was not written ({scrub(x)[:120]})", "WARN", sid)
@@ -712,7 +713,11 @@ def sweep(now=None, paused=False, only=""):
         if rs and _ev(rs[-1]).get("at"): _keep("SWEEP", WAITED, {"at": ""})
         return out
     gap = _last_sweep(now)                                     # stamped on EVERY tick a film waits: an hour paused or void is never counted later
-    if paused or not judge_ready()[0]: return out
+    if paused: return out
+    if not judge_ready()[0]:
+        own = {str(r.get("id") or "") for r in store().rows("Specials") if r.get("kind") == SETFILM and str(r.get("format") or "") in ("comic", "joined", "hour")}      # they have a judge of their own (setjudge.verdict): the Shorts' judge is not asked
+        films = [f for f in films if f[1] == SETFILM and f[0] in own]
+        if not films: return out
     days = S(LOST_DAYS_CELL, int); fn = _judge(); most = days * 24.0 if days > 0 else float("inf")      # the cell's 0 = off (its own note): nothing lapses
     for fid, kind, path in films:
         if fn:

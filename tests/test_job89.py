@@ -128,8 +128,8 @@ def test_g_a_public_film_is_scheduled_at_the_plans_hour_on_a_day_of_its_own(road
     from whatifs import spinoff as SPO, manage as MG
     at = []; monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, publish_at=None, **k: at.append(publish_at) or {"yt_id": f"vid{len(at)}", "status": "POSTED"})
     assert CF.run(NOW)["ok"] and CF.run(NOW)["ok"]
-    a, b = (core.parse_iso(x) for x in at); plan = MG.next_slots(5, after=NOW)
-    assert a == plan[0] and b == plan[1] and a.astimezone(MG.ET).date() != b.astimezone(MG.ET).date()
+    a, b = (core.parse_iso(x) for x in at); plan = MG.next_slots(5, after=NOW, days=range(7))      # any day, two days apart at three a week (26 Dec 2026)
+    assert a == plan[0] and b == plan[2] and a.astimezone(MG.ET).date() != b.astimezone(MG.ET).date()
 
 def test_g_the_schedule_is_youtubes_own(monkeypatch):
     from whatifs import spinoff as SPO, publish as PUB, publicdoor as DOOR, release as REL
@@ -225,8 +225,8 @@ def test_k_the_cast_keeps_its_voices_and_no_two_share_one():
     from whatifs import storysound as SS, eleven as EL, comicwrite as CW
     people = [{"name": "lady", "voice": "MAN"}, {"name": "driver", "voice": "HE"}, {"name": "grubb", "voice": "HE"}, {"name": "you", "voice": "SHE"}]
     got = CF.cast_voices(["grubb", "you", "lady", "driver"], people)
-    assert got == {"grubb": "MAN", "you": "HE", "lady": "WOMAN", "driver": "MAN2"}
-    assert CF.cast_voices(["nina", "grubb"]) == {"nina": "SHE", "grubb": "MAN"} and CF.cast_voices(["driver"]) == {"driver": "MAN2"}
+    assert got == {"grubb": "MAN", "you": "HE", "lady": "WOMAN", "driver": "OLDWOMAN"}
+    assert CF.cast_voices(["nina", "grubb"]) == {"nina": "SHE", "grubb": "MAN"} and CF.cast_voices(["driver"]) == {"driver": "OLDWOMAN"}
     names = {CF.CAST_MORE.get(k) or SS.CAST[k] for k in set(CF.CAST_VOICE.values())}
     assert len(names) == len(set(CF.CAST_VOICE.values())) and "Darian" not in names and names <= set(EL.LASTING)
 
@@ -236,7 +236,7 @@ def test_k_the_voice_of_a_cast_member_is_really_asked_for(road, monkeypatch, tmp
     monkeypatch.setattr(SV, "speak", lambda st, ep, wd: asked.append(SV.voices(st)) or was(st, ep, wd))
     for m, n in ((CF, "_pays"), (CF, "_keep"), (SF, "_store"), (SF, "_clock")): monkeypatch.setattr(m, n, lambda *a, **k: None)
     CF.speak({"id": "SC-K", "flags": {}}, [{"say": "where to", "who": "driver"}], str(tmp_path), [{"name": "driver"}])
-    assert asked[0]["driver"] == "Caleb" and SS.CAST == had
+    assert asked[0]["driver"] == "Alicia" and SS.CAST == had
 
 
 # ------------------------------------------------------------------ L: no cell name stands twice
