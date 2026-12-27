@@ -831,7 +831,7 @@ def bed(script, clock, total, fid, path, rate):
     mood = MOOD.get(str((script.get("plan") or {}).get("palette") or ""), "PLAYFUL")
     if staged(script):      # a film of our own stage: its rooms and its big moments too (counted on 23 films, 27 Dec 2026: no made-up slap on its first frame)
         from whatifs import stagesound as SO
-        return SO.bed(script, clock, total, fid, path, rate, lambda k: music(mood, k, fid))
+        return SO.bed(script, clock, total, fid, path, rate, lambda k: music(mood, k, fid), apart=True)      # what is done is laid over the mix (sound)
     scored = SC.on(script, total)
     if scored:      # a long film: scored music part by part in place of the one mood (whatifs/score.py)
         y, laid = SC.wave(script, clock, total, fid); y = np.asarray(y, dtype=np.float64); n = len(y)
@@ -860,7 +860,9 @@ def sound(p, script, v, wd, under=0.0):
     from whatifs import shortab as AB, storysound as SS
     at = lambda n: os.path.join(wd, n); rate = sf.info(at("voice.wav")).samplerate
     laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav")); AB.mix(at("bed.wav"), at("voice.wav"), at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under)
-    SS.loud(at("mix.wav")); AB.master(at("mix.wav"), [])      # as loud as every film of ours (27 Dec 2026: the whole practice film came out at -19.4 LUFS and would have been held); no lines given: the hush at the end stays a hush
+    SS.loud(at("mix.wav"))
+    if staged(script): from whatifs import stagesound as SO; SO.lift(at("mix.wav"))      # what is done in it, against the voice, not as low as the music; after loud(), which presses the voice's peaks
+    AB.master(at("mix.wav"), [])      # as loud as every film of ours (27 Dec 2026: the whole practice film came out at -19.4 LUFS and would have been held); no lines given: the hush at the end stays a hush
     out = at("film.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("silent.mp4"), "-i", at("mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{v['seconds']:.3f}", "-movflags", "+faststart", out], check=True, timeout=900)
     AB.under_peak(out, at("mix.wav"), v["seconds"], ("-movflags", "+faststart"))      # the encoder's own peaks
     return {"path": out, "sounds": laid, "missed": missed(out, at("voice.wav"), v["units"])}
