@@ -56,6 +56,11 @@ def test_where_the_world_stands_still_only_he_lives():
     assert got == [True, False, False, True, True, True]
 
 
+def test_before_the_stop_and_after_it_everybody_lives_again():
+    got = js("J([['swerve', 'nina'], ['frozen_f', 'girl'], ['frozen_e', 'girl'], ['stop_again', 'nina']].map(([o, w]) => A.lives(o, w).may));")
+    assert got == [True, True, False, False]
+
+
 def test_a_still_typed_by_hand_holds_only_where_the_world_stands():
     got = js("J([['door', 'grubb'], ['post', 'nina'], ['post', 'hero']].map(([o, w]) => { const l = A.lives(o, w); return l.may && l.free; }));")
     assert got == [True, False, True]
