@@ -62,8 +62,10 @@ class Acts:
 
 def smeared(a, rgb, s, w):
     """The figure drawn out along its way in strokes of its own flat colours, as with a dry brush: whole colour or nothing, never half."""
-    h = a.shape[0]; K = 14; v = s.v * (1 if s.ahead else -1); X, Y = np.meshgrid(np.arange(a.shape[1], dtype=np.float32), np.arange(h, dtype=np.float32)); row = np.floor((-Y * v[0] + X * v[1]) / (.0055 * w)).astype(int) % 997; g = np.random.RandomState(7).rand(997) ** 1.6; far = g[row]
-    core = cv2.erode((a > .5).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=max(1, int(.004 * w))); done = a > .5; A, C = a.copy(), rgb.copy()
-    for n in range(1, K + 1):
-        M = np.float32([[1, 0, v[0] * s.smear * n / K], [0, 1, v[1] * s.smear * n / K]]); m = (cv2.warpAffine(core, M, (a.shape[1], h), flags=cv2.INTER_NEAREST) > 0) & ~done & (far > n / K); C[m] = cv2.warpAffine(rgb, M, (a.shape[1], h), borderMode=cv2.BORDER_REPLICATE)[m]; A[m] = 1; done |= m
-    return A, C
+    h, W = a.shape; K = 40; v = s.v * (1 if s.ahead else -1); X, Y = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(h, dtype=np.float32)); g = np.random.RandomState(7); cut = np.cumsum(g.rand(600) ** 1.5 * .022 * w + .005 * w); p = (-Y * v[0] + X * v[1]) % cut[-1]
+    n = np.searchsorted(cut, p); lo = np.r_[0, cut][n]; c = 2 * (p - lo) / (cut[n] - lo) - 1; far = (.12 + .88 * g.rand(601) ** 1.3)[n] * np.sqrt(np.clip(1 - c * c, 0, 1))      # one stroke: its middle reaches farthest, its end is a tip
+    core = cv2.erode((a > .5).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=max(1, int(.004 * w))); done = a > .5; m = np.zeros((h, W), bool); C = rgb.copy()
+    for k in range(1, K + 1):
+        M = np.float32([[1, 0, v[0] * s.smear * k / K], [0, 1, v[1] * s.smear * k / K]]); q = (cv2.warpAffine(core, M, (W, h), flags=cv2.INTER_NEAREST) > 0) & ~done & (far > k / K); C[q] = cv2.warpAffine(rgb, M, (W, h), borderMode=cv2.BORDER_REPLICATE)[q]; m |= q; done |= q
+    R = max(2, int(.018 * w)); line = np.zeros((2 * R + 1, 2 * R + 1), np.float32); cv2.line(line, (int(round(R - v[0] * R)), int(round(R - v[1] * R))), (int(round(R + v[0] * R)), int(round(R + v[1] * R))), 1.0); line /= line.sum()
+    return np.maximum(a, cv2.GaussianBlur(m.astype(np.float32), (0, 0), .7) * m), np.where(m[..., None], cv2.filter2D(C, -1, line, borderType=cv2.BORDER_REPLICATE), rgb)
