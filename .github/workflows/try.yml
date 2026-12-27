@@ -1,0 +1,92 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg) >/dev/null 2>&1; export STAGE_PAINTED=$PWD/private; mkdir -p out /tmp/d; node whatifs/stage/draw.mjs paper=private/q2.json out=/tmp/d w=960 h=540 from=0 to=247 procs=2 2>&1 | tail -3 | cut -c1-300; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/q02.mp4; ls out"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg) >/dev/null 2>&1; export STAGE_PAINTED=$PWD/private; mkdir -p out /tmp/d; node whatifs/stage/draw.mjs paper=private/q7.json out=/tmp/d w=960 h=540 from=0 to=197 procs=2 2>&1 | tail -3 | cut -c1-300; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/q07.mp4; ls out"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg) >/dev/null 2>&1; export STAGE_PAINTED=$PWD/private; mkdir -p out /tmp/d; node whatifs/stage/draw.mjs paper=private/q9.json out=/tmp/d w=960 h=540 from=0 to=322 procs=2 2>&1 | tail -3 | cut -c1-300; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/q09.mp4; ls out"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg) >/dev/null 2>&1; export STAGE_PAINTED=$PWD/private; mkdir -p out /tmp/d; node whatifs/stage/draw.mjs paper=private/q12.json out=/tmp/d w=960 h=540 from=0 to=358 procs=2 2>&1 | tail -3 | cut -c1-300; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/q12.mp4; ls out"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg) >/dev/null 2>&1; export STAGE_PAINTED=$PWD/private; mkdir -p out /tmp/d; node whatifs/stage/draw.mjs paper=private/q16.json out=/tmp/d w=960 h=540 from=0 to=266 procs=2 2>&1 | tail -3 | cut -c1-300; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/q16.mp4; ls out"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg) >/dev/null 2>&1; export STAGE_PAINTED=$PWD/private; mkdir -p out /tmp/d; node whatifs/stage/draw.mjs paper=private/q17.json out=/tmp/d w=960 h=540 from=0 to=291 procs=2 2>&1 | tail -3 | cut -c1-300; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/q17.mp4; ls out"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg) >/dev/null 2>&1; export STAGE_PAINTED=$PWD/private; mkdir -p out /tmp/d; node whatifs/stage/draw.mjs paper=private/q21.json out=/tmp/d w=960 h=540 from=0 to=335 procs=2 2>&1 | tail -3 | cut -c1-300; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/q21.mp4; ls out"
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq mesa-vulkan-drivers ffmpeg) >/dev/null 2>&1; export STAGE_PAINTED=$PWD/private; mkdir -p out /tmp/d; node whatifs/stage/draw.mjs paper=private/q29.json out=/tmp/d w=960 h=540 from=0 to=244 procs=2 2>&1 | tail -3 | cut -c1-300; ffmpeg -nostdin -y -loglevel error -framerate 25 -start_number 0 -i /tmp/d/f%05d.jpg -c:v libx264 -crf 18 -pix_fmt yuv420p out/q29.mp4; ls out"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir -p "$RUNNER_TEMP/k" "$RUNNER_TEMP/pub"; openssl req -x509 -newkey rsa:3072 -nodes -days 2 -subj /CN=try -keyout "$RUNNER_TEMP/k/key.pem" -out "$RUNNER_TEMP/pub/pub.pem" 2>/dev/null
+      - uses: actions/upload-artifact@v6
+        with:
+          name: pub-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/pub
+          retention-days: 1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+          BOX: refs/heads/try/alive1-27152319-box${{ strategy.job-index }}
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out private; K="$RUNNER_TEMP/k"
+          for t in $(seq 120); do git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$BOX" 2>/dev/null && break; sleep 10; done
+          git show FETCH_HEAD:box.bin > "$K/box.bin" 2>/dev/null && git show FETCH_HEAD:box.key > "$K/box.key" 2>/dev/null || { echo no parcel came; exit 9; }
+          openssl cms -decrypt -inform DER -in "$K/box.key" -inkey "$K/key.pem" -recip "$RUNNER_TEMP/pub/pub.pem" -out "$K/k" 2>/dev/null
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$K/box.bin" -pass "file:$K/k" 2>/dev/null | tar x -C private 2>/dev/null || { echo parcel not opened; exit 9; }
+          rm -f "$K"/*; bash -c "$CMD" > out/log.txt 2>&1; X=$?; echo "exit $X"; exit $X
+      - if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/back"; cat > "$RUNNER_TEMP/pc.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIID+zCCAmOgAwIBAgIUcAGOzPN/3GUFo79WEtSPGPZ6vGwwDQYJKoZIhvcNAQEL
+          BQAwDTELMAkGA1UEAwwCcGMwHhcNMjYxMjI3MTUyMzE5WhcNMjYxMjMwMTUyMzE5
+          WjANMQswCQYDVQQDDAJwYzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGB
+          AMRDhQjaRxnz6tALsOq8j49WrQyh2LcfSNf1Kc2LmO/Cx/mkO1RSq2+RezS8qrpe
+          RrkLGcvvZPPs6onPx7ZUdlCKkPwu6JXHaudsorfUh3HPPFHNQNtXloSaRlpbPV81
+          jn9miMDduk2Xj+eUnd8AQFq5+oa5Uvab+tYOtnHDXIps1kpCfSmp/viKdAehsqw+
+          6q8WxbiQf33cDDHaPg/Z88BgM/5Y5ZeKNX8cUVgd9rXfOEv4/F8TsDrEHq5aSCuO
+          O2/eixMwvXG1em+bSdVfz4juTRJkle0PJdJxZ0IGO4myKW4uJb2z99fCN9nCZDPe
+          1whRyYETw63TW+HR0vwE8NcVA1CwU2v5iID4amxWLZem5BrCWVp2K23B/weKa+yy
+          mmBQztS5xRfyhcptZSry3catxaLOgpY35dOy+W2NI4YVTYXGj0cQZ2ykHmIZRDMV
+          uymJxTOmYG2jt+uyMQr0bVxguFqAfSdXw81A1awv4jo64SB5yd76fZ3G3TdjFNht
+          UQIDAQABo1MwUTAdBgNVHQ4EFgQUVGhOmHjPhi0iMtMl64+/zmL7ZmgwHwYDVR0j
+          BBgwFoAUVGhOmHjPhi0iMtMl64+/zmL7ZmgwDwYDVR0TAQH/BAUwAwEB/zANBgkq
+          hkiG9w0BAQsFAAOCAYEAp/8UP+K9Yfe4h4kZUGrDl8Llxx4cndN+UbN1ngvCT59j
+          cymUCIQg28GB6gmyK7Ez79CI4DLnRAkQC242QKugqwKM3DKEp0T9Ibk4B7T2imcT
+          QR1hzZFE/3kJ2eWZeUrNHQSuSRIKn64+KF3wJNkJPsG1sg8IqDvCWF8Ufi5dIQ72
+          84ssI/33/FMHGpg+fbESViaKlYB4Y8ZD8G/nxt5EJAuvvdreJ3q9zjshsAZk04sS
+          4V45NhN/hyshuACMOxRxcNbBe+LIv3YAOywUyWUrw5cP01QbIwdcg5Bxe9LBHyeB
+          u5OeHbtMdnAAvgznlEhMcUtvQT6bTzw7hxAExWFaRF6khDwUWP/UC4HEKIkg6hRg
+          SQ+pXySVnBatu+Kq1CkTq+bLH4jcGQAw2k7k0uiUafPOLFDoekPIW/W02zuBINle
+          iH+5q5Rtgi0tiDL+3fxKu+M3ovevWKPtZNK7VKWh/rRuAidCQg46iIgHFkkygU48
+          xQ2K1ARjuHf621vSYHvP
+          -----END CERTIFICATE-----
+          PEM
+          openssl rand -hex 32 > "$RUNNER_TEMP/k2"; tar c out 2>/dev/null | openssl enc -aes-256-cbc -pbkdf2 -pass "file:$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.bin"
+          openssl cms -encrypt -aes256 -binary -outform DER -in "$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.key" "$RUNNER_TEMP/pc.pem"; rm -f "$RUNNER_TEMP/k2"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/back
+          retention-days: 2
