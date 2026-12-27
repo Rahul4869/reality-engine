@@ -58,8 +58,9 @@ def test_the_writers_view_is_kept_when_it_is_good():
 
 def test_the_whole_run_changes_together_never_one_row_of_it():
     """The second row has no fault from the front by itself; it goes with the first."""
-    assert one(row("nina"))["views"] == ["front"]
-    got = one(row(), row("nina"))
+    lone = row("nina", who=["nina"])      # nina alone: with the hero 1.3 m in front of her face the front view is faulty since the face law (L292)
+    assert one(lone)["views"] == ["front"]
+    got = one(row(), row("nina", who=["nina"]))
     assert got["views"] == ["left", "left"] and got["got"]["moved"] == [{"row": 0, "last": 1, "from": "front", "to": "left"}] and got["got"]["runs"] == 1
 
 

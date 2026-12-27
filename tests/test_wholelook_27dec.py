@@ -91,7 +91,7 @@ def variant(kind):
 
 
 def test_the_switch_ships_true_beside_comic_on():
-    keys = list(core.DEFAULTS); assert core.DEFAULTS["WHOLE_LOOK_ON"][0] == "TRUE" and keys.index("WHOLE_LOOK_ON") == keys.index("COMIC_ON") + 1
+    keys = list(core.DEFAULTS); assert core.DEFAULTS["WHOLE_LOOK_ON"][0] == "TRUE" and keys.index("WHOLE_LOOK_ON") == keys.index("COMIC_ON") + 2      # own scenes stands between, as test_score has the four
 
 
 def test_a_film_that_meets_every_floor_has_no_faults_and_is_counted_in_all_its_parts():

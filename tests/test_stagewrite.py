@@ -28,7 +28,7 @@ def test_a_with_cutout_the_orders_and_the_rows_are_byte_for_byte_as_before(tmp_p
     # 26 Dec 2026: taken anew when the made-up lines got the marks of the film laws; with the old lines and no law the four old values still came out byte for byte (27 Dec: anew for the new last line of the made-up film; the code before it gives the same four values for that line)
     calls = []; got = CW.run(T.IDEA, "G1", ask=_keep_calls(base, calls), work=str(tmp_path), **QUIET)
     assert h(calls) + " " + h(got["rows"]) == calls_were + " " + rows_were
-    assert len(calls) == keys and sorted(got) == ["chapters", "left", "lines", "paper", "rows", "rupees", "soft"]
+    assert len(calls) == keys and sorted(got) == ["chapters", "guessed", "left", "lines", "paper", "rows", "rupees", "soft"]
 
 
 # ------------------------------------------------------------------ the made-up paper: 40 lines in 3 places
@@ -187,7 +187,7 @@ def test_c_comicwrite_calls_the_stage_when_the_cell_says_so_and_a_film_keeps_its
             if kw["step"] == "reshoot": self.log.append((role, "reshoot")); return Planted().reshoot(prompt)      # 27 Dec 2026: said is seen (on here by the cell's defaults) joins the first mend
             return super().__call__(role, prompt, **kw)
     w = Both(); got = CW.run(T.IDEA, "K1", ask=w, work=str(tmp_path), **QUIET)
-    assert T.steps(w)[-5:] == ["rooms", "shots", "shots", "shots", "reshoot"] and got["drawer"] == "stage" and got["rooms"] and sorted(got) == ["chapters", "drawer", "left", "lines", "paper", "rooms", "rows", "rupees", "soft"]
+    assert T.steps(w)[-5:] == ["rooms", "shots", "shots", "shots", "reshoot"] and got["drawer"] == "stage" and got["rooms"] and sorted(got) == ["chapters", "drawer", "guessed", "left", "lines", "paper", "rooms", "rows", "rupees", "soft"]      # "guessed": the ending guesses, empty with the cell off
     cell(monkeypatch, "cutout")
     w2 = Both(); again = CW.run(T.IDEA, "K1", ask=w2, work=str(tmp_path), **QUIET); assert w2.log == [] and again["drawer"] == "stage" and again["rows"] == got["rows"], "written for the stage, it stays"
     old = CW.run(T.IDEA, "K2", ask=T.Writer(), work=str(tmp_path / "old"), **QUIET); cell(monkeypatch, "stage")

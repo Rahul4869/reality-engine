@@ -91,7 +91,7 @@ def test_a_changed_moment_draws_its_own_scenes_anew_and_no_other(tmp_path, monke
     for n in ("paper.js", "own_tow.js", "own_slide.js"): (tmp_path / n).write_text(n)
     monkeypatch.setattr(CG, "STAGE", str(tmp_path)); words = [{"w": "a", "t0": 0.0, "t1": 1.0}, {"w": "b", "t0": 2.0, "t1": 4.0}]
     clock = {"lines": [{"say": "a", "who": None}, {"say": "b", "who": None}], "words": words, "said": [{"say": "a"}, {"say": "b"}]}
-    monkeypatch.setattr(CG, "paper", lambda rows, clock, k, fps: {"place": rows[k]["place"], "shots": [rows[k]]}); monkeypatch.setattr(CG, "scenes", lambda rows: [[i] for i in range(len(rows))])
+    monkeypatch.setattr(CG, "paper", lambda rows, clock, k, fps, **kw: {"place": rows[k]["place"], "shots": [rows[k]]}); monkeypatch.setattr(CG, "scenes", lambda rows: [[i] for i in range(len(rows))])
     rows = [row(0, "tow"), row(1)]; a = CG.files(rows, clock); (tmp_path / "own_slide.js").write_text("new"); assert CG.files(rows, clock) == a
     (tmp_path / "own_tow.js").write_text("new"); b = CG.files(rows, clock); assert b[0] != a[0] and b[1] == a[1]
     (tmp_path / "own_slide.js").write_text("export { make, scene } from './own_tow.js';"); rows = [row(0, "slide"), row(1)]; c = CG.files(rows, clock)      # a moment come back to later: its file only takes from the first one's

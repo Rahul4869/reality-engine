@@ -13,8 +13,7 @@ P = lambda x, a, b: 20 * np.log10(np.max(np.abs(x[int(a * SR):int(b * SR)])) + 1
 
 def _mixed(tmp_path, monkeypatch, moments, rows, times, total=30.0, music="const"):
     """(laid, the mix before lift, after it, the voice's peak): a voice speaks from 1 to 9 s, about four words a second."""
-    with monkeypatch.context() as m:
-        m.setattr(SG, "bed", functools.partial(SG.bed, apart=True)); laid, bed, _p = _run(tmp_path, m, rows, times, moments, total=total, music=music)
+    was_bed = SG.bed; monkeypatch.setattr(SG, "bed", functools.partial(was_bed, apart=True)); laid, bed, _p = _run(tmp_path, monkeypatch, rows, times, moments, total=total, music=music); monkeypatch.setattr(SG, "bed", was_bed)
     b, v, o = (str(tmp_path / f) for f in ("bed.wav", "voice.wav", "mix.wav")); t = np.arange(int(total * SR)) / SR
     sf.write(b, bed, SR); sf.write(v, 0.5 * np.sin(2 * np.pi * 180 * t) * np.sin(2 * np.pi * 2 * t) ** 24 * ((t > 1) & (t < 9)), SR); AB.mix(b, v, o, under_db=17.0)
     was = sf.read(o)[0][:, 0]; SG.lift(o); x = sf.read(o)[0][:, 0]; return laid, was, x, P(x, 2, 2.9) if not any(2 <= t0 < 3 for t0 in times) else P(was, 2, 8)
