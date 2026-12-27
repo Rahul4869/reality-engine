@@ -19,7 +19,7 @@ def test_the_voices_step_has_its_own_stop_of_30_and_the_second_run_counts_the_fi
     assert (SMP.RUN1_MOST_INR, SMP.BOTH_MOST_INR, SMP.STILLS_MOST_INR, SMP.VOICES_MOST_INR, SMP.R1S2_RESERVE_USD) == (300.0, 500.0, 70.0, 30.0, 2.04)      # the older stops and the clips' reserve as they were
     g, gh, p = _gate(world, Hub(PAST), card=_card()); assert g["go"] and g["ceiling_inr"] == 30.0 and gh["step"] == "voices" and gh["prev"] == "false", g
     g, *_ = _gate(world, Hub({**PAST, 103: _spent("voices", 9)}), card=_card([_voice()])); assert g["go"] and g["ceiling_inr"] == pytest.approx(21.0)
-    g, *_ = _gate(world, Hub({**PAST, 103: _spent("voices", 9)}), card=_card()); assert not g["go"] and "pass this run's ceiling" in g["why"]      # five at their bounds: Rs 23.40
+    g, *_ = _gate(world, Hub({**PAST, 103: _spent("voices", 9)}), card=_card([_voice(n, text="a" * 500) for n in range(5)])); assert not g["go"] and "pass this run's ceiling" in g["why"]      # five of 500 letters at the price and a tenth (28 Dec: by letters)
     g, *_ = _gate(world, Hub({**PAST, 103: _spent("voices", 30.01)}), card=_card([_voice()])); assert not g["go"] and "no money is left" in g["why"]
 
 

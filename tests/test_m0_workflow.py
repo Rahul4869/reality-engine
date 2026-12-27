@@ -28,12 +28,12 @@ def test_the_sample_workflow_has_no_inputs_and_five_jobs():
     assert j["buy"]["needs"] == "gate" and j["buy"]["if"] == "needs.gate.outputs.ok == 'true'"
     assert {n: j[n]["needs"] for n in ("book", "assemble", "send")} == {"book": ["gate", "buy"], "assemble": ["gate", "buy", "book"], "send": ["gate", "assemble"]}
     ok = "always() && needs.gate.outputs.ok == 'true'"
-    assert j["book"]["if"] == ok and j["assemble"]["if"] == ok + " && needs.book.result == 'success'"      # N7: the rows are in his Sheet before any branch code runs
-    assert j["send"]["if"] == ok + " && needs.gate.outputs.step != 'r1s1'"                          # S3: run 1's stage 1 sends nothing to his Drive
+    assert j["book"]["if"] == ok and j["assemble"]["if"] == ok + " && needs.book.result == 'success' && needs.gate.outputs.locked != 'true'"      # N7: the rows are in his Sheet before any branch code runs
+    assert j["send"]["if"] == ok + " && needs.gate.outputs.step != 'r1s1' && needs.gate.outputs.locked != 'true'"                          # S3: run 1's stage 1 sends nothing to his Drive
     assert {n: (j[n]["runs-on"], j[n]["timeout-minutes"]) for n in j} == {"gate": ("ubuntu-slim", 10), "buy": ("ubuntu-latest", 60), "assemble": ("ubuntu-latest", 45),
                                                                          "send": ("ubuntu-slim", 10), "book": ("ubuntu-slim", 10)}
     assert {MT.klass("Sample", n) for n in j} == {"base"}                                      # machine_time.py:47-51: base time, never a video's
-    assert j["gate"]["outputs"] == {"ok": "${{ steps.ok.outputs.ok }}", "step": "${{ steps.gate.outputs.step }}", "prev": "${{ steps.gate.outputs.prev }}"}
+    assert j["gate"]["outputs"] == {"ok": "${{ steps.ok.outputs.ok }}", "step": "${{ steps.gate.outputs.step }}", "prev": "${{ steps.gate.outputs.prev }}", "locked": "${{ steps.gate.outputs.locked }}"}
     runs = {n: " ".join(str(s.get("run", "")) for s in j[n]["steps"]) for n in j}
     assert "python -m whatifs.samples gate branch" in runs["gate"] and "python -m whatifs.samples buy gate prev out" in runs["buy"]
     assert "python -m whatifs.samples send full" in runs["send"] and "python -m whatifs.samples book ledger/ledger.json" in runs["book"]
@@ -45,14 +45,14 @@ def test_the_keys_sit_on_one_step_each():
     j = _y()["jobs"]; txt = open(SAMPLE_YML, encoding="utf-8").read()
     assert not [n for n in j if "env" in j[n]]
     for n, want in (("gate", GATE_KEYS), ("buy", BUY_KEYS), ("send", SEND_KEYS), ("book", GATE_KEYS)):
-        keyed = [s for s in j[n]["steps"] if s.get("env")]
+        keyed = [s for s in j[n]["steps"] if s.get("env") and s.get("id") != "box"]      # box (28 Dec 2026): the job's own token, no key of a seller - tests/test_locked_voices_28dec.py
         assert len(keyed) == 1 and keyed[0]["id"] == n and _keys(keyed[0]["env"]) == want, (n, keyed)
         assert keyed[0]["run"].startswith("python -m whatifs.samples " + n) and "pip" not in keyed[0]["run"] and "\n" not in keyed[0]["run"].strip(), n
         assert set(keyed[0]["env"]) == want | ({"GH_TOKEN"} if n in ("gate", "book") else set()), n
     assert _step(j["gate"], "gate")[0]["env"]["GH_TOKEN"] == _step(j["book"], "book")[0]["env"]["GH_TOKEN"] == "${{ github.token }}"
     assert not [s for s in j["assemble"]["steps"] if s.get("env")] and "secrets." not in yaml.safe_dump(j["assemble"]) and "github.token" not in yaml.safe_dump(j["assemble"])
     import re
-    assert set(re.findall(r"secrets\.([A-Z_]+)", txt)) == GATE_KEYS | BUY_KEYS | SEND_KEYS and txt.count("github.token") == 2
+    assert set(re.findall(r"secrets\.([A-Z_]+)", txt)) == GATE_KEYS | BUY_KEYS | SEND_KEYS and txt.count("github.token") == 3 and _step(j["buy"], "box")[0]["env"] == {"GH_TOKEN": "${{ github.token }}"}
     for bad in ("WA_", "META_", "CF_", "OWNER_", "GH_MERGE_TOKEN", "ANTHROPIC_KEY", "AA_API_KEY", "GH_ACTIONS_TOKEN", "github.repository"):
         assert bad not in txt, bad                                                                # tests/test_v11_audit.py:12-21 keys off GH_REPO
 
@@ -78,7 +78,7 @@ def test_buy_runs_mains_code_on_attempt_1_only():
     downs = _uses(b, "actions/download-artifact")
     assert [(d["with"]["name"], d["with"]["path"], d["if"]) for d in downs] == [("sample-gate-1", "gate", ONE),
                                                                                  ("sample-prev", "prev", ONE + " && needs.gate.outputs.prev == 'true'")]
-    i = st.index; ups = _uses(b, "actions/upload-artifact")
+    i = st.index; ups = [u for u in _uses(b, "actions/upload-artifact") if u["with"]["name"] != "sample-lock"]
     assert max(i(d) for d in downs) < i(buy) < min(i(u) for u in ups) and [s["run"] for s in st if "pip install" in str(s.get("run", ""))] == [PIP]
     assert not [s for s in st if s.get("uses") == "./.github/actions/ffmpeg" or "fonts" in str(s.get("run", ""))]      # BUY makes nothing: it only buys
     co = _uses(a, "actions/checkout"); assert len(co) == 1 and co[0]["with"]["ref"] == SHA
@@ -93,10 +93,10 @@ def test_artifacts_and_retention():
     j = _y()["jobs"]
     ups = {(n, s["with"]["name"]): s for n in j for s in _uses(j[n], "actions/upload-artifact")}
     assert {k: v["with"]["retention-days"] for k, v in ups.items()} == {("gate", "sample-prev"): 1, ("gate", "sample-gate-${{ github.run_attempt }}"): 90,
-                                                                       ("buy", "sample-ledger-${{ github.run_attempt }}"): 90, ("buy", "sample-bought"): 3,
+                                                                       ("buy", "sample-lock"): 1, ("buy", "sample-ledger-${{ github.run_attempt }}"): 90, ("buy", "sample-bought"): 3,
                                                                        ("assemble", "sample-small"): 3, ("assemble", "sample-full"): 3}
     assert all(s["uses"] == "actions/upload-artifact@v6" for s in ups.values())
-    later = {k: v for k, v in ups.items() if k[0] in ("buy", "assemble")}
+    later = {k: v for k, v in ups.items() if k[0] in ("buy", "assemble") and k[1] != "sample-lock"}
     assert {k: v["with"]["path"] for k, v in later.items()} == {("buy", "sample-ledger-${{ github.run_attempt }}"): "out/ledger/", ("buy", "sample-bought"): "out/bought/",
                                                                 ("assemble", "sample-small"): "out/small/", ("assemble", "sample-full"): "out/full/"}
     assert all(v["if"] == "always()" and v["with"]["if-no-files-found"] == "ignore" for v in later.values())      # S2: kept after a failure, and nothing to keep is no fault
