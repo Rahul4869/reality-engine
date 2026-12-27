@@ -12,7 +12,7 @@ export const STATES = {
 };
 // by day the upper floors are sunlit cream and pale ochre, every pane mirrors the sky, the pavement is warm cream; night keeps its colours
 const P = (c, k) => [c, dark(c, k)], NIGHTLY = { base: P(SLATE), up: P(BLUE), up2: P(BLUE), glass: P(DARK) };
-const GOLDEN = { base: P('#f3d2b8', 0.8), up: P('#f8d48c', 0.8), up2: P('#e9a868', 0.8), glass: P('#44608c', 0.86) };      // the last sun on the houses (27 Dec 2026): purple is the night's alone
+const GOLDEN = { base: P('#fff0d8', 0.8), up: P('#f8d48c', 0.8), up2: P('#e9a868', 0.8), glass: P('#44608c', 0.86) };      // the last sun on the houses (27 Dec 2026): purple is the night's alone
 const PAINT = { day: { base: P('#fbdccc', 0.8), up: P('#efd9a6', 0.8), up2: P('#e6bd7a', 0.8), glass: P('#8cc4ea', 0.86) }, evening: GOLDEN, night: NIGHTLY };
 export function place(o = {}) {
   const root = new THREE.Group(), K = { root, kind: 'outside', sat: 1.75, edge: ['#14264a', '#a26a80'] }, wet = weather(o) !== 'dry', add = x => { root.add(x); return x; };

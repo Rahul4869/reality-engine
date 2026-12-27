@@ -17,7 +17,7 @@ export function place(o = {}) {
   S.box(wx0 + W / 2, 0.05, 0.04, '#d8e2da', (-W / 2 + wx0) / 2, 1.045, 0.02, { solid: false }).box(W / 2 - wx1, 0.05, 0.04, '#d8e2da', (wx1 + W / 2) / 2, 1.045, 0.02, { solid: false }).box(0.04, 0.05, D, '#d8e2da', -W / 2 + 0.02, 1.045, D / 2, { solid: false, lit: true }).box(0.04, 0.05, D, '#d8e2da', W / 2 - 0.02, 1.045, D / 2, { solid: false, lit: true });
   S.box(0.025, 1.02, D, TEAL, -W / 2 + 0.012, 0.51, D / 2, { solid: false, lit: true }).box(0.025, 1.02, D, TEAL, W / 2 - 0.012, 0.51, D / 2, { solid: false, lit: true });
   for (let i = 0; i <= 4; i++) S.box(0.06, wy1 - wy0, 0.1, '#d8dcd2', wx0 + i * (wx1 - wx0) / 4, (wy0 + wy1) / 2, 0.0, { solid: false }); for (const y of [wy0, wy1]) S.box(wx1 - wx0, 0.07, 0.12, '#d8dcd2', (wx0 + wx1) / 2, y, 0.0, { solid: false }); S.box(wx1 - wx0 + 0.1, 0.05, 0.26, '#9fb2ac', (wx0 + wx1) / 2, wy0 - 0.05, 0.12);
-  const st = viewTex('street', 1024, 512); add(flat(wx1 - wx0 + 2, wy1 - wy0 + 1.5, st, (wx0 + wx1) / 2, (wy0 + wy1) / 2 + 0.2, -1.2)); K.street = st;
+  const st = viewTex('street', 1024, 512, ['#a08c68', '#5e8098']); add(flat(wx1 - wx0 + 2, wy1 - wy0 + 1.5, st, (wx0 + wx1) / 2, (wy0 + wy1) / 2 + 0.2, -1.2)); K.street = st;
   const pane = drawTex(4, 4, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(120,168,188,0.45)'; g.fillRect(0, 0, w, h); }); add(flat(wx1 - wx0, wy1 - wy0, pane, (wx0 + wx1) / 2, (wy0 + wy1) / 2, -0.06, { flat: 1, transparent: true, order: 2 }));
   // venetian blinds over the top of the window: one tilted slat a group, open(k) levels them all
   S.box(wx1 - wx0, 0.09, 0.09, '#8fa39c', (wx0 + wx1) / 2, wy1 + 0.01, 0.12, { solid: false }); S.build(root);
