@@ -56,7 +56,7 @@ class Acts:
         if q.get("flip"): s.M = s.M @ np.diag([-1, 1])
         s.layer, s.foot, s.shadow = L, np.array(q["foot"]) * [L.w, L.h], q.get("shadow", 0); s.smear = 0.0; s.pos = s.pos - [0, s.lift]
         for b in self.P[1:]:
-            if abs(t - (b["t"] - b["take"] * .5)) < .999 / fps: s.smear = min(.16 * self.w, max(.05 * self.w, .4 * b["D"])); s.ahead = self.P.index(b) != s.pose
+            if abs(t - (b["t"] - b["take"] * .5)) < .999 / fps: s.smear = min(.16 * self.w, max(.05 * self.w, .4 * b["D"])) if b["go"] or b["hop"] else .018 * self.w; s.ahead = self.P.index(b) != s.pose
         return s
 
 

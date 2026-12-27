@@ -65,3 +65,8 @@ def test_an_unknown_piece_or_handle_is_refused():
 def test_a_man_in_a_green_jacket_is_cut_from_magenta(tmp_path):
     im = np.zeros((90, 90, 3), np.uint8); im[:] = (240, 20, 240); cv2.rectangle(im, (30, 20), (60, 80), (30, 110, 50), -1); cv2.imwrite(str(tmp_path / "m.png"), im); q = PL.Layer({"pic": "m.png", "magenta": 1}, str(tmp_path)); assert q.a[5, 5] == 0 and q.a[50, 45] == 1 and abs(q.rgb[50, 45] - [30, 110, 50]).max() < 1
     assert LV.living("m.png", magenta=1)["magenta"] == 1
+
+
+def test_a_change_on_the_spot_smears_less_than_a_leap(tmp_path):
+    im = np.zeros((200, 200, 4), np.uint8); im[40:195, 70:130] = 255; cv2.imwrite(str(tmp_path / "x.png"), im); p = {"pic": "x.png", "to": [.3, .9], "t": 0}
+    smear = lambda **k: PO.Acts({"poses": [p, {**p, "t": 1, "take": .1, **k}]}, str(tmp_path), 540, 960).now(.95).smear; assert 0 < smear() <= .02 * 960 < smear(to=[.7, .9])

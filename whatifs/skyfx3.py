@@ -1,5 +1,5 @@
 """THREE THINGS THAT RUN AND WHAT THEY MEET: a golden ripple, a black jag that comes the other way, a sea, a fist as large as a hill. See docs/CURRENT/SYSTEM.md."""
-# called by whatifs/skyfx.py like the others: ripple {at, to, t0, t1, back, gone, horizon, foot} | jag {at, to, t0, t1} | sea {horizon} | fist {at, size, t0, t1, heard}
+# called by whatifs/skyfx.py like the others: ripple {at, to, t0, t1, back, gone, horizon, foot, half} | jag {at, to, t0, t1} | sea {horizon} | fist {at, size, t0, t1, heard}
 import math
 import cv2, numpy as np
 from whatifs.skyfx import F, INK, col, glow, lay, look, mix, noise, shaped, sm, xy
@@ -7,24 +7,25 @@ from whatifs.skyfx2 import plate
 
 
 def ripple(im, q, t):
-    """Rings of gold that leave one place, run to another and need their time for it; the picture itself bends in them and trembles behind them. back: at that second they are thrown back and break."""
+    """Rings of gold that leave one place, run to another and need their time for it; the picture itself bends in them and trembles behind them. back: at that second they are thrown back and break. half: only the far or only the near half of the rings, for a figure that stands inside."""
     u = t - q["t0"]
     if u <= 0: return im
     h, w = im.shape[:2]; X, Y = xy(im); hw = h / w; x0, y0 = q["at"][0], q["at"][1] * hw; x1, y1 = q["to"][0], q["to"][1] * hw; D = math.hypot(x1 - x0, y1 - y0); go = q["t1"] - q["t0"]; way = lambda v: 1 - (1 - min(1, max(0, v))) ** 1.35; B = q.get("back"); torn = 0.0; T = q.get("gone", (B or 0) + .7)
     if B and t > B:
         torn = (t - B) / (T - B)
         if torn >= 1: return im
-    p = way((min(t, B) if B else t) / go - q["t0"] / go) * (1 - torn ** 1.3); late = math.exp(-max(0, u - go) * 2.2); L = col(*q.get("col", [60, 190, 255])); W = col(*q.get("light", [205, 248, 255])); n = look(noise(101, 2.2), X * .9 + .05 * t, Y * .9); fine = look(noise(102, 1.6), X * 1.5, Y * 1.5)
+    p = way((min(t, B) if B else t) / go - q["t0"] / go) * (1 - torn ** 1.3); late = math.exp(-max(0, u - go) * q.get("fade", 2.2)); L = col(*q.get("col", [60, 190, 255])); W = col(*q.get("light", [205, 248, 255])); n = look(noise(101, 2.2), X * .9 + .05 * t, Y * .9); fine = look(noise(102, 1.6), X * 1.5, Y * 1.5)
     vx, vy = (x1 - x0) / D, (y1 - y0) / D; al, pr = (X - x0) * vx + (Y - y0) * vy, -(X - x0) * vy + (Y - y0) * vx; b = np.zeros_like(X); env = np.zeros_like(X); s = np.full_like(X, -1.0); fx, fy = np.full_like(X, vx), np.full_like(X, vy); cone = np.ones_like(X)
+    half = q.get("half")
     for i in range(q.get("n", 7)):                                                                             # hoops that fly one behind the other and grow; the near half of each is thick, the far half thin
         e = p - i * q.get("gap", .085) * (1 - .4 * torn)
         if e <= .012: continue
-        R = (.012 + q.get("wide", .15) * e ** .8) * (1 + .10 * math.sin(9 * t - i)); c = al - e * D; k = np.hypot(c / (R * .30), pr / R) + 1e-5; away = np.abs(k - 1) * R * (.30 + .70 * np.abs(pr / R / k)); th = (.0035 + .010 * e) * (1 - .085 * i) * (.55 + .45 * np.tanh(c / (R * .12))) * (.80 + .7 * (n - .5)); m = sm((th - away) / (.0012 + .15 * th) + .5) * (1 - .10 * i); b = np.maximum(b, m); env = np.maximum(env, sm((1.15 - k) / .3)); s = np.maximum(s, np.where(k < 1.25, (p - e) * D + .001, -1))
-    wake = sm((p * D - al) / .02) * sm(al / .03) * np.exp(-(pr / (.012 + q.get("wide", .15) * np.clip(al / D, 0, 1) ** .8)) ** 2 * 1.4); s = np.maximum(s, np.where(wake > .2, np.maximum(p * D - al, .001), -1))
+        R = (.012 + q.get("wide", .15) * e ** .8) * (1 + .10 * math.sin(9 * t - i)); c = al - e * D; k = np.hypot(c / (R * .30), pr / R) + 1e-5; away = np.abs(k - 1) * R * (.30 + .70 * np.abs(pr / R / k)); th = (.0035 + .010 * e) * (1 - .085 * i) * (.55 + .45 * np.tanh(c / (R * .12))) * (.80 + .7 * (n - .5)); m = sm((th - away) / (.0012 + .15 * th) + .5) * (1 - .10 * i); m = m if not half else m * sm((c if half == "near" else -c) / (R * .03) + .7); b = np.maximum(b, m); env = np.maximum(env, sm((1.15 - k) / .3)); s = np.maximum(s, np.where(k < 1.25, (p - e) * D + .001, -1))
+    wake = sm((p * D - al) / .02) * sm(al / .03) * np.exp(-(pr / (.012 + q.get("wide", .15) * np.clip(al / D, 0, 1) ** .8)) ** 2 * 1.4) * (half != "near"); s = np.maximum(s, np.where(wake > .2, np.maximum(p * D - al, .001), -1))
     H = q.get("horizon")
     if H is not None:                                                                                          # over ground or water the rings lie flat and grow narrow with the distance
-        H *= hw; yg = q.get("foot", .95) * hw; f = yg - H; gz = f / np.maximum(Y - H, .004); gx = (X - .5) * gz; zt = f / max(.006, q.get("land", H / hw + .05) * hw - H); r = np.hypot(gx - (x0 - .5), gz - 1) + 1e-5; sg = (zt - 1) * p - r + .30 * (n - .5); lg = .50 + .12 * r; eg = sm(sg / .10 + .5) * np.exp(-np.maximum(sg, 0) / 2.6) * np.minimum(1, (Y - H) * 26) * sm((.50 - np.abs(np.arctan2(gx - (x0 - .5), gz - 1) - math.atan2((x1 - .5) * zt * .5 - (x0 - .5), zt - 1))) / .4); low = Y > H; fl = np.cos(2 * np.pi * sg / lg) * eg * .72 * low; b = np.maximum(b, fl); s = np.where(low & (eg > .05), np.maximum(s, sg * .1), s)
-    amp = q.get("k", 1) * late * (1 - .5 * torn); a = cv2.GaussianBlur(b.astype(F), (0, 0), .004 * w) * .011 * amp; tr = np.exp(-np.maximum(s, 0) / .32) * (s > 0) * cone * .0019 * amp; jx, jy = tr * np.sin(96 * t + 26 * fine), tr * np.sin(83 * t + 31 * fine + 1); im = cv2.remap(im.astype(F), ((X + fx * a + jx) * w - .5).astype(F), ((Y + fy * a + jy) * w - .5).astype(F), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        H *= hw; yg = q.get("foot", .95) * hw; f = yg - H; gz = f / np.maximum(Y - H, .004); gx = (X - .5) * gz; zt = f / max(.006, q.get("land", H / hw + .05) * hw - H); r = np.hypot(gx - (x0 - .5), gz - 1) + 1e-5; sg = (zt - 1) * p - r + .30 * (n - .5); lg = .50 + .12 * r; eg = sm(sg / .10 + .5) * np.exp(-np.maximum(sg, 0) / 2.6) * np.minimum(1, (Y - H) * 26) * sm((.50 - np.abs(np.arctan2(gx - (x0 - .5), gz - 1) - math.atan2((x1 - .5) * zt * .5 - (x0 - .5), zt - 1))) / .4); low = Y > H; fl = np.cos(2 * np.pi * sg / lg) * eg * .72 * low * (half != "near"); b = np.maximum(b, fl); s = np.where(low & (eg > .05), np.maximum(s, sg * .1), s)
+    amp = q.get("k", 1) * late * (1 - .5 * torn); a = cv2.GaussianBlur(b.astype(F), (0, 0), .004 * w) * .011 * amp; tr = np.exp(-np.maximum(s, 0) / .32) * (s > 0) * cone * .0019 * amp; jx, jy = tr * np.sin(96 * t + 7 * n + 40 * Y), tr * np.sin(83 * t + 8 * n + 34 * X + 1); im = cv2.remap(im.astype(F), ((X + fx * a + jx) * w - .5).astype(F), ((Y + fy * a + jy) * w - .5).astype(F), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
     hold = sm((fine - 1.15 * torn + .12) / .05) if torn else 1.0; m1, m2 = sm((b - .30) / .10) * hold * late, sm((b - .78) / .10) * hold * late; ink = np.clip(cv2.GaussianBlur(m1.astype(F), (0, 0), .0016 * w) * 2.4, 0, 1); im = im + (wake * late * (1 - torn) * .30)[..., None] * L; im = lay(im, ink * .55, col(8, 46, 112)); im = lay(im, m1 * .92, L); im = lay(im, m2, W); im = glow(im, m1, L, .012, .85); return glow(im, m1, col(20, 110, 210), .05, .7)
 
 

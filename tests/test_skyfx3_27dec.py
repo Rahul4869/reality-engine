@@ -37,3 +37,7 @@ def test_the_fist_comes_trembles_when_it_hears_and_stands():
 def test_a_block_with_cut_corners_never_crosses_itself():
     from whatifs.skyfx3 import block
     P = np.array(block(.1, .2, .5, .3, .4, .3)); a = np.roll(P, -1, 0) - P; b = np.roll(a, -1, 0); z = a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]; assert len(P) == 8 and (z > 0).all()
+
+
+def test_the_gold_can_be_drawn_in_two_halves_so_that_a_figure_stands_inside_it():
+    a, b, c = (gold(pic(.9, {**R, **k})) for k in ({}, {"half": "near"}, {"half": "far"})); assert b.sum() > 20 and c.sum() > 20 and (b & c).sum() < .35 * min(b.sum(), c.sum()) and (gold(pic(.9, {**R, "half": "far"}, {**R, "half": "near"})) & a).sum() > .8 * a.sum()
