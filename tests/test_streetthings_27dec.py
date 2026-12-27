@@ -84,3 +84,44 @@ def test_a_row_naming_one_is_read_as_that_thing():
                      "things": [{"what": n, "at": "c", "state": "", "text": ""}], "insert": None, "beats": [], "wants": "x", "sound": ""})
     p = CG.paper(rows, clock, 0)
     assert [s["things"][0]["what"] for s in p["shots"]] == list(NAMES)
+
+def test_no_point_of_the_car_glass_lies_outside_the_body_by_more_than_5mm():
+    # the side opening, from the body itself: the waistline along the top of the lower body (y about 0.93), the
+    # underside of the roof prism (y about 1.21), the rear edge of the A-pillar and the front edge of the C-pillar
+    side_opening = [(-1.08, 0.93), (0.836, 0.93), (0.716, 1.21), (-0.933, 1.21)]
+    # the windshield and the rear window stand in the plane of their pillars: the A-pillar axis (0.80, 1.14) tilted
+    # 0.38 rad and the C-pillar axis (-1.04, 1.13) tilted -0.45 rad, each between the body top and the roof
+    front_axis = ((0.8964, 0.8986), (0.7036, 1.3815))   # half width 0.045 (the post is 0.09 wide)
+    rear_axis = ((-1.1444, 0.9139), (-0.9356, 1.3461))  # half width 0.05 (the post is 0.10 wide)
+    got = js(
+        "const THREE=await import('three'); const S=await import('./things_street.js');"
+        "const car=S.car({}); car.root.updateMatrixWorld(true); const out={side:[], front:[], rear:[]};"
+        "car.root.traverse(o=>{ if(!o.isMesh || !o.material?.isMeshBasicMaterial || !o.material.transparent || o.material.color.getHexString()!=='a8cede') return;"
+        " const n=new THREE.Vector3(0,0,1).transformDirection(o.matrixWorld), c=o.getWorldPosition(new THREE.Vector3()), kind=Math.abs(n.z)>0.8?'side':c.x>0?'front':'rear', p=o.geometry.getAttribute('position'), v=new THREE.Vector3();"
+        " for(let i=0;i<p.count;i++){ v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld); out[kind].push([v.x,v.y,v.z]); } });"
+        "console.log(JSON.stringify(out))")
+    assert len(got["side"]) >= 8 and len(got["front"]) >= 4 and len(got["rear"]) >= 4, got   # glass is there to be measured, on every opening
+    def seg_dist(p, a, b):
+        ax, ay, bx, by = a[0], a[1], b[0], b[1]
+        t = max(0.0, min(1.0, ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)))
+        return ((p[0] - (ax + t * (bx - ax))) ** 2 + (p[1] - (ay + t * (by - ay))) ** 2) ** 0.5
+    def outside(p, poly):
+        inside = False
+        for i in range(len(poly)):
+            x1, y1 = poly[i]; x2, y2 = poly[(i + 1) % len(poly)]
+            if (y1 > p[1]) != (y2 > p[1]) and p[0] < x1 + (p[1] - y1) * (x2 - x1) / (y2 - y1):
+                inside = not inside
+        return 0.0 if inside else min(seg_dist(p, poly[i], poly[(i + 1) % len(poly)]) for i in range(len(poly)))
+    for x, y, z in got["side"]:
+        assert abs(z) <= 0.73 + 0.005, (x, y, z)               # the roof side stands at |z| = 0.73; glass inset from the pillars must stay within it
+        assert outside((x, y), side_opening) <= 0.005, (x, y, z)
+    for kind, axis, half in (("front", front_axis, 0.045), ("rear", rear_axis, 0.05)):
+        (ax, ay), (bx, by) = axis
+        dx, dy = bx - ax, by - ay
+        length = (dx * dx + dy * dy) ** 0.5
+        dx, dy = dx / length, dy / length
+        for x, y, z in got[kind]:
+            assert abs(z) <= 0.655 + 0.005, (kind, x, y, z)    # the inner faces of the pillars stand at |z| = 0.655
+            along = (x - ax) * dx + (y - ay) * dy               # where along the post's own line the point stands
+            perp = abs((x - ax) * dy - (y - ay) * dx)           # and how far off that line it lies
+            assert -0.005 <= along <= length + 0.005 and perp <= half + 0.005, (kind, x, y, z)
