@@ -32,7 +32,7 @@ export function place(o = {}) {
     g.fillStyle = 'rgba(232,242,238,0.32)'; g.beginPath(); g.moveTo(w * 0.24, h); g.lineTo(w * 0.5, 0); g.lineTo(w * 0.6, 0); g.lineTo(w * 0.36, h); g.closePath(); g.fill(); });
   const MF = new Kit({ line: 0.85 });
   MF.box(1.49, 0.07, 0.035, '#6e5546', -0.9, 2.265, 0.03, { solid: false }).box(1.49, 0.07, 0.035, '#6e5546', -0.9, 1.295, 0.03, { solid: false }).box(0.07, 1.04, 0.035, '#6e5546', -1.61, 1.78, 0.03, { solid: false }).box(0.07, 1.04, 0.035, '#6e5546', -0.19, 1.78, 0.03, { solid: false }); MF.build(root);
-  add(flat(1.35, 0.9, mirTex, -0.9, 1.78, 0.052));
+  add(flat(1.35, 0.9, mirTex, -0.9, 1.78, 0.052)).userData.dive = { kind: 'mirror', w: 1.35, h: 0.9 };
   const BB = new Kit({ line: 0.8 }); BB.box(0.95, 0.06, 0.07, '#3a3f44', -0.9, 2.38, 0.09, { solid: false }); BB.build(root);
   const BG = new Kit({ glow: 1, line: 0, cast: false, nosolid: true }); for (const bx of [-1.2, -0.9, -0.6]) BG.ball(0.037, 0.037, 0.037, '#ffe9ae', bx, 2.38, 0.15, { s: 10, s2: 7 }); const bulbG = BG.build(root);
   // ---- a shelf with bottles and a cup with two toothbrushes, left of the mirror

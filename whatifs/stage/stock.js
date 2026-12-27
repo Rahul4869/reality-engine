@@ -73,7 +73,7 @@ export function viewTex(kind = 'street', w = 512, h = 384) {
 }
 // ---- door in a frame; hinge on the left as seen from the front; open(k) swings it inwards (-z); o.gap = strip of light under it
 export function door(o = {}) {
-  const { w = 0.86, h = 2.04, col = '#8a7a66', frame = '#d9d2c0' } = o, root = group(), F = new Kit(), L = new Kit({ line: 1 });
+  const { w = 0.86, h = 2.04, col = '#8a7a66', frame = '#d9d2c0' } = o, root = group(), F = new Kit(), L = new Kit({ line: 1 }); root.userData.dive = { kind: 'door', at: [0, h / 2, 0.03], w, h };      // dive: what a camera may fly into (dive.js)
   F.box(0.07, h + 0.07, 0.12, frame, -w / 2 - 0.035, (h + 0.07) / 2, 0, { solid: false }).box(0.07, h + 0.07, 0.12, frame, w / 2 + 0.035, (h + 0.07) / 2, 0, { solid: false }).box(w + 0.14, 0.07, 0.12, frame, 0, h + 0.035, 0, { solid: false }); F.build(root);
   const leaf = group(-w / 2, 0, 0); L.box(w - 0.01, h - 0.01, 0.045, col, w / 2, h / 2, 0); L.box(w * 0.7, h * 0.36, 0.01, dark(col, 0.9), w / 2, h * 0.7, 0.026, { line: 0.5, solid: false }).box(w * 0.7, h * 0.3, 0.01, dark(col, 0.9), w / 2, h * 0.27, 0.026, { line: 0.5, solid: false });
   L.ball(0.03, 0.03, 0.03, '#b9a98a', w - 0.09, 1.0, 0.05, { s: 8, s2: 6, solid: false }).box(0.05, 0.12, 0.012, '#8f8470', w - 0.09, 1.0, 0.03, { solid: false }); L.build(leaf); root.add(leaf);
@@ -82,7 +82,7 @@ export function door(o = {}) {
 }
 // ---- window: a frame, two panes; the view behind it follows light(n); open(k) swings the right pane in
 export function window(o = {}) {
-  const { w = 1.3, h = 1.25, frame = '#e4ddcc', kind = 'street', sill = true } = o, root = group(), F = new Kit({ line: 0.8 }), tex = viewTex(kind);
+  const { w = 1.3, h = 1.25, frame = '#e4ddcc', kind = 'street', sill = true } = o, root = group(), F = new Kit({ line: 0.8 }), tex = viewTex(kind); root.userData.dive = { kind: 'window', at: [0, 0, 0.06], w, h };
   root.add(flat(w, h, tex, 0, 0, -0.04)); const T = 0.06; F.box(w + 2 * T, T, 0.1, frame, 0, h / 2 + T / 2, 0, { solid: false }).box(w + 2 * T, T, 0.1, frame, 0, -h / 2 - T / 2, 0, { solid: false }).box(T, h, 0.1, frame, -w / 2 - T / 2, 0, 0, { solid: false }).box(T, h, 0.1, frame, w / 2 + T / 2, 0, 0, { solid: false });
   if (sill) F.box(w + 0.24, 0.04, 0.2, frame, 0, -h / 2 - 0.07, 0.06, { solid: false }); F.box(0.04, h, 0.05, frame, 0, 0, 0.01, { solid: false }); F.build(root);
   const pane = group(w / 2, 0, 0.02), P = new Kit({ line: 0.7 }); P.box(0.035, h, 0.04, frame, -0.0175, 0, 0, { solid: false }).box(w / 2, 0.035, 0.04, frame, -w / 4, h / 2 - 0.0175, 0, { solid: false }).box(w / 2, 0.035, 0.04, frame, -w / 4, -h / 2 + 0.0175, 0, { solid: false }).box(w / 2, 0.03, 0.03, frame, -w / 4, h * 0.1, 0, { solid: false }); P.build(pane); root.add(pane);
@@ -112,12 +112,12 @@ export function lamp(o = {}) { const { kind = 'hang', shade = '#c9b48a', len = 0
   else { K.lathe([[0, 0], [0.07, 0], [0.06, 0.03], [0.015, 0.05], [0.015, 0.28], [0, 0.28]], '#4a4a52', 0, 0, 0); K.lathe([[0.06, 0.26], [0.13, 0.26], [0.09, 0.44], [0.05, 0.44]], shade, 0, 0, 0, { solid: false }); B.ball(0.035, 0.035, 0.035, '#fff1c2', 0, 0.31, 0, { solid: false }); }
   K.build(root); B.build(root); return { root }; }
 // ---- wall clock, its face towards +z; set(h, m, s) puts the hands; o.second: a thin red second hand
-export function clock(o = {}) { const { r = 0.17, rim = '#3b3a40', face = '#ece6d6' } = o, root = group(), K = new Kit({ line: 0.8 }); K.cyl(r, r, 0.04, rim, 0, 0, 0, { rx: Math.PI / 2, s: 20 }); K.cyl(r * 0.88, r * 0.88, 0.01, face, 0, 0, 0.021, { rx: Math.PI / 2, s: 20, line: 0 });
+export function clock(o = {}) { const { r = 0.17, rim = '#3b3a40', face = '#ece6d6' } = o, root = group(), K = new Kit({ line: 0.8 }); root.userData.dive = { kind: 'clock', at: [0, 0, 0.03], w: 2 * r, h: 2 * r }; K.cyl(r, r, 0.04, rim, 0, 0, 0, { rx: Math.PI / 2, s: 20 }); K.cyl(r * 0.88, r * 0.88, 0.01, face, 0, 0, 0.021, { rx: Math.PI / 2, s: 20, line: 0 });
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; K.box(i % 3 ? 0.008 : 0.014, r * (i % 3 ? 0.1 : 0.16), 0.004, '#2a2830', Math.sin(a) * r * 0.74, Math.cos(a) * r * 0.74, 0.028, { rz: -a, line: 0, solid: false }); } K.build(root);
   const hand = (len, wd, col, z) => { const g = group(0, 0, z), H = new Kit({ line: 0, cast: false }); H.box(wd, len, 0.005, col, 0, len / 2 - len * 0.12, 0, { solid: false }); H.build(g); root.add(g); return g; };
   const hh = hand(r * 0.5, 0.016, '#1f1d24', 0.032), mm = hand(r * 0.74, 0.011, '#1f1d24', 0.036), ss = o.second ? hand(r * 0.8, 0.004, '#b8322c', 0.04) : null;
   const set = (h = 10, m = 10, s = 0) => { hh.rotation.z = -((h % 12) + m / 60) / 12 * Math.PI * 2; mm.rotation.z = -(m + s / 60) / 60 * Math.PI * 2; if (ss) ss.rotation.z = -s / 60 * Math.PI * 2; }; set(o.h ?? 10, o.m ?? 10); return { root, set, second: ss }; }
-export function mirror(o = {}) { const { w = 0.5, h = 0.8, frame = '#8a7a5e' } = o, root = group(), K = new Kit({ line: 0.8 }); K.box(w + 0.06, h + 0.06, 0.03, frame, 0, 0, 0, { solid: false }); K.build(root);
+export function mirror(o = {}) { const { w = 0.5, h = 0.8, frame = '#8a7a5e' } = o, root = group(), K = new Kit({ line: 0.8 }); K.box(w + 0.06, h + 0.06, 0.03, frame, 0, 0, 0, { solid: false }); K.build(root); root.userData.dive = { kind: 'mirror', at: [0, 0, 0.017], w, h };
   const t = drawTex(128, 256, (g, W, H) => { const q = g.createLinearGradient(0, 0, W, H); q.addColorStop(0, '#9eadb5'); q.addColorStop(0.5, '#c8d2d4'); q.addColorStop(1, '#8796a0'); g.fillStyle = q; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.moveTo(W * 0.15, H * 0.6); g.lineTo(W * 0.45, H * 0.25); g.lineTo(W * 0.55, H * 0.25); g.lineTo(W * 0.25, H * 0.6); g.fill(); });
   root.add(flat(w, h, t, 0, 0, 0.017, { glow: 0.3 })); return { root }; }
 // ---- stairs going down from y = 0 towards -z (o.down) or up (default), with a rail on the right

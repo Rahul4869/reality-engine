@@ -22,7 +22,7 @@ WORDS = {"kind": ("scene", "insert"),
          "view": ("front", "left", "right"),
          "size": ("eyes", "face", "waist", "whole", "room", "thing"),
          "move": ("still", "follow", "push_in", "pull_back", "round"),
-         "join": ("whip", "whip_left"),      # camera.join: null by default; a whip pan into this row (shot.js whipCamera), the law in stagewrite.hard_faults
+         "join": ("whip", "whip_left", "dive"),      # camera.join: null by default; a whip pan into this row (shot.js whipCamera) or a dive (diveCamera: camera.into = a thing or person of the row before), the laws in stagewrite.hard_faults
          "insert": ("note", "number", "dial", "clock", "photo", "phone", "sign", "map", "list"),
          "with": ("clock", "money", "calendar", "dial", "plate")}      # a number stands beside its thing; "" = the drawer takes it from the text ("11 minutes" = a clock)
 ACTIONS = ("idle", "talk", "sing", "listen", "walk", "sneak", "run", "sit", "stand_up", "reach", "take", "give", "hold", "stick", "write", "point", "hit", "throw", "push", "eat", "jump", "dive", "fall", "sleep", "panic", "celebrate", "hug", "shrug", "sly_look",
@@ -160,6 +160,9 @@ def number_card_ok(text):
     if re.search(r"\b(?:aged?|old)\b", low): return True
     if re.search(r"\b(?:metres?|meters?|kilometres?|kilometers?|km|miles?|feet|foot|yards?|inches|inch|cm|mm)\b", low): return True
     return value >= 2
+DIVE_FRAMES = 9      # so many frames of each row beside a dive's cut (shot.js DIVE_FRAMES)
+DIVE_BUILT = {"airport": ("clock",), "bathroom": ("mirror",), "bedroom": ("window",), "canteen": ("clock",), "classroom": ("clock", "door"), "coffee": ("door",), "hall": ("door", "mirror"), "hospital": ("door",), "kitchen": ("clock", "door"),
+              "livingroom": ("door", "photo", "window"), "office": ("clock",), "rooftop": ("door",), "shop": ("clock",), "street": ("window",)}      # the parts of a set's own room a camera may fly into (userData.dive in whatifs/stage)
 CROWDS_MOST, CROWD_ONE, CROWD_ALL, ANIMALS_MOST = 3, 20, 30, 3      # of one picture: groups, people in a group, people in all (crowd_check.mjs: 30 stay under its 60,000 triangles), animals
 CROWD_SCENES = 2                # so many scenes of a film may have a crowd the writer asked for (the desk, 26 Dec 2026)
 OPTIONAL = ("crowd", "animals", "near", "outside", "effects")      # a row may carry them; "effects": false = a serious moment, no drawn burst, dust or splash in it (effects.js); "outside": true = who speaks here is only heard (behind a shut door, on the telephone); "crowd": [] = this place is empty on purpose; "near": {person: person} = the first stands beside the second, turned to each other (whatifs/talk.py lays it)

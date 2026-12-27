@@ -105,7 +105,7 @@ def stage_frames(path, rows, clock):
             if moved or n in insert:
                 if ref is not None: runs.append((start / fps, (n - start) / fps))
                 ref, start = (None, n) if n in insert else (g, n)
-            if n in starts and prev is not None and float((cv2.absdiff(bgr, prev).max(axis=2) > CUT_GREY).mean()) <= CUT_SHARE: undrawn.append(starts[n])
+            if n in starts and prev is not None and (rows[starts[n]].get("camera") or {}).get("join") != "dive" and float((cv2.absdiff(bgr, prev).max(axis=2) > CUT_GREY).mean()) <= CUT_SHARE: undrawn.append(starts[n])      # a dive's cut is one mixed picture on both sides
             if n not in insert and n < total - fps:
                 c = np.bincount(u.ravel(), minlength=256)
                 if u.mean() < EMPTY_MEAN or np.convolve(c, np.ones(2 * ONE_GREY + 1), "same").max() > ONE_SHARE * u.size: empty.append(n)

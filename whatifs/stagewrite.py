@@ -127,6 +127,7 @@ THE RULES
 2. People who talk stand together and look at each other; most pictures of a talk hold both. A face alone only for the one moment that counts; between the words somebody DOES something with a thing. The camera looks at ONE person, ONE thing, or "all" (where two are seen together). Write "still" nearly everywhere: code lays a slow push in on more
    than half by itself, none where words are read. Another move only when it tells something: at most one shot in four.
 join: whip only when one thought leaps to another place, at most twice a film; else leave it out.
+dive only when a thing truly leads there: a photo to its day, a phone to the other end, a note to who wrote it; name it in into.
 3. At least half of the shots are near (eyes, face, waist, thing). Never two shots beside each other with the same view and size. "eyes" at most once in two minutes.
 4. An insert at least every 20 seconds (never later than 40), never two in a row: the rule on its note, a number (only two or more, money, a time, an age, or a distance in units), a clock, a phone. Each claim gets a proof one can see. A number stands beside its thing ("with").
 5. The first two seconds show the what-if itself and say it. No silent walk as an opening.
@@ -350,7 +351,7 @@ def bare_early(rows, lines, clock=None):
 
 def _whip_faults(rows, lines, clock=None):
     """[(row, why)] of the whip law: at most two whips in a film, never two within 40 seconds, never in the middle of a line, only where the later row's line is the next one or the same."""
-    whips = [(i, r) for i, r in enumerate(rows) if isinstance(r, dict) and isinstance(r.get("camera"), dict) and r["camera"].get("join")]
+    whips = [(i, r) for i, r in enumerate(rows) if isinstance(r, dict) and isinstance(r.get("camera"), dict) and r["camera"].get("join") and r["camera"]["join"] != "dive"]
     if not whips: return []
     clock = _clock(lines, clock); F = []; last_t = None
     for n, (i, r) in enumerate(whips):
@@ -367,8 +368,50 @@ def _whip_faults(rows, lines, clock=None):
     return F
 
 
+DIVE_MOST, DIVE_APART_S = 3, 20.0      # so many dives a film, none so near another join in seconds
+DIVE_AS = {"photo": ("photo", "photostrip"), "sign": ("sign", "stopsign"), "door": ("door", "doorway")}      # one thing, the names it is drawn by (dive.js AS)
+EYES = ("eye", "eyes", "an eye", "the eye")
+
+
+def _dive_seen(into, before):
+    """The person a dive flies into ("" = a thing), or None: what "into" names is not seen in the row before."""
+    who = [p for p in before.get("who") or [] if isinstance(p, dict) and p.get("person")]; names = {str(p["person"]).lower(): str(p["person"]).lower() for p in who}
+    w = " ".join(str(into or "").lower().split()); on = str((before.get("camera") or {}).get("on") or "").lower()
+    if w in EYES: return names.get(on) or next(iter(names), None)
+    if w in names: return w
+    w = str(SR.thing_name(w)).lower(); of = before.get("set") or before.get("place")
+    there = {str(t.get("what") or "").lower() for t in before.get("things") or [] if isinstance(t, dict)} | {str(p.get("holds") or "").lower() for p in who} | {on} | {str(x).lower() for x in room_names(of)} | set(SR.DIVE_BUILT.get(of, ()))
+    return "" if w and w != "all" and there & set(DIVE_AS.get(w, (w,))) else None
+
+
+def _has_dive(rows): return any(isinstance(r, dict) and isinstance(r.get("camera"), dict) and r["camera"].get("join") == "dive" for r in rows)
+
+
+def dive_law(rows, clock, fps=SR.FPS):
+    """The rows with every dive that breaks the law made a plain cut (no join, no into), never a fault: at most DIVE_MOST a film; none within DIVE_APART_S of another join; between two shots of people in rooms, each
+    stagerows.DIVE_FRAMES long at least; no held picture under it; the thing is seen in the row before; never into the face of one who speaks."""
+    if not _has_dive(rows): return rows
+    lines = clock["lines"]; ok = lambda r: isinstance(r, dict) and isinstance(r.get("camera"), dict) and type(r.get("line")) is int and 0 <= r["line"] < len(lines) and isinstance(r.get("word") or 0, int)
+    at = [CW._start(r, clock) if ok(r) else None for r in rows]; end = clock["words"][-1]["t1"] if clock["words"] else 0.0; need = SR.DIVE_FRAMES / fps - 1e-6
+    whips = [t for r, t in zip(rows, at) if t is not None and r["camera"].get("join") and r["camera"]["join"] != "dive"]; out = list(rows); dives = []
+    for i, r in enumerate(rows):
+        if not ok(r) or r["camera"].get("join") != "dive": continue
+        t = at[i]; p = rows[i - 1] if i else None
+        good = bool(i and ok(p) and "insert" not in (p.get("kind"), r.get("kind")) and len(dives) < DIVE_MOST and all(abs(t - x) >= DIVE_APART_S for x in whips + dives))
+        good = good and t - at[i - 1] >= need and next((x for x in at[i + 1:] if x is not None), end) - t >= need and not any(x < t + need and y > t - need for x, y in clock.get("held") or [])
+        who = _dive_seen(r["camera"].get("into"), p) if good else None
+        if who:      # a face: he says no word while the camera flies at it (a word that starts on the cut is the next picture's)
+            said = lambda c: clock["words"][c["first"]:c["last"] + 1]
+            if any(str(c.get("who") or "").lower() == who and any(w["t0"] < t - 1e-6 and w["t1"] > t - need for w in said(c)) for c in lines): who = None
+        if who is None: out[i] = dict(r, camera={k: v for k, v in r["camera"].items() if k not in ("join", "into")})
+        else: dives.append(t)
+    return out
+
+
 def hard_faults(rows, lines, people, rooms, clock=None):
-    """The faults the drawer cannot draw, each "row 3: why"."""
+    """The faults the drawer cannot draw, each "row 3: why". A dive that breaks its law (dive_law) is no fault: that row is made a plain cut, here in the rows given."""
+    for r, x in zip(rows, dive_law(rows, _clock(lines, clock)) if _has_dive(rows) else rows):
+        if x is not r: r["camera"] = x["camera"]
     F = [(i, f) for i, r in enumerate(rows) for f in row_faults(r, lines, people, rooms)] + _jumps(rows) + [(i, f"no living being in the picture in the first {FL.ALIVE_S:g} s") for i in bare_early(rows, lines, clock)] + _whip_faults(rows, lines, clock) + LIFE.hold_faults(rows)
     return [f"row {i}: {f}" for i, f in sorted(F, key=lambda x: x[0])]
 

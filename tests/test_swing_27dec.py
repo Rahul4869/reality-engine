@@ -190,7 +190,7 @@ def _rows(lines, whip_at=(), joins=None, words=None):
 def test_join_defaults_to_null_and_the_writer_is_offered_one_line():
     lines = _lines(4); rows, rooms = _rows(lines)
     assert all(r["camera"]["join"] is None for r in rows)                     # null by default, checked
-    assert SR.WORDS["join"] == ("whip", "whip_left")
+    assert SR.WORDS["join"] == ("whip", "whip_left", "dive")
     rows, _ = _rows(lines, whip_at=(1,), joins={1: "whip_left"})
     assert rows[1]["camera"]["join"] == "whip_left" and rows[0]["camera"]["join"] is None
     s = SW.shots_system({"hero"})

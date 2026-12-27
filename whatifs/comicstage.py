@@ -186,21 +186,28 @@ def pushed_share(rows, clock, fps=SR.FPS):
     return len(pushes(rows, clock, fps)) / max(1, _count(rows))
 
 
-def paper(rows, clock, k, fps=SR.FPS):
-    """What the drawer needs of scene k. Frames are rounded on the film's clock and then counted from the scene's first, so the scenes add up to the film's length exactly."""
-    g = scenes(rows)[k]; sp = CS.spans(rows, clock, fps); rows = [SR.clean(r) for r in _rare_eyes(rows, sp, fps)]; a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
+def paper(rows, clock, k, fps=SR.FPS, bare=False):
+    """What the drawer needs of scene k. Frames are rounded on the film's clock and then counted from the scene's first, so the scenes add up to the film's length exactly.
+    bare = as the other side of a dive is carried in its neighbour's paper: it says where it dives and carries no paper itself."""
+    if any((r.get("camera") or {}).get("join") == "dive" for r in rows):      # the dive's law on the film's real clock, whoever wrote the rows
+        from whatifs import stagewrite as SW
+        rows = SW.dive_law(rows, clock, fps)
+    film = rows; g = scenes(rows)[k]; sp = CS.spans(rows, clock, fps); rows = [SR.clean(r) for r in _rare_eyes(rows, sp, fps)]; a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
     shots = [dict(rows[i], row=i, **{"from": sp[i][0] - a, "to": sp[i][1] - a}) for i in g]
     for s in shots:      # a thing under another name is the stage's thing (stagerows.thing_name, as stagewrite.norm reads it): a row drawn straight, without the writer's norm, is read the same
         if isinstance(s.get("things"), list): s["things"] = [dict(t, what=SR.thing_name(t.get("what"))) if isinstance(t, dict) else t for t in s["things"]]
         if isinstance(s.get("who"), list):
             s["who"] = [dict(p, holds=SR.thing_name(p.get("holds")), target=SR.thing_name(p.get("target"))) if isinstance(p, dict) else p for p in s["who"]]
         if isinstance(s.get("camera"), dict): s["camera"] = dict(s["camera"], on=SR.thing_name(s["camera"].get("on")))
+        if (s.get("camera") or {}).get("join") == "dive": s["camera"]["into"] = SR.thing_name(s["camera"]["into"])
         if isinstance(s.get("beats"), list): s["beats"] = [dict(b, faces=SR.thing_name(b.get("faces"))) if isinstance(b, dict) else b for b in s["beats"]]
     for x, y in clock.get("held") or []:      # the held picture of a big moment, in the shot it begins in
         x, y = round(x * fps) - a, round(y * fps) - a; s = next((s for s in shots if s["from"] <= x < s["to"]), None)
         if s and min(y, s["to"]) > x: s.setdefault("held", []).append([x, min(y, s["to"])])
     nxt = rows[g[-1] + 1] if g[-1] + 1 < len(rows) else None      # a whip into the next scene (another place): this scene's last shot turns away too (paper.js: whip_out)
-    if shots and (nxt or {}).get("camera", {}).get("join"): shots[-1]["whip_out"] = nxt["camera"]["join"]
+    join = (nxt or {}).get("camera", {}).get("join")
+    if shots and join and join != "dive": shots[-1]["whip_out"] = join
+    if shots and join == "dive": shots[-1]["dive_out"] = {"into": SR.thing_name(nxt["camera"]["into"])}
     for i, (x, y) in pushes(rows, clock, fps).items():
         if i in g: shots[i - g[0]]["push"] = [x - a, y - a, round(push_size(y - x, fps), 5)]      # from, to, how much of the picture in all
     for i, mv in moves(rows, clock, fps).items():
@@ -215,11 +222,16 @@ def paper(rows, clock, k, fps=SR.FPS):
         if pending is not None: s["from"] = pending; pending = None
         kept.append(s)
     if kept: shots = kept
-    for n, s in enumerate(shots):      # the protected holds (shot.js paused); a whip's four frames stay the camera's
-        turns_in = 4 if (s.get("camera") or {}).get("join") else 0
-        turns_out = 4 if ((shots[n + 1].get("camera") or {}).get("join") if n + 1 < len(shots) else s.get("whip_out")) else 0
+    turns = lambda join: 0 if not join else SR.DIVE_FRAMES if join == "dive" else 4
+    for n, s in enumerate(shots):      # the protected holds (shot.js paused); a whip's four frames stay the camera's, a dive's nine
+        turns_in = turns((s.get("camera") or {}).get("join"))
+        turns_out = turns((shots[n + 1].get("camera") or {}).get("join") if n + 1 < len(shots) else "dive" if s.get("dive_out") else s.get("whip_out"))
         got = [[max(x, s["from"] + turns_in), min(y, s["to"] - turns_out), who] for x, y, who in protected(s, s["from"], s["to"], fps)]
         if got := [h for h in got if h[1] > h[0]]: s["protect"] = got
+    if shots and k and (shots[0].get("camera") or {}).get("join") == "dive": shots[0]["dive_in"] = {}
+    for s, key, other in ((shots[0], "dive_in", k - 1), (shots[-1], "dive_out", k + 1)) if shots and not bare else ():      # the two pictures mix at the cut: each side carries the other's paper (draw.mjs draws the still)
+        if key in s:
+            q = paper(film, clock, other, fps, bare=True); s[key] = dict(s[key], paper=q, mark=stage_mark(q["place"]) + own_mark(q["shots"]))
     said = []
     for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
         who = None if ln is None else clock["lines"][ln].get("who")      # the narrator has no name here: he moves no mouth

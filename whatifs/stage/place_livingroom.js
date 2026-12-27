@@ -18,7 +18,7 @@ export function place(o = {}) {
   S.box(W, 0.5, 0.03, BAND, 0, 0.25, 0.015, { solid: false }).box(W, 0.045, 0.04, CREAM, 0, 0.52, 0.02, { solid: false }).box(0.03, 0.5, D, BAND, -W / 2 + 0.015, 0.25, D / 2, { solid: false, lit: true }).box(0.03, 0.5, D, BAND, W / 2 - 0.015, 0.25, D / 2, { solid: false, lit: true });
   for (let i = 0; i <= 3; i++) S.box(0.07, wy1 - wy0, 0.1, CREAM, wx0 + i * (wx1 - wx0) / 3, (wy0 + wy1) / 2, 0.0, { solid: false }); for (const y of [wy0, wy1]) S.box(wx1 - wx0, 0.08, 0.12, CREAM, (wx0 + wx1) / 2, y, 0.0, { solid: false }); S.box(wx1 - wx0 + 0.12, 0.05, 0.3, '#8a6a48', (wx0 + wx1) / 2, wy0 - 0.04, 0.14);
   const st = viewTex('street', 1024, 512); add(flat(wx1 - wx0 + 2, wy1 - wy0 + 1.5, st, (wx0 + wx1) / 2, (wy0 + wy1) / 2 + 0.2, -1.2)); K.street = st;
-  const pane = drawTex(4, 4, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(96,124,176,0.5)'; g.fillRect(0, 0, w, h); }); add(flat(wx1 - wx0, wy1 - wy0, pane, (wx0 + wx1) / 2, (wy0 + wy1) / 2, -0.08, { flat: 1, transparent: true, order: 2 }));
+  const pane = drawTex(4, 4, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(96,124,176,0.5)'; g.fillRect(0, 0, w, h); }); add(flat(wx1 - wx0, wy1 - wy0, pane, (wx0 + wx1) / 2, (wy0 + wy1) / 2, -0.08, { flat: 1, transparent: true, order: 2 })).userData.dive = { kind: 'window', at: [0, 0, 0.14], w: wx1 - wx0, h: wy1 - wy0 };
   const bd = door({ col: '#a85438', frame: CREAM }); bd.root.position.set(2.55, 0, 0.0); add(bd.root);
   S.build(root);
   // curtains on a rod, each hanging from its own top pivot so update(t) can sway it a little
@@ -40,8 +40,8 @@ export function place(o = {}) {
   const SH = new Kit({ line: 0.7 }); SH.box(1.55, 0.05, 0.26, '#8a6a48', 0.6, 1.78, 0.15).box(0.05, 0.2, 0.05, '#5e4630', 0.0, 1.66, 0.1, { solid: false }).box(0.05, 0.2, 0.05, '#5e4630', 1.2, 1.66, 0.1, { solid: false });
   for (const [x, c] of [[-0.08, '#b9543d'], [-0.03, '#3f6a8a']]) SH.box(0.045, 0.24, 0.18, c, x, 1.925, 0.14, { solid: false });
   SH.build(root);
-  for (const [x, w, h, k] of [[0.24, 0.44, 0.34, 0], [0.73, 0.5, 0.38, 1], [1.2, 0.4, 0.3, 2]]) { const F = new Kit({ line: 0.7 }); F.box(w, h, 0.04, '#5e4630', x, 1.805 + h / 2, 0.14, { solid: false }); F.build(root); add(flat(w - 0.09, h - 0.09, picTex(k), x, 1.805 + h / 2, 0.165)); }
-  { const F = new Kit({ line: 0.7 }); F.box(0.04, 0.52, 0.72, '#5e4630', -W / 2 + 0.03, 1.85, 3.3, { solid: false, lit: true }); F.build(root); add(flat(0.62, 0.43, picTex(1), -W / 2 + 0.055, 1.85, 3.3, { ry: Math.PI / 2 })); } // a framed picture on the left wall
+  for (const [x, w, h, k] of [[0.24, 0.44, 0.34, 0], [0.73, 0.5, 0.38, 1], [1.2, 0.4, 0.3, 2]]) { const F = new Kit({ line: 0.7 }); F.box(w, h, 0.04, '#5e4630', x, 1.805 + h / 2, 0.14, { solid: false }); F.build(root); add(flat(w - 0.09, h - 0.09, picTex(k), x, 1.805 + h / 2, 0.165)).userData.dive = { kind: 'photo', w: w - 0.09, h: h - 0.09 }; }
+  { const F = new Kit({ line: 0.7 }); F.box(0.04, 0.52, 0.72, '#5e4630', -W / 2 + 0.03, 1.85, 3.3, { solid: false, lit: true }); F.build(root); add(flat(0.62, 0.43, picTex(1), -W / 2 + 0.055, 1.85, 3.3, { ry: Math.PI / 2 })).userData.dive = { kind: 'photo', w: 0.62, h: 0.43 }; } // a framed picture on the left wall
   // the rug before the sofa, its border stitched in gold strips
   const RG = new Kit({ line: 0.5, cast: false }); RG.box(3.1, 0.018, 2.0, '#9e4a32', 0.55, 0.012, 2.55, { ry: 0.1, solid: false, sh: '#7c3826' }).box(2.72, 0.008, 1.66, '#b05a3a', 0.55, 0.024, 2.55, { ry: 0.1, solid: false });
   for (const [w, d, dx, dz] of [[2.72, 0.07, 0, -0.8], [2.72, 0.07, 0, 0.8], [0.07, 1.66, -1.33, 0], [0.07, 1.66, 1.33, 0]]) RG.box(w, 0.006, d, GOLD, 0.55 + dx, 0.032, 2.55 + dz, { ry: 0.1, solid: false, line: 0 });

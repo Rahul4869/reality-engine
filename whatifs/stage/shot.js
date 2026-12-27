@@ -34,6 +34,38 @@ export function whipCamera(own, other, off, join, asp = 16 / 9, width = 1920) {
   const speed = whipSpeed(off), smear = amt * speed / (2 * Math.atan(Math.tan(own.fov * Math.PI / 360) * asp)) * width;      // as long as the camera moves in one frame, in pictures
   return { ...own, look: [own.p[0] + dist * Math.sin(ny), own.look[1], own.p[2] + dist * Math.cos(ny)], amt, speed, smear, whip: { off, sign, amt, speed, smear } };
 }
+// THE DIVE (camera.join "dive"): off = frame from the cut (-9..-1 the last frames of the row before, 0..8 the first of this one). share = how much of the way to the thing is gone: 0 = the
+// row's own camera, 1 in the two frames beside the cut; it gains as whipProgress does, fastest at the cut and alike on both sides
+export const DIVE_FRAMES = 9, DIVE_SWING = 12 * Math.PI / 180, DIVE_FILL = 1.3, DIVE_NEAR = 0.35, DIVE_LENS = 0.012;      // the look never swings further; the thing is so many pictures wide and high at the cut; no nearer in metres (a narrower lens does the rest, never under 1.4 degrees: a thing seen edge on is no target)
+export function diveProgress(f) { const k = clamp((f + DIVE_FRAMES) / (2 * DIVE_FRAMES)); return k * k * (3 - 2 * k); }
+export const diveShare = off => 2 * (off < 0 ? diveProgress(off + 1) : 1 - diveProgress(off));
+const add3 = (a, b, k = 1) => [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]], dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const axes = (yaw, pitch) => { const f = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)], r = [-Math.cos(yaw), 0, Math.sin(yaw)]; return { f, r, u: [-r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1]] }; };
+const angles = d => [Math.atan2(d[0], d[2]), Math.atan2(d[1], Math.hypot(d[0], d[2]))];
+// [yaw, pitch] the look turns by: these two, shortened to DIVE_SWING between the two directions
+export function diveTurn(own, yaw, pitch) { const [y, p] = angles(add3(own.look, own.p, -1)), off = k => Math.acos(clamp(dot3(axes(y, p).f, axes(y + k * yaw, p + k * pitch).f), -1, 1)); let k = 1; while (off(k) > DIVE_SWING + 1e-12) k *= 0.97; return [k * yaw, k * pitch]; }
+export function diveSwing(own, t) { const [y, p] = angles(add3(own.look, own.p, -1)), [ty, tp] = angles(add3(t.c, own.p, -1)); return diveTurn(own, turnTo(ty - y), tp - p); }
+// t = the thing, a flat four-cornered face {c: its middle, a, b: from the middle to the middle of two sides}; swing = [yaw, pitch] (diveSwing). The thing goes from where it stands in the picture
+// to its middle while distance and lens shrink evenly in proportion, so it grows by the same factor at every equal step of share. null = behind the camera or seen edge on
+export function diveCamera(own, t, swing, share, asp = 16 / 9) {
+  if (!(share > 0)) return own;
+  const way = add3(own.look, own.p, -1), [y0, p0] = angles(way), A = axes(y0, p0), B = axes(y0 + swing[0], p0 + swing[1]), v = add3(t.c, own.p, -1), d0 = dot3(v, A.f), t0 = Math.tan(own.fov * Math.PI / 360);
+  if (d0 < 0.1) return null;
+  const half = (e, k) => Math.max(Math.abs(dot3(t.a, e)), Math.abs(dot3(t.b, e))) / k, K = Math.min(half(B.r, DIVE_FILL * asp), half(B.u, DIVE_FILL)), d1 = Math.min(d0, clamp(K / t0, DIVE_NEAR, Math.max(DIVE_NEAR, 0.6 * d0))), quad = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([i, j]) => add3(add3(t.a.map(x => i * x), t.b, j), B.f, d1));
+  const fills = tan => { const P = quad.map(q => { const z = dot3(q, B.f); return z > 0.02 ? [dot3(q, B.r) / z / tan / asp, dot3(q, B.u) / z / tan] : null; }); if (P.includes(null)) return false;      // the four corners of a picture of DIVE_FILL lie inside the thing's four
+    return [[1, 1], [-1, 1], [-1, -1], [1, -1]].every(([x, y]) => { const s = P.map((a, i) => { const b = P[(i + 1) % 4]; return (b[0] - a[0]) * (y * DIVE_FILL - a[1]) - (b[1] - a[1]) * (x * DIVE_FILL - a[0]); }); return s.every(z => z >= 0) || s.every(z => z <= 0); }); };
+  let t1 = Math.min(t0, K / d1); while (t1 > DIVE_LENS && !fills(t1)) t1 *= 0.96;
+  if (!(t1 > DIVE_LENS)) return null;
+  const s = Math.min(share, 1), d = d0 ** (1 - s) * d1 ** s, tan = t0 ** (1 - s) * t1 ** s, C = axes(y0 + s * swing[0], p0 + s * swing[1]), x = dot3(v, A.r) / d0 / t0 * (1 - s), y = dot3(v, A.u) / d0 / t0 * (1 - s);
+  const p = add3(add3(add3(t.c, C.f, -d), C.r, -d * tan * x), C.u, -d * tan * y);      // x, y = where the thing's middle stands in the picture, as a share of half its height
+  return { ...own, p, look: add3(p, C.f, Math.hypot(...way)), fov: Math.atan(tan) * 360 / Math.PI };
+}
+// the cuts of a paper that are dives: [{at: first frame of the row entered, into, out: the row before, in: the row entered}]; a row that lies in another scene file is null and "paper" is that file's paper (comicstage.py)
+export function diveCuts(P) {
+  const S = P.shots, out = S.flatMap((s, j) => s.camera?.join === 'dive' && (j || s.dive_in) ? [{ at: s.from, into: s.camera.into, out: j ? j - 1 : null, in: j, paper: j ? null : s.dive_in.paper || null }] : []), z = S[S.length - 1];
+  if (z?.dive_out) out.push({ at: z.to, into: z.dive_out.into, out: S.length - 1, in: null, paper: z.dive_out.paper || null });
+  return out;
+}
 const tall0 = m => (m && m.eye ? m.eye - HEAD.eye : 0);      // so much higher or lower than his are this one's eyes; hair = so much higher stands the hair (a bun)
 const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), near = (p, a, b) => { const dx = b[0] - a[0], dz = b[2] - a[2], k = clamp(((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / (dx * dx + dz * dz || 1)); return Math.hypot(p[0] - a[0] - k * dx, p[2] - a[2] - k * dz); };
 const seat = (cam, people, things) => { const who = cam.on === 'all' ? Object.keys(people) : people[cam.on] ? [cam.on] : [], thing = !who.length && things[cam.on]; return { who, thing, open: !SIZES[cam.size] || (!who.length && !thing) }; };
