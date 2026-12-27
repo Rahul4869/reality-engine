@@ -580,8 +580,9 @@ def fill(rows, lines, rooms, clock=None):
     rows = _order(rows, lines, rooms, clock); clock = _clock(lines, clock)
     for _ in range(4 * max(1, len(clock["words"]))):
         d = CW.lengths(rows, lines, clock); free = [j for j in range(len(d)) if not rows[j].get("own")]; mean = sum(d[j] for j in free) / max(1, len(free))      # about 30 shots a minute (stagerows.MEAN_MOST); a moment typed by hand is never cut
-        for j in sorted(free, key=lambda x: -d[x]):
-            if d[j] <= CW.LONGEST_S and mean <= SR.MEAN_MOST: return settle(rows)
+        most = lambda x: SR.OPEN_MOST_S if CW._start(rows[x], clock) < SR.OPEN_S else CW.LONGEST_S      # the opening changes its picture sooner
+        for j in sorted(free, key=lambda x: (d[x] <= most(x), -d[x])):
+            if d[j] <= most(j) and mean <= SR.MEAN_MOST: return settle(rows)
             a = CW._start(rows[j], clock); cut = _cut(rows, j, clock, a + d[j] / 2)
             if cut is None: continue
             r = rows[j]; f = (CW._start({"line": cut[0], "word": cut[1]}, clock) - a) / d[j]

@@ -157,6 +157,7 @@ PUSH_SHARE, PUSH_LEAST, PUSH_MOST = 0.6, 0.5, 2 / 3      # 26 Dec 2026, counted 
 PUSH_RATE, PUSH_S, PUSH_SHORT_S = 0.0014, 1.0, 0.5       # so much of the picture a frame on the mean of the move, about so many seconds long, never shorter than the last
 PUSH_STAND_S = 0.5              # 27 Dec 2026, seen in the first two whole films: a longer shot is pushed in on until so many seconds before its end, half as fast after the first PUSH_S; a picture in which nobody is or acts, to its end
 CALM = ("idle", "listen", "hold", "sit")      # who only does this moves too little for a picture whose camera stands
+OPEN_S, OPEN_MOST_S = 15.0, 2.5      # in the first 15 s no picture stands longer (27 Dec 2026: three hits of tiny channels change theirs every 1 to 2 s there; twelve long hits: median 1.7 s)
 MEAN_MOST = 2.1                 # seconds of a shot on the mean: about 30 shots a minute
 INSERT_EVERY_S = 20.0           # a flat insert (a number, a note, a dial) at least so often
 EYES_EVERY_S = 120.0            # the eyes alone (chin and hair cut) at most so often: between them it is a face
