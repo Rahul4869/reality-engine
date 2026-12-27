@@ -575,6 +575,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/owner_view.py | The owner view: one evidence-labelled data layer for WhatsApp, the dashboard, the digests and the chat brain. |
 | whatifs/ownscene.py | Writes hand-typed-style own scenes for a stage film's great moments: pick, brief, guard, try in node, mend once, lay or leave plain. |
 | whatifs/packaging.py | Title and thumbnail pairs per video, the owner pick, rotation in the first 48 hours, hook shapes and the ad-risk check. |
+| whatifs/paintmove.py | PAINTED PICTURES BROUGHT INTO MOTION: depth out of the picture itself, a hard camera, blows, drawn effects, words lettered by us. |
 | whatifs/path.py | The camera path (Visual Production, D6): one place per act seen from where the viewer stands, one direction of travel inside an act, no picture of another act. |
 | whatifs/pilots.py | Pilot Shorts' measurement: `measure` scores the rows of tab Pilots that were posted before; no pilot Short is made any more. |
 | whatifs/plain.py | The owner's plain words for every kind of card: a title, what his tap does, what it costs, what happens if he leaves it, and its place in "Needs you". |
