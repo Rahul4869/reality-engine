@@ -6,7 +6,7 @@ import { Kit, floorSheet, flat, stain, lights, bench, tree, bin, lampPost } from
 // the backdrop by state: sky and pond one calm colour at the height of a head; far = the bank, sun = the low light at the upper right
 const SKY = { day: ['#4a78b4', '#3f6aa2', '#2c4a70', '#8fc0e8'], evening: ['#6a5c9e', '#5e528e', '#3c3462', '#e8893e'], night: ['#566cb4', '#4a5e9e', '#2a3666', '#8a9ad8'] };
 export function place(o = {}) {
-  const root = new THREE.Group(), K = { root, sat: 1.45, edge: ['#25404a', '#c87a32'] }, add = x => { root.add(x); return x; };
+  const root = new THREE.Group(), K = { root, kind: 'outside', sat: 1.45, edge: ['#25404a', '#c87a32'] }, add = x => { root.add(x); return x; };
   const grass = drawTex(256, 256, (g, w, h) => { g.fillStyle = '#4f8246'; g.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { g.fillStyle = i % 3 ? 'rgba(60,90,40,0.22)' : 'rgba(170,190,110,0.2)'; g.fillRect((i * 97.3) % w, (i * 57.1) % h, 2, 5 + i % 4); } }, { repeat: 1 });
   add(floorSheet(100, 24, grass, 0, 10, [50, 12]));
   const gravel = drawTex(256, 128, (g, w, h) => { g.fillStyle = '#c29862'; g.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { g.fillStyle = i % 2 ? 'rgba(90,80,60,0.18)' : 'rgba(255,250,230,0.18)'; g.fillRect((i * 83.1) % w, (i * 41.7) % h, 3, 2); } }, { repeat: 1 });
