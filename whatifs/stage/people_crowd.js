@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { inkMat, tone, U } from './ink.js';
 import { vcMat, dark } from './stock.js';
-import { passersHidden, personBox, pointBox } from './shot.js';
+import { passersHidden, personBox, pointBox, crowdShare, crowdDepth, CROWD_CAST_FACTOR, CROWD_NO_CAST_TALLEST, CROWD_ABSOLUTE_TALLEST } from './shot.js';
 const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = h => new THREE.Color(h);
 export const clamp = (x, a = 0, b = 1) => Math.min(Math.max(x, a), b), ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
 
@@ -455,14 +455,22 @@ export async function stageExtras(P, K, sc) {
     if (K.put?.[w]) return K.put[w]; if (K.things?.[w]?.at) return K.things[w].at; if (K.walls?.[w]) { const m = K.walls[w]; return [m.x, m.y, m.z]; }
     const sp = Object.values(K.spots || {}).find(z => z.what === w); if (sp) return [sp.x, 1.2, sp.z];
     const p = (s.who || []).find(q => q.person === w); if (p && K.spots[p.spot]) { const z = K.spots[p.spot]; return [z.x, 1.4, z.z]; } return null; };
+  const tall = {};      // shot index -> {moved, out} of the crowd-height law below; paper.js names it in its report
+  const homeOf = p => p._tallHome || (p._tallHome = { x: p.x, z: p.z, path: p.path });
+  const tallHome = cr => { for (const p of cr.people) { const h = p._tallHome; if (h) { p.x = h.x; p.z = h.z; if (h.path) p.path = h.path; } } };
   const sieve = (cr, s, i, asked, c, cams, asp) => {
     const key = i + ':' + (asked ? 1 : 0); let per = hideMemo.get(cr); if (!per) { per = new Map(); hideMemo.set(cr, per); }
     if (!per.has(key)) {
+      tallHome(cr);      // the last shot's moves are undone first: this shot is decided from where they truly stand
       for (const p of cr.people) p.hidden = false;
       const FPS = P.fps || 25, saidNames = new Set((P.said || []).filter(w => w.t1 > s.from / FPS && w.t0 < s.to / FPS).map(w => w.who));
       const partAt = f => (s.who || []).filter(p => K.spots[p.spot]).map(p => { const a = K.spots[p.spot], b = p.to_spot && p.to_spot !== p.spot ? K.spots[p.to_spot] : null, up = s.up?.[p.person] || s.nearAt?.[p.person];
         const ax = up?.x ?? a.x, az = up?.z ?? a.z; return { x: ax + ((b ? b.x : ax) - ax) * f, z: az + ((b ? b.z : az) - az) * f, k: live.F?.[p.person]?.k || 1, y: 0, person: p.person }; });
-      const instants = [0, 0.5, 1].map(f => {
+      const entry = (p, j, tt) => { const Q = poseAt(p, tt), k = p.R.D.k;       // his true height in the pose: soles (the lower foot) to the crown over the eye
+        if (Q.hidden) return { x: Q.x, z: Q.z, k, y: p.y || 0, h: 1.82 * k, seat: !!p.seat, hidden: 1 };
+        const J = poseBones(cr.skin.mats[j], p.R, Q), lo = Math.min(Q.fL?.y ?? p.y ?? 0, Q.fR?.y ?? p.y ?? 0);
+        return { x: Q.x, z: Q.z, k, y: lo, h: Math.max(J.head.y + 0.16 * k - lo, 0.1), seat: !!p.seat }; };
+      const build = () => [0, 0.5, 1].map(f => {
         const cam = cams ? cams(f) : c, tt = s.from / FPS + f * (s.to - s.from) / FPS, part = partAt(f), boxes = [];
         const onPt = s.camera?.on && s.camera.on !== 'all' && !(s.who || []).some(p => p.person === s.camera.on) ? thingPoint(s, s.camera.on) : null;
         const box = pt => { const b = pointBox(cam, pt, asp, 0.14); if (b) boxes.push(Object.assign(b, { dist: Math.hypot(...pt.map((v, k) => v - cam.p[k])) })); };
@@ -473,15 +481,53 @@ export async function stageExtras(P, K, sc) {
         if (on === 'all') onDist = part.length ? Math.max(...part.map(dOf)) : null;
         else if (part.some(m => m.person === on)) onDist = dOf(part.find(m => m.person === on));
         else if (onPt) onDist = Math.hypot(onPt[0] - cam.p[0], onPt[1] - cam.p[1], onPt[2] - cam.p[2]);
-        return { cam, asp, size: s.camera?.size, crowd: cr.people.map(p => { const Q = poseAt(p, tt); return { x: Q.x, z: Q.z, k: p.R.D.k, y: p.y || 0 }; }), part, boxes,
+        return { cam, asp, size: s.camera?.size, crowd: cr.people.map((p, j) => entry(p, j, tt)), part, boxes,
                  faces: asked ? part.filter(m => saidNames.has(m.person)).map(m => personBox(cam, m, asp, 'head')).filter(Boolean) : [], onDist };
       });
+      let instants = build();
+      // CROWD LAW (shot.js CROWD_CAST_FACTOR, CROWD_NO_CAST_TALLEST, CROWD_ABSOLUTE_TALLEST): at each of the shot's first, middle and
+      // last camera, a crowd figure in the picture may be no nearer than the nearest cast figure in it (depth along the line of sight)
+      // and no taller than CROWD_CAST_FACTOR times the tallest cast figure in it; with no cast figure in the picture, at most
+      // CROWD_NO_CAST_TALLEST, and never over CROWD_ABSOLUTE_TALLEST. The decision is once for the whole shot. Too near or too tall:
+      // back along that camera's line of sight to the nearest free ground spot within 6 m (not in a wall, a thing, an actor or another
+      // crowd person), else left out of this shot. One on a set's seat is never moved: left out or kept.
+      const castStats = instants.map(I => { const seen = I.part.map(m => ({ share: crowdShare(I.cam, m, I.asp), depth: crowdDepth(I.cam, m) })).filter(x => x.share !== 0);
+        return seen.length ? { depth: Math.min(...seen.map(x => x.depth)), tallest: Math.max(...seen.map(x => x.share)) } : null; });
+      const violates = (idx, m) => { if (m.hidden) return false; const share = crowdShare(instants[idx].cam, m, instants[idx].asp);
+        if (!share) return false; const cast = castStats[idx];
+        return !cast ? share > CROWD_NO_CAST_TALLEST : share > CROWD_ABSOLUTE_TALLEST || share > CROWD_CAST_FACTOR * cast.tallest || crowdDepth(instants[idx].cam, m) < cast.depth; };
+      const S = cr.solids, IN = K.inside, y0 = cr.y0 || 0;
+      const ground = (x, z) => { if (IN && (x < IN[0] + 0.35 || x > IN[1] - 0.35 || z < IN[4] + 0.35 || z > IN[5] - 0.35)) return false;
+        const F = S.floor; if (F && F.max.x > F.min.x && (x < F.min.x + 0.3 || x > F.max.x - 0.3 || z < F.min.z + 0.3 || z > F.max.z - 0.3)) return false;
+        for (const b of S.boxes) { if (b.max.y < y0 + 0.05 || b.min.y > y0 + 1.85) continue; if (Math.hypot(Math.max(b.min.x - x, 0, x - b.max.x), Math.max(b.min.z - z, 0, z - b.max.z)) < 0.35) return false; } return true; };
+      const dest = new Map(), gone = new Set(); let movedN = 0, outN = 0;
+      cr.people.forEach((p, j) => {
+        const shares = instants.map(I => I.crowd[j].hidden ? 0 : crowdShare(I.cam, I.crowd[j], I.asp));
+        const bad = instants.map((I, idx) => violates(idx, I.crowd[j]) ? idx : -1).filter(idx => idx >= 0);
+        if (!bad.length) return;
+        const worst = bad.reduce((a, b) => shares[b] > shares[a] ? b : a);
+        if (instants.some(I => I.crowd[j].seat)) { gone.add(j); outN++; return; }
+        const cam = instants[worst].cam, at = instants[worst].crowd[j], dx = at.x - cam.p[0], dz = at.z - cam.p[2], dl = Math.hypot(dx, dz);
+        const yaw = Math.atan2(cam.look[0] - cam.p[0], cam.look[2] - cam.p[2]), ux = dl > 1e-6 ? dx / dl : Math.sin(yaw), uz = dl > 1e-6 ? dz / dl : Math.cos(yaw);
+        for (let d = 0.25; d <= 6.001; d += 0.25) { const ox = ux * d, oz = uz * d;
+          const ok = instants.every((I, idx) => { const m = I.crowd[j], x = m.x + ox, z = m.z + oz;
+            if (violates(idx, { ...m, x, z }) || !ground(x, z)) return false;
+            const seg = Math.max(1, Math.ceil(d / 0.25));      // the way there must be ground too: no jumping a wall or a car to the far side of it
+            for (let u = 1; u < seg; u++) if (!ground(m.x + ox * u / seg, m.z + oz * u / seg)) return false;
+            if (I.part.some(a => Math.hypot(a.x - x, a.z - z) < 0.6)) return false;
+            return I.crowd.every((q, e) => { if (e === j || gone.has(e)) return true; const o = dest.get(e); return Math.hypot((o ? q.x + o.dx : q.x) - x, (o ? q.z + o.dz : q.z) - z) >= 0.55; }); });
+          if (ok) { dest.set(j, { dx: ox, dz: oz }); movedN++; return; } }
+        gone.add(j); outN++;
+      });
+      for (const [j, o] of dest) { const p = cr.people[j], h = homeOf(p); p.x = h.x + o.dx; p.z = h.z + o.dz; if (h.path) p.path = h.path.map(([x, z]) => [x + o.dx, z + o.dz]); }
+      if (dest.size) instants = build();      // the passers-by are sieved from where the moved ones now stand
       const hid = passersHidden(instants, asked);
-      per.set(key, new Set(cr.people.filter((p, j) => hid[j])));
+      per.set(key, new Set(cr.people.filter((p, j) => hid[j] || gone.has(j))));
+      const t = tall[i] || (tall[i] = { moved: 0, out: 0 }); t.moved += movedN; t.out += outN;
     }
     const set = per.get(key); for (const p of cr.people) p.hidden = set.has(p);
   };
-  return { made, clear(places) { spotsUsed.push(...places); },      // where two people talk closer than their spots (paper.js NEAR): said before the first frame, no passer-by is placed there
+  return { made, tall, clear(places) { spotsUsed.push(...places); },      // where two people talk closer than their spots (paper.js NEAR): said before the first frame, no passer-by is placed there
     frame(s, i, t, c, F, cams = null, asp = 16 / 9, bare = false) { const want = new Set(), life = P.crowd && !s.crowd && !bare;      // bare: a moment typed by hand is a whole picture: nobody walks through it whom it did not place
     if (P.animals) want.add(get('scene-animals', () => animalsOf(P.animals, shots[0])));
     if (s.animals) want.add(get('animals-' + i, () => animalsOf(s.animals, s)));

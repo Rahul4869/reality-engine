@@ -118,6 +118,30 @@ export function personBox(c, m, asp, part = 'body') {
   }
   return [Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)];
 }
+// CROWD LAW (27 Dec 2026, revised): a crowd figure (people_crowd.js: simple, no ink line, made for far away) is never nearer the camera
+// than the nearest figure of the cast in the picture, and never taller in the picture than CROWD_CAST_FACTOR times the tallest cast
+// figure in it, his full height counted (m.h metres, else a standing 1.82k), soles to the top of the head, even where an edge cuts
+// him. With no cast figure in the picture he is at most CROWD_NO_CAST_TALLEST of the picture's height; in no case over
+// CROWD_ABSOLUTE_TALLEST. Behind the camera or wholly past a side edge he is not in the picture: 0. A centre nearer than 0.2 m:
+// Infinity (past the lens).
+export const CROWD_CAST_FACTOR = 1.0;
+export const CROWD_NO_CAST_TALLEST = 0.55;
+export const CROWD_ABSOLUTE_TALLEST = 0.85;
+export function crowdDepth(c, m) {        // along the line of sight to his centre, metres in front of the camera
+  const k = m.k || 1, y0 = m.y || 0, h = m.h ?? 1.82 * k;
+  let f = [0, 1, 2].map(i => c.look[i] - c.p[i]); const n = Math.hypot(...f) || 1; f = f.map(v => v / n);
+  return [m.x - c.p[0], y0 + h / 2 - c.p[1], m.z - c.p[2]].reduce((a, v, i) => a + v * f[i], 0);
+}
+export function crowdShare(c, m, asp = 16 / 9) {
+  const k = m.k || 1, y0 = m.y || 0, y1 = y0 + (m.h ?? 1.82 * k);
+  let f = [0, 1, 2].map(i => c.look[i] - c.p[i]); const n = Math.hypot(...f) || 1; f = f.map(v => v / n);
+  const dOf = yy => [m.x - c.p[0], yy - c.p[1], m.z - c.p[2]], cen = dOf((y0 + y1) / 2), zc = cen[0] * f[0] + cen[1] * f[1] + cen[2] * f[2];
+  if (zc <= 0) return 0; if (zc < 0.2) return Infinity;
+  const w = Math.hypot(f[0], f[2]) || 1e-9, r = [-f[2] / w, f[0] / w], u = [-r[1] * f[1], w, r[0] * f[1]], t = Math.tan(c.fov * Math.PI / 360);
+  const xy = yy => { const d = dOf(yy), z = Math.max(d[0] * f[0] + d[1] * f[1] + d[2] * f[2], 0.05); return [0.5 + (d[0] * r[0] + d[2] * r[1]) / z / t / asp / 2, 0.5 + (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / z / t / 2]; };
+  const [xb, yb] = xy(y0), [ , yt] = xy(y1), half = 0.26 * k / zc / t / asp / 2;
+  return xb < -half || xb > 1 + half ? 0 : yt - yb;
+}
 // the box in the picture of a small thing at pt, half metres round it
 export function pointBox(c, pt, asp, half = 0.14) {
   let f = [0, 1, 2].map(i => c.look[i] - c.p[i]); const n = Math.hypot(...f) || 1; f = f.map(v => v / n);
