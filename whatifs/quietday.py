@@ -42,7 +42,11 @@ def _alive(now):
         made = shorts.get(r.get("id")) or {}
         if r.get("state") in (REL.QUEUED, REL.RETRY, REL.SENDING) and not old(parse_iso(made.get("made")) or parse_iso(r.get("ts")), 24): return "a Short is on its way out"
     if any(r.get("state") == HG.WAITING and not old(parse_iso(r.get("uploaded")), 24) for r in st.rows("HD_Wait")): return "a video waits for its sharp picture"
-    return "a Short is due" if SH2.due(now) else ""
+    if SH2.due(now): return "a Short is due"
+    from whatifs import comicfilm as CF, scenecut as SC
+    if S("COMIC_ON", bool) and CF.due(now): return "a comic film is due"
+    if S("SCENE_ON", bool) and SC.due(now): return "a scene Short is due"
+    return ""
 
 def _ends(now, end):
     """The hours between now and `end` at which something with a time is due."""

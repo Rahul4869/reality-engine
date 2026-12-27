@@ -118,6 +118,13 @@ def expiry_check(now=None):
         except ValueError: und += _undated(st, r, NT); continue
         left = (d - now.date()).days; done = str(r.get("reminded") or "")
         if renewed(r): continue                                                # FACE2 F6: his Done on this date's card - no further card for this date
+        if left < 0:
+            mark = f"expired:{d.isoformat()}"
+            if mark not in done.split(","):
+                NT.send("expiry", f"{r['item']} expired on {d:%d %b %Y} ({-left} day(s) ago). How to renew: {r.get('renew', '')}", [("Done", "RENEWED")], tier="now", urgent=True,
+                        default="it stays broken until renewed", expires_h=72, dedupe_key=f"expiry|{r['item']}|{mark}")
+                st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join([x for x in done.split(",") if x] + [mark])}); sent.append(f"{r['item']}:expired")
+            continue
         for days, tier, tag in ((14, "week", "14"), (3, "now", "3")):
             mark = f"{tag}:{d.isoformat()}"
             if 0 <= left <= days and mark not in done.split(","):

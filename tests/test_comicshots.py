@@ -1049,7 +1049,7 @@ def test_job81_a_text_writes_itself_letter_by_letter_with_the_breaks_fixed_from_
     from PIL import ImageDraw
     calls = []; was = ImageDraw.ImageDraw.text; monkeypatch.setattr(ImageDraw.ImageDraw, "text", lambda self, xy, t, **k: (calls.append((tuple(round(v, 2) for v in xy), t)), was(self, xy, t, **k))[1])
     st = CS.Stage([], {}, clock(), None, 30); spr = np.zeros((300, 420, 4), np.uint8); s = "DO NOT EAT MY LAST SOCK"
-    st.labelled(spr, s); full = [xy for xy, _ in calls]; assert len(full) == 3
+    st.labelled(spr, s); full = [xy for xy, _ in calls]; assert len(full) in (2, 3)      # two lines in the film's own font, three in a machine's stand-in
     for n in (1, 5, 9, 14, 18):
         calls.clear(); st.labelled(spr, s, n=n); assert sum(len(t.replace(" ", "")) for _, t in calls) == n
         p = [xy for xy, _ in calls]; assert p == full[:len(p)]                                                 # each line where it stands from the first letter on
