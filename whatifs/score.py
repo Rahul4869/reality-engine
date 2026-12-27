@@ -332,6 +332,7 @@ def plan(script, clock, total):
     strikes = [a for a, _b, d in line_spans if d.get("strike")]
     levels = _levels(pts, strikes)
     landings = _moment_landings(script, clock, total)
+    from whatifs import stagesound as SO
     still, i = [], 0
     while i < len(rows_spans):
         if not (isinstance(rows_spans[i][2], dict) and rows_spans[i][2].get("still_world") is True):
@@ -341,7 +342,7 @@ def plan(script, clock, total):
             j += 1
         start, end = float(rows_spans[i][0]), float(rows_spans[j][1])
         cand = [h for h, _s in landings if end - 1.5 - 1e-9 <= h <= end + 1e-9]
-        still.append([round(start, 3), round(end, 3), round(max(cand) if cand else end, 3)])
+        still.append([round(SO.stops_at(start, [h for h, _s in landings]), 3), round(end, 3), round(max(cand) if cand else end, 3)])
         i = j + 1
     return {"parts": [[a, b, m, lv] for (a, b), m, lv in zip(pts, moods, levels)], "weights": weights, "faces": faces,
             "silent": _silent(script, clock, total, rows_spans, line_spans, landings), "strikes": strikes,
