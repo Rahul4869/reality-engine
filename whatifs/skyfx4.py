@@ -127,32 +127,34 @@ def seam(im, q, t):
 def places(q, hw):
     """Where every warrior stands: rows from the horizon to the front, each with its size and its places."""
     R = q.get("rows", 120); H = q.get("horizon", .35) * hw; near = q.get("near", .19); z = np.geomspace(q.get("deep", 50), 1, R); g = np.random.RandomState(q.get("seed", 6)); o = []
-    for i, d in enumerate(z): s = near / d; gap = s * q.get("gap", .80); n = int(1.15 / gap) + 2; x = -.08 + (np.arange(n) + (i % 2) * .5 + (g.rand(n) - .5) * .22) * gap; o.append({"z": d, "s": s, "y": H + (hw * q.get("foot", 1.12) - H) / d, "x": x, "j": g.rand(n), "p": g.randint(0, 99, n)})
+    for i, d in enumerate(z): s = near / d; gap = s * q.get("gap", .80); n = int(1.15 / gap) + 2; x = -.08 + (np.arange(n) - g.rand() + (g.rand(n) - .5) * .22) * gap; o.append({"z": d, "s": s, "y": H + (hw * q.get("foot", 1.12) - H) / d, "x": x, "j": g.rand(n), "p": g.randint(0, 99, n)})
     return o
 
 
 def ranks(im, q, t):
-    """Ten thousand warriors out of one or two paintings: their spears are down until the ripple has passed their row, then they snap upright; fold: from that second they go down row after row."""
+    """Ten thousand warriors out of one or two paintings: their spears are down until the ripple has passed their row, then they snap upright; fold: from that second they go down row after row, low: the paintings they have then, tall: how high those are; blue 0: no ripple is seen."""
     h, w = im.shape[:2]; hw = h / w; pics = []
-    for p in q["pics"]: o = cv2.imread(p).astype(F); b, g, r = cv2.split(o); v = g - np.maximum(b, r); a = 1 - sm((v - 28) / 70); o[..., 1] -= np.maximum(v, 0) * (1 - .1 * a); ys, xs = np.where(a > .5); pics.append((o[ys.min():ys.max() + 1, xs.min():xs.max() + 1], a[ys.min():ys.max() + 1, xs.min():xs.max() + 1].astype(F)))
-    rows = places(q, hw); zf = math.log(rows[0]["z"]); far = col(*q.get("far", [214, 186, 150])); T0, sp = q.get("t0", 1e9), q.get("speed", 1.0); im = im.astype(F).copy(); wood, iron = col(*q.get("wood", [40, 58, 96])), col(*q.get("iron", [226, 226, 216]))
+    for p in q["pics"] + q.get("low", []): o = cv2.imread(p).astype(F); b, g, r = cv2.split(o); v = g - np.maximum(b, r); a = 1 - sm((v - 28) / 70); o[..., 1] -= np.maximum(v, 0) * (1 - .1 * a); ys, xs = np.where(a > .5); pics.append((o[ys.min():ys.max() + 1, xs.min():xs.max() + 1], a[ys.min():ys.max() + 1, xs.min():xs.max() + 1].astype(F)))
+    pics, low = pics[:len(q["pics"])], pics[len(q["pics"]):]; rows = places(q, hw); zf = math.log(rows[0]["z"]); far = col(*q.get("far", [214, 186, 150])); T0, sp = q.get("t0", 1e9), q.get("speed", 1.0); im = im.astype(F).copy(); wood, iron = col(*q.get("wood", [40, 58, 96])), col(*q.get("iron", [226, 226, 216]))
     for r in rows:
-        dep = math.log(r["z"]) / zf; order = dep if q.get("from", "near") == "near" else 1 - dep; s, y = r["s"], r["y"]; haze = q.get("haze", .72) * dep ** 1.2; tall = s * w; here = T0 + order / sp; fold = q["fold"] + order / q.get("foldspeed", 1.4) if "fold" in q else 1e9
-        u = (t - here - .10 * r["j"]) / .11; snap = np.where(u <= 0, 0, np.where(u < 1, sm(u), 1 + .16 * np.exp(-5 * np.maximum(u - 1, 0) * .11 * 4) * np.sin(np.maximum(u - 1, 0) * 1.9))); ang = np.radians(q.get("down", 68) + 7 * (r["j"] - .5) + 2.5 * np.sin(5 * t + 9 * r["j"])) * (1 - snap); fo = np.clip((t - fold - .16 * r["j"]) / .34, 0, 1); fo = fo * fo * (3 - 2 * fo); bob = .012 * s * np.sin(7 * t + 6.28 * r["j"]) * (snap < .5); X = r["x"]; sh = [[], []]; low = [fo_ > .98 for fo_ in fo]
+        dep = math.log(r["z"]) / zf; curve = q.get("curve", .35) * (r["x"] - q.get("x", .5)) ** 2 * (1 - dep); order = (dep if q.get("from", "near") == "near" else 1 - dep) + curve; s, y = r["s"], r["y"]; haze = q.get("haze", .72) * dep ** 1.2; tall = s * w; here = T0 + order / sp; fold = q["fold"] + order / q.get("foldspeed", 1.4) if "fold" in q else 1e9
+        u = (t - here - .10 * r["j"]) / .11; snap = np.where(u <= 0, 0, np.where(u < 1, sm(u), 1 + .16 * np.exp(-5 * np.maximum(u - 1, 0) * .11 * 4) * np.sin(np.maximum(u - 1, 0) * 1.9))); sway = np.radians(1.3) * np.sin(1.9 * t + 7 * r["j"] + 5 * r["x"]); ang = np.radians(q.get("down", 68) + 7 * (r["j"] - .5) + 2.5 * np.sin(5 * t + 9 * r["j"])) * (1 - snap); fo = np.clip((t - fold - .16 * r["j"]) / .34, 0, 1); fo = fo * fo * (3 - 2 * fo); bob = s * np.where(snap < .5, .012 * np.sin(7 * t + 6.28 * r["j"]), .006 * np.sin(2.6 * t + 6.28 * r["j"])); X = r["x"]; sh = [[], []]
         def spear(x, y0, a, k): c, e = -math.sin(a), -math.cos(a); L = s * 1.30; hx, hy = x + .16 * s, y0 - .52 * s * k; p = lambda l, o=0: ((hx + c * l * L - e * o * s) * w, (hy + e * l * L + c * o * s) * w); return [p(-.34, .009), p(.64, .009), p(.64, -.009), p(-.34, -.009)], [p(.62, 0), p(.66, .021), p(.80, 0), p(.66, -.021)]
-        for x, j, a, f, b in zip(X, r["j"], ang, fo, bob): k = 1 - .78 * f; A = a + f * 1.45; sp1, sp2 = spear(x, y + b, A, k); sh[0].append(sp1); sh[1].append(sp2)
+        for x, j, a, f, b in zip(X, r["j"], ang, fo, bob): k = 1 - .78 * f; A = a + sway[len(sh[0])] * (1 - f) + f * 1.45; sp1, sp2 = spear(x, y + b, A, k); sh[0].append(sp1); sh[1].append(sp2)
         y0, y1 = int(max(0, (y - 1.9 * s) * w)), int(min(h, (y + .35 * s) * w))
         if y1 <= y0: continue
         cut = lambda L: [[(px, py - y0) for px, py in p] for p in L]; part = im[y0:y1]; mo = shaped(w, y1 - y0, cut(sh[0] + sh[1])); th = max(1, round(.012 * tall / 2)); part = lay(part, cv2.dilate(mo, np.ones((3, 3))) if tall > 26 else mo, mix(INK, far, haze)); part = lay(part, shaped(w, y1 - y0, cut(sh[0])), mix(wood, far, haze)); part = lay(part, shaped(w, y1 - y0, cut(sh[1])), mix(iron, far, haze * .6)); cache = {}
         for x, f, pi, b in zip(X, fo, r["p"], bob):
-            K = (pi % len(pics), int(round(f * 8)), bool(pi % 2) and q.get("mirror", False))
-            if K not in cache: c, a = pics[K[0]]; hh = max(2, int(round(tall * (1 - .74 * K[1] / 8)))); ww = max(1, int(round(tall * c.shape[1] / c.shape[0] * (1 + .5 * K[1] / 8)))); c2, a2 = cv2.resize(c, (ww, hh), interpolation=cv2.INTER_AREA), cv2.resize(a, (ww, hh), interpolation=cv2.INTER_AREA); cache[K] = (mix(c2, far, haze), a2[..., None])
+            kn = low and f > .5; K = (pi % len(low if kn else pics), -1 if kn else int(round(f * (3 if low else 8))), bool(pi % 2) and q.get("mirror", False))
+            if K not in cache: c, a = (low if kn else pics)[K[0]]; e = max(0, K[1]); th2 = tall * q.get("tall", .66) if kn else tall; hh = max(2, int(round(th2 * (1 - .74 * e / 8)))); ww = max(1, int(round(th2 * c.shape[1] / c.shape[0] * (1 + .5 * e / 8)))); c2, a2 = cv2.resize(c, (ww, hh), interpolation=cv2.INTER_AREA), cv2.resize(a, (ww, hh), interpolation=cv2.INTER_AREA); cache[K] = (mix(c2, far, haze), a2[..., None])
             c, a = cache[K]; hh, ww = a.shape[:2]; X0, Y0 = int(round(x * w - ww / 2)), int(round((y + b) * w - hh)) - y0; xa, ya, xb, yb = max(0, X0), max(0, Y0), min(w, X0 + ww), min(y1 - y0, Y0 + hh)
             if xb <= xa or yb <= ya: continue
             q1, q2 = c[ya - Y0:yb - Y0, xa - X0:xb - X0], a[ya - Y0:yb - Y0, xa - X0:xb - X0]; part[ya:yb, xa:xb] = part[ya:yb, xa:xb] * (1 - q2) + q1 * q2
-        im[y0:y1] = part; pas = math.exp(-((t - here) / (.10 if t > here else .02)) ** 2)
-        if pas > .03: ln = np.zeros((h, w), F); yy = int((y - .5 * s) * w); ln[max(0, yy - max(1, int(.012 * tall))):min(h, yy + max(1, int(.012 * tall))), :] = pas; im = glow(lay(im, ln * .55, col(*q.get("light", PALE))), ln, col(*q.get("blue", BLUE)), .004 + .02 * s, .8)
-    return im
+        im[y0:y1] = part
+    if not q.get("blue", 1) or t < T0 or t > T0 + 1.6 / sp + .5: return im
+    X, Y = xy(im); near, F0, H0 = q.get("near", .19), hw * q.get("foot", 1.12), q.get("horizon", .35) * hw; dep = np.log(np.clip((F0 - H0 - .75 * near) / np.maximum(Y - H0, 1e-4), 1, rows[0]["z"])) / zf; o = (dep if q.get("from", "near") == "near" else 1 - dep) + q.get("curve", .35) * (X - q.get("x", .5)) ** 2 * (1 - dep); age = t - T0 - o / sp; on = (Y > H0 + .002) * 1.0; px = np.maximum(np.abs(np.gradient(age, axis=0)), 1e-5); c, l = col(*(q["blue"] if isinstance(q.get("blue"), list) else BLUE)), col(*q.get("light", PALE)); front = sm(age / .012) * np.exp(-np.maximum(age, 0) / .075) * on; im = lay(im, np.clip(front * contours(im) * 1.1, 0, 1).astype(F), l); im = lay(im, (front * .30).astype(F), c); ring = np.zeros((h, w), F)
+    for i in range(3): ring = np.maximum(ring, np.clip((.0011 + .0016 * (1 - dep)) * w * (1 - .25 * i) - np.abs(age - .045 * i) / px + .5, 0, 1) * (1 - .3 * i) * on * (dep < .97))
+    return glow(lay(im, ring.astype(F), l), np.maximum(ring, .5 * front).astype(F), c, .010, .8)
 
 
 PIECES4 = {f.__name__: f for f in (tremble, saw, seam, ranks)}

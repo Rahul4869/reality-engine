@@ -69,3 +69,21 @@ def test_there_are_as_many_as_the_rows_can_hold(tmp_path):
 
 def test_they_fold_down_and_leave_the_sky_free(tmp_path):
     p = painted(tmp_path); q = {**RANKS, "pics": [p], "rows": 4, "deep": 2, "fold": 1.2}; hi = lambda t: np.where(np.abs(pic(t, q) - pic(t)).max(2).max(1) > 30)[0].min(); mass = lambda t: (np.abs(pic(t, q) - pic(t)).max(2) > 30).sum(); assert hi(2.8) > hi(1.1) and mass(2.8) < .8 * mass(1.1)
+
+
+BIG = {**RANKS, "rows": 40, "deep": 12}
+def test_one_sees_the_ripple_run_over_the_heads(tmp_path):
+    p = painted(tmp_path); blue = lambda t: (lambda d: ((d[..., 0] > 40) & (d[..., 0] > d[..., 2] + 15)))(pic(t, {**BIG, "pics": [p]}) - pic(t, {**BIG, "pics": [p], "blue": 0})); y = lambda t: np.where(blue(t))[0].mean(); assert blue(.45).sum() == 0 and blue(.8).sum() > 200 and y(.7) > y(1.1) + 8 and blue(2.2).sum() < 20
+
+
+def test_who_folds_down_can_have_a_painting_of_his_own(tmp_path):
+    p = painted(tmp_path); im = np.zeros((100, 120, 3), np.uint8); im[:] = (0, 250, 0); im[10:95, 20:100] = (230, 60, 230); cv2.imwrite(str(tmp_path / "k.png"), im); q = {**RANKS, "pics": [p], "low": [str(tmp_path / "k.png")], "rows": 4, "deep": 2, "fold": 1.2}; pink = lambda t: (lambda i: ((i[..., 0] > 150) & (i[..., 2] > 150) & (i[..., 1] < 130)).sum())(pic(t, q)); assert pink(1.1) == 0 and pink(2.8) > 800
+
+
+def test_an_army_that_stands_still_breathes(tmp_path):
+    p = painted(tmp_path); q = {**RANKS, "pics": [p], "rows": 4, "deep": 2, "blue": 0}; assert np.abs(pic(2.2, q) - pic(2.5, q)).mean() > .3
+
+
+def test_far_rows_stand_in_no_pattern():
+    from whatifs.skyfx4 import places
+    r = places({}, 9 / 16); o = np.array([((q["x"][q["x"] > .9][0] - .9) / (q["s"] * .80)) for q in r[:60]]); assert np.abs(np.exp(2j * np.pi * np.diff(o, 2)).mean()) < .4      # from row to row the shift itself must not run on evenly
