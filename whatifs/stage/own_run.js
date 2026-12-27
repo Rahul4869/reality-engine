@@ -295,11 +295,11 @@ function linen(){
    depthWrite:false,vertexColors:true});
  const mesh=new T.Mesh(grid,mat);mesh.onBeforeRender=(r,s,c,b,M)=>M.color.setHex(U.uOnlyGlow?.value>.5?0:0xd3d5e2);mesh.frustumCulled=false;mesh.renderOrder=2;mesh.receiveShadow=true;
  rack.add(mesh);
- const C=new T.BufferAttribute(new Float32Array(p.count*3),3);grid.setAttribute('color',C);
+ const C=new T.BufferAttribute(new Float32Array(p.count*4),4);grid.setAttribute('color',C);
  return {root:rack,set(t){
    const fold=ease(t,11.909,12.99),free=ease(t,13.04,14.74),land=ease(t,14.3,16.64),wet=ease(t,18.79,19.96);
    const A=fold*1.565,ang=HPI*free;
-   mat.opacity=.98-.30*seg(t,11.76,12.27)*(1-seg(t,12.97,13.54))-.27*wet;
+   const lit=.98-.17*seg(t,11.76,12.27)*(1-seg(t,12.97,13.54));      // cloth, not glass: wet, it lets only the sign and its pole through
    for(let i=0;i<p.count;i++){
     const u=2*uv.getX(i)-1,q=1-uv.getY(i),len=2.015*q;
     const ripple=(.044*sin(8*u+t*3.5+3*q)+.029*sin(13*u-6*t))*(.13+.87*q);
@@ -317,7 +317,7 @@ function linen(){
     const sz=lerp(z,sheetZ,free)+sin(ang*2)*(.35*q+.14*sin(5*u))+.14*free*(1-land);
     p.setXYZ(i,sx,sy,sz);
     const c=1-.10*wet-.24*(.5+.5*sin(17*u+q*4))*(1-.7*wet);
-    C.setXYZ(i,c,c+.016,c+.035);
+    C.setXYZW(i,c,c+.016,c+.035,lit-.40*wet*(1-seg(dist,.35,.43))-.13*wet*(dy<1.84?1-seg(Math.abs(dx),.03,.075):0));
    }
    p.needsUpdate=true;C.needsUpdate=true;grid.computeVertexNormals();
  }};

@@ -25,7 +25,10 @@ WORDS = {"kind": ("scene", "insert"),
          "insert": ("note", "number", "dial", "clock", "photo", "phone", "sign", "map", "list"),
          "with": ("clock", "money", "calendar", "dial", "plate")}      # a number stands beside its thing; "" = the drawer takes it from the text ("11 minutes" = a clock)
 ACTIONS = ("idle", "talk", "sing", "listen", "walk", "sneak", "run", "sit", "stand_up", "reach", "take", "give", "hold", "stick", "write", "point", "hit", "throw", "push", "eat", "jump", "dive", "fall", "sleep", "panic", "celebrate", "hug", "shrug", "sly_look",
-           "pull_resist", "quarrel", "comfort", "stumble_into", "cry", "laugh", "scared", "walk_rec")      # the recorded deeds (whatifs/stage/motion4.js): by the lines below the writer is told what each shows
+           "pull_resist", "quarrel", "comfort", "stumble_into", "cry", "laugh", "scared", "walk_rec",      # the recorded deeds (whatifs/stage/motion4.js): by the lines below the writer is told what each shows
+           "stop_short", "miss")
+FAILED = ("stop_short", "miss")      # failed contact (whatifs/stage/actions.js): one person with a target, a person or a thing by its name
+HOLD_S = (0.4, 2.5)      # a protected hold, the seconds of a beat's or a row's "hold"
 GOES = ("walk", "sneak", "run", "dive", "push", "walk_rec")      # these want a to_spot
 ACTION_ALIASES = {"hug": "comfort", "pull": "pull_resist", "cry_c3": "cry", "laugh_c3": "laugh"}      # an old word for comforting, pulling, crying or laughing is read as the new deed (stagewrite.norm, paper.js)
 DEED_LINES = {"pull_resist": "pull_resist: one pulls hard, the other holds back and digs in (two people, about 3.5 s)",
@@ -35,7 +38,9 @@ DEED_LINES = {"pull_resist": "pull_resist: one pulls hard, the other holds back 
               "cry": "cry: one cries, shoulders shaking, a hand wiping an eye (one person, about 3.5 s)",
               "laugh": "laugh: one laughs, head back, shoulders shaking (one person, about 3.5 s)",
               "scared": "scared: one starts back in fright, hands up, then stands shaking (one person, about 3 s)",
-              "walk_rec": "walk_rec: one walks with a walk taken from a real recording (one person, about 3 s across a room)"}
+              "walk_rec": "walk_rec: one walks with a walk taken from a real recording (one person, about 3 s across a room)",
+              "stop_short": "stop_short: reaches for its target and stops just before it, the hand sinks; once a film at most, where he wants to touch and may not (one person with a target, about 2.2 s)",
+              "miss": "miss: a quick grab at its target that closes on air; for the thing that is lost for good (one person with a target, about 1.1 s)"}
 FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
 GAZE_WORDS = ("away", "down", "up", "shut")      # "faces" words that name no person or thing: to the side with fewer people (a little down), to the floor before his feet, over the heads, eyes shut and held shut
 CROWD_DEEDS = ("stand", "sit", "walk_by", "queue", "look_at", "hold_phone", "clap", "laugh", "jump_back", "duck", "point_at", "freeze")      # whatifs/stage/people_crowd.js
@@ -188,6 +193,15 @@ def life(rows):
         used = {p.get(k) for r in rows for p in r.get("who") or [] for k in ("spot", "to_spot")}
         out["animals"] = [{"animal": "pigeon", "action": "peck", "spot": s} for s in [s for s in reversed(spots_of(of)) if s not in used][:2]]
     return {k: v for k, v in out.items() if v}
+
+
+def hold_ok(v): return isinstance(v, (int, float)) and not isinstance(v, bool) and HOLD_S[0] <= v <= HOLD_S[1]
+
+
+def holds(row):
+    """[(share of the shot at which it begins, seconds, whom it keeps still; [] = everybody)] of a row's protected holds: the row's own from the start, then its beats'."""
+    got = [(0.0, row)] + [(b.get("at"), b) for b in row.get("beats") or [] if isinstance(b, dict)]
+    return [(float(at), float(x["hold"]), list(x["freeze"]) if isinstance(x.get("freeze"), list) else []) for at, x in got if hold_ok(x.get("hold")) and isinstance(at, (int, float))]
 
 
 def clean(row):

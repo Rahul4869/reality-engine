@@ -409,7 +409,7 @@ function stage(c,t,m,cast0,camera,upright){
     casework:spot([3.13,.009,2.214],pi),
     model:spot([3.514,1.003,1.531],-.5,.17,.35),
     pass:spot([3.673,1.09847,1.179],pi-.04,-.21),
-    wing:spot([4.0,1.897,1.441]),single:spot(SEAT),
+    wing:{...spot([4.0,1.897,1.441]),show:!(t>=-6.28&&t<-4)},single:spot(SEAT),
     timer:{...spot(WATCH,pi),set:[27+t]},
     glint:spot([3.475,1.655,M+.012]),
     photo:{...spot(OLD),set:[soft]}, hull:spot([4.166,1.094,1.222]),

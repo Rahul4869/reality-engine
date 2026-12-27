@@ -111,7 +111,8 @@ def stage_frames(path, rows, clock):
     if p.wait() != 0: raise RuntimeError("the film's frames could not be read")
     if not n: raise RuntimeError("the film has no frame")
     if ref is not None: runs.append((start / fps, (n - start) / fps))
-    return {"runs": [r for r in unheld(runs, clock) if r[1] > 1e-6], "changes": [a / fps for a in sorted(starts) if a < n], "seconds": n / fps, "undrawn": undrawn, "empty": empty,
+    from whatifs import storylife as LIFE
+    return {"runs": [r for r in unheld(runs, {"held": (clock.get("held") or []) + LIFE.wanted_stills(rows, clock)}) if r[1] > 1e-6], "changes": [a / fps for a in sorted(starts) if a < n], "seconds": n / fps, "undrawn": undrawn, "empty": empty,
             "colour": (float(np.median([a for a, _ in col])), float(np.median([b for _, b in col])))}
 
 def _people_rows(rows): return [(i, r) for i, r in enumerate(rows) if r.get("kind") != "insert" and r.get("who")]

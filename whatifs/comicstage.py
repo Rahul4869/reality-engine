@@ -35,10 +35,17 @@ def _reads(r):
     return r.get("kind") == "insert" or bool(r.get("insert")) or any(str(t.get("text") or "").strip() for t in r.get("things") or [])
 
 
+def protected(r, a, b, fps=SR.FPS):
+    """[[first frame, frame after the last, whom it keeps still]] of the protected holds of a shot that runs from frame a to frame b, in time order; none runs past its shot."""
+    got = [(a + int(at * (b - a) + 1e-9), secs, who) for at, secs, who in SR.holds(r)]      # never after its beat: what the beat changes waits for the end of the hold
+    return sorted([x, min(b, x + round(secs * fps)), who] for x, secs, who in got if x < b)
+
+
 def pushes(rows, clock, fps=SR.FPS):
     """{row: (first frame, frame after the last)} of the slow push in, laid by code on PUSH_SHARE of all shots, spread evenly over those that may have one: not while words or a number are read, not in a held
     picture, not in the last picture, not where the camera moves already."""
     sp = CS.spans(rows, clock, fps); held = [(round(x * fps), round(y * fps)) for x, y in clock.get("held") or []]; free = {}
+    held += [(x, y) for r, (a, b) in zip(rows, sp) for x, y, _who in protected(r, a, b, fps)]      # no push in a protected hold either
     for i, (r, (a, b)) in enumerate(zip(rows, sp)):
         if i == len(rows) - 1 or _reads(r) or (r.get("camera") or {}).get("move") != "still": continue
         for x, y in sorted(h for h in held if h[0] < b and h[1] > a):      # before the held picture, else after it
@@ -84,6 +91,11 @@ def paper(rows, clock, k, fps=SR.FPS):
         if pending is not None: s["from"] = pending; pending = None
         kept.append(s)
     if kept: shots = kept
+    for n, s in enumerate(shots):      # the protected holds (shot.js paused); a whip's four frames stay the camera's
+        turns_in = 4 if (s.get("camera") or {}).get("join") else 0
+        turns_out = 4 if ((shots[n + 1].get("camera") or {}).get("join") if n + 1 < len(shots) else s.get("whip_out")) else 0
+        got = [[max(x, s["from"] + turns_in), min(y, s["to"] - turns_out), who] for x, y, who in protected(s, s["from"], s["to"], fps)]
+        if got := [h for h in got if h[1] > h[0]]: s["protect"] = got
     said = []
     for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
         who = None if ln is None else clock["lines"][ln].get("who")      # the narrator has no name here: he moves no mouth

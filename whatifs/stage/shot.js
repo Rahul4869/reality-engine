@@ -10,6 +10,9 @@ const HEAD = { chin: 1.33, top: 1.88, half: 0.21, eye: 1.493 }, EDGE = 0.04, STE
 export const held = (s, n) => { const h = (s.held || []).find(([a, b]) => n >= a && n < b); return h ? h[0] : n; };
 // the pictures of held stretches, each drawn once: get(n) = the picture that already stands for frame n, or null; the drawing engine never lays the ink's edges twice alike, so a held picture drawn anew would tremble
 export const once = shots => { const kept = {}, key = n => { const s = shots.find(x => n >= x.from && n < x.to), h = s && (s.held || []).find(([a, b]) => n >= a && n < b); return h ? h[0] : null; }; return { get: n => kept[key(n)] ?? null, set: (n, pic) => { const k = key(n); if (k !== null) kept[k] = pic; } }; };
+// THE PROTECTED HOLD: s.protect = [[from frame, to frame, [names; none = everybody]]] in time order (comicstage.py). Inside one the camera's clock stands, and that of each it names; after it they go on from there, so nothing jumps. who = null: the camera
+export const paused = (s, t, fps, who = null) => { let lost = 0, done = 0; for (const [a, b, names] of s.protect || []) { if (who && names.length && !names.includes(who)) continue; lost += Math.max(0, Math.min(t, b / fps) - Math.max(a / fps, done)); done = Math.max(done, b / fps); } return t - lost; };
+export const stilled = (s, n, who) => (s.protect || []).some(([a, b, names]) => n >= a - 1e-6 && n < b - 1e-6 && (!names.length || names.includes(who)));      // is he held at frame n?
 // A CARD IN THE HAND (a note): its words in up to three lines, and how far round it stands. It faces the viewer, upright, so no word is ever seen from behind; null = he has his back to us, then it lies as the hand holds it
 export const folded = text => { const w = String(text || '').trim().split(/\s+/).filter(Boolean); if (!w.length) return []; const most = Math.max(...w.map(x => x.length), Math.ceil(w.join(' ').length / Math.min(3, w.length))), out = []; for (const x of w) { const l = out.length - 1; if (l >= 0 && (out[l].length + 1 + x.length <= most || out.length === 3)) out[l] += ' ' + x; else out.push(x); } return out; };
 export const cardTurn = (hand, eye, yaw) => { const a = Math.atan2(eye.x - hand.x, eye.z - hand.z); return Math.cos(a - yaw) > -0.2 ? a : null; };
@@ -282,7 +285,7 @@ export function gazePoint(word, me, others = [], eyeY = 1.49) {
 // For each shot, for each of its people: the pieces of what he does, [{action, face, faces, target, holds, spot, to_spot, at: second of the scene from which it holds, t0: second the deed began, d: its seconds}]. A deed that goes on over a cut keeps its beginning.
 export function deeds(shots, fps) {
   const S = shots.map(s => s.who.map((p, i) => { const a = s.from / fps, b = s.to / fps, out = [{ ...p, at: a, t0: a, end: b }];
-    for (const x of (s.beats || []).filter(x => (x.who || 0) === i).sort((m, n) => m.at - n.at)) { const l = out[out.length - 1], at = a + x.at * (b - a), n = { ...l, face: x.face || l.face, faces: x.faces || l.faces, at };
+    for (const x of (s.beats || []).filter(x => (x.who || 0) === i && !(x.hold && !x.action && !x.face && !x.faces)).sort((m, n) => m.at - n.at)) { const l = out[out.length - 1], at = a + x.at * (b - a), n = { ...l, face: x.face || l.face, faces: x.faces || l.faces, at };
       if (x.action && x.action !== l.action) { l.end = at; Object.assign(n, { action: x.action, t0: at, end: b, spot: l.to_spot || l.spot, to_spot: null }); } out.push(n); }
     return out; }));
   const same = (p, q) => p.person === q.person && p.action === q.action && p.spot === q.spot && (p.to_spot || null) === (q.to_spot || null) && (p.target || null) === (q.target || null);
@@ -303,7 +306,7 @@ export function sentences(said) {
   for (const s of Object.values(out).flat()) { s.list.push([s.end, 'M']); const m = s.words.reduce((a, b) => (b.n >= a.n ? b : a)); s.words.forEach(w => { w.stress = w === m || w.n > 6 ? 1 : 0; }); }      // the longest word of a sentence is the one that is hit
   return out; }
 // Is a hand of theirs at work? Then the picture must show it too, not only the head.
-export const works = p => !!(p.holds || /reach|take|give|hold|stick|write|point|hit|throw|push|eat|comfort|quarrel|pull_resist|stumble_into|cry|laugh|scared/.test(p.action || ''));
+export const works = p => !!(p.holds || /reach|take|give|hold|stick|write|point|hit|throw|push|eat|comfort|quarrel|pull_resist|stumble_into|cry|laugh|scared|stop_short|miss/.test(p.action || ''));
 // NOBODY IS A STATUE: whoever is in the picture with no deed of his own at that moment reacts ONCE to what another
 // does, at its hit (o.hitOf) or its fastest moment: 4 to 10 frames after it, by his seed, different for each
 // person, and then he stays there (k rises over 5 frames and never falls). plan = deeds()'s plan (pieces per
