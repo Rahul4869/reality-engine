@@ -1,0 +1,62 @@
+{
+ "rows": [
+  {"line": 0, "word": 0, "kind": "scene", "place": "kitchen", "set": "kitchen", "light": "day",
+   "camera": {"view": "front", "on": "hero", "size": "waist", "move": "still"},
+   "who": [{"person": "hero", "spot": "left", "to_spot": null, "action": "talk", "target": null, "faces": "you", "face": "calm", "holds": null}],
+   "things": [], "insert": null, "plate": {"what": "number", "text": "300 spoons", "with": ""},
+   "beats": [{"at": 0.5, "who": 0, "action": null, "face": "surprised", "faces": null}], "wants": "he counts his spoons", "sound": ""},
+  {"line": 1, "word": 0, "kind": "scene", "place": "kitchen", "set": "kitchen", "light": "day",
+   "camera": {"view": "front", "on": "hero", "size": "waist", "move": "still"},
+   "who": [{"person": "hero", "spot": "left", "to_spot": null, "action": "hold", "target": "note", "faces": "you", "face": "calm", "holds": "note"}],
+   "things": [], "insert": null,
+   "beats": [{"at": 0.5, "who": 0, "action": null, "face": "happy", "faces": null}], "wants": "he reads the note", "sound": ""},
+  {"line": 1, "word": 2, "kind": "insert", "place": "kitchen", "set": "kitchen", "light": "day",
+   "camera": {"view": "front", "on": "all", "size": "thing", "move": "still"},
+   "who": [], "things": [], "insert": {"what": "note", "text": "ONE RULE", "with": ""},
+   "beats": [], "wants": "", "sound": ""},
+  {"line": 2, "word": 0, "kind": "scene", "place": "street", "set": "street", "light": "day",
+   "camera": {"view": "front", "on": "hero", "size": "whole", "move": "still"},
+   "who": [{"person": "hero", "spot": "a", "to_spot": null, "action": "talk", "target": null, "faces": "you", "face": "calm", "holds": null}],
+   "things": [], "insert": null, "plate": {"what": "clock", "text": "9:41", "with": ""},
+   "beats": [{"at": 0.5, "who": 0, "action": null, "face": "surprised", "faces": null}], "wants": "he waits for the bus", "sound": ""},
+  {"line": 3, "word": 0, "kind": "scene", "place": "street", "set": "street", "light": "day",
+   "camera": {"view": "front", "on": "hero", "size": "whole", "move": "follow"},
+   "who": [{"person": "hero", "spot": "a", "to_spot": "b", "action": "walk", "target": null, "faces": "you", "face": "calm", "holds": null}],
+   "things": [], "insert": null, "plate": {"what": "dial", "text": "87 %", "with": ""},
+   "beats": [{"at": 0.8, "who": 0, "action": null, "face": "happy", "faces": null}], "wants": "he walks home", "sound": ""},
+   {"line": 4, "word": 0, "kind": "scene", "place": "kitchen", "set": "kitchen", "light": "day",
+    "camera": {"view": "front", "on": "hero", "size": "face", "move": "still"},
+    "who": [{"person": "hero", "spot": "right", "to_spot": null, "action": "talk", "target": null, "faces": "you", "face": "calm", "holds": null}],
+    "things": [], "insert": null,
+    "beats": [{"at": 0.5, "who": 0, "action": null, "face": "surprised", "faces": null}], "wants": "he understands", "sound": ""},
+   {"line": 5, "word": 0, "kind": "scene", "place": "kitchen", "set": "kitchen", "light": "day",
+    "camera": {"view": "front", "on": "hero", "size": "waist", "move": "still"},
+    "who": [{"person": "hero", "spot": "left", "to_spot": null, "action": "talk", "target": null, "faces": "you", "face": "calm", "holds": null}],
+    "things": [], "insert": null, "plate": {"what": "clock", "text": "23:59:51", "with": ""},
+    "beats": [{"at": 0.5, "who": 0, "action": null, "face": "surprised", "faces": null}], "wants": "he watches the seconds run down", "sound": ""}
+  ],
+ "lines": [
+  {"say": "the hero counts his spoons again", "who": "hero", "place": "kitchen"},
+  {"say": "he reads the note in his hand", "who": "hero", "place": "kitchen"},
+  {"say": "the clock says it is morning", "who": "hero", "place": "street"},
+  {"say": "he walks home through the street", "who": "hero", "place": "street"},
+   {"say": "now he knows what to do", "who": "hero", "place": "kitchen"},
+   {"say": "the last seconds run down now", "who": "hero", "place": "kitchen"}
+  ],
+ "clock": {
+  "words": [
+   {"w": "the", "t0": 0.0, "t1": 0.5}, {"w": "hero", "t0": 0.5, "t1": 1.0}, {"w": "counts", "t0": 1.0, "t1": 1.5}, {"w": "spoons", "t0": 1.5, "t1": 2.0},
+   {"w": "again", "t0": 2.0, "t1": 2.5}, {"w": "he", "t0": 2.5, "t1": 3.0}, {"w": "reads", "t0": 3.0, "t1": 3.5}, {"w": "note", "t0": 3.5, "t1": 4.0},
+   {"w": "the", "t0": 4.0, "t1": 4.5}, {"w": "clock", "t0": 4.5, "t1": 5.0}, {"w": "says", "t0": 5.0, "t1": 5.5}, {"w": "morning", "t0": 5.5, "t1": 6.0},
+   {"w": "he", "t0": 6.0, "t1": 6.5}, {"w": "walks", "t0": 6.5, "t1": 7.0}, {"w": "home", "t0": 7.0, "t1": 7.5}, {"w": "street", "t0": 7.5, "t1": 8.0},
+    {"w": "now", "t0": 8.0, "t1": 8.5}, {"w": "he", "t0": 8.5, "t1": 9.0}, {"w": "knows", "t0": 9.0, "t1": 9.5}, {"w": "all", "t0": 9.5, "t1": 10.0},
+    {"w": "the", "t0": 10.0, "t1": 10.5}, {"w": "last", "t0": 10.5, "t1": 11.0}, {"w": "seconds", "t0": 11.0, "t1": 11.5},
+    {"w": "run", "t0": 11.5, "t1": 12.0}, {"w": "down", "t0": 12.0, "t1": 12.5}, {"w": "now", "t0": 12.5, "t1": 13.0}
+   ],
+   "lines": [
+    {"first": 0, "last": 3, "who": "hero"}, {"first": 4, "last": 7, "who": "hero"},
+    {"first": 8, "last": 11, "who": "hero"}, {"first": 12, "last": 15, "who": "hero"},
+    {"first": 16, "last": 19, "who": "hero"}, {"first": 20, "last": 25, "who": "hero"}
+   ]
+ }
+}
