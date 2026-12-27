@@ -159,14 +159,15 @@ STANDINS_MOST = 0.25      # more of the film's shots than this made by code's pl
 STANDIN_WANTS = "wants to see what comes next"      # a stand-in is known by these words
 
 
-def shots_system(people):
+def shots_system(people, spine=None):
     w = {k: "|".join(v) for k, v in SR.WORDS.items()}
     w.update(hold=f"{SR.HOLD_S[0]:g} to {SR.HOLD_S[1]:g}", holds=LIFE.HOLDS_MOST, holds_s=LIFE.HOLDS_ALL_S)
     w.update(people="|".join(sorted(people)), actions="|".join(SR.ACTIONS), faces="|".join(SR.FACES), wears="|".join(SR.WEARS), goes=", ".join(SR.GOES), most=SR.WHO_MOST)
     w.update(crowd="|".join(SR.CROWD_DEEDS), crowd_one=SR.CROWD_ONE, crowd_line=SR.CROWD_LINE, animals="|".join(SR.ANIMAL_DEEDS), animal_action="; ".join(f"{k}: " + "|".join(v) for k, v in SR.ANIMAL_DEEDS.items()))
     deeds = "\n".join(SR.DEED_LINES[n] for n in SR.DEED_LINES) + "\nAn old word means the new deed: hug means comfort, pull means pull_resist, cry_c3 means cry, laugh_c3 means laugh. For a two-person deed both people in the shot carry the same action word; the first in \"who\" takes the first part, the other the second (for comfort the first is held and the second holds him)."
     things = f"The stage has these things: {','.join(SR.STAGE_THINGS)}. A thing the story is about must be one of them or be shown as a word on a note."
-    return CW._prompt(SHOTS % w, deeds, things, CW.sounds_order(), CW.ONLY_JSON)
+    law = ("Where POWER_LAW and LONG_LAW differ, POWER_LAW holds.\n" + CW.power_law().strip()) if CW._power_film(spine) else ""
+    return CW._prompt(SHOTS % w, deeds, things, law, CW.sounds_order(), CW.ONLY_JSON)      # 27 Dec 2026: a power film's stage shot writer gets POWER_LAW too; a plain film's order is unchanged
 
 
 def names(lines, people):
@@ -773,7 +774,7 @@ def words_back(lines, chapters, purse, ask, book, spine=None):
 
 def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
     """The rows in comicwrite.PARTS parts, the refused ones asked once more, a row still refused stood in for by code."""
-    people = CW.cast(lines, spine) - {"dog"}; n = len(lines); big = {m["line"]: {k: m[k] for k in ("word", "face_from", "face_to")} for m in (spine or {}).get("moments") or []}; hid = (spine or {}).get("find") or {}; cut = [round(k * n / CW.PARTS) for k in range(CW.PARTS + 1)]; system = shots_system(set(names(lines, people).values()))
+    people = CW.cast(lines, spine) - {"dog"}; n = len(lines); big = {m["line"]: {k: m[k] for k in ("word", "face_from", "face_to")} for m in (spine or {}).get("moments") or []}; hid = (spine or {}).get("find") or {}; cut = [round(k * n / CW.PARTS) for k in range(CW.PARTS + 1)]; system = shots_system(set(names(lines, people).values()), spine)
     def part(p):
         ids = range(cut[p], cut[p + 1]); seen = rooms_shown(rooms, dict.fromkeys(lines[i]["place"] for i in ids))
         shown = json.dumps([{"i": i, "say": lines[i]["say"], "who": lines[i]["who"], "place": lines[i]["place"], "words": len(lines[i]["say"].split()),
