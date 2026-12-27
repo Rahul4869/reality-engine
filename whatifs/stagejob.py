@@ -343,6 +343,11 @@ def part(film, k, now=None):
             SF._store(p, WHAT.format(n), wd, [os.path.join("silent.mp4.scenes", names[n]), os.path.join("silent.mp4.scenes", names[n][:-4] + ".json")], {"file": names[n]}); made += 1
         log(f"stage: {p['id']} machine {k}: {made} scenes drawn, {len(bad)} failed", "INFO", p["id"]); return {"ok": not bad, "made": made, "failed": bad}
 
+def _go_on(p):
+    """The pictures are all home: the maker is started again (a film started by hand stays a practice). The one place this is asked, painted film or stage film."""
+    from whatifs import builds as BLD
+    return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if p.get("hand") else {})}))
+
 def done(film, now=None):
     """After the last machine: when every scene is there the film's own job is started at once; what is missing is asked for again at once, as long as the round has a start left."""
     from whatifs import builds as BLD
@@ -358,7 +363,7 @@ def done(film, now=None):
                 try: _ask(p, left, now, script, wd)
                 except SF.Waits as x: log(f"stage: {p['id']}: {x}", "INFO", p["id"])
             return False
-        return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if p.get("hand") else {})}))
+        return _go_on(p)
     _rate(p, script, wd, rows, clock)
     with CG.laid_own(script):
         left = _missing(p, rows, clock)
@@ -368,4 +373,4 @@ def done(film, now=None):
                 try: _ask(p, left, now, script, wd)
                 except SF.Waits as x: log(f"stage: {p['id']}: {x}", "INFO", p["id"])
             return False
-        return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if p.get("hand") else {})}))
+        return _go_on(p)

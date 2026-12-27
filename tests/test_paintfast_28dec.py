@@ -5,6 +5,7 @@ frames piped to ffmpeg (no frame files), and the painted road on Modal (tests/fa
 same free-credit stop and month count as the stage, with the way back to GitHub's machines.
 Same picture: mean abs difference under 1.0 of 255 and no 16x16 block mean over 6, fast against slow
 (whatifs.paintlive.FAST off is the old full-frame drawing). No key, no net, no money."""
+import tempfile
 import copy, datetime as dt, json, os, subprocess, sys
 import cv2, numpy as np, pytest
 from PIL import Image, ImageDraw, ImageFilter
@@ -26,8 +27,8 @@ def _figure(path, coat):
 
 
 @pytest.fixture(scope="session")
-def assets(tmp_path_factory):
-    d = str(tmp_path_factory.mktemp("paintassets"))
+def assets():
+    d = tempfile.mkdtemp(prefix="paintassets")
     im = Image.new("RGB", (W, H), (180, 120, 70)); dr = ImageDraw.Draw(im)
     for i in range(48):
         x0, y0 = (i * 173) % W, (i * 97) % H
@@ -128,11 +129,13 @@ def _work(monkeypatch, plan, layers, frames, count):
         def run(*a, **k):
             out = fn(*a, **k); done.append(out.shape[0] * out.shape[1]); return out
         return run
-    with monkeypatch.context() as m:
-        for name in ("warpAffine", "remap", "GaussianBlur", "resize"):
-            m.setattr(cv2, name, counted(getattr(cv2, name)))
-        for k in range(count):
-            PL.draw(plan, layers, frames[k % len(frames)])
+    real = {name: getattr(cv2, name) for name in ("warpAffine", "remap", "GaussianBlur", "resize")}
+    for name, fn in real.items():
+        monkeypatch.setattr(cv2, name, counted(fn))
+    for k in range(count):
+        PL.draw(plan, layers, frames[k % len(frames)])
+    for name, fn in real.items():
+        monkeypatch.setattr(cv2, name, fn)
     return sum(done) / count
 
 

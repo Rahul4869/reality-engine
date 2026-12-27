@@ -1,5 +1,6 @@
 """Upright Shorts cut from a painted film (whatifs/paintcut.py): the wide painted shots recomposed at
 1080 x 1920 by code, never cropped. Offline, WI_FAKE=1: every picture painted by PIL here, no net, no key."""
+import tempfile
 import copy, datetime as dt, json, os, subprocess
 
 import pytest
@@ -145,8 +146,8 @@ def six_shots(ppfiles):
 
 
 @pytest.fixture(scope="module")
-def painted(tmp_path_factory):
-    folder = str(tmp_path_factory.mktemp("paintset"))
+def painted():
+    folder = tempfile.mkdtemp(prefix="paintset")
     fields, ppfiles = paint_set(folder)
     shots, plans = six_shots(ppfiles)
     return folder, fields, shots, plans
