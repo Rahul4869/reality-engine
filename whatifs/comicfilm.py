@@ -451,6 +451,8 @@ def trim_first(wave, units, rate):
     import copy
     spoken = [float(w["s"]) for u in units or [] for w in (u.get("words") or []) if str(w.get("w") or "").strip()]
     if not spoken or not rate: return wave, units, 0.0
+    head = next((u for u in units if u.get("words")), None)      # a silence the script itself wrote before its first word (a SILENCE line) is kept: it is no lead-in of the voice
+    if head and not any(str(w.get("w") or "").strip() for w in head["words"]): return wave, units, 0.0
     t0 = min(spoken)
     if t0 <= FIRST_WORD_MAX_S: return wave, units, 0.0
     cut = int(round((t0 - FIRST_WORD_LEAD_S) * rate)); shift = cut / float(rate); out = []

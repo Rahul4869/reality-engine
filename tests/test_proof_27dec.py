@@ -257,8 +257,9 @@ def test_a_spoken_appeal_goes_through_the_price_door_to_the_narrator_order(tmp_p
 def test_the_plain_grey_drawing_costs_nothing_and_leaves_the_finished_picture(tmp_path, setting):
     import numpy as np
     from whatifs import comicstage as CG
-    d = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "gt", "one_film.json")))
-    sheet = str(tmp_path / "paper.json"); json.dump(CG.paper(d["rows"], d["clock"], 0), open(sheet, "w"))
+    from tests.test_effects_27dec import _family
+    d = _family()      # made here: no file outside the repository
+    sheet = str(tmp_path / "paper.json"); json.dump(CG.paper(d["rows"], dict(d["clock"], said=d["lines"]), 0), open(sheet, "w"))
     before = len(core.store().rows("Cost_Log"))
     got = {}
     for tag, more in (("fin", ("at=30",)), ("fin0", ("at=30", "plain=0")), ("plain", ("at=30", "plain=1"))):

@@ -13,9 +13,9 @@ def _row(place, a, b, size):
 
 def test_the_star_stands_over_everybody_with_its_middle_where_the_fist_is():
     got = js(PRE + """
-const pool = FX.makePool(), ev = FX.planShot(base({who: [P('hit', {target: [0, 0.9, 0.6], on: 'father'})]}));
-FX.update(pool, ev.map(e => ({...e, at: [0.1, 0.95, 0.55]})), ev[0].t0 + 0.05, {p: [0, 1.4, 5], look: [0, 1.1, 0], fov: 38}, 16 / 9, [], {});
-console.log(JSON.stringify({by: ev[0].by, on: ev[0].on, depth: pool.impact.map(o => o.material.depthTest), over: pool.impact.every(o => o.renderOrder > 8), at: pool.impact[0].position.toArray(), seen: pool.impact[0].visible}));
+const pool = FX.makePool(), evs = FX.planShot(base({who: [P('hit', {target: [0, 0.9, 0.6], on: 'father'})]}));
+FX.update(pool, evs.map(e => ({...e, at: [0.1, 0.95, 0.55]})), evs[0].t0 + 0.05, {p: [0, 1.4, 5], look: [0, 1.1, 0], fov: 38}, 16 / 9, [], {});
+console.log(JSON.stringify({by: evs[0].by, on: evs[0].on, depth: pool.impact.map(o => o.material.depthTest), over: pool.impact.every(o => o.renderOrder > 8), at: pool.impact[0].position.toArray(), seen: pool.impact[0].visible}));
 """)
     assert got["by"] == "hero" and got["on"] == "father" and got["seen"], got
     assert got["depth"] == [False] * 6 and got["over"], got

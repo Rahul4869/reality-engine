@@ -192,7 +192,7 @@ def paper(rows, clock, k, fps=SR.FPS, bare=False):
     if any((r.get("camera") or {}).get("join") == "dive" for r in rows):      # the dive's law on the film's real clock, whoever wrote the rows
         from whatifs import stagewrite as SW
         rows = SW.dive_law(rows, clock, fps)
-    film = rows; g = scenes(rows)[k]; sp = CS.spans(rows, clock, fps); rows = [SR.clean(r) for r in _rare_eyes(rows, sp, fps)]; a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
+    whole = rows; g = scenes(rows)[k]; sp = CS.spans(rows, clock, fps); rows = [SR.clean(r) for r in _rare_eyes(rows, sp, fps)]; a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
     shots = [dict(rows[i], row=i, **{"from": sp[i][0] - a, "to": sp[i][1] - a}) for i in g]
     for s in shots:      # a thing under another name is the stage's thing (stagerows.thing_name, as stagewrite.norm reads it): a row drawn straight, without the writer's norm, is read the same
         if isinstance(s.get("things"), list): s["things"] = [dict(t, what=SR.thing_name(t.get("what"))) if isinstance(t, dict) else t for t in s["things"]]
@@ -231,7 +231,7 @@ def paper(rows, clock, k, fps=SR.FPS, bare=False):
     if shots and k and (shots[0].get("camera") or {}).get("join") == "dive": shots[0]["dive_in"] = {}
     for s, key, other in ((shots[0], "dive_in", k - 1), (shots[-1], "dive_out", k + 1)) if shots and not bare else ():      # the two pictures mix at the cut: each side carries the other's paper (draw.mjs draws the still)
         if key in s:
-            q = paper(film, clock, other, fps, bare=True); s[key] = dict(s[key], paper=q, mark=stage_mark(q["place"]) + own_mark(q["shots"]))
+            q = paper(whole, clock, other, fps, bare=True); s[key] = dict(s[key], paper=q, mark=stage_mark(q["place"]) + own_mark(q["shots"]))
     said = []
     for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
         who = None if ln is None else clock["lines"][ln].get("who")      # the narrator has no name here: he moves no mouth
