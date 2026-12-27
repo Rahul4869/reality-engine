@@ -59,3 +59,8 @@ def test_where_the_world_stands_still_only_he_lives():
 def test_who_is_small_in_the_picture_plays_bigger():
     got = js("J([2, 4, 9].map(d => A.size({ p: [0, 1.2, d], fov: 34 }, [0, 1.2, 0])));")
     assert got[0] < got[1] < got[2] <= 1.9 and got[0] >= 0.75
+
+
+def test_a_bystander_shifts_about_without_a_jump_for_ever():
+    got = js("let most = 0, sum = 0; for (let t = 0; t < 40; t += 0.04) { const p = A.bystander(t, 5), q = A.bystander(t + 0.04, 5); most = Math.max(most, Math.abs(p.x - q.x), Math.abs(p.dy - q.dy)); sum += Math.abs(p.x - q.x); } J([most, sum]);")
+    assert got[0] < 0.06 and got[1] > 2
