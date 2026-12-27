@@ -3,7 +3,7 @@ from two metres got its star all the same; two heads could cut into each other. 
 with its middle on the fist; who hits stands an arm's length from the struck one, or no star and no camera punch
 comes; and at that length the noses stay 0.55 m apart. Sums in node, the last one in drawn frames."""
 import json
-from test_effects_27dec import PRE, js, _clock, _draw_paper
+from tests.test_effects_27dec import PRE, js, _clock, _draw_paper
 
 def _row(place, a, b, size):
     man = lambda n, spot, act, other: {"person": n, "spot": spot, "to_spot": None, "action": act, "target": other if act == "hit" else None,
