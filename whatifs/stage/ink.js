@@ -23,6 +23,7 @@ export const U = { // shared by every material: change once a frame
   // POOLS of light (law.js pools): at most five hard-edged shapes of light or shade that a place's light state lays on its room. uPN = how many are on
   uPN: { value: 0 }, uPA: { value: V4() }, uPB: { value: V4() }, uPC: { value: V4() }, uPD: { value: V4() }, uPE: { value: V4() },
   uOnlyGlow: { value: 0 }, uMirrorOn: { value: 0 }, uMirrorMap: { value: null }, uMirrorMat: { value: new THREE.Matrix4() }, uGrade: { value: new THREE.Vector4(1, 0, 0, 0) },
+  uVeilOn: { value: 0 }, uVeilCol: { value: C('#9db8cc') }, uVeilFar: { value: 0 },   // EFFECTS depth veil (effects.js): far room things under the sky's colour, people and ink hulls never
 };
 
 const VS = /* glsl */`
@@ -49,6 +50,7 @@ uniform sampler2D uMap; uniform float uMapMode; uniform vec4 uMapBox; uniform ve
 uniform vec3 uKeyDir,uKeyFig,uShFig,uKeyRoom,uShRoom,uMoonDir,uMoonCol,uFrCol,uLampCol,uRim,uRimDir,uHairC;
 uniform float uMoonOn,uFrOn,uFrAng,uLampOn,uRimOn,uVig,uSat,uLead,uLeadOn; uniform vec4 uWin,uLamp; uniform vec2 uRes;
 uniform float uOnlyGlow,uMirrorOn,uMirrorK; uniform sampler2D uMirrorMap; uniform mat4 uMirrorMat; uniform vec4 uGrade;
+uniform vec3 uVeilCol; uniform float uVeilOn,uVeilFar;
 varying vec3 vN; varying vec3 vW; varying vec3 vL; varying vec2 vUv2; varying vec3 vV; varying vec3 vO; varying vec3 vHD;
 uniform float uSkin; uniform float uB[8]; uniform vec4 uSk; uniform vec3 uTone1,uTone2;
 float st(float a,float x){ float w=fwidth(x)*0.8+1e-4; return smoothstep(a-w,a+w,x); }
@@ -129,6 +131,7 @@ void main(){
   if(uFig<0.5){ float y=dot(c,vec3(0.299,0.587,0.114)); c=clamp(y+(c-y)*uSat,0.0,1.0); }
   vec2 v=gl_FragCoord.xy/uRes-0.5; c*=1.0-uVig*smoothstep(0.25,0.75,dot(v,v)*1.9)*(1.0-0.5*uFig);
   if(uGrade.w>0.5){ float l=dot(c,vec3(0.299,0.587,0.114)); c=(c-0.5)*uGrade.x+0.5; c+=vec3(-0.008,0.002,0.016)*(uGrade.y*(1.0-smoothstep(0.12,0.62,l))); c+=vec3(0.014,0.006,-0.008)*(uGrade.z*smoothstep(0.58,0.92,l)); c=clamp(c,0.0,1.0); }
+  if(uVeilOn>0.5 && uFig<0.5 && uOnlyGlow<0.5 && uVeilFar>6.0){ float vd=length(vW-cameraPosition); c=mix(c,uVeilCol,0.22*clamp((vd-6.0)/(uVeilFar-6.0),0.0,1.0)); }   // EFFECTS veil: 0 at 6 m to at most 22 % at the far wall, by the material's own colour; figures and the glow pass are untouched, and the ink hull (another shader) never veils
   c*=1.0-0.15*(1.0-uKeep)*uLead;   // LEADS: what is not the one looked at stands at 0.85 of its brightness, its colour kept (asked blind on five scenes, 27 Dec 2026: the person is found first, 5 of 5); the ink hull is another material and is untouched
   c*=mix(1.0,step(0.5,uGlow)*(1.0-step(0.93,uGlow)*step(uGlow,0.97)),uOnlyGlow);   // 0.95 = lit from inside, no lamp: a room seen through a door throws no halo on what stands in it
   gl_FragColor=vec4(c,a);

@@ -121,7 +121,7 @@ Write the rows of the lines below. A row starts on a word of a line. Answer ONLY
   "insert": null, or in a row of kind insert {"what": "%(insert)s", "text": "the few words on it", "with": "%(with)s or empty"},
   "beats": [{"at": 0.0 to 1.0 of the shot, "who": the number of the person in who, "action": "an action or null", "face": "a face or null", "faces": "you, a name (he may stand outside the picture), away, down, up, shut or null"}],
   "wants": "what somebody in the picture wants or fears now", "sound": "a recording's name or empty"}]}
-Leave out a field that is null or empty: code fills it. An insert row has no who.
+Leave out a field that is null or empty: code fills it. An insert row has no who. "effects": false on a row too serious for a drawn burst or dust.
 THE RULES
 1. A shot is 3 to 4.5 seconds at the longest, 2.9 on average (about 21 a minute); code cuts the longer ones once more, nearer, to about 30 a minute.
 2. People who talk stand together and look at each other; most pictures of a talk hold both. A face alone only for the one moment that counts; between the words somebody DOES something with a thing. The camera looks at ONE person, ONE thing, or "all" (where two are seen together). Write "still" nearly everywhere: code lays a slow push in on more
