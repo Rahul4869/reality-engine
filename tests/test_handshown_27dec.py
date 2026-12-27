@@ -36,7 +36,7 @@ def test_a_long_shot_cut_in_two_keeps_the_hand_too():
     rows = [rows12()[0]]; rows[0]["camera"]["size"] = "waist"; rows[0]["who"][0]["holds"] = "note"; free = copy.deepcopy(rows); free[0]["who"][0]["holds"] = None
     cut, plain = ST.fill(rows, lines, ROOMS), ST.fill(free, lines, ROOMS)
     assert len(cut) > 1 and "face" in [r["camera"]["size"] for r in plain], (len(cut), [r["camera"]["size"] for r in plain])
-    assert all(r["camera"]["size"] == "waist" for r in cut if SR.hands(r, r["camera"]["on"]))
+    assert {r["camera"]["size"] for r in cut} == {"waist"}, [r["camera"]["size"] for r in cut]
 
 
 def test_only_the_one_the_camera_is_on_counts_and_every_word_is_a_real_act():
