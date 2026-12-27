@@ -225,6 +225,7 @@ solo|front|eyes|hero=0:1 solo|front|face|hero=0:1 solo|front|waist|hero=0:1 solo
 def test_a_row_without_near_and_over_gets_the_same_pick_as_before():
     """The pick (15-degree steps o, distance wide) of tests/test_stageshot.py's rows, pinned before this change."""
     want = dict(t.split("=") for t in GOLDEN.split())
+    want.update({"n3|left|face|hero": "4:1", "n5|right|face|hero": "2:1"})      # re-pinned on purpose: a person in front never covers the filmed face (L292, the lone film's camera)
     got = js("const TWOS=[[[-0.1,1.0],[0.2,2.9]],[[-0.1,1.0],[-2.3,2.4]],[[-2.3,1.0],[-2.3,2.4]],[[-0.1,1.0],[2.4,2.5]],[[2.45,1.55],[2.4,2.5]],[[-2.3,2.4],[2.4,2.5]]],"
              " enc=p=>Math.round(p[0]/(Math.PI/12))+':'+p[1], out={};"
              " TWOS.forEach((sp,i)=>{ const two={hero:{x:sp[0][0],z:sp[0][1]},nina:{x:sp[1][0],z:sp[1][1]}};"
