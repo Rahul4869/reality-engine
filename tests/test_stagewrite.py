@@ -174,6 +174,7 @@ def cell(monkeypatch, value):
 
 
 def test_c_comicwrite_calls_the_stage_when_the_cell_says_so_and_a_film_keeps_its_drawer(tmp_path, monkeypatch):
+    for k in ("MOVE_LAW_ON", "PROMISE_ON"): monkeypatch.setitem(core.DEFAULTS, k, ("FALSE", ""))      # steps of 27 Dec 2026 with tests of their own: this writer can neither move nor promise
     cell(monkeypatch, "stage")
     class Both(T.Writer):
         def __init__(self):
