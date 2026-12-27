@@ -109,7 +109,7 @@ def texts(row, title, hook, two):
     tags = ([typed] if typed else []) + [t.lstrip("#") for t in marks(8)] + ["what if"] + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + words
     from whatifs import scenecut as SC
     full = SC.long_of(row); full = f"Full story: https://youtu.be/{full}" if full else None      # a scene of a long film leads to it, never to another
-    desc = "\n".join(x for x in (hook, said, two or None, full, "", how, yt) if x is not None).strip()
+    desc = "\n".join(x for x in ((full, hook, said, two or None) if full else (hook, said, two or None)) + ("", how, yt) if x is not None).strip()
     yt_tags = list(dict.fromkeys(t for t in tags if len(t) <= REL.TAG_MAX))
     terms = terms_for(row, title, hook, words)
     if terms:      # in the tags alone: a list of them in the description is spam by YouTube's own page; the twin above is its one sentence
