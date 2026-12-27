@@ -172,9 +172,11 @@ def test_with_the_mend_kept_the_cuts_at_the_same_factors_go_further(monkeypatch,
     else:
         CF._pays(p, "the script", 0.0, ""); assert p["flags"] == flags, (k, p["flags"], CF.plan_inr())
 
-def test_a_film_of_our_own_stage_buys_no_picture_and_has_room_for_dearer_days(monkeypatch, setting):
+def test_a_film_of_our_own_stage_buys_no_picture_and_its_places_fall_at_dearer_prices(monkeypatch, setting):
+    """New form (28 Dec): a stage film buys no picture, and its painted places now stand in the plan where pictures stood (the plan itself is unchanged and still under the stop at 1.25x). At 1.25x the places seen least fall one at a time down to seven, and the film is then held - never the voice, never the second look."""
     setting("COMIC_DRAWER", "stage"); CF, p = _plan(monkeypatch, 1.25); pl = CF.plan_inr(); assert pl["pictures"] == 0 and pl["all"] < 450
-    CF._pays(p, "the script", 0.0, ""); assert p["flags"] == {}
+    with pytest.raises(CF.Held, match=r"7 skins"): CF._pays(p, "the script", 0.0, "")
+    assert p["flags"] == {}
 
 def test_at_1_3_times_the_cuts_come_in_their_order_and_then_it_is_held_and_never_the_voice_or_the_second_look(monkeypatch):
     CF, p = _plan(monkeypatch, 1.3)
@@ -317,6 +319,7 @@ def _writer(calls):
 
 def test_killed_after_every_step_in_turn_it_goes_on_and_pays_nothing_twice(road, monkeypatch, setting):
     setting("NO_DEAD_SECOND_ON", "FALSE")      # about resuming, not money: on the drawn road these stand-in prices leave no room for the new reading's kept mend
+    setting("COMIC_FILM_MAX_INR", "500")      # new form (28 Dec): with both plots asked (their minimums fit), the plan with plots plus the first step already paid passes the stop on every resume; the stop still bounds what is spent below
     from whatifs import comicfilm as CF
     wrote = []; monkeypatch.setattr(CW, "run", _writer(wrote)); store = SF._store; kept = []
     def dies(p, what, wd, names, note=None): store(p, what, wd, names, note); kept.append(what); raise Killed()

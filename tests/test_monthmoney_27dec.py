@@ -150,7 +150,8 @@ def test_the_film_stop_the_months_count_and_the_card_read_the_one_list(setting, 
     setting("COVER_PAINTED_ON", "FALSE"); without_painted = CF.price_inr(p); setting("COVER_PAINTED_ON", "TRUE")
     assert with_skins - without_painted == pytest.approx(painted_most)                              # ... and the painted covers
     assert CF.stop(p) == min(with_skins, S("COMIC_FILM_MAX_INR", float))                            # one stop, read from the list
-    assert CF.plan_inr()["all"] == pytest.approx(CF.rest_inr({"id": "SC9", "flags": {}}, ""), abs=0.01)
+    skins_usual = next(x["usual_inr"] for x in CG.paid_steps("long") if x["key"] == "skins")
+    assert CF.rest_inr({"id": "SC9", "flags": {}}, "") == pytest.approx(CF.plan_inr()["all"] + skins_usual, abs=0.01)      # new form (28 Dec): the plan is the usual steps, and the rest before the script adds the painted places still planned
     most_total = sum(x["most_inr"] for x in CG.paid_steps("long", most=True))
     kept = G._kept_inr("COMIC_KEEP_INR", S("COMIC_FILM_MAX_INR", float))
     assert G.long_price() == pytest.approx(min(kept, most_total))                                   # the month keeps a film at the list's most

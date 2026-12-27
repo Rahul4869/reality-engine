@@ -36,6 +36,7 @@ def road(monkeypatch, setting, tmp_path):
     R = Road()
     monkeypatch.setattr(CF, "WORK", str(tmp_path / "work"))
     setting("COMIC_ON", "TRUE")
+    setting("COMIC_FILM_MAX_INR", "500")      # new form (28 Dec): both plots are asked where their minimums fit, so the plan with plots passes the script gate on every resume; these tests are about outages, not the stop
     setting("COMIC_DRAWER", "cutout")
     monkeypatch.setattr(CF, "SECONDS", (20.0, 60.0))
     monkeypatch.setattr(CF, "VOICE_S", 10.0)

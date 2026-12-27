@@ -514,11 +514,13 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
 # all read this list; tests/test_monthmoney_27dec.py scans the calls of the paid doors and fails on one with no line here.
 _WSYS = {}
 
-def _step_line(key, what, n, unit_inr, stage, door, most_n=None, most_unit=None, claude=False, role=""):
+def _step_line(key, what, n, unit_inr, stage, door, most_n=None, most_unit=None, claude=False, role="", ahead=1.0, ahead_usual=None, ahead_most=None):
     usual = round(float(n) * float(unit_inr), 2)
     most_inr = round(float(n if most_n is None else most_n) * float(unit_inr if most_unit is None else most_unit), 2)
     return {"key": key, "what": what, "n": n, "unit": "", "unit_inr": round(float(unit_inr), 4), "inr": usual,
-            "usual_inr": usual, "most_inr": most_inr, "stage": stage, "item": None, "calls": {}, "door": door, "claude": bool(claude), "role": role}
+            "usual_inr": usual, "most_inr": most_inr, "ahead_usual_inr": round(usual * ahead, 2) if ahead_usual is None else round(float(ahead_usual), 2),
+            "ahead_most_inr": round(most_inr * ahead, 2) if ahead_most is None else round(float(ahead_most), 2),
+            "stage": stage, "item": None, "calls": {}, "door": door, "claude": bool(claude), "role": role}
 
 def _law_system(CW):
     key = (getattr(CW, "__name__", ""), getattr(CW, "__file__", ""))
@@ -527,16 +529,20 @@ def _law_system(CW):
         except Exception: _WSYS[key] = CW.ROOM
     return _WSYS[key]
 
-def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, pictures=None, no8=False, again=0, voice_cheap=False, silent_s=0.0):
+def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, pictures=None, no8=False, again=0, voice_cheap=False, silent_s=0.0, ahead=False):
     """Every paid step of one long film (kind "long") or of one Short (kind "short"), each with its usual and its
     highest price at today's prices, read from the steps' own prices. Each line: {key, what, n, unit_inr, inr (the
-    one asked for), usual_inr, most_inr, door}. A long film's painted places (skins) stand on their own line: up to
-    SKINS_FILM_MAX new places, each looked at, one more try on a no. Its painted covers stand on theirs: one picture
-    a cover usually, one second try in all at most. Its looks: the check and the door, mend rounds and redraws at most."""
+    one asked for), usual_inr, most_inr, ahead_usual_inr, ahead_most_inr, door}. The ahead figures are the same
+    step written ahead: its Claude calls through Message Batches at half price (comicwrite._ahead_factor), the
+    rest at full price; ahead=True asks for those figures in inr. A long film's painted places (skins) stand on
+    their own line: up to SKINS_FILM_MAX new places, each looked at, one more try on a no. Its painted covers
+    stand on theirs: one picture a cover usually, one second try in all at most. Its looks: the check and the
+    door, mend rounds and redraws at most."""
     if kind == "short":
         out = []
         for l in lines("short", fmt="D"):
             d = dict(l); d["usual_inr"] = l["inr"]; d["most_inr"] = round(float(l.get("most", l["n"])) * float(l["unit_inr"]), 2)
+            d["ahead_usual_inr"] = d["usual_inr"]; d["ahead_most_inr"] = d["most_inr"]
             d["inr"] = d["most_inr"] if most else d["usual_inr"]; d["door"] = _SHORT_DOOR.get(l["key"], "models.ask"); out.append(d)
         return out
     import importlib
@@ -547,21 +553,36 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
     if not S("ENDING_GUESS_ON", bool): steps = [k for k in steps if k != "guess"]      # the ending-guess step is paid only while its cell stands
     if not S("PROMISE_ON", bool): steps = [k for k in steps if k not in ("promise", "promise_pick")]      # 27 Dec 2026: the promise steps are paid only while their cell stands
     if not S("NO_DEAD_SECOND_ON", bool): steps = [k for k in steps if k != "thumb_check"]      # NO_DEAD_SECOND (27 Dec 2026): the thumb check is paid only while its cell stands; the bored mend stands in both
+    _af = getattr(CW, "_ahead_factor", None)
+    def _factor(k, role=None):
+        try: return float(_af(k)) if callable(_af) else 1.0
+        except Exception: return 1.0
+    def _role_factor(role):
+        if not (S("STORY_HALF_PRICE_ON", bool) and S("BATCH_ON", bool)): return 1.0
+        try:
+            if CW.answers(role)[0] != "c": return 1.0
+        except Exception: return 1.0
+        return float(CW.batch_disc()) if hasattr(CW, "batch_disc") else 0.5
     for k in steps:
         n = CW.CALLS.get(k, 1); role = CW.ROLE[k][0]; unit = CW.inr(CW.STEP_INR[k]) / n
         L.append(_step_line(f"writing_{k}", f"the writer's step {k}: {n} call(s)", n, unit, "ai_writing", "models.ask",
-                            most_unit=CW.most(role, system, "", CW.sized(role, unit, system, "")), claude=CW.answers(role)[0] == "c", role=role))
-    rep = CW.repair_inr()
-    L.append(_step_line("writing_laws", "one mend of the paper by the film's laws, usually; repairs at most", 1, rep, "ai_writing", "models.ask", most_n=CW.REPAIRS))
+                            most_unit=CW.most(role, system, "", CW.sized(role, unit, system, "")), claude=CW.answers(role)[0] == "c", role=role, ahead=_factor(k, role)))
+    rep = CW.repair_inr(); laws_role = (CW.ROLE.get("laws") or ("story_writer",))[0]
+    L.append(_step_line("writing_laws", "one mend of the paper by the film's laws, usually; repairs at most", 1, rep, "ai_writing", "models.ask", most_n=CW.REPAIRS,
+                        claude=CW.answers(laws_role)[0] == "c", role=laws_role, ahead=_factor("laws", laws_role)))
     if two_plots:
-        L.append(_step_line("writing_plots", "two plots compete and one is chosen blind (the further spine and the choice between them)", 1, CW.more_inr(CW.OWN_TRIES), "ai_writing", "models.ask"))
+        plots_usual = CW.more_inr(CW.OWN_TRIES)
+        try: plots_ahead = CW.more_inr(CW.OWN_TRIES, ahead=True)
+        except TypeError: plots_ahead = plots_usual
+        L.append(_step_line("writing_plots", "two plots compete and one is chosen blind (the further spine and the choice between them)", 1, plots_usual, "ai_writing", "models.ask",
+                            ahead_usual=plots_ahead, ahead_most=plots_ahead))
     from whatifs import stagewrite as STW
     rsys = None
     try: rsys = STW.rooms_system()
     except Exception: rsys = ""
     L.append(_step_line("writing_rooms", "the rooms of a stage film: the set of each place, with the two covers ordered in the same call", 1, float(STW.ROOMS_INR), "ai_writing", "models.ask",
                         most_unit=CW.most(STW.ROOMS_ROLE, rsys, "", CW.sized(STW.ROOMS_ROLE, float(STW.ROOMS_INR), rsys, "")) if rsys else float(STW.ROOMS_INR),
-                        claude=CW.answers(STW.ROOMS_ROLE)[0] == "c", role=STW.ROOMS_ROLE))
+                        claude=CW.answers(STW.ROOMS_ROLE)[0] == "c", role=STW.ROOMS_ROLE, ahead=_role_factor(STW.ROOMS_ROLE)))
     if S("OWN_SCENES_ON", bool):      # its purse is the step's share (comicfilm._own_moments): at most that, however many moments stand
         L.append(_step_line("writing_moments", "its own scenes for its great moments: a writer's ask and a look at three stills a moment, up to six", 1,
                             CW.inr(CW.STEP_INR["moments"]), "ai_writing", "models.ask+models.ask_vision",
@@ -602,7 +623,7 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
     if S("SHORT_ANSWERS_ON", bool):
         from whatifs import community as COM
         L.append(_step_line("answers", "replies to comments in its first hours: one call a pass", COM.ANSWER_H // COM.ANSWER_GAP_H, COM.answer_inr(), "ai_writing", "models.ask"))
-    for x in L: x["inr"] = x["most_inr"] if most else x["usual_inr"]
+    for x in L: x["inr"] = (x["ahead_most_inr"] if most else x["ahead_usual_inr"]) if ahead else (x["most_inr"] if most else x["usual_inr"])
     return L
 
 _SHORT_DOOR = {"voice": "storyvoice.speak", "stranger": "models.ask_video", "film_judge": "models._gemini", "pictures": "sellers.buy",
@@ -696,14 +717,21 @@ def month_money_text(top=None, now=None):
     A("")
     A("## One long film")
     A("")
-    A("| step | count | usual (Rs) | at most (Rs) |")
-    A("|---|---|---|---|")
-    for x in paid_steps("long"):
-        A(f"| {x['what']} | {x['n']} | {x['usual_inr']:,.2f} | {x['most_inr']:,.2f} |")
+    A("Written ahead, a paper's Claude steps go through Message Batches at half price; due at once, every step is asked directly at full price. Both roads stand below.")
+    A("")
+    A("| step | count | usual, due at once (Rs) | usual, written ahead (Rs) | at most, due at once (Rs) | at most, written ahead (Rs) |")
+    A("|---|---|---|---|---|---|")
+    _long = paid_steps("long")
+    for x in _long:
+        A(f"| {x['what']} | {x['n']} | {x['usual_inr']:,.2f} | {x.get('ahead_usual_inr', x['usual_inr']):,.2f} | {x['most_inr']:,.2f} | {x.get('ahead_most_inr', x['most_inr']):,.2f} |")
     lu = next(x["usual_inr"] for x in plan["lines"] if x["key"] == "long_films") / plan["n_long"]
     lm = next(x["most_inr"] for x in plan["lines"] if x["key"] == "long_films") / plan["n_long"]
-    A(f"| one long film, painted places apart | | {lu:,.2f} | {lm:,.2f} |")
-    A(f"| its stop (the most one film may cost) | | | {S('COMIC_FILM_MAX_INR', float):,.0f} |")
+    _skins_ahead_u = next((x.get("ahead_usual_inr", x["usual_inr"]) for x in _long if x["key"] == "skins"), 0.0)
+    _skins_ahead_m = next((x.get("ahead_most_inr", x["most_inr"]) for x in _long if x["key"] == "skins"), 0.0)
+    lau = sum(x.get("ahead_usual_inr", x["usual_inr"]) for x in _long) - _skins_ahead_u
+    lam = sum(x.get("ahead_most_inr", x["most_inr"]) for x in _long) - _skins_ahead_m
+    A(f"| one long film, painted places apart | | {lu:,.2f} | {lau:,.2f} | {lm:,.2f} | {lam:,.2f} |")
+    A(f"| its stop (the most one film may cost) | | | | | {S('COMIC_FILM_MAX_INR', float):,.0f} |")
     A("")
     A("## One Short")
     A("")
