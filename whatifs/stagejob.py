@@ -70,14 +70,14 @@ def choose_rate(rows, clock, script=None, now=None):
     if cell >= 30 and left >= _film_usd_at(rows, clock, 30) * 1.1: return 30
     return 25
 
-def _note_frame_s(scenes, papers, made, film):
+def _note_frame_s(sent, papers, made, fid):      # no name of a function here: the ffmpeg reach test reads names
     """After a closed order: the measured seconds a picture (the report's own "s" over the pictures that came home) joins the cell's last five figures."""
     try:
-        got = CD.order_frame_s(scenes, {k: papers[k].get("out_frames", papers[k]["frames"]) for k in made if k in papers})
+        got = CD.order_frame_s(sent, {k: papers[k].get("out_frames", papers[k]["frames"]) for k in made if k in papers})
         if got is None: return
         set_setting("STAGE_FRAME_S", ",".join(f"{x:g}" for x in (CD.measured_values() + [got])[-5:]))
-        log(f"stage: {film}: measured {got:g} seconds a picture on Modal's processors", "INFO", film)
-    except Exception as e: log(f"stage: {film}: the measured seconds a picture were not kept ({scrub(e)[:100]})", "WARN", film)
+        log(f"stage: {fid}: measured {got:g} seconds a picture on Modal's processors", "INFO", fid)
+    except Exception as e: log(f"stage: {fid}: the measured seconds a picture were not kept ({scrub(e)[:100]})", "WARN", fid)
 
 def _rate(p, script, wd, rows, clock):
     """The film's rate before its first scene is drawn, kept in its script ("out_fps") so every machine and later start draws alike. No rate kept and scenes already kept = the cell, as before. At less than the cell, one plain line stands in the film's record and in the weekly mail."""

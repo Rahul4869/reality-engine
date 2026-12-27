@@ -111,7 +111,8 @@ def moments(script, v, ask, look, draw, p=None):
 
 
 # ------------------------------------------------------------------ the setting and the steps
-def test_the_setting_and_the_steps_stand(standins):
+def test_the_setting_and_the_steps_stand(standins, setting):
+    setting("ENDING_GUESS_ON", "TRUE"); setting("PROMISE_ON", "TRUE")      # the guessing and promise steps are in the sum while their cells stand
     assert core.DEFAULTS["OWN_SCENES_ON"][0] == "FALSE" and core.S("OWN_SCENES_ON", bool) is True      # ships off until the trial is ruled on; the stand-ins switch it on
     assert CW.STEP_INR["moments"] == 40 and CW.ROLE["moments"][0] == "story_writer"
     assert CF.MINUTES["moments"] > 0
