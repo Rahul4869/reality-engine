@@ -18,6 +18,11 @@ def living(pic, near=.6, green=0, magenta=0, mask=None, hair=None, cloth=None, b
     return {"pic": pic, "near": near, "size": size, "shift": list(shift), "fields": F + list(moves), "lids": list(eyes), "dots": list(dots), **({"green": 1} if green else {}), **({"magenta": 1} if magenta else {}), **({"mask": mask} if mask else {})}
 
 
+def stand(pic, path, near=.5, pin=(.5, .5), **k):
+    """A thing or a figure that stands or goes: path [[t, x, y, how many pictures high, degrees], ...]; pin is the place in the painting that stands there; cell [i, n] takes one field of a sheet."""
+    return {"pic": pic, "near": near, "path": path, "pin": list(pin), **k}
+
+
 def poses(*p, near=.5): return {"near": near, "poses": list(p)}
 
 
@@ -29,9 +34,9 @@ def blinks(at, down=.12, stay=.05, up=.18):
     return [[0, 0]] + [k for t in at for k in ([t, 0], [t + down, 1], [t + down + stay, 1], [t + down + stay + up, 0])]
 
 
-def view(t, layers=None, camera=None, look=None, soft=None, sparks=None, light=None):
-    """One view of a film from second t on: its own layers, or a closer look [x, y, how many times] into the same picture; soft [n, r] puts the first n layers out of focus. The clock runs on, so one sound can lie under all views."""
-    return {"t0": t, **{k: v for k, v in (("layers", layers), ("cam", camera), ("look", look), ("soft", soft), ("sparks", sparks), ("sweep", light)) if v is not None}}
+def view(t, layers=None, camera=None, look=None, soft=None, sparks=None, light=None, fine=None):
+    """One view of a film from second t on: its own layers, or a closer look [x, y, how many times] into the same picture (fine: at most so many times finer it is drawn for it, 1.1 if not said); soft [n, r] puts the first n layers out of focus. The clock runs on, so one sound can lie under all views."""
+    return {"t0": t, **{k: v for k, v in (("layers", layers), ("cam", camera), ("look", look), ("soft", soft), ("sparks", sparks), ("sweep", light), ("fine", fine)) if v is not None}}
 
 
 def film(layers, secs, camera=None, light=(), blink=(), shut=None, rain=None, sparks=(), shade=None, w=1920, h=1080, fps=60, cuts=()):

@@ -22,16 +22,28 @@ def noise(seed=1, beta=2.1, n=1024):
     return _N[seed, beta]
 
 
-def look(a, u, v): n = a.shape[0]; return cv2.remap(a, ((u * n) % n).astype(F), ((v * n) % n).astype(F), cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
+def look(a, u, v):
+    """The field a at the places u, v; it repeats."""
+    n = a.shape[0]; u, v = ((q - np.floor(q)) * n for q in (np.asarray(u, F), np.asarray(v, F))); return cv2.remap(a, u, v, cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
+
+
+def box(m, over=0):
+    """The part of the picture in which something of the mask m lies, as two slices; none = nothing at all."""
+    r, c = np.flatnonzero(m.max(1) > over), np.flatnonzero(m.max(0) > over); return (slice(r[0], r[-1] + 1), slice(c[0], c[-1] + 1)) if len(r) else None
 def xy(im): h, w = im.shape[:2]; return np.meshgrid((np.arange(w, dtype=F) + .5) / w, (np.arange(h, dtype=F) + .5) / w)      # both in widths of the picture
 
 
 def glow(im, m, c, r, k=1.0):
     """Light that spreads: m = where it is bright (0..1), r = how far, in widths."""
-    h, w = im.shape[:2]; s = cv2.resize(m, (w // 4, h // 4), interpolation=cv2.INTER_AREA); s = cv2.GaussianBlur(s, (0, 0), max(.6, r * w / 4)); return im + (cv2.resize(s, (w, h), interpolation=cv2.INTER_LINEAR) * k)[..., None] * c
+    h, w = im.shape[:2]; d = 4 if r * w < 32 else 16; s = cv2.resize(m, (w // d, h // d), interpolation=cv2.INTER_AREA); s = cv2.GaussianBlur(s, (0, 0), max(.6, r * w / d)); return im + (cv2.resize(s, (w, h), interpolation=cv2.INTER_LINEAR) * k)[..., None] * c
 
 
-def lay(im, m, c): m = m[..., None]; return im * (1 - m) + c * m
+def lay(im, m, c):
+    """A colour or a picture c over im where the mask m is; only that part is worked on."""
+    b = box(m)
+    if b is None: return im
+    if (b[0].stop - b[0].start) * (b[1].stop - b[1].start) > .7 * m.size: m = m[..., None]; return im * (1 - m) + c * m
+    k = m[b][..., None]; q = im[b]; out = im.copy(); out[b] = q * (1 - k) + (c[b] if np.ndim(c) == 3 else c) * k; return out
 
 
 def shaped(w, h, parts, K=2):
@@ -213,8 +225,8 @@ def hit(im, q, t):
 
 
 def sun(im, q, t):
-    """The sun; small: between t0 and t1 it shrinks to a marble, and the light of everything already drawn goes with it."""
-    h, w = im.shape[:2]; X, Y = xy(im); x, y = q["at"][0], q["at"][1] * h / w; u = float(sm((t - q["t0"]) / (q["t1"] - q["t0"]))); r = q["r"][0] * (q["r"][1] / q["r"][0]) ** u; im = im * (1 - q.get("dark", .85) * u); d = np.hypot(X - x, Y - y); a = np.arctan2(Y - y, X - x); n = look(noise(61, 1.5), np.cos(a) * .25 + .5 + d * .2, np.sin(a) * .25 + .5 - t * .15); fl = sm((1 + .42 * n * (1 + .5 * u) - d / r) / .10); im = im + (np.exp(-d / (r * 1.6 + .01)) * .9 + np.exp(-d / .30) * .5 * (1 - .8 * u))[..., None] * col(70, 170, 255); im = lay(im, fl, col(20, 130, 255)); s = look(noise(62, 1.8), (X - x) / r * .12 + .5 + .02 * t, (Y - y) / r * .12 + .5); disc = sm((r - d) / (.02 * r + .001)); im = lay(im, disc, mix(mix(col(40, 165, 255), col(110, 225, 255), sm((s - .35) / .06)[..., None]), col(235, 252, 255), sm((s - .62) / .06)[..., None])); return glow(im, disc, col(60, 150, 235), .03, .6)
+    """The sun; fire 0: calm, without flames; small: between t0 and t1 it shrinks to a marble, and the light of everything already drawn goes with it."""
+    h, w = im.shape[:2]; X, Y = xy(im); x, y = q["at"][0], q["at"][1] * h / w; u = float(sm((t - q["t0"]) / (q["t1"] - q["t0"]))); r = q["r"][0] * (q["r"][1] / q["r"][0]) ** u; im = im * (1 - q.get("dark", .85) * u); d = np.hypot(X - x, Y - y); a = np.arctan2(Y - y, X - x); n = look(noise(61, 1.5), np.cos(a) * .25 + .5 + d * .2, np.sin(a) * .25 + .5 - t * .15); fl = sm((1 + .42 * n * (1 + .5 * u) - d / r) / .10) * q.get("fire", 1); im = im + (np.exp(-d / (r * 1.6 + .01)) * .9 + np.exp(-d / .30) * .5 * (1 - .8 * u))[..., None] * col(70, 170, 255); im = lay(im, fl, col(20, 130, 255)); s = look(noise(62, 1.8), (X - x) / r * .12 + .5 + .02 * t, (Y - y) / r * .12 + .5); disc = sm((r - d) / (.02 * r + .001)); im = lay(im, disc, mix(mix(col(40, 165, 255), col(110, 225, 255), sm((s - .35) / .06)[..., None]), col(235, 252, 255), sm((s - .62) / .06)[..., None])); return glow(im, disc, col(60, 150, 235), .03, .6)
 
 
 PIECES = {f.__name__: f for f in (sky, city, stars, giant, earth, meteor, man, ground, bolts, embers, lines, hit, sun)}

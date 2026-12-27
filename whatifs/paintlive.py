@@ -1,6 +1,6 @@
 """A PAINTING THAT LIVES: layers in depth, each bent by fields of its own (hair, cloth, breath, eyelids, a drink that sinks), with rain, light and camera. See docs/CURRENT/SYSTEM.md."""
 # usage: python -m whatifs.paintlive PLAN.json OUT_FOLDER [from to]      writes f00000.jpg ...; places are shares of the picture (0..1, 0..1), sizes shares of its width
-# plan: w h fps secs, cam {push slide ease}, layers from the back to the front: {pic, green | magenta, mask, near, fields, lids, dots} | {poses} (whatifs/poses.py) | {piece} (whatifs/skyfx.py), rain {n, stop, wind, col}, sweep [{x0 x1 t0 t1 w top col k}], sparks [{at n t0 speed}], shade k, soft [n, r] = the first n layers out of focus, cuts [{t0, look [x, y, times], and anything of the plan}] = several views on one clock
+# plan: w h fps secs, cam {push slide ease}, layers from the back to the front: {pic, green | magenta, mask, cell [i, n] = the i-th of n equal fields side by side ([i, n, pad]: wider by pad fields on both sides), path [[t, x, y, how high, degrees], ...] + pin = a thing on its own way, near, fields, lids, dots, freeze = the second at which its fields stand still, disc | hole [x, y, r] = only this circle of it, or all but it} | {poses} (whatifs/poses.py) | {piece} (whatifs/skyfx.py), rain {n, stop, wind, col}, sweep [{x0 x1 t0 t1 w top col k}], sparks [{at n t0 speed}], shade k, soft [n, r] = the first n layers out of focus, cuts [{t0, look [x, y, times] or the way of the camera [[t, x, y, times], ...] with all pieces, and anything of the plan}] = several views on one clock
 # fields: wave {still, r, amp, f, len, lean} = everything outside the polygon "still" swings, the more the farther from it | pull {at r d} | turn {at r deg} | swell {at r k} | burst {at r amp f len}; each with when {f ph} or {t0 t1} or {shake}, and "in" (a polygon it stays in)
 import json, math, os, sys
 import cv2, numpy as np
@@ -22,12 +22,22 @@ def poly(p, w, h, soft=0):
     m = np.zeros((h, w), np.uint8); cv2.fillPoly(m, [np.round(np.array(p) * [w, h]).astype(np.int32)], 255); return cv2.GaussianBlur(m, (0, 0), soft).astype(np.float32) / 255 if soft else m
 
 
+def one_of(im, i, n, pad=0):
+    """The i-th of n equal fields of a sheet, wider by pad fields on both sides; what belongs to a neighbour's figure is painted over with the plain ground; figures that touch are parted at the border of their fields."""
+    h, w = im.shape[:2]; c = w / n; q = im[:, :, :3].astype(np.int16); ground = np.median(q[2:max(6, h // 100)].reshape(-1, 3), axis=0); m = (np.abs(q - ground).max(2) > 60).astype(np.uint8); k, lab = cv2.connectedComponents(m, connectivity=8); F = np.minimum((np.arange(w) / c).astype(int), n - 1); M = np.stack([np.bincount(lab[:, F == f].ravel(), minlength=k) for f in range(n)]); far = M[i] < .35 * M.max(0); far[0] = False; both = (M >= .35 * M.max(0)).sum(0) > 1; both[0] = False
+    out = far[lab] | both[lab] & (F != i); own = cv2.dilate((~out & (m > 0)).astype(np.uint8), np.ones((5, 5))); bad = (cv2.dilate(out.astype(np.uint8), np.ones((5, 5))) > 0) & (own == 0); im = im.copy(); im[:, :, :3][bad] = ground; a, b = int(round((i - pad) * c)), int(round((i + 1 + pad) * c)); im = im[:, max(0, a):min(w, b)]
+    return cv2.copyMakeBorder(im, 0, 0, max(0, -a), max(0, b - w), cv2.BORDER_CONSTANT, value=[float(v) for v in ground] + [0] * (im.shape[2] - 3)) if a < 0 or b > w else im
+
+
 class Layer:
     def __init__(self, L, folder):
         self.L = L; im = cv2.imread(os.path.join(folder, L["pic"]), cv2.IMREAD_UNCHANGED); assert im is not None, f"no picture {L['pic']}"
+        if L.get("cell"): im = one_of(im, *L["cell"])
         im = self.fitted(im, L.get("fit")); self.rgb = im[:, :, :3].astype(np.float32); h, w = self.h, self.w = im.shape[:2]; a = im[:, :, 3].astype(np.float32) / 255 if im.shape[2] == 4 else np.ones((h, w), np.float32)
-        if L.get("green") or L.get("magenta"): a = self.keyed(bool(L.get("magenta")))
+        if L.get("green") or L.get("magenta"): a = self.cut(bool(L.get("magenta")))
         if L.get("mask"): a = cv2.imread(os.path.join(folder, L["mask"]), 0); a = cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+        for k in ("disc", "hole"):
+            if L.get(k): x, y, r = L[k]; X, Y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32)); m = np.clip(r * w - np.hypot(X - x * w, Y - y * h) + .5, 0, 1); a = a * (m if k == "disc" else 1 - m)
         self.a = a; self.F = [self.field(f, i) for i, f in enumerate(L.get("fields", []))]; self.lids = [self.lid(e) for e in L.get("lids", [])]
 
     @staticmethod
@@ -35,7 +45,7 @@ class Layer:
         """A painting shown much smaller than it was painted is made small once, so that its ink lines do not flicker."""
         k = (tall or 1e9) / im.shape[0]; return cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else im
 
-    def keyed(self, magenta=False):
+    def cut(self, magenta=False):
         """The figure cut from plain green, or from plain magenta if it wears green; what is left of that colour at its edge is taken out."""
         b, g, r = cv2.split(self.rgb); over = np.minimum(b, r) - g if magenta else g - np.maximum(b, r); a = 1 - smooth((over - 28) / 70); x = np.maximum(over, 0) * (1 - 0.12 * a) * (cv2.dilate(1 - a, np.ones((9, 9))) > 0.02)
         for c in ((0, 2) if magenta else (1,)): self.rgb[:, :, c] -= x
@@ -56,7 +66,7 @@ class Layer:
 
     def moved(self, t):
         """By how many pixels every point of the painting has moved at second t."""
-        w = self.w; dx = np.zeros((self.h, w), np.float32); dy = np.zeros_like(dx)
+        w = self.w; dx = np.zeros((self.h, w), np.float32); dy = np.zeros_like(dx); z = self.L.get("freeze", 1e9); t = min(t, z)
         for g in self.F:
             f, m, i = g["f"], g["m"], g["i"]; k = f["kind"]
             if k == "wave": o = 2 * np.pi * f["f"] * t; gust = 0.75 + 0.45 * math.sin(1.9 * t + i) * math.sin(0.83 * t + 1); s = np.sin(o - g["p"]); c = np.sin(1.31 * o - 0.8 * g["p"] + 1.1); a = f["amp"] * w * gust; lean = f.get("lean", [0, 0]); dx += m * (a * (0.65 * s + 0.35 * c) + lean[0] * w * (gust - 0.75)); dy += m * (a * 0.7 * (0.5 * s - 0.5 * c) + lean[1] * w * (gust - 0.75)); continue
@@ -115,9 +125,21 @@ def rain(im, R, t, part, s):
     a = (o.astype(np.float32) / 255 * al * (1 + .5 * (1 - sp)))[..., None]; return im * (1 - np.minimum(a, 1)) + np.array(R.get("col", [255, 240, 205]), np.float32) * np.minimum(a, 1)
 
 
+def keyed(K, t):
+    """Where something is at second t whose places are given as keys [[t, a, b, ...], ...]: it runs smoothly through all of them and rests at the first and the last."""
+    K = [k if len(k) == max(map(len, K)) else list(k) + [0] * (max(map(len, K)) - len(k)) for k in K]; T = np.array([k[0] for k in K], float); V = np.array([k[1:] for k in K], float)
+    if t <= T[0] or len(K) == 1: return V[0]
+    if t >= T[-1]: return V[-1]
+    i = int(np.searchsorted(T, t, "right")) - 1; s = np.diff(V, axis=0) / np.diff(T)[:, None]; m = np.zeros_like(V); a, b = s[:-1], s[1:]; m[1:-1] = np.where(a * b > 0, np.sign(a) * np.minimum(np.abs(a + b) / 2, 2.5 * np.minimum(np.abs(a), np.abs(b))), 0); h = T[i + 1] - T[i]; u = (t - T[i]) / h
+    return (1 + 2 * u) * (1 - u) ** 2 * V[i] + u * (1 - u) ** 2 * h * m[i] + u * u * (3 - 2 * u) * V[i + 1] + u * u * (u - 1) * h * m[i + 1]
+
+
+def valued(q, t): return {k: float(keyed(v["keys"], t)[0]) if isinstance(v, dict) and "keys" in v else v for k, v in q.items()}      # a number of a piece may be {"keys": [[t, value], ...]}
+
+
 def view(P, i):
     """The plan of one view: what it does not say itself it has from the whole plan; the clock runs on."""
-    V = P["cuts"]; Q = {**{k: v for k, v in P.items() if k != "cuts"}, **V[i], "span": [V[i]["t0"], V[i + 1]["t0"] if i + 1 < len(V) else P["secs"]]}; z = min(2, max(1, Q["look"][2])) if Q.get("look") else 1; Q["w"], Q["h"] = int(round(P["w"] * z)), int(round(P["h"] * z)); return Q
+    V = P["cuts"]; Q = {**{k: v for k, v in P.items() if k != "cuts"}, **V[i], "span": [V[i]["t0"], V[i + 1]["t0"] if i + 1 < len(V) else P["secs"]]}; q = Q.get("look"); z = 1 if not q else min(Q.get("fine", 1.1), max(k[3] for k in q)) if isinstance(q[0], list) else min(2, max(1, q[2])); Q["w"], Q["h"] = int(round(P["w"] * z)), int(round(P["h"] * z)); return Q
 
 
 def closer(im, q, w, h):
@@ -132,13 +154,14 @@ def stage(P, folder):
 
 
 def draw(P, layers, n):
-    if P.get("cuts"): i = sum(c["t0"] <= n / P["fps"] + 1e-6 for c in P["cuts"]) - 1; Q = view(P, i); im = draw(Q, layers[i], n); return closer(im, Q["look"], P["w"], P["h"]) if Q.get("look") else im
+    if P.get("cuts"): i = sum(c["t0"] <= n / P["fps"] + 1e-6 for c in P["cuts"]) - 1; Q = view(P, i); im = draw(Q, layers[i], n); q = Q.get("look"); return closer(im, keyed(q, n / P["fps"]) if isinstance(q[0], list) else q, P["w"], P["h"]) if q else im
     w, h, t = P["w"], P["h"], n / P["fps"]; T = P.get("span", [0, P["secs"]]); u = (t - T[0]) / max(1e-6, T[1] - T[0]); C = P.get("cam", {}); e = 1 - (1 - u) ** 2 if C.get("ease") == "out" else float(smooth(u)) if C.get("ease") == "io" else u; z = C.get("push", [1.03, 1.12]); z = z[0] + (z[1] - z[0]) * e; sl = np.array(C.get("slide", [0, 0]), float) * e; at = C.get("at", [.5, .5]); X, Y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32)); out = np.zeros((h, w, 3), np.float32); shut = shut_at(P, t); R = P.get("rain"); front = None
     for j, L in enumerate(layers):
         if P.get("soft") and j == P["soft"][0]: out = cv2.GaussianBlur(out, (0, 0), P["soft"][1] * w)
-        if isinstance(L, dict): from whatifs.skyfx import PIECES; out = PIECES[L["piece"]](out, L, t).astype(np.float32); continue
+        if isinstance(L, dict): from whatifs.skyfx import PIECES; out = PIECES[L["piece"]](out, valued(L, t), t).astype(np.float32); continue
         near = L.L.get("near", 0); k = (1 + (z - 1) * (.45 + near)) * L.L.get("size", 1)
         if hasattr(L, "now"): out = acted(out, L, t, P["fps"], k, at, sl * (near - .3) * w, shut); continue
+        if "path" in L.L: out = placed(out, L, t, k, at, sl * (near - .3) * w, shut); continue
         W, H = L.w, L.h; f = max(w / W, h / H) * k; cx, cy = at[0] * W, at[1] * H; ox, oy = sl * (near - .3) * w + np.array(L.L.get("shift", [0, 0])) * w; px, py = (X - at[0] * w - ox) / f + cx, (Y - at[1] * h - oy) / f + cy; px, py = px.astype(np.float32), py.astype(np.float32)
         if L.F: dx, dy = L.moved(t); sx = cv2.remap(dx, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); sy = cv2.remap(dy, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); px, py = (px - sx).astype(np.float32), (py - sy).astype(np.float32)
         a = cv2.remap(L.a, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[..., None]
@@ -151,6 +174,15 @@ def draw(P, layers, n):
         if q.get("t0", 0) <= t <= q.get("t1", 1e9): out = sparks(out, q, t, w)
     if R: out = rain(out, R, t, 2, 0) if len(layers) == 1 else rain(rain(out, {**R, "n": R["n"] * .5}, t, 1, 0), R, t, 2, 0)
     return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def placed(out, L, t, k, at, o, shut):
+    """A thing or a figure on its own path: its pin (a place in the painting) stands at x, y of the picture, it is so many pictures high, and turned by so many degrees."""
+    h, w = out.shape[:2]; q = np.r_[keyed(L.L["path"], t), 0, 0][:4]; f = q[2] * h / L.h; a = math.radians(q[3]); c, s = math.cos(a) / f, math.sin(a) / f; pin = L.L.get("pin", [.5, .5]); X, Y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32)); X, Y = (X - at[0] * w - o[0]) / k + (at[0] - q[0]) * w, (Y - at[1] * h - o[1]) / k + (at[1] - q[1]) * h; px, py = (c * X + s * Y + pin[0] * L.w).astype(np.float32), (c * Y - s * X + pin[1] * L.h).astype(np.float32)
+    if L.F: dx, dy = L.moved(t); sx, sy = (cv2.remap(d, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) for d in (dx, dy)); px, py = px - sx, py - sy
+    m = cv2.remap(L.a, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0) * L.L.get("a", 1); from whatifs.skyfx import box, lay; b = box(m)
+    if b is None: return out
+    see = np.zeros_like(out); see[b] = cv2.remap(L.seen(t, shut), px[b], py[b], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); return lay(out, m, see)
 
 
 def acted(out, A, t, fps, k, at, o, shut):
@@ -169,7 +201,7 @@ def layer(x, folder, w=1920, h=1080):
     """One layer of a plan: a piece of the sky, a being in poses, or a painting."""
     if "piece" in x: return x
     if "poses" in x: from whatifs.poses import Acts; return Acts(x, folder, h, w)
-    return Layer(x, folder)
+    return Layer({**x, "fit": 1.25 * h * max(k[3] for k in x["path"])} if "path" in x and "fit" not in x else x, folder)
 
 
 def sweep_x(P, t):

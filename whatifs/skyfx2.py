@@ -2,7 +2,7 @@
 # they are called by whatifs/skyfx.py like the others: {"piece": "wave" | "knee" | "swords" | "snow" | "mouth", ...}; colours are blue, green, red
 import math
 import cv2, numpy as np
-from whatifs.skyfx import F, INK, col, glow, lay, look, mix, noise, out3, shaped, sm, xy
+from whatifs.skyfx import box, F, INK, col, glow, lay, look, mix, noise, out3, shaped, sm, xy
 
 
 def shifted(m, dx, dy): h, w = m.shape; return cv2.warpAffine(m, np.float32([[1, 0, dx * w], [0, 1, dy * w]]), (w, h), borderMode=cv2.BORDER_REPLICATE)
@@ -59,8 +59,11 @@ def puffs(im, q, z, C, far, X, Y):
     for _, x, y, r in sorted(B):                                                                               # the higher ones stand behind
         for k, ox, oy, s in ((1, 0, 0, 1.0), (2, -.10, -.16, .80), (3, -.24, -.40, .42)):
             if r > .0012: cv2.circle(T, (int((x + ox * r) * w * K), int((y + oy * r) * w * K)), max(1, int(r * s * w * K)), k, -1)
-    R = lambda i, u, v, e: look(noise(i, 3.0), X * u, Y * v + .11 * z) + e * (look(noise(i + 3, 2.3), X * u * 1.6 + .06 * z, Y * v * 1.6) - .5); n, n2, f = R(83, 3.4, 3.4, .75), R(84, 3.4, 3.4, .75), R(85, 2.6, 3.8, .30); k = .030 * H ** .5; mx, my = ((X + k * (n - .5)) * w * K - .5).astype(F), ((Y + k * (n2 - .5)) * w * K - .5).astype(F); at = lambda i: cv2.remap((T >= i).astype(F), mx, my, cv2.INTER_LINEAR); hole = sm((f - .10 - .30 * float(sm((z - .15) / 1.5)) - .9 * np.clip(yb - Y, 0, .3)) / (6 / w)); foot = sm((yb + .012 + .02 * (n - .5) - Y) * w / 3); m = [at(i) * hole * foot for i in (1, 2, 3)]
-    ink = cv2.dilate(m[0], cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, round(.0011 * w)) + 1,) * 2)); im = lay(im, ink * (.45 if far else .85), INK); im = lay(im, m[0], C[0]); im = lay(im, m[1], C[1]); return lay(im, m[2], C[2])
+    b = box(T)
+    if b is None: return im
+    k = .030 * H ** .5; e = int((.9 * k + .003) * w) + 3; b = tuple(slice(max(0, s.start // K - e), min(m, s.stop // K + e)) for s, m in zip(b, (h, w))); X, Y, whole, im = X[b], Y[b], im.copy(), im[b]
+    R = lambda i, u, v, e: look(noise(i, 3.0), X * u, Y * v + .11 * z) + e * (look(noise(i + 3, 2.3), X * u * 1.6 + .06 * z, Y * v * 1.6) - .5); n, n2, f = R(83, 3.4, 3.4, .75), R(84, 3.4, 3.4, .75), R(85, 2.6, 3.8, .30); mx, my = ((X + k * (n - .5)) * w * K - .5).astype(F), ((Y + k * (n2 - .5)) * w * K - .5).astype(F); at = lambda i: cv2.remap((T >= i).astype(F), mx, my, cv2.INTER_LINEAR); hole = sm((f - .10 - .30 * float(sm((z - .15) / 1.5)) - .9 * np.clip(yb - Y, 0, .3)) / (6 / w)); foot = sm((yb + .012 + .02 * (n - .5) - Y) * w / 3); m = [at(i) * hole * foot for i in (1, 2, 3)]
+    ink = cv2.dilate(m[0], cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, round(.0011 * w)) + 1,) * 2)); im = lay(im, ink * (.45 if far else .85), INK); im = lay(im, m[0], C[0]); im = lay(im, m[1], C[1]); whole[b] = lay(im, m[2], C[2]); return whole
 
 
 def knee(im, q, t):

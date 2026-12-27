@@ -14,13 +14,17 @@ def ripple(im, q, t):
     if B and t > B:
         torn = (t - B) / (T - B)
         if torn >= 1: return im
-    p = way((min(t, B) if B else t) / go - q["t0"] / go) * (1 - torn ** 1.3); late = math.exp(-max(0, u - go) * q.get("fade", 2.2)); L = col(*q.get("col", [60, 190, 255])); W = col(*q.get("light", [205, 248, 255])); n = look(noise(101, 2.2), X * .9 + .05 * t, Y * .9); fine = look(noise(102, 1.6), X * 1.5, Y * 1.5)
-    vx, vy = (x1 - x0) / D, (y1 - y0) / D; al, pr = (X - x0) * vx + (Y - y0) * vy, -(X - x0) * vy + (Y - y0) * vx; b = np.zeros_like(X); env = np.zeros_like(X); s = np.full_like(X, -1.0); fx, fy = np.full_like(X, vx), np.full_like(X, vy); cone = np.ones_like(X)
+    p = way((min(t, B) if B else t) / go - q["t0"] / go) * (1 - torn ** 1.3); late = math.exp(-max(0, u - go) * q.get("fade", 2.2))
+    if late < .012: return im
+    L = col(*q.get("col", [60, 190, 255])); W = col(*q.get("light", [205, 248, 255])); n = look(noise(101, 2.2), X * .9 + .05 * t, Y * .9); fine = look(noise(102, 1.6), X * 1.5, Y * 1.5)
+    vx, vy = (x1 - x0) / D, (y1 - y0) / D; al, pr = (X - x0) * vx + (Y - y0) * vy, -(X - x0) * vy + (Y - y0) * vx; b = np.zeros_like(X); s = np.full_like(X, -1.0); fx, fy = np.full_like(X, vx), np.full_like(X, vy); cone = np.ones_like(X)
     half = q.get("half")
     for i in range(q.get("n", 7)):                                                                             # hoops that fly one behind the other and grow; the near half of each is thick, the far half thin
         e = p - i * q.get("gap", .085) * (1 - .4 * torn)
         if e <= .012: continue
-        R = (.012 + q.get("wide", .15) * e ** .8) * (1 + .10 * math.sin(9 * t - i)); c = al - e * D; k = np.hypot(c / (R * .30), pr / R) + 1e-5; away = np.abs(k - 1) * R * (.30 + .70 * np.abs(pr / R / k)); th = (.0035 + .010 * e) * q.get("thin", 1) * (1 - .085 * i) * (.55 + .45 * np.tanh(c / (R * .12))) * (.80 + .7 * (n - .5)); m = sm((th - away) / (.0012 + .15 * th) + .5) * (1 - .10 * i); m = m if not half else m * sm((c if half == "near" else -c) / (R * .03) + .7); b = np.maximum(b, m); env = np.maximum(env, sm((1.15 - k) / .3)); s = np.maximum(s, np.where(k < 1.25, (p - e) * D + .001, -1))
+        R = (.012 + q.get("wide", .15) * e ** .8) * (1 + .10 * math.sin(9 * t - i)); x, y = x0 + vx * e * D, y0 + vy * e * D; o = 1.3 * R; z = (slice(max(0, int((y - o) * w)), max(0, int((y + o) * w) + 2)), slice(max(0, int((x - o) * w)), max(0, int((x + o) * w) + 2)))
+        if b[z].size == 0: continue
+        c, pz = al[z] - e * D, pr[z]; k = np.hypot(c / (R * .30), pz / R) + 1e-5; away = np.abs(k - 1) * R * (.30 + .70 * np.abs(pz / R / k)); th = (.0035 + .010 * e) * q.get("thin", 1) * (1 - .085 * i) * (.55 + .45 * np.tanh(c / (R * .12))) * (.80 + .7 * (n[z] - .5)); m = sm((th - away) / (.0012 + .15 * th) + .5) * (1 - .10 * i); m = m if not half else m * sm((c if half == "near" else -c) / (R * .03) + .7); b[z] = np.maximum(b[z], m); s[z] = np.maximum(s[z], np.where(k < 1.25, (p - e) * D + .001, -1))
     wake = sm((p * D - al) / .02) * sm(al / .03) * np.exp(-(pr / (.012 + q.get("wide", .15) * np.clip(al / D, 0, 1) ** .8)) ** 2 * 1.4) * (half != "near"); s = np.maximum(s, np.where(wake > .2, np.maximum(p * D - al, .001), -1))
     H = q.get("horizon")
     if H is not None:                                                                                          # over ground or water the rings lie flat and grow narrow with the distance
