@@ -2,7 +2,7 @@
 # Called by shorts2.voice for a story only. The voice is eleven.ElevenBackend, as for every Short (its money doors, its cache, its word timings); new here: more than one speaker, the tones, and the clock. A shot
 # lasts as long as the story planned it, or as long as its words need; nobody speaks in a silence; a line marked `spare` is left out when the film would run past its length.
 from __future__ import annotations
-import hashlib, json, os, shutil
+import hashlib, json, os, re, shutil, subprocess, tempfile
 import numpy as np
 from whatifs.core import S, log
 from whatifs import storyshort as ST, storysound as SS
@@ -103,9 +103,133 @@ def _faster(x, pace, base):
     y = sf.read(b, dtype="float32")[0]; os.remove(a); os.remove(b); return y
 
 KEPT = ("kept_voice.wav", "kept_voice.json")      # the spoken story beside the film's pieces, in their archive too (storypics.save): a job that was killed after its voice had to pay it again (25 Dec 2026)
+AGE_FILTERS = {      # 27 Dec 2026: heard and judged by ear per voice kind of storysound.CAST (every other kind and NARRATOR: untouched byte for byte)
+    "CHILD": "rubberband=pitch=1.33484:formant=shifted:pitchq=quality:channels=together",
+    "MAN": "rubberband=pitch=0.89090:formant=shifted:pitchq=quality:channels=together",
+    "OLDMAN": "rubberband=pitch=0.89090:formant=shifted:pitchq=quality:channels=together,vibrato=f=6:d=0.12",
+    "OLDWOMAN": "rubberband=pitch=0.94387:formant=preserved:pitchq=quality:channels=together,vibrato=f=7:d=0.18,tremolo=f=6.5:d=0.18",
+}
+AGE_LEAD_S, AGE_TAIL_S, AGE_PAD_S, AGE_EDGE_S = 0.05, 0.12, 0.2, 0.03
+GAP_AFTER_S, GAP_BEFORE_S, GAP_MIN_S = 0.25, 0.12, 0.3
+_SOUND_TAG_RE = re.compile(r"\b(laugh\w*|chuckle\w*|giggle\w*|snort\w*|sigh\w*|breath\w*|exhal\w*|inhal\w*|gasp\w*|sob\w*|cry\w*|weep\w*|pant\w*|cough\w*|groan\w*|yawn\w*|huff\w*|puff\w*|sniff\w*)\b", re.I)
+_HAS_RB = None
+_NO_RB_LOGGED = False
+
+
+def has_rubberband():
+    """True when this machine's ffmpeg includes the rubberband audio filter (cached)."""
+    global _HAS_RB
+    if _HAS_RB is not None: return _HAS_RB
+    try:
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True, timeout=15)
+        _HAS_RB = "rubberband" in (r.stdout or "")
+    except Exception:
+        _HAS_RB = False
+    return _HAS_RB
+
+
+def _has_sound_tag(meta, row):
+    """True when a line's own mark, direction, events/curve/tag, or inline [tag] asks for a sound (laugh, breath, sigh, etc.)."""
+    m = meta or {}
+    parts = [str(m.get("mark") or ""), str(m.get("direction") or row.get("direction") or ""), str(m.get("tag") or row.get("tag") or "")]
+    for k in ("events", "curve"):
+        parts.extend(str(x) for x in (m.get(k) or ()))
+    txt = str(m.get("text") if m.get("text") is not None else row.get("text") or "")
+    parts.extend(re.findall(r"\[([^\]]+)\]", txt))
+    return any(_SOUND_TAG_RE.search(p) for p in parts if p)
+
+
+def _filter_piece(seg, sr, af):
+    """Treat one line's slice through ffmpeg with 0.2 s leading silence pad, exact sample length, matched RMS, and 30 ms soft edges."""
+    import soundfile as sf
+    n = len(seg)
+    if n <= 0: return seg.copy()
+    pad = int(round(AGE_PAD_S * sr))
+    padded = np.concatenate([np.zeros(pad, np.float32), np.asarray(seg, np.float32)])
+    with tempfile.TemporaryDirectory(prefix="sv_age_") as td:
+        src, dst = os.path.join(td, "in.wav"), os.path.join(td, "out.wav")
+        sf.write(src, padded, sr, subtype="FLOAT")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-af", af, "-ar", str(sr), "-ac", "1", "-c:a", "pcm_f32le", dst], check=True, timeout=120)
+        y, _r = sf.read(dst, dtype="float32")
+        if y.ndim > 1: y = y.mean(1).astype(np.float32)
+    y = y[pad:pad + n]
+    if len(y) < n: y = np.pad(y, (0, n - len(y))).astype(np.float32)
+    r_in = float(np.sqrt(np.mean(np.asarray(seg, np.float64) ** 2)))
+    r_out = float(np.sqrt(np.mean(np.asarray(y, np.float64) ** 2)))
+    if r_in > 1e-9 and r_out > 1e-9: y = (y * (r_in / r_out)).astype(np.float32)
+    edge = min(int(round(AGE_EDGE_S * sr)), n // 2)
+    if edge > 0:
+        w = (0.5 - 0.5 * np.cos(np.pi * np.linspace(0.0, 1.0, edge, dtype=np.float64))).astype(np.float32)
+        y = y.copy()
+        y[:edge] = seg[:edge] * (1.0 - w) + y[:edge] * w
+        y[n - edge:] = y[n - edge:] * (1.0 - w) + seg[n - edge:] * w
+    return y
+
+
+def age_track(raw, sr, rows, kinds, metas=None):
+    """Apply per-line age filters (storysound.CAST kind) and inter-line gap silencing on a copy of the assembled track before loudness."""
+    global _NO_RB_LOGGED
+    if not S("STORY_AGES_ON", bool) or not len(raw) or not rows: return raw
+    out = np.array(raw, dtype=np.float32, copy=True)
+    total_s = len(out) / float(sr)
+    bounds = []
+    for r in rows:
+        ws = r.get("words") or []
+        w0 = float(ws[0]["s"]) if ws else float(r.get("start", 0.0))
+        w1 = float(ws[-1]["e"]) if ws else float(r.get("end", w0))
+        bounds.append((w0, max(w0, w1)))
+    row_kinds = []
+    for r in rows:
+        sp = str(r.get("speaker") or "")
+        row_kinds.append(str(kinds.get(sp) or kinds.get(sp.upper()) or "").upper())
+    if any(k in AGE_FILTERS for k in row_kinds):
+        if not has_rubberband():
+            if not _NO_RB_LOGGED:
+                _NO_RB_LOGGED = True
+                log("storyvoice: ffmpeg has no rubberband filter; keeping untreated voices", "WARN")
+        else:
+            prev_end_s = 0
+            for idx, (r, kind) in enumerate(zip(rows, row_kinds)):
+                if kind not in AGE_FILTERS: continue
+                w0, w1 = bounds[idx]
+                prev_w1 = bounds[idx - 1][1] if idx > 0 else 0.0
+                next_w0 = bounds[idx + 1][0] if idx + 1 < len(rows) else total_s
+                lo_lim = (prev_w1 + w0) / 2.0 if (idx > 0 and prev_w1 < w0) else (prev_w1 if idx > 0 else 0.0)
+                hi_lim = (w1 + next_w0) / 2.0 if (idx + 1 < len(rows) and w1 < next_w0) else (next_w0 if idx + 1 < len(rows) else total_s)
+                t_lo = max(0.0, lo_lim, w0 - AGE_LEAD_S)
+                t_hi = min(total_s, hi_lim, w1 + AGE_TAIL_S)
+                i0 = max(prev_end_s, int(round(t_lo * sr)))
+                i1 = min(len(out), int(round(t_hi * sr)))
+                if i1 <= i0: continue
+                try:
+                    out[i0:i1] = _filter_piece(raw[i0:i1], sr, AGE_FILTERS[kind])
+                except (OSError, subprocess.SubprocessError) as e:
+                    if not _NO_RB_LOGGED:
+                        _NO_RB_LOGGED = True
+                        log(f"storyvoice: ffmpeg rubberband filter failed ({type(e).__name__}); keeping untreated voice", "WARN")
+                    break
+                prev_end_s = i1
+    for idx in range(len(rows) - 1):
+        g0 = bounds[idx][1] + GAP_AFTER_S
+        g1 = bounds[idx + 1][0] - GAP_BEFORE_S
+        if g1 - g0 < GAP_MIN_S: continue
+        m0 = metas[idx] if metas and idx < len(metas) else None
+        m1 = metas[idx + 1] if metas and idx + 1 < len(metas) else None
+        if _has_sound_tag(m0, rows[idx]) or _has_sound_tag(m1, rows[idx + 1]): continue
+        s0, s1 = max(0, int(round(g0 * sr))), min(len(out), int(round(g1 * sr)))
+        if s1 <= s0: continue
+        edge = min(int(round(AGE_EDGE_S * sr)), (s1 - s0) // 2)
+        if edge > 0:
+            t = np.linspace(0.0, 1.0, edge, dtype=np.float64)
+            out[s0:s0 + edge] *= (0.5 * (1.0 + np.cos(np.pi * t))).astype(np.float32)
+            out[s1 - edge:s1] *= (0.5 * (1.0 - np.cos(np.pi * t))).astype(np.float32)
+        out[s0 + edge:s1 - edge] = 0.0
+    return out
+
+
 def _said_of(st, kind):
     """What the voice and its clock were made from: the lines with their tones, who speaks them, and the lengths and silences they are laid on."""
-    return hashlib.sha256(json.dumps([kind, voices(st), ST.LEN_S, [[b["lines"], [x["seconds"] for x in b["shots"]], b["sound"]["silence"]] for b in st["beats"]]], sort_keys=True).encode()).hexdigest()
+    return hashlib.sha256(json.dumps([kind, voices(st), ST.LEN_S, [[b["lines"], [x["seconds"] for x in b["shots"]], b["sound"]["silence"]] for b in st["beats"]]], sort_keys=True).encode()).hexdigest()      # the ages are not in it: a voice that is paid and kept is never bought again for them
 
 def _kept(wd, key):
     """The voice an earlier try of this film paid for, when it says the same words in the same voices; None = there is none."""
@@ -161,6 +285,9 @@ def speak(st, ep, wd):
         a = starts[i]; n = int(a * V.SR); x = parts[i][:max(0, len(raw) - n)]; y = SS.heard(x, V.SR, units[i].heard)[:max(0, len(raw) - n)]; raw[n:n + len(y)] += y; e = a + len(x) / V.SR; was = rows[-1]["end"] if rows else 0.0
         rows.append({"i": len(rows), "text": u.text, "tag": "none", "speaker": u.speaker, "speed": pace, "curve": [], "show": [], "start": round(a, 3), "end": round(e, 3), "words": [{"w": w, "s": round(a + s, 3), "e": round(min(e, a + z), 3)} for w, s, z in words[i]],
                      "pause_before": round(a - was, 3), "pause_before_reasons": ["direction"], "pause_after": 0.0, "pause_after_reasons": [], "beat": u.beat - 1, "direction": u.direction, "stress": "", "loud": 0})
+    kinds = {str(f.get("id") or ""): str(f.get("voice") or "").upper() for f in (st.get("figures") or []) if f.get("id")}
+    metas = [{"mark": getattr(u, "mark", ""), "direction": u.direction, "text": u.text, "tag": getattr(u, "tag", ""), "events": getattr(u, "events", ()), "curve": getattr(u, "curve", ())} for i, u in enumerate(units) if i not in out]
+    raw = age_track(raw, V.SR, rows, kinds, metas)
     V._write_wav(base + "_raw.wav", raw, V.SR); V._master(base + "_raw.wav", base + ".wav"); os.remove(base + "_raw.wav")
     tl = {"style": "story", "humanized": True, "duration": round(total, 3), "units": rows, "engine": "eleven", "engine_note": "", "align": be.align, "tts_stats": be.stats, "eleven_voices": dict(be.spk), "eleven_notes": list(be.notes), "voice_fallback": []}
     with open(base + "_timeline.json", "w", encoding="utf-8", newline="\n") as f: json.dump(tl, f, indent=1)

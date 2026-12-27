@@ -19,7 +19,8 @@ def stage(road, monkeypatch):
     monkeypatch.setattr(SJ, "scenes", scenes); return road
 
 def test_it_is_drawn_by_the_stage_and_buys_no_picture(stage):
-    r = CF.run(NOW); assert r["ok"], r; assert stage.bought == [] and stage.stage == [r["id"]] and "scenes" not in [c[0] for c in stage.calls] and row(r["id"])["yt_id"] == "vidPUB"
+    r = CF.run(NOW); assert r["ok"], r; assert set(stage.bought) <= {"painted_a.jpg", "painted_b.jpg"} and len(stage.bought) <= 3      # its scenes buy nothing; its two covers are painted (26 Dec 2026), one of them at most a second time, where the stage can draw them
+    assert stage.stage == [r["id"]] and "scenes" not in [c[0] for c in stage.calls] and row(r["id"])["yt_id"] == "vidPUB"
     wd = os.path.join(CF.WORK, "b"); os.makedirs(wd); SF._back({"id": r["id"]}, wd, "rec"); rec = json.load(open(os.path.join(wd, "comic.json")))
     assert rec["drawer"] == "stage" and rec["life"] == {"1": 0.03} and rec["inside"] == {"1": {"TOM": 1}} and rec["texts"] == {"2": {"text": "11", "px": 300}}      # what comiccheck asks of a film of the stage
 
