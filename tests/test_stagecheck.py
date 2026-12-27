@@ -87,7 +87,7 @@ def test_frozen_over_0_8_s_but_an_insert_may_stand_all_along(tmp_path):
 # 3 a dead figure behind a moving camera is found by the drawer's note
 def test_nobody_moves_is_found_by_the_note_and_a_row_without_a_note_is_not_checked(tmp_path):
     r = rec(); r["life"] = {"0": 0.01, "1": 0.0005, "3": 0.01}
-    out, _m = check(tmp_path, r, BASE()); assert [(f, m) for f, m in out] == [("at 2 s: nobody moves in row 1", {"scene": 0})]
+    out, _m = check(tmp_path, r, BASE()); assert [(f, m) for f, m in out] == [("at 2 s: nobody moves in row 1", {"scene": 0, "row": 1})]
     nc = CC.not_checked(r); assert any("nobody moves" in x and "row 2" in x for x in nc), nc
     assert not [x for x in CC.not_checked(rec()) if "row" in x]
 
@@ -106,7 +106,7 @@ def test_six_black_frames_are_found_and_the_scene_is_named_and_drawn_again(tmp_p
     frames = BASE()
     for k in range(2 * N + 10, 2 * N + 16): frames[k] = np.zeros_like(frames[k])
     out = [x for x in check(tmp_path, r, frames)[0] if "black or empty" in x[0]]
-    assert out == [("at 4 s: black or empty: the scene of row 2 is not drawn", {"scene": 2})], out
+    assert out == [("at 4 s: black or empty: the scene of row 2 is not drawn", {"scene": 2, "row": 2})], out
 
 
 def test_one_colour_is_empty_but_not_in_an_insert_or_the_last_second(tmp_path):
@@ -139,7 +139,7 @@ def test_the_counts_go_by_the_films_clock_not_by_an_estimate():
 # 8 face and hands in the picture
 def test_the_one_the_camera_is_on_must_be_in_the_picture(tmp_path):
     r = rec(); r["inside"] = {"0": {"hero": 1.0}, "1": {"hero": 0.5}, "2": {"hero": 0.9}}
-    out, _m = check(tmp_path, r, BASE()); assert out == [("at 2 s: row 1: hero is only 50 per cent inside the picture, under 90", {"scene": 0})], out
+    out, _m = check(tmp_path, r, BASE()); assert out == [("at 2 s: row 1: hero is only 50 per cent inside the picture, under 90", {"scene": 0, "row": 1})], out
     assert any("in the picture" in x and "row 3" in x for x in CC.not_checked(r))
 
 
@@ -181,7 +181,7 @@ def make_big(path, frames):
 # 10 the rows go to stagewrite's own check, not to comicshots'
 def test_a_row_the_drawer_cannot_draw_is_a_fault(tmp_path):
     r = rec(); r["rows"][2]["who"][0]["spot"] = "roof"
-    out, _m = check(tmp_path, r, BASE()); assert any(f.startswith("at 4 s: row 2: spot 'roof'") and m == {"scene": 0} for f, m in out), out
+    out, _m = check(tmp_path, r, BASE()); assert any(f.startswith("at 4 s: row 2: spot 'roof'") and m == {"scene": 0, "row": 2} for f, m in out), out
 
 
 def test_without_the_word_stage_the_limits_are_todays(tmp_path):

@@ -86,7 +86,9 @@ def test_twelve_long_films_are_kept_and_shorts_take_the_rest(money, setting):
     p = G.plan_parts()
     assert (p["n_long"], p["n_short"], p["long_other"], p["long_s"]) == (12, 10, 450, 0) and p["left"] == pytest.approx(p["room"] - p["reserve"] - 5400 - 10 * p["short_other"])
 
-def test_the_films_made_are_counted_and_the_days_left_bound_what_is_kept(money, setting):
+def test_the_films_made_are_counted_and_the_days_left_bound_what_is_kept(money, setting, monkeypatch):
+    from whatifs import comicfilm as CF
+    monkeypatch.setattr(CF, "week_most", lambda now: 7)      # the pace has its own test (test_longmoney_26dec.py)
     setting("COMIC_ON", "TRUE"); longs(9); longs(2, status="FILE_HELD (film_verdict)", first=20); longs(2, status="HELD", first=30); longs(3, mk="2026-12", first=40)
     assert G.long_videos_this_month(JAN1) == 9 and G.long_kept(JAN30) == 2 and G.long_kept(JAN31) == 1
     assert G.long_kept(JAN1) == 3
@@ -162,6 +164,13 @@ def test_a_long_film_and_a_short_keep_six_hours(setting, hours, near):
 def test_an_older_long_video_keeps_six_hours_too(setting, hours, near):
     setting("PUBLIC_GAP_H", "20"); core.store().append("Episodes", [{"episode_id": "EPL", "yt_id": "ytL", "status": "LIVE", "slot_et": core.iso(NOW - hours * H)}])
     assert REL._near("SHNEW", NOW) is near
+
+def test_the_six_hours_count_from_the_hour_a_long_film_opens_not_from_its_upload(setting):
+    """Practice days of 27 Dec 2026: a long film goes up days before its hour; a Short kept its distance from that upload and could have opened beside the film itself."""
+    import json
+    setting("PUBLIC_GAP_H", "20"); longs(1); core.store().update("Specials", "id", "SF0", {"ts": core.iso(NOW - 2 * H)})
+    core.store().append("Stories", [{"ts": core.iso(NOW), "kind": "comicsend", "id": "SF0|send", "json": json.dumps({"n": 0, "at": core.iso(NOW + 48 * H)})}])
+    assert REL._near("SHNEW", NOW) is False and REL._near("SHNEW", NOW + 43 * H) is True and REL._near("SHNEW", NOW + 53 * H) is True and REL._near("SHNEW", NOW + 55 * H) is False
 
 def test_two_shorts_keep_twenty_and_a_long_film_is_no_short_of_the_day(setting):
     setting("PUBLIC_GAP_H", "20"); core.store().append("Ladder", [{"id": "SHX", "yt_id": "ytSHX", "posted": core.iso(NOW - 19 * H), "state": "POSTED"}])

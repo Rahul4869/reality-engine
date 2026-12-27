@@ -11,7 +11,8 @@ def _cut_then_ok(seen):
         return F._Resp(200, {"content": [{"type": "text", "text": '{"script": "ok"}'}], "stop_reason": "end_turn", "usage": {"output_tokens": 900}})
     return post
 
-def test_cut_reply_retries_once_at_lower_effort_same_room(monkeypatch):
+def test_cut_reply_retries_once_at_lower_effort_same_room(monkeypatch, setting):
+    setting("LEVEL_EXAM_ON", "FALSE")          # 27 Dec 2026: with LEVEL_EXAM_ON TRUE, a cut reply gets more room first (test_levelexam_27dec); this pins the v9.2 rule
     seen = []; monkeypatch.setattr(M, "_post", _cut_then_ok(seen)); monkeypatch.setattr(M, "FAKE", False)
     monkeypatch.setattr(M, "model", lambda r: "fake-" + r)
     monkeypatch.setattr(M, "_gemini", lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not fall through to Gemini")))
