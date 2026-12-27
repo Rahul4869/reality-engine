@@ -2757,6 +2757,24 @@
    "from": "freesound.org sound 183453, freesound.org sound 328525, freesound.org sound 321889, freesound.org sound 121800",
    "licence": "CC0 1.0",
    "sha256": "b2d8c4c27cc8abccaed622f7a688ef22a4778616e4850ca23eb806a40b2081d1"
+  },
+  {
+   "name": "heart_calm",
+   "film": "obey",
+   "what": "a slow heartbeat, made by our own code",
+   "maker": "our own code",
+   "from": "no recording: made by code",
+   "licence": "our own",
+   "sha256": "79dbc1cbf24cadcd503df56cf2a8702bbb45ddcfb9b84a8a41bc5541aa6cfa2a"
+  },
+  {
+   "name": "heart_race",
+   "film": "obey",
+   "what": "a heartbeat that grows faster, made by our own code",
+   "maker": "our own code",
+   "from": "no recording: made by code",
+   "licence": "our own",
+   "sha256": "b738c91ba17220eeb3c76d9edfa9ff1b0a41c1c85341c5d7c0c1b7e817361bc0"
   }
  ]
 }
