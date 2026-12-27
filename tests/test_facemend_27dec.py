@@ -8,3 +8,7 @@ def test_a_hand_made_face_that_speaks_keeps_its_pupils():
     out = js("""const O = await import(D.own); return [O.spoken({base: 'calm'}, {o: 1, px: 0.2}), O.spoken({base: 'calm'}, {o: 1}), O.spoken({px: -0.4}, {o: 1, px: 0})].map(f => ['px' in f, f.px ?? null]);""", own=(S / "own.js").as_uri())
     assert out == [[True, 0.2], [False, None], [True, -0.4]]
     assert "OWN.spoken(Q.face, talkFace(" in read("paper.js")
+
+def test_who_sits_is_filmed_where_the_seat_is():
+    s = read("paper.js"); at = s.index("const marks = s =>")
+    assert "a.seat && !b ? a.seat[0] : a.x" in s[at:at + 400] and "a.seat && !b ? a.seat[2] : a.z" in s[at:at + 400]
