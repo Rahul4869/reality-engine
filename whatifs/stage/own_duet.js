@@ -6,6 +6,7 @@ export const make = () => { const T = { a: carNear(0), b: carNear(1), hedge: kit
   T.house = houseFront({ w: 7.6, floors: 3, col: '#e8b48c', trim: '#fff0d8', glass: '#7ab0d0', roof: '#a04a4a', seed: 1, real: [] }); T.house2 = houseFront({ w: 7.6, floors: 3, col: '#f0b088', trim: '#fff0d8', glass: '#7ab0d0', roof: '#8a4a34', seed: 3, real: [] }); T.house3 = houseFront({ w: 7.6, floors: 3, col: '#a8d0cc', trim: '#fff0d8', glass: '#7ab0d0', roof: '#2f6a78', seed: 4, real: [] });
   return T; };
 const M = (t, d) => 0.3 + 0.7 * Math.abs(Math.sin(t * 2.3 + d)) ** 0.7;
+export const pictures = { wall: { file: 'firehouse_day_front', for: 'house', at: [X, 0, 0.003], w: 16.4, n: 3 }, garden: { file: 'garden_day_front', for: 'yard', hide: ['sky'], at: [X, 0, -4.4], w: 16, n: 3 } };
 export function scene(c) {
   const r = c.row, t = c.t, k = t - c.rowAt, N = Object.keys(c.base), th = { bus: { show: false } }, people = {}; for (const n of ['a', 'b', 'hedge', 'yard', 'sky', 'ground', 'ladder', 'watch', 'blaze', 'blaze2', 'truck', 'house', 'house2', 'house3', 'fume']) th[n] = { show: false };
   const show = (n, at, turn = [0, 0, 0], set) => { th[n] = { show: true, at, turn, ...(set === undefined ? {} : { set }) }; }, sing = (n, x, z, yaw, d, o = {}) => { const P = { ...c.carry(c.deed('sing', n, { from: { x: 0, z: 0, yaw: 0 } })(t + 0.6 + d), { x, z, yaw, y: o.y }), gaze: false, face: singing(M(t, d)), ...o.more }; people[n] = P; return P; }; let camera;

@@ -25,6 +25,20 @@ def test_a_room_gets_its_painting_on_three_walls_as_high_as_the_room():
     assert q[0]["at"][2] > .1 and q[1]["at"][0] == -4.94 and q[2]["at"][0] == 4.94
 
 
+def test_an_open_place_has_its_view_all_round_with_the_horizon_at_the_eye():
+    q = node("const r = P.ring({ r: 22, n: 4, eye: 1.6, sky: 0.3 }, 16 / 9); return { ...r, back: r.u(0.5), ends: [r.u(0), r.u(1)] };")
+    assert abs(q["w"] - 2 * 3.14159265 * 22 / 4) < .01 and abs(q["y"] + .3 * q["h"] - 1.6) < 1e-6      # the horizon of the picture stands where the lens stands
+    assert q["back"] % 1 == .5 and (q["ends"][1] - q["ends"][0]) % 2 == 0                              # its middle lies behind the scene; the ends meet
+
+
+def test_a_scene_with_a_world_of_its_own_shows_its_painting_for_what_it_replaces():
+    q = node("""const L = { wall: { file: 'x', for: 'yard', hide: ['sky', 'yard'], at: [1, 2, 3] } }, r = s => ({ things: { yard: { show: s, at: [0, 0, 0] }, sky: { at: [0, 9, 0] } } });
+      return { on: P.hung(r(true), L, ['wall']), off: P.hung(r(false), L, ['wall']), none: P.hung(r(true), L, []) };""")
+    assert q["on"]["things"]["pic_wall"] == {"show": True, "at": [1, 2, 3], "turn": [0, 0, 0]} and q["on"]["things"]["yard"]["show"] is False and q["on"]["things"]["sky"]["show"] is False
+    assert q["off"]["things"]["pic_wall"]["show"] is False and "show" not in q["off"]["things"]["sky"]        # the row that shows no yard keeps its sky
+    assert "pic_wall" not in q["none"]["things"] and q["none"]["things"]["yard"]["show"] is True              # no file: the scene as it was
+
+
 def test_only_the_files_of_the_lights_the_scene_has_are_asked_for():
     assert node("return P.wanted('street', ['night', 'midnight', 'rain'], n => n === 'midnight' ? 'night' : n === 'rain' ? 'day' : n);") == [f"painted_street_{s}_{p}.png" for s in ("night", "day") for p in ("front", "far", "floor")]
     assert node("return P.wanted('Airport Hall', ['night'], n => n);")[0] == "painted_airport_hall_night_front.png"
@@ -44,3 +58,11 @@ def test_a_scene_leaves_its_own_houses_out_before_a_painted_street_and_the_openi
 
 def test_no_skin_no_change():
     t = src("skins.js"); assert re.search(r"if \(!K\.skin \|\| !Object\.keys\(got\)\.length\) return", t)
+
+
+def test_a_follow_on_scene_keeps_the_painting_of_the_scene_it_goes_on_from():
+    D = pathlib.Path(__file__).resolve().parents[1] / "whatifs" / "stage"; has = {f.stem for f in D.glob("own_*.js") if "export const pictures" in f.read_text(encoding="utf-8")}; n = 0
+    for f in D.glob("own_*.js"):
+        s = f.read_text(encoding="utf-8"); m = re.search(r"import \{ make,.* scene as from \} from '\./(own_\w+)\.js'", s)
+        if m and m[1] in has: n += 1; assert "export { make, pictures }" in s, f.name
+    assert n >= 10

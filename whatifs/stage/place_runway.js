@@ -21,7 +21,7 @@ export function place(o = {}) {
   // ---- ground: grass, the dark runway slab, the near apron
   const grassTex = drawTex(256, 256, () => {}, { repeat: 1 }), asphTex = drawTex(256, 256, () => {}, { repeat: 1 });
   const drawGrass = n => grassTex.redraw((g, w, h) => { g.fillStyle = PAL[n].grass; g.fillRect(0, 0, w, h); for (let i = 0; i < 340; i++) { g.fillStyle = i % 3 ? 'rgba(10,26,18,0.18)' : 'rgba(205,232,200,0.10)'; g.fillRect((i * 97.3) % w, (i * 57.1) % h, 2, 4 + i % 4); } });
-  const drawAsph = n => asphTex.redraw((g, w, h) => { g.fillStyle = PAL[n].asphalt; g.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { g.fillStyle = i % 4 ? 'rgba(8,12,30,0.14)' : 'rgba(210,224,250,0.07)'; g.fillRect((i * 83.7) % w, (i * 47.9) % h, 2 + i % 3, 2); } for (let i = 0; i < 7; i++) { g.strokeStyle = 'rgba(10,16,36,0.35)'; g.lineWidth = 1; g.beginPath(); const x = (i * 61) % w; g.moveTo(x, 0); g.lineTo(x + 14, h); g.stroke(); } });
+  const drawAsph = (n, col) => asphTex.redraw((g, w, h) => { g.fillStyle = col || PAL[n].asphalt; g.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { g.fillStyle = i % 4 ? 'rgba(8,12,30,0.14)' : 'rgba(210,224,250,0.07)'; g.fillRect((i * 83.7) % w, (i * 47.9) % h, 2 + i % 3, 2); } for (let i = 0; i < 7; i++) { g.strokeStyle = 'rgba(10,16,36,0.35)'; g.lineWidth = 1; g.beginPath(); const x = (i * 61) % w; g.moveTo(x, 0); g.lineTo(x + 14, h); g.stroke(); } });
   add(floorSheet(300, 300, grassTex, 0, 52, [100, 100]));
   const asph = add(floorSheet(16, 104, asphTex, 0, 46, [3, 26])); asph.position.y = 0.01;
   // ---- the sky: one dome round the whole field (stars, moon, city glow behind a low hill all round), redrawn for each light, so no
@@ -129,5 +129,7 @@ export function place(o = {}) {
   K.put = { desk: [DX, 1.07, DZ] }; K.walls = { desk: { x: DX, y: 0.62, z: DZ + 0.46, yaw: 0 }, tower: { x: -19, y: 10.6, z: 10.73, yaw: 0 } };
   K.reset = () => { lampK = 1; lampUpK = 0; lampG.position.y = 0; deskK = 1; deskTiltK = 0; headG.rotation.x = 0; sockK = 0.55; lastT = 0; runM = 0; moveG.position.z = 0; blowSock(0); beacon.visible = true; applyLamps(); applyDesk(); };
   K.update = t => { lastT = +t || 0; blowSock(lastT); beacon.visible = (lastT % 2) < 1.2; K.rain.forEach((m, i) => { m.position.y = 8.5 - ((lastT * (5 + 1.5 * i)) % 6); }); };
+  // the painted view all round stands before the sky; under it the ground is as dark and blue as its lower edge
+  K.skin = { gain: { night: 1.5, evening: 1.4, day: 1.3 }, hide: [skyDome], front: [{ ring: { r: 118, n: 6, eye: 1.8, sky: 0.33 }, at: [0, 60], far: 0.6 }], shade: { night: '#6f8fc8' }, ground: s => { if (s === 'night') drawAsph(s, '#34507e'); }, off: () => { skyDome.visible = true; } };
   K.reset(); return K;
 }

@@ -15,3 +15,7 @@ export function room([x0, x1, , y1, z0, z1]) { const h = y1, x = (x0 + x1) / 2, 
   return { hide: [], front: [{ at: [x, 0, z0 + OFF], yaw: 0, h, clip: [-w, w] }, { at: [x0 + SIDE, 0, z], yaw: Math.PI / 2, h, clip: [-d, d], far: 1 }, { at: [x1 - SIDE, 0, z], yaw: -Math.PI / 2, h, clip: [-d, d], far: 1 }], floor: { at: [x, 0.006, z], w: 2 * w, d: 2 * d, tile: 6 } }; }
 // how many pictures of width w fill a wall of width 2 * half, one in the middle
 export const count = (w, half) => 2 * Math.ceil(Math.max(0, half / w - 0.5) - 1e-9) + 1;
+// AN OPEN PLACE: its picture runs all round on a ring of radius r, n times (an even number, every second one mirrored), its middle straight behind the scene (-z); its horizon, the share "sky" up from its lower edge, stands at the height of the eye
+export function ring({ r, n, eye, sky }, asp) { const w = 2 * Math.PI * r / n, h = w / asp; return { w, h, y: eye - sky * h, u: k => k * n + 0.5 + (n / 2) % 2 }; }
+// A SCENE WITH A WORLD OF ITS OWN (own_*.js) may export pictures = {name: {file, for: the thing it stands behind or replaces, hide: [things], at, turn, w, n, hole, far, gain}}; have = the names whose file is there
+export function hung(r, list, have) { const things = { ...r.things }; for (const n of have) { const p = list[n], v = r.things[p.for], on = !!v && v.show !== false; things['pic_' + n] = { show: on, at: p.at, turn: p.turn || [0, 0, 0] }; if (on) for (const h of p.hide || []) things[h] = { ...things[h], show: false }; } return { ...r, things }; }

@@ -2,6 +2,7 @@
 import { make as houses } from './own_duet.js'; import { make as leaves, scene as leaf } from './own_leaf.js'; import { unseen } from './daykit.js';
 const X = 200, Z = 6.4, HAVE = ['house', 'house2', 'house3', 'ground', 'sky', 'blaze', 'blaze2', 'fume'], add = p => p && [p[0] + X, p[1], p[2] + Z];
 export const make = () => { const D = houses(); return { ...Object.fromEntries(HAVE.map(n => [n, D[n]])), ...leaves() }; };
+export const pictures = { wall: { file: 'firehouse_day_front', for: 'house', at: [X, 0, 0.003], w: 16.4, n: 3 } };
 export function scene(c) {
   const r = c.row, t = c.t, k = t - c.rowAt, id = Object.keys(c.base)[0], B = c.base[id], people = {}, th = { bus: { show: false } }; for (const n of ['one', 'left', 'right', 'glass', 'photo', 'body', 'coin']) th[n] = { show: false }; const show = (n, at, set) => { th[n] = { show: true, at, turn: [0, 0, 0], ...(set === undefined ? {} : { set }) }; }; let camera;
   show('house', [X, 0, 0]); show('house2', [X - 7.7, 0, 0]); show('house3', [X + 7.7, 0, 0]); show('ground', [X, 0, 0]); show('sky', [X, 14, -20]); show('blaze', [X - 2.42, 3.66, 0.2], t); show('blaze2', [X + 2.75, 3.7, 0.2], t + 3); show('fume', [X - 2.42, 4.75, 0.35], t);
