@@ -2077,8 +2077,17 @@ def cover(frame, text, path):
     im = im.resize((int(im.width * k) + 1, int(im.height * k) + 1)); x0, y0 = (im.width - W) // 2, (im.height - H) // 2; im = im.crop((x0, y0, x0 + W, y0 + H))
     words = " ".join(str(text or "").split()).upper()
     if words:
-        d = ImageDraw.Draw(im); f = font(max(24, W // 10)); y = int(H * 0.137)      # from line 260 of 1920 on every page shows it (L165)
-        for line in SP._wrap(d, words, f, int(W * 0.88))[:3]:
+        from whatifs import clickrules as CK
+        d = ImageDraw.Draw(im); sz = max(24, W // 10); f = font(sz); lines = SP._wrap(d, words, f, int(W * 0.88))[:3]; y = int(H * 0.137)      # from line 260 of 1920 on every page shows it (L165)
+        lo, hi = CK.UPRIGHT_BAND[0] * H / CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H / CK.UPRIGHT_SIZE[1]
+        while lines:
+            step = int(f.size * 1.15); ys = [d.textbbox(((W - d.textlength(ln, font=f)) / 2, y + i * step), ln, font=f) for i, ln in enumerate(lines)]
+            box = [min(b[0] for b in ys), min(b[1] for b in ys), max(b[2] for b in ys) + 3, max(b[3] for b in ys) + 3]
+            if not CK.upright_faults((W, H), [("the words", box)]): break
+            if box[1] < lo: y += int(lo - box[1]) + 1
+            elif box[3] > hi: y -= int(box[3] - hi) + 1
+            if (box[3] - box[1]) > (hi - lo) and sz > 24: sz = max(24, sz - 6); f = font(sz); lines = SP._wrap(d, words, f, int(W * 0.88))[:3]
+        for line in lines:
             w = d.textlength(line, font=f); d.text(((W - w) / 2 + 3, y + 3), line, font=f, fill=(0, 0, 0)); d.text(((W - w) / 2, y), line, font=f, fill=_accent()[0]); y += int(f.size * 1.15)
     im.save(path, "JPEG", quality=92); return path
 
@@ -2154,7 +2163,7 @@ def _picture_eye(img, say, picture, ep):
         got, mk = {}, getattr(COST_MARK, "name", "")
         def look():
             try:
-                with cost_mark(mk):
+                with cost_mark(mk), _MQ.normal_looks():      # JOB 68 part 4 (a): a 60-second look asks at the normal price
                     got["r"] = ask_vision("You look at one AI-made picture of a short vertical video before its moving clip is bought. Judge only what you see.",
                                           PICTURE_EYE.format(say=q(say), picture=q(picture)), [(mime, base64.b64encode(raw).decode())], episode=ep)
             except Exception as e: got["e"] = e
@@ -2442,7 +2451,7 @@ def _stills_eye(paths, ep, roles=None):
         got, mk = {}, getattr(COST_MARK, "name", "")
         def look():
             try:
-                with cost_mark(mk):
+                with cost_mark(mk), _MQ.normal_looks():      # JOB 68 part 4 (a): a 60-second look asks at the normal price
                     got["r"] = ask_vision(STILLS_SYSTEM, stills_prompt(len(pics)), pics, episode=ep, **({"roles": tuple(roles)} if roles else {}))
             except Exception as e: got["e"] = e
         t = threading.Thread(target=look, name=f"stills-look-{ep}", daemon=True); t.start(); t.join(PICTURE_LOOK_S)

@@ -144,7 +144,7 @@ def paper(script, voice, c):
         for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
             who = None if ln is None else clock["lines"][ln].get("who")
             if who and w["t1"] > x and w["t0"] < y: said.append({"who": who, "w": w.get("w") or "", "t0": round(max(w["t0"], x) - x + base, 3), "t1": round(min(w["t1"], y) - x + base, 3)})
-    return {"fps": FPS, "place": rows[c["s"]].get("set") or rows[c["s"]].get("place"), "frames": b - a + lead, "t0": a / FPS, "shots": shots, "said": said}
+    return {"fps": FPS, "place": rows[c["s"]].get("set") or rows[c["s"]].get("place"), "frames": b - a + lead, "t0": a / FPS, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0}
 
 def pieces(voice, c):
     """[(from, to, seconds it fills)] of the film's sound the Short is made of: its "What if ...", then the run, to the frame."""
@@ -207,7 +207,15 @@ def cover(frame, title, path):
     if len(w) > 2: w = [" ".join(w[:2]), w[2]] if len(w[0] + w[1]) <= len(w[1] + w[2]) else [w[0], " ".join(w[1:])]
     wide = lambda: max(dr.textlength(x, font=DR.font(size)) + 2 * (size // 14) for x in w)
     while size > 70 and (wide() > W - 2 * RIGHT or int(size * 1.12) * len(w) > 480): size -= 6
-    font = DR.font(size); step = int(size * 1.12); y = 1620 - step * len(w)
+    from whatifs import clickrules as CK
+    font = DR.font(size); step = int(size * 1.12); y = 1620 - step * len(w); lo, hi = CK.UPRIGHT_BAND[0] * H / CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H / CK.UPRIGHT_SIZE[1]
+    while w:
+        sw = size // 14; ys = [dr.textbbox(((W - dr.textlength(x, font=font)) / 2, y + i * step), x, font=font, stroke_width=sw) for i, x in enumerate(w)]
+        box = [min(b[0] for b in ys), min(b[1] for b in ys), max(b[2] for b in ys), max(b[3] for b in ys)]
+        if not CK.upright_faults((W, H), [("the words", box)]): break
+        if box[3] > hi: y -= int(box[3] - hi) + 1
+        elif box[1] < lo: y += int(lo - box[1]) + 1
+        if (box[3] - box[1]) > (hi - lo) and size > 70: size = max(70, size - 6); font = DR.font(size); step = int(size * 1.12)
     for x in w:
         dr.text(((W - dr.textlength(x, font=font)) / 2, y), x, font=font, fill=(255, 210, 63), stroke_width=size // 14, stroke_fill=(23, 15, 28)); y += step
     im.save(path, quality=92); return path
@@ -231,9 +239,11 @@ def _state(lid):
 
 def _keep(lid, st, now=None): SPL._row(KIND, lid, now, json=SPL._js(st))
 
-def films():
-    """Our long films of the stage's road that are on YouTube as posted, the newest first."""
-    out = [r for r in store().rows("Specials") if r.get("kind") == SF.KIND and r.get("format") == "comic" and str(r.get("yt_id") or "").strip() and r.get("status") == "POSTED"]
+def films(now=None):
+    """Our long films of the stage's road that are public on YouTube by now, the newest first."""
+    from whatifs import shown as SHOWN
+    now = now or now_utc()
+    out = [r for r in store().rows("Specials") if r.get("kind") == SF.KIND and r.get("format") == "comic" and str(r.get("yt_id") or "").strip() and r.get("status") == "POSTED" and (t := SHOWN.public_hour(r, now)) is not None and t <= now]
     return sorted(out, key=lambda r: str(r.get("ts") or ""), reverse=True)
 
 def views(ep):
@@ -250,7 +260,7 @@ def due(now=None):
     if not on(): return ""
     from whatifs import manage as MG
     if MG.paused(): return ""
-    all_ = {str(r.get("id")) for r in ST.rows(KIND)}; got = [str(r["id"]) for r in films()]
+    all_ = {str(r.get("id")) for r in ST.rows(KIND)}; got = [str(r["id"]) for r in films(now)]
     begun = next((i for i in all_ if _state(i)["now"]), "")
     if begun: return begun
     for lid in got:
@@ -276,7 +286,7 @@ def _load(path):
 
 def _run(lid, now):
     from whatifs import publicdoor as DOOR, publish as PUB, shorts2 as SH, storyrun as STR
-    long_ = next((r for r in films() if str(r["id"]) == lid), None)
+    long_ = next((r for r in films(now) if str(r["id"]) == lid), None)
     if not long_: return {"ok": False, "skipped": "no public film of this id", "id": lid}
     if PUB.yt_status(long_["yt_id"]) != "public": return {"ok": False, "skipped": "its film is not public yet", "id": lid}
     st = _state(lid); film = {"id": lid}; wd = os.path.join(WORK, f"{lid}_scene"); src = os.path.join(wd, "film"); os.makedirs(src, exist_ok=True)
@@ -285,7 +295,7 @@ def _run(lid, now):
     script, voice = _load(os.path.join(src, "script.json")), _load(os.path.join(src, "voice.json")); p = st["now"]
     if not p:
         if script.get("drawer") != "stage": st["no"] = "it was not drawn by our stage"
-        elif not (c := choose(script, voice, [x["scene"] for x in st["made"]])): st["no"] = "no run of its lines holds a question and its answer with two in the picture" if not st["made"] else ""
+        elif not (c := choose(script, voice, [x["scene"] for x in st["made"]])): st["no"] = "no run of its lines holds a question and its answer with two in the picture" if not st["made"] else "no second scene can be cut of it"
         else: p = st["now"] = dict(c, ep=f"SH{now:%Y%m%d%H%M%S}", tries=0)
         _keep(lid, st, now)
         if not p: return {"ok": False, "why": st["no"] or "no second scene can be cut of it", "id": lid}
