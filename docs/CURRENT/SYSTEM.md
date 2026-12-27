@@ -629,6 +629,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/shown.py | Shown to nobody, found the same day: two hours after a film went public one ordered list is asked of YouTube's own answer, and the first films of a new channel wait for each other. |
 | whatifs/silence.py | The alarm of silence: the pipeline runs and nothing goes public - one urgent card with the last true reason. |
 | whatifs/similarity.py | Script similarity guard: a MinHash fingerprint of every final script, compared with the last 10. |
+| whatifs/skins.py | PAINTED SKINS FOR OUR STAGE: each place and light of a stage film gets painted front, far and floor skins, bought once, kept in Drive for ever and copied into every film that uses the place. |
 | whatifs/slop.py | Slop Guard: one 0-100 'AI slop' risk score per video from existing measurements. |
 | whatifs/smallproof.py | The small proof of a judge whose model was retired: the new one answers and catches two planted faults, by itself, before films go on. |
 | whatifs/smallwatch.py | The small channels' daily watch: their Shorts of 20,000 views or more, filed as proof of demand. |
