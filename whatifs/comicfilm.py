@@ -500,10 +500,12 @@ def missed(film, voice, units):
 def sound(p, script, v, wd, under=0.0):
     """film.mp4: the silent film with the voices over the bed (shortab.mix), and what was missed. Returns {"path", "sounds", "missed"}."""
     import soundfile as sf
-    from whatifs import shortab as AB
+    from whatifs import shortab as AB, storysound as SS
     at = lambda n: os.path.join(wd, n); rate = sf.info(at("voice.wav")).samplerate
     laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); AB.mix(at("bed.wav"), at("voice.wav"), at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under)
+    SS.loud(at("mix.wav")); AB.master(at("mix.wav"), [])      # as loud as every film of ours (27 Dec 2026: the whole practice film came out at -19.4 LUFS and would have been held); no lines given: the hush at the end stays a hush
     out = at("film.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("silent.mp4"), "-i", at("mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{v['seconds']:.3f}", "-movflags", "+faststart", out], check=True, timeout=900)
+    AB.under_peak(out, at("mix.wav"), v["seconds"], ("-movflags", "+faststart"))      # the encoder's own peaks (the slap on the first frame)
     return {"path": out, "sounds": laid, "missed": missed(out, at("voice.wav"), v["units"])}
 
 
@@ -1141,13 +1143,19 @@ def _held_up(row, why):
     except Exception as x: log(f"the line about the comic film's upload was not sent: {scrub(x)[:120]}", "WARN")
     return {"status": f"HELD ({why})"}
 
+def evenly(day, held, n):
+    """Would a film on this day keep the week even: in any m sevenths-of-n of a week at most m films (five a week: three days, one free, two days, one free; three a week: every second day)."""
+    days = set(held) | {day}
+    return all(sum(1 for d in days if 0 <= (d - day).days + back < span) <= m for m in range(1, n + 1) for span in [m * 7 // n] for back in range(span))
+
+
 def publish_slot(now):
-    """When the film goes public: the next hour of the plan (manage.next_slots) on any day, US Eastern, that lies as far from our other long films as the week's pace asks (three a week: two days, five: one). None = no such day: at once.
+    """When the film goes public: the next hour of the plan (manage.next_slots) on any day, US Eastern, that lies as far from our other long films as the week's pace asks (evenly above; the practice month put five up in a row and then none for days: 27 Dec 2026). None = no such day: at once.
     The cell PUBLISH_DAYS is the old road's, one a week: by it three films a week would have waited for Saturdays (26 Dec 2026)."""
     from whatifs import manage as MG
     took = [parse_iso(_tried(str(r.get("id"))).get("at")) or parse_iso(r.get("ts")) for r in store().rows("Specials") if r.get("kind") == KIND and str(r.get("yt_id") or "").strip()]
-    held = {t.astimezone(MG.ET).date() for t in took if t}; apart = max(1, 7 // max(1, week_most(now)))
-    return next((iso(t) for t in MG.next_slots(30, after=now, days=range(7)) if all(abs((t.astimezone(MG.ET).date() - d).days) >= apart for d in held)), None)
+    held = {t.astimezone(MG.ET).date() for t in took if t}; n = min(7, max(1, week_most(now)))
+    return next((iso(t) for t in MG.next_slots(30, after=now, days=range(7)) if t.astimezone(MG.ET).date() not in held and evenly(t.astimezone(MG.ET).date(), held, n)), None)
 
 def _went(row, got, wd, public):
     """The film is on YouTube: its row says so, and its cover is set."""

@@ -41,27 +41,42 @@ def protected(r, a, b, fps=SR.FPS):
     return sorted([x, min(b, x + round(secs * fps)), who] for x, secs, who in got if x < b)
 
 
+def _dead(r, clock):
+    """Everybody in this shot only stands or sits, and nobody in it speaks its line."""
+    who = r.get("who") or []; L = clock.get("lines") or []; k = int(r.get("line") or 0); says = L[k].get("who") if k < len(L) else None
+    return all(p.get("action") in SR.CALM and not p.get("to_spot") and p.get("person") != says for p in who)
+
+
+def _count(rows): return sum(1 for r in rows if not r.get("own"))
+
+
+def push_size(n, fps=SR.FPS):
+    """How much of the picture a push of n frames goes in on: PUSH_RATE a frame for the first PUSH_S, half of it after that."""
+    m = round(SR.PUSH_S * fps); return SR.PUSH_RATE * (min(n, m) + 0.5 * max(0, n - m))
+
+
 def pushes(rows, clock, fps=SR.FPS):
-    """{row: (first frame, frame after the last)} of the slow push in, laid by code on PUSH_SHARE of all shots, spread evenly over those that may have one: not while words or a number are read, not in a held
-    picture, not in the last picture, not where the camera moves already."""
-    sp = CS.spans(rows, clock, fps); held = [(round(x * fps), round(y * fps)) for x, y in clock.get("held") or []]; free = {}
+    """{row: (first frame, frame after the last)} of the slow push in, laid by code on PUSH_SHARE of the shots (a moment typed by hand has a camera of its own and is not counted): first where the picture would
+    stand dead (_dead), the rest spread evenly over those that may have one: not while words or a number are read beside a person, not in a held picture, not in the last picture, not where the camera moves already."""
+    sp = CS.spans(rows, clock, fps); held = [(round(x * fps), round(y * fps)) for x, y in clock.get("held") or []]; free, sure = {}, {}
     held += [(x, y) for r, (a, b) in zip(rows, sp) for x, y, _who in protected(r, a, b, fps)]      # no push in a protected hold either
     for i, (r, (a, b)) in enumerate(zip(rows, sp)):
-        if i == len(rows) - 1 or _reads(r) or (r.get("camera") or {}).get("move") != "still": continue
+        thing = not r.get("who") and r.get("kind") != "insert" and not r.get("insert")
+        if i == len(rows) - 1 or r.get("own") or _reads(r) and not thing or (r.get("camera") or {}).get("move") != "still": continue
         for x, y in sorted(h for h in held if h[0] < b and h[1] > a):      # before the held picture, else after it
             if x - a >= SR.PUSH_SHORT_S * fps: b = x; break
             a = max(a, y)
-        if b - a >= SR.PUSH_SHORT_S * fps: free[i] = (a, min(b, a + round(SR.PUSH_S * fps)))
-    want = min(1.0, SR.PUSH_SHARE * len(rows) / len(free)) if free else 0.0; out, owed = {}, 0.5
+        if b - a >= SR.PUSH_SHORT_S * fps: (sure if thing or _dead(r, clock) else free)[i] = (a, b if thing else min(b, max(a + round(SR.PUSH_S * fps), b - round(SR.PUSH_STAND_S * fps))))
+    want = min(1.0, max(0.0, SR.PUSH_SHARE * _count(rows) - len(sure)) / len(free)) if free else 0.0; out, owed = dict(sure), 0.5
     for i, x in free.items():
         owed += want
         if owed >= 1.0 - 1e-9: owed -= 1.0; out[i] = x
-    return out
+    return dict(sorted(out.items()))
 
 
 def pushed_share(rows, clock, fps=SR.FPS):
     """What part of the shots has the slow push in."""
-    return len(pushes(rows, clock, fps)) / len(rows) if rows else 0.0
+    return len(pushes(rows, clock, fps)) / max(1, _count(rows))
 
 
 def paper(rows, clock, k, fps=SR.FPS):
@@ -80,7 +95,7 @@ def paper(rows, clock, k, fps=SR.FPS):
     nxt = rows[g[-1] + 1] if g[-1] + 1 < len(rows) else None      # a whip into the next scene (another place): this scene's last shot turns away too (paper.js: whip_out)
     if shots and (nxt or {}).get("camera", {}).get("join"): shots[-1]["whip_out"] = nxt["camera"]["join"]
     for i, (x, y) in pushes(rows, clock, fps).items():
-        if i in g: shots[i - g[0]]["push"] = [x - a, y - a, round(SR.PUSH_RATE * (y - x), 5)]      # from, to, how much of the picture in all
+        if i in g: shots[i - g[0]]["push"] = [x - a, y - a, round(push_size(y - x, fps), 5)]      # from, to, how much of the picture in all
     kept, pending = [], None      # a number card for no number (stagerows.number_card_ok) is left out: the shot before, else the next, goes on over its seconds
     for s in shots:
         ins = s.get("insert") if s.get("kind") == "insert" else None
