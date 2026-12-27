@@ -118,19 +118,10 @@ def test_pick_skips_a_quiet_line_and_the_card_even_with_room_left():
     assert 0 not in picked and 2 not in picked and 5 not in picked and 8 not in picked and 9 not in picked and 11 not in picked
     assert len(got) == 5
 
-def test_pick_on_own_film_finds_the_clock_jump_the_grab_and_the_bus_door():
-    d = json.loads((ROOT / "gt" / "own_film.json").read_text(encoding="utf-8"))
-    assert len(d["rows"]) == 12 and {r["place"] for r in d["rows"]} == {"office", "street", "kitchen"}
-    assert 35 < d["clock"]["words"][-1]["t1"] < 45, d["clock"]["words"][-1]
-    got = OW.pick(d["rows"], d["lines"], d["clock"], d.get("paper") or {})
-    picked = {i for m in got for i in m["rows"]}
-    assert 5 in picked and 7 in picked and 9 in picked, got
-
 # ------------------------------------------------------------------ 2. brief and rules
 def test_brief_system_is_the_same_for_every_moment_and_the_rules_fit():
-    d = json.loads((ROOT / "gt" / "own_film.json").read_text(encoding="utf-8"))
-    rows, lines, clock = d["rows"], d["lines"], d["clock"]
-    got = OW.pick(rows, lines, clock, d["paper"])
+    rows, lines, clock, spine = pick_film()      # a made-up film: the hand-made film of the trial stays out of the public repo
+    got = OW.pick(rows, lines, clock, spine)
     assert len(got) >= 2
     s1, u1 = OW.brief(got[0], rows, lines, clock, "street")
     s2, _u2 = OW.brief(got[1], rows, lines, clock, "street")
@@ -144,14 +135,12 @@ def test_brief_system_is_the_same_for_every_moment_and_the_rules_fit():
     assert order is None or order == sorted(order)
 
 def test_brief_user_says_the_words_the_must_the_people_the_room_and_the_plain_deed():
-    d = json.loads((ROOT / "gt" / "own_film.json").read_text(encoding="utf-8"))
-    rows, lines, clock = d["rows"], d["lines"], d["clock"]
-    m = [x for x in OW.pick(rows, lines, clock, d["paper"]) if 5 in x["rows"]][0]
+    rows, lines, clock, spine = pick_film()
+    m = [x for x in OW.pick(rows, lines, clock, spine) if 6 in x["rows"]][0]
     _s, u = OW.brief(m, rows, lines, clock, "street")
-    assert m["must"] in u and "wristphone_case" in u       # the thing by the stage's name
+    assert m["must"] in u
     assert "hero" in u and "run" in u                      # who, and the row's plain deed as fallback
-    assert "c" in u and "0.9" in u                         # his start spot in metres (street spot c)
-    assert "bin" in u and "bus" in u                       # surfaces and stage things in reach
+    assert "0.9" in u                                      # his start spot in metres (street spot c)
     assert "fov" in u or "camera" in u
     assert "0.00" in u                                     # words counted from the moment's start
     assert "seconds" in u.lower()
@@ -309,9 +298,3 @@ def test_lay_and_clear_only_the_w_files(tmp_path):
     assert (tmp_path / "own_chair.js").exists()
 
 # ------------------------------------------------------------------ 6. the workshop tool
-def test_own_try_briefs_write_a_system_and_a_user_for_each_moment(tmp_path):
-    out = tmp_path / "briefs"
-    r = __import__("subprocess").run(["python3", str(ROOT / "gt" / "own_try.py"), "briefs", str(ROOT / "gt" / "own_film.json"), str(out)], capture_output=True, text=True, timeout=300, cwd=str(ROOT))
-    assert r.returncode == 0, (r.stderr + r.stdout)[-1500:]
-    assert "w1.txt" in {p.name for p in out.iterdir()}
-    assert (out / "system.txt").read_text(encoding="utf-8").startswith((S / "own_rules.txt").read_text(encoding="utf-8")[:80])
