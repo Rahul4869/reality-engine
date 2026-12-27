@@ -23,7 +23,7 @@ ROUNDS = 2                      # the check's mends: so many rounds at most, the
 AGAINS = 2                      # after a no that stands (the check's or the door's): the shots are drawn again and both looks asked once more, so often a film at most
 JOBS_MOST = 12                  # the jobs one film gets
 REST_H = 24.0                   # after a job that found no money for it
-MINUTES = {"script": 30, "voice": 15, "pictures": 15, "scenes": 40, "sound": 10, "check": 10, "cover": 10}      # what the job must still have for the step: an ESTIMATE, no film was made yet
+MINUTES = {"script": 30, "voice": 15, "pictures": 15, "scenes": 40, "sound": 10, "check": 10, "cover": 10, "moments": 10}      # what the job must still have for the step: an ESTIMATE, no film was made yet
 MOOD = {"warm": "TENDER", "cool": "MYSTERY", "candy": "PLAYFUL", "autumn": "TENDER", "night": "MYSTERY", "sea": "EPIC"}      # the palette's music (storysound's moods)
 VOICES = ("MAN", "WOMAN", "HE", "SHE")      # the figures' voices (storysound.CAST), given in the order they first speak
 CAST_VOICE = {"you": "HE", "hero": "HE", "nina": "SHE", "grubb": "MAN", "driver": "OLDWOMAN", "lady": "OLDWOMAN", "father": "OLDMAN", "brother": "MAN2", "girl": "CHILD", "doctor": "WOMAN", "hero_old": "OLDMAN", "mayor": "MAN3", "waiter": "MAN2", "barber": "MAN4", "gymman": "MAN5", "oldman": "OLDMAN", "firechief": "MAN", "nurse": "WOMAN", "referee": "MAN", "player": "MAN2", "player2": "MAN2", "teacher": "WOMAN", "mum": "WOMAN", "boy": "CHILD"}      # the lasting cast of our stage (whatifs/stage/people.js LOOKS): one voice each, in every film; of two with the same one the second speaker takes the next free of its kind
@@ -138,7 +138,7 @@ def look_inr(sec, most=False):
 def writing_inr(no8=False, most=False):
     """The script: at its usual price (comicwrite's rupees of each step), or at its most (every call of every step at its own stop, comicwrite.most, with the law read whole)."""
     from whatifs import comicwrite as CW
-    steps = [k for k in CW.STEP_INR if not (no8 and k in CW.LEFT_OUT)]
+    steps = [k for k in CW.STEP_INR if k != "moments" and not (no8 and k in CW.LEFT_OUT)]      # the moments step comes after the voices and is not writing: no stop of the writing changes for it
     if not most: return float(sum(CW.inr(CW.STEP_INR[k]) for k in steps)) + CW.repair_inr()      # one mend of the paper by the film's laws is usual
     try: system = CW._prompt(CW.ROOM, CW.law())
     except Exception: system = CW.ROOM
@@ -253,6 +253,113 @@ def mend_rounds(p, sec):
 def _sent(p, what):
     """A paid call goes out now: the paper says so first, so that a job killed in it never pays it twice."""
     p["out"] = what; _keep(p)
+
+
+class _OwnPurse:
+    """This step's share (STEP_INR moments): ownscene asks can(usd) before every paid ask and look; what was let through is counted in rupees at the cell's rate."""
+    def __init__(self, allowed_inr, rate):
+        self.allowed, self.rate, self.spent = float(allowed_inr), float(rate or 117.9), 0.0
+    def can(self, usd):
+        need = float(usd) * self.rate
+        if self.spent + need > self.allowed + 1e-9: return False
+        self.spent += need; return True
+
+
+def _own_ask(p, captured):
+    """The film writer's own call for one moment's file: its role (comicwrite.ROLE moments), booked on this film, the answer kept in captured for the drawer.
+    Bare text, no JSON: models.ask with want_json FALSE, sized as the paper's steps are and held to _fits before it is paid."""
+    def ask(system, user):
+        from whatifs import comicwrite as CW, models as M
+        role = CW.ROLE["moments"][0]
+        try: mt = CW.sized(role, CW.inr(CW.STEP_INR["moments"]) / 6.0, system, user)
+        except Exception: mt = 4000
+        try: need = CW.most(role, system, user, mt)
+        except Exception: need = CW.inr(CW.STEP_INR["moments"]) / 6.0
+        if not _fits(p, need, "voice"): raise RuntimeError("no room for its own scene under the film's stop")
+        out = M.ask(role, system, user, want_json=False, max_tokens=mt, temperature=1.0 if role == "story_writer" else 0.2, episode=p["id"], fake_key="comic_moments")
+        text = out if isinstance(out, str) else ""; captured.append(text); return text
+    return ask
+
+
+def _own_look(p):
+    """The small picture look the scenes already use (models.ask_vision, its Flash road first): three stills of the moment and the one question ownscene asks."""
+    def look(pictures, question):
+        import base64
+        from whatifs import models as M
+        imgs = []
+        for path in pictures or []:
+            try:
+                with open(path, "rb") as f: imgs.append(("image/jpeg", base64.b64encode(f.read()).decode()))
+            except OSError: continue
+        if not imgs: return ""
+        out = M.ask_vision("You look at three stills of one moment of an animated film. Say in one sentence what happens, then answer YES or NO as asked.", question, imgs, episode=p["id"])
+        return out if isinstance(out, str) else str(out or "")
+    return look
+
+
+def _own_draw(p, script, v, wd, captured, moments):
+    """The stage drawer on this machine for the look: the file the writer just gave, laid in the stage folder, its moment's frames drawn, three stills back."""
+    def draw(name):
+        from whatifs import comicstage as CG, ownscene as OW
+        m = next((x for x in moments if x.get("name") == name), None)
+        js = OW.clean(captured[-1] if captured else "")
+        if m is None or not js or OW.guard(js): raise RuntimeError("no file to draw for this moment")
+        grp = set(m.get("rows") or [])
+        laid = [dict(r, own=name) if isinstance(r, dict) and i in grp else r for i, r in enumerate(script["rows"])]
+        groups = CG.scenes(laid); k = next((i for i, g in enumerate(groups) if m["rows"] and m["rows"][0] in g), 0)
+        paper = CG.paper(laid, v["clock"], k); shots = {s.get("row"): s for s in paper["shots"]}
+        a, b = shots[m["rows"][0]]["from"], shots[m["rows"][-1]]["to"]
+        folder = os.path.join(wd or os.path.join(WORK, p["id"]), "ownlook", name); frames = os.path.join(folder, "frames"); os.makedirs(frames, exist_ok=True)
+        sheet = os.path.join(folder, "paper.json")
+        with open(sheet, "w", encoding="utf-8", newline="\n") as f: json.dump(paper, f)
+        OW.lay({name: js}, CG.STAGE)
+        try: CG.run_draw(sheet, frames, a, b)
+        finally: OW.clear(CG.STAGE)
+        hit = int(a + round(float(m.get("hit") or 0) * paper["fps"])); out = []
+        for fr in (a, min(max(hit, a), b - 1), b - 1):
+            path = os.path.join(frames, f"f{fr:05d}.jpg")
+            if os.path.isfile(path) and path not in out: out.append(path)
+        return out
+    return draw
+
+
+def _own_moments(p, script, v, wd=None, ask=None, look=None, draw=None):
+    """THE MOMENTS STEP: after SW.measure, before any scene is drawn. Up to six great moments (ownscene.pick) get a written own scene
+    (ownscene.write: the writer's ask, the small look at three stills drawn here, the step's purse); what it wrote is kept in script["own"]
+    with the rows it marked, so it comes back to every job and machine that draws this film. Off (OWN_SCENES_ON), not of the stage, already
+    done, asked for by a job that ended, or a film with a hand-made own row: the script as it stands. No room: fewer moments, the best first;
+    none: the plain rows and one log line. Never raises for a bad file: its row stays plain and its note stands in script["own"]["notes"]."""
+    if not S("OWN_SCENES_ON", bool) or not staged(script) or p.get("own_skip") or "own" in script: return script
+    rows = script.get("rows") or []
+    if any(isinstance(r, dict) and r.get("own") for r in rows): return script
+    from whatifs import comicwrite as CW, ownscene as OW
+    SF._clock(MINUTES["moments"])
+    rate = S("USD_INR", float) or 117.9; worst = (2 * OW.ASK_USD + OW.LOOK_USD) * rate; share = CW.inr(CW.STEP_INR["moments"])
+    most = 6
+    while most > 0 and (most * worst > share + 1e-9 or not _fits(p, most * worst, "voice")): most -= 1
+    if not most:
+        log(f"comic film {p['id']}: no room for its own scenes: the plain rows stay", "INFO", p["id"]); return script
+    moments = OW.pick(rows, script.get("lines") or [], v["clock"], script.get("paper") or {}, most=most)
+    if not moments: return script
+    captured = []
+    ask = ask or _own_ask(p, captured); look = look or _own_look(p); draw = draw or _own_draw(p, script, v, wd, captured, moments)
+    purse = _OwnPurse(min(share, most * worst), rate)
+    p["own_paid"] = True; _sent(p, "moments")      # said first: a job ended in it never pays it twice (make's _own_lost)
+    try: got = OW.write(script.get("paper") or {}, rows, script.get("lines") or [], v["clock"], ask, look, purse, most=most, draw=draw)
+    except Exception as x: got = {"files": {}, "rows": rows, "notes": [f"moments: stays plain ({scrub(x)[:160]})"], "usd": 0.0}
+    for n in got["notes"]: log(f"comic film {p['id']}: own scene {n}", "WARN", p["id"])
+    return dict(script, rows=got["rows"], own={"files": got["files"], "notes": list(got["notes"]), "usd": got["usd"]})
+
+
+def _own_lost(p, wd):
+    """A moments call went out with a job that ended (make's out): kept in script.json = it stands; not kept = paid once and never again, the plain rows stay (p["own_skip"])."""
+    kept = False
+    try:
+        with open(os.path.join(wd, "script.json"), encoding="utf-8") as f: kept = "own" in (json.load(f) or {})
+    except Exception: kept = False
+    if kept: _back_in(p); log(f"comic film {p['id']}: its own scenes were kept before the job ended", "INFO", p["id"]); return
+    p["own_skip"] = True; _back_in(p)
+    log(f"comic film {p['id']}: its own scenes were paid by a job that ended and not kept: the plain rows stay and they are not bought again", "WARN", p["id"])
 
 def _book_n(wk): return len([n for n in os.listdir(wk) if n.endswith(".json") and not n.endswith(".order.json")]) if os.path.isdir(wk) else 0      # the results kept, not the orders
 
@@ -801,7 +908,14 @@ def mend(p, script, ev, wd):
             drop(k)
             if staged(script):
                 from whatifs import stagejob as SJ
-                if isinstance(m.get("row"), int):
+                own = script.get("own") if isinstance(script.get("own"), dict) else {}; files = own.get("files") if isinstance(own.get("files"), dict) else {}
+                named = [m["row"]] if isinstance(m.get("row"), int) else list(groups[k])
+                gone = {rows[i].get("own") for i in named if 0 <= i < len(rows) and isinstance(rows[i], dict)} & set(files)
+                if gone:      # a row the check found broken, with a written own scene: drawn again once WITHOUT it (the plain row), never with it a second time
+                    rows = script["rows"] = [{kk: vv for kk, vv in r.items() if kk != "own"} if isinstance(r, dict) and r.get("own") in gone else r for r in rows]
+                    for nme in sorted(gone): files.pop(nme, None); own.setdefault("notes", []).append(f"{nme}: drawn again without its own scene after the check")
+                    script["own"] = own; anew = True
+                elif isinstance(m.get("row"), int):
                     from whatifs import stagewrite as SW
                     script["rows"] = rows = SW.plainer(rows, m["row"], script["lines"], script.get("paper"), script.get("rooms") or []); anew = True
                 SJ.again(p, k)
@@ -1240,6 +1354,7 @@ def make(p, wd, now, have=None):
     if out and (out in have or (out == "door" and DOOR.verdict(p["id"])[0] != "void") or (out.startswith("write:") and ("script" in have or _book_n(at("write")) > int(out[6:])))): out = None; _back_in(p)      # it was kept before the job died
     if out and out.startswith("paintedcover"): p.setdefault("painted_lost", []).append(out[len("paintedcover"):]); _back_in(p); log(f"comic film {p['id']}: the painted cover {out[len('paintedcover'):]} was paid by a job that was killed: it is not bought again, its drawn cover goes", "WARN", p["id"])
     elif out and out.startswith("pic-"): p.setdefault("lost", []).append(out[4:]); _back_in(p); log(f"comic film {p['id']}: the picture {out[4:]} was paid by a job that was killed: it is not bought again, its place is drawn flat", "WARN", p["id"])
+    elif out == "moments": _own_lost(p, wd)
     elif out: raise Held(f"a paid call ({out}) went out with a job that was killed and was not kept: it is not paid twice")
     if "script" not in have:                                              # 1. the script
         p["step"] = "script"; SF._clock(MINUTES["script"]); _pays(p, "the script", 0.0, "script" if p.get("stock") else "")      # from the stock half written: what it has is on the books, the Purse guards the rest
@@ -1276,7 +1391,9 @@ def make(p, wd, now, have=None):
         if staged(script):      # JOB 91: the shots on the real voice (kept with the pictures below, so a killed job does it again)
             from whatifs import stagewrite as SW
             script["rows"] = SW.measure(script["rows"], script["lines"], script.get("paper"), script.get("rooms") or [], v["clock"])
+            script = _own_moments(p, script, v, wd)      # the moments step: after the voices are measured, before any scene is drawn; kept in script.json below
         script["pictures"] = wanted(script, v["clock"], pictures_most(p)); dump("script.json", script); SF._store(p, "script", wd, ["script.json"])
+        if p.get("out") == "moments": _back_in(p)
     p["pictures_all"] = len(script["pictures"]); lost = set(p.get("lost") or []); todo = [x for x in script["pictures"] if f"pic-{x['file'][:-4]}" not in have and x["file"][:-4] not in lost]; p["pictures_left"] = len(todo)
     for x in todo:                                                         # 4. the pictures, the most used first, each kept at once
         p["step"] = "pictures"; SF._clock(MINUTES["pictures"]); p["pictures_left"] -= 1; _pays(p, f"the picture {x['file']}", picture_inr(), "pictures")
@@ -1362,6 +1479,9 @@ def record(p, script, v, made):
         from whatifs import comicstage as CG
         N = CG.LAST["rows"]; more = {"drawer": "stage", **{k: {i: n[k] for i, n in N.items() if k in n} for k in ("life", "inside", "texts")}}
         if CG.LAST["lacks"]: more["lacks"] = dict(CG.LAST["lacks"])
+        own = script.get("own") if isinstance(script.get("own"), dict) else {}
+        faults = list(own.get("notes") or []) + [x for x in (CG.LAST.get("own_faults") or []) if x not in (own.get("notes") or [])]
+        if faults: more["own_faults"] = faults      # every written scene that stayed plain or failed at the drawer, with its moment's number (w1..w6)
     if p.get("desk"): more["desk"] = True
     return {**more, "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"], "wish": pl.get("wish"),
             "lines": [{k: l.get(k, "") for k in ("say", "who", "place", "seen", "shown")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],

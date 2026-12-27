@@ -2,13 +2,44 @@
 # `film` replaces comicshots.film for such films: the rows in a row with one place are a scene, a scene is its own file, a later run draws only what is missing or changed, and the scenes are joined without coding again. The rows' form: stagerows.py.
 from __future__ import annotations
 
-import glob, hashlib, json, os, re, shutil, subprocess, tempfile
+import contextlib, glob, hashlib, json, os, re, shutil, subprocess, tempfile
 
 from whatifs import comicshots as CS, stagerows as SR
 from whatifs.core import S
 
 STAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stage")
-LAST = {"drawn": [], "kept": [], "notes": [], "rows": {}, "lacks": {}, "faults": []}      # what the last film() did: the scenes it drew, the scenes it found made, what it noted, the drawer's note of each row, the places and spots a scene lacked (by its first row), the paper's faults
+LAST = {"drawn": [], "kept": [], "notes": [], "rows": {}, "lacks": {}, "faults": [], "own_faults": []}      # what the last film() did: the scenes it drew, the scenes it found made, what it noted, the drawer's note of each row, the places and spots a scene lacked (by its first row), the paper's faults, the written own scenes the drawer could not use (their moment's number in each)
+
+
+def own_files(script):
+    """{w1..w6: its JS} of the written own scenes kept with this film in script["own"] (comicfilm's moments step); {} = none."""
+    own = (script or {}).get("own") if isinstance(script, dict) else None
+    files = own.get("files") if isinstance(own, dict) else None
+    return {str(k): str(v) for k, v in files.items() if isinstance(v, str)} if isinstance(files, dict) else {}
+
+
+def lay_own(script):
+    """Write the film's own_w<n>.js into the stage folder (the drawer's own_mark, and its import of them, read them there); returns what was laid."""
+    files = own_files(script)
+    if files:
+        from whatifs import ownscene as OW
+        OW.lay(files, STAGE)
+    return files
+
+
+def clear_own(files):
+    """Take the laid own_w1..w6 away again; a hand-typed own file is never touched (ownscene.clear)."""
+    if files:
+        from whatifs import ownscene as OW
+        OW.clear(STAGE)
+
+
+@contextlib.contextmanager
+def laid_own(script):
+    """The film's written own scenes laid in the stage folder for the drawing inside, and taken away after, however it ends."""
+    files = lay_own(script)
+    try: yield
+    finally: clear_own(files)
 
 SHAPE = "scale=in_range=full:out_range=limited,format=yuv420p,setparams=colorspace=unknown"      # a JPEG is full range; the other pieces of a film are not, and they are joined as they are
 scenes = CS.scenes      # [[row indices]]: the rows in a row with one place
@@ -466,7 +497,7 @@ def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None,
     machine k of n are drawn, nothing is joined and "" comes back. places and lib are not needed here (the rooms are the stage's own); they keep comicshots.film's call."""
     sz = () if not size or tuple(size) == (1920, 1080) else tuple(size)
     notes = notes if notes is not None else []; parts = out + ".scenes"; os.makedirs(parts, exist_ok=True)
-    LAST.update(drawn=[], kept=[], notes=notes, rows={}, lacks={}, faults=[])
+    LAST.update(drawn=[], kept=[], notes=notes, rows={}, lacks={}, faults=[], own_faults=[])
     papers = [paper(rows, clock, k, fps) for k in range(len(scenes(rows)))]; names = files(rows, clock, fps, size=sz); paths = [os.path.join(parts, n) for n in names]
     mine = range(len(papers)) if share is None else shares(rows, clock, share[1], fps)[share[0]]
     for k, (p, path) in enumerate(zip(papers, paths)):      # one after another: draw.mjs itself uses two browsers
@@ -486,6 +517,7 @@ def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None,
             lacked = got.pop("lacks", None) or {}
             for x in lacked:      # drawn with a plain stand-in
                 if f"the stage lacks {x}" not in notes: notes.append(f"the stage lacks {x}")
+                if x.startswith("own ") and x not in LAST["own_faults"]: LAST["own_faults"].append(x)      # a written own scene the drawer could not use: the plain row was drawn; the fault stands in the film's record
             wrong = sorted(x for x in lacked if x.startswith(("place ", "spot ")))      # a room or a spot that is not there makes a wrong film: comiccheck fails it
             if wrong: LAST["lacks"][str(p["shots"][0]["row"])] = wrong
             for x in got.values():      # which run the drawer filmed from another view than written (paper.js, the good side)

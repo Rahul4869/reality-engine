@@ -974,7 +974,9 @@ def _run(lid, now):
     one = {"id": ep}; silent = os.path.join(wd, "silent.mp4")
     if "silent" in SF._rows(one): SF._back(one, wd, "silent")
     else:
-        draw(paper(script, voice, p), wd, silent); SF._store(one, "silent", wd, ["silent.mp4"])
+        with CG.laid_own(script):      # the film's written own scenes, laid for this drawing and taken away after: an upright cut of a moment draws it as the film drew it
+            draw(paper(script, voice, p), wd, silent)
+        SF._store(one, "silent", wd, ["silent.mp4"])
     return _finish(lid, st, p, long_, script, voice, wd, src, silent, now)
 
 def _closed(lid, st, p, now, out, failed=False, wd=None):

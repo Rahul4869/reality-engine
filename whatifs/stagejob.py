@@ -49,6 +49,12 @@ def _ask(p, left, now):
     p.update(drawing=iso(now), draws=int(p.get("draws") or 0) + 1); _keep(p); raise SF.Waits(f"its pictures are being drawn: {len(left)} scenes on the road {way}")
 
 def scenes(p, script, v, wd, now=None):
+    """The film's scenes with its written own scenes (script["own"]) laid in the stage folder, so every name and every drawing here matches the machines'; taken away after."""
+    with CG.laid_own(script):
+        return _scenes(p, script, v, wd, now)
+
+
+def _scenes(p, script, v, wd, now=None):
     """The film without sound, joined from its scenes, or Waits while the machines draw them. The machines are asked once; asked again when WAIT_H brought no end; after STARTS the film is held."""
     now = now or now_utc(); rows, clock = script["rows"], v["clock"]; left = _missing(p, rows, clock); r, a = int(p.get("rounds") or 0), int(p.get("again") or 0)
     if not left:
@@ -79,7 +85,7 @@ def _load(p, wd):
     for what, n in (("script", "script.json"), ("voice", "voice.json")):
         SF._back(p, wd, what)
         with open(os.path.join(wd, n), encoding="utf-8") as f: got.append(json.load(f))
-    quiet(got[0]); return got[0]["rows"], got[1]["clock"]      # the job's log is public and the film is not out
+    quiet(got[0]); return got[0]["rows"], got[1]["clock"], got[0]      # the job's log is public and the film is not out; the script itself carries the written own scenes to lay
 
 def _shape(path):
     """(width, height, frames) of a film; zeros when it cannot be read."""
@@ -92,7 +98,13 @@ def cloud(film, now=None):
     from whatifs import freemotion as FM
     now = now or now_utc(); p, why = _film(film, now)
     if not p: log(f"stage: nothing is drawn: {why}"); return {"ok": False, "why": why}
-    wd = os.path.join(WORK, f"{film}_cloud"); rows, clock = _load(p, wd); names = _names(rows, clock); left = _missing(p, rows, clock)
+    wd = os.path.join(WORK, f"{film}_cloud"); rows, clock, script = _load(p, wd)
+    with CG.laid_own(script):      # taken away however this ends, also on an error while the papers are made
+        return _cloud(film, now, p, wd, rows, clock)
+
+def _cloud(film, now, p, wd, rows, clock):
+    from whatifs import freemotion as FM
+    names = _names(rows, clock); left = _missing(p, rows, clock)
     if not left: return {"ok": True, "made": 0, "failed": []}
     def no(why): p.update(no_modal=int(p.get("rounds") or 0)); _keep(p); log(f"stage: {film}: Modal draws nothing ({why}); GitHub's machines are asked", "WARN", film); return {"ok": False, "why": why, "made": 0, "failed": left}
     if not (all(os.environ.get(k) for k in FM.KEYS) and FM._py()): return no("key")
@@ -135,26 +147,30 @@ def part(film, k, now=None):
     """Machine k's share: its scenes that are not kept yet, one after another, each kept at once. A scene that fails is named and the next one is drawn: the film's own job asks again."""
     now = now or now_utc(); p, why = _film(film, now)
     if not p: log(f"stage: nothing is drawn: {why}"); return {"ok": False, "why": why}
-    wd = os.path.join(WORK, f"{p['id']}_{k}"); rows, clock = _load(p, wd); names = _names(rows, clock); left = set(_missing(p, rows, clock)); bad = []; made = 0; d = os.path.join(wd, "silent.mp4.scenes"); os.makedirs(d, exist_ok=True)
-    from whatifs import machine_time as MT
-    small = MT.repo_public() is False
-    for n in sorted(CG.shares(rows, clock, MACHINES)[k]):
-        if n not in left: continue
-        try: CG.draw(rows, clock, n, os.path.join(d, names[n]), **({"size": SMALL} if small else {}))
-        except CG.NotDrawn as x: bad.append(n); log(f"stage: {p['id']} scene {n}: {scrub(x)[:300]}", "WARN", p["id"]); continue
-        SF._store(p, WHAT.format(n), wd, [os.path.join("silent.mp4.scenes", names[n]), os.path.join("silent.mp4.scenes", names[n][:-4] + ".json")], {"file": names[n]}); made += 1
-    log(f"stage: {p['id']} machine {k}: {made} scenes drawn, {len(bad)} failed", "INFO", p["id"]); return {"ok": not bad, "made": made, "failed": bad}
+    wd = os.path.join(WORK, f"{p['id']}_{k}"); rows, clock, script = _load(p, wd)
+    with CG.laid_own(script):
+        names = _names(rows, clock); left = set(_missing(p, rows, clock)); bad = []; made = 0; d = os.path.join(wd, "silent.mp4.scenes"); os.makedirs(d, exist_ok=True)
+        from whatifs import machine_time as MT
+        small = MT.repo_public() is False
+        for n in sorted(CG.shares(rows, clock, MACHINES)[k]):
+            if n not in left: continue
+            try: CG.draw(rows, clock, n, os.path.join(d, names[n]), **({"size": SMALL} if small else {}))
+            except CG.NotDrawn as x: bad.append(n); log(f"stage: {p['id']} scene {n}: {scrub(x)[:300]}", "WARN", p["id"]); continue
+            SF._store(p, WHAT.format(n), wd, [os.path.join("silent.mp4.scenes", names[n]), os.path.join("silent.mp4.scenes", names[n][:-4] + ".json")], {"file": names[n]}); made += 1
+        log(f"stage: {p['id']} machine {k}: {made} scenes drawn, {len(bad)} failed", "INFO", p["id"]); return {"ok": not bad, "made": made, "failed": bad}
 
 def done(film, now=None):
     """After the last machine: when every scene is there the film's own job is started at once; what is missing is asked for again at once, as long as the round has a start left."""
     from whatifs import builds as BLD
     now = now or now_utc(); p, why = _film(film, now)
     if not p: log(f"stage: {why}"); return False
-    rows, clock = _load(p, os.path.join(WORK, f"{p['id']}_done")); left = _missing(p, rows, clock)
-    if left:
-        log(f"stage: {p['id']}: {len(left)} scenes are missing", "WARN", p["id"])
-        if int(p.get("draws") or 0) < STARTS:
-            try: _ask(p, left, now)
-            except SF.Waits as x: log(f"stage: {p['id']}: {x}", "INFO", p["id"])
-        return False
-    return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if p.get("hand") else {})}))
+    rows, clock, script = _load(p, os.path.join(WORK, f"{p['id']}_done"))
+    with CG.laid_own(script):
+        left = _missing(p, rows, clock)
+        if left:
+            log(f"stage: {p['id']}: {len(left)} scenes are missing", "WARN", p["id"])
+            if int(p.get("draws") or 0) < STARTS:
+                try: _ask(p, left, now)
+                except SF.Waits as x: log(f"stage: {p['id']}: {x}", "INFO", p["id"])
+            return False
+        return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if p.get("hand") else {})}))
