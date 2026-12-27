@@ -79,6 +79,7 @@ class Film:
         cv2.imwrite(f, (d * 255).astype(np.uint8)); return d
 
     def pic(s, name):
+        if not name: return None      # a view that has only its ready clip
         if name not in s.C:
             i = cv2.imread(os.path.join(s.D, name + ".png"))
             if i is None: return None
@@ -108,7 +109,7 @@ class Film:
         if p is None:
             g = s.stage(x["stage"], n - a) if x.get("stage") and os.path.exists(os.path.join(s.D, x["stage"])) else None
             if g is not None: s.last = g
-            elif not (x.get("stage") and s.cap[0] == x["stage"] and s.cap[2] >= 0): s.lacks.setdefault(x["pic"], round(a / s.fps, 2))
+            elif not (x.get("stage") and s.cap[0] == x["stage"] and s.cap[2] >= 0): s.lacks.setdefault(x["pic"] or f"no picture at {round(a / s.fps, 2)} s", round(a / s.fps, 2))
             return s.last
         img, dep = p; IW = img.shape[1]; v = view(x, (n - a) / max(1, b - a), t, n, s.W / s.H); gx, gy = where(v, s.X, s.Y, 0); d = cv2.remap(dep, gx * IW, gy * IW, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) - .45; gx, gy = where(v, s.X, s.Y, d)
         o = cv2.remap(img, gx * IW, gy * IW, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); w = x.get("whip", 0) * s.k
@@ -131,8 +132,14 @@ class Film:
         s.last = o; return o
 
 
-if __name__ == "__main__":
-    D, PLAN, OUT = sys.argv[1:4]; F = Film(D, json.load(open(PLAN, encoding="utf-8"))); a, b = F.part(int(sys.argv[4]), int(sys.argv[5])) if len(sys.argv) > 5 else (0, F.end); cv2.setNumThreads(4)
-    pr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{F.W}x{F.H}", "-r", str(F.fps), "-i", "-", *F.P.get("enc", ["-c:v", "libx264", "-preset", "veryfast", "-crf", "17"]), "-pix_fmt", "yuv420p", OUT], stdin=subprocess.PIPE)
+def film(folder, plan, out, part=None):
+    """The film, or its part (i, n), written to out. A shot's "pic" may be None or a picture that never came: its ready clip "stage" (a file of the folder or a whole path) stands in; without one the shot is named in "lacks"."""
+    F = Film(folder, plan); a, b = F.part(*part) if part else (0, F.end); cv2.setNumThreads(4)
+    pr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{F.W}x{F.H}", "-r", str(F.fps), "-i", "-", *plan.get("enc", ["-c:v", "libx264", "-preset", "veryfast", "-crf", "17"]), "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
     for n in range(a, b): pr.stdin.write(F.frame(n).tobytes())
-    pr.stdin.close(); code = pr.wait(); json.dump({"frames": [a, b], "lacks": F.lacks, "flat": sorted(set(F.flat)), "flashes": sorted(F.flash)}, open(OUT + ".json", "w")); print("made", OUT, b - a, "frames; lacks", F.lacks or "nothing", "; no depth", F.flat or "none"); sys.exit(code or (3 if F.lacks else 0))
+    pr.stdin.close(); return {"code": pr.wait(), "frames": [a, b], "lacks": F.lacks, "flat": sorted(set(F.flat)), "flashes": sorted(F.flash)}
+
+
+if __name__ == "__main__":
+    D, PLAN, OUT = sys.argv[1:4]; r = film(D, json.load(open(PLAN, encoding="utf-8")), OUT, (int(sys.argv[4]), int(sys.argv[5])) if len(sys.argv) > 5 else None); json.dump(r, open(OUT + ".json", "w"))
+    print("made", OUT, r["frames"], "lacks", r["lacks"] or "nothing", "; no depth", r["flat"] or "none"); sys.exit(r["code"] or (3 if r["lacks"] else 0))

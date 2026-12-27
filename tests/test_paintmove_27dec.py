@@ -51,3 +51,12 @@ def test_effects_grow_with_the_picture(tmp_path):
     for w, h in ((320, 180), (640, 360)):
         s = [{"pic": "a", "t0": 0, "t1": 2, "cam": [[0, .5, .5, 1, 0], [1, .5, .5, 1, 0]], "par": 0, "at": [.5, .5]}]; k = dict(w=w, h=h); a = film(tmp_path, [dict(s[0], hits=[[.4, .1]])], **k).frame(13); b = film(tmp_path, s, **k).frame(13); r.append((np.abs(a.astype(int) - b).sum(2) > 40).mean())
     assert r[0] > .01 and abs(r[0] - r[1]) < .3 * r[0]
+
+
+def test_a_view_without_a_picture_shows_its_ready_clip_and_the_film_says_what_it_did(tmp_path):
+    pics(tmp_path, "a"); v = cv2.VideoWriter(str(tmp_path / "s.avi"), cv2.VideoWriter_fourcc(*"MJPG"), 25, (320, 180)); [v.write(np.full((180, 320, 3), (0, 0, 250), np.uint8)) for _ in range(25)]; v.release()
+    plan = {"w": 320, "h": 180, "fps": 25, "end": 3, "shots": [{"pic": "a", "t0": 0, "t1": 1, "cam": CAM}, {"pic": None, "stage": str(tmp_path / "s.avi"), "t0": 1, "t1": 2, "cam": CAM}, {"pic": None, "t0": 2, "t1": 3, "cam": CAM}]}; out = str(tmp_path / "o.mp4")
+    r = M.film(str(tmp_path), plan, out); assert r["frames"] == [0, 75] and r["lacks"] == {"no picture at 2.0 s": 2.0} and r["code"] == 0
+    c = cv2.VideoCapture(out); f = []
+    while (g := c.read())[0]: f.append(g[1])
+    assert len(f) == 75 and f[30][90, 160, 2] > 180 > 60 > f[30][90, 160, 0]; assert M.film(str(tmp_path), plan, out, (1, 3))["frames"] == [25, 50]
