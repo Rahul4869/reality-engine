@@ -140,7 +140,7 @@ While a person speaks no hand is between the camera and the mouth, the face is s
 From one shot to the next of the same person change the size by at least a third, or the view; "face" holds chin and hair.
 Below, THE ROOMS says for each place of the lines the set it is drawn in and its names: the spots where somebody stands, "put" where a thing is laid down, "walls" where it hangs. Use no other name.
 A standing thing the words name which the set has not is a thing of the shot, on a put or a wall.
-Passers-by of a public place are put there by code. Ask for people of your own only where many must SEE or DO something for the story (a rule that holds for all, a square, a queue), in one or two scenes of the film: "crowd": [{"n": 1 to %(crowd_one)s, "deed": "%(crowd)s", "target": "a person of who or a spot", "from": "a spot", "to": "a spot"}]; "crowd": [] = the place is empty on purpose.
+Passers-by of a public place are put there by code. Ask for people of your own only where many must SEE or DO something for the story (a rule that holds for all, a square, a queue), in one or two scenes of the film: "crowd": [{"n": 1 to %(crowd_one)s, "deed": "%(crowd)s", "target": "a person of who or a spot", "from": "a spot", "to": "a spot"}]; "crowd": [] = the place is empty on purpose. %(crowd_line)s
 A dog, a cat or pigeons where they do something: "animals": [{"animal": "%(animals)s", "action": "%(animal_action)s", "near": "a person of who", "spot": "a spot", "from": "a spot", "to": "a spot", "leash": "who holds it"}]. Leave both out everywhere else.
 A line may bring "moment" (a big moment: the shot on its word shows face_from and then face_to), "find" (a hidden thing: it lies in that shot's "things", nobody says or points at it) and "power" (the shot shows the power acting).
 At most %(most)d people in a shot, never two on one spot. Use ONLY these words; any other word refuses the row."""
@@ -153,7 +153,7 @@ def shots_system(people):
     w = {k: "|".join(v) for k, v in SR.WORDS.items()}
     w.update(hold=f"{SR.HOLD_S[0]:g} to {SR.HOLD_S[1]:g}", holds=LIFE.HOLDS_MOST, holds_s=LIFE.HOLDS_ALL_S)
     w.update(people="|".join(sorted(people)), actions="|".join(SR.ACTIONS), faces="|".join(SR.FACES), goes=", ".join(SR.GOES), most=SR.WHO_MOST)
-    w.update(crowd="|".join(SR.CROWD_DEEDS), crowd_one=SR.CROWD_ONE, animals="|".join(SR.ANIMAL_DEEDS), animal_action="; ".join(f"{k}: " + "|".join(v) for k, v in SR.ANIMAL_DEEDS.items()))
+    w.update(crowd="|".join(SR.CROWD_DEEDS), crowd_one=SR.CROWD_ONE, crowd_line=SR.CROWD_LINE, animals="|".join(SR.ANIMAL_DEEDS), animal_action="; ".join(f"{k}: " + "|".join(v) for k, v in SR.ANIMAL_DEEDS.items()))
     deeds = "\n".join(SR.DEED_LINES[n] for n in SR.DEED_LINES) + "\nAn old word means the new deed: hug means comfort, pull means pull_resist, cry_c3 means cry, laugh_c3 means laugh. For a two-person deed both people in the shot carry the same action word; the first in \"who\" takes the first part, the other the second (for comfort the first is held and the second holds him)."
     things = f"The stage has these things: {','.join(SR.STAGE_THINGS)}. A thing the story is about must be one of them or be shown as a word on a note."
     return CW._prompt(SHOTS % w, deeds, things, CW.sounds_order(), CW.ONLY_JSON)
@@ -302,6 +302,8 @@ def row_faults(r, lines, people, rooms):
     near = r.get("near")
     if near is not None and not (isinstance(near, dict) and near and all(isinstance(k, str) and isinstance(v, str) and k in persons and v in persons for k, v in near.items())):
         F.append(f"near '{near}' is not one person of who beside another")
+    if c.get("size") in ("close", "eyes", "face", "waist") and any(isinstance(g, dict) and (g.get("where") == "near" or g.get("near") == "near") for g in r.get("crowd") or []):
+        F.append(f"a crowd placed near the camera in a {c.get('size')} shot: people near the camera are named figures of the cast, a crowd is always behind them")
     for b in beats:
         if not isinstance(b["at"], (int, float)) or not 0 <= b["at"] <= 1: F.append(f"a beat at {b['at']}")
         if not isinstance(b["who"], int) or not 0 <= b["who"] < len(who): F.append(f"a beat of person {b['who']}, who is not there"); continue

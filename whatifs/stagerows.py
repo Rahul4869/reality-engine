@@ -46,6 +46,10 @@ DEED_LINES = {"pull_resist": "pull_resist: one pulls hard, the other holds back 
 FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
 GAZE_WORDS = ("away", "down", "up", "shut")      # "faces" words that name no person or thing: to the side with fewer people (a little down), to the floor before his feet, over the heads, eyes shut and held shut
 CROWD_DEEDS = ("stand", "sit", "walk_by", "queue", "look_at", "hold_phone", "clap", "laugh", "jump_back", "duck", "point_at", "freeze")      # whatifs/stage/people_crowd.js
+CROWD_CAST_FACTOR = 1.0             # a crowd figure in a picture with cast may reach this many times the tallest cast figure's share (whatifs/stage/shot.js CROWD_CAST_FACTOR, enforced in people_crowd.js sieve)
+CROWD_NO_CAST_TALLEST = 0.55        # share of the picture's height a crowd figure may reach with no cast figure in the picture, soles to crown (whatifs/stage/shot.js CROWD_NO_CAST_TALLEST)
+CROWD_ABSOLUTE_TALLEST = 0.85       # share of the picture's height no crowd figure may ever reach (whatifs/stage/shot.js CROWD_ABSOLUTE_TALLEST)
+CROWD_LINE = "People near the camera are named figures of the cast; a crowd is always behind them."      # one line of the writer's order (stagewrite shots_system)
 ANIMAL_DEEDS = {"dog": ("stand", "sit", "walk", "trot", "run", "jump", "bark", "wag", "sniff", "look_at", "shake", "freeze"), "cat": ("sit", "walk", "jump", "arch", "wash", "look_at", "sleep"),
                 "pigeon": ("peck", "walk", "fly_off")}      # animals.js; the first word is what one does of whom nothing fitting was said
 SEATS = ("bus", "airport", "car", "classroom", "restaurant")      # the sets whose seats the crowd knows
@@ -244,6 +248,8 @@ def clean(row):
             c = {"n": min(x["n"], left), "deed": x.get("deed"), **known(x, {"target": [*people, *spots], "from": spots, "to": spots, "spot": (), "near": (), "leash": ()})}
             if c["deed"] in ("look_at", "point_at") and not c.get("target") and first: c["target"] = first
             if c["deed"] not in CROWD_DEEDS or c["deed"] == "sit" and of not in SEATS or c["deed"] in ("look_at", "point_at") and not c.get("target"): c["deed"] = "stand"
+            if x.get("where") == "near": c["where"] = "near"      # placed near the camera: kept, so row_faults can refuse it in a close shot
+            if x.get("near") == "near": c["near"] = "near"
             left -= c["n"]; out.append(c)
         row["crowd"] = out
         if not out: row.pop("crowd")      # all of it was wrong: the place's own life, not an empty place
