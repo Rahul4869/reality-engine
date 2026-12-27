@@ -72,7 +72,7 @@ export function place(o = {}) {
   // before the lens: the post of a lamp and the top of a rail
   near(K, 'front', { x: -0.68, top: 0.14, w: 0.3, d: 2.2 }, (k, w, h) => { k.rod([-w / 2, -0.02, 0], [w / 2, -0.02, 0], 0.03, NAVY); for (let i = 0; i <= 5; i++) k.rod([-w / 2 + i * w / 5, 0, 0], [-w / 2 + i * w / 5, -h, 0], 0.016, NAVY); });
   // PAINTED (skins.js): one picture is 20 m of street, so its doors are 2.4 m high; its brown door is ours. A second front stands across the road: half of our cameras look that way
-  K.skin = { gain: { night: 1.7, evening: 1.5, day: 1.45 }, hide: [houses, glow, mirror, real.root, deco, ...K.far],
+  K.skin = { gain: { night: 2.0, evening: 1.5, day: 1.45 }, hide: [houses, glow, mirror, real.root, deco, ...K.far],
     front: [{ at: [1.31, 0, 0.045], x: { day: -0.35 }, yaw: 0, w: 20, n: 3, door: ['kitchenDoor', DOOR, DW, 2.14] }, { at: [-4.5, 0, 13.6], yaw: Math.PI, w: 22, n: 3, far: 1.6 }, { at: [-31, 0, 6], yaw: Math.PI / 2, w: 22, n: 1, far: 2.2 }, { at: [33, 0, 6], yaw: -Math.PI / 2, w: 22, n: 1, far: 2.2 }],
     shade: { night: '#6f8fc8' }, wet: { night: 0.9, w: 66, d: 10.6, at: [0, 0.012, 8.4], a: [0, 1.31, 1], b: [13.6, -4.5, -1] }, far: { r: 60, at: [0, -2, 6] }, floor: { at: [0, 0.006, 7.5], w: 66, d: 9, tile: 12 },
     ground: (s, painted) => { K.road.visible = true; if (s !== 'night') return; pave.material.uniforms.uMap.value = paveNight; K.road.material.uniforms.uMap.value = roadNight; }, off: () => { houses.visible = real.root.visible = deco.visible = true; K.far.forEach(f => { f.visible = true; }); } };
