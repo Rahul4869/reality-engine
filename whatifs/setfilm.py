@@ -5,7 +5,7 @@
 from __future__ import annotations
 import datetime as dt, hashlib, json, math, os, re, subprocess, zipfile
 
-from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, set_setting, store
+from whatifs.core import GoogleSignInDead, S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, set_setting, store
 from whatifs import setjudge as SJ, setplan as SPL, storypics as PICS, storyrun as STR, storyshort as ST, storysound as SS, storytake as TAKE
 
 KIND, MADE = SJ.KIND, "setmade"
@@ -539,14 +539,40 @@ def bar(now=None):
         at = 9 if at == 8 else at
     return {"title": p["film"]["title"], "kind": "long", "steps": [{"name": n, "state": "done" if i < at else ("held" if held else "now") if i == at else ""} for i, n in enumerate(names)]}
 
-def unsent():
-    """The made long films that their judge passed and that are not on YouTube yet."""
-    from whatifs import publicdoor as DOOR
-    return [r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") not in (ALONE, "comic", "hour") and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:") and r.get("status") == DOOR.NO_VERDICT and DOOR.verdict(r["id"])[0] == "pass"]
+def unsent(now=None):
+    """The made long films that their judge passed and that are not on YouTube yet. One whose upload broke waits its day, so that a job still in its upload is left alone and the other films go on."""
+    from whatifs import comicfilm as CF, publicdoor as DOOR
+    now = now or now_utc()
+    def broke(r): t = parse_iso(CF._tried(r["id"]).get("after")); return r.get("status") == SENDING and (not t or now >= t)
+    return [r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") not in (ALONE, "comic", "hour") and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:") and (broke(r) or r.get("status") == DOOR.NO_VERDICT and DOOR.verdict(r["id"])[0] == "pass")]
 
-def send(row):
+def _send_unknown(row, now):
+    """An upload whose answer never came: a day later the pipeline looks for the film on our own list of uploads (its title and length as they were sent) and takes it; he is asked only when nothing sure is found. Never sent again by itself."""
+    from whatifs import comicfilm as CF, notify as NT, publicdoor as DOOR
+    fid = row["id"]; t = CF._tried(fid); after = parse_iso(t.get("after")); vid = ""
+    if not after:
+        CF._try(fid, dict(t, first=t.get("first") or iso(now), after=iso(now + dt.timedelta(hours=CF.RESEND_H))), now); return {"status": SENDING}
+    if now < after: return {"status": SENDING}
+    try: vid = CF._on_youtube(row, now)
+    except GoogleSignInDead: raise
+    except Exception as x:
+        log(f"set film {fid}: our list of uploads could not be read: {scrub(x)[:160]}", "WARN", fid)
+        if now < (parse_iso(t.get("first")) or now) + dt.timedelta(days=CF.FOUND_DAYS): CF._try(fid, dict(t, after=iso(now + dt.timedelta(hours=6))), now); return {"status": SENDING}
+    if vid:
+        log(f"set film {fid}: it is on YouTube already ({vid}): it is not sent again", "INFO", fid)
+        try: DOOR.record_sent(fid, t["sha"], vid) if t.get("sha") else DOOR.record_adopted(fid, vid)
+        except Exception as x: log(f"set film {fid}: the door's sent row was not written: {scrub(x)[:120]}", "WARN", fid)
+        return _up(row, {"yt_id": vid, "status": "POSTED"})
+    why = "HELD (upload unconfirmed)"
+    NT.send("slot_skipped", f"The upload of '{row['title']}' may have reached YouTube, and the pipeline did not find it there. Check YouTube Studio before sending the Drive copy. The pipeline has stopped its upload.", episode=row["id"], dedupe_key=f"set_up|{row['id']}")
+    store().update("Specials", "id", row["id"], {"status": why})
+    return {"status": why}
+
+def send(row, now=None):
     """A passed long film goes to YouTube: the road every long special goes, with its chapters, its words and its thumbnail. An upload that broke is not tried again by itself (it may be up already): held, told once."""
-    from whatifs import drift as DR, notify as NT, publish as PUB, release as REL, spinoff as SPO
+    from whatifs import comicfilm as CF, drift as DR, notify as NT, release as REL, spinoff as SPO
+    now = now or now_utc()
+    if row.get("status") == SENDING: return _send_unknown(row, now)
     wd = os.path.join(WORK, str(row["id"])); os.makedirs(wd, exist_ok=True); p = next((x for x in SPL.sets() if x["over"] == row["id"]), None); path, _sha = REL.master(row)
     desc, tags = describe(p, SJ.record(row)) if p else row["premise"], p["film"]["topic_words"] if p else []
     if bad := SPL.OLD_NAME.findall("\n".join([row["title"], desc, *tags])):      # NO OLD SHOW (Job 61): a long film whose texts name the old show is never sent; one plain card. Its other words are the planner's to keep out: a finished film is not lost for one (L64)
@@ -554,13 +580,28 @@ def send(row):
         try: NT.send("slot_skipped", f"The long film '{SPL.OLD_NAME.sub('...', row['title'])}' is finished and stays private: its words still name the old show. Nothing for you to do.", episode=row["id"], dedupe_key=f"set_old|{row['id']}")
         except Exception as x: log(f"the line about the held long film was not sent: {scrub(x)[:120]}", "WARN")
         log(f"set film {row['id']}: not sent: its texts say {', '.join(bad)}", "WARN", row["id"]); return {"status": "FILE_HELD (old show)"}
+    CF._try(row["id"], {"first": iso(now), "after": iso(now + dt.timedelta(hours=CF.RESEND_H)), "title": row["title"], "sec": row.get("sec"), "sha": _sha}, now)      # what is sent, written before it leaves: the look for it needs these
+    if not store().update_where("Specials", {"id": row["id"], "status": row["status"]}, {"status": SENDING}):
+        return {"status": "the film's row changed before sending"}
     try: got = SPO._publish_long(path, row["title"], desc, row["id"], kind=KIND, tags=tags)
-    except DR.QuotaHeld as x: log(f"set film {row['id']}: {scrub(x)[:160]}", "INFO", row["id"]); return {"status": row["status"]}      # no request was sent: the next job asks again
-    except Exception as x: got = {"status": "HELD"}; log(f"set film {row['id']}: its upload failed: {scrub(x)[:160]}", "WARN", row["id"])
+    except GoogleSignInDead: store().update("Specials", "id", row["id"], {"status": row["status"]}); raise      # no request was sent
+    except DR.QuotaHeld as x:
+        log(f"set film {row['id']}: {scrub(x)[:160]}", "INFO", row["id"])
+        store().update("Specials", "id", row["id"], {"status": row["status"]})
+        return {"status": row["status"]}
+    except Exception as x:
+        log(f"set film {row['id']}: its upload failed: {scrub(x)[:160]}", "WARN", row["id"])
+        return {"status": SENDING}      # it may be up: looked for after its day (_send_unknown)
     got.pop("premise", None)      # the row keeps the set's question there: the judge's looks are asked about it
     if got["status"] == "HELD":
         try: NT.send("slot_skipped", f"The long film '{row['title']}' passed its check but did not reach YouTube. It is kept in your Drive, and it is not sent again by itself, so that it can never be there twice.", episode=row["id"], dedupe_key=f"set_up|{row['id']}")
         except Exception as x: log(f"the line about the long film's upload was not sent: {scrub(x)[:120]}", "WARN")
+    return _up(row, got)
+
+def _up(row, got):
+    """The row of a long film says what became of its upload; one that is on YouTube gets its thumbnail and its words."""
+    from whatifs import publish as PUB
+    wd = os.path.join(WORK, str(row["id"])); os.makedirs(wd, exist_ok=True); p = next((x for x in SPL.sets() if x["over"] == row["id"]), None)
     store().update("Specials", "id", row["id"], got); vid = got.get("yt_id")
     if vid:
         try:

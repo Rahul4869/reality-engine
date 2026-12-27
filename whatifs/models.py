@@ -1420,9 +1420,15 @@ def _later_opened(rows, bid):
 def later_send(reqs):
     """Orders that wait (each {key, role, episode, fam, mid, headers, body, usd}) go to the seller as ONE. Each stands on tab Text_Batches and on the books, at the most it can cost, BEFORE it leaves,
     so a job killed at any point never sends it twice. -> its number; "" = the seller refused it (nothing billed). BatchLater = nobody heard whether it arrived."""
+    from whatifs import governor as G
     rows = [{"ts": iso(), "key": q["key"], "batch_id": "?" + _later_id(q["key"]), "episode_id": q["episode"] or "", "role": _cost_role(q["role"]), "family": q["fam"], "model": q["mid"], "state": "sending", "usd": round(q["usd"], 5)} for q in reqs]
-    store().append("Text_Batches", rows)                                      # not safe_append: an order that cannot be written down does not leave
-    for row in rows: _later_book(row)
+    top = sum(q["usd"] for q in reqs) * S("USD_INR", float)
+    # The durable batch charges cover the request once the reservation is released.
+    with G.holding(top, "claude batch", "anthropic", reqs[0]["episode"], says=True, require_record=True):
+        store().append("Text_Batches", rows)
+        for row in rows:
+            _later_book(row)
+            if _later_booked(row) is None: raise G.NoRoom("the batch charge could not be booked on the Sheet")
     try:
         r = requests.post(ANTH + "messages/batches", headers=reqs[0]["headers"], json={"requests": [{"custom_id": _later_id(q["key"]), "params": q["body"]} for q in reqs]}, timeout=60)
         if 300 <= r.status_code < 500:                                        # a clear no; a server's own error (5xx) may have taken the order: it is looked for

@@ -304,6 +304,17 @@ def test_numbers_that_cannot_be_read_become_one_card_and_his_tap_shows_the_secon
     assert CK.after_posting(NOW) == [("F9", "B")] and put == [("vid1", "cover2.jpg")]
 
 
+def test_a_film_in_youtubes_own_test_keeps_its_cover_for_14_days(monkeypatch):
+    """27 Dec 2026: cover B put on in the middle ended YouTube's own Test and Compare. The mark by hand counts from the day it is first seen, his tap from the tap."""
+    from whatifs import clickrules as CK, packaging as PK
+    _film(monkeypatch); D = dt.timedelta(days=1); CK.posted("F9", "vid1", NOW - 3 * D)
+    core.store().append("Reach", [{"key": f"2026-12-2{d}|vid1", "date": f"2026-12-2{d}", "video_id": "vid1", "impressions": 400, "ctr": 0.015} for d in (4, 5)])
+    CK.note("F9", NOW, own_test=True)
+    assert CK.after_posting(NOW) == [] and CK.after_posting(NOW + 13.9 * D) == [] and CK.row("F9")["own_test_at"] == core.iso(NOW)
+    assert CK.after_posting(NOW + 14.1 * D) == [("F9", "B")]
+    assert PK.native_test("F9").endswith("/vid1/edit") and CK.row("F9")["own_test"] is True and CK.row("F9")["own_test_at"] > core.iso(NOW) and PK.native_test("nobody") == ""
+
+
 def test_with_the_cell_off_nothing_of_this_runs(monkeypatch, setting):
     from whatifs import clickrules as CK, comicfilm as CF
     setting("CLICK_RULES_ON", "FALSE"); _film(monkeypatch); CK.posted("F9", "vid1", NOW - dt.timedelta(hours=100))

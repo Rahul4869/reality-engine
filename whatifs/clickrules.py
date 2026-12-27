@@ -600,6 +600,7 @@ def note(fid, now=None, **kw):
 # ------------------------------------------------------------------ 5. after posting: cover B by itself
 SHOWN_LEAST, CLICKS_LEAST = 500, 0.03
 AGE_H, TRIED_H, UNREAD_H, LAST_D, B_DAYS_MOST = 48.0, 48.0, 96.0, 14, 10
+OWN_TEST_D = 14      # so many days a film with "own_test": true on its row keeps its cover
 
 
 def _sum(reach, watch):
@@ -659,6 +660,10 @@ def after_posting(now=None):
         vid, swap = d.get("vid"), d.get("swap") or {}
         if not vid or swap.get("step") == "done": continue
         try:
+            if d.get("own_test"):      # YouTube's own Test and Compare runs on it: another cover put on would end that test (27 Dec 2026)
+                began = parse_iso(d.get("own_test_at"))
+                if not began: note(fid, now, own_test_at=iso(now)); continue      # marked by hand: it counts from the day it is first seen
+                if now < began + dt.timedelta(days=OWN_TEST_D): continue
             reach = sorted((str(r.get("date") or "")[:10], int(float(r.get("impressions") or 0)), float(r.get("ctr") or 0)) for r in store().rows("Reach") if r.get("video_id") == vid)
             begun = parse_iso(d.get("posted")) or (parse_iso(reach[0][0] + "T00:00:00Z") if reach else None)
             if not begun:      # it went up private: it counts from the day YouTube shows it

@@ -145,9 +145,12 @@ def settle(now=None):
         if r.get("cid") in _mine or _age_h(r, now) <= (FILM_H if film else DEAD_H): continue
         if paid is None: paid = {str(c.get("cid")) for c in core.safe_rows("Cost_Log") if c.get("cid")}      # a job killed between its charge and the closing of its order had paid it twice in the books (25 Dec 2026)
         word = "over" if film else "back" if r["cid"] in paid else "never sent" if r.get("state") == HELD and not str(r.get("number") or "") else "not billed" if _refused(str(r.get("number") or "")) else "booked"
-        if not store().update(TAB, "cid", r["cid"], {"state": word}): continue      # closed first: a second tick never books it again
         if word == "booked":
-            cost(str(r.get("item")), str(r.get("provider")), 1, _inr(r) / S("USD_INR", float), r.get("episode_id"), basis="unsettled")
+            cost(str(r.get("item")), str(r.get("provider")), 1, _inr(r) / S("USD_INR", float), r.get("episode_id"), basis="unsettled", cid=r["cid"])
+            core.flush_costs()
+            if not any(c.get("cid") == r["cid"] for c in store().rows("Cost_Log")): break
+            paid.add(r["cid"])
             log(f"an order of a job that died while it waited may have been billed: booked at its highest price, Rs {_inr(r):.0f}", "WARN", r.get("episode_id"))
+        if not store().update(TAB, "cid", r["cid"], {"state": word}): continue
         n += 1
     return n

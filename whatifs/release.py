@@ -987,12 +987,13 @@ def _same_day(sid, now):
 
 # ------------------------------------------------------------------ D9's run: one Short, three native uploads, a receipt for every row
 def _release(sid, path, cov, now):
-    from whatifs import launch as LA, ladder as LAD
+    from whatifs import launch as LA, ladder as LAD, publish as PUB
     st = store(); row = _short_row(sid)
     if not row: raise RuntimeError(f"{sid} is not a standalone Short on record")
     if not str(row.get("made") or "").strip(): raise RuntimeError(f"{sid} was never made: there is nothing to release")
     recs = _fresh(sid)
     if _busy(recs.values(), now): return _left_alone(sid, row)
+    if PUB.old_channel_film(row): return _keep_old_channel(sid, now)
     if (recs.get("youtube") or {}).get("state") == SENDING and not _out(recs["youtube"]):      # its run died: is it on the channel already?
         try: _look_for(row, recs["youtube"], now)
         except Exception as e:
@@ -1012,8 +1013,9 @@ def _release(sid, path, cov, now):
     why = _off_the_row(row, now)
     if why: st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}, "yt_id": str(row.get("yt_id") or "")}
     row = _short_row(sid) or row; have = {r["platform"]: r for r in records(sid)}; states = {}
-    from whatifs import publish as PUB, storycold as COLD, storyshort as ST
+    from whatifs import storycold as COLD, storyshort as ST
     why = PUB.story_waits() if ST.told(row) and not _out(have.get("youtube")) else ""      # 24 Dec 2026: no story to a channel that is not marked as ours, nor to another platform meanwhile; no try is counted, and `shut_out` counts it
+    if PUB.old_channel_film(row): return _keep_old_channel(sid, now)
     if why:
         if (have.get("youtube") or {}).get("state") not in FINAL: _save(sid, "youtube", now, state=RETRY, note=f"waiting: {why}")
         st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
@@ -1082,6 +1084,11 @@ def _release(sid, path, cov, now):
                                       "status": "POSTED" if yt else f"UPLOAD_WAITING ({str((recs.get('youtube') or {}).get('note') or 'YouTube')[:80]})"})
     if yt and not was: LAD.went_public(sid, yt, now)                                # the ladder's clock starts when the Short really went public
     return {"id": sid, "states": states, "yt_id": yt, "receipts": {p: (recs.get(p) or {}).get("receipts") or {} for p in PLATFORMS}}
+
+def _keep_old_channel(sid, now):
+    why = "the Short was made for the previous YouTube channel"
+    _refuse(sid, why, now)
+    return {"id": sid, "refused": why, "states": {}}
 
 ON_ROW = "its line here was gone; the film's own row names it"
 def _off_the_row(row, now):

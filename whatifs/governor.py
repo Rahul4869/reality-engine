@@ -858,7 +858,7 @@ def fits(inr):
     return min(left, left if film is None else film + TRIAL_END_INR) - _OUT["inr"] >= float(inr or 0) - 0.005
 
 @contextlib.contextmanager
-def holding(inr, item="", provider="", ep=None, says=False):
+def holding(inr, item="", provider="", ep=None, says=False, require_record=False):
     """One order goes out and holds its highest price until its answer is back; NoRoom when that does not fit. A named one (item) is written down before it leaves (outbook): it is counted although this machine dies, and near the
     month's end what the other jobs hold is read again once our own row stands, so two of them never both take the last rupees. says = its buyer says when the order leaves (outbook.sent): one that never left costs nothing when this machine dies."""
     from whatifs import outbook as OB
@@ -867,8 +867,9 @@ def holding(inr, item="", provider="", ep=None, says=False):
         if not fits(inr): raise NoRoom(f"monthly budget cap reached for an order of up to Rs {inr:.0f}; it is not sent" if trial_left_inr() is None else f"{_whose()}'s Rs {film_most():.0f} or the monthly budget cap leave no room for an order of up to Rs {inr:.0f}; it is not sent")
         _OUT["inr"] += inr
     try:
-        if item and inr >= OB.FROM_INR:
+        if item and (require_record or inr >= OB.FROM_INR):
             cid = OB.write(inr, item, provider, ep, OB.HELD if says else "out")
+            if require_record and not cid: raise NoRoom("the order could not be reserved on the Sheet")
             if cid and not _still_fits(): OB.back(cid); cid = ""; raise NoRoom(f"another job took the last of the month's budget cap: an order of up to Rs {inr:.0f} is not sent")
         OB.now_is(cid, says); yield
     except Exception: OB.back(cid); raise      # answered, refused or cut off: its buyer books what it may cost. A job that is stopped here (no Exception) leaves its row: outbook.settle

@@ -4,7 +4,7 @@ import os, re, json, time, base64, functools, hashlib, html as _html
 from email.mime.text import MIMEText            # v8.9.3: imported by name; the module-level email() function below would hide the `email` package
 from email.mime.multipart import MIMEMultipart
 import requests
-from whatifs.core import gheaders, gmain_headers, google_access, gdrive_headers, env, log, S, FAKE, retry, scrub, WORK, now_utc, iso, store
+from whatifs.core import gheaders, gmain_headers, google_access, gdrive_headers, env, log, S, FAKE, retry, scrub, WORK, now_utc, iso, parse_iso, store
 
 YT = "https://www.googleapis.com/youtube/v3/"
 UP = "https://www.googleapis.com/upload/youtube/v3/"
@@ -452,6 +452,7 @@ def _moved(got):
     was = str(S("YT_CHANNEL_WAS") or "").strip()
     if (was and was != got) or (not was and env("G_REFRESH_YT")):
         now = iso(); st = store(); had = [f"{k} was '{S(k)}'" for k in (*OF_THE_CHANNEL, "JUDGE_FROM")]; n = 0
+        set_setting("YT_CHANNEL_MOVED_AT", now)
         for r in st.rows(LIFE.TAB):
             if not str(r.get("verdict") or "").startswith(OLD_CHANNEL): st.update(LIFE.TAB, "yt_id", r["yt_id"], {"closed": r.get("closed") or now, "verdict": f"{OLD_CHANNEL}{r.get('verdict') or ''}"}); n += 1
         log(f"a new YouTube channel is marked: the cells that spoke of the old one are emptied ({'; '.join(had)}), {n} rows of tab Lifetime are closed as the old channel's, our films count from {now}")
@@ -460,6 +461,11 @@ def _moved(got):
     set_setting("YT_CHANNEL_WAS", got)
 
 OLD_CHANNEL = "Of the old channel. "
+
+def old_channel_film(row):
+    moved = parse_iso(S("YT_CHANNEL_MOVED_AT"))
+    made = parse_iso(row.get("made")) or parse_iso(row.get("ts"))
+    return bool(moved and made and made < moved)
 
 def _key_is_good():
     """24 Dec 2026: YouTube named our channel, so every open card about its key is over (the ended sign-in's and the other channel's stood for ever)."""

@@ -683,7 +683,7 @@ def _load(path):
 def _run(lid, now):
     from whatifs import publicdoor as DOOR, publish as PUB, shorts2 as SH, storyrun as STR
     long_ = next((r for r in films(now) if str(r["id"]) == lid), None)
-    if not long_: return {"ok": False, "skipped": "no public film of this id", "id": lid}
+    if not long_: return {"ok": False, "skipped": NOT_PUBLIC, "id": lid}
     if PUB.yt_status(long_["yt_id"]) != "public": return {"ok": False, "skipped": NOT_PUBLIC, "id": lid}
     st = _state(lid); cap = limit()
     good = [x for x in st["made"] if not x.get("failed")]

@@ -1336,12 +1336,13 @@ def unsent(now=None):
 def _on_youtube(row, now):
     """The id of this film on our own channel's list of uploads ("" = it is not there). Raises when the list or a length cannot be read: never "not there" on a guess."""
     from whatifs import publish as PUB
-    since = now - dt.timedelta(days=FOUND_DAYS); first = parse_iso(_tried(row["id"]).get("first")) or parse_iso(row.get("ts"))
+    attempt = _tried(row["id"])
+    since = now - dt.timedelta(days=FOUND_DAYS); first = parse_iso(attempt.get("first")) or parse_iso(row.get("ts"))
     if first: since = min(since, first - dt.timedelta(days=1))      # however long nothing could ask: from the day before its first send
-    for vid, _at in PUB.unheld_all(row["title"], since):
+    for vid, _at in PUB.unheld_all(attempt.get("title") or row["title"], since):
         sec = PUB.yt_duration_s(vid)
         if not sec: raise RuntimeError(f"the length of {vid} could not be read yet")
-        if abs(sec - float(row.get("sec") or 0)) <= FOUND_S: return vid
+        if abs(sec - float(attempt.get("sec") or row.get("sec") or 0)) <= FOUND_S: return vid
     return ""
 
 def _held_up(row, why):
@@ -1393,7 +1394,10 @@ def _found(row, private, now, wd):
     if not vid: return None
     log(f"comic film {row['id']}: it is on YouTube already ({vid}): it is not sent again", "INFO", row["id"])
     if not private:
-        try: DOOR.record_sent(row["id"], REL.sha(REL.master(row)[0]), vid)
+        try:
+            digest = _tried(row["id"]).get("sha")
+            if digest: DOOR.record_sent(row["id"], digest, vid)
+            else: DOOR.record_adopted(row["id"], vid)
         except Exception as x: log(f"comic film {row['id']}: the door's sent row was not written: {scrub(x)[:120]}", "WARN", row["id"])
     return _went(row, {"yt_id": vid, "status": "PRIVATE (the desk looks at it and opens it)" if private else "POSTED"}, wd, not private)
 
@@ -1403,25 +1407,30 @@ def send(row, private, now=None):
     read sends nothing: the next job asks again."""
     from whatifs import drift as DR, publish as PUB, release as REL, spinoff as SPO
     now = now or now_utc(); fid = row["id"]; was = row["status"]; old = _tried(fid); first = old.get("first") or (row.get("ts") if was == SENDING else "") or iso(now); n = 0; later_at = iso(now + dt.timedelta(hours=RESEND_H))
+    private = old.get("private", private) if was == SENDING else private
     wd = os.path.join(WORK, str(fid)); os.makedirs(wd, exist_ok=True)
     if was == SENDING:
         try: got = _found(row, private, now, wd)
         except GoogleSignInDead: raise
         except Exception as x: log(f"comic film {fid}: our list of uploads could not be read, nothing is sent: {scrub(x)[:160]}", "WARN", fid); return {"status": SENDING}
         if got: return got
-        if not old.get("after"): _try(fid, {"n": 0, "after": later_at, "first": first}, now); return {"status": SENDING}      # a job ended in its upload: YouTube's list gets its day first
+        if not old.get("after"): _try(fid, dict(old, n=0, after=later_at, first=first), now); return {"status": SENDING}      # a job ended in its upload: YouTube's list gets its day first
         if now < parse_iso(old["after"]): return {"status": SENDING}
         if int(old.get("n") or 0) >= RESENDS: return _held_up(row, f"its upload broke {RESENDS + 1} times")
         n = int(old.get("n") or 0) + 1
     path, _sha = REL.master(row); SF._back({"id": fid}, wd, "rec")
+    if was == SENDING and old.get("sha") and old["sha"] != _sha: return _held_up(row, "its master changed during an unconfirmed upload")
     with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
     later = [r for r in store().rows("Specials") if r.get("format") == FORMAT and str(r.get("ts") or "") > str(row.get("ts") or "") and str(r.get("yt_id") or "").strip()]
     words = under_words(rec); desc = rec.get("desc") or describe(rec, later[0]["yt_id"] if later else "", words); tags = rec.get("tags") or words["tags"]
     at = None if private else publish_slot(now)
-    _try(fid, {"n": n, "after": later_at, "first": first, **({"at": at} if at else {})}, now); store().update("Specials", "id", fid, {"status": SENDING})
+    title = (old.get("title") if was == SENDING else None) or row["title"]
+    sec = (old.get("sec") if was == SENDING else None) or row.get("sec")
+    _try(fid, {"n": n, "after": later_at, "first": first, "title": title, "sec": sec, "sha": _sha, "private": private, **({"at": at} if at else {})}, now)
+    store().update("Specials", "id", fid, {"status": SENDING})
     try:
-        if private: got = {"yt_id": PUB.yt_upload(path, row["title"], desc, tags, privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "PRIVATE (the desk looks at it and opens it)"}
-        else: got = SPO._publish_long(path, row["title"], desc, fid, kind=KIND, tags=tags, publish_at=at)
+        if private: got = {"yt_id": PUB.yt_upload(path, title, desc, tags, privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "PRIVATE (the desk looks at it and opens it)"}
+        else: got = SPO._publish_long(path, title, desc, fid, kind=KIND, tags=tags, publish_at=at)
     except GoogleSignInDead: _try(fid, dict(old, first=first), now); store().update("Specials", "id", fid, {"status": was}); raise
     except DR.QuotaHeld as x: log(f"comic film {fid}: {scrub(x)[:160]}", "INFO", fid); _try(fid, dict(old, first=first), now); store().update("Specials", "id", fid, {"status": was}); return {"status": was}      # no request was sent: the next job asks again
     except Exception as x:

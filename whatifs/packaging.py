@@ -125,7 +125,12 @@ def record(ep, vid, vs, thumbs):
 def native_test(ep):
     """v9.3.1 (L5): the owner chose YouTube's own Test & Compare for this video (Studio, desktop site). The rescue stands aside for it. Returns the link."""
     st = store(); e = next((r for r in st.rows("Episodes") if r.get("episode_id") == ep), None)
-    if not e or not e.get("yt_id"): return ""
+    if not e:      # a drawn long film: its row of the click rules holds the mark (clickrules.after_posting leaves it alone)
+        from whatifs import clickrules as CK
+        vid = CK.row(ep).get("vid")
+        if vid: CK.note(ep, own_test=True, own_test_at=iso())
+        return f"https://studio.youtube.com/video/{vid}/edit" if vid else ""
+    if not e.get("yt_id"): return ""
     st.update("Episodes", "episode_id", ep, {"pkg_check": {"action": "native test: YouTube Test & Compare (the rescue stands aside)", "at": iso()}})
     return f"https://studio.youtube.com/video/{e['yt_id']}/edit"
 

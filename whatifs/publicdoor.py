@@ -1,6 +1,6 @@
 """The one door to the public: a film goes public only on the film judge's recorded pass for its own cut, never his refused ones, inside the month's count. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import contextlib, json
+import contextlib, datetime as dt, json
 from whatifs.core import S, fit_json, log, store, iso, now_utc, parse_iso, scrub
 
 STAGE = "public_door"                    # T11 of job 26: the door's rows on tab Feature_Ledger (episode_id = the film's id)
@@ -356,6 +356,27 @@ def sweep_private(now=None):
         if s.upper() in ("FAILED", "DROPPED", "SKIPPED") or his_refusal(ep, s) or s == NO_VERDICT: continue
         st.update("Episodes", "episode_id", ep, {"status": NO_VERDICT, "updated": iso()})
         log(f"{ep}: taken off YouTube's clock - no pass from the film judge for it", "WARN", ep)
+    from whatifs import comicfilm as CF
+    scheduled = {r["id"].removesuffix("|send"): CF._js(r) for r in CF.ST.rows(CF.SENDS)}
+    for r in st.rows("Specials"):
+        fid, vid = str(r.get("id") or ""), str(r.get("yt_id") or "").strip()
+        attempt = scheduled.get(fid, {}); at = parse_iso(attempt.get("at"))
+        if not vid or r.get("status") != "POSTED" or not at or now < at + dt.timedelta(hours=1) or attempt.get("seen_public"): continue
+        key = f"doorprivate|scheduled|{fid}"
+        try:
+            if now >= at + dt.timedelta(hours=24):      # a day after its hour a film that stays hidden is asked for every six hours only: one unit each, for ever
+                asked = parse_iso(attempt.get("asked"))
+                if asked and now < asked + dt.timedelta(hours=6): continue
+                attempt = dict(attempt, asked=iso(now)); CF._try(fid, attempt, now)
+            privacy = (PUB.yt_status_full(vid) or {}).get("privacyStatus")
+            if privacy == "public":
+                CF._try(fid, dict(attempt, seen_public=True), now)
+                NT.close_key(key, "YouTube shows the film as public")
+            elif privacy == "private":
+                NT.send("door_private", f"'{r.get('title') or fid}' is still private after its scheduled hour. Check its visibility in YouTube Studio: https://studio.youtube.com/video/{vid}/edit",
+                        tier="now", urgent=True, episode=fid, dedupe_key=key)
+        except Exception as x:
+            log(f"the scheduled release of {fid} could not be checked: {scrub(x)[:120]}", "WARN", fid)
     return out
 
 
