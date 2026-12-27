@@ -778,10 +778,15 @@ def _left(curve, dur, lm):
         return b + (d - b) * min(1.0, max(0.0, (x - a) / (c - a))) if c > a else d
     spans = [(float(l[0]), float(l[1]), str(l[5] if len(l) > 5 else "")) for l in lm if isinstance(l, list) and len(l) >= 5]
     spans = spans or [(pts[i][0] * dur, pts[i + 1][0] * dur, "") for i in range(len(pts) - 1)]
-    spans = [x for x in spans if x[0] >= lead and x[1] <= end]
+    all_spans = spans; spans = [x for x in spans if x[0] >= lead and x[1] <= end]
     if not spans: return None
     a, b, text = max(spans, key=lambda x: at(x[0]) - at(x[1]))
-    return {"s": round(a), "lost": round(100 * (at(a) - at(b)), 1), "line": text}
+    got = {"s": round(a), "lost": round(100 * (at(a) - at(b)), 1), "line": text}
+    if dur > 30:      # JOB K15: the same pull also keeps the door figures (still at 0:30, the worst fall in any 15 s and its line) for longcold, no new request
+        got["ret30"] = round(100 * at(30.0), 1)
+        s15, d15 = max(((x * dur, 100 * (at(x * dur) - at(x * dur + 15))) for x, _v in pts if x * dur <= dur - 15), key=lambda x: x[1], default=(0, 0.0))
+        got.update(s15=round(s15), drop15=round(d15, 1), line15=next((t for s0, _e0, t in all_spans if s0 <= s15), ""))
+    return got
 
 
 def long_curves(st=None, now=None):
@@ -804,7 +809,10 @@ def long_curves(st=None, now=None):
                 try: lm = json.loads(row.get("line_map") or "[]")
                 except (TypeError, ValueError): lm = []
                 lm = lm if isinstance(lm, list) else []
-                if not LIFE.share_ok(a["views"]): got = {"few": int(a["views"])}
+                if not LIFE.share_ok(a["views"]):
+                    got = {"few": int(a["views"])}
+                    agg = _left(a.get("curve"), dur, lm)      # aggregates only (no line named) beside the few views, for the long films' cold start
+                    if agg: got.update({k: agg[k] for k in ("ret30", "drop15", "s15") if k in agg})
                 else: got = _left(a.get("curve"), dur, lm)
                 if not got: log(f"long film {key} not taught: its curve was not pulled", "WARN"); continue
                 rec.setdefault("curve", {})[str(days)] = dict(got, at=iso(now))

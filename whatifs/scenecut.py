@@ -641,7 +641,13 @@ def due(now=None, but=()):
     if not on(): return ""
     from whatifs import manage as MG, shown as SHOWN
     if MG.paused(): return ""
-    now = now or now_utc(); cap = limit()
+    now = now or now_utc()
+    try:
+        from whatifs import longcold as LC
+        lid = LC.scene_for()      # JOB K15 door 0, first change: a scene Short of the film nobody was shown, with its link, before the standing order
+        if lid and lid not in but and lid in {str(r["id"]) for r in films(now)}: return lid
+    except Exception: pass
+    cap = limit()
     all_ = {str(r.get("id")) for r in ST.rows(KIND)}; rows = [r for r in films(now) if str(r["id"]) not in but]
     got = [str(r["id"]) for r in rows]; by_id = {str(r["id"]): r for r in rows}
     begun = next((i for i in all_ if i not in but and _state(i)["now"]), "")

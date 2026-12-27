@@ -133,6 +133,11 @@ def lessons():
     figure that moves from day to day makes no new one; no stranger's word is in it. Never raises, never pays."""
     out = []
     try:
+        from whatifs import longcold as LC
+        if LC.now() in ("steepest_line", "middle_lines"):
+            for l in LC.writer_lines(): out.append((f"longcold:{LC.now()}", l))
+    except Exception as e: log(f"long films: the cold start's lesson was not read: {scrub(e)[:100]}", "WARN")
+    try:
         turn = "".join(_turn(None)).split(" Start from another wish")[0]
         if turn: out.append(("turn:" + hashlib.sha1(turn.encode()).hexdigest()[:8], turn))
         from whatifs import lifetime as LIFE
@@ -154,6 +159,10 @@ def lines(n=8):
     """Plain lines for the writer of a long film: our last films against the three lines and where viewers left them, what comments said, the current turn, the niche's newest long hits.
     No rows = []. Never raises, never pays."""
     out, now = [], now_utc()
+    try:
+        from whatifs import longcold as LC
+        out += LC.writer_lines()      # JOB K15: the first shut door's lesson, word for word where the door is the opening or the middle
+    except Exception as e: log(f"long films: the cold start's line was not read: {scrub(e)[:100]}", "WARN")
     for fn in (_ours, _turn, _asked, _outside):
         try: out += fn(now)
         except Exception as e: log(f"long films: a line for the writer was not read ({fn.__name__.strip('_')}): {scrub(e)[:100]}", "WARN")

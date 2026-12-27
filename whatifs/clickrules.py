@@ -360,9 +360,13 @@ def finish(table, d, run=None):
     return out, notes, measure(table, notes, lettered, out)
 
 
-def draw_cover(o, wall, d, run=None, aspect="16:9"):
+def draw_cover(o, wall, d, run=None, aspect="16:9", fix=None):
     """One cover of an order: drawn, lettered, measured, and drawn again at most twice. -> (the best picture, the drawer's notes, its faults)"""
-    fix, best = {}, None
+    try:
+        from whatifs import longcold as LC
+        base_fix = LC.cover_fix()      # JOB K15 door 1, second change: the cover built the other way (the whole scene, not the face close)
+    except Exception: base_fix = {}
+    fix, best = dict(base_fix, **(fix or {})), None
     for n in range(3):
         got = finish(auto_table(o, fix.get("wall", wall), fix, aspect=aspect), os.path.join(d, str(n)), run)
         if best is None or len(got[2]) < len(best[2]): best = got

@@ -90,7 +90,15 @@ def _ordered():
 def _paper(w, now, ahead=False):
     """A new paper of the oldest waiting idea (w = ideas())."""
     from whatifs import comicidea as CI
-    row, d = w[0]; free = CI.allowed(); d = dict(d, **{k: free[k][0] for k in free if not d.get(k)})      # an idea without its engine, palette, opening or ending (a hit's Part Two of a film with no paper) gets one the last films did not have
+    try:
+        from whatifs import longcold as LC
+        picked = LC.pick_idea(w, LC.now(begun=now))      # JOB K15: a sibling's place (door 4), another kind (door 1) - or the oldest waiting idea, as before
+    except Exception: picked = w[0]
+    row, d = picked; free = CI.allowed(); d = dict(d, **{k: free[k][0] for k in free if not d.get(k)})      # an idea without its engine, palette, opening or ending (a hit's Part Two of a film with no paper) gets one the last films did not have
+    try:
+        from whatifs import longcold as LC
+        if LC.now(begun=now) == "other_opening" and free.get("opening"): d = dict(d, opening=free["opening"][-1])      # door 2, second change: another kind of opening
+    except Exception: pass
     nxt = w[1][1]["title"] if len(w) > 1 else ""; had = {r.get("id") for r, _d in papers()}; stem = fid = f"{MARK}{now:%Y%m%d%H%M%S}" + "9" * ahead; n = 0      # 9: a paper written ahead never bears the name of a film begun by another job in the same second
     while fid in had: n += 1; fid = f"{stem}{n}"      # two films begun in one second are two films
     trials = []
@@ -1385,7 +1393,11 @@ def publish_slot(now):
     from whatifs import manage as MG
     took = [parse_iso(_tried(str(r.get("id"))).get("at")) or parse_iso(r.get("ts")) for r in store().rows("Specials") if r.get("kind") == KIND and str(r.get("yt_id") or "").strip()]
     held = {t.astimezone(MG.ET).date() for t in took if t}; n = min(7, max(1, week_most(now)))
-    return next((iso(t) for t in MG.next_slots(30, after=now, days=range(7)) if t.astimezone(MG.ET).date() not in held and evenly(t.astimezone(MG.ET).date(), held, n)), None)
+    try:
+        from whatifs import longcold as LC
+        shift = dt.timedelta(hours=LC.hour_shift())      # JOB K15 door 0, third change: another hour of the day
+    except Exception: shift = dt.timedelta(0)
+    return next((iso(t) for t in (x + shift for x in MG.next_slots(30, after=now, days=range(7))) if t.astimezone(MG.ET).date() not in held and evenly(t.astimezone(MG.ET).date(), held, n)), None)
 
 def _went(row, got, wd, public):
     """The film is on YouTube: its row says so, and its cover is set."""

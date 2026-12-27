@@ -150,13 +150,17 @@ def screen(got, theirs=(), recs=None, later=None):
     ours (or one of the batch before it), nothing of their titles (`theirs`, the long hits read, or a title studied on the tabs), nothing unsafe.
     With the click's rules on, a title over them too (clickrules.title_faults); `later` then takes [(idea, [why])] of the ideas that fail by their title alone."""
     from whatifs import storyshort as SS, topickinds as TK, wordcheck as WC
+    try:
+        from whatifs import longcold as LC
+        starts = (START,) + LC.title_starts()      # JOB K15 door 1, third change: another form of title stands while it is in force
+    except Exception: starts = (START,)
     ok = allowed(recs); titles, wishes = _ours(); kinds = TK.kind_names(); out, why = [], []
     for d in got if isinstance(got, list) else []:
         if not isinstance(d, dict): continue
         i = {k: " ".join(str(d.get(k) or "").split()) for k in KEYS + CORE}; t = i["title"]
         if str(d.get("kind") or "").strip() in kinds: i["kind"] = str(d["kind"]).strip()      # JOB K14: it goes with the idea, also through a new title
         bad = next((f"{k} '{i[k]}' is not allowed now" for k in ok if i[k] not in ok[k]), "")
-        bad = bad or ("empty" if not i["wish"] else "") or next((f"says no {k}" for k in CORE if not i[k]), "") or ("" if t.startswith(START) else f"does not begin '{START.strip()}'")
+        bad = bad or ("empty" if not i["wish"] else "") or next((f"says no {k}" for k in CORE if not i[k]), "") or ("" if t.startswith(starts) else f"does not begin '{START.strip()}'")
         bad = bad or next((f"too like '{x}'" for x in titles + [o["title"] for o in out] if SS._share(t, x) >= ALIKE), "")
         bad = bad or next((f"its wish is too like '{x}'" for x in wishes + [o["wish"] for o in out] if SS._share(i["wish"], x) >= ALIKE), "")
         bad = bad or ("too like a title of others" if any(echoes(t[len(START):], x) or SS._share(t, x) >= ALIKE for x in theirs) or WC.studied(t) else "")
@@ -202,6 +206,10 @@ def make(wishes, ask, theirs=(), episode=None):
     ok = allowed(); ws = list(dict.fromkeys(w for w in wishes if w))[:FROM_WISHES]
     if not ws or not all(ok.values()): return [], []
     prompt = "THE WISHES:\n" + "\n".join(f"- {w}" for w in ws) + "\n\nTHE WORDS ALLOWED NOW:\n" + "\n".join(f"{k}: {', '.join(v)}" for k, v in ok.items())
+    try:
+        from whatifs import longcold as LC
+        if LC.title_starts(): prompt += f'\nTITLE FORM THIS TIME: begin every title "{LC.title_starts()[0].strip()}" instead of "{START.strip()}".'
+    except Exception: pass
     prompt = CW._prompt(prompt, TK.lines(), CW.learned())
     try: d = CW._json(ask(IDEA_ROLE, prompt, system=IDEA_SYSTEM.replace("@@N@@", str(MAKE)), max_tokens=IDEA_TOKENS, episode=episode, step="ideas"))
     except ValueError: return [], [("", "the writer's reply could not be read")]
@@ -256,7 +264,7 @@ def untaken(stand, views=None, waiting=None):
 def file_ideas(got, now=None):
     """Each idea as a row of kind IDEA, state "waiting"."""
     from whatifs import setplan as SPL
-    for i in got: SPL._row(IDEA, _id("CI", i["title"]), now, title=i["title"], json=json.dumps(dict({k: i[k] for k in KEYS + CORE + ("pitch",) if k in i}, state="waiting")))
+    for i in got: SPL._row(IDEA, _id("CI", i["title"]), now, title=i["title"], json=json.dumps(dict({k: i[k] for k in KEYS + CORE + ("pitch", "kind") if k in i}, state="waiting")))
 
 
 # ------------------------------------------------------------------ part 5: the round, at most one a day
