@@ -335,8 +335,9 @@ def _money():
         key = f"{r.get('role') or ''} {r.get('item') or ''}".lower()
         label = next((g for g, ps in groups if any(p in key for p in ps)), "Other")
         lines[label] = lines.get(label, 0.0) + _f(r.get("inr"))
-    rev = {"affiliate": 0, "ads": None, "clients": 0}
+    rev = {"affiliate": 0, "ads": None, "clients": 0}; typed_rev = G.has_typed_revenue(mk)
     for r in store().rows("Revenue_Log"):
+        if typed_rev and G._estimate_row(r): continue      # he typed this month's revenue: its estimate counts nothing, here either
         if str(r.get("month", "")).startswith(mk):
             src = str(r.get("source") or "").lower(); key = "affiliate" if "affil" in src else ("ads" if "ad" in src or "youtube" in src else "clients")
             rev[key] = (rev[key] or 0) + _f(r.get("inr_received"))
@@ -915,6 +916,9 @@ def route(verb):
     if head == "UNPOST" and len(parts) == 2 and _two():                      # v12 B-OWNER (PART 7): "Take it down" - private and his Hold, never a delete
         from whatifs import contract as CON
         said = CON.unpost(parts[1]); return "is private again" in said, said
+    if head == "WALOST" and len(parts) == 1:                     # 27 Dec 2026: his phone is lost - stop WhatsApp answers at once (any road that reaches route may stop them; turning them back on is WABACK below, dashboard only)
+        from whatifs import wa as WA
+        WA.stop_answers(); return True, "WhatsApp answers are stopped: messages are read but not obeyed until you tap your dashboard"
     if head in ("PAUSE", "RESUME") and len(parts) == 1:
         if head == "RESUME":                                                 # FACE2 F3: Resume ends EVERY pause (his "Pause 7 days" too) - the one road of the policy card's Resume
             from whatifs import caretaker as CT
@@ -930,6 +934,7 @@ def route(verb):
         else:
             try: val = str(max(1, min(5, int(float(val))))) if kind == "week" else str(max(0, min(4, int(float(val)))))
             except ValueError: return False, "not a number"
+        if key == "WA_ANSWERS_ON" and val == "TRUE": return False, "WhatsApp answers come back on only with a tap on your dashboard, after its PIN"      # 27 Dec 2026: route serves WhatsApp too - it may stop answers, never resume them
         set_setting(key, val)
         if key == "UPLOAD_LOCK" and val == "off":                                               # FACE2 F5: his switch opened the uploads - the lock's alarms leave with it
             NT.close_key("risk_lock|", "you opened the uploads", prefix=True); NT.close_key("uploads_private", "you opened the uploads")
@@ -972,7 +977,11 @@ def handle_action(payload_json):
     except Exception as e: log(f"dashboard action not readable ({type(e).__name__})", "WARN"); return False
     aid, verb = str(msg.get("id") or ""), str(msg.get("verb") or "")
     if any(r.get("id") == aid for r in store().rows("Dash_Acks")): log("dashboard action already handled"); return True
-    try: ok, note = _input(msg, aid) if verb == "INPUT" and _two() else route(verb)
+    try:
+        if verb == "WABACK":                                     # 27 Dec 2026: only this road (a dashboard tap, after the Worker's PIN session) turns WhatsApp answers back on - route() itself refuses it everywhere else
+            from whatifs import wa as WA
+            WA.start_answers(); ok, note = True, "WhatsApp answers are on again"
+        else: ok, note = _input(msg, aid) if verb == "INPUT" and _two() else route(verb)
     except Exception as e: ok, note = False, "not done: it stopped on an error. Tap it again in a few minutes"; log(f"dashboard action failed: {scrub(e)[:160]}", "WARN")      # REVIEW1 A8: the next step is said      # FACE2 T2: the error is the log's, never his note
     _ack(aid, verb, ok, note); log(f"dashboard action handled ({'ok' if ok else 'not done'})")
     try: publish()
@@ -1139,12 +1148,12 @@ FUND_CELLS = {"fal": "FAL_FUNDED_USD", "google": "GEMINI_FUNDED_USD", "claude": 
 FUND_MAX_USD = 1000.0
 FUND_WORDS = "type the balance {whose} own page shows now, in US dollars"      # REVIEW1 A2: the ONE wording of what he types after a recharge (dashboard, top-up mail)
 SETTINGS_MAP.update({"auto_reload": ("AUTO_RELOAD_ON", "bool"), "upload_lock": ("UPLOAD_LOCK", "onoff"),      # the switches the e-mails name (the desk's P1b notes)
-                     "skip_below_bar": ("SKIP_IF_BELOW_BAR", "bool"), "character_theater": ("CHARACTER_THEATER_ON", "bool")})
+                     "skip_below_bar": ("SKIP_IF_BELOW_BAR", "bool"), "character_theater": ("CHARACTER_THEATER_ON", "bool"), "wa_answers": ("WA_ANSWERS_ON", "bool")})      # 27 Dec 2026: off = his phone is lost; on again only by WABACK here (route refuses it)
 _JOB_WORDS = {"tick": "The regular check", "learn": "The daily learning", "money": "The money check", "release": "Publishing", "trends": "The weekly trend scout",
               "brief": "The monthly brief", "setup": "Setup", "prready": "A change you ordered", "produce": "Making a video", "dash": "Your dashboard taps"}
 _TAP_WORDS = {"PAUSE": "Pause", "RESUME": "Resume", "PICK": "a cover", "MODE": "a spending mode", "MERGE": "Merge", "REJECT": "Reject", "ACT": "an answer",
               "SET": "a switch", "FUNDED": "I have recharged", "BUILD": "Build it", "PARK": "Park", "LINKED": "Mark as done", "LOCKSHEETS": "Lock these",
-              "REDOSHEETS": "Redo", "UNPOST": "Take it down", "UNDO": "Undo", "INPUT": "Send"}
+              "REDOSHEETS": "Redo", "UNPOST": "Take it down", "UNDO": "Undo", "INPUT": "Send", "WALOST": "stop WhatsApp answers", "WABACK": "turn WhatsApp answers back on"}
 _STEPS = ("Written", "Voiced", "Pictures", "Uploaded", "Scheduled", "Public")
 _STAGE = {"PLANNING": 0, "VOICING": 1, "VISUALS": 2, "RESUMING": 2, "UPLOADED": 3,      # the join (LONG L5): a try the clock stopped cleanly is at its pictures
            "AWAITING_APPROVAL": 3, "HELD": 3, "HOLD_QC": 3, "STUCK_PRIVATE": 3, "SCHEDULED": 4, "LIVE1": 5, "LIVE": 5}
@@ -1263,7 +1272,8 @@ def _goal():
         d = dt.date.fromisoformat(until) + dt.timedelta(days=1)
         after = f"From {d.day} {d:%b %Y} the bar is {int(nxt.get('hours') or 0):,} watch hours or {int(nxt.get('shorts') or 0):,} Shorts views."
     pace = SBD.sub_pace(rows); eta = SBD.eta(last["subs"], int(bar.get("subs") or 1000), pace) if last["subs"] is not None else None
-    mk = now_utc().strftime("%Y-%m"); inc = sum(_f(r.get("inr_received")) for r in store().rows("Revenue_Log") if str(r.get("month", "")).startswith(mk))
+    mk = now_utc().strftime("%Y-%m")
+    from whatifs import governor as _G; inc = _G.month_revenue(mk)      # typed rows, else the estimate - never both summed
     bars = [] if not rows else [
         {"id": "subs", "label": "Subscribers", "v": last["subs"], "of": int(bar.get("subs") or 0), "change_7d": _change_7d(rows, "subs"), "unit": "", "src": "Scoreboard"},
         {"id": "hours", "label": "Public watch hours of long videos, 12 months", "v": last["hours"], "of": int(bar.get("hours") or 0), "change_7d": _change_7d(rows, "hours"), "unit": " h", "src": "Scoreboard"},
@@ -1416,6 +1426,7 @@ def _switches():
     from whatifs import launch as LA
     return {"affiliate_block": bool(S("AFFILIATE_ON", bool)), "auto_reload": bool(S("AUTO_RELOAD_ON", bool)), "upload_lock": LA.lock_state() != "off",
             "skip_below_bar": bool(S("SKIP_IF_BELOW_BAR", bool)), "character_theater": bool(S("CHARACTER_THEATER_ON", bool)),
+            "wa_answers": bool(S("WA_ANSWERS_ON", bool)),      # 27 Dec 2026: the phone-lost stop, read by the page's Controls tap
             "clip_sound": bool(S("CLIP_SOUND_ON", bool))}      # TOOLS S1
 
 def panel(snap):

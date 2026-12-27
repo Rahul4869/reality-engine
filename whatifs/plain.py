@@ -81,6 +81,7 @@ TABLE = {
     "voice_trial": (DEADLINE, "Pick the Shorts' voice", "{labels}", FREE, "{default}"),
     "audit_p0": (DEADLINE, "A serious audit finding", "{labels}", FREE, "{default}"),
     "wa_currency": (DEADLINE, "Your WhatsApp account is not in rupees", "say yes in your chat to a rupee account, then tap Done", FREE, "WhatsApp may stop on 1 January 2027; your dashboard and your e-mail carry everything"),
+    "phone_lost": (STOPS, "If your phone is lost, stop WhatsApp", "{labels}", FREE, "WhatsApp answers stay on until you tap"),      # 27 Dec 2026
     "post_film": (OPEN, "A film to post by hand", "put its file up as private; the pipeline writes the words and opens it", FREE, "{default}"),
     "cover_swap": (DEADLINE, "A second cover for {video}", "show the second cover, or keep the first", FREE, "{default}"),
     "duty": (OPEN, "A dated duty of yours", "do it, then tap Done", FREE, WAITS),
@@ -130,7 +131,7 @@ TABLE = {
     "balance_low": (MONEY, "{name} runs low", "recharge it on its own page, then tell the dashboard", "what you add", "{until_line}"),
 }
 DASH_KINDS = ("merge", "pick", "sheets", "balance_empty", "balance_low")      # rows the dashboard builds itself
-BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "drive_full", "film_changed", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic", "end_screen")      # a card whose act is one link he must open
+BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "drive_full", "film_changed", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic", "end_screen", "copyright_claim")      # a card whose act is one link he must open
 
 def labels(row):
     """The card's own button labels, in order."""

@@ -743,7 +743,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/filmsize.py | SIZE (Job 62 part 7): one whole story film with stand-ins, offline, at the film's own size: its highest memory and its minutes by step. No key, no network, Rs 0. |
 | tools/first_stills.py | Print the sample card of step "stills": one first picture per launch slate row, in the words its Short would buy it with. |
 | tools/gen_docs.py | Generates docs/CURRENT/SYSTEM.md from the live code (run: python tools/gen_docs.py); the test suite fails when the committed file differs. |
-| tools/google_signin.py | One-time Google sign-in helper run on GitHub: prints the sign-in links, swaps the pasted address for a long-life key and emails it to the owner (never printed in the log). |
+| tools/google_signin.py | One-time Google sign-in helper run on GitHub: mails the sign-in links whole to the owner (GitHub hides the client's name in the log; when the main key is dead it prints them in two parts to put together without blanks), swaps the pasted address for a long-life key and emails it (never printed in the log). |
 | tools/guide_check.py | Guide check: reads a guide paper and returns every fault - a step without its CHECK, a name the code does not hold, a quoted output line the code never prints. |
 | tools/l1_trial.py | The L1 renderer trial: the drawn scenes' shapes drawn by our own drawing code and by one candidate library on the same display list, judged by a rule written before any number. |
 | tools/livesim.py | LIVESIM: the pipeline's real jobs live day by day (26 Dec 2026 to 5 Mar 2027) against a simulated outside world, and every break is written down. No network, no key, Rs 0. |
@@ -1275,6 +1275,7 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | Link Shorts to videos | linkpack | card | needs | nothing changes; it is reported in the morning message |
 | A hit: link a 2nd film | hit_lead | card | needs | nothing changes; it is reported in the morning message |
 | Look into Studio | studio_week | card | needs | nothing changes; it is reported in the morning message |
+| A copyright claim? | copyright_claim | card | needs | nothing changes; it is reported in the morning message |
 | A model stopped working | model_dead | card | needs | nothing changes; it is reported in the morning message |
 | Pick the show's look | style_pick | card | needs | nothing changes; it is reported in the morning message |
 | A visual idea | visual_idea | card | needs | nothing changes; it is reported in the morning message |
@@ -1332,7 +1333,7 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | A new clip model family | clip_family_new | card | plan | nothing changes; it is reported in the morning message |
 | A change waits for 1st | build_wait | card | needs | what the card itself says will happen |
 | Keep this pace of Shorts | push_end | card | money | nothing changes; it is reported in the morning message |
-| The film check needs you | judge_small | card | money | nothing changes; it is reported in the morning message |
+| The film check needs you | judge_small | card | money | what the card itself says will happen |
 | A sum cannot be read | money_cell | card | money | nothing changes; it is reported in the morning message |
 | Paused: unreadable cell | paused_bad | card | needs | nothing changes; it is reported in the morning message |
 | What this month needs | month_card | card | money | nothing changes; it is reported in the morning message |
@@ -1346,4 +1347,5 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | Credit on Google's bill | google_proof | card | money | nothing changes; it is reported in the morning message |
 | Old video kept private | old_private | card | needs | nothing changes; it is reported in the morning message |
 | WhatsApp not in rupees | wa_currency | card | needs | it waits on your list |
+| Phone is lost | phone_lost | card | needs | it waits on your list |
 | Post this film | post_film | card | needs | it waits on your list |

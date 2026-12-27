@@ -24,6 +24,7 @@ Run each as `python -m whatifs.cli <command>` in the package folder. Each ends o
 - `cli setup --ask` - asks the settings you must give, one by one (or reads a file with --answers), then prepares the Sheet; last line -> SETUP ASK: GREEN
 - `cli tick` - one turn of the clock; the schedule runs it for you
 - `cli voices` - makes the voice samples you choose from
+- `cli restore` - brings back a lost or damaged tab of your Sheet from the newest weekly backup. On its own it only shows what it would do and changes nothing. To write, add `--write RESTORE` and, if you want one tab only, its name first: `cli restore Episodes --write RESTORE`, or `cli restore --write RESTORE` for every tab in the backup. A tab that today holds more rows than the backup is refused and left exactly as it is. Before anything is overwritten, the tab as it stands now is kept in your Drive under a new name starting with `damaged_`, so nothing is ever deleted.
 
 Two more checks live in `tools/`: `tools/guide_check.py` reads a guide and names every step without its CHECK or every name that does not exist, and `tools/package.py` builds a clean package and scans it for anything personal or secret.
 
@@ -41,6 +42,7 @@ The tab `Settings` is the one place you change behaviour: one cell a switch, eac
 - Run `cli firstrun`; it names the first red row.
 - The Actions page of your repository keeps every run's log.
 - A red is fixed at its cause and then run again once; a red that is simply run again until it turns green hides the cause.
+- If a whole tab of your Sheet is lost or damaged (rows gone, or words you never wrote), do not type over it by hand. Run `cli restore` first: it reads the newest weekly backup that still comes back whole and shows, tab by tab, what it would put back. Read that, then run it once more with `--write RESTORE` (and the one tab's name, if only one tab is damaged). The damaged tab is kept in Drive under a new name before it is replaced, and what was written is read back. A tab holding more rows than the backup is never touched: that means the backup is older than the damage in a way a restore cannot fix by itself, so look at that tab first.
 
 ## Secrets
 

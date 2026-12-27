@@ -1321,6 +1321,8 @@ def learn():
             except Exception as x: log(f"viewer questions not collected: {scrub(x)[:120]}", "WARN")
             try: from whatifs import ypp as YPPW; YPPW.check()                   # v10.1 (K148): the 500-tier watch
             except Exception as x: log(f"500-tier watch skipped: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import ypp as YPPW; YPPW.claim_watch()              # 27 Dec 2026: a claim that blocks nothing but takes a film's income, one card a film
+            except Exception as x: log(f"claim watch skipped: {scrub(x)[:120]}", "WARN")
             try: from whatifs import steward as STWD; STWD.watch()               # v10.1 (K150): retirements and newer models (free)
             except Exception as x: log(f"model watch skipped: {scrub(x)[:120]}", "WARN")
             if not paused(): alone("model test", lambda: STWD.test_candidates())  # the automatic test costs money: never while PAUSED
@@ -2637,6 +2639,8 @@ def _recharge_html(due, notes, tail=""):
 
 def money_check():
     JOB["name"] = "money"; msgs = []; due = []; advised = S("RECHARGE_ADVICE_ON", bool) and str(S("ADVICE_MONTH") or "") == now_utc().strftime("%Y-%m")      # v12 V4c step 15 (CR-H15 R-A): the reminder stops only once this month's advice was told
+    try: G.fetch_youtube_revenue()      # 27 Dec 2026: once a month from the 3rd, last month's YouTube income estimate into Revenue_Log (never twice, never over a row he typed)
+    except Exception as x: log(f"YouTube income estimate skipped: {scrub(x)[:120]}", "WARN")
     from whatifs.dash import RECHARGE, recharge_urls             # dashboard redesign: each service's name and recharge page from the ONE table (the cell RECHARGE_URLS may replace a page)
     urls = recharge_urls()
     failure_watch()
@@ -2686,7 +2690,7 @@ def monthly_brief():
     if not S("MONTHLY_BRIEF_ON", bool): log("monthly brief: steps aside (MONTHLY_BRIEF_ON FALSE) - no model call, no e-mail"); return      # ROLES B2 (item 636): nobody reads it
     from whatifs.models import learn_paused
     if learn_paused("the monthly brief"): flush_log(); return
-    rev = [dict(r, month=G.month_key(r.get("month")) or r.get("month"), inr_received=G.money_num(r.get("inr_received"))) for r in st.rows("Revenue_Log")[-3:]]
+    _all_rev = st.rows("Revenue_Log"); rev = [dict(r, month=G.month_key(r.get("month")) or r.get("month"), inr_received=G.money_num(r.get("inr_received"))) for r in _all_rev[-3:] if not (G._estimate_row(r) and any(not G._estimate_row(x) and G.month_key(x.get("month")) == G.month_key(r.get("month")) for x in _all_rev))]      # a month he typed counts its typed rows alone: its estimate is left out here too
     data = {"analytics": st.rows("Analytics")[-15:], "spend_month": G.own_spend_inr(), "cap": G.cap_inr(),      # v12 V4: his own money
             "revenue": rev,
             "lessons": st.rows("Lessons")[-10:], "trends": [r["item"] for r in st.rows("Trend_Brief")[-15:]]}

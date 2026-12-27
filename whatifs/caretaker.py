@@ -161,7 +161,7 @@ def clock_letter(kv):
 
 MAIL_KEY = "G_REFRESH_MAIL"; MAIL_CARD = f"expiry|Mail key ({MAIL_KEY})|ended"; MAIL_EVERY_D = 7      # JOB 77 part 2: Google ends a key that was not used for six months
 MAIL_SAYS = ("The key that only sends mail (G_REFRESH_MAIL) has ended: when the pipeline stands still, the outside clock cannot mail you. Make it again, once: on GitHub open the tab Actions, choose "
-             "\"Google Sign-in (one time)\", tap Run workflow with the word channel in the box, follow its second link, sign in and allow everything, then save the key that comes by e-mail under Settings, "
+             "\"Google Sign-in (one time)\", tap Run workflow with the word channel in the box (that run mails you both links whole by e-mail - GitHub hides the client's name in its log), follow its second link from that mail, sign in and allow everything, then save the key that comes by e-mail under Settings, "
              "Secrets and variables, Actions, as G_REFRESH_MAIL.")
 
 def _post(url, data=None, timeout=30):
@@ -323,7 +323,131 @@ def backup(now=None):
         st.update("Backups", "name", old["name"], {"file": "deleted"})
     log(f"Sheet backup saved ({name})"); return name
 
-ARCHIVE_MIN = {"Run_Log": 500, "Cost_Log": 200, "Orders_Out": 200}
+RESTORE_WORD = "RESTORE"      # the explicit word that writes a restore: without it restore only shows its plan (27 Dec 2026)
+RESTORE_NEVER = ("Settings", "Revenue_Log", "Cost_Log", "Specials", "Stories", "Posts",      # never restored over rows, not even with --over-living: the named tabs, and every tab that says what was sent or spent
+                 "Episodes", "Orders_Out", "WA_Outbox", "Owner_Actions", "Release_Sheet", "Upload_Hashes", "Org_Audit", "Sessions", "Cache_Stats")      # films published, orders and messages sent, uploads sent, paid runs and spends - a live record is evidence, never overwritten by an old backup
+
+def _good_backup(st, work, PUB):
+    """(backups row, rebuilt store, [tabs in the zip]) of the newest weekly backup that rebuilds whole against the
+    counts on its Backups row, trying older ones when a newer one does not; (None, None, []) when none is whole.
+    The rebuilt store is kept in memory; the downloaded file is removed."""
+    from whatifs import core as C
+    for b in reversed(st.rows("Backups")):
+        if not str(b.get("counts") or "").strip() or str(b.get("file") or "").strip() in ("", "deleted"): continue
+        path = os.path.join(work, "restore_" + str(b.get("name") or "backup.zip")); again = os.path.join(work, "restore_store.json"); got_path = path
+        try:
+            if os.path.exists(again): os.remove(again)
+            got_path = os.path.join(work, b["name"]) if FAKE else PUB.drive_download(b["file"], path)
+            tmp = C.LocalStore(again)
+            if rebuild(got_path, tmp) != json.loads(b["counts"]):
+                log(f"restore: backup {b.get('name')} did not rebuild whole; trying an older one", "WARN"); continue
+            with zipfile.ZipFile(got_path) as z: present = [n[:-4] for n in z.namelist() if n.endswith(".csv") and n[:-4] in TABS]
+            return b, tmp, present
+        except Exception as e:
+            log(f"restore: backup {b.get('name')} could not be read ({scrub(e)[:100]}); trying an older one", "WARN")
+        finally:
+            for p in (again,) + (() if FAKE else (path,)):
+                if os.path.exists(p): os.remove(p)
+    return None, None, []
+
+def _restore_norm(tab, rows):
+    return [{c: "" if r.get(c) is None else str(r.get(c)) for c in TABS[tab]} for r in rows]
+
+def restore(tab="", word="", now=None, st=None, over_living=()):
+    """Bring ONE lost or damaged tab, or every tab in the backup, back from the newest good weekly backup (27 Dec 2026).
+    Without the word RESTORE it is a dry run: it only shows what it would do and changes nothing. With the word: a tab with
+    ANY row is alive and is refused ("refused: this tab is alive (N rows)"), unless over_living names the tab twice
+    (--over-living <tab> <tab>); then, as before, its present rows are first kept in Drive under a new name
+    (damaged_<tab>_...zip, checksum read back - nothing is ever deleted) and then replaced and read back. A tab with no
+    row is restored as before. The tabs of RESTORE_NEVER (Settings, the money and publication records and every tab that
+    says what was sent or spent) are never restored over their rows, not even with --over-living. The Backups tab itself
+    is never restored (it holds the addresses of the backups). Returns {ok, mode, backup, kept, tabs, lines} in plain words."""
+    from whatifs import publish as PUB
+    now = now or now_utc(); st = st or store(); work = os.environ.get("WI_WORK", "work"); os.makedirs(work, exist_ok=True)
+    want = str(tab or "").strip(); lines = []
+    b, tmp, present = _good_backup(st, work, PUB)
+    if not b:
+        lines.append("No good backup was found: no weekly backup rebuilt whole against its counts. Nothing was changed.")
+        return {"ok": False, "mode": "refused", "backup": "", "kept": "", "tabs": {}, "lines": lines}
+    lines.append(f"Newest good backup: {b['name']}, read back whole.")
+    if want and want != "all":
+        if want not in TABS:
+            lines.append(f"There is no tab named {want}. Nothing was changed.")
+            return {"ok": False, "mode": "refused", "backup": b["name"], "kept": "", "tabs": {}, "lines": lines}
+        targets = [want]
+    else:
+        targets = [t for t in present if t != "Backups"]
+        lines.append("Backups: left alone (it holds the addresses of the backups themselves).")
+        absent = [t for t in TABS if t not in present and t != "Backups"]
+        if absent: lines.append(f"{len(absent)} tab(s) are not in this backup (among them the private chat) and are left alone.")
+    if word and word != RESTORE_WORD:
+        lines.append(f"Refused: to write, the command needs the word {RESTORE_WORD} after --write. Nothing was changed.")
+        return {"ok": False, "mode": "refused", "backup": b["name"], "kept": "", "tabs": {}, "lines": lines}
+    writing = word == RESTORE_WORD; tabs = {}
+    for t in targets:
+        if t == "Backups":
+            tabs[t] = {"now": len(st.rows(t)), "backup": len(tmp.rows(t)), "action": "refused: the Backups tab is never restored"}
+        elif t not in present:
+            tabs[t] = {"now": len(st.rows(t)), "backup": 0, "action": "refused: not in the backup"}
+        else:
+            cur, bak = len(st.rows(t)), len(tmp.rows(t))
+            over = list(over_living).count(t) >= 2
+            if cur and t in RESTORE_NEVER: tabs[t] = {"now": cur, "backup": bak, "action": f"refused: this tab is never restored over its rows ({cur} rows)"}
+            elif cur and not over: tabs[t] = {"now": cur, "backup": bak, "action": f"refused: this tab is alive ({cur} rows)"}
+            else: tabs[t] = {"now": cur, "backup": bak, "action": "would restore" if not writing else "restore"}
+        x = tabs[t]; lines.append(f"{t}: now {x['now']} row(s), backup {x['backup']} row(s) - {x['action']}.")
+    allowed = [t for t in targets if tabs[t]["action"] in ("would restore", "restore")]
+    if not writing:
+        lines.append("Dry run: nothing was written. To write, run it again with --write " + RESTORE_WORD + ".")
+        return {"ok": len(allowed) == len(targets) and bool(targets), "mode": "dry run", "backup": b["name"], "kept": "", "tabs": tabs, "lines": lines}
+    if not allowed:
+        lines.append("Nothing was written: every tab asked for was refused above.")
+        return {"ok": False, "mode": "refused", "backup": b["name"], "kept": "", "tabs": tabs, "lines": lines}
+    kept_name = ""
+    damaged = {t: st.rows(t) for t in allowed}
+    damaged = {t: r for t, r in damaged.items() if r}
+    if damaged:
+        kept_name = f"damaged_{want if want and want != 'all' else 'Sheet'}_{now:%Y%m%d_%H%M%S}.zip"
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for t, rows_d in damaged.items():
+                s = io.StringIO(); w = csv.DictWriter(s, fieldnames=list(TABS[t]), extrasaction="ignore"); w.writeheader()
+                for r in rows_d: w.writerow({k: r.get(k, "") for k in TABS[t]})
+                z.writestr(f"{t}.csv", s.getvalue())
+        raw = buf.getvalue(); sha = hashlib.sha256(raw).hexdigest(); path = os.path.join(work, kept_name); back = os.path.join(work, "verify_" + kept_name)
+        try:
+            open(path, "wb").write(raw); fid, _url = PUB.drive_upload(path, kept_name, public=False); PUB.drive_download(fid, back)
+            if hashlib.sha256(open(back, "rb").read()).hexdigest() != sha:
+                lines.append(f"Refused: the kept copy of the damaged tab ({kept_name}) did not come back whole from Drive, so nothing was written.")
+                return {"ok": False, "mode": "refused", "backup": b["name"], "kept": "", "tabs": tabs, "lines": lines}
+        finally:
+            for p in (path, back):
+                if os.path.exists(p): os.remove(p)
+        lines.append(f"The damaged tab(s) as they stand now are kept in Drive as {kept_name} first; nothing is deleted.")
+    ok = True
+    for t in allowed:
+        bak_rows = tmp.rows(t); st.replace(t, bak_rows)
+        if _restore_norm(t, st.rows(t)) == _restore_norm(t, bak_rows):
+            tabs[t]["action"] = "restored and read back equal"; lines.append(f"{t}: restored from the backup and read back equal.")
+        else:
+            ok = False; tabs[t]["action"] = "written but read back DIFFERENT"; lines.append(f"{t}: written, but what was read back is DIFFERENT - see the kept copy {kept_name or '(none)'} in Drive.")
+            log(f"restore: {t} read back different after writing", "WARN")
+    lines.append("Written and read back." if ok else "Written, but at least one tab did not read back equal (see above).")
+    return {"ok": ok and len(allowed) == len(targets), "mode": "written", "backup": b["name"], "kept": kept_name, "tabs": tabs, "lines": lines}
+
+# The tabs archive_tabs cuts, with how many leading old rows at least before it acts. The three added 27 Dec 2026 are
+# cut only where every reader looks back a bounded way (see _lead_count): Cache_Stats (this month), Scoreboard (the
+# newest reading and one at least 28 days older), Org_Audit (this month), Jury_Log and Brain_Log (no production
+# reader), and Backups (only rows already marked deleted).
+ARCHIVE_MIN = {"Run_Log": 500, "Cost_Log": 200, "Orders_Out": 200, "Cache_Stats": 200, "Scoreboard": 100, "Org_Audit": 200, "Jury_Log": 100, "Brain_Log": 20, "Backups": 10}
+_TIME_COL = {"Cache_Stats": "updated"}      # the other archived tabs carry their moment in ts; Scoreboard's is its date
+
+def _row_time(tab, r):
+    """The moment a row was written, by the tab's own time column; Scoreboard's date is a day, not a moment. None when unreadable."""
+    if tab == "Scoreboard":
+        try: return dt.datetime.combine(dt.date.fromisoformat(str(r.get("date") or "")), dt.time(), tzinfo=dt.timezone.utc)
+        except ValueError: return None
+    return parse_iso(r.get(_TIME_COL.get(tab, "ts")))
 
 def _fresh_rows(st, tab):
     if hasattr(st, "_sheet_state"): st._sheet_state()["tabs"].pop(tab, None)
@@ -332,15 +456,24 @@ def _fresh_rows(st, tab):
 def _lead_count(tab, rows, cut, cur_month):
     from whatifs import core
     n = 0
+    score_newest = None
+    if tab == "Scoreboard":      # the pace reads the newest row and the newest at least 28 days older (scoreboard.sub_pace): never cut within 60 days of the newest
+        for r in reversed(rows):
+            score_newest = _row_time(tab, r)
+            if score_newest: break
     for r in rows:
         if not any(str(v or "").strip() for v in r.values()):
             n += 1; continue
-        t = parse_iso(r.get("ts"))
+        t = _row_time(tab, r)
         if not t: break
         if tab == "Run_Log":
             if t >= cut: break
         elif tab == "Orders_Out":
             if t >= cut or str(r.get("state") or "").strip() in ("out", "held"): break
+        elif tab == "Backups":
+            if t >= cut or str(r.get("file") or "").strip() != "deleted": break
+        elif tab == "Scoreboard":
+            if t >= cut or (score_newest and t > score_newest - dt.timedelta(days=60)): break
         elif tab == "Cost_Log":
             mk = core.month_key(r.get("ts", ""))
             basis = str(r.get("basis") or "").strip()
@@ -350,6 +483,7 @@ def _lead_count(tab, rows, cut, cur_month):
             if inr_v is None or (basis == "summary" and inr_v != 0): break
             u_raw = str(r.get("usd") if r.get("usd") is not None else "").strip()
             if u_raw and core.rupees(core.plain_money(u_raw)) is None: break
+        elif t >= cut: break      # the tabs added 27 Dec 2026: age alone (their readers look back at most a month, or not at all)
         n += 1
     if tab == "Cost_Log" and n:
         tail_cids = {str(r.get("cid") or "").strip() for r in rows[n:] if str(r.get("cid") or "").strip()}
@@ -395,7 +529,7 @@ def _cost_summaries(lead):
     return out
 
 def archive_tabs(now=None, keep_days=95):
-    """Archive leading old rows of Run_Log, Cost_Log, and Orders_Out to private Drive, verify count+SHA-256, re-read fresh, and cut_top atomically."""
+    """Archive leading old rows of the ARCHIVE_MIN tabs to private Drive, verify count+SHA-256, re-read fresh, and cut_top atomically."""
     from whatifs import core, publish as PUB
     now = now or now_utc(); cut = now - dt.timedelta(days=keep_days); cur_month = now.strftime("%Y-%m")
     st = store(); work = os.environ.get("WI_WORK", "work"); os.makedirs(work, exist_ok=True); done = {}

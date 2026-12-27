@@ -1134,6 +1134,8 @@ function controlsCard() {
     <div class="card">
       <div class="switch-row"><p>${paused ? "The pipeline is paused" : "The pipeline is running"}<small>${paused ? "Scheduled videos are held until you resume." : "Pausing holds new videos and anything not yet released."}</small></p>
         <button class="btn ${paused ? "good" : "bad"}" data-pause="${paused ? "RESUME" : "PAUSE"}">${paused ? "Resume" : "Pause"}</button></div>
+      <div class="switch-row"><p>${on("wa_answers") ? "WhatsApp answers are on" : "WhatsApp answers are stopped"}<small>${on("wa_answers") ? "Anyone holding your phone can tap WhatsApp buttons that spend money or post." : "Messages from WhatsApp are read but not obeyed. Only this tap, after your PIN, turns them back on."}</small></p>
+        <button class="btn ${on("wa_answers") ? "bad" : "good"}" data-waphone="${on("wa_answers") ? "WALOST" : "WABACK"}">${on("wa_answers") ? "My phone is lost: stop WhatsApp" : "Turn WhatsApp answers back on"}</button></div>
       ${"localizations" in st ? tg("localizations", "Titles in 6 languages", "Spanish, Portuguese, Hindi, German, French, Indonesian.") : ""}
       ${"visual_lab" in st ? tg("visual_lab", "Visual lab", "New picture styles are tried on a few videos and judged by the numbers.") : ""}
       ${"facts_watch" in st ? tg("facts_watch", "Platform watch", "YouTube's and the providers' pages are read each week for changes.") : ""}
@@ -1409,6 +1411,12 @@ document.addEventListener("click", async ev => {
     const okc = await confirmSheet(p ? "Pause the pipeline?" : "Resume the pipeline?", p ? "New videos stop and anything not yet released is held. Nothing is deleted." : "Held videos are rescheduled and making restarts within 30 minutes.", p ? "Pause" : "Resume");
     if (!okc) return;
     if (await send(t.dataset.pause, p ? "Paused" : "Resumed")) { S.engine.status = p ? "paused" : "running"; render(); }
+    return;
+  }
+  if (t.dataset.waphone) {
+    const p = t.dataset.waphone === "WALOST";
+    if (p && !(await confirmSheet("Stop WhatsApp answers?", "Messages from WhatsApp will be read but not obeyed, whatever they say or tap. Only a tap here, after your PIN, turns them back on. Videos, mail and this dashboard go on as before.", "Stop WhatsApp answers"))) return;
+    if (await send(t.dataset.waphone, p ? "WhatsApp answers stopped" : "WhatsApp answers on")) { if (S.switches) S.switches.wa_answers = !p; if (S.settings) delete S.settings.wa_answers; render(); }
     return;
   }
   if (t.dataset.toggle) {

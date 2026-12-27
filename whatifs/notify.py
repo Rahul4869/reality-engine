@@ -37,7 +37,7 @@ KINDS = {
     # CARD, a decision with a deadline and a default
     **_kinds(CARD, "needs", "bakeoff", "breakout", "expiry", "build_ready", "ladder", "occasion", "replan", "linkpack", "model_dead", "style_pick", "visual_idea",
              "creative_review", "floor_eye", "special_ready", "maker_line", "owner_verdict", "org_stuck", "pin_comment", "title_pick", "short_title", "script_preview", "drive_full", "film_changed", "fact_wrong", "sheet_full", "backup_bad",
-             "sheets_review", "voice_pick", "voice_trial", "prepublic", "end_screen", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
+             "sheets_review", "voice_pick", "voice_trial", "prepublic", "end_screen", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone", "phone_lost"),      # V4c step 13: only a P0 finding of the independent auditor reaches him; 27 Dec 2026: phone_lost - the one card whose tap stops WhatsApp answers
     **_kinds(CARD, "needs", "duty", "shorts_kept"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
     **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price", "voice_budget", "push", "recharge"),      # JOB 19 (1): "recharge" - a provider says its balance ran out, one card per provider (steward.tell_account); tools V5: the budget card of the new voice and sound, once; ROLES B5: "push" - the one card: Start or Keep present plan; "push_on" (plan): his panel line with Stop
     **_kinds(CARD, "needs", "posting_rest"),  # row 26: three Shorts in a row that YouTube showed to almost nobody (storycold.rest)
@@ -51,6 +51,7 @@ KINDS = {
     **_kinds(CARD, "needs", "repair_waiting", "api_audit_wait"),      # 23 Dec 2026 (the reader of pull request 63): a repair that waits for his Merge or did not come off, and Google's audit answer he writes in his Sheet - his, so a card and a mail
     **_kinds(CARD, "needs", "wa_currency"),      # 22 Dec 2026: his WhatsApp account at Meta is not in rupees (wa.currency_watch): told once, no clock, it leaves by itself once the account is in rupees
     **_kinds(CARD, "needs", "hit_lead", "studio_week"),      # JOB 65 parts 5 and 6: a hit's one card (its Related video in Studio), and the weekly look into Studio for a warning, a claim or a message
+    **_kinds(CARD, "needs", "copyright_claim"),      # 27 Dec 2026: a film with views and exactly $0 while the channel earned may carry a claim that blocks nothing (ypp.claim_watch, weekly)
     **_kinds(CARD, "needs", "post_film"),        # row B22 (24 Dec 2026): a finished film a person posts with the YouTube app (cell POST_BY_HAND_ON): it closes once YouTube shows the film
     **_kinds(CARD, "needs", "cover_swap"),      # 26 Dec 2026 (clickrules): a long film's showings and clicks could not be read - one tap shows its second cover; silence keeps the first
     **_kinds(CARD, "needs", "longcold_phone"),      # the drawn long films' cold start, door 0: four in a row shown to almost nobody - put the next film up from your phone (a test of the way we upload); silence changes nothing
@@ -81,7 +82,7 @@ DASH_PRIVATE = ("script_preview", "special_ready", "special_review", "ladder", "
 INFORM_KEEP_H = 336          # an inform row of a kind outside STANDING_KINDS closes by itself after this many hours (its key holds the India date)
 CARD_FALLBACK = "nothing changes; it is reported in the morning message"      # the default of a card sent without one (the build refuses such a call: the card scan)
 _SEEN_VERBS = ("OK", "NOTED", "SEEN")
-WAITS = ("org_stuck", "duty", "budget_all", "google_credit", "wa_currency", "repair_waiting", "post_film")       # ruling 9 (a): google_credit is sent ONCE (GOOGLE_CREDIT_CARD_AT) - a clock would lose his claim tap and the USD 40 a month with it (item 811); REVIEW1 S11: the kept-Shorts card is out - it leaves with the stop's wait (shorts2._breaker); v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
+WAITS = ("org_stuck", "duty", "budget_all", "google_credit", "wa_currency", "repair_waiting", "post_film", "phone_lost")       # ruling 9 (a): google_credit is sent ONCE (GOOGLE_CREDIT_CARD_AT) - a clock would lose his claim tap and the USD 40 a month with it (item 811); REVIEW1 S11: the kept-Shorts card is out - it leaves with the stop's wait (shorts2._breaker); v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
 
 def klass(kind):
     """The kind's class: alarm, hold, card or inform. An unknown kind is a card under "Needs you" - never lost, never silent."""
@@ -99,7 +100,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "contract_hold": "Video held: a check", "floor_hold": "Video held: first view", "look_hold": "Video held: its look", "special_review": "Waits for your review", "hd_blocked": "Video kept private", "door_private": "Video still on its clock", "judge_void": "Nothing made until the judge is ready", "scene_wait": "Shorts wait for a scene",
     "org_lever": "A setting needs your OK", "api_audit": "YouTube audit form", "api_audit_wait": "Google's audit answer", "repair_waiting": "A repair needs you", "ypp_tier": "Apply for monetisation",
     "bakeoff": "Pick the better model", "breakout": "A video is taking off", "expiry": "Something expires soon", "build_ready": "A change is ready",
-    "ladder": "The next long video", "occasion": "An occasion special", "replan": "The week's plan", "linkpack": "Link Shorts to videos", "hit_lead": "A hit: link a 2nd film", "studio_week": "Look into Studio",
+    "ladder": "The next long video", "occasion": "An occasion special", "replan": "The week's plan", "linkpack": "Link Shorts to videos", "hit_lead": "A hit: link a 2nd film", "studio_week": "Look into Studio", "copyright_claim": "A copyright claim?",
     "model_dead": "A model stopped working", "style_pick": "Pick the show's look", "visual_idea": "A visual idea", "creative_review": "Review the new video",
     "floor_eye": "Watch before it posts", "special_ready": "Your new Short is ready", "maker_line": "Your line for the film", "owner_verdict": "Your verdict",
     "org_stuck": "A department is stuck", "pin_comment": "Pin a comment", "title_pick": "Pick title + thumbnail", "short_title": "Pick a Short's title", "script_preview": "A script preview",
@@ -114,6 +115,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "budget": "New tools wait: money", "budget_all": "Rs 20,000 a month", "google_credit": "Your Google credit", "google_proof": "Credit on Google's bill",      # the tools join part B (h2)
     "old_private": "Old video kept private",      # REST W4
     "wa_currency": "WhatsApp not in rupees",
+    "phone_lost": "Phone is lost",
     "post_film": "Post this film",
 }
 
@@ -200,7 +202,7 @@ ONLY_HE, HIS_MONEY, HIS_EYE, STOPPED, OWN = "only_he", "his_money", "his_eye", "
 REASONS = {
     **{k: ONLY_HE for k in ("kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "input_unread", "expiry", "recharge", "drive_full", "film_changed", "sheet_full", "backup_bad", "google_credit", "google_proof", "google_testing", "google_signin_dead", "token_undated",
                             "hd_blocked", "door_private", "api_audit", "ypp_tier", "duty", "topup", "advice", "credit_expiry", "credit_line", "balance_empty", "balance_low", "month_card", "posting_rest",
-                            "paused_bad", "repair_waiting", "api_audit_wait", "wa_currency", "post_film", "hit_lead", "studio_week", "channel_text", "cover_swap", "longcold_phone", "go_back", "monthly_fault", "google_cap")},      # the last three: kinds of the branches joined after this one
+                            "paused_bad", "repair_waiting", "api_audit_wait", "wa_currency", "post_film", "hit_lead", "studio_week", "copyright_claim", "channel_text", "cover_swap", "longcold_phone", "go_back", "monthly_fault", "google_cap", "phone_lost")},      # the last three: kinds of the branches joined after this one
     **{k: HIS_MONEY for k in ("money_stop", "budget", "budget_all", "voice_budget", "push", "push_end", "judge_small", "money_cell", "half_year", "org_lever", "budget_pct")},
     **{k: HIS_EYE for k in ("contract_hold", "floor_hold", "look_hold", "special_review", "creative_review", "floor_eye", "special_ready",
                            "fact_wrong", "scene_wait")},      # scene_wait: no Short before he felt a scene (item 1081) - an INFORM line told once, never counted as "Needs you", never said again
@@ -329,6 +331,7 @@ def may_ask(row):
     from whatifs import dash as D, plain as PL
     k = row.get("kind"); why = reason(row)
     if not why: return True                                                  # a kind nobody described
+    if k == "phone_lost": return False                                       # 27 Dec 2026: a standing offer, never a decision waiting in "Needs you" - its roads are the mail link and the dashboard Controls tap
     if why == OWN: return False                                              # CARDS 2: the pipeline decides it itself
     if PL.changes(row): return True
     if klass(k) == HOLD or why == ONLY_HE and klass(k) != INFORM: return True      # a step only he can take, or a film held for him, asks though its words hold no address and its one button is "Done"
@@ -412,7 +415,7 @@ def aged(row, now=None):
     d = S("CARD_OLD_DAYS", float); c = parse_iso(row.get("created"))
     return bool(d > 0 and row.get("kind") in AGE_KINDS and not str(row.get("expires_at") or "").strip() and c and (now or now_utc()) - c > dt.timedelta(days=d)) or unanswered(row, now) and row.get("kind") not in HIS_ONLY
 
-HIS_ONLY = ("budget_all", "google_credit", "duty", "ypp_tier")      # row 6a: never decided by silence (a money ceiling, his credit, a dated duty such as a key, the Partner Programme's door): the same card comes again, fresh
+HIS_ONLY = ("budget_all", "google_credit", "duty", "ypp_tier", "phone_lost")      # row 6a: never decided by silence (a money ceiling, his credit, a dated duty such as a key, the Partner Programme's door, the phone-lost stop): the same card comes again, fresh
 
 def unanswered(row, now=None):
     """Row 6a (help desk 4's rule of 24 Dec 2026): a question - a held film's card too - that he has not answered for CARD_ASK_DAYS days (0 = off). It closes by its own default (`aged`, `lapse`), one of HIS_ONLY comes again (`_afresh`). A card whose own time ended
@@ -1470,6 +1473,12 @@ def digest(now=None, force=False):
     if opens:
         lines.append("<p><b>Waiting for you (optional):</b></p><ul>" + "".join(f"<li>{r['text'][:160]} " + " ".join(f"<a href='{link(v, r['id'])}'>{l}</a>" for l, v in json.loads(r.get('buttons') or '[]') if link(v, r['id'])) + "</li>" for r in opens[:12]) + "</ul>")
     else: lines.append("<p>Nothing is waiting for you.</p>")
+    try:                                                                                   # 27 Dec 2026: the phone-lost stop rides on this mail, as every answer link does
+        from whatifs import wa as WA
+        if WA.answers_on():
+            prow = WA.phone_row(); url = link("WALOST", prow["id"]) if prow else ""
+            if url: lines.append(f"<p>If your phone is lost, stop WhatsApp answers from here: <a href='{url}'>My phone is lost: stop WhatsApp</a>. Messages from WhatsApp are then read but not obeyed until you tap your dashboard.</p>")
+    except Exception as e: log(f"digest: the phone-lost link was not written: {scrub(e)[:120]}", "WARN")
     try:
         from whatifs import publish as PUB
         PUB.email(mail_subject((now or now_utc()).astimezone(IST).strftime("%a %d %b") + " digest", now), "".join(lines))
@@ -1557,10 +1566,10 @@ GH_SAYS = {      # matter -> (title, words). The repository can be public: the c
              "The Google sign-in of the pipeline has ended. Until it is made again no film is made or posted, and its e-mails and its Sheet do not work.\n\n"
              "Did you change your Google password? Then do the sign-in again, once:\n\n"
              "1. Here on GitHub open the tab Actions, choose \"Google Sign-in (one time)\", tap Run workflow with the box empty.\n"
-             "2. Open that run when it is done: it shows link 1. Open the link, sign in, allow everything. The last page does not load; that is right. Copy its whole address.\n"
+             "2. That run mails you both links whole by e-mail (subject \"[Reality Engine] Your two sign-in links\"): GitHub hides the client's name in its log, so no link in a run page works. Open link 1 from that mail, sign in, allow everything. The last page does not load; that is right. Copy its whole address. If the main key itself has ended, no mail can come: that same run then prints the links in two parts in its log, to put together without blanks.\n"
              "3. Run the same workflow again with that address in the box. The key comes to you by e-mail.\n"
              "4. Save it here under Settings, Secrets and variables, Actions, as G_REFRESH.\n"
-             "5. The key that only sends mail ends with the password too: run the workflow with the word channel in the box, follow its second link in the same way, and save that key as G_REFRESH_MAIL."),
+             "5. The key that only sends mail ends with the password too: run the workflow with the word channel in the box, follow its second link from the mail that run sends you in the same way, and save that key as G_REFRESH_MAIL."),
     NO_ROAD: ("Your pipeline has an alarm that could not reach you",
               "The pipeline has an alarm for you, and neither WhatsApp nor e-mail took it. Open your dashboard: it stands at the top there, with what to do."),
     SHEET: ("Your pipeline stands still: it cannot read its Google Sheet",

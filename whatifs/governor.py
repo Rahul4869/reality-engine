@@ -1,6 +1,6 @@
 """The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. See docs/CURRENT/SYSTEM.md."""
 import contextlib, datetime as dt, json, re, threading
-from whatifs.core import DEFAULTS, S, store, month_spend, unread_costs, lifetime_spend_usd, now_utc, set_setting, log, month_key
+from whatifs.core import DEFAULTS, S, store, month_spend, unread_costs, lifetime_spend_usd, now_utc, set_setting, log, month_key, scrub
 
 
 def money_num(s):
@@ -9,13 +9,108 @@ def money_num(s):
     try: return float(t) if t not in ("", ".", "-") else 0.0
     except Exception: return 0.0
 
-def last_month_revenue():
-    last = (now_utc().replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
-    rec = 0.0
+def _estimate_row(r):
+    """Is this Revenue_Log row one of ours, marked as an estimate by YouTube (its source or note says so)?"""
+    return "estimat" in f"{r.get('source') or ''} {r.get('note') or ''}".lower()
+
+def _last_month_key(now=None):
+    return ((now or now_utc()).replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
+
+def _revenue_parts(mk):
+    """(typed, estimated, has_typed) rupees of one month (YYYY-MM) on Revenue_Log: money he typed himself, and the estimate rows
+    fetch_youtube_revenue writes. A typed ROW is what counts (has_typed), never a typed sum: the estimate of a month he typed counts nothing."""
+    typed = est = 0.0; has_typed = False
     for r in store().rows("Revenue_Log"):
-        if month_key(r.get("month", "")) == last:
-            rec += money_num(r.get("inr_received"))
-    return rec
+        if month_key(r.get("month", "")) == mk:
+            if _estimate_row(r): est += money_num(r.get("inr_received"))
+            else: has_typed = True; typed += money_num(r.get("inr_received"))
+    return typed, est, has_typed
+
+def month_revenue(mk=None, now=None):
+    """One month's revenue as every reader shows or plans with it: the typed sum when he typed a row for the month, else the estimate.
+    Never both summed. mk defaults to last month (of now, else of the real clock)."""
+    mk = mk or _last_month_key(now)
+    typed, est, has_typed = _revenue_parts(mk)
+    return typed if has_typed else est
+
+def has_typed_revenue(mk):
+    """Did he type a revenue row for this month (YYYY-MM)? Then that month's estimate counts nothing anywhere."""
+    return _revenue_parts(mk)[2]
+
+def typed_last_month_revenue():
+    """Last month's TYPED revenue alone: the only revenue a cap is ever counted from (an estimate never raises a cap)."""
+    return _revenue_parts(_last_month_key())[0]
+
+def last_month_revenue():
+    return month_revenue()
+
+def _yt_asked_state(target):
+    """REVENUE_YT_ASKED read back: (done, failed_tries, last_failed_day) for target. The cell holds '<month>',
+    '<month>|<tries>|<day>' while asks keep failing, or '<month>|done' once the row stands or YouTube answered
+    a readable zero. A plain month from before this rule is done, as it was written then."""
+    parts = str(S("REVENUE_YT_ASKED") or "").strip().split("|")
+    if not parts or parts[0] != target: return False, 0, ""
+    if len(parts) == 1 or parts[1] == "done": return True, 10, ""
+    try: tries = int(parts[1])
+    except ValueError: tries = 0
+    return False, tries, parts[2] if len(parts) > 2 else ""
+
+def _yt_mark(target, value):
+    """Write REVENUE_YT_ASKED; a failed write is logged, never raised (Revenue_Log itself is read before any write)."""
+    try: set_setting("REVENUE_YT_ASKED", value)
+    except Exception as e: log(f"the month {target} could not be marked ({scrub(e)[:100]}): Revenue_Log is still read before any write", "WARN")
+
+def fetch_youtube_revenue(now=None):
+    """Once a month, from the 3rd on, for the month before: YouTube Analytics' estimatedRevenue for that month,
+    in rupees at USD_INR (whatifs/dollar.py keeps that cell), as ONE Revenue_Log row marked as an estimate by
+    YouTube. The mark REVENUE_YT_ASKED is written only AFTER the row stands, or after YouTube answered a readable
+    zero - never before the question. A call that failed is asked again the next day, at most ten days in a month.
+    Revenue_Log itself is read right before anything is written, so nothing is doubled even when a job dies between
+    the row and the mark. Never over a row the owner typed for that month. Returns the rupees written, else None."""
+    now = now or now_utc()
+    if now.day < 3: return None
+    prev = now.replace(day=1) - dt.timedelta(days=1); target = prev.strftime("%Y-%m"); today = now.strftime("%Y-%m-%d")
+    st = store()
+    if any(month_key(r.get("month", "")) == target for r in st.rows("Revenue_Log")):
+        return None
+    done, tries, last_day = _yt_asked_state(target)
+    if done:
+        log(f"last month's YouTube income estimate ({target}) was already asked for: nothing is asked or written twice"); return None
+    if tries >= 10:
+        log(f"last month's YouTube income estimate ({target}) was asked on ten days and never read: it is not asked again this month"); return None
+    if last_day == today:
+        log(f"last month's YouTube income estimate ({target}) was asked today and could not be read: it is asked again tomorrow"); return None
+
+    def failed(how):
+        _yt_mark(target, f"{target}|{tries + 1}|{today}")
+        log(f"last month's YouTube income estimate ({target}) {how}: nothing is written and it is asked again tomorrow ({tries + 1} of at most 10 days)", "WARN")
+        return None
+
+    from whatifs import ypp as YPP
+    try: q = YPP._query(f"{target}-01", prev.strftime("%Y-%m-%d"), "estimatedRevenue", dims="creatorContentType")
+    except Exception as e: return failed(f"was not read ({scrub(e)[:100]})")
+    if q is None: return failed("was not read: YouTube refused the request")
+    rows = q.get("rows") or []
+    if not rows: return failed("gave no figure")
+    total = 0.0
+    for row in rows:
+        if not row: return failed("could not be read whole")
+        try: total += float(row[-1])
+        except (TypeError, ValueError, IndexError): return failed("could not be read whole")
+    if total <= 0:
+        _yt_mark(target, f"{target}|done")
+        log(f"last month's YouTube income estimate ({target}) is $0: the channel earned nothing, so no row is written"); return None
+    fx = S("USD_INR", float)
+    if not fx or fx <= 0: return failed("cannot be turned into rupees: no dollar rate stands in USD_INR")
+    inr = round(total * fx, 2)
+    if any(month_key(r.get("month", "")) == target for r in st.rows("Revenue_Log")): return None
+    row = {"month": target, "source": "YouTube Analytics (estimate)", "inr_received": f"{inr:.2f}",
+           "note": f"estimatedRevenue for {target} from YouTube Analytics, converted at Rs {fx:g} per dollar; an estimate by YouTube, not money received"}
+    try: st.append("Revenue_Log", [row])
+    except Exception as e: return failed(f"could not be written ({scrub(e)[:100]})")
+    _yt_mark(target, f"{target}|done")
+    log(f"last month's YouTube income estimate ({target}) written to Revenue_Log: Rs {inr:,.2f}", public=f"last month's YouTube income estimate written: Rs {inr:,.0f}")
+    return inr
 
 def budget_mode():
     """v9.4a (K124): 'runway' only when the owner chose it (one tap); 'growth' by itself when last month had revenue (GROWTH_AUTO_ON); else 'standard'.
@@ -143,13 +238,13 @@ def record_month_close():
         if str(S(k) or "") != v: set_setting(k, v)                     # THIRD PR T13: written only when it changed (unchanged, an idle tick spent 4 Sheet requests on it)
 
 def cap_inr():
-    rec = last_month_revenue()
-    base = min(S("BUDGET_CEILING_INR", float), max(S("BUDGET_FLOOR_INR", float), rec * S("REVENUE_SHARE", float)))
+    typed, _est, _has = _revenue_parts(_last_month_key())
+    base = min(S("BUDGET_CEILING_INR", float), max(S("BUDGET_FLOOR_INR", float), typed * S("REVENUE_SHARE", float)))      # AN ESTIMATE NEVER RAISES A CAP, not even inside the floor-ceiling clamp: the base is counted from what he typed as received (typed) alone
     ov = month_override_inr()
     if ov is not None: base = ov                                                              # v11: the owner's one-month cap
     mode = budget_mode()
     if mode == "runway": return _allin_clamp(min(base, S("RUNWAY_CAP_INR", float)), ov)
-    if mode == "growth": return _allin_clamp(_push_clamp(base + max(0.0, rec) * S("GROWTH_REVENUE_SHARE", float) + breakout_fund_inr()), ov)   # revenue funds extra on top of the cap
+    if mode == "growth": return _allin_clamp(_push_clamp(base + max(0.0, typed) * S("GROWTH_REVENUE_SHARE", float) + breakout_fund_inr()), ov)   # typed revenue funds extra on top of the cap; an estimate never does
     return _allin_clamp(_push_clamp(base + breakout_fund_inr()), ov)                                     # v11: the carried-in breakout fund (breakout use only)
 
 def _allin_clamp(c, ov):

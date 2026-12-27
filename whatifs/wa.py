@@ -6,6 +6,54 @@ from whatifs.core import S, log, store, iso, now_utc, parse_iso, env, set_settin
 def configured():
     return bool(S("WA_ON", bool) and env("WA_TOKEN") and env("WA_PHONE_ID") and env("OWNER_WA"))
 
+def answers_on():
+    """27 Dec 2026: are answers from WhatsApp obeyed? TRUE as shipped; FALSE once he tapped stop (his phone is lost) - messages are then still read and kept, but never obeyed, by any word or tap."""
+    return S("WA_ANSWERS_ON", bool)
+
+def phone_row():
+    """The one standing card whose tap stops WhatsApp answers (kind phone_lost): sent by the digest mail, answered by the mail link or the dashboard. None while answers are stopped (then only his dashboard tap turns them back on)."""
+    if not answers_on(): return None
+    from whatifs import notify as NT
+    register()
+    aid = NT.send("phone_lost", "If your phone is lost, stop WhatsApp answers here or on your dashboard: messages from WhatsApp are then read but not obeyed, whatever they say or tap, and only a tap on your dashboard after its PIN turns them back on.",
+                  [("My phone is lost: stop WhatsApp", "WALOST")], tier="week", default="WhatsApp answers stay on", dedupe_key="phone_lost|stop")
+    return next((r for r in store().rows("Owner_Actions") if r.get("id") == aid), None)
+
+def stop_answers():
+    """His tap, from the dashboard or the mail link: WhatsApp answers stop at once. Said by mail (no card of its own: the screens=False road of notify.mail). True when this tap stopped them."""
+    if not answers_on(): return False
+    set_setting("WA_ANSWERS_ON", "FALSE")
+    try:
+        from whatifs import notify as NT
+        NT.close_key("phone_lost|stop", "WhatsApp answers are stopped")
+        NT.mail("phone_lost", "WhatsApp answers stopped",
+                "<p>Your WhatsApp answers are stopped: messages from WhatsApp are read but not obeyed, whatever they say or tap. Messages out still go, without buttons that decide anything. "
+                "To turn answers back on, tap your dashboard after its PIN.</p>", screens=False)
+    except Exception as e: log(f"the stop of WhatsApp answers was written but its mail was not sent: {scrub(e)[:120]}", "WARN")
+    log("WhatsApp answers stopped: his phone may be lost - messages are read but not obeyed until his dashboard tap")
+    return True
+
+def start_answers():
+    """Only his dashboard tap (after its PIN, the road handle_action takes) calls this: answers on again, said by mail, the standing stop card back. True when this tap turned them on."""
+    if answers_on(): return False
+    set_setting("WA_ANSWERS_ON", "TRUE")
+    try:
+        from whatifs import notify as NT
+        NT.mail("phone_lost", "WhatsApp answers are on again",
+                "<p>Your WhatsApp answers are on again: taps and words from WhatsApp act as before. The stop tap is on your dashboard's Controls and in your regular mail.</p>", screens=False)
+    except Exception as e: log(f"WhatsApp answers are on but their mail was not sent: {scrub(e)[:120]}", "WARN")
+    phone_row()
+    return True
+
+def _phone_lost_answer(row, choice):
+    """The stop card's answer, by the mail link or any screen: WALOST stops WhatsApp answers; nothing else turns them on - a WABACK here is refused, only his dashboard tap after its PIN resumes them."""
+    from whatifs import notify as NT
+    c = str(choice or "").strip().upper()
+    if c == "WALOST":
+        stop_answers(); return "WhatsApp answers are stopped: messages are read but not obeyed until you tap your dashboard after its PIN"
+    if c == "WABACK": return NT.UNDONE + "WhatsApp answers come back on only with a tap on your dashboard, after its PIN"
+    return "recorded"
+
 def in_window(now=None):
     t = parse_iso(S("WA_LAST_INBOUND_AT")); now = now or now_utc()
     return bool(t and (now - t).total_seconds() < 23.5 * 3600)
@@ -119,7 +167,9 @@ def send_text(text, kind=None, now=None):
 def send_buttons(text, buttons, kind=None, now=None):
     """Up to 3 reply buttons [(title, id)]; titles are cut to 20 characters (WhatsApp limit). More than three choices go out as a list (`send_list`,
     "Choose"; RUL-U1h 1) of at most ten rows: up to ten choices all reach WhatsApp; past the tenth they are dropped there (send_list keeps
-    rows[:10]). The masters card stays within ten (tests/test_v12_f318.py::test_the_masters_card_never_outgrows_a_whatsapp_list)."""
+    rows[:10]). The masters card stays within ten (tests/test_v12_f318.py::test_the_masters_card_never_outgrows_a_whatsapp_list).
+    27 Dec 2026: while WhatsApp answers are stopped (his phone lost) the message still goes, as plain text without buttons that decide anything."""
+    if not answers_on(): return send_text(text, kind=kind, now=now)
     if len(buttons) > 3: return send_list(text, "Choose", [(i, t, "") for t, i in buttons], kind=kind, now=now)
     bs = [{"type": "reply", "reply": {"id": str(i)[:256], "title": str(t)[:20]}} for t, i in buttons[:3]]
     return _go({"type": "interactive", "interactive": {"type": "button", "body": {"text": _body(text, 1024, [str(t) for t, _i in buttons[:3]])}, "action": {"buttons": bs}}}, kind, now)
@@ -132,7 +182,9 @@ MENU_ROWS = [("today", "Today", "next slot, what's being made"), ("numbers", "Nu
 LIST_DESC = 72          # a list row's description: at most 72 characters (WhatsApp)
 
 def send_list(text, button, rows, header="Reality Engine", kind=None, now=None):
-    """Interactive list (max 10 rows; title <= 24, description <= 72 characters). rows = [(id, title, description)]."""
+    """Interactive list (max 10 rows; title <= 24, description <= 72 characters). rows = [(id, title, description)].
+    While WhatsApp answers are stopped: plain text without deciding buttons (27 Dec 2026)."""
+    if not answers_on(): return send_text(text, kind=kind, now=now)
     if len(rows) > 10: log(f"WhatsApp list cut to 10 of {len(rows)} choices: {_plain(text)[:60]}", "WARN")      # RUL-U3k U1-3: the cut is never silent
     sec = [{"title": "Menu", "rows": [{"id": str(i)[:200], "title": str(t)[:24], "description": str(dd)[:LIST_DESC]} for i, t, dd in rows[:10]]}]
     return _go({"type": "interactive", "interactive": {"type": "list", "header": {"type": "text", "text": header[:60]}, "body": {"text": _body(text, 1024)},
@@ -166,7 +218,9 @@ def send_section(name, demo=False):
     return txt + (f"\n[chart: {os.path.basename(chart)}]" if chart else "")
 
 def send_template(text, options, payloads):
-    """The approved utility template: {{1}} = the text, {{2}} = '1) A  2) B  3) C'; quick replies 1/2/3 carry the payloads."""
+    """The approved utility template: {{1}} = the text, {{2}} = '1) A  2) B  3) C'; quick replies 1/2/3 carry the payloads.
+    While WhatsApp answers are stopped: plain text, no deciding buttons (27 Dec 2026)."""
+    if not answers_on(): return send_text(text)
     from whatifs import notify as NT                                     # TOOLS PART B W1/W13: a template's parameter is one line, whole sentences
     comps = [{"type": "body", "parameters": [{"type": "text", "text": NT.fit(_one_line(text), 900)}, {"type": "text", "text": _plain("  ".join(f"{i + 1}) {o}" for i, o in enumerate(options)))[:200] or "-"}]}]
     for i, p in enumerate(payloads[:3]):
@@ -462,6 +516,7 @@ def register():
     from whatifs import notify as NT
     NT.register("idea", on_answer=_idea_answer)
     NT.register("wa_set", on_answer=lambda row, choice: __import__("whatifs.dash", fromlist=["route"]).route(choice)[1])
+    NT.register("phone_lost", on_answer=_phone_lost_answer)      # 27 Dec 2026: the stop card's tap, by mail link or dashboard
 
 def _reply(text): send_text(text)
 
@@ -488,6 +543,11 @@ def handle_inbound(payload_json):
         seen.add(mid); n += 1; set_setting("WA_LAST_INBOUND_AT", iso())
         payload, text = str(m.get("payload") or ""), str(m.get("text") or "").strip(); _n = 0      # FINISHED BY FABLE (CA5-2): the desk's number, once it took this line
         st.append("WA_Chat", [{"ts": iso(), "msg_id": mid, "who": "owner", "text": (payload or text)[:1500]}])
+        if not answers_on():                        # 27 Dec 2026 (his phone is lost): read and kept above, never obeyed - no tap, word, menu or chat acts, whatever it says
+            out = "WhatsApp answers are stopped: your message is read but not obeyed. To turn answers back on, tap your dashboard after its PIN."
+            try: send_text(out)
+            except Exception as e: log(f"the stopped-WhatsApp reply was not sent ({type(e).__name__})", "WARN")
+            st.append("WA_Chat", [{"ts": iso(), "msg_id": mid + ".r", "who": "assistant", "text": out[:1500]}]); continue
         try:
             if payload.startswith("BRIEF|") or (not payload):               # v10.3 (K154): the owner-brief conversation (start, continue, lock)
                 from whatifs import owner_brief as OB

@@ -411,6 +411,16 @@ def main():
             from whatifs.org.execute import build_used; print(build_used(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "", sys.argv[4] if len(sys.argv) > 4 else ""))
         elif cmd == "salvo":                                             # v12 V4b (step 3a): arm the launch flagship (a pack step; data, no lever)
             from whatifs.org.salvo import arm; print(arm())
+        elif cmd == "restore":                                           # 27 Dec 2026: bring back a tab from the newest good weekly backup (dry run unless --write RESTORE; a tab with rows also needs --over-living <tab> <tab>)
+            from whatifs import caretaker as CTK
+            rargs = sys.argv[2:]; word = ""; over = []
+            if "--over-living" in rargs:
+                i = rargs.index("--over-living"); over = rargs[i + 1:i + 3]; rargs = rargs[:i] + rargs[i + 3:]
+            if "--write" in rargs:
+                i = rargs.index("--write"); word = rargs[i + 1] if i + 1 < len(rargs) else ""; rargs = rargs[:i] + rargs[i + 2:]
+            res = CTK.restore(tab=rargs[0] if rargs else "", word=word, over_living=tuple(over))
+            for ln in res["lines"]: print(ln)
+            if word and word != CTK.RESTORE_WORD: sys.exit(2)
         elif cmd == "preprod":                                           # v9.4a (WP2): the writers' room early, at half price
             from whatifs.preprod import run as _pp
             r = _pp(force="--force" in sys.argv, check_only="--check" in sys.argv); print(r)

@@ -151,7 +151,7 @@ def _base(mk):
     from whatifs import governor as G
     ov = G.month_override_inr(mk)
     if ov is not None: return ov
-    return min(S("BUDGET_CEILING_INR", float), max(S("BUDGET_FLOOR_INR", float), G.last_month_revenue() * S("REVENUE_SHARE", float)))
+    return min(S("BUDGET_CEILING_INR", float), max(S("BUDGET_FLOOR_INR", float), G.typed_last_month_revenue() * S("REVENUE_SHARE", float)))      # the cap's own rule: an estimate never raises a cap, so the base is counted from typed revenue alone
 
 def _writes(now=None):
     """{month: the override the push writes} for this month and later: 'add' = the month's cap as it stands + add; 'limit' = the limit."""

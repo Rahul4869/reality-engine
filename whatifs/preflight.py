@@ -157,11 +157,11 @@ def signin_dead(e):
     from whatifs import notify as NT, drift as DR
     if e.kind == "yt":                                    # the channel's own key: everything of Google's but YouTube still works, so an ordinary card carries it
         NT.send("pipeline_stop", f"The sign-in of the YouTube channel ended: no film goes up until it is made again. {CHANGED}, once: in GitHub's Actions page run \"Google Sign-in (one time)\" with the word channel "
-                "in the box and follow its link; the new key goes into the secret G_REFRESH_YT", dedupe_key="pipeline_stop|yt_signin"); return
+                "in the box; that run mails you its link whole by e-mail (subject \"[Reality Engine] Your two sign-in links\" - GitHub hides the client's name in its log, so no link there works), and you follow that link; the new key goes into the secret G_REFRESH_YT", dedupe_key="pipeline_stop|yt_signin"); return
     if DR.on_cached("DRIFT_ON"):                         # its switch, read from memory only: the Sheet may be what is dead (none in memory = TRUE)
         NT.by_github(NT.SIGNIN)                          # C1: a changed password ends the mail with the sign-in, and WhatsApp can be dead too; its own 24 hours are kept at GitHub, so it is asked by every tick
         NT.out_of_band("google_signin_dead", f"the Google sign-in is dead ({scrub(e)[:120]}): no Sheet, no mail, no new Short and no upload works until it is made again. {CHANGED}, once: in GitHub's "
-                       "Actions page run \"Google Sign-in (one time)\" with the box empty and follow its link 1; the new key goes into the secret G_REFRESH")
+                       "Actions page run \"Google Sign-in (one time)\" with the box empty; that run mails both links whole by e-mail (subject \"[Reality Engine] Your two sign-in links\" - GitHub hides the client's name in its log, so no link there works) and you follow link 1 from that mail; the new key goes into the secret G_REFRESH. If the main key itself has ended, no mail can come: that same run then prints the links in two parts in its log, to put together without blanks")
 
 YT_ITEM, YT_RENEW = "YouTube sign-in (G_REFRESH_YT)", 'run "Google Sign-in (one time)" with the word channel in the box again; for good: the consent screen In production'      # 24 Dec 2026: the channel's own key ends like the main one
 
