@@ -189,6 +189,16 @@ def test_a_scene_waits_for_no_person_once_the_program_uploads(road, tmp_path, mo
     monkeypatch.setattr(SH, "_hand_over", lambda rec, *a, **k: went.append(rec["id"]) or {"status": "UPLOAD_PENDING"})
     got = SC.run(LID, NOW); row = next(r for r in core.store().rows("Specials") if r.get("id") == got["id"]); assert went == [got["id"]] and row["status"] != SH.HAND_WAITS
 
+def test_a_scene_a_person_put_up_is_taken_and_holds_no_other_back(road, tmp_path, monkeypatch):
+    """The practice January: the scene had no step on the ladder, so its file, put up by a person, was passed over without a word; two such films held every other Short back for 25 days (3 Shorts out instead of 10)."""
+    from whatifs import ladder as LAD, shown as SHOWN
+    _long(); _kept(tmp_path, *film()); got = SC.run(LID, NOW); row = lambda: next(r for r in core.store().rows("Specials") if r.get("id") == got["id"]); assert row()["status"] == SH.HAND_WAITS and (LAD.row(got["id"]) or {}).get("state") == "MADE"
+    monkeypatch.setattr(SH, "_look", lambda r, now, own="": ("vidHAND1234", "")); monkeypatch.setattr(SHOWN, "_ask", lambda ids: {i: {"status": {"privacyStatus": "private"}, "snippet": {}} for i in ids})
+    monkeypatch.setattr(SH, "_fits", lambda r, vid: True); monkeypatch.setattr(DOOR, "verdict", lambda i: ("pass", {})); taken = []; monkeypatch.setattr(SH, "_hand_in", lambda r, vid, now: taken.append((r["id"], vid)))
+    assert SH.posted_by_hand(NOW + dt.timedelta(hours=2)) == 1 and taken == [(got["id"], "vidHAND1234")]
+    core.store().replace(LAD.TAB, []); taken.clear()      # its step could not be written: the film is taken all the same
+    assert SH.posted_by_hand(NOW + dt.timedelta(hours=3)) == 1 and taken == [(got["id"], "vidHAND1234")]
+
 def test_the_road_of_one_scene_to_its_row(road, tmp_path, monkeypatch):
     _long(); _kept(tmp_path, *film())
     got = SC.run(LID, NOW)
