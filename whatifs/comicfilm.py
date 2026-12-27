@@ -1743,6 +1743,9 @@ def _film(now, private):
             return {"ok": False, "waits": scrub(x)[:160], "id": p["id"]}
         raise
     finally: G.film_over()
+    try:                                                                                               # 27 Dec 2026: the proof of the finished film, beside its own files in Drive, for at least 24 months; a proof that cannot be made never holds the film
+        from whatifs import proof as PRF; PRF.make(p["id"], os.path.join(WORK, p["id"]), now)
+    except Exception as x: log(f"comic film {p['id']}: its proof was not made ({scrub(x)[:160]})", "WARN", p["id"])
     _close(p, f"made: {p['id']}", now); log(f"comic film {p['id']}: {float(row['sec'] or 0):.0f} s, made", "INFO", p["id"])
     sent = send(row, private, now)
     return dict(row, ok=True, sent=sent.get("status") or "")

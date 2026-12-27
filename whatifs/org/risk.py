@@ -106,6 +106,11 @@ def lock(vid, why, now=None, title=""):
     return NT.send("risk_lock", head + " Look at it in Studio first - the next violation inside 90 days is a strike. One tap opens the uploads again.",
                    [("Open the uploads", f"RISK OPEN {vid}")], tier="now", urgent=True, default="the uploads stay closed until you open them", dedupe_key=f"risk_lock|{vid}")
 
+def strike(when, vid="", now=None):
+    """27 Dec 2026: a Community Guidelines strike (Studio shows it; no free call reads it): one card of kind risk_lock with the week without uploads and the 90 days worked out."""
+    from whatifs import lastday as LD
+    return LD.send_strike(when, vid=vid, now=now)
+
 def _act_platform(f, now, st):
     from whatifs import notify as NT
     if f["kind"] == "rejected": lock(f["point"], f["why"], now, f["title"])

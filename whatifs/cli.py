@@ -430,6 +430,12 @@ def main():
             from whatifs import stagejob as SJ; r_ = SJ.part(sys.argv[2], int(sys.argv[3])); flush_log(); print(json.dumps(r_, default=str))
         elif cmd == "nativetest":                                        # v9.3.1 (L5): the owner runs YouTube's own Test & Compare; the rescue stands aside
             from whatifs.packaging import native_test; print(native_test(sys.argv[2]))
+        elif cmd == "appeal":                                            # 27 Dec 2026: the appeal film from the proofs of up to five films (captions only, kept in Drive, never sent); optional film ids after it
+            from whatifs import proof as PRF
+            ids = [a for a in sys.argv[2:] if not a.startswith("-")]
+            try: out = PRF.appeal(ids or None)
+            except ValueError as e: print(f"refused: {e} - nothing was made"); return
+            print(json.dumps(_shown(out), default=str))
         elif cmd == "upload_check":                                      # v9.3.1 (L1): the ₹0 upload check (replaces the API audit)
             from whatifs.launch import upload_check; print(upload_check(force="--force" in sys.argv))
         else:

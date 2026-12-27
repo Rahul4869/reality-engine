@@ -18,7 +18,8 @@ def test_checks_job_has_room():
 
 # ------------------------------------------------------------------ step 1: THE REGISTER (PART 1) - one table of every kind of message to him
 VARIABLE_KINDS = {"whatifs/contract.py": ("creative_review", "floor_eye"), "whatifs/org/verdicts.py": ("maker_line", "owner_verdict"),
-                  "whatifs/drift.py": (), "whatifs/shorts2.py": ("shorts_kept",), "whatifs/unwatched.py": ("hit_lead", "studio_week")}      # the join: + the MEND list's breaker card (shorts2.BREAKER), registered      # the three calls that pass the kind as a variable; drift.alarm sends its book row's kind - none before the section that gives a row its probe (tests/test_v12_drift.py checks each is in KINDS)
+                  "whatifs/drift.py": (), "whatifs/shorts2.py": ("shorts_kept",), "whatifs/unwatched.py": ("hit_lead", "studio_week"),
+                  "whatifs/lastday.py": ("film_changed", "ypp_tier", "risk_lock")}      # 27 Dec 2026: lastday.py sends the old kinds (film_changed, ypp_tier, risk_lock) through one helper, never a new kind      # the join: + the MEND list's breaker card (shorts2.BREAKER), registered      # the three calls that pass the kind as a variable; drift.alarm sends its book row's kind - none before the section that gives a row its probe (tests/test_v12_drift.py checks each is in KINDS)
 ALARMS = ("kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "money_stop", "pipeline_stop", "org_watchdog", "input_unread")      # item 180: a FIXED list; U1b finding 4 adds input_unread on purpose
 HOLDS = {"contract_hold": "(a) a check of the video failed", "floor_hold": "(a) the first-time viewer floor held the film",
          "look_hold": "(a) a quality hold: the look bar held a long video after its free fix",

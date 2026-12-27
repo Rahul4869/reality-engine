@@ -66,6 +66,7 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
   if (!effectsOn) U.uVeilOn.value = 0;
   const fxPool = effectsOn ? FX.makePool() : null; if (fxPool) sc.add(fxPool.root);
   const veilFar = effectsOn ? FX.veilFarFor(P.place, K) : 0;
+  U.uPlain.value = (q.plain === '1' || q.plain === 1) ? 1 : 0;   // PLAIN (proof.py): plain=1 draws the same frame as a flat grey drawing with no ink line, colour or light; absent or 0 the finished picture is drawn exactly as before, and nothing on the paid road passes plain=1
   const THINGS = await maybe('./things.js'), DEED = n => ACT.DEEDS[n] || (lack('deed', n), ACT.DEEDS.idle), FACE = n => FC.FACES[n] || (lack('face', n), FC.FACES.calm);
   const all = [...new Set(P.shots.flatMap(s => s.who.map(p => p.person)))], F = {}; for (const n of all) { const lk = NAMES[n] || n; if (!LOOKS[String(lk || '').toLowerCase()]) lack('person', n); const f = F[n] = person(lk); f.seed = all.indexOf(n) * 1.7 + 0.4; f.rest = f.eyeY; sc.add(f.root); }
   const made = {}, thingOpts = x => { const o = {}; for (const k of ['size', 'on', 'wide', 'wind', 'rate', 'tongues', 'col']) if (x && x[k] !== undefined) o[k] = x[k]; return Object.keys(o).length ? o : null; },   // a row's own numbers for a living thing (fire's size and on, smoke's wind and rate)

@@ -450,6 +450,9 @@ def tick():
     try:                                                               # row B8 (24 Dec 2026): a film that YouTube shows to nobody is found two hours after it went public, paused or not
         from whatifs import shown as SHOWN; SHOWN.look(); SHOWN.copies()
     except Exception as x: log(f"our newest films were not looked at: {scrub(x)[:160]}", "WARN")
+    try:                                                               # 27 Dec 2026: a card with a last day is repeated once when a third of its time is left, paused or not, Rs 0
+        from whatifs import lastday as LD28; LD28.tick()
+    except Exception as x: log(f"the last-day cards were not repeated: {scrub(x)[:160]}", "WARN")
     if S("TWO_SCREENS_ON", bool):
         try:                                                           # FINISHED BY FABLE (CA3-19, R1-113): the weekly check marked a policy finding and was cut before it told him -
             cell = S("GUARDIAN_SEEN").split("|"); late = [x for x in cell if x.startswith("untold@") and (now_utc() - (parse_iso(x[7:]) or now_utc())).total_seconds() > 45 * 60]

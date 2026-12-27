@@ -164,6 +164,11 @@ def _first_no(f, x, now, known, got):
     if _views(x) >= SHOWN_N: return ("shown",)
     return _twice(f, x, known, got) or ("waits",)      # 6. nothing is wrong with it: YouTube has not shown it yet, which says nothing of the film and is no card
 
+def claim(vid, when, title="", now=None):
+    """27 Dec 2026: a copyright claim found on a film (Studio shows it; no free call reads it): one card of kind film_changed with the dispute's last day worked out."""
+    from whatifs import lastday as LD
+    return LD.send_claim(vid, when, title=title, now=now)
+
 def _card(f, x, kind, key, text, now):
     """One card a cause and film for ever, whoever told it first. What the watch book would find too is written down as known there."""
     from whatifs import notify as NT

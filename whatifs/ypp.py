@@ -43,6 +43,16 @@ def views_28(now=None):
     to = max(days); keep = sorted((k, v) for k, v in days.items() if k > to - dt.timedelta(days=28))
     return {"total": sum(v for _, v in keep), "days": [[k.isoformat(), v] for k, v in keep], "to": to.isoformat()}
 
+def income_stop(when, stage="warned", now=None):
+    """27 Dec 2026: warned that income will be stopped, or stopped already (read in Studio, which no program can read): one card of kind ypp_tier with its last days worked out, naming the appeal film and starting its making."""
+    from whatifs import lastday as LD
+    return LD.income_stop(when, stage=stage, now=now)
+
+def refused(when, later=False, now=None):
+    """27 Dec 2026: the Partner Program application was refused (read in Studio, which no program can read): one card of kind ypp_tier with its last days worked out, naming the appeal film and starting its making."""
+    from whatifs import lastday as LD
+    return LD.send_ypp_refused(when, later=later, now=now)
+
 def check(now=None):
     if not S("YPP_WATCH_ON", bool): return None
     try: p = progress(now)

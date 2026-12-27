@@ -248,7 +248,7 @@ HIT_KIND = "hit_lead"           # JOB 65 part 5: the hit's own card (it was a "l
 
 # ------------------------------------------------------------------ JOB 65 part 6: once a week, a look into Studio
 STUDIO_KIND = "studio_week"
-STUDIO_TEXT = "Open https://studio.youtube.com and look at the bell and at Content, Restrictions: any warning, claim or message? Answer it there, then tap Done."
+STUDIO_TEXT = "Open https://studio.youtube.com and look at the bell and at Content, Restrictions: any warning, claim or message? Answer it there, then tap Done. A claim is disputed within 5 days of the claim."
 
 def studio_week(now=None):
     """ONE card a week, on the weekday of the first one: open Studio and look for a warning, a claim or a message (no program can read them). Done closes it; one
