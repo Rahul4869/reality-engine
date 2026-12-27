@@ -326,7 +326,7 @@ export function seatsOf(name) {
     { x: -4.32, z: 1.75, y: 0.47, yaw: PI / 2 }, { x: -0.48, z: 1.75, y: 0.47, yaw: -PI / 2 }, // the bench tables' outer chairs
     ...[2.0, 3.0, 4.0].map(z => ({ x: 3.3, z, y: 0.74, yaw: PI / 2 }))]; // the bar stools
   if (name === 'classroom') return [3.15, 4.65].flatMap(z => [-2.3, 0, 2.3].map(x => ({ x, z: z + 0.62, y: 0.47, yaw: PI })));
-  if (name === 'car') return [{ x: -0.58, z: 2.62, y: 0.96, yaw: 0 }, { x: 0.58, z: 2.62, y: 0.96, yaw: 0 }, { x: -0.58, z: 0.98, y: 0.96, yaw: 0 }, { x: 0.58, z: 0.98, y: 0.96, yaw: 0 }];
+  if (name === 'car') return [{ x: -0.43, z: 2.02, y: 0.72, yaw: 0 }, { x: 0.43, z: 2.02, y: 0.72, yaw: 0 }, { x: -0.3, z: 1.02, y: 0.72, yaw: 0 }, { x: 0.3, z: 1.02, y: 0.72, yaw: 0 }];
   return [];
 }
 export const BUSY = new Set(['clap', 'duck', 'laugh']);
