@@ -755,6 +755,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/rehearsal.py | Full offline rehearsal: setup -> voices -> tick -> produce -> release -> trends -> learn -> brief with fake models, images and voice; proves every stage connects at zero cost. |
 | tools/repair.py | Repair bot: on a crashed job, sends the traceback and the failing file to the model, checks the fixed file with Plan Guard and the offline rehearsal, and opens a pull request. |
 | tools/repair_exam.py | The second reader's exam: twenty small repairs of real functions (tests/data/repair_exam.json) put to it, and found, missed and false alarms printed. |
+| tools/stage_frames.py | THREE STANDARD FRAMES (27 Dec 2026): a remark in the middle of a line of paper.js took the background, the light and the ink's width of EVERY scene with it, and 69 tests stayed green, because none looked at a picture. |
 | tools/sweep.py | Episode-id sweep: runs the whole fake pipeline once per FIXED episode id (the fake pipeline is seeded by the id) and writes one RESULT line per id; every hold, crash or warning class it shows is a fault to trace. |
 | tools/tree_seen.py | Tree seen: answers whether a successful Checks run already tested this commit's exact tree, so a commit on main is not tested twice. |
 | tools/ugly_film.py | The ugly film of a story as a silent film to watch. |

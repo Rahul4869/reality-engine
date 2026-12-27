@@ -108,3 +108,8 @@ def test_the_clock_line_swallows_nothing_of_the_frame():
     for what in ("sc.background = new THREE.Color(light.back)", "aim(L, ", "U.uPxRoom.value = U.uPx.value"):
         lines = [l for l in (S / "paper.js").read_text(encoding="utf-8").splitlines() if what in l]
         assert lines and all("//" not in l.split(what)[0] for l in lines), what
+
+def test_a_hold_of_one_person_leaves_the_fire_alive():
+    got = js("const SH=await import('./shot.js'); const p=n=>[1.5,1.9].map(t=>SH.paused({from:0,to:100,protect:[[25,50,n]]},t,25,'a thing')); return {all:p([]), one:p(['hero'])};")
+    assert got["all"] == [1.0, 1.0] and got["one"] == [1.5, 1.9]
+    assert "o2.update(paused(s, t, FPS, 'a thing') + P.t0)" in (S / "paper.js").read_text(encoding="utf-8")
