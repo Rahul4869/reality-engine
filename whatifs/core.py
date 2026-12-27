@@ -275,6 +275,13 @@ class LocalStore:
         self.save()
     def replace(self, tab, rows):
         self.d[tab] = []; self.append(tab, rows)
+    def cut_top(self, tab, n, rows):
+        rows = list(rows or [])
+        if n < 0 or n < len(rows): raise ValueError(f"cut_top: n ({n}) < len(rows) ({len(rows)})")
+        if n == 0: return
+        cols = TABS[tab]; cur = list(self.d.get(tab, []))
+        self.d[tab] = [{c: _cell(r.get(c, "")) for c in cols} for r in rows] + cur[n:]
+        self.save()
     def plain_text(self, tab, col): return True      # local store keeps everything as text already
     def update(self, tab, key_col, key, changes):
         """EVERY row of the key, as the Sheet does (26 Dec 2026: with the first row alone, no practice life could see four rows of one film written over by one)."""
@@ -323,7 +330,8 @@ class SheetStore:
         tabs = {tab} if tab else {str(x["range"]).split("!")[0].strip("'") for x in (body or {}).get("data") or []} if url.endswith("/values:batchUpdate") else set()
         for x in tabs: kept.pop(x, None)
         if not tabs: kept.clear()      # e.g. ':batchUpdate' names no tab: every kept tab is forgotten
-    def _req(self, method, url, **kw):
+    def _req(self, method, url, once=False, **kw):
+        """once: a write that may not be done twice (cut_top): a 500 or 503 may hide one that was done, so it is not asked again."""
         sent = self._sheet_state()["sent"]["read" if method == "GET" else "write"]      # Google counts reads and writes apart
         if method != "GET": self._forget(url, kw.get("json"))      # a write: its tab's kept copy is forgotten BEFORE it is sent ...
         try:
@@ -341,6 +349,7 @@ class SheetStore:
                     s = min(60, 5 * 2 ** tries); tries += 1; time.sleep(s); quota_s += s; continue
                 if r.status_code in (500, 503):
                     tries += 1
+                    if once: raise RuntimeError(f"Sheets {r.status_code}: not asked twice")
                     if tries >= 5: raise RuntimeError("Sheets busy after retries")
                     time.sleep(5 * tries); continue
                 if r.status_code >= 400: raise RuntimeError(f"Sheets {r.status_code}: {r.text[:300]}")
@@ -470,6 +479,22 @@ class SheetStore:
             cols = self._cols(tab)
             vals = [[_cell(r.get(c, "")) for c in cols] for r in rows]
             self._req("PUT", self.API + self.id + f"/values/{tab}!A2?valueInputOption=RAW", json={"values": vals})
+    def cut_top(self, tab, n, rows):
+        rows = list(rows or [])
+        if n < 0 or n < len(rows): raise ValueError(f"cut_top: n ({n}) < len(rows) ({len(rows)})")
+        if n == 0: return
+        meta = self._req("GET", self.API + self.id + "?fields=sheets.properties(sheetId,title)")
+        sid = next(s["properties"]["sheetId"] for s in meta.get("sheets", []) if s["properties"]["title"] == tab)
+        cols = self._cols(tab) if rows else []; reqs = []
+        if rows:
+            reqs.append({"updateCells": {
+                "range": {"sheetId": sid, "startRowIndex": 1, "endRowIndex": 1 + len(rows), "startColumnIndex": 0, "endColumnIndex": len(cols)},
+                "rows": [{"values": [{"userEnteredValue": {"stringValue": _cell(r.get(c, ""))}} for c in cols]} for r in rows],
+                "fields": "userEnteredValue",
+            }})
+        if n > len(rows):
+            reqs.append({"deleteDimension": {"range": {"sheetId": sid, "dimension": "ROWS", "startIndex": 1 + len(rows), "endIndex": 1 + n}}})
+        if reqs: self._req("POST", self.API + self.id + ":batchUpdate", once=True, json={"requests": reqs})
     def update(self, tab, key_col, key, changes):
         v = self._all(tab, fresh=True)
         if not v: return False

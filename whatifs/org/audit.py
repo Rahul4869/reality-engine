@@ -34,9 +34,13 @@ def facts(now=None, st=None):
     from whatifs.org import strategy as STR, finance as FIN
     st = st or store(); now = now or now_utc(); mk = _month(now); out = {"month": mk}
     out["Analytics"] = [_pick(r, FACT_TABS["Analytics"]) for r in st.rows("Analytics")[-12:]]
-    spend = {}
+    spend, seen = {}, set()
     for r in st.rows("Cost_Log"):
         if str(r.get("basis") or "") == "summary": continue
+        cid = str(r.get("cid") or "").strip()
+        if cid:
+            if cid in seen: continue
+            seen.add(cid)
         try: k = (str(r.get("item") or ""), str(r.get("ts") or "")[:7]); spend[k] = spend.get(k, 0.0) + float(r.get("inr") or 0)
         except (TypeError, ValueError): pass
     try: out["hunt"] = FIN.hunt_scan(now, st)                                    # v12 V4c step 15: the savings hunt's numbers (role, item, rupees, direct calls, cache share), read only

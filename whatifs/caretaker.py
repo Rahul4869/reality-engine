@@ -323,6 +323,123 @@ def backup(now=None):
         st.update("Backups", "name", old["name"], {"file": "deleted"})
     log(f"Sheet backup saved ({name})"); return name
 
+ARCHIVE_MIN = {"Run_Log": 500, "Cost_Log": 200, "Orders_Out": 200}
+
+def _fresh_rows(st, tab):
+    if hasattr(st, "_sheet_state"): st._sheet_state()["tabs"].pop(tab, None)
+    return st.rows(tab)
+
+def _lead_count(tab, rows, cut, cur_month):
+    from whatifs import core
+    n = 0
+    for r in rows:
+        if not any(str(v or "").strip() for v in r.values()):
+            n += 1; continue
+        t = parse_iso(r.get("ts"))
+        if not t: break
+        if tab == "Run_Log":
+            if t >= cut: break
+        elif tab == "Orders_Out":
+            if t >= cut or str(r.get("state") or "").strip() in ("out", "held"): break
+        elif tab == "Cost_Log":
+            mk = core.month_key(r.get("ts", ""))
+            basis = str(r.get("basis") or "").strip()
+            if not mk or mk >= cur_month: break
+            if basis != "archive" and t >= cut: break
+            inr_v = core.rupees(core.plain_money(r.get("inr"))) if "inr" in r else None
+            if inr_v is None or (basis == "summary" and inr_v != 0): break
+            u_raw = str(r.get("usd") if r.get("usd") is not None else "").strip()
+            if u_raw and core.rupees(core.plain_money(u_raw)) is None: break
+        n += 1
+    if tab == "Cost_Log" and n:
+        tail_cids = {str(r.get("cid") or "").strip() for r in rows[n:] if str(r.get("cid") or "").strip()}
+        if tail_cids:
+            for i in range(n):
+                if str(rows[i].get("cid") or "").strip() in tail_cids:
+                    n = i; break
+    return n
+
+def _cost_summaries(lead):
+    from decimal import Decimal
+    from whatifs import core
+    seen, at, groups, prov_first = set(), core.booked_rate(), {}, {}
+    for r in lead:
+        if not any(str(v or "").strip() for v in r.values()): continue
+        ts = str(r.get("ts") or ""); p = str(r.get("provider") or "")
+        if p and ts: prov_first[p] = min(prov_first[p], ts) if p in prov_first else ts
+        cid = str(r.get("cid") or "").strip()
+        if cid:
+            if cid in seen: continue
+            seen.add(cid)
+        if str(r.get("basis") or "").strip() == "summary": continue
+        mk = core.month_key(ts); item = str(r.get("item") or "")
+        inr_d = Decimal(str(core.rupees(core.plain_money(r.get("inr")))))
+        usd_d = Decimal(str(core.row_usd(r, at)))
+        k = (mk, p, item)
+        if k in groups:
+            g_ts, g_inr, g_usd = groups[k]
+            groups[k] = (min(g_ts, ts) if ts else g_ts, g_inr + inr_d, g_usd + usd_d)
+        else:
+            groups[k] = (ts, inr_d, usd_d)
+    for p, fts in prov_first.items():
+        pkeys = [k for k in groups if k[1] == p and k[0] == fts[:7]]
+        if pkeys and min(groups[k][0] for k in pkeys) > fts:
+            k0 = min(pkeys, key=lambda k: groups[k][0])
+            groups[k0] = (fts, groups[k0][1], groups[k0][2])
+    out = []
+    for (mk, p, item), (min_ts, inr_d, usd_d) in sorted(groups.items(), key=lambda x: (x[0][0], x[1][0], x[0][1], x[0][2])):
+        usd_s = f"{usd_d:.8f}".rstrip("0").rstrip(".") or "0"
+        cid = "arch_" + hashlib.sha256(f"{mk}|{p}|{item}|{min_ts}|{inr_d:.2f}|{usd_s}".encode()).hexdigest()[:12]
+        out.append({"ts": min_ts, "episode_id": f"archive:{mk}", "item": item, "provider": p,
+                    "units": 0, "inr": f"{inr_d:.2f}", "basis": "archive", "cid": cid, "usd": usd_s})
+    return out
+
+def archive_tabs(now=None, keep_days=95):
+    """Archive leading old rows of Run_Log, Cost_Log, and Orders_Out to private Drive, verify count+SHA-256, re-read fresh, and cut_top atomically."""
+    from whatifs import core, publish as PUB
+    now = now or now_utc(); cut = now - dt.timedelta(days=keep_days); cur_month = now.strftime("%Y-%m")
+    st = store(); work = os.environ.get("WI_WORK", "work"); os.makedirs(work, exist_ok=True); done = {}
+    for tab, min_cut in ARCHIVE_MIN.items():
+        path = back = ""
+        try:
+            all_rows = _fresh_rows(st, tab)
+            n = _lead_count(tab, all_rows, cut, cur_month)
+            lead = all_rows[:n]
+            summary = _cost_summaries(lead) if tab == "Cost_Log" and n else []
+            if n - len(summary) < min_cut: continue
+            cols = list(TABS[tab]); buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+                s = io.StringIO(); w = csv.DictWriter(s, fieldnames=cols, extrasaction="ignore")
+                w.writeheader()
+                for r in lead: w.writerow({k: r.get(k, "") for k in cols})
+                z.writestr(f"{tab}.csv", s.getvalue())
+            raw = buf.getvalue(); sha = hashlib.sha256(raw).hexdigest()
+            name = f"archive_{tab}_{now:%Y%m%d}_{sha[:8]}.zip"
+            path = os.path.join(work, name); back = os.path.join(work, "verify_" + name)
+            open(path, "wb").write(raw)
+            fid, _url = PUB.drive_upload(path, name, public=False)
+            PUB.drive_download(fid, back)
+            got_raw = open(back, "rb").read()
+            if hashlib.sha256(got_raw).hexdigest() != sha:
+                log(f"archive {tab}: read-back checksum mismatch; nothing cut", "WARN"); continue
+            with zipfile.ZipFile(io.BytesIO(got_raw)) as z:
+                got_n = sum(1 for _ in csv.DictReader(io.StringIO(z.read(f"{tab}.csv").decode("utf-8"), newline="")))
+            if got_n != n:
+                log(f"archive {tab}: read-back row count {got_n} != {n}; nothing cut", "WARN"); continue
+            fresh = _fresh_rows(st, tab)
+            if len(fresh) < n or fresh[:n] != lead:
+                log(f"archive {tab}: leading {n} row(s) changed before cut; nothing cut", "WARN"); continue
+            st.cut_top(tab, n, summary)
+            if tab == "Cost_Log": core.refresh_spend()
+            done[tab] = n - len(summary)
+            log(f"archived {tab}: {n} row(s) -> {len(summary)} summary ({name}, file={fid}, sha256={sha[:12]})")
+        except Exception as e:
+            log(f"archive {tab} skipped: {scrub(e)[:120]}", "WARN")
+        finally:
+            for p in (path, back):
+                if p and os.path.exists(p): os.remove(p)
+    return done
+
 # ------------------------------------------------------------------ Ends that nobody sees (the open rows, row 13, 23 Dec 2026)
 SHEET_MOST, SHEET_WARN = 20_000_000, 8_000_000      # Google's own limit for one Sheet: 20 million cells or 100 MB, whichever comes first (support.google.com/drive/answer/37603, read 22 Dec 2026); 8 million cells of our words are near the 100 MB
 

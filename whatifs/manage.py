@@ -1307,6 +1307,8 @@ def learn():
             except Exception as x: log(f"Sheet backup skipped: {scrub(x)[:120]}", "WARN")
             try: from whatifs import caretaker as CTK; CTK.backup_proof()                                        # the newest backup read back once a month
             except Exception as x: log(f"backup proof skipped: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import caretaker as CTK; CTK.archive_tabs()
+            except Exception as x: log(f"tab archive skipped: {scrub(x)[:120]}", "WARN")
             try: from whatifs import caretaker as CTK; CTK.advisor()                                           # the Advisor card
             except Exception as x: log(f"advisor card skipped: {scrub(x)[:120]}", "WARN")
             try: from whatifs import viewers as VWR; VWR.collect()               # v10.1 (K147): viewer questions

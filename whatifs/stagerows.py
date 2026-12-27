@@ -172,7 +172,6 @@ LIFE = {"street": {"day": {"walk_by": 12, "hold_phone": 2}, "evening": {"walk_by
         "airport": {"day": {"queue": 8, "sit": 4}, "evening": {"queue": 6, "sit": 3}, "night": {"queue": 3, "sit": 2}},
         "bus": {"day": {"sit": 10}, "evening": {"sit": 8}, "night": {"sit": 5}},
         "office": {"day": {"stand": 4}, "evening": {}, "night": {}},      # after hours it is empty but for the story's own people
-       
         "canteen": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}},
         "coffee": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}, "rain": {"stand": 3}},
         "runway": {"day": {"stand": 3, "walk_by": 2}, "evening": {"stand": 2}, "night": {"stand": 1}, "rain": {"stand": 1}}}
