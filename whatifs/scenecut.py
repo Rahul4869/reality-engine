@@ -153,12 +153,45 @@ def _line_tension(l, line_rows, is_push, is_big):
     if deeds(line_rows) > 0: t += 1.0
     return t
 
+DANGLE = frozenset("THE A AN ON IN AT TO OF AND OR BUT WITH FOR FROM INTO AS BY YOUR HIS HER MY OUR THEIR ITS THIS THAT ALREADY WHOLE".split())
+WHATIF_LEAD_RX = re.compile(r"(?i)^\s*what\s+(if|happens\s+if|would\s+happen\s+if)\s+")
+CLAUSE_SPLIT_RX = re.compile(r"[,;:!?]|\b(?:and|as|while|before|until|because)\b", re.I)
+
 def _clean_hook(text, max_words=6):
-    """Clean hook of at most max_words words; strips banned phrases like 'watch the full video'."""
+    """Clean hook of at most max_words words; strips banned phrases and dangling tail stopwords."""
     s = BAN_RX.sub("", str(text or "")).strip()
     s = re.sub(r"[^A-Za-z0-9'?!\-\s]", " ", s)
     w = [x for x in s.split() if x][:max_words]
+    while len(w) > 2 and w[-1].upper().rstrip("?!.") in DANGLE:
+        w.pop()
     return " ".join(w).upper()
+
+def _premise_hook(script, lines, i, j, w_idx):
+    """A coherent <=6-word premise or danger hook, never a cut-off line of dialogue without its sense."""
+    cands = []
+    for raw in (script.get("title"), _said(lines[w_idx]) if 0 <= w_idx < len(lines) else ""):
+        if not raw: continue
+        core = WHATIF_LEAD_RX.sub("", str(raw).strip()).strip(" ?!.")
+        core = re.sub(r"(?i)^(you|your)\s+(could|can|were|was|woke\s+up\s+and)\s+", "", core)
+        core = " ".join(core.split())
+        if core:
+            if len(core.split()) <= 6: cands.append(core)      # a longer one is never shortened by code: words taken out of it leave no sense
+    for k in (i, j):
+        if 0 <= k < len(lines):
+            for cl in CLAUSE_SPLIT_RX.split(_said(lines[k])):
+                ws = [x for x in re.sub(r"[^A-Za-z0-9'\-\s]", " ", cl).split() if x]
+                if 3 <= len(ws) <= 6 and ws[-1].upper() not in DANGLE:
+                    cands.append(" ".join(ws))
+    for raw in cands:
+        h = _clean_hook(raw, 6)
+        if 2 <= len(h.split()) <= 6:
+            return h
+    return _clean_hook(_said(lines[i]), 6) or "ONE IMPOSSIBLE MOMENT"
+
+def _turn_end(lines, i, j, big):
+    """True when line j ends on a genuine turn, payoff, climax, or laugh (stronger than a mid-scene strike)."""
+    l = lines[j]; face = str(l.get("face") or "").strip().lower()
+    return bool(j in big or l.get("joke") or face == "laugh" or l.get("pay") or l.get("climax") or l.get("decides") or _answer(lines, i, j))
 
 def _clean_title(text, long_title="", fallback=""):
     """Clean Short title, distinct from the long film's title and free of banned phrases."""
@@ -174,6 +207,9 @@ def pick_scenes(script, voice, taken=(), n=3):
     Returns up to n non-overlapping best candidates using the paper's own marks (strike, face, tone, pushes, places)."""
     lines, rows = script["lines"], script["rows"]
     at = times(voice); sp = _spans(script, voice); big = moments(script); scene = places(lines)
+    w_idx = what_if(lines, at)
+    has_whatif = bool(w_idx in at and re.match(r"\W*what if\b", _said(lines[w_idx]), re.I))
+    wlen = (at[w_idx][1] - at[w_idx][0] + WHATIF_PAUSE) if has_whatif else 0.0
     push_rows = CG.pushes(rows, voice["clock"], FPS)
     ans_idx = next((k for k, l in enumerate(lines) if l.get("answer") or l.get("story_end")), None)
     kept = {k for k, l in enumerate(lines) if l.get("answer") or l.get("story_end")} | {len(lines) - 1}
@@ -205,7 +241,7 @@ def pick_scenes(script, voice, taken=(), n=3):
             mid = max(1, len(ts) // 2)
             first_avg, second_avg = sum(ts[:mid]) / mid, sum(ts[mid:]) / max(1, len(ts) - mid)
             rise = round(second_avg - first_avg, 3)
-            if rise <= 0 and not (max(ts[mid:]) > max(ts[:mid]) and ts[-1] >= ts[0]): continue
+            if rise <= 0 and not (max(ts[mid:]) > max(ts[:mid]) and ts[-1] >= ts[0]) and not (lines[i].get("strike") and _turn_end(lines, i, j, big)): continue
             a, b = round(t0 * FPS), round(t1 * FPS); ks = _within(sp, a, b)
             if not ks: continue
             s = strongest(rows, ks)
@@ -213,14 +249,18 @@ def pick_scenes(script, voice, taken=(), n=3):
             push_n = sum(1 for k in ks if k in push_rows)
             marks_n = sum(1 for k in range(i, j + 1) if lines[k].get("strike") or lines[k].get("danger") or lines[k].get("joke") or str(lines[k].get("face") or "") in STRONG or str(lines[k].get("tone") or "").lower() in HOT_TONES)
             big_one = any(i <= k <= j for k in big)
-            flash = s != ks[0]
-            total = dur + (FLASH_S if flash else 0.0)
-            hook = _clean_hook(_said(lines[j]) if lines[j].get("joke") or lines[j].get("strike") else _said(lines[i]), 6)
-            title = _clean_title(_answer(lines, i, j) or _said(lines[j]), fallback=_said(lines[i]))
-            score = (big_one, round(rise, 2), marks_n, push_n, deeds([rows[k] for k in ks]), len(set(pl)) == 1, round(-abs(dur - 32.0), 2))
+            ends_big = j in big
+            ends_turn = _turn_end(lines, i, j, big)
+            clean_start = (i == 0 or scene[i] != scene[i - 1] or bool(lines[i].get("strike") or lines[i].get("danger")))
+            pre = bool(has_whatif and i != w_idx and (wlen + dur) <= SHORT_S[1])
+            total = (wlen + dur) if pre else dur
+            if total > SHORT_S[1]: continue
+            hook = _premise_hook(script, lines, i, j, w_idx if has_whatif else -1)
+            title = _clean_title(_said(lines[j]) if (j in big or lines[j].get("joke") or lines[j].get("pay") or lines[j].get("climax")) else (_answer(lines, i, j) or _said(lines[j])), long_title=script.get("title") or "", fallback=_said(lines[i]))
+            score = (i != w_idx, ends_big, ends_turn, big_one, len(set(pl)) == 1, clean_start, marks_n + push_n, round(min(rise, 2.0), 2), deeds([rows[k] for k in ks]), round(-abs(dur - 32.0), 2))
             cands.append({
                 "i": i, "j": j, "scene": scene[i], "scenes": sc_set, "places": list(dict.fromkeys(pl)),
-                "t0": round(t0, 3), "t1": round(t1, 3), "pre": False, "flash": flash, "w": 0, "s": s,
+                "t0": round(t0, 3), "t1": round(t1, 3), "pre": pre, "flash": False, "w": w_idx if pre else 0, "s": s,
                 "seconds": round(total, 2), "question": _answer(lines, i, j), "hook": hook, "title": title, "score": score,
             })
     cands.sort(key=lambda c: (c["score"], -c["i"], -c["j"]), reverse=True)
@@ -332,24 +372,21 @@ def paper(script, voice, c):
     For picked scenes (pre=False), frame 0 is the strongest shot moving at once (push enabled). For legacy pre=True, the strongest shot stands under 'What if ...'."""
     rows, clock = script["rows"], voice["clock"]; sp = _spans(script, voice); at = times(voice)
     a, b = round(c["t0"] * FPS), round(c["t1"] * FPS)
-    if c.get("pre"): lead = round((at[c["w"]][1] - at[c["w"]][0] + WHATIF_PAUSE) * FPS)
-    elif c.get("flash"): lead = round(FLASH_S * FPS)
-    else: lead = 0
+    lead = round((at[c["w"]][1] - at[c["w"]][0] + WHATIF_PAUSE) * FPS) if c.get("pre") else 0
     shots = [dict(copy.deepcopy(rows[k]), row=k, **{"from": max(sp[k][0], a) - a + lead, "to": min(sp[k][1], b) - a + lead}) for k in _within(sp, a, b)]
     if len(shots) > 1 and shots[0]["to"] - shots[0]["from"] < FPS // 3: shots[1]["from"] = shots[0]["from"]; del shots[0]      # a sliver of a shot at either end goes into its neighbour
     if len(shots) > 1 and shots[-1]["to"] - shots[-1]["from"] < FPS // 3: shots[-2]["to"] = shots[-1]["to"]; del shots[-1]
     if c.get("pre") and lead:
         first = copy.deepcopy(rows[c["s"]]); cam = dict(first.get("camera") or {}, move="still")
         if len(_people(first)) > 1: cam.update(on="all", size="waist")
-        shots.insert(0, dict(first, row=c["s"], camera=cam, **{"from": 0, "to": lead}))
-    elif not c.get("pre"):
-        if lead:
-            first = copy.deepcopy(rows[c["s"]]); cam = dict(first.get("camera") or {}, move="still")
-            if len(_people(first)) > 1: cam.update(on="all", size="waist")
-            shots.insert(0, dict(first, row=c["s"], camera=cam, push=[0, lead, round(SR.PUSH_RATE * lead, 5)], **{"from": 0, "to": lead}))
-        elif shots and not shots[0].get("push") and (shots[0].get("camera") or {}).get("move", "still") == "still":
-            d0 = min(shots[0]["to"] - shots[0]["from"], FPS * 2)
-            shots[0]["push"] = [0, d0, round(SR.PUSH_RATE * d0, 5)]
+        shots.insert(0, dict(first, row=c["s"], camera=cam, push=[0, lead, round(SR.PUSH_RATE * min(lead, FPS * 3), 5)], **{"from": 0, "to": lead}))
+    elif shots and not shots[0].get("push") and (shots[0].get("camera") or {}).get("move", "still") == "still":
+        d0 = min(shots[0]["to"] - shots[0]["from"], FPS * 3)
+        shots[0]["push"] = [0, d0, round(SR.PUSH_RATE * d0, 5)]
+    for sh in shots:
+        dur_f = sh["to"] - sh["from"]
+        if dur_f > FPS * 3 and not sh.get("push") and (sh.get("camera") or {}).get("move", "still") == "still" and not any(p.get("to_spot") and p.get("to_spot") != p.get("spot") for p in sh.get("who") or []):
+            sh["push"] = [0, dur_f, round(SR.PUSH_RATE * min(dur_f, FPS * 3), 5)]
     said = []; cuts = ([(at[c["w"]][0], at[c["w"]][1] + 0.05, 0.0)] if c.get("pre") and lead else []) + [(c["t0"], c["t1"], lead / FPS)]
     for x, y, base in cuts:
         for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
@@ -361,13 +398,11 @@ def pieces(voice, c):
     """[(from, to, seconds it fills)] of the film's sound the Short is made of, cut at word borders."""
     at = times(voice); a, b = round(c["t0"] * FPS) / FPS, round(c["t1"] * FPS) / FPS; out = []
     if c.get("pre"): x, y = at[c["w"]]; out.append((x, y + 0.05, round((y - x + WHATIF_PAUSE) * FPS) / FPS))
-    elif c.get("flash"): out.append((0.0, 0.0, round(FLASH_S * FPS) / FPS))
     return out + [(a, b, b - a)]
 
 def units(script, voice, c):
     """The Short's lines on its own clock: [{"line", "who", "text", "start", "end", "words": [{"w", "s", "e"}]}]."""
     by = {int(u["line"]): u for u in voice["units"] if u.get("words")}; cut = pieces(voice, c); base = 0.0; out = []
-    if not c.get("pre") and c.get("flash"): base = cut[0][2]
     for n, k in enumerate(([c["w"]] if c.get("pre") else []) + list(range(c["i"], c["j"] + 1))):
         if c.get("pre") and n == 1: base = cut[0][2]
         if k not in by: continue
@@ -446,7 +481,7 @@ def hook_overlay(text, path):
         size -= 4
     font = DR.font(size); sw = max(4, size // 14); step = int(size * 1.18)
     lo, hi = CK.UPRIGHT_BAND[0] * H / CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H / CK.UPRIGHT_SIZE[1]
-    y = int(lo + 40)
+    y = int(min(hi - step * len(lines) - 24, 1140))
     while True:
         ys = [dr.textbbox(((W - dr.textlength(x, font=font)) / 2, y + i * step), x, font=font, stroke_width=sw) for i, x in enumerate(lines)]
         box = [min(b[0] for b in ys), min(b[1] for b in ys), max(b[2] for b in ys), max(b[3] for b in ys)]
@@ -482,7 +517,7 @@ def join(silent, sound, ass, out, seconds, hook_png=None):
 def cover_words(title):
     """Two or three words of the film's title, without its "What if you could"."""
     from whatifs import growth as GR
-    core = re.sub(r"(?i)^\s*what\s+(if|happens\s+if|would\s+happen\s+if)\s+((you|your)\s+)?((could|can|were|was|woke\s+up\s+and)\s+)?", "", str(title or "")).strip(" ?!.") or str(title or "")
+    core = re.sub(r"(?i)^\s*(what\s+(if|happens\s+if|would\s+happen\s+if)\s+((you|your)\s+)?((could|can|were|was|woke\s+up\s+and)\s+)?|(wait|well|so|because|it\s+is|he|she|they)\b[,\s]+)+", "", str(title or "")).strip(" ?!.") or str(title or "")
     w = GR.thumb_words(core, 3).split()
     return " ".join(w if len(w) >= 2 else str(title or "").strip(" ?!.").split()[-2:]).upper()
 

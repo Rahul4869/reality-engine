@@ -419,7 +419,7 @@ export function scene(c){
  // Place changes normally create a fresh clock. Also accept one continuous preview.
  const park=c.dur<=4.01||c.dur>26&&c.t<4,t=clamp(c.t-((park||c.dur>26)?4:0),-4,23.8);
  const {H,N,G,right,planeHand,model,pop,scrawl}=action(c,t,park);
- const camera=raceLens(t,H,N,park),upright={...camera,fov:Math.min(79,camera.fov*(t>=15.48&&t<18.8?2.05:2.13))};
+ const camera=raceLens(t,H,N,park),upright={...camera,fov:Math.min(54,camera.fov*(t>=15.48&&t<18.8?1.52:1.48))};
  const D=express(c,t),who=c.base.hero?'hero':'you',people={[who]:H,nina:N};
  if(!park)people.driver=D.P;
  const roll=1-finish(t),kick=sin(phase(t,true,park)),behind=turn([.137,.038*roll+.061*Math.max(0,-kick)*roll+.003,-.72],N.yaw);

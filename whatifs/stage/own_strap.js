@@ -438,7 +438,9 @@ export function scene(c){
   const s=clamp(c.t,0,11),t=s-11,m=marks(t),P=cast(c,m);
   eyes(t,P);
   const o=angle(s);
-  const up=s<1.12?shot([5.91,1.78,.57],[4.246,1.19,2.407],79):
-    {...o,fov:Math.min(79,o.fov*(s>=4.72&&s<7?2.43:s>=1.12&&s<2.28?2.7:s>=7&&s<10.21?2.33:1.86))};
+  const up=s<1.12?shot([5.88,1.52,.57],[4.10,1.12,2.38],60):
+    s>=2.28&&s<4?shot([5.488,1.44,.88],[4.04,1.18,2.24],58):
+    s>=7&&s<10.21?{...o,look:[o.look[0],o.look[1]-.04,o.look[2]],fov:Math.min(60,o.fov*2.45)}:
+    {...o,fov:Math.min(62,o.fov*(s>=4.72&&s<7?1.85:s>=1.12&&s<2.28?2.05:1.86))};
   return stage(c,t,m,P,o,up);
 }

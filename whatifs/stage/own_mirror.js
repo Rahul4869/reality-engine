@@ -444,7 +444,7 @@ const CLOSE=[
   [28.95,29.95,[3.86,1.38,.44],[HERS[0],HERS[1]-.02,HERS[2]],18]];
 function lens(t,tall){
   const near=CLOSE.find(q=>t>=q[0]&&t<q[1]);
-  if(near){const [a,b,p,to,f]=near;return shot(p,to,(tall?1.9:1)*f*(1-.075*seg(t,a,b)));}
+  if(near){const [a,b,p,to,f]=near;return shot(p,tall?[to[0],to[1]-.04,to[2]]:to,(tall?2.05:1)*f*(1-.075*seg(t,a,b)));}
   if(t>=8&&t<12.2){
     const q=route(t);
     return tall?{...q,fov:Math.min(79,q.fov*1.72)}:q;
@@ -458,7 +458,7 @@ function lens(t,tall){
   const p=[x,y,1.12-.351*close];
   const look=glass([3.83+.211*pair+.046*pass-.397*gone,1.394-.105*down-.094*pass-.073*gone-.117*low,2.106]);
   const f=30.7-3.1*close-4.32*pair-1.15*pass-10.05*gone;
-  return shot(p,look,tall?Math.min(79,f*(2.48+.22*(1-pair))):f);
+  return shot(tall?[p[0]-.14*(1-pair),p[1],p[2]]:p,tall?[look[0]-.14*(1-pair),look[1]+.10*(1-pair),look[2]]:look,tall?Math.min(60,f*(1.88+.12*(1-pair))):f);
 }
 export function scene(c){
   const t=clamp(c.t,0,31),m=marks(t),P=cast(c,m);
