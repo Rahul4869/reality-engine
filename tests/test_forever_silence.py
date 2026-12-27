@@ -175,3 +175,13 @@ def test_the_command_that_makes_a_short_calls_it(monkeypatch, capsys):
     monkeypatch.setattr(SH2, "run", lambda **k: {"ok": False, "skipped": "record"}); monkeypatch.setattr(JJ, "here", lambda *a, **k: {})
     monkeypatch.setattr(sys, "argv", ["cli", "special", "--kind", "short"]); cli.main()
     assert "|record|" in core.S("SILENCE_STOP")
+
+
+def test_a_long_film_counts_from_its_own_hour_not_from_its_upload(live):
+    """Practice days of 27 Dec 2026: a film public every day, and he was told 'nothing has gone public since Mon 28 Dec' - each was counted from its upload days before; the week's line of the morning message as well."""
+    import json
+    from whatifs import notify as NT
+    core.store().append("Specials", [{"ts": _z(T0), "id": "SC202612260600", "kind": "setfilm", "format": "comic", "title": "What If A Kettle", "yt_id": "VL", "status": "POSTED", "made": _z(T0)}])
+    core.store().append("Stories", [{"ts": _z(T0), "kind": "comicsend", "id": "SC202612260600|send", "json": json.dumps({"n": 0, "at": _z(T0 + 4 * D)})}])
+    with _at(T0 + 2 * D): assert SIL.last_public() is None and SIL.last_public(long=True) is None and NT._week_public() == []
+    with _at(T0 + 5 * D): assert SIL.last_public() == SIL.last_public(long=True) == T0 + 4 * D and NT._week_public()[0][0] == T0 + 4 * D

@@ -70,6 +70,17 @@ def daily():
     except Exception as e:
         log(f"reach report skipped: {scrub(e)[:160]}", "WARN"); return 0
 
+def watched(video_id, start, end):
+    """{day: minutes watched} of one video between two moments (YouTube Analytics API). {} when it cannot be read."""
+    if FAKE: return {}
+    import requests
+    try:
+        p = {"ids": "channel==MINE", "startDate": start.strftime("%Y-%m-%d"), "endDate": end.strftime("%Y-%m-%d"), "filters": f"video=={video_id}", "dimensions": "day", "metrics": "estimatedMinutesWatched"}
+        r = requests.get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), params=p, timeout=30).json()
+        return {str(d): float(m) for d, m in r.get("rows") or []}
+    except Exception as e:
+        log(f"watch time was not read for {video_id}: {scrub(e)[:120]}", "WARN"); return {}
+
 def ctr(video_id, days=None):
     """Impression-weighted CTR for one video (all stored days, or the first `days` days). None when there is no data yet."""
     rows = sorted([r for r in store().rows("Reach") if r.get("video_id") == video_id], key=lambda r: r.get("date", ""))
