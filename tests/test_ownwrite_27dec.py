@@ -68,6 +68,7 @@ def adapted_boat():
     js = js.replace("import { sailboat } from './things_film1.js';",
                     "import { ALL as THINGS_ALL } from './things.js'; const sailboat = THINGS_ALL.sailboat;")
     assert "things_film1" not in js
+    js = "\n".join(l for l in js.split("\n") if not l.startswith("export const pictures"))      # the hand-made boat has a painted picture; a written scene never exports one
     return js
 
 GOOD_SIMPLE = """import { seg } from './motion.js';
@@ -130,7 +131,8 @@ def test_brief_system_is_the_same_for_every_moment_and_the_rules_fit():
     assert 0 < len(rules) <= 9000, len(rules)
     assert s1.startswith(rules)
     for name in ("own_example.js", "own_chair.js", "own_boat.js", "own_fish.js"):
-        assert (S / name).read_text(encoding="utf-8") in s1, name
+        text = "\n".join(l for l in (S / name).read_text(encoding="utf-8").strip("\n").split("\n") if not l.startswith("export const pictures"))      # the painted export is taken out of an example
+        assert text in s1, name
     order = [s1.index(x) for x in ("own_example", "own_chair", "own_boat", "own_fish")] if "own_example" in s1 else None
     assert order is None or order == sorted(order)
 
@@ -298,3 +300,8 @@ def test_lay_and_clear_only_the_w_files(tmp_path):
     assert (tmp_path / "own_chair.js").exists()
 
 # ------------------------------------------------------------------ 6. the workshop tool
+
+
+def test_the_writers_examples_export_no_painted_picture():
+    """An example the writer copies must pass the guard: the painted pictures of a hand-made scene are the building desk's, no writer is told of them."""
+    assert "export const pictures" not in OW._system()

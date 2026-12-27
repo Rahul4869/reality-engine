@@ -477,7 +477,7 @@ def _system():
     parts = []
     for name in ("own_rules.txt", "own_example.js", "own_chair.js", "own_boat.js", "own_fish.js"):
         with open(os.path.join(STAGE, name), encoding="utf-8") as f:
-            parts.append(f.read().strip("\n"))
+            parts.append("\n".join(l for l in f.read().strip("\n").split("\n") if not l.startswith("export const pictures")))      # painted pictures are never the writer's to export (the guard refuses them)
     return "\n\n".join(parts) + "\n"
 
 
