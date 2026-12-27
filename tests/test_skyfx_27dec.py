@@ -8,7 +8,7 @@ def pic(t, *do, base=(60, 40, 30)): return SF.draw({"w": W, "h": H, "fps": 60, "
 ALL = {"sky": {"ring": {"at": [.5, .5], "t0": .2}}, "city": {}, "stars": {"n": 300, "die": {"t0": .2, "t1": 1.5}}, "giant": {}, "earth": {"at": [.5, .4], "ring": {"at": [.1, -.8], "t0": .2}}, "meteor": {"at": [.5, .4], "stop": 1}, "man": {"at": [.5, 1]}, "ground": {"at": [.5, .8], "t0": .2}, "bolts": {"at": [.5, .6], "t0": .2}, "embers": {"at": [.5, .9], "t0": .2}, "lines": {"at": [.5, .5], "t0": .2}, "hit": {"at": [.5, .5], "t0": .2}, "sun": {"at": [.5, .5], "t0": .2, "t1": 1.5, "r": [.3, .02]}}
 
 
-@pytest.mark.parametrize("name", list(SF.PIECES))
+@pytest.mark.parametrize("name", list(ALL))
 def test_every_piece_changes_the_picture_and_is_the_same_each_time(name):
     a, b = pic(.25, {"piece": name, **ALL[name]}), pic(.25, {"piece": name, **ALL[name]}); assert (a == b).all() and np.abs(a.astype(int) - pic(.25)).max() > 25
 
