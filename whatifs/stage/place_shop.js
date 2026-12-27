@@ -3,7 +3,7 @@
 // a glass door to the street. Strong amber-yellow above deep blue walls; the contract is place_kitchen.js's head.
 import * as THREE from 'three'; import { drawTex } from './shapes.js';
 import { Kit, group, dark, tiles, floorSheet, flat, lights, clock, lamp, viewTex } from './stock.js'; import { pools } from './law.js';
-const YEL = '#9d6f0c', BLUE = '#33679f', FRAME = '#24506e', NAVY = '#18374d', CORAL = '#c9542e', CREAM = '#f0e2c0';
+const YEL = '#9d6f0c', BLUE = '#a26a80', FRAME = '#74465e', NAVY = '#4e2c48', CORAL = '#c9542e', CREAM = '#f0e2c0';
 const PAL = ['#c43d2e', '#3d8a4a', '#b8641e', '#5f7d94', '#2f639c'];
 export function place(o = {}) {
   const root = new THREE.Group(), K = { root, sat: 1.65, tint: true, edge: [FRAME, '#c9a45c'] }, add = x => { root.add(x); return x; }, W = 8.8, D = 6.4, HH = 3.1;
@@ -23,15 +23,15 @@ export function place(o = {}) {
   add(flat(1.5, 0.75, poster, -0.55, 2.52, 0.015));
   // ---- the fridge wall at the back: a cold interior, shelves of cans, three glass doors; the middle one opens
   const fx0 = -4.35, fx1 = -1.15, fcx = (fx0 + fx1) / 2, fw = fx1 - fx0;
-  S.box(fw, 0.16, 0.62, '#3d6e96', fcx, 0.08, 0.33).box(fw, 0.12, 0.62, '#3d6e96', fcx, 2.56, 0.33).box(0.1, 2.62, 0.62, '#3d6e96', fx0 + 0.05, 1.31, 0.33).box(0.1, 2.62, 0.62, '#3d6e96', fx1 - 0.05, 1.31, 0.33);
+  S.box(fw, 0.16, 0.62, '#b07088', fcx, 0.08, 0.33).box(fw, 0.12, 0.62, '#b07088', fcx, 2.56, 0.33).box(0.1, 2.62, 0.62, '#b07088', fx0 + 0.05, 1.31, 0.33).box(0.1, 2.62, 0.62, '#b07088', fx1 - 0.05, 1.31, 0.33);
   S.box(fw - 0.1, 2.38, 0.04, '#4a687c', fcx, 1.35, 0.1, { solid: false, line: 0.4 });
   for (const y of [0.62, 1.12]) S.box(fw - 0.16, 0.03, 0.34, '#64808f', fcx, y, 0.36, { solid: false, line: 0.5 });
   const FI = new Kit({ line: 0.6 });
   for (const y0 of [0.64, 1.14]) for (let i = 0; i < 9; i++) { const x = fx0 + 0.28 + i * 0.34, p = (i * 2 + (y0 > 1 ? 1 : 0)) % 4, cc = ['#5f7d94', '#b04a3c', '#4a7a56', '#b8641e'][p];
     if (i % 3 === 2) FI.cyl(0.045, 0.045, 0.24, cc, x, y0 + 0.12, 0.4, { s: 9, solid: false }); else FI.box(0.2, 0.3, 0.18, cc, x, y0 + 0.15, 0.4, { solid: false }); }
-  for (const mx of [-3.25, -2.22]) S.box(0.06, 2.38, 0.05, '#3d6e96', mx, 1.35, 0.58, { solid: false });
+  for (const mx of [-3.25, -2.22]) S.box(0.06, 2.38, 0.05, '#b07088', mx, 1.35, 0.58, { solid: false });
   const doorG = (hx, opens) => { const g = group(hx, 0, 0.63); const dk = new Kit({ line: 0.8 });
-    dk.box(1.0, 0.08, 0.045, '#3d6e96', 0.5, 2.46, 0, { solid: false }).box(1.0, 0.14, 0.045, '#3d6e96', 0.5, 0.16, 0, { solid: false }).box(0.07, 2.5, 0.045, '#3d6e96', 0.035, 1.32, 0, { solid: false }).box(0.07, 2.5, 0.045, '#3d6e96', 0.965, 1.32, 0, { solid: false });
+    dk.box(1.0, 0.08, 0.045, '#b07088', 0.5, 2.46, 0, { solid: false }).box(1.0, 0.14, 0.045, '#b07088', 0.5, 0.16, 0, { solid: false }).box(0.07, 2.5, 0.045, '#b07088', 0.035, 1.32, 0, { solid: false }).box(0.07, 2.5, 0.045, '#b07088', 0.965, 1.32, 0, { solid: false });
     dk.cyl(0.016, 0.016, 0.34, '#c9a45c', 0.88, 1.15, 0.05, { s: 8, solid: false }); dk.build(g);
     g.add(flat(0.86, 2.22, glassTex, 0.5, 1.32, 0.008, { transparent: true, order: 3 })); add(g); return g; };
   doorG(fx0 + 0.08, false); const fridgeDoor = doorG(-3.24, true); doorG(-2.21, false);
