@@ -684,6 +684,9 @@ def tick():
     try:                                                        # UPDATE 1 U18: the channel's own first comment under each new Short (never while paused)
         if S("SHORT_OWN_COMMENT_ON", bool): from whatifs import ladder as LADO; LADO.own_comment()
     except Exception as x: log(f"own comment skipped: {scrub(x)}", "WARN")
+    try:                                                        # 27 Dec 2026: a new public film rewrites the marked link line of the films before it (never while paused)
+        if S("NEXT_FILM_ON", bool): from whatifs import seo as SEON; SEON.link_next()
+    except Exception as x: log(f"next film lines skipped: {scrub(x)}", "WARN")
     try:                                                        # desk ruling S5: its own try - a fault of arrivals() or fix_sweep() never skips it
         if S("FIRST_COMMENT_ON", bool): from whatifs import ladder as LADC; LADC.first_comment()      # PR11 G5 (ships OFF; never while paused)
     except Exception as x: log(f"first comment skipped: {scrub(x)}", "WARN")

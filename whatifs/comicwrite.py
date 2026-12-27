@@ -479,6 +479,7 @@ USES_GAP_MOST = 2                      # first guess of 27 Dec 2026: scenes in a
 USES_SEEN = ("one", "few", "crowd", "city")      # first guess of 27 Dec 2026: who sees a use, from the fewest to the most
 USE_KEYS = ("wish", "does", "result", "scene", "place", "seen_by")
 LOSSES = ("work", "business", "inheritance", "stage", "keepsake", "home", "money", "years", "name")      # 26 Dec: what he gives up for good, one of these kinds; never the last film's
+DESC_HOOK = (60, 150)               # 27 Dec 2026: the two sentences under a film, letters each; never the ending, never the title again
 GONE = re.compile(r"\b(?:no|not|nothing|never|without|gone|lost|sold|gave|given|left|less|had)\b", re.I)      # a "has" that says the thing is not there
 PITCH_MOST = 3000               # the letters of a desk's pitch (the idea row's field "pitch")
 WAYS_OUT, WAYS_BY_S, CARRIES_LEAST = (2, 3), 50.0, 3
@@ -698,7 +699,27 @@ def last_losses():
     return [d["loss"] for _r, d in CI.newest(CI.REC) if d.get("loss")][:2]
 
 
-def read_spine(d, strict=False, last=""):
+def desc_hook_of(d, title=""):
+    """The writer's two sentences as the law holds them, None when the paper carries none: 60 to 150 letters each, one sentence each, the situation and what can be lost; never the title again, never the words of the last scene."""
+    raw = d.get("desc_hook")
+    if raw is None: return None
+    plain = lambda t: " ".join(re.sub(r"[^a-z0-9 ]", " ", str(t or "").lower()).split())
+    if not isinstance(raw, list) or len(raw) != 2: raise ValueError("desc_hook is not two sentences: give desc_hook as a list of 2 sentences, 60 to 150 letters each")
+    out = []
+    for x in raw:
+        s = " ".join(str(x).split()) if isinstance(x, str) else ""
+        if not DESC_HOOK[0] <= len(s) <= DESC_HOOK[1]: raise ValueError(f"desc_hook: a sentence has {len(s)} letters, not {DESC_HOOK[0]} to {DESC_HOOK[1]}: make each sentence 60 to 150 letters, the situation and what can be lost")
+        if s[-1] not in ".?!" or any(c in s[:-1] for c in ".?!"): raise ValueError("desc_hook: a sentence is not one sentence: give one sentence of 60 to 150 letters in each place")
+        if title and plain(title) and plain(title) in plain(s): raise ValueError("desc_hook: a sentence says the title again: write the situation and what can be lost, never the title")
+        out.append(s)
+    from whatifs import storyshort as SS
+    scenes = d.get("scenes") or []
+    end = SS.own(" ".join([str(d.get("last") or "")] + [str((scenes[-1] or {}).get("what") or "")]))
+    if any(len(SS.own(s) & end) >= 4 for s in out): raise ValueError("desc_hook: a sentence tells the ending (it repeats the last scene): write the situation and what can be lost, never how it ends")
+    return out
+
+
+def read_spine(d, strict=False, last="", title=""):
     """The spine as code holds it: every field there, 9 to 20 scenes of 15 to 50 s joined by BUT or SO, each changing who has what, from the third on two things of the hero's in each other's way,
     every planted thing paid, 3 to 4 people with a want, a habit, a voice of storysound.CAST and the scene it moves us in, the first picture again, the choice, 2 to 3 ways out shut by 50 s,
     3 carries, 6 to 12 uses of the power (uses_faults). A field of Job 82 that is there must be right; one that is missing is a soft fault (soft_faults), refused only when strict (a paper the spine step or the mend just wrote)."""
@@ -751,6 +772,10 @@ def read_spine(d, strict=False, last=""):
     if "gives_up" in d: read_loss(d, last)
     if d.get("one_place") is True: _text(d.get("one_place_why"), "one_place_why (the reason in words why the idea shuts its people into one place)")
     elif "one_place" in d and d["one_place"] not in (False, None): raise ValueError("one_place is not true: leave it and one_place_why out, or set \"one_place\": true with its reason")
+    from whatifs.core import S as _SETTING
+    if _SETTING("NEXT_FILM_ON", bool):      # 27 Dec 2026: the two sentences under the film stand on every new paper; off = as before
+        got = desc_hook_of(d, title)
+        if got is not None: d["desc_hook"] = got      # a paper without them stays without: code writes no sentence of its own
     return d
 
 
@@ -914,7 +939,8 @@ SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answ
  "people": [{"name": "the hero first", "want": "what he wants", "habit": "one funny habit", "voice": "%(voices)s", "moves": scene number where the habit comes back and moves us}],
  "carries": [{"bit": "a step that bit the hero in the first half", "bit_scene": its scene, "scene": the scene in the last quarter where the same thing carries him}],
  "uses": [{"wish": "at most 12 words", "does": "what he does", "result": "SEEN at once", "scene": its scene, "place": "one word", "seen_by": "one|few|crowd|city"}],
- "carrier": "ONE plain word: the object that carries the idea and that a picture can show (a note with the rule on it, a number, a list, the thing wished for)"}
+  "carrier": "ONE plain word: the object that carries the idea and that a picture can show (a note with the rule on it, a number, a list, the thing wished for)",
+  "desc_hook": ["60 to 150 letters", "60 to 150 letters"]}
 9 to 20 scenes; every scene changes who has what; 3 to 4 people; everything planted is paid; 2 or 3 ways out; at least 3 carries.
 A way out, made up: the kettle sings at every lie; "then lie in writing"; at 40 s it sings at a written note.
 6 to 12 uses: each grants an everyday wish the viewer has had, seen within five seconds, bigger than the last, before more people, the first by second 30; never a thing a phone call could settle.
@@ -997,12 +1023,14 @@ def _shown_windows(lines, W, ks):
     return "WINDOWS:\n" + json.dumps([{"i": k, "lines": [lines[i] for i in W[k]]} for k in ks])
 
 
+DESC_ASK = "desc_hook, at the end of the spine JSON: two sentences that open the words under the film, 60 to 150 letters each: the situation and what can be lost; never how it ends and never the title again."      # 27 Dec 2026: beside the spine, not in SPINE (its letters are capped)
+
 def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
     pitch = " ".join(str(idea.get("pitch") or "").split())
     if len(pitch) > PITCH_MOST: raise Held(f"the idea's pitch has {len(pitch)} letters, over {PITCH_MOST}")
     more = (f"\npitch (THE PITCH: its power, its catch, its price and what sticks stay as they are; all else is yours): {pitch}" if pitch else "") + (f"\nwhat our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else "")
     if others: more += "\n\nTHESE ARE WRITTEN ALREADY. Take the idea another way: other clashes, other ways out, another greatest moment.\n" + "\n\n".join(tell(o) for o in others)
-    return book.get("spine" if k == 1 else f"spine_{k}", purse, lambda: ask_read(purse, ask, "spine", _system(SPINE), _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", learned(idea.get("trial_lessons"))), lambda d: read_spine(d, strict=True, last=(list(lost) + [""])[0])))
+    return book.get("spine" if k == 1 else f"spine_{k}", purse, lambda: ask_read(purse, ask, "spine", _system(SPINE), _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", learned(idea.get("trial_lessons")), DESC_ASK), lambda d: read_spine(d, strict=True, last=(list(lost) + [""])[0], title=idea.get("title") or "")))
 
 
 def strangers_step(spine, purse, ask, book, key):
@@ -1010,7 +1038,7 @@ def strangers_step(spine, purse, ask, book, key):
 
 
 def mend_step(spine, notes, purse, ask, book, last=""):
-    return book.get("mend", purse, lambda: ask_read(purse, ask, "mend", _system(MEND), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes)), lambda d: read_spine(d, strict=True, last=last)))
+    return book.get("mend", purse, lambda: ask_read(purse, ask, "mend", _system(MEND), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes), DESC_ASK), lambda d: read_spine(d, strict=True, last=last)))
 
 
 CHOOSE = """You have one free evening. Below are versions of ONE story film, in no order. Put them in the order in which you would watch them to the end and tell a friend about them.

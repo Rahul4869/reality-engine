@@ -709,6 +709,15 @@ def _long_question(r):
     title = " ".join(str(r.get("title") or "").split()).rstrip("?.! ")
     return str(r.get("first_comment") or "").strip() or (f'"{title}": what would you have done first?' if title else "")
 
+def _older_tail(r, when, now):
+    """The tail of a new film's first comment (cell NEXT_FILM_ON): an older public film to watch next, the newest sharing this film's wish else the newest long one before it. "" when there is none."""
+    if not S("NEXT_FILM_ON", bool): return ""
+    from whatifs import seo as SEO
+    target = {"id": str(r.get("id") or ""), "yt": str(r.get("yt_id") or ""), "when": when, "kind": "short",
+              "title": str(r.get("title") or ""), "premise": str(r.get("premise") or "")}
+    best = SEO.best_next(target, [f for f in SEO.public_films(now) if f["when"] < when])
+    return f"\n\nWatch this one next: https://youtu.be/{best['yt']}" if best else ""
+
 def own_comment(now=None):
     """UPDATE 1 U18 (SHORT_OWN_COMMENT_ON): every Short and every long film public under OWN_HOURS with no first comment of the channel yet gets ONE (own_text, a film _long_question; through
     publish.yt_comment, the youtube.force-ssl scope the sign-in holds); kept on OWN_COMMENT_STATE by YouTube's comment id, so a Short is never
@@ -728,6 +737,7 @@ def own_comment(now=None):
         t = parse_iso(r.get("posted")); sid = str(r.get("id") or "")
         if not sid or not r.get("yt_id") or not t or sid in done or (now - t).total_seconds() > OWN_HOURS * 3600: continue
         link, word = ("", "") if film else _long_link(r, st, now); text = _long_question(r) if film else own_text(r, link, word)
+        if text: text += _older_tail(r, t, now)          # 27 Dec 2026: the comment ends on an older film to watch next
         if not text: continue
         cid = PUB.yt_comment(r["yt_id"], text)
         if not cid:                                               # R11: a refused try is counted; after OWN_TRIES no more tries (the upload quota is never eaten)

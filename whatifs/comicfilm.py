@@ -1054,9 +1054,24 @@ def under_words(rec):
     title = str(rec.get("title") or ""); wish = str(rec.get("wish") or "").strip().rstrip(".")
     return seo.texts({"id": rec.get("id"), "title": title, "premise": title}, title, title if title.endswith("?") else title + "?", f"One wish starts it: {wish}." if wish else "")["youtube"]
 
+def _hook_lines(rec):
+    """The two sentences that open the words under the film (cell NEXT_FILM_ON): the writer's desc_hook from its paper, judged by comicwrite's law, else nothing. [] = the old opening."""
+    from whatifs.core import S
+    if not S("NEXT_FILM_ON", bool): return []
+    from whatifs import comicwrite as CW
+    raw = rec.get("desc_hook") or ((rec.get("paper") or {}).get("desc_hook") if isinstance(rec.get("paper"), dict) else None)
+    got = None
+    if raw:
+        try: got = CW.desc_hook_of(dict(rec, desc_hook=raw, scenes=[{"what": ""}], last=""), rec.get("title") or "")
+        except Exception: got = None
+    if got: return got
+    return []      # no standard sentence stands under our films (the same words under every one look mass-made): the old opening stands
+
 def describe(rec, nxt="", words=None):
     """The words under the film: the next film first, when there is one; two sentences of its story; its chapters; the search words."""
     head, _, tail = (words or under_words(rec))["description"].partition("\n\n")
+    hook = _hook_lines(rec)
+    if hook: return "\n".join(([f"The next film: https://www.youtube.com/watch?v={nxt}", ""] if nxt else []) + hook + [""] + [f"{int(t // 60)}:{int(t % 60):02d} {n}" for t, n in rec["chapters"]] + (["", tail] if tail else []))
     return "\n".join(([f"The next film: https://www.youtube.com/watch?v={nxt}", ""] if nxt else []) + [head, ""] + [f"{int(t // 60)}:{int(t % 60):02d} {n}" for t, n in rec["chapters"]] + (["", tail] if tail else []))
 
 def line_units(lines, clock):
@@ -1496,7 +1511,8 @@ def record(p, script, v, made):
     if p.get("desk"): more["desk"] = True
     return {**more, "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"], "wish": pl.get("wish"),
             "lines": [{k: l.get(k, "") for k in ("say", "who", "place", "seen", "shown")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],
-            "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"], **_own_words(script, v["clock"])}
+            "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"],
+            "desc_hook": (script.get("paper") or {}).get("desc_hook") or [], **_own_words(script, v["clock"])}
 
 
 def paper_of(fid):
