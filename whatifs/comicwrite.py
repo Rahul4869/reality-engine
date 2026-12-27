@@ -1884,6 +1884,8 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
     lines = weak_step(lines, purse, ask, book, spine)
     said, found = [], {}; lines, bored, wrong = readers_step(lines, purse, ask, book, said, found, spine)
     lines = one_place(bored_step(lines, bored, wrong, purse, ask, book, said, found, spine))
+    from whatifs import yardstick as YS
+    lines, yard = YS.run(lines, ep, purse, ask, book)
     held = lambda ls, ch: ends(ls, ch, idea["title"]) + counts(ls, estimate(ls), spine=spine) + FL.faults(judged(ls), "long")
     mends = range(REPAIRS + (CREDIT_REPAIRS if tries[1] > 1 or book.has(f"laws{REPAIRS + 1}") else 0))
     for new in [None, *points]:
@@ -1906,7 +1908,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
     lines, gone = drop_sounds(lines); paper = FL.named(lines)
     from whatifs import saidseen as SSD
     mk = SSD.makes(lines) if SSD.on() else []      # SAID IS SEEN: the moments we cannot show yet, heaviest first; another part of the program will draw them
-    spine = dict(spine, moments=paper["moments"], find=paper["find"][0], guessed=guessed, **({"dropped": gone} if gone else {}), **({"reading": found} if found else {}), **({"makes": mk} if mk else {}))      # K2 I: what the readers named, mended and cut; guessed (27 Dec 2026): the ending guesses and the answer, beside how many stayed
+    spine = dict(spine, moments=paper["moments"], find=paper["find"][0], guessed=guessed, **({"dropped": gone} if gone else {}), **({"reading": found} if found else {}), **({"makes": mk} if mk else {}), **({"yardstick": yard} if yard else {}))      # K2 I: what the readers named, mended and cut; guessed (27 Dec 2026): the ending guesses and the answer, beside how many stayed
     lines = [dict({k: v for k, v in l.items() if k not in ("moment", "find")}, **({"big": True} if l.get("moment") else {})) for l in lines]
     return spine, lines, chapters, book, purse
 
@@ -1940,7 +1942,13 @@ def learned(trial_ids=None):
     except Exception as e:
         from whatifs.core import log, scrub
         log(f"comic writing: the lessons could not be read ({scrub(e)[:100]})", "WARN"); got = []
-    items = (book + (list(got) if isinstance(got, (list, tuple)) else ([str(got)] if got else [])))[:12]
+    try:
+        from whatifs import yardstick as YS
+        yard = YS.book_lines()
+    except Exception as e:
+        from whatifs.core import log, scrub
+        log(f"comic writing: the yardstick book lines could not be read ({scrub(e)[:100]})", "WARN"); yard = []
+    items = (list(yard) + book + (list(got) if isinstance(got, (list, tuple)) else ([str(got)] if got else [])))[:12]
     text = "\n".join(str(x) for x in items)
     return "WHAT OUR FILMS HAVE TAUGHT\n" + text if text.strip() else ""
 
