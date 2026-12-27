@@ -1,0 +1,184 @@
+"""DRAWN EFFECTS FOR EVERY DEED (27 Dec 2026): whatifs/stage/effects.js. A pool of flat drawn shapes, a pure
+function of the film's time and the row's number, brought by code from the row's deeds at their hit moment
+(actions.js eventOf), its rain, its things, a crowd's jump_back and the sounds that name an effect. At most
+two kinds in one picture, none on a face (shot.js head boxes), none in a row that is read, none in a row
+with "own". Off (STAGE_EFFECTS_ON FALSE) draws exactly as before. Sums only, no browser: node runs them."""
+import json, math, pathlib, subprocess
+STAGE = pathlib.Path(__file__).resolve().parents[1] / "whatifs" / "stage"
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+def js(code):
+    head = ("const stub=()=>new Proxy(function(){},{get:(t,k)=>k==='width'?0:k==='measureText'?()=>({width:100}):k===Symbol.toPrimitive?()=>0:stub(),set:()=>true,apply:()=>stub()});"
+            "globalThis.document={createElement:()=>({width:1,height:1,getContext:()=>stub(),style:{},addEventListener(){}})};")
+    r = subprocess.run(["node", "--input-type=module", "-e", head + code], capture_output=True, text=True, timeout=180, cwd=STAGE)
+    assert r.returncode == 0, r.stderr[-1200:]
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+PRE = """
+const FX = await import('./effects.js');
+const P = (action, over = {}) => ({person: 'hero', action, t0: 0, d: 3, from: [0, 1, 0], to: null, target: null, holds: null, holdPos: null, k: 1, mood: 'calm', ...over});
+const base = (over = {}) => ({fps: 25, row: 3, fromF: 0, toF: 75, light: 'day', sound: '', own: null, kind: 'scene', insert: null, wet: false, place: 'kitchen', things: [], who: [P('idle')], crowd: [], steamAt: [], deskAt: null, ...over});
+const ev = d => FX.planShot(d).map(e => [e.kind, +(e.t0 || 0).toFixed(2), e.speed ? +e.speed.toFixed(1) : 0]);
+const kinds = d => [...new Set(FX.planShot(d).map(e => e.kind))].sort();
+"""
+
+def test_each_kind_comes_at_its_deed_and_only_there():
+    got = js(PRE + """
+const tgt = [0.8, 0.9, 1.0], tbl = [0.5, 0.95, 0.4];
+const out = {
+  dust_run: ev(base({who: [P('run', {to: [3, 1]})]})),
+  dust_jump: ev(base({who: [P('jump')]})).filter(e => e[0] === 'dust'),
+  dust_fall: ev(base({who: [P('fall')]})).filter(e => e[0] === 'dust'),
+  dust_stop: ev(base({who: [P('stop')]})).filter(e => e[0] === 'dust'),
+  dust_stop_short: ev(base({who: [P('stop_short', {target: tgt})]})).filter(e => e[0] === 'dust'),
+  dust_idle: ev(base()),
+  wet_fall: ev(base({wet: true, who: [P('fall')]})),
+  impact_hit: ev(base({who: [P('hit', {target: tgt})]})).filter(e => e[0] === 'impact'),
+  impact_stick: ev(base({who: [P('stick', {target: [1, 1.4, 0.2]})]})).filter(e => e[0] === 'impact'),
+  impact_push: ev(base({who: [P('push', {target: tgt})]})).filter(e => e[0] === 'impact'),
+  impact_put_down: ev(base({who: [P('put_down', {target: tbl})]})).filter(e => e[0] === 'impact'),
+  impact_reach: ev(base({who: [P('reach', {target: tgt})]})),
+  splash_walk_wet: ev(base({wet: true, who: [P('walk', {to: [2, 1]})]})).filter(e => e[0] === 'splash'),
+  splash_walk_dry: ev(base({who: [P('walk', {to: [2, 1]})]})),
+  speed_run_fast: ev(base({who: [P('run', {to: [4.5, 1], d: 1.2})]})).filter(e => e[0] === 'speed'),
+  speed_walk: ev(base({who: [P('walk', {to: [4.5, 1], d: 3})]})),
+  speed_run_slow: ev(base({who: [P('run', {to: [1, 1], d: 3})]})),
+  scraps_throw_paper: ev(base({who: [P('throw', {target: tgt, holds: 'note'})]})).filter(e => e[0] === 'scraps'),
+  scraps_throw_cup: ev(base({who: [P('throw', {target: tgt, holds: 'cup'})]})),
+  scraps_crowd_desk: ev(base({crowd: [{deed: 'jump_back', t0: 1.0}], deskAt: [1, 1, 0.5]})).filter(e => e[0] === 'scraps'),
+  scraps_crowd_no_desk: ev(base({crowd: [{deed: 'jump_back', t0: 1.0}]})).filter(e => e[0] === 'scraps'),
+  steam_cup_thing: ev(base({things: [{what: 'cup', text: '', at: [0.4, 0.95, 0.4]}]})).filter(e => e[0] === 'steam'),
+  steam_kettle_held: ev(base({who: [P('hold', {holds: 'kettle', holdPos: [0.3, 1.1, 0.4]})]})).filter(e => e[0] === 'steam'),
+  steam_none: ev(base()).filter(e => e[0] === 'steam'),
+  snd_table_bang: ev(base({sound: 'table_bang', things: [{what: 'table', text: '', at: tbl}]})).filter(e => e[0] === 'impact'),
+  snd_metal: ev(base({sound: 'metal_clang'})).filter(e => e[0] === 'sparks'),
+  snd_tyres: ev(base({sound: 'tyres', things: [{what: 'bus', text: '', at: [3, 0, 4]}]})).filter(e => e[0] === 'sparks'),
+  snd_splat: ev(base({sound: 'splat', things: [{what: 'cup', text: '', at: [0.4, 0.95, 0.4]}]})).filter(e => e[0] === 'splash'),
+  snd_umbrella_wet: ev(base({sound: 'umbrella_drop', wet: true})).filter(e => e[0] === 'splash' || e[0] === 'dust'),
+  snd_umbrella_dry: ev(base({sound: 'umbrella_drop'})).filter(e => e[0] === 'splash' || e[0] === 'dust'),
+  read_row: FX.planShot(base({who: [P('hit', {target: tgt})], things: [{what: 'note', text: '11 MINUTES', at: [1, 1, 0]}]})),
+  insert_row: FX.planShot(base({kind: 'insert', who: [P('hit', {target: tgt})]})),
+  own_row: FX.planShot(base({own: 'stop', who: [P('hit', {target: tgt})]})),
+};
+console.log(JSON.stringify(out));
+""")
+    assert any(k == "dust" and t < 0.1 for k, t, _ in got["dust_run"]), got["dust_run"]          # somebody starts to run
+    assert len(got["dust_jump"]) == 2 and got["dust_jump"][0][1] < got["dust_jump"][1][1], got["dust_jump"]   # jumps: take-off and lands
+    assert len(got["dust_fall"]) == 1 and 0.3 < got["dust_fall"][0][1] < 0.7, got["dust_fall"]    # falls: at the hit (12 f)
+    assert len(got["dust_stop"]) == 1 and 0.1 < got["dust_stop"][0][1] < 0.45, got["dust_stop"]  # stops short (the skid)
+    assert len(got["dust_stop_short"]) == 1, got["dust_stop_short"]
+    assert [k for k, _, _ in got["wet_fall"]] == ["splash"], got["wet_fall"]                      # wet ground raises no dust
+    assert got["dust_idle"] == [], got["dust_idle"]                                               # and only there
+    for name, lo, hi in (("impact_hit", 0.2, 0.5), ("impact_stick", 0.3, 0.6), ("impact_push", 0.2, 0.5), ("impact_put_down", 0.15, 0.45)):
+        assert len(got[name]) == 1 and lo <= got[name][0][1] <= hi, (name, got[name])
+    assert got["impact_reach"] == [], got["impact_reach"]                                         # a reach touches nothing
+    assert 1 <= len(got["splash_walk_wet"]) <= 8, got["splash_walk_wet"]                          # a step on wet ground
+    assert got["splash_walk_dry"] == [], got["splash_walk_dry"]
+    assert len(got["speed_run_fast"]) == 1 and got["speed_run_fast"][0][2] > 2.5, got["speed_run_fast"]
+    assert all(k != "speed" for k, _, _ in got["speed_walk"]), got["speed_walk"]                  # a walk is under 2.5 m/s
+    assert all(k != "speed" for k, _, _ in got["speed_run_slow"]), got["speed_run_slow"]
+    assert len(got["scraps_throw_paper"]) == 1, got["scraps_throw_paper"]
+    assert all(k != "scraps" for k, _, _ in got["scraps_throw_cup"]), got["scraps_throw_cup"]
+    assert len(got["scraps_crowd_desk"]) == 1 and abs(got["scraps_crowd_desk"][0][1] - 1.12) < 0.05, got["scraps_crowd_desk"]
+    assert got["scraps_crowd_no_desk"] == [], got["scraps_crowd_no_desk"]
+    assert len(got["steam_cup_thing"]) == 1 and got["steam_cup_thing"][0][1] == 0, got["steam_cup_thing"]
+    assert len(got["steam_kettle_held"]) == 1, got["steam_kettle_held"]
+    assert got["steam_none"] == [], got["steam_none"]
+    assert len(got["snd_table_bang"]) == 1, got["snd_table_bang"]
+    assert len(got["snd_metal"]) == 1, got["snd_metal"]
+    assert len(got["snd_tyres"]) == 1, got["snd_tyres"]
+    assert len(got["snd_splat"]) == 1, got["snd_splat"]
+    assert [k for k, _, _ in got["snd_umbrella_wet"]] == ["splash"], got["snd_umbrella_wet"]      # wet ground splashes
+    assert [k for k, _, _ in got["snd_umbrella_dry"]] == ["dust"], got["snd_umbrella_dry"]        # dry ground puffs
+    assert got["read_row"] == [] and got["insert_row"] == [] and got["own_row"] == []             # never where words are read, never in an own row
+
+def test_the_same_second_twice_and_a_part_drawn_alone_give_the_same_picture():
+    got = js(PRE + """
+const THREE = await import('three');
+const descs = [base({row: 1, who: [P('run', {to: [3, 1], target: [1, 0.9, 1]})]}), base({row: 2, fromF: 75, toF: 150, who: [P('hit', {t0: 3, target: [0.8, 0.9, 1]})], things: [{what: 'cup', text: '', at: [0.4, 0.95, 0.4]}]})];
+const plans = descs.map(FX.planShot);
+const again = FX.planShot(descs[0]);
+const cam = {p: [0, 1.4, 5], look: [0.5, 1.1, 0.5], fov: 38};
+const snap = pool => { const o = []; pool.root.traverse(m => { o.push([m.isMesh ? 'm' : 'g', m.visible ? 1 : 0, ...m.position.toArray().map(v => +v.toFixed(5)), ...m.scale.toArray().map(v => +v.toFixed(5)), ...m.quaternion.toArray().map(v => +v.toFixed(5))]); }); return JSON.stringify(o); };
+const pool = FX.makePool(), pool2 = FX.makePool(), shots = {};
+for (const t of [0.15, 0.4, 1.0, 3.4, 3.05, 0.15]) { FX.update(pool, plans.flat(), t, cam, 16 / 9, [], {}); shots[t] = snap(pool); }
+FX.update(pool2, plans.flat(), 0.4, cam, 16 / 9, [], {});           // a part of the scene drawn alone, from its first frame on
+const meshes = pool.root; let n = 0; pool.root.traverse(m => { if (m.isMesh) n++; });
+console.log(JSON.stringify({sameTwice: shots[0.15] === snap(pool), planAgain: JSON.stringify(again) === JSON.stringify(plans[0]), alone: snap(pool2) === shots[0.4], meshes: n, kinds: FX.update(pool, plans.flat(), 0.4, cam, 16 / 9, [], {})}));
+""")
+    assert got["planAgain"] and got["alone"] and got["sameTwice"], got            # drawn alone (another browser, another part) the picture fits
+    assert got["meshes"] <= 60, got["meshes"]                # one pool, made once a scene
+    assert len(got["kinds"]) <= 2, got["kinds"]
+
+def test_no_face_is_covered_and_counts_and_sizes_hold():
+    got = js(PRE + """
+const S = await import('./shot.js');
+const cam = {p: [0, 1.4, 5.2], look: [0, 1.2, 0.6], fov: 38};
+const head = {x: 0, z: 0.6, k: 1, eye: 1.493}, asp = 16 / 9;
+const pool = FX.makePool();
+const count = list => list.filter(m => m.visible).length;   // the slot root's own visibility (an inked group's hull mesh keeps its own flag)
+const visAt = (events, t) => { FX.update(pool, events, t, cam, asp, [head], {}); return {dust: count(pool.dust), impact: count(pool.impact), splash: count(pool.drops), speed: count(pool.speed), scraps: count(pool.scraps), steam: count(pool.steam)}; };
+const onFace = FX.planShot(base({who: [P('hit', {target: [0, 1.6, 0.6]})]}));
+const onChest = FX.planShot(base({who: [P('hit', {target: [0, 0.9, 0.6]})]}));
+const many = FX.planShot(base({wet: true, who: [P('run', {to: [4, 1], d: 1.2, target: [0, 0.9, 1]}), P('hit', {person: 'nina', from: [1, 1], target: [0.5, 0.9, 1]})], things: [{what: 'cup', text: '', at: [0.4, 0.95, 0.4]}]}));
+const face = visAt(onFace, 0.4), chest = visAt(onChest, 0.4), mid = visAt(many, 0.4);
+const dust = visAt(FX.planShot(base({who: [P('run', {to: [3, 1]})]})), 0.2);
+const box = S.pointBox(cam, [0, 0.9, 0.6], asp, 0.13), headBox = S.headBox(cam, head, asp);
+const picked = FX.update(pool, many, 0.4, cam, asp, [head], {});
+console.log(JSON.stringify({face, chest, mid, dust, picked, boxH: box ? box[3] - box[2] : 0, chestY: box ? (box[2] + box[3]) / 2 : null, headBox}));
+""")
+    assert got["face"]["impact"] == 0, got["face"]                       # none on a face (shot.js head boxes)
+    assert 5 <= got["chest"]["impact"] <= 7, got["chest"]                # impact: 5 to 7 tapering strokes
+    assert 3 <= got["dust"]["dust"] <= 6, got["dust"]                    # dust: 3 to 6 puffs
+    assert got["mid"]["speed"] == 0 or 3 <= got["mid"]["speed"] <= 5, got["mid"]
+    assert len(got["picked"]) <= 2, got["picked"]                        # at most two kinds in one picture
+    assert got["headBox"] and 0.03 <= got["boxH"] <= 0.14, got           # an effect is 3 to 14 % of the picture's height here
+    b, h = got["boxH"], got["headBox"]
+    assert not h[2] < got["chestY"] < h[3], got                             # (the chest point itself is plainly below the head box)
+
+def test_the_depth_veil_clouds_and_the_switch():
+    got = js(PRE + """
+const INK = await import('./ink.js');
+const K = {kind: 'outside', root: null, views: {front: {p: [0, 1.6, 9], look: [0, 1.4, 0], fov: 42}}};
+const THREE = await import('three'); K.root = new THREE.Group();
+const bx = new THREE.Mesh(new THREE.BoxGeometry(30, 6, 2), new THREE.MeshBasicMaterial()); bx.position.set(0, 3, -1); K.root.add(bx);
+const room = {root: new THREE.Group(), views: K.views};
+const pool = FX.makePool(), cam = {p: [0, 1.6, 9], look: [0, 1.4, 0], fov: 42};
+const cloudAt = t => { FX.update(pool, [], t, cam, 16 / 9, [], {outdoor: true, sky: '#9fd0f2'}); return pool.clouds.map(m => m.visible ? +m.position.x.toFixed(3) : null); };
+const a = cloudAt(2), b = cloudAt(12);
+console.log(JSON.stringify({veilOn: INK.U.uVeilOn.value, f0: FX.veilFactor(3, 30), f6: FX.veilFactor(6, 30), fmid: FX.veilFactor(18, 30), ffar: FX.veilFactor(80, 30), farOut: FX.veilFarFor('street', K), farIn: FX.veilFarFor('kitchen', room), farAirport: FX.veilFarFor('airport', K), a, b}));
+""")
+    assert got["veilOn"] == 0, got                                       # the shader's veil is off unless a frame turns it on
+    assert got["f0"] == 0 and got["f6"] == 0 and 0 < got["fmid"] < 0.22 and got["ffar"] == 0.22, got   # 0 % at 6 m, at most 22 %
+    assert 12 <= got["farOut"] <= 40 and got["farAirport"] > 6, got     # outdoor sets and the airport hall; a room has none
+    assert got["farIn"] == 0, got
+    assert all(x is not None for x in got["a"]), got                     # clouds over an outdoor sky
+    moved = [round((y - x), 2) for x, y in zip(got["a"], got["b"])]
+    assert any(abs(m) > 1 for m in moved), got                           # and they drift (0.02 of the width a second)
+
+def test_off_is_as_before_and_the_cell_defaults_true(setting):
+    from whatifs.core import DEFAULTS, S
+    assert DEFAULTS["STAGE_EFFECTS_ON"][0] == "TRUE" and S("STAGE_EFFECTS_ON", bool) is True
+    from whatifs import comicstage as CG
+    rows = [dict({"line": 0, "word": 0, "kind": "scene", "place": "kitchen", "light": "night", "camera": {"view": "front", "on": "hero", "size": "waist", "move": "still"},
+                  "who": [{"person": "hero", "spot": "back", "to_spot": None, "action": "run", "target": None, "faces": "you", "face": "calm", "holds": None}],
+                  "things": [], "insert": None, "beats": [], "wants": "", "sound": ""})]
+    clock = {"words": [{"w": "word", "t0": i * 0.5, "t1": i * 0.5 + 0.5} for i in range(4)], "lines": [{"first": 0, "last": 3, "who": ""}]}
+    assert CG.paper(rows, clock, 0)["effects"] == 1
+    setting("STAGE_EFFECTS_ON", "FALSE")
+    assert CG.paper(rows, clock, 0)["effects"] == 0
+    src = (STAGE / "paper.js").read_text(encoding="utf-8")
+    assert "P.effects" in src and "FX.makePool" in src and "FX.planShot" in src, "paper.js must gate the pool on the paper's effects flag"
+    assert src.count("FX.planShot") == 1, "the plan is made once a shot, never a frame"   # drawn time stays the scene's own
+
+def test_drawing_time_grows_by_almost_nothing():
+    got = js(PRE + """
+const pool = FX.makePool();
+const events = FX.planShot(base({wet: true, who: [P('run', {to: [4, 1], d: 1.2, target: [0, 0.9, 1]}), P('hit', {person: 'nina', from: [1, 1], target: [0.5, 0.9, 1]})], things: [{what: 'cup', text: '', at: [0.4, 0.95, 0.4]}]}));
+const cam = {p: [0, 1.4, 5.2], look: [0, 1.2, 0.6], fov: 38};
+const t0 = performance.now(); let nk = 0;
+for (let i = 0; i < 2000; i++) nk += FX.update(pool, events, (i % 250) / 25, cam, 16 / 9, [], {outdoor: true, sky: '#9fd0f2', far: 30}).length;
+console.log(JSON.stringify({ms: performance.now() - t0, kinds: nk}));
+""")
+    assert got["kinds"] > 0, got
+    assert got["ms"] < 600, got        # 2000 pure updates (no render): the per-frame work is a few transforms, not a plan
