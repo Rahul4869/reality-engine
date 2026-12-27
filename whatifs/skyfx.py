@@ -1,6 +1,6 @@
 """PIECES AT THE SCALE OF THE SKY, drawn by code: each has its second, its length and its strength, and lies over any picture. See docs/CURRENT/SYSTEM.md."""
 # usage: python -m whatifs.skyfx PLAN.json OUT_FOLDER [from to | n,n,n]      plan: w h fps secs, base (a colour or a picture), do [{piece, t0, ...}] from the back to the front
-# five more in whatifs/skyfx2.py: wave (stop) knee swords snow (burst) mouth
+# more in whatifs/skyfx2.py: wave (stop) knee swords snow (burst) mouth, and in whatifs/skyfx3.py: ripple (back) jag sea fist (heard)
 # whole pictures: sky (clouds; ring {at t0 far} opens them) stars (die {t0 t1}) giant earth (ring) meteor city | over any picture: ground man bolts embers lines hit sun
 # places are shares of the picture; colours are blue, green, red
 import json, math, os, sys
@@ -109,12 +109,12 @@ def earth(im, q, t):
     """The edge of the earth from orbit: night, lights of cities, clouds, a thin shell of air, the sun behind it. ring: a wave of light that runs over the globe."""
     h, w = im.shape[:2]; X, Y = xy(im); R = q.get("r", .95); cx, cy = q.get("at", [.5, 1.0]); cy = cy * h / w + R; dx, dy = (X - cx) / R, (Y - cy) / R; rr = np.hypot(dx, dy); ins = rr < 1; nz = np.sqrt(np.maximum(1 - rr ** 2, 0)); s0 = np.sqrt(2 / (1 + nz)); lon = dx * s0 * .30 + .010 * t + .13; lat = dy * s0 * .30 + .004 * t + .2; n1 = look(noise(21, 2.6), lon * .9, lat * .9); land = sm((n1 - .52) / .015); ld = np.hypot(dx + .34, dy + .97); day = np.clip(1.0 - ld * 1.35, 0, 1)
     sea = mix(col(58, 24, 10), col(190, 120, 40), day[..., None]); earthy = mix(col(40, 26, 18), col(96, 150, 92), day[..., None]); s = mix(sea, earthy, land[..., None]); s = lay(s, sm(1 - np.abs(n1 - .527) / .006) * .6, INK)
-    towns = sm((look(noise(22, 1.1), lon * 2.2, lat * 2.2) - .70) / .1) * sm((look(noise(23, 2), lon * 1.3, lat * 1.3) - .42) / .3) * land * (1 - day) ** 2; pts = (look(noise(24, .2), lon * 5, lat * 5) > .72) * towns; s = s + (pts * 1.0)[..., None] * col(70, 175, 255) + towns[..., None] * col(14, 50, 90)
+    towns = sm((look(noise(22, 1.1), lon * 2.2, lat * 2.2) - .62) / .1) * sm((look(noise(23, 2), lon * 1.3, lat * 1.3) - .42) / .3) * land * (1 - day) ** 2; pts = (look(noise(24, .2), lon * 5, lat * 5) > .72) * towns; lamp = (pts * 1.5)[..., None] * col(110, 205, 255) + towns[..., None] * col(30, 105, 185); behind = 0
     kl, kt = lon, lat; wave = hurt = 0; r = q.get("ring")
-    if r and t > r["t0"]: p = np.array(r["at"], float); pz = math.sqrt(max(0, 1 - p @ p)); ang = np.arccos(np.clip(dx * p[0] + dy * p[1] + nz * pz, -1, 1)); A = r.get("far", 1.5) * out3((t - r["t0"]) / r.get("dur", 1.7)); wave = np.exp(-((ang - A) / .020) ** 2) * ins; trail = np.exp(-np.maximum(A - ang, 0) / .22) * (ang < A) * ins; kl = kl + .02 * np.exp(-((ang - A) / .08) ** 2) + .014 * sm((A - ang) / .05); behind = sm((A - ang) / .04) * ins; s = s * (1 - .30 * behind)[..., None] - ((pts * 1.0)[..., None] * col(70, 175, 255) + towns[..., None] * col(14, 50, 90)) * (behind * .68)[..., None]; hurt = sm((.030 - np.abs(look(noise(28, 2.0), np.arctan2(dy - p[1], dx - p[0]) * .8, ang * .10) - .5)) / .012) * behind
+    if r and t > r["t0"]: p = np.array(r["at"], float); pz = math.sqrt(max(0, 1 - p @ p)); ang = np.arccos(np.clip(dx * p[0] + dy * p[1] + nz * pz, -1, 1)); A = r.get("far", 1.5) * out3((t - r["t0"]) / r.get("dur", 1.7)); wave = np.exp(-((ang - A) / .020) ** 2) * ins; trail = np.exp(-np.maximum(A - ang, 0) / .22) * (ang < A) * ins; kl = kl + .02 * np.exp(-((ang - A) / .08) ** 2) + .014 * sm((A - ang) / .05); behind = sm((A - ang) / .04) * ins; s = s * (1 - .30 * behind)[..., None]; hurt = sm((.030 - np.abs(look(noise(28, 2.0), np.arctan2(dy - p[1], dx - p[0]) * .8, ang * .10) - .5)) / .012) * behind
     c = look(noise(25, 2.3), kl * 3.2 + .3 * look(noise(27, 2.6), kl * 1.3, kt * 1.3), kt * 5.5) * .82 + look(noise(26, 1.9), kl * 8, kt * 11) * .18; cl = sm((c - .58) / .03) * (1 - .85 * hurt); s = lay(s, cl * .92, mix(col(98, 62, 38), col(255, 250, 240), sm(day * 1.4)[..., None])) if cl.ndim == 2 else s; s = s * (.45 + .55 * sm(nz * 1.6))[..., None]
     if r and t > r["t0"]: L = col(*r.get("col", [190, 240, 255])); s = s + trail[..., None] * L * .30 + wave[..., None] * L * 1.6
-    e = 1 / (R * w); im = lay(im, sm((1 - rr) / (2 * e) + .5), s); air = np.exp(-np.maximum(rr - 1, 0) / .020) * (rr >= 1) + ins * np.exp(-(1 - rr) / .035) * .8; sun = np.clip(1.25 - ld * .8, .12, 1.2); im = im + (air * sun)[..., None] * col(255, 190, 90) * 1.15
+    s = s + lamp * (1 - np.asarray(behind))[..., None] * (1 - .8 * cl)[..., None]; e = 1 / (R * w); im = lay(im, sm((1 - rr) / (2 * e) + .5), s); air = np.exp(-np.maximum(rr - 1, 0) / .020) * (rr >= 1) + ins * np.exp(-(1 - rr) / .035) * .8; sun = np.clip(1.25 - ld * .8, .12, 1.2); im = im + (air * sun)[..., None] * col(255, 190, 90) * 1.15
     if r and t > r["t0"]: im = glow(im, np.clip(wave, 0, 1), col(255, 220, 150), .012, 1.4)
     if q.get("sun", 1): g = math.radians(-109); sx, sy = cx + math.cos(g) * R * 1.004, cy + math.sin(g) * R * 1.004; b = np.hypot(X - sx, Y - sy); im = im + (np.exp(-b / .035) * 1.6 + np.exp(-b / .16) * .55 + np.exp(-np.abs(Y - sy) / .0022) * np.exp(-np.abs(X - sx) / .17) * .8)[..., None] * col(190, 232, 255)
     return im
@@ -218,7 +218,7 @@ def sun(im, q, t):
 
 
 PIECES = {f.__name__: f for f in (sky, city, stars, giant, earth, meteor, man, ground, bolts, embers, lines, hit, sun)}
-if __name__ != "__main__": from whatifs.skyfx2 import PIECES2; PIECES.update(PIECES2)                         # it takes its brushes from this file
+if __name__ != "__main__": from whatifs.skyfx2 import PIECES2; from whatifs.skyfx3 import PIECES3; PIECES.update({**PIECES2, **PIECES3})                         # it takes its brushes from this file
 
 
 def draw(P, n, base=None):
