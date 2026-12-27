@@ -12,7 +12,7 @@ def test_half_to_two_thirds_of_the_shots_push_in_and_they_are_spread():
     rows, c = many(); got = CG.pushes(rows, c)
     assert 0.5 <= len(got) / 30 <= 2 / 3 and 29 not in got and CG.pushed_share(rows, c) == len(got) / 30
     assert all(any(i in got for i in range(k, k + 3)) and not all(i in got for i in range(k, k + 5)) for k in range(0, 24))
-    assert all(b - a == 25 for a, b in got.values())
+    assert all(b - a == (50 if CG._dead(rows[i], c) else 38) for i, (a, b) in got.items())      # 27 Dec 2026: to the end of the shot where nobody acts, else until half a second before it (seen standing in the first whole films)
 
 
 def test_shots_that_cannot_push_are_made_up_for_by_the_others():
@@ -25,13 +25,13 @@ def test_shots_that_cannot_push_are_made_up_for_by_the_others():
 def test_a_held_picture_stands_still(monkeypatch):
     rows, c = many(8); c["held"] = [[2.6, 3.4], [4.0, 6.0]]
     monkeypatch.setattr(SR, "PUSH_SHARE", 1.0); got = CG.pushes(rows, c)
-    assert got[1] == (50, 65) and 2 not in got and got[0] == (0, 25)      # before the held picture, never in it
+    assert got[1] == (50, 65) and 2 not in got and got[0] == (0, 50)      # before the held picture, never in it
 
 
 def test_the_paper_of_a_scene_carries_the_push_in_its_own_frames():
     rows, c = many(); all_ = CG.pushes(rows, c); shots = [s for k in range(6) for s in CG.paper(rows, c, k)["shots"]]
     assert {s["row"] for s in shots if "push" in s} == set(all_)
-    s = next(s for s in shots if "push" in s and s["from"] > 0); a, b, z = s["push"]; assert s["from"] <= a < b <= s["to"] and 0.0012 <= z / (b - a) <= 0.0016
+    s = next(s for s in shots if "push" in s and s["from"] > 0); a, b, z = s["push"]; assert s["from"] <= a < b <= s["to"] and z == pytest.approx(SR.PUSH_RATE * (25 + (b - a - 25) / 2), abs=1e-4)      # half as fast after the first second
 
 
 def test_the_push_goes_in_only_eases_and_ends_on_the_named_frame():

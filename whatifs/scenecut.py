@@ -708,7 +708,7 @@ def _shape(path):
 
 def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     """The sound, the words, the opening hook, the cover, the checks of the file, its row, the door."""
-    from whatifs import comicfilm as CF, publicdoor as DOOR, shorts2 as SH, storyrun as STR
+    from whatifs import comicfilm as CF, ladder as LAD, publicdoor as DOOR, shorts2 as SH, storyrun as STR
     ep = p["ep"]; SF._back({"id": lid}, src, "film")
     said = units(script, voice, p); parts = pieces(voice, p); total = sum(n for _a, _b, n in parts)
     mix = cut_sound(os.path.join(src, "film.mp4"), parts, os.path.join(wd, "mix.wav"), loud=True, slap=True)
@@ -738,6 +738,8 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     if not SH._not_checked((g, gf)): rec["checks"] = "pass"
     if not str(rec.get("file") or ""): return {"ok": False, "id": ep, "why": "its file was not kept in Drive: the next job makes it again"}      # no row: the drawn pictures are kept, only this step is made again
     SH._put(rec)
+    try: LAD.enter(rec, hook_line=said[0]["text"] if said else "")      # 27 Dec 2026: without its step a file a person put up was passed over and its numbers were never read
+    except Exception as x: log(f"Short {ep}: its ladder step was not written ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)
     if not gf["ok"]: rec.update(SH._file_hold(rec, gf, True)); SH._put(rec)
     elif HB.by_hand(rec): rec["status"] = SH.HAND_WAITS; SH._put(rec)
     else:
