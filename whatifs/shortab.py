@@ -1082,9 +1082,11 @@ def music_bed(total, cuts, seed, path, sr=48000, sounds=None, keep=None):
     sf.write(path, np.stack([bed, bed], 1).astype(np.float32), sr); return path, "music"
 
 
-def mix(bed, voice, out, under_db=None, clips=None, sounds=None):
+def mix(bed, voice, out, under_db=None, clips=None, sounds=None, spans=None, extra_db=0.0, hits=None):
     """The voice over the bed: the bed set `under_db` (SHORT_BED_UNDER_DB) under the voice's speaking level and held there (no pumping), the
-    voice placed at 0.0 as the voice job made it; the sum scaled down only if it would clip; its stems written beside it (stem_paths). Returns `out`."""
+    voice placed at 0.0 as the voice job made it; with `spans` (the spoken clock) everything but the voice is also ducked under the voice
+    to VOICE_OVER_DB in the voice band while anybody speaks (whatifs/voiceheard.py); the sum scaled down only if it would clip; its stems
+    written beside it (stem_paths), ducked alike. Returns `out`."""
     import soundfile as sf
     x, r = sf.read(bed, dtype="float64")
     if x.ndim > 1: x = x.mean(1)
@@ -1097,6 +1099,14 @@ def mix(bed, voice, out, under_db=None, clips=None, sounds=None):
     if clips:                                                   # TOOLS S1: each clip's own sound, under the voice and ducked under its words (clipsound.layer)
         from whatifs import clipsound as CS
         cl = CS.layer(len(y), r, clips, v[:len(y)], gain=hush(len(y), sounds, r)); y += cl      # ... and hushed with the music before each hit (the moment stays the moment)
+    if spans:                                                 # everything else together at least VOICE_OVER_DB under the voice while anybody speaks
+        from whatifs import voiceheard as VH
+        hits = hits or [float(h["at"]) for h in (sounds or {}).get("hits") or [] if isinstance(h, dict) and "at" in h] if isinstance(sounds, dict) else hits
+        vv = np.pad(v, (0, max(0, len(y) - len(v))))[:len(y)]
+        g, _rep = VH.gain_for(vv, (bd + (cl if cl is not None else 0.0))[:len(y)], r, VH.spans_of(spans), extra_db, hits)
+        if len(g) and float(g.min()) <= 0.994:
+            bd = bd * np.pad(g, (0, max(0, len(bd) - len(g))))[:len(bd)]; y = bd.copy(); y[:e] += v[:e]
+            if cl is not None: cl = cl * np.pad(g, (0, max(0, len(cl) - len(g))))[:len(cl)]; y += cl
     pk = float(np.max(np.abs(y))) + 1e-9; k = 0.89 / pk if pk > 0.89 else 1.0
     if pk > 0.89: y *= 0.89 / pk
     sf.write(out, np.stack([y, y], 1).astype(np.float32), r)

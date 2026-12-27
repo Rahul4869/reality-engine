@@ -701,6 +701,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/voice.py | Narration voice and pacing: the TTS engine with its fallback, human-style timing, markers and the master chain. |
 | whatifs/voice_lab.py | Voice samples and the voice check: samples emailed, uploaded to Drive and kept as a GitHub artifact. |
 | whatifs/voice_trial.py | The one voice trial: the same lines of a Short three ways (directed, on the Pro voice model, a second voice), one tap each; his silence keeps the first. |
+| whatifs/voiceheard.py | Every word heard in the finished film: while anybody speaks everything else together stands at least VOICE_OVER_DB under the voice in the voice band, and the finished file is listened to against the script. |
 | whatifs/voiceq.py | Designed character voices (by voice ID) and voice loudness. |
 | whatifs/wa.py | The WhatsApp control room: interactive buttons inside the 24-hour window, the approved template outside it, and inbound owner messages. |
 | whatifs/wholefilm.py | A film that is up already is finished without a hand, and counts as whole only when YouTube shows every part of it (his items 1195, 1200). |

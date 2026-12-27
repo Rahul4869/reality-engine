@@ -407,6 +407,7 @@ def p_voices(ctx):
     return PASS, f"every speaker used its designed voice; the engine that spoke: {eng}" + (f" - {str(tl.get('engine_note'))[:160]}" if "(stand-by)" in eng else "")
 
 def p_music(ctx):
+    if ctx.get("heard_bad"): return FAIL, str(ctx["heard_bad"]) + (f" ({ctx['heard']})" if ctx.get("heard") else "")      # 27 Dec 2026: the finished file listened to, words lost in it
     m = ctx.get("master")
     if not m or not os.path.exists(m): return FAIL, "no master file"
     if FAKE and not S("CONTRACT_MEASURE_IN_FAKE", bool): return PASS, "measured live only"

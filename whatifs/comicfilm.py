@@ -855,18 +855,30 @@ def missed(film, voice, units):
     db = lambda x, r, s, e: 20 * math.log10(float(np.sqrt(np.mean(x[int(s * r):max(int(s * r) + 1, int(e * r))] ** 2))) + 1e-9) if int(s * r) < len(x) else -200.0
     return [u["line"] for u in units if any(w["w"] for w in u["words"]) and (db(a, ra, u["start"], u["end"]) < db(v, rv, u["start"], u["end"]) - LOW_DB or db(a, ra, u["start"], u["end"]) < -60)]
 
-def sound(p, script, v, wd, under=0.0):
-    """film.mp4: the silent film with the voices over the bed (shortab.mix), and what was missed. Returns {"path", "sounds", "missed"}."""
+def sound(p, script, v, wd, under=0.0, reader=None):
+    """film.mp4: the silent film with the voices over the bed (shortab.mix), everything but the voices ducked under them while anybody
+    speaks, and the finished file listened to against the script (whatifs/voiceheard.py): under 92 of 100 words heard or a line lost,
+    the bed under those lines goes 4 dB lower and the mix is made once more; still lost, those lines are its missed. Returns
+    {"path", "sounds", "missed", "heard"}: heard is the one line for the film's record."""
     import soundfile as sf
-    from whatifs import shortab as AB, storysound as SS
+    from whatifs import shortab as AB, storysound as SS, voiceheard as VH
     at = lambda n: os.path.join(wd, n); rate = sf.info(at("voice.wav")).samplerate
-    laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav")); AB.mix(at("bed.wav"), at("voice.wav"), at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under)
-    SS.loud(at("mix.wav"))
-    if staged(script): from whatifs import stagesound as SO; SO.lift(at("mix.wav"))      # what is done in it, against the voice, not as low as the music; after loud(), which presses the voice's peaks
-    AB.master(at("mix.wav"), [])      # as loud as every film of ours (27 Dec 2026: the whole practice film came out at -19.4 LUFS and would have been held); no lines given: the hush at the end stays a hush
-    out = at("film.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("silent.mp4"), "-i", at("mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{v['seconds']:.3f}", "-movflags", "+faststart", out], check=True, timeout=900)
-    AB.under_peak(out, at("mix.wav"), v["seconds"], ("-movflags", "+faststart"))      # the encoder's own peaks
-    return {"path": out, "sounds": laid, "missed": missed(out, at("voice.wav"), v["units"])}
+    extra, chk, laid, out = 0.0, None, [], at("film.mp4")
+    for _try in range(2):
+        laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav"))
+        AB.mix(at("bed.wav"), at("voice.wav"), at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under, spans=v["units"], extra_db=extra,
+               hits=[float(t) for t, _n in laid])
+        SS.loud(at("mix.wav"))
+        if staged(script): from whatifs import stagesound as SO; SO.lift(at("mix.wav"))      # what is done in it, against the voice, not as low as the music; after loud(), which presses the voice's peaks
+        VH.duck_file(at("mix.wav"), at("voice.wav"), v["units"], extra_db=extra, hits=[float(t) for t, _n in laid])      # the lifted deeds too: nothing over a word stands loud
+        AB.master(at("mix.wav"), [])      # as loud as every film of ours (27 Dec 2026: the whole practice film came out at -19.4 LUFS and would have been held); no lines given: the hush at the end stays a hush
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("silent.mp4"), "-i", at("mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{v['seconds']:.3f}", "-movflags", "+faststart", out], check=True, timeout=900)
+        AB.under_peak(out, at("mix.wav"), v["seconds"], ("-movflags", "+faststart"))      # the encoder's own peaks
+        chk = VH.check_file(out, at("voice.wav"), v["units"], reader=reader)
+        if not (chk and chk["fail"] and _try == 0): break
+        extra = {ln: VH.LISTEN_DOWN_DB for ln in chk["bad_lines"]}; log(f"comic film {p['id']}: {chk['line']}: its sound is mixed once more, the bed under those lines {VH.LISTEN_DOWN_DB:g} dB lower", "WARN", p["id"])
+    lost = list(chk["bad_lines"]) if chk and chk["fail"] else []
+    return {"path": out, "sounds": laid, "missed": lost or missed(out, at("voice.wav"), v["units"]), "heard": chk["line"] if chk else ""}
 
 
 # ------------------------------------------------------------------ the scenes
@@ -1443,11 +1455,11 @@ def make(p, wd, now, have=None):
     p["pictures_left"] = 0; under = float(p.get("under") or 0)
     if (p.get("flags") or {}).get("nosecond") and not p.get("verdict"): p["verdict"] = ["pass", {"why": "no check of its own: the money has no room for a second look, the door's judge is its one look"}]
     while not p.get("verdict"):
-        if "film" in have and p.get("filmed") == int(p.get("rounds") or 0) and (have["film"] or {}).get("of") == _of(p): rec = load("comic.json"); made = {"path": at("film.mp4"), "missed": rec["missed"], "sounds": rec["sounds"]}; have.pop("film")      # kept by a job that ended
+        if "film" in have and p.get("filmed") == int(p.get("rounds") or 0) and (have["film"] or {}).get("of") == _of(p): rec = load("comic.json"); made = {"path": at("film.mp4"), "missed": rec["missed"], "sounds": rec["sounds"], "heard": rec.get("heard", "")}; have.pop("film")      # kept by a job that ended
         else:
             p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd)                  # 5. the scenes
             p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)       # 6. the sound and the music
-            rec = record(p, script, v, made); dump("comic.json", rec); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "of": _of(p)})
+            rec = record(p, script, v, made); dump("comic.json", rec); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "heard": made.get("heard", ""), "of": _of(p)})
         p["step"] = "check"; SF._clock(MINUTES["check"]); _pays(p, "a look of its check", look_inr(v["seconds"], most=True), "check")
         _sent(p, "check"); status, ev = judge(rec, made["path"]); ev = dict(ev or {}); p["out"] = None      # 7. the check
         if status == "fail" and ev.get("mend") and int(p.get("rounds") or 0) < mend_rounds(p, v["seconds"]):
@@ -1464,7 +1476,7 @@ def make(p, wd, now, have=None):
         if "film" in have and p.get("filmed") == int(p.get("rounds") or 0) and (have["film"] or {}).get("of") == _of(p): pass
         else:
             p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd); p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)
-            dump("comic.json", record(p, script, v, made)); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "of": _of(p)})
+            dump("comic.json", record(p, script, v, made)); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "heard": made.get("heard", ""), "of": _of(p)})
     rec = load("comic.json")                                                                           # 8. the cover, the title, the chapters
     if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
     else: SF._clock(MINUTES["cover"]); cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
@@ -1528,7 +1540,7 @@ def record(p, script, v, made):
     if p.get("desk"): more["desk"] = True
     return {**more, "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"], "wish": pl.get("wish"),
             "lines": [{k: l.get(k, "") for k in ("say", "who", "place", "seen", "shown")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],
-            "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"],
+            "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"], "heard": made.get("heard", ""),
             "desc_hook": (script.get("paper") or {}).get("desc_hook") or [], **_own_words(script, v["clock"])}
 
 

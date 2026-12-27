@@ -200,7 +200,7 @@ def _proof(sc, v, pl, m, wd, fmt, ep):
     lv = AB.bed_report(m["path"], u, pl); assert lv["problems"] == [] and AB.BED_UNDER[0] <= lv["under_db"] <= AB.BED_UNDER[1], lv
     pieces = CS.short_pieces(pl["shots"], m["parts"]["clips"], copy.deepcopy(pl), u, wd, ep); assert len(pieces) == m["clip_sounds"]      # kept: found again, nothing bought
     cuts = [float(x["start"]) for x in pl["scenes"][1:]]; plain = dict(sd); plain.pop("clips"); plain["skip"] = [s for s in sd["skip"] if s not in sd["clips"]]
-    pb, _ = AB.music_bed(total, cuts, ep, os.path.join(wd, "plainbed.wav"), sounds=plain); pm = AB.mix(pb, v["wav"], os.path.join(wd, "plainmix.wav"))
+    pb, _ = AB.music_bed(total, cuts, ep, os.path.join(wd, "plainbed.wav"), sounds=plain); pm = AB.mix(pb, v["wav"], os.path.join(wd, "plainmix.wav"), spans=u)      # BY DESIGN 27 Dec: the plain mix carries the same voice-band guard (voiceheard), so the difference read is the clips' sound alone
     made, sr = sf.read(m["parts"]["snd"]); base, _ = sf.read(pm); d = made[:, 0] - base[:, 0]
     inside = [(a + 0.35, b - 0.35) for a, b in sd["clips"] if b - a > 1.0]; outside = AB.bed_spans(u, pl)
     din = np.sqrt(np.mean(np.concatenate([np.square(d[int(a * sr):int(b * sr)]) for a, b in inside]))); dout = np.sqrt(np.mean(np.concatenate([np.square(d[int(a * sr):int(b * sr)]) for a, b in outside])))
@@ -244,7 +244,7 @@ def test_switched_off_a_made_short_asks_for_no_clip_sound_and_mixes_as_today(tmp
         setting("CLIP_SOUND_ON", sw); wd = str(tmp_path / sw); os.makedirs(wd)
         pl = SEAT.shape(SH.plan(sc, v["timeline"], "A"), sc, "A"); m = SH.make(sc, v, pl, "SHCSOFF", wd)
         outs.append((open(os.path.join(wd, "bed.wav"), "rb").read(), open(m["parts"]["snd"], "rb").read(), json.dumps(pl["sounds"], sort_keys=True), "clip_sounds" in m))
-        if sw == "FALSE": assert asked == [] and calls == [("bed", ["sounds"]), ("mix", [])], (asked, calls)
+        if sw == "FALSE": assert asked == [] and calls == [("bed", ["sounds"]), ("mix", ["spans"])], (asked, calls)      # BY DESIGN 27 Dec: spans is the voiceheard guard's clock, not a clip-sound argument
     assert asked and outs[0] == outs[1]                                                                                       # every clip failing = today's sound, byte for byte
     setting("CLIP_SOUND_ON", "FALSE"); assert CS.long_pieces(types.SimpleNamespace(segmeta=[{"i": 0, "clip": True, "f0": 0, "nf": 30}], shots=[{"type": "kling"}], units=[{}], files={"clips": {0: "x.mp4"}}, ep="E")) is None
     assert CS.prefetch([{"type": "kling"}], [{}], {"clips": {0: "x.mp4"}}, "E") == {} and CS.short_pieces([{"type": "kling", "start": 0, "end": 1}], ["x.mp4"], {}, [], str(tmp_path), "E") == []

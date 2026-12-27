@@ -1231,6 +1231,12 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     said = units(script, voice, p); parts = pieces(voice, p); total = sum(n for _a, _b, n in parts)
     mix = cut_sound(os.path.join(src, "film.mp4"), parts, os.path.join(wd, "mix.wav"), loud=True)
     voices = cut_sound(os.path.join(src, "voice.wav"), parts, os.path.join(wd, "voice.wav"))
+    from whatifs import voiceheard as VH
+    VH.duck_file(mix, voices, said); chk = VH.check_file(mix, voices, said)      # the scene as cut, held to the same law as the film it came from
+    if chk and chk["fail"]:
+        VH.duck_file(mix, voices, said, extra_db={ln: VH.LISTEN_DOWN_DB for ln in chk["bad_lines"]})
+        chk = VH.check_file(mix, voices, said) or chk
+    if chk: SH._STEPS_SEEN.setdefault(ep, {})["heard"] = chk["line"]
     hook_png = None
     if p.get("hook"):
         hook_png = os.path.join(wd, "hook.png")
@@ -1248,9 +1254,10 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     from whatifs import handback as HB
     bad, found = STR.seen({"path": out}, text, ep)
     lost = CF.missed(out, voices, said)
+    if chk and chk["fail"]: lost = sorted(set(lost) | set(chk["bad_lines"]))
     size = _shape(out); wrong = bad or ("" if size == f"{SIZE[0]},{SIZE[1]}" else f"its picture is {size or 'not read'}, not upright")
     gf = STR.gate(ep, "short_file", [("story_film", wrong, found, "an upright film of a story's length that moves and does not end in the dark"),
-                                     ("story_sound", f"lines {lost} are not heard in the file" if lost else "", "every line is heard", "every spoken line is heard")])
+                                      ("story_sound", f"lines {lost} are not heard in the file ({chk['line']})" if lost and chk else f"lines {lost} are not heard in the file" if lost else "", "every line is heard", "every spoken line is heard")])
     DOOR.record_stills(ep, "void", {"why": "NOT CHECKED: drawn by our stage, no model looked at these stills", "judge_looks": True, "long": lid})      # nobody looked, so no pass is written: the door's paid judge looks at the figures too
     rec.update(SH._keep_master(ep, out, cov, now))
     if not SH._not_checked((g, gf)): rec["checks"] = "pass"

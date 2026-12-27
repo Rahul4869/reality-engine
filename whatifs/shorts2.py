@@ -2752,7 +2752,8 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
         bed, sound_kind = SD.short_bed(total, beat_secs, f"{shots[0].get('picture') if shots else ''} {sc.get('title') or ''}", ep, os.path.join(wd, "bed.wav"), **kp_)
     else: bed, sound_kind = SP._sound(total, beat_secs, os.path.join(wd, "bed.wav")), ""
     mk = pl.get("mend") or {}                                   # STAGE 1B J7: the code mends of the finished file's faults (_code_fix), kept on the plan for every make after it
-    snd = AB.mix(bed, v["wav"], os.path.join(wd, "mix.wav"), **(dict(cl_, sounds=pl.get("sounds")) if cs_ else {}), **({"under_db": float(mk["bed_under"])} if "bed_under" in mk else {})) if pl.get("scenes") else SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"), **cl_)
+    units_ = tl.get("units") or []
+    snd = AB.mix(bed, v["wav"], os.path.join(wd, "mix.wav"), **(dict(cl_, sounds=pl.get("sounds")) if cs_ else {}), **({"under_db": float(mk["bed_under"])} if "bed_under" in mk else {}), spans=units_) if pl.get("scenes") else SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"), spans=units_, **cl_)
     if pl.get("stems") and not cs_: pl["stems"].pop("clips", None)      # SOUND S2: a clips' stem only when clip sounds were laid
     mst = AB.master(snd, tl.get("units") or [], **({"stems": list(pl["stems"].values())} if pl.get("stems") else {})) if (S("SHORT_LUFS", float) < 0 or S("SHORT_END_WITHIN_DB", float) > 0) else {}      # UPDATE 1 U14 + U15: no fade-out at the end; -14 LUFS, true peak -1 dBTP
     if mk.get("head_db") or mk.get("gain_db"): _mend_sound(snd, mk, list((pl.get("stems") or {}).values()))      # STAGE 1B J7: the first second's sound mended by code
@@ -2762,11 +2763,24 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     from whatifs import render as RN
     lift = float(mk.get("lift") or 0)                           # STAGE 1B J7: frame 1 too dark on the file - every picture raised alike, by code
     _assemble(shots, clips, snd, ass, fd, out, total, grade=RN.GRADE if S("SHORT_GRADE_ON", bool) else "", lift=lift)      # v12 DRAWN-b (L2): the house grade on every Short only with the arm on
+    heard_line, heard_bad = "", ""      # 27 Dec 2026: the finished file itself, listened to against the script (whatifs/voiceheard.py)
+    try:
+        from whatifs import voiceheard as VH
+        chk = VH.check_file(out, v["wav"], units_)
+        if chk and chk["fail"]:
+            VH.duck_file(snd, v["wav"], units_, extra_db={ln: VH.LISTEN_DOWN_DB for ln in chk["bad_lines"]})
+            _assemble(shots, clips, snd, ass, fd, out, total, grade=RN.GRADE if S("SHORT_GRADE_ON", bool) else "", lift=lift)
+            chk = VH.check_file(out, v["wav"], units_) or chk
+        if chk:
+            heard_line = chk["line"]; _STEPS_SEEN.setdefault(str(ep), {})["heard"] = heard_line
+            if chk["fail"]: heard_bad = chk["bad_text"]
+    except Exception as e: log(f"Short {ep}: whether every word is heard could not be listened to ({scrub(e)[:120]}) - it goes on as made", "WARN", ep)
     cov = ""
     try: cov = cover(os.path.join(wd, "f0.png"), str((pl.get("promise") or {}).get("text") or sc.get("title") or ""), os.path.join(wd, "cover.jpg"))
     except Exception as e: log(f"the cover of Short {ep} was not drawn ({scrub(e)[:100]}): the platforms pick a frame", "WARN", ep)
     return {"path": out, "seconds": round(total, 2), "clips": paid, "paid_s": paid_s, "pictures": pics, "loop_diff": _loop_diff(out), "cover": cov, "sound": sound_kind, "first": first,
-            "parts": {"clips": clips, "snd": snd, "ass": ass, "fd": fd, "total": total, "lift": lift}, **({"clip_sounds": len(cs_)} if cs_ else {}), **({"master": mst} if mst else {})}      # v12 DRAWN-b (L2): what `regrade` joins again | TOOLS S1: how many clips sound of themselves
+            "parts": {"clips": clips, "snd": snd, "ass": ass, "fd": fd, "total": total, "lift": lift}, **({"clip_sounds": len(cs_)} if cs_ else {}), **({"master": mst} if mst else {}),
+            **({"heard": heard_line} if heard_line else {}), **({"heard_bad": heard_bad} if heard_bad else {})}      # v12 DRAWN-b (L2): what `regrade` joins again | TOOLS S1: how many clips sound of themselves
 
 def _trial_clips(ep, pl, shots, kept=()):
     """THE TRIAL SHORT (his item 1057): are all its clips and the looks at its finished film inside Rs 594? What is not is taken from the END of the film:
@@ -3424,6 +3438,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                 fctx = {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"].get("units") or [], "sound": made.get("sound"), "format": fmt, "plan": pl}, "look": lk}      # JOB 3: the plan, for the checks of a scenes Short
                 fctx["stranger"] = sg
                 gf = ORG.work("D8", "short_file_gate", ep, lambda b: CON.run("short_file", fctx, ep), measure=WR.m_gate, lesson=WR.gate_lessons, emit=_gate_memos(ep, "short_file"), settle=_gate_settle(ep, "short_file"))
+                if made.get("heard_bad") and gf is not None: gf = dict(gf, ok=False, failed=list(gf.get("failed") or []) + [("short_sound", made["heard_bad"])])      # 27 Dec 2026: words not heard in the finished file hold it as any failed sound check does
                 return lk, sg, gf
             lk, sg, gf = _judged(); f_first = gf is None or gf["ok"]      # STAGE 1B J8
             if gf is not None and not gf["ok"]:                     # JOB 24 B (FILE MEND): the stranger named the scenes it missed - those scenes are made again, ONCE, then judged again

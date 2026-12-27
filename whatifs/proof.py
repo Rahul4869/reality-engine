@@ -640,6 +640,11 @@ def _seg_clip(clip, out, dur, overlay=None, wav=None):
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", "-1", "-i", clip] + extra + ["-filter_complex", vid + ";" + au, "-map", "[vout]", "-map", "[aout]", "-t", f"{dur}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "aac", "-ac", "2", "-ar", "44100", "-shortest", out]
     r = subprocess.run(cmd, capture_output=True, timeout=600)
     if r.returncode: raise RuntimeError(f"appeal clip segment failed: {r.stderr.decode('utf-8', 'ignore')[-400:]}")
+    if wav and os.path.isfile(wav):
+        try:
+            from whatifs import voiceheard as VH
+            VH.duck_media(out, wav)      # the clip's own sound under the voice to VOICE_OVER_DB, as in every film
+        except Exception as e: log(f"an appeal segment's clip sound could not be ducked under its voice ({scrub(e)[:120]})", "WARN")
 
 
 def _fit(durs):

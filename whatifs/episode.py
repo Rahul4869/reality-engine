@@ -475,12 +475,21 @@ class Job:
         return {"master": self.master, "duration": self.vo.duration, "fps": self.fps, "wav": self.vo.wav_path, "srt": self.srt, "timeline": self.tl, "units": self.units,
                 "shots": self.shots, "own": self.own(), "delivered": self.files.get("delivered", {}), "kling_min": S("KLING_MIN_CLIPS", int),
                 "missing_images": [i for i in self.files.get("anchors", []) if i not in self.files["img"]], "episode": self.ep,
+                "heard_bad": getattr(self, "heard_bad", ""), "heard": getattr(self, "heard_line", ""),
                 "show_plan": (getattr(self, "d", None) or {}).get("show_plan") if getattr(self, "show_overlay", None) is not None else None,
                 "teacups": getattr(getattr(self, "show_overlay", None), "cups", None), "atmosphere": getattr(self, "atmosphere", None)}
     # ---- fixes
     def remix(self, lufs):
-        mix = RN.score(self.vo.duration, self.ep, self.events, self.vo.wav_path, design=getattr(self, "design", None), **({"clips": self.clip_sounds} if getattr(self, "clip_sounds", None) else {})); aud = RN.write_mix(mix, os.path.join(self.out, "mix.wav"), lufs=lufs)      # TOOLS S1: a remix keeps the clips' own sounds
-        self.master = RN.mux(self.video, aud, os.path.join(self.out, "master.mp4")); return self.master
+        from whatifs import voiceheard as VH
+        units = getattr(self, "units", None) or (getattr(self, "tl", {}) or {}).get("units")
+        mix = RN.score(self.vo.duration, self.ep, self.events, self.vo.wav_path, design=getattr(self, "design", None), spans=units, **({"clips": self.clip_sounds} if getattr(self, "clip_sounds", None) else {})); aud = RN.write_mix(mix, os.path.join(self.out, "mix.wav"), lufs=lufs)      # TOOLS S1: a remix keeps the clips' own sounds
+        self.master = RN.mux(self.video, aud, os.path.join(self.out, "master.mp4"))
+        try:
+            chk = VH.check_file(aud, self.vo.wav_path, units or [])
+            if chk: self.heard_line = chk["line"]; self.heard_bad = chk["bad_text"] if chk["fail"] else ""
+        except Exception as e:      # never silent: a sound nobody listened to is said so
+            log(f"the finished sound was not listened to: {scrub(e)[:120]}", "WARN"); self.heard_line = "not listened to"
+        return self.master
     def rebuild_captions(self): RN.srt(self.tl, self.srt); return self.srt
     def rebuild_video(self):
         self.video = RN.concat([m["path"] for m in self.segmeta], os.path.join(self.out, "video.mp4"))
@@ -739,9 +748,20 @@ def _render(job):
     if job.design is not None and S("SOUND_IMMERSIVE_ON", bool): job.design.update(SD.immersive(shots, units, total, seed=ep))
     from whatifs import clipsound as CS
     job.clip_sounds = CS.long_pieces(job) if CS.on() else None      # TOOLS S1: each clip's own sound where the render played it (None = today's mix)
-    mix = RN.score(total, ep, events, vo.wav_path, design=job.design, **({"clips": job.clip_sounds} if job.clip_sounds else {}))
-    aud = RN.write_mix(mix, os.path.join(out, "mix.wav"))
-    return RN.mux(job.video, aud, os.path.join(out, "master.mp4"))
+    from whatifs import voiceheard as VH
+    extra = 0.0; master = ""
+    for _try in range(2):      # 27 Dec 2026: the finished mix listened to against the script; lost lines go 4 dB lower once, then the film waits at its gate (p_music)
+        mix = RN.score(total, ep, events, vo.wav_path, design=job.design, spans=units, extra_db=extra, **({"clips": job.clip_sounds} if job.clip_sounds else {}))
+        aud = RN.write_mix(mix, os.path.join(out, "mix.wav"))
+        master = RN.mux(job.video, aud, os.path.join(out, "master.mp4"))
+        chk = VH.check_file(aud, vo.wav_path, units)
+        if not chk: break
+        job.heard_line = chk["line"]
+        if chk["fail"] and _try == 0: extra = {ln: VH.LISTEN_DOWN_DB for ln in chk["bad_lines"]}; continue
+        job.heard_bad = chk["bad_text"] if chk["fail"] else ""
+        if job.heard_bad: log(f"episode {ep}: {chk['line']}: held at its gate until its words are heard", "WARN", ep)
+        break
+    return master
 
 
 

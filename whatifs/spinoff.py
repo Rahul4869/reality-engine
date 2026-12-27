@@ -301,10 +301,14 @@ def write_month(cases, texts, words, ep):
                episode=ep, fake_key="compilation", max_tokens=5000)
 
 def _comment(src, start, sec, wav, out, W, H):
-    """v12 F301: `sec` seconds of a film from `start` under a NEW comment - the film's own sound ducked by COMPILATION_DUCK_DB and mixed with the voice file; same pictures chain and codecs as `_segment`."""
+    """v12 F301: `sec` seconds of a film from `start` under a NEW comment - the film's own sound ducked by COMPILATION_DUCK_DB and mixed with the voice file; same pictures chain and codecs as `_segment`. The comment's own words then hold the film's sound under them to VOICE_OVER_DB (whatifs/voiceheard.py)."""
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start:.2f}", "-i", src, "-i", wav, "-t", f"{sec:.2f}", "-vf", f"scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2,fps=30,format=yuv420p",
                     "-filter_complex", f"[0:a]volume={S('COMPILATION_DUCK_DB')}dB[o];[o][1:a]amix=inputs=2:duration=first:normalize=0[a]", "-map", "0:v", "-map", "[a]",
                     "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-ar", "48000", "-ac", "2", out], check=True, timeout=900)
+    try:
+        from whatifs import voiceheard as VH
+        VH.duck_media(out, wav)
+    except Exception as e: log(f"a comment cut's sound could not be ducked under its voice ({scrub(e)[:120]}): it goes out as mixed", "WARN")
     return out
 
 def compile_month(force=False, publish=True):

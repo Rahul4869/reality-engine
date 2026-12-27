@@ -185,7 +185,7 @@ def film(st, v, pl, got, ep, wd, under=0.0):
     """The finished file from its clips, its voices and its own sound, by code: {path, seconds, clips, pictures, loop_diff, cover, sound, score, stems, master}. under = so many dB further below the voices than ever lies the rest (_mended)."""
     from whatifs import shorts2 as SH, shortab as AB, specials as SP, storycam as CAM, storyclear as CLEAR, storycut as CUT, storylife as LIFE, storyplace as WORDS
     W, H = SP._vsize(); total, units = pl["seconds"], v["timeline"]["units"]; p = lambda n: os.path.join(wd, n)
-    t = SS.track(CUT.sounds(st, pl), v["clock"], total, ep, p("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep, st.get("id") or ""), voice=v["wav"]); snd = AB.mix(t["path"], v["wav"], p("mix.wav"), under_db=SS.UNDER_DB + under); g, soft, twin = None, [], ""
+    t = SS.track(CUT.sounds(st, pl), v["clock"], total, ep, p("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep, st.get("id") or ""), voice=v["wav"]); snd = AB.mix(t["path"], v["wav"], p("mix.wav"), under_db=SS.UNDER_DB + under, spans=units); g, soft, twin = None, [], ""
     try: g, soft, twin = SS.softer(snd, units)
     except Exception as e: log(f"Short {ep}: whether a line is drowned was not measured before its film was put together ({scrub(e)[:120]})", "WARN", ep)
     SS.loud(snd, twin); mst = AB.master(snd, units, [twin] if twin else None)
@@ -280,7 +280,15 @@ def heard(made, units):
     if bed_c is not None and bed_c < BED_MIN: bad.append("its music bed is missing from the finished file")
     bad += [f"a silence of the story is not silent ({min(quiet_):.0f} dB under the voices)"] if quiet_ and min(quiet_) < QUIET_DB else []
     if lu is None or lu < SOFTEST_LUFS: bad.append("nothing is heard in it" if lu is None else f"it is {lu:.1f} LUFS loud: hardly to be heard")
-    return "; ".join(bad), f"{lu or 0:.1f} LUFS{'' if lu and LUFS_BAND[0] <= lu <= LUFS_BAND[1] else f' (outside {LUFS_BAND[0]:g} to {LUFS_BAND[1]:g})'}, the softest line {min([d for d, _t in over] or [0]):.0f} dB over what lies under it, {len(miss)} of {len(found)} missing, {len(quiet_)} silences" + (f"; mixed again, what lies under it made softer, for the line {', '.join(repr(str(t)[:40]) for t in made['softer'])}" if made.get("softer") else "") + (f"; left out, no recording of {', '.join(made['left_out'])}" if made.get("left_out") else "")
+    heard_line = ""
+    try:
+        from whatifs import voiceheard as VH
+        chk = VH.check_file(made["path"], made["stems"]["voice"], units)      # the finished file itself, listened to against the script (27 Dec 2026)
+        if chk:
+            heard_line = "; " + chk["line"]
+            if chk["fail"]: bad.append(chk["bad_text"] + (", also after its sound was mixed again" if made.get("softer") else ""))
+    except Exception as e: log(f"a Short's finished file could not be listened to ({scrub(e)[:120]})", "WARN")
+    return "; ".join(bad), f"{lu or 0:.1f} LUFS{'' if lu and LUFS_BAND[0] <= lu <= LUFS_BAND[1] else f' (outside {LUFS_BAND[0]:g} to {LUFS_BAND[1]:g})'}, the softest line {min([d for d, _t in over] or [0]):.0f} dB over what lies under it, {len(miss)} of {len(found)} missing, {len(quiet_)} silences{heard_line}" + (f"; mixed again, what lies under it made softer, for the line {', '.join(repr(str(t)[:40]) for t in made['softer'])}" if made.get("softer") else "") + (f"; left out, no recording of {', '.join(made['left_out'])}" if made.get("left_out") else "")
 
 def file_gate(made, v, rec, ep):
     """What code measures in the finished file: its picture track and its sound. No model is asked."""

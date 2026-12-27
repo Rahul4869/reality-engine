@@ -331,7 +331,7 @@ def film(p, v, ep, wd, under=0.0):
     one table of colours for all of them (storygrade), joined; its words as a file of their own; its thumbnail from its own picture and the planner's words (field "thumb"). under = so many dB further below the voices."""
     from whatifs import art as ART, growth as GR, render as RN, shortab as AB, storygrade as GRADE
     fs, clock, total, at = p["film"]["script"], v["clock"], v["seconds"], lambda n: os.path.join(wd, n)
-    t = SS.track(fs, clock, total, ep, at("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep, p["id"]), voice=at("voice.wav")); snd = AB.mix(t["path"], at("voice.wav"), at("mix.wav"), under_db=SS.UNDER_DB + under); g, soft, twin = None, [], ""
+    t = SS.track(fs, clock, total, ep, at("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep, p["id"]), voice=at("voice.wav")); snd = AB.mix(t["path"], at("voice.wav"), at("mix.wav"), under_db=SS.UNDER_DB + under, spans=v["units"]); g, soft, twin = None, [], ""
     try: g, soft, twin = SS.softer(snd, v["units"])
     except Exception as e: log(f"set film {ep}: whether a line is drowned was not measured ({scrub(e)[:120]})", "WARN", ep)
     SS.loud(snd, twin); AB.master(snd, v["units"], [twin] if twin else None)
@@ -359,7 +359,7 @@ def heard(p, made, v, ep, wd):
     """THE VOICES ARE IN THE FINISHED FILM: the Shorts' own check (storyrun.heard). A film whose lines are drowned or missing is mixed once more, softer under them; when it still is, it is held. Returns its finding."""
     bad, found = STR.heard(made, v["units"])
     if not bad: return found
-    log(f"set film {ep}: {bad}: its sound is mixed once more, softer under the voices", "WARN", ep); again = film(p, v, ep, wd, under=3.0); made.update(again); bad, found = STR.heard(made, v["units"])
+    log(f"set film {ep}: {bad}: its sound is mixed once more, softer under the voices", "WARN", ep); again = film(p, v, ep, wd, under=4.0 if "not heard" in bad else 3.0); made.update(again); bad, found = STR.heard(made, v["units"])
     if bad: raise Held(f"its sound: {bad}")
     return found
 
