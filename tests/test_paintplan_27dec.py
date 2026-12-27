@@ -101,7 +101,7 @@ def test_sheets_good_ground_by_code_and_order(setting):
     names = [f["name"] for s in got for f in s["fields"]]
     assert len(names) == len(set(names)) == 28 and len(got) <= 14
     text = PP.order(by["fig_keeper"])
-    for corner in ("top left", "top right", "bottom left", "bottom right"): assert corner in text
+    for corner in ("top left", "top right", "bottom left", "bottom right"): assert corner in PP.order(by["faces_keeper"])   # 28 Dec: the figure sheet is a row of tall fields by number, the grid keeps its corners
     for f in by["fig_keeper"]["fields"]: assert f["text"] in text and f["name"] in text
     assert by["fig_keeper"]["look"] in text and "magenta" in text and PP.PAINT_STYLE in text
     assert PP.sheet_faults(GOOD_SHEETS["sheets"], PAPER, 14) == []

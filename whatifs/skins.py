@@ -13,6 +13,9 @@ SHEET_NAME = re.compile(r"^paint_[a-z0-9_]+_[a-z0-9_]+\.png$")                 #
 FIELD_NAME = re.compile(r"^paint_[a-z0-9_]+_[a-z0-9_]+_[a-z0-9_]+\.png$")     # one cut field of such a sheet
 HEAD_NAME = re.compile(r"^head_(.+)_(?:front|three|side)_(?:sly|joy|angry|shocked|worried|tender|strain|tired|closed)\.png$")
 HEADS_NAME = re.compile(r"^heads_(.+)_(?:front|three|side)\.json$")
+MOUTH_DEFAULT = (0.36, 0.58, 0.64, 0.75)   # the template box an unmeasured heads list carries for every feeling
+MOUTH_MAX_SHARE = 1.0 / 3.0                # a mouth box over a third of its face is a mis-measure, not a mouth
+MOUTH_DIFF_MIN = 12.0                      # how far (0 to 255) a painted mouth must stand from the skin round it
 WORDS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "SKIN_WORDS.json")
 PLACES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stage", "places.json")
 _WORDS = None
@@ -22,6 +25,131 @@ NO_ANSWER = "the look gave no answer"
 def on():
     """The painted skins switch (cell PLACE_SKINS_ON)."""
     return bool(S("PLACE_SKINS_ON", bool))
+
+
+def mouth_on():
+    """The measured-mouth switch (cell ART_MOUTH_ON): a painted head needs its own measured mouth box."""
+    return bool(S("ART_MOUTH_ON", bool))
+
+
+def head_parts(name):
+    """(person, view, feeling) of a head_<person>_<view>_<feeling>.png name, else None."""
+    n = str(name or "")
+    if not HEAD_NAME.match(n):
+        return None
+    parts = n[:-4].split("_")                    # head, person..., view, feeling
+    if len(parts) < 4 or parts[-2] not in HEAD_VIEWS or parts[-1] not in HEAD_FEELINGS:
+        return None
+    return "_".join(parts[1:-2]), parts[-2], parts[-1]
+
+
+def head_list_name(name):
+    """The heads list beside a head picture: heads_<person>_<view>.json, else ""."""
+    p = head_parts(name)
+    return f"heads_{p[0]}_{p[1]}.json" if p else ""
+
+
+def _box(v):
+    """A box as (x0, y0, x1, y1) shares: a list of four, a dict of x0/y0/x1/y1, or two points; else None."""
+    vals = None
+    if isinstance(v, dict):
+        keys = (("x0", "x_min", "left", "min_x"), ("y0", "y_min", "top", "min_y"),
+                ("x1", "x_max", "right", "max_x"), ("y1", "y_max", "bottom", "max_y"))
+        vals = []
+        for ks in keys:
+            got = next((v[k] for k in ks if v.get(k) is not None), None)
+            try:
+                vals.append(float(got))
+            except (TypeError, ValueError):
+                vals = None; break
+    elif isinstance(v, (list, tuple)) and len(v) == 4:
+        try:
+            vals = [float(x) for x in v]
+        except (TypeError, ValueError):
+            vals = None
+    elif isinstance(v, (list, tuple)) and len(v) == 2 and all(isinstance(p, (list, tuple)) and len(p) >= 2 for p in v):
+        try:
+            vals = [float(v[0][0]), float(v[0][1]), float(v[1][0]), float(v[1][1])]
+        except (TypeError, ValueError):
+            vals = None
+    if not vals or any(not (0.0 <= x <= 1.0) for x in vals) or not (vals[0] < vals[2] and vals[1] < vals[3]):
+        return None
+    return tuple(vals)
+
+
+def _face_box(entry):
+    """The face a mouth must stand in, as shares: the entry's own face, else its eyes widened down to
+    its chin, else the whole picture (a head picture is mostly face)."""
+    if not isinstance(entry, dict):
+        return None
+    if face := _box(entry.get("face")):
+        return face
+    if eyes := _box(entry.get("eyes")):
+        try:
+            chin = float(entry.get("chin"))
+        except (TypeError, ValueError):
+            chin = 1.0
+        if not 0.0 < chin <= 1.0:
+            chin = 1.0
+        x0, x1 = max(0.0, eyes[0] - (eyes[2] - eyes[0]) * 0.5), min(1.0, eyes[2] + (eyes[2] - eyes[0]) * 0.5)
+        if x1 > x0:
+            return (x0, 0.0, x1, chin)
+    return None
+
+
+def _mouth_bare(pic, box):
+    """True when no mouth is painted inside the box: the picture inside it is the same skin as the
+    ring round it (mean colour alike and no edge in it). Opaque pixels only, so a keyed field's
+    transparent ground never counts as the mouth or as its skin."""
+    from PIL import ImageStat
+    im = pic if pic.mode == "RGBA" else pic.convert("RGBA")
+    w, h = im.size
+    ix0, iy0 = max(0, round(box[0] * w)), max(0, round(box[1] * h))
+    ix1, iy1 = min(w, round(box[2] * w)), min(h, round(box[3] * h))
+    if ix1 - ix0 < 2 or iy1 - iy0 < 2:
+        return True
+    px, py = max(2, round((ix1 - ix0) * 0.15)), max(2, round((iy1 - iy0) * 0.15))
+    rx0, ry0, rx1, ry1 = max(0, ix0 - px), max(0, iy0 - py), min(w, ix1 + px), min(h, iy1 + py)
+    def mean(x0, y0, x1, y1, hole=False):
+        crop = im.crop((x0, y0, x1, y1)); cw = x1 - x0; sums, n = [0.0, 0.0, 0.0], 0
+        data = crop.get_flattened_data() if hasattr(crop, "get_flattened_data") else crop.getdata()
+        for i, p in enumerate(data):
+            if p[3] <= 128:
+                continue
+            if hole and ix0 <= x0 + i % cw < ix1 and iy0 <= y0 + i // cw < iy1:
+                continue
+            for q in range(3):
+                sums[q] += p[q]
+            n += 1
+        return [s / n for s in sums] if n else None
+    inside, ring = mean(ix0, iy0, ix1, iy1), mean(rx0, ry0, rx1, ry1, hole=True)
+    if inside is None or ring is None:
+        return True
+    diff = sum(abs(a - b) for a, b in zip(inside, ring)) / 3.0
+    spread = ImageStat.Stat(im.crop((ix0, iy0, ix1, iy1)).convert("L")).stddev[0]
+    return diff < MOUTH_DIFF_MIN and spread < MOUTH_DIFF_MIN
+
+
+def mouth_fault(entry, pic=None):
+    """Why this face has no measured mouth box, else "": the box in its list entry (or a points dict's
+    "mouth") is missing or unreadable, the template default, outside its face, over a third of its
+    face, or bare skin where it stands. `pic` is its PIL picture (None: no sharp test)."""
+    if not mouth_on():
+        return ""
+    raw = entry.get("mouth") if isinstance(entry, dict) and "mouth" in entry else entry
+    box = _box(raw)
+    if box is None:
+        return "no measured mouth box stands beside it"
+    if all(abs(a - b) <= 1e-6 for a, b in zip(box, MOUTH_DEFAULT)):
+        return "its mouth box is the default box, not measured for this face"
+    face = _face_box(entry) or (0.0, 0.0, 1.0, 1.0)
+    if box[0] < face[0] or box[1] < face[1] or box[2] > face[2] or box[3] > face[3]:
+        return "its mouth box lies outside the face"
+    if (box[2] - box[0]) * (box[3] - box[1]) > (face[2] - face[0]) * (face[3] - face[1]) * MOUTH_MAX_SHARE:
+        return "its mouth box is larger than a third of the face"
+    if pic is not None and _mouth_bare(pic, box):
+        return "its mouth box stands on bare skin: no mouth is painted inside it"
+    return ""
 
 
 def _slug(x):

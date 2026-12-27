@@ -1,0 +1,1306 @@
+"""A LONG FILM MADE OF PAINTINGS: a finished script and its clock become painter sheets, painted shots and silent.mp4 by paintshot, shared over the machines like the stage's scenes. See docs/CURRENT/SYSTEM.md."""
+from __future__ import annotations
+
+import copy, hashlib, json, math, multiprocessing as _mp, os, re, shutil, subprocess, tempfile
+
+from whatifs.core import S, log, scrub
+
+LAST = {"drawn": [], "kept": [], "notes": []}      # what the last film() did, by segment, as comicstage.LAST does by scene
+
+
+def on():
+    """Is the painted road on (the cell PAINTED_ON)? Off, nothing here is asked or drawn."""
+    return bool(S("PAINTED_ON", bool))
+
+
+def _staged(script):
+    return isinstance(script, dict) and script.get("drawer") == "stage"
+
+
+def _desk(p, script):
+    """A desk paper that says it is painted (on the paper, its plan or its script, the word true)."""
+    if not isinstance(p, dict) or not p.get("desk"):
+        return False
+    for d in (p, p.get("plan") if isinstance(p.get("plan"), dict) else {}, script if isinstance(script, dict) else {},
+              (script.get("paper") or {}) if isinstance(script, dict) and isinstance(script.get("paper"), dict) else {}):
+        if isinstance(d, dict) and d.get("painted") is True:
+            return True
+    return False
+
+
+def wanted(p, script):
+    """May this film be made as paintings: the cell on, the film one the pipeline writes itself (its drawer is the stage) or a desk paper that says painted, and the way back not already taken on an earlier job."""
+    if not on() or not isinstance(script, dict):
+        return False
+    if script.get("painted") is None and "painted" in script:
+        return False
+    return _staged(script) or _desk(p, script)
+
+
+def is_painted(script):
+    """Is this script a painted film (its painted place stands, however the cell stands today)?"""
+    painted = (script or {}).get("painted") if isinstance(script, dict) else None
+    return isinstance(painted, dict)
+
+
+def paint_asks_inr(most=False):
+    """paintplan's two asks (the sheets, the shots) at today's prices: usual, or each call at its smallest room (most) as the purse sizes it."""
+    from whatifs import comicwrite as CW, paintplan as PP
+    if not most:
+        return round(CW.inr(PP.SHEETS_INR) + CW.inr(PP.SHOTS_INR), 2)
+    total = 0.0
+    for amt, system in ((PP.SHEETS_INR, PP.sheets_system()), (PP.SHOTS_INR, PP.shots_system([]))):
+        total += CW.most(PP.PAINT_ROLE, system, "", CW.sized(PP.PAINT_ROLE, amt, system, ""))
+    return round(total, 2)
+
+
+def _ask_most(step, sheets=()):
+    from whatifs import comicwrite as CW, paintplan as PP
+    if step == PP.SHEETS_STEP:
+        return CW.most(PP.PAINT_ROLE, PP.sheets_system(), "", CW.sized(PP.PAINT_ROLE, PP.SHEETS_INR, PP.sheets_system(), ""))
+    return CW.most(PP.PAINT_ROLE, PP.shots_system(list(sheets or ())), "", CW.sized(PP.PAINT_ROLE, PP.SHOTS_INR, PP.shots_system(list(sheets or ())), ""))
+
+
+def _fps(script=None):
+    """Pictures a second of a painted film: the rate its script keeps, else comicstage.out_fps()'s (STAGE_OUT_FPS)."""
+    from whatifs import comicstage as CG
+    raw = (script or {}).get("out_fps") if isinstance(script, dict) else None
+    try:
+        n = int(str(raw).strip())
+    except (TypeError, ValueError):
+        n = None
+    return n if n in CG.OUT_OK else CG.out_fps()
+
+
+def _row_for_line(script, i):
+    for r in (script or {}).get("rows") or []:
+        if isinstance(r, dict) and r.get("line") == i:
+            return r
+    rows = (script or {}).get("rows") or []
+    return rows[i] if isinstance(i, int) and 0 <= i < len(rows) and isinstance(rows[i], dict) else {}
+
+
+def _clock_of(v):
+    """The voice clock held in v ({"clock", ...}), v itself when it is a clock, a list of (t0, t1), else None. The voice's units are never the clock: the maker's units and a machine's clock alone must give the same shot times."""
+    if isinstance(v, dict):
+        c = v.get("clock")
+        if isinstance(c, (dict, list, tuple)) and (not isinstance(c, dict) or "words" in c or "lines" in c):
+            return c
+        if "words" in v or "lines" in v:
+            return v
+    if isinstance(v, (list, tuple)):
+        return v
+    return None
+
+
+def _clock_line_times(clock, n):
+    """[(t0, t1)] of n lines from the clock alone (comicwrite.times, or (t0, t1) pairs), or None where the clock does not hold n lines."""
+    if not n or clock is None:
+        return None
+    out = None
+    if isinstance(clock, dict):
+        try:
+            from whatifs import comicwrite as CW
+            T, _end = CW.times(clock)
+            if len(T) == n:
+                out = [(round(float(a), 3), round(float(b), 3)) for a, b in T]
+        except Exception:
+            out = None
+    elif isinstance(clock, (list, tuple)):
+        parsed = []
+        for x in clock:
+            if isinstance(x, (list, tuple)) and len(x) == 2 and all(isinstance(y, (int, float)) and not isinstance(y, bool) for y in x):
+                parsed.append((round(float(x[0]), 3), round(float(x[1]), 3)))
+            elif isinstance(x, dict):
+                a = next((x[k] for k in ("t0", "start", "s") if isinstance(x.get(k), (int, float)) and not isinstance(x.get(k), bool)), None)
+                b = next((x[k] for k in ("t1", "end", "e") if isinstance(x.get(k), (int, float)) and not isinstance(x.get(k), bool)), None)
+                if a is not None and b is not None:
+                    parsed.append((round(float(a), 3), round(float(b), 3)))
+        if len(parsed) == n:
+            out = parsed
+    if out:
+        out[0] = (0.0, out[0][1])
+        out = [(a, b if b > a else round(a + 0.1, 3)) for a, b in out]
+        out = [(out[i - 1][1] if i and a < out[i - 1][1] else a, b) for i, (a, b) in enumerate(out)]
+    return out
+
+
+def _clock_end(clock):
+    if isinstance(clock, dict):
+        words = clock.get("words") or []
+        try:
+            return float(words[-1]["t1"]) if words else 0.0
+        except Exception:
+            return 0.0
+    if isinstance(clock, (list, tuple)) and clock:
+        try:
+            return float(clock[-1][-1]) if isinstance(clock[-1], (list, tuple)) else float(clock[-1].get("t1") or 0)
+        except Exception:
+            return 0.0
+    return 0.0
+
+
+def _plan_secs(plan):
+    if isinstance(plan, list):
+        return sum(float((p or {}).get("secs") or 0) for p in plan if isinstance(p, dict))
+    return float((plan or {}).get("secs") or 0) if isinstance(plan, dict) else 0.0
+
+
+def line_times(script, v=None):
+    """[(start, end)] of every line from the clock alone (never the voice's units, so the maker and a machine with {"clock", "seconds"} cut the film alike): the first line at the film's first picture, each end the next line's start, the last the film's end."""
+    lines = (script or {}).get("lines") or []
+    painted = (script or {}).get("painted") if isinstance(script, dict) else None
+    plans = painted.get("plans") if isinstance(painted, dict) else None
+    n = len(lines) or len(plans or [])
+    if not n:
+        return []
+    clock = _clock_of(v)
+    out = _clock_line_times(clock, n)
+    if out:
+        total = 0.0
+        if isinstance(v, dict) and isinstance(v.get("seconds"), (int, float)) and float(v["seconds"]) > 0:
+            total = float(v["seconds"])
+        total = total or _clock_end(clock) or out[-1][1]
+        fixed = [(a, out[i + 1][0] if i + 1 < n else total) for i, (a, _b) in enumerate(out)]
+        return [(a, b if b > a else round(a + 0.1, 3)) for a, b in fixed]
+    out, at = [], 0.0
+    for i in range(n):
+        dur = _plan_secs(plans[i]) if plans and i < len(plans) else 2.0
+        dur = dur if dur > 0 else 2.0
+        out.append((round(at, 3), round(at + dur, 3)))
+        at += dur
+    return out
+
+
+def _shot_line_idxs(shot, i, n_lines):
+    """The 0-based lines a shot covers: its own "lines" (1-based in clock shots), else its own place (one shot a line, the old way)."""
+    raw = (shot or {}).get("lines") if isinstance(shot, dict) else None
+    if isinstance(raw, (list, tuple)) and raw:
+        out = sorted({int(x) - 1 for x in raw if isinstance(x, int) and not isinstance(x, bool) and 1 <= int(x) <= n_lines})
+        if out:
+            return out
+    return [i] if 0 <= i < n_lines else []
+
+
+def shot_times(script, v=None):
+    """[(t0, t1)] of every shot: THE one function that gives the shot times, from the clock and the shots only (a shot's own t0/t1, else its lines' clock starts). Every caller (the maker with its units, a machine with {"clock", "seconds"} alone) gets the same times, so the same file names. The first shot begins at 0, the last ends at the film's end, no gap and no overlap: each end is the next shot's start."""
+    painted = (script or {}).get("painted") if isinstance(script, dict) else None
+    shots = (painted or {}).get("shots") or []
+    plans = (painted or {}).get("plans") or []
+    n = len(shots) or len(plans)
+    if not n:
+        return []
+    lines = (script or {}).get("lines") or []
+    clock = _clock_of(v)
+    line_ts = _clock_line_times(clock, len(lines)) if lines else None
+    last_t1 = None
+    for s in shots:
+        if isinstance(s, dict) and isinstance(s.get("t1"), (int, float)) and not isinstance(s.get("t1"), bool):
+            last_t1 = float(s["t1"])
+    if last_t1 is not None and last_t1 > 0:
+        total = last_t1
+    elif isinstance(v, dict) and isinstance(v.get("seconds"), (int, float)) and float(v["seconds"]) > 0:
+        total = float(v["seconds"])
+    else:
+        total = _clock_end(clock) or (line_ts[-1][1] if line_ts else 0.0)
+    starts, prev_start, cum = [], 0.0, 0.0
+    for i in range(n):
+        shot = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}
+        t0 = shot.get("t0") if isinstance(shot.get("t0"), (int, float)) and not isinstance(shot.get("t0"), bool) else None
+        if t0 is None:
+            idxs = _shot_line_idxs(shot, i, len(lines))
+            if idxs and line_ts:
+                t0 = line_ts[idxs[0]][0]
+            elif line_ts and i < len(line_ts):
+                t0 = line_ts[i][0]
+        if t0 is None:
+            t0 = cum
+        t0 = float(t0)
+        if i == 0:
+            t0 = 0.0
+        t0 = max(prev_start, t0) if i else t0
+        starts.append(round(t0, 3))
+        prev_start = t0
+        cum += _plan_secs(plans[i]) if i < len(plans) else 0.0
+    out = []
+    for i in range(n):
+        b = starts[i + 1] if i + 1 < n else (total if total > starts[i] else starts[i] + (_plan_secs(plans[i]) if i < len(plans) and _plan_secs(plans[i]) > 0 else 2.0))
+        out.append((starts[i], round(float(b), 3) if b > starts[i] else round(starts[i] + 0.1, 3)))
+    return out
+
+
+def paper_shots(script, v=None, idxs=None):
+    """The finished script as paintplan reads it (one shot a line, with the clock's seconds), for all lines or only idxs."""
+    lines = (script or {}).get("lines") or []
+    times = line_times(script, v)
+    out = []
+    for i in (range(len(lines)) if idxs is None else idxs):
+        if not 0 <= i < len(lines):
+            continue
+        l, r = lines[i] if isinstance(lines[i], dict) else {}, _row_for_line(script, i)
+        cam = r.get("camera") if isinstance(r.get("camera"), dict) else {}
+        a, b = times[i] if i < len(times) else (0.0, 2.0)
+        out.append({"n": i + 1, "line": i, "who": str(l.get("who") or ""), "place": str(l.get("place") or r.get("place") or r.get("set") or ""),
+                    "say": str(l.get("say") or ""), "seen": str(l.get("seen") or r.get("wants") or l.get("say") or ""),
+                    "size": str(l.get("size") or cam.get("size") or "whole"), "secs": round(max(0.1, b - a), 3),
+                    **({"climax": True} if l.get("climax") or r.get("climax") else {})})
+    return out
+
+
+def _dump(p, script, wd):
+    """script.json written and kept (setfilm._store), and the paper kept with it: what a killed job leaves is what the next job resumes from."""
+    os.makedirs(wd, exist_ok=True)
+    with open(os.path.join(wd, "script.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(script, f)
+    from whatifs import setfilm as SF
+    SF._store(p, "script", wd, ["script.json"])
+    try:
+        from whatifs import comicfilm as CF
+        CF._keep(p)
+    except Exception:
+        pass
+
+
+def _purse(p, after="voice"):
+    """paintplan's purse on this film: spent and open orders on its books, what is still to come after `after` kept, and the film's stop."""
+    from whatifs import comicfilm as CF, comicwrite as CW
+    return CW.Purse(p["id"], spent=lambda ep: CF._had(p["id"]), keep=float(CF.rest_inr(p, after) or 0), stop=float(CF.stop(p, after) or 0))
+
+
+def _fallback(p, script, wd, why):
+    """THE WAY BACK, in one log line: no painted plan stands, the film goes the stage's way inside the same money stop (its skins' price asked first; no room waits, as today)."""
+    from whatifs import comicfilm as CF
+    log(f"comic film {p['id']}: the painted way back: {why}: the stage way is taken", "WARN", p["id"])
+    script["painted"] = None
+    p["painted_fallback"] = True
+    try:
+        from whatifs import paintbuy as PB, storyrun as STR
+        cap = max(0, S("SKINS_FILM_MAX", int))
+        need = 2 * cap * (PB.sheet_inr() + 2 * STR.look_inr()) if S("PLACE_SKINS_ON", bool) else 0.0
+        fits = CF._fits(p, need, "voice")
+    except Exception:
+        fits = True
+    _dump(p, script, wd)
+    if not fits:
+        raise CF.Waits(f"money: the stage way after the painted way back does not fit the film's stop: the next job goes on from here")
+    return None
+
+
+def _eyes(v):
+    if isinstance(v, list):
+        return [e for e in v if isinstance(e, dict) and all(k in e for k in ("up", "low", "skin"))]
+    if isinstance(v, dict):
+        out = []
+        for side in ("left", "right"):
+            e = v.get(side)
+            if isinstance(e, dict) and e.get("upper") and e.get("lower"):
+                up, low = e["upper"], e["lower"]      # paintbuy measures each lid's middle: the lid paintlive draws is that middle drawn across the eye
+                w = 0.055
+                out.append({"up": [[round(float(up[0]) - w, 4), float(up[1])], [round(float(up[0]) + w, 4), float(up[1])]],
+                            "low": [[round(float(low[0]) - w, 4), float(low[1])], [round(float(low[0]) + w, 4), float(low[1])]],
+                            "skin": [(float(up[0]) + float(low[0])) / 2, (float(up[1]) + float(low[1])) / 2]})
+        return out
+    return []
+
+
+def _mouth_pt(v):
+    if isinstance(v, dict) and all(isinstance(v.get(k), (int, float)) for k in ("x0", "y0", "x1", "y1")):
+        return [round((v["x0"] + v["x1"]) / 2, 4), round((v["y0"] + v["y1"]) / 2, 4)]
+    if isinstance(v, (list, tuple)) and len(v) == 2 and all(isinstance(x, (int, float)) for x in v):
+        return [float(v[0]), float(v[1])]
+    return None
+
+
+def _files(fields, sheets=()):
+    """paintplan.plan's files from the measured fields: paintbuy's points become the lids, mouth point and hair polygon paintshot reads. Sheets a newer paintplan may carry (layouts and the like) are passed through untouched in the plans."""
+    ground_by = {}
+    for s in sheets or ():
+        for f in (s or {}).get("fields") or ():
+            if isinstance(f, dict):
+                ground_by[str(f.get("name") or "")] = s.get("ground")
+    out = {}
+    for name, f in (fields or {}).items():
+        if not isinstance(f, dict) or not f.get("pic"):
+            continue
+        pts = f.get("points") if isinstance(f.get("points"), dict) else {}
+        info = {"pic": f["pic"], "ground": f.get("ground") or ground_by.get(name) or "green", "eyes": _eyes(pts.get("eyes"))}
+        mouth = _mouth_pt(pts.get("mouth"))
+        if mouth:
+            info["mouth"] = mouth
+        if isinstance(pts.get("chest"), (list, tuple)) and len(pts["chest"]) == 2:
+            info["chest"] = [float(pts["chest"][0]), float(pts["chest"][1])]
+        hair = pts.get("hair")
+        if isinstance(hair, dict) and isinstance(hair.get("still"), list):
+            info["hair"] = hair
+        elif isinstance(hair, (list, tuple)) and len(hair) >= 3:
+            info["hair"] = {"still": [list(x) for x in hair if isinstance(x, (list, tuple))]}
+        out[name] = info
+    return out
+
+
+def _mark_mouth(plan, files):
+    """The speaking faces' mouth fields, marked with their resting pull so the drawer can follow the voice's level of the line."""
+    if isinstance(plan, list):
+        return [_mark_mouth(p, files) for p in plan if isinstance(p, dict)]
+    by_pic = {}
+    for info in (files or {}).values():
+        if isinstance(info, dict) and info.get("mouth") and info.get("pic"):
+            by_pic.setdefault(info["pic"], info["mouth"])
+    for layer in plan.get("layers") or []:
+        if not isinstance(layer, dict):
+            continue
+        mouth = by_pic.get(layer.get("pic"))
+        layers = [layer]
+        if isinstance(layer.get("poses"), list):
+            layers = [q for q in layer["poses"] if isinstance(q, dict)]
+            mouth = None
+        for one in layers:
+            if isinstance(one.get("poses"), list):
+                continue
+            m = by_pic.get(one.get("pic")) if mouth is None else mouth
+            if not m:
+                continue
+            for f in one.get("fields") or []:
+                if isinstance(f, dict) and f.get("kind") == "pull" and isinstance(f.get("at"), (list, tuple)) and len(f["at"]) == 2 \
+                        and abs(float(f["at"][0]) - m[0]) < 1e-6 and abs(float(f["at"][1]) - m[1]) < 1e-6:
+                    f["_mouth"] = True
+                    f["_base_d"] = list(f.get("d") or [0, 0])
+    return plan
+
+
+def _unkey(plan):
+    """A field paintbuy cut is already keyed (its ground is transparency in its PNG): paintlive must not key it again from its colours, or the ground comes back as opaque black."""
+    def walk(x):
+        if isinstance(x, dict):
+            if "pic" in x:
+                x.pop("green", None); x.pop("magenta", None)
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, (list, tuple)):
+            for v in x:
+                walk(v)
+    walk(plan)
+    return plan
+
+
+def _adjust(plan, dur, fps, shot=None):
+    if isinstance(plan, list):      # a shot with cuts: paintplan.plan gives one plan a view, each with its own secs and its own clock from 0
+        return [_adjust(p, float((p or {}).get("secs") or dur), fps, shot) for p in plan]
+    plan = _unkey(copy.deepcopy(plan))
+    plan["secs"] = round(float(dur), 3)
+    plan["fps"] = int(fps)
+    for src in (shot or {},):
+        for k in ("hits", "layout"):
+            if isinstance(src, dict) and k in src and k not in plan:
+                plan[k] = copy.deepcopy(src[k])
+    return plan
+
+
+def _safe_plan(row, files, sheets, dur, fps):
+    """The safe shot (place, being alive, slow push) as a plan, or None where even that cannot stand."""
+    from whatifs import paintplan as PP
+    shot = None
+    if hasattr(PP, "_safe_shot"):
+        try:
+            shot = PP._safe_shot(row, list(sheets or ()), secs_hint=float(dur))
+        except Exception:
+            shot = None
+    if shot is None:
+        place = next((n for n, f in (files or {}).items() if isinstance(f, dict) and f.get("pic")), None)
+        alive = next((n for n, f in (files or {}).items() if isinstance(f, dict) and f.get("pic")), None)
+        shot = {"n": row.get("n"), "secs": float(dur), "layers": ([{"place": place}] if place else []) + ([{"alive": alive, "size": "whole", "at": "centre"}] if alive else []),
+                "camera": "push", "words": row.get("who") or ""}
+    try:
+        return _mark_mouth(_adjust(PP.plan(shot, files, list(sheets or ())), dur, fps, shot), files)
+    except Exception:
+        return None
+
+
+def _plan_for(row, shot, files, sheets, dur, fps):
+    from whatifs import paintplan as PP
+    try:
+        return _mark_mouth(_adjust(PP.plan(shot, files, list(sheets or ())), dur, fps, shot), files)
+    except Exception as e:
+        log(f"a painted shot could not be planned ({scrub(e)[:100]}): the safe shot is drawn", "WARN")
+        return _safe_plan(row, files, sheets, dur, fps)
+
+
+def _main_being(paper):
+    from whatifs import paintplan as PP
+    if hasattr(PP, "_hero"):
+        try:
+            return PP._hero(paper) or ""
+        except Exception:
+            pass
+    who = [str(r.get("who") or "").strip().lower() for r in paper or () if str(r.get("who") or "").strip()]
+    return max(set(who), key=who.count) if who else ""
+
+
+def _sheet_pays(p, need):
+    from whatifs import comicfilm as CF
+    try:
+        CF._pays(p, "a painted sheet", float(need), "pictures")
+        return True
+    except Exception:
+        return False
+
+
+def _safe_clock_shots(paper, sheets, clock):
+    """The safe shots over the clock when the shots ask fails: paintplan's own safe clock shot a group (one line, part of a long line, or two short lines), numbered in order."""
+    from whatifs import paintplan as PP
+    times = PP._line_times(paper, clock)
+    groups = PP._clock_groups(paper, times)
+    orders = PP._order_ns(paper)
+    out = []
+    for gi, g in enumerate(groups):
+        s = PP._safe_clock_shot(g, paper, times, list(sheets or ()),
+                                follows_order=any(paper[i].get("n") in orders for i in g["lines"] if 0 <= i < len(paper)))
+        s["n"] = gi + 1
+        out.append(s)
+    return out
+
+
+def _row_for_shot(script, paper, i):
+    """The paper row a shot is made from: its first covered line's row, else the shot's own place in the old one-shot-a-line way."""
+    painted = (script or {}).get("painted") or {}
+    shots = painted.get("shots") or []
+    idxs = _shot_line_idxs(shots[i] if i < len(shots) else {}, i, len((script or {}).get("lines") or []))
+    if idxs and idxs[0] < len(paper or ()):
+        return paper[idxs[0]]
+    if 0 <= i < len(paper or ()):
+        return paper[i]
+    return {"n": i + 1, "line": i, "who": "", "place": ""}
+
+
+def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+    """After the voices and the clock, in the place of the stage's own steps: the painter's sheets asked, bought one by one inside the film's purse (each kept at once, so a killed job pays nothing twice), cut and measured; then the shots asked with the clock. All of it stands in script["painted"] = {"sheets", "fields": {name: {"pic", points}}, "shots", "plans"} and is stored. None = the way back (script["painted"] is None, the stage way is taken)."""
+    if not wanted(p, script):
+        return None
+    from whatifs import comicfilm as CF, paintbuy as PB, paintplan as PP
+    os.makedirs(wd, exist_ok=True)
+    out = str(p.get("out") or "")
+    painted = script.get("painted") if isinstance(script.get("painted"), dict) else {"sheets": [], "fields": {}, "shots": [], "plans": []}
+    script["painted"] = painted
+    fields = painted.setdefault("fields", {})
+    if out.startswith("paint-"):
+        sid = out[len("paint-"):]
+        ready_ids = {str(s.get("id") or "") for s in painted.get("sheets") or () if isinstance(s, dict) and s.get("ready")}
+        if sid not in ready_ids and sid not in (p.get("painted_lost") or []):
+            p.setdefault("painted_lost", []).append(sid)
+            log(f"comic film {p['id']}: the painted sheet {sid} was paid by a job that was killed: it is not bought again", "WARN", p["id"])
+        CF._back_in(p)
+    paper = paper_shots(script, v)
+    clock = _clock_of(v)
+    if not painted.get("sheets"):
+        try:
+            sheets = PP.sheets(paper, _purse(p, "voice"), ask)
+        except Exception as e:
+            if "money" in str(e):
+                raise CF.Waits(f"money: {scrub(e)[:160]}")
+            return _fallback(p, script, wd, f"its painter sheets were not asked ({scrub(e)[:120]})")
+        painted["sheets"] = [dict(s) for s in sheets or ()]
+        _dump(p, script, wd)
+    sheets = painted["sheets"]
+    if not sheets:
+        return _fallback(p, script, wd, "no painter sheets were asked")
+    lost = set(str(x) for x in (p.get("painted_lost") or ()))
+    for sh in sheets:
+        if not isinstance(sh, dict):
+            continue
+        sid = str(sh.get("id") or "")
+        if not sid or sid in lost or sh.get("ready"):
+            continue
+        names = [str(f.get("name") or "") for f in sh.get("fields") or () if isinstance(f, dict)]
+        if names and all(n in fields for n in names):
+            sh["ready"] = True
+            continue
+        try:
+            CF._pays(p, f"the painted sheet {sid}", PB.sheet_inr(), "pictures")
+        except CF.Held as e:
+            raise CF.Waits(str(e))
+        CF._sent(p, f"paint-{sid}")
+        rec = PB.sheet_ready(p["id"], dict(sh, text=PP.order(sh)), wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look)
+        CF._back_in(p)
+        if rec.get("ready"):
+            sh["ready"] = True
+            pts = rec.get("points") or []
+            for j, f in enumerate(rec.get("fields") or ()):
+                if not isinstance(f, dict) or not f.get("ok"):
+                    continue
+                rel = os.path.relpath(str(f["file"]), wd)
+                fields[str(f["name"])] = {"pic": rel.replace(os.sep, "/"), "points": pts[j] if isinstance(pts, list) and j < len(pts) and isinstance(pts[j], dict) else {},
+                                          "ground": sh.get("ground") or "green"}
+            try:
+                from whatifs import setfilm as SF
+                names_list = [os.path.relpath(str(rec["sheet_file"]), wd)] if rec.get("sheet_file") else []
+                names_list += [os.path.relpath(str(f["file"]), wd) for f in rec.get("fields") or () if isinstance(f, dict) and f.get("file")]
+                if names_list:
+                    SF._store(p, f"paint-{sid}", wd, names_list, {"sheet": sid})
+            except Exception as e:
+                log(f"comic film {p['id']}: the painted sheet {sid} was not kept as an archive ({scrub(e)[:100]})", "WARN", p["id"])
+        else:
+            sh["ready"] = False
+            sh["fault"] = str(rec.get("fault") or "not usable")[:200]
+        _dump(p, script, wd)
+    ready = [s for s in sheets if isinstance(s, dict) and s.get("ready")]
+    main = _main_being(paper)
+    if main and not any(str(s.get("kind") or "") == "figure" and str(s.get("of") or "").lower() == main.lower() for s in ready):
+        return _fallback(p, script, wd, f"its main being {main} has no figure sheet")
+    if len(ready) * 4 < len(sheets) * 3:
+        return _fallback(p, script, wd, f"only {len(ready)} of {len(sheets)} painter sheets are usable")
+    fps = _fps(script)
+    script["out_fps"] = fps
+    files = _files(fields, sheets)
+    if not painted.get("shots"):
+        try:
+            shots = PP.shots(paper, ready, _purse(p, "voice"), ask, clock=clock) if clock is not None else PP.shots(paper, ready, _purse(p, "voice"), ask)
+        except Exception as e:
+            if "money" in str(e):
+                raise CF.Waits(f"money: {scrub(e)[:160]}")
+            try:
+                shots = _safe_clock_shots(paper, ready, clock)
+            except Exception:
+                shots = []
+            if not shots:
+                return _fallback(p, script, wd, f"its painted shots were not asked ({scrub(e)[:120]})")
+            log(f"comic film {p['id']}: its painted shots could not be asked ({scrub(e)[:100]}): the safe shots are drawn", "WARN", p["id"])
+        painted["shots"] = [dict(s) if isinstance(s, dict) else s for s in shots or ()]
+        _dump(p, script, wd)      # the paid shots are kept before any plan is made: a killed job asks them once
+    shots = painted.get("shots") or []
+    times = shot_times(script, v)
+    plans = []
+    painted["plans"] = plans
+    for i, shot in enumerate(shots):
+        dur = float(times[i][1] - times[i][0]) if i < len(times) else float((shot or {}).get("secs") or 2.0)
+        row = _row_for_shot(script, paper, i)
+        plan = _plan_for(row, shot if isinstance(shot, dict) else {}, files, ready, dur, fps)
+        plans.append(plan)
+        _dump(p, script, wd)      # each plan kept at once: a killed job plans only what is missing
+    if len(plans) != len(shots) or not plans or any(pl is None for pl in plans):
+        return _fallback(p, script, wd, "a painted shot has no plan")
+    p["painted_fields"] = len(fields)
+    _dump(p, script, wd)
+    return script
+
+
+def replan(p, script, idxs, words=(), v=None, wd=None, ask=None):
+    """New shots for the named lines (paintplan asked once more, with their words), planned again; only the changed lines come back. No room: nothing asked, nothing changed. Lines are named, shots are replaced: a shot covering a named line (one line, part of a long line, or two short ones) is asked again over the whole clock and replaced only where the new shot covers exactly its lines, so the film's times never move. Shots without clock times (the old way) are asked a line at a time as before."""
+    if not is_painted(script) or not idxs:
+        return []
+    from whatifs import comicfilm as CF, paintplan as PP
+    painted = script["painted"]
+    sheets = [s for s in painted.get("sheets") or () if isinstance(s, dict) and s.get("ready")]
+    if v is None and wd:
+        try:
+            with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f:
+                v = json.load(f)
+        except Exception:
+            v = None
+    paper_all = paper_shots(script, v)
+    clock = _clock_of(v)
+    todo = sorted({int(i) for i in idxs if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(paper_all)})
+    if not todo:
+        return []
+    try:
+        CF._pays(p, "the painted shots again", _ask_most(PP.SHOTS_STEP, sheets), "check")
+    except Exception as e:
+        log(f"comic film {p['id']}: the painted shots were not asked again ({scrub(e)[:120]})", "WARN", p["id"])
+        return []
+    extra = " ".join(str(w or "").strip() for w in (words or ()) if str(w or "").strip())
+    files = _files(painted.get("fields") or {}, painted.get("sheets") or ())
+    fps = _fps(script)
+    old_shots = painted.get("shots") or []
+    clock_shots = clock is not None and any(isinstance(s, dict) and isinstance(s.get("t0"), (int, float)) for s in old_shots)
+    if clock_shots:
+        todo_shots = [si for si, s in enumerate(old_shots) if set(_shot_line_idxs(s, si, len(paper_all))) & set(todo)]
+        if not todo_shots:
+            return []
+        sub = []
+        for i, r in enumerate(paper_all):
+            r = dict(r)
+            if extra and i in todo:
+                r["seen"] = f"{r.get('seen') or ''} [viewer: {extra}]".strip()
+            sub.append(r)
+        try:
+            new = PP.shots(sub, sheets, _purse(p, "check"), ask, clock=clock)
+        except Exception as e:
+            log(f"comic film {p['id']}: the painted shots could not be asked again ({scrub(e)[:120]})", "WARN", p["id"])
+            return []
+        matched = []
+        for si in todo_shots:
+            want = set(_shot_line_idxs(old_shots[si], si, len(paper_all)))
+            cand = next((s for s in new or () if isinstance(s, dict) and set(_shot_line_idxs(s, len(matched), len(paper_all))) == want), None)
+            if cand is not None:
+                matched.append((si, cand))
+        if not matched:
+            return []
+        for si, cand in matched:
+            painted["shots"][si] = cand
+        if wd:
+            _dump(p, script, wd)      # the paid shots are kept before they are planned again
+        times = shot_times(script, v)
+        changed = []
+        for si, cand in matched:
+            dur = float(times[si][1] - times[si][0]) if si < len(times) else float(cand.get("secs") or 2.0)
+            plan = _plan_for(_row_for_shot(script, paper_all, si), cand, files, sheets, dur, fps)
+            if plan is None:
+                continue
+            plans = painted.setdefault("plans", [])
+            while len(plans) <= si:
+                plans.append(None)
+            if plan != plans[si]:
+                plans[si] = plan
+                changed += [li for li in _shot_line_idxs(cand, si, len(paper_all)) if li in todo]
+                if wd:
+                    _dump(p, script, wd)
+        return sorted(set(changed))
+    times = shot_times(script, v)
+    sub = []
+    for i in todo:
+        r = dict(paper_all[i])
+        if extra:
+            r["seen"] = f"{r.get('seen') or ''} [viewer: {extra}]".strip()
+        sub.append(r)
+    try:
+        new = PP.shots(sub, sheets, _purse(p, "check"), ask)
+    except Exception as e:
+        log(f"comic film {p['id']}: the painted shots could not be asked again ({scrub(e)[:120]})", "WARN", p["id"])
+        return []
+    changed = []
+    for j, shot in enumerate(new or ()):
+        if j >= len(todo) or not isinstance(shot, dict):
+            continue
+        i = todo[j]
+        if shot.get("n") not in (None, i + 1):
+            continue
+        dur = float(times[i][1] - times[i][0]) if i < len(times) else float(shot.get("secs") or 2.0)
+        plan = _plan_for(paper_all[i], shot, files, sheets, dur, fps)
+        if plan is None:
+            continue
+        plans = painted.setdefault("plans", [])
+        while len(plans) <= i:
+            plans.append(None)
+        if plan != plans[i]:
+            plans[i] = plan
+            if i < len(painted.get("shots") or ()):
+                painted["shots"][i] = shot
+            changed.append(i)
+            if wd:
+                _dump(p, script, wd)
+    return changed
+
+
+def mend(p, script, ev, wd, ask=None):
+    """What the viewer or the check named, by scene, row, line, place or picture, as new shots for those lines. Returns how many dB further the bed lies (a line not heard, as today)."""
+    under = 0.0
+    lines, words = set(), []
+    rows = script.get("rows") or []
+    def add_row(i):
+        if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(rows) and isinstance(rows[i], dict):
+            li = rows[i].get("line")
+            lines.add(int(li) if isinstance(li, int) and not isinstance(li, bool) else i)
+        elif isinstance(i, int) and not isinstance(i, bool):
+            lines.add(i)
+    for m in (ev or {}).get("mend") or []:
+        if not isinstance(m, dict):
+            continue
+        if str(m.get("why") or "").strip():
+            words.append(str(m["why"]).strip())
+        if isinstance(m.get("scene"), int):
+            add_row(m["scene"])
+            if isinstance(m.get("row"), int):
+                add_row(m["row"])
+        elif isinstance(m.get("row"), int):
+            add_row(m["row"])
+        elif isinstance(m.get("line"), int):
+            under = 3.0
+            lines.add(int(m["line"]))
+        elif "place" in m:
+            for i, r in enumerate(rows):
+                if isinstance(r, dict) and (r.get("place") == m["place"] or r.get("set") == m["place"]):
+                    add_row(i)
+        elif isinstance(m.get("picture"), int):
+            add_row(m["picture"])
+    if lines:
+        replan(p, script, sorted(lines), words, wd=wd, ask=ask)
+    return under
+
+
+# ------------------------------------------------------------------ segments, files, shares
+def _cuts_of(plan, shot, frames, fps):
+    """Frame offsets inside one shot where its views begin: seconds a plain cut names, a view's own "secs" shared in order, or a cut's at/t (a frac of the shot)."""
+    raw = None
+    for src in (plan or {}, shot or {}):
+        if isinstance(src, dict) and isinstance(src.get("cuts"), (list, tuple)):
+            raw = src["cuts"]
+            break
+    if not raw:
+        return []
+    vals, cum = [], 0.0
+    for c in raw:
+        try:
+            if isinstance(c, dict):
+                if c.get("secs") is not None and c.get("at") is None and c.get("t") is None:
+                    cum += float(c["secs"])
+                    vals.append(cum)
+                    continue
+                v = c.get("at", c.get("t", c.get("second", c.get("sec"))))
+                if v is None:
+                    continue
+                v = float(v) * frames / fps if c.get("frac") is not None else float(v)
+            else:
+                v = float(c)
+        except (TypeError, ValueError):
+            continue
+        vals.append(v)
+    return sorted({int(round(v * fps)) for v in vals if 0 < v * fps < frames})
+
+
+def segments(script, v=None):
+    """One segment a shot (or a view in it): its plan, its frames in the film and in its shot. A shot whose plan is a LIST (paintplan.plan on a shot with cuts) gives one segment a view, each view its own plan and its own clock from 0 (shot_from is the view's first frame). The views partition the film's pictures, so nothing is gained or lost at a cut. Shot times come from shot_times alone."""
+    painted = (script or {}).get("painted") or {}
+    plans, shots = painted.get("plans") or [], painted.get("shots") or []
+    times = shot_times(script, v)
+    fps = _fps(script)
+    if not times:
+        return []
+    total = float(times[-1][1])
+    bounds = [int(round(times[i][0] * fps)) for i in range(len(times))] + [int(round(total * fps))]
+    bounds = [max(bounds[i - 1], b) if i else b for i, b in enumerate(bounds)]
+    bounds[-1] = int(round(total * fps))
+    out = []
+    for i, plan in enumerate(plans):
+        if i >= len(bounds) - 1:
+            break
+        a, b = bounds[i], bounds[i + 1]
+        shot = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}
+        if isinstance(plan, list) and plan:
+            views = [p if isinstance(p, dict) else {"secs": 0, "layers": []} for p in plan]
+            dur_s = float(times[i][1] - times[i][0])
+            edges, cum, prev = [a], 0.0, a
+            for p in views[:-1]:
+                cum += float(p.get("secs") or 0)
+                edge = int(round((times[i][0] + cum) * fps)) if dur_s else prev
+                edge = min(b, max(prev, edge))
+                edges.append(edge); prev = edge
+            edges.append(b)
+            for j, vp in enumerate(views):
+                if edges[j + 1] <= edges[j]:
+                    continue
+                out.append({"shot": i, "seg": j, "view": j, "from": edges[j], "to": edges[j + 1], "frames": edges[j + 1] - edges[j],
+                            "shot_from": edges[j], "fps": fps, "start_s": round(edges[j] / fps, 3), "plan": vp})
+            continue
+        offs = [0] + _cuts_of(plan, shot, b - a, fps) + [b - a]
+        for j in range(len(offs) - 1):
+            if offs[j + 1] <= offs[j]:
+                continue
+            out.append({"shot": i, "seg": j, "view": j, "from": a + offs[j], "to": a + offs[j + 1], "frames": offs[j + 1] - offs[j],
+                        "shot_from": a, "fps": fps, "start_s": round((a + offs[j]) / fps, 3), "plan": plan if isinstance(plan, dict) else {}})
+    return out
+
+
+def _pics_of(plan):
+    out = set()
+    def walk(x):
+        if isinstance(x, dict):
+            if isinstance(x.get("pic"), str):
+                out.add(x["pic"])
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, (list, tuple)):
+            for v in x:
+                walk(v)
+    walk(plan)
+    return sorted(out)
+
+
+def _drawer_fp():
+    h = hashlib.md5()
+    for name in ("paintlive", "poses", "paintshot", "paintfilm"):
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py"), "rb") as f:
+                h.update(name.encode() + b"\0" + f.read() + b"\0")
+        except OSError:
+            h.update(name.encode())
+    return h.hexdigest()[:12]
+
+
+def segment_name(seg, idx):
+    """A segment's file name for ever: a fingerprint of its plan, its pictures and the drawer (the same name = the same pictures, on every machine)."""
+    plan = seg.get("plan") or {}
+    payload = {"plan": {k: plan.get(k) for k in ("layers", "cam", "sweep", "sparks", "shut", "rain", "shade", "w", "h", "secs")},
+               "fps": seg.get("fps"), "frames": seg.get("frames"), "at": seg.get("from", 0) - seg.get("shot_from", 0),
+               "pics": _pics_of(plan), "drawer": _drawer_fp()}
+    return f"pscene{idx:03d}_" + hashlib.md5(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()[:12] + ".mp4"
+
+
+def files(script, v=None):
+    """The file name of each segment, in order."""
+    return [segment_name(s, i) for i, s in enumerate(segments(script, v))]
+
+
+def shares(script, v, n):
+    """[the segments of machine 0, ...]: longest first, each to the machine with the fewest pictures so far; the same on every machine."""
+    segs = segments(script, v)
+    load, whose = [0] * max(1, int(n)), [set() for _ in range(max(1, int(n)))]
+    for i in sorted(range(len(segs)), key=lambda i: (-segs[i]["frames"], i)):
+        m = load.index(min(load))
+        load[m] += segs[i]["frames"]
+        whose[m].add(i)
+    return whose
+
+
+def machines(script, v=None):
+    """How many machines a painted film is spread over, by the painted seconds a picture (cell PAINT_FRAME_S, whatifs/cloud_paint.frame_s) over the stage's SHARE_S."""
+    from whatifs import cloud_paint as CP, comicstage as CG
+    total = sum(s["frames"] for s in segments(script, v))
+    return max(1, math.ceil(total * CP.frame_s() / CG.SHARE_S))
+
+
+# ------------------------------------------------------------------ the voice's level, for a speaking mouth
+def mouth_factor(wave, rate, t, ref=None, words=()):
+    """How open a speaking mouth is at second t: the voice's own level there (40 ms RMS against the film's speaking level), a little open in a pause between words, shut in silence away from words. words = [(from,to)] of the line."""
+    try:
+        t, rate = float(t), float(rate)
+    except (TypeError, ValueError):
+        return 1.0
+    if wave is None or not len(wave) or rate <= 0:
+        return 1.0 if any(a <= t < b for a, b in words or ()) else 0.2
+    import numpy as np
+    a = np.asarray(wave, dtype=np.float64).ravel()
+    n = max(1, int(round(0.04 * rate)))
+    i, j = max(0, int(t * rate) - n // 2), min(len(a), int(t * rate) + n // 2)
+    lvl = float(np.sqrt(np.mean(a[i:j] ** 2))) if j > i else 0.0
+    if ref is None:
+        step = max(1, int(round(0.01 * rate)))
+        m = len(a) // step
+        r = np.sqrt(np.mean(a[:m * step].reshape(m, step) ** 2, axis=1)) if m else np.array([lvl])
+        s = np.sort(r)[::-1]
+        ref = float(np.sqrt(np.mean(s[:max(1, int(np.ceil(len(s) / 4)))] ** 2))) if len(s) else 0.0
+    if not ref or ref <= 1e-12:
+        return 1.0 if any(a0 <= t < b for a0, b in words or ()) else 0.2
+    return round(0.12 + 0.88 * min(1.5, lvl / ref), 4)
+
+
+def _voice_data(wd, v):
+    path = os.path.join(wd, "voice.wav")
+    wave, rate = None, 0
+    try:
+        import soundfile as sf
+        wave, rate = sf.read(path, dtype="float32")
+        if getattr(wave, "ndim", 1) > 1:
+            wave = wave.mean(1)
+    except Exception:
+        wave, rate = None, 0
+    ref = None
+    if wave is not None and len(wave):
+        import numpy as np
+        step = max(1, int(round(0.01 * rate))) if rate else 1
+        m = len(wave) // step
+        if m:
+            r = np.sqrt(np.mean(np.asarray(wave[:m * step], dtype=np.float64).reshape(m, step) ** 2, axis=1))
+            s = np.sort(r)[::-1]
+            ref = float(np.sqrt(np.mean(s[:max(1, int(np.ceil(len(s) / 4)))] ** 2)))
+    words = []
+    clock = (v or {}).get("clock") or {}
+    for w in clock.get("words") or []:
+        if isinstance(w, dict) and w.get("w"):
+            words.append((float(w["t0"]), float(w["t1"])))
+    return {"wave": wave, "rate": rate, "ref": ref, "words": words}
+
+
+def _walk_layers(layer):
+    if hasattr(layer, "F"):
+        yield layer
+    if hasattr(layer, "P"):
+        for q in layer.P or ():
+            sub = q.get("layer") if isinstance(q, dict) else None
+            if sub is not None and hasattr(sub, "F"):
+                yield sub
+
+
+def _apply_mouth(layers, voice, t):
+    if not layers:
+        return
+    factor = mouth_factor(voice.get("wave") if voice else None, (voice or {}).get("rate") or 0, t,
+                          (voice or {}).get("ref"), (voice or {}).get("words") or ())
+    for layer in layers:
+        for one in _walk_layers(layer):
+            for g in getattr(one, "F", []) or []:
+                f = g.get("f") if isinstance(g, dict) else None
+                if isinstance(f, dict) and f.get("_mouth"):
+                    base = f.get("_base_d") or f.get("d") or [0, 0]
+                    f["d"] = [round(float(base[0]) * factor, 6), round(float(base[1]) * factor, 6)]
+                    f["when"] = {}
+
+
+def _draw_segment(seg, dest, wd, voice=None):
+    """One segment as its own file, in the one shape all film pieces have (comicstage.code_words): its raw pictures piped to ffmpeg as they are drawn (no frame files), written beside, then put in its place."""
+    from whatifs import comicstage as CG, paintlive as PL, paintshot as PS
+    plan = _unkey(copy.deepcopy(seg["plan"]))
+    plan["fps"] = int(seg.get("fps") or plan.get("fps") or 30)
+    PS.check(plan)
+    layers = [PL.layer(x, wd, int(plan.get("w") or 1920), int(plan.get("h") or 1080)) for x in plan.get("layers") or []]
+    part = str(dest) + ".part.mp4"
+    base = int(seg.get("from", 0)) - int(seg.get("shot_from", 0))
+    fps = int(seg.get("fps") or plan["fps"])
+    errf = tempfile.TemporaryFile()
+    proc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
+                             "-s", f"{int(plan.get('w') or 1920)}x{int(plan.get('h') or 1080)}", "-r", f"{fps:g}", "-i", "pipe:0",
+                             *CG.code_words(fps), part], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=errf)
+    try:
+        for n in range(int(seg["frames"])):
+            t = (int(seg.get("from", 0)) + n) / fps
+            _apply_mouth(layers, voice, t)
+            proc.stdin.write(PL.draw(plan, layers, base + n))
+        proc.stdin.close(); proc.wait()
+        if proc.returncode:
+            errf.seek(0)
+            raise RuntimeError(f"its file could not be written: {errf.read().decode('utf-8', 'replace').strip()[-400:]}")
+        os.replace(part, dest)
+    except (BrokenPipeError, OSError) as e:
+        if proc.poll() is None: proc.kill()
+        raise RuntimeError(f"its file could not be written: {scrub(e)[:200]}")
+    finally:
+        if proc.poll() is None: proc.kill(); proc.wait()
+        try: proc.stdin.close()
+        except Exception: pass
+        errf.close()
+        if os.path.exists(part):
+            os.remove(part)
+
+
+def _safe_segment_plan(seg, script, v):
+    painted = script.get("painted") or {}
+    files = _files(painted.get("fields") or {}, painted.get("sheets") or ())
+    ready = [s for s in painted.get("sheets") or () if isinstance(s, dict) and s.get("ready")]
+    paper = paper_shots(script, v)
+    row = _row_for_shot(script, paper, int(seg.get("shot") or 0))
+    dur = float((seg.get("plan") or {}).get("secs") or 2.0)
+    plan = _safe_plan(row, files, ready, dur, int(seg.get("fps") or _fps(script)))
+    if plan is None:
+        from whatifs import paintshot as PS
+        plan = PS.film([PS.piece("sky")], secs=dur, camera={"push": [1.02, 1.08]}, fps=int(seg.get("fps") or _fps(script)))
+    return plan
+
+
+def fetch_fields(script, wd, p=None):
+    """The measured field pictures into this machine's wd (the kept store first, then this film's own per-sheet archives)."""
+    from whatifs import skins as SK
+    painted = (script or {}).get("painted") or {}
+    fields = painted.get("fields") or {}
+    for f in fields.values():
+        if not isinstance(f, dict) or not f.get("pic"):
+            continue
+        dest = os.path.join(wd, str(f["pic"]))
+        if os.path.isfile(dest):
+            continue
+        os.makedirs(os.path.dirname(dest) or wd, exist_ok=True)
+        try:
+            if SK._fetch(os.path.basename(dest), dest):
+                continue
+        except Exception:
+            pass
+        if p:
+            for s in painted.get("sheets") or ():
+                if not isinstance(s, dict):
+                    continue
+                try:
+                    from whatifs import setfilm as SF
+                    SF._back(p, wd, f"paint-{s.get('id')}")
+                except Exception:
+                    pass
+                if os.path.isfile(dest):
+                    break
+    return fields
+
+
+def film(p, script, v, wd, share=None, store=True):
+    """The silent film from the painted plans, at comicstage.out_fps()'s rate: one file a segment, kept and not drawn twice (its fingerprint is its name), each kept at once on the store; share=(k, n) draws only machine k's segments and joins nothing."""
+    out = os.path.join(wd, "silent.mp4")
+    parts = out + ".scenes"
+    os.makedirs(parts, exist_ok=True)
+    LAST.update(drawn=[], kept=[], notes=[])
+    segs, names = segments(script, v), files(script, v)
+    if not segs:
+        raise RuntimeError("no painted segments to draw: the painted plan is empty")
+    voice = _voice_data(wd, v)
+    mine = list(range(len(segs))) if share is None else sorted(shares(script, v, share[1])[share[0]])
+    for idx in mine:
+        dest = os.path.join(parts, names[idx])
+        if os.path.isfile(dest):
+            LAST["kept"].append(idx)
+            continue
+        try:
+            _draw_segment(segs[idx], dest, wd, voice)
+        except Exception as e:
+            log(f"a painted shot could not be drawn ({scrub(e)[:140]}): the safe shot is drawn", "WARN")
+            safe = dict(segs[idx], plan=_safe_segment_plan(segs[idx], script, v))
+            _draw_segment(safe, dest, wd, voice)
+        LAST["drawn"].append(idx)
+        if p and store:
+            from whatifs import setfilm as SF
+            SF._store(p, f"pscene{idx:03d}", wd, [os.path.join("silent.mp4.scenes", names[idx])], {"file": names[idx], "shot": segs[idx]["shot"]})
+    if share is not None:
+        return ""
+    paths = [os.path.join(parts, n) for n in names]
+    missing = [n for n in names if not os.path.isfile(os.path.join(parts, n))]
+    if missing:
+        raise RuntimeError(f"{len(missing)} painted segments are missing")
+    lst = out + ".list.txt"
+    with open(lst, "w", encoding="utf-8", newline="\n") as f:
+        f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in paths))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy", "-an", "-movflags", "+faststart", out], check=True, timeout=900)
+    return out
+
+
+_PART_VOICE = None      # the voice of a part's workers (a fork inherits it; part() sets it before its pool starts)
+
+
+def _part_init():
+    import cv2 as _cv2
+    _cv2.setNumThreads(1)          # one process a processor, each with one cv2 thread: the processes are the parallelism
+
+
+def _part_task(task):
+    """One segment in a worker (the safe shot on a failure): (idx, ok, fault)."""
+    global _PART_VOICE
+    idx, seg, dest, wd, script, v = task
+    if _PART_VOICE is None: _PART_VOICE = _voice_data(wd, v)      # a spawned worker loads the voice once, on its first segment
+    try:
+        try:
+            _draw_segment(seg, dest, wd, _PART_VOICE)
+        except Exception:
+            _draw_segment(dict(seg, plan=_safe_segment_plan(seg, script, v)), dest, wd, _PART_VOICE)
+        return idx, True, ""
+    except Exception as e:
+        return idx, False, scrub(e)[:140]
+
+
+def part(p, script, v, wd, k):
+    """Machine k's share (stage.yml's four take theirs in turn, as stagejob.part does for the stage): its missing segments, longest first, drawn one per processor and kept at once as each comes home."""
+    global _PART_VOICE
+    fetch_fields(script, wd, p)
+    segs, names = segments(script, v), files(script, v)
+    every = shares(script, v, machines(script, v))
+    mine = set()
+    if k < len(every):
+        mine = set().union(*[every[j] for j in range(k, len(every), 4)]) if every else set()
+    parts = os.path.join(wd, "silent.mp4.scenes")
+    os.makedirs(parts, exist_ok=True)
+    voice = _voice_data(wd, v); _PART_VOICE = voice
+    missing = [i for i in sorted(mine, key=lambda i: (-segs[i]["frames"], i)) if not os.path.isfile(os.path.join(parts, names[i]))]
+    made, failed = 0, []
+
+    def done(idx, ok, err):
+        nonlocal made
+        if not ok:
+            failed.append(idx)
+            log(f"painted segment {idx} was not drawn ({err})", "WARN", p["id"] if isinstance(p, dict) else None)
+            return
+        if p:
+            from whatifs import setfilm as SF
+            SF._store(p, f"pscene{idx:03d}", wd, [os.path.join("silent.mp4.scenes", names[idx])], {"file": names[idx], "shot": segs[idx]["shot"]})
+        made += 1
+
+    tasks = [(i, segs[i], os.path.join(parts, names[i]), wd, script, v) for i in missing]
+    procs = min(int(os.cpu_count() or 1), len(tasks))
+    if procs > 1:      # spawned, never forked: a fork after the parent's own drawing threads have run can strand its children
+        with _mp.get_context("spawn").Pool(processes=procs, initializer=_part_init) as pool:
+            for idx, ok, err in pool.imap_unordered(_part_task, tasks, chunksize=1):
+                done(idx, ok, err)
+    else:
+        for task in tasks:
+            idx, ok, err = _part_task(task); done(idx, ok, err)
+    failed.sort()
+    return {"ok": not failed, "made": made, "failed": failed}
+
+
+# ------------------------------------------------------------------ hits, the strongest shot, covers
+def _hits_of_shot(shot, plan):
+    """A shot's hits where it gives them: the shot's, else its (first view's) plan's - the views of a cut shot share the shot's hits, so they are read once."""
+    for src in (shot if isinstance(shot, dict) else {}, plan if isinstance(plan, dict) else {},
+                plan[0] if isinstance(plan, list) and plan and isinstance(plan[0], dict) else {}):
+        if isinstance(src.get("hits"), (list, tuple)):
+            return src["hits"]
+    return None
+
+
+def hits(script, v=None):
+    """The shots' hits in the film's seconds, [[seconds, sound]] sorted: a clock hit stands in the film's seconds under "t" with "what" and is never moved again; an older hit (a second, or "at" with "sound") stands in its shot. A hit outside its shot is dropped with a log line. Where a shot gives no hits, its first covered line's row sound lands on its hit frame (where the stage's deeds went)."""
+    painted = (script or {}).get("painted") or {}
+    shots, plans = painted.get("shots") or [], painted.get("plans") or []
+    times = shot_times(script, v)
+    lines = script.get("lines") or []
+    out = []
+    for i in range(len(plans)):
+        a, b = times[i] if i < len(times) else (0.0, _plan_secs(plans[i]) or 2.0)
+        dur = b - a
+        idxs = _shot_line_idxs(shots[i] if i < len(shots) else {}, i, len(lines))
+        row = _row_for_line(script, idxs[0]) if idxs else {}
+        raw = _hits_of_shot(shots[i] if i < len(shots) else {}, plans[i])
+        mine = []
+        if isinstance(raw, (list, tuple)):
+            for h in raw:
+                if isinstance(h, dict) and "what" in h:
+                    name = str(h.get("what") or "").strip()
+                    try:
+                        t = float(h.get("t"))
+                    except (TypeError, ValueError):
+                        continue
+                    if not name:
+                        continue
+                    if not (a - 1e-9 <= t <= b + 1e-9):
+                        log(f"a painted hit '{name}' at {t:g} s is outside its shot ({a:g} to {b:g} s): it is dropped", "WARN")
+                        continue
+                    mine.append((round(t, 3), name))
+                    continue
+                if isinstance(h, dict):
+                    name = str(h.get("sound") or h.get("name") or h.get("hit_sound") or h.get("effect") or row.get("sound") or row.get("hit_sound") or "thud_soft").strip()
+                    raw_t = h.get("at", h.get("t", h.get("second", h.get("sec", 0))))
+                    try:
+                        rt = float(raw_t)
+                    except (TypeError, ValueError):
+                        continue
+                    t = rt if h.get("abs") is not None else a + rt
+                else:
+                    try:
+                        t, name = a + float(h), str(row.get("sound") or "thud_soft").strip()
+                    except (TypeError, ValueError):
+                        continue
+                if not name:
+                    continue
+                if not (a - 1e-9 <= t <= b + 1e-9):
+                    log(f"a painted hit '{name}' at {t:g} s is outside its shot ({a:g} to {b:g} s): it is dropped", "WARN")
+                    continue
+                mine.append((round(t, 3), name))
+        if not mine and str(row.get("sound") or "").strip():
+            at = None
+            try:
+                from whatifs import comicshots as CS
+                at = CS.hit_at(row, dur)
+            except Exception:
+                at = None
+            mine = [(round(a + (at if at is not None else dur * 0.45), 3), str(row["sound"]).strip())]
+        out += mine
+    return sorted(out)
+
+
+def _shot_scores(script, v=None):
+    painted = (script or {}).get("painted") or {}
+    times = shot_times(script, v)
+    hs = hits(script, v)
+    lines, shots = script.get("lines") or [], painted.get("shots") or []
+    out = []
+    for i in range(len(painted.get("plans") or ())):
+        a, b = times[i] if i < len(times) else (0.0, 0.0)
+        idxs = _shot_line_idxs(shots[i] if i < len(shots) else {}, i, len(lines))
+        score = 0.0
+        for li in idxs:
+            line = lines[li] if li < len(lines) and isinstance(lines[li], dict) else {}
+            row = _row_for_line(script, li)
+            if line.get("climax"):
+                score += 100
+            if isinstance(row, dict) and row.get("climax"):
+                score += 100
+            cam = row.get("camera") if isinstance(row, dict) and isinstance(row.get("camera"), dict) else {}
+            if cam.get("size") in ("face", "waist", "eyes", "close"):
+                score += 2
+        mine = [(t, n) for t, n in hs if a - 1e-9 <= t < b]
+        score += 10 * len(mine)
+        if any(re.search(r"slap|bang|slam|crash|thud|hit|fall", n) for _t, n in mine):
+            score += 5
+        out.append(score - i * 0.001)
+    return out
+
+
+def strongest(script, v=None):
+    """The strongest shot of the film: a hit of the climax first (its line's climax, then its hits)."""
+    scores = _shot_scores(script, v)
+    return max(range(len(scores)), key=lambda i: scores[i]) if scores else 0
+
+
+def _main_face_ref(script, wd):
+    """The main being's own face sheet as a reference picture: its first kept face field lying in wd, or None where no faces sheet of his stands."""
+    painted = (script or {}).get("painted") if isinstance(script, dict) else None
+    if not isinstance(painted, dict):
+        return None
+    main = _main_being(paper_shots(script, None)).lower()
+    if not main:
+        return None
+    fields = painted.get("fields") or {}
+    for s in painted.get("sheets") or ():
+        if not isinstance(s, dict) or not s.get("ready") or str(s.get("kind") or "") != "faces" or str(s.get("of") or "").strip().lower() != main:
+            continue
+        for f in s.get("fields") or ():
+            info = fields.get(str((f or {}).get("name") or "")) if isinstance(f, dict) else None
+            pic = (info or {}).get("pic") if isinstance(info, dict) else None
+            if pic:
+                path = os.path.join(wd, str(pic))
+                if os.path.isfile(path):
+                    return path
+    return None
+
+
+def covers(p, script, wd):
+    """The covers of a painted film: BOUGHT loud through the road that stands (LOUD_COVER_ON, the story writer's COVER_IDEAS, inside the film's purse, with the main being's own face sheet as the reference picture). A still of a strongest shot at full size, never a stage drawing, is only the way back when the purse or the seller refuses - and the log says so."""
+    from PIL import Image, ImageDraw, ImageEnhance
+    from whatifs import comicfilm as CF, drawn as DR, growth as GR, loudcover as LC
+    loud_one, why = None, ""
+    if on() and LC.on():
+        try:
+            ref = _main_face_ref(script, wd)
+            cands = LC.make(p, script, wd, ref)
+            chosen = LC.pick(cands, wd, p.get("id")) if cands else []
+        except Exception as e:
+            why, chosen = f"the loud cover road failed ({scrub(e)[:120]})", []
+        if len(chosen) >= 2:
+            return chosen[:2]
+        if chosen:
+            loud_one = os.path.join(wd, "loud_one.jpg")
+            shutil.copyfile(chosen[0], loud_one)
+        if not why:
+            why = "the loud cover road gave fewer than two covers: the purse or the seller refused"
+    elif on():
+        why = "the loud cover road is off (LOUD_COVER_ON)"
+    if on():
+        log(f"comic film {p.get('id')}: a painted film's covers fall back to stills, the way back: {why}", "WARN", p.get("id"))
+    try:
+        with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f:
+            v = json.load(f)
+    except Exception:
+        v = {"clock": {}, "seconds": 0}
+    times = shot_times(script, v)
+    ranked = sorted(range(len(times)), key=lambda i: -_shot_scores(script, v)[i]) if times else [0]
+    num = re.search(r"\d[\d,]*", str(p.get("title") or ""))
+    words = ""
+    try:
+        words = CF._cover_words(p, script, wd)
+    except Exception:
+        words = ""
+    if not words:
+        words = (num.group(0) if num else GR.thumb_words(str(p.get("title") or ""), 3)).upper()
+    out = []
+    for k in range(int(getattr(CF, "COVERS", 2))):
+        i = ranked[min(k, len(ranked) - 1)] if ranked else 0
+        a, b = times[i] if i < len(times) else (0.0, 2.0)
+        shot = os.path.join(wd, f"cover{k + 1}.png")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{(a + b) / 2:.3f}", "-i", os.path.join(wd, "film.mp4"),
+                        "-frames:v", "1", shot], check=True, timeout=300)
+        with Image.open(shot) as src:
+            im = ImageEnhance.Color(src.convert("RGB")).enhance(1.15)
+        if im.size != (1920, 1080):
+            im = im.resize((1920, 1080), Image.LANCZOS)
+        dr = ImageDraw.Draw(im)
+        font = DR.font(190)
+        while dr.textlength(words, font=font) > 1780 and font.size > 60:
+            font = DR.font(int(font.size * 0.9))
+        dr.text((50 if not k else 1870 - dr.textlength(words, font=font), 30), words, font=font,
+                fill=(255, 210, 63), stroke_width=12, stroke_fill=(23, 15, 28))
+        os.remove(shot)
+        f = os.path.join(wd, f"cover{k + 1}.jpg")
+        im.save(f, quality=92)
+        out.append(f)
+    if loud_one and out:
+        shutil.copyfile(loud_one, out[0])
+    return out

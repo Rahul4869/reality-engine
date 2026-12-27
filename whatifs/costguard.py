@@ -571,13 +571,20 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
     pic = CF.picture_inr()
     from whatifs import storyrun as STR
     look = STR.look_inr()
-    if S("PAINTED_ON", bool):      # painted sheets (paintbuy): one wide sheet a four fields, bought once and kept; it replaces the pictures and the skins lines, which are not bought for a painted film
+    if S("PAINTED_ON", bool):      # painted sheets (paintbuy): PAINT_SHEETS_MAX wide sheets a film, bought once and kept; it replaces the pictures and the skins lines, which are not bought for a painted film
         import math as _math
+        from whatifs import core as _core
         from whatifs import paintbuy as PB
-        fields_n = (CF.pictures_most({}) if pictures is None else int(pictures)) + (max(0, S("SKINS_FILM_MAX", int)) if S("PLACE_SKINS_ON", bool) else 0)
-        n_sheets = int(_math.ceil(fields_n / 4)) if fields_n > 0 else 0
+        if "PAINT_SHEETS_MAX" in _core.DEFAULTS:
+            try:
+                n_sheets = max(0, int(S("PAINT_SHEETS_MAX", int)))
+            except Exception:
+                n_sheets = 0
+        else:
+            fields_n = (CF.pictures_most({}) if pictures is None else int(pictures)) + (max(0, S("SKINS_FILM_MAX", int)) if S("PLACE_SKINS_ON", bool) else 0)
+            n_sheets = int(_math.ceil(fields_n / 4)) if fields_n > 0 else 0
         unit = PB.sheet_inr() + look
-        L.append(_step_line("painted_sheets", "painted sheets: one wide picture of four fields a sheet, cut, checked and measured once; a bad sheet ordered once more with its fault named, then given up; kept sheets are never bought again", n_sheets, unit, "visuals", "sellers.buy+models.ask_vision", most_n=2 * n_sheets, most_unit=unit))
+        L.append(_step_line("painted_sheets", "painted sheets: one wide picture a sheet (PAINT_SHEETS_MAX sheets a film), cut, checked and measured once and one in five again usually, a bad sheet ordered once more with its fault named then given up, all twice at most; kept sheets are never bought again", round(n_sheets * 1.2, 4), unit, "visuals", "sellers.buy+models.ask_vision", most_n=2 * n_sheets, most_unit=unit))
     else:
         L.append(_step_line("pictures", "the pictures the film buys, the wide seller at its bound", CF.pictures_most({}) if pictures is None else int(pictures), pic, "visuals", "sellers.buy"))
         if S("PLACE_SKINS_ON", bool):
@@ -628,6 +635,13 @@ def month_lines(n_long=20, n_short=20, now=None):
     skins_m = next((x["most_inr"] for x in long_m if x["key"] == "skins"), 0.0)
     long_usual = sum(x["usual_inr"] for x in long_u) - skins_u
     long_most = sum(x["most_inr"] for x in long_m) - skins_m
+    if S("PAINTED_ON", bool):      # while painted films stand, the month counts paintplan's two asks and the painted sheets, not the stage's shots or moments (the list carries the sheets already)
+        from whatifs import paintfilm as PF
+        by_u = {x["key"]: x for x in long_u}; by_m = {x["key"]: x for x in long_m}
+        asks_u = PF.paint_asks_inr() if "paint_sheets" not in by_u and "paint_shots" not in by_u else 0.0
+        asks_m = PF.paint_asks_inr(most=True) if "paint_sheets" not in by_m and "paint_shots" not in by_m else 0.0
+        long_usual += asks_u - float(by_u.get("writing_shots", {}).get("usual_inr") or 0) - float(by_u.get("writing_moments", {}).get("usual_inr") or 0)
+        long_most += asks_m - float(by_m.get("writing_shots", {}).get("most_inr") or 0) - float(by_m.get("writing_moments", {}).get("most_inr") or 0)
     short_usual = sum(x["usual_inr"] for x in short_steps())
     short_most = sum(x["most_inr"] for x in short_steps(most=True))
     weeks = 30 / 7

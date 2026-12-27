@@ -107,7 +107,7 @@ def _seed(seed):
 def _stand_in(kind, text, path, start, seed):
     """Offline: the picture or the clip a kind would give, drawn by code (media's own stand-ins) - no seller is asked."""
     from whatifs import media as MD
-    w, h = FAKE_SIZE[::-1] if kind == "pic_google_wide" else FAKE_SIZE; sd = seed if seed is not None else text
+    w, h = FAKE_SIZE[::-1] if kind in ("pic_google_wide", "pic_google_wide2k") else FAKE_SIZE; sd = seed if seed is not None else text
     if SK.KINDS[kind]["ext"] == "png" and "THE GROUND: " in text:      # loose pieces on their flat ground (storypiece)
         from whatifs import stagefilm as SF
         return SF.fake_drawing(path, w, h, text)

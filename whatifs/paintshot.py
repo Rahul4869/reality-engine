@@ -18,7 +18,14 @@ def living(pic, near=.6, green=0, magenta=0, mask=None, hair=None, cloth=None, b
     return {"pic": pic, "near": near, "size": size, "shift": list(shift), "fields": F + list(moves), "lids": list(eyes), "dots": list(dots), **({"green": 1} if green else {}), **({"magenta": 1} if magenta else {}), **({"mask": mask} if mask else {})}
 
 
-def poses(*p, near=.5): return {"near": near, "poses": list(p)}
+def stand(pic, path, near=.5, pin=(.5, .5), **k):
+    """A thing or a figure that stands or goes: path [[t, x, y, how many pictures high, degrees], ...]; pin is the place in the painting that stands there; cell [i, n] takes one field of a sheet."""
+    return {"pic": pic, "near": near, "path": path, "pin": list(pin), **k}
+
+
+def poses(*p, near=.5):
+    """One being in painted poses: two to eight pictures, each with its own time t; the reader refuses more than eight."""
+    return {"near": near, "poses": list(p)}
 
 
 def piece(name, **k): assert name in PIECES, f"no piece {name}: {', '.join(PIECES)}"; return {"piece": name, **k}
@@ -29,8 +36,14 @@ def blinks(at, down=.12, stay=.05, up=.18):
     return [[0, 0]] + [k for t in at for k in ([t, 0], [t + down, 1], [t + down + stay, 1], [t + down + stay + up, 0])]
 
 
-def film(layers, secs, camera=None, light=(), blink=(), shut=None, rain=None, sparks=(), shade=None, w=1920, h=1080, fps=60):
-    return {"w": w, "h": h, "fps": fps, "secs": secs, "layers": list(layers), "cam": camera or {"push": [1.02, 1.08]}, "sweep": list(light), "sparks": list(sparks), "shut": shut or blinks(blink), **({"rain": rain} if rain else {}), **({"shade": shade} if shade else {})}
+def view(t, layers=None, camera=None, look=None, soft=None, sparks=None, light=None, fine=None):
+    """One view of a film from second t on: its own layers, or a closer look [x, y, how many times] into the same picture (fine: at most so many times finer it is drawn for it, 1.1 if not said); soft [n, r] puts the first n layers out of focus. The clock runs on, so one sound can lie under all views."""
+    return {"t0": t, **{k: v for k, v in (("layers", layers), ("cam", camera), ("look", look), ("soft", soft), ("sparks", sparks), ("sweep", light), ("fine", fine)) if v is not None}}
+
+
+def film(layers, secs, camera=None, light=(), blink=(), shut=None, rain=None, sparks=(), shade=None, w=1920, h=1080, fps=60, cuts=()):
+    assert not cuts or cuts[0]["t0"] == 0 and all(a["t0"] < b["t0"] < secs for a, b in zip(cuts, cuts[1:])), "the first view starts at 0, the others follow in order"
+    return {**({"cuts": list(cuts)} if cuts else {}), "w": w, "h": h, "fps": fps, "secs": secs, "layers": list(layers), "cam": camera or {"push": [1.02, 1.08]}, "sweep": list(light), "sparks": list(sparks), "shut": shut or blinks(blink), **({"rain": rain} if rain else {}), **({"shade": shade} if shade else {})}
 
 
 def check(P):
@@ -53,6 +66,7 @@ def check(P):
             if L["piece"] not in PIECES: raise ValueError(f"no piece {L['piece']}: {', '.join(PIECES)}")
         elif "poses" in L:
             if not isinstance(L["poses"], list) or len(L["poses"]) < 2: raise ValueError("a poses layer needs at least two poses")
+            if len(L["poses"]) > 8: raise ValueError("a poses layer holds at most eight pictures")
             for q in L["poses"]:
                 if not isinstance(q, dict) or not isinstance(q.get("pic"), str) or not q["pic"]: raise ValueError("a pose has no pic")
                 if not isinstance(q.get("t", 0), (int, float)) or q.get("t", 0) < 0: raise ValueError("a pose's t is no second")
