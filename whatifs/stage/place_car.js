@@ -14,7 +14,7 @@ const BANDY = { day: [0.3, 0.78], evening: [0.31, 0.82], night: [0.27, 0.85] }; 
 const SPEED = 10;   // metres a second past the windows: a car in town
 const streaks = (g, w, h) => { g.strokeStyle = 'rgba(220,228,235,0.5)'; g.lineWidth = 1.2; for (let i = 0; i < 110; i++) { const x = (i * 97.13) % w, y = (i * 53.7) % h; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 5, y + 22); g.stroke(); } };
 export function place(o = {}) {
-  const root = new THREE.Group(), K = { root, sat: 1.6, edge: [IN, BODY] }, add = x => { root.add(x); return x; }, wet = weather(o) !== 'dry';
+  const root = new THREE.Group(), K = { root, seated: true, sat: 1.6, edge: [IN, BODY] }, add = x => { root.add(x); return x; }, wet = weather(o) !== 'dry';
   // ---- ground: the lane under the car, pavements beside it; road and pavements slide with the car (one tile at a time, seamless)
   const base = add(floorSheet(90, 110, tiles('#26344e', '#232f47', '#00000018', 2), 0, -5, [30, 36])); base.position.y = -0.02;
   const road = add(floorSheet(2.6, 80, tiles('#2e3c58', '#2b3852', '#00000018', 2), 0, -5, [2, 66]));
@@ -33,7 +33,7 @@ export function place(o = {}) {
     g.fillStyle = '#e8e2cc'; for (let i = 0; i < 4; i++) { const y = h * (0.91 + i * 0.025), ww = w * (0.012 + i * 0.006); g.fillRect(w / 2 - ww / 2, y, ww, 4 + i * 2); }
     g.fillStyle = T.house[0]; g.fillRect(0, h * 0.95, w * 0.26, h * 0.05); g.fillRect(w * 0.74, h * 0.95, w * 0.26, h * 0.05);
     if (isWet) streaks(g, w, h); });
-  drawPoster('day', wet); add(flat(16, 9, posterT, 0, 2.2, -16, {}));
+  drawPoster('day', wet); const poster = add(flat(16, 9, posterT, 0, 2.2, -16, {}));
   const rainT = drawTex(256, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(225,232,240,0.65)'; g.lineWidth = 1.6; for (let i = 0; i < 46; i++) { const x = (i * 53.7) % w, y = (i * 29.3) % h; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 4, y + 20); g.stroke(); } for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(225,232,240,0.5)'; g.beginPath(); g.arc((i * 71.1) % w, (i * 41.7) % h, 1.6, 0, 7); g.fill(); } }, { repeat: 1 });
   const rainGlass = add(flat(1.3, 0.62, rainT, 0, 1.52, 0.5, { transparent: true, order: 3 })); rainGlass.visible = wet; K.rainGlass = rainGlass;
   // ---- the street close beside the car behind the back window: two low house fronts that slide away
@@ -83,6 +83,10 @@ export function place(o = {}) {
   B.box(0.18, 0.09, 70, '#8a94a8', -1.34, 0.045, -5, { solid: false, line: 0.3 }).box(0.18, 0.09, 70, '#8a94a8', 1.34, 0.045, -5, { solid: false, line: 0.3 });   // kerb edges
   // rear panel under the back window, lit: the calm ground under the back heads
   B.box(1.66, 0.3, 0.05, TRIM, 0, 1.08, 0.52, { solid: false, lit: true }).box(1.82, 0.13, 0.1, BODY, 0, 1.885, 0.52, { sh: dark(BODY, 0.82) }).box(0.2, 0.72, 0.1, BODY, -0.76, 1.52, 0.52, { sh: dark(BODY, 0.82) }).box(0.2, 0.72, 0.1, BODY, 0.76, 1.52, 0.52, { sh: dark(BODY, 0.82) });
+  // the bonnet's back edge before the windscreen, all the front camera sees in its lower third: the air slots and two wipers at rest
+  for (let i = 0; i < 9; i++) B.box(0.11, 0.012, 0.035, NAVY, -0.6 + i * 0.15, 1.038, 3.1, { rx: -0.1, solid: false, line: 0.6 });
+  for (const x of [-0.62, 0.06]) B.ball(0.03, 0.022, 0.03, DARKM, x, 1.05, 3.2, { solid: false, s: 8, s2: 6 }).rod([x, 1.06, 3.2], [x + 0.3, 1.075, 3.16], 0.011, DARKM, { solid: false }).rod([x + 0.06, 1.082, 3.13], [x + 0.6, 1.09, 3.2], 0.015, DARKM, { solid: false });
+  for (const s of [-1, 1]) B.box(0.02, 0.014, 0.8, TRIM, s * 0.4, 1.083, 3.66, { rx: -0.1, solid: false, line: 0.6 });
   // dashboard: top pad the front camera looks down on, its edge lights, the column and console
   B.box(1.66, 0.22, 0.36, IN2, 0, 1.01, 2.83, { sh: NAVY }).box(1.66, 0.04, 0.4, NAVY, 0, 1.13, 2.84, { solid: false }).box(1.66, 0.34, 0.04, IN, 0, 0.8, 2.66, { solid: false, lit: true });
   B.box(0.5, 0.07, 0.22, NAVY, -0.43, 1.17, 2.78, { solid: false }).box(0.28, 0.24, 0.85, IN2, 0, 0.62, 2.1, { solid: false });
@@ -120,7 +124,7 @@ export function place(o = {}) {
     kerb_l: { x: -1.55, z: 1.35, yaw: -Math.PI / 2, what: 'kerb' }, kerb_r: { x: 1.55, z: 1.35, yaw: Math.PI / 2, what: 'kerb' } };
   K.views = { front: { p: [0, 1.58, 3.62], look: [0, 1.36, 1.7], fov: 46 }, left: { p: [-2.6, 1.52, 2.55], look: [0.25, 1.33, 1.45], fov: 52 }, right: { p: [2.6, 1.52, 2.55], look: [-0.25, 1.33, 1.45], fov: 52 } };
   near(K, 'front', { x: -0.72, top: 0.09, w: 0.3, d: 0.62 }, (k, w, h) => { k.box(w, 0.03, 0.15, BODY, 0, -0.015, 0); k.box(w * 0.96, h, 0.08, IN, 0, -0.03 - h / 2, -0.01); k.ball(0.018, 0.018, 0.013, '#7fd08a', -w * 0.3, 0.004, 0.03, { s: 8, s2: 6 }); k.ball(0.018, 0.018, 0.013, '#f2c46a', w * 0.25, 0.004, 0.03, { s: 8, s2: 6 }); });
-  K.see = () => {};
+  K.see = () => {}; [sky3, poster, ...sides, ...corrs].forEach(m => { m.material.userData.far = true; });
   let cur = 'day';
   const domePool = { kind: 'cone', at: [0, 1.88, 1.55], to: [0, 0.7, 1.7], deg: 42, col: '#ffd890', gain: 1.0 };
   const STATES = { day: { lit: '#fffaf2', shade: '#93a4c8', key: [-0.35, 0.75, 0.6], back: '#9ec4de' }, evening: { lit: '#fff3e0', shade: '#8a7cb4', key: [0.6, 0.45, 0.55], back: '#6a5f92' }, night: { lit: '#eef0ff', shade: '#6c76b0', key: [-0.25, 0.85, 0.45], back: '#16264c' } };

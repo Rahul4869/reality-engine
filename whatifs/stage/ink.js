@@ -145,11 +145,11 @@ export const RATIO = { main: [0.850, 0.748, 0.870], contact: [0.635, 0.545, 0.70
 export const tone = (skin, n) => { const c = C(skin), r = RATIO[n], k = U.uKeyFig.value, s = U.uShFig.value; return new THREE.Color(c.r * r[0] * k.r / s.r, c.g * r[1] * k.g / s.g, c.b * r[2] * k.b / s.b); }; // as the shade of a figure's material
 export const toneLit = (skin, n) => { const c = C(skin), r = RATIO[n]; return '#' + new THREE.Color(c.r * r[0], c.g * r[1], c.b * r[2]).getHexString(THREE.LinearSRGBColorSpace); };
 let blank = null;
-// the shader of a material carries only the pools that are on, each written out for its kind (a loop over five cost half as much time again)
+// (userData.far: a painted distance outside a window takes no lamp's shape) the shader of a material carries only the pools that are on, each written out for its kind (a loop over five cost half as much time again)
 export function wearPools(root) {
   const d = {}; for (let i = 0; i < U.uPN.value; i++) { const k = U.uPA.value[i].w, a = `uPA[${i}],uPB[${i}]`; d['POOL' + i] = k < 0.5 ? `coneAt(${a})` : `${k < 1.5 ? 'shaftAt' : 'groundAt'}(${a},uPC[${i}],uPD[${i}])`; }
   const key = JSON.stringify(d);
-  root.traverse(o => { for (const m of [].concat(o.material || [])) { if (!m.fragmentShader?.includes('POOL0') || (m.userData.pools || '{}') === key) continue; const n = { ...m.defines }; for (let i = 0; i < 5; i++) delete n['POOL' + i]; m.defines = Object.assign(n, d); m.userData.pools = key; m.needsUpdate = true; } });
+  root.traverse(o => { for (const m of [].concat(o.material || [])) { if (m.userData.far || !m.fragmentShader?.includes('POOL0') || (m.userData.pools || '{}') === key) continue; const n = { ...m.defines }; for (let i = 0; i < 5; i++) delete n['POOL' + i]; m.defines = Object.assign(n, d); m.userData.pools = key; m.needsUpdate = true; } });
 }
 // PAPER HAS A BLANK BACK (27 Dec 2026), for a plain material with a map: from behind it shows the colour at its upper edge
 export const paperBack = m => { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\n diffuseColor *= texture2D(map, gl_FrontFacing ? vMapUv : vec2(0.5, 0.985));\n#endif'); }; return m; };
