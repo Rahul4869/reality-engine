@@ -8,7 +8,7 @@ const SLATE = '#a26a80', BLUE = '#9a74a8', NAVY = '#14264a', TRIM = '#c9b48c', W
 export const STATES = {
   night: { key: [-0.35, 0.75, 0.56], lit: '#fff0dc', shade: '#b09cc4', back: '#6a4e94', far: '#7a5c94', lamp: 0.95 },
   evening: { key: [0.72, 0.45, 0.52], lit: '#ffe6c0', shade: '#a89a92', back: '#ffc27e', far: '#ffe0b4', lamp: 0.45 },
-  day: { key: [-0.35, 0.78, 0.55], lit: '#fffaf2', shade: '#8e9ed8', back: '#9fd0f2', far: '#ffffff', lamp: 0 },
+  day: { key: [-0.35, 0.78, 0.55], lit: '#fffaf2', shade: '#9cb8b0', back: '#9fd0f2', far: '#ffffff', lamp: 0 },
 };
 // by day the upper floors are sunlit cream and pale ochre, every pane mirrors the sky, the pavement is warm cream; night keeps its colours
 const P = (c, k) => [c, dark(c, k)], NIGHTLY = { base: P(SLATE), up: P(BLUE), up2: P(BLUE), glass: P(DARK) };
@@ -17,9 +17,9 @@ const PAINT = { day: { base: P('#fbdccc', 0.8), up: P('#efd9a6', 0.8), up2: P('#
 export function place(o = {}) {
   const root = new THREE.Group(), K = { root, kind: 'outside', sat: 1.75, edge: ['#14264a', '#a26a80'] }, wet = weather(o) !== 'dry', add = x => { root.add(x); return x; };
   // ground: pavement, kerb, road with its marks, a drain, puddles when wet
-  const paveDusk = tiles('#b89cbc', '#ae92b2', '#00000030', 2), paveDay = tiles('#ecd3a2', '#e3c792', '#00000026', 2), pave = add(floorSheet(44, 3.2, paveDusk, 0, 1.5, [40 / 1.2, 3.2 / 1.2]));
-  const asphalt = c => drawTex(256, 256, (g, w, h) => { g.fillStyle = c; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,0.14)'; for (let i = 0; i < 60; i++) g.fillRect((i * 97) % w, (i * 61) % h, 3 + i % 4, 2); }, { repeat: 1 }), road = asphalt('#5a4a7c'), roadDay = asphalt('#4e6488');
-  K.road = add(floorSheet(40, 9, road, 0, 7.5, [10, 2.25])); const R = new Kit({ line: 0.8 }); R.box(40, 0.13, 0.22, '#8a94a8', 0, 0.065, 3.1); const M = new Kit({ line: 0, cast: false, nosolid: true });
+  const paveDusk = tiles('#b89cbc', '#ae92b2', '#00000030', 2), paveDay = tiles('#ecd3a2', '#e3c792', '#00000026', 2), paveNight = tiles('#8d90a4', '#7f8399', '#00000038', 2), pave = add(floorSheet(66, 3.2, paveDusk, 0, 1.5, [60 / 1.2, 3.2 / 1.2]));
+  const asphalt = c => drawTex(256, 256, (g, w, h) => { g.fillStyle = c; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,0.14)'; for (let i = 0; i < 60; i++) g.fillRect((i * 97) % w, (i * 61) % h, 3 + i % 4, 2); }, { repeat: 1 }), road = asphalt('#5a4a7c'), roadDay = asphalt('#4e6488'), roadNight = asphalt('#33476f');
+  K.road = add(floorSheet(66, 11, road, 0, 8.5, [16.5, 2.75])); const R = new Kit({ line: 0.8 }); R.box(66, 0.13, 0.22, '#8a94a8', 0, 0.065, 3.1); const M = new Kit({ line: 0, cast: false, nosolid: true });
   for (let i = 0; i < 14; i++) M.box(1.6, 0.004, 0.12, '#c9d2dc', -19 + i * 3, 0.003, 7.4); M.box(40, 0.004, 0.1, WARM, 0, 0.003, 3.45); R.box(0.6, 0.02, 0.35, DARK, -4.0, 0.01, 3.4, { solid: false, line: 0.5 }); R.build(root); M.build(root);
   K.puddles = new THREE.Group(); for (const [x, z, a, b] of [[-2.5, 5.0, 2.2, 0.9], [3.8, 6.4, 1.6, 0.7], [-9, 4.6, 2.6, 1.1], [1.2, 1.9, 1.1, 0.5]]) { const m = stain(a, b, '#c9d2da', x, 0.012, z, { rx: -Math.PI / 2 }); m.userData.mirror = 0.38; K.puddles.add(m); } add(K.puddles);
   // the houses: one slate band of ground floor, above it each house its own height, roof and windows; no two rows of glass alike
@@ -31,7 +31,7 @@ export function place(o = {}) {
   win(-16.4, 4.1, 0.8, 1.1, 1); win(-13.8, 4.1, 0.8, 1.1, 0); win(-10.2, 3.5, 1.9, 0.5, 1, 3); win(-4.6, 4.5, 0.7, 1.5, 0, 0); win(-1.0, 4.35, 1.3, 0.95, 1, 2); win(1.7, 3.42, 0.5, 0.42, 0); win(4.3, 3.42, 1.0, 0.42, 1, 2); win(7.6, 4.2, 1.5, 0.9, 1, 2); win(10.6, 4.2, 0.6, 0.9, 0, 0); win(14.8, 3.8, 1.2, 0.7, 0);
   win(-12.4, 1.45, 2.6, 1.5, 1, 3); win(-7.4, 1.5, 1.3, 1.2, 1); win(4.95, 1.55, 1.0, 1.25, 1); win(9.3, 1.45, 2.4, 1.5, 0, 3);
   for (const [x, c] of [[-9.6, '#8a3f3a'], [7.0, '#2f5a6e']]) { H.box(1.06, 2.3, 0.06, TRIM, x, 1.15, 0.02, { solid: false }); H.box(0.9, 2.14, 0.05, c, x, 1.07, 0.04, { solid: false }); H.ball(0.035, 0.035, 0.035, '#d5b56a', x + 0.3, 1.05, 0.08, { solid: false }); }
-  H.build(root); const glow = lit.build(root), mirror = sky.build(root);   // a lit pane at dusk and night, the same pane mirroring the sky by day
+  const houses = H.build(root), glow = lit.build(root), mirror = sky.build(root);   // a lit pane at dusk and night, the same pane mirroring the sky by day
   const real = pane({ w: 0.9, h: 1.3, kind: 'room', frame: TRIM }); real.root.position.set(-2.6, 4.55, 0.04); add(real.root); K.houses = [null, null, { open: k => real.open(k) }];
   const dw = K.kitchenDoor = doorway({ w: DW, h: 2.14, real: true, leafCol: '#a8452f' }); dw.root.position.set(DOOR, 0, 0.02); add(dw.root);
   const lamplit = []; dw.root.traverse(m => { if (m.isMesh && m.material.uniforms?.uGlow?.value > 0) lamplit.push([m, Math.min(m.material.uniforms.uGlow.value, 0.95)]); });   // by day the room through the door is lit by the day, not by its lamp
@@ -39,19 +39,19 @@ export function place(o = {}) {
   const far = town(['#b0889c', '#7c5688', '#96709a', '#84608e', '#b0889c'], WARM);
   const farDay = town(['#f3cb98', '#e5a873', '#f8e0b0', '#dc9468', '#f3cb98'], '#7db4da');
   K.far = [-21, 21].map(x => add(flat(15, 7.5, far, x, 3.75, 6, { ry: x < 0 ? Math.PI / 2 : -Math.PI / 2, transparent: true })));
-  const S = new Kit({ line: 0.8 }); cable(S, [-6, 5.0, 0.1], [0, 5.2, 0.1], 0.35); cable(S, [0, 5.2, 0.1], [6, 4.6, 0.1], 0.3);
+  const S = new Kit({ line: 0.8 }), D = new Kit({ line: 0.8 }); cable(D, [-6, 5.0, 0.1], [0, 5.2, 0.1], 0.35); cable(D, [0, 5.2, 0.1], [6, 4.6, 0.1], 0.3);
   // the washing line over the pavement, one cream sheet on it
-  for (const x of [-5.6, -3.4]) S.rod([x, 3.0, 0.02], [x, 2.92, 1.25], 0.022, NAVY, { solid: false }); cable(S, [-5.6, 2.92, 1.25], [-3.4, 2.92, 1.25], 0.06, '#c9d2dc');
-  S.shape([[0, 0], [1.3, 0], [1.34, -0.86], [1.0, -0.8], [0.66, -0.9], [0.3, -0.8], [-0.03, -0.86]], 0.02, '#e4e0d4', -5.2, 2.89, 1.25, { solid: false }); for (const x of [-4.87, -4.53, -4.22]) S.box(0.02, 0.72, 0.026, '#c4c4d2', x, 2.5, 1.25, { solid: false, line: 0 }); for (const x of [-5.13, -3.97]) S.box(0.04, 0.1, 0.05, WARM, x, 2.92, 1.25, { solid: false });
+  for (const x of [-5.6, -3.4]) D.rod([x, 3.0, 0.02], [x, 2.92, 1.25], 0.022, NAVY, { solid: false }); cable(D, [-5.6, 2.92, 1.25], [-3.4, 2.92, 1.25], 0.06, '#c9d2dc');
+  D.shape([[0, 0], [1.3, 0], [1.34, -0.86], [1.0, -0.8], [0.66, -0.9], [0.3, -0.8], [-0.03, -0.86]], 0.02, '#e4e0d4', -5.2, 2.89, 1.25, { solid: false }); for (const x of [-4.87, -4.53, -4.22]) D.box(0.02, 0.72, 0.026, '#c4c4d2', x, 2.5, 1.25, { solid: false, line: 0 }); for (const x of [-5.13, -3.97]) D.box(0.04, 0.1, 0.05, WARM, x, 2.92, 1.25, { solid: false });
   // striped umbrellas set down to dry along the fronts
   [['#a8452f', '#e4d8c0', -5.25, 0.5, 0.5], ['#2f6f73', '#c9b48c', -5.9, 0.75, -0.3], ['#d98c37', '#274964', 3.95, 0.45, 0.25], ['#6a5a8c', '#d9cdb8', 4.55, 0.55, -0.45], ['#4f7a52', '#e4d8c0', -8.4, 0.5, 0.2]].forEach(([a, b, x, z, tilt]) => {
-    for (let i = 0; i < 8; i++) S.add(new THREE.SphereGeometry(0.36, 3, 4, i * Math.PI / 4, Math.PI / 4, 0, Math.PI * 0.36), i % 2 ? a : b, x, 0.04, z, { rz: tilt, rx: 0.5, solid: false, line: 0.6 }); S.rod([x, 0.1, z + 0.1], [x - tilt * 0.3, 0.62, z + 0.36], 0.012, '#3a3d46', { solid: false }); });
+    for (let i = 0; i < 8; i++) D.add(new THREE.SphereGeometry(0.36, 3, 4, i * Math.PI / 4, Math.PI / 4, 0, Math.PI * 0.36), i % 2 ? a : b, x, 0.04, z, { rz: tilt, rx: 0.5, solid: false, line: 0.6 }); D.rod([x, 0.1, z + 0.1], [x - tilt * 0.3, 0.62, z + 0.36], 0.012, '#3a3d46', { solid: false }); });
   // the stop sign on its pole
   S.cyl(0.035, 0.035, 2.5, '#8a94a8', 3.55, 1.25, 2.88, { s: 8, solid: false }).cyl(0.11, 0.13, 0.05, NAVY, 3.55, 0.03, 2.88).cyl(0.26, 0.26, 0.05, '#e4d8c0', 3.55, 2.55, 2.88, { rx: Math.PI / 2, s: 20, solid: false }).cyl(0.2, 0.2, 0.06, '#225a9d', 3.55, 2.55, 2.88, { rx: Math.PI / 2, s: 20, solid: false }).box(0.22, 0.1, 0.075, '#e4d8c0', 3.55, 2.55, 2.88, { solid: false, line: 0 });
   // the lamp posts: 16 cm round, a clear shaft for two notes; a bin out of the way of the route
   for (const x of [-7.5, -1.95, 5.0]) { S.cyl(0.11, 0.14, 0.3, DARK, x, 0.15, 2.72, { s: 14 }).cyl(0.08, 0.08, 3.7, DARK, x, 1.85, 2.72, { s: 14 }).rod([x, 3.72, 2.72], [x, 3.95, 3.15], 0.035, DARK, { solid: false }).lathe([[0.02, 0], [0.17, -0.06], [0.19, -0.13], [0, -0.13]], DARK, x, 3.99, 3.2, { solid: false }); }
   S.cyl(0.22, 0.2, 0.75, '#2f5a6e', -4.9, 0.375, 0.45, { s: 12 }).cyl(0.235, 0.235, 0.05, NAVY, -4.9, 0.76, 0.45, { s: 12 });
-  S.build(root);
+  S.build(root); const deco = D.build(root);
   const Bu = new Kit({ line: 0, glow: 1, cast: false, nosolid: true }); for (const x of [-7.5, -1.95, 5.0]) Bu.ball(0.13, 0.06, 0.13, '#ffe09a', x, 3.83, 3.2); K.bulbs = Bu.build(root);
   const B = K.bus = cityBus({}); B.root.position.set(10.9, 0, 4.4); B.root.rotation.y = Math.PI; add(B.root);
   // rain: three flat curtains of streaks that fall with t, only when wet
@@ -71,6 +71,11 @@ export function place(o = {}) {
   K.put = { bin: [-4.9, 0.79, 0.45] }; K.walls = { house: { x: -5.6, y: 1.6, z: 0.012, yaw: 0 }, lamp: { x: -7.5, y: 1.6, z: 2.81, yaw: 0 }, bus: { x: 12.6, y: 0.85, z: 3.14, yaw: Math.PI } };
   // before the lens: the post of a lamp and the top of a rail
   near(K, 'front', { x: -0.68, top: 0.14, w: 0.3, d: 2.2 }, (k, w, h) => { k.rod([-w / 2, -0.02, 0], [w / 2, -0.02, 0], 0.03, NAVY); for (let i = 0; i <= 5; i++) k.rod([-w / 2 + i * w / 5, 0, 0], [-w / 2 + i * w / 5, -h, 0], 0.016, NAVY); });
+  // PAINTED (skins.js): one picture is 20 m of street, so its doors are 2.4 m high; its brown door is ours. A second front stands across the road: half of our cameras look that way
+  K.skin = { gain: { night: 1.7, evening: 1.1, day: 1 }, hide: [houses, glow, mirror, real.root, deco, ...K.far],
+    front: [{ at: [1.31, 0, 0.045], yaw: 0, w: 20, n: 3, hole: [DOOR - DW / 2 - 1.31, DOOR + DW / 2 - 1.31, 2.14], door: 'kitchenDoor' }, { at: [-4.5, 0, 13.6], yaw: Math.PI, w: 22, n: 3, far: 1.6 }, { at: [-31, 0, 6], yaw: Math.PI / 2, w: 22, n: 1, far: 2.2 }, { at: [33, 0, 6], yaw: -Math.PI / 2, w: 22, n: 1, far: 2.2 }],
+    shade: { night: '#6f8fc8' }, wet: { night: 0.9, w: 66, d: 10.6, at: [0, 0.012, 8.4], a: [0, 1.31, 1], b: [13.6, -4.5, -1] }, far: { r: 60, at: [0, -2, 6] }, floor: { at: [0, 0.006, 7.5], w: 66, d: 9, tile: 12 },
+    ground: (s, painted) => { K.road.visible = true; if (s !== 'night') return; pave.material.uniforms.uMap.value = paveNight; K.road.material.uniforms.uMap.value = roadNight; }, off: () => { houses.visible = real.root.visible = deco.visible = true; K.far.forEach(f => { f.visible = true; }); } };
   K.reset = () => { K.things.window.open(0); B.open(0); dw.open(1); }; K.update = t => { K.rain.forEach((m, i) => { m.position.y = 9 - ((t * (5 + 1.5 * i)) % 6); }); }; // the streaks repeat every 6 m: falling is a shift
   return K;
 }

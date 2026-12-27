@@ -1,0 +1,25 @@
+// own=rush: the opening of own=stop with the world still moving. 0 to CUT he runs at us, his note before him, the bus behind him; CUT to HIT his hand flies to the post while the bus brakes, the dog leaps, a hat and papers fly, people run; from HIT nobody and nothing moves. From 1.9 s on it is own=stop, second for second.
+import * as STOP from './own_stop.js'; import { seg, lerp } from './motion.js'; import { mob, kit, sign, hash, PI } from './daykit.js';
+export const HIT = 0.92, CUT = 0.52, SLAP = 8 / 25, FAR = 8.5;
+// who runs: [from, to] in the seconds 0 to 1.4; the far side of the road, then the near pavement behind him
+const RUN = [[[-9.5, 10.2], [-3.2, 9.6]], [[-2.2, 9.4], [-7.6, 9.9]], [[-7.2, 11.4], [-1.6, 11.2]], [[-1.0, 11.8], [-6.4, 11.6]], [[-10.5, 8.6], [-5.0, 8.9]], [[1.6, 10.6], [-3.6, 10.8]], [[4.4, 1.0], [0.6, 1.1]], [[7.0, 1.7], [2.8, 1.5]], [[3.2, 1.9], [6.8, 1.8]], [[9.6, 1.1], [5.2, 1.0]]];
+const PAPERS = Array.from({ length: 7 }, (_, i) => [-4.1 + 0.42 * i + 0.2 * hash(i, 1), 1.35 + 1.05 * hash(i, 2), 3.5 + 1.1 * hash(i, 3)]);
+export const make = () => { const T = { ...STOP.make(), folk: mob({ at: RUN.map(([a]) => [...a, 0, 'stand']), seed: 11 }), hat: kit(k => { k.cyl(0.115, 0.125, 0.13, '#f0c24a', 0, 0.075, 0, { s: 20 }).cyl(0.128, 0.128, 0.035, '#c8402f', 0, 0.03, 0, { s: 20 }).cyl(0.215, 0.215, 0.018, '#f0c24a', 0, 0, 0, { s: 24 }); }) };
+  PAPERS.forEach((_, i) => { T['sheet' + i] = sign(0.2, 0.27, (g, W, H) => { g.fillStyle = '#fff6df'; g.fillRect(0, 0, W, H); g.fillStyle = '#8f98b8'; for (let j = 0; j < 6; j++) g.fillRect(W * 0.12, H * (0.12 + 0.13 * j), W * (0.5 + 0.26 * hash(i, j)), H * 0.035); }); }); return T; };
+export function scene(c) {
+  const t = c.t, before = t < HIT, own = t < 1.9, r = Math.max(0, HIT - t), d = { ...c, dur: Math.max(10, c.dur || 10), t: own ? Math.min(1.88, Math.max(0, t - HIT + SLAP)) : t }, S = STOP.scene(d), id = c.base.hero ? 'hero' : 'you', th = { ...S.things }, people = { ...S.people };
+  const e = FAR * (r / HIT) ** 1.6, dx = e * Math.cos(0.075), dz = e * Math.sin(0.075), move = a => [a[0] + dx, a[1], a[2] + dz], first = t < CUT;
+  th.folk = { at: [0, 0, 0], set: { t: Math.min(t, HIT), walks: Object.fromEntries(RUN.map(([a, b], i) => [i, [a, b, -0.4, 1.4]])), go: i => ({ arms: i % 3 === 0 ? 2.6 : undefined }) } };
+  th.hat = { at: [-3.5 - 1.5 * r, 2.12 - 0.5 * r - 1.6 * r * r, 4.3 - 0.6 * r], turn: [0.3 - 5 * r, 0, -0.45 + 7 * r] };
+  PAPERS.forEach(([x, y, z], i) => { th['sheet' + i] = { at: [x + (1.6 + hash(i, 4)) * r, y - (0.9 + hash(i, 5)) * r, first ? z + 1.7 : z], turn: [hash(i, 6) * 3 + 4 * r, hash(i, 7) * 3 - 5 * r, hash(i, 8) * 3] }; });
+  if (!own) return { ...S, things: th };
+  let { camera, upright } = S; const k = Math.exp(-Math.max(0, t - HIT) / 0.09) * (before ? 0 : 1), shake = q => ({ ...q, p: [q.p[0] + 0.035 * k * Math.sin(t * 71), q.p[1] + 0.03 * k * Math.cos(t * 63), q.p[2]], fov: q.fov - 3.5 * k });
+  if (before) { for (const n of ['coach', 'casework', 'wing']) th[n] = { ...th[n], at: move(th[n].at) }; for (const n of ['nina', 'driver']) if (people[n]) people[n] = c.carry(people[n], { x: people[n].x + dx, z: people[n].z + dz });
+    th.coach = { ...th.coach, turn: [0, th.coach.turn[1], 0.022 * Math.sin(PI * Math.min(1, e))] }; const w = Math.min(r, 0.24); th.china = { ...th.china, at: [th.china.at[0] + dx, th.china.at[1] + 1.5 * w - 2 * w * w, th.china.at[2] + dz] };
+    th.terrier = { ...th.terrier, at: [-2.1 * r, 0, 0], set: 0.815 - 0.75 * r }; th.fetch = { ...th.fetch, at: [th.fetch.at[0] - 2.8 * r, th.fetch.at[1] + 1.1 * r - 3.4 * r * r, th.fetch.at[2]] };
+    if (first) { const L = c.deed('run', id, { from: { x: 2.6, z: 3.55, yaw: -PI / 2 }, to: { x: -8, z: 3.2, yaw: -PI / 2 } })(t + 0.35), P = { ...L, face: 'scared', gaze: false, shrug: 0.2, hemLift: 0.3 }, h = [P.x - 0.3, 1.2 + 0.02 * Math.sin(t * 22), P.z - 0.5]; P.hR = [{ w: 1, p: h, dir: [-0.2, 0.96, -0.1], nor: [-1, 0, 0] }]; P.gR = { curl: [0.4, 0.3, 0.3, 0.3, 0.4], spread: 0.05 }; P.eyes = [P.x - 3, 1.35, P.z - 0.2]; people[id] = P;
+      th.page = { ...th.page, at: [h[0] - 0.13, h[1] + 0.16, h[2] - 0.14], turn: [0, -PI / 2, 0.06 * Math.sin(t * 24)], set: [0] }; const q = t / CUT;
+      camera = { p: [P.x - 2.2 + 0.25 * q, 1.12, P.z + 0.08], look: [P.x + 1, 1.47, P.z + 0.26], fov: 43 }; upright = { ...camera, fov: 66 }; }
+    else { const w2 = 1 - seg(t, CUT + 0.1, HIT, 'in'), by = [-0.2 * w2, -0.42 * w2, -0.2 * w2], P = people[id] = { ...people[id], lean: people[id].lean - 0.22 * w2, face: 'scared' }; P.hL = P.hL.map(a => ({ ...a, p: a.p.map((v, i) => v + by[i]) })); th.page = { ...th.page, at: th.page.at.map((v, i) => v + by[i]), set: [0.55 * w2] };
+      const q = seg(t, CUT, HIT), wide = a => ({ ...a, p: [a.p[0] - 0.3 * (1 - q), a.p[1] + 0.05, a.p[2]], fov: a.fov + 8 * (1 - q) }); camera = wide(camera); upright = wide(upright); upright.fov = Math.min(80, upright.fov); } }
+  return { ...S, key: first ? [-0.62, 0.62, -0.3] : S.key, people, things: th, camera: shake(camera), upright: shake(upright) }; }
