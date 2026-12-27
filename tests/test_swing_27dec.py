@@ -227,7 +227,7 @@ def test_a_held_thing_hangs_alike_whichever_way_he_stands():
     """The swing is laid in the body's own axes: paper.js's own turn (its words are taken out of the file and run) is none without a swing, and the same angle for every way the body faces (27 Dec 2026: the body's turn was laid on it twice)."""
     import re
     src = (pathlib.Path(SW.__file__).parent / "stage" / "paper.js").read_text(encoding="utf-8")
-    dq = re.search(r"const dq = (J\.q\.clone\(\).*?), gp = ", src).group(1)
+    dq = re.search(r"const dq = (J\.q\.clone\(\).*?); o\.root\.position\.sub\(gp\)", src).group(1)
     got = js("""const THREE = await import("three"); const turn = (yaw, sw) => { const J = { q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw) }; const dq = %s; return 2 * Math.acos(Math.min(Math.abs(dq.w), 1)); };
       return [0, 0.7, 1.57, 3.0].map(yaw => [turn(yaw, [0, 0]), turn(yaw, [0.3, 0])]);""" % dq)
     assert all(still < 1e-3 and abs(swung - 0.3) < 1e-3 for still, swung in got), got

@@ -165,7 +165,7 @@ def spots_of(place):
     return tuple((catalogue().get(str(place)) or {}).get("spots") or ())
 
 
-# THE LIFE OF A PLACE: who is there although no row asks for it, by the light. A private place (kitchen, bedroom, hall, hill, field) has nobody.
+# THE LIFE OF A PLACE: who is there although no row asks for it, by the light. A private place (kitchen, bedroom, hall, hill, field, livingroom, hospital) has nobody: a family room and a patient's room hold only the story's own people.
 LIFE = {"street": {"day": {"walk_by": 12, "hold_phone": 2}, "evening": {"walk_by": 7, "hold_phone": 1}, "night": {"walk_by": 4}, "rain": {"walk_by": 4}},
         "square": {"day": {"walk_by": 8, "stand": 2}, "evening": {"walk_by": 6, "stand": 1}, "night": {"walk_by": 3}, "rain": {"walk_by": 2}},
         "park": {"day": {"walk_by": 6}, "evening": {"walk_by": 4}, "night": {"walk_by": 2}},
@@ -174,7 +174,8 @@ LIFE = {"street": {"day": {"walk_by": 12, "hold_phone": 2}, "evening": {"walk_by
         "office": {"day": {"stand": 4}, "evening": {}, "night": {}},      # after hours it is empty but for the story's own people
         "canteen": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}},
         "coffee": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}, "rain": {"stand": 3}},
-        "runway": {"day": {"stand": 3, "walk_by": 2}, "evening": {"stand": 2}, "night": {"stand": 1}, "rain": {"stand": 1}}}
+        "runway": {"day": {"stand": 3, "walk_by": 2}, "evening": {"stand": 2}, "night": {"stand": 1}, "rain": {"stand": 1}},
+        "shop": {"day": {"stand": 5, "hold_phone": 2}, "evening": {"stand": 3, "hold_phone": 1}, "night": {"stand": 1}}}      # shoppers browsing by day, one late hand at night; the bathroom is private, like the kitchen
 
 
 def life(rows):

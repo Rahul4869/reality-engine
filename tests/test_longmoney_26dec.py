@@ -205,7 +205,7 @@ def test_the_pocket_for_follow_ups_closes_once_and_his_later_word_stays(setting)
 # ruling 25: the card for Claude's balance
 def test_the_card_for_claude_reckons_the_long_films(setting, monkeypatch):
     on(setting, monkeypatch); road(monkeypatch, comicwrite=None); before = UNW.month_need_usd()
-    road(monkeypatch, comicwrite={"STEP_INR": {"words": 200, "readers": 10}, "ROLE": {"words": ("story_writer",), "readers": ("gem_pro",)}, "answers": lambda r: ("g" if r == "gem_pro" else "c", r)})
+    road(monkeypatch, comicwrite={"inr": float, "STEP_INR": {"words": 200, "readers": 10}, "ROLE": {"words": ("story_writer",), "readers": ("gem_pro",)}, "answers": lambda r: ("g" if r == "gem_pro" else "c", r)})
     assert UNW.long_planned() == 20 and UNW.paper_claude_inr() == 200
     full = UNW.month_need_usd(); assert full >= before + 30
 

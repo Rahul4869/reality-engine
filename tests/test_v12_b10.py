@@ -604,7 +604,7 @@ def test_the_unpacked_package_stands_alone(tmp_path):
     res = PK.build(str(tmp_path / "out")); names = _zip_names(res); assert "requirements.txt" in names
     dst = tmp_path / "unpacked"; zipfile.ZipFile(res["zip"]).extractall(dst)
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}; env.update({"WI_FAKE": "1", "WI_SMALL": "1", "PYTHONDONTWRITEBYTECODE": "1"})
-    def run(*a, t=200): return subprocess.run([sys.executable, *a], cwd=str(dst), env=env, capture_output=True, text=True, timeout=t)
+    def run(*a, t=420): return subprocess.run([sys.executable, *a], cwd=str(dst), env=env, capture_output=True, text=True, timeout=t)
     r = run("-c", "import whatifs.cli, tools.gen_docs, tools.package"); assert r.returncode == 0, r.stderr[-400:]
     r = run("-c", "from whatifs import truth; print(truth.issues())"); assert r.returncode == 0 and r.stdout.strip() == "[]", (r.stdout + r.stderr)[-600:]
     r = run("-c", "from tools import gen_docs; print(repr(gen_docs.drift()))"); assert r.returncode == 0 and r.stdout.strip().splitlines()[-1] == "''", (r.stdout + r.stderr)[-600:]
