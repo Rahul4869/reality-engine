@@ -477,7 +477,7 @@ def unsent(now=None):
     now = now or now_utc()
     def waits(r):
         if r.get("status") == CF.SENDING: t = parse_iso(CF._tried(r["id"]).get("after")); return not t or now >= t
-        return r.get("status") == DOOR.NO_VERDICT and DOOR.verdict(r["id"])[0] == "pass"
+        return r.get("status") == DOOR.NO_VERDICT and DOOR.verdict(r["id"])[0] == "pass" and not CF.held_for_turn(r["id"])      # JOB K16
     return next((r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") == FORMAT and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:") and waits(r)), None)
 
 def due(now=None):

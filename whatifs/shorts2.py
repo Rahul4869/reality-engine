@@ -190,7 +190,8 @@ def file_name(title):
     return re.sub(r'[\\/:*?"<>|\s]+', " ", str(title)).strip() + ".mp4"
 
 def _hand_title(r):
-    from whatifs import release as REL
+    from whatifs import publish as PUB, release as REL
+    if r.get("kind") == "setfilm": return PUB.clean_meta(r.get("title"), "", [])[0]      # JOB K16: a long film goes up under its own title
     return REL.want_youtube(REL.texts(r))[0]["snippet"]["title"]
 
 def _past(r, now=None):
@@ -283,19 +284,21 @@ def hand_words(r=None, now=None):
     if h > 0 and nobody_row() >= NOBODY_ROW: return "nobody put the last films up: the pipeline puts this one up itself at its hour, unless somebody puts it up first"
     return f"{h:g} hours after this card the pipeline puts it up itself" if h > 0 else "it waits until somebody puts it up"
 
-def _hand_again(now):
-    """The two reminders, on the card's own way (mail, WhatsApp): `count` on its row says how often it went out. One message a day at most: it speaks for every film that waits. Never in a pause."""
+def _hand_again(now, rows=None, hours=HAND_AGAIN_H, own=None, reopen=False):
+    """The two reminders, on the card's own way (mail, WhatsApp): `count` on its row says how often it went out. One message a day at most: it speaks for every film that waits. Never in a pause.
+    JOB K16, a long film: its own `rows`, `hours` and `own` hours until the program takes over; `reopen`: a card he tapped Done on comes back while the film is not there."""
     from whatifs import notify as NT
     from whatifs.manage import paused
     if paused(): return
-    own = S("POST_BY_HAND_H", float); again = [h for h in HAND_AGAIN_H if own <= 0 or h < own]
-    cards = sorted((c for r in _rows() if r.get("status") == HAND_WAITS and (c := _hand_card(r)) and c.get("status") == "OPEN" and parse_iso(c.get("created"))), key=lambda c: str(c["created"]))
+    own = S("POST_BY_HAND_H", float) if own is None else own; again = [h for h in hours if own <= 0 or h < own]
+    cards = sorted((c for r in (_rows() if rows is None else rows) if r.get("status") == HAND_WAITS and (c := _hand_card(r)) and (reopen or c.get("status") == "OPEN") and parse_iso(c.get("created"))), key=lambda c: str(c["created"]))
     told = max((t for c in cards if (t := parse_iso(c.get("last_at")))), default=None)
     for c in cards:
         n = count_in(c.get("count"), 1); due = sum((now - parse_iso(c["created"])).total_seconds() >= h * 3600 for h in again) + 1
         if n >= due: continue
-        said = bool(told) and (now - told).total_seconds() < 86400; store().update("Owner_Actions", "id", c["id"], {"count": due, **({} if said else {"last_at": iso(now)})})
-        if not said: told = now; NT._deliver_now({**c, "count": due})
+        said = bool(told) and (now - told).total_seconds() < 86400; more = {"status": "OPEN", "answered_at": "", "answer": ""} if reopen and c.get("status") == "ANSWERED" else {}
+        store().update("Owner_Actions", "id", c["id"], {"count": due, **more, **({} if said else {"last_at": iso(now)})})
+        if not said: told = now; NT._deliver_now({**c, **more, "count": due})
 
 def hand_cards(now=None):
     """One card a film, once the film judge has said yes; its file in Drive gets the film's name. posted_by_hand closes it. Then the reminders (_hand_again). Returns how many cards were new. Asked by the tick, paused or not."""
@@ -326,26 +329,32 @@ def _our_file(r, f):
 def _other_cut(r, f):
     """Does the file YouTube got bear this film's file name or its id and is another file all the same: both sizes are known and differ? An older cut, downloaded before a mend took its place (25 Dec 2026), or a copy made smaller on the way."""
     from whatifs import publish as PUB
+    if r.get("kind") == "setfilm": return False      # JOB K16: a long film is handed over after its last cut, so there is no older one; the app may send a smaller file
     if not f["size"] or f["privacy"] == "public" or not _our_file(r, dict(f, size=0)): return False
     own = PUB.drive_size(str(r.get("file")).replace("drive:", "")); return bool(own) and own != f["size"]
 
 READ_H = 24      # so long a video whose length YouTube has not read yet may still turn out to be the film
-def _look(r, now, own=""):
+def _look(r, now, own="", peers=None, twins=None):
     """(the id under which a person put this film on the channel since it was made, "" = none; one plain line for its card about a video that is not surely it, "" = no doubt, None = it cannot be told yet: the channel was not read, or YouTube is
     still reading the file). It is a video that no record knows, as long as the film, with its title or with its own file in it (_our_file). LENGTH ALONE NEVER DECIDES (row L54, 24 Dec 2026): such a video may be somebody's family; nobody touches it.
     Of two that are it: the one everybody sees already, else the one that is surely our file, else the one put up first; the other gets the card of a copy (shown.copies). A doubt holds nothing up: after its hours the pipeline puts the film up itself.
-    `own` = the pipeline's own upload of it, which is not a person's. Never raises."""
+    `own` = the pipeline's own upload of it, which is not a person's. JOB K16: `peers` = the other films whose titles are theirs (default: the Shorts); `twins` = a list that takes every further video that is surely this film. Never raises."""
     from whatifs import publish as PUB, storyshort as STY
     link = lambda vs: " or ".join(f"https://youtu.be/{v}" for v in vs)
     try:
         known = {own} | {str(x.get("yt_id")) for x in store().rows(PUB.LEDGER)}; new = [(v, PUB.plain(t), at or parse_iso(r.get("made")) or now) for v, t, at in PUB.unheld_new(parse_iso(r.get("made"))) if v not in known]; mine = PUB.plain(_hand_title(r))
         if not new: return "", ""
-        names = {PUB.plain(_hand_title(x)) for x in _rows() if x["id"] != r["id"] and (x.get("status") == HAND_WAITS or _made(x) and STY.told(x))} - {mine}      # a second copy of a film that is out already is never taken for this one
+        names = {PUB.plain(_hand_title(x)) for x in (_rows() if peers is None else peers) if x["id"] != r["id"] and (x.get("status") == HAND_WAITS or _made(x) and STY.told(x))} - {mine}      # a second copy of a film that is out already is never taken for this one
         files = {v: PUB.yt_file(v) for v, t, _at in new if t not in names}
         if None in files.values(): return "", None
         cut = [v for v, _t, _at in new if files.get(v) and _other_cut(r, files[v])]      # seen by everybody it is the film: never a second one beside it
-        them = [(v, t == mine, at, files[v], _our_file(r, files[v])) for v, t, at in new if files.get(v) and v not in cut]; its = [x for x in them if x[1] or x[4]]
-        if fit := [x for x in its if _as_long(r, x[3]["sec"])]: return min(fit, key=lambda x: (x[3]["privacy"] != "public", not x[4], x[2]))[0], ""
+        them = [(v, t == mine, at, files[v], _our_file(r, files[v])) for v, t, at in new if files.get(v) and v not in cut]
+        long = r.get("kind") == "setfilm" and float(r.get("sec") or 0) >= 120      # a long film put up after its card with title AND name changed is still the film: its length says so (never a second upload); a Short's length alone never decides
+        its = [x for x in them if x[1] or x[4] or long and _as_long(r, x[3]["sec"])]
+        if fit := [x for x in its if _as_long(r, x[3]["sec"])]:
+            one = min(fit, key=lambda x: (x[3]["privacy"] != "public", not x[4], x[2]))[0]
+            if twins is not None: twins += [x[0] for x in fit if x[0] != one]
+            return one, ""
         if any(not f["sec"] and (now - at).total_seconds() < READ_H * 3600 for _v, _t, at, f, _o in its): return "", None
         if its: return "", f"This video bears the film's title or name but is not as long as the film: {link(x[0] for x in its)}. If it was meant to be the film, put the film's file up once more."
         if cut: return "", f"This video was made from an older or a smaller copy of the film: {link(cut)}. It stays private. Download the film again from the link above and put that file up; if not, the pipeline does it itself."

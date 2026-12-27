@@ -31,7 +31,7 @@ def _text(r, n=None):
     unreleased premise (`notify.DASH_PRIVATE`), only the kind's plain name (a special's card: `SPECIAL_LINE`); its buttons still show. PATCH1 R2-M9b: an idea row shows up to 1,500
     characters (the words its BUILD tap builds, `route`), every other row 400, unless the caller names a length."""
     from whatifs import notify as NT
-    n = (1500 if r.get("kind") == "idea" else 400) if n is None else n
+    n = (1500 if r.get("kind") == "idea" or NT.long_card(r) else 400) if n is None else n
     film = NT.watch(r.get("text"))[1]; w = f" Watch: {film}" if film else ""      # K5 (MEND list): a card about a made film always shows its link - whole, after the words
     if r.get("kind") in ("special_ready", "special_review"): return SPECIAL_LINE.format(what=_special_what(r)) + (f" Watch it: {film}" if film else "")
     if r.get("kind") in NT.DASH_PRIVATE: return PRIVATE_LINE.format(name=NT.name(r.get("kind"))) + w

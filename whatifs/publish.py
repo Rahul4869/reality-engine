@@ -957,21 +957,24 @@ def finish_fields(got, want):
     if tags and not got.get("tags"): out["tags"] = tags
     return {**out, **{k: "en" for k in ("language", "audio_language") if not got.get(k)}}
 
+APP_CATEGORY = "22"      # "People & Blogs": what an upload with the YouTube app stands in when nobody chose
 @_hands_off(None)
-def yt_finish(vid, want):
+def yt_finish(vid, want, category=""):
     """23 Dec 2026 (his item 1200): fill in what a film on the channel still lacks (finish_fields) with ONE videos.update (50 quota units) of its snippet; the rest of it, its title included, goes back
-    exactly as YouTube returned it. Returns the names set, [] = nothing was empty, None = not read or not taken."""
+    exactly as YouTube returned it. Returns the names set, [] = nothing was empty, None = not read or not taken. JOB K16: `category` = set too where the video stands in none, or in the
+    one the YouTube app gives by itself (APP_CATEGORY), which nobody typed."""
+    app = lambda got: {"category": category} if category and str(got or "") in ("", APP_CATEGORY) else {}
     if FAKE:
         got = yt_read(vid)
         if not got or "finish" in (_fault("youtube", "refuse") or ()): return None
-        todo = finish_fields(got, want)
+        todo = {**finish_fields(got, want), **app(got.get("category"))}
         if todo: _fake_put("youtube", vid, fixed={**(_fake_get("youtube", vid).get("fixed") or {}), **todo})
         return sorted(todo)
     try:
         r = requests.get(YT + f"videos?part=snippet&id={vid}", headers=gheaders(), timeout=30).json()
         if not r.get("items"): return None
-        sn = r["items"][0]["snippet"]; at = {"description": "description", "tags": "tags", "language": "defaultLanguage", "audio_language": "defaultAudioLanguage"}
-        todo = finish_fields({k: sn.get(v) for k, v in at.items()}, want)
+        sn = r["items"][0]["snippet"]; at = {"description": "description", "tags": "tags", "language": "defaultLanguage", "audio_language": "defaultAudioLanguage", "category": "categoryId"}
+        todo = {**finish_fields({k: sn.get(v) for k, v in at.items()}, want), **app(sn.get("categoryId"))}
         if not todo: return []
         body = {"id": vid, "snippet": {**{k: sn[k] for k in ("title", "categoryId", *at.values()) if k in sn}, **{at[k]: v for k, v in todo.items()}}}
         _yt_count("main", "update")

@@ -1065,6 +1065,9 @@ PHONE_HEADS = {"voice_month": "The voice and sound this month", "special_held": 
 
 def phone_on(): return _on() and S("PHONE_SHAPE_ON", bool)
 
+LONG_CARD = "A long film "      # JOB K16: a card that begins so holds numbered steps and a title to copy: every screen shows it whole
+def long_card(row): return row.get("kind") in ("post_film", "film_changed") and str(row.get("text") or "").startswith(LONG_CARD)
+
 def quiet_kinds():
     """ROLES B2 (item 636): the organisation's notice kinds that need no act of his (cell ORG_QUIET_KINDS); empty = every one is sent as before."""
     return {x.strip() for x in str(S("ORG_QUIET_KINDS") or "").split(",") if x.strip()}
@@ -1150,6 +1153,7 @@ def phone(row, tail=None):
     tail = (f"If you do nothing: {d}." if d else "") if tail is None else tail
     words, film = watch(row.get("text"))                          # K5: the film's link is a line of its own, outside the PHONE_LINES
     btn = labels(row); lines, cut = phone_lines(words, PHONE_LINES - (1 if tail else 0), buttons=btn)
+    if long_card(row): lines, cut = lines_of(words), False
     if btn == ["Seen"] and lines and not says_button(words, btn): lines[-1] += " Seen closes this message."      # TOOLS PART B W2: an alarm's one button, said
     if cut and lines and row.get("kind") not in DASH_PRIVATE: lines[-1] += " (whole text: your dashboard)"
     return "\n".join([f"*{PHONE_HEADS.get(row.get('kind')) or headline(row)}*"] + lines + ([f"Watch: {film}"] if film else []) + ([tail] if tail else []))
@@ -1163,7 +1167,10 @@ def _email_body(row):
     if row.get("kind") in OUTSIDE_WORDS and not (phone_on() and row.get("kind") not in DASH_PRIVATE):
         from html import escape                                   # K8 (MEND list, review 12): a viewer's words are text, never mark-up, on this path too
         words = escape(str(words or ""), quote=False)
-    if phone_on() and row.get("kind") not in DASH_PRIVATE:        # JOB 4 (a): three lines and one button; the e-mail of a kind no screen shows keeps every word
+    if long_card(row):
+        from html import escape
+        words = escape(str(words or ""), quote=False).replace("\n", "<br>")
+    elif phone_on() and row.get("kind") not in DASH_PRIVATE:        # JOB 4 (a): three lines and one button; the e-mail of a kind no screen shows keeps every word
         words, film = watch(words)                                # K5: the film's link on a line of its own, outside the three lines
         lines, cut = phone_lines(words, PHONE_LINES - (1 if d else 0), buttons=labels(row))      # TOOLS PART B W2: what each button does stays
         from html import escape

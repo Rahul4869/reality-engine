@@ -434,6 +434,9 @@ def tick():
     try:                                                               # READ_69 (24 Dec 2026): the trial film the desk posted by hand, paused or not
         from whatifs import shorts2 as SH2; SH2.posted_by_hand(); SH2.hand_cards()      # row B22: the card of a film a person posts
     except Exception as x: log(f"the trial film's address was not read: {scrub(x)[:160]}", "WARN")
+    try:                                                               # JOB K16: the long films a person puts up (cell LONG_BY_HAND), paused or not
+        from whatifs import comicfilm as CF; CF.by_hand_tick()
+    except Exception as x: log(f"the long films a person puts up were not looked for: {scrub(x)[:160]}", "WARN")
     try:                                                               # row B8 (24 Dec 2026): a film that YouTube shows to nobody is found two hours after it went public, paused or not
         from whatifs import shown as SHOWN; SHOWN.look(); SHOWN.copies()
     except Exception as x: log(f"our newest films were not looked at: {scrub(x)[:160]}", "WARN")
@@ -1190,6 +1193,9 @@ def learn():
     try:                                                         # Job 67 part 5: may the pipeline upload the films itself again (cell POST_BY_HAND_STATE), from YouTube's views by source
         from whatifs import handback as HB; HB.daily()
     except Exception as x: log(f"the way back to uploading by program was not read: {scrub(x)}", "WARN")
+    try:                                                         # JOB K16: the same question for the long films (cell LONG_BY_HAND_STATE)
+        from whatifs import handback as HB; HB.long_daily()
+    except Exception as x: log(f"the way back to uploading the long films by program was not read: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
     except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
     try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)

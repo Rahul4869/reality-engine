@@ -1,4 +1,4 @@
-"""The way back to uploading by program: while the cell POST_BY_HAND_ON is TRUE a person puts each film up; this finds out by itself, from YouTube's views from the Shorts feed, when the pipeline may upload them again. See docs/CURRENT/SYSTEM.md."""
+"""The way back to uploading by program: while the cell POST_BY_HAND_ON is TRUE a person puts each film up; this finds out by itself, from YouTube's views from the Shorts feed, when the pipeline may upload them again; the long films' cell LONG_BY_HAND is read and given back by the same rule. See docs/CURRENT/SYSTEM.md."""
 # Job 67 part 5 (25 Dec 2026). Google gives a small channel's Shorts that a program uploads no first tries in the Shorts feed until the channel has earned trust (its issue tracker, 573208191), so a person puts them up.
 # This reads YouTube's own report by source (lifetime._sources: SHORTS, by Pacific day, as tab Lifetime keeps it). No call of its own, no money; its state is the one cell POST_BY_HAND_STATE.
 # The rule: (a) once TEN films a person put up have views from the Shorts feed, ONE film goes up by the program: the next one whose turn it is (never a hit's next film, never two at a time), with no card for a person;
@@ -92,6 +92,78 @@ def _dead(fid):
     from whatifs import publicdoor as DOOR
     r = next((x for x in store().rows("Specials") if str(x.get("id")) == fid), None) or {}
     return DOOR.verdict(fid)[0] == "fail" or str(r.get("status") or "").startswith(("HELD", "FILE_HELD"))
+
+# ------------------------------------------------------------------ the long drawn films (JOB K16): the same rule, their own cells
+LONG_WORDS = ("", "public", "private")
+FOUR, LONG_DAYS = 4, 7          # long films a person put up with their figures before the one trial; their first Pacific days
+_LONG_SAID = set()              # a wrong word is told once a job
+
+def long_word():
+    """The cell LONG_BY_HAND: "" = a long film goes up by the program, "public" or "private" = a person puts it up so. A wrong word = "", with one WARN line."""
+    v = str(S("LONG_BY_HAND") or "").strip().lower()
+    if v in LONG_WORDS: return v
+    if v not in _LONG_SAID: _LONG_SAID.add(v); log(f"Settings: LONG_BY_HAND is '{v[:20]}', and only public, private or empty are read: long films go up by the program", "WARN")
+    return ""
+
+def long_state():
+    """The cell LONG_BY_HAND_STATE as a dict: mode "hand" (default) or "trial"; film = the trial film's id; trials = every film that went up as a trial; open = when the trial was opened; next = when it is asked again."""
+    try: v = json.loads(S("LONG_BY_HAND_STATE") or "{}")
+    except ValueError: v = {}
+    return v if isinstance(v, dict) else {}
+
+def _keep_long(st): set_setting("LONG_BY_HAND_STATE", json.dumps(st, separators=(",", ":"), sort_keys=True))
+
+def long_trial(fid):
+    """Asked where a finished long film's road is chosen (comicfilm.send): is it the one film the program puts up although the cell says a person does? While a trial is open and none is taken, this one is."""
+    st = long_state()
+    if fid in (st.get("trials") or []): return True
+    if st.get("mode") != "trial" or st.get("film"): return False
+    st.update(film=fid, trials=(st.get("trials") or []) + [fid]); _keep_long(st)
+    log(f"long film {fid}: the one film the pipeline uploads itself, to see whether YouTube takes such a film as it takes one a person put up; no card asks anybody for it", "INFO", fid); return True
+
+def _week(r): return int(sum(_n(d[1]) for d in _json_list(r.get("days")) if 0 <= int(_n(d[0])) < LONG_DAYS))
+
+def _json_list(v):
+    try: x = json.loads(v or "[]")
+    except (TypeError, ValueError): return []
+    return x if isinstance(x, list) else []
+
+def _long_rows():
+    """[(row of tab Lifetime, its hand record)] of our long drawn films of the present channel, oldest public first."""
+    from whatifs import comicfilm as CF, lifetime as LIFE
+    rs = [r for r in store().rows(LIFE.TAB) if r.get("kind") == "long" and parse_iso(r.get("published")) and not LIFE.old(r.get("published"))]
+    hands = CF.hand_records()
+    return [(r, hands.get(str(r.get("video_key")), {})) for r in sorted(rs, key=lambda r: parse_iso(r["published"]))]
+
+def long_daily(now=None):
+    """Once a day, never in a pause, only while the cell LONG_BY_HAND is filled: the Shorts' rule (a) to (c) for the long films. Four films a person put up with their first seven days of figures: one goes up by the program.
+    Its views of those days against the middle of the four: a third or more = the cell is emptied; less = by hand, asked again after AGAIN_DAYS days; one line each. No figure = wait.
+    Returns "" nothing, "trial" a trial is open, "wait", "yes" or "no"."""
+    from whatifs.manage import paused
+    if not long_word() or paused(): return ""
+    now = now or now_utc(); st = long_state(); rows = _long_rows(); hand = [r for r, h in rows if h.get("by") == "person" and _n(r.get("covered")) >= LONG_DAYS]
+    if st.get("mode") != "trial":
+        if (parse_iso(st.get("next")) and now < parse_iso(st["next"])) or len(hand) < FOUR: return ""
+        st.update(mode="trial", open=iso(now), film=""); _keep_long(st)
+        log(f"long films by program: {len(hand)} films a person put up have their first {LONG_DAYS} days of figures; the next one goes up by the pipeline itself, once")
+    fid = str(st.get("film") or "")
+    if fid and _dead(fid): log(f"long film {fid}: the trial film will not go public; the next one is the trial", "INFO", fid); st["film"] = fid = ""; _keep_long(st)
+    if not fid:          # a late upload of the pipeline (nobody put it up in time) that went public since the trial was opened is that one: none is spent
+        since = parse_iso(st.get("open")); own = next((r for r, h in rows if h.get("by") == "program" and since and parse_iso(r["published"]) > since), None)
+        if not own: return "trial"
+        fid = str(own["video_key"]); st.update(film=fid, trials=sorted(set(st.get("trials") or []) | {fid})); _keep_long(st)
+    r = next((x for x, _h in rows if str(x.get("video_key")) == fid), None)
+    if not r or _n(r.get("covered")) < LONG_DAYS: return "trial"
+    four = [x for x in hand if parse_iso(x["published"]) < parse_iso(r["published"])][-FOUR:]
+    if len(four) < FOUR: return "wait"
+    base = statistics.median(_week(x) for x in four); v = _week(r)
+    seen = f"The long film the pipeline uploaded itself had {v:,} views in its first {LONG_DAYS} days; the {FOUR} you put up before it had {base:,.0f} in the middle"
+    yes = SHARE * v >= base
+    st.update(mode="hand", film="", base=base, decided=iso(now), next=iso(now + dt.timedelta(days=AGAIN_DAYS))); _keep_long(st)
+    if yes:
+        set_setting("LONG_BY_HAND", "")
+        _tell("long_yes", f"{seen}, and a third of that was enough, so from now on the pipeline uploads every long film itself.", now); return "yes"
+    _tell("long_no", f"{seen}, and it needed a third of that, so you still put the long films up; in {AGAIN_DAYS} days the pipeline tries one again.", now); return "no"
 
 # ------------------------------------------------------------------ once a day (manage.learn)
 def daily(now=None):

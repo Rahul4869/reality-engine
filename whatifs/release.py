@@ -338,11 +338,13 @@ def by_phone(now=None):
     from whatifs import handback as HB, notify as NT, publicdoor as DOOR, publish as PUB, shorts2 as SH, shown as SHOWN
     from whatifs.manage import paused
     if not HB.asked() or paused(): return 0
-    now = now or now_utc(); n = 0; yt = None
+    from whatifs import comicfilm as CF
+    now = now or now_utc(); n = 0; yt = None; hands = CF.hand_records()
     old = lambda t: bool(t) and (now - t).total_seconds() >= PHONE_WAIT_H * 3600
     for r in store().rows("Specials"):
         sid = str(r.get("id") or ""); s = str(r.get("status") or ""); long = r.get("kind") == "setfilm"; fid = str(r.get("file") or "")
         if not (long or r.get("kind") == "short" and SHOWN.scene_mark(r)[0]) or str(r.get("yt_id") or "").strip() or not fid.startswith("drive:") or s.startswith("HELD (his word"): continue
+        if long and (sid in hands or HB.long_word() and s == DOOR.NO_VERDICT and r.get("format") in (CF.FORMAT, "hour")): continue      # JOB K16: the long films' own road (comicfilm.send, by_hand_tick)
         if long and s == SH.HAND_WAITS: _phone_found(r); continue
         if s == SH.HAND_WAITS: continue
         if long:
