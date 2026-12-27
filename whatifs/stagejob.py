@@ -131,7 +131,7 @@ def _cloud(film, now, p, wd, rows, clock):
     def no(why): p.update(no_modal=int(p.get("rounds") or 0)); _keep(p); log(f"stage: {film}: Modal draws nothing ({why}); GitHub's machines are asked", "WARN", film); return {"ok": False, "why": why, "made": 0, "failed": all_left}
     if not left: return no("a painted picture is missing")
     if not (all(os.environ.get(k) for k in FM.KEYS) and FM._py()): return no("key")
-    papers = {k: CG.paper(rows, clock, k) for k in left}; jobs = [{"i": k, "paper": q, "frames": q["frames"], "code": CG.code_words(q["fps"])} for k, q in sorted(papers.items(), key=lambda x: -x[1]["frames"])]
+    papers = {k: CG.paper(rows, clock, k) for k in left}; jobs = [{"i": k, "paper": q, "frames": q.get("out_frames", q["frames"]), "code": CG.code_words(q.get("out_fps", q["fps"]))} for k, q in sorted(papers.items(), key=lambda x: -x[1].get("out_frames", x[1]["frames"]))]
     room = min(FM.credit_left(), CD.USD_MOST); need = CD.film_usd(jobs)
     if room < need * 1.1: return no("credit")
     most = round(min(room, 2 * need), 4); d = tempfile.mkdtemp(prefix="stage_"); run = f"{film}-draw-{iso(now)}"; parts = os.path.join(wd, "silent.mp4.scenes"); os.makedirs(parts, exist_ok=True); made, r = [], {"closed": True, "usd": 0.0, "why": "crash"}
@@ -140,7 +140,7 @@ def _cloud(film, now, p, wd, rows, clock):
             src, name = os.path.join(d, f"c{k}.mp4"), names[k]
             if k in made or not os.path.isfile(src): continue
             with open(os.path.join(d, "report.json")) as f: said = (json.load(f).get("scenes") or {}).get(str(k))
-            if said is None or said["fault"] or _shape(src) != (1920, 1080, papers[k]["frames"]): continue      # not yet noted, or not what was asked: looked at again on the next turn, and missing at the end
+            if said is None or said["fault"] or _shape(src) != (1920, 1080, papers[k].get("out_frames", papers[k]["frames"])): continue      # not yet noted, or not what was asked: looked at again on the next turn, and missing at the end
             shutil.move(src, os.path.join(parts, name)); CG.note_file(papers[k], said["notes"], os.path.join(parts, name))
             SF._store(p, WHAT.format(k), wd, [os.path.join("silent.mp4.scenes", x) for x in (name, name[:-4] + ".json")], {"file": name}); made.append(k)
     try:
@@ -175,7 +175,8 @@ def part(film, k, now=None):
         names = _names(rows, clock); left = set(_missing(p, rows, clock)); bad = []; made = 0; d = os.path.join(wd, "silent.mp4.scenes"); os.makedirs(d, exist_ok=True)
         from whatifs import machine_time as MT
         small = MT.repo_public() is False
-        for n in sorted(CG.shares(rows, clock, MACHINES)[k]):
+        every = CG.shares(rows, clock, CG.machines(rows, clock)); mine = set().union(*[every[j] for j in range(k, len(every), MACHINES)]) if k < len(every) else set()      # the film's shares grow with its out rate (comicstage.machines); this workflow's four machines take theirs in turn
+        for n in sorted(mine):
             if n not in left: continue
             try: CG.draw(rows, clock, n, os.path.join(d, names[n]), **({"size": SMALL} if small else {}))
             except CG.NotDrawn as x: bad.append(n); log(f"stage: {p['id']} scene {n}: {scrub(x)[:300]}", "WARN", p["id"]); continue

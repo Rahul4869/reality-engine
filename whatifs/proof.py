@@ -173,7 +173,7 @@ def _triplets(wd_rows, clock, script, stage):
         p = CG.paper(rows, clock, k)
         shot = next((s for s in p["shots"] if s.get("row") == i), None)
         if not shot: continue
-        frame = int((shot["from"] + shot["to"]) // 2)
+        frame = CG.out_index(p, int((shot["from"] + shot["to"]) // 2))
         dests = {}
         for tag, more in (("finished", (f"at={frame}",)), ("plain", (f"at={frame}", "plain=1"))):
             tmp = os.path.join(stage, f"_trip{i}_{tag}"); os.makedirs(tmp, exist_ok=True)

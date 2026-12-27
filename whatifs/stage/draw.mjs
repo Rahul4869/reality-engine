@@ -5,15 +5,16 @@
 import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn, spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 import { diveCuts, DIVE_FRAMES } from './shot.js';
 const base = path.dirname(fileURLToPath(import.meta.url)), a = Object.fromEntries(process.argv.slice(2).map(s => s.split(/=(.*)/s).slice(0, 2))), win = process.platform === 'win32', text = fs.readFileSync(a.paper, 'utf8'), paper = JSON.parse(text);
-const A = +a.from || 0, Z = a.to ? +a.to : paper.frames, P = Math.max(1, Math.min(+a.procs || 2, Z - A)), TRIES = 12, STILL_MS = 90000, out = path.resolve(a.out); fs.mkdirSync(out, { recursive: true });
+const A = +a.from || 0, Z = a.to ? +a.to : paper.out_frames ?? paper.frames, P = Math.max(1, Math.min(+a.procs || 2, Z - A)), TRIES = 12, STILL_MS = 90000, out = path.resolve(a.out); fs.mkdirSync(out, { recursive: true });
+const outOf25 = (p, n25) => Math.round(((p.t_ref ?? p.t0 ?? 0) + n25 / (p.fps || 25)) * (p.out_fps || p.fps || 25)) - (p.out0 || 0);      // a paper frame in out pictures of its file
 const exe = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(p => p && fs.existsSync(p));
 if (!exe) { console.log('no browser found: set CHROME to its path'); process.exit(1); }
 // THE DIVE: the page mixes the two pictures at such a cut, so each side it needs is drawn first as a still of its own paper (bare=1), by this same file: one scene, two and the cloud go alike. A side whose way is not clear leaves no still.
 const stills = fs.mkdtempSync(path.join(os.tmpdir(), 'dive_')), dived = new Set(), asked = a.at ? a.at.split(',').map(Number) : Array.from({ length: Z - A }, (_, k) => A + k);
-if (!a.bare) for (const c of diveCuts(paper)) { if (!asked.some(n => n >= c.at - DIVE_FRAMES && n < c.at + DIVE_FRAMES)) continue; for (let n = c.at - DIVE_FRAMES; n < c.at + DIVE_FRAMES; n++) dived.add(n);
+if (!a.bare) for (const c of diveCuts(paper)) { const lo = outOf25(paper, c.at - DIVE_FRAMES), hi = outOf25(paper, c.at + DIVE_FRAMES); if (!asked.some(n => n >= lo && n < hi)) continue; for (let n = lo; n < hi; n++) dived.add(n);
   for (const [side, here] of [['from', c.out !== null], ['to', c.in !== null]]) {
     if (here && (c.out === null || c.in === null)) continue;      // of two scene files only the other one's picture is wanted
-    const p = here ? paper : c.paper, n = here ? (side === 'from' ? c.at - 1 : c.at) : side === 'from' ? p.frames - 1 : 0, dir = path.join(stills, `${c.at}_${side}`), sheet = `${dir}.json`; fs.writeFileSync(sheet, JSON.stringify(p));
+    const p = here ? paper : c.paper, n = here ? outOf25(p, side === 'from' ? c.at - 1 : c.at) : outOf25(p, side === 'from' ? p.frames - 1 : 0), dir = path.join(stills, `${c.at}_${side}`), sheet = `${dir}.json`; fs.writeFileSync(sheet, JSON.stringify(p));
     const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...process.argv.slice(2).filter(s => !/^(paper|out|from|to|at|procs)=/.test(s)), `paper=${sheet}`, `out=${dir}`, `at=${n}`, 'procs=1', 'bare=1'], { encoding: 'utf8' });
     let got; try { got = JSON.parse(r.stdout.trim().split('\n').pop()); } catch {} if (!got || got.missing) throw new Error(`the still of a dive is missing: ${got?.why || r.stderr || r.stdout}`);
     if (JSON.parse(fs.readFileSync(path.join(dir, 'notes.json'))).dive?.[n]) fs.copyFileSync(path.join(dir, `f${String(n).padStart(5, '0')}.jpg`), path.join(stills, `s${c.at}_${side}.jpg`));

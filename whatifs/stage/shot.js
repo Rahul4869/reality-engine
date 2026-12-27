@@ -16,6 +16,12 @@ export const plateWhat = thing => ({ sign: 'sign', stopsign: 'sign', phone: 'pho
 export const held = (s, n) => { const h = (s.held || []).find(([a, b]) => n >= a && n < b); return h ? h[0] : n; };
 // the pictures of held stretches, each drawn once: get(n) = the picture that already stands for frame n, or null; the drawing engine never lays the ink's edges twice alike, so a held picture drawn anew would tremble
 export const once = shots => { const kept = {}, key = n => { const s = shots.find(x => n >= x.from && n < x.to), h = s && (s.held || []).find(([a, b]) => n >= a && n < b); return h ? h[0] : null; }; return { get: n => kept[key(n)] ?? null, set: (n, pic) => { const k = key(n); if (k !== null) kept[k] = pic; } }; };
+// THE OUT PICTURES: the paper is counted at fps (25); the film is drawn at out a second. Picture k of the film (k counted from the film's first picture; out0 = this paper's first) stands at t = k/out seconds, and its paper frame is floor(t*fps + 1e-6): ref25 is this paper's frame 0 on the film's paper clock. Inside a held stretch the picture stands at the stretch's first frame for all its pictures. {n, t}: n = paper frame in this paper, t = its second in this paper
+export const outFrame = (k, fps, out, ref25, out0, frames, shots) => {
+  const K = out0 + k, n = Math.min(Math.max(Math.floor(K / out * fps + 1e-6) - ref25, 0), Math.max(frames - 1, 0));
+  const s = shots.find(x => n >= x.from && n < x.to) || shots[shots.length - 1], h = s ? (s.held || []).find(([a, b]) => n >= a && n < b) : null;
+  return { n, t: h ? h[0] / fps : Math.min(Math.max((K * fps - ref25 * out) / (out * fps), 0), frames / fps) };
+};
 // THE PROTECTED HOLD: s.protect = [[from frame, to frame, [names; none = everybody]]] in time order (comicstage.py). Inside one the camera's clock stands, and that of each it names; after it they go on from there, so nothing jumps. who = null: the camera
 export const paused = (s, t, fps, who = null) => { let lost = 0, done = 0; for (const [a, b, names] of s.protect || []) { if (who && names.length && !names.includes(who)) continue; lost += Math.max(0, Math.min(t, b / fps) - Math.max(a / fps, done)); done = Math.max(done, b / fps); } return t - lost; };
 export const stilled = (s, n, who) => (s.protect || []).some(([a, b, names]) => n >= a - 1e-6 && n < b - 1e-6 && (!names.length || names.includes(who)));      // is he held at frame n?
@@ -31,13 +37,13 @@ export function whipProgress(f) { const k = clamp((f + WHIP_FRAMES) / (2 * WHIP_
 export function whipSpeed(f) { return whipProgress(f + 1) - whipProgress(f); }      // share of the turn in the frame starting f frames from the cut: greatest at the cut, the same either side of it
 const whipYaw = c => Math.atan2(c.look[0] - c.p[0], c.look[2] - c.p[2]);
 // own = this side's camera (before the cut off < 0, after it off >= 0), other = the camera across the cut or null in another place; join null: own unchanged
-export function whipCamera(own, other, off, join, asp = 16 / 9, width = 1920) {
+export function whipCamera(own, other, off, join, asp = 16 / 9, width = 1920, step = 1) {
   if (!join || !own) return own;
-  const sign = join === 'whip_left' ? -1 : 1, s = off + 0.5, yaw = whipYaw(own);
+  const sign = join === 'whip_left' ? -1 : 1, s = off + step / 2, yaw = whipYaw(own);
   let amt = WHIP_TURN;
   if (other) { const prev = off < 0 ? yaw : whipYaw(other), next = off < 0 ? whipYaw(other) : yaw; amt = ((sign * (next - prev)) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) || WHIP_TURN; }
   const delta = sign * amt * (off < 0 ? whipProgress(s) : whipProgress(s) - 1), dist = Math.hypot(own.look[0] - own.p[0], own.look[2] - own.p[2]), ny = yaw + delta;
-  const speed = whipSpeed(off), smear = amt * speed / (2 * Math.atan(Math.tan(own.fov * Math.PI / 360) * asp)) * width;      // as long as the camera moves in one frame, in pictures
+  const speed = whipProgress(off + step) - whipProgress(off), smear = amt * speed / (2 * Math.atan(Math.tan(own.fov * Math.PI / 360) * asp)) * width;      // as long as the camera moves in one drawn picture (step paper frames), in pictures
   return { ...own, look: [own.p[0] + dist * Math.sin(ny), own.look[1], own.p[2] + dist * Math.cos(ny)], amt, speed, smear, whip: { off, sign, amt, speed, smear } };
 }
 // THE DIVE (camera.join "dive"): off = frame from the cut (-9..-1 the last frames of the row before, 0..8 the first of this one). share = how much of the way to the thing is gone: 0 = the

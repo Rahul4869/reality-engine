@@ -309,14 +309,14 @@ def _own_draw(p, script, v, wd, captured, moments):
         laid = [dict(r, own=name) if isinstance(r, dict) and i in grp else r for i, r in enumerate(script["rows"])]
         groups = CG.scenes(laid); k = next((i for i, g in enumerate(groups) if m["rows"] and m["rows"][0] in g), 0)
         paper = CG.paper(laid, v["clock"], k); shots = {s.get("row"): s for s in paper["shots"]}
-        a, b = shots[m["rows"][0]]["from"], shots[m["rows"][-1]]["to"]
+        a, b = CG.out_index(paper, shots[m["rows"][0]]["from"]), CG.out_index(paper, shots[m["rows"][-1]]["to"])
         folder = os.path.join(wd or os.path.join(WORK, p["id"]), "ownlook", name); frames = os.path.join(folder, "frames"); os.makedirs(frames, exist_ok=True)
         sheet = os.path.join(folder, "paper.json")
         with open(sheet, "w", encoding="utf-8", newline="\n") as f: json.dump(paper, f)
         OW.lay({name: js}, CG.STAGE)
         try: CG.run_draw(sheet, frames, a, b)
         finally: OW.clear(CG.STAGE)
-        hit = int(a + round(float(m.get("hit") or 0) * paper["fps"])); out = []
+        hit = int(a + round(float(m.get("hit") or 0) * paper.get("out_fps", paper["fps"]))); out = []
         for fr in (a, min(max(hit, a), b - 1), b - 1):
             path = os.path.join(frames, f"f{fr:05d}.jpg")
             if os.path.isfile(path) and path not in out: out.append(path)

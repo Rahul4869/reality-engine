@@ -783,7 +783,8 @@ def paper(script, voice, c):
         for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
             who = None if ln is None else clock["lines"][ln].get("who")
             if who and w["t1"] > x and w["t0"] < y: said.append({"who": who, "w": w.get("w") or "", "t0": round(max(w["t0"], x) - x + base, 3), "t1": round(min(w["t1"], y) - x + base, 3)})
-    return {"fps": FPS, "place": rows[c["s"]].get("set") or rows[c["s"]].get("place"), "frames": b - a + lead, "t0": a / FPS, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0, "effects": 1 if S("STAGE_EFFECTS_ON", bool) else 0}
+    out = CG.out_fps()
+    return {"fps": FPS, "out_fps": out, "out0": 0, "out_frames": CG.out_count(0, b - a + lead, out), "t_ref": 0.0, "place": rows[c["s"]].get("set") or rows[c["s"]].get("place"), "frames": b - a + lead, "t0": a / FPS, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0, "effects": 1 if S("STAGE_EFFECTS_ON", bool) else 0}
 
 def pieces(voice, c):
     """[(from, to, seconds it fills)] of the film's sound the Short is made of, cut at word borders."""
@@ -892,7 +893,13 @@ def join(silent, sound, ass, out, seconds, hook_png=None):
         cmd += ["-filter_complex", vf, "-map", "[v]", "-map", "1:a"]
     else:
         cmd += (["-vf", f"ass={ass}:fontsdir={fd}"] if ass else []) + ["-map", "0:v", "-map", "1:a"]
-    cmd += ["-t", f"{seconds:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", *SH.CLEAN, "-movflags", "+faststart", out]
+    rate = 0.0
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate", "-of", "csv=p=0", silent], capture_output=True, text=True, timeout=60)
+        num, den = (int(x) for x in r.stdout.strip().split("/")); rate = num / den if den else 0.0
+    except Exception: pass
+    coding = ["-b:v", "16M", "-maxrate", "16M", "-bufsize", "32M", "-level", "4.2"] if rate >= 50 else ["-crf", "19"]      # at 50 or 60 a second: held to what 1080p60 asks, as comicstage.code_words
+    cmd += ["-t", f"{seconds:.3f}", "-c:v", "libx264", "-preset", "veryfast", *coding, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", *SH.CLEAN, "-movflags", "+faststart", out]
     subprocess.run(cmd, check=True, timeout=900)
     return out
 
@@ -926,7 +933,7 @@ def cover(frame, title, path):
 
 def draw(sheet, wd, out):
     """The paper drawn upright (draw.mjs, 1080x1920) and coded as one silent film. Handles 1 or 2 places cleanly."""
-    shots = sheet.get("shots") or []; fps = sheet["fps"]
+    shots = sheet.get("shots") or []; fps = sheet["fps"]; out_fps = sheet.get("out_fps", fps)
     groups = []
     for s in shots:
         pl = s.get("set") or s.get("place") or sheet.get("place")
@@ -935,8 +942,8 @@ def draw(sheet, wd, out):
     if len(groups) <= 1:
         frames = os.path.join(wd, "frames"); shutil.rmtree(frames, ignore_errors=True); js = os.path.join(wd, "paper.json")
         with open(js, "w", encoding="utf-8", newline="\n") as f: json.dump(sheet, f)
-        CG.run_draw(js, frames, 0, sheet["frames"], size=SIZE)
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{fps:g}", "-i", os.path.join(frames, "f%05d.jpg"), *CG.code_words(fps, SIZE), out], check=True, timeout=1800)
+        CG.run_draw(js, frames, 0, sheet.get("out_frames", sheet["frames"]), size=SIZE)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{out_fps:g}", "-i", os.path.join(frames, "f%05d.jpg"), *CG.code_words(out_fps, SIZE), out], check=True, timeout=1800)
         shutil.rmtree(frames, ignore_errors=True)
         return out
     parts = []
@@ -944,12 +951,12 @@ def draw(sheet, wd, out):
         a, b = g[0]["from"], g[-1]["to"]; t0, t1 = a / fps, b / fps
         sub_shots = [dict(copy.deepcopy(s), **{"from": s["from"] - a, "to": s["to"] - a}) for s in g]
         sub_said = [dict(w, t0=round(max(w["t0"], t0) - t0, 3), t1=round(min(w["t1"], t1) - t0, 3)) for w in sheet.get("said") or [] if w["t1"] > t0 and w["t0"] < t1]
-        sub = dict(sheet, place=pl, frames=b - a, shots=sub_shots, said=sub_said)
+        sub = dict(sheet, place=pl, frames=b - a, shots=sub_shots, said=sub_said, out_fps=out_fps, out0=CG.out_count(0, a, out_fps), out_frames=CG.out_count(a, b, out_fps), t_ref=a / fps)
         p_out = os.path.join(wd, f"part_{idx}.mp4"); frames = os.path.join(wd, f"frames_{idx}"); js = os.path.join(wd, f"paper_{idx}.json")
         shutil.rmtree(frames, ignore_errors=True)
         with open(js, "w", encoding="utf-8", newline="\n") as f: json.dump(sub, f)
-        CG.run_draw(js, frames, 0, sub["frames"], size=SIZE)
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{fps:g}", "-i", os.path.join(frames, "f%05d.jpg"), *CG.code_words(fps, SIZE), p_out], check=True, timeout=1800)
+        CG.run_draw(js, frames, 0, sub["out_frames"], size=SIZE)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{out_fps:g}", "-i", os.path.join(frames, "f%05d.jpg"), *CG.code_words(out_fps, SIZE), p_out], check=True, timeout=1800)
         shutil.rmtree(frames, ignore_errors=True)
         parts.append(p_out)
     lst = os.path.join(wd, "parts.list.txt")

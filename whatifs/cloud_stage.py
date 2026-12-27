@@ -6,7 +6,7 @@ if __package__: modal = None; from . import cloud_motion as CM      # inside the
 else: import modal, cloud_motion as CM                              # in the client's folder and on the machine: the files lie side by side
 
 # ---- the money and the time. One machine = 4 of their cores (8 threads: twice a free machine of GitHub's) and up to 16 GiB, no card; its LIMITS are counted, so the count is high, never low
-CORES, GIBS, MACHINES = 4, 16, 8
+CORES, GIBS, MACHINES = 4, 16, 20     # the most containers at once: 8 at 25 pictures a second, 20 at 60 (machines() below)
 RATE = CORES * CM.CORE + GIBS * CM.GIB
 FRAME_S = 0.32                      # MEASURED 26 Dec 2026 on one machine of GitHub's (434 frames of 1920 x 1080 in 137 s). NOT MEASURED on theirs before the free month of January: every sum is asked twice over
 START_S = 40                        # a machine's start and its browsers
@@ -14,7 +14,11 @@ LIMIT_S, USD_MOST = 2700, 2.0       # the longest an order may take, and the mos
 HERE = os.path.dirname(os.path.abspath(__file__)); STAGE = "/stage" if os.path.isdir("/stage") else os.path.join(HERE, "stage")
 
 
-def machines(jobs): return max(1, min(MACHINES, len(jobs)))
+def machines(jobs):
+    """How many of the processors an order spreads over, by its pictures' rate: 8 at 25 a second, 20 at 60 (and never more than the jobs)."""
+    if not jobs: return 1
+    out = max(((j.get("paper") or {}).get("out_fps") or (j.get("paper") or {}).get("fps") or 25) for j in jobs)
+    return max(1, min(-(-8 * int(out) // 25), len(jobs)))
 def order_s(jobs):
     """How long an order takes: the scenes side by side, or the longest one alone."""
     t = [START_S + j["frames"] * FRAME_S for j in jobs]; return max(max(t), 1.3 * sum(t) / machines(jobs))
@@ -40,7 +44,7 @@ def scene(p):
         for gl in ("vk", "swift"):
             out = os.path.join(d, gl); bad = _frames(p, sheet, out, gl)
             if not bad or time.time() > p["until"]: break
-        if not bad: bad = "" if not subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{p['paper']['fps']:g}", "-i", os.path.join(out, "f%05d.jpg"), *p["code"], film], capture_output=True).returncode else "not coded"
+        if not bad: bad = "" if not subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{p['paper'].get('out_fps', p['paper']['fps']):g}", "-i", os.path.join(out, "f%05d.jpg"), *p["code"], film], capture_output=True).returncode else "not coded"
         if bad: return {"i": p["i"], "fault": bad, "mp4": b"", "notes": {}, "s": round(time.time() - t, 1), "gl": gl}
         try:
             with open(os.path.join(out, "notes.json"), encoding="utf-8") as f: notes = json.load(f)

@@ -2,7 +2,7 @@
 # `film` replaces comicshots.film for such films: the rows in a row with one place are a scene, a scene is its own file, a later run draws only what is missing or changed, and the scenes are joined without coding again. The rows' form: stagerows.py.
 from __future__ import annotations
 
-import contextlib, glob, hashlib, json, os, re, shutil, subprocess, tempfile
+import contextlib, glob, hashlib, json, math, os, re, shutil, subprocess, tempfile
 
 from whatifs import comicshots as CS, stagerows as SR
 from whatifs.core import S, log, scrub
@@ -10,6 +10,53 @@ from whatifs.core import S, log, scrub
 STAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stage")
 _SKIN_USED = []      # while laid_own lays a film's pictures: its script["skins"]["used"] (files() and the missing check read it, never the disk)
 LAST = {"drawn": [], "kept": [], "notes": [], "rows": {}, "lacks": {}, "faults": [], "own_faults": []}      # what the last film() did: the scenes it drew, the scenes it found made, what it noted, the drawer's note of each row, the places and spots a scene lacked (by its first row), the paper's faults, the written own scenes the drawer could not use (their moment's number in each)
+
+
+OUT_OK = (25, 30, 50, 60)       # STAGE_OUT_FPS: pictures a second drawn out of the paper (the paper itself stays at stagerows.FPS)
+FRAME_S = 0.32                  # seconds one picture takes to draw on one machine (measured 26 Dec 2026: 434 pictures in 137 s)
+SHARE_S = 1800.0                # most seconds one machine's share of a film should take: far under the drawing job's 150 minutes
+_OUT_SAID = set()
+
+
+def _out(v):
+    """The out rate from a value (None = the cell): a whole 25, 30, 50 or 60, else 60 and a note."""
+    raw = str(S("STAGE_OUT_FPS") or "").strip() if v is None else str(v).strip()
+    try: n = int(raw)
+    except (TypeError, ValueError): n = None
+    if n in OUT_OK: return n
+    msg = f"STAGE_OUT_FPS {raw!r} is not 25, 30, 50 or 60: 60 pictures a second are drawn"
+    if msg not in LAST["notes"]: LAST["notes"].append(msg)
+    if raw not in _OUT_SAID: _OUT_SAID.add(raw); log("stage", msg, "WARN")
+    return 60
+
+
+def out_fps():
+    """Pictures a second a film of the stage is drawn at (cell STAGE_OUT_FPS)."""
+    return _out(None)
+
+
+def _round_out(x25, out, fps=SR.FPS):
+    """The out picture nearest paper frame x25 (half up), counted in the film's out pictures."""
+    return (2 * int(x25) * int(out) + int(fps)) // (2 * int(fps))
+
+
+def out_count(a, b, out=None, fps=SR.FPS):
+    """How many out pictures paper frames a..b hold: the cuts partition the film's pictures, so nothing is gained or lost at a cut."""
+    out = _out(out)
+    return _round_out(b, out, fps) - _round_out(a, out, fps)
+
+
+def out_index(paper, frame25):
+    """The out picture (counted in this paper's file) nearest paper frame frame25 of it."""
+    fps = int(paper.get("fps") or SR.FPS); out = int(paper.get("out_fps") or fps)
+    ref25 = round(float(paper.get("t_ref", paper.get("t0", 0)) or 0) * fps)
+    return _round_out(ref25 + int(frame25), out, fps) - int(paper.get("out0") or 0)
+
+
+def machines(rows, clock, fps=SR.FPS, out=None):
+    """How many machines a film is spread over: enough that one share's drawing (its pictures at FRAME_S) stays under SHARE_S; the count grows with the out rate."""
+    total = sum(paper(rows, clock, k, fps, out=out)["out_frames"] for k in range(len(scenes(rows))))
+    return max(1, math.ceil(total * FRAME_S / SHARE_S))
 
 
 def own_files(script):
@@ -359,9 +406,11 @@ def pushed_share(rows, clock, fps=SR.FPS):
     return len(pushes(rows, clock, fps)) / max(1, _count(rows))
 
 
-def paper(rows, clock, k, fps=SR.FPS, bare=False):
+def paper(rows, clock, k, fps=SR.FPS, bare=False, out=None):
     """What the drawer needs of scene k. Frames are rounded on the film's clock and then counted from the scene's first, so the scenes add up to the film's length exactly.
-    bare = as the other side of a dive is carried in its neighbour's paper: it says where it dives and carries no paper itself."""
+    bare = as the other side of a dive is carried in its neighbour's paper: it says where it dives and carries no paper itself.
+    fps is the paper's own rate (stagerows.FPS); out is the rate the pictures are drawn at (the cell), counted from the film's first picture so the scenes partition it."""
+    out = _out(out)
     if any((r.get("camera") or {}).get("join") == "dive" for r in rows):      # the dive's law on the film's real clock, whoever wrote the rows
         from whatifs import stagewrite as SW
         rows = SW.dive_law(rows, clock, fps)
@@ -444,7 +493,7 @@ def paper(rows, clock, k, fps=SR.FPS, bare=False):
     for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
         who = None if ln is None else clock["lines"][ln].get("who")      # the narrator has no name here: he moves no mouth
         if who and w["t1"] > t0 and w["t0"] < t1: said.append({"who": who, "w": w.get("w") or "", "t0": round(max(w["t0"], t0) - t0, 3), "t1": round(min(w["t1"], t1) - t0, 3)})
-    out = {"fps": fps, "place": rows[g[0]].get("set") or rows[g[0]].get("place"), "frames": b - a, "t0": t0, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0, "effects": 1 if S("STAGE_EFFECTS_ON", bool) else 0, "alive": S("ACT_LAYER_ON", bool), **SR.life([rows[i] for i in g])}      # its "crowd" stands in every shot that has none of its own (people_crowd.js)
+    out = {"fps": fps, "out_fps": out, "out0": _round_out(a, out, fps), "out_frames": _round_out(b, out, fps) - _round_out(a, out, fps), "place": rows[g[0]].get("set") or rows[g[0]].get("place"), "frames": b - a, "t0": t0, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0, "effects": 1 if S("STAGE_EFFECTS_ON", bool) else 0, "alive": S("ACT_LAYER_ON", bool), **SR.life([rows[i] for i in g])}      # its "crowd" stands in every shot that has none of its own (people_crowd.js)
     if reply and reply["row"] in g:
         out["last_reply"] = {"line": reply["line"], "who": reply["who"], "row": reply["row"], "t0": reply["t0"], "t1": reply["t1"],
                              "need_end": round(reply["need_end"], 3), "from": sp[reply["row"]][0], "to": sp[reply["row"]][1]}
@@ -493,16 +542,16 @@ def own_mark(shots):
     return h.hexdigest()[:12] if names else ""
 
 
-def files(rows, clock, fps=SR.FPS, size=(), skins=None):
+def files(rows, clock, fps=SR.FPS, size=(), skins=None, out=None):
     """The file name of each scene: the same name = the same pictures (its paper and the drawer's code are in it). A scene's name also
     carries the names of the listed painted pictures and heads of ITS place and light and ITS persons (skins = the film's used list;
     None = the laid film's, from laid_own): a painted picture that changes draws the scene anew, on every machine alike. A scene
     with none of them keeps exactly the name it had without skins."""
-    P = [paper(rows, clock, k, fps) for k in range(len(scenes(rows)))]
+    P = [paper(rows, clock, k, fps, out=out) for k in range(len(scenes(rows)))]
     groups = scenes(rows); used = _used_of(_SKIN_USED if skins is None else skins)
     extras = [_scene_extras(rows, groups, k, used) if used else [] for k in range(len(P))]
     tag = "" if not size or tuple(size) == (1920, 1080) else f"|{size[0]}x{size[1]}"
-    out = []
+    names = []
     for k, p in enumerate(P):
         ex = list(extras[k]); shots = p.get("shots") or []
         def add(j):
@@ -511,30 +560,34 @@ def files(rows, clock, fps=SR.FPS, size=(), skins=None):
         if k > 0 and shots and (shots[0].get("camera") or {}).get("join") == "dive": add(k - 1)      # a dive mixes the neighbour's picture in
         if k + 1 < len(P) and shots and shots[-1].get("dive_out"): add(k + 1)
         extra = "|painted:" + ",".join(ex) if ex else ""
-        out.append(f"scene{k:03d}_" + hashlib.md5((json.dumps(p, sort_keys=True) + stage_mark(p["place"]) + own_mark(p["shots"]) + tag + extra).encode()).hexdigest()[:12] + ".mp4")
-    return out
+        names.append(f"scene{k:03d}_" + hashlib.md5((json.dumps(p, sort_keys=True) + stage_mark(p["place"]) + own_mark(p["shots"]) + tag + extra).encode()).hexdigest()[:12] + ".mp4")
+    return names
 
 
-def shares(rows, clock, n, fps=SR.FPS):
-    """[the scenes of machine 0, of machine 1, ...]: the longest first, each to the machine with the fewest frames so far; the same answer on every machine."""
-    frames = [paper(rows, clock, k, fps)["frames"] for k in range(len(scenes(rows)))]; load, whose = [0] * n, [set() for _ in range(n)]
+def shares(rows, clock, n, fps=SR.FPS, out=None):
+    """[the scenes of machine 0, of machine 1, ...]: the longest first, each to the machine with the fewest pictures so far; the same answer on every machine."""
+    frames = [paper(rows, clock, k, fps, out=out)["out_frames"] for k in range(len(scenes(rows)))]; load, whose = [0] * n, [set() for _ in range(n)]
     for i in sorted(range(len(frames)), key=lambda i: (-frames[i], i)): m = load.index(min(load)); load[m] += frames[i]; whose[m].add(i)
     return whose
 
 
-def draw(rows, clock, k, path, fps=SR.FPS, size=()):
+def draw(rows, clock, k, path, fps=SR.FPS, size=(), out=None):
     """Scene k alone, into path. size = drawn smaller and enlarged to the film's own shape (where a machine's minutes are counted).
     A listed painted picture that could not be brought is not drawn plain in silence: NotDrawn names it."""
     if miss := missing_pictures(rows, k): raise NotDrawn(f"the painted picture {miss[0]} is missing")
-    _draw_scene(paper(rows, clock, k, fps), path, None, **({"size": size} if size else {}))
+    _draw_scene(paper(rows, clock, k, fps, out=out), path, None, **({"size": size} if size else {}))
 
 
 def code_words(fps, size=()):
-    """ffmpeg's words between a scene's pictures and its file: the one shape all film pieces have."""
+    """ffmpeg's words between a scene's pictures and its file, at fps pictures a second: the one shape all film pieces have. At 50 or 60 a second the coding aims at 16 Mbit/s (12 to 16 is what 1080p60 asks) at level 4.2; at 25 and 30 it is AS before."""
     if not size or tuple(size) == (1920, 1080): scale = ""
     elif size[1] > size[0]: scale = f"scale={size[0]}:{size[1]}:flags=lanczos,"
     else: scale = "scale=1920:1080:flags=lanczos,"
-    return ["-vf", scale + SHAPE, *CS._code(fps)]
+    c = list(CS._code(fps))
+    if fps >= 50:
+        i = c.index("-crf"); del c[i:i + 2]
+        c += ["-b:v", "16M", "-maxrate", "16M", "-bufsize", "32M", "-level", "4.2"]
+    return ["-vf", scale + SHAPE, *c]
 
 
 def note_file(p, got, path):
@@ -548,11 +601,11 @@ def _draw_scene(p, path, procs, size=()):
     try:
         sheet = os.path.join(tmp, "paper.json"); frames = os.path.join(tmp, "frames")
         with open(sheet, "w", encoding="utf-8", newline="\n") as f: json.dump(p, f)
-        run_draw(sheet, frames, 0, p["frames"], **({} if procs is None else {"procs": procs}), **({"size": size} if size else {}))
+        run_draw(sheet, frames, 0, p.get("out_frames", p["frames"]), **({} if procs is None else {"procs": procs}), **({"size": size} if size else {}))
         noted = os.path.join(frames, "notes.json"); got = {}
         if os.path.isfile(noted):
             with open(noted, encoding="utf-8") as f: got = json.load(f)
-        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{p['fps']:g}", "-i", os.path.join(frames, "f%05d.jpg"), *code_words(p["fps"], size), part], capture_output=True, text=True, errors="replace")
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", f"{p.get('out_fps', p['fps']):g}", "-i", os.path.join(frames, "f%05d.jpg"), *code_words(p.get("out_fps", p["fps"]), size), part], capture_output=True, text=True, errors="replace")
         if r.returncode: raise NotDrawn(f"its file could not be written: {(r.stderr or '').strip()[-600:]}")
         note_file(p, got, path)
         os.replace(part, path)
@@ -561,14 +614,14 @@ def _draw_scene(p, path, procs, size=()):
         if os.path.exists(part): os.remove(part)
 
 
-def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None, share=None, size=()):
+def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None, share=None, size=(), out_fps=None):
     """The film without sound, as long as the clock's end, to the frame. A scene whose file is there for the same paper and the same drawer is not drawn again, so a later run goes on where one stopped. share=(k, n): only the scenes of
     machine k of n are drawn, nothing is joined and "" comes back. places and lib are not needed here (the rooms are the stage's own); they keep comicshots.film's call."""
     sz = () if not size or tuple(size) == (1920, 1080) else tuple(size)
     notes = notes if notes is not None else []; parts = out + ".scenes"; os.makedirs(parts, exist_ok=True)
     LAST.update(drawn=[], kept=[], notes=notes, rows={}, lacks={}, faults=[], own_faults=[])
-    papers = [paper(rows, clock, k, fps) for k in range(len(scenes(rows)))]; names = files(rows, clock, fps, size=sz); paths = [os.path.join(parts, n) for n in names]
-    mine = range(len(papers)) if share is None else shares(rows, clock, share[1], fps)[share[0]]
+    papers = [paper(rows, clock, k, fps, out=out_fps) for k in range(len(scenes(rows)))]; names = files(rows, clock, fps, size=sz, out=out_fps); paths = [os.path.join(parts, n) for n in names]
+    mine = range(len(papers)) if share is None else shares(rows, clock, share[1], fps, out=out_fps)[share[0]]
     for k, (p, path) in enumerate(zip(papers, paths)):      # one after another: draw.mjs itself uses two browsers
         for f in p.get("faults") or []:
             if f not in LAST["faults"]: LAST["faults"].append(f)
