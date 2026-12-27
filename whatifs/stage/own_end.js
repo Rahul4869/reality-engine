@@ -1,0 +1,18 @@
+// own=end: the last pad of own_home.js (its row 10) from near: the pen writes the words of the row by itself, strikes them out, and the ink grows back. Rows: 0 it writes; 1 the stroke; 2 the ink is back, then only a slow push. All in the upper half: the lower one stays free.
+import { make as home, scene as from } from './own_home.js'; import { sign, PI } from './daykit.js'; import { seg, lerp } from './motion.js'; import { font, fit } from './insert.js';
+const X = 200, AT = [0, 2.3, 3.3], N = [0, 0.581, 0.814], UP = [0, 0.814, -0.581], P0 = [X + 0.02, 1.02, 0.86], on = (x, y, n) => [P0[0] + x, P0[1] + y * UP[1] + n * N[1], P0[2] + y * UP[2] + n * N[2]];
+const W2 = 0.33, ROW = [0.066, 0.026], WIDE = 0.26, PX = 1024, px = PX / W2;      // the leaf's side, the height of its two lines over its middle, the longest line
+function leaf() { let was = ''; const s = sign(W2, W2, () => {}, '#ffd23c', '#201827'), tex = s.tex; const paint = (L, w, x, g) => (q, W, H) => { const k = W / W2; q.fillStyle = '#ffd23c'; q.fillRect(0, 0, W, H); if (!L.length) return; let f = 1e9; for (const l of L) f = Math.min(f, fit(q, l, WIDE * k, 0.034 * k, 0.034 * k).px); q.textAlign = 'left'; q.textBaseline = 'middle'; q.lineCap = 'round';
+      const all = L.reduce((n, l) => n + l.length, 0); let n = Math.round(w * all); L.forEach((l, i) => { const y = H / 2 - ROW[i] * k, part = l.slice(0, Math.max(0, n)); n -= l.length; q.save(); q.translate(W / 2 - WIDE / 2 * k, y); q.scale(1 + 0.05 * g, 1 + 0.16 * g); q.font = font(f); q.fillStyle = '#201827'; q.fillText(part, 0, 0); q.restore(); });
+      if (x > 0) { q.strokeStyle = '#e8443a'; q.lineWidth = 0.007 * k * (1 - g); if (g < 1) for (const y of ROW) { q.globalAlpha = 1 - g; q.beginPath(); q.moveTo(W / 2 - 0.145 * k, H / 2 - (y - 0.004) * k); q.lineTo(W / 2 + (-0.145 + 0.29 * x) * k, H / 2 - (y + 0.005) * k); q.stroke(); q.globalAlpha = 1; } } };
+  return { root: s.root, set: ([L, w, x, g]) => { const key = [L.join('|'), w.toFixed(3), x.toFixed(3), g.toFixed(3)].join(); if (key !== was) { was = key; tex.redraw(paint(L, w, x, g)); } } }; }
+export const make = () => ({ ...home(), leafy: leaf() });
+export function scene(c) {
+  const r = Math.min(2, c.row), k = c.t - c.rowAt + AT[r], S = from({ ...c, row: 10, rowAt: c.t - k }), L = String(c.words?.[0] || '').split('/').map(s => s.trim()).filter(Boolean), w = seg(k, 0.4, 1.6), x = seg(k, 2.45, 2.95), g = seg(k, 3.4, 4.2, 'io'), e = seg(k, 0, 0.45, 'io');
+  S.things.leafy = { show: true, at: on(0, 0, 0.057), turn: [-0.62, 0, 0], set: [L, w, x, g] };
+  // the nib goes along the letters, then along the stroke, then lies down at the side
+  const n = w * L.reduce((a, l) => a + l.length, 0), i = L.length > 1 && n > L[0].length ? 1 : 0, a = i ? (n - L[0].length) / L[1].length : L[0] ? n / L[0].length : 0, q = seg(k, 1.65, 2.3, 'io'), z = seg(k, 3.0, 3.4, 'io'), in_ = seg(k, 0.05, 0.38, 'io'), jig = w > 0 && w < 1 ? 0.007 * Math.sin(k * 46) : 0;
+  let nx = -WIDE / 2 + WIDE * a, ny = ROW[i] + jig; if (q > 0) { nx = lerp(nx, -0.145, q); ny = lerp(ny, ROW[0], q); } if (x > 0) { nx = -0.145 + 0.29 * x; ny = lerp(ROW[0], ROW[1], x); }
+  const lift = 0.06 + 0.03 * (1 - in_) + 0.02 * Math.sin(PI * q) + 0.05 * z, b = 2.5, d = -0.58, dir = [Math.cos(b) * Math.cos(d), Math.sin(d), -Math.sin(b) * Math.cos(d)], m = 0.135; nx += 0.2 * (1 - in_) + 0.24 * z; ny += 0.1 * (1 - in_) + 0.12 * z;
+  S.things.pen = { show: z < 1, at: on(nx - m * dir[0], ny - m * dir[1], lift - m * dir[2]), turn: [-0.62, b, d] };
+  const D = 0.345 - 0.006 * k, to = { p: on(0, 0.004, D), look: on(0, 0, 0), fov: 33 }, C = S.camera, mix = (u, v) => u.map((o, j) => lerp(o, v[j], e)); S.camera = { p: mix(C.p, to.p), look: mix(C.look, to.look), fov: lerp(C.fov, to.fov, e) }; return S; }
