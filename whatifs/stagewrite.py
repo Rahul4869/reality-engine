@@ -205,7 +205,7 @@ def norm(row, lines, rooms, people):
     if not isinstance(row, dict): return row
     row = _plain(row); N = names(lines, people); name = lambda v: N.get(str(v).strip().lower(), v) if v else None
     r = {k: row.get(k) for k in SR.KEYS}
-    r.update({k: row[k] for k in SR.OPTIONAL + ("own", "corner") if k in row})
+    r.update({k: row[k] for k in SR.OPTIONAL + ("own", "corner", "painted") if k in row})
     for k in ("line", "word"):
         if isinstance(r[k], str) and r[k].strip().isdigit(): r[k] = int(r[k])
     l = lines[r["line"]] if _line_ok(r, lines) else {}

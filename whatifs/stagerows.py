@@ -189,6 +189,8 @@ CROWDS_MOST, CROWD_ONE, CROWD_ALL, ANIMALS_MOST = 3, 20, 30, 3      # of one pic
 CROWD_SHARE_MOST = 0.25         # counted on 23 films, 27 Dec 2026: at most a quarter of a film's shots carry a crowd the writer asked for (hits 6 of 100 in the middle, up to 24)
 OPTIONAL = ("crowd", "animals", "near", "outside", "effects", "still_world")      # a row may carry them; "effects": false = a serious moment, no drawn burst, dust or splash in it (effects.js); "outside": true = who speaks here is only heard (behind a shut door, on the telephone); "crowd": [] = this place is empty on purpose; "near": {person: person} = the first stands beside the second, turned to each other (whatifs/talk.py lays it); "still_world": true = time stands still for everybody but the persons of who with a deed or walk of their own in this row
 CORNER = re.compile(r"[ -~]{1,14}")      # "corner": {"text": "23:59:51", "run": true}: a clock (run = it goes on with the picture) or two words small in the upper corner of a moving picture (whatifs/stage/insert.js); no writer is told of it
+PAINTED_FILE = re.compile(r"[a-z0-9_-]{1,40}\.(png|webp|jpg)")
+PAINTED_MOVES = ("hold", "push", "pull", "parallax", "shake", "whip")      # "painted": a picture from the film's private folder in place of the stage's own (whatifs/stage/painted.js); no writer is told of it
 OWN = re.compile(r"[a-z][a-z0-9_]{0,23}")      # "own": the name of a moment typed by hand (whatifs/stage/own_<name>.js); no writer is told of it
 KEYS = ("line", "word", "kind", "place", "set", "light", "camera", "who", "things", "insert", "beats", "wants", "sound")
 PERSON = ("person", "spot", "to_spot", "action", "target", "faces", "face", "holds")
@@ -256,16 +258,39 @@ def holds(row):
     return [(float(at), float(x["hold"]), list(x["freeze"]) if isinstance(x.get("freeze"), list) else []) for at, x in got if hold_ok(x.get("hold")) and isinstance(at, (int, float))]
 
 
+def painted(p):
+    """A row's painted picture in words the drawer knows, or None: one to four files by their plain names, a known move, numbers that are numbers. A wrong part goes, a wrong file takes the whole."""
+    if not isinstance(p, dict) or ("file" in p) == ("layers" in p): return None
+    names = p["layers"] if "layers" in p else [p["file"]]
+    if not isinstance(names, list) or not 1 <= len(names) <= 4 or not all(isinstance(n, str) and PAINTED_FILE.fullmatch(n) for n in names): return None
+    num = lambda v, n, lo, hi: isinstance(v, list) and len(v) == n and all(type(x) in (int, float) and lo <= x <= hi for x in v)
+    moves = p.get("move"); many = isinstance(moves, list); known = [m for m in (moves if many else [moves]) if m in PAINTED_MOVES]
+    out = {k: p[k] for k in ("file", "layers") if k in p}; out["move"] = known if many and known else known[0] if known else "push"
+    for k in ("from", "to"):
+        if num(p.get(k), 3, 0, 3) and p[k][0] <= 1 and p[k][1] <= 1 and p[k][2] >= 1: out[k] = p[k]
+    if type(p.get("hit")) in (int, float) and 0 <= p["hit"] <= 30: out["hit"] = p["hit"]
+    if num(p.get("at"), 2, 0, 1): out["at"] = p["at"]
+    n = p.get("note")
+    if isinstance(n, dict) and isinstance(n.get("text"), str) and n["text"].strip() and num(n.get("at"), 4, 0, 1) and n["at"][2] > 0 and n["at"][3] > 0:
+        out["note"] = {"text": n["text"].strip(), "at": n["at"], **({"tilt": n["tilt"]} if type(n.get("tilt")) in (int, float) and abs(n["tilt"]) <= 45 else {})}
+    if p.get("lines") is True: out["lines"] = True
+    if p.get("effects") is False: out["effects"] = False
+    return out
+
+
 def clean(row):
     """The row with its crowd and animals in words the drawer knows: a wrong name is left out, a wrong deed becomes a plain one, a wrong number or animal goes. Never a reason to hold a film."""
     if not isinstance(row, dict): return row
     has_wears = any(isinstance(p, dict) and p.get("wears") for p in row.get("who") or [])
-    if not any(k in row for k in OPTIONAL + ("own", "corner")) and not has_wears: return row
+    if not any(k in row for k in OPTIONAL + ("own", "corner", "painted")) and not has_wears: return row
     row = dict(row); of = row.get("set") or row.get("place"); spots = spots_of(of); people = [p.get("person") for p in row.get("who") or [] if isinstance(p, dict)]; first = people[0] if people else None
     known = lambda x, names: {k: x[k] for k in ("target", "from", "to", "spot", "near", "leash") if isinstance(x.get(k), str) and x[k] in names[k]}
     for k in OPTIONAL:
         if k in row and k not in ("near", "outside", "effects", "still_world") and not isinstance(row[k], list): row.pop(k)      # null = the writer said nothing
     if "own" in row and not (isinstance(row["own"], str) and OWN.fullmatch(row["own"])): row.pop("own")
+    if "painted" in row:
+        p = painted(row["painted"]); row.pop("painted")
+        if p: row["painted"] = p
     if "corner" in row:
         c = row["corner"] if isinstance(row["corner"], dict) else {}; x = str(c.get("text") or "").strip()
         if CORNER.fullmatch(x): row["corner"] = {"text": x, **({"run": True} if c.get("run") is True else {})}
