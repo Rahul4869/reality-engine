@@ -9,7 +9,7 @@ const CLUMPS = [[0, 0.405, 0.055, 0.074, 0], [-0.085, 0.395, 0.06, 0.066, 0], [0
 const HOOKS = [[[-0.10, 0.462, 0.02], [-0.150, 0.505, 0.02], [-0.125, 0.545, 0.02], 1], [[0.03, 0.50, -0.01], [0.045, 0.575, -0.01], [0.105, 0.555, -0.01], 1], [[0.12, 0.465, 0.02], [0.175, 0.495, 0.02], [0.185, 0.45, 0.02], 1], [[-0.16, 0.42, 0], [-0.225, 0.45, 0], [-0.235, 0.395, 0], 1], [[0.165, 0.42, -0.02], [0.23, 0.44, -0.02], [0.24, 0.385, -0.02], 1], [[0.2, 0.31, -0.05], [0.25, 0.3, -0.05], [0.235, 0.255, -0.05], 2], [[-0.2, 0.3, -0.06], [-0.25, 0.285, -0.06], [-0.23, 0.24, -0.06], 2],
   [[0.0, 0.40, 0.138], [-0.022, 0.335, 0.150], [0.012, 0.318, 0.152], 0], [[0.085, 0.385, 0.11], [0.112, 0.34, 0.120], [0.088, 0.322, 0.130], 0], [[0, 0.42, -0.24], [0.0, 0.41, -0.29], [0.0, 0.35, -0.28], 2]];
 export function hairOf(fig, h, M) {
-  const L = fig.look, hw = (L.head || {}).w || 1, m = M(L.hair, L.hairSh, { th: -0.2 }), o0 = { fig: 1, shade: L.hairSh, th: -0.2, line: 0.9, receive: false };
+  const L = fig.look, hw = (L.head || {}).w || 1, m = M(L.hair, L.hairSh, { th: -0.2, hair: 1 }), o0 = { fig: 1, shade: L.hairSh, th: -0.2, line: 0.9, receive: false, hair: 1 };
   const cap = (rx, ry, rz, y, z, x = 0, c = L.hair, sh = L.hairSh, o = {}) => { const e = ball(rx, ry, rz, c, x, y, z, { ...o0, shade: sh, s: 18, s2: 11, bias: 0.01, ...o }); h.add(e); return e; };
   const MOP = { g: 'mop', p: [0, 0.33, -0.045], s: 1 }, BUN = { g: 'bun', p: [0, 0.445, -0.075], s: 1 };
   const clump = (x, y, z, r, g = 2, i = 1, st = [1, 1, 1], o = {}) => { const e = ball(r * st[0] * (1 + 0.12 * Math.sin(i * 3.1)), r * st[1] * (0.94 + 0.1 * Math.cos(i * 1.7)), r * st[2], o.c || L.hair, x, y, z, { ...o0, shade: o.sh || L.hairSh, s: 11, s2: 7, bias: 0.045, ...o }); e.userData.lag = o.lag || (g ? MOP : null); h.add(e); return e; };
@@ -24,6 +24,32 @@ export function hairOf(fig, h, M) {
       for (const e of set) e.o.userData.lag = e.lag.len ? { ...e.lag, g: k } : { g: k, p: e.lag.par ? e.lag.par.p : root, s: 1, par: e.lag.g === 'bun' || e.lag.par ? { g: 'bun', p: [0, 0.445, -0.075], s: 1 } : e.lag.g === 'mop' ? { g: 'mop', p: [0, 0.33, -0.045], s: 1 } : null }; } };
   const kinds = {
     curls() { skull(); CLUMPS.forEach(([x, y, z, r, g], i) => clump(x, y, z, r, g, i)); HOOKS.forEach((q, i) => i === 7 ? hook(...q, 0.024, null, true) : hook(...q)); threes(); },
+    curls_thin() { // hero's curls, thin on top (father): bald crown, curly sides and back
+      CLUMPS.forEach(([x, y, z, r, g], i) => { if (y < 0.365 || z < -0.11) clump(x * hw, y - (y > 0.34 ? 0.015 : 0), z, r * 0.88, g, i); });
+      HOOKS.slice(5, 7).forEach(q => hook(...q, 0.020)); hook(...HOOKS[9], 0.020);
+      clump(-0.135 * hw, 0.355, 0.02, 0.036, 0, 1); clump(0.135 * hw, 0.355, 0.02, 0.036, 0, 2); threes(); },
+    curls_short() { // hero's curls cut short (brother): tighter curly cap, no tall mop hooks
+      cap(0.156 * hw, 0.115, 0.160, 0.336, -0.045);
+      CLUMPS.forEach(([x, y, z, r, g], i) => clump(x * 0.92 * hw, 0.045 + y * 0.87, z * 0.90, r * 0.68, g ? 1 : 0, i));
+      temples(); threes(); },
+    curls_old() { // hero's curls grey and thinner (hero_old): lower crown, sparser curls
+      cap(0.152 * hw, 0.112, 0.158, 0.330, -0.048);
+      CLUMPS.forEach(([x, y, z, r, g], i) => { if (i % 4 !== 0 || y < 0.36) clump(x * 0.96 * hw, y - (y > 0.38 ? 0.024 : 0.008), z, r * 0.78, g, i); });
+      HOOKS.slice(3, 8).forEach((q, i) => i === 4 ? hook(...q, 0.018, null, true) : hook(...q, 0.019)); threes(); },
+    bunches() { // child's two side bunches with bright hair ties (girl)
+      cap(0.160 * hw, 0.122, 0.164, 0.338, -0.045);
+      for (const [x, y, z, r] of [[-0.095, 0.382, 0.068, 0.046], [-0.03, 0.398, 0.088, 0.046], [0.035, 0.396, 0.086, 0.046], [0.098, 0.380, 0.066, 0.046], [-0.11, 0.25, -0.12, 0.056], [0.11, 0.25, -0.12, 0.056], [0, 0.24, -0.145, 0.062]]) clump(x * hw, y, z, r, 0, x * 70);
+      for (const s of [-1, 1]) {
+        const bg = { g: 'bun', p: [s * 0.18 * hw, 0.36, -0.04], s: 1 };
+        cap(0.036, 0.044, 0.038, 0.365, -0.042, s * 0.184 * hw, L.bandCol || '#e04040', '#9c2228');
+        for (const [dx, dy, dz, r] of [[0.06, 0.02, -0.01, 0.068], [0.11, -0.02, -0.02, 0.062], [0.14, -0.08, -0.02, 0.052], [0.08, -0.07, -0.04, 0.054], [0.09, 0.06, -0.03, 0.048]])
+          clump(s * (0.175 * hw + dx), 0.365 + dy, -0.042 + dz, r, 2, dx * 90 + s, [1, 1.05, 1], { lag: bg });
+      } threes(); },
+    natural_short() { // short natural grey-black hair (doctor)
+      cap(0.172 * hw, 0.140, 0.174, 0.348, -0.048);
+      for (let i = 0; i < 26; i++) { const a = i * 2.39996, y = 1 - (i / 25) * 1.25, r = Math.sqrt(Math.max(1 - y * y, 0)), x = Math.cos(a) * r, z = Math.sin(a) * r; if (z > 0.44 && y < 0.50) continue; const hi = i % 5 === 0 && L.hairHi; clump(x * 0.166 * hw, 0.348 + y * 0.132, -0.048 + z * 0.162, 0.044, 0, i, [1, 1, 1], hi ? { c: L.hairHi, sh: L.hairSh } : {}); }
+      for (const [x, y, z] of [[-0.09, 0.21, -0.13], [0, 0.20, -0.145], [0.09, 0.21, -0.13], [-0.13, 0.25, -0.08], [0.13, 0.25, -0.08]]) clump(x * hw, y, z, 0.046, 0, x * 40);
+      threes(); },
     curls_up() { // the same curls, swept up and tied on top
       cap(0.156 * hw, 0.120, 0.160, 0.335, -0.045); for (const [x, y, z, r] of [[-0.10, 0.375, 0.050, 0.050], [-0.035, 0.398, 0.075, 0.048], [0.04, 0.400, 0.072, 0.050], [0.105, 0.372, 0.048, 0.050], [-0.135, 0.33, 0.0, 0.045], [0.137, 0.33, -0.005, 0.045]]) clump(x, y, z, r, 0, r * 99);
       const B = [[0, 0.535, -0.075, 0.075], [-0.075, 0.545, -0.075, 0.060], [0.078, 0.550, -0.07, 0.062], [-0.035, 0.590, -0.05, 0.062], [0.045, 0.600, -0.055, 0.062], [0.0, 0.565, -0.005, 0.060], [-0.105, 0.590, -0.09, 0.048], [0.11, 0.600, -0.09, 0.048], [0, 0.590, -0.13, 0.068], [-0.06, 0.55, -0.135, 0.055], [0.065, 0.555, -0.135, 0.055], [0.0, 0.640, -0.08, 0.052]]; B.forEach(([x, y, z, r], i) => clump(x * 1.12, y - 0.045, z - 0.012, r * 1.10, 2, i, [1, 1, 1], { lag: BUN }));

@@ -189,6 +189,16 @@ def test_a_scene_waits_for_no_person_once_the_program_uploads(road, tmp_path, mo
     monkeypatch.setattr(SH, "_hand_over", lambda rec, *a, **k: went.append(rec["id"]) or {"status": "UPLOAD_PENDING"})
     got = SC.run(LID, NOW); row = next(r for r in core.store().rows("Specials") if r.get("id") == got["id"]); assert went == [got["id"]] and row["status"] != SH.HAND_WAITS
 
+def test_a_scene_a_person_put_up_is_taken_and_holds_no_other_back(road, tmp_path, monkeypatch):
+    """The practice January: the scene had no step on the ladder, so its file, put up by a person, was passed over without a word; two such films held every other Short back for 25 days (3 Shorts out instead of 10)."""
+    from whatifs import ladder as LAD, shown as SHOWN
+    _long(); _kept(tmp_path, *film()); got = SC.run(LID, NOW); row = lambda: next(r for r in core.store().rows("Specials") if r.get("id") == got["id"]); assert row()["status"] == SH.HAND_WAITS and (LAD.row(got["id"]) or {}).get("state") == "MADE"
+    monkeypatch.setattr(SH, "_look", lambda r, now, own="": ("vidHAND1234", "")); monkeypatch.setattr(SHOWN, "_ask", lambda ids: {i: {"status": {"privacyStatus": "private"}, "snippet": {}} for i in ids})
+    monkeypatch.setattr(SH, "_fits", lambda r, vid: True); monkeypatch.setattr(DOOR, "verdict", lambda i: ("pass", {})); taken = []; monkeypatch.setattr(SH, "_hand_in", lambda r, vid, now: taken.append((r["id"], vid)))
+    assert SH.posted_by_hand(NOW + dt.timedelta(hours=2)) == 1 and taken == [(got["id"], "vidHAND1234")]
+    core.store().replace(LAD.TAB, []); taken.clear()      # its step could not be written: the film is taken all the same
+    assert SH.posted_by_hand(NOW + dt.timedelta(hours=3)) == 1 and taken == [(got["id"], "vidHAND1234")]
+
 def test_the_road_of_one_scene_to_its_row(road, tmp_path, monkeypatch):
     _long(); _kept(tmp_path, *film())
     got = SC.run(LID, NOW)
@@ -274,3 +284,34 @@ def test_the_sets_job_makes_the_scene_when_nothing_else_is_due(setting, monkeypa
 def test_the_drawing_has_its_machine_in_the_job_of_the_sets():
     with open(".github/workflows/special.yml", encoding="utf-8") as f: y = f.read()
     assert "mesa-vulkan-drivers" in y and "cd whatifs/stage && npm ci --ignore-scripts" in y
+
+
+def test_a_film_that_waits_for_its_hour_does_not_keep_the_public_ones_from_their_short(setting):
+    """Practice days of 27 Dec 2026: the newest film was up and private until its hour; four public ones stood ready for four days and no Short was cut."""
+    setting("SCENE_ON", "TRUE"); _long("SC20261220000001", NOW - dt.timedelta(days=3)); _long("SC20261222000002", NOW - dt.timedelta(hours=5))
+    core.store().append("Stories", [{"ts": core.iso(NOW), "kind": "comicsend", "id": "SC20261222000002|send", "json": json.dumps({"n": 0, "at": core.iso(NOW + dt.timedelta(days=2))})}])
+    assert SC.due(NOW) == "SC20261220000001" and SC.due(NOW + dt.timedelta(days=2, minutes=1)) == "SC20261222000002"
+
+def test_a_film_that_is_not_public_for_another_reason_is_passed_over_too(setting, monkeypatch):
+    setting("SCENE_ON", "TRUE"); _long("SC20261220000001", NOW - dt.timedelta(days=3)); _long("SC20261222000002", NOW - dt.timedelta(hours=5)); asked = []
+    monkeypatch.setattr(PUB, "yt_status", lambda v: asked.append(v) or ("private" if v == "vid22000002" else "public")); monkeypatch.setattr(SC.SF, "_back", lambda film, *a, **k: {})
+    assert SC.run(SC.due(NOW), NOW)["id"] == "SC20261220000001" and asked == ["vid22000002", "vid20000001"]
+    monkeypatch.setattr(PUB, "yt_status", lambda v: "private"); assert SC.run("SC20261222000002", NOW) == {"ok": False, "skipped": "its film is not public yet", "id": "SC20261222000002"}
+
+def test_the_line_that_leads_to_the_long_film_is_no_fault_and_any_other_link_is():
+    """Practice days of 27 Dec 2026: the sheet of every Short cut from a long film failed on our own line, and a memo was written each time."""
+    from whatifs import release as REL
+    ours = "He waits at the window.\nFull story: https://youtu.be/vidLONG1234\n\nOriginal story and characters.\n#whatif"
+    assert REL.text_issues("youtube", ours) == [] and REL.text_issues("facebook", ours) == []
+    assert "a link" in REL.text_issues("youtube", ours + "\nhttps://example.com") and "a link" in REL.text_issues("youtube", "Full story: https://example.com/x")
+    assert REL.text_issues("youtube", "Watch the full story on my channel") and REL.text_issues("youtube", ours.replace("\n\n", "\nFull story: https://youtu.be/vidLONG9999\n"))
+
+def test_the_log_says_why_no_short_is_started_and_when_a_film_can_give_none(road, tmp_path, monkeypatch, capsys):
+    """27 Dec 2026: thirteen jobs of the practice days said "no room" and none said why; a film without a question and its answer in one room gave no Short, unseen."""
+    _long(); _kept(tmp_path, *film())
+    monkeypatch.setattr(DOOR, "may_start", lambda *a, **k: (False, "two finished films wait")); r = SC.run(LID, NOW); out = capsys.readouterr().out; assert r["skipped"] == "no room" and "two finished films wait" in out
+    monkeypatch.setattr(SC, "choose", lambda *a, **k: None); core.store().update("Stories", "id", LID, {"kind": "gone"}); r = SC.run(LID, NOW); out = capsys.readouterr().out; assert not r["ok"] and "a question and its answer" in out and LID in out
+
+def test_the_writer_is_told_that_one_room_holds_a_question_and_its_answer():
+    from whatifs import comicwrite as CW, storyshort as SS
+    l4 = next(l for l in SS._file("LONG_LAW.md").splitlines() if l.startswith("L4.")); assert "the next line answers" in l4 and f"{SC.RUN_S[0]:g} to {CW.PLACE_MOST_S:g} s" in l4 and "one of two people asks" in l4 and SC.RUN_S[0] < CW.PLACE_MOST_S <= SC.RUN_S[1]

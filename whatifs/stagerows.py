@@ -2,7 +2,7 @@
 # The writer writes it, the checks read it, comicstage draws it. Words only: no share of the frame, no pose drawing.
 # One row:
 # {"line": 12, "word": 0, "kind": "scene", "place": "kitchen", "light": "night",
-#  "camera": {"view": "left", "on": "hero", "size": "waist", "move": "still"},      ("on": a person of "who", a thing of "things", or "all" = everybody in the picture)
+#  "camera": {"view": "left", "on": "hero", "size": "waist", "move": "still"},      ("on": a person of "who", a thing of "things", or "all" = everybody in the picture; "over": a person of "who" whose shoulder the camera looks over)
 #  "who": [{"person": "hero", "spot": "back_right", "to_spot": null, "action": "hold", "target": "note", "faces": "you", "face": "sly", "holds": "note"}],
 #  "things": [{"what": "suitcase", "at": "front", "state": "", "text": ""}],
 #  "insert": null,
@@ -21,18 +21,132 @@ WORDS = {"kind": ("scene", "insert"),
          "view": ("front", "left", "right"),
          "size": ("eyes", "face", "waist", "whole", "room", "thing"),
          "move": ("still", "follow", "push_in", "pull_back", "round"),
+         "join": ("whip", "whip_left"),      # camera.join: null by default; a whip pan into this row (shot.js whipCamera), the law in stagewrite.hard_faults
          "insert": ("note", "number", "dial", "clock", "photo", "phone", "sign", "map", "list"),
          "with": ("clock", "money", "calendar", "dial", "plate")}      # a number stands beside its thing; "" = the drawer takes it from the text ("11 minutes" = a clock)
-ACTIONS = ("idle", "talk", "sing", "listen", "walk", "sneak", "run", "sit", "stand_up", "reach", "take", "give", "hold", "stick", "write", "point", "hit", "throw", "push", "eat", "jump", "dive", "fall", "sleep", "panic", "celebrate", "hug", "shrug", "sly_look")
-GOES = ("walk", "sneak", "run", "dive", "push")      # these want a to_spot
+ACTIONS = ("idle", "talk", "sing", "listen", "walk", "sneak", "run", "sit", "stand_up", "reach", "take", "give", "hold", "stick", "write", "point", "hit", "throw", "push", "eat", "jump", "dive", "fall", "sleep", "panic", "celebrate", "hug", "shrug", "sly_look",
+           "pull_resist", "quarrel", "comfort", "stumble_into", "cry", "laugh", "scared", "walk_rec",      # the recorded deeds (whatifs/stage/motion4.js): by the lines below the writer is told what each shows
+           "stop_short", "miss")
+FAILED = ("stop_short", "miss")      # failed contact (whatifs/stage/actions.js): one person with a target, a person or a thing by its name
+HOLD_S = (0.4, 2.5)      # a protected hold, the seconds of a beat's or a row's "hold"
+GOES = ("walk", "sneak", "run", "dive", "push", "walk_rec")      # these want a to_spot
+ACTION_ALIASES = {"hug": "comfort", "pull": "pull_resist", "cry_c3": "cry", "laugh_c3": "laugh"}      # an old word for comforting, pulling, crying or laughing is read as the new deed (stagewrite.norm, paper.js)
+DEED_LINES = {"pull_resist": "pull_resist: one pulls hard, the other holds back and digs in (two people, about 3.5 s)",
+              "quarrel": "quarrel: two people argue face to face, hands flying, answering each other (two people, about 3.5 s)",
+              "comfort": "comfort: one walks to the other and holds him in a real hug, chest to chest, and he leans in (two people, about 3 s)",
+              "stumble_into": "stumble_into: one trips into the other, who catches the blow, and both recover (two people, about 3 s)",
+              "cry": "cry: one cries, shoulders shaking, a hand wiping an eye (one person, about 3.5 s)",
+              "laugh": "laugh: one laughs, head back, shoulders shaking (one person, about 3.5 s)",
+              "scared": "scared: one starts back in fright, hands up, then stands shaking (one person, about 3 s)",
+              "walk_rec": "walk_rec: one walks with a walk taken from a real recording (one person, about 3 s across a room)",
+              "stop_short": "stop_short: reaches for its target and stops just before it, the hand sinks; once a film at most, where he wants to touch and may not (one person with a target, about 2.2 s)",
+              "miss": "miss: a quick grab at its target that closes on air; for the thing that is lost for good (one person with a target, about 1.1 s)"}
 FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
+GAZE_WORDS = ("away", "down", "up", "shut")      # "faces" words that name no person or thing: to the side with fewer people (a little down), to the floor before his feet, over the heads, eyes shut and held shut
 CROWD_DEEDS = ("stand", "sit", "walk_by", "queue", "look_at", "hold_phone", "clap", "laugh", "jump_back", "duck", "point_at", "freeze")      # whatifs/stage/people_crowd.js
 ANIMAL_DEEDS = {"dog": ("stand", "sit", "walk", "trot", "run", "jump", "bark", "wag", "sniff", "look_at", "shake", "freeze"), "cat": ("sit", "walk", "jump", "arch", "wash", "look_at", "sleep"),
                 "pigeon": ("peck", "walk", "fly_off")}      # animals.js; the first word is what one does of whom nothing fitting was said
-SEATS = ("bus", "airport")      # the sets whose seats the crowd knows
+SEATS = ("bus", "airport", "car", "classroom", "restaurant")      # the sets whose seats the crowd knows
+STAGE_THINGS = ("pad", "pencil", "note", "booklet", "plate", "fork", "spoon", "bowl", "cup", "umbrella", "umbrella_open", "phone", "suitcase", "coat", "sock", "broom", "strainer", "microphone", "paperBag", "paperStack", "magnet", "jamJar", "guitar", "tuba", "ladder", "envelope", "lanyard", "toyplane", "passport_open", "photostrip", "stamp", "notebook_cover", "keys", "wristphone_case", "briefcase", "glasses", "bus", "chair", "officechair", "cake", "passport", "plane", "boardingpass", "ticket", "doorway", "canoe", "foldingchair", "photocamera", "stopsign", "sheetline", "kettle", "fridge", "ticketdesk", "moving_box", "washing_basket", "trolley_caserow")      # ALL in whatifs/stage/things.js, by the name the drawer calls it
+THING_ALIASES = {      # the other names people use for the stage's things, each read as the stage's own name (stagewrite.norm); a name that would draw a wrong picture is left out (a backpack is not a suitcase)
+    "writing pad": "pad", "drawing pad": "pad", "notepad": "pad", "paper pad": "pad", "scratch pad": "pad",
+    "lead pencil": "pencil", "graphite pencil": "pencil",
+    "sticky note": "note", "paper note": "note", "handwritten note": "note", "note paper": "note",
+    "small book": "booklet", "little book": "booklet", "pamphlet": "booklet", "thin book": "booklet",
+    "dinner plate": "plate", "side plate": "plate", "flat plate": "plate",
+    "table fork": "fork", "dinner fork": "fork", "salad fork": "fork",
+    "teaspoon": "spoon", "tablespoon": "spoon", "soup spoon": "spoon",
+    "soup bowl": "bowl", "cereal bowl": "bowl", "salad bowl": "bowl", "mixing bowl": "bowl",
+    "mug": "cup", "coffee cup": "cup", "tea cup": "cup", "coffee mug": "cup", "cup of coffee": "cup",
+    "brolly": "umbrella", "rain umbrella": "umbrella", "folding umbrella": "umbrella",
+    "open umbrella": "umbrella_open", "opened umbrella": "umbrella_open", "raised umbrella": "umbrella_open",
+    "cell phone": "phone", "mobile": "phone", "smartphone": "phone", "mobile phone": "phone", "cellphone": "phone",
+    "suit case": "suitcase", "luggage": "suitcase", "valise": "suitcase", "travel case": "suitcase",
+    "overcoat": "coat", "winter coat": "coat", "long coat": "coat", "outdoor coat": "coat",
+    "long sock": "sock", "thick sock": "sock", "woolly sock": "sock",
+    "sweeping brush": "broom", "yard broom": "broom", "floor broom": "broom", "besom": "broom",
+    "sieve": "strainer", "kitchen sieve": "strainer", "tea strainer": "strainer",
+    "mic": "microphone", "mike": "microphone", "hand mic": "microphone", "handheld microphone": "microphone",
+    "paper bag": "paperBag", "brown paper bag": "paperBag", "paper sack": "paperBag", "grocery bag": "paperBag", "brown bag": "paperBag",
+    "stack of paper": "paperStack", "pile of paper": "paperStack", "bundle of papers": "paperStack", "stack of papers": "paperStack",
+    "horseshoe magnet": "magnet", "u magnet": "magnet",
+    "jam jar": "jamJar", "jar of jam": "jamJar", "marmalade jar": "jamJar", "preserve jar": "jamJar",
+    "acoustic guitar": "guitar", "folk guitar": "guitar",
+    "brass tuba": "tuba", "bass tuba": "tuba",
+    "stepladder": "ladder", "extension ladder": "ladder",
+    "letter": "envelope", "letter envelope": "envelope", "mail envelope": "envelope", "brown envelope": "envelope",
+    "id lanyard": "lanyard", "badge lanyard": "lanyard", "security lanyard": "lanyard", "neck strap": "lanyard",
+    "toy plane": "toyplane", "toy aeroplane": "toyplane", "toy airplane": "toyplane", "model plane": "toyplane",
+    "open passport": "passport_open", "passport open": "passport_open",
+    "photo strip": "photostrip", "photo booth strip": "photostrip", "strip of photos": "photostrip", "photo booth photos": "photostrip",
+    "rubber stamp": "stamp", "ink stamp": "stamp", "hand stamp": "stamp",
+    "notebook": "notebook_cover", "exercise book": "notebook_cover", "composition book": "notebook_cover", "copybook": "notebook_cover",
+    "key": "keys", "house keys": "keys", "keyring": "keys", "key ring": "keys", "bunch of keys": "keys",
+    "wristphone": "wristphone_case", "wrist phone": "wristphone_case", "phone on wrist": "wristphone_case", "wrist phone case": "wristphone_case",
+    "attache case": "briefcase", "document case": "briefcase", "work case": "briefcase", "brief case": "briefcase",
+    "spectacles": "glasses", "eyeglasses": "glasses", "reading glasses": "glasses", "eye glasses": "glasses",
+    "city bus": "bus", "town bus": "bus",
+    "dining chair": "chair", "kitchen chair": "chair",
+    "office chair": "officechair", "desk chair": "officechair", "swivel chair": "officechair", "rolling chair": "officechair", "computer chair": "officechair",
+    "birthday cake": "cake", "iced cake": "cake", "celebration cake": "cake",
+    "travel passport": "passport", "passport book": "passport",
+    "little plane": "plane", "small aeroplane": "plane", "little aeroplane": "plane",
+    "boarding pass": "boardingpass", "flight pass": "boardingpass",
+    "travel ticket": "ticket", "paper ticket": "ticket",
+    "door frame": "doorway", "open doorway": "doorway",
+    "camping canoe": "canoe", "open canoe": "canoe",
+    "folding chair": "foldingchair", "camp chair": "foldingchair", "fold up chair": "foldingchair",
+    "photo camera": "photocamera", "camera on tripod": "photocamera", "studio camera": "photocamera", "tripod camera": "photocamera",
+    "stop sign": "stopsign", "road stop sign": "stopsign",
+    "washing line": "sheetline", "sheet on washing line": "sheetline", "sheet line": "sheetline",
+    "electric kettle": "kettle", "tea kettle": "kettle", "water kettle": "kettle",
+    "refrigerator": "fridge", "kitchen fridge": "fridge",
+    "ticket desk": "ticketdesk", "ticket counter": "ticketdesk",
+    "moving box": "moving_box", "cardboard box": "moving_box", "removal box": "moving_box", "packing box": "moving_box",
+    "laundry basket": "washing_basket", "laundry hamper": "washing_basket", "wash basket": "washing_basket",
+    "luggage trolley": "trolley_caserow", "airport trolley": "trolley_caserow", "suitcase trolley": "trolley_caserow", "trolley with suitcases": "trolley_caserow"}
+
+def _thing_key(v):
+    return " ".join(re.sub(r"[-_]+", " ", str(v).strip().lower()).split())
+
+_THING_CANON = {_thing_key(re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", n)): n for n in STAGE_THINGS}
+
+def thing_name(v):
+    """A thing's name as the stage draws it: an everyday name or its own spelled with spaces is read as the stage's name; any other word stands as written."""
+    if not isinstance(v, str) or not v.strip(): return v
+    key = _thing_key(v)
+    variants = [key]
+    if key.endswith("ies") and len(key) > 3: variants.append(key[:-3] + "y")
+    if key.endswith("es") and len(key) > 2: variants.append(key[:-2])
+    if key.endswith("s") and len(key) > 1: variants.append(key[:-1])
+    variants.append(key + "s")
+    for w in variants:
+        if w in THING_ALIASES: return THING_ALIASES[w]
+        if w in _THING_CANON: return _THING_CANON[w]
+    return v
+
+_NUMWORDS = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+             "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "dozen": 12}
+
+def number_card_ok(text):
+    """Is this text a number worth a card: a count of two or more, money, a time, an age, or a distance in units? ("1 HAND" is none of them.)"""
+    t = str(text or ""); low = t.lower()
+    m = re.search(r"\d+(?:[.,]\d+)?", t)
+    if m: value = float(m.group(0).replace(",", ""))
+    else:
+        w = next((v for k, v in _NUMWORDS.items() if re.search(rf"\b{k}s?\b", low)), None)
+        if w is None: return False
+        value = float(w)
+    if re.search(r"[$\u20ac\u00a3\u20b9]", t): return True
+    if re.search(r"\b(?:dollars?|euros?|pounds?|rupees?|cents?|pence|pennies|penny)\b", low): return True
+    if re.search(r"\d+\s*:\s*\d+", t) or re.search(r"\b(?:am|pm|o'clock)\b", low): return True
+    if re.search(r"\b(?:hours?|hrs?|minutes?|mins?|seconds?|secs?|days?|nights?|weeks?|months?|years?)\b", low): return True
+    if re.search(r"\b(?:aged?|old)\b", low): return True
+    if re.search(r"\b(?:metres?|meters?|kilometres?|kilometers?|km|miles?|feet|foot|yards?|inches|inch|cm|mm)\b", low): return True
+    return value >= 2
 CROWDS_MOST, CROWD_ONE, CROWD_ALL, ANIMALS_MOST = 3, 20, 30, 3      # of one picture: groups, people in a group, people in all (crowd_check.mjs: 30 stay under its 60,000 triangles), animals
 CROWD_SCENES = 2                # so many scenes of a film may have a crowd the writer asked for (the desk, 26 Dec 2026)
-OPTIONAL = ("crowd", "animals")      # a row may carry them; "crowd": [] = this place is empty on purpose
+OPTIONAL = ("crowd", "animals", "near")      # a row may carry them; "crowd": [] = this place is empty on purpose; "near": {person: person} = the first stands beside the second, turned to each other (whatifs/talk.py lays it)
 OWN = re.compile(r"[a-z][a-z0-9_]{0,23}")      # "own": the name of a moment typed by hand (whatifs/stage/own_<name>.js); no writer is told of it
 KEYS = ("line", "word", "kind", "place", "set", "light", "camera", "who", "things", "insert", "beats", "wants", "sound")
 PERSON = ("person", "spot", "to_spot", "action", "target", "faces", "face", "holds")
@@ -40,6 +154,8 @@ WHO_MOST = 3                    # people with a part in one shot; more are the c
 MOVES_MOST = 0.25               # the writer's own moves (a walk followed, something uncovered, round somebody): at most so many of the shots; the slow push in is laid by code (comicstage.pushes)
 PUSH_SHARE, PUSH_LEAST, PUSH_MOST = 0.6, 0.5, 2 / 3      # 26 Dec 2026, counted on 23 films (the desk): a slow eased push in on half to two thirds of the shots, the others stand
 PUSH_RATE, PUSH_S, PUSH_SHORT_S = 0.0014, 1.0, 0.5       # so much of the picture a frame on the mean of the move, about so many seconds long, never shorter than the last
+PUSH_STAND_S = 0.5              # 27 Dec 2026, seen in the first two whole films: a longer shot is pushed in on until so many seconds before its end, half as fast after the first PUSH_S; a picture in which nobody is or acts, to its end
+CALM = ("idle", "listen", "hold", "sit")      # who only does this moves too little for a picture whose camera stands
 MEAN_MOST = 2.1                 # seconds of a shot on the mean: about 30 shots a minute
 INSERT_EVERY_S = 20.0           # a flat insert (a number, a note, a dial) at least so often
 EYES_EVERY_S = 120.0            # the eyes alone (chin and hair cut) at most so often: between them it is a face
@@ -56,15 +172,18 @@ def spots_of(place):
     return tuple((catalogue().get(str(place)) or {}).get("spots") or ())
 
 
-# THE LIFE OF A PLACE: who is there although no row asks for it, by the light. A private place (kitchen, bedroom, hall, hill, field) has nobody.
+# THE LIFE OF A PLACE: who is there although no row asks for it, by the light. A private place (kitchen, bedroom, bathroom, hall, hill, field, livingroom, hospital, rooftop, a car) has nobody, nor has the classroom (the crowd knows grown-ups only): a family room and a patient's room hold only the story's own people.
 LIFE = {"street": {"day": {"walk_by": 12, "hold_phone": 2}, "evening": {"walk_by": 7, "hold_phone": 1}, "night": {"walk_by": 4}, "rain": {"walk_by": 4}},
         "square": {"day": {"walk_by": 8, "stand": 2}, "evening": {"walk_by": 6, "stand": 1}, "night": {"walk_by": 3}, "rain": {"walk_by": 2}},
         "park": {"day": {"walk_by": 6}, "evening": {"walk_by": 4}, "night": {"walk_by": 2}},
         "airport": {"day": {"queue": 8, "sit": 4}, "evening": {"queue": 6, "sit": 3}, "night": {"queue": 3, "sit": 2}},
         "bus": {"day": {"sit": 10}, "evening": {"sit": 8}, "night": {"sit": 5}},
-        "office": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 1}},
+        "office": {"day": {"stand": 4}, "evening": {}, "night": {}},      # after hours it is empty but for the story's own people
         "canteen": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}},
-        "coffee": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}, "rain": {"stand": 3}}}
+        "coffee": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}, "rain": {"stand": 3}},
+        "restaurant": {"day": {"sit": 3, "stand": 1}, "evening": {"sit": 5, "stand": 1}, "night": {"sit": 2}},      # diners at the bench, the tables and the bar; one stander by is the waiter
+        "runway": {"day": {"stand": 3, "walk_by": 2}, "evening": {"stand": 2}, "night": {"stand": 1}, "rain": {"stand": 1}},
+        "shop": {"day": {"stand": 5, "hold_phone": 2}, "evening": {"stand": 3, "hold_phone": 1}, "night": {"stand": 1}}}      # shoppers browsing by day, one late hand at night
 
 
 def life(rows):
@@ -78,14 +197,24 @@ def life(rows):
     return {k: v for k, v in out.items() if v}
 
 
+def hold_ok(v): return isinstance(v, (int, float)) and not isinstance(v, bool) and HOLD_S[0] <= v <= HOLD_S[1]
+
+
+def holds(row):
+    """[(share of the shot at which it begins, seconds, whom it keeps still; [] = everybody)] of a row's protected holds: the row's own from the start, then its beats'."""
+    got = [(0.0, row)] + [(b.get("at"), b) for b in row.get("beats") or [] if isinstance(b, dict)]
+    return [(float(at), float(x["hold"]), list(x["freeze"]) if isinstance(x.get("freeze"), list) else []) for at, x in got if hold_ok(x.get("hold")) and isinstance(at, (int, float))]
+
+
 def clean(row):
     """The row with its crowd and animals in words the drawer knows: a wrong name is left out, a wrong deed becomes a plain one, a wrong number or animal goes. Never a reason to hold a film."""
     if not isinstance(row, dict) or not any(k in row for k in OPTIONAL + ("own",)): return row
     row = dict(row); of = row.get("set") or row.get("place"); spots = spots_of(of); people = [p.get("person") for p in row.get("who") or [] if isinstance(p, dict)]; first = people[0] if people else None
     known = lambda x, names: {k: x[k] for k in ("target", "from", "to", "spot", "near", "leash") if isinstance(x.get(k), str) and x[k] in names[k]}
     for k in OPTIONAL:
-        if k in row and not isinstance(row[k], list): row.pop(k)      # null = the writer said nothing
+        if k in row and k != "near" and not isinstance(row[k], list): row.pop(k)      # null = the writer said nothing
     if "own" in row and not (isinstance(row["own"], str) and OWN.fullmatch(row["own"])): row.pop("own")
+    if "near" in row and not (isinstance(row["near"], dict) and row["near"] and all(isinstance(k, str) and isinstance(v, str) and k in people and v in people for k, v in row["near"].items())): row.pop("near")
     if row.get("crowd"):
         out, left = [], CROWD_ALL
         for x in row["crowd"]:
@@ -118,7 +247,12 @@ def own_names(rows):
 # THE CAST IS FIXED: the people the stage draws (whatifs/stage/people.js; paper.js draws "hero" as its look "you"). A person with a voice is one of these; anybody else passing by has no name.
 CAST_TEXT = {"hero": "curly dark hair, glasses, a green cardigan, one orange sock", "nina": "a young woman, curls tied up, a yellow coat and boots",
              "grubb": "a big bald man with a moustache, white shirt, a red tie with ducks", "driver": "short grey hair, a blue uniform jacket with a badge",
-             "lady": "a small old woman, a white plait, purple dress, glasses, a red bag"}
+             "lady": "a small old woman, a white plait, purple dress, glasses, a red bag",
+             "father": "a broad slightly bent man of 62, thin grey curls, big eyebrows, brown work jacket over a checked shirt, a pencil behind his ear",
+             "brother": "a broad man of 34, short dark curls, trimmed beard, orange bomber jacket, easy stance",
+             "girl": "a 9-year-old girl, two bunches of hair, red-and-cream striped jumper, blue dungarees, a plaster on her chin",
+             "doctor": "a 45-year-old woman, dark brown skin, short grey-black natural hair, white coat over dark green, stethoscope",
+             "hero_old": "the hero at 65, grey thinner curls, same glasses, same green cardigan darned at the elbow, slightly bent"}
 CAST_ALSO = {"boss": "grubb"}      # a name the stage draws as one of them
 
 
