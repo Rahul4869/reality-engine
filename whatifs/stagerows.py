@@ -13,7 +13,7 @@
 # An insert (kind "insert") has no people: {"insert": {"what": "note", "text": "ONE RULE"} (a number may name its thing: "with": "clock"), "who": [], ...}: a flat, sharp picture by code. Old papers still write them; plates() turns every one into a small plate on a scene shot (or onto the thing itself, in a hand) before anything is drawn: no full card ever stands. A scene shot may carry "plate": {"what": "number", "text": "300 spoons"} instead.
 from __future__ import annotations
 
-import functools, json, os, re
+import functools, json, math, os, re
 
 FPS = 25                        # frames a second of a film of the stage
 SPOTS = ("back_left", "back", "back_right", "left", "right", "front")      # the KITCHEN's six places where somebody can stand (whatifs/stage/place_kitchen.js); every set has its own: spots_of
@@ -343,6 +343,101 @@ def catalogue():
 def spots_of(place):
     """The spots of one set in its own order; () where the stage has no such set."""
     return tuple((catalogue().get(str(place)) or {}).get("spots") or ())
+
+
+REACH_M = 1.2      # spot centre to thing: the arm is about 0.7 m from the shoulder (whatifs/stage/actions.js REACHERS, arm 0.57), the shoulder stands ahead of the spot centre and the figure steps in up to 0.5 m (stepIn there); past this the hand is in empty air
+TOUCH = ("reach", "take", "give", "hold", "stick", "write", "hit", "push", "eat", "pull_resist")      # the deeds whose hand must arrive at their target (stage/actions.js REACHERS, and write/eat at their surface); point/throw need no arrival, stop_short/miss are the failed arrival itself
+_NOT_PUTTABLE = {"bus", "car", "van", "motorbike", "bicycle", "piano", "fridge", "televisions", "television", "sailboat", "canoe", "pram", "ladder", "trolley_caserow", "moving_box", "fire", "smoke", "mayorchair", "ticketdesk", "doorway", "chair", "officechair", "foldingchair"}      # too big to lay on a surface
+_TIRED = re.compile(r"\b(tired|beaten|exhausted|exhaust|collapse|collapses|collapsed|sinking|sinks)\b", re.I)
+
+
+def _entry(row):
+    return catalogue().get(str(row.get("set") or row.get("place"))) or {}
+
+
+def seat_spots(of):
+    """The spots of a set that have a seat (places.json "seat", from the place's own code): only there may somebody sit."""
+    return tuple((catalogue().get(str(of)) or {}).get("seat") or ())
+
+
+def has_seat(of, spot):
+    return spot in seat_spots(of)
+
+
+def _at_xy(e, at):
+    for key in ("xy", "put_xy", "walls_xy"):
+        v = (e.get(key) or {}).get(at)
+        if v is not None: return (v[0], v[2]) if len(v) == 3 else (v[0], v[1])
+    return None
+
+
+def _end_xy(e, p):
+    return (e.get("xy") or {}).get(p.get("to_spot") or p.get("spot") or "")
+
+
+def _target_xy(r, e, p, target):
+    """Where the thing/person a deed touches stands in this row, as (x, z), or None where the row does not say."""
+    for q in r["who"]:
+        if q.get("person") == target and q is not p: return _end_xy(e, q)
+    for t in r["things"]:
+        if isinstance(t, dict) and t.get("what") == target: return _at_xy(e, t.get("at"))
+    for q in r["who"]:
+        if q.get("holds") == target: return _end_xy(e, q)
+    for s, what in (e.get("spots") or {}).items():
+        if what == target: return (e["xy"][s][0], e["xy"][s][1])
+    return _at_xy(e, target)
+
+
+def _seatless(p, r):
+    """No seat under a sitter: he stands, or a tired/beaten one sinks to the floor (the fall deed, where the stage has it)."""
+    tired = p.get("face") in ("sad", "scared") or bool(_TIRED.search(str(r.get("wants") or "")))
+    return "fall" if tired and "fall" in ACTIONS else "idle"
+
+
+def touch_law(row, stay=()):
+    """The row with no hand in empty air and no sitter on air: a touch deed stands within REACH_M of its target (the end spot becomes the free spot nearest the target, else a small thing is laid on the surface nearest the figure, else the deed is one without touch), and "sit" only where the set has a seat. stay = persons whose start spot continuity fixes: their end spot still moves, their start does not. Rows it cannot place are returned as they are."""
+    if not isinstance(row, dict) or row.get("kind") == "insert" or not isinstance(row.get("who"), list) or not row["who"]: return row
+    e = _entry(row)
+    if not e.get("xy"): return row
+    stay = {str(s) for s in stay or ()}
+    r = dict(row, who=[dict(p) if isinstance(p, dict) else p for p in row["who"]])
+    if "things" in row: r["things"] = [dict(t) if isinstance(t, dict) else t for t in row.get("things") or []]
+    if "beats" in row: r["beats"] = [dict(b) if isinstance(b, dict) else b for b in row.get("beats") or []]
+    r.setdefault("things", []); r.setdefault("beats", [])
+    of = str(row.get("set") or row.get("place") or "")
+    for p in r["who"]:
+        if isinstance(p, dict) and p.get("action") == "sit" and not has_seat(of, p.get("spot") or ""):
+            p["action"] = _seatless(p, r); p["target"] = None
+    for b in r["beats"]:
+        if isinstance(b, dict) and b.get("action") == "sit" and isinstance(b.get("who"), int) and 0 <= b["who"] < len(r["who"]):
+            p = r["who"][b["who"]]
+            if isinstance(p, dict) and not has_seat(of, p.get("spot") or ""): b["action"] = _seatless(p, r)
+    def fix(p, act):
+        target = p.get("target") or (p.get("holds") if act == "hold" else None)
+        if not target or target == p.get("person"): return True
+        txy, exy = _target_xy(r, e, p, target), _end_xy(e, p)
+        if txy is None or exy is None or math.dist(exy, txy) <= REACH_M: return True
+        used = {(q.get("to_spot") or q.get("spot")) for q in r["who"] if isinstance(q, dict) and q is not p}
+        if act in GOES or str(p.get("person")) not in stay:
+            cands = sorted((math.dist(v, txy), s) for s, v in e["xy"].items() if s not in used)
+            if cands and cands[0][0] <= REACH_M:
+                if act in GOES: p["to_spot"] = cands[0][1]
+                else: p["spot"], p["to_spot"] = cands[0][1], None
+                return True
+        rec = next((t for t in r["things"] if isinstance(t, dict) and t.get("what") == target), None)
+        if rec is not None and thing_name(target) in STAGE_THINGS and thing_name(target) not in _NOT_PUTTABLE:
+            puts = sorted((math.dist(exy, (v[0], v[2])), n) for n, v in (e.get("put_xy") or {}).items())
+            if puts and puts[0][0] <= REACH_M: rec["at"] = puts[0][1]; return True
+        return False
+    for p in r["who"]:
+        if not isinstance(p, dict): continue
+        act = ACTION_ALIASES.get(p.get("action"), p.get("action"))
+        if act in TOUCH and not fix(p, act): p["action"], p["target"], p["to_spot"] = "idle", None, None
+    for b in r["beats"]:
+        if not isinstance(b, dict) or ACTION_ALIASES.get(b.get("action"), b.get("action")) not in TOUCH or not isinstance(b.get("who"), int) or not (0 <= b["who"] < len(r["who"])): continue
+        p = r["who"][b["who"]]
+        if isinstance(p, dict) and not fix(p, ACTION_ALIASES.get(b.get("action"), b.get("action"))): b["action"] = "idle"
+    return r
 
 
 # THE LIFE OF A PLACE: who is there although no row asks for it, by the light. A private place (kitchen, bedroom, bathroom, hall, hill, field, livingroom, hospital, rooftop, a car) has nobody, nor has the classroom (the crowd knows grown-ups only): a family room and a patient's room hold only the story's own people.

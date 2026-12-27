@@ -314,7 +314,8 @@ def paper(rows, clock, k, fps=SR.FPS, bare=False):
     if any((r.get("camera") or {}).get("join") == "dive" for r in rows):      # the dive's law on the film's real clock, whoever wrote the rows
         from whatifs import stagewrite as SW
         rows = SW.dive_law(rows, clock, fps)
-    whole = rows; g = scenes(rows)[k]; sp, reply = _spans(rows, clock, fps); rows = [SR.clean(r) for r in _rare_eyes(rows, sp, fps)]; a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
+    rows = [SR.touch_law(r) for r in rows]      # reach and seat on the film's rows, whoever wrote them (stagerows.touch_law; settle already mends the writer's rows under continuity)
+    whole = film = rows; g = scenes(rows)[k]; sp, reply = _spans(rows, clock, fps); rows = [SR.clean(r) for r in _rare_eyes(rows, sp, fps)]; a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
     shots = [dict(rows[i], row=i, **{"from": sp[i][0] - a, "to": sp[i][1] - a}) for i in g]
     for s in shots:      # a thing under another name is the stage's thing (stagerows.thing_name, as stagewrite.norm reads it): a row drawn straight, without the writer's norm, is read the same
         if isinstance(s.get("things"), list): s["things"] = [dict(t, what=SR.thing_name(t.get("what"))) if isinstance(t, dict) else t for t in s["things"]]

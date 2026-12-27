@@ -129,16 +129,16 @@ THE RULES
 join: whip only when one thought leaps to another place, at most twice a film; else leave it out.
 dive only when a thing truly leads there: a photo to its day, a phone to the other end, a note to who wrote it; name it in into.
 from (optional camera place - puts the viewer inside what happens):
-- "low": just above the floor (0.12 to 0.45 m), looking up at danger or power (example: {"view":"front","on":"hero","size":"whole","move":"push_in","from":"low"} before a bus).
+- "low": 0.2 to 0.4 m up, near, wide lens looking up at towering danger or power (keep subject still, no to_spot; example: {"view":"front","on":"hero","size":"whole","move":"still","from":"low"} before a bus).
 - "high": 2.8 to 4.5 m up, looking steeply down at someone alone, lost, trapped or a whole mess (example: {"view":"front","on":"hero","size":"whole","move":"still","from":"high"} alone in an evening street).
 - "eyes_of" with "whose": through that person's eyes (he is not drawn, the other looks into the lens), for what he cannot escape (example: {"view":"front","on":"nina","size":"face","move":"still","from":"eyes_of","whose":"hero"} as she tells him no).
-- "past" with "past": a thing of things or person of who large and cut off at one edge (20 to 35 per cent of width), what matters behind it, for a secret watched or lost thing (example: {"view":"front","on":"girl","size":"waist","move":"still","from":"past","past":"cake"} as she reaches for it).
+- "past" with "past": a foreground thing or person nearer the front, cut off at one edge (20-35%% width), subject behind it (example: {"view":"front","on":"girl","size":"waist","move":"still","from":"past","past":"cake"}).
 Over a whole film at least 35 of 100 scene rows are taken from inside (from, over, or size face/eyes) and at least 15 of 100 use "from"; never more than two rows with the same "from" in a row; never "from" where hands must be seen unless they are.
 3. At least half of the shots are near (eyes, face, waist, thing). Never two shots beside each other with the same view and size. "eyes" at most once in two minutes.
 4. No full cards, and never a row of kind "insert". A number, a time or a price goes on a "plate" of the shot: "plate": {"what": "number|clock|dial", "text": "..."} - a number only worth showing (only two or more, money, a time, an age, or a distance in units); a number stands beside its thing ("with"). A note, letter, sign, map or phone is read in somebody's hand or where it hangs, seen near: the holder holds it ("holds") or it stands in "things" with its words in its "text", and the camera is on it ("size": "thing"). Each claim gets a proof one can see. If the film's last line is a question to you, its last shot shows a thing, or somebody holding or pointing at one: the last question asks about something nobody sees, else.
 5. The first two seconds show the what-if itself and say it. No silent walk as an opening.
 somebody DOES something in most pictures, quick and clear, but no hand moves only to be busy.
-6. One clear deed a shot, simple and exact. What none of the actions does is told by a hand, a face or a plate.
+6. One clear deed a shot (~6 big deeds/min, no idle gap over 4 s), simple and exact; give at least 80%% of deed rows a sound from SOUND NAMES. Two-person deeds use on:"all", size:"whole". What none of the actions does is told by a hand, a face or a plate.
 7. A shot ends on a face that has understood something: the last beat of a scene shot changes a face, unless the shot is under 1.5 seconds.
 8. A line's "seen" is what the shot shows; "shown" is the plate's or the thing's text.
 9. Who is where stays true from shot to shot: a person changes his spot only by "to_spot" (%(goes)s want one); a thing that was taken is held or laid down.
@@ -153,7 +153,7 @@ Passers-by of a public place are put there by code. Ask for people of your own o
 A dog, a cat or pigeons where they do something: "animals": [{"animal": "%(animals)s", "action": "%(animal_action)s", "near": "a person of who", "spot": "a spot", "from": "a spot", "to": "a spot", "leash": "who holds it"}]. Leave both out everywhere else.
 "still_world": true = time stands still for everybody and everything but the persons of who that have an action or a walk of their own in this row.
 A line may bring "moment" (a big moment: the shot on its word shows face_from and then face_to), "find" (a hidden thing: it lies in that shot's "things", nobody says or points at it) and "power" (the shot shows the power acting).
-At most %(most)d people in a shot, never two on one spot. Use ONLY these words; any other word refuses the row."""
+At most %(most)d people in a shot, never two on one spot. Use ONLY the exact listed words (for face, only the 9 listed, never worried); any other word refuses the row."""
 CAMERA = {"view": "front", "on": "", "size": "waist", "move": "still", "join": None}      # join: a whip pan into this row, null by default (shot.js whipCamera)
 STANDINS_MOST = 0.25      # more of the film's shots than this made by code's plain stand-in: the writer did not write the film, it is held
 STANDIN_WANTS = "wants to see what comes next"      # a stand-in is known by these words
@@ -197,7 +197,7 @@ def _furnish(r, lines, rooms):
     place = lines[r["line"]]["place"]; e = SR.catalogue().get(set_of(rooms, place))
     if not e: return r
     text = " ".join(f"{l.get('seen') or ''} {l['say']}" for l in lines if l["place"] == place).lower(); has = room_names(set_of(rooms, place)); at = e["put"] + e["walls"]
-    miss = [w for w in STANDING if at and re.search(rf"\b{w}s?\b", text) and not any(w in v for v in has)]
+    miss = [w for w in STANDING if w not in ("door", "table") and at and re.search(rf"\b{w}s?\b", text) and not any(w in v for v in has)]
     there = {t.get("what") for t in r["things"] if isinstance(t, dict)}
     r["things"] = r["things"] + [{"what": w, "at": at[i % len(at)], "state": "", "text": ""} for i, w in enumerate(miss) if w not in there]
     return r
@@ -378,6 +378,9 @@ def row_faults(r, lines, people, rooms):
         elif f and h is None: F.append("freeze without a hold keeps nobody still")
     for n, a, t in [(n, p["action"], p["target"]) for n, p in enumerate(who)] + [(b["who"], b["action"], who[b["who"]]["target"]) for b in beats if isinstance(b["who"], int) and 0 <= b["who"] < len(who)]:
         if a in SR.FAILED and (t is None or t == who[n]["person"] or t in spots and t not in stands): F.append(f"{a} wants a target: a person or a thing by its name")
+    pairs = [p["action"] for p in who if p["action"] in ("pull_resist", "quarrel", "comfort", "stumble_into")]
+    if len(pairs) >= 2 and (c.get("on") != "all" or c.get("size") in ("face", "eyes", "waist")):
+        F.append(f"two-person deed '{pairs[0]}' must show both people (camera on 'all', size 'whole')")
     if not isinstance(r["wants"], str) or not isinstance(r["sound"], str): F.append("wants and sound must be text")
     return F
 
@@ -689,8 +692,31 @@ def _free(of, taken):
     return next((s for s in order if s not in taken), order[-1] if order else "front")
 
 
+def _unlike(prev, r, first_two):
+    """The row r made unlike prev's picture: the second half of one split line (same line, place and people) and the film's second picture never share size and camera. Second look: the listener's face (waist where his hands must be seen), else one size step."""
+    if prev is None or not isinstance(r, dict) or not isinstance(prev, dict) or r.get("kind") == "insert" or prev.get("kind") == "insert" or r.get("own"): return r
+    if r.get("place") != prev.get("place"): return r
+    def cam(x): return x["camera"] if isinstance(x.get("camera"), dict) else {}
+    a, b = cam(prev), cam(r)
+    alike = b.get("size") == a.get("size") and b.get("view") == a.get("view") and b.get("from") == a.get("from") and b.get("over") == a.get("over") and b.get("on") == a.get("on")
+    if not alike: return r
+    people = [p["person"] for p in r["who"] if isinstance(p, dict) and p.get("person")]
+    same_line = isinstance(r.get("line"), int) and r.get("line") == prev.get("line") and {str(x).lower() for x in people} == {str(p.get("person")).lower() for p in prev["who"] if isinstance(p, dict)}
+    if not (first_two or same_line): return r
+    c = dict(b)
+    other = next((n for n in people if str(n).lower() != str(b.get("on") or "").lower()), None) if b.get("on") in people else None
+    if other is not None and len(people) >= 2:
+        c["on"] = other; c["size"] = "waist" if SR.hands(r, other) else "face"
+    else:
+        held = b.get("on") if b.get("on") in people else None
+        for cand in (NEARER.get(b.get("size"), "waist"), "waist", "whole", "face", "room"):
+            if cand != a.get("size") and not (cand in ("face", "eyes") and ((held is not None and SR.hands(r, held)) or (b.get("on") == "all" and any(SR.hands(r, n) for n in people)))):
+                c["size"] = cand; break
+    return dict(r, camera=c) if c != b else r
+
+
 def settle(rows):
-    """Who is where stays true: in a scene a person is where the shot before left them; nobody shares a spot; who goes somewhere goes to a free one."""
+    """Who is where stays true: in a scene a person is where the shot before left them; nobody shares a spot; who goes somewhere goes to a free one. No hand in empty air and no sitter on air (stagerows.touch_law, start spots kept where continuity fixes them), and no two neighbouring pictures alike (_unlike)."""
     out, place, pos = [], None, {}
     for r in rows:
         r = dict(r, who=[dict(p) for p in r["who"]])
@@ -703,6 +729,8 @@ def settle(rows):
             if p["action"] not in SR.GOES: p["to_spot"] = None; continue
             if p["to_spot"] in ends | taken or p["to_spot"] is None: p["to_spot"] = _free(of, ends | taken)
             ends.add(p["to_spot"])
+        r = SR.touch_law(r, stay=[p["person"] for p in r["who"] if p["person"] in pos])
+        r = _unlike(out[-1] if out else None, r, len(out) == 1)
         here = {p["person"]: p["to_spot"] or p["spot"] for p in r["who"]}
         pos = dict({n: s for n, s in pos.items() if s not in here.values()}, **here)
         out.append(r)
@@ -858,7 +886,7 @@ def fill(rows, lines, rooms, clock=None):
             if cut is None: continue
             r = rows[j]; f = (CW._start({"line": cut[0], "word": cut[1]}, clock) - a) / d[j]
             if r["kind"] == "insert": rows.insert(j + 1, stand_in(cut[0], cut[1], lines, rooms, r)); break      # an insert is never split into two inserts
-            first, who, beats = _parts(r, f); c = dict(r["camera"], view=_view(r["camera"]["view"]), move="still")
+            first, who, beats = _parts(r, f); c = {k: v for k, v in r["camera"].items() if k not in ("from", "whose", "past")}; c.update(view=_view(r["camera"]["view"]), move="still")
             if who: c["size"] = NEARER[c["size"]]
             if c["on"] == "all" and c["size"] == "face" and who: c["on"] = who[0]["person"]
             if c["size"] in ("face", "eyes") and SR.hands({"who": who, "beats": beats}, c["on"]): c["size"] = "waist"      # as in close()
@@ -1075,7 +1103,7 @@ def _talk(rows, lines):
     from whatifs.core import S
     if not S("TALK_LAW_ON", bool): return rows
     from whatifs import talk as TK
-    return TK.stage(rows, lines)
+    return settle(TK.stage(rows, lines))
 
 
 def run(spine, lines, chapters, book, purse, ask):

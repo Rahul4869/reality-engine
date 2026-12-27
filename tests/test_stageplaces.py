@@ -20,7 +20,7 @@ def test_every_set_has_an_entry_with_its_spots():
     got = cat()
     assert sorted(got) == files() and list(got) == sorted(got)
     for n, e in got.items():
-        assert sorted(e) == (["inside", "kind", "lights", "put", "spots", "things", "walls", "xy"] if e["kind"] == "inside" else ["kind", "lights", "put", "spots", "things", "walls", "xy"]), n
+        assert sorted(e) == (["inside", "kind", "lights", "put", "put_xy", "seat", "spots", "things", "walls", "walls_xy", "xy"] if e["kind"] == "inside" else ["kind", "lights", "put", "put_xy", "seat", "spots", "things", "walls", "walls_xy", "xy"]), n
         assert set(e["xy"]) == set(e["spots"]) and all(len(v) == 2 and all(round(x, 2) == x for x in v) for v in e["xy"].values()), n
         if e["kind"] == "inside":
             assert len(e["inside"]) == 6 and e["inside"][0] < e["inside"][1] and e["inside"][2] < e["inside"][3] and e["inside"][4] < e["inside"][5], (n, e["inside"])

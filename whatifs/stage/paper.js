@@ -205,13 +205,35 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
     });
     if (b.isEmpty()) return null;
     const sz = b.getSize(V()), mid = b.getCenter(V());
-    return { height: sz.y, width: Math.max(sz.x, sz.z), depth: Math.min(sz.x, sz.z), middle: [mid.x, mid.y, mid.z] };
+    return { height: sz.y, width: Math.max(sz.x, sz.z), depth: Math.min(sz.x, sz.z), middle: [mid.x, mid.y, mid.z], min: [b.min.x, b.min.y, b.min.z], max: [b.max.x, b.max.y, b.max.z] };
+  };
+  const placeRoomThing = (s, rt, sp) => {
+    rt.position.set(sp.x, 0, sp.z);
+    let bx = boxOfRoot(rt);
+    if (!bx || bx.height <= 0.35 || !s.who?.length) return bx;
+    const pts = s.who.map(p => placed(s, p));
+    const pad = 0.65;
+    const hits = b => pts.some(q => q.x >= b.min[0] - pad && q.x <= b.max[0] + pad && q.z >= b.min[2] - pad && q.z <= b.max[2] + pad);
+    if (!hits(bx)) return bx;
+    const cx = pts.reduce((a, q) => a + q.x, 0) / pts.length, cz = pts.reduce((a, q) => a + q.z, 0) / pts.length;
+    const sx = (sp.x - cx) >= 0 ? 1 : -1;
+    const needX = sx > 0 ? Math.max(...pts.map(q => q.x)) + pad - bx.min[0] : Math.min(...pts.map(q => q.x)) - pad - bx.max[0];
+    rt.position.set(sp.x + needX, 0, sp.z);
+    return boxOfRoot(rt);
   };
   const thingBoxAt = (s, n) => {
     s._tbox ||= {};
     if (n in s._tbox) return s._tbox[n];
-    if (K.things?.[n]?.root) return s._tbox[n] = boxOfRoot(K.things[n].root);
     const rec = (s.things || []).find(x => x.what === n);
+    if (K.things?.[n]?.root) {
+      if (rec && rec.at && K.spots?.[rec.at]) {
+        const rt = K.things[n].root, sp = spot(rec.at), op = rt.position.clone();
+        const bx = placeRoomThing(s, rt, sp);
+        rt.position.copy(op);
+        return s._tbox[n] = bx;
+      }
+      return s._tbox[n] = boxOfRoot(K.things[n].root);
+    }
     if (rec) {
       const o = thing(rec.what, rec.text || ''), l = lies(s, rec.what);
       if (o && l) {
@@ -225,7 +247,7 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
     return s._tbox[n] = null;
   };
   const seen = (s, i) => { const c = s.camera, M = marks(s), T = {}; if (!M[c.on] && c.on && c.on !== 'all') { const holder = (s.who || []).find(p => p.holds === c.on)?.person || null, ent = (s.things || []).find(x => x.what === c.on), txt = ent?.text || (holder ? s.shown || '' : ''); const bx = thingBoxAt(s, c.on), w = where(s, i, c.on); if (bx && !(holder && txt && w)) T[c.on] = bx; else if (w) T[c.on] = w; if (T[c.on] && txt) { T[c.on].text = txt;      // words on the thing itself (shot.js readFrame): its text, who holds it (his hand's own height for the note's middle: carried at the chest's -0.30, by his size) or its wall and turn
-        if (holder) { T[c.on].heldBy = holder; T[c.on].cy = (M[holder]?.eye ?? eyeY(holder)) - 0.523 * (F[holder]?.k || M[holder]?.k || 1) + 0.095; } else { const l = lies(s, c.on); if (l) { T[c.on].yaw = l.yaw || 0; T[c.on].wall = !!l.wall; } } } } if (c.past && !M[c.past]) { const hIdx = s.who.findIndex(p => p.holds === c.past); if (hIdx >= 0) { const h = s.who[hIdx], v0 = K.views[c.view] || K.views.front, { Q } = plain(s, i, hIdx, v0, (s.from + s.to) / 2 / FPS), f = F[h.person]; f.apply(Q); f.root.updateMatrixWorld(true); const o = thing(c.past, (s.things || []).find(x => x.what === c.past)?.text || s.shown || ''); if (o && f.J) { const was = o.root.visible; o.root.visible = true; hang(o, f.J, V(...v0.p), Q.yaw ?? 0, 'R', heldSw(f, c.past), h.action || null, c.past); const bx = boxOfRoot(o.root); o.root.visible = was; if (bx) T[c.past] = bx; } } if (!T[c.past]) { const bx = thingBoxAt(s, c.past), w = where(s, i, c.past); if (bx) T[c.past] = bx; else if (w) T[c.past] = w; } } for (const p of s.who) { const z = lookOf(s, i, p), m = M[p.person]; if (m.to) m.look = Math.atan2(m.to.x - m.x, m.to.z - m.z); else if (z && p.faces !== 'you') m.look = Math.atan2(z[0] - m.x, z[2] - m.z); } const act = s.who.find(p => !['idle', 'listen', 'sit', 'talk', undefined, null].includes(p.action)); return { row: s, cam: c, people: M, things: T, say: talks(s), lead: talks(s).find(n => M[n]) || act?.person || null }; };      // lead: whom an upright shot goes on when it cannot hold them all
+        if (holder) { T[c.on].heldBy = holder; T[c.on].cy = (M[holder]?.eye ?? eyeY(holder)) - 0.523 * (F[holder]?.k || M[holder]?.k || 1) + 0.095; } else { const l = lies(s, c.on); if (l) { T[c.on].yaw = l.yaw || 0; T[c.on].wall = !!l.wall; } } } } for (const x of s.things || []) if (!T[x.what]) { const bx = thingBoxAt(s, x.what); if (bx && (c.from === 'low' || bx.height > 0.35)) T[x.what] = bx; } if (c.from === 'low') { for (const [k, v] of Object.entries(K.things || {})) if (!T[k] && v?.root) { const bx = thingBoxAt(s, k); if (bx && bx.height >= 1.5) T[k] = bx; } } if (c.past && !M[c.past]) { const hIdx = s.who.findIndex(p => p.holds === c.past); if (hIdx >= 0) { const h = s.who[hIdx], v0 = K.views[c.view] || K.views.front, { Q } = plain(s, i, hIdx, v0, (s.from + s.to) / 2 / FPS), f = F[h.person]; f.apply(Q); f.root.updateMatrixWorld(true); const o = thing(c.past, (s.things || []).find(x => x.what === c.past)?.text || s.shown || ''); if (o && f.J) { const was = o.root.visible; o.root.visible = true; hang(o, f.J, V(...v0.p), Q.yaw ?? 0, 'R', heldSw(f, c.past), h.action || null, c.past); const bx = boxOfRoot(o.root); o.root.visible = was; if (bx) T[c.past] = bx; } } if (!T[c.past]) { const bx = thingBoxAt(s, c.past), w = where(s, i, c.past); if (bx) T[c.past] = bx; else if (w) T[c.past] = w; } } for (const p of s.who) { const z = lookOf(s, i, p), m = M[p.person]; if (m.to) m.look = Math.atan2(m.to.x - m.x, m.to.z - m.z); else if (z && p.faces !== 'you') m.look = Math.atan2(z[0] - m.x, z[2] - m.z); } const act = s.who.find(p => !['idle', 'listen', 'sit', 'talk', undefined, null].includes(p.action)); return { row: s, cam: c, people: M, things: T, say: talks(s), lead: talks(s).find(n => M[n]) || act?.person || null }; };      // lead: whom an upright shot goes on when it cannot hold them all
   const pieces = m => {      // a large mesh is asked by the ray piece by piece, each with its own bounds: the same triangles and the same answer, in a tenth of the time (the good side asks thousands of times)
     const g = m.geometry, P = g.attributes.position, I = g.index, n = I ? I.count : P.count; if (m.isInstancedMesh || m.isSkinnedMesh || Array.isArray(m.material) || g.drawRange.count !== Infinity || n <= 96) return [m];
     return Array.from({ length: Math.ceil(n / 96) }, (_, k) => { const at = Float32Array.from({ length: 3 * Math.min(96, n - 96 * k) }, (_, j) => { const i = 96 * k + (j / 3 | 0); return P.getComponent(I ? I.getX(i) : i, j % 3); }), o = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(at, 3)), m.material); o.geometry.computeBoundingBox(); o.matrixWorld.copy(m.matrixWorld); return o; }); };
@@ -253,6 +275,7 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
   const PICK = picks(look(P.shots, 0), K.views, asp, blocks, K.inside || null);      // chosen once for the whole scene, so each browser that draws a part of it stands in the same place
   for (const s of P.shots) if (s.camera?.overNote) lack('over', s.camera.overNote);
   for (const s of P.shots) if (s.camera?.fromNote) lack('from', s.camera.fromNote);      // a shoulder shot that could not stand became the two together (shot.js choose): said in the lacks, never a fault
+  for (const s of P.shots) if (s.camera?.faceNote) lack('face', s.camera.faceNote);      // no side, nearer or higher camera left the filmed face uncovered: the two side by side (shot.js choose)
   P.shots.forEach(s => { const rp = s.camera?.readPlate; if (!rp) return; if (s.corner) { delete s.camera.readPlate; return; } delete s.camera.readPlate;      // its words could not be read on the thing itself (shot.js picks): they stand as a plate on the shot as it stands
     s.plate = [...(s.plate ? [].concat(s.plate) : []), { ...rp, from: s.from, to: Math.min(s.to, s.from + Math.round(3.5 * FPS)) }];
     lack('readplate', `'${rp.text}': read as a plate, not on the thing itself`); });
@@ -312,7 +335,7 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
     if (c.smear) globalThis.__whipPx = c.smear;
     while (home.length) { const [o, p, q] = home.pop(); o.position.copy(p); o.rotation.copy(q); } K.reset(); const by = byHand(s, i, t), light = K.light(s.light === 'rain' ? 'day' : s.light); if (leadsOn && i !== leadShot) { leadShot = i; applyLeads(s, by); } for (const o of Object.values(made)) if (o) o.root.visible = false;
     while (away.length) away.pop().visible = true; for (const n of by?.hide || []) { const o = (K[n] || K.things?.[n])?.root; if (o) { o.visible = false; away.push(o); } }      // a moment may leave out a part of the place that stands before its camera
-    for (const x of s.things || []) { if (by && x.text) continue; if (K.things?.[x.what]) { if (/open/.test(x.state)) K.things[x.what].open?.(1); continue; } const o = thing(x.what, x.text || '', '', thingOpts(x)), l = lies(s, x.what); if (o) { o.root.visible = true; o.root.position.set(...l.p); o.root.rotation.set(0, l.yaw || 0, 0); } }
+    for (const x of s.things || []) { if (by && x.text) continue; if (K.things?.[x.what]) { if (/open/.test(x.state)) K.things[x.what].open?.(1); if (x.at && K.spots?.[x.at] && K.things[x.what].root) { const rt = K.things[x.what].root, sp = spot(x.at); home.push([rt, rt.position.clone(), rt.rotation.clone()]); placeRoomThing(s, rt, sp); } continue; } const o = thing(x.what, x.text || '', '', thingOpts(x)), l = lies(s, x.what); if (o) { o.root.visible = true; o.root.position.set(...l.p); o.root.rotation.set(0, l.yaw || 0, 0); } }
     K.see(side(c0, K.views), !SIZES[s.camera.size]); K.update((s.still_world && s.still_at !== undefined ? s.still_at / FPS : t) + P.t0);
     for (const [k2, o2] of Object.entries(made)) if (o2?.update && !k2.startsWith('own|') && o2.root.visible) o2.update(paused(s, t, FPS, 'a thing') + P.t0);      // things that live by the paper's second (fire, smoke): inside a held stretch t already stands, and a protected hold stops their clock too
     sc.background = new THREE.Color(light.back); const lead = by?.people[s.camera.on]?.yaw; aim(L, by?.key ? by.key : Number.isFinite(lead) ? keyTo(light.key, lead) : s.who.length ? keyTo(light.key, faced(s, i)) : light.key, c, asp); U.uPx.value = INKED[s.camera.size] || 3.8; U.uPxRoom.value = U.uPx.value * 0.55;

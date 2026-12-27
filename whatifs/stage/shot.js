@@ -77,7 +77,81 @@ const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), near = (p, a, b) =>
 const thingPt = t => !t ? null : Array.isArray(t) ? t : (t.middle || t.p || null);
 const thingBox = t => !t || Array.isArray(t) ? null : (Number.isFinite(t.height) || Number.isFinite(t.width) ? t : null);
 const largeThing = b => !!(b && (b.height || 0) > 0.35);      // up to 0.35 m high: framed as today, whatever its width
+function boxMinMax(b) {
+  if (b.min && b.max) return [b.min, b.max];
+  const m = b.middle || [0, 0, 0], w = (b.width || 0.5) / 2, h = (b.height || 0.5) / 2, dp = (b.depth || b.width || 0.5) / 2;
+  return [[m[0] - w, m[1] - h, m[2] - dp], [m[0] + w, m[1] + h, m[2] + dp]];
+}
+function distToBox(p, b) {
+  const [mn, mx] = boxMinMax(b);
+  const cx = clamp(p[0], mn[0], mx[0]), cy = clamp(p[1], mn[1], mx[1]), cz = clamp(p[2], mn[2], mx[2]);
+  return Math.hypot(p[0] - cx, p[1] - cy, p[2] - cz);
+}
+// does a large thing in things sit inside the camera or across the line from c.p to pt?
+export function thingBlocks(c, pt, things, skip = null) {
+  const p = c.p, d = [pt[0] - p[0], pt[1] - p[1], pt[2] - p[2]];
+  for (const [n, raw] of Object.entries(things || {})) {
+    if (n === skip) continue;
+    const b = thingBox(raw);
+    if (!largeThing(b)) continue;
+    const [mn, mx] = boxMinMax(b);
+    const pad = 0.16;
+    if (p[0] >= mn[0] - pad && p[0] <= mx[0] + pad && p[1] >= mn[1] - pad && p[1] <= mx[1] + pad && p[2] >= mn[2] - pad && p[2] <= mx[2] + pad) return true;
+    let t0 = 0.02, t1 = 0.96, hit = true;
+    for (let i = 0; i < 3; i++) {
+      if (Math.abs(d[i]) < 1e-9) { if (p[i] < mn[i] || p[i] > mx[i]) { hit = false; break; } }
+      else {
+        let a = (mn[i] - p[i]) / d[i], e = (mx[i] - p[i]) / d[i];
+        if (a > e) [a, e] = [e, a];
+        t0 = Math.max(t0, a); t1 = Math.min(t1, e);
+        if (t0 > t1) { hit = false; break; }
+      }
+    }
+    if (hit) return true;
+  }
+  return false;
+}
+function projBox(c, b, asp) {
+  const [mn, mx] = boxMinMax(b);
+  const pts = [];
+  for (const x of [mn[0], mx[0]]) for (const y of [mn[1], mx[1]]) for (const z of [mn[2], mx[2]]) pts.push([x, y, z]);
+  const edges = [[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
+  const f = [0, 1, 2].map(i => c.look[i] - c.p[i]), fn = Math.hypot(...f) || 1;
+  const F = f.map(v => v / fn), w = Math.hypot(F[0], F[2]) || 1e-9, r = [-F[2] / w, F[0] / w], u = [-r[1] * F[1], w, r[0] * F[1]];
+  const t = Math.tan(c.fov * Math.PI / 360), nearZ = 0.05;
+  const toCam = pt => { const dx = pt[0] - c.p[0], dy = pt[1] - c.p[1], dz = pt[2] - c.p[2]; return [dx * r[0] + dz * r[1], dx * u[0] + dy * u[1] + dz * u[2], dx * F[0] + dy * F[1] + dz * F[2]]; };
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [i, j] of edges) {
+    let a = toCam(pts[i]), e2 = toCam(pts[j]);
+    if (a[2] < nearZ && e2[2] < nearZ) continue;
+    if (a[2] < nearZ) { const k = (nearZ - a[2]) / (e2[2] - a[2]); a = [a[0] + k * (e2[0] - a[0]), a[1] + k * (e2[1] - a[1]), nearZ]; }
+    else if (e2[2] < nearZ) { const k = (nearZ - e2[2]) / (a[2] - e2[2]); e2 = [e2[0] + k * (a[0] - e2[0]), e2[1] + k * (a[1] - e2[1]), nearZ]; }
+    for (const q of [a, e2]) {
+      const px = 0.5 + q[0] / (2 * q[2] * t * asp), py = 0.5 + q[1] / (2 * q[2] * t);
+      if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+    }
+  }
+  return x0 < Infinity ? [x0, x1, y0, y1] : null;
+}
+function findDanger(who, people, things) {
+  const ref = who.length ? [who.reduce((a, n) => a + people[n].x, 0) / who.length, 0, who.reduce((a, n) => a + people[n].z, 0) / who.length] : null;
+  let best = null, bestScore = -Infinity;
+  for (const [n, raw] of Object.entries(things || {})) {
+    const bx = thingBox(raw);
+    if (!bx || (bx.height || 0) < 1.5) continue;
+    const d = ref ? distToBox(ref, bx) : 0;
+    if (ref && d > 6.5) continue;
+    const sc = bx.height - d * 0.4;
+    if (sc > bestScore) { bestScore = sc; best = { name: n, box: bx }; }
+  }
+  return best;
+}
 const seat = (cam, people, things) => { const who = cam.on === 'all' ? Object.keys(people) : people[cam.on] ? [cam.on] : [], raw = !who.length && things[cam.on], thing = thingPt(raw), tbox = thingBox(raw); return { who, thing, tbox, open: !SIZES[cam.size] || (!who.length && !thing) }; };
+function walkOut(e, names, people, asp) {      // does a far figure's whole walk leave this picture? his head at the start, the middle and the end of his way, with the usual edges
+  for (const n of names) { const m = people[n]; if (!m || !m.to) continue;
+    for (const f of [0, 0.5, 1]) { const b = headBox(e, { ...m, x: m.x + (m.to.x - m.x) * f, z: m.z + (m.to.z - m.z) * f }, asp);
+      if (!b || b[0] < EDGE || b[1] > 1 - EDGE || b[3] > 1 - EDGE + 0.004 || b[2] < 0 || (asp < 1 && b[1] > 1 - UI_RIGHT + 0.004)) return true; } }
+  return false; }
 // a place's inside box [x0, x1, y0, y1, z0, z1] (place_NAME.js inside, tools/stage_places.mjs): the inner faces of its walls, its floor and its ceiling; the front at z1 is open
 const boxOf = (views, inside) => inside || (views && Array.isArray(views.inside) ? views.inside : null);
 const followNow = (cam, people, f) => { const m = people[cam.on]; return m && m.to ? { x: m.x + (m.to.x - m.x) * f, z: m.z + (m.to.z - m.z) * f } : null; };      // where the followed one stands at share f of the shot
@@ -247,7 +321,36 @@ function placeCamera(cam, views, people, things, asp, k, now, pick, room) {
 
   const isLow = cam.from === 'low';
   if (isLow) {
-    if (who.length) c[1] = (cam.size === 'face' || cam.size === 'eyes' ? 1.48 : cam.size === 'waist' ? 1.28 : 0.96) + lift;
+    const danger = findDanger(who, people, things);
+    const pY = clamp(0.28 + (extra.dy || 0), 0.20, 0.40);
+    const outFov = clamp(54 + (extra.dfov || 0), 48, 60);
+    const pitchDeg = clamp(17 + (extra.dpitch || 0), 10, 21.95);
+    const zoomMove = cam.move === 'push_in' ? (1.03 - 0.12 * K) : cam.move === 'pull_back' ? (0.91 + 0.12 * K) : 1;
+    const baseDist = clamp((extra.dist || 1.42) * zoomMove, 0.82, 1.58);
+    const a = Math.atan2(v.p[0] - c[0], v.p[2] - c[2]) + round + swing;
+    let m = baseDist;
+    for (const [i, s] of [[0, Math.sin(a)], [2, Math.cos(a)]]) {
+      const lim = s > 0 ? cbox[i ? 3 : 1] : cbox[i ? 2 : 0];
+      if (Math.abs(s) > 1e-6) m = Math.min(m, Math.max((lim - c[i]) / s, 0.85));
+    }
+    const at = [c[0] + m * Math.sin(a), pY, c[2] + m * Math.cos(a)];
+    let lx = c[0], lz = c[2];
+    if (danger && who.length) {
+      const [mn, mx] = boxMinMax(danger.box);
+      const nx = clamp(c[0], mn[0], mx[0]), nz = clamp(c[2], mn[2], mx[2]);
+      const aimK = extra.aim ?? 0.22;
+      lx = c[0] + (nx - c[0]) * aimK;
+      lz = c[2] + (nz - c[2]) * aimK;
+    }
+    const flatD = Math.max(flat(at, [lx, 0, lz]), 0.5);
+    const look = [lx, pY + flatD * Math.tan(pitchDeg * Math.PI / 180), lz];
+    const out = { tall: 2 * flatD * Math.tan(outFov * Math.PI / 360), p: at, look, fov: outFov };
+    if (cam.move === 'follow' && now && who.length === 1) {
+      const dx = now.x - c[0], dz = now.z - c[2];
+      out.look = [look[0] + dx, look[1], look[2] + dz];
+      out.p = [clamp(out.p[0] + dx, cbox[0], cbox[1]), pY, clamp(out.p[2] + dz, cbox[2], cbox[3])];
+    }
+    return out;
   } else {
     if (who.length) c[1] = (cam.size === 'face' || cam.size === 'eyes' ? 1.38 : cam.size === 'waist' ? 1.12 : 0.85) + lift;
   }
@@ -309,7 +412,7 @@ export function camera(cam, views, people, things, asp, k = 0, now = null, pick 
   if (cam.from && PLACES.includes(cam.from)) { if (!pick) pick = choose(cam, views, people, things, asp, {}, [], null, inside).pick; if (cam.from && PLACES.includes(cam.from)) { const pc = placeCamera(cam, views, people, things, asp, k, now, pick, room); if (pc) return pc; } }
   if (!pick && cam.over && people[cam.on] && people[cam.over]) pick = choose(cam, views, people, things, asp, {}, [], null, inside).pick;      // a shoulder shot may fall back (on "all", waist): chosen first, so this picture is the shot it became
   const { who, thing, tbox, open } = seat(cam, people, things); if (open) return kept({ p: [...v.p], look: [...v.look], fov: room ? Math.min(v.fov, 62) : v.fov }, people[cam.on], asp);
-  pick ||= choose(cam, views, people, things, asp).pick; const [round, wide] = pick;
+  pick ||= choose(cam, views, people, things, asp).pick; const [round, wide] = pick; const dy = typeof pick[2] === 'number' ? pick[2] : 0;      // a raised camera (choose's face-screen rescue): a plain number only, a from-place's extra object is not this
   const bigT = !who.length && thing && largeThing(tbox);
   let [h, y, fov] = who.length ? SIZES[cam.size === 'thing' ? 'waist' : cam.size] : SIZES.thing; if (thing) y = thing[1] + (bigT ? 0 : (asp < 1 ? 0.08 : 0)); const lift = who.length ? who.reduce((a, n) => a + tall0(people[n]), 0) / who.length : 0, bun = who.length === 1 && cam.size === 'face' ? people[who[0]].hair || 0 : 0; if (who.length) { y += cam.size === 'whole' ? lift / 2 : lift; h += bun; y += bun / 2; }
   const portrait = asp < 1; if (portrait) h = !who.length ? UPRIGHT.thing : (UPRIGHT[cam.size === 'thing' ? 'waist' : cam.size === 'eyes' ? 'face' : cam.size] || UPRIGHT.waist) + bun;
@@ -322,7 +425,7 @@ export function camera(cam, views, people, things, asp, k = 0, now = null, pick 
   const a = Math.atan2(v.p[0] - c[0], v.p[2] - c[2]) + round + swing, r = [Math.cos(a), -Math.sin(a)], half = Math.max(...pts.map(p => Math.abs((p[0] - c[0]) * r[0] + (p[2] - c[2]) * r[1]))), deep = pts.length > 1 ? Math.max(...pts.map(p => (p[0] - c[0]) * Math.sin(a) + (p[2] - c[2]) * Math.cos(a))) : (bigT ? (tbox.depth || 0) / 2 : 0);
   const H = (pts.length > 1 ? Math.max(h, portrait ? (2 * half + 0.42) / asp : (2 * half + 0.7) / asp * 1.12) : h) * zoom; if (portrait && who.length) c[1] = HEAD.top + Math.max(...who.map(n => tall0(people[n]) + (people[n].hair || 0))) + (HEADROOM - 0.5) * H; const d = H / 2 / Math.tan(fov * Math.PI / 360) + deep; let m = d;
   for (const [i, s] of [[0, Math.sin(a)], [2, Math.cos(a)]]) { const lim = s > 0 ? box[i ? 3 : 1] : box[i ? 2 : 0]; if (Math.abs(s) > 1e-6) m = Math.min(m, Math.max((lim - c[i]) / s, 0.4)); }      // the room ends here: nearer, with a wider lens, the picture stays the same
-  const at = [c[0] + m * Math.sin(a), 0, c[2] + m * Math.cos(a)], high = thing ? y + (portrait ? 0.02 : 0.12) * flat(c, at) : portrait ? c[1] + 0.08 : cam.size === 'whole' ? 1.3 : cam.size === 'waist' ? 1.42 + lift : y + 0.02;
+  const at = [c[0] + m * Math.sin(a), 0, c[2] + m * Math.cos(a)], high = (thing ? y + (portrait ? 0.02 : 0.12) * flat(c, at) : portrait ? c[1] + 0.08 : cam.size === 'whole' ? 1.3 : cam.size === 'waist' ? 1.42 + lift : y + 0.02) + dy;
   const out = { tall: H, p: [at[0], high, at[2]], look: c, fov: clamp(m < d ? 2 * Math.atan(H / 2 / Math.max(m - deep, 0.3)) * 180 / Math.PI : fov, 8, room ? 62 : 75) };      // in a room the lens is never wider than 62 degrees
   if (who.length > 1) {      // no head is cut: the lens opens until the top of each is inside; where it can open no further the picture looks higher
     const f = [0, 1, 2].map(i => out.look[i] - out.p[i]), L = Math.hypot(f[0], f[2]), top = Math.max(...pts.map((p, i) => Math.atan2(HEAD.top + (p[3] || 0) - high, Math.max(((p[0] - at[0]) * f[0] + (p[2] - at[2]) * f[2]) / L - 0.1, 0.2)))), up = Math.atan2(f[1], L);
@@ -485,14 +588,17 @@ function choosePlace(cam, views, people, things, asp, before, say, blocks, box) 
             : place === 'past' ? (cam.on === 'all' ? allNames.filter(n => n !== cam.past) : (cam.on !== cam.past && people[cam.on] ? [cam.on] : []))
             : (rawWho.length ? rawWho : (!thing && allNames.length ? allNames : []));
   const cands = [];
+  const danger = place === 'low' ? findDanger(who, people, things) : null;
   if (place === 'low') {
-    for (const dy of [0, 0.08, 0.14, -0.08]) for (const dist of [1.02, 1.12, 0.92]) for (const o of [0, 1, -1, 2, -2, 3, -3, 4, -4]) cands.push([o * STEP, 1, { dy, dist }]);
+    const lensPairs = [[6, 5], [4, 3], [0, -2]];
+    const aims = danger ? [0.55, 0.35, 0.18, 0.0] : [0];
+    for (const aim of aims) for (const dy of [0, 0.11]) for (const dist of [1.56, 1.42, 1.20]) for (const [dfov, dpitch] of lensPairs) for (const o of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) cands.push([o * STEP, 1, { dy, dist, dfov, dpitch, aim }]);
   } else if (place === 'high') {
     for (const dy of [0, 0.3, -0.5, -1.0]) for (const dist of [1.05, 1.20, 1.38]) for (const o of [0, 1, -1, 2, -2, 3, -3, 4, -4]) cands.push([o * STEP, 1, { dy, dist }]);
   } else if (place === 'eyes_of') {
     for (const dy of [0, 0.05, -0.05]) for (const dist of [0.06, 0.16, 0.0]) for (const o of [0, 1, -1, 2, -2]) cands.push([o * STEP, 1, { dy, dist }]);
   } else if (place === 'past') {
-    for (const side of [1, -1]) for (const dist of [1.0, 0.9, 1.15]) for (const dy of [0.04, -0.04, 0.12]) for (const o of [0, 1, -1, 2, -2]) cands.push([o * STEP, 1, { side, dist, dy }]);
+    for (const wide of [1, 1.35, 1.7]) for (const side of [1, -1]) for (const dist of [1.0, 0.9, 1.15]) for (const dy of [0.04, -0.04, 0.12]) for (const o of [0, 1, -1, 2, -2]) cands.push([o * STEP, wide, { side, dist, dy }]);      // a wider lens first (the far walk must stay in, scored at line of walkOut below), else no past shot at all
   }
   const ks = cam.move === 'still' ? [0] : [0, 0.5, 1];
   const all = [];
@@ -509,8 +615,15 @@ function choosePlace(cam, views, people, things, asp, before, say, blocks, box) 
       if (box && leavesRoom(e, box, asp)) fail(4, 'wall or room edge');
       if (place !== 'eyes_of' && e.p[2] - e.look[2] < 0.05 * flat(e.p, e.look)) fail(3, 'unbuilt side');
       if (place === 'low') {
-        if (e.look[1] - e.p[1] < 0.2) fail(2, 'not looking up');
-        for (const [, m] of Object.entries(people)) if (Math.hypot(m.x - e.p[0], m.z - e.p[2]) < 0.90) fail(3, 'too close to feet');
+        if (e.p[1] < 0.2 - 1e-6 || e.p[1] > 0.4 + 1e-6) fail(2, 'height out of range');
+        if (e.fov < 48 - 1e-6 || e.fov > 60 + 1e-6) fail(2, 'lens not 48-60 deg');
+        const pitchDeg = Math.atan2(e.look[1] - e.p[1], flat(e.look, e.p)) * 180 / Math.PI;
+        if (pitchDeg < 10 - 1e-6 || pitchDeg > 22 + 1e-6) fail(2, 'pitch not 10-22 deg');
+        const dFeet = who.length ? Math.min(...who.flatMap(n => { const m = fNow && n === cam.on ? fNow : people[n]; const pts = [[m.x, m.z]]; if (m.to && cam.move !== 'follow') pts.push([(m.x + m.to.x) / 2, (m.z + m.to.z) / 2]); return pts.map(([px, pz]) => Math.hypot(e.p[0] - px, e.p[1], e.p[2] - pz)); })) : Infinity;
+        const dDanger = danger ? distToBox(e.p, danger.box) : Infinity;
+        const dNear = Math.min(dFeet, dDanger);
+        if (dNear < 0.8 - 1e-6 || dNear > 1.6 + 1e-6) fail(2, 'not near 0.8-1.6m');
+        for (const [, m] of Object.entries(people)) if (Math.hypot(m.x - e.p[0], m.z - e.p[2]) < 0.72) fail(3, 'too close to feet');
       }
       if (place === 'high') {
         if (e.p[1] - e.look[1] < 0.8) fail(2, 'not high enough');
@@ -532,6 +645,31 @@ function choosePlace(cam, views, people, things, asp, before, say, blocks, box) 
         const w = (Math.min(a[1], b[1]) - Math.max(a[0], b[0])) / Math.min(a[1] - a[0], b[1] - b[0]);
         if (w > (portrait ? -0.06 : 0.1)) fail(1, 'heads overlap');
       }));
+      if (place === 'low') {
+        if (danger) {
+          for (const n of who) {
+            const m = people[n];
+            if (m && m.to && cam.move !== 'follow') {
+              const bm = headBox(e, { ...m, x: (m.x + m.to.x) / 2, z: (m.z + m.to.z) / 2 }, asp);
+              if (!bm || bm[0] < EDGE || bm[1] > 1 - EDGE || bm[3] > 1 - EDGE + 0.004 || bm[2] < 0) fail(1, 'cut head');
+              else seen.push(bm);
+            }
+          }
+          const db = projBox(e, danger.box, asp);
+          const visH = db ? Math.min(1, db[3]) - Math.max(0, db[2]) : 0;
+          const visW = db ? Math.min(1, db[1]) - Math.max(0, db[0]) : 0;
+          if (!db || visH < 0.60) fail(2, 'danger under 60% height');
+          if (!db || visW < 0.25) fail(2, 'danger cut at edge');
+          const maxHead = seen.length ? Math.max(...seen.map(b => b[3])) : 0;
+          if (!db || (seen.length && db[3] <= maxHead)) fail(2, 'danger not higher than person');
+          nice += visH * 0.5 + visW * 0.4;
+        } else if (who.length) {
+          const pbs = who.map(n => personBox(e, fNow && n === cam.on ? { ...people[n], x: fNow.x, z: fNow.z } : people[n], asp)).filter(Boolean);
+          const visH = pbs.length ? Math.max(...pbs.map(b => Math.min(1, b[3]) - Math.max(0, b[2]))) : 0;
+          if (visH < 0.60) fail(2, 'person does not tower');
+          nice += visH * 0.4;
+        }
+      }
       if (place === 'past') {
         const fgIsPerson = !!people[cam.past], fgBox = !fgIsPerson ? thingBox(things[cam.past]) : null;
         const fgR = fgIsPerson ? 0.21 : (fgBox ? clamp(Math.max(fgBox.width || 0, fgBox.height || 0) * 0.5, 0.08, 0.45) : 0.14);
@@ -543,12 +681,14 @@ function choosePlace(cam, views, people, things, asp, before, say, blocks, box) 
           if (!leftOk && !rightOk) fail(2, 'foreground not 20-35% at edge');
           for (const hb of seen) if (fgB[0] < hb[1] && hb[0] < fgB[1] && fgB[2] < hb[3] && hb[2] < fgB[3]) fail(2, 'foreground covers subject');
         }
+        if (walkOut(e, who, people, asp)) fail(2, 'walk out of the picture');      // the far figure's whole walk stays in: a wider place first (scored), else no past shot at all (below)
       }
       if (thing && Object.entries(people).some(([n, m]) => !(place === 'eyes_of' && n === cam.whose) && !(place === 'past' && n === cam.past) && screens(e, m, thing, asp))) fail(3, 'person in the way');
       if (who.length) for (const [n, m] of Object.entries(people)) {
         if (who.includes(n) || (place === 'eyes_of' && n === cam.whose) || (place === 'past' && n === cam.past)) continue;
         if (who.some(w => { const q = people[w]; return screens(e, m, [q.x, HEAD.eye + tall0(q), q.z], asp); })) fail(3, 'person in the way');
       }
+      if (who.length && who.some(w => { const q = fNow && w === cam.on ? { ...people[w], x: fNow.x, z: fNow.z } : people[w]; return thingBlocks(e, [q.x, HEAD.eye + tall0(q), q.z], things, place === 'past' ? cam.past : null); })) fail(4, 'thing in the way');
     }
     const score = nice - Math.abs(pick[0]) * 0.02 - 10 * bad;
     all.push({ pick, bad, score, ends, why });
@@ -559,6 +699,7 @@ function choosePlace(cam, views, people, things, asp, before, say, blocks, box) 
     const hides = e => who.filter(n => { const m = people[n], w = flat(e.p, [m.x, 0, m.z]) || 1, r = [(m.z - e.p[2]) / w * 0.12, (e.p[0] - m.x) / w * 0.12], y = HEAD.eye + tall0(m); return [[0, 0], [1, 0], [-1, 0]].some(([s, d]) => blocks(e, e.p, [m.x + s * r[0], y + d, m.z + s * r[1]])); }).length;
     best = null;
     for (const a of all) {
+      if (a.bad >= 1) { if (!best) best = a; break; }
       if (best && best.score >= a.score) break;
       const n = Math.max(...a.ends.map(e => hides(e)));
       const score = a.score - 20 * n, bad = a.bad + 2 * n;
@@ -585,9 +726,10 @@ export function choose(cam, views, people, things, asp, before = {}, say = [], b
   const overOn = cam.over && people[cam.on] && people[cam.over] && cam.over !== cam.on ? cam.on : '', overWho = overOn ? cam.over : '';
   // two beside each other (1.0 to 1.35 m apart, the beside distances) in a waist picture of both: their middles at a third and two thirds (scored below)
   const twoNear = cam.on === 'all' && cam.size === 'waist' && who.length === 2 && !people[who[0]].to && !people[who[1]].to && Math.hypot(people[who[1]].x - people[who[0]].x, people[who[1]].z - people[who[0]].z) >= 0.99 && Math.hypot(people[who[1]].x - people[who[0]].x, people[who[1]].z - people[who[0]].z) <= 1.36;
-  const run = withBox => {      // the candidates scored one way: with the room's law (withBox) or as they were scored before it
-    const all = []; for (const wide of Object.keys(people).length > 1 ? [1, 1.15, 1.35] : [1]) for (const o of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]) {
-      const pick = [o * STEP, wide], ks = cam.move === 'still' || cam.move === 'follow' ? [0] : withBox ? [0, 0.5, 1] : [0, 1], ends = withBox && cam.move === 'follow' ? [0, 0.5, 1].map(f => camera(cam, views, people, things, asp, f, followNow(cam, people, f), pick, box)) : ks.map(k => camera(cam, views, people, things, asp, k, null, pick, withBox ? box : null)), c = ends[0]; let bad = c.p[2] - c.look[2] < 0.05 * flat(c.p, c.look) ? 3 : 0, nice = 0;      // a room is open to the front: nobody looks out of the set
+  const run = (withBox, cands) => {      // the candidates scored one way: with the room's law (withBox) or as they were scored before it; cands = extra picks (the face-screen rescue below), else both sides 7 steps round at each width
+    const list = cands || (Object.keys(people).length > 1 ? [1, 1.15, 1.35] : [1]).flatMap(wide => [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7].map(o => [o * STEP, wide]));
+    const all = []; for (const pick of list) { const o = Math.round(pick[0] / STEP), wide = pick[1];
+      const ks = cam.move === 'still' || cam.move === 'follow' ? [0] : withBox ? [0, 0.5, 1] : [0, 1], ends = withBox && cam.move === 'follow' ? [0, 0.5, 1].map(f => camera(cam, views, people, things, asp, f, followNow(cam, people, f), pick, box)) : ks.map(k => camera(cam, views, people, things, asp, k, null, pick, withBox ? box : null)), c = ends[0]; let bad = c.p[2] - c.look[2] < 0.05 * flat(c.p, c.look) ? 3 : 0, nice = 0;      // a room is open to the front: nobody looks out of the set
       if (withBox) for (const e of ends) if (leavesRoom(e, box, asp)) bad += 4;      // no corner of the picture looks past the end of the walls, the floor or the ceiling, at the start, middle or end of the camera's way
       for (const e of ends) if (e.look[1] - e.p[1] > UP_MOST * flat(e.look, e.p)) bad += 3;      // nobody is looked at from the floor: so near that the lens had to turn up at the ceiling (the bus, 27 Dec 2026)
       for (const e of ends) { const seen = [], late = []; let spB = null, liB = null;
@@ -602,12 +744,15 @@ export function choose(cam, views, people, things, asp, before = {}, say = [], b
             if (!(mid < 0.33 || mid > 0.67)) bad += 1;
             if (spB && liB[3] - liB[2] < 1.25 * (spB[3] - spB[2])) bad += 1;
             if (spB && liB[0] < spB[1] && spB[0] < liB[1] && liB[2] < spB[3] && spB[2] < liB[3]) bad += 1; }
+          if (walkOut(e, [overOn], people, asp)) bad += 2;      // the far figure's whole walk stays in, at its start, middle and end: a wider candidate first (scored), else no shoulder shot (below)
           if (Math.cos(turnTo(round(e, li) - faceOf(li, sp))) > 0) bad += 1; }      // the camera behind the line of his shoulders: behind or beside him
         if (twoNear && e === ends[0] && seen.length === 2) { const ms = seen.map(b => (b[0] + b[1]) / 2).sort((a, b) => a - b);
           if (ms[0] < 0.30 || ms[0] > 0.40) bad += 1; if (ms[1] < 0.60 || ms[1] > 0.70) bad += 1; } }      // two beside each other at a third and two thirds across (where the room allows: the best candidate at least gets closest)
       if (thing) for (const e of ends) if (Object.values(people).some(m => (m.to && cam.move !== 'follow' ? [m, m.to] : [m]).some(q => screens(e, q, thing, asp)))) bad += 3;
       if (thing && things[cam.on]?.text) for (const e of ends) if (e.read && !e.read.ok) bad += 2;      // words to be read on the thing itself: a view that cannot give the law (readFrame) is a fault, however pretty
-      if (portrait && who.length) for (const e of ends) if (Object.entries(people).some(([n, m]) => !who.includes(n) && who.some(w => { const q = people[w]; return screens(e, m, [q.x, HEAD.eye + tall0(q), q.z], asp); }))) bad += 4;      // nobody's back stands before the thing one is to see
+      if (!overWho && who.length) for (const e of ends) if (Object.entries(people).some(([n, m]) => !who.includes(n) && who.some(w => { const q = people[w]; if (screens(e, m, [q.x, HEAD.eye + tall0(q), q.z], asp)) return true;      // a person in front never covers the face of the one filmed (screens, in either picture): a nearer body over his head is the same fault, beside him with heads apart is a two-shot
+        if (portrait || cam.size === 'face' || Math.hypot(m.x - q.x, m.z - q.z) >= 1.45) return false; const pb = personBox(e, m, asp), hb = headBox(e, q, asp); return !!(pb && hb && dTo(e, m) < dTo(e, q) - 0.05 && pb[0] < hb[1] && hb[0] < pb[1] && pb[2] < hb[3] && hb[2] < pb[3]); }))) bad += 4;
+      if (who.length) for (const e of ends) if (who.some(w => { const q = people[w]; return thingBlocks(e, [q.x, HEAD.eye + tall0(q), q.z], things); })) bad += 4;
       if (one) { const m = people[one]; if (before.m && Math.hypot(before.m.x - m.x, before.m.z - m.z) < 0.8 && cam.move !== 'follow') { const s = tall(c, m) / tall(before.end, before.m); if (s < 4 / 3 && s > 0.75 && Math.abs(turnTo(round(c, m) - round(before.end, before.m))) < CUT) bad += 1; } }
       const now = sides(c, people); for (const [n, s] of Object.entries(before.sides || {})) if (n in now && now[n] !== s) bad += overWho ? 4 : 1.5;      // the sides law above every other: in a shoulder shot a camera that crossed the line between the two is the worst candidate there is
       for (const n of who) { const m = people[n]; if (m.to && Number.isFinite(m.look)) nice -= 0.3 * Math.max(0, Math.abs(turnTo(m.look - round(c, m))) - 1.2); }      // who walks is seen from before him
@@ -630,6 +775,22 @@ export function choose(cam, views, people, things, asp, before = {}, say = [], b
     const okA = cam.move === 'follow' ? [0, 0.5, 1].every(f => { const e = camera(cam, views, people, things, asp, f, followNow(cam, people, f), before2.pick, null); return e.fov <= 62 && !leavesRoom(e, box, asp); })
                                       : ks.every(k => { const e = camera(cam, views, people, things, asp, k, null, before2.pick, null); return e.fov <= 62 && !leavesRoom(e, box, asp); });
     got = okA ? before2 : run(true);
+  }
+  if (!overWho && who.length) {      // THE FACE-SCREEN RESCUE (27 Dec 2026): a person in front covering a filmed face (screens) is never the chosen picture. The sides above (7 steps either way) come first; still covered: nearer (a smaller width, past him), then higher (pick[2] metres up); still covered and the shot is of one of two: the two side by side, on "all", waist (a third person or a shot already of all keeps the best there was)
+    const atEnds = pk => cam.move === 'follow' ? [0, 0.5, 1].map(f => [camera(cam, views, people, things, asp, f, followNow(cam, people, f), pk, box), followNow(cam, people, f)])
+      : (cam.move === 'still' ? [0] : [0, 0.5, 1]).map(k => [camera(cam, views, people, things, asp, k, null, pk, box), null]);
+    const screened = pk => atEnds(pk).some(([e, now]) => who.some(w => { const q0 = people[w], q = now && w === cam.on ? { ...q0, x: now.x, z: now.z } : q0, eyes = [[q.x, HEAD.eye + tall0(q), q.z]]; if (q.to && cam.move !== 'follow') eyes.push([q.to.x, HEAD.eye + tall0(q), q.to.z]); return eyes.some(pt => Object.entries(people).some(([n, m]) => !who.includes(n) && screens(e, m, pt, asp))); }));
+    if (screened(got.pick)) {
+      const steps = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7]; let free = null;
+      for (const tries of [[0.85, 0.7].flatMap(wide => steps.map(o => [o * STEP, wide])), [0.35, 0.7, 1.05].flatMap(dy => steps.map(o => [o * STEP, 1, dy]))]) {
+        const cand = run(!!box, tries); if (cand && !screened(cand.pick)) { free = cand; break; }
+      }
+      if (free) got = free;
+      else if (who.length === 1 && Object.keys(people).length === 2) {
+        Object.assign(cam, { on: 'all', size: 'waist' }); delete cam.over; cam.faceNote = `no free side for ${who[0]}: both together, waist`;
+        return choose(cam, views, people, things, asp, before, say, blocks, inside);
+      }
+    }
   }
   if (overWho && got.bad >= 1) {      // no candidate is a shoulder shot: the shot becomes the two together, and the note on it says so (paper.js lacks it)
     Object.assign(cam, { on: 'all', size: 'waist' }); delete cam.over; cam.overNote = `no shoulder shot of ${overOn} over ${overWho}: both together, waist`;
