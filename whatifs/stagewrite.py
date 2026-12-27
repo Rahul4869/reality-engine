@@ -1,9 +1,9 @@
 """JOB 84: the writer's rooms and shot rows for a film of our own stage (the rows' form is stagerows.py), with code's mends and faults. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 
-import json, os, re
+import copy, json, os, re
 
-from whatifs import clickrules as CK, comicwrite as CW, filmlaws as FL, saidseen as SAID, stagerows as SR, storylife as LIFE, storysound as SND
+from whatifs import clickrules as CK, comicwrite as CW, filmlaws as FL, moves as MV, saidseen as SAID, stagerows as SR, storylife as LIFE, storysound as SND
 
 # ------------------------------------------------------------------ the rooms: one cheap step before the shots. The stage has its sets (stagerows.catalogue): the writer picks, nothing is invented
 ROOMS_INR, ROOMS_ROLE = 4, "story_reader"      # the step's usual rupees and who answers; kept here, not in comicwrite.STEP_INR, which prices a film of drawings
@@ -120,7 +120,7 @@ Write the rows of the lines below. A row starts on a word of a line. Answer ONLY
   "things": [{"what": "one plain word", "at": "a spot, a put or a wall of the line's room", "state": "", "text": ""}],
   "plate": null, or on a scene shot {"what": "%(plate)s", "text": "the few words on it", "with": "%(with)s or empty"},
   "beats": [{"at": 0.0 to 1.0 of the shot, "who": the number of the person in who, "action": "an action or null", "face": "a face or null", "faces": "you, a name (he may stand outside the picture), away, down, up, shut or null"}],
-  "wants": "what somebody in the picture wants or fears now", "sound": "a recording's name or empty"}]}
+  "wants": "what somebody in the picture wants or fears now", "does": "what a viewer without sound sees him do, under twelve words", "still_why": "only where it stands still on purpose, five words or empty", "sound": "a recording's name or empty"}]}
 One rule for sound: while the world stands still only what the moving person does makes a sound. Leave out a field that is null or empty: code fills it. There are no insert rows: a plate stands on its scene shot. "effects": false on a row too serious for a drawn burst or dust.
 THE RULES
 1. A shot is 3 to 4.5 seconds at the longest, 2.9 on average (about 21 a minute); code cuts the longer ones once more, nearer, to about 30 a minute.
@@ -157,6 +157,11 @@ At most %(most)d people in a shot, never two on one spot. Use ONLY the exact lis
 CAMERA = {"view": "front", "on": "", "size": "waist", "move": "still", "join": None}      # join: a whip pan into this row, null by default (shot.js whipCamera)
 STANDINS_MOST = 0.25      # more of the film's shots than this made by code's plain stand-in: the writer did not write the film, it is held
 STANDIN_WANTS = "wants to see what comes next"      # a stand-in is known by these words
+MOVE_LINES = ("Every row, before you choose its action: what does he WANT here, what does he DO about it, what CHANGES? A viewer without sound must be able to tell it.",
+              "Standing and talking is the last choice: he talks while he does the thing the words are about, or the thing itself fills the picture.",
+              "Never a gesture for its own sake: no pointing, waving or nodding that tells nothing.",
+              "What flies, falls, breaks or runs is in the row when the words speak of it.",
+              "A moment that hurts or stuns may stand still: say still_why in five words; at most one row in six.")      # TELLS (27 Dec 2026): the five lines told to the rows writer while MOVE_LAW_ON stands; code never invents a deed for him
 
 
 def shots_system(people, spine=None):
@@ -167,7 +172,8 @@ def shots_system(people, spine=None):
     deeds = "\n".join(SR.DEED_LINES[n] for n in SR.DEED_LINES) + "\nAn old word means the new deed: hug means comfort, pull means pull_resist, cry_c3 means cry, laugh_c3 means laugh. For a two-person deed both people in the shot carry the same action word; the first in \"who\" takes the first part, the other the second (for comfort the first is held and the second holds him)."
     things = f"The stage has these things: {','.join(SR.STAGE_THINGS)}. A thing the story is about must be one of them or be shown as a word on a note."
     law = ("Where POWER_LAW and LONG_LAW differ, POWER_LAW holds.\n" + CW.power_law().strip()) if CW._power_film(spine) else ""
-    return CW._prompt(SHOTS % w, deeds, things, law, CW.sounds_order(), CW.ONLY_JSON)      # 27 Dec 2026: a power film's stage shot writer gets POWER_LAW too; a plain film's order is unchanged
+    stills = "\n".join(MV.writer_lines()) if MV.on() else ""      # what was still weak in our last films, the three commonest kinds, told to this row writer
+    return CW._prompt(SHOTS % w, deeds, things, law, CW.sounds_order(), "\n".join(MOVE_LINES) if MV.on() else "", stills, CW.ONLY_JSON)
 
 
 def names(lines, people):
@@ -628,6 +634,7 @@ def count_faults(rows, lines, clock=None):
         a = CW._start(r, clock); b = a + d[i]
         out = [n for n, c in enumerate(clock["lines"][:len(lines)]) if c["last"] >= c["first"] and min(b, words[c["last"]]["t1"]) - max(a, words[c["first"]]["t0"]) > 0.05 and _unseen(r, lines[n].get("who"))]
         if out: F.append(f"row {i}: the speaker is not in the picture ({lines[out[0]]['who']})")
+    F += move_faults(rows, lines, clock)      # the move law's counts (27 Dec 2026): what code's mend could not fix stands here as a note
     return F
 
 
@@ -775,11 +782,13 @@ def words_back(lines, chapters, purse, ask, book, spine=None):
 def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
     """The rows in comicwrite.PARTS parts, the refused ones asked once more, a row still refused stood in for by code."""
     people = CW.cast(lines, spine) - {"dog"}; n = len(lines); big = {m["line"]: {k: m[k] for k in ("word", "face_from", "face_to")} for m in (spine or {}).get("moments") or []}; hid = (spine or {}).get("find") or {}; cut = [round(k * n / CW.PARTS) for k in range(CW.PARTS + 1)]; system = shots_system(set(names(lines, people).values()), spine)
+    from whatifs import viewer as VW
+    vnote = VW.drawer_note()      # 27 Dec 2026 (the viewer): the lesson book's three commonest lame stretches, told to this film's shot writer; "" while off or none was ever lame
     def part(p):
         ids = range(cut[p], cut[p + 1]); seen = rooms_shown(rooms, dict.fromkeys(lines[i]["place"] for i in ids))
         shown = json.dumps([{"i": i, "say": lines[i]["say"], "who": lines[i]["who"], "place": lines[i]["place"], "words": len(lines[i]["say"].split()),
                              **{k: lines[i][k] for k in ("seen", "shown", "power") if lines[i].get(k)}, **({"moment": big[i]} if i in big else {}), **({"find": hid["what"]} if hid.get("where_line") == i else {})} for i in ids])
-        return book.get(f"stage{p + 1}", purse, lambda: CW.ask_read(purse, ask, "shots", system, CW._prompt(seen, "THE LINES\n" + shown), _part_reader(lines, ids)))
+        return book.get(f"stage{p + 1}", purse, lambda: CW.ask_read(purse, ask, "shots", system, CW._prompt(seen + (f"\n{vnote}" if vnote else ""), "THE LINES\n" + shown), _part_reader(lines, ids)))
     rows = [r for got in CW.in_one_order(CW.PARTS, part) for r in got]
     dropped_wears = wears_notes(rows)
     rows = outside([norm(r, lines, rooms, people) for r in rows])
@@ -1044,6 +1053,171 @@ def close(rows, lines, clock=None):
     return out
 
 
+# ------------------------------------------------------------------ the move law before drawing: no slideshow rows (27 Dec 2026)
+def _canon(v):
+    v = str(v or "").strip().lower(); return SR.ACTION_ALIASES.get(v, v)
+
+
+def _row_deeds(r):
+    if not isinstance(r, dict): return set()
+    out = {_canon(p.get("action")) for p in r.get("who") or [] if isinstance(p, dict)}
+    out |= {_canon(b.get("action")) for b in r.get("beats") or [] if isinstance(b, dict)}
+    return {d for d in out if d}
+
+
+def _quiet(r): return all(d in SR.MOVE_QUIET for d in _row_deeds(r))
+
+
+def move_mend(rows, lines, clock=None):
+    """TELLS by code, before anything is drawn (switch MOVE_LAW_ON): code never invents a deed. What
+    code still does: a row where only the camera moves has its camera stilled, and an acting person in
+    a "room" shot comes one size nearer unless the row shows the place (the camera is on "all" or on a
+    thing). Copies; the input is untouched."""
+    if not MV.on(): return rows
+    out = [copy.deepcopy(r) if isinstance(r, dict) else r for r in rows or []]
+    for r in out:
+        if not isinstance(r, dict) or r.get("kind") == "insert" or r.get("own"): continue
+        who = [p for p in r.get("who") or [] if isinstance(p, dict)]
+        if not isinstance(r.get("camera"), dict): r["camera"] = dict(CAMERA)
+        cam = r["camera"]
+        if cam.get("move") not in (None, "", "still") and _quiet(r) and not _row_moves(r):
+            cam["move"] = "still"      # only the camera moved: it stands now; a deed is the writer's work
+        persons = {str(p.get("person") or "") for p in who}
+        if _row_deeds(r) - set(SR.MOVE_QUIET) and cam.get("size") == "room" and str(cam.get("on") or "") in persons:
+            cam["size"] = "whole"      # one size nearer: the acting figure fills the picture; a row on nobody shows the place and stands
+    return out
+
+
+def quiet_rows(rows, lines, clock=None):
+    """The rows TELLS sends back before drawing: longer than 1.2 s, their people only stand, sit, talk
+    or listen (stagerows.MOVE_QUIET), and they may not stand still on purpose - no still_why, or a
+    still_why past the first one row in six. Their numbers, in order."""
+    clock = _clock(lines, clock)
+    try: d = CW.lengths(rows, lines, clock)
+    except Exception: d = [2.0] * len(rows or [])
+    out, seen, quota = [], 0, len(rows or []) // 6
+    for i, r in enumerate(rows or []):
+        if not isinstance(r, dict) or r.get("kind") == "insert" or r.get("own"): continue
+        if i >= len(d) or d[i] <= 1.2 or not r.get("who") or not _quiet(r): continue
+        if str(r.get("still_why") or "").strip():
+            seen += 1
+            if seen <= quota: continue
+        out.append(i)
+    return out
+
+
+def move_faults(rows, lines, clock=None):
+    """What TELLS still finds, each 'row i: why' (count_faults carries them; the writer's one rewrite
+    in tells_rewrite is what fixes a quiet row). [] with the switch off."""
+    if not MV.on(): return []
+    clock = _clock(lines, clock)
+    try: d = CW.lengths(rows, lines, clock)
+    except Exception: d = [2.0] * len(rows or [])
+    out, seen, quota = [], 0, len(rows or []) // 6
+    for i, r in enumerate(rows or []):
+        if not isinstance(r, dict) or r.get("kind") == "insert": continue
+        who = [p for p in r.get("who") or [] if isinstance(p, dict)]
+        cam = r.get("camera") if isinstance(r.get("camera"), dict) else {}
+        still = bool(str(r.get("still_why") or "").strip())
+        if who and i < len(d) and d[i] > 1.2 and _quiet(r) and still:
+            seen += 1
+            if seen > quota: out.append(f"row {i}: still_why past one row in six: give it a deed that tells instead")
+        elif who and i < len(d) and d[i] > 1.2 and _quiet(r):
+            out.append(f"row {i}: only stands, sits or talks for {d[i]:.1f} s and tells nothing: give it a deed (WANTS, DOES, CHANGES) or a still_why")
+        if cam.get("move") not in (None, "", "still") and _quiet(r) and not _row_moves(r):
+            out.append(f"row {i}: only the camera moves")
+        persons = {str(p.get("person") or "") for p in who}
+        if _row_deeds(r) - set(SR.MOVE_QUIET) and cam.get("size") == "room" and str(cam.get("on") or "") in persons:
+            out.append(f"row {i}: the acting figure fills under half the picture (a room shot): bring the camera nearer, unless the row shows the place")
+    return out
+
+
+TELLS_ASK = ("These rows only stand and talk. For each: WANTS, DOES, CHANGES in one line, then the row again "
+             "with an action, a target, a thing or an insert that shows it; or still_why.")      # TELLS (27 Dec 2026): the one ask to the rows writer, before drawing and after the viewer sends a row back
+
+
+def _tells_prompt(rows, lines, rooms, idxs, saw=None):
+    asked, people, things, places = [], [], [], []
+    for i in idxs:
+        r = rows[i]; ln = lines[r["line"]] if isinstance(r, dict) and _line_ok(r, lines) else {}
+        asked.append({"i": i, "say": ln.get("say") or "", "who": ln.get("who") or "", "place": r.get("place") or "",
+                      "before": rows[i - 1] if i > 0 else None, "row": r,
+                      "after": rows[i + 1] if i + 1 < len(rows) else None})
+        people += [p.get("person") for p in r.get("who") or [] if isinstance(p, dict) and p.get("person")]
+        people += [p.get("holds") for p in r.get("who") or [] if isinstance(p, dict) and p.get("holds")]
+        things += [str(t.get("what") or "") for t in r.get("things") or [] if isinstance(t, dict) and t.get("what")]
+        if r.get("place"): places.append(r["place"])
+    parts = [TELLS_ASK]
+    if saw: parts.append("\n".join(f"row {i}: a stranger saw: {saw[i]}" for i in idxs if saw.get(i)))
+    parts.append('Keep each row\'s line and word. Answer ONLY with this JSON: {"rows": [{"i": row number, ...the row again...}]}. '
+                 'Give every row a "does" under twelve words; only where it stands still on purpose, a "still_why" of five words.')
+    parts.append("THE ROWS\n" + json.dumps(asked))
+    parts.append("THE PEOPLE AND THINGS\n" + json.dumps({"people": sorted(set(people)), "things": sorted(set(things)),
+                                                         "deeds": list(SR.ACTIONS), "stage_things": list(SR.STAGE_THINGS)}))
+    if places: parts.append(rooms_shown(rooms, dict.fromkeys(places)))
+    return CW._prompt(*parts)
+
+
+def tells_rewrite(rows, lines, rooms, purse, ask, idxs=None, saw=None, clock=None, people=None, ep=""):
+    """TELLS before drawing, once (and after drawing, for the rows the viewer sends back): the quiet
+    rows go to the same rows writer in ONE call (the reshoot step's price; purse=None means the caller
+    already asked the film's money). The answer is read like the first rows and must pass row_faults and
+    still tell; a row that comes back unusable stays as it was, and still_why past one in six is taken
+    off. No room in the purse: nothing is asked and the rows stay. Copies, same order, same words."""
+    if idxs is None and not MV.on(): return rows
+    rows = list(rows or [])
+    if idxs is None: idxs = quiet_rows(rows, lines, clock)
+    idxs = [i for i in idxs or [] if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(rows) and isinstance(rows[i], dict)]
+    if not idxs: return rows
+    people = people or (CW.cast(lines, {}) - {"dog"})
+    system = shots_system(set(names(lines, people).values()))
+    prompt = _tells_prompt(rows, lines, rooms, idxs, saw)
+
+    def read(d):
+        try: raw = CW._read_rows(d if isinstance(d, dict) else CW._json(d))
+        except Exception: return {}
+        out = {}
+        for pos, x in enumerate(raw):
+            if not isinstance(x, dict): continue
+            i = x.get("i", idxs[pos] if pos < len(idxs) else None)
+            try: i = CW._int(i)
+            except Exception: continue
+            if i not in idxs or i in out: continue
+            cand = norm({k: v for k, v in x.items() if k != "i"}, lines, rooms, people)
+            old = rows[i]
+            if not isinstance(cand, dict) or cand.get("line") != old.get("line") or cand.get("word") != old.get("word"): continue
+            if row_faults(cand, lines, people, rooms): continue
+            if _quiet(cand) and not str(cand.get("still_why") or "").strip(): continue      # still only stands and talks
+            if not _quiet(cand): cand.pop("still_why", None)      # it acts now: a still_why would be a lie
+            out[i] = cand
+        return out
+
+
+    try:
+        if purse is not None:
+            got = CW.ask_read(purse, ask, "reshoot", system, prompt, read)
+        else:
+            role = "story_reader"
+            try: mt = CW.sized(role, CW.inr(CW.STEP_INR["reshoot"]), system, prompt)
+            except Exception: mt = 6000
+            got = read(ask(role, prompt, system=system, max_tokens=mt, episode=ep, step="reshoot"))
+    except CW.Held:
+        return rows
+    except Exception as e:
+        from whatifs.core import log, scrub
+        log(f"stage writing: the rows that tell nothing were not sent back ({scrub(e)[:100]})", "WARN", ep or (purse.ep if purse is not None and hasattr(purse, "ep") else ""))
+        return rows
+    if not isinstance(got, dict) or not got: return rows
+    out = [copy.deepcopy(r) if isinstance(r, dict) else r for r in rows]
+    for i, cand in got.items(): out[i] = cand
+    seen, quota = 0, len(out) // 6
+    for r in out:
+        if isinstance(r, dict) and str(r.get("still_why") or "").strip() and r.get("who") and _quiet(r):
+            seen += 1
+            if seen > quota: r.pop("still_why", None)
+    return out
+
+
 # ------------------------------------------------------------------ after the voice: the same mends on the real clock
 def _off(rows, lines, clock): return bool(off_why(rows, lines, clock))
 
@@ -1064,7 +1238,7 @@ def measure(rows, lines, spine, rooms, clock):
     if not rows or not clock.get("words") or not _off(rows, lines, clock): return rows
     new = fill(rows, lines, rooms, clock)
     new = carry(plates(new, lines, clock), lines, spine, rooms)
-    new = settle(close(stills(new, lines, clock), lines, clock))
+    new = settle(close(stills(move_mend(new, lines, clock), lines, clock), lines, clock))      # the move law on the real clock too, before anything is drawn
     new = put_find(settle(shown(new, lines, rooms)), spine, rooms)
     for i in bare_early(new, lines, clock): new[i] = stand_in(new[i]["line"], new[i]["word"], lines, rooms, new[i])
     new = settle(new)
@@ -1113,12 +1287,14 @@ def run(spine, lines, chapters, book, purse, ask):
     rooms = rooms_step(lines, purse, ask, book)
     notes = []; rows = settle(_order(shots_step(lines, spine, rooms, purse, ask, book, notes), lines, rooms))
     rows = plates(rows, lines)      # an insert row a writer still gave is a plate from here on, before any mend draws
-    rows = settle(close(stills(carry(fill(rows, lines, rooms), lines, spine, rooms), lines), lines))
+    rows = settle(close(stills(move_mend(carry(fill(rows, lines, rooms), lines, spine, rooms), lines), lines), lines))      # TELLS (27 Dec 2026): code stills a camera-only row and brings an acting room shot nearer; deeds are the writer's
     rows = put_find(settle(shown(rows, lines, rooms)), spine, rooms)
     wet = [r for r in rows if r["light"] == "rain" and "rain" not in SR.catalogue()[r["set"]]["lights"]]      # street and square hold K.rain as a list, which the drawer would call
     for r in wet: r["light"] = "day"
     rows = few_crowds(rows)
     rows = plates(_talk(rows, lines), lines)
+    rows = settle(tells_rewrite(rows, lines, rooms, purse, ask, ep=getattr(purse, "ep", "")))      # TELLS before drawing, once: the quiet rows back to the rows writer in one call, or they stay (no room)
+    rows = plates(rows, lines)
     stood = sum(str(r["wants"]).endswith(STANDIN_WANTS) for r in rows)
     if stood:
         from whatifs.core import log

@@ -188,7 +188,7 @@ DIVE_BUILT = {"airport": ("clock",), "bathroom": ("mirror",), "bedroom": ("windo
               "livingroom": ("door", "photo", "window"), "office": ("clock",), "rooftop": ("door",), "shop": ("clock",), "street": ("window",)}      # the parts of a set's own room a camera may fly into (userData.dive in whatifs/stage)
 CROWDS_MOST, CROWD_ONE, CROWD_ALL, ANIMALS_MOST = 3, 20, 30, 3      # of one picture: groups, people in a group, people in all (crowd_check.mjs: 30 stay under its 60,000 triangles), animals
 CROWD_SHARE_MOST = 0.25         # counted on 23 films, 27 Dec 2026: at most a quarter of a film's shots carry a crowd the writer asked for (hits 6 of 100 in the middle, up to 24)
-OPTIONAL = ("crowd", "animals", "near", "outside", "effects", "still_world", "plate", "sound_db", "room_db")      # a row may carry them; "sound_db" / "room_db": its sound or its room so many dB louder (+) or softer (-) than the rule (stagesound.py), after an ear has asked for it; "effects": false = a serious moment, no drawn burst, dust or splash in it (effects.js); "outside": true = who speaks here is only heard (behind a shut door, on the telephone); "crowd": [] = this place is empty on purpose; "near": {person: person} = the first stands beside the second, turned to each other (whatifs/talk.py lays it); "still_world": true = time stands still for everybody but the persons of who with a deed or walk of their own in this row (stagewrite faults a moving row between two still ones of one place); "plate": a small card in a corner of this shot (plates() below)
+OPTIONAL = ("crowd", "animals", "near", "outside", "effects", "still_world", "plate", "sound_db", "room_db", "does", "still_why")      # a row may carry them; "sound_db" / "room_db": its sound or its room so many dB louder (+) or softer (-) than the rule (stagesound.py), after an ear has asked for it; "effects": false = a serious moment, no drawn burst, dust or splash in it (effects.js); "outside": true = who speaks here is only heard (behind a shut door, on the telephone); "crowd": [] = this place is empty on purpose; "near": {person: person} = the first stands beside the second, turned to each other (whatifs/talk.py lays it); "still_world": true = time stands still for everybody but the persons of who with a deed or walk of their own in this row (stagewrite faults a moving row between two still ones of one place); "plate": a small card in a corner of this shot (plates() below); "does": what a viewer without sound sees him do (under twelve words) and "still_why": why this row stands still on purpose (five words) - both kept in the script, never drawn as text (27 Dec 2026)
 CORNER = re.compile(r"[ -~]{1,14}")      # "corner": {"text": "23:59:51", "run": true}: a clock (run = it goes on with the picture) or two words small in the upper corner of a moving picture (whatifs/stage/insert.js); no writer is told of it
 PAINTED_FILE = re.compile(r"[a-z0-9_-]{1,40}\.(png|webp|jpg)")
 PAINTED_MOVES = ("hold", "push", "pull", "parallax", "shake", "whip")      # "painted": a picture from the film's private folder in place of the stage's own (whatifs/stage/painted.js); no writer is told of it
@@ -329,6 +329,7 @@ PUSH_SHARE, PUSH_LEAST, PUSH_MOST = 0.6, 0.5, 2 / 3      # 26 Dec 2026, counted 
 PUSH_RATE, PUSH_S, PUSH_SHORT_S = 0.0014, 1.0, 0.5       # so much of the picture a frame on the mean of the move, about so many seconds long, never shorter than the last
 PUSH_STAND_S = 0.5              # 27 Dec 2026, seen in the first two whole films: a longer shot is pushed in on until so many seconds before its end, half as fast after the first PUSH_S; a picture in which nobody is or acts, to its end
 CALM = ("idle", "listen", "hold", "sit")      # who only does this moves too little for a picture whose camera stands
+MOVE_QUIET = ("idle", "talk", "listen", "hold", "sit", "stand")      # TELLS (27 Dec 2026): a person doing only this only stands, sits or talks; a row over 1.2 s of only these goes back to the rows writer (stagewrite.tells_rewrite), never to a deed code invents
 OPEN_S, OPEN_MOST_S = 15.0, 2.5      # in the first 15 s no picture stands longer (27 Dec 2026: three hits of tiny channels change theirs every 1 to 2 s there; twelve long hits: median 1.7 s)
 MEAN_MOST = 2.1                 # seconds of a shot on the mean: about 30 shots a minute
 PLATE_MIN_S, PLATE_MAX_S = 1.2, 3.5      # a plate stands at least so long (where its shot allows) and at most so long; it comes in within 0.2 s (whatifs/stage/insert.js drawPlate)
@@ -519,7 +520,12 @@ def clean(row):
     if row.get("still_world") is not True: row.pop("still_world", None)      # only true stands still; false or any other word is no still world
     known = lambda x, names: {k: x[k] for k in ("target", "from", "to", "spot", "near", "leash") if isinstance(x.get(k), str) and x[k] in names[k]}
     for k in OPTIONAL:
-        if k in row and k not in ("near", "outside", "effects", "still_world", "plate", "sound_db", "room_db") and not isinstance(row[k], list): row.pop(k)      # null = the writer said nothing
+        if k in row and k not in ("near", "outside", "effects", "still_world", "plate", "sound_db", "room_db", "does", "still_why") and not isinstance(row[k], list): row.pop(k)      # null = the writer said nothing
+    for k, words in (("does", 12), ("still_why", 5)):      # TELLS: what he does / why it stands still, kept as written up to its word count; never drawn as text
+        if k in row:
+            x = " ".join(str(row[k] or "").split()[:words])
+            if x: row[k] = x
+            else: row.pop(k)
     for k in ("sound_db", "room_db"):
         if k in row and not (type(row[k]) in (int, float) and -24 <= row[k] <= 6): row.pop(k)
     if "own" in row and not (isinstance(row["own"], str) and OWN.fullmatch(row["own"])): row.pop("own")

@@ -969,6 +969,10 @@ def fake_reply(key, prompt):
             "description": "What happens if every pillow on Earth floats away at once?\n\nChapters\n\n#science #whatif #space",
             "tags": ["what if", "science"], "pinned_comment": "Would you chase yours?"})
     if key == "vision":
+        if "your thumb is on the screen" in prompt: return json.dumps({"swipe": [], "strongest": [0.0, 1.0, 2.0]})      # THE VIEWER offline (27 Dec 2026): no stretch is lame unless a test drives the eye
+        if "You know nothing of this film" in prompt:
+            _rows = [int(x) for x in re.findall(r"\d+", prompt.split("numbered by their row:", 1)[-1])]      # TELLS offline: every strip tells its deed unless a test drives the eye
+            return json.dumps({"strips": [{"row": r, "want": "to see what changes", "does": "lifts the thing and shows it", "changes": "the thing is up"} for r in _rows], "nothing": []})
         if "LOUD COVER LOOK" in prompt:
             return json.dumps({"covers": [{"n": int(n), "hero": "yes", "fingers": "yes", "words": "" if w.strip() == "(none)" else w.strip(), "only_words": "yes", "mark": "no", "tells": "yes", "seen": moment.strip(), "scary": "no", "ugly": "no"} for n, w, moment in re.findall(r"^(\d+): word: (.*?); moment: (.*)$", prompt, re.M)]})      # the loud cover offline: every numbered picture is our hero saying its word at its moment, unless a test drives the eye
         if "PAINTED COVER LOOK" in prompt:

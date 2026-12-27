@@ -790,13 +790,15 @@ def wanted(script, clock, most=None):
     """[{"key", "file", "words", "who", "uses"}] of the pictures the film would buy: each place, each "picture" row; the most used first (seconds on screen)."""
     from whatifs import comicshots as CS
     if staged(script): return []      # the stage has its own rooms: nothing is bought
+    from whatifs import viewer as VW
+    note = VW.drawer_note()      # 27 Dec 2026 (the viewer): the lesson book's commonest lame stretches, told to the next film's drawer
     rows, plan = script["rows"], script.get("plan") or {}; sp = CS.spans(rows, clock, FPS); out = {}
     for i, r in enumerate(rows):
         n = max(0, sp[i][1] - sp[i][0]) / FPS if i < len(sp) else 0.0
         if r.get("kind") == "picture" and str(r.get("draw") or "").strip(): key, words = f"pic:{i}", r["draw"]
         else: key, words = r.get("place") or "", f"A wide 16:9 hand-drawn comic background, no people and no letters in it: {r.get('place')}, seen in {r.get('light') or 'day'} light, palette {plan.get('palette') or 'warm'}."
         if not key: continue
-        x = out.setdefault(key, {"key": key, "file": ("pic_" + key[4:] if key.startswith("pic:") else "place_" + _slug(key)) + ".png", "words": words, "who": [], "uses": 0.0}); x["uses"] += n
+        x = out.setdefault(key, {"key": key, "file": ("pic_" + key[4:] if key.startswith("pic:") else "place_" + _slug(key)) + ".png", "words": words + (f" {note}" if note else ""), "who": [], "uses": 0.0}); x["uses"] += n
         x["who"] += [w["person"] for w in r.get("who") or [] if isinstance(w, dict) and w.get("person") and w["person"] not in x["who"]]
     return sorted(out.values(), key=lambda x: -x["uses"])[:max(0, S("COMIC_PICTURES_MOST", int) if most is None else most)]      # the least seen go first when the money cuts (Job 80)
 
@@ -1379,6 +1381,167 @@ def _whole_look(p, script):
     p["look"] = bad[:3]      # told, never a wait: nobody is there to end it (L231; the rows' own mend after this count: K14)
     if bad: log(f"comic film {p['id']}: missed by more than half: {bad[0]}", "WARN", p["id"])
 
+def _move_mend(p, script, v, wd):
+    """The move measure after drawing (27 Dec 2026), beside the whole look (WHOLE_LOOK_ON): the finished
+    silent film is measured for motion by itself (whatifs/moves.py) and the numbers stand in the film's
+    record. TELLS (27 Dec 2026): the measure only finds the still places; it never chooses a deed and
+    never redraws a row by code - that is the viewer's step below. A measurement that cannot be read is
+    logged and the film goes on."""
+    try:
+        from whatifs import comicshots as CS, moves as MV, stagerows as SR, wholelook as WL
+        if not (WL.on() and MV.on()): return None
+        rows, clock = script.get("rows") or [], (v or {}).get("clock") or {}
+        path = os.path.join(wd, "silent.mp4")
+        if not rows or not os.path.exists(path): return None
+        fps = SR.FPS if staged(script) else FPS
+        spans = [(a / fps, b / fps) for a, b in CS.spans(rows, clock, fps)]
+        got_m = MV.measure(path, spans, frozen=MV.frozen_rows(rows))
+        still = MV.still_texts(rows, got_m, spans)
+        p["move"] = {"share": got_m["share"], "moments": got_m["moments"]}
+        if still: p["move_still"] = still
+        _keep(p)
+        log(f"comic film {p['id']}: moves by itself {got_m['share']} per cent (median), in {got_m['moments']:.0f} per cent of the moments" + (f"; still weak by the measure: {'; '.join(still[:3])}" if still else ""), "INFO", p["id"])
+        return {"result": got_m, "still": still, "rows": rows}
+    except Waits:
+        raise
+    except Exception as e:
+        log(f"comic film {p.get('id')}: the move measure could not be read ({scrub(e)[:120]}); the film goes on", "WARN", p.get("id")); return None
+
+def _viewer_tell(script, mends):
+    """What was missing told to the drawer of a bought picture: its words gain it, once a why a picture,
+    however often the viewer looks. On the stage text mends nothing: there _viewer_stage_mend changes
+    what is really drawn."""
+    from whatifs import viewer as VW
+    if staged(script): return
+    for m in mends or []:
+        why = str(m.get("why") or ""); told = f"[viewer: {why}] {VW.instruction(why)}"
+        for i in m.get("rows") or []:
+            if not isinstance(i, int) or not 0 <= i < len(script.get("rows") or []): continue
+            r = script["rows"][i]
+            key = f"pic:{i}" if r.get("kind") == "picture" else str(r.get("place") or "")
+            for x in script.get("pictures") or []:
+                if x.get("key") == key and told not in str(x.get("words") or ""): x["words"] = f"{x.get('words') or ''} {told}".strip()
+
+def _viewer_stage_mend(script, mends):
+    """The stage mends (TELLS): dark, empty, cannot read it and face missing change the drawn row
+    itself (viewer.stage_mend) - never a line in "wants", never plainer. Returns the rows changed."""
+    from whatifs import viewer as VW
+    changed = []
+    for m in mends or []:
+        for i in m.get("rows") or []:
+            if not isinstance(i, int) or not 0 <= i < len(script.get("rows") or []): continue
+            r = script["rows"][i]; new = VW.stage_mend(r, m.get("why"))
+            if new != r: script["rows"][i] = new; changed.append(i)
+    return changed
+
+def _viewer_ev(script, rows):
+    """The viewer's rows in mend()'s words: a stage row by its scene alone (its row is already changed,
+    by the stage mend or by the writer; plainer is never called for the viewer), a bought picture by
+    its place or its row."""
+    out, seen = [], set()
+    for i in rows or []:
+        if not isinstance(i, int) or not 0 <= i < len(script.get("rows") or []): continue
+        r = script["rows"][i]
+        item = {"scene": i} if staged(script) else {"picture": i} if r.get("kind") == "picture" else {"place": str(r.get("place") or "")}
+        key = tuple(sorted(item.items()))
+        if key not in seen: seen.add(key); out.append(item)
+    return out
+
+def _viewer_back(p, script, v, back, ask=None):
+    """TELLS sent back: the rows go to the rows writer as before drawing, with what the stranger saw,
+    in one call at the reshoot step's price; only the rows changed come back. No room: nothing asked."""
+    if not staged(script) or not back: return []
+    rows = script.get("rows") or []
+    from whatifs import comicwrite as CW, stagewrite as SW
+    try: _pays(p, "the rows writer for the rows that tell nothing", CW.inr(CW.STEP_INR["reshoot"]), "check")
+    except Exception as x: log(f"comic film {p['id']}: the rows that tell nothing were not sent back ({scrub(x)[:120]})", "WARN", p["id"]); return []
+    if ask is None:
+        ask = lambda role, prompt, **kw: CW._door(role, prompt, **{k: val for k, val in kw.items() if k != "episode"}, episode=p["id"])
+    idxs = [b["row"] for b in back if isinstance(b, dict) and isinstance(b.get("row"), int)]
+    saw = {b["row"]: str(b.get("saw") or "") for b in back if isinstance(b, dict) and isinstance(b.get("row"), int)}
+    new = SW.tells_rewrite(rows, script.get("lines") or [], script.get("rooms") or [], None, ask,
+                           idxs=idxs, saw=saw or None, clock=(v or {}).get("clock") or {}, ep=p["id"])
+    changed = [i for i in idxs if i < len(new) and new[i] != rows[i]]
+    if changed: script["rows"] = new
+    return changed
+
+def _tells_record(p, script, back):
+    """What still tells nothing after the rounds: the film's record (script["tells"]) and the lesson
+    book in plain words, the three commonest told to the next film's rows writer. Never a hold."""
+    from whatifs import moves as MV
+    if not back: script.pop("tells", None); return []
+    lines, rows = script.get("lines") or [], script.get("rows") or []
+    texts, items = [], []
+    for b in back:
+        i = b.get("row") if isinstance(b, dict) else None
+        if not isinstance(i, int) or not 0 <= i < len(rows): continue
+        r = rows[i] if isinstance(rows[i], dict) else {}
+        ln = lines[r["line"]] if isinstance(r.get("line"), int) and 0 <= r["line"] < len(lines) else {}
+        deed = MV.deed_of(r)
+        phrase = "he stands and talks" if deed in ("idle", "talk", "listen", "hold", "sit", "stand", "none") else "he moves but tells nothing"
+        text = f"row {i + 1}: {phrase} while the words say {ln.get('say') or ''}"
+        texts.append(text)
+        items.append({"row": str(i + 1), "deed": deed, "place": str(r.get("place") or r.get("set") or "nowhere"), "text": text})
+    if texts: script["tells"] = texts
+    else: script.pop("tells", None)
+    try: MV.record_stills(p.get("id", ""), items)
+    except Exception: pass
+    return texts
+
+def _viewer(p, script, v, wd, measure=None, ask=None):
+    """THE VIEWER (27 Dec 2026) and TELLS: the drawn and voiced film is looked at by the stranger without
+    words (three pictures a row), by the tired viewer sheet by sheet with the words spoken there, and by
+    code beside them. Rows that tell nothing go back to the rows writer with what the stranger saw; the
+    other whys (dark, empty, cannot read it, face missing) are mended on the stage itself or told to the
+    picture drawer. At most VIEWER_MENDS_MOST rounds for both looks together, only those scenes drawn
+    again, the clock and the sound untouched; what stays lame or still tells nothing is written on the
+    film's record (script["lame"], script["tells"]) and in the lesson book. Never a hold, never a raise.
+    Returns the new made (its film drawn again) or None."""
+    from whatifs import viewer as VW
+    if not VW.on() or p.get("viewer_done"): return None
+    made, left, back = None, [], []
+    try:
+        for rnd in range(VW.rounds() + 1):
+            try: _pays(p, "the viewer's looks", VW.inr(v["seconds"]), "check")
+            except Exception as x: log(f"comic film {p['id']}: the viewer was not paid for ({scrub(x)[:120]}): the film goes on", "WARN", p["id"]); break
+            got = (measure or VW.measure)(os.path.join(wd, "film.mp4"), script, v["clock"], p["id"])
+            left = got.get("lame") or []; back = got.get("back") or []
+            if got.get("strongest") is not None: script["viewer_strongest"] = got["strongest"]
+            if got.get("move"): p["move"] = got["move"]
+            if isinstance(got.get("strips"), dict): script["told"] = sorted(int(r) for r in (got["strips"].get("told") or {}) if isinstance(r, int) or str(r).isdigit())
+            if not got.get("mend") and not back: break
+            if rnd >= VW.rounds(): break
+            ev_rows = []
+            if got.get("mend"):
+                if staged(script): ev_rows += _viewer_stage_mend(script, got["mend"])
+                else:
+                    _viewer_tell(script, got["mend"])
+                    for m in got["mend"]: ev_rows += [i for i in m.get("rows") or [] if isinstance(i, int)]
+            ev_rows += _viewer_back(p, script, v, back, ask=ask)
+            if not ev_rows: break
+            p["viewer_rounds"] = rnd + 1; _keep(p)
+            mend(p, script, {"mend": _viewer_ev(script, ev_rows)}, wd)
+            scenes(p, script, v, wd)
+            made = sound(p, script, v, wd, float(p.get("under") or 0))      # the same sound under the new pictures: the clock, the voice and the bed are untouched
+            left, back = [], []
+    except Exception as x:
+        log(f"comic film {p['id']}: the viewer was not finished ({scrub(x)[:140]}): the film goes on", "WARN", p["id"])
+    p["viewer_done"] = True
+    tells = _tells_record(p, script, back)
+    if left:
+        script["lame"] = left
+        try: VW.note(p["id"], left)
+        except Exception: pass
+        log(f"comic film {p['id']}: lame stretches stay: " + "; ".join(VW.lame_lines(left)[:6]), "WARN", p["id"])
+    else: script.pop("lame", None)
+    if tells: log(f"comic film {p['id']}: still tells nothing: " + "; ".join(tells[:4]), "WARN", p["id"])
+    try:
+        with open(os.path.join(wd, "script.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(script, f)
+        SF._store(p, "script", wd, ["script.json"])
+    except Exception: pass
+    _keep(p)
+    return made
+
 def _of(p):
     """Which film of this paper: the check's mends and the door's. It stands on the kept film itself, so a job killed between saying and keeping never leaves the film before the mend as the mended one."""
     return f"{int(p.get('rounds') or 0)}.{int(p.get('again') or 0)}"
@@ -1458,8 +1621,11 @@ def make(p, wd, now, have=None):
         if "film" in have and p.get("filmed") == int(p.get("rounds") or 0) and (have["film"] or {}).get("of") == _of(p): rec = load("comic.json"); made = {"path": at("film.mp4"), "missed": rec["missed"], "sounds": rec["sounds"], "heard": rec.get("heard", "")}; have.pop("film")      # kept by a job that ended
         else:
             p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd)                  # 5. the scenes
+            _move_mend(p, script, v, wd)      # the move law: the drawn silent film measured, its weakest rows drawn again where weak; never a hold (27 Dec 2026)
             p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)       # 6. the sound and the music
             rec = record(p, script, v, made); dump("comic.json", rec); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "heard": made.get("heard", ""), "of": _of(p)})
+        vmade = _viewer(p, script, v, wd)      # 27 Dec 2026: the viewer, drawn and voiced, before the check; never a hold
+        if vmade is not None: made = vmade; rec = record(p, script, v, made); dump("comic.json", rec); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "heard": made.get("heard", ""), "of": _of(p)})
         p["step"] = "check"; SF._clock(MINUTES["check"]); _pays(p, "a look of its check", look_inr(v["seconds"], most=True), "check")
         _sent(p, "check"); status, ev = judge(rec, made["path"]); ev = dict(ev or {}); p["out"] = None      # 7. the check
         if status == "fail" and ev.get("mend") and int(p.get("rounds") or 0) < mend_rounds(p, v["seconds"]):
@@ -1475,8 +1641,10 @@ def make(p, wd, now, have=None):
     if not os.path.exists(at("film.mp4")) or p.get("filmed") == -1:                                                             # no check of its own: the film is made here, once
         if "film" in have and p.get("filmed") == int(p.get("rounds") or 0) and (have["film"] or {}).get("of") == _of(p): pass
         else:
-            p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd); p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)
+            p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd); _move_mend(p, script, v, wd); p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)
             dump("comic.json", record(p, script, v, made)); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "heard": made.get("heard", ""), "of": _of(p)})
+    vmade = _viewer(p, script, v, wd)      # 27 Dec 2026: the viewer on the no-second-look road too (once: viewer_done)
+    if vmade is not None: made = vmade; dump("comic.json", record(p, script, v, made))
     rec = load("comic.json")                                                                           # 8. the cover, the title, the chapters
     if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
     else: SF._clock(MINUTES["cover"]); cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
@@ -1538,9 +1706,11 @@ def record(p, script, v, made):
         if faults: more["own_faults"] = faults      # every written scene that stayed plain or failed at the drawer, with its moment's number (w1..w6)
     if isinstance(script.get("skins"), dict) and script["skins"]: more["skins"] = script["skins"]      # the painted skins used and bought for this film, and their price
     if p.get("desk"): more["desk"] = True
+    if p.get("move_still"): more["move"] = {**(p.get("move") or {}), "still": p["move_still"]}      # the move law: what could not be made to move still stands in the film's record (27 Dec 2026)
+    elif p.get("move"): more["move"] = p["move"]
     return {**more, "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"], "wish": pl.get("wish"),
             "lines": [{k: l.get(k, "") for k in ("say", "who", "place", "seen", "shown")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],
-            "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"], "heard": made.get("heard", ""),
+            "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"], "heard": made.get("heard", ""), **({"lame": script["lame"]} if script.get("lame") else {}), **({"tells": script["tells"]} if script.get("tells") else {}),
             "desc_hook": (script.get("paper") or {}).get("desc_hook") or [], **_own_words(script, v["clock"])}
 
 

@@ -426,6 +426,7 @@ def paper(rows, clock, k, fps=SR.FPS, bare=False, out=None):
     whole = film = rows; g = scenes(rows)[k]; sp, reply = _spans(rows, clock, fps); rows = [SR.clean(r) for r in _rare_eyes(rows, sp, fps)]; a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
     shots = [dict(rows[i], row=i, **{"from": sp[i][0] - a, "to": sp[i][1] - a}) for i in g]
     for s in shots:      # a thing under another name is the stage's thing (stagerows.thing_name, as stagewrite.norm reads it): a row drawn straight, without the writer's norm, is read the same
+        s.pop("does", None); s.pop("still_why", None)      # TELLS (27 Dec 2026): kept in the script, never drawn as text
         if isinstance(s.get("things"), list): s["things"] = [dict(t, what=SR.thing_name(t.get("what"))) if isinstance(t, dict) else t for t in s["things"]]
         if isinstance(s.get("who"), list):
             def _who(p):

@@ -110,6 +110,22 @@ def deeds(rows):
     """How much is done in these shots: every person's deed that is more than standing and talking."""
     return sum(a not in QUIET for r in rows for a in [p.get("action") for p in r.get("who") or []] + [b.get("action") for b in r.get("beats") or []])
 
+def _all_tell(rows, ks, script=None):
+    """TELLS (27 Dec 2026, switch MOVE_LAW_ON): a Short is cut only from rows that tell - a deed the
+    viewer (without words) named for the row (script["told"], written by the viewer's step), or, before
+    any viewer looked, a row that is not quiet (a deed beyond standing, sitting or talking, or life
+    behind it)."""
+    from whatifs import moves as MV
+    if not MV.on(): return True
+    told = (script or {}).get("told") if isinstance(script, dict) else None
+    if told is not None:
+        named = {int(r) for r in told if isinstance(r, int) or str(r).isdigit()}
+        return all(k in named for k in ks)
+    return all(MV.row_moves(rows[k]) for k in ks)
+
+
+_all_move = _all_tell      # the older name, kept for its readers
+
 def _people(r): return {p.get("person") for p in r.get("who") or [] if p.get("person")}
 
 def strongest(rows, ks):
@@ -581,6 +597,7 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None):
     Each carries its record ("about", scene_about) and its lean: from six shown scene Shorts of ours the choice leans a little (lean_bonus tier
     after the first three marks, marks move only among scenes already passing), every fourth pick free; after five shown with none passing the
     next five are cut the other way when a scene that way passes. `learned` = the shown history ([] = the plain choice, as before)."""
+    from whatifs import viewer as VW
     lines, rows = script["lines"], script["rows"]
     at = times(voice); sp = _spans(script, voice); big = moments(script); scene = places(lines)
     w_idx = what_if(lines, at)
@@ -622,6 +639,7 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None):
             if not ks: continue
             s = strongest(rows, ks)
             if rows[s].get("kind") != "scene": continue
+            if not _all_tell(rows, ks, script): continue
             push_n = sum(1 for k in ks if k in push_rows)
             marks_n = sum(1 for k in range(i, j + 1) if lines[k].get("strike") or lines[k].get("danger") or lines[k].get("joke") or str(lines[k].get("face") or "") in STRONG or str(lines[k].get("tone") or "").lower() in HOT_TONES)
             big_one = any(i <= k <= j for k in big)
@@ -631,6 +649,7 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None):
             pre = bool(has_whatif and i != w_idx and (wlen + dur) <= SHORT_S[1])
             total = (wlen + dur) if pre else dur
             if total > SHORT_S[1]: continue
+            if VW.on() and (VW.begins_in(t0, script.get("lame") or []) or (pre and VW.begins_in(at[w_idx][0], script.get("lame") or []))): continue      # 27 Dec 2026 (the viewer): a Short never begins in a stretch the viewer named lame
             hook = _premise_hook(script, lines, i, j, w_idx if has_whatif else -1)
             title = _clean_title(_said(lines[j]) if (j in big or lines[j].get("joke") or lines[j].get("pay") or lines[j].get("climax")) else (_answer(lines, i, j) or _said(lines[j])), long_title=script.get("title") or "", fallback=_said(lines[i]))
             early_price = price_early(lines, at, i)
@@ -711,6 +730,7 @@ def look_pick(script, voice, cands, lid, limit=2, ask=None, long_title=""):
 
 def candidates(script, voice, taken=()):
     """Every run of lines that may be a Short, each {"i", "j", "scene", "t0", "t1", "pre", "s", "seconds", "question", "score"}. taken = the numbers of the film's scenes a Short was cut from already (places)."""
+    from whatifs import viewer as VW
     lines, rows = script["lines"], script["rows"]; at = times(voice); sp = _spans(script, voice); big = moments(script); w = what_if(lines, at)
     wlen = at[w][1] - at[w][0] + WHATIF_PAUSE if w in at else 0.0
     kept = {k for k, l in enumerate(lines) if l.get("answer")} | {len(lines) - 1}      # the film's answer and its end stay for the long film
@@ -728,8 +748,10 @@ def candidates(script, voice, taken=()):
             if t1 - t0 < RUN_S[0] or not ask: continue
             a, b = round(t0 * FPS), round(t1 * FPS); ks = _within(sp, a, b)
             if not ks or len({rows[k].get("set") or rows[k].get("place") for k in ks}) != 1: continue      # one room
+            if not _all_tell(rows, ks, script): continue
             pre = i != w and w in at; total = (wlen if pre else 0.0) + t1 - t0
             if not SHORT_S[0] <= total <= SHORT_S[1]: continue
+            if VW.on() and (VW.begins_in(t0, script.get("lame") or []) or (pre and VW.begins_in(at[w][0], script.get("lame") or []))): continue      # 27 Dec 2026 (the viewer): never begin in a named stretch
             s = strongest(rows, ks)
             early = [rows[s]] if pre else [rows[k] for k in ks if sp[k][0] < a + SECOND_BY_S * FPS]
             if len(set().union(*[_people(r) for r in early])) < 2 or rows[s].get("kind") != "scene": continue
