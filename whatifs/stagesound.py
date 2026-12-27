@@ -14,10 +14,11 @@ BUILD_PEAK, BUILD_LOW = 0.30, 0.08               # a build's loudest moment on t
 TOUCH_DB, WEIGHT, WEIGHT_S, WEIGHT_G = 4.0, "thud_soft", 0.010, 0.55      # a touch is so much softer than a blow; a blow's weight: a low soft thump, so long after it, so loud beside it
 BLOWS = r"slap|bang|slam|door|thud|crash|knock|break|brake|stamp|hit|fall|crack|gong|explosion|thunder"
 ROOM_G, STEP_S, STEP_DB = 0.45, 0.013, 1.5       # a room beside the music; sounds that repeat never fall alike
+OPENING_SAME_S = 1.0            # a hand-typed first moment that lands before this is the opening slap itself: laid once, on the first frame
 OPENING = "slap"                                 # counted on 23 films, 27 Dec 2026: no longer laid on every film's first frame; only a film typed by hand whose first moment names it keeps it (see bed)
 OPENING_BODY_S, OPENING_BODY_G = 0.015, 0.0875   # the opening slap's body: a low thud this long after it, at this share of HIT_PEAK (measured on the recordings: about +3 dB at 120..300 Hz over the first 80 ms, ringing longer, the peak unchanged)
 ROOM = {"airport": "cafe", "bathroom": "kitchen", "bedroom": "living_room", "bus": "bus", "canteen": "cafe", "car": "bus", "classroom": "office", "coffee": "cafe", "field": "garden", "hall": "living_room", "hill": "mountain_wind", "hospital": "office",
-        "kitchen": "kitchen", "livingroom": "living_room", "office": "office", "park": "park", "restaurant": "cafe", "rooftop": "mountain_wind", "runway": "mountain_wind", "shop": "cafe", "square": "street", "street": "street"}  # the stage's places by our recorded rooms; a hospital room is the quiet office hum, the nearest we have
+        "kitchen": "kitchen", "livingroom": "living_room", "mayor": "office", "office": "office", "park": "park", "restaurant": "cafe", "rooftop": "mountain_wind", "runway": "mountain_wind", "shop": "cafe", "square": "street", "street": "street"}  # the stage's places by our recorded rooms; a hospital room is the quiet office hum, the nearest we have
 OUTSIDE = ("field", "hill", "park", "rooftop", "runway", "square", "street")
 
 def _plain(w): return "".join(c for c in str(w or "").lower() if c.isalnum())
@@ -179,7 +180,9 @@ def bed(script, clock, total, fid, path, rate, music, plain=()):
     y = y * hush(at, n, deep_at, short) + room_wave * hush(at, n, deep_at, short, room=True)      # the room's own sound stays ROOM_UP_DB up from the hush
     if hand_slap: _opening(y)
     for h, m in at:
-        build(y, h, m); name = blow(y, h, m)
+        build(y, h, m)
+        if hand_slap and m is every[0] and h < OPENING_SAME_S: continue      # the film's opening already is this moment's blow
+        name = blow(y, h, m)
         if name: laid.append([round(h, 2), name])
     if rate != SS._SR: y = np.interp(np.linspace(0, n - 1, int(n * rate / SS._SR)), np.arange(n), y)
     sf.write(path, y.astype(np.float32), rate); return sorted(laid, key=lambda x: x[0])

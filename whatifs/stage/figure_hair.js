@@ -1,6 +1,6 @@
 // HAIR and things worn on the head. Each kind is a list of clumps, hooks and strands; lag group h0 stiff .. h2 loose.
 import * as THREE from 'three';
-import { V, Loft, tube, ball } from './shapes.js'; import { Part } from './figure_batch.js'; import { clamp } from './motion.js';
+import { V, Loft, tube, ball } from './shapes.js'; import { Part } from './figure_batch.js'; import { clamp, lerp } from './motion.js'; import { inked } from './ink.js';
 const A = a => V(a[0], a[1], a[2]);
 const CLUMPS = [[0, 0.405, 0.055, 0.074, 0], [-0.085, 0.395, 0.06, 0.066, 0], [0.085, 0.4, 0.05, 0.068, 0], [-0.03, 0.452, 0.0, 0.07, 1], [0.055, 0.448, -0.02, 0.07, 1], [-0.115, 0.42, -0.02, 0.066, 1], [0.13, 0.415, -0.03, 0.066, 1], [0.015, 0.44, -0.09, 0.088, 2], [-0.095, 0.415, -0.10, 0.080, 2], [0.105, 0.42, -0.105, 0.072, 2],
   [-0.155, 0.355, 0.015, 0.06, 1], [0.16, 0.35, 0.01, 0.06, 1], [-0.17, 0.33, -0.06, 0.066, 2], [0.172, 0.33, -0.065, 0.066, 2], [-0.155, 0.265, -0.1, 0.06, 2], [0.157, 0.265, -0.1, 0.06, 2], [-0.10, 0.325, -0.150, 0.092, 2], [0.115, 0.345, -0.150, 0.080, 2], [0.02, 0.35, -0.170, 0.086, 2],
@@ -74,7 +74,34 @@ export function hairOf(fig, h, M) {
         tube(p, P, s => { const b = Math.abs(Math.sin(Math.PI * n * s)); return [(0.021 + 0.013 * b) * (1.08 - 0.35 * s), (0.018 + 0.010 * b) * (1.08 - 0.35 * s)]; }, V(0, 0, 1).applyQuaternion(J.qC), { n: 46, S: 9, round: 0.45 });
         const a = P[5], v = P[5].clone().sub(P[4]).normalize(); tube(t, [a.clone().addScaledVector(v, -0.006), a.clone().addScaledVector(v, 0.016)], () => 0.019, V(0, 0, 1), { n: 3, S: 9 }); tube(e, [a.clone().addScaledVector(v, 0.012), a.clone().addScaledVector(v, 0.040), a.clone().addScaledVector(v, 0.075)], s => 0.016 + 0.012 * Math.sin(Math.PI * s) - 0.012 * s, V(0, 0, 1), { n: 6, S: 9 }); }); },
   };
+  const beforeHair = new Set(); h.traverse(o => beforeHair.add(o));
   (kinds[L.hairKind] || kinds.parting).call(kinds);
+  // SHAVED STRIPE (wears word "shaved_stripe"): one bald stripe 45 mm wide straight across the hair from forehead to nape, skin coloured, for every hair kind that has hair; on a bald head it does nothing and says so. The hair in the stripe's slab is cut away (its triangles gone, for the caps, clumps and strands alike) and a skin strip follows the hair's own surface over the scalp, so it reads from the front, the side and behind, and where there was no hair it lies on the skin and is nothing.
+  if ((fig.wearsList || []).includes('shaved_stripe')) {
+    if (L.hairKind === 'bald') { fig.stripeBald = true; (fig.wearsNotes ||= []).push('shaved_stripe: no hair to shave on a bald head'); }
+    else {
+      h.updateMatrixWorld(true);
+      const invH = h.matrixWorld.clone().invert(), seenG = new Set(), hairPts = [];
+      h.traverse(o => { if (!o.isMesh || beforeHair.has(o) || o.material?.side === THREE.BackSide) return; const g = o.geometry; if (!g || seenG.has(g.uuid)) return; seenG.add(g.uuid);
+        const pos = g.getAttribute('position'); if (!pos) return; const m = invH.clone().multiply(o.matrixWorld), v = new THREE.Vector3(), hp = [];
+        for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m); hp.push(v.x, v.y, v.z); }
+        if (!g.index) return; const idx = Array.from(g.index.array), keep = [];
+        for (let t = 0; t + 2 < idx.length; t += 3) { let cx = 0, cy = 0;
+          for (let k = 0; k < 3; k++) { cx += hp[idx[t + k] * 3]; cy += hp[idx[t + k] * 3 + 1]; }
+          if (Math.abs(cx / 3) <= 0.027 && cy / 3 > 0.235) continue;      // in the stripe, above the nape: cut
+          keep.push(idx[t], idx[t + 1], idx[t + 2]); }
+        for (const i of keep) hairPts.push(hp[i * 3], hp[i * 3 + 1], hp[i * 3 + 2]);      // the strip follows the hair that is left, never the curl the cut took away
+        g.setIndex(keep); });
+      const C0 = [0, 0.21, -0.015], skullR = b => 1 / Math.hypot(Math.cos(b) / 0.205, Math.sin(b) / 0.16), NB = 29, NX = 5, posA = [], idxA = [];
+      for (let i = 0; i < NB; i++) { const b = lerp(-0.95, 1.62, i / (NB - 1)), dy = Math.cos(b), dz = -Math.sin(b); let best = skullR(b);
+        for (let k = 0; k < hairPts.length; k += 3) { if (Math.abs(hairPts[k]) > 0.07) continue; const ry = hairPts[k + 1] - C0[1], rz = hairPts[k + 2] - C0[2], along = ry * dy + rz * dz; if (along > best && Math.abs(-ry * dz + rz * dy) < 0.05) best = along; }
+        const rr = Math.min(best, skullR(b) + 0.062) + 0.007;      // never above the cap's own surface: a curl standing in the stripe does not lift the skin over it
+        for (let j = 0; j < NX; j++) { const x = lerp(-0.0225, 0.0225, j / (NX - 1)), kk = Math.sqrt(Math.max(0.25, 1 - (x / (0.17 * hw)) ** 2)); posA.push(x, C0[1] + dy * rr * kk, C0[2] + dz * rr * kk); } }
+      for (let i = 0; i < NB - 1; i++) for (let j = 0; j < NX - 1; j++) { const a = i * NX + j, b2 = a + 1, c = a + NX, d = c + 1; idxA.push(a, b2, c, b2, d, c); }
+      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(posA, 3)); sg.setIndex(idxA); sg.computeVertexNormals();
+      const shellMesh = inked(sg, M(L.skin, L.skinSh, { th: -0.05, side: THREE.DoubleSide }), { line: 0.85, bias: 0.006 }); fig.stripeMesh = shellMesh; h.add(shellMesh);
+    }
+  }
   const hat = L.hat; if (hat) { const o = { th: 0.02, bias: 0.008, receive: true }; if (hat.kind === 'beanie') { cap(0.178 * hw, 0.150, 0.186, 0.352, -0.045, 0, hat.c, hat.s, o); const r = new Loft(M(hat.c2 || hat.c, hat.s), { bias: 0.008 }), g = new THREE.Group(); r.addTo(g); tube(r, [V(0, 0.322, -0.040), V(0, 0.382, -0.044)], () => [0.186 * hw, 0.192], V(0, 0, 1), { n: 4, S: 26, cap: [0.08, 0.08] }); h.add(g); }
     if (hat.kind === 'flat') { cap(0.186 * hw, 0.080, 0.200, 0.418, -0.030, 0, hat.c, hat.s, o); const e = cap(0.118 * hw, 0.014, 0.075, 0.378, 0.142, 0, hat.c, hat.s, o); e.rotation.x = 0.22; }
     if (hat.kind === 'brim') { cap(0.168 * hw, 0.135, 0.176, 0.405, -0.045, 0, hat.c, hat.s, o); cap(0.265, 0.012, 0.265, 0.372, -0.040, 0, hat.c, hat.s, o); cap(0.172 * hw, 0.022, 0.180, 0.392, -0.045, 0, hat.c2 || '#3a2a35', '#241a26', o); } }

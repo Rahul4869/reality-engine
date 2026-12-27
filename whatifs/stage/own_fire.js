@@ -1,0 +1,10 @@
+// own=fire: he, and a house on fire behind him. Rows: 0 his face; 1 he looks at the pad in his hands; 2 he holds up what is written (own_leaf.js), the fire goes on behind it.
+import { make as houses } from './own_duet.js'; import { make as leaves, scene as leaf } from './own_leaf.js'; import { unseen } from './daykit.js';
+const X = 200, Z = 6.4, HAVE = ['house', 'house2', 'house3', 'ground', 'sky', 'blaze', 'blaze2', 'fume'], add = p => p && [p[0] + X, p[1], p[2] + Z];
+export const make = () => { const D = houses(); return { ...Object.fromEntries(HAVE.map(n => [n, D[n]])), ...leaves() }; };
+export function scene(c) {
+  const r = c.row, t = c.t, k = t - c.rowAt, id = Object.keys(c.base)[0], B = c.base[id], people = {}, th = { bus: { show: false } }; for (const n of ['one', 'left', 'right', 'glass', 'photo', 'body', 'coin']) th[n] = { show: false }; const show = (n, at, set) => { th[n] = { show: true, at, turn: [0, 0, 0], ...(set === undefined ? {} : { set }) }; }; let camera;
+  show('house', [X, 0, 0]); show('house2', [X - 7.7, 0, 0]); show('house3', [X + 7.7, 0, 0]); show('ground', [X, 0, 0]); show('sky', [X, 14, -20]); show('blaze', [X - 2.42, 3.66, 0.2], t); show('blaze2', [X + 2.75, 3.7, 0.2], t + 3); show('fume', [X - 2.42, 4.75, 0.35], t);
+  if (r < 2) { const P = people[id] = { ...c.carry(B, { x: X + 0.15, z: Z, yaw: 0.1 }), gaze: false, still: 1 }; if (r === 0) P.eyes = [X + 0.4, 1.5, Z + 3]; camera = r ? { p: [X + 0.1, 1.05, Z + 2.55 - 0.08 * k], look: [X + 0.2, 1.62, Z - 0.4], fov: 40 } : { p: [X + 0.05, 1.2, Z + 1.75 - 0.08 * k], look: [X + 0.22, 1.68, Z - 0.2], fov: 38 }; }
+  else { const B0 = c.carry(B, { x: 0, z: 0 }), L = leaf({ ...c, row: 0, base: { [id]: B0 } }), P = L.people[id]; people[id] = { ...c.carry(P, { x: P.x + X + 0.1, z: P.z + Z }), eyes: add(P.eyes) }; for (const [n, v] of Object.entries(L.things)) if (v.show && v.at) th[n] = { ...v, at: [v.at[0] + X + 0.1, v.at[1], v.at[2] + Z] }; camera = { ...L.camera, p: [X + 0.24, 1.2, Z + 1.95 - 0.05 * k], look: [X + 0.14, 1.52, Z], fov: 38 }; }
+  unseen(c, people); return { people, things: th, camera, hide: ['kitchenDoor'] }; }

@@ -165,7 +165,7 @@ def test_every_stage_thing_has_its_everyday_names_and_no_wrong_ones():
         assert SR.thing_name(canon) == canon
         assert "backpack" not in aliases and canon != "suitcase" or "backpack" not in aliases
     for alias, canon in [("key", "keys"), ("mug", "cup"), ("coffee cup", "cup"), ("cell phone", "phone"), ("mobile", "phone"),
-                         ("smartphone", "phone"), ("letter", "envelope"), ("notepad", "pad")]:
+                         ("smartphone", "phone"), ("letter", "envelope"), ("notepad", "notepad")]:
         assert SR.thing_name(alias) == canon, alias
     assert SR.thing_name("backpack") == "backpack"                    # never read as a suitcase
 

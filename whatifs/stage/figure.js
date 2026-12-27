@@ -11,6 +11,8 @@ const Q = () => new THREE.Quaternion(), AX = V(1, 0, 0), AY = V(0, 1, 0), AZ = V
 const rx = a => Q().setFromAxisAngle(AX, a), ry = a => Q().setFromAxisAngle(AY, a), rz = a => Q().setFromAxisAngle(AZ, a), A = a => V(a[0], a[1], a[2]);
 const SM_ = L => tone(L.skin, 'main');
 const M = (c, s, o = {}) => mat(c, { fig: 1, shade: s || c, ...o }), inkFlat = c => mat(c, { fig: 1, glow: 1 }), two = (c, s) => ({ c, s: s || c });
+// the wears words of a look (people.js normWears says the same; figure.js cannot import people.js): a word or a list, an unknown word dropped
+const wearsOf = v => { const list = Array.isArray(v) ? v : typeof v === 'string' && v ? [v] : [], got = new Set(list.map(w => String(w || '').trim().toLowerCase())); return ['apron', 'shaved_stripe'].filter(w => got.has(w)); };
 
 export const DIM = { hip: 0.745, thigh: 0.332, shin: 0.320, up: 0.265, fore: 0.245, sp1: 0.25, sp2: 0.275, shW: 0.144, shY: -0.074, hipW: 0.078, neck: 0.088 };
 // rows: s (0 hip .. 1 neck base, below 0 = under the hip), half width, front, back
@@ -56,6 +58,7 @@ export class Figure {
   constructor(look) {
     const L = this.look = look, root = this.root = new THREE.Group(); root.matrixAutoUpdate = false; this.lofts = {}; this.k = L.k || 1; this.D = { ...DIM, ...L.dims }; this.name = L.name; this.has = {};
     this.G = L.girth || [[-1, 1, 1, 1], [1.1, 1, 1, 1]]; this.top = TOPS[L.top] ? { ...TOPS[L.top], ...L.topo } : null; this.hk = L.headK || 1; this.near = 1;
+    this.wearsList = wearsOf(L.wears); this.apronOn = this.wearsList.includes('apron'); this.wearsNotes = [];      // what he wears for this figure (people.js person(name, wears)); without it nothing below is made or moved
     const SM = this.skinMain = tone(L.skin, 'main'), m = { skin: two(L.skin, SM), neck: two(L.skin, tone(L.skin, 'contact')), top: two(L.col, L.colSh), cuff: two(L.rib || L.col, L.ribSh || L.colSh), tee: two(L.tee, L.teeSh), legs: two(L.legs, L.legsSh), shoe: two(L.shoe, L.shoeSh), sole: two(L.sole), sock2: two(L.sock2 || L.legsSh || L.legs), trim: two(L.trim || L.colSh, L.trimSh || L.trim || L.colSh) };
     if (L.teeDraw) m.tee = { mat: M('#ffffff', '#c8c0b8', { map: drawTex(256, 256, L.teeDraw) }) };
     if (L.ribLine) m.band = { mat: M(L.rib, L.colSh, { stripe: 46, stripeCol: L.ribLine }) }; if (L.sock) m.sock = { mat: M(L.sock, L.sockSh, { ribx: 14, stripeCol: '#d9590a' }) };
@@ -64,7 +67,7 @@ export class Figure {
     add('pelvis', m.legs); add('tee', m.tee, bi); add('neck', m.neck); add('collar', m.tee, { line: 0.7 }); if (L.belt) add('belt', two(L.belt), { line: 0.7 }); if (L.bib) { add('bib', m.legs, { line: 0.8 }); for (const s of 'LR') add('strap' + s, m.legs, { line: 0.7 }); }
     if (this.top) { add('shell', m.top, bi); if (this.top.rib) add('hem', m.cuff); if (this.top.band) add('band', m.band, { line: 0.8 }); if (this.top.lapel) for (const s of 'LR') add('lap' + s, m.trim, { line: 0.75 }); if (this.top.lapel || this.top.round) add('coll', m.trim, { line: 0.75 }); if (this.top.belt) { add('sash', m.trim, { line: 0.75 }); } if (this.top.pockets) for (const s of 'LR') add('pock' + s, m.trim, { line: 0.6 }); }
     if (L.points) for (const s of 'LR') add('pt' + s, m.tee, { line: 0.7 });
-    if (L.tie || L.scarf) { const TL = L.tie || L.scarf, tx = TL.draw ? drawTex(256, 1024, TL.draw) : null; add('tie', tx ? { mat: M('#ffffff', '#c9a9b4', { map: tx }) } : two(TL.col, TL.sh), { line: 0.75 }); if (L.tie) add('knot', two(L.tie.col2 || L.tie.col, L.tie.sh), { line: 0.7 }); }
+    if (L.tie || L.scarf) { const TL = L.tie || L.scarf, tx = TL.draw ? drawTex(256, 1024, TL.draw) : null; if (!(this.apronOn && L.tie && !L.scarf)) { add('tie', tx ? { mat: M('#ffffff', '#c9a9b4', { map: tx }) } : two(TL.col, TL.sh), { line: 0.75 }); if (L.tie) add('knot', two(L.tie.col2 || L.tie.col, L.tie.sh), { line: 0.7 }); } }      // under an apron the tie is not made: its blade disappears under the bib
     const bare = this.bare = L.sleeve ?? 1;
     for (const s of 'LR') { const kind = this.kind(s);
       if (kind === 'shoe' && L.sock) add('bare' + s, m.skin);
@@ -72,11 +75,42 @@ export class Figure {
       add('arm' + s, this.top ? m.top : m.tee, bi); add('cuff' + s, this.top ? m.cuff : m.tee, { line: 0.8 }); if (bare < 1) add('fore' + s, m.skin); add('palm' + s, m.skin); for (let i = 0; i < 5; i++) add('f' + s + i, m.skin, { line: 0.8, bias: 0.006, small: 1 }); }
     this.studs = []; const stud = (s, x, c, sh, a, b) => { const n = 'stud' + this.studs.length; add(n, two(c, sh), { line: 0.6, small: 1 }); this.studs.push({ n, s, x, a, b }); };
     if (this.top?.buttons) for (const s of this.top.buttons) for (const x of L.twoRows ? [-0.045, 0.045] : [0.03]) stud(s, x, L.button || '#f2d38a', L.buttonSh || '#b98f3e', 0.011, 0.011); if (L.badge) stud(0.70, 0.095, L.badge, '#b98f3e', 0.020, 0.024); if (L.bib) for (const x of [-0.056, 0.056]) stud(0.66, x, L.button || '#f2d38a', '#b98f3e', 0.013, 0.013);
+    if (this.apronOn) this.makeApron();
     this.ink = new Strokes(L.ink); root.add(this.ink.obj); this.makeHead();
     this.hair = {}; for (const n in MASS) { this.hair[n] = new Lag(...MASS[n]); this.hair[n].round = /^c(\d|url)$/.test(n); } this.springs = { h0: new Spring(230, 12), h1: new Spring(170, 9), h2: new Spring(130, 9), hem: new Spring(110, 8), head: new Spring(170, 16), bag: new Spring(60, 3) }; this.last = null;
     this.loose = { topL: new Lag(...SWING.top), topR: new Lag(...SWING.top) }; for (const n in SWING) if (n !== 'top') this.loose[n] = new Lag(...SWING[n]); for (const n in this.loose) this.loose[n].round = true; this.lastLoose = null;
   }
   kind(s) { const f = this.look.feet || 'shoe'; return Array.isArray(f) ? f[s === 'L' ? 0 : 1] : f; }
+  // THE APRON (wears word "apron"): a kitchen apron over whatever he wears - white with broad red bands, a bib whose top the tie ends under, a neck strap round his neck, a waistband tied behind with a bow; in its own lofts, laid on the body rings every apply (applyApron), hem at the knee, swinging with the coat's hem (SWING.hem, through ringAt)
+  makeApron() {
+    const tex = drawTex(256, 512, (g, W, H) => { g.fillStyle = '#fbf6ea'; g.fillRect(0, 0, W, H); g.fillStyle = '#c0392b'; for (const y of [18, 178, 338]) g.fillRect(0, y, W, 72); g.fillRect(0, H - 26, W, 26); });
+    const matA = M('#ffffff', '#c9bda6', { map: tex, side: THREE.DoubleSide }), matW = M('#fbf6ea', '#c9bda6', { side: THREE.DoubleSide }), matR = M('#c0392b', '#8f2318', { side: THREE.DoubleSide });
+    const g = this.apronG = new THREE.Group(); this.root.add(g);
+    const mk = mat => { const l = new Loft(mat, { line: 0.85, bias: 0.018 }); l.addTo(g); return l; };
+    this.apron = { main: mk(matA), waist: mk(matW), neck: mk(matR), tieL: mk(matW), tieR: mk(matW) };      // the neck strap red, as the stripes are: on a white shirt a white strap is lost
+    this.apronKnot = ball(0.030, 0.021, 0.017, '#fbf6ea', 0, 0, 0, { fig: 1, shade: '#c9bda6', line: 0.8, s: 10, s2: 7 }); g.add(this.apronKnot);
+  }
+  applyApron(J, ringAt, at, W3, push, u, f, up) {
+    const rows = [[-0.62, 1.10, 0.040], [-0.52, 1.12, 0.038], [-0.40, 1.12, 0.035], [-0.28, 1.10, 0.032], [-0.16, 1.06, 0.030], [-0.04, 1.00, 0.029], [0.08, 0.96, 0.028], [0.24, 0.88, 0.027], [0.40, 0.79, 0.027], [0.55, 0.70, 0.027], [0.68, 0.61, 0.027], [0.78, 0.52, 0.028], [0.86, 0.44, 0.029]];      // [spine s, half angle round the front, how far proud of the clothes]: hem below the hip at the knee, over the belly, bib to the chest; wide at the skirt, narrow at the bib top
+    const rings = rows.map(([s, ha, off]) => { const r = ringAt(s), pts = [], m = 9;
+      for (let j = 0; j < m; j++) pts.push(at(r, lerp(-ha, ha, j / (m - 1)), off));
+      for (let j = m - 1; j >= 0; j--) pts.push(at(r, lerp(-ha, ha, j / (m - 1)), off - 0.008));
+      return { c: r.c, u: r.uu, v: r.vv, pts, p3: s < 0.3 ? pts.map(([x, y], j) => push(r.c.clone().addScaledVector(r.uu, x).addScaledVector(r.vv, y), j < m ? 0.010 : 0.002)) : null }; });      // below the waist it is pushed out round the legs, as the coat's shell is, so it never cuts a thigh or a knee
+    this.apron.main.set(rings);
+    const band = s => { const r = ringAt(s), pts = [], m = 18, off = th => 0.014 + 0.020 * Math.max(0, Math.cos(th));      // the waistband round him: proud over the apron in front, close on his back
+      for (let j = 0; j < m; j++) { const th = j / m * 2 * PI; pts.push(at(r, th, off(th))); }
+      for (let j = m - 1; j >= 0; j--) { const th = j / m * 2 * PI; pts.push(at(r, th, off(th) - 0.008)); }
+      return { c: r.c, u: r.uu, v: r.vv, pts }; };
+    this.apron.waist.set([0.055, 0.10, 0.145].map(band));
+    const qc = J.qC, nr = this.look.neckR || 0.050, rT = ringAt(0.855);      // the neck strap: from the bib's top corners up round his neck
+    const cnr = sg => W3(rT, sg * 0.43, 0.030), sd = sg => J.nb.clone().addScaledVector(u(qc), sg * (nr + 0.020)).addScaledVector(up(qc), 0.082).addScaledVector(f(qc), -0.014), bk = sg => J.nb.clone().addScaledVector(u(qc), sg * nr * 0.55).addScaledVector(up(qc), 0.094).addScaledVector(f(qc), -(nr + 0.022));
+    tube(this.apron.neck, [cnr(1), sd(1), bk(1), bk(0), bk(-1), sd(-1), cnr(-1)], () => [0.017, 0.006], f(qc), { n: 24, S: 8, round: 0.35 });
+    const rW = ringAt(0.10), kp = W3(rW, PI, 0.018), uu = u(J.qHip), vv = f(J.qHip), upv = up(J.qHip);      // tied behind: a knot at the back of the waistband, its two ends hanging down his back
+    this.apronKnot.position.copy(kp); this.apronKnot.quaternion.copy(J.qHip);
+    for (const [name, sg] of [['tieL', 1], ['tieR', -1]]) {
+      const p0 = kp.clone().addScaledVector(uu, sg * 0.018), p1 = kp.clone().addScaledVector(uu, sg * 0.050).addScaledVector(upv, -0.095).addScaledVector(vv, -0.038), p2 = kp.clone().addScaledVector(uu, sg * 0.075).addScaledVector(upv, -0.190).addScaledVector(vv, -0.022);
+      tube(this.apron[name], [p0, p1, p2], () => [0.019, 0.005], vv, { n: 8, S: 6, round: 0.4 }); }
+  }
   makeHead() {
     const L = this.look, h = this.head = new THREE.Group(), hs = L.head || {}, F = this.F = { ex: 0.0655, ey: 0.212, er: 1, brow: 1, ...L.face }; this.root.add(h);
     const sc = this.sc = L.texScale || 2600; this.tex = drawTex(Math.round(BOX[2] * sc), Math.round(BOX[3] * sc), () => {}, {});
@@ -195,7 +229,8 @@ export class Figure {
     for (const t of this.studs) { const r = ringAt(t.s), th = thAt(r, t.x); const c = W3(r, th, look.bib ? 0.014 : 0.001), o = out(r, th), v = up(J.qC), q = V().crossVectors(v, o).normalize(), w = V().crossVectors(o, q); L[t.n].set([[0, 1], [0.004, 1], [0.007, 0.7], [0.008, 0.02]].map(([d, e]) => ({ c: c.clone().addScaledVector(o, d), u: q, v: w, pts: oval(t.a * e, t.b * e, t.b * e, 2, 10) }))); }
     if (look.belt) L.belt.set(body([[0.085, 0.14, 0.107, 0.107], [0.155, 0.137, 0.106, 0.106]], 0.085, 0.155, 3, 2.2));
     if (look.points) for (const s of 'LR') { const k = s === 'L' ? 1 : -1; patch('pt' + s, [[0.845, 0.22, 0.27], [0.88, 0.10, 0.46], [0.92, 0.05, 0.85], [0.955, 0.02, 1.3], [0.965, 0.02, 1.5]].map(([z, a, b]) => [z, k * a, k * b]), 0.011); }
-    if (look.tie || look.scarf) { const TL = look.tie || look.scarf, w = TL.w || 0.036, e = TL.end ?? 0.16, ta = looseA.tie.map(v => v * PI / 180);
+    if (this.apronOn) this.applyApron(J, ringAt, at, W3, push, u, f, up);
+    if ((look.tie || look.scarf) && !(this.apronOn && look.tie && !look.scarf)) { const TL = look.tie || look.scarf, w = TL.w || 0.036, e = TL.end ?? 0.16, ta = looseA.tie.map(v => v * PI / 180);
       const shift = s => { const v = V(Math.sin(ta[1]), 0, -Math.sin(ta[0])).multiplyScalar(Math.max(0.90 - e, 0.05) * SL * clamp((0.90 - s) / Math.max(0.90 - e, 0.05))); v.z = Math.max(v.z, -0.01); return v.applyQuaternion(J.q); };   // the end swings round the knot, never more than 1 cm back into the chest
       patch('tie', Array.from({ length: 14 }, (_, i) => { const s = lerp(e, 0.90, (i / 13) ** 1.25); return [s, table([[e, 0.02], [e + 0.05, 1], [0.5, 0.80], [0.8, 0.48], [0.90, 0.36]], s)[0]]; }).map(([s, k]) => { const r = ringAt(s), a = thAt(r, w * k); return [s, -a, a]; }), 0.012, 0.006, 8, shift);
       if (look.tie) patch('knot', [[0.885, 0.4], [0.90, 0.55], [0.935, 0.7]].map(([s, k]) => { const r = ringAt(s), a = thAt(r, 0.036 * k); return [s, -a, a]; }), 0.017, 0.012); }

@@ -197,7 +197,14 @@ def paper(rows, clock, k, fps=SR.FPS, bare=False):
     for s in shots:      # a thing under another name is the stage's thing (stagerows.thing_name, as stagewrite.norm reads it): a row drawn straight, without the writer's norm, is read the same
         if isinstance(s.get("things"), list): s["things"] = [dict(t, what=SR.thing_name(t.get("what"))) if isinstance(t, dict) else t for t in s["things"]]
         if isinstance(s.get("who"), list):
-            s["who"] = [dict(p, holds=SR.thing_name(p.get("holds")), target=SR.thing_name(p.get("target"))) if isinstance(p, dict) else p for p in s["who"]]
+            def _who(p):
+                if not isinstance(p, dict): return p
+                q = dict(p, holds=SR.thing_name(p.get("holds")), target=SR.thing_name(p.get("target")))
+                w = SR.wears_of(p.get("wears"))      # what he wears for this row (stagerows.WEARS), read the same drawn straight as through the writer's norm; without it no key is added
+                if w: q["wears"] = list(w)
+                else: q.pop("wears", None)
+                return q
+            s["who"] = [_who(p) for p in s["who"]]
         if isinstance(s.get("camera"), dict): s["camera"] = dict(s["camera"], on=SR.thing_name(s["camera"].get("on")), **({"past": SR.thing_name(s["camera"]["past"])} if s["camera"].get("past") else {}))
         if (s.get("camera") or {}).get("join") == "dive": s["camera"]["into"] = SR.thing_name(s["camera"]["into"])
         if isinstance(s.get("beats"), list): s["beats"] = [dict(b, faces=SR.thing_name(b.get("faces"))) if isinstance(b, dict) else b for b in s["beats"]]

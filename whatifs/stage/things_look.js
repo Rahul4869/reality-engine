@@ -35,11 +35,17 @@ export async function film(R, W, H, grab, q, log) {
     ['television', { show: '#7fb8d8' }], ['television', { show: '#e88aa8' }, 'front', undefined, 'front'],
     ['pram', {}], ['pram', {}, 'front', undefined, 'front'],
     ['ladder', {}], ['ladder', { lean: 0.35 }, 'leaning', undefined],
-    ['suitcase', {}], ['suitcase', {}, 'front', undefined, 'front']];
+    ['suitcase', {}], ['suitcase', {}, 'front', undefined, 'front'],
+    ['sailboat', { text: 'ABC' }], ['sailboat', { text: 'ABC' }, 'front', undefined, 'front'],
+    ['captaincap', {}], ['captaincap', {}, 'front', undefined, 'front'],
+    ['alarmclock', {}], ['alarmclock', {}, 'front', undefined, 'front'],
+    ['notepad', { text: 'ABC' }], ['notepad', {}, 'front', undefined, 'front'],
+    ['clippers', {}], ['clippers', {}, 'front', undefined, 'front'],
+    ['fishplate', {}], ['fishplate', {}, 'front', undefined, 'front']];
   for (const [n, o, tag, k, view] of list) {
     const t = T.ALL[n](o); if (t.open && k !== undefined) t.open(k); else if (t.open && tag === 'shut') t.open(0);
     if (t.fold && k !== undefined) t.fold(k); if (t.bend && k !== undefined) t.bend(k); if (t.flash && k !== undefined) t.flash(k);
-    if (t.flap) t.flap(0.35); if (t.wave) t.wave(1.25);
+    if (t.flap) t.flap(0.35); if (t.wave) t.wave(1.25); if (t.rock) t.rock(0.7); if (t.ring) t.ring(0.45); if (t.eye) t.eye(0.65); if (t.buzz) t.buzz(0.3);
     sc.add(t.root); const b = new THREE.Box3().setFromObject(t.root), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), r = Math.max(s.x / (W / H), s.y, s.z * 0.6) * 0.62 + s.length() * 0.12, d = r / Math.tan(15 * Math.PI / 180);
     const flat = s.y < 0.06, dir = view === 'front' ? new THREE.Vector3(0, flat ? 1.9 : 0.42, flat ? 0.35 : 1).normalize() : new THREE.Vector3(0.45, flat ? 1.6 : 0.35, 1).normalize(), p = c.clone().addScaledVector(dir, d); cam.position.copy(p); cam.lookAt(c); cam.updateProjectionMatrix(); aim(L, [-0.4, 0.75, 0.55], { p: [p.x, p.y, p.z], look: [c.x, c.y, c.z], fov: 30 }, W / H); R.render(sc, cam); await grab(`thing_${n}${tag ? '_' + tag : ''}.jpg`); sc.remove(t.root);
   }

@@ -185,3 +185,11 @@ Object.assign(ALL, { car, van, motorbike, bicycle, piano, televisions, televisio
 export { fire, smoke } from './things_fire.js';
 import { fire, smoke } from './things_fire.js';
 Object.assign(ALL, { fire, smoke });
+// the mayor's chair of things_mayor.js, by the same name: a paper's row asks for it as for any other; sink(k) lowers it, seat() is the sitting point
+export { mayorchair } from './things_mayor.js';
+import { mayorchair } from './things_mayor.js';
+Object.assign(ALL, { mayorchair });
+// the film things of things_film1.js, by the same names: a paper's row asks for them as for any other
+export { sailboat, captaincap, alarmclock, notepad, clippers, fishplate } from './things_film1.js';
+import { sailboat, captaincap, alarmclock, notepad, clippers, fishplate } from './things_film1.js';
+Object.assign(ALL, { sailboat, captaincap, alarmclock, notepad, clippers, fishplate });

@@ -45,6 +45,20 @@ DEED_LINES = {"pull_resist": "pull_resist: one pulls hard, the other holds back 
               "stop_short": "stop_short: reaches for its target and stops just before it, the hand sinks; once a film at most, where he wants to touch and may not (one person with a target, about 2.2 s)",
               "miss": "miss: a quick grab at its target that closes on air; for the thing that is lost for good (one person with a target, about 1.1 s)"}
 FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
+WEARS = ("apron", "shaved_stripe")      # what somebody wears for one row only, over his own clothes and hair (whatifs/stage/figure.js, figure_hair.js): "apron" a kitchen apron, "shaved_stripe" one bald stripe over the head; more words may follow, in this tuple and nowhere else
+
+
+def wears_of(v):
+    """The wears words of a person's "wears" (one word or a list of them) that the stage has, in WEARS order, each once; anything else is dropped, never a fault."""
+    words = [v] if isinstance(v, str) else list(v) if isinstance(v, (list, tuple)) else []
+    got = {str(w).strip().lower() for w in words if isinstance(w, str)}
+    return tuple(w for w in WEARS if w in got)
+
+
+def wears_dropped(v):
+    """The wears words a row asked for that the stage does not have (for the note that says they were left out)."""
+    words = [v] if isinstance(v, str) else list(v) if isinstance(v, (list, tuple)) else []
+    return [str(w).strip() for w in words if isinstance(w, str) and w.strip() and w.strip().lower() not in WEARS]
 GAZE_WORDS = ("away", "down", "up", "shut")      # "faces" words that name no person or thing: to the side with fewer people (a little down), to the floor before his feet, over the heads, eyes shut and held shut
 CROWD_DEEDS = ("stand", "sit", "walk_by", "queue", "look_at", "hold_phone", "clap", "laugh", "jump_back", "duck", "point_at", "freeze")      # whatifs/stage/people_crowd.js
 CROWD_CAST_FACTOR = 1.0             # a crowd figure in a picture with cast may reach this many times the tallest cast figure's share (whatifs/stage/shot.js CROWD_CAST_FACTOR, enforced in people_crowd.js sieve)
@@ -54,9 +68,9 @@ CROWD_LINE = "People near the camera are named figures of the cast; a crowd is a
 ANIMAL_DEEDS = {"dog": ("stand", "sit", "walk", "trot", "run", "jump", "bark", "wag", "sniff", "look_at", "shake", "freeze"), "cat": ("sit", "walk", "jump", "arch", "wash", "look_at", "sleep"),
                 "pigeon": ("peck", "walk", "fly_off")}      # animals.js; the first word is what one does of whom nothing fitting was said
 SEATS = ("bus", "airport", "car", "classroom", "restaurant")      # the sets whose seats the crowd knows
-STAGE_THINGS = ("pad", "pencil", "note", "booklet", "plate", "fork", "spoon", "bowl", "cup", "umbrella", "umbrella_open", "phone", "suitcase", "coat", "sock", "broom", "strainer", "microphone", "paperBag", "paperStack", "magnet", "jamJar", "guitar", "tuba", "ladder", "envelope", "lanyard", "toyplane", "passport_open", "photostrip", "stamp", "notebook_cover", "keys", "wristphone_case", "briefcase", "glasses", "bus", "chair", "officechair", "cake", "passport", "plane", "boardingpass", "ticket", "doorway", "canoe", "foldingchair", "photocamera", "stopsign", "sheetline", "kettle", "fridge", "ticketdesk", "moving_box", "washing_basket", "trolley_caserow", "car", "van", "motorbike", "bicycle", "piano", "televisions", "television", "pram", "fire", "smoke")      # ALL in whatifs/stage/things.js, by the name the drawer calls it
+STAGE_THINGS = ("pad", "pencil", "note", "booklet", "plate", "fork", "spoon", "bowl", "cup", "umbrella", "umbrella_open", "phone", "suitcase", "coat", "sock", "broom", "strainer", "microphone", "paperBag", "paperStack", "magnet", "jamJar", "guitar", "tuba", "ladder", "envelope", "lanyard", "toyplane", "passport_open", "photostrip", "stamp", "notebook_cover", "keys", "wristphone_case", "briefcase", "glasses", "bus", "chair", "officechair", "cake", "passport", "plane", "boardingpass", "ticket", "doorway", "canoe", "foldingchair", "photocamera", "stopsign", "sheetline", "kettle", "fridge", "ticketdesk", "moving_box", "washing_basket", "trolley_caserow", "car", "van", "motorbike", "bicycle", "piano", "televisions", "television", "pram", "fire", "smoke", "mayorchair", "sailboat", "captaincap", "alarmclock", "notepad", "clippers", "fishplate")      # ALL in whatifs/stage/things.js, by the name the drawer calls it
 THING_ALIASES = {      # the other names people use for the stage's things, each read as the stage's own name (stagewrite.norm); a name that would draw a wrong picture is left out (a backpack is not a suitcase)
-    "writing pad": "pad", "drawing pad": "pad", "notepad": "pad", "paper pad": "pad", "scratch pad": "pad",
+    "writing pad": "pad", "drawing pad": "pad", "paper pad": "pad", "scratch pad": "pad",
     "lead pencil": "pencil", "graphite pencil": "pencil",
     "sticky note": "note", "paper note": "note", "handwritten note": "note", "note paper": "note",
     "small book": "booklet", "little book": "booklet", "pamphlet": "booklet", "thin book": "booklet",
@@ -121,7 +135,14 @@ THING_ALIASES = {      # the other names people use for the stage's things, each
     "tv": "television", "telly": "television", "television set": "television",
     "baby carriage": "pram", "perambulator": "pram", "pram cart": "pram",
     "flames": "fire", "flame": "fire", "open fire": "fire", "burning fire": "fire",
-    "smoke cloud": "smoke", "column of smoke": "smoke", "smoke column": "smoke", "grey smoke": "smoke"}
+    "smoke cloud": "smoke", "column of smoke": "smoke", "smoke column": "smoke", "grey smoke": "smoke",
+    "mayor chair": "mayorchair", "mayor's chair": "mayorchair", "big red chair": "mayorchair", "throne": "mayorchair",
+    "sail boat": "sailboat", "sailing boat": "sailboat", "model sailboat": "sailboat", "small yacht": "sailboat",
+    "captain cap": "captaincap", "captain hat": "captaincap", "navy cap": "captaincap", "sailor cap": "captaincap",
+    "alarm clock": "alarmclock", "bedside alarm clock": "alarmclock", "twin bell alarm clock": "alarmclock", "wind up alarm clock": "alarmclock",
+    "yellow note pad": "notepad", "note pad": "notepad", "sticky note pad": "notepad", "pad of paper notes": "notepad",
+    "hair clippers": "clippers", "barber clippers": "clippers", "electric hair clippers": "clippers", "barbers clippers": "clippers",
+    "fish plate": "fishplate", "fish on a plate": "fishplate", "cooked fish on a plate": "fishplate", "whole fish on a plate": "fishplate"}
 
 def _thing_key(v):
     return " ".join(re.sub(r"[-_]+", " ", str(v).strip().lower()).split())
@@ -237,7 +258,9 @@ def holds(row):
 
 def clean(row):
     """The row with its crowd and animals in words the drawer knows: a wrong name is left out, a wrong deed becomes a plain one, a wrong number or animal goes. Never a reason to hold a film."""
-    if not isinstance(row, dict) or not any(k in row for k in OPTIONAL + ("own", "corner")): return row
+    if not isinstance(row, dict): return row
+    has_wears = any(isinstance(p, dict) and p.get("wears") for p in row.get("who") or [])
+    if not any(k in row for k in OPTIONAL + ("own", "corner")) and not has_wears: return row
     row = dict(row); of = row.get("set") or row.get("place"); spots = spots_of(of); people = [p.get("person") for p in row.get("who") or [] if isinstance(p, dict)]; first = people[0] if people else None
     known = lambda x, names: {k: x[k] for k in ("target", "from", "to", "spot", "near", "leash") if isinstance(x.get(k), str) and x[k] in names[k]}
     for k in OPTIONAL:
@@ -273,6 +296,15 @@ def clean(row):
             if not (a.get("spot") or a.get("near") or a.get("from")): a.update({"near": first} if first and x["animal"] != "pigeon" else {"spot": spots[-1]} if spots else {})
             out.append(a)
         row["animals"] = out
+    if has_wears:      # a wears word the stage has not is left out here too, so a row drawn straight is read the same (comicstage.paper)
+        who = []
+        for p in row.get("who") or []:
+            if isinstance(p, dict) and p.get("wears"):
+                p = dict(p); w = wears_of(p.get("wears"))
+                if w: p["wears"] = list(w)
+                else: p.pop("wears", None)
+            who.append(p)
+        row["who"] = who
     return row
 
 
@@ -292,7 +324,7 @@ CAST_TEXT = {"hero": "curly dark hair, glasses, a green cardigan, one orange soc
              "hero_old": "the hero at 65, grey thinner curls, same glasses, same green cardigan darned at the elbow, slightly bent",
              "mayor": "white hair combed back, a blue suit with gold buttons, a red tie", "waiter": "dark hair combed back, a small moustache, a purple jacket, a red tie", "barber": "bald, a wide red moustache, a mint green jacket",
              "gymman": "a broad man, short blond hair, a pink sports shirt, teal trousers", "oldman": "an old man, thin white hair, glasses, an orange cardigan", "firechief": "a fire chief, a yellow helmet, a moustache, a red coat", "nurse": "a nurse in turquoise, red hair in a bun",
-             "referee": "a bald referee in a yellow shirt", "player": "a football player in a red shirt", "player2": "a football player in a blue shirt", "teacher": "a teacher, hair in a bun, red glasses, a pink cardigan", "mum": "a woman, red hair in a tail, a blue coat"}
+             "referee": "a bald referee in a yellow shirt", "player": "a football player in a red shirt", "player2": "a football player in a blue shirt", "teacher": "a teacher, hair in a bun, red glasses, a pink cardigan", "mum": "a woman, red hair in a tail, a blue coat", "boy": "a boy of seven, short ginger hair, a blue shirt, orange trousers"}
 CAST_ALSO = {"boss": "grubb"}      # a name the stage draws as one of them
 
 
