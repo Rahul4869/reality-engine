@@ -17,6 +17,7 @@ TAIL_S = 2.5                           # it ends at most so long after the answe
 WHATIF_PAUSE = 0.25                    # between the film's "What if ..." and the scene
 SECOND_BY_S = 2.0                      # a second person or creature is in the picture by then
 AGAIN_VIEWS = 1500                     # the first scene of a film passed: a second one may be cut (lifetime.STEP_PASSED)
+NOT_PUBLIC = "its film is not public yet"
 TRIES = 3                              # so many tries to draw and finish one scene
 STRONG = ("scared", "surprised", "angry", "laugh", "sad")
 QUIET = (None, "", "idle", "talk", "listen", "sit", "stand_up")      # what is no deed
@@ -144,7 +145,7 @@ def paper(script, voice, c):
         for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
             who = None if ln is None else clock["lines"][ln].get("who")
             if who and w["t1"] > x and w["t0"] < y: said.append({"who": who, "w": w.get("w") or "", "t0": round(max(w["t0"], x) - x + base, 3), "t1": round(min(w["t1"], y) - x + base, 3)})
-    return {"fps": FPS, "place": rows[c["s"]].get("set") or rows[c["s"]].get("place"), "frames": b - a + lead, "t0": a / FPS, "shots": shots, "said": said}
+    return {"fps": FPS, "place": rows[c["s"]].get("set") or rows[c["s"]].get("place"), "frames": b - a + lead, "t0": a / FPS, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0}
 
 def pieces(voice, c):
     """[(from, to, seconds it fills)] of the film's sound the Short is made of: its "What if ...", then the run, to the frame."""
@@ -207,7 +208,15 @@ def cover(frame, title, path):
     if len(w) > 2: w = [" ".join(w[:2]), w[2]] if len(w[0] + w[1]) <= len(w[1] + w[2]) else [w[0], " ".join(w[1:])]
     wide = lambda: max(dr.textlength(x, font=DR.font(size)) + 2 * (size // 14) for x in w)
     while size > 70 and (wide() > W - 2 * RIGHT or int(size * 1.12) * len(w) > 480): size -= 6
-    font = DR.font(size); step = int(size * 1.12); y = 1620 - step * len(w)
+    from whatifs import clickrules as CK
+    font = DR.font(size); step = int(size * 1.12); y = 1620 - step * len(w); lo, hi = CK.UPRIGHT_BAND[0] * H / CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H / CK.UPRIGHT_SIZE[1]
+    while w:
+        sw = size // 14; ys = [dr.textbbox(((W - dr.textlength(x, font=font)) / 2, y + i * step), x, font=font, stroke_width=sw) for i, x in enumerate(w)]
+        box = [min(b[0] for b in ys), min(b[1] for b in ys), max(b[2] for b in ys), max(b[3] for b in ys)]
+        if not CK.upright_faults((W, H), [("the words", box)]): break
+        if box[3] > hi: y -= int(box[3] - hi) + 1
+        elif box[1] < lo: y += int(lo - box[1]) + 1
+        if (box[3] - box[1]) > (hi - lo) and size > 70: size = max(70, size - 6); font = DR.font(size); step = int(size * 1.12)
     for x in w:
         dr.text(((W - dr.textlength(x, font=font)) / 2, y), x, font=font, fill=(255, 210, 63), stroke_width=size // 14, stroke_fill=(23, 15, 28)); y += step
     im.save(path, quality=92); return path
@@ -231,9 +240,11 @@ def _state(lid):
 
 def _keep(lid, st, now=None): SPL._row(KIND, lid, now, json=SPL._js(st))
 
-def films():
-    """Our long films of the stage's road that are on YouTube as posted, the newest first."""
-    out = [r for r in store().rows("Specials") if r.get("kind") == SF.KIND and r.get("format") == "comic" and str(r.get("yt_id") or "").strip() and r.get("status") == "POSTED"]
+def films(now=None):
+    """Our long films of the stage's road that are public on YouTube by now, the newest first."""
+    from whatifs import shown as SHOWN
+    now = now or now_utc()
+    out = [r for r in store().rows("Specials") if r.get("kind") == SF.KIND and r.get("format") == "comic" and str(r.get("yt_id") or "").strip() and r.get("status") == "POSTED" and (t := SHOWN.public_hour(r, now)) is not None and t <= now]
     return sorted(out, key=lambda r: str(r.get("ts") or ""), reverse=True)
 
 def views(ep):
@@ -245,13 +256,14 @@ def views(ep):
     except ValueError: pass
     return max(seen, default=0)
 
-def due(now=None):
-    """The long film a scene job would work on now, "" = none. Reading only: the scene in the making; else the newest public film without one; else one whose only scene passed AGAIN_VIEWS."""
+def due(now=None, but=()):
+    """The long film a scene job would work on now, "" = none. Reading only: the scene in the making; else the newest public film without one; else one whose only scene passed AGAIN_VIEWS.
+    A film that waits for its hour keeps no other from its Short; but = the films this job found not public."""
     if not on(): return ""
     from whatifs import manage as MG
     if MG.paused(): return ""
-    all_ = {str(r.get("id")) for r in ST.rows(KIND)}; got = [str(r["id"]) for r in films()]
-    begun = next((i for i in all_ if _state(i)["now"]), "")
+    all_ = {str(r.get("id")) for r in ST.rows(KIND)}; got = [str(r["id"]) for r in films(now) if str(r["id"]) not in but]      # films(now) = those public by now
+    begun = next((i for i in all_ if i not in but and _state(i)["now"]), "")
     if begun: return begun
     for lid in got:
         st = _state(lid)
@@ -263,11 +275,14 @@ def due(now=None):
 
 
 # ------------------------------------------------------------------ one scene, step by step
-def run(lid, now=None):
+def run(lid, now=None, but=()):
     """The scene of film `lid` as far as this job carries it; a job that breaks off is taken up by the next. Never raises."""
     now = now or now_utc()
     if not on(): return {"ok": False, "skipped": "off"}
-    try: return _run(lid, now)
+    try:
+        out = _run(lid, now)
+        if out.get("skipped") == NOT_PUBLIC and (other := due(now, (*but, lid))): return run(other, now, (*but, lid))      # one that is private or taken away keeps no other from its Short
+        return out
     except Exception as x:
         log(f"scene of {lid}: the job broke: {type(x).__name__}: {scrub(x)[:200]}", "WARN"); return {"ok": False, "why": scrub(x)[:200], "id": lid}
 
@@ -276,25 +291,25 @@ def _load(path):
 
 def _run(lid, now):
     from whatifs import publicdoor as DOOR, publish as PUB, shorts2 as SH, storyrun as STR
-    long_ = next((r for r in films() if str(r["id"]) == lid), None)
+    long_ = next((r for r in films(now) if str(r["id"]) == lid), None)
     if not long_: return {"ok": False, "skipped": "no public film of this id", "id": lid}
-    if PUB.yt_status(long_["yt_id"]) != "public": return {"ok": False, "skipped": "its film is not public yet", "id": lid}
+    if PUB.yt_status(long_["yt_id"]) != "public": return {"ok": False, "skipped": NOT_PUBLIC, "id": lid}
     st = _state(lid); film = {"id": lid}; wd = os.path.join(WORK, f"{lid}_scene"); src = os.path.join(wd, "film"); os.makedirs(src, exist_ok=True)
     have = SF._back(film, src, "script"); have.update(SF._back(film, src, "voice"))
     if not {"script", "voice"} <= set(have): st.update(no="its script and voices are not kept", now=None); _keep(lid, st, now); return {"ok": False, "why": st["no"], "id": lid}
     script, voice = _load(os.path.join(src, "script.json")), _load(os.path.join(src, "voice.json")); p = st["now"]
     if not p:
         if script.get("drawer") != "stage": st["no"] = "it was not drawn by our stage"
-        elif not (c := choose(script, voice, [x["scene"] for x in st["made"]])): st["no"] = "no run of its lines holds a question and its answer with two in the picture" if not st["made"] else ""
+        elif not (c := choose(script, voice, [x["scene"] for x in st["made"]])): st["no"] = "no run of its lines holds a question and its answer with two in the picture" if not st["made"] else "no second scene can be cut of it"
         else: p = st["now"] = dict(c, ep=f"SH{now:%Y%m%d%H%M%S}", tries=0)
         _keep(lid, st, now)
-        if not p: return {"ok": False, "why": st["no"] or "no second scene can be cut of it", "id": lid}
+        if not p: log(f"scene of {lid}: no Short can be cut of this film: {st['no']}", "INFO", lid); return {"ok": False, "why": st["no"] or "no second scene can be cut of it", "id": lid}
     ep = p["ep"]
     made_row = next((r for r in store().rows("Specials") if str(r.get("id")) == ep), None)
     if made_row and made_row.get("made"): return _closed(lid, st, p, now, {"ok": True, "id": ep, "did": "was made"})      # its row stands: Publishing and shorts2.hand_again have it from here
     ok, why = DOOR.may_start("short", now, form=STR.FORM)
     if ok: ok, why = SH._budget_ok(0.0, now)      # a scene costs no rupee of its own; the month's room for a Short is asked as for every Short
-    if not ok: return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
+    if not ok: log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True)
     p["tries"] += 1; _keep(lid, st, now)
     one = {"id": ep}; silent = os.path.join(wd, "silent.mp4")
@@ -305,6 +320,8 @@ def _run(lid, now):
 
 def _closed(lid, st, p, now, out, failed=False):
     st["made"].append({"ep": p["ep"], "scene": p["scene"], "at": iso(now), **({"failed": str(out.get("why"))[:120]} if failed else {})}); st["now"] = None; _keep(lid, st, now)
+    try: SF.clean(p["ep"])
+    except Exception as x: log(f"scene of {lid}: its steps stay on the Drive: {scrub(x)[:120]}", "WARN", p["ep"])
     log(f"scene of {lid}: {out.get('why') or out.get('did') or 'made'} ({p['ep']})", "WARN" if failed else "INFO", p["ep"])
     return out
 
