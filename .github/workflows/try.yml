@@ -1,0 +1,47 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p out fonts; git rm -rqf oc gt 2>/dev/null; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > out/npm.txt 2>&1; pip install -q --only-binary :all: \"skia-python>=144,<145\" pytest-xdist > /dev/null 2>&1; git fetch -q --depth=1 origin 13c29da2d8449fdba6fb72f406484657a4960ba4; mkdir b; git archive 13c29da2d8449fdba6fb72f406484657a4960ba4 | tar -x -C b; cp -r fonts b/; cp -r whatifs/stage/node_modules b/whatifs/stage/; cd b; env WI_NO_SKIPS=1 python -m pytest -q -p no:cacheprovider $(ls tests/test_stage_law.py tests/test_stageframes_27dec.py tests/test_lightleads_27dec.py 2>/dev/null) > ../out/tests.txt 2>&1; python tools/stage_frames.py renew > ../out/renew.txt 2>&1; cp tests/fixtures/stage_frames/* ../out/"
+          - "mkdir -p out fonts; git rm -rqf oc gt 2>/dev/null; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > out/npm.txt 2>&1; pip install -q --only-binary :all: \"skia-python>=144,<145\" pytest-xdist > /dev/null 2>&1; git fetch -q --depth=1 origin e2a60e4d76058350aa9f9bd861ae7815f76634c9; mkdir b; git archive e2a60e4d76058350aa9f9bd861ae7815f76634c9 | tar -x -C b; cp -r fonts b/; cp -r whatifs/stage/node_modules b/whatifs/stage/; cd b; env WI_NO_SKIPS=1 python -m pytest -q -p no:cacheprovider $(ls tests/test_stage_law.py tests/test_stageframes_27dec.py tests/test_lightleads_27dec.py 2>/dev/null) > ../out/tests.txt 2>&1; python tools/stage_frames.py renew > ../out/renew.txt 2>&1; cp tests/fixtures/stage_frames/* ../out/"
+          - "mkdir -p out fonts; git rm -rqf oc gt 2>/dev/null; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > out/npm.txt 2>&1; pip install -q --only-binary :all: \"skia-python>=144,<145\" pytest-xdist > /dev/null 2>&1; git fetch -q --depth=1 origin f02c1b13be3dfe85706c10e1aac71cd286b750e6; mkdir b; git archive f02c1b13be3dfe85706c10e1aac71cd286b750e6 | tar -x -C b; cp -r fonts b/; cp -r whatifs/stage/node_modules b/whatifs/stage/; cd b; env WI_NO_SKIPS=1 python -m pytest -q -p no:cacheprovider $(ls tests/test_stage_law.py tests/test_stageframes_27dec.py tests/test_lightleads_27dec.py 2>/dev/null) > ../out/tests.txt 2>&1; python tools/stage_frames.py renew > ../out/renew.txt 2>&1; cp tests/fixtures/stage_frames/* ../out/"
+          - "mkdir -p out fonts; git rm -rqf oc gt 2>/dev/null; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > out/npm.txt 2>&1; pip install -q --only-binary :all: \"skia-python>=144,<145\" pytest-xdist > /dev/null 2>&1; git fetch -q --depth=1 origin 75884ff48192fff681c00df97a028483e185b174; mkdir b; git archive 75884ff48192fff681c00df97a028483e185b174 | tar -x -C b; cp -r fonts b/; cp -r whatifs/stage/node_modules b/whatifs/stage/; cd b; env WI_NO_SKIPS=1 python -m pytest -q -p no:cacheprovider $(ls tests/test_stage_law.py tests/test_stageframes_27dec.py tests/test_lightleads_27dec.py 2>/dev/null) > ../out/tests.txt 2>&1; python tools/stage_frames.py renew > ../out/renew.txt 2>&1; cp tests/fixtures/stage_frames/* ../out/"
+          - "mkdir -p out fonts; git rm -rqf oc gt 2>/dev/null; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > out/npm.txt 2>&1; pip install -q --only-binary :all: \"skia-python>=144,<145\" pytest-xdist > /dev/null 2>&1; git fetch -q --depth=1 origin b48df6e73e98341188257b633e16c021376a4ebc; mkdir b; git archive b48df6e73e98341188257b633e16c021376a4ebc | tar -x -C b; cp -r fonts b/; cp -r whatifs/stage/node_modules b/whatifs/stage/; cd b; env WI_NO_SKIPS=1 python -m pytest -q -p no:cacheprovider $(ls tests/test_stage_law.py tests/test_stageframes_27dec.py tests/test_lightleads_27dec.py 2>/dev/null) > ../out/tests.txt 2>&1; python tools/stage_frames.py renew > ../out/renew.txt 2>&1; cp tests/fixtures/stage_frames/* ../out/"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
