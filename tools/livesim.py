@@ -579,6 +579,7 @@ def seed_sheet(money, cells=()):
     if row: C.store().update("Owner_Actions", "id", row["id"], {"created": sent})
     if money == "after" and row: print("the Rs 20,000 tap:", NT.answer(row["id"], AI.CHOICE, who="dash"))
     C.set_setting("PAUSED", "TRUE"); C.set_setting("PAUSED_UNTIL", "")
+    C.set_setting("MIX_LISTEN_ON", "FALSE")      # the stand-in voices are not speech: nobody can listen to them, and no model is fetched here to try
     for k, v in dict(cells).items(): C.set_setting(k, v)      # the cells of this life alone
     print("judge ready:", D.judge_ready("D"), "| caps:", C.S("MONTH_CAP_OVERRIDES"), "| the card:", bool(row))
 
