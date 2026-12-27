@@ -108,7 +108,8 @@ def test_a_missing_scene_is_asked_for_again_at_once_three_times_at_most(w):
     with pytest.raises(SF.Waits): w.ask()
     for _ in range(3): SJ.done("SC1", NOW)
     assert len(w.sent) == 3
-    with pytest.raises(SF.Held): w.ask(NOW + dt.timedelta(hours=1.1))
+    with pytest.raises(SF.Waits, match="last start"): w.ask(NOW + dt.timedelta(hours=1.1))      # the third start may still be drawing: 2.75 hours after it the film is held
+    with pytest.raises(SF.Held): w.ask(NOW + dt.timedelta(hours=2.8))
 
 def test_all_there_starts_the_film_s_own_job(w):
     SJ.cloud("SC1", NOW); assert SJ.done("SC1", NOW) and w.sent == [("special.yml", {"kind": "set"})]
