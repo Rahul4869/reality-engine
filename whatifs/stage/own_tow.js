@@ -374,7 +374,9 @@ function lens(t,B) {
       [8.63,[1.4,1.1,4,.51,1.22,.23,42]],[9,[1.25,.92,4.1,.59,1,.12,43]]]);
     return shot([B+s,h,b],[B+x,y,v],f);
   }
-  const wide=shot([STOP+1.18,1.35,5.9],[100.25,1.24,-1.09],22.6);
+  // Match the eyes at 55 percent. Let him outrun the pan, then land on the old lock.
+  const aim=lerp(98.19373,100.25,seg(t,9,10.62,"out"));
+  const wide=shot([STOP+1.18,1.35,5.9],[aim,1.24,-1.09],22.6);
   if(t<=12.4)return wide;
   // Travel down the clear side of the bus, then hold the line of the slit.
   // Interpolate image scale instead of distance so the last six frames don't rush.

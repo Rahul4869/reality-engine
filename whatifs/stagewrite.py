@@ -124,8 +124,8 @@ Write the rows of the lines below. A row starts on a word of a line. Answer ONLY
 Leave out a field that is null or empty: code fills it. An insert row has no who.
 THE RULES
 1. A shot is 3 to 4.5 seconds at the longest, 2.9 on average (about 21 a minute); code cuts the longer ones once more, nearer, to about 30 a minute.
-2. The camera looks at ONE person, ONE thing, or "all" (everybody in the picture: where two people are seen together). Write "still" nearly everywhere: code lays a slow push in on more
-   than half of those shots by itself, and none where words or a number are read. Another move only when it tells something (follow somebody, uncover something): at most one shot in four.
+2. People who talk stand together and look at each other; most pictures of a talk hold both. A face alone only for the one moment that counts; between the words somebody DOES something with a thing. The camera looks at ONE person, ONE thing, or "all" (where two are seen together). Write "still" nearly everywhere: code lays a slow push in on more
+   than half by itself, none where words are read. Another move only when it tells something: at most one shot in four.
 join: whip only when one thought leaps to another place, at most twice a film; else leave it out.
 3. At least half of the shots are near (eyes, face, waist, thing). Never two shots beside each other with the same view and size. "eyes" at most once in two minutes.
 4. An insert at least every 20 seconds (never later than 40), never two in a row: the rule on its note, a number (only two or more, money, a time, an age, or a distance in units), a clock, a phone. Each claim gets a proof one can see. A number stands beside its thing ("with").
@@ -136,7 +136,7 @@ join: whip only when one thought leaps to another place, at most twice a film; e
 9. Who is where stays true from shot to shot: a person changes his spot only by "to_spot" (%(goes)s want one); a thing that was taken is held or laid down.
 A look comes before the deed: give a beat with only faces 0.2 to 0.6 seconds before a hand moves; the one who hides something looks away or down; shut only for a feeling held at least 0.6 seconds.
 While a person speaks no hand is between the camera and the mouth, the face is shown, and "eyes" is never on them. Two people shown together are both whole.
-Whoever speaks is seen from the front or three quarters ("faces": "you"). From one shot to the next of the same person change the size by at least a third, or the view; "face" holds chin and hair.
+From one shot to the next of the same person change the size by at least a third, or the view; "face" holds chin and hair.
 Below, THE ROOMS says for each place of the lines the set it is drawn in and its names: the spots where somebody stands, "put" where a thing is laid down, "walls" where it hangs. Use no other name.
 A standing thing the words name which the set has not is a thing of the shot, on a put or a wall.
 Passers-by of a public place are put there by code. Ask for people of your own only where many must SEE or DO something for the story (a rule that holds for all, a square, a queue), in one or two scenes of the film: "crowd": [{"n": 1 to %(crowd_one)s, "deed": "%(crowd)s", "target": "a person of who or a spot", "from": "a spot", "to": "a spot"}]; "crowd": [] = the place is empty on purpose.
@@ -169,7 +169,7 @@ def _plain(d):
     """A row as the writer sent it, with a list or a table that stands where one word belongs turned into text, so that it is refused and nothing breaks."""
     one = lambda v: v if v is None or isinstance(v, (str, int, float)) else str(v)
     each = lambda v, keys: {k: (x if k in keys else one(x)) for k, x in v.items()} if isinstance(v, dict) else v
-    out = each(d, ("camera", "who", "things", "insert", "beats", "crowd", "animals"))
+    out = each(d, ("camera", "who", "things", "insert", "beats", "crowd", "animals", "near"))
     out["camera"], out["insert"] = each(out.get("camera"), ()), each(out.get("insert"), ())
     for k in ("who", "things", "beats"):
         v = out.get(k); out[k] = [each(x, ()) for x in v] if isinstance(v, list) else each(v, ()) if isinstance(v, dict) else None
@@ -291,6 +291,10 @@ def row_faults(r, lines, people, rooms):
         on = c.get("on")
         if on == "all" and not who: F.append("the camera is on all and nobody is there")
         elif on != "all" and on not in (there - set(spots)) | stands: F.append(f"camera on '{on}', which is not in the picture")
+        if c.get("over") is not None and (c["over"] not in persons or c["over"] == on): F.append(f"camera over '{c['over']}', which is not a person of who to look over")
+    near = r.get("near")
+    if near is not None and not (isinstance(near, dict) and near and all(isinstance(k, str) and isinstance(v, str) and k in persons and v in persons for k, v in near.items())):
+        F.append(f"near '{near}' is not one person of who beside another")
     for b in beats:
         if not isinstance(b["at"], (int, float)) or not 0 <= b["at"] <= 1: F.append(f"a beat at {b['at']}")
         if not isinstance(b["who"], int) or not 0 <= b["who"] < len(who): F.append(f"a beat of person {b['who']}, who is not there"); continue
@@ -360,7 +364,7 @@ def count_faults(rows, lines, clock=None):
     if len(moved) > SR.MOVES_MOST * n: F.append(f"row {moved[0]}: {len(moved)} of {n} shots have a camera move of the writer's, at most one in four")
     far = [i for i, r in enumerate(rows) if r["kind"] != "insert" and r["camera"]["size"] not in NEAR]
     if 2 * (n - len(far)) < n: F.append(f"row {far[0]}: {n - len(far)} of {n} shots are near, fewer than half")
-    F += [f"row {i}: the same view and size as the shot before" for i in range(1, n) if "insert" not in (rows[i - 1]["kind"], rows[i]["kind"]) and (cam[i - 1]["view"], cam[i - 1]["size"]) == (cam[i]["view"], cam[i]["size"])]
+    F += [f"row {i}: the same view and size as the shot before" for i in range(1, n) if "insert" not in (rows[i - 1]["kind"], rows[i]["kind"]) and (cam[i - 1]["view"], cam[i - 1]["size"], cam[i - 1].get("over") or "") == (cam[i]["view"], cam[i]["size"], cam[i].get("over") or "")]
     last, told, eyes = 0.0, False, None
     for i, r in enumerate(rows):
         a = CW._start(r, clock); ins = r["kind"] == "insert"; gap = (a if ins else a + d[i]) - last
@@ -765,6 +769,14 @@ def few_crowds(rows):
     return [{k: v for k, v in r.items() if k != "crowd"} if i in off else r for i, r in enumerate(rows)]
 
 
+def _talk(rows, lines):
+    """The talk law (whatifs/talk.py): people in a talk together and facing each other, no impossible walk. The cell TALK_LAW_ON off = the rows as written."""
+    from whatifs.core import S
+    if not S("TALK_LAW_ON", bool): return rows
+    from whatifs import talk as TK
+    return TK.stage(rows, lines)
+
+
 def run(spine, lines, chapters, book, purse, ask):
     """The rest of comicwrite.run for a film of the stage: the rooms, the rows, code's mends. Held when a fault the drawer cannot draw is left."""
     rooms = rooms_step(lines, purse, ask, book)
@@ -774,6 +786,7 @@ def run(spine, lines, chapters, book, purse, ask):
     wet = [r for r in rows if r["light"] == "rain" and "rain" not in SR.catalogue()[r["set"]]["lights"]]      # street and square hold K.rain as a list, which the drawer would call
     for r in wet: r["light"] = "day"
     rows = few_crowds(rows)
+    rows = _talk(rows, lines)
     stood = sum(str(r["wants"]).endswith(STANDIN_WANTS) for r in rows)
     if stood:
         from whatifs.core import log

@@ -342,9 +342,10 @@ export function crowd(o = {}) {
     taken.looks.push(L); taken.kinds.set(kind, (taken.kinds.get(kind) || 0) + 1); looks.push(L); }
   const busy = BUSY.has(o.deed); if (busy) looks.forEach(L => { L.bag = false; });   // a hand that claps, ducks or laughs holds no bag (the phone is the right hand's; the bag hangs in the left)
   const people = looks.map((L, i) => ({ i, R: buildPerson(L), seed: seed * 1000 + i + 0.5, armsKind: L.child || L.bag ? 0 : Math.floor(hash(seed, i, 7) * ARMS.length), y: y0, o, deed: o.deed || 'stand', delay: (o.t0 || 0) + (o.stagger ?? 0.16) * i + 0.08 * hash(seed, i, 8), freeze: o.freeze || (o.deed === 'freeze' ? [o.at ?? 1, o.until ?? 3] : null) }));
-  const free = (x, z, rad, others = [], ar = 0.75) => { if (S.floor.max.x > S.floor.min.x && (x < S.floor.min.x + rad || x > S.floor.max.x - rad || z < S.floor.min.z + rad || z > S.floor.max.z - rad)) return false;
+  const IN = K?.inside, free = (x, z, rad, others = [], ar = 0.75) => { if (IN && (x < IN[0] + rad || x > IN[1] - rad || z < IN[4] + rad || z > IN[5] - rad)) return false;      // a room ends at its walls (27 Dec 2026: some stood behind them)
+    if (S.floor.max.x > S.floor.min.x && (x < S.floor.min.x + rad || x > S.floor.max.x - rad || z < S.floor.min.z + rad || z > S.floor.max.z - rad)) return false;
     for (const b of S.boxes) { if (b.max.y < y0 + 0.05 || b.min.y > y0 + 1.85) continue; const dx = Math.max(b.min.x - x, 0, x - b.max.x), dz = Math.max(b.min.z - z, 0, z - b.max.z); if (Math.hypot(dx, dz) < rad) return false; }
-    for (const a of actors) if (Math.hypot(a.x - x, a.z - z) < ar) return false; for (const q of others) if (Math.hypot(q[0] - x, q[1] - z) < 0.62) return false; for (const q of o.avoid || []) if (Math.hypot(q[0] - x, q[1] - z) < 0.6) return false;
+    for (const a of actors) if (Math.hypot(a.x - x, a.z - z) < Math.max(ar, a.room || 0)) return false; for (const q of others) if (Math.hypot(q[0] - x, q[1] - z) < 0.62) return false; for (const q of o.avoid || []) if (Math.hypot(q[0] - x, q[1] - z) < 0.6) return false;
     if (vw) { const d = V(x, 1.5, z).sub(vw.p).dot(vw.fwd); if (d < 2.2) return false; if (!o.front && !o.inLine && d < aDepth + 0.35) return false; if (!o.front) for (const f of faces) { if (d >= f.d + 0.3) continue; for (const h of [0.9, 1.3, 1.7]) { const q = V(x, y0 + h, z).project(vw.cam), rr = 0.3 / (d * vw.tan); if (Math.abs(q.x - f.s.x) * vw.asp < f.r + rr && Math.abs(q.y - f.s.y) < f.r + rr) return false; } } }
     return true; };
   const faces = vw ? actors.map(a => { const p = V(a.x, y0 + 1.55, a.z), d = p.clone().sub(vw.p).dot(vw.fwd); return { d, s: p.clone().project(vw.cam), r: 0.16 / (Math.max(d, 0.5) * vw.tan) }; }) : [];
@@ -359,6 +360,8 @@ export function crowd(o = {}) {
       const tc = vw ? vw.p : V(0, 0, 10), face = Math.atan2(tc.x - p.x, tc.z - p.z), h = hash(seed, p.i, 4); p.yaw = face + (h < 0.2 ? (h - 0.1) * 3 : h < 0.55 ? (h < 0.375 ? 1 : -1) * (1.3 + h) : h < 0.75 ? PI + (h - 0.65) * 4 : (h - 0.85) * 6); }
     // two who stand near each other turn to each other, as people who talk
     for (let i = 0; i < people.length; i++) { const a = people[i]; if (a.pair || a.out) continue; for (let j = i + 1; j < people.length; j++) { const b = people[j]; if (b.pair || b.out || hash(seed, i, j) > 0.7) continue; const d = Math.hypot(a.x - b.x, a.z - b.z); if (d < 1.25) { a.yaw = Math.atan2(b.x - a.x, b.z - a.z) + 0.25; b.yaw = Math.atan2(a.x - b.x, a.z - b.z) - 0.25; a.pair = b.pair = 1; break; } } }
+    // nobody alone stands in a room with his face to its wall (K.inside: its own walls; the front is open): he turns to the middle of it
+    if (K?.inside) { const [x0, x1, , , z0, z1] = K.inside; for (const p of people) { if (p.pair || p.out) continue; const x = p.x + Math.sin(p.yaw) * 0.9, z = p.z + Math.cos(p.yaw) * 0.9; if (x < x0 || x > x1 || z < z0) p.yaw = Math.atan2((x0 + x1) / 2 - p.x, (z0 + z1) / 2 - p.z); } }
     for (let i = people.length - 1; i >= 0; i--) if (people[i].out) people.splice(i, 1); }
   const skin = new Skin(people.map(p => p.R), { name: 'crowd' }), J = [];
   const at = t => { people.forEach((p, k) => { p.P = poseAt(p, t); J[k] = poseBones(skin.mats[k], p.R, p.P); }); skin.commit(); return J; };
@@ -451,7 +454,7 @@ export async function stageExtras(P, K, sc) {
     if (!per.has(key)) {
       for (const p of cr.people) p.hidden = false;
       const FPS = P.fps || 25, saidNames = new Set((P.said || []).filter(w => w.t1 > s.from / FPS && w.t0 < s.to / FPS).map(w => w.who));
-      const partAt = f => (s.who || []).filter(p => K.spots[p.spot]).map(p => { const a = K.spots[p.spot], b = p.to_spot && p.to_spot !== p.spot ? K.spots[p.to_spot] : null, up = s.up?.[p.person];
+      const partAt = f => (s.who || []).filter(p => K.spots[p.spot]).map(p => { const a = K.spots[p.spot], b = p.to_spot && p.to_spot !== p.spot ? K.spots[p.to_spot] : null, up = s.up?.[p.person] || s.nearAt?.[p.person];
         const ax = up?.x ?? a.x, az = up?.z ?? a.z; return { x: ax + ((b ? b.x : ax) - ax) * f, z: az + ((b ? b.z : az) - az) * f, k: live.F?.[p.person]?.k || 1, y: 0, person: p.person }; });
       const instants = [0, 0.5, 1].map(f => {
         const cam = cams ? cams(f) : c, tt = s.from / FPS + f * (s.to - s.from) / FPS, part = partAt(f), boxes = [];
@@ -472,7 +475,8 @@ export async function stageExtras(P, K, sc) {
     }
     const set = per.get(key); for (const p of cr.people) p.hidden = set.has(p);
   };
-  return { made, frame(s, i, t, c, F, cams = null, asp = 16 / 9, bare = false) { const want = new Set(), life = P.crowd && !s.crowd && !bare;      // bare: a moment typed by hand is a whole picture: nobody walks through it whom it did not place
+  return { made, clear(places) { spotsUsed.push(...places); },      // where two people talk closer than their spots (paper.js NEAR): said before the first frame, no passer-by is placed there
+    frame(s, i, t, c, F, cams = null, asp = 16 / 9, bare = false) { const want = new Set(), life = P.crowd && !s.crowd && !bare;      // bare: a moment typed by hand is a whole picture: nobody walks through it whom it did not place
     if (P.animals) want.add(get('scene-animals', () => animalsOf(P.animals, shots[0])));
     if (s.animals) want.add(get('animals-' + i, () => animalsOf(s.animals, s)));
     const pets = [made['scene-animals'], made['animals-' + i]].filter(Boolean).flatMap(A => A.items.flatMap(a => a.path ? a.path.flatMap(([x0, z0], j, L) => j ? Array.from({ length: 6 }, (_, u) => [L[j - 1][0] + (x0 - L[j - 1][0]) * u / 5, L[j - 1][1] + (z0 - L[j - 1][1]) * u / 5]) : []) : [[a.o.x ?? 0, a.o.z ?? 0], [(a.o.x ?? 0) + Math.sin(a.o.yaw || 0) * 0.9, (a.o.z ?? 0) + Math.cos(a.o.yaw || 0) * 0.9]]));      // where the animals are and go: no person stands there

@@ -7,9 +7,9 @@ import {clamp, lerp, seg} from './motion.js';
 import {Kit} from './stock.js';
 import {bus as cityBus, cup, suitcase, plane, note, wristphone_case} from './things.js';
 import {animals} from './animals.js';
-import {U} from './ink.js';
+import {U, paperBack} from './ink.js';
 
-const PI=Math.PI, POST=[-1.95,2.72], F=-2.146714195, Z=4.393, SLAP=3/25;
+const PI=Math.PI, POST=[-1.95,2.72], F=-2.146714195, Z=4.393, SLAP=8/25;
 const mix=(a,b,k)=>a.map((v,i)=>lerp(v,b[i],k));
 const plus=(a,b,k=1)=>a.map((v,i)=>v+k*b[i]);
 const unit=d=>d.map(x=>x/Math.hypot(...d));
@@ -219,7 +219,7 @@ function rule(old=false){
   });
   // Paper carries its own colour even inside the bus shadow.
   leaf.tex.colorSpace=T.SRGBColorSpace;
-  leaf.root.children[0].material=new T.MeshBasicMaterial({map:leaf.tex,side:T.DoubleSide,toneMapped:false});
+  leaf.root.children[0].material=paperBack(new T.MeshBasicMaterial({map:leaf.tex,side:T.DoubleSide,toneMapped:false}));
   // It is no lamp: in the pass that gathers light for the halo it is black, else its yellow floods its own letters.
   leaf.root.children[0].onBeforeRender=(r,s,c,g,m)=>m.color.setScalar(U.uOnlyGlow.value>.5?0:1);
   if(!old){

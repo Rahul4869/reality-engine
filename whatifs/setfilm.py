@@ -137,9 +137,15 @@ def _store(p, what, wd, names, note=None):
     """The named files as one archive in his Drive, and its row. A step that could not be kept is made again by the next job, so it stops the film here."""
     from whatifs import publish as PUB
     z = os.path.join(wd, f"{p['id']}_{what}.zip")
-    with zipfile.ZipFile(z, "w", zipfile.ZIP_STORED) as f:
+    with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as f:
         for n in names: f.write(os.path.join(wd, n), n)
     SPL._row(MADE, f"{p['id']}|{what}", short_id=str(PUB.drive_upload(z, os.path.basename(z))[0]), json=SPL._js(note or {})); os.remove(z)
+
+THROWN = re.compile(r"scene\d+|silent|voice\d+|pic\d+")      # steps of a film that is public: its scenes without sound, its voice in pieces; the film, its words, voice, record and covers (clickrules swaps one later) stay for ever
+def clean(fid):
+    """A film is out: the big steps on its way leave the Drive (a year of them fills it); how many went."""
+    from whatifs import publish as PUB
+    return sum(bool(r.get("short_id") and PUB.drive_delete(r["short_id"])) for what, r in _rows({"id": fid}).items() if THROWN.fullmatch(what))
 
 def _rescued(p, ep, wd, what, had):
     """The job stops in the middle of a batch: the whole pictures or clips it had got are paid, so they are kept before the error goes on its way (25 Dec 2026). had = {shot: its file}."""

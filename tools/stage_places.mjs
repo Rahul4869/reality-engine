@@ -12,7 +12,7 @@ const sorted = o => Object.keys(o || {}).sort();
 for (const n of names) {
   if (!KIND[n]) throw new Error(`the set ${n} has no kind in tools/stage_places.mjs`);
   const { place } = await import(pathToFileURL(path.join(stage, `place_${n}.js`)).href), K = place();
-  out[n] = { spots: Object.fromEntries(Object.entries(K.spots).map(([s, v]) => [s, String(v.what || '')])), things: sorted(K.things), put: sorted(K.put), walls: sorted(K.walls),
+  out[n] = { spots: Object.fromEntries(Object.entries(K.spots).map(([s, v]) => [s, String(v.what || '')])), xy: Object.fromEntries(Object.entries(K.spots).map(([s, v]) => [s, [Math.round((v.x || 0) * 100) / 100, Math.round((v.z || 0) * 100) / 100]])), things: sorted(K.things), put: sorted(K.put), walls: sorted(K.walls),
     lights: [...new Set(['day', 'evening', 'night', ...(K.states || []), ...(/weather\(o\)/.test(fs.readFileSync(path.join(stage, `place_${n}.js`), 'utf8')) ? ['rain'] : [])])], kind: KIND[n],
     ...(K.inside ? { inside: K.inside.map(v => Math.round(v * 1000) / 1000) } : {}) };
 }

@@ -2,7 +2,7 @@
 # The writer writes it, the checks read it, comicstage draws it. Words only: no share of the frame, no pose drawing.
 # One row:
 # {"line": 12, "word": 0, "kind": "scene", "place": "kitchen", "light": "night",
-#  "camera": {"view": "left", "on": "hero", "size": "waist", "move": "still"},      ("on": a person of "who", a thing of "things", or "all" = everybody in the picture)
+#  "camera": {"view": "left", "on": "hero", "size": "waist", "move": "still"},      ("on": a person of "who", a thing of "things", or "all" = everybody in the picture; "over": a person of "who" whose shoulder the camera looks over)
 #  "who": [{"person": "hero", "spot": "back_right", "to_spot": null, "action": "hold", "target": "note", "faces": "you", "face": "sly", "holds": "note"}],
 #  "things": [{"what": "suitcase", "at": "front", "state": "", "text": ""}],
 #  "insert": null,
@@ -141,7 +141,7 @@ def number_card_ok(text):
     return value >= 2
 CROWDS_MOST, CROWD_ONE, CROWD_ALL, ANIMALS_MOST = 3, 20, 30, 3      # of one picture: groups, people in a group, people in all (crowd_check.mjs: 30 stay under its 60,000 triangles), animals
 CROWD_SCENES = 2                # so many scenes of a film may have a crowd the writer asked for (the desk, 26 Dec 2026)
-OPTIONAL = ("crowd", "animals")      # a row may carry them; "crowd": [] = this place is empty on purpose
+OPTIONAL = ("crowd", "animals", "near")      # a row may carry them; "crowd": [] = this place is empty on purpose; "near": {person: person} = the first stands beside the second, turned to each other (whatifs/talk.py lays it)
 OWN = re.compile(r"[a-z][a-z0-9_]{0,23}")      # "own": the name of a moment typed by hand (whatifs/stage/own_<name>.js); no writer is told of it
 KEYS = ("line", "word", "kind", "place", "set", "light", "camera", "who", "things", "insert", "beats", "wants", "sound")
 PERSON = ("person", "spot", "to_spot", "action", "target", "faces", "face", "holds")
@@ -171,7 +171,8 @@ LIFE = {"street": {"day": {"walk_by": 12, "hold_phone": 2}, "evening": {"walk_by
         "park": {"day": {"walk_by": 6}, "evening": {"walk_by": 4}, "night": {"walk_by": 2}},
         "airport": {"day": {"queue": 8, "sit": 4}, "evening": {"queue": 6, "sit": 3}, "night": {"queue": 3, "sit": 2}},
         "bus": {"day": {"sit": 10}, "evening": {"sit": 8}, "night": {"sit": 5}},
-        "office": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 1}},
+        "office": {"day": {"stand": 4}, "evening": {}, "night": {}},      # after hours it is empty but for the story's own people
+       
         "canteen": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}},
         "coffee": {"day": {"stand": 4}, "evening": {"stand": 3}, "night": {"stand": 2}, "rain": {"stand": 3}},
         "runway": {"day": {"stand": 3, "walk_by": 2}, "evening": {"stand": 2}, "night": {"stand": 1}, "rain": {"stand": 1}}}
@@ -194,8 +195,9 @@ def clean(row):
     row = dict(row); of = row.get("set") or row.get("place"); spots = spots_of(of); people = [p.get("person") for p in row.get("who") or [] if isinstance(p, dict)]; first = people[0] if people else None
     known = lambda x, names: {k: x[k] for k in ("target", "from", "to", "spot", "near", "leash") if isinstance(x.get(k), str) and x[k] in names[k]}
     for k in OPTIONAL:
-        if k in row and not isinstance(row[k], list): row.pop(k)      # null = the writer said nothing
+        if k in row and k != "near" and not isinstance(row[k], list): row.pop(k)      # null = the writer said nothing
     if "own" in row and not (isinstance(row["own"], str) and OWN.fullmatch(row["own"])): row.pop("own")
+    if "near" in row and not (isinstance(row["near"], dict) and row["near"] and all(isinstance(k, str) and isinstance(v, str) and k in people and v in people for k, v in row["near"].items())): row.pop("near")
     if row.get("crowd"):
         out, left = [], CROWD_ALL
         for x in row["crowd"]:

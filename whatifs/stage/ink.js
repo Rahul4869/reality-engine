@@ -66,7 +66,8 @@ void main(){
   float a=1.0;
   if(uMapMode>1.5){ // flat drawing laid on the front of the head
     vec2 q=(vL.xy-uMapBox.xy)/uMapBox.zw; if(vL.z>0.0 && q.x>0.0&&q.x<1.0&&q.y>0.0&&q.y<1.0){ vec3 t=texture2D(uMap,q).rgb; base=t; shc=t*uShade/max(uColor,vec3(0.01));} }
-  else if(uMapMode>0.5){ vec4 t=texture2D(uMap,vUv2*uTile); base*=t.rgb; shc*=t.rgb; a=t.a; }
+  else if(uMapMode>0.5){ vec4 t=texture2D(uMap,uMapMode>1.2 && !gl_FrontFacing ? vec2(0.5,0.985) : vUv2*uTile);      // 1.4 = paper: its back is blank, never the writing the wrong way round
+    base*=t.rgb; shc*=t.rgb; a=t.a; }
   if(uStripe>0.0){ float s=abs(fract(vUv2.y*uStripe)-0.5)*2.0; float k=smoothstep(0.72,0.84,s); base=mix(base,uStripeCol,k); shc=mix(shc,uStripeCol,k); }
   if(uRibX>0.0){ float s=abs(fract(vUv2.x*uRibX)-0.5)*2.0, w=fwidth(vUv2.x*uRibX)*2.0; float k=smoothstep(0.80-w,0.80+w,s)*0.75; base=mix(base,uStripeCol,k); shc=mix(shc,uStripeCol,k); }
   float sh = getShadowMask();
@@ -150,6 +151,8 @@ export function wearPools(root) {
   const key = JSON.stringify(d);
   root.traverse(o => { for (const m of [].concat(o.material || [])) { if (!m.fragmentShader?.includes('POOL0') || (m.userData.pools || '{}') === key) continue; const n = { ...m.defines }; for (let i = 0; i < 5; i++) delete n['POOL' + i]; m.defines = Object.assign(n, d); m.userData.pools = key; m.needsUpdate = true; } });
 }
+// PAPER HAS A BLANK BACK (27 Dec 2026), for a plain material with a map: from behind it shows the colour at its upper edge
+export const paperBack = m => { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\n diffuseColor *= texture2D(map, gl_FrontFacing ? vMapUv : vec2(0.5, 0.985));\n#endif'); }; return m; };
 export function mat(color, o = {}) {
   if (!blank) { blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blank.needsUpdate = true; }
   const lights = THREE.UniformsUtils.clone(THREE.UniformsLib.lights);
@@ -159,7 +162,7 @@ export function mat(color, o = {}) {
       uColor: { value: C(color) }, uShade: { value: C(o.shade || color) }, uHasShade: { value: o.shade ? 1 : 0 },
       uFig: { value: o.fig ? 1 : 0 }, uFlat: { value: o.flat ? 1 : 0 }, uGlow: { value: o.glow || 0 }, uMirrorK: { value: 0 }, uTh: { value: o.th ?? 0.08 }, uRimK: { value: o.rim ?? (o.fig ? 1 : 0) },
       uKeep: { value: o.keep !== undefined ? (o.keep ? 1 : 0) : (o.fig ? 1 : 0) }, uHair: { value: o.hair ? 1 : 0 },
-      uMap: { value: o.map || blank }, uMapMode: { value: o.map ? (o.box ? 2 : 1) : 0 }, uMapBox: { value: o.box || new THREE.Vector4() },
+      uMap: { value: o.map || blank }, uMapMode: { value: o.map ? (o.box ? 2 : o.paper ? 1.4 : 1) : 0 }, uMapBox: { value: o.box || new THREE.Vector4() },
       uSkin: { value: o.tones ? 1 : 0 }, uB: { value: o.tones ? Array(8).fill(1) : Array(8).fill(1) }, uSk: { value: new THREE.Vector4(1, 0, 1, 1) }, uTone1: { value: o.tones ? C(o.tones[0]) : C('#fff') }, uTone2: { value: o.tones ? C(o.tones[1]) : C('#fff') },
       uTile: { value: o.tile || new THREE.Vector2(1, 1) }, uStripe: { value: o.stripe || 0 }, uRibX: { value: o.ribx || 0 }, uStripeCol: { value: C(o.stripeCol || '#222') } },
   });

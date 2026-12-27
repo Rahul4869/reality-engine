@@ -164,7 +164,7 @@ def paper_claude_inr():
     from whatifs import governor as G
     CW = G.road("comicwrite")
     if CW is None: return 0.0
-    return float(sum(v for k, v in CW.STEP_INR.items() if CW.answers(CW.ROLE[k][0])[0] == "c"))
+    return float(sum(CW.inr(v) for k, v in CW.STEP_INR.items() if CW.answers(CW.ROLE[k][0])[0] == "c"))
 
 def month_need_usd():
     """What a month asks of Claude: the long films planned times their writing, each planned Short's own Claude lines of the one cost model (a redrawn scene has none), and one repair. In whole five dollars."""

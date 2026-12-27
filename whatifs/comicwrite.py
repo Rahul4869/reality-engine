@@ -195,6 +195,13 @@ def counts(lines, clock, rows=()):
 
 # ------------------------------------------------------------------ part 2: the price and the money stop
 KEEP_INR, STOP_INR = 185.0, 450.0      # what the voice, the pictures and the looks still need after the words; the most one film may cost
+BASE_USD_INR, SCALE_MOST = 117.9, 1.25
+
+def inr(rs):
+    """Scale one film's rupee limit by USD_INR / 117.9, never below today's figure and never above 1.25x."""
+    from whatifs.core import S
+    fx = S("USD_INR", float) or BASE_USD_INR
+    return round(float(rs) * min(SCALE_MOST, max(1.0, fx / BASE_USD_INR)), 2)
 STEP_INR = {"spine": 28, "strangers": 7, "mend": 18, "words": 60, "weak": 14, "readers": 10, "bored": 14, "shots": 31, "reshoot": 7}      # the usual rupees of each step (steps 2 to 10)
 ROLE = {"spine": ("story_writer",), "strangers": ("gem_pro", "story_reader"), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
         "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader")}
@@ -258,7 +265,7 @@ OWN_TRIES = (2, 1)              # item 1471: so many where the month's money pay
 
 def more_inr(tries=CREDIT_TRIES):
     """Rupees the further tries of a paper cost at usual prices: the spines and the wordings beside the first, the choice between them and the further repairs."""
-    return (tries[0] - 1) * STEP_INR["spine"] + (tries[1] - 1) * STEP_INR["words"] + sum(n > 1 for n in tries) * MORE_INR["choose"] + (CREDIT_REPAIRS * repair_inr() if tries[1] > 1 else 0.0)
+    return (tries[0] - 1) * inr(STEP_INR["spine"]) + (tries[1] - 1) * inr(STEP_INR["words"]) + sum(n > 1 for n in tries) * inr(MORE_INR["choose"]) + (CREDIT_REPAIRS * repair_inr() if tries[1] > 1 else 0.0)
 
 
 def sounds_order():
@@ -367,8 +374,8 @@ class Purse:
     """The money stop of one film's writing: before each call, what the film has cost + the most this call can cost + keep must stay at most stop.
     No room: step 8 ("bored") is left out (None); any other step raises Held and the ask is not called. Inside half_price() a Claude call of a step the Book keeps may be ordered (_later):
     the stop still reckons with the full price of it, and reading an order that is out asks for no room."""
-    def __init__(self, ep, spent=None, keep=KEEP_INR, stop=STOP_INR):
-        self.ep, self.spent, self.keep, self.stop = ep, spent or _spent, float(keep), float(stop); self.usual = self.top = 0.0; self.left = []
+    def __init__(self, ep, spent=None, keep=None, stop=None):
+        self.ep, self.spent, self.keep, self.stop = ep, spent or _spent, inr(KEEP_INR) if keep is None else float(keep), inr(STOP_INR) if stop is None else float(stop); self.usual = self.top = 0.0; self.left = []
         self.at, self.n, self.direct = None, 0, False      # at = (the Book, the step's key) while a step is made; n = the try; direct = this step went back to the full price
 
     def call(self, ask, step, system, prompt, role=None):
@@ -376,7 +383,7 @@ class Purse:
             role = role or ROLE[step][0]; book, key = self.at; f = book.file(key, f".{role}.{self.n}.order.json"); kept = _load(f) if os.path.exists(f) else None
             from whatifs import models as M
             if kept or (half_on() and not LATER["urgent"] and not self.direct and not self._credit()) or M.later_known(self._slot(role)): return self._later(ask, step, system, prompt, role, f, kept)      # an order that is out is always read first
-        role = role or ROLE[step][0]; mt = sized(role, repair_inr() if step == "laws" else {**STEP_INR, **MORE_INR}[step] / CALLS.get(step, 1), system, prompt); need = most(role, system, prompt, mt); had = float(self.spent(self.ep) or 0)
+        role = role or ROLE[step][0]; mt = sized(role, repair_inr() if step == "laws" else inr({**STEP_INR, **MORE_INR}[step]) / CALLS.get(step, 1), system, prompt); need = most(role, system, prompt, mt); had = float(self.spent(self.ep) or 0)
         if had + need + self.keep > self.stop:
             why = f"Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {self.keep:.0f} kept is over Rs {self.stop:.0f}"
             if step in LEFT_OUT: self.left.append(f"{step} left out: {why}"); return None
@@ -406,7 +413,7 @@ class Purse:
         from whatifs import models as M
         L = LATER; book, key = self.at
         if kept: system, prompt, mt = kept["system"], kept["prompt"], kept["max_tokens"]
-        else: mt = sized(role, repair_inr() if step == "laws" else {**STEP_INR, **MORE_INR}[step] / CALLS.get(step, 1), system, prompt)
+        else: mt = sized(role, repair_inr() if step == "laws" else inr({**STEP_INR, **MORE_INR}[step]) / CALLS.get(step, 1), system, prompt)
         need, usual, paid = most(role, system, prompt, mt), price(role, (_in(system, prompt), mt)), []
         together = len(L["group"] or ())
 
@@ -1153,7 +1160,7 @@ def count_lines(lines):
     return out
 
 
-def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None, next_title="", tries=(1, 1), points=()):
+def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_title="", tries=(1, 1), points=()):
     """Steps 2 to 8: (paper, lines, chapters, book, purse). Held when the money has no room, a reply cannot be read twice, the strangers still disagree after one mend,
     or the lines still break a count after step 8 (before the shot table is paid for). tries = so many spines and wordings (best). points = the mends of a finished paper, one list of
     new points each: it meets each list once, on top of the mends before it; only when a line changed are the steps after it asked again."""
@@ -1487,7 +1494,7 @@ def keep_idea(rows, lines, spine):
     return out
 
 
-def run(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None, next_title="", tries=(1, 1), points=()):
+def run(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_title="", tries=(1, 1), points=()):
     """The comic film's writing: {"paper", "lines", "chapters", "rows", "rupees": {"usual", "most"}, "left"}. next_title (else idea["next"]) is the next film's name, put in by code."""
     spine, lines, chapters, book, purse = write(idea, ep, ask, spent, keep, stop, work, next_title or idea.get("next") or "", tries, points)
     if spine.get("moments"):
@@ -1501,7 +1508,7 @@ def run(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None,
     return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": soft_faults(spine) + paper_notes(spine)}
 
 
-def finish(own, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None):
+def finish(own, ep, ask=None, spent=None, keep=None, stop=None, work=None):
     """A paper the desk closed by hand: its words and the parts it brings stand as they are; its chapters, its rooms and its shot table are asked as for any film where it has none."""
     from whatifs import stagewrite as ST
     ask = ask or _door; purse = Purse(ep, spent, keep, stop); book = Book(ep, work); lines = own["lines"]; order = own.get("cover_order")

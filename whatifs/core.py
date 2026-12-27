@@ -596,6 +596,7 @@ DEFAULTS = {
  "STILL_W": ("1872", "v10.1: still width; 1872x1056 = 1.98 MP is billed as 2 MP, the same price as the old 1632x918, with sharper pictures"), "STILL_H": ("1056", ""),
  "PARALLAX_ON": ("TRUE", "depth parallax on stills"),
  "LIGHT_LEADS_ON": ("TRUE", "TRUE = on a shot of a person or a thing everything else stands at 0.85 of its brightness with its colour kept (not in a street at night), and hair shades in one smooth curve; FALSE = every frame is drawn exactly as before"),
+ "TALK_LAW_ON": ("TRUE", "TRUE = the talk law (whatifs/talk.py): in a talk the two who speak most stand together, face each other, are mostly seen together from one side of the room, and no walk is faster than a person can go; FALSE = the shot rows exactly as written"),
  "DRIVE_ARCHIVE": ("TRUE", "copy masters to Google Drive"),
  "DRIVE_ARCHIVE_KEEP": ("12", "how many archived masters to keep in Drive (v11: 12, so Case Files countdowns have their cases; about 4 GB)"),
  "KILL_CHECK": ("TRUE", "type KILL in Episodes.kill to stop a video before it goes live"),
