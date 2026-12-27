@@ -788,7 +788,7 @@ def _linker(opened, sid, master):
 def _instagram(row, path, digest, cov, tx, rec, now):
     from whatifs import publish as PUB
     opened = []; link = _linker(opened, row["id"], path); cap = tx["instagram"]["caption"]; curl = None
-    trial = "SS_PERFORMANCE" if S("IG_TRIAL_REELS_ON", bool) else ""; audio = channel_text(str(S("IG_AUDIO_NAME") or "")).strip()
+    trial = "SS_PERFORMANCE" if PUB.trial_ok() else ""; audio = channel_text(str(S("IG_AUDIO_NAME") or "")).strip()      # C7: the follower number Instagram asks (a cell), read from its answer
     from whatifs import seo as SEO; audio = SEO.sound(row, audio)
     mid = str((rec or {}).get("native_id") or "")
     if mid: sent = _js((rec or {}).get("sent"), {}); curl = sent.get("cover_url")      # it is up already: a later pass only reads it back, it never posts a second Reel
@@ -827,7 +827,7 @@ def _instagram(row, path, digest, cov, tx, rec, now):
     rc["cover"] = ([OFF, "SHORT_THUMB_ON is FALSE: Instagram picks a frame"] if not S("SHORT_THUMB_ON", bool) else [SENT, "the Reel could not be read back"] if not got
                    else [KEPT, "the Short's own cover" if curl else "its promise frame (no cover image could be handed over)"] if got.get("cover") else [DRIFT, "Instagram shows no cover"])
     rc["audio"] = [SENT, f"'{audio}' (Instagram shows no field to read it back)"] if "audio_name" in sent else [OFF, "IG_AUDIO_NAME is blank"]
-    rc["trial"] = [SENT, "Trial Reel, graduated by performance (Instagram shows no field to read it back)"] if "trial_params" in sent else [OFF, "IG_TRIAL_REELS_ON is FALSE: a normal Reel"]
+    rc["trial"] = [SENT, "Trial Reel, graduated by performance (Instagram shows no field to read it back)"] if "trial_params" in sent else [OFF, "no Trial Reel: IG_TRIAL_REELS_ON is FALSE, or the followers are under IG_TRIAL_MIN_FOLLOWERS"]
     rc["file"] = [KEPT, f"sha256 {digest[:12]}: the master"]; rc["fit"] = [KEPT, "inside Instagram's limits"]
     return mid, sent, got, rc
 
@@ -892,6 +892,11 @@ def _later_out(sid, platform, since):
     try: return any(r.get("platform") == platform and r.get("id") != sid and _out(r) and (parse_iso(r.get("ts")) or since) > since for r in records())
     except Exception: return False
 
+def _file_out(platform, digest, sid):
+    """C2: the native id of this very file already out on this platform under another Short's record, or "" - the same file never goes out twice there."""
+    if not digest: return ""
+    return next((str(r.get("native_id") or "") for r in records() if r.get("platform") == platform and str(r.get("id") or "") != str(sid) and str(r.get("sha") or "") == str(digest) and _out(r)), "")
+
 def _one(platform, row, path, digest, cov, pr, tx, rec, now):
     """Send (or finish) ONE platform's release of a Short and write its record. Never raises: a failure is a record."""
     sid = row["id"]; tries = int(float((rec or {}).get("tries") or 0))
@@ -902,6 +907,9 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
         if bad and not (rec or {}).get("native_id"):                                 # the file does not fit this platform: it is not sent there, and never cut to fit
             _save(sid, platform, now, state=SKIPPED, note="; ".join(bad)[:300], receipts={"fit" if platform != "youtube" else "short": [SKIPPED, "; ".join(bad)[:200]]}); return SKIPPED
         if platform != "youtube": rec = _ask_reel(platform, sid, rec, now)            # ONEPOST: sent before and no answer kept - asked first
+        if platform != "youtube" and not _out(rec):                                   # C2: the same file (its hash) already out there under another record: never sent twice on one platform
+            there = _file_out(platform, digest, sid)
+            if there: _save(sid, platform, now, state=SKIPPED, note=f"the same file is already on {NAMES[platform]} as {there}: never sent twice there"); return SKIPPED
         last = _waits(rec)[1]                                                          # Job 67 part 9 (a): the channel was asked first (_look_for, _ask_reel); sent again only every PASSING_H hours
         if last and not _out(rec) and (now - last).total_seconds() < PASSING_H * 3600: _save(sid, platform, now, state=RETRY, note=rec.get("note")); return RETRY
         nid, sent, got, rc = _SEND[platform](row, path, digest, cov, tx, rec, now)

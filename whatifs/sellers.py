@@ -30,7 +30,8 @@ class _Heard:
         except Exception: return r
         if not isinstance(j, dict): return r
         self.said.append(j)
-        if j.get("status") == "COMPLETED" and (j.get("error") or j.get("error_type")):
+        if j.get("status") == "COMPLETED" and (j.get("error") or j.get("error_type") or j.get("errors")
+                or (isinstance(j.get("detail"), str) and re.search(r"\b[45]\d\d\b", j["detail"]))):
             self.ended = str(j.get("error_type") or "error")[:60]; f = dict(j, status="FAILED")
             class _Ended:
                 def __getattr__(s, n): return getattr(r, n)
@@ -38,12 +39,24 @@ class _Heard:
             return _Ended()
         return r
 
+def flagged(j):
+    """A seller's own refusal mark on a picture answer: fal's has_nsfw_concepts (its page's output schema - a list holding true, or a plain true),
+    or a content-policy field that says the picture was blocked, refused or unsafe. Only what the seller itself marked; "" never."""
+    if not isinstance(j, dict): return False
+    v = j.get("has_nsfw_concepts")
+    if v is True or (isinstance(v, list) and True in v): return True
+    for f in ("nsfw", "content_policy", "blocked", "refused", "safety"):
+        x = j.get(f)
+        if x is True or (isinstance(x, list) and True in x): return True
+        if isinstance(x, str) and x.strip().lower() in ("true", "blocked", "block", "refused", "nsfw", "unsafe"): return True
+    return False
+
 def _marked(kind, said):
     """JOB 65 (1a, 1b): what the seller marked in its own answer that the table's reader does not read: "refused" (fal's safety flag on a picture),
     "unfinished" (Google's voice: an Interactions answer whose status is not completed - the Interactions API page names no finish reason; a
     generateContent-shaped one whose finishReason is not STOP), else ""."""
     k = SK.KINDS[kind]
-    if k["provider"] == "fal" and k["ext"] == "png" and any(isinstance(j.get("has_nsfw_concepts"), list) and True in j["has_nsfw_concepts"] for j in said): return "refused"
+    if k["provider"] == "fal" and k["ext"] == "png" and any(flagged(j) for j in said): return "refused"
     if kind == "voice_google":
         for j in said:
             if "status" in j and str(j.get("status")).lower() != "completed": return "unfinished"
@@ -112,7 +125,7 @@ BUSY_S = (5, 20)                                                 # ... it is ask
 _BOOKED = threading.local()      # .inr: what the last buy of this thread put on the books
 def booked_inr(): return getattr(_BOOKED, "inr", None)
 
-def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=False):
     """ONE buy of a sample-maker kind (samplekinds.KINDS) for the Short `ep`: the file is written to `path`, which is returned. Order: the money
     door (a shut door raises, nothing is sent), then samplekinds.call (it never books), then the Cost_Log row by its state - paid: what it cost;
     unsettled (it may be billed, no file came): the kind's bound, marked unsettled, and Unsettled is raised; failed (nothing billed): no row, and
@@ -128,25 +141,47 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
     def ask():
         heard[:] = [_Heard(OB.Numbered())]
         return SK.call(kind, text, http=heard[0], start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
+    def again(r, price, basis):      # a try that may be billed is BOOKED before the next one is asked, and the money door is asked again before that one
+        cost(item(kind), k["provider"], units(kind), price, ep, model=r.get("model") or k["model"], basis=basis, cid=OB.mine())
+        ok, why = door(kind)
+        if not ok: raise RuntimeError(why)
+        return ask()
+    halve = False
     with G.holding_usd(usd(kind), item(kind), k["provider"], ep, says=True):      # its money is held until its charge stands in the ledger: a second worker cannot spend it in between
         r = ask()
         if kind.startswith("pic_google") and r["state"] == "failed" and str(r.get("why")).endswith("(404)") and _next_picture(r["model"]): r = ask()      # nothing was billed: asked once more, of the maker that is there
         for s in BUSY_S:
             if r["state"] != "failed" or not BUSY.search(str(r.get("why"))): break
             time.sleep(s); r = ask()
+        if heard[0].ended or (k["provider"] == "fal" and r["state"] == "unsettled" and "holds no file" in str(r.get("why"))): r = again(r, usd(kind), "unsettled")      # A4: a fal queue job finished as failed (COMPLETED with an error inside) or a result with no file: never "done" - tried once more as a new job
+        if kind == "voice_google" and r["state"] == "paid" and _marked(kind, heard[0].said) == "unfinished": r = again(r, float(r["usd"]) * _today(kind), "")      # A2: a Google voice answer not finished is not a whole take: one more try
         if r["state"] == "failed" and SK.declined(r.get("why")): raise Declined(f"{kind}: {scrub(r['why'])[:200]} - nothing billed")
         if r["state"] == "failed": raise RuntimeError(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
         if heard[0].ended: r = dict(r, state="unsettled", why=f"fal: the job said COMPLETED with an error inside ({heard[0].ended}): a failed job, its result not fetched")
         mark = _marked(kind, heard[0].said) if r["state"] == "paid" else ""
-        if mark == "unfinished": r = dict(r, state="unsettled", why="Google marked its answer as not finished: no answer")
         if mark == "refused":
             _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"], cid=OB.mine())
             raise Refused(f"{kind}: the seller's own safety check refused the picture (a black picture, paid) - never used, ordered again as a refusal is")
-        if r["state"] != "paid" or not r.get("data"):
+        if mark == "unfinished":      # A2: still not finished after the second try: booked at its bound, then the line is asked in two halves below (or the usual road when it cannot be halved)
+            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled", cid=OB.mine()); halve = True
+        elif r["state"] != "paid" or not r.get("data"):
             _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled", cid=OB.mine())
             raise (Declined if SK.declined(r.get("why")) else Unsettled)(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {usd(kind):g}")
-        OB.landed(r["data"])
-        _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"], cid=OB.mine())      # booked before the file is written, as media's own calls
+        else:
+            OB.landed(r["data"])
+            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"], cid=OB.mine())      # booked before the file is written, as media's own calls
+    if halve:
+        ws = str(text or "").split()
+        if len(ws) < 4 or _half: raise Unsettled(f"{kind}: Google marked its answer as not finished: no answer - booked at its bound, USD {usd(kind):g}")
+        m = len(ws) // 2; pa, pb = str(path) + ".h1.wav", str(path) + ".h2.wav"
+        buy(kind, " ".join(ws[:m]), ep, pa, voice=voice, seed=(f"{seed}|h1" if seed is not None else None), _half=True)
+        buy(kind, " ".join(ws[m:]), ep, pb, voice=voice, seed=(f"{seed}|h2" if seed is not None else None), _half=True)
+        import io as _io, wave as _wave
+        with _wave.open(pa) as a, _wave.open(pb) as b: pa_, frames = a.getparams(), a.readframes(a.getnframes()) + b.readframes(b.getnframes())
+        with _wave.open(str(path), "wb") as w: w.setparams(pa_); w.writeframes(frames)
+        for p in (pa, pb):
+            if os.path.exists(p): os.remove(p)
+        return path
     for last in (False, True):      # it is paid: written once more, and never called "nothing billed" (it would be bought again)
         try:
             with open(path, "wb") as f: f.write(r["data"])

@@ -82,7 +82,7 @@ def test_b_a_voice_not_finished_is_no_answer(monkeypatch, tmp_path):
     _road(monkeypatch, _Gem("incomplete")); out = str(tmp_path / "v.wav")
     with pytest.raises(SL.Unsettled, match="not finished"): SL.buy("voice_google", "Then the ice gave way.", "SH65C", out, voice="Puck")
     assert not os.path.exists(out)
-    rows = _rows("SH65C"); assert len(rows) == 1 and rows[0]["basis"] == "unsettled", rows
+    rows = _rows("SH65C"); assert len(rows) == 2 and all(r["basis"] == "unsettled" for r in rows), rows      # 27 Dec A2: tried again, then in two halves (here every answer unfinished): the whole at its bound and the first half at its bound, never taken
     monkeypatch.setattr(OB, "Numbered", lambda: _Gem("completed"))
     assert SL.buy("voice_google", "Then the ice gave way.", "SH65D", out, voice="Puck") == out and os.path.exists(out)
 

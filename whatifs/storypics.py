@@ -469,8 +469,8 @@ class StandIn:
         go = lambda w, r: SL.buy(kind, LK._cut(LK.plain(w), SK.text_most(kind)), self.ep, path, start=start, refs=r, seed=f"{self.ep}|{key}|{n}")
         try:
             try: go(words, refs)
-            except SL.Declined as e:      # not a failure: the same order would be declined again, another one may be drawn. Once, and only where the refusal cost nothing
-                if ext != "png" or SL.booked_inr() is not None or str(key).startswith("piece_"): raise      # a loose piece's second order is storypiece's: it knows who must stay the same man (stagefilm._Buyer)
+            except (SL.Declined, SL.Refused) as e:      # not a failure: the same order would be declined again, another one may be drawn. Once; a declined order only where the refusal cost nothing, a seller-marked refusal (paid, booked) likewise once more in plainer words
+                if ext != "png" or str(key).startswith("piece_") or (isinstance(e, SL.Declined) and SL.booked_inr() is not None): raise      # a loose piece's second order is storypiece's: it knows who must stay the same man (stagefilm._Buyer)
                 log(f"Short {self.ep}: the maker declined the picture of {key} ({scrub(e)[:120]}): ordered once more without the sheet, in plainer words", "WARN", self.ep); go(unlike(words, _count(self.ep)["st"]), ())
         except Exception as e:
             with _LOCK:

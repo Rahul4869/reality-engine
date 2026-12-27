@@ -1341,7 +1341,7 @@ def _ig_finish(ig, cid, base=None, before=None):
     for _ in range(60):
         s = requests.get(gv() + cid, headers=MH(), params={"fields": "status_code,status"}, timeout=30).json()
         if s.get("status_code") == "FINISHED": break
-        if s.get("status_code") == "ERROR": raise RuntimeError(f"IG processing: {s}")
+        if s.get("status_code") in ("ERROR", "EXPIRED"): raise RuntimeError(f"IG processing ({s.get('status_code')}): {s}")      # A3: a dead container at once - a new one may be made (once), never published
         time.sleep(10)
     else:                                                        # PATCH1 B1 (B12): never published unprocessed
         if not before: raise RuntimeError("IG processing: not FINISHED after 60 polls - nothing was published")
@@ -1443,6 +1443,22 @@ def ig_read(mid):
     except Exception as e: log(f"read-back of Instagram {mid} failed: {e}", "WARN"); return {}
 
 NOT_YET = "not counted yet"
+def ig_followers():
+    """How many followers Instagram itself shows for our account (the user field followers_count), or None when it does not say.
+    Offline the stand-in platform answers 0 unless a fault plants its number."""
+    if FAKE: return _fault("instagram", "followers", 0)
+    try:
+        r = requests.get(gv() + S("IG_USER_ID"), headers=MH(), params={"fields": "followers_count"}, timeout=30).json()
+        return int(r["followers_count"]) if r.get("followers_count") is not None else None
+    except Exception: return None
+
+def trial_ok():
+    """May a Reel go out as a Trial Reel (C7): IG_TRIAL_REELS_ON and at least IG_TRIAL_MIN_FOLLOWERS followers counted from
+    Instagram's own answer - never guessed (no answer = no trial; the follower number Instagram asks is the owner's cell)."""
+    if not S("IG_TRIAL_REELS_ON", bool): return False
+    n = ig_followers()
+    return n is not None and n >= S("IG_TRIAL_MIN_FOLLOWERS", int)
+
 def ig_plays(mid):
     """Row 49 (24 Dec 2026): (how often one Reel of ours was played on Instagram, "") or (None, why). Meta's media insights, metric `views` (up to 48 hours behind; an empty answer = not there yet).
     Its Page key needs the right instagram_manage_insights; without it Meta answers with an error, and that is the why."""
