@@ -1,4 +1,4 @@
-// HEADPLAN: which painted face a head wears, and when it may be worn. Numbers only, no drawing (headcard.js draws).
+// HEADPLAN: which painted face a head wears, and when it may be worn. Numbers only, no drawing (headbig.js draws).
 export const FACES9 = ['sly', 'joy', 'angry', 'shocked', 'worried', 'tender', 'strain', 'tired', 'closed'];
 export const FRONT = 0.62, THREE_Q = 1.75, KEEP = 0.08;      // radians between the way the face points and the way to the camera: up to FRONT the front picture, up to THREE_Q the three-quarter one (a body seen from the side keeps its three-quarter face, as drawn films do), beyond it our own head; KEEP: so far past a border the picture of the frame before still stands
 export const fileOf = (person, side, face) => `head_${person}_${side}_${face}.png`, listOf = (person, side) => `heads_${person}_${side}.json`;

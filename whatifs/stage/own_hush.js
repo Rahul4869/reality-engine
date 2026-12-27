@@ -1,4 +1,4 @@
-// own=secret: nobody knows, only he does. Rows: 0 the pad comes up before the lens and his eyes rise over it; 1 it drops, his face, one finger at his lips, a wink.
+// own=hush: nobody knows, only he does. Rows: 0 the pad comes up before the lens and his eyes rise over it; 1 it drops, his face, one finger at his lips, a wink.
 import { lerp } from './motion.js'; import { kit, unseen } from './daykit.js'; import { throwTo } from './own_rush.js';
 export const make = () => ({ block: kit(k => { k.box(0.36, 0.36, 0.05, '#ffd23c', 0, 0, 0).box(0.363, 0.363, 0.012, '#e8a81e', 0, 0, -0.012, { line: 0 }).box(0.36, 0.05, 0.054, '#f0b428', 0, 0.156, 0, { line: 0.4 }); }) });
 export function scene(c) {
