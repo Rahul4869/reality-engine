@@ -2,7 +2,7 @@
 import { kit, unseen } from './daykit.js'; import { seg, lerp } from './motion.js'; import { mat } from './ink.js'; import { drawTex } from './shapes.js'; import * as THREE from 'three';
 export const SLAM = 0.4, FLOOR = 0.86, CHEST = [-0.8, 0.53, 0.4], POP = 1.0;
 // a blanket of cloth: it lies on whatever is under it (bed, floor, his body) and swells in the air. set({x, z: its middle, y: how high it flies, fly: 0..1, up: height of the body under it, w, l: half the width and length of that body, t})
-const W = 1.45, L = 1.5, NX = 30, NZ = 30, BED = [-1.0, 2.1, 0.53];
+const W = 1.45, L = 1.5, NX = 30, NZ = 30, BED = [-0.965, 2.13, 0.59];
 function blanket() {
   const g = new THREE.PlaneGeometry(W, L, NX, NZ), P = g.attributes.position, m = new THREE.Mesh(g, mat('#ffffff', { map: drawTex(512, 512, (q, A, B) => { q.fillStyle = '#2b78b4'; q.fillRect(0, 0, A, B); q.fillStyle = '#f4e3b8'; for (let i = 0; i < 6; i++) q.fillRect(0, B * (0.06 + i / 6), A, B * 0.035); q.fillStyle = '#1d5a8c'; for (let i = 0; i < 6; i++) q.fillRect(A * (0.06 + i / 6), 0, A * 0.03, B); }), side: THREE.DoubleSide })), root = new THREE.Group(), home = P.array.slice(); m.castShadow = true; m.frustumCulled = false; root.add(m);
   return { root, set(v) { const q = 1 - 0.16 * v.fly; for (let i = 0; i < P.count; i++) { const u = home[3 * i], w = home[3 * i + 1], x = v.x + u * q, z = v.z + w * q, floor = x < BED[0] && z < BED[1] ? BED[2] : 0.012, d = Math.hypot(Math.max(0, Math.abs(u) - v.w * 0.55) / (v.w * 0.75), Math.max(0, Math.abs(w) - v.l * 0.8) / (v.l * 0.35 + 0.08)), rest = floor + v.up * Math.exp(-d * d) + 0.012 * Math.sin(u * 17 + w * 9) + 0.012, air = v.y + 0.34 * Math.cos(u * 2.1) * Math.cos(w * 1.7) - 0.1 + 0.07 * Math.sin(u * 8 + w * 5 - v.t * 22);
