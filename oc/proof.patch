@@ -1,0 +1,1009 @@
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index cc41f36..7802e2c 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -541,6 +541,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/judgejob.py | PR 0: where the film judge is asked - in the job that made the Short, else in one job with ffmpeg that the tick starts. |
+ | whatifs/judgenext.py | The next model of each judge sits the small proof while the old one still answers, so the door never shuts when Google ends a model. |
+ | whatifs/ladder.py | The ladder (Growth and Learning, D10): every topic starts as a Short - each Short's real numbers are written onto one record, the promote rule picks the long video's topic by code, a long video without a promoted Short is refused unless the owner's override is recorded, and a winner's follow-up Short is ordered with a clock. |
++| whatifs/lastday.py | Cards that know their last day: a claim, a refused or stopped income and a strike, each with its date worked out from YouTube's help pages read 27 Dec 2026. |
+ | whatifs/launch.py | Launch checks: the zero-cost upload check, the private-lock detector and the uploads-open rule. |
+ | whatifs/leavelook.py | Where would you leave: one look at a finished story film after the judge's pass - the second a bored stranger swipes away, and why; a note, never a hold. |
+ | whatifs/lessons.py | THE LESSON BOOK (27 Dec 2026): learns from our own films, weekly market pairs and blind reader choices, trials each lesson on 5 films, and hands holding/trial lessons to the writer. |
+@@ -579,6 +580,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/preprod.py | Pre-production: the writers' room for a future slot runs early through the Message Batches API and saves an approved draft. |
+ | whatifs/preview.py | Script Preview: scout and writers' room only, then one email with title, hook, script, shot list and estimated cost. |
+ | whatifs/prompts.py | Every role's brief (the prompt templates), packed for prompt caching; filled with fill(), never str.format. |
++| whatifs/proof.py | The proof of every long comic film, kept in the private Drive, and the appeal film made from up to five proofs. |
+ | whatifs/publicdoor.py | The one door to the public: a film goes public only on the film judge's recorded pass for its own cut, never his refused ones, inside the month's count. |
+ | whatifs/publish.py | Publishing: YouTube upload (scheduled, verified), thumbnail, captions, playlist, AI label; Instagram and Facebook Reels; Drive archive; Gmail notices. |
+ | whatifs/push.py | The push to 31 Jan (ROLES B5, his item 639: "act more aggressively until jan end"): while he has tapped Start and until PUSH_UNTIL, the Shorts run at PUSH_SHORTS_PER_WEEK and the month's count follows; a Short that takes off gets one more Short a day on it while they pull, paid ONLY from the winner's part of the push's money; the push's money is set through the per-month cap override (MONTH_CAP_OVERRIDES). Every gate and the money door are unchanged. After the date or his Stop, the cells go back as before by themselves. |
+diff --git a/tests/test_lastday_27dec.py b/tests/test_lastday_27dec.py
+new file mode 100644
+index 0000000..271bee0
+--- /dev/null
++++ b/tests/test_lastday_27dec.py
+@@ -0,0 +1,117 @@
++"""27 Dec 2026: cards that know their last day. Facts read on YouTube's help pages that day; offline."""
++import datetime as dt, json, re
++from tests.test_b_years_24dec import _at
++from whatifs import core, notify as NT
++
++T0 = dt.datetime(2027, 1, 1, 9, 0, tzinfo=dt.timezone.utc)
++
++
++def _setup(setting):
++    setting("LASTDAY_ON", "TRUE"); setting("TWO_SCREENS_ON", "TRUE"); setting("QUIET_HOURS_IST", "00:00-00:00")
++
++
++def _rows(kind=None):
++    return [r for r in core.store().rows("Owner_Actions") if kind is None or r.get("kind") == kind]
++
++
++def _sentences(text):
++    return len([s for s in re.split(r"(?<=[.!?])\s+", re.sub(r"https?://\S+", "LINK", text).strip()) if s])
++
++
++def _links(text):
++    return re.findall(r"https?://\S+", text)
++
++
++def test_the_facts_are_typed_with_their_page_and_the_reading_date():
++    from whatifs import lastday as LD
++    f = LD.FACTS
++    assert f["claim_dispute_days"] == (5, "https://support.google.com/youtube/answer/7000961", "2026-12-27")
++    assert f["ypp_appeal_days"] == (21, "https://support.google.com/youtube/answer/9235730", "2026-12-27")
++    assert f["ypp_reapply_first_days"][0] == 30 and f["ypp_reapply_later_days"][0] == 90
++    assert f["income_appeal_days"][0] == 7 and f["income_second_appeal_days"][0] == 21
++    assert f["income_answer_days"][0] == 14 and f["income_reapply_days"][0] == 90
++    assert f["income_url"] == "https://support.google.com/youtube/answer/9564590"
++    assert f["strike_upload_stop_days"][0] == 7 and f["strike_expires_days"][0] == 90
++    assert f["appeal_address_within_s"][0] == 30
++
++
++def test_every_last_day_is_worked_out_from_its_fact(setting):
++    from whatifs import lastday as LD
++    assert LD.deadline(T0, 5).date() == dt.date(2027, 1, 6)
++    assert LD.deadline(T0, 21).date() == dt.date(2027, 1, 22)
++    assert LD.deadline(T0, 30).date() == dt.date(2027, 1, 31)
++    assert LD.deadline(T0, 90).date() == dt.date(2027, 4, 1)
++    assert LD.deadline(T0, 7).date() == dt.date(2027, 1, 8)
++    assert LD.third_point(T0, 5) == T0 + dt.timedelta(days=10 / 3)
++
++
++def test_a_claim_card_says_do_by_when_and_what_if_nothing_in_two_sentences(setting):
++    from whatifs import lastday as LD, shown as SHOWN
++    _setup(setting)
++    with _at(T0): SHOWN.claim("ytCLAIM1", T0, "The Kettle Film")
++    c, = [r for r in _rows("film_changed") if "claim" in str(r.get("dedupe_key"))]
++    t = c["text"]; assert c["kind"] in NT.KINDS and _sentences(t) == 2 and len(_links(t)) == 1
++    assert "6 January 2027" in t and "studio.youtube.com/video/ytCLAIM1/edit" in t
++    assert "dispute" in t.lower() and "held income goes to the claimant" in t
++    assert "all income since its first day" in t
++
++
++def test_a_refused_partner_application_names_the_appeal_film_and_starts_it(setting, monkeypatch):
++    from whatifs import lastday as LD, proof as PRF, ypp as YPP
++    _setup(setting); started = []
++    monkeypatch.setattr(PRF, "appeal", lambda **k: (started.append(k), {"link": "https://example.invalid/appeal_film.mp4"})[1])
++    with _at(T0): YPP.refused(T0, later=False)
++    c, = [r for r in _rows("ypp_tier") if "refused" in str(r.get("dedupe_key"))]
++    t = c["text"]; assert _sentences(t) == 2 and started, t
++    assert "22 January 2027" in t and "31 January 2027" in t and "appeal_film.mp4" in t
++    with _at(T0): YPP.refused(T0, later=True)
++    t2 = [r for r in _rows("ypp_tier") if "later" in str(r.get("dedupe_key"))][0]["text"]
++    assert "1 April 2027" in t2 and "90 days" in t2.lower() or "1 April 2027" in t2
++
++
++def test_income_stopped_cards_carry_every_date_on_their_road(setting, monkeypatch):
++    from whatifs import lastday as LD, proof as PRF
++    _setup(setting); started = []
++    monkeypatch.setattr(PRF, "appeal", lambda **k: (started.append(k), {"link": "https://example.invalid/appeal_film.mp4"})[1])
++    with _at(T0): LD.income_stop(T0, stage="warned")
++    c, = [r for r in _rows("ypp_tier") if "income" in str(r.get("dedupe_key"))]; t = c["text"]
++    assert _sentences(t) == 2 and "8 January 2027" in t and "stopped" in t and "appeal_film.mp4" in t and started
++    with _at(T0): LD.income_stop(T0, stage="stopped")
++    t = [r for r in _rows("ypp_tier") if "stopped" in str(r.get("dedupe_key"))][-1]["text"]
++    assert "22 January 2027" in t and "14 days" in t.lower() and "1 April 2027" in t
++
++
++def test_a_strike_card_gives_the_week_without_uploads_and_the_ninety_days(setting):
++    from whatifs import lastday as LD
++    from whatifs.org import risk as RISK
++    _setup(setting)
++    with _at(T0): RISK.strike(T0, vid="ytSTRIKE1")
++    c, = [r for r in _rows("risk_lock") if "strike" in str(r.get("dedupe_key"))]; t = c["text"]
++    assert _sentences(t) == 2 and "8 January 2027" in t and "1 April 2027" in t
++    assert "no uploads for one week" in t.lower() and "goes after 90 days" in t.lower()
++
++
++def test_each_card_is_repeated_once_when_a_third_of_its_time_is_left(setting):
++    from whatifs import lastday as LD, shown as SHOWN
++    _setup(setting)
++    with _at(T0): SHOWN.claim("ytCLAIM2", T0, "A Film")
++    mine = lambda: [r for r in _rows("film_changed") if "ytCLAIM2" in str(r.get("dedupe_key"))]
++    assert len(mine()) == 1
++    with _at(T0 + dt.timedelta(days=3)): LD.tick(T0 + dt.timedelta(days=3)); assert len(mine()) == 1
++    with _at(T0 + dt.timedelta(days=4)): LD.tick(T0 + dt.timedelta(days=4)); assert len(mine()) == 2
++    with _at(T0 + dt.timedelta(days=4, hours=1)): LD.tick(T0 + dt.timedelta(days=4, hours=1)); assert len(mine()) == 2
++
++
++def test_no_new_kind_of_card_is_born_and_the_switch_still_works(setting):
++    from whatifs import lastday as LD, shown as SHOWN
++    _setup(setting)
++    assert len(NT.KINDS) == 164
++    assert {"film_changed", "ypp_tier", "risk_lock"} <= set(NT.KINDS)
++    setting("LASTDAY_ON", "FALSE")
++    with _at(T0): assert SHOWN.claim("ytCLAIM3", T0, "A Film") in (None, "")
++    assert not [r for r in _rows() if "ytCLAIM3" in str(r.get("dedupe_key"))]
++
++
++def test_the_weekly_studio_look_now_carries_the_five_day_claim_clock(setting):
++    from whatifs import unwatched as UNW
++    assert "5 days" in UNW.STUDIO_TEXT and len(UNW.STUDIO_TEXT) <= 220
+diff --git a/tests/test_proof_27dec.py b/tests/test_proof_27dec.py
+new file mode 100644
+index 0000000..4f3de58
+--- /dev/null
++++ b/tests/test_proof_27dec.py
+@@ -0,0 +1,143 @@
++"""27 Dec 2026: the proof of every long film and the appeal film made from it. Offline, WI_FAKE=1."""
++import datetime as dt, json, os, re, subprocess, zipfile
++import pytest
++from PIL import Image
++from whatifs import core, publish as PUB
++
++T0 = dt.datetime(2027, 1, 10, 9, 0, tzinfo=dt.timezone.utc)
++
++
++def _pic(path, colour):
++    os.makedirs(os.path.dirname(path), exist_ok=True)
++    Image.new("RGB", (64, 48), colour).save(path)
++
++
++def film_folder(tmp_path, pid="SCPROOF1", pictures=3, complete=True):
++    wd = str(tmp_path / pid); os.makedirs(os.path.join(wd, "write"), exist_ok=True)
++    rows = [{"line": i, "kind": "picture", "place": "kitchen", "words": f"a kettle number {i}", "draw": f"drawn moment {i}"} for i in range(pictures)]
++    script = {"paper": {"want": "tea", "people": ["hero"]}, "plan": {"wish": "a kettle that flies", "engine": "grows"},
++              "lines": [{"say": "the man puts the kettle down", "who": "hero", "place": "kitchen"},
++                        {"say": "the kettle rises over the garden", "who": "", "place": "garden"}],
++              "rows": rows, "pictures": [{"file": f"pic{i:03d}.jpg", "key": f"k{i}"} for i in range(pictures)],
++              "chapters": [{"name": "one", "line": 0}], "drawer": "stage"}
++    open(os.path.join(wd, "script.json"), "w").write(json.dumps(script))
++    open(os.path.join(wd, "comic.json"), "w").write(json.dumps({"id": pid, "seconds": 500.0, "rows": rows, "missed": [], "faults": []}))
++    open(os.path.join(wd, "voice.json"), "w").write(json.dumps(
++        {"seconds": 500.0, "api_key": "SECRETTESTVALUE", "units": [{"line": 0, "who": "hero", "start": 0.0, "end": 3.0, "text": "the man puts the kettle down"}],
++         "clock": {"lines": [{"first": 0, "last": 0, "who": "hero"}], "words": [{"w": "the", "t0": 0.0, "t1": 0.4}]}}))
++    for i in range(pictures):
++        _pic(os.path.join(wd, f"pic{i:03d}.png"), (10 + i * 30, 80, 120))
++    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x36:r=5", "-t", "1", "-c:v", "libx264", "-pix_fmt", "yuv420p", os.path.join(wd, "film.mp4")], check=True)
++    if complete:
++        open(os.path.join(wd, "write", "spine.json"), "w").write(json.dumps({"result": {"scenes": [{"beat": "a kettle flies"}]}}))
++        open(os.path.join(wd, "write", "choose_spine.json"), "w").write(json.dumps(
++            {"result": {"won": 2, "reads": [{"order": [2, 1], "why": {1: "lost me at the start", 2: "held me to the end"}}]}}))
++        open(os.path.join(wd, "write", "readers.json"), "w").write(json.dumps({"result": [{"window": 0, "laughed": True, "note": "the kettle joke lands"}]}))
++    st = core.store()
++    st.append("Stories", [
++        {"ts": core.iso(T0 - dt.timedelta(days=3)), "kind": "comicidea", "id": "idea1", "title": "The Kettle That Flew",
++         "json": json.dumps({"title": "The Kettle That Flew", "wish": "a kettle that flies", "source": "the bench, 7 January"})},
++        {"ts": core.iso(T0 - dt.timedelta(days=2)), "kind": "comicfilm", "id": pid, "title": "The Kettle That Flew",
++         "json": json.dumps({"id": pid, "idea": "idea1", "title": "The Kettle That Flew", "plan": {"wish": "a kettle that flies"},
++                             "verdict": ["pass", {"why": "all checks passed"}], "rounds": 1, "again": 0, "written": core.iso(T0 - dt.timedelta(days=1))})}])
++    st.append("Specials", [{"id": pid, "kind": "setfilm", "format": "comic", "title": "The Kettle That Flew", "ts": core.iso(T0)}])
++    st.append("Cost_Log", [
++        {"ts": core.iso(T0 - dt.timedelta(days=1)), "episode_id": pid, "item": "comic writing", "provider": "anthropic", "units": "1", "inr": "100", "usd": "0.85", "cid": pid + "c1"},
++        {"ts": core.iso(T0), "episode_id": pid, "item": "picture", "provider": "google", "units": "3", "inr": "50", "usd": "0.42", "cid": pid + "c2"},
++        {"ts": core.iso(T0), "episode_id": "OTHER", "item": "picture", "provider": "google", "units": "1", "inr": "999", "usd": "9", "cid": "otherc"}])
++    return wd
++
++
++def _zip_of(out):
++    fid = out["drive_id"]; path = os.path.join(PUB._fake_drive(), str(fid)) if not str(fid).endswith(".zip") else os.path.join(PUB._fake_drive(), str(fid))
++    if not os.path.exists(path):  # the row on tab Stories names the archive too
++        row = next(r for r in core.store().rows("Stories") if r.get("id") == out["id"] + "|proof"); path = os.path.join(PUB._fake_drive(), str(row.get("short_id")))
++    return path
++
++
++def _read_zip(path):
++    with zipfile.ZipFile(path) as z:
++        names = z.namelist(); data = {n: z.read(n) for n in names}
++    return names, data
++
++
++def test_the_proof_gathers_every_piece_names_the_price_and_keeps_no_key(tmp_path, setting):
++    from whatifs import proof as PRF
++    setting("PROOF_ON", "TRUE"); wd = film_folder(tmp_path)
++    out = PRF.make("SCPROOF1", wd, T0); assert out and out["ok"] and out["bytes"] < 40 * 1024 * 1024
++    names, data = _read_zip(_zip_of(out))
++    alltext = b" ".join(data.values()).decode("utf-8", "ignore")
++    assert "SECRETTESTVALUE" not in alltext and "api_key" not in alltext
++    man = json.loads(data[next(n for n in names if n.endswith("manifest.json"))])
++    assert man["id"] == "SCPROOF1" and man["keep_until"].startswith("2029-01-10")          # at least 24 months
++    assert man["idea"]["title"] == "The Kettle That Flew" and "bench" in alltext
++    assert man["blind_choice"]["won"] == 2 and "held me to the end" in json.dumps(man["blind_choice"])
++    assert len(man["script_versions"]) >= 2 and all(v.get("date") for v in man["script_versions"])
++    assert man["readers"] and "kettle joke lands" in json.dumps(man["readers"])
++    assert len(man["picture_rows"]) == 3 and man["picture_rows"][1]["draw"] == "drawn moment 1"
++    stills = [n for n in names if "/stills/" in n or n.startswith("stills/")]; assert 1 <= len(stills) <= 12
++    assert man["who_drew"]["drawer"] == "stage" and man["checks"]["verdict"][0] == "pass"
++    assert man["prices"]["total_inr"] == 150.0 and man["prices"]["total_usd"] == pytest.approx(1.27)
++    assert "voice_orders" in man and man["voice_orders"]["units"][0]["who"] == "hero"
++    row = next(r for r in core.store().rows("Stories") if r.get("id") == "SCPROOF1|proof"); assert row.get("short_id")
++
++
++def test_a_missing_piece_is_named_never_invented_and_stills_never_pass_twelve(tmp_path, setting):
++    from whatifs import proof as PRF
++    setting("PROOF_ON", "TRUE"); wd = film_folder(tmp_path, pid="SCPROOF2", pictures=20, complete=False)
++    out = PRF.make("SCPROOF2", wd, T0); names, data = _read_zip(_zip_of(out))
++    man = json.loads(data[next(n for n in names if n.endswith("manifest.json"))])
++    joined = " ".join(man["missing"]).lower()
++    assert "blind" in joined and "reader" in joined
++    stills = [n for n in names if "/stills/" in n or n.startswith("stills/")]; assert len(stills) <= 12
++
++
++def test_proof_off_makes_nothing(tmp_path, setting):
++    from whatifs import proof as PRF
++    setting("PROOF_ON", "FALSE"); wd = film_folder(tmp_path, pid="SCPROOF3")
++    assert PRF.make("SCPROOF3", wd, T0) is None
++    assert not [r for r in core.store().rows("Stories") if r.get("id") == "SCPROOF3|proof"]
++
++
++def test_comicfilm_makes_the_proof_where_it_closes_the_paper():
++    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs", "comicfilm.py")).read()
++    tail = src[src.index("def _film("):]
++    assert "proof" in tail.split("_close(p,")[0].split("row = make(")[-1] or "PRF.make" in tail
++    assert tail.index("PRF.make") < tail.index("_close(p, f\"made:")
++
++
++def _seconds(path):
++    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True)
++    return float(r.stdout.strip())
++
++
++def test_the_appeal_film_is_three_to_five_minutes_of_captions_from_the_proofs(tmp_path, setting, monkeypatch):
++    from whatifs import proof as PRF
++    setting("PROOF_ON", "TRUE"); setting("CHANNEL_URL", "https://www.youtube.com/@TestChannel27")
++    for pid in ("SCPROOF1", "SCPROOF2"):
++        wd = film_folder(tmp_path, pid=pid); PRF.make(pid, wd, T0)
++    def boom(*a, **k): raise AssertionError("the appeal film is never uploaded")
++    monkeypatch.setattr(PUB, "yt_upload", boom)
++    out = PRF.appeal(wd=str(tmp_path / "appeal"), now=T0)
++    assert out["ok"] and out["link"] and os.path.exists(out["path"])
++    assert 180 <= _seconds(out["path"]) <= 300 and out["seconds"] == pytest.approx(_seconds(out["path"]), abs=2)
++    assert len(out["films"]) == 2 and out["voice"] is None
++    seg = out["segments"]; assert seg[0]["start"] == 0 and "https://www.youtube.com/@TestChannel27" in seg[0]["caption"]
++    kinds = [s["kind"] for s in seg]
++    for want in ("script_versions", "plots", "rows_to_drawings", "early_final", "voice", "finished_scene"):
++        assert any(k == want or want in k for k in kinds), kinds
++    assert any("language model" in s["caption"] for s in seg) and any("chosen because" in s["caption"] for s in seg)
++    assert not any("by hand" in s["caption"] and "never" not in s["caption"] and "not" not in s["caption"] for s in seg)
++    saved = json.loads(core.S("APPEAL_FILM") or "{}"); assert saved.get("link") == out["link"]
++
++
++def test_the_appeal_needs_a_proof_and_takes_at_most_five(tmp_path, setting):
++    from whatifs import proof as PRF
++    setting("PROOF_ON", "TRUE")
++    with pytest.raises(ValueError): PRF.appeal(wd=str(tmp_path / "none"), now=T0)
++    assert PRF.MAX_FILMS == 5 and PRF.MIN_S == 180 and PRF.MAX_S == 300 and PRF.ADDRESS_WITHIN_S == 30
++
++
++def test_the_cli_has_an_appeal_command():
++    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs", "cli.py")).read()
++    assert 'cmd == "appeal"' in src and "proof" in src.split('cmd == "appeal"')[1].split("elif")[0]
+diff --git a/tests/test_v12_owner.py b/tests/test_v12_owner.py
+index aed11f9..2cd8e3e 100644
+--- a/tests/test_v12_owner.py
++++ b/tests/test_v12_owner.py
+@@ -18,7 +18,8 @@ def test_checks_job_has_room():
+ 
+ # ------------------------------------------------------------------ step 1: THE REGISTER (PART 1) - one table of every kind of message to him
+ VARIABLE_KINDS = {"whatifs/contract.py": ("creative_review", "floor_eye"), "whatifs/org/verdicts.py": ("maker_line", "owner_verdict"),
+-                  "whatifs/drift.py": (), "whatifs/shorts2.py": ("shorts_kept",), "whatifs/unwatched.py": ("hit_lead", "studio_week")}      # the join: + the MEND list's breaker card (shorts2.BREAKER), registered      # the three calls that pass the kind as a variable; drift.alarm sends its book row's kind - none before the section that gives a row its probe (tests/test_v12_drift.py checks each is in KINDS)
++                  "whatifs/drift.py": (), "whatifs/shorts2.py": ("shorts_kept",), "whatifs/unwatched.py": ("hit_lead", "studio_week"),
++                  "whatifs/lastday.py": ("film_changed", "ypp_tier", "risk_lock")}      # 27 Dec 2026: lastday.py sends the old kinds (film_changed, ypp_tier, risk_lock) through one helper, never a new kind      # the join: + the MEND list's breaker card (shorts2.BREAKER), registered      # the three calls that pass the kind as a variable; drift.alarm sends its book row's kind - none before the section that gives a row its probe (tests/test_v12_drift.py checks each is in KINDS)
+ ALARMS = ("kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "money_stop", "pipeline_stop", "org_watchdog", "input_unread")      # item 180: a FIXED list; U1b finding 4 adds input_unread on purpose
+ HOLDS = {"contract_hold": "(a) a check of the video failed", "floor_hold": "(a) the first-time viewer floor held the film",
+          "look_hold": "(a) a quality hold: the look bar held a long video after its free fix",
+diff --git a/whatifs/cli.py b/whatifs/cli.py
+index 024e86e..6fe8180 100644
+--- a/whatifs/cli.py
++++ b/whatifs/cli.py
+@@ -430,6 +430,12 @@ def main():
+             from whatifs import stagejob as SJ; r_ = SJ.part(sys.argv[2], int(sys.argv[3])); flush_log(); print(json.dumps(r_, default=str))
+         elif cmd == "nativetest":                                        # v9.3.1 (L5): the owner runs YouTube's own Test & Compare; the rescue stands aside
+             from whatifs.packaging import native_test; print(native_test(sys.argv[2]))
++        elif cmd == "appeal":                                            # 27 Dec 2026: the appeal film from the proofs of up to five films (captions only, kept in Drive, never sent); optional film ids after it
++            from whatifs import proof as PRF
++            ids = [a for a in sys.argv[2:] if not a.startswith("-")]
++            try: out = PRF.appeal(ids or None)
++            except ValueError as e: print(f"refused: {e} - nothing was made"); return
++            print(json.dumps(_shown(out), default=str))
+         elif cmd == "upload_check":                                      # v9.3.1 (L1): the ₹0 upload check (replaces the API audit)
+             from whatifs.launch import upload_check; print(upload_check(force="--force" in sys.argv))
+         else:
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 982cb57..413ec6e 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -1734,6 +1734,9 @@ def _film(now, private):
+             return {"ok": False, "waits": scrub(x)[:160], "id": p["id"]}
+         raise
+     finally: G.film_over()
++    try:                                                                                               # 27 Dec 2026: the proof of the finished film, beside its own files in Drive, for at least 24 months; a proof that cannot be made never holds the film
++        from whatifs import proof as PRF; PRF.make(p["id"], os.path.join(WORK, p["id"]), now)
++    except Exception as x: log(f"comic film {p['id']}: its proof was not made ({scrub(x)[:160]})", "WARN", p["id"])
+     _close(p, f"made: {p['id']}", now); log(f"comic film {p['id']}: {float(row['sec'] or 0):.0f} s, made", "INFO", p["id"])
+     sent = send(row, private, now)
+     return dict(row, ok=True, sent=sent.get("status") or "")
+diff --git a/whatifs/core.py b/whatifs/core.py
+index d7d4ccc..c549302 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1330,6 +1330,11 @@ DEFAULTS = {
+  "VIEWER_QUESTIONS_ON": ("FALSE", "ships FALSE since 24 Dec 2026 (the new channel; a restored Sheet never brings the old one back). v10.1 (K147): 'what if' questions from comments become premise data for the scout"),
+  "YPP_WATCH_ON": ("TRUE", "v10.1 (K148): weekly proxy of the 500-subscriber YPP tier; one card when Studio may show 'eligible'"),
+  "YPP_PROGRESS": ("", "auto - the latest proxy (JSON) for the dashboard"),
++ "PROOF_ON": ("TRUE", "27 Dec 2026: TRUE = when a long comic film is finished, one proof zip (under 40 MB, kept in the private Drive beside the film for at least 24 months) gathers the idea, both plots and the blind choice, every kept script version, the readers notes, the picture rows and at most twelve stills, who drew what, the voice orders with no key in them, the checks and what was mended, and the prices; a missing piece is named in it, never invented; FALSE = no proof is made"),
++ "CHANNEL_URL": ("", "27 Dec 2026: the channel's own address (for example https://www.youtube.com/@yourchannel), shown as text in the first 30 seconds of the appeal film; empty = the address is worked out from cell YT_CHANNEL_OURS, and if neither is set the appeal film names the channel only"),
++ "APPEAL_FILM": ("", "auto - 27 Dec 2026: JSON {link, at, films, seconds} of the appeal film last made into the private Drive by whatifs/proof.py; it is never uploaded or sent by the program"),
++ "LASTDAY_ON": ("TRUE", "27 Dec 2026: TRUE = a card about a copyright claim, a refused or stopped Partner Program income or a strike carries the worked-out last day, what happens if nothing is done and the one link, and is repeated once when a third of its time is left; FALSE = those cards are sent as before, with no last day"),
++ "LASTDAY": ("{}", "auto - 27 Dec 2026: JSON of the last-day matters still open (what was sent, its first day and its last day, whether the one repeat at a third left is done)"),
+  "NEWSLETTER_URL": ("", "v10.1: optional https link to the free 'Case Files' newsletter, added to every long description"),
+  "V101_FLIPS_ON": ("TRUE", "v10.1: ONE time: retired Kling 2.1 hero model -> Kling 2.5 Turbo Pro (+ price 0.35), still size 1632x918 -> 1872x1056 (same price), Shorts cap 14 -> 10, hero-still Shorts off; owner values never touched"),
+  "V101_FLIPS_DONE": ("", "auto - when the v10.1 flips ran"),
+diff --git a/whatifs/lastday.py b/whatifs/lastday.py
+new file mode 100644
+index 0000000..43623a4
+--- /dev/null
++++ b/whatifs/lastday.py
+@@ -0,0 +1,156 @@
++"""Cards that know their last day: a claim, a refused or stopped income and a strike, each with its date worked out from YouTube's help pages read 27 Dec 2026. See docs/CURRENT/SYSTEM.md."""
++# Facts, read 27 Dec 2026: (a) a copyright claim is disputed within 5 days, all income since its first day is then held, later only from the dispute day, and after 5 days of nothing the held income goes to the claimant
++# (support.google.com/youtube/answer/7000961); (b) a refused Partner Program application is appealed within 21 days, else applied for again 30 days after a first refusal and 90 days after a later one
++# (support.google.com/youtube/answer/9235730); (c) warned that income will be stopped: appeal within 7 days else it is stopped, then appeal within 21 days, an answer within 14, a new application after 90
++# (support.google.com/youtube/answer/9564590); (e) a first Community Guidelines strike stops uploads for one week and goes after 90 days (support.google.com/youtube/answer/2802032).
++from __future__ import annotations
++import datetime as dt, json
++from whatifs.core import S, iso, log, now_utc, parse_iso, scrub, set_setting
++
++READ = "2026-12-27"
++FACTS = {
++    "claim_dispute_days": (5, "https://support.google.com/youtube/answer/7000961", READ),
++    "ypp_appeal_days": (21, "https://support.google.com/youtube/answer/9235730", READ),
++    "ypp_reapply_first_days": (30, "https://support.google.com/youtube/answer/9235730", READ),
++    "ypp_reapply_later_days": (90, "https://support.google.com/youtube/answer/9235730", READ),
++    "income_appeal_days": (7, "https://support.google.com/youtube/answer/9564590", READ),
++    "income_second_appeal_days": (21, "https://support.google.com/youtube/answer/9564590", READ),
++    "income_answer_days": (14, "https://support.google.com/youtube/answer/9564590", READ),
++    "income_reapply_days": (90, "https://support.google.com/youtube/answer/9564590", READ),
++    "income_url": "https://support.google.com/youtube/answer/9564590",
++    "strike_upload_stop_days": (7, "https://support.google.com/youtube/answer/2802032", READ),
++    "strike_expires_days": (90, "https://support.google.com/youtube/answer/2802032", READ),
++    "appeal_address_within_s": (30, "https://support.google.com/youtube/answer/9235730", READ),
++}
++
++
++def _at(when):
++    if isinstance(when, dt.datetime): return when if when.tzinfo else when.replace(tzinfo=dt.timezone.utc)
++    if isinstance(when, dt.date): return dt.datetime(when.year, when.month, when.day, tzinfo=dt.timezone.utc)
++    p = parse_iso(str(when))
++    if p: return p
++    d = dt.date.fromisoformat(str(when)[:10]); return dt.datetime(d.year, d.month, d.day, tzinfo=dt.timezone.utc)
++
++
++def deadline(when, days):
++    """The last day: when plus so many days, worked out and never written as soon."""
++    return _at(when) + dt.timedelta(days=float(days))
++
++
++def third_point(when, days):
++    """When a third of the time is left: two thirds of the window have run."""
++    return _at(when) + dt.timedelta(seconds=float(days) * 86400 * 2 / 3)
++
++
++def day_words(when):
++    d = _at(when); return f"{d.day} {d:%B} {d.year}"
++
++
++def on():
++    return S("LASTDAY_ON", bool)
++
++
++def _matters():
++    try: d = json.loads(S("LASTDAY") or "{}"); return d if isinstance(d, dict) else {}
++    except (TypeError, ValueError): return {}
++
++
++def _save(m):
++    set_setting("LASTDAY", json.dumps(m, separators=(",", ":")))
++
++
++def _hours_until(dl, now):
++    return max(1.0, (_at(dl) - _at(now)).total_seconds() / 3600.0)
++
++
++def _appeal_link():
++    """The appeal film's link in Drive: the one already made, else start making it now from the saved proofs (never sent anywhere)."""
++    try:
++        old = json.loads(S("APPEAL_FILM") or "{}")
++        if old.get("link"): return str(old["link"])
++    except (TypeError, ValueError):
++        pass
++    try:
++        from whatifs import proof as PRF
++        return str((PRF.appeal() or {}).get("link") or "")
++    except Exception as e:
++        log(f"lastday: the appeal film could not be made yet ({scrub(e)[:120]})", "WARN"); return ""
++
++
++def _send(mid, kind, text, dedupe, default, dl, days, when, now, buttons=()):
++    from whatifs import notify as NT
++    if not on(): return None
++    aid = NT.send(kind, text, list(buttons), tier="now", urgent=True, default=default,
++                  expires_h=_hours_until(dl, now), dedupe_key=dedupe)
++    if aid:
++        m = _matters(); m[mid] = {"kind": kind, "text": text, "dedupe": dedupe, "default": default, "buttons": [list(b) for b in buttons],
++                                  "at": iso(_at(when)), "deadline": iso(_at(dl)), "days": float(days), "repeated": False}
++        _save(m)
++    return aid
++
++
++def send_claim(vid, when, title="", now=None):
++    """(a) A copyright claim found on a film: dispute within 5 days. One card of the kind film_changed, as shown.py has always sent it."""
++    now = now or _at(when); dl = deadline(when, FACTS["claim_dispute_days"][0]); name = str(title or vid)
++    text = (f"Dispute the copyright claim on \"{name}\" in Studio by {day_words(dl)}: open https://studio.youtube.com/video/{vid}/edit and choose Dispute. "
++            f"If you do nothing, the held income goes to the claimant after that date; dispute within 5 days keeps all income since its first day.")
++    return _send(f"claim|{vid}|{iso(_at(when))[:10]}", "film_changed", text, f"film_changed|{vid}|claim",
++                 "the held income goes to the claimant", dl, FACTS["claim_dispute_days"][0], when, now, [("Seen", "SEEN")])
++
++
++def send_ypp_refused(when, later=False, now=None):
++    """(b) Partner Program application refused: appeal within 21 days with the appeal film, else apply again after 30 days (90 after a later refusal). Kind ypp_tier, as ypp.py has always sent."""
++    now = now or _at(when); appeal_dl = deadline(when, FACTS["ypp_appeal_days"][0])
++    again_days = FACTS["ypp_reapply_later_days"][0] if later else FACTS["ypp_reapply_first_days"][0]
++    reapply = deadline(when, again_days); link = _appeal_link()
++    film = f"the appeal film that shows how our films are made is at {link}" if link else "no appeal film could be made yet from the saved proofs"
++    text = (f"Appeal the Partner Program refusal by {day_words(appeal_dl)} in Studio, Earn, with the appeal film that shows how our films are made. "
++            f"If you do nothing, you can apply again from {day_words(reapply)} ({again_days} days after this refusal) and no income starts before then; {film}.")
++    return _send(f"ypp_refused|{iso(_at(when))[:10]}|{'later' if later else 'first'}", "ypp_tier", text,
++                 f"ypp_tier|refused|{iso(_at(when))[:10]}|{'later' if later else 'first'}",
++                 f"apply again from {day_words(reapply)}", appeal_dl, FACTS["ypp_appeal_days"][0], when, now)
++
++
++def income_stop(when, stage="warned", now=None):
++    """(c) Warned that income will be stopped (appeal within 7 days), or stopped already (appeal within 21 days, an answer within 14, a new application after 90). Kind ypp_tier, as ypp.py has always sent the Partner Program cards."""
++    now = now or _at(when); link = _appeal_link(); when_s = iso(_at(when))[:10]
++    if stage == "warned":
++        dl = deadline(when, FACTS["income_appeal_days"][0])
++        text = (f"Appeal the warning that income will be stopped by {day_words(dl)} in Studio, Earn, with the appeal film that shows how our films are made. "
++                f"If you do nothing, income is stopped after that date; {'the appeal film is at ' + link if link else 'no appeal film could be made yet from the saved proofs'}.")
++        return _send(f"income|{when_s}|warned", "ypp_tier", text, f"ypp_tier|income|{when_s}|warned",
++                     "income is stopped", dl, FACTS["income_appeal_days"][0], when, now)
++    if stage != "stopped": raise ValueError(f"unknown income stage {stage!r}")
++    dl = deadline(when, FACTS["income_second_appeal_days"][0]); reapply = deadline(when, FACTS["income_reapply_days"][0]); answer = deadline(dl, FACTS["income_answer_days"][0])
++    text = (f"Appeal the stopped income by {day_words(dl)} in Studio, Earn, with the appeal film that shows how our films are made. "
++            f"If you do nothing, a new application is possible only from {day_words(reapply)} (90 days after the stop), and YouTube answers an appeal within 14 days, by {day_words(answer)}; {'the appeal film is at ' + link if link else 'no appeal film could be made yet from the saved proofs'}.")
++    return _send(f"income|{when_s}|stopped", "ypp_tier", text, f"ypp_tier|income|{when_s}|stopped",
++                 f"a new application from {day_words(reapply)}", dl, FACTS["income_second_appeal_days"][0], when, now)
++
++
++def send_strike(when, vid="", now=None):
++    """(e) A Community Guidelines strike: no uploads for one week, and it goes after 90 days. Kind risk_lock, as risk.py has always sent its lock."""
++    now = now or _at(when); stop_dl = deadline(when, FACTS["strike_upload_stop_days"][0]); gone = deadline(when, FACTS["strike_expires_days"][0])
++    text = (f"Do not upload while the strike lasts (no uploads for one week): uploads are closed until {day_words(stop_dl)} and the strike goes after 90 days, on {day_words(gone)}. "
++            f"If you do nothing, nothing else happens and the upload ban ends on {day_words(stop_dl)}; look at the reason in Studio at https://studio.youtube.com/ .")
++    return _send(f"strike|{vid or iso(_at(when))[:10]}", "risk_lock", text, f"risk_lock|strike|{vid or iso(_at(when))[:10]}",
++                 f"uploads open again on {day_words(stop_dl)}", stop_dl, FACTS["strike_upload_stop_days"][0], when, now)
++
++
++def tick(now=None):
++    """Each still-open matter is repeated once, when a third of its time is left, never twice. Rs 0; nothing while LASTDAY_ON is off."""
++    if not on(): return 0
++    from whatifs import notify as NT
++    now = now or now_utc(); m = _matters(); sent = 0
++    for mid, x in list(m.items()):
++        if x.get("repeated"): continue
++        at, dl, days = parse_iso(x.get("at")), parse_iso(x.get("deadline")), float(x.get("days") or 0)
++        if not at or not dl or now < third_point(at, days): continue
++        try:
++            aid = NT.send(x["kind"], x["text"], [tuple(b) for b in (x.get("buttons") or [])], tier="now", urgent=True,
++                          default=x.get("default") or "", expires_h=_hours_until(dl, now), dedupe_key=str(x["dedupe"]) + "|again")
++        except Exception as e:
++            log(f"lastday: the repeat of {mid} was not sent ({scrub(e)[:120]})", "WARN"); continue
++        if aid: m[mid] = dict(x, repeated=True); sent += 1
++    if sent: _save(m)
++    return sent
+diff --git a/whatifs/manage.py b/whatifs/manage.py
+index 8044889..1289b7f 100644
+--- a/whatifs/manage.py
++++ b/whatifs/manage.py
+@@ -450,6 +450,9 @@ def tick():
+     try:                                                               # row B8 (24 Dec 2026): a film that YouTube shows to nobody is found two hours after it went public, paused or not
+         from whatifs import shown as SHOWN; SHOWN.look(); SHOWN.copies()
+     except Exception as x: log(f"our newest films were not looked at: {scrub(x)[:160]}", "WARN")
++    try:                                                               # 27 Dec 2026: a card with a last day is repeated once when a third of its time is left, paused or not, Rs 0
++        from whatifs import lastday as LD28; LD28.tick()
++    except Exception as x: log(f"the last-day cards were not repeated: {scrub(x)[:160]}", "WARN")
+     if S("TWO_SCREENS_ON", bool):
+         try:                                                           # FINISHED BY FABLE (CA3-19, R1-113): the weekly check marked a policy finding and was cut before it told him -
+             cell = S("GUARDIAN_SEEN").split("|"); late = [x for x in cell if x.startswith("untold@") and (now_utc() - (parse_iso(x[7:]) or now_utc())).total_seconds() > 45 * 60]
+diff --git a/whatifs/org/risk.py b/whatifs/org/risk.py
+index 7af71e1..f4bf0de 100644
+--- a/whatifs/org/risk.py
++++ b/whatifs/org/risk.py
+@@ -106,6 +106,11 @@ def lock(vid, why, now=None, title=""):
+     return NT.send("risk_lock", head + " Look at it in Studio first - the next violation inside 90 days is a strike. One tap opens the uploads again.",
+                    [("Open the uploads", f"RISK OPEN {vid}")], tier="now", urgent=True, default="the uploads stay closed until you open them", dedupe_key=f"risk_lock|{vid}")
+ 
++def strike(when, vid="", now=None):
++    """27 Dec 2026: a Community Guidelines strike (Studio shows it; no free call reads it): one card of kind risk_lock with the week without uploads and the 90 days worked out."""
++    from whatifs import lastday as LD
++    return LD.send_strike(when, vid=vid, now=now)
++
+ def _act_platform(f, now, st):
+     from whatifs import notify as NT
+     if f["kind"] == "rejected": lock(f["point"], f["why"], now, f["title"])
+diff --git a/whatifs/proof.py b/whatifs/proof.py
+new file mode 100644
+index 0000000..b39621a
+--- /dev/null
++++ b/whatifs/proof.py
+@@ -0,0 +1,408 @@
++"""The proof of every long comic film, kept in the private Drive, and the appeal film made from up to five proofs. See docs/CURRENT/SYSTEM.md."""
++from __future__ import annotations
++import datetime as dt, json, os, re, shutil, subprocess, tempfile, zipfile
++from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, scrub, set_setting, store
++from whatifs import setfilm as SF, setplan as SPL
++
++MAX_MB, STILLS_MAX, KEEP_MONTHS = 40, 12, 24
++MIN_S, MAX_S, TARGET_S, MAX_FILMS, ADDRESS_WITHIN_S = 180, 300, 240, 5, 30
++W, H = 1280, 720
++SKIP_KEYS = ("key", "token", "secret", "password", "credential", "authorization", "header")
++
++
++def _js(row):
++    try:
++        d = json.loads((row or {}).get("json") or "{}"); return d if isinstance(d, dict) else {}
++    except (TypeError, ValueError):
++        return {}
++
++
++def _clean(v):
++    """A copy with nothing that could carry a key in it: a field whose name speaks of one is dropped whole."""
++    if isinstance(v, dict):
++        return {str(k): _clean(x) for k, x in v.items() if not any(s in str(k).lower() for s in SKIP_KEYS)}
++    if isinstance(v, (list, tuple)):
++        return [_clean(x) for x in v]
++    if isinstance(v, str):
++        return v.encode("ascii", "ignore").decode("ascii")
++    return v
++
++
++def _load(path):
++    try:
++        with open(path, encoding="utf-8") as f: return json.load(f)
++    except Exception:
++        return None
++
++
++def _result(d):
++    return d.get("result", d) if isinstance(d, dict) else d
++
++
++def keep_until(now):
++    """The day 24 months from now (29 February falls back to 28 February)."""
++    try: return now.replace(year=now.year + 2)
++    except ValueError: return now.replace(year=now.year + 2, day=28)
++
++
++def channel_address():
++    """The channel's address as text for the appeal film: cell CHANNEL_URL, else the id in YT_CHANNEL_OURS, else the channel's name alone."""
++    url = str(S("CHANNEL_URL") or "").strip()
++    if url.lower().startswith(("http://", "https://")): return url
++    cid = str(S("YT_CHANNEL_OURS") or "").strip()
++    if cid.startswith("UC"): return f"https://www.youtube.com/channel/{cid}"
++    from whatifs.core import channel_name
++    return channel_name()
++
++
++def _fetch(pid, what, dest):
++    """One kept archive of this film out of Drive into dest; dest/what, or None (named in the manifest, never invented)."""
++    from whatifs import publish as PUB
++    row = (SF._rows({"id": pid}) or {}).get(what)
++    if not row or not row.get("short_id"): return None
++    out = os.path.join(dest, str(what).replace("/", "_")); os.makedirs(out, exist_ok=True)
++    z = os.path.join(out, "back.zip")
++    try:
++        PUB.drive_download(row["short_id"], z)
++        with zipfile.ZipFile(z) as f: f.extractall(out)
++        os.remove(z); return out
++    except Exception as e:
++        log(f"proof of {pid}: the kept {what} was not fetched ({scrub(e)[:100]})", "WARN", pid); return None
++
++
++def _when(path):
++    try: return iso(dt.datetime.fromtimestamp(os.path.getmtime(path), dt.timezone.utc))
++    except Exception: return ""
++
++
++def _step_word(name):
++    n = name[:-5] if name.endswith(".json") else name
++    words = {"spine": "a plot (spine) was written", "choose_spine": "the plots were chosen between, blind",
++             "readers": "the readers gave their notes", "strangers": "the strangers looked at the plot",
++             "mend": "the plot was mended after the strangers notes", "weak": "the weak windows were written again",
++             "shots": "the shot table was written", "reshoot": "a shot was written again"}
++    return words.get(n, f"writing step {n} was kept") if n not in ("act1", "act2", "act3") else f"the words for act {n[-1]} were written"
++
++
++def _stills_from(paths, stage, wd):
++    """At most twelve stills, early to final, as small copies (the drawings themselves are never remade)."""
++    from PIL import Image
++    paths = [p for p in paths if os.path.isfile(p)]
++    if not paths: return []
++    pick = list(dict.fromkeys(paths[i] for i in ([round(k * (len(paths) - 1) / min(STILLS_MAX, len(paths))) for k in range(min(STILLS_MAX, len(paths)))] if len(paths) > STILLS_MAX else list(range(len(paths))))))
++    out = []
++    os.makedirs(os.path.join(stage, "stills"), exist_ok=True)
++    for n, p in enumerate(pick[:STILLS_MAX]):
++        name = f"still{n:02d}_{os.path.basename(p)}"; name = re.sub(r"\.[^.]+$", ".jpg", name); dest = os.path.join(stage, "stills", name)
++        try:
++            with Image.open(p) as im:
++                im = im.convert("RGB"); im.thumbnail((640, 640), Image.LANCZOS); im.save(dest, quality=72)
++        except Exception:
++            if os.path.getsize(p) > 4 * 1024 * 1024: continue
++            shutil.copyfile(p, dest)
++        out.append({"file": f"stills/{name}", "source": os.path.basename(p)})
++    film = os.path.join(wd, "film.mp4")
++    if out and os.path.isfile(film):
++        end = _duration(film) or 0.0
++        if end > 2:
++            dest = os.path.join(stage, "stills", f"still{len(out):02d}_finalframe.jpg")
++            r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{end * 0.8:.3f}", "-i", film, "-frames:v", "1", "-vf", "scale=640:-2", dest], capture_output=True, timeout=120)
++            if r.returncode == 0 and os.path.isfile(dest):
++                if len(out) >= STILLS_MAX:
++                    old = out.pop(); p0 = os.path.join(stage, old["file"])
++                    if os.path.isfile(p0): os.remove(p0)
++                out.append({"file": f"stills/{os.path.basename(dest)}", "source": "a frame of the finished film"})
++    return out
++
++
++def _duration(path):
++    try:
++        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=60)
++        return float(r.stdout.strip())
++    except Exception:
++        return None
++
++
++def _waveform(wd, voice, stage):
++    """The voice waveform as one small picture, from the voice file when it is here, else from the voice timings."""
++    from PIL import Image, ImageDraw
++    dest = os.path.join(stage, "waveform.png"); im = Image.new("RGB", (1280, 240), (24, 24, 32)); dr = ImageDraw.Draw(im)
++    peaks = []
++    wav = os.path.join(wd, "voice.wav")
++    if os.path.isfile(wav):
++        try:
++            import numpy as np, soundfile as sf
++            x, _r = sf.read(wav, dtype="float32"); x = x if x.ndim == 1 else x.mean(1)
++            n = 160; peaks = [float(np.max(np.abs(x[i * len(x) // n:(i + 1) * len(x) // n])) if len(x) else 0.0) for i in range(n)]
++        except Exception:
++            peaks = []
++    if not peaks:
++        units = (voice or {}).get("units") or []
++        peaks = [min(1.0, len(str(u.get("text") or u.get("words") or "")) / 40.0) for u in units] or [0.2]
++    step = max(1, 1240 // len(peaks))
++    for i, p in enumerate(peaks):
++        h = max(2, int(100 * min(1.0, abs(p)))); dr.rectangle([20 + i * step, 120 - h, 22 + i * step, 120 + h], fill=(230, 230, 240))
++    im.save(dest); return "waveform.png"
++
++
++def make(pid, wd=None, now=None):
++    """Gather the proof of one finished long film into one zip in the private Drive beside its own files. None while PROOF_ON is off."""
++    if not S("PROOF_ON", bool): return None
++    from whatifs import publish as PUB
++    now = now or now_utc(); wd = wd or os.path.join(WORK, str(pid)); os.makedirs(wd, exist_ok=True)
++    st = store(); rows = st.rows("Stories")
++    paper_row = next((r for r in rows if r.get("kind") == "comicfilm" and str(r.get("id")) == str(pid)), {})
++    paper = _js(paper_row); title = str(paper.get("title") or paper_row.get("title") or pid)
++    idea_row = next((r for r in rows if r.get("id") == str(paper.get("idea") or "")), {})
++    idea = dict(_js(idea_row), **({"title": idea_row.get("title")} if idea_row.get("title") and "title" not in _js(idea_row) else {}))
++    if not idea: idea = {"title": title, "wish": (paper.get("plan") or {}).get("wish") or "", "source": "the film paper on tab Stories"}
++    script = _load(os.path.join(wd, "script.json")) or {}
++    comic = _load(os.path.join(wd, "comic.json")) or {}
++    if not script and "rec" in (SF._rows({"id": pid}) or {}):
++        got = _fetch(pid, "rec", tempfile.mkdtemp(prefix="proofrec_"))
++        if got: script = _load(os.path.join(got, "script.json")) or script; comic = _load(os.path.join(got, "comic.json")) or comic
++    write_dir = os.path.join(wd, "write"); book = {}
++    if os.path.isdir(write_dir):
++        book = {n: _load(os.path.join(write_dir, n)) for n in sorted(os.listdir(write_dir)) if n.endswith(".json") and not n.endswith(".order.json")}
++    if not book and "write" in (SF._rows({"id": pid}) or {}):
++        got = _fetch(pid, "write", tempfile.mkdtemp(prefix="proofwrite_"))
++        if got:
++            src = os.path.join(got, "write")
++            for n in sorted(os.listdir(src if os.path.isdir(src) else got)):
++                if n.endswith(".json") and not n.endswith(".order.json"): book[n] = _load(os.path.join(src if os.path.isdir(src) else got, n))
++    plots, readers, blind, versions = [], [], None, []
++    for name, d in sorted(book.items()):
++        if d is None: continue
++        res = _result(d); when = _when(os.path.join(write_dir, name)) if os.path.isdir(write_dir) and os.path.exists(os.path.join(write_dir, name)) else iso(now)
++        versions.append({"file": f"write/{name}", "date": when, "changed": _step_word(name)})
++        if "spine" in name and name != "choose_spine.json": plots.append({"file": f"write/{name}", "date": when, "plot": _clean(res)})
++        if name.startswith("choose"): blind = _clean(res)
++        if any(k in name for k in ("reader", "stranger", "mend")): readers.append({"file": f"write/{name}", "date": when, "notes": _clean(res)})
++    if script:
++        versions.append({"file": "script.json", "date": _when(os.path.join(wd, "script.json")) or iso(now),
++                         "changed": f"the final script after {int(paper.get('rounds') or 0)} mend round(s) and {int(paper.get('again') or 0)} time(s) drawn again"})
++    voice = _load(os.path.join(wd, "voice.json")) or {}
++    if not voice and os.path.isfile(os.path.join(wd, "voice0.json")): voice = {"units": (_load(os.path.join(wd, "voice0.json")) or {}).get("units") or []}
++    prices = {"rows": [], "total_inr": 0.0, "total_usd": 0.0}
++    for r in st.rows("Cost_Log"):
++        if str(r.get("episode_id") or "") != str(pid): continue
++        def num(k):
++            try: return float(str(r.get(k) or "0").replace(",", ""))
++            except ValueError: return 0.0
++        prices["rows"].append({"ts": r.get("ts"), "item": r.get("item"), "provider": r.get("provider"), "units": r.get("units"), "inr": num("inr"), "usd": num("usd")})
++        prices["total_inr"] += num("inr"); prices["total_usd"] += num("usd")
++    prices["total_inr"] = round(prices["total_inr"], 2); prices["total_usd"] = round(prices["total_usd"], 6)
++    picture_rows = _clean(script.get("rows") or comic.get("rows") or [])
++    staged = (script.get("drawer") or comic.get("drawer")) == "stage"
++    drawer = "our own drawing program (the stage)" if staged else "the wide picture seller"
++    who = {"drawer": "stage" if staged else "seller", "by": drawer, "pictures": [{"file": (p.get("file") or ""), "by": drawer} for p in (script.get("pictures") or [])],
++           "painted_covers": list(paper.get("painted_paid") or [])}
++    try:
++        from whatifs import publicdoor as DOOR
++        door = _clean(DOOR.verdict(pid))
++    except Exception:
++        door = None
++    checks = {"verdict": _clean(paper.get("verdict")), "door": door, "rounds": int(paper.get("rounds") or 0), "again": int(paper.get("again") or 0),
++              "missed": _clean(comic.get("missed")), "faults": _clean(comic.get("faults") or []),
++              "mended": (f"{int(paper.get('rounds') or 0)} mend round(s), {int(paper.get('again') or 0)} time(s) drawn again" if paper.get("rounds") or paper.get("again") else "no mend round was needed")}
++    missing = []
++    if not paper: missing.append("the film paper (no comicfilm row for this film on tab Stories)")
++    if not blind: missing.append("the blind choice between the plots (no choose step in the writing book)")
++    if not plots: missing.append("the plots before the choice (no spine in the writing book)")
++    if not readers: missing.append("the readers notes (no readers step in the writing book)")
++    if len(versions) < 2: missing.append("the script versions before the final one (only the final script was kept)")
++    if not picture_rows: missing.append("the picture list (no rows in the script or the film record)")
++    if not voice: missing.append("the voice orders (no voice record was kept)")
++    with tempfile.TemporaryDirectory(prefix="proof_") as stage:
++        os.makedirs(os.path.join(stage, "write"), exist_ok=True)
++        for name, d in sorted(book.items()):
++            if d is not None:
++                with open(os.path.join(stage, "write", name), "w", encoding="utf-8", newline="\n") as f: json.dump(_clean(d), f)
++        script_path = os.path.join(stage, "script.json")
++        with open(script_path, "w", encoding="utf-8", newline="\n") as f: json.dump(_clean(script), f)
++        with open(os.path.join(stage, "comic.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(_clean(comic), f)
++        imgs = sorted(os.path.join(wd, n) for n in os.listdir(wd) if n.lower().endswith((".png", ".jpg", ".jpeg")) and not n.startswith("cover")) if os.path.isdir(wd) else []
++        if not imgs:
++            for whatkey in sorted(k for k in (SF._rows({"id": pid}) or {}) if k.startswith("pic-"))[:STILLS_MAX]:
++                got = _fetch(pid, whatkey, tempfile.mkdtemp(prefix="proofpic_"))
++                if got: imgs += sorted(os.path.join(got, n) for n in os.listdir(got) if n.lower().endswith((".png", ".jpg", ".jpeg")))
++        stills = _stills_from(imgs, stage, wd)
++        if not stills: missing.append("early stills (no drawn picture file was kept)")
++        wave = _waveform(wd, voice, stage) if voice else None
++        manifest = {"id": str(pid), "title": title, "made": iso(now), "keep_until": iso(keep_until(now)),
++                    "idea": _clean(idea), "plots": plots, "blind_choice": blind, "readers": readers,
++                    "script_versions": versions, "picture_rows": picture_rows, "stills": stills,
++                    "who_drew": _clean(who), "voice_orders": _clean(voice), "waveform": wave,
++                    "checks": checks, "prices": prices, "missing": missing}
++        with open(os.path.join(stage, "manifest.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(manifest, f)
++        root = f"{pid}_proof"; zpath = os.path.join(wd, f"{pid}_proof.zip")
++        def build():
++            with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
++                for dp, _dn, fn in os.walk(stage):
++                    for n in fn:
++                        full = os.path.join(dp, n); z.write(full, os.path.join(root, os.path.relpath(full, stage)))
++            return os.path.getsize(zpath)
++        size = build()
++        while size > MAX_MB * 1024 * 1024 and manifest["stills"]:
++            gone = manifest["stills"].pop(); p0 = os.path.join(stage, gone["file"])
++            if os.path.isfile(p0): os.remove(p0)
++            with open(os.path.join(stage, "manifest.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(manifest, f)
++            size = build()
++        fid, link = PUB.drive_upload(zpath, os.path.basename(zpath))
++        summary = {"bytes": size, "keep_until": manifest["keep_until"], "missing": missing, "title": title, "drive_id": str(fid)}
++        SPL._row(SF.MADE, f"{pid}|proof", now, short_id=str(fid), json=SPL._js(summary))
++        try: os.remove(zpath)
++        except OSError: pass
++        log(f"proof of {pid}: kept in Drive ({size} bytes, until {manifest['keep_until'][:10]}; missing: {len(missing)})", "INFO", pid)
++        return {"ok": True, "id": str(pid), "drive_id": str(fid), "link": link, "bytes": size, "zip": f"{pid}_proof.zip",
++                "keep_until": manifest["keep_until"], "missing": missing, "manifest": manifest}
++
++
++# ------------------------------------------------------------------ the appeal film
++def _proof_rows(ids=None):
++    rows = [r for r in store().rows("Stories") if r.get("kind") == SF.MADE and str(r.get("id") or "").endswith("|proof") and r.get("short_id")]
++    by = {}
++    for r in rows: by[str(r["id"])[:-6]] = r
++    if ids: return [(str(i), by[str(i)]) for i in ids if str(i) in by]
++    newest = sorted(by.items(), key=lambda kv: str(kv[1].get("ts") or ""), reverse=True)[:MAX_FILMS]
++    return [(pid, r) for pid, r in sorted(newest, key=lambda kv: str(kv[1].get("ts") or ""))]
++
++
++def _wrap(dr, text, font, width):
++    lines, cur = [], ""
++    for w in str(text).split():
++        t = f"{cur} {w}".strip()
++        if cur and dr.textlength(t, font=font) > width: lines.append(cur); cur = w
++        else: cur = t
++    if cur: lines.append(cur)
++    return lines
++
++
++def _frame(dest, title, lines, caption, stills=(), wide=False):
++    from PIL import Image, ImageDraw
++    from whatifs import media as MED
++    im = Image.new("RGB", (W, H), (26, 28, 40)); dr = ImageDraw.Draw(im)
++    if stills:
++        box = [(30, 90, 610, 470), (670, 90, 1240, 470)] if len(stills) > 1 else [(340, 80, 940, 470)]
++        for (x0, y0, x1, y1), p in zip(box, stills):
++            if p and os.path.isfile(p):
++                with Image.open(p) as s:
++                    s = s.convert("RGB"); s.thumbnail((x1 - x0, y1 - y0), Image.LANCZOS); im.paste(s, (x0 + (x1 - x0 - s.width) // 2, y0 + (y1 - y0 - s.height) // 2))
++    f = MED.font(44); dr.text((30, 24), title[:90], font=f, fill=(255, 225, 150))
++    f2 = MED.font(30, bold=False); y = 500 if stills else 110
++    for line in lines[:7]:
++        for wl in _wrap(dr, line, f2, 1200)[:2]:
++            dr.text((30, y), wl, font=f2, fill=(240, 240, 245)); y += 40
++    f3 = MED.font(26, bold=False); y = H - 78
++    for wl in _wrap(dr, caption, f3, 1200)[:2]:
++        dr.rectangle([16, y - 6, 1264, y + 34], fill=(0, 0, 0)); dr.text((24, y), wl, font=f3, fill=(255, 255, 255)); y += 38
++    im.save(dest); return dest
++
++
++def _scroll_frame(dest, title, lines, caption):
++    from PIL import Image, ImageDraw
++    from whatifs import media as MED
++    im = Image.new("RGB", (W, 1800), (26, 28, 40)); dr = ImageDraw.Draw(im)
++    dr.text((30, 24), title[:90], font=MED.font(44), fill=(255, 225, 150)); y = 110; f2 = MED.font(30, bold=False)
++    for line in lines:
++        for wl in _wrap(dr, line, f2, 1200)[:3]:
++            dr.text((30, y), wl, font=f2, fill=(240, 240, 245)); y += 40
++        y += 14
++    dr.rectangle([16, 1640, 1264, 1760], fill=(0, 0, 0))
++    for wl in _wrap(dr, caption, MED.font(26, bold=False), 1200)[:2]:
++        dr.text((24, 1660), wl, font=MED.font(26, bold=False), fill=(255, 255, 255))
++    im.save(dest); return dest
++
++
++def _segment(img, out, dur, scroll=False):
++    vf = f"crop={W}:{H}:0:'(ih-{H})*min(1,t/{dur})',scale={W}:{H},format=yuv420p" if scroll else f"scale={W}:{H},format=yuv420p"
++    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", img, "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", f"{dur}", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-shortest", out], capture_output=True, timeout=600)
++    if r.returncode: raise RuntimeError(f"appeal film segment failed: {r.stderr.decode('utf-8', 'ignore')[-300:]}")
++
++
++def appeal(ids=None, wd=None, now=None):
++    """A plain 3-to-5-minute film from the proofs of up to five films: no bought voice, captions only, kept in Drive and never sent anywhere."""
++    from whatifs import publish as PUB
++    now = now or now_utc(); found = _proof_rows(ids)
++    if not found: raise ValueError("no saved proof to make the appeal film from")
++    wd = wd or os.path.join(WORK, "appeal"); os.makedirs(wd, exist_ok=True)
++    films = []
++    with tempfile.TemporaryDirectory(prefix="appealproof_") as td:
++        for pid, row in found:
++            dest = os.path.join(td, pid); os.makedirs(dest, exist_ok=True)
++            PUB.drive_download(row["short_id"], os.path.join(dest, "proof.zip"))
++            with zipfile.ZipFile(os.path.join(dest, "proof.zip")) as z: z.extractall(dest)
++            man_p = next((os.path.join(dp, n) for dp, _dn, fn in os.walk(dest) for n in fn if n == "manifest.json"), None)
++            man = _load(man_p) if man_p else {}
++            base = os.path.dirname(man_p or dest)
++            stills = [os.path.join(base, s.get("file") or "") for s in (man.get("stills") or [])]
++            films.append({"id": pid, "man": man, "base": base, "stills": [s for s in stills if os.path.isfile(s)]})
++        n = len(films); per = max(6.0, (TARGET_S - 20) / n / 6.0)
++        segs = []  # (kind, image, seconds, caption, scroll)
++        addr = channel_address()
++        intro = _frame(os.path.join(wd, "intro.png"), "How our films are made", [f"{addr}", f"Proofs of {n} film(s) from our private Drive, with the captions telling what is true"],
++                       f"{addr} This film shows how our films are made.")
++        segs.append(("intro", intro, 10.0, f"{addr} This film shows how our films are made.", False))
++        for f in films:
++            man, st = f["man"], f["stills"]; title = str(man.get("title") or f["id"])
++            vers = [f"{v.get('date', '')[:10]}  {v.get('changed', '')}" for v in (man.get("script_versions") or [])] or ["no kept version was in the proof"]
++            img = _scroll_frame(os.path.join(wd, f"{f['id']}_versions.png"), title, vers,
++                                "The story was written with the help of a language model; every kept version and its date scrolls here.")
++            segs.append(("script_versions", img, per, "The story was written with the help of a language model; every kept version and its date scrolls here.", True))
++            blind = man.get("blind_choice") or {}; why = ""
++            whys = [blind.get("why")] + [r.get("why") for r in (blind.get("reads") or []) if isinstance(r, dict)] if isinstance(blind, dict) else []
++            for c in whys:
++                if isinstance(c, dict) and str(blind.get("won")) in c: why = str(c[str(blind.get("won"))] or ""); break
++            plots = man.get("plots") or []
++            lines = [f"Plot kept version {i + 1}: {json.dumps(p.get('plot'))[:110]}" for i, p in enumerate(plots[:2])] or ["the plots are in the proof"]
++            if blind: lines.append(f"Chosen: version {blind.get('won')}" + (f", because {why}" if why else ""))
++            img = _frame(os.path.join(wd, f"{f['id']}_plots.png"), "Two plots, one blind choice", lines,
++                         f"Two plots were compared blind, and this one was chosen because {why}." if why else "Two plots were compared blind, and the choice with its reasons is in the proof.")
++            segs.append(("plots", img, per, segs[-1][0] and ("Two plots were compared blind, and this one was chosen because " + why + "." if why else "Two plots were compared blind, and the choice with its reasons is in the proof."), False))
++            rows = man.get("picture_rows") or []
++            lines = [str(r.get("words") or r.get("draw") or r.get("place") or "")[:100] for r in rows[:4]]
++            img = _frame(os.path.join(wd, f"{f['id']}_rows.png"), "A row becomes a drawing", lines + ["-> drawn by the maker named in the proof"],
++                         "Each row of the picture list became a drawing; who drew what is written in the proof.", st[:1])
++            segs.append(("rows_to_drawings", img, per, "Each row of the picture list became a drawing; who drew what is written in the proof.", False))
++            img = _frame(os.path.join(wd, f"{f['id']}_earlyfinal.png"), "Early against final", ["the early still", "the final still"],
++                         "An early still against the final still of the same film.", [st[0], st[-1]] if st else [])
++            segs.append(("early_final", img, per, "An early still against the final still of the same film.", False))
++            units = ((man.get("voice_orders") or {}).get("units") or [])
++            line = str((units[0] or {}).get("text") or "") if units else ""
++            wave = os.path.join(f["base"], str(man.get("waveform") or "")) if man.get("waveform") else ""
++            img = _frame(os.path.join(wd, f"{f['id']}_voice.png"), "The voice, word by word", [line[:120] or "the spoken words are in the proof"],
++                         "The voice waveform with the line spoken over it; this appeal film has no bought voice.", [wave] if wave and os.path.isfile(wave) else [])
++            segs.append(("voice", img, per, "The voice waveform with the line spoken over it; this appeal film has no bought voice.", False))
++            img = _frame(os.path.join(wd, f"{f['id']}_scene.png"), "A finished scene", [title],
++                         "A finished scene from the film, as its final still shows it.", st[-1:] if st else [])
++            segs.append(("finished_scene", img, per, "A finished scene from the film, as its final still shows it.", False))
++        outro = _frame(os.path.join(wd, "outro.png"), "Made by a program", ["writing, drawing and editing by code and models", "proofs kept in the private Drive for 24 months"],
++                         "These films are made by a program, not drawn by hand by a person.")
++        segs.append(("outro", outro, 10.0, "These films are made by a program, not drawn by hand by a person.", False))
++        total = sum(s[2] for s in segs)
++        if total > MAX_S - 5:
++            k = (MAX_S - 15) / total; segs = [(a, b, c * k, d, e) for a, b, c, d, e in segs]; total = sum(s[2] for s in segs)
++        if total < MIN_S + 5:
++            k = (MIN_S + 15) / total; segs = [(a, b, c * k, d, e) for a, b, c, d, e in segs]; total = sum(s[2] for s in segs)
++        parts, plan, at = [], [], 0.0
++        for i, (kind, img, dur, caption, scroll) in enumerate(segs):
++            out = os.path.join(wd, f"seg{i:03d}.mp4"); _segment(img, out, dur, scroll); parts.append(out)
++            plan.append({"kind": kind, "caption": caption, "start": round(at, 1), "end": round(at + dur, 1), "seconds": round(dur, 1)}); at += dur
++        lst = os.path.join(wd, "concat.txt")
++        with open(lst, "w", encoding="utf-8", newline="\n") as f:
++            for p in parts: f.write(f"file '{p}'\n")
++        final = os.path.join(wd, "appeal_film.mp4")
++        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", final], capture_output=True, timeout=900)
++        if r.returncode: raise RuntimeError(f"appeal film failed: {r.stderr.decode('utf-8', 'ignore')[-300:]}")
++        def ts(s):
++            h, m, sec = int(s // 3600), int(s % 3600 // 60), int(round(s % 60)); return f"{h:02d}:{m:02d}:{sec:02d},000"
++        srt = os.path.join(wd, "appeal_film.srt")
++        with open(srt, "w", encoding="utf-8", newline="\n") as f:
++            for i, s in enumerate(plan, 1): f.write(f"{i}\n{ts(s['start'])} --> {ts(s['end'])}\n{s['caption']}\n\n")
++        name = f"appeal_film_{now:%Y%m%d%H%M}.mp4"; fid, link = PUB.drive_upload(final, name)
++        PUB.drive_upload(srt, name[:-4] + ".srt")
++        secs = _duration(final) or round(at, 1)
++        set_setting("APPEAL_FILM", json.dumps({"link": link, "drive_id": str(fid), "at": iso(now), "films": [f["id"] for f in films], "seconds": round(secs, 1), "file": name}))
++        log(f"appeal film made from {n} proof(s): {secs:.0f} s in Drive, captions only, never sent", "INFO")
++        return {"ok": True, "path": final, "link": link, "drive_id": str(fid), "seconds": float(secs), "films": [f["id"] for f in films],
++                "voice": None, "audio": "silent", "segments": plan}
+diff --git a/whatifs/shown.py b/whatifs/shown.py
+index 9016097..578a48c 100644
+--- a/whatifs/shown.py
++++ b/whatifs/shown.py
+@@ -164,6 +164,11 @@ def _first_no(f, x, now, known, got):
+     if _views(x) >= SHOWN_N: return ("shown",)
+     return _twice(f, x, known, got) or ("waits",)      # 6. nothing is wrong with it: YouTube has not shown it yet, which says nothing of the film and is no card
+ 
++def claim(vid, when, title="", now=None):
++    """27 Dec 2026: a copyright claim found on a film (Studio shows it; no free call reads it): one card of kind film_changed with the dispute's last day worked out."""
++    from whatifs import lastday as LD
++    return LD.send_claim(vid, when, title=title, now=now)
++
+ def _card(f, x, kind, key, text, now):
+     """One card a cause and film for ever, whoever told it first. What the watch book would find too is written down as known there."""
+     from whatifs import notify as NT
+diff --git a/whatifs/unwatched.py b/whatifs/unwatched.py
+index 53cdf15..876b411 100644
+--- a/whatifs/unwatched.py
++++ b/whatifs/unwatched.py
+@@ -248,7 +248,7 @@ HIT_KIND = "hit_lead"           # JOB 65 part 5: the hit's own card (it was a "l
+ 
+ # ------------------------------------------------------------------ JOB 65 part 6: once a week, a look into Studio
+ STUDIO_KIND = "studio_week"
+-STUDIO_TEXT = "Open https://studio.youtube.com and look at the bell and at Content, Restrictions: any warning, claim or message? Answer it there, then tap Done."
++STUDIO_TEXT = "Open https://studio.youtube.com and look at the bell and at Content, Restrictions: any warning, claim or message? Answer it there, then tap Done. A claim is disputed within 5 days of the claim."
+ 
+ def studio_week(now=None):
+     """ONE card a week, on the weekday of the first one: open Studio and look for a warning, a claim or a message (no program can read them). Done closes it; one
+diff --git a/whatifs/ypp.py b/whatifs/ypp.py
+index c338b5a..d19f51c 100644
+--- a/whatifs/ypp.py
++++ b/whatifs/ypp.py
+@@ -43,6 +43,16 @@ def views_28(now=None):
+     to = max(days); keep = sorted((k, v) for k, v in days.items() if k > to - dt.timedelta(days=28))
+     return {"total": sum(v for _, v in keep), "days": [[k.isoformat(), v] for k, v in keep], "to": to.isoformat()}
+ 
++def income_stop(when, stage="warned", now=None):
++    """27 Dec 2026: warned that income will be stopped, or stopped already (read in Studio, which no program can read): one card of kind ypp_tier with its last days worked out, naming the appeal film and starting its making."""
++    from whatifs import lastday as LD
++    return LD.income_stop(when, stage=stage, now=now)
++
++def refused(when, later=False, now=None):
++    """27 Dec 2026: the Partner Program application was refused (read in Studio, which no program can read): one card of kind ypp_tier with its last days worked out, naming the appeal film and starting its making."""
++    from whatifs import lastday as LD
++    return LD.send_ypp_refused(when, later=later, now=now)
++
+ def check(now=None):
+     if not S("YPP_WATCH_ON", bool): return None
+     try: p = progress(now)
