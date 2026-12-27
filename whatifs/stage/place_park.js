@@ -38,7 +38,7 @@ export function place(o = {}) {
   K.see = () => {};
   const STATES = { day: { lit: '#fffaf0', shade: '#8f9cc6', key: [-0.5, 0.72, 0.48] }, evening: { lit: '#ffead6', shade: '#7f78b8', key: [0.78, 0.4, 0.48] }, night: { lit: '#dde4ff', shade: '#6468a8', key: [0.35, 0.8, 0.46] } };
   K.light = n => { const s = STATES[n] ? n : 'day', S = STATES[s]; lp.set(s); paint(s); far.root.visible = true; lights(s, {}); U.uRimOn.value = s === 'night' ? 1 : 0; U.uKeyRoom.value.set(S.lit); U.uShRoom.value.set(S.shade);
-    pools([...(s === 'night' ? [{ kind: 'cone', at: [-6.9, 3.6, 0.4], to: [-5.4, 0, 1.6], deg: U.uLeadOn.value > 0.5 ? 23 : 32, col: U.uLeadOn.value > 0.5 ? '#ffd685' : '#ffe2a0', gain: 1.45 }] : []), { kind: 'ground', at: [8, 0, 0.0], dir: [-1, 0, 0.14], len: 18, w: [0.35, 0.55], col: s === 'evening' ? '#ffc078' : '#fff2c8', gain: s === 'evening' ? 1.6 : 1.25, k: s === 'night' ? 0 : 1 }]);   // LEADS at night: the lamp pool about 3.2 m across
+    pools([...(s === 'night' ? [{ kind: 'cone', at: [-6.9, 3.6, 0.4], to: [-5.4, 0, 1.6], deg: 32, col: '#ffe2a0', gain: 1.45 }] : []), { kind: 'ground', at: [8, 0, 0.0], dir: [-1, 0, 0.14], len: 18, w: [0.35, 0.55], col: s === 'evening' ? '#ffc078' : '#fff2c8', gain: s === 'evening' ? 1.6 : 1.25, k: s === 'night' ? 0 : 1 }]);
     return { key: S.key, back: SKY[s][0] }; };
   K.update = t => { far.root.position.x = ((23.5 - t * 1.1) % 34 + 34) % 34 - 17; };
   K.things = {}; // nothing here opens

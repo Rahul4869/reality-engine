@@ -1,18 +1,9 @@
-"""LIGHT LEADS (27 Dec 2026): the subject keeps its colour and the room steps back a quarter in saturation and a
-fifth in brightness (half of that by day), night light falls in large dark shapes with lamp pools standing out,
-and the hair is shaded by one smooth direction. Drawn with the stage's own drawer (draw.mjs on a paper, as in
-gt/draw.py) at 480x270; the hair and face sums are the figures' own numbers in node, as in test_moves4_26dec.py.
-Measures: (a) room pixels outside the hero's head box (from shot.js headBox, ink excluded): saturation, as the
-mean colour deviation from luminance per unit luminance, loses 25% and luminance 20% at night/evening, half
-by day (at night outside the 0.55 ambient of point 2 multiplies the luminance fall); the face below the
-hairline changes by under 2 of 255 (the hair's own light step is point 3, measured in (f)). (b) with pass=0
-(no halo), ground under a street/square lamp is at least 1.8x the ground 6 m away. (c) in the night street
-wide, the share of pixels at luminance 50 or under (a fifth of full brightness; pools and lit windows stand
-well above it) is 45-70%. (d) a day wide is pixel-identical with the switch on or off.
-(e) with the switch off (handed by the paper or by the drawer query) the same frames are byte-identical.
-(f) on a 96x72 splat of the hair from the front, the mean number of lit/shade changes along scanlines through
-the hair is under 3 for every actor; and the uSkin second tone covers 20-35% of the visible face from the front."""
-import json, math, pathlib, shutil, subprocess
+"""LIGHT LEADS (27 Dec 2026): on a shot of a person or a thing everything else stands at 0.85 of its brightness, its colour
+kept; a street or square at night keeps its full light; the hair is shaded by one smooth direction. Drawn with the stage's own
+drawer at 480x270. (a) the room outside the hero's head box: brightness 0.82 to 0.90, saturation kept; the face below the
+hairline changes by under 2 of 255. (b) outside at night the room does not change. (c) a wide picture is the same with the
+switch on or off. (d) with the switch off the frames are byte-identical. (e) hair and face shade as numbers in node."""
+import json, math, pathlib, shutil, subprocess, tempfile
 import pytest
 from PIL import Image
 
@@ -28,7 +19,6 @@ CASES = {  # place: (light, hero spot name, hero x, hero z)
     "square": ("night", "front", 1.0, 7.8),
     "kitchen": ("evening", "back", -0.1, 1.0),
     "office": ("day", "window", 2.1, 1.3)}
-GROUND = {"street": ((-1.95, 0, 2.4), (4.05, 0, 2.4)), "square": ((4.1, 0, 8.6), (-1.9, 0, 8.6))}  # (under the lamp, 6 m away)
 
 
 def js(body, **data):
@@ -84,15 +74,13 @@ def draw(tmp, name, sheet, leads=None, query_leads=None, plain=False):
 
 
 @pytest.fixture(scope="module")
-def drawn(tmp_path_factory):
-    tmp = tmp_path_factory.mktemp("leads")
+def drawn():
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="leads_"))
     got = {}
     for place in CASES:
         sheet = paper(place)
         got[(place, "on")] = draw(tmp, f"{place}_on", sheet, leads=1)
         got[(place, "off")] = draw(tmp, f"{place}_off", sheet, leads=0)
-    for place in GROUND:  # (b): the halo off, the pools must stand by themselves
-        got[(place, "plain")] = draw(tmp, f"{place}_plain", paper(place), leads=1, plain=True)
     got[("street", "day_on")] = draw(tmp, "street_day_on", paper("street", "day"), leads=1)
     got[("street", "day_off")] = draw(tmp, "street_day_off", paper("street", "day"), leads=0)
     got[("street", "off_query")] = draw(tmp, "street_off_query", paper("street"), query_leads=0)
@@ -101,18 +89,6 @@ def drawn(tmp_path_factory):
 
 def pixels(path):
     return Image.open(path).convert("RGB")
-
-
-def lum_sat(im):
-    lum, sat = [], []
-    px = im.load()
-    for y in range(im.height):
-        for x in range(im.width):
-            r, g, b = px[x, y]
-            lum.append(0.299 * r + 0.587 * g + 0.114 * b)
-            mx, mn = max(r, g, b), min(r, g, b)
-            sat.append((mx - mn) / mx if mx else 0.0)
-    return lum, sat
 
 
 def head_px(place):
@@ -152,59 +128,11 @@ def test_subject_keeps_its_colour_and_the_room_steps_back(drawn):
         (lo_, do_, _), (ln_, dn_, _) = agg["off"], agg["on"]
         lr = ln_ / lo_
         sr = (dn_ / ln_) / (do_ / lo_)   # saturation: colour deviation per unit luminance
-        if light == "day":      # inside by day: half of point 1, no night point
-            assert 0.84 <= lr <= 0.96 and 0.81 <= sr <= 0.94, (place, round(lr, 3), round(sr, 3))
-        elif place == "kitchen":   # inside in the evening: point 1 in full, no night point
-            assert 0.74 <= lr <= 0.88 and 0.68 <= sr <= 0.82, (place, round(lr, 3), round(sr, 3))
-        else:                   # night outside: point 2's 0.55 ambient on top of point 1 (pools, lit windows and sky unchanged lift the mean)
-            assert 0.40 <= lr <= 0.58 and 0.68 <= sr <= 0.82, (place, round(lr, 3), round(sr, 3))
+        lo, hi = (0.97, 1.03) if light == "night" else (0.82, 0.90)
+        assert lo <= lr <= hi and 0.96 <= sr <= 1.04, (place, round(lr, 3), round(sr, 3))
 
 
-def _norm(v):
-    n = math.sqrt(sum(x * x for x in v)) or 1
-    return [x / n for x in v]
-
-
-def project(p, view):
-    c, look = view["p"], view["look"]
-    f = _norm([look[i] - c[i] for i in range(3)])
-    r = _norm([f[1] * 0 - f[2] * 1, f[2] * 0 - f[0] * 0, f[0] * 1 - f[1] * 0])  # f x up, up = (0,1,0)
-    u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]]
-    d = [p[i] - c[i] for i in range(3)]
-    z = sum(d[i] * f[i] for i in range(3))
-    t = math.tan(math.radians(view["fov"] / 2))
-    xn = sum(d[i] * r[i] for i in range(3)) / (z * t * 16 / 9)
-    yn = sum(d[i] * u[i] for i in range(3)) / (z * t)
-    return (xn * 0.5 + 0.5) * (W - 1), (1 - (yn * 0.5 + 0.5)) * (H - 1)
-
-
-def ground_lum(im, view, point):
-    cx, cy = project(point, view)
-    px = im.load(); vals = []
-    for yy in range(int(cy) - 5, int(cy) + 6):
-        for xx in range(int(cx) - 5, int(cx) + 6):
-            if 0 <= xx < W and 0 <= yy < H and math.hypot(xx - cx, yy - cy) <= 5:
-                r, g, b = px[xx, yy]
-                vals.append(0.299 * r + 0.587 * g + 0.114 * b)
-    vals.sort()
-    return vals[len(vals) // 2] if vals else 0.0
-
-
-def test_lamp_pools_stand_out_with_the_glow_off(drawn):
-    for place, (under, away) in GROUND.items():
-        im = pixels(drawn[(place, "plain")][37])
-        a, b = ground_lum(im, VIEWS[place], under), ground_lum(im, VIEWS[place], away)
-        assert b > 0 and a / b >= 1.8, (place, round(a, 1), round(b, 1), round(a / max(b, 1e-9), 2))
-
-
-def test_a_night_wide_is_mostly_unlit(drawn):
-    for tag, lo, hi in (("on", 0.45, 0.70), ("off", 0.0, 0.45)):
-        lum, _ = lum_sat(pixels(drawn[("street", tag)][37]))
-        share = sum(1 for v in lum if v <= 50) / len(lum)
-        assert lo <= share <= hi, (tag, round(share, 3))
-
-
-def test_a_day_wide_is_unchanged_by_the_night_point(drawn):
+def test_a_wide_picture_is_unchanged(drawn):
     for place in ("office", "street"):
         on = pixels(drawn[(place, "on" if place == "office" else "day_on")][37])
         off = pixels(drawn[(place, "off" if place == "office" else "day_off")][37])

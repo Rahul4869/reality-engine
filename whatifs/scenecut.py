@@ -239,9 +239,11 @@ def _state(lid):
 
 def _keep(lid, st, now=None): SPL._row(KIND, lid, now, json=SPL._js(st))
 
-def films():
-    """Our long films of the stage's road that are on YouTube as posted, the newest first."""
-    out = [r for r in store().rows("Specials") if r.get("kind") == SF.KIND and r.get("format") == "comic" and str(r.get("yt_id") or "").strip() and r.get("status") == "POSTED"]
+def films(now=None):
+    """Our long films of the stage's road that are public on YouTube by now, the newest first."""
+    from whatifs import shown as SHOWN
+    now = now or now_utc()
+    out = [r for r in store().rows("Specials") if r.get("kind") == SF.KIND and r.get("format") == "comic" and str(r.get("yt_id") or "").strip() and r.get("status") == "POSTED" and (t := SHOWN.public_hour(r, now)) is not None and t <= now]
     return sorted(out, key=lambda r: str(r.get("ts") or ""), reverse=True)
 
 def views(ep):
@@ -258,7 +260,7 @@ def due(now=None):
     if not on(): return ""
     from whatifs import manage as MG
     if MG.paused(): return ""
-    all_ = {str(r.get("id")) for r in ST.rows(KIND)}; got = [str(r["id"]) for r in films()]
+    all_ = {str(r.get("id")) for r in ST.rows(KIND)}; got = [str(r["id"]) for r in films(now)]
     begun = next((i for i in all_ if _state(i)["now"]), "")
     if begun: return begun
     for lid in got:
@@ -284,7 +286,7 @@ def _load(path):
 
 def _run(lid, now):
     from whatifs import publicdoor as DOOR, publish as PUB, shorts2 as SH, storyrun as STR
-    long_ = next((r for r in films() if str(r["id"]) == lid), None)
+    long_ = next((r for r in films(now) if str(r["id"]) == lid), None)
     if not long_: return {"ok": False, "skipped": "no public film of this id", "id": lid}
     if PUB.yt_status(long_["yt_id"]) != "public": return {"ok": False, "skipped": "its film is not public yet", "id": lid}
     st = _state(lid); film = {"id": lid}; wd = os.path.join(WORK, f"{lid}_scene"); src = os.path.join(wd, "film"); os.makedirs(src, exist_ok=True)
@@ -293,7 +295,7 @@ def _run(lid, now):
     script, voice = _load(os.path.join(src, "script.json")), _load(os.path.join(src, "voice.json")); p = st["now"]
     if not p:
         if script.get("drawer") != "stage": st["no"] = "it was not drawn by our stage"
-        elif not (c := choose(script, voice, [x["scene"] for x in st["made"]])): st["no"] = "no run of its lines holds a question and its answer with two in the picture" if not st["made"] else ""
+        elif not (c := choose(script, voice, [x["scene"] for x in st["made"]])): st["no"] = "no run of its lines holds a question and its answer with two in the picture" if not st["made"] else "no second scene can be cut of it"
         else: p = st["now"] = dict(c, ep=f"SH{now:%Y%m%d%H%M%S}", tries=0)
         _keep(lid, st, now)
         if not p: return {"ok": False, "why": st["no"] or "no second scene can be cut of it", "id": lid}

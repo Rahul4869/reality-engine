@@ -122,7 +122,7 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
   // LEADS at a shot's beginning (constant within the shot, the same picture for the same row twice): how much the room steps back, and which materials keep their colour: the people of the shot, the thing the camera is on, a thing held or named in this row's things (insert cards are flat 2D and never touched). Everything else, passers-by included, steps back with the room.
   let leadShot = -1;
   const applyLeads = (s, by) => { const names = new Set(s.who.map(p => p.person)), things = new Set([...(s.things || []).map(x => x.what), ...Object.keys(K.things || {}), ...Object.keys(K.walls || {})]);
-    U.uLead.value = leadWide(s.camera, names, things) ? 0 : (K.state === 'day' || K.state === 'morning' ? 0.5 : 1);
+    U.uLead.value = leadWide(s.camera, names, things) || (K.kind === 'outside' && K.state === 'night') ? 0 : 1;   // a night street keeps its full light: there the brighter picture stopped the thumb
     sc.traverse(o => { for (const m of [].concat(o.material || [])) { if (!m.uniforms?.uKeep) continue; const oo = m.userData.o || {}; m.uniforms.uKeep.value = oo.keep !== undefined ? (oo.keep ? 1 : 0) : (oo.fig ? 1 : 0); } });
     const keepRoot = r => { if (r) r.traverse(o => { for (const m of [].concat(o.material || [])) if (m.uniforms?.uKeep) m.uniforms.uKeep.value = 1; }); };
     const keepThing = n => { const room = K.things?.[n]; if (room?.root) keepRoot(room.root); for (const [k, v] of Object.entries(made)) if (v?.root && (k.split('|')[0] === n || k.endsWith('|' + n))) keepRoot(v.root); };

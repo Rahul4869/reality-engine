@@ -228,7 +228,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | LIFE_LAYER_ON | FALSE | breathing warp of the near part of a still. OFF: measured on 9 Nov it reads like a camera zoom (the still detector cannot tell it apart, and neither can a viewer); the world particle layer replaces it |
 | VOICE_ENGINE_PICK | eleven | tools V1: which voice speaks the videos: eleven = ElevenLabs Eleven v4 on fal (the desk's pick; his tap on the voice card changes it); google = Google's voice exactly as before [google; also what an absent FAL_KEY means] |
 | TTS_ENGINE | gemini | gemini = Gemini TTS (two speakers per request, expression tags, word timings derived by code) with automatic fallback to Kokoro on failure (a long video; a Short is never voiced by Kokoro: it is not made, and the next pass makes one); kokoro = the Kokoro blended voices [kokoro] |
-| LIGHT_LEADS_ON | FALSE | TRUE = on a shot of a person or a thing the room steps back in colour while the subject keeps its own, at night outside the unlit ground falls dark so the lamp pools stand out, and hair shades in one smooth curve; FALSE = every frame is drawn exactly as before |
+| LIGHT_LEADS_ON | TRUE | TRUE = on a shot of a person or a thing everything else stands at 0.85 of its brightness with its colour kept (not in a street at night), and hair shades in one smooth curve; FALSE = every frame is drawn exactly as before |
 
 **Quality gates**
 

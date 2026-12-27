@@ -713,7 +713,11 @@ def sweep(now=None, paused=False, only=""):
         if rs and _ev(rs[-1]).get("at"): _keep("SWEEP", WAITED, {"at": ""})
         return out
     gap = _last_sweep(now)                                     # stamped on EVERY tick a film waits: an hour paused or void is never counted later
-    if paused or not judge_ready()[0]: return out
+    if paused: return out
+    if not judge_ready()[0]:
+        own = {str(r.get("id") or "") for r in store().rows("Specials") if r.get("kind") == SETFILM and str(r.get("format") or "") in ("comic", "joined", "hour")}      # they have a judge of their own (setjudge.verdict): the Shorts' judge is not asked
+        films = [f for f in films if f[1] == SETFILM and f[0] in own]
+        if not films: return out
     days = S(LOST_DAYS_CELL, int); fn = _judge(); most = days * 24.0 if days > 0 else float("inf")      # the cell's 0 = off (its own note): nothing lapses
     for fid, kind, path in films:
         if fn:

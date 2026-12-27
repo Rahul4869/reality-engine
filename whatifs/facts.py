@@ -56,7 +56,7 @@ def _paid():
 def _comics(): return [r for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("format") == "comic"]
 
 # ------------------------------------------------------------------ pair 6 first: pairs 4, 5 and 7 and comicfilm.room go by what it says
-def _line(now): return G.cap_inr() * now.day / _month_days(now)
+def _line(now): return max(G.cap_inr() * now.day / _month_days(now), 2 * G.long_price() if S("COMIC_ON", bool) else 0.0)
 
 def held(now):
     """Is the money used ahead of the days, so that only begun films go on? Asked by comicfilm.room; it ends the moment the line is met."""
