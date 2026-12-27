@@ -10,7 +10,7 @@ const IN = '#2e4f7d', IN2 = '#263d66', BODY = '#44679c', RED = '#bc4630', REDSH 
 const TOWN = { day: { sky: ['#8fb6d9', '#c3d7e2'], band: '#4a78a6', house: ['#5d7d9c', '#52748f'], roof: '#3c4c62', win: '#33465e' },
   evening: { sky: ['#e89a5c', '#b98a9c'], band: '#86689a', house: ['#4a3f66', '#41365c'], roof: '#2c2444', win: '#f2b45c' },
   night: { sky: ['#1a2c52', '#3c5a92'], band: '#4f6fa6', house: ['#22365c', '#1d2f50'], roof: '#131f38', win: '#f2c46a' } };
-const BANDY = { day: [0.3, 0.78], evening: [0.31, 0.82], night: [0.27, 0.85] };   // of the side strip's height: the one calm tone the head band falls on
+const BANDY = { day: [0.3, 0.78], evening: [0.28, 0.84], night: [0.27, 0.85] };   // of the side strip's height: the one calm tone the head band falls on
 const SPEED = 10;   // metres a second past the windows: a car in town
 const streaks = (g, w, h) => { g.strokeStyle = 'rgba(220,228,235,0.5)'; g.lineWidth = 1.2; for (let i = 0; i < 110; i++) { const x = (i * 97.13) % w, y = (i * 53.7) % h; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 5, y + 22); g.stroke(); } };
 export function place(o = {}) {

@@ -5,7 +5,7 @@
 //   3 the wall behind a face is one calm colour, 45 of 255 away from hair and skin        4 mean chroma of the empty room 30 or more
 //   5 no more than six colours        6 a thing at the lower edge of a wide picture
 import * as THREE from 'three'; import { U, wearPools } from './ink.js'; import { Kit, ROLES, dark } from './stock.js';   // dark() takes a colour, never a '$role'
-export const LAW = { apart: 45, calm: 0.7, chroma: 30, colours: 6, hair: 42, skin: 168, shade: 0.86, black: 0.03, shadeChroma: 10, edge: 0.06 };
+export const LAW = { apart: 45, calm: 0.7, chroma: 30, colours: 6, hair: 42, skin: 168, cool: 20, shade: 0.86, black: 0.03, shadeChroma: 10, edge: 0.06 };
 const C = h => new THREE.Color(h), UP = new THREE.Vector3(0, 1, 0), v3 = a => new THREE.Vector3(...a);
 export const luma = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
 export function lab(r, g, b) { // r g b 0..255 -> CIELAB
@@ -78,10 +78,11 @@ export function measure(rgba) {
   return { chroma: ch / n, colours: groups.filter(g => g.n / n >= 0.05).length, black: black / n, darks: darks / n, darkChroma: darks ? dch / darks : 0 };
 }
 export function behind(rgba, w, x0, x1, y0, y1) { // the bytes of the part of a picture that lies behind a head
-  const Y = []; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * w + x) * 4; Y.push(luma(rgba[i], rgba[i + 1], rgba[i + 2])); }
-  Y.sort((a, b) => a - b); const mid = Y[Y.length >> 1]; return { luma: mid, calm: Y.filter(v => Math.abs(v - mid) <= 30).length / Y.length };
+  const Y = [], T = []; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * w + x) * 4; Y.push(luma(rgba[i], rgba[i + 1], rgba[i + 2])); T.push(rgba[i] - rgba[i + 2]); }
+  T.sort((a, b) => a - b); Y.sort((a, b) => a - b); const mid = Y[Y.length >> 1]; return { luma: mid, warm: T[T.length >> 1], calm: Y.filter(v => Math.abs(v - mid) <= 30).length / Y.length };
 }
-// m = {chroma, colours, black, darks, darkChroma, faces: [{spot, luma, calm}], edges: {view: share}, key: [x,y,z], lit, shade} -> the reasons to refuse, in words
+// a wall as bright as skin still stands apart from it when it is blue, green or teal (warm = red less blue, under LAW.cool): a warm one does not
+// m = {chroma, colours, black, darks, darkChroma, faces: [{spot, luma, warm, calm}], edges: {view: share}, key: [x,y,z], lit, shade} -> the reasons to refuse, in words
 export function judge(where, m) {
   const bad = [], say = s => bad.push(`${where}: ${s}`), k = m.key ? Math.hypot(...m.key) : 0;
   if (!k || m.key[1] / k < 0.1 || m.key[1] / k > 0.995) say('the key light has no direction: it comes from nowhere, from below or from straight above');
@@ -90,7 +91,7 @@ export function judge(where, m) {
   if (m.black > LAW.black) say(`${(m.black * 100).toFixed(0)} per cent of the empty room is black`);
   if (m.chroma < LAW.chroma) say(`the empty room is pale: mean chroma ${m.chroma.toFixed(0)}, needs ${LAW.chroma}`);
   if (m.colours > LAW.colours) say(`${m.colours} colours, no more than ${LAW.colours}`);
-  for (const f of m.faces || []) { for (const [who, v] of [['hair', LAW.hair], ['skin', LAW.skin]]) if (Math.abs(f.luma - v) < LAW.apart) say(`behind a face at spot ${f.spot} the wall is ${f.luma.toFixed(0)} bright, only ${Math.abs(f.luma - v).toFixed(0)} from ${who} (needs ${LAW.apart})`); if (f.calm < LAW.calm) say(`behind a face at spot ${f.spot} the wall is not one calm colour (${(f.calm * 100).toFixed(0)} per cent of it is)`); }
+  for (const f of m.faces || []) { for (const [who, v] of [['hair', LAW.hair], ['skin', LAW.skin]]) if (Math.abs(f.luma - v) < LAW.apart && !(who === 'skin' && f.warm < LAW.cool)) say(`behind a face at spot ${f.spot} the wall is ${f.luma.toFixed(0)} bright, only ${Math.abs(f.luma - v).toFixed(0)} from ${who} (needs ${LAW.apart})`); if (f.calm < LAW.calm) say(`behind a face at spot ${f.spot} the wall is not one calm colour (${(f.calm * 100).toFixed(0)} per cent of it is)`); }
   for (const [v, s] of Object.entries(m.edges || {})) if (s < LAW.edge) say(`no thing at the lower edge of the wide picture from ${v}`);
   return bad;
 }
