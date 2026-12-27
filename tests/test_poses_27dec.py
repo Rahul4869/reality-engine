@@ -1,7 +1,7 @@
-"""A deed in painted poses (whatifs/poses.py): a wind-up, a quick stretch with an ink smear of one or two pictures, too far, settle; loose parts come later; never a cross fade. And one plan for all pieces (whatifs/living.py)."""
+"""A deed in painted poses (whatifs/poses.py): a wind-up, a quick stretch with an ink smear of one or two pictures, too far, settle; loose parts come later; never a cross fade. And one plan for all pieces (whatifs/paintshot.py)."""
 import json
 import cv2, numpy as np, pytest
-from whatifs import living as LV, paintlive as PL, poses as PO
+from whatifs import paintshot as LV, paintlive as PL, poses as PO
 
 W, H, FPS = 320, 180, 60
 
