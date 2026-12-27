@@ -402,6 +402,7 @@ def clean(row):
         if CORNER.fullmatch(x): row["corner"] = {"text": x, **({"run": True} if c.get("run") is True else {})}
         else: row.pop("corner")
     if "outside" in row and row["outside"] is not True: row.pop("outside")
+    if row.get("still_world") is not True: row.pop("still_world", None)      # only true stands still
     if "effects" in row and row["effects"] is not False: row.pop("effects")
     if "near" in row and not (isinstance(row["near"], dict) and row["near"] and all(isinstance(k, str) and isinstance(v, str) and k in people and v in people for k, v in row["near"].items())): row.pop("near")
     if row.get("crowd"):

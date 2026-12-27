@@ -34,6 +34,7 @@ def test_the_library_is_large_free_to_use_and_every_file_is_the_one_its_line_nam
     lib = SS.library(); assert len(SS.placed()) >= 270 and sum(bool(x.get("place")) for x in lib.values()) >= 40
     for n, x in lib.items():
         with open(os.path.join(SS.RECORDED, n + ".ogg"), "rb") as f: assert hashlib.sha256(f.read()).hexdigest() == x["sha256"], n
+        if x["maker"] == "our own code": assert x["licence"] == "our own" and x["from"] == "no recording: made by code"; continue
         assert x["licence"] == "CC0 1.0" and x["maker"] and x["from"].startswith("freesound.org sound "), n
     assert {f[:-4] for f in os.listdir(SS.RECORDED) if f.endswith(".ogg")} == set(lib) | set(STRUCK)
 
