@@ -74,7 +74,7 @@ def test_f3_scenecut_marks_done_when_no_second_scene_exists(monkeypatch, tmp_pat
         if what == "script":
             open(os.path.join(dst, "script.json"), "w").write(json.dumps({"drawer": "stage", "rows": [], "lines": []}))
         elif what == "voice":
-            open(os.path.join(dst, "voice.json"), "w").write(json.dumps({"clock": {"words": [], "lines": []}}))
+            open(os.path.join(dst, "voice.json"), "w").write(json.dumps({"clock": {"words": [], "lines": []}, "units": []}))      # a voice always carries its units
         return {what: {}}
     monkeypatch.setattr(SF, "_back", fake_back)
     monkeypatch.setattr(SC, "choose", lambda *_a, **_k: None)
