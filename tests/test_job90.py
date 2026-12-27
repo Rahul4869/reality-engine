@@ -172,7 +172,7 @@ def test_n_a_speaker_shows_the_face_with_no_hand_at_the_mouth_two_stand_whole_an
     out = ST.shown(rows, lines, rooms)
     assert out[1]["camera"]["size"] == "face" and out[1]["who"][0]["action"] == "talk" and out[1]["who"][0]["faces"] == "you"
     assert out[2]["camera"]["size"] == "whole" and out[6]["kind"] == "insert" and out[7]["kind"] == "scene"
-    for w in ("never two in a row", "both whole", "no hand"): assert w in ST.shots_system({"hero"}), w
+    for w in ("never a row of kind", "both whole", "no hand"): assert w in ST.shots_system({"hero"}), w      # 27 Dec: no full cards at all any more
 
 
 def test_n_a_picture_without_a_living_being_in_the_first_eight_seconds_is_a_hard_fault():
