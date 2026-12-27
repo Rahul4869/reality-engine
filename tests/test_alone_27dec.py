@@ -245,7 +245,7 @@ def test_c6_paper_honors_explicit_at_spot_for_room_thing():
 
 
 def test_c7_brief_warns_sound_big_deeds_pairs_and_faces_within_300_chars():
-    base_len = 7453      # this copy's SHOTS before alone.patch (dive/wears wording already in it: the patch's 6746 was the older copy's)
+    base_len = 8176      # SHOTS on the joined head before this patch (27 Dec 2026: the joined steps' own brief lines stand in it)
     assert len(SW.SHOTS) <= base_len + 300, f"brief grew by {len(SW.SHOTS) - base_len} chars (max 300)"
     sys_txt = SW.shots_system(["hero", "Nina", "boss"]).lower()
     assert "80" in sys_txt and "sound" in sys_txt, "brief must mention sound on deed rows"

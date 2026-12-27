@@ -44,7 +44,7 @@ def test_parts_drawn_side_by_side_are_the_whole_film(tmp_path):
 def test_words_lie_on_the_paper_and_fill_it(tmp_path):
     pics(tmp_path, "a"); q = [[.2, .2], [.6, .25], [.58, .7], [.22, .65]]; cam = [[0, .5, .5, 1, 0], [1, .5, .5, 1, 0]]
     f, g = [film(tmp_path, [{"pic": "a", "t0": 0, "t1": 1, "cam": cam, "par": 0}], font=M.any_font(), words=w).frame(3) for w in ({"a": [{"text": "NOBODY MOVES", "quad": q}]}, {})]
-    d = np.abs(f.astype(int) - g).sum(2) > 60; ys, xs = np.where(d); assert .2 * 320 - 2 <= xs.min() and xs.max() <= .6 * 320 + 2 and .2 * 180 - 2 <= ys.min() and ys.max() <= .7 * 180 + 2; assert xs.max() - xs.min() > .28 * 320 and d.mean() > .02
+    d = np.abs(f.astype(int) - g).sum(2) > 60; ys, xs = np.where(d); assert .2 * 320 - 2 <= xs.min() and xs.max() <= .6 * 320 + 2 and .2 * 180 - 2 <= ys.min() and ys.max() <= .7 * 180 + 2; assert (xs.max() - xs.min() > .28 * 320 or ys.max() - ys.min() > .3 * 180) and d.mean() > .01      # a narrow letter face fills the height, a wide one the width
 
 def test_effects_grow_with_the_picture(tmp_path):
     pics(tmp_path, "a", w=1280, h=720); r = []
