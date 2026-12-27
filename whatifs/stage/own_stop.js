@@ -329,10 +329,53 @@ function again(t,B){
   if(t<1.21)return {p:B.point(.20,.794,1.178),look:B.point(.20,.791,.78),fov:40};
   return reverse;
 }
-// Everything stands still, so the camera moves: a slow way round to him and nearer, begun once the word has been read.
-function glide(t){
-  const s=seg(t,.9,8.2,'io');
-  return {p:mix(wide.p,[-1.52,1.02,.62],s),look:mix(wide.look,[-1.70,.99,3.06],s),fov:wide.fov};
+// Real cuts of the same frozen instant (c.dur >= 6), each with its own slow push.
+// Every neighbouring pair differs by >= 1/3 in size or >= 30 deg in angle.
+const CUTS = [
+  // 0: 0.00-1.90 wide as it is: the danger, the slap, the sheet readable whole
+  { a: 0.00, b: 1.90,
+    w: { p0: wide.p, p1: [-2.05, 1.06, 0.42], l0: wide.look, l1: [-1.86, 1.03, 3.06], f0: wide.fov, f1: 39.2 },
+    u: { p0: [-1.72, 1.08, 0.14], p1: [-1.84, 1.08, 0.34], l0: [-1.52, 1.10, 3.02], l1: [-1.78, 1.10, 3.02], f0: 78, f1: 74 } },
+  // 1: 1.90-2.90 low from the road: the bus's nose comes at us, its lamp a hand's breadth from his knee
+  { a: 1.90, b: 2.90,
+    w: { p0: [-4.3, 0.3, 4.7], p1: [-4.1, 0.32, 4.58], l0: [-1.85, 0.98, 3.42], l1: [-1.85, 0.98, 3.42], f0: 40, f1: 38 },
+    u: { p0: [-4.2, 0.3, 4.66], p1: [-4.02, 0.32, 4.54], l0: [-2.05, 1.02, 3.4], l1: [-2.05, 1.02, 3.4], f0: 58, f1: 55 } },
+  // 2: 2.90-3.90 cup and coffee drops hanging in the air, dog with ball behind in mid-leap
+  { a: 2.90, b: 3.90,
+    w: { p0: [-0.36, 0.66, 1.18], p1: [-0.48, 0.66, 1.32], l0: [-2.05, 0.58, 2.78], l1: [-2.10, 0.58, 2.78], f0: 28, f1: 26.5 },
+    u: { p0: [0.14, 0.50, 1.00], p1: [0.04, 0.50, 1.12], l0: [-1.92, 0.18, 2.78], l1: [-1.94, 0.18, 2.78], f0: 41, f1: 39.5 } },
+  // 3: 3.90-5.00 his face close: eyes slide down to his own shoe
+  { a: 3.90, b: 5.00,
+    w: { p0: [-2.54, 1.36, 1.88], p1: [-2.50, 1.35, 1.98], l0: [-2.32, 1.34, 3.06], l1: [-2.32, 1.33, 3.06], f0: 25.5, f1: 24 },
+    u: { p0: [-2.50, 1.36, 1.84], p1: [-2.46, 1.35, 1.94], l0: [-2.30, 1.34, 3.06], l1: [-2.30, 1.33, 3.06], f0: 41, f1: 39 } },
+  // 4: 5.00-6.15 low at the ground: shoe walks on by itself, leg stretches, he above it
+  { a: 5.00, b: 6.15,
+    w: { p0: [-2.82, 0.24, 1.05], p1: [-2.78, 0.26, 1.22], l0: [-2.34, 0.78, 3.16], l1: [-2.40, 0.76, 3.18], f0: 53, f1: 50.5 },
+    u: { p0: [-2.02, 0.26, 0.20], p1: [-2.06, 0.28, 0.36], l0: [-1.96, 0.84, 3.10], l1: [-2.00, 0.82, 3.12], f0: 74, f1: 71 } },
+  // 5: 6.15-7.30 sister close in the bus door: only her eyes move, down to the shoe
+  { a: 6.15, b: 7.30,
+    w: { p0: [-1.14, 1.62, 1.66], p1: [-1.11, 1.61, 1.78], l0: [-0.98, 1.60, 3.00], l1: [-0.98, 1.59, 3.00], f0: 25, f1: 23.5 },
+    u: { p0: [-1.16, 1.60, 1.62], p1: [-1.13, 1.59, 1.74], l0: [-1.06, 1.58, 3.00], l1: [-1.06, 1.57, 3.00], f0: 40, f1: 38 } },
+  // 6: 7.30-8.32 the two and the sheet, a new side
+  { a: 7.30, b: 8.32,
+    w: { p0: [-3.42, 1.30, 0.24], p1: [-3.28, 1.29, 0.38], l0: [-1.62, 1.20, 2.94], l1: [-1.60, 1.20, 2.94], f0: 38, f1: 36.5 },
+    u: { p0: [-3.22, 1.30, 0.22], p1: [-3.08, 1.29, 0.36], l0: [-1.66, 1.20, 2.94], l1: [-1.64, 1.20, 2.94], f0: 62, f1: 59 } },
+  // 7: 8.32-9.32 the insert as today (slow push so nothing stands dead)
+  { a: 8.32, b: 9.32,
+    w: { p0: [-1.52, 1.02, 0.62], p1: [-1.55, 1.02, 0.72], l0: [-1.70, 0.99, 3.06], l1: [-1.70, 0.99, 3.06], f0: wide.fov, f1: 39.0 },
+    u: { p0: [-1.52, 1.02, 0.62], p1: [-1.55, 1.02, 0.72], l0: [-1.86, 1.05, 3.0], l1: [-1.86, 1.05, 3.0], f0: 78, f1: 76 } },
+  // 8: 9.32-10.0+ wide from a higher side: everything hangs in the air at once
+  { a: 9.32, b: 10.0,
+    w: { p0: [-3.95, 2.65, 0.35], p1: [-3.75, 2.55, 0.50], l0: [-1.85, 0.95, 3.05], l1: [-1.82, 0.95, 3.05], f0: 48, f1: 46 },
+    u: { p0: [-3.75, 2.65, 0.32], p1: [-3.55, 2.55, 0.48], l0: [-1.88, 0.96, 3.05], l1: [-1.85, 0.96, 3.05], f0: 68, f1: 65 } },
+];
+function cutCam(t, dur, tall){
+  let c = CUTS[CUTS.length - 1];
+  for (let i = 0; i < CUTS.length - 1; i++) { if (t < CUTS[i].b) { c = CUTS[i]; break; } }
+  const end = c === CUTS[CUTS.length - 1] ? Math.max(c.b, dur || 10) : c.b;
+  const k = clamp((t - c.a) / Math.max(end - c.a, 0.01));
+  const s = tall ? c.u : c.w;
+  return { p: mix(s.p0, s.p1, k), look: mix(s.l0, s.l1, k), fov: lerp(s.f0, s.f1, k) };
 }
 function magnify(o,tall){
   const c=new T.PerspectiveCamera(o.fov,tall?9/16:16/9,.01,30);
@@ -344,12 +387,12 @@ function magnify(o,tall){
   return {at:p.toArray(),turn:[r.x,r.y,r.z],set:(tall?.254:.676)*h/.31};
 }
 export function scene(c){
-  const replay=c.dur<6, t=clamp(c.t,0,replay?4:10),u=clamp(t/(replay?2:SLAP));
+  const replay=c.dur<6, span=Math.max(10,c.dur||10), t=clamp(c.t,0,replay?4:span),u=clamp(t/(replay?2:SLAP));
   const id=c.base.hero?'hero':'you', B=coach(u), a=brace(c,id,u,t,replay);
   const n=sister(c,B,u,t,replay,a.P.fL.p),d=driver(c,B,u);
-  const camera=replay?again(t,B):glide(t);
-  const upright=!replay||camera===wide||camera===reverse?
-    {...camera,fov:78,look:[-1.939,1.05,3]}:{...camera,fov:58};
+  const camera=replay?again(t,B):cutCam(t,span,false);
+  const upright=replay?(camera===wide||camera===reverse?
+    {...camera,fov:78,look:[-1.939,1.05,3]}:{...camera,fov:58}):cutCam(t,span,true);
   const tall=!!c.upright, insert=!replay && t>=8.32 && t<9.32;
   const dt=1-u, cupPos=[-1.313+.224*dt,.783-.054*dt-.085*dt*dt,2.694+.053*dt];
   const spillAngle=.96-.65*dt;
