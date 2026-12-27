@@ -332,9 +332,20 @@ def plan(script, clock, total):
     strikes = [a for a, _b, d in line_spans if d.get("strike")]
     levels = _levels(pts, strikes)
     landings = _moment_landings(script, clock, total)
+    still, i = [], 0
+    while i < len(rows_spans):
+        if not (isinstance(rows_spans[i][2], dict) and rows_spans[i][2].get("still_world") is True):
+            i += 1; continue
+        j = i
+        while j + 1 < len(rows_spans) and isinstance(rows_spans[j + 1][2], dict) and rows_spans[j + 1][2].get("still_world") is True:
+            j += 1
+        start, end = float(rows_spans[i][0]), float(rows_spans[j][1])
+        cand = [h for h, _s in landings if end - 1.5 - 1e-9 <= h <= end + 1e-9]
+        still.append([round(start, 3), round(end, 3), round(max(cand) if cand else end, 3)])
+        i = j + 1
     return {"parts": [[a, b, m, lv] for (a, b), m, lv in zip(pts, moods, levels)], "weights": weights, "faces": faces,
             "silent": _silent(script, clock, total, rows_spans, line_spans, landings), "strikes": strikes,
-            "moments": [h for h, _s in landings], "silences": [(h, s[0], s[1]) for h, s in landings],
+            "moments": [h for h, _s in landings], "silences": [(h, s[0], s[1]) for h, s in landings], "still": still,
             "rows_spans": rows_spans, "line_spans": line_spans, "total": total}
 
 
@@ -510,7 +521,15 @@ def wave(script, clock, total, name="film"):
     quiet = silent_stretch(script, clock, total)
     if quiet:
         _apply_silence(out, quiet[0], quiet[1], SILENCE_EDGE_S)
+    still_gain = None
+    if pl.get("still"):
+        from whatifs import stagesound as SO
+        still_gain = SO._still_music_gain(n_total, [tuple(x) for x in pl["still"]])
+        if still_gain is not None:
+            out = out * still_gain
     mask = np.ones(n_total, bool)
+    if still_gain is not None:
+        mask &= still_gain >= 0.999
     if quiet:
         mask[int(quiet[0] * sr):int(quiet[1] * sr)] = False
     if mask.any():

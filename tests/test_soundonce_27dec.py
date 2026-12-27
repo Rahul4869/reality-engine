@@ -23,12 +23,15 @@ def _run(tmp_path, monkeypatch, words, rows, moments, hand=False, music="zero", 
     script["moments" if hand else "paper"] = moments if hand else {"moments": moments}
     names = {str(r.get("sound") or "") for r in rows} | {str(m.get("hit_sound") or "") for m in moments} | {"slap"}
     by_id = {id(SS._rec(n)): n for n in names if n and SS._rec(n) is not None}
+    pitched_slap = SS._shift(SS._rec("slap"), -2)      # the greatest blow pitched down (27 Dec stillsound): the same slap, another array
     put = []
     real = SS._put
 
     def seen(out, t, x, *a, **k):
         if id(x) in by_id:
             put.append((by_id[id(x)], round(float(t), 3)))
+        elif pitched_slap is not None and len(x) == len(pitched_slap) and np.array_equal(x, pitched_slap):
+            put.append(("slap", round(float(t), 3)))
         return real(out, t, x, *a, **k)
 
     monkeypatch.setattr(SS, "_put", seen)
@@ -59,8 +62,8 @@ def test_opening_slap_is_laid_once_from_the_one_list(tmp_path, monkeypatch):
 def test_a_door_slammed_twice_is_laid_once_at_the_deed(tmp_path, monkeypatch):
     words = [("One", 0.5), ("two", 5.0), ("three", 9.0)]
     put, laid, _x = _run(tmp_path, monkeypatch, words, [_row(0), _row(1, "door_slam"), _row(2)], [_moment(1, "two", 1.0, "door")])
-    assert _puts(put, "door") == [5.0] and _puts(put, "door_slam") == [] and laid == [[5.0, "door"]]      # the moment's blow, at the deed's time (27 Dec 2026: a moment's hit keeps its force)
-    assert [e for e in SG.LAST["plan"] if e["name"] == "door"] == [{"t": 5.0, "name": "door", "whence": "moment", "gain": SS.HIT_PEAK}]
+    assert _puts(put, "door") == [5.0] and _puts(put, "door_slam") == [] and laid == [[5.0, "door"]]      # mend: the hit keeps its force, laid once at the deed by blow; the deed's own copy is not laid
+    assert [e for e in SG.LAST["plan"] if e["name"] == "door"] == [{"t": 5.0, "name": "door", "whence": "moment", "gain": SS.HIT_PEAK * 10 ** (SG.DEEP_BLOW_DB / 20)}]      # the only moment is the deep one: 6 dB over
     assert len(SG.LAST["notes"]) == 1 and "sound once" in SG.LAST["notes"][0]
 
 
@@ -119,11 +122,10 @@ def _nocase(tmp_path):
 
 def test_a_film_without_a_case_gives_the_same_samples_as_before(tmp_path):
     x, laid = _nocase(tmp_path)
-    assert hashlib.sha256(np.asarray(x).tobytes()).hexdigest() == "c0c15fdbc1ee8cfbb5e0798d18462d4521b19ba780dc6c29ebfdfaa5e8a9b203"
+    assert hashlib.sha256(np.asarray(x).tobytes()).hexdigest() == "fe3f651eb9bc9bcaf22d9f9d234ad0ead43c1e8f87ce08aca4884140967cd06a"      # anew for the greatest blow (27 Dec stillsound): the deep slap is 6 dB over, pitched down, its weight longer
     assert laid == [[0.0, "slap"], [8.0, "door"], [8.0, "slap"]] and SG.LAST["notes"] == []
     assert {"opening", "deed", "moment", "room"} <= {e["whence"] for e in SG.LAST["plan"]}
     assert all(set(e) == {"t", "name", "whence", "gain"} for e in SG.LAST["plan"])
-
 
 def test_a_moments_hit_keeps_its_force_when_a_deed_is_the_same_sound(tmp_path, monkeypatch):
     words = [("One", 0.5), ("two", 5.0), ("three", 9.0)]
@@ -133,7 +135,7 @@ def test_a_moments_hit_keeps_its_force_when_a_deed_is_the_same_sound(tmp_path, m
             put, _laid, x = _run(tmp_path, monkeypatch, words, rows, [_moment(1, "two", moment_at, "slap")])
             e, = [q for q in SG.LAST["plan"] if q["name"] == "slap"]; at = int(round(e["t"] * SR))      # where _put lays it
             got.append((e["gain"], len(_puts(put, "slap")), x[at:at + int(0.5 * SR)].copy()))
-        assert got[0][:2] == got[1][:2] == (SS.HIT_PEAK, 1)
+        assert got[0][:2] == got[1][:2] and got[0][1] == 1 and got[0][0] >= SS.HIT_PEAK * 10 ** (SG.DEEP_BLOW_DB / 20) - 1e-9
         assert np.abs(got[0][2] - got[1][2]).max() < 1e-3, moment_at      # the blow and its low weight, sample for sample
 
 

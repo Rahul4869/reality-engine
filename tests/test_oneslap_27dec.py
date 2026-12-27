@@ -6,9 +6,9 @@ from whatifs import stagesound as SG, storysound as SS
 def bed(tmp_path, monkeypatch, start, moments):
     words = [{"w": "One", "t0": start, "t1": start + 0.4}, {"w": "two", "t0": 3.0, "t1": 3.4}]; clock = {"words": words, "lines": [{"first": 0, "last": 0, "who": None}, {"first": 1, "last": 1, "who": None}]}
     rows = [{"kind": "scene", "line": 0, "word": 0, "place": "street", "light": "day", "who": [], "things": [], "camera": {}, "sound": "slap"}, {"kind": "scene", "line": 1, "word": 0, "place": "street", "light": "day", "who": [], "things": [], "camera": {}, "sound": ""}]
-    slap, put, real = SS._rec("slap"), [], SS._put
+    slap, pitched, put, real = SS._rec("slap"), SS._shift(SS._rec("slap"), -2), [], SS._put      # the later slap is the deep one: pitched down (27 Dec stillsound)
     def seen(out, t, x, *a, **k):
-        if len(x) == len(slap) and np.allclose(x, slap): put.append(round(float(t), 2))
+        if (len(x) == len(slap) and np.allclose(x, slap)) or (len(x) == len(pitched) and np.allclose(x, pitched)): put.append(round(float(t), 2))
         return real(out, t, x, *a, **k)
     monkeypatch.setattr(SS, "_put", seen)
     laid = SG.bed({"rows": rows, "moments": moments, "lines": [{}, {}]}, clock, 5.0, "T1", str(tmp_path / "b.wav"), 48000, lambda n: np.zeros(n)); return put, [x for x in laid if x[1] == "slap"]

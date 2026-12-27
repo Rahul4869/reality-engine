@@ -53,8 +53,26 @@ def placed():
     """The names a script may place on a frame: what we have a recording of, and the two marks. One more recording of a sound ("of") is no name of its own; one that is heard as something else ("off" = why) is placed by nobody; one made for a single film ("film") is offered to no other."""
     return sorted(n for n, x in library().items() if not any(x.get(k) for k in ("place", "of", "off", "film")) and n not in BODY) + [STOP, GO]
 
+def sisters(name):
+    """The sister recordings of a name ("of" in list.json), without the name itself."""
+    base = str((library().get(str(name or "")) or {}).get("of") or name or "")
+    return sorted(n for n, x in library().items() if x.get("of") == base and n != name)
+
+
+def _shift(x, semitones):
+    """The same recording pitched by `semitones` (resampled, so its length follows, its peak kept); 0 = the recording itself."""
+    if not semitones or x is None or not len(x):
+        return x
+    out = max(1, int(round(len(x) / 2 ** (float(semitones) / 12.0))))
+    y = np.interp(np.linspace(0, len(x) - 1, out), np.arange(len(x)), np.asarray(x, dtype=np.float64))
+    peak, cur = float(np.max(np.abs(x))), float(np.max(np.abs(y))) if len(y) else 0.0
+    return y * (peak / cur) if cur > 1e-12 else y
+
+
 def recording(what, sid):
     """Which recording this story hears for that name: a breath or a laugh of which we have several is another one in the next film, and one and the same in one film."""
+    if str(what or "").strip().lower() == "breath_in_deep":      # a deep breath reads as a spray can: a figure's breath takes breath_in and its sisters (the name itself stays allowed)
+        what = "breath_in"
     kin = [what] + [n for n, x in library().items() if x.get("of") == what]
     if len(kin) == 1: return what
     from whatifs import storyshort as ST
