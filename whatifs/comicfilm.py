@@ -184,7 +184,8 @@ def plan_inr(sec=None, no8=False, pictures=None):
     from whatifs import costguard as CG
     sec = float(sec or ORDER_S[1]); n = pictures_most({}) if pictures is None else pictures
     by = {x["key"]: x for x in CG.paid_steps("long", seconds=sec, pictures=n, no8=no8)}
-    out = {"writing": writing_inr(no8), "voices": by["voices"]["inr"], "pictures": by["pictures"]["inr"], "second look": by["looks"]["unit_inr"], "door's look": by["looks"]["unit_inr"]}
+    pics_line = by.get("pictures") or by.get("painted_sheets") or {"inr": 0.0}      # while painted sheets stand, their line carries the pictures step
+    out = {"writing": writing_inr(no8), "voices": by["voices"]["inr"], "pictures": pics_line["inr"], "second look": by["looks"]["unit_inr"], "door's look": by["looks"]["unit_inr"]}
     return dict(out, all=round(sum(out.values()), 2))
 
 def price_inr(p):

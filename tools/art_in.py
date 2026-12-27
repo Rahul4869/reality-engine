@@ -1,4 +1,4 @@
-"""THE HAND-IN OF PAINTED PICTURES: every asset of the repository's DRAFT release named "painted" (seen only with contents: write, never public) is checked (a painted, head or head-list name, under 12 MB, a png that opens) and put into the pipeline's Drive under its own name, replacing an older one of the same name; one line says how many were new, replaced and refused, with why. See docs/CURRENT/SYSTEM.md."""
+"""THE HAND-IN OF PAINTED PICTURES: every asset of the repository's DRAFT release named "painted" (seen only with contents: write, never public) is checked (a painted, head, head-list or painted-sheet-field name, under 12 MB, a png that opens) and put into the pipeline's Drive under its own name, replacing an older one of the same name; one line says how many were new, replaced and refused, with why. See docs/CURRENT/SYSTEM.md."""
 import io, json, os, sys, tempfile
 import requests
 from PIL import Image
@@ -10,8 +10,8 @@ LIMIT = 12 * 1024 * 1024
 def _why_name_size(name, size=None):
     """Why an asset is refused for its name or size alone (before it is fetched), else ""."""
     n = str(name or "")
-    if not (SK.PAINTED_NAME.match(n) or SK.HEAD_NAME.match(n) or SK.HEADS_NAME.match(n)):
-        return "the name is not a painted picture, a head picture or a head list"
+    if not (SK.PAINTED_NAME.match(n) or SK.HEAD_NAME.match(n) or SK.HEADS_NAME.match(n) or SK.SHEET_NAME.match(n) or SK.FIELD_NAME.match(n)):
+        return "the name is not a painted picture, a head picture, a head list or a painted sheet field"
     try:
         if size is not None and int(size) >= LIMIT: return "over 12 MB"
     except (TypeError, ValueError):

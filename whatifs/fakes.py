@@ -989,6 +989,9 @@ def fake_reply(key, prompt):
             from whatifs.storyclear import _cell
             return json.dumps({"shots": [{"shot": int(k), "thing": "the thing", "boxes": [[round(1000 * (y + 0.3 * h)), round(1000 * (x + 0.3 * w)), round(1000 * (y + 0.6 * h)), round(1000 * (x + 0.6 * w))] for i in range(int(a) - 1, int(b or a)) for x, y, w, h in [_cell(i)]]} for a, b, k in re.findall(r"^Pictures? (\d+)(?: to (\d+))?: shot (\d+)", prompt, re.M)]})      # where a shot's thing lies, offline (storyclear)
         if "are tries of ONE person of an animated story" in prompt: return json.dumps({"best": 1})
+        if "PAINTED SHEET POINTS" in prompt:      # paintbuy's points ask offline: mid-field points and the same being in every field, unless a test drives the eye (tests/test_paintbuy_27dec.py)
+            _one = {"eyes": {"left": {"upper": [0.44, 0.34], "lower": [0.44, 0.40]}, "right": {"upper": [0.56, 0.34], "lower": [0.56, 0.40]}}, "mouth": {"x0": 0.44, "y0": 0.47, "x1": 0.56, "y1": 0.53}, "chest": [0.5, 0.72], "hair": [[0.40, 0.16], [0.60, 0.16], [0.62, 0.28], [0.38, 0.28]]}
+            return json.dumps({"fields": [_one, _one, _one, _one], "same": True}) if '"fields"' in prompt else json.dumps({**_one, "same": True})
         n = int(re.search(r"FRAMES: (\d+)", prompt).group(1)) if re.search(r"FRAMES: (\d+)", prompt) else 3
         return json.dumps({"frames": [{"i": i, "match": 9, "artifact": False, "note": ""} for i in range(n)]})
     if key == "memo2":

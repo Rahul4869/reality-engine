@@ -1,0 +1,182 @@
+"""A PAINTING THAT LIVES: layers in depth, each bent by fields of its own (hair, cloth, breath, eyelids, a drink that sinks), with rain, light and camera. See docs/CURRENT/SYSTEM.md."""
+# usage: python -m whatifs.paintlive PLAN.json OUT_FOLDER [from to]      writes f00000.jpg ...; places are shares of the picture (0..1, 0..1), sizes shares of its width
+# plan: w h fps secs, cam {push slide ease}, layers from the back to the front: {pic, green | magenta, mask, near, fields, lids, dots} | {poses} (whatifs/poses.py) | {piece} (whatifs/skyfx.py), rain {n, stop, wind, col}, sweep [{x0 x1 t0 t1 w top col k}], sparks [{at n t0 speed}], shade k
+# fields: wave {still, r, amp, f, len, lean} = everything outside the polygon "still" swings, the more the farther from it | pull {at r d} | turn {at r deg} | swell {at r k} | burst {at r amp f len}; each with when {f ph} or {t0 t1} or {shake}, and "in" (a polygon it stays in)
+import json, math, os, sys
+import cv2, numpy as np
+
+
+def smooth(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
+
+
+def when(w, t, i=0):
+    """How strong a field is at second t: a swing, a move from t0 to t1, or a trembling; "hold" [a, b] gives only that stretch of time."""
+    k = 1.0
+    if "f" in w: k = math.sin(2 * math.pi * w["f"] * t + w.get("ph", 0)) * (1 + 0.25 * math.sin(2.3 * t + i))
+    if "t0" in w: k *= float(smooth((t - w["t0"]) / max(1e-3, w["t1"] - w["t0"])))
+    if "shake" in w: k *= 1 + w["shake"] * (math.sin(61 * t + i) + math.sin(97 * t + 2 * i)) if w.get("on_top") else w["shake"] * (0.6 * math.sin(61 * t + i) + 0.4 * math.sin(97 * t + 2 * i))
+    return k
+
+
+def poly(p, w, h, soft=0):
+    m = np.zeros((h, w), np.uint8); cv2.fillPoly(m, [np.round(np.array(p) * [w, h]).astype(np.int32)], 255); return cv2.GaussianBlur(m, (0, 0), soft).astype(np.float32) / 255 if soft else m
+
+
+class Layer:
+    def __init__(self, L, folder):
+        self.L = L; im = cv2.imread(os.path.join(folder, L["pic"]), cv2.IMREAD_UNCHANGED); assert im is not None, f"no picture {L['pic']}"
+        im = self.fitted(im, L.get("fit")); self.rgb = im[:, :, :3].astype(np.float32); h, w = self.h, self.w = im.shape[:2]; a = im[:, :, 3].astype(np.float32) / 255 if im.shape[2] == 4 else np.ones((h, w), np.float32)
+        if L.get("green") or L.get("magenta"): a = self.keyed(bool(L.get("magenta")))
+        if L.get("mask"): a = cv2.imread(os.path.join(folder, L["mask"]), 0); a = cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+        self.a = a; self.F = [self.field(f, i) for i, f in enumerate(L.get("fields", []))]; self.lids = [self.lid(e) for e in L.get("lids", [])]
+
+    @staticmethod
+    def fitted(im, tall):
+        """A painting shown much smaller than it was painted is made small once, so that its ink lines do not flicker."""
+        k = (tall or 1e9) / im.shape[0]; return cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else im
+
+    def keyed(self, magenta=False):
+        """The figure cut from plain green, or from plain magenta if it wears green; what is left of that colour at its edge is taken out."""
+        b, g, r = cv2.split(self.rgb); over = np.minimum(b, r) - g if magenta else g - np.maximum(b, r); a = 1 - smooth((over - 28) / 70); x = np.maximum(over, 0) * (1 - 0.12 * a) * (cv2.dilate(1 - a, np.ones((9, 9))) > 0.02)
+        for c in ((0, 2) if magenta else (1,)): self.rgb[:, :, c] -= x
+        return cv2.erode(a, np.ones((3, 3)))
+
+    def grid(self):
+        return np.meshgrid(np.arange(self.w, dtype=np.float32), np.arange(self.h, dtype=np.float32))
+
+    def field(self, f, i):
+        """What never changes of a field is counted once: its weight and its phase."""
+        w, h = self.w, self.h; X, Y = self.grid(); k = f["kind"]; g = {"f": f, "i": i}
+        if k == "wave":
+            d = cv2.distanceTransform(255 - poly(f["still"], w, h), cv2.DIST_L2, 5) / w; g["m"] = np.clip(d / f["r"], 0, 1) ** f.get("pow", 1.4); g["p"] = 2 * np.pi * (d / f["len"]) + 2.1 * np.sin(X / w * 9 + 1.3) + 1.7 * np.sin(Y / w * 11)
+        else:
+            x, y = f["at"][0] * w, f["at"][1] * h; r = f["r"] if isinstance(f["r"], list) else [f["r"], f["r"]]; g["dx"], g["dy"] = X - x, Y - y; q = np.hypot(g["dx"] / (r[0] * w), g["dy"] / (r[1] * w)); core = f.get("core", 0); g["m"] = 1 - smooth((q - core) / (1 - core)) if k != "burst" else smooth(q / 0.35) * (1 - smooth((q - 0.75) / 0.25)); g["q"] = q
+        if f.get("in"): g["m"] = g["m"] * poly(f["in"], w, h, f.get("soft", 0.0025) * w)
+        g["m"] = g["m"].astype(np.float32); return g
+
+    def moved(self, t):
+        """By how many pixels every point of the painting has moved at second t."""
+        w = self.w; dx = np.zeros((self.h, w), np.float32); dy = np.zeros_like(dx)
+        for g in self.F:
+            f, m, i = g["f"], g["m"], g["i"]; k = f["kind"]
+            if k == "wave": o = 2 * np.pi * f["f"] * t; gust = 0.75 + 0.45 * math.sin(1.9 * t + i) * math.sin(0.83 * t + 1); s = np.sin(o - g["p"]); c = np.sin(1.31 * o - 0.8 * g["p"] + 1.1); a = f["amp"] * w * gust; lean = f.get("lean", [0, 0]); dx += m * (a * (0.65 * s + 0.35 * c) + lean[0] * w * (gust - 0.75)); dy += m * (a * 0.7 * (0.5 * s - 0.5 * c) + lean[1] * w * (gust - 0.75)); continue
+            if k == "burst": s = np.sin(2 * np.pi * (f["f"] * t - g["q"] * f.get("n", 5))) * m * f["amp"] * w; r = np.hypot(g["dx"], g["dy"]) + 1; dx += s * g["dx"] / r; dy += s * g["dy"] / r; continue
+            if k == "late": q = self.drag(f.get("lag", .1), max(f["r"]) if isinstance(f["r"], list) else f["r"], t); dx += m * q[0]; dy += m * q[1]; continue
+            v = when(f.get("when", {}), t, i)
+            if k == "pull": dx += m * v * f["d"][0] * w; dy += m * v * f["d"][1] * w
+            elif k == "swell": dx += m * v * f["k"] * g["dx"]; dy += m * v * f["k"] * g["dy"]
+            elif k == "turn": a = math.radians(f["deg"] * v); dx += m * (g["dx"] * (math.cos(a) - 1) - g["dy"] * math.sin(a)); dy += m * (g["dy"] * (math.cos(a) - 1) + g["dx"] * math.sin(a))
+        return dx.astype(np.float32), dy.astype(np.float32)
+
+    def lid(self, e):
+        """An eyelid: the upper and the lower line of an eye, drawn from left to right."""
+        def even(p, n=40): p = np.array(p, float) * [self.w, self.h]; s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; q = np.linspace(0, s[-1], n); c = [np.polyfit(s / s[-1], p[:, j], min(4, len(p) - 1)) for j in (0, 1)]; return np.stack([np.polyval(c[j], q / s[-1]) for j in (0, 1)], 1)
+        U, L = even(e["up"]), even(e["low"]); x, y = (np.array(e["skin"]) * [self.w, self.h]).astype(int); return {"U": U, "L": L, "col": np.median(self.rgb[y - 2:y + 3, x - 2:x + 3].reshape(-1, 3), axis=0), "e": e}
+
+    def seen(self, t, shut):
+        """The painting with its lids as far down as they are now."""
+        if not self.lids or shut <= 0.01: return self.rgb
+        im = self.rgb.copy()
+        for q in self.lids:
+            U, L = q["U"], q["L"]; M = U + (L - U) * shut; ink = q["e"].get("ink", 0.0036) * self.w; lo = np.floor(np.minimum(U, L).min(0) - 14).astype(int); hi = np.ceil(np.maximum(U, L).max(0) + 14).astype(int); K = 4; b = im[lo[1]:hi[1], lo[0]:hi[0]]; sz = (b.shape[1] * K, b.shape[0] * K); m = np.zeros((sz[1], sz[0]), np.uint8); n = m.copy(); f = lambda p: np.round((p - lo) * K).astype(np.int32)
+            up = U - [0, ink * 1.1]; cv2.fillPoly(m, [np.r_[f(up), f(M)[::-1]]], 255, cv2.LINE_AA); cv2.polylines(n, [f(M)], False, 255, max(1, int(ink * K)), cv2.LINE_AA)
+            for a, c in ((m, q["col"] * 0.93), (n, np.array([14, 10, 16.0]))): a = (cv2.resize(a, (b.shape[1], b.shape[0]), interpolation=cv2.INTER_AREA).astype(np.float32) / 255)[..., None]; b[:] = b * (1 - a) + c * a
+        return im
+
+
+def shut_at(P, t):
+    """How far the eyes are closed: keys [[second, share], ...]."""
+    K = P.get("shut") or [[0, 0]]
+    for (a, x), (b, y) in zip(K, K[1:]):
+        if a <= t <= b: return x + (y - x) * float(smooth((t - a) / max(1e-3, b - a)))
+    return K[0][1] if t < K[0][0] else K[-1][1]
+
+
+def fallen(R, t):
+    """How far the rain has fallen at second t, and how fast it is: it comes to a stand at R["stop"]."""
+    T = R.get("stop"); D = R.get("in", 0.35)
+    if T is None or t < T: return t, 1.0
+    u = min(1.0, (t - T) / D); return T + D * (u - u * u / 2), 1 - u
+
+
+def rain(im, R, t, part, s):
+    """One of three depths of rain: far and fine, middle, near and broad; where it stands, the strokes become drops."""
+    h, w = im.shape[:2]; far, wd, ln, v, al, n = [(0, .0009, .03, .9, .42, 1.0), (1, .0014, .055, 1.4, .62, .5), (2, .0034, .12, 2.1, .6, .07)][part]; g = np.random.RandomState(31 + part); N = int(R["n"] * n); x0, y0, z = g.rand(N) * 1.2 - .1, g.rand(N) * 1.4, g.rand(N) * .5 + .75; d, sp = fallen(R, t); y = (y0 + d * v * z) % 1.4 - .2; x = (x0 + R.get("wind", .12) * y) * 1.0; o = np.zeros((h, w), np.uint8); q = 16
+    for a, b, k in zip(x, y, z):
+        L = max(ln * k * sp, wd * 2.6); p0 = (int(a * w * q), int(b * h * q)); p1 = (int((a - R.get("wind", .12) * L) * w * q), int((b - L) * h * q)); cv2.line(o, p0, p1, 255, max(1, int(round(wd * w * k * (1 + .9 * (1 - sp))))), cv2.LINE_AA, 4)
+    a = (o.astype(np.float32) / 255 * al * (1 + .5 * (1 - sp)))[..., None]; return im * (1 - np.minimum(a, 1)) + np.array(R.get("col", [255, 240, 205]), np.float32) * np.minimum(a, 1)
+
+
+def draw(P, layers, n):
+    w, h, t = P["w"], P["h"], n / P["fps"]; u = t / P["secs"]; C = P.get("cam", {}); e = 1 - (1 - u) ** 2 if C.get("ease") == "out" else float(smooth(u)) if C.get("ease") == "io" else u; z = C.get("push", [1.03, 1.12]); z = z[0] + (z[1] - z[0]) * e; sl = np.array(C.get("slide", [0, 0]), float) * e; at = C.get("at", [.5, .5]); X, Y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32)); out = np.zeros((h, w, 3), np.float32); shut = shut_at(P, t); R = P.get("rain"); front = None
+    for j, L in enumerate(layers):
+        if isinstance(L, dict): from whatifs.skyfx import PIECES; out = PIECES[L["piece"]](out, L, t).astype(np.float32); continue
+        near = L.L.get("near", 0); k = (1 + (z - 1) * (.45 + near)) * L.L.get("size", 1)
+        if hasattr(L, "now"): out = acted(out, L, t, P["fps"], k, at, sl * (near - .3) * w, shut); continue
+        W, H = L.w, L.h; f = max(w / W, h / H) * k; cx, cy = at[0] * W, at[1] * H; ox, oy = sl * (near - .3) * w + np.array(L.L.get("shift", [0, 0])) * w; px, py = (X - at[0] * w - ox) / f + cx, (Y - at[1] * h - oy) / f + cy; px, py = px.astype(np.float32), py.astype(np.float32)
+        if L.F: dx, dy = L.moved(t); sx = cv2.remap(dx, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); sy = cv2.remap(dy, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); px, py = (px - sx).astype(np.float32), (py - sy).astype(np.float32)
+        a = cv2.remap(L.a, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[..., None]
+        if j and P.get("shade"): q = P["shade"]; s = cv2.GaussianBlur(a, (0, 0), w * .012); m = np.float32([[1, 0, q["d"][0] * w + sweep_x(P, t) * w], [0, 1, q["d"][1] * w]]); out *= 1 - q["k"] * cv2.warpAffine(s, m, (w, h))[..., None] * (1 - a)
+        out = out * (1 - a) + cv2.remap(L.seen(t, shut), px, py, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT) * a
+        for i, d in enumerate(L.L.get("dots", [])): dot(out, a, L, d, i, t, f, at, (ox, oy), (w, h), (cx, cy))
+        if R and j < len(layers) - 1: out = rain(out, R, t, 0 if j == 0 else 1, 0)
+    for q in P.get("sweep", []): out = beam(out, q, t)
+    for q in P.get("sparks", []): out = sparks(out, q, t, w)
+    if R: out = rain(out, R, t, 2, 0) if len(layers) == 1 else rain(rain(out, {**R, "n": R["n"] * .5}, t, 1, 0), R, t, 2, 0)
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def acted(out, A, t, fps, k, at, o, shut):
+    """A being in poses (whatifs/poses.py), set on its feet in the place."""
+    from whatifs.poses import smeared
+    h, w = out.shape[:2]; s = A.now(t, fps); L = s.layer; X, Y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32)); I = np.linalg.inv(s.M); X, Y = (X - at[0] * w - o[0]) / k + at[0] * w - s.pos[0], (Y - at[1] * h - o[1]) / k + at[1] * h - s.pos[1]
+    if s.shadow: r = A.P[s.pose]["size"] * h * .34 * (1 - min(.6, s.lift / (.2 * w))); out = out * (1 - s.shadow * (1 - smooth((np.hypot(X / r, (Y - s.lift) / (r * .2)) - .55) / .45))[..., None])
+    px, py = (I[0, 0] * X + I[0, 1] * Y + s.foot[0]).astype(np.float32), (I[1, 0] * X + I[1, 1] * Y + s.foot[1]).astype(np.float32)
+    if L.F: dx, dy = L.moved(t); sx, sy = (cv2.remap(d, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) for d in (dx, dy)); px, py = px - sx, py - sy
+    a = cv2.remap(L.a, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0); c = cv2.remap(L.seen(t, shut), px, py, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    if s.smear: a, c = smeared(a, c, s, w)
+    return out * (1 - a[..., None]) + c * a[..., None]
+
+
+def layer(x, folder, w=1920, h=1080):
+    """One layer of a plan: a piece of the sky, a being in poses, or a painting."""
+    if "piece" in x: return x
+    if "poses" in x: from whatifs.poses import Acts; return Acts(x, folder, h, w)
+    return Layer(x, folder)
+
+
+def sweep_x(P, t):
+    q = (P.get("sweep") or [None])[0]
+    if not q: return 0
+    k = (t - q["t0"]) / (q["t1"] - q["t0"]); return -.05 * math.sin(math.pi * (np.clip(k, 0, 1) - .5))
+
+
+def dot(out, a, L, d, i, t, f, at, o, wh, c):
+    """A red point that crawls over the cloth: drawn on the figure only, and it goes along with the breath."""
+    x = d["at"][0] + d.get("go", .012) * (math.sin(1.7 * t + i * 2.1) + .4 * math.sin(4.3 * t + i)); y = d["at"][1] + d.get("go", .012) * 1.4 * math.sin(1.3 * t + i * 1.3); X, Y = (x * L.w - c[0]) * f + at[0] * wh[0] + o[0], (y * L.h - c[1]) * f + at[1] * wh[1] + o[1]; r = d.get("r", .005) * wh[0]; R = int(r * 7); x0, y0 = int(X) - R, int(Y) - R
+    if x0 < 0 or y0 < 0 or x0 + 2 * R >= wh[0] or y0 + 2 * R >= wh[1]: return
+    yy, xx = np.mgrid[y0:y0 + 2 * R, x0:x0 + 2 * R]; q = np.hypot(xx - X, yy - Y); s = a[y0:y0 + 2 * R, x0:x0 + 2 * R]; b = out[y0:y0 + 2 * R, x0:x0 + 2 * R]; core = np.clip(r - q + .5, 0, 1)[..., None] * s; g = (np.exp(-(q / (r * 2.3)) ** 2) * .8)[..., None] * s; b[:] = np.minimum(255, b + g * np.array([20, 20, 215.0])) * (1 - core) + np.array([70, 60, 255.0]) * core
+
+
+def beam(im, q, t):
+    """A searchlight that sweeps through the picture: what it meets grows bright, the rest steps back a little."""
+    k = (t - q["t0"]) / (q["t1"] - q["t0"])
+    if not 0 <= k <= 1: return im
+    h, w = im.shape[:2]; yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); x = (q["x0"] + (q["x1"] - q["x0"]) * float(smooth(k))) * w; top = q["top"][0] * w, q["top"][1] * h; v = (yy - top[1]) / (h - top[1]); c = top[0] + (x - top[0]) * v; wd = (q["w"] * w) * (.12 + .88 * np.clip(v, 0, 1)); g = (1 - smooth((np.abs(xx - c) / wd - .55) / .45)) * (v > 0) * math.sin(math.pi * k) ** .5; return im * (1 - .12 * math.sin(math.pi * k) + q.get("k", .55) * g[..., None]) + g[..., None] * np.array(q.get("col", [60, 48, 36]), np.float32)
+
+
+def sparks(im, q, t, w):
+    """Glowing splinters thrown from one place; they fall and go out."""
+    h = im.shape[0]; g = np.random.RandomState(q.get("seed", 5)); N = q["n"]; A, V, B, S = g.rand(N) * 2 * np.pi, .25 + .75 * g.rand(N), g.rand(N), .5 + g.rand(N); o = np.zeros_like(im); life = q.get("life", .7)
+    for a, v, b, s in zip(A, V, B, S):
+        k = ((t + b * life * 3) % life) / life; D = v * q["speed"] * (1 - (1 - k) ** 2); p = lambda e: (int((q["at"][0] + math.cos(a) * D * e) * w * 16), int((q["at"][1] * h + (math.sin(a) * D * e + .10 * k * k) * w) * 16)); cv2.line(o, p(.86), p(1), [c * (1 - k) for c in q.get("col", [90, 215, 255])], max(1, int(s * .0022 * w)), cv2.LINE_AA, 4)
+    return im + o + .8 * cv2.GaussianBlur(o, (0, 0), w * .004)
+
+
+def main(plan, out, a=None, b=None):
+    P = json.load(open(plan, encoding="utf-8")); os.makedirs(out, exist_ok=True); L = [layer(x, os.path.dirname(os.path.abspath(plan)), P["w"], P["h"]) for x in P["layers"]]; N = int(round(P["secs"] * P["fps"]))
+    at = [int(x) for x in a.split(",")] if a and "," in a else range(int(a or 0), min(N, int(b or N)))
+    for n in at: cv2.imwrite(os.path.join(out, f"f{n:05d}.jpg"), draw(P, L, n), [cv2.IMWRITE_JPEG_QUALITY, 95])
+
+
+if __name__ == "__main__": main(*sys.argv[1:])

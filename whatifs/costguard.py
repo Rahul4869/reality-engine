@@ -568,12 +568,20 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
     L.append(_step_line("voices", "the voices, by the second", 1, CF.voice_inr(sec - float(silent_s or 0), voice_cheap), "tts", "storyvoice.speak",
                         most_unit=CF.voice_inr(sec - float(silent_s or 0), voice_cheap, most=True)))
     pic = CF.picture_inr()
-    L.append(_step_line("pictures", "the pictures the film buys, the wide seller at its bound", CF.pictures_most({}) if pictures is None else int(pictures), pic, "visuals", "sellers.buy"))
     from whatifs import storyrun as STR
     look = STR.look_inr()
-    if S("PLACE_SKINS_ON", bool):
-        cap = max(0, S("SKINS_FILM_MAX", int))
-        L.append(_step_line("skins", "painted places: a new skin a place and light, looked at once, one more try on a no; kept skins are never bought again", cap, pic + look, "visuals", "sellers.buy+models.ask_vision+models.ask", most_n=2 * cap, most_unit=pic + 2 * look))
+    if S("PAINTED_ON", bool):      # painted sheets (paintbuy): one wide sheet a four fields, bought once and kept; it replaces the pictures and the skins lines, which are not bought for a painted film
+        import math as _math
+        from whatifs import paintbuy as PB
+        fields_n = (CF.pictures_most({}) if pictures is None else int(pictures)) + (max(0, S("SKINS_FILM_MAX", int)) if S("PLACE_SKINS_ON", bool) else 0)
+        n_sheets = int(_math.ceil(fields_n / 4)) if fields_n > 0 else 0
+        unit = PB.sheet_inr() + look
+        L.append(_step_line("painted_sheets", "painted sheets: one wide picture of four fields a sheet, cut, checked and measured once; a bad sheet ordered once more with its fault named, then given up; kept sheets are never bought again", n_sheets, unit, "visuals", "sellers.buy+models.ask_vision", most_n=2 * n_sheets, most_unit=unit))
+    else:
+        L.append(_step_line("pictures", "the pictures the film buys, the wide seller at its bound", CF.pictures_most({}) if pictures is None else int(pictures), pic, "visuals", "sellers.buy"))
+        if S("PLACE_SKINS_ON", bool):
+            cap = max(0, S("SKINS_FILM_MAX", int))
+            L.append(_step_line("skins", "painted places: a new skin a place and light, looked at once, one more try on a no; kept skins are never bought again", cap, pic + look, "visuals", "sellers.buy+models.ask_vision+models.ask", most_n=2 * cap, most_unit=pic + 2 * look))
     loud = S("LOUD_COVER_ON", bool)
     if loud:
         from whatifs import loudcover as LC
