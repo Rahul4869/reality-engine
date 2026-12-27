@@ -26,7 +26,7 @@ def _frames(p, sheet, out, gl):
     """'' = every frame of the paper lies in the folder out; else why not (draw.mjs's own last line)."""
     left = max(30, int(p["until"] - time.time()))
     try: r = subprocess.run(["node", os.path.join(STAGE, "draw.mjs"), f"paper={sheet}", f"out={out}", "from=0", f"to={p['frames']}", f"procs={CORES}", f"limit={left}", f"gl={gl}"], capture_output=True, text=True,
-                            encoding="utf-8", errors="replace", timeout=left + 60, env=dict(os.environ, STAGE_FONT=os.path.join(STAGE, "Anton-Regular.ttf")))
+                            encoding="utf-8", errors="replace", timeout=left + 60, env=dict(os.environ, STAGE_FONT=os.path.join(STAGE, "Anton-Regular.ttf"), STAGE_PAINTED=os.path.join(STAGE, "painted")))
     except subprocess.TimeoutExpired: return "late"
     try: got = json.loads([x for x in r.stdout.splitlines() if x.strip()][-1]); return f"{got['missing']} missing, {got['black']} black: {got.get('why') or ''}"[:200] if got["missing"] or got["black"] else ""
     except (IndexError, KeyError, TypeError, ValueError): return "no report"

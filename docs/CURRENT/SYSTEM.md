@@ -291,6 +291,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 ## 7. Jobs (`.github/workflows/`)
 | file | name | schedule (cron, UTC) | other triggers | cli commands |
 |---|---|---|---|---|
+| art_in.yml | Art in | - | workflow_dispatch | - |
 | bakeoff.yml | Model bake-off | - | workflow_dispatch | bakeoff |
 | brief.yml | Monthly Brief | 15 6 1 * * | workflow_dispatch | brief |
 | calibrate.yml | Calibrate the film judge | - | workflow_dispatch | - |
@@ -740,6 +741,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/org/strategy.py | Strategy (D1): the loop - a rule book as data, at most one decision a day, each a ticket told to him with an Undo. |
 | whatifs/org/verdicts.py | His verdict (D13): one row and one tap a release on tab Owner_Verdicts - his tap is the strongest label, the judged floor is scored against it and the videos he approved are its references. |
 | whatifs/org/wraps.py | Department wrappers: what each wrapped production step reports about its own output (measures, lessons, problem memos) when it runs under the department runner. |
+| tools/art_in.py | THE HAND-IN OF PAINTED PICTURES: every asset of the repository's DRAFT release named "painted" (seen only with contents: write, never public) is checked (a painted, head or head-list name, under 12 MB, a png that opens) and put into the pipeline's Drive under its own name, replacing an older one of the same name; one line says how many were new, replaced and refused, with why. |
 | tools/atmos_bench.py | Render performance check: times one still shot through the real render path with the atmosphere layer off and on (run: python tools/atmos_bench.py [seconds]). |
 | tools/ci_report.py | CI report: turns the unit-test or rehearsal log of GitHub's Checks into annotations on the run page (readable without a sign-in), so a red run names its cause and a green run shows its totals and the rehearsal's episode id. |
 | tools/cutout.py | A cut-out for the story road by hand: takes the plain ground away round a thing that was drawn alone on it. |

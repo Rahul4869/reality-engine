@@ -5,9 +5,10 @@ from __future__ import annotations
 import contextlib, glob, hashlib, json, os, re, shutil, subprocess, tempfile
 
 from whatifs import comicshots as CS, stagerows as SR
-from whatifs.core import S
+from whatifs.core import S, log, scrub
 
 STAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stage")
+_SKIN_USED = []      # while laid_own lays a film's pictures: its script["skins"]["used"] (files() and the missing check read it, never the disk)
 LAST = {"drawn": [], "kept": [], "notes": [], "rows": {}, "lacks": {}, "faults": [], "own_faults": []}      # what the last film() did: the scenes it drew, the scenes it found made, what it noted, the drawer's note of each row, the places and spots a scene lacked (by its first row), the paper's faults, the written own scenes the drawer could not use (their moment's number in each)
 
 
@@ -34,12 +35,62 @@ def clear_own(files):
         OW.clear(STAGE)
 
 
+def _used_of(v):
+    """A skins record (or a plain list of names) as a list of names."""
+    if isinstance(v, dict): v = v.get("used")
+    return [str(x) for x in v if isinstance(x, str) and x] if isinstance(v, (list, tuple)) else []
+
+
+def _scene_extras(rows, groups, k, used):
+    """The listed pictures of scene k: the painted skins of ITS places and lights (front, far, floor) and the heads of ITS persons,
+    only those in `used` (the script's list, never what lies on this disk), in a fixed order every machine computes alike."""
+    from whatifs import skins as SK
+    have, out, persons = set(used), [], []
+    for i in groups[k]:
+        r = rows[i] if 0 <= i < len(rows) and isinstance(rows[i], dict) else {}
+        for place in (r.get("place"), r.get("set")):
+            if not place: continue
+            for kind in SK.KINDS:
+                n = SK.name(place, r.get("light") or "day", kind)
+                if n in have and n not in out: out.append(n)
+        for p in r.get("who") or []:
+            if isinstance(p, dict) and p.get("person"):
+                s = SK._slug(p["person"])
+                if s not in persons: persons.append(s)
+    for n in used:
+        m = SK.HEAD_NAME.match(n) or SK.HEADS_NAME.match(n)
+        if m and m.group(1) in persons and n not in out: out.append(n)
+    return out
+
+
+def missing_pictures(rows, k, used=None):
+    """The listed pictures of scene k that are not laid in STAGE/painted where the drawer looks. No laid film (used empty): none."""
+    used = _used_of(_SKIN_USED if used is None else used)
+    if not used: return []
+    folder = os.path.join(STAGE, "painted")
+    return [n for n in _scene_extras(rows, scenes(rows), k, used) if not os.path.isfile(os.path.join(folder, n))]
+
+
 @contextlib.contextmanager
 def laid_own(script):
-    """The film's written own scenes laid in the stage folder for the drawing inside, and taken away after, however it ends."""
+    """The film's written own scenes laid in the stage folder for the drawing inside, and taken away after, however it ends.
+    Its painted pictures and heads (skins.lay, never bought here) are laid in STAGE/painted at the same time and taken away too."""
     files = lay_own(script)
-    try: yield
-    finally: clear_own(files)
+    global _SKIN_USED
+    prev = _SKIN_USED
+    try:
+        from whatifs import skins as SK
+        try: SK.lay(script, STAGE)
+        except Exception as e: log(f"the painted pictures were not laid ({scrub(e)[:100]})", "WARN")
+        _SKIN_USED = SK.used_names(script)
+        yield
+    finally:
+        _SKIN_USED = prev
+        try:
+            from whatifs import skins as SK
+            SK.unlay(STAGE)
+        except Exception: pass
+        clear_own(files)
 
 SHAPE = "scale=in_range=full:out_range=limited,format=yuv420p,setparams=colorspace=unknown"      # a JPEG is full range; the other pieces of a film are not, and they are joined as they are
 scenes = CS.scenes      # [[row indices]]: the rows in a row with one place
@@ -411,7 +462,7 @@ def run_draw(paper, out, a, b, procs=2, gl="", limit=5000, size=(), more=()):
     """Frames a to b of a scene paper into the folder out, by draw.mjs; its last line says how it went."""
     ready()
     cmd = ["node", os.path.join(STAGE, "draw.mjs"), f"paper={paper}", f"out={out}", f"from={a}", f"to={b}", f"procs={procs}", f"limit={limit}", *([f"gl={gl}"] if gl else []), *([f"w={size[0]}", f"h={size[1]}"] if size else []), *more]
-    try: r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=limit + 120)      # a little more: the drawer stops itself first
+    try: r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=limit + 120, env=dict(os.environ, STAGE_PAINTED=os.path.join(STAGE, "painted")))      # a little more: the drawer stops itself first; the painted pictures lie in STAGE/painted where the drawer looks
     except subprocess.TimeoutExpired: raise NotDrawn(f"the drawer did not end within {limit + 120} seconds")
     lines = [x for x in (r.stdout or "").splitlines() if x.strip()]
     try: got = json.loads(lines[-1]); missing, black = int(got["missing"]), int(got["black"])
@@ -442,11 +493,26 @@ def own_mark(shots):
     return h.hexdigest()[:12] if names else ""
 
 
-def files(rows, clock, fps=SR.FPS, size=()):
-    """The file name of each scene: the same name = the same pictures (its paper and the drawer's code are in it)."""
+def files(rows, clock, fps=SR.FPS, size=(), skins=None):
+    """The file name of each scene: the same name = the same pictures (its paper and the drawer's code are in it). A scene's name also
+    carries the names of the listed painted pictures and heads of ITS place and light and ITS persons (skins = the film's used list;
+    None = the laid film's, from laid_own): a painted picture that changes draws the scene anew, on every machine alike. A scene
+    with none of them keeps exactly the name it had without skins."""
     P = [paper(rows, clock, k, fps) for k in range(len(scenes(rows)))]
+    groups = scenes(rows); used = _used_of(_SKIN_USED if skins is None else skins)
+    extras = [_scene_extras(rows, groups, k, used) if used else [] for k in range(len(P))]
     tag = "" if not size or tuple(size) == (1920, 1080) else f"|{size[0]}x{size[1]}"
-    return [f"scene{k:03d}_" + hashlib.md5((json.dumps(p, sort_keys=True) + stage_mark(p["place"]) + own_mark(p["shots"]) + tag).encode()).hexdigest()[:12] + ".mp4" for k, p in enumerate(P)]
+    out = []
+    for k, p in enumerate(P):
+        ex = list(extras[k]); shots = p.get("shots") or []
+        def add(j):
+            for n in extras[j]:
+                if n not in ex: ex.append(n)
+        if k > 0 and shots and (shots[0].get("camera") or {}).get("join") == "dive": add(k - 1)      # a dive mixes the neighbour's picture in
+        if k + 1 < len(P) and shots and shots[-1].get("dive_out"): add(k + 1)
+        extra = "|painted:" + ",".join(ex) if ex else ""
+        out.append(f"scene{k:03d}_" + hashlib.md5((json.dumps(p, sort_keys=True) + stage_mark(p["place"]) + own_mark(p["shots"]) + tag + extra).encode()).hexdigest()[:12] + ".mp4")
+    return out
 
 
 def shares(rows, clock, n, fps=SR.FPS):
@@ -457,7 +523,9 @@ def shares(rows, clock, n, fps=SR.FPS):
 
 
 def draw(rows, clock, k, path, fps=SR.FPS, size=()):
-    """Scene k alone, into path. size = drawn smaller and enlarged to the film's own shape (where a machine's minutes are counted)."""
+    """Scene k alone, into path. size = drawn smaller and enlarged to the film's own shape (where a machine's minutes are counted).
+    A listed painted picture that could not be brought is not drawn plain in silence: NotDrawn names it."""
+    if miss := missing_pictures(rows, k): raise NotDrawn(f"the painted picture {miss[0]} is missing")
     _draw_scene(paper(rows, clock, k, fps), path, None, **({"size": size} if size else {}))
 
 
@@ -508,7 +576,9 @@ def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None,
         if k not in mine: continue
         if os.path.isfile(path): LAST["kept"].append(k)
         else:
-            try: _draw_scene(p, path, procs, size=sz)
+            try:
+                if miss := missing_pictures(rows, k): raise NotDrawn(f"the painted picture {miss[0]} is missing")
+                _draw_scene(p, path, procs, size=sz)
             except NotDrawn as e: raise NotDrawn(f"scene {k} ({p['place']}): {e}") from e
             LAST["drawn"].append(k)
             for n in os.listdir(parts):

@@ -39,12 +39,29 @@ def road(p):
     if int(p.get("draws") or 0) >= STARTS - 1 or p.get("no_modal") == int(p.get("rounds") or 0): return "machines"
     return where(MT.repo_public())
 
-def _ask(p, left, now):
+def _drop_lost(p, script, wd):
+    """Before a NEW start is asked: drop from the film's "used" every painted or head picture the kept store no longer holds, and keep
+    the script, so the next start draws those scenes plain instead of failing on a lost picture for ever. A film never stops for one."""
+    if not isinstance(script, dict) or not wd: return
+    rec = script.get("skins"); used = rec.get("used") if isinstance(rec, dict) else None
+    if not used: return
+    from whatifs import skins as SK
+    lost = [n for n in used if not SK.in_store(n)]
+    if not lost: return
+    rec["used"] = [n for n in used if n not in lost]
+    os.makedirs(wd, exist_ok=True)
+    with open(os.path.join(wd, "script.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(script, f)
+    SF._store(p, "script", wd, ["script.json"])
+    log(f"stage: {p['id']}: {len(lost)} painted picture(s) are no longer kept and leave its list: {', '.join(str(x) for x in lost)}", "WARN", p["id"])
+
+
+def _ask(p, left, now, script=None, wd=None):
     """The machines are asked for what is missing, when GitHub's month has the room; it always ends in Waits."""
     from whatifs import builds as BLD, machine_time as MT
     way = road(p); r = MT.reading(now)
     if MT.repo_public() is False and r["fresh"] and r["used"] <= r["limit"] + 0.5 and r["left"] - JOB_USD[way] < r["reserve"]:      # as machine_time.room asks it
         why = f"USD {r['left']:.2f} of machine time is left this month and the clock needs USD {r['reserve']:.2f}"; MT.held("produce", why); raise SF.Waits(f"no machine time for its pictures: {why}")
+    _drop_lost(p, script, wd)
     if not BLD.dispatch("stage.yml", {"film": p["id"], "road": way}): raise SF.Waits("the drawing machines did not start: the next job asks again")
     p.update(drawing=iso(now), draws=int(p.get("draws") or 0) + 1); _keep(p); raise SF.Waits(f"its pictures are being drawn: {len(left)} scenes on the road {way}")
 
@@ -66,7 +83,7 @@ def _scenes(p, script, v, wd, now=None):
     if out and now - out < dt.timedelta(hours=WAIT_H): raise SF.Waits(f"its pictures are being drawn: {len(left)} scenes are still to come")
     if out and int(p.get("draws") or 0) >= STARTS and now - out < dt.timedelta(hours=LAST_H): raise SF.Waits("its pictures: the last start may still be drawing")
     if int(p.get("draws") or 0) >= STARTS: raise SF.Held(f"the drawing machines were started three times and {len(left)} of its scenes are still missing")
-    _ask(p, left, now)
+    _ask(p, left, now, script, wd)
 
 def again(p, k):
     """The check found scene k broken: what is kept of it no longer counts, so the machines draw it anew (the archive itself stays in Drive)."""
@@ -106,7 +123,13 @@ def _cloud(film, now, p, wd, rows, clock):
     from whatifs import freemotion as FM
     names = _names(rows, clock); left = _missing(p, rows, clock)
     if not left: return {"ok": True, "made": 0, "failed": []}
-    def no(why): p.update(no_modal=int(p.get("rounds") or 0)); _keep(p); log(f"stage: {film}: Modal draws nothing ({why}); GitHub's machines are asked", "WARN", film); return {"ok": False, "why": why, "made": 0, "failed": left}
+    all_left = list(left)
+    lost = {k: v for k, v in ((k, CG.missing_pictures(rows, k)) for k in left) if v}
+    if lost:      # a listed picture that could not be brought: Modal is not asked for that scene; GitHub's machines draw it (and the next start drops the lost name)
+        for k, v in lost.items(): log(f"stage: {film}: scene {k} is left to the machines: the painted picture {v[0]} is missing", "WARN", film)
+        left = [k for k in left if k not in lost]
+    def no(why): p.update(no_modal=int(p.get("rounds") or 0)); _keep(p); log(f"stage: {film}: Modal draws nothing ({why}); GitHub's machines are asked", "WARN", film); return {"ok": False, "why": why, "made": 0, "failed": all_left}
+    if not left: return no("a painted picture is missing")
     if not (all(os.environ.get(k) for k in FM.KEYS) and FM._py()): return no("key")
     papers = {k: CG.paper(rows, clock, k) for k in left}; jobs = [{"i": k, "paper": q, "frames": q["frames"], "code": CG.code_words(q["fps"])} for k, q in sorted(papers.items(), key=lambda x: -x[1]["frames"])]
     room = min(FM.credit_left(), CD.USD_MOST); need = CD.film_usd(jobs)
@@ -135,10 +158,10 @@ def _cloud(film, now, p, wd, rows, clock):
         try:
             with open(os.path.join(d, "report.json")) as f: r = json.load(f)
         except (OSError, ValueError): pass
-        why = str(r.get("why") or ""); bad = [k for k in left if k not in made]; faults = {k: str((r.get("scenes") or {}).get(str(k), {}).get("fault") or "") for k in bad}
+        why = str(r.get("why") or ""); bad = [k for k in all_left if k not in made]; faults = {k: str((r.get("scenes") or {}).get(str(k), {}).get("fault") or "") for k in bad}
         row = {"state": "closed", "used": len(made), "usd": round(float(r["usd"]), 4) if r.get("closed") else most, "why": why or " ".join(f"{k}:{x[:40]}" for k, x in faults.items() if x), "closed": iso()}
         if not store().update(FM.TAB, "run", run, row): log("stage: the run's row was not closed; it stays at its most", "WARN", film)
-        log(f"stage: {film}: {len(made)} of {len(left)} scenes came home, USD {row['usd']:.2f} counted" + (f" ({row['why']})" if row["why"] else ""), "INFO", film)
+        log(f"stage: {film}: {len(made)} of {len(all_left)} scenes came home, USD {row['usd']:.2f} counted" + (f" ({row['why']})" if row["why"] else ""), "INFO", film)
         if not made: return no(why or "nothing came home")
         return {"ok": not bad, "made": len(made), "failed": bad}
     finally: shutil.rmtree(d, ignore_errors=True)
@@ -164,13 +187,13 @@ def done(film, now=None):
     from whatifs import builds as BLD
     now = now or now_utc(); p, why = _film(film, now)
     if not p: log(f"stage: {why}"); return False
-    rows, clock, script = _load(p, os.path.join(WORK, f"{p['id']}_done"))
+    wd = os.path.join(WORK, f"{p['id']}_done"); rows, clock, script = _load(p, wd)
     with CG.laid_own(script):
         left = _missing(p, rows, clock)
         if left:
             log(f"stage: {p['id']}: {len(left)} scenes are missing", "WARN", p["id"])
             if int(p.get("draws") or 0) < STARTS:
-                try: _ask(p, left, now)
+                try: _ask(p, left, now, script, wd)
                 except SF.Waits as x: log(f"stage: {p['id']}: {x}", "INFO", p["id"])
             return False
         return bool(BLD.dispatch("special.yml", {"kind": "set", **({"rehearse": "true"} if p.get("hand") else {})}))

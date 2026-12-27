@@ -1,11 +1,16 @@
 """PAINTED SKINS FOR OUR STAGE: each place and light of a stage film gets painted front, far and floor skins, bought once, kept in Drive for ever and copied into every film that uses the place. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, os, re
+import json, os, re, shutil
 
-from whatifs.core import S, log, scrub
+from whatifs.core import S, WORK, log, scrub
 
 KINDS = ("front", "far", "floor")          # in the order they are bought
 LIGHT_ORDER = ("day", "evening", "night", "morning", "rain", "packed")
+HEAD_VIEWS = ("front", "three", "side")
+HEAD_FEELINGS = ("sly", "joy", "angry", "shocked", "worried", "tender", "strain", "tired", "closed")
+PAINTED_NAME = re.compile(r"^painted_[a-z0-9_]+_[a-z0-9_]+_(?:front|far|floor)\.png$")
+HEAD_NAME = re.compile(r"^head_(.+)_(?:front|three|side)_(?:sly|joy|angry|shocked|worried|tender|strain|tired|closed)\.png$")
+HEADS_NAME = re.compile(r"^heads_(.+)_(?:front|three|side)\.json$")
 WORDS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "SKIN_WORDS.json")
 PLACES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stage", "places.json")
 _WORDS = None
@@ -145,6 +150,120 @@ def _keep(fname, path):
     except Exception as e:
         log(f"the skin {fname} was not kept in Drive ({scrub(e)[:100]}): a later film may buy it again", "WARN")
         return False
+
+
+def used_names(script):
+    """The painted and head picture names this film uses: script["skins"]["used"], in order, without repeats."""
+    v = (script or {}).get("skins") if isinstance(script, dict) else None
+    used = v.get("used") if isinstance(v, dict) else None
+    out = []
+    for n in used or []:
+        if isinstance(n, str) and n and n not in out: out.append(n)
+    return out
+
+
+def _painted_dir(folder):
+    """The painted folder of a stage folder (a painted folder itself is taken as it is)."""
+    folder = str(folder or "")
+    return folder if os.path.basename(folder.rstrip(os.sep)) == "painted" else os.path.join(folder, "painted")
+
+
+def _empty_dir(d):
+    os.makedirs(d, exist_ok=True)
+    for n in os.listdir(d):
+        p = os.path.join(d, n)
+        if os.path.isdir(p) and not os.path.islink(p): shutil.rmtree(p, ignore_errors=True)
+        else:
+            try: os.remove(p)
+            except OSError: pass
+
+
+def lay(script, folder):
+    """Every picture in script["skins"]["used"], fetched from the kept store into <stage>/painted (three tries each, never bought);
+    the folder is emptied first, so no earlier film's picture survives. A copy kept between calls in WORK/painted_kept saves the second
+    download on this machine. Returns the names it could not bring."""
+    dest_dir = _painted_dir(folder); used = used_names(script)
+    try:
+        _empty_dir(dest_dir)
+    except Exception as e:
+        log(f"the painted folder was not emptied ({scrub(e)[:100]})", "WARN"); return list(used)
+    kept_dir = os.path.join(WORK, "painted_kept"); missing = []
+    for name in used:
+        base = os.path.basename(name)
+        if base != name or not base:
+            missing.append(name); continue
+        dest, kept = os.path.join(dest_dir, base), os.path.join(kept_dir, base)
+        try:
+            if os.path.isfile(kept) and os.path.getsize(kept) > 0:
+                shutil.copyfile(kept, dest); continue
+            os.makedirs(kept_dir, exist_ok=True)
+            if any(_fetch(base, kept) for _ in range(3)): shutil.copyfile(kept, dest)
+            else: missing.append(base)
+        except Exception as e:
+            log(f"the kept picture {base} was not laid ({scrub(e)[:100]})", "WARN"); missing.append(base)
+    return missing
+
+
+def unlay(folder):
+    """Take the laid painted folder away again (comicstage.laid_own's finally, however the drawing ended)."""
+    shutil.rmtree(_painted_dir(folder), ignore_errors=True)
+
+
+def in_store(name):
+    """Does the kept store still hold `name`? A store that cannot be asked counts as holding it: a picture is never dropped on a momentary fault."""
+    try:
+        from whatifs import storymask as MASK
+        return bool(MASK._in_store(os.path.basename(str(name or ""))))
+    except Exception as e:
+        log(f"the kept picture {name} was not looked for in Drive ({scrub(e)[:100]})", "WARN"); return True
+
+
+def _persons_of(rows):
+    out = []
+    for r in rows or []:
+        if not isinstance(r, dict): continue
+        for p in r.get("who") or []:
+            if isinstance(p, dict) and p.get("person"):
+                s = _slug(p["person"])
+                if s not in out: out.append(s)
+    return out
+
+
+def _store_head_names():
+    """One listing of the kept store by the beginning of a name ("head"): the handed-in head pictures and their lists by name.
+    Offline the store search answers names; on Drive it answers ids only, so there the listing itself asks for the names."""
+    try:
+        from whatifs import core as CORE, storymask as MASK
+        if CORE.FAKE: return [str(x) for x in MASK._in_store("head", True) or []]
+        import requests
+        home = S("DRIVE_FOLDER_ID")
+        q = "name contains 'head' and trashed = false" + (f" and '{home}' in parents" if home else "")
+        names, page = [], None
+        while True:
+            params = {"q": q, "fields": "nextPageToken,files(id,name)", "pageSize": 1000, **({"pageToken": page} if page else {})}
+            r = requests.get("https://www.googleapis.com/drive/v3/files", headers=CORE.gdrive_headers(), params=params, timeout=30); r.raise_for_status()
+            got = r.json(); names += [str(f.get("name") or "") for f in got.get("files") or []]
+            page = got.get("nextPageToken")
+            if not page: return [n for n in names if n.startswith("head")]
+    except Exception as e:
+        log(f"the handed-in heads were not listed ({scrub(e)[:100]})", "WARN"); return []
+
+
+def _heads_for(rows):
+    """The handed-in heads of this film's persons: for each view whose heads_<person>_<view>.json the store holds, that list and its
+    head_<person>_<view>_<feeling>.png pictures in the store. Never bought: they are handed in (tools/art_in.py)."""
+    persons = _persons_of(rows)
+    if not persons: return []
+    have = set(_store_head_names()); out = []
+    for person in persons:
+        for view in HEAD_VIEWS:
+            js = f"heads_{person}_{view}.json"
+            if js not in have: continue
+            out.append(js)
+            for feeling in HEAD_FEELINGS:
+                n = f"head_{person}_{view}_{feeling}.png"
+                if n in have: out.append(n)
+    return out
 
 
 def _fault_of(r, hint=""):
@@ -301,7 +420,8 @@ def ensure(p, script, wd, buy=None, look=None, ask=None, pays=None):
     {"used": [names in the film folder], "bought": [names bought for this film], "inr": rupees}.
     What is already kept is copied and never bought again; missing skins are bought in wanted() order up to
     SKINS_FILM_MAX, each inside the film purse (pays(need_inr), or the film's own stop for a plain call) and
-    looked at once, with one more try on a no. A film never waits or stops for a skin."""
+    looked at once, with one more try on a no. A film never waits or stops for a skin. The handed-in heads of its persons (whose
+    heads_<person>_<view>.json the store holds, one listing) join "used" too and are never bought."""
     if not on():
         return {"used": [], "bought": [], "inr": 0.0}
     ep = str(p.get("id") or "") if isinstance(p, dict) else str(p or "")
@@ -376,4 +496,11 @@ def ensure(p, script, wd, buy=None, look=None, ask=None, pays=None):
             _away(dest)
             log(f"the skin {w['file']} was refused twice ({fault}): its place stays as it is drawn today", "WARN", ep)
             break
-    return {"used": [w["file"] for w in want if w["file"] in have], "bought": bought, "inr": round(spent, 2)}
+    heads = _heads_for((script or {}).get("rows") or [])
+    for n in heads:      # copied into the film folder like a kept skin; lay fetches them again on the drawing machines
+        dest = os.path.join(wd, n)
+        if not os.path.exists(dest): _fetch(n, dest)
+    used = [w["file"] for w in want if w["file"] in have]
+    for n in heads:
+        if n not in used: used.append(n)
+    return {"used": used, "bought": bought, "inr": round(spent, 2)}

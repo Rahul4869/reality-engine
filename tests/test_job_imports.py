@@ -29,6 +29,7 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("preview.yml", "decide"): ["previewdecide", "snapshot"], ("research.yml", "run"): ["research", "research_new_models", "snapshot"], ("sheets.yml", "sheets"): ["sheets", "snapshot"],
              ("upload_check.yml", "check"): ["upload_check", "snapshot"], ("wa_setup.yml", "setup"): ["wa_templates"],
              ("repair.yml", "repair"): ["plan_guard_imports", "repair_imports"], ("google_signin.yml", "signin"): ["signin_imports"],
+             ("art_in.yml", "handin"): ["art_in_imports"],      # THE PAINTED HAND-IN (27 Dec 2026): tools/art_in.py under its own hand-written line (requests, pillow)
              ("pipeline.yml", "release"): ["release"],          # LONG L7 (G4): the long video's release step under its own line (no ffmpeg, no torch)
              ("sample.yml", "gate"): ["gate"], ("sample.yml", "send"): ["send"], ("sample.yml", "book"): ["book"],      # M0: main's whatifs.samples on the test card and ledger
              ("free_motion.yml", "proof"): ["free_proof"],      # FREE MOTION (22 Dec 2026): the hand-started proof over the stand-in of the free machine's client
@@ -193,6 +194,7 @@ for scenario in SCEN:
             CG._draw_scene = drawn; assert SJ.cloud("SCJOB")["why"] == "key"; assert [SJ.part("SCJOB", k)["ok"] for k in range(4)] == [True] * 4; SJ.done("SCJOB"); assert SJ._shape("no.mp4") == (0, 0, 0)
         _record(scenario, go)
     elif scenario == "signin_imports": _record(scenario, lambda: importlib.import_module("tools.google_signin"))
+    elif scenario == "art_in_imports": _record(scenario, lambda: importlib.import_module("tools.art_in"))
     elif scenario == "release":                             # LONG L7 (G4): a SCHEDULED long video that YouTube shows public is released (comment, carousel, LIVE);
         import subprocess as _sp                            # a program the release job does not install (ffmpeg, ffprobe, espeak) is red like a blocked import
         from whatifs import publish as PUB
