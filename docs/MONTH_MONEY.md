@@ -4,32 +4,34 @@ Made by the code, with the cells of the start day (`whatifs/costguard.py`, `paid
 
 ## One long film
 
-| step | count | usual (Rs) | at most (Rs) |
-|---|---|---|---|
-| the writer's step spine: 1 call(s) | 1 | 28.00 | 65.44 |
-| the writer's step guess: 3 call(s) | 3 | 7.00 | 74.39 |
-| the writer's step strangers: 2 call(s) | 2 | 7.00 | 51.93 |
-| the writer's step mend: 1 call(s) | 1 | 18.00 | 55.44 |
-| the writer's step words: 3 call(s) | 3 | 60.00 | 172.31 |
-| the writer's step weak: 1 call(s) | 1 | 14.00 | 51.44 |
-| the writer's step readers: 2 call(s) | 2 | 12.00 | 56.93 |
-| the writer's step bored: 1 call(s) | 1 | 14.00 | 51.44 |
-| the writer's step thumb_check: 1 call(s) | 1 | 4.00 | 22.72 |
-| the writer's step shots: 3 call(s) | 3 | 31.00 | 87.16 |
-| the writer's step reshoot: 1 call(s) | 1 | 7.00 | 25.72 |
-| the writer's step promise: 1 call(s) | 1 | 12.00 | 49.44 |
-| the writer's step promise_pick: 1 call(s) | 1 | 4.00 | 26.46 |
-| one mend of the paper by the film's laws, usually; repairs at most | 1 | 18.02 | 36.04 |
-| two plots compete and one is chosen blind (the further spine and the choice between them) | 1 | 40.00 | 40.00 |
-| the rooms of a stage film: the set of each place, with the two covers ordered in the same call | 1 | 4.00 | 22.72 |
-| the voices, by the second | 1 | 84.24 | 168.48 |
-| the pictures the film buys, the wide seller at its bound | 0 | 0.00 | 0.00 |
-| painted places: a new skin a place and light, looked at once, one more try on a no; kept skins are never bought again | 14 | 116.76 | 270.48 |
-| the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed | 1 | 36.38 | 69.74 |
-| the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most | 0 | 0.00 | 25.02 |
-| the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 53.54 | 321.24 |
-| one long film, painted places apart | | 454.18 | 1,474.06 |
-| its stop (the most one film may cost) | | | 450 |
+Written ahead, a paper's Claude steps go through Message Batches at half price; due at once, every step is asked directly at full price. Both roads stand below.
+
+| step | count | usual, due at once (Rs) | usual, written ahead (Rs) | at most, due at once (Rs) | at most, written ahead (Rs) |
+|---|---|---|---|---|---|
+| the writer's step spine: 1 call(s) | 1 | 28.00 | 14.00 | 65.44 | 32.72 |
+| the writer's step guess: 3 call(s) | 3 | 7.00 | 5.83 | 74.39 | 61.99 |
+| the writer's step strangers: 2 call(s) | 2 | 7.00 | 5.25 | 51.93 | 38.95 |
+| the writer's step mend: 1 call(s) | 1 | 18.00 | 9.00 | 55.44 | 27.72 |
+| the writer's step words: 3 call(s) | 3 | 60.00 | 30.00 | 172.31 | 86.16 |
+| the writer's step weak: 1 call(s) | 1 | 14.00 | 7.00 | 51.44 | 25.72 |
+| the writer's step readers: 2 call(s) | 2 | 12.00 | 9.00 | 56.93 | 42.70 |
+| the writer's step bored: 1 call(s) | 1 | 14.00 | 7.00 | 51.44 | 25.72 |
+| the writer's step thumb_check: 1 call(s) | 1 | 4.00 | 2.00 | 22.72 | 11.36 |
+| the writer's step shots: 3 call(s) | 3 | 31.00 | 15.50 | 87.16 | 43.58 |
+| the writer's step reshoot: 1 call(s) | 1 | 7.00 | 3.50 | 25.72 | 12.86 |
+| the writer's step promise: 1 call(s) | 1 | 12.00 | 6.00 | 49.44 | 24.72 |
+| the writer's step promise_pick: 1 call(s) | 1 | 4.00 | 4.00 | 26.46 | 26.46 |
+| one mend of the paper by the film's laws, usually; repairs at most | 1 | 18.02 | 9.01 | 36.04 | 18.02 |
+| two plots compete and one is chosen blind (the further spine and the choice between them) | 1 | 40.00 | 23.00 | 40.00 | 23.00 |
+| the rooms of a stage film: the set of each place, with the two covers ordered in the same call | 1 | 4.00 | 2.00 | 22.72 | 11.36 |
+| the voices, by the second | 1 | 84.24 | 84.24 | 168.48 | 168.48 |
+| the pictures the film buys, the wide seller at its bound | 0 | 0.00 | 0.00 | 0.00 | 0.00 |
+| painted places: a new skin a place and light, looked at once, one more try on a no; kept skins are never bought again | 14 | 116.76 | 116.76 | 270.48 | 270.48 |
+| the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed | 1 | 36.38 | 36.38 | 69.74 | 69.74 |
+| the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most | 0 | 0.00 | 0.00 | 25.02 | 25.02 |
+| the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 53.54 | 53.54 | 321.24 | 321.24 |
+| one long film, painted places apart | | 454.18 | 326.25 | 1,474.06 | 1,097.52 |
+| its stop (the most one film may cost) | | | | | 450 |
 
 ## One Short
 

@@ -163,24 +163,50 @@ def name(place, light, kind):
     return f"painted_{_slug(place)}_{_slug(light or 'day')}_{kind}.png"
 
 
-def wanted(rows):
+def _row_seconds(rows, lines):
+    """Seconds on screen of each row, counted on its line's words (comicwrite's words a second): a row runs from its word to the next row's word. No lines = one second a row, so the order is by rows as before."""
+    rows = [r for r in (rows or []) if isinstance(r, dict)]
+    if not lines: return [1.0] * len(rows)
+    try:
+        from whatifs import comicwrite as CW
+        wps = CW.WPS
+    except Exception: wps = 2.8
+    words = [len(str((l or {}).get("say") or "").split()) for l in lines]
+    starts = []
+    for r in rows:
+        try: line_i = int(r.get("line"))
+        except (TypeError, ValueError): line_i = -1
+        if not (0 <= line_i < len(words)): starts.append(None); continue
+        try: word_i = max(0, min(int(r.get("word") or 0), words[line_i]))
+        except (TypeError, ValueError): word_i = 0
+        starts.append(sum(words[:line_i]) + word_i)
+    total = sum(words); out = []
+    for i, s in enumerate(starts):
+        nxt = next((x for x in starts[i + 1:] if x is not None), total)
+        out.append(max(0.0, (nxt - s) / wps) if s is not None else 1.0)
+    return out
+
+
+def wanted(rows, lines=None):
     """The skins a film's rows call for, in buying order: the front of EVERY place and light first (no place stands flat while
-    another has three), then the far views, then the floors; in each the places with the most rows first. [{place, light, kind, file, rows}]."""
-    place_total, combo = {}, {}
-    for r in rows or []:
-        if not isinstance(r, dict):
-            continue
+    another has three), then the far views, then the floors; in each the places seen longest on screen first (seconds counted
+    on the lines where lines are given, rows where they are not), so the places seen least are the ones that fall when the
+    money cuts. [{place, light, kind, file, rows, seconds}]."""
+    rows = [r for r in (rows or []) if isinstance(r, dict)]
+    secs = _row_seconds(rows, lines)
+    place_total, place_s, combo, combo_s = {}, {}, {}, {}
+    for r, s in zip(rows, secs):
         place = str(r.get("place") or "").strip()
         if not place:
             continue
         light = _slug(r.get("light") or "day")
-        place_total[place] = place_total.get(place, 0) + 1
-        combo[(place, light)] = combo.get((place, light), 0) + 1
+        place_total[place] = place_total.get(place, 0) + 1; place_s[place] = place_s.get(place, 0.0) + s
+        combo[(place, light)] = combo.get((place, light), 0) + 1; combo_s[(place, light)] = combo_s.get((place, light), 0.0) + s
     out = []
-    order = sorted(combo.items(), key=lambda kv: (-place_total[kv[0][0]], -kv[1], kv[0][0], kv[0][1]))
+    order = sorted(combo.items(), key=lambda kv: (-place_s.get(kv[0][0], 0.0), -combo_s.get(kv[0], 0.0), -place_total[kv[0][0]], -kv[1], kv[0][0], kv[0][1]))
     for kind in KINDS:
         for (place, light), n in order:
-            out.append({"place": place, "light": light, "kind": kind, "file": name(place, light, kind), "rows": n})
+            out.append({"place": place, "light": light, "kind": kind, "file": name(place, light, kind), "rows": n, "seconds": round(combo_s.get((place, light), 0.0), 2)})
     return out
 
 
@@ -548,8 +574,9 @@ def _ref_for(place, light, kind, wd):
 def ensure(p, script, wd, buy=None, look=None, ask=None, pays=None):
     """Every skin this film uses, bought and kept before its scenes are drawn. Returns its record:
     {"used": [names in the film folder], "bought": [names bought for this film], "inr": rupees}.
-    What is already kept is copied and never bought again; missing skins are bought in wanted() order up to
-    SKINS_FILM_MAX, each inside the film purse (pays(need_inr), or the film's own stop for a plain call) and
+    What is already kept is copied and never bought again; missing skins are bought in wanted() order (the places seen longest
+    first, so the places seen least fall when the money cuts) up to SKINS_FILM_MAX or fewer where the film's money gate cut
+    them (flags["skins"]), each inside the film purse (pays(need_inr), or the film's own stop for a plain call) and
     looked at once, with one more try on a no. A film never waits or stops for a skin. The handed-in heads of its persons (whose
     heads_<person>_<view>.json the store holds, one listing) join "used" too and are never bought."""
     if not on():
@@ -560,9 +587,14 @@ def ensure(p, script, wd, buy=None, look=None, ask=None, pays=None):
         cap = max(0, int(S("SKINS_FILM_MAX", int)))
     except Exception:
         cap = 14
+    def cap_now():
+        """The most new skins now: the cell, or fewer where the film's money gate cut them (flags["skins"], read again each time, for the gate may cut while skins are bought)."""
+        try: f = (p.get("flags") or {}).get("skins") if isinstance(p, dict) else None
+        except Exception: f = None
+        return min(cap, int(f)) if isinstance(f, int) and not isinstance(f, bool) else cap
     price = _price_inr()
     kind_seller = _seller_kind()
-    want = wanted((script or {}).get("rows") or [])
+    want = wanted((script or {}).get("rows") or [], (script or {}).get("lines"))
     have, missing = set(), []
     for w in want:
         dest = os.path.join(wd, w["file"])
@@ -572,7 +604,7 @@ def ensure(p, script, wd, buy=None, look=None, ask=None, pays=None):
             missing.append(w)
     bought, spent, started, cache, stop = [], 0.0, 0, {}, False
     for w in missing:
-        if stop or started >= cap:
+        if stop or started >= cap_now():
             break
         started += 1
         dest = os.path.join(wd, w["file"])
@@ -619,6 +651,7 @@ def ensure(p, script, wd, buy=None, look=None, ask=None, pays=None):
                 _finer(dest, ep)
                 _keep(w["file"], dest)
                 bought.append(w["file"])
+                if isinstance(p, dict): p.setdefault("skins_bought", []).append(w["file"])      # the film's gate counts what is bought against what is still planned
                 have.add(w["file"])
                 break
             if attempt == 0:

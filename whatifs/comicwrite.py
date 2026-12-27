@@ -290,9 +290,37 @@ def repair_inr():
 
 OWN_TRIES = (2, 1)              # item 1471: so many where the month's money pays and has room for the second spine; else one and one
 
-def more_inr(tries=CREDIT_TRIES):
-    """Rupees the further tries of a paper cost at usual prices: the spines and the wordings beside the first, the choice between them and the further repairs."""
-    return (tries[0] - 1) * inr(STEP_INR["spine"]) + (tries[1] - 1) * inr(STEP_INR["words"]) + sum(n > 1 for n in tries) * inr(MORE_INR["choose"]) + (CREDIT_REPAIRS * repair_inr() if tries[1] > 1 else 0.0)
+def batch_disc():
+    """Message Batches price as a share of the direct price (cell PRICE_BATCH_DISCOUNT, half by default)."""
+    from whatifs.core import S
+    d = S("PRICE_BATCH_DISCOUNT", float)
+    return d if 0 < d < 1 else 0.5
+
+
+def half_share(step):
+    """The share of a step's calls Claude answers: the part that goes through Message Batches at half price when a paper is written ahead (Purse._later); the rest is asked directly at full price."""
+    roles = ROLE.get(step) or ()
+    if not roles: return 0.0
+    if step == "guess": calls = [roles[0], roles[1], roles[0]]      # two guessers and their judge
+    elif len(roles) > 1: calls = list(roles)[:CALLS.get(step, len(roles))] or list(roles)
+    else: calls = [roles[0]] * CALLS.get(step, 1)
+    return sum(1 for r in calls if answers(r)[0] == "c") / len(calls) if calls else 0.0
+
+
+def _ahead_factor(step):
+    """Written-ahead price as a share of the direct price for one step: its Claude part at the batch discount, the rest full; the whole step full where half price is off."""
+    if not half_on(): return 1.0
+    share = half_share(step)
+    return (1.0 - share) + share * batch_disc()
+
+
+def more_inr(tries=CREDIT_TRIES, ahead=False):
+    """Rupees the further tries of a paper cost at usual prices: the spines and the wordings beside the first, the choice between them and the further repairs. ahead = written ahead: the Claude parts (the further spine and wording, the laws repairs, one of the two choosers) at the batch discount, the rest full."""
+    spine = (tries[0] - 1) * inr(STEP_INR["spine"]); words = (tries[1] - 1) * inr(STEP_INR["words"])
+    choose = sum(n > 1 for n in tries) * inr(MORE_INR["choose"]); rep = CREDIT_REPAIRS * repair_inr() if tries[1] > 1 else 0.0
+    if not (ahead and half_on()): return spine + words + choose + rep
+    d = batch_disc()
+    return round(spine * d + words * d + choose * (1 + d) / 2 + rep * d, 2)
 
 
 def sounds_order():
@@ -400,7 +428,7 @@ def in_one_order(n, one):
 class Purse:
     """The money stop of one film's writing: before each call, what the film has cost + the most this call can cost + keep must stay at most stop.
     No room: a step of _left_out() is left out (None); any other step raises Held and the ask is not called. Inside half_price() a Claude call of a step the Book keeps may be ordered (_later):
-    the stop still reckons with the full price of it, and reading an order that is out asks for no room."""
+    a new order is gated at its batch (half) price and counted at half; the way back to a direct call is checked again at the full price before it is asked, and reading an order that is out asks for no room."""
     def __init__(self, ep, spent=None, keep=None, stop=None):
         self.ep, self.spent, self.keep, self.stop = ep, spent or _spent, inr(KEEP_INR) if keep is None else float(keep), inr(STOP_INR) if stop is None else float(stop); self.usual = self.top = 0.0; self.left = []
         self.at, self.n, self.direct = None, 0, False      # at = (the Book, the step's key) while a step is made; n = the try; direct = this step went back to the full price
@@ -443,16 +471,19 @@ class Purse:
         else: mt = sized(role, repair_inr() if step == "laws" else inr({**STEP_INR, **MORE_INR}[step]) / CALLS.get(step, 1), system, prompt)
         need, usual, paid = most(role, system, prompt, mt), price(role, (_in(system, prompt), mt)), []
         together = len(L["group"] or ())
+        disc = batch_disc() if (not self._credit() and (kept or (half_on() and not L["urgent"] and not self.direct))) else 1.0
+        half_need, half_usual = need * disc, usual * disc      # a step that goes the batch road is counted at half; a direct step stays full
 
-        def room():
+        def room(amount=None):
+            amount = need if amount is None else amount
             had = float(self.spent(self.ep) or 0) + L["held"]
-            if had + need + self.keep > self.stop: raise _NoRoom(f"money: Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {self.keep:.0f} kept is over Rs {self.stop:.0f}")
+            if had + amount + self.keep > self.stop: raise _NoRoom(f"money: Rs {had:.0f} spent + Rs {amount:.0f} at most for {step} + Rs {self.keep:.0f} kept is over Rs {self.stop:.0f}")
 
-        def gate():      # before a new order: room for its FULL price, so the way back is always paid for
-            room(); _dump(f, {"batch_id": "", "role": role, "system": system, "prompt": prompt, "max_tokens": mt, "usual": round(usual, 4), "most": round(need, 4)})
+        def gate():      # before a new order: room at its batch (half) price; the way back is checked again at full price in full()
+            room(half_need); _dump(f, {"batch_id": "", "role": role, "system": system, "prompt": prompt, "max_tokens": mt, "usual": round(half_usual, 4), "most": round(half_need, 4)})
             self.spent(self.ep)      # ... and the words are kept before the order leaves
 
-        def full():
+        def full():      # asked directly (an order that came back unanswered, or no order may go): checked again at the FULL price before the call
             room(); self.usual += usual; self.top += need; self.direct = True; paid.append(1)
             return self._asked(ask, role, prompt, system, mt, step, float(self.spent(self.ep) or 0) + need)
 
@@ -462,13 +493,13 @@ class Purse:
                               max_wait_min=L["wait"], group=L["group"], may_cancel=L["may"])
         except M.BatchLater as x:
             if x.gone: raise Held(f"{step}: its order's answer is not kept by the seller any more; it is not bought again") from None
-            if len(L["group"] or ()) > together: L["held"] += need; L["files"].append(f)      # not sent yet: its room is held for it
+            if len(L["group"] or ()) > together: L["held"] += half_need; L["files"].append(f)      # not sent yet: its room at the batch price is held for it
             elif x.batch_id and os.path.exists(f): _dump(f, dict(_load(f), batch_id=x.batch_id))
             raise
         except _NoRoom as x:
             if step in _left_out(): self.left.append(f"{step} left out: {x}"); return None
             raise
-        if not paid: self.usual += usual; self.top += need      # an order that was read
+        if not paid: self.usual += half_usual; self.top += half_need      # an order that was read: what was paid for it, at the batch price
         return out
 
 
