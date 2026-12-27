@@ -470,7 +470,15 @@ DOOR = {"gem_pro": "board_gemini"}      # models.ask knows no chain "gem_pro": i
 SPINE_KEYS = ("want", "secret", "rule", "bill", "reasons", "scenes", "planted", "first", "last", "people", "carrier")      # Job 80: the carrier, the one object that carries the idea
 SCENES, PEOPLE = (9, 20), (3, 4)      # Job 82: 9 to 20 scenes (was 9 to 12)
 SCENE_S = (15, 50)              # Job 82: a scene's own seconds ("s")
-NEW_KEYS = ("first_again", "choice", "ways_out", "carries", "gives_up")      # Job 82: asked for and checked; a paper of the old form without them is read with a soft fault for each
+NEW_KEYS = ("first_again", "choice", "ways_out", "carries", "gives_up", "uses")      # Job 82: asked for and checked; a paper of the old form without them is read with a soft fault for each
+USES_LEAST, USES_MOST = 6, 12          # first guess of 27 Dec 2026: uses of the power in a spine
+USES_FIRST_SCENE = 2                   # first guess of 27 Dec 2026: the first use is in this scene at the latest (by second 30)
+USES_PLACES_LEAST = 4                  # first guess of 27 Dec 2026: different places the uses happen in
+USES_CROWD_SHARE = 0.5                 # first guess of 27 Dec 2026: at least this share of the uses are seen by a crowd or the city
+USES_ONE_MOST = 2                      # first guess of 27 Dec 2026: uses seen by one person alone at most
+USES_GAP_MOST = 2                      # first guess of 27 Dec 2026: scenes in a row without a use before he gives up at most
+USES_SEEN = ("one", "few", "crowd", "city")      # first guess of 27 Dec 2026: who sees a use, from the fewest to the most
+USE_KEYS = ("wish", "does", "result", "scene", "place", "seen_by")
 LOSSES = ("work", "business", "inheritance", "stage", "keepsake", "home", "money", "years", "name")      # 26 Dec: what he gives up for good, one of these kinds; never the last film's
 GONE = re.compile(r"\b(?:no|not|nothing|never|without|gone|lost|sold|gave|given|left|less|had)\b", re.I)      # a "has" that says the thing is not there
 PITCH_MOST = 3000               # the letters of a desk's pitch (the idea row's field "pitch")
@@ -600,8 +608,8 @@ def ask_read(purse, ask, step, system, prompt, read, role=None):
             if r is None: raise ValueError("no answer")
             _quiet(r); d = _json(r); _quiet(d); out = read(d); keep({"result": out})      # the job's log is public and the film is not out: neither is a reply that is refused
             return out
-        except (_Failed, ValueError, KeyError, TypeError, AttributeError, IndexError) as e: why = str(e)[:200] or type(e).__name__
-    from whatifs.core import log
+        except (_Failed, ValueError, KeyError, TypeError, AttributeError, IndexError) as e: why = str(e)[:1200] or type(e).__name__      # 27 Dec 2026: the second try hears every fault (200 letters held one of nine)
+    from whatifs.core import log; why = why[:200]
     log(f"comic writing: {step} held after one more try: {why[:160]}", "WARN", purse.ep if hasattr(purse, "ep") else purse.p.ep)
     keep({"held": f"{step}: the reply could not be read twice ({why})"})
     raise Held(f"{step}: the reply could not be read twice ({why})")
@@ -617,6 +625,47 @@ def _num(v, what):
     return v
 
 
+def uses_faults(d):
+    """27 Dec: what the uses of the power break, each one plain sentence saying what would mend it ([] = fine). A spine without "uses" lacks them (soft_faults names that lack)."""
+    if not isinstance(d, dict) or "uses" not in d: return ["the spine lacks uses: add 6 to 12 uses, each granting a wish the viewer has had"]
+    uses = d["uses"]
+    if not isinstance(uses, list): return ["the uses are not a list: give the spine a list of 6 to 12 uses, each granting a wish the viewer has had"]
+    F = []; scenes = d.get("scenes") if isinstance(d.get("scenes"), list) else []; n = len(scenes)
+    by = lambda u: u if isinstance(u, dict) else {}
+    seen_of = lambda u: str(by(u).get("seen_by") or "").strip().lower()
+    scene_of = lambda u: _int(by(u).get("scene"))
+    in_spine = lambda u: 1 <= scene_of(u) <= n
+    if not USES_LEAST <= len(uses) <= USES_MOST: F.append(f"{len(uses)} uses, not {USES_LEAST} to {USES_MOST}: make it {USES_LEAST} to {USES_MOST} uses, each granting a wish the viewer has had")
+    there = [scene_of(u) for u in uses if in_spine(u)]
+    if there and min(there) > USES_FIRST_SCENE: F.append(f"the first use is in scene {min(there)}, not by scene {USES_FIRST_SCENE}: move a use into scene {USES_FIRST_SCENE} or earlier, so the first wish is granted by second 30")
+    places = {_place_key(by(u).get("place")) for u in uses if _place_key(by(u).get("place"))}
+    if len(places) < USES_PLACES_LEAST: F.append(f"{len(places)} different places in the uses, not at least {USES_PLACES_LEAST}: spread the uses over at least {USES_PLACES_LEAST} places")
+    crowd = sum(1 for u in uses if seen_of(u) in ("crowd", "city"))
+    if crowd < USES_CROWD_SHARE * len(uses): F.append(f"{crowd} of {len(uses)} uses are seen by a crowd or the city, fewer than half: let a crowd or the city see more of the uses, each bigger than the last and before more people")
+    ones = sum(1 for u in uses if seen_of(u) == "one")
+    if ones > USES_ONE_MOST: F.append(f"{ones} uses are seen by one person alone, not at most {USES_ONE_MOST}: let more people see the bigger uses, a few at least and better a crowd")
+    rank = {name: k for k, name in enumerate(USES_SEEN)}
+    first = [rank[seen_of(u)] for u in uses if in_spine(u) and scene_of(u) * 3 <= n and seen_of(u) in rank]
+    last = [rank[seen_of(u)] for u in uses if in_spine(u) and scene_of(u) * 3 > 2 * n and seen_of(u) in rank]
+    if first and (not last or max(last) < max(first)): F.append(f"no use in the last third is seen by as many as the most seen in the first third ({USES_SEEN[max(first)]}): put a use seen by at least {USES_SEEN[max(first)]} in the last third, bigger than the ones before it")
+    alike_pair = next(((i, j) for i, a in enumerate(uses) for j, b in enumerate(uses) if i < j and alike(by(a).get("wish"), by(b).get("wish"))), None)
+    if alike_pair is not None:
+        i, j = alike_pair; F.append(f"the wishes of uses {i + 1} and {j + 1} are alike: make every wish a different everyday wish the viewer has had")
+    gives = d.get("gives_up") if isinstance(d.get("gives_up"), dict) else {}
+    end = _int(gives.get("scene")) - 1 if 1 <= _int(gives.get("scene")) <= n else n
+    covered = {s for s in there if s <= end}; run = None
+    for s in range(1, end + 2):
+        if s <= end and s not in covered: run = s if run is None else run
+        elif run is not None:
+            if s - run > USES_GAP_MOST: F.append(f"scenes {run} to {s - 1} have no use, more than {USES_GAP_MOST} in a row{' before he gives up' if end < n else ''}: put a use in one of those scenes, caused by the use before it"); break
+            run = None
+    for i, u in enumerate(uses, 1):
+        miss = [k for k in ("wish", "does", "result") if not str(by(u).get(k) or "").strip()]
+        if not in_spine(u): miss.append("a scene of the spine")
+        if miss: F.append(f"use {i} lacks {', '.join(miss)}: give it a wish the viewer has had, what he does with the power, a result seen at once and a scene of the spine")
+    return F
+
+
 def soft_faults(d):
     """Job 82: what a paper of the old form lacks, each named ("the spine lacks first_again"): it is still read (nothing made before breaks); a new paper may lack none (read_spine strict)."""
     F = [f"the spine lacks {k}" for k in NEW_KEYS if k not in d]
@@ -625,6 +674,7 @@ def soft_faults(d):
         if isinstance(s, dict) and i >= 2 and "clash" not in s: F.append(f"scene {i + 1} lacks its clash")
     for p in d.get("people") or []:
         F += [f"{p.get('name')} lacks {k}" for k in ("want", "habit", "voice", "moves") if isinstance(p, dict) and k not in p]
+    F += uses_faults(d) if "uses" in d else []      # a missing uses is named once, above, as the other lacks are
     return F
 
 
@@ -651,7 +701,7 @@ def last_losses():
 def read_spine(d, strict=False, last=""):
     """The spine as code holds it: every field there, 9 to 20 scenes of 15 to 50 s joined by BUT or SO, each changing who has what, from the third on two things of the hero's in each other's way,
     every planted thing paid, 3 to 4 people with a want, a habit, a voice of storysound.CAST and the scene it moves us in, the first picture again, the choice, 2 to 3 ways out shut by 50 s,
-    3 carries. A field of Job 82 that is there must be right; one that is missing is a soft fault (soft_faults), refused only when strict (a paper the spine step or the mend just wrote)."""
+    3 carries, 6 to 12 uses of the power (uses_faults). A field of Job 82 that is there must be right; one that is missing is a soft fault (soft_faults), refused only when strict (a paper the spine step or the mend just wrote)."""
     miss = [k for k in SPINE_KEYS if k not in d]
     if miss: raise ValueError(f"the spine lacks {', '.join(miss)}")
     if strict and soft_faults(d): raise ValueError("; ".join(soft_faults(d)[:6]))
@@ -859,9 +909,12 @@ SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answ
  "ways_out": [{"way": "a way a clever viewer would think of to get round the rule", "shut": "the picture in which it is shut", "at": its second, at most 50}],
  "people": [{"name": "the hero first", "want": "what he wants", "habit": "one funny habit", "voice": "%(voices)s", "moves": scene number where the habit comes back and moves us}],
  "carries": [{"bit": "a step that bit the hero in the first half", "bit_scene": its scene, "scene": the scene in the last quarter where the same thing carries him}],
+ "uses": [{"wish": "at most 12 words", "does": "what he does", "result": "SEEN at once", "scene": its scene, "place": "one word", "seen_by": "one|few|crowd|city"}],
  "carrier": "ONE plain word: the object that carries the idea and that a picture can show (a note with the rule on it, a number, a list, the thing wished for)"}
 9 to 20 scenes; every scene changes who has what; 3 to 4 people; everything planted is paid; 2 or 3 ways out; at least 3 carries.
-A way out, made up: the kettle sings at every lie; "then lie in writing"; at 40 s it sings at a written note.""" % {"voices": "|".join(VOICE_KEYS), "losses": "|".join(LOSSES)}
+A way out, made up: the kettle sings at every lie; "then lie in writing"; at 40 s it sings at a written note.
+6 to 12 uses: each grants an everyday wish the viewer has had, seen within five seconds, bigger than the last, before more people, the first by second 30; never a thing a phone call could settle.
+A use, made up: a pencil whose drawings come true; he draws a boat, it floats.""" % {"voices": "|".join(VOICE_KEYS), "losses": "|".join(LOSSES)}
 STRANGER = """You are a stranger. You know nothing of this story but the scenes below. Answer ONLY with this JSON:
 {"retell": "the story told back in five sentences", "rule": "the one rule of the power, as you understood it", "loss": "what the hero loses, as you understood it",
  "leave": the number of the scene where you would stop listening (0 = nowhere), "next": "what you must know next to stay", "back": true if at the end the hero has back what he gave up}"""

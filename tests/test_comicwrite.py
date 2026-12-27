@@ -194,7 +194,15 @@ def spine():
     d.update(first_again="the kettle was already singing when he was a boy", choice={"could": "lie and keep the tea", "instead": "he tells the truth", "own": "the quiet was his mother's gift to him"},
              ways_out=[{"way": "lie in writing", "shut": "the kettle sings at a written note", "at": 40}, {"way": "lie far away", "shut": "it sings from the next street", "at": 48}],
              carries=[{"bit": "the singing", "bit_scene": 2, "scene": 10}, {"bit": "the sister's ear", "bit_scene": 4, "scene": 11}, {"bit": "the dog's shoes", "bit_scene": 6, "scene": 12}],
-             gives_up={"what": "the bakery he built alone", "kind": "business", "scene": 10, "gets": "his sister"})
+             gives_up={"what": "the bakery he built alone", "kind": "business", "scene": 10, "gets": "his sister"},
+             uses=[{"wish": "a quiet cup of tea in peace", "does": "he tells one small lie and the kettle sings", "result": "steam spells the truth on the window", "scene": 1, "place": "kitchen", "seen_by": "one"},
+                   {"wish": "never queue for the early bus again", "does": "he lies about the time and boards first", "result": "the driver waves him straight aboard", "scene": 2, "place": "street", "seen_by": "few"},
+                   {"wish": "my sister trusts me without asking questions", "does": "he tells her the truth instead of lying", "result": "she pours his tea and smiles at last", "scene": 4, "place": "shop", "seen_by": "city"},
+                   {"wish": "the dog gets a long walk every morning", "does": "he whistles and the dog trots beside him", "result": "the whole park watches them pass", "scene": 6, "place": "park", "seen_by": "few"},
+                   {"wish": "fresh bread without walking to the bakery", "does": "he draws a loaf on a scrap of paper", "result": "warm bread stands on the counter", "scene": 6, "place": "market", "seen_by": "crowd"},
+                   {"wish": "the street hears our kettle song play", "does": "he lets the kettle sing at the fair", "result": "the whole square stops to listen", "scene": 8, "place": "square", "seen_by": "city"},
+                   {"wish": "keep the bakery that father built for us", "does": "he gives up his lying for the shop", "result": "customers crowd the door at dawn", "scene": 10, "place": "home", "seen_by": "city"},
+                   {"wish": "a warm evening with sister and dog", "does": "he tells the whole truth at supper", "result": "the three of them laugh together", "scene": 12, "place": "river", "seen_by": "crowd"}])
     return d
 
 
@@ -608,11 +616,14 @@ def _strict(d): return CW.read_spine(d, strict=True)
 
 
 def test_job82_b7_nine_to_twenty_scenes_of_15_to_50_s_and_from_the_third_on_a_clash():
-    d = spine(); d["scenes"] += [dict(d["scenes"][-1], has={"man": f"more {k}"}, join="SO") for k in range(8)]; [c.update(scene=c["scene"] + 8) for c in d["carries"] + [d["gives_up"]]]; assert len(_strict(d)["scenes"]) == 20
+    def long(d):      # 20 scenes, with the carries, the loss and the uses carried into the new scenes
+        d["scenes"] += [dict(d["scenes"][-1], has={"man": f"more {k}"}, join="SO") for k in range(8)]; [c.update(scene=c["scene"] + 8) for c in d["carries"] + [d["gives_up"]]]
+        d["uses"] += [dict(d["uses"][6], wish=w, scene=s) for w, s in (("a hot bath after a double shift", 14), ("sleep through the whole loud night", 16), ("a train that waits just for me", 18), ("my houseplants watered while I am away", 20))]; return d
+    assert len(_strict(long(spine()))["scenes"]) == 20
     for spoil, why in ((lambda d: d["scenes"].append(dict(d["scenes"][-1], has={"man": "x"})), "21 scenes"), (lambda d: d["scenes"][4].update(s=14), "lasts 14 s"),
                        (lambda d: d["scenes"][4].update(s=51), "lasts 51 s"), (lambda d: d["scenes"][3].update(clash=""), "clash"), (lambda d: d["scenes"][3].pop("clash"), "scene 4 lacks its clash")):
         d = spine()
-        if "21" in why: d["scenes"] += [dict(d["scenes"][-1], has={"man": f"more {k}"}, join="SO") for k in range(8)]
+        if "21" in why: long(d)
         spoil(d)
         with pytest.raises(ValueError, match=why): _strict(d)
     assert CW.SCENES == (9, 20) and "9 to 20 scenes" in CW.SPINE and '"clash"' in CW.SPINE and "15 to 50" in CW.SPINE and '"seen"' in CW.SPINE
@@ -649,7 +660,7 @@ def test_job82_b10_at_least_three_carries_bitten_in_the_first_half_carried_in_th
 def test_job82_b_the_old_form_is_still_read_with_a_named_soft_fault_for_each_missing_field(tmp_path):
     old = old_spine(); assert CW.read_spine(copy.deepcopy(old))["rule"] == RULE
     soft = CW.soft_faults(old)
-    assert [f for f in soft if f.startswith("the spine lacks")] == [f"the spine lacks {k}" for k in ("first_again", "choice", "ways_out", "carries", "gives_up")]
+    assert [f for f in soft if f.startswith("the spine lacks")] == [f"the spine lacks {k}" for k in ("first_again", "choice", "ways_out", "carries", "gives_up", "uses")]
     assert "scene 1 lacks its seconds (s)" in soft and "scene 3 lacks its clash" in soft and "scene 2 lacks its clash" not in soft and "man lacks habit" in soft and "dog lacks voice" in soft
     with pytest.raises(ValueError): _strict(old)
     assert CW.soft_faults(spine()) == [] and CW.run(IDEA, "B1", ask=Writer(), spent=lambda ep: 0.0, work=str(tmp_path))["soft"] == []
@@ -752,7 +763,7 @@ def test_job82_d18_readers_say_wants_and_lost_and_name_what_breaks_the_one_rule(
 # ------------------------------------------------------------------ Job 82 E: the law in the writer's words, and no order grows without need
 def test_job82_e19_the_law_says_the_new_things_in_the_writers_words():
     t = SS._file("LONG_LAW.md"); arc = t.split("THE ARC AND THE ENDS", 1)[1]; pt = {int(l.split(".")[0]): l for l in arc.splitlines() if l[:1].isdigit()}
-    assert "caused by the one before (BUT, SO), never a list" in pt[3] and "40 to 55 per cent" in pt[5] and "every step that bit him in the first half carries him" in pt[7] and "the great choice" in pt[7]
+    assert "caused by the last (BUT, SO), never a list" in pt[3] and "NEW USE" in pt[3] and "wish" in pt[3] and "40 to 55 per cent" in pt[5] and "every step that bit him in the first half carries him" in pt[7] and "the great choice" in pt[7]
     assert "at most 12 places, each named the same way every time" in pt[10] and "At least four joke kinds" in pt[12] and "only seen" in pt[12] and "None to two" in pt[14]
     assert "the first laugh by 25 s" in pt[2] and "by 25 s the first laugh" in pt[17], "points 2 and 17 agree"
     assert "The film ends at most 2.5 s after the line that answers its last question; nothing speaks into another film." in pt[19]
