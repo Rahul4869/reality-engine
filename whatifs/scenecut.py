@@ -153,6 +153,19 @@ def _line_tension(l, line_rows, is_push, is_big):
     if deeds(line_rows) > 0: t += 1.0
     return t
 
+PRICE_EARLY_S = 5.0      # the price at once: a loss or a price in a candidate's first so many seconds breaks a tie
+
+def price_early(lines, at, i):
+    """True when a line that starts in the first 5 s of the run from line i carries a "loss" or "price", or says the word."""
+    if i not in at: return False
+    t0 = at[i][0]
+    for k in range(i, len(lines)):
+        if k not in at: continue
+        if at[k][0] >= t0 + PRICE_EARLY_S: break
+        l = lines[k]
+        if l.get("loss") or l.get("price") or re.search(r"\b(loss|price)\b", _said(l), re.I): return True
+    return False
+
 DANGLE = frozenset("THE A AN ON IN AT TO OF AND OR BUT WITH FOR FROM INTO AS BY YOUR HIS HER MY OUR THEIR ITS THIS THAT ALREADY WHOLE".split())
 WHATIF_LEAD_RX = re.compile(r"(?i)^\s*what\s+(if|happens\s+if|would\s+happen\s+if)\s+")
 CLAUSE_SPLIT_RX = re.compile(r"[,;:!?]|\b(?:and|as|while|before|until|because)\b", re.I)
@@ -257,11 +270,13 @@ def pick_scenes(script, voice, taken=(), n=3):
             if total > SHORT_S[1]: continue
             hook = _premise_hook(script, lines, i, j, w_idx if has_whatif else -1)
             title = _clean_title(_said(lines[j]) if (j in big or lines[j].get("joke") or lines[j].get("pay") or lines[j].get("climax")) else (_answer(lines, i, j) or _said(lines[j])), long_title=script.get("title") or "", fallback=_said(lines[i]))
-            score = (i != w_idx, ends_big, ends_turn, big_one, len(set(pl)) == 1, clean_start, marks_n + push_n, round(min(rise, 2.0), 2), deeds([rows[k] for k in ks]), round(-abs(dur - 32.0), 2))
+            early_price = price_early(lines, at, i)
+            score = (i != w_idx, ends_big, ends_turn, big_one, len(set(pl)) == 1, clean_start, marks_n + push_n, round(min(rise, 2.0), 2), deeds([rows[k] for k in ks]), early_price, round(-abs(dur - 32.0), 2))
             cands.append({
                 "i": i, "j": j, "scene": scene[i], "scenes": sc_set, "places": list(dict.fromkeys(pl)),
                 "t0": round(t0, 3), "t1": round(t1, 3), "pre": pre, "flash": False, "w": w_idx if pre else 0, "s": s,
                 "seconds": round(total, 2), "question": _answer(lines, i, j), "hook": hook, "title": title, "score": score,
+                "price_early": early_price,
             })
     cands.sort(key=lambda c: (c["score"], -c["i"], -c["j"]), reverse=True)
     out = []
@@ -357,11 +372,12 @@ def candidates(script, voice, taken=()):
             if len(set().union(*[_people(r) for r in early])) < 2 or rows[s].get("kind") != "scene": continue
             big_one = any(i <= k <= j for k in big)
             out.append({"i": i, "j": j, "scene": scene[i], "t0": round(t0, 3), "t1": round(t1, 3), "pre": pre, "w": w, "s": s, "seconds": round(total, 2), "question": ask,
-                        "score": (big_one, deeds([rows[k] for k in ks]), -abs(total - 35.0))})
+                        "price_early": price_early(lines, at, i),
+                        "score": (big_one, deeds([rows[k] for k in ks]), price_early(lines, at, i), -abs(total - 35.0))})
     return out
 
 def choose(script, voice, taken=()):
-    """The one scene to cut, or None: one that holds a big moment before every other, then the one with the most deeds, then the one nearest 35 s; of equals the earliest."""
+    """The one scene to cut, or None: one that holds a big moment before every other, then the one with the most deeds, then the one whose first 5 s hold a "loss" or "price" line, then the one nearest 35 s; of equals the earliest."""
     got = candidates(script, voice, taken)
     return max(got, key=lambda c: (c["score"], -c["i"], -c["j"])) if got else None
 

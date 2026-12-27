@@ -10,7 +10,7 @@ from whatifs import formats as FMT, storyfx as FX, storylift as LIFT
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
 # The book is the prompt, so what the writer is NOT told stands here (25 Dec 2026): more law lines lost a blind test 0 to 3. "No new rule after second 5" and "the sign that returns" are asked by the judge (JUDGE); "a joke in a picture stands one
 # full second" and "what the words name is in the picture" are held by the motion law and the check of the pictures; "why the easy way out does not help" is one of the book's five questions: a lead, not tested.
-BOOKS = {"STORY_BRAIN.md": "bc0e326591280f52b45ed57aced0794176b1677a14dfe51ee189e9d45a02a7c7",      # the writer's rule book and the moods, word for word as they were approved: another text is
+BOOKS = {"STORY_BRAIN.md": "fe2ffe260082672898d4ffe487f9413f2b175f654e18b9fdc86e2d309a3b71cf",      # the writer's rule book and the moods, word for word as they were approved: another text is
          "MOODS.md": "65e6a9ff15112f3f93e50ff289b832aeef7edc4b56f7349559a0d7f8f8c566da"}      # another book and needs its new sum here (tests/test_story_write.py)
 TAB = "Stories"
 WELLS = ("LOVE", "JEALOUSY", "RESPECT", "WHEN_I_AM_GONE", "ONE_MORE_TIME", "SAVING", "TEMPTATION", "FORBIDDEN", "ONLY_ONE", "BELONGING", "POWER_OR_WISH", "WONDER")      # the wells of the book's section 1, in its order

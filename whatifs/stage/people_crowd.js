@@ -451,6 +451,8 @@ export const crowdNear = (c, cast, asp) => {
 // A name (a person of the scene, a spot of the place) stands for its place; 'near: nina' puts an animal at her side; 'leash: nina' ties it to her right hand.
 export async function stageExtras(P, K, sc) {
   const live = { F: null }, shots = P.shots || [], anyAnimal = !!(P.animals || shots.some(s => s.animals)), AN = anyAnimal ? await import('./animals.js') : null, made = {};
+  const stillRuns = []; { let r0 = null; for (const s of shots) { if (s.still_world) { if (!r0) r0 = [s.from / (P.fps || 25), s.to / (P.fps || 25)]; else r0[1] = s.to / (P.fps || 25); } else if (r0) { stillRuns.push(r0); r0 = null; } } if (r0) stillRuns.push(r0); }
+  const warpWorld = t => { let off = 0; for (const [a, b] of stillRuns) { if (t > a && t < b) return a - off; if (t >= b) off += b - a; } return t - off; };      // a still world: the crowd and the animals stand in the run's moment, and go on from there after it
   const spotsUsed = [...new Set(shots.flatMap(s => (s.who || []).flatMap(p => [p.spot, p.to_spot]).filter(Boolean)))].map(n => K.spots[n]).filter(Boolean), name = String(P.place || '').toLowerCase();
   const point = (s, w, F) => { if (Array.isArray(w)) return w.length === 2 ? [w[0], 1.2, w[1]] : w; if (F && F[w]?.J) return F[w].J.headPos.toArray(); const p = (s?.who || []).find(q => q.person === w); const z = K.spots[p ? p.spot : w]; return z ? [z.x, 1.4, z.z] : null; };
   const xz = (s, w) => { const p = point(s, w); return p ? [p[0], p[2]] : undefined; };
@@ -482,7 +484,7 @@ export async function stageExtras(P, K, sc) {
         const J = poseBones(cr.skin.mats[j], p.R, Q), lo = Math.min(Q.fL?.y ?? p.y ?? 0, Q.fR?.y ?? p.y ?? 0);
         return { x: Q.x, z: Q.z, k, y: lo, h: Math.max(J.head.y + 0.16 * k - lo, 0.1), seat: !!p.seat }; };
       const build = () => [0, 0.5, 1].map(f => {
-        const cam = cams ? cams(f) : c, tt = s.from / FPS + f * (s.to - s.from) / FPS, part = partAt(f), boxes = [];
+        const cam = cams ? cams(f) : c, tt = warpWorld(s.from / FPS + f * (s.to - s.from) / FPS), part = partAt(f), boxes = [];
         const onPt = s.camera?.on && s.camera.on !== 'all' && !(s.who || []).some(p => p.person === s.camera.on) ? thingPoint(s, s.camera.on) : null;
         const box = pt => { const b = pointBox(cam, pt, asp, 0.14); if (b) boxes.push(Object.assign(b, { dist: Math.hypot(...pt.map((v, k) => v - cam.p[k])) })); };
         if (onPt) box(onPt);
@@ -545,10 +547,10 @@ export async function stageExtras(P, K, sc) {
     if (s.animals) want.add(get('animals-' + i, () => animalsOf(s.animals, s)));
     const pets = [made['scene-animals'], made['animals-' + i]].filter(Boolean).flatMap(A => A.items.flatMap(a => a.path ? a.path.flatMap(([x0, z0], j, L) => j ? Array.from({ length: 6 }, (_, u) => [L[j - 1][0] + (x0 - L[j - 1][0]) * u / 5, L[j - 1][1] + (z0 - L[j - 1][1]) * u / 5]) : []) : [[a.o.x ?? 0, a.o.z ?? 0], [(a.o.x ?? 0) + Math.sin(a.o.yaw || 0) * 0.9, (a.o.z ?? 0) + Math.cos(a.o.yaw || 0) * 0.9]]));      // where the animals are and go: no person stands there
     if (life) want.add(get('scene-crowd', () => crowdsOf(P.crowd, shots[0], K.views.front, undefined, pets)));
-    if (s.crowd?.length) want.add(get('crowd-' + i, () => crowdsOf(s.crowd, s, c, undefined, pets)));
+    if (s.crowd?.length) want.add(get('crowd-' + i, () => crowdsOf(s.crowd, s, s.still_world ? K.views.front : c, undefined, pets)));      // a still crowd stands at the same spots from shot to shot, whichever camera looks
     for (const v of Object.values(made)) for (const x of [].concat(v)) x.root.visible = want.has(v);
     live.F = F;
     if (life) for (const cr of [].concat(made['scene-crowd'])) sieve(cr, s, i, false, c, cams, asp);
     if (s.crowd?.length) for (const cr of [].concat(made['crowd-' + i])) sieve(cr, s, i, true, c, cams, asp);
-    for (const v of want) for (const x of [].concat(v)) x.at(t); } };
+    for (const v of want) for (const x of [].concat(v)) x.at(warpWorld(t)); } };
 }

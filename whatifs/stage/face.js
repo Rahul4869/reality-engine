@@ -14,7 +14,7 @@ export const FACES = {
   grin: e({ ap: [0.98, 1.10], sq: [0.50, 0.34], bi: [-0.004, 0.020], bo: [0.006, 0.018], w: 0.056, c: 0.85, s: 0.25, o: 0.36, t: 1, ch: 1, my: 0.004 }),
   surprised: e({ ap: [1.46, 1.40], sq: 0, pr: 0.80, bi: [0.028, 0.034], bo: [0.021, 0.029], w: 0.0285, o: 0.59, r: 1, my: -0.004 }),
   sad: e({ ap: [0.78, 0.84], sq: 0.12, bi: [0.021, 0.023], bo: [-0.006, -0.004], nx: 0.003, w: 0.040, c: -0.62, s: -0.1 }),
-  cry: e({ ap: [0.24, 0.32], sq: 0.45, bi: [0.024, 0.027], bo: [-0.006, -0.002], nx: 0.004, w: 0.048, c: -0.75, o: 0.34, t: 0.6, tear: 1 }),
+  cry: e({ ap: [0.82, 0.86], sq: 0.12, pr: 0.9, bi: [0.024, 0.027], bo: [-0.006, -0.002], nx: 0.004, w: 0.048, c: -0.75, o: 0.34, t: 0.6, tear: 1 }),
   angry: e({ ap: [0.94, 0.88], sq: 0.34, pr: 0.92, bi: [-0.024, -0.021], bo: [0.006, 0.004], nx: 0.005, w: 0.049, c: -0.45, s: -0.15, mp: 1 }),
   scared: e({ ap: [1.40, 1.46], sq: 0, pr: 0.66, bi: [0.034, 0.038], bo: [0.012, 0.016], nx: 0.003, w: 0.047, c: -0.50, o: 0.56, r: 0.2, t: 0.8, sweat: 1 }),
   sly: e({ ap: [0.72, 0.98], sq: [0.30, 0.12], bi: [-0.012, 0.012], bo: [-0.002, 0.016], s: 0.65, c: 0.12, w: 0.043, ch: 0.35 }),
@@ -37,6 +37,23 @@ export const BLINK = 5 / 25;
 export function closure(x) { if (!(x > 0 && x < 5)) return 0; const i = Math.floor(x), u = x - i, u2 = u * u, u3 = u2 * u; return clamp((2 * u3 - 3 * u2 + 1) * BL[i] + (u3 - 2 * u2 + u) * TA[i] + (3 * u2 - 2 * u3) * BL[i + 1] + (u3 - u2) * TA[i + 1]); }
 export const face = (a, b, k) => mix(get(a), get(b ?? a), k ?? 0);
 // the simple talking mouth: u 0..1 inside the word being said, loud 0..1. Letter by letter: mouth.js
+// TEARS: in every face that carries tears the pupils stay there: the lids never shut past 0.85 of the usual opening, the cheek never pushes the lower lid above 0.12 and the pupil is never under 0.85 of its size. A face without tears is returned number for number as it was.
+export function tearSafe(f) { const b = get(f); if (!(b.tear > 0.05)) return { ...b }; return { ...b, apL: Math.max(b.apL || 0, 0.85), apR: Math.max(b.apR || 0, 0.85), sqL: Math.min(b.sqL || 0, 0.12), sqR: Math.min(b.sqR || 0, 0.12), pr: Math.max(b.pr || 1, 0.85) }; }
+// TEARS READ ON A PHONE (27 Dec 2026): at 640 px wide in a head-and-shoulders (waist) picture the drop is 7 to 11 px high and its track 1.5 to 2.5 px wide. Waist shows 1.34 m in 360 px at that width (shot.js SIZES.waist), so 360/1.34 px to a metre; the sizes below are that many metres (0.68 of an eye's half width, 0.16 for the track).
+export const TEAR_LAG_S = 0.4, TEAR_DUR_S = 3.5, TEAR_PX_PER_M = 360 / 1.34;
+// the tear of a crying deed laid over a face of its own: the feeling (its mouth, its smile) stands, the tears run down as u goes 0 to 1 over the deed (dur seconds; the second eye follows 0.4 s later, in tearDrop)
+export function cryWith(base, u = 1, dur = TEAR_DUR_S) { const b = get(base), t = clamp(u ?? 1), d = dur > 0 ? dur : TEAR_DUR_S; return tearSafe({ ...b, tear: t, tearDur: d, nx: Math.max(b.nx || 0, (FACES.cry.nx || 0) * Math.min(1, t * 1.5)) }); }
+// how much of the iris the two lids leave in sight at the pupil's place (the same sum drawFace marks): 1 = the whole iris, 0 = covered
+export function pupilShare(f, F = {}, s = 1) { const b = tearSafe(f), FF = { ex: 0.0655, ey: 0.212, er: 1, eh: 1, pr: 1, cant: 0, ...F }, E = eyeShape(b, FF, s), { cx, cy, up, lo, k } = E; if (k >= 0.97) return 0;
+  const er = FF.er || 1, ir = 0.0196 * er * lerp(1, (b.pr || 1) * (FF.pr || 1), 0.55), X = cx + (b.px || 0) * 0.0255 * er; let Y = cy - 0.0005 + (b.py || 0) * 0.0215 * er;
+  const run = c => Array.from({ length: 17 }, (_, i) => at3(c, i / 16)), U = run(up), Lw = run(lo), lidAt = c => { for (let i = 1; i < c.length; i++) { const a = c[i - 1], q = c[i]; if ((X - a[0]) * (X - q[0]) <= 0) return lerp(a[1], q[1], (X - a[0]) / ((q[0] - a[0]) || 1)); } return c[8][1]; };
+  const yu = lidAt(U) - 0.0064 * (FF.lash ? 1.32 : 1) * 0.4, yl = lidAt(Lw) + 0.0012;
+  if (b.dn && k < 0.5) Y = lerp(Y, clamp(Y, yl - ir + 0.96 * ir, Math.max(yu + ir - 0.96 * ir, yl - 0.04 * ir)), b.dn);
+  return clamp((Math.min(yu, Y + ir) - Math.max(yl, Y - ir)) / (2 * ir)); }
+// one drop on each cheek: its top runs from under the lower lid down the cheek as its own tear goes 0 to 1, stopping 0.02 above the mouth so it never crosses it; never wider or taller than 0.35 of the eye's width. s>0 (his left) leads, the other eye follows TEAR_LAG_S later, so before that it is not on and has no track. track is the shining run from the lid (trackTop) to the drop's top, trackW its width.
+export function tearDrop(f, F = {}, s = 1) { const b = tearSafe(f), FF = { ex: 0.0655, ey: 0.212, er: 1, eh: 1, ...F }, E = eyeShape(b, FF, s), { cx, cy, rx, D } = E;
+  const dur = b.tearDur > 0 ? b.tearDur : (FF.tearDur > 0 ? FF.tearDur : TEAR_DUR_S), lagS = s < 0 ? TEAR_LAG_S : 0, t = Math.max(0, clamp(b.tear || 0) * dur - lagS), u = clamp(t / dur), h = 0.68 * rx, top0 = cy - D + 0.002, top1 = Math.min(top0, 0.076 + (FF.my || 0) + 0.02 + h), y0 = lerp(top0, top1, u);
+  return { x: cx + s * rx * 0.25, y0, y1: y0 - h, w: 0.46 * rx, h, eye: 2 * rx, u, u0: clamp(b.tear || 0), on: u > 0, track: Math.max(0, top0 - y0), trackW: 0.16 * rx, trackTop: top0, lagS, dur, t }; }
 export function speak(f, u, loud = 0.6) {
   if (!(u > 0 && u < 1) || loud <= 0) return f; const b = get(f), n = Math.sin(Math.PI * u), k = clamp(n * 1.4) * loud, sh = 0.5 + 0.5 * Math.sin(u * 9.4 + 0.6);
   return { ...b, r: 0.25 + 0.5 * (1 - sh), o: 0.10 * k + 0.44 * k * (0.45 + 0.55 * sh), w: lerp(b.w, lerp(0.021, 0.036, sh), clamp(k * 1.6)), t: 0.8, tg: 0.4, biL: b.biL + 0.006 * n * loud, boL: b.boL + 0.006 * n * loud, biR: b.biR + 0.009 * n * loud, boR: b.boR + 0.009 * n * loud }; }
@@ -48,7 +65,7 @@ export function eyeShape(f, F, s) {
   const Z = lerp(-D0 + 0.22 * (U + D0), 0.010 * er, clamp((sq - 0.35) / 0.65)), hl = lerp(-D, Z, k), hu = lerp(lerp(U, Z, k), hl, clamp(f['ud' + n] || 0)); // shut: the line hangs a little; a cheek pushed right up turns it into an arch
   const ci = lerp(clamp(1 - 20 * sl, 0.30, 1.32), 1, k), co = lerp(clamp(1 + 11 * sl, 0.62, 1.22), 1, k), xi = cx - s * rx, xo = cx + s * rx, yi = cy - 0.0045 - 0.09 * clamp(sl, -0.03, 0.03), yo = cy + 0.0015 + (F.cant || 0) + 0.10 * clamp(sl, -0.03, 0.03), X = u => lerp(xi, xo, u);
   return { cx, cy, rx, k, U, D: Math.max(D, 0.004), up: [[xi, yi], [X(0.20), yi + hu * ci / 0.75], [X(0.76), yo + hu * co / 0.75], [xo, yo]], lo: [[xi, yi], [X(0.24), yi + hl / 0.75], [X(0.80), yo + hl / 0.75], [xo, yo]] }; }
-export function drawFace(g, W, H, f, L, F) {
+export function drawFace(g, W, H, f, L, F) { f = tearSafe(f);
   const ink = L.ink, S = W / BOX[2]; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = L.skin; g.fillRect(0, 0, W, H); g.setTransform(S, 0, 0, -S, -BOX[0] * S, H + BOX[1] * S); g.lineCap = g.lineJoin = 'round';
   const old = F.age || 0, line = (w, a, ...p) => { g.strokeStyle = ink; g.lineWidth = w; g.globalAlpha = a; g.beginPath(); for (const c of p) { g.moveTo(c[0], c[1]); g.quadraticCurveTo(c[2], c[3], c[4], c[5]); } g.stroke(); g.globalAlpha = 1; }, my0 = 0.076 + (F.my || 0);
   if (L.stubble) { g.fillStyle = L.stubble; g.globalAlpha = 0.55; g.beginPath(); g.moveTo(-0.135, 0.135); g.quadraticCurveTo(-0.09, 0.112, -0.052, 0.108); g.quadraticCurveTo(0, 0.126, 0.052, 0.108); g.quadraticCurveTo(0.09, 0.112, 0.135, 0.135); g.lineTo(0.17, -0.05); g.lineTo(-0.17, -0.05); g.closePath(); g.fill(); g.globalAlpha = 1;
@@ -79,7 +96,10 @@ export function drawFace(g, W, H, f, L, F) {
     const bt = F.brow, edy = F.ey - 0.212, yi = 0.2785 + edy + bi, yo = 0.277 + edy + bo, xi = s * ((F.bxi || 0.021) - (f.nx || 0)), xo = s * (F.bx || 0.118), xm = (xi + xo) * 0.5, ym = 0.297 + edy + (bi * 0.45 + bo * 0.55) * 1.12, slope = bo - bi;
     g.fillStyle = L.brow; g.beginPath(); g.moveTo(xi, yi + 0.010 * bt); g.quadraticCurveTo(xm, ym - 0.002 + 0.010 * bt, xo, yo); g.quadraticCurveTo(xm, ym - 0.002 - 0.010 * bt, xi + s * 0.002, yi - 0.011 * bt); g.closePath(); g.fill();
     if (slope > 0.020) line(0.0034, clamp((slope - 0.020) * 90), [s * 0.010, 0.262, s * 0.006, 0.274, s * 0.009, 0.289]); const ry = D;
-    if (f.tear > 0.05) { g.fillStyle = '#8fd8ff'; g.strokeStyle = ink; g.lineWidth = 0.0026; const y1 = cy - ry * 0.9, y2 = lerp(y1, my0 - 0.005, clamp(f.tear)), x = cx + s * 0.012; g.beginPath(); g.moveTo(x - 0.008, y1); g.quadraticCurveTo(x - 0.004, (y1 + y2) / 2, x - 0.009, y2 + 0.006); g.quadraticCurveTo(x, y2 - 0.009, x + 0.009, y2 + 0.006); g.quadraticCurveTo(x + 0.004, (y1 + y2) / 2, x + 0.008, y1); g.closePath(); g.fill(); g.stroke(); }
+    if (f.tear > 0.05) { const td = tearDrop(f, F, s); if (td.on) { const x = td.x, y1 = td.y0, y2 = td.y1, hw = td.w / 2;
+      if (td.track > 0) { g.strokeStyle = '#dff4ff'; g.lineWidth = td.trackW; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, td.trackTop); g.lineTo(x, y1); g.stroke(); }      // the thin shining track from the lid to the drop: none before a drop, and a line, never a block
+      g.fillStyle = '#8fd8ff'; g.strokeStyle = ink; g.lineWidth = 0.0028; g.beginPath(); g.moveTo(x, y1); g.quadraticCurveTo(x - hw * 0.55, (y1 + y2) / 2, x - hw, y2 + td.h * 0.28); g.quadraticCurveTo(x, y2 - td.h * 0.12, x + hw, y2 + td.h * 0.28); g.quadraticCurveTo(x + hw * 0.55, (y1 + y2) / 2, x, y1); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.ellipse(x - hw * 0.28, (y1 + y2) / 2 + td.h * 0.08, hw * 0.22, td.h * 0.16, 0.3, 0, 7); g.fill(); } }      // one drop with an ink edge and a shine, running down the cheek
     if (old > 0.3) line(0.0032, 0.35 + 0.5 * old, [s * 0.036, 0.118, s * 0.054, 0.104, s * 0.056, 0.082 + (F.my || 0) * 0.5]); }
   if (old > 0.6) line(0.0026, 0.6, [-0.05, 0.318, 0, 0.324, 0.05, 0.317], [-0.035, 0.331, 0, 0.336, 0.038, 0.330]);
   if (f.sweat > 0.05) { g.globalAlpha = clamp(f.sweat); g.fillStyle = '#bfe9ff'; g.strokeStyle = ink; g.lineWidth = 0.0026; const x = 0.128, y = 0.268; g.beginPath(); g.moveTo(x, y + 0.020); g.quadraticCurveTo(x + 0.013, y, x, y - 0.006); g.quadraticCurveTo(x - 0.013, y, x, y + 0.020); g.fill(); g.stroke(); g.globalAlpha = 1; }

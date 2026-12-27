@@ -13,7 +13,7 @@ def short():
     """A good made-up short: a man whose shadow walks off with the dog."""
     both = ["man", "dog"]
     l = lambda say, **kw: dict({"say": say, "who": "", "place": "porch", "in_picture": both}, **kw)
-    return [l("what if your shadow left you", to_hero="dog", opening="impossible"), l("it takes the dog", opening="proof"), l("who walks home now", opening="question"),
+    return [l("what if your shadow left you", to_hero="dog", opening="impossible"), l("it takes the dog", opening="proof", price="walks home alone"), l("who walks home now", opening="question"),
             l("find the red spoon", find="a red spoon"),
             l("the dog barks once", hold=1.25, moment={"word": "", "at": 0, "build": [{"from": -1, "to": 0, "sound": "beep", "cut": "near"}], "out_from": 0, "out_to": 1.2, "hit_sound": "dog_bark", "face_from": "calm", "face_to": "surprised"}),
             l("then the man runs after it", climax=True), l("subscribe for the next walk"), l("his shadow only wanted a walk", answer=True, story_end=True)]
@@ -71,7 +71,7 @@ CASES = [      # law, kind, spoil, words of the sentence
     ("_second_by_2", "long", on(1, in_picture=[]), "cut it to 2 s"),
     ("_three_steps", "long", on(0, say="now if the man sets the kettle down near window 0 and waits"), 'no line says "What if'),
     ("_three_steps", "short", on(0, say="the man asks himself and then asks you what if your shadow left you"), "it must start by second 2.5"),
-    ("_three_steps", "short", both(drop(1, "opening"), on(5, opening="proof")), "starts after second 8"),
+    ("_three_steps", "short", both(drop(1, "opening"), on(5, opening="proof", price="walks home alone")), "starts after second 5"),
     ("_three_steps", "long", drop(2, "opening"), 'the opening\'s "question"'),
     ("_end", "short", after_the_answer, "at most 2.5 s after"),
     ("_end", "long", both(on(148, answer=False), on(100, answer=True)), "in the last 10 s"),
@@ -192,6 +192,7 @@ def test_the_long_writers_instructions_hold_each_law():
 def test_the_short_writers_text_holds_each_law():
     t = numbered(FL.SHORT_TEXT); assert list(t) == [f"L{n}" for n in range(1, len(FL.LAWS) + 1)]
     for n, w in ((1, "at most 1 s"), (2, "What if"), (3, "at most 2.5 s"), (4, "95 s"), (5, "15 s"), (6, "1 to 3 big moments"), (7, "hidden thing"), (8, "subscribe"), (9, "at most 6 spoken words"), (10, "Of long films only: what can be lost")): assert w in t[f"L{n}"], n      # counted on 23 films, 27 Dec 2026: 95 s (was 90 s)
+    assert '"price"' in t["L2"] and "six words" in t["L2"] and "by second 5" in t["L2"]
 
 
 # ------------------------------------------------------------------ the live path: comicwrite.write

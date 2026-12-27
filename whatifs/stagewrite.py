@@ -151,6 +151,7 @@ Below, THE ROOMS says for each place of the lines the set it is drawn in and its
 A standing thing the words name which the set has not is a thing of the shot, on a put or a wall.
 Passers-by of a public place are put there by code. Ask for people of your own only where many must SEE or DO something for the story (a rule that holds for all, a square, a queue): at most a quarter of the film's shots carry a crowd you ask for: "crowd": [{"n": 1 to %(crowd_one)s, "deed": "%(crowd)s", "target": "a person of who or a spot", "from": "a spot", "to": "a spot"}]; "crowd": [] = the place is empty on purpose. %(crowd_line)s
 A dog, a cat or pigeons where they do something: "animals": [{"animal": "%(animals)s", "action": "%(animal_action)s", "near": "a person of who", "spot": "a spot", "from": "a spot", "to": "a spot", "leash": "who holds it"}]. Leave both out everywhere else.
+"still_world": true = time stands still for everybody and everything but the persons of who that have an action or a walk of their own in this row.
 A line may bring "moment" (a big moment: the shot on its word shows face_from and then face_to), "find" (a hidden thing: it lies in that shot's "things", nobody says or points at it) and "power" (the shot shows the power acting).
 At most %(most)d people in a shot, never two on one spot. Use ONLY these words; any other word refuses the row."""
 CAMERA = {"view": "front", "on": "", "size": "waist", "move": "still", "join": None}      # join: a whip pan into this row, null by default (shot.js whipCamera)
@@ -339,6 +340,7 @@ def row_faults(r, lines, people, rooms):
         F.append(f"near '{near}' is not one person of who beside another")
     if c.get("size") in ("close", "eyes", "face", "waist") and any(isinstance(g, dict) and (g.get("where") == "near" or g.get("near") == "near") for g in r.get("crowd") or []):
         F.append(f"a crowd placed near the camera in a {c.get('size')} shot: people near the camera are named figures of the cast, a crowd is always behind them")
+    if "still_world" in r and r["still_world"] is not True and r["still_world"] is not False: F.append(f"still_world '{r['still_world']}' is true or left out")
     for b in beats:
         if not isinstance(b["at"], (int, float)) or not 0 <= b["at"] <= 1: F.append(f"a beat at {b['at']}")
         if not isinstance(b["who"], int) or not 0 <= b["who"] < len(who): F.append(f"a beat of person {b['who']}, who is not there"); continue
@@ -525,6 +527,25 @@ def dive_law(rows, clock, fps=SR.FPS):
             if any(str(c.get("who") or "").lower() == who and any(w["t0"] < t - 1e-6 and w["t1"] > t - need for w in said(c)) for c in lines): who = None
         if who is None: out[i] = dict(r, camera={k: v for k, v in r["camera"].items() if k not in ("join", "into")})
         else: dives.append(t)
+
+
+def _row_moves(r):
+    """Does this row move the world by itself: a crowd or an animal there (its own or the place's life), or running water (a fountain square, rain)?"""
+    if not isinstance(r, dict): return False
+    life = SR.life([r])
+    return bool(r.get("crowd") or r.get("animals") or life.get("crowd") or life.get("animals") or (r.get("set") or r.get("place")) == "square" or r.get("light") == "rain")
+
+
+def _still_faults(rows):
+    """[(row, why)]: between two still_world rows of one place stands a moving row of another place: the still moment is broken from outside."""
+    still = [(i, r.get("place")) for i, r in enumerate(rows) if isinstance(r, dict) and r.get("still_world") is True]
+    out = []
+    for k, r in enumerate(rows):
+        if not isinstance(r, dict) or r.get("still_world") is True or not _row_moves(r): continue
+        places = {p for i, p in still if (i < k or i > k)}
+        for p in places:
+            if r.get("place") != p and any(i < k and q == p for i, q in still) and any(i > k and q == p for i, q in still):
+                out.append((k, f"the world stands still, but row {k} moves")); break
     return out
 
 
@@ -532,7 +553,7 @@ def hard_faults(rows, lines, people, rooms, clock=None):
     """The faults the drawer cannot draw, each "row 3: why". A dive that breaks its law (dive_law) is no fault: that row is made a plain cut, here in the rows given."""
     for r, x in zip(rows, dive_law(rows, _clock(lines, clock)) if _has_dive(rows) else rows):
         if x is not r: r["camera"] = x["camera"]
-    F = [(i, f) for i, r in enumerate(rows) for f in row_faults(r, lines, people, rooms)] + _jumps(rows) + [(i, f"no living being in the picture in the first {FL.ALIVE_S:g} s") for i in bare_early(rows, lines, clock)] + _whip_faults(rows, lines, clock) + LIFE.hold_faults(rows) + _from_run_faults(rows)
+    F = [(i, f) for i, r in enumerate(rows) for f in row_faults(r, lines, people, rooms)] + _jumps(rows) + [(i, f"no living being in the picture in the first {FL.ALIVE_S:g} s") for i in bare_early(rows, lines, clock)] + _whip_faults(rows, lines, clock) + LIFE.hold_faults(rows) + _still_faults(rows) + _from_run_faults(rows)
     return [f"row {i}: {f}" for i, f in sorted(F, key=lambda x: x[0])]
 
 

@@ -8,7 +8,7 @@ from whatifs import comicshots as CS, stagerows as SR
 from whatifs.core import S
 
 STAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stage")
-LAST = {"drawn": [], "kept": [], "notes": [], "rows": {}, "lacks": {}}      # what the last film() did: the scenes it drew, the scenes it found made, what it noted, the drawer's note of each row, the places and spots a scene lacked (by its first row)
+LAST = {"drawn": [], "kept": [], "notes": [], "rows": {}, "lacks": {}, "faults": []}      # what the last film() did: the scenes it drew, the scenes it found made, what it noted, the drawer's note of each row, the places and spots a scene lacked (by its first row), the paper's faults
 
 SHAPE = "scale=in_range=full:out_range=limited,format=yuv420p,setparams=colorspace=unknown"      # a JPEG is full range; the other pieces of a film are not, and they are joined as they are
 scenes = CS.scenes      # [[row indices]]: the rows in a row with one place
@@ -16,6 +16,75 @@ scenes = CS.scenes      # [[row indices]]: the rows in a row with one place
 
 class NotDrawn(RuntimeError):
     """The stage could not draw it; the words say why."""
+
+
+LAST_REPLY_AFTER_S, LAST_REPLY_MIN_S = 0.6, 1.5      # the last line a person says stays on his face for its whole length and so much more, at least that long in all
+STILL_WATCH = ("idle", "listen", "sit")      # who only does this has no deed or walk of his own in a still world
+
+
+def _still_free(row):
+    """The persons of who with no action or walk of their own in this row: in a still world they hold the one moment."""
+    who = row.get("who") or []; beats = row.get("beats") or []
+    out = []
+    for i, p in enumerate(who):
+        if not isinstance(p, dict) or not p.get("person"): continue
+        own = bool(p.get("to_spot") and p.get("to_spot") != p.get("spot")) or p.get("action") not in (None, *STILL_WATCH)
+        own = own or any(isinstance(b, dict) and b.get("who") == i and b.get("action") not in (None, *STILL_WATCH) for b in beats)
+        if not own: out.append(p["person"])
+    return out
+
+
+def _last_line(clock):
+    """(line, who, t0, t1) of the last line of the film that a person says, else None."""
+    words = clock.get("words") or []; best = None
+    for i, ln in enumerate(clock.get("lines") or []):
+        who = ln.get("who"); f, l = ln.get("first"), ln.get("last")
+        if not who or not isinstance(f, int) or not isinstance(l, int) or not 0 <= f <= l < len(words): continue
+        t0, t1 = float(words[f]["t0"]), float(words[l]["t1"])
+        if t1 > t0: best = (i, str(who), t0, t1)
+    return best
+
+
+def _reply(rows, clock, fps, sp):
+    """What the last reply needs: its line, speaker, the second it must be seen to and its shot; a fault when that shot is not on the speaker's face (face or waist on him, eyes counts as nearer than face)."""
+    got = _last_line(clock)
+    if not got or not sp: return None
+    li, who, t0, t1 = got; need = max(t1 + LAST_REPLY_AFTER_S, t0 + LAST_REPLY_MIN_S)
+    a, b = t0 * fps, t1 * fps
+    seen = []
+    for i, r in enumerate(rows):
+        if i >= len(sp) or not isinstance(r, dict) or r.get("kind") == "insert": continue
+        if sp[i][0] < b and sp[i][1] > a and any(isinstance(p, dict) and str(p.get("person") or "").lower() == who.lower() for p in r.get("who") or []): seen.append(i)
+    if not seen:
+        at = next((i for i, (x, y) in enumerate(sp) if x <= (a + b) / 2 < y), min(len(sp) - 1, max(0, int((a + b) / 2 / fps))))
+        return {"line": li, "who": who, "t0": t0, "t1": t1, "need_end": need, "row": at,
+                "fault": f"row {at}: the last reply by {who} is not seen on {who}'s face (no shot of the speaker under it)"}
+    target = seen[-1]; r = rows[target]; cam = r.get("camera") or {}; on, size = str(cam.get("on") or ""), cam.get("size")
+    fault = None
+    if size not in ("eyes", "face", "waist") or not (on == "all" or on.lower() == who.lower()):
+        fault = f"row {target}: the last reply by {who} is not seen on {who}'s face (camera {size} on {on or 'all'}; need face or waist on {who})"
+    return {"line": li, "who": who, "t0": t0, "t1": t1, "need_end": need, "row": target, "fault": fault}
+
+
+def _spans(rows, clock, fps=SR.FPS):
+    """(spans, reply): the shots' frames, with the last reply held on its speaker: seconds are taken from the shots after it (the narrator's lines there), never added to the film."""
+    sp = [list(x) for x in CS.spans(rows, clock, fps)]; info = _reply(rows, clock, fps, sp)
+    if not info or info["row"] is None or info["row"] >= len(sp): return [tuple(x) for x in sp], info
+    import math
+    target = info["row"]; delta = int(math.ceil((info["need_end"] - sp[target][1] / fps) * fps - 1e-9))
+    if delta <= 0: return [tuple(x) for x in sp], info
+    durations = [y - x for x, y in sp]; left = delta
+    for leave in (round(0.5 * fps), 1):
+        for j in range(target + 1, len(sp)):
+            if left <= 0: break
+            take = min(left, max(0, durations[j] - leave)); durations[j] -= take; left -= take
+        if left <= 0: break
+    if left < delta:
+        durations[target] += delta - left; at = sp[0][0]
+        for j in range(len(sp)):
+            sp[j] = [at, at + durations[j]]; at += durations[j]
+        info = dict(info, **{"from": sp[target][0], "to": sp[target][1]})
+    return [tuple(x) for x in sp], info
 
 
 def _rare_eyes(rows, sp, fps):
@@ -58,7 +127,7 @@ def push_size(n, fps=SR.FPS):
 def pushes(rows, clock, fps=SR.FPS):
     """{row: (first frame, frame after the last)} of the slow push in, laid by code on PUSH_SHARE of the shots (a moment typed by hand has a camera of its own and is not counted): first where the picture would
     stand dead (_dead), the rest spread evenly over those that may have one: not while words or a number are read beside a person, not in a held picture, not in the last picture, not where the camera moves already."""
-    sp = CS.spans(rows, clock, fps); held = [(round(x * fps), round(y * fps)) for x, y in clock.get("held") or []]; free, sure = {}, {}
+    sp = _spans(rows, clock, fps)[0]; held = [(round(x * fps), round(y * fps)) for x, y in clock.get("held") or []]; free, sure = {}, {}
     held += [(x, y) for r, (a, b) in zip(rows, sp) for x, y, _who in protected(r, a, b, fps)]      # no push in a protected hold either
     for i, (r, (a, b)) in enumerate(zip(rows, sp)):
         thing = not r.get("who") and r.get("kind") != "insert" and not r.get("insert")
@@ -121,7 +190,7 @@ def moves(rows, clock, fps=SR.FPS):
     3. draw_back (pay/answer/turning hurt, 1.2-2s pull back from face/thing, <=1 per 60s);
     4. turn_round (climax or warm/wonder >3s, 10-16 deg arc, <=3 per film).
     Never overrides an explicit camera.move, never touches own rows, never while words/numbers are read, never two moves in one row."""
-    sp = CS.spans(rows, clock, fps)
+    sp = _spans(rows, clock, fps)[0]
     cut_guard = round(CUT_GUARD_S * fps)
     out = {}
     last_punch_s = None
@@ -192,7 +261,7 @@ def paper(rows, clock, k, fps=SR.FPS, bare=False):
     if any((r.get("camera") or {}).get("join") == "dive" for r in rows):      # the dive's law on the film's real clock, whoever wrote the rows
         from whatifs import stagewrite as SW
         rows = SW.dive_law(rows, clock, fps)
-    whole = rows; g = scenes(rows)[k]; sp = CS.spans(rows, clock, fps); rows = [SR.clean(r) for r in _rare_eyes(rows, sp, fps)]; a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
+    whole = rows; g = scenes(rows)[k]; sp, reply = _spans(rows, clock, fps); rows = [SR.clean(r) for r in _rare_eyes(rows, sp, fps)]; a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
     shots = [dict(rows[i], row=i, **{"from": sp[i][0] - a, "to": sp[i][1] - a}) for i in g]
     for s in shots:      # a thing under another name is the stage's thing (stagerows.thing_name, as stagewrite.norm reads it): a row drawn straight, without the writer's norm, is read the same
         if isinstance(s.get("things"), list): s["things"] = [dict(t, what=SR.thing_name(t.get("what"))) if isinstance(t, dict) else t for t in s["things"]]
@@ -230,6 +299,14 @@ def paper(rows, clock, k, fps=SR.FPS, bare=False):
         kept.append(s)
     if kept: shots = kept
     turns = lambda join: 0 if not join else SR.DIVE_FRAMES if join == "dive" else 4
+    n = 0
+    while n < len(shots):      # a run of still_world shots holds one moment: still_at is the run's first frame, the same from shot to shot, whichever camera looks
+        if shots[n].get("still_world") is not True: n += 1; continue
+        m = n
+        while m < len(shots) and shots[m].get("still_world") is True: m += 1
+        for s in shots[n:m]:
+            s["still_at"] = shots[n]["from"]; s["still_until"] = shots[m - 1]["to"]; s["still_free"] = _still_free(s)
+        n = m
     for n, s in enumerate(shots):      # the protected holds (shot.js paused); a whip's four frames stay the camera's, a dive's nine
         turns_in = turns((s.get("camera") or {}).get("join"))
         turns_out = turns((shots[n + 1].get("camera") or {}).get("join") if n + 1 < len(shots) else "dive" if s.get("dive_out") else s.get("whip_out"))
@@ -243,7 +320,12 @@ def paper(rows, clock, k, fps=SR.FPS, bare=False):
     for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
         who = None if ln is None else clock["lines"][ln].get("who")      # the narrator has no name here: he moves no mouth
         if who and w["t1"] > t0 and w["t0"] < t1: said.append({"who": who, "w": w.get("w") or "", "t0": round(max(w["t0"], t0) - t0, 3), "t1": round(min(w["t1"], t1) - t0, 3)})
-    return {"fps": fps, "place": rows[g[0]].get("set") or rows[g[0]].get("place"), "frames": b - a, "t0": t0, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0, "effects": 1 if S("STAGE_EFFECTS_ON", bool) else 0, **SR.life([rows[i] for i in g])}      # its "crowd" stands in every shot that has none of its own (people_crowd.js)
+    out = {"fps": fps, "place": rows[g[0]].get("set") or rows[g[0]].get("place"), "frames": b - a, "t0": t0, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0, "effects": 1 if S("STAGE_EFFECTS_ON", bool) else 0, **SR.life([rows[i] for i in g])}      # its "crowd" stands in every shot that has none of its own (people_crowd.js)
+    if reply and reply["row"] in g:
+        out["last_reply"] = {"line": reply["line"], "who": reply["who"], "row": reply["row"], "t0": reply["t0"], "t1": reply["t1"],
+                             "need_end": round(reply["need_end"], 3), "from": sp[reply["row"]][0], "to": sp[reply["row"]][1]}
+        if reply.get("fault"): out["faults"] = [reply["fault"]]
+    return out
 
 
 def ready():
@@ -343,10 +425,13 @@ def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None,
     machine k of n are drawn, nothing is joined and "" comes back. places and lib are not needed here (the rooms are the stage's own); they keep comicshots.film's call."""
     sz = () if not size or tuple(size) == (1920, 1080) else tuple(size)
     notes = notes if notes is not None else []; parts = out + ".scenes"; os.makedirs(parts, exist_ok=True)
-    LAST.update(drawn=[], kept=[], notes=notes, rows={}, lacks={})
+    LAST.update(drawn=[], kept=[], notes=notes, rows={}, lacks={}, faults=[])
     papers = [paper(rows, clock, k, fps) for k in range(len(scenes(rows)))]; names = files(rows, clock, fps, size=sz); paths = [os.path.join(parts, n) for n in names]
     mine = range(len(papers)) if share is None else shares(rows, clock, share[1], fps)[share[0]]
     for k, (p, path) in enumerate(zip(papers, paths)):      # one after another: draw.mjs itself uses two browsers
+        for f in p.get("faults") or []:
+            if f not in LAST["faults"]: LAST["faults"].append(f)
+            if f not in notes: notes.append(f)
         if k not in mine: continue
         if os.path.isfile(path): LAST["kept"].append(k)
         else:

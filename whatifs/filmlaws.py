@@ -12,7 +12,8 @@ import re
 KINDS = ("long", "short")
 SECOND_BY_S, ALIVE_S, INSERT_MOST_S = 2.0, 8.0, {"long": 2.0, "short": 1.0}      # law 1
 STEPS = ("impossible", "proof", "question"); STEP_BY_S, WHAT_IF_BY_S = (1.0, 4.0, 8.0), 2.5      # law 2 (long): each step starts by its second
-STEP_S, SHORT_STEP_BY_S = (2.0, 4.0), (3.0, 8.0, 11.0)      # law 2: a long film's step lasts so long; a short's starts
+PRICE_BY_S, PRICE_WORDS = 5.0, 6      # law 2 (short): the "proof" is the price, starting by this second in at most this many words
+STEP_S, SHORT_STEP_BY_S = (2.0, 4.0), (3.0, PRICE_BY_S, 11.0)      # law 2: a long film's step lasts so long; a short's starts
 END_AFTER_S, ANSWER_LAST_S = 2.5, 10.0             # law 3: short, long
 PLACE_MOST_S = 95.0                                # law 4 (long); counted on 23 films, 27 Dec 2026: the one fault for a stay in one place, used by comicwrite and wholelook too
 SAD_MOST_S = 15.0                                  # law 5
@@ -39,7 +40,7 @@ ASK = re.compile(r"\bsubscrib\w*|(?:^|[.!?]\s*|\bplease\s+)(?:like|share|follow|
 # The short's stand here for the writer of a short drawn by our own stage: there is no such writer yet, so nothing sends them.
 SHORT_TEXT = "\n".join((
     f'L1. A second person or creature does or says something to the hero by second {SECOND_BY_S:g} ("to_hero": its name). Every line of the first {ALIVE_S:g} s names the living beings in its picture ("in_picture": [names]); one picture at most has none (an insert, as words on a note), at most {INSERT_MOST_S["short"]:g} s.',
-    f'L2. Mark three lines "opening": "impossible" (by second {SHORT_STEP_BY_S[0]:g}), then "proof" (by second {SHORT_STEP_BY_S[1]:g}), then "question" (by second {SHORT_STEP_BY_S[2]:g}); the sentence "What if ..." starts by second {WHAT_IF_BY_S:g}.',
+    f'L2. Mark three lines "opening": "impossible" (by second {SHORT_STEP_BY_S[0]:g}), then "proof" (by second {PRICE_BY_S:g}): its line carries "price": "at most six words: what it costs or threatens" (a pure wish may say "none: a pure wish"); then "question" (by second {SHORT_STEP_BY_S[2]:g}); the sentence "What if ..." starts by second {WHAT_IF_BY_S:g}.',
     f'L3. The line that answers the film\'s question is marked "answer": true; the story ends at most {END_AFTER_S:g} s after that line ends.',
     f'L4. Of long films only: no stay in one place over {PLACE_MOST_S:g} s in one go.',
     f'L5. Mark sad lines "sad": true and the climax "climax": true; before the climax a run of sad lines lasts at most {SAD_MOST_S:g} s.',
@@ -161,7 +162,18 @@ def _three_steps(f):
         i = f.i(o.get(n))
         if i is None: out.append(f'line 0: no line is the opening\'s "{n}": mark one "opening": "{n}" that starts by second {by:g}.'); continue
         got.append(i)
-        if f.T[i][0] > by + 1e-6: out.append(f'{f.at(i)}: the opening\'s "{n}" starts after second {by:g}: move it earlier or shorten the lines before it.')
+        if f.T[i][0] > by + 1e-6:
+            price = " (the price)" if f.kind == "short" and n == "proof" else ""
+            out.append(f'{f.at(i)}: the opening\'s "{n}" starts after second {by:g}{price}: move it earlier or shorten the lines before it.')
+    if f.kind == "short":      # the "proof" is the price: no code knows a pure wish, so its line may say so itself
+        i = f.i(o.get("proof"))
+        if i is not None:
+            v = f.lines[i].get("price")
+            words = " ".join(str(v).split()) if isinstance(v, (str, int, float)) and not isinstance(v, bool) else ""
+            if not (words.lower().startswith("none") and "pure wish" in words.lower()):
+                if not words: out.append(f'{f.at(i)}: the opening\'s "proof" is the price but its line carries no "price": give it "price": "at most six words: what it costs or threatens" (or "none: a pure wish").')
+                elif len(words.split()) > PRICE_WORDS: out.append(f'{f.at(i)}: its "price" has {len(words.split())} words, over {PRICE_WORDS}: say in at most six words what it costs or threatens.')
+
     if any(b <= a for a, b in zip(got, got[1:])): out.append(f'line {got[0]}: the opening is out of order: the impossible comes first, then the proof, then the question.')
     elif f.kind == "long" and len(got) == len(STEPS):
         for n, i, j in zip(STEPS, got, got[1:] + [None]):

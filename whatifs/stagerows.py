@@ -187,7 +187,7 @@ DIVE_BUILT = {"airport": ("clock",), "bathroom": ("mirror",), "bedroom": ("windo
               "livingroom": ("door", "photo", "window"), "office": ("clock",), "rooftop": ("door",), "shop": ("clock",), "street": ("window",)}      # the parts of a set's own room a camera may fly into (userData.dive in whatifs/stage)
 CROWDS_MOST, CROWD_ONE, CROWD_ALL, ANIMALS_MOST = 3, 20, 30, 3      # of one picture: groups, people in a group, people in all (crowd_check.mjs: 30 stay under its 60,000 triangles), animals
 CROWD_SHARE_MOST = 0.25         # counted on 23 films, 27 Dec 2026: at most a quarter of a film's shots carry a crowd the writer asked for (hits 6 of 100 in the middle, up to 24)
-OPTIONAL = ("crowd", "animals", "near", "outside", "effects")      # a row may carry them; "effects": false = a serious moment, no drawn burst, dust or splash in it (effects.js); "outside": true = who speaks here is only heard (behind a shut door, on the telephone); "crowd": [] = this place is empty on purpose; "near": {person: person} = the first stands beside the second, turned to each other (whatifs/talk.py lays it)
+OPTIONAL = ("crowd", "animals", "near", "outside", "effects", "still_world")      # a row may carry them; "effects": false = a serious moment, no drawn burst, dust or splash in it (effects.js); "outside": true = who speaks here is only heard (behind a shut door, on the telephone); "crowd": [] = this place is empty on purpose; "near": {person: person} = the first stands beside the second, turned to each other (whatifs/talk.py lays it); "still_world": true = time stands still for everybody but the persons of who with a deed or walk of their own in this row (stagewrite faults a moving row between two still ones of one place)
 CORNER = re.compile(r"[ -~]{1,14}")      # "corner": {"text": "23:59:51", "run": true}: a clock (run = it goes on with the picture) or two words small in the upper corner of a moving picture (whatifs/stage/insert.js); no writer is told of it
 OWN = re.compile(r"[a-z][a-z0-9_]{0,23}")      # "own": the name of a moment typed by hand (whatifs/stage/own_<name>.js); no writer is told of it
 KEYS = ("line", "word", "kind", "place", "set", "light", "camera", "who", "things", "insert", "beats", "wants", "sound")
@@ -262,9 +262,10 @@ def clean(row):
     has_wears = any(isinstance(p, dict) and p.get("wears") for p in row.get("who") or [])
     if not any(k in row for k in OPTIONAL + ("own", "corner")) and not has_wears: return row
     row = dict(row); of = row.get("set") or row.get("place"); spots = spots_of(of); people = [p.get("person") for p in row.get("who") or [] if isinstance(p, dict)]; first = people[0] if people else None
+    if row.get("still_world") is not True: row.pop("still_world", None)      # only true stands still; false or any other word is no still world
     known = lambda x, names: {k: x[k] for k in ("target", "from", "to", "spot", "near", "leash") if isinstance(x.get(k), str) and x[k] in names[k]}
     for k in OPTIONAL:
-        if k in row and k not in ("near", "outside", "effects") and not isinstance(row[k], list): row.pop(k)      # null = the writer said nothing
+        if k in row and k not in ("near", "outside", "effects", "still_world") and not isinstance(row[k], list): row.pop(k)      # null = the writer said nothing
     if "own" in row and not (isinstance(row["own"], str) and OWN.fullmatch(row["own"])): row.pop("own")
     if "corner" in row:
         c = row["corner"] if isinstance(row["corner"], dict) else {}; x = str(c.get("text") or "").strip()

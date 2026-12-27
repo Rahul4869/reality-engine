@@ -25,12 +25,12 @@ First write down 24 private moments. Each is one sentence a real person would th
 - WONDER: the world does something nobody has ever seen, and he is in the middle of it.
 If the pipeline hands you viewers' comments ("I wish...", "imagine if...", "this is me"), take at least a third of the 24 from them.
 Then ask of each: which ONE impossible thing puts him into the middle of this moment? That is the "What if". Most of our stories are a joy, a wish or a thrill; pain is one kind among many.
-FIVE QUESTIONS you answer for yourself before the first line (they are questions, no order and no form): Which impossible thing is SEEN within the first second? What does the hero want badly? Which try of his makes it worse, and does one see or hear within the first fifteen seconds why the easy way out does not help (a pure wish needs none)? What is the biggest thing that happens? Who chooses something at the end?
+FIVE QUESTIONS you answer for yourself before the first line (they are questions, no order and no form): Which impossible thing is SEEN within the first second, and by the fourth second what it costs or threatens, on a body or a thing (a pure wish shows what would end it)? What does the hero want badly? Which try of his makes it worse, and does one see or hear within the first fifteen seconds why the easy way out does not help (a pure wish needs none)? What is the biggest thing that happens? Who chooses something at the end?
 
 ## 2. THROW AWAY without pity. Out goes a story when
 - nobody ever imagined it, wished for it or feared it.
 - one can say "so what?" (Out: "your cat grows with every bowl".)
-- the power is ONLY used on small things. A quick silly first use is good when everybody would do it and it is fun; then he does what you would really do.
+- the power is ONLY used on small things. A quick silly first use is good when everybody would do it, the price before or inside it; then he does the real thing.
 - it is pain for its own sake, or a lesson.
 - one drawing without sound cannot make a stranger ask what happens next, or any other film could have the same scenes.
 - the viewer would have to READ a phone or a slip of paper to understand it: let the message fly as a thing, or be spoken.
