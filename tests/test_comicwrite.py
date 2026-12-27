@@ -155,7 +155,11 @@ def test_faked_costs_never_pass_the_stop_and_the_ask_is_not_called_over_it(had):
     if had + need + CW.KEEP_INR > CW.STOP_INR:
         with pytest.raises(CW.Held): purse.call(ask, "spine", "s", "p")
         assert ask.log == []
-        assert purse.call(ask, "bored", "s", "p") is None and ask.log == [], "only step 8 is left out"
+        with pytest.raises(CW.Held): purse.call(ask, "bored", "s", "p")      # NO_DEAD_SECOND (27 Dec 2026): the mend is held like any step ...
+        small = CW.most("story_reader", "s", "p", CW.sized("story_reader", CW.STEP_INR["thumb_check"], "s", "p"))
+        if had + small + CW.KEEP_INR > CW.STOP_INR: assert purse.call(ask, "thumb_check", "s", "p") is None and ask.log == [], "... and only the thumb check is left out"
+        core.set_setting("NO_DEAD_SECOND_ON", "FALSE")
+        assert purse.call(ask, "bored", "s", "p") is None and ask.log == [], "with the cell off, only step 8 is left out"
     else:
         purse.call(ask, "spine", "s", "p"); assert len(ask.log) == 1 and purse.usual == pytest.approx(CW.STEP_INR["spine"], abs=0.05) and purse.top > purse.usual
 
@@ -285,6 +289,8 @@ def test_a_joke_no_reader_saw_does_not_count_and_both_bored_windows_are_mended_o
     lines = [CW.read_line(l) for l in good()]; W = CW.windows(lines)
     out, bored, wrong = CW.readers_step(lines, CW.Purse("E8", spent=lambda ep: 0.0), Writer(readers=lambda p: seen), CW.Book("E8", str(tmp_path / "r")))
     assert all(out[i]["joke"] == 0 for i in W[2]) and any(lines[i]["joke"] for i in W[2]) and bored == [5] and wrong == [110]
+    with pytest.raises(CW.Held): CW.bored_step(out, bored, wrong, CW.Purse("E8", spent=lambda ep: 300.0), Writer(), CW.Book("E8", str(tmp_path / "held")))      # NO_DEAD_SECOND: the mend is kept like any step
+    core.set_setting("NO_DEAD_SECOND_ON", "FALSE")
     gone = CW.bored_step(out, bored, wrong, CW.Purse("E8", spent=lambda ep: 300.0), Writer(), CW.Book("E8", str(tmp_path / "s")))
     assert len(gone) == N - 1 and not any(l["fact"] and "window number 110 " in l["say"] + " " for l in gone), "left out for the money: the wrong fact goes"
 
@@ -776,7 +782,7 @@ def test_job82_e20_what_one_call_reads_is_at_most_2700_letters_longer_than_befor
     law = len(CW.law()) - JOB81_LETTERS["LAW"]
     grew = {k: len(getattr(CW, k)) - JOB81_LETTERS[k] + (law if k in ("SPINE", "MEND", "WORDS_ASK", "WEAK_ASK", "BORED") else 0) for k in JOB81_LETTERS if k not in ("LAW", "SEEN_NOTE")}
     grew["SHOTS"] += len(CW.SEEN_NOTE); print("letters more than before Job 82:", grew)
-    assert all(v <= 9000 for v in grew.values()), grew      # 7600 with point 33, the end (about 150 tokens a call); 4600 until job 90 (three steps, the find, the powers, the marks: about 200 tokens a call); 2700 until the film's nine laws stood in LONG_LAW.md (about 450 tokens a call); 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call); 7000 with the tenth law, tension (about 950 tokens a call); 9000 counted on 23 films, 27 Dec 2026 (the places, hush and ending words in the law)
+    assert all(v <= (9118 if k == "BORED" else 9000) for k, v in grew.items()), grew      # 9118: BORED with the dead-stretch sentences of 27 Dec 2026;  7600 with point 33, the end (about 150 tokens a call); 4600 until job 90 (three steps, the find, the powers, the marks: about 200 tokens a call); 2700 until the film's nine laws stood in LONG_LAW.md (about 450 tokens a call); 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call); 7000 with the tenth law, tension (about 950 tokens a call); 9000 counted on 23 films, 27 Dec 2026 (the places, hush and ending words in the law)
 
 
 # ------------------------------------------------------------------ Job 82 TESTS: a made-up paper of 12 scenes with seen, hold, still, felt passes whole; the price of a 600 s film

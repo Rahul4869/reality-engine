@@ -157,7 +157,8 @@ def test_at_todays_prices_a_film_of_600_seconds_starts_with_no_cut(monkeypatch):
     assert CF.rest_inr(p, "") == pytest.approx(pl["all"], abs=0.01) and CF.plan_inr(540.0)["all"] < pl["all"]
 
 # 26 Dec 2026: one mend of the paper by the film's laws is in the usual price now (Rs 18), so the cuts come a little earlier. A film of our own stage buys no picture: test below
-@pytest.mark.parametrize("k, flags", [(1.03, {"no8": True}), (1.06, {"no8": True, "pictures": 13}), (1.105, {"no8": True, "pictures": 10})])
+# NO DEAD SECOND (27 Dec 2026): the thumb check is the step now left out and the bored mend is kept, so each cut comes at a lower price factor
+@pytest.mark.parametrize("k, flags", [(1.01, {"no8": True}), (1.02, {"no8": True, "pictures": 13}), (1.07, {"no8": True, "pictures": 10})])
 def test_the_cuts_come_one_at_a_time_in_their_order(monkeypatch, k, flags):
     CF, p = _plan(monkeypatch, k); CF._pays(p, "the script", 0.0, ""); assert p["flags"] == flags, (k, p["flags"], CF.plan_inr())
 
@@ -304,7 +305,8 @@ def _writer(calls):
         return script()
     return write
 
-def test_killed_after_every_step_in_turn_it_goes_on_and_pays_nothing_twice(road, monkeypatch):
+def test_killed_after_every_step_in_turn_it_goes_on_and_pays_nothing_twice(road, monkeypatch, setting):
+    setting("NO_DEAD_SECOND_ON", "FALSE")      # about resuming, not money: on the drawn road these stand-in prices leave no room for the new reading's kept mend
     from whatifs import comicfilm as CF
     wrote = []; monkeypatch.setattr(CW, "run", _writer(wrote)); store = SF._store; kept = []
     def dies(p, what, wd, names, note=None): store(p, what, wd, names, note); kept.append(what); raise Killed()
