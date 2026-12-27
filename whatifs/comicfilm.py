@@ -970,6 +970,15 @@ def covers(p, script, wd):
     from PIL import Image, ImageDraw, ImageFont
     from whatifs import comicfig as CF, growth as GR, clickrules as CK
     if staged(script):
+        loud_one = ""      # one loud cover passing fills the first place; the painted cover fills the other (loudcover)
+        try:
+            from whatifs import loudcover as LC
+            if LC.on():
+                chosen = LC.pick(LC.make(p, script, wd, None), wd, p["id"])
+                if len(chosen) == 2: return chosen
+                if chosen: loud_one = os.path.join(wd, "loud_one.jpg"); shutil.copyfile(chosen[0], loud_one)
+        except (Held, Waits) as x: log(f"comic film {p.get('id')}: its loud covers were not made, the painted cover goes: {scrub(x)[:200]}", "WARN", p.get("id"))
+        except Exception as x: log(f"comic film {p.get('id')}: its loud covers failed, the painted cover goes: {scrub(x)[:200]}", "WARN", p.get("id"))
         if CK.on():      # each cover a picture of its own (clickrules), painted over while COVER_PAINTED_ON stands; where the stage cannot draw here, the frames of the film as before
             try:
                 import inspect
@@ -991,10 +1000,14 @@ def covers(p, script, wd):
                     _back_in(p)
                 params = inspect.signature(CK.covers).parameters; wide = any(q.kind == inspect.Parameter.VAR_KEYWORD for q in params.values())
                 kw = {k: v for k, v in (("pays", _before), ("done", _after), ("keep", _keep_painted), ("had", kept), ("lost", lost)) if wide or k in params}
-                return CK.covers(p, script, wd, COVERS, **kw)
+                out = CK.covers(p, script, wd, COVERS, **kw)
+                if loud_one and out: shutil.copyfile(loud_one, out[0])
+                return out
             except (Held, Waits) as x: log(f"comic film {p.get('id')}: its covers were not drawn for themselves, frames of the film serve: {scrub(x)[:200]}", "WARN", p.get("id"))
             except Exception as x: _covers_failed(p, x)
-        return stage_covers(p, script, wd)
+        out = stage_covers(p, script, wd)
+        if loud_one and out: shutil.copyfile(loud_one, out[0])
+        return out
     pics = [x for x in script.get("pictures") or [] if not x["key"].startswith("pic:") and os.path.exists(os.path.join(wd, x["file"]))] or [x for x in script.get("pictures") or [] if os.path.exists(os.path.join(wd, x["file"]))]
     who = [w for x in pics for w in x["who"]] + [str(l.get("who") or "") for l in script["lines"] if str(l.get("who") or "").strip()]; hero = who[0] if who else "hero"; other = next((w for w in who if w != hero), hero)
     num = re.search(r"\d[\d,]*", p["title"]); words = _cover_words(p, script, wd) or (num.group(0) if num else GR.thumb_words(p["title"], 3)).upper(); out = []
@@ -1371,6 +1384,9 @@ def make(p, wd, now, have=None):
     out = p.get("out")                                                    # A KILLED JOB PAYS NOTHING TWICE: what went out with it and was not kept
     if out and (out in have or (out == "door" and DOOR.verdict(p["id"])[0] != "void") or (out.startswith("write:") and ("script" in have or _book_n(at("write")) > int(out[6:])))): out = None; _back_in(p)      # it was kept before the job died
     if out and out.startswith("paintedcover"): p.setdefault("painted_lost", []).append(out[len("paintedcover"):]); _back_in(p); log(f"comic film {p['id']}: the painted cover {out[len('paintedcover'):]} was paid by a job that was killed: it is not bought again, its drawn cover goes", "WARN", p["id"])
+    elif out and out.startswith("loudcover"): p.setdefault("loud_lost", []).append(out); _back_in(p); log(f"comic film {p['id']}: the loud cover {out[len('loudcover'):]} was paid by a job that was killed: it is not bought again", "WARN", p["id"])
+    elif out == "loudideas":
+        p["loud_ideas_lost"] = True; _back_in(p); log(f"comic film {p['id']}: the loud cover ideas were paid by a job that was killed and not kept: they are not asked again", "WARN", p["id"])
     elif out and out.startswith("pic-"): p.setdefault("lost", []).append(out[4:]); _back_in(p); log(f"comic film {p['id']}: the picture {out[4:]} was paid by a job that was killed: it is not bought again, its place is drawn flat", "WARN", p["id"])
     elif out == "moments": _own_lost(p, wd)
     elif out: raise Held(f"a paid call ({out}) went out with a job that was killed and was not kept: it is not paid twice")
@@ -2256,17 +2272,4 @@ def _film(now, private):
     except Held as x: return _none(p, scrub(x)[:200], now)
     except Exception as x:
         from whatifs import drift as DR
-        if disk_full(x):
-            p["jobs"] -= 1; _away(p, "disk", f"The comic film '{p['title']}' waits: the runner's disk filled up while putting it together. Paid pieces are kept and the next job goes on from where it was.", now, at_once=True); _keep(p, now)
-            return {"ok": False, "waits": "disk full", "id": p["id"]}
-        if not p.get("out") and (DR.away(x) or "drive" in str(x).lower()):
-            p["jobs"] -= 1; _away(p, "drive", f"The comic film '{p['title']}' waits: Google Drive could not be reached ({scrub(x)[:120]}). Paid pieces are kept and it goes on by itself.", now); _keep(p, now)
-            return {"ok": False, "waits": scrub(x)[:160], "id": p["id"]}
-        raise
-    finally: G.film_over()
-    try:                                                                                               # 27 Dec 2026: the proof of the finished film, beside its own files in Drive, for at least 24 months; a proof that cannot be made never holds the film
-        from whatifs import proof as PRF; PRF.make(p["id"], os.path.join(WORK, p["id"]), now)
-    except Exception as x: log(f"comic film {p['id']}: its proof was not made ({scrub(x)[:160]})", "WARN", p["id"])
-    _close(p, f"made: {p['id']}", now); log(f"comic film {p['id']}: {float(row['sec'] or 0):.0f} s, made", "INFO", p["id"])
-    sent = send(row, private, now)
-    return dict(row, ok=True, sent=sent.get("status") or "")
+        if disk

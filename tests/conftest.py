@@ -62,8 +62,12 @@ OLD_SIGHTS = {"SHORT_SIGHTS_ON": "FALSE"}      # PR14: the older tests plan a Sh
 OLD_ROLES_O = {"OWNER_READBACK_ON": "FALSE", "MEASURES_ON": "FALSE", "SHORT_EYE_ON": "FALSE", "WEEK_PICK_ON": "FALSE", "PARTS_EARN_ON": "FALSE"}      # PART O: the older tests run with the desk as it was (a wish TAKEN as a standing rule, an order adopted at once); its own tests: tests/test_roles_o.py
 OLD_UPDATE1 = {"SMALL_WATCH_ON": "FALSE", "UPDATE1_DONE": "test", "COLD_VIEWS_48H": "0", "COLD_OPENING_AT": "0", "WINNER_FLOOR_VIEWS": "0", "SHORT_TITLE_ARMS": "question", "SHORT_OPENINGS_2_ON": "FALSE", "SHORT_PLAYBOOK_RULES": "0", "SHORT_BRIEF_LINES": "0", "SHORT_WPS": "0", "SHORT_BED_PAD_ON": "TRUE", "SHORT_LUFS": "0", "SHORT_END_WITHIN_DB": "0", "SHORT_BED_UNDER_DB": "14", "SHORT_VOICE_BY_S": "1.0", "SHORT_OWN_COMMENT_ON": "FALSE", "SHORT_VIEW_S": "0", "WINNER_ENGAGED_MIN": "0", "WINNER_APV_MIN": "0", "WINNER_APV_MIN_C": "0", "SHORT_GAP_MAX_S": "0", "SHORT_CAPTION_LIT_ON": "FALSE", "SHORT_NAME_MARK_ON": "FALSE"}      # UPDATE 1 (13 Dec 2026): the older tests run without the small channels' watch, cold start, the winner's floor, the title arms, the second openings and the Shorts' rules and brief line; their own tests: tests/test_update_*.py
 OLD_LONGCOLD = {"LONG_COLD_ON": "FALSE"}      # JOB K15: the older tests run without the drawn long films' cold start (their learn() writes no longcold row and sends no door card); its own tests are tests/test_longcold.py and switch it on
+<<<<<<< ours
 OLD_NEXTFILM = {"NEXT_FILM_ON": "FALSE"}      # 27 Dec 2026: the older tests keep the title opening a description, no link-line rewrites and no comment tail; each is tested in tests/test_nextfilm_27dec.py, which switches it on
 OLD_ENDING_GUESS = {"ENDING_GUESS_ON": "FALSE"}      # 27 Dec 2026: the older tests run without the ending guessing step (their faked writers answer no guess); its own tests are tests/test_guessed_27dec.py and switch it on
+=======
+OLD_LOUD = {"LOUD_COVER_ON": "FALSE"}      # the older tests run with the painted and drawn covers as before; tests/test_loudcover_27dec.py switches the loud cover on
+>>>>>>> theirs
 
 # CARDS, G2 (22 Dec 2026): NO lump for the card rule - every older test runs with CARDS_RULE_ON as it ships; a test that pins a road of before switches it off itself, its reason beside it
 
@@ -210,7 +214,11 @@ def fresh_store(tmp_path):
     core.set_setting("FORMAT_FORCE", "F2")                      # v12 V2a: the older tests are the trial's tests; formats are tested on their own (test_v12_formats)
     core.set_setting("STAGE_OUT_FPS", "25")                     # SMOOTH (27 Dec 2026): the older tests draw a stage film at 25 a second as they were written; the out rates have their own tests (test_smooth_27dec), which set the cell
     core.set_setting("LADDER_ON", "FALSE")                      # v12 V2c-b: the older tests make long videos straight from the premise bench; the ladder has its own tests (test_v12_ladder), the rehearsal and the sweep walk it
+<<<<<<< ours
     for _k, _v in list(OLD_ROADS.items()) + list(OLD_SHOW.items()) + list(OLD_GAP.items()) + list(OLD_RETELL.items()) + list(OLD_BILL.items()) + list(OLD_JANUARY.items()) + list(OLD_SHORTLEARN.items()) + list(OLD_ROLES_B.items()) + list(OLD_LEARN22.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_SAIDSEEN.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()) + list(OLD_WHOLELOOK.items()) + list(OLD_LONGCOLD.items()) + list(OLD_NEXTFILM.items()) + list(OLD_ENDING_GUESS.items()): core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them
+=======
+    for _k, _v in list(OLD_ROADS.items()) + list(OLD_SHOW.items()) + list(OLD_GAP.items()) + list(OLD_RETELL.items()) + list(OLD_BILL.items()) + list(OLD_JANUARY.items()) + list(OLD_SHORTLEARN.items()) + list(OLD_ROLES_B.items()) + list(OLD_LEARN22.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_SAIDSEEN.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()) + list(OLD_WHOLELOOK.items()) + list(OLD_LONGCOLD.items()) + list(OLD_LOUD.items()): core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them
+>>>>>>> theirs
     from whatifs import formats as _fm; _fm.use("")
     core.set_setting("DEEP_TRIAL_ON", "FALSE")                  # v11: the monthly Deep Trial is tested on its own (test_v11_deeptrial)                  # v11: the November allowance flip is tested on its own (test_v11_stage_a)            # v10.2: older tests expect direct scheduling; the owner review gate is tested in test_v102 + the rehearsal
     core.set_setting("DUTIES_ON", "FALSE")      # RULING_B10D (4): the dated seed duty (2027-01-01) never makes another test depend on today's date; duties tests set TRUE
@@ -235,33 +243,4 @@ def pytest_runtest_logreport(report):
         line = f"{report.nodeid}: {', '.join(ids[:6])}"
         if ids and line not in _FAILED_IDS: _FAILED_IDS.append(line)
 
-def _no_skip_verdict(session):
-    from tests.skip_policy import verdict
-    ok, msg = verdict(_SKIPPED)
-    if msg: print("\n" + msg, flush=True)
-    if not ok and session.exitstatus == 0: session.exitstatus = 1          # a strict run (GitHub's Checks) is RED when any test skipped; another failure code is never replaced
-
-def pytest_sessionfinish(session, exitstatus):
-    shutil.rmtree(_TMP, ignore_errors=True)
-    for line in _FAILED_IDS: print("\nEPISODE-IDS " + line, flush=True)          # read by tools/ci_report.py: the ids go onto the public run page
-    _no_skip_verdict(session)
-
-# The unit suite in parallel parts (tests/_shard.py): RE_SHARD="i/N" keeps part i of N (GitHub's Checks run N parts, one machine each); unset or empty = every test
-def pytest_report_header(config):
-    from tests._shard import from_env
-    part = from_env(os.environ)
-    return None if part is None else f"RE_SHARD {part[0]}/{part[1]}: this run holds one of {part[1]} parts of the suite"
-
-def pytest_collection_modifyitems(config, items):
-    from tests._shard import from_env, split
-    part = from_env(os.environ)
-    if part is None: return                                                       # no RE_SHARD: nothing is deselected
-    kept, dropped = split(items, part)                                            # raises when a part keeps none of a real suite
-    if dropped:
-        config.hook.pytest_deselected(items=dropped); items[:] = kept
-
-@pytest.fixture
-def setting():
-    def _set(key, value): core.set_setting(key, value)
-    return _set
-
+def 

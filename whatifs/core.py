@@ -1821,6 +1821,8 @@ DEFAULTS = {
   "LONG_COLD_OWN_MIN": ("12", "Once this many of our long films have 28 days, the 0:30 and middle marks move to our own lower third; under it the desk's figures stand"),
   "LONG_COLD_HOUR_SHIFT": ("6", "Door 0's third change: the next film goes up this many hours later in the day"),
   "COVER_PAINTED_ON": ("TRUE", "The painted cover (board L199, 27 Dec 2026): TRUE = after our stage draws and measures a long film cover, the picture maker paints it again from that drawing (wide for a long film, upright for a Short), one vision look beside the drawing and the letters measured again at phone size decide, one second try in all for a film or the drawn cover goes, and the film money stop is asked before each picture; FALSE = the drawn cover as before and nothing is bought for a cover"),
+  "LOUD_COVER_ON": ("TRUE", "The loud cover (27 Dec 2026): TRUE = a long stage film's covers are bought loud through the wide seller from the story writer's ideas (COVER_IDEAS), measured and looked at together, at most two second tries in all, inside the film's purse and kept picture by picture; fewer than two passing are filled by the painted cover; FALSE = the painted and drawn covers as before and nothing is bought for a loud cover"),
+  "COVER_IDEAS": ("5", "The loud cover (27 Dec 2026): so many cover ideas the story writer hands in for one long film; each is bought once through the wide seller, at most two second tries in all for the film"),
  "COMIC_PICTURES_MOST": ("14", "The comic films: the most pictures that are bought for one film (its places, its drawn pictures and its cover), the most used first"),
  "PLACE_SKINS_ON": ("TRUE", "Painted stage skins (whatifs/skins.py): TRUE = each place and light of a stage film may get its painted front, far and floor skins, bought once and kept in Drive for every later film, inside the film purse and at most SKINS_FILM_MAX new pictures a film; FALSE = the flat drawn places as before and nothing is bought"),
  "SKINS_FILM_MAX": ("14", "Painted stage skins: the most new skins bought for one film (the one retry after the looker says no is part of its skin); skins already kept are never bought again"),
@@ -2786,19 +2788,4 @@ def status(step, ok, detail=""):
 _degraded = []
 def note_degraded(text):
     """v8.3: a silent downgrade (backup model, still instead of clip, flat depth, plain font) is remembered and written to the episode notes."""
-    t = str(text)[:90]
-    if t not in _degraded and len(_degraded) < 12: _degraded.append(t)
-    log(f"degraded: {t}", "WARN")
-def take_degraded():
-    out = list(_degraded); _degraded.clear(); return out
-
-def retry(fn, tries=4, wait=4, what="call", stop=()):
-    """`fn` tried up to `tries` times; JOB 19 (3): an error of a class in `stop` is never tried again (it is raised at once)."""
-    last = None
-    for a in range(tries):
-        try: return fn()
-        except Exception as e:
-            if stop and isinstance(e, stop): raise
-            last = e; log(f"{what} failed (try {a+1}/{tries}): {scrub(e)}", "WARN"); time.sleep(wait * (a + 1))
-    raise last
-
+    t = str(te

@@ -607,6 +607,32 @@ def _fake_council(prompt):
     return json.dumps({"answers": ans})
 
 
+def _fake_loud_cover(prompt):
+    """The loud cover offline: five ideas from the film's own seen lines in the prompt, one of them wordless, never a title word."""
+    sec = prompt.split("THE FILM'S LINES (number: what is seen):", 1)[-1].split("THE RULES, IN THIS ORDER:", 1)[0]
+    seen = [(int(i), t.strip()) for i, t in re.findall(r"^(\d+): (.+)$", sec, re.M)]
+    title = (re.search(r"^TITLE: (.+)$", prompt, re.M).group(1) if re.search(r"^TITLE: (.+)$", prompt, re.M) else "").lower()
+    if not seen: seen = [(0, "the deed happens in mid-air")]
+    picks = []
+    for k in range(5):
+        i, t = seen[min(len(seen) - 1, round(k * (len(seen) - 1) / 4))]
+        if i not in [x["from_line"] for x in picks]: picks.append({"i": i, "seen": t})
+    words = ["FREEZE", "", "BOOM", "TOO LATE", "CRASH"]
+    skies = ["electric blue sky, hot orange burst", "violet sky, gold glow", "hot pink sky, orange street glow", "turquoise sky, white glow", "hot orange sky, yellow burst"]
+    airs = [["a flying spoon", "a spinning clock", "a bouncing teacup", "a frozen sausage"],
+            ["a flying alarm bell", "a spinning teapot", "a falling spoon", "a jumping cat"],
+            ["a flying hubcap", "a spinning steering wheel", "a jumping traffic cone", "a frozen pigeon"],
+            ["a flying teacup", "a spinning lid", "a bouncing egg", "a startled spoon"],
+            ["a flying lid", "a spinning stove knob", "a jumping pan", "a frozen splash"]]
+    out = []
+    for k, x in enumerate(picks[:5]):
+        w = words[k] if words[k].lower() not in title.split() else "ZOOM"
+        out.append({"moment": x["seen"][:120], "hero_does": f"in the deed: {x['seen'][:100]}", "hero_face": "eyes wide, huge grin",
+                    "thing_giant": "the giant thing in the deed", "other": "" if k == 1 else "a shocked boss beside him",
+                    "sky_and_colours": skies[k % len(skies)], "word": w, "in_the_air": airs[k % len(airs)], "from_line": x["i"]})
+    return json.dumps({"ideas": out})
+
+
 def _fake_story():
     """The story road: one whole story as the writer hands it in."""
     import os
@@ -699,6 +725,7 @@ def fake_reply(key, prompt):
     if key == "cite_again":                                          # v12 B7c: the offline department quotes its own final answer, as a compliant model would
         from whatifs.org import cite as CITE
         return json.dumps({"answer": prompt.split(CITE.MARK, 1)[-1][:4000]})
+    if key == "loud_cover": return _fake_loud_cover(prompt)
     if key == "story_writer": return _fake_story()
     if key == "join_writer": return _fake_join(prompt)
     if key == "story_director":      # the film as it was written; asked for loose pieces (stagefilm), with some
@@ -920,6 +947,8 @@ def fake_reply(key, prompt):
             "description": "What happens if every pillow on Earth floats away at once?\n\nChapters\n\n#science #whatif #space",
             "tags": ["what if", "science"], "pinned_comment": "Would you chase yours?"})
     if key == "vision":
+        if "LOUD COVER LOOK" in prompt:
+            return json.dumps({"covers": [{"n": int(n), "hero": "yes", "fingers": "yes", "words": "" if w.strip() == "(none)" else w.strip(), "only_words": "yes", "mark": "no", "seen": moment.strip(), "scary": "no", "ugly": "no"} for n, w, moment in re.findall(r"^(\d+): word: (.*?); moment: (.*)$", prompt, re.M)]})      # the loud cover offline: every numbered picture is our hero saying its word at its moment, unless a test drives the eye
         if "PAINTED COVER LOOK" in prompt:
             m = re.search(r"note's words are: ([A-Z0-9 ]+)\.", prompt)
             return json.dumps({"people": "yes", "clothes": "yes", "sides": "yes", "words": m.group(1).strip() if m else "", "only_words": "yes", "hands": "yes", "feelings": "yes", "mark": "no"})      # the painted cover offline (board L199): the same people, exactly the note's words, unless a test drives the eye
@@ -1108,35 +1137,4 @@ class FakeAnthropic:
             if k in live and t >= self.MIN: a = t; hit_i = i
         b1 = a; c = a; w1 = w5 = 0
         for i, (t, k, cc) in enumerate(marks):
-            if i <= hit_i or t < self.MIN: continue
-            ttl = cc.get("ttl", "5m")
-            if ttl == "1h": w1 += t - max(b1, c); b1 = c = t
-            else: w5 += t - c; c = t
-            self.entries[k] = now + (3600 if ttl == "1h" else 300)
-        for i, (t, k, cc) in enumerate(marks):                     # a read refreshes the entry's lifetime
-            if i <= hit_i and k in self.entries: self.entries[k] = now + (3600 if cc.get("ttl") == "1h" else 300)
-        last = max([t for t, k, cc in marks if t >= self.MIN] or [0])
-        usage = {"input_tokens": max(0, total - max(last, a)), "cache_read_input_tokens": a, "cache_creation_input_tokens": w1 + w5,
-                 "cache_creation": {"ephemeral_5m_input_tokens": w5, "ephemeral_1h_input_tokens": w1}, "output_tokens": 0 if body.get("max_tokens") == 0 else 400}
-        content = [] if body.get("max_tokens") == 0 else [{"type": "text", "text": self.reply}]
-        return _Resp(200, {"content": content, "stop_reason": "max_tokens" if body.get("max_tokens") == 0 else "end_turn", "usage": usage})
-
-FAKE_ANTHROPIC = FakeAnthropic()
-
-
-# ---------------- v12 DRIFT S10 step 29: the drift book's fake world. In fake mode no probe looks at an outside host (its reader answers "fake mode: no live look"): the
-# rehearsal walks `drift.run` offline with these canned replies, and a test plants a fault to make a row "changed" or "blind" (the style of publish.FAKE_FAULTS).
-FAKE_DRIFT = {      # book row id -> its canned reply
-    "V1": ("ok", "fake: the Claude API version is served"), "V3": ("ok", "fake: the search tool is served"), "V8": ("ok", "fake: the Facebook Graph version is served"),
-    "V9": ("ok", "fake: the WhatsApp Graph version is served"), "K2": ("ok", "fake: every key is dated"), "K3": ("ok", "fake: the Page key is dated"),
-}
-FAKE_DRIFT_FAULTS = {}      # {book row id: "changed" | "blind"} - a test plants one; it answers instead of the probe, whatever the probe said
-
-def drift_answer(rid, status, note):
-    """drift.run's fake hook -> (status, note): a planted fault first; else a "blind" whose note says only that no live look was possible, or that no key is set in a fake store, gets the row's canned reply. Live mode: untouched."""
-    from whatifs.core import FAKE
-    if not FAKE: return status, note
-    fault = FAKE_DRIFT_FAULTS.get(rid)
-    if fault in ("changed", "blind"): return fault, f"fake: a planted {fault} look"
-    if status == "blind" and rid in FAKE_DRIFT and any(w in str(note) for w in ("no live look", "no key of")): return FAKE_DRIFT[rid]
-    return status, note
+            if i <= hit_i or t < self.MIN: c
