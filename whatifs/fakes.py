@@ -619,8 +619,53 @@ def _fake_join(prompt):
                        "links": [f"That was story {i}. Hold on to that feeling, because story {i + 1} starts somewhere else." for i in range(1, n)],
                        "ending": "Twelve days, twelve strange things, and you got through every one of them in the end.", "thumb": {"story": 1, "words": "TWELVE DAYS"}})
 
+_COMIC_VERBS = ("Hummed To|Waved At|Thanked|Counted|Fed|Folded|Polished|Whistled At|Painted|Saluted|Tied|Named|Carried|Washed|Borrowed|Dusted|Drew|Guarded|Mended|Measured|Planted|Rang|Sewed|Turned|Walked|Wrote").split("|")
+_COMIC_OBJECTS = ("Kettle|Napkin|Pebble|Shoelace|Puddle|Ribbon|Pillar|Umbrella|Clock|Basket|Bottle|Stair|Candle|Ticket|Fence|Bucket|Ladder|Curtain|Lantern|Mirror|Notebook|Pencil|Scarf|Spoon|Pillow|Broom").split("|")
+
+def _fake_comic_wish(prompt):
+    """JOB 75: a plain wish for one long hit's title, one of our own that is not the title again."""
+    from whatifs import comicidea as CI
+    m = re.search(r"THE TITLE: (.*)", prompt)
+    title = m.group(1).strip() if m else ""
+    own = CI.OWN_WISHES; start = sum(ord(c) for c in title) % len(own)
+    for k in range(len(own)):
+        w = own[(start + k) % len(own)]
+        try: CI.read_wish({"wish": w}, title); return json.dumps({"wish": w})
+        except ValueError: continue
+    return json.dumps({"wish": "to be seen"})
+
+def _fake_comic_ideas(prompt):
+    """JOB 75: MAKE ideas of the closed words allowed now, each answering one of the wishes given, a different batch for another brief."""
+    from whatifs import comicidea as CI
+    ws = [line.strip() for line in (prompt.split("THE WISHES:", 1)[1].split("THE WORDS ALLOWED NOW:", 1)[0] if "THE WISHES:" in prompt else "").splitlines() if line.strip().startswith("- ")]
+    ws = [w[2:].strip() for w in ws if w[2:].strip()] or list(CI.OWN_WISHES)
+    free = {}
+    for k, default in (("engine", CI.ENGINES), ("palette", CI.PALETTES), ("opening", CI.OPENINGS), ("ending", CI.ENDINGS)):
+        m = re.search(rf"^{k}: (.+)$", prompt, re.M)
+        got = [x.strip() for x in m.group(1).split(",") if x.strip()] if m else []
+        free[k] = got or list(default)
+    pairs = [(v, o) for v in _COMIC_VERBS for o in _COMIC_OBJECTS]
+    random.Random("comic_ideas|" + prompt).shuffle(pairs)
+    out = []
+    for i, (v, o) in enumerate(pairs[:CI.MAKE]):
+        action = v.split()[0].lower()
+        out.append({"title": f"What If You {v} Every {o} For Years", "wish": ws[i % len(ws)],
+                    "engine": free["engine"][i % len(free["engine"])], "palette": free["palette"][i % len(free["palette"])],
+                    "opening": free["opening"][i % len(free["opening"])], "ending": free["ending"][i % len(free["ending"])],
+                    "rule": f"every {o.lower()} you {action} answers you once", "catch": f"one {o.lower()} a day is lost for ever",
+                    "stakes": f"your home and the next {o.lower()}"})
+    return json.dumps({"ideas": out})
+
+def _fake_comic_judge(prompt):
+    """JOB 75: the judge says yes to every idea it is shown, best for the first."""
+    ns = [int(n) for n in re.findall(r"^(\d+)\. ", prompt, re.M)]
+    return json.dumps({"ideas": [{"n": n, "friend": "yes", "loses": "yes", "see": "yes", "stakes": "yes", "rule": "yes", "catch": "yes", "best": max(1, len(ns) - k)} for k, n in enumerate(ns)]})
+
 def fake_reply(key, prompt):
     r = random.Random(len(prompt))
+    if key == "comic_wish": return _fake_comic_wish(prompt)
+    if key == "comic_ideas": return _fake_comic_ideas(prompt)
+    if key == "comic_judge": return _fake_comic_judge(prompt)
     if key == "cite_again":                                          # v12 B7c: the offline department quotes its own final answer, as a compliant model would
         from whatifs.org import cite as CITE
         return json.dumps({"answer": prompt.split(CITE.MARK, 1)[-1][:4000]})
@@ -633,6 +678,7 @@ def fake_reply(key, prompt):
         return json.dumps({"movement": "offline", "beats": beats})
     if key == "story_retell": return "A young man lies to his grandmother on the telephone. Her tea turns green with each lie. She is angry. He comes home and tells her the truth. I did not understand why there were two cups."
     if key == "story_second": return json.dumps({"lines": [{"n": 3, "say": "You say it."}]})
+    if key == "repair_read": return json.dumps({"harm": "none"})          # K1: the offline second reader finds no harm (the tests plant their own answers)
     if key == "story_view": return json.dumps({k: "yes" for k in ("happened", "wanted", "changed", "cost")})
     if key == "story_odd": return json.dumps({"same": "yes"})
     if key == "story_idea": return json.dumps({"known": "yes", "wait": "yes", "why": ""})
@@ -844,6 +890,9 @@ def fake_reply(key, prompt):
             "description": "What happens if every pillow on Earth floats away at once?\n\nChapters\n\n#science #whatif #space",
             "tags": ["what if", "science"], "pinned_comment": "Would you chase yours?"})
     if key == "vision":
+        if "PAINTED COVER LOOK" in prompt:
+            m = re.search(r"note's words are: ([A-Z0-9 ]+)\.", prompt)
+            return json.dumps({"people": "yes", "clothes": "yes", "sides": "yes", "words": m.group(1).strip() if m else "", "only_words": "yes", "hands": "yes", "feelings": "yes", "mark": "no"})      # the painted cover offline (board L199): the same people, exactly the note's words, unless a test drives the eye
         if "1. shows - does the picture" in prompt: return json.dumps({"shows": True, "clean": True, "why": "fine"})      # PICTURE MEND 15 Dec: the picture eye offline - every picture fine unless a test drives the eye
         if "You are shown the FIRST picture of a short vertical video" in prompt: return json.dumps({"seen": "a wave over the street", "moment": "happening", "size": "over a half"})      # THE BEAT SHEET 22 Dec: the look at picture 1 offline - fine unless a test drives it
         if "Name the four corners of the largest flat" in prompt: return json.dumps({"ground": [[80, 950], [920, 950], [600, 500], [400, 500]]})      # row 20 (23 Dec 2026): the look at a drawn moment's ground offline

@@ -195,7 +195,7 @@ def look(img, premise, ep):
         try:
             with open(img, "rb") as f: raw = f.read()
             mime = "image/jpeg" if raw[:3] == b"\xff\xd8\xff" else "image/webp" if raw[8:12] == b"WEBP" else "image/png"
-            with cost_mark(SH.PICTURE_MEND):
+            with cost_mark(SH.PICTURE_MEND), SH._MQ.normal_looks():      # JOB 68 part 4 (a): a 60-second look asks at the normal price
                 got["r"] = ask_vision("You look at the first picture of a short vertical video before its moving clip is bought. Judge only what you see.",
                                       FIRST_LOOK.format(premise=" ".join(str(premise or "").split()).replace('"', "'")), [(mime, base64.b64encode(raw).decode())], episode=ep)
         except Exception as e: got["e"] = e
