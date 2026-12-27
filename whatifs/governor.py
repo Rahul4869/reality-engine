@@ -546,6 +546,13 @@ def credit_past_cover_inr(now=None):
     from whatifs.org import finance as FIN
     if not FIN.on() or not long_first(): return 0.0
     now = now or now_utc(); paid = max(FIN._f(FIN._held().get(now.strftime("%Y-%m"))), FIN.credit(now)["covered_month"])
+    if str(S("CLAUDE_CREDIT_LINES") or "").strip():          # lines no longer open today cover nothing in FIN.credit's covered_month (open lines only): what a line that ended this month paid this month is still not his money
+        try:
+            L, osp, obf = FIN._spend(now, own=True, booked=True); floor = S("CREDIT_FLOOR_INR", float); today = now.strftime("%Y-%m-%d")
+            ended = sum(max(0.0, min(float(o), max(0.0, float(l["amount_inr"]) - floor)) - min(float(b), max(0.0, float(l["amount_inr"]) - floor)))
+                        for l, o, b in zip(L, osp, obf) if not (l["from"] <= today <= l["until"]))
+            paid = max(paid, FIN.credit(now)["covered_month"] + ended)
+        except Exception as e: log(f"the ended credit line's cover was not read ({str(e)[:100]}) - the held figure counts", "WARN")
     return max(0.0, paid - FIN.cover(now))
 
 def lowered_inr():

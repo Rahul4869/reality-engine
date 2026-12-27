@@ -133,7 +133,7 @@ def hard(got):
 
 def test_c_the_order_says_the_nine_points_and_the_picture_rules_and_the_stages_words():
     s = ST.shots_system(CW.cast(paper(), SPINE))
-    for w in ("3 to 4.5 seconds", "2.9", "starts on a word of a line", '"all"', "one shot in four", "half of the shots are near", "same view and size", "once in two minutes", "every 20 seconds",
+    for w in ("3 to 4.5 seconds", "2.9", "starts on a word of a line", '"all"', "one shot in four", "half of the shots are near", "same view and size", "once in two minutes", "No full cards", '"plate": {"what": "number|clock|dial", "text":',
               "first two seconds", "No silent walk", "One clear deed", "understood something", "under 1.5 seconds", '"seen"', '"shown"', "to_spot", "held or laid down",
               "stand together and look at each other", "hold both", "at least a third", "chin and hair"):
         assert w in s, w
@@ -221,13 +221,15 @@ def test_d_a_long_shot_is_split_by_the_next_size_nearer_and_another_view_never_b
     assert two[1]["who"][0]["spot"] == "right" and two[1]["who"][0]["action"] == "idle" and two[0]["beats"] == [], "the walk is over in the second part; a late beat goes with it"
 
 
-def test_d_an_insert_comes_where_twenty_seconds_pass_without_one_and_the_line_has_words_to_show():
+def test_d_code_makes_no_card_of_its_own_and_a_writers_insert_becomes_a_plate():
     lines = quietly(); lines[9]["shown"] = "ONE RULE"; lines[20]["say"] = "he owes 300 spoons to the whole street by friday night now"; rows = ST.fill([plain(i, lines=lines) for i in range(40)], lines, rooms())
-    got = ST.inserts(rows, lines)
-    ins = [r for r in got if r["kind"] == "insert"]
-    assert [(r["insert"]["what"], r["insert"]["text"]) for r in ins] == [("note", "ONE RULE"), ("number", "300 spoons")] and all(r["who"] == [] for r in ins)
-    assert ins[0]["line"] == 9 and ins[1]["line"] == 20 and got[0]["kind"] == "scene" and ST.hard_faults(got, lines, CW.cast(lines, SPINE), rooms()) == []
-    assert ST.inserts([plain(i, lines=quietly()) for i in range(40)], quietly()) == [plain(i, lines=quietly()) for i in range(40)], "no words to show: nothing is made up"
+    assert ST.plates(rows, lines) == rows and not [r for r in rows if r["kind"] == "insert"], "seconds passing, words to show: code makes nothing up"
+    ins = ST.norm({"line": 9, "word": 0, "kind": "insert", "place": lines[9]["place"], "camera": {"on": "all", "size": "thing"}, "who": [], "things": [], "insert": {"what": "note", "text": "ONE RULE", "with": ""}, "beats": []}, lines, rooms(), CW.cast(lines, SPINE))
+    num = ST.norm({"line": 20, "word": 0, "kind": "insert", "place": lines[20]["place"], "camera": {"on": "all", "size": "thing"}, "who": [], "things": [], "insert": {"what": "number", "text": "300 spoons", "with": ""}, "beats": []}, lines, rooms(), CW.cast(lines, SPINE))
+    got = ST.plates(rows[:10] + [ins] + rows[10:25] + [num] + rows[25:], lines)
+    pls = [r["plate"] for r in got if r.get("plate")]
+    assert [(p["what"], p["text"]) for p in pls] == [("note", "ONE RULE"), ("number", "300 spoons")] and got[0]["kind"] == "scene" and ST.hard_faults(got, lines, CW.cast(lines, SPINE), rooms()) == []
+    assert ST.plates([plain(i, lines=quietly()) for i in range(40)], quietly()) == [plain(i, lines=quietly()) for i in range(40)], "no words to show: nothing is made up"
 
 
 def test_d_the_carrier_is_held_or_stands_in_every_shot_where_the_idea_strikes():
@@ -287,10 +289,10 @@ def test_e_a_person_who_jumps_without_having_gone_there_is_a_hard_fault():
     assert ST.settle([rows[0], dict(rows[1], who=[dict(rows[1]["who"][0], spot="back")])])[1]["who"][0]["spot"] == "right", "code puts him back where he was"
 
 
-def test_e_the_points_2_3_4_and_7_are_counted_over_the_film():
+def test_e_the_points_2_3_and_7_are_counted_over_the_film():
     lines = quietly(); rows = [plain(i, lines=lines, camera={"view": "front", "size": "whole", "move": "push_in"}, beats=[]) for i in range(10)]; rows[2]["camera"]["size"] = rows[7]["camera"]["size"] = "eyes"
     got = ST.count_faults(rows, lines)
-    for why in ("row 0: 10 of 10 shots have a camera move of the writer's", "row 0: 2 of 10 shots are near", "row 1: the same view and size as the shot before", "no insert for", "row 0: no face changes at its end", "row 7: the eyes again"):
+    for why in ("row 0: 10 of 10 shots have a camera move of the writer's", "row 0: 2 of 10 shots are near", "row 1: the same view and size as the shot before", "row 0: no face changes at its end", "row 7: the eyes again"):
         assert any(why in f for f in got), (why, got)
     assert all(f.startswith("row ") and ": " in f for f in got) and ST.faults(rows, lines, CW.cast(lines, SPINE), rooms())[-len(got):] == got
     assert ST.count_faults(good_rows(paper(4)), paper(4)) == []
@@ -308,8 +310,8 @@ def test_e_the_whole_paper_goes_through_rooms_shots_refused_rows_stand_ins_and_c
     cut = json.dumps(rooms_answer())[:60]
     w = Planted(rooms=[cut, None], shots=[rough, json.dumps({"rows": []})[:8], rough, rough]); got = run(tmp_path, w)
     assert w.steps() == ["rooms", "rooms", "shots", "shots", "shots", "shots", "reshoot"] and hard(got) == []
-    d = CW.lengths(got["rows"], got["lines"]); assert max(d) <= CW.LONGEST_S and sum(d) / len(d) <= SR.MEAN_MOST and any(r["kind"] == "insert" for r in got["rows"])
-    soft = ST.count_faults(got["rows"], got["lines"]); assert all("no insert for" in f or "the same view and size as the shot before" in f for f in soft), soft      # 27 Dec 2026: the talk law holds one view through a talk; the same speaker's next row is the same over-shoulder picture
+    d = CW.lengths(got["rows"], got["lines"]); assert max(d) <= CW.LONGEST_S and sum(d) / len(d) <= SR.MEAN_MOST and not [r for r in got["rows"] if r["kind"] == "insert"]
+    soft = ST.count_faults(got["rows"], got["lines"]); assert all("the same view and size as the shot before" in f for f in soft), soft      # 27 Dec 2026: the talk law holds one view through a talk; the same speaker's next row is the same over-shoulder picture
     assert [f for f in got["soft"] if f.startswith("row ")] == soft
 
 

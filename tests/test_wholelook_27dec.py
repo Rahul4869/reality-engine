@@ -104,7 +104,7 @@ def test_a_film_that_meets_every_floor_has_no_faults_and_is_counted_in_all_its_p
     assert m["MOMENTS"]["number"] == 6 and m["MOMENTS"]["longest_without_s"] <= 90.0
     assert m["TONES"]["different"] == 4 and m["TONES"]["most"][1] == 25.0 and m["FACES"]["most"][1] <= 40.0
     assert sum(m["LIGHT"]["shares"].values()) == pytest.approx(100.0, abs=0.1) and set(m["VOICES"]["shares"]) == {"hero", "Nina", "narrator"}
-    assert m["INSERT"]["rows"] == 6 and m["WORDS"]["rows"] == 6 and m["CROWD"]["rows"] == 9 and m["ANIMAL"]["rows"] == 6      # one animal picture is an insert's
+    assert m["PLATE"]["rows"] == 6 and m["WORDS"]["rows"] == 6 and m["CROWD"]["rows"] == 9 and m["ANIMAL"]["rows"] == 6      # one animal picture is an insert's (counted as a plate's)
     u = WL.unused(s)
     assert "run" not in u["deeds"] and "comfort" not in u["deeds"] and "jump" in u["deeds"] and "angry" in u["faces"]
     assert u["sizes"] == [] and u["views"] == [] and u["lights"] == [] and "follow" in u["moves"] and "stand" in u["crowd_deeds"] and "cat" in u["animals"]

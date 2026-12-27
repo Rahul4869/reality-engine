@@ -472,7 +472,7 @@ def test_rows_of_a_run_github_no_longer_lists_are_counted(world):
     assert {k: (v["inr"], v["step"], v["card_id"]) for k, v in past.items()} == {"555": (25, "r1s1", "test-card")}
     world.st.d["Cost_Log"] += rows[:2]
     g, gh, p = _gate(world)
-    assert g["go"] and g["ceiling_inr"] == pytest.approx(300 - 25 - 238.68) and g["held"] == []
+    assert g["go"] and g["ceiling_inr"] == pytest.approx(300 - 25 - 238.68) and g["held"] == ["V1.fig1", "sheet_B"]      # 27 Dec 2026: a run GitHub no longer lists still holds its keys from Cost_Log - bought once, not bought again for age alone
 
 
 def test_a_refused_tap_ends_red_with_its_reason(world, tmp_path, monkeypatch):

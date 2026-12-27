@@ -148,27 +148,29 @@ def _said(ins):
     """The words insert.js writes in one piece for this insert: a number's figure, a clock's words beside its time, the first of a list, else the text."""
     what, t = ins.get("what"), " ".join(str(ins.get("text") or "").split())
     if what == "number": m = re.match(r"\D{0,4}[\d.,:]+\s?%?", t); return m.group(0).strip() if m else t
-    if what == "clock": return " ".join(re.sub(r"\d{1,2}[:.]\d{2}", "", t).split())
+    if what == "clock": return t if re.search(r"\d{1,2}[:.]\d{2}[:.]\d{2}", t) else " ".join(re.sub(r"\d{1,2}[:.]\d{2}", "", t).split())      # a countdown is read whole, at the running time the drawer noted
     if what == "list": return re.split(r"\s*[;|]\s*", t)[0]
     return t
 
 def insert_faults(path, rows, clock, texts):
-    """[(s, row, fault)] of every insert whose words code cannot read in the middle of its shot; texts: the drawer's note {row: {"text", "px"}} of what it wrote and how large."""
+    """[(s, row, fault)] of every insert (an old paper) or plate whose words code cannot read in the middle of its shot; texts: the drawer's note {row: {"text", "px"}} of what it wrote and how large."""
     from whatifs import stagerows as SR
     out = []
     for i, (r, (a, b)) in enumerate(zip(rows, _spans(rows, clock))):
-        if r.get("kind") != "insert": continue
-        note = (texts or {}).get(str(i)) or {}; ins = dict(r.get("insert") or {}, **({"text": note["text"]} if note.get("text") else {})); s = _said(ins)
-        if not s: continue
-        t = (a + b) / 2 / SR.FPS; frame = _frame_at(path, t); px = float(note.get("px") or 0); most = max(260, 1.2 * px); got = {"found": False}      # a number card writes letters up to 465 pixels (insert.js)
-        for how in ([{"turns": CARD_TURNS, "least": 0.85 * px, "most": 1.2 * px}] if px else []) + [{"most": most}]:      # first at the size the drawer noted, leaning as its cards lean: small print elsewhere is not the card's word
-            for w in dict.fromkeys((s, max(s.split(), key=len))):      # the drawer breaks long words into lines: then its longest word
-                if not got["found"]: got = read_words(frame, w, **how)
-        if not got["found"]: out.append((t, i, f"the words '{s}' cannot be read by code")); continue
-        px = note.get("px") or got["px"]
-        if px < TEXT_PX: out.append((t, i, f"the words '{s}' are {px:.0f} pixels high, under {TEXT_PX}"))
-        if got["contrast"] < TEXT_CONTRAST: out.append((t, i, f"the words '{s}' stand at a contrast of {got['contrast']:.1f} to 1, under {TEXT_CONTRAST} to 1"))
-        if got["box"][3] > TEXT_FLOOR * 1080: out.append((t, i, f"the words '{s}' stand in the lowest fifth, under a caption"))
+        pls = [r.get("insert") or {}] if r.get("kind") == "insert" else SR.plates_of(r)      # a plate's words are read at its shot's middle, inside its window
+        if not pls: continue
+        for pl in pls:
+            note = (texts or {}).get(str(i)) or {}; ins = dict(pl, **({"text": note["text"]} if note.get("text") and len(pls) == 1 else {})); s = _said(ins)
+            if not s: continue
+            t = (a + b) / 2 / SR.FPS; frame = _frame_at(path, t); px = float(note.get("px") or 0); most = max(260, 1.2 * px); got = {"found": False}      # a number card writes letters up to 465 pixels (insert.js)
+            for how in ([{"turns": CARD_TURNS, "least": 0.85 * px, "most": 1.2 * px}] if px else []) + [{"most": most}]:      # first at the size the drawer noted, leaning as its cards lean: small print elsewhere is not the card's word
+                for w in dict.fromkeys((s, max(s.split(), key=len))):      # the drawer breaks long words into lines: then its longest word
+                    if not got["found"]: got = read_words(frame, w, **how)
+            if not got["found"]: out.append((t, i, f"the words '{s}' cannot be read by code")); continue
+            px = note.get("px") or got["px"]
+            if px < TEXT_PX: out.append((t, i, f"the words '{s}' are {px:.0f} pixels high, under {TEXT_PX}"))
+            if got["contrast"] < TEXT_CONTRAST: out.append((t, i, f"the words '{s}' stand at a contrast of {got['contrast']:.1f} to 1, under {TEXT_CONTRAST} to 1"))
+            if got["box"][3] > TEXT_FLOOR * 1080: out.append((t, i, f"the words '{s}' stand in the lowest fifth, under a caption"))
     return out
 
 def stage_faults(path, rec):

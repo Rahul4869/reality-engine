@@ -1440,6 +1440,9 @@ def send(row, private, now=None):
     read sends nothing: the next job asks again."""
     from whatifs import drift as DR, publish as PUB, release as REL, spinoff as SPO
     now = now or now_utc(); fid = row["id"]; was = row["status"]; old = _tried(fid); first = old.get("first") or (row.get("ts") if was == SENDING else "") or iso(now); n = 0; later_at = iso(now + dt.timedelta(hours=RESEND_H))
+    fresh = next((r for r in store().rows("Specials") if str(r.get("id")) == str(fid)), None)
+    if fresh and str(fresh.get("yt_id") or "").strip(): return {"yt_id": fresh["yt_id"], "status": fresh.get("status") or was}      # already on YouTube (adopted or sent): never a second film
+    if fresh and str(fresh.get("status") or "") == SENDING and str(was) != SENDING: was = SENDING      # another visit is sending it now (the row in hand is stale): the SENDING road below leaves it alone - never twice at once
     private = old.get("private", private) if was == SENDING else private
     wd = os.path.join(WORK, str(fid)); os.makedirs(wd, exist_ok=True)
     if was == SENDING:

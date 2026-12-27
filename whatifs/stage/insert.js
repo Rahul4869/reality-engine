@@ -42,4 +42,47 @@ const WIDE = { note: 1140, number: 1660, stacked: 1240, dial: 1040, clock: 1520,
 export function draw(g, W, H, ins, t, d, n = 0) { const k = out(t / 0.24), up = H > W, z = up ? W * 840 / 1080 / (ins.what === 'number' && beside(ins.text || '', ins.with) !== 'plate' ? WIDE.stacked : WIDE[ins.what] || WIDE.note) : H / 1080; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = BACKS[n % BACKS.length]; g.fillRect(0, 0, W, H); g.translate(W / 2, H * (up ? 0.45 : 0.47)); g.scale(z * (0.86 + 0.14 * k), z * (0.86 + 0.14 * k)); g.rotate((n % 2 ? 0.02 : -0.02) + 0.06 * (1 - k)); const px = (DRAW[ins.what] || DRAW.note)(g, ins.text || '', t, d, ins.with || '', up); return Math.round(px * z); }
 // THE CORNER: a row's {text, run}: "23:59:51" with run = the clock goes on with the shot's seconds (u); drawn small at the top on the right, cream with a dark edge
 export function cornerText(c, u = 0) { const s = String(c?.text || '').trim(), m = c?.run && s.match(/^(\d\d):(\d\d):(\d\d(?:\.\d+)?)$/); if (!m) return s; const t = Math.floor((+m[1] * 3600 + +m[2] * 60 + +m[3] + u + 1e-6) % 86400), two = v => String(v).padStart(2, '0'); return `${two(Math.floor(t / 3600))}:${two(Math.floor(t / 60) % 60)}:${two(t % 60)}`; }
-export function corner(g, W, H, text) { const k = Math.min(W, H), px = k * 0.085; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.font = font(px); g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round'; const wide = g.measureText(text.replace(/\d/g, '0')).width, x = W - k * 0.06 - wide, y = k * 0.115, m = px * 0.3; g.fillStyle = INK; g.beginPath(); g.roundRect(x - m, y - px * 0.72, wide + 2 * m, px * 1.38, px * 0.2); g.fill(); g.fillStyle = '#ffdd37'; g.fillText(text, x, y); }
+export function corner(g, W, H, text) { const k = Math.min(W, H), px = k * 0.085; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.font = font(px); g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineJoin = 'round'; const wide = g.measureText(text.replace(/\d/g, '0')).width, x = W - k * 0.06 - wide, y = k * 0.115, m = px * 0.3; g.fillStyle = INK; g.beginPath(); g.roundRect(x - m, y - px * 0.72, wide + 2 * m, px * 1.38, px * 0.2); g.fill(); g.fillStyle = '#ffdd37'; g.fillText(text, x, y); return [x - m, y - px * 0.72, wide + 2 * m, px * 1.38]; }
+// PLATE (27 Dec 2026): the same drawing on its own rounded ground with an ink line, small in an upper
+// corner over the running picture (never full frame): about 0.17 of the width wide, 0.30 upright. It
+// comes in within 0.2 s. heads = shot.js headBox boxes ([x0, x1, y0, y1] shares, y from below): the
+// side with no face on it is chosen (the caller keeps that one choice for the whole shot), and the
+// plate stands at the top, far above the captions' lowest fifth (comiccheck.TEXT_FLOOR).
+// A CLOCK WITH SECONDS ("23:59:51") IS A COUNTDOWN (27 Dec 2026): the text is its first moment and it
+// runs with the shot's seconds: shown = start + seconds since the shot began (drawPlate's t, which the
+// caller gives from the shot's start for such a plate; pl.plateT0 = the seconds before it appeared, for
+// the pop-in only). Each plate goes on from its own text: nothing is carried over from the shot before.
+export const countdownStart = text => { const m = String(text || '').match(/(\d{1,2})[:.](\d{2})[:.](\d{2})/); return m ? (+m[1] % 24) * 3600 + (+m[2]) * 60 + (+m[3]) : null; };
+export const hasSeconds = text => countdownStart(text) !== null;
+export const isCountdown = pl => !!(pl && pl.what === 'clock' && hasSeconds(pl.text));
+export const countdownText = (text, t = 0) => { const s0 = countdownStart(text); if (s0 === null) return String(text || ''); const s = (s0 + Math.floor(Math.max(0, t || 0))) % 86400, p = n => String(n).padStart(2, '0'); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`; };
+const PLATE_BOX = { note: [1120, 700, 0], number: [1600, 780, 0], dial: [1040, 830, -45], clock: [920, 840, -40], phone: [540, 940, 0], sign: [1400, 1000, 165], map: [1520, 820, 0], list: [1040, 880, 0], photo: [960, 840, 0] };
+const PLATE_GROUND = { number: '#ffd23f', dial: '#2f6f73', clock: '#2f6f73', note: PAPER, sign: '#ffd23f', phone: '#20222e', map: '#cfe3d4', list: PAPER, photo: '#fffaf0' };      // dial and clock keep the full card's own ground colour: their ink needle and cream words stand on it
+export function plateBox(W, H, pl, heads = [], side = null) {
+  const up = H > W;
+  if (isCountdown(pl)) { const w = Math.round(W * (up ? 0.36 : 0.21)), h = Math.round(w * 0.34), mx = Math.round(0.02 * W); return { x: W - mx - w, y: Math.round(0.03 * H), w, h, side: 'right' }; }      // a countdown: small, a strip, always the top right corner
+  const [bw, bh] = PLATE_BOX[(pl && pl.what) || 'note'] || PLATE_BOX.note;
+  let w = W * (up ? 0.30 : 0.17), h = w * bh / bw; const most = H * (up ? 0.30 : 0.36);
+  if (h > most) { h = most; w = h * bw / bh; }
+  const y = Math.round(0.03 * H), mx = Math.round(0.02 * W), cand = { left: mx, right: W - mx - w };
+  const over = x => (heads || []).reduce((a, hd) => { if (!hd) return a; const hx = [hd[0] * W, (1 - hd[3]) * H], hx1 = hd[1] * W, hy1 = (1 - hd[2]) * H; const ox = Math.min(x + w, hx1) - Math.max(x, hx[0]), oy = Math.min(y + h, hy1) - Math.max(y, hx[1]); return a + (ox > 0 && oy > 0 ? ox * oy : 0); }, 0);
+  const pick = side === 'left' || side === 'right' ? side : over(cand.right) < over(cand.left) ? 'right' : 'left';
+  return { x: Math.round(cand[pick]), y, w: Math.round(w), h: Math.round(h), side: pick };
+}
+export function drawPlate(g, W, H, pl, t = 0, d = 3, heads = [], side = null) {
+  if (isCountdown(pl)) {      // yellow letters on a dark rounded ground with an ink edge, running with the shot's seconds (t)
+    const box = plateBox(W, H, pl, heads, side), popT = Math.max(0, t - (pl.plateT0 || 0)), shown = countdownText(pl.text, t);
+    g.save(); g.globalAlpha = Math.min(1, Math.max(0, popT / 0.2)); const at = corner(g, W, H, shown); g.restore();      // ONE drawing for a running countdown: the film's own corner
+    return { side: box.side, box: at.map(Math.round), px: Math.round(Math.min(W, H) * 0.085), text: shown };
+  }
+  const box = plateBox(W, H, pl, heads, side), [bw, _bh, cy] = PLATE_BOX[pl.what] || PLATE_BOX.note, k = out(t / 0.24), pop = 0.86 + 0.14 * k;
+  g.save(); g.globalAlpha = Math.min(1, Math.max(0, t / 0.2));
+  g.translate(box.x + box.w / 2, box.y + box.h / 2); g.scale(pop, pop);
+  g.beginPath(); g.roundRect(-box.w / 2, -box.h / 2, box.w, box.h, Math.min(box.w, box.h) * 0.14);
+  g.fillStyle = PLATE_GROUND[pl.what] || '#ffd23f'; g.fill(); g.lineWidth = Math.max(2, box.w * 0.018); g.strokeStyle = INK; g.lineJoin = 'round'; g.stroke();
+  g.beginPath(); g.roundRect(-box.w / 2, -box.h / 2, box.w, box.h, Math.min(box.w, box.h) * 0.14); g.clip();      // the drawing (a number's rays) never leaves its ground
+  const s = box.w / bw; g.translate(0, -(cy || 0) * s); g.scale(s, s);
+  const fn = DRAW[pl.what] || DRAW.note, px = pl.what === 'number' ? fn(g, pl.text || '', t, d, 'plate', false) : fn(g, pl.text || '', t, d, pl.with || '', false);
+  g.restore();
+  return { side: box.side, box: [box.x, box.y, box.w, box.h], px: Math.round((px || 100) * s * pop), text: pl.text || '' };
+}

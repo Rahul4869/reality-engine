@@ -50,10 +50,10 @@ def test_a_name_is_a_plain_word_or_it_is_left_out():
     for bad in ("../x", "Tow", "", 7, None, "a" * 30, ["tow"]): assert "own" not in SR.clean({**row(0), "own": bad}), bad
     assert SR.own_names([row(0, "tow"), row(1), row(2, "slide"), row(3, "tow")]) == ["slide", "tow"]
 
-def test_the_shot_table_keeps_it_and_never_cuts_it_with_a_card():
+def test_the_shot_table_keeps_it_and_no_card_is_made_for_it():
     lines = [{"say": "one two three four five six seven", "who": "hero", "place": "street"}, {"say": "it cost 40 dollars and nobody was there to pay a thing for him or for her that night", "who": None, "place": "street"}]
     lines += [dict(lines[1]) for _ in range(5)]; rows = [row(i, "tow") for i in range(len(lines))]
-    assert [r["kind"] for r in SW.inserts(rows, lines)] == ["scene"] * len(rows) and any(r["kind"] == "insert" for r in SW.inserts([row(i) for i in range(len(lines))], lines))
+    assert [r["kind"] for r in SW.plates(rows, lines)] == ["scene"] * len(rows) and SW.plates([row(i) for i in range(len(lines))], lines) == [row(i) for i in range(len(lines))], "code makes no card, and no plate, of its own"
     assert all(r["own"] == "tow" for r in SW.fill(rows, lines, []) if r["kind"] == "scene" and r["who"][0]["person"] == "hero")
 
 def test_a_moment_moves_turns_and_opens_each_named_thing():

@@ -29,13 +29,16 @@ def test_a_voice_a_quarter_slower_is_cut_to_the_rules(tmp_path):
     assert max(d) <= CW.LONGEST_S + 1e-6 and sum(d) / len(d) <= SR.MEAN_MOST + 1e-6 and not _doubles(new)
     assert {(r["line"], r["word"]) for r in rows} <= {(r["line"], r["word"]) for r in new}
     assert ST.hard_faults(new, lines, CW.cast(lines, got["paper"]), got["rooms"], clock) == []
-    assert sum(r["kind"] == "insert" for r in new) >= sum(r["kind"] == "insert" for r in rows) > 0
+    assert not [r for r in new if r["kind"] == "insert"] and not [r for r in rows if r["kind"] == "insert"], "no full card is made or demanded on the real clock"
 
 
-def test_two_inserts_in_a_row_become_one(tmp_path):
-    got = _got(tmp_path); rows = got["rows"]; k = next(i for i, r in enumerate(rows) if r["kind"] == "insert" and i + 1 < len(rows) and rows[i + 1]["kind"] != "insert")
-    n = rows[k + 1]; bad = rows[:k + 1] + [dict(rows[k], line=n["line"], word=n["word"])] + rows[k + 2:]
-    assert _doubles(bad) and not _doubles(_measure(got, CW.estimate(got["lines"]), bad))
+def test_two_insert_rows_become_plates(tmp_path):
+    got = _got(tmp_path); rows = got["rows"]; k = 3
+    ins = lambda line: dict(rows[k], line=line, word=0, kind="insert", who=[], camera=dict(rows[k]["camera"], on="all", size="thing"), insert={"what": "note", "text": "ONE RULE", "with": ""})
+    bad = rows[:k + 1] + [ins(rows[k + 1]["line"]), ins(rows[k + 1]["line"])] + rows[k + 1:]
+    new = _measure(got, CW.estimate(got["lines"]), bad)
+    assert _doubles(bad) and not _doubles(new) and not [r for r in new if r["kind"] == "insert"]
+    assert [p["text"] for r in new for p in SR.plates_of(r)] == ["ONE RULE", "ONE RULE"]
 
 
 class Stop(Exception): pass

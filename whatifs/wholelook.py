@@ -28,7 +28,7 @@ TOUCH_DEEDS = {"comfort", "give", "take", "stick", "hug", "stumble_into", "pull_
 FACE_SIZES = {"face", "eyes"}
 PUBLIC_PLACES = set(SR.LIFE) | {"street", "square", "park", "airport", "bus", "office", "canteen", "coffee", "restaurant", "runway", "shop"}
 POSE_DEEDS = {"walk1": "walk", "walk2": "walk", "walk3": "walk", "walk4": "walk", "run2": "run", "sneak2": "sneak", "stand": "idle"}
-PARTS = ("DOES", "EMPTY", "BIG", "TOUCH", "CROWD", "ANIMAL", "INSERT", "FACE", "ROOM", "CAMERA", "WORDS")
+PARTS = ("DOES", "EMPTY", "BIG", "TOUCH", "CROWD", "ANIMAL", "PLATE", "FACE", "ROOM", "CAMERA", "WORDS")
 
 
 def on():
@@ -82,10 +82,11 @@ def _camera(row):
 
 
 def _has_words(row):
-    """Does the row's picture carry readable words: its "words", an insert's text, a thing's text or a held thing's text?"""
+    """Does the row's picture carry readable words: its "words", a plate's or insert's text, a thing's text or a held thing's text?"""
     if str(row.get("words") or "").strip(): return True
     ins = row.get("insert")
     if isinstance(ins, dict) and str(ins.get("text") or "").strip(): return True
+    if any(str(p.get("text") or "").strip() for p in SR.plates_of(row)): return True
     for t in row.get("things") or []:
         if isinstance(t, dict) and str(t.get("text") or "").strip(): return True
     for p in _people(row):
@@ -239,7 +240,7 @@ def _detail(script, clock):
         flags["TOUCH"].append(bool(ds & TOUCH_DEEDS))
         flags["CROWD"].append(bool(r.get("crowd")) or r.get("kind") == "crowd")
         flags["ANIMAL"].append(bool(r.get("animals")))
-        flags["INSERT"].append(is_insert)
+        flags["PLATE"].append(is_insert or bool(SR.plates_of(r)))      # an old insert row reads as a plate here; no share of either is ever demanded
         flags["FACE"].append(size in FACE_SIZES or r.get("kind") == "face")
         flags["ROOM"].append(size == "room")
         flags["CAMERA"].append(bool(move and move != "still") or bool(cam.get("join")) or own or ri in pushed)
@@ -323,7 +324,7 @@ def _detail(script, clock):
 
 
 def measure(script, clock):
-    """The whole look of one film: {seconds, rows, people, DOES/EMPTY/BIG/TOUCH/CROWD/ANIMAL/INSERT/FACE/ROOM/CAMERA/WORDS as {share (per cent of the time), rows_share, longest_without (from, to), longest_without_s, per_minute, rows, seconds}, DEED_SOUND as its share of the deed rows, PLACES, LIGHT, MOMENTS, VOICES, TONES, FACES}."""
+    """The whole look of one film: {seconds, rows, people, DOES/EMPTY/BIG/TOUCH/CROWD/ANIMAL/PLATE/FACE/ROOM/CAMERA/WORDS as {share (per cent of the time), rows_share, longest_without (from, to), longest_without_s, per_minute, rows, seconds}, DEED_SOUND as its share of the deed rows, PLACES, LIGHT, MOMENTS, VOICES, TONES, FACES}."""
     m, _inner = _detail(script, clock); return m
 
 

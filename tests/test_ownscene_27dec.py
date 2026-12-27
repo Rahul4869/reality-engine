@@ -197,15 +197,17 @@ def _plain_row(line, lines, rooms, **kw):
          "who": [{"person": "hero", "spot": "left", "action": "talk", "faces": "you", "face": "calm"}], "beats": [{"at": 0.5, "who": 0, "face": "surprised"}], "wants": "x"}
     r.update(kw); return SW.norm(r, lines, rooms, {"hero"})
 
-def test_code_makes_no_number_card_for_no_number_and_the_shot_goes_on():
+def test_code_makes_no_number_plate_for_no_number_and_the_shot_goes_on():
     lines = _quiet_lines(); rooms = [{"place": "kitchen", "set": "kitchen"}]
     lines[20]["say"] = "he owes 1 hand to the whole street by friday night now"
     lines[30]["say"] = "he owes 300 spoons to the whole street by friday night now"
     rows = SW.fill([_plain_row(i, lines, rooms, things=[{"what": "note", "at": "counter", "state": "", "text": ""}] if i < 20 else []) for i in range(40)], lines, rooms)   # a thing before: a bare number could stand beside it
-    got = SW.inserts(rows, lines)
-    texts = [r["insert"]["text"] for r in got if r["kind"] == "insert"]
-    assert all("1 hand" not in t.lower() and t.strip() != "1" for t in texts), texts
-    assert any(t == "300 spoons" for t in texts), texts
+    got = SW.plates(rows, lines)
+    assert [p["text"] for r in got for p in SR.plates_of(r)] == [], "code makes no plate of its own, for 1 hand or for 300"
+    ins = lambda line, text: dict(_plain_row(line, lines, rooms), kind="insert", who=[], camera={"view": "front", "on": "all", "size": "thing", "move": "still"}, insert={"what": "number", "text": text, "with": ""})
+    got2 = SW.plates([rows[0], ins(20, "1 HAND"), rows[1], ins(30, "300 spoons"), rows[2]], lines)
+    texts = [p["text"] for r in got2 for p in SR.plates_of(r)]
+    assert texts == ["300 spoons"], texts      # a writer's number for no number makes no plate; a real one does
     assert got[0]["kind"] == "scene" and SW.hard_faults(got, lines, {"hero"}, rooms) == []
 
 def test_a_writers_number_card_for_no_number_is_left_out_in_the_paper():
@@ -227,7 +229,7 @@ def test_a_writers_number_card_for_no_number_is_left_out_in_the_paper():
     assert p["shots"][0]["to"] == p["shots"][1]["from"]               # the shot before goes on over the card's seconds
     assert p["shots"][-1]["to"] == p["frames"]
 
-def test_rule_4_says_what_a_number_card_is_for():
+def test_rule_4_says_what_a_plate_number_is_for():
     s = SW.shots_system({"hero"})
     assert "only two or more, money, a time, an age, or a distance in units" in s
 

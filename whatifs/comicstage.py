@@ -100,8 +100,30 @@ def _rare_eyes(rows, sp, fps):
 
 
 def _reads(r):
-    """Has this shot words or a number to read (an insert, a thing with words on it)?"""
-    return r.get("kind") == "insert" or bool(r.get("insert")) or any(str(t.get("text") or "").strip() for t in r.get("things") or [])
+    """Has this shot words or a number to read (an insert, a plate, a thing with words on it)?"""
+    return r.get("kind") == "insert" or bool(r.get("insert")) or bool(r.get("plate")) or any(str(t.get("text") or "").strip() for t in r.get("things") or [])
+
+
+def _plate_window(a, b, shot_a, shot_b, fps=SR.FPS):
+    """[from, to] frames of a plate kept from segment a..b inside its shot: at most PLATE_MAX_S, at least PLATE_MIN_S where the shot allows."""
+    if shot_b <= shot_a: return shot_a, shot_b
+    dur = min(max(b - a, round(SR.PLATE_MIN_S * fps)), round(SR.PLATE_MAX_S * fps), shot_b - shot_a)
+    start = a
+    if start + dur > shot_b: start = max(shot_a, shot_b - dur)
+    if start < shot_a: start = shot_a
+    return start, min(shot_b, start + dur)
+
+
+def _attach_plate(shot, pl, a, b, fps=SR.FPS):
+    """pl (a make_plate dict) on this shot over segment a..b, with its window in frames. A countdown stands alone: it replaces any plate, and no other plate joins it."""
+    frm, to = _plate_window(a, b, shot["from"], shot["to"], fps)
+    item = dict(pl, **{"from": frm, "to": to})
+    if SR.is_countdown_plate(item): shot["plate"] = [item]; return
+    have = shot.get("plate")
+    if any(SR.is_countdown_plate(x) for x in SR.plates_of(shot)): return
+    if isinstance(have, list): have.append(item)
+    elif isinstance(have, dict): shot["plate"] = [have, item]
+    else: shot["plate"] = [item]
 
 
 def protected(r, a, b, fps=SR.FPS):
@@ -288,14 +310,33 @@ def paper(rows, clock, k, fps=SR.FPS, bare=False):
         if i in g: shots[i - g[0]]["push"] = [x - a, y - a, round(push_size(y - x, fps), 5)]      # from, to, how much of the picture in all
     for i, mv in moves(rows, clock, fps).items():
         if i in g: shots[i - g[0]]["cam_move"] = mv
-    kept, pending = [], None      # a number card for no number (stagerows.number_card_ok) is left out: the shot before, else the next, goes on over its seconds
-    for s in shots:
-        ins = s.get("insert") if s.get("kind") == "insert" else None
-        if isinstance(ins, dict) and ins.get("what") == "number" and not SR.number_card_ok(ins.get("text")):
-            if kept: kept[-1]["to"] = s["to"]
-            elif pending is None: pending = s["from"]
+    for s in shots:      # a writer plate gets its window in this scene's frames (from its shot's start, unless it brings its own); no plate, no key: such a paper is exactly as before
+        if s.get("kind") == "insert": continue
+        pls = SR.only_countdown(SR.plates_of(s))      # a shot with a countdown shows no other plate
+        if pls: s["plate"] = [dict({"what": p.get("what"), "text": p.get("text"), "with": p.get("with") or ""}, **{"from": a1, "to": b1}) for p in pls for a1, b1 in [_plate_window(p["from"] if isinstance(p.get("from"), (int, float)) else s["from"], p["to"] if isinstance(p.get("to"), (int, float)) else s["to"], s["from"], s["to"], fps)]]
+        elif "plate" in s: del s["plate"]
+    kept, extend_next = [], {}      # an insert row becomes a plate on the shot before it (else the next), or onto its thing where the scene has it; a number for no number is left out: the shot before, else the next, goes on over its seconds
+    for idx, s in enumerate(shots):
+        if s.get("kind") == "insert":
+            ins = s.get("insert"); prev = kept[-1] if kept else None; nxt = next((x for x in shots[idx + 1:] if x.get("kind") != "insert"), None)
+            if not isinstance(ins, dict) or not str(ins.get("text") or "").strip() or SR.bad_number_plate(ins):
+                if prev is not None: prev["to"] = s["to"]
+                elif nxt is not None: extend_next[id(nxt)] = min(extend_next.get(id(nxt), s["from"]), s["from"])
+                continue
+            hit = None
+            for cand in (prev, nxt):
+                if cand is not None and (m := SR.thing_for_insert(ins, cand)): hit = (cand, m); break
+            if hit:
+                SR.apply_insert_thing(hit[0], ins, hit[1])
+                if hit[0] is prev: prev["to"] = s["to"]
+                elif nxt is not None: extend_next[id(nxt)] = min(extend_next.get(id(nxt), s["from"]), s["from"])
+                continue
+            if prev is not None:
+                prev["to"] = s["to"]; _attach_plate(prev, SR.make_plate(ins), s["from"], s["to"], fps)
+            elif nxt is not None:
+                extend_next[id(nxt)] = min(extend_next.get(id(nxt), s["from"]), s["from"]); nxt["from"] = extend_next[id(nxt)]; _attach_plate(nxt, SR.make_plate(ins), s["from"], s["to"], fps)
             continue
-        if pending is not None: s["from"] = pending; pending = None
+        if id(s) in extend_next: s["from"] = extend_next.pop(id(s))
         kept.append(s)
     if kept: shots = kept
     turns = lambda join: 0 if not join else SR.DIVE_FRAMES if join == "dive" else 4

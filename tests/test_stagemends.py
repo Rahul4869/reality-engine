@@ -113,17 +113,16 @@ def test_m6_splitting_a_shot_of_a_thing_never_gives_an_empty_room():
     got = ST.fill([r], lines, R); assert len(got) > 1 and all(x["who"] or x["camera"]["size"] != "room" for x in got), [x["camera"] for x in got]
 
 
-# 7 code's own number cards
+# 7 a number's words (code makes no card of its own any more: a plate is the writer's, or an old insert row's)
 @pytest.mark.parametrize("say, shown", [("in 1998 he left the shop", "1998"), ("he had 3 of them", "3"), ("it cost $5 and a shoe", "$5"), ("it cost $ 5 and", "$ 5"), ("5 minutes later", "5 minutes"),
                                         ("he lost 40 per cent of it", "40 per cent"), ("page 7.", "7"), ("at 7:30 she woke", "7:30"), ("he owes 300 spoons now", "300 spoons")])
 def test_m7_a_number_card_keeps_its_sign_and_takes_only_a_unit_or_a_thing(say, shown):
     assert ST._show({"say": say}) == shown
 
 
-def test_m7_a_bare_number_needs_a_thing_in_the_shot_before_else_the_shot_stays_a_scene():
+def test_m7_code_makes_no_plate_for_a_number_in_the_words():
     lines = [CW.read_line({"say": "he said it again and again for a very long time today", "place": "kitchen"}) for _ in range(12)]
     lines[10] = CW.read_line({"say": "and then he thought of 1998 and said nothing more about it", "place": "kitchen"}); R = [{"place": "kitchen", "set": "kitchen"}]
     rows = lambda **kw: [ST.norm(T.a_row(i, 0, lines[i], **kw), lines, R, {"hero"}) for i in range(12)]
-    assert not [r for r in ST.inserts(rows(), lines) if r["kind"] == "insert"]
-    got = [r for r in ST.inserts(rows(things=[{"what": "spoon", "at": "front"}]), lines) if r["kind"] == "insert"]
-    assert [(r["insert"]["text"], r["insert"]["with"]) for r in got] == [("1998", "plate")]
+    assert ST.plates(rows(), lines) == rows()
+    assert ST.plates(rows(things=[{"what": "spoon", "at": "front"}]), lines) == rows(things=[{"what": "spoon", "at": "front"}]), "a bare number with a thing before it still makes nothing: only a writer's plate shows it"

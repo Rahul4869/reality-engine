@@ -268,6 +268,11 @@ def main():
     if not os.path.exists(rel): print("file not found", rel); return 0
     held = "" if rel == DRILL and (os.environ.get("WF_NAME"), os.environ.get("RUN_EVENT")) == ("Keep Alive", "workflow_dispatch") else _paused()
     if held: main_failed(held, key=sig); print("no repair is bought:", held); return 0          # no ATTEMPT row: the fault stays open, the first failure after his Resume is repaired
+    try:
+        from whatifs import unwatched as UNW
+        _empty = UNW.claude_empty()
+    except Exception as _x: print("Claude's credit could not be read, so no repair is bought:", str(_x)[:120]); return 0
+    if _empty: print("no repair is bought: Claude's credit is used up - it waits and is tried again when there is money"); return 0          # no ATTEMPT row: the fault keeps all its tries for when there is money
     src = open(rel).read(); before = _shown(_earlier(sig))
     try: ok_m, why_m = MT.room("repair")                                                        # PR10: a repair starts only when the month's machine time carries it
     except Exception: ok_m, why_m = True, ""                                                    # a room check that fails never holds anything

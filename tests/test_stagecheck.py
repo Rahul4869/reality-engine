@@ -131,9 +131,10 @@ def test_the_camera_counts_are_stagewrites_and_hold_nothing(tmp_path, monkeypatc
     assert seen and out == [] and all(any(w in s for s in m["soft"]) for w in ("camera move of the writer's", "are near", "same view and size")), (out, m["soft"])
 
 
-def test_the_counts_go_by_the_films_clock_not_by_an_estimate():
+def test_no_count_demands_an_insert_on_either_clock():
     r = rec([row(i) for i in range(12)]); lines = r["lines"]
-    assert any("no insert for 2" in f for f in ST.count_faults(r["rows"], lines, clock=r["clock"])) and not any("no insert" in f for f in ST.count_faults(r["rows"], lines))
+    assert not any("no insert" in f or "without a card" in f for f in ST.count_faults(r["rows"], lines, clock=r["clock"]))
+    assert not any("no insert" in f or "without a card" in f for f in ST.count_faults(r["rows"], lines))
 
 
 # 8 face and hands in the picture

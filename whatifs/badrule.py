@@ -46,7 +46,7 @@ def _alarm(line, check, run, told, fn):
     elif not (job and fn): why, do, waits = "this job has no road to the repair", "Give this card to a coding assistant", False
     elif BLD.had_repair(case := _said(line, check, run, fn)): why, do, waits = "it was repaired three times in 90 days and came back; a repair by itself does not start again", "You are needed: give this card to a coding assistant, who has to find why the repairs did not hold", False
     else: why, do, waits = BLD.repair_shut(films)
-    filed = was in ("case", "wait") or (not why or waits) and _case(case)
+    filed = was == "case" or (was == "wait" or not why or waits) and _case(case)
     if paper and not was: told[k] = ("wait" if why else "case") if filed else "seen"; return log(f"the step {check} refused {RUN_N} papers in a row: {'its case is with the repair road' if filed else why}", "WARN")
     if was == "case" or (was == "wait" and not waits): why = ""
     whole = "finished " if films and check != "story_layers" else ""
@@ -55,7 +55,7 @@ def _alarm(line, check, run, told, fn):
     text = head + ("The pipeline is repairing it." if filed and not why else f"Its repair waits for the 1st: {why}. {do}." if filed else f"{why[0].upper() + why[1:]}. {do}." if why.startswith("it was") else f"Nobody repairs it yet: {why or 'its case could not be written'}. {do or 'Give this card to a coding assistant'}.")
     if told.get(k) and (row := next((r for r in NT.open_rows() if r.get("dedupe_key") == KEY + k), None)): store().update("Owner_Actions", "id", row["id"], {"text": text[:1500]})
     elif was not in ("told", "filed"): NT.send("pipeline_stop", text, tier="now", urgent=True, default="one new paper a day is still tried" if paper else "nothing this check stops goes out; the next ones are still tried", dedupe_key=KEY + k)
-    told[k] = "filed" if filed else "told"; log(f"the check {check} stopped {RUN_N} {line}s in a row: {'its case is with the repair road' if filed else why}", "WARN")
+    told[k] = "wait" if filed and waits else "filed" if filed else "told"; log(f"the check {check} stopped {RUN_N} {line}s in a row: {'its case is with the repair road' if filed else why}", "WARN")
 
 def _said(line, check, run, fn):
     """The record the Repair Bot reads (tools/repair.py mends the file named last)."""

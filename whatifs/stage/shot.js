@@ -5,8 +5,13 @@ export const clamp = (x, a = 0, b = 1) => Math.min(Math.max(x, a), b), turnTo = 
 export const SIZES = { eyes: [0.34, 1.51, 20], face: [0.92, 1.457, 24], waist: [1.34, 1.27, 30], whole: [2.14, 0.93, 34], thing: [0.55, null, 26] };
 // THE UPRIGHT PICTURE (9:16, a scene of a film drawn again as a Short): the same words, framed for a tall frame. UPRIGHT = the picture's height in metres (most: no picture of two is higher, above and below it the room ends); a head's top stands HEADROOM under the upper edge; the right UI_RIGHT stays free.
 export const UPRIGHT = { face: 1.25, waist: 1.45, whole: 2.05, thing: 0.68, most: 2.65 }, HEADROOM = 0.15, UI_RIGHT = 120 / 1080, NEAR = 0.86;      // NEAR: so far apart, in metres, stand two who did not fit where the wide film has them
-const HEAD = { chin: 1.33, top: 1.88, half: 0.21, eye: 1.493 }, EDGE = 0.04, UP_MOST = 0.26, STEP = Math.PI / 12, CUT = Math.PI / 6;
-export const PLACES = ['low', 'high', 'eyes_of', 'past'];      // a standing head in metres; the air at the picture's edges; the camera goes round by 15 degrees; the known 30 degrees between two pictures of one person
+const HEAD = { chin: 1.33, top: 1.88, half: 0.21, eye: 1.493, mouth: 1.37, collar: 1.27 }, EDGE = 0.04, UP_MOST = 0.26, STEP = Math.PI / 12, CUT = Math.PI / 6;      // a standing head in metres (mouth and collar between chin and shoulders); the air at the picture's edges; the camera goes round by 15 degrees; the known 30 degrees between two pictures of one person
+export const PLACES = ['low', 'high', 'eyes_of', 'past'];
+// WORDS ON THE THING ITSELF (27 Dec 2026): [thing width, thing height, its words' width, its words' height] in metres, as the makers in things.js / things_big.js build them
+export const WORD_SIZE = { note: [0.2, 0.15, 0.2, 0.15], pad: [0.15, 0.21, 0.15, 0.21], booklet: [0.105, 0.15, 0.09, 0.13], envelope: [0.24, 0.16, 0.16, 0.045],
+  notebook_cover: [0.15, 0.2, 0.132, 0.05], paperStack: [0.21, 0.297, 0.2, 0.28], phone: [0.074, 0.152, 0.066, 0.142], wristphone_case: [0.074, 0.152, 0.066, 0.142],
+  photostrip: [0.074, 0.29, 0.06, 0.018], photocamera: [0.44, 0.3, 0.24, 0.26], stopsign: [0.7, 0.7, 0.44, 0.165], sign: [0.5, 0.5, 0.44, 0.165] };
+export const plateWhat = thing => ({ sign: 'sign', stopsign: 'sign', phone: 'phone', wristphone_case: 'phone', photostrip: 'photo', photocamera: 'photo', map: 'map', sheetline: 'map' }[thing] || 'note');      // a thing whose words fall back to a plate: the plate's what for it
 // the picture that stands at frame n: inside a held stretch of the shot (a big moment) that of its beginning
 export const held = (s, n) => { const h = (s.held || []).find(([a, b]) => n >= a && n < b); return h ? h[0] : n; };
 // the pictures of held stretches, each drawn once: get(n) = the picture that already stands for frame n, or null; the drawing engine never lays the ink's edges twice alike, so a held picture drawn anew would tremble
@@ -328,13 +333,63 @@ export function camera(cam, views, people, things, asp, k = 0, now = null, pick 
     if (own && B.length) { const me = (own[0] + own[1]) / 2, off = clamp((Math.min(own[0], ...B.map(b => b[0])) + Math.max(own[1], ...B.map(b => b[1]))) / 2 - 0.5, me - 0.7, me - 0.3), t = Math.atan(2 * off * asp * Math.tan(out.fov * Math.PI / 360)), x = out.look[0] - out.p[0], z = out.look[2] - out.p[2]; out.look = [out.p[0] + x * Math.cos(t) - z * Math.sin(t), out.look[1], out.p[2] + z * Math.cos(t) + x * Math.sin(t)]; }
   }
   if (cam.move === 'follow' && now && who.length === 1) { const dx = now.x - c[0], dz = now.z - c[2]; out.look = [c[0] + dx, c[1], c[2] + dz]; out.p = [clamp(out.p[0] + dx, box[0], box[1]), high, clamp(out.p[2] + dz, box[2], box[3])]; }
-  return out;
+  return thing && things[cam.on]?.text ? adjustRead(out, people, things, asp, cam.on, zoom) : out;      // words read on the thing itself (below): framed to the law, or marked read.ok false for picks() to fall back from; a thing without words is untouched
 }
 // The box of a head in the picture, 0 to 1 from the left and from below; null = behind the camera
 export function headBox(c, m, asp) {
   let f = [0, 1, 2].map(i => c.look[i] - c.p[i]); const n = Math.hypot(...f); f = f.map(v => v / n); const w = Math.hypot(f[0], f[2]), r = [-f[2] / w, f[0] / w], u = [-r[1] * f[1], w, r[0] * f[1]], t = Math.tan(c.fov * Math.PI / 360), X = [], Y = [];
   for (const s of [-1, 1]) for (const y of [HEAD.chin + tall0(m), HEAD.top + tall0(m)]) { const d = [m.x + s * HEAD.half * r[0] - c.p[0], y - c.p[1], m.z + s * HEAD.half * r[1] - c.p[2]], z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2]; if (z < 0.2) return null; X.push(0.5 + (d[0] * r[0] + d[2] * r[1]) / z / t / asp / 2); Y.push(0.5 + (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / z / t / 2); }
   return [Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)];
+}
+// Where a point of the room lies in the picture, -1..1 across and up; null = behind the camera (the sums headBox uses, for one point)
+export function project(c, pt, asp) {
+  let f = [0, 1, 2].map(i => c.look[i] - c.p[i]); const n = Math.hypot(...f) || 1; f = f.map(v => v / n);
+  const w = Math.hypot(f[0], f[2]) || 1e-9, r = [-f[2] / w, f[0] / w], u = [-r[1] * f[1], w, r[0] * f[1]], t = Math.tan(c.fov * Math.PI / 360), d = [0, 1, 2].map(i => pt[i] - c.p[i]), z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2];
+  if (z < 0.05) return null;
+  return [(d[0] * r[0] + d[2] * r[1]) / z / t / asp, (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / z / t];
+}
+// a head's heights in metres for one of the people dict (his eye, else the standing head's), as headBox reckons them
+export const headLandmarks = m => ({ eye: HEAD.eye + tall0(m), mouth: HEAD.mouth + tall0(m), collar: HEAD.collar + tall0(m), chin: HEAD.chin + tall0(m), top: HEAD.top + tall0(m) });
+// WORDS READ ON THE THING ITSELF (27 Dec 2026): things[on] = [x, y, z] of the thing's middle (y; T.cy where paper gives the hand's own height for a held thing), with .text its words, .heldBy who holds it (or none: it hangs on a wall/door, .yaw its wall's turn).
+// Held: the picture's top edge lies between mouth and collar (never through eyes or forehead: the eyes stand above the frame), the thing fills 45-60% of the width (60-75% upright), its top edge level within 6 degrees, and the grip with two fingers inside the frame.
+// On a wall/door: its words fill 45-70% of the width and no head is cut through the eyes (a head cropped at the top with its eyes inside).
+// {words:false} where the thing carries no words. ok = the law held for this camera.
+export function readFrame(c, people, things, asp, on) {
+  const T = things[on]; if (!T || !T.text) return { words: false };
+  const holder = T.heldBy && people[T.heldBy] ? T.heldBy : null, held = !!holder, [tw, th, ww, wh] = WORD_SIZE[on] || WORD_SIZE.note, w = held ? tw : ww, h = held ? th : wh;
+  const pt = thingPt(T) || T, C = [pt[0], T.cy ?? pt[1], pt[2]], portrait = asp < 1;
+  let f = [0, 1, 2].map(i => c.look[i] - c.p[i]); const fn = Math.hypot(...f) || 1; f = f.map(v => v / fn);
+  const hw = Math.hypot(f[0], f[2]) || 1e-9, r3 = [-f[2] / hw, 0, f[0] / hw];      // the camera's right, horizontal
+  let R, U;      // the thing's own right and up in the room: a held card faces the viewer with its hang's roll (paper.js hang: Euler z 0.05); a wall thing lies on its wall
+  if (held) { const s = Math.sin(0.05), co = Math.cos(0.05); R = [r3[0] * co, s, r3[2] * co]; U = [-r3[0] * s, co, -r3[2] * s]; }
+  else { const yaw = T.yaw || 0; R = [Math.cos(yaw), 0, -Math.sin(yaw)]; U = [0, 1, 0]; }
+  const at = (a, b) => [C[0] + R[0] * a + U[0] * b, C[1] + R[1] * a + U[1] * b, C[2] + R[2] * a + U[2] * b];
+  const P = (a, b) => project(c, at(a, b), asp), inside = q => !!q && Math.abs(q[0]) < 1 && Math.abs(q[1]) < 1;
+  const tl = P(-w / 2, h / 2), tr = P(w / 2, h / 2), bl = P(-w / 2, -h / 2), br = P(w / 2, -h / 2);
+  const share = tl && tr ? Math.abs(tr[0] - tl[0]) / 2 : null, tilt = tl && tr ? Math.atan2(tr[1] - tl[1], (tr[0] - tl[0]) * asp) * 180 / Math.PI : null;
+  const [lo, hi] = held ? (portrait ? [0.60, 0.75] : [0.45, 0.60]) : [0.45, 0.70];
+  const lm = holder ? headLandmarks(people[holder]) : null;
+  const py = y => { const q = holder ? project(c, [people[holder].x, y, people[holder].z], asp) : null; return q ? q[1] : null; };
+  const grip = P(-w / 2, -h / 2), f1 = P(-w / 2 + w * 0.18, -h / 2 - 0.015), f2 = P(-w / 2 + w * 0.36, -h / 2 - 0.015);
+  const eyeCut = Object.entries(people).filter(([, m]) => { const b = m.x !== undefined && headBox(c, m, asp), e = b && project(c, [m.x, headLandmarks(m).eye, m.z], asp); return b && b[1] > 0 && b[0] < 1 && b[3] > 1 && e && e[1] < 1; }).map(([n]) => n);
+  const facing = !holder || !Number.isFinite(people[holder].look) || Math.cos(turnTo(Math.atan2(c.p[0] - people[holder].x, c.p[2] - people[holder].z) - people[holder].look)) > -0.2;      // cardTurn's own test: he has not his back to us
+  const topBetween = !!(lm && py(lm.mouth) > 1 && py(lm.collar) < 1), eyesAbove = !!(lm && py(lm.eye) > 1);
+  const ok = !!(share !== null && share >= lo && share <= hi && [tl, tr, bl, br].every(inside) && tilt !== null && Math.abs(tilt) <= 6 &&
+    (held ? topBetween && eyesAbove && facing && inside(grip) && inside(f1) && inside(f2) : !eyeCut.length));
+  return { words: true, ok, held, holder, share, tilt, centre: C, topTargetY: lm ? (lm.mouth + lm.collar) / 2 : null, eyeCut, landmarks: lm };
+}
+// frame a thing-with-words camera to the law above: the distance for its share, and (held) the height for its top edge, by the sums themselves; the result carries read = readFrame of it, ok or not
+function adjustRead(out, people, things, asp, on, zoom = 1) {
+  let c = { ...out, p: [...out.p], look: [...out.look] }, fr = readFrame(c, people, things, asp, on);
+  const portrait = asp < 1, target = (fr.held ? (portrait ? 0.675 : 0.525) : 0.575) / clamp(zoom || 1, 0.5, 2);
+  for (let it = 0; it < 4; it++) {
+    fr = readFrame(c, people, things, asp, on);
+    if (fr.share) { const dir = [0, 1, 2].map(i => c.p[i] - c.look[i]), dist = Math.hypot(...dir) || 1, nd = clamp(dist * fr.share / target, 0.28, 8); c.p = [0, 1, 2].map(i => c.look[i] + dir[i] * nd / dist); c.tall = 2 * Math.tan(c.fov * Math.PI / 360) * nd; }
+    const pt = fr.held ? [people[fr.holder].x, fr.topTargetY, people[fr.holder].z] : fr.centre, want = fr.held ? 1 : 0, q = pt && project(c, pt, asp);
+    if (q) { let f = [0, 1, 2].map(i => c.look[i] - c.p[i]); const n = Math.hypot(...f) || 1; f = f.map(v => v / n); const z = Math.max((pt[0] - c.p[0]) * f[0] + (pt[1] - c.p[1]) * f[1] + (pt[2] - c.p[2]) * f[2], 0.1), dy = (q[1] - want) * z * Math.tan(c.fov * Math.PI / 360); c.p[1] += dy; c.look[1] += dy; }
+  }
+  c.read = readFrame(c, people, things, asp, on);
+  return c;
 }
 // The box of a standing person in the picture, 0 to 1 from the left and from below; m = {x, z, k, y}. part 'head' is the head alone. null = behind the camera.
 export function personBox(c, m, asp, part = 'body') {
@@ -551,6 +606,7 @@ export function choose(cam, views, people, things, asp, before = {}, say = [], b
         if (twoNear && e === ends[0] && seen.length === 2) { const ms = seen.map(b => (b[0] + b[1]) / 2).sort((a, b) => a - b);
           if (ms[0] < 0.30 || ms[0] > 0.40) bad += 1; if (ms[1] < 0.60 || ms[1] > 0.70) bad += 1; } }      // two beside each other at a third and two thirds across (where the room allows: the best candidate at least gets closest)
       if (thing) for (const e of ends) if (Object.values(people).some(m => (m.to && cam.move !== 'follow' ? [m, m.to] : [m]).some(q => screens(e, q, thing, asp)))) bad += 3;
+      if (thing && things[cam.on]?.text) for (const e of ends) if (e.read && !e.read.ok) bad += 2;      // words to be read on the thing itself: a view that cannot give the law (readFrame) is a fault, however pretty
       if (portrait && who.length) for (const e of ends) if (Object.entries(people).some(([n, m]) => !who.includes(n) && who.some(w => { const q = people[w]; return screens(e, m, [q.x, HEAD.eye + tall0(q), q.z], asp); }))) bad += 4;      // nobody's back stands before the thing one is to see
       if (one) { const m = people[one]; if (before.m && Math.hypot(before.m.x - m.x, before.m.z - m.z) < 0.8 && cam.move !== 'follow') { const s = tall(c, m) / tall(before.end, before.m); if (s < 4 / 3 && s > 0.75 && Math.abs(turnTo(round(c, m) - round(before.end, before.m))) < CUT) bad += 1; } }
       const now = sides(c, people); for (const [n, s] of Object.entries(before.sides || {})) if (n in now && now[n] !== s) bad += overWho ? 4 : 1.5;      // the sides law above every other: in a shoulder shot a camera that crossed the line between the two is the worst candidate there is
@@ -692,6 +748,14 @@ export function picks(list, views, asp, blocks = null, inside = null, before = {
         Object.assign(s.cam, { on: one, size: 'waist', move: s.people[one].to ? 'follow' : 'still' }); who = [one]; pick = (got = choose(s.cam, views, s.people, s.things, asp, before, s.say || [], blocks, box)).pick; }
       if (who.length === 1 && s.cam.size !== 'face' && s.cam.size !== 'thing' && !s.people[s.cam.on]?.to && leaves(pick)) { s.cam.size = 'face'; pick = (got = choose(s.cam, views, s.people, s.things, asp, before, s.say || [], blocks, box)).pick; }
     }
+    { const c0 = camera(s.cam, views, s.people, s.things, asp, 0, null, pick, box);      // WORDS ON THE THING ITSELF: no view gave the law (readFrame): the words stand as a plate (cam.readPlate, taken by paper.js) and the shot stays as it was: a waist shot of the holder (of all where none holds it); with nobody in it the thing shot stands as written, plate over it
+      if (c0.read && !c0.read.ok) {
+        s.cam.readPlate = { what: plateWhat(s.cam.on), text: s.things[s.cam.on]?.text || '' };
+        if (c0.read.holder) Object.assign(s.cam, { on: c0.read.holder, size: 'waist', move: 'still' });
+        else if (Object.keys(s.people).length) Object.assign(s.cam, { on: 'all', size: 'waist', move: 'still' });
+        delete s.cam.over;
+        pick = (got = asp < 1 ? upright(s, views, asp, before, blocks, box) : choose(s.cam, views, s.people, s.things, asp, before, s.say || [], blocks, box)).pick;
+      } }
     if (s.row?.cam_move) {
       const mv = s.row.cam_move;
       if (mv.move === 'follow' && s.people[mv.who]) {

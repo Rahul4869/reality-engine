@@ -386,6 +386,12 @@ def take(text, channel, ref="", card="", now=None):
            "channel": str(channel), "card": str(card or ""), "ref": str(ref or f"{channel}|{n}|{iso(now)}")}
     if clock_on(): row["due"] = iso(_due_of(now))
     st.append(DESK, [row])
+    _fm = re.match(r"\s*film\s+idea\s*[:\-]\s*(.+)$", text, re.I | re.S)          # his film idea, named as one (WhatsApp or the dashboard box): the long films' own list, through comicidea.owner_idea - never the Shorts' bench or a standing note
+    if _fm or str(card or "") == "filmidea":
+        from whatifs import comicidea as CI
+        ok, said = CI.owner_idea(_fm.group(1) if _fm else text, now)
+        _set(st, row, {"verdict": "TAKEN" if ok else "PARKED", "use": "filmidea" if ok else "", "how": said})
+        return n, f"Your input {n}: {said}"
     line = weigh_row(row["ref"], now, waiting=True)
     if line is None:                                              # only a failed or a waiting weighing leaves the acknowledgement
         how = str(next((x for x in _rows(st) if str(x.get("ref")) == row["ref"]), row).get("how") or "")

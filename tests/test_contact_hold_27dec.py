@@ -243,7 +243,7 @@ def _windows(rows, lines):
 def test_b_no_cut_falls_inside_a_hold_and_none_is_lost(rows_of):
     rows, lines, rooms = rows_of(); clock = CW.estimate(lines)
     (_i, a, b), = _windows(rows, lines)
-    for new in (SW.fill(rows, lines, rooms), SW.inserts(rows, lines)):
+    for new in (SW.fill(rows, lines, rooms), SW.plates(rows, lines)):
         starts = [CW._start(r, clock) for r in new]
         assert not [s for s in starts if a + 1e-3 < s < b - 1e-3], (a, b, starts)
         got = _windows(new, lines)

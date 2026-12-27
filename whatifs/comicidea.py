@@ -261,6 +261,35 @@ def untaken(stand, views=None, waiting=None):
     return out
 
 
+def owner_idea(text, now=None):
+    """His own film idea (the dashboard's film-idea field, or "Film idea: ..." on WhatsApp / the dashboard box): (ok, the one line he is told).
+    It stands in the same waiting list, marked source "owner", only if it passes the checks every idea passes that apply to his words: nothing
+    unsafe (unsafe) and nothing too like an idea already waiting or taken (screen's alike test). Its engine, palette, opening and ending are the words allowed now (allowed), as a paper fills them for any idea
+    that has none; the newest such idea is written first, older than every other waiting idea."""
+    import datetime as dt
+    from whatifs.core import now_utc, parse_iso
+    from whatifs import storyshort as SS
+    words = " ".join(str(text or "").split())
+    if not words: return False, "Nothing to save: type the idea itself."
+    key = _id("CI", words)
+    rows = newest(IDEA)
+    if any(str(r.get("id")) == key for r, _d in rows): return True, "This idea is saved already."
+    bad = unsafe(words, words)
+    if bad: return False, f"Not kept as a film idea: it is unsafe ({'; '.join(bad)}), so nothing is saved from it."
+    alike = next((str(d.get("title") or "") for _r, d in rows if d.get("state") in ("waiting", "taken")
+                  and (SS._share(words, str(d.get("title") or "")) >= ALIKE or SS._share(words, str(d.get("wish") or "")) >= ALIKE)), "")
+    if alike: return False, f"Not kept as a film idea: it is too like '{alike[:80]}', already in the list."
+    title = words if len(words) <= 100 else words[:100].rsplit(" ", 1)[0]
+    free = allowed()
+    now = now or now_utc()
+    first = min([t for r, _d in rows if (t := parse_iso(r.get("ts")))] + [now]) - dt.timedelta(minutes=1)
+    d = {"title": title, "wish": words, "pitch": words, "state": "waiting", "source": "owner",
+         **{k: (free[k][0] if free.get(k) else "") for k in ("engine", "palette", "opening", "ending")}}
+    from whatifs import setplan as SPL
+    SPL._row(IDEA, key, first, title=title, json=json.dumps(d))
+    return True, "Saved: your film idea is first in the queue."
+
+
 def file_ideas(got, now=None):
     """Each idea as a row of kind IDEA, state "waiting"."""
     from whatifs import setplan as SPL

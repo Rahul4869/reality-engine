@@ -958,18 +958,10 @@ def _input(msg, aid):
     return (True, f"Saved as input {n}") if n else (False, "nothing to save")
 
 def _film_idea(words):
-    """Row 14: his story idea from the page's field "My film idea" - one waiting row of tab Stories (kind comicidea, as comicidea.py files its own), older than every other so it is written first."""
-    import hashlib
-    from whatifs import setplan as SPL, storyshort as ST
-    words = " ".join(words.split())
-    if not words: return False, "nothing to save"
-    key = "CI" + hashlib.sha1(" ".join(re.findall(r"[a-z0-9']+", words.lower())).encode("utf-8")).hexdigest()[:10]
-    rows = ST.rows("comicidea")
-    if any(str(r.get("id")) == key for r in rows): return True, "This idea is saved already."
-    first = min([t for r in rows if (t := parse_iso(r.get("ts")))] + [now_utc()]) - dt.timedelta(minutes=1)
-    title = words if len(words) <= 100 else words[:100].rsplit(" ", 1)[0]
-    SPL._row("comicidea", key, first, title=title, json=json.dumps({"title": title, "wish": words, "pitch": words, "engine": "", "palette": "", "opening": "", "ending": "", "state": "waiting", "source": "owner"}))
-    return True, "Saved: your film idea is first in the queue."
+    """Row 14: his story idea from the page's field "My film idea" - comicidea.owner_idea's road (the same checks as every idea, marked his,
+    older than every other so it is written first); the same road a "Film idea: ..." on WhatsApp takes through the desk."""
+    from whatifs import comicidea as CI
+    return CI.owner_idea(words)
 
 def handle_action(payload_json):
     """repository_dispatch 'dash_action' entry point. Never prints the verb or any text (public logs, K32)."""

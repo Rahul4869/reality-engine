@@ -10,7 +10,7 @@
 #  "beats": [{"at": 0.6, "who": 0, "action": null, "face": "surprised", "faces": null}],
 #  "wants": "he must reach the door before she wakes", "sound": ""}
 # "place" is the story's place (scenes are cut by it), "set" the room of the stage it is drawn in (catalogue; code writes it; a row without it is drawn as its place). "spot"s are the set's own; a thing's "at" is a spot, a put or a wall of it.
-# An insert (kind "insert") has no people: {"insert": {"what": "note", "text": "ONE RULE"} (a number may name its thing: "with": "clock"), "who": [], ...}: a flat, sharp picture by code.
+# An insert (kind "insert") has no people: {"insert": {"what": "note", "text": "ONE RULE"} (a number may name its thing: "with": "clock"), "who": [], ...}: a flat, sharp picture by code. Old papers still write them; plates() turns every one into a small plate on a scene shot (or onto the thing itself, in a hand) before anything is drawn: no full card ever stands. A scene shot may carry "plate": {"what": "number", "text": "300 spoons"} instead.
 from __future__ import annotations
 
 import functools, json, os, re
@@ -25,6 +25,7 @@ WORDS = {"kind": ("scene", "insert"),
          "join": ("whip", "whip_left", "dive"),      # camera.join: null by default; a whip pan into this row (shot.js whipCamera) or a dive (diveCamera: camera.into = a thing or person of the row before), the laws in stagewrite.hard_faults
          "from": ("low", "high", "eyes_of", "past"),      # camera.from: optional vantage place (shot.js placeCamera): low, high, eyes_of (with whose), past (with past)
          "insert": ("note", "number", "dial", "clock", "photo", "phone", "sign", "map", "list"),
+         "plate": ("number", "clock", "dial"),      # the writer's own plate words; code-made plates may carry any insert word (a note with no hand to hold it)
          "with": ("clock", "money", "calendar", "dial", "plate")}      # a number stands beside its thing; "" = the drawer takes it from the text ("11 minutes" = a clock)
 ACTIONS = ("idle", "talk", "sing", "listen", "walk", "sneak", "run", "sit", "stand_up", "reach", "take", "give", "hold", "stick", "write", "point", "hit", "throw", "push", "eat", "jump", "dive", "fall", "sleep", "panic", "celebrate", "hug", "shrug", "sly_look",
            "pull_resist", "quarrel", "comfort", "stumble_into", "cry", "laugh", "scared", "walk_rec",      # the recorded deeds (whatifs/stage/motion4.js): by the lines below the writer is told what each shows
@@ -187,8 +188,136 @@ DIVE_BUILT = {"airport": ("clock",), "bathroom": ("mirror",), "bedroom": ("windo
               "livingroom": ("door", "photo", "window"), "office": ("clock",), "rooftop": ("door",), "shop": ("clock",), "street": ("window",)}      # the parts of a set's own room a camera may fly into (userData.dive in whatifs/stage)
 CROWDS_MOST, CROWD_ONE, CROWD_ALL, ANIMALS_MOST = 3, 20, 30, 3      # of one picture: groups, people in a group, people in all (crowd_check.mjs: 30 stay under its 60,000 triangles), animals
 CROWD_SHARE_MOST = 0.25         # counted on 23 films, 27 Dec 2026: at most a quarter of a film's shots carry a crowd the writer asked for (hits 6 of 100 in the middle, up to 24)
-OPTIONAL = ("crowd", "animals", "near", "outside", "effects", "still_world")      # a row may carry them; "effects": false = a serious moment, no drawn burst, dust or splash in it (effects.js); "outside": true = who speaks here is only heard (behind a shut door, on the telephone); "crowd": [] = this place is empty on purpose; "near": {person: person} = the first stands beside the second, turned to each other (whatifs/talk.py lays it); "still_world": true = time stands still for everybody but the persons of who with a deed or walk of their own in this row (stagewrite faults a moving row between two still ones of one place)
+OPTIONAL = ("crowd", "animals", "near", "outside", "effects", "still_world", "plate")      # a row may carry them; "effects": false = a serious moment, no drawn burst, dust or splash in it (effects.js); "outside": true = who speaks here is only heard (behind a shut door, on the telephone); "crowd": [] = this place is empty on purpose; "near": {person: person} = the first stands beside the second, turned to each other (whatifs/talk.py lays it); "still_world": true = time stands still for everybody but the persons of who with a deed or walk of their own in this row (stagewrite faults a moving row between two still ones of one place); "plate": a small card in a corner of this shot (plates() below)
 CORNER = re.compile(r"[ -~]{1,14}")      # "corner": {"text": "23:59:51", "run": true}: a clock (run = it goes on with the picture) or two words small in the upper corner of a moving picture (whatifs/stage/insert.js); no writer is told of it
+
+# PLATES (27 Dec 2026): no full card stands any more. An old insert row becomes a plate on the scene shot
+# before it (else the one after): a number, clock or dial always as a plate; a note, sign, phone, photo,
+# map or list onto the thing itself where the scene already has it (a held thing, or a thing of the shot:
+# it carries the insert's text and the camera goes to it, size "thing"), else as a plate too. plates() is
+# the ONE conversion; comicstage.paper applies the same helpers with the film's frames for their windows.
+PLATE_WHATS = ("number", "clock", "dial")
+THING_WHATS = ("note", "sign", "phone", "photo", "map", "list")
+THING_FOR = {"note": ("note", "pad", "booklet", "envelope", "notebook_cover", "paperStack"),
+             "sign": ("sign", "stopsign"),
+             "phone": ("phone", "wristphone_case"),
+             "photo": ("photo", "photostrip", "photocamera"),
+             "map": ("map", "booklet", "pad", "note"),
+             "list": ("list", "pad", "notebook_cover", "booklet", "note", "paperStack")}
+
+
+def make_plate(ins):
+    """An insert dict as a plate: {"what", "text", "with"}; an unknown what is read as a note."""
+    what = ins.get("what") if isinstance(ins, dict) else None
+    return {"what": what if what in WORDS["insert"] else "note", "text": str((ins or {}).get("text") or "").strip(), "with": (ins or {}).get("with") or ""}
+
+
+def bad_number_plate(ins):
+    """Is this a number for no number (number_card_ok)? No plate is made of it; the shot before or after goes on."""
+    return isinstance(ins, dict) and ins.get("what") == "number" and not number_card_ok(ins.get("text"))
+
+
+COUNTDOWN_S = re.compile(r"\b\d{1,2}[:.]\d{2}[:.]\d{2}\b")      # a clock text with seconds: a countdown, running with its shot (insert.js isCountdown)
+
+
+def has_seconds(text):
+    """Does this clock text carry seconds ("23:59:51")?"""
+    return bool(COUNTDOWN_S.search(str(text or "")))
+
+
+def is_countdown_plate(pl):
+    """Is this a countdown plate: a clock whose text has seconds?"""
+    return isinstance(pl, dict) and pl.get("what") == "clock" and has_seconds(pl.get("text"))
+
+
+def only_countdown(pls):
+    """A shot with a countdown shows no other plate: the first countdown alone stands, else the plates as they are."""
+    cds = [p for p in pls if is_countdown_plate(p)]
+    return cds[:1] if cds else list(pls)
+
+
+def plates_of(row):
+    """The plates a row carries, as a list of dicts: [] for none (a row without inserts and plates is untouched)."""
+    p = row.get("plate") if isinstance(row, dict) else None
+    if isinstance(p, dict): return [p]
+    if isinstance(p, list): return [x for x in p if isinstance(x, dict)]
+    return []
+
+
+def thing_for_insert(ins, row):
+    """The thing of this scene shot that can carry this insert's words: {"name", "held": a person or None, "spot"} or None.
+    A held thing first (the hand stays in the picture), then a thing of the shot. Only a note-like insert has one."""
+    if not isinstance(ins, dict) or ins.get("what") not in THING_WHATS or not isinstance(row, dict): return None
+    names = THING_FOR.get(ins["what"], ())
+    for p in row.get("who") or []:
+        if isinstance(p, dict) and p.get("holds") in names: return {"name": p["holds"], "held": p.get("person"), "spot": p.get("spot")}
+    for t in row.get("things") or []:
+        if isinstance(t, dict) and t.get("what") in names: return {"name": t["what"], "held": None, "spot": t.get("at")}
+    return None
+
+
+def apply_insert_thing(row, ins, match):
+    """row (a copy) made to show the thing itself: camera size "thing" on it, its text the insert's words, in its own place."""
+    name = match["name"]
+    row["camera"] = dict(row.get("camera") or {}, size="thing", on=name)
+    things = [dict(t) if isinstance(t, dict) else t for t in row.get("things") or []]
+    for t in things:
+        if isinstance(t, dict) and t.get("what") == name:
+            t["text"] = str(ins.get("text") or "").strip(); break
+    else:
+        at = match.get("spot") or (spots_of(row.get("set") or row.get("place")) or ("front",))[0]
+        things.append({"what": name, "at": at, "state": "", "text": str(ins.get("text") or "").strip()})
+    row["things"] = things
+    return row
+
+
+def _copy_row(row):
+    out = dict(row)
+    for k in ("who", "things", "beats"):
+        if isinstance(out.get(k), list): out[k] = [dict(x) if isinstance(x, dict) else x for x in out[k]]
+    if isinstance(out.get("camera"), dict): out["camera"] = dict(out["camera"])
+    if isinstance(out.get("plate"), dict): out["plate"] = dict(out["plate"])
+    elif isinstance(out.get("plate"), list): out["plate"] = [dict(x) if isinstance(x, dict) else x for x in out["plate"]]
+    if not out.get("plate"): out.pop("plate", None)
+    return out
+
+
+def plates(rows):
+    """Every insert row turned into a plate (or onto its thing) on a scene shot; the rows as copies, the input untouched.
+    A number for no number makes nothing. A film with no insert row comes back equal, row for row."""
+    if not rows or any(not isinstance(r, dict) for r in rows): return list(rows or [])
+    def _sanitise(r):
+        cds = [p for p in plates_of(r) if is_countdown_plate(p)]
+        if cds: r["plate"] = cds[0]      # a shot with a countdown shows no other plate (a shot without one is untouched)
+        return r
+    scene_at = [i for i, r in enumerate(rows) if r.get("kind") != "insert"]
+    if len(scene_at) == len(rows): return [_sanitise(_copy_row(r)) for r in rows]
+    made = {i: _sanitise(_copy_row(rows[i])) for i in scene_at}
+    def attach(target, pl, alt):
+        if is_countdown_plate(pl):      # a countdown stands alone on its shot, replacing any plate there
+            for i in (target, alt):
+                if i is not None: made[i]["plate"] = pl; return
+            return
+        for i in (target, alt):
+            if i is not None and not plates_of(made[i]): made[i]["plate"] = pl; return
+        if target is None: return
+        if any(is_countdown_plate(x) for x in plates_of(made[target])): return      # no other plate beside a countdown
+        have = made[target].get("plate")
+        made[target]["plate"] = [have, pl] if isinstance(have, dict) else list(have or []) + [pl] if isinstance(have, list) else pl
+    for pos, r in enumerate(rows):
+        if r.get("kind") != "insert": continue
+        ins = r.get("insert")
+        if not isinstance(ins, dict) or not str(ins.get("text") or "").strip() or bad_number_plate(ins): continue
+        before = sum(1 for i in scene_at if i < pos)
+        prev_i, next_i = (scene_at[before - 1] if before else None), (scene_at[before] if before < len(scene_at) else None)
+        hit = None
+        for i in (prev_i, next_i):
+            if i is not None and (m := thing_for_insert(ins, made[i])): hit = (i, m); break
+        if hit: apply_insert_thing(made[hit[0]], ins, hit[1]); continue
+        attach(prev_i if prev_i is not None else next_i, make_plate(ins), next_i if prev_i is not None else prev_i)
+    return [made[i] for i in scene_at]
+
+
 OWN = re.compile(r"[a-z][a-z0-9_]{0,23}")      # "own": the name of a moment typed by hand (whatifs/stage/own_<name>.js); no writer is told of it
 KEYS = ("line", "word", "kind", "place", "set", "light", "camera", "who", "things", "insert", "beats", "wants", "sound")
 PERSON = ("person", "spot", "to_spot", "action", "target", "faces", "face", "holds")
@@ -200,7 +329,8 @@ PUSH_STAND_S = 0.5              # 27 Dec 2026, seen in the first two whole films
 CALM = ("idle", "listen", "hold", "sit")      # who only does this moves too little for a picture whose camera stands
 OPEN_S, OPEN_MOST_S = 15.0, 2.5      # in the first 15 s no picture stands longer (27 Dec 2026: three hits of tiny channels change theirs every 1 to 2 s there; twelve long hits: median 1.7 s)
 MEAN_MOST = 2.1                 # seconds of a shot on the mean: about 30 shots a minute
-INSERT_EVERY_S = 20.0           # a flat insert (a number, a note, a dial) at least so often
+PLATE_MIN_S, PLATE_MAX_S = 1.2, 3.5      # a plate stands at least so long (where its shot allows) and at most so long; it comes in within 0.2 s (whatifs/stage/insert.js drawPlate)
+PLATE_WIDE, PLATE_UPRIGHT = 0.17, 0.30   # a plate's width as a share of the picture's width, wide film and upright film
 EYES_EVERY_S = 120.0            # the eyes alone (chin and hair cut) at most so often: between them it is a face
 
 
@@ -265,7 +395,7 @@ def clean(row):
     if row.get("still_world") is not True: row.pop("still_world", None)      # only true stands still; false or any other word is no still world
     known = lambda x, names: {k: x[k] for k in ("target", "from", "to", "spot", "near", "leash") if isinstance(x.get(k), str) and x[k] in names[k]}
     for k in OPTIONAL:
-        if k in row and k not in ("near", "outside", "effects", "still_world") and not isinstance(row[k], list): row.pop(k)      # null = the writer said nothing
+        if k in row and k not in ("near", "outside", "effects", "still_world", "plate") and not isinstance(row[k], list): row.pop(k)      # null = the writer said nothing
     if "own" in row and not (isinstance(row["own"], str) and OWN.fullmatch(row["own"])): row.pop("own")
     if "corner" in row:
         c = row["corner"] if isinstance(row["corner"], dict) else {}; x = str(c.get("text") or "").strip()
