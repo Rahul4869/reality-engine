@@ -1,5 +1,5 @@
 // own=swerve: he jumps before the bus, on the ground of own_stop.js. Rows: 0 he runs out and stands, arms wide; 1 the bus comes on, its lamps on him; 2 it swings away from him, towards the wall; 3 she hangs out of the open door, her hand out to him; 4 his face, and his hand goes for the note; 5 past her shoulder: the wall comes nearer.
-import * as STOP from './own_stop.js'; import { seg, lerp } from './motion.js'; import { make as lastMake, reach } from './own_last.js'; import { PI, unseen } from './daykit.js';
+import * as STOP from './own_stop.js'; import { seg, lerp } from './motion.js'; import { throwTo } from './own_rush.js'; import { make as lastMake, reach } from './own_last.js'; import { PI, unseen } from './daykit.js';
 const F = -2.146714195, Z = 4.393, YAW = PI - 0.056;
 export const make = lastMake;
 export function scene(c) {
@@ -10,7 +10,7 @@ export function scene(c) {
   else { P = { ...c.carry(c.base[id], { x: F - 0.6, z: r === 4 ? 3.25 : Z + 0.35, yaw: PI / 2 - 0.1 }), face: 'scared', gaze: false, still: 1, lean: -0.06 - 0.1 * (r === 1 ? seg(k, 0.6, 1.4) : 1), aL: { sw: 0.5, out: 1.35, el: 0.15 }, aR: { sw: 0.5, out: 1.35, el: 0.15 } }; delete P.hL; delete P.hR;
     if (r === 1) camera = { p: [F - 3.4, 1.5, Z + 1.35], look: [F + 3, 1.25, Z + 0.4], fov: 44 };
     if (r === 2) { P.hy = -0.5 * sw; camera = { p: [4.6, 1.75, 0.75], look: [F - 1.5, 1.15, Z - 0.2], fov: 50 }; }
-    if (r === 3) { const q = people.nina; for (const h of ['hL', 'hR']) if (q[h]) q[h] = q[h].map(a => ({ ...a, p: [a.p[0], a.p[1] - 0.2, a.p[2]] })); camera = { p: [q.x - 2.2, 1.55, q.z - 1.35], look: [q.x, 1.62, q.z], fov: 36 }; }
+    if (r === 3) { const q = people.nina; for (const h of ['hL', 'hR']) if (q[h]) q[h] = q[h].map(a => ({ ...a, p: [a.p[0], a.p[1] - 0.2 + 0.09 * Math.sin(k * 13 + (h === 'hL' ? 0 : 1.4)), a.p[2] - 0.14 * Math.sin(k * 11 + (h === 'hL' ? 0 : 1.4))] })); const w = throwTo(k, 0.05, 0.4); q.lean = (q.lean || 0) + 0.3 * w; q.side = 0.16 * Math.sin(k * 8.5); q.roll = (q.roll || 0) + 0.07 * Math.sin(k * 8.5 + 0.6); q.hr = 0.14 * Math.sin(k * 8.5 + 1); th.coach.turn = [0.05 * Math.sin(k * 9), B.yaw, 0]; camera = { p: [q.x - 2.2, 1.55 + 0.03 * Math.sin(k * 43), q.z - 1.35 + 0.03 * Math.cos(k * 37)], look: [q.x, 1.62, q.z], fov: 36 }; }
     if (r === 4) { const w = seg(k, 0.15, 0.6, 'io'), q = [lerp(-1.98, -2.02, w), lerp(1.86, 1.42, w), lerp(2.85, 2.42, w)]; Object.assign(P, c.carry(P, { x: -2.5, z: 3.05, yaw: PI - 0.35 }), { lean: 0.22, hp: -0.1 }); P.hR = [{ w: 1, p: q, dir: [0.75, 0.65, -0.1], nor: [0, 0.1, 1] }]; P.eyes = [-1.95, 1.4, 1.6]; th.leaf = { show: true, at: [q[0] + 0.09, q[1] + 0.12, q[2] - 0.05], turn: [0, PI, 0.5 * (1 - w)] }; camera = { p: [-1.62, 1.42, 0.95], look: [-2.2, 1.45, 2.8], fov: 40 }; }      // his hand with the leaf swings towards the post, large before his shouting face
     if (r === 5) { const q = people.nina; camera = { p: [q.x + 2.1, 1.75, q.z - 1.5], look: [q.x - 2.4, 1.35, q.z - 0.5], fov: 44 }; P.hy = -0.4; } }
   people[id] = P; unseen(c, people); return { people, things: th, camera, hide: ['kitchenDoor'] }; }
