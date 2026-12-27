@@ -217,15 +217,26 @@ def inr(rs):
     from whatifs.core import S
     fx = S("USD_INR", float) or BASE_USD_INR
     return round(float(rs) * min(SCALE_MOST, max(1.0, fx / BASE_USD_INR)), 2)
-STEP_INR = {"spine": 28, "guess": 7, "strangers": 7, "mend": 18, "words": 60, "weak": 14, "readers": 10, "bored": 14, "shots": 31, "reshoot": 7, "moments": 40, "promise": 12, "promise_pick": 4}      # the usual rupees of each step (steps 2 to 10, and the moments step after the voices: comicfilm._own_moments, not part of the writing); the guess (27 Dec 2026) is the strangers' road: two guesses from two thirds of the spine and one judge; the promise (27 Dec 2026) is before the spine: the writer's wide moments and a stranger model's pick among them
+STEP_INR = {"spine": 28, "guess": 7, "strangers": 7, "mend": 18, "words": 60, "weak": 14, "readers": 12, "bored": 14, "thumb_check": 4, "shots": 31, "reshoot": 7, "moments": 40, "promise": 12, "promise_pick": 4}      # the usual rupees of each step (steps 2 to 10, and the moments step after the voices: comicfilm._own_moments, not part of the writing); the guess (27 Dec 2026) is the strangers' road: two guesses from two thirds of the spine and one judge; the promise (27 Dec 2026) is before the spine: the writer's wide moments and a stranger model's pick among them; NO_DEAD_SECOND (27 Dec 2026): the readers' longer answers Rs 2 more, and one cheap old-or-new check (thumb_check) Rs 4, only after a mend the new fields named
 ROLE = {"spine": ("story_writer",), "guess": ("gem_pro", "story_reader"), "strangers": ("gem_pro", "story_reader"), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
-        "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader"), "moments": ("story_writer",),
+        "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "thumb_check": ("story_reader",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader"), "moments": ("story_writer",),
         "promise": ("story_writer",), "promise_pick": ("gem_pro",)}
 MORE_INR = {"choose": 12}       # a step beside the one plain road (L203, item 1471): two readers choose, blind, between the versions of a spine or of the words
 CREDIT_REPAIRS = 2              # so many repairs more while the free credit pays: ten laws are many for two tries
 CREDIT_TRIES = (3, 2)           # so many spines and so many wordings while the free credit pays the paper; else OWN_TRIES
 CALLS = {"guess": 3, "strangers": 2, "words": 3, "readers": 2, "shots": 3, "choose": 2}      # calls a step makes; each is sized at its share of the step's rupees
-LEFT_OUT = ("bored",)                   # the only step that is left out, not held, when the money has no room for it
+LEFT_OUT = ("thumb_check",)       # while NO_DEAD_SECOND_ON: the only step left out, not held, when the money has no room for it (the bored mend is kept like the other steps); while the cell is off, _left_out() is ("bored",) as before
+
+
+def no_dead_on():
+    """Cell NO_DEAD_SECOND_ON: the readers' thumb and blast lines, the dead stretches they make by code, the old-or-new check after the mend, and a story Short judge's thumb lines."""
+    from whatifs.core import S
+    return S("NO_DEAD_SECOND_ON", bool)
+
+
+def _left_out():
+    """The steps the money may leave out, not hold: the thumb check while the new reading stands, else step 8 (bored) as before."""
+    return LEFT_OUT if no_dead_on() else ("bored",)
 REPAIRS = 2                     # the tries to mend a paper that breaks the film's laws (filmlaws); then it is not ready
 LAWS_TOKENS = (14000, 4900)     # one repair: the lines it reads and the lines it writes again
 MIN_TOKENS = 1000                       # no step is asked for a shorter answer than this, whatever its rupees say
@@ -388,7 +399,7 @@ def in_one_order(n, one):
 
 class Purse:
     """The money stop of one film's writing: before each call, what the film has cost + the most this call can cost + keep must stay at most stop.
-    No room: step 8 ("bored") is left out (None); any other step raises Held and the ask is not called. Inside half_price() a Claude call of a step the Book keeps may be ordered (_later):
+    No room: a step of _left_out() is left out (None); any other step raises Held and the ask is not called. Inside half_price() a Claude call of a step the Book keeps may be ordered (_later):
     the stop still reckons with the full price of it, and reading an order that is out asks for no room."""
     def __init__(self, ep, spent=None, keep=None, stop=None):
         self.ep, self.spent, self.keep, self.stop = ep, spent or _spent, inr(KEEP_INR) if keep is None else float(keep), inr(STOP_INR) if stop is None else float(stop); self.usual = self.top = 0.0; self.left = []
@@ -402,7 +413,7 @@ class Purse:
         role = role or ROLE[step][0]; mt = sized(role, repair_inr() if step == "laws" else inr({**STEP_INR, **MORE_INR}[step]) / CALLS.get(step, 1), system, prompt); need = most(role, system, prompt, mt); had = float(self.spent(self.ep) or 0)
         if had + need + self.keep > self.stop:
             why = f"Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {self.keep:.0f} kept is over Rs {self.stop:.0f}"
-            if step in LEFT_OUT: self.left.append(f"{step} left out: {why}"); return None
+            if step in _left_out(): self.left.append(f"{step} left out: {why}"); return None
             raise Held(f"money: {why}")
         self.usual += price(role, (_in(system, prompt), mt)); self.top += need
         return self._asked(ask, role, prompt, system, mt, step, had + need)
@@ -455,7 +466,7 @@ class Purse:
             elif x.batch_id and os.path.exists(f): _dump(f, dict(_load(f), batch_id=x.batch_id))
             raise
         except _NoRoom as x:
-            if step in LEFT_OUT: self.left.append(f"{step} left out: {x}"); return None
+            if step in _left_out(): self.left.append(f"{step} left out: {x}"); return None
             raise
         if not paid: self.usual += usual; self.top += need      # an order that was read
         return out
@@ -494,7 +505,19 @@ VOICE_KEYS = tuple(k for k in _SND.CAST if k != "NARRATOR")      # Job 82: a per
 JOINS = ("BUT", "SO")
 AGREE = 0.34                    # two tellings of a rule (or of the loss) are the same when a third of the telling words of the shorter one are in the other
 WINDOW_S = 20.0                 # the windows the weak pass and the readers look at
-MEND_MOST, LEAVE_BEFORE, TURN_NEAR = 8, 4 / 5, 2      # K2 B: at most so many windows go to the mend; a leaving line counts before the last fifth; a why, one reader's, within so many windows of a turn
+MEND_MOST, LEAVE_BEFORE, TURN_NEAR = 8, 4 / 5, 2      # K2 B: at most so many windows go to the mend (cell BORED_MOST while NO_DEAD_SECOND_ON, this number while it is off); a leaving line counts before the last fifth; a why, one reader's, within so many windows of a turn
+BLAST_WORDS = ("danger", "laugh", "shock", "win", "want", "touch", "riddle", "awe")      # NO_DEAD_SECOND (27 Dec 2026): the one word a blast line is named with
+FIRST_DEAD_S, FIRST_DEAD_LIMIT_S = 30.0, 5.0      # NO_DEAD_SECOND: in the first so many seconds of the film, so many seconds without a blast is already a dead stretch (elsewhere the cell BLAST_GAP_S)
+
+
+def _blast_gap_s():
+    from whatifs.core import S
+    return float(S("BLAST_GAP_S", float) or 8.0)
+
+
+def _bored_most():
+    from whatifs.core import S
+    return max(0, int(S("BORED_MOST", int))) if no_dead_on() else MEND_MOST
 WEAK = (3, 6)                   # so many of the worst windows are written again
 LINE = {"say": "", "who": "", "place": "", "new": False, "joke": 0, "hurt": False, "fact": False, "source": "", "danger": False, "plant": "", "pay": "",
         "ask": False, "answer": False, "face": "calm", "tone": "", "name": [], "strike": False,      # Job 80: strike = the idea strikes here (the rule hits its maker, the count changes, the wish turns)
@@ -810,7 +833,7 @@ class _Failed(Exception):
 
 
 def ask_read(purse, ask, step, system, prompt, read, role=None):
-    """One step's call and its reading. A call that fails or a reply that cannot be read (none is one) is asked once more, then Held, with one log line. None = step 8 left out for the money."""
+    """One step's call and its reading. A call that fails or a reply that cannot be read (none is one) is asked once more, then Held, with one log line. None = a step of _left_out() left out for the money."""
     from whatifs import drift as DR, models as M
     def guarded(*a, **k):
         try: return ask(*a, **k)
@@ -833,7 +856,7 @@ def ask_read(purse, ask, step, system, prompt, read, role=None):
         try:
             if at: purse.n = n
             r = purse.call(guarded, step, system, prompt + (AGAIN.format(why=why) if n else ""), role)
-            if r is None and step in LEFT_OUT: return None
+            if r is None and step in _left_out(): return None
             if r is None: raise ValueError("no answer")
             _quiet(r); d = _json(r); _quiet(d); out = read(d); keep({"result": out})      # the job's log is public and the film is not out: neither is a reply that is refused
             return out
@@ -1184,20 +1207,68 @@ def read_reader(d):
     b = {_int(x.get("line")): " ".join(str(x.get("why") or "").split()) for x in d.get("breaks") or [] if isinstance(x, dict) and str(x.get("line", "")).strip() != ""}
     lv = d.get("leave")      # K2 A: the whole film: where he would stop, the same beat again, why could that happen, what it is better without; an answer without them is read as before
     if lv is not None and not isinstance(lv, dict): raise ValueError("leave is not an object")
-    for k in ("again", "why", "cut"):
+    for k in ("again", "why", "cut", "thumb", "blast"):
         if not isinstance(d.get(k) or [], list): raise ValueError(f"{k} is not a list")
+    thumb = {_int(x["line"]): " ".join(str(x.get("why") or "").split()[:6]) for x in d.get("thumb") or [] if isinstance(x, dict) and str(x.get("line", "")).strip() != ""}      # NO_DEAD_SECOND (27 Dec 2026): where the thumb moves, line by line; the why is at most six words
+    blast = {}
+    for x in d.get("blast") or []:
+        if not isinstance(x, dict) or str(x.get("line", "")).strip() == "": continue
+        what = (" ".join(str(x.get("what") or "").split()) or "").lower().split()[0] if str(x.get("what") or "").split() else ""
+        if what in BLAST_WORDS: blast[_int(x["line"])] = what      # every line that hits him, with its one word; a word outside the list hits nothing by code
     again = [[_int(x["first"]), _int(x["last"])] for x in d.get("again") or []]
     if any(a > z for a, z in again): raise ValueError("a stretch of the same beat ends before it begins")
     st = d.get("story") if isinstance(d.get("story"), dict) else {}
     story = {k: (st[k] is True or str(st[k]).strip().lower() == "yes") for k in STORY_KEYS if k in st}      # 27 Dec: the story questions; an answer without them is read as before
     return {"windows": w, "wrong": f, "rule": " ".join(str(d.get("rule") or "").split()), "breaks": b, "leave": None if (lv or {}).get("line") in (None, "") else {"line": _int(lv["line"]), "why": " ".join(str(lv.get("why") or "").split())},
             "again": again, "asked": {_int(x["line"]): " ".join(str(x.get("why") or "").split()) for x in d.get("why") or []}, "cut": [_int(x) for x in d.get("cut") or []], "story": story,
-            "pulse": _nums(d.get("pulse"), 10), "him": _nums(d.get("him")), "want": _nums(d.get("want")), "nonsense": _nums(d.get("nonsense")), "aura": _nums(d.get("aura"))}      # 27 Dec 2026: the test viewer's fields, per window for the readers; an older answer reads as before; him is read only for those older answers, never asked any more
+            "pulse": _nums(d.get("pulse"), 10), "him": _nums(d.get("him")), "want": _nums(d.get("want")), "nonsense": _nums(d.get("nonsense")), "aura": _nums(d.get("aura")),
+            "thumb": thumb, "blast": blast, "thumb_given": "thumb" in d, "blast_given": "blast" in d}      # 27 Dec 2026: the test viewer's fields, per window for the readers; an older answer reads as before; him is read only for those older answers, never asked any more; thumb and blast (NO_DEAD_SECOND) likewise read as empty where an older answer has neither
 
 
 def _dull(x):
     """Job 82: a reader's window that wants mending: lost (it counts as bored), or bored without wanting to know what comes next (a window with "wants" alone is good)."""
     return bool(x.get("lost")) or (bool(x.get("bored")) and not x.get("wants"))
+
+
+def _no_blast_gaps(lines, blasts):
+    """By code from the clock before the voice (times(estimate(lines))): every stretch of lines with no blast in it, as {"first", "last", "s", "t0"} on the lines between two blasts (or the film's ends), the longest such stretch's seconds, and the stretches over their limit (BLAST_GAP_S seconds, FIRST_DEAD_LIMIT_S in the first FIRST_DEAD_S seconds): the dead stretches."""
+    T, end = times(estimate(lines)); n = len(lines); keep = sorted({i for i in blasts or () if 0 <= _int(i) < n}); gaps = []
+    prev, prev_t = -1, 0.0
+    for b in keep + [n]:
+        t1 = T[b][0] if b < n else end
+        if prev + 1 <= b - 1: gaps.append({"first": prev + 1, "last": b - 1, "s": round(t1 - prev_t, 1), "t0": round(prev_t, 1)})
+        if b < n: prev_t = T[b][1]
+        prev = b
+    dead = [g for g in gaps if g["s"] > (FIRST_DEAD_LIMIT_S if g["t0"] < FIRST_DEAD_S else _blast_gap_s())]
+    return dead, (max((g["s"] for g in gaps), default=0.0)), gaps
+
+
+def _thumb_weak(lines, got):
+    """(lines both readers' thumbs move on, lines one reader's thumb moves on, their whys) for thumb lines before the last tenth of the film, by the clock before the voice."""
+    T, end = times(estimate(lines)); n = len(lines); cutoff = 0.9 * end
+    per = [{_int(i): str(w or "") for i, w in (g.get("thumb") or {}).items() if 0 <= _int(i) < n and T[_int(i)][0] < cutoff} for g in got]
+    both = set.intersection(*[set(p) for p in per]) if per else set(); union = set.union(*[set(p) for p in per]) if per else set()
+    why = {i: list(dict.fromkeys(p[i] for p in per if i in p and p[i])) for i in union}
+    return sorted(both), sorted(union - both), why
+
+
+def _same_note_weak(got):
+    """[(line, what)] of the third (and each next) of three blasts in a row of the same what, on lines every reader named with that same what."""
+    per = [g.get("blast") or {} for g in got]; common = set.intersection(*[set(p) for p in per]) if per else set()
+    seq = [(i, per[0][i]) for i in sorted(common) if all(p.get(i) == per[0].get(i) for p in per)]
+    return [(seq[j][0], seq[j][1]) for j in range(2, len(seq)) if seq[j][1] == seq[j - 1][1] == seq[j - 2][1]]
+
+
+def _read_thumb_check(asked):
+    def read(d):
+        pairs = d.get("pairs") if isinstance(d, dict) else None
+        if not isinstance(pairs, list): raise ValueError("pairs is not a list")
+        out = {}
+        for x in pairs:
+            if isinstance(x, dict) and _int(x.get("i")) in asked:
+                h = str(x.get("holds") or "").strip().lower(); out[_int(x["i"])] = h.upper() if h in ("a", "b") else "same" if h == "same" else "same"
+        return out
+    return read
 
 
 def _prompt(*parts): return "\n\n".join(p for p in parts if p)
@@ -1270,7 +1341,7 @@ STORY_QS = ("Would a stranger tell a friend about this idea?", "Does the wish th
 STORY_KEYS = ("friend", "thrill", "mundane", "relatable", "dream", "stakes", "more", "empowering", "hidden")      # 27 Dec: the story rules of LONG_LAW as questions, one question a rule, for both readers
 def _story_ask(who):
     return f"THE STORY QUESTIONS ({who}): answer yes or no to each: " + "; ".join(f"{k} = {q}" for k, q in zip(STORY_KEYS, STORY_QS))
-READER = """You read a story film's words, window by window (20 seconds each). For each window say honestly whether you laughed, felt something, want to know what comes next, were bored, or were lost (did not follow: say why). Doubt every fact.
+READER_OFF = """You read a story film's words, window by window (20 seconds each). For each window say honestly whether you laughed, felt something, want to know what comes next, were bored, or were lost (did not follow: say why). Doubt every fact.
 Then: does any step break the ONE rule as you understood it, and where?
 Then the whole film: the line where you would most likely stop, and why; stretches where the same beat comes again; lines where you asked how that could happen; windows the film is better without.
 """ + _story_ask("for the whole film") + """
@@ -1278,12 +1349,20 @@ Answer ONLY with this JSON: {"windows": [{"i": window number, "laughed": true/fa
  "facts": [{"line": line number, "wrong": true/false, "why": ""}], "rule": "the ONE rule as you understood it", "breaks": [{"line": line number, "why": "how it breaks the rule"}],
  "leave": {"line": line number or null, "why": ""}, "again": [{"first": line number, "last": line number}], "why": [{"line": line number, "why": "what you asked"}], "cut": [window numbers],
  "story": {""" + ", ".join(f'"{k}": "yes"' for k in STORY_KEYS) + """}}"""
-READER_POWER = TEST_VIEWER + "\n" + READER + """
+THUMB_ASK = """
+Two more fields in that same JSON, line by line: "thumb": [{"line": line number, "why": "at most six words"}] = every line at which your interest falls and your thumb would move, honest, even if only for a second; "blast": [{"line": line number, "what": one word of: danger, laugh, shock, win, want, touch, riddle, awe}] = every line that hits you."""      # NO_DEAD_SECOND (27 Dec 2026): the two new fields, in the same JSON, in both orders; an answer without them reads as before
+READER = READER_OFF + THUMB_ASK
+_POWER_FIELDS = """
 Four more fields in that same JSON: "pulse": one number 0 to 10 for every window, in window order, "want": [the window numbers in which you would want to do exactly that yourself], "nonsense": [the window numbers that make no sense by the film's own rule or in which nobody is beaten], "aura": [the window numbers in which he begs, strains, jokes or explains without need]."""      # 27 Dec 2026: for a power film the readers answer as the test viewer, in the same calls
-BORED = """STEP: THE BORED WINDOWS. The readers were bored, lost, puzzled or would leave in the windows below, and called the facts below wrong; what they named is below. Write those windows again, and mend each wrong fact or say it goes.
+READER_POWER_OFF = TEST_VIEWER + "\n" + READER_OFF + _POWER_FIELDS
+READER_POWER = TEST_VIEWER + "\n" + READER + _POWER_FIELDS
+BORED_OFF = """STEP: THE BORED WINDOWS. The readers were bored, lost, puzzled or would leave in the windows below, and called the facts below wrong; what they named is below. Write those windows again, and mend each wrong fact or say it goes.
 First ask which thing already running could get in the way here: a clash is better than a better sentence.
 Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in THE FORM OF A LINE]}], "facts": [{"line": line number, "say": "the mended line, or empty: it goes", "source": ""}]}
 """ + LINE_FORM
+BORED_SENTENCES = "A stretch is never filled: cut what is not needed, or let the thing already hunting him arrive now. What hits must grow out of this story and cost or give somebody something; a louder word, a new danger from nowhere or a joke stuck on is worse than silence. Silence that is waited for with fear is a hit, too."      # NO_DEAD_SECOND (27 Dec 2026): the mend's order for a dead stretch
+BORED = BORED_OFF.replace("Answer ONLY with this JSON:", BORED_SENTENCES + "\nAnswer ONLY with this JSON:", 1)
+THUMB_CHECK = """STEP: THE THUMB CHECK. Below, in each window, A and B are two versions of the same window, in no order, with the window before and after them as they stand. Say which version holds you better: the letter of that version, or "same" when neither holds you better. Answer ONLY with this JSON: {"pairs": [{"i": window number, "holds": "A"|"B"|"same"}]}"""      # NO_DEAD_SECOND (27 Dec 2026): one cheap ask of the second reader after the mend; no hint which letter is new
 
 
 LOOK = {False: "a quick drawn comic: a narrator and a few voices, pictures drawn once and moved by code.",
@@ -1507,9 +1586,10 @@ def weak_step(lines, purse, ask, book, spine=None):
 def readers_step(lines, purse, ask, book, notes=None, found=None, spine=None):
     W = windows(lines); shown = "\n".join(f"[window {k}] " + " / ".join(f"({i}) {_heard_seen(lines[i])}" for i in w) for k, w in enumerate(W))
     facts = "\n".join(f"line {i}: {l['say']} (source: {l['source']})" for i, l in enumerate(lines) if l["fact"])
-    system = READER_POWER if _power_film(spine) else READER      # 27 Dec 2026: a power film's readers are the test viewer, in the same two calls
+    on = no_dead_on()
+    system = (READER_POWER if on else READER_POWER_OFF) if _power_film(spine) else (READER if on else READER_OFF)      # 27 Dec 2026: a power film's readers are the test viewer, in the same two calls; while NO_DEAD_SECOND_ON is off, both orders word for word as before
     got = book.get("readers", purse, lambda: [ask_read(purse, ask, "readers", system, _prompt("THE WORDS\n" + shown, "THE FACTS\n" + facts if facts else ""), read_reader, role=r) for r in ROLE["readers"]])
-    for g in got: g["windows"] = {int(k): v for k, v in g["windows"].items()}; g["wrong"] = {int(k): v for k, v in g["wrong"].items()}; g["breaks"] = {int(k): v for k, v in (g.get("breaks") or {}).items()}; g.setdefault("story", {}); g.setdefault("pulse", []); g.setdefault("him", []); g.setdefault("want", []); g.setdefault("nonsense", []); g.setdefault("aura", [])
+    for g in got: g["windows"] = {int(k): v for k, v in g["windows"].items()}; g["wrong"] = {int(k): v for k, v in g["wrong"].items()}; g["breaks"] = {int(k): v for k, v in (g.get("breaks") or {}).items()}; g["thumb"] = {int(k): v for k, v in (g.get("thumb") or {}).items()}; g["blast"] = {int(k): v for k, v in (g.get("blast") or {}).items()}; g.setdefault("story", {}); g.setdefault("pulse", []); g.setdefault("him", []); g.setdefault("want", []); g.setdefault("nonsense", []); g.setdefault("aura", []); g.setdefault("thumb_given", False); g.setdefault("blast_given", False)
     lines = [dict(l) for l in lines]
     for k, w in enumerate(W):
         if not any(g["windows"].get(k, {}).get("laughed") for g in got):
@@ -1547,7 +1627,8 @@ def readers_step(lines, purse, ask, book, notes=None, found=None, spine=None):
 def whole(lines, W, got, bored, notes=None, found=None):
     """K2 B, C, I: what the readers said of the whole film, over the bored windows. To the mend: the windows at and before a leaving line that either reader names before the last fifth,
     a stretch of the same beat over WINDOW_S that either names, a why both name or one names within TURN_NEAR windows of a turn (a strike, the climax, a big moment); at most MEND_MOST windows
-    with the bored ones, those both named first. Cut instead (code decides, cuttable): a window both would cut, the rest of such a stretch. found gets what was named and cut."""
+    with the bored ones, those both named first. Cut instead (code decides, cuttable): a window both would cut, the rest of such a stretch. found gets what was named and cut.
+    NO_DEAD_SECOND (27 Dec 2026), while its cell stands: the windows holding a dead stretch (longest first), a thumb line both readers name, a thumb line one names and the third of three same blasts go to the mend after the dull windows and before the named ones, at most BORED_MOST windows in all, with the exact lines and seconds in the notes."""
     T, end = times(estimate(lines)); n = len(lines); of = {i: k for k, w in enumerate(W) for i in w}; named, cuts = {}, []
     def name(k, r, say):
         if 0 <= k < len(W): named.setdefault(k, {}).setdefault(r, say)
@@ -1568,12 +1649,43 @@ def whole(lines, W, got, bored, notes=None, found=None):
     kept = []
     for k in dict.fromkeys(both_cut + sorted(set(cuts))):
         if cuttable(lines, W, kept + [k]): kept.append(k)
-    more = [k for k in sorted(named, key=lambda k: (-len(named[k]), k)) if k not in bored and k not in kept][:max(0, MEND_MOST - len(bored))]
-    out = sorted(set(bored) - set(kept) | set(more))
-    if notes is not None: notes += [f"window {k}, {say}" for k in out for say in dict.fromkeys((named.get(k) or {}).values())]
-    if found is not None and any(g.get(k) for g in got for k in ("leave", "again", "asked", "cut", "story")):
-        found.update(readers=[{"leave": g.get("leave"), "again": g.get("again") or [], "why": {str(i): q for i, q in (g.get("asked") or {}).items()}, "cut": g.get("cut") or [], "story": g.get("story") or {}} for g in got],
+    on = no_dead_on(); thumb_given = bool(on and any(g.get("thumb_given") for g in got)); blast_given = bool(on and any(g.get("blast_given") for g in got))
+    dead, longest, blast_union, tb, to, th_why, same = [], 0.0, [], [], [], {}, []
+    if blast_given:
+        blast_union = sorted({i for g in got for i in (g.get("blast") or {}) if 0 <= _int(i) < n}); dead, longest, _gaps = _no_blast_gaps(lines, blast_union)
+    if thumb_given: tb, to, th_why = _thumb_weak(lines, got)
+    if blast_given: same = _same_note_weak(got)
+    if on:
+        dead_windows = []
+        for d in sorted(dead, key=lambda d: (-d["s"], d["first"])):
+            for i in range(d["first"], d["last"] + 1):
+                if of[i] not in dead_windows: dead_windows.append(of[i])
+        groups = [list(bored), dead_windows, [of[i] for i in tb], [of[i] for i in to], [of[i] for i, _what in same],
+                  sorted(named, key=lambda k: (-len(named[k]), k))]
+        ordered = [k for k in dict.fromkeys(k for group in groups for k in group) if 0 <= k < len(W) and k not in kept]
+        out = sorted(ordered[:_bored_most()])
+    else:
+        more = [k for k in sorted(named, key=lambda k: (-len(named[k]), k)) if k not in bored and k not in kept][:max(0, MEND_MOST - len(bored))]
+        out = sorted(set(bored) - set(kept) | set(more))
+    if notes is not None:
+        if on:
+            chosen = set(out)
+            for d in sorted(dead, key=lambda d: (-d["s"], d["first"])):
+                if any(of[i] in chosen for i in range(d["first"], d["last"] + 1)):
+                    why = "; ".join(dict.fromkeys(w for g in got for i in range(d["first"], d["last"] + 1) for w in [(g.get("thumb") or {}).get(i)] if w))
+                    notes.append(f"lines {d['first']} to {d['last']}, {d['s']:.1f} s without anything that hits: {why or 'no reader named a blast there'}")
+            notes += [f"line {i}: a thumb moved: {' / '.join(th_why.get(i) or []) or 'no reason given'}" for i in sorted(tb + to) if of[i] in chosen]
+            notes += [f"line {i}: the same note ({what}) three times: three {what} blasts in a row, change the kind" for i, what in same if of[i] in chosen]
+        notes += [f"window {k}, {say}" for k in out for say in dict.fromkeys((named.get(k) or {}).values())]
+    if found is not None and (any(g.get(k) for g in got for k in ("leave", "again", "asked", "cut", "story")) or thumb_given or blast_given):
+        found.update(readers=[{"leave": g.get("leave"), "again": g.get("again") or [], "why": {str(i): q for i, q in (g.get("asked") or {}).items()}, "cut": g.get("cut") or [], "story": g.get("story") or {},
+                               **({"thumb": {str(i): w for i, w in (g.get("thumb") or {}).items()}, "blast": {str(i): w for i, w in (g.get("blast") or {}).items()}} if on else {})} for g in got],
                      cut=[{"window": k, "say": [lines[i]["say"] for i in W[k]]} for k in kept], mended=[])
+        if thumb_given or blast_given:
+            found["thumb"] = {"dead_before_s": longest if blast_given else None, "dead_after_s": None, "thumbs_before": len(tb) + len(to), "thumbs_after": None,
+                              "blasts_per_min_before": round(len(blast_union) / (end / 60), 2) if blast_given and end else None, "blasts_per_min_after": None,
+                              "dead": dead, "thumb_lines": sorted(tb + to), "blast_lines": blast_union, "thumb_given": thumb_given, "blast_given": blast_given,
+                              "restored": 0, "lesson": ""}      # NO_DEAD_SECOND: the film's record before the mend; bored_step fills the after numbers, the restored count and the lesson
     return out
 
 
@@ -1608,8 +1720,8 @@ def cuttable(lines, W, ks):
 
 
 def bored_step(lines, bored, wrong, purse, ask, book, notes=(), found=None, spine=None):
-    """Step 8: the windows that BOTH readers found bored (and those of K2 B), and the facts a reader calls wrong, once. Left out for the money: a wrong fact goes, the bored windows stay.
-    The windows found["cut"] go, by code, whatever the money."""
+    """Step 8: the windows that BOTH readers found bored (and those of K2 B), and the facts a reader calls wrong, once. Left out for the money only while NO_DEAD_SECOND_ON is off: a wrong fact goes, the bored windows stay.
+    The windows found["cut"] go, by code, whatever the money. While NO_DEAD_SECOND_ON stands, the mend is kept like the other steps, and one reader then checks old against new in the mended windows (thumb_check, which may be left out): where the old holds better the old lines come back with their facts."""
     cut = [c["window"] for c in (found or {}).get("cut") or []]
     if not bored and not wrong and not cut: return lines
     W = windows(lines); out = {i for k in cut for i in W[k]}
@@ -1622,11 +1734,56 @@ def bored_step(lines, bored, wrong, purse, ask, book, notes=(), found=None, spin
         return {"windows": {str(k): v for k, v in new.items()}, "facts": {str(k): v for k, v in fx.items()}}
     asked = _prompt(_shown_windows(lines, W, bored), "WRONG FACTS\n" + "\n".join(f"line {i}: {lines[i]['say']} (source: {lines[i]['source']})" for i in wrong) if wrong else "",
                     "WHAT THE READERS NAMED\n" + "\n".join(notes) if notes else "")
-    got = book.get("bored", purse, lambda: ask_read(purse, ask, "bored", _system(BORED, power=_power_film(spine)), asked, read)) or {"windows": {}, "facts": {}}
+    on = no_dead_on()
+    got = book.get("bored", purse, lambda: ask_read(purse, ask, "bored", _system(BORED if on else BORED_OFF, power=_power_film(spine)), asked, read)) or {"windows": {}, "facts": {}}
     fx = {int(k): v for k, v in got["facts"].items()}
     gone = {i for i in wrong if not (fx.get(i) or {}).get("say") or not (fx.get(i) or {}).get("source")}
     if found: found["mended"] = sorted(int(k) for k in got["windows"])
-    return put(lines, W, {int(k): v for k, v in got["windows"].items()}, gone | out, {i: v for i, v in fx.items() if i not in gone})
+    if not on: return put(lines, W, {int(k): v for k, v in got["windows"].items()}, gone | out, {i: v for i, v in fx.items() if i not in gone})
+    new_windows = {int(k): v for k, v in got["windows"].items()}; cut_set = set(cut)
+    old_segment = lambda k: [(i, dict(lines[i], **fx.get(i, {}))) for i in W[k] if i not in gone]
+    segments = []
+    for k in range(len(W)):
+        if k in cut_set: segments.append((k, [], "cut"))
+        elif k in new_windows: segments.append((k, [(W[k][j] if j < len(W[k]) and str(sl.get("say") or "") == str(lines[W[k][j]].get("say") or "") else None, sl) for j, sl in enumerate(new_windows[k])], "new"))
+        else: segments.append((k, old_segment(k), "old"))
+    rec = found.get("thumb") if isinstance(found, dict) else None; restored = set()
+    if rec and new_windows:
+        import random
+        ks = sorted(new_windows); flags = ([True, False] * ((len(ks) + 1) // 2))[:len(ks)]; random.Random(20261227).shuffle(flags)      # A or B is the old lines, mixed by a fixed seed: no hint which is new
+        old_letter = {k: "A" if f else "B" for k, f in zip(ks, flags)}
+        show = lambda ls: "\n".join("- " + _heard_seen(l) for l in ls) or "(nothing)"
+        blocks = []
+        for k in ks:
+            a, b = ([lines[i] for i in W[k]], new_windows[k]) if old_letter[k] == "A" else (new_windows[k], [lines[i] for i in W[k]])
+            blocks.append(f"WINDOW {k}\nBEFORE\n{show([lines[i] for i in W[k - 1]] if k else [])}\nA\n{show(a)}\nB\n{show(b)}\nAFTER\n{show([lines[i] for i in W[k + 1]] if k + 1 < len(W) else [])}")
+        verdicts = None
+        try: verdicts = book.get("thumb_check", purse, lambda: ask_read(purse, ask, "thumb_check", THUMB_CHECK, "\n".join(blocks), _read_thumb_check(set(ks)), role=ROLE["readers"][1]))
+        except (Held, Away) as e:
+            from whatifs.core import log, scrub
+            log(f"comic writing: the thumb check was not asked ({scrub(e)[:120]}): the new lines stand", "WARN", getattr(purse, "ep", None))
+        if isinstance(verdicts, dict):
+            restored = {k for k in ks if verdicts.get(k) == old_letter[k]}
+            if restored: segments = [(k, old_segment(k), "old") if k in restored else (k, seg, kind) for k, seg, kind in segments]
+            from whatifs.core import log
+            log(f"comic writing: thumb check: {len(restored)} of {len(ks)} mended window(s) held worse than the old: the old lines are back where the old held", "INFO", getattr(purse, "ep", None))
+    final = [line for _k, seg, _kind in segments for _orig, line in seg]
+    if rec:
+        blast_set, thumb_set, mapped_b, mapped_t, at = set(rec.get("blast_lines") or []), set(rec.get("thumb_lines") or []), [], [], 0
+        for _k, seg, _kind in segments:
+            for orig, _line in seg:
+                if orig is not None and orig in blast_set: mapped_b.append(at)
+                if orig is not None and orig in thumb_set: mapped_t.append(at)
+                at += 1
+        if rec.get("blast_given"):
+            _dead_after, longest_after, gaps_after = _no_blast_gaps(final, mapped_b); _t, end = times(estimate(final))
+            rec["dead_after_s"] = longest_after; rec["blasts_per_min_after"] = round(len(set(mapped_b)) / (end / 60), 2) if end else None; rec["lesson"] = ""
+            if longest_after > _blast_gap_s() and gaps_after:
+                gap = max(gaps_after, key=lambda g: g["s"]); first = final[gap["first"]]; place = " ".join(str(first.get("place") or "").split())
+                rec["lesson"] = f"the middle of the last film stood still for {longest_after:g} seconds at {place}" if place else f"the middle of the last film stood still for {longest_after:g} seconds ({' '.join(str(first.get('say') or '').split()[:6])})"
+        if rec.get("thumb_given"): rec["thumbs_after"] = len(set(mapped_t))
+        rec["restored"] = len(restored)
+    return final
 
 
 LAWS_ASK = """STEP: THE FILM'S LAWS. The lines below break the laws named under them. Mend every one and change nothing else: keep every plant, pay and mark, and every count of the law.

@@ -1009,7 +1009,7 @@ def ask_words(order=None, now=None):
 
 
 # ------------------------------------------------------------------ writing: a draft, one judge, one rewrite
-JUDGE = """You are seventeen, impatient, your thumb on the screen, and you have seen every AI video there is. You read the script of ONE vertical Short of half a minute to a minute, beat by beat. You are fair: what grips you, you say nothing about.
+JUDGE_OFF = """You are seventeen, impatient, your thumb on the screen, and you have seen every AI video there is. You read the script of ONE vertical Short of half a minute to a minute, beat by beat. You are fair: what grips you, you say nothing about.
 Answer ONLY with this JSON: {"leave": [{"beat": <number>, "why": "why the thumb moves there, one short sentence"}], "same_question": [<beats whose question was answered or asked before>], "nowhere": [{"beat": <number>, "what": "who or what turns up there without a reason in the beat before (never one who is there from the first picture on, a family at its table too), or a name that is heard before one has seen or been told whose it is"}], "rule_broken": [{"beat": <number>, "what": "who or what goes there against a rule the story has set and not undone, whoever set it: one without a voice speaks, one unseen is looked at, a thing falls where nothing falls"}],
 "no_one_question": "empty when ONE question or ONE promise runs from the first seconds to the end; else what makes it a row of sketches", "made_up": [{"beat": <number>, "what": "what is made up on the spot there and does not follow from the power's own rule, or a NEW rule that nothing in the first five seconds has shown"}],
 "same_reaction": [<beats that show a reaction we have already seen>], "list": [<beats nobody would miss>], "last_line": "empty when the last spoken line lands: it answers, turns or makes one laugh; else what it speaks of instead", "untrue": [{"beat": <number>, "line": "a line of the narrator that is not true: the pictures show it otherwise, or the power's own rule says otherwise", "what": "what is true"}], "twice": [{"beat": <number>, "line": "the words that say once more what was said before, or what the picture has just shown"}], "old_joke": [{"beat": <number>, "what": "the oldest joke there is, without a turn of its own"}], "stiff": [{"beat": <number>, "line": "only a line no person would say aloud, out of a textbook, an office or an advertisement, or one that keeps accounts (how much is used up, how much is left) where one would see it and cry out; short and plain is no fault", "say": "the same in the words of a friend at a table"}], "plant": "empty when the film plants nothing, or when what it plants in the first picture is seen there and understood later; else what is wrong with it",
@@ -1022,19 +1022,30 @@ Answer ONLY with this JSON: {"leave": [{"beat": <number>, "why": "why the thumb 
 "so_what": "empty when a stranger who has read the title and seen the film would not say: so what?; else why he would shrug", "no_more": "empty when the film gives more than the title alone lets one imagine; else what one had imagined from the title already",
 "opening": <the number of the ONE under OPENINGS that would stop your thumb at once and gives nothing of the end away; 0 when none are listed>, "opening_why": "why that one, one short sentence", "dream": "the film is over: what do you picture for YOURSELF now, your own case with this power, one short sentence; empty when you picture nothing", "one_change": "the ONE change that would make you watch it to the end and again, one sentence"}
 At most three entries in each list, the worst first; an empty list when there is nothing. Below is a reading of another story: be as exact as that, name the beat and the reason, never the taste."""
+JUDGE = JUDGE_OFF.replace('], "same_question":', '], "thumb": [{"line": <number, counted through the spoken lines from 1>, "why": "at most six words: where your thumb moves, honest, even for a second"}], "same_question":', 1)      # NO_DEAD_SECOND (27 Dec 2026): the judge names thumb lines too, in the same call; JUDGE_OFF is the order while the cell is off
 MOST_TOKENS = 16000
 SIDES = {      # the same questions, one side of the story a call (cell STORY_JUDGE_SPLIT_ON). OFF: six stories with 15 planted faults read blind both ways (24 Dec 2026): 15 found by the one prompt, 15 by the five; the five noted less that was not planted
     "idea": ("what it is about: is it worth a stranger's half minute", ("so_what", "no_more", "no_one_question", "clear_by", "told_before", "cheap", "unsafe", "dream")),
     "logic": ("whether each thing follows from the one before and from the power's own rule", ("nowhere", "rule_broken", "made_up", "untrue", "plant", "late_care", "hero_gone")),
-    "pace": ("its words and its pace: where nothing new comes", ("leave", "same_question", "same_reaction", "list", "smaller", "twice", "old_joke", "stiff", "all_well", "swipe_at", "best", "new_situation")),
+    "pace": ("its words and its pace: where nothing new comes", ("leave", "thumb", "same_question", "same_reaction", "list", "smaller", "twice", "old_joke", "stiff", "all_well", "swipe_at", "best", "new_situation")),
     "pictures": ("its pictures: what is seen, and what the body feels", ("one_sense", "no_picture", "unfelt", "nothing_changes", "opening", "opening_why")),
     "ending": ("its end, and whether one would watch it again", ("last_line", "returns", "guessed", "after_peak", "end", "one_change"))}
 
+def _judge_text():
+    """The judge's order: JUDGE while NO_DEAD_SECOND_ON stands (its thumb lines, in the same call), else JUDGE_OFF word for word as before."""
+    try:
+        from whatifs import comicwrite as CW
+        return JUDGE if CW.no_dead_on() else JUDGE_OFF
+    except Exception:
+        return JUDGE_OFF
+
+
 def side(name):
-    """The judge's prompt for one of SIDES: its questions word for word as they stand in JUDGE."""
-    what, mine = SIDES[name]; end = JUDGE.index("}\nAt most three"); at = sorted((JUDGE.index(f'"{k}": '), k) for _w, ks in SIDES.values() for k in ks)
-    asks = {k: JUDGE[a:b].strip().rstrip(",") for (a, k), b in zip(at, [a for a, _k in at[1:]] + [end])}
-    return (JUDGE[:JUDGE.index("Answer ONLY")].strip() + f" This time you look at ONE side of it alone: {what}.\nAnswer ONLY with this JSON: {{" + ",\n".join(asks[k] for k in mine)
+    """The judge's prompt for one of SIDES: its questions word for word as they stand in the judge's order."""
+    text = _judge_text(); what, mine_all = SIDES[name]; mine = [k for k in mine_all if f'"{k}": ' in text]
+    end = text.index("}\nAt most three"); at = sorted((text.index(f'"{k}": '), k) for _w, ks in SIDES.values() for k in ks if f'"{k}": ' in text)
+    asks = {k: text[a:b].strip().rstrip(",") for (a, k), b in zip(at, [a for a, _k in at[1:]] + [end])}
+    return (text[:text.index("Answer ONLY")].strip() + f" This time you look at ONE side of it alone: {what}.\nAnswer ONLY with this JSON: {{" + ",\n".join(asks[k] for k in mine)
             + "}\nAt most three entries in each list, the worst first; an empty list when there is nothing. Be exact: name the beat and the reason, never the taste.")
 
 def seen(x):
@@ -1046,10 +1057,14 @@ def in_words(x):
     more = "; ".join([f"{say}: {x[c]}" for c, say in (("bubble", "in the thought bubble"), ("crowd", "far behind, small"), ("wears", "worn here"), ("effect", "over the whole picture")) if x.get(c)] + ([f"written large over the picture by our code, {x['written']['how']}: " + (x["written"]["words"] or f"in red {x['written']['under']}") + (f", and under it in red {x['written']['under']}" if x["written"]["words"] and x["written"].get("under") else "")] if x.get("written") else [])); return seen(x) + (f" ({more})" if more else "")
 
 def _plain(st):
-    """The story as its judge reads it: what is said, seen and heard, beat by beat, and nothing the writer thinks of it."""
-    who = {f["id"]: f["who"] for f in st["figures"]}; out = [f"TITLE: {st['title']}", f"THE POWER: {st['power']}. ITS RULE: {st['rule']}", f"PLANTED IN THE FIRST PICTURE: {st['plant']['what'] or 'nothing, this story plants none'}"]
+    """The story as its judge reads it: what is said, seen and heard, beat by beat, and nothing the writer thinks of it. While NO_DEAD_SECOND_ON stands each spoken line carries its number through the story (from 1), so the judge can name a thumb line by it."""
+    numbered = _judge_text() is JUDGE
+    who = {f["id"]: f["who"] for f in st["figures"]}; out = [f"TITLE: {st['title']}", f"THE POWER: {st['power']}. ITS RULE: {st['rule']}", f"PLANTED IN THE FIRST PICTURE: {st['plant']['what'] or 'nothing, this story plants none'}"]; n = 0
     for k, b in enumerate(st["beats"], 1):
-        out.append(f"{k}. ({beat_s(b):g} s) " + " ".join(f"{'NARRATOR' if l['who'] == NARRATOR else who[l['who']].upper()} [{l['tone']}]: \"{l['say']}\"" + (f" (at picture {l.get('shot', 1)})" if len(b["shots"]) > 1 else "") for l in b["lines"]) + (" (no words)" if not b["lines"] else "")
+        parts = []
+        for l in b["lines"]:
+            n += 1; parts.append((f"{n} " if numbered else "") + f"{'NARRATOR' if l['who'] == NARRATOR else who[l['who']].upper()} [{l['tone']}]: \"{l['say']}\"" + (f" (at picture {l.get('shot', 1)})" if len(b["shots"]) > 1 else ""))
+        out.append(f"{k}. ({beat_s(b):g} s) " + " ".join(parts) + (" (no words)" if not b["lines"] else "")
                    + " | SEEN: " + " / ".join((f"picture {j}: " if len(b["shots"]) > 1 else "") + in_words(x) for j, x in enumerate(b["shots"], 1)))
     return "\n".join(out)
 
@@ -1101,13 +1116,19 @@ def judge(st, ep, told=(), role="jury", taught=""):
     call = lambda system, user: ask(role, system, user, max_tokens=3600, temperature=0.3, episode=ep, fake_key="story_judge")
     try:
         if role == "jury" and S("STORY_JUDGE_SPLIT_ON", bool): r = {k: v for name in SIDES for k, v in dict(call(side(name), (before if name == "idea" else "") + _plain(st) + (after if name == "pictures" else ""))).items()}
-        else: r = call(JUDGE + "\n\n" + _file("CRITIQUE.md").strip(), before + _plain(st) + after)
+        else: r = call(_judge_text() + "\n\n" + _file("CRITIQUE.md").strip(), before + _plain(st) + after)
     except Exception as e: log(f"Short {ep}: the story's {'judge' if role == 'jury' else 'second reader'} did not answer ({scrub(e)[:120]}): its notes are missing", "WARN", ep); return None
     if not isinstance(r, dict): return None
     n = len(st["beats"]); out = []
     ok = lambda v: str(v).strip().isdigit() and 1 <= int(v) <= n
     for x in (r.get("leave") if isinstance(r.get("leave"), list) else [])[:3]:
         if isinstance(x, dict) and ok(x.get("beat")) and _t(x.get("why")): out.append(("thumb", f"beat {int(x['beat'])}: the thumb moves: {_t(x['why'], 200)}"))
+    if _judge_text() is JUDGE:      # NO_DEAD_SECOND (27 Dec 2026): thumb lines by number through the spoken lines, from the same call; a thumb on the last line is no note (the film is already ending), and one before it goes to the one rewrite there is
+        total, named = len(spoken(st)), set()
+        for x in (r.get("thumb") if isinstance(r.get("thumb"), list) else []):
+            if not isinstance(x, dict) or not str(x.get("line") or "").strip().isdigit(): continue
+            ln, why = int(str(x["line"]).strip()), " ".join(_t(x.get("why"), 120).split()[:6])
+            if why and ln not in named and 1 <= ln < total: named.add(ln); out.append(("thumb", f"line {ln}: a thumb moved: {why}"))
     for x in (r.get("same_question") if isinstance(r.get("same_question"), list) else [])[:3]:
         if ok(x): out.append(("same_question", f"beat {int(x)} asks nothing new"))
     for x in (r.get("same_reaction") if isinstance(r.get("same_reaction"), list) else [])[:3]:

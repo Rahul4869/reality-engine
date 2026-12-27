@@ -543,9 +543,10 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
     CF = importlib.import_module("whatifs.comicfilm"); CW = importlib.import_module("whatifs.comicwrite")      # by the module road (governor.road): a faked comicwrite in tests is the one read
     sec = float(seconds if seconds is not None else CF.ORDER_S[1])
     system = _law_system(CW); L = []
-    steps = [k for k in CW.STEP_INR if k != "moments" and not (no8 and k in CW.LEFT_OUT)]
+    steps = [k for k in CW.STEP_INR if k != "moments" and not (no8 and k in CW._left_out())]
     if not S("ENDING_GUESS_ON", bool): steps = [k for k in steps if k != "guess"]      # the ending-guess step is paid only while its cell stands
     if not S("PROMISE_ON", bool): steps = [k for k in steps if k not in ("promise", "promise_pick")]      # 27 Dec 2026: the promise steps are paid only while their cell stands
+    if not S("NO_DEAD_SECOND_ON", bool): steps = [k for k in steps if k != "thumb_check"]      # NO_DEAD_SECOND (27 Dec 2026): the thumb check is paid only while its cell stands; the bored mend stands in both
     for k in steps:
         n = CW.CALLS.get(k, 1); role = CW.ROLE[k][0]; unit = CW.inr(CW.STEP_INR[k]) / n
         L.append(_step_line(f"writing_{k}", f"the writer's step {k}: {n} call(s)", n, unit, "ai_writing", "models.ask",
@@ -632,7 +633,7 @@ def month_lines(n_long=20, n_short=20, now=None):
     weeks = 30 / 7
     pair_week = S("OBS_WATCH_EST_INR", float) * (2 * LS.LONG_LOOK_S) / 60.0
     checks = total(lines("org"))
-    rate = S("USD_INR", float) or 117.9
+    rate = S("USD_INR", float) or 117.0
     build_u = total(lines("build")); read_u = total(lines("repair_read"))
     return [_mline("long_films", f"{n_long} long films at their usual price, painted places apart", n_long, n_long * long_usual, n_long * long_most),
             _mline("shorts", f"{n_short} Shorts at their usual price", n_short, n_short * short_usual, n_short * short_most),
