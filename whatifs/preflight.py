@@ -89,6 +89,10 @@ def run(need_voice=True):
         if C.S("DRIFT_ON", bool):
             red = DR.preflight_red(); add("outside checks", not red, "; ".join(red) or "no outside check is red", critical=False)
     except Exception as e: add("outside checks", False, scrub(e)[:120], critical=False)
+    try:                                               # the painted switches go on TOGETHER (28 Dec 2026): painted films at full-price pictures are over the film's stop
+        from whatifs.core import S
+        if S("PAINTED_ON", bool) and not S("PICTURE_HALF_PRICE_ON", bool): add("painted price", False, "PAINTED_ON is TRUE, PICTURE_HALF_PRICE_ON is FALSE: at full price a painted film is over its stop and waits - set both TRUE", critical=False)
+    except Exception as e: add("painted price", False, scrub(e)[:120], critical=False)
     if FAKE: return r
     for k in ("ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "SHEET_ID", "G_REFRESH", "G_CLIENT_ID", "G_CLIENT_KEY"):
         add(f"key {k}", bool(env(k)), "present" if env(k) else "MISSING (GitHub Actions secret)")
