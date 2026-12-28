@@ -594,7 +594,8 @@ def hook_words(script, voice, c, lid, long_title="", ask=None, recent=None):
     try: need = CW.most(HOOK_ROLE, HOOKWORDS_SYS, prompt, CW.sized(HOOK_ROLE, HOOK_INR, HOOKWORDS_SYS, prompt))
     except Exception: need = 0.0
     if need:
-        ok, why = G.extras_allowed(need, kind="film", ref=str(lid))
+        try: ok, why = G.extras_allowed(need, kind="film", ref=str(lid))
+        except Exception as e: ok, why = False, f"{type(e).__name__}: {scrub(e)}"
         if not ok:
             log(f"scene of {lid}: its hook words skipped ({scrub(why)[:120]}); the film's wish shortened stands", "INFO", lid); return fallback()
     def read(d):
@@ -1385,7 +1386,7 @@ def _run(lid, now):
     ep = p["ep"]
     made_row = next((r for r in store().rows("Specials") if str(r.get("id")) == ep), None)
     if made_row and made_row.get("made"): return _closed(lid, st, p, now, {"ok": True, "id": ep, "did": "was made"}, wd=wd)      # its row stands: Publishing and shorts2.hand_again have it from here
-    ok, why = DOOR.may_start("short", now, form=STR.FORM)
+    ok, why = DOOR.may_start("short", now, form=STR.FORM, scene=True)
     if ok: ok, why = SH._budget_ok(0.0, now)      # a scene costs no rupee of its own; the month's room for a Short is asked as for every Short
     if not ok: log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True, wd=wd)
@@ -1397,9 +1398,10 @@ def _run(lid, now):
     one = {"id": ep}; silent = os.path.join(wd, "silent.mp4")
     if "silent" in SF._rows(one): SF._back(one, wd, "silent")
     elif _painted(script):
-        from whatifs import paintcut as PC
+        from whatifs import paintcut as PC, paintfilm as PF
         painted = script.get("painted") or {}
-        SF._back({"id": lid}, src, "film")      # its painted pictures travel with the film's kept files
+        SF._back({"id": lid}, src, "film")
+        PF.fetch_fields(script, src, {"id": lid})
         at = times(voice); a = at[p["w"]][0] if p.get("pre") and p.get("w") in at else p["t0"]
         first, last = PC.slice_for_window(painted.get("shots") or [], a, p["t1"])
         ups = PC.upright(painted.get("plans"), painted.get("shots") or [], painted.get("fields") or {}, first, last, folder=src)

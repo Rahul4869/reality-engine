@@ -199,7 +199,7 @@ def text(now, start, resumed):
     return f"Nothing has gone public {since}: {why}. {do} The pipeline is running; this card closes by itself when a video goes out."
 
 
-FILM_STEPS = ("Shorts dispatch", "release settle", "HD gate", "the public door's sweep", "a film put up by hand", "Compilation dispatch", "Case Files dispatch")      # Job 64 part 5: the tick's steps that start or send out a film (manage.tick's own words); a fault elsewhere stopped no film
+FILM_STEPS = ("Shorts dispatch", "release settle", "HD gate", "the public door's sweep", "a film put up by hand", "Compilation dispatch", "Case Files dispatch", "the sets' job was not started")      # Job 64 part 5: the tick's steps that start or send out a film (manage.tick's own words); a fault elsewhere stopped no film
 
 
 def red(said):
@@ -219,15 +219,22 @@ LONG_KEY = "longfilm|silence"
 
 def long_reason(now):
     """Why no long film has gone out, in a few plain words, from what is on record."""
-    from whatifs import governor as G, storyshort as STY
+    from whatifs import comicfilm as CF, governor as G, storyshort as STY
     try:
         if S("CHANNEL_SHUT_AT"): return "YouTube says that our channel is closed"
         if G.monthly_cap_reached(): return "this month's money is used up"
+        open_papers = []
         for r in STY.rows("comicfilm"):
             if not str(r.get("short_id") or "").strip():
                 try: p = json.loads(r.get("json") or "{}")
                 except ValueError: p = {}
-                return f"one is being made and has not got through (step {p.get('step') or 'unknown'}, {p.get('jobs') or 0} jobs so far)"
+                open_papers.append(p)
+        live = [p for p in open_papers if p.get("step") not in CF.AHEAD_STEPS]
+        if live:
+            p = live[0]
+            if (p.get("away") or {}).get("painted") or p.get("pic_since"): return "one is waiting for its painted pictures"
+            return f"one is being made and has not got through (step {p.get('step') or 'unknown'}, {p.get('jobs') or 0} jobs so far)"
+        if open_papers: return "the next film is written and waits for its turn"
         films = [r for r in safe_rows("Specials") if r.get("kind") == "setfilm" and (t := parse_iso(r.get("ts"))) and now - t <= dt.timedelta(days=14)]
         if films and not str(films[-1].get("status") or "").upper().startswith("POSTED"): return f"the last one made is not public (its state: {str(films[-1].get('status') or 'unknown').replace('_', ' ')[:120]})"
         if not any('"state":"waiting"' in str(r.get("json") or "").replace(" ", "") for r in STY.rows("comicidea")): return "no idea for a long film waits"

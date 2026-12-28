@@ -215,6 +215,9 @@ def _new_maker(old, new):
 PIC_LATER = "piclater|"
 PIC_LATER_SLOT_H = 30.0
 PIC_LATER_MOST_H = 24.0
+PIC_LATER_PAINTED_H = 26.0      # a painted film's order still out after so long is bought direct, once
+PIC_UNREADABLE_H = 48.0         # a paid picture still unreadable after so long is ordered once more, direct
+PIC_WAIT_MOST_H = 40.0          # a painted film's picture waits, added up on its paper, before the rest goes direct
 GEM_BASE = "https://generativelanguage.googleapis.com/v1beta/"
 
 
@@ -278,6 +281,28 @@ def _slot_time(p=None, now=None, slot_at=None):
     return t_now, t_slot
 
 
+def _waited_out(p):
+    """This painted film's picture waits together have reached PIC_WAIT_MOST_H: what is still out or still to come goes direct where it fits."""
+    return _painted(p) and float(p.get("pic_waited_h") or 0) >= PIC_WAIT_MOST_H
+
+
+def _fits(p, pays, inr):
+    """Does the direct price of one picture stand under the film's stop (the caller's own look, else the film's)."""
+    if pays is not None:
+        return bool(pays(inr))
+    from whatifs import comicfilm as CF
+    try:
+        CF._pays(p, "a painted picture at full price", inr, "check" if p.get("verdict") else "pictures")
+        return True
+    except Exception:
+        return False
+
+
+def _painted(p):
+    """A paper of a painted long film: its pictures are ordered at half price whatever its slot and whoever paid its writing."""
+    return isinstance(p, dict) and bool(S("PAINTED_ON", bool)) and not p.get("painted_fallback")
+
+
 def _slot_near(p=None, now=None, slot_at=None):
     """True only when the film's slot is KNOWN and at most 30 hours away (then open orders are cancelled and bought full price)."""
     if not isinstance(p, dict) and slot_at is None:
@@ -287,9 +312,14 @@ def _slot_near(p=None, now=None, slot_at=None):
 
 
 def picture_later_on(p=None, now=None, slot_at=None):
-    """True only when PICTURE_HALF_PRICE_ON is TRUE, paper p is written ahead, and its slot is more than 30 hours away."""
+    """True only when PICTURE_HALF_PRICE_ON is TRUE and paper p is a painted film (no slot makes its pictures dearer), or is written ahead with its slot more than 30 hours away."""
     if not S("PICTURE_HALF_PRICE_ON", bool) or not isinstance(p, dict):
         return False
+    return _painted(p) or _slot_far(p, now, slot_at)
+
+
+def _slot_far(p, now=None, slot_at=None):
+    """Paper p is written ahead and its slot is more than PIC_LATER_SLOT_H hours away: nobody waits for it."""
     if not (p.get("ahead") or p.get("stock") or str(p.get("step") or "") in ("writing", "ordered", "ready", "speaking", "spoken")):
         return False
     t_now, t_slot = _slot_time(p, now, slot_at)
@@ -478,6 +508,8 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
     if row is None:
         if not picture_later_on(p, t_now, slot_at):
             return _full()
+        if _waited_out(p) and _fits(p, pays, usd(kind) * S("USD_INR", float)):
+            return _full()
         if FAKE:
             return _full()
         ref_pairs = [_pair(x) for x in refs]
@@ -539,6 +571,17 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
 
     bid = str(row["batch_id"])
     full_usd = float(row.get("usd") or usd(kind))
+    age_h = (t_now - (parse_iso(row.get("ts")) or t_now)).total_seconds() / 3600.0
+
+    painted = _painted(p)
+
+    def _stuck(what):
+        """A paid picture that stays unreadable: after PIC_UNREADABLE_H ordered once more at the direct price (its own cost id), inside the film's stop; else it waits on."""
+        if age_h > PIC_UNREADABLE_H and (not painted and pays is None or _fits(p, pays, full_usd * S("USD_INR", float))):
+            log(f"picture batch {bid} for {label}: {what} after {age_h:.0f} h: ordered once more at full price", "WARN", ep)
+            return _full()
+        raise PictureLater(f"{label}: {what}", bid)
+
     try:
         r = requests.get(GEM_BASE + bid, headers=headers, timeout=(10, 60))
         if not 200 <= r.status_code < 300:
@@ -546,15 +589,20 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
         j = r.json() or {}
     except Exception as e:
         log(f"picture batch {bid} for {label} was not read ({scrub(e)[:120]}): it is not ordered again", "WARN", ep)
+        if paid_image:
+            return _stuck(f"picture batch {bid} cannot be read")
         raise PictureLater(f"{label}: picture batch {bid} cannot be read", bid) from None
 
     st = _pic_state(j)
     if paid_image and st != "JOB_STATE_SUCCEEDED":
-        raise PictureLater(f"{label}: its paid picture is not readable yet", bid)
-    age_h = (t_now - (parse_iso(row.get("ts")) or t_now)).total_seconds() / 3600.0
-    urgent = _slot_near(p, t_now, slot_at)
+        return _stuck("its paid picture is not readable yet")
+    painted = _painted(p)
+    urgent = not painted and _slot_near(p, t_now, slot_at)
     if st in ("JOB_STATE_PENDING", "JOB_STATE_RUNNING", ""):
-        if urgent or age_h > PIC_LATER_MOST_H:
+        direct = age_h > (PIC_LATER_PAINTED_H if painted else PIC_LATER_MOST_H) or _waited_out(p)
+        if direct and painted and not _fits(p, pays, full_usd * S("USD_INR", float)):
+            direct = False      # the direct price does not fit under the film's stop: the order waits on
+        if urgent or direct:
             j2 = _pic_cancel_and_reread(bid, headers, requests)
             if j2 is None:
                 raise PictureLater(f"{label}: picture batch {bid} could not be re-read after cancel", bid)
@@ -581,14 +629,14 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
     it = _pic_item(j, custom)
     if it.get("error"):
         if paid_image:
-            raise PictureLater(f"{label}: its paid picture could not be recovered", bid)
+            return _stuck("its paid picture could not be recovered")
         log(f"picture batch {bid} for {label}: item error - bought at full price", "WARN", ep)
         _pic_mark(row, state="dead")
         return _full()
     raw, resp = _pic_bytes(it)
     if not raw:
         if paid_image:
-            raise PictureLater(f"{label}: its paid picture has no image in the answer", bid)
+            return _stuck("its paid picture has no image in the answer")
         log(f"picture batch {bid} for {label}: no image in answer - bought at full price", "WARN", ep)
         _pic_mark(row, state="dead")
         return _full()

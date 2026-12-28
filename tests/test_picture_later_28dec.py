@@ -686,10 +686,10 @@ def test_slot_comes_nearer_than_30h_cancels_rereads_and_buys_full_in_one_visit(e
         PF.prepare(p, script, v, str(tmp_path))
     assert len(env.posts) == 14
 
-    # 4 succeeded, 10 still pending, slot moves to 25h away
+    # 4 succeeded, 10 still pending; the film has now waited 40 h for pictures (the desk, 28 Dec: a slot makes no painted picture dearer)
     for i in range(1, 5):
         env.batches[f"batches/pic_{i}"]["state"] = "JOB_STATE_SUCCEEDED"
-    p["slot_at"] = core.iso(NOW + dt.timedelta(hours=25))
+    p["pic_waited_h"] = SL.PIC_WAIT_MOST_H
 
     # Visit 2: settles 4 half-price + cancels/re-reads/buys 10 full-price in ONE visit
     res = PF.prepare(p, script, v, str(tmp_path))
