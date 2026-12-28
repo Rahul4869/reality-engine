@@ -426,6 +426,14 @@ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=No
         if not isinstance(l, dict): F.append(f"shot {n}: {tag}a layer is no table"); continue
         for f in _layer_fields(l):
             if f not in kind: F.append(f"shot {n}: {tag}field '{f}' is not on any sheet")
+        if isinstance(l.get("alive"), str) and kind.get(l["alive"]) == "faces":
+            F.append(f"shot {n}: {tag}field '{l['alive']}' is a faces field and cannot be used for an alive body")
+        if isinstance(l.get("alive"), str) and kind.get(l["alive"]) in ("place", "things"):
+            F.append(f"shot {n}: {tag}field '{l['alive']}' is a {kind[l['alive']]} field and cannot be used for an alive body")
+        if isinstance(l.get("place"), str) and kind.get(l["place"]) not in (None, "place"):
+            F.append(f"shot {n}: {tag}field '{l['place']}' is a {kind[l['place']]} field and cannot be used as a place")
+        if isinstance(l.get("thing"), str) and kind.get(l["thing"]) not in (None, "things"):
+            F.append(f"shot {n}: {tag}field '{l['thing']}' is a {kind[l['thing']]} field and cannot be used as a thing")
         if "poses" in l: F += _poses_faults(l, n, sheet_by, index_of, v.get("secs"))
         if "piece" in l and l.get("piece") not in PIECES: F.append(f"shot {n}: {tag}piece '{l.get('piece')}' is not in the menu")
         if "thing" in l and l.get("path") not in PATHS: F.append(f"shot {n}: {tag}thing path '{l.get('path')}' is not in the menu")
@@ -602,11 +610,14 @@ def _safe_shot(row, sheets_list, secs_hint=None, follows_order=False):
         for s in sheets_list or []:
             if s.get("kind") == "place" and s.get("fields"): place_field = s["fields"][0]["name"]; break
     alive_field = None
+    face_field = None
     for s in sheets_list or []:
-        if s.get("kind") in ("figure", "faces") and str(s.get("of") or "").lower() == being and s.get("fields"):
-            alive_field = next((f["name"] for f in s["fields"] if s.get("kind") == "figure"), None) or s["fields"][0]["name"]
-            if s.get("kind") == "figure": break
-    if not alive_field:
+        if s.get("kind") == "figure" and str(s.get("of") or "").lower() == being and s.get("fields"):
+            alive_field = s["fields"][0]["name"]
+            break
+        if face_field is None and s.get("kind") == "faces" and str(s.get("of") or "").lower() == being and s.get("fields"):
+            face_field = s["fields"][0]["name"]
+    if not alive_field and not face_field:
         for s in sheets_list or []:
             if s.get("kind") == "figure" and s.get("fields"): alive_field = s["fields"][0]["name"]; break
     layers = []
@@ -616,6 +627,10 @@ def _safe_shot(row, sheets_list, secs_hint=None, follows_order=False):
         alive = {"alive": alive_field, "size": "whole", "at": "centre"}
         if follows_order: alive["tremble"] = 0.5
         layers.append(alive)
+    elif face_field:
+        face = {"face": face_field, "speaks": False}
+        if follows_order: face["tremble"] = 0.5
+        layers.append(face)
     secs = secs_hint if isinstance(secs_hint, (int, float)) else row.get("secs") if isinstance(row.get("secs"), (int, float)) else 3
     return {"n": row.get("n"), "secs": round(min(7.0, max(1.5, float(secs))), 3), "layers": layers, "camera": "push", "words": _speaker(row), "light": True, "hits": []}
 

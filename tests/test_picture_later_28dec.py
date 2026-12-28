@@ -666,8 +666,7 @@ def test_money_stop_blocks_all_before_any_order_leaves(env, tmp_path, setting, m
         raise CF.Held("purse full")
 
     p, script, v = _setup_paintfilm(monkeypatch, setting, sheets, pays_fn=refuse)
-    with pytest.raises(CF.Waits):
-        PF.prepare(p, script, v, str(tmp_path))
+    PF.prepare(p, script, v, str(tmp_path))      # step 59: a money stop never leaves the film waiting for ever; nothing is ordered and the film goes on without the sheets
     assert len(asked) == 1 and asked[0][1] == pytest.approx(14 * PB.sheet_inr())
     assert env.posts == []
     assert _pic_rows() == []
