@@ -3,7 +3,7 @@
 # shots with people from their sheets, Cosmos3 every clip), then the stand-ins (Google's picture maker, HeyGen's clip) for what the machines did not bring home whole. A shot has two tries with each of them; one or
 # two whose fault stays go on from the shot before them (SPARED), more hold the film. The code moves only a picture without a person: a little camera and light, nobody is ever bent, painted on or pasted.
 from __future__ import annotations
-import base64, hashlib, io, itertools, json, math, os, re, shutil, threading, zlib
+import base64, hashlib, io, json, math, os, re, shutil, threading, zlib
 from concurrent.futures import ThreadPoolExecutor
 from whatifs.core import DISK_FULL, S, cost, cost_mark, disk_full, iso, log, scrub
 from whatifs import storycover as COVER, storyshort as ST
@@ -425,7 +425,7 @@ class StandIn:
     PICTURE = "pic_google"          # a set's wide film buys wide ones (setfilm)
     def __init__(self, ep, wd):
         from whatifs import filmmodels as FMD
-        self.ep, self.wd, self.no, self.bought, self.order = ep, wd, itertools.count(1), [], FMD.clip_order(self.CLIPS)      # JOB 66 part 3: a maker that answered 'gone' is not asked
+        self.ep, self.wd, self.no, self.bought, self.order = ep, wd, {}, [], FMD.clip_order(self.CLIPS)      # JOB 66 part 3: a maker that answered 'gone' is not asked
         if not self.order and not _FREE.get(ep): FMD.both_gone(); raise Held("no clip maker is there: both answered that their model is gone, so no picture is bought for a film that cannot be finished")      # JOB 66 part 4: nothing paid before its clips can be made; a free machine's film goes on
 
     def _let(self):
@@ -459,7 +459,8 @@ class StandIn:
         from whatifs import looks as LK, outbook as OB, samplekinds as SK, sellers as SL
         if (ext, kind, key) in _count(self.ep)["gone"]: return None      # its answer was lost once: it may be billed, so it is not ordered a second time in this run (_all asked no money for it)
         if p is None: log(f"Short {self.ep}: no second {'picture' if ext == 'png' else 'clip'} is bought for {key}: the film has used what a bought film may cost", "WARN", self.ep); return None
-        n = next(self.no); path = os.path.join(self.wd, f"bought_{key}_{n}.{ext}"); kept = []
+        with _LOCK: n = self.no[key] = self.no.get(key, 0) + 1
+        path = os.path.join(self.wd, f"bought_{key}_{n}.{ext}"); kept = []
         def home(data=None):
             if data is not None:
                 with open(path, "wb") as f: f.write(data)
