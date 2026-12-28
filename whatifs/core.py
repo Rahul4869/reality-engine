@@ -2775,6 +2775,7 @@ def cost(item, provider, units, usd, episode=None, **detail):
     return inr
 UNREAD = []           # each returns how many sums its own tab holds that nobody can read (whatifs/outbook.py puts its own in)
 COST_LAST = threading.local()      # JOB 68 part 3: the cid of the last row this thread wrote (a row that may still change: cost_restate)
+ON_SETTLED = []      # each is told of a row the pipeline settled (whatifs/models.py puts the kept copy's in: core imports nothing of the pipeline)
 def cost_restate(cid, usd, **cells):
     """JOB 68 part 3: ONE row of Cost_Log, by its cid, takes its true price (a half-price look booked at its most whose answer came late): still unwritten,
     it changes where it stands; written, it changes in the Sheet in place - never a second row. The month's count follows. False = the row is not found (a
@@ -2784,9 +2785,9 @@ def cost_restate(cid, usd, **cells):
         p = row.get("provider"); _session[p] = _session.get(p, 0) + inr - float(row.get("inr") or 0)
         if _base["v"] is not None: su = _base["v"].setdefault("s_usd", {}); su[p] = su.get(p, 0) + usd - row_usd(row)
     def settled_note():    # the pipeline settled this row itself: the copy kept outside the Sheet takes the new figure too (unwatched.take_settled)
-        try:
-            from whatifs import unwatched as UNW; UNW.take_settled(cid, inr, usd)
-        except Exception: pass
+        for told in ON_SETTLED:
+            try: told(cid, inr, usd)
+            except Exception: pass
     with _clock:
         row = next((r for r in _cost_buf if r.get("cid") == cid), None)
         if row is not None: moved(row); row.update(cells); settled_note(); return True
