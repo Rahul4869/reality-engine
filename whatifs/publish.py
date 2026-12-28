@@ -1260,11 +1260,13 @@ def meta_ready():
 def MH(): return {"Authorization": "Bearer " + _meta_key()}
 def _rupload(url, path):
     """v8.9.1: send the file's bytes straight to Meta's upload host (no public Drive link needed). True on success."""
+    from whatifs import meta_keys as MK
     size = os.path.getsize(path)
     with open(path, "rb") as f:
         r = requests.post(url, headers={"Authorization": "OAuth " + _meta_key(), "offset": "0", "file_size": str(size)}, data=f, timeout=900)
     try: j = r.json()
     except Exception: j = {}
+    MK.check_reply(j)
     if r.status_code >= 400 or j.get("success") is False: raise RuntimeError(f"Meta upload {r.status_code}: {str(j or r.text)[:200]}")
     return True
 
@@ -1339,8 +1341,10 @@ def reel_there(platform, words, since):
     raise Unsure(f"{platform.capitalize()} has not said whether this film's Reel is there already ({why})")
 
 def _ig_finish(ig, cid, base=None, before=None):
+    from whatifs import meta_keys as MK
     for _ in range(60):
         s = requests.get(gv() + cid, headers=MH(), params={"fields": "status_code,status"}, timeout=30).json()
+        MK.check_reply(s)
         if s.get("status_code") == "FINISHED": break
         if s.get("status_code") in ("ERROR", "EXPIRED"): raise RuntimeError(f"IG processing ({s.get('status_code')}): {s}")      # A3: a dead container at once - a new one may be made (once), never published
         time.sleep(10)
@@ -1352,6 +1356,7 @@ def _ig_finish(ig, cid, base=None, before=None):
     if before: before(box)                                       # ONEPOST: on record BEFORE the call that makes it public (a raise here publishes nothing)
     try: p = requests.post(gv() + f"{ig}/media_publish", headers=MH(), data={"creation_id": cid}, timeout=60).json(); mid = p.get("id")
     except Exception as e: p, mid = type(e).__name__, ""
+    MK.check_reply(p)
     mid = mid or reel_out("instagram", box)                      # ONEPOST: no id came back - Instagram is asked, before any other road
     if not mid: raise RuntimeError(f"IG publish: {p}")
     return mid
@@ -1401,6 +1406,7 @@ def ig_reel(video_url, caption, cover_url=None, video_path=None, url_fn=None, th
     link (Drive can answer crawlers with an HTML page). Only if that fails is a public link used (url_fn makes it on demand; the caller makes it private).
     before(box) puts the container on record right before the call that publishes it (reel_out); Unsure then ends every road.
     ref = what this Reel is (a Short's id): offline, the stand-in platform keeps the request under it so the read-back can answer."""
+    from whatifs import meta_keys as MK
     base = ig_reel_params(caption, cover_url, thumb_offset_ms, audio_name, trial)
     if FAKE:
         if ref and (_fault("instagram", "fail") or (_fault("instagram", "fail_cover") and base.get("cover_url"))): raise RuntimeError("IG container: offline fault")
@@ -1414,16 +1420,18 @@ def ig_reel(video_url, caption, cover_url=None, video_path=None, url_fn=None, th
     if video_path and os.path.exists(video_path):
         try:
             c = requests.post(gv() + f"{ig}/media", headers=MH(), data=dict(base, upload_type="resumable"), timeout=60).json()
+            MK.check_reply(c)
             if "id" not in c: raise RuntimeError(f"IG container: {c}")
             _rupload(c.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{graph_version()}/{c['id']}", video_path)
             return _ig_finish(ig, c["id"], base, before)
-        except Unsure: raise                                     # ONEPOST: it may be out - no second road
+        except (Unsure, MK.Rejected): raise                                     # ONEPOST: it may be out - no second road
         except Exception as e:
             if not (video_url or url_fn): raise
             log(f"IG direct upload failed ({str(e)[:160]}) - trying the link upload", "WARN")
     video_url = video_url or (url_fn() if url_fn else None)
     if not video_url: raise RuntimeError("IG: no file and no link to upload")
     c = requests.post(gv() + f"{ig}/media", headers=MH(), data=dict(base, video_url=video_url), timeout=60).json()
+    MK.check_reply(c)
     if "id" not in c: raise RuntimeError(f"IG container: {c}")
     return _ig_finish(ig, c["id"], base, before)
 
@@ -1508,6 +1516,7 @@ def fb_read(vid):
 def fb_reel(video_url, description, video_path=None, url_fn=None, ref=None, before=None):
     """Facebook Reel. v8.9.1: the file's bytes go straight to rupload.facebook.com; a public link (url_fn) is only the fallback. before = as in ig_reel.
     ref = what this Reel is (a Short's id): offline, the stand-in platform keeps the request under it so the read-back can answer."""
+    from whatifs import meta_keys as MK
     if FAKE:
         if ref and _fault("facebook", "fail"): raise RuntimeError("FB start: offline fault")
         why = _meta_refusal("facebook", None, video_path)                                                  # JOB 24 part C: refused as Facebook refuses it
@@ -1517,12 +1526,14 @@ def fb_reel(video_url, description, video_path=None, url_fn=None, ref=None, befo
         return vid
     page = S("FB_PAGE_ID"); k = _meta_key()
     s = requests.post(gv() + f"{page}/video_reels", headers=MH(), data={"upload_phase": "start"}, timeout=60).json()
+    MK.check_reply(s)
     vid = s.get("video_id")
     if not vid: raise RuntimeError(f"FB start: {s}")
     up = s.get("upload_url") or f"https://rupload.facebook.com/video-upload/{graph_version()}/{vid}"
     done = False
     if video_path and os.path.exists(video_path):
         try: done = _rupload(up, video_path)
+        except MK.Rejected: raise
         except Exception as e:
             if not (video_url or url_fn): raise
             log(f"FB direct upload failed ({str(e)[:160]}) - trying the link upload", "WARN")
@@ -1530,11 +1541,13 @@ def fb_reel(video_url, description, video_path=None, url_fn=None, ref=None, befo
         video_url = video_url or (url_fn() if url_fn else None)
         if not video_url: raise RuntimeError("FB: no file and no link to upload")
         u = requests.post(up, headers={"Authorization": "OAuth " + k, "file_url": video_url}, timeout=300).json()
+        MK.check_reply(u)
         if not u.get("success", True): raise RuntimeError(f"FB upload: {u}")
     box = {"container": vid, "at": iso(now_utc())}
     if before: before(box)                                       # ONEPOST: as Instagram's (_ig_finish)
     try: f = requests.post(gv() + f"{page}/video_reels", data=fb_reel_finish(description, vid), headers=MH(), timeout=60).json(); ok = f.get("success")
     except Exception as e: f, ok = type(e).__name__, False
+    MK.check_reply(f)
     if not ok and not reel_out("facebook", box): raise RuntimeError(f"FB finish: {f}")
     _fb_wait(vid)
     return vid

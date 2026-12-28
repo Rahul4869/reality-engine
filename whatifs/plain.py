@@ -57,6 +57,7 @@ TABLE = {
     "bakeoff": (DEADLINE, "Pick the better model", "{labels}", FREE, "{default}"),
     "breakout": (DEADLINE, "A video is taking off", "{labels}", "the follow-ups come from the month's money", "{default}"),
     "expiry": (DEADLINE, "Something expires soon", "renew it on its own page, then tap Done", FREE, "it stops working on its date"),
+    "meta_key_renewal": (OPEN, "{stop}", "follow the steps on this card", FREE, "{default}"),
     "build_ready": (DEADLINE, "A change to the pipeline is ready", "Merge puts it in; Reject drops it", FREE, "{default}"),
     "build_wait": (DEADLINE, "A change waits for next month's build money", "{labels}", "the amount on the button, from the build money", "{default}"),
     "ladder": (DEADLINE, "The next long video", "{labels}", FREE, "{default}"),
@@ -134,7 +135,7 @@ TABLE = {
     "balance_low": (MONEY, "{name} runs low", "recharge it on its own page, then tell the dashboard", "what you add", "{until_line}"),
 }
 DASH_KINDS = ("merge", "pick", "sheets", "balance_empty", "balance_low")      # rows the dashboard builds itself
-BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "drive_full", "film_changed", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic", "end_screen", "copyright_claim")      # a card whose act is one link he must open
+BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "drive_full", "film_changed", "ypp_tier", "expiry", "meta_key_renewal", "google_testing", "google_signin_dead", "prepublic", "end_screen", "copyright_claim")      # a card whose act is one link he must open
 
 def labels(row):
     """The card's own button labels, in order."""

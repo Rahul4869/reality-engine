@@ -27,6 +27,8 @@ jobs:
       OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
       GH_REPO: ${{ github.repository }}
       WA_TOKEN: ${{ secrets.WA_TOKEN }}
+      META_PAGE_APP_ACCESS: ${{ secrets.META_PAGE_APP_ACCESS }}
+      WA_APP_ACCESS: ${{ secrets.WA_APP_ACCESS }}
       WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
       WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
       OWNER_WA: ${{ secrets.OWNER_WA }}

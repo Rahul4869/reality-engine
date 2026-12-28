@@ -1,6 +1,7 @@
 """The WhatsApp control room: interactive buttons inside the 24-hour window, the approved template outside it, and inbound owner messages. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, os, re
+import json, os, re, tempfile, uuid
+from whatifs import meta_keys as MK
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, env, set_setting, scrub, FAKE, _plain      # v12 B-OWNER: _plain lives in core (one definition)
 
 def configured():
@@ -60,14 +61,22 @@ def in_window(now=None):
 
 def _on(): return S("TWO_SCREENS_ON", bool)
 
-def _post(body, kind="reply", now=None):
+def _post(body, kind="reply", now=None, queue=True):
     """POST one message. Returns the WhatsApp message id or ''.
     v12 B-OWNER (switch TWO_SCREENS_ON): THE 24-HOUR WINDOW AT THE WIRE - outside the window nothing but a template is posted (Meta refuses free
     text there, error 131047, and the stand-in refuses it too): a WA_Outbox row "refused_window" is written and '' returned. A message that went is
     billed (`_bill`). `kind` is the push kind (morning, needs, alarm) or "reply"; the older senders call `_post(body)`."""
+    if MK.dead(MK.WA, now):
+        if queue: _wait_message(body, kind, now)
+        return ""
     if _on() and body.get("type") != "template" and not in_window(now):
         _outbox("", "", kind, "refused_window"); log(f"WhatsApp: a {kind} message outside the 24-hour window was not sent (only the template may go there)", "WARN"); return ""
-    wamid = _wire(body)
+    try:
+        wamid = _wire(body)
+    except MK.Rejected:
+        MK.mark_dead(MK.WA)
+        if queue: _wait_message(body, kind, now)
+        return ""
     if wamid and _on(): _bill(body, kind)
     elif _on() and body.get("type") == "template":                    # U3Q-319 (R1-109, CR-4-2): Meta refused the one template - said on the dashboard (dash._health)
         _outbox("", "", kind, "refused_template"); log(f"WhatsApp: Meta refused the template ({kind}) - outside the 24-hour window WhatsApp is silent; the e-mail and the dashboard carry every alarm", "WARN")
@@ -77,7 +86,7 @@ def _post(body, kind="reply", now=None):
 
 def _wire(body):
     """The wire itself: one POST to Meta (the stand-in answers in fake mode). Returns the message id or ''."""
-    return wire_raw(S('WA_GRAPH_VERSION'), body)
+    return wire_raw(S('WA_GRAPH_VERSION'), body, check_key=True)
 
 WA_LIMITS = {"buttons": 3, "button_title": 20, "rows": 10, "row_title": 24, "row_desc": 72, "interactive_body": 1024}      # JOB 24 part C: WhatsApp's limits as
                                                                                                                        # this file records them (send_buttons, send_list, LIST_DESC, line 501)
@@ -103,7 +112,7 @@ def _wa_refusal(body):
                     return "(#132018) a template parameter holds a new line, a tab or more than 4 consecutive spaces"
     return ""
 
-def wire_raw(version, body):
+def wire_raw(version, body, check_key=False):
     """v12 DRIFT S8 step 23: the wire with its Graph version passed in - it reads no Setting, so the alarm that must not need Google
     (notify.out_of_band) posts through it while the Sheet is gone. Returns the message id or ''."""
     if FAKE:
@@ -113,6 +122,10 @@ def wire_raw(version, body):
     import requests
     url = f"https://graph.facebook.com/{version}/{env('WA_PHONE_ID')}/messages"
     r = requests.post(url, headers={"Authorization": f"Bearer {env('WA_TOKEN')}"}, json={"messaging_product": "whatsapp", "to": env("OWNER_WA"), **body}, timeout=30)
+    if check_key and r.status_code >= 300:
+        try: reply = r.json()
+        except ValueError: reply = {}
+        MK.check_reply(reply)
     if r.status_code >= 300: log(f"WhatsApp send failed {r.status_code}: {meta_why(r)}", "WARN"); return ""
     try: return r.json()["messages"][0]["id"]
     except Exception: return ""
@@ -191,14 +204,45 @@ def send_list(text, button, rows, header="Reality Engine", kind=None, now=None):
                                                        "action": {"button": str(button)[:20], "sections": sec}}}, kind, now)
 
 def send_image(path, caption=""):
-    """Upload a PNG to WhatsApp's media store, then send it as an image message with a caption. Returns the message id or ''."""
-    if not path or not os.path.exists(path): return ""
-    if FAKE: return _post({"type": "image", "image": {"id": "FAKE_MEDIA_" + os.path.basename(path), "caption": _plain(caption)[:1000]}})
+    """Send a chart, keeping a private copy if the WhatsApp key has stopped."""
+    if not path or not os.path.exists(path):
+        return ""
+    caption = _plain(caption)[:1000]
+    if not MK.dead(MK.WA):
+        wamid = _send_image(path, caption)
+        if wamid or not MK.dead(MK.WA):
+            return wamid
+    from whatifs import publish as PUB
+    fid, _ = PUB.drive_upload(path, "waiting-whatsapp-" + uuid.uuid4().hex + ".png", public=False)
+    _wait_message({"type": "saved_image", "file": fid, "caption": caption}, "reply", None)
+    return ""
+
+
+def _send_image(path, caption):
+    if FAKE:
+        return _post({"type": "image", "image": {"id": "FAKE_MEDIA_" + os.path.basename(path), "caption": caption}}, queue=False)
     import requests
-    up = requests.post(f"https://graph.facebook.com/{S('WA_GRAPH_VERSION')}/{env('WA_PHONE_ID')}/media", headers={"Authorization": f"Bearer {env('WA_TOKEN')}"},
-                       data={"messaging_product": "whatsapp", "type": "image/png"}, files={"file": (os.path.basename(path), open(path, "rb"), "image/png")}, timeout=60)
-    if up.status_code >= 300: log(f"WhatsApp image upload failed {up.status_code}: {meta_why(up)}", "WARN"); return ""
-    return _post({"type": "image", "image": {"id": up.json().get("id"), "caption": _plain(caption)[:1000]}})
+    with open(path, "rb") as f:
+        up = requests.post(f"https://graph.facebook.com/{S('WA_GRAPH_VERSION')}/{env('WA_PHONE_ID')}/media",
+                           headers={"Authorization": f"Bearer {env('WA_TOKEN')}"},
+                           data={"messaging_product": "whatsapp", "type": "image/png"},
+                           files={"file": (os.path.basename(path), f, "image/png")}, timeout=60)
+    if up.status_code >= 300:
+        try: reply = up.json()
+        except ValueError: reply = {}
+        if MK.rejected(reply): MK.mark_dead(MK.WA)
+        log(f"WhatsApp image upload failed {up.status_code}: {meta_why(up)}", "WARN")
+        return ""
+    return _post({"type": "image", "image": {"id": up.json().get("id"), "caption": caption}}, queue=False)
+
+
+def _saved_image(body):
+    from whatifs import publish as PUB
+    with tempfile.TemporaryDirectory() as directory:
+        path = os.path.join(directory, "chart.png")
+        PUB.drive_download(body["file"], path)
+        return _send_image(path, body["caption"])
+
 
 def send_menu(text="What do you want to see?"):
     return send_list(text, "Menu", [(f"MENU|{k}", t, dd) for k, t, dd in MENU_ROWS])
@@ -229,6 +273,54 @@ def send_template(text, options, payloads):
 
 def _outbox(wamid, aid, kind, status="sent"):
     store().append("WA_Outbox", [{"ts": iso(), "wamid": wamid, "action_id": aid or "", "kind": kind or "", "status": status}])
+
+WAITING_KEY = "waiting_key"
+
+
+def _wait_message(body, kind, now):
+    """Keep the message body only. Its recipient and authorisation are supplied at send time."""
+    st = store()
+    saved = scrub(json.dumps(body, sort_keys=True))
+    if any(r.get("waiting_body") == saved and r.get("kind") == kind
+           and r.get("status") == WAITING_KEY for r in st.rows("WA_Outbox")):
+        return
+    st.append("WA_Outbox", [{"ts": iso(now), "action_id": "wa-wait-" + uuid.uuid4().hex,
+                             "kind": kind, "status": WAITING_KEY, "waiting_body": saved}])
+
+
+def resume_waiting(now=None):
+    """Called by the regular check. Trim the backlog before sending any of it."""
+    now = now or now_utc()
+    if not (configured() or FAKE) or MK.dead(MK.WA, now):
+        return
+    from whatifs import publish as PUB
+    st = store()
+    waiting = sorted((r for r in st.rows("WA_Outbox") if r.get("status") == WAITING_KEY),
+                     key=lambda r: r.get("ts") or "")
+    for row in waiting[:-2]:
+        body = json.loads(row["waiting_body"])
+        st.update("WA_Outbox", "action_id", row["action_id"], {"status": "skipped_key", "waiting_body": ""})
+        if body["type"] == "saved_image": PUB.drive_delete(body["file"])
+    if len(waiting) > 2:
+        log(f"WhatsApp: {len(waiting) - 2} older waiting messages left out after the key was replaced.")
+    for row in waiting[-2:]:
+        body = json.loads(row["waiting_body"])
+        kind = row["kind"]
+        # Keep the original message until Meta lets it through.
+        if body["type"] != "template" and not in_window(now):
+            continue
+        if body["type"] == "saved_image":
+            wamid = _saved_image(body)
+        else:
+            if body["type"] == "interactive" and not answers_on():
+                body = {"type": "text", "text": {"body": body["interactive"]["body"]["text"]}}
+            wamid = _post(body, kind=kind, now=now, queue=False)
+        if not wamid:
+            break
+        st.update("WA_Outbox", "action_id", row["action_id"],
+                  {"status": "sent", "wamid": wamid, "waiting_body": ""})
+        if body["type"] == "saved_image": PUB.drive_delete(body["file"])
+
 
 # ------------------------------------------------------------------ v12 B-OWNER (PART 4, item 150): WhatsApp starts THREE kinds of message only
 PUSH_KINDS = ("morning", "needs", "alarm")
