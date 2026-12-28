@@ -66,7 +66,7 @@ def roar(im, q, t):
     for k in ks:
         s = np.interp(c1 - k, cum, S); i = s / long * (N - 1); c = np.array([np.interp(i, range(N), C[:, 0]), np.interp(i, range(N), C[:, 1])]); z = float(np.interp(i, range(N), Z)) * (1 if k else 1.08); R.append((k, z, *row(c, z, D[int(i)], q.get("lean", .30), seed + 13 * k, t, 1.0)))
     if not R: return im
-    whole = shaped(w, h, [np.array(o) * w for _k, _z, _T, o, _B in R]); n = look(noise(173, 1.8), X * 2.2, Y * 2.2 - .5 * t); n2 = look(noise(174, 1.6), X * 1.1 + .9 * t, Y * 5.5 + .2 * t); soft = cv2.GaussianBlur(whole, (0, 0), .006 * w); m = .0062 * soft; im = cv2.remap(im, ((X + m * np.sin(70 * t + 34 * n)) * w - .5).astype(F), ((Y + m * np.cos(61 * t + 38 * n)) * w - .5).astype(F), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    whole = shaped(w, h, [np.array(o) * w for _k, _z, _T, o, _B in R]); n = look(noise(173, 1.8), X * 2.2, Y * 2.2 - .5 * t); n2 = look(noise(174, 1.6), X * 1.1 + .9 * t, Y * 5.5 + .2 * t)
     for k, z, T, o, B in R:
         air = (1 - .55 * k / max(1, q.get("rows", 9))) * fade; body, lit, dark, ink = (shaped(w, h, [np.array(p) * w for p in P]) for P in ([o], [x[0] for x in T], [x[1] for x in T], [x[2] for x in T])); u = (np.interp(X[0], B[:, 0], B[:, 1]).astype(F)[None] - Y) / z; up = sm(u / .95 + .32 * (n - .5) - .02); tear = sm((.8 * n + 1.5 * u - .50) / .10); thinned = sm((.9 * n + .55 * n2 + .55 * u - .62) / .06)
         im = lay(im, body * .30 * air * sm(1.6 * u + .5 * n - .30), col(236, 214, 184)); im = lay(im, dark * tear * thinned * (.35 + .5 * up) * air, ICE); im = lay(im, lit * tear * (.55 + .45 * up) * air, SNOW); im = lay(im, ink * tear * air, INK)

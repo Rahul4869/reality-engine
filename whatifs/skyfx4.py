@@ -45,7 +45,7 @@ def saw(im, q, t):
     def band(wide, off=0.0): up, lo = edge(-1, wide, off), edge(1, wide, off + .37); x, y, z, vx, vy = at(s1); return np.array(up + [(x + vx * z * .9 * wide, y + vy * z * .9 * wide)] + lo[::-1]) * w
     P = band(1.0); X, Y = xy(im)
     if len(P) < 5: return im
-    m = shaped(w, h, [P]); zf = at(s1)[2]; sh = np.array([0, .20]); fat = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, round(.0022 * w)) + 1,) * 2)); halo = cv2.GaussianBlur(cv2.resize(m, (w // 4, h // 4)), (0, 0), max(1, .010 * w)); halo = cv2.resize(halo, (w, h)); n = look(noise(161, 1.8), X * 2.0 + .3 * t, Y * 2.0); k = .006 * halo; im = cv2.remap(im.astype(F), ((X + k * np.sin(60 * t + 30 * n)) * w - .5).astype(F), ((Y + k * np.cos(53 * t + 33 * n)) * w - .5).astype(F), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    m = shaped(w, h, [P]); zf = at(s1)[2]; sh = np.array([0, .20]); fat = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, round(.0022 * w)) + 1,) * 2)); halo = cv2.GaussianBlur(cv2.resize(m, (w // 4, h // 4)), (0, 0), max(1, .010 * w)); halo = cv2.resize(halo, (w, h)); im = im.astype(F)
     im = im * (1 - .40 * halo)[..., None] if black else glow(im, m, col(255, 240, 225), .02, .55); low = shaped(w, h, [P + np.array([0, max(1.0, .20 * zf * w * .25)])]); im = lay(im, np.maximum(cv2.dilate(low, np.ones((3, 3))), 0), ink if not black else rim * .55); im = lay(im, low, dark); im = lay(im, fat, rim); im = lay(im, m, body)
     for i, (wd, o, c) in enumerate(((.62, .30, dark), (.30, .62, body if not black else col(96, 60, 66)))): Q = band(wd, o); im = lay(im, shaped(w, h, [Q]) * m * (.85 if i == 0 else .9), c)
     if q.get("pics"):

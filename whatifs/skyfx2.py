@@ -10,8 +10,8 @@ def shifted(m, dx, dy): h, w = m.shape; return cv2.warpAffine(m, np.float32([[1,
 
 def wave(im, q, t):
     """A wall of water as high as the towers of a city. stop: at that second it stands, leans one breath farther, and from then on only trembles."""
-    h, w = im.shape[:2]; X, Y = xy(im); hw = h / w; T = q.get("stop", 99); u = min(t, T) + .16 * out3((t - T) / .5) * (t > T); shake = 1 if t > T else 0; base = q.get("base", .86) * hw; tall = q.get("tall", .70) * hw * (.55 + .45 * out3(u / q.get("grow", 1.6))); C = [col(*c) for c in q.get("tones", [[74, 34, 8], [138, 84, 18], [196, 150, 52], [226, 206, 132]])]
-    x1 = X + shake * (.0005 * np.sin(Y * 70 + 23 * t) + .0004 * np.sin(Y * 31 - 37 * t)); n = lambda s, a, b, e=2.2: look(noise(s, e), a, b)
+    h, w = im.shape[:2]; X, Y = xy(im); hw = h / w; T = q.get("stop", 99); u = min(t, T) + .16 * out3((t - T) / .5) * (t > T); base = q.get("base", .86) * hw; tall = q.get("tall", .70) * hw * (.55 + .45 * out3(u / q.get("grow", 1.6))); C = [col(*c) for c in q.get("tones", [[74, 34, 8], [138, 84, 18], [196, 150, 52], [226, 206, 132]])]
+    x1 = X; n = lambda s, a, b, e=2.2: look(noise(s, e), a, b)
     crest = base - tall * (.90 + .20 * n(71, X * .55 + .06 * u, np.zeros_like(X) + .3) + .10 * np.sin(X * 4 + 1)); v = np.clip((Y - crest) / np.maximum(base - crest, .01), -.5, 1.2); body = sm((Y - crest) * w / 3) * (Y < base + .02)
     flow = u * .55; side = (x1 - .5) * (.75 + .5 * np.clip(v, 0, 1)); a = n(72, side * 1.5 + .05 * n(73, side * 2, v * .6), v * .22 + flow * .4); b = n(74, side * 5, v * .30 + flow * .8, 2.0); st = a * .6 + b * .4
     c = mix(C[2], C[0], sm((v - .16) / .62)[..., None]); c = lay(c, sm((st - .54) / .03) * (1 - .55 * sm(v)), mix(C[3], C[1], sm((v - .12) / .5)[..., None])); c = lay(c, sm((.36 - st) / .03) * .75, C[0] * .72); lace = np.abs(n(75, side * 3.2, v * .8 + flow, 1.9) - .5); c = lay(c, sm((.016 + .016 * (1 - v) - lace) / .008) * sm((.9 - v) / .4) * .85, C[3] * 1.05)
@@ -20,7 +20,7 @@ def wave(im, q, t):
     im = lay(im, body, c); im = lay(im, sm(1 - np.abs(Y - crest) * w / 3) * (Y < base) * .9, INK); im = glow(im, isf * body * sm((fl - .1) / .2), col(255, 236, 200), .012, .22)
     mist = np.exp(-np.abs(Y - base) / .030) * (.55 + .7 * n(79, X * 1.5 + .03 * t, Y * 2 - .02 * t)); im = lay(im, np.clip(mist * q.get("mist", 1), 0, 1), col(250, 238, 214)); g = np.random.RandomState(8); o = np.zeros((h, w), np.uint8)
     for i in range(int(q.get("drops", 150))):
-        x0 = g.rand() * 1.1 - .05; p = (u * (.5 + .5 * g.rand()) + g.rand()) % 1; xi = int(np.clip(x0, 0, .999) * w); y0 = float(crest[0, xi]); x = x0 + (g.rand() - .5) * .10 * p; y = y0 + .02 - .10 * p * (.4 + g.rand()) + .13 * p * p + shake * .0005 * math.sin(31 * t + i); r = (.0009 + .0036 * g.rand() ** 3) * w; cv2.ellipse(o, (int(x * w * 16), int(y * w * 16)), (int(r * 16), int(r * (1 + (0 if shake else .8)) * 16)), 0, 0, 360, 255, -1, cv2.LINE_AA, 4)
+        x0 = g.rand() * 1.1 - .05; p = (u * (.5 + .5 * g.rand()) + g.rand()) % 1; xi = int(np.clip(x0, 0, .999) * w); y0 = float(crest[0, xi]); x = x0 + (g.rand() - .5) * .10 * p; y = y0 + .02 - .10 * p * (.4 + g.rand()) + .13 * p * p; r = (.0009 + .0036 * g.rand() ** 3) * w; cv2.ellipse(o, (int(x * w * 16), int(y * w * 16)), (int(r * 16), int(r * (1 + (0 if t > T else .8)) * 16)), 0, 0, 360, 255, -1, cv2.LINE_AA, 4)
     m = o.astype(F) / 255; return lay(lay(im, np.clip(m - shifted(m, .0012, .0012), 0, 1) * .8, col(170, 110, 60)), np.minimum(m, shifted(m, .0009, .0009)), col(255, 250, 240))
 
 
