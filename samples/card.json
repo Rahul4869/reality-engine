@@ -1,0 +1,32 @@
+{
+ "card_id": "voice-act-film1-k",
+ "step": "voices",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "t001",
+   "kind": "voice_el_v4",
+   "voice": "FrS6cKLB1wg4WYgPa9GW",
+   "stability": 0.3,
+   "chars": 24,
+   "fp": "bac200636d36d5735ec2e04cfe7840fc9c25d3e47d3fa47e52e12af86e020cc7"
+  },
+  {
+   "key": "t002",
+   "kind": "voice_el_v4",
+   "voice": "FrS6cKLB1wg4WYgPa9GW",
+   "stability": 0.3,
+   "chars": 22,
+   "fp": "4c21bebfb306457e56c853ff760cf6ab6712aea0d31285b0f6e55699d57d3a32"
+  },
+  {
+   "key": "t003",
+   "kind": "voice_el_v4",
+   "voice": "FrS6cKLB1wg4WYgPa9GW",
+   "stability": 0.3,
+   "chars": 31,
+   "fp": "cea19e26430552351ecba43ca040383f143bada99a8ee93ce24f6c807f497394"
+  }
+ ],
+ "locked": true
+}
