@@ -714,6 +714,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/truth.py | Truth Registry: the single statement of what is current and what is retired, and the scanner that enforces it in docs, docstrings and prompts. |
 | whatifs/tts_gemini.py | Gemini TTS narration: chunked requests, designed voices, retries and timing (the model name is discovered live). |
 | whatifs/turns.py | The plan's turning points, read once a day: five Shorts that were tried and did not pass, ten that were left, five long story films that stayed small, the first of July, and the switches that wait for our fourth and fifth film. |
+| whatifs/typed.py | Weekly YouTube autocomplete suggestions for what-if wishes, kept on tab Stories. |
 | whatifs/unwatched.py | What goes wrong when only its owner looks for years: a restored Sheet that forgot the month's spending, a count that left the seller's own, a credit line that ends, a hit that leads nowhere. |
 | whatifs/v91.py | Feature switchboard: on(flag) and the fail-safe guard(feature, episode) wrapper for flag-gated features. |
 | whatifs/viewer.py | THE VIEWER (27 Dec 2026): a tired viewer at midnight, a stranger without words and code beside them name what tells nothing in a long film; those rows go back to the rows writer, the rest is mended on the stage itself, and what stays is written down, never a hold. |

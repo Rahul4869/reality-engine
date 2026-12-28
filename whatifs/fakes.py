@@ -687,11 +687,28 @@ def _fake_hookwords(prompt):
     titles = [t for t in titles if t] or [fit60(core)]
     return json.dumps({"hooks": (hooks + hooks[:1] * 3)[:3], "titles": (titles + titles[:1] * 3)[:3]})
 
+TYPED_WORDS = (
+    "what if you could walk on clouds",
+    "what if you had a year of sundays",
+    "what if you were the last person awake",
+    "what if you became a mountain for a day",
+    "what if you woke up inside your favorite song",
+    "what if you never needed sleep again",
+    "what if your shadow had its own plans",
+    "what if everyone heard your thoughts",
+    "what if nobody remembered yesterday",
+    "what if time ran backwards on sundays",
+    "what if animals could send you letters",
+    "what if one door in your house led anywhere",
+)
+
 def _fake_comic_ideas(prompt):
     """JOB 75: MAKE ideas of the closed words allowed now, each answering one of the wishes given, a different batch for another brief."""
     from whatifs import comicidea as CI
     ws = []
-    for line in (prompt.split("THE WISHES:", 1)[1].split("THE WORDS ALLOWED NOW:", 1)[0] if "THE WISHES:" in prompt else "").splitlines():
+    body = prompt.split("THE WISHES:", 1)[1] if "THE WISHES:" in prompt else ""
+    body = body.split("WHAT PEOPLE TYPE INTO YOUTUBE THIS WEEK", 1)[0].split("THE WORDS ALLOWED NOW:", 1)[0]
+    for line in body.splitlines():
         m = re.match(r"\s*(?:-|\d+\.)\s+(.*\S)\s*$", line)
         if m: ws.append(m.group(1).strip())
     ws = ws or list(CI.OWN_WISHES)
