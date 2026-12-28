@@ -131,10 +131,9 @@ def test_1_film_stop_in_prepare_falls_back_instead_of_waiting_forever(tmp_path, 
         return _sheets_reply()
 
     # On HEAD, PP.sheets hits CW.Held("money: ...") and paintfilm.py:498-499 turns it into CF.Waits forever.
-    res = PF.prepare(p, script, v, wd, ask=ask)
-    assert res is None
-    assert p.get("painted_fallback") is True
-    assert script.get("painted") is None
+    with pytest.raises(CF.Waits):
+        PF.prepare(p, script, v, wd, ask=ask)
+    assert p.get("painted_fallback") is None      # the way back is never taken while the painted road is on
 
 
 def test_1b_film_stop_on_sheet_buy_and_shots_never_waits_forever(tmp_path, setting, monkeypatch):
@@ -151,9 +150,9 @@ def test_1b_film_stop_on_sheet_buy_and_shots_never_waits_forever(tmp_path, setti
     monkeypatch.setattr(SF, "_store", lambda *a, **k: None)
 
     # On HEAD, paintfilm.py:519-520 catches CF.Held and raises CF.Waits forever.
-    res = PF.prepare(p, script, v, wd, ask=lambda *a, **k: pytest.fail("should not ask"), buy=lambda *a, **k: pytest.fail("should not buy"))
-    assert res is None
-    assert p.get("painted_fallback") is True
+    with pytest.raises(CF.Waits):
+        PF.prepare(p, script, v, wd, ask=lambda *a, **k: pytest.fail("should not ask"), buy=lambda *a, **k: pytest.fail("should not buy"))
+    assert p.get("painted_fallback") is None
 
 
 def test_1c_non_money_error_mentioning_word_money_does_not_wait_forever(tmp_path, setting, monkeypatch):
@@ -169,9 +168,9 @@ def test_1c_non_money_error_mentioning_word_money_does_not_wait_forever(tmp_path
         raise ValueError("field 'money_bag' is used by no shot")
 
     # On HEAD, paintfilm.py:498 checks `"money" in str(e)` and raises CF.Waits forever!
-    res = PF.prepare(p, script, v, wd, ask=ask)
-    assert res is None
-    assert p.get("painted_fallback") is True
+    with pytest.raises(CF.Waits):
+        PF.prepare(p, script, v, wd, ask=ask)
+    assert p.get("painted_fallback") is None
 
 
 # ------------------------------------------------------------------ 2. Double buy when killed between _back_in and _dump (Cat 1)
@@ -232,7 +231,8 @@ def test_2_kill_between_sheet_ready_and_dump_never_buys_sheet_twice(tmp_path, se
     wd2 = str(tmp_path / "f2_job2")
     monkeypatch.setattr(SF, "_store", lambda *a, **k: None)
 
-    PF.prepare(p2, script2, v, wd2, buy=buy, look=look)
+    with pytest.raises(CF.Waits):
+        PF.prepare(p2, script2, v, wd2, buy=buy, look=look)
     # On HEAD, p2["out"] was already cleared before _dump, so Job 2 buys ana_fig a 3rd and 4th time!
     assert len(calls) == 2, f"sheet was bought {len(calls)} times across crash (expected 2)"
 
@@ -269,10 +269,11 @@ def test_3_kill_during_sheets_ask_never_pays_sheets_ask_twice(tmp_path, setting,
     # Job 2 resumes from saved_paper and empty script["painted"]
     p2 = json.loads(json.dumps(saved_paper))
     script2 = _script_basic()
-    res = PF.prepare(p2, script2, v, wd, ask=lambda role, prompt, **kw: (ask_calls.append(kw.get("step")), _sheets_reply())[1])
+    with pytest.raises(CF.Waits):
+        PF.prepare(p2, script2, v, wd, ask=lambda role, prompt, **kw: (ask_calls.append(kw.get("step")), _sheets_reply())[1])
     # On HEAD, no p["out"] marker was written before PP.sheets, so Job 2 pays for paint_sheets a second time!
     assert ask_calls == ["paint_sheets"], f"paint_sheets asked {len(ask_calls)} times after kill"
-    assert res is None and p2.get("painted_fallback") is True
+    assert p2.get("painted_fallback") is None
 
 
 # ------------------------------------------------------------------ 4. _points_sheet ungated pushes spend over COMIC_FILM_MAX_INR (Cat 1)

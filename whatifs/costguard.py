@@ -534,7 +534,7 @@ def _law_system(CW):
         except Exception: _WSYS[key] = CW.ROOM
     return _WSYS[key]
 
-def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, pictures=None, no8=False, again=0, voice_cheap=False, silent_s=0.0, ahead=False):
+def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, pictures=None, no8=False, again=0, voice_cheap=False, silent_s=0.0, ahead=False, half=None):
     """Every paid step of one long film (kind "long") or of one Short (kind "short"), each with its usual and its
     highest price at today's prices, read from the steps' own prices. Each line: {key, what, n, unit_inr, inr (the
     one asked for), usual_inr, most_inr, ahead_usual_inr, ahead_most_inr, door}. The ahead figures are the same
@@ -629,6 +629,12 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         from whatifs import community as COM
         L.append(_step_line("answers", "replies to comments in its first hours: one call a pass", COM.ANSWER_H // COM.ANSWER_GAP_H, COM.answer_inr(), "ai_writing", "models.ask"))
     for x in L: x["inr"] = (x["ahead_most_inr"] if most else x["ahead_usual_inr"]) if ahead else (x["most_inr"] if most else x["usual_inr"])
+    if half:
+        for x in L:
+            if x["key"] in ("painted_sheets", "skins", "loud_covers"):
+                for k in ("unit_inr", "usual_inr", "most_inr", "ahead_usual_inr", "ahead_most_inr"):
+                    x[k] = round(float(x[k]) * 0.5, 4)
+                x["inr"] = round(float(x["most_inr"] if most else x["usual_inr"]), 2)
     return L
 
 _SHORT_DOOR = {"voice": "storyvoice.speak", "stranger": "models.ask_video", "film_judge": "models._gemini", "pictures": "sellers.buy",

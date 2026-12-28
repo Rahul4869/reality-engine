@@ -418,9 +418,10 @@ def test_the_way_back_when_the_main_being_or_too_many_sheets_fail(road, monkeypa
     p = seed("SCPF" + "".join(sorted(bad)).upper(), wd, script)
     ask, seller = FakePaintAsk(), FakeSeller(bad=bad)
     monkeypatch.setattr(CW, "_door", ask); monkeypatch.setattr(SL, "buy", seller); monkeypatch.setattr(M, "ask_vision", fake_vision)
-    got = PF.prepare(p, script, _unit_v(lines), wd)
-    assert got is None and script["painted"] is None and p.get("painted_fallback")
-    assert json.load(open(os.path.join(wd, "script.json")))["painted"] is None
+    with pytest.raises(CF.Waits):
+        PF.prepare(p, script, _unit_v(lines), wd)
+    assert p.get("painted_fallback") is None        # the way back is never taken while the painted road is on
+    assert isinstance(script.get("painted"), dict)   # the partial painted plan stays, never the stage way
 
 
 # ------------------------------------------------------------------ FALSE changes nothing; TRUE counts the painted lines

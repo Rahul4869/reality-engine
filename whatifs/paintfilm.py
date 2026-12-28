@@ -267,9 +267,35 @@ def _purse(p, after="voice"):
     return CW.Purse(p["id"], spent=lambda ep: CF._had(p["id"]), keep=float(CF.rest_inr(p, after) or 0), stop=float(CF.stop(p, after) or 0))
 
 
-def _fallback(p, script, wd, why):
-    """THE WAY BACK, in one log line: no painted plan stands, the film goes the stage's way inside the same money stop (its skins' price asked first; no room waits, as today)."""
+def _desk_stage(p, script):
+    """Is this a desk paper that says stage: it carries the desk, and none of its papers say painted? Such a paper stays on the stage road, as before."""
+    if not isinstance(p, dict) or not p.get("desk"): return False
+    for d in (p, p.get("plan") if isinstance(p.get("plan"), dict) else {}, script if isinstance(script, dict) else {},
+              (script.get("paper") or {}) if isinstance(script, dict) and isinstance(script.get("paper"), dict) else {}):
+        if isinstance(d, dict) and d.get("painted") is True: return False
+    return True
+
+PAINT_WAIT_DAYS = 3      # a film that has waited so long for its painted pictures is told him, once: never for ever in silence
+
+
+def _waited(p, why, now=None):
+    """The first day this film waited for its painting is kept on its paper; after PAINT_WAIT_DAYS one card in plain words (comicfilm._away: once a film)."""
+    import datetime as dt
     from whatifs import comicfilm as CF
+    from whatifs.core import iso, now_utc, parse_iso
+    now = now or now_utc(); a = p.setdefault("away", {}); t0 = parse_iso(a.get("painted"))
+    if not t0: a["painted"] = iso(now); CF._keep(p, now)
+    elif now - t0 >= dt.timedelta(days=PAINT_WAIT_DAYS):
+        CF._away(p, "painted", f"The long film '{p.get('title') or p['id']}' has waited {PAINT_WAIT_DAYS} days: its painted pictures could not be made ({why[:120]}). If you do nothing it keeps trying by itself, and it is not posted until it is painted.", now, at_once=True)
+
+
+def _fallback(p, script, wd, why):
+    """THE WAY BACK, in one log line: no painted plan stands, the film goes the stage's way inside the same money stop (its skins' price asked first; no room waits, as today). The desk's own papers that say stage stay on the stage road; a pipeline film while the painted road is on never goes back: it waits."""
+    from whatifs import comicfilm as CF
+    if on() and not _desk_stage(p, script):
+        log(f"comic film {p['id']}: the painted way back is not taken: {why}: the film waits for the next visit", "WARN", p["id"])
+        _waited(p, why)
+        raise CF.Waits(why)
     log(f"comic film {p['id']}: the painted way back: {why}: the stage way is taken", "WARN", p["id"])
     script["painted"] = None
     p["painted_fallback"] = True

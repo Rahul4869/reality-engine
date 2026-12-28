@@ -148,6 +148,13 @@ def _painted_counting(p=None):
     """Do the prices reckon a painted film: the cell PAINTED_ON, and this film has not taken the way back (its paper's painted_fallback)."""
     return bool(S("PAINTED_ON", bool)) and not (isinstance(p, dict) and p.get("painted_fallback"))
 
+def half_picture_on(p=None):
+    """True only when the half-price picture regime is on for this film's price looks: the cell PICTURE_HALF_PRICE_ON and the film's slot more than 30 hours away (sellers.picture_later_on)."""
+    from whatifs import sellers as SL
+    if not S("PICTURE_HALF_PRICE_ON", bool): return False
+    if p is None: return False
+    return bool(SL.picture_later_on(p))
+
 def _paint_add(lines, most=False):
     """paintplan's two asks (the sheets, the shots) at the mode of `lines`: their own lines where the one list carries them, else paintfilm's reckoning of the two asks."""
     by = {x["key"]: x for x in lines or ()}
@@ -249,14 +256,17 @@ def rest_inr(p, after):
     i = ORDER.index(after) if after in ORDER else -1; plan = i < 0
     w, v, n, looks = _left(p, after); f = p.get("flags") or {}; sec = float(p.get("seconds") or ORDER_S[1])
     per_look = look_inr(sec) if (plan or i == 1 or (i == 3 and not p.get("loud_buying"))) else look_inr(sec, most=True)
+    half = half_picture_on(p)
     pics = n * picture_inr() if (plan or i == 1) else 0.0
     if _painted_counting(p) and i < 2:
         from whatifs import costguard as CG
-        pics = next((float(x["usual_inr"]) for x in CG.paid_steps("long", pictures=n) if x["key"] == "painted_sheets"), 0.0)
+        pics = next((float(x["inr"]) for x in CG.paid_steps("long", pictures=n, half=half) if x["key"] == "painted_sheets"), 0.0)
+    g = 0.5 if half else 1.0
+    skins_part = (_skins_left(p) * _skin_unit_inr() if plan else 0.0) * g
+    loud_part = (_loud_left_inr(p, least=(i == 2)) if (plan or i in (2, 3)) else 0.0) * g
     return ((writing_inr(f.get("no8"), ahead=_ahead(p)) + _plot_inr(p) if w else 0.0)
             + (voice_inr(sec - float(p.get("silent") or 0), f.get("cheap"), most=not plan) if v else 0.0)
-            + pics + (_skins_left(p) * _skin_unit_inr() if plan else 0.0)
-            + (_loud_left_inr(p, least=(i == 2)) if (plan or i in (2, 3)) else 0.0) + looks * per_look)
+            + pics + skins_part + loud_part + looks * per_look)
 
 def _plot_inr(p):
     from whatifs import comicwrite as CW
@@ -266,18 +276,26 @@ def _two_rest(p):
     """What a second plot asks of this film at usual prices: the writing with both plots (half for its Claude steps written ahead), the voices, the two looks, seven places and two loud pictures. The second plot is asked only when all of that still fits."""
     from whatifs import comicwrite as CW, loudcover as LC, storyrun as STR
     f = p.get("flags") or {}; sec = float(p.get("seconds") or ORDER_S[1])
+    half = half_picture_on(p)
+    g = 0.5 if half else 1.0
     w = writing_inr(f.get("no8"), ahead=_ahead(p)) + CW.more_inr(CW.OWN_TRIES, ahead=_ahead(p))
     skins = SKINS_LEAST * _skin_unit_inr() if skins_most(p) else 0.0
     pics = SKINS_LEAST * picture_inr() if pictures_most(p) else 0.0
     loud = LC.IDEAS_INR + LOUD_LEAST * picture_inr() + STR.look_inr() if _loud_n(p) else 0.0
-    return w + voice_inr(sec - float(p.get("silent") or 0), f.get("cheap")) + 2 * look_inr(sec) + skins + pics + loud
+    sheets = 0.0
+    if S("PAINTED_ON", bool) and _painted_counting(p):
+        from whatifs import costguard as CG
+        sheets = next((float(x["inr"]) for x in CG.paid_steps("long", pictures=SKINS_LEAST, half=half) if x["key"] == "painted_sheets"), 0.0)
+    return (w + voice_inr(sec - float(p.get("silent") or 0), f.get("cheap")) + 2 * look_inr(sec)
+            + skins * g + pics * g + loud * g + sheets)
 
 def _two_month(p):
     """What the month is asked for a film with both plots: _two_rest with the places and pictures above their leasts as planned (the whole planned film, not only its minimums)."""
     extra = 0.0
-    if skins_most(p): extra += max(0, skins_most(p) - SKINS_LEAST) * _skin_unit_inr()
-    if pictures_most(p): extra += max(0, pictures_most(p) - SKINS_LEAST) * picture_inr()
-    if _loud_n(p) > LOUD_LEAST: extra += picture_inr()
+    g = 0.5 if half_picture_on(p) else 1.0
+    if skins_most(p): extra += max(0, skins_most(p) - SKINS_LEAST) * _skin_unit_inr() * g
+    if pictures_most(p): extra += max(0, pictures_most(p) - SKINS_LEAST) * picture_inr() * g
+    if _loud_n(p) > LOUD_LEAST: extra += picture_inr() * g
     return _two_rest(p) + extra
 
 def _two_plots(p):
@@ -301,7 +319,7 @@ def price_inr(p):
     """TODAY'S PRICE OF THE WHOLE FILM at its most, whatever is spent already, read from the one list (costguard.paid_steps): its writing and plots, its rooms, its voices, every picture it buys, its painted places and covers and every look of its check, each call at its own stop, at today's prices. While painted films stand: paintplan's two asks and the painted sheets, not the stage's shots, moments, skins or pictures; a film that took the way back keeps the stage's reckoning (its skins at their most in place of the sheets)."""
     from whatifs import costguard as CG
     f = p.get("flags") or {}; sec = float(p.get("seconds") or SECONDS[1]); n = int(p["pictures_all"] if "pictures_all" in p else pictures_most(p))
-    lines = CG.paid_steps("long", most=True, ahead=_ahead(p), two_plots=bool(p.get("two")), seconds=sec, pictures=n, no8=f.get("no8"), again=int(p.get("again") or 0), voice_cheap=bool(f.get("cheap")), silent_s=float(p.get("silent") or 0))
+    lines = CG.paid_steps("long", most=True, ahead=_ahead(p), two_plots=bool(p.get("two")), seconds=sec, pictures=n, no8=f.get("no8"), again=int(p.get("again") or 0), voice_cheap=bool(f.get("cheap")), silent_s=float(p.get("silent") or 0), half=half_picture_on(p))
     total = sum(x["inr"] for x in lines)
     if _painted_counting(p):
         total += _paint_delta(lines, most=True)
