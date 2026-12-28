@@ -1,0 +1,625 @@
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index cc41f36..ab580e9 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -1266,6 +1266,7 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
+ | Link Shorts to videos | linkpack | card | needs | nothing changes; it is reported in the morning message |
+ | A hit: link a 2nd film | hit_lead | card | needs | nothing changes; it is reported in the morning message |
+ | Look into Studio | studio_week | card | needs | nothing changes; it is reported in the morning message |
++| A copyright claim? | copyright_claim | card | needs | nothing changes; it is reported in the morning message |
+ | A model stopped working | model_dead | card | needs | nothing changes; it is reported in the morning message |
+ | Pick the show's look | style_pick | card | needs | nothing changes; it is reported in the morning message |
+ | A visual idea | visual_idea | card | needs | nothing changes; it is reported in the morning message |
+diff --git a/tests/test_income_27dec.py b/tests/test_income_27dec.py
+new file mode 100644
+index 0000000..aeec53e
+--- /dev/null
++++ b/tests/test_income_27dec.py
+@@ -0,0 +1,237 @@
++"""Income and claims (27 Dec 2026), fake mode only (WI_FAKE=1): no key, no network, nothing bought.
++
++A. ypp.progress counts the channel's own subscribers (a fresh Scoreboard row first, then the
++   subscriber count scoreboard reads; the old gained-minus-lost only where that cannot be read)
++   and public films of Episodes, Stories and Specials in the last 90 days, once each.
++B. Once a month from the 3rd, governor.fetch_youtube_revenue writes ONE estimate row for last
++   month into Revenue_Log - never twice (a crash during the ask still asks once), never over a
++   row the owner typed, nothing while the channel earns nothing or YouTube refuses. An estimate
++   never raises the cap above BUDGET_CEILING_INR.
++C. Weekly, ypp.claim_watch cards a public film with at least 1,000 views in 28 days and exactly
++   $0 estimated revenue while the channel earned in the same days: one card a film, never before
++   the channel earned something.
++"""
++import datetime as dt
++import pytest
++from whatifs import core, governor as G, notify as NT, scoreboard as SB, ypp
++
++NOW = dt.datetime(2026, 12, 20, 12, 0, tzinfo=dt.timezone.utc)
++
++
++def _days_ago(n, base=NOW):
++    return core.iso(base - dt.timedelta(days=n))
++
++
++def _progress_reply(monkeypatch, subs_calls=None):
++    def q(start, end, metrics, dims="creatorContentType"):
++        if "Minutes" in metrics:
++            return {"rows": [["videoOnDemand", 600.0, 3, 1], ["SHORTS", 6000.0, 2, 0]]}
++        return {"rows": [["SHORTS", 900], ["videoOnDemand", 40]]}
++    monkeypatch.setattr(ypp, "_query", q)
++
++
++# ------------------------------------------------------------------ A: subscribers and uploads
++def test_a_channel_subscriber_count_replaces_gained_minus_lost(monkeypatch):
++    _progress_reply(monkeypatch)
++    calls = []
++    monkeypatch.setattr(SB, "_subs", lambda: calls.append(1) or 777)
++    p = ypp.progress(NOW)
++    assert p["subs"] == 777 and calls == [1], p
++    assert set(p) == {"subs", "hours", "shorts_views_90d", "uploads_90d", "at"}, p
++    assert p["hours"] == 10.0 and p["shorts_views_90d"] == 900, p
++
++
++def test_a_a_fresh_scoreboard_row_is_used_with_no_second_subscriber_call(monkeypatch):
++    _progress_reply(monkeypatch)
++    core.store().append("Scoreboard", [{"date": "2026-12-20", "subs": "999", "hours": "10", "shorts_90": "900"}])
++
++    def boom():
++        raise AssertionError("a fresh subscriber number stands on the Scoreboard: it is not asked again")
++    monkeypatch.setattr(SB, "_subs", boom)
++    assert ypp.progress(NOW)["subs"] == 999
++
++
++def test_a_an_unreadable_subscriber_count_keeps_the_old_way_and_says_so(monkeypatch):
++    _progress_reply(monkeypatch)
++    monkeypatch.setattr(SB, "_subs", lambda: None)
++    p = ypp.progress(NOW)
++    assert p["subs"] == 4, p                       # (3 gained - 1 lost) + (2 gained - 0 lost), as before
++    core.flush_log()
++    assert any("subscriber count could not be read" in r.get("message", "") for r in core.store().rows("Run_Log"))
++
++
++def _seed_uploads():
++    st = core.store()
++    st.append("Episodes", [
++        {"episode_id": "EP1", "slot_et": _days_ago(10), "title": "One", "status": "LIVE", "yt_id": "v_ep1"},
++        {"episode_id": "EP2", "slot_et": _days_ago(10), "title": "Two", "status": "LIVE", "yt_id": "v_ep2"},
++        {"episode_id": "EPOLD", "slot_et": _days_ago(100), "title": "Old", "status": "LIVE", "yt_id": "v_old"},
++        {"episode_id": "EPPRIV", "slot_et": _days_ago(5), "title": "Private", "status": "MADE", "yt_id": "v_priv"},
++        {"episode_id": "EPNONE", "slot_et": _days_ago(5), "title": "No address", "status": "LIVE", "yt_id": ""},
++    ])
++    st.append("Specials", [
++        {"ts": _days_ago(20), "id": "S1", "kind": "short", "title": "Short one", "yt_id": "v_s1", "status": "POSTED"},
++        {"ts": _days_ago(20), "id": "S2", "kind": "setfilm", "title": "Long one", "yt_id": "v_s2", "status": "POSTED"},
++        {"ts": _days_ago(20), "id": "SDUP", "kind": "short", "title": "Same film again", "yt_id": "v_ep1", "status": "POSTED"},
++        {"ts": _days_ago(5), "id": "SHELD", "kind": "short", "title": "Held", "yt_id": "v_held", "status": "FILE_HELD"},
++        {"ts": _days_ago(100), "id": "SOLD", "kind": "short", "title": "Old short", "yt_id": "v_sold", "status": "POSTED"},
++    ])
++    st.append("Stories", [
++        {"ts": _days_ago(20), "kind": "story", "id": "ST1", "short_id": "S1", "title": "Short one"},
++        {"ts": _days_ago(20), "kind": "story", "id": "ST2", "short_id": "S2", "title": "Long one"},
++    ])
++
++
++def test_a_uploads_count_public_films_of_the_three_tabs_once_each(monkeypatch):
++    _progress_reply(monkeypatch)
++    monkeypatch.setattr(SB, "_subs", lambda: 777)
++    _seed_uploads()
++    p = ypp.progress(NOW)
++    assert p["uploads_90d"] == 4, p                # EP1, EP2, S1 and S2; the same film twice and old or private films are not counted again
++
++
++# ------------------------------------------------------------------ B: YouTube income into the Sheet
++def _revenue_query(monkeypatch, rows, calls=None):
++    def q(start, end, metrics, dims="creatorContentType"):
++        if calls is not None:
++            calls.append((start, end, metrics, dims))
++        assert "estimatedRevenue" in metrics, metrics
++        return None if rows is None else {"rows": rows}
++    monkeypatch.setattr(ypp, "_query", q)
++    return q
++
++
++def test_b_one_estimate_row_for_last_month_in_rupees(monkeypatch, setting):
++    setting("USD_INR", "100")
++    calls = []
++    _revenue_query(monkeypatch, [["videoOnDemand", 10.0], ["shorts", 2.5]], calls)
++    got = G.fetch_youtube_revenue(NOW)
++    assert got == pytest.approx(1250.0), got
++    assert calls == [("2026-11-01", "2026-11-30", "estimatedRevenue", "creatorContentType")], calls
++    rows = core.store().rows("Revenue_Log")
++    assert len(rows) == 1 and rows[0]["month"] == "2026-11", rows
++    assert float(rows[0]["inr_received"]) == pytest.approx(1250.0), rows
++    assert "estimat" in (rows[0].get("source", "") + " " + rows[0].get("note", "")).lower(), rows
++
++
++def test_b_never_twice_for_a_month(monkeypatch, setting):
++    setting("USD_INR", "100")
++    calls = []
++    _revenue_query(monkeypatch, [["videoOnDemand", 10.0]], calls)
++    assert G.fetch_youtube_revenue(NOW) == pytest.approx(1000.0)
++    assert G.fetch_youtube_revenue(NOW + dt.timedelta(days=2)) is None
++    assert len(calls) == 1 and len(core.store().rows("Revenue_Log")) == 1
++
++
++def test_b_a_row_the_owner_typed_is_never_written_over(monkeypatch, setting):
++    setting("USD_INR", "100")
++    core.store().append("Revenue_Log", [{"month": "2026-11", "source": "", "inr_received": "5000", "note": ""}])
++    calls = []
++    _revenue_query(monkeypatch, [["videoOnDemand", 10.0]], calls)
++    assert G.fetch_youtube_revenue(NOW) is None
++    assert calls == [], calls
++    rows = core.store().rows("Revenue_Log")
++    assert len(rows) == 1 and rows[0]["inr_received"] == "5000", rows
++
++
++def test_b_nothing_while_the_channel_earns_nothing_or_youtube_refuses(monkeypatch, setting):
++    setting("USD_INR", "100")
++    _revenue_query(monkeypatch, [["videoOnDemand", 0.0], ["shorts", 0.0]])
++    assert G.fetch_youtube_revenue(NOW) is None
++    assert core.store().rows("Revenue_Log") == []
++
++
++def test_b_youtube_refusing_writes_nothing_and_is_not_asked_twice(monkeypatch, setting):
++    setting("USD_INR", "100")
++    calls = []
++    _revenue_query(monkeypatch, None, calls)
++    assert G.fetch_youtube_revenue(NOW) is None
++    assert G.fetch_youtube_revenue(NOW + dt.timedelta(days=1)) is None
++    assert calls and len(calls) == 1 and core.store().rows("Revenue_Log") == []
++
++
++def test_b_nothing_before_the_3rd(monkeypatch, setting):
++    setting("USD_INR", "100")
++    calls = []
++    _revenue_query(monkeypatch, [["videoOnDemand", 10.0]], calls)
++    assert G.fetch_youtube_revenue(dt.datetime(2026, 12, 2, 12, 0, tzinfo=dt.timezone.utc)) is None
++    assert calls == [] and core.store().rows("Revenue_Log") == []
++
++
++def test_b_a_crash_during_the_ask_still_asks_once_and_writes_nothing(monkeypatch, setting):
++    setting("USD_INR", "100")
++    calls = []
++
++    def boom(start, end, metrics, dims="creatorContentType"):
++        calls.append(start)
++        raise RuntimeError("the job died here")
++
++    monkeypatch.setattr(ypp, "_query", boom)
++    assert G.fetch_youtube_revenue(NOW) is None
++    assert G.fetch_youtube_revenue(NOW + dt.timedelta(days=1)) is None
++    assert len(calls) == 1 and core.store().rows("Revenue_Log") == []
++
++
++def test_b_an_estimate_never_raises_the_cap_above_the_ceiling(setting):
++    setting("BUDGET_MODE", "growth"); setting("BUDGET_FLOOR_INR", "5000"); setting("BUDGET_CEILING_INR", "6000")
++    setting("REVENUE_SHARE", "0.10"); setting("GROWTH_REVENUE_SHARE", "0.25"); setting("BREAKOUT_FUND_ON", "FALSE")
++    last = (core.now_utc().replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
++    core.store().append("Revenue_Log", [{"month": last, "source": "YouTube Analytics (estimate)",
++                                          "inr_received": "100000", "note": "estimate by YouTube"}])
++    assert G.last_month_revenue() == pytest.approx(100000.0)      # the estimate is read as last month's revenue
++    assert G.cap_inr() == pytest.approx(6000.0), G.cap_inr()      # ...but never above the ceiling, growth share and all
++
++
++# ------------------------------------------------------------------ C: a claim that blocks nothing
++def _seed_claim_films():
++    core.store().append("Specials", [
++        {"ts": _days_ago(40), "id": "SC1", "kind": "short", "title": "Claimed film", "yt_id": "v_claim", "status": "POSTED"},
++        {"ts": _days_ago(40), "id": "SE1", "kind": "short", "title": "Earning film", "yt_id": "v_earn", "status": "POSTED"},
++        {"ts": _days_ago(40), "id": "SC2", "kind": "short", "title": "Quiet film", "yt_id": "v_quiet", "status": "POSTED"},
++    ])
++
++
++def _claim_query(monkeypatch, per_video, channel=3.5):
++    def q(start, end, metrics, dims="creatorContentType"):
++        if dims == "video":
++            assert "estimatedRevenue" in metrics and "views" in metrics, metrics
++            return {"rows": per_video}
++        assert "estimatedRevenue" in metrics, metrics
++        return {"rows": [["videoOnDemand", channel]]}
++    monkeypatch.setattr(ypp, "_query", q)
++
++
++def _claim_cards():
++    return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "copyright_claim"]
++
++
++def test_c_one_card_for_a_public_film_with_views_and_exactly_no_income(monkeypatch):
++    _seed_claim_films()
++    _claim_query(monkeypatch, [["v_claim", 1500, 0.0], ["v_earn", 2000, 3.5], ["v_quiet", 999, 0.0], ["v_unknown", 5000, 0.0]])
++    assert ypp.claim_watch(NOW) == ["v_claim"]
++    cards = _claim_cards()
++    assert len(cards) == 1, cards
++    text = cards[0]["text"]
++    assert "Claimed film" in text and "copyright claim" in text and "studio.youtube.com/video/v_claim/copyright" in text, text
++    assert "If you do nothing" in text and "nothing else changes" in text, text
++    assert ypp.claim_watch(NOW + dt.timedelta(days=7)) == [] and len(_claim_cards()) == 1
++    assert NT.KINDS["copyright_claim"] == (NT.CARD, "needs") and NT.REASONS["copyright_claim"] == NT.ONLY_HE
++    assert 3 < len(NT.NAMES["copyright_claim"]) <= 24
++
++
++def test_c_exactly_1000_views_counts(monkeypatch):
++    _seed_claim_films()
++    _claim_query(monkeypatch, [["v_claim", 1000, 0], ["v_earn", 10, 0.25]])
++    assert ypp.claim_watch(NOW) == ["v_claim"] and len(_claim_cards()) == 1
++
++
++def test_c_no_card_before_the_channel_has_earned_something(monkeypatch):
++    _seed_claim_films()
++    _claim_query(monkeypatch, [["v_claim", 5000, 0.0], ["v_earn", 5000, 0.0]], channel=0.0)
++    assert ypp.claim_watch(NOW) == [] and _claim_cards() == []
++
++
++def test_c_a_missing_revenue_figure_is_never_read_as_zero(monkeypatch):
++    _seed_claim_films()
++    _claim_query(monkeypatch, [["v_claim", 5000], ["v_earn", 5000, 1.0]])
++    assert ypp.claim_watch(NOW) == [] and _claim_cards() == []
+diff --git a/tests/test_v12_owner.py b/tests/test_v12_owner.py
+index aed11f9..ffa2a70 100644
+--- a/tests/test_v12_owner.py
++++ b/tests/test_v12_owner.py
+@@ -1032,8 +1032,8 @@ def test_every_decision_has_a_plain_name():
+     its own word with spaces."""
+     asked = [k for k, (c, _g) in NT.KINDS.items() if c in (NT.ALARM, NT.HOLD, NT.CARD)]
+     # the open rows, 23 Dec 2026: row 8 brings drive_full, row 11 film_changed, row 12 fact_wrong, row 13 sheet_full, row 17 backup_bad (CARD, needs), row 9 takes owed_money away: 83 -> 87; the reader of pull request 63: + repair_waiting and api_audit_wait (CARD, his) 87 -> 89, pins moved by design
+-    # the years, 24 Dec 2026 (BUILD_LIST rows 25 to 29): + push_end, judge_small, month_card, posting_rest and half_year (CARD) 90 -> 95, and plan_turn (an INFORM line with a name); + money_cell (CARD) 95 -> 96; + post_film (CARD, row B22) 96 -> 97; 26 Dec 2026: + hit_lead, studio_week (job 65) and paused_bad (CARD) 97 -> 100; + end_screen (CARD, 26 Dec 2026) 100 -> 101; + cover_swap (clickrules: the second cover of a long film) 101 -> 102
+-    assert len(asked) == 102 and "input_unread" in asked and set(NT.NAMES) == set(asked) | {"channel_text", "cold_start", "judge_void", "plan_turn", "scene_wait"}, sorted(set(asked) ^ set(NT.NAMES))      # T11/T12 of job 26: + door_private (HOLD) 80 -> 81, P1 follow-up: + owed_money (CARD, money) 81 -> 82, P1 B: + google_proof (CARD, money) 82 -> 83, 22 Dec 2026: + wa_currency (CARD) 83 -> 84, and judge_void (an INFORM line with a plain name of its own, as cold_start), pins moved by design      # 21E (Duet E1-2; DASH1 0015 took "lapsed" out of the table): cold_start (UPDATE 1 U5) is an INFORM row with a plain name of its own      # the join: + shorts_kept (the MEND list's card: Shorts are being kept), 71 -> 72; U1b finding 4: 49 -> 50; DRAWN-b L3 look_hold: 50 -> 51 (re-counted on the U1 stack, RB-U1-d)      # RB-U2-V4c: V4c adds audit_p0 (HOLD, step 13) and feature_b (CARD, step 16): 51 -> 53 (a pin moved BY DESIGN; V4c on its own base: 48 -> 50)      # RB-U3-DRIFT-1: DRIFT adds watch_blind (CARD, the outside check that could not look twice): 53 -> 54 (a pin moved BY DESIGN; DRIFT on its own base: 49 -> 50)      # RB-U3-DRIFT-2: DRIFT-2 adds text_model_new and model_preview_only (both CARD): 54 -> 56 (a pin moved BY DESIGN; DRIFT-2 on its own base: 50 -> 52)      # RB-U3-DRIFT-3: DRIFT-3 adds text_model_price (CARD): 56 -> 57 (a pin moved BY DESIGN; DRIFT-3 on its own base: 52 -> 53)      # RB-U3-DRIFT-6: DRIFT-5 adds text_model_switch, text_model_back, model_rerouted and DRIFT-6 adds api_drift, search_lost (all CARD): 57 -> 62 (a pin moved BY DESIGN; DRIFT-6 on its own base: 53 -> 58)      # RB-U3-DRIFT-7: DRIFT-7 adds yt_quota (CARD): 62 -> 63 (a pin moved BY DESIGN; DRIFT-7 on its own base: 58 -> 59)      # RB-U3-DRIFT-8: DRIFT-8 adds google_testing and token_undated (CARD): 63 -> 65 (a pin moved BY DESIGN; DRIFT-8 on its own base: 59 -> 61)      # RB-U3-DRIFT-9: DRIFT-9 adds voice_gone and clip_family_new (CARD): 65 -> 67 (a pin moved BY DESIGN; DRIFT-9 on its own base: 61 -> 63)      # RB-U3-DRIFT-10: DRIFT-10 adds google_signin_dead (CARD, a Google sign-in that stopped): 67 -> 68 (a pin moved BY DESIGN; DRIFT-10 on its own base: 63 -> 64)      # RB-B10I-3: B10 step 11 adds duty (CARD, a dated duty of his, in WAITS - whatifs/org/duties.py): 68 -> 69 (a pin moved BY DESIGN; B10 on its own base: 68 -> 69)      # JOB 4B F3: short_title 69 -> 70; F4: voice_trial 70 -> 71      # tools V5: voice_budget (CARD, the budget card of the new voice and sound): the tools join 72 -> 73 (a pin moved BY DESIGN; on its own base 71 -> 72)      # TOOLS I2 (item 630, AMENDMENT 1): build_wait (CARD, a build that waits for the 1st): the tools join 73 -> 74 (a pin moved BY DESIGN; on its own base 71 -> 72)      # ROLES B5 (item 639): push (CARD, the push's one card): the tools join 74 -> 75 (a pin moved BY DESIGN; on its own base 71 -> 72)      # JOB 19 (1): + recharge (CARD, a provider says its balance ran out): 75 -> 76 (a pin moved BY DESIGN; Duet's 847c53e on its base: 72 -> 73)      # TOOLS JOIN PART B (the join): R's recharge AND M's budget (the tools join part B h2: the one plain line while a tool waits for money) both: 76 -> 77 (a pin moved BY DESIGN at the join; each on its own base 75 -> 76)      # REST W4: + old_private (78), a pin moved by design      # T27b of job 26: + credit_pays (80), a pin moved by design; JOB 34A A1 (the desk's ruling: his ONE tap): the second tap's kind credit_pays is gone 82 -> 81; STAGE 1 ruling 9 (a): + google_credit (CARD, money: his one claim tap of the Ultra credit) 81 -> 82, a pin moved by design; group 2b (23 Dec): the kinds of both sides together, 86 of group 2 + backup_bad, drive_full, fact_wrong, film_changed, sheet_full - owed_money = 90
++    # the years, 24 Dec 2026 (BUILD_LIST rows 25 to 29): + push_end, judge_small, month_card, posting_rest and half_year (CARD) 90 -> 95, and plan_turn (an INFORM line with a name); + money_cell (CARD) 95 -> 96; + post_film (CARD, row B22) 96 -> 97; 26 Dec 2026: + hit_lead, studio_week (job 65) and paused_bad (CARD) 97 -> 100; + end_screen (CARD, 26 Dec 2026) 100 -> 101; + cover_swap (clickrules: the second cover of a long film) 101 -> 102; + copyright_claim (27 Dec 2026) 102 -> 103
++    assert len(asked) == 103 and "input_unread" in asked and set(NT.NAMES) == set(asked) | {"channel_text", "cold_start", "judge_void", "plan_turn", "scene_wait"}, sorted(set(asked) ^ set(NT.NAMES))      # T11/T12 of job 26: + door_private (HOLD) 80 -> 81, P1 follow-up: + owed_money (CARD, money) 81 -> 82, P1 B: + google_proof (CARD, money) 82 -> 83, 22 Dec 2026: + wa_currency (CARD) 83 -> 84, and judge_void (an INFORM line with a plain name of its own, as cold_start), pins moved by design      # 21E (Duet E1-2; DASH1 0015 took "lapsed" out of the table): cold_start (UPDATE 1 U5) is an INFORM row with a plain name of its own      # the join: + shorts_kept (the MEND list's card: Shorts are being kept), 71 -> 72; U1b finding 4: 49 -> 50; DRAWN-b L3 look_hold: 50 -> 51 (re-counted on the U1 stack, RB-U1-d)      # RB-U2-V4c: V4c adds audit_p0 (HOLD, step 13) and feature_b (CARD, step 16): 51 -> 53 (a pin moved BY DESIGN; V4c on its own base: 48 -> 50)      # RB-U3-DRIFT-1: DRIFT adds watch_blind (CARD, the outside check that could not look twice): 53 -> 54 (a pin moved BY DESIGN; DRIFT on its own base: 49 -> 50)      # RB-U3-DRIFT-2: DRIFT-2 adds text_model_new and model_preview_only (both CARD): 54 -> 56 (a pin moved BY DESIGN; DRIFT-2 on its own base: 50 -> 52)      # RB-U3-DRIFT-3: DRIFT-3 adds text_model_price (CARD): 56 -> 57 (a pin moved BY DESIGN; DRIFT-3 on its own base: 52 -> 53)      # RB-U3-DRIFT-6: DRIFT-5 adds text_model_switch, text_model_back, model_rerouted and DRIFT-6 adds api_drift, search_lost (all CARD): 57 -> 62 (a pin moved BY DESIGN; DRIFT-6 on its own base: 53 -> 58)      # RB-U3-DRIFT-7: DRIFT-7 adds yt_quota (CARD): 62 -> 63 (a pin moved BY DESIGN; DRIFT-7 on its own base: 58 -> 59)      # RB-U3-DRIFT-8: DRIFT-8 adds google_testing and token_undated (CARD): 63 -> 65 (a pin moved BY DESIGN; DRIFT-8 on its own base: 59 -> 61)      # RB-U3-DRIFT-9: DRIFT-9 adds voice_gone and clip_family_new (CARD): 65 -> 67 (a pin moved BY DESIGN; DRIFT-9 on its own base: 61 -> 63)      # RB-U3-DRIFT-10: DRIFT-10 adds google_signin_dead (CARD, a Google sign-in that stopped): 67 -> 68 (a pin moved BY DESIGN; DRIFT-10 on its own base: 63 -> 64)      # RB-B10I-3: B10 step 11 adds duty (CARD, a dated duty of his, in WAITS - whatifs/org/duties.py): 68 -> 69 (a pin moved BY DESIGN; B10 on its own base: 68 -> 69)      # JOB 4B F3: short_title 69 -> 70; F4: voice_trial 70 -> 71      # tools V5: voice_budget (CARD, the budget card of the new voice and sound): the tools join 72 -> 73 (a pin moved BY DESIGN; on its own base 71 -> 72)      # TOOLS I2 (item 630, AMENDMENT 1): build_wait (CARD, a build that waits for the 1st): the tools join 73 -> 74 (a pin moved BY DESIGN; on its own base 71 -> 72)      # ROLES B5 (item 639): push (CARD, the push's one card): the tools join 74 -> 75 (a pin moved BY DESIGN; on its own base 71 -> 72)      # JOB 19 (1): + recharge (CARD, a provider says its balance ran out): 75 -> 76 (a pin moved BY DESIGN; Duet's 847c53e on its base: 72 -> 73)      # TOOLS JOIN PART B (the join): R's recharge AND M's budget (the tools join part B h2: the one plain line while a tool waits for money) both: 76 -> 77 (a pin moved BY DESIGN at the join; each on its own base 75 -> 76)      # REST W4: + old_private (78), a pin moved by design      # T27b of job 26: + credit_pays (80), a pin moved by design; JOB 34A A1 (the desk's ruling: his ONE tap): the second tap's kind credit_pays is gone 82 -> 81; STAGE 1 ruling 9 (a): + google_credit (CARD, money: his one claim tap of the Ultra credit) 81 -> 82, a pin moved by design; group 2b (23 Dec): the kinds of both sides together, 86 of group 2 + backup_bad, drive_full, fact_wrong, film_changed, sheet_full - owed_money = 90
+     for k in asked:
+         n = NT.name(k); assert n == NT.NAMES[k] and 3 < len(n) <= 24 and "_" not in n and n[0].isupper(), (k, n)
+     assert NT.name("floor_eye") == "Watch before it posts" and NT.name("hd_blocked") == "Video kept private" and NT.name("ypp_tier") == "Apply for monetisation"
+diff --git a/whatifs/core.py b/whatifs/core.py
+index d7d4ccc..e959f94 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1012,6 +1012,7 @@ DEFAULTS = {
+  "GROWTH_AUTO_ON": ("TRUE", "v9.4a: Growth mode switches on by itself in a month after revenue was logged"),
+  "BUDGET_MODE_TAPPED": ("FALSE", "REST W2 (the desk's ruling, 13 Dec 2026): TRUE after his tap on Runway or Standard - GROWTH_AUTO_ON never moves a mode he tapped; his tap on Growth sets it FALSE (the mode follows the revenue again)"),
+  "GROWTH_REVENUE_SHARE": ("0.25", "v9.4a: in Growth mode this share of last month's revenue is added on top of the cap"),
++ "REVENUE_YT_ASKED": ("", "27 Dec 2026: the month (YYYY-MM) whose YouTube estimatedRevenue governor.fetch_youtube_revenue already asked for, written before the ask so a crash never asks or writes twice for that month; a row the owner typed for the month is never over-written either way"),
+  "RUNWAY_CAP_INR": ("2400", "v9.4a: the cap in Runway mode"),
+  "RUNWAY_PUBLISH_DAYS": ("Sat", "v9.4a: publishing days in Runway mode (one long video a week)"),
+  "STANDARD_MAX_LONG_PER_MONTH": ("4", "Old road, retired 26 December 2026 (it counts the older long videos; the drawn story films have COMIC_FILMS_MONTH and the money's own doors): Standard makes at most this many long videos a month (owner, 10 Nov 2026: 4 - each one built to break out; the Shorts and the spin-offs carry the volume)"),
+diff --git a/whatifs/governor.py b/whatifs/governor.py
+index 8053fc2..468e689 100644
+--- a/whatifs/governor.py
++++ b/whatifs/governor.py
+@@ -1,6 +1,6 @@
+ """The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. See docs/CURRENT/SYSTEM.md."""
+ import contextlib, datetime as dt, json, re, threading
+-from whatifs.core import DEFAULTS, S, store, month_spend, unread_costs, lifetime_spend_usd, now_utc, set_setting, log, month_key
++from whatifs.core import DEFAULTS, S, store, month_spend, unread_costs, lifetime_spend_usd, now_utc, set_setting, log, month_key, scrub
+ 
+ 
+ def money_num(s):
+@@ -9,13 +9,65 @@ def money_num(s):
+     try: return float(t) if t not in ("", ".", "-") else 0.0
+     except Exception: return 0.0
+ 
+-def last_month_revenue():
+-    last = (now_utc().replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
+-    rec = 0.0
++def _estimate_row(r):
++    """Is this Revenue_Log row one of ours, marked as an estimate by YouTube (its source or note says so)?"""
++    return "estimat" in f"{r.get('source') or ''} {r.get('note') or ''}".lower()
++
++def _last_month_parts(now=None):
++    """(typed, estimated) rupees of last month on Revenue_Log: money he typed himself, and the estimate rows fetch_youtube_revenue writes."""
++    last = ((now or now_utc()).replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
++    typed = est = 0.0
+     for r in store().rows("Revenue_Log"):
+         if month_key(r.get("month", "")) == last:
+-            rec += money_num(r.get("inr_received"))
+-    return rec
++            if _estimate_row(r): est += money_num(r.get("inr_received"))
++            else: typed += money_num(r.get("inr_received"))
++    return typed, est
++
++def last_month_revenue():
++    typed, est = _last_month_parts()
++    return typed + est
++
++def fetch_youtube_revenue(now=None):
++    """Once a month, from the 3rd on, for the month before: YouTube Analytics' estimatedRevenue for that month,
++    in rupees at USD_INR (whatifs/dollar.py keeps that cell), as ONE Revenue_Log row marked as an estimate by
++    YouTube. Never twice for a month: the month is written to REVENUE_YT_ASKED before YouTube is asked, so a
++    crash during the ask still asks once, and Revenue_Log itself is read again before anything is written.
++    Never over a row the owner typed for that month; nothing at all while the channel earns nothing, YouTube
++    refuses, or no figure can be read. Returns the rupees written, else None."""
++    now = now or now_utc()
++    if now.day < 3: return None
++    prev = now.replace(day=1) - dt.timedelta(days=1); target = prev.strftime("%Y-%m")
++    st = store()
++    if any(month_key(r.get("month", "")) == target for r in st.rows("Revenue_Log")):
++        return None
++    if str(S("REVENUE_YT_ASKED") or "").strip() == target:
++        log(f"last month's YouTube income estimate ({target}) was already asked for: nothing is asked or written twice"); return None
++    try: set_setting("REVENUE_YT_ASKED", target)
++    except Exception as e: log(f"the month {target} could not be marked as asked ({scrub(e)[:100]}): Revenue_Log is still read before any write", "WARN")
++    from whatifs import ypp as YPP
++    try: q = YPP._query(f"{target}-01", prev.strftime("%Y-%m-%d"), "estimatedRevenue", dims="creatorContentType")
++    except Exception as e: log(f"last month's YouTube income estimate ({target}) was not read ({scrub(e)[:100]}): nothing is written", "WARN"); return None
++    if q is None: log(f"last month's YouTube income estimate ({target}) was not read: YouTube refused the request, so nothing is written", "WARN"); return None
++    rows = q.get("rows") or []
++    if not rows:
++        log(f"last month's YouTube income estimate ({target}) gave no figure: nothing is written", "WARN" if not YPP.FAKE else "INFO"); return None
++    total = 0.0
++    for row in rows:
++        if not row: log(f"last month's YouTube income estimate ({target}) could not be read whole: nothing is written", "WARN"); return None
++        try: total += float(row[-1])
++        except (TypeError, ValueError, IndexError): log(f"last month's YouTube income estimate ({target}) could not be read whole: nothing is written", "WARN"); return None
++    if total <= 0:
++        log(f"last month's YouTube income estimate ({target}) is $0: the channel earned nothing, so no row is written"); return None
++    fx = S("USD_INR", float)
++    if not fx or fx <= 0: log(f"last month's YouTube income estimate ({target}) cannot be turned into rupees: no dollar rate stands in USD_INR, so nothing is written", "WARN"); return None
++    inr = round(total * fx, 2)
++    if any(month_key(r.get("month", "")) == target for r in st.rows("Revenue_Log")): return None
++    row = {"month": target, "source": "YouTube Analytics (estimate)", "inr_received": f"{inr:.2f}",
++           "note": f"estimatedRevenue for {target} from YouTube Analytics, converted at Rs {fx:g} per dollar; an estimate by YouTube, not money received"}
++    try: st.append("Revenue_Log", [row])
++    except Exception as e: log(f"last month's YouTube income estimate ({target}) could not be written ({scrub(e)[:100]})", "WARN"); return None
++    log(f"last month's YouTube income estimate ({target}) written to Revenue_Log: Rs {inr:,.2f}", public=f"last month's YouTube income estimate written: Rs {inr:,.0f}")
++    return inr
+ 
+ def budget_mode():
+     """v9.4a (K124): 'runway' only when the owner chose it (one tap); 'growth' by itself when last month had revenue (GROWTH_AUTO_ON); else 'standard'.
+@@ -143,13 +195,13 @@ def record_month_close():
+         if str(S(k) or "") != v: set_setting(k, v)                     # THIRD PR T13: written only when it changed (unchanged, an idle tick spent 4 Sheet requests on it)
+ 
+ def cap_inr():
+-    rec = last_month_revenue()
+-    base = min(S("BUDGET_CEILING_INR", float), max(S("BUDGET_FLOOR_INR", float), rec * S("REVENUE_SHARE", float)))
++    typed, est = _last_month_parts(); rec = typed + est
++    base = min(S("BUDGET_CEILING_INR", float), max(S("BUDGET_FLOOR_INR", float), rec * S("REVENUE_SHARE", float)))      # an estimate counts here only inside the floor-ceiling clamp: it never raises the cap above BUDGET_CEILING_INR
+     ov = month_override_inr()
+     if ov is not None: base = ov                                                              # v11: the owner's one-month cap
+     mode = budget_mode()
+     if mode == "runway": return _allin_clamp(min(base, S("RUNWAY_CAP_INR", float)), ov)
+-    if mode == "growth": return _allin_clamp(_push_clamp(base + max(0.0, rec) * S("GROWTH_REVENUE_SHARE", float) + breakout_fund_inr()), ov)   # revenue funds extra on top of the cap
++    if mode == "growth": return _allin_clamp(_push_clamp(base + max(0.0, typed) * S("GROWTH_REVENUE_SHARE", float) + breakout_fund_inr()), ov)   # typed revenue funds extra on top of the cap; an estimate never does
+     return _allin_clamp(_push_clamp(base + breakout_fund_inr()), ov)                                     # v11: the carried-in breakout fund (breakout use only)
+ 
+ def _allin_clamp(c, ov):
+diff --git a/whatifs/manage.py b/whatifs/manage.py
+index 8044889..1aaa51a 100644
+--- a/whatifs/manage.py
++++ b/whatifs/manage.py
+@@ -1315,6 +1315,8 @@ def learn():
+             except Exception as x: log(f"viewer questions not collected: {scrub(x)[:120]}", "WARN")
+             try: from whatifs import ypp as YPPW; YPPW.check()                   # v10.1 (K148): the 500-tier watch
+             except Exception as x: log(f"500-tier watch skipped: {scrub(x)[:120]}", "WARN")
++            try: from whatifs import ypp as YPPW; YPPW.claim_watch()              # 27 Dec 2026: a claim that blocks nothing but takes a film's income, one card a film
++            except Exception as x: log(f"claim watch skipped: {scrub(x)[:120]}", "WARN")
+             try: from whatifs import steward as STWD; STWD.watch()               # v10.1 (K150): retirements and newer models (free)
+             except Exception as x: log(f"model watch skipped: {scrub(x)[:120]}", "WARN")
+             if not paused(): alone("model test", lambda: STWD.test_candidates())  # the automatic test costs money: never while PAUSED
+@@ -2631,6 +2633,8 @@ def _recharge_html(due, notes, tail=""):
+ 
+ def money_check():
+     JOB["name"] = "money"; msgs = []; due = []; advised = S("RECHARGE_ADVICE_ON", bool) and str(S("ADVICE_MONTH") or "") == now_utc().strftime("%Y-%m")      # v12 V4c step 15 (CR-H15 R-A): the reminder stops only once this month's advice was told
++    try: G.fetch_youtube_revenue()      # 27 Dec 2026: once a month from the 3rd, last month's YouTube income estimate into Revenue_Log (never twice, never over a row he typed)
++    except Exception as x: log(f"YouTube income estimate skipped: {scrub(x)[:120]}", "WARN")
+     from whatifs.dash import RECHARGE, recharge_urls             # dashboard redesign: each service's name and recharge page from the ONE table (the cell RECHARGE_URLS may replace a page)
+     urls = recharge_urls()
+     failure_watch()
+diff --git a/whatifs/notify.py b/whatifs/notify.py
+index e4aaf66..1b5c750 100644
+--- a/whatifs/notify.py
++++ b/whatifs/notify.py
+@@ -51,6 +51,7 @@ KINDS = {
+     **_kinds(CARD, "needs", "repair_waiting", "api_audit_wait"),      # 23 Dec 2026 (the reader of pull request 63): a repair that waits for his Merge or did not come off, and Google's audit answer he writes in his Sheet - his, so a card and a mail
+     **_kinds(CARD, "needs", "wa_currency"),      # 22 Dec 2026: his WhatsApp account at Meta is not in rupees (wa.currency_watch): told once, no clock, it leaves by itself once the account is in rupees
+     **_kinds(CARD, "needs", "hit_lead", "studio_week"),      # JOB 65 parts 5 and 6: a hit's one card (its Related video in Studio), and the weekly look into Studio for a warning, a claim or a message
++    **_kinds(CARD, "needs", "copyright_claim"),      # 27 Dec 2026: a film with views and exactly $0 while the channel earned may carry a claim that blocks nothing (ypp.claim_watch, weekly)
+     **_kinds(CARD, "needs", "post_film"),        # row B22 (24 Dec 2026): a finished film a person posts with the YouTube app (cell POST_BY_HAND_ON): it closes once YouTube shows the film
+     **_kinds(CARD, "needs", "cover_swap"),      # 26 Dec 2026 (clickrules): a long film's showings and clicks could not be read - one tap shows its second cover; silence keeps the first
+     **_kinds(CARD, "needs", "old_private"),      # REST W4: a video passed over for its age - Publish it / Leave it private; silence does nothing (OLD_KIND)
+@@ -98,7 +99,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
+     "contract_hold": "Video held: a check", "floor_hold": "Video held: first view", "look_hold": "Video held: its look", "special_review": "Waits for your review", "hd_blocked": "Video kept private", "door_private": "Video still on its clock", "judge_void": "Nothing made until the judge is ready", "scene_wait": "Shorts wait for a scene",
+     "org_lever": "A setting needs your OK", "api_audit": "YouTube audit form", "api_audit_wait": "Google's audit answer", "repair_waiting": "A repair needs you", "ypp_tier": "Apply for monetisation",
+     "bakeoff": "Pick the better model", "breakout": "A video is taking off", "expiry": "Something expires soon", "build_ready": "A change is ready",
+-    "ladder": "The next long video", "occasion": "An occasion special", "replan": "The week's plan", "linkpack": "Link Shorts to videos", "hit_lead": "A hit: link a 2nd film", "studio_week": "Look into Studio",
++    "ladder": "The next long video", "occasion": "An occasion special", "replan": "The week's plan", "linkpack": "Link Shorts to videos", "hit_lead": "A hit: link a 2nd film", "studio_week": "Look into Studio", "copyright_claim": "A copyright claim?",
+     "model_dead": "A model stopped working", "style_pick": "Pick the show's look", "visual_idea": "A visual idea", "creative_review": "Review the new video",
+     "floor_eye": "Watch before it posts", "special_ready": "Your new Short is ready", "maker_line": "Your line for the film", "owner_verdict": "Your verdict",
+     "org_stuck": "A department is stuck", "pin_comment": "Pin a comment", "title_pick": "Pick title + thumbnail", "short_title": "Pick a Short's title", "script_preview": "A script preview",
+@@ -199,7 +200,7 @@ ONLY_HE, HIS_MONEY, HIS_EYE, STOPPED, OWN = "only_he", "his_money", "his_eye", "
+ REASONS = {
+     **{k: ONLY_HE for k in ("kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "input_unread", "expiry", "recharge", "drive_full", "film_changed", "sheet_full", "backup_bad", "google_credit", "google_proof", "google_testing", "google_signin_dead", "token_undated",
+                             "hd_blocked", "door_private", "api_audit", "ypp_tier", "duty", "topup", "advice", "credit_expiry", "credit_line", "balance_empty", "balance_low", "month_card", "posting_rest",
+-                            "paused_bad", "repair_waiting", "api_audit_wait", "wa_currency", "post_film", "hit_lead", "studio_week", "channel_text", "cover_swap", "go_back", "monthly_fault", "google_cap")},      # the last three: kinds of the branches joined after this one
++                            "paused_bad", "repair_waiting", "api_audit_wait", "wa_currency", "post_film", "hit_lead", "studio_week", "copyright_claim", "channel_text", "cover_swap", "go_back", "monthly_fault", "google_cap")},      # the last three: kinds of the branches joined after this one
+     **{k: HIS_MONEY for k in ("money_stop", "budget", "budget_all", "voice_budget", "push", "push_end", "judge_small", "money_cell", "half_year", "org_lever", "budget_pct")},
+     **{k: HIS_EYE for k in ("contract_hold", "floor_hold", "look_hold", "special_review", "creative_review", "floor_eye", "special_ready",
+                            "fact_wrong", "scene_wait")},      # scene_wait: no Short before he felt a scene (item 1081) - an INFORM line told once, never counted as "Needs you", never said again
+diff --git a/whatifs/plain.py b/whatifs/plain.py
+index f19649e..263a63d 100644
+--- a/whatifs/plain.py
++++ b/whatifs/plain.py
+@@ -130,7 +130,7 @@ TABLE = {
+     "balance_low": (MONEY, "{name} runs low", "recharge it on its own page, then tell the dashboard", "what you add", "{until_line}"),
+ }
+ DASH_KINDS = ("merge", "pick", "sheets", "balance_empty", "balance_low")      # rows the dashboard builds itself
+-BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "drive_full", "film_changed", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic", "end_screen")      # a card whose act is one link he must open
++BY_LINK = ("kids_flag", "uploads_private", "hd_blocked", "door_private", "api_audit", "recharge", "drive_full", "film_changed", "ypp_tier", "expiry", "google_testing", "google_signin_dead", "prepublic", "end_screen", "copyright_claim")      # a card whose act is one link he must open
+ 
+ def labels(row):
+     """The card's own button labels, in order."""
+diff --git a/whatifs/scoreboard.py b/whatifs/scoreboard.py
+index 4841369..8b9b75d 100644
+--- a/whatifs/scoreboard.py
++++ b/whatifs/scoreboard.py
+@@ -37,12 +37,14 @@ def _subs():
+ def read(now=None):
+     """{subs, hours, shorts_90, at}: the numbers the Partner Program counts, as YouTube's APIs give them today; None when YouTube refused."""
+     from whatifs import ypp
++    ypp._SUBS_READ.clear()
+     p = ypp.progress(now)
+     if p is None: log("the scoreboard was not read today: YouTube refused the request", "WARN"); return None      # v12 B8 (MISS 204)
+     hours = round(p["hours"] * S("SCOREBOARD_ELIGIBLE_PCT", float) / 100, 1)
+     try: views = ypp.views_28(now)      # finish-7dec 9a: the channel's views of 28 days for the dashboard; refused or unread -> "" on the row
+     except Exception as e: log(f"scoreboard: the channel's views were not read: {scrub(e)[:120]}", "WARN"); views = None
+-    return {"subs": _subs(), "hours": hours, "shorts_90": p["shorts_views_90d"], "views": views, "at": iso()}
++    subs = (ypp._SUBS_READ.get("subs") if ypp._SUBS_READ.get("live") else None) if ypp._SUBS_READ.get("day") == _day(now).isoformat() else _subs()      # progress already read the count (or found it on today's row): never a second call
++    return {"subs": subs, "hours": hours, "shorts_90": p["shorts_views_90d"], "views": views, "at": iso()}
+ 
+ def keep(now=None):
+     """One row for the UTC date (a second call on that date changes nothing). Called every day by the daily learning job (manage.learn)."""
+diff --git a/whatifs/ypp.py b/whatifs/ypp.py
+index c338b5a..06454d1 100644
+--- a/whatifs/ypp.py
++++ b/whatifs/ypp.py
+@@ -1,7 +1,7 @@
+ """The North-Star tracker: weekly YouTube Analytics progress toward the Partner Program thresholds. See docs/CURRENT/SYSTEM.md."""
+ from __future__ import annotations
+ import json, datetime as dt
+-from whatifs.core import S, log, store, iso, now_utc, FAKE, scrub, set_setting
++from whatifs.core import S, log, store, iso, now_utc, FAKE, scrub, set_setting, parse_iso, safe_rows
+ 
+ def _query(start, end, metrics, dims="creatorContentType"):
+     if FAKE: return {"rows": []}
+@@ -11,20 +11,141 @@ def _query(start, end, metrics, dims="creatorContentType"):
+                      "metrics": metrics, "dimensions": dims}, headers=gheaders(), timeout=30)
+     return r.json() if r.status_code < 300 else None      # v12 B8 (MISS 204): a refused request is no answer, never zeros
+ 
++_SUBS_READ = {}      # the subscriber reading progress() just made ({day, subs, live}), so scoreboard.read need not ask YouTube a second time
++
++def _when(v):
++    """A day on a Sheet row as a datetime (UTC), or None: a full time, a day alone, or text no day can be read from."""
++    if isinstance(v, dt.datetime): return v if v.tzinfo else v.replace(tzinfo=dt.timezone.utc)
++    s = str(v or "").strip()
++    if not s: return None
++    t = parse_iso(s)
++    if t: return t
++    try:
++        t = dt.datetime.fromisoformat(s.replace("Z", "+00:00")); return t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
++    except ValueError: pass
++    try: return dt.datetime.combine(dt.date.fromisoformat(s[:10]), dt.time(), dt.timezone.utc)
++    except ValueError: return None
++
++def _channel_subs(now):
++    """The channel's own subscriber count: today's Scoreboard row where one stands already, else the count
++    scoreboard reads from YouTube. None = it could not be read (never a made-up figure)."""
++    day = (now or now_utc()).astimezone(dt.timezone.utc).date().isoformat()
++    for r in sorted(safe_rows("Scoreboard"), key=lambda r: str(r.get("date") or ""), reverse=True):
++        if str(r.get("date") or "")[:10] != day: continue
++        try: v = int(float(str(r.get("subs") or "").strip()))
++        except (TypeError, ValueError): break
++        _SUBS_READ.clear(); _SUBS_READ.update(day=day, subs=v, live=True); return v
++    try:
++        from whatifs import scoreboard as SB
++        v = SB._subs()
++    except Exception as e:
++        log(f"ypp: the channel's subscriber count could not be read ({scrub(e)[:100]})", "WARN"); v = None
++    _SUBS_READ.clear(); _SUBS_READ.update(day=day, subs=v, live=v is not None); return v
++
++def _public_films(now=None):
++    """{YouTube id: {id, title, at}} of every public film: Episodes (LIVE/LIVE1 with its address), Specials
++    (POSTED with its address) and Stories (a story row by its Short on Specials, the same film there) - once
++    each, by the YouTube id. A row with an address but no live/posted word counts; a held, made or private one never does."""
++    now = now or now_utc(); out = {}
++    posted = {}
++    try:
++        from whatifs import ladder as LAD
++        posted = LAD.posted_at() or {}
++    except Exception: pass
++    specials = safe_rows("Specials"); by_id = {str(r.get("id")): r for r in specials if str(r.get("id") or "")}
++    def special_public(r):
++        st = str(r.get("status") or "").strip().upper()
++        return st.startswith("POSTED") or st in ("LIVE", "LIVE1", "")
++    def put(yt, fid, title, at):
++        yt = str(yt or "").strip()
++        if yt and yt not in out: out[yt] = {"id": str(fid or ""), "title": str(title or ""), "at": at}
++    for e in safe_rows("Episodes"):
++        st = str(e.get("status") or "").strip().upper()
++        if str(e.get("yt_id") or "").strip() and (st in ("LIVE", "LIVE1", "")):
++            put(e.get("yt_id"), e.get("episode_id"), e.get("title"), _when(e.get("public_at")) or _when(e.get("slot_et")) or _when(e.get("uploaded_at")))
++    for r in safe_rows("Stories"):
++        sp = by_id.get(str(r.get("short_id") or "").strip())
++        if sp is None or not special_public(sp): continue
++        put(sp.get("yt_id"), sp.get("id"), sp.get("title") or r.get("title"),
++            _when(posted.get(str(sp.get("id")))) or _when(sp.get("ts")) or _when(sp.get("made")) or _when(r.get("ts")))
++    for r in specials:
++        if not special_public(r): continue
++        put(r.get("yt_id"), r.get("id"), r.get("title"),
++            _when(posted.get(str(r.get("id")))) or _when(r.get("ts")) or _when(r.get("made")))
++    return out
++
+ def progress(now=None):
+     now = now or now_utc(); d = lambda n: (now - dt.timedelta(days=n)).strftime("%Y-%m-%d")
+     y = _query(d(365), d(0), "estimatedMinutesWatched,subscribersGained,subscribersLost")
+     if y is None: return None
+-    hours, subs = 0.0, 0
++    hours, gained_lost = 0.0, 0
+     for row in y.get("rows", []) or []:
+-        kind, mins, g, l = row[0], float(row[1]), int(row[2]), int(row[3]); subs += g - l
++        kind, mins, g, l = row[0], float(row[1]), int(row[2]), int(row[3]); gained_lost += g - l
+         if str(kind).lower() != "shorts": hours += mins / 60          # JOB 38 (G1): Google's docs list the value as SHORTS - either case is a Short
++    subs = _channel_subs(now)
++    if subs is None:
++        log("ypp: the channel's subscriber count could not be read, so subscribers gained minus lost over 365 days stands", "WARN"); subs = gained_lost
+     q = _query(d(90), d(0), "engagedViews")
+     if q is None: return None
+     shorts = sum(int(r[1]) for r in (q.get("rows") or []) if str(r[0]).lower() == "shorts")
+-    uploads = len([e for e in store().rows("Episodes") if e.get("yt_id") and str(e.get("slot_et", "")) >= d(90)])
++    uploads = sum(1 for f in _public_films(now).values() if f["at"] is not None and f["at"].date() >= (now - dt.timedelta(days=90)).date())
+     return {"subs": subs, "hours": round(hours, 1), "shorts_views_90d": shorts, "uploads_90d": uploads, "at": iso()}
+ 
++def claim_watch(now=None):
++    """Weekly: a public film with at least 1,000 views in its last 28 days and estimatedRevenue of exactly 0
++    for it, while the channel as a whole earned in the same days, may carry a claim that blocks nothing and
++    takes its income - ONE card a film, with its Studio copyright page. Nothing at all before the channel has
++    earned something in those days; a missing revenue figure is never read as 0. Returns the YouTube ids carded."""
++    now = now or now_utc(); start = (now - dt.timedelta(days=28)).strftime("%Y-%m-%d"); end = now.strftime("%Y-%m-%d")
++    try: q = _query(start, end, "views,estimatedRevenue", dims="video")
++    except Exception as e: log(f"the claim watch was not read: YouTube refused ({scrub(e)[:100]})", "WARN"); return []
++    if q is None: log("the claim watch was not read: YouTube refused the request", "WARN"); return []
++    rows = q.get("rows") or []
++    if not rows:
++        if not FAKE: log("the claim watch was not read: YouTube gave no numbers for the last 28 days", "WARN")
++        return []
++    per, total = {}, 0.0
++    for row in rows:
++        if not row: continue
++        yt = str(row[0] or "").strip()
++        if not yt: continue
++        views = rev = None
++        if len(row) >= 2:
++            try: views = float(row[1])
++            except (TypeError, ValueError): views = None
++        if len(row) >= 3:
++            try: rev = float(row[2]); total += rev
++            except (TypeError, ValueError): rev = None
++        per[yt] = (views, rev)
++    earned = total > 0
++    if not earned:
++        try: cq = _query(start, end, "estimatedRevenue", dims="creatorContentType")
++        except Exception as e: log(f"the claim watch was not read: the channel's income was refused ({scrub(e)[:100]})", "WARN"); return []
++        if cq is None: log("the claim watch was not read: the channel's income was refused", "WARN"); return []
++        for row in cq.get("rows") or []:
++            if not row: continue
++            try: total += float(row[-1])
++            except (TypeError, ValueError, IndexError): continue
++        earned = total > 0
++    if not earned: return []
++    films = _public_films(now)
++    already = {str(r.get("dedupe_key") or "") for r in safe_rows("Owner_Actions")}
++    out = []
++    for yt in sorted(per):
++        views, rev = per[yt]; film = films.get(yt)
++        if film is None or views is None or rev is None or views < 1000 or rev != 0.0: continue
++        key = f"copyright_claim|{yt}"
++        if key in already: continue
++        title = " ".join(str(film.get("title") or "").split()) or yt
++        text = (f"'{title}' may have a copyright claim that blocks nothing but takes all its income: {views:,.0f} views in the last 28 days and $0 estimated revenue, while the channel earned in the same days. "
++                f"Open https://studio.youtube.com/video/{yt}/copyright and look at Content, Restrictions: if a claim is shown there, dispute it only if you are sure the music and pictures are yours to use. "
++                "If you do nothing, the film stays up as it is, earns nothing, and nothing else changes.")
++        from whatifs import notify as NT
++        aid = NT.send("copyright_claim", text, [("Seen", "SEEN")], tier="week", default="nothing changes if you do nothing",
++                      episode=film.get("id") or "", expires_h=168, dedupe_key=key)
++        if aid: out.append(yt); already.add(key)
++    return out
++
+ def views_28(now=None):
+     """The channel's views a day over its last 28 PROCESSED days: ONE request of YouTube Analytics' channel report "User activity ... for
+     specific time periods" (dimension day, metric views) - one unit of the Analytics API's own quota ("Each API request that you make counts as
