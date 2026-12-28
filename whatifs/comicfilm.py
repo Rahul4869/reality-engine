@@ -1702,6 +1702,8 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
     from whatifs import viewer as VW
     if not VW.on() or p.get("viewer_done"): return None
     made, left, back = None, [], []
+    from whatifs import besidehit as BH
+    bh_done = False
     try:
         for rnd in range(VW.rounds() + 1):
             try: _pays(p, "the viewer's looks", VW.inr(v["seconds"]), "check")
@@ -1711,6 +1713,16 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
             if got.get("strongest") is not None: script["viewer_strongest"] = got["strongest"]
             if got.get("move"): p["move"] = got["move"]
             if isinstance(got.get("strips"), dict): script["told"] = sorted(int(r) for r in (got["strips"].get("told") or {}) if isinstance(r, int) or str(r).isdigit())
+            if not bh_done and rnd < VW.rounds() and BH.on():
+                bh_done = True
+                try:
+                    bh = BH.run(p, script, v, wd, film=os.path.join(wd, "film.mp4"),
+                                pay=lambda n: _pays(p, "the beside-hit look", n, "check"))
+                except Exception as x:
+                    bh = None
+                    log(f"comic film {p['id']}: the beside-hit look was not finished ({scrub(x)[:120]}): the film goes on", "WARN", p["id"])
+                if bh and bh.get("mend"):
+                    got["mend"] = list(got.get("mend") or []) + list(bh["mend"])
             if not got.get("mend") and not back: break
             if rnd >= VW.rounds(): break
             ev_rows = []; ev_whys = {}
@@ -1720,7 +1732,7 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
                 if painted:
                     for m in got["mend"]:
                         for i in m.get("rows") or []:
-                            if isinstance(i, int): ev_rows.append(i); ev_whys[i] = str(m.get("why") or "")
+                            if isinstance(i, int): ev_rows.append(i); ev_whys[i] = str(m.get("mend") or m.get("why") or "")
                 elif staged(script): ev_rows += _viewer_stage_mend(script, got["mend"])
                 else:
                     _viewer_tell(script, got["mend"])
@@ -1951,7 +1963,7 @@ def record(p, script, v, made):
     if p.get("desk"): more["desk"] = True
     if p.get("move_still"): more["move"] = {**(p.get("move") or {}), "still": p["move_still"]}      # the move law: what could not be made to move still stands in the film's record (27 Dec 2026)
     elif p.get("move"): more["move"] = p["move"]
-    return {**more, "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"], "wish": pl.get("wish"),
+    return {**more, **({"beside_hit": script["beside_hit"]} if script.get("beside_hit") else {}), "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"], "wish": pl.get("wish"),
             "lines": [{k: l.get(k, "") for k in ("say", "who", "place", "seen", "shown")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],
             "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"], "heard": made.get("heard", ""), **({"lame": script["lame"]} if script.get("lame") else {}), **({"tells": script["tells"]} if script.get("tells") else {}),
             "desc_hook": (script.get("paper") or {}).get("desc_hook") or [], **_own_words(script, v["clock"])}
