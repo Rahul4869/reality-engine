@@ -1104,6 +1104,7 @@ DEFAULTS = {
  "OUTLIER_LAB_DAILY": ("3", "v10: videos a day (carry-over value)"),
  "OUTLIER_LAB_SECONDS": ("60", "v10: seconds of each video the model watches"),
  "OUTLIER_LAB_QUERY": ("what if you", "v10: the search the Outlier Lab starts from (UPDATE 1 U3: the count's commonest hit-title opening; was 'what if')"),
+ "HIT_TEACHES_ON": ("TRUE", "28 Dec 2026: a film whose idea carries a hit is studied - the hit film is watched once, low (its beginning and its end when long), before the film's first writing step, and its cleaned lines go to that film's writer as one block"),
  "BAKEOFF_CLIP_MODELS": ("fal-ai/kling-video/v2.6/pro/image-to-video,wan/v2.6/image-to-video/flash,fal-ai/minimax/hailuo-2.3-fast/standard/image-to-video", "v10.1: candidates vs the current hero model (ids and prices verified on fal 8 Nov 2026; no Kling 3)"),
  "BAKEOFF_CLIP_PRICES": ("0.35,0.25,0.19", "v10.1: their USD price per clip (Kling 2.6 Pro silent 5 s; Wan 2.6 Flash 720p 5 s; Hailuo 2.3 Fast 768p 6 s)"),
  "BAKEOFF_CAP_INR": ("400", "v10: most the one-time bake-off may cost"),
