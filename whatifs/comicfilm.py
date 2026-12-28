@@ -269,7 +269,7 @@ def rest_inr(p, after):
         pics = next((float(x["inr"]) for x in CG.paid_steps("long", pictures=n, half=half) if x["key"] == "painted_sheets"), 0.0)
     g = 0.5 if half else 1.0
     skins_part = (_skins_left(p) * _skin_unit_inr() if plan else 0.0) * g
-    loud_part = (_loud_left_inr(p, least=(i == 2)) if (plan or i in (2, 3)) else 0.0) * g
+    loud_part = (_loud_left_inr(p, least=(i == 2 or (i == 3 and not p.get("verdict")))) if (plan or i in (2, 3)) else 0.0) * g      # the third loud cover is ordered only after the check has passed: before that two are kept
     return ((writing_inr(f.get("no8"), ahead=_ahead(p)) + _plot_inr(p) if w else 0.0)
             + (voice_inr(sec - float(p.get("silent") or 0), f.get("cheap"), most=not plan) if v else 0.0)
             + pics + skins_part + loud_part + check_part)
@@ -355,7 +355,7 @@ def _cuts(p, after):
     if i < 0 and not f.get("no8"): out.append(("no8", True))
     if i < 0 and skins_most(p) > SKINS_LEAST: out += [("skins", n) for n in range(skins_most(p) - 1, SKINS_LEAST - 1, -1)]
     if i < 2 and "pictures_left" not in p: out += [("pictures", n) for n in range(pictures_most(p) - 1, PICTURES_LEAST - 1, -1)]
-    if (i < 0 or i == 3) and _loud_n(p) > LOUD_LEAST: out.append(("loud", LOUD_LEAST))
+    if (i < 0 or (i == 3 and p.get("verdict"))) and _loud_n(p) > LOUD_LEAST: out.append(("loud", LOUD_LEAST))
     return out
 
 def _fits(p, need, after):
@@ -375,10 +375,20 @@ def _optional(p, name, need, after, reserve=0.0):
     if _fits(p, need + reserve, after): return True
     _left_out(p, name); return False
 
+def _masters_wait(p):
+    """May the craft masters wait at half price: the writer's half price is on and the film's pictures may wait (its slot is more than 30 h away)."""
+    from whatifs import comicwrite as CW, sellers as SL
+    return bool(CW.half_on() and SL.picture_later_on(p))
+
+def _forecast_room(p, name, need, between, sec):
+    """An addition asks against the dearest later gate as it will really be asked, a mend round's check: what is spent, this, the usual cost of the steps before that gate, and the gate's own need at most with what it keeps (the door and two loud covers)."""
+    if _had(p["id"]) + need + between + look_inr(sec, most=True) + rest_inr(p, "check") <= stop(p) + 1e-9: return True
+    _left_out(p, name); return False
+
 def _beside_room(p, sec):
-    """The beside-hit look, before the check: kept for the check and one mend round's check at their most, the door and two loud covers."""
+    """The beside-hit look, before the check: between it and a mend round's check stands the check itself."""
     from whatifs import besidehit as BH
-    return _optional(p, "beside-hit look", BH.inr(), "check", 2 * look_inr(sec, most=True) - look_inr(sec))      # the check and one mend round's check at their most
+    return _forecast_room(p, "beside-hit look", BH.inr(), look_inr(sec), sec)
 
 def _redraw_room(p, sec, painted):
     """The misfit redraw, the first addition to yield: its shots asked again, the door's full look in place of one watch (the bytes change), and the third loud cover kept."""
@@ -389,14 +399,15 @@ def _redraw_room(p, sec, painted):
     return _optional(p, "misfit redraw", need, "check", third)
 
 def _master_room(p, step, sec):
-    """One craft master, the last of the additions to yield: its rupees at their most, and kept for what must still come: the painter's asks, the check and one mend round's check at their most, the door and two loud covers. The other additions yield to it."""
-    from whatifs import comicwrite as CW, costguard as CG, paintfilm as PF, paintplan as PP
-    need = next((float(x["most_inr"]) for x in CG.paid_steps("long", most=True, seconds=sec) if x["key"] == "writing_" + step), CW.inr(CW.STEP_INR[step]))
-    half = 0.5 if half_picture_on(p) else 1.0
-    after = "pictures" if step == "master_sound" else "voice"
-    reserve = look_inr(sec, most=True)      # one mend round's check, beside the check itself
-    if after == "voice": reserve += PF._ask_most(PP.SHEETS_STEP) + PF._ask_most(PP.SHOTS_STEP) + look_inr(sec, most=True) - look_inr(sec) + _loud_left_inr(p, least=True) * half
-    return _optional(p, step.replace("master_", "") + " master", need, after, reserve)
+    """One craft master, the last of the additions to yield, asked before a mend round's check as that gate will really be asked: the painted sheets and asks, the other masters and the check at their usual prices stand between."""
+    from whatifs import comicwrite as CW, costguard as CG, paintfilm as PF
+    half = 0.5 if _masters_wait(p) else 1.0
+    usual = lambda k: CW.inr(CW.STEP_INR[k]) * half
+    between = look_inr(sec)
+    if step != "master_sound":
+        sheets = next((float(x["inr"]) for x in CG.paid_steps("long", seconds=sec, pictures=pictures_most(p), half=half_picture_on(p)) if x["key"] == "painted_sheets"), 0.0)
+        between += sheets + PF.paint_asks_inr() + sum(usual(k) for k in CW.MASTER_STEPS if k != step)
+    return _forecast_room(p, step.replace("master_", "") + " master", usual(step), between, sec)
 
 def _cut_words(flag, v):
     """(the short word for a Held line, the long word for the log line) of one cut."""
@@ -1798,17 +1809,29 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
     from whatifs import viewer as VW
     if not VW.on() or p.get("viewer_done"): return None
     made, left, back = None, [], []
+    only = None      # L357: after a mend, the next look is at the mended rows alone
+    def more(n):
+        try: _pays(p, "the viewer's second road", n, "check"); return True
+        except Exception: return False
     from whatifs import besidehit as BH
     bh_done = False
     try:
         for rnd in range(VW.rounds() + 1):
-            try: _pays(p, "the viewer's looks", VW.inr(v["seconds"]), "check")
-            except Exception as x: log(f"comic film {p['id']}: the viewer was not paid for ({scrub(x)[:120]}): the film goes on", "WARN", p["id"]); break
-            got = (measure or VW.measure)(os.path.join(wd, "film.mp4"), script, v["clock"], p["id"])
-            left = got.get("lame") or []; back = got.get("back") or []
-            if got.get("strongest") is not None: script["viewer_strongest"] = got["strongest"]
+            seen = True
+            try:
+                rows_now = script.get("rows") or []
+                only_s = None if only is None else sum(b - a for a, b, i in VW.intervals_of(rows_now, v["clock"]) if i in only)
+                _pays(p, "the viewer's looks", VW.inr(v["seconds"], len(rows_now), only_s), "check")
+            except Exception as x:
+                log(f"comic film {p['id']}: the viewer was not paid for ({scrub(x)[:120]}): the film goes on", "WARN", p["id"])
+                if bh_done: break
+                seen = False      # the beside-hit look has its own gate: it runs without the viewer
+            got = (measure or VW.measure)(os.path.join(wd, "film.mp4"), script, v["clock"], p["id"], only=only, more=more) if seen else {}
+            if seen: left = (left if only is not None else []) + list(got.get("lame") or [])
+            back = got.get("back") or []
+            if got.get("strongest") is not None and only is None: script["viewer_strongest"] = got["strongest"]
             if got.get("move"): p["move"] = got["move"]
-            if isinstance(got.get("strips"), dict): script["told"] = sorted(int(r) for r in (got["strips"].get("told") or {}) if isinstance(r, int) or str(r).isdigit())
+            if only is None and isinstance(got.get("strips"), dict): script["told"] = sorted(int(r) for r in (got["strips"].get("told") or {}) if isinstance(r, int) or str(r).isdigit())
             if not bh_done and rnd < VW.rounds() and BH.on() and _beside_room(p, v["seconds"]):
                 bh_done = True
                 try:
@@ -1847,7 +1870,9 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
                 mend(p, script, {"mend": _viewer_ev(script, ev_rows)}, wd)
                 scenes(p, script, v, wd)
             made = sound(p, script, v, wd, float(p.get("under") or 0))      # the same sound under the new pictures: the clock, the voice and the bed are untouched
-            left, back = [], []
+            only = set(i for i in ev_rows if isinstance(i, int))
+            only |= {i for m in got.get("mend") or [] for i in m.get("rows") or [] if isinstance(i, int)}
+            left, back = [x for x in left if x.get("row") not in only], []
     except Exception as x:
         log(f"comic film {p['id']}: the viewer was not finished ({scrub(x)[:140]}): the film goes on", "WARN", p["id"])
     p["viewer_done"] = True
