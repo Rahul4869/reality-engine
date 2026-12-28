@@ -351,6 +351,23 @@ def _cam(P, shot):
     cam = copy.deepcopy(P.get("cam") or {})
     if not cam and isinstance(shot, dict) and shot.get("camera") in _PP.CAMERAS:
         cam = copy.deepcopy(_PP.CAMERAS[shot["camera"]][1])
+    word = cam.get("word") if isinstance(cam.get("word"), str) else (shot.get("camera") if isinstance(shot, dict) else None)
+    keys = cam.get("keys") if isinstance(cam.get("keys"), list) and cam.get("keys") else None
+    if keys and word in ("punch", "lean"):
+        out = []
+        for k in keys:
+            if not (isinstance(k, (list, tuple)) and len(k) >= 4): continue
+            roll = float(k[4]) if len(k) > 4 and _num(k[4], None) is not None else 0.0
+            cx, cy, z = _PP.PL.cam_clamp(float(k[1]), float(k[2]), float(k[3]), roll, W, H)
+            out.append([k[0], cx, cy, z, roll, k[5] if len(k) > 5 and isinstance(k[5], str) else "lin"])
+        cam["word"] = word; cam["keys"] = out
+        return cam
+    if keys or word in _PP.NEW_CAMERAS:
+        tgt = _pt(cam.get("look_at")) or (_pt(shot.get("look_at")) if isinstance(shot, dict) else None)
+        if word in _PP.NEW_CAMERAS:
+            cam = {"push": list(_PP.CAMERAS[word][1]["push"])}
+        cam.pop("keys", None); cam.pop("word", None); cam.pop("look_at", None)
+        if tgt: cam["at"] = tgt
     push = cam.get("push") if isinstance(cam.get("push"), (list, tuple)) else [1.02, 1.08]
     a, b = _num(push[0], 1.02), _num(push[1], 1.08)
     cam["push"] = [_clamp(a, .95, 1.08), _clamp(b, .95, 1.12)]
@@ -361,6 +378,11 @@ def _cam(P, shot):
 
 
 def _zmid(cam):
+    if isinstance(cam.get("keys"), list) and cam["keys"]:
+        K = sorted([k for k in cam["keys"] if isinstance(k, (list, tuple)) and len(k) >= 4], key=lambda k: float(k[0]))
+        if K:
+            t = (float(K[0][0]) + float(K[-1][0])) / 2
+            return float(_PP.PL.cam_at(cam, t)[2])
     p = cam.get("push") or [1, 1]
     return (float(p[0]) + float(p[1])) / 2
 
@@ -713,6 +735,9 @@ def _build_plan(shot, fields, folder):
              "words": _speaker(shot)}
     for k in ("size", "held", "tremble", "light", "blink"):
         if k in shot: built[k] = copy.deepcopy(shot[k])
+    if built.get("camera") in _PP.NEW_CAMERAS:
+        for k in ("look_at", "hits", "t0"):
+            if k in shot: built[k] = copy.deepcopy(shot[k])
     return _PP.plan(built, _pp_files(shot, fields, folder))
 
 

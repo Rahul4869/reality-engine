@@ -68,6 +68,52 @@ def _field_maps(L, A, box, t):
 
 def smooth(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
 
+def cam_clamp(cx, cy, z, roll, w, h):
+    """A camera place inside the picture: no rolled or zoomed frame ever shows beyond its edge."""
+    a = float(h) / max(1.0, float(w)); r = math.radians(float(roll or 0.0)); c, s = abs(math.cos(r)), abs(math.sin(r))
+    zmin = max(1.0, c + a * s, c + s / a)
+    z = max(float(z or 1.0), zmin)
+    ex, ey = (c + a * s) / (2 * z), (s / a + c) / (2 * z)
+    return min(max(float(cx), ex), 1.0 - ex), min(max(float(cy), ey), 1.0 - ey), z
+
+def _cam_ease(k, u):
+    u = min(1.0, max(0.0, float(u)))
+    if k == "in": return u * u
+    if k == "out": return 1.0 - (1.0 - u) ** 2
+    if k == "io": return u * u * (3.0 - 2.0 * u)
+    if k == "snap": return 1.0 if u >= 1.0 else 0.0
+    return u
+
+def cam_at(C, t):
+    """The camera at local second t from keys [t, x, y, zoom, roll, ease]: the place in the picture at its middle, zoom and roll in degrees."""
+    K = [k for k in (C or {}).get("keys") or [] if isinstance(k, (list, tuple)) and len(k) >= 4]
+    if not K: return .5, .5, 1.0, 0.0
+    K = sorted(K, key=lambda k: float(k[0]))
+    def row(k): return float(k[0]), float(k[1]), float(k[2]), float(k[3]), float(k[4]) if len(k) > 4 and isinstance(k[4], (int, float)) else 0.0
+    if t <= row(K[0])[0]: return row(K[0])[1:]
+    if t >= row(K[-1])[0]: return row(K[-1])[1:]
+    for a, b in zip(K, K[1:]):
+        ta, tb = row(a), row(b)
+        if ta[0] <= t <= tb[0]:
+            u = 0.0 if tb[0] <= ta[0] else (t - ta[0]) / (tb[0] - ta[0])
+            e = a[5] if len(a) > 5 and isinstance(a[5], str) else "lin"
+            v = _cam_ease(e, u)
+            return tuple(ta[i] + (tb[i] - ta[i]) * v for i in range(1, 5))
+    r = row(K[-1]); return r[1:]
+
+
+def _cam_keys(C):
+    """The keys of a camera with a timed move, or nothing for the older camera."""
+    return C.get("keys") if isinstance(C, dict) and isinstance(C.get("keys"), list) and C["keys"] else None
+
+
+def cam_zf(C):
+    """The finer drawing scale of a camera with keys: its largest zoom, kept between 1.02 and 1.6."""
+    K = _cam_keys(C)
+    if not K: return 1.0
+    zs = [float(k[3]) for k in K if isinstance(k, (list, tuple)) and len(k) >= 4]
+    return min(1.6, max(1.02, max(zs) if zs else 1.0))
+
 
 def when(w, t, i=0):
     """How strong a field is at second t: a swing, a move from t0 to t1, or a trembling; "hold" [a, b] gives only that stretch of time."""
@@ -218,9 +264,13 @@ def keyed(K, t):
 def valued(q, t): return {k: float(keyed(v["keys"], t)[0]) if isinstance(v, dict) and "keys" in v else v for k, v in q.items()}      # a number of a piece may be {"keys": [[t, value], ...]}
 
 
+def _look_z(Q):
+    q = Q.get("look"); return 1 if not q else min(Q.get("fine", 1.1), max(k[3] for k in q)) if isinstance(q[0], list) else min(2, max(1, q[2]))
+
+
 def view(P, i):
     """The plan of one view: what it does not say itself it has from the whole plan; the clock runs on."""
-    V = P["cuts"]; Q = {**{k: v for k, v in P.items() if k != "cuts"}, **V[i], "span": [V[i]["t0"], V[i + 1]["t0"] if i + 1 < len(V) else P["secs"]]}; q = Q.get("look"); z = 1 if not q else min(Q.get("fine", 1.1), max(k[3] for k in q)) if isinstance(q[0], list) else min(2, max(1, q[2])); Q["w"], Q["h"] = int(round(P["w"] * z)), int(round(P["h"] * z)); return Q
+    V = P["cuts"]; Q = {**{k: v for k, v in P.items() if k != "cuts"}, **V[i], "span": [V[i]["t0"], V[i + 1]["t0"] if i + 1 < len(V) else P["secs"]]}; z = _look_z(Q) * cam_zf(Q.get("cam")); Q["w"], Q["h"] = int(round(P["w"] * z)), int(round(P["h"] * z)); return Q
 
 
 def closer(im, q, w, h):
@@ -228,10 +278,13 @@ def closer(im, q, w, h):
     H, W = im.shape[:2]; cw, ch = W / q[2], H / q[2]; x, y = np.clip(q[0] * W, cw / 2, W - cw / 2), np.clip(q[1] * H, ch / 2, H - ch / 2); s = w / cw; return cv2.warpAffine(im, np.float32([[s, 0, w / 2 - x * s], [0, s, h / 2 - y * s]]), (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
 
 
-def stage(P, folder):
+def stage(P, folder, _fine=None):
     """What a plan needs on its stage: its layers, or those of each view."""
-    if P.get("cuts"): return [stage(view(P, i), folder) for i in range(len(P["cuts"]))]
-    return [layer(x, folder, P["w"], P["h"]) for x in P["layers"]]
+    if P.get("cuts"): return [stage(view(P, i), folder, True) for i in range(len(P["cuts"]))]
+    if _fine is None and _cam_keys(P.get("cam")):
+        z = cam_zf(P.get("cam")); w, h = int(round(P["w"] * z)), int(round(P["h"] * z))
+    else: w, h = P["w"], P["h"]
+    return [layer(x, folder, w, h) for x in P["layers"]]
 
 
 def held_of(P):
@@ -362,16 +415,38 @@ def _change_draw(out, L, j, P, t, w, h, z, at, sl, shut):
     return comp
 
 
-def draw(P, layers, n):
+def _cam_window(out, C, t, sw, sh, dw, dh):
+    """The keyed camera's window taken out of a frame drawn larger than the final size, in one warp."""
+    cx, cy, cz, roll = cam_at(C, t); cx, cy, cz = cam_clamp(cx, cy, cz, roll, dw, dh)
+    r = math.radians(roll); co, si = math.cos(r), math.sin(r); sx, sy = sw / dw, sh / dh
+    ax, ay = sx * co / cz, sx * si / cz; bx, by = -sy * si / cz, sy * co / cz
+    M = np.float32([[ax, ay, sx * cx * dw - (ax * dw / 2 + ay * dh / 2)],
+                    [bx, by, sy * cy * dh - (bx * dw / 2 + by * dh / 2)]])
+    src = np.clip(out, 0, 255).astype(np.float32); s = cz / math.sqrt(sx * sy)
+    if s < 1.0 - 1e-6:
+        sig = .5 * (1.0 / s - 1.0)
+        if sig > 0.01: src = cv2.GaussianBlur(src, (0, 0), sig)
+        interp = cv2.INTER_LINEAR
+    else: interp = cv2.INTER_CUBIC
+    return cv2.warpAffine(src, M, (dw, dh), flags=interp | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+
+
+def draw(P, layers, n, _fine=False, _out=None):
     raw = n / P["fps"]; held = max(0.0, held_of(P))
     t = 0.0 if raw < held else 2 * (raw - held) if raw < 2 * held else raw      # the picture stands, catches up, and is on its word again
     if P.get("cuts"):
         i = sum(c["t0"] <= t + 1e-6 for c in P["cuts"]) - 1; Q = dict(view(P, i))
         for k in ("held", "tremble"): Q.pop(k, None)
-        Q["layers"] = []
-        im = draw(Q, layers[i], round(t * P["fps"])); q = Q.get("look")
+        Q["layers"] = []; q = Q.get("look"); zl = _look_z(Q)
+        out = (int(round(P["w"] * zl)), int(round(P["h"] * zl))) if q else (P["w"], P["h"])
+        im = draw(Q, layers[i], round(t * P["fps"]), _fine=True, _out=out)
         return closer(im, keyed(q, t) if isinstance(q[0], list) else q, P["w"], P["h"]) if q else im
-    w, h = P["w"], P["h"]; T = P.get("span", [0, P["secs"]]); u = (t - T[0]) / max(1e-6, T[1] - T[0]); C = P.get("cam", {}); e = 1 - (1 - u) ** 2 if C.get("ease") == "out" else float(smooth(u)) if C.get("ease") == "io" else u; z = C.get("push", [1.03, 1.12]); z = z[0] + (z[1] - z[0]) * e; sl = np.array(C.get("slide", [0, 0]), float) * e; at = C.get("at", [.5, .5]); out = np.zeros((h, w, 3), np.float32); shut = shut_at(P, t); R = P.get("rain")
+    w, h = P["w"], P["h"]; T = P.get("span", [0, P["secs"]]); u = (t - T[0]) / max(1e-6, T[1] - T[0]); C = P.get("cam", {}); keyed_cam = _cam_keys(C) is not None; e = 1 - (1 - u) ** 2 if C.get("ease") == "out" else float(smooth(u)) if C.get("ease") == "io" else u; z = C.get("push", [1.03, 1.12]); z = z[0] + (z[1] - z[0]) * e; sl = np.array(C.get("slide", [0, 0]), float) * e; at = C.get("at", [.5, .5])
+    if keyed_cam:
+        if not _fine: zf = cam_zf(C); w, h = int(round(w * zf)), int(round(h * zf)); out_w, out_h = P["w"], P["h"]
+        else: out_w, out_h = _out or (w, h)
+        z, sl, at = 1.0, np.array([0.0, 0.0]), [.5, .5]
+    out = np.zeros((h, w, 3), np.float32); shut = shut_at(P, t); R = P.get("rain")
     for j, L in enumerate(layers):
         if P.get("soft") and j == P["soft"][0]: out = _blurq(out, P["soft"][1] * w)
         if isinstance(L, Change): out = _change_draw(out, L, j, P, t, w, h, z, at, sl, shut)
@@ -381,6 +456,8 @@ def draw(P, layers, n):
     for q in P.get("sparks", []):
         if q.get("t0", 0) <= t <= q.get("t1", 1e9): out = sparks(out, q, t, w)
     if R: out = rain(out, R, t, 2, 0) if len(layers) == 1 else rain(rain(out, {**R, "n": R["n"] * .5}, t, 1, 0), R, t, 2, 0)
+    if keyed_cam:
+        out = _cam_window(out, C, t - T[0], w, h, out_w, out_h)
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
