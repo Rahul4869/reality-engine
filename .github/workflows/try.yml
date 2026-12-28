@@ -1,0 +1,39 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && git apply --whitespace=nowarn oc/u19.patch && cp -r oc/u19/new/. . && git apply --whitespace=nowarn oc/v_pl140.patch && mkdir -p out && python -m pytest -q tests/test_contact_hold_27dec.py tests/test_gaze_27dec.py tests/test_moves4_26dec.py tests/test_paintbuy_27dec.py tests/test_painted_audit_3.py tests/test_realwalk_28dec.py tests/test_stagefilm.py tests/test_taken_away_long_26dec.py > out/r1.txt 2>&1; grep -E '^(FAILED|ERROR)|passed|failed' out/r1.txt | tail -60"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && git apply --whitespace=nowarn oc/u19.patch && cp -r oc/u19/new/. . && git apply --whitespace=nowarn oc/v_pl140.patch && mkdir -p out && python -m pytest -q tests/test_crowd_height_27dec.py tests/test_longlife_26dec.py tests/test_ownscene_27dec.py tests/test_paintdeeds_28dec.py tests/test_paintstride_28dec.py tests/test_seams_26dec.py tests/test_stageown.py tests/test_upright_27dec.py > out/r2.txt 2>&1; grep -E '^(FAILED|ERROR)|passed|failed' out/r2.txt | tail -60"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && git apply --whitespace=nowarn oc/u19.patch && cp -r oc/u19/new/. . && git apply --whitespace=nowarn oc/v_pl140.patch && mkdir -p out && python -m pytest -q tests/test_crowdlife_27dec.py tests/test_longmoney_26dec.py tests/test_paintbuy2_28dec.py tests/test_painted_attack_28dec.py tests/test_picture_later_28dec.py tests/test_set_film.py tests/test_swing_27dec.py tests/test_v12_b10.py > out/r3.txt 2>&1; grep -E '^(FAILED|ERROR)|passed|failed' out/r3.txt | tail -60"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
