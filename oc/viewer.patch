@@ -1,0 +1,748 @@
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index ee4c0892..31e91457 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -688,6 +688,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/turns.py | The plan's turning points, read once a day: five Shorts that were tried and did not pass, ten that were left, five long story films that stayed small, the first of July, and the switches that wait for our fourth and fifth film. |
+ | whatifs/unwatched.py | What goes wrong when only its owner looks for years: a restored Sheet that forgot the month's spending, a count that left the seller's own, a credit line that ends, a hit that leads nowhere. |
+ | whatifs/v91.py | Feature switchboard: on(flag) and the fail-safe guard(feature, episode) wrapper for flag-gated features. |
++| whatifs/viewer.py | THE VIEWER (27 Dec 2026): a tired viewer at midnight and code beside it name the lame stretches of a long film; what both name is drawn again, and what stays lame is written down, never a hold. |
+ | whatifs/viewers.py | 'Viewer v. Physics': weekly, viewers' what-if questions from comments are stored and handed to the scout as premise data. |
+ | whatifs/visual_lab.py | Visual Lab: weekly ranking of picture treatments by how viewers held during them, proposed at the same cost. |
+ | whatifs/voice.py | Narration voice and pacing: the TTS engine with its fallback, human-style timing, markers and the master chain. |
+diff --git a/tests/conftest.py b/tests/conftest.py
+index f689a548..2765876f 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -55,6 +55,7 @@ OLD_MEND2 = {"PALACE_STALE_OUT_ON": "FALSE"}      # MEND2 ruling 5: the older te
+ OLD_HOOK2 = {"SHORT_HOOK_SCORE_ON": "FALSE", "HOOK_TRIES": "1"}      # UPDATE2 H2: the older tests make their Shorts without the first line's score (their calls and cost lines as written); its own tests: tests/test_update2_h2.py
+ OLD_BILL = {"SHORT_SCRIPT_INR": "0", "FILM_PACE_HOLDS": "TRUE", "FILM_STILL_MAX": "0", "TOPIC_ROAD_ON": "FALSE", "LONG_FIRST_FREE": "FALSE"}      # row 6 of the open rows (23 Dec 2026): the older tests count a Short's writing at the written allowance they pin; its own tests: tests/test_ow6_bill.py; and list 2 row 1: with the pace a hold and no second cut for standing still, as they pin it (tests/test_ow8_pace.py)
+ OLD_WHOLELOOK = {"WHOLE_LOOK_ON": "FALSE"}      # 27 Dec 2026: the older tests run without the whole look (whatifs/wholelook.py), whose floors would hold their made-up films; its own tests are tests/test_wholelook_27dec.py and switch it on
++OLD_VIEWER = {"VIEWER_ON": "FALSE"}      # 27 Dec 2026: the older tests run without the viewer (whatifs/viewer.py), whose redraws would change their made-up films; its own tests are tests/test_viewerstep_27dec.py and switch it on
+ OLD_SAIDSEEN = {"SAIDSEEN_ON": "FALSE"}      # 27 Dec 2026: the older tests run without said is seen (whatifs/saidseen.py), whose mend would change their made-up shot tables; its own tests are tests/test_saidseen_27dec.py and switch it on
+ OLD_JANUARY = {"OWN_FILMS_FIRST": "2026-01-01T00:00:00Z", "HIT_DAILY_ON": "FALSE", "MAKEUP_FROM": "", "MAKEUPFROM_FLIPS_DONE": "test", "HIT_VIEWS_6H": "0"}      # 25 Dec 2026: the last one, hour 6, has its own tests (tests/test_hour6_25dec.py). Group 2b (23 Dec 2026): the older tests run with our films looked at long ago, the planned Shorts at their own pace and every month's unmade ones carried; what ships has its own tests (test_g2b_mends_23dec.py, test_g2b_hit_23dec.py, test_evenjan_23dec.py)
+ OLD_SHORTLEARN = {"LOCALIZE_AFTER_HIT_ON": "FALSE", "LOCALIZE_LANGS": "hi,es,pt,de,fr,id", "LOCALIZE_FLIPS_DONE": "test", "OPT_MIN_SHORTS": "0"}      # 23 Dec 2026: the older tests translate from the first film on, in the ranking of before, and run the optimizer with no Short shown; what ships has its own tests (tests/test_shortlearn_23dec.py)
+@@ -207,7 +208,7 @@ def fresh_store(tmp_path):
+     core.set_setting("V11_FLIPS_DONE", "test")
+     core.set_setting("FORMAT_FORCE", "F2")                      # v12 V2a: the older tests are the trial's tests; formats are tested on their own (test_v12_formats)
+     core.set_setting("LADDER_ON", "FALSE")                      # v12 V2c-b: the older tests make long videos straight from the premise bench; the ladder has its own tests (test_v12_ladder), the rehearsal and the sweep walk it
+-    for _k, _v in list(OLD_ROADS.items()) + list(OLD_SHOW.items()) + list(OLD_GAP.items()) + list(OLD_RETELL.items()) + list(OLD_BILL.items()) + list(OLD_JANUARY.items()) + list(OLD_SHORTLEARN.items()) + list(OLD_ROLES_B.items()) + list(OLD_LEARN22.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_SAIDSEEN.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()) + list(OLD_WHOLELOOK.items()) + list(OLD_LONGCOLD.items()): core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them
++    for _k, _v in list(OLD_ROADS.items()) + list(OLD_SHOW.items()) + list(OLD_GAP.items()) + list(OLD_RETELL.items()) + list(OLD_BILL.items()) + list(OLD_JANUARY.items()) + list(OLD_SHORTLEARN.items()) + list(OLD_ROLES_B.items()) + list(OLD_LEARN22.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_SAIDSEEN.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()) + list(OLD_WHOLELOOK.items()) + list(OLD_VIEWER.items()) + list(OLD_LONGCOLD.items()): core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them
+     from whatifs import formats as _fm; _fm.use("")
+     core.set_setting("DEEP_TRIAL_ON", "FALSE")                  # v11: the monthly Deep Trial is tested on its own (test_v11_deeptrial)                  # v11: the November allowance flip is tested on its own (test_v11_stage_a)            # v10.2: older tests expect direct scheduling; the owner review gate is tested in test_v102 + the rehearsal
+     core.set_setting("DUTIES_ON", "FALSE")      # RULING_B10D (4): the dated seed duty (2027-01-01) never makes another test depend on today's date; duties tests set TRUE
+diff --git a/tests/test_viewerstep_27dec.py b/tests/test_viewerstep_27dec.py
+new file mode 100644
+index 00000000..f35ee39b
+--- /dev/null
++++ b/tests/test_viewerstep_27dec.py
+@@ -0,0 +1,203 @@
++"""THE VIEWER (27 Dec 2026): a long film that looks lame is seen by a tired viewer and by code beside it; the stretches both name (or the viewer names dark, empty, cannot read it or face missing) are drawn again, at most VIEWER_MENDS_MOST rounds, clock and sound untouched; what stays lame is written on the film's record and in the lesson book, never a hold; no scene Short begins in a named stretch. Offline, WI_FAKE=1, fake sellers, no keys, no net."""
++import base64, copy, io, json, os, subprocess
++import numpy as np
++import pytest
++from PIL import Image
++from whatifs import comicfilm as CF, core, scenecut as SC, viewer as VW
++from tests import test_scenecut_26dec as TSC
++
++QUESTION = ("You are tired, it is midnight, your thumb is on the screen. For each stretch: would you stay? "
++            "Name every stretch where you would swipe: from second, to second, and why in five words: dark, empty, "
++            "same picture too long, nothing happens, cannot read it, face missing, ugly, confusing. Do not be kind. "
++            "Name also the three strongest seconds.")
++
++
++def _samples(spec):
++    """Samples at two a second from [(row, light, mean, seen, same, seconds)]."""
++    out, t = [], 0.0
++    for row, light, mean, seen, same, secs in spec:
++        for _k in range(int(round(secs * 2))):
++            out.append({"t": round(t, 3), "mean": float(mean), "seen": int(seen), "row": row,
++                        "light": light, "place": f"place{row}", "same": same}); t += 0.5
++    return out
++
++
++def _script(rows_n=2, secs=2.0):
++    """A made-up long film drawn and voiced: rows with a line and a word each, two people and a thing in every row, a real clock."""
++    words, clock_lines, rows = [], [], []
++    for i in range(rows_n):
++        first = len(words)
++        for j in range(int(secs * 2)):
++            words.append({"w": f"word{j}", "t0": i * secs + j * 0.5, "t1": i * secs + (j + 1) * 0.5})
++        clock_lines.append({"first": first, "last": len(words) - 1, "who": "hero"})
++        rows.append({"line": i, "word": 0, "kind": "scene", "place": "kitchen", "set": "kitchen", "light": "day",
++                     "camera": {"view": "front", "on": "hero", "size": "waist", "move": "still"},
++                     "who": [{"person": "hero", "action": "talk", "face": "calm"}, {"person": "Nina", "action": "listen", "face": "calm"}],
++                     "things": [{"what": "kettle"}], "insert": None, "beats": [], "wants": "he wants tea", "sound": ""})
++    return {"rows": rows, "lines": [{"say": "one two three four", "who": "hero", "place": "kitchen"} for _ in rows],
++            "paper": {}, "rooms": [{"place": "kitchen", "set": "kitchen"}]}, {"words": words, "lines": clock_lines}
++
++
++def _clip(path, dark, secs=4.0):
++    """A moving test pattern (never the same picture twice), made dark or bright."""
++    filt = f"testsrc2=s=320x180:d={secs}:r=12" + (",eq=brightness=-0.48:saturation=0" if dark else "") + ",format=yuv420p"
++    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", filt,
++                    "-c:v", "libx264", str(path)], check=True, timeout=120)
++    return str(path)
++
++
++# ------------------------------------------------------------------ the switches and the code beside the viewer
++def test_the_switches_ship_true_and_the_mends_most_is_two(setting):
++    assert core.DEFAULTS["VIEWER_ON"][0] == "TRUE" and core.DEFAULTS["VIEWER_MENDS_MOST"][0] == "2"
++    setting("VIEWER_ON", "TRUE"); setting("VIEWER_MENDS_MOST", "2")
++    assert VW.on() and VW.rounds() == 2
++    setting("VIEWER_ON", "FALSE"); assert not VW.on()
++
++
++def test_code_names_the_dark_the_empty_and_the_too_long_but_a_bright_film_passes():
++    dark = _samples([(0, "day", 200, 3, None, 4.0), (1, "day", 10, 3, None, 4.0), (2, "night", 50, 3, None, 4.0),
++                     (3, "night", 30, 3, None, 4.0), (4, "day", 200, 1, None, 4.0), (5, "day", 200, 3, "same", 4.0)])
++    got = {(x["row"], x["why"]) for x in VW.code_stretches(dark)}
++    assert got == {(1, "dark"), (3, "dark"), (4, "empty"), (5, "same picture too long")}, got      # 50 at night passes (under 45 is dark); 70 by day is the day line
++    bright = _samples([(0, "day", 220, 3, "a", 2.0), (1, "night", 120, 2, "b", 2.0), (2, "day", 255, 4, "c", 2.0)])
++    assert VW.code_stretches(bright) == []
++
++
++def test_only_what_both_name_or_the_viewers_dark_empty_unreadable_faceless_is_drawn_again():
++    code = [{"row": 1, "why": "dark", "from": 4.0, "to": 8.0, "place": "kitchen"},
++            {"row": 2, "why": "empty", "from": 8.0, "to": 12.0, "place": "kitchen"}]
++    said = VW.said_of({"swipe": [{"from": 4, "to": 6, "why": "dark"}, {"from": 20, "to": 24, "why": "ugly"},
++                                 {"from": 28, "to": 32, "why": "cannot read it"}, {"from": 36, "to": 40, "why": "confusing"}],
++                       "strongest": [1, 9, 15]})
++    assert said["strongest"] == [1.0, 9.0, 15.0]
++    intervals = [(i * 4.0, (i + 1) * 4.0, i) for i in range(11)]
++    rows = [{"place": "kitchen"} for _ in range(11)]
++    got = VW.plan(code, said, intervals, rows)
++    assert [(m["rows"], m["why"]) for m in got["mend"]] == [([1], "dark"), ([7], "cannot read it")], got["mend"]      # row 2 code alone, ugly and confusing alone: not drawn again
++    assert {(x["row"], x["why"]) for x in got["lame"]} >= {(1, "dark"), (2, "empty"), (5, "ugly"), (7, "cannot read it"), (9, "confusing")}
++
++
++# ------------------------------------------------------------------ the sheets, the question, the words
++def test_the_pictures_go_sheet_by_sheet_48_a_sheet_with_their_seconds_and_the_words_spoken_there():
++    thumbs = [np.full((90, 160, 3), 12, np.uint8) for _ in range(50)]
++    secs = [i * 0.5 for i in range(50)]
++    sheet = VW.sheet_of(thumbs[:48], secs[:48])
++    assert sheet.shape == (6 * VW.THUMB[1], 8 * VW.THUMB[0], 3)
++    calls = []
++    def ask(system, prompt, images, ep):
++        calls.append((system, prompt, images, ep))
++        return {"swipe": [{"from": secs[0], "to": secs[47], "why": "dark"}], "strongest": [0.0, 1.0, 2.0]}
++    said = VW.ask_sheets(thumbs, secs, ["word"] * 50, "SCVIEW", ask=ask)
++    assert VW.PER_SHEET == 48 and len(calls) == 2 and all(ep == "SCVIEW" for _s, _p, _i, ep in calls)
++    for _system, prompt, images, _ep in calls:
++        assert QUESTION in prompt and "Answer as JSON" in prompt and "word" in prompt
++        im = Image.open(io.BytesIO(base64.b64decode(images[0][1]))); assert im.size[0] >= 8 * 80
++    assert said["swipe"][0]["why"] == "dark" and said["strongest"] == [0.0, 1.0, 2.0]      # the cheapest sheet's answer stands in for both, strongest named once
++
++
++def test_a_made_up_dark_film_is_named_and_a_bright_one_passes(tmp_path):
++    script, clock = _script()
++    def dark_viewer(system, prompt, images, ep):
++        assert QUESTION in prompt
++        return {"swipe": [{"from": 0, "to": 4, "why": "dark"}], "strongest": [2.0]}
++    dark = VW.measure(_clip(tmp_path / "dark.mp4", True), script, clock, "SCVIEW", ask=dark_viewer)
++    assert {x["why"] for x in dark["code"]} == {"dark"} and {tuple(m["rows"]) for m in dark["mend"]} == {(0,), (1,)}, dark
++    assert dark["strongest"] == [2.0]
++    def kind_viewer(system, prompt, images, ep):
++        return {"swipe": [], "strongest": [0.5, 1.5, 3.0]}
++    bright = VW.measure(_clip(tmp_path / "bright.mp4", False), script, clock, "SCVIEW", ask=kind_viewer)
++    assert bright["code"] == [] and bright["mend"] == [] and bright["lame"] == [] and bright["strongest"] == [0.5, 1.5, 3.0]
++
++
++# ------------------------------------------------------------------ drawn again, the clock and the sound untouched, never a hold
++def _viewer_film(tmp_path):
++    script, clock = _script()
++    script["pictures"] = [{"key": "kitchen", "file": "place_kitchen.png", "words": "A kitchen in day light.", "who": []}]
++    wd = tmp_path / "film"; wd.mkdir()
++    return script, {"seconds": 4.0, "clock": clock, "units": []}, str(wd)
++
++
++def test_the_named_rows_are_drawn_again_with_what_was_missing_told_to_the_drawer(tmp_path, monkeypatch, setting):
++    setting("VIEWER_ON", "TRUE"); setting("VIEWER_MENDS_MOST", "2")
++    script, v, wd = _viewer_film(tmp_path); p = {"id": "SCVIEW", "title": "t", "plan": {}, "flags": {}}
++    bought, drew, sounded, clock0 = [], [], [], copy.deepcopy(v["clock"])
++    monkeypatch.setattr(CF, "_pays", lambda *a, **k: None)
++    monkeypatch.setattr(CF, "buy", lambda p_, x, wd_: bought.append(dict(x)) or open(os.path.join(wd_, x["file"]), "wb").write(b"x"))
++    monkeypatch.setattr(CF, "scenes", lambda p_, s_, v_, wd_: drew.append(1))
++    monkeypatch.setattr(CF, "sound", lambda p_, s_, v_, wd_, under=0.0: sounded.append(under) or {"path": os.path.join(wd_, "film.mp4"), "missed": [], "sounds": []})
++    measures = iter([{"mend": [{"rows": [0], "why": "dark", "from": 0.0, "to": 2.0, "place": "kitchen"}], "lame": [], "strongest": [0.5]},
++                     {"mend": [], "lame": [], "strongest": [0.5]}])
++    made = CF._viewer(p, script, v, wd, measure=lambda *a, **k: next(measures))
++    assert made is not None and len(bought) == 1 and "[viewer: dark]" in bought[0]["words"] and "brighter" in bought[0]["words"]
++    assert drew == [1] and sounded == [0.0] and v["clock"] == clock0 and not script.get("lame")      # only row 0's picture bought again; the clock and the sound untouched
++
++
++def test_at_most_viewer_mends_most_rounds_and_what_stays_lame_is_written_and_never_held(tmp_path, monkeypatch, setting):
++    setting("VIEWER_ON", "TRUE"); setting("VIEWER_MENDS_MOST", "2")
++    script, v, wd = _viewer_film(tmp_path); p = {"id": "SCVIEW", "title": "t", "plan": {}, "flags": {}}
++    monkeypatch.setattr(CF, "_pays", lambda *a, **k: None)
++    monkeypatch.setattr(CF, "buy", lambda p_, x, wd_: open(os.path.join(wd_, x["file"]), "wb").write(b"x"))
++    monkeypatch.setattr(CF, "scenes", lambda *a, **k: None)
++    monkeypatch.setattr(CF, "sound", lambda p_, s_, v_, wd_, under=0.0: {"path": os.path.join(wd_, "film.mp4"), "missed": [], "sounds": []})
++    lame = [{"why": "dark", "row": 1, "place": "kitchen", "from": 2.0, "to": 4.0}]
++    made = CF._viewer(p, script, v, wd, measure=lambda *a, **k: {"mend": [{"rows": [1], "why": "dark", "from": 2.0, "to": 4.0, "place": "kitchen"}], "lame": lame, "strongest": []})
++    assert made is not None and p["viewer_rounds"] == 2                                           # two rounds at most, however lame it stays
++    assert script["lame"] == lame and VW.lame_lines(script["lame"]) == ["lame: dark, row 1, kitchen"]
++    lessons = [r["lesson"] for r in core.store().rows("Lessons") if str(r.get("lesson") or "").startswith("lame:")]
++    assert lessons == ["lame: dark, row 1, kitchen"] and core.store().rows("Lessons")[-1]["evidence"] == "SCVIEW"
++    rec = CF.record(p, script, v, {"sounds": [], "missed": []}); assert rec["lame"] == lame        # on the film's record
++    def boom(*a, **k): raise RuntimeError("the eye is shut")
++    assert CF._viewer(dict(p, viewer_done=False), script, v, wd, measure=boom) is None            # a broken viewer never holds the film
++
++
++def test_the_stage_drawer_is_told_too_and_the_next_film_is_told_the_three_commonest(tmp_path, monkeypatch, setting):
++    setting("VIEWER_ON", "TRUE")
++    VW.note("SC1", [{"why": "dark", "row": 0, "place": "kitchen"}, {"why": "dark", "row": 1, "place": "park"}, {"why": "empty", "row": 2, "place": "office"}])
++    assert VW.commonest() == ["dark", "empty"] and "dark, empty" in VW.drawer_note()
++    script, clock = _script(); script.pop("drawer", None)
++    assert "dark, empty" in CF.wanted(script, clock)[0]["words"]                                  # the next film's picture drawer is told
++    stage, v, wd = _viewer_film(tmp_path); stage["drawer"] = "stage"
++    stage["rows"][0]["own"] = "w1"; stage["own"] = {"files": {"w1": "w1.js"}, "notes": []}
++    p = {"id": "SCVIEW", "title": "t", "plan": {}, "flags": {}}
++    monkeypatch.setattr(CF, "_pays", lambda *a, **k: None)
++    monkeypatch.setattr(CF, "scenes", lambda *a, **k: None)
++    monkeypatch.setattr(CF, "sound", lambda p_, s_, v_, wd_, under=0.0: {"path": os.path.join(wd_, "film.mp4"), "missed": [], "sounds": []})
++    measures = iter([{"mend": [{"rows": [0], "why": "empty", "from": 0.0, "to": 2.0, "place": "kitchen"}], "lame": [], "strongest": []},
++                     {"mend": [], "lame": [], "strongest": []}])
++    CF._viewer(p, stage, v, wd, measure=lambda *a, **k: next(measures))
++    assert "[viewer: empty]" in stage["rows"][0]["wants"] and "own" not in stage["rows"][0]       # told in the row, and drawn again plain
++
++
++def test_the_next_stage_films_shot_writer_is_told_the_three_commonest(tmp_path, setting):
++    from whatifs import comicwrite as CW, stagewrite as ST
++    from tests import test_wholelook_27dec as TWL
++    setting("VIEWER_ON", "TRUE")
++    assert VW.drawer_note() == ""
++    VW.note("SC9", [{"why": "dark", "row": 0, "place": "kitchen"}])
++    lines, rooms, ask = TWL._writer_lines(30), [{"place": p, "set": p} for p in ("kitchen", "street", "office", "park")], TWL._Ask()
++    ST.shots_step(lines, {}, rooms, CW.Purse("VW1", spent=lambda ep: 0.0), ask, CW.Book("VW1", str(tmp_path / "vw")))
++    assert any("Avoid the viewer's lame stretches: dark" in prompt for _step, prompt in ask.calls)
++
++
++def test_off_is_nothing_asked(setting):
++    setting("VIEWER_ON", "FALSE")
++    def boom(*a, **k): raise AssertionError("asked while off")
++    assert CF._viewer({"id": "SCVIEW"}, {"rows": []}, {"seconds": 1.0, "clock": {}}, "/nonexistent", measure=boom) is None
++
++
++# ------------------------------------------------------------------ a Short never begins in a named stretch
++def test_a_scene_short_never_begins_in_a_stretch_the_viewer_named(setting):
++    setting("VIEWER_ON", "TRUE")
++    from tests import test_sceneshort_27dec as TSS
++    script, voice = TSS._rich_film()
++    picks = SC.pick_scenes(script, voice, n=3); assert picks
++    first = picks[0]; lame = [{"why": "dark", "row": 1, "place": "kitchen", "from": first["t0"], "to": first["t0"] + 2.0}]
++    script["lame"] = lame
++    got = SC.pick_scenes(script, voice, n=3)
++    assert all(not VW.begins_in(c["t0"], lame) for c in got) and all(c["i"] != first["i"] or c["t0"] != first["t0"] for c in got)
++    script2, voice2 = TSC.film()
++    cands = SC.candidates(script2, voice2); assert cands
++    lame2 = [{"why": "dark", "row": 1, "place": "kitchen", "from": cands[0]["t0"], "to": cands[0]["t0"] + 2.0}]
++    script2["lame"] = lame2
++    got2 = SC.candidates(script2, voice2)
++    assert all(not VW.begins_in(c["t0"], lame2) for c in got2) and all(c["t0"] != cands[0]["t0"] for c in got2)
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index c480d1d5..ad95445b 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -789,13 +789,15 @@ def wanted(script, clock, most=None):
+     """[{"key", "file", "words", "who", "uses"}] of the pictures the film would buy: each place, each "picture" row; the most used first (seconds on screen)."""
+     from whatifs import comicshots as CS
+     if staged(script): return []      # the stage has its own rooms: nothing is bought
++    from whatifs import viewer as VW
++    note = VW.drawer_note()      # 27 Dec 2026 (the viewer): the lesson book's commonest lame stretches, told to the next film's drawer
+     rows, plan = script["rows"], script.get("plan") or {}; sp = CS.spans(rows, clock, FPS); out = {}
+     for i, r in enumerate(rows):
+         n = max(0, sp[i][1] - sp[i][0]) / FPS if i < len(sp) else 0.0
+         if r.get("kind") == "picture" and str(r.get("draw") or "").strip(): key, words = f"pic:{i}", r["draw"]
+         else: key, words = r.get("place") or "", f"A wide 16:9 hand-drawn comic background, no people and no letters in it: {r.get('place')}, seen in {r.get('light') or 'day'} light, palette {plan.get('palette') or 'warm'}."
+         if not key: continue
+-        x = out.setdefault(key, {"key": key, "file": ("pic_" + key[4:] if key.startswith("pic:") else "place_" + _slug(key)) + ".png", "words": words, "who": [], "uses": 0.0}); x["uses"] += n
++        x = out.setdefault(key, {"key": key, "file": ("pic_" + key[4:] if key.startswith("pic:") else "place_" + _slug(key)) + ".png", "words": words + (f" {note}" if note else ""), "who": [], "uses": 0.0}); x["uses"] += n
+         x["who"] += [w["person"] for w in r.get("who") or [] if isinstance(w, dict) and w.get("person") and w["person"] not in x["who"]]
+     return sorted(out.values(), key=lambda x: -x["uses"])[:max(0, S("COMIC_PICTURES_MOST", int) if most is None else most)]      # the least seen go first when the money cuts (Job 80)
+ 
+@@ -1338,6 +1340,68 @@ def _whole_look(p, script):
+     p["look"] = bad[:3]      # told, never a wait: nobody is there to end it (L231; the rows' own mend after this count: K14)
+     if bad: log(f"comic film {p['id']}: missed by more than half: {bad[0]}", "WARN", p["id"])
+ 
++def _viewer_tell(script, mends):
++    """What was missing told to the drawer: a bought picture's words gain it, a stage row's wants gain it; once a why a row or picture, however often the viewer looks."""
++    from whatifs import viewer as VW
++    for m in mends or []:
++        why = str(m.get("why") or ""); told = f"[viewer: {why}] {VW.instruction(why)}"
++        for i in m.get("rows") or []:
++            if not isinstance(i, int) or not 0 <= i < len(script.get("rows") or []): continue
++            r = script["rows"][i]
++            if staged(script):
++                if told not in str(r.get("wants") or ""): r["wants"] = " ".join([str(r.get("wants") or "").strip(), told]).strip()
++            else:
++                key = f"pic:{i}" if r.get("kind") == "picture" else str(r.get("place") or "")
++                for x in script.get("pictures") or []:
++                    if x.get("key") == key and told not in str(x.get("words") or ""): x["words"] = f"{x.get('words') or ''} {told}".strip()
++
++def _viewer_ev(script, mends):
++    """The viewer's mends in mend()'s words: a stage row by its scene and row, a bought picture by its place or its row."""
++    out, seen = [], set()
++    for m in mends or []:
++        for i in m.get("rows") or []:
++            if not isinstance(i, int) or not 0 <= i < len(script.get("rows") or []): continue
++            r = script["rows"][i]
++            item = {"scene": i, "row": i} if staged(script) else {"picture": i} if r.get("kind") == "picture" else {"place": str(r.get("place") or "")}
++            key = tuple(sorted(item.items()))
++            if key not in seen: seen.add(key); out.append(item)
++    return out
++
++def _viewer(p, script, v, wd, measure=None):
++    """THE VIEWER (27 Dec 2026): the drawn and voiced film's pictures go sheet by sheet to the picture model with the words spoken there, code beside it; the stretches both name, or the model names dark, empty, cannot read it or face missing, are drawn again with what was missing told to the drawer, at most VIEWER_MENDS_MOST rounds, only those rows, the clock and the sound untouched; what stays lame is written on the film's record (script["lame"]) and in the lesson book. Never a hold, never a raise: a failed look, an empty purse or a broken measure ends it and the film goes on. Returns the new made (its film drawn again) or None."""
++    from whatifs import viewer as VW
++    if not VW.on() or p.get("viewer_done"): return None
++    made, left = None, []
++    try:
++        for rnd in range(VW.rounds() + 1):
++            try: _pays(p, "the viewer's looks", VW.inr(v["seconds"]), "check")
++            except Exception as x: log(f"comic film {p['id']}: the viewer was not paid for ({scrub(x)[:120]}): the film goes on", "WARN", p["id"]); break
++            got = (measure or VW.measure)(os.path.join(wd, "film.mp4"), script, v["clock"], p["id"])
++            left = got.get("lame") or []
++            if got.get("strongest") is not None: script["viewer_strongest"] = got["strongest"]
++            if not got.get("mend") or rnd >= VW.rounds(): break
++            _viewer_tell(script, got["mend"])
++            p["viewer_rounds"] = rnd + 1; _keep(p)
++            mend(p, script, {"mend": _viewer_ev(script, got["mend"])}, wd)
++            scenes(p, script, v, wd)
++            made = sound(p, script, v, wd, float(p.get("under") or 0))      # the same sound under the new pictures: the clock, the voice and the bed are untouched
++            left = []
++    except Exception as x:
++        log(f"comic film {p['id']}: the viewer was not finished ({scrub(x)[:140]}): the film goes on", "WARN", p["id"])
++    p["viewer_done"] = True
++    if left:
++        script["lame"] = left
++        try: VW.note(p["id"], left)
++        except Exception: pass
++        log(f"comic film {p['id']}: lame stretches stay: " + "; ".join(VW.lame_lines(left)[:6]), "WARN", p["id"])
++    else: script.pop("lame", None)
++    try:
++        with open(os.path.join(wd, "script.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(script, f)
++        SF._store(p, "script", wd, ["script.json"])
++    except Exception: pass
++    _keep(p)
++    return made
++
+ def _of(p):
+     """Which film of this paper: the check's mends and the door's. It stands on the kept film itself, so a job killed between saying and keeping never leaves the film before the mend as the mended one."""
+     return f"{int(p.get('rounds') or 0)}.{int(p.get('again') or 0)}"
+@@ -1408,6 +1472,8 @@ def make(p, wd, now, have=None):
+             p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd)                  # 5. the scenes
+             p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)       # 6. the sound and the music
+             rec = record(p, script, v, made); dump("comic.json", rec); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "of": _of(p)})
++        vmade = _viewer(p, script, v, wd)      # 27 Dec 2026: the viewer, drawn and voiced, before the check; never a hold
++        if vmade is not None: made = vmade; rec = record(p, script, v, made); dump("comic.json", rec); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "of": _of(p)})
+         p["step"] = "check"; SF._clock(MINUTES["check"]); _pays(p, "a look of its check", look_inr(v["seconds"], most=True), "check")
+         _sent(p, "check"); status, ev = judge(rec, made["path"]); ev = dict(ev or {}); p["out"] = None      # 7. the check
+         if status == "fail" and ev.get("mend") and int(p.get("rounds") or 0) < mend_rounds(p, v["seconds"]):
+@@ -1425,6 +1491,8 @@ def make(p, wd, now, have=None):
+         else:
+             p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd); p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)
+             dump("comic.json", record(p, script, v, made)); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "of": _of(p)})
++    vmade = _viewer(p, script, v, wd)      # 27 Dec 2026: the viewer on the no-second-look road too (once: viewer_done)
++    if vmade is not None: made = vmade; dump("comic.json", record(p, script, v, made))
+     rec = load("comic.json")                                                                           # 8. the cover, the title, the chapters
+     if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
+     else: SF._clock(MINUTES["cover"]); cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
+@@ -1487,7 +1555,7 @@ def record(p, script, v, made):
+     if p.get("desk"): more["desk"] = True
+     return {**more, "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"], "wish": pl.get("wish"),
+             "lines": [{k: l.get(k, "") for k in ("say", "who", "place", "seen", "shown")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],
+-            "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"], **_own_words(script, v["clock"])}
++            "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"], **({"lame": script["lame"]} if script.get("lame") else {}), **_own_words(script, v["clock"])}
+ 
+ 
+ def paper_of(fid):
+diff --git a/whatifs/core.py b/whatifs/core.py
+index ea103a78..2e09473a 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1793,7 +1793,9 @@ DEFAULTS = {
+  "OWN_SCENES_ON": ("FALSE", "Own scenes (27 Dec 2026; ships FALSE until the scene writer's trial is ruled on): TRUE = after a long stage film's voices are measured, up to six of its great moments are written as their own little stage scenes (whatifs/ownscene.py) and drawn in place of the plain rows, paid from STEP_INR moments (Rs 40) only while the whole film still fits under COMIC_FILM_MAX_INR; a film that already names a hand-made own scene is left alone. FALSE = every row is drawn plain, as before"),
+  "WHOLE_LOOK_ON": ("TRUE", "The whole look (27 Dec 2026): TRUE = every film is counted in all its parts at once (whatifs/wholelook.py: deeds, big deeds, touches, crowds, sounds, camera, places, moments, tones and faces against the desk's floors); its faults join the rows writer's mend (at most 12, no new call) and its page is written to the film's log before any voice or picture is bought, and a floor missed by more than half makes the film wait with one plain line. FALSE = counted nowhere and no film waits for it"),
+  "SAIDSEEN_ON": ("TRUE", "Said is seen (27 Dec 2026): TRUE = a long stage film's named things and deeds are counted against the rows that run under them (whatifs/saidseen.py), its faults join the shot writer's first mend (no new call there) and its report stands in the film's soft notes, a named thing we do not own without a make goes back to the words once, and the lines with a make are collected in the paper; FALSE = counted nowhere and nothing is asked"),
+- "SCORE_ON": ("TRUE", "The music follows the story (27 Dec 2026): TRUE = a long film (over 120 s, with shot rows) gets scored music part by part in whatifs/score.py instead of one mood for the whole film; FALSE = one mood as before. A Short and a film without rows are unchanged either way"),
++  "SCORE_ON": ("TRUE", "The music follows the story (27 Dec 2026): TRUE = a long film (over 120 s, with shot rows) gets scored music part by part in whatifs/score.py instead of one mood for the whole film; FALSE = one mood as before. A Short and a film without rows are unchanged either way"),
++  "VIEWER_ON": ("TRUE", "The viewer (27 Dec 2026): TRUE = when a long film is drawn and voiced, its pictures (two a second, 48 a sheet, each with its second) are shown sheet by sheet to the picture model with the words spoken there and it names every stretch it would swipe from; code beside it names the dark, empty and same-picture stretches (whatifs/viewer.py); the stretches both name, or the model names dark, empty, cannot read it or face missing, are drawn again with what was missing told to the drawer, at most VIEWER_MENDS_MOST rounds, the clock and the sound untouched, and what stays lame is written on the film's record and in the lesson book, never a hold, and no scene Short begins in a named stretch; FALSE = nobody looks and nothing is drawn again for it"),
++  "VIEWER_MENDS_MOST": ("2", "The viewer (27 Dec 2026): at most so many rounds of drawing the lame stretches of a long film again (whatifs/viewer.py); 0 = looked at, drawn again never"),
+  "COMIC_FILM_MAX_INR": ("450", "The long story films: the most rupees one may cost, everything in it; before every paid call what is spent, what is out and all still to come must fit under it, and the money of every film still owed this month is kept at this price until COMIC_KEEP_INR says less (the desk's figure)"),
+  "COMIC_KEEP_INR": ("", "auto - 26 Dec 2026 (governor.keeps_write): what is kept for one long film still owed - the dearest of the last three finished ones and a tenth on top, never above COMIC_FILM_MAX_INR; empty = that stop"),
+  "SHORT_KEEP_INR": ("60", "auto - 26 Dec 2026 (governor.keeps_write): what the month's plan counts for a Short that is a long film's scene drawn again - the dearest of the last five and a tenth on top, never above STORY_FILM_MAX_INR; it counts once such a Short exists"),
+diff --git a/whatifs/fakes.py b/whatifs/fakes.py
+index 9c27d18b..46dd708b 100644
+--- a/whatifs/fakes.py
++++ b/whatifs/fakes.py
+@@ -892,6 +892,7 @@ def fake_reply(key, prompt):
+             "description": "What happens if every pillow on Earth floats away at once?\n\nChapters\n\n#science #whatif #space",
+             "tags": ["what if", "science"], "pinned_comment": "Would you chase yours?"})
+     if key == "vision":
++        if "your thumb is on the screen" in prompt: return json.dumps({"swipe": [], "strongest": [0.0, 1.0, 2.0]})      # THE VIEWER offline (27 Dec 2026): no stretch is lame unless a test drives the eye
+         if "PAINTED COVER LOOK" in prompt:
+             m = re.search(r"note's words are: ([A-Z0-9 ]+)\.", prompt)
+             return json.dumps({"people": "yes", "clothes": "yes", "sides": "yes", "words": m.group(1).strip() if m else "", "only_words": "yes", "hands": "yes", "feelings": "yes", "mark": "no"})      # the painted cover offline (board L199): the same people, exactly the note's words, unless a test drives the eye
+diff --git a/whatifs/scenecut.py b/whatifs/scenecut.py
+index 5280521a..4c07dfa0 100644
+--- a/whatifs/scenecut.py
++++ b/whatifs/scenecut.py
+@@ -382,6 +382,7 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None):
+     Each carries its record ("about", scene_about) and its lean: from six shown scene Shorts of ours the choice leans a little (lean_bonus tier
+     after the first three marks, marks move only among scenes already passing), every fourth pick free; after five shown with none passing the
+     next five are cut the other way when a scene that way passes. `learned` = the shown history ([] = the plain choice, as before)."""
++    from whatifs import viewer as VW
+     lines, rows = script["lines"], script["rows"]
+     at = times(voice); sp = _spans(script, voice); big = moments(script); scene = places(lines)
+     w_idx = what_if(lines, at)
+@@ -432,6 +433,7 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None):
+             pre = bool(has_whatif and i != w_idx and (wlen + dur) <= SHORT_S[1])
+             total = (wlen + dur) if pre else dur
+             if total > SHORT_S[1]: continue
++            if VW.on() and (VW.begins_in(t0, script.get("lame") or []) or (pre and VW.begins_in(at[w_idx][0], script.get("lame") or []))): continue      # 27 Dec 2026 (the viewer): a Short never begins in a stretch the viewer named lame
+             hook = _premise_hook(script, lines, i, j, w_idx if has_whatif else -1)
+             title = _clean_title(_said(lines[j]) if (j in big or lines[j].get("joke") or lines[j].get("pay") or lines[j].get("climax")) else (_answer(lines, i, j) or _said(lines[j])), long_title=script.get("title") or "", fallback=_said(lines[i]))
+             early_price = price_early(lines, at, i)
+@@ -515,6 +517,7 @@ def look_pick(script, voice, cands, lid, limit=2, ask=None, long_title=""):
+ 
+ def candidates(script, voice, taken=()):
+     """Every run of lines that may be a Short, each {"i", "j", "scene", "t0", "t1", "pre", "s", "seconds", "question", "score"}. taken = the numbers of the film's scenes a Short was cut from already (places)."""
++    from whatifs import viewer as VW
+     lines, rows = script["lines"], script["rows"]; at = times(voice); sp = _spans(script, voice); big = moments(script); w = what_if(lines, at)
+     wlen = at[w][1] - at[w][0] + WHATIF_PAUSE if w in at else 0.0
+     kept = {k for k, l in enumerate(lines) if l.get("answer")} | {len(lines) - 1}      # the film's answer and its end stay for the long film
+@@ -534,6 +537,7 @@ def candidates(script, voice, taken=()):
+             if not ks or len({rows[k].get("set") or rows[k].get("place") for k in ks}) != 1: continue      # one room
+             pre = i != w and w in at; total = (wlen if pre else 0.0) + t1 - t0
+             if not SHORT_S[0] <= total <= SHORT_S[1]: continue
++            if VW.on() and (VW.begins_in(t0, script.get("lame") or []) or (pre and VW.begins_in(at[w][0], script.get("lame") or []))): continue      # 27 Dec 2026 (the viewer): never begin in a named stretch
+             s = strongest(rows, ks)
+             early = [rows[s]] if pre else [rows[k] for k in ks if sp[k][0] < a + SECOND_BY_S * FPS]
+             if len(set().union(*[_people(r) for r in early])) < 2 or rows[s].get("kind") != "scene": continue
+diff --git a/whatifs/stagewrite.py b/whatifs/stagewrite.py
+index 409e3470..fcf9ff62 100644
+--- a/whatifs/stagewrite.py
++++ b/whatifs/stagewrite.py
+@@ -746,11 +746,13 @@ def words_back(lines, chapters, purse, ask, book, spine=None):
+ def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
+     """The rows in comicwrite.PARTS parts, the refused ones asked once more, a row still refused stood in for by code."""
+     people = CW.cast(lines, spine) - {"dog"}; n = len(lines); big = {m["line"]: {k: m[k] for k in ("word", "face_from", "face_to")} for m in (spine or {}).get("moments") or []}; hid = (spine or {}).get("find") or {}; cut = [round(k * n / CW.PARTS) for k in range(CW.PARTS + 1)]; system = shots_system(set(names(lines, people).values()))
++    from whatifs import viewer as VW
++    vnote = VW.drawer_note()      # 27 Dec 2026 (the viewer): the lesson book's three commonest lame stretches, told to this film's shot writer; "" while off or none was ever lame
+     def part(p):
+         ids = range(cut[p], cut[p + 1]); seen = rooms_shown(rooms, dict.fromkeys(lines[i]["place"] for i in ids))
+         shown = json.dumps([{"i": i, "say": lines[i]["say"], "who": lines[i]["who"], "place": lines[i]["place"], "words": len(lines[i]["say"].split()),
+                              **{k: lines[i][k] for k in ("seen", "shown", "power") if lines[i].get(k)}, **({"moment": big[i]} if i in big else {}), **({"find": hid["what"]} if hid.get("where_line") == i else {})} for i in ids])
+-        return book.get(f"stage{p + 1}", purse, lambda: CW.ask_read(purse, ask, "shots", system, CW._prompt(seen, "THE LINES\n" + shown), _part_reader(lines, ids)))
++        return book.get(f"stage{p + 1}", purse, lambda: CW.ask_read(purse, ask, "shots", system, CW._prompt(seen + (f"\n{vnote}" if vnote else ""), "THE LINES\n" + shown), _part_reader(lines, ids)))
+     rows = [r for got in CW.in_one_order(CW.PARTS, part) for r in got]
+     dropped_wears = wears_notes(rows)
+     rows = outside([norm(r, lines, rooms, people) for r in rows])
+diff --git a/whatifs/viewer.py b/whatifs/viewer.py
+new file mode 100644
+index 00000000..2a5c2dc1
+--- /dev/null
++++ b/whatifs/viewer.py
+@@ -0,0 +1,301 @@
++"""THE VIEWER (27 Dec 2026): a tired viewer at midnight and code beside it name the lame stretches of a long film; what both name is drawn again, and what stays lame is written down, never a hold. See docs/CURRENT/SYSTEM.md."""
++import base64, collections, math, re, subprocess
++
++import numpy as np
++
++from whatifs.core import S, iso, log, scrub, store
++
++QUESTION = ("You are tired, it is midnight, your thumb is on the screen. For each stretch: would you stay? "
++            "Name every stretch where you would swipe: from second, to second, and why in five words: dark, empty, "
++            "same picture too long, nothing happens, cannot read it, face missing, ugly, confusing. Do not be kind. "
++            "Name also the three strongest seconds.")
++SYSTEM = "You judge the pictures of a film as a tired viewer at midnight would. Answer with JSON only, naming only what you see."
++WHYS = ("dark", "empty", "same picture too long", "nothing happens", "cannot read it", "face missing", "ugly", "confusing")
++MEND_WHYS = frozenset(("dark", "empty", "cannot read it", "face missing"))
++DAY_MAX, NIGHT_MAX, SAME_MAX_S = 70.0, 45.0, 3.5
++PER_SHEET, SAMPLE_FPS = 48, 2
++THUMB = (240, 135)
++COLS, ROWS = 8, 6
++INS = {"dark": "brighter, in bright daylight with strong light and big clear shapes",
++       "empty": "fuller, with at least two people and two things plainly seen in it",
++       "cannot read it": "readable at a glance, with large clear shapes and nothing small or faint",
++       "face missing": "with the faces plainly seen and looking at us",
++       "same picture too long": "a new picture, different from the one before it",
++       "nothing happens": "with something plainly happening in it",
++       "ugly": "pleasing to look at, clean and clear",
++       "confusing": "plain and clear, one thing happening that anyone can follow"}
++
++
++def on():
++    """The switch VIEWER_ON: TRUE = the viewer looks at every drawn long film (whatifs/comicfilm.py); FALSE = nobody looks."""
++    return S("VIEWER_ON", bool)
++
++
++def rounds():
++    """At most so many rounds of drawing the lame stretches again (VIEWER_MENDS_MOST)."""
++    try: return max(0, int(S("VIEWER_MENDS_MOST", int)))
++    except Exception: return 2
++
++
++def inr(seconds):
++    """The most the viewer's looks can cost: one vision look a sheet, at the page look's price (comiccheck.stills_inr)."""
++    try:
++        from whatifs import comiccheck as CC
++        return math.ceil(max(0.0, float(seconds)) * SAMPLE_FPS / PER_SHEET) * CC.stills_inr()
++    except Exception: return 0.0
++
++
++def instruction(why):
++    """What was missing, told to the drawer in the words of the why."""
++    return INS.get(str(why or "").strip().lower(), "brighter and fuller, with its people and things plainly seen")
++
++
++# ------------------------------------------------------------------ code beside the viewer
++def mean_of(frame):
++    """The mean brightness (0 to 255) of one picture, grey or colour, array or image."""
++    import numpy as np
++    a = np.asarray(frame, dtype=np.float64)
++    if a.ndim == 3: a = a.mean(axis=2)
++    return float(a.mean()) if a.size else 0.0
++
++
++def seen_of(row):
++    """How many things or people the row shows: its people, its things, a crowd, its animals and a plate."""
++    row = row if isinstance(row, dict) else {}
++    n = sum(1 for p in row.get("who") or [] if isinstance(p, dict) and p.get("person"))
++    n += sum(1 for t in row.get("things") or [] if isinstance(t, dict) and t.get("what"))
++    n += 1 if row.get("crowd") else 0
++    n += len(row.get("animals") or [])
++    plate = row.get("insert") if isinstance(row.get("insert"), dict) else None
++    n += len([1]) if plate and str(plate.get("text") or "").strip() else 0
++    return n
++
++
++def code_stretches(samples):
++    """What code alone names, per row: [{row, why, from, to, place}] -- mean brightness under DAY_MAX by day or NIGHT_MAX by night, fewer than two things or people seen, the same picture for over SAME_MAX_S."""
++    samples = sorted((s for s in samples or [] if isinstance(s, dict)), key=lambda s: float(s.get("t") or 0.0))
++    out, i = [], 0
++    while i < len(samples):
++        row = samples[i].get("row"); j = i
++        while j < len(samples) and samples[j].get("row") == row: j += 1
++        grp = samples[i:j]; a, b = float(grp[0].get("t") or 0.0), float(grp[-1].get("t") or 0.0) + 1.0 / SAMPLE_FPS
++        light = str(grp[0].get("light") or "day").strip().lower(); place = str(grp[0].get("place") or "")
++        mean = sum(float(s.get("mean") or 0.0) for s in grp) / max(1, len(grp))
++        if mean < (NIGHT_MAX if light == "night" else DAY_MAX):
++            out.append({"row": row, "why": "dark", "from": round(a, 3), "to": round(b, 3), "place": place})
++        if min(int(s.get("seen") or 0) for s in grp) < 2:
++            out.append({"row": row, "why": "empty", "from": round(a, 3), "to": round(b, 3), "place": place})
++        i = j
++    i = 0
++    while i < len(samples):
++        j = i + 1
++        while j < len(samples) and samples[j].get("same") is not None and samples[j].get("same") == samples[i].get("same"): j += 1
++        if samples[i].get("same") is not None and (j - i) / SAMPLE_FPS > SAME_MAX_S + 1e-9:
++            a, b = float(samples[i].get("t") or 0.0), float(samples[j - 1].get("t") or 0.0) + 1.0 / SAMPLE_FPS
++            for row in dict.fromkeys(s.get("row") for s in samples[i:j]):
++                place = next((str(s.get("place") or "") for s in samples[i:j] if s.get("row") == row), "")
++                out.append({"row": row, "why": "same picture too long", "from": round(a, 3), "to": round(b, 3), "place": place})
++        i = j
++    return sorted(out, key=lambda x: (x["from"], str(x["why"]), x["row"] if isinstance(x["row"], int) else 0))
++
++
++# ------------------------------------------------------------------ the viewer's answer, and what is drawn again
++def _why(v):
++    t = " ".join(re.sub(r"[^a-z ]", " ", str(v or "").lower()).split())
++    for w in ("same picture too long", "cannot read it", "face missing", "nothing happens", "dark", "empty", "ugly", "confusing"):
++        if w in t: return w
++    if "too long" in t or "same picture" in t: return "same picture too long"
++    if "unreadable" in t or "cannot read" in t or "read it" in t: return "cannot read it"
++    if "face" in t: return "face missing"
++    return t[:40]
++
++
++def _num(v):
++    try: return float(v)
++    except (TypeError, ValueError): return None
++
++
++def said_of(answer):
++    """{"swipe": [{from, to, why}], "strongest": [seconds]} of one answer, however it was worded; unreadable pieces are left out."""
++    if isinstance(answer, list) and len(answer) == 1: answer = answer[0]
++    if not isinstance(answer, dict): return {"swipe": [], "strongest": []}
++    raw = next((answer[k] for k in ("swipe", "swipes", "leave", "stretches", "broken") if isinstance(answer.get(k), list)), [])
++    out = []
++    for x in raw:
++        if not isinstance(x, dict): continue
++        a = _num(x.get("from", x.get("from_second", x.get("at", x.get("second", x.get("start"))))))
++        b = _num(x.get("to", x.get("to_second", x.get("end"))))
++        if a is None: continue
++        if b is None or b < a: b = a + 0.5
++        out.append({"from": round(max(0.0, a), 3), "to": round(max(a, b), 3), "why": _why(x.get("why", x.get("what", x.get("reason", ""))))})
++    strong = next((answer[k] for k in ("strongest", "best", "strong") if isinstance(answer.get(k), list)), [])
++    return {"swipe": out, "strongest": [round(float(v), 3) for v in strong if _num(v) is not None]}
++
++
++def _place(rows, i):
++    r = rows[i] if isinstance(rows, list) and isinstance(i, int) and 0 <= i < len(rows) and isinstance(rows[i], dict) else {}
++    return str(r.get("place") or r.get("set") or "")
++
++
++def plan(code, said, intervals, rows):
++    """{"mend": [{rows, why, from, to, place}], "lame": [{why, row, place, from, to}]}: drawn again are the stretches code and the viewer both name, and every stretch the viewer names dark, empty, cannot read it or face missing; lame is everything either named, one line a row and a why."""
++    intervals = [(float(a), float(b), int(r)) for a, b, r in intervals or []]
++    by = {}
++    for x in code or []:
++        if isinstance(x, dict) and isinstance(x.get("row"), int):
++            by.setdefault((x["row"], str(x.get("why") or "")), dict(x, place=str(x.get("place") or _place(rows, x["row"]))))
++    model = []
++    for x in (said or {}).get("swipe") or []:
++        rs = [r for a, b, r in intervals if b > float(x["from"]) and a < float(x["to"])]
++        if not rs and intervals: rs = [min(intervals, key=lambda z: abs(z[0] - float(x["from"])))[2]]
++        for r in rs: model.append({"row": r, "why": x["why"], "from": float(x["from"]), "to": float(x["to"]), "place": _place(rows, r)})
++    for x in model: by.setdefault((x["row"], x["why"]), x)
++    mend = {}
++    for x in model:
++        both = any((x["row"] == c.get("row") and float(x["from"]) < float(c.get("to") or 0) and float(c.get("from") or 0) < float(x["to"]))
++                   for c in code or [] if isinstance(c, dict))
++        if both or x["why"] in MEND_WHYS:
++            g = mend.setdefault((x["row"], x["why"]), {"rows": [x["row"]], "why": x["why"], "from": x["from"], "to": x["to"], "place": x["place"]})
++            g["from"], g["to"] = min(g["from"], x["from"]), max(g["to"], x["to"])
++    lame = [{"why": x["why"], "row": x["row"], "place": x["place"], "from": round(float(x.get("from") or 0.0), 3), "to": round(float(x.get("to") or 0.0), 3)}
++            for x in by.values()]
++    return {"mend": sorted(mend.values(), key=lambda g: (g["from"], g["rows"][0], g["why"])),
++            "lame": sorted(lame, key=lambda x: (x["from"], x["row"], x["why"]))}
++
++
++def begins_in(second, lame):
++    """Does this second fall in a named stretch? (The stretch's own first second counts, its last does not.)"""
++    try: s = float(second)
++    except (TypeError, ValueError): return False
++    for x in lame or []:
++        if isinstance(x, dict) and _num(x.get("from")) is not None and _num(x.get("to")) is not None and float(x["from"]) <= s < float(x["to"]): return True
++    return False
++
++
++def lame_lines(items):
++    """The lame stretches as lines for the record and the lesson book: "lame: why, row, place"."""
++    return [f"lame: {x.get('why') or '?'}, row {x.get('row')}, {x.get('place') or '?'}" for x in items or [] if isinstance(x, dict)]
++
++
++def note(fid, items):
++    """What stays lame into the lesson book (tab Lessons, applies_to the drawer), one row a stretch."""
++    lines = lame_lines(items)
++    if lines: store().append("Lessons", [{"ts": iso(), "lesson": ln, "evidence": str(fid or "")[:80], "applies_to": "drawer"} for ln in lines])
++    return lines
++
++
++def commonest(n=3, lessons=None):
++    """The n commonest lame whys ever written in the lesson book, commonest first."""
++    if lessons is None:
++        try: lessons = store().rows("Lessons")
++        except Exception: lessons = []
++    c = collections.Counter()
++    for r in lessons or []:
++        t = str((r or {}).get("lesson") or "")
++        if t.startswith("lame: "): c[t[6:].split(", row", 1)[0].strip()] += 1
++    return [w for w, _n in c.most_common(max(0, int(n)))]
++
++
++def drawer_note(lessons=None):
++    """The three commonest lame stretches, told to the next film's drawer; "" while the viewer is off or nothing was ever lame."""
++    if not on(): return ""
++    top = commonest(3, lessons)
++    return f"Avoid the viewer's lame stretches: {', '.join(top)}." if top else ""
++
++
++# ------------------------------------------------------------------ the pictures, sheet by sheet
++def frames_of(path):
++    """The film's pictures at two a second, small colour pictures in their order (ffmpeg)."""
++    import cv2, numpy as np
++    w, h = 480, 270
++    p = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-i", str(path), "-vf", f"fps={SAMPLE_FPS},scale={w}:{h}:flags=area,format=bgr24", "-f", "rawvideo", "-"],
++                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
++    out = []
++    with p.stdout:
++        while len(raw := p.stdout.read(w * h * 3)) == w * h * 3:
++            im = np.frombuffer(raw, np.uint8).reshape(h, w, 3)
++            out.append(cv2.resize(im, THUMB).copy())
++    if p.wait() != 0 or not out: raise RuntimeError("the film's pictures could not be read")
++    return out
++
++
++def sheet_of(thumbs, secs):
++    """One sheet: at most PER_SHEET pictures in a grid, each numbered with its second."""
++    import cv2, numpy as np
++    thumbs = list(thumbs or [])[:PER_SHEET]; secs = list(secs or [])
++    sheet = np.full((ROWS * THUMB[1], COLS * THUMB[0], 3), 128, np.uint8)
++    for k, im in enumerate(thumbs):
++        y, x = (k // COLS) * THUMB[1], (k % COLS) * THUMB[0]
++        a = np.asarray(im)
++        if a.shape[:2] != (THUMB[1], THUMB[0]):
++            a = cv2.resize(a, THUMB) if a.size else np.full((THUMB[1], THUMB[0], 3), 128, np.uint8)
++        sheet[y:y + THUMB[1], x:x + THUMB[0]] = a[:, :, :3] if a.ndim == 3 else cv2.cvtColor(a, cv2.COLOR_GRAY2BGR)
++        s = secs[k] if k < len(secs) else k / SAMPLE_FPS
++        label = str(int(s)) if float(s).is_integer() else f"{float(s):.1f}"
++        cv2.rectangle(sheet, (x, y), (x + 8 + 10 * len(label), y + 26), (0, 0, 0), -1)
++        cv2.putText(sheet, label, (x + 4, y + 20), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2, cv2.LINE_AA)
++    return sheet
++
++
++def _sheet_b64(sheet):
++    import cv2
++    ok, buf = cv2.imencode(".jpg", sheet, [cv2.IMWRITE_JPEG_QUALITY, 85])
++    if not ok: raise RuntimeError("the sheet could not be made")
++    return ("image/jpeg", base64.b64encode(buf.tobytes()).decode())
++
++
++def words_between(clock, a, b):
++    """The words spoken between two seconds, by the voices' clock."""
++    return " ".join(str(w.get("w") or "") for w in (clock or {}).get("words") or [] if float(w.get("t1") or 0) > a and float(w.get("t0") or 0) < b)
++
++
++def ask_sheets(thumbs, secs, texts, ep, ask=None):
++    """The viewer's answer over every sheet: the same road as the other picture looks (models.ask_vision, its cost under the film's id), each sheet with its seconds and the words spoken there. `ask(system, prompt, images, episode)` may stand in (a test's fake)."""
++    if ask is None:
++        from whatifs import models as M
++        ask = lambda system, prompt, images, episode: M.ask_vision(system, prompt, images, episode=episode)
++    swipe, strong = [], []
++    for k in range(0, len(thumbs), PER_SHEET):
++        part, psecs = list(thumbs[k:k + PER_SHEET]), list(secs[k:k + PER_SHEET])
++        if not part: continue
++        text = " ".join(str(t or "") for t in (texts or [])[k:k + PER_SHEET] if str(t or "").strip())
++        prompt = (f"{QUESTION}\nAnswer as JSON: {{\"swipe\": [{{\"from\": <second>, \"to\": <second>, \"why\": \"<why>\"}}], "
++                  f"\"strongest\": [<second>, <second>, <second>]}}\n"
++                  f"PICTURES: {len(part)} pictures, two a second, each numbered with its second ({psecs[0]:g} to {psecs[-1]:g} seconds).\n"
++                  f"WORDS SPOKEN THERE: {text or '(no words)'}")
++        try: got = said_of(ask(SYSTEM, prompt, [_sheet_b64(sheet_of(part, psecs))], ep))
++        except Exception as x: log(f"viewer: one sheet was not looked at ({scrub(x)[:120]})", "WARN", ep); continue
++        swipe += got["swipe"]
++        for s in got["strongest"]:
++            if s not in strong: strong.append(s)
++    return {"swipe": swipe, "strongest": strong[:3]}
++
++
++def measure(path, script, clock, ep, ask=None):
++    """One look at a drawn and voiced film: code beside the viewer. {"code", "said", "mend", "lame", "strongest", "seconds"}; mend and lame as in plan()."""
++    rows = (script or {}).get("rows") or []
++    try:
++        from whatifs import wholelook as WL
++        intervals = [(a, b, i) for i, (a, b) in enumerate(WL._intervals(rows, clock))]
++        if len(intervals) != len(rows): raise ValueError("row intervals do not match the rows")
++    except Exception:
++        total = float(((clock or {}).get("words") or [{}])[-1].get("t1") or 0.0); step = total / max(1, len(rows))
++        intervals = [(i * step, (i + 1) * step, i) for i in range(len(rows))]
++    thumbs = frames_of(path)
++    secs = [i / SAMPLE_FPS for i in range(len(thumbs))]
++    def row_at(t):
++        for a, b, r in intervals:
++            if a <= t < b: return r
++        return intervals[-1][2] if intervals else 0
++    samples = []
++    for t, im in zip(secs, thumbs):
++        r = rows[row_at(t)] if rows and 0 <= row_at(t) < len(rows) else {}
++        samples.append({"t": t, "mean": mean_of(im), "seen": seen_of(r), "row": row_at(t),
++                        "light": str(r.get("light") or "day").lower(), "place": str(r.get("place") or ""),
++                        "same": hash(np.asarray(im).tobytes())})
++    texts = [words_between(clock, t, t + 1.0 / SAMPLE_FPS) for t in secs]
++    said = ask_sheets(thumbs, secs, texts, ep, ask=ask)
++    code = code_stretches(samples)
++    got = plan(code, said, intervals, rows)
++    return {"code": code, "said": said, "mend": got["mend"], "lame": got["lame"], "strongest": said["strongest"],
++            "seconds": len(thumbs) / SAMPLE_FPS}

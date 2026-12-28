@@ -1,0 +1,635 @@
+diff --git a/whatifs/paintplan.py b/whatifs/paintplan.py
+index 968b57e..f42946b 100644
+--- a/whatifs/paintplan.py
++++ b/whatifs/paintplan.py
+@@ -1,7 +1,7 @@
+ """FROM A FINISHED SCRIPT TO PAINTINGS AND SHOTS: painter sheets, painted shots and one plan a shot, all written by code and the shot writer's model, buying and drawing nothing. See docs/CURRENT/SYSTEM.md."""
+ from __future__ import annotations
+ 
+-import json, math, re
++import functools, json, math, re
+ from collections import Counter
+ 
+ from whatifs import comicwrite as CW
+@@ -10,7 +10,7 @@ from whatifs import paintlive as PL
+ from whatifs.core import S, log, scrub, store
+ from whatifs.skyfx import PIECES
+ 
+-PAINT_STYLE = "Drawn like a top cartoon film with cinematic light: bold clean ink lines of changing width, rich painted shading in flat steps, strong rim light, deep shadows, saturated colours. Original, not resembling any known film, comic, game or anime. No text, no watermark, no frame lines."
++PAINT_STYLE = "Drawn like a top cartoon film with cinematic light: bold clean ink lines of changing width, rich painted shading in flat steps, hot rim light from one side and cold rim light from the other, deep shadows, colours at full strength, hair and cloth in motion, big open faces with their whole feeling. Original, not resembling any known film, comic, game or anime. No text, no watermark, no frame lines."
+ PAINT_ROLE, SHEETS_INR, SHOTS_INR = "story_reader", 18, 18
+ SHEETS_STEP, SHOTS_STEP = "paint_sheets", "paint_shots"
+ KINDS = ("figure", "faces", "place", "things", "move")
+@@ -57,7 +57,11 @@ LONG_LINE_S, SHORT_LINE_S, PART_LINES = 7.0, 3.5, 40
+ CUT_FIRST_MIN_S, CUT_LATER_S = 3.5, 5.0
+ ACTING_MIN, FACE_MIN = 60, 25
+ BEHIND = re.compile(r"(from behind|seen from behind|walking away|walks away|walked away|back view|back to (?:the|our) (?:camera|viewer)|backs? to (?:the|our)|turned away|turns away)", re.I)
+-FRONT_BAD = re.compile(r"\b(side view|profile view|side profile|from behind|back view|seen from behind)\b", re.I)
++FRONT_BAD = re.compile(r"\b(from behind|back view|seen from behind)\b", re.I)
++# NO CATALOGUE POSES (28 Dec 2026): the first sheet this plan ordered alone came back as four men standing about; what made the difference was a deed at its peak in every field and a named camera
++POSE_RESTS = re.compile(r"\b(stand(?:s|ing)? (?:still|tall|upright|quietly|there)|at rest|neutral|idle|relaxed|motionless|unmoving|waiting|arms? at (?:his|her|its|the) sides?)\b", re.I)
++SOFT_FAULT = re.compile(r"no catalogue poses|says where the camera stands")
++FIELD_CAMERA = re.compile(r"\b(from (?:low|far |high )?(?:below|down|above|up|the side|the front)|seen from (?:low|below|above|the side|the front)|low angle|high angle|side view|three-quarter|straight at us|into the lens|toward us|close to us)\b", re.I)
+ _hits_cache = None
+ 
+ 
+@@ -227,6 +231,16 @@ def _forbidden(text):
+     return out
+ 
+ 
++def _wide_figure(sheet):
++    """A figure sheet whose deeds are wide (flying, leaping, lying) may take the four wide fields of the grid."""
++    return str((sheet or {}).get("kind") or "") == "figure" and str((sheet or {}).get("layout") or "") == "grid"
++
++
++def _deeds_on():
++    try: return bool(S("PAINT_DEEDS_ON", bool))
++    except Exception: return True
++
++
+ def _ground(sheet):
+     if sheet.get("kind") == "place": return "none"
+     blob = " " + str(sheet.get("look") or "").lower() + " " + " ".join(str(f.get("text") or "").lower() for f in sheet.get("fields") or []) + " "
+@@ -254,7 +268,7 @@ def sheet_faults(raw, paper, most=None):
+         is_stride = kind == "move" and sh.get("stride") is True
+         if "facing" in sh and str(sh.get("facing") or "") not in ("left", "right"): F.append(f"sheet '{sid}': facing '{sh.get('facing')}' is not left or right")
+         if "pace" in sh and str(sh.get("pace") or "") not in STRIDE_COVER: F.append(f"sheet '{sid}': pace '{sh.get('pace')}' is not run or walk")
+-        want_layout = "grid" if is_stride else LAYOUT_BY_KIND.get(kind)
++        want_layout = "grid" if is_stride or _wide_figure(sh) else LAYOUT_BY_KIND.get(kind)
+         if want_layout and str(sh.get("layout") or "") and str(sh.get("layout")) != want_layout:
+             F.append(f"sheet '{sid}': layout '{sh.get('layout')}' is not '{want_layout}' for kind {kind}")
+         if not of: F.append(f"sheet '{sid}': of is empty")
+@@ -275,7 +289,11 @@ def sheet_faults(raw, paper, most=None):
+             if shots and not used: F.append(f"field '{nm}' is used by no shot of the script: give it to a shot or take it out")
+         all_text = " " + str(sh.get("look") or "") + " " + " ".join(str(f.get("text") or "") for f in fields if isinstance(f, dict)) + " "
+         if kind == "figure" and not _is_back(sh) and FRONT_BAD.search(all_text):
+-            F.append(f"sheet '{sid}': a figure sheet stands in three-quarter front view, not side, profile or from behind")
++            F.append(f"sheet '{sid}': a figure sheet is not seen from behind (that is the back sheet's)")
++        if kind == "figure" and not _is_back(sh) and _deeds_on():
++            texts = [str(f.get("text") or "") for f in fields if isinstance(f, dict)]
++            if sum(1 for t in texts if POSE_RESTS.search(t)) > 1: F.append(f"sheet '{sid}': no catalogue poses: one field at most rests, every other field is one deed at its very peak, the body one bent line")
++            if texts and sum(1 for t in texts if FIELD_CAMERA.search(t)) < min(3, len(texts)): F.append(f"sheet '{sid}': each field says where the camera stands: from low down, from above, from the side, or straight at us with the near hand huge")
+         if kind == "figure" and _is_back(sh):
+             low = all_text.lower()
+             for cue, words in (("standing", ("standing", "stands")), ("arm raised", ("arm raised", "raised arm", "arm up")), ("walking away", ("walking away", "walks away")), ("on one knee", ("one knee",))):
+@@ -313,7 +331,7 @@ def _norm_sheets(raw):
+         s = {"id": " ".join(str(sh.get("id") or "").split()), "kind": str(sh.get("kind") or ""), "of": " ".join(str(sh.get("of") or "").split()),
+              "look": " ".join(str(sh.get("look") or "").split()),
+              "fields": [{"name": " ".join(str(f.get("name") or "").split()), "text": " ".join(str(f.get("text") or "").split())} for f in sh.get("fields") or []]}
+-        s["layout"] = "grid" if (s["kind"] == "move" and sh.get("stride") is True) else LAYOUT_BY_KIND.get(s["kind"], str(sh.get("layout") or "grid"))
++        s["layout"] = "grid" if ((s["kind"] == "move" and sh.get("stride") is True) or _wide_figure(sh)) else LAYOUT_BY_KIND.get(s["kind"], str(sh.get("layout") or "grid"))
+         if sh.get("stride") is True: s["stride"] = True
+         if str(sh.get("facing") or "") in ("left", "right"): s["facing"] = str(sh["facing"])
+         if str(sh.get("pace") or "") in STRIDE_COVER: s["pace"] = str(sh["pace"])
+@@ -326,13 +344,23 @@ def _norm_sheets(raw):
+     return out
+ 
+ 
+-def _read_sheets(d, paper):
++def _read_sheets(d, paper, last=False):
+     raw = d.get("sheets") if isinstance(d, dict) else d
+     F = sheet_faults(raw, paper)
++    if last and F and all(SOFT_FAULT.search(f) for f in F):      # a pose or a camera word that is still missing is a note, never a stopped film
++        log("painter sheets: taken with a note: " + "; ".join(F)[:300], "WARN"); F = []
+     if F: raise ValueError("; ".join(F))
+     return _norm_sheets(raw)
+ 
+ 
++def _sheet_reader(paper):
++    """The reading for ask_read: the first reply hears every fault, the second is taken when only poses or camera words are missing."""
++    seen = [0]
++    def read(d):
++        seen[0] += 1; return _read_sheets(d, paper, last=seen[0] > 1)
++    return read
++
++
+ def _master_guides(names):
+     try:
+         from whatifs import masters as MA
+@@ -351,15 +379,15 @@ def _master_notes(notes):
+ 
+ 
+ def sheets_system(notes=None):
+-    kinds = ("figure = ONE being, whole body, four tall fields in a row side by side (layout row), three-quarter front view, same size, same side, flat ground, nothing crossing its field, the figure fills nine tenths of the height; "
+-             "faces = ONE being, head and shoulders in a 2 by 2 grid (layout grid), four faces: still, speaking (mouth open), and two feelings the script needs; "
++    kinds = ("figure = ONE being, whole body, four tall fields in a row side by side (layout row), same being, same size of head, flat ground, nothing crossing its field, the figure fills nine tenths of the height (a being that flies, leaps, swims or lies: layout grid, four wide fields two by two, the figure fills nine tenths of the width). NO CATALOGUE POSES: one field at most rests, and even that one stands with weight and will; every other field is ONE DEED OF THIS SCRIPT AT ITS VERY PEAK, the instant of the hit, the leap, the shout, the fall: say where the weight is, what each arm and leg does far from the body, how the body bends, what hair and clothes do, what eyes and mouth do. Each field says its camera, and they differ: from low down, from the side, from above, or straight at us with the near hand or foot huge; "
++             "faces = ONE being, four film close-ups in a 2 by 2 grid (layout grid), head and shoulders filling the whole field: still, speaking (mouth open), and two feelings the script needs, each at its strongest, the whole face taking part, each from another camera (straight on, three quarters, from below, from above); "
+              "place = ONE place four times in a 2 by 2 grid (layout grid: as it is, changed by the story, from below, from far), nobody in it, no ground; a place that changes has its two states as neighbouring fields of ONE sheet: the same view, every house on the same spot; "
+              "things = four single things in a 2 by 2 grid (layout grid), each alone on flat ground; "
+              "move = ONE movement of ONE being in six pictures in a 3 by 2 grid (layout six, three above, three below): begins, a third, two thirds, just before the end, the end, after; at most "
+               f"{_moves_max()} move sheets in all (PAINT_MOVES_MAX), only for a line the script marks strike, climax or moment; "
+               "move with stride true = ONE stride of ONE being in four moments in a 2 by 2 grid (layout grid): front heel touching the ground, low over the bent front leg, pushing off with the other knee high, both feet in the air, all facing the same way (facing left or right), same size. "
+              "A being seen from behind in two shots or more gets a second figure sheet in a row (layout row) whose id says back and whose four fields are standing, arm raised, walking away, on one knee, seen from behind. "
+-              "The look sentence must be word for word the same on every sheet of one being, so exactly that it is the same in every sheet. "
++              "A back sheet keeps its own four poses. The look sentence says age, he or she (when the script does not say it, decide it once), build, hair, skin, each piece of clothing with its colour, and the one thing by which everybody knows this being at the size of a stamp; a being named after a force of nature IS made of it. It must be word for word the same on every sheet of one being, so exactly that it is the same in every sheet. "
+               f"{STRIDE_ORDER_LINE} "
+              "No field text may hold words of blood or wounds, name a known film, comic, game or person, or ask for writing in the picture.")
+     shape = ('{"sheets": [{"id": "a short id", "kind": "figure|faces|place|things|move", "layout": "row|grid|six", "stride": "true only on a stride move sheet", "facing": "left or right on a stride sheet", "pace": "run or walk on a stride sheet", "of": "the being or place name", '
+@@ -400,7 +428,7 @@ def sheets(paper, purse=None, ask=None, book=None, notes=None):
+     if not on(): return []
+     rows = _paper_shots(paper); purse = _purse(purse); ask = ask or CW._door
+     system, prompt = sheets_system(notes), "THE SCRIPT SHOTS\n" + json.dumps(rows)
+-    make = lambda: CW.ask_read(_PaintPurse(purse), ask, SHEETS_STEP, system, prompt, lambda d: _read_sheets(d, rows))
++    make = lambda: CW.ask_read(_PaintPurse(purse), ask, SHEETS_STEP, system, prompt, _sheet_reader(rows))
+     return book.get(SHEETS_STEP, purse, make) if book else make()
+ 
+ 
+@@ -1510,6 +1538,33 @@ def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes
+ 
+ # ------------------------------------------------------------------ the painter's order and one plan
+ 
++def _pb_fill():
++    from whatifs import paintbuy as PB
++    return PB._faces_fill()
++
++
++@functools.lru_cache(maxsize=256)
++def _low_edge(path):
++    """Where a cut face ends below, as a part of its picture's height (None = not a cut picture)."""
++    try:
++        import numpy as np
++        from PIL import Image
++        with Image.open(path) as im:
++            if "A" not in im.getbands(): return None
++            rows = np.flatnonzero((np.asarray(im.getchannel("A")) > 128).mean(axis=1) > 0.08)
++        return float(rows[-1] + 1) / im.size[1] if len(rows) else None
++    except Exception:
++        return None
++
++
++def _face_seat(path, size, shift, alone):
++    """A face is a close-up, never a bust that floats: its cut lower edge runs out of the frame (3 of 100 below it); alone it fills the picture."""
++    b = _low_edge(path) if _pb_fill() else None
++    if b is None: return size, shift
++    size = max(size, min(1.3, max(1.06, 0.53 / max(0.2, b - 0.5)))) if alone else max(size, 0.7)
++    return round(size, 4), [shift[0], round(max(float(shift[1]), (0.53 - (b - 0.5) * size) * 9 / 16), 4)]
++
++
+ def order(sheet):
+     """The exact order to the picture maker for one sheet: its layout in words, its fields by number, the look sentence, the light by side and colour, the ground, and the style line."""
+     sheet = sheet or {}; kind = str(sheet.get("kind") or ""); layout = layout_of(sheet)
+@@ -1530,14 +1585,16 @@ def order(sheet):
+         lines.append("A place that changes puts its two states as neighbouring fields of ONE sheet: the same view, every house on the same spot.")
+     if kind == "move" and sheet.get("stride") is True:
+         lines.append("One stride in four moments: front heel touching the ground; low over the bent front leg; pushing off, other knee high; both feet in the air. All facing the same way, same size.")
++    if kind == "faces" and _pb_fill():
++        lines.append("Every field is its own film close-up: head and shoulders fill it, the shoulders run out only at the field's bottom edge, a little bare ground stays above the hair and at both sides, nothing of one field reaches into another. Each feeling at its strongest: brows, eyes, mouth, neck and hair all take part.")
+     if kind == "figure" and _is_back(sheet):
+         lines.append("Seen from behind: standing, arm raised, walking away, on one knee.")
+     elif kind == "figure":
+-        lines.append("Three-quarter front view, the figure fills nine tenths of the height.")
++        lines.append("No catalogue poses: every field is one deed at its very peak, the whole body one strong bent line, arms and legs far from the body, hair and clothes flying, the face at full feeling, strong foreshortening where a hand or a foot comes toward us. The figure fills nine tenths of its field and a finger's breadth of bare ground stays free all round it: ropes, chains, cloth, hair and spray curl inside too, nothing touches a border or a neighbour, every hand with exactly five fingers. Every being is covered from the waist to the knee by what it wears or is made of: cloth, armour, a skirt of water, stone, fur.")
+     for i, f in enumerate(sheet.get("fields") or []):
+         spot = spots[i] if i < len(spots) else f"number {i + 1}"
+         lines.append(f"field {i + 1} ({spot}): {f.get('name')} - {f.get('text')}")
+-    lines.append(PAINT_STYLE)
++    lines.append(PAINT_STYLE if kind not in ("place", "things") else PAINT_STYLE.replace(", hair and cloth in motion, big open faces with their whole feeling", ""))      # nobody lives in a place: a word of faces there paints one
+     return "\n".join(lines)
+ 
+ 
+@@ -2036,10 +2093,11 @@ def plan(shot, files, sheets_list=None):
+             mouth = _point(inf.get("mouth"))
+             if l.get("speaks") and mouth: moves.append({"kind": "pull", "at": mouth, "r": .12, "d": [0, .012], "when": {"f": 2.0}})
+             hf = _hair_field(inf.get("hair"))
++            size, shift = _face_seat(pic(l["face"]), _size_num(l.get("size", "face")), _at_xy(l.get("at", "centre")), sum(any(k in x for k in ("alive", "poses", "face", "stride")) for x in shot["layers"] if isinstance(x, dict)) < 2)
+             layers.append(PS.living(pic(l["face"]), near=l.get("near", .8), green=1 if ground(l["face"]) == "green" else 0, magenta=1 if ground(l["face"]) == "magenta" else 0,
+                                     hair={k: v for k, v in hf.items() if k != "kind"} if hf else None,
+                                     breath=_point(inf.get("chest")), eyes=inf.get("eyes") if isinstance(inf.get("eyes"), list) else [],
+-                                    size=_size_num(l.get("size", "face")), shift=_at_xy(l.get("at", "centre")), moves=moves))
++                                    size=size, shift=shift, moves=moves))
+             if l.get("speaks") and mouth: layers[-1]["speaks"] = list(mouth)      # the one movement that may repeat faster than once a second (paintshot._mouth_talks)
+         elif "thing" in l:
+             inf = info(l["thing"]); d = PATHS.get(l.get("path"), None); moves = []
+diff --git a/whatifs/paintbuy.py b/whatifs/paintbuy.py
+index e13104d..8baf21a 100644
+--- a/whatifs/paintbuy.py
++++ b/whatifs/paintbuy.py
+@@ -10,6 +10,9 @@ SHEET_KINDS = ("figure", "faces", "place", "things", "move", "back")
+ FIGURE_KINDS = ("figure", "faces", "move", "back")   # the kinds whose fields carry a figure to measure (body, stand, points, same being)
+ LAYOUTS = {"row": (4, 1), "grid": (2, 2), "six": (3, 2)}   # (columns, rows) of a sheet's fields, by its "layout"
+ REF_SENTENCE = "exactly this character, same face, armour or clothes, colours and proportions"
++STYLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "style")      # our own two pictures: how a being and how a place is drawn
++STYLE_SENTENCE = ("The FIRST attached picture is the drawing style and nothing else: the same ink line, the same painted shading, the same hot and cold rim light, the same force in body, hair and cloth, the same open faces, the same strong colours. "
++                  "Take over only how it is drawn: not its people, not their clothes, not its things, not its poses.")
+ INDEX = "painted_index.json"             # in a film's sheet folder: which sheet of which being was bought first, and its cut fields
+ EDGES_MIN, GROUND_MIN, GROUND_MAX, BODY_MIN = 0.97, 0.25, 0.92, 0.85
+ WIDE_MIN = 1920                          # a non-figure field narrower than this is enlarged (storylarge), as a skin is
+@@ -23,6 +26,15 @@ def on():
+     return bool(S("PAINTED_ON", bool))
+ 
+ 
++def style_picture(sheet):
++    """Our own style picture for this sheet (people.jpg, or place.jpg for a place), or None while it is not there or its cell is off."""
++    try:
++        if not S("PAINT_STYLE_PICTURE_ON", bool): return None
++    except Exception: return None
++    p = os.path.join(STYLE_DIR, "place.jpg" if str((sheet or {}).get("kind") or "") == "place" else "people.jpg")
++    return p if os.path.exists(p) else None
++
++
+ def _slug(x):
+     return re.sub(r"[^a-z0-9]+", "_", str(x or "").lower()).strip("_") or "x"
+ 
+@@ -203,9 +215,12 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
+         if not _pays(fid, sheet_inr(), pays):
+             log(f"no painted sheet is bought for {sid}: the money stop said no", "WARN", ep); return None
+     ref = _ref_field(folder, sheet, refs, ep=ep)
+-    refs_list = [ref] if ref else []
++    refs_list = [_shown(ref)] if ref else []
++    style = style_picture(sheet)
+     if ref and REF_SENTENCE not in text:
+-        text = f"{text} Use the reference picture: {REF_SENTENCE}."
++        text = f"{text} Use the {'SECOND attached' if style else 'reference'} picture: {REF_SENTENCE}."
++    if style:
++        refs_list = [style] + refs_list; text = f"{STYLE_SENTENCE}\n{text}"
+     kind = _seller_kind()
+     kinds = [kind] + ([FALLBACK_KIND] if kind != FALLBACK_KIND else [])
+     err = None
+@@ -298,6 +313,12 @@ def _trim_place(rgb):
+     return out, faults
+ 
+ 
++def _faces_fill():
++    """PAINT_FACES_FILL: a faces field is a film close-up, as wide as its field (paintplan.order asks for it, the shot lets its lower edge run out of the frame)."""
++    try: return on() and S("PAINT_FACES_FILL", bool)
++    except Exception: return False
++
++
+ def _checks(rgb, name, kind, ground):
+     """A field's faults as sentences ("" list = it passes): for a green or magenta ground the four outer
+     edges are ground, the ground is 25 to 92 percent, and the figure is one body of at least 85 percent
+@@ -321,7 +342,9 @@ def _checks(rgb, name, kind, ground):
+     mask = _ground_mask(rgb, ground); share = float(mask.mean())
+     edges = [float(mask[0].mean()), float(mask[-1].mean()), float(mask[:, 0].mean()), float(mask[:, -1].mean())]
+     info.update(ground_share=round(share, 4), edge_min=round(min(edges), 4))
+-    if min(edges) < EDGES_MIN:
++    if kind == "faces" and _faces_fill():      # a close-up fills its field: the shoulders run out below, hair and shoulders may touch the other sides, half a head may not
++        if min(edges[0], edges[2], edges[3]) < 0.5: faults.append(f"the figure in field '{name}' crosses its field edge and touches the border.")
++    elif min(edges) < EDGES_MIN:
+         faults.append(f"the figure in field '{name}' crosses its field edge and touches the border.")
+     if share < GROUND_MIN or share > GROUND_MAX:
+         faults.append(f"the ground in field '{name}' covers the wrong share of the field, so nothing can be cut cleanly from it.")
+@@ -397,7 +420,73 @@ def _defaults(layout):
+             "six": [f"field{i + 1}" for i in range(6)]}.get(layout, ["front", "three", "side", "back"])
+ 
+ 
+-def cut(pic, sheet=None, out_dir=None, fid=""):
++def _own_fields(whole, boxes, kind, ground, six=False):
++    """Wide deeds reach over their field's line. Where every field holds one body of its own on the flat ground, each field is cut round that body and the pieces that belong to it, and what is a neighbour's is painted over with the ground. None = nothing crosses, or two bodies touch: the plain cut (and its faults) stands."""
++    if kind not in FIGURE_KINDS or ground not in ("green", "magenta"): return None
++    import cv2
++    import numpy as np
++    rgb = np.array(whole); h, w = rgb.shape[:2]
++    solid = (~_ground_mask(rgb, ground)).astype(np.uint8)
++    solid = cv2.morphologyEx(solid, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
++    n, lab, st, mid = cv2.connectedComponentsWithStats(solid, connectivity=8)
++    if n < 2: return None
++    size = st[:, cv2.CC_STAT_AREA]; big = [i for i in range(1, n) if size[i] >= 0.12 * max(size[1:])]
++    at = lambda x, y: next((k for k, b in enumerate(boxes) if b[0] <= x < b[2] and b[1] <= y < b[3]), None)
++    body = {}
++    for i in sorted(big, key=lambda i: -size[i]):
++        k = at(*mid[i])
++        if k is not None: body.setdefault(k, i)
++    if len(body) != len(boxes): return None
++    rect = lambda i: (st[i, 0], st[i, 1], st[i, 0] + st[i, 2], st[i, 1] + st[i, 3])
++    gap = lambda a, b: max(0, a[0] - b[2], b[0] - a[2]) + max(0, a[1] - b[3], b[1] - a[3])
++    mine = {k: [i] for k, i in body.items()}; taken = set(body.values())
++    for i in range(1, n):
++        if i in taken or size[i] < 12: continue
++        k = min(mine, key=lambda k: (gap(rect(i), rect(body[k])), abs(mid[i][0] - mid[body[k]][0]) + abs(mid[i][1] - mid[body[k]][1]))); mine[k].append(i)
++    out = []; crosses = False; pad = max(6, round(0.012 * w)); flat = (0, 255, 0) if ground == "green" else (255, 0, 255)
++    for k, b in enumerate(boxes):
++        R = [rect(i) for i in mine[k]]; x0, y0, x1, y1 = min(q[0] for q in R), min(q[1] for q in R), max(q[2] for q in R), max(q[3] for q in R)
++        over = x0 < b[0] + 2 or x1 > b[2] - 2 or (not six and (y0 < b[1] + 2 or y1 > b[3] - 2)); crosses = crosses or over
++        B = (max(0, min(b[0], x0 - pad)), b[1] if six else max(0, min(b[1], y0 - pad)), min(w, max(b[2], x1 + pad)), b[3] if six else min(h, max(b[3], y1 + pad)))
++        B = tuple(int(v) for v in B); other = np.isin(lab, [i for j in mine if j != k for i in mine[j]]).astype(np.uint8)
++        crop = rgb[B[1]:B[3], B[0]:B[2]].copy(); crop[((cv2.dilate(other, np.ones((7, 7), np.uint8)) > 0) & ~np.isin(lab, mine[k]))[B[1]:B[3], B[0]:B[2]]] = flat
++        out.append((B, crop))
++    return out if crosses else None
++
++
++def _straight_ends(rgb, ground, xs, ys):
++    """Where a figure's spray, chain or cloth ends in a straight line because the painter stopped at a field line or the picture's border. xs and ys = those lines inside this crop. Returns [(axis, line as part of the crop, +1 the figure lies behind the line / -1 before it, [the rows or columns that end there])]."""
++    import numpy as np
++    body = ~_ground_mask(rgb, ground); out = []
++    for axis, lines in (("x", xs), ("y", ys)):
++        m = body if axis == "x" else body.T; n = m.shape[1]
++        for at in sorted({max(0, min(n, int(v))) for v in lines}):
++            for side in (1, -1):
++                near = m[:, min(n - 1, at + 2)] if side > 0 else m[:, max(0, at - 3)]
++                far = m[:, max(0, at - 3)] if side > 0 else m[:, min(n - 1, at + 2)]
++                if (side > 0 and at >= n - 3) or (side < 0 and at <= 2): continue
++                ends = near & (~far if 2 < at < n - 3 else True)
++                if int(ends.sum()) >= max(8, int(0.012 * m.shape[0])): out.append((axis, at / n, side, ends))
++    return out
++
++
++def _soften(path, ends, wide=0.05):
++    """The straight ends fade out over a twentieth of the field, so that no figure in the film ends as if cut with scissors."""
++    if not ends: return
++    import cv2
++    import numpy as np
++    from PIL import Image
++    with Image.open(path) as im: a = np.array(im.convert("RGBA")).astype(np.float32)
++    for axis, at, side, rows in ends:
++        A = a[..., 3] if axis == "x" else a[..., 3].T; h, w = A.shape
++        how = cv2.resize(rows.astype(np.float32)[:, None], (1, h), interpolation=cv2.INTER_LINEAR); how = np.clip(2.0 * cv2.GaussianBlur(how, (1, 0), sigmaX=0.1, sigmaY=max(1.0, 0.008 * h)), 0, 1).reshape(h, 1)
++        x = np.arange(w, dtype=np.float32)[None, :]; ramp = np.clip(side * (x - at * w) / max(2.0, wide * w), 0, 1); ramp = ramp * ramp * (3 - 2 * ramp)
++        near = np.where(side * (x - at * w) >= -3, 1.0, 0.0)
++        A *= 1 - near * how * (1 - ramp)
++    Image.fromarray(np.clip(a, 0, 255).astype("uint8"), "RGBA").save(path, "PNG")
++
++
++def cut(pic, sheet=None, out_dir=None, fid="", last=False):
+     """Cut a sheet picture by its layout into equal fields ("row" four side by side, each a quarter of
+     the width and the full height; "grid" 2 by 2, the sheet's default; "six" 3 by 2): each field
+     checked as a field always is, enlarged where it runs and written keyed as a PNG with alpha in
+@@ -408,7 +497,9 @@ def cut(pic, sheet=None, out_dir=None, fid=""):
+     one "ground_line" in every field and at the top: the median stand of its standing fields (those
+     at least 80 percent as tall as its tallest figure). Returns {ok, faults, fields: [{name, file,
+     ok, faults, shares, body, stand}], pic, sheet, kind, ground, layout, ground_line}; a field that
+-    fails is still written (its fault is named), and nothing here raises for a bad picture."""
++    fails is still written (its fault is named), and nothing here raises for a bad picture. last = the
++    second and last order: a chain or spray that touches a border on under a third of its side then
++    fades out there and is a note, for one torn end must not cost a film its whole figure."""
+     sheet = sheet or {}
+     kind = str(sheet.get("kind") or "figure"); ground = str(sheet.get("ground") or "green")
+     layout = str(sheet.get("layout") or "grid").lower()
+@@ -437,9 +528,13 @@ def cut(pic, sheet=None, out_dir=None, fid=""):
+     ep = _ep(fid); faults_all = []
+     import numpy as np
+     staged = []
++    try: own = _own_fields(whole, boxes, kind, ground, six=(kind == "move" or layout == "six"))
++    except Exception as e: own = None; log(f"a painted sheet is cut by its plain lines ({scrub(e)[:100]})", "WARN", ep)
+     for i, box in enumerate(boxes):
+         name = names[i]
+         crop = whole.crop(box); rgb = np.array(crop)
++        if own:
++            box, rgb = own[i]; crop = Image.fromarray(rgb)
+         trim_faults = []
+         if kind == "place" and on():      # a place field is trimmed of the green ground and separator at its rim before it is checked or kept (PAINTED_ON FALSE: cut exactly as before)
+             rgb, trim_faults = _trim_place(rgb)
+@@ -447,6 +542,10 @@ def cut(pic, sheet=None, out_dir=None, fid=""):
+             crop = _Im.fromarray(np.ascontiguousarray(rgb))
+         faults, info = _checks(rgb, name, kind, ground)
+         faults = trim_faults + faults
++        if kind in FIGURE_KINDS and ground in ("green", "magenta"):
++            plain = boxes[i]; info["_ends"] = _straight_ends(rgb, ground, [0, plain[0] - box[0], plain[2] - box[0], box[2] - box[0]], [0, plain[1] - box[1], plain[3] - box[1], box[3] - box[1]])
++            if last and faults and all("crosses its field edge" in f for f in faults) and float(info.get("edge_min") or 0) >= 0.67:
++                log(f"painted sheet {sid}, field {name}: what touches the border fades out there (second order, taken)", "INFO", ep); faults = []
+         raw = os.path.join(folder, f".{_slug(sid)}_{_slug(name)}.raw.png"); crop.save(raw)
+         staged.append((name, box, raw, faults, info)); faults_all += faults
+     heights = []
+@@ -472,6 +571,8 @@ def cut(pic, sheet=None, out_dir=None, fid=""):
+     for (name, _box, raw, faults, info), enlarge in zip(staged, do):
+         _enlarge(raw, ep, do=enlarge)
+         final = os.path.join(folder, field_name(ep, sid, name)); _keyed(raw, ground, kind, final, ep)
++        try: _soften(final, info.get("_ends"))
++        except Exception as e: log(f"a straight end stays as it was cut ({scrub(e)[:100]})", "WARN", ep)
+         try: os.remove(raw)
+         except OSError: pass
+         shown = {k: v for k, v in info.items() if not k.startswith("_")}
+@@ -638,9 +739,21 @@ def _clean(ans, path, kind, ground):
+     return out
+ 
+ 
++def _shown(path):
++    """A cut figure as other eyes get it: its clear part plain light grey (under alpha 0 lie leftover colours, which a looking or painting model takes for a dirty backdrop). A picture without alpha is handed on as it is."""
++    from PIL import Image
++    try:
++        with Image.open(path) as im:
++            if "A" not in im.getbands(): return path
++            im = im.convert("RGBA"); flat = Image.new("RGB", im.size, (226, 226, 226)); flat.paste(im, mask=im.getchannel("A"))
++        out = os.path.splitext(str(path))[0] + ".shown.jpg"; flat.save(out, "JPEG", quality=94); return out
++    except Exception:
++        return path
++
++
+ def _images(paths):
+     out = []
+-    for p in paths:
++    for p in map(_shown, paths):
+         with open(p, "rb") as f:
+             raw = f.read()
+         mime = "image/png" if str(p).lower().endswith(".png") else "image/jpeg"
+@@ -773,7 +886,7 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
+             spent += (_SL.booked_inr() if _SL.booked_inr() is not None else sheet_inr())
+         else:
+             spent += sheet_inr()
+-        last = cut(path, sheet, os.path.join(folder, "fields"), fid=ep)
++        last = cut(path, sheet, os.path.join(folder, "fields"), fid=ep, last=attempt > 0)
+         if last["faults"]:
+             fault = last["faults"][0]
+             if attempt == 0:
+diff --git a/whatifs/core.py b/whatifs/core.py
+index a524e05..089f16d 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1878,6 +1878,9 @@ DEFAULTS = {
+   "PAINTED_ON": ("FALSE", "Painted films (whatifs/paintplan.py): TRUE = a long film's finished script is planned as paintings that live (painter sheets, painted shots, one plan a shot, all by code from the script) instead of the stage figures; FALSE = nothing changes and no painted plan is asked or drawn. And painted sheets (whatifs/paintbuy.py): TRUE = a long film's pictures and painted places are bought as painted sheets (one wide picture of four fields, cut and measured by paintbuy), and the one cost line painted_sheets replaces the pictures and skins lines in paid_steps; FALSE = as before and nothing changes anywhere"),
+   "MASTERS_ON": ("TRUE", "Painted films (whatifs/masters.py): TRUE = the masters of acting, light and sound read their guides before the sheets and after the shots, and the camera, motion and voice guides are carried by the painted shot and words orders; FALSE = nothing changes and no master is asked"),
+   "PAINT_SHEETS_MAX": ("14", "Painted films: the most painter sheets asked for one film (one sheet = one picture: four tall fields in a row for a figure, 2 by 2 fields for faces, a place or things, six fields 3 by 2 for a move)"),
++  "PAINT_DEEDS_ON": ("TRUE", "Painted sheets (whatifs/paintplan.py, 28 Dec 2026): no catalogue poses. On a figure sheet one field at most rests, every other field is a deed at its very peak, and each says where the camera stands. FALSE = the order as it was."),
++  "PAINT_FACES_FILL": ("TRUE", "Painted sheets (whatifs/paintplan.py, 28 Dec 2026): a faces field is a film close-up that fills its field; in the shot its lower edge runs out of the frame. FALSE = a small bust on bare ground, as it was."),
++  "PAINT_STYLE_PICTURE_ON": ("TRUE", "Painted sheets (whatifs/paintbuy.py, 28 Dec 2026): our own style picture (data/story/style) goes with every order, so that Google's painter draws the way we draw. FALSE = words only."),
+   "PAINT_SHEET_KIND": ("pic_google_wide2k", "Painted sheets (whatifs/paintbuy.py): the sellers kind one painted sheet is bought with - pic_google_wide2k, Google's wide picture at 2K; pic_google_wide at 1K is the way back when the seller refuses the size, and setting this cell to it buys the 1K kind directly"),
+   "PAINT_MOVES_MAX": ("3", "Painted films: the most move sheets asked for one film (one movement of one being in six pictures, only for a strike, climax or moment line)"),
+  "PAINT_FRAME_S": ("0.15", "Painted films drawn on Modal (whatifs/cloud_paint.py): seconds one painted picture takes on their ordinary processors - the painted film's own frame measure, in place of the stage's STAGE_FRAME_S, so the number of machines a painted film is spread over (whatifs/paintfilm.machines) and the free month's price asked before the start are right for painted films. A plain number; anything else, or 0 or under, the shipped figure stands"),
+diff --git a/whatifs/paintcut.py b/whatifs/paintcut.py
+index 83df665..bf03fad 100644
+--- a/whatifs/paintcut.py
++++ b/whatifs/paintcut.py
+@@ -580,6 +580,11 @@ def _transform(P0, shot, fields, folder):
+             info = d["info"]
+             if t[0] == "face":
+                 f = t[3] / max(1, info["head_w"])
++                if d["kind"] == "face" and i == prim and info["bbox"][3] >= .9 * info["h"]:      # a close-up ends below the frame, never as a bust that floats: larger, and at most a little lower
++                    for eye in (t[2], .36 * H, .40 * H, .44 * H):
++                        need = (1.02 * H - eye) / max(1, info["bbox"][3] - d["eyes_share"][1])
++                        if need * info["head_w"] <= .8 * W: break
++                    f = max(f, need); t = (t[0], t[1], eye, t[3])
+             else:
+                 f = t[2] / max(1, info["bbox"][3] - info["bbox"][1])
+             _living_set(L, d, (t[1], t[2] if t[0] == "face" else t[4]), f, atp, zmid)
+diff --git a/tests/test_fits_28dec.py b/tests/test_fits_28dec.py
+index 3411d20..a473e1d 100644
+--- a/tests/test_fits_28dec.py
++++ b/tests/test_fits_28dec.py
+@@ -5,7 +5,7 @@ from whatifs import comiccheck as CC, core, paintplan as PP, paintfilm as PF, vi
+ 
+ def _sheet(sid, kind, of, fields):
+     return {"id": sid, "kind": kind, "of": of, "look": f"{of} as plainly seen", "ground": "none" if kind == "place" else "green",
+-            "fields": [{"name": n, "text": t} for n, t in fields]}
++            "fields": [{"name": n, "text": t + (", seen from the side" if kind == "figure" and "behind" not in t else "")} for n, t in fields]}
+ 
+ 
+ SHEETS = [
+diff --git a/tests/test_paintfilm_28dec.py b/tests/test_paintfilm_28dec.py
+index 542fcf2..7e11776 100644
+--- a/tests/test_paintfilm_28dec.py
++++ b/tests/test_paintfilm_28dec.py
+@@ -33,7 +33,7 @@ def clean_paint():
+ 
+ def _sheet(sid, kind, of, look, names):
+     return {"id": sid, "kind": kind, "of": of, "ground": "green", "look": look,
+-            "fields": [{"name": n, "text": f"{n} shown plainly"} for n in names]}
++            "fields": [{"name": n, "text": f"{n} shown plainly, from the side"} for n in names]}
+ 
+ 
+ GOOD_SHEETS = {"sheets": [
+@@ -179,7 +179,7 @@ def paint_sheet(path, text, bad=()):
+         for i in range(4):      # a figure sheet is one row of four tall fields (paintplan's layout row), not a 2x2 grid
+             _figure_row(d, i * 200, coat)
+         if ("figure of ana" in text and "ana" in bad) or ("figure of ben" in text and "ben" in bad):
+-            d.rectangle([330, 150, 470, 190], fill=(30, 30, 200))     # across the seam: the field edge check fails
++            d.rectangle([330, 20, 470, 430], fill=(30, 30, 200))      # half a side across the seam: the field edge check fails, on the second order too (a torn end under a third of the side fades out there)
+     im.save(path)
+     return path
+ 
+diff --git a/tests/test_paintmend_28dec.py b/tests/test_paintmend_28dec.py
+index 2fa6412..795588a 100644
+--- a/tests/test_paintmend_28dec.py
++++ b/tests/test_paintmend_28dec.py
+@@ -39,7 +39,7 @@ def clean_paint():
+ 
+ def _sheet(sid, kind, of, look, names):
+     return {"id": sid, "kind": kind, "of": of, "ground": "green" if kind != "place" else "none", "look": look,
+-            "fields": [{"name": n, "text": f"{n} shown plainly"} for n in names]}
++            "fields": [{"name": n, "text": f"{n} shown plainly, from the side"} for n in names]}
+ 
+ 
+ GOOD_SHEETS = {"sheets": [
+diff --git a/tests/test_paintplan2_28dec.py b/tests/test_paintplan2_28dec.py
+index a67cc01..ba1c668 100644
+--- a/tests/test_paintplan2_28dec.py
++++ b/tests/test_paintplan2_28dec.py
+@@ -46,7 +46,7 @@ STORM_LOOK = "A tall storm being of dark cloud, face of rain"
+ 
+ def _sheet(sid, kind, of, look, pairs, layout, ground="green"):
+     return {"id": sid, "kind": kind, "of": of, "look": look, "layout": layout, "ground": ground,
+-            "fields": [{"name": n, "text": t} for n, t in pairs]}
++            "fields": [{"name": n, "text": t + (", seen from the side" if kind == "figure" and "behind" not in t else "")} for n, t in pairs]}
+ 
+ GOOD = {"sheets": [
+     _sheet("fig_keeper", "figure", "keeper", KEEPER_LOOK, [
+@@ -198,7 +198,7 @@ def test_layouts_and_order_words(setting):
+     assert "four equal tall fields side by side, the figure fills nine tenths of the height" in row
+     assert "burning warm rim light along the right side, cold fill light from the left" in row
+     for i in (1, 2, 3, 4): assert f"field {i}" in row
+-    assert row.index("field 1") < row.index("field 4") and "three-quarter front view" in row
++    assert row.index("field 1") < row.index("field 4") and "No catalogue poses" in row
+     grid = PP.order(by["faces_keeper"])
+     assert "four equal fields, two above, two below" in grid and "field 4" in grid and "top left" in grid
+     six = PP.order(by["move_keeper"])
+@@ -229,13 +229,13 @@ def _broken_sheets(fn):
+ 
+ 
+ SHEET_BREAKS2 = [
+-    ("layout", lambda d: d["sheets"][0].__setitem__("layout", "grid"), "layout"),
++    ("layout", lambda d: d["sheets"][0].__setitem__("layout", "six"), "layout"),
+     ("movefields", lambda d: d["sheets"][5].__setitem__("fields", d["sheets"][5]["fields"][:5]), "six"),
+     ("moveunjustified", lambda d: d["sheets"].append(_sheet("move_gull", "move", "gull", "A grey gull", [
+         (f"gull_{i}", f"gull picture {i} over the shore") for i in range(6)], "six")), "strike, climax or moment"),
+     ("backmissing", lambda d: d["sheets"].pop(2), "back figure sheet"),
+     ("backfields", lambda d: d["sheets"][2]["fields"].__setitem__(2, {"name": "storm_back_walk", "text": "storm standing still from behind"}), "walking away"),
+-    ("frontview", lambda d: d["sheets"][0]["fields"].__setitem__(0, {"name": "keeper_stand", "text": "keeper in side profile view standing tall"}), "three-quarter"),
++    ("resting", lambda d: [d["sheets"][0]["fields"].__setitem__(i, {"name": n, "text": "keeper standing still, seen from the side"}) for i, n in ((0, "keeper_stand"), (1, "keeper_laughs"))], "no catalogue poses"),
+ ]
+ 
+ 
+diff --git a/tests/test_paintplan_27dec.py b/tests/test_paintplan_27dec.py
+index 10a6690..86454e1 100644
+--- a/tests/test_paintplan_27dec.py
++++ b/tests/test_paintplan_27dec.py
+@@ -17,7 +17,7 @@ PAPER = [
+ 
+ def _sheet(sid, kind, of, look, names_texts, ground="green"):
+     return {"id": sid, "kind": kind, "of": of, "ground": ground, "look": look,
+-            "fields": [{"name": n, "text": t} for n, t in names_texts]}
++            "fields": [{"name": n, "text": t + (", seen from the side" if kind == "figure" and "behind" not in t else "")} for n, t in names_texts]}
+ 
+ GOOD_SHEETS = {"sheets": [
+     _sheet("fig_keeper", "figure", "keeper", "An old keeper in a green coat, grey beard, tall and thin",
+diff --git a/tests/test_paintstride_28dec.py b/tests/test_paintstride_28dec.py
+index 0294a86..af40ec8 100644
+--- a/tests/test_paintstride_28dec.py
++++ b/tests/test_paintstride_28dec.py
+@@ -15,7 +15,7 @@ STRIDE_NAMES = ["mother_stride_land", "mother_stride_low", "mother_stride_push",
+ 
+ def _sheet(sid, kind, of, look, pairs, layout, **kw):
+     d = {"id": sid, "kind": kind, "of": of, "look": look, "layout": layout,
+-         "fields": [{"name": n, "text": t} for n, t in pairs]}
++         "fields": [{"name": n, "text": t + (", seen from the side" if kind == "figure" and "behind" not in t else "")} for n, t in pairs]}
+     d.update(kw)
+     return d
+ 
+diff --git a/tests/test_paintbuy_27dec.py b/tests/test_paintbuy_27dec.py
+index 84a0d42..6142cd1 100644
+--- a/tests/test_paintbuy_27dec.py
++++ b/tests/test_paintbuy_27dec.py
+@@ -152,7 +152,7 @@ def test_four_good_fields_are_cut_keyed_and_the_ground_is_gone(tmp_path):
+ 
+ def test_a_figure_crossing_its_field_fails_the_edge_check(tmp_path):
+     rec = _cut(tmp_path, _crossing(str(tmp_path / "cross.png")), _sheet(sid="cross"))
+-    assert not rec["ok"] and any("cross" in x or "edge" in x for x in rec["faults"])
++    assert not rec["ok"] and any("cross" in x or "edge" in x or "pieces" in x for x in rec["faults"])      # 28 Dec: a loose bar over the seam goes to the nearer body and is no part of it
+ 
+ 
+ def test_a_green_coat_on_magenta_is_figure_not_ground(tmp_path):
+@@ -235,7 +235,7 @@ def test_a_failed_sheet_is_ordered_once_more_with_the_fault_named(tmp_path):
+                          buy=_fake_buy(calls, [bad, good]), pays=lambda need: True, look=_sheet_look(True))
+     assert rec["ready"], rec
+     assert len(calls) == 2 and calls[1]["text"].startswith(_sheet(sid="retry")["text"])
+-    assert ("edge" in calls[1]["text"] or "cross" in calls[1]["text"]) and calls[1]["text"] != calls[0]["text"]
++    assert any(w in calls[1]["text"] for w in ("edge", "cross", "pieces")) and calls[1]["text"] != calls[0]["text"]
+     assert rec["same"] is True and rec["points"] and len(rec["used"]) == 4
+ 
+ 
+diff --git a/tests/test_paintbuy2_28dec.py b/tests/test_paintbuy2_28dec.py
+index 0be2d42..6dbdb85 100644
+--- a/tests/test_paintbuy2_28dec.py
++++ b/tests/test_paintbuy2_28dec.py
+@@ -170,12 +170,12 @@ def test_six_layout_three_by_two(tmp_path):
+             assert im.size == (400, 400)
+ 
+ 
+-def test_grid_layout_stays_two_by_two_and_a_crossing_figure_still_fails_in_a_row(tmp_path):
++def test_grid_layout_stays_two_by_two_and_a_wide_figure_in_a_row_is_cut_round_its_own_body(tmp_path):
+     rec = _cut(tmp_path, _grid(str(tmp_path / "grid.png")), _sheet(sid="grid", layout="grid"))
+     assert rec["ok"] and [f["name"] for f in rec["fields"]] == ["front", "three", "side", "back"]
+     crossed = _cut(tmp_path, _row(str(tmp_path / "cross.png"), cross="row"),
+                    _sheet(sid="cross", layout="row"))
+-    assert not crossed["ok"] and any("edge" in x or "cross" in x for x in crossed["faults"])
++    assert crossed["ok"], crossed["faults"]      # 28 Dec: a wide deed over its field's line is whole and its neighbour is not in it (test_paintdeeds_28dec); one that touches the picture's border still fails
+ 
+ 
+ def _fake_larger(calls):
+@@ -232,13 +232,13 @@ def test_every_later_sheet_of_a_being_is_ordered_with_one_field_of_the_first(tmp
+     faces = PB.sheet_ready(ep, _sheet(sid="hero_faces", kind="faces", of="Hero"), wd,
+                            buy=buy, pays=lambda need: True, look=_look(True))
+     assert faces["ready"], faces
+-    assert [str(r) for r in calls[1]["refs"]] == [first["fields"][0]["file"]]
++    assert [str(r) for r in calls[1]["refs"]] == [os.path.splitext(first["fields"][0]["file"])[0] + ".shown.jpg"]
+     assert SENTENCE in calls[1]["text"]
+     move_names = ("stand", "walk1", "walk2", "jump", "kneel", "run")
+     move = PB.sheet_ready(ep, _sheet(sid="hero_move", kind="move", layout="six", names=move_names, of="Hero"), wd,
+                           buy=buy, pays=lambda need: True, look=_look(True))
+     assert move["ready"] and len(move["used"]) == 6, move
+-    assert [str(r) for r in calls[2]["refs"]] == [first["fields"][0]["file"]]     # still the FIRST sheet's field
++    assert [str(r) for r in calls[2]["refs"]] == [os.path.splitext(first["fields"][0]["file"])[0] + ".shown.jpg"]     # still the FIRST sheet's field
+     assert SENTENCE in calls[2]["text"] and move["ground_line"] == pytest.approx(0.86, abs=0.02)
+     other = PB.sheet_ready(ep, _sheet(sid="other_fig", of="Other"), wd, buy=buy, pays=lambda need: True, look=_look(True))
+     assert other["ready"] and not calls[3]["refs"] and SENTENCE not in calls[3]["text"]
+diff --git a/tests/test_painted_audit_3.py b/tests/test_painted_audit_3.py
+index 2c0a7b7..4b9fa5c 100644
+--- a/tests/test_painted_audit_3.py
++++ b/tests/test_painted_audit_3.py
+@@ -89,7 +89,7 @@ def test_half_price_sheets_wait_for_the_same_beings_reference(painted, monkeypat
+             raise SL.PictureLater("out")
+         Path(path).write_bytes(b"sheet")
+ 
+-    def cut(path, sheet, out_dir, fid):
++    def cut(path, sheet, out_dir, fid, last=False):
+         fields = []
+         for field in sheet["fields"]:
+             name = field["name"]
