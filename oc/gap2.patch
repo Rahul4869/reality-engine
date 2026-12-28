@@ -1,0 +1,652 @@
+diff --git a/docs/CURRENT/ENFORCEMENT_MATRIX.md b/docs/CURRENT/ENFORCEMENT_MATRIX.md
+index 13a2587..427b038 100644
+--- a/docs/CURRENT/ENFORCEMENT_MATRIX.md
++++ b/docs/CURRENT/ENFORCEMENT_MATRIX.md
+@@ -568,3 +568,5 @@ This file lives in docs/CURRENT (the only docs to follow); the list of retired c
+ | A NEW OR RESTORED SHEET STARTS THE NEW CHANNEL (B13, B19, 25 Dec 2026): what the desk ruled is what ships; every Short is a story; the pipeline's memory says the name and the kind its cells say | `fn:whatifs.manage.j3_short_formats` `fn:whatifs.manage.stage1_form_d` `fn:whatifs.org.palace.playbook` | `tests/test_watch_25dec.py` |
+ | WHEN SHORTS EARN, AND WHAT KEEPS THE CHANNEL ACTIVE (L72, 25 Dec 2026): behind the bars in the scoreboard's line, from the cell YPP_KEEP | `fn:whatifs.scoreboard.line` | `tests/test_watch_25dec.py` |
+ | THE PAINTED COVER (L199, 27 Dec 2026): our stage draws a cover and measures its letters at phone size, the picture maker paints over that drawing (wide for a long film, upright for a Short) through the sellers door with the drawing as its reference, the film money stop asked before each picture; one vision look beside the drawing (same people, clothes and sides, exactly the note words and no other writing, five fingers, both feelings plain, no mark) and the letters measured again at phone size decide; a no gets the film one second try in all (three pictures at most) with the fault named, or the seller away, and the drawn cover goes; a painted cover is kept once made and never paid for again | `fn:whatifs.clickrules.paint_cover` `fn:whatifs.clickrules.painted_faults` `fn:whatifs.clickrules.covers` `fn:whatifs.comicfilm.covers` | `tests/test_paintedcover_27dec.py` `tests/test_clickrules_26dec.py` |
++| THE JUDGE CARD RUNS ITS FULL CHECK BY SILENCE AFTER 7 DAYS (27 Dec 2026): when the film judge's new model missed two planted faults the card asks him for the paid full check (at most the named sum, asked of the money door before the first call, no cap raised); unanswered for 7 days the same check runs by itself, and films go on only when it passes - a month away leaves no Short shut out for ever | `fn:whatifs.smallproof._full_check` `fn:whatifs.smallproof._tell` | `tests/test_away_27dec.py` |
++| HIS PHONE IS LOST: WHATSAPP ANSWERS STOP (27 Dec 2026): one tap on the dashboard's Controls or one link in the regular mail stops WhatsApp answers at once - messages are read and kept but never obeyed, whatever they say or tap, and messages out go without buttons that decide anything; said by mail; only a dashboard tap after its PIN turns them back on | `fn:whatifs.wa.stop_answers` `fn:whatifs.wa.answers_on` `fn:whatifs.wa.start_answers` `fn:whatifs.dash.route` | `tests/test_phonelost_27dec.py` |
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index cc41f36..a3f10e0 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -1323,7 +1323,7 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
+ | A new clip model family | clip_family_new | card | plan | nothing changes; it is reported in the morning message |
+ | A change waits for 1st | build_wait | card | needs | what the card itself says will happen |
+ | Keep this pace of Shorts | push_end | card | money | nothing changes; it is reported in the morning message |
+-| The film check needs you | judge_small | card | money | nothing changes; it is reported in the morning message |
++| The film check needs you | judge_small | card | money | what the card itself says will happen |
+ | A sum cannot be read | money_cell | card | money | nothing changes; it is reported in the morning message |
+ | Paused: unreadable cell | paused_bad | card | needs | nothing changes; it is reported in the morning message |
+ | What this month needs | month_card | card | money | nothing changes; it is reported in the morning message |
+@@ -1337,4 +1337,5 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
+ | Credit on Google's bill | google_proof | card | money | nothing changes; it is reported in the morning message |
+ | Old video kept private | old_private | card | needs | nothing changes; it is reported in the morning message |
+ | WhatsApp not in rupees | wa_currency | card | needs | it waits on your list |
++| Phone is lost | phone_lost | card | needs | it waits on your list |
+ | Post this film | post_film | card | needs | it waits on your list |
+\ No newline at end of file
+diff --git a/mission_control/mission_control.html b/mission_control/mission_control.html
+index 82eebbf..243e66e 100644
+--- a/mission_control/mission_control.html
++++ b/mission_control/mission_control.html
+@@ -1134,6 +1134,8 @@ function controlsCard() {
+     <div class="card">
+       <div class="switch-row"><p>${paused ? "The pipeline is paused" : "The pipeline is running"}<small>${paused ? "Scheduled videos are held until you resume." : "Pausing holds new videos and anything not yet released."}</small></p>
+         <button class="btn ${paused ? "good" : "bad"}" data-pause="${paused ? "RESUME" : "PAUSE"}">${paused ? "Resume" : "Pause"}</button></div>
++      <div class="switch-row"><p>${on("wa_answers") ? "WhatsApp answers are on" : "WhatsApp answers are stopped"}<small>${on("wa_answers") ? "Anyone holding your phone can tap WhatsApp buttons that spend money or post." : "Messages from WhatsApp are read but not obeyed. Only this tap, after your PIN, turns them back on."}</small></p>
++        <button class="btn ${on("wa_answers") ? "bad" : "good"}" data-waphone="${on("wa_answers") ? "WALOST" : "WABACK"}">${on("wa_answers") ? "My phone is lost: stop WhatsApp" : "Turn WhatsApp answers back on"}</button></div>
+       ${"localizations" in st ? tg("localizations", "Titles in 6 languages", "Spanish, Portuguese, Hindi, German, French, Indonesian.") : ""}
+       ${"visual_lab" in st ? tg("visual_lab", "Visual lab", "New picture styles are tried on a few videos and judged by the numbers.") : ""}
+       ${"facts_watch" in st ? tg("facts_watch", "Platform watch", "YouTube's and the providers' pages are read each week for changes.") : ""}
+@@ -1411,6 +1413,12 @@ document.addEventListener("click", async ev => {
+     if (await send(t.dataset.pause, p ? "Paused" : "Resumed")) { S.engine.status = p ? "paused" : "running"; render(); }
+     return;
+   }
++  if (t.dataset.waphone) {
++    const p = t.dataset.waphone === "WALOST";
++    if (p && !(await confirmSheet("Stop WhatsApp answers?", "Messages from WhatsApp will be read but not obeyed, whatever they say or tap. Only a tap here, after your PIN, turns them back on. Videos, mail and this dashboard go on as before.", "Stop WhatsApp answers"))) return;
++    if (await send(t.dataset.waphone, p ? "WhatsApp answers stopped" : "WhatsApp answers on")) { if (S.switches) S.switches.wa_answers = !p; if (S.settings) delete S.settings.wa_answers; render(); }
++    return;
++  }
+   if (t.dataset.toggle) {
+     const k = t.dataset.toggle, box = t.dataset.box === "program" ? S.program : S.settings, nv = !box[k];
+     if (await send(`SET|${k}|${nv}`, nv ? "Switched on" : "Switched off")) { box[k] = nv; render(); }
+diff --git a/tests/test_ask15_24dec.py b/tests/test_ask15_24dec.py
+index 4566e78..b67b347 100644
+--- a/tests/test_ask15_24dec.py
++++ b/tests/test_ask15_24dec.py
+@@ -19,9 +19,9 @@ HOLDS = ("contract_hold", "special_review", "look_hold", "floor_hold", "hd_block
+ @pytest.mark.parametrize("kind, ends", [(k, "") for k in HOLDS] + [("repair_waiting", ""), ("wa_currency", ""), ("judge_small", AGO(-14)), ("sheet_full", AGO(-12))])
+ def test_a_question_of_sixteen_days_goes_by_its_own_default_and_leaves_every_screen(kind, ends, capsys):
+     _row("OLD", kind, 16, "it stays as it is", ends=ends); _row("NEW", kind, 14, "it stays as it is", ends=ends); assert "OLD" not in SHOWN() and NT.stale(ROWS()["OLD"]) and not NT.stale(ROWS()["NEW"])
+-    NT.expire_defaults(); r = ROWS(); assert r["OLD"]["status"] == NT.LAPSED and r["OLD"]["answer"] == "closed after 15 days: it stays as it is" and r["NEW"]["status"] == "OPEN", r["OLD"]
++    NT.expire_defaults(); r = ROWS(); assert r["OLD"]["status"] == NT.LAPSED and r["OLD"]["answer"] == ("closed after 15 days with nothing done" if kind in NT.DEFAULTS else "closed after 15 days: it stays as it is") and r["NEW"]["status"] == "OPEN", r["OLD"]      # judge_small (27 Dec 2026) carries a silence handler now, so a card already 16 days old lapses with nothing done, as special_ready does below
+     said = [x for x in capsys.readouterr().out.splitlines() if "OLD" in x]; assert len(said) == 1 and kind in said[0] and "15 days" in said[0], said
+-    assert "OLD" not in SHOWN() and "it stays as it is" in NT.answer("OLD", "GO"); NT.expire_defaults(); assert len([x for x in ROWS().values() if x["kind"] == "lapsed"]) == 1
++    assert "OLD" not in SHOWN() and ("nothing done" if kind in NT.DEFAULTS else "it stays as it is") in NT.answer("OLD", "GO"); NT.expire_defaults(); assert len([x for x in ROWS().values() if x["kind"] == "lapsed"]) == 1
+ 
+ @pytest.mark.parametrize("kind", ["budget_all", "google_credit", "duty", "ypp_tier"])
+ def test_what_only_he_may_decide_comes_again_as_the_one_card(kind, monkeypatch):
+diff --git a/tests/test_away_27dec.py b/tests/test_away_27dec.py
+new file mode 100644
+index 0000000..1e8b96e
+--- /dev/null
++++ b/tests/test_away_27dec.py
+@@ -0,0 +1,114 @@
++"""AWAY FOR A MONTH (27 Dec 2026): nobody answers a card for 35 days.
++
++The judge card (judge_small) shut every Short out: the new judge model missed
++two planted faults, the card asked him to pay for the full check, and silence
++did nothing - the card lapsed at 15 days, its 30-day clock never ran. His
++silence now runs that same check by itself after 7 days (the sum the card
++names, asked of the money door inside the check's own job; no cap raised).
++
++The planted month also proves the cards that truly need him stay stopped in
++the right place only: a held film is never posted by silence, his money
++ceiling is never raised by silence, a tweak still merges after its checks
++pass, a lever nobody approves stays refused.
++"""
++import datetime as dt
++import json
++
++import pytest
++
++from whatifs import core, notify as NT
++
++NOW = core.now_utc()
++
++
++def _iso(t):
++    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
++
++
++def _row(rid):
++    return next(r for r in core.store().rows("Owner_Actions") if r["id"] == rid)
++
++
++@pytest.fixture(autouse=True)
++def screens(setting):
++    setting("TWO_SCREENS_ON", "TRUE")
++    setting("CARDS_RULE_ON", "TRUE")
++    setting("PAUSED", "FALSE")
++    setting("CARDS_OLD_CLOSED", "2026-01-01T00:00:00Z")
++
++
++def _judge_card(monkeypatch):
++    """The card smallproof sends after two misses, with its dispatch captured."""
++    from whatifs import drift as DR, smallproof as SMP
++
++    sent = []
++    monkeypatch.setattr(SMP, "tries", lambda role: [{"status": "fail", "evidence": '{"rupees": 10}'}] * 2)
++    monkeypatch.setattr(SMP, "_mod", lambda role: type("M", (), {"version": lambda self: "v9"})())
++    monkeypatch.setattr(DR, "_proof_inr", lambda role: 600)
++    SMP._tell("gem_pro")
++    row, = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "judge_small"]
++    return row, sent
++
++
++def test_the_judge_card_runs_the_full_check_by_itself_after_7_days(monkeypatch):
++    from whatifs import builds as BLD
++
++    sent = []
++    monkeypatch.setattr(BLD, "dispatch", lambda wf, inputs, **k: sent.append((wf, inputs)) or True)
++    row, _ = _judge_card(monkeypatch)
++    created, expires = core.parse_iso(row["created"]), core.parse_iso(row["expires_at"])
++    assert created and expires and expires - created == dt.timedelta(days=7), row
++    assert "by itself" in row["text"] and "full check runs" in (row["default_action"] or "")
++    NT.expire_defaults(now=created + dt.timedelta(days=6))
++    assert sent == [] and _row(row["id"])["status"] == "OPEN"          # a week to tap first
++    NT.expire_defaults(now=created + dt.timedelta(days=7, hours=1))
++    assert sent == [("calibrate.yml", {"form": "D", "mode": "door"})], sent
++    r = _row(row["id"])
++    assert r["status"] == "DEFAULTED" and "full check" in r["answer"], r
++
++
++def test_the_judge_card_never_dispatches_twice_in_a_planted_month(monkeypatch):
++    from whatifs import builds as BLD
++
++    sent = []
++    monkeypatch.setattr(BLD, "dispatch", lambda wf, inputs, **k: sent.append((wf, inputs)) or True)
++    row, _ = _judge_card(monkeypatch)
++    t0 = core.parse_iso(row["created"])
++    for d in range(36):                                                # 35 days, nobody answers
++        NT.expire_defaults(now=t0 + dt.timedelta(days=d, hours=2))
++    assert sent == [("calibrate.yml", {"form": "D", "mode": "door"})], sent
++    assert _row(row["id"])["status"] == "DEFAULTED"                    # and it stays decided
++
++
++def test_a_month_without_answers_posts_no_held_film_and_raises_no_cap(monkeypatch, setting):
++    from whatifs import builds as BLD
++
++    setting("BUDGET_CEILING_INR", "5800")
++    st = core.store()
++    st.append("Episodes", [{"episode_id": "EP1", "title": "Held film", "status": "HOLD_QC", "yt_id": "vid1", "slot_et": _iso(NOW)}])
++    rows = [
++        # his money ceiling: never decided by silence, the same card comes again
++        {"id": "CAP", "kind": "budget_all", "text": "Rs 20,000?", "buttons": json.dumps([["Set Rs 20,000", "BUDGETALL"]]),
++         "default_action": "the present caps stay", "expires_at": ""},
++        # a film a check refused: silence keeps it private, never posts it
++        {"id": "HELD", "kind": "floor_hold", "episode_id": "EP1", "text": "Held: a first-time viewer would leave.",
++         "buttons": json.dumps([["Publish anyway", "FLOOR GO EP1"], ["Drop it", "FLOOR DROP EP1"]]),
++         "default_action": "the video stays where it is", "expires_at": ""},
++    ]
++    for r in rows:
++        st.append("Owner_Actions", [dict(r, created=_iso(NOW), tier="now", status="OPEN", answered_at="", answer="", channel="",
++                                         delivered_at=_iso(NOW), dedupe_key=f"{r['kind']}|{r['id']}", urgent="", episode_id=r.get("episode_id", ""))])
++    merged = []
++    monkeypatch.setattr(BLD, "merge_pr", lambda n, why="": merged.append(n) or (True, f"merged #{n}"))
++    monkeypatch.setattr(BLD, "pr_files", lambda n: [{"filename": "whatifs/x.py"}])
++    monkeypatch.setattr(BLD, "pr_state", lambda n: {"merged": False, "state": "open", "checks": "green"})
++    BLD.ensure_registered()
++    aid = BLD.build_ready("77", "tweak")                               # a tweak whose checks pass
++    for d in range(36):
++        NT.expire_defaults(now=NOW + dt.timedelta(days=d, hours=2))
++    cap, held = _row("CAP"), _row("HELD")
++    assert cap["status"] == "OPEN" and core.S("BUDGET_CEILING_INR", str) == "5800", cap      # never raised
++    assert held["status"] == "LAPSED", held                            # closed with nothing done
++    ep, = st.rows("Episodes")
++    assert ep.get("status") == "HOLD_QC", ep                           # still private, not posted, not deleted
++    assert merged == ["77"] and _row(aid)["status"] == "DEFAULTED"     # the tweak went in by its checks
+diff --git a/tests/test_dash_panel.py b/tests/test_dash_panel.py
+index 87e9077..0e22b94 100644
+--- a/tests/test_dash_panel.py
++++ b/tests/test_dash_panel.py
+@@ -64,7 +64,7 @@ def test_each_section_of_the_panel_is_built_from_its_rows(monkeypatch, setting):
+     assert [r["id"] for r in snap["balances"]["rows"]] == ["fal", "google", "claude", "github"]
+     assert [e["text"] for e in snap["events"]["rows"]] == ["You tapped Pause: done.", "The daily learning had an error. It is tried again at its next run.",
+                                                            "The regular check ran fine."]      # FACE2 T6 (moved): the tick is not half-hourly on GitHub
+-    assert snap["switches"] == {"affiliate_block": False, "auto_reload": False, "upload_lock": True, "skip_below_bar": False, "character_theater": False, "clip_sound": False}      # TOOLS S1: his clip-sound switch (off in the older tests: tests/conftest.py)
++    assert snap["switches"] == {"affiliate_block": False, "auto_reload": False, "upload_lock": True, "skip_below_bar": False, "character_theater": False, "clip_sound": False, "wa_answers": True}      # TOOLS S1: his clip-sound switch (off in the older tests: tests/conftest.py); 27 Dec 2026: wa_answers ships on
+ 
+ def test_three_readings_make_a_verdict_against_his_own_usual():
+     assert DS._verdict(None, [1, 2, 3]) == "Waiting" and DS._verdict(100, [100, 200]) == ""                                # too few read: no word
+diff --git a/tests/test_phonelost_27dec.py b/tests/test_phonelost_27dec.py
+new file mode 100644
+index 0000000..b235205
+--- /dev/null
++++ b/tests/test_phonelost_27dec.py
+@@ -0,0 +1,117 @@
++"""THE PHONE IS GONE (27 Dec 2026): WhatsApp answers stop, and only his
++dashboard tap (after its PIN, the road every dashboard tap takes) turns them
++back on.
++
++He can stop them from the dashboard's Controls tap, or from the link in the
++regular mail (the digest), which is the mail road every other answer takes:
++a pre-filled GitHub issue titled "ACT <card> WALOST", opened from his own
++account. While stopped, WhatsApp messages are still read (kept on WA_Chat)
++but never obeyed, whatever they say or tap; messages out still go, without
++buttons that decide anything. The stop is confirmed by mail.
++"""
++import base64
++import json
++import os
++
++import pytest
++
++from whatifs import core, dash as DS, notify as NT, publish as PUB, wa as WA
++
++
++@pytest.fixture(autouse=True)
++def screens(setting, monkeypatch):
++    setting("TWO_SCREENS_ON", "TRUE")
++    setting("CARDS_RULE_ON", "TRUE")
++    setting("PAUSED", "FALSE")
++    setting("CARDS_OLD_CLOSED", "2026-01-01T00:00:00Z")
++    setting("WA_ANSWERS_ON", "TRUE")
++    mails = []
++    monkeypatch.setattr(PUB, "email", lambda subject, html, **k: mails.append((subject, html)) or True)
++    key = base64.b64encode(bytes(range(32))).decode()
++    monkeypatch.setenv("WA_RELAY_KEY", key)
++    monkeypatch.setenv("GH_REPO", "me/reality-engine")
++    return mails
++
++
++def _wa_payload(mid, payload="", text=""):
++    return json.dumps(DS.encrypt({"messages": [{"id": mid, "payload": payload, "text": text}], "statuses": []}))
++
++
++def _dash_tap(aid, verb):
++    return json.dumps(DS.encrypt({"id": aid, "verb": verb, "ts": 1, "src": "dash"}))
++
++
++def test_the_dashboard_tap_stops_whatsapp_answers_and_mails_him(screens):
++    assert WA.answers_on()
++    ok, note = DS.route("WALOST")
++    assert ok and not WA.answers_on() and core.S("WA_ANSWERS_ON", bool) is False
++    assert "stopped" in note
++    assert [s for s, _h in screens if "WhatsApp answers stopped" in s], screens
++
++
++def test_a_whatsapp_tap_or_word_is_read_but_never_obeyed_while_stopped(monkeypatch):
++    WA.stop_answers()
++    calls = []
++    monkeypatch.setattr(DS, "route", lambda verb: (_ for _ in ()).throw(AssertionError(f"route obeyed {verb}")))
++    monkeypatch.setattr(WA, "send_buttons", lambda *a, **k: calls.append(("buttons", a)) or "wamid.x")
++    monkeypatch.setattr(WA, "send_list", lambda *a, **k: calls.append(("list", a)) or "wamid.x")
++    texts = []
++    monkeypatch.setattr(WA, "send_text", lambda t, *a, **k: texts.append(t) or "wamid.x")
++    assert WA.handle_inbound(_wa_payload("m1", payload="ACT|A20260101000000000001|0")) == 1
++    assert WA.handle_inbound(_wa_payload("m2", text="pause")) == 1
++    chat = core.store().rows("WA_Chat")
++    assert [r["text"] for r in chat if r.get("who") == "owner"] == ["ACT|A20260101000000000001|0", "pause"]   # read and kept
++    assert not calls and texts and all("stopped" in t for t in texts), (calls, texts)                      # never obeyed, no deciding buttons
++    assert core.S("PAUSED", bool) is False
++
++
++def test_only_the_dashboard_tap_turns_whatsapp_answers_back_on():
++    WA.stop_answers()
++    assert DS.route("WABACK")[0] is False                                  # the shared router never resumes
++    assert DS.route("SET|wa_answers|true")[0] is False                     # neither does a switch word
++    assert not WA.answers_on()
++    assert WA.handle_inbound(_wa_payload("m9", payload="WABACK")) == 1     # a WhatsApp word cannot either
++    assert not WA.answers_on()
++    assert DS.handle_action(_dash_tap("d-back", "WABACK"))                 # his dashboard tap, after the PIN gate
++    assert WA.answers_on() and core.S("WA_ANSWERS_ON", bool) is True
++
++
++def test_the_mail_link_stops_whatsapp_answers(screens):
++    from whatifs import preview as PV
++
++    row = WA.phone_row()
++    assert row and "WALOST" in row["buttons"]
++    out = PV.decide(f"ACT {row['id']} WALOST")
++    assert not WA.answers_on() and "stopped" in out
++    assert [s for s, _h in screens if "WhatsApp answers stopped" in s], screens
++
++
++def test_the_digest_mail_carries_the_stop_link_only_while_answers_are_on(screens):
++    assert NT.digest(force=True)
++    html = screens[-1][1]
++    assert "My phone is lost: stop WhatsApp" in html and "WALOST" in html, html[-600:]
++    WA.stop_answers()
++    screens.clear()
++    assert NT.digest(force=True)
++    assert "WALOST" not in screens[-1][1], screens[-1][1][-600:]
++
++
++def test_messages_still_go_out_without_deciding_buttons_while_stopped(monkeypatch, setting):
++    WA.stop_answers()
++    setting("WA_LAST_INBOUND_AT", core.iso())                            # inside the 24-hour window, a plain text may go
++    bodies = []
++    monkeypatch.setattr(WA, "_wire", lambda body: bodies.append(body) or "wamid.test")
++    WA.send_buttons("A card", [("Approve money", "ACT|A1|0")])
++    WA.send_list("A list", "Open", [("A decision", "CARD|A1", "")])
++    assert bodies and all(b.get("type") == "text" for b in bodies), bodies
++
++
++def test_the_snapshot_says_whether_whatsapp_answers_are_on():
++    assert DS.build_snapshot()["switches"]["wa_answers"] is True
++    WA.stop_answers()
++    assert DS.build_snapshot()["switches"]["wa_answers"] is False
++
++
++def test_the_dashboard_page_has_the_phone_lost_tap():
++    page = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "mission_control", "mission_control.html"), encoding="utf-8").read()
++    assert "My phone is lost: stop WhatsApp" in page and "WABACK" in page and "WALOST" in page
+diff --git a/tests/test_v12_owner.py b/tests/test_v12_owner.py
+index aed11f9..8dc3973 100644
+--- a/tests/test_v12_owner.py
++++ b/tests/test_v12_owner.py
+@@ -1033,7 +1033,7 @@ def test_every_decision_has_a_plain_name():
+     asked = [k for k, (c, _g) in NT.KINDS.items() if c in (NT.ALARM, NT.HOLD, NT.CARD)]
+     # the open rows, 23 Dec 2026: row 8 brings drive_full, row 11 film_changed, row 12 fact_wrong, row 13 sheet_full, row 17 backup_bad (CARD, needs), row 9 takes owed_money away: 83 -> 87; the reader of pull request 63: + repair_waiting and api_audit_wait (CARD, his) 87 -> 89, pins moved by design
+     # the years, 24 Dec 2026 (BUILD_LIST rows 25 to 29): + push_end, judge_small, month_card, posting_rest and half_year (CARD) 90 -> 95, and plan_turn (an INFORM line with a name); + money_cell (CARD) 95 -> 96; + post_film (CARD, row B22) 96 -> 97; 26 Dec 2026: + hit_lead, studio_week (job 65) and paused_bad (CARD) 97 -> 100; + end_screen (CARD, 26 Dec 2026) 100 -> 101; + cover_swap (clickrules: the second cover of a long film) 101 -> 102
+-    assert len(asked) == 102 and "input_unread" in asked and set(NT.NAMES) == set(asked) | {"channel_text", "cold_start", "judge_void", "plan_turn", "scene_wait"}, sorted(set(asked) ^ set(NT.NAMES))      # T11/T12 of job 26: + door_private (HOLD) 80 -> 81, P1 follow-up: + owed_money (CARD, money) 81 -> 82, P1 B: + google_proof (CARD, money) 82 -> 83, 22 Dec 2026: + wa_currency (CARD) 83 -> 84, and judge_void (an INFORM line with a plain name of its own, as cold_start), pins moved by design      # 21E (Duet E1-2; DASH1 0015 took "lapsed" out of the table): cold_start (UPDATE 1 U5) is an INFORM row with a plain name of its own      # the join: + shorts_kept (the MEND list's card: Shorts are being kept), 71 -> 72; U1b finding 4: 49 -> 50; DRAWN-b L3 look_hold: 50 -> 51 (re-counted on the U1 stack, RB-U1-d)      # RB-U2-V4c: V4c adds audit_p0 (HOLD, step 13) and feature_b (CARD, step 16): 51 -> 53 (a pin moved BY DESIGN; V4c on its own base: 48 -> 50)      # RB-U3-DRIFT-1: DRIFT adds watch_blind (CARD, the outside check that could not look twice): 53 -> 54 (a pin moved BY DESIGN; DRIFT on its own base: 49 -> 50)      # RB-U3-DRIFT-2: DRIFT-2 adds text_model_new and model_preview_only (both CARD): 54 -> 56 (a pin moved BY DESIGN; DRIFT-2 on its own base: 50 -> 52)      # RB-U3-DRIFT-3: DRIFT-3 adds text_model_price (CARD): 56 -> 57 (a pin moved BY DESIGN; DRIFT-3 on its own base: 52 -> 53)      # RB-U3-DRIFT-6: DRIFT-5 adds text_model_switch, text_model_back, model_rerouted and DRIFT-6 adds api_drift, search_lost (all CARD): 57 -> 62 (a pin moved BY DESIGN; DRIFT-6 on its own base: 53 -> 58)      # RB-U3-DRIFT-7: DRIFT-7 adds yt_quota (CARD): 62 -> 63 (a pin moved BY DESIGN; DRIFT-7 on its own base: 58 -> 59)      # RB-U3-DRIFT-8: DRIFT-8 adds google_testing and token_undated (CARD): 63 -> 65 (a pin moved BY DESIGN; DRIFT-8 on its own base: 59 -> 61)      # RB-U3-DRIFT-9: DRIFT-9 adds voice_gone and clip_family_new (CARD): 65 -> 67 (a pin moved BY DESIGN; DRIFT-9 on its own base: 61 -> 63)      # RB-U3-DRIFT-10: DRIFT-10 adds google_signin_dead (CARD, a Google sign-in that stopped): 67 -> 68 (a pin moved BY DESIGN; DRIFT-10 on its own base: 63 -> 64)      # RB-B10I-3: B10 step 11 adds duty (CARD, a dated duty of his, in WAITS - whatifs/org/duties.py): 68 -> 69 (a pin moved BY DESIGN; B10 on its own base: 68 -> 69)      # JOB 4B F3: short_title 69 -> 70; F4: voice_trial 70 -> 71      # tools V5: voice_budget (CARD, the budget card of the new voice and sound): the tools join 72 -> 73 (a pin moved BY DESIGN; on its own base 71 -> 72)      # TOOLS I2 (item 630, AMENDMENT 1): build_wait (CARD, a build that waits for the 1st): the tools join 73 -> 74 (a pin moved BY DESIGN; on its own base 71 -> 72)      # ROLES B5 (item 639): push (CARD, the push's one card): the tools join 74 -> 75 (a pin moved BY DESIGN; on its own base 71 -> 72)      # JOB 19 (1): + recharge (CARD, a provider says its balance ran out): 75 -> 76 (a pin moved BY DESIGN; Duet's 847c53e on its base: 72 -> 73)      # TOOLS JOIN PART B (the join): R's recharge AND M's budget (the tools join part B h2: the one plain line while a tool waits for money) both: 76 -> 77 (a pin moved BY DESIGN at the join; each on its own base 75 -> 76)      # REST W4: + old_private (78), a pin moved by design      # T27b of job 26: + credit_pays (80), a pin moved by design; JOB 34A A1 (the desk's ruling: his ONE tap): the second tap's kind credit_pays is gone 82 -> 81; STAGE 1 ruling 9 (a): + google_credit (CARD, money: his one claim tap of the Ultra credit) 81 -> 82, a pin moved by design; group 2b (23 Dec): the kinds of both sides together, 86 of group 2 + backup_bad, drive_full, fact_wrong, film_changed, sheet_full - owed_money = 90
++    assert len(asked) == 103 and "input_unread" in asked and set(NT.NAMES) == set(asked) | {"channel_text", "cold_start", "judge_void", "plan_turn", "scene_wait"}, sorted(set(asked) ^ set(NT.NAMES))      # T11/T12 of job 26: + door_private (HOLD) 80 -> 81, P1 follow-up: + owed_money (CARD, money) 81 -> 82, P1 B: + google_proof (CARD, money) 82 -> 83, 22 Dec 2026: + wa_currency (CARD) 83 -> 84, and judge_void (an INFORM line with a plain name of its own, as cold_start), pins moved by design      # 21E (Duet E1-2; DASH1 0015 took "lapsed" out of the table): cold_start (UPDATE 1 U5) is an INFORM row with a plain name of its own      # the join: + shorts_kept (the MEND list's card: Shorts are being kept), 71 -> 72; U1b finding 4: 49 -> 50; DRAWN-b L3 look_hold: 50 -> 51 (re-counted on the U1 stack, RB-U1-d)      # RB-U2-V4c: V4c adds audit_p0 (HOLD, step 13) and feature_b (CARD, step 16): 51 -> 53 (a pin moved BY DESIGN; V4c on its own base: 48 -> 50)      # RB-U3-DRIFT-1: DRIFT adds watch_blind (CARD, the outside check that could not look twice): 53 -> 54 (a pin moved BY DESIGN; DRIFT on its own base: 49 -> 50)      # RB-U3-DRIFT-2: DRIFT-2 adds text_model_new and model_preview_only (both CARD): 54 -> 56 (a pin moved BY DESIGN; DRIFT-2 on its own base: 50 -> 52)      # RB-U3-DRIFT-3: DRIFT-3 adds text_model_price (CARD): 56 -> 57 (a pin moved BY DESIGN; DRIFT-3 on its own base: 52 -> 53)      # RB-U3-DRIFT-6: DRIFT-5 adds text_model_switch, text_model_back, model_rerouted and DRIFT-6 adds api_drift, search_lost (all CARD): 57 -> 62 (a pin moved BY DESIGN; DRIFT-6 on its own base: 53 -> 58)      # RB-U3-DRIFT-7: DRIFT-7 adds yt_quota (CARD): 62 -> 63 (a pin moved BY DESIGN; DRIFT-7 on its own base: 58 -> 59)      # RB-U3-DRIFT-8: DRIFT-8 adds google_testing and token_undated (CARD): 63 -> 65 (a pin moved BY DESIGN; DRIFT-8 on its own base: 59 -> 61)      # RB-U3-DRIFT-9: DRIFT-9 adds voice_gone and clip_family_new (CARD): 65 -> 67 (a pin moved BY DESIGN; DRIFT-9 on its own base: 61 -> 63)      # RB-U3-DRIFT-10: DRIFT-10 adds google_signin_dead (CARD, a Google sign-in that stopped): 67 -> 68 (a pin moved BY DESIGN; DRIFT-10 on its own base: 63 -> 64)      # RB-B10I-3: B10 step 11 adds duty (CARD, a dated duty of his, in WAITS - whatifs/org/duties.py): 68 -> 69 (a pin moved BY DESIGN; B10 on its own base: 68 -> 69)      # JOB 4B F3: short_title 69 -> 70; F4: voice_trial 70 -> 71      # tools V5: voice_budget (CARD, the budget card of the new voice and sound): the tools join 72 -> 73 (a pin moved BY DESIGN; on its own base 71 -> 72)      # TOOLS I2 (item 630, AMENDMENT 1): build_wait (CARD, a build that waits for the 1st): the tools join 73 -> 74 (a pin moved BY DESIGN; on its own base 71 -> 72)      # ROLES B5 (item 639): push (CARD, the push's one card): the tools join 74 -> 75 (a pin moved BY DESIGN; on its own base 71 -> 72)      # JOB 19 (1): + recharge (CARD, a provider says its balance ran out): 75 -> 76 (a pin moved BY DESIGN; Duet's 847c53e on its base: 72 -> 73)      # TOOLS JOIN PART B (the join): R's recharge AND M's budget (the tools join part B h2: the one plain line while a tool waits for money) both: 76 -> 77 (a pin moved BY DESIGN at the join; each on its own base 75 -> 76)      # REST W4: + old_private (78), a pin moved by design      # T27b of job 26: + credit_pays (80), a pin moved by design; JOB 34A A1 (the desk's ruling: his ONE tap): the second tap's kind credit_pays is gone 82 -> 81; STAGE 1 ruling 9 (a): + google_credit (CARD, money: his one claim tap of the Ultra credit) 81 -> 82, a pin moved by design; group 2b (23 Dec): the kinds of both sides together, 86 of group 2 + backup_bad, drive_full, fact_wrong, film_changed, sheet_full - owed_money = 90
+     for k in asked:
+         n = NT.name(k); assert n == NT.NAMES[k] and 3 < len(n) <= 24 and "_" not in n and n[0].isupper(), (k, n)
+     assert NT.name("floor_eye") == "Watch before it posts" and NT.name("hd_blocked") == "Video kept private" and NT.name("ypp_tier") == "Apply for monetisation"
+diff --git a/whatifs/core.py b/whatifs/core.py
+index d7d4ccc..3dfdd04 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1362,6 +1362,7 @@ DEFAULTS = {
+  "AFFILIATE_DISCLOSURE": ("Affiliate link: I may earn a commission if you sign up, at no extra cost to you.", "v10 G7: the disclosure line (India ASCI / US FTC)"),
+  "DASH_APP_HASH": ("", "auto - fingerprint of the dashboard page last published"),
+  "WA_ON": ("TRUE", "v9.4b: WhatsApp messages and chat (only once WA_TOKEN / WA_PHONE_ID / OWNER_WA secrets exist); email always goes too"),
++ "WA_ANSWERS_ON": ("TRUE", "27 Dec 2026: TRUE = answers from WhatsApp are obeyed (its taps and words act, as built). FALSE = his phone is lost: messages from WhatsApp are still read and kept, but never obeyed, whatever they say or tap, and messages out go without buttons that decide anything. Only he sets it FALSE (dashboard tap or the mail link); only a dashboard tap after its PIN sets it TRUE again - no WhatsApp word, mail link or department turns it back on"),
+  "WA_GRAPH_VERSION": ("v27.0", "v10.2: Meta Graph API version used for WhatsApp (v27.0 current on 9 Nov 2026; v21.0 is removed on 21 Jan 2027)"),
+  "WA_TEMPLATE_NAME": ("re_action", "v9.4b: the utility template used outside the 24-hour window"),
+  "WA_TEMPLATE_LANG": ("en", "v9.4b: its language code"),
+diff --git a/whatifs/dash.py b/whatifs/dash.py
+index c2185fc..abaaa29 100644
+--- a/whatifs/dash.py
++++ b/whatifs/dash.py
+@@ -915,6 +915,9 @@ def route(verb):
+     if head == "UNPOST" and len(parts) == 2 and _two():                      # v12 B-OWNER (PART 7): "Take it down" - private and his Hold, never a delete
+         from whatifs import contract as CON
+         said = CON.unpost(parts[1]); return "is private again" in said, said
++    if head == "WALOST" and len(parts) == 1:                     # 27 Dec 2026: his phone is lost - stop WhatsApp answers at once (any road that reaches route may stop them; turning them back on is WABACK below, dashboard only)
++        from whatifs import wa as WA
++        WA.stop_answers(); return True, "WhatsApp answers are stopped: messages are read but not obeyed until you tap your dashboard"
+     if head in ("PAUSE", "RESUME") and len(parts) == 1:
+         if head == "RESUME":                                                 # FACE2 F3: Resume ends EVERY pause (his "Pause 7 days" too) - the one road of the policy card's Resume
+             from whatifs import caretaker as CT
+@@ -930,6 +933,7 @@ def route(verb):
+         else:
+             try: val = str(max(1, min(5, int(float(val))))) if kind == "week" else str(max(0, min(4, int(float(val)))))
+             except ValueError: return False, "not a number"
++        if key == "WA_ANSWERS_ON" and val == "TRUE": return False, "WhatsApp answers come back on only with a tap on your dashboard, after its PIN"      # 27 Dec 2026: route serves WhatsApp too - it may stop answers, never resume them
+         set_setting(key, val)
+         if key == "UPLOAD_LOCK" and val == "off":                                               # FACE2 F5: his switch opened the uploads - the lock's alarms leave with it
+             NT.close_key("risk_lock|", "you opened the uploads", prefix=True); NT.close_key("uploads_private", "you opened the uploads")
+@@ -972,7 +976,11 @@ def handle_action(payload_json):
+     except Exception as e: log(f"dashboard action not readable ({type(e).__name__})", "WARN"); return False
+     aid, verb = str(msg.get("id") or ""), str(msg.get("verb") or "")
+     if any(r.get("id") == aid for r in store().rows("Dash_Acks")): log("dashboard action already handled"); return True
+-    try: ok, note = _input(msg, aid) if verb == "INPUT" and _two() else route(verb)
++    try:
++        if verb == "WABACK":                                     # 27 Dec 2026: only this road (a dashboard tap, after the Worker's PIN session) turns WhatsApp answers back on - route() itself refuses it everywhere else
++            from whatifs import wa as WA
++            WA.start_answers(); ok, note = True, "WhatsApp answers are on again"
++        else: ok, note = _input(msg, aid) if verb == "INPUT" and _two() else route(verb)
+     except Exception as e: ok, note = False, "not done: it stopped on an error. Tap it again in a few minutes"; log(f"dashboard action failed: {scrub(e)[:160]}", "WARN")      # REVIEW1 A8: the next step is said      # FACE2 T2: the error is the log's, never his note
+     _ack(aid, verb, ok, note); log(f"dashboard action handled ({'ok' if ok else 'not done'})")
+     try: publish()
+@@ -1139,12 +1147,12 @@ FUND_CELLS = {"fal": "FAL_FUNDED_USD", "google": "GEMINI_FUNDED_USD", "claude":
+ FUND_MAX_USD = 1000.0
+ FUND_WORDS = "type the balance {whose} own page shows now, in US dollars"      # REVIEW1 A2: the ONE wording of what he types after a recharge (dashboard, top-up mail)
+ SETTINGS_MAP.update({"auto_reload": ("AUTO_RELOAD_ON", "bool"), "upload_lock": ("UPLOAD_LOCK", "onoff"),      # the switches the e-mails name (the desk's P1b notes)
+-                     "skip_below_bar": ("SKIP_IF_BELOW_BAR", "bool"), "character_theater": ("CHARACTER_THEATER_ON", "bool")})
++                     "skip_below_bar": ("SKIP_IF_BELOW_BAR", "bool"), "character_theater": ("CHARACTER_THEATER_ON", "bool"), "wa_answers": ("WA_ANSWERS_ON", "bool")})      # 27 Dec 2026: off = his phone is lost; on again only by WABACK here (route refuses it)
+ _JOB_WORDS = {"tick": "The regular check", "learn": "The daily learning", "money": "The money check", "release": "Publishing", "trends": "The weekly trend scout",
+               "brief": "The monthly brief", "setup": "Setup", "prready": "A change you ordered", "produce": "Making a video", "dash": "Your dashboard taps"}
+ _TAP_WORDS = {"PAUSE": "Pause", "RESUME": "Resume", "PICK": "a cover", "MODE": "a spending mode", "MERGE": "Merge", "REJECT": "Reject", "ACT": "an answer",
+               "SET": "a switch", "FUNDED": "I have recharged", "BUILD": "Build it", "PARK": "Park", "LINKED": "Mark as done", "LOCKSHEETS": "Lock these",
+-              "REDOSHEETS": "Redo", "UNPOST": "Take it down", "UNDO": "Undo", "INPUT": "Send"}
++              "REDOSHEETS": "Redo", "UNPOST": "Take it down", "UNDO": "Undo", "INPUT": "Send", "WALOST": "stop WhatsApp answers", "WABACK": "turn WhatsApp answers back on"}
+ _STEPS = ("Written", "Voiced", "Pictures", "Uploaded", "Scheduled", "Public")
+ _STAGE = {"PLANNING": 0, "VOICING": 1, "VISUALS": 2, "RESUMING": 2, "UPLOADED": 3,      # the join (LONG L5): a try the clock stopped cleanly is at its pictures
+            "AWAITING_APPROVAL": 3, "HELD": 3, "HOLD_QC": 3, "STUCK_PRIVATE": 3, "SCHEDULED": 4, "LIVE1": 5, "LIVE": 5}
+@@ -1416,6 +1424,7 @@ def _switches():
+     from whatifs import launch as LA
+     return {"affiliate_block": bool(S("AFFILIATE_ON", bool)), "auto_reload": bool(S("AUTO_RELOAD_ON", bool)), "upload_lock": LA.lock_state() != "off",
+             "skip_below_bar": bool(S("SKIP_IF_BELOW_BAR", bool)), "character_theater": bool(S("CHARACTER_THEATER_ON", bool)),
++            "wa_answers": bool(S("WA_ANSWERS_ON", bool)),      # 27 Dec 2026: the phone-lost stop, read by the page's Controls tap
+             "clip_sound": bool(S("CLIP_SOUND_ON", bool))}      # TOOLS S1
+ 
+ def panel(snap):
+diff --git a/whatifs/notify.py b/whatifs/notify.py
+index e4aaf66..02c035f 100644
+--- a/whatifs/notify.py
++++ b/whatifs/notify.py
+@@ -37,7 +37,7 @@ KINDS = {
+     # CARD, a decision with a deadline and a default
+     **_kinds(CARD, "needs", "bakeoff", "breakout", "expiry", "build_ready", "ladder", "occasion", "replan", "linkpack", "model_dead", "style_pick", "visual_idea",
+              "creative_review", "floor_eye", "special_ready", "maker_line", "owner_verdict", "org_stuck", "pin_comment", "title_pick", "short_title", "script_preview", "drive_full", "film_changed", "fact_wrong", "sheet_full", "backup_bad",
+-             "sheets_review", "voice_pick", "voice_trial", "prepublic", "end_screen", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
++             "sheets_review", "voice_pick", "voice_trial", "prepublic", "end_screen", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone", "phone_lost"),      # V4c step 13: only a P0 finding of the independent auditor reaches him; 27 Dec 2026: phone_lost - the one card whose tap stops WhatsApp answers
+     **_kinds(CARD, "needs", "duty", "shorts_kept"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
+     **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price", "voice_budget", "push", "recharge"),      # JOB 19 (1): "recharge" - a provider says its balance ran out, one card per provider (steward.tell_account); tools V5: the budget card of the new voice and sound, once; ROLES B5: "push" - the one card: Start or Keep present plan; "push_on" (plan): his panel line with Stop
+     **_kinds(CARD, "needs", "posting_rest"),  # row 26: three Shorts in a row that YouTube showed to almost nobody (storycold.rest)
+@@ -80,7 +80,7 @@ DASH_PRIVATE = ("script_preview", "special_ready", "special_review", "ladder", "
+ INFORM_KEEP_H = 336          # an inform row of a kind outside STANDING_KINDS closes by itself after this many hours (its key holds the India date)
+ CARD_FALLBACK = "nothing changes; it is reported in the morning message"      # the default of a card sent without one (the build refuses such a call: the card scan)
+ _SEEN_VERBS = ("OK", "NOTED", "SEEN")
+-WAITS = ("org_stuck", "duty", "budget_all", "google_credit", "wa_currency", "repair_waiting", "post_film")       # ruling 9 (a): google_credit is sent ONCE (GOOGLE_CREDIT_CARD_AT) - a clock would lose his claim tap and the USD 40 a month with it (item 811); REVIEW1 S11: the kept-Shorts card is out - it leaves with the stop's wait (shorts2._breaker); v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
++WAITS = ("org_stuck", "duty", "budget_all", "google_credit", "wa_currency", "repair_waiting", "post_film", "phone_lost")       # ruling 9 (a): google_credit is sent ONCE (GOOGLE_CREDIT_CARD_AT) - a clock would lose his claim tap and the USD 40 a month with it (item 811); REVIEW1 S11: the kept-Shorts card is out - it leaves with the stop's wait (shorts2._breaker); v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
+ 
+ def klass(kind):
+     """The kind's class: alarm, hold, card or inform. An unknown kind is a card under "Needs you" - never lost, never silent."""
+@@ -113,6 +113,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
+     "budget": "New tools wait: money", "budget_all": "Rs 20,000 a month", "google_credit": "Your Google credit", "google_proof": "Credit on Google's bill",      # the tools join part B (h2)
+     "old_private": "Old video kept private",      # REST W4
+     "wa_currency": "WhatsApp not in rupees",
++    "phone_lost": "Phone is lost",
+     "post_film": "Post this film",
+ }
+ 
+@@ -199,7 +200,7 @@ ONLY_HE, HIS_MONEY, HIS_EYE, STOPPED, OWN = "only_he", "his_money", "his_eye", "
+ REASONS = {
+     **{k: ONLY_HE for k in ("kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "input_unread", "expiry", "recharge", "drive_full", "film_changed", "sheet_full", "backup_bad", "google_credit", "google_proof", "google_testing", "google_signin_dead", "token_undated",
+                             "hd_blocked", "door_private", "api_audit", "ypp_tier", "duty", "topup", "advice", "credit_expiry", "credit_line", "balance_empty", "balance_low", "month_card", "posting_rest",
+-                            "paused_bad", "repair_waiting", "api_audit_wait", "wa_currency", "post_film", "hit_lead", "studio_week", "channel_text", "cover_swap", "go_back", "monthly_fault", "google_cap")},      # the last three: kinds of the branches joined after this one
++                            "paused_bad", "repair_waiting", "api_audit_wait", "wa_currency", "post_film", "hit_lead", "studio_week", "channel_text", "cover_swap", "go_back", "monthly_fault", "google_cap", "phone_lost")},      # the last three: kinds of the branches joined after this one
+     **{k: HIS_MONEY for k in ("money_stop", "budget", "budget_all", "voice_budget", "push", "push_end", "judge_small", "money_cell", "half_year", "org_lever", "budget_pct")},
+     **{k: HIS_EYE for k in ("contract_hold", "floor_hold", "look_hold", "special_review", "creative_review", "floor_eye", "special_ready",
+                            "fact_wrong", "scene_wait")},      # scene_wait: no Short before he felt a scene (item 1081) - an INFORM line told once, never counted as "Needs you", never said again
+@@ -328,6 +329,7 @@ def may_ask(row):
+     from whatifs import dash as D, plain as PL
+     k = row.get("kind"); why = reason(row)
+     if not why: return True                                                  # a kind nobody described
++    if k == "phone_lost": return False                                       # 27 Dec 2026: a standing offer, never a decision waiting in "Needs you" - its roads are the mail link and the dashboard Controls tap
+     if why == OWN: return False                                              # CARDS 2: the pipeline decides it itself
+     if PL.changes(row): return True
+     if klass(k) == HOLD or why == ONLY_HE and klass(k) != INFORM: return True      # a step only he can take, or a film held for him, asks though its words hold no address and its one button is "Done"
+@@ -411,7 +413,7 @@ def aged(row, now=None):
+     d = S("CARD_OLD_DAYS", float); c = parse_iso(row.get("created"))
+     return bool(d > 0 and row.get("kind") in AGE_KINDS and not str(row.get("expires_at") or "").strip() and c and (now or now_utc()) - c > dt.timedelta(days=d)) or unanswered(row, now) and row.get("kind") not in HIS_ONLY
+ 
+-HIS_ONLY = ("budget_all", "google_credit", "duty", "ypp_tier")      # row 6a: never decided by silence (a money ceiling, his credit, a dated duty such as a key, the Partner Programme's door): the same card comes again, fresh
++HIS_ONLY = ("budget_all", "google_credit", "duty", "ypp_tier", "phone_lost")      # row 6a: never decided by silence (a money ceiling, his credit, a dated duty such as a key, the Partner Programme's door, the phone-lost stop): the same card comes again, fresh
+ 
+ def unanswered(row, now=None):
+     """Row 6a (help desk 4's rule of 24 Dec 2026): a question - a held film's card too - that he has not answered for CARD_ASK_DAYS days (0 = off). It closes by its own default (`aged`, `lapse`), one of HIS_ONLY comes again (`_afresh`). A card whose own time ended
+@@ -1469,6 +1471,12 @@ def digest(now=None, force=False):
+     if opens:
+         lines.append("<p><b>Waiting for you (optional):</b></p><ul>" + "".join(f"<li>{r['text'][:160]} " + " ".join(f"<a href='{link(v, r['id'])}'>{l}</a>" for l, v in json.loads(r.get('buttons') or '[]') if link(v, r['id'])) + "</li>" for r in opens[:12]) + "</ul>")
+     else: lines.append("<p>Nothing is waiting for you.</p>")
++    try:                                                                                   # 27 Dec 2026: the phone-lost stop rides on this mail, as every answer link does
++        from whatifs import wa as WA
++        if WA.answers_on():
++            prow = WA.phone_row(); url = link("WALOST", prow["id"]) if prow else ""
++            if url: lines.append(f"<p>If your phone is lost, stop WhatsApp answers from here: <a href='{url}'>My phone is lost: stop WhatsApp</a>. Messages from WhatsApp are then read but not obeyed until you tap your dashboard.</p>")
++    except Exception as e: log(f"digest: the phone-lost link was not written: {scrub(e)[:120]}", "WARN")
+     try:
+         from whatifs import publish as PUB
+         PUB.email(mail_subject((now or now_utc()).astimezone(IST).strftime("%a %d %b") + " digest", now), "".join(lines))
+diff --git a/whatifs/org/strategy.py b/whatifs/org/strategy.py
+index 7c54e74..3a9c74e 100644
+--- a/whatifs/org/strategy.py
++++ b/whatifs/org/strategy.py
+@@ -13,7 +13,7 @@ OWNER_ONLY = ("BUDGET_CEILING_INR", "BUDGET_FLOOR_INR", "MONTH_CAP_OVERRIDES", "
+               "CREDIT_COVER_MONTH_MAX_INR", "CREDIT_FLOOR_INR", "CLAUDE_CREDIT_USD_MONTH", "CLAUDE_CREDIT_FROM", "CLAUDE_CREDIT_UNTIL", "CLAUDE_CREDIT_LINES", "CREDIT_TRUE_ZERO_OK", "CREDIT_WINDOW_MAX_D",     # item 53: the cap and deleting stay his
+               "DRIFT_BASELINE",     # V4c step 8: only he resets the launch baseline (he clears the cell)
+               "ORG_BUILDS_ON",     # RR-36: the organisation's builds stay off until you switch them on (ORG_BUILDS_ON); their caps exist now
+-              "TWO_SCREENS_ON", "WA_ON", "QUIET_HOURS_IST", "NOTIFY_NOW_MAX_PER_DAY", "DIGEST_DAILY_HOUR_IST", "NEEDS_HOUR_IST", "WA_MONTHLY_CAP_INR",
++              "TWO_SCREENS_ON", "WA_ON", "WA_ANSWERS_ON", "QUIET_HOURS_IST", "NOTIFY_NOW_MAX_PER_DAY", "DIGEST_DAILY_HOUR_IST", "NEEDS_HOUR_IST", "WA_MONTHLY_CAP_INR",
+               "DASH_ON",
+               "BUDGET_ALL_IN_INR", "GITHUB_MONTH_MOST_INR", "OWN_PLANS_INR", "PUSH_MONEY", "GOOGLE_CREDIT_MONTH_INR",      # ruling 9: his claim tap alone sets the Google credit      # T27 of job 26: his Rs 20,000 tap writes the first two; no department, lever or council moves them
+               "SHORT_LOOK", "SHORT_CLIP_KIND", "SHORT_VOICE_D")      # STAGE 1 D10: form D's look, clip kind and voice are picked by his eye and ear on the samples - no department and no rule turns one
+diff --git a/whatifs/plain.py b/whatifs/plain.py
+index f19649e..2dee201 100644
+--- a/whatifs/plain.py
++++ b/whatifs/plain.py
+@@ -81,6 +81,7 @@ TABLE = {
+     "voice_trial": (DEADLINE, "Pick the Shorts' voice", "{labels}", FREE, "{default}"),
+     "audit_p0": (DEADLINE, "A serious audit finding", "{labels}", FREE, "{default}"),
+     "wa_currency": (DEADLINE, "Your WhatsApp account is not in rupees", "say yes in your chat to a rupee account, then tap Done", FREE, "WhatsApp may stop on 1 January 2027; your dashboard and your e-mail carry everything"),
++    "phone_lost": (STOPS, "If your phone is lost, stop WhatsApp", "{labels}", FREE, "WhatsApp answers stay on until you tap"),      # 27 Dec 2026
+     "post_film": (OPEN, "A film to post by hand", "put its file up as private; the pipeline writes the words and opens it", FREE, "{default}"),
+     "cover_swap": (DEADLINE, "A second cover for {video}", "show the second cover, or keep the first", FREE, "{default}"),
+     "duty": (OPEN, "A dated duty of yours", "do it, then tap Done", FREE, WAITS),
+diff --git a/whatifs/smallproof.py b/whatifs/smallproof.py
+index ecc9b75..fa9788c 100644
+--- a/whatifs/smallproof.py
++++ b/whatifs/smallproof.py
+@@ -128,8 +128,9 @@ def _tell(role):
+                 default="it checks from now on", dedupe_key=key)
+     elif sum(r["status"] == "fail" for r in ts) >= MISSES:
+         NT.send("judge_small", f"No Short goes out: the model that {PLAIN[role]} was replaced and the new one missed a planted fault twice. Tap Run the full check (recommended): at most Rs {DR._proof_inr(role):.0f} "
+-                "of this month's money, and films go on by themselves when it passes. Nothing else is paid for meanwhile.", [("Run the full check", "JUDGE FULL")], tier="now",
+-                default="no Short goes out until a check passes; each newer model is tried by itself", expires_h=24 * 30, dedupe_key=key)      # after that the silent stop's own card names the way (silence._doors)
++                "of this month's money, and films go on by themselves when it passes. Nothing else is paid for meanwhile. "
++                "If you do nothing for 7 days, the full check runs by itself instead (the same sum, asked of the money door before the first call).", [("Run the full check", "JUDGE FULL")], tier="now",
++                default="the full check runs by itself; films go on when it passes", expires_h=24 * 7, dedupe_key=key)
+ 
+ 
+ def run():
+@@ -148,6 +149,17 @@ def _answer(row, choice):
+     return "the full check runs now; you get its result here." if ok else NT.UNDONE + "GitHub did not start the check; tap again later."
+ 
+ 
++def _full_check(row):
++    """His silence on the judge card (27 Dec 2026): run the same full check his tap runs - the named sum inside the month's money, the door asked before the first call - so a month away from every screen does not leave the judge shut for ever. A check that does not pass still shuts the door; nothing is posted by it."""
++    from whatifs import builds as BLD, drift as DR, notify as NT
++    try: role = str(row.get("dedupe_key") or "").split("|")[1]
++    except (IndexError, AttributeError): role = ""
++    if role not in DR.PROOFS:
++        NT.outcome(row, "the full check could not start: its card names no judge"); return "nothing done"
++    ok = BLD.dispatch("calibrate.yml", {"form": "D", "mode": DR.PROOFS[role][2]})
++    NT.outcome(row, "the full check runs by itself; films go on when it passes" if ok else "the full check could not start; no film goes out until a check passes")
++    return "the full check runs now; you get its result here." if ok else NT.UNDONE + "GitHub did not start the check; tap again later."
++
+ def register():
+     from whatifs import notify as NT
+-    NT.register("judge_small", on_answer=_answer)
++    NT.register("judge_small", on_answer=_answer, on_default=_full_check)
+diff --git a/whatifs/wa.py b/whatifs/wa.py
+index 2094cb3..49162d5 100644
+--- a/whatifs/wa.py
++++ b/whatifs/wa.py
+@@ -6,6 +6,54 @@ from whatifs.core import S, log, store, iso, now_utc, parse_iso, env, set_settin
+ def configured():
+     return bool(S("WA_ON", bool) and env("WA_TOKEN") and env("WA_PHONE_ID") and env("OWNER_WA"))
+ 
++def answers_on():
++    """27 Dec 2026: are answers from WhatsApp obeyed? TRUE as shipped; FALSE once he tapped stop (his phone is lost) - messages are then still read and kept, but never obeyed, by any word or tap."""
++    return S("WA_ANSWERS_ON", bool)
++
++def phone_row():
++    """The one standing card whose tap stops WhatsApp answers (kind phone_lost): sent by the digest mail, answered by the mail link or the dashboard. None while answers are stopped (then only his dashboard tap turns them back on)."""
++    if not answers_on(): return None
++    from whatifs import notify as NT
++    register()
++    aid = NT.send("phone_lost", "If your phone is lost, stop WhatsApp answers here or on your dashboard: messages from WhatsApp are then read but not obeyed, whatever they say or tap, and only a tap on your dashboard after its PIN turns them back on.",
++                  [("My phone is lost: stop WhatsApp", "WALOST")], tier="week", default="WhatsApp answers stay on", dedupe_key="phone_lost|stop")
++    return next((r for r in store().rows("Owner_Actions") if r.get("id") == aid), None)
++
++def stop_answers():
++    """His tap, from the dashboard or the mail link: WhatsApp answers stop at once. Said by mail (no card of its own: the screens=False road of notify.mail). True when this tap stopped them."""
++    if not answers_on(): return False
++    set_setting("WA_ANSWERS_ON", "FALSE")
++    try:
++        from whatifs import notify as NT
++        NT.close_key("phone_lost|stop", "WhatsApp answers are stopped")
++        NT.mail("phone_lost", "WhatsApp answers stopped",
++                "<p>Your WhatsApp answers are stopped: messages from WhatsApp are read but not obeyed, whatever they say or tap. Messages out still go, without buttons that decide anything. "
++                "To turn answers back on, tap your dashboard after its PIN.</p>", screens=False)
++    except Exception as e: log(f"the stop of WhatsApp answers was written but its mail was not sent: {scrub(e)[:120]}", "WARN")
++    log("WhatsApp answers stopped: his phone may be lost - messages are read but not obeyed until his dashboard tap")
++    return True
++
++def start_answers():
++    """Only his dashboard tap (after its PIN, the road handle_action takes) calls this: answers on again, said by mail, the standing stop card back. True when this tap turned them on."""
++    if answers_on(): return False
++    set_setting("WA_ANSWERS_ON", "TRUE")
++    try:
++        from whatifs import notify as NT
++        NT.mail("phone_lost", "WhatsApp answers are on again",
++                "<p>Your WhatsApp answers are on again: taps and words from WhatsApp act as before. The stop tap is on your dashboard's Controls and in your regular mail.</p>", screens=False)
++    except Exception as e: log(f"WhatsApp answers are on but their mail was not sent: {scrub(e)[:120]}", "WARN")
++    phone_row()
++    return True
++
++def _phone_lost_answer(row, choice):
++    """The stop card's answer, by the mail link or any screen: WALOST stops WhatsApp answers; nothing else turns them on - a WABACK here is refused, only his dashboard tap after its PIN resumes them."""
++    from whatifs import notify as NT
++    c = str(choice or "").strip().upper()
++    if c == "WALOST":
++        stop_answers(); return "WhatsApp answers are stopped: messages are read but not obeyed until you tap your dashboard after its PIN"
++    if c == "WABACK": return NT.UNDONE + "WhatsApp answers come back on only with a tap on your dashboard, after its PIN"
++    return "recorded"
++
+ def in_window(now=None):
+     t = parse_iso(S("WA_LAST_INBOUND_AT")); now = now or now_utc()
+     return bool(t and (now - t).total_seconds() < 23.5 * 3600)
+@@ -119,7 +167,9 @@ def send_text(text, kind=None, now=None):
+ def send_buttons(text, buttons, kind=None, now=None):
+     """Up to 3 reply buttons [(title, id)]; titles are cut to 20 characters (WhatsApp limit). More than three choices go out as a list (`send_list`,
+     "Choose"; RUL-U1h 1) of at most ten rows: up to ten choices all reach WhatsApp; past the tenth they are dropped there (send_list keeps
+-    rows[:10]). The masters card stays within ten (tests/test_v12_f318.py::test_the_masters_card_never_outgrows_a_whatsapp_list)."""
++    rows[:10]). The masters card stays within ten (tests/test_v12_f318.py::test_the_masters_card_never_outgrows_a_whatsapp_list).
++    27 Dec 2026: while WhatsApp answers are stopped (his phone lost) the message still goes, as plain text without buttons that decide anything."""
++    if not answers_on(): return send_text(text, kind=kind, now=now)
+     if len(buttons) > 3: return send_list(text, "Choose", [(i, t, "") for t, i in buttons], kind=kind, now=now)
+     bs = [{"type": "reply", "reply": {"id": str(i)[:256], "title": str(t)[:20]}} for t, i in buttons[:3]]
+     return _go({"type": "interactive", "interactive": {"type": "button", "body": {"text": _body(text, 1024, [str(t) for t, _i in buttons[:3]])}, "action": {"buttons": bs}}}, kind, now)
+@@ -132,7 +182,9 @@ MENU_ROWS = [("today", "Today", "next slot, what's being made"), ("numbers", "Nu
+ LIST_DESC = 72          # a list row's description: at most 72 characters (WhatsApp)
+ 
+ def send_list(text, button, rows, header="Reality Engine", kind=None, now=None):
+-    """Interactive list (max 10 rows; title <= 24, description <= 72 characters). rows = [(id, title, description)]."""
++    """Interactive list (max 10 rows; title <= 24, description <= 72 characters). rows = [(id, title, description)].
++    While WhatsApp answers are stopped: plain text without deciding buttons (27 Dec 2026)."""
++    if not answers_on(): return send_text(text, kind=kind, now=now)
+     if len(rows) > 10: log(f"WhatsApp list cut to 10 of {len(rows)} choices: {_plain(text)[:60]}", "WARN")      # RUL-U3k U1-3: the cut is never silent
+     sec = [{"title": "Menu", "rows": [{"id": str(i)[:200], "title": str(t)[:24], "description": str(dd)[:LIST_DESC]} for i, t, dd in rows[:10]]}]
+     return _go({"type": "interactive", "interactive": {"type": "list", "header": {"type": "text", "text": header[:60]}, "body": {"text": _body(text, 1024)},
+@@ -166,7 +218,9 @@ def send_section(name, demo=False):
+     return txt + (f"\n[chart: {os.path.basename(chart)}]" if chart else "")
+ 
+ def send_template(text, options, payloads):
+-    """The approved utility template: {{1}} = the text, {{2}} = '1) A  2) B  3) C'; quick replies 1/2/3 carry the payloads."""
++    """The approved utility template: {{1}} = the text, {{2}} = '1) A  2) B  3) C'; quick replies 1/2/3 carry the payloads.
++    While WhatsApp answers are stopped: plain text, no deciding buttons (27 Dec 2026)."""
++    if not answers_on(): return send_text(text)
+     from whatifs import notify as NT                                     # TOOLS PART B W1/W13: a template's parameter is one line, whole sentences
+     comps = [{"type": "body", "parameters": [{"type": "text", "text": NT.fit(_one_line(text), 900)}, {"type": "text", "text": _plain("  ".join(f"{i + 1}) {o}" for i, o in enumerate(options)))[:200] or "-"}]}]
+     for i, p in enumerate(payloads[:3]):
+@@ -462,6 +516,7 @@ def register():
+     from whatifs import notify as NT
+     NT.register("idea", on_answer=_idea_answer)
+     NT.register("wa_set", on_answer=lambda row, choice: __import__("whatifs.dash", fromlist=["route"]).route(choice)[1])
++    NT.register("phone_lost", on_answer=_phone_lost_answer)      # 27 Dec 2026: the stop card's tap, by mail link or dashboard
+ 
+ def _reply(text): send_text(text)
+ 
+@@ -488,6 +543,11 @@ def handle_inbound(payload_json):
+         seen.add(mid); n += 1; set_setting("WA_LAST_INBOUND_AT", iso())
+         payload, text = str(m.get("payload") or ""), str(m.get("text") or "").strip(); _n = 0      # FINISHED BY FABLE (CA5-2): the desk's number, once it took this line
+         st.append("WA_Chat", [{"ts": iso(), "msg_id": mid, "who": "owner", "text": (payload or text)[:1500]}])
++        if not answers_on():                        # 27 Dec 2026 (his phone is lost): read and kept above, never obeyed - no tap, word, menu or chat acts, whatever it says
++            out = "WhatsApp answers are stopped: your message is read but not obeyed. To turn answers back on, tap your dashboard after its PIN."
++            try: send_text(out)
++            except Exception as e: log(f"the stopped-WhatsApp reply was not sent ({type(e).__name__})", "WARN")
++            st.append("WA_Chat", [{"ts": iso(), "msg_id": mid + ".r", "who": "assistant", "text": out[:1500]}]); continue
+         try:
+             if payload.startswith("BRIEF|") or (not payload):               # v10.3 (K154): the owner-brief conversation (start, continue, lock)
+                 from whatifs import owner_brief as OB
