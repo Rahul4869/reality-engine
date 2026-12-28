@@ -1,0 +1,436 @@
+diff --git a/docs/CURRENT/ENFORCEMENT_MATRIX.md b/docs/CURRENT/ENFORCEMENT_MATRIX.md
+index 13a2587..6f1bea7 100644
+--- a/docs/CURRENT/ENFORCEMENT_MATRIX.md
++++ b/docs/CURRENT/ENFORCEMENT_MATRIX.md
+@@ -545,6 +545,8 @@ This file lives in docs/CURRENT (the only docs to follow); the list of retired c
+ | THE NEW SETTINGS OF A MERGE REACH HIS SHEET AT THE NEXT JOB, WHATEVER IT IS (the open rows, row 15, 23 Dec 2026): every one-time move of a cell and the row of every new cell, once for one version of the code; only from main; Rs 0 | `fn:whatifs.cellmoves.first_job` | code + tests |
+ | A MERGED REPAIR THAT BREAKS MAIN IS TAKEN BACK (the open rows, row 16, 23 Dec 2026; OFF beside AUTO_MERGE_REPAIRS): red tests after a repair of the bot, green before it = one pull request of the same bot puts its files back, merged on its own green checks, one line to him; Rs 0 | `fn:whatifs.takeback.look` | code + tests |
+ | THE BACKUP IS PROVEN (the open rows, row 17, 23 Dec 2026): once a month the newest weekly backup is read back, rebuilt into an empty store and counted; a difference = one card; Rs 0 | `fn:whatifs.caretaker.backup_proof` | code + tests |
++| THE SHEET IS CUT BACK AS IT GROWS (27 Dec 2026): old leading rows of Run_Log, Cost_Log, Orders_Out, Cache_Stats, Scoreboard, Org_Audit, Jury_Log, Brain_Log and deleted Backups rows move to private Drive (checksum and count read back, a row changed meanwhile stops the cut) and are cut from the Sheet; each added tab's readers look back at most a month, or not at all; Rs 0 | `fn:whatifs.caretaker.archive_tabs` | code + tests (`tests/test_memory_27dec.py`, `tests/test_year_two_b_27dec.py`) |
++| A LOST TAB COMES BACK FROM THE BACKUP (27 Dec 2026): `cli restore` shows a dry-run plan from the newest backup that rebuilds whole, writes only with the word RESTORE, refuses a tab fuller than the backup, keeps the damaged tab in Drive under a new name first, then reads back what it wrote; Rs 0 | `fn:whatifs.caretaker.restore` | code + tests (`tests/test_memory_27dec.py`) |
+ | THE DRAWN MOMENT (the open rows, row 20, 23 Dec 2026; OFF: SHORT_INSERT_ON): one distance a form-D Short's own sentence says, painted by code on that scene's bought picture, in yellow, clear of the captions; never in the first 9 seconds, the first, last or a surprise scene; anything wrong = the plain picture; at most one look (about Rs 1 to 2) | `fn:whatifs.inserts.clip` | code + tests |
+ | THE ALARM OF SILENCE (FOREVER 1, 22 Dec 2026): the pipeline runs and nothing goes public for `SILENCE_DAYS` (3) days = ONE urgent card with the last true reason in plain words, the day of the next try and what he can do, again weekly while it lasts, closed by itself when a video goes out; counted from his Resume or the last public film, never in a pause, never while the month's count is all out; the tick that sends it turns its job red once, with the faults of the code its own steps swallowed, so the Repair Bot hears it (row 24, 24 Dec 2026) | `fn:whatifs.silence.tick` `fn:whatifs.silence.reason` `fn:whatifs.silence.note_stop` `fn:whatifs.silence.red` | decided by code + tests |
+ | THE COUNT GOES ON AFTER 31 JANUARY WHEN HE SAYS SO (row 28, 24 Dec 2026): one card at his Resume, once more in the last week; only his tap writes the words no end into `PUSH_UNTIL`; then every later month makes the Shorts its own money carries, at the last written rate, with the winner's part; no money cell is written; an empty cell still switches the push off | `fn:whatifs.push.ask_end` `fn:whatifs.push.on` `fn:whatifs.push.week_rate` | his tap + tests |
+diff --git a/docs/CURRENT/MANUAL.md b/docs/CURRENT/MANUAL.md
+index d69abfb..db13a00 100644
+--- a/docs/CURRENT/MANUAL.md
++++ b/docs/CURRENT/MANUAL.md
+@@ -24,6 +24,7 @@ Run each as `python -m whatifs.cli <command>` in the package folder. Each ends o
+ - `cli setup --ask` - asks the settings you must give, one by one (or reads a file with --answers), then prepares the Sheet; last line -> SETUP ASK: GREEN
+ - `cli tick` - one turn of the clock; the schedule runs it for you
+ - `cli voices` - makes the voice samples you choose from
++- `cli restore` - brings back a lost or damaged tab of your Sheet from the newest weekly backup. On its own it only shows what it would do and changes nothing. To write, add `--write RESTORE` and, if you want one tab only, its name first: `cli restore Episodes --write RESTORE`, or `cli restore --write RESTORE` for every tab in the backup. A tab that today holds more rows than the backup is refused and left exactly as it is. Before anything is overwritten, the tab as it stands now is kept in your Drive under a new name starting with `damaged_`, so nothing is ever deleted.
+ 
+ Two more checks live in `tools/`: `tools/guide_check.py` reads a guide and names every step without its CHECK or every name that does not exist, and `tools/package.py` builds a clean package and scans it for anything personal or secret.
+ 
+@@ -41,6 +42,7 @@ The tab `Settings` is the one place you change behaviour: one cell a switch, eac
+ - Run `cli firstrun`; it names the first red row.
+ - The Actions page of your repository keeps every run's log.
+ - A red is fixed at its cause and then run again once; a red that is simply run again until it turns green hides the cause.
++- If a whole tab of your Sheet is lost or damaged (rows gone, or words you never wrote), do not type over it by hand. Run `cli restore` first: it reads the newest weekly backup that still comes back whole and shows, tab by tab, what it would put back. Read that, then run it once more with `--write RESTORE` (and the one tab's name, if only one tab is damaged). The damaged tab is kept in Drive under a new name before it is replaced, and what was written is read back. A tab holding more rows than the backup is never touched: that means the backup is older than the damage in a way a restore cannot fix by itself, so look at that tab first.
+ 
+ ## Secrets
+ 
+diff --git a/tests/test_memory_27dec.py b/tests/test_memory_27dec.py
+new file mode 100644
+index 0000000..ea70b2a
+--- /dev/null
++++ b/tests/test_memory_27dec.py
+@@ -0,0 +1,204 @@
++"""Memory for years (27 Dec 2026): the Sheet archive cuts old leading rows of the tabs whose readers look back only so far
++(Cache_Stats: this month, org/finance.py savings; Scoreboard: the newest reading and one at least 28 days older,
++scoreboard.py sub_pace; Org_Audit: this month, org/registry.py spent; Jury_Log and Brain_Log: written and read by no
++production code; Backups: only rows already marked deleted), and a lost or damaged tab can be brought back from the
++newest good weekly backup (dry run first, an explicit word to write, a fuller tab refused, the damaged copy kept).
++Offline, Rs 0."""
++import csv, datetime as dt, io, sys, zipfile
++import pytest
++from whatifs import caretaker as CTK, core, publish as PUB
++
++NOW = dt.datetime(2026, 7, 15, 12, 0, tzinfo=dt.timezone.utc)
++OLD = "2026-01-10T00:00:00Z"
++NEW = "2026-07-10T00:00:00Z"
++
++
++def _fresh(tmp_path, monkeypatch):
++    work = tmp_path / "work"; work.mkdir(parents=True, exist_ok=True)
++    monkeypatch.setenv("WI_FAKE", "1"); monkeypatch.setenv("WI_WORK", str(work))
++    monkeypatch.setattr(core, "FAKE", True); monkeypatch.setattr(PUB, "FAKE", True); monkeypatch.setattr(CTK, "FAKE", True)
++    st = core.LocalStore(str(work / "local_sheet.json")); st.ensure_tabs()
++    monkeypatch.setattr(core, "_store", st); core._base["v"] = None; core._cost_buf.clear(); core._session.clear()
++    held = {}
++    def up(path, name, public=False, parent=None): held["f_" + name] = open(path, "rb").read(); return "f_" + name, "url"
++    def down(fid, path): open(path, "wb").write(held[fid]); return path
++    monkeypatch.setattr(CTK, "FAKE", False); monkeypatch.setattr(PUB, "drive_upload", up); monkeypatch.setattr(PUB, "drive_download", down)
++    return st, held
++
++
++def _zip_rows(held, tab):
++    fid = next(k for k in held if k.endswith(f"archive_{tab}_") is False and f"archive_{tab}_" in k)
++    with zipfile.ZipFile(io.BytesIO(held[fid])) as z:
++        return list(csv.DictReader(io.StringIO(z.read(f"{tab}.csv").decode("utf-8"), newline="")))
++
++
++def test_cache_stats_old_rows_archived_and_this_months_saving_unchanged(tmp_path, monkeypatch):
++    st, held = _fresh(tmp_path, monkeypatch)
++    from whatifs.org import finance as FIN
++    st.append("Cache_Stats", [{"updated": OLD, "episode_id": "E1", "job": "produce", "run_id": f"r{i}", "usd_saved": "100"} for i in range(210)])
++    st.append("Cache_Stats", [{"updated": NEW, "episode_id": "E2", "job": "learn", "run_id": f"n{i}", "usd_saved": "2"} for i in range(5)])
++    before = FIN.savings(NOW)["cache"]
++    CTK.archive_tabs(now=NOW)
++    rows = st.rows("Cache_Stats")
++    assert len(rows) == 5 and all(r["episode_id"] == "E2" for r in rows)
++    assert FIN.savings(NOW)["cache"] == before and before > 0
++    assert len(_zip_rows(held, "Cache_Stats")) == 210
++
++
++def test_scoreboard_old_rows_archived_and_subscriber_pace_unchanged(tmp_path, monkeypatch):
++    st, held = _fresh(tmp_path, monkeypatch)
++    from whatifs import scoreboard as SB
++    day = dt.date(2026, 1, 1); rows = []
++    while day <= dt.date(2026, 7, 15):
++        rows.append({"date": day.isoformat(), "subs": str(1000 + 2 * len(rows)), "hours": "10", "shorts_90": "100"})
++        day += dt.timedelta(days=1)
++    st.append("Scoreboard", rows)
++    before = SB.sub_pace(SB._rows())
++    CTK.archive_tabs(now=NOW)
++    after_rows = st.rows("Scoreboard")
++    assert after_rows[0]["date"] > "2026-04-01" and after_rows[-1]["date"] == "2026-07-15"
++    assert SB.sub_pace(SB._rows()) == before and before is not None
++    assert len(_zip_rows(held, "Scoreboard")) >= 100
++
++
++def test_org_audit_old_rows_archived_and_this_months_spend_unchanged(tmp_path, monkeypatch):
++    st, held = _fresh(tmp_path, monkeypatch)
++    from whatifs.org import registry as REG
++    st.append("Org_Audit", [{"ts": OLD, "dept": "D2", "budget": "org", "cost_inr": "50", "kind": "run"} for _ in range(210)])
++    st.append("Org_Audit", [{"ts": NEW, "dept": "D2", "budget": "org", "cost_inr": "7", "kind": "run"} for _ in range(3)])
++    assert REG.spent("D2", st, NOW) == 21.0
++    CTK.archive_tabs(now=NOW)
++    assert len(st.rows("Org_Audit")) == 3 and REG.spent("D2", st, NOW) == 21.0
++    assert len(_zip_rows(held, "Org_Audit")) == 210
++
++
++def test_jury_and_brain_log_old_rows_archived(tmp_path, monkeypatch):
++    st, held = _fresh(tmp_path, monkeypatch)
++    st.append("Jury_Log", [{"ts": OLD, "episode_id": "E1", "stage": "drafts", "judge": "g", "order": "0", "ranking": "[0, 1]", "n": "2"} for _ in range(110)])
++    st.append("Jury_Log", [{"ts": NEW, "episode_id": "E2", "stage": "drafts", "judge": "g", "order": "0", "ranking": "[1, 0]", "n": "2"} for _ in range(4)])
++    st.append("Brain_Log", [{"ts": OLD, "event": "status", "technique_id": "t1", "from": "testing", "to": "proven", "evidence": "p"} for _ in range(30)])
++    st.append("Brain_Log", [{"ts": NEW, "event": "status", "technique_id": "t2", "from": "testing", "to": "promising", "evidence": "p"} for _ in range(2)])
++    CTK.archive_tabs(now=NOW)
++    assert [r["episode_id"] for r in st.rows("Jury_Log")] == ["E2"] * 4
++    assert [r["technique_id"] for r in st.rows("Brain_Log")] == ["t2"] * 2
++    assert len(_zip_rows(held, "Jury_Log")) == 110 and len(_zip_rows(held, "Brain_Log")) == 30
++
++
++def test_backups_only_deleted_leading_rows_are_cut(tmp_path, monkeypatch):
++    st, held = _fresh(tmp_path, monkeypatch)
++    st.append("Backups", [{"ts": OLD, "name": f"old{i}.zip", "file": "deleted", "counts": "{}"} for i in range(12)])
++    st.append("Backups", [{"ts": "2026-06-01T00:00:00Z", "name": "live.zip", "file": "f_live", "counts": "{}"}])
++    st.append("Backups", [{"ts": "2026-06-08T00:00:00Z", "name": "late_deleted.zip", "file": "deleted", "counts": "{}"}])
++    CTK.archive_tabs(now=NOW)
++    rows = st.rows("Backups")
++    assert [r["name"] for r in rows] == ["live.zip", "late_deleted.zip"]
++    assert len(_zip_rows(held, "Backups")) == 12
++
++
++def test_a_tab_changed_between_reading_and_cutting_is_not_cut(tmp_path, monkeypatch):
++    st, held = _fresh(tmp_path, monkeypatch)
++    st.append("Jury_Log", [{"ts": OLD, "episode_id": "E1", "stage": "drafts", "judge": "g", "order": "0", "ranking": f"[{i}]", "n": "1"} for i in range(110)])
++    real_down = PUB.drive_download
++    def mutate(fid, path):
++        out = real_down(fid, path)
++        st.d["Jury_Log"][10]["ranking"] = "CHANGED_IN_FLIGHT"; st.save(); return out
++    monkeypatch.setattr(PUB, "drive_download", mutate)
++    CTK.archive_tabs(now=NOW)
++    rows = st.rows("Jury_Log")
++    assert len(rows) == 110 and rows[10]["ranking"] == "CHANGED_IN_FLIGHT"
++
++
++# ------------------------------------------------------------------ restore from the newest good backup
++
++def T(month, day): return dt.datetime(2027, month, day, 9, tzinfo=dt.timezone.utc)
++
++
++@pytest.fixture
++def drive(setting, monkeypatch, tmp_path):
++    monkeypatch.setenv("WI_WORK", str(tmp_path / "work")); setting("SHEET_BACKUP_ON", "TRUE"); setting("BACKUP_PROVEN", "")
++    st = core.store(); st.replace("Backups", [])
++    st.append("Specials", [{"kind": "short", "id": "S1", "title": "First", "script": "line one"}, {"kind": "short", "id": "S2", "title": "Second"}])
++    st.append("Lessons", [{"ts": "2027-02-01T00:00:00Z", "lesson": "keep it short", "evidence": "test", "applies_to": "writer"}])
++    held = {}
++    def up(path, name, public=False, parent=None): held["f_" + name] = open(path, "rb").read(); return "f_" + name, "url"
++    def down(fid, path): open(path, "wb").write(held[fid]); return path
++    monkeypatch.setattr(CTK, "FAKE", False); monkeypatch.setattr(PUB, "drive_upload", up); monkeypatch.setattr(PUB, "drive_download", down)
++    CTK.backup(T(2, 7))
++    return held
++
++
++def _norm(tab, rows): return [{c: str(r.get(c, "")) for c in core.TABS[tab]} for r in rows]
++
++
++def test_restore_dry_run_changes_nothing_and_needs_the_word(drive):
++    st = core.store(); want = [r for r in st.rows("Specials") if r["id"] == "S1"]
++    st.replace("Specials", [{"kind": "short", "id": "S1", "title": "DAMAGED", "script": "gone"}])
++    n_files = len(drive)
++    plan = CTK.restore(tab="Specials", now=T(2, 8))
++    assert plan["mode"] == "dry run" and "Specials" in " ".join(plan["lines"])
++    assert st.rows("Specials")[0]["title"] == "DAMAGED" and len(drive) == n_files
++    refused = CTK.restore(tab="Specials", word="yes please", now=T(2, 8))
++    assert refused["mode"] == "refused" and st.rows("Specials")[0]["title"] == "DAMAGED" and len(drive) == n_files
++    done = CTK.restore(tab="Specials", word=CTK.RESTORE_WORD, now=T(2, 8))
++    assert done["mode"] == "written" and done["ok"]
++    assert [r["title"] for r in st.rows("Specials")] == ["First", "Second"]
++    assert _norm("Specials", st.rows("Specials"))[0]["script"] == want[0]["script"]
++
++
++def test_restore_keeps_the_damaged_tab_in_drive(drive):
++    st = core.store()
++    st.replace("Specials", [{"kind": "short", "id": "S9", "title": "DAMAGED ROW", "script": "only copy"}])
++    done = CTK.restore(tab="Specials", word=CTK.RESTORE_WORD, now=T(2, 8))
++    assert done["kept"] and "f_" + done["kept"] in drive
++    with zipfile.ZipFile(io.BytesIO(drive["f_" + done["kept"]])) as z:
++        kept = list(csv.DictReader(io.StringIO(z.read("Specials.csv").decode("utf-8"), newline="")))
++    assert [r["title"] for r in kept] == ["DAMAGED ROW"]
++
++
++def test_restore_refuses_a_tab_with_more_rows_than_the_backup(drive):
++    st = core.store()
++    st.replace("Specials", [{"kind": "short", "id": f"S{i}", "title": f"row {i}"} for i in range(3)])
++    before = st.rows("Specials"); n_files = len(drive)
++    done = CTK.restore(tab="Specials", word=CTK.RESTORE_WORD, now=T(2, 8))
++    assert not done["ok"] and done["tabs"]["Specials"]["action"] == "refused: fuller than the backup"
++    assert st.rows("Specials") == before and len(drive) == n_files
++
++
++def test_restore_all_tabs_leaves_the_backups_tab_and_unbacked_tabs_alone(drive):
++    st = core.store(); backups_before = st.rows("Backups")
++    st.replace("Specials", [{"kind": "short", "id": "S1", "title": "DAMAGED", "script": "x"}])
++    st.replace("Lessons", [])
++    st.append("WA_Chat", [{"ts": "2027-02-08T00:00:00Z", "msg_id": "m1", "who": "owner", "text": "keep me"}])
++    done = CTK.restore(word=CTK.RESTORE_WORD, now=T(2, 8))
++    assert done["ok"] and done["mode"] == "written"
++    assert [r["title"] for r in st.rows("Specials")] == ["First", "Second"]
++    assert [r["lesson"] for r in st.rows("Lessons")] == ["keep it short"]
++    assert st.rows("Backups") == backups_before
++    assert [r["text"] for r in st.rows("WA_Chat")] == ["keep me"]
++
++
++def test_restore_uses_the_newest_good_backup_not_a_corrupt_newest(drive):
++    st = core.store()
++    fid_new = st.rows("Backups")[-1]["file"]
++    st.replace("Specials", [{"kind": "short", "id": "S1", "title": "DAMAGED", "script": "x"}])
++    CTK.backup(T(2, 14))
++    st.replace("Specials", [{"kind": "short", "id": "S1", "title": "DAMAGED AGAIN", "script": "y"}])
++    fid_newest = st.rows("Backups")[-1]["file"]; drive[fid_newest] = drive[fid_newest][:len(drive[fid_newest]) // 2]
++    assert fid_new != fid_newest
++    done = CTK.restore(tab="Specials", word=CTK.RESTORE_WORD, now=T(2, 15))
++    assert done["ok"] and [r["title"] for r in st.rows("Specials")] == ["First", "Second"]
++
++
++def test_cli_restore_dry_run_then_the_word(drive, monkeypatch, capsys):
++    from whatifs import cli
++    st = core.store()
++    st.replace("Specials", [{"kind": "short", "id": "S1", "title": "DAMAGED", "script": "x"}])
++    monkeypatch.setattr(sys, "argv", ["whatifs.cli", "restore", "Specials"])
++    cli.main(); said = capsys.readouterr().out
++    assert "dry run" in said.lower() and st.rows("Specials")[0]["title"] == "DAMAGED"
++    monkeypatch.setattr(sys, "argv", ["whatifs.cli", "restore", "Specials", "--write", "RESTORE"])
++    cli.main(); said = capsys.readouterr().out
++    assert "written" in said.lower() and [r["title"] for r in st.rows("Specials")] == ["First", "Second"]
++    monkeypatch.setattr(sys, "argv", ["whatifs.cli", "restore", "Specials", "--write", "wrong"])
++    with pytest.raises(SystemExit):
++        cli.main()
+diff --git a/whatifs/caretaker.py b/whatifs/caretaker.py
+index 2001cdc..baea99e 100644
+--- a/whatifs/caretaker.py
++++ b/whatifs/caretaker.py
+@@ -323,7 +323,125 @@ def backup(now=None):
+         st.update("Backups", "name", old["name"], {"file": "deleted"})
+     log(f"Sheet backup saved ({name})"); return name
+ 
+-ARCHIVE_MIN = {"Run_Log": 500, "Cost_Log": 200, "Orders_Out": 200}
++RESTORE_WORD = "RESTORE"      # the explicit word that writes a restore: without it restore only shows its plan (27 Dec 2026)
++
++def _good_backup(st, work, PUB):
++    """(backups row, rebuilt store, [tabs in the zip]) of the newest weekly backup that rebuilds whole against the
++    counts on its Backups row, trying older ones when a newer one does not; (None, None, []) when none is whole.
++    The rebuilt store is kept in memory; the downloaded file is removed."""
++    from whatifs import core as C
++    for b in reversed(st.rows("Backups")):
++        if not str(b.get("counts") or "").strip() or str(b.get("file") or "").strip() in ("", "deleted"): continue
++        path = os.path.join(work, "restore_" + str(b.get("name") or "backup.zip")); again = os.path.join(work, "restore_store.json"); got_path = path
++        try:
++            if os.path.exists(again): os.remove(again)
++            got_path = os.path.join(work, b["name"]) if FAKE else PUB.drive_download(b["file"], path)
++            tmp = C.LocalStore(again)
++            if rebuild(got_path, tmp) != json.loads(b["counts"]):
++                log(f"restore: backup {b.get('name')} did not rebuild whole; trying an older one", "WARN"); continue
++            with zipfile.ZipFile(got_path) as z: present = [n[:-4] for n in z.namelist() if n.endswith(".csv") and n[:-4] in TABS]
++            return b, tmp, present
++        except Exception as e:
++            log(f"restore: backup {b.get('name')} could not be read ({scrub(e)[:100]}); trying an older one", "WARN")
++        finally:
++            for p in (again,) + (() if FAKE else (path,)):
++                if os.path.exists(p): os.remove(p)
++    return None, None, []
++
++def _restore_norm(tab, rows):
++    return [{c: "" if r.get(c) is None else str(r.get(c)) for c in TABS[tab]} for r in rows]
++
++def restore(tab="", word="", now=None, st=None):
++    """Bring ONE lost or damaged tab, or every tab in the backup, back from the newest good weekly backup (27 Dec 2026).
++    Without the word RESTORE it is a dry run: it only shows what it would do and changes nothing. With the word: a tab
++    with MORE rows than the backup is refused and never touched; the tab's present rows are first kept in Drive under a
++    new name (damaged_<tab>_...zip, checksum read back - nothing is ever deleted); then the backup's rows replace it
++    and are read back. The Backups tab itself is never restored (it holds the addresses of the backups). Returns
++    {ok, mode, backup, kept, tabs, lines} in plain words."""
++    from whatifs import publish as PUB
++    now = now or now_utc(); st = st or store(); work = os.environ.get("WI_WORK", "work"); os.makedirs(work, exist_ok=True)
++    want = str(tab or "").strip(); lines = []
++    b, tmp, present = _good_backup(st, work, PUB)
++    if not b:
++        lines.append("No good backup was found: no weekly backup rebuilt whole against its counts. Nothing was changed.")
++        return {"ok": False, "mode": "refused", "backup": "", "kept": "", "tabs": {}, "lines": lines}
++    lines.append(f"Newest good backup: {b['name']}, read back whole.")
++    if want and want != "all":
++        if want not in TABS:
++            lines.append(f"There is no tab named {want}. Nothing was changed.")
++            return {"ok": False, "mode": "refused", "backup": b["name"], "kept": "", "tabs": {}, "lines": lines}
++        targets = [want]
++    else:
++        targets = [t for t in present if t != "Backups"]
++        lines.append("Backups: left alone (it holds the addresses of the backups themselves).")
++        absent = [t for t in TABS if t not in present and t != "Backups"]
++        if absent: lines.append(f"{len(absent)} tab(s) are not in this backup (among them the private chat) and are left alone.")
++    if word and word != RESTORE_WORD:
++        lines.append(f"Refused: to write, the command needs the word {RESTORE_WORD} after --write. Nothing was changed.")
++        return {"ok": False, "mode": "refused", "backup": b["name"], "kept": "", "tabs": {}, "lines": lines}
++    writing = word == RESTORE_WORD; tabs = {}
++    for t in targets:
++        if t == "Backups":
++            tabs[t] = {"now": len(st.rows(t)), "backup": len(tmp.rows(t)), "action": "refused: the Backups tab is never restored"}
++        elif t not in present:
++            tabs[t] = {"now": len(st.rows(t)), "backup": 0, "action": "refused: not in the backup"}
++        else:
++            cur, bak = len(st.rows(t)), len(tmp.rows(t))
++            if cur > bak: tabs[t] = {"now": cur, "backup": bak, "action": "refused: fuller than the backup"}
++            else: tabs[t] = {"now": cur, "backup": bak, "action": "would restore" if not writing else "restore"}
++        x = tabs[t]; lines.append(f"{t}: now {x['now']} row(s), backup {x['backup']} row(s) - {x['action']}.")
++    allowed = [t for t in targets if tabs[t]["action"] in ("would restore", "restore")]
++    if not writing:
++        lines.append("Dry run: nothing was written. To write, run it again with --write " + RESTORE_WORD + ".")
++        return {"ok": len(allowed) == len(targets) and bool(targets), "mode": "dry run", "backup": b["name"], "kept": "", "tabs": tabs, "lines": lines}
++    if not allowed:
++        lines.append("Nothing was written: every tab asked for was refused above.")
++        return {"ok": False, "mode": "refused", "backup": b["name"], "kept": "", "tabs": tabs, "lines": lines}
++    kept_name = ""
++    damaged = {t: st.rows(t) for t in allowed}
++    damaged = {t: r for t, r in damaged.items() if r}
++    if damaged:
++        kept_name = f"damaged_{want if want and want != 'all' else 'Sheet'}_{now:%Y%m%d_%H%M%S}.zip"
++        buf = io.BytesIO()
++        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
++            for t, rows_d in damaged.items():
++                s = io.StringIO(); w = csv.DictWriter(s, fieldnames=list(TABS[t]), extrasaction="ignore"); w.writeheader()
++                for r in rows_d: w.writerow({k: r.get(k, "") for k in TABS[t]})
++                z.writestr(f"{t}.csv", s.getvalue())
++        raw = buf.getvalue(); sha = hashlib.sha256(raw).hexdigest(); path = os.path.join(work, kept_name); back = os.path.join(work, "verify_" + kept_name)
++        try:
++            open(path, "wb").write(raw); fid, _url = PUB.drive_upload(path, kept_name, public=False); PUB.drive_download(fid, back)
++            if hashlib.sha256(open(back, "rb").read()).hexdigest() != sha:
++                lines.append(f"Refused: the kept copy of the damaged tab ({kept_name}) did not come back whole from Drive, so nothing was written.")
++                return {"ok": False, "mode": "refused", "backup": b["name"], "kept": "", "tabs": tabs, "lines": lines}
++        finally:
++            for p in (path, back):
++                if os.path.exists(p): os.remove(p)
++        lines.append(f"The damaged tab(s) as they stand now are kept in Drive as {kept_name} first; nothing is deleted.")
++    ok = True
++    for t in allowed:
++        bak_rows = tmp.rows(t); st.replace(t, bak_rows)
++        if _restore_norm(t, st.rows(t)) == _restore_norm(t, bak_rows):
++            tabs[t]["action"] = "restored and read back equal"; lines.append(f"{t}: restored from the backup and read back equal.")
++        else:
++            ok = False; tabs[t]["action"] = "written but read back DIFFERENT"; lines.append(f"{t}: written, but what was read back is DIFFERENT - see the kept copy {kept_name or '(none)'} in Drive.")
++            log(f"restore: {t} read back different after writing", "WARN")
++    lines.append("Written and read back." if ok else "Written, but at least one tab did not read back equal (see above).")
++    return {"ok": ok and len(allowed) == len(targets), "mode": "written", "backup": b["name"], "kept": kept_name, "tabs": tabs, "lines": lines}
++
++# The tabs archive_tabs cuts, with how many leading old rows at least before it acts. The three added 27 Dec 2026 are
++# cut only where every reader looks back a bounded way (see _lead_count): Cache_Stats (this month), Scoreboard (the
++# newest reading and one at least 28 days older), Org_Audit (this month), Jury_Log and Brain_Log (no production
++# reader), and Backups (only rows already marked deleted).
++ARCHIVE_MIN = {"Run_Log": 500, "Cost_Log": 200, "Orders_Out": 200, "Cache_Stats": 200, "Scoreboard": 100, "Org_Audit": 200, "Jury_Log": 100, "Brain_Log": 20, "Backups": 10}
++_TIME_COL = {"Cache_Stats": "updated"}      # the other archived tabs carry their moment in ts; Scoreboard's is its date
++
++def _row_time(tab, r):
++    """The moment a row was written, by the tab's own time column; Scoreboard's date is a day, not a moment. None when unreadable."""
++    if tab == "Scoreboard":
++        try: return dt.datetime.combine(dt.date.fromisoformat(str(r.get("date") or "")), dt.time(), tzinfo=dt.timezone.utc)
++        except ValueError: return None
++    return parse_iso(r.get(_TIME_COL.get(tab, "ts")))
+ 
+ def _fresh_rows(st, tab):
+     if hasattr(st, "_sheet_state"): st._sheet_state()["tabs"].pop(tab, None)
+@@ -332,15 +450,24 @@ def _fresh_rows(st, tab):
+ def _lead_count(tab, rows, cut, cur_month):
+     from whatifs import core
+     n = 0
++    score_newest = None
++    if tab == "Scoreboard":      # the pace reads the newest row and the newest at least 28 days older (scoreboard.sub_pace): never cut within 60 days of the newest
++        for r in reversed(rows):
++            score_newest = _row_time(tab, r)
++            if score_newest: break
+     for r in rows:
+         if not any(str(v or "").strip() for v in r.values()):
+             n += 1; continue
+-        t = parse_iso(r.get("ts"))
++        t = _row_time(tab, r)
+         if not t: break
+         if tab == "Run_Log":
+             if t >= cut: break
+         elif tab == "Orders_Out":
+             if t >= cut or str(r.get("state") or "").strip() in ("out", "held"): break
++        elif tab == "Backups":
++            if t >= cut or str(r.get("file") or "").strip() != "deleted": break
++        elif tab == "Scoreboard":
++            if t >= cut or (score_newest and t > score_newest - dt.timedelta(days=60)): break
+         elif tab == "Cost_Log":
+             mk = core.month_key(r.get("ts", ""))
+             basis = str(r.get("basis") or "").strip()
+@@ -350,6 +477,7 @@ def _lead_count(tab, rows, cut, cur_month):
+             if inr_v is None or (basis == "summary" and inr_v != 0): break
+             u_raw = str(r.get("usd") if r.get("usd") is not None else "").strip()
+             if u_raw and core.rupees(core.plain_money(u_raw)) is None: break
++        elif t >= cut: break      # the tabs added 27 Dec 2026: age alone (their readers look back at most a month, or not at all)
+         n += 1
+     if tab == "Cost_Log" and n:
+         tail_cids = {str(r.get("cid") or "").strip() for r in rows[n:] if str(r.get("cid") or "").strip()}
+@@ -395,7 +523,7 @@ def _cost_summaries(lead):
+     return out
+ 
+ def archive_tabs(now=None, keep_days=95):
+-    """Archive leading old rows of Run_Log, Cost_Log, and Orders_Out to private Drive, verify count+SHA-256, re-read fresh, and cut_top atomically."""
++    """Archive leading old rows of the ARCHIVE_MIN tabs to private Drive, verify count+SHA-256, re-read fresh, and cut_top atomically."""
+     from whatifs import core, publish as PUB
+     now = now or now_utc(); cut = now - dt.timedelta(days=keep_days); cur_month = now.strftime("%Y-%m")
+     st = store(); work = os.environ.get("WI_WORK", "work"); os.makedirs(work, exist_ok=True); done = {}
+diff --git a/whatifs/cli.py b/whatifs/cli.py
+index 024e86e..c711a94 100644
+--- a/whatifs/cli.py
++++ b/whatifs/cli.py
+@@ -411,6 +411,14 @@ def main():
+             from whatifs.org.execute import build_used; print(build_used(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "", sys.argv[4] if len(sys.argv) > 4 else ""))
+         elif cmd == "salvo":                                             # v12 V4b (step 3a): arm the launch flagship (a pack step; data, no lever)
+             from whatifs.org.salvo import arm; print(arm())
++        elif cmd == "restore":                                           # 27 Dec 2026: bring back a tab from the newest good weekly backup (dry run unless --write RESTORE)
++            from whatifs import caretaker as CTK
++            rargs = sys.argv[2:]; word = ""
++            if "--write" in rargs:
++                i = rargs.index("--write"); word = rargs[i + 1] if i + 1 < len(rargs) else ""; rargs = rargs[:i] + rargs[i + 2:]
++            res = CTK.restore(tab=rargs[0] if rargs else "", word=word)
++            for ln in res["lines"]: print(ln)
++            if word and word != CTK.RESTORE_WORD: sys.exit(2)
+         elif cmd == "preprod":                                           # v9.4a (WP2): the writers' room early, at half price
+             from whatifs.preprod import run as _pp
+             r = _pp(force="--force" in sys.argv, check_only="--check" in sys.argv); print(r)
