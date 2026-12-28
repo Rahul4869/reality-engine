@@ -388,6 +388,16 @@ def _redraw_room(p, sec, painted):
     third = picture_inr() * (0.5 if half_picture_on(p) else 1.0) if _loud_n(p) > LOUD_LEAST and len(p.get("loud_paid") or []) <= LOUD_LEAST else 0.0
     return _optional(p, "misfit redraw", need, "check", third)
 
+def _master_room(p, step, sec):
+    """One craft master, the last of the additions to yield: its rupees at their most, kept for the painter's asks still to come, the checks at their most, the loud covers and the beside-hit look."""
+    from whatifs import besidehit as BH, comicwrite as CW, costguard as CG, paintfilm as PF, paintplan as PP
+    need = next((float(x["most_inr"]) for x in CG.paid_steps("long", most=True, seconds=sec) if x["key"] == "writing_" + step), CW.inr(CW.STEP_INR[step]))
+    half = 0.5 if half_picture_on(p) else 1.0
+    after = "pictures" if step == "master_sound" else "voice"
+    reserve = BH.inr() + (picture_inr() * half if _loud_n(p) > LOUD_LEAST else 0.0)
+    if after == "voice": reserve += PF._ask_most(PP.SHEETS_STEP) + PF._ask_most(PP.SHOTS_STEP) + look_inr(sec, most=True) - look_inr(sec) + _loud_left_inr(p, least=True) * half
+    return _optional(p, step.replace("master_", "") + " master", need, after, reserve)
+
 def _cut_words(flag, v):
     """(the short word for a Held line, the long word for the log line) of one cut."""
     if flag == "no8": return "step 8 left out", "step 8 of the writer"

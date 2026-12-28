@@ -518,12 +518,31 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     paper = paper_shots(script, v)
     clock = _clock_of(v)
     lost = set(str(x) for x in (p.get("painted_lost") or ()))
+    from whatifs import masters as MA
+    cache = painted.get("masters") if isinstance(painted.get("masters"), dict) else {}
+    painted["masters"] = cache
+    if MA.on() and not painted.get("sheets"):
+        for craft in ("acting", "light"):
+            if cache.get(craft + "_done"):
+                continue
+            if not CF._master_room(p, "master_" + craft, float(p.get("seconds") or v.get("seconds") or CF.ORDER_S[1])):
+                cache[craft + "_done"] = True
+                continue
+            try:
+                ans = MA.acting(paper, _purse(p, "voice"), ask) if craft == "acting" else MA.light(script, paper, _purse(p, "voice"), ask)
+            except Exception:
+                ans = None
+            cache[craft] = ans
+            cache[craft + "_done"] = True
+            _dump(p, script, wd)
+            CF._back_in(p)
+    master_notes = {"acting": cache.get("acting"), "light": cache.get("light")}
     if not painted.get("sheets"):
         if "ask-sheets" in lost:
             return _fallback(p, script, wd, "its painter sheets were asked by a job that was killed: they are not asked again")
         CF._sent(p, "paint-ask-sheets")
         try:
-            sheets = PP.sheets(paper, _purse(p, "voice"), ask)
+            sheets = PP.sheets(paper, _purse(p, "voice"), ask, notes=master_notes)
         except CF.Waits:
             CF._back_in(p)
             raise
@@ -710,7 +729,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         else:
             CF._sent(p, "paint-ask-shots")
             try:
-                shots = PP.shots(paper, ready, _purse(p, "voice"), ask, clock=clock) if clock is not None else PP.shots(paper, ready, _purse(p, "voice"), ask)
+                shots = PP.shots(paper, ready, _purse(p, "voice"), ask, clock=clock, notes=master_notes) if clock is not None else PP.shots(paper, ready, _purse(p, "voice"), ask, notes=master_notes)
             except CF.Waits:
                 CF._back_in(p)
                 raise
@@ -726,6 +745,16 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 return _fallback(p, script, wd, "its painted shots could not be asked or safely built")
         painted["shots"] = [dict(s) if isinstance(s, dict) else s for s in shots or ()]
         _dump(p, script, wd)      # the paid shots are kept before any plan is made: a killed job asks them once
+        CF._back_in(p)
+    if MA.on() and not cache.get("sound_done") and CF._master_room(p, "master_sound", float(p.get("seconds") or v.get("seconds") or CF.ORDER_S[1])):
+        try:
+            heard = MA.sound(painted.get("shots") or [], _purse(p, "voice"), ask, paper)
+        except Exception:
+            heard = None
+        cache["sound_done"] = True
+        if heard is not None:
+            painted["shots"] = heard
+        _dump(p, script, wd)
         CF._back_in(p)
     shots = painted.get("shots") or []
     times = shot_times(script, v)
