@@ -89,7 +89,7 @@ def taken(x, clip, pic, out, secs, end=0.0, k=1, ep=None):
         if flat: two = out[:-4] + "_flat.png"; _run("-i", tmp, "-vf", ",".join(flat), "-frames:v", "1", two); os.replace(two, tmp)
         v = x.get("seen")      # it was found already, in the picture as it was drawn (views)
         if v and x.get("flip"): v = {"at": [1 - v["at"][0], v["at"][1]], "zoom": v["zoom"]}
-        return LAY.film({"view": moves(x.get("camera"), v or view(tmp, x.get("near"), ep), secs), "pieces": []}, tmp, secs + 0.1, secs + 0.1, out)
+        return LAY.film({"view": moves(x.get("move") or x.get("camera"), v or view(tmp, x.get("near"), ep), secs), "pieces": []}, tmp, secs + 0.1, secs + 0.1, out)
     had = length(clip); t0 = begins(take, secs, had, end); part = out[:-4] + "_part.mp4"
     if x.get("near"):
         v = view(_frame(clip, t0 + 0.1, tmp), x["near"], ep); z = v["zoom"]; cx, cy = (min(max(c, 0.5 / z), 1 - 0.5 / z) - 0.5 / z for c in v["at"]); flat = [f"crop=2*trunc(iw/{z}/2):2*trunc(ih/{z}/2):iw*{cx:.4f}:ih*{cy:.4f}", f"scale={LAY.W}:{LAY.H}:flags=lanczos", *flat]

@@ -411,3 +411,10 @@ def test_to1dg_two_repairs_in_one_month_both_start(github, setting):
     assert BLD.request_build("REPAIR. the tick stops: a traceback in manage", "repair")
     assert G.builds_spent_inr() == pytest.approx(2 * BLD.est_inr()) and 2 * BLD.est_inr() > core.S("BUILDS_MONTH_INR", float)      # past the Rs 200 stop
     assert _rows("build_wait") == [] and BLD.waiting() == []
+
+
+@pytest.fixture(autouse=True)
+def push_months(monkeypatch):
+    """26 Dec 2026 (ruling 28): the push's money and counts end with December (push.LAST_MONTH). These tests hold the push's own working for the months they were written with, so that last month is set far off."""
+    from whatifs import push
+    monkeypatch.setattr(push, "LAST_MONTH", "9999-12")

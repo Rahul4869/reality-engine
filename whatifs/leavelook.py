@@ -78,20 +78,50 @@ def after_pass(sid, path=None, now=None):
         return res
     except Exception as e: log(f"{sid}: where a stranger would leave was not asked ({scrub(e)[:120]})", "WARN", sid); return None
 
-def answers():
-    """[(when, title, answer)] of every film asked, oldest first."""
+def _asked():
+    """[(when, title, answer, row)] of every film asked, oldest first."""
     out = []
     for r in store().rows("Specials"):
         x = _rec(r).get(MOMENT)
-        if isinstance(x, dict) and x.get("status") == "read" and isinstance(x.get("answer"), dict): out.append((str(x.get("at") or ""), " ".join(str(r.get("title") or r.get("id") or "").split())[:80], x["answer"]))
+        if isinstance(x, dict) and x.get("status") == "read" and isinstance(x.get("answer"), dict): out.append((str(x.get("at") or ""), " ".join(str(r.get("title") or r.get("id") or "").split())[:80], x["answer"], r))
     return sorted(out, key=lambda t: t[0])
+
+def answers():
+    """[(when, title, answer)] of every film asked, oldest first."""
+    return [a[:3] for a in _asked()]
+
+def real(row, lives=None):
+    """JOB 65 part 2: the REAL figures of a film, read from its row of tab Lifetime (YouTube's own numbers, lifetime._read): how many of 100 views played on
+    past the first moment (lifetime.standin), between which two read seconds the most viewers left (its watching curve), the share of it watched
+    (averageViewPercentage, by views). Only what was read is said; "" = no row, or too few views for a share (lifetime.share_ok): then the guess stands."""
+    from whatifs import core, lifetime as LIFE
+    r = next((x for x in (core.safe_rows(LIFE.TAB) if lives is None else lives) if str(x.get("video_key") or "") == str((row or {}).get("id") or "")), None)
+    d = LIFE._js((r or {}).get("days") or "[]") or []; v = sum(LIFE._n(x[1]) for x in d)
+    if not r or not v or not LIFE.share_ok(v): return ""
+    said = []
+    if (s := LIFE.standin(r)): said.append(f"{s['glance']} of 100 views played on past the first moment")
+    h = LIFE._js(r.get("held")); end = LIFE._n((row or {}).get("sec"))
+    pts = [(float(k), LIFE._n(h[k])) for k in ("1", "3", "5") if h.get(k) is not None]
+    if isinstance(h.get("turn"), list) and len(h["turn"]) == 2: pts.append((LIFE._n(h["turn"][0]), LIFE._n(h["turn"][1])))
+    if h.get("end") is not None and end > 0: pts.append((end, LIFE._n(h["end"])))
+    pts = sorted(set(pts))
+    if len(pts) >= 2:
+        a, b = max(zip(pts, pts[1:]), key=lambda p: p[0][1] - p[1][1])
+        if a[1] > b[1]: said.append(f"most viewers left between second {a[0]:g} and second {b[0]:g} ({a[1]:.0f} of 100 who began it, then {b[1]:.0f})")
+    if any(len(x) > 3 for x in d): said.append(f"{100 * sum(LIFE._n(x[3]) for x in d if len(x) > 3) / v:.0f}% of it watched on average")
+    return ", ".join(said)
 
 def _said(title, a): return f"'{title}' " + (f"at {a['leave_s']:g} s" if a.get("leave_s") is not None else "watched to the end") + f" ({a.get('why') or 'no reason given'})"
 
 def writer_line():
-    """ONE line for the next story's writer: where a stranger left our last LAST_N films. "" = none asked yet: the order is what it was."""
-    got = answers()[-LAST_N:]
-    return ("WHERE A BORED STRANGER WOULD SWIPE AWAY in our last films (a hint, never a rule): " + "; ".join(_said(t, a) for _w, t, a in got) + ".") if got else ""
+    """ONE line for the next story's writer: where a stranger left our last LAST_N films. "" = none asked yet: the order is what it was. JOB 65 part 2: a
+    film with REAL figures (real) is shown by them and its guess is not; one without is shown by the guess, named as a guess."""
+    from whatifs import core, lifetime as LIFE
+    got = _asked()[-LAST_N:]; lives = core.safe_rows(LIFE.TAB) if got else []
+    def one(t, a, r):
+        rl = real(r, lives)
+        return f"'{t}' REAL figures: {rl}" if rl else f"'{t}' a guess, no real figures yet: " + _said(t, a)[len(t) + 3:]
+    return ("WHERE OUR LAST FILMS LOST VIEWERS - real figures where YouTube has them, else where a bored AI stranger guessed he would swipe away (a hint, never a rule): " + "; ".join(one(t, a, r) for _w, t, a, r in got) + ".") if got else ""
 
 def week_line(now=None):
     """The Sunday reading: one line of this week's answers, [] for none."""

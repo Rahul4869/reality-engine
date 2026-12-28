@@ -718,7 +718,7 @@
    "maker": "Vortichez",
    "from": "freesound.org sound 432686",
    "licence": "CC0 1.0",
-   "sha256": "ceef8d9f2826d8f5ce2fa6884515c491711a24134c4353f5e910e682c60ccdc7"
+   "sha256": "91f442d87eecd3e192a48bf1aeac1f6d664ace18146b2575e3a1a3dcefc53886"
   },
   {
    "name": "splash_bus",
@@ -2532,7 +2532,7 @@
    "maker": "morganveilleux",
    "from": "freesound.org sound 389996",
    "licence": "CC0 1.0",
-   "sha256": "b87388fa544d00bea7e5ed42a481f5c9e6fd8e8947fd2db4b1997a90a0f1a40b"
+   "sha256": "e37db305c49c92343bfe3297a835555dd92ba30af61908a369aa30a7a45f1da8"
   },
   {
    "name": "breath_in_4",
@@ -2757,6 +2757,24 @@
    "from": "freesound.org sound 183453, freesound.org sound 328525, freesound.org sound 321889, freesound.org sound 121800",
    "licence": "CC0 1.0",
    "sha256": "b2d8c4c27cc8abccaed622f7a688ef22a4778616e4850ca23eb806a40b2081d1"
+  },
+  {
+   "name": "heart_calm",
+   "film": "obey",
+   "what": "a slow heartbeat, made by our own code",
+   "maker": "our own code",
+   "from": "no recording: made by code",
+   "licence": "our own",
+   "sha256": "79dbc1cbf24cadcd503df56cf2a8702bbb45ddcfb9b84a8a41bc5541aa6cfa2a"
+  },
+  {
+   "name": "heart_race",
+   "film": "obey",
+   "what": "a heartbeat that grows faster, made by our own code",
+   "maker": "our own code",
+   "from": "no recording: made by code",
+   "licence": "our own",
+   "sha256": "b738c91ba17220eeb3c76d9edfa9ff1b0a41c1c85341c5d7c0c1b7e817361bc0"
   }
  ]
 }

@@ -1,4 +1,4 @@
-"""Help desk 3 ruling 9 (19 Dec 2026; his items 826-830: Gemini Ultra from January, its USD 40 a month of Google developer credit used in full):
+"""Help desk 3 ruling 9 (19 Dec 2026; his items 826-830: Google AI Pro, its USD 10 (about Rs 924) a month of Google credit used in full):
 THE GOOGLE CREDIT LINE - the lines billed wholly by Google (DUET/FIT_JOB_34A.md section 4, A3) are covered up to his claimed credit a month,
 modelled on the Claude credit's cover (org/finance.cover), in his own spend and in the month's plan, so the bridge stops cutting motion for money
 the credit pays. (a) its cell GOOGLE_CREDIT_MONTH_INR is 0 until his ONE claim tap; (b) a Google billing or quota error (Google pauses the credit
@@ -47,55 +47,56 @@ def test_the_google_lines_are_the_wholly_google_billed_ones():
 
 
 def test_after_his_claim_his_spend_and_the_plan_count_the_credit(jan):
-    jan("GOOGLE_CREDIT_MONTH_INR", "4680")
+    jan("GOOGLE_CREDIT_MONTH_INR", "924")
     _row("google", 100.0); _row("anthropic", 50.0); _row("google", 70.0, basis="summary"); _row("google", 40.0, day="2026-12-30")
     assert FIN.google_cover(NOW) == pytest.approx(100.0)                                      # this month's own Google rows only
     base = G.month_spend()
     assert G.own_spend_inr(NOW) == pytest.approx(base - FIN.cover(NOW) - FIN.wide_cover(NOW) - 100.0)
     jan("GOOGLE_CREDIT_MONTH_INR", "60"); FIN.forget(); assert FIN.google_cover(NOW) == pytest.approx(60.0)          # at most the credit
-    jan("GOOGLE_CREDIT_MONTH_INR", "4680"); FIN.forget()
+    jan("GOOGLE_CREDIT_MONTH_INR", "924"); FIN.forget()
     p = G.plan_parts(); room = G.month_room_inr()
     gs, gl = G.google_parts()
-    assert p["google_inr"] == pytest.approx(min(4680.0, p["n_short"] * gs + p["n_long"] * gl), abs=0.05) and p["google_inr"] > 0
+    assert p["google_inr"] == pytest.approx(min(924.0, p["n_short"] * gs + p["n_long"] * gl), abs=0.05) and p["google_inr"] > 0
     assert p["room"] == pytest.approx(room + p["google_inr"], abs=0.05)
     jan("GOOGLE_CREDIT_MONTH_INR", "0"); q = G.plan_parts()
     assert q["left"] == pytest.approx(p["left"] - p["google_inr"], abs=0.05)                  # the credit is money the month's plan does not take from his cap
 
 
 def test_b_a_google_billing_error_counts_it_0_at_once_and_tells_him_once(jan):
-    jan("GOOGLE_CREDIT_MONTH_INR", "4680")
+    jan("GOOGLE_CREDIT_MONTH_INR", "924")
     err = RuntimeError("429 RESOURCE_EXHAUSTED: You exceeded your current quota, please check your plan and billing details.")
     STW.tell_account("google", err)
     assert str(core.S("GOOGLE_CREDIT_PAUSED") or "").strip() and FIN.google_credit_inr() == 0.0 and G.plan_parts()["google_inr"] == 0.0
     STW.tell_account("google", err)
     rows = _card("recharge"); assert len(rows) == 1, rows                                    # one line, not two
     t = rows[0]["text"]
-    assert "Google paused your Gemini Ultra credit" in t and "counts it as Rs 0" in t and "USD 5" in t, t
+    assert "Google paused your Google AI Pro credit" in t and "counts it as Rs 0" in t and "USD 5" in t, t
     STW.account_ok("google")                                                                  # a Google call works again: the prepaid is above 0
-    assert not str(core.S("GOOGLE_CREDIT_PAUSED") or "").strip() and FIN.google_credit_inr() == 4680.0 and not _card("recharge")
+    assert not str(core.S("GOOGLE_CREDIT_PAUSED") or "").strip() and FIN.google_credit_inr() == 924.0 and not _card("recharge")
 
 
 def test_b_no_pause_without_a_claimed_credit_and_not_for_a_model_fault(jan):
     STW.tell_account("google", RuntimeError("429 please check your plan and billing details"))
     assert not str(core.S("GOOGLE_CREDIT_PAUSED") or "").strip()                              # nothing claimed: nothing to pause, nothing said about a credit
-    jan("GOOGLE_CREDIT_MONTH_INR", "4680")
+    jan("GOOGLE_CREDIT_MONTH_INR", "924")
     STW.tell_account("google", RuntimeError("500 internal error"))
-    assert not str(core.S("GOOGLE_CREDIT_PAUSED") or "").strip() and FIN.google_credit_inr() == 4680.0
+    assert not str(core.S("GOOGLE_CREDIT_PAUSED") or "").strip() and FIN.google_credit_inr() == 924.0
 
 
 def test_a_his_claim_tap_sets_the_credit_and_nothing_else_does(jan):
-    jan("GOOGLE_CREDIT_CARD_FROM", "2027-01-01")      # item 1414: it ships as never
-    assert FIN.google_card(dt.datetime(2026, 12, 20, 6, 0, tzinfo=dt.timezone.utc)) == ""       # before January: no card
+    assert core.DEFAULTS["GOOGLE_CREDIT_CARD_FROM"][0] == "2026-12-31"
+    assert FIN.google_card(dt.datetime(2026, 12, 20, 6, 0, tzinfo=dt.timezone.utc)) == ""       # before its day: no card
     aid = FIN.google_card(NOW); assert aid and FIN.google_card(NOW) == ""                       # once
     row = _card("google_credit")[0]
-    assert "Gemini Ultra" in row["text"] and "Auto-apply" in row["text"] and "USD 5" in row["text"], row["text"]
+    assert row["dedupe_key"].endswith("|10") and "10 dollars" in row["text"] and "Rs 924" in row["text"] and "26 December" in row["text"], row["text"]
+    assert "already switched on" in row["text"] and "above 0" in row["text"] and "claim nothing" in row["text"].lower(), row["text"]
     btn = json.loads(row["buttons"])[0]
-    assert btn == ["Google credit added", "GCREDIT 40"] and len(btn[0]) <= 20
-    assert NT.answer(row["id"], "GCREDIT 40", who="wa").startswith(NT.UNDONE) and core.S("GOOGLE_CREDIT_MONTH_INR", float) == 0.0      # only from his dashboard
+    assert btn == ["Google credit added", "GCREDIT 10"] and len(btn[0]) <= 20
+    assert NT.answer(row["id"], "GCREDIT 10", who="wa").startswith(NT.UNDONE) and core.S("GOOGLE_CREDIT_MONTH_INR", float) == 0.0      # only from his dashboard
     row = _card("google_credit")[0]
-    out = NT.answer(row["id"], "GCREDIT 40", who="dash")
-    assert core.S("GOOGLE_CREDIT_MONTH_INR", float) == round(40 * core.S("USD_INR", float)), out
-    assert "Rs 4,680" in out, out
+    out = NT.answer(row["id"], "GCREDIT 10", who="dash")
+    assert core.S("GOOGLE_CREDIT_MONTH_INR", float) == 924.0, out
+    assert "Rs 924" in out, out
 
 
 def test_c_a_motion_cut_is_always_told(monkeypatch):
@@ -113,3 +114,39 @@ def test_f5_a_form_d_picture_is_planned_at_its_measured_price_and_bought_at_its_
     assert LK.plan_usd() == 0.0503 and LK.usd() == SK.KINDS["pic_google"]["bound"] == 0.06     # the doors keep the bound
     pics = next(l for l in CG.lines("short", fmt="D") if l["key"] == "pictures")
     assert pics["unit_inr"] == pytest.approx(max(0.0503, LK.plan_usd(False)) * core.S("USD_INR", float), abs=0.001), pics
+
+
+def test_the_claim_writes_924_not_dollars_times_the_rate(jan):
+    jan("USD_INR", "150")
+    aid = FIN.google_card(NOW); assert aid
+    row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
+    assert row["dedupe_key"].endswith("|10")
+    NT.answer(aid, FIN.GOOGLE_CHOICE, who="dash")
+    assert FIN.GOOGLE_USD == 10 and FIN.GOOGLE_INR == 924 and FIN.GOOGLE_CHOICE == "GCREDIT 10"
+    assert core.S("GOOGLE_CREDIT_MONTH_INR", float) == 924.0
+
+
+def test_the_credit_counts_to_13_march_2028_and_is_0_from_14_march_2028(jan):
+    jan("GOOGLE_CREDIT_MONTH_INR", "924"); jan("GOOGLE_CREDIT_PAUSED", ""); jan("GOOGLE_CREDIT_PROVEN_AT", "2028-03-05T06:00:00Z")
+    assert FIN.GOOGLE_UNTIL == "2028-03-13"
+    last = dt.datetime(2028, 3, 13, 23, 59, tzinfo=dt.timezone.utc)
+    gone = dt.datetime(2028, 3, 14, 0, 0, tzinfo=dt.timezone.utc)
+    assert FIN.google_credit_inr(last) == 924.0 and FIN.google_credit_inr(gone) == 0.0
+
+
+def test_no_text_of_the_three_cards_holds_the_word_ultra(jan, monkeypatch):
+    aid = FIN.google_card(NOW); assert aid
+    NT.answer(aid, FIN.GOOGLE_CHOICE, who="dash")
+    jan("GOOGLE_CREDIT_PROVEN_AT", ""); jan("GOOGLE_CREDIT_MONTH_INR", "924")
+    proof_at = dt.datetime(2027, 1, 15, 6, 0, tzinfo=dt.timezone.utc); _clock(monkeypatch, proof_at)
+    proof = FIN.google_proof_card(proof_at); assert proof
+    NT.answer(proof, FIN.PROOF_NO, who="dash")
+    month_at = dt.datetime(2027, 2, 1, 6, 0, tzinfo=dt.timezone.utc); _clock(monkeypatch, month_at)
+    month = FIN.month_card(month_at); assert month
+    texts = [r["text"] for r in core.store().rows("Owner_Actions") if r.get("kind") in ("google_credit", "google_proof", "month_card")]
+    assert len(texts) == 3 and not [t for t in texts if "ultra" in t.lower()], texts
+    jan("GOOGLE_CREDIT_PROVEN_AT", "2027-01-05T06:00:00Z"); jan("GOOGLE_CREDIT_PAUSED", "")
+    assert FIN.google_pause(RuntimeError("402 payment required: billing"), NOW)
+    pause = [r["text"] for r in core.store().rows("Owner_Actions") if r.get("kind") == "recharge"]
+    assert pause and not [t for t in pause if "ultra" in t.lower()], pause
+    assert not [k for k in (FIN._month_needs(NOW)) if "ultra" in (k[0] + " " + k[1]).lower()]

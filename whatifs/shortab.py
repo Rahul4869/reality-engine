@@ -51,6 +51,7 @@ TITLE_Y = 0.03                   # LOOK G19 (the desk, 13 Dec 2026): when the to
 TITLE_FS = 0.042                 # ... at this size (a share of the height, as TOP_FS), the top line's face and colours (its words: kept_line) ...
 TITLE_MIN_FS = 0.034             # ... set smaller to hold its one line down to this, never under it; above the labels' highest ink or not kept (header)
 HEAD_TOP = 0.018                 # G19 (the desk's ruling 18:32): with the name mark in the Short, two tiers - the mark's ink from here, the kept line under it; no ink above it
+MARK_TOP = 0.026                 # the mark alone, over a tall label: its ink never above this share of the height
 MARK_INK_MIN = 0.014             # ... to fit, the mark's size steps down first, its ink (letters and outline) never under this share of the height ...
 TIER_GAP = (0.008, 0.004)        # ... then the gap between the two tiers, from the first share down to the second; then the kept line's size (to TITLE_MIN_FS)
 _TYPE = {}                       # JOIN5: the measurement, once per run for a font, a fonts folder and a frame height
@@ -976,7 +977,9 @@ def ass(tl, path, pl, W, H):
         else: kp_ty = {"title_none": "nothing to keep at its least size" if not kl else "no room above the labels at the least sizes"}
     if spans:
         if hd and hd[1]: ms, mk_y, end_m, blk_m = hd[1][0], hd[1][2] + max(2, hd[1][0] // 16), hd[1][3], [(hd[1][1], name)]      # G19: the header's upper tier
-        else: mk_y = ink(H * 0.035, TOP_FS); blk_m, end_m = _block([name], ms, mk_y, H, m)
+        else:
+            mk_y = ink(H * 0.035, TOP_FS); blk_m, end_m = _block([name], ms, mk_y, H, m); over = end_m - (ink(H * 0.07, LABEL_FS) - edge(lab) - PITCH_GAP * H)
+            if over > 0: mk_y = max(MARK_TOP * H, mk_y - math.ceil(over)); blk_m, end_m = _block([name], ms, mk_y, H, m)      # a font with tall capitals (the film's own): the mark stands that much higher
         if end_m <= ink(H * 0.07, LABEL_FS) - edge(lab) - PITCH_GAP * H:      # its lowest ink above the labels' highest (their edge) by the gap between two blocks
             al = "&H%02X&" % int(round(255 * (1.0 - max(0.0, min(1.0, S("SHORT_NAME_MARK_OPACITY", float))))))
             for a, e in spans: ev.append(f"Dialogue: 0,{_ts(a)},{_ts(e)},Mark,,0,0,0,,{{\\an8\\pos({x},{blk_m[0][0]})\\alpha{al}\\fad({MARK_FADE_MS},{MARK_FADE_MS})}}{name}")
@@ -1079,9 +1082,11 @@ def music_bed(total, cuts, seed, path, sr=48000, sounds=None, keep=None):
     sf.write(path, np.stack([bed, bed], 1).astype(np.float32), sr); return path, "music"
 
 
-def mix(bed, voice, out, under_db=None, clips=None, sounds=None):
+def mix(bed, voice, out, under_db=None, clips=None, sounds=None, spans=None, extra_db=0.0, hits=None, cuts=None):
     """The voice over the bed: the bed set `under_db` (SHORT_BED_UNDER_DB) under the voice's speaking level and held there (no pumping), the
-    voice placed at 0.0 as the voice job made it; the sum scaled down only if it would clip; its stems written beside it (stem_paths). Returns `out`."""
+    voice placed at 0.0 as the voice job made it; with `spans` (the spoken clock) everything but the voice is also ducked under the voice
+    to VOICE_OVER_DB in the voice band while anybody speaks (whatifs/voiceheard.py); the sum scaled down only if it would clip; its stems
+    written beside it (stem_paths), ducked alike. Returns `out`."""
     import soundfile as sf
     x, r = sf.read(bed, dtype="float64")
     if x.ndim > 1: x = x.mean(1)
@@ -1094,6 +1099,14 @@ def mix(bed, voice, out, under_db=None, clips=None, sounds=None):
     if clips:                                                   # TOOLS S1: each clip's own sound, under the voice and ducked under its words (clipsound.layer)
         from whatifs import clipsound as CS
         cl = CS.layer(len(y), r, clips, v[:len(y)], gain=hush(len(y), sounds, r)); y += cl      # ... and hushed with the music before each hit (the moment stays the moment)
+    if spans:                                                 # everything else together at least VOICE_OVER_DB under the voice while anybody speaks
+        from whatifs import voiceheard as VH
+        hits = hits or [float(h["at"]) for h in (sounds or {}).get("hits") or [] if isinstance(h, dict) and "at" in h] if isinstance(sounds, dict) else hits
+        vv = np.pad(v, (0, max(0, len(y) - len(v))))[:len(y)]
+        g, _rep = VH.gain_for(vv, (bd + (cl if cl is not None else 0.0))[:len(y)], r, VH.spans_of(spans), extra_db, hits, keep=cuts)
+        if len(g) and float(g.min()) <= 0.994:
+            bd = bd * np.pad(g, (0, max(0, len(bd) - len(g))))[:len(bd)]; y = bd.copy(); y[:e] += v[:e]
+            if cl is not None: cl = cl * np.pad(g, (0, max(0, len(cl) - len(g))))[:len(cl)]; y += cl
     pk = float(np.max(np.abs(y))) + 1e-9; k = 0.89 / pk if pk > 0.89 else 1.0
     if pk > 0.89: y *= 0.89 / pk
     sf.write(out, np.stack([y, y], 1).astype(np.float32), r)

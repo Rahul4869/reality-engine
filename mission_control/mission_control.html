@@ -700,7 +700,7 @@ function linkButtons(c) {     // an address in a row is one tap - only https, na
     `<a class="btn ghost" href="${esc(u)}" target="_blank" rel="noopener">${/^https:\/\/studio\.youtube\.com\//.test(u) ? "Open Studio" : "Open the page"}</a>`).join("");
 }
 const KIND = { pick: "Pick a cover", merge: "Change ready", sheets: "Portraits", advisor: "Idea", idea: "Idea", visual_idea: "Idea", linkpack: "Links", held: "Held video", hold: "Held video",
-               expiry: "Renewal", decided: "Decided", alarm: "Alarm", topup: "Money", credit_line: "Money", machine_time: "Machine time", ypp_tier: "Partner Programme", desk: "Your input" };
+               expiry: "Renewal", meta_key_renewal: "Renewal", decided: "Decided", alarm: "Alarm", topup: "Money", credit_line: "Money", machine_time: "Machine time", ypp_tier: "Partner Programme", desk: "Your input" };
 function headOf(c) {          // one plain sentence on top, the rest under it
   const t = String(c.title || ""), w = String(c.why || "");
   if (!w || w === t) return [t, ""];
@@ -730,6 +730,7 @@ function caseCard(c, say) {
   const ran = /^ran by default/.test(c.default_label || "");      // a card says what is true of it
   const deadline = c.default_at && isFinite(new Date(c.default_at).getTime());
   const fuse = c.kind === "decided" ? (ran ? `<div class="fuse"><p><b>${esc(c.default_label)}</b>${c.default_at ? ", " + esc(ago(c.default_at)) : ""}.</p></div>` : "")
+    : c.kind === "meta_key_renewal" ? ""
     : c.overdue ? `<div class="fuse"><p>${esc(c.default_label)}</p></div>`
     : deadline ? `<div class="fuse"><div class="fuse-line"><i style="width:${pct.toFixed(1)}%"></i></div>
       <p>If you don't tap: <b>${esc(c.default_label)}</b> in ${esc(left(c.default_at))}.</p></div>`
@@ -742,7 +743,7 @@ function caseCard(c, say) {
     ${body}
     ${fuse}
     ${r ? `<p class="done-note">${ICON.check} ${esc(r.label)}: ${esc(r.note)}</p>` : ""}
-    ${say && !r ? sayBox(c) : ""}
+    ${say && !r && c.kind !== "meta_key_renewal" ? sayBox(c) : ""}
   </article>`;
 }
 function alarmCard(a) {       // an open alarm is an incident - its count and its newest firing; pinned first
@@ -794,7 +795,7 @@ function needRow(it) {
   if (expanded.has(c.id)) return `<div class="opened">${caseCard(c, true)}${less(c.id)}</div>`;
   const vs = Object.entries(c.verbs || {}), links = (c.links || []).filter(u => /^https:\/\//.test(u));
   const deadline = c.default_at && isFinite(new Date(c.default_at).getTime());
-  const sub = c.overdue ? String(c.default_label || "") : deadline ? `If you don't tap: ${c.default_label} in ${left(c.default_at)}` : "No deadline: it waits for your tap.";      // DASH1 L (4): past its deadline - its own words, never "in now"
+  const sub = c.overdue ? String(c.default_label || "") : c.kind === "meta_key_renewal" ? c.default_label : deadline ? `If you don't tap: ${c.default_label} in ${left(c.default_at)}` : "No deadline: it waits for your tap.";      // DASH1 L (4): past its deadline - its own words, never "in now"
   const one = vs.length === 1 ? vs[0] : null;      // one tap is enough: the card's answer sits on the row
   const two = c.kind !== "pick" && vs.length === 2;      // finish-7dec 13 (ONE TAP): a card with two answers (Approve, Remake; Merge now, Reject) shows both on its row
   const main = c.kind === "pick" ? "" : two ? `<div class="nbtns">${verbButtons(c)}</div>`
@@ -810,6 +811,8 @@ function alarmPart() {
 const NEED_RULE = "Nothing old, nothing already settled, nothing the pipeline decides itself is ever listed here.";
 function planRow(n) {        // JOB 23: one row of "Needs you" - a plain title, three plain lines, its buttons on the row
   if (Array.isArray(n.rows)) return `<article class="nd-row" id="case-${esc(n.id)}"><h3>${esc(n.title)}</h3>${n.rows.map(planRow).join("")}</article>`;      // CARDS 7: a busy week's decisions in one row
+  if (n.kind === "meta_key_renewal") return `<article class="nd-row" id="case-${esc(n.id)}">
+    <h3>${esc(n.title)}</h3><p>${esc(n.text)}</p><div class="nd-btns">${linkButtons(n)}</div></article>`;
   const r = ruled[n.id], b = n.fund ? balRows().find(x => x.id === n.fund) : null;
   if (n.kind === "pick" && n.card && expanded.has(n.id)) return `<div class="opened">${caseCard(n.card, false)}${less(n.id)}</div>`;
   const links = (n.links || []).filter(u => /^https:\/\//.test(u));
@@ -1134,6 +1137,8 @@ function controlsCard() {
     <div class="card">
       <div class="switch-row"><p>${paused ? "The pipeline is paused" : "The pipeline is running"}<small>${paused ? "Scheduled videos are held until you resume." : "Pausing holds new videos and anything not yet released."}</small></p>
         <button class="btn ${paused ? "good" : "bad"}" data-pause="${paused ? "RESUME" : "PAUSE"}">${paused ? "Resume" : "Pause"}</button></div>
+      <div class="switch-row"><p>${on("wa_answers") ? "WhatsApp answers are on" : "WhatsApp answers are stopped"}<small>${on("wa_answers") ? "Anyone holding your phone can tap WhatsApp buttons that spend money or post." : "Messages from WhatsApp are read but not obeyed. Only this tap, after your PIN, turns them back on."}</small></p>
+        <button class="btn ${on("wa_answers") ? "bad" : "good"}" data-waphone="${on("wa_answers") ? "WALOST" : "WABACK"}">${on("wa_answers") ? "My phone is lost: stop WhatsApp" : "Turn WhatsApp answers back on"}</button></div>
       ${"localizations" in st ? tg("localizations", "Titles in 6 languages", "Spanish, Portuguese, Hindi, German, French, Indonesian.") : ""}
       ${"visual_lab" in st ? tg("visual_lab", "Visual lab", "New picture styles are tried on a few videos and judged by the numbers.") : ""}
       ${"facts_watch" in st ? tg("facts_watch", "Platform watch", "YouTube's and the providers' pages are read each week for changes.") : ""}
@@ -1157,7 +1162,10 @@ function openRow(r) {         // an open row of his inputs with its taps ("Build
 }
 function boxCard() {
   const open = (S.groups || {}).inputs || [];
-  return `<div class="sec-head"><h2>Write to the pipeline</h2><span>${esc((S.desk || {}).line || "Kept word for word")}</span></div>
+  return `<div class="sec-head"><h2>My film idea</h2><span>It is made first</span></div>
+    <div class="card"><textarea class="box" id="ideaBox" maxlength="2000" placeholder="A story you want to see as a long film" aria-label="My film idea">${esc(said._idea || "")}</textarea>
+      <div class="actions"><button class="btn wide" data-idea="1">Save my film idea</button></div></div>
+    <div class="sec-head"><h2>Write to the pipeline</h2><span>${esc((S.desk || {}).line || "Kept word for word")}</span></div>
     <div class="card">${(S.desk || {}).memos ? `<p class="small muted">${esc(S.desk.memos)}</p>` : ""}
       <textarea class="box" id="inputBox" maxlength="2000" placeholder="Type anything: an idea, a wish, a worry" aria-label="Type anything: an idea, a wish, a worry">${esc(said._box || "")}</textarea>
       <div class="actions"><button class="btn primary wide" data-input="1">Send</button></div></div>
@@ -1210,7 +1218,7 @@ function inputsFold() {      // DUET dash 23 mend 4: the text of each input is h
 function healthFold() {
   const h = S.health || {};
   const runs = (h.last_runs || []).map(r => `<div class="li"><p>${esc(JOBS[r.workflow] || "A job")}<br><small>${esc(ago(r.at))}</small></p><span class="tag ${r.ok ? "high" : "neg"}">${r.ok ? ICON.check + "Fine" : ICON.alert + "Error"}</span></div>`);
-  const keys = (h.expiring || []).map(x => `<div class="li"><p>${esc(x.name)}<br><small>Renews ${esc(x.date)}. A reminder comes 14 and 3 days before.</small></p><span class="tag">${esc(left(x.date + "T00:00:00Z"))}</span></div>`);
+  const keys = (h.expiring || []).map(x => `<div class="li"><p>${esc(x.name)}<br><small>${x.renew ? `Ends ${esc(x.date)}. ${esc(x.renew)}` : `Renews ${esc(x.date)}. A reminder comes 14 and 3 days before.`}</small></p><span class="tag">${esc(left(x.date + "T00:00:00Z"))}</span></div>`);
   return fold("runs", "Runs and keys", plural(runs.length, "run"), `${listOr(runs, "No run has been read yet.")}<p class="sub">Keys and renewals</p>${listOr(keys, "No renewal date is on file.")}`);
 }
 function partMore() {
@@ -1355,6 +1363,7 @@ document.addEventListener("input", ev => {          // keep what he types throug
   if (t.dataset.sayFor) said[t.dataset.sayFor] = t.value;
   if (t.dataset.fundAmt) said["fund:" + t.dataset.fundAmt] = t.value;
   if (t.id === "inputBox") said._box = t.value;
+  if (t.id === "ideaBox") said._idea = t.value;
 });
 document.addEventListener("toggle", ev => {          // a fold he opened stays open through each re-read
   const d = ev.target; if (!d || !d.dataset || !d.dataset.fold) return;
@@ -1373,6 +1382,10 @@ document.addEventListener("click", async ev => {
   if (t.dataset.say) {
     const box = [...document.querySelectorAll("input[data-say-for]")].find(i => i.dataset.sayFor === t.dataset.say), id = t.dataset.say;
     return sendWords(((box && box.value) || "").trim(), id, () => { if (box) box.value = ""; delete said[id]; });
+  }
+  if (t.dataset.idea) {
+    const box = $("#ideaBox");
+    return sendWords(((box && box.value) || "").trim(), "filmidea", () => { if (box) box.value = ""; delete said._idea; });
   }
   if (t.dataset.input) {
     const box = $("#inputBox");
@@ -1401,6 +1414,12 @@ document.addEventListener("click", async ev => {
     const okc = await confirmSheet(p ? "Pause the pipeline?" : "Resume the pipeline?", p ? "New videos stop and anything not yet released is held. Nothing is deleted." : "Held videos are rescheduled and making restarts within 30 minutes.", p ? "Pause" : "Resume");
     if (!okc) return;
     if (await send(t.dataset.pause, p ? "Paused" : "Resumed")) { S.engine.status = p ? "paused" : "running"; render(); }
+    return;
+  }
+  if (t.dataset.waphone) {
+    const p = t.dataset.waphone === "WALOST";
+    if (p && !(await confirmSheet("Stop WhatsApp answers?", "Messages from WhatsApp will be read but not obeyed, whatever they say or tap. Only a tap here, after your PIN, turns them back on. Videos, mail and this dashboard go on as before.", "Stop WhatsApp answers"))) return;
+    if (await send(t.dataset.waphone, p ? "WhatsApp answers stopped" : "WhatsApp answers on")) { if (S.switches) S.switches.wa_answers = !p; if (S.settings) delete S.settings.wa_answers; render(); }
     return;
   }
   if (t.dataset.toggle) {

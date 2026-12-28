@@ -3,7 +3,7 @@
 # gate's own arithmetic, frozen when he takes a hand. What stays his is a list (OWNER_ONLY) a test holds.
 from __future__ import annotations
 import calendar, datetime as dt, hashlib, json, math, os, statistics
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting, scrub, DEFAULTS
+from whatifs.core import S, fit_json, log, store, iso, now_utc, parse_iso, set_setting, scrub, DEFAULTS
 
 TAB = "Decisions"
 IN_FORCE = ("decided", "applied")                         # a decision whose ticket the engine has not finished yet
@@ -13,7 +13,7 @@ OWNER_ONLY = ("BUDGET_CEILING_INR", "BUDGET_FLOOR_INR", "MONTH_CAP_OVERRIDES", "
               "CREDIT_COVER_MONTH_MAX_INR", "CREDIT_FLOOR_INR", "CLAUDE_CREDIT_USD_MONTH", "CLAUDE_CREDIT_FROM", "CLAUDE_CREDIT_UNTIL", "CLAUDE_CREDIT_LINES", "CREDIT_TRUE_ZERO_OK", "CREDIT_WINDOW_MAX_D",     # item 53: the cap and deleting stay his
               "DRIFT_BASELINE",     # V4c step 8: only he resets the launch baseline (he clears the cell)
               "ORG_BUILDS_ON",     # RR-36: the organisation's builds stay off until you switch them on (ORG_BUILDS_ON); their caps exist now
-              "TWO_SCREENS_ON", "WA_ON", "QUIET_HOURS_IST", "NOTIFY_NOW_MAX_PER_DAY", "DIGEST_DAILY_HOUR_IST", "NEEDS_HOUR_IST", "WA_MONTHLY_CAP_INR",
+              "TWO_SCREENS_ON", "WA_ON", "WA_ANSWERS_ON", "QUIET_HOURS_IST", "NOTIFY_NOW_MAX_PER_DAY", "DIGEST_DAILY_HOUR_IST", "NEEDS_HOUR_IST", "WA_MONTHLY_CAP_INR",
               "DASH_ON",
               "BUDGET_ALL_IN_INR", "GITHUB_MONTH_MOST_INR", "OWN_PLANS_INR", "PUSH_MONEY", "GOOGLE_CREDIT_MONTH_INR",      # ruling 9: his claim tap alone sets the Google credit      # T27 of job 26: his Rs 20,000 tap writes the first two; no department, lever or council moves them
               "SHORT_LOOK", "SHORT_CLIP_KIND", "SHORT_VOICE_D")      # STAGE 1 D10: form D's look, clip kind and voice are picked by his eye and ear on the samples - no department and no rule turns one
@@ -213,10 +213,11 @@ def judge(now=None, st=None):
 LONG_SPECIALS = ("compilation", "casefiles", "setfilm")      # FX-D (CR_MG_D 5): the Specials kinds that are long videos (the month's compilation, the Case Files countdown) - never a short upload
 
 def uploads(now=None, days=28, st=None):
-    """(long, short) uploads in the last `days`: long = Episodes LIVE with a slot in the window; short = every Specials row with a yt_id made in it, but a long one (LONG_SPECIALS)."""
+    """(long, short) uploads in the last `days`: long = Episodes LIVE with a slot in the window and the posted long films (Specials kind setfilm); short = every Specials row with a yt_id made in it, but a long one (LONG_SPECIALS)."""
     st = st or store(); now = now or now_utc(); lo = now - dt.timedelta(days=days)
     lg = sum(1 for e in st.rows("Episodes") if e.get("status") == "LIVE" and parse_iso(e.get("slot_et")) and lo <= parse_iso(e["slot_et"]) <= now)
     sh = sum(1 for r in st.rows("Specials") if r.get("yt_id") and r.get("kind") not in LONG_SPECIALS and parse_iso(r.get("made") or r.get("ts")) and lo <= parse_iso(r.get("made") or r.get("ts")) <= now)
+    lg += sum(1 for r in st.rows("Specials") if r.get("kind") == "setfilm" and r.get("yt_id") and r.get("status") == "POSTED" and (t := parse_iso(r.get("made") or r.get("ts"))) and lo <= t <= now)
     return lg, sh
 
 def risk_line(now=None, st=None):
@@ -942,7 +943,7 @@ def file(c, now=None, st=None):
     elif how["lever_class"] == "B" and not LV.owner_of(str(how["target"])): state = f"parked: {how['target']} is not a lever"
     else: state = "filed"
     # code review C18 (5): the policy reading is never cut - a cut dump is no JSON; policy_read bounds its parts (an address <= 300, a sentence <= 400 characters)
-    row = {"id": cid, "ts": iso(now), "kind": kind, "title": title, "how": json.dumps(how, sort_keys=True)[:2000], "sources": json.dumps(src)[:1000],
+    row = {"id": cid, "ts": iso(now), "kind": kind, "title": title, "how": fit_json(how, 2000, ("lever_class", "target", "value", "metric", "owner", "what", "count")), "sources": fit_json(src, 1000),
            "policy": json.dumps(pol, ensure_ascii=False) if pol else str(c.get("policy") or "")[:200], "filed_by": str(c.get("filed_by") or "")[:40], "state": state, "ticket": "", "note": ""}
     st.append(CAND, [row]); return row
 
@@ -1223,7 +1224,7 @@ def company_line(now=None):
     now = now or now_utc(); st = store(); spend = G.own_spend_inr(now)
     last = (now.replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
     mine = [r for r in st.rows("Revenue_Log") if G.month_key(r.get("month", "")) == last and str(r.get("inr_received") or "").strip()]
-    revenue = sum(G.money_num(r.get("inr_received")) for r in mine) if mine else None
+    revenue = G.month_revenue(last) if mine else None      # his typed rows, else the estimate - never both summed
     rev = "unknown" if revenue is None else f"Rs {revenue:,.0f}"
     profit = "unknown (revenue is last month's, his spend is this month's so far: no closed month holds both)"      # RUL-U3af 3: one window or unknown
     engaged = STR_METRIC("shorts_engaged_90d", now)

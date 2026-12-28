@@ -257,7 +257,8 @@ def _facts(api, run_id, rows):
     mine = [r for r in rows if str(r.get("episode_id")) == f"{SAMPLE_EP}{run_id}"]
     return {"ledger": js("sample-ledger-1", "ledger.json"), "gate": js("sample-gate-1", "gate.json"),
             "buy_started": bool(buy) and buy[0].get("status") in ("in_progress", "completed") and buy[0].get("conclusion") != "skipped",
-            "rows_inr": sum(float(r.get("inr") or 0) for r in mine), "roles": [str(r.get("role") or "") for r in mine], "bought": arts.get("sample-bought")}
+            "rows_inr": sum(float(r.get("inr") or 0) for r in mine), "roles": [str(r.get("role") or "") for r in mine],
+            "costs": [(str(r.get("role") or ""), str(r.get("item") or ""), str(r.get("model") or "")) for r in mine], "bought": arts.get("sample-bought")}
 
 
 def _labels(roles):
@@ -286,7 +287,8 @@ def past_spend(api, sheet_rows, this_run):
         if ep.startswith(SAMPLE_EP) and ep[len(SAMPLE_EP):].isdigit() and ep[len(SAMPLE_EP):] not in listed: rest.setdefault(ep[len(SAMPLE_EP):], []).append(r)
     for rid, mine in rest.items():
         f = {"ledger": None, "gate": None, "buy_started": False, "rows_inr": sum(float(r.get("inr") or 0) for r in mine),
-             "roles": [str(r.get("role") or "") for r in mine], "bought": None}
+             "roles": [str(r.get("role") or "") for r in mine],
+             "costs": [(str(r.get("role") or ""), str(r.get("item") or ""), str(r.get("model") or "")) for r in mine], "bought": None}
         role = _labels(f["roles"])
         out[rid] = {"inr": f["rows_inr"], "step": role[2], "card_id": role[1], "card_hash": "", "facts": f}
     return out
@@ -320,10 +322,23 @@ def ceiling(step, past, room, rate=USD_INR_FLOOR, card_id=""):
                         + ([own - mine] if own is not None else [])))
 
 
+def _same_model(kind, model):
+    """Was this bought on the model its kind buys on today (an empty model reads as unknown: it holds)? A changed model is a changed dependence: the key may be bought again."""
+    m = str(model or ""); return not m or kind not in SK.KINDS or m == SK.KINDS[kind]["model"]
+
+
 def held(past, card_id, step):
-    """The keys an earlier run of the same card and step already asked (asked, unsettled, paid, over): BUY never asks them again (a retry is a new key "#n")."""
-    return sorted({str(r["key"]) for v in past.values() if v["card_id"] == card_id and v["step"] == step
-                   for r in (v["facts"]["ledger"] or {}).get("rows") or [] if COUNT_AT.get(r.get("state"))})
+    """The keys an earlier run of the same card and step already asked (asked, unsettled, paid, over): BUY never asks them again (a retry is a new key "#n").
+    A run whose files GitHub no longer keeps (its ledger artifact expired) is read from its Cost_Log rows instead - a sample bought once is not bought
+    again only because 90 days have passed; a key whose model has changed since it was bought is not held."""
+    out = {str(r["key"]) for v in past.values() if v["card_id"] == card_id and v["step"] == step
+           for r in (v["facts"]["ledger"] or {}).get("rows") or [] if COUNT_AT.get(r.get("state")) and _same_model(r.get("kind"), r.get("model"))}
+    for v in past.values():
+        for role, item, model in v["facts"].get("costs") or []:
+            p = str(role).split(":")
+            if len(p) == 4 and p[0] == "sample" and p[1] == card_id and p[2] == step and _same_model(str(item)[len("sample_"):] if str(item).startswith("sample_") else "", model):
+                out.add(p[3])
+    return sorted(out)
 
 
 def _known(rid, ledger):

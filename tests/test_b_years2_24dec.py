@@ -15,7 +15,7 @@ def _next_job():
     core.flush_costs(); core.refresh_spend(); FIN.forget()
 
 
-# ------------------------------------------------------------------ A16: what is left of the USD 40 a month draws pictures for films ahead
+# ------------------------------------------------------------------ A16: what is left of the USD 10 a month draws pictures for films ahead
 from tests import test_story_pics as TP      # noqa: E402
 from tests.test_story_pics import Maker, eye      # noqa: E402, F401
 from whatifs import preprod as PP, storypics as SP, storyshort as ST      # noqa: E402
@@ -25,10 +25,10 @@ LATE = dt.datetime(2027, 1, 29, 6, 0, tzinfo=dt.timezone.utc)
 
 @pytest.fixture
 def ultra(setting, monkeypatch, pics, eye):
-    """29 January 2027, Google AI Ultra on, claimed and seen on Google's bill: Rs 4,680, of which Rs 1,000 are used and no film of the month waits. bought = what the bought picture maker was asked."""
+    """29 January 2027, Google AI Pro credit on, claimed and seen on Google's bill: Rs 924, of which Rs 100 are used and no film of the month waits. bought = what the bought picture maker was asked."""
     assert core.S("ULTRA_AHEAD_ON", bool) is False, "it ships off"
-    for k, v in (("ULTRA_AHEAD_ON", "TRUE"), ("STORY_ON", "TRUE"), ("GOOGLE_CREDIT_MONTH_INR", "4680"), ("GOOGLE_CREDIT_PROVEN_AT", "2027-01-05T06:00:00Z"), ("GOOGLE_CREDIT_PAUSED", ""), ("USD_INR", "117")): setting(k, v)
-    core.store().append("Cost_Log", [{"ts": "2027-01-10T08:00:00Z", "episode_id": "SH1", "item": "image", "provider": "google", "inr": 1000, "cid": "g1"}]); _next_job()
+    for k, v in (("ULTRA_AHEAD_ON", "TRUE"), ("STORY_ON", "TRUE"), ("GOOGLE_CREDIT_MONTH_INR", "924"), ("GOOGLE_CREDIT_PROVEN_AT", "2027-01-05T06:00:00Z"), ("GOOGLE_CREDIT_PAUSED", ""), ("USD_INR", "117")): setting(k, v)
+    core.store().append("Cost_Log", [{"ts": "2027-01-10T08:00:00Z", "episode_id": "SH1", "item": "image", "provider": "google", "inr": 100, "cid": "g1"}]); _next_job()
     monkeypatch.setattr(G, "_shorts_owed", lambda now, made, count=None: owed[0]); monkeypatch.setattr(PP, "_draft", lambda force, check: "no" if check else {"ok": True, "due": False}); monkeypatch.setattr(ST, "ahead_due", lambda now=None: False)
     owed, bought = [0], []
     def stand_in(ep, wd): bought.append(Maker("stand-in", wd)); return bought[-1]

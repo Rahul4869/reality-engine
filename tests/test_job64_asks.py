@@ -40,5 +40,5 @@ def test_a_proof_while_one_stands_is_the_one_that_stands(month):
     assert NT.send("google_proof", "again?", [("Yes", FIN.PROOF_YES)], dedupe_key="google_proof|2027-01|9") == aid and len(bills()) == 2      # the claim, answered, and the one proof
 
 
-BILL = getattr(NT, "BILL_NEED", "look for your Ultra credit")      # finance._month_needs' own words
+BILL = getattr(NT, "BILL_NEED", "look for your Google AI Pro credit")      # finance._month_needs' own words
 def _row(aid): return next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)

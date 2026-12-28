@@ -3,7 +3,7 @@ again, with the judge's reason in its writer's brief, and nothing of the film no
 row (the short gate's hold or the film judge's fail), two in all; a job that broke off is none, but the fourth one stops the row. Fake mode, no money."""
 import datetime as dt, json
 import pytest
-from tests.test_hitjoin_22dec import world, case, fresh, hit, planned, rows, HIT_JAN, JAN, Started      # noqa: F401 (world is a fixture)
+from tests.test_hitjoin_22dec import world, push_january, case, fresh, hit, planned, rows, HIT_JAN, JAN, Started      # noqa: F401 (world and push_january are fixtures)
 from whatifs import core, contract as CON, formats as FMT, lookalike as LIKE, makeup as MU, publicdoor as DOOR, shorts2 as SH
 
 NOW = dt.datetime(2026, 12, 26, 6, 0, tzinfo=dt.timezone.utc)
@@ -239,7 +239,7 @@ def PU_stop():
     from whatifs import push as PU
     PU.stop("the walk again", JAN)
 
-def test_a_hit_while_a_refused_row_waits_goes_first_and_the_row_loses_no_try(world, slate):
+def test_a_hit_while_a_refused_row_waits_goes_first_and_the_row_loses_no_try(world, push_january, slate):
     from tests.test_hitjoin_22dec import follow
     def low(): core.store().append("Monitor48", [{"video_key": r["id"], "yt_id": "y" + r["id"], "published": r["ts"], "v48": 300} for r in follow()[-2:]])      # two in a row that did not pull: the hit is over (shorts2.hit_over)
     _noes(world, 1); case(world, HIT_JAN - dt.timedelta(hours=4), 14, HIT_JAN, more={24 * 7: low})
@@ -249,7 +249,7 @@ def test_a_hit_while_a_refused_row_waits_goes_first_and_the_row_loses_no_try(wor
 
 # ------------------------------------------------------------------ point 7: one count for what is made and what goes out
 @pytest.mark.parametrize("extra", [3, 7])
-def test_in_a_hit_month_every_passed_film_goes_out_and_one_over_the_plan_does_not(world, extra):
+def test_in_a_hit_month_every_passed_film_goes_out_and_one_over_the_plan_does_not(world, push_january, extra):
     """The month's planned Shorts and the hit's seven, both kinds: `extra` the winner's part paid, the rest told by planned Shorts. What may be made may also go out."""
     from whatifs import push as PU
     PU.start(JAN); world.now = now = JAN + dt.timedelta(days=30, hours=9); n = MU.month_count("2027-01", now); assert n >= 20

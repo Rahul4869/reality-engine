@@ -1,7 +1,7 @@
 """The one door to the public: a film goes public only on the film judge's recorded pass for its own cut, never his refused ones, inside the month's count. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import contextlib, json
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub
+import contextlib, datetime as dt, json
+from whatifs.core import S, fit_json, log, store, iso, now_utc, parse_iso, scrub
 
 STAGE = "public_door"                    # T11 of job 26: the door's rows on tab Feature_Ledger (episode_id = the film's id)
 VERDICT, SENT, TAKEN, CALIBRATED, WAITED = "film_verdict", "sent", "taken_private", "judge_calibrated", "waited_h"
@@ -14,7 +14,7 @@ HIS_WORD = "HELD (his word"
 NO_VERDICT = "HELD (no film verdict)"    # a long video taken off its clock, or a film held at the door, for want of a pass
 LEGACY = False                           # tests/conftest.py sets it for the test files of LEGACY_DOOR_FILES only: a film with NO door row passes there
 ROADS = {"R1": "YouTube Short", "R2": "Instagram Reel", "R3": "Facebook Reel", "R4": "the HD gate", "R5": "the long video's upload", "R6": "his Approve",
-         "R7": "the re-schedule after a pause", "R8": "the HD gate's new time", "R9": "the compilation's upload", "R11": "the Instagram carousel"}
+         "R7": "the re-schedule after a pause", "R8": "the HD gate's new time", "R9": "the compilation's upload", "R11": "the Instagram carousel", "R12": "the bait clip"}
 
 
 class Refused(RuntimeError):
@@ -31,9 +31,15 @@ def _rows(film_id, feature):
     return [r for r in store().rows("Feature_Ledger") if str(r.get("episode_id") or "") == fid and r.get("stage") == STAGE and r.get("feature") == feature]
 
 
+EV_MOST, SHORT = 2000, 160               # the letters of a row's evidence; a text this short is never cut (a digest, an id, a version)
+NEVER = ("digest", "version", "judge_version", "door_version", "design_version", "vid")
+
+def fit(ev, most=EV_MOST):
+    """The record as JSON of at most `most` letters that can always be read back: core.fit_json, keeping what a pass is known by (NEVER)."""
+    return fit_json(ev, most, NEVER)
+
 def _put(film_id, feature, status, ev):
-    store().append("Feature_Ledger", [{"ts": iso(), "episode_id": str(film_id), "stage": STAGE, "feature": feature, "status": status,
-                                       "evidence": json.dumps(ev, ensure_ascii=False, default=str)[:2000], "promise": ""}])
+    store().append("Feature_Ledger", [{"ts": iso(), "episode_id": str(film_id), "stage": STAGE, "feature": feature, "status": status, "evidence": fit(ev), "promise": ""}])
 
 
 def verdict(film_id):
@@ -289,6 +295,14 @@ def may_go_public(film_id, road, path=None, kind="short", now=None, vid=""):
     if not fid: return False, f"{where}: no film named"
     if fid.startswith(SAMPLE): return False, f"{where}: a sample film never goes public"
     if his_refusal(fid): return False, f"{where}: the owner refused this film"
+    if kind == "bait":
+        from whatifs import shown as SHOWN
+        now = now or now_utc()
+        r = next((x for x in store().rows("Specials") if str(x.get("id") or "") == fid), None)
+        t = SHOWN.public_hour(r, now) if r else None
+        ok = bool(r and r.get("kind") == SETFILM and r.get("format") == "comic" and str(r.get("yt_id") or "").strip()
+                  and str(r.get("status") or "").upper() == "POSTED" and t is not None and t <= now)
+        return (True, "the long film is public") if ok else (False, f"{where}: the long film is not public")
     if LEGACY and not _rows(fid, VERDICT): return True, "legacy test: no verdict row"
     v, digest = verdict(fid)
     if v != "pass": return False, f"{where}: " + ("the film judge said fail" if v == "fail" else "no film verdict")
@@ -350,6 +364,27 @@ def sweep_private(now=None):
         if s.upper() in ("FAILED", "DROPPED", "SKIPPED") or his_refusal(ep, s) or s == NO_VERDICT: continue
         st.update("Episodes", "episode_id", ep, {"status": NO_VERDICT, "updated": iso()})
         log(f"{ep}: taken off YouTube's clock - no pass from the film judge for it", "WARN", ep)
+    from whatifs import comicfilm as CF
+    scheduled = {r["id"].removesuffix("|send"): CF._js(r) for r in CF.ST.rows(CF.SENDS)}
+    for r in st.rows("Specials"):
+        fid, vid = str(r.get("id") or ""), str(r.get("yt_id") or "").strip()
+        attempt = scheduled.get(fid, {}); at = parse_iso(attempt.get("at"))
+        if not vid or r.get("status") != "POSTED" or not at or now < at + dt.timedelta(hours=1) or attempt.get("seen_public"): continue
+        key = f"doorprivate|scheduled|{fid}"
+        try:
+            if now >= at + dt.timedelta(hours=24):      # a day after its hour a film that stays hidden is asked for every six hours only: one unit each, for ever
+                asked = parse_iso(attempt.get("asked"))
+                if asked and now < asked + dt.timedelta(hours=6): continue
+                attempt = dict(attempt, asked=iso(now)); CF._try(fid, attempt, now)
+            privacy = (PUB.yt_status_full(vid) or {}).get("privacyStatus")
+            if privacy == "public":
+                CF._try(fid, dict(attempt, seen_public=True), now)
+                NT.close_key(key, "YouTube shows the film as public")
+            elif privacy == "private":
+                NT.send("door_private", f"'{r.get('title') or fid}' is still private after its scheduled hour. Check its visibility in YouTube Studio: https://studio.youtube.com/video/{vid}/edit",
+                        tier="now", urgent=True, episode=fid, dedupe_key=key)
+        except Exception as x:
+            log(f"the scheduled release of {fid} could not be checked: {scrub(x)[:120]}", "WARN", fid)
     return out
 
 
@@ -502,7 +537,7 @@ def tick_start(kind):
     return ok, why
 
 
-def may_start(kind, now=None, form=None, follow=False):
+def may_start(kind, now=None, form=None, follow=False, scene=False):
     """(ok, why) - THE question every paid start (a Short, a long video, a compilation, Case Files, the produce job's catch-ups) asks FIRST. Today it
     is judge_ready() alone. Not ready: nothing starts, and the owner is told once an outage (the line is closed when the judge is ready again).
     STAGE 1 D12: a Short asks again once its form is known, with `form` - the judge of its OWN form; that outage has its own line and key, so the
@@ -523,7 +558,7 @@ def may_start(kind, now=None, form=None, follow=False):
         from whatifs import setjudge as SJ; return SJ.may_start(now)
     if kind == "short":
         from whatifs import unwatched as UNW
-        why_c = UNW.claude_waits(now)
+        why_c = "" if scene else UNW.claude_waits(now)
         if why_c: log(f"short: not started - {why_c}", "WARN"); return False, why_c      # C11: with its recharge card, never half made
         why_f = felt_lock()
         if why_f:
@@ -672,6 +707,12 @@ def _set_failed(sid):
     from whatifs import notify as NT
     try:
         store().update("Specials", "id", sid, {"status": "FILE_HELD (film_verdict)"})
+        row = next((r for r in store().rows("Specials") if str(r.get("id") or "") == str(sid)), {})
+        if row.get("format") == "comic":      # a long story film is drawn again after a no: he is told only when that is over
+            from whatifs import comicfilm as CF
+            if not CF.goes_on(sid, _ev(_rows(sid, VERDICT)[-1])): NT.send("slot_skipped", f"The long film '{row.get('title') or sid}' is finished and stays private: its check found a fault that could not be mended.", episode=sid, dedupe_key=f"setfilm|{sid}")
+            return
+        if row.get("format") == "hour": NT.send("slot_skipped", "The joined film of our long films is finished and stays private: its check found a fault in it. It is kept in your Drive, and the films in it stand as they are.", episode=sid, dedupe_key=f"setfilm|{sid}"); return
         joined = str(sid).startswith("SJ")      # Job 61: a joined film of our Shorts (joinfilm.run names it so)
         NT.send("slot_skipped", "A joined film of our Shorts is finished and stays private: its check found a fault in it. The Shorts in it stand as they are." if joined else "The long film of a set is finished and stays private: its check found a fault in it. Its Shorts stand as they are.", episode=sid, dedupe_key=f"setfilm|{sid}")
     except Exception as x: log(f"set film {sid}: the judge said no, but its row or its line was not written ({scrub(x)[:120]})", "WARN", sid)
@@ -707,7 +748,11 @@ def sweep(now=None, paused=False, only=""):
         if rs and _ev(rs[-1]).get("at"): _keep("SWEEP", WAITED, {"at": ""})
         return out
     gap = _last_sweep(now)                                     # stamped on EVERY tick a film waits: an hour paused or void is never counted later
-    if paused or not judge_ready()[0]: return out
+    if paused: return out
+    if not judge_ready()[0]:
+        own = {str(r.get("id") or "") for r in store().rows("Specials") if r.get("kind") == SETFILM and str(r.get("format") or "") in ("comic", "joined", "hour")}      # they have a judge of their own (setjudge.verdict): the Shorts' judge is not asked
+        films = [f for f in films if f[1] == SETFILM and f[0] in own]
+        if not films: return out
     days = S(LOST_DAYS_CELL, int); fn = _judge(); most = days * 24.0 if days > 0 else float("inf")      # the cell's 0 = off (its own note): nothing lapses
     for fid, kind, path in films:
         if fn:

@@ -314,7 +314,7 @@ END = dt.datetime(2027, 1, 10, 6, 0, tzinfo=dt.timezone.utc)
 def line(setting):
     """USD 200 of free Claude credit from 13 December to 10 January; spent(usd, day) = what Claude cost on a day."""
     from whatifs.org import finance as FIN
-    for k, v in (("TWO_SCREENS_ON", "TRUE"), ("STRATEGY_ON", "TRUE"), ("STORY_ON", "TRUE"), ("USD_INR", "100"), ("SHORTS_PER_MONTH", "20"), ("STORY_AHEAD_N", "30"), ("STORY_AHEAD_LAST_N", "60"),
+    for k, v in (("TWO_SCREENS_ON", "TRUE"), ("STRATEGY_ON", "TRUE"), ("STORY_ON", "TRUE"), ("USD_INR", "100"), ("SHORTS_PER_MONTH", "20"), ("COMIC_STOCK_CREDIT", "30"), ("COMIC_STOCK_LAST", "60"),
                  ("CLAUDE_CREDIT_LINES", json.dumps([{"usd": 200, "from": "2026-12-13", "until": "2027-01-10"}]))): setting(k, v)
     def spent(usd, day):
         core.store().append("Cost_Log", [{"ts": f"{day}T06:00:00Z", "item": "claude", "provider": "anthropic", "units": 1, "inr": usd * 100, "basis": "measured", "cid": f"{day}-{usd}"}]); core._base["v"] = None; FIN.forget()
@@ -330,10 +330,10 @@ def _end(at):
 
 def test_the_shelf_takes_its_higher_number_in_the_last_days_and_gets_its_own_back(line, setting):
     seen = {}
-    for d in (-9, -3, -2, 0, 1): _end(END + d * DAY); seen[d] = core.S("STORY_AHEAD_N", int)
-    assert seen == {-9: 30, -3: 30, -2: 60, 0: 60, 1: 30} and core.S("STORY_AHEAD_WAS") == ""
-    setting("STORY_AHEAD_N", "0"); _end(END); assert core.S("STORY_AHEAD_N") == "0", "0 = he wants none"
-    setting("STORY_AHEAD_N", "30"); _end(END); setting("STORY_AHEAD_N", "45"); _end(END + DAY); assert core.S("STORY_AHEAD_N") == "45", "a number typed meanwhile stays"
+    for d in (-9, -3, -2, 0, 1): _end(END + d * DAY); seen[d] = core.S("COMIC_STOCK_CREDIT", int)
+    assert seen == {-9: 30, -3: 30, -2: 60, 0: 60, 1: 30} and core.S("COMIC_STOCK_WAS") == ""
+    setting("COMIC_STOCK_CREDIT", "0"); _end(END); assert core.S("COMIC_STOCK_CREDIT") == "0", "0 = he wants none"
+    setting("COMIC_STOCK_CREDIT", "30"); _end(END); setting("COMIC_STOCK_CREDIT", "45"); _end(END + DAY); assert core.S("COMIC_STOCK_CREDIT") == "45", "a number typed meanwhile stays"
 
 
 def test_the_end_of_the_free_credit_is_one_thing_on_his_screens_never_two(line, monkeypatch):
@@ -455,7 +455,7 @@ def test_the_tick_sends_the_card_of_a_hit(films, setting, monkeypatch):
     setting("BREAKOUT_MONITOR_ON", "TRUE"); _short("SH1", "AAAAAAAAAAA", "The hit", 100); _short("SH2", "BBBBBBBBBBB", "Another Short", 900)
     monkeypatch.setattr(BR, "_recent_videos", lambda now: [("SH1", "AAAAAAAAAAA", _z(T0 - DAY), "short")]); monkeypatch.setattr(BR, "_views", lambda ids: {"AAAAAAAAAAA": 21000}); monkeypatch.setattr(BR, "hits", lambda *a: [])
     with _at(T0): BR.monitor(T0)
-    assert [r["dedupe_key"] for r in _cards("linkpack")] == ["linkpack|hit|AAAAAAAAAAA"]
+    assert [r["dedupe_key"] for r in _cards("hit_lead")] == ["linkpack|hit|AAAAAAAAAAA"]      # JOB 65 part 5: the hit's card has a kind of its own
 
 
 # ------------------------------------------------------------------ GAP_B 13 and 19: a restored Sheet does not bring the old channel back
@@ -469,6 +469,6 @@ def test_the_shipped_values_are_the_new_channels():
 def test_what_the_departments_remember_is_the_new_kind_of_film(setting):
     from whatifs.org import palace as PAL
     setting("STORY_ON", "TRUE"); setting("CHANNEL_NAME", core.DEFAULTS["CHANNEL_NAME"][0]); d = PAL.seed_items()[0]
-    c = next(r for r in d if r["seed_key"] == "owner.concept"); said = core.channel_text(c["title"] + c["summary"]); assert "3D" in said and "impossible power" in said and core.DEFAULTS["CHANNEL_NAME"][0] in said
+    c = next(r for r in d if r["seed_key"] == "owner.concept"); said = core.channel_text(c["title"] + c["summary"]); assert "flat stage" in said and "one impossible thing" in said and core.DEFAULTS["CHANNEL_NAME"][0] in said
     assert "Reality on " + "Trial" not in json.dumps(d), "the old show is named nowhere in it"
     assert PAL.seed_issues() == [], "an item its own check refuses reaches no department"
