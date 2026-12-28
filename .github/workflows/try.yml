@@ -1,0 +1,38 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "git fetch -q origin desk/onejoin73-27dec && git archive FETCH_HEAD | tar -x && bash oc/run.sh flint-v1.1-free oc/pl113.md 50 tests/test_tendays_28dec.py tests/test_scenecut_26dec.py tests/test_paintcut_28dec.py tests/test_sceneshort_27dec.py tests/test_upright_27dec.py tests/test_forever_silence.py tests/test_job67_silence.py tests/test_docs_current.py"
+          - "git fetch -q origin desk/onejoin73-27dec && git archive FETCH_HEAD | tar -x && bash oc/run.sh deepseek-v4.1-flash-free oc/pl113.md 50 tests/test_tendays_28dec.py tests/test_scenecut_26dec.py tests/test_paintcut_28dec.py tests/test_sceneshort_27dec.py tests/test_upright_27dec.py tests/test_forever_silence.py tests/test_job67_silence.py tests/test_docs_current.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
