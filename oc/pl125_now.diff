@@ -1,0 +1,541 @@
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index 54a5b3bd..0c9461fa 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -620,6 +620,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/repairread.py | A repair that would go live by itself is read first by one model of another maker than the one that wrote it: ok, harm or wait. |
+ | whatifs/replan.py | The mid-month re-planner: invests money that is truly free in breakout steps, each one a WhatsApp decision the owner can veto. |
+ | whatifs/research.py | Audience and topic research before topic selection, with observed evidence kept apart from interpretation. |
++| whatifs/retell.py | The stranger's retelling of the opening, before a voice or a picture is bought. |
+ | whatifs/room.py | Writers' room v1 and the shared room steps: scout, showrunner, production bible, writer, critic and policy-safety gate, promise shot. |
+ | whatifs/room2.py | Writers' room v2 (the default): diverse drafts from one strong writer, a blind cross-family jury, one checklist revision and the joke tournament. |
+ | whatifs/saidseen.py | What is said is seen: the named things and deeds of a spoken line against the rows that run under it. |
+diff --git a/docs/MONTH_MONEY.md b/docs/MONTH_MONEY.md
+index 3d9872ae..88037d0f 100644
+--- a/docs/MONTH_MONEY.md
++++ b/docs/MONTH_MONEY.md
+@@ -11,6 +11,10 @@ Written ahead, a paper's Claude steps go through Message Batches at half price;
+ | the writer's step spine: 1 call(s) | 1 | 28.00 | 14.00 | 65.44 | 32.72 |
+ | the writer's step guess: 3 call(s) | 3 | 7.00 | 5.83 | 74.39 | 61.99 |
+ | the writer's step strangers: 2 call(s) | 2 | 7.00 | 5.25 | 51.93 | 38.95 |
++| the writer's step retell_a: 1 call(s) | 1 | 1.00 | 1.00 | 24.57 | 24.57 |
++| the writer's step retell_b: 1 call(s) | 1 | 1.00 | 0.50 | 20.59 | 10.29 |
++| the writer's step retell_c: 1 call(s) | 1 | 1.00 | 1.00 | 24.57 | 24.57 |
++| the writer's step retell_judge: 1 call(s) | 1 | 1.00 | 0.50 | 20.59 | 10.29 |
+ | the writer's step mend: 1 call(s) | 1 | 18.00 | 9.00 | 55.44 | 27.72 |
+ | the writer's step words: 3 call(s) | 3 | 60.00 | 30.00 | 172.32 | 86.16 |
+ | the writer's step weak: 1 call(s) | 1 | 14.00 | 7.00 | 51.44 | 25.72 |
+@@ -33,7 +37,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price;
+ | the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed | 1 | 36.38 | 36.38 | 69.74 | 69.74 |
+ | the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most | 0 | 0.00 | 0.00 | 25.02 | 25.02 |
+ | the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 43.88 | 43.88 | 221.59 | 221.59 |
+-| one long film, painted places apart | | 433.99 | 306.06 | 1,353.36 | 976.81 |
++| one long film, painted places apart | | 437.99 | 309.06 | 1,443.68 | 1,046.53 |
+ | its stop (the most one film may cost) | | | | | 450 |
+ 
+ ## One Short
+@@ -46,7 +50,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price;
+ 
+ | line | count | usual (Rs) | at most (Rs) |
+ |---|---|---|---|
+-| 20 long films at their usual price, painted places apart | 20 | 8,679.80 | 27,067.20 |
++| 20 long films at their usual price, painted places apart | 20 | 8,759.80 | 28,873.60 |
+ | 20 Shorts at their usual price | 20 | 1,200.00 | 9,000.00 |
+ | new painted places this month, bought once and kept for ever | 1 | 116.76 | 270.48 |
+ | WhatsApp to him, at the most a month can cost | 1 | 100.00 | 100.00 |
+@@ -56,8 +60,8 @@ Written ahead, a paper's Claude steps go through Message Batches at half price;
+ | one repair: a build and its second reading | 1 | 231.28 | 289.78 |
+ | kept free for what no estimate knows (not spent) | 1 | 300.00 | 300.00 |
+ | the month's top | | 13,250 | |
+-| planned (usual, with the painted covers' second tries held) | | 11,473.09 | |
+-| left under the top | | 1,776.91 | |
++| planned (usual, with the painted covers' second tries held) | | 11,553.09 | |
++| left under the top | | 1,696.91 | |
+ 
+ ## What gives way first when it gets tight
+ 
+diff --git a/tests/test_retell_29dec.py b/tests/test_retell_29dec.py
+new file mode 100644
+index 00000000..40360cba
+--- /dev/null
++++ b/tests/test_retell_29dec.py
+@@ -0,0 +1,149 @@
++"""The stranger's retelling of the opening (29 Dec 2026): two strangers, one judge, one mend, one more stranger."""
++import pytest
++from whatifs import comicwrite as CW
++from whatifs import core
++from whatifs import retell as RT
++from tests.test_comicwrite import good, spine as base_spine, IDEA, Writer
++
++
++@pytest.fixture(autouse=True)
++def _the_old_drawer(setting): setting("COMIC_DRAWER", "cutout")
++
++
++@pytest.fixture(autouse=True)
++def _retell_cell(setting): setting("RETELL_ON", "TRUE")
++
++
++RULE = "the kettle sings whenever its owner tells a lie"
++WAIT = "the kettle sings at the fair"
++
++
++def clear_answer():
++    return {"who": "the man", "can": "he tells lies", "rule": RULE, "how": "the kettle sings at lies",
++            "foe": "the sister", "falls": "the bakery", "wait": WAIT, "unclear": []}
++
++
++def riddle_answer():
++    return {"who": "the man", "can": "he tells lies", "rule": "GUESS", "how": "the kettle sings at lies",
++            "foe": "the sister", "falls": "the bakery", "wait": "GUESS", "unclear": []}
++
++
++def marks(right):
++    return {"marks": [{"s": s, "f": f, "v": "right" if f in right else "guess"} for s in (0, 1) for f in RT.FIELDS]}
++
++
++def ask(say):
++    class A:
++        def __init__(self): self.log = []
++        def __call__(self, role, prompt, **kw):
++            step = kw["step"]; self.log.append((step, prompt))
++            if step not in say: raise AssertionError(f"unexpected step {step}")
++            v = say[step]
++            return v() if callable(v) else v
++    return A()
++
++
++def purse(ep="T1"):
++    return CW.Purse(ep, spent=lambda ep: 0.0)
++
++
++def mended(lines):
++    l = dict(lines[0]); w = l["say"].split(); l["say"] = " ".join(w[:-1] + ["again"]) if len(w) > 1 else l["say"]
++    return l
++
++
++def test_a_clear_opening_costs_three_calls_and_changes_nothing(tmp_path):
++    lines = good(); sp = base_spine()
++    a = ask({"retell_a": clear_answer, "retell_b": clear_answer, "retell_judge": lambda: marks(set(RT.FIELDS))})
++    got = RT.make(lines, sp, purse(), a, CW.Book("T2", str(tmp_path)))
++    assert [s for s, _p in a.log] == ["retell_a", "retell_b", "retell_judge"], a.log
++    assert got["lines"] == lines and got["retell"] == {}
++
++
++def test_an_opening_of_riddles_loses_rule_and_wait_and_is_mended_once(tmp_path):
++    lines = good(); sp = base_spine()
++    a = ask({"retell_a": riddle_answer, "retell_b": riddle_answer,
++             "retell_judge": lambda: marks(set(RT.FIELDS) - {"rule", "wait"}),
++             "mend": lambda: {"lines": [{"i": 0, "to": [CW.read_line(mended(lines))]}]},
++             "retell_c": clear_answer})
++    got = RT.make(lines, sp, purse(), a, CW.Book("T3", str(tmp_path)))
++    assert [s for s, _p in a.log] == ["retell_a", "retell_b", "retell_judge", "mend", "retell_c"], a.log
++    assert got["lines"][0] is not lines[0] and got["lines"][0]["say"] != lines[0]["say"], "the mended line stands"
++    assert got["retell"] == {"lost": [], "unclear": []}
++
++
++def test_no_foe_means_two_fields_are_not_asked():
++    truth = RT.truth_of({"people": [{"name": "hero"}]})
++    asked = RT.asked_of(truth)
++    assert "foe" not in asked and "falls" not in asked
++    assert set(asked) == set(RT.FIELDS) - {"foe", "falls"}
++
++
++def test_the_second_loss_never_holds_the_film(tmp_path):
++    lines = good(); sp = base_spine()
++    a = ask({"retell_a": riddle_answer, "retell_b": riddle_answer,
++             "retell_judge": lambda: marks(set(RT.FIELDS) - {"rule", "wait"}),
++             "mend": lambda: {"lines": [{"i": 0, "to": [CW.read_line(dict(lines[0]))]}]},
++             "retell_c": riddle_answer})
++    got = RT.make(lines, sp, purse(), a, CW.Book("T4", str(tmp_path)))
++    assert [s for s, _p in a.log].count("mend") == 2
++    assert any("The second mend order" in p for s, p in a.log if s == "mend"), "the second mend carries its order"
++    assert got["retell"]["lost"] == ["rule", "wait"]
++    assert "rule" in got["retell"]["lesson"]
++
++
++def test_retell_off_makes_no_call(tmp_path):
++    core.set_setting("RETELL_ON", "FALSE")
++    assert RT.on() is False
++    w = Writer()
++    CW.run(IDEA, "T5", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
++    assert not [s for _r, s in w.log if s.startswith("retell")], w.log
++
++
++def test_the_step_is_booked_under_its_own_step_names():
++    for n in ("retell_a", "retell_b", "retell_c", "retell_judge"):
++        assert n in CW.STEP_INR, n
++    assert sum(CW.STEP_INR[n] for n in ("retell_a", "retell_b", "retell_judge")) < 4
++
++
++class RetellWriter(Writer):
++    """The faked Writer, with the retell steps scripted."""
++
++    def __init__(self, say, **kw):
++        super().__init__(**kw); self.say = say
++
++    def __call__(self, role, prompt, **kw):
++        step = kw["step"]
++        if step in self.say:
++            self.log.append((role, step))
++            v = self.say[step]
++            return v() if callable(v) else v
++        return Writer.__call__(self, role, prompt, **kw)
++
++
++def test_an_integration_riddles_mend_once_and_survives_a_reload(tmp_path):
++    base = [CW.read_line(dict(l)) for l in good()]
++    say = {"retell_a": riddle_answer, "retell_b": riddle_answer,
++           "retell_judge": lambda: marks(set(RT.FIELDS) - {"rule", "wait"}),
++           "mend": lambda: {"lines": [{"i": 0, "to": [CW.read_line(mended(base))]}]},
++           "retell_c": clear_answer}
++    w = RetellWriter(say)
++    got = CW.run(IDEA, "R1", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
++    steps = [s for _r, s in w.log]
++    assert steps.count("mend") == 1 and steps.count("retell_c") == 1
++    assert got["lines"][0] is not base[0] and got["lines"][0]["say"] != base[0]["say"]
++    again = RetellWriter({})
++    got2 = CW.run(IDEA, "R1", ask=again, spent=lambda ep: 0.0, work=str(tmp_path))
++    assert got2["lines"] == got["lines"], "the mended lines are what a reload returns"
++
++
++def test_an_integration_clear_opening_costs_three_calls(tmp_path):
++    assert RT.on(), "the cell must be on"
++    say = {"retell_a": clear_answer, "retell_b": clear_answer, "retell_judge": lambda: marks(set(RT.FIELDS))}
++    w = RetellWriter(say)
++    got = CW.run(IDEA, "R2", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
++    steps = [s for _r, s in w.log]
++    assert sorted(s for s in steps if s.startswith("retell")) == ["retell_a", "retell_b", "retell_judge"]
++    assert "mend" not in steps and "retell_c" not in steps
++    base = [CW.read_line(dict(l)) for l in good()]
++    assert [l["say"] for l in got["lines"]] == [l["say"] for l in base]
+diff --git a/whatifs/comicwrite.py b/whatifs/comicwrite.py
+index 9f3b4a0c..a3109f6f 100644
+--- a/whatifs/comicwrite.py
++++ b/whatifs/comicwrite.py
+@@ -218,8 +218,8 @@ def inr(rs):
+     from whatifs.core import S
+     fx = S("USD_INR", float) or BASE_USD_INR
+     return round(float(rs) * min(SCALE_MOST, max(1.0, fx / BASE_USD_INR)), 2)
+-STEP_INR = {"spine": 28, "guess": 7, "strangers": 7, "mend": 18, "words": 60, "weak": 14, "readers": 12, "bored": 14, "thumb_check": 4, "shots": 31, "reshoot": 7, "moments": 40, "promise": 12, "promise_pick": 4, "master_acting": 6, "master_light": 6, "master_sound": 8}      # the usual rupees of each step (steps 2 to 10, and the moments step after the voices: comicfilm._own_moments, not part of the writing); the guess (27 Dec 2026) is the strangers' road: two guesses from two thirds of the spine and one judge; the promise (27 Dec 2026) is before the spine: the writer's wide moments and a stranger model's pick among them; NO_DEAD_SECOND (27 Dec 2026): the readers' longer answers Rs 2 more, and one cheap old-or-new check (thumb_check) Rs 4, only after a mend the new fields named
+-ROLE = {"spine": ("story_writer",), "guess": ("gem_pro", "story_reader"), "strangers": ("gem_pro", "story_reader"), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
++STEP_INR = {"spine": 28, "guess": 7, "strangers": 7, "retell_a": 1, "retell_b": 1, "retell_c": 1, "retell_judge": 1, "mend": 18, "words": 60, "weak": 14, "readers": 12, "bored": 14, "thumb_check": 4, "shots": 31, "reshoot": 7, "moments": 40, "promise": 12, "promise_pick": 4, "master_acting": 6, "master_light": 6, "master_sound": 8}      # the usual rupees of each step (steps 2 to 10, and the moments step after the voices: comicfilm._own_moments, not part of the writing); the guess (27 Dec 2026) is the strangers' road: two guesses from two thirds of the spine and one judge; the promise (27 Dec 2026) is before the spine: the writer's wide moments and a stranger model's pick among them; NO_DEAD_SECOND (27 Dec 2026): the readers' longer answers Rs 2 more, and one cheap old-or-new check (thumb_check) Rs 4, only after a mend the new fields named
++ROLE = {"spine": ("story_writer",), "guess": ("gem_pro", "story_reader"), "strangers": ("gem_pro", "story_reader"), "retell_a": ("gem_pro",), "retell_b": ("story_reader",), "retell_c": ("gem_pro",), "retell_judge": ("story_reader",), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
+         "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "thumb_check": ("story_reader",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader"), "moments": ("story_writer",),
+         "promise": ("story_writer",), "promise_pick": ("gem_pro",), "master_acting": ("story_reader",), "master_light": ("story_reader",), "master_sound": ("story_reader",),
+         "paint_sheets": ("story_reader",)}
+@@ -227,7 +227,7 @@ MORE_INR = {"choose": 12, "paint_sheets": 18}       # paint_sheets: paintplan.SH
+ # a step beside the one plain road (L203, item 1471): two readers choose, blind, between the versions of a spine or of the words
+ CREDIT_REPAIRS = 2              # so many repairs more while the free credit pays: ten laws are many for two tries
+ CREDIT_TRIES = (3, 2)           # so many spines and so many wordings while the free credit pays the paper; else OWN_TRIES
+-CALLS = {"guess": 3, "strangers": 2, "words": 3, "readers": 2, "shots": 3, "choose": 2}      # calls a step makes; each is sized at its share of the step's rupees
++CALLS = {"guess": 3, "strangers": 2, "words": 3, "readers": 2, "shots": 3, "choose": 2, "retell_a": 1, "retell_b": 1, "retell_c": 1, "retell_judge": 1}      # calls a step makes; each is sized at its share of the step's rupees
+ MASTER_STEPS = ("master_acting", "master_light", "master_sound")      # the three craft masters of a painted film
+ LEFT_OUT = ("thumb_check",)       # while NO_DEAD_SECOND_ON: the only step left out, not held, when the money has no room for it (the bored mend is kept like the other steps); while the cell is off, _left_out() is ("bored",) as before
+ 
+@@ -1332,7 +1332,7 @@ SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answ
+ 9 to 20 scenes; every scene changes who has what; 3 to 4 people; everything planted is paid; 2 or 3 ways out; at least 3 carries.
+ A way out, made up: the kettle sings at every lie; "then lie in writing"; at 40 s it sings at a written note.
+ 6 to 12 uses: each grants an everyday wish the viewer has had, seen within five seconds, bigger than the last, before more people, the first by second 5; never a thing a phone call could settle.
+-The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain (who he is, what the rule is, what happened before). Right (two lines): "the god's eyes are open in the first picture", "the god's first deed is done by second 5". Wrong (two lines): "who the god is", "the rule is ...".
++The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain (what the rule is, what happened before). Right (two lines): "the god's eyes are open in the first picture", "the god's first deed is done by second 5". Wrong (two lines): "who the god is", "the rule is ...".
+ Only where the idea itself shuts its people into one place: "one_place": true, and beside it "one_place_why": "the reason in words"; else leave both out.
+ A use, made up: a pencil whose drawings come true; he draws a boat, it floats.""" % {"voices": "|".join(VOICE_KEYS), "losses": "|".join(LOSSES)}
+ STRANGER = """You are a stranger. You know nothing of this story but the scenes below. Answer ONLY with this JSON:
+@@ -1358,7 +1358,7 @@ WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). A
+ Half the jokes are only seen; a joke holds 0.5 s, a hurt 1 s.
+ When the idea strikes, never the same way twice running: the hero says it, somebody else does it, or we only see it; its result comes within one line.
+ In act 1 the first ten seconds are three steps of 2 to 4 s each: the impossible thing seen; the proof that it is so; a second question before the first one dies.
+-The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain (who he is, what the rule is, what happened before). One touch of the viewer's own day: one line only, within the first 45 seconds and after the first deed. A calm moment inside a fight stands only with the danger already in the picture behind it. A word, a power or a sound that does something flies, hits or bends something in the picture; never only said.
++The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain (what the rule is, what happened before). PLAIN: while the first deed happens, one line of at most ten words says who is in danger and what he is to the hero; this is no explanation. By second 15 one sentence a ten year old can repeat says the RULE. By second 45 one sentence says what is coming and why the power may not be enough. A line says one plain thing; no 'it', 'that', 'there' whose meaning stands in another line; no riddle where a fact is needed. One touch of the viewer's own day: one line only, within the first 45 seconds and after the first deed. A calm moment inside a fight stands only with the danger already in the picture behind it. A word, a power or a sound that does something flies, hits or bends something in the picture; never only said.
+ The power is at work in the first sentence, "What if" starts by second 2.5, and the second person (where the story has one) does something by second 2.
+ The hero speaks aloud by 10 s, a second voice by 35 s; never 40 s with the narrator alone.
+ Move on by about 50 s; 12 to 20 places in a film of ten minutes (counted on 23 films, 27 Dec 2026).
+@@ -1972,6 +1972,15 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
+             optional = all(": dare:" in x for x in broken)
+             was = lines, chapters; lines, chapters = laws_step(lines, chapters, broken, purse, ask, book, "laws" + (str(n + 1) if n else ""), optional=optional)
+             if told and len(held(*was)) <= len(held(lines, chapters)): lines, chapters = was
++    from whatifs import retell as RT
++    if RT.on():
++        try:
++            got = book.get("retell", purse, lambda: RT.make(lines, spine, purse, ask, book))
++        except (Held, Away):
++            got = None      # a retell that cannot be read is nobody: the film goes on as before
++        if got is not None and got.get("lines") is not None:
++            lines = got["lines"]
++            if "retell" in got: spine = dict(spine, **got["retell"])
+     dare = FL.named(lines).get("dare")
+     if dare is None and "dare" in spine: dare = spine.get("dare")
+     if dare is not None:
+diff --git a/whatifs/core.py b/whatifs/core.py
+index a524e050..1f4000d9 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -2419,6 +2419,7 @@ DEFAULTS = {
+  "LESSON_BOOK_ON": ("TRUE", "27 Dec 2026: TRUE = the lesson book (whatifs/lessons.py) learns from our films, market pairs and blind readers; FALSE = off"),
+  "LESSON_PAIR_INR": ("60", "27 Dec 2026: weekly upper stop in rupees for watching one market pair (whatifs/lessons.py)"),
+ "COMIC_DRAWER": ("stage", "JOB 84: who draws a long film: \"cutout\" (the library of flat drawings) or \"stage\" (our own stage, jointed figures in real rooms); a film is written for the drawer it will have and keeps it"),
++ "RETELL_ON": ("TRUE", "27 Dec 2026: TRUE = a long film gets, after its last words step and before the paper is finished, two strangers (the cheap reader roles, one a tired adult at night, one a person whose second language this is) tell the opening back from the first 60 seconds, one judge marks each of the seven fields, and a lost field or an unclear line is mended through the mend road; what stayed lost stands in the paper as its retell and in the lesson road as one line (whatifs/retell.py). FALSE = every order exactly as before"),
+   "ENDING_GUESS_ON": ("TRUE", "27 Dec 2026: TRUE = after a long film's spine is chosen, two strangers guess its ending from the first two thirds and one judge says which guesses were right (comicwrite.guess_step); a guessed ending goes to the mend as one note, kept on the film as guessed. A reply that cannot be read, or no money for the step, is nobody guessed and never holds the film. FALSE = no guessing step"),
+   "POWER_LAW_ON": ("TRUE", "27 Dec 2026: TRUE = a film whose wish is a power over people, things, time, nature or luck (the idea's or spine's field power) is written by POWER_LAW (whatifs/data/story/POWER_LAW.md) with the replaced LONG_LAW points left out by code, and its spine strangers and word readers answer as the test viewer with pulse, want, nonsense and aura; FALSE = every film exactly as before, no letter of its orders changed"),
+   "POWER_MARK_ON": ("TRUE", "A power film gets the power mark at the instant the hero's order works, six decibels under the shouted word; FALSE = the bed is byte for byte what it was"),
+diff --git a/whatifs/data/story/LONG_LAW.md b/whatifs/data/story/LONG_LAW.md
+index c37f1d6c..9241ad5e 100644
+--- a/whatifs/data/story/LONG_LAW.md
++++ b/whatifs/data/story/LONG_LAW.md
+@@ -63,4 +63,4 @@ L11. THE DARE. Beside the hidden thing give one dare: "dare": {"claim": "one sen
+ L12. ONE TOUCH of the viewer's own day, one line only, within the first 45 seconds and after the first deed: the writer names its line number in the field "touch"; it is a touch, never the story. Example: "This morning the bus left without you."
+ L13. A CALM MOMENT INSIDE A FIGHT stands only with the danger already in the picture behind it: the viewer sees it before the figures do. Example: the storm is already in the picture behind the calm line.
+ L14. WHAT A LINE CALLS "it" MUST BE SEEN: a word, a power or a sound that does something flies, hits or bends something in the picture; never only said. Example: the blow hits the kettle.
+-L15. THE FIRST DEED: the first deed of the power, or the first impossible event without a power, is DONE by second 5; no line before it may explain (who he is, what the rule is, what happened before). A film may start in the middle of the danger and tell the how afterwards in at most 12 seconds. Example: the god's eyes are open in the first picture.
++L15. THE FIRST DEED: the first deed of the power, or the first impossible event without a power, is DONE by second 5; no line before it may explain (what the rule is, what happened before). A film may start in the middle of the danger and tell the how afterwards in at most 12 seconds. Example: the god's eyes are open in the first picture.
+diff --git a/whatifs/filmlaws.py b/whatifs/filmlaws.py
+index 86a0be29..d718bd58 100644
+--- a/whatifs/filmlaws.py
++++ b/whatifs/filmlaws.py
+@@ -58,7 +58,7 @@ SHORT_TEXT = "\n".join((
+     'L12. Of long films only: ONE TOUCH of the viewer\'s own day, one line only, within the first 45 s and after the first deed: the writer names its line number in the field "touch"; it is a touch, never the story.',
+     'L13. Of long films only: A CALM MOMENT INSIDE A FIGHT stands only with the danger already in the picture behind it: the viewer sees it before the figures do.',
+     'L14. Of long films only: WHAT A LINE CALLS "it" MUST BE SEEN: a word, a power or a sound that does something flies, hits or bends something in the picture; never only said.',
+-    'L15. THE FIRST DEED: the first deed of the power, or the first impossible event without a power, is DONE by second 5; no line before it may explain (who he is, what the rule is, what happened before). A film may start in the middle of the danger and tell the how afterwards in at most 12 seconds.',
++    'L15. THE FIRST DEED: the first deed of the power, or the first impossible event without a power, is DONE by second 5; no line before it may explain (what the rule is, what happened before). A film may start in the middle of the danger and tell the how afterwards in at most 12 seconds.',
+ ))
+ 
+ 
+@@ -207,9 +207,9 @@ def _three_steps(f):
+ 
+ 
+ def _explains_before_deed(l):
+-    """A line before the first deed may not explain: who he is, what the rule is, what happened before."""
++    """A line before the first deed may not explain: what the rule is, what happened before."""
+     t = _say(l)
+-    return bool(re.search(r"\b(?:the rule is|who he is|what happened before)\b", t))
++    return bool(re.search(r"\b(?:the rule is|what happened before)\b", t))
+ 
+ 
+ def _first_deed(f):
+@@ -223,7 +223,7 @@ def _first_deed(f):
+         out.append(f'{f.at(di)}: the first deed is done by second {FIRST_DEED_S:g}, not by second {f.T[di][0]:g}: move the proof line earlier so the deed is done by second {FIRST_DEED_S:g}')
+     for i in range(di):
+         if _explains_before_deed(f.lines[i]):
+-            out.append(f'{f.at(i)}: line {i} is before the first deed, so it may not explain (who he is, what the rule is, what happened before): move it after the deed')
++            out.append(f'{f.at(i)}: line {i} is before the first deed, so it may not explain (what the rule is, what happened before): move it after the deed')
+     return out
+ 
+ 
+diff --git a/whatifs/paintplan.py b/whatifs/paintplan.py
+index 968b57ef..38a0a1db 100644
+--- a/whatifs/paintplan.py
++++ b/whatifs/paintplan.py
+@@ -920,7 +920,7 @@ def copy_layers(layers):
+ 
+ 
+ FIRST_DEED_ORDER = ('Before you write a shot, say who does what in it that a deaf viewer would retell; no answer = another shot. '
+-                    'THE FIRST DEED is done by second 5; no line before it may explain (who he is, what the rule is, what happened before). ONE TOUCH is one line only, within the first 45 seconds and after the first deed; the writer names its line number in the field "touch". A CALM MOMENT inside a fight stands only with the danger already in the picture behind it. A word, a power or a sound that does something flies, hits or bends something in the picture; never only said.')      # for the planner of the shots, never for the painter of a sheet: words in a picture order get painted
++                    'THE FIRST DEED is done by second 5; no line before it may explain (what the rule is, what happened before). ONE TOUCH is one line only, within the first 45 seconds and after the first deed; the writer names its line number in the field "touch". A CALM MOMENT inside a fight stands only with the danger already in the picture behind it. A word, a power or a sound that does something flies, hits or bends something in the picture; never only said.')      # for the planner of the shots, never for the painter of a sheet: words in a picture order get painted
+ 
+ 
+ def shots_system(sheets_list, notes=None):
+diff --git a/whatifs/retell.py b/whatifs/retell.py
+new file mode 100644
+index 00000000..1d17ca9d
+--- /dev/null
++++ b/whatifs/retell.py
+@@ -0,0 +1,197 @@
++"""The stranger's retelling of the opening, before a voice or a picture is bought. See docs/CURRENT/SYSTEM.md."""
++import json
++
++FIELDS = ("who", "can", "rule", "how", "foe", "falls", "wait")      # the seven fields a stranger tells back
++GUESS = "GUESS"      # what a stranger writes where he would have to guess
++FIRST60_S = 60       # the opening the strangers read: the lines of the first 60 seconds
++MAX_CHANGED_LINES = 8       # the one mend may change at most this many lines of the first 60 seconds
++LENGTH_TOL = 0.15    # a changed line's words and seen together stay within this share of its length
++SECOND_MEND_ORDER = "The second mend order: say it outright in one short sentence, in the first 45 seconds."
++RETELL_ORDER = ("Answer ONLY with this JSON: {\"who\": ..., \"can\": ..., \"rule\": ..., \"how\": ..., "
++                  "\"foe\": ..., \"falls\": ..., \"wait\": ..., \"unclear\": [line numbers]}. "
++                  "Only what the film made clear; where you would have to guess, write GUESS.")
++PERSONAS = ("You are a tired adult at night. You have no strength left for this story but what the lines show.",
++            "You are a person whose second language this is. You work every word out.")
++PLAIN_LAW = ("PLAIN: while the first deed happens, one line of at most ten words says who is in danger and what he is to the hero; "
++              "this is no explanation. By second 15 one sentence a ten year old can repeat says the RULE. "
++              "By second 45 one sentence says what is coming and why the power may not be enough. "
++              "A line says one plain thing; no 'it', 'that', 'there' whose meaning stands in another line; "
++              "no riddle where a fact is needed.")
++
++
++def on():
++    """Is the retell step on (the cell RETELL_ON)?"""
++    from whatifs.core import S
++    return S("RETELL_ON", bool)
++
++
++def _say(l):
++    return " ".join(str((l or {}).get("say") or "").split())
++
++
++def _seconds(lines):
++    from whatifs import comicwrite as CW
++    T, end = CW.times(CW.estimate(lines))
++    return [T[i][0] if 0 <= i < len(T) else end for i in range(len(lines))]
++
++
++def numbered(lines):
++    """The lines of the first 60 seconds, each with its second, seen and say, numbered."""
++    out = []
++    sec = _seconds(lines)
++    for i, l in enumerate(lines):
++        s = sec[i] if i < len(sec) else FIRST60_S
++        if s < FIRST60_S:
++            say = _say(l)
++            seen = str(l.get("seen") or "").strip()
++            out.append(f"{i + 1}. second {s:g} s: {say}" + (f" [seen: {seen}]" if seen else ""))
++    return out
++
++
++def lines_text(lines):
++    return "THE LINES OF THE FIRST 60 SECONDS (each with its second, its seen and its say, numbered):\n" + "\n".join(numbered(lines))
++
++
++def truth_of(spine):
++    """The paper's own truth: hero, wish or rule, foe, ways out and the promise, taken from the spine."""
++    people = spine.get("people") or []
++    hero = str((people[0] or {}).get("name") or "hero").strip()
++    foe = next((str(p.get("name") or "").strip() for p in people[1:] if str(p.get("name") or "").strip()), "")
++    ways = [str(w.get("way") or "").strip() for w in (spine.get("ways_out") or []) if isinstance(w, dict) and str(w.get("way") or "").strip()]
++    falls = str(((spine.get("gives_up") or {}).get("what")) or "").strip()
++    rule = str(spine.get("rule") or spine.get("want") or "").strip()
++    return {"hero": hero, "wish": str(spine.get("want") or "").strip(), "rule": rule,
++            "foe": foe or (ways[0] if ways else ""), "ways_out": ways, "falls": falls, "promise": ""}
++
++
++def asked_of(truth):
++    """The fields the spine has: foe and falls are not asked where there is no foe."""
++    f = list(FIELDS)
++    if not truth.get("foe"):
++        f = [x for x in f if x not in ("foe", "falls")]
++    return f
++
++
++def read_stranger(d):
++    """A stranger's answer: the seven fields and the line numbers he named unclear."""
++    if not isinstance(d, dict): raise ValueError("a stranger's answer is not an object")
++    out = {}
++    for k in FIELDS:
++        v = d.get(k)
++        if not isinstance(v, str) or not v.strip(): raise ValueError(f"a stranger's {k} is not text")
++        out[k] = " ".join(v.split())
++    if "unclear" not in d: raise ValueError("a stranger's answer has no unclear")
++    u = d["unclear"]
++    if not isinstance(u, list): raise ValueError("unclear is not a list")
++    out["unclear"] = sorted({int(x) for x in u if isinstance(x, int)})
++    return out
++
++
++def read_marks(d):
++    """The judge's marks: per stranger, per field, right, wrong or guess."""
++    if not isinstance(d, dict) or not isinstance(d.get("marks"), list): raise ValueError("the judge's answer has no marks")
++    marks = [dict() for _ in range(2)]
++    for x in d["marks"]:
++        if not isinstance(x, dict): raise ValueError("a mark is not an object")
++        s, f, v = x.get("s"), x.get("f"), x.get("v")
++        if s not in (0, 1) or f not in FIELDS or v not in ("right", "wrong", "guess"):
++            raise ValueError(f"a mark is not {s} {f} {v}")
++        marks[s][f] = v
++    return {"marks": {s: marks[s] for s in (0, 1)}}
++
++
++def _judge_prompt(two, truth, asked):
++    parts = ["THE TWO ANSWERS (the strangers read only the lines of the first 60 seconds)"]
++    parts += [json.dumps(a) for a in two]
++    parts.append("THE TRUTH (the paper's own: hero, wish or rule, foe, ways out, the promise of the title)")
++    parts.append(json.dumps(truth))
++    parts.append("Mark each of the seven fields of each stranger: right when it is what the truth says, wrong when it is not, guess when it says GUESS or names a line unclear.")
++    parts.append("Answer ONLY with this JSON: {\"marks\": [{\"s\": 0 or 1, \"f\": one of " + ", ".join(asked) + ", \"v\": right, wrong or guess}]}")
++    return "\n\n".join(parts)
++
++
++def _line_len(l):
++    return len((_say(l).split() + str(l.get("seen") or "").split()))
++
++
++def _mend_prompt(lines, lost, two, truth):
++    shown = "THE LINES\n" + json.dumps([dict(l, i=i) for i, l in enumerate(lines)])
++    named = "WHAT THE STRANGERS NAMED\n" + "\n\n".join(json.dumps(a) for a in two)
++    truths = "THE TRUTH\n" + json.dumps(truth)
++    lost_s = "THE LOST FIELDS\n" + (", ".join(lost) if lost else "none")
++    cons = ("CHANGE AT MOST " + str(MAX_CHANGED_LINES) + " LINES OF THE FIRST 60 SECONDS; "
++            "FOR A CHANGED LINE THE TOTAL WORDS OF ITS say AND SEEN TOGETHER STAY WITHIN "
++            + str(LENGTH_TOL * 100).rstrip("0").rstrip(".") + "% OF THE ORIGINAL; "
++            "CHANGE NOTHING ELSE.")
++    return "\n\n".join([shown, named, truths, lost_s, "THE LAW OF THE LINES\n" + PLAIN_LAW, cons])
++
++
++def _mend_applies(lines, got):
++    """The mended lines: a line the writer gave one replacement for stands in its place; nothing else changes."""
++    out = list(lines)
++    for i, to in got.items():
++        if not isinstance(i, str) or not i.isdigit() or not 0 <= int(i) < len(lines): continue
++        if len(to) != 1: continue
++        new = to[0]
++        old = lines[int(i)]
++        if _line_len(new) and abs(_line_len(new) - _line_len(old)) > LENGTH_TOL * _line_len(old):
++            continue      # a changed line's words and seen together stay within 15 percent
++        out[int(i)] = new
++    return out
++
++
++def _first60_changed(lines, new):
++    T = _seconds(lines)
++    return [i for i in range(len(lines)) if lines[i] is not new[i] and (T[i] if i < len(T) else FIRST60_S) < FIRST60_S]
++
++
++def _lost_of(asked, marks):
++    return [f for f in asked if not any(marks[s].get(f) == "right" for s in (0, 1))]
++
++
++def make(lines, spine, purse, ask, book):
++    """The retell step: two strangers, one judge, one mend and one more stranger when a field is lost."""
++    from whatifs import comicwrite as CW
++    two = []
++    for role, step in (("gem_pro", "retell_a"), ("story_reader", "retell_b")):
++        system = PERSONAS[0 if role == "gem_pro" else 1] + "\n" + RETELL_ORDER
++        prompt = lines_text(lines) + "\n" + RETELL_ORDER
++        two.append(CW.ask_read(purse, ask, step, system, prompt, read_stranger, role=role))
++    truth = truth_of(spine)
++    asked = asked_of(truth)
++    prompt_j = _judge_prompt(two, truth, asked)
++    system_j = RETELL_ORDER + "\n" + PERSONAS[1]
++    marks = CW.ask_read(purse, ask, "retell_judge", system_j, prompt_j, read_marks, role="story_reader")["marks"]
++    lost = _lost_of(asked, marks)
++    unclear = sorted(set(two[0]["unclear"]) & set(two[1]["unclear"]))
++    if not lost and not unclear:
++        return {"lines": lines, "retell": {}}
++    # ONE mend through the existing mend road (read_mends)
++    n = len(lines)
++    prompt = _mend_prompt(lines, lost, two, truth)
++    system_m = CW._system(CW.MEND, power=CW._power_film(spine))
++    got = book.get("retell_mend", purse, lambda: CW.ask_read(purse, ask, "mend", system_m, prompt, CW.read_mends(n)))
++    lines2 = _mend_applies(lines, got)
++    if len(_first60_changed(lines, lines2)) > MAX_CHANGED_LINES:
++        lines2 = list(lines)      # the mend changed too many lines of the first 60 seconds
++    # ONE stranger again
++    system0 = PERSONAS[0] + "\n" + RETELL_ORDER
++    prompt0 = lines_text(lines2) + "\n" + RETELL_ORDER
++    again = CW.ask_read(purse, ask, "retell_c", system0, prompt0, read_stranger, role="gem_pro")
++    still = [f for f in lost if again[f] == GUESS]
++    lines3 = lines2
++    if still:
++        prompt2 = _mend_prompt(lines2, still, [again], truth) + "\n" + SECOND_MEND_ORDER
++        got2 = book.get("retell_mend2", purse, lambda: CW.ask_read(purse, ask, "mend", system_m, prompt2, CW.read_mends(n)))
++        lines3 = _mend_applies(lines2, got2)
++    record = {"lost": still, "unclear": unclear}
++    if still:
++        record["lesson"] = lesson_line(record)
++    return {"lines": lines3, "retell": record}
++
++
++def lesson_line(record):
++    """The one line the lesson road gets for what stayed lost."""
++    lost = (record or {}).get("lost") or []
++    if not lost: return ""
++    return "the retell of the opening: " + ", ".join(lost) + " stayed lost, said in one short sentence in the first 45 seconds"

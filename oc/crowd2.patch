@@ -1,0 +1,551 @@
+diff --git a/tests/test_crowd_height_27dec.py b/tests/test_crowd_height_27dec.py
+new file mode 100644
+index 0000000..ea4b1c6
+--- /dev/null
++++ b/tests/test_crowd_height_27dec.py
+@@ -0,0 +1,350 @@
++"""CROWD LAW (27 Dec 2026, revised): a crowd figure (simple, blocky, no ink line, made for far away) is never nearer to the camera
++than the nearest figure of the cast in the picture (depth along the line of sight, at the shot's first, middle and last camera) and
++never taller in the picture than CROWD_CAST_FACTOR = 1.0 times the tallest cast figure in it, his full height counted, soles to the
++top of the head, even where an edge cuts him. In a picture without a figure of the cast: at most CROWD_NO_CAST_TALLEST = 0.55. Never
++over CROWD_ABSOLUTE_TALLEST = 0.85. Too near or too tall: moved back along the camera's line of sight to the nearest free ground spot
++within 6 m, else left out of that shot; one on a seat is never moved. The decision is once per shot; paper.js names moved/out by
++shot. Node runs the stage's own sums."""
++import json, math, pathlib, re, shutil, subprocess
++
++import pytest
++
++from whatifs import comicwrite as CW, stagerows as SR, stagewrite as ST
++
++S = pathlib.Path(__file__).resolve().parents[1] / "whatifs" / "stage"
++STUB = ("const stub=()=>new Proxy(function(){},{get:(t,k)=>k==='width'?0:k==='measureText'?()=>({width:100}):k===Symbol.toPrimitive?()=>0:stub(),set:()=>true,apply:()=>stub()});"
++        "globalThis.document={createElement:()=>({width:1,height:1,getContext:()=>stub(),style:{},addEventListener(){}})};")
++
++
++def js(body, **data):
++    if not shutil.which("node"): pytest.skip("node is not installed")
++    code = (STUB + f"const S=await import({json.dumps((S / 'shot.js').as_uri())}); const PC=await import({json.dumps((S / 'people_crowd.js').as_uri())});"
++            f" const D={json.dumps(data)}; const out=await (async()=>{{ {body} }})(); console.log(JSON.stringify(out))")
++    r = subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, timeout=600, cwd=str(S))
++    assert r.returncode == 0, (r.stderr + r.stdout)[-1800:]
++    return json.loads(r.stdout.strip().splitlines()[-1])
++
++
++D0 = {"dir": str(S), "three": (S / "node_modules" / "three" / "build" / "three.module.js").as_uri()}
++
++SNAP = r"""
++const snapOf = (cr, cams) => cr.people.map((p, j) => { const was = p.hidden; p.hidden = false; const Q = PC.poseAt(p, 0);
++  const J = PC.poseBones(cr.skin.mats[j], p.R, Q); const lo = Math.min(Q.fL?.y ?? 0, Q.fR?.y ?? 0);
++  const m = {x: Q.x, z: Q.z, k: p.R.D.k, y: lo, h: J.head.y + 0.16 * p.R.D.k - lo}; p.hidden = was;
++  return {...m, hidden: !!was, seat: p.seat ? {x: p.seat.x, z: p.seat.z} : null, shares: cams.map(c => S.crowdShare(c, m, 16/9)), depths: cams.map(c => S.crowdDepth(c, m))}; });
++const shareOf = v => v === null ? Infinity : v;
++"""
++
++# ------------------------------------------------------------------ the measure itself (shot.js sums; recomputed here in plain sums)
++
++
++def plain_share(c, x, z, k=1.0, h=1.82):
++    f = [b - a for a, b in zip(c["p"], c["look"])]; n = math.sqrt(sum(v * v for v in f)); f = [v / n for v in f]
++    w = math.hypot(f[0], f[2]) or 1e-9; r = [-f[2] / w, f[0] / w]; u = [-r[1] * f[1], w, r[0] * f[1]]
++    t = math.tan(math.radians(c["fov"] / 2))
++    ys = []
++    for yy in (0.0, h):
++        d = [x - c["p"][0], yy - c["p"][1], z - c["p"][2]]; dep = sum(a * b for a, b in zip(d, f))
++        ys.append(0.5 + (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / dep / t / 2)
++    return ys[1] - ys[0]
++
++
++def plain_depth(c, x, z, k=1.0, h=1.82, y=0.0):
++    f = [b - a for a, b in zip(c["p"], c["look"])]; n = math.sqrt(sum(v * v for v in f)); f = [v / n for v in f]
++    return sum(a * b for a, b in zip([x - c["p"][0], y + h / 2 - c["p"][1], z - c["p"][2]], f))
++
++
++def test_the_share_is_soles_to_crown_even_when_an_edge_cuts_him():
++    assert SR.CROWD_CAST_FACTOR == 1.0 and SR.CROWD_NO_CAST_TALLEST == 0.55 and SR.CROWD_ABSOLUTE_TALLEST == 0.85
++    assert not hasattr(SR, "CROWD_TALLEST")                       # the old constant is renamed for what the numbers now are
++    src = (S / "shot.js").read_text(encoding="utf-8")
++    for name, want in (("CROWD_CAST_FACTOR", SR.CROWD_CAST_FACTOR), ("CROWD_NO_CAST_TALLEST", SR.CROWD_NO_CAST_TALLEST), ("CROWD_ABSOLUTE_TALLEST", SR.CROWD_ABSOLUTE_TALLEST)):
++        assert float(re.search(rf"{name} = ([0-9.]+)", src).group(1)) == want, name
++    cam = {"p": [0, 1.5, 4], "look": [0, 1.4, 0], "fov": 35}
++    got = js(r"""
++      const c = D.cam;
++      const at = (x, z, k=1, h) => S.crowdShare(c, {x, z, k, y: 0, ...(h ? {h} : {})}, 16/9);
++      return {near: at(0, 0), far: at(0, -6), cut: at(0, 2.5), behind: at(0, 5), beside: at(8, 0), lens: at(0, 3.95),
++              cast: S.CROWD_CAST_FACTOR, noCast: S.CROWD_NO_CAST_TALLEST, absolute: S.CROWD_ABSOLUTE_TALLEST,
++              depthNear: S.crowdDepth(c, {x: 0, z: 0, k: 1, y: 0}), depthFar: S.crowdDepth(c, {x: 0, z: -6, k: 1, y: 0})};
++    """, cam=cam)
++    assert (got["cast"], got["noCast"], got["absolute"]) == (SR.CROWD_CAST_FACTOR, SR.CROWD_NO_CAST_TALLEST, SR.CROWD_ABSOLUTE_TALLEST), got
++    assert got["near"] > SR.CROWD_NO_CAST_TALLEST and abs(got["near"] - plain_share(cam, 0, 0)) < 1e-9, got
++    assert 0 < got["far"] <= SR.CROWD_NO_CAST_TALLEST and abs(got["far"] - plain_share(cam, 0, -6)) < 1e-9, got
++    assert got["cut"] > 1.0 and abs(got["cut"] - plain_share(cam, 0, 2.5)) < 1e-9, got   # past both edges: the full height still counts
++    assert abs(got["depthNear"] - plain_depth(cam, 0, 0)) < 1e-9 and abs(got["depthFar"] - plain_depth(cam, 0, -6)) < 1e-9, got
++    assert got["depthFar"] > got["depthNear"], got               # along the line of sight, not across the ground
++    assert got["behind"] == 0 and got["beside"] == 0 and got["lens"] == float("inf") if got["lens"] is not None else got["lens"] is None, got
++
++
++# ------------------------------------------------------------------ the street: twelve behind the hero, and three in front of him
++
++
++def test_a_street_of_twelve_behind_the_hero_keeps_everybody():
++    out = js(SNAP + r"""
++      const THREE = await import(D.three);
++      const shot = {kind:'scene', light:'day', from:0, to:100, camera:{view:'front',on:'hero',size:'whole',move:'still'},
++                    who:[{person:'hero',spot:'c',to_spot:null,action:'talk',target:null,faces:'you',face:'calm',holds:null}], things:[], beats:[]};
++      const P = {fps:25, place:'street', shots:[shot], crowd:[{n:12, deed:'stand', seed:7}], said:[]};
++      async function setup() { const K = (await import(D.dir + '/place_street.js')).place(); const sc = new THREE.Scene();
++        return {K, EX: await PC.stageExtras(P, K, sc)}; }
++      // from far the crowd is made and nobody stands elsewhere: that ground is where without this law they stand
++      let {K, EX} = await setup();
++      const far = {p:[0,1.6,16], look:[0,1.3,0], fov:42};
++      EX.frame(shot, 0, 0, far, {}, () => far, 16/9);
++      const H = K.spots.c, hero = {x: H.x, z: H.z, k: 1, y: 0};
++      // the same street from just south of the hero, nearer still at the shot's last moment: every crowd figure is behind him
++      const cams = [3.8, 3.5, 3.2].map(d => ({p:[H.x,1.5,H.z+d], look:[H.x,1.35,H.z], fov:42}));
++      const before = snapOf(EX.made['scene-crowd'][0], cams);
++      const heroShares = cams.map(c => S.crowdShare(c, hero, 16/9)), heroDepths = cams.map(c => S.crowdDepth(c, hero));
++      ({EX} = await setup());
++      EX.frame(shot, 0, 0, cams[0], {}, u => cams[u === 0 ? 0 : u === 1 ? 1 : 2], 16/9);
++      const cr = EX.made['scene-crowd'][0];
++      const atFirst = snapOf(cr, cams);
++      EX.frame(shot, 0, 3.9, cams[1], {}, u => cams[u === 0 ? 0 : u === 1 ? 1 : 2], 16/9);
++      const atLast = snapOf(cr, cams);
++      const pick = m => ({x: m.x, z: m.z, hidden: m.hidden, shares: m.shares, depths: m.depths});
++      return {base: before.map(m => ({x: m.x, z: m.z})), before: before.map(pick), heroShares, heroDepths,
++              tallClose: JSON.parse(JSON.stringify(EX.tall)), atFirst: atFirst.map(pick), atLast: atLast.map(pick)};
++    """, **D0)
++    hs, hd = out["heroShares"], out["heroDepths"]
++    tall_in_picture = [m for m in out["before"] if any(s and s > 0.36 for s in m["shares"])]
++    assert len(tall_in_picture) >= 3, out["before"]           # the old 0.36 law would have emptied this street
++    for m in out["before"]:
++        for s, d, hsh, hdep in zip(m["shares"], m["depths"], hs, hd):
++            if s:
++                assert d >= hdep - 1e-9 and s <= SR.CROWD_CAST_FACTOR * hsh + 1e-9 and s <= SR.CROWD_ABSOLUTE_TALLEST + 1e-9, (m, hs, hd)
++    assert out["tallClose"] == {"0": {"moved": 0, "out": 0}}, out["tallClose"]   # all twelve stay
++    assert [(m["x"], m["z"]) for m in out["atFirst"]] == [(m["x"], m["z"]) for m in out["base"]]   # the same ground as without this law
++    assert [m["shares"] for m in out["atFirst"]] == [m["shares"] for m in out["before"]]           # the same picture
++    assert all(not m["hidden"] for m in out["atFirst"]), out["atFirst"]
++    assert out["atFirst"] == out["atLast"]                    # one decision for the whole shot: first frame and last agree
++    paper = (S / "paper.js").read_text(encoding="utf-8")
++    assert "crowd_tall shot" in paper and "crowd_moved" in paper and "crowd_out" in paper   # the runner's report names both counts by shot
++
++
++def test_three_between_the_camera_and_the_hero_are_moved_or_left_out():
++    out = js(SNAP + r"""
++      const THREE = await import(D.three);
++      const shot = {kind:'scene', light:'day', from:0, to:100, camera:{view:'front',on:'hero',size:'whole',move:'still'},
++                    who:[{person:'hero',spot:'c',to_spot:null,action:'talk',target:null,faces:'you',face:'calm',holds:null}], things:[], beats:[]};
++      const P = {fps:25, place:'street', shots:[shot], crowd:[{n:3, deed:'stand', seed:11}], said:[]};
++      async function setup() { const K = (await import(D.dir + '/place_street.js')).place(); const sc = new THREE.Scene();
++        return {K, EX: await PC.stageExtras(P, K, sc)}; }
++      let {K, EX} = await setup();
++      const far = {p:[0,1.6,16], look:[0,1.3,0], fov:42};
++      EX.frame(shot, 0, 0, far, {}, () => far, 16/9);
++      const H = K.spots.c, hero = {x: H.x, z: H.z, k: 1, y: 0};
++      const cams = [3.8, 3.5, 3.2].map(d => ({p:[H.x,1.5,H.z-d], look:[H.x,1.35,H.z], fov:42}));   // north of the hero, looking south at him
++      const before = snapOf(EX.made['scene-crowd'][0], cams);
++      const heroShares = cams.map(c => S.crowdShare(c, hero, 16/9)), heroDepths = cams.map(c => S.crowdDepth(c, hero));
++      ({EX} = await setup());
++      EX.frame(shot, 0, 0, cams[0], {}, u => cams[u === 0 ? 0 : u === 1 ? 1 : 2], 16/9);
++      const atFirst = snapOf(EX.made['scene-crowd'][0], cams);
++      EX.frame(shot, 0, 3.9, cams[1], {}, u => cams[u === 0 ? 0 : u === 1 ? 1 : 2], 16/9);
++      const atLast = snapOf(EX.made['scene-crowd'][0], cams);
++      const pick = m => ({x: m.x, z: m.z, hidden: m.hidden, shares: m.shares, depths: m.depths});
++      return {base: before.map(m => ({x: m.x, z: m.z})), before: before.map(pick), heroShares, heroDepths,
++              tall: JSON.parse(JSON.stringify(EX.tall)), atFirst: atFirst.map(pick), atLast: atLast.map(pick)};
++    """, **D0)
++    hs, hd = out["heroShares"], out["heroDepths"]
++    assert len(out["before"]) == 3, out["before"]
++    for m in out["before"]:                                   # all three start in the picture, between camera and hero, at every moment
++        assert all(s for s in m["shares"]) and all(d < hdep for d, hdep in zip(m["depths"], hd)), (m, hd)
++    tall = out["tall"]["0"]
++    assert tall["moved"] + tall["out"] == 3, tall             # the law accounts for all three
++    for m, b in zip(out["atFirst"], out["base"]):
++        moved = math.dist((m["x"], m["z"]), (b["x"], b["z"])) > 0.1
++        assert moved or m["hidden"], (m, b)                   # moved back, or left out
++        if not m["hidden"]:
++            assert all((not s) or (d >= hdep - 1e-9 and s <= SR.CROWD_CAST_FACTOR * hsh + 1e-9 and s <= SR.CROWD_ABSOLUTE_TALLEST + 1e-9)
++                       for s, d, hsh, hdep in zip(m["shares"], m["depths"], hs, hd)), m
++    assert out["atFirst"] == out["atLast"]                    # one decision for the whole shot
++
++
++def test_never_over_085_even_behind_a_taller_hero():
++    out = js(SNAP + r"""
++      const THREE = await import(D.three);
++      const shot = {kind:'scene', light:'day', from:0, to:100, camera:{view:'front',on:'hero',size:'whole',move:'still'},
++                    who:[{person:'hero',spot:'c',to_spot:null,action:'talk',target:null,faces:'you',face:'calm',holds:null}], things:[], beats:[]};
++      const P = {fps:25, place:'street', shots:[shot], crowd:[{n:12, deed:'stand', seed:7}], said:[]};
++      async function setup() { const K = (await import(D.dir + '/place_street.js')).place(); const sc = new THREE.Scene();
++        return {K, EX: await PC.stageExtras(P, K, sc)}; }
++      let {K, EX} = await setup();
++      const far = {p:[0,1.6,16], look:[0,1.3,0], fov:42};
++      EX.frame(shot, 0, 0, far, {}, () => far, 16/9);
++      const H = K.spots.c, hero = {x: H.x, z: H.z, k: 1, y: 0};
++      const cams = [{p:[H.x,1.5,H.z+2.0], look:[H.x,1.35,H.z], fov:35}];
++      const before = snapOf(EX.made['scene-crowd'][0], cams);
++      const heroShares = cams.map(c => S.crowdShare(c, hero, 16/9)), heroDepths = cams.map(c => S.crowdDepth(c, hero));
++      ({EX} = await setup());
++      EX.frame(shot, 0, 0, cams[0], {}, () => cams[0], 16/9);
++      const after = snapOf(EX.made['scene-crowd'][0], cams);
++      const pick = m => ({x: m.x, z: m.z, hidden: m.hidden, shares: m.shares, depths: m.depths});
++      return {before: before.map(pick), after: after.map(pick), heroShares, heroDepths, tall: JSON.parse(JSON.stringify(EX.tall))};
++    """, **D0)
++    hs, hd = out["heroShares"], out["heroDepths"]
++    over = [i for i, m in enumerate(out["before"]) if any(s and s > SR.CROWD_ABSOLUTE_TALLEST for s in m["shares"])]
++    assert len(over) >= 3, out["before"]
++    assert all((not s) or s < hsh for m in out["before"] for s, hsh in zip(m["shares"], hs)), out["before"]   # the hero is taller than all of them: only the absolute cap binds
++    tall = out["tall"]["0"]
++    assert tall["moved"] + tall["out"] == len(over), tall
++    for i in over:
++        b, m = out["before"][i], out["after"][i]
++        assert m["hidden"] or math.dist((m["x"], m["z"]), (b["x"], b["z"])) > 0.1, (i, b, m)
++    for m in out["after"]:
++        if not m["hidden"]:
++            assert all(s is None or s <= SR.CROWD_ABSOLUTE_TALLEST + 1e-9 for s in m["shares"]), m
++
++
++def test_with_no_cast_in_the_picture_none_over_055_and_somebody_is_moved_back():
++    out = js(SNAP + r"""
++      const THREE = await import(D.three);
++      const shot = {kind:'scene', light:'day', from:0, to:100, camera:{view:'front',on:'hero',size:'whole',move:'still'}, who:[], things:[], beats:[]};
++      const P = {fps:25, place:'park', shots:[shot], crowd:[{n:12, deed:'stand', seed:3}], said:[]};
++      async function setup() { const K = (await import(D.dir + '/place_park.js')).place(); const sc = new THREE.Scene();
++        return await PC.stageExtras(P, K, sc); }
++      let EX = await setup();
++      const far = {p:[0,1.6,18], look:[0,1.2,0], fov:42};
++      EX.frame(shot, 0, 0, far, {}, () => far, 16/9);
++      const base = snapOf(EX.made['scene-crowd'][0], [far]).map(m => ({x: m.x, z: m.z}));
++      const f = base[0];
++      const close = {p:[f.x,1.5,f.z+2.6], look:[f.x,1.35,f.z], fov:35};
++      const before = snapOf(EX.made['scene-crowd'][0], [close]).map(m => m.shares);
++      EX = await setup();
++      EX.frame(shot, 0, 0, close, {}, () => close, 16/9);
++      return {base, cam: close, before, tall: JSON.parse(JSON.stringify(EX.tall)), people: snapOf(EX.made['scene-crowd'][0], [close])};
++    """, **D0)
++    tall = out["tall"]["0"]; base, cam, people = out["base"], out["cam"], out["people"]
++    assert any(s and s > SR.CROWD_NO_CAST_TALLEST for shares in out["before"] for s in shares), out["before"]   # somebody starts over the no-cast cap
++    moved = [i for i, m in enumerate(people) if math.dist((m["x"], m["z"]), (base[i]["x"], base[i]["z"])) > 0.1]
++    assert tall["moved"] >= 1 and moved, (tall, moved)
++    for i in moved:                                            # back along the line of sight, away from the camera, still on the ground of the park
++        m, b = people[i], base[i]
++        assert (m["x"] - b["x"]) * (b["x"] - cam["p"][0]) + (m["z"] - b["z"]) * (b["z"] - cam["p"][2]) > 0, (i, b, m)
++        assert math.dist((m["x"], m["z"]), (b["x"], b["z"])) <= 6.0 + 1e-9, (i, b, m)
++    for m in people:
++        if not m["hidden"]:
++            assert all((s is None or s <= SR.CROWD_NO_CAST_TALLEST + 1e-9) for s in m["shares"]), m
++
++
++def test_cast_in_the_shot_but_not_in_the_picture_is_still_no_cast_in_the_picture():
++    out = js(SNAP + r"""
++      const THREE = await import(D.three);
++      const shot = {kind:'scene', light:'day', from:0, to:100, camera:{view:'front',on:'hero',size:'whole',move:'still'},
++                    who:[{person:'hero',spot:'c',to_spot:null,action:'talk',target:null,faces:'you',face:'calm',holds:null}], things:[], beats:[]};
++      const P = {fps:25, place:'street', shots:[shot], crowd:[{n:12, deed:'stand', seed:7}], said:[]};
++      async function setup() { const K = (await import(D.dir + '/place_street.js')).place(); const sc = new THREE.Scene();
++        return {K, EX: await PC.stageExtras(P, K, sc)}; }
++      let {K, EX} = await setup();
++      const far = {p:[0,1.6,16], look:[0,1.3,0], fov:42};
++      EX.frame(shot, 0, 0, far, {}, () => far, 16/9);
++      const base = snapOf(EX.made['scene-crowd'][0], [far]);
++      const f = base[0];
++      const close = {p:[f.x,1.5,f.z+2.6], look:[f.x,1.35,f.z], fov:35};
++      const heroShare = S.crowdShare(close, {x: K.spots.c.x, z: K.spots.c.z, k: 1, y: 0}, 16/9);
++      const before = snapOf(EX.made['scene-crowd'][0], [close]);
++      ({EX} = await setup());
++      EX.frame(shot, 0, 0, close, {}, () => close, 16/9);
++      const after = snapOf(EX.made['scene-crowd'][0], [close]);
++      const pick = m => ({x: m.x, z: m.z, hidden: m.hidden, shares: m.shares});
++      return {heroShare, before: before.map(pick), after: after.map(pick), tall: JSON.parse(JSON.stringify(EX.tall))};
++    """, **D0)
++    assert out["heroShare"] == 0, out                         # the hero is in the shot, but not in this picture
++    over = [i for i, m in enumerate(out["before"]) if any(s and s > SR.CROWD_NO_CAST_TALLEST for s in m["shares"])]
++    assert over, out["before"]
++    tall = out["tall"]["0"]
++    assert tall["moved"] + tall["out"] == len(over), tall
++    for i in over:
++        b, m = out["before"][i], out["after"][i]
++        assert m["hidden"] or math.dist((m["x"], m["z"]), (b["x"], b["z"])) > 0.1, (i, b, m)
++    for m in out["after"]:
++        if not m["hidden"]:
++            assert all(s is None or s <= SR.CROWD_NO_CAST_TALLEST + 1e-9 for s in m["shares"]), m
++
++
++def test_a_sitter_is_never_moved_only_left_out_or_kept():
++    out = js(SNAP + r"""
++      const THREE = await import(D.three);
++      async function run(mode) {
++        const K = (await import(D.dir + '/place_bus.js')).place(); const sc = new THREE.Scene();
++        const shot = {kind:'scene', light:'day', from:0, to:100, camera:{view:'front',on:'hero',size:'whole',move:'still'},
++                      who:[{person:'hero',spot:'aisle1',to_spot:null,action:'talk',target:null,faces:'you',face:'calm',holds:null}], things:[], beats:[]};
++        const P = {fps:25, place:'bus', shots:[shot], said:[]};
++        if (mode === 'life') P.crowd = [{n:12, deed:'sit'}]; else shot.crowd = [{n:12, deed:'sit'}];
++        const EX = await PC.stageExtras(P, K, sc);
++        const hero = {x: K.spots.aisle1.x, z: K.spots.aisle1.z, k: 1, y: 0};
++        const people0 = {hero:{x:K.spots.aisle1.x, z:K.spots.aisle1.z}};
++        const pick = S.picks([{cam:{...shot.camera}, people:people0, things:{}, say:[]}], K.views, 16/9)[0];
++        const c = S.camera({...shot.camera}, K.views, people0, {}, 16/9, 0, null, pick);
++        EX.frame(shot, 0, 0, c, {}, () => c, 16/9);
++        const key = mode === 'life' ? 'scene-crowd' : 'crowd-0';
++        return {heroShare: S.crowdShare(c, hero, 16/9), heroDepth: S.crowdDepth(c, hero),
++                tall: JSON.parse(JSON.stringify(EX.tall)), people: snapOf(EX.made[key][0], [c])};
++      }
++      return {life: await run('life'), asked: await run('asked')};
++    """, **D0)
++    for mode in ("life", "asked"):                            # seat sitters follow the same law, asked for or put there by the place
++        one, hs, hd = out[mode], out[mode]["heroShare"], out[mode]["heroDepth"]
++        def violates(m):
++            s, d = m["shares"][0], m["depths"][0]
++            return bool(s) and (s > SR.CROWD_ABSOLUTE_TALLEST or s > SR.CROWD_CAST_FACTOR * hs or d < hd)
++        bad = [i for i, m in enumerate(one["people"]) if violates(m)]
++        tall = one["tall"]["0"]
++        assert bad, (mode, one)                               # somebody on a seat does break the law here
++        assert tall["moved"] == 0 and tall["out"] == len(bad), (mode, tall, bad)
++        for i, m in enumerate(one["people"]):
++            assert m["seat"] and math.dist((m["x"], m["z"]), (m["seat"]["x"], m["seat"]["z"])) < 0.05, m   # still on his seat
++            if i in bad: assert m["hidden"], (mode, i, m)     # a sitter who breaks the law is left out, never moved
++            if not m["hidden"]: assert not violates(m), (mode, i, m)
++            if mode == "asked": assert m["hidden"] == violates(m), (i, m)   # asked-for sitters: no other sieve hides them here
++        if mode == "asked":
++            assert any(not m["hidden"] and m["shares"][0] and m["shares"][0] > 0.36 for m in one["people"]), one["people"]   # behind the hero, a sitter taller than the old 0.36 stays
++
++
++def test_a_scene_without_a_crowd_is_untouched():
++    out = js(r"""
++      const THREE = await import(D.three);
++      const K = (await import(D.dir + '/place_street.js')).place(); const sc = new THREE.Scene();
++      const shot = {kind:'scene', light:'day', from:0, to:100, camera:{view:'front',on:'hero',size:'whole',move:'still'},
++                    who:[{person:'hero',spot:'c',to_spot:null,action:'talk',target:null,faces:'you',face:'calm',holds:null}], things:[], beats:[]};
++      const EX = await PC.stageExtras({fps:25, place:'street', shots:[shot], said:[]}, K, sc);
++      const c = K.views.front;
++      EX.frame(shot, 0, 0, c, {}, () => c, 16/9);
++      return {made: Object.keys(EX.made), tall: EX.tall};
++    """, **D0)
++    assert out["made"] == [] and out["tall"] == {}, out
++
++
++# ------------------------------------------------------------------ the writer's line and the fault before drawing
++
++
++def _row(size="waist", where="near"):
++    lines = [CW.read_line({"say": "hero waits here a while", "who": "hero", "place": "street"})]
++    rooms = [{"place": "street", "set": "street"}]
++    crowd = {"n": 3, "deed": "stand"}
++    if where: crowd["where"] = where
++    row = {"line": 0, "word": 0, "kind": "scene", "place": "street", "set": "street", "light": "day",
++           "camera": {"view": "front", "on": "hero", "size": size, "move": "still"},
++           "who": [{"person": "hero", "spot": SR.spots_of("street")[0], "to_spot": None, "action": "talk", "target": None, "faces": "you", "face": "calm", "holds": None}],
++           "things": [], "insert": None, "beats": [], "wants": "x", "sound": "", "crowd": [crowd]}
++    return ST.norm(row, lines, rooms, {"hero", "nina"}), lines, rooms
++
++
++def test_the_writer_is_told_that_a_crowd_is_always_behind_the_cast():
++    assert SR.CROWD_LINE in ST.shots_system({"hero"})
++    assert "named figures of the cast" in SR.CROWD_LINE and "a crowd is always behind them" in SR.CROWD_LINE
++
++
++def test_a_near_crowd_in_a_close_or_waist_shot_is_a_fault():
++    sentence = "a crowd placed near the camera in a waist shot: people near the camera are named figures of the cast, a crowd is always behind them"
++    r, lines, rooms = _row("waist")
++    assert r["crowd"] == [{"n": 3, "deed": "stand", "where": "near"}]          # clean keeps the placement, so the fault can see it
++    assert ST.row_faults(r, lines, {"hero", "nina"}, rooms) == [sentence]
++    for size in ("close", "face"):
++        r, lines, rooms = _row(size)
++        assert any("a crowd placed near the camera" in f and "figures of the cast" in f for f in ST.row_faults(r, lines, {"hero", "nina"}, rooms)), size
++    r, lines, rooms = _row("whole")
++    assert ST.row_faults(r, lines, {"hero", "nina"}, rooms) == []
++    r, lines, rooms = _row("waist", where=None)
++    assert ST.row_faults(r, lines, {"hero", "nina"}, rooms) == []              # the same crowd, not placed near: no fault
+diff --git a/whatifs/stage/paper.js b/whatifs/stage/paper.js
+index 2f114ed..59e2705 100644
+--- a/whatifs/stage/paper.js
++++ b/whatifs/stage/paper.js
+@@ -243,5 +243,6 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
+   const shut = {}, hides = ({ s, i, c }, t) => { if (!c) return; const hands = s.who.flatMap(p => { const J = F[p.person].J; return J ? ['L', 'R'].map(k => J['arm' + k].wr.clone().addScaledVector(J['arm' + k].hd, 0.08).toArray()) : []; }); for (const p of s.who) if (says(p.person, t) && covers(c, F[p.person].at('mouth').toArray(), hands)) shut[i] = (shut[i] || 0) + 1; };      // pictures of a shot in which a hand lies before a speaking mouth
+   const K1 = once(P.shots); for (const n of list) { const pic = K1.get(n); if (pic) { await grab(`f${String(n).padStart(5, '0')}.jpg`, 0.95, pic); if (mids.has(n)) { tell(n); cur = -1; } continue; } hides(frame(n), n / FPS); most = [Math.max(most[0], R.info.render.calls), Math.max(most[1], R.info.render.triangles)]; K1.set(n, await grab(`f${String(n).padStart(5, '0')}.jpg`, 0.95)); if (mids.has(n)) { tell(n); cur = -1; } }
+   for (const [i, n] of Object.entries(shut)) note({ [i]: { hand_on_mouth: n } });
++  for (const [i, t] of Object.entries(EX.tall || {})) if (t.moved || t.out) { note({ [i]: { crowd_moved: t.moved, crowd_out: t.out } }); lack(`crowd_tall shot ${i}`, `moved ${t.moved}, left out ${t.out}`); }      // CROWD LAW (people_crowd.js sieve): how many crowd figures this shot moved back, and how many it left out
+   if (Object.keys(lacks).length) note({ lacks }); log(`${P.place}: most draw calls ${most[0]}, triangles ${most[1]}; lacks: ${Object.keys(lacks).join(', ') || 'nothing'}`);
+ }
+diff --git a/whatifs/stage/people_crowd.js b/whatifs/stage/people_crowd.js
+index a7716d1..1b1bbc3 100644
+--- a/whatifs/stage/people_crowd.js
++++ b/whatifs/stage/people_crowd.js
+@@ -5,7 +5,7 @@
+ import * as THREE from 'three';
+ import { inkMat, tone, U } from './ink.js';
+ import { vcMat, dark } from './stock.js';
+-import { passersHidden, personBox, pointBox } from './shot.js';
++import { passersHidden, personBox, pointBox, crowdShare, crowdDepth, CROWD_CAST_FACTOR, CROWD_NO_CAST_TALLEST, CROWD_ABSOLUTE_TALLEST } from './shot.js';
+ const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = h => new THREE.Color(h);
+ export const clamp = (x, a = 0, b = 1) => Math.min(Math.max(x, a), b), ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+ 
+@@ -455,14 +455,22 @@ export async function stageExtras(P, K, sc) {
+     if (K.put?.[w]) return K.put[w]; if (K.things?.[w]?.at) return K.things[w].at; if (K.walls?.[w]) { const m = K.walls[w]; return [m.x, m.y, m.z]; }
+     const sp = Object.values(K.spots || {}).find(z => z.what === w); if (sp) return [sp.x, 1.2, sp.z];
+     const p = (s.who || []).find(q => q.person === w); if (p && K.spots[p.spot]) { const z = K.spots[p.spot]; return [z.x, 1.4, z.z]; } return null; };
++  const tall = {};      // shot index -> {moved, out} of the crowd-height law below; paper.js names it in its report
++  const homeOf = p => p._tallHome || (p._tallHome = { x: p.x, z: p.z, path: p.path });
++  const tallHome = cr => { for (const p of cr.people) { const h = p._tallHome; if (h) { p.x = h.x; p.z = h.z; if (h.path) p.path = h.path; } } };
+   const sieve = (cr, s, i, asked, c, cams, asp) => {
+     const key = i + ':' + (asked ? 1 : 0); let per = hideMemo.get(cr); if (!per) { per = new Map(); hideMemo.set(cr, per); }
+     if (!per.has(key)) {
++      tallHome(cr);      // the last shot's moves are undone first: this shot is decided from where they truly stand
+       for (const p of cr.people) p.hidden = false;
+       const FPS = P.fps || 25, saidNames = new Set((P.said || []).filter(w => w.t1 > s.from / FPS && w.t0 < s.to / FPS).map(w => w.who));
+       const partAt = f => (s.who || []).filter(p => K.spots[p.spot]).map(p => { const a = K.spots[p.spot], b = p.to_spot && p.to_spot !== p.spot ? K.spots[p.to_spot] : null, up = s.up?.[p.person] || s.nearAt?.[p.person];
+         const ax = up?.x ?? a.x, az = up?.z ?? a.z; return { x: ax + ((b ? b.x : ax) - ax) * f, z: az + ((b ? b.z : az) - az) * f, k: live.F?.[p.person]?.k || 1, y: 0, person: p.person }; });
+-      const instants = [0, 0.5, 1].map(f => {
++      const entry = (p, j, tt) => { const Q = poseAt(p, tt), k = p.R.D.k;       // his true height in the pose: soles (the lower foot) to the crown over the eye
++        if (Q.hidden) return { x: Q.x, z: Q.z, k, y: p.y || 0, h: 1.82 * k, seat: !!p.seat, hidden: 1 };
++        const J = poseBones(cr.skin.mats[j], p.R, Q), lo = Math.min(Q.fL?.y ?? p.y ?? 0, Q.fR?.y ?? p.y ?? 0);
++        return { x: Q.x, z: Q.z, k, y: lo, h: Math.max(J.head.y + 0.16 * k - lo, 0.1), seat: !!p.seat }; };
++      const build = () => [0, 0.5, 1].map(f => {
+         const cam = cams ? cams(f) : c, tt = s.from / FPS + f * (s.to - s.from) / FPS, part = partAt(f), boxes = [];
+         const onPt = s.camera?.on && s.camera.on !== 'all' && !(s.who || []).some(p => p.person === s.camera.on) ? thingPoint(s, s.camera.on) : null;
+         const box = pt => { const b = pointBox(cam, pt, asp, 0.14); if (b) boxes.push(Object.assign(b, { dist: Math.hypot(...pt.map((v, k) => v - cam.p[k])) })); };
+@@ -473,15 +481,53 @@ export async function stageExtras(P, K, sc) {
+         if (on === 'all') onDist = part.length ? Math.max(...part.map(dOf)) : null;
+         else if (part.some(m => m.person === on)) onDist = dOf(part.find(m => m.person === on));
+         else if (onPt) onDist = Math.hypot(onPt[0] - cam.p[0], onPt[1] - cam.p[1], onPt[2] - cam.p[2]);
+-        return { cam, asp, size: s.camera?.size, crowd: cr.people.map(p => { const Q = poseAt(p, tt); return { x: Q.x, z: Q.z, k: p.R.D.k, y: p.y || 0 }; }), part, boxes,
++        return { cam, asp, size: s.camera?.size, crowd: cr.people.map((p, j) => entry(p, j, tt)), part, boxes,
+                  faces: asked ? part.filter(m => saidNames.has(m.person)).map(m => personBox(cam, m, asp, 'head')).filter(Boolean) : [], onDist };
+       });
++      let instants = build();
++      // CROWD LAW (shot.js CROWD_CAST_FACTOR, CROWD_NO_CAST_TALLEST, CROWD_ABSOLUTE_TALLEST): at each of the shot's first, middle and
++      // last camera, a crowd figure in the picture may be no nearer than the nearest cast figure in it (depth along the line of sight)
++      // and no taller than CROWD_CAST_FACTOR times the tallest cast figure in it; with no cast figure in the picture, at most
++      // CROWD_NO_CAST_TALLEST, and never over CROWD_ABSOLUTE_TALLEST. The decision is once for the whole shot. Too near or too tall:
++      // back along that camera's line of sight to the nearest free ground spot within 6 m (not in a wall, a thing, an actor or another
++      // crowd person), else left out of this shot. One on a set's seat is never moved: left out or kept.
++      const castStats = instants.map(I => { const seen = I.part.map(m => ({ share: crowdShare(I.cam, m, I.asp), depth: crowdDepth(I.cam, m) })).filter(x => x.share !== 0);
++        return seen.length ? { depth: Math.min(...seen.map(x => x.depth)), tallest: Math.max(...seen.map(x => x.share)) } : null; });
++      const violates = (idx, m) => { if (m.hidden) return false; const share = crowdShare(instants[idx].cam, m, instants[idx].asp);
++        if (!share) return false; const cast = castStats[idx];
++        return !cast ? share > CROWD_NO_CAST_TALLEST : share > CROWD_ABSOLUTE_TALLEST || share > CROWD_CAST_FACTOR * cast.tallest || crowdDepth(instants[idx].cam, m) < cast.depth; };
++      const S = cr.solids, IN = K.inside, y0 = cr.y0 || 0;
++      const ground = (x, z) => { if (IN && (x < IN[0] + 0.35 || x > IN[1] - 0.35 || z < IN[4] + 0.35 || z > IN[5] - 0.35)) return false;
++        const F = S.floor; if (F && F.max.x > F.min.x && (x < F.min.x + 0.3 || x > F.max.x - 0.3 || z < F.min.z + 0.3 || z > F.max.z - 0.3)) return false;
++        for (const b of S.boxes) { if (b.max.y < y0 + 0.05 || b.min.y > y0 + 1.85) continue; if (Math.hypot(Math.max(b.min.x - x, 0, x - b.max.x), Math.max(b.min.z - z, 0, z - b.max.z)) < 0.35) return false; } return true; };
++      const dest = new Map(), gone = new Set(); let movedN = 0, outN = 0;
++      cr.people.forEach((p, j) => {
++        const shares = instants.map(I => I.crowd[j].hidden ? 0 : crowdShare(I.cam, I.crowd[j], I.asp));
++        const bad = instants.map((I, idx) => violates(idx, I.crowd[j]) ? idx : -1).filter(idx => idx >= 0);
++        if (!bad.length) return;
++        const worst = bad.reduce((a, b) => shares[b] > shares[a] ? b : a);
++        if (instants.some(I => I.crowd[j].seat)) { gone.add(j); outN++; return; }
++        const cam = instants[worst].cam, at = instants[worst].crowd[j], dx = at.x - cam.p[0], dz = at.z - cam.p[2], dl = Math.hypot(dx, dz);
++        const yaw = Math.atan2(cam.look[0] - cam.p[0], cam.look[2] - cam.p[2]), ux = dl > 1e-6 ? dx / dl : Math.sin(yaw), uz = dl > 1e-6 ? dz / dl : Math.cos(yaw);
++        for (let d = 0.25; d <= 6.001; d += 0.25) { const ox = ux * d, oz = uz * d;
++          const ok = instants.every((I, idx) => { const m = I.crowd[j], x = m.x + ox, z = m.z + oz;
++            if (violates(idx, { ...m, x, z }) || !ground(x, z)) return false;
++            const seg = Math.max(1, Math.ceil(d / 0.25));      // the way there must be ground too: no jumping a wall or a car to the far side of it
++            for (let u = 1; u < seg; u++) if (!ground(m.x + ox * u / seg, m.z + oz * u / seg)) return false;
++            if (I.part.some(a => Math.hypot(a.x - x, a.z - z) < 0.6)) return false;
++            return I.crowd.every((q, e) => { if (e === j || gone.has(e)) return true; const o = dest.get(e); return Math.hypot((o ? q.x + o.dx : q.x) - x, (o ? q.z + o.dz : q.z) - z) >= 0.55; }); });
++          if (ok) { dest.set(j, { dx: ox, dz: oz }); movedN++; return; } }
++        gone.add(j); outN++;
++      });
++      for (const [j, o] of dest) { const p = cr.people[j], h = homeOf(p); p.x = h.x + o.dx; p.z = h.z + o.dz; if (h.path) p.path = h.path.map(([x, z]) => [x + o.dx, z + o.dz]); }
++      if (dest.size) instants = build();      // the passers-by are sieved from where the moved ones now stand
+       const hid = passersHidden(instants, asked);
+-      per.set(key, new Set(cr.people.filter((p, j) => hid[j])));
++      per.set(key, new Set(cr.people.filter((p, j) => hid[j] || gone.has(j))));
++      const t = tall[i] || (tall[i] = { moved: 0, out: 0 }); t.moved += movedN; t.out += outN;
+     }
+     const set = per.get(key); for (const p of cr.people) p.hidden = set.has(p);
+   };
+-  return { made, clear(places) { spotsUsed.push(...places); },      // where two people talk closer than their spots (paper.js NEAR): said before the first frame, no passer-by is placed there
++  return { made, tall, clear(places) { spotsUsed.push(...places); },      // where two people talk closer than their spots (paper.js NEAR): said before the first frame, no passer-by is placed there
+     frame(s, i, t, c, F, cams = null, asp = 16 / 9, bare = false) { const want = new Set(), life = P.crowd && !s.crowd && !bare;      // bare: a moment typed by hand is a whole picture: nobody walks through it whom it did not place
+     if (P.animals) want.add(get('scene-animals', () => animalsOf(P.animals, shots[0])));
+     if (s.animals) want.add(get('animals-' + i, () => animalsOf(s.animals, s)));
+diff --git a/whatifs/stage/shot.js b/whatifs/stage/shot.js
+index 9f63490..3780617 100644
+--- a/whatifs/stage/shot.js
++++ b/whatifs/stage/shot.js
+@@ -118,6 +118,30 @@ export function personBox(c, m, asp, part = 'body') {
+   }
+   return [Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)];
+ }
++// CROWD LAW (27 Dec 2026, revised): a crowd figure (people_crowd.js: simple, no ink line, made for far away) is never nearer the camera
++// than the nearest figure of the cast in the picture, and never taller in the picture than CROWD_CAST_FACTOR times the tallest cast
++// figure in it, his full height counted (m.h metres, else a standing 1.82k), soles to the top of the head, even where an edge cuts
++// him. With no cast figure in the picture he is at most CROWD_NO_CAST_TALLEST of the picture's height; in no case over
++// CROWD_ABSOLUTE_TALLEST. Behind the camera or wholly past a side edge he is not in the picture: 0. A centre nearer than 0.2 m:
++// Infinity (past the lens).
++export const CROWD_CAST_FACTOR = 1.0;
++export const CROWD_NO_CAST_TALLEST = 0.55;
++export const CROWD_ABSOLUTE_TALLEST = 0.85;
++export function crowdDepth(c, m) {        // along the line of sight to his centre, metres in front of the camera
++  const k = m.k || 1, y0 = m.y || 0, h = m.h ?? 1.82 * k;
++  let f = [0, 1, 2].map(i => c.look[i] - c.p[i]); const n = Math.hypot(...f) || 1; f = f.map(v => v / n);
++  return [m.x - c.p[0], y0 + h / 2 - c.p[1], m.z - c.p[2]].reduce((a, v, i) => a + v * f[i], 0);
++}
++export function crowdShare(c, m, asp = 16 / 9) {
++  const k = m.k || 1, y0 = m.y || 0, y1 = y0 + (m.h ?? 1.82 * k);
++  let f = [0, 1, 2].map(i => c.look[i] - c.p[i]); const n = Math.hypot(...f) || 1; f = f.map(v => v / n);
++  const dOf = yy => [m.x - c.p[0], yy - c.p[1], m.z - c.p[2]], cen = dOf((y0 + y1) / 2), zc = cen[0] * f[0] + cen[1] * f[1] + cen[2] * f[2];
++  if (zc <= 0) return 0; if (zc < 0.2) return Infinity;
++  const w = Math.hypot(f[0], f[2]) || 1e-9, r = [-f[2] / w, f[0] / w], u = [-r[1] * f[1], w, r[0] * f[1]], t = Math.tan(c.fov * Math.PI / 360);
++  const xy = yy => { const d = dOf(yy), z = Math.max(d[0] * f[0] + d[1] * f[1] + d[2] * f[2], 0.05); return [0.5 + (d[0] * r[0] + d[2] * r[1]) / z / t / asp / 2, 0.5 + (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / z / t / 2]; };
++  const [xb, yb] = xy(y0), [ , yt] = xy(y1), half = 0.26 * k / zc / t / asp / 2;
++  return xb < -half || xb > 1 + half ? 0 : yt - yb;
++}
+ // the box in the picture of a small thing at pt, half metres round it
+ export function pointBox(c, pt, asp, half = 0.14) {
+   let f = [0, 1, 2].map(i => c.look[i] - c.p[i]); const n = Math.hypot(...f) || 1; f = f.map(v => v / n);
+diff --git a/whatifs/stagerows.py b/whatifs/stagerows.py
+index 76786be..f2cc5c2 100644
+--- a/whatifs/stagerows.py
++++ b/whatifs/stagerows.py
+@@ -46,6 +46,10 @@ DEED_LINES = {"pull_resist": "pull_resist: one pulls hard, the other holds back
+ FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
+ GAZE_WORDS = ("away", "down", "up", "shut")      # "faces" words that name no person or thing: to the side with fewer people (a little down), to the floor before his feet, over the heads, eyes shut and held shut
+ CROWD_DEEDS = ("stand", "sit", "walk_by", "queue", "look_at", "hold_phone", "clap", "laugh", "jump_back", "duck", "point_at", "freeze")      # whatifs/stage/people_crowd.js
++CROWD_CAST_FACTOR = 1.0             # a crowd figure in a picture with cast may reach this many times the tallest cast figure's share (whatifs/stage/shot.js CROWD_CAST_FACTOR, enforced in people_crowd.js sieve)
++CROWD_NO_CAST_TALLEST = 0.55        # share of the picture's height a crowd figure may reach with no cast figure in the picture, soles to crown (whatifs/stage/shot.js CROWD_NO_CAST_TALLEST)
++CROWD_ABSOLUTE_TALLEST = 0.85       # share of the picture's height no crowd figure may ever reach (whatifs/stage/shot.js CROWD_ABSOLUTE_TALLEST)
++CROWD_LINE = "People near the camera are named figures of the cast; a crowd is always behind them."      # one line of the writer's order (stagewrite shots_system)
+ ANIMAL_DEEDS = {"dog": ("stand", "sit", "walk", "trot", "run", "jump", "bark", "wag", "sniff", "look_at", "shake", "freeze"), "cat": ("sit", "walk", "jump", "arch", "wash", "look_at", "sleep"),
+                 "pigeon": ("peck", "walk", "fly_off")}      # animals.js; the first word is what one does of whom nothing fitting was said
+ SEATS = ("bus", "airport", "car", "classroom", "restaurant")      # the sets whose seats the crowd knows
+@@ -232,6 +236,8 @@ def clean(row):
+             c = {"n": min(x["n"], left), "deed": x.get("deed"), **known(x, {"target": [*people, *spots], "from": spots, "to": spots, "spot": (), "near": (), "leash": ()})}
+             if c["deed"] in ("look_at", "point_at") and not c.get("target") and first: c["target"] = first
+             if c["deed"] not in CROWD_DEEDS or c["deed"] == "sit" and of not in SEATS or c["deed"] in ("look_at", "point_at") and not c.get("target"): c["deed"] = "stand"
++            if x.get("where") == "near": c["where"] = "near"      # placed near the camera: kept, so row_faults can refuse it in a close shot
++            if x.get("near") == "near": c["near"] = "near"
+             left -= c["n"]; out.append(c)
+         row["crowd"] = out
+         if not out: row.pop("crowd")      # all of it was wrong: the place's own life, not an empty place
+diff --git a/whatifs/stagewrite.py b/whatifs/stagewrite.py
+index 272c245..6d6369d 100644
+--- a/whatifs/stagewrite.py
++++ b/whatifs/stagewrite.py
+@@ -140,7 +140,7 @@ While a person speaks no hand is between the camera and the mouth, the face is s
+ From one shot to the next of the same person change the size by at least a third, or the view; "face" holds chin and hair.
+ Below, THE ROOMS says for each place of the lines the set it is drawn in and its names: the spots where somebody stands, "put" where a thing is laid down, "walls" where it hangs. Use no other name.
+ A standing thing the words name which the set has not is a thing of the shot, on a put or a wall.
+-Passers-by of a public place are put there by code. Ask for people of your own only where many must SEE or DO something for the story (a rule that holds for all, a square, a queue), in one or two scenes of the film: "crowd": [{"n": 1 to %(crowd_one)s, "deed": "%(crowd)s", "target": "a person of who or a spot", "from": "a spot", "to": "a spot"}]; "crowd": [] = the place is empty on purpose.
++Passers-by of a public place are put there by code. Ask for people of your own only where many must SEE or DO something for the story (a rule that holds for all, a square, a queue), in one or two scenes of the film: "crowd": [{"n": 1 to %(crowd_one)s, "deed": "%(crowd)s", "target": "a person of who or a spot", "from": "a spot", "to": "a spot"}]; "crowd": [] = the place is empty on purpose. %(crowd_line)s
+ A dog, a cat or pigeons where they do something: "animals": [{"animal": "%(animals)s", "action": "%(animal_action)s", "near": "a person of who", "spot": "a spot", "from": "a spot", "to": "a spot", "leash": "who holds it"}]. Leave both out everywhere else.
+ A line may bring "moment" (a big moment: the shot on its word shows face_from and then face_to), "find" (a hidden thing: it lies in that shot's "things", nobody says or points at it) and "power" (the shot shows the power acting).
+ At most %(most)d people in a shot, never two on one spot. Use ONLY these words; any other word refuses the row."""
+@@ -153,7 +153,7 @@ def shots_system(people):
+     w = {k: "|".join(v) for k, v in SR.WORDS.items()}
+     w.update(hold=f"{SR.HOLD_S[0]:g} to {SR.HOLD_S[1]:g}", holds=LIFE.HOLDS_MOST, holds_s=LIFE.HOLDS_ALL_S)
+     w.update(people="|".join(sorted(people)), actions="|".join(SR.ACTIONS), faces="|".join(SR.FACES), goes=", ".join(SR.GOES), most=SR.WHO_MOST)
+-    w.update(crowd="|".join(SR.CROWD_DEEDS), crowd_one=SR.CROWD_ONE, animals="|".join(SR.ANIMAL_DEEDS), animal_action="; ".join(f"{k}: " + "|".join(v) for k, v in SR.ANIMAL_DEEDS.items()))
++    w.update(crowd="|".join(SR.CROWD_DEEDS), crowd_one=SR.CROWD_ONE, crowd_line=SR.CROWD_LINE, animals="|".join(SR.ANIMAL_DEEDS), animal_action="; ".join(f"{k}: " + "|".join(v) for k, v in SR.ANIMAL_DEEDS.items()))
+     deeds = "\n".join(SR.DEED_LINES[n] for n in SR.DEED_LINES) + "\nAn old word means the new deed: hug means comfort, pull means pull_resist, cry_c3 means cry, laugh_c3 means laugh. For a two-person deed both people in the shot carry the same action word; the first in \"who\" takes the first part, the other the second (for comfort the first is held and the second holds him)."
+     things = f"The stage has these things: {','.join(SR.STAGE_THINGS)}. A thing the story is about must be one of them or be shown as a word on a note."
+     return CW._prompt(SHOTS % w, deeds, things, CW.sounds_order(), CW.ONLY_JSON)
+@@ -302,6 +302,8 @@ def row_faults(r, lines, people, rooms):
+     near = r.get("near")
+     if near is not None and not (isinstance(near, dict) and near and all(isinstance(k, str) and isinstance(v, str) and k in persons and v in persons for k, v in near.items())):
+         F.append(f"near '{near}' is not one person of who beside another")
++    if c.get("size") in ("close", "eyes", "face", "waist") and any(isinstance(g, dict) and (g.get("where") == "near" or g.get("near") == "near") for g in r.get("crowd") or []):
++        F.append(f"a crowd placed near the camera in a {c.get('size')} shot: people near the camera are named figures of the cast, a crowd is always behind them")
+     for b in beats:
+         if not isinstance(b["at"], (int, float)) or not 0 <= b["at"] <= 1: F.append(f"a beat at {b['at']}")
+         if not isinstance(b["who"], int) or not 0 <= b["who"] < len(who): F.append(f"a beat of person {b['who']}, who is not there"); continue
