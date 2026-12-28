@@ -109,6 +109,8 @@ FREE_RE = re.compile(rf"\b({'|'.join(FREE_WORDS)})\b", re.I)
 STRIDE_ORDER_LINE = "Who runs or walks across a view for more than half a second gets a stride sheet, at most three such sheets in a film, the most seen beings first; crowds far away need none (smaller than a fifth of the height)."
 STRIDE_EXAMPLE = {"stride": "<a stride sheet id>", "from": [0.1, 0.92], "to": [0.8, 0.92], "size": "whole", "pace": "run"}
 STRIDE_COVER = {"run": 1.1, "walk": 0.55}
+CHANGE_WAYS = ("left", "right", "up", "burst")
+CHANGE_EXAMPLE = {"change": {"from": "<the field as it is>", "to": "<the field changed>", "way": "left", "at": 1.0, "secs": 0.6}}
 STRIDE_FPS_MIN, STRIDE_FPS_BASE, STRIDE_FPS_MAX = 8.0, 11.0, 14.0
 KNOWN = ("batman", "superman", "spider-man", "spiderman", "mickey mouse", "disney", "pixar", "marvel comics", "pokemon", "mario", "zelda", "fortnite", "minecraft",
          "harry " "potter", "star wars", "star trek", "anime style", "in the style of")
@@ -139,7 +141,8 @@ def menu():
     out += ["layer place: the place without its figure, behind everything", "layer alive: a being that stands and lives (breath, blink, hair)",
             "layer poses: one being changes between painted poses of one figure sheet (2 to 4 fields) or neighbouring fields of one move sheet (4 to 6, each with its own time in when)",
             "layer stride: a being runs or walks in a repeating four-picture stride " + json.dumps(STRIDE_EXAMPLE) + " (pace run or walk; from and to are the screen places of the feet)",
-            "layer face: head and shoulders, speaking or still", "layer thing: one thing alone travelling on its path"]
+            "layer face: head and shoulders, speaking or still", "layer thing: one thing alone travelling on its path",
+            "layer change: one place turns into another, the first lives until at then a ragged front runs over it in secs (way left, right, up or burst); use it whenever a line says that something BECOMES something else in front of our eyes " + json.dumps(CHANGE_EXAMPLE)]
     for n in sorted(set(PIECES) - set(NOT_OFFERED)):
         doc = " ".join((PIECES[n].__doc__ or n).split())
         out.append(f"piece: {n} - {doc.split('.')[0] if doc else n}")
@@ -339,7 +342,7 @@ def _master_notes(notes):
 def sheets_system(notes=None):
     kinds = ("figure = ONE being, whole body, four tall fields in a row side by side (layout row), three-quarter front view, same size, same side, flat ground, nothing crossing its field, the figure fills nine tenths of the height; "
              "faces = ONE being, head and shoulders in a 2 by 2 grid (layout grid), four faces: still, speaking (mouth open), and two feelings the script needs; "
-             "place = ONE place four times in a 2 by 2 grid (layout grid: as it is, changed by the story, from below, from far), nobody in it, no ground; "
+             "place = ONE place four times in a 2 by 2 grid (layout grid: as it is, changed by the story, from below, from far), nobody in it, no ground; a place that changes has its two states as neighbouring fields of ONE sheet: the same view, every house on the same spot; "
              "things = four single things in a 2 by 2 grid (layout grid), each alone on flat ground; "
              "move = ONE movement of ONE being in six pictures in a 3 by 2 grid (layout six, three above, three below): begins, a third, two thirds, just before the end, the end, after; at most "
               f"{_moves_max()} move sheets in all (PAINT_MOVES_MAX), only for a line the script marks strike, climax or moment; "
@@ -397,6 +400,9 @@ def _layer_fields(layer):
     for k in ("place", "alive", "face", "thing"):
         if isinstance(layer.get(k), str): out.append(layer[k])
     if isinstance(layer.get("poses"), list): out += [x for x in layer["poses"] if isinstance(x, str)]
+    if isinstance(layer.get("change"), dict):
+        for k in ("from", "to"):
+            if isinstance(layer["change"].get(k), str): out.append(layer["change"][k])
     return out
 
 
@@ -424,6 +430,7 @@ def _main(shot):
         if isinstance(l.get("poses"), list) and l["poses"]: return l["poses"][0]
     for l in shot.get("layers") or []:
         if isinstance(l.get("place"), str): return l["place"]
+        if isinstance(l.get("change"), dict) and isinstance(l["change"].get("from"), str): return l["change"]["from"]
         if isinstance(l.get("piece"), str): return l["piece"]
     return None
 
@@ -458,7 +465,7 @@ def _tremble(shot):
 
 def _acts(shot):
     for l in shot.get("layers") or []:
-        if "poses" in l or "stride" in l: return True
+        if "poses" in l or "stride" in l or "change" in l: return True
         if "piece" in l: return True
         if "thing" in l and l.get("path") not in (None, "still"): return True
     return False
@@ -581,6 +588,27 @@ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=No
             F.append(f"shot {n}: {tag}field '{l['place']}' is a {kind[l['place']]} field and cannot be used as a place")
         if isinstance(l.get("thing"), str) and kind.get(l["thing"]) not in (None, "things"):
             F.append(f"shot {n}: {tag}field '{l['thing']}' is a {kind[l['thing']]} field and cannot be used as a thing")
+        if "change" in l:
+            ch = l.get("change")
+            if not isinstance(ch, dict):
+                F.append(f"shot {n}: {tag}a change layer is no table")
+            else:
+                a, b = ch.get("from"), ch.get("to")
+                if not isinstance(a, str) or not a.strip() or not isinstance(b, str) or not b.strip():
+                    F.append(f"shot {n}: {tag}change needs both from and to fields")
+                else:
+                    for f in (a, b):
+                        if kind.get(f) not in (None, "place"):
+                            F.append(f"shot {n}: {tag}field '{f}' is a {kind[f]} field and cannot be used as a place")
+                    if sheet_of.get(a) is not None and sheet_of.get(b) is not None and sheet_of.get(a) != sheet_of.get(b):
+                        F.append(f"shot {n}: {tag}change from '{a}' and to '{b}' belong to different places")
+                if str(ch.get("way") or "") not in CHANGE_WAYS:
+                    F.append(f"shot {n}: {tag}change way '{ch.get('way')}' is not left, right, up or burst")
+                cs, at = ch.get("secs"), ch.get("at")
+                if not isinstance(cs, (int, float)) or isinstance(cs, bool) or not 0.2 <= float(cs) <= 1.5:
+                    F.append(f"shot {n}: {tag}change secs is not 0.2 to 1.5")
+                if not isinstance(at, (int, float)) or isinstance(at, bool) or at < 0 or (isinstance(v.get("secs"), (int, float)) and not isinstance(v.get("secs"), bool) and at > float(v["secs"])):
+                    F.append(f"shot {n}: {tag}change at is not a second in the shot")
         if "poses" in l: F += _poses_faults(l, n, sheet_by, index_of, v.get("secs"))
         if "stride" in l:
             sid = l.get("stride")
@@ -625,12 +653,12 @@ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=No
         if isinstance(l, dict) and isinstance(l.get("alive"), str) and sheet_of.get(l["alive"]) is not None and l["alive"] != last_shown.get(sheet_of[l["alive"]]): reacts = True
     if not acts and not reacts: F.append(f"shot {n}: {tag}nothing acts or reacts (no poses, piece or moving thing, and no new face or alive field for its being)")
     secs = v.get("secs")
-    long_change = any(isinstance(l, dict) and ("poses" in l or "piece" in l or "stride" in l) for l in layers) or (v.get("camera") in CAMERAS and v.get("camera") != "still")
+    long_change = any(isinstance(l, dict) and ("poses" in l or "piece" in l or "stride" in l or "change" in l) for l in layers) or (v.get("camera") in CAMERAS and v.get("camera") != "still")
     if isinstance(secs, (int, float)) and float(secs) > 4 and not long_change:
         F.append(f"shot {n}: {tag}over 4 s with no second pose, piece or camera change")
     fig_at = next((i for i, l in enumerate(layers) if isinstance(l, dict) and any(k in l for k in ("alive", "poses", "face", "stride"))), None)
     if fig_at is not None:
-        has_place = any(isinstance(l, dict) and "place" in l for l in layers[:fig_at]); cover = any(isinstance(l, dict) and l.get("cover") is True for l in layers if "piece" in l)
+        has_place = any(isinstance(l, dict) and ("place" in l or "change" in l) for l in layers[:fig_at]); cover = any(isinstance(l, dict) and l.get("cover") is True for l in layers if "piece" in l)
         if not has_place and not cover: F.append(f"shot {n}: {tag}place must stand behind every figure (or a piece covers the whole picture)")
     return F
 
@@ -804,8 +832,8 @@ def _norm_cut(c):
 
 def _check_layer_tables(layers, n):
     for l in layers:
-        if not isinstance(l, dict) or not any(k in l for k in ("place", "alive", "poses", "face", "thing", "piece", "stride")):
-            raise ValueError(f"shot {n}: a layer is none of place, alive, poses, face, thing, piece")
+        if not isinstance(l, dict) or not any(k in l for k in ("place", "alive", "poses", "face", "thing", "piece", "stride", "change")):
+            raise ValueError(f"shot {n}: a layer is none of place, alive, poses, face, thing, piece, stride, change")
 
 
 def _read_shots(d, paper):
@@ -857,7 +885,8 @@ def shots_system(sheets_list, notes=None):
     fits = fits_on()
     shape = ('{"shots": [{"n": 1, "secs": 3, ' + ('"feel": "one closed feeling", "whose": "whose face or body shows the feeling", ' if fits else '') + '"layers": [{"place": "a field"}], "camera": "one word of the menu", "words": "who speaks", "hits": [{"t": 0.5, "what": "one sound name"}]}]}\n'
              'A layer is one of {"place": field}, {"alive": field, "size": word, "at": word}, {"poses": [2 to 4 fields of ONE figure sheet], "when": [seconds]}, {"poses": [4 to 6 neighbouring fields of ONE move sheet], "when": [one time a field]}, '
-             '{"face": field, "speaks": true or false}, {"thing": field, "path": word}, {"piece": a name of the menu}. '
+             '{"face": field, "speaks": true or false}, {"thing": field, "path": word}, {"piece": a name of the menu}, '
+             '{"change": {"from": field, "to": field, "way": left|right|up|burst, "at": second, "secs": 0.2 to 1.5}} (two fields of ONE place sheet). '
              'A shot may instead hold "cuts": two or three views of one moment, each {"secs", "layers", "camera", "size"}, sharing the shot seconds and sound. Every shot says hits.')
     fit_rules = ""
     if fits:
@@ -866,7 +895,7 @@ def shots_system(sheets_list, notes=None):
                      "A sound is of one kind, serves the feeling, and a sound starts at the frame of its cause. ")
     nt = _master_notes(notes)
     return CW._prompt("STEP: THE PAINTED SHOTS. Give one shot for each shot of the script, secs 1.5 to 7. Every shot acts (poses, a piece, a thing on its path) or reacts (a face, or an alive figure in a new field of its being). "
-                      "No shot over 4 s without a second pose, a piece or a camera change. No two neighbours with the same main field and the same size. "
+                      "No shot over 4 s without a second pose, a piece, a place changing or a camera change. No two neighbours with the same main field and the same size. "
                       "After an order spoken by the hero, the next shot holds its breath for half a second: everything in the picture and the camera stand still, no shaking (\"held\": 0.5 on that shot). A place stands behind every figure unless a piece covers the whole picture (\"cover\": true). "
                       + "\n" + FIRST_DEED_ORDER,
                       *_master_guides(("CAMERA", "MOTION")), nt,
@@ -1030,6 +1059,10 @@ def look_report(shots_list, sheets_list=None):
                 for l in v.get("layers") or []:
                     if isinstance(l, dict) and isinstance(l.get("place"), str):
                         sh = sheet_by.get(l["place"]); places.add(str(sh.get("of") or l["place"]).lower() if sh else l["place"].lower())
+                    if isinstance(l, dict) and isinstance(l.get("change"), dict):
+                        f = l["change"].get("from")
+                        if isinstance(f, str):
+                            sh = sheet_by.get(f); places.add(str(sh.get("of") or f).lower() if sh else f.lower())
     total = len(shots)
     pct = lambda c: int(round(100 * c / total)) if total else 0
     rep = {"acting_pct": pct(acting), "face_pct": pct(faces), "longest_s": round(longest, 3), "places": len(places), "shots": total}
@@ -1420,6 +1453,8 @@ def order(sheet):
         head = f"One picture of four equal fields, two above, two below: {kind} of {sheet.get('of')} (layout grid)."
         spots = list(CORNERS)
     lines = [head, f"Look, the same in every field: {sheet.get('look')}", f"Light: {light}.", f"Ground: {ground}."]
+    if kind == "place":
+        lines.append("A place that changes puts its two states as neighbouring fields of ONE sheet: the same view, every house on the same spot.")
     if kind == "move" and sheet.get("stride") is True:
         lines.append("One stride in four moments: front heel touching the ground; low over the bent front leg; pushing off, other knee high; both feet in the air. All facing the same way, same size.")
     if kind == "figure" and _is_back(sheet):
@@ -1587,7 +1622,14 @@ def plan(shot, files, sheets_list=None):
             if d: moves.append({"kind": "pull", "at": [.5, .5], "r": .3, "d": list(d), "when": {"t0": 0, "t1": float(shot.get("secs") or 0)}})
             layers.append(PS.living(pic(l["thing"]), near=l.get("near", .65), green=1 if ground(l["thing"]) == "green" else 0, magenta=1 if ground(l["thing"]) == "magenta" else 0,
                                     size=_size_num(l.get("size", "small")), shift=_at_xy(l.get("at", "centre")), moves=moves))
-        else: raise ValueError("a layer is none of place, alive, poses, face, thing, piece")
+        elif "change" in l:
+            ch = l["change"] if isinstance(l.get("change"), dict) else {}
+            def _ch_place(field):
+                _p = PS.place(pic(field), near=l.get("near", 0))
+                if on(): _p["size"] = 1.06
+                return _p
+            layers.append(PS.change(_ch_place(ch.get("from")), _ch_place(ch.get("to")), ch.get("way", "left"), ch.get("at", 0.0), ch.get("secs", 0.6), near=l.get("near", 0)))
+        else: raise ValueError("a layer is none of place, alive, poses, face, thing, piece, stride, change")
     if not layers and shot.get("layers"): layers = [PS.piece("sky")]      # nothing is left of a shot that named only pieces no longer offered
     if shot.get("camera") not in CAMERAS: raise ValueError(f"camera '{shot.get('camera')}' is not in the menu")
     light = shot.get("light")
