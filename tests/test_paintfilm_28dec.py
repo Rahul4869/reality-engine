@@ -123,7 +123,7 @@ class FakePaintAsk:
             head = "THE SCRIPT LINES WITH THEIR TIMES (t0/t1 in film seconds)\n"
             if head in prompt:
                 a = prompt.index(head) + len(head); b = prompt.index("\nTHE SHEETS\n", a)
-                rows = json.loads(prompt[a:b])
+                rows = json.JSONDecoder().raw_decode(prompt, a)[0]      # a later part carries the last two shots too
                 sheets = json.loads(prompt[b + len("\nTHE SHEETS\n"):].split("\nMEND")[0])
                 salt = self.salt; self.salt += 1
                 return _clock_shots(rows, sheets, salt)

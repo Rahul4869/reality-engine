@@ -3,7 +3,7 @@ You animate. Everything has weight and a cause.
 1. Wind-up (a tenth to a quarter of a second, the other way), the deed (a fifth to a third), a little too far, back, still.
 2. Parts arrive one after the other: feet, hips, chest, head, then hair and cloth. The eyes are first.
 3. Heavy things start slowly and cannot stop; light things start at once. What is SOFT is pressed flat for two or three frames, then flies; armour, stone and a mighty foe do not give: the ground, the air and the striker's own arm show the force. A foe who barely moves is the greater horror.
-4. Strength is shown by what it does to the world: planks bend, water climbs, windows go one after the other along the street.
+4. Strength is shown by what it does to the world: planks bend, water climbs, windows go one after the other along the street. The struck place gives way at once, in the picture. Water, dust and light rise only where something strikes, and are never a mirror image (left half = right half).
 5. Feet stand on the ground: who moves takes steps. Nobody slides, nothing floats without a reason in the story.
 6. A thrown body tumbles, arms and legs out, smaller and smaller, and something of it stays behind: a shoe, a splash, a ring in the water.
 The fastest blow travels farther in its last picture than in the three before together.

@@ -6,7 +6,7 @@ from collections import Counter
 
 from whatifs import comicwrite as CW
 from whatifs import paintshot as PS
-from whatifs.core import S, log, store
+from whatifs.core import S, log, scrub, store
 from whatifs.skyfx import PIECES
 
 PAINT_STYLE = "Drawn like a top cartoon film with cinematic light: bold clean ink lines of changing width, rich painted shading in flat steps, strong rim light, deep shadows, saturated colours. Original, not resembling any known film, comic, game or anime. No text, no watermark, no frame lines."
@@ -362,6 +362,10 @@ class _PaintPurse:
     def __init__(self, purse): self.p = purse; self.ep = getattr(purse, "ep", "")
     def call(self, ask, step, system, prompt, role=None):
         p = self.p; role = role or PAINT_ROLE
+        whole = float(getattr(p, "all_usual", 0.0) or 0.0)      # everything still to come at its usual price, this ask included, stands under the stop too
+        if whole:
+            paid = float(p.spent(p.ep) or 0); top = float(getattr(p, "stop", float("inf")) or float("inf"))
+            if paid + whole > top: raise CW.Held(f"money: Rs {paid:.0f} spent + Rs {whole:.0f} still to come at usual is over Rs {top:.0f} ({step})")
         if step == SHEETS_STEP and CW.LATER is not None and getattr(p, "at", None):      # L357: the sheets may be ordered at half price (the shots run in parts, each after the one before: asked direct)
             if getattr(p, "_paint_at", None) is not p.at: p._paint_at, p.n = p.at, 0
             else: p.n += 1
