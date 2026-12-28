@@ -744,7 +744,7 @@ def _gem_in_most(system, prompt, images=None, video=None, parts=None):
     """The most tokens one Gemini request can put in: its words, 1,120 a picture, 300 a second of film (a clip that is sent whole: a minute of it)."""
     n = (len(str(system)) + len(str(prompt or "") if parts is None else "".join(str(p.get("text") or "") for p in parts))) // 4
     kinds = [m for m, _b in (images or [])] + [str((p.get("inlineData") or p.get("inline_data") or {}).get("mimeType") or "") for p in (parts or []) if "text" not in p]
-    return n + sum(18000 if k.startswith("video") else 1120 for k in kinds) + (300 * int(video[1]) if video else 0)
+    return n + sum(18000 if k.startswith("video") else 1120 for k in kinds) + (300 * (int(video[1]) + (int(video[3][1] - video[3][0]) if len(video) > 3 and video[3] else 0)) if video else 0)
 
 FLEX_WAIT_S = 20 * 60            # 20 minutes: past this without an answer, fall back once to a normal request
 FLEX_DISCOUNT = 0.5              # Google Gemini Flex pricing: 50% of standard rates (https://ai.google.dev/gemini-api/docs/flex-inference)
@@ -953,6 +953,8 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
     vparts = []
     if video:                                                      # v10 (Outlier Lab): a public YouTube URL, clipped to its first seconds (fileData + videoMetadata)
         vparts = [{"fileData": {"fileUri": video[0]}, "videoMetadata": {"startOffset": "0s", "endOffset": f"{int(video[1])}s"}}]
+        if len(video) > 3 and video[3]:      # 28 Dec 2026: a second window of the same film (from, to): a long hit's end
+            vparts.append({"fileData": {"fileUri": video[0]}, "videoMetadata": {"startOffset": f"{int(video[3][0])}s", "endOffset": f"{int(video[3][1])}s"}})
     body = {"systemInstruction": {"parts": [{"text": str(system)}]},      # v12 V1c: `parts` = the user turn's parts (inline clips and text) in place of the prompt; `think` = this call's thinking room
             "contents": [{"role": "user", "parts": parts if parts is not None else vparts + [{"text": prompt}] + [{"inlineData": {"mimeType": m, "data": b}} for m, b in (images or [])]}],
             "generationConfig": {"temperature": temperature, "maxOutputTokens": min(OUT_CEILING, int(max_tokens) + (THINK_ROOM if think is None else int(think)))}}      # v8.9.3: thinking shares this limit
@@ -1709,7 +1711,7 @@ def vision_down():
 INLINE_MAX = 20 * 1024 * 1024      # K11: Google's page on video understanding - "Always use the Files API when the total request size ... is larger than 20 MB"
 
 @_one_look
-def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_flash", fake=None, max_tokens=2000, think=None, low=False):
+def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_flash", fake=None, max_tokens=2000, think=None, low=False, tail=None):
     """v10 (Outlier Lab): Gemini Flash watches the first `seconds` of a public YouTube video. Parsed JSON, or None (never raises).
     K11 (MEND list, the stranger's eye): `youtube_url` may be a MADE FILE on this machine (a small copy with its sound, made by ffmpeg): it is sent
     INLINE (frames at 1 per second at LOW resolution, and the sound; a .wav / .mp3 / .m4a is a voice alone), never uploaded anywhere; over INLINE_MAX it is not sent (None). `role` =
@@ -1730,7 +1732,7 @@ def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_f
             parts = [{"inlineData": {"mimeType": mime, "data": _b64(youtube_url)}}, {"text": prompt}]
             return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, parts=parts, think=think,
                                       video=(None, 0, "low")))      # the parts are sent; the third member asks LOW media resolution (whatifs.stranger prices its frames at it)
-        return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, video=(youtube_url, seconds, "low") if low else (youtube_url, seconds)))
+        return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, video=(youtube_url, seconds, "low" if low else None, tail) if tail else (youtube_url, seconds, "low") if low else (youtube_url, seconds)))
     except Exception as e: _CALL.down = str(e)[:300]; log(f"video look failed: {str(e)[:160]}", "WARN", episode); return None
 
 def ask_sheet(system, prompt, youtube_url, seconds=60):

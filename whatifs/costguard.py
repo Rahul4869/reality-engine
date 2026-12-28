@@ -373,7 +373,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     cell is the line; `item` is the Cost_Log item that pays it (reconcile); `calls` is what the paid-call counter must see for it. Kinds: 'long' (a
     long video that opens on its own pictures: an override, or the ladder off), 'ladder' (a long video about a promoted Short: its opening is that
     Short's footage, already paid - one scene and one start picture fewer; its hook lab a ceiling, run only when the Short's hook has no question and no 'you'), 'short' (fmt = its Short format; shots = its real plan once
-    it exists; seconds = its real length), 'observatory' (the Observatory's month: its watching), 'outlier' (the Outlier Lab's month, REST M2). Every gate reads this one table (governor, episode, shorts2). v12 V4c (P-E): drawn = True (this video
+    it exists; seconds = its real length), 'observatory' (the Observatory's month: its watching), 'outlier' (the Outlier Lab's month, REST M2), 'hit_teach' (a hit film's study, 28 Dec 2026). Every gate reads this one table (governor, episode, shorts2). v12 V4c (P-E): drawn = True (this video
     is in the drawn arm), False (it is not) or None (no video is named: the share's expected value)."""
     if kind == "redrawn":                                                     # ruling 8 (26 Dec): a Short that is a long film's scene drawn again by our own stage
         from whatifs import governor as G
@@ -383,6 +383,11 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     if kind == "compilation": return _compilation_lines(seconds, cases)      # v12 F301 (M4): the month's compilation - two lines, returned before the long video's lines are built
     if kind == "voice_trial": return _trial_lines()      # UPDATE2 D3: the blind voice card - a one-off card, never a line of a video
     if kind == "outlier": return _outlier_lines()      # REST M2: the Outlier Lab's month - an extra, never a line of a video
+    if kind == "hit_teach":                           # 28 Dec 2026: a hit film's study - one study per film, the hit film watched whole and low
+        from whatifs import outlier_lab as OLB
+        sec = OLB.look_s(seconds)
+        return [_line(OLB.HIT_LINE, "a hit film's study: the hit film watched low, its beginning and its end (one study per film)", 1,
+                      OLB.study_inr(sec), "ai_writing", "", "", {"text:" + OLB.HIT_LINE: 1})]
     if kind == "build": return _build_lines()      # item 630 (TOOLS I2): one build on the pay-per-use key - a maintenance job, never a line of a video
     if kind == "repair_read": return _read_lines()      # K1: one reading of a repair by its second reader - paid from the repairs' money, never a line of a video
     from whatifs import governor as G, clips as CL, media as MD

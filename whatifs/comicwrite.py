@@ -1438,6 +1438,9 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
     pitch = " ".join(str(idea.get("pitch") or "").split())
     if len(pitch) > PITCH_MOST: raise Held(f"the idea's pitch has {len(pitch)} letters, over {PITCH_MOST}")
     more = (f"\npitch (THE PITCH: its power, its catch, its price and what sticks stay as they are; all else is yours): {pitch}" if pitch else "") + (f"\nwhat our last films lost, the newest first: {', '.join(lost)}. Never the kind of the first one." if lost else "")
+    bt = _hit_teaches(idea)
+    if bt:
+        more = (more + "\n\n" + bt) if more else "\n\n" + bt
     if others: more += "\n\nTHESE ARE WRITTEN ALREADY. Take the idea another way: other clashes, other ways out, another greatest moment.\n" + "\n\n".join(tell(o) for o in others)
     said = is_power(idea) if power_on() else None      # 27 Dec 2026: said once by the idea step; None (an older row) = the spine writer decides it, asked for in this order
     if said is None and power_on() and str(idea.get("form") or "") == "power":
@@ -1582,8 +1585,10 @@ def words_step(spine, purse, ask, book, k=1):
         step = WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=round(sum(order_s()) / 2 * WPS / 3), s0=order_s()[0], s1=order_s()[1])
         if not a and _click(book): step = _prompt(step, _click(book).OPENING_ASK)
         if a == 2: step = _prompt(step, END_ASK)
+        bt = _HIT_TEACH_BLOCK
+        first = "THE SPINE\n" + json.dumps(spine) + ("\n\n" + bt if bt else "")
         got = book.get(f"act{a + 1}" + ("" if k == 1 else f"_{k}"), purse, lambda: ask_read(purse, ask, "words", _system(step + "\n" + sounds_order(), power=_power_film(spine)),
-                                                           _prompt("THE SPINE\n" + json.dumps(spine), before), read_act))
+                                                           _prompt(first, before), read_act))
         chapters += [dict(c, line=c["line"] + len(lines)) for c in got["chapters"]]; lines += got["lines"]; prev = got["lines"]
     return lines, chapters
 
@@ -1888,10 +1893,24 @@ def count_lines(lines, spine=None):
     return out
 
 
+def _hit_teaches(idea):
+    """The hit-teaches block of the idea, if the film that proved its wish was studied (28 Dec 2026)."""
+    return str((idea or {}).get("hit_teaches") or "")
+
+
+_HIT_TEACH_BLOCK = ""      # the block of the film being written (the words step has no idea of it)
+
+
 def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_title="", tries=(1, 1), points=()):
     """Steps 2 to 8: (paper, lines, chapters, book, purse). Held when the money has no room, a reply cannot be read twice, the strangers still disagree after one mend,
     or the lines still break a count after step 8 (before the shot table is paid for). tries = so many spines and wordings (best). points = the mends of a finished paper, one list of
     new points each: it meets each list once, on top of the mends before it; only when a line changed are the steps after it asked again."""
+    global _HIT_TEACH_BLOCK
+    from whatifs.outlier_lab import study_hit
+    block = study_hit(idea)      # 28 Dec 2026: before the first writing step, when the idea carries a hit whose film is kept
+    _HIT_TEACH_BLOCK = block or ""      # emptied for a film with no lesson: never the last film's
+    if block:
+        idea["hit_teaches"] = block
     ask = ask or _door; purse = Purse(ep, spent, keep, stop); book = Book(ep, work)
     end_law = book.get("end_law", purse, lambda: not book.has("act3"))      # point 33: a Book that already held its last act was written before it and is not judged by it
     judged = lambda ls: dict(FL.named(ls), old_end=not end_law, **({"one_place": True} if spine.get("one_place") else {}))
