@@ -276,7 +276,7 @@ def _descs(P, shot, fields, folder):
         sl, found = None, None
         for j in range(si, len(slayers)):
             cand = slayers[j]
-            ok = (("piece" in L and "piece" in cand) or ("poses" in L and "poses" in cand) or
+            ok = (("piece" in L and "piece" in cand) or ("poses" in L and "poses" in cand) or ("change" in L and "change" in cand) or
                   ("pic" in L and any(k in cand for k in ("place", "alive", "face", "thing"))))
             if ok: found, sl = j, cand; break
         if found is not None: si = found + 1
@@ -293,6 +293,18 @@ def _descs(P, shot, fields, folder):
             info = _info(pic, "green" if poses and poses[0].get("green") else "magenta" if poses and poses[0].get("magenta") else None)
             d = _enrich({"plan": L, "shot": sl, "kind": "poses", "name": first_name, "pic": pic, "info": info}, fields, folder)
             d["speaks"] = bool(speaker and first_name and (speaker in first_name.lower() or first_name.lower().split("_")[0] == speaker))
+            out.append(d); continue
+        if "change" in L:
+            ch = L.get("change") if isinstance(L.get("change"), dict) else {}
+            slc = sl.get("change") if isinstance(sl, dict) and isinstance(sl.get("change"), dict) else {}
+            a = ch.get("from") if isinstance(ch.get("from"), dict) else {}
+            b = ch.get("to") if isinstance(ch.get("to"), dict) else {}
+            na = str(slc.get("from") or "") or name_of("", a.get("pic", ""))
+            nb = str(slc.get("to") or "") or name_of("", b.get("pic", ""))
+            pic = _resolve((_field(fields, na).get("pic") if na else "") or a.get("pic", ""), folder)
+            info = _info(pic, _field(fields, na).get("ground"))
+            d = _enrich({"plan": L, "shot": sl, "kind": "change", "name": na, "pic": pic, "info": info}, fields, folder)
+            d["to_name"] = nb; d["to_pic"] = _resolve((_field(fields, nb).get("pic") if nb else "") or b.get("pic", ""), folder)
             out.append(d); continue
         near = L.get("near", 0)
         if sl and "place" in sl: kind, nm = "place", str(sl.get("place") or "")
@@ -424,6 +436,29 @@ def _place_set(L, d, fields, folder, actor_xy, at, zmid):
     L["shift"] = [ox / W, oy / W]
 
 
+def _change_set(L, d, fields, folder, actor_xy, at, zmid):
+    ch = L.get("change")
+    if not isinstance(ch, dict): return
+    a, b = ch.get("from"), ch.get("to")
+    if not isinstance(a, dict) or not isinstance(b, dict): return
+    for side, field in ((a, d.get("name", "")), (b, d.get("to_name", ""))):
+        chosen = _choose_place(_resolve(side.get("pic", ""), folder), field, fields, folder)
+        if chosen: side["pic"] = chosen
+    pic_a = _resolve(a.get("pic", ""), folder)
+    if not pic_a or not os.path.exists(pic_a): return
+    info = _info(pic_a); peak = strongest(pic_a)
+    near = _num(L.get("near"), _num(a.get("near"), 0)); pushk = 1 + (zmid - 1) * (.45 + near)
+    size = _num(a.get("size"), _num(L.get("size"), 1))
+    f = max(W / info["w"], H / info["h"]) * pushk * size
+    ax, ay = at
+    ox = actor_xy[0] - ax * W - (peak[0] * info["w"] - ax * info["w"]) * f
+    oy = actor_xy[1] - ay * H - (peak[1] * info["h"] - ay * info["h"]) * f
+    ox = _clamp(ox, (1 - ax) * (W - info["w"] * f), ax * (info["w"] * f - W))
+    oy = _clamp(oy, (1 - ay) * (H - info["h"] * f), ay * (info["h"] * f - H))
+    for side in (a, b):
+        side["near"] = near; side["size"] = size; side["shift"] = [ox / W, oy / W]
+
+
 def _poses_set(L, d, target, at, zmid):
     h_px, feet = target[0], target[1]; info = d["info"]
     poses = [q for q in L.get("poses") or [] if isinstance(q, dict)]
@@ -476,6 +511,13 @@ def _transform(P0, shot, fields, folder):
         for d in descs:
             if d["kind"] in ("alive", "face", "poses", "thing") and d["pic"] and not os.path.exists(d["pic"]):
                 raise ValueError(f"no picture for the being in field '{d.get('name')}'")
+            if d["kind"] == "change":
+                ch = d["plan"].get("change") if isinstance(d["plan"].get("change"), dict) else {}
+                for side, nm in (("from", d.get("name")), ("to", d.get("to_name"))):
+                    q = ch.get(side) if isinstance(ch.get(side), dict) else {}
+                    qp = _resolve(q.get("pic", ""), folder)
+                    if not qp or not os.path.exists(qp):
+                        raise ValueError(f"no picture for the place in field '{nm}'")
     prim = _primary(descs)
     beings = [i for i, d in enumerate(descs) if d["kind"] in ("alive", "face", "poses")]
     targets = {}
@@ -505,6 +547,7 @@ def _transform(P0, shot, fields, folder):
         if len(beings) > 1: pd["plan"]["near"] = max(_num(pd["plan"].get("near"), .6), .5)
     for d in descs:
         if d["kind"] == "place": _place_set(d["plan"], d, fields, folder, (prim_eye[0], 620), atp, zmid)
+        if d["kind"] == "change": _change_set(d["plan"], d, fields, folder, (prim_eye[0], 620), atp, zmid)
     for i, d in enumerate(descs):
         if i not in targets: continue
         t = targets[i]; L = d["plan"]
@@ -628,6 +671,10 @@ def _pp_files(shot, fields, folder):
         for k in ("place", "alive", "face", "thing"):
             if isinstance(L.get(k), str): names.append(L[k])
         if isinstance(L.get("poses"), list): names += [x for x in L["poses"] if isinstance(x, str)]
+        if isinstance(L.get("change"), dict):
+            for k in ("from", "to"):
+                v = L["change"].get(k)
+                if isinstance(v, str): names.append(v)
         for name in names:
             f = _field(fields, name); rec = {"pic": _resolve(f.get("pic", ""), folder) or f.get("pic", ""), "ground": f.get("ground") or "none"}
             eyes = f.get("eyes")
@@ -672,10 +719,20 @@ def _build_plan(shot, fields, folder):
 def _safe_plan(shot, fields, folder):
     """The being alone on its place, slow push; a place alone if no being's picture stands, a drawn sky if nothing stands. Never a black bar."""
     secs = _shot_secs(shot); layers = []
-    place_pic = being_pic = ""
+    place_pic = being_pic = ""; change_pair = None
     for L in (shot or {}).get("layers") or [] if isinstance(shot, dict) else []:
         if not isinstance(L, dict): continue
         if not place_pic and isinstance(L.get("place"), str): place_pic = _resolve(_field(fields, L["place"]).get("pic", ""), folder)
+        if not change_pair and isinstance(L.get("change"), dict):
+            ch = L["change"]
+            def _ch_pic(v):
+                if isinstance(v, dict) and isinstance(v.get("pic"), str): return _resolve(v["pic"], folder)
+                if isinstance(v, str): return _resolve(_field(fields, v).get("pic", ""), folder)
+                return ""
+            pa, pb = _ch_pic(ch.get("from")), _ch_pic(ch.get("to"))
+            if pa and pb and os.path.exists(pa) and os.path.exists(pb):
+                change_pair = (pa, pb, ch.get("way", "left"), ch.get("at", 0.0), ch.get("secs", 0.6))
+            elif pa: place_pic = pa
         if not being_pic:
             for k in ("alive", "face"):
                 if isinstance(L.get(k), str): being_pic = _resolve(_field(fields, L[k]).get("pic", ""), folder)
@@ -687,7 +744,10 @@ def _safe_plan(shot, fields, folder):
             if pic and os.path.exists(pic):
                 inf = _info(pic)
                 if inf["w"] >= inf["h"]: place_pic = pic; break
-    if place_pic and os.path.exists(place_pic): layers.append(PS.place(place_pic))
+    if change_pair:
+        pa, pb, way, at, csecs = change_pair
+        layers.append(PS.change(PS.place(pa), PS.place(pb), way, at, csecs))
+    elif place_pic and os.path.exists(place_pic): layers.append(PS.place(place_pic))
     if being_pic and os.path.exists(being_pic): layers.append(PS.living(being_pic, near=.6, size=1, shift=(0, 0)))
     if not layers: layers = [PS.piece("sky")]
     plan = PS.film(layers, secs=secs, camera={"push": [1.02, 1.08]}, w=1920, h=1080, fps=60)
@@ -752,10 +812,15 @@ def draw(plans, folder, wd, out):
         P = copy.deepcopy(P0)
         for L in P.get("layers") or []:
             if not isinstance(L, dict): continue
-            if isinstance(L.get("pic"), str):
-                L["pic"] = _resolve(L["pic"], folder)
-                if (L.get("green") or L.get("magenta")) and _already_keyed(L["pic"]):
-                    L.pop("green", None); L.pop("magenta", None)
+            subs = list(L["change"].values()) if isinstance(L.get("change"), dict) else []
+            for sub in [L] + [q for q in subs if isinstance(q, dict)]:
+                if isinstance(sub.get("pic"), str):
+                    sub["pic"] = _resolve(sub["pic"], folder)
+                    if (sub.get("green") or sub.get("magenta")) and _already_keyed(sub["pic"]):
+                        sub.pop("green", None); sub.pop("magenta", None)
+                if isinstance(sub.get("mask"), str): sub["mask"] = _resolve(sub["mask"], folder)
+            if isinstance(L.get("pic"), str) and (L.get("green") or L.get("magenta")) and _already_keyed(L["pic"]):
+                L.pop("green", None); L.pop("magenta", None)
             if isinstance(L.get("mask"), str): L["mask"] = _resolve(L["mask"], folder)
             for q in L.get("poses") or []:
                 if isinstance(q, dict) and isinstance(q.get("pic"), str):

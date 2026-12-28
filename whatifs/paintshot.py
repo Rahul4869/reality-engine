@@ -28,6 +28,12 @@ def poses(*p, near=.5):
     return {"near": near, "poses": list(p)}
 
 
+def change(frm, to, way="left", at=1.0, secs=0.6, near=0):
+    """One place that turns into another: from lives until at, then a ragged front (left, right, up or burst) runs over it in secs and to lives on."""
+    mk = lambda x: dict(x) if isinstance(x, dict) else place(x, near=near)
+    return {"near": near, "change": {"from": mk(frm), "to": mk(to), "way": str(way), "at": float(at), "secs": float(secs)}}
+
+
 def piece(name, **k): assert name in PIECES, f"no piece {name}: {', '.join(PIECES)}"; return {"piece": name, **k}
 
 
@@ -74,6 +80,9 @@ def _layer_field_list(L):
             if isinstance(q, dict):
                 for k in ("fields", "moves"):
                     if isinstance(q.get(k), list): out += [f for f in q[k] if isinstance(f, dict)]
+        if isinstance(L.get("change"), dict):
+            for q in L["change"].values():
+                if isinstance(q, dict): out += _layer_field_list(q)
     return out
 
 
@@ -181,6 +190,19 @@ def check(P, words=""):
         if not isinstance(L, dict): raise ValueError("a layer is no table")
         if "piece" in L:
             if L["piece"] not in PIECES: raise ValueError(f"no piece {L['piece']}: {', '.join(PIECES)}")
+        elif "change" in L:
+            _held_ok(L, "a change layer's")
+            ch = L["change"]
+            if not isinstance(ch, dict): raise ValueError("a change layer has no table")
+            if ch.get("way") not in ("left", "right", "up", "burst"): raise ValueError(f"change way '{ch.get('way')}' is not left, right, up or burst")
+            cs, at = ch.get("secs"), ch.get("at")
+            if not isinstance(cs, (int, float)) or isinstance(cs, bool) or not 0.2 <= float(cs) <= 1.5: raise ValueError("a change layer's secs is not 0.2 to 1.5")
+            if not isinstance(at, (int, float)) or isinstance(at, bool) or at < 0 or at > P["secs"]: raise ValueError("a change layer's at is not a second in the shot")
+            for side in ("from", "to"):
+                q = ch.get(side)
+                if not isinstance(q, dict) or not isinstance(q.get("pic"), str) or not q["pic"]: raise ValueError(f"a change layer's {side} has no pic")
+                _held_ok(q, f"a change layer's {side}")
+                fields(q.get("fields", []))
         elif "poses" in L:
             _held_ok(L, "a poses layer's")
             if not isinstance(L["poses"], list) or len(L["poses"]) < 2: raise ValueError("a poses layer needs at least two poses")
