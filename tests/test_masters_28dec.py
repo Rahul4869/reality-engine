@@ -224,3 +224,25 @@ def test_a_film_that_cannot_wait_asks_its_masters_direct_and_the_third_loud_cove
     before = CF.rest_inr(p, "check")
     p["verdict"] = ["pass", {}]
     assert CF.rest_inr(p, "check") > before
+
+
+def test_the_painters_sheets_are_ordered_at_half_price_when_the_film_may_wait_and_asked_direct_when_not(setting, monkeypatch):
+    from whatifs import comicwrite as CW, models as M, paintplan as PP
+    setting("PAINTED_ON", "TRUE"); setting("STORY_HALF_PRICE_ON", "TRUE"); setting("BATCH_ON", "TRUE")
+    paper = [{"n": 1, "who": "Ana", "say": "Go.", "place": "yard", "seen": "Ana turns at the gate"}]
+    orders, direct = [], []
+
+    def ask_batch(role, system, prompt, later=False, group=None, **k):
+        orders.append((later, k["episode"]))
+        raise M.BatchLater("out")
+    monkeypatch.setattr(M, "ask_batch", ask_batch)
+    ask = lambda *a, **k: direct.append(1) or "{}"
+    purse = CW.Purse("SHEETS1", spent=lambda ep: 0, keep=0, stop=450)
+    with pytest.raises(M.BatchLater):
+        with CW.half_price("SHEETS1"):
+            PP.sheets(paper, purse, ask, book=CW.Book("SHEETS1"))
+    assert orders == [(True, "SHEETS1")] and not direct
+    with CW.half_price("SHEETS2", urgent=True):
+        try: PP.sheets(paper, CW.Purse("SHEETS2", spent=lambda ep: 0, keep=0, stop=450), ask, book=CW.Book("SHEETS2"))
+        except CW.Held: pass
+    assert len(orders) == 1 and direct

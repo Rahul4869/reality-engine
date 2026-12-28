@@ -248,6 +248,32 @@ def _peak(script, v):
             for k in ("seconds", "strongest", "at"):
                 if got.get(k) is not None: return max(0.0, float(got[k]))
         if isinstance(got, (list, tuple)) and got: return max(0.0, float(got[0]))
+        if isinstance(got, (int, float)) and not isinstance(got, bool):
+            times = PF.shot_times(script or {}, v)
+            if 0 <= int(got) < len(times): return max(0.0, (float(times[int(got)][0]) + float(times[int(got)][1])) / 2.0)
+            lines = (script or {}).get("lines") or []
+            if 0 <= int(got) < len(lines):
+                lt = PF.line_times(script or {}, v)
+                if int(got) < len(lt): return max(0.0, float(lt[int(got)][0]))
+    except Exception: pass
+    try:
+        from whatifs import paintfilm as PF
+        lines = (script or {}).get("lines") or []
+        marks = []
+        for i, l in enumerate(lines):
+            if isinstance(l, dict) and (l.get("peak") or l.get("climax") or l.get("moment")):
+                marks.append(i)
+        if marks:
+            lt = PF.line_times(script or {}, v)
+            if lt: return max(0.0, float(lt[min(marks)][0]))
+        hits = ((script or {}).get("sounds") or {}).get("hits") or (script or {}).get("hits") or []
+        best = []
+        for h in hits:
+            if isinstance(h, dict):
+                t = next((h.get(k) for k in ("t", "at", "t0", "s", "second") if h.get(k) is not None), None)
+                n = next((h.get(k) for k in ("peak", "level", "loud", "amp", "strength") if h.get(k) is not None), 1.0)
+                if t is not None: best.append((float(n or 1.0), float(t)))
+        if best: return max(0.0, max(best)[1])
     except Exception: pass
     return min(OPEN_S, total)
 

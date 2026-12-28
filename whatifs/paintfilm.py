@@ -564,8 +564,10 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             return _fallback(p, script, wd, "its painter sheets were asked by a job that was killed: they are not asked again")
         CF._sent(p, "paint-ask-sheets")
         try:
-            sheets = PP.sheets(paper, _purse(p, "voice"), ask, notes=master_notes)
-        except CF.Waits:
+            from whatifs import comicwrite as CW, models as M
+            with CW.half_price(p["id"], urgent=not CF._masters_wait(p)):
+                sheets = PP.sheets(paper, _purse(p, "voice"), ask, book=CW.Book(str(p["id"])), notes=master_notes)
+        except (CF.Waits, M.BatchLater):
             CF._back_in(p)
             raise
         except Exception as e:
