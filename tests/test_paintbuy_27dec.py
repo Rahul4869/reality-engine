@@ -234,7 +234,7 @@ def test_a_failed_sheet_is_ordered_once_more_with_the_fault_named(tmp_path):
     rec = PB.sheet_ready("SCPB4", _sheet(sid="retry"), str(tmp_path / "w"),
                          buy=_fake_buy(calls, [bad, good]), pays=lambda need: True, look=_sheet_look(True))
     assert rec["ready"], rec
-    assert len(calls) == 2 and calls[1]["text"].startswith(_sheet(sid="retry")["text"])
+    assert len(calls) == 2 and _sheet(sid="retry")["text"] in calls[1]["text"]
     assert any(w in calls[1]["text"] for w in ("edge", "cross", "pieces")) and calls[1]["text"] != calls[0]["text"]
     assert rec["same"] is True and rec["points"] and len(rec["used"]) == 4
 

@@ -396,7 +396,7 @@ def test_7_ref_field_ignores_other_film_and_rejected_cut_index(tmp_path, setting
     good = _figure_sheet_png(tmp_path / "good.png")
 
     def buy(kind, text, ep, dest, refs=(), **kw):
-        seen_refs.append(list(refs or ()))
+        seen_refs.append([r for r in refs or () if os.path.dirname(str(r)) != PB.STYLE_DIR])      # our style picture leads every order
         shutil.copy(good, dest)
         return dest
 

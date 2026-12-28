@@ -151,10 +151,10 @@ def _eye_of(shot, secs):
 
 def piece_full(l, shot):
     """A piece with every number its drawer needs: what the planner gave and is usable, the rest filled in by the shot itself. A bare {"piece": "lines"} was a crash in the drawing and a dull safe shot on the screen (28 Dec 2026: 21 of 48 views)."""
-    n = l.get("piece"); secs = max(.2, float((shot or {}).get("secs") or 3)); (x, y), lands = _eye_of(shot, secs); base = float((shot or {}).get("t0") or 0)
+    n = l.get("piece"); secs = max(.2, float((shot or {}).get("secs") or 3)); (x, y), lands = _eye_of(shot, secs); _b = (shot or {}).get("t0"); base = float(_b) if isinstance(_b, (int, float)) and not isinstance(_b, bool) else 0.0
     hit = next((h["t"] - base for h in (shot or {}).get("hits") or [] if isinstance(h, dict) and isinstance(h.get("t"), (int, float)) and not isinstance(h.get("t"), bool) and .05 <= h["t"] - base <= secs - .1), None)
     at0 = round(min(max(lands if lands and lands < secs - .15 else hit if hit is not None else .3 * secs, .04), max(.04, secs - .2)), 3); low = [x, min(.95, max(y, .8))]
-    water = bool(re.search(r"\b(sea|ocean|waves?|water|river|lake|trough|surf)\b", " ".join(str(l.get(k) if k == "place" else (l.get(k) or {}).get("to")) for l in (shot or {}).get("layers") or [] if isinstance(l, dict) for k in ("place", "change") if k in l), re.I))
+    water = bool(re.search(r"\b(sea|ocean|waves?|water|river|lake|trough|surf)\b", " ".join(str(l.get(k) if k == "place" or not isinstance(l.get(k), dict) else l[k].get("to")) for l in (shot or {}).get("layers") or [] if isinstance(l, dict) for k in ("place", "change") if k in l), re.I))
     full = {"bolts": {"at": [x, y], "t0": at0, "t1": min(secs, at0 + .7), "n": 7, "r": [.05, .26], "sky": .25}, "dust": {"at": low, "t0": at0, "h": .6, "tones": [[150, 128, 78], [205, 196, 160], [244, 246, 236]] if water else [[84, 98, 116], [132, 150, 172], [186, 200, 216]]}, "embers": {"at": [x, 1.02], "t0": 0.0, "size": [.34, .5], "k": .55, "n": 150, "flame": 0},
             "hit": {"at": [x, y], "t0": at0}, "jag": {"at": [max(.02, x - .42), max(.02, y - .35)], "to": [min(.98, x + .4), min(.98, y + .33)], "t0": at0, "t1": min(secs, at0 + .25), "gone": max(at0 + .5, secs - .15)},
             "lines": {"at": [x, y], "t0": 0.0, "t1": secs}, "roar": {"path": [[min(.9, x + .1), max(.1, y - .12), .05], [1.08, max(.1, y - .05), .26]], "go": [[at0, 0], [min(secs, at0 + .45), 1]], "trench": 0, "spray": 0},

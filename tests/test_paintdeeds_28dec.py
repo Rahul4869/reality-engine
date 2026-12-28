@@ -391,3 +391,19 @@ def test_a_film_stages_its_beings_as_a_single_picture_does(tmp_path, monkeypatch
 def PF_code():
     from whatifs import comicstage as CG
     return CG.code_words(30)
+
+
+def test_one_odd_value_never_stops_a_film():
+    """What a plan may hold and must not fall over (a hunt of 28 Dec 2026): a change that is no table, a clock in words, a way without a point, a rim that cannot be measured."""
+    from whatifs import paintcut as PC
+    assert PP.piece_full({"piece": "bolts"}, {"secs": 2.0, "layers": [{"change": "day to night"}, {"piece": "bolts"}]})["at"]
+    assert PP.piece_full({"piece": "bolts"}, {"secs": 2.0, "t0": "start", "hits": [{"t": 1.0, "what": "boom"}], "layers": []})["t0"] == pytest.approx(1.0, abs=.35)
+    assert PC._flight_set({"path": []}, 1920) is None
+
+
+def test_a_rim_that_cannot_be_measured_keeps_the_field(monkeypatch, tmp_path):
+    from tests.test_paintbuy_27dec import _good, _sheet
+    def boom(*a, **k): raise ValueError("no rim")
+    monkeypatch.setattr(PB, "_straight_ends", boom)
+    rec = PB.cut(_good(str(tmp_path / "s.png")), _sheet(sid="rim"), str(tmp_path / "w"), "SCRIM")
+    assert rec["fields"] and not [f for f in rec["faults"] if "rim" in str(f)]

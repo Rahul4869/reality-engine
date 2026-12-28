@@ -503,7 +503,9 @@ def _poses_set(L, d, target, at, zmid):
 
 def _flight_set(L, oh, actor_x=None, being=False):
     """A thing that really travels (paintplan.flight) keeps its way in the tall picture: as big in points as in the wide one (a little larger), its landing place kept in the middle and off the face."""
-    K = [list(k) for k in L["path"]]; land = K[-1][1:3]; ends = all(-.02 <= v <= 1.02 for v in land)
+    K = [list(k) for k in L["path"]]
+    if not K: return
+    land = K[-1][1:3]; ends = all(-.02 <= v <= 1.02 for v in land)
     x, y = land
     if ends:
         x = _clamp(x * W, SAFE_X[0], SAFE_X[1]); y = _clamp((.12 + .72 * y) * H, SAFE_Y[0], SAFE_Y[1])

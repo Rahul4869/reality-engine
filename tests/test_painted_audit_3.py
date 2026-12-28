@@ -85,7 +85,7 @@ def test_half_price_sheets_wait_for_the_same_beings_reference(painted, monkeypat
 
     def order(kind, text, ep, path, *, slot, refs, **kwargs):
         if slot not in orders:
-            orders[slot] = [Path(ref).read_bytes() for ref in refs]
+            orders[slot] = [Path(ref).read_bytes() for ref in refs if Path(ref).parent != Path(PB.STYLE_DIR)]      # our style picture leads every order
             raise SL.PictureLater("out")
         Path(path).write_bytes(b"sheet")
 
