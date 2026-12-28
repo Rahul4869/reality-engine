@@ -152,7 +152,7 @@ def test_sheets_through_book_asked_once(setting, tmp_path):
 
 def test_menu_names_only_pieces_that_exist():
     text = PP.menu(); words = [ln.split(" - ")[0].split(": ", 1)[-1].strip() for ln in text.splitlines() if ln.startswith("piece: ")]
-    assert set(words) == set(PIECES) and len(words) == len(set(words))
+    assert set(words) == set(PIECES) - set(PP.NOT_OFFERED) and set(PP.NOT_OFFERED) <= set(PIECES) and len(words) == len(set(words))
     for w in ("push", "pull", "still", "slide", "across"): assert w in text
 
 def test_shots_good(setting):
