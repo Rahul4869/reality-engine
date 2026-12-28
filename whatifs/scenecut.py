@@ -4,6 +4,7 @@
 # The road of one scene, each step kept before the next: chosen (tab Stories, kind "scenecut") -> drawn (1080 x 1920, kept in Drive) -> sound + hook + captions -> Specials -> Publishing.
 from __future__ import annotations
 import copy, datetime as dt, json, os, re, shutil, statistics, subprocess
+import requests
 
 from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, scrub, store
 from whatifs import comicshots as CS, comicstage as CG, setfilm as SF, setplan as SPL, stagerows as SR, storyshort as ST
@@ -84,6 +85,179 @@ def long_of(row):
     """The video id of a scene Short's long film (its related video and its first comment lead there), "" = no scene, or the film is not on record."""
     lid = scene_of(row)
     return next((str(r.get("yt_id") or "") for r in store().rows("Specials") if str(r.get("id")) == lid), "") if lid else ""
+
+IG_SEARCH_STAGE, IG_VERDICT_STAGE = "ig_search", "ig_search_verdict"      # their rows on tab Feature_Ledger, kept as seo.long_list keeps its own
+IG_LINE_PREFIX = "Whole story on YouTube, search: "
+
+def _search_title(row):
+    """A long film's public title as the Instagram line and the search carry it: one line of words, no question mark at its end."""
+    t = " ".join(str((row or {}).get("title") or "").split())
+    return t[:-1].strip() if t.endswith("?") else t
+
+def found_by_name(lid, now=None):
+    """True only when YouTube's own search (search.list, type video, q = the film's title, maxResults 5) has this film's video id among the first five. Asked at most once a day a film, the answer kept on tab Feature_Ledger; through the project's YouTube door and its daily allowance (drift.yt_allowed, counted before the request as every other search). No allowance, an error or no answer = False: nothing here ever stops or fails a post."""
+    now = now or now_utc(); lid = str(lid or "")
+    row = next((r for r in store().rows("Specials") if str(r.get("id")) == lid), None)
+    vid = str((row or {}).get("yt_id") or "").strip(); title = _search_title(row)
+    if not row or not vid or not title: return False
+    kept = [x for x in store().rows("Feature_Ledger") if str(x.get("episode_id")) == lid and x.get("stage") == IG_SEARCH_STAGE]
+    if kept:
+        last = max(kept, key=lambda x: str(x.get("ts") or ""))
+        t = parse_iso(last.get("ts"))
+        if t and (now - t).total_seconds() < 86400: return str(last.get("status")) == "found"
+    from whatifs import drift as DR
+    if not DR.yt_allowed("search", now): return False
+    DR.yt_spend("search", None, "search", now)
+    status, evidence = "error", ""
+    try:
+        from whatifs import publish as PUB
+        try: headers = PUB.gheaders()
+        except Exception: headers = {}
+        r = requests.get(PUB.YT + "search", headers=headers, params={"part": "snippet", "q": title, "type": "video", "maxResults": 5}, timeout=30)
+        try: DR.yt_seen(r, "search", now)
+        except Exception: pass
+        if int(getattr(r, "status_code", 200) or 200) >= 400: raise RuntimeError(f"YouTube search {r.status_code}")
+        data = r if isinstance(r, dict) else r.json()
+        if isinstance(data, dict) and data.get("error"): raise RuntimeError("YouTube search gave an error")
+        ids = []
+        for i in (data or {}).get("items") or []:
+            if isinstance(i, dict):
+                v = i.get("id")
+                ids.append(str(v.get("videoId") or "") if isinstance(v, dict) else str(v or i.get("videoId") or ""))
+        found = vid in ids[:5]; status = "found" if found else "notfound"; evidence = vid
+    except Exception as e:
+        evidence = scrub(e)[:200]; log(f"scene of {lid}: YouTube search by the long film's name was not answered ({evidence}): no search line", "WARN", lid)
+    try: store().append("Feature_Ledger", [{"ts": iso(now), "episode_id": lid, "stage": IG_SEARCH_STAGE, "feature": "ig_search", "status": status, "evidence": evidence, "promise": ""}])
+    except Exception as e: log(f"scene of {lid}: the search answer was not kept ({scrub(e)[:100]})", "WARN", lid)
+    return status == "found"
+
+def _ig_stopped():
+    """Did the line's verdict ever stop it (a stop row on tab Feature_Ledger)?"""
+    try: return any(x.get("stage") == IG_VERDICT_STAGE and str(x.get("status")) == "stop" for x in store().rows("Feature_Ledger"))
+    except Exception: return False
+
+def ig_search_line(row, now=None):
+    """The Instagram line of a scene Short, or "": the cell on, a scene of a public long film, its turn (the first film's first scene, the second film's second scene, and so on, by the film's place among films() and the scene's place among its siblings), the line not stopped by its verdict, and YouTube search really finding the film by its name."""
+    if not S("IG_SEARCH_LINE_ON", bool): return ""
+    lid, n = mark(row)
+    if not lid or _ig_stopped(): return ""
+    now = now or now_utc()
+    ids = [str(r.get("id")) for r in films(now)]
+    if lid not in ids: return ""
+    sibs = sorted((r for r in store().rows("Specials") if scene_of(r) == lid), key=lambda r: (str(r.get("ts") or ""), str(r.get("id") or "")))
+    si = next((k for k, r in enumerate(sibs) if str(r.get("id")) == str((row or {}).get("id"))), None)
+    if si is None:
+        try: si = int(n) - 1
+        except (TypeError, ValueError): si = 0
+    if (ids.index(lid) + si) % 2: return ""
+    if not found_by_name(lid, now): return ""
+    title = _search_title(next((r for r in store().rows("Specials") if str(r.get("id")) == lid), {}))
+    return f"{IG_LINE_PREFIX}{title}" if title else ""
+
+def _ig_num(v):
+    try: return float(v)
+    except (TypeError, ValueError): return None
+
+def _ig_parsed(r, now=None):
+    """(carried the line, Instagram views, at least 7 days old) of one row for line_verdict, each None when the row does not say it. Pure."""
+    if not isinstance(r, dict): return None, None, None
+    carried = None
+    for k in ("line", "has_line", "ig_line", "ig_search_line", "carried", "with_line", "search_line"):
+        if k in r and r[k] is not None:
+            v = r[k]
+            carried = v if isinstance(v, bool) else bool(v) if isinstance(v, (int, float)) else str(v).strip().lower() in ("true", "yes", "1", "kept", "sent", "carried", "with")
+            break
+    if carried is None:
+        rc = r.get("receipts")
+        if isinstance(rc, str):
+            try: rc = json.loads(rc)
+            except ValueError: rc = {}
+        if isinstance(rc, dict) and "ig_search_line" in rc:
+            v = rc.get("ig_search_line")
+            state = str(v[0]) if isinstance(v, (list, tuple)) and v else str(v or "")
+            detail = str(v[1]).lower() if isinstance(v, (list, tuple)) and len(v) > 1 else ""
+            carried = state.upper() not in ("SKIPPED", "OFF") and "no search line" not in detail
+    if carried is None:
+        for k in ("sent", "got"):
+            v = r.get(k)
+            if isinstance(v, str):
+                try: v = json.loads(v)
+                except ValueError: v = None
+            if isinstance(v, dict):
+                for tk in ("caption", "description"):
+                    if isinstance(v.get(tk), str) and v.get(tk): carried = IG_LINE_PREFIX in v[tk]; break
+            if carried is not None: break
+    if carried is None:
+        for k in ("caption", "text"):
+            if isinstance(r.get(k), str) and r.get(k): carried = IG_LINE_PREFIX in r[k]; break
+    views = None
+    for k in ("views", "ig_views", "ig_plays", "views_ig"):
+        if _ig_num(r.get(k)) is not None: views = _ig_num(r.get(k)); break
+    if views is None:
+        p = r.get("plays")
+        if isinstance(p, str):
+            try: p = json.loads(p)
+            except ValueError: p = None
+        if isinstance(p, dict):
+            for k in ("now", "48", "24"):
+                if _ig_num(p.get(k)) is not None: views = _ig_num(p.get(k)); break
+        elif _ig_num(p) is not None: views = _ig_num(p)
+    old = None
+    for k in ("age_days", "days_old", "age", "days"):
+        v = _ig_num(r.get(k))
+        if v is not None: old = v >= 7; break
+    if old is None:
+        for k in ("posted", "published", "at", "ts", "made", "when"):
+            if r.get(k):
+                t = parse_iso(r.get(k))
+                if t: old = ((now or now_utc()) - t).total_seconds() >= 7 * 86400
+                break
+    return carried, views, old
+
+def line_verdict(rows, now=None):
+    """Pure: True = the Instagram search line stops. With at least 6 scenes with the line and 6 without, each at least 7 days old, it stops when the median Instagram views of those with the line are under 0.6 of those without; else it stays."""
+    with_, without = [], []
+    for r in rows or []:
+        carried, views, old = _ig_parsed(r, now)
+        if carried is None or views is None or views < 0 or old is False: continue
+        (with_ if carried else without).append(views)
+    if len(with_) < 6 or len(without) < 6: return False
+    return statistics.median(with_) < 0.6 * statistics.median(without)
+
+def ig_line_rows(now=None):
+    """Our scene Reels with what Instagram read of them: {id, line, views, at} from tab Release_Sheet's receipts and plays (the numbers breakout.reels keeps), oldest first."""
+    from whatifs import release as REL
+    specials = {str(r.get("id")): r for r in store().rows("Specials")}
+    out = []
+    for rec in REL.records():
+        if rec.get("platform") != "instagram": continue
+        sp = specials.get(str(rec.get("id")))
+        if not sp or not mark(sp)[0]: continue
+        carried, views, _old = _ig_parsed(rec, now)
+        if carried is None or views is None: continue
+        when = parse_iso(rec.get("ts")) or parse_iso(sp.get("made")) or parse_iso(sp.get("ts"))
+        out.append({"id": str(rec.get("id")), "line": carried, "views": views, "at": iso(when) if when else ""})
+    return sorted(out, key=lambda r: (r["at"], r["id"]))
+
+def ig_line_watch(now=None):
+    """Once a week at most, where Instagram's numbers are read anyway (breakout.reels): the line stops when line_verdict says so, kept on tab Feature_Ledger with one line in the log and no card to the owner; True when it is stopped. A stay with both sides on record is kept too, so the reading is weekly."""
+    now = now or now_utc()
+    if not S("IG_SEARCH_LINE_ON", bool): return False
+    kept = [x for x in store().rows("Feature_Ledger") if x.get("stage") == IG_VERDICT_STAGE]
+    if any(str(x.get("status")) == "stop" for x in kept): return True
+    if kept:
+        t = parse_iso(max(kept, key=lambda x: str(x.get("ts") or "")).get("ts"))
+        if t and (now - t).total_seconds() < 7 * 86400: return False
+    rows = ig_line_rows(now)
+    elig = [r for r in rows if _ig_parsed(r, now)[2] is not False]
+    n_with = sum(1 for r in elig if r.get("line"))
+    if not n_with or not len(elig) - n_with: return False
+    stop = line_verdict(rows, now)
+    try: store().append("Feature_Ledger", [{"ts": iso(now), "episode_id": "ig_search", "stage": IG_VERDICT_STAGE, "feature": "ig_search_line", "status": "stop" if stop else "stay",
+                                            "evidence": json.dumps({"with": n_with, "without": len(elig) - n_with, "stop": stop}, sort_keys=True), "promise": ""}])
+    except Exception as e: log(f"the Instagram search line verdict was not kept ({scrub(e)[:100]})", "WARN"); return stop
+    if stop: log("the Instagram search line stops: scenes with the line that are 7 days old have under 0.6 of the median Instagram views of scenes without it", "INFO")
+    return stop
 
 
 # ------------------------------------------------------------------ the choice

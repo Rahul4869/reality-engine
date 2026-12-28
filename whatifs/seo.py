@@ -109,6 +109,9 @@ def texts(row, title, hook, two):
     tags = ([typed] if typed else []) + [t.lstrip("#") for t in marks(8)] + ["what if"] + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + words
     from whatifs import scenecut as SC
     full = SC.long_of(row); full = f"Full story: https://youtu.be/{full}" if full else None      # a scene of a long film leads to it, never to another
+    ig_line = None
+    try: ig_line = SC.ig_search_line(row) or None      # 28 Dec 2026: Instagram has no link in a caption, so one scene in two names the long film to search for, only while search really finds it
+    except Exception as e: log(f"the Instagram search line was not read ({scrub(e)[:100]}): no line", "WARN"); ig_line = None
     desc = "\n".join(x for x in (hook, said, two or None, full, "", how, yt) if x is not None).strip()
     yt_tags = list(dict.fromkeys(t for t in tags if len(t) <= REL.TAG_MAX))
     terms = terms_for(row, title, hook, words)
@@ -120,8 +123,13 @@ def texts(row, title, hook, two):
             if len(t) <= REL.TAG_MAX and t.lower() not in seen and cost + add <= TAGS_MAX:
                 yt_tags.append(t); seen.add(t.lower()); cost += add
     return {"youtube": {"title": title[:100], "description": desc, "tags": yt_tags, "category": CATEGORY},
-            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, "", title, how, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
+            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, ig_line, "", title, how, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
             "facebook": {"description": under(row, "\n".join(x for x in (title, hook, full, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
+
+def line_verdict(rows, now=None):
+    """The Instagram search line's verdict (scenecut.line_verdict): True = it stops."""
+    from whatifs import scenecut as SC
+    return SC.line_verdict(rows, now)
 
 def under(row, text):
     """A caption with the film's own question as its last line of words, before the hashtags; as it was when the film has none or says it already."""
