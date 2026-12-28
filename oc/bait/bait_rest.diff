@@ -1,0 +1,112 @@
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index 114e0407..e6388a46 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -467,6 +467,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/aspects.py | The aspect map: every aspect of a release and of the channel as one list of data - its owner department, its measure, its checks or the reason it has none - and the Observatory's sheet on the same rows. |
+ | whatifs/atmosphere.py | Atmosphere pack: code-only, deterministic per-shot overlays applied under the show overlay at zero API cost. |
+ | whatifs/badrule.py | The same check stopped three films or three stories in a row: one alarm, and its case goes to the repair road. |
++| whatifs/baitclip.py | Bait clips: one short upright clip cut from each finished long film and posted once to Instagram and Facebook. |
+ | whatifs/bakeoff.py | One-time, hand-started clip-model bake-off: the same scenes animated by the current hero model and each candidate, capped by BAKEOFF_CAP_INR. |
+ | whatifs/beat.py | The beat sheet: a Short's plan is made to the numbers of the top Shorts, a miss is mended for free or put on record, never a hold. |
+ | whatifs/brain.py | Channel Brain, the learning core: video features, engaged-view outcomes, Technique_Evidence (Beta-binomial), Thompson sampling with a holdout, forecasts and the weekly 'what we learned'. |
+diff --git a/whatifs/core.py b/whatifs/core.py
+index 824d2ca3..3672c44d 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1833,6 +1833,7 @@ DEFAULTS = {
+  "SET_PROOF_BEGUN": ("", "The sets: the proof of their judge that is running: its version, the rupees asked for so far, its looks (written by the code; empty = none is running)"),
+   "LONG_ALONE": ("", "25 Dec 2026: the one long film without Shorts that is made next: its name and the most rupees it may cost, as: the-photo 900 (its script lies on tab Stories in rows of kind alone, or in data/story/alone). It works with SET_ON FALSE, needs a sum, is made once, and goes to YouTube private. the-photo 900 look 1,9,40 = only these pictures first, then it waits; look 1,9,40 anew 9 = shot 9 drawn once more. comic <name> file = a finished film handed in by file (film_<name>.* in Drive) goes up as it stands, scheduled for its json's public_at or private. Empty = none"),
+  "COMIC_ON": ("FALSE", "Long films first (25 Dec 2026; ships FALSE): TRUE = an idea on tab Stories (kind comicidea, state waiting) becomes a story film of 8 to 11 minutes over several jobs (whatifs/comicfilm.py) and a passed one goes public; the month's money and count are these films' first and the Shorts take what is left; it works only beside STORY_ON. FALSE = nothing of it starts by itself and every sum is as without it"),
++ "BAIT_CLIP_ON": ("FALSE", "Bait clips: TRUE = one 14 to 22 s upright clip is cut from each finished public long film, carries its claim or title and goes once to Instagram and Facebook through the reel road at an ET slot, only when no reel is on that India day; FALSE = nothing is cut or posted"),
+  "OWN_SCENES_ON": ("FALSE", "Own scenes (27 Dec 2026; ships FALSE until the scene writer's trial is ruled on): TRUE = after a long stage film's voices are measured, up to six of its great moments are written as their own little stage scenes (whatifs/ownscene.py) and drawn in place of the plain rows, paid from STEP_INR moments (Rs 40) only while the whole film still fits under COMIC_FILM_MAX_INR; a film that already names a hand-made own scene is left alone. FALSE = every row is drawn plain, as before"),
+  "WHOLE_LOOK_ON": ("TRUE", "The whole look (27 Dec 2026): TRUE = every film is counted in all its parts at once (whatifs/wholelook.py: deeds, big deeds, touches, crowds, sounds, camera, places, moments, tones and faces against the desk's floors); its faults join the rows writer's mend (at most 12, no new call) and its page is written to the film's log before any voice or picture is bought, and a floor missed by more than half makes the film wait with one plain line. FALSE = counted nowhere and no film waits for it"),
+  "SAIDSEEN_ON": ("TRUE", "Said is seen (27 Dec 2026): TRUE = a long stage film's named things and deeds are counted against the rows that run under them (whatifs/saidseen.py), its faults join the shot writer's first mend (no new call there) and its report stands in the film's soft notes, a named thing we do not own without a make goes back to the words once, and the lines with a make are collected in the paper; FALSE = counted nowhere and nothing is asked"),
+diff --git a/whatifs/manage.py b/whatifs/manage.py
+index 43b41042..a34dc806 100644
+--- a/whatifs/manage.py
++++ b/whatifs/manage.py
+@@ -632,6 +632,9 @@ def tick():
+         try:                                                    # the sets (23 Dec 2026, cell SET_ON): one job for a set's next plan, script or long film
+             from whatifs import setfilm as SF; SF.start()
+         except Exception as x: log(f"the sets' job was not started: {scrub(x)}", "WARN")
++        try:                                                    # the bait clip of a finished long film, once, at an ET slot
++            from whatifs import baitclip as BC28; BC28.tick()
++        except Exception as x: log(f"the bait clip tick was skipped: {scrub(x)}", "WARN")
+         try:                                                    # v11 (K158): the 48-hour breakout monitor (1 API unit per 50 videos)
+             from whatifs import breakout as BRKM; BRKM.monitor()
+         except Exception as x: log(f"breakout monitor skipped: {scrub(x)}", "WARN")
+diff --git a/whatifs/publicdoor.py b/whatifs/publicdoor.py
+index 7ddfedd2..618e23e9 100644
+--- a/whatifs/publicdoor.py
++++ b/whatifs/publicdoor.py
+@@ -14,7 +14,7 @@ HIS_WORD = "HELD (his word"
+ NO_VERDICT = "HELD (no film verdict)"    # a long video taken off its clock, or a film held at the door, for want of a pass
+ LEGACY = False                           # tests/conftest.py sets it for the test files of LEGACY_DOOR_FILES only: a film with NO door row passes there
+ ROADS = {"R1": "YouTube Short", "R2": "Instagram Reel", "R3": "Facebook Reel", "R4": "the HD gate", "R5": "the long video's upload", "R6": "his Approve",
+-         "R7": "the re-schedule after a pause", "R8": "the HD gate's new time", "R9": "the compilation's upload", "R11": "the Instagram carousel"}
++         "R7": "the re-schedule after a pause", "R8": "the HD gate's new time", "R9": "the compilation's upload", "R11": "the Instagram carousel", "R12": "the bait clip"}
+ 
+ 
+ class Refused(RuntimeError):
+@@ -295,6 +295,10 @@ def may_go_public(film_id, road, path=None, kind="short", now=None, vid=""):
+     if not fid: return False, f"{where}: no film named"
+     if fid.startswith(SAMPLE): return False, f"{where}: a sample film never goes public"
+     if his_refusal(fid): return False, f"{where}: the owner refused this film"
++    if kind == "bait":
++        r = next((x for x in store().rows("Specials") if str(x.get("id") or "") == fid), None)
++        ok = bool(r and r.get("kind") == SETFILM and r.get("format") == "comic" and str(r.get("yt_id") or "").strip() and str(r.get("status") or "").upper() == "POSTED")
++        return (True, "the long film is public") if ok else (False, f"{where}: the long film is not public")
+     if LEGACY and not _rows(fid, VERDICT): return True, "legacy test: no verdict row"
+     v, digest = verdict(fid)
+     if v != "pass": return False, f"{where}: " + ("the film judge said fail" if v == "fail" else "no film verdict")
+diff --git a/whatifs/release.py b/whatifs/release.py
+index 6a9ab3ee..0bf00c1f 100644
+--- a/whatifs/release.py
++++ b/whatifs/release.py
+@@ -865,6 +865,30 @@ def _facebook(row, path, digest, cov, tx, rec, now):
+     rc["file"] = [KEPT, f"sha256 {digest[:12]}: the master"]; rc["fit"] = [KEPT, "3 to 90 s, upright"]
+     return fid, sent, got, rc
+ 
++def post_bait(fid, path, caption, now=None):
++    """Post one film's bait clip to Instagram and Facebook through the one public door and with a receipt per platform (kind bait)."""
++    from whatifs import publish as PUB, publicdoor as DOOR
++    fid = str(fid); now = now or now_utc(); path = str(path); digest = sha(path); cap = str(caption or "")
++    prev = {str(r.get("platform") or ""): r for r in records(fid) if r.get("kind") == "bait"}
++    out = {}
++    ig = str((prev.get("instagram") or {}).get("native_id") or "")
++    if not ig:
++        DOOR.ask(fid, "R12", path, "bait", now)
++        trial = "SS_PERFORMANCE" if PUB.trial_ok() else ""; audio = channel_text(str(S("IG_AUDIO_NAME") or "")).strip()
++        base = PUB.ig_reel_params(cap, None, None, audio, trial)
++        def before_ig(box): _save(fid, "instagram", now, kind="bait", state=SENDING, sent=box, sha=digest, note="baitclip")
++        ig = str(PUB.ig_reel(None, cap, video_path=path, audio_name=audio, trial=trial, ref=fid, before=before_ig))
++        _save(fid, "instagram", now, kind="bait", native_id=ig, state=DONE, sha=digest, sent=base, note="baitclip")
++    out["instagram"] = ig
++    fb = str((prev.get("facebook") or {}).get("native_id") or "")
++    if not fb:
++        DOOR.ask(fid, "R12", path, "bait", now)
++        def before_fb(box): _save(fid, "facebook", now, kind="bait", state=SENDING, sent=box, sha=digest, note="baitclip")
++        fb = str(PUB.fb_reel(None, cap, video_path=path, ref=fid, before=before_fb))
++        _save(fid, "facebook", now, kind="bait", native_id=fb, state=DONE, sha=digest, sent=PUB.fb_reel_finish(cap, fb), note="baitclip")
++    out["facebook"] = fb
++    return out
++
+ _SEND = {"youtube": _youtube, "instagram": _instagram, "facebook": _facebook}
+ 
+ def connected(platform):
+@@ -1003,6 +1027,14 @@ def outs(sid="", recs=None, long=True):
+         from whatifs import comicfilm as CF
+         at = CF.hours()      # 27 Dec 2026: a long film goes up days before its hour; the distance is kept from the hour
+         ts += [(i, at.get(i) or up.get(r["yt_id"], r.get("ts"))) for i, r in films.items() if i not in had and str(r.get("yt_id") or "").strip() and r.get("status") == "POSTED"]
++    try:
++        bait_done = set()
++        for r in records():
++            bid = str(r.get("id") or "")
++            if str(r.get("kind")) != "bait" or bid == str(sid) or not _out(r) or bid in bait_done: continue
++            sent = _js(r.get("sent"), {}); at = parse_iso(sent.get("at") if isinstance(sent, dict) else "") or parse_iso(r.get("ts"))
++            if at: ts.append((bid, at)); bait_done.add(bid)
++    except Exception: pass
+     return [(i, t) for i, x in ts if (long or i not in films) and (t := parse_iso(x))]
+ 
+ def _long_films(): return {str(r.get("id")): r for r in store().rows("Specials") if r.get("kind") == "setfilm"}
