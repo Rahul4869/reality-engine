@@ -1,0 +1,1945 @@
+{
+ "rows": [
+  {
+   "line": 0,
+   "word": 0,
+   "kind": "scene",
+   "place": "kitchen",
+   "set": "kitchen",
+   "light": "night",
+   "camera": {
+    "view": "front",
+    "on": "hero",
+    "size": "waist",
+    "move": "still"
+   },
+   "who": [
+    {
+     "person": "hero",
+     "spot": "left",
+     "to_spot": null,
+     "action": "sit",
+     "target": "wristphone_case",
+     "faces": "you",
+     "face": "calm",
+     "holds": "wristphone_case"
+    }
+   ],
+   "things": [
+    {
+     "what": "wristphone_case",
+     "at": "counter",
+     "state": "",
+     "text": ""
+    }
+   ],
+   "insert": null,
+   "beats": [
+    {
+     "at": 0.5,
+     "who": 0,
+     "action": null,
+     "face": "surprised",
+     "faces": null
+    }
+   ],
+   "wants": "establish the rule: a broken promise costs an hour",
+   "sound": ""
+  },
+  {
+   "line": 1,
+   "word": 0,
+   "kind": "scene",
+   "place": "kitchen",
+   "set": "kitchen",
+   "light": "night",
+   "camera": {
+    "view": "front",
+    "on": "hero",
+    "size": "waist",
+    "move": "still"
+   },
+   "who": [
+    {
+     "person": "hero",
+     "spot": "front",
+     "to_spot": null,
+     "action": "talk",
+     "target": "keys",
+     "faces": "counter",
+     "face": "calm",
+     "holds": "keys"
+    }
+   ],
+   "things": [
+    {
+     "what": "keys",
+     "at": "counter",
+     "state": "",
+     "text": ""
+    }
+   ],
+   "insert": null,
+   "beats": [],
+   "wants": "the key in pawn, melting at four",
+   "sound": ""
+  },
+  {
+   "line": 2,
+   "word": 0,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "evening",
+   "camera": {
+    "view": "front",
+    "on": "all",
+    "size": "whole",
+    "move": "still"
+   },
+   "who": [
+    {
+     "person": "grubb",
+     "spot": "front",
+     "to_spot": null,
+     "action": "talk",
+     "target": null,
+     "faces": "hero",
+     "face": "calm",
+     "holds": null
+    },
+    {
+     "person": "hero",
+     "spot": "desks",
+     "to_spot": null,
+     "action": "sit",
+     "target": null,
+     "faces": "grubb",
+     "face": "calm",
+     "holds": null
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [],
+   "wants": "the boss makes him promise to stay",
+   "sound": ""
+  },
+  {
+   "line": 3,
+   "word": 0,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "evening",
+   "camera": {
+    "view": "front",
+    "on": "hero",
+    "size": "waist",
+    "move": "still"
+   },
+   "who": [
+    {
+     "person": "hero",
+     "spot": "desks",
+     "to_spot": null,
+     "action": "talk",
+     "target": null,
+     "faces": "grubb",
+     "face": "calm",
+     "holds": null
+    },
+    {
+     "person": "grubb",
+     "spot": "aisle",
+     "to_spot": null,
+     "action": "listen",
+     "target": null,
+     "faces": "hero",
+     "face": "calm",
+     "holds": null
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [
+    {
+     "at": 0.5,
+     "who": 0,
+     "action": null,
+     "face": "happy",
+     "faces": null
+    }
+   ],
+   "wants": "he promises the boss",
+   "sound": ""
+  },
+  {
+   "line": 4,
+   "word": 0,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "evening",
+   "camera": {
+    "view": "front",
+    "on": "hero",
+    "size": "whole",
+    "move": "still"
+   },
+   "who": [
+    {
+     "person": "hero",
+     "spot": "aisle",
+     "to_spot": "lift",
+     "action": "walk",
+     "target": null,
+     "faces": "you",
+     "face": "calm",
+     "holds": null
+    },
+    {
+     "person": "grubb",
+     "spot": "desks",
+     "to_spot": null,
+     "action": "listen",
+     "target": null,
+     "faces": "hero",
+     "face": "calm",
+     "holds": null
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [],
+   "wants": "he breaks the promise and runs for the lift",
+   "sound": ""
+  },
+  {
+   "line": 5,
+   "word": 0,
+   "kind": "scene",
+   "place": "street",
+   "set": "street",
+   "light": "evening",
+   "camera": {
+    "view": "front",
+    "on": "hero",
+    "size": "waist",
+    "move": "follow"
+   },
+   "who": [
+    {
+     "person": "hero",
+     "spot": "c",
+     "to_spot": "e",
+     "action": "run",
+     "target": "wristphone_case",
+     "faces": "you",
+     "face": "scared",
+     "holds": "wristphone_case"
+    }
+   ],
+   "things": [
+    {
+     "what": "wristphone_case",
+     "at": "bin",
+     "state": "",
+     "text": ""
+    }
+   ],
+   "insert": null,
+   "beats": [
+    {
+     "at": 0.45,
+     "who": 0,
+     "action": null,
+     "face": "scared",
+     "faces": null
+    }
+   ],
+   "wants": "the wrist clock jumps an hour and he ages",
+   "sound": ""
+  },
+  {
+   "line": 6,
+   "word": 0,
+   "kind": "scene",
+   "place": "street",
+   "set": "street",
+   "light": "evening",
+   "camera": {
+    "view": "front",
+    "on": "all",
+    "size": "whole",
+    "move": "still"
+   },
+   "who": [
+    {
+     "person": "father",
+     "spot": "b",
+     "to_spot": null,
+     "action": "talk",
+     "target": "plate",
+     "faces": "hero",
+     "face": "calm",
+     "holds": "plate"
+    },
+    {
+     "person": "hero",
+     "spot": "c",
+     "to_spot": null,
+     "action": "listen",
+     "target": null,
+     "faces": "father",
+     "face": "calm",
+     "holds": null
+    }
+   ],
+   "things": [
+    {
+     "what": "plate",
+     "at": "bin",
+     "state": "",
+     "text": ""
+    },
+    {
+     "what": "keys",
+     "at": "bin",
+     "state": "",
+     "text": ""
+    }
+   ],
+   "insert": null,
+   "beats": [],
+   "wants": "the melter says the pan tips at four",
+   "sound": ""
+  },
+  {
+   "line": 7,
+   "word": 0,
+   "kind": "scene",
+   "place": "street",
+   "set": "street",
+   "light": "evening",
+   "camera": {
+    "view": "front",
+    "on": "hero",
+    "size": "waist",
+    "move": "still"
+   },
+   "who": [
+    {
+     "person": "hero",
+     "spot": "c",
+     "to_spot": null,
+     "action": "take",
+     "target": "keys",
+     "faces": "father",
+     "face": "scared",
+     "holds": null
+    },
+    {
+     "person": "father",
+     "spot": "b",
+     "to_spot": null,
+     "action": "hold",
+     "target": "plate",
+     "faces": "hero",
+     "face": "calm",
+     "holds": "plate"
+    }
+   ],
+   "things": [
+    {
+     "what": "keys",
+     "at": "bin",
+     "state": "",
+     "text": ""
+    },
+    {
+     "what": "plate",
+     "at": "bin",
+     "state": "",
+     "text": ""
+    }
+   ],
+   "insert": null,
+   "beats": [
+    {
+     "at": 0.4,
+     "who": 0,
+     "action": null,
+     "face": "surprised",
+     "faces": null
+    }
+   ],
+   "wants": "he grabs the key as the pan tips",
+   "sound": ""
+  },
+  {
+   "line": 8,
+   "word": 0,
+   "kind": "scene",
+   "place": "street",
+   "set": "street",
+   "light": "evening",
+   "camera": {
+    "view": "front",
+    "on": "hero",
+    "size": "face",
+    "move": "still"
+   },
+   "who": [
+    {
+     "person": "hero",
+     "spot": "c",
+     "to_spot": null,
+     "action": "hold",
+     "target": "keys",
+     "faces": "you",
+     "face": "happy",
+     "holds": "keys"
+    }
+   ],
+   "things": [
+    {
+     "what": "keys",
+     "at": "bin",
+     "state": "",
+     "text": ""
+    }
+   ],
+   "insert": null,
+   "beats": [],
+   "wants": "the key is safe in his hand",
+   "sound": ""
+  },
+  {
+   "line": 9,
+   "word": 0,
+   "kind": "scene",
+   "place": "street",
+   "set": "street",
+   "light": "evening",
+   "camera": {
+    "view": "front",
+    "on": "all",
+    "size": "whole",
+    "move": "still"
+   },
+   "who": [
+    {
+     "person": "hero",
+     "spot": "e",
+     "to_spot": null,
+     "action": "idle",
+     "target": null,
+     "faces": "bus",
+     "face": "calm",
+     "holds": null
+    },
+    {
+     "person": "driver",
+     "spot": "f",
+     "to_spot": null,
+     "action": "sit",
+     "target": null,
+     "faces": "hero",
+     "face": "calm",
+     "holds": null
+    }
+   ],
+   "things": [
+    {
+     "what": "bus",
+     "at": "a",
+     "state": "",
+     "text": ""
+    }
+   ],
+   "insert": null,
+   "beats": [
+    {
+     "at": 0.5,
+     "who": 0,
+     "action": null,
+     "face": "surprised",
+     "faces": null
+    }
+   ],
+   "wants": "the bus door shuts on his coat",
+   "sound": ""
+  },
+  {
+   "line": 10,
+   "word": 0,
+   "kind": "scene",
+   "place": "street",
+   "set": "street",
+   "light": "evening",
+   "camera": {
+    "view": "left",
+    "on": "hero",
+    "size": "whole",
+    "move": "follow"
+   },
+   "who": [
+    {
+     "person": "hero",
+     "spot": "e",
+     "to_spot": "f",
+     "action": "run",
+     "target": "keys",
+     "faces": "you",
+     "face": "calm",
+     "holds": "keys"
+    },
+    {
+     "person": "driver",
+     "spot": "f",
+     "to_spot": null,
+     "action": "sit",
+     "target": null,
+     "faces": "hero",
+     "face": "calm",
+     "holds": null
+    }
+   ],
+   "things": [
+    {
+     "what": "keys",
+     "at": "bin",
+     "state": "",
+     "text": ""
+    },
+    {
+     "what": "bus",
+     "at": "a",
+     "state": "",
+     "text": ""
+    }
+   ],
+   "insert": null,
+   "beats": [],
+   "wants": "he tears free and runs with the key",
+   "sound": ""
+  },
+  {
+   "line": 11,
+   "word": 0,
+   "kind": "scene",
+   "place": "kitchen",
+   "set": "kitchen",
+   "light": "night",
+   "camera": {
+    "view": "front",
+    "on": "hero_old",
+    "size": "waist",
+    "move": "still"
+   },
+   "who": [
+    {
+     "person": "hero_old",
+     "spot": "left",
+     "to_spot": null,
+     "action": "sit",
+     "target": null,
+     "faces": "you",
+     "face": "tired",
+     "holds": null
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [
+    {
+     "at": 0.6,
+     "who": 0,
+     "action": null,
+     "face": "sad",
+     "faces": null
+    }
+   ],
+   "wants": "one hour gone, no more light promises",
+   "sound": ""
+  }
+ ],
+ "lines": [
+  {
+   "say": "Every promise you break costs you one hour of your life.",
+   "who": "",
+   "place": "kitchen",
+   "new": false,
+   "joke": 0,
+   "hurt": false,
+   "fact": false,
+   "source": "",
+   "danger": false,
+   "plant": "",
+   "pay": "",
+   "ask": false,
+   "answer": false,
+   "face": "calm",
+   "tone": "",
+   "name": [],
+   "strike": false,
+   "seen": "The hero sits at the kitchen table and looks at the watch on his wrist.",
+   "shown": "",
+   "hold": 0.0,
+   "felt": "",
+   "still": false
+  },
+  {
+   "say": "Your key lies in the pawn shop, Mum, and at four it melts.",
+   "who": "hero",
+   "place": "kitchen",
+   "new": false,
+   "joke": 0,
+   "hurt": false,
+   "fact": false,
+   "source": "",
+   "danger": true,
+   "plant": "",
+   "pay": "",
+   "ask": false,
+   "answer": false,
+   "face": "calm",
+   "tone": "",
+   "name": [],
+   "strike": true,
+   "seen": "The hero talks to his dead mother's photograph, and the keys lie on the counter.",
+   "shown": "",
+   "hold": 0.0,
+   "felt": "",
+   "still": false
+  },
+  {
+   "say": "Stay at your desk till four, hero, and promise me you stay.",
+   "who": "grubb",
+   "place": "office",
+   "new": false,
+   "joke": 0,
+   "hurt": false,
+   "fact": false,
+   "source": "",
+   "danger": false,
+   "plant": "",
+   "pay": "",
+   "ask": false,
+   "answer": false,
+   "face": "calm",
+   "tone": "",
+   "name": [],
+   "strike": false,
+   "seen": "Grubb stands in the office doorway with his coat on, facing the hero at his desk.",
+   "shown": "",
+   "hold": 0.0,
+   "felt": "",
+   "still": false
+  },
+  {
+   "say": "I promise, boss, I will stay till four tonight.",
+   "who": "hero",
+   "place": "office",
+   "new": false,
+   "joke": 0,
+   "hurt": false,
+   "fact": false,
+   "source": "",
+   "danger": false,
+   "plant": "",
+   "pay": "",
+   "ask": false,
+   "answer": false,
+   "face": "calm",
+   "tone": "",
+   "name": [],
+   "strike": false,
+   "seen": "The hero smiles at Grubb from his desk in the office.",
+   "shown": "",
+   "hold": 0.0,
+   "felt": "",
+   "still": false
+  },
+  {
+   "say": "He broke that promise before the lift doors shut behind him.",
+   "who": "",
+   "place": "office",
+   "new": false,
+   "joke": 0,
+   "hurt": false,
+   "fact": false,
+   "source": "",
+   "danger": false,
+   "plant": "",
+   "pay": "",
+   "ask": false,
+   "answer": false,
+   "face": "calm",
+   "tone": "",
+   "name": [],
+   "strike": true,
+   "seen": "The hero hurries to the lift in the office while Grubb watches from his desk.",
+   "shown": "",
+   "hold": 0.0,
+   "felt": "",
+   "still": false
+  },
+  {
+   "say": "His wrist clock jumped one hour, and his face aged in the glass.",
+   "who": "",
+   "place": "street",
+   "new": false,
+   "joke": 0,
+   "hurt": false,
+   "fact": false,
+   "source": "",
+   "danger": false,
+   "plant": "",
+   "pay": "",
+   "ask": false,
+   "answer": false,
+   "face": "calm",
+   "tone": "",
+   "name": [],
+   "strike": true,
+   "seen": "The hero runs along the street and stares at his wrist as his face changes.",
+   "shown": "",
+   "hold": 0.0,
+   "felt": "",
+   "still": false,
+   "climax": true,
+   "moment": {
+    "word": 3,
+    "face_from": 0,
+    "face_to": 1.5
+   }
+  },
+  {
+   "say": "At four the pan tips and your mother's key melts down.",
+   "who": "father",
+   "place": "street",
+   "new": false,
+   "joke": 0,
+   "hurt": false,
+   "fact": false,
+   "source": "",
+   "danger": false,
+   "plant": "",
+   "pay": "",
+   "ask": false,
+   "answer": false,
+   "face": "calm",
+   "tone": "",
+   "name": [],
+   "strike": false,
+   "seen": "The old melter stands in the pawn shop doorway holding a pan above the counter.",
+   "shown": "",
+   "hold": 0.0,
+   "felt": "",
+   "still": false
+  },
+  {
+   "say": "He grabbed the key as the melter tipped the pan.",
+   "who": "",
+   "place": "street",
+   "new": false,
+   "joke": 0,
+   "hurt": false,
+   "fact": false,
+   "source": "",
+   "danger": false,
+   "plant": "",
+   "pay": "",
+   "ask": false,
+   "answer": false,
+   "face": "calm",
+   "tone": "",
+   "name": [],
+   "strike": false,
+   "seen": "The hero snatches the keys from the counter as the melter tips his pan.",
+   "shown": "",
+   "hold": 0.0,
+   "felt": "",
+   "still": false,
+   "climax": true,
+   "moment": {
+    "word": 1,
+    "face_from": 0,
+    "face_to": 1.5
+   }
+  },
+  {
+   "say": "Too late for four, but the key is in my hand.",
+   "who": "hero",
+   "place": "street",
+   "new": false,
+   "joke": 0,
+   "hurt": false,
+   "fact": false,
+   "source": "",
+   "danger": false,
+   "plant": "",
+   "pay": "",
+   "ask": false,
+   "answer": false,
+   "face": "calm",
+   "tone": "",
+   "name": [],
+   "strike": false,
+   "seen": "The hero holds the keys up in the street, breathing hard.",
+   "shown": "",
+   "hold": 0.0,
+   "felt": "",
+   "still": false
+  },
+  {
+   "say": "The bus door shut on his coat and held him fast.",
+   "who": "",
+   "place": "street",
+   "new": false,
+   "joke": 1,
+   "hurt": false,
+   "fact": false,
+   "source": "",
+   "danger": false,
+   "plant": "",
+   "pay": "",
+   "ask": false,
+   "answer": false,
+   "face": "calm",
+   "tone": "",
+   "name": [],
+   "strike": false,
+   "seen": "The bus door closes on the tail of the hero's coat at the kerb.",
+   "shown": "",
+   "hold": 0.0,
+   "felt": "",
+   "still": false
+  },
+  {
+   "say": "He tore his coat free and ran with the key held high.",
+   "who": "",
+   "place": "street",
+   "new": false,
+   "joke": 0,
+   "hurt": false,
+   "fact": false,
+   "source": "",
+   "danger": false,
+   "plant": "",
+   "pay": "",
+   "ask": false,
+   "answer": false,
+   "face": "calm",
+   "tone": "",
+   "name": [],
+   "strike": false,
+   "seen": "The hero tears his coat out of the bus door and runs on with the keys.",
+   "shown": "",
+   "hold": 0.0,
+   "felt": "",
+   "still": false
+  },
+  {
+   "say": "One hour of his life was gone, and he promised no more lightly.",
+   "who": "",
+   "place": "kitchen",
+   "new": false,
+   "joke": 0,
+   "hurt": false,
+   "fact": false,
+   "source": "",
+   "danger": false,
+   "plant": "",
+   "pay": "",
+   "ask": false,
+   "answer": false,
+   "face": "calm",
+   "tone": "",
+   "name": [],
+   "strike": false,
+   "seen": "The aged hero sits alone at the kitchen table late at night.",
+   "shown": "",
+   "hold": 0.0,
+   "felt": "",
+   "still": false,
+   "story_end": true
+  }
+ ],
+ "clock": {
+  "words": [
+   {
+    "w": "Every",
+    "t0": 0.0,
+    "t1": 0.29
+   },
+   {
+    "w": "promise",
+    "t0": 0.29,
+    "t1": 0.58
+   },
+   {
+    "w": "you",
+    "t0": 0.58,
+    "t1": 0.87
+   },
+   {
+    "w": "break",
+    "t0": 0.87,
+    "t1": 1.16
+   },
+   {
+    "w": "costs",
+    "t0": 1.16,
+    "t1": 1.45
+   },
+   {
+    "w": "you",
+    "t0": 1.45,
+    "t1": 1.74
+   },
+   {
+    "w": "one",
+    "t0": 1.74,
+    "t1": 2.03
+   },
+   {
+    "w": "hour",
+    "t0": 2.03,
+    "t1": 2.32
+   },
+   {
+    "w": "of",
+    "t0": 2.32,
+    "t1": 2.61
+   },
+   {
+    "w": "your",
+    "t0": 2.61,
+    "t1": 2.9
+   },
+   {
+    "w": "life.",
+    "t0": 2.9,
+    "t1": 3.19
+   },
+   {
+    "w": "Your",
+    "t0": 3.19,
+    "t1": 3.48
+   },
+   {
+    "w": "key",
+    "t0": 3.48,
+    "t1": 3.77
+   },
+   {
+    "w": "lies",
+    "t0": 3.77,
+    "t1": 4.06
+   },
+   {
+    "w": "in",
+    "t0": 4.06,
+    "t1": 4.35
+   },
+   {
+    "w": "the",
+    "t0": 4.35,
+    "t1": 4.64
+   },
+   {
+    "w": "pawn",
+    "t0": 4.64,
+    "t1": 4.93
+   },
+   {
+    "w": "shop,",
+    "t0": 4.93,
+    "t1": 5.22
+   },
+   {
+    "w": "Mum,",
+    "t0": 5.22,
+    "t1": 5.51
+   },
+   {
+    "w": "and",
+    "t0": 5.51,
+    "t1": 5.8
+   },
+   {
+    "w": "at",
+    "t0": 5.8,
+    "t1": 6.09
+   },
+   {
+    "w": "four",
+    "t0": 6.09,
+    "t1": 6.38
+   },
+   {
+    "w": "it",
+    "t0": 6.38,
+    "t1": 6.67
+   },
+   {
+    "w": "melts.",
+    "t0": 6.67,
+    "t1": 6.96
+   },
+   {
+    "w": "Stay",
+    "t0": 6.96,
+    "t1": 7.25
+   },
+   {
+    "w": "at",
+    "t0": 7.25,
+    "t1": 7.54
+   },
+   {
+    "w": "your",
+    "t0": 7.54,
+    "t1": 7.83
+   },
+   {
+    "w": "desk",
+    "t0": 7.83,
+    "t1": 8.12
+   },
+   {
+    "w": "till",
+    "t0": 8.12,
+    "t1": 8.41
+   },
+   {
+    "w": "four,",
+    "t0": 8.41,
+    "t1": 8.7
+   },
+   {
+    "w": "hero,",
+    "t0": 8.7,
+    "t1": 8.99
+   },
+   {
+    "w": "and",
+    "t0": 8.99,
+    "t1": 9.28
+   },
+   {
+    "w": "promise",
+    "t0": 9.28,
+    "t1": 9.57
+   },
+   {
+    "w": "me",
+    "t0": 9.57,
+    "t1": 9.86
+   },
+   {
+    "w": "you",
+    "t0": 9.86,
+    "t1": 10.15
+   },
+   {
+    "w": "stay.",
+    "t0": 10.15,
+    "t1": 10.44
+   },
+   {
+    "w": "I",
+    "t0": 10.44,
+    "t1": 10.73
+   },
+   {
+    "w": "promise,",
+    "t0": 10.73,
+    "t1": 11.02
+   },
+   {
+    "w": "boss,",
+    "t0": 11.02,
+    "t1": 11.31
+   },
+   {
+    "w": "I",
+    "t0": 11.31,
+    "t1": 11.6
+   },
+   {
+    "w": "will",
+    "t0": 11.6,
+    "t1": 11.89
+   },
+   {
+    "w": "stay",
+    "t0": 11.89,
+    "t1": 12.18
+   },
+   {
+    "w": "till",
+    "t0": 12.18,
+    "t1": 12.47
+   },
+   {
+    "w": "four",
+    "t0": 12.47,
+    "t1": 12.76
+   },
+   {
+    "w": "tonight.",
+    "t0": 12.76,
+    "t1": 13.05
+   },
+   {
+    "w": "He",
+    "t0": 13.05,
+    "t1": 13.34
+   },
+   {
+    "w": "broke",
+    "t0": 13.34,
+    "t1": 13.63
+   },
+   {
+    "w": "that",
+    "t0": 13.63,
+    "t1": 13.92
+   },
+   {
+    "w": "promise",
+    "t0": 13.92,
+    "t1": 14.21
+   },
+   {
+    "w": "before",
+    "t0": 14.21,
+    "t1": 14.5
+   },
+   {
+    "w": "the",
+    "t0": 14.5,
+    "t1": 14.79
+   },
+   {
+    "w": "lift",
+    "t0": 14.79,
+    "t1": 15.08
+   },
+   {
+    "w": "doors",
+    "t0": 15.08,
+    "t1": 15.37
+   },
+   {
+    "w": "shut",
+    "t0": 15.37,
+    "t1": 15.66
+   },
+   {
+    "w": "behind",
+    "t0": 15.66,
+    "t1": 15.95
+   },
+   {
+    "w": "him.",
+    "t0": 15.95,
+    "t1": 16.24
+   },
+   {
+    "w": "His",
+    "t0": 16.24,
+    "t1": 16.53
+   },
+   {
+    "w": "wrist",
+    "t0": 16.53,
+    "t1": 16.82
+   },
+   {
+    "w": "clock",
+    "t0": 16.82,
+    "t1": 17.11
+   },
+   {
+    "w": "jumped",
+    "t0": 17.11,
+    "t1": 17.4
+   },
+   {
+    "w": "one",
+    "t0": 17.4,
+    "t1": 17.69
+   },
+   {
+    "w": "hour,",
+    "t0": 17.69,
+    "t1": 17.98
+   },
+   {
+    "w": "and",
+    "t0": 17.98,
+    "t1": 18.27
+   },
+   {
+    "w": "his",
+    "t0": 18.27,
+    "t1": 18.56
+   },
+   {
+    "w": "face",
+    "t0": 18.56,
+    "t1": 18.85
+   },
+   {
+    "w": "aged",
+    "t0": 18.85,
+    "t1": 19.14
+   },
+   {
+    "w": "in",
+    "t0": 19.14,
+    "t1": 19.43
+   },
+   {
+    "w": "the",
+    "t0": 19.43,
+    "t1": 19.72
+   },
+   {
+    "w": "glass.",
+    "t0": 19.72,
+    "t1": 20.01
+   },
+   {
+    "w": "At",
+    "t0": 20.01,
+    "t1": 20.3
+   },
+   {
+    "w": "four",
+    "t0": 20.3,
+    "t1": 20.59
+   },
+   {
+    "w": "the",
+    "t0": 20.59,
+    "t1": 20.88
+   },
+   {
+    "w": "pan",
+    "t0": 20.88,
+    "t1": 21.17
+   },
+   {
+    "w": "tips",
+    "t0": 21.17,
+    "t1": 21.46
+   },
+   {
+    "w": "and",
+    "t0": 21.46,
+    "t1": 21.75
+   },
+   {
+    "w": "your",
+    "t0": 21.75,
+    "t1": 22.04
+   },
+   {
+    "w": "mother's",
+    "t0": 22.04,
+    "t1": 22.33
+   },
+   {
+    "w": "key",
+    "t0": 22.33,
+    "t1": 22.62
+   },
+   {
+    "w": "melts",
+    "t0": 22.62,
+    "t1": 22.91
+   },
+   {
+    "w": "down.",
+    "t0": 22.91,
+    "t1": 23.2
+   },
+   {
+    "w": "He",
+    "t0": 23.2,
+    "t1": 23.49
+   },
+   {
+    "w": "grabbed",
+    "t0": 23.49,
+    "t1": 23.78
+   },
+   {
+    "w": "the",
+    "t0": 23.78,
+    "t1": 24.07
+   },
+   {
+    "w": "key",
+    "t0": 24.07,
+    "t1": 24.36
+   },
+   {
+    "w": "as",
+    "t0": 24.36,
+    "t1": 24.65
+   },
+   {
+    "w": "the",
+    "t0": 24.65,
+    "t1": 24.94
+   },
+   {
+    "w": "melter",
+    "t0": 24.94,
+    "t1": 25.23
+   },
+   {
+    "w": "tipped",
+    "t0": 25.23,
+    "t1": 25.52
+   },
+   {
+    "w": "the",
+    "t0": 25.52,
+    "t1": 25.81
+   },
+   {
+    "w": "pan.",
+    "t0": 25.81,
+    "t1": 26.1
+   },
+   {
+    "w": "Too",
+    "t0": 26.1,
+    "t1": 26.39
+   },
+   {
+    "w": "late",
+    "t0": 26.39,
+    "t1": 26.68
+   },
+   {
+    "w": "for",
+    "t0": 26.68,
+    "t1": 26.97
+   },
+   {
+    "w": "four,",
+    "t0": 26.97,
+    "t1": 27.26
+   },
+   {
+    "w": "but",
+    "t0": 27.26,
+    "t1": 27.55
+   },
+   {
+    "w": "the",
+    "t0": 27.55,
+    "t1": 27.84
+   },
+   {
+    "w": "key",
+    "t0": 27.84,
+    "t1": 28.13
+   },
+   {
+    "w": "is",
+    "t0": 28.13,
+    "t1": 28.42
+   },
+   {
+    "w": "in",
+    "t0": 28.42,
+    "t1": 28.71
+   },
+   {
+    "w": "my",
+    "t0": 28.71,
+    "t1": 29.0
+   },
+   {
+    "w": "hand.",
+    "t0": 29.0,
+    "t1": 29.29
+   },
+   {
+    "w": "The",
+    "t0": 29.29,
+    "t1": 29.58
+   },
+   {
+    "w": "bus",
+    "t0": 29.58,
+    "t1": 29.87
+   },
+   {
+    "w": "door",
+    "t0": 29.87,
+    "t1": 30.16
+   },
+   {
+    "w": "shut",
+    "t0": 30.16,
+    "t1": 30.45
+   },
+   {
+    "w": "on",
+    "t0": 30.45,
+    "t1": 30.74
+   },
+   {
+    "w": "his",
+    "t0": 30.74,
+    "t1": 31.03
+   },
+   {
+    "w": "coat",
+    "t0": 31.03,
+    "t1": 31.32
+   },
+   {
+    "w": "and",
+    "t0": 31.32,
+    "t1": 31.61
+   },
+   {
+    "w": "held",
+    "t0": 31.61,
+    "t1": 31.9
+   },
+   {
+    "w": "him",
+    "t0": 31.9,
+    "t1": 32.19
+   },
+   {
+    "w": "fast.",
+    "t0": 32.19,
+    "t1": 32.48
+   },
+   {
+    "w": "He",
+    "t0": 32.48,
+    "t1": 32.77
+   },
+   {
+    "w": "tore",
+    "t0": 32.77,
+    "t1": 33.06
+   },
+   {
+    "w": "his",
+    "t0": 33.06,
+    "t1": 33.35
+   },
+   {
+    "w": "coat",
+    "t0": 33.35,
+    "t1": 33.64
+   },
+   {
+    "w": "free",
+    "t0": 33.64,
+    "t1": 33.93
+   },
+   {
+    "w": "and",
+    "t0": 33.93,
+    "t1": 34.22
+   },
+   {
+    "w": "ran",
+    "t0": 34.22,
+    "t1": 34.51
+   },
+   {
+    "w": "with",
+    "t0": 34.51,
+    "t1": 34.8
+   },
+   {
+    "w": "the",
+    "t0": 34.8,
+    "t1": 35.09
+   },
+   {
+    "w": "key",
+    "t0": 35.09,
+    "t1": 35.38
+   },
+   {
+    "w": "held",
+    "t0": 35.38,
+    "t1": 35.67
+   },
+   {
+    "w": "high.",
+    "t0": 35.67,
+    "t1": 35.96
+   },
+   {
+    "w": "One",
+    "t0": 35.96,
+    "t1": 36.25
+   },
+   {
+    "w": "hour",
+    "t0": 36.25,
+    "t1": 36.54
+   },
+   {
+    "w": "of",
+    "t0": 36.54,
+    "t1": 36.83
+   },
+   {
+    "w": "his",
+    "t0": 36.83,
+    "t1": 37.12
+   },
+   {
+    "w": "life",
+    "t0": 37.12,
+    "t1": 37.41
+   },
+   {
+    "w": "was",
+    "t0": 37.41,
+    "t1": 37.7
+   },
+   {
+    "w": "gone,",
+    "t0": 37.7,
+    "t1": 37.99
+   },
+   {
+    "w": "and",
+    "t0": 37.99,
+    "t1": 38.28
+   },
+   {
+    "w": "he",
+    "t0": 38.28,
+    "t1": 38.57
+   },
+   {
+    "w": "promised",
+    "t0": 38.57,
+    "t1": 38.86
+   },
+   {
+    "w": "no",
+    "t0": 38.86,
+    "t1": 39.15
+   },
+   {
+    "w": "more",
+    "t0": 39.15,
+    "t1": 39.44
+   },
+   {
+    "w": "lightly.",
+    "t0": 39.44,
+    "t1": 39.73
+   }
+  ],
+  "lines": [
+   {
+    "first": 0,
+    "last": 10,
+    "who": ""
+   },
+   {
+    "first": 11,
+    "last": 23,
+    "who": "hero"
+   },
+   {
+    "first": 24,
+    "last": 35,
+    "who": "grubb"
+   },
+   {
+    "first": 36,
+    "last": 44,
+    "who": "hero"
+   },
+   {
+    "first": 45,
+    "last": 55,
+    "who": ""
+   },
+   {
+    "first": 56,
+    "last": 68,
+    "who": ""
+   },
+   {
+    "first": 69,
+    "last": 79,
+    "who": "father"
+   },
+   {
+    "first": 80,
+    "last": 89,
+    "who": ""
+   },
+   {
+    "first": 90,
+    "last": 100,
+    "who": "hero"
+   },
+   {
+    "first": 101,
+    "last": 111,
+    "who": ""
+   },
+   {
+    "first": 112,
+    "last": 123,
+    "who": ""
+   },
+   {
+    "first": 124,
+    "last": 136,
+    "who": ""
+   }
+  ],
+  "said": [
+   {
+    "say": "Every promise you break costs you one hour of your life.",
+    "who": "",
+    "place": "kitchen",
+    "new": false,
+    "joke": 0,
+    "hurt": false,
+    "fact": false,
+    "source": "",
+    "danger": false,
+    "plant": "",
+    "pay": "",
+    "ask": false,
+    "answer": false,
+    "face": "calm",
+    "tone": "",
+    "name": [],
+    "strike": false,
+    "seen": "The hero sits at the kitchen table and looks at the watch on his wrist.",
+    "shown": "",
+    "hold": 0.0,
+    "felt": "",
+    "still": false
+   },
+   {
+    "say": "Your key lies in the pawn shop, Mum, and at four it melts.",
+    "who": "hero",
+    "place": "kitchen",
+    "new": false,
+    "joke": 0,
+    "hurt": false,
+    "fact": false,
+    "source": "",
+    "danger": true,
+    "plant": "",
+    "pay": "",
+    "ask": false,
+    "answer": false,
+    "face": "calm",
+    "tone": "",
+    "name": [],
+    "strike": true,
+    "seen": "The hero talks to his dead mother's photograph, and the keys lie on the counter.",
+    "shown": "",
+    "hold": 0.0,
+    "felt": "",
+    "still": false
+   },
+   {
+    "say": "Stay at your desk till four, hero, and promise me you stay.",
+    "who": "grubb",
+    "place": "office",
+    "new": false,
+    "joke": 0,
+    "hurt": false,
+    "fact": false,
+    "source": "",
+    "danger": false,
+    "plant": "",
+    "pay": "",
+    "ask": false,
+    "answer": false,
+    "face": "calm",
+    "tone": "",
+    "name": [],
+    "strike": false,
+    "seen": "Grubb stands in the office doorway with his coat on, facing the hero at his desk.",
+    "shown": "",
+    "hold": 0.0,
+    "felt": "",
+    "still": false
+   },
+   {
+    "say": "I promise, boss, I will stay till four tonight.",
+    "who": "hero",
+    "place": "office",
+    "new": false,
+    "joke": 0,
+    "hurt": false,
+    "fact": false,
+    "source": "",
+    "danger": false,
+    "plant": "",
+    "pay": "",
+    "ask": false,
+    "answer": false,
+    "face": "calm",
+    "tone": "",
+    "name": [],
+    "strike": false,
+    "seen": "The hero smiles at Grubb from his desk in the office.",
+    "shown": "",
+    "hold": 0.0,
+    "felt": "",
+    "still": false
+   },
+   {
+    "say": "He broke that promise before the lift doors shut behind him.",
+    "who": "",
+    "place": "office",
+    "new": false,
+    "joke": 0,
+    "hurt": false,
+    "fact": false,
+    "source": "",
+    "danger": false,
+    "plant": "",
+    "pay": "",
+    "ask": false,
+    "answer": false,
+    "face": "calm",
+    "tone": "",
+    "name": [],
+    "strike": true,
+    "seen": "The hero hurries to the lift in the office while Grubb watches from his desk.",
+    "shown": "",
+    "hold": 0.0,
+    "felt": "",
+    "still": false
+   },
+   {
+    "say": "His wrist clock jumped one hour, and his face aged in the glass.",
+    "who": "",
+    "place": "street",
+    "new": false,
+    "joke": 0,
+    "hurt": false,
+    "fact": false,
+    "source": "",
+    "danger": false,
+    "plant": "",
+    "pay": "",
+    "ask": false,
+    "answer": false,
+    "face": "calm",
+    "tone": "",
+    "name": [],
+    "strike": true,
+    "seen": "The hero runs along the street and stares at his wrist as his face changes.",
+    "shown": "",
+    "hold": 0.0,
+    "felt": "",
+    "still": false,
+    "climax": true,
+    "moment": {
+     "word": 3,
+     "face_from": 0,
+     "face_to": 1.5
+    }
+   },
+   {
+    "say": "At four the pan tips and your mother's key melts down.",
+    "who": "father",
+    "place": "street",
+    "new": false,
+    "joke": 0,
+    "hurt": false,
+    "fact": false,
+    "source": "",
+    "danger": false,
+    "plant": "",
+    "pay": "",
+    "ask": false,
+    "answer": false,
+    "face": "calm",
+    "tone": "",
+    "name": [],
+    "strike": false,
+    "seen": "The old melter stands in the pawn shop doorway holding a pan above the counter.",
+    "shown": "",
+    "hold": 0.0,
+    "felt": "",
+    "still": false
+   },
+   {
+    "say": "He grabbed the key as the melter tipped the pan.",
+    "who": "",
+    "place": "street",
+    "new": false,
+    "joke": 0,
+    "hurt": false,
+    "fact": false,
+    "source": "",
+    "danger": false,
+    "plant": "",
+    "pay": "",
+    "ask": false,
+    "answer": false,
+    "face": "calm",
+    "tone": "",
+    "name": [],
+    "strike": false,
+    "seen": "The hero snatches the keys from the counter as the melter tips his pan.",
+    "shown": "",
+    "hold": 0.0,
+    "felt": "",
+    "still": false,
+    "climax": true,
+    "moment": {
+     "word": 1,
+     "face_from": 0,
+     "face_to": 1.5
+    }
+   },
+   {
+    "say": "Too late for four, but the key is in my hand.",
+    "who": "hero",
+    "place": "street",
+    "new": false,
+    "joke": 0,
+    "hurt": false,
+    "fact": false,
+    "source": "",
+    "danger": false,
+    "plant": "",
+    "pay": "",
+    "ask": false,
+    "answer": false,
+    "face": "calm",
+    "tone": "",
+    "name": [],
+    "strike": false,
+    "seen": "The hero holds the keys up in the street, breathing hard.",
+    "shown": "",
+    "hold": 0.0,
+    "felt": "",
+    "still": false
+   },
+   {
+    "say": "The bus door shut on his coat and held him fast.",
+    "who": "",
+    "place": "street",
+    "new": false,
+    "joke": 1,
+    "hurt": false,
+    "fact": false,
+    "source": "",
+    "danger": false,
+    "plant": "",
+    "pay": "",
+    "ask": false,
+    "answer": false,
+    "face": "calm",
+    "tone": "",
+    "name": [],
+    "strike": false,
+    "seen": "The bus door closes on the tail of the hero's coat at the kerb.",
+    "shown": "",
+    "hold": 0.0,
+    "felt": "",
+    "still": false
+   },
+   {
+    "say": "He tore his coat free and ran with the key held high.",
+    "who": "",
+    "place": "street",
+    "new": false,
+    "joke": 0,
+    "hurt": false,
+    "fact": false,
+    "source": "",
+    "danger": false,
+    "plant": "",
+    "pay": "",
+    "ask": false,
+    "answer": false,
+    "face": "calm",
+    "tone": "",
+    "name": [],
+    "strike": false,
+    "seen": "The hero tears his coat out of the bus door and runs on with the keys.",
+    "shown": "",
+    "hold": 0.0,
+    "felt": "",
+    "still": false
+   },
+   {
+    "say": "One hour of his life was gone, and he promised no more lightly.",
+    "who": "",
+    "place": "kitchen",
+    "new": false,
+    "joke": 0,
+    "hurt": false,
+    "fact": false,
+    "source": "",
+    "danger": false,
+    "plant": "",
+    "pay": "",
+    "ask": false,
+    "answer": false,
+    "face": "calm",
+    "tone": "",
+    "name": [],
+    "strike": false,
+    "seen": "The aged hero sits alone at the kitchen table late at night.",
+    "shown": "",
+    "hold": 0.0,
+    "felt": "",
+    "still": false,
+    "story_end": true
+   }
+  ]
+ },
+ "paper": {
+  "moments": [
+   {
+    "line": 5,
+    "word": 3,
+    "at": 0,
+    "face_from": 0,
+    "face_to": 1.5
+   },
+   {
+    "line": 7,
+    "word": 1,
+    "at": 0,
+    "face_from": 0,
+    "face_to": 1.5
+   }
+  ],
+  "climax": 7,
+  "story_end": 11
+ }
+}
