@@ -161,7 +161,8 @@ def test_cuts_fall_skins_least_first_then_the_third_loud_picture(setting, monkey
     assert skin_cuts == list(range(13, 6, -1))                           # 14 down to seven places, one at a time
     assert ("loud", 2) in cuts
     assert cuts.index(("loud", 2)) > max(i for i, (c, _v) in enumerate(cuts) if c == "skins")
-    assert CF._cuts(p, "check") == [("loud", 2)]                         # after the check only the third loud picture can still fall
+    assert CF._cuts(p, "check") == []                                    # before the check has passed two loud pictures alone are kept: nothing to cut
+    assert CF._cuts(dict(p, verdict=["pass", {}]), "check") == [("loud", 2)]      # the third is ordered only after the check, and only there can it fall
     assert all(v >= 2 for c, v in cuts if c == "loud")                   # never under two loud pictures
 
 
