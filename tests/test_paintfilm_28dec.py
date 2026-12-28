@@ -527,7 +527,7 @@ def test_viewer_replans_the_lines_it_names(road, setting, monkeypatch, tmp_path)
 
     monkeypatch.setattr(PF, "_draw_segment", counting)
 
-    def measure(path, script_, clock, ep, ask=None):
+    def measure(path, script_, clock, ep, ask=None, **k):      # L357: only= and more= of a second round
         calls.append(("measure",))
         if sum(1 for c in calls if c == ("measure",)) == 1:
             return {"mend": [{"rows": [0], "why": "dark"}], "back": [{"row": 2, "saw": "stands"}], "lame": [], "strongest": None}
