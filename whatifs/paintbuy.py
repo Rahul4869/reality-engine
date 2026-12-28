@@ -102,11 +102,11 @@ def _remember(folder, ep, sheet, fields):
         pass
 
 
-def _ref_field(folder, sheet, refs=()):
+def _ref_field(folder, sheet, refs=(), ep=""):
     """ONE reference picture for this sheet, as the seller door takes them (comicfilm.buy hands its
     people's pictures as refs): a handed-in reference first (the refs argument, then the sheet's own
     "ref" / "reference" / "refs"), else the first cut field of the first sheet bought for the same
-    being in this folder (its index, in the folder or its fields subfolder). None = this is the first."""
+    being in this folder (its index, accepted sheets of this film only). None = this is the first."""
     if refs:
         one = refs[0] if isinstance(refs, (list, tuple)) else refs
         if one:
@@ -120,18 +120,20 @@ def _ref_field(folder, sheet, refs=()):
             return own[0]
         if isinstance(own, str) and own:
             return own
-    of, sid = _of(sheet), _sid(sheet)
+    of, sid, cur_ep = _of(sheet), _sid(sheet), _ep(ep)
     if not of:
         return None
-    for sub in ("", "fields"):
-        for osid, ent in _index_read(os.path.join(folder, sub, INDEX) if sub else os.path.join(folder, INDEX)).items():
-            if osid == sid or not isinstance(ent, dict) or str(ent.get("of") or "").strip().lower() != of.lower():
-                continue
-            for f in ent.get("fields") or []:
-                fp = str(f.get("file") or "") if isinstance(f, dict) else ""
-                if fp and os.path.exists(fp):
-                    return fp
-            break
+    for osid, ent in _index_read(os.path.join(folder, INDEX)).items():
+        if osid == sid or not isinstance(ent, dict) or str(ent.get("of") or "").strip().lower() != of.lower():
+            continue
+        ent_ep = str(ent.get("ep") or "").strip()
+        if cur_ep and ent_ep and ent_ep != cur_ep:
+            continue
+        for f in ent.get("fields") or []:
+            fp = str(f.get("file") or "") if isinstance(f, dict) else ""
+            if fp and os.path.exists(fp):
+                return fp
+        break
     return None
 
 
@@ -200,7 +202,7 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
     if not skip_pays and not (use_later and SL.pic_known(slot)):
         if not _pays(fid, sheet_inr(), pays):
             log(f"no painted sheet is bought for {sid}: the money stop said no", "WARN", ep); return None
-    ref = _ref_field(folder, sheet, refs)
+    ref = _ref_field(folder, sheet, refs, ep=ep)
     refs_list = [ref] if ref else []
     if ref and REF_SENTENCE not in text:
         text = f"{text} Use the reference picture: {REF_SENTENCE}."
@@ -789,6 +791,12 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
             break
         points_list, same = None, None
         if kind in FIGURE_KINDS:
+            if pays is not None:
+                from whatifs import storyrun as STR
+                if not _pays(fid, float(STR.look_inr()), pays):
+                    fault = f"the painted sheet {sid} could not be measured: the money stop said no."
+                    last.update(points=None, same=None)
+                    break
             points_list, same = _points_sheet([f["file"] for f in last["fields"]], sheet, look, ep)
             if same is not True:
                 fault = (f"the {expected} fields do not show the same being." if same is False else

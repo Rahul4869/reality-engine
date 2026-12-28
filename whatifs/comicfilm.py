@@ -1755,7 +1755,7 @@ def make(p, wd, now, have=None):
     def dump(n, v):
         with open(at(n), "w", encoding="utf-8", newline="\n") as f: json.dump(v, f)
     out = p.get("out")                                                    # A KILLED JOB PAYS NOTHING TWICE: what went out with it and was not kept
-    if out and (out in have or (out == "door" and DOOR.verdict(p["id"])[0] != "void") or (out.startswith("write:") and ("script" in have or _book_n(at("write")) > int(out[6:])))): out = None; _back_in(p)      # it was kept before the job died
+    if out and ((out in have and not out.startswith("paint-")) or (out == "door" and DOOR.verdict(p["id"])[0] != "void") or (out.startswith("write:") and ("script" in have or _book_n(at("write")) > int(out[6:])))): out = None; _back_in(p)      # it was kept before the job died
     if out and out.startswith("paintedcover"): p.setdefault("painted_lost", []).append(out[len("paintedcover"):]); _back_in(p); log(f"comic film {p['id']}: the painted cover {out[len('paintedcover'):]} was paid by a job that was killed: it is not bought again, its drawn cover goes", "WARN", p["id"])
     elif out and out.startswith("loudcover"): p.setdefault("loud_lost", []).append(out); _back_in(p); log(f"comic film {p['id']}: the loud cover {out[len('loudcover'):]} was paid by a job that was killed: it is not bought again", "WARN", p["id"])
     elif out == "loudideas":

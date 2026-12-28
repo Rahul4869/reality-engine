@@ -282,7 +282,7 @@ def _fallback(p, script, wd, why):
         fits = True
     _dump(p, script, wd)
     if not fits:
-        raise CF.Waits(f"money: the stage way after the painted way back does not fit the film's stop: the next job goes on from here")
+        log(f"comic film {p['id']}: the stage way after the painted way back has less room than all skins at most; skins will be gated individually", "WARN", p["id"])
     return None
 
 
@@ -491,15 +491,22 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         CF._back_in(p)
     paper = paper_shots(script, v)
     clock = _clock_of(v)
+    lost = set(str(x) for x in (p.get("painted_lost") or ()))
     if not painted.get("sheets"):
+        if "ask-sheets" in lost:
+            return _fallback(p, script, wd, "its painter sheets were asked by a job that was killed: they are not asked again")
+        CF._sent(p, "paint-ask-sheets")
         try:
             sheets = PP.sheets(paper, _purse(p, "voice"), ask)
+        except CF.Waits:
+            CF._back_in(p)
+            raise
         except Exception as e:
-            if "money" in str(e):
-                raise CF.Waits(f"money: {scrub(e)[:160]}")
+            CF._back_in(p)
             return _fallback(p, script, wd, f"its painter sheets were not asked ({scrub(e)[:120]})")
         painted["sheets"] = [dict(s) for s in sheets or ()]
         _dump(p, script, wd)
+        CF._back_in(p)
     sheets = painted["sheets"]
     if not sheets:
         return _fallback(p, script, wd, "no painter sheets were asked")
@@ -555,29 +562,38 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             bf = lambda s=sid: CF._sent(p, f"paint-{s}")
             if SL.pic_known(s1):
                 try:
-                    rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=None, look=look, paper=p, skip_pays=True, before_full=bf)
+                    rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, skip_pays=True, before_full=bf)
                 except SL.PictureLater as x:
                     waiting.append(x); continue
-                if str(p.get("out") or "") == f"paint-{sid}":
-                    CF._back_in(p)
                 if rec is not None:
                     _keep_sheet(sh, rec)
+                if str(p.get("out") or "") == f"paint-{sid}":
+                    CF._back_in(p)
             elif SL.pic_known(s0):
                 try:
-                    rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=None, look=look, paper=p, skip_pays=True, before_full=bf, defer_retry=to_order)
+                    rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, skip_pays=True, before_full=bf, defer_retry=to_order)
                 except SL.PictureLater as x:
                     waiting.append(x); continue
-                if str(p.get("out") or "") == f"paint-{sid}":
-                    CF._back_in(p)
                 if rec is not None:
                     _keep_sheet(sh, rec)
+                if str(p.get("out") or "") == f"paint-{sid}":
+                    CF._back_in(p)
             else:
                 to_order.append((sh, trial, 0, ""))
         if to_order:
+            need = len(to_order) * PB.sheet_inr()
+            figures = sum(1 for x in to_order if x[0].get("kind") in PB.FIGURE_KINDS)
+            if figures:
+                try:
+                    from whatifs import storyrun as STR
+                    need += figures * float(STR.look_inr())
+                except Exception:
+                    pass
             try:
-                CF._pays(p, f"{len(to_order)} painted sheets", len(to_order) * PB.sheet_inr(), "pictures")
+                CF._pays(p, f"{len(to_order)} painted sheets", need, "pictures")
             except CF.Held as e:
-                raise CF.Waits(str(e))
+                log(f"comic film {p['id']}: no room for {len(to_order)} painted sheets ({scrub(e)[:120]}): none is ordered", "WARN", p["id"])
+                to_order = []
             for item_sh, trial, attempt, _fault in to_order:
                 sid = str(item_sh.get("id") or "")
                 sh = by_sid.get(sid, item_sh)
@@ -586,21 +602,23 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                     path = PB.buy_sheet(p["id"], trial, wd, buy=buy, pays=None, force=attempt > 0, paper=p, skip_pays=True, before_full=bf)
                 except SL.PictureLater as x:
                     waiting.append(x); continue
-                if str(p.get("out") or "") == f"paint-{sid}":
-                    CF._back_in(p)
                 if path:
                     try:
-                        rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=None, look=look, paper=p, skip_pays=True, before_full=bf)
+                        rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, skip_pays=True, before_full=bf)
                     except SL.PictureLater as x:
+                        if str(p.get("out") or "") == f"paint-{sid}":
+                            CF._back_in(p)      # the first picture is here and kept by its order's name: not lost
                         waiting.append(x); continue
-                    if str(p.get("out") or "") == f"paint-{sid}":
-                        CF._back_in(p)
                     if rec is not None:
                         _keep_sheet(sh, rec)
+                    if str(p.get("out") or "") == f"paint-{sid}":
+                        CF._back_in(p)
                 else:
                     sh["ready"] = False
                     sh["fault"] = f"the painted sheet {sid} was not bought: the seller or the money stop said no."
                     _dump(p, script, wd)
+                    if str(p.get("out") or "") == f"paint-{sid}":
+                        CF._back_in(p)
         if waiting:
             raise SL.PictureLater(f"{len(waiting)} painted sheet orders out")
     else:
@@ -614,13 +632,20 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             if names and all(n in fields for n in names):
                 sh["ready"] = True
                 continue
+            need = PB.sheet_inr()
+            if sh.get("kind") in PB.FIGURE_KINDS:
+                try:
+                    from whatifs import storyrun as STR
+                    need += float(STR.look_inr())
+                except Exception:
+                    pass
             try:
-                CF._pays(p, f"the painted sheet {sid}", PB.sheet_inr(), "pictures")
+                CF._pays(p, f"the painted sheet {sid}", need, "pictures")
             except CF.Held as e:
-                raise CF.Waits(str(e))
+                log(f"comic film {p['id']}: no room for painted sheet {sid} ({scrub(e)[:120]}): stopping sheet buys", "WARN", p["id"])
+                break
             CF._sent(p, f"paint-{sid}")
             rec = PB.sheet_ready(p["id"], dict(sh, text=PP.order(sh)), wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look)
-            CF._back_in(p)
             if rec.get("ready"):
                 sh["ready"] = True
                 pts = rec.get("points") or []
@@ -642,6 +667,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 sh["ready"] = False
                 sh["fault"] = str(rec.get("fault") or "not usable")[:200]
             _dump(p, script, wd)
+            CF._back_in(p)
     ready = [s for s in sheets if isinstance(s, dict) and s.get("ready")]
     main = _main_being(paper)
     if main and not any(str(s.get("kind") or "") == "figure" and str(s.get("of") or "").lower() == main.lower() for s in ready):
@@ -652,20 +678,29 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     script["out_fps"] = fps
     files = _files(fields, sheets)
     if not painted.get("shots"):
-        try:
-            shots = PP.shots(paper, ready, _purse(p, "voice"), ask, clock=clock) if clock is not None else PP.shots(paper, ready, _purse(p, "voice"), ask)
-        except Exception as e:
-            if "money" in str(e):
-                raise CF.Waits(f"money: {scrub(e)[:160]}")
+        shots = None
+        if "ask-shots" in lost:
+            log(f"comic film {p['id']}: its painted shots were asked by a job that was killed: the safe shots are drawn", "WARN", p["id"])
+        else:
+            CF._sent(p, "paint-ask-shots")
+            try:
+                shots = PP.shots(paper, ready, _purse(p, "voice"), ask, clock=clock) if clock is not None else PP.shots(paper, ready, _purse(p, "voice"), ask)
+            except CF.Waits:
+                CF._back_in(p)
+                raise
+            except Exception as e:
+                log(f"comic film {p['id']}: its painted shots could not be asked ({scrub(e)[:100]}): the safe shots are drawn", "WARN", p["id"])
+        if not shots:
             try:
                 shots = _safe_clock_shots(paper, ready, clock)
             except Exception:
                 shots = []
             if not shots:
-                return _fallback(p, script, wd, f"its painted shots were not asked ({scrub(e)[:120]})")
-            log(f"comic film {p['id']}: its painted shots could not be asked ({scrub(e)[:100]}): the safe shots are drawn", "WARN", p["id"])
+                CF._back_in(p)
+                return _fallback(p, script, wd, "its painted shots could not be asked or safely built")
         painted["shots"] = [dict(s) if isinstance(s, dict) else s for s in shots or ()]
         _dump(p, script, wd)      # the paid shots are kept before any plan is made: a killed job asks them once
+        CF._back_in(p)
     shots = painted.get("shots") or []
     times = shot_times(script, v)
     plans = []
@@ -1070,14 +1105,20 @@ def _draw_segment(seg, dest, wd, voice=None):
             os.remove(part)
 
 
-def _safe_segment_plan(seg, script, v):
+def _safe_segment_plan(seg, script, v, wd=None):
     painted = script.get("painted") or {}
-    files = _files(painted.get("fields") or {}, painted.get("sheets") or ())
+    raw_fields = painted.get("fields") or {}
+    if wd:
+        raw_fields = {n: f for n, f in raw_fields.items() if isinstance(f, dict) and f.get("pic") and os.path.isfile(os.path.join(wd, str(f["pic"])))}
+    files = _files(raw_fields, painted.get("sheets") or ())
     ready = [s for s in painted.get("sheets") or () if isinstance(s, dict) and s.get("ready")]
+    if wd:
+        ready = [dict(s, fields=[f for f in s.get("fields") or () if isinstance(f, dict) and str(f.get("name") or "") in files]) for s in ready]
+        ready = [s for s in ready if s.get("fields")]
     paper = paper_shots(script, v)
     row = _row_for_shot(script, paper, int(seg.get("shot") or 0))
     dur = float((seg.get("plan") or {}).get("secs") or 2.0)
-    plan = _safe_plan(row, files, ready, dur, int(seg.get("fps") or _fps(script)))
+    plan = _safe_plan(row, files, ready, dur, int(seg.get("fps") or _fps(script))) if files else None
     if plan is None:
         from whatifs import paintshot as PS
         plan = PS.film([PS.piece("sky")], secs=dur, camera={"push": [1.02, 1.08]}, fps=int(seg.get("fps") or _fps(script)))
@@ -1135,7 +1176,7 @@ def film(p, script, v, wd, share=None, store=True):
             _draw_segment(segs[idx], dest, wd, voice)
         except Exception as e:
             log(f"a painted shot could not be drawn ({scrub(e)[:140]}): the safe shot is drawn", "WARN")
-            safe = dict(segs[idx], plan=_safe_segment_plan(segs[idx], script, v))
+            safe = dict(segs[idx], plan=_safe_segment_plan(segs[idx], script, v, wd))
             _draw_segment(safe, dest, wd, voice)
         LAST["drawn"].append(idx)
         if p and store:
@@ -1171,7 +1212,7 @@ def _part_task(task):
         try:
             _draw_segment(seg, dest, wd, _PART_VOICE)
         except Exception:
-            _draw_segment(dict(seg, plan=_safe_segment_plan(seg, script, v)), dest, wd, _PART_VOICE)
+            _draw_segment(dict(seg, plan=_safe_segment_plan(seg, script, v, wd)), dest, wd, _PART_VOICE)
         return idx, True, ""
     except Exception as e:
         return idx, False, scrub(e)[:140]
