@@ -690,8 +690,11 @@ def _fake_hookwords(prompt):
 def _fake_comic_ideas(prompt):
     """JOB 75: MAKE ideas of the closed words allowed now, each answering one of the wishes given, a different batch for another brief."""
     from whatifs import comicidea as CI
-    ws = [line.strip() for line in (prompt.split("THE WISHES:", 1)[1].split("THE WORDS ALLOWED NOW:", 1)[0] if "THE WISHES:" in prompt else "").splitlines() if line.strip().startswith("- ")]
-    ws = [w[2:].strip() for w in ws if w[2:].strip()] or list(CI.OWN_WISHES)
+    ws = []
+    for line in (prompt.split("THE WISHES:", 1)[1].split("THE WORDS ALLOWED NOW:", 1)[0] if "THE WISHES:" in prompt else "").splitlines():
+        m = re.match(r"\s*(?:-|\d+\.)\s+(.*\S)\s*$", line)
+        if m: ws.append(m.group(1).strip())
+    ws = ws or list(CI.OWN_WISHES)
     free = {}
     for k, default in (("engine", CI.ENGINES), ("palette", CI.PALETTES), ("opening", CI.OPENINGS), ("ending", CI.ENDINGS)):
         m = re.search(rf"^{k}: (.+)$", prompt, re.M)
@@ -706,7 +709,7 @@ def _fake_comic_ideas(prompt):
     out = []
     for i, (v, o) in enumerate(pairs[:CI.MAKE]):
         action = v.split()[0].lower()
-        one = {"title": f"What If You {v} Every {o} For Years", "wish": ws[i % len(ws)],
+        one = {"title": f"What If You {v} Every {o} For Years", "wish": ws[i % len(ws)], "from": i % len(ws) + 1,
                     "engine": free["engine"][i % len(free["engine"])], "palette": free["palette"][i % len(free["palette"])],
                     "opening": free["opening"][i % len(free["opening"])], "ending": free["ending"][i % len(free["ending"])],
                     "rule": f"every {o.lower()} you {action} answers you once", "catch": f"one {o.lower()} a day is lost for ever",
