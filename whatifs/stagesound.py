@@ -1,7 +1,7 @@
-"""The sound of a stage film under its voices: the rooms, the music, what each shot does, and its big moments (build, hush, blow). See docs/CURRENT/SYSTEM.md."""
+"""The sound of a stage film under its voices: the rooms, the music, what each shot does, its big moments and a power film's mark on a worked order. See docs/CURRENT/SYSTEM.md."""
 # A MOMENT is a row of the paper's "moments": {"line", "word", "at", "build": [{"from", "to", "sound", "cut"}], "out_from", "out_to", "hit_sound", "face_from", "face_to"}. line + word = the word on which it lands, "at" = seconds after that
 # word's start; no word = the END of the line; a line that is itself a silence = its start. from / to / out_from / out_to count from there, minus = before. The voices are never touched.
-import os, re
+import functools, os, re
 
 import numpy as np
 
@@ -76,6 +76,120 @@ def classify_sound(name):
     return "world"
 
 def is_hand(name): return classify_sound(name) == "hand"
+
+POWER_MARK_DB, POWER_MARK_S = 6.0, 0.418      # the mark's peak under the shouted word, its length
+POWER_MARK = "power_mark"
+
+@functools.lru_cache(maxsize=None)
+def power_mark(rate=None):
+    """The sound of a power that answers an order: ball_leaves cut and played backwards four semitones down at -10 dB, plop seven down at -6 dB 96 ms in; at `rate` samples a second, made once and kept."""
+    from whatifs import storysound as SS
+    r = int(rate or SS._SR)
+    ball, plop = SS._rec("ball_leaves"), SS._rec("plop")
+    a = b = None
+    if ball is not None:
+        x = np.asarray(ball[int(round(0.237 * SS._SR)):int(round(0.317 * SS._SR))][::-1], dtype=np.float64)
+        a = _pitch_array(x, -4.0) * 10 ** (-10.0 / 20.0)
+    if plop is not None:
+        x = np.asarray(plop[:int(round(0.215 * SS._SR))], dtype=np.float64)
+        b = _pitch_array(x, -7.0) * 10 ** (-6.0 / 20.0)
+    n = max(len(a) if a is not None else 0, int(round(0.096 * SS._SR)) + (len(b) if b is not None else 0))
+    if n <= 0: return np.zeros(0)
+    out = np.zeros(n)
+    if a is not None: out[:min(n, len(a))] += a[:n]
+    if b is not None: SS._put(out, 0.096, b)
+    if r != SS._SR:
+        out = np.interp(np.linspace(0, len(out) - 1, max(1, int(round(len(out) * r / SS._SR)))), np.arange(len(out)), out)
+    return out
+
+
+def _mark_on():
+    try:
+        from whatifs.core import S
+        return bool(S("POWER_MARK_ON", bool))
+    except Exception:
+        return True
+
+
+def _truthy(v):
+    if isinstance(v, bool): return v
+    return str(v or "").strip().lower() not in ("", "false", "0", "no", "none")
+
+
+def _power_film(script):
+    if not isinstance(script, dict): return False
+    try:
+        from whatifs import comicwrite as CW
+        for d in (script, script.get("paper"), script.get("plan")):
+            if isinstance(d, dict) and CW.is_power(d) is True: return True
+    except Exception:
+        pass
+    return False
+
+
+def _marked_deed(l, r):
+    for src in (l, r):
+        if isinstance(src, dict):
+            for k in ("deed", "strike", "climax", "opening", "moment"):
+                if _truthy(src.get(k)): return True
+    return False
+
+
+def _power_orders(script, clock):
+    """The hero's orders that work in a power film, each {"line", "t", "t0", "t1", "word"}: the first, the climax, and at most two more 20 s apart."""
+    if not _power_film(script): return []
+    lines = _lines_of(script); rows = script.get("rows") if isinstance(script, dict) else []
+    rows = rows if isinstance(rows, list) else []
+    clines = (clock or {}).get("lines") or []; words = (clock or {}).get("words") or []
+    mlines = set()
+    for m in moments(script):
+        try: mlines.add(int(m["line"]))
+        except (KeyError, TypeError, ValueError): pass
+    fail_keys = ("fails", "lame", "refused")
+    film_explicit = any(k in x for i, l in enumerate(lines) if isinstance(l, dict) for x in [l, *[r for r in rows if isinstance(r, dict) and r.get("line") == i]] for k in fail_keys)
+    cands = []
+    for i, l in enumerate(lines):
+        if not isinstance(l, dict): continue
+        if str(l.get("who") or "").strip().lower() != "hero": continue
+        if not 1 <= len(str(l.get("say") or "").split()) <= 4: continue
+        if not 0 <= i < len(clines): continue
+        try:
+            a, b = int(clines[i]["first"]), int(clines[i]["last"])
+            if not 0 <= a <= b < len(words): continue
+            t0, t1 = float(words[a]["t0"]), float(words[b]["t1"])
+        except (KeyError, IndexError, TypeError, ValueError): continue
+        rs = [r for r in rows if isinstance(r, dict) and r.get("line") == i]
+        if not (any(_marked_deed(l, r) for r in [None, *rs]) or i in mlines): continue
+        srcs = [l, *rs]
+        failed = any(_truthy(x.get(k)) for x in srcs for k in fail_keys)
+        if i + 1 < len(lines):
+            nxt = lines[i + 1] if isinstance(lines[i + 1], dict) else {}
+            who = str(nxt.get("who") or "").strip().lower()
+            # the foe often speaks BECAUSE it worked: after a deed, a strike or the climax his line rules nothing out
+            if who and who not in ("hero", "narrator") and not any(_truthy(x.get(k)) for x in srcs for k in ("deed", "strike", "climax")): failed = True
+        if failed: continue
+        strike = any(_truthy(x.get(k)) for x in srcs for k in ("strike", "climax"))
+        climax = any(_truthy(x.get(k)) for x in srcs for k in ("climax",))
+        cands.append({"line": i, "t": round(t1 + 0.02, 3), "t0": t0, "t1": t1, "word": (t0, t1), "strike": strike, "climax": climax})
+    if not cands: return []
+    cands.sort(key=lambda c: c["t"])
+    first = cands[0]
+    climax = next((c for c in cands if c["climax"] and c is not first), None)
+    if climax is None and first["climax"]: climax = first
+    selected = [first]
+    if climax is not None and climax is not first: selected.append(climax)
+    for c in cands:
+        if len(selected) >= 4: break
+        if any(c is s for s in selected): continue
+        if not (c["strike"] or c["climax"] or film_explicit): continue
+        ok = True
+        for s in selected:
+            if (s is first and c is climax) or (c is first and s is climax): continue
+            if abs(c["t"] - s["t"]) < 20.0: ok = False; break
+        if ok: selected.append(c)
+    selected.sort(key=lambda c: c["t"])
+    return selected
+
 
 def _pitch_array(x, semitones):
     """A recording pitched by resampling (see storysound._shift); 0 = itself."""
@@ -356,6 +470,16 @@ def lift(path):
     v, on = (np.pad(q, (0, max(0, n - len(q))))[:n] for q in (v, on)); top = float(np.quantile(np.abs(y).max(1)[on], 0.999)); own = float(np.quantile(v[on], 0.999)); word, line = _talk(v, r, own, 0.0), _talk(v, r, own, 0.6)
     done, struck = np.zeros(n), np.zeros(n)
     for e in LAST["blows"]:
+        if e.get("mark"):
+            z = np.asarray(power_mark(r), np.float64); pk = float(np.max(np.abs(z))) if len(z) else 0.0
+            a, b = e.get("word") or (0.0, 0.0); i0, i1 = max(0, int(round(float(a) * r))), min(n, max(int(round(float(a) * r)) + 1, int(round(float(b) * r))))
+            wp = float(np.max(np.abs(y[i0:i1]))) if i1 > i0 else 0.0
+            if wp <= 1e-9: wp = float(np.max(np.abs(v[i0:i1]))) if i1 > i0 else 0.0
+            i = int(round(e["t"] * r))
+            if pk <= 0 or wp <= 0 or i >= n: continue
+            z = (z / pk * wp * 10 ** (-POWER_MARK_DB / 20.0))[:n - i]; j = i + len(z)
+            if j <= i: continue
+            done[i:j] += z; out.append([round(e["t"], 2), POWER_MARK, -POWER_MARK_DB]); continue
         if e["x"] is None: z = np.zeros(4 * SS._SR); blow(z, 0.0, {"hit_sound": e["name"]}, deep=e["deep"], pitch=e["pitch"])
         else: z = np.asarray(e["x"], np.float64)
         pk, i = float(np.max(np.abs(z), initial=0.0)), int(round(e["t"] * r))
@@ -426,6 +550,7 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
     from whatifs.comicfilm import FPS, SOUND_PEAK
     LAST.update(notes=[], plan=[], laid=[], left_out=[], blows=[], hush=None)
     n = max(2, int(total * SS._SR)); rows = script["rows"]; sp = CS.spans(rows, clock, FPS); rng = SS._rng(fid, "stage")
+    marks = _power_orders(script, clock) if _mark_on() else []
     from whatifs import score as SC
     hand_slap = _hand_slap(script) and 0 not in plain      # a plain mix leaves that moment (and its slap) out whole; counted on 23 films, 27 Dec 2026: no slap is laid on every film's first frame, only this hand-typed one keeps it
     every = moments(script); deep_all = deep_index(every, _lines_of(script))
@@ -455,7 +580,7 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
     hits = []
     for k, (h, m) in enumerate(at):
         raw = str(m.get("hit_sound") or "").strip(); name = _eff_name(raw)
-        if name and SS._rec(name) is not None: hits.append({"t": h, "name": name, "raw": raw, "actual": name, "pitch": 0, "whence": "moment", "at": k, "kept": True, "gain": SS.HIT_PEAK if re.search(BLOWS, name) else SS.HIT_PEAK * 10 ** (-TOUCH_DB / 20)})
+        if name and SS._rec(name) is not None: hits.append({"t": h, "name": name, "raw": raw, "actual": name, "pitch": 0, "whence": "moment", "at": k, "line": m.get("line"), "kept": True, "gain": SS.HIT_PEAK if re.search(BLOWS, name) else SS.HIT_PEAK * 10 ** (-TOUCH_DB / 20)})
     opening = {"t": 0.0, "name": OPENING, "actual": OPENING, "pitch": 0, "whence": "opening", "kept": True, "gain": SS.HIT_PEAK} if hand_slap else None
     left_out = []
     for d in deeds:
@@ -541,6 +666,17 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
         a, b = hush_window(*at_adj[deep_at], True, short)
         for d in deeds:
             if d["kept"] and a - 1e-6 <= d["t"] < b - 1e-6 and not in_bed(d["name"]): d["kept"] = False; notes.append(f"deep hush: {d['name']} at {d['t']:g}s falls into the silence before the greatest blow: not laid")
+    delayed = {}
+    if marks:
+        for mk in marks:
+            li, mt, lo = mk["line"], mk["t"], mk["t0"] - 0.5
+            for d in deeds:
+                if d["kept"] and 0 <= d.get("row", -1) < len(rows) and rows[d["row"]].get("line") == li and lo <= d["t"] < mt:
+                    d["t"] = d["put_t"] = mt
+            for e in hits:
+                if e["kept"] and e.get("line") == li and lo <= e["t"] < mt:
+                    e["t"] = mt
+                    if e.get("at") is not None: delayed[e["at"]] = mt
     last = ""
     for d in deeds:
         if not d["kept"]: continue
@@ -552,12 +688,15 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
             except (TypeError, ValueError, AttributeError): continue
             if SS._rec(_eff_name(str(b.get("sound") or ""))) is None or int((e2 - a) * SS._SR) < SS._SR // 10 or a < 0: continue
             plan.append({"t": round(a, 3), "name": _eff_name(str(b.get("sound") or "")), "whence": "effect", "gain": BUILD_PEAK})
+    plan += [{"t": round(mk["t"], 3), "name": POWER_MARK, "whence": "power_mark", "gain": SOUND_PEAK * 10 ** (-POWER_MARK_DB / 20.0)} for mk in marks if 0 <= mk["t"] < total]
     plan.sort(key=lambda e: e["t"]); LAST.update(notes=notes, plan=plan, laid=[], left_out=left_out)
     if opening is not None and opening["kept"]: laid.append([0.0, OPENING])
     for d in deeds:
         if d["kept"]: laid.append([round(d["t"], 2), d["actual"]])
     for e in hits:
         if e["kept"]: laid.append([round(e["t"], 2), e["actual"]])
+    for mk in marks:
+        if 0 <= mk["t"] < total: laid.append([round(mk["t"], 2), POWER_MARK])
     for d in deeds:
         if d["kept"] and not d["rescued"] and (not apart or in_bed(d["name"])): SS._put(y, d["put_t"], d["x"], d["gain"])
     room_gain = hush(at_adj, n, deep_at, short, room=True)
@@ -566,6 +705,11 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
             i0, i1 = int(round(run["start"] * SS._SR)), min(n, int(round(run["ret"] * SS._SR)))
             if i1 > i0: room_gain[i0:i1] = 1.0      # rooms() already laid the stopped world's own level there; no hush, breath or place change brings it back before the return
     y = y * hush(at_adj, n, deep_at, short) + room_wave * room_gain      # the room's own sound stays ROOM_UP_DB up from the hush
+    if marks and not apart:
+        z = power_mark(SS._SR); pk = float(np.max(np.abs(z))) if len(z) else 0.0
+        if pk > 0:
+            for mk in marks:
+                if 0 <= mk["t"] < total: SS._put(y, mk["t"], z / pk * SOUND_PEAK * 10 ** (-POWER_MARK_DB / 20.0))
     if opening is not None and opening["kept"] and not apart: _opening(y)
     hit_by_at = {e["at"]: e for e in hits if e["kept"]}
     if apart:
@@ -577,10 +721,14 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
             for b in m.get("build") or []:
                 t = h + float(b.get("from") or 0); z = np.zeros(int(max(0.0, h - t) * SS._SR) + 1); build(z, h - t, {"build": [b]})
                 if t >= 0 and z.any(): LAST["blows"].append({"t": t, "name": _eff_name(str(b.get("sound") or "")), "deep": False, "pitch": 0, "under": LIFT_ROW_DB, "gain": 1.0, "x": z, "build": True})
+        for mk in marks:
+            if 0 <= mk["t"] < total:
+                LAST["blows"].append({"t": mk["t"], "name": POWER_MARK, "deep": False, "pitch": 0, "under": 0.0, "gain": 1.0, "x": None, "build": False, "mark": True, "word": mk["word"]})
         LAST["hush"] = (at_adj, deep_at, short); at_adj = []      # nothing of it is laid below
     for k, (h, m) in enumerate(at_adj):
-        build(y, h, m)
-        if k in hit_by_at: e = hit_by_at[k]; blow(y, h, m, deep=bool(e.get("deep")), pitch=e.get("pitch", 0), name=e["actual"])
+        ht = delayed.get(k, h)
+        build(y, ht, m)
+        if k in hit_by_at: e = hit_by_at[k]; blow(y, ht, m, deep=bool(e.get("deep")), pitch=e.get("pitch", 0), name=e["actual"])
     if deep_entry is not None and deep_entry["kept"] and not apart:
         peak = float(np.max(np.abs(y))) if len(y) else 0.0
         if peak > 0.999: y = y * (0.999 / peak)      # the greatest blow is over the others, but the finished file does not clip
