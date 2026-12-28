@@ -187,7 +187,13 @@ def _walk(setting, monkeypatch, sec, adverse=False):
                  lambda: spent.__setitem__(0, spent[0] + CF.look_inr(sec)))
         if label == "check" and not held:      # our opening beside one known long hit: one look, inside the viewer's round
             from whatifs import besidehit as BH
-            gate("the beside-hit look", BH.inr(), "check", lambda: spent.__setitem__(0, spent[0] + BH.inr()))
+            if CF._beside_room(p, sec):
+                gate("the beside-hit look", BH.inr(), "check", lambda: spent.__setitem__(0, spent[0] + BH.inr()))
+    # 4b. one misfit in the adverse films: its redraw only where the money keeps the door's full look
+    redrawn = False
+    if not held and adverse and CF._redraw_room(p, sec, True):
+        from whatifs import paintfilm as PF, paintplan as PP
+        redrawn = gate("the misfit's shot", PF._ask_most(PP.SHOTS_STEP, ()), "check", lambda: spent.__setitem__(0, spent[0] + PF._ask_most(PP.SHOTS_STEP, ())))
     # 5. the loud thumbnail pictures: the ideas, then the three at half and one look
     if not held:
         def book_ideas():
@@ -201,10 +207,10 @@ def _walk(setting, monkeypatch, sec, adverse=False):
             gate(f"{n_loud} loud covers", loud_need, "check", book_loud)
     # 6. the door: the bytes are the same cut, so one watch
     if not held:
-        gate("the door's look", CF.door_inr(sec), "door",
-             lambda: spent.__setitem__(0, spent[0] + CF.door_inr(sec)))
+        gate("the door's look", CF.door_inr(sec, full=redrawn), "door",
+             lambda: spent.__setitem__(0, spent[0] + CF.door_inr(sec, full=redrawn)))
     return {"sec": sec, "adverse": adverse, "paid": round(spent[0], 2), "gates": gates,
-            "held": held[0] if held else None, "two": bool(p.get("two")), "flags": dict(p.get("flags") or {})}
+            "held": held[0] if held else None, "two": bool(p.get("two")), "flags": dict(p.get("flags") or {}), "left_out": list(p.get("left_out") or [])}
 
 
 _PROOF = {}
@@ -230,6 +236,8 @@ def test_whole_painted_films_fit_450_through_every_gate(setting, monkeypatch, se
     assert row["paid"] <= 450.0 + 1e-6, row
     assert all(g["sum"] <= 450.0 + 0.01 for g in row["gates"]), row
     assert all(g["sum"] <= g["stop"] + 0.01 for g in row["gates"]), row
+    if adverse and sec == 540.0:
+        assert row["left_out"], row      # the dearest film leaves an addition out, by name, and is not held
     _PROOF[(sec, adverse)] = row
     _write_proof()
 
@@ -242,3 +250,30 @@ def test_a_planted_film_that_spent_too_much_is_still_held(setting, monkeypatch):
     spent[0] = 449.0
     with pytest.raises(CF.Held):
         CF._pays(p, "the script", 0.0, "")
+
+
+# ------------------------------------------------------------------ additions on top yield first (misfit redraw, third loud cover, beside-hit look)
+def test_at_420_spent_a_misfit_is_not_redrawn_and_the_films_record_will_say_so(setting, monkeypatch):
+    _ship(setting, painted=True, half=True)
+    from whatifs import comicfilm as CF, paintfilm as PF
+    spent = [420.0]; _pin(monkeypatch, CF, spent)
+    said, mended = [], []
+    monkeypatch.setattr(CF, "log", lambda msg, *a, **k: said.append(msg))
+    monkeypatch.setattr(PF, "is_painted", lambda s: True)
+    monkeypatch.setattr(CF, "mend", lambda *a, **k: mended.append(1))
+    p = {"id": "MGFIT", "flags": {}, "seconds": 540.0, "verdict": ["pass", {}]}
+    rec = {"id": "MGFIT"}
+    got = CF._fits_redraw(p, {"misfits": [{"why": "is a should be b"}]}, {}, {"seconds": 540.0}, ".", rec)
+    assert got == (rec, None) and not mended and p["left_out"] == ["misfit redraw"]
+    assert not p.get("misfit_redrawn") and not p.get("viewer_rounds")
+    assert [m for m in said if "misfit redraw is left out" in m] and len(said) == 1, said
+
+
+def test_a_film_that_left_the_beside_hit_look_out_is_not_in_name_only(setting):
+    from whatifs import decided as D
+    e = next(x for x in D.load() if x.get("id") == "BESIDE_HIT_ON")
+    film = {"id": "A", "left_out": ["beside-hit look"], "_has_record": True}
+    snap = {"settings": [], "films": [{"id": "A"}], "by_id": {"A": film}, "trace": [], "rows": {}, "errors": set()}
+    assert D._answer_switch(e, snap) == (D.THERE, {"left_out": True})
+    film["left_out"] = ["misfit redraw"]
+    assert D._answer_switch(e, snap)[0] == D.IN_NAME_ONLY
