@@ -1,0 +1,671 @@
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index 54a5b3bd..eee6c38a 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -614,6 +614,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/quietday.py | The quiet hours of the clock: a pass with nothing due is a light one, and pre-production's hourly look is part of the full one. |
+ | whatifs/reach.py | Impressions and thumbnail click-through per video per day from the YouTube Reporting API. |
+ | whatifs/reactions.py | Reaction moments: a short voiced reaction plus original code-drawn effects that amplify the feeling. |
++| whatifs/realprice.py | The pipeline corrects its own prices from the real bills (the Cost_Log rows of the real calls). |
+ | whatifs/release.py | The release sheet (Publishing, D9): every setting of every platform as data - who sets it, what it must be, how it is proven - one master file sent natively to YouTube Shorts, Instagram Reels and Facebook Reels, and a receipt for every row read back from the platform. |
+ | whatifs/remake.py | A film a judge refuses is made again, once: cut again from what is paid, or its topic told once more with the reason. |
+ | whatifs/render.py | The renderer: segments (parallax stills, crops, clips, graphics, particles) piped into FFmpeg, frame-accurate against the narration clock, with score and effects. |
+diff --git a/tests/test_comiccheck.py b/tests/test_comiccheck.py
+index be8793a2..d66c1ec3 100644
+--- a/tests/test_comiccheck.py
++++ b/tests/test_comiccheck.py
+@@ -206,7 +206,7 @@ class Looks:
+     def see(self, page_path, prompt, episode=None):
+         import cv2
+         im = cv2.imread(page_path); self.asked.append(("see", prompt, im.shape[:2])); return self.a
+-    def watch(self, small, prompt, seconds, episode=None): self.asked.append(("watch", prompt, os.path.getsize(small))); return self.b
++    def watch(self, small, prompt, seconds, episode=None, room=None): self.asked.append(("watch", prompt, os.path.getsize(small), room)); return self.b
+ 
+ def judged(fid, film, tmp_path, lk, **kw):
+     store_rec(fid, rec(id=fid, **kw), tmp_path); return CC.verdict(film_row(fid, film), str(film), see=lk.see, watch=lk.watch)
+@@ -247,7 +247,8 @@ def test_each_look_is_paid_only_when_the_money_door_holds_it(film, short, tmp_pa
+     assert s == "void" and "the money door said no" in ev["why"] and lk.asked == []
+     left = [CC.stills_inr() + 0.01, CC.watch_inr(SEC) - 0.01]; monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: left.pop(0))      # the page fits, then what is left does not hold the whole film
+     lk = Looks(); s, ev = judged("SC0207", film, tmp_path, lk)
+-    assert s == "void" and "the whole film" in ev["why"] and [x[0] for x in lk.asked] == ["see"]
++    assert s == "pass" and [x[0] for x in lk.asked] == ["see", "watch"], (s, ev)
++    assert lk.asked[-1][-1] is not None and lk.asked[-1][-1] < CC.WHOLE_ROOM_TOK
+     a, b = CC.stills_inr(), CC.watch_inr(600); assert 0 < a and 0 < b; print(f"comic check looks, the most by the code's prices: stills Rs {a:.2f}, the whole film of 600 s Rs {b:.2f}, of 840 s Rs {CC.watch_inr(840):.2f}")
+ 
+ def test_the_default_roads_are_models_ask_vision_and_ask_video(film, short, tmp_path, room, monkeypatch):
+diff --git a/tests/test_comicfilm.py b/tests/test_comicfilm.py
+index f669546d..9d8ed850 100644
+--- a/tests/test_comicfilm.py
++++ b/tests/test_comicfilm.py
+@@ -66,6 +66,8 @@ def road(monkeypatch, setting, tmp_path):
+     cc = types.ModuleType("whatifs.comiccheck")
+     import importlib
+     real = importlib.import_module("whatifs.comiccheck"); cc.stills_inr, cc.watch_inr = real.stills_inr, real.watch_inr      # the real prices: the stand-in judges, it does not price
++    cc.look_room, cc._watch_room_cost = real.look_room, real._watch_room_cost      # the real look-room rule: a look's room from what is left of the film
++    cc.WHOLE_ROOM_TOK, cc.ROOM_MIN_TOK = real.WHOLE_ROOM_TOK, real.ROOM_MIN_TOK
+     def verdict(rec, path=None):
+         R.calls.append(("check", rec["id"])); core.cost("look", "google", 1, 0.02, rec["id"])
+         return R.verdicts.pop(0) if R.verdicts else ("pass", {"why": "", "faults": [], "mend": [], "not_checked": []})
+diff --git a/tests/test_paintfilm_28dec.py b/tests/test_paintfilm_28dec.py
+index 542fcf2a..b4e2594a 100644
+--- a/tests/test_paintfilm_28dec.py
++++ b/tests/test_paintfilm_28dec.py
+@@ -307,6 +307,8 @@ def road(monkeypatch, setting, tmp_path):
+     cc = types.ModuleType("whatifs.comiccheck")
+     import importlib
+     real = importlib.import_module("whatifs.comiccheck"); cc.stills_inr, cc.watch_inr = real.stills_inr, real.watch_inr      # the real prices: the stand-in judges, it does not price
++    cc.look_room, cc._watch_room_cost = real.look_room, real._watch_room_cost      # the real look-room rule: a look's room from what is left of the film
++    cc.WHOLE_ROOM_TOK, cc.ROOM_MIN_TOK = real.WHOLE_ROOM_TOK, real.ROOM_MIN_TOK
+     cc.verdict = lambda rec, path=None: ("pass", {"why": "", "faults": [], "mend": [], "not_checked": []})
+     cc.alike = lambda row, last: []
+     monkeypatch.setitem(sys.modules, "whatifs.comiccheck", cc)
+diff --git a/tests/test_realprice_29dec.py b/tests/test_realprice_29dec.py
+new file mode 100644
+index 00000000..cdd2c174
+--- /dev/null
++++ b/tests/test_realprice_29dec.py
+@@ -0,0 +1,172 @@
++"""THE PIPELINE CORRECTS ITS OWN PRICES FROM THE REAL BILLS (29 Dec 2026)."""
++import pytest
++
++from whatifs import core
++from whatifs import realprice
++from tests.test_paintfilm_28dec import road  # noqa: F401 (fixture)
++
++
++@pytest.fixture(autouse=True)
++def _realprice_cache():
++    """The one read of the Cost_Log tab is emptied between tests (the read is once per process and at most every 10 minutes)."""
++    realprice.CACHE.clear()
++    yield
++    realprice.CACHE.clear()
++
++
++def pay(film, step, task, inr, basis="measured", ts=None):
++    """One real call's row, as the real code writes it (item claude_<task>, role "<step>:<task>", basis measured)."""
++    rate = float(core.S("USD_INR", float) or 117.0)
++    core.cost(f"claude_{task}", "anthropic", 0, inr / rate, film, role=f"{step}:{task}", basis=basis, model=task, in_tok=0, out_tok=0)
++    core.flush_costs()
++
++
++def test_three_films_change_the_forecast(setting):
++    for film, sums in {"F1": [10, 20], "F2": [15, 15], "F3": [25, 25]}.items():
++        for v in sums:
++            pay(film, "spine", "story_writer", v)
++    want = (30 + 30 + 50) / 3
++    assert realprice.usual("spine", 28) == pytest.approx(want)
++    from whatifs import comicwrite as CW
++    assert CW.usual("spine") == pytest.approx(want)
++
++
++def test_two_films_is_the_guess(setting):
++    pay("F1", "spine", "story_writer", 100)
++    pay("F2", "spine", "story_writer", 200)
++    assert realprice.usual("spine", 28) == 28
++
++
++def test_fake_rows_are_ignored(setting):
++    for film in ("F1", "F2", "F3"):
++        pay(film, "spine", "story_writer", 500, basis="fake")
++    pay("F1", "spine", "story_writer", 500, basis="measured")     # not tagged with the step: ignored
++    row = core.safe_rows("Cost_Log")[-1]
++    row["role"] = "story_writer"
++    core.store().update("Cost_Log", "cid", row["cid"], row)
++    assert realprice.usual("spine", 28) == 28
++
++
++def test_more_than_1_5_times_warns_once_a_week(setting, monkeypatch):
++    for film in ("F1", "F2", "F3"):
++        pay(film, "spine", "story_writer", 100)
++    warns = []
++    monkeypatch.setattr("whatifs.realprice.log", lambda msg, level="INFO", *a, **k: warns.append((level, msg)))
++    assert realprice.usual("spine", 28) == pytest.approx(3 * 28)
++    assert any("more than 1.5" in w[1] for w in warns)
++    n = len(warns)
++    assert realprice.usual("spine", 28) == pytest.approx(3 * 28)
++    assert len(warns) == n
++
++
++def test_watch_inr_usual_reads_the_real_price(setting):
++    from whatifs import comiccheck as CC
++    guess = CC.watch_inr(60, usual=True)
++    assert guess > 0
++    for film in ("F1", "F2", "F3"):
++        pay(film, "watch", "gem_pro", guess + 2)
++    realprice.CACHE.clear()      # the rows are new since the tab was read: a new forecast
++    assert CC.watch_inr(60, usual=True) == pytest.approx(guess + 2, abs=0.01)
++
++
++def test_viewer_usual_reads_the_real_price(setting):
++    for film in ("F1", "F2", "F3"):
++        pay(film, "viewer", "gem_pro", 5)
++    from whatifs import comicfilm as CF
++    assert CF.viewer_usual() == pytest.approx(5)
++
++
++def test_ask_usual_reads_the_real_price(setting):
++    from whatifs import paintplan as PP
++    for film in ("F1", "F2", "F3"):
++        pay(film, PP.SHOTS_STEP, "story_reader", 20)
++    from whatifs import paintfilm as PF
++    assert PF.ask_usual(PP.SHOTS_STEP) == pytest.approx(20)
++
++
++def test_a_look_room_shrinks_to_what_is_left(setting):
++    from whatifs import comiccheck as CC
++    sec = 525.0
++    whole_cost = CC._watch_room_cost(CC.WHOLE_ROOM_TOK, sec)
++    need, room = CC.look_room(whole_cost, sec)
++    assert room == CC.WHOLE_ROOM_TOK
++    small_need = CC._watch_room_cost(CC.ROOM_MIN_TOK, sec)
++    need, room = CC.look_room(small_need, sec)
++    assert room == CC.ROOM_MIN_TOK
++    assert need == pytest.approx(small_need)
++    need, room = CC.look_room(small_need * 0.5, sec)
++    assert room is None
++
++
++def pay_id(fid, step, task, inr, basis="measured"):
++    """One real call's row with a specific episode id (as "<film>|step")."""
++    rate = float(core.S("USD_INR", float) or 117.0)
++    core.cost(f"claude_{task}", "anthropic", 0, inr / rate, fid, role=f"{step}:{task}", basis=basis, model=task, in_tok=0, out_tok=0)
++    core.flush_costs()
++
++
++def test_promise_and_promise_pick_are_apart(setting):
++    for film in ("F1", "F2", "F3"):
++        pay(film, "promise", "writer", 20)
++    assert realprice.usual("promise", 12) == pytest.approx(20)
++    assert realprice.usual("promise_pick", 4) == 4
++    for film in ("F1", "F2", "F3"):
++        pay_id(f"{film}|promise_pick", "promise_pick", "writer", 30)
++    realprice.CACHE.clear()
++    assert realprice.usual("promise", 12) == pytest.approx(20)
++    assert realprice.usual("promise_pick", 4) == pytest.approx(min(3 * 4, 30))
++
++
++def test_one_forecast_reads_the_tab_once(setting, monkeypatch):
++    import whatifs.realprice as RP
++    calls = []
++    real_store = RP.store
++    class Counting:
++        def __call__(self):
++            return self
++        def rows(self, tab):
++            calls.append(tab)
++            return real_store().rows(tab)
++    monkeypatch.setattr(RP, "store", Counting())
++    for _ in range(5):
++        realprice.usual("spine", 28)
++    assert calls == ["Cost_Log"]
++
++
++def test_two_dear_steps_warn_once_each_a_week(setting, monkeypatch):
++    for step, guess in (("spine", 28), ("words", 60)):
++        for film in ("F1", "F2", "F3"):
++            pay(film, step, "writer", guess * 2)
++    warns = []
++    monkeypatch.setattr("whatifs.realprice.log", lambda msg, level="INFO", *a, **k: warns.append((level, msg)))
++    assert realprice.usual("spine", 28) == pytest.approx(56)
++    assert realprice.usual("words", 60) == pytest.approx(120)
++    said = [w for w in warns if "more than 1.5" in w[1]]
++    assert len(said) == 2
++    import json
++    val = core.S("REALPRICE_WARN", str)
++    m = json.loads(val)
++    assert set(m) == {"spine", "words"}
++    n = len(warns)
++    realprice.usual("spine", 28); realprice.usual("words", 60)
++    assert len(warns) == n
++
++
++def test_a_look_room_of_6000_tokens_is_what_the_rest_allows(setting):
++    from whatifs import comiccheck as CC
++    sec = 525.0
++    while not (CC._watch_room_cost(CC.ROOM_MIN_TOK, sec) <= 6000.0 < CC._watch_room_cost(CC.WHOLE_ROOM_TOK, sec)):
++        sec += 50.0
++    need, room = CC.look_room(6000.0, sec)
++    assert need <= 6000.0 + 1e-9
++    assert room is not None and room >= CC.ROOM_MIN_TOK
++    assert CC._watch_room_cost(room, sec) <= 6000.0
++    assert CC._watch_room_cost(room, sec) > 0.0
++
++
++def test_a_film_whose_rest_is_under_the_room_min_is_held_as_today(setting):
++    from whatifs import comiccheck as CC
++    sec = 525.0
++    floor = CC._watch_room_cost(CC.ROOM_MIN_TOK, sec)
++    need, room = CC.look_room(floor - 0.01, sec)
++    assert room is None and need == pytest.approx(CC._watch_room_cost(CC.WHOLE_ROOM_TOK, sec))
+diff --git a/whatifs/comiccheck.py b/whatifs/comiccheck.py
+index 3f610298..539e1d8a 100644
+--- a/whatifs/comiccheck.py
++++ b/whatifs/comiccheck.py
+@@ -473,11 +473,13 @@ def _see(page_path, prompt, episode=None):
+     a = M.ask_vision(LOOK_SYSTEM, prompt, [("image/jpeg", img)], episode, think=FJ.THINK_TOK, **kw)
+     return dict(STANDIN) if M.FAKE else a
+ 
+-def _watch(small, prompt, seconds, episode=None):
+-    """The default road of the whole film: models.ask_video, sent inline."""
++def _watch(small, prompt, seconds, episode=None, room=None):
++    """The default road of the whole film: models.ask_video, sent inline. room = the room (max output tokens) the call may be asked with."""
+     from whatifs import models as M
+     from whatifs import filmjudge as FJ
+-    return M.ask_video(LOOK_SYSTEM, prompt, str(small), seconds=int(seconds), episode=episode, role=WATCH_ROLE, fake=dict(STANDIN), max_tokens=WATCH_TOK, think=FJ.THINK_TOK)
++    from whatifs.models import cost_as
++    with cost_as("watch"):
++        return M.ask_video(LOOK_SYSTEM, prompt, str(small), seconds=int(seconds), episode=episode, role=WATCH_ROLE, fake=dict(STANDIN), max_tokens=WATCH_TOK if room is None else int(room), think=FJ.THINK_TOK)
+ 
+ ROOM = None      # set by the film's maker round its own check: ROOM(rupees) = may a backup road of the stills be bought
+ 
+@@ -497,12 +499,42 @@ def stills_inr(first=False):
+ 
+ WATCH_USUAL_TOK = 3000      # what a look ahead writes: three times what was measured (filmjudge.LOOK_USD, proving run 3: 68 looks, about 1,000 tokens out each)
+ 
++WHOLE_ROOM_TOK = 2000 + 8000     # a look at its whole room: 2,000 + 8,000 tokens out
++ROOM_MIN_TOK = 5000            # a smaller room is only used when it is at least this
++
++
++def _watch_room_cost(room, seconds):
++    """The most the whole-film look can cost when its out room is `room` (total out tokens)."""
++    from whatifs import models as M
++    pin, pout = M._gem_prices(WATCH_ROLE, M.model(WATCH_ROLE))[:2]
++    tin = float(seconds) * S("STRANGER_VIDEO_TOK_S", float) + (len(LOOK_SYSTEM) + len(WATCH_Q)) // 3
++    return (tin * float(pin) + room * float(pout)) / 1e6 * S("USD_INR", float)
++
++
++def look_room(stop, seconds):
++    """(need, room): the most the whole-film look may cost under `stop`, and the room (total out tokens) to ask it with: its whole room when that fits, else the largest room that fits when that is at least ROOM_MIN_TOK, else (the whole room's need, None)."""
++    whole = WHOLE_ROOM_TOK
++    if _watch_room_cost(whole, seconds) <= stop:
++        return _watch_room_cost(whole, seconds), whole
++    room = whole
++    while room > 0 and _watch_room_cost(room, seconds) > stop:
++        room -= 1
++    if room < ROOM_MIN_TOK:
++        return _watch_room_cost(whole, seconds), None
++    return _watch_room_cost(room, seconds), room
++
+ def watch_inr(seconds, usual=False):
+     """The most the look at the whole film can cost: its seconds at LOW (STRANGER_VIDEO_TOK_S a second) and the words in, its whole room out.
+     usual = the same words in and WATCH_USUAL_TOK out: what a sum that looks ahead reckons for a later look."""
+     from whatifs import filmjudge as FJ, models as M
+-    pin, pout = M._gem_prices(WATCH_ROLE, M.model(WATCH_ROLE))[:2]; tin = float(seconds) * S("STRANGER_VIDEO_TOK_S", float) + (len(LOOK_SYSTEM) + len(WATCH_Q)) // 3
+-    return (tin * float(pin) + (WATCH_USUAL_TOK if usual else WATCH_TOK + FJ.THINK_TOK) * float(pout)) / 1e6 * S("USD_INR", float)
++    pin, pout = M._gem_prices(WATCH_ROLE, M.model(WATCH_ROLE))[:2]
++    tin = float(seconds) * S("STRANGER_VIDEO_TOK_S", float) + (len(LOOK_SYSTEM) + len(WATCH_Q)) // 3
++    out_tok = WATCH_USUAL_TOK if usual else WATCH_TOK + FJ.THINK_TOK
++    need = (tin * float(pin) + out_tok * float(pout)) / 1e6 * S("USD_INR", float)
++    if not usual:
++        return need
++    from whatifs import realprice
++    return realprice.usual("watch", need)
+ 
+ def read_look(a, key, most):
+     """[(number, what)] of what an answer names as broken; None = it cannot be read. Only "broken" is read: an answer that only praises adds nothing."""
+@@ -612,8 +644,16 @@ def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
+             for k, what in broken: t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
+             misfits += _misfit_rows(rec, rows, clock, "still", read_misfit(a, "still", STILLS) or [], seconds)
+         if out or only == "stills": return _Looked(out, misfits, watched=False)
+-        room(watch_inr(seconds), "the look at the whole film"); small = SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4"))
+-        a = (watch or _watch)(small, WATCH_Q, seconds, fid)
++        have = float(G.production_room_inr())
++        if isinstance(p, dict):      # the room for the look is the smaller of what is left of the film and of the month
++            from whatifs import comicfilm as CF
++            left = CF.stop(p) - CF._had(p["id"]) - CF.rest_inr(p, "check" if only != "watch" else "door")
++            have = min(have, left)
++        need, call_room = look_room(have, seconds)
++        if have < need: raise Void(f"the money door said no: Rs {need:.2f} at most for the look at the whole film, Rs {have:.0f} of production money left this month")
++        small = SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4"))
++        kw = {"room": call_room} if call_room is not None and call_room != WHOLE_ROOM_TOK else {}
++        a = (watch or _watch)(small, WATCH_Q, seconds, fid, **kw)
+         broken = read_look(a, "second", seconds)
+         if broken is None: raise Void("the look at the whole film could not be read")
+         for t, what in broken: out.append((_at(t, f"{what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 2ba8a471..36f89f36 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -386,6 +386,12 @@ def _masters_wait(p):
+ 
+ VIEWER_USUAL_INR = 6.0      # three looks at about Rs 2 (the desk, 28 Dec); the viewer's own gate asks the most
+ 
++
++def viewer_usual():
++    """The usual rupees of the viewer's looks: the mean of the last three real films that made the viewer step, else the guess."""
++    from whatifs import realprice
++    return realprice.usual("viewer", VIEWER_USUAL_INR)
++
+ def _beside_room(p, sec):
+     """The beside-hit look is never left out for a later step: its own payment passes the stop at its most."""
+     return True
+@@ -402,8 +408,8 @@ def drawn_later_inr(p, sec):
+     """What comes after the shots are asked, at its usual price: the sound master, the viewer's looks, the beside-hit look, the check, then covers and
+     the door. No mend round: that one takes what is then left."""
+     from whatifs import besidehit as BH, comicwrite as CW, loudcover as LC, masters as MA, viewer as VW
+-    later = CW.inr(CW.STEP_INR["master_sound"]) * (0.5 if _masters_wait(p) else 1.0) if MA.on() else 0.0
+-    if VW.on() and not p.get("viewer_done"): later += VIEWER_USUAL_INR
++    later = CW.inr(CW.usual("master_sound")) * (0.5 if _masters_wait(p) else 1.0) if MA.on() else 0.0
++    if VW.on() and not p.get("viewer_done"): later += viewer_usual()
+     if BH.on(): later += BH.inr()
+     ideas = LC.IDEAS_INR if not _loud_n(p) and LC.on() and not p.get("loud_ideas") else 0.0      # with loud covers planned, rest_inr holds the ideas call
+     return later + look_inr(sec) + rest_inr(p, "check") + ideas
+@@ -413,11 +419,11 @@ def _master_room(p, step, sec):
+     if step == "master_sound": return True
+     from whatifs import besidehit as BH, comicwrite as CW, costguard as CG, loudcover as LC, paintfilm as PF, paintplan as PP, viewer as VW
+     wait = 0.5 if _masters_wait(p) else 1.0
+-    usual = lambda k: CW.inr(CW.STEP_INR[k]) * wait
++    usual = lambda k: CW.inr(CW.usual(k)) * wait
+     sheets = next((float(x["inr"]) for x in CG.paid_steps("long", seconds=sec, pictures=pictures_most(p), half=half_picture_on(p)) if x["key"] == "painted_sheets"), 0.0)
+     later = PF.ask_usual(PP.SHEETS_STEP) * wait + sheets + PF.shot_parts() * PF.ask_usual(PP.SHOTS_STEP) + drawn_later_inr(p, sec)
+     if step == "master_light": later += usual("master_acting")
+-    if _had(p["id"]) + CW.inr(CW.STEP_INR[step]) + later <= stop(p) + 1e-9: return True
++    if _had(p["id"]) + CW.inr(CW.usual(step)) + later <= stop(p) + 1e-9: return True
+     _left_out(p, step.replace("master_", "") + " master"); return False
+ 
+ def _cut_words(flag, v):
+@@ -562,7 +568,7 @@ def _own_moments(p, script, v, wd=None, ask=None, look=None, draw=None):
+     if any(isinstance(r, dict) and r.get("own") for r in rows): return script
+     from whatifs import comicwrite as CW, ownscene as OW
+     SF._clock(MINUTES["moments"])
+-    rate = S("USD_INR", float) or 117.0; worst = (2 * OW.ASK_USD + OW.LOOK_USD) * rate; share = CW.inr(CW.STEP_INR["moments"])
++    rate = S("USD_INR", float) or 117.0; worst = (2 * OW.ASK_USD + OW.LOOK_USD) * rate; share = CW.inr(CW.usual("moments"))
+     most = 6
+     while most > 0 and (most * worst > share + 1e-9 or not _fits(p, most * worst, "voice")): most -= 1
+     if not most:
+@@ -1439,7 +1445,7 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
+ def relaw_inr():
+     """What the mend of a finished paper by the law's new points costs at usual prices: the mend, and its rooms and shots again."""
+     from whatifs import comicwrite as CW, stagewrite as STW
+-    return CW.repair_inr() + CW.inr(CW.STEP_INR["shots"]) + CW.inr(CW.STEP_INR["reshoot"]) + STW.ROOMS_INR
++    return CW.repair_inr() + CW.inr(CW.usual("shots")) + CW.inr(CW.usual("reshoot")) + STW.ROOMS_INR
+ 
+ STEP_OF = re.compile(r"(?:refused: (?:its script: )?|none: its script: )([^:]+)")
+ def _step_of(how):
+@@ -1735,7 +1741,7 @@ def _viewer_back(p, script, v, back, ask=None):
+     if PF.is_painted(script) or not staged(script) or not back: return []
+     rows = script.get("rows") or []
+     from whatifs import comicwrite as CW, stagewrite as SW
+-    try: _pays(p, "the rows writer for the rows that tell nothing", CW.inr(CW.STEP_INR["reshoot"]), "check")
++    try: _pays(p, "the rows writer for the rows that tell nothing", CW.inr(CW.usual("reshoot")), "check")
+     except Exception as x: log(f"comic film {p['id']}: the rows that tell nothing were not sent back ({scrub(x)[:120]})", "WARN", p["id"]); return []
+     if ask is None:
+         ask = lambda role, prompt, **kw: CW._door(role, prompt, **{k: val for k, val in kw.items() if k != "episode"}, episode=p["id"])
+@@ -2030,7 +2036,14 @@ def make(p, wd, now, have=None):
+         from whatifs import comiccheck as CC
+         mended = int(p.get("rounds") or 0) >= 1      # a mended film: our check looks at its stills, the door watches it whole once
+         if mended: rec["mended"] = True
+-        p["step"] = "check"; SF._clock(MINUTES["check"]); _pays(p, "a look of its check", CC.stills_inr(first=True) if mended else look_inr(v["seconds"], own=True), "check")
++        p["step"] = "check"; SF._clock(MINUTES["check"])
++        if mended:
++            _pays(p, "a look of its check", CC.stills_inr(first=True), "check")
++        else:
++            left = stop(p) - _had(p["id"]) - rest_inr(p, "check")      # what is left of the film for the look
++            need, room = CC.look_room(left, v["seconds"])             # the look's room from what is left of the film
++            need = CC.stills_inr(first=True) + need                  # the stills are added
++            _pays(p, "a look of its check", need, "check")
+         CC.ROOM = lambda inr: _had(p["id"]) + inr + rest_inr(p, "check") <= stop(p, "check") + 1e-9
+         try: _sent(p, "check"); status, ev = judge(rec, made["path"])      # 7. the check
+         finally: CC.ROOM = None
+@@ -2096,7 +2109,12 @@ def make(p, wd, now, have=None):
+         if not kept.get("file"): _away(p, "drive", f"The comic film '{p['title']}' waits: Google Drive did not keep its finished file. It tries again by itself.", now); raise Waits("Drive did not keep the finished film: the next job tries again")
+         store().update("Specials", "id", p["id"], {"status": DOOR.NO_VERDICT, "sec": round(v["seconds"], 1), **kept}); p["mastered"] = int(p.get("again") or 0); _keep(p)
+     if DOOR.verdict(p["id"])[0] == "void":                                                             # 9. THE DOOR'S JUDGE: only it writes a pass (publicdoor.sweep, for format comic setjudge's own branch)
+-        same = rec.get("looked") == REL.sha(at("film.mp4")); p["step"] = "door"; _pays(p, "the door's look", door_inr(v["seconds"], full=not same, own=True), "door"); _sent(p, "door"); DOOR.sweep(now, only=p["id"]); p["door"] = True; _back_in(p)
++        same = rec.get("looked") == REL.sha(at("film.mp4"))
++        left = stop(p) - _had(p["id"]) - rest_inr(p, "door")       # what is left of the film for the look
++        from whatifs import comiccheck as CC
++        need, room = CC.look_room(left, v["seconds"])             # the look's room from what is left of the film
++        if not same: need = CC.stills_inr(first=True) + need     # the door's look is full: both looks of the check
++        p["step"] = "door"; _pays(p, "the door's look", need, "door"); _sent(p, "door"); DOOR.sweep(now, only=p["id"]); p["door"] = True; _back_in(p)
+     said = DOOR.verdict(p["id"])[0]
+     if said == "void": p["door"] = False; _keep(p); raise Waits("the door's judge gave no verdict yet: the next job asks again")
+     if said != "pass":
+diff --git a/whatifs/comicwrite.py b/whatifs/comicwrite.py
+index 9f3b4a0c..ea4a1388 100644
+--- a/whatifs/comicwrite.py
++++ b/whatifs/comicwrite.py
+@@ -218,6 +218,11 @@ def inr(rs):
+     from whatifs.core import S
+     fx = S("USD_INR", float) or BASE_USD_INR
+     return round(float(rs) * min(SCALE_MOST, max(1.0, fx / BASE_USD_INR)), 2)
++
++def usual(step):
++    """The usual rupees of a step: the mean of the last three real films that made it (all calls of the step in one film added), else the guess."""
++    from whatifs import realprice
++    return realprice.usual(step, STEP_INR.get(step, 0))
+ STEP_INR = {"spine": 28, "guess": 7, "strangers": 7, "mend": 18, "words": 60, "weak": 14, "readers": 12, "bored": 14, "thumb_check": 4, "shots": 31, "reshoot": 7, "moments": 40, "promise": 12, "promise_pick": 4, "master_acting": 6, "master_light": 6, "master_sound": 8}      # the usual rupees of each step (steps 2 to 10, and the moments step after the voices: comicfilm._own_moments, not part of the writing); the guess (27 Dec 2026) is the strangers' road: two guesses from two thirds of the spine and one judge; the promise (27 Dec 2026) is before the spine: the writer's wide moments and a stranger model's pick among them; NO_DEAD_SECOND (27 Dec 2026): the readers' longer answers Rs 2 more, and one cheap old-or-new check (thumb_check) Rs 4, only after a mend the new fields named
+ ROLE = {"spine": ("story_writer",), "guess": ("gem_pro", "story_reader"), "strangers": ("gem_pro", "story_reader"), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
+         "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "thumb_check": ("story_reader",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader"), "moments": ("story_writer",),
+@@ -320,7 +325,7 @@ def _ahead_factor(step):
+ 
+ def more_inr(tries=CREDIT_TRIES, ahead=False):
+     """Rupees the further tries of a paper cost at usual prices: the spines and the wordings beside the first, the choice between them and the further repairs. ahead = written ahead: the Claude parts (the further spine and wording, the laws repairs, one of the two choosers) at the batch discount, the rest full."""
+-    spine = (tries[0] - 1) * inr(STEP_INR["spine"]); words = (tries[1] - 1) * inr(STEP_INR["words"])
++    spine = (tries[0] - 1) * inr(usual("spine")); words = (tries[1] - 1) * inr(usual("words"))
+     choose = sum(n > 1 for n in tries) * inr(MORE_INR["choose"]); rep = CREDIT_REPAIRS * repair_inr() if tries[1] > 1 else 0.0
+     if not (ahead and half_on()): return spine + words + choose + rep
+     d = batch_disc()
+@@ -774,7 +779,7 @@ def promise_for(title, wish, episode=None, ask=None, power=False):
+     if ask is None:
+         try:
+             from whatifs import governor as G
+-            ok, why = G.extras_allowed(inr(STEP_INR["promise"] + STEP_INR["promise_pick"]), kind="extra")
++            ok, why = G.extras_allowed(inr(usual("promise") + usual("promise_pick")), kind="extra")
+             if not ok: log(f"the promise step was skipped ({scrub(why)[:100]}): written as before", "WARN", episode); return None
+         except Exception as e: log(f"the promise step was skipped ({scrub(e)[:100]}): written as before", "WARN", episode); return None
+         ask = _door
+@@ -815,6 +820,10 @@ def _door(role, prompt, system="", max_tokens=6000, episode=None, step=""):
+     """The writer's ask when none is given: models.ask (it routes, falls back and writes the cost on the ledger)."""
+     from whatifs import models as M
+     with M.normal_looks():      # JOB 68: the writer's reads by Gemini Pro stay at the normal price
++        if step:
++            from whatifs.models import cost_as
++            with cost_as(step):
++                return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}")
+         return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}")
+ 
+ 
+diff --git a/whatifs/core.py b/whatifs/core.py
+index a524e050..8126f6e6 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -2455,6 +2455,7 @@ DEFAULTS = {
+  "STORY_AGES_ON": ("TRUE", "27 Dec 2026: TRUE = age-based ffmpeg pitch/formant treatment (CHILD, MAN, OLDMAN, OLDWOMAN) and inter-line gap silencing in storyvoice.py before loudness; FALSE = untreated voices"),
+  "ACT_LAYER_ON": ("TRUE", "27 Dec 2026: TRUE = nobody in a drawn picture stands still: quick poses lie over every deed, a speaker strikes them on his stressed words, listeners and bystanders slower (whatifs/stage/alive.js); who is frozen, asleep or held stays still; FALSE = a pose stands until the next deed"),
+   "FILM_VOICES_FOR": ("", "28 Dec 2026: the short name of the one film whose voices may be bought by locked sample cards (voice-film-<name>), at most Rs 140 for that film; empty = shut"),
++ "REALPRICE_WARN": ("", "auto - a JSON object step -> week of the last realprice WARN lines: the usual of a step more than 1.5 times its guess is said once a week"),
+ }
+ _settings_cache = None
+ def settings(refresh=False) -> dict:
+diff --git a/whatifs/costguard.py b/whatifs/costguard.py
+index 3dacfecd..936ee74b 100644
+--- a/whatifs/costguard.py
++++ b/whatifs/costguard.py
+@@ -569,7 +569,7 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None,
+         except Exception: return 1.0
+         return float(CW.batch_disc()) if hasattr(CW, "batch_disc") else 0.5
+     for k in steps:
+-        n = CW.CALLS.get(k, 1); role = CW.ROLE[k][0]; unit = CW.inr(CW.STEP_INR[k]) / n
++        n = CW.CALLS.get(k, 1); role = CW.ROLE[k][0]; unit = CW.inr(CW.usual(k)) / n
+         if k in tuple(getattr(CW, "MASTER_STEPS", ())) and not (S("MASTERS_ON", bool) and S("PAINTED_ON", bool)):
+             n = 0
+         L.append(_step_line(f"writing_{k}", f"the writer's step {k}: {n} call(s)", n, unit, "ai_writing", "models.ask",
+@@ -592,8 +592,8 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None,
+                         claude=CW.answers(STW.ROOMS_ROLE)[0] == "c", role=STW.ROOMS_ROLE, ahead=_role_factor(STW.ROOMS_ROLE)))
+     if S("OWN_SCENES_ON", bool):      # its purse is the step's share (comicfilm._own_moments): at most that, however many moments stand
+         L.append(_step_line("writing_moments", "its own scenes for its great moments: a writer's ask and a look at three stills a moment, up to six", 1,
+-                            CW.inr(CW.STEP_INR["moments"]), "ai_writing", "models.ask+models.ask_vision",
+-                            most_unit=CW.inr(CW.STEP_INR["moments"]), claude=CW.answers(CW.ROLE["moments"][0])[0] == "c", role=CW.ROLE["moments"][0]))
++                            CW.inr(CW.usual("moments")), "ai_writing", "models.ask+models.ask_vision",
++                            most_unit=CW.inr(CW.usual("moments")), claude=CW.answers(CW.ROLE["moments"][0])[0] == "c", role=CW.ROLE["moments"][0]))
+     L.append(_step_line("voices", "the voices, by the second", 1, CF.voice_inr(sec - float(silent_s or 0), voice_cheap), "tts", "storyvoice.speak",
+                         most_unit=CF.voice_inr(sec - float(silent_s or 0), voice_cheap, most=True)))
+     pic = CF.picture_inr()
+diff --git a/whatifs/paintfilm.py b/whatifs/paintfilm.py
+index f59cdea1..c31feb99 100644
+--- a/whatifs/paintfilm.py
++++ b/whatifs/paintfilm.py
+@@ -56,8 +56,9 @@ def shot_parts(lines=None):
+ 
+ def ask_usual(step):
+     """One painter ask at its usual price."""
+-    from whatifs import comicwrite as CW, paintplan as PP
+-    return CW.inr(SHEETS_USUAL_INR if step == PP.SHEETS_STEP else PART_USUAL_INR)
++    from whatifs import comicwrite as CW, paintplan as PP, realprice
++    guess = CW.inr(PART_USUAL_INR if step == PP.SHOTS_STEP else SHEETS_USUAL_INR)
++    return realprice.usual(step, guess)
+ 
+ 
+ def _paid_before(step):
+@@ -315,8 +316,8 @@ def _never_falls(p, sec):
+     The third loud cover and then the masters are what a dear painter ask may eat."""
+     from whatifs import besidehit as BH, comicfilm as CF, comicwrite as CW, masters as MA, viewer as VW
+     got = CF.look_inr(sec) + CF.door_inr(sec)
+-    if MA.on(): got += CW.inr(CW.STEP_INR["master_sound"]) * (0.5 if CF._masters_wait(p) else 1.0)
+-    if VW.on() and not p.get("viewer_done"): got += CF.VIEWER_USUAL_INR
++    if MA.on(): got += CW.inr(CW.usual("master_sound")) * (0.5 if CF._masters_wait(p) else 1.0)
++    if VW.on() and not p.get("viewer_done"): got += CF.viewer_usual()
+     if BH.on(): got += BH.inr()
+     return got
+ 
+diff --git a/whatifs/realprice.py b/whatifs/realprice.py
+new file mode 100644
+index 00000000..7831eb0c
+--- /dev/null
++++ b/whatifs/realprice.py
+@@ -0,0 +1,109 @@
++"""The pipeline corrects its own prices from the real bills (the Cost_Log rows of the real calls). See docs/CURRENT/SYSTEM.md."""
++import datetime as dt
++import json
++
++from whatifs.core import S, log, store
++
++
++REAL_BASIS = ("measured", "measured_batch")
++CACHE = {}      # the one read of the Cost_Log tab: {"t": <time>, "rows": [...]}; read at most every 10 minutes
++
++
++def _now():
++    from whatifs.core import now_utc
++    return now_utc()
++
++
++def _tab_rows():
++    """The Cost_Log rows of the last 60 days, read once per process and at most every 10 minutes."""
++    t = CACHE.get("t")
++    now = _now()
++    st = store()
++    if t is None or (now - t).total_seconds() >= 600 or st is not CACHE.get("store"):
++        rows = []
++        try:
++            rows = st.rows("Cost_Log")
++        except Exception:
++            rows = []
++        from whatifs.core import parse_iso
++        cutoff = now - dt.timedelta(days=60)
++        kept = []
++        for r in rows:
++            ts = parse_iso(str(r.get("ts") or ""))
++            if ts is not None and ts >= cutoff:
++                kept.append(r)
++        CACHE["t"] = now
++        CACHE["rows"] = kept
++        CACHE["store"] = st
++    return CACHE["rows"]
++
++
++def _week():
++    from whatifs.core import now_utc
++    t = now_utc()
++    return f"{t.year}-W{t.isocalendar()[1]:02d}"
++
++
++def _warned_map():
++    raw = str(S("REALPRICE_WARN", str) or "")
++    try:
++        val = json.loads(raw)
++        return val if isinstance(val, dict) else {}
++    except Exception:
++        return {}
++
++
++def _warned(step):
++    return str(_warned_map().get(step)) == f"{step}|{_week()}"
++
++
++def _warn(step):
++    from whatifs.core import set_setting
++    w = f"{step}|{_week()}"
++    if not _warned(step):
++        m = _warned_map()
++        m[step] = w
++        set_setting("REALPRICE_WARN", json.dumps(m))
++        log(f"real price: the usual of {step} is more than 1.5 times its guess", "WARN")
++
++
++def _rows_for(step):
++    """The Cost_Log rows that say `step` (its role "step:task", its id "<film>|step") and are real (measured or measured_batch)."""
++    out = []
++    for r in _tab_rows():
++        role = str(r.get("role") or "")
++        ep = str(r.get("episode_id") or "")
++        tail = ep.split("|")[-1] if "|" in ep else ep
++        if not (role == step or role.startswith(step + ":") or tail == step):
++            continue
++        if str(r.get("basis") or "") not in REAL_BASIS:
++            continue
++        out.append(r)
++    return out
++
++
++def usual(step, guess):
++    """The mean rupees of the last three real FILMS that made this step (all calls of the step in one film added), once three exist; before that the guess.
++    Never under 0.7 times and never over 3 times the guess; more than 1.5 times = one WARN line, once a week."""
++    guess = float(guess or 0)
++    films, order = {}, []
++    for r in sorted(_rows_for(step), key=lambda r: str(r.get("ts") or "")):
++        ep = str(r.get("episode_id") or "")
++        film = ep.split("|")[0] if "|" in ep else ep
++        if film not in films:
++            order.append(film)
++            films[film] = 0.0
++        try:
++            films[film] += float(r.get("inr") or 0)
++        except (TypeError, ValueError):
++            continue
++    last = order[-3:]
++    if len(last) >= 3:
++        raw = sum(films[e] for e in last) / len(last)
++    else:
++        raw = guess
++    if guess > 0:
++        if raw > 1.5 * guess and not _warned(step):
++            _warn(step)
++        raw = min(max(raw, 0.7 * guess), 3.0 * guess)
++    return raw
+diff --git a/whatifs/unwatched.py b/whatifs/unwatched.py
+index 8bea6d79..9c17e193 100644
+--- a/whatifs/unwatched.py
++++ b/whatifs/unwatched.py
+@@ -187,7 +187,7 @@ def paper_claude_inr():
+         from whatifs import costguard as CG
+         return float(sum(x["usual_inr"] for x in CG.paid_steps("long") if x["key"].startswith("writing_") and x.get("claude")))
+     except Exception:
+-        return float(sum(CW.inr(v) for k, v in CW.STEP_INR.items() if CW.answers(CW.ROLE[k][0])[0] == "c"))
++        return float(sum(CW.inr(CW.usual(k)) for k in CW.STEP_INR if CW.answers(CW.ROLE[k][0])[0] == "c"))
+ 
+ def month_need_usd():
+     """What a month asks of Claude: the long films planned times their writing, each planned Short's own Claude lines of the one cost model (a redrawn scene has none), and one repair. In whole five dollars."""
+diff --git a/whatifs/yardstick.py b/whatifs/yardstick.py
+index eb51b1d4..00d6db45 100644
+--- a/whatifs/yardstick.py
++++ b/whatifs/yardstick.py
+@@ -342,6 +342,6 @@ def prices():
+     from whatifs import comicwrite as CW
+     out = []
+     for what, step, role in (("the blind reading", "readers", CW.ROLE["readers"][1]), ("the one mend", "mend", CW.ROLE["mend"][0])):
+-        rs = CW.inr(CW.STEP_INR[step]) / CW.CALLS.get(step, 1)
++        rs = CW.inr(CW.usual(step)) / CW.CALLS.get(step, 1)
+         out.append((what, round(rs, 2), round(CW.most(role, VIEWER, "", CW.sized(role, rs, VIEWER, "")), 2)))
+     return out
