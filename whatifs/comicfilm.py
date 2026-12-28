@@ -140,15 +140,17 @@ def voice_inr(sec, cheap=False, most=False):
     from whatifs import eleven as EL
     return EL.voice_inr(float(sec), EL.model_id("turbo" if cheap else "v4")) * ((1 + max(0, S("TTS_RETAKES", int))) if most else 1)
 
-def look_inr(sec, most=False):
-    """The comic check's own look at a film of `sec` seconds: its stills (first road only, or every road at most) and one watch of the whole film."""
+def look_inr(sec, most=False, own=False):
+    """The comic check's own look at a film of `sec` seconds: its stills (first road only, or every road at most) and one watch of the whole film. Every step has two prices: a sum that looks
+    ahead takes the watch at its usual (the default); own = the check's own gate, the watch with its whole room out."""
     from whatifs import comiccheck as CC
-    return CC.stills_inr(first=not most) + CC.watch_inr(sec)
+    return CC.stills_inr(first=not most) + CC.watch_inr(sec, usual=not (own or most))
 
-def door_inr(sec, full=False):
-    """The door's judge at a film of `sec` seconds: one watch when its bytes were already checked; full = both looks of the check when they differ."""
+def door_inr(sec, full=False, own=False):
+    """The door's judge at a film of `sec` seconds: one watch when its bytes were already checked; full = both looks of the check when they differ. own = the door's own gate (its whole room
+    out); else what a sum that looks ahead reckons."""
     from whatifs import comiccheck as CC
-    return look_inr(sec, most=True) if full else CC.watch_inr(sec)
+    return look_inr(sec, most=True) if full else CC.watch_inr(sec, usual=not own)
 
 def _painted_counting(p=None):
     """Do the prices reckon a painted film: the cell PAINTED_ON, and this film has not taken the way back (its paper's painted_fallback)."""
@@ -1791,7 +1793,7 @@ def _fits_redraw(p, script, ev, v, wd, rec):
     try:
         if not _redraw_room(p, v["seconds"], PF.is_painted(script)): return rec, None
         p["misfit_redrawn"] = True; p["viewer_rounds"] = left + 1; _keep(p)
-        _pays(p, "the misfit's shot", door_inr(v["seconds"], full=True) - door_inr(v["seconds"]), "check")
+        _pays(p, "the misfit's shot", door_inr(v["seconds"], full=True) - door_inr(v["seconds"], own=True), "check")
         if PF.is_painted(script):
             before = json.dumps([script.get("painted", {}).get("shots"), script.get("painted", {}).get("plans")], default=str)
             mend(p, script, {"mend": mis}, wd)
@@ -2024,7 +2026,7 @@ def make(p, wd, now, have=None):
         from whatifs import comiccheck as CC
         mended = int(p.get("rounds") or 0) >= 1      # a mended film: our check looks at its stills, the door watches it whole once
         if mended: rec["mended"] = True
-        p["step"] = "check"; SF._clock(MINUTES["check"]); _pays(p, "a look of its check", CC.stills_inr(first=True) if mended else look_inr(v["seconds"]), "check")
+        p["step"] = "check"; SF._clock(MINUTES["check"]); _pays(p, "a look of its check", CC.stills_inr(first=True) if mended else look_inr(v["seconds"], own=True), "check")
         CC.ROOM = lambda inr: _had(p["id"]) + inr + rest_inr(p, "check") <= stop(p, "check") + 1e-9
         try: _sent(p, "check"); status, ev = judge(rec, made["path"])      # 7. the check
         finally: CC.ROOM = None
@@ -2090,7 +2092,7 @@ def make(p, wd, now, have=None):
         if not kept.get("file"): _away(p, "drive", f"The comic film '{p['title']}' waits: Google Drive did not keep its finished file. It tries again by itself.", now); raise Waits("Drive did not keep the finished film: the next job tries again")
         store().update("Specials", "id", p["id"], {"status": DOOR.NO_VERDICT, "sec": round(v["seconds"], 1), **kept}); p["mastered"] = int(p.get("again") or 0); _keep(p)
     if DOOR.verdict(p["id"])[0] == "void":                                                             # 9. THE DOOR'S JUDGE: only it writes a pass (publicdoor.sweep, for format comic setjudge's own branch)
-        same = rec.get("looked") == REL.sha(at("film.mp4")); p["step"] = "door"; _pays(p, "the door's look", door_inr(v["seconds"], full=not same), "door"); _sent(p, "door"); DOOR.sweep(now, only=p["id"]); p["door"] = True; _back_in(p)
+        same = rec.get("looked") == REL.sha(at("film.mp4")); p["step"] = "door"; _pays(p, "the door's look", door_inr(v["seconds"], full=not same, own=True), "door"); _sent(p, "door"); DOOR.sweep(now, only=p["id"]); p["door"] = True; _back_in(p)
     said = DOOR.verdict(p["id"])[0]
     if said == "void": p["door"] = False; _keep(p); raise Waits("the door's judge gave no verdict yet: the next job asks again")
     if said != "pass":
