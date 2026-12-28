@@ -53,6 +53,25 @@ def keep_spend(cmd, now=None):
         return True
     except Exception as e: log(f"the month's cost rows were not kept outside the Sheet: {scrub(e)[:120]}", "WARN"); return False
 
+def take_settled(cid, inr, usd=""):
+    """A row the pipeline itself settled (a half-price order read at its true price, below the figure it was booked at): the copy kept outside the
+    Sheet takes the new figure in the same step, so check_spend never reads the pipeline's own settling as a cost a person made smaller. A cost a
+    person makes smaller afterwards stands below this copy again and is still told. False = no copy stood there. Never raises."""
+    try:
+        from whatifs import dash as D
+        kv = D._kv()
+        if kv is None or not cid: return False
+        m = _mark(kv); rows = m.get("rows") if m else None
+        if not isinstance(rows, dict) or cid not in rows: return False
+        kept = list(rows[cid])
+        if len(kept) < 5: return False
+        while len(kept) < 6: kept.append("")
+        kept[4] = round(float(inr), 2)
+        if usd != "": kept[5] = round(float(usd), 6)
+        rows[cid] = kept
+        return kv.put(MARK, json.dumps({"month": m["month"], "rows": rows})) < 300
+    except Exception: return False
+
 def _mend_unread(rows, now):
     """A cost cell of this month that cannot be read (26 Dec 2026): where the count kept outside the Sheet knows it, its figure is written back; else nothing is bought (governor.costs_unread) and he is told once, till it can be read."""
     from whatifs import notify as NT

@@ -92,6 +92,14 @@ def _drop_footage(r):
         from whatifs import publish as PUB; PUB.drive_delete(fid)
     except Exception as e: log(f"kept footage {fid} not deleted: {scrub(e)[:80]}", "WARN")
 
+def _hd_waiting(yt_id):
+    """True when tab HD_Wait holds this video still private (or cannot be read: never judged public): its public hour has not come yet."""
+    try:
+        from whatifs import hdgate as HG
+        r = HG.row(yt_id)
+    except Exception: return True
+    return bool(r and r.get("state") not in (HG.PUBLIC, HG.CAP))
+
 def _leaves(r, why, short):
     """What is written on the row of a Short that leaves the ladder with the window: its kept footage goes - unless the long film of its set is still to be made from it (storyshort.set_waits); then it goes at the
     first reading after that film. A tab Stories that cannot be read deletes nothing: {} = asked again at the next reading. Only a story is asked."""
@@ -149,8 +157,9 @@ def read(now=None):
             log(f"Short {s0['id']}: it was made but had no step on the ladder - added now, without its kept footage", "ERROR", s0["id"])
     for r0 in st.rows(TAB):
         r = dict(r0); upd = {}
-        if r.get("state") == "MADE":                                     # it waited for the owner's Approve: public once its row on tab Specials has a YouTube id
+        if r.get("state") == "MADE":                                     # it waited for the owner's Approve: public once its row on tab Specials has a YouTube id - and the HD gate is no longer holding it private
             y = str((sp.get(r["id"]) or {}).get("yt_id") or "")
+            if y and _hd_waiting(y): y = ""                              # still private on the gate: its clock starts when it opens the film, never at the upload
             if y: upd.update(yt_id=y, posted=iso(now), state="POSTED"); r.update(upd)
             else:                                                            # v12 V2c-b2: made and never public (never approved, uploads never opened): it leaves the ladder with the window
                 t = parse_iso((sp.get(r["id"]) or {}).get("made") or (sp.get(r["id"]) or {}).get("ts"))

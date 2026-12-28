@@ -787,7 +787,10 @@ class World:
         if self.f("yt_dead"): return gerr(401, "Request had invalid authentication credentials.", "authError", "UNAUTHENTICATED")
         ms = q.get("metrics", "").split(","); ds = [x for x in q.get("dimensions", "").split(",") if x]; fl = dict(x.split("==", 1) for x in q.get("filters", "").split(";") if "==" in x); d0, d1 = q.get("startDate"), q.get("endDate")
         ts = lambda s: calendar.timegm(dt.datetime.strptime(s, "%Y-%m-%d").timetuple()); ids = [x for x in fl.get("video", "").split(",") if x in self.videos] if "video" in fl else [k for k, v in self.videos.items() if v.get("public_at")]
-        if fl.get("creatorContentType", "SHORTS").upper() not in ("SHORTS",) or "isCurated" in fl: ids = []
+        ctype = lambda v: "SHORTS" if float(v.get("sec") or 50) <= 180 else "VIDEOS"      # a film is named by its own length, as YouTube names it: a long film is no Short
+        want_type = fl.get("creatorContentType", "").upper()
+        if want_type: ids = [k for k in ids if ctype(self.videos[k]) == want_type]
+        if "isCurated" in fl: ids = []
         pct = lambda ks: 84.0 if any(self.hot_film(x, t) for x in ks) else 61.0      # the life's hit is watched as a hit is: further than the others (84 percent: NOT CHECKED)
         if ds == ["elapsedVideoTimeRatio"]:      # YouTube's watching curve: one film at a time, 100 points, and none while no view of it is counted
             v = self.videos[ids[0]] if len(ids) == 1 and "video" in fl else None; z = min(ts(d1), (t - 60 * 3600) // 86400 * 86400) + 86400
@@ -799,7 +802,7 @@ class World:
             while x <= ts(d1) and x + 60 * 3600 <= t:
                 n = self.views_at(self.videos[k], x + 86400) - self.views_at(self.videos[k], x); key = []
                 for d in ds:
-                    key.append({"video": k, "day": dt.datetime.fromtimestamp(x, dt.timezone.utc).strftime("%Y-%m-%d"), "month": dt.datetime.fromtimestamp(x, dt.timezone.utc).strftime("%Y-%m"), "creatorContentType": "SHORTS", "country": "US", "insightTrafficSourceType": "SHORTS", "subscribedStatus": "UNSUBSCRIBED", "deviceType": "MOBILE", "ageGroup": "age25-34", "gender": "male"}.get(d, "x"))
+                    key.append({"video": k, "day": dt.datetime.fromtimestamp(x, dt.timezone.utc).strftime("%Y-%m-%d"), "month": dt.datetime.fromtimestamp(x, dt.timezone.utc).strftime("%Y-%m"), "creatorContentType": ctype(self.videos[k]), "country": "US", "insightTrafficSourceType": "SHORTS", "subscribedStatus": "UNSUBSCRIBED", "deviceType": "MOBILE", "ageGroup": "age25-34", "gender": "male"}.get(d, "x"))
                 x += 86400
                 if n or "insightTrafficSourceType" not in ds: rows[tuple(key)] = rows.get(tuple(key), 0) + n      # a source that brought nobody has no row
         def met(name, n, k=()):

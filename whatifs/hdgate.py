@@ -164,6 +164,9 @@ def go_public(vid, now=None, why="public"):
     state = CAP if why == "cap" else PUBLIC
     note = f"public after {m} min; HD yes" if state == PUBLIC else f"public after {m} min; HD NO (the cap)"
     if r: _set(vid, state=state, public_at=iso(now), minutes=m, hd="yes" if hd else "no", note=note)
+    try:
+        from whatifs import ladder as LAD; LAD.went_public(fid, vid, now)      # 28 Dec 2026: the ladder's clock (and every reader of it) starts at THIS hour, when YouTube shows the film public - never at its private upload
+    except Exception as e: log(f"HD gate: {vid} is public but its ladder clock was not started ({scrub(e)[:120]})", "WARN")
     if stuck:
         from whatifs import shown as SHOWN
         try: NT.send("film_changed", f"\"{got.get('title') or vid}\": " + SHOWN.SAYS_YES.format(SHOWN.STUDIO.format(vid)), [("Seen", "SEEN")], tier="now", default="nothing changes: the other films go on", expires_h=24 * 7, dedupe_key=f"film_changed|{vid}|answer")

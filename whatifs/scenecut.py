@@ -25,7 +25,7 @@ TURN_N, TURN_MAX_S = 5, 32.0                     # five shown and none passed: t
 FIRST_AFTER_D, SECOND_AFTER_D = 1, 3   # posting schedule after the long film goes public: first +1 day, second +3 days
 NOT_PUBLIC = "its film is not public yet"
 TRIES = 3                              # so many tries to draw and finish one scene
-LOOK_ROLE, LOOK_TOKENS = "gem_flash", 400
+LOOK_ROLE, LOOK_TOKENS = "flash", 400      # the cheap reading's own role: models.chain "flash" (its first model is the cheap Gemini); a model name is no role a call can name
 HOOK_STEP, HOOK_ROLE, HOOK_INR = "hookwords", "story_writer", 4.0      # the film's writer, at a small step's rupees (stagewrite.ROOMS_INR's size), through the film's own stop
 STRONG = ("scared", "surprised", "angry", "laugh", "sad")
 QUIET = (None, "", "idle", "talk", "listen", "sit", "stand_up")      # what is no deed
@@ -619,7 +619,7 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None):
     taken_ranges = [x for x in taken if isinstance(x, (tuple, list)) and len(x) == 2]
     by_line = {}
     for k, r in enumerate(rows): by_line.setdefault(int(r.get("line", k)), []).append(k)
-    cands = []
+    cands = []; short_runs = 0      # runs that passed every other law but are too short whole: the door would hold them, so they are never chosen
     for i in range(len(lines)):
         if i not in at or i in kept or scene[i] in taken_scenes: continue
         if not _strong_start(lines[i], [rows[k] for k in by_line.get(i, ())]): continue
@@ -657,6 +657,7 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None):
             pre = bool(has_whatif and i != w_idx and (wlen + dur) <= SHORT_S[1])
             total = (wlen + dur) if pre else dur
             if total > SHORT_S[1]: continue
+            if total < SHORT_S[0]: short_runs += 1; continue      # the WHOLE Short (scene, hook line, end) by the voice's clock: under the door's line it takes the next whole line (j grows) or another scene, never this run
             if VW.on() and (VW.begins_in(t0, script.get("lame") or []) or (pre and VW.begins_in(at[w_idx][0], script.get("lame") or []))): continue      # 27 Dec 2026 (the viewer): a Short never begins in a stretch the viewer named lame
             hook = _premise_hook(script, lines, i, j, w_idx if has_whatif else -1)
             title = _clean_title(_said(lines[j]) if (j in big or lines[j].get("joke") or lines[j].get("pay") or lines[j].get("climax")) else (_answer(lines, i, j) or _said(lines[j])), long_title=script.get("title") or "", fallback=_said(lines[i]))
@@ -677,6 +678,7 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None):
         if any(not (c["j"] < x["i"] or c["i"] > x["j"]) for x in out): continue
         c["about"]["rank"] = len(out); out.append(c)
         if len(out) >= n: break
+    if not out and short_runs: log(f"scene picker: no scene is long enough whole (at least {SHORT_S[0]:g} seconds from the voices' clock): none chosen, nothing drawn")
     return out
 
 def _code_pick(script, cands, n=2, long_title=""):
@@ -1304,9 +1306,11 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     SH._put(rec)
     try: LAD.enter(rec, hook_line=said[0]["text"] if said else "")      # 27 Dec 2026: without its step a file a person put up was passed over and its numbers were never read
     except Exception as x: log(f"Short {ep}: its ladder step was not written ({scrub(x)[:120]}) - the Short is kept", "WARN", ep)
-    if not gf["ok"]: rec.update(SH._file_hold(rec, gf, True)); SH._put(rec)
+    held = not gf["ok"]
+    if held: rec.update(SH._file_hold(rec, gf, True)); SH._put(rec)
     elif HB.by_hand(rec): rec["status"] = SH.HAND_WAITS; SH._put(rec)
     else:
         reviewed = sum(1 for r in SH._rows() if not SH._unmade(r) and not SH._kept(r))
         rec.update(SH._hand_over(rec, {"title": title, "beats": [{"line": u["text"]} for u in said]}, out, cov, reviewed, now, gates=(g, gf)))
-    return _closed(lid, st, p, now, {"ok": True, "id": ep, "path": out, "status": rec.get("status"), "seconds": rec["sec"]}, wd=wd)
+    done = {"id": ep, "path": out, "status": rec.get("status"), "seconds": rec["sec"]}
+    return _closed(lid, st, p, now, {"ok": False, "why": "its finished file did not pass: held for him, not posted", **done} if held else {"ok": True, **done}, failed=held, wd=wd)      # a held scene is no success of the day and never counts among the film's made scenes
