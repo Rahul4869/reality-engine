@@ -27,3 +27,14 @@ def test_the_practice_life_expects_the_first_list_in_the_turn_the_worlds_give_it
     assert C.in_their_turn(first, [{"key": "WORLDS_ON", "value": "FALSE"}]) == first
     turned = C.in_their_turn(first, [])
     assert sorted(turned) == sorted(first) and turned[:4] == ["invisible", "float", "voices", "photo-of-tomorrow"], turned[:6]
+
+
+def test_the_order_check_opens_no_store_the_later_jobs_would_inherit(monkeypatch):
+    from tools import livesim_checks as C
+    from whatifs import core
+    monkeypatch.setattr(core, "_store", None)
+    monkeypatch.setattr(core, "_settings_cache", None)
+    d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs", "data", "story")
+    js = lambda *p: json.load(open(os.path.join(d, *p), encoding="utf-8"))
+    C.in_their_turn([js("first", n)["id"] for n in js("first.json")["stories"]], [])
+    assert core._store is None and core._settings_cache is None

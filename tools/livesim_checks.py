@@ -107,13 +107,14 @@ def told(w):
     return [(r.get("short_id"), r.get("id")) for r in w.rows("Stories") if r.get("kind") == "story"], [js("first", n)["id"] for n in js("first.json")["stories"]]
 
 def in_their_turn(first, settings):
-    """The first list as the road takes it (storyshort.first): in its order; while WORLDS_ON, a story whose world was among the last three taken waits for its turn (worlds.take, 27 Dec 2026). Files alone are read."""
-    from whatifs import core, storyshort as ST, worlds as W
+    """The first list as the road takes it (storyshort.first): in its order; while WORLDS_ON, a story whose world was among the last three taken waits for its turn (worlds.take, 27 Dec 2026). Files alone are read, and raw: storyshort.read asks the
+    settings, and a store opened here would be handed to every later job of the life, which is a fork of this process."""
+    from whatifs import core, worlds as W
     on = next((str(r.get("value")) for r in settings or () if r.get("key") == "WORLDS_ON" and str(r.get("value") or "").strip()), core.DEFAULTS["WORLDS_ON"][0])
     if on.strip().upper() != "TRUE": return list(first)
     from tools import livesim as L
     d = os.path.join(L.ROOT, "whatifs", "data", "story"); js = lambda *p: json.load(open(os.path.join(d, *p), encoding="utf-8"))
-    stories = {x["id"]: ST.read(x) | {"id": x["id"]} for x in (js("first", n) for n in js("first.json")["stories"])}      # as storyshort.first_list reads them
+    stories = {x["id"]: x for x in (js("first", n) for n in js("first.json")["stories"])}
     ready = [stories[i] for i in first if i in stories]; taken, out = [], []
     kept, W._promoted = W._promoted, lambda: {}      # the worlds of the files alone: asking for the promoted ones would open a store
     try:
