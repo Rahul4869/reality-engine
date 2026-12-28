@@ -4,6 +4,10 @@ import base64, datetime as dt, functools, hashlib, json, os, re, threading, time
 import requests
 from requests import RequestException
 from whatifs.core import env, log, cost, S, store, iso, FAKE, status, note_degraded, JOB, lost, now_utc, parse_iso, safe_append, set_setting
+from whatifs import core as _CORE
+def _take_settled(cid, inr, usd):      # the copy kept outside the Sheet takes a settled row's new figure too
+    from whatifs import unwatched as UNW; UNW.take_settled(cid, inr, usd)
+_CORE.ON_SETTLED.append(_take_settled)
 
 ANTH = "https://api.anthropic.com/v1/"
 CLAUDE_FAMILIES = ("opus", "sonnet", "haiku", "fable")

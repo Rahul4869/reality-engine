@@ -379,7 +379,7 @@ def make(p, script, wd, ref=None):
         if os.path.isfile(path) and (part in rows or part in (p.get("loud_paid") or [])):
             faults, facts = measure(path)
             candidates.append({"n": n, "idea": idea, "path": path, "part": part, "faults": faults, "facts": facts}); return False
-        cand, stop = _buy_one(p, script, wd, ref, n, idea, part, fname, skip_pays=skip_pays)
+        cand, stop = _buy_one(p, script, wd, ref, n, idea, part, fname, **({"skip_pays": True} if skip_pays else {}))
         if cand is not None: candidates.append(cand)
         return stop
     def look(some, name):

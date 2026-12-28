@@ -244,7 +244,7 @@ def test_switched_off_a_made_short_asks_for_no_clip_sound_and_mixes_as_today(tmp
         setting("CLIP_SOUND_ON", sw); wd = str(tmp_path / sw); os.makedirs(wd)
         pl = SEAT.shape(SH.plan(sc, v["timeline"], "A"), sc, "A"); m = SH.make(sc, v, pl, "SHCSOFF", wd)
         outs.append((open(os.path.join(wd, "bed.wav"), "rb").read(), open(m["parts"]["snd"], "rb").read(), json.dumps(pl["sounds"], sort_keys=True), "clip_sounds" in m))
-        if sw == "FALSE": assert asked == [] and calls == [("bed", ["sounds"]), ("mix", ["spans"])], (asked, calls)      # BY DESIGN 27 Dec: spans is the voiceheard guard's clock, not a clip-sound argument
+        if sw == "FALSE": assert asked == [] and calls == [("bed", ["sounds"]), ("mix", ["cuts", "spans"])], (asked, calls)      # BY DESIGN 27 and 28 Dec: spans and cuts are the voiceheard guard's clock, not clip-sound arguments
     assert asked and outs[0] == outs[1]                                                                                       # every clip failing = today's sound, byte for byte
     setting("CLIP_SOUND_ON", "FALSE"); assert CS.long_pieces(types.SimpleNamespace(segmeta=[{"i": 0, "clip": True, "f0": 0, "nf": 30}], shots=[{"type": "kling"}], units=[{}], files={"clips": {0: "x.mp4"}}, ep="E")) is None
     assert CS.prefetch([{"type": "kling"}], [{}], {"clips": {0: "x.mp4"}}, "E") == {} and CS.short_pieces([{"type": "kling", "start": 0, "end": 1}], ["x.mp4"], {}, [], str(tmp_path), "E") == []
