@@ -120,7 +120,7 @@ def test_the_spine_text_names_every_key_of_a_use():
         assert f'"{k}"' in CW.SPINE, k
     assert "one|few|crowd|city" in CW.SPINE and "at most 12 words" in CW.SPINE
     assert "wish the viewer has had" in CW.SPINE and "within five seconds" in CW.SPINE
-    assert "bigger than the last" in CW.SPINE and "before more people" in CW.SPINE and "by second 30" in CW.SPINE
+    assert "bigger than the last" in CW.SPINE and "before more people" in CW.SPINE and "the first by second 5" in CW.SPINE
     assert "a phone call could settle" in CW.SPINE and "A use, made up:" in CW.SPINE
 
 

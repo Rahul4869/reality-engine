@@ -518,7 +518,7 @@ SCENES, PEOPLE = (9, 20), (3, 4)      # Job 82: 9 to 20 scenes (was 9 to 12)
 SCENE_S = (15, 50)              # Job 82: a scene's own seconds ("s")
 NEW_KEYS = ("first_again", "choice", "ways_out", "carries", "gives_up", "uses")      # Job 82: asked for and checked; a paper of the old form without them is read with a soft fault for each
 USES_LEAST, USES_MOST = 6, 12          # first guess of 27 Dec 2026: uses of the power in a spine
-USES_FIRST_SCENE = 2                   # first guess of 27 Dec 2026: the first use is in this scene at the latest (by second 30)
+USES_FIRST_SCENE = 2                   # first guess of 27 Dec 2026: the first use is in this scene at the latest (the first deed is done by second 5)
 USES_PLACES_LEAST = 4                  # first guess of 27 Dec 2026: different places the uses happen in
 USES_CROWD_SHARE = 0.5                 # first guess of 27 Dec 2026: at least this share of the uses are seen by a crowd or the city
 USES_ONE_MOST = 2                      # first guess of 27 Dec 2026: uses seen by one person alone at most
@@ -920,7 +920,7 @@ def uses_faults(d):
     in_spine = lambda u: 1 <= scene_of(u) <= n
     if not USES_LEAST <= len(uses) <= USES_MOST: F.append(f"{len(uses)} uses, not {USES_LEAST} to {USES_MOST}: make it {USES_LEAST} to {USES_MOST} uses, each granting a wish the viewer has had")
     there = [scene_of(u) for u in uses if in_spine(u)]
-    if there and min(there) > USES_FIRST_SCENE: F.append(f"the first use is in scene {min(there)}, not by scene {USES_FIRST_SCENE}: move a use into scene {USES_FIRST_SCENE} or earlier, so the first wish is granted by second 30")
+    if there and min(there) > USES_FIRST_SCENE: F.append(f"the first use is in scene {min(there)}, not by scene {USES_FIRST_SCENE}: move a use into scene {USES_FIRST_SCENE} or earlier, so the first wish is granted by second 5")
     places = {_place_key(by(u).get("place")) for u in uses if _place_key(by(u).get("place"))}
     if len(places) < USES_PLACES_LEAST: F.append(f"{len(places)} different places in the uses, not at least {USES_PLACES_LEAST}: spread the uses over at least {USES_PLACES_LEAST} places")
     crowd = sum(1 for u in uses if seen_of(u) in ("crowd", "city"))
@@ -1327,7 +1327,8 @@ SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answ
   "desc_hook": ["60 to 150 letters", "60 to 150 letters"]}
 9 to 20 scenes; every scene changes who has what; 3 to 4 people; everything planted is paid; 2 or 3 ways out; at least 3 carries.
 A way out, made up: the kettle sings at every lie; "then lie in writing"; at 40 s it sings at a written note.
-6 to 12 uses: each grants an everyday wish the viewer has had, seen within five seconds, bigger than the last, before more people, the first by second 30; never a thing a phone call could settle.
+6 to 12 uses: each grants an everyday wish the viewer has had, seen within five seconds, bigger than the last, before more people, the first by second 5; never a thing a phone call could settle.
+The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain (who he is, what the rule is, what happened before). Right (two lines): "the god's eyes are open in the first picture", "the god's first deed is done by second 5". Wrong (two lines): "who the god is", "the rule is ...".
 Only where the idea itself shuts its people into one place: "one_place": true, and beside it "one_place_why": "the reason in words"; else leave both out.
 A use, made up: a pencil whose drawings come true; he draws a boat, it floats.""" % {"voices": "|".join(VOICE_KEYS), "losses": "|".join(LOSSES)}
 STRANGER = """You are a stranger. You know nothing of this story but the scenes below. Answer ONLY with this JSON:
@@ -1353,6 +1354,7 @@ WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). A
 Half the jokes are only seen; a joke holds 0.5 s, a hurt 1 s.
 When the idea strikes, never the same way twice running: the hero says it, somebody else does it, or we only see it; its result comes within one line.
 In act 1 the first ten seconds are three steps of 2 to 4 s each: the impossible thing seen; the proof that it is so; a second question before the first one dies.
+The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain (who he is, what the rule is, what happened before). One touch of the viewer's own day: one line only, within the first 45 seconds and after the first deed. A calm moment inside a fight stands only with the danger already in the picture behind it. A word, a power or a sound that does something flies, hits or bends something in the picture; never only said.
 The power is at work in the first sentence, "What if" starts by second 2.5, and the second person (where the story has one) does something by second 2.
 The hero speaks aloud by 10 s, a second voice by 35 s; never 40 s with the narrator alone.
 Move on by about 50 s; 12 to 20 places in a film of ten minutes (counted on 23 films, 27 Dec 2026).

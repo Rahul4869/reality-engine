@@ -11,7 +11,9 @@ import re
 
 KINDS = ("long", "short")
 SECOND_BY_S, ALIVE_S, INSERT_MOST_S = 2.0, 8.0, {"long": 2.0, "short": 1.0}      # law 1
-STEPS = ("impossible", "proof", "question"); STEP_BY_S, WHAT_IF_BY_S = (1.0, 4.0, 8.0), 2.5      # law 2 (long): each step starts by its second
+STEPS = ("impossible", "proof", "question"); STEP_BY_S, WHAT_IF_BY_S = (1.0, 5.0, 8.0), 2.5      # law 2 (long): each step starts by its second; the first deed (the proof) is done by second 5
+FIRST_DEED_S = 5.0                                # the first deed is DONE by this second
+TOUCH_BY_S = 45.0                               # law 12 (long): the ONE touch is within the first 45 s
 PRICE_BY_S, PRICE_WORDS = 5.0, 6      # law 2 (short): the "proof" is the price, starting by this second in at most this many words
 STEP_S, SHORT_STEP_BY_S = (2.0, 4.0), (3.0, PRICE_BY_S, 11.0)      # law 2: a long film's step lasts so long; a short's starts
 END_AFTER_S, ANSWER_LAST_S = 2.5, 10.0             # law 3: short, long
@@ -52,7 +54,12 @@ SHORT_TEXT = "\n".join((
     'L8. Exactly one line asks the viewer for anything (subscribe, comment or share), besides the hidden thing. This is not the field "ask".',
     f'L9. Mark a line where a rule or a power acts "power": its name. When more than {POWERS_MOST} of them act within {POWERS_S:g} s, the lines between have at most {POWERS_WORDS} spoken words each.',
     'L10. Of long films only: what can be lost.',
-    'L11. Of long films only: one dare beside the hidden thing, "dare": {"claim": one sentence of at most 14 words that a viewer would argue with, "ask": one question of at most 14 words answerable with one name or one trick}; no name of any figure, film, brand or living person, not a yes-or-no question, never comment below, let me know or what do you think, it must fit THIS film alone and never the last ten films\' dares.'))
+    'L11. Of long films only: one dare beside the hidden thing, "dare": {"claim": one sentence of at most 14 words that a viewer would argue with, "ask": one question of at most 14 words answerable with one name or one trick}; no name of any figure, film, brand or living person, not a yes-or-no question, never comment below, let me know or what do you think, it must fit THIS film alone and never the last ten films\' dares.',
+    'L12. Of long films only: ONE TOUCH of the viewer\'s own day, one line only, within the first 45 s and after the first deed: the writer names its line number in the field "touch"; it is a touch, never the story.',
+    'L13. Of long films only: A CALM MOMENT INSIDE A FIGHT stands only with the danger already in the picture behind it: the viewer sees it before the figures do.',
+    'L14. Of long films only: WHAT A LINE CALLS "it" MUST BE SEEN: a word, a power or a sound that does something flies, hits or bends something in the picture; never only said.',
+    'L15. THE FIRST DEED: the first deed of the power, or the first impossible event without a power, is DONE by second 5; no line before it may explain (who he is, what the rule is, what happened before). A film may start in the middle of the danger and tell the how afterwards in at most 12 seconds.',
+))
 
 
 def _say(l): return " ".join(str(l.get("say") or "").split())
@@ -196,6 +203,55 @@ def _three_steps(f):
         if t > WHAT_IF_BY_S + 1e-6: out.append(f'{f.at(i)}: "What if" starts at {t:.1f} s: it must start by second {WHAT_IF_BY_S:g}.')
         break
     if t is None: out.append(f'line 0: no line says "What if ...": say it so that it starts by second {WHAT_IF_BY_S:g}.')
+    return out
+
+
+def _explains_before_deed(l):
+    """A line before the first deed may not explain: who he is, what the rule is, what happened before."""
+    t = _say(l)
+    return bool(re.search(r"\b(?:the rule is|who he is|what happened before)\b", t))
+
+
+def _first_deed(f):
+    """The first deed (the proof, or the first impossible event without a power) is DONE by second 5: the check names the line and its second, and stands in the first group of faults."""
+    out = []
+    if f.kind != "long": return out
+    o = f.p.get("opening") if isinstance(f.p.get("opening"), dict) else {}
+    di = f.i(o.get("proof"))
+    if di is None: return out
+    if f.T[di][0] > FIRST_DEED_S + 1e-6:
+        out.append(f'{f.at(di)}: the first deed is done by second {FIRST_DEED_S:g}, not by second {f.T[di][0]:g}: move the proof line earlier so the deed is done by second {FIRST_DEED_S:g}')
+    for i in range(di):
+        if _explains_before_deed(f.lines[i]):
+            out.append(f'{f.at(i)}: line {i} is before the first deed, so it may not explain (who he is, what the rule is, what happened before): move it after the deed')
+    return out
+
+
+def _touch(f):
+    """Law 12: ONE TOUCH of the viewer's own day, one line only, within the first 45 s and after the first deed; the writer names its line number in the field "touch"."""
+    out = []
+    if f.kind != "long": return out
+    ts = [i for i, l in enumerate(f.lines) if isinstance(l, dict) and "touch" in l]
+    if len(ts) > 1:
+        out.append(f'{f.at(ts[0])}: more than one touch, not one line only: the touch is one line, its number in the field "touch"')
+    o = f.p.get("opening") if isinstance(f.p.get("opening"), dict) else {}
+    di = f.i(o.get("proof")) if isinstance(f.p.get("opening"), dict) else None
+    for i in ts:
+        if f.T[i][0] > TOUCH_BY_S + 1e-6:
+            out.append(f'{f.at(i)}: the touch is at {f.T[i][0]:g} s, not within the first {TOUCH_BY_S:g} s')
+        if di is not None and i < di:
+            out.append(f'{f.at(i)}: the touch is before the first deed: it comes within the first {TOUCH_BY_S:g} s and after the first deed')
+    return out
+
+
+def _calm_in_fight(f):
+    """Law 13: a CALM MOMENT INSIDE A FIGHT stands only with the danger already in the picture behind it: the viewer sees it before the figures do."""
+    out = []
+    calms = [i for i, l in enumerate(f.lines) if isinstance(l, dict) and l.get("calm")]
+    if not calms: return out
+    for i in calms:
+        if not any(isinstance(f.lines[j], dict) and f.lines[j].get("loss") for j in range(i)):
+            out.append(f'{f.at(i)}: a calm moment inside a fight stands only with the danger already in the picture behind it')
     return out
 
 
@@ -513,7 +569,7 @@ def dare_faults(paper, kind="long"):
     return _dare(_Film(paper or {}, kind))
 
 
-LAWS = (_second_by_2, _three_steps, _end, _place, _sad_beat, _moments, _hidden_thing, _one_ask, _numbers, _tension, _dare)
+LAWS = (_first_deed, _second_by_2, _three_steps, _end, _place, _sad_beat, _moments, _hidden_thing, _one_ask, _numbers, _tension, _dare, _touch, _calm_in_fight)
 
 
 def faults(paper, kind):

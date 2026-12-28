@@ -729,6 +729,10 @@ def copy_layers(layers):
     return json.loads(json.dumps(layers))
 
 
+FIRST_DEED_ORDER = ('Before you write a shot, say who does what in it that a deaf viewer would retell; no answer = another shot. '
+                    'THE FIRST DEED is done by second 5; no line before it may explain (who he is, what the rule is, what happened before). ONE TOUCH is one line only, within the first 45 seconds and after the first deed; the writer names its line number in the field "touch". A CALM MOMENT inside a fight stands only with the danger already in the picture behind it. A word, a power or a sound that does something flies, hits or bends something in the picture; never only said.')      # for the planner of the shots, never for the painter of a sheet: words in a picture order get painted
+
+
 def shots_system(sheets_list):
     lines = []
     for s in sheets_list or []:
@@ -741,6 +745,7 @@ def shots_system(sheets_list):
     return CW._prompt("STEP: THE PAINTED SHOTS. Give one shot for each shot of the script, secs 1.5 to 7. Every shot acts (poses, a piece, a thing on its path) or reacts (a face, or an alive figure in a new field of its being). "
                       "No shot over 4 s without a second pose, a piece or a camera change. No two neighbours with the same main field and the same size. "
                       "After an order spoken by the hero, the next shot holds its breath for half a second: everything in the picture and the camera stand still, no shaking (\"held\": 0.5 on that shot). A place stands behind every figure unless a piece covers the whole picture (\"cover\": true). "
+                      + "\n" + FIRST_DEED_ORDER + "\n"
                       + CW.sounds_order() + "\n"
                       + menu() + "\nTHE SHEETS\n" + "\n".join(lines) + "\n" + shape, CW.ONLY_JSON)
 
