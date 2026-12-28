@@ -12,7 +12,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | the writer's step guess: 3 call(s) | 3 | 7.00 | 5.83 | 74.39 | 61.99 |
 | the writer's step strangers: 2 call(s) | 2 | 7.00 | 5.25 | 51.93 | 38.95 |
 | the writer's step mend: 1 call(s) | 1 | 18.00 | 9.00 | 55.44 | 27.72 |
-| the writer's step words: 3 call(s) | 3 | 60.00 | 30.00 | 172.31 | 86.16 |
+| the writer's step words: 3 call(s) | 3 | 60.00 | 30.00 | 172.32 | 86.16 |
 | the writer's step weak: 1 call(s) | 1 | 14.00 | 7.00 | 51.44 | 25.72 |
 | the writer's step readers: 2 call(s) | 2 | 12.00 | 9.00 | 56.93 | 42.70 |
 | the writer's step bored: 1 call(s) | 1 | 14.00 | 7.00 | 51.44 | 25.72 |
@@ -30,7 +30,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed | 1 | 36.38 | 36.38 | 69.74 | 69.74 |
 | the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most | 0 | 0.00 | 0.00 | 25.02 | 25.02 |
 | the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 53.54 | 53.54 | 321.24 | 321.24 |
-| one long film, painted places apart | | 454.18 | 326.25 | 1,474.06 | 1,097.52 |
+| one long film, painted places apart | | 454.18 | 326.25 | 1,474.07 | 1,097.52 |
 | its stop (the most one film may cost) | | | | | 450 |
 
 ## One Short
@@ -43,7 +43,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 
 | line | count | usual (Rs) | at most (Rs) |
 |---|---|---|---|
-| 20 long films at their usual price, painted places apart | 20 | 9,083.60 | 29,481.20 |
+| 20 long films at their usual price, painted places apart | 20 | 9,083.60 | 29,481.40 |
 | 20 Shorts at their usual price | 20 | 1,200.00 | 9,000.00 |
 | new painted places this month, bought once and kept for ever | 1 | 116.76 | 270.48 |
 | WhatsApp to him, at the most a month can cost | 1 | 100.00 | 100.00 |

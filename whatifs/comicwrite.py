@@ -1177,6 +1177,7 @@ def read_line(d):
     _in_cast(l["who"])
     l["name"] = [str(n) for n in (l["name"] if isinstance(l["name"], list) else [l["name"]]) if str(n).strip()]
     l.update({k: d[k] for k in FL.MARKS if d.get(k)})      # the marks of the film's ten laws (filmlaws), only where given
+    if "dare" in d and not l.get("dare"): l["dare"] = d["dare"]      # an empty or malformed dare is still read by law 11, never silently dropped
     if d.get("stake") and str(d["stake"]).lower() not in ("false", "0", "no"): l["stake"] = True      # K2 D: only where given
     if isinstance(d.get("make"), dict): l["make"] = {k: d["make"][k] for k in ("what", "place", "people") if k in d["make"]}      # SAID IS SEEN: only where given, so an old line keeps its shape
     elif str(d.get("make") or "").strip(): l["make"] = " ".join(str(d["make"]).split())
@@ -1322,6 +1323,7 @@ SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answ
  "carries": [{"bit": "a step that bit the hero in the first half", "bit_scene": its scene, "scene": the scene in the last quarter where the same thing carries him}],
  "uses": [{"wish": "at most 12 words", "does": "what he does", "result": "SEEN at once", "scene": its scene, "place": "one word", "seen_by": "one|few|crowd|city"}],
   "carrier": "ONE plain word: the object that carries the idea and that a picture can show (a note with the rule on it, a number, a list, the thing wished for)",
+  "dare": {"claim": "one sentence of at most 14 words, bold, true inside the film, that a viewer would argue with", "ask": "one question of at most 14 words, answerable with one name or one trick"},
   "desc_hook": ["60 to 150 letters", "60 to 150 letters"]}
 9 to 20 scenes; every scene changes who has what; 3 to 4 people; everything planted is paid; 2 or 3 ways out; at least 3 carries.
 A way out, made up: the kettle sings at every lie; "then lie in writing"; at 40 s it sings at a written note.
@@ -1345,7 +1347,7 @@ LINE_FORM = """THE FORM OF A LINE: {"say": "at most 14 words", "who": "hero for 
   "danger": true if somebody can be lost, "plant": "an id planted here", "pay": "an id paid here", "ask": true for the ONE question inside the story, "answer": true where the title's answer is given,
   "face": "calm|happy|laugh|surprised|sad|angry|scared|sly", "tone": "one word for the voice, or sings", "name": ["names said"],
   "strike": true where the idea STRIKES (the rule hits its maker, the count changes, the wish turns), "stake": true where what the hero wants or whom he may lose is seen, named or meant (never 30 s without)}
-Give "seen" on every line; leave out any other field that is empty, false or 0. Give the marks of THE FILM'S TEN LAWS on their lines, as the law words them: "in_picture", "to_hero", "opening", "answer", "story_end", "sad", "climax", "moment", "find", "power", "loss", "decides", "paid_from"."""      # K2 F: the one text of a line's form and its limits (read_line, counts), in every order that asks for lines
+Give "seen" on every line; leave out any other field that is empty, false or 0. Give the marks of THE FILM'S TEN LAWS on their lines, as the law words them: "in_picture", "to_hero", "opening", "answer", "story_end", "sad", "climax", "moment", "find", "dare" ({"claim": one sentence, "ask": one question}), "power", "loss", "decides", "paid_from"."""      # K2 F: the one text of a line's form and its limits (read_line, counts), in every order that asks for lines
 WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). About {n} words: the whole voice runs {s0} to {s1} seconds. Write the lines, each marked. Answer ONLY with this JSON:
 {{"lines": [lines in THE FORM OF A LINE], "chapters": [{{"name": "a joke that never tells the end", "line": index of its first line in THIS act}}]}}
 Half the jokes are only seen; a joke holds 0.5 s, a hurt 1 s.
@@ -1866,10 +1868,10 @@ def saidseen_step(lines, chapters, faults, purse, ask, book, moments=()):
     return out, chapters
 
 
-def laws_step(lines, chapters, faults, purse, ask, book, key="laws", order=LAWS_ASK):
+def laws_step(lines, chapters, faults, purse, ask, book, key="laws", order=LAWS_ASK, optional=False):
     """A repair try of the film's ten laws: the writer gets the faults' sentences and gives the lines it changes. -> (lines, chapters), the chapters still on their lines."""
     shown = _prompt("THE LINES\n" + json.dumps([dict(l, i=i) for i, l in enumerate(lines)]), ("WHAT THEY BREAK\n" if order is LAWS_ASK else "THE NEW POINTS\n") + "\n".join(faults))
-    got = book.get(key, purse, lambda: ask_read(purse, ask, "laws", _system(order + "\n" + sounds_order()), shown, read_mends(len(lines), order is not LAWS_ASK)))
+    got = book.get(key, purse, lambda: ask_read(purse, ask, "laws", _system(order + "\n" + sounds_order()), shown, read_mends(len(lines), order is not LAWS_ASK or optional)))
     out, at = [], []
     for i, l in enumerate(lines): at.append(len(out)); out += got.get(str(i), [l])
     if not out: raise Held("the mend of the film's laws left no line")
@@ -1913,7 +1915,13 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
         idea["hit_teaches"] = block
     ask = ask or _door; purse = Purse(ep, spent, keep, stop); book = Book(ep, work)
     end_law = book.get("end_law", purse, lambda: not book.has("act3"))      # point 33: a Book that already held its last act was written before it and is not judged by it
-    judged = lambda ls: dict(FL.named(ls), old_end=not end_law, **({"one_place": True} if spine.get("one_place") else {}))
+    def judged(ls):
+        p = FL.named(ls)
+        if "dare" not in p and "dare" in spine: p["dare"] = spine.get("dare")
+        if spine.get("people"): p["people"] = spine.get("people")
+        p["old_end"] = not end_law
+        if spine.get("one_place"): p["one_place"] = True
+        return p
     lost = book.pinned("lost", last_losses()); spine = best("spine", tries[0], lambda k, made: spine_step(idea, purse, ask, book, lost, k, made), tell, purse, ask, book)
     guessed = guess_step(spine, purse, ask, book) if guess_on() else _no_guess()      # 27 Dec 2026: THE GUESS, after the spine is chosen and before the mend; never holds the film
     two = strangers_step(spine, purse, ask, book, "strangers")
@@ -1949,8 +1957,17 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
             told = [] if n else count_lines(lines, spine)      # K2 E: the counts' faults go once, with the first repair; only a reply with fewer faults is taken
             broken = FL.faults(judged(lines), "long") + sound_faults(lines) + tail_faults(lines) + told
             if not broken: break
-            was = lines, chapters; lines, chapters = laws_step(lines, chapters, broken, purse, ask, book, "laws" + (str(n + 1) if n else ""))
+            optional = all(": dare:" in x for x in broken)
+            was = lines, chapters; lines, chapters = laws_step(lines, chapters, broken, purse, ask, book, "laws" + (str(n + 1) if n else ""), optional=optional)
             if told and len(held(*was)) <= len(held(lines, chapters)): lines, chapters = was
+    dare = FL.named(lines).get("dare")
+    if dare is None and "dare" in spine: dare = spine.get("dare")
+    if dare is not None:
+        if FL.dare_faults(dict(FL.named(lines), dare=dare, people=spine.get("people") or []), "long"):
+            for l in lines: l.pop("dare", None)
+            spine.pop("dare", None)
+        elif isinstance(dare, dict):
+            spine["dare"] = {"claim": " ".join(str(dare.get("claim") or "").split()), "ask": " ".join(str(dare.get("ask") or "").split())}
     lines = one_place(lines); E = ends(lines, chapters, idea["title"])
     from whatifs import lessons as LS
     F = E + [x for x in counts(lines, estimate(lines), spine=spine) if not LS.is_warning(x)] + FL.faults(judged(lines), "long")
@@ -1959,7 +1976,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
     from whatifs import saidseen as SSD
     mk = SSD.makes(lines) if SSD.on() else []      # SAID IS SEEN: the moments we cannot show yet, heaviest first; another part of the program will draw them
     spine = dict(spine, moments=paper["moments"], find=paper["find"][0], guessed=guessed, **({"dropped": gone} if gone else {}), **({"reading": found} if found else {}), **({"makes": mk} if mk else {}), **({"yardstick": yard} if yard else {}))      # K2 I: what the readers named, mended and cut; guessed (27 Dec 2026): the ending guesses and the answer, beside how many stayed
-    lines = [dict({k: v for k, v in l.items() if k not in ("moment", "find")}, **({"big": True} if l.get("moment") else {})) for l in lines]
+    lines = [dict({k: v for k, v in l.items() if k not in ("moment", "find", "dare")}, **({"big": True} if l.get("moment") else {})) for l in lines]
     return spine, lines, chapters, book, purse
 
 

@@ -1921,13 +1921,16 @@ def _click_noted(p, rec, script, now):
     except Exception as x: log(f"comic film {p['id']}: its click rules were not noted: {scrub(x)[:160]}", "WARN", p["id"])
 
 def short_rec(p, rec, script):
-    """The short record on tab Stories: what the next films may not take again (their closed words, and the kind of loss: comicwrite.last_losses), the question the film ends on and the hidden thing's line, both for its first comment."""
+    """The short record on tab Stories: what the next films may not take again (their closed words, and the kind of loss: comicwrite.last_losses), the question the film ends on, the hidden thing's line and the dare, all for its first comment."""
     from whatifs import filmlaws as FL
     L = script.get("lines") or []; q = FL.asking(L); hid = (script.get("paper") or {}).get("find"); hid = str(hid.get("first_comment") or "").strip() if isinstance(hid, dict) else ""
     loss = ((script.get("paper") or {}).get("gives_up") or {}).get("kind")
+    raw = (script.get("paper") or {}).get("dare")
+    if not isinstance(raw, dict): raw = next((l.get("dare") for l in L if isinstance(l, dict) and isinstance(l.get("dare"), dict)), None)
+    dare = {"claim": " ".join(str(raw.get("claim") or "").split()), "ask": " ".join(str(raw.get("ask") or "").split())} if isinstance(raw, dict) and str(raw.get("claim") or "").strip() and str(raw.get("ask") or "").strip() else None
     plan = p.get("plan") if isinstance(p.get("plan"), dict) else {}
     hit = str(plan.get("hit") or p.get("hit") or "").strip()
-    return {"title": p["title"], **{k: rec[k] for k in ("engine", "palette", "opening", "ending")}, **({"loss": loss} if loss else {}), **({"hit": hit} if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", hit) else {}), **({"ask": L[q]["say"]} if q is not None else {}), **({"hidden": hid} if hid else {})}
+    return {"title": p["title"], **{k: rec[k] for k in ("engine", "palette", "opening", "ending")}, **({"loss": loss} if loss else {}), **({"hit": hit} if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", hit) else {}), **({"ask": L[q]["say"]} if q is not None else {}), **({"hidden": hid} if hid else {}), **({"dare": dare} if dare else {})}
 
 def record(p, script, v, made):
     """The full record, comic.json (the interface of jobs 73 to 75)."""
@@ -1965,6 +1968,23 @@ def paper_of(fid):
             if os.path.exists(os.path.join(wd, n)):
                 with open(os.path.join(wd, n), encoding="utf-8") as f: d[n] = json.load(f)
     return dict(d.get("script.json") or {}, **{k: d["comic.json"][k] for k in ("clock", "seconds")})
+
+
+def dare_of(fid):
+    """The film's dare, {"claim", "ask"}, from its record on tab Stories, else from its kept paper; None = no dare."""
+    from whatifs import comicidea as CI
+    raw = None
+    try:
+        for r, d in CI.newest(CI.REC):
+            if str(r.get("id")) == str(fid):
+                raw = d.get("dare"); break
+    except Exception: pass
+    if not isinstance(raw, dict):
+        try: raw = ((paper_of(fid) or {}).get("paper") or {}).get("dare")
+        except Exception: raw = None
+    if not isinstance(raw, dict): return None
+    claim, ask = " ".join(str(raw.get("claim") or "").split()), " ".join(str(raw.get("ask") or "").split())
+    return {"claim": claim, "ask": ask} if claim and ask else None
 
 
 # ------------------------------------------------------------------ the send

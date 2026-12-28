@@ -711,9 +711,15 @@ def _long_link(r, st, now=None):
     return "", ""
 
 def _long_question(r):
-    """A long film's first comment: the question the film itself ends on, word for word, and under it the line that asks for the hidden thing (comicfilm.short_rec keeps both); else its row's own first_comment, else one question made of its title; no model, no call."""
-    from whatifs import comicidea as CI
-    d = next((d for x, d in CI.newest(CI.REC) if x.get("id") == r.get("id")), None) or {}; q = str(d.get("ask") or "").strip()
+    """A long film's first comment: its dare's claim and ask first, then the line that asks for the hidden thing; else the question the film itself ends on and the hidden thing (comicfilm.short_rec keeps all); else its row's own first_comment, else one question made of its title; no model, no call."""
+    from whatifs import comicidea as CI, comicfilm as CF
+    d = next((d for x, d in CI.newest(CI.REC) if x.get("id") == r.get("id")), None) or {}
+    dare = d.get("dare") if isinstance(d.get("dare"), dict) else (CF.dare_of(r.get("id")) or {})
+    claim, ask = " ".join(str(dare.get("claim") or "").split()), " ".join(str(dare.get("ask") or "").split())
+    if claim and ask:
+        text = (claim if claim[-1] in ".?!" else claim + ".") + " " + (ask if ask[-1] in ".?!" else ask + "?")
+        return "\n".join(x for x in (text, str(d.get("hidden") or "").strip()) if x)
+    q = str(d.get("ask") or "").strip()
     if q: return "\n".join(x for x in (q if q[-1] in ".?!" else q + "?", str(d.get("hidden") or "").strip()) if x)
     title = " ".join(str(r.get("title") or "").split()).rstrip("?.! ")
     return str(r.get("first_comment") or "").strip() or (f'"{title}": what would you have done first?' if title else "")

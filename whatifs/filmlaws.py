@@ -28,10 +28,13 @@ POWERS_MOST, POWERS_S, POWERS_WORDS = 2, 12.0, 6      # law 9
 LOSS_BY_S, LOSS_GAP_S, LOSS_OUT_GAP_S = 10.0, 60.0, 90.0      # law 10
 LOSS_BIG, LOSS_OPEN_S = (9, 10), 12.0      # law 10
 LOSS_LAST_S, LOSS_LAST_N, LOSS_OUT_PC, LOSS_TAIL_S = (75.0, 150.0), 4, (0.80, 0.96), 100.0      # law 10; counted on 23 films, 27 Dec 2026: hits end 87, 91, 97 s after the last danger, one decides at 82 of 100
+DARE_WORDS, DARE_RECENT = 14, 10      # law 11: claim and ask each at most this many words; no dare of the last ten films
+DARE_NEVER = re.compile(r"\b(?:comments?\s+below|let\s+(?:me|us)\s+know|what\s+do\s+you\s+think)\b", re.I)
+DARE_NO = frozenset("is are am was were do does did can could will would shall should has have had may might must isn't aren't wasn't weren't don't doesn't didn't can't couldn't won't wouldn't shouldn't hasn't haven't hadn't mayn't mightn't mustn't".split())
 BEG = re.compile(r"\b(?:comments?|likes?|shares?|subscrib\w*)\b", re.I)      # point 33: words the question to the viewer never says
 MOMENT_KEYS = ("word", "at", "build", "out_from", "out_to", "hit_sound", "face_from", "face_to")      # a row of the paper's "moments", beside "line"
 BUILD_KEYS = ("from", "to", "sound", "cut")
-MARKS = ("in_picture", "to_hero", "opening", "sad", "climax", "moment", "find", "power", "story_end", "loss", "decides", "paid_from")      # a line's fields beside those it had ("answer" was there)
+MARKS = ("in_picture", "to_hero", "opening", "sad", "climax", "moment", "find", "dare", "power", "story_end", "loss", "decides", "paid_from")      # a line's fields beside those it had ("answer" was there)
 ASK = re.compile(r"\bsubscrib\w*|(?:^|[.!?]\s*|\bplease\s+)(?:like|share|follow|comment)(?=\s+(?:this|that video|the (?:video|film|channel)|for|if|and|below|with your)\b|\s*[.!]?$)"
                  r"|\b(?:in the comments|comments? (?:below|down)|leave a comment|hit (?:the )?(?:like|bell)|let (?:me|us) know|tell (?:me|us) below)\b", re.I)
 
@@ -48,7 +51,8 @@ SHORT_TEXT = "\n".join((
     'L7. Exactly one hidden thing to find, told once: "find": "what it is" on that one line, before two thirds of the time.',
     'L8. Exactly one line asks the viewer for anything (subscribe, comment or share), besides the hidden thing. This is not the field "ask".',
     f'L9. Mark a line where a rule or a power acts "power": its name. When more than {POWERS_MOST} of them act within {POWERS_S:g} s, the lines between have at most {POWERS_WORDS} spoken words each.',
-    'L10. Of long films only: what can be lost.'))
+    'L10. Of long films only: what can be lost.',
+    'L11. Of long films only: one dare beside the hidden thing, "dare": {"claim": one sentence of at most 14 words that a viewer would argue with, "ask": one question of at most 14 words answerable with one name or one trick}; no name of any figure, film, brand or living person, not a yes-or-no question, never comment below, let me know or what do you think, it must fit THIS film alone and never the last ten films\' dares.'))
 
 
 def _say(l): return " ".join(str(l.get("say") or "").split())
@@ -120,6 +124,8 @@ def named(lines):
         if l.get("find"):
             x = l["find"] if isinstance(l["find"], dict) else {"what": l["find"]}
             p["find"].append({"what": x.get("what"), "where_line": i, "first_comment": x.get("first_comment")})
+        if "dare" in l and "dare" not in p:
+            p["dare"], p["dare_at"] = l["dare"], i
     return p
 
 
@@ -433,7 +439,81 @@ def _tension(f):
     return out
 
 
-LAWS = (_second_by_2, _three_steps, _end, _place, _sad_beat, _moments, _hidden_thing, _one_ask, _numbers, _tension)
+def _dare_norm(v):
+    return " ".join(re.sub(r"[^a-z0-9' ]+", " ", str(v or "").lower()).split())
+
+
+def _recent_dares():
+    from whatifs import comicidea as CI
+    try: rows = CI.newest(CI.REC)[:DARE_RECENT]
+    except Exception: return []
+    return [d.get("dare") for _r, d in rows if isinstance(d, dict) and isinstance(d.get("dare"), dict)]
+
+
+def _cast_names(paper, lines):
+    out = set()
+    for p in _rows((paper or {}).get("people")):
+        if isinstance(p, dict):
+            n = str(p.get("name") or "").strip().lower()
+            if n and n not in ("hero", "narrator"): out.add(n)
+    for l in lines or []:
+        if not isinstance(l, dict): continue
+        for k in ("who", "to_hero"):
+            n = str(l.get(k) or "").strip().lower()
+            if n and n not in ("hero", "narrator"): out.add(n)
+        for k in ("in_picture", "name"):
+            v = l.get(k); vals = v if isinstance(v, list) else [v] if v else []
+            for x in vals:
+                n = str(x).strip().lower()
+                if n and n not in ("hero", "narrator"): out.add(n)
+    return out
+
+
+def _dare(f):
+    if f.kind != "long" or "dare" not in f.p: return []
+    at = f.i(f.p.get("dare_at"))
+    if at is None: at = next((i for i, l in enumerate(f.lines) if isinstance(l, dict) and l.get("dare")), 0)
+    v = f.p.get("dare")
+    s = lambda msg: f"{f.at(at)}: dare: {msg}"
+    if not isinstance(v, dict): return [s('"dare" is not an object: give it {"claim": one sentence, "ask": one question}.')]
+    raw_claim, raw_ask = v.get("claim"), v.get("ask")
+    claim = " ".join(raw_claim.split()) if isinstance(raw_claim, str) else ""
+    ask = " ".join(raw_ask.split()) if isinstance(raw_ask, str) else ""
+    out = []
+    if not claim: out.append(s('the dare has no "claim": write one sentence of at most 14 words that a viewer would argue with.'))
+    if not ask: out.append(s('the dare has no "ask": write one question of at most 14 words that one name or one trick can answer.'))
+    if not claim and not ask: return out
+    if claim:
+        n = len(claim.split())
+        if n > DARE_WORDS: out.append(s(f"the claim has {n} words, over {DARE_WORDS}: cut it to {DARE_WORDS} words."))
+        if re.search(r"[.!?]\s+\S", claim): out.append(s("the claim is not one sentence: make it one sentence."))
+    if ask:
+        n = len(ask.split())
+        if n > DARE_WORDS: out.append(s(f"the ask has {n} words, over {DARE_WORDS}: cut it to {DARE_WORDS} words."))
+        if not ask.endswith("?"): out.append(s("the ask is not a question: end it with a question mark."))
+        first = (re.findall(r"[a-z']+", ask.lower()) or [""])[0]
+        if first in DARE_NO: out.append(s(f'the ask is a yes-or-no question ("{first}..."): ask who or how, a question one name or one trick can answer.'))
+    both = claim + " " + ask
+    banned = DARE_NEVER.search(both)
+    if banned: out.append(s(f'the dare says "{banned.group(0)}": never ask for comments, let me know or what do you think.'))
+    for name in sorted(_cast_names(f.p, f.lines)):
+        if re.search(r"(?<![a-z0-9])" + re.escape(name) + r"(?![a-z0-9])", both.lower()):
+            out.append(s(f'the dare names "{name}", of the film\'s own cast: name no figure, film, brand or living person.'))
+    if claim and ask:
+        c, a = _dare_norm(claim), _dare_norm(ask)
+        for old in _recent_dares():
+            if c == _dare_norm(old.get("claim")) and a == _dare_norm(old.get("ask")):
+                out.append(s("the dare is one of the last ten films' dares: write a claim and ask that fit THIS film alone.")); break
+    return out
+
+
+def dare_faults(paper, kind="long"):
+    """[sentence] of the dare alone (law 11), [] when it is absent or keeps the law."""
+    if kind != "long": return []
+    return _dare(_Film(paper or {}, kind))
+
+
+LAWS = (_second_by_2, _three_steps, _end, _place, _sad_beat, _moments, _hidden_thing, _one_ask, _numbers, _tension, _dare)
 
 
 def faults(paper, kind):
