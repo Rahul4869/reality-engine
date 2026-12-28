@@ -17,7 +17,7 @@ PAPER = [
 
 def _sheet(sid, kind, of, look, names_texts, ground="green"):
     return {"id": sid, "kind": kind, "of": of, "ground": ground, "look": look,
-            "fields": [{"name": n, "text": t} for n, t in names_texts]}
+            "fields": [{"name": n, "text": t + (", seen from the side" if kind == "figure" and "behind" not in t else "")} for n, t in names_texts]}
 
 GOOD_SHEETS = {"sheets": [
     _sheet("fig_keeper", "figure", "keeper", "An old keeper in a green coat, grey beard, tall and thin",
@@ -152,13 +152,13 @@ def test_sheets_through_book_asked_once(setting, tmp_path):
 
 def test_menu_names_only_pieces_that_exist():
     text = PP.menu(); words = [ln.split(" - ")[0].split(": ", 1)[-1].strip() for ln in text.splitlines() if ln.startswith("piece: ")]
-    assert set(words) == set(PIECES) - set(PP.NOT_OFFERED) and set(PP.NOT_OFFERED) <= set(PIECES) and len(words) == len(set(words))
+    assert set(words) == set(PIECES) - set(PP.NOT_OFFERED) - {"sky"} and set(PP.NOT_OFFERED) <= set(PIECES) and len(words) == len(set(words))
     for w in ("push", "pull", "still", "slide", "across"): assert w in text
 
 def test_shots_good(setting):
     sheets, _ = _good_sheets(setting)
     fake = FakeAsk(shots=[GOOD_SHOTS]); got = PP.shots(PAPER, sheets, _purse(), fake)
-    assert fake.n("paint_shots") == 1 and "piece: sky" in fake.calls[0]["system"]
+    assert fake.n("paint_shots") == 1 and "piece: bolts" in fake.calls[0]["system"]
     assert [s["n"] for s in got] == list(range(1, 9)) and [s["words"] for s in got] == [p["who"] for p in PAPER]
     assert PP.shot_faults(got, PAPER, sheets) == []
 
@@ -208,7 +208,7 @@ def test_shots_unreadable_twice_all_safe(setting):
 LID = {"up": [[.3, .3], [.7, .3]], "low": [[.3, .45], [.7, .45]], "skin": [.5, .37]}
 
 def test_plan_read_by_paintshot(setting):
-    shot = _shot(2, 4.5, [{"place": "shore_as"}, {"piece": "sky"},
+    shot = _shot(2, 4.5, [{"place": "shore_as"}, {"piece": "drops"},
                           {"poses": ["storm_rise", "storm_push", "storm_lean"], "when": [0, 1.8, 3.2]},
                           {"thing": "lantern", "path": "across"},
                           {"alive": "keeper_stand", "size": "whole", "at": "right"}], "pull")
@@ -217,11 +217,11 @@ def test_plan_read_by_paintshot(setting):
              "lantern": {"pic": "lantern.png"}, "keeper_stand": {"pic": "keeper.png", "ground": "magenta", "chest": [.5, .5], "eyes": [LID]}}
     P = PP.plan(shot, files)
     assert paintshot.check(P) is True and P["secs"] == 4.5 and P["cam"] == {"push": [1.08, 1.0]}
-    assert P["layers"][0] == {"pic": "shore.png", "near": 0, "fields": []} and P["layers"][1] == {"piece": "sky"}
+    assert P["layers"][0] == {"pic": "shore.png", "near": 0, "fields": []} and P["layers"][1] == {"piece": "drops"}
     poses = P["layers"][2]["poses"]
     assert [p["t"] for p in poses] == [0, 1.8, 3.2] and all(p["green"] == 1 for p in poses)
     assert poses[0]["lids"] and poses[0]["fields"] and poses[1]["lids"] == [] and poses[1]["fields"] == []
-    thing = P["layers"][3]; assert thing["pic"] == "lantern.png" and thing["fields"][0]["kind"] == "pull" and thing["fields"][0]["d"] == [.1, 0]
+    thing = P["layers"][3]; assert thing["pic"] == "lantern.png" and thing["path"][0][1] < 0 and thing["path"][-1][1] > 1
     alive = P["layers"][4]; assert alive.get("magenta") == 1 and "green" not in alive and alive["shift"] == [.18, 0]
     assert alive["lids"] and any(f["kind"] == "swell" for f in alive["fields"])
 

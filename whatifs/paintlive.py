@@ -5,6 +5,7 @@
 import json, math, os, sys
 import cv2, numpy as np
 
+LOST = set()      # the pieces a machine had to leave out, each named once
 FAST = True        # the fast drawing: a warp only in the box where a layer can show (and, with fields, only where something moves), fixed-point maps (cv2.convertMaps) kept per layer and re-used on a redraw, a still layer drawn once while its places repeat, blurs at quarter size. False = the old full-frame drawing below, kept as its measure (tests/test_paintfast_28dec.py compares the two)
 _GRID = {}
 
@@ -353,7 +354,11 @@ class Change:
 def _paint_one(out, L, j, P, t, w, h, z, at, sl, shut):
     if isinstance(L, dict):
         from whatifs.skyfx import PIECES
-        return PIECES[L["piece"]](out, valued(L, t), t).astype(np.float32)
+        try: return PIECES[L["piece"]](out.copy(), valued(L, t), t).astype(np.float32)
+        except Exception as e:      # one effect that cannot be drawn costs that effect, never the painted shot round it
+            key = (str(L.get("piece")), type(e).__name__, str(e)[:60])
+            if key not in LOST: LOST.add(key); print(f"[WARN] the piece '{L.get('piece')}' could not be drawn and is left out: {type(e).__name__} {str(e)[:120]}", flush=True)
+            return out
     near = L.L.get("near", 0); k = (1 + (z - 1) * (.45 + near)) * L.L.get("size", 1)
     if hasattr(L, "now"): return acted(out, L, t, P["fps"], k, at, sl * (near - .3) * w, shut)
     if "path" in L.L: return placed(out, L, t, k, at, sl * (near - .3) * w, shut)
@@ -405,6 +410,7 @@ def _change_draw(out, L, j, P, t, w, h, z, at, sl, shut):
     out_from = _paint_one(out.copy(), L.from_l, j, P, t, w, h, z, at, sl, shut)
     out_to = _paint_one(out.copy(), L.to_l, j, P, t, w, h, z, at, sl, shut)
     p, mask, dist = L.front(h, w, t)
+    if mask is None: return out_from if p <= .5 else out_to      # the very first and last instant of a change
     comp = out_from * (1 - mask[..., None]) + out_to * mask[..., None]
     band = np.exp(-(dist / 0.014) ** 2).astype(np.float32) * (0.55 + 0.45 * L.dust(h, w))
     col = np.clip(out_to.reshape(-1, 3).mean(axis=0) * 0.92 + 18.0, 0, 255).astype(np.float32)

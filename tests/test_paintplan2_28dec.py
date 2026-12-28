@@ -46,7 +46,7 @@ STORM_LOOK = "A tall storm being of dark cloud, face of rain"
 
 def _sheet(sid, kind, of, look, pairs, layout, ground="green"):
     return {"id": sid, "kind": kind, "of": of, "look": look, "layout": layout, "ground": ground,
-            "fields": [{"name": n, "text": t} for n, t in pairs]}
+            "fields": [{"name": n, "text": t + (", seen from the side" if kind == "figure" and "behind" not in t else "")} for n, t in pairs]}
 
 GOOD = {"sheets": [
     _sheet("fig_keeper", "figure", "keeper", KEEPER_LOOK, [
@@ -198,7 +198,7 @@ def test_layouts_and_order_words(setting):
     assert "four equal tall fields side by side, the figure fills nine tenths of the height" in row
     assert "burning warm rim light along the right side, cold fill light from the left" in row
     for i in (1, 2, 3, 4): assert f"field {i}" in row
-    assert row.index("field 1") < row.index("field 4") and "three-quarter front view" in row
+    assert row.index("field 1") < row.index("field 4") and "No catalogue poses" in row
     grid = PP.order(by["faces_keeper"])
     assert "four equal fields, two above, two below" in grid and "field 4" in grid and "top left" in grid
     six = PP.order(by["move_keeper"])
@@ -229,13 +229,13 @@ def _broken_sheets(fn):
 
 
 SHEET_BREAKS2 = [
-    ("layout", lambda d: d["sheets"][0].__setitem__("layout", "grid"), "layout"),
+    ("layout", lambda d: d["sheets"][0].__setitem__("layout", "six"), "layout"),
     ("movefields", lambda d: d["sheets"][5].__setitem__("fields", d["sheets"][5]["fields"][:5]), "six"),
     ("moveunjustified", lambda d: d["sheets"].append(_sheet("move_gull", "move", "gull", "A grey gull", [
         (f"gull_{i}", f"gull picture {i} over the shore") for i in range(6)], "six")), "strike, climax or moment"),
     ("backmissing", lambda d: d["sheets"].pop(2), "back figure sheet"),
     ("backfields", lambda d: d["sheets"][2]["fields"].__setitem__(2, {"name": "storm_back_walk", "text": "storm standing still from behind"}), "walking away"),
-    ("frontview", lambda d: d["sheets"][0]["fields"].__setitem__(0, {"name": "keeper_stand", "text": "keeper in side profile view standing tall"}), "three-quarter"),
+    ("resting", lambda d: [d["sheets"][0]["fields"].__setitem__(i, {"name": n, "text": "keeper standing still, seen from the side"}) for i, n in ((0, "keeper_stand"), (1, "keeper_laughs"))], "no catalogue poses"),
 ]
 
 
@@ -357,7 +357,7 @@ def test_clock_shot_law_broken_then_mended(setting, name, mut, word):
     assert any(word in f for f in faults), (name, faults)
     fake = FakeAsk(shots=[{"shots": bad}, GOOD_CLOCK_SHOTS])
     got = PP.shots(LINES, sheets, CLOCK, _purse(), fake)
-    assert fake.n("paint_shots") == 2, name
+    assert fake.n("paint_shots") == (1 if name in ("gap", "toomanylines") else 2), name      # a small gap and a wrong list of lines are put right by code (tidy_clock), nothing is asked twice for them
     assert PP.clock_shot_faults(got, LINES, TIMES, sheets) == [], name
 
 

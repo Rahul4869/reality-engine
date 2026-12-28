@@ -376,6 +376,9 @@ def _fallback(p, script, wd, why):
     if on() and not _desk_stage(p, script):
         log(f"comic film {p['id']}: the painted way back is not taken: {why}: the film waits for the next visit", "WARN", p["id"])
         _waited(p, why)
+        import datetime as dt
+        from whatifs.core import iso, now_utc
+        p["after"] = iso(now_utc() + dt.timedelta(hours=CF.REST_H if why.startswith("money") else CF.ORDER_REST_H))      # its hour: the Shorts get their turn meanwhile
         raise CF.Waits(why)
     log(f"comic film {p['id']}: the painted way back: {why}: the stage way is taken", "WARN", p["id"])
     script["painted"] = None
@@ -418,7 +421,7 @@ def _mouth_pt(v):
     return None
 
 
-def _files(fields, sheets=()):
+def _files(fields, sheets=(), wd=None):
     """paintplan.plan's files from the measured fields: paintbuy's points become the lids, mouth point and hair polygon paintshot reads. Sheets a newer paintplan may carry (layouts and the like) are passed through untouched in the plans."""
     ground_by = {}
     for s in sheets or ():
@@ -441,6 +444,11 @@ def _files(fields, sheets=()):
             info["hair"] = hair
         elif isinstance(hair, (list, tuple)) and len(hair) >= 3:
             info["hair"] = {"still": [list(x) for x in hair if isinstance(x, (list, tuple))]}
+        if wd:      # where the painted being really lies in its picture (a field's name is a path inside the film's folder: read from anywhere else it is not found, and every face floated with its cut edge in view: 29 Dec 2026)
+            from whatifs import paintplan as PP
+            box = PP.box_of(os.path.join(wd, str(f["pic"])))
+            if box:
+                info["box"] = box
         out[name] = info
     return out
 
@@ -779,9 +787,15 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     lost = set(str(x) for x in (p.get("painted_lost") or ()))
 
     # A related order needs a field from the accepted front sheet, including on a fresh runner.
-    front = {}
-    for sh in sheets:
-        if isinstance(sh, dict) and sh.get("kind") == "figure" and not PP._is_back(sh):
+    front, short = {}, ""
+    gone = lambda sh: str(sh.get("id") or "") in lost or (sh.get("ready") is False and "money stop" not in str(sh.get("fault")))      # failed for good
+    figs = [sh for sh in sheets if isinstance(sh, dict) and sh.get("kind") == "figure" and not PP._is_back(sh)]
+    beings = {PB._of(sh).casefold() for sh in figs}
+    for sh in figs:
+        if not gone(sh):
+            front.setdefault(PB._of(sh).casefold(), sh)
+    for sh in sheets:      # a being with no living first sheet: the first of its others leads, ordered with the style picture alone
+        if isinstance(sh, dict) and sh.get("kind") in PB.FIGURE_KINDS and PB._of(sh).casefold() in beings and not gone(sh):
             front.setdefault(PB._of(sh).casefold(), sh)
     ordered = sorted(sheets, key=lambda sh: front.get(PB._of(sh).casefold()) is not sh)
     fields_fetched = False
@@ -889,6 +903,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             try:
                 CF._pays(p, f"{len(to_order)} painted sheets", need, "pictures")
             except CF.Held as e:
+                short = "money: "
                 log(f"comic film {p['id']}: no room for {len(to_order)} painted sheets ({scrub(e)[:120]}): none is ordered", "WARN", p["id"])
                 to_order = []
             for item_sh, trial, attempt, _fault in to_order:
@@ -899,6 +914,13 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                     path = PB.buy_sheet(p["id"], trial, wd, buy=buy, pays=None, force=attempt > 0, paper=p, skip_pays=True, before_full=bf)
                 except SL.PictureLater as x:
                     waiting.append(x); continue
+                except SL.Unsettled as x:
+                    sh["ready"] = False
+                    sh["fault"] = f"the painted sheet {sid} was paid, but its file is gone: {scrub(x)[:120]}"
+                    _dump(p, script, wd)
+                    if str(p.get("out") or "") == f"paint-{sid}":
+                        CF._back_in(p)
+                    continue
                 if path:
                     try:
                         rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, skip_pays=True, before_full=bf)
@@ -942,6 +964,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             try:
                 CF._pays(p, f"the painted sheet {sid}", need, "pictures")
             except CF.Held as e:
+                short = "money: "
                 log(f"comic film {p['id']}: no room for painted sheet {sid} ({scrub(e)[:120]}): stopping sheet buys", "WARN", p["id"])
                 break
             CF._sent(p, f"paint-{sid}")
@@ -971,12 +994,12 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     ready = [s for s in sheets if isinstance(s, dict) and s.get("ready")]
     main = _main_being(paper)
     if main and not any(str(s.get("kind") or "") == "figure" and str(s.get("of") or "").lower() == main.lower() for s in ready):
-        return _fallback(p, script, wd, f"its main being {main} has no figure sheet")
+        return _fallback(p, script, wd, short + f"its main being {main} has no figure sheet")
     if len(ready) * 4 < len(sheets) * 3:
-        return _fallback(p, script, wd, f"only {len(ready)} of {len(sheets)} painter sheets are usable")
+        return _fallback(p, script, wd, short + f"only {len(ready)} of {len(sheets)} painter sheets are usable")
     fps = _fps(script)
     script["out_fps"] = fps
-    files = _files(fields, sheets)
+    files = _files(fields, sheets, wd)
     if not painted.get("shots"):
         shots = None
         if "ask-shots" in lost:
@@ -1062,7 +1085,7 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None):
         log(f"comic film {p['id']}: the painted shots were not asked again ({scrub(e)[:120]})", "WARN", p["id"])
         return []
     extra = " ".join(str(w or "").strip() for w in (words or ()) if str(w or "").strip())
-    files = _files(painted.get("fields") or {}, painted.get("sheets") or ())
+    files = _files(painted.get("fields") or {}, painted.get("sheets") or (), wd)
     fps = _fps(script)
     old_shots = painted.get("shots") or []
     clock_shots = clock is not None and any(isinstance(s, dict) and isinstance(s.get("t0"), (int, float)) for s in old_shots)
@@ -1394,7 +1417,7 @@ def _apply_mouth(layers, voice, t):
         return
     factor = mouth_factor(voice.get("wave") if voice else None, (voice or {}).get("rate") or 0, t,
                           (voice or {}).get("ref"), (voice or {}).get("words") or ())
-    for layer in layers:
+    for layer in (x for y in layers for x in (y if isinstance(y, list) else [y])):
         for one in _walk_layers(layer):
             for g in getattr(one, "F", []) or []:
                 f = g.get("f") if isinstance(g, dict) else None
@@ -1410,7 +1433,7 @@ def _draw_segment(seg, dest, wd, voice=None):
     plan = _unkey(copy.deepcopy(seg["plan"]))
     plan["fps"] = int(seg.get("fps") or plan.get("fps") or 30)
     PS.check(plan)
-    layers = [PL.layer(x, wd, int(plan.get("w") or 1920), int(plan.get("h") or 1080)) for x in plan.get("layers") or []]
+    layers = PL.stage({**plan, "w": int(plan.get("w") or 1920), "h": int(plan.get("h") or 1080)}, wd)      # the same stage a single picture is drawn on: staged at the plain size, every being in poses stood too high and too small wherever the camera came near (29 Dec 2026)
     part = str(dest) + ".part.mp4"
     base = int(seg.get("from", 0)) - int(seg.get("shot_from", 0))
     fps = int(seg.get("fps") or plan["fps"])
@@ -1445,7 +1468,7 @@ def _safe_segment_plan(seg, script, v, wd=None, stand=True):
     raw_fields = painted.get("fields") or {}
     if wd:
         raw_fields = {n: f for n, f in raw_fields.items() if isinstance(f, dict) and f.get("pic") and os.path.isfile(os.path.join(wd, str(f["pic"])))}
-    files = _files(raw_fields, painted.get("sheets") or ())
+    files = _files(raw_fields, painted.get("sheets") or (), wd)
     ready = [s for s in painted.get("sheets") or () if isinstance(s, dict) and s.get("ready")]
     if wd:
         ready = [dict(s, fields=[f for f in s.get("fields") or () if isinstance(f, dict) and str(f.get("name") or "") in files]) for s in ready]

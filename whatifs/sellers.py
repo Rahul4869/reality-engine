@@ -143,7 +143,7 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=
         heard[:] = [_Heard(OB.Numbered())]
         return SK.call(kind, text, http=heard[0], start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
     def again(r, price, basis):      # a try that may be billed is BOOKED before the next one is asked, and the money door is asked again before that one
-        cost(item(kind), k["provider"], units(kind), price, ep, model=r.get("model") or k["model"], basis=basis, cid=OB.mine())
+        _BOOKED.inr = cost(item(kind), k["provider"], units(kind), price, ep, model=r.get("model") or k["model"], basis=basis, cid=OB.mine())
         ok, why = door(kind)
         if not ok: raise RuntimeError(why)
         return ask()
@@ -245,8 +245,8 @@ def pic_known(slot):
 
 def _pic_mark(row, **cells):
     try:
-        store().update_where("Text_Batches", {"key": row["key"], "batch_id": row["batch_id"], "state": row["state"]}, cells)
-        row.update(cells)
+        ok = store().update_where("Text_Batches", {"key": row["key"], "batch_id": row["batch_id"], "state": row["state"]}, cells)
+        row.update(cells); return bool(ok)
     except Exception as e:
         log(f"picture batch {row.get('batch_id')}: its row was not written ({scrub(e)[:120]})", "WARN")
 
@@ -255,6 +255,35 @@ def _pic_cid(row):
     n = sum(1 for r in _pic_rows() if r.get("key") == row["key"] and r.get("state") == "never")
     return f"pl-{_pic_id(row['key'])}-{n}"
 
+
+
+def pic_order_rows():
+    """The open half-price picture orders as order-book rows, at their USD bound in rupees, unless that charge already stands in Cost_Log."""
+    booked = {str(r.get("cid")) for r in store().rows("Cost_Log") if r.get("cid")}
+    rate = S("USD_INR", float)
+    out = []
+    for r in _pic_rows():
+        t = parse_iso(r.get("ts"))
+        if str(r.get("state") or "") not in ("open", "sending") or (t and (now_utc() - t).total_seconds() > 7 * 86400):
+            continue      # an order nobody read in a week is an orphan: it holds no money for ever
+        cid = _pic_cid(r)
+        if cid in booked:
+            continue
+        try:
+            usd_v = float(r.get("usd") or 0.0)
+        except Exception:
+            usd_v = usd("pic_google_wide2k")
+        out.append({
+            "cid": cid,
+            "ts": r.get("ts") or iso(now_utc()),
+            "episode_id": str(r.get("episode_id") or ""),
+            "item": "image",
+            "provider": "google",
+            "inr": round(usd_v * rate, 2),
+            "number": "batch",
+            "state": "out",
+        })
+    return out
 
 def _pic_book_once(row, kind, half_usd, ep, mid):
     flush_costs()
@@ -478,23 +507,39 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
     headers = {"x-goog-api-key": SK._key("google"), "content-type": "application/json"}
     row = _pic_row(key)
 
+    def _lost(why):      # paid and gone: the kept copy first (free), else one line for him and no further buy
+        if slot and slot.endswith("|0") and pic_known(slot[:-1] + "1"):
+            return path      # not lost: the first painting was judged and removed, its second try is ordered
+        if name:
+            from whatifs import skins as SKN
+            if SKN._fetch(name, str(path)):
+                return path
+        if isinstance(p, dict) and p.get("id"):
+            from whatifs import comicfilm as CF
+            CF._away(p, "lostpic", f"The long film '{p.get('title') or p['id']}' has no file for a picture it paid for: it is not bought again. Nothing for you to do.", at_once=True)
+        raise Unsettled(f"{label}: {why}")
+
     def _full():
+        nonlocal row
         if before_full is not None:
             before_full()
-        if row is not None:
-            _pic_mark(row, state="full")
+        if row is None and slot and not FAKE and _painted(p) and S("PICTURE_HALF_PRICE_ON", bool):      # a painted film's direct buy is written down too
+            row = {"ts": iso(t_now), "key": key, "batch_id": "-", "episode_id": str(ep or ""), "role": label, "family": "google", "model": mid, "state": "full", "usd": round(usd(kind), 6)}
+            store().append("Text_Batches", [row])
+        if row is not None and not _pic_mark(row, state="full"):      # written down BEFORE it is sent, or not sent (another job has it, or the Sheet refused)
+            raise PictureLater(f"{label}: the full buy could not be written down: not sent")
         try:
             out = buy(kind, text, ep, path, refs=refs)
-        except (Declined, Unsettled):
+        except (Declined, Unsettled, Refused):
             if row is not None:
-                _pic_mark(row, state="done")
+                _pic_mark(row, state="fulled" if booked_inr() is not None else "none")
             raise
         except Exception:
             if row is not None:
-                _pic_mark(row, state="dead")
+                _pic_mark(row, state="fulled" if booked_inr() is not None else "dead")
             raise
         if row is not None:
-            _pic_mark(row, state="done")
+            _pic_mark(row, state="fulled")
         return out
 
     if row and row.get("state") == "sending":
@@ -556,18 +601,21 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
         raise PictureLater(f"{label}: picture batch {bid} ordered", bid)
 
     state = str(row.get("state") or "")
-    if state == "done" and os.path.exists(path):
+    if state in ("done", "fulled", "none") and os.path.exists(path):
         return path
     if state == "dead":
         return _full()
     if state == "full":
-        raise Unsettled(f"{label}: full-price fallback was already started by a killed job: not bought twice")
+        return _lost("full-price fallback was already started by a killed job: not bought twice")
     # A success can be booked before its PNG has reached this runner or Drive.
     # A completed full-price fallback has no batch charge and must never be repeated.
     cid = _pic_cid(row)
     paid_image = any(r.get("cid") == cid for r in store().rows("Cost_Log"))
-    if state == "done" and not paid_image:
-        return path
+    if state == "none":
+        return path      # asked once, declined, nothing billed: not asked again
+    if state in ("done", "fulled") and not paid_image:
+        return _lost("paid, but its file is gone")      # bought at full price once: no third buy
+    # a batch-paid row is read again below: the seller keeps the answer and reading it is free
 
     bid = str(row["batch_id"])
     full_usd = float(row.get("usd") or usd(kind))
@@ -577,6 +625,8 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
 
     def _stuck(what):
         """A paid picture that stays unreadable: after PIC_UNREADABLE_H ordered once more at the direct price (its own cost id), inside the film's stop; else it waits on."""
+        if row.get("state") == "fulled":
+            return _lost(f"{what}: paid, file lost")
         if age_h > PIC_UNREADABLE_H and (not painted and pays is None or _fits(p, pays, full_usd * S("USD_INR", float))):
             log(f"picture batch {bid} for {label}: {what} after {age_h:.0f} h: ordered once more at full price", "WARN", ep)
             return _full()
@@ -646,5 +696,5 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
     half_usd = round(float(base_usd) * S("PRICE_BATCH_DISCOUNT", float), 6)
     _BOOKED.inr = _pic_book_once(row, kind, half_usd, ep, row.get("model") or mid)
     _pic_write(kind, path, raw)
-    _pic_mark(row, state="done")
+    _pic_mark(row, state="fulled" if row.get("state") == "fulled" else "done")
     return path
