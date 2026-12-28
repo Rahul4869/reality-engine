@@ -386,7 +386,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Viewer_Questions | 6 | ts, video_id, comment_id, author, text, used |  |
 | Carousels | 6 | ts, episode_id, files, caption, status, ig_id |  |
 | Specials | 33 | ts, id, kind, title, format, ask ... |  |
-| WA_Outbox | 5 | ts, wamid, action_id, kind, status |  |
+| WA_Outbox | 6 | ts, wamid, action_id, kind, status, waiting_body |  |
 | WA_Chat | 4 | ts, msg_id, who, text |  |
 | Owner_Actions | 19 | id, created, tier, kind, episode_id, text ... |  |
 | Premise_Bench | 18 | bench_id, added, status, premise, headline, family ... |  |
@@ -566,6 +566,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/manage.py | Scheduler and upkeep: tick, release, packaging rescue, hold/resume, trend scout, learning loop, guardian, setup, self-test and the one-time setting moves. |
 | whatifs/marketeye.py | The market's new look once a week: three still pictures and the thumbnail of at most five rising long films of the small channels against our newest long film, one cheap look, at most three technique lines for the lesson book's trial. |
 | whatifs/media.py | fal.ai images and clips, free NASA/Pexels footage, depth maps, motion graphics and fake assets for rehearsal. |
+| whatifs/meta_keys.py | Meta renewal instructions and the last known state of the two publishing keys. |
 | whatifs/microscope.py | Retention Microscope: second-by-second retention turns shot types into boosters or killers for the writer's brief. |
 | whatifs/models.py | Model discovery (names never typed in code), Claude and Gemini calls with prompt caching and routing, JSON repair, fallback and fake mode. |
 | whatifs/motion.py | The motion ladder (Visual Production, D6): the moving seconds of a video as a budget - placed by code on lines that can show a whole clip, cut by one rule the renderer and the checks share, and found again on the finished file. |
@@ -1296,6 +1297,7 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | Pick the better model | bakeoff | card | needs | nothing changes; it is reported in the morning message |
 | A video is taking off | breakout | card | needs | nothing changes; it is reported in the morning message |
 | Something expires soon | expiry | card | needs | nothing changes; it is reported in the morning message |
+| Replace a Meta key | meta_key_renewal | card | needs | it waits on your list |
 | A change is ready | build_ready | card | needs | what the card itself says will happen |
 | The next long video | ladder | card | needs | nothing changes; it is reported in the morning message |
 | An occasion special | occasion | card | needs | nothing changes; it is reported in the morning message |

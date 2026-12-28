@@ -31,7 +31,7 @@ def _text(r, n=None):
     unreleased premise (`notify.DASH_PRIVATE`), only the kind's plain name (a special's card: `SPECIAL_LINE`); its buttons still show. PATCH1 R2-M9b: an idea row shows up to 1,500
     characters (the words its BUILD tap builds, `route`), every other row 400, unless the caller names a length."""
     from whatifs import notify as NT
-    n = (1500 if r.get("kind") == "idea" or NT.long_card(r) else 400) if n is None else n
+    n = (1500 if r.get("kind") in ("idea", "meta_key_renewal") or NT.long_card(r) else 400) if n is None else n
     film = NT.watch(r.get("text"))[1]; w = f" Watch: {film}" if film else ""      # K5 (MEND list): a card about a made film always shows its link - whole, after the words
     if r.get("kind") in ("special_ready", "special_review"): return SPECIAL_LINE.format(what=_special_what(r)) + (f" Watch it: {film}" if film else "")
     if r.get("kind") in NT.DASH_PRIVATE: return PRIVATE_LINE.format(name=NT.name(r.get("kind"))) + w
@@ -104,14 +104,15 @@ def _docket():
         else:
             verbs = {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(btns)}
         exp = parse_iso(r.get("expires_at")); created = parse_iso(r.get("created"))
-        txt = _text(r) if two else re.sub(r"<[^>]+>", "", r.get("text", ""))[:1500 if r.get("kind") == "idea" else 400]
+        renewal = kind == "meta_key_renewal"
+        txt = _text(r) if two or renewal else re.sub(r"<[^>]+>", "", r.get("text", ""))[:1500 if r.get("kind") == "idea" else 400]
         if r.get("kind") == "idea": txt = _builds(r) or txt                  # PATCH2 O2: an idea card shows the words its tap (ACT) builds, whole
         late = two and NT.overdue(r)                                          # DASH1 L (4): past its deadline - no live tap, never "in now": what happens, in words
         tap = "" if late else NT.tap_words(r)                                # DASH1 B1: what each tap changes and costs, and what no tap means
-        cards.append({"id": r["id"], "kind": kind, "title": txt[:90], "why": (txt if r.get("kind") == "idea" or two else txt[:400]) + (" " + tap if tap else ""),      # TOOLS PART B W2: `_text` cut it already, never half a sentence
+        cards.append({"id": r["id"], "kind": kind, "title": txt[:90], "why": (txt if r.get("kind") == "idea" or two or renewal else txt[:400]) + (" " + tap if tap else ""),      # TOOLS PART B W2: `_text` cut it already, never half a sentence
                       "default_label": NT.overdue_words(r) if late else r.get("default_action") or "Nothing happens", "default_at": NT.deadline(r),
                       "window_h": round((exp - created).total_seconds() / 3600) if exp and created else 0, "verbs": {} if late else verbs,
-                      **({"links": _links(r)} if two else {}), **({"overdue": True} if late else {})})
+                      **({"links": _links(r)} if two or renewal else {}), **({"overdue": True} if late else {})})
     return cards if two and NT.cards_on() else cards + _own_cards(st, two)      # CARDS 1: the docket is "Needs you", row for row; the two cards the page builds itself are his optional taps (`_optional`)
 
 def _own_cards(st, two):
@@ -1390,7 +1391,7 @@ def _keys():
     x = rows[0]
     try: days = (dt.date.fromisoformat(str(x["date"])[:10]) - _ist_today()).days
     except ValueError: days = None
-    return {"name": str(x.get("name") or ""), "date": str(x["date"])[:10], "days": days, "renew": "Renew it on its own page before then; a reminder comes 14 and 3 days before."}
+    return {"name": str(x.get("name") or ""), "date": str(x["date"])[:10], "days": days, "renew": x.get("renew") or "Renew it on its own page before then; a reminder comes 14 and 3 days before."}
 
 def _balances():
     rows = _section(_balance_rows); rows = rows if isinstance(rows, list) else []

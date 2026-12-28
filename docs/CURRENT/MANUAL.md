@@ -48,6 +48,12 @@ The tab `Settings` is the one place you change behaviour: one cell a switch, eac
 
 Keys live only in your repository's secrets and in your own environment, never in a file, a chat or a Sheet cell. The package build scans for key-shaped text, and the one prompt of the setup guide tells your session never to ask you for one.
 
+## Meta key reminders
+
+Set this up once for the weekly checks. Open Meta's [Access Token Tool](https://developers.facebook.com/tools/accesstoken/) and copy the App Token for the app your Facebook Page uses. In your GitHub repository, open Settings > Secrets and variables > Actions > New repository secret. Name it `META_PAGE_APP_ACCESS`, paste it and save. For WhatsApp, do the same with the App Token for its app and name the secret `WA_APP_ACCESS`. If both use the same Meta app, put its App Token in both places.
+
+While a key is marked stopped, the program also asks Meta once a day with that key itself, so a renewed key is seen within a day even before these two are added.
+
 ## WhatsApp
 
 Optional. The morning message and cards reach you by e-mail without it. To add it, run the workflow in `.github/workflows/wa_setup.yml` after you have the secrets `WA_TOKEN`, `WA_PHONE_ID`, `WA_WABA_ID` and `OWNER_WA` from your own Meta developer account; its own terms and costs apply.

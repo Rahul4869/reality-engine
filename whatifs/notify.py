@@ -35,7 +35,7 @@ KINDS = {
     **_kinds(HOLD, "needs", "contract_hold", "floor_hold", "look_hold", "special_review", "hd_blocked", "org_lever", "api_audit", "ypp_tier",
              "door_private"),      # T11 of job 26: a long video with no pass from the film judge that YouTube did not take private
     # CARD, a decision with a deadline and a default
-    **_kinds(CARD, "needs", "bakeoff", "breakout", "expiry", "build_ready", "ladder", "occasion", "replan", "linkpack", "model_dead", "style_pick", "visual_idea",
+    **_kinds(CARD, "needs", "bakeoff", "breakout", "expiry", "meta_key_renewal", "build_ready", "ladder", "occasion", "replan", "linkpack", "model_dead", "style_pick", "visual_idea",
              "creative_review", "floor_eye", "special_ready", "maker_line", "owner_verdict", "org_stuck", "pin_comment", "title_pick", "short_title", "script_preview", "drive_full", "film_changed", "fact_wrong", "sheet_full", "backup_bad",
               "sheets_review", "voice_pick", "voice_trial", "prepublic", "end_screen", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone", "phone_lost", "viewer_distress"),      # V4c step 13: only a P0 finding of the independent auditor reaches him; 27 Dec 2026: phone_lost - the one card whose tap stops WhatsApp answers; viewer_distress - a plea for help under a film, never answered (community.answer_viewers)
     **_kinds(CARD, "needs", "duty", "shorts_kept"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
@@ -82,7 +82,7 @@ DASH_PRIVATE = ("script_preview", "special_ready", "special_review", "ladder", "
 INFORM_KEEP_H = 336          # an inform row of a kind outside STANDING_KINDS closes by itself after this many hours (its key holds the India date)
 CARD_FALLBACK = "nothing changes; it is reported in the morning message"      # the default of a card sent without one (the build refuses such a call: the card scan)
 _SEEN_VERBS = ("OK", "NOTED", "SEEN")
-WAITS = ("org_stuck", "duty", "budget_all", "google_credit", "wa_currency", "repair_waiting", "post_film", "phone_lost")       # ruling 9 (a): google_credit is sent ONCE (GOOGLE_CREDIT_CARD_AT) - a clock would lose his claim tap and the USD 40 a month with it (item 811); REVIEW1 S11: the kept-Shorts card is out - it leaves with the stop's wait (shorts2._breaker); v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
+WAITS = ("meta_key_renewal", "org_stuck", "duty", "budget_all", "google_credit", "wa_currency", "repair_waiting", "post_film", "phone_lost")       # ruling 9 (a): google_credit is sent ONCE (GOOGLE_CREDIT_CARD_AT) - a clock would lose his claim tap and the USD 40 a month with it (item 811); REVIEW1 S11: the kept-Shorts card is out - it leaves with the stop's wait (shorts2._breaker); v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
 
 def klass(kind):
     """The kind's class: alarm, hold, card or inform. An unknown kind is a card under "Needs you" - never lost, never silent."""
@@ -99,7 +99,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "uploads_private": "Uploads kept private", "money_stop": "Monthly budget reached", "pipeline_stop": "A part stands still", "org_watchdog": "The watchdog stopped", "input_unread": "A message was not read",
     "contract_hold": "Video held: a check", "floor_hold": "Video held: first view", "look_hold": "Video held: its look", "special_review": "Waits for your review", "hd_blocked": "Video kept private", "door_private": "Video still on its clock", "judge_void": "Nothing made until the judge is ready", "scene_wait": "Shorts wait for a scene",
     "org_lever": "A setting needs your OK", "api_audit": "YouTube audit form", "api_audit_wait": "Google's audit answer", "repair_waiting": "A repair needs you", "ypp_tier": "Apply for monetisation",
-    "bakeoff": "Pick the better model", "breakout": "A video is taking off", "expiry": "Something expires soon", "build_ready": "A change is ready",
+    "bakeoff": "Pick the better model", "breakout": "A video is taking off", "expiry": "Something expires soon", "meta_key_renewal": "Replace a Meta key", "build_ready": "A change is ready",
     "ladder": "The next long video", "occasion": "An occasion special", "replan": "The week's plan", "linkpack": "Link Shorts to videos", "hit_lead": "A hit: link a 2nd film", "studio_week": "Look into Studio", "copyright_claim": "A copyright claim?",
     "model_dead": "A model stopped working", "style_pick": "Pick the show's look", "visual_idea": "A visual idea", "creative_review": "Review the new video",
     "floor_eye": "Watch before it posts", "special_ready": "Your new Short is ready", "maker_line": "Your line for the film", "owner_verdict": "Your verdict",
@@ -201,7 +201,7 @@ def asks(row):
 # A NEW KIND NEEDS ITS LINE HERE: tests/test_asks_22dec.py fails for a kind without one. At run time a kind with no line asks him - never lost.
 ONLY_HE, HIS_MONEY, HIS_EYE, STOPPED, OWN = "only_he", "his_money", "his_eye", "stopped", "own"
 REASONS = {
-    **{k: ONLY_HE for k in ("kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "input_unread", "expiry", "recharge", "drive_full", "film_changed", "sheet_full", "backup_bad", "google_credit", "google_proof", "google_testing", "google_signin_dead", "token_undated",
+    **{k: ONLY_HE for k in ("kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "input_unread", "expiry", "meta_key_renewal", "recharge", "drive_full", "film_changed", "sheet_full", "backup_bad", "google_credit", "google_proof", "google_testing", "google_signin_dead", "token_undated",
                             "hd_blocked", "door_private", "api_audit", "ypp_tier", "duty", "topup", "advice", "credit_expiry", "credit_line", "balance_empty", "balance_low", "month_card", "posting_rest",
                             "paused_bad", "repair_waiting", "api_audit_wait", "wa_currency", "post_film", "hit_lead", "studio_week", "copyright_claim", "channel_text", "cover_swap", "longcold_phone", "go_back", "monthly_fault", "google_cap", "phone_lost")},      # the last three: kinds of the branches joined after this one
     **{k: HIS_MONEY for k in ("money_stop", "budget", "budget_all", "voice_budget", "push", "push_end", "judge_small", "money_cell", "half_year", "org_lever", "budget_pct")},
@@ -394,7 +394,7 @@ def needs(rows=None):
     DASH1 L: never a row whose deadline passed more than CARD_LAPSE_H hours ago (`stale`): it no longer waits for him - the next tick closes it with nothing done."""
     rows = open_rows() if rows is None else [r for r in rows if r.get("status") in ("OPEN", "QUEUED")]
     if cards_on(): return [r for r in rows if asks_him(r)]
-    return [r for r in rows if not stale(r) and (r.get("kind") not in KINDS or klass(r.get("kind")) == HOLD or (klass(r.get("kind")) == CARD and asks(r)))]
+    return [r for r in rows if not stale(r) and (r.get("kind") not in KINDS or klass(r.get("kind")) == HOLD or r.get("kind") == "meta_key_renewal" or (klass(r.get("kind")) == CARD and asks(r)))]
 
 # ------------------------------------------------------------------ DASH1 L (the desk's ruling, 13 Dec 2026): A CARD THAT WENT STALE WHILE THE PIPELINE WAS NOT RUNNING LAPSES WITH NOTHING DONE
 LAPSED = "LAPSED"      # the status of a row closed by `lapse`: its default did not run; the row and what it concerned are kept
