@@ -18,6 +18,13 @@ class Killed(BaseException):
 
 
 @pytest.fixture(autouse=True)
+def short_fixture_films(monkeypatch):
+    """These films are 27 s long, all of it "the opening": one stand-in there holding a film is tested in test_painted_add_28dec, not here."""
+    from whatifs import paintfilm as PF
+    monkeypatch.setattr(PF, "SAFE_OPEN_S", 0.0)
+
+
+@pytest.fixture(autouse=True)
 def clean_paint():
     from whatifs import publish as PUB
     d = PUB._fake_drive()
