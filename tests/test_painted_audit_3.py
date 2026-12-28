@@ -198,9 +198,11 @@ def test_completed_craft_is_kept_while_its_partner_waits(painted, monkeypatch, t
 def test_safe_worker_substitution_is_reported_on_the_join(painted, monkeypatch, tmp_path):
     from whatifs import notify as NT, stagejob as SJ
 
-    script = {"drawer": "stage", "rows": [], "painted": {"plans": [
-        {"secs": 1, "layers": [{"pic": "missing.png"}]}]}}
-    v = {"clock": {}, "seconds": 1}
+    # the safe shot stands after 0:30: one in the opening means the film is not finished (the desk, 28 Dec)
+    script = {"drawer": "stage", "rows": [], "painted": {
+        "shots": [{"t0": 0, "t1": 40}, {"t0": 40, "t1": 41}],
+        "plans": [{"secs": 40, "layers": []}, {"secs": 1, "layers": [{"pic": "missing.png"}]}]}}
+    v = {"clock": {}, "seconds": 41}
     def draw(seg, dest, wd, voice):
         if PF._pics_of(seg["plan"]):
             raise FileNotFoundError("missing.png")
@@ -210,7 +212,7 @@ def test_safe_worker_substitution_is_reported_on_the_join(painted, monkeypatch, 
     monkeypatch.setattr(PF, "_draw_segment", draw)
     monkeypatch.setattr(NT, "send", lambda kind, words, **kw: alerts.append(words))
     monkeypatch.setattr(PF.subprocess, "run", lambda *a, **kw: None)
-    assert PF.part(painted, script, v, str(tmp_path), 0)["made"] == 1
+    assert PF.part(painted, script, v, str(tmp_path), 0)["made"] >= 2
     SJ.scenes(painted, script, v, str(tmp_path), NOW)
     SJ.scenes(painted, script, v, str(tmp_path), NOW)
     assert len(alerts) == 1
