@@ -1,0 +1,40 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && git apply --whitespace=nowarn oc/pd4.patch && cp oc/pd4/test_paintdeeds_28dec.py tests/ && python -m pytest -q tests/test_paintdeeds_28dec.py tests/test_paintplan_27dec.py tests/test_paintplan2_28dec.py tests/test_paintstride_28dec.py tests/test_fits_28dec.py tests/test_paintbuy_27dec.py tests/test_paintbuy2_28dec.py 2>&1 | tail -40"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && git apply --whitespace=nowarn oc/pd4.patch && cp oc/pd4/test_paintdeeds_28dec.py tests/ && python -m pytest -q tests/test_paintfilm_28dec.py tests/test_paintmend_28dec.py tests/test_painted_attack_28dec.py tests/test_painted_audit_3.py tests/test_painted_add_28dec.py tests/test_painted85_28dec.py tests/test_paintonly_28dec.py tests/test_paintpair_28dec.py 2>&1 | tail -40"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && git apply --whitespace=nowarn oc/pd4.patch && cp oc/pd4/test_paintdeeds_28dec.py tests/ && python tools/gen_docs.py > /dev/null 2>&1; git diff --no-index /dev/null /dev/null; mkdir -p out; cp docs/CURRENT/SYSTEM.md out/; python -m pytest -q tests/test_docs_current.py tests/test_alone2_27dec.py tests/test_saidseen_27dec.py 2>&1 | tail -40"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && git apply --whitespace=nowarn oc/pd4.patch && cp oc/pd4/test_paintdeeds_28dec.py tests/ && python -m pytest -q tests/test_paintact_28dec.py tests/test_paintcam_28dec.py tests/test_paintcut_28dec.py tests/test_painted_27dec.py tests/test_paintedcover_27dec.py tests/test_paintfast_28dec.py tests/test_paintmove_27dec.py tests/test_realwalk_28dec.py 2>&1 | tail -40"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
