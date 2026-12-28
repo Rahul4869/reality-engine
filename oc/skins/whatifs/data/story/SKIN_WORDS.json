@@ -1,0 +1,133 @@
+{
+ "style": "premium animated cartoon background: bold ink outlines, rich painted shading, crafted detail everywhere, clean shapes that still read when slightly blurred, a little calmer in contrast than the characters in front, no people, no animals, no writing, no letters, no numbers, no signs with text, no frame, no border, wide 16:9",
+ "kinds": {
+  "front": "a flat front elevation seen exactly straight from the front like a painted theatre backdrop, no perspective, no vanishing point, everything square to the viewer; the bottom edge of the picture is the foot of the wall or the near edge of the grass, no floor is painted; what reaches down ends a little above the bottom edge. The left and right edges are plain, nothing one of a kind stands there: the picture is repeated mirrored beside itself",
+  "far": "a wide far panorama for the end of a street or behind panes, everything small and distant, horizon at the bottom edge, no foreground. The left and right edges are plain, nothing one of a kind stands there: the picture is repeated mirrored beside itself",
+  "floor": "a ground texture seen exactly from straight above, even all over, no perspective, no shadow of anything, no wall, no horizon and no sky"
+ },
+ "lights": {
+  "day": "blazing sun with violet-blue shadows, bright clear colours",
+  "evening": "golden evening, low orange sun, long violet-blue shadows, sky from gold to rose",
+  "night": "blazing night: electric blue sky, golden windows, neon shapes without letters in magenta and cyan, bright and full of colour, never dim",
+  "morning": "fresh morning, pale gold sun, cool blue shadows, thin mist far off",
+  "rain": "rain: wet shining surfaces, warm lamps against deep blue-green, streaks of rain",
+  "packed": "bright midday light, warm and busy"
+ },
+ "places": {
+  "airport": {
+   "front": "a huge glass wall from floor to ceiling, behind it parked aeroplanes with coloured tails and a control tower, slim steel columns, hanging planters, a wide clock face without numbers",
+   "far": "runways, parked aeroplanes and a control tower before a wide sky",
+   "floor": "polished light marble in large tiles with soft reflections"
+  },
+  "bathroom": {
+   "front": "glossy aqua tiles with a white border, a round mirror in a brass frame, a small frosted pane high up, folded striped towels, trailing green plants",
+   "far": "roofs and treetops seen through steam",
+   "floor": "small white and aqua mosaic tiles, a little wet"
+  },
+  "bedroom": {
+   "front": "warm patterned wallpaper, framed drawings, a string of small lights, tall curtains at both sides, a painted moon and stars above",
+   "far": "old-town roofs, chimneys and washing lines",
+   "floor": "warm wooden boards with the edge of a woven rug"
+  },
+  "bus": {
+   "front": "the inside wall of a city bus: a long row of panes with the colourful town behind them, yellow grab poles, red and cream panels, a round vent",
+   "far": "house fronts and trees rushing by",
+   "floor": "dark ribbed rubber with yellow edge lines"
+  },
+  "canteen": {
+   "front": "a big tiled wall with stacked plates and hanging copper pans, painted fruit, warm hanging lamps, tall panes with sun",
+   "far": "a courtyard with trees",
+   "floor": "checked cream and green tiles"
+  },
+  "car": {
+   "front": "the town along the road as one long row of house fronts, hedges and trees",
+   "far": "an open road between hills and a town far off",
+   "floor": "dark grey ribbed rubber mats"
+  },
+  "classroom": {
+   "front": "a wide green chalk wall with chalk drawings of planets and animals, a world map without words, colourful paper garlands, painted pictures by children",
+   "far": "a school yard with a big tree",
+   "floor": "worn honey-coloured wood boards"
+  },
+  "coffee": {
+   "front": "dark green wood panels with a wall of glass jars and cups, brass lamps, hanging plants, a big chalk drawing of a steaming cup",
+   "far": "a busy old-town square",
+   "floor": "black and white small hexagon tiles"
+  },
+  "field": {
+   "front": "golden corn and poppies up to a line of round trees, a red barn, a windmill, big white clouds, horizon in the lower third",
+   "far": "rolling hills with a village",
+   "floor": "short grass with daisies and small flowers"
+  },
+  "hall": {
+   "front": "a grand staircase hall wall: striped wallpaper, gold picture frames with landscapes, tall mirrors, a huge hanging lamp",
+   "far": "a park seen through tall panes",
+   "floor": "light stone tiles in a diamond pattern with a red carpet edge"
+  },
+  "hill": {
+   "front": "the whole town far below with towers, bridges and a river, round trees at both sides, a huge sky, horizon in the lower third",
+   "far": "mountains and a river valley",
+   "floor": "short summer grass with a sandy path"
+  },
+  "hospital": {
+   "front": "clean mint and white panels with a coloured stripe, a row of glowing round lamps, framed flower pictures, tall panes with trees behind",
+   "far": "a garden and roofs",
+   "floor": "pale green speckled lino with a coloured guide line"
+  },
+  "kitchen": {
+   "front": "colourful patterned tiles, hanging pans, spice jars, plants, a tall pane with flower boxes behind it, a cuckoo clock without numbers",
+   "far": "gardens and neighbours' houses",
+   "floor": "black and cream checked tiles"
+  },
+  "livingroom": {
+   "front": "deep teal wallpaper with leaves, a wall of books and records, framed posters without words, a big round lamp, curtains at both sides",
+   "far": "roofs, trees and a church tower",
+   "floor": "warm herringbone wood with a patterned carpet edge"
+  },
+  "mayor": {
+   "front": "dark carved wood panels, tall red velvet curtains with gold cords, a huge painted city map without words, marble pillars, a golden eagle",
+   "far": "the main square and its towers",
+   "floor": "polished dark wood with a red and gold carpet"
+  },
+  "office": {
+   "front": "tall panes with a bright city skyline behind them, a wall of coloured folders, plants, hanging lamps, a big round clock face without numbers",
+   "far": "glass towers and cranes before a wide sky",
+   "floor": "teal carpet tiles with stripes of light"
+  },
+  "park": {
+   "front": "big round trees, a fountain, flower beds, a white bandstand, a lake with small boats, colourful old-town roofs behind, horizon in the lower third",
+   "far": "old-town roofs and hills",
+   "floor": "short grass with daisies and a sandy path"
+  },
+  "restaurant": {
+   "front": "a cosy brick wall full of framed pictures and wine bottles, warm hanging lamps, ivy, red curtains at both sides, a glowing pizza oven",
+   "far": "an old-town lane with lanterns",
+   "floor": "dark red tiles with a worn shine"
+  },
+  "rooftop": {
+   "front": "the skyline of the whole town: towers, domes, chimneys, water tanks and antennas, a huge sky, horizon in the lower third",
+   "far": "the far skyline with a bridge and hills",
+   "floor": "grey gravel and warm roof plates"
+  },
+  "runway": {
+   "front": "a wide airfield: rows of small coloured lights along the horizon, the terminal with palms, two parked aeroplanes, a control tower, a huge sky, horizon in the lower third",
+   "far": "hills and a city far off",
+   "floor": "dark asphalt with one white painted stripe"
+  },
+  "shop": {
+   "front": "a wall packed to the ceiling with bright boxes, bottles, fruit crates and sweets in glass jars, striped cloth along the top, hanging lamps",
+   "far": "a street with trees",
+   "floor": "cream tiles with small blue corners"
+  },
+  "square": {
+   "front": "a row of tall old-town palaces and cafes with arcades, a clock tower without numbers, balconies with flowers, striped awnings",
+   "far": "towers, domes and hills",
+   "floor": "light and dark cobbles laid in wide fans"
+  },
+  "street": {
+   "front": "a row of six tall old-town houses in coral, teal, mustard, cream, deep blue and orange, iron balconies full of flowers, striped awnings, a bakery, a flower stall, a barber pole, ivy and drainpipes",
+   "far": "the old town's towers and a bridge",
+   "floor": "cobbles in even rows"
+  }
+ }
+}
