@@ -36,7 +36,7 @@ TABLE = {
     "creative_review": (APPROVE, "Review {video}", "{labels}", FREE, "{default}"),
     "floor_eye": (APPROVE, "Watch {video} before it posts", "{labels}", FREE, "{default}"),
     "prepublic": (APPROVE, "{video}: one step before it goes public", "do the step it names, then tap Done", FREE, "{default}"),
-    "end_screen": (APPROVE, "{video}: its end screen", "do the step it names, then tap Done", FREE, "{default}"),
+    "end_screen": (APPROVE, "{video}: its end screen", "do the steps it names, then tap {labels}", FREE, "{default}"),
     "shorts_kept": (APPROVE, "A Short is kept back", "Post it sends it out; Keep it keeps it back", FREE, "it stays kept back"),
     # money that will stop videos
     "recharge": (MONEY, "A balance needs you", "recharge it on its own page", "what you add", "the work that needs it waits"),

@@ -650,14 +650,43 @@ def posted(fid, vid, now=None, public=True):
     note(fid, now, vid=vid, **({"posted": iso(now or now_utc())} if public else {}))
 
 
+def _both_covers(fid):
+    """The film kept both covers in its Drive folder (cover1.jpg and cover2.jpg)."""
+    wd = _covers(fid)
+    return all(os.path.isfile(os.path.join(wd, f"cover{n}.jpg")) for n in (1, 2))
+
+
+def _thumb_links(fid):
+    """The film's two thumbnails as links he can open (private files in his Drive, put there when a card needs them; the kept copies lie in one archive); None when they could not be put."""
+    from whatifs import publish as PUB
+    try:
+        wd = _covers(fid)
+        return ["https://drive.google.com/file/d/%s/view" % PUB.drive_upload(os.path.join(wd, f"cover{n}.jpg"), f"{fid}_thumbnail_{n}.jpg")[0] for n in (1, 2)]
+    except Exception as x:
+        log(f"long film {fid}: its two thumbnails could not be put into the Drive for the card: {scrub(x)[:120]}", "WARN", fid)
+
+
+def _test_offered(fid):
+    """The film's end_screen card already offers YouTube's own test (it carries a NATIVETEST tap)."""
+    for r in store().rows("Owner_Actions"):
+        if r.get("kind") != "end_screen" or str(r.get("dedupe_key") or "") != f"end_screen|{fid}": continue
+        try: btns = json.loads(r.get("buttons") or "[]")
+        except (TypeError, ValueError): btns = []
+        if any(str(v).strip().upper().startswith("NATIVETEST ") for _l, v in btns): return True
+    return False
+
+
 def _test_card(fid, vid, now):
     """Once a film, in its first 48 hours and only with both covers in the Drive: one optional card for YouTube's own test. No tap = the swap below goes on as ever."""
     from whatifs import notify as NT, publish as PUB
     if not S("NATIVE_TEST_REMINDER_ON", bool) or PUB.yt_status(vid) != "public": return
-    wd = _covers(fid)
-    if not all(os.path.isfile(os.path.join(wd, f"cover{n}.jpg")) for n in (1, 2)): return
-    NT.send("ab_ready", f"Optional, about one minute: YouTube can show both covers of '{_title(fid)}' to viewers and keep the one they watch more: https://studio.youtube.com/video/{vid}/edit , then Test and Compare (Chrome with Desktop site, or a computer). "
-            "Doing nothing is fine.", [("I started it", f"NATIVETEST {fid}"), ("Leave it", "OK")], episode=fid, dedupe_key=f"ab_ready|{fid}")
+    if any(r.get("dedupe_key") == f"ab_ready|{fid}" for r in store().rows("Owner_Actions")) or _test_offered(fid) or not _both_covers(fid): return
+    links = _thumb_links(fid)
+    if not links: return
+    NT.send("ab_ready", f"Optional, about one minute: YouTube can show both thumbnails of '{_title(fid)}' to viewers and keep the one they watch more: https://studio.youtube.com/video/{vid}/edit , then A/B Testing (Chrome with Desktop site, or a computer). "
+            f"The two thumbnails: {links[0]} and {links[1]} . "
+            "Tap 'I started it', else the pipeline may change the thumbnail later and that ends YouTube's test. Doing nothing is fine.",
+            [("I started it", f"NATIVETEST {fid}"), ("Leave it", "OK")], episode=fid, dedupe_key=f"ab_ready|{fid}")
     note(fid, now, test_told=iso(now))
 
 

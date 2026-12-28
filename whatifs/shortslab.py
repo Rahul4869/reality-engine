@@ -104,7 +104,7 @@ def _done_sets(st, week_key):
         status = str(r.get("status") or "").upper()
         ans = str(r.get("answer") or "").upper()
         ch = str(r.get("channel") or "").lower()
-        answered = status == "ANSWERED" and ch not in ("self", "clock") and ans in ("LINKED", "DONE", "OK", "")
+        answered = status == "ANSWERED" and ch not in ("self", "clock") and (ans in ("LINKED", "DONE", "OK", "") or ans.startswith("NATIVETEST "))
         if key.startswith("linkpack|hit|"):
             hit_ids.add(key[len("linkpack|hit|"):])
         elif key.startswith("end_screen|") and answered:

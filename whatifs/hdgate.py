@@ -293,8 +293,23 @@ def film_cards(now):
         fid, vid = str(r.get("id")), str(r["yt_id"]); key = f"end_screen|{fid}"
         try:
             if _told(key) or (PUB.yt_read(vid).get("privacy") or "") != "public": continue
-            NT.send("end_screen", f"'{r.get('title') or fid}' is public. Optional: its end screen with the next film, about 30 seconds in Studio, then tap Done: https://studio.youtube.com/video/{vid}/edit",
-                    [("Done", "DONE")], episode=fid, default="it stays without an end screen", expires_h=168, dedupe_key=key)
+            links = None
+            if S("NATIVE_TEST_REMINDER_ON", bool):
+                try:
+                    from whatifs import clickrules as CK
+                    links = CK._thumb_links(fid) if CK._both_covers(fid) else None
+                except Exception as x: log(f"long film {fid}: its covers could not be read for the Studio card: {scrub(x)[:120]}", "WARN", fid)
+            if links:
+                text = (f"'{r.get('title') or fid}' is public. Optional, about two minutes in YouTube Studio: https://studio.youtube.com/video/{vid}/edit\n"
+                        "1. Add an end screen with the next film.\n"
+                        f"2. On a computer, under the thumbnail, open A/B Testing and add the two thumbnails: {links[0]} and {links[1]} ; if A/B Testing is not shown there yet, leave it out.\n"
+                        "3. Pin the channel's own comment if there is one.\n"
+                        "Tap All done when finished so the end screen is marked done and the pipeline leaves the A/B test alone, or Only the end screen if you did only step 1. Doing nothing is fine.")
+                buttons, default = [("All done", f"NATIVETEST {fid}"), ("Only the end screen", "DONE")], "it stays without an end screen or a test"
+            else:
+                text = f"'{r.get('title') or fid}' is public. Optional: its end screen with the next film, about 30 seconds in Studio, then tap Done: https://studio.youtube.com/video/{vid}/edit"
+                buttons, default = [("Done", "DONE")], "it stays without an end screen"
+            NT.send("end_screen", text, buttons, episode=fid, default=default, expires_h=168, dedupe_key=key)
             if _told(key) and not PUB.yt_playlist(vid, *SEO.LONG_LIST): log(f"long film {fid}: it could not be put into the long films' list", "WARN", fid)      # only once the card is on record, so it is listed once
         except Exception as x: log(f"long film {fid}: its end-screen card was not looked at: {scrub(x)[:160]}", "WARN")
 
