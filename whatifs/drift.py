@@ -46,7 +46,7 @@ _B = (  # id, what, hosts, guard, when, watch
     ("Q2", "Gemini voice requests a minute", ("generativelanguage.googleapis.com",), "fn:whatifs.tts_gemini.synth", "call", "guard"),
     ("Q3", "Sheets requests a minute", ("sheets.googleapis.com",), "fn:whatifs.core.SheetStore._req", "call", "guard"),
     ("K1", "The Google sign-in for YouTube, Sheets, Drive and Gmail", ("oauth2.googleapis.com",), "fn:whatifs.preflight.run", "preflight", "S8"),
-    ("K2", "Keys in the expiry calendar with no date", ("api.github.com",), "fn:whatifs.caretaker.expiry_check", "weekly", "S8"),
+    ("K2", "Keys in the expiry calendar with no date", ("api.github.com", "business.facebook.com"), "fn:whatifs.caretaker.expiry_check", "weekly", "S8"),
     ("K3", "The Meta Page key", ("graph.facebook.com",), "fn:whatifs.manage._meta_ids", "weekly", "S8"),
     ("K4", "Plan and credit end dates", (), "fn:whatifs.caretaker.expiry_check", "daily", "guard"),
     ("F1", "fal clip models, the hero and living models, the model ladders", ("fal.ai", "api.fal.ai", "queue.fal.run"), "fn:whatifs.steward.next_candidate", "weekly", "S9"),
@@ -128,6 +128,11 @@ def alarm(row, status, note, now=None, blinds=1):
     if status == "blind":
         return NT.send("watch_blind", f"An outside check could not look twice in a row: {row['what']} ({row['id']}): {note}. Nothing was changed; "
                        "the pipeline looks again by itself on its next run.", default="it is tried again next week", expires_h=24 * 7, dedupe_key=key)      # v12 DRIFT S10 (test 2: every card of this file has a default)
+    # The Meta publishing keys have their own standing renewal cards.
+    if row.get("id") == "K3" and note.startswith("META_PAGE_KEY is no longer valid"):
+        return None
+    if row.get("id") == "K2" and note.startswith("WA_TOKEN is no longer valid"):
+        return None
     t = TIERS.get(row.get("id"))
     return NT.send(row["kind"], f"Something outside changed: {row['what']} ({row['id']}): {note}", dedupe_key=key, **({"tier": t, "urgent": t == "now"} if t else {}), default=ALARM_DEFAULTS.get(row.get("id"), "nothing changes"), expires_h=24 * 7)      # RULINGS_DRIFT10 2 (c): every card of this file has a default and closes by his silence
 
@@ -1675,51 +1680,83 @@ def _gh_get(token):
     r = requests.get("https://api.github.com/rate_limit", headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}, timeout=30)
     return r.status_code, {str(k).lower(): v for k, v in r.headers.items()}
 
-def _meta_debug(token):
-    """Meta's debug_token on the token itself (free): (status code, its `data`). The token goes only into the request Meta's endpoint asks for."""
+def _meta_debug(token, app_access=None):
+    """Ask Meta about a key using the access key of the app that issued it."""
     import requests
     from whatifs.core import FAKE
     if FAKE: raise RuntimeError("fake mode: no live look")
-    r = requests.get(f"https://graph.facebook.com/{S('META_GRAPH_VERSION')}/debug_token", params={"input_token": token, "access_token": token}, timeout=30)
-    try: d = (r.json() or {}).get("data")
-    except ValueError: d = None
-    return r.status_code, d if isinstance(d, dict) else {}
+    from whatifs import meta_keys as MK
+    app_access = app_access or env(MK.APP_ACCESS[MK.PAGE])
+    if not app_access: return 0, {}
+    r = requests.get(f"https://graph.facebook.com/{S('META_GRAPH_VERSION')}/debug_token",
+                     params={"input_token": token}, headers={"Authorization": f"Bearer {app_access}"}, timeout=30)
+    try: reply = r.json()
+    except ValueError: reply = {}
+    data = reply.get("data") if isinstance(reply, dict) else None
+    return r.status_code, data if isinstance(data, dict) else {}
 
 def _token_end(key, gh, meta):
-    """("read" | "invalid" | "blind", end date YYYY-MM-DD or "", why) for one key. GitHub: the reply header github-authentication-token-expiration
-    (CONFIRM; none = the token has no end date). Meta: is_valid, and the EARLIER of expires_at / data_access_expires_at (CONFIRM; 0 = never)."""
+    """Read one key. GitHub returns a date. Meta returns the earlier timestamp, ignoring zero."""
     tok = env(key)
     if key.startswith("GH_"):
         code, h = gh(tok)
         if code != 200: return "blind", "", f"GitHub answered {code}"
         return "read", str((h or {}).get("github-authentication-token-expiration") or "").strip()[:10], ""
-    code, d = meta(tok)
-    if code != 200 or "is_valid" not in (d or {}): return "blind", "", f"Meta's debug_token answered {code}"
-    if not d.get("is_valid"): return "invalid", "", ""
-    ends = sorted(int(d.get(f) or 0) for f in ("expires_at", "data_access_expires_at") if int(d.get(f) or 0) > 0)
-    return "read", dt.datetime.fromtimestamp(ends[0], dt.timezone.utc).strftime("%Y-%m-%d") if ends else "", ""
+    if meta is None:
+        from whatifs import meta_keys as MK
+        app_access = env(MK.APP_ACCESS[key]) if key in MK.APP_ACCESS else tok
+        if not app_access:
+            return "blind", "", "Give this check its app access key in GitHub Actions settings"
+        code, d = _meta_debug(tok, app_access)
+    else:
+        code, d = meta(tok)
+    if (d or {}).get("is_valid") is False: return "invalid", "", ""
+    if code != 200 or (d or {}).get("is_valid") is not True: return "blind", "", f"Meta answered {code}"
+    ends = [int(d.get(field) or 0) for field in ("expires_at", "data_access_expires_at")]
+    first = min((end for end in ends if end > 0), default=0)
+    return "read", dt.datetime.fromtimestamp(first, dt.timezone.utc) if first else "", ""
 
 def probe_tokens(keys=TOKEN_KEYS, gh=None, meta=None):
-    """Step 24 (book row K2, weekly, free): every SET key of `keys` is read where it was made - its end date goes onto its Expiry_Calendar row
-    (caretaker.expiry_check cards it at 14 and 3 days); a key read with NO end date tags its row noend (review change 12: caretaker.mark_noend);
-    a Meta key no longer valid = "changed" -> the alarm `expiry` at tier "now" at once (run -> alarm, TIERS). No key reaches a log or a note."""
-    from whatifs import caretaker as CT
-    gh, meta = gh or _gh_get, meta or _meta_debug
+    """Read the configured keys for the weekly check and keep their dates and validity."""
+    from whatifs import caretaker as CT, meta_keys as MK
+    gh = gh or _gh_get
     st = store(); rows = {CT.row_key(r.get("item")): r for r in st.rows("Expiry_Calendar")}
+    if any(key in MK.ITEMS and key not in rows and env(key) for key in keys):
+        CT.ensure_expiry_seed()
+        rows = {CT.row_key(r.get("item")): r for r in st.rows("Expiry_Calendar")}
     read, bad, blind = [], [], []
     for k in keys:
         if not env(k): continue
         try: how, end, why = _token_end(k, gh, meta)
-        except Exception as e: how, end, why = "blind", "", scrub(e)[:80]
+        except Exception as e: how, end, why = "blind", "", type(e).__name__
         if how == "blind": blind.append(f"{k}: {why}"); continue
-        if how == "invalid": bad.append(k); continue
-        read.append(k); r = rows.get(k)
+        r = rows.get(k)
+        if how == "invalid":
+            bad.append(k)
+            if k in MK.ITEMS:
+                MK.mark_dead(k, r)
+                MK.remind(k, MK.row_for(k), now_utc())
+            continue
+        read.append(k)
         if r is None: continue
+        if k in MK.ITEMS:
+            MK.observed(k, r, end)
+            continue
+        if isinstance(end, dt.datetime): end = end.date().isoformat()
         if end and r.get("expires") != end: st.update("Expiry_Calendar", "item", r["item"], {"expires": end})
         elif not end and "noend" not in str(r.get("reminded") or "").split(","): CT.mark_noend(st, r)
-    if bad: return "changed", "; ".join(f"{k} is no longer valid at Meta - make it again: {(rows.get(k) or {}).get('renew') or 'Business Settings -> System users'}" for k in bad)
+    if bad:
+        invalid = []
+        for k in bad:
+            note = f"{k} is no longer valid at Meta"
+            if k not in MK.ITEMS:
+                how = (rows.get(k) or {}).get("renew") or "Business Settings -> System users"
+                note += f" - make it again: {how}"
+            invalid.append(note)
+        return "changed", "; ".join(invalid)
     if not read: return "blind", "; ".join(blind) or f"no key of {', '.join(keys)} is set here"
     return "ok", f"read {', '.join(read)}" + (f"; blind: {'; '.join(blind)}" if blind else "")
+
 
 def probe_page_key(gh=None, meta=None):
     """Book row K3 (weekly, free): probe_tokens on the Meta Page key (META_PAGE_KEY) alone."""
