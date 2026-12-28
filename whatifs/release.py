@@ -1100,7 +1100,12 @@ def _release(sid, path, cov, now):
     st.update("Specials", "id", sid, {"yt_id": yt, "ig": str((recs.get("instagram") or {}).get("native_id") or ""), "fb": str((recs.get("facebook") or {}).get("native_id") or ""),
                                       "status": "POSTED" if yt else f"UPLOAD_WAITING ({str((recs.get('youtube') or {}).get('note') or 'YouTube')[:80]})"})
     if yt and not was:
-        LAD.went_public(sid, yt, now)                                                # the ladder's clock starts when the Short really went public
+        gated_wait = True
+        try:
+            from whatifs import hdgate as HG
+            hrow = HG.row(yt); gated_wait = bool(hrow and hrow.get("state") not in (HG.PUBLIC, HG.CAP))
+        except Exception: gated_wait = True        # unread: not judged public this pass (hdgate.go_public stamps the clock when it opens the film)
+        if not gated_wait: LAD.went_public(sid, yt, now)                                                # the ladder's clock starts when the Short really went public, not when its file went up private
         try: RISK.mark_probe_sent(yt, now)
         except Exception as e: log(f"risk probe mark failed: {scrub(e)[:120]}", "WARN")
     return {"id": sid, "states": states, "yt_id": yt, "receipts": {p: (recs.get(p) or {}).get("receipts") or {} for p in PLATFORMS}}

@@ -2780,14 +2780,19 @@ def cost_restate(cid, usd, **cells):
     def moved(row):      # both counts follow: the month's rupees and the seller's dollars (row_usd)
         p = row.get("provider"); _session[p] = _session.get(p, 0) + inr - float(row.get("inr") or 0)
         if _base["v"] is not None: su = _base["v"].setdefault("s_usd", {}); su[p] = su.get(p, 0) + usd - row_usd(row)
+    def settled_note():    # the pipeline settled this row itself: the copy kept outside the Sheet takes the new figure too (unwatched.take_settled)
+        try:
+            from whatifs import unwatched as UNW; UNW.take_settled(cid, inr, usd)
+        except Exception: pass
     with _clock:
         row = next((r for r in _cost_buf if r.get("cid") == cid), None)
-        if row is not None: moved(row); row.update(cells); return True
+        if row is not None: moved(row); row.update(cells); settled_note(); return True
     try:
         row = next((r for r in store().rows("Cost_Log") if str(r.get("cid") or "") == str(cid)), None)
         if row is None or not store().update("Cost_Log", "cid", cid, cells): return False
     except Exception as e: log(f"a cost row could not take its true price ({scrub(e)[:100]}): it stays at its most", "WARN"); return False
     with _clock: moved(row)
+    settled_note()
     return True
 COSTS_STAND = []      # called when a job's cost rows stand in the Sheet (whatifs/outbook.py puts its own in): core imports no module of the makers, the repair job loads core alone
 _cost_unsure = set()      # JOB 19 (6): ids of rows whose append failed - it may have been written (the answer lost): they are looked up before they are written again

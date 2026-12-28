@@ -1406,6 +1406,9 @@ def _later_settle(row, usd, toks=None, basis="measured_batch"):
     if _later_booked(row) is None: cost(f"claude_{row.get('family') or 'opus'}", "anthropic", t.get("out", 0), usd, row.get("episode_id"), role=row.get("role"), model=row.get("model"), cid=_later_cid(row), **more)
     else: store().update("Cost_Log", "cid", _later_cid(row), dict(more, inr=round(usd * S("USD_INR", float), 2), usd=round(float(usd), 6), units=t.get("out", 0)))
     flush_costs(); refresh_spend(); FIN.forget()
+    try:
+        from whatifs import unwatched as UNW; UNW.take_settled(_later_cid(row), round(float(usd) * S("USD_INR", float), 2), round(float(usd), 6))   # the kept copy takes the settled figure in the same step: no false "made smaller" card
+    except Exception: pass
 
 def _later_close(row, state, basis="batch_unbilled"):
     """An order that gave no answer and was not billed."""

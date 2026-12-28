@@ -119,8 +119,21 @@ def _answers():
 NOW = {}      # the paper this job writes
 
 
+def _hour(prompt, system):
+    """A valid answer for the joined film's writer (step "hour"), with as many bridges as the ask names: one bridge between each pair of its stories."""
+    n = max([int(x) for x in re.findall(r"(?m)^STORY (\d+):", str(prompt or ""))] or [0])
+    m = re.search(r"\.\.\. (\d+) of them", str(system or ""))
+    bridges = int(m.group(1)) if m else max(0, n - 1)
+    if n < 2: n = bridges + 1
+    bridge = ["He keeps that one thought and takes it along to bed.", "Then a new thing waits for him."]
+    return json.dumps({"bridges": [list(bridge) for _ in range(bridges)],
+                       "end": ["Now you saw the kettle keep its promise to the man.", "Which would you keep, the kettle or the spoon?"],
+                       "choice": [1, n], "names": ["The Kettle", "The Spoon"]})
+
+
 def answer(key, prompt, system):
     """What the practice writer or reader says to one of the long film's own steps, or None: the call itself goes the real road, with its money and its half-price orders."""
+    if str(key) == "comic_hour": return _hour(prompt, system)
     if not str(key).startswith("comic_") or not NOW.get("says"):
         return None
     said = NOW["says"](key, prompt, step=str(key)[6:], system=system)

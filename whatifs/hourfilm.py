@@ -184,7 +184,9 @@ def word_faults(w, n):
     from whatifs import clickrules as CK, comicwrite as CW, filmlaws as FL, wordcheck as WC
     if not isinstance(w, dict): return ["the answer is no JSON object"]
     br = w.get("bridges")
-    if not isinstance(br, list) or len(br) != n - 1: return [f"there must be {n - 1} bridges"]
+    if not isinstance(br, list) or len(br) != n - 1:
+        got = len(br) if isinstance(br, list) else 0
+        return [f"there must be {n - 1} bridges, you gave {got}: " + (f"bridge {got + 1} to {n - 1} are missing" if got < n - 1 else f"{got - n + 1} too many")]
     F, every = [], []
     for what, lines in [*[("bridge", x) for x in br], ("end", w.get("end"))]:
         if not isinstance(lines, list) or not lines or not all(isinstance(x, str) and x.strip() for x in lines): F.append(f"the {what} is not a list of lines"); continue
@@ -208,15 +210,21 @@ def _write(p, films):
     from whatifs import comicwrite as CW, drift as DR, models as M
     n = len(films); one, two = (i + 1 for i in p["best"]); role = CW.ROLE["words"][0]; prompt = _told(films)
     system = CW._system(ASK % dict({k: "%d to %d" % v for k, v in WORDS.items()}, n=n, b=n - 1, one=one, two=two, name=NAME_MOST, line=CW.LINE_MOST))
+    w = None
     while int(p.get("tries") or 0) < TRIES:
-        SF._clock(MINUTES["words"]); msg = prompt + (CW.AGAIN.format(why=p["why"]) if p.get("why") else ""); mt = CW.sized(role, WRITE_INR, system, msg)
+        SF._clock(MINUTES["words"]); msg = prompt + (CW.AGAIN.format(why=p["why"]) if p.get("why") else "")
+        if int(p.get("tries") or 0) == TRIES - 1:      # the third asking: the exact list of what is missing, not the same words again
+            got = len(w["bridges"]) if isinstance(w, dict) and isinstance(w.get("bridges"), list) else 0
+            missing = [f"bridge {k}" for k in range(got + 1, n)] or [f"bridge {n} onwards is one too many"]
+            msg += "\nWHAT IS MISSING, exactly: " + ", ".join(missing) + "."
+        mt = CW.sized(role, WRITE_INR, system, msg)
         _pays(p, "its new words", CW.most(role, system, msg, mt), voice_inr(LETTERS) + draw_inr())
         p["tries"] = int(p.get("tries") or 0) + 1; _sent(p, "words")
         try: w = CW._json(CW._door(role, msg, system=system, max_tokens=mt, episode=p["id"], step="hour")); bad = word_faults(w, n)
-        except (M.Truncated, ValueError) as e: bad = [scrub(e)[:160]]
+        except (M.Truncated, ValueError) as e: w = None; bad = [scrub(e)[:160]]
         except RuntimeError as e:
             if DR.away(e) or isinstance(e, M.LaneClosed) or re.search(r"monthly budget cap|\bno \w+ today\b", str(e), re.I): p["tries"] -= 1; _back_in(p); raise Waits(f"the writer did not answer ({scrub(e)[:120]})")
-            bad = [scrub(e)[:160]]
+            w = None; bad = [scrub(e)[:160]]
         if not bad: return w
         p["why"] = "; ".join(bad)[:300]; _back_in(p)
     raise Held(f"its new words did not pass the word checks in {TRIES} tries ({str(p.get('why'))[:160]})")
