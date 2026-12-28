@@ -106,6 +106,22 @@ def told(w):
     d = os.path.join(L.ROOT, "whatifs", "data", "story"); js = lambda *p: json.load(open(os.path.join(d, *p), encoding="utf-8"))
     return [(r.get("short_id"), r.get("id")) for r in w.rows("Stories") if r.get("kind") == "story"], [js("first", n)["id"] for n in js("first.json")["stories"]]
 
+def in_their_turn(first, settings):
+    """The first list as the road takes it (storyshort.first): in its order; while WORLDS_ON, a story whose world was among the last three taken waits for its turn (worlds.take, 27 Dec 2026). Files alone are read."""
+    from whatifs import core, storyshort as ST, worlds as W
+    on = next((str(r.get("value")) for r in settings or () if r.get("key") == "WORLDS_ON" and str(r.get("value") or "").strip()), core.DEFAULTS["WORLDS_ON"][0])
+    if on.strip().upper() != "TRUE": return list(first)
+    from tools import livesim as L
+    d = os.path.join(L.ROOT, "whatifs", "data", "story"); js = lambda *p: json.load(open(os.path.join(d, *p), encoding="utf-8"))
+    stories = {x["id"]: ST.read(x) | {"id": x["id"]} for x in (js("first", n) for n in js("first.json")["stories"])}      # as storyshort.first_list reads them
+    ready = [stories[i] for i in first if i in stories]; taken, out = [], []
+    kept, W._promoted = W._promoted, lambda: {}      # the worlds of the files alone: asking for the promoted ones would open a store
+    try:
+        while ready:
+            st = W.take(ready, list(reversed(taken))); ready.remove(st); out.append(st["id"]); taken.append({k: st.get(k) for k in ("title", "well", "power", "core")})      # what storyshort.past gives of a told story
+    finally: W._promoted = kept
+    return out
+
 def story(life, sp, D):
     """The story road's own promises: each story stands once (one whose film the judge refused, seen by nobody, may be made once more: storyshort.first), the first list in its order and before any other, and nothing
     of the older road is begun or bought for a Short."""
@@ -113,6 +129,7 @@ def story(life, sp, D):
     w = life.world; rows, first = told(w); made = {r["id"]: str(r.get("status") or "") for r in sp if str(r.get("made") or "").strip()}; mine = [s for i, s in rows if i in made]; stand = [s for i, s in rows if i in made and not made[i].startswith("FILE_HELD")]
     for s in {s for s in mine if stand.count(s) > 1 or mine.count(s) > 2}: life.brk("story", f"the story '{s}' was made more than once")
     mine = list(dict.fromkeys(s for _i, s in rows)); n = len([s for s in mine if s in first])
+    first = in_their_turn(first, w.rows("Settings"))
     if mine[:n] != first[:n]: life.brk("story", f"the stories did not come in the order of the first list ({', '.join(mine[:n + 1])[:90]})")
     for r in sp:
         if str(r.get("ts", "")) >= L.iso(L.RESUME) and not str(r.get("slate") or "").startswith("story:"): life.brk("story", f"a Short of the older road was begun while STORY_ON is TRUE ({r.get('id')})", why=str(r.get("status"))[:60])

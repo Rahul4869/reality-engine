@@ -30,6 +30,14 @@ BASE = 1000.0                                                    # monotonic at 
 
 
 # ------------------------------------------------------------------ the clock of a life
+def held_for_a_fault(crash):
+    """The words of the hold when the job's record says that no film was made because a picture or clip kept its fault after its tries (silence.NO_FILM, storypics.Spoilt); "" for a crash and for every other NO FILM."""
+    try:
+        with open(crash, encoding="utf-8", errors="replace") as f: line = f.readline().strip()
+    except OSError: return ""
+    return line if re.match(r"NO FILM: a fault stays in the (picture|clip) of shot", line) else ""
+
+
 class Clock:
     """The main thread's time, and a time of its own for each worker thread (they wait side by side, as on a real machine; the main thread takes the latest)."""
     def __init__(self, t): self.main = self.top = self.t0 = float(t); self.tls = threading.local(); self.lock = threading.Lock()
@@ -367,7 +375,9 @@ class Life:
         if job.killed == "clock":
             with open(job.log, encoding="utf-8", errors="replace") as f: where = next((x.strip()[12:] for x in f if x.startswith("LIVESIM CUT")), "")
             self.brk("job", f"{job.run['wf']} {job.name}: cut by its {job.timeout}-minute clock", job, why=where)
-        if red and not job.killed: self.brk("job", f"{job.run['wf']} {job.name} ended red", job, why=self.why(job, crash))
+        if red and not job.killed:
+            if held := held_for_a_fault(crash): self.brk("held", f"{job.run['wf']} {job.name}: a film was held for a fault that stayed in it", job, why=held)      # a decision of the pipeline's, no crash (28 Dec 2026)
+            else: self.brk("job", f"{job.run['wf']} {job.name} ended red", job, why=self.why(job, crash))
         self.say_log(f"{job.run['wf']} {job.name} #{job.id}: {(self.t - job.began) / 60:.1f} min, exit {code}{' RED' if red else ''}, {job.asks} asks, {job.real:.1f} s real, {dict(job.hosts.most_common(6))}")
         shutil.rmtree(job.work, ignore_errors=True); g = job.group
         if job.box: self.world.machine_off(job.box, self.t, "failure" if red else "success")
