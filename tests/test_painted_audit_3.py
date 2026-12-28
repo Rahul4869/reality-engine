@@ -201,6 +201,8 @@ def test_safe_worker_substitution_is_reported_on_the_join(painted, monkeypatch, 
     script = {"drawer": "stage", "rows": [], "painted": {"plans": [
         {"secs": 1, "layers": [{"pic": "missing.png"}]}]}}
     v = {"clock": {}, "seconds": 1}
+    # this is about the report on the join; a stand-in in the opening holding the film is tested in test_painted_add
+    monkeypatch.setattr(PF, "SAFE_OPEN_S", 0.0)
     def draw(seg, dest, wd, voice):
         if PF._pics_of(seg["plan"]):
             raise FileNotFoundError("missing.png")

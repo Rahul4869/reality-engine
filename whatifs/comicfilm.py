@@ -22,6 +22,7 @@ FPS, AT_ONCE = 30, 4            # frames a second; scenes drawn at a time (comic
 ROUNDS = 2                      # the check's mends: so many rounds at most, then its no stands
 AGAINS = 2                      # after a no that stands (the check's or the door's): the shots are drawn again and both looks asked once more, so often a film at most
 JOBS_MOST = 12                  # the jobs one film gets
+ORDER_REST_H = 3.0              # after a job whose order is out: the next visit reads it
 REST_H = 24.0                   # after a job that found no money for it
 MINUTES = {"script": 30, "voice": 15, "pictures": 15, "scenes": 40, "sound": 10, "check": 10, "cover": 10, "moments": 10}      # what the job must still have for the step: an ESTIMATE, no film was made yet
 MOOD = {"warm": "TENDER", "cool": "MYSTERY", "candy": "PLAYFUL", "autumn": "TENDER", "night": "MYSTERY", "sea": "EPIC"}      # the palette's music (storysound's moods)
@@ -378,7 +379,7 @@ def _optional(p, name, need, after, reserve=0.0):
 def _masters_wait(p):
     """May the craft masters wait at half price: the writer's half price is on and the film's pictures may wait (its slot is more than 30 h away)."""
     from whatifs import comicwrite as CW, sellers as SL
-    return bool(CW.half_on() and SL.picture_later_on(p))
+    return bool(CW.half_on() and SL.picture_later_on(p) and SL._slot_far(p))
 
 def _forecast_room(p, name, need, between, sec):
     """An addition asks against the dearest later gate as it will really be asked, a mend round's check: what is spent, this, the usual cost of the steps before that gate, and the gate's own need at most with what it keeps (the door and two loud covers)."""
@@ -402,11 +403,11 @@ def _redraw_room(p, sec, painted):
 def _master_room(p, step, sec):
     """One craft master (under Rs 10, made before the drawing): what is paid, its own most and every later step at its usual price stand under the stop; no mend's reserve. Light yields before acting (acting does not count it); the sound ask is never left out."""
     if step == "master_sound": return True
-    from whatifs import besidehit as BH, comicwrite as CW, costguard as CG, loudcover as LC, paintplan as PP, viewer as VW
+    from whatifs import besidehit as BH, comicwrite as CW, costguard as CG, loudcover as LC, paintfilm as PF, paintplan as PP, viewer as VW
     wait = 0.5 if _masters_wait(p) else 1.0
     usual = lambda k: CW.inr(CW.STEP_INR[k]) * wait
     sheets = next((float(x["inr"]) for x in CG.paid_steps("long", seconds=sec, pictures=pictures_most(p), half=half_picture_on(p)) if x["key"] == "painted_sheets"), 0.0)
-    later = CW.inr(PP.SHEETS_INR) * wait + sheets + CW.inr(PP.SHOTS_INR) + usual("master_sound")
+    later = PF.ask_usual(PP.SHEETS_STEP) * wait + sheets + PF.shot_parts() * PF.ask_usual(PP.SHOTS_STEP) + usual("master_sound")
     if step == "master_light": later += usual("master_acting")
     if VW.on() and not p.get("viewer_done"): later += VIEWER_USUAL_INR
     if BH.on(): later += BH.inr()
@@ -1078,6 +1079,12 @@ def bed(script, clock, total, fid, path, rate):
                 laid.append([round(t, 2), eff])
             plan.append({"t": round(t, 3), "name": eff, "whence": "hit", "gain": SOUND_PEAK})
         y = y + np.asarray(room_wave, dtype=np.float64)[:n]
+        marks = SO._power_orders(script, clock) if SO._mark_on() else []
+        for mk in marks:
+            if 0 <= mk["t"] < total:
+                laid.append([round(mk["t"], 2), SO.POWER_MARK])
+                plan.append({"t": round(mk["t"], 3), "name": SO.POWER_MARK, "whence": "power_mark", "gain": SOUND_PEAK * 10 ** (-SO.POWER_MARK_DB / 20.0)})
+                SO.LAST["blows"].append({"t": mk["t"], "name": SO.POWER_MARK, "deep": False, "pitch": 0, "under": 0.0, "gain": 1.0, "x": None, "build": False, "mark": True, "word": mk["word"]})
         SO.LAST.update(plan=sorted(plan, key=lambda e: e["t"]), laid=sorted(laid, key=lambda z: z[0]))
         if rate != SS._SR:
             y = np.interp(np.linspace(0, n - 1, int(n * rate / SS._SR)), np.arange(n), y)
@@ -2127,6 +2134,7 @@ def record(p, script, v, made):
         if faults: more["own_faults"] = faults      # every written scene that stayed plain or failed at the drawer, with its moment's number (w1..w6)
     if isinstance(script.get("skins"), dict) and script["skins"]: more["skins"] = script["skins"]      # the painted skins used and bought for this film, and their price
     if p.get("desk"): more["desk"] = True
+    if p.get("mend_not_taken"): more["mend_not_taken"] = list(p["mend_not_taken"])
     if p.get("move_still"): more["move"] = {**(p.get("move") or {}), "still": p["move_still"]}      # the move law: what could not be made to move still stands in the film's record (27 Dec 2026)
     elif p.get("move"): more["move"] = p["move"]
     paper = script.get("paper") if isinstance(script.get("paper"), dict) else {}
@@ -3005,7 +3013,10 @@ def _film(now, private):
     from whatifs import governor as G, models as M
     p = current() or (begin(now) if room(now) else None); private = private or bool((p or {}).get("desk"))      # a paper of the desk goes up private, whichever job ends it: the desk makes it public
     if not p: return {"ok": False, "skipped": "no idea waits, or the week or the month began its films"}
-    p["jobs"] = int(p.get("jobs") or 0) + 1; p.pop("after", None); _keep(p, now)
+    p["jobs"] = int(p.get("jobs") or 0) + 1; p.pop("after", None)
+    if p.get("pic_since"):      # the hours this film waited for pictures, added up (sellers.PIC_WAIT_MOST_H)
+        p["pic_waited_h"] = round(float(p.get("pic_waited_h") or 0) + max(0.0, (now - parse_iso(p.pop("pic_since"))).total_seconds() / 3600.0), 2)
+    _keep(p, now)
     try:
         if p["jobs"] > JOBS_MOST: raise Held(f"{JOBS_MOST} jobs did not finish it")
         after = "check" if p.get("verdict") else "pictures" if p.get("seconds") and "pictures_left" in p and not int(p["pictures_left"] or 0) else "voice" if p.get("seconds") else "script" if p.get("step") in ("voice", "ready") else ""      # only what is still to pay is held again
@@ -3018,9 +3029,17 @@ def _film(now, private):
             PF._waited(p, scrub(x), now)
         if not str(x).endswith("goes on from here"): p["jobs"] -= 1
         if str(x).startswith("money"): p["after"] = iso(now + dt.timedelta(hours=REST_H))
+        elif isinstance(x, M.BatchLater):      # its order is out: the machines cut Shorts meanwhile
+            p["after"] = iso(now + dt.timedelta(hours=ORDER_REST_H))
+            from whatifs import sellers as SL
+            if isinstance(x, SL.PictureLater): p["pic_since"] = iso(now)
         _keep(p, now); return {"ok": False, "waits": str(x), "id": p["id"]}
     except DoorNo as x: _close(p, f"none: {x}", now); return {"ok": False, "why": str(x), "id": p["id"]}
-    except Held as x: return _none(p, scrub(x)[:200], now)
+    except Held as x:
+        if str(x).startswith("money") and S("PAINTED_ON", bool) and not p.get("painted_fallback") and not _had(p["id"]):      # refused before anything was paid: no idea is burnt by a price
+            p.update(ahead=True, after=iso(now + dt.timedelta(hours=REST_H))); p["jobs"] -= 1; _keep(p, now)
+            return {"ok": False, "waits": scrub(x)[:160], "id": p["id"]}
+        return _none(p, scrub(x)[:200], now)
     except Exception as x:
         from whatifs import drift as DR
         if disk_full(x):

@@ -40,7 +40,7 @@ def _long_script(sec):
 
 
 @pytest.mark.parametrize("sec", [500.0, 525.0])
-def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec):
+def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec, first=False, at_most=False):
     from whatifs import besidehit as BH, comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF, storyvoice as SV, viewer as VW
     for k, v in [("STORY_HALF_PRICE_ON", "TRUE"), ("BATCH_ON", "TRUE"), ("PRICE_BATCH_DISCOUNT", "0.5"), ("PICTURE_HALF_PRICE_ON", "TRUE"),
                  ("MASTERS_ON", "TRUE"), ("FITS_ON", "TRUE"), ("BESIDE_HIT_ON", "TRUE"), ("VIEWER_ON", "TRUE"), ("VIEWER_MENDS_MOST", "2"),
@@ -83,13 +83,21 @@ def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec)
 
     def ask(role, prompt, system="", max_tokens=0, episode=None, step=""):
         called(step or role)
+        if "MEND THESE SHOTS:" in prompt:
+            f = prompt.split("MEND THESE SHOTS:", 1)[1].strip().splitlines()
+            events.append((visit[0], "note", f"faults {len(f)}: " + " | ".join(x[:90] for x in f[:6])))
         if step.startswith("paint_"):
-            spent[0] += CW.inr(18)
+            spent[0] += PF._ask_most(step) if at_most else PF.ask_usual(step)      # each ask at its measured size, or at its most
             if step == "paint_sheets":
                 other_sheets()
                 L = CW.LATER
                 events.append((visit[0], "note", f"sheets asked direct: LATER={None if L is None else (L['paper'], L['urgent'])} wait={CF._masters_wait(p)}"))
-            return paint(role, prompt, system=system, max_tokens=max_tokens, episode=episode, step=step)
+            got = paint(role, prompt, system=system, max_tokens=max_tokens, episode=episode, step=step)
+            if step == "paint_shots" and got.get("shots"):      # the fake writer's last shot ends where the next line begins, as the clock has it
+                rows = json.JSONDecoder().raw_decode(prompt.split("\n", 1)[1])[0]
+                last = got["shots"][-1]
+                last["t1"] = round(2 * rows[-1]["t0"] - rows[-2]["t0"], 3); last["secs"] = round(last["t1"] - last["t0"], 3)
+            return got
         if step.startswith("master_"): spent[0] += CW.inr(CW.STEP_INR[step]); events.append((visit[0], "cost", f"{step} {CW.inr(CW.STEP_INR[step]):.2f}"))
         return master(step)
     monkeypatch.setattr(CW, "_door", ask)
@@ -191,6 +199,9 @@ def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec)
 
     p = PT.seed(f"SCREAL{int(sec)}", road.wd, _long_script(sec))
     p.update(seconds=sec, ahead=True, slot_at=core.iso(core.now_utc() + dt.timedelta(days=3)))
+    if first:      # an empty channel just after Resume: no slot yet, the paper written on the credit (so not "ahead")
+        p.pop("slot_at"); p.update(ahead=False, step="ready")
+        assert CF.half_picture_on(p)
     CF._keep(p, PT.NOW)
     ended = None
     for _ in range(14):
@@ -218,9 +229,18 @@ def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec)
     faulthandler.cancel_dump_traceback_later()
     assert ended and ended.startswith("film done"), ended
     calls = {e[2] for e in events if e[1] == "call"}
-    assert p.get("left_out") in (None, []), p.get("left_out")
+    assert set(p.get("left_out") or []) <= ({"third loud cover", "light master", "acting master"} if at_most else set()), p.get("left_out")
     assert spent[0] <= 450.0, spent[0]
     assert len(p.get("loud_paid") or []) >= 3 and door, (p.get("loud_paid"), door)
     for name in ("door", "loud cover look", "voice", "master_acting", "master_light", "paint_sheets", "picture paint", "paint_shots", "master_sound", "viewer tired", "viewer strips", "beside-hit"):
         assert any(c == name or c.startswith(name) for c in calls), (name, sorted(calls))
     assert not [w for w in warns if "not paid for" in w or "is left out" in w], warns
+
+
+def test_the_first_film_after_resume_is_finished_under_the_stop(road, setting, monkeypatch):
+    test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, 525.0, first=True)
+
+
+@pytest.mark.parametrize("sec", [500.0, 525.0])
+def test_with_every_painter_ask_at_its_most_only_additions_fall(road, setting, monkeypatch, sec):
+    test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec, at_most=True)
