@@ -92,7 +92,7 @@ def _max():
     except Exception: return 14
 
 
-NOT_OFFERED = {"ripple": "roar"}      # 28 Dec 2026: thin glowing rings lie on a painting like a neon circle; the front of pressed air does that job
+NOT_OFFERED = {"ripple": "roar", **dict.fromkeys(("tremble", "fist", "man", "knee", "mouth", "giant"))}      # 28 Dec 2026: bodies are painted, code moves air, water, dust, light; rings and a drum skin lie on a painting like a second film
 
 
 def menu():
@@ -1345,10 +1345,10 @@ def plan(shot, files, sheets_list=None):
                 _p["size"] = 1.06
             layers.append(_p)
         elif "piece" in l:
-            if l["piece"] in NOT_OFFERED:      # a paper that still names it: the front along its way, or nothing
+            if l["piece"] in NOT_OFFERED:      # a paper that still names it: the ripple's way becomes the front of pressed air; anything else is left out
                 a, b = l.get("at"), l.get("to")
-                if not (a and b): layers.extend([PS.piece("sky")] if len(shot.get("layers")) == 1 else []); continue      # a shot with nothing else gets the sky
-                layers.append(PS.piece(NOT_OFFERED[l["piece"]], path=[[a[0], a[1], .03], [b[0], b[1], .2]], go=[[l.get("t0", 0), 0], [l.get("t1", 1), 1]], trench=0, spray=0))
+                if NOT_OFFERED[l["piece"]] and a and b:
+                    layers.append(PS.piece(NOT_OFFERED[l["piece"]], path=[[a[0], a[1], .03], [b[0], b[1], .2]], go=[[l.get("t0", 0), 0], [l.get("t1", 1), 1]], trench=0, spray=0))
             else: layers.append(PS.piece(l["piece"], **{k: v for k, v in l.items() if k not in ("piece", "cover")}))
         elif "poses" in l:
             secs = float(shot.get("secs") or 0); whens = l.get("when") if isinstance(l.get("when"), list) else []
@@ -1430,6 +1430,7 @@ def plan(shot, files, sheets_list=None):
             layers.append(PS.living(pic(l["thing"]), near=l.get("near", .65), green=1 if ground(l["thing"]) == "green" else 0, magenta=1 if ground(l["thing"]) == "magenta" else 0,
                                     size=_size_num(l.get("size", "small")), shift=_at_xy(l.get("at", "centre")), moves=moves))
         else: raise ValueError("a layer is none of place, alive, poses, face, thing, piece")
+    if not layers and shot.get("layers"): layers = [PS.piece("sky")]      # nothing is left of a shot that named only pieces no longer offered
     if shot.get("camera") not in CAMERAS: raise ValueError(f"camera '{shot.get('camera')}' is not in the menu")
     light = shot.get("light")
     light_list = light if isinstance(light, list) else ([{"x0": .2, "x1": .8, "t0": 0, "t1": float(shot.get("secs") or 0), "w": .25, "top": [.5, 0.0], "col": [255, 240, 205], "k": .4}] if light else [])
