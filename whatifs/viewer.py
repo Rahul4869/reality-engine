@@ -38,12 +38,61 @@ def rounds():
     except Exception: return 2
 
 
-def inr(seconds):
-    """The most the viewer's looks can cost: the tired viewer's look a sheet and, TELLS, one look more a sheet for the strips without words, at the page look's price (comiccheck.stills_inr)."""
+LONG_S, OPEN_S, CHARS_A_SECOND = 120.0, 30.0, 20      # L357: in a film over LONG_S the tired viewer gets one picture a second after OPEN_S
+
+
+def shown(n):
+    """L357: which of the n pictures (SAMPLE_FPS a second) the tired viewer is shown."""
+    if n / SAMPLE_FPS <= LONG_S: return list(range(n))
+    return [i for i in range(n) if i / SAMPLE_FPS < OPEN_S or i % SAMPLE_FPS == 0]
+
+
+def look_inr(images, chars, role=None):
+    """The most one look on one road can cost: its words and sheets in, its answer and low thinking out."""
+    from whatifs import models as M
+    role = role or M.VISION_ROLES[0]
+    pin, pout = M._gem_prices(role, M.model(role))[:2]
+    tin = M._gem_in_most(SYSTEM, "x" * int(chars), images=[("image/jpeg", "")] * int(images))
+    return (tin * float(pin) + (4000 + M.THINK_ROOM_BY_EFFORT["low"]) * float(pout)) / 1e6 * S("USD_INR", float)
+
+
+def inr(seconds, rows=0, only_s=None):
+    """L357: the most the viewer's first road can cost, exactly the looks measure() asks: the tired viewer's two halves of the film, each one question with its sheets, and one look of the stranger without words over all strips; only_s = a second round: one look over so many mended seconds."""
     try:
-        from whatifs import comiccheck as CC
-        return 2 * math.ceil(max(0.0, float(seconds)) * SAMPLE_FPS / PER_SHEET) * CC.stills_inr()
+        seconds = max(0.0, float(seconds))
+        if only_s is not None:
+            n = len(shown(math.ceil(max(0.0, float(only_s)) * SAMPLE_FPS))) if only_s > 0 else 0
+            return look_inr(math.ceil(n / PER_SHEET), 1000 + only_s * CHARS_A_SECOND) if n else 0.0
+        all_ = shown(math.ceil(seconds * SAMPLE_FPS))
+        first = sum(1 for i in all_ if i / SAMPLE_FPS < seconds / 2)
+        most = sum(look_inr(math.ceil(n / PER_SHEET), 1000 + seconds / 2 * CHARS_A_SECOND) for n in (first, len(all_) - first) if n)
+        if rows: most += look_inr(math.ceil(rows / STRIPS_PER_SHEET), 1000)
+        return most
     except Exception: return 0.0
+
+
+def intervals_of(rows, clock):
+    """[(from, to, row)] of the rows on the voices' clock."""
+    try:
+        from whatifs import wholelook as WL
+        out = [(a, b, i) for i, (a, b) in enumerate(WL._intervals(rows, clock))]
+        if len(out) != len(rows): raise ValueError("row intervals do not match the rows")
+        return out
+    except Exception:
+        total = float(((clock or {}).get("words") or [{}])[-1].get("t1") or 0.0); step = total / max(1, len(rows))
+        return [(i * step, (i + 1) * step, i) for i in range(len(rows))]
+
+
+def _asker(more=None):
+    """The viewer's road: the first of models.VISION_ROLES; the second only where the first brought nothing and more(its price) says there is room."""
+    from whatifs import models as M
+    def ask(system, prompt, images, episode):
+        think = M.THINK_ROOM_BY_EFFORT["low"]
+        a = M.ask_vision(system, prompt, images, episode=episode, roles=M.VISION_ROLES[:1], think=think)
+        if a is None and more and M.VISION_ROLES[1:2] and more(look_inr(len(images), len(system) + len(prompt), M.VISION_ROLES[1])):
+            a = M.ask_vision(system, prompt, images, episode=episode, roles=M.VISION_ROLES[1:2], think=think)
+        return a
+    return ask
 
 
 def instruction(why):
@@ -329,25 +378,20 @@ def words_between(clock, a, b):
 
 
 def ask_sheets(thumbs, secs, texts, ep, ask=None):
-    """The viewer's answer over every sheet: the same road as the other picture looks (models.ask_vision, its cost under the film's id), each sheet with its seconds and the words spoken there. `ask(system, prompt, images, episode)` may stand in (a test's fake)."""
-    if ask is None:
-        from whatifs import models as M
-        ask = lambda system, prompt, images, episode: M.ask_vision(system, prompt, images, episode=episode)
-    swipe, strong = [], []
-    for k in range(0, len(thumbs), PER_SHEET):
-        part, psecs = list(thumbs[k:k + PER_SHEET]), list(secs[k:k + PER_SHEET])
-        if not part: continue
-        text = " ".join(str(t or "") for t in (texts or [])[k:k + PER_SHEET] if str(t or "").strip())
-        prompt = (f"{QUESTION}\nAnswer as JSON: {{\"swipe\": [{{\"from\": <second>, \"to\": <second>, \"why\": \"<why>\"}}], "
-                  f"\"strongest\": [<second>, <second>, <second>]}}\n"
-                  f"PICTURES: {len(part)} pictures, two a second, each numbered with its second ({psecs[0]:g} to {psecs[-1]:g} seconds).\n"
-                  f"WORDS SPOKEN THERE: {text or '(no words)'}")
-        try: got = said_of(ask(SYSTEM, prompt, [_sheet_b64(sheet_of(part, psecs))], ep))
-        except Exception as x: log(f"viewer: one sheet was not looked at ({scrub(x)[:120]})", "WARN", ep); continue
-        swipe += got["swipe"]
-        for s in got["strongest"]:
-            if s not in strong: strong.append(s)
-    return {"swipe": swipe, "strongest": strong[:3]}
+    """The viewer's answer over one stretch of the film in ONE question (L357): its sheets together, each picture numbered with its second, the words spoken there. `ask(system, prompt, images, episode)` may stand in (a test's fake)."""
+    ask = ask or _asker()
+    thumbs, secs = list(thumbs), list(secs)
+    if not thumbs: return {"swipe": [], "strongest": []}
+    images = [_sheet_b64(sheet_of(thumbs[k:k + PER_SHEET], secs[k:k + PER_SHEET])) for k in range(0, len(thumbs), PER_SHEET)]
+    text = " ".join(str(t or "") for t in texts or [] if str(t or "").strip())
+    prompt = (f"{QUESTION}\nAnswer as JSON: {{\"swipe\": [{{\"from\": <second>, \"to\": <second>, \"why\": \"<why>\"}}], "
+              f"\"strongest\": [<second>, <second>, <second>]}}\n"
+              f"PICTURES: {len(thumbs)} pictures on {len(images)} sheets in order, each numbered with its second ({secs[0]:g} to {secs[-1]:g} seconds).\n"
+              f"WORDS SPOKEN THERE: {text or '(no words)'}")
+    try: got = said_of(ask(SYSTEM, prompt, images, ep))
+    except Exception as x:
+        log(f"viewer: the sheets were not looked at ({scrub(x)[:120]})", "WARN", ep); return {"swipe": [], "strongest": []}
+    return {"swipe": got["swipe"], "strongest": got["strongest"][:3]}
 
 
 # ------------------------------------------------------------------ the viewer without words: three pictures a row
@@ -413,37 +457,32 @@ def strips_of(answer, given):
 
 
 def ask_strips(strips, ep, ask=None):
-    """The stranger without words over every strip: one look more a sheet (STRIPS_PER_SHEET strips a
-    look), three pictures in a line a row, numbered, without the spoken words, the title or the story.
+    """The stranger without words over every strip in ONE question (L357): sheets of STRIPS_PER_SHEET
+    strips, three pictures in a line a row, numbered, without the spoken words, the title or the story.
     `ask(system, prompt, images, episode)` may stand in (a test's fake)."""
-    if ask is None:
-        from whatifs import models as M
-        ask = lambda system, prompt, images, episode: M.ask_vision(system, prompt, images, episode=episode)
+    ask = ask or _asker()
     strips = [(int(r), list(t or [])) for r, t in strips or [] if isinstance(r, int) and t]
-    told, nothing, saw = {}, set(), {}
-    for k in range(0, len(strips), STRIPS_PER_SHEET):
-        part = strips[k:k + STRIPS_PER_SHEET]; given = [r for r, _t in part]
-        prompt = (f"{STRIP_QUESTION}\nAnswer as JSON: {{\"strips\": [{{\"row\": <row>, \"want\": \"...\", \"does\": \"...\", \"changes\": \"...\"}}], "
-                  f"\"nothing\": [<row>, ...]}}\n"
-                  f"STRIPS: {len(part)} numbered strips, three pictures in a line (first, middle, last), numbered by their row: {', '.join(map(str, given))}.")
-        try: got = strips_of(ask(STRIP_SYSTEM, prompt, [_sheet_b64(strip_sheet(part))], ep), given)
-        except Exception as x: log(f"viewer: one strip sheet was not looked at ({scrub(x)[:120]})", "WARN", ep); got = {"told": {}, "nothing": list(given), "saw": {}}
-        told.update(got["told"]); nothing.update(got["nothing"]); saw.update(got["saw"])
-    return {"told": told, "nothing": sorted(nothing - set(told)), "saw": saw}
+    if not strips: return {"told": {}, "nothing": [], "saw": {}}
+    given = [r for r, _t in strips]
+    images = [_sheet_b64(strip_sheet(strips[k:k + STRIPS_PER_SHEET])) for k in range(0, len(strips), STRIPS_PER_SHEET)]
+    prompt = (f"{STRIP_QUESTION}\nAnswer as JSON: {{\"strips\": [{{\"row\": <row>, \"want\": \"...\", \"does\": \"...\", \"changes\": \"...\"}}], "
+              f"\"nothing\": [<row>, ...]}}\n"
+              f"STRIPS: {len(strips)} numbered strips on {len(images)} sheets, three pictures in a line (first, middle, last), numbered by their row: {', '.join(map(str, given))}.")
+    try: return strips_of(ask(STRIP_SYSTEM, prompt, images, ep), given)
+    except Exception as x:
+        log(f"viewer: the strips were not looked at ({scrub(x)[:120]})", "WARN", ep)
+        return {"told": {}, "nothing": [], "saw": {}}
 
 
-def measure(path, script, clock, ep, ask=None):
+def measure(path, script, clock, ep, ask=None, only=None, more=None):
     """One look at a drawn and voiced film: the stranger without words (TELLS strips, before the tired
     viewer's question), the tired viewer and code beside them. {"code", "said", "strips", "shares", "mend",
-    "back", "lame", "strongest", "seconds"}; mend, back and lame as in plan()."""
+    "back", "lame", "strongest", "seconds"}; mend, back and lame as in plan(). only = the rows of a
+    second round (L357): one tired look over those stretches alone, no strips, nothing named outside
+    them. more(rupees) -> may the second road be bought."""
     rows = (script or {}).get("rows") or []
-    try:
-        from whatifs import wholelook as WL
-        intervals = [(a, b, i) for i, (a, b) in enumerate(WL._intervals(rows, clock))]
-        if len(intervals) != len(rows): raise ValueError("row intervals do not match the rows")
-    except Exception:
-        total = float(((clock or {}).get("words") or [{}])[-1].get("t1") or 0.0); step = total / max(1, len(rows))
-        intervals = [(i * step, (i + 1) * step, i) for i in range(len(rows))]
+    ask = ask or _asker(more)
+    intervals = intervals_of(rows, clock)
     thumbs = frames_of(path)
     secs = [i / SAMPLE_FPS for i in range(len(thumbs))]
     def row_at(t):
@@ -460,10 +499,24 @@ def measure(path, script, clock, ep, ask=None):
     def thumb_at(t):
         return thumbs[min(len(thumbs) - 1, max(0, int(float(t) * SAMPLE_FPS)))] if thumbs else None
     strips = [(i, [thumb_at(a), thumb_at((a + b) / 2), thumb_at(b - 1.0 / SAMPLE_FPS)])
-              for a, b, i in intervals if b - a > 1.2 and thumbs]
+              for a, b, i in intervals if b - a > 1.2 and thumbs and only is None]
     got_strips = ask_strips(strips, ep, ask=ask) if strips else {"told": {}, "nothing": [], "saw": {}}
-    texts = [words_between(clock, t, t + 1.0 / SAMPLE_FPS) for t in secs]
-    said = ask_sheets(thumbs, secs, texts, ep, ask=ask)
+    see = shown(len(thumbs))
+    if only is not None: see = [i for i in see if row_at(secs[i]) in only]
+    total = len(thumbs) / SAMPLE_FPS
+    halves = [see] if only is not None else [[i for i in see if secs[i] < total / 2], [i for i in see if secs[i] >= total / 2]]
+    answers = []
+    for part in halves:
+        if not part: continue
+        ends = [secs[j] for j in part[1:]] + [secs[part[-1]] + 1.0]
+        texts = [words_between(clock, secs[i], min(e, secs[i] + 1.0)) for i, e in zip(part, ends)]
+        answers.append(ask_sheets([thumbs[i] for i in part], [secs[i] for i in part], texts, ep, ask=ask))
+    strong = []
+    for k in range(3):
+        for a in reversed(answers):      # the second half first: the highest moment sits late
+            for x in a["strongest"][k:k + 1]:
+                if x not in strong: strong.append(x)
+    said = {"swipe": [x for a in answers for x in a["swipe"]], "strongest": strong[:3]}
     code = code_stretches(samples)
     shares, film_move = [None] * len(rows), None
     try:
@@ -472,6 +525,9 @@ def measure(path, script, clock, ep, ask=None):
         shares = list(got_m.get("rows") or shares); film_move = {"share": got_m["share"], "moments": got_m["moments"]}
     except Exception as x: log(f"viewer: the rows' own motion was not measured ({scrub(x)[:120]})", "WARN", ep)
     got = plan(code, said, intervals, rows, got_strips, shares)
+    if only is not None:
+        got = {"mend": [m for m in got["mend"] if set(m["rows"]) & set(only)], "back": [x for x in got["back"] if x["row"] in only],
+               "lame": [x for x in got["lame"] if x["row"] in only]}
     return {"code": code, "said": said, "strips": got_strips, "shares": shares, "mend": got["mend"], "back": got["back"],
             "lame": got["lame"], "strongest": said["strongest"], "move": film_move,
             "seconds": len(thumbs) / SAMPLE_FPS}

@@ -498,6 +498,41 @@ def _row_for_shot(script, paper, i):
     return {"n": i + 1, "line": i, "who": "", "place": ""}
 
 
+def _ask_masters(p, script, v, wd, crafts, one_craft):
+    """The craft masters of one visit, in one order at half price while the film may wait (two asks, one order); a film that may not wait asks direct where there is room. An order that is out raises models.BatchLater and is read by a later visit."""
+    from whatifs import comicfilm as CF, comicwrite as CW, models as M
+    painted = script["painted"]
+    cache = painted["masters"]
+    sec = float(p.get("seconds") or (v or {}).get("seconds") or CF.ORDER_S[1])
+    todo = []
+    for craft in crafts:
+        if cache.get(craft + "_done"): continue
+        if cache.get(craft + "_ordered") or CF._master_room(p, "master_" + craft, sec): todo.append(craft)      # an order that is out has its room
+        else: cache[craft + "_done"] = True
+    if not todo: return
+
+    def one(k):
+        try:
+            return one_craft(todo[k])
+        except M.BatchLater:
+            raise
+        except Exception:
+            return None
+    try:
+        with CW.half_price(p["id"], urgent=not CF._masters_wait(p)):
+            answers = CW.in_one_order(len(todo), one)
+    except M.BatchLater:
+        for craft in todo: cache[craft + "_ordered"] = True
+        _dump(p, script, wd)
+        CF._back_in(p)
+        raise
+    for craft, ans in zip(todo, answers):
+        if craft != "sound": cache[craft] = ans
+        cache[craft + "_done"] = True
+    _dump(p, script, wd)
+    CF._back_in(p)
+
+
 def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     """After the voices and the clock, in the place of the stage's own steps: the painter's sheets asked, bought one by one inside the film's purse (each kept at once, so a killed job pays nothing twice), cut and measured; then the shots asked with the clock. All of it stands in script["painted"] = {"sheets", "fields": {name: {"pic", points}}, "shots", "plans"} and is stored. None = the way back (script["painted"] is None, the stage way is taken)."""
     if not wanted(p, script):
@@ -522,20 +557,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     cache = painted.get("masters") if isinstance(painted.get("masters"), dict) else {}
     painted["masters"] = cache
     if MA.on() and not painted.get("sheets"):
-        for craft in ("acting", "light"):
-            if cache.get(craft + "_done"):
-                continue
-            if not CF._master_room(p, "master_" + craft, float(p.get("seconds") or v.get("seconds") or CF.ORDER_S[1])):
-                cache[craft + "_done"] = True
-                continue
-            try:
-                ans = MA.acting(paper, _purse(p, "voice"), ask) if craft == "acting" else MA.light(script, paper, _purse(p, "voice"), ask)
-            except Exception:
-                ans = None
-            cache[craft] = ans
-            cache[craft + "_done"] = True
-            _dump(p, script, wd)
-            CF._back_in(p)
+        _ask_masters(p, script, v, wd, ("acting", "light"), lambda craft: MA.acting(paper, _purse(p, "voice"), ask) if craft == "acting" else MA.light(script, paper, _purse(p, "voice"), ask))
     master_notes = {"acting": cache.get("acting"), "light": cache.get("light")}
     if not painted.get("sheets"):
         if "ask-sheets" in lost:
@@ -746,16 +768,12 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         painted["shots"] = [dict(s) if isinstance(s, dict) else s for s in shots or ()]
         _dump(p, script, wd)      # the paid shots are kept before any plan is made: a killed job asks them once
         CF._back_in(p)
-    if MA.on() and not cache.get("sound_done") and CF._master_room(p, "master_sound", float(p.get("seconds") or v.get("seconds") or CF.ORDER_S[1])):
-        try:
+    if MA.on():
+        def hear(_craft):
             heard = MA.sound(painted.get("shots") or [], _purse(p, "voice"), ask, paper)
-        except Exception:
-            heard = None
-        cache["sound_done"] = True
-        if heard is not None:
-            painted["shots"] = heard
-        _dump(p, script, wd)
-        CF._back_in(p)
+            if heard is not None: painted["shots"] = heard
+            return None
+        _ask_masters(p, script, v, wd, ("sound",), hear)
     shots = painted.get("shots") or []
     times = shot_times(script, v)
     plans = []
