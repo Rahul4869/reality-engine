@@ -352,6 +352,10 @@ def make(p, script, wd, ref=None):
             ideas_list = kept.get("ideas") if isinstance(kept, dict) else kept
         except Exception: ideas_list = []
     if not ideas_list and not p.get("loud_ideas_lost"):
+        asks = CF._loud_left_inr(p, least=True) + CF.door_inr(float(p.get("seconds") or CF.ORDER_S[1]))
+        if not p.get("door") and not p.get("loud_paid") and CF._had(p["id"]) + asks > CF.stop(p, "check") + 1e-9:
+            p.setdefault("flags", {})["oneloud"] = True      # the door's look before the second loud picture: one always stands
+            log(f"loud covers for {p.get('id')}: one picture only, so the door's look has its room", "WARN", p.get("id"))
         try:
             CF._pays(p, "the loud cover ideas", IDEAS_INR, "check")
         except Exception as e:
@@ -387,6 +391,7 @@ def make(p, script, wd, ref=None):
     try: planned = int((p.get("flags") or {}).get("loud"))
     except Exception: planned = FIRST
     planned = FIRST if not isinstance(planned, int) or isinstance(planned, bool) else max(2, min(FIRST, planned))      # the film's money gate may cut the third picture; never under two
+    if (p.get("flags") or {}).get("oneloud"): planned = 1
     batch_SL = None
     if S("PICTURE_HALF_PRICE_ON", bool):
         from whatifs import sellers as _SL

@@ -164,12 +164,6 @@ def _walk(setting, monkeypatch, sec, adverse=False):
                       "sum": round(spent[0] + n + still, 2), "stop": round(stop, 2), "after": after})
         book(); return True
 
-    asked = []; real_forecast = CF._forecast_room
-    def seen_forecast(p_, name, need, between, sec_):
-        mend = CF.look_inr(sec_, most=True) + CF.rest_inr(p_, "check")
-        asked.append(f"{name}: spent={spent[0]:.2f} need={need:.2f} between={between:.2f} mend_gate={mend:.2f} sum={spent[0] + need + between + mend:.2f}")
-        return real_forecast(p_, name, need, between, sec_)
-    monkeypatch.setattr(CF, "_forecast_room", seen_forecast)
     from whatifs import viewer as VW
     # 1. the script and its plots (the written-ahead price kept in the one list)
     if gate("the script", 0.0, "", lambda: None):

@@ -232,6 +232,7 @@ def _loud_n(p):
     """The loud thumbnail pictures planned: three together, or two where the money cut the third (flags["loud"]); never under two, and none on a film that is not of the stage or with the loud cover off."""
     if not S("LOUD_COVER_ON", bool) or pictures_most(p): return 0
     f = (p.get("flags") or {}).get("loud")
+    if (p.get("flags") or {}).get("oneloud"): return 1      # only where the door's look would have no room otherwise
     return max(LOUD_LEAST, min(3, int(f))) if isinstance(f, int) and not isinstance(f, bool) else 3
 
 def _loud_left_inr(p, least=False):
@@ -262,7 +263,7 @@ def rest_inr(p, after):
     i = ORDER.index(after) if after in ORDER else -1; plan = i < 0
     w, v, n, looks = _left(p, after); f = p.get("flags") or {}; sec = float(p.get("seconds") or ORDER_S[1])
     check_left = 0 if p.get("verdict") or i >= 3 else 1; door_left = 0 if p.get("door") or i >= 4 else 1
-    check_part = check_left * look_inr(sec, most=not (plan or i == 1)) + door_left * door_inr(sec)
+    check_part = check_left * look_inr(sec) + door_left * door_inr(sec)
     half = half_picture_on(p)
     pics = n * picture_inr() if (plan or i == 1) else 0.0
     if _painted_counting(p) and i < 2:
@@ -381,11 +382,6 @@ def _masters_wait(p):
     from whatifs import comicwrite as CW, sellers as SL
     return bool(CW.half_on() and SL.picture_later_on(p) and SL._slot_far(p))
 
-def _forecast_room(p, name, need, between, sec):
-    """An addition asks against the dearest later gate as it will really be asked, a mend round's check: what is spent, this, the usual cost of the steps before that gate, and the gate's own need at most with what it keeps (the door and two loud covers)."""
-    if _had(p["id"]) + need + between + look_inr(sec, most=True) + rest_inr(p, "check") <= stop(p) + 1e-9: return True
-    _left_out(p, name); return False
-
 VIEWER_USUAL_INR = 6.0      # three looks at about Rs 2 (the desk, 28 Dec); the viewer's own gate asks the most
 
 def _beside_room(p, sec):
@@ -395,7 +391,7 @@ def _beside_room(p, sec):
 def _redraw_room(p, sec, painted):
     """The misfit redraw, the first addition to yield: its shots asked again, the door's full look in place of one watch (the bytes change), and the third loud cover kept."""
     from whatifs import paintfilm as PF, paintplan as PP
-    need = door_inr(sec, full=True) - door_inr(sec)
+    need = look_inr(sec) - door_inr(sec)      # the coming check at its usual price
     if painted: need += PF._ask_most(PP.SHOTS_STEP, ())
     third = picture_inr() * (0.5 if half_picture_on(p) else 1.0) if _loud_n(p) > LOUD_LEAST and len(p.get("loud_paid") or []) <= LOUD_LEAST else 0.0
     return _optional(p, "misfit redraw", need, "check", third)
@@ -407,7 +403,8 @@ def drawn_later_inr(p, sec):
     later = CW.inr(CW.STEP_INR["master_sound"]) * (0.5 if _masters_wait(p) else 1.0) if MA.on() else 0.0
     if VW.on() and not p.get("viewer_done"): later += VIEWER_USUAL_INR
     if BH.on(): later += BH.inr()
-    return later + look_inr(sec) + rest_inr(p, "check") + (LC.IDEAS_INR if LC.on() and not p.get("loud_ideas") else 0.0)
+    ideas = LC.IDEAS_INR if not _loud_n(p) and LC.on() and not p.get("loud_ideas") else 0.0      # with loud covers planned, rest_inr holds the ideas call
+    return later + look_inr(sec) + rest_inr(p, "check") + ideas
 
 def _master_room(p, step, sec):
     """One craft master (under Rs 10, made before the drawing): what is paid, its own most and every later step at its usual price stand under the stop; no mend's reserve. Light yields before acting (acting does not count it); the sound ask is never left out."""
@@ -470,7 +467,8 @@ def mend_rounds(p, sec):
     """The mend rounds this film may still take: ROUNDS, or one instead of two when the money has no room for the look of a second (the last cut; then the first round's verdict stands)."""
     f = p.setdefault("flags", {})
     if f.get("onemend"): return 1
-    if int(p.get("rounds") or 0) >= 1 and not _fits(p, look_inr(sec, most=True), "check"):
+    from whatifs import comiccheck as CC
+    if int(p.get("rounds") or 0) >= 1 and not _fits(p, CC.stills_inr(first=True), "check"):      # after a mend our own check looks at the stills only
         f["onemend"] = True; log(f"comic film {p['id']}: for its money it goes on with one mend round instead of two", "INFO", p["id"]); _keep(p); return 1
     return ROUNDS
 
@@ -2023,11 +2021,17 @@ def make(p, wd, now, have=None):
                 rec = load("comic.json")
             else:
                 rec = record(p, script, v, made); dump("comic.json", rec); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "heard": made.get("heard", ""), "of": _of(p)})
-        p["step"] = "check"; SF._clock(MINUTES["check"]); _pays(p, "a look of its check", look_inr(v["seconds"], most=True), "check")
-        _sent(p, "check"); status, ev = judge(rec, made["path"]); ev = dict(ev or {}); p["out"] = None      # 7. the check
+        from whatifs import comiccheck as CC
+        mended = int(p.get("rounds") or 0) >= 1      # a mended film: our check looks at its stills, the door watches it whole once
+        if mended: rec["mended"] = True
+        p["step"] = "check"; SF._clock(MINUTES["check"]); _pays(p, "a look of its check", CC.stills_inr(first=True) if mended else look_inr(v["seconds"]), "check")
+        CC.ROOM = lambda inr: _had(p["id"]) + inr + rest_inr(p, "check") <= stop(p, "check") + 1e-9
+        try: _sent(p, "check"); status, ev = judge(rec, made["path"])      # 7. the check
+        finally: CC.ROOM = None
+        ev = dict(ev or {}); p["out"] = None
         if status == "fail" and ev.get("mend") and int(p.get("rounds") or 0) < mend_rounds(p, v["seconds"]):
             p["rounds"] = int(p.get("rounds") or 0) + 1; _keep(p); under = p["under"] = max(under, mend(p, script, ev, wd)); _keep(p); continue      # kept: the next job may be the one that mixes
-        p["verdict"] = [status, {k: ev.get(k) for k in ("why", "faults", "mend", "not_checked", "digest", "misfits", "mends")}]; _back_in(p)
+        p["verdict"] = [status, {k: ev.get(k) for k in ("why", "faults", "mend", "not_checked", "digest", "misfits", "mends", "watched")}]; _back_in(p)
     status, ev = p["verdict"]
     if status == "void":
         p.pop("verdict"); _keep(p); _away(p, "check", f"The comic film '{p['title']}' waits: its check judge gave no verdict ({scrub(ev.get('why') or '')[:120]}). The finished film is kept and it goes on by itself.", now)
@@ -2064,7 +2068,10 @@ def make(p, wd, now, have=None):
         if p.get("left_out"): rec["left_out"] = list(p["left_out"])
         dump("comic.json", rec)
     if status == "pass" and ev.get("digest") and rec.get("looked") != ev["digest"] and ev["digest"] == REL.sha(at("film.mp4")):      # our own check passed this very cut: the door's judge need not pay for the same looks
-        rec["looked"] = ev["digest"]; dump("comic.json", rec); have.pop("rec", None)
+        rec["looked"] = ev["digest"]
+        if ev.get("watched") is False: rec["mended"] = True      # its stills were seen; the door watches it whole
+        else: rec["watched"] = ev["digest"]
+        dump("comic.json", rec); have.pop("rec", None)
     if "rec" not in have or p.get("again"): SF._store(p, "rec", wd, ["comic.json", "script.json"])      # small, and never cleared: paper_of
     _click_noted(p, rec, script, now)
     SPL._row(REC, p["id"], now, json=SPL._js(short_rec(p, rec, script)))
