@@ -40,7 +40,7 @@ def _long_script(sec):
 
 
 @pytest.mark.parametrize("sec", [500.0, 525.0])
-def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec):
+def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec, first=False):
     from whatifs import besidehit as BH, comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF, storyvoice as SV, viewer as VW
     for k, v in [("STORY_HALF_PRICE_ON", "TRUE"), ("BATCH_ON", "TRUE"), ("PRICE_BATCH_DISCOUNT", "0.5"), ("PICTURE_HALF_PRICE_ON", "TRUE"),
                  ("MASTERS_ON", "TRUE"), ("FITS_ON", "TRUE"), ("BESIDE_HIT_ON", "TRUE"), ("VIEWER_ON", "TRUE"), ("VIEWER_MENDS_MOST", "2"),
@@ -83,8 +83,11 @@ def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec)
 
     def ask(role, prompt, system="", max_tokens=0, episode=None, step=""):
         called(step or role)
+        if "MEND THESE SHOTS:" in prompt:
+            f = prompt.split("MEND THESE SHOTS:", 1)[1].strip().splitlines()
+            events.append((visit[0], "note", f"faults {len(f)}: " + " | ".join(x[:90] for x in f[:6])))
         if step.startswith("paint_"):
-            spent[0] += CW.inr(18)
+            spent[0] += CW.inr(18) / (2 if step == "paint_shots" else 1)      # the shots come in two parts: together their usual price
             if step == "paint_sheets":
                 other_sheets()
                 L = CW.LATER
@@ -191,6 +194,9 @@ def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec)
 
     p = PT.seed(f"SCREAL{int(sec)}", road.wd, _long_script(sec))
     p.update(seconds=sec, ahead=True, slot_at=core.iso(core.now_utc() + dt.timedelta(days=3)))
+    if first:      # an empty channel just after Resume: no slot yet, the paper written on the credit (so not "ahead")
+        p.pop("slot_at"); p.update(ahead=False, step="ready")
+        assert CF.half_picture_on(p)
     CF._keep(p, PT.NOW)
     ended = None
     for _ in range(14):
@@ -224,3 +230,7 @@ def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec)
     for name in ("door", "loud cover look", "voice", "master_acting", "master_light", "paint_sheets", "picture paint", "paint_shots", "master_sound", "viewer tired", "viewer strips", "beside-hit"):
         assert any(c == name or c.startswith(name) for c in calls), (name, sorted(calls))
     assert not [w for w in warns if "not paid for" in w or "is left out" in w], warns
+
+
+def test_the_first_film_after_resume_is_finished_under_the_stop(road, setting, monkeypatch):
+    test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, 525.0, first=True)
