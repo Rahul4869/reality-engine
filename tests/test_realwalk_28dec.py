@@ -40,7 +40,7 @@ def _long_script(sec):
 
 
 @pytest.mark.parametrize("sec", [500.0, 525.0])
-def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec, first=False, at_most=False, dear=0, mended=False):
+def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec, first=False, at_most=False, dear=0, mended=False, held=False):
     from whatifs import besidehit as BH, comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF, storyvoice as SV, viewer as VW
     for k, v in [("STORY_HALF_PRICE_ON", "TRUE"), ("BATCH_ON", "TRUE"), ("PRICE_BATCH_DISCOUNT", "0.5"), ("PICTURE_HALF_PRICE_ON", "TRUE"),
                  ("MASTERS_ON", "TRUE"), ("FITS_ON", "TRUE"), ("BESIDE_HIT_ON", "TRUE"), ("VIEWER_ON", "TRUE"), ("VIEWER_MENDS_MOST", "2"),
@@ -276,6 +276,16 @@ def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec,
         for w in warns:
             if w.startswith("WARN"): f.write(f"  {w[:200]}\n")
     faulthandler.cancel_dump_traceback_later()
+    if held:      # TODAY'S TRUTH of a film the month paid to write whose one part cost its most: held at the check's gate, before the look is bought
+        assert ended.startswith("Held: money") and "look of its check" in ended and checks == [], (ended, checks)
+        assert spent[0] <= 450.0, spent[0]
+        assert any(e[2] == "render" for e in events if e[1] == "call")      # the finished film is there, not thrown away
+        sent = []
+        from whatifs import notify as NT
+        monkeypatch.setattr(NT, "send", lambda kind, text, **k: sent.append(text))
+        CF._none(p, ended[6:200], core.now_utc())
+        assert len(sent) == 1 and "was given up: money" in sent[0] and "Nothing more is spent on it" in sent[0], sent
+        return
     if at_most and not (ended or "").startswith("film done"):      # every ask at its most at once: it may be held, under the stop
         assert spent[0] <= 450.0, spent[0]
         return
@@ -301,7 +311,12 @@ def test_with_every_painter_ask_at_its_most_only_additions_fall(road, setting, m
 
 @pytest.mark.parametrize("dear", [1, -1])
 def test_one_shots_part_at_its_most_still_finishes_the_film(road, setting, monkeypatch, dear):
-    test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, 525.0, dear=dear)
+    # a paper of the stock, written on the credit (every paper to the 10th of January)
+    test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, 525.0, first=True, dear=dear)
+
+
+def test_a_month_paid_film_with_a_dear_part_is_held_cleanly_at_the_check(road, setting, monkeypatch):
+    test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, 525.0, dear=1, held=True)
 
 
 @pytest.mark.parametrize("sec", [500.0, 525.0])
