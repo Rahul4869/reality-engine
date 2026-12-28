@@ -21,6 +21,7 @@ def through(a, b):
 class Acts:
     def __init__(self, L, folder, h=1080, w=None):
         self.L = L; self.w, self.h = w or h * 16 / 9, h; self.P = []; last = None
+        self.stride = L.get("stride") if isinstance(L.get("stride"), dict) else ({} if L.get("stride") is True or any(isinstance(q, dict) and q.get("stride") for q in L.get("poses") or []) else None)
         for q in L["poses"]:
             q = {"t": 0, "take": .14, "wind": .14, "hop": 0, "lean": 1, "size": .7, "foot": [.5, .97], **(last and {"to": last["to"], "size": last["size"]} or {}), **q}; q["layer"] = PL.Layer({**q, "fit": q["size"] * h * 1.2, "fields": q.get("fields", []) + [{"kind": "late", **f} for f in q.get("late", [])]}, folder); self.P.append(q); last = q
         for a, b in zip(self.P, self.P[1:]):
@@ -35,6 +36,19 @@ class Acts:
 
     def where(self, t):
         """Pose, feet, lean of the head in pixels, stretch along the way and squash at second t."""
+        if getattr(self, "stride", None) is not None and self.P:
+            meta = self.stride if isinstance(self.stride, dict) else {}; W, H = self.w, self.h
+            fps = float(meta.get("fps") or 11); s = max(0, int(t * fps)) if t > 0 else 0
+            if meta.get("hold") is not None: s = min(s, int(meta["hold"]))
+            step = meta.get("step") or ([(self.P[-1]["to"][0] - self.P[0]["to"][0]) / max(1, len(self.P) - 1), (self.P[-1]["to"][1] - self.P[0]["to"][1]) / max(1, len(self.P) - 1)] if len(self.P) > 1 else [0, 0])
+            start = meta.get("start") or self.P[0]["to"]; j = s % len(self.P)
+            k = max(0.0, float(t) * fps)      # the legs change at fps, the body glides on every drawn frame: ended by travel, and by hold when it is set
+            for end in ("travel", "hold"):
+                if meta.get(end) is not None: k = min(k, float(meta[end]))
+            bob = (meta.get("bob") or [0] * len(self.P))[j] if j < len(meta.get("bob") or []) else 0
+            spx = np.array([step[0] * W, step[1] * H], float); pos = np.array([start[0] * W, start[1] * H], float) + spx * k; pos[1] += float(bob) * H
+            v = spx / max(1e-6, float(np.hypot(*spx))) if np.hypot(*spx) > 1e-6 else np.array([1.0, 0])
+            return NS(pose=j, pos=pos, lean=0.0, stretch=1.0, squash=1.0, lift=0.0, v=v, u=None)
         i = 0
         for n in range(1, len(self.P)):
             if t >= self.P[n]["t"] - self.P[n]["take"] * .5: i = n
@@ -59,7 +73,7 @@ class Acts:
     def body(self, t):
         """Where the weight of the body is, for the parts that hang on it: feet, lean, height and the push of a change on the spot."""
         s = self.where(t)
-        if self.flow: q = self.P[s.pose]; y = q["off"][1] * s.squash; return s.pos + [q["off"][0] / math.sqrt(s.squash) - s.lean * y / (q["size"] * self.h), y - s.lift]
+        if self.flow or getattr(self, "stride", None) is not None: q = self.P[s.pose]; y = q["off"][1] * s.squash; return s.pos + [q["off"][0] / math.sqrt(s.squash) - s.lean * y / (q["size"] * self.h), y - s.lift]
         p = s.pos + [s.lean * .5, -s.lift + (1 - s.squash) * .5 * self.h * self.P[s.pose]["size"]]
         for b in self.P[1:]:
             if not b["go"]: p = p + b["v"] * .05 * self.w * float(PL.smooth((t - b["t"] + b["take"]) / b["take"]))
@@ -77,6 +91,7 @@ class Acts:
         s = self.where(t); q = self.P[s.pose]; L = q["layer"]; k = q["size"] * self.h / L.h; v = s.v.reshape(2, 1); e = s.stretch; S = np.eye(2) / math.sqrt(e) + (e - 1 / math.sqrt(e)) * (v @ v.T); s.M = np.array([[1, -s.lean / (q["size"] * self.h)], [0, 1]]) @ S @ np.diag([1 / math.sqrt(s.squash), s.squash]) * k
         if q.get("flip"): s.M = s.M @ np.diag([-1, 1])
         s.layer, s.foot, s.shadow = L, np.array(q["foot"]) * [L.w, L.h], q.get("shadow", 0); s.smear = 0.0; s.pos = s.pos - [0, s.lift]
+        if getattr(self, "stride", None) is not None: return s
         for b in self.P[1:]:
             if b.get("flow"):
                 if abs(t - (b["t"] - b["take"] * .5)) < .5 / fps: s.smear = min(.05 * self.w, .45 * b["D"]); s.ahead = self.P.index(b) != s.pose

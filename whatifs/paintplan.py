@@ -67,6 +67,14 @@ SIZES = {"whole": 1.0, "waist": 0.85, "face": 0.7, "small": 0.45, "large": 1.2}
 ATS = {"left": [-0.18, 0], "centre": [0, 0], "right": [0.18, 0], "low": [0, 0.09], "high": [0, -0.09]}
 PATHS = {"still": None, "fall": [0, 0.08], "rise": [0, -0.08], "across": [0.1, 0], "away": [-0.1, 0]}
 ORDER_VERBS = ("climb", "come", "open", "stay", "take", "give", "go", "stop", "hold", "run", "look", "watch", "bring", "shut", "push", "pull", "wait", "follow")
+RUN_WORDS = ("run", "runs", "running", "ran", "flee", "flees", "fleeing", "fled", "chase", "chases", "chasing", "march", "marches", "marching", "charge", "charges", "charging", "walk", "walks", "walking", "walked")
+FREE_WORDS = ("fly", "flies", "flying", "flew", "fall", "falls", "falling", "fell", "thrown", "throw", "throws", "slide", "slides", "sliding", "swim", "swims", "swimming", "ride", "rides", "riding", "rode")
+RUN_RE = re.compile(rf"\b({'|'.join(RUN_WORDS)})\b", re.I)
+FREE_RE = re.compile(rf"\b({'|'.join(FREE_WORDS)})\b", re.I)
+STRIDE_ORDER_LINE = "Who runs or walks across a view for more than half a second gets a stride sheet, at most three such sheets in a film, the most seen beings first; crowds far away need none (smaller than a fifth of the height)."
+STRIDE_EXAMPLE = {"stride": "<a stride sheet id>", "from": [0.1, 0.92], "to": [0.8, 0.92], "size": "whole", "pace": "run"}
+STRIDE_COVER = {"run": 1.1, "walk": 0.55}
+STRIDE_FPS_MIN, STRIDE_FPS_BASE, STRIDE_FPS_MAX = 8.0, 11.0, 14.0
 KNOWN = ("batman", "superman", "spider-man", "spiderman", "mickey mouse", "disney", "pixar", "marvel comics", "pokemon", "mario", "zelda", "fortnite", "minecraft",
          "harry " "potter", "star wars", "star trek", "anime style", "in the style of")
 BLOOD = re.compile(r"\b(blood|bloody|bleeding|bleeds|wound|wounds|wounded|gore|gash)\b", re.I)
@@ -92,6 +100,7 @@ def menu():
     out += [f"path {w}: the thing travels on path {w}" for w in PATHS]
     out += ["layer place: the place without its figure, behind everything", "layer alive: a being that stands and lives (breath, blink, hair)",
             "layer poses: one being changes between painted poses of one figure sheet (2 to 4 fields) or neighbouring fields of one move sheet (4 to 6, each with its own time in when)",
+            "layer stride: a being runs or walks in a repeating four-picture stride " + json.dumps(STRIDE_EXAMPLE) + " (pace run or walk; from and to are the screen places of the feet)",
             "layer face: head and shoulders, speaking or still", "layer thing: one thing alone travelling on its path"]
     for n in sorted(PIECES):
         doc = " ".join((PIECES[n].__doc__ or n).split())
@@ -179,6 +188,8 @@ def sheet_faults(raw, paper, most=None):
     if len(raw) > most: F.append(f"{len(raw)} sheets, at most {most} sheets (PAINT_SHEETS_MAX)")
     moves = sum(1 for sh in raw if isinstance(sh, dict) and str(sh.get("kind") or "") == "move")
     if moves > _moves_max(): F.append(f"{moves} move sheets, at most {_moves_max()} move sheets (PAINT_MOVES_MAX)")
+    strides = sum(1 for sh in raw if isinstance(sh, dict) and sh.get("stride") is True)
+    if strides > 3: F.append(f"{strides} stride sheets, at most 3 stride sheets")
     blob = " ".join(_texts(s) for s in shots).lower(); tokens = set(re.findall(r"[a-z0-9]+", blob))
     ids, names, ofs = set(), set(), {}
     for sh in raw:
@@ -188,12 +199,15 @@ def sheet_faults(raw, paper, most=None):
         elif sid in ids: F.append(f"sheet '{sid}' is there twice")
         ids.add(sid)
         if kind not in KINDS: F.append(f"sheet '{sid}': kind '{kind}' is not figure, faces, place, things or move")
-        want_layout = LAYOUT_BY_KIND.get(kind)
+        is_stride = kind == "move" and sh.get("stride") is True
+        if "facing" in sh and str(sh.get("facing") or "") not in ("left", "right"): F.append(f"sheet '{sid}': facing '{sh.get('facing')}' is not left or right")
+        if "pace" in sh and str(sh.get("pace") or "") not in STRIDE_COVER: F.append(f"sheet '{sid}': pace '{sh.get('pace')}' is not run or walk")
+        want_layout = "grid" if is_stride else LAYOUT_BY_KIND.get(kind)
         if want_layout and str(sh.get("layout") or "") and str(sh.get("layout")) != want_layout:
             F.append(f"sheet '{sid}': layout '{sh.get('layout')}' is not '{want_layout}' for kind {kind}")
         if not of: F.append(f"sheet '{sid}': of is empty")
         if not str(sh.get("look") or "").strip(): F.append(f"sheet '{sid}': look is empty")
-        fields = sh.get("fields"); want_n = FIELDS_BY_KIND.get(kind, 4)
+        fields = sh.get("fields"); want_n = 4 if is_stride else FIELDS_BY_KIND.get(kind, 4)
         if not isinstance(fields, list) or len(fields) != want_n:
             F.append(f"sheet '{sid}': fields are not {'six' if want_n == 6 else 'four'}"); fields = fields if isinstance(fields, list) else []
         ofs.setdefault(of.lower(), set()).add(kind)
@@ -214,7 +228,7 @@ def sheet_faults(raw, paper, most=None):
             low = all_text.lower()
             for cue, words in (("standing", ("standing", "stands")), ("arm raised", ("arm raised", "raised arm", "arm up")), ("walking away", ("walking away", "walks away")), ("on one knee", ("one knee",))):
                 if not any(w in low for w in words): F.append(f"sheet '{sid}': a back figure sheet shows standing, arm raised, walking away, on one knee: '{cue}' is missing")
-        if kind == "move":
+        if kind == "move" and not is_stride:
             named_deed = any(_word_in(of, _texts(s)) or of.lower() in _beings(s) for s in shots if _deed(s))
             if shots and not named_deed:
                 F.append(f"sheet '{sid}': a move sheet is only for a strike, climax or moment line that names '{of}'")
@@ -247,7 +261,10 @@ def _norm_sheets(raw):
         s = {"id": " ".join(str(sh.get("id") or "").split()), "kind": str(sh.get("kind") or ""), "of": " ".join(str(sh.get("of") or "").split()),
              "look": " ".join(str(sh.get("look") or "").split()),
              "fields": [{"name": " ".join(str(f.get("name") or "").split()), "text": " ".join(str(f.get("text") or "").split())} for f in sh.get("fields") or []]}
-        s["layout"] = LAYOUT_BY_KIND.get(s["kind"], str(sh.get("layout") or "grid"))
+        s["layout"] = "grid" if (s["kind"] == "move" and sh.get("stride") is True) else LAYOUT_BY_KIND.get(s["kind"], str(sh.get("layout") or "grid"))
+        if sh.get("stride") is True: s["stride"] = True
+        if str(sh.get("facing") or "") in ("left", "right"): s["facing"] = str(sh["facing"])
+        if str(sh.get("pace") or "") in STRIDE_COVER: s["pace"] = str(sh["pace"])
         key = s["of"].lower()
         if key in first_look and first_look[key]: s["look"] = first_look[key]          # the same look sentence word for word on every sheet of one being: copied from the first
         elif key: first_look[key] = s["look"]
@@ -270,11 +287,13 @@ def sheets_system():
              "place = ONE place four times in a 2 by 2 grid (layout grid: as it is, changed by the story, from below, from far), nobody in it, no ground; "
              "things = four single things in a 2 by 2 grid (layout grid), each alone on flat ground; "
              "move = ONE movement of ONE being in six pictures in a 3 by 2 grid (layout six, three above, three below): begins, a third, two thirds, just before the end, the end, after; at most "
-             f"{_moves_max()} move sheets in all (PAINT_MOVES_MAX), only for a line the script marks strike, climax or moment. "
+              f"{_moves_max()} move sheets in all (PAINT_MOVES_MAX), only for a line the script marks strike, climax or moment; "
+              "move with stride true = ONE stride of ONE being in four moments in a 2 by 2 grid (layout grid): front heel touching the ground, low over the bent front leg, pushing off with the other knee high, both feet in the air, all facing the same way (facing left or right), same size. "
              "A being seen from behind in two shots or more gets a second figure sheet in a row (layout row) whose id says back and whose four fields are standing, arm raised, walking away, on one knee, seen from behind. "
-             "The look sentence must be word for word the same on every sheet of one being, so exactly that it is the same in every sheet. "
+              "The look sentence must be word for word the same on every sheet of one being, so exactly that it is the same in every sheet. "
+              f"{STRIDE_ORDER_LINE} "
              "No field text may hold words of blood or wounds, name a known film, comic, game or person, or ask for writing in the picture.")
-    shape = ('{"sheets": [{"id": "a short id", "kind": "figure|faces|place|things|move", "layout": "row|grid|six", "of": "the being or place name", '
+    shape = ('{"sheets": [{"id": "a short id", "kind": "figure|faces|place|things|move", "layout": "row|grid|six", "stride": "true only on a stride move sheet", "facing": "left or right on a stride sheet", "pace": "run or walk on a stride sheet", "of": "the being or place name", '
              '"ground": "green|magenta|none", "look": "one sentence", "light": "optional light by side and colour", "fields": [{"name": "a field name", "text": "what this field shows"}]}]}')
     return CW._prompt(f"STEP: THE PAINTER'S LIST. One picture is a sheet, in the layout of its kind. At most {_max()} sheets.\n{kinds}\nAnswer ONLY with this JSON:\n{shape}", CW.ONLY_JSON)
 
@@ -344,7 +363,7 @@ def _order_ns(rows):
 
 def _main(shot):
     for l in shot.get("layers") or []:
-        for k in ("alive", "face", "thing"):
+        for k in ("alive", "face", "thing", "stride"):
             if isinstance(l.get(k), str): return l[k]
         if isinstance(l.get("poses"), list) and l["poses"]: return l["poses"][0]
     for l in shot.get("layers") or []:
@@ -358,6 +377,7 @@ def _size_of(shot):
     for l in shot.get("layers") or []:
         if "alive" in l and l.get("size") is not None: return l["size"]
         if "poses" in l and l.get("size") is not None: return l["size"]
+        if "stride" in l and l.get("size") is not None: return l["size"]
     return None
 
 
@@ -369,7 +389,7 @@ def _tremble(shot):
 
 def _acts(shot):
     for l in shot.get("layers") or []:
-        if "poses" in l: return True
+        if "poses" in l or "stride" in l: return True
         if "piece" in l: return True
         if "thing" in l and l.get("path") not in (None, "still"): return True
     return False
@@ -418,7 +438,65 @@ def _poses_faults(layer, n, sheet_by, index_of, view_secs):
     return F
 
 
-def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=None):
+def _run_hit(text):
+    return bool(RUN_RE.search(str(text or "")))
+
+
+def _pace_of(text):
+    t = str(text or "").lower()
+    fast = ("run", "ran", "flee", "fled", "chase", "march", "charge")
+    return "run" if any(re.search(rf"\b{w}", t) for w in fast) else "walk" if _run_hit(t) else "run"
+
+
+def _stride_sheet(sheets_list, sid=None, being=None):
+    for s in sheets_list or []:
+        if not isinstance(s, dict) or s.get("kind") != "move" or s.get("stride") is not True: continue
+        if sid is not None and str(s.get("id") or "") != str(sid): continue
+        if being is not None and str(s.get("of") or "").strip().lower() != str(being).strip().lower(): continue
+        return s
+    return None
+
+
+def _facing_of(sheet, layer=None):
+    for src in (layer or {}, sheet or {}):
+        if isinstance(src, dict) and str(src.get("facing") or "") in ("left", "right"): return str(src["facing"])
+    blob = " ".join([str((sheet or {}).get("look") or "")] + [str(f.get("text") or "") for f in (sheet or {}).get("fields") or [] if isinstance(f, dict)])
+    m = re.search(r"fac(?:ing|es)\s+(?:to\s+)?(?:the\s+)?(left|right)\b", blob, re.I)
+    return m.group(1).lower() if m else "right"
+
+
+def _trajectory(layer):
+    frm, to = _point(layer.get("from")), _point(layer.get("to"))
+    if frm and to: return [frm, to]
+    if isinstance(layer.get("path"), list):
+        out = []
+        for x in layer["path"]:
+            p = _point(x)
+            if p: out.append(p)
+            elif isinstance(x, (list, tuple)) and len(x) >= 3 and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in x[:3]): out.append([float(x[1]), float(x[2])])
+        if len(out) >= 2: return out
+    at = layer.get("at")
+    if _point(at) and to: return [list(at), to]
+    if _point(at): return [list(at)]
+    if isinstance(at, list):
+        out = []
+        for x in at:
+            p = _point(x)
+            if p: out.append(p)
+            elif isinstance(x, str): out.append(_to_xy(x))
+        return out
+    return []
+
+
+def _whole_for(size, poses=False):
+    if size is None: return True
+    if isinstance(size, list): return all(_whole_for(x, poses) for x in size) if size else True
+    if isinstance(size, str): return size in ("whole", "large")
+    if isinstance(size, (int, float)) and not isinstance(size, bool): return float(size) >= (0.55 if poses else 0.9)
+    return False
+
+
+def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=None, words="", sheets_list=None):
     F = []; tag = f"cut {cut_no}: " if cut_no else ""
     layers = v.get("layers") if isinstance(v.get("layers"), list) else []
     if not layers: F.append(f"shot {n}: {tag}layers are empty")
@@ -435,22 +513,49 @@ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=No
         if isinstance(l.get("thing"), str) and kind.get(l["thing"]) not in (None, "things"):
             F.append(f"shot {n}: {tag}field '{l['thing']}' is a {kind[l['thing']]} field and cannot be used as a thing")
         if "poses" in l: F += _poses_faults(l, n, sheet_by, index_of, v.get("secs"))
+        if "stride" in l:
+            sid = l.get("stride")
+            if not isinstance(sid, str) or not sid: F.append(f"shot {n}: {tag}stride sheet id '{sid}' is no sheet id")
+            elif sheets_list is not None:
+                sh = _stride_sheet(sheets_list, sid=sid)
+                any_sheet = next((s for s in sheets_list or [] if isinstance(s, dict) and str(s.get("id") or "") == sid), None)
+                if any_sheet is None: F.append(f"shot {n}: {tag}stride sheet '{sid}' is not on any sheet")
+                elif sh is None: F.append(f"shot {n}: {tag}sheet '{sid}' is not a stride sheet (kind move with stride true)")
+                elif len(sh.get("fields") or []) != 4: F.append(f"shot {n}: {tag}stride sheet '{sid}' has not four fields")
+            if l.get("pace") is not None and str(l.get("pace")) not in STRIDE_COVER: F.append(f"shot {n}: {tag}stride pace '{l.get('pace')}' is not run or walk")
+            if ("from" in l and not _point(l.get("from"))) or ("to" in l and not _point(l.get("to"))): F.append(f"shot {n}: {tag}a stride layer's from and to are the screen places of the feet")
         if "piece" in l and l.get("piece") not in PIECES: F.append(f"shot {n}: {tag}piece '{l.get('piece')}' is not in the menu")
         if "thing" in l and l.get("path") not in PATHS: F.append(f"shot {n}: {tag}thing path '{l.get('path')}' is not in the menu")
         sz = l.get("size")
         if isinstance(sz, str) and sz not in SIZES: F.append(f"shot {n}: {tag}size '{sz}' is not in the menu")
     if isinstance(v.get("size"), str) and v["size"] not in SIZES: F.append(f"shot {n}: {tag}size '{v['size']}' is not in the menu")
     if v.get("camera") not in CAMERAS: F.append(f"shot {n}: {tag}camera '{v.get('camera')}' is not in the menu")
+    own_text = " ".join([str(words or "")] + [str(v.get(k) or "") for k in ("say", "seen", "text", "line", "words", "who", "speaker") if isinstance(v.get(k), str)])
+    if _run_hit(own_text) and not FREE_RE.search(own_text):
+        for l in layers:
+            if not isinstance(l, dict) or "stride" in l: continue
+            field = None
+            if isinstance(l.get("alive"), str):
+                if not _whole_for(l.get("size", v.get("size")), poses=False): continue
+                field = l["alive"]
+            elif isinstance(l.get("poses"), list) and l["poses"] and all(isinstance(x, str) for x in l["poses"]) and len(set(l["poses"])) == 1:
+                if not _whole_for(l.get("size", v.get("size")), poses=True): continue
+                field = l["poses"][0]
+            if not field: continue
+            pts = _trajectory(l)
+            if len(pts) < 2 or max(p[0] for p in pts) - min(p[0] for p in pts) <= 0.12: continue
+            being = str(sheet_of.get(field) or field)
+            F.append(f"shot {n}: {tag}'{being}' runs with frozen legs: give it a stride sheet")
     acts = _acts(v); reacts = _tremble(v) >= 0.5
     for l in layers:
         if isinstance(l, dict) and isinstance(l.get("face"), str): reacts = True
         if isinstance(l, dict) and isinstance(l.get("alive"), str) and sheet_of.get(l["alive"]) is not None and l["alive"] != last_shown.get(sheet_of[l["alive"]]): reacts = True
     if not acts and not reacts: F.append(f"shot {n}: {tag}nothing acts or reacts (no poses, piece or moving thing, and no new face or alive field for its being)")
     secs = v.get("secs")
-    long_change = any(isinstance(l, dict) and ("poses" in l or "piece" in l) for l in layers) or (v.get("camera") in CAMERAS and v.get("camera") != "still")
+    long_change = any(isinstance(l, dict) and ("poses" in l or "piece" in l or "stride" in l) for l in layers) or (v.get("camera") in CAMERAS and v.get("camera") != "still")
     if isinstance(secs, (int, float)) and float(secs) > 4 and not long_change:
         F.append(f"shot {n}: {tag}over 4 s with no second pose, piece or camera change")
-    fig_at = next((i for i, l in enumerate(layers) if isinstance(l, dict) and any(k in l for k in ("alive", "poses", "face"))), None)
+    fig_at = next((i for i, l in enumerate(layers) if isinstance(l, dict) and any(k in l for k in ("alive", "poses", "face", "stride"))), None)
     if fig_at is not None:
         has_place = any(isinstance(l, dict) and "place" in l for l in layers[:fig_at]); cover = any(isinstance(l, dict) and l.get("cover") is True for l in layers if "piece" in l)
         if not has_place and not cover: F.append(f"shot {n}: {tag}place must stand behind every figure (or a piece covers the whole picture)")
@@ -499,7 +604,7 @@ def _cut_faults(shot, n, start0):
 
 def shot_faults(raw, paper, sheets_list):
     """What painted shots as written break, each line "shot n: ..." for the one mend round: seconds, unknown fields, poses (a figure's, or neighbouring fields of a move sheet each with its own time), pieces, cameras, paths and sizes, cuts too long for their minute, hits outside the closed sound names or outside the shot, a shot that neither acts nor reacts, a long shot with no second pose, piece or camera change, neighbours of one main field and size, a hero order with no trembling half second after it, and a figure with no place behind it."""
-    rows = _paper_shots(paper); _by, kind, sheet_of = _field_maps(sheets_list); sheet_by, index_of = _pose_maps(sheets_list); F = []
+    rows = _paper_shots(paper); rows_by = {r["n"]: r for r in rows}; _by, kind, sheet_of = _field_maps(sheets_list); sheet_by, index_of = _pose_maps(sheets_list); F = []
     if not isinstance(raw, list): return ["the shots are no list"]
     shots = sorted([s for s in raw if isinstance(s, dict)], key=lambda s: s.get("n") if isinstance(s.get("n"), int) else 0)
     orders = _order_ns(rows); last_shown = {}; prev_view, prev_n, prev_shot, film_t = None, None, None, 0.0
@@ -514,7 +619,7 @@ def shot_faults(raw, paper, sheets_list):
         for vi, v in enumerate(views):
             if not isinstance(v, dict):
                 F.append(f"shot {n}: a view is no table"); continue
-            F += _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=(vi + 1 if has_cuts else None))
+            F += _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=(vi + 1 if has_cuts else None), words=_texts(rows_by.get(n, {})), sheets_list=sheets_list)
             if vi == 0: first_acts = _acts(v)
             if prev_view is not None and _main(v) is not None and _main(v) == _main(prev_view) and _size_of(v) is not None and _size_of(v) == _size_of(prev_view):
                 F.append(f"shot {n}: same main field and size as shot {prev_n}; change the size or the field")
@@ -543,7 +648,7 @@ def _norm_cut(c):
 
 def _check_layer_tables(layers, n):
     for l in layers:
-        if not isinstance(l, dict) or not any(k in l for k in ("place", "alive", "poses", "face", "thing", "piece")):
+        if not isinstance(l, dict) or not any(k in l for k in ("place", "alive", "poses", "face", "thing", "piece", "stride")):
             raise ValueError(f"shot {n}: a layer is none of place, alive, poses, face, thing, piece")
 
 
@@ -623,8 +728,12 @@ def _safe_shot(row, sheets_list, secs_hint=None, follows_order=False):
     layers = []
     if place_field: layers.append({"place": place_field})
     else: layers.append({"piece": "sky" if "sky" in PIECES else sorted(PIECES)[0], "cover": True})
-    if alive_field:
-        alive = {"alive": alive_field, "size": "whole", "at": "centre"}
+    row_text = _texts(row); stride_sheet = _stride_sheet(sheets_list, being=being); used_stride = False
+    if stride_sheet and _run_hit(row_text):
+        layers.append({"stride": str(stride_sheet.get("id") or ""), "from": [0.25, 0.92], "to": [0.7, 0.92], "size": "whole", "pace": _pace_of(row_text)})
+        used_stride = True
+    elif alive_field:
+        alive = {"alive": alive_field, "size": "waist" if _run_hit(row_text) else "whole", "at": "centre"}
         if follows_order: alive["tremble"] = 0.5
         layers.append(alive)
     elif face_field:
@@ -632,7 +741,8 @@ def _safe_shot(row, sheets_list, secs_hint=None, follows_order=False):
         if follows_order: face["tremble"] = 0.5
         layers.append(face)
     secs = secs_hint if isinstance(secs_hint, (int, float)) else row.get("secs") if isinstance(row.get("secs"), (int, float)) else 3
-    return {"n": row.get("n"), "secs": round(min(7.0, max(1.5, float(secs))), 3), "layers": layers, "camera": "push", "words": _speaker(row), "light": True, "hits": []}
+    camera = "still" if used_stride else ("slide" if _run_hit(row_text) and alive_field else "push")
+    return {"n": row.get("n"), "secs": round(min(7.0, max(1.5, float(secs))), 3), "layers": layers, "camera": camera, "words": _speaker(row), "light": True, "hits": []}
 
 
 # ------------------------------------------------------------------ the clock: shots over the voiced film's time
@@ -785,25 +895,29 @@ def _safe_clock_shot(group, rows, times, sheets_list, follows_order=False, act=F
     fig = next((s for s in sheets_list or [] if s.get("kind") == "figure" and str(s.get("of") or "").lower() == who and s.get("fields")), None)
     mov = next((s for s in sheets_list or [] if s.get("kind") == "move" and str(s.get("of") or "").lower() == who and s.get("fields")), None)
     deed = any(_deed(r) for r in grows)
-    main_at = len(layers)
-    if (deed or act) and mov and len(mov["fields"]) >= 4:
+    main_at = len(layers); grow_text = " ".join(_texts(r) for r in grows); run_hit = _run_hit(grow_text) and not FREE_RE.search(grow_text)
+    stride_sheet = _stride_sheet(sheets_list, being=who); used_stride = False
+    if stride_sheet and run_hit:
+        layers.append({"stride": str(stride_sheet.get("id") or ""), "from": [0.25, 0.92], "to": [0.7, 0.92], "size": "whole", "pace": _pace_of(grow_text)})
+        used_stride = True
+    elif (deed or act) and mov and len(mov["fields"]) >= 4:
         k = 4; top = min(2.4, max(0.0, secs - 0.4)) if secs > 0.8 else max(0.0, secs - 0.1)
         when = [round(top * j / (k - 1), 3) for j in range(k)]
         lay = {"poses": [f["name"] for f in mov["fields"][:k]], "when": when}
         if 2 <= (when[-1] - when[0]) <= 4: lay["travel"] = True
         layers.append(lay)
     elif (deed or act) and fig and len(fig["fields"]) >= 2:
-        layers.append({"poses": [f["name"] for f in fig["fields"][:2]], "when": [0, round(secs / 2, 3)] if secs > 0 else [0, 0]})
+        layers.append({"poses": [f["name"] for f in fig["fields"][:2]], "when": [0, round(secs / 2, 3)] if secs > 0 else [0, 0], **({"size": "waist"} if run_hit else {})})
     elif fig:
-        layers.append({"alive": fig["fields"][0]["name"], "size": "whole", "at": "centre"})
+        layers.append({"alive": fig["fields"][0]["name"], "size": "waist" if run_hit else "whole", "at": "centre"})
     elif mov:
-        layers.append({"alive": mov["fields"][0]["name"], "size": "whole", "at": "centre"})
+        layers.append({"alive": mov["fields"][0]["name"], "size": "waist" if run_hit else "whole", "at": "centre"})
     if face:
         fc = next((s for s in sheets_list or [] if s.get("kind") == "faces" and str(s.get("of") or "").lower() == who and s.get("fields")), None)
         if fc: layers.append({"face": fc["fields"][0]["name"], "speaks": False})
     hits = [h for h in _derived_hits(idxs, rows, times) if float(group["t0"]) - 1e-9 <= h["t"] <= float(group["t1"]) + 1e-9]
     shot = {"n": 0, "lines": [rows[i].get("n", i + 1) for i in idxs], "t0": float(group["t0"]), "t1": float(group["t1"]), "secs": secs,
-            "layers": layers, "camera": "push", "words": _speaker(grows[0]) if grows else "", "hits": hits}
+            "layers": layers, "camera": "still" if used_stride else ("slide" if run_hit else "push"), "words": _speaker(grows[0]) if grows else "", "hits": hits}
     if follows_order:
         shot["tremble"] = 0.5
         if main_at < len(layers): layers[main_at] = dict(layers[main_at], tremble=0.5)
@@ -902,7 +1016,7 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
         for vi, v in enumerate(views_of(s)):
             if not isinstance(v, dict):
                 F.append(f"shot {n}: a view is no table"); continue
-            F += _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=(vi + 1 if has_cuts else None))
+            F += _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=(vi + 1 if has_cuts else None), words=" ".join(_texts(rows[i]) for i in idxs if 0 <= i < len(rows)), sheets_list=sheets_list)
             if prev_view is not None and _main(v) is not None and _main(v) == _main(prev_view) and _size_of(v) is not None and _size_of(v) == _size_of(prev_view):
                 F.append(f"shot {n}: same main field and size as the view before; change the size or the field")
             for l in v.get("layers") or []:
@@ -916,7 +1030,7 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
         grows = [rows[i] for i in idxs if 0 <= i < len(rows)]
         if any(_deed(r) for r in grows):
             has_poses = any(isinstance(v, dict) and any(isinstance(l, dict) and "poses" in l for l in v.get("layers") or []) for v in views_of(s))
-            has_move = any(kind.get(f) == "move" for v in views_of(s) if isinstance(v, dict) for l in v.get("layers") or [] if isinstance(l, dict) for f in _layer_fields(l))
+            has_move = any(kind.get(f) == "move" for v in views_of(s) if isinstance(v, dict) for l in v.get("layers") or [] if isinstance(l, dict) for f in _layer_fields(l)) or any(isinstance(l, dict) and "stride" in l for v in views_of(s) if isinstance(v, dict) for l in v.get("layers") or [])
             if not has_poses and not has_move:
                 F.append(f"shot {n}: a strike, climax or moment line gets a move sheet or poses")
         if any(rows[i].get("n") in orders for i in idxs if 0 <= i < len(rows)) and _tremble(s) < 0.5:
@@ -1098,6 +1212,8 @@ def order(sheet):
         head = f"One picture of four equal fields, two above, two below: {kind} of {sheet.get('of')} (layout grid)."
         spots = list(CORNERS)
     lines = [head, f"Look, the same in every field: {sheet.get('look')}", f"Light: {light}.", f"Ground: {ground}."]
+    if kind == "move" and sheet.get("stride") is True:
+        lines.append("One stride in four moments: front heel touching the ground; low over the bent front leg; pushing off, other knee high; both feet in the air. All facing the same way, same size.")
     if kind == "figure" and _is_back(sheet):
         lines.append("Seen from behind: standing, arm raised, walking away, on one knee.")
     elif kind == "figure":
@@ -1196,6 +1312,46 @@ def plan(shot, files, sheets_list=None):
                      **({"green": 1} if ground(field) == "green" else {}), **({"magenta": 1} if ground(field) == "magenta" else {})}
                 made.append(d)
             layers.append(PS.poses(*made, near=l.get("near", .5)))
+        elif "stride" in l:
+            sid = str(l.get("stride") or ""); sheet = next((s for s in sheets_list or [] if isinstance(s, dict) and str(s.get("id") or "") == sid), None)
+            names = [f["name"] for f in (sheet or {}).get("fields") or [] if isinstance(f, dict)]
+            if len(names) != 4 and isinstance(l.get("fields"), list) and len(l["fields"]) == 4 and all(isinstance(x, str) for x in l["fields"]): names = list(l["fields"])
+            if sheet is None or len(names) != 4: raise ValueError(f"stride sheet '{sid}' has no four fields")
+            pace = str(l.get("pace") or sheet.get("pace") or "run").lower()
+            if pace not in STRIDE_COVER: raise ValueError(f"stride pace '{pace}' is not run or walk")
+            frm = _point(l.get("from")) or ([0.5, 0.92] if not isinstance(l.get("from"), str) else _to_xy(l.get("from")))
+            to = _point(l.get("to")) or ([0.5, 0.92] if not isinstance(l.get("to"), str) else _to_xy(l.get("to")))
+            secs = float(shot.get("secs") or 0) or 3.0
+            size_raw = l.get("size")[0] if isinstance(l.get("size"), list) and l.get("size") else l.get("size", "whole")
+            size_h = _pose_size(size_raw); hw = 9 / 16
+            dx, dy = to[0] - frm[0], to[1] - frm[1]; dist_w = math.hypot(dx, dy * hw)
+            ux_w, uy_w = (dx / dist_w, dy * hw / dist_w) if dist_w > 1e-9 else (1.0, 0.0)
+            cover_w = STRIDE_COVER[pace] * size_h * hw; step_w = cover_w / 4
+            fps = min(STRIDE_FPS_MAX, max(STRIDE_FPS_MIN, 4 * (dist_w / secs) / cover_w)) if dist_w > 1e-9 and cover_w > 0 else STRIDE_FPS_BASE
+            gait_w = cover_w * fps / 4 * secs; actual_w = min(dist_w, gait_w)
+            end = [frm[0] + ux_w * actual_w, frm[1] + uy_w * actual_w / hw]
+            step = [ux_w * step_w, uy_w * step_w / hw]
+            travel = actual_w / step_w if step_w > 0 else 0.0
+            facing = _facing_of(sheet, l)
+            flip = bool((dx < -1e-9 and facing == "right") or (dx > 1e-9 and facing == "left"))
+            bob_f = {"run": [0.0, 0.02, 0.008, -0.035], "walk": [0.0, 0.01, 0.004, -0.015]}[pace]
+            bob = [round(b * size_h, 6) for b in bob_f]
+            made = []
+            for j, field in enumerate(names):
+                inf = info(field); fs = []
+                chest = _point(inf.get("chest"))
+                if chest: fs += _breath_fields(chest)
+                hf = _hair_field(inf.get("hair"))
+                if hf: fs.append(hf)
+                made.append({"pic": pic(field), "t": round(j / fps, 3), "to": [round(frm[0] + step[0] * j, 6), round(frm[1] + step[1] * j + bob[j], 6)],
+                             "size": size_h, "foot": [.5, .97], "fields": fs, "lids": inf["eyes"] if isinstance(inf.get("eyes"), list) else [],
+                             **({"flip": 1} if flip else {}), **({"green": 1} if ground(field) == "green" else {}), **({"magenta": 1} if ground(field) == "magenta" else {})})
+            lay = PS.poses(*made, near=l.get("near", .5))
+            lay["stride"] = {"fps": round(float(fps), 3), "pace": pace, "step": [round(step[0], 6), round(step[1], 6)],
+                             "start": [round(frm[0], 6), round(frm[1], 6)], "end": [round(end[0], 6), round(end[1], 6)],
+                             "travel": round(float(travel), 6), "hold": int(math.ceil(travel)) if actual_w >= dist_w - 1e-12 else None,
+                             "bob": bob, "flip": flip, "cover": round(cover_w, 6)}
+            layers.append(lay)
         elif "alive" in l:
             inf = info(l["alive"]); moves = []
             if _tremble({"layers": [l]}) >= 0.5: moves.append({"kind": "pull", "at": _point(inf.get("chest")) or [.5, .5], "r": .3, "d": [.004, 0], "when": {"shake": 1.0}})
