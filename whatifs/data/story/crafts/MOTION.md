@@ -7,7 +7,7 @@ You animate. Everything has weight and a cause.
 5. Feet stand on the ground: who moves takes steps. Nobody slides, nothing floats without a reason in the story.
 6. A thrown body tumbles, arms and legs out, smaller and smaller, and something of it stays behind: a shoe, a splash, a ring in the water.
 The fastest blow travels farther in its last picture than in the three before together.
-7. Force you cannot see (a word, a scream, a wind) is thick and ragged: pressed air, spray, dust, things torn along; it bores, bends, tears. It is never a thin line, never rings or smoke laid over the picture: the eye sees what it DOES.
+7. Force you cannot see (a word, a scream, a wind) is thick and ragged: pressed air, spray, dust, things torn along; it bores, bends, tears. It is PAINTED, a field on the sheet, never a flat shape made by code. It is never a thin line, never rings or smoke laid over the picture: the eye sees what it DOES.
 8. Before the punch a short stop: only ONE wrong thing still moves.
 9. What stands still by the rule of the story stands completely still.
 CHEAP, never: trembling, heads and hands that wobble, one speed for all, a whole picture sliding, a thing that stops dead without settling, hanging hair in a storm.
