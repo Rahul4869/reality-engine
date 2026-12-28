@@ -122,3 +122,30 @@ def test_a_painted_row_is_mended_with_mend_and_pf_film_and_a_broken_answer_never
                   {"mend": [], "lame": [], "strongest": [1.5], "back": []}])
     made = CF._viewer(p, script, v, str(wd), measure=lambda *a, **k: next(looks))
     assert made is not None and mends and films and "beside_hit" not in script
+
+
+def _one_second(tmp_path, monkeypatch, first):
+    script, v = _rows_script(); script["viewer_strongest"] = [1.5]
+    film = tmp_path / "film.mp4"; film.write_bytes(b"0" * 32)
+    calls = []
+    def fake_gemini(*a, **k):
+        calls.append(1)
+        return json.dumps(dict({"highest": {"second": 2, "row": 1, "loses_in": "contrast", "mend": "Brighten the face sooner"}}, **({"first_frame": first} if first else {})))
+    monkeypatch.setattr(M, "_gemini", fake_gemini)
+    monkeypatch.setattr(BH, "hit", lambda *a, **k: {"video_id": "hit12345678", "title": "Some Castle", "link": "https://www.youtube.com/watch?v=hit12345678", "length_s": 400})
+    monkeypatch.setattr(BH, "_clip", lambda film_, parts, out: str(film_))
+    got = BH.run({"id": "BH9", "title": "t", "plan": {}, "flags": {}}, script, v, str(tmp_path), film=str(film), pay=lambda n: None)
+    assert len(calls) == 1
+    return got, script
+
+
+def test_a_first_frame_that_asks_nothing_is_one_mend_on_the_first_row(tmp_path, monkeypatch):
+    got, script = _one_second(tmp_path, monkeypatch, {"asks": "nothing", "strange": False, "better_s": 7})
+    assert [m["row"] for m in got["mend"]] == [0, 1] and got["mend"][0]["mend"].startswith("the first picture asks nothing") and got["mend"][0]["second"] == 7
+    assert script["beside_hit"]["first_frame"] == {"why": "the first picture asks nothing", "better_s": 7}
+
+
+def test_a_strange_first_frame_or_no_answer_to_it_changes_nothing(tmp_path, monkeypatch):
+    for first in ({"asks": "why is he in the air", "strange": True, "better_s": 7}, None, {"strange": False, "better_s": 40}, {"strange": False, "better_s": None}):
+        got, script = _one_second(tmp_path, monkeypatch, first)
+        assert [m["row"] for m in got["mend"]] == [1] and "first_frame" not in script["beside_hit"], first
