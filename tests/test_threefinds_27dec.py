@@ -78,7 +78,7 @@ def SC_choose(script, voice):
 # ------------------------------------------------------------------ 2. the title
 def test_a_title_names_one_picturable_thing_and_what_it_does_or_demands():
     assert "one thing one can picture" in CK.TITLE_ASK and "what it does or demands" in CK.TITLE_ASK and "never only a mystery" in CK.TITLE_ASK
-    assert CK.title_faults("What If Everyone Had to Obey You for One Day?") == []
+    assert CK.title_faults("What If Everyone Had to Copy You for One Day?") == []      # (28 Dec: a later rule keeps titles from sounding like a sermon)
     assert CK.title_faults("What If You Could Read Minds?") == []
     got = CK.title_faults("What If You Had a Strange Secret?")
     assert got and any("vague" in g and "concrete" in g for g in got), got
