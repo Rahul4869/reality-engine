@@ -1078,6 +1078,12 @@ def bed(script, clock, total, fid, path, rate):
                 laid.append([round(t, 2), eff])
             plan.append({"t": round(t, 3), "name": eff, "whence": "hit", "gain": SOUND_PEAK})
         y = y + np.asarray(room_wave, dtype=np.float64)[:n]
+        marks = SO._power_orders(script, clock) if SO._mark_on() else []
+        for mk in marks:
+            if 0 <= mk["t"] < total:
+                laid.append([round(mk["t"], 2), SO.POWER_MARK])
+                plan.append({"t": round(mk["t"], 3), "name": SO.POWER_MARK, "whence": "power_mark", "gain": SOUND_PEAK * 10 ** (-SO.POWER_MARK_DB / 20.0)})
+                SO.LAST["blows"].append({"t": mk["t"], "name": SO.POWER_MARK, "deep": False, "pitch": 0, "under": 0.0, "gain": 1.0, "x": None, "build": False, "mark": True, "word": mk["word"]})
         SO.LAST.update(plan=sorted(plan, key=lambda e: e["t"]), laid=sorted(laid, key=lambda z: z[0]))
         if rate != SS._SR:
             y = np.interp(np.linspace(0, n - 1, int(n * rate / SS._SR)), np.arange(n), y)
