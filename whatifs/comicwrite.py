@@ -39,8 +39,9 @@ def seconds():
 
 
 def order_s():
-    """Job 80: the seconds of voice the words are ordered at."""
-    m = round(sum(seconds()) / 2); return m - ORDER_SPAN_S, m + ORDER_SPAN_S
+    """Job 80: the seconds of voice the words are ordered at: comicfilm.ORDER_S, read when asked."""
+    from whatifs import comicfilm
+    return tuple(int(x) for x in comicfilm.ORDER_S)
 
 
 def all_words(): return tuple(round(s * WPS) for s in seconds())
