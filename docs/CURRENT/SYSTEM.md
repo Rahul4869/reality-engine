@@ -700,7 +700,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/storywords.py | The story road: a second version of a new story's weakest lines, and a reader who picks old or new side by side before a picture is paid; one round, it holds nothing. |
 | whatifs/stranger.py | The stranger's eye and ear: one judge that sees only the finished film (or hears only the voice take); code decides. |
 | whatifs/tableread.py | The optional table read of writers' room v1 (off by default; room v2 does not use it) and its with/without comparison. |
-| whatifs/takeback.py | A merged repair of the Repair Bot that turns the tests of main red is taken back by a pull request of the same bot, and he reads one line. |
+| whatifs/takeback.py | A merged change that turns the tests of main red is taken back by a pull request; a repair of the Repair Bot is merged back by the machine, any other merge waits for his Merge, and he reads one line. |
 | whatifs/talk.py | THE TALK LAW: in a talk the two who speak most stand together, face each other and are mostly seen together from one side, and no walk outruns its seconds. |
 | whatifs/topicgate.py | The topic gate: one judge of a topic and of the first words spoken, before any voice is paid, and the run that proves it. |
 | whatifs/topickinds.py | Which kinds of topic explode: once a month a model reads the titles at the top and at the bottom of the watched channels' long films, in two halves of the channels, and the idea step is told the kinds. |

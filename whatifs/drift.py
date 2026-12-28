@@ -1108,6 +1108,8 @@ def _usd_m(role, mid):
     if "pro" in str(mid).lower(): return S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)
     from whatifs.models import _flash_cells; return _flash_cells()      # PR11 G3a: the one source of the Flash cells (they step on 1 Jan 2027)
 
+_USD_M0 = _usd_m      # the real _usd_m: a stand-in _usd_m (a test's) counts as a known price in _counted_price below
+
 def canary_cost(role, cur, cand):
     """Step 12: the canary in rupees BEFORE it runs (an ESTIMATE): golden tasks x 2 models x est_tokens at EACH model's own price row (in = the frozen
     system and prompt, out = the task's answer room) + the 7 looks at the judge's row (in = the task and both answers, out = JUDGE_MAX), x USD_INR.
@@ -1181,6 +1183,40 @@ def _when(x):
     except (TypeError, ValueError): return None
     return t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
 
+def _counted_price(role, mid):
+    """The counted price (in, out) USD per million of `mid` for `role`, or None when it is unknown, tried in decide's dearer gate (28 Dec 2026): a known
+    price row (price_row, the family cells for the base model included), a Gemini tier's cells (_usd_m's own source there), or a stand-in _usd_m; a
+    Claude id with no row is unknown, because _usd_m alone would only fall back to the dearest row known."""
+    try: p = _usd_m(role, mid)
+    except Exception: return None
+    try: p = (float(p), float(p)) if isinstance(p, (int, float)) else (float(p[0]), float(p[1]))
+    except (TypeError, ValueError, IndexError): return None
+    if p[0] <= 0 or p[1] <= 0: return None
+    try: row = price_row(role, mid)
+    except Exception: row = None
+    if row and row.get("in") and row.get("out"): return p
+    if globals().get("_usd_m") is not _USD_M0: return p
+    from whatifs.models import CLAUDE_FAMILIES
+    return None if role in CLAUDE_FAMILIES else p
+
+def _cur_gone(role, cur):
+    """True when drift already knows the role's CURRENT model is ending or refused, so staying is no choice (28 Dec 2026): an announced end in
+    Expiry_Calendar (step 13's _expiry, from a "deprecated" / retiring listing or the judges' ends page; _ending's 14 days included), a 'not found'
+    (not_found), a model its maker no longer serves (gone), a re-route away from it (rediscover), or prev_retired / retired / dead in its state."""
+    s = _tstate().get(role) or {}
+    if s.get("prev_retired") or s.get("rediscover") or s.get("gone") == cur or cur in (s.get("not_found") or ()): return True
+    for k in ("retired", "deprecated", "dead", "ending", "cur_retired", "cur_dead", "cur_gone"):
+        v = s.get(k)
+        if v is True or v == cur or (isinstance(v, (list, tuple, set)) and cur in v) or (isinstance(v, dict) and (v.get(role) == cur or bool(v.get(cur)))): return True
+    try:
+        if _ending(role, cur): return True
+    except Exception: pass
+    exact = f"Text model {role} ({cur}) is retired by its maker"
+    for r in store().rows("Expiry_Calendar"):
+        item = str(r.get("item") or "")
+        if item == exact or (cur and cur in item and ("retir" in item.lower() or "no longer" in item.lower())): return True
+    return False
+
 def reject(role, cand, rows):
     """A canary that did not PASS. FAIL: the id joins `rejected` (never proposed again). VOID: `tries` + 1, the walk tests it again on a later run;
     after two VOIDs one watch_blind card and the walk stops for this id. Tab Models is never touched. Returns the verdict."""
@@ -1195,8 +1231,20 @@ def reject(role, cand, rows):
     return v
 
 def decide(role, cand, rows):
-    """Step 13: the walk after a canary - the verdict recomputed from its rows; the switch only on PASS."""
+    """Step 13: the walk after a canary - the verdict recomputed from its rows; the switch only on PASS. 28 Dec 2026: a candidate whose counted price
+    is more than 1.1 times the current model's (output price, or in+out, by _usd_m) takes the role only when it was named better ("cand", not "same")
+    in at least half the looks - else rejected as reject() does, with one log line, and the current model stays. The current model ending or refused
+    (_cur_gone), an unknown price of either, or a cheaper/equal candidate: today's rule, letter for letter."""
     if canary_verdict(rows) != "PASS": return reject(role, cand, rows)
+    s = _tstate().get(role) or {}; cur = s.get("cur") or _current().get(role) or ""
+    looks = [r for r in (rows or []) if isinstance(r, dict) and r.get("kind") == "look"]
+    if cur and cand and cur != cand and looks and not _cur_gone(role, cur):
+        cp, up = _counted_price(role, cand), _counted_price(role, cur)
+        if cp and up and (cp[1] > 1.1 * up[1] or cp[0] + cp[1] > 1.1 * (up[0] + up[1])):
+            wins = sum(1 for r in looks if r.get("named") == "cand")
+            if 2 * wins < len(looks):
+                log(f"{cand} for {role} is dearer than {cur} (output ${cp[1]:g} vs ${up[1]:g} per million, more than 1.1 times) and was named better in only {wins} of {len(looks)} looks (not at least half), so it is rejected and {cur} stays", "WARN")
+                reject(role, cand, rows); return "FAIL"
     switch_text(role, cand, "its shadow test passed"); return "PASS"
 
 def switch_text(role, cand, why):
