@@ -65,6 +65,8 @@ def test_the_story_road_lives_its_days(story_life):
     assert len(story_life["lines"]) == 4 and sum(x["public"] for x in story_life["lines"]) >= 1 and not story_life["roles"].get("short_script")
     first = [json.loads(pathlib.Path(ROOT, "whatifs", "data", "story", "first", n).read_text(encoding="utf-8"))["id"] for n in json.loads(pathlib.Path(ROOT, "whatifs", "data", "story", "first.json").read_text(encoding="utf-8"))["stories"]]
     shorts = {r["id"]: r for r in _rows(story_life, "Specials") if r["kind"] == "short"}; told = [(r["short_id"], r["id"]) for r in _rows(story_life, "Stories") if r["kind"] == "story"]; made = [s for i, s in told if shorts[i].get("made") and not shorts[i]["status"].startswith("FILE_HELD")]
+    from tools import livesim_checks as C
+    first = C.in_their_turn(first, _rows(story_life, "Settings"))      # while WORLDS_ON a story whose world was lately taken waits for its turn (worlds.take)
     assert shorts and all(r["slate"].startswith("story:") for r in shorts.values()) and len(made) >= 2 and len(set(made)) == len(made) and list(dict.fromkeys(s for _i, s in told))[:len(first)] == first[:len({s for _i, s in told})], told
     assert bool(story_life["roles"].get("story_writer")) == (len({s for _i, s in told}) > len(first))      # the writer is asked when the first list is told, not before
 
