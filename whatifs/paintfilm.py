@@ -448,7 +448,74 @@ def _plan_for(row, shot, files, sheets, dur, fps):
         return _mark_mouth(_adjust(PP.plan(shot, files, list(sheets or ())), dur, fps, shot), files)
     except Exception as e:
         log(f"a painted shot could not be planned ({scrub(e)[:100]}): the safe shot is drawn", "WARN")
+        if isinstance(shot, dict):
+            shot["safe"] = True
         return _safe_plan(row, files, sheets, dur, fps)
+
+
+SAFE_OPEN_S, SAFE_VISITS = 30.0, 2      # a safe shot is a place and a small camera push: two in a film, or one in the opening, and it is not finished
+
+
+def _mark_safe(painted):
+    """The shots that are safe substitutes, by number in painted["safe"]; the mark is taken off the shot."""
+    bad = set(painted.get("safe") or ())
+    for i, s in enumerate(painted.get("shots") or ()):
+        if isinstance(s, dict) and s.pop("safe", False):
+            bad.add(i)
+    painted["safe"] = sorted(bad)
+
+
+def _safe_unfinished(script, v, bad):
+    times = shot_times(script, v)
+    return len(bad) >= 2 or any(i < len(times) and times[i][0] < SAFE_OPEN_S for i in bad)
+
+
+def _safe_stop(p, key, bad):
+    """One more visit, then the film is held (one card, never posted)."""
+    from whatifs import comicfilm as CF
+    p[key] = int(p.get(key) or 0) + 1
+    what = f"{len(bad)} safe shot(s) in place of painted ones, shot {min(bad) + 1} first"
+    if p[key] >= SAFE_VISITS:
+        raise CF.Held(f"its pictures are not finished after {SAFE_VISITS} visits: {what}")
+    raise CF.Waits(f"painted shots not finished ({what}): made once more on the next visit")
+
+
+def _safe_gate(p, script, v, wd):
+    painted = script["painted"]
+    bad = painted.get("safe") or []
+    if not bad or not _safe_unfinished(script, v, bad):
+        return
+    painted["plans"] = []
+    _dump(p, script, wd)
+    _safe_stop(p, "safe_plans", bad)
+
+
+def _shots_again(p, script, wd, paper, ready, clock, ask, notes):
+    from whatifs import comicfilm as CF, paintplan as PP
+    painted = script["painted"]
+    old = painted["shots"]
+    if not _safe_unfinished(script, {"clock": clock} if clock is not None else None, painted["safe"]):
+        return
+    try:
+        new = PP.shots(paper, ready, _purse(p, "pictures"), ask, clock=clock, notes=notes)
+    except CF.Waits:
+        raise
+    except Exception as e:
+        log(f"comic film {p['id']}: its missing shots could not be asked ({scrub(e)[:100]})", "WARN", p["id"])
+        return
+    left = []
+    for i in painted["safe"]:
+        cand = None
+        if i < len(old):
+            want = set(_shot_line_idxs(old[i], i, len(paper)))
+            cand = _only_shot(old, new, i, want, len(paper)) or next((s for s in new or () if isinstance(s, dict) and (s.get("t0"), s.get("t1")) == (old[i].get("t0"), old[i].get("t1"))
+                                                                  and set(_shot_line_idxs(s, i, len(paper))) == want), None)
+        if cand is None or cand.get("safe"):
+            left.append(i)
+        else:
+            old[i] = dict(cand, n=old[i].get("n", i + 1))
+    painted["safe"] = left
+    _dump(p, script, wd)
 
 
 def _main_being(paper):
@@ -807,6 +874,10 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         painted["shots"] = [dict(s) if isinstance(s, dict) else s for s in shots or ()]
         _dump(p, script, wd)      # the paid shots are kept before any plan is made: a killed job asks them once
         CF._back_in(p)
+    elif painted.get("safe"):      # the next visit: only the missing shots are taken from a new answer
+        _shots_again(p, script, wd, paper, ready, clock, ask, master_notes)
+    _mark_safe(painted)
+    _safe_gate(p, script, v, wd)
     if MA.on():
         def hear(_craft):
             heard = MA.sound(painted.get("shots") or [], _purse(p, "pictures"), ask, paper)
@@ -823,6 +894,8 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         plan = _plan_for(row, shot if isinstance(shot, dict) else {}, files, ready, dur, fps)
         plans.append(plan)
         _dump(p, script, wd)      # each plan kept at once: a killed job plans only what is missing
+    _mark_safe(painted)
+    _safe_gate(p, script, v, wd)
     if len(plans) != len(shots) or not plans or any(pl is None for pl in plans):
         return _fallback(p, script, wd, "a painted shot has no plan")
     p["painted_fields"] = len(fields)
@@ -880,7 +953,12 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None):
             cand = next((s for s in new or () if isinstance(s, dict)
                          and (s.get("t0"), s.get("t1")) == (old_shots[si].get("t0"), old_shots[si].get("t1"))
                          and set(_shot_line_idxs(s, si, len(paper_all))) == want), None)
-            if cand is not None:
+            if cand is None:      # the writer moved a bound: the one new shot of these lines takes the one old shot's times
+                cand = _only_shot(old_shots, new, si, want, len(paper_all))
+            if cand is None:
+                log(f"comic film {p['id']}: mend not taken: shot {si + 1}", "WARN", p["id"])
+                p.setdefault("mend_not_taken", []).append(si + 1)
+            else:
                 matched.append((si, dict(cand, n=old_shots[si].get("n", si + 1))))
         if not matched:
             return []
@@ -934,6 +1012,17 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None):
             if wd:
                 _dump(p, script, wd)
     return changed
+
+
+def _only_shot(old_shots, new, si, want, n_lines):
+    """The new shot for old shot si where exactly one old and one new shot cover the lines `want`, at the OLD times; else None."""
+    if sum(set(_shot_line_idxs(s, i, n_lines)) == want for i, s in enumerate(old_shots)) != 1:
+        return None
+    found = [s for s in new or () if isinstance(s, dict) and set(_shot_line_idxs(s, si, n_lines)) == want]
+    if len(found) != 1 or not isinstance(old_shots[si].get("t0"), (int, float)):
+        return None
+    old = old_shots[si]
+    return dict(found[0], t0=old["t0"], t1=old["t1"], secs=round(float(old["t1"]) - float(old["t0"]), 3))
 
 
 def mend(p, script, ev, wd, ask=None):
@@ -1283,11 +1372,14 @@ def film(p, script, v, wd, share=None, store=True, kept=None):
     for idx in mine:
         dest = os.path.join(parts, names[idx])
         if os.path.isfile(dest):
-            LAST["kept"].append(idx)
             note = kept.get(f"pscene{idx:03d}") or {}
-            if note.get("file") == names[idx] and note.get("fallback"):
-                safe_shots[segs[idx]["shot"]] = note["fallback"]
-            continue
+            was = note.get("fallback") if note.get("file") == names[idx] else None
+            if not (was and p and int(p.get("safe_draws") or 0) == 1):
+                LAST["kept"].append(idx)
+                if was:
+                    safe_shots[segs[idx]["shot"]] = was
+                continue
+            os.replace(dest, dest + ".safe")      # the visit after: the safe shot is set aside and drawn again
         fallback = _draw_with_fallback(segs[idx], dest, wd, script, v, voice)
         if fallback:
             safe_shots[segs[idx]["shot"]] = fallback
@@ -1309,6 +1401,9 @@ def film(p, script, v, wd, share=None, store=True, kept=None):
     with open(lst, "w", encoding="utf-8", newline="\n") as f:
         f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in paths))
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy", "-an", "-movflags", "+faststart", out], check=True, timeout=900)
+    bad = sorted(set(safe_shots) | set((script.get("painted") or {}).get("safe") or ())) if safe_shots else []
+    if p and bad and _safe_unfinished(script, v, bad):
+        _safe_stop(p, "safe_draws", bad)
     if p and safe_shots:
         from whatifs import comicfilm as CF
         shot, reason = next(iter(safe_shots.items()))
