@@ -385,15 +385,11 @@ def _forecast_room(p, name, need, between, sec):
     if _had(p["id"]) + need + between + look_inr(sec, most=True) + rest_inr(p, "check") <= stop(p) + 1e-9: return True
     _left_out(p, name); return False
 
-def _viewer_still(p, sec):
-    """The viewer's looks still to come, at most: an optional part before them never takes their money."""
-    from whatifs import viewer as VW
-    return VW.inr(sec, int(sec / 3)) if VW.on() and not p.get("viewer_done") else 0.0
+VIEWER_USUAL_INR = 6.0      # three looks at about Rs 2 (the desk, 28 Dec); the viewer's own gate asks the most
 
 def _beside_room(p, sec):
-    """The beside-hit look, before the check: between it and a mend round's check stands the check itself."""
-    from whatifs import besidehit as BH
-    return _forecast_room(p, "beside-hit look", BH.inr(), look_inr(sec), sec)
+    """The beside-hit look is never left out for a later step: its own payment passes the stop at its most."""
+    return True
 
 def _redraw_room(p, sec, painted):
     """The misfit redraw, the first addition to yield: its shots asked again, the door's full look in place of one watch (the bytes change), and the third loud cover kept."""
@@ -404,15 +400,19 @@ def _redraw_room(p, sec, painted):
     return _optional(p, "misfit redraw", need, "check", third)
 
 def _master_room(p, step, sec):
-    """One craft master, the last of the additions to yield, asked before a mend round's check as that gate will really be asked: the painted sheets and asks, the other masters and the check at their usual prices stand between."""
-    from whatifs import comicwrite as CW, costguard as CG, paintfilm as PF
-    half = 0.5 if _masters_wait(p) else 1.0
-    usual = lambda k: CW.inr(CW.STEP_INR[k]) * half
-    between = look_inr(sec) + _viewer_still(p, sec)
-    if step != "master_sound":
-        sheets = next((float(x["inr"]) for x in CG.paid_steps("long", seconds=sec, pictures=pictures_most(p), half=half_picture_on(p)) if x["key"] == "painted_sheets"), 0.0)
-        between += sheets + PF.paint_asks_inr() + sum(usual(k) for k in CW.MASTER_STEPS if k != step)
-    return _forecast_room(p, step.replace("master_", "") + " master", usual(step), between, sec)
+    """One craft master (under Rs 10, made before the drawing): what is paid, its own most and every later step at its usual price stand under the stop; no mend's reserve. Light yields before acting (acting does not count it); the sound ask is never left out."""
+    if step == "master_sound": return True
+    from whatifs import besidehit as BH, comicwrite as CW, costguard as CG, loudcover as LC, paintplan as PP, viewer as VW
+    wait = 0.5 if _masters_wait(p) else 1.0
+    usual = lambda k: CW.inr(CW.STEP_INR[k]) * wait
+    sheets = next((float(x["inr"]) for x in CG.paid_steps("long", seconds=sec, pictures=pictures_most(p), half=half_picture_on(p)) if x["key"] == "painted_sheets"), 0.0)
+    later = CW.inr(PP.SHEETS_INR) * wait + sheets + CW.inr(PP.SHOTS_INR) + usual("master_sound")
+    if step == "master_light": later += usual("master_acting")
+    if VW.on() and not p.get("viewer_done"): later += VIEWER_USUAL_INR
+    if BH.on(): later += BH.inr()
+    later += look_inr(sec) + rest_inr(p, "check") + (LC.IDEAS_INR if LC.on() and not p.get("loud_ideas") else 0.0)
+    if _had(p["id"]) + CW.inr(CW.STEP_INR[step]) + later <= stop(p) + 1e-9: return True
+    _left_out(p, step.replace("master_", "") + " master"); return False
 
 def _cut_words(flag, v):
     """(the short word for a Held line, the long word for the log line) of one cut."""

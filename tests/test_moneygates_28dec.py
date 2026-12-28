@@ -206,8 +206,10 @@ def _walk(setting, monkeypatch, sec, adverse=False):
     # 4. the check and one mend round's check at their most, booked at usual
     for label in ("check", "mend check"):
         if not held:
-            gate(f"the {label}", CF.look_inr(sec, most=True), "check",
-                 lambda: spent.__setitem__(0, spent[0] + CF.look_inr(sec)))
+            fit = gate(f"the {label}", CF.look_inr(sec, most=True), "check",
+                       lambda: spent.__setitem__(0, spent[0] + CF.look_inr(sec)))
+            if not fit and adverse and label == "mend check":      # desk, 28 Dec: the masters are not held by the mend gate, so a dear film's mend round has only what is left
+                held.pop()
     # 4b. one misfit in the adverse films: its redraw only where the money keeps the door's full look
     redrawn = False
     if not held and adverse and CF._redraw_room(p, sec, True):

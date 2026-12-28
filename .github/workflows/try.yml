@@ -1,0 +1,44 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p out fonts; git rm -rqf oc gt 2>/dev/null; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > out/npm.txt 2>&1; pip install -q --only-binary :all: \"skia-python>=144,<145\" pytest-xdist > /dev/null 2>&1; env WI_NO_SKIPS=1 timeout -s INT 600 python -X utf8 -m pytest -q -n 4 --dist loadfile -o faulthandler_timeout=150 -p no:cacheprovider tests/test_realwalk_28dec.py"
+          - "mkdir -p out fonts; git rm -rqf oc gt 2>/dev/null; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > out/npm.txt 2>&1; pip install -q --only-binary :all: \"skia-python>=144,<145\" pytest-xdist > /dev/null 2>&1; env WI_NO_SKIPS=1 timeout -s INT 600 python -X utf8 -m pytest -q -n 4 --dist loadfile -o faulthandler_timeout=150 -p no:cacheprovider tests/test_moneygates_28dec.py tests/test_filmroom_28dec.py tests/test_masters_28dec.py tests/test_besidehit_28dec.py tests/test_paintfilm_28dec.py tests/test_comicfilm.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
