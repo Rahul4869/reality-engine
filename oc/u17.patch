@@ -1,0 +1,1673 @@
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 2ba8a47..da6d53d 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -345,7 +345,8 @@ def price_inr(p):
+ def _out(fid):
+     """What the open orders of this film may cost (tab Orders_Out): an order that a killed job left out is counted at its highest price until it is booked."""
+     from whatifs import outbook as OB
+-    return sum(OB._inr(r) for r in OB._open() if r.get("item") != OB.FILM and str(r.get("episode_id") or "").split("|")[0] == fid)
++    return (sum(OB._inr(r) for r in OB._open() if r.get("item") != OB.FILM and str(r.get("episode_id") or "").split("|")[0] == fid)
++            + sum(OB._inr(r) for r in OB.open_pics() if str(r.get("episode_id") or "").split("|")[0] == fid))
+ 
+ def _had(fid): return _spent(fid) + _out(fid)
+ 
+diff --git a/whatifs/core.py b/whatifs/core.py
+index a524e05..089f16d 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1878,6 +1878,9 @@ DEFAULTS = {
+   "PAINTED_ON": ("FALSE", "Painted films (whatifs/paintplan.py): TRUE = a long film's finished script is planned as paintings that live (painter sheets, painted shots, one plan a shot, all by code from the script) instead of the stage figures; FALSE = nothing changes and no painted plan is asked or drawn. And painted sheets (whatifs/paintbuy.py): TRUE = a long film's pictures and painted places are bought as painted sheets (one wide picture of four fields, cut and measured by paintbuy), and the one cost line painted_sheets replaces the pictures and skins lines in paid_steps; FALSE = as before and nothing changes anywhere"),
+   "MASTERS_ON": ("TRUE", "Painted films (whatifs/masters.py): TRUE = the masters of acting, light and sound read their guides before the sheets and after the shots, and the camera, motion and voice guides are carried by the painted shot and words orders; FALSE = nothing changes and no master is asked"),
+   "PAINT_SHEETS_MAX": ("14", "Painted films: the most painter sheets asked for one film (one sheet = one picture: four tall fields in a row for a figure, 2 by 2 fields for faces, a place or things, six fields 3 by 2 for a move)"),
++  "PAINT_DEEDS_ON": ("TRUE", "Painted sheets (whatifs/paintplan.py, 28 Dec 2026): no catalogue poses. On a figure sheet one field at most rests, every other field is a deed at its very peak, and each says where the camera stands. FALSE = the order as it was."),
++  "PAINT_FACES_FILL": ("TRUE", "Painted sheets (whatifs/paintplan.py, 28 Dec 2026): a faces field is a film close-up that fills its field; in the shot its lower edge runs out of the frame. FALSE = a small bust on bare ground, as it was."),
++  "PAINT_STYLE_PICTURE_ON": ("TRUE", "Painted sheets (whatifs/paintbuy.py, 28 Dec 2026): our own style picture (data/story/style) goes with every order, so that Google's painter draws the way we draw. FALSE = words only."),
+   "PAINT_SHEET_KIND": ("pic_google_wide2k", "Painted sheets (whatifs/paintbuy.py): the sellers kind one painted sheet is bought with - pic_google_wide2k, Google's wide picture at 2K; pic_google_wide at 1K is the way back when the seller refuses the size, and setting this cell to it buys the 1K kind directly"),
+   "PAINT_MOVES_MAX": ("3", "Painted films: the most move sheets asked for one film (one movement of one being in six pictures, only for a strike, climax or moment line)"),
+  "PAINT_FRAME_S": ("0.15", "Painted films drawn on Modal (whatifs/cloud_paint.py): seconds one painted picture takes on their ordinary processors - the painted film's own frame measure, in place of the stage's STAGE_FRAME_S, so the number of machines a painted film is spread over (whatifs/paintfilm.machines) and the free month's price asked before the start are right for painted films. A plain number; anything else, or 0 or under, the shipped figure stands"),
+diff --git a/whatifs/masters.py b/whatifs/masters.py
+index cf624c2..4d06cfb 100644
+--- a/whatifs/masters.py
++++ b/whatifs/masters.py
+@@ -297,6 +297,45 @@ def _seen_of(shot):
+     return ", ".join(dict.fromkeys(seen))
+ 
+ 
++def _views_heard(shot, t0):
++    """Each view of a shot with the film second it begins, what stands in it and what really moves, for the ear."""
++    out, at = [], float(t0); cuts = shot.get("cuts") if isinstance(shot.get("cuts"), list) and shot.get("cuts") else [shot]
++    for v in cuts:
++        if not isinstance(v, dict): continue
++        moves = []
++        for l in v.get("layers") or []:
++            if not isinstance(l, dict): continue
++            name = next((str(l[k]) for k in ("alive", "face", "thing", "stride") if isinstance(l.get(k), str)), "")
++            if isinstance(l.get("poses"), list):
++                when = l.get("when") if isinstance(l.get("when"), list) else []
++                moves.append(" then ".join(f"{x}" + (f" at {at + float(when[i]):.2f}" if i < len(when) and isinstance(when[i], (int, float)) else "") for i, x in enumerate(l["poses"])))
++            elif name and (l.get("to") or l.get("path") not in (None, "still")): moves.append(f"{name} {'crosses the picture' if l.get('to') else 'travels: ' + str(l.get('path'))}")
++            elif isinstance(l.get("piece"), str): moves.append(str(l["piece"]))
++        out.append({"at": round(at, 2), "seen": _seen_of(v), "moves": "; ".join(moves)})
++        at += float(v.get("secs") or 0) if isinstance(v.get("secs"), (int, float)) else 0.0
++    return out
++
++
++def _said_in(shot, paper):
++    """The words of the lines a shot covers, or nothing."""
++    rows = (paper or {}).get("shots") or (paper or {}).get("lines") or [] if isinstance(paper, dict) else paper if isinstance(paper, list) else []
++    got = [str(rows[n - 1].get("say") or "") for n in shot.get("lines") or [] if isinstance(n, int) and not isinstance(n, bool) and 0 < n <= len(rows) and isinstance(rows[n - 1], dict)]
++    return " ".join(x for x in got if x)[:240]
++
++
++def _film_seconds(shots, by):
++    """Are the times of a sound answer film seconds? Most of them lie inside their own shot then."""
++    a = b = 0
++    for s in shots:
++        x = by.get(s.get("n")) if isinstance(s, dict) else None; t0 = float(s.get("t0") or 0) if isinstance(s, dict) else 0
++        if not isinstance(x, dict) or t0 < .5: continue
++        for h in x.get("hits") or []:
++            t = h.get("t") if isinstance(h, dict) else None
++            if isinstance(t, bool) or not isinstance(t, (int, float)): continue
++            secs = float(s.get("secs") or 0); a += t0 - .06 <= t <= t0 + secs + .06; b += -.06 <= t <= secs + .06
++    return a >= b and a > 0
++
++
+ def _sound_names():
+     try:
+         from whatifs import paintplan as PP
+@@ -322,12 +361,12 @@ def sound(shots, purse, ask=None, paper=None):
+     for s in shots:
+         if not isinstance(s, dict):
+             continue
+-        rows.append({"n": s.get("n"), "secs": round(float(s.get("secs") or 0), 3),
+-                     "seen": _seen_of(s), "who": _sentences(s.get("words") or ""),
+-                     "hits": list(s.get("hits") or [])})
+-    shape = ('{"shots": [{"n": 1, "hits": [{"t": 0.5, "what": "one of the sound names"}]}]}')
++        t0 = round(float(s.get("t0") or 0), 3); secs = round(float(s.get("secs") or 0), 3)
++        rows.append({"n": s.get("n"), "t0": t0, "t1": round(t0 + secs, 3), "views": _views_heard(s, t0), "who": _sentences(s.get("words") or ""),
++                     "says": _said_in(s, paper), "feel": str(s.get("feel") or ""), "hits": list(s.get("hits") or [])})
++    shape = ('{"shots": [{"n": 1, "hits": [{"t": 12.4, "what": "one of the sound names"}]}]}')
+     q = ("STEP: THE SOUND MASTER. Read the finished shots below. Give each shot at most three hits, each a sound name that exists "
+-         "and a time inside the shot in seconds. An empty list only where the shot should truly be silent. "
++         "and its second t in FILM seconds, between this shot's t0 and t1, on the frame where its cause is seen (views gives the second each view begins and what moves in it); nothing sounds over a short shouted word. An empty list only where the shot should truly be silent. "
+          "SOUND NAMES: " + ", ".join(names) + ". Answer ONLY with this JSON:\n" + shape)
+ 
+     def read(d):
+@@ -349,7 +388,7 @@ def sound(shots, purse, ask=None, paper=None):
+     by = _ask("sound", "SOUND", q, {"shots": rows}, read, purse, ask)
+     if not isinstance(by, dict):
+         return None
+-    have = set(names)
++    have = set(names); film = _film_seconds(shots, by)      # the times shown are film seconds: an answer in shot seconds is still understood (28 Dec: every hit after the first shot was thrown away in silence)
+     out = []
+     for s in shots:
+         if not isinstance(s, dict):
+@@ -366,9 +405,10 @@ def sound(shots, purse, ask=None, paper=None):
+                 t = h.get("t")
+                 if what not in have or isinstance(t, bool) or not isinstance(t, (int, float)):
+                     continue
+-                if not (-1e-9 <= float(t) <= secs + 1e-9):
++                t = float(t) - (float(s2.get("t0") or 0) if film else 0.0)
++                if not (-.06 <= t <= secs + .06):
+                     continue
+-                hits.append({"t": round(float(s2.get("t0") or 0) + float(t), 3), "what": what})
++                hits.append({"t": round(float(s2.get("t0") or 0) + min(max(t, 0.0), max(0.0, secs - .02)), 3), "what": what})
+                 if len(hits) == 3:
+                     break
+             if hits or (not x["hits"] and not _deed_shot(s2)):
+diff --git a/whatifs/outbook.py b/whatifs/outbook.py
+index b97a0a7..004da04 100644
+--- a/whatifs/outbook.py
++++ b/whatifs/outbook.py
+@@ -37,11 +37,23 @@ def others_inr(again=False):
+     by, _live = held()
+     with _lock: _seen.update(inr=round(sum(by.values()), 2), at=time.time()); return _seen["inr"]
+ 
++def open_pics():
++    """Open half-price picture orders on Text_Batches, as order rows with their own bounds."""
++    try:
++        from whatifs import sellers as SL
++        return SL.pic_order_rows()
++    except Exception:
++        _seen["unread"] += 1; return []      # unread is never "nothing": nothing is bought until it can be read
++
++
+ def held(ref=""):
+     """({a film: what other jobs hold for it}, the films a living job is making). ref = the film that asks: what a dead job of its own held is nobody's any more, the orders it left out still count."""
+     _seen["unread"] = 0; now = now_utc(); rows = [r for r in _open() if r.get("cid") not in _mine]; by = {}; live = set()
+     for r in rows:
+         if r.get("item") != FILM: by[str(r.get("episode_id"))] = by.get(str(r.get("episode_id")), 0.0) + _inr(r)
++    for r in open_pics():
++        if r.get("cid") in _mine: continue
++        by[str(r.get("episode_id"))] = by.get(str(r.get("episode_id")), 0.0) + _inr(r)
+     for r in rows:
+         ep = str(r.get("episode_id"))
+         if r.get("item") != FILM or _age_h(r, now) > FILM_H or ep == ref: continue
+@@ -135,7 +147,8 @@ def brought(url):
+ 
+ def unbooked_inr(films, booked):
+     """What the orders of these films' dead jobs may have cost and settle has not booked yet; booked = the ids of the orders whose charge stands."""
+-    return sum(_inr(r) for r in _open() if r.get("item") != FILM and str(r.get("episode_id")).split("|")[0] in films and r.get("cid") not in _mine and r.get("cid") not in booked and (r.get("state") != HELD or str(r.get("number") or "")))
++    return (sum(_inr(r) for r in _open() if r.get("item") != FILM and str(r.get("episode_id")).split("|")[0] in films and r.get("cid") not in _mine and r.get("cid") not in booked and (r.get("state") != HELD or str(r.get("number") or "")))
++            + sum(_inr(r) for r in open_pics() if str(r.get("episode_id")).split("|")[0] in films and r.get("cid") not in _mine and r.get("cid") not in booked))
+ 
+ def settle(now=None):
+     """Every tick: an order whose job died while it waited is booked at its highest price, once, unless the seller says that it failed or it never left; a dead job's film holds nothing any more. Returns how many rows were closed."""
+diff --git a/whatifs/paintbuy.py b/whatifs/paintbuy.py
+index e13104d..cf280a9 100644
+--- a/whatifs/paintbuy.py
++++ b/whatifs/paintbuy.py
+@@ -1,6 +1,6 @@
+ """PAINTED SHEETS: buy one wide picture of a sheet's fields through the sellers door, cut it by its layout, check and key each field, and measure its points; a bad sheet is ordered once more, then given up. See docs/CURRENT/SYSTEM.md."""
+ from __future__ import annotations
+-import base64, json, math, os, re
++import base64, json, math, os, re, shutil
+ 
+ from whatifs.core import S, WORK, log, scrub
+ 
+@@ -10,6 +10,9 @@ SHEET_KINDS = ("figure", "faces", "place", "things", "move", "back")
+ FIGURE_KINDS = ("figure", "faces", "move", "back")   # the kinds whose fields carry a figure to measure (body, stand, points, same being)
+ LAYOUTS = {"row": (4, 1), "grid": (2, 2), "six": (3, 2)}   # (columns, rows) of a sheet's fields, by its "layout"
+ REF_SENTENCE = "exactly this character, same face, armour or clothes, colours and proportions"
++STYLE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "style")      # our own two pictures: how a being and how a place is drawn
++STYLE_SENTENCE = ("The FIRST attached picture is the drawing style and nothing else: the same ink line, the same painted shading, the same hot and cold rim light, the same force in body, hair and cloth, the same open faces, the same strong colours. "
++                  "Take over only how it is drawn: not its people, not their clothes, not its things, not its poses.")
+ INDEX = "painted_index.json"             # in a film's sheet folder: which sheet of which being was bought first, and its cut fields
+ EDGES_MIN, GROUND_MIN, GROUND_MAX, BODY_MIN = 0.97, 0.25, 0.92, 0.85
+ WIDE_MIN = 1920                          # a non-figure field narrower than this is enlarged (storylarge), as a skin is
+@@ -23,6 +26,15 @@ def on():
+     return bool(S("PAINTED_ON", bool))
+ 
+ 
++def style_picture(sheet):
++    """Our own style picture for this sheet (people.jpg, or place.jpg for a place), or None while it is not there or its cell is off."""
++    try:
++        if not S("PAINT_STYLE_PICTURE_ON", bool): return None
++    except Exception: return None
++    p = os.path.join(STYLE_DIR, "place.jpg" if str((sheet or {}).get("kind") or "") == "place" else "people.jpg")
++    return p if os.path.exists(p) else None
++
++
+ def _slug(x):
+     return re.sub(r"[^a-z0-9]+", "_", str(x or "").lower()).strip("_") or "x"
+ 
+@@ -203,9 +215,12 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
+         if not _pays(fid, sheet_inr(), pays):
+             log(f"no painted sheet is bought for {sid}: the money stop said no", "WARN", ep); return None
+     ref = _ref_field(folder, sheet, refs, ep=ep)
+-    refs_list = [ref] if ref else []
++    refs_list = [_shown(ref)] if ref else []
++    style = style_picture(sheet)
+     if ref and REF_SENTENCE not in text:
+-        text = f"{text} Use the reference picture: {REF_SENTENCE}."
++        text = f"{text} Use the {'SECOND attached' if style else 'reference'} picture: {REF_SENTENCE}."
++    if style:
++        refs_list = [style] + refs_list; text = f"{STYLE_SENTENCE}\n{text}"
+     kind = _seller_kind()
+     kinds = [kind] + ([FALLBACK_KIND] if kind != FALLBACK_KIND else [])
+     err = None
+@@ -222,7 +237,8 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), pa
+                 from whatifs import sellers as SL
+                 SL.buy(k, text, ep, dest, refs=refs_list)
+         except Exception as e:
+-            if SL is not None and isinstance(e, SL.PictureLater):
++            from whatifs import sellers as SL
++            if isinstance(e, (SL.PictureLater, SL.Unsettled)):
+                 raise
+             err = e
+             try:
+@@ -298,6 +314,12 @@ def _trim_place(rgb):
+     return out, faults
+ 
+ 
++def _faces_fill():
++    """PAINT_FACES_FILL: a faces field is a film close-up, as wide as its field (paintplan.order asks for it, the shot lets its lower edge run out of the frame)."""
++    try: return on() and S("PAINT_FACES_FILL", bool)
++    except Exception: return False
++
++
+ def _checks(rgb, name, kind, ground):
+     """A field's faults as sentences ("" list = it passes): for a green or magenta ground the four outer
+     edges are ground, the ground is 25 to 92 percent, and the figure is one body of at least 85 percent
+@@ -321,7 +343,9 @@ def _checks(rgb, name, kind, ground):
+     mask = _ground_mask(rgb, ground); share = float(mask.mean())
+     edges = [float(mask[0].mean()), float(mask[-1].mean()), float(mask[:, 0].mean()), float(mask[:, -1].mean())]
+     info.update(ground_share=round(share, 4), edge_min=round(min(edges), 4))
+-    if min(edges) < EDGES_MIN:
++    if kind == "faces" and _faces_fill():      # a close-up fills its field: the shoulders run out below, hair and shoulders may touch the other sides, half a head may not
++        if min(edges[0], edges[2], edges[3]) < 0.5: faults.append(f"the figure in field '{name}' crosses its field edge and touches the border.")
++    elif min(edges) < EDGES_MIN:
+         faults.append(f"the figure in field '{name}' crosses its field edge and touches the border.")
+     if share < GROUND_MIN or share > GROUND_MAX:
+         faults.append(f"the ground in field '{name}' covers the wrong share of the field, so nothing can be cut cleanly from it.")
+@@ -397,7 +421,73 @@ def _defaults(layout):
+             "six": [f"field{i + 1}" for i in range(6)]}.get(layout, ["front", "three", "side", "back"])
+ 
+ 
+-def cut(pic, sheet=None, out_dir=None, fid=""):
++def _own_fields(whole, boxes, kind, ground, six=False):
++    """Wide deeds reach over their field's line. Where every field holds one body of its own on the flat ground, each field is cut round that body and the pieces that belong to it, and what is a neighbour's is painted over with the ground. None = nothing crosses, or two bodies touch: the plain cut (and its faults) stands."""
++    if kind not in FIGURE_KINDS or ground not in ("green", "magenta"): return None
++    import cv2
++    import numpy as np
++    rgb = np.array(whole); h, w = rgb.shape[:2]
++    solid = (~_ground_mask(rgb, ground)).astype(np.uint8)
++    solid = cv2.morphologyEx(solid, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
++    n, lab, st, mid = cv2.connectedComponentsWithStats(solid, connectivity=8)
++    if n < 2: return None
++    size = st[:, cv2.CC_STAT_AREA]; big = [i for i in range(1, n) if size[i] >= 0.12 * max(size[1:])]
++    at = lambda x, y: next((k for k, b in enumerate(boxes) if b[0] <= x < b[2] and b[1] <= y < b[3]), None)
++    body = {}
++    for i in sorted(big, key=lambda i: -size[i]):
++        k = at(*mid[i])
++        if k is not None: body.setdefault(k, i)
++    if len(body) != len(boxes): return None
++    rect = lambda i: (st[i, 0], st[i, 1], st[i, 0] + st[i, 2], st[i, 1] + st[i, 3])
++    gap = lambda a, b: max(0, a[0] - b[2], b[0] - a[2]) + max(0, a[1] - b[3], b[1] - a[3])
++    mine = {k: [i] for k, i in body.items()}; taken = set(body.values())
++    for i in range(1, n):
++        if i in taken or size[i] < 12: continue
++        k = min(mine, key=lambda k: (gap(rect(i), rect(body[k])), abs(mid[i][0] - mid[body[k]][0]) + abs(mid[i][1] - mid[body[k]][1]))); mine[k].append(i)
++    out = []; crosses = False; pad = max(6, round(0.012 * w)); flat = (0, 255, 0) if ground == "green" else (255, 0, 255)
++    for k, b in enumerate(boxes):
++        R = [rect(i) for i in mine[k]]; x0, y0, x1, y1 = min(q[0] for q in R), min(q[1] for q in R), max(q[2] for q in R), max(q[3] for q in R)
++        over = x0 < b[0] + 2 or x1 > b[2] - 2 or (not six and (y0 < b[1] + 2 or y1 > b[3] - 2)); crosses = crosses or over
++        B = (max(0, min(b[0], x0 - pad)), b[1] if six else max(0, min(b[1], y0 - pad)), min(w, max(b[2], x1 + pad)), b[3] if six else min(h, max(b[3], y1 + pad)))
++        B = tuple(int(v) for v in B); other = np.isin(lab, [i for j in mine if j != k for i in mine[j]]).astype(np.uint8)
++        crop = rgb[B[1]:B[3], B[0]:B[2]].copy(); crop[((cv2.dilate(other, np.ones((7, 7), np.uint8)) > 0) & ~np.isin(lab, mine[k]))[B[1]:B[3], B[0]:B[2]]] = flat
++        out.append((B, crop))
++    return out if crosses else None
++
++
++def _straight_ends(rgb, ground, xs, ys):
++    """Where a figure's spray, chain or cloth ends in a straight line because the painter stopped at a field line or the picture's border. xs and ys = those lines inside this crop. Returns [(axis, line as part of the crop, +1 the figure lies behind the line / -1 before it, [the rows or columns that end there])]."""
++    import numpy as np
++    body = ~_ground_mask(rgb, ground); out = []
++    for axis, lines in (("x", xs), ("y", ys)):
++        m = body if axis == "x" else body.T; n = m.shape[1]
++        for at in sorted({max(0, min(n, int(v))) for v in lines}):
++            for side in (1, -1):
++                near = m[:, min(n - 1, at + 2)] if side > 0 else m[:, max(0, at - 3)]
++                far = m[:, max(0, at - 3)] if side > 0 else m[:, min(n - 1, at + 2)]
++                if (side > 0 and at >= n - 3) or (side < 0 and at <= 2): continue
++                ends = near & (~far if 2 < at < n - 3 else True)
++                if int(ends.sum()) >= max(8, int(0.012 * m.shape[0])): out.append((axis, at / n, side, ends))
++    return out
++
++
++def _soften(path, ends, wide=0.05):
++    """The straight ends fade out over a twentieth of the field, so that no figure in the film ends as if cut with scissors."""
++    if not ends: return
++    import cv2
++    import numpy as np
++    from PIL import Image
++    with Image.open(path) as im: a = np.array(im.convert("RGBA")).astype(np.float32)
++    for axis, at, side, rows in ends:
++        A = a[..., 3] if axis == "x" else a[..., 3].T; h, w = A.shape
++        how = cv2.resize(rows.astype(np.float32)[:, None], (1, h), interpolation=cv2.INTER_LINEAR); how = np.clip(2.0 * cv2.GaussianBlur(how, (1, 0), sigmaX=0.1, sigmaY=max(1.0, 0.008 * h)), 0, 1).reshape(h, 1)
++        x = np.arange(w, dtype=np.float32)[None, :]; ramp = np.clip(side * (x - at * w) / max(2.0, wide * w), 0, 1); ramp = ramp * ramp * (3 - 2 * ramp)
++        near = np.where(side * (x - at * w) >= -3, 1.0, 0.0)
++        A *= 1 - near * how * (1 - ramp)
++    Image.fromarray(np.clip(a, 0, 255).astype("uint8"), "RGBA").save(path, "PNG")
++
++
++def cut(pic, sheet=None, out_dir=None, fid="", last=False):
+     """Cut a sheet picture by its layout into equal fields ("row" four side by side, each a quarter of
+     the width and the full height; "grid" 2 by 2, the sheet's default; "six" 3 by 2): each field
+     checked as a field always is, enlarged where it runs and written keyed as a PNG with alpha in
+@@ -408,7 +498,9 @@ def cut(pic, sheet=None, out_dir=None, fid=""):
+     one "ground_line" in every field and at the top: the median stand of its standing fields (those
+     at least 80 percent as tall as its tallest figure). Returns {ok, faults, fields: [{name, file,
+     ok, faults, shares, body, stand}], pic, sheet, kind, ground, layout, ground_line}; a field that
+-    fails is still written (its fault is named), and nothing here raises for a bad picture."""
++    fails is still written (its fault is named), and nothing here raises for a bad picture. last = the
++    second and last order: a chain or spray that touches a border on under a third of its side then
++    fades out there and is a note, for one torn end must not cost a film its whole figure."""
+     sheet = sheet or {}
+     kind = str(sheet.get("kind") or "figure"); ground = str(sheet.get("ground") or "green")
+     layout = str(sheet.get("layout") or "grid").lower()
+@@ -437,9 +529,13 @@ def cut(pic, sheet=None, out_dir=None, fid=""):
+     ep = _ep(fid); faults_all = []
+     import numpy as np
+     staged = []
++    try: own = _own_fields(whole, boxes, kind, ground, six=(kind == "move" or layout == "six"))
++    except Exception as e: own = None; log(f"a painted sheet is cut by its plain lines ({scrub(e)[:100]})", "WARN", ep)
+     for i, box in enumerate(boxes):
+         name = names[i]
+         crop = whole.crop(box); rgb = np.array(crop)
++        if own:
++            box, rgb = own[i]; crop = Image.fromarray(rgb)
+         trim_faults = []
+         if kind == "place" and on():      # a place field is trimmed of the green ground and separator at its rim before it is checked or kept (PAINTED_ON FALSE: cut exactly as before)
+             rgb, trim_faults = _trim_place(rgb)
+@@ -447,6 +543,11 @@ def cut(pic, sheet=None, out_dir=None, fid=""):
+             crop = _Im.fromarray(np.ascontiguousarray(rgb))
+         faults, info = _checks(rgb, name, kind, ground)
+         faults = trim_faults + faults
++        if kind in FIGURE_KINDS + ("things",) and ground in ("green", "magenta"):
++            plain = boxes[i]; info["_ends"] = _straight_ends(rgb, ground, [0, plain[0] - box[0], plain[2] - box[0], box[2] - box[0]], [0, plain[1] - box[1], plain[3] - box[1], box[3] - box[1]])
++            torn = 0.67 if last and kind != "things" else 0.0 if last else 0.5 if kind == "things" else 2.0      # a hand that reaches in from outside, a ship on its piece of sea: a thing may touch a border at once
++            if faults and all("crosses its field edge" in f for f in faults) and float(info.get("edge_min") or 0) >= torn:
++                log(f"painted sheet {sid}, field {name}: what touches the border fades out there and is taken", "INFO", ep); faults = []
+         raw = os.path.join(folder, f".{_slug(sid)}_{_slug(name)}.raw.png"); crop.save(raw)
+         staged.append((name, box, raw, faults, info)); faults_all += faults
+     heights = []
+@@ -472,6 +573,8 @@ def cut(pic, sheet=None, out_dir=None, fid=""):
+     for (name, _box, raw, faults, info), enlarge in zip(staged, do):
+         _enlarge(raw, ep, do=enlarge)
+         final = os.path.join(folder, field_name(ep, sid, name)); _keyed(raw, ground, kind, final, ep)
++        try: _soften(final, info.get("_ends"), 0.10 if kind == "things" else 0.05)
++        except Exception as e: log(f"a straight end stays as it was cut ({scrub(e)[:100]})", "WARN", ep)
+         try: os.remove(raw)
+         except OSError: pass
+         shown = {k: v for k, v in info.items() if not k.startswith("_")}
+@@ -638,9 +741,21 @@ def _clean(ans, path, kind, ground):
+     return out
+ 
+ 
++def _shown(path):
++    """A cut figure as other eyes get it: its clear part plain light grey (under alpha 0 lie leftover colours, which a looking or painting model takes for a dirty backdrop). A picture without alpha is handed on as it is."""
++    from PIL import Image
++    try:
++        with Image.open(path) as im:
++            if "A" not in im.getbands(): return path
++            im = im.convert("RGBA"); flat = Image.new("RGB", im.size, (226, 226, 226)); flat.paste(im, mask=im.getchannel("A"))
++        out = os.path.splitext(str(path))[0] + ".shown.jpg"; flat.save(out, "JPEG", quality=94); return out
++    except Exception:
++        return path
++
++
+ def _images(paths):
+     out = []
+-    for p in paths:
++    for p in map(_shown, paths):
+         with open(p, "rb") as f:
+             raw = f.read()
+         mime = "image/png" if str(p).lower().endswith(".png") else "image/jpeg"
+@@ -731,6 +846,21 @@ def _points_sheet(field_files, sheet, look, episode):
+ 
+ # ------------------------------------------------------------------ the sheet, whole
+ 
++def _first(folder, ep, sid, keep=None):
++    """The first painting of a sheet that is ordered again: laid aside (keep = its file) and found again, on a fresh machine too."""
++    from whatifs import skins as SK
++    name = sheet_name(ep, f"{sid}_first"); path = os.path.join(folder, name)
++    try:
++        if keep: shutil.copy(keep, path); SK._keep(name, path); return path
++        return path if os.path.exists(path) or SK._fetch(name, path) else None
++    except Exception: return path if os.path.exists(path) else None
++
++
++def _again(sheet, fault):
++    """The second order: the first order and, said as a fault and not as a wish, what was wrong (a bare "the chain touches the border" was painted once more, 28 Dec 2026)."""
++    return f"{str(sheet.get('text') or '').strip()} In the last painting this was wrong and must not happen again: {fault}"
++
++
+ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None, refs=(), paper=None, skip_pays=False, before_full=None, defer_retry=None):
+     """Buy a sheet (its first sheet of a being first: every later sheet of it is ordered with one cut
+     field of the first as its reference picture, see buy_sheet), cut and check it by its layout, and
+@@ -742,6 +872,7 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
+     kept in the store: put them in script["skins"]["used"] and skins.lay (comicstage, on the drawing
+     machines) lays them in <stage>/painted, as a painted place travels."""
+     look = look if look is not None else vision
++    from whatifs import sellers as SL
+     ep, sid = _ep(fid), _sid(sheet)
+     kind = str(sheet.get("kind") or "") if isinstance(sheet, dict) else ""
+     ground = str(sheet.get("ground") or "") if isinstance(sheet, dict) else ""
+@@ -761,9 +892,14 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
+                 continue
+         trial = dict(sheet)
+         if fault:
+-            trial["text"] = f"{str(sheet.get('text') or '').strip()} {fault}"
+-        path = buy_sheet(fid, trial, folder, buy=buy, pays=pays, force=attempt > 0, refs=refs,
+-                         paper=paper, skip_pays=skip_pays, before_full=before_full)
++            trial["text"] = _again(sheet, fault)
++        try:
++            path = buy_sheet(fid, trial, folder, buy=buy, pays=pays, force=attempt > 0, refs=refs,
++                             paper=paper, skip_pays=skip_pays, before_full=before_full)
++        except SL.Unsettled as e:
++            return {"ready": False, "fault": f"the painted sheet {sid} was paid, but its file is gone: {scrub(e)[:120]}",
++                    "sheet_file": None, "fields": last.get("fields") or [], "points": last.get("points"), "same": last.get("same"),
++                    "used": [], "inr": round(spent, 2), "layout": layout, "ground_line": last.get("ground_line")}
+         if not path:
+             return {"ready": False, "fault": f"the painted sheet {sid} was not bought: the seller or the money stop said no.",
+                     "sheet_file": None, "fields": last.get("fields") or [], "points": last.get("points"), "same": last.get("same"),
+@@ -773,10 +909,16 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
+             spent += (_SL.booked_inr() if _SL.booked_inr() is not None else sheet_inr())
+         else:
+             spent += sheet_inr()
+-        last = cut(path, sheet, os.path.join(folder, "fields"), fid=ep)
++        last = cut(path, sheet, os.path.join(folder, "fields"), fid=ep, last=attempt > 0)
++        if last["faults"] and attempt > 0:      # the second painting is not always the better one: the first is looked at once more by the second order's rule
++            one = _first(folder, ep, sid)
++            again = cut(one, sheet, os.path.join(folder, "fields_first"), fid=ep, last=True) if one else None      # looked at aside: a first painting that fails again leaves the second's cut fields alone
++            if again and not again["faults"]:
++                shutil.copy(one, path); last = cut(path, sheet, os.path.join(folder, "fields"), fid=ep, last=True); log(f"painted sheet {sid}: the first painting is taken, the second was worse", "INFO", ep)
+         if last["faults"]:
+             fault = last["faults"][0]
+             if attempt == 0:
++                _first(folder, ep, sid, path)
+                 if use_batch:
+                     try:
+                         if os.path.exists(path): os.remove(path)
+@@ -784,7 +926,7 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
+                         pass
+                 if defer_retry is not None:
+                     retry_trial = dict(sheet)
+-                    retry_trial["text"] = f"{str(sheet.get('text') or '').strip()} {fault}"
++                    retry_trial["text"] = _again(sheet, fault)
+                     defer_retry.append((sheet, retry_trial, 1, fault))
+                     return None
+                 continue
+@@ -810,7 +952,7 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
+                             pass
+                     if defer_retry is not None:
+                         retry_trial = dict(sheet)
+-                        retry_trial["text"] = f"{str(sheet.get('text') or '').strip()} {fault}"
++                        retry_trial["text"] = _again(sheet, fault)
+                         defer_retry.append((sheet, retry_trial, 1, fault))
+                         return None
+                     continue
+diff --git a/whatifs/paintcut.py b/whatifs/paintcut.py
+index 83df665..e2bbbce 100644
+--- a/whatifs/paintcut.py
++++ b/whatifs/paintcut.py
+@@ -313,6 +313,7 @@ def _descs(P, shot, fields, folder):
+         elif sl and "alive" in sl: kind, nm = "alive", str(sl.get("alive") or "")
+         else:
+             kind, nm = ("place" if not near else "alive"), name_of("", L.get("pic", ""))
++        if isinstance(L.get("path"), list): kind = "thing"      # what crosses the picture itself is seated by its way, a being too
+         nm = name_of("", L.get("pic", "")) or nm      # the plan's own picture names the field, whatever order the layers stand in
+         pic = _resolve((_field(fields, nm).get("pic") if nm else "") or L.get("pic", ""), folder)
+         ground = "green" if L.get("green") else "magenta" if L.get("magenta") else _field(fields, nm).get("ground")
+@@ -500,7 +501,24 @@ def _poses_set(L, d, target, at, zmid):
+         q["to"] = [round(foot_screen_x / W, 5), round(new_y / H, 5)]
+ 
+ 
++def _flight_set(L, oh, actor_x=None, being=False):
++    """A thing that really travels (paintplan.flight) keeps its way in the tall picture: as big in points as in the wide one (a little larger), its landing place kept in the middle and off the face."""
++    K = [list(k) for k in L["path"]]; land = K[-1][1:3]; ends = all(-.02 <= v <= 1.02 for v in land)
++    x, y = land
++    if ends:
++        x = _clamp(x * W, SAFE_X[0], SAFE_X[1]); y = _clamp((.12 + .72 * y) * H, SAFE_Y[0], SAFE_Y[1])
++        if actor_x is not None and abs(x - actor_x) < 260: x = actor_x + 280 if actor_x + 280 <= SAFE_X[1] else actor_x - 280
++        x, y = x / W, y / H
++    n = max(1, len(K) - 1); a = K[0]; d0, d1 = land[0] - a[1], land[1] - a[2]
++    for i, k in enumerate(K):
++        done = max((abs(k[1] - a[1]) / abs(d0)) if abs(d0) > .01 else 0, (abs(k[2] - a[2]) / abs(d1)) if abs(d1) > .01 else 0) if abs(d0) + abs(d1) > .01 else i / n      # how much of the way is done: the landing's shift grows with it
++        k[1] += (x - land[0]) * min(1, done); k[2] += (y - land[1]) * min(1, done); k[3] = round(k[3] * (.9 if being else oh / H * 1.15), 4)
++        k[1], k[2] = round(k[1], 4), round(k[2], 4)
++    L["path"] = K
++
++
+ def _thing_set(L, d, ow, oh, at, zmid, actor_x=None):
++    if isinstance(L.get("path"), list): return _flight_set(L, oh, actor_x, being=bool(d.get("shot") and not d["shot"].get("thing")))
+     info = d["info"]; bx0, by0, bx1, by1 = info["bbox"]
+     wide_share = (max(1, by1 - by0) * max(ow / info["w"], oh / info["h"]) * _num(L.get("size"), 1)) / max(1, oh)
+     h_px = _clamp(wide_share, .10, .35) * H
+@@ -580,6 +598,11 @@ def _transform(P0, shot, fields, folder):
+             info = d["info"]
+             if t[0] == "face":
+                 f = t[3] / max(1, info["head_w"])
++                if d["kind"] == "face" and i == prim and info["bbox"][3] >= .9 * info["h"]:      # a close-up ends below the frame, never as a bust that floats: larger, and at most a little lower
++                    for eye in (t[2], .36 * H, .40 * H, .44 * H):
++                        need = (1.02 * H - eye) / max(1, info["bbox"][3] - d["eyes_share"][1])
++                        if need * info["head_w"] <= .8 * W: break
++                    f = max(f, need); t = (t[0], t[1], eye, t[3])
+             else:
+                 f = t[2] / max(1, info["bbox"][3] - info["bbox"][1])
+             _living_set(L, d, (t[1], t[2] if t[0] == "face" else t[4]), f, atp, zmid)
+@@ -619,6 +642,12 @@ def _measure(d, at, zmid, ow=1920, oh=1080):
+         return {"kind": d["kind"], "name": d["name"], "speaks": bool(d.get("speaks")), "whole": bool(d.get("whole")),
+                 "bbox": tuple(round(v, 1) for v in bbox), "eyes": (round(eyes[0], 1), round(eyes[1], 1)),
+                 "head_w": round(info["head_w"] * f, 1), "path": [(round(x, 1), round(y, 1)) for x, y in path]}
++    if d["kind"] == "thing" and isinstance(L.get("path"), list):
++        k = L["path"][len(L["path"]) // 2]; e = L["path"][-1]; f = k[3] * H / max(1, info["h"]); cx, cy = k[1] * W, k[2] * H
++        box = (cx + (bx0 - info["w"] / 2) * f, cy + (by0 - info["h"] / 2) * f, cx + (bx1 - info["w"] / 2) * f, cy + (by1 - info["h"] / 2) * f)
++        lands = 0 <= e[1] <= 1 and 0 <= e[2] <= 1      # what flies out of the picture is meant to
++        return {"kind": "thing", "name": d["name"], "speaks": False, "whole": False, "bbox": tuple(round(v, 1) for v in box), "eyes": (round(cx, 1), round(cy, 1)), "head_w": 0.0,
++                "path": [(round(e[1] * W, 1), round(e[2] * H, 1))] if lands else []}
+     near = _num(L.get("near"), .6 if d["kind"] != "place" else 0)
+     pushk = 1 + (zmid - 1) * (.45 + near)
+     f = max(W / info["w"], H / info["h"]) * pushk * _num(L.get("size"), 1)
+diff --git a/whatifs/paintfilm.py b/whatifs/paintfilm.py
+index f59cdea..1007194 100644
+--- a/whatifs/paintfilm.py
++++ b/whatifs/paintfilm.py
+@@ -376,6 +376,9 @@ def _fallback(p, script, wd, why):
+     if on() and not _desk_stage(p, script):
+         log(f"comic film {p['id']}: the painted way back is not taken: {why}: the film waits for the next visit", "WARN", p["id"])
+         _waited(p, why)
++        import datetime as dt
++        from whatifs.core import iso, now_utc
++        p["after"] = iso(now_utc() + dt.timedelta(hours=CF.REST_H if why.startswith("money") else CF.ORDER_REST_H))      # its hour: the Shorts get their turn meanwhile
+         raise CF.Waits(why)
+     log(f"comic film {p['id']}: the painted way back: {why}: the stage way is taken", "WARN", p["id"])
+     script["painted"] = None
+@@ -779,9 +782,15 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+     lost = set(str(x) for x in (p.get("painted_lost") or ()))
+ 
+     # A related order needs a field from the accepted front sheet, including on a fresh runner.
+-    front = {}
+-    for sh in sheets:
+-        if isinstance(sh, dict) and sh.get("kind") == "figure" and not PP._is_back(sh):
++    front, short = {}, ""
++    gone = lambda sh: str(sh.get("id") or "") in lost or (sh.get("ready") is False and "money stop" not in str(sh.get("fault")))      # failed for good
++    figs = [sh for sh in sheets if isinstance(sh, dict) and sh.get("kind") == "figure" and not PP._is_back(sh)]
++    beings = {PB._of(sh).casefold() for sh in figs}
++    for sh in figs:
++        if not gone(sh):
++            front.setdefault(PB._of(sh).casefold(), sh)
++    for sh in sheets:      # a being with no living first sheet: the first of its others leads, ordered with the style picture alone
++        if isinstance(sh, dict) and sh.get("kind") in PB.FIGURE_KINDS and PB._of(sh).casefold() in beings and not gone(sh):
+             front.setdefault(PB._of(sh).casefold(), sh)
+     ordered = sorted(sheets, key=lambda sh: front.get(PB._of(sh).casefold()) is not sh)
+     fields_fetched = False
+@@ -889,6 +898,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+             try:
+                 CF._pays(p, f"{len(to_order)} painted sheets", need, "pictures")
+             except CF.Held as e:
++                short = "money: "
+                 log(f"comic film {p['id']}: no room for {len(to_order)} painted sheets ({scrub(e)[:120]}): none is ordered", "WARN", p["id"])
+                 to_order = []
+             for item_sh, trial, attempt, _fault in to_order:
+@@ -899,6 +909,13 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+                     path = PB.buy_sheet(p["id"], trial, wd, buy=buy, pays=None, force=attempt > 0, paper=p, skip_pays=True, before_full=bf)
+                 except SL.PictureLater as x:
+                     waiting.append(x); continue
++                except SL.Unsettled as x:
++                    sh["ready"] = False
++                    sh["fault"] = f"the painted sheet {sid} was paid, but its file is gone: {scrub(x)[:120]}"
++                    _dump(p, script, wd)
++                    if str(p.get("out") or "") == f"paint-{sid}":
++                        CF._back_in(p)
++                    continue
+                 if path:
+                     try:
+                         rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look, paper=p, skip_pays=True, before_full=bf)
+@@ -942,6 +959,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+             try:
+                 CF._pays(p, f"the painted sheet {sid}", need, "pictures")
+             except CF.Held as e:
++                short = "money: "
+                 log(f"comic film {p['id']}: no room for painted sheet {sid} ({scrub(e)[:120]}): stopping sheet buys", "WARN", p["id"])
+                 break
+             CF._sent(p, f"paint-{sid}")
+@@ -971,9 +989,9 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+     ready = [s for s in sheets if isinstance(s, dict) and s.get("ready")]
+     main = _main_being(paper)
+     if main and not any(str(s.get("kind") or "") == "figure" and str(s.get("of") or "").lower() == main.lower() for s in ready):
+-        return _fallback(p, script, wd, f"its main being {main} has no figure sheet")
++        return _fallback(p, script, wd, short + f"its main being {main} has no figure sheet")
+     if len(ready) * 4 < len(sheets) * 3:
+-        return _fallback(p, script, wd, f"only {len(ready)} of {len(sheets)} painter sheets are usable")
++        return _fallback(p, script, wd, short + f"only {len(ready)} of {len(sheets)} painter sheets are usable")
+     fps = _fps(script)
+     script["out_fps"] = fps
+     files = _files(fields, sheets)
+diff --git a/whatifs/paintlive.py b/whatifs/paintlive.py
+index ac56735..2c519e6 100644
+--- a/whatifs/paintlive.py
++++ b/whatifs/paintlive.py
+@@ -5,6 +5,7 @@
+ import json, math, os, sys
+ import cv2, numpy as np
+ 
++LOST = set()      # the pieces a machine had to leave out, each named once
+ FAST = True        # the fast drawing: a warp only in the box where a layer can show (and, with fields, only where something moves), fixed-point maps (cv2.convertMaps) kept per layer and re-used on a redraw, a still layer drawn once while its places repeat, blurs at quarter size. False = the old full-frame drawing below, kept as its measure (tests/test_paintfast_28dec.py compares the two)
+ _GRID = {}
+ 
+@@ -353,7 +354,11 @@ class Change:
+ def _paint_one(out, L, j, P, t, w, h, z, at, sl, shut):
+     if isinstance(L, dict):
+         from whatifs.skyfx import PIECES
+-        return PIECES[L["piece"]](out, valued(L, t), t).astype(np.float32)
++        try: return PIECES[L["piece"]](out.copy(), valued(L, t), t).astype(np.float32)
++        except Exception as e:      # one effect that cannot be drawn costs that effect, never the painted shot round it
++            key = (str(L.get("piece")), type(e).__name__, str(e)[:60])
++            if key not in LOST: LOST.add(key); print(f"[WARN] the piece '{L.get('piece')}' could not be drawn and is left out: {type(e).__name__} {str(e)[:120]}", flush=True)
++            return out
+     near = L.L.get("near", 0); k = (1 + (z - 1) * (.45 + near)) * L.L.get("size", 1)
+     if hasattr(L, "now"): return acted(out, L, t, P["fps"], k, at, sl * (near - .3) * w, shut)
+     if "path" in L.L: return placed(out, L, t, k, at, sl * (near - .3) * w, shut)
+@@ -405,6 +410,7 @@ def _change_draw(out, L, j, P, t, w, h, z, at, sl, shut):
+     out_from = _paint_one(out.copy(), L.from_l, j, P, t, w, h, z, at, sl, shut)
+     out_to = _paint_one(out.copy(), L.to_l, j, P, t, w, h, z, at, sl, shut)
+     p, mask, dist = L.front(h, w, t)
++    if mask is None: return out_from if p <= .5 else out_to      # the very first and last instant of a change
+     comp = out_from * (1 - mask[..., None]) + out_to * mask[..., None]
+     band = np.exp(-(dist / 0.014) ** 2).astype(np.float32) * (0.55 + 0.45 * L.dust(h, w))
+     col = np.clip(out_to.reshape(-1, 3).mean(axis=0) * 0.92 + 18.0, 0, 255).astype(np.float32)
+diff --git a/whatifs/paintplan.py b/whatifs/paintplan.py
+index 968b57e..1d99a6c 100644
+--- a/whatifs/paintplan.py
++++ b/whatifs/paintplan.py
+@@ -1,7 +1,7 @@
+ """FROM A FINISHED SCRIPT TO PAINTINGS AND SHOTS: painter sheets, painted shots and one plan a shot, all written by code and the shot writer's model, buying and drawing nothing. See docs/CURRENT/SYSTEM.md."""
+ from __future__ import annotations
+ 
+-import json, math, re
++import functools, json, math, re
+ from collections import Counter
+ 
+ from whatifs import comicwrite as CW
+@@ -10,7 +10,7 @@ from whatifs import paintlive as PL
+ from whatifs.core import S, log, scrub, store
+ from whatifs.skyfx import PIECES
+ 
+-PAINT_STYLE = "Drawn like a top cartoon film with cinematic light: bold clean ink lines of changing width, rich painted shading in flat steps, strong rim light, deep shadows, saturated colours. Original, not resembling any known film, comic, game or anime. No text, no watermark, no frame lines."
++PAINT_STYLE = "Drawn like a top cartoon film with cinematic light: bold clean ink lines of changing width, rich painted shading in flat steps, hot rim light from one side and cold rim light from the other, deep shadows, colours at full strength, hair and cloth in motion, big open faces with their whole feeling. Original, not resembling any known film, comic, game or anime. No text, no watermark, no frame lines."
+ PAINT_ROLE, SHEETS_INR, SHOTS_INR = "story_reader", 18, 18
+ SHEETS_STEP, SHOTS_STEP = "paint_sheets", "paint_shots"
+ KINDS = ("figure", "faces", "place", "things", "move")
+@@ -54,10 +54,15 @@ def _misfit_note():
+ 
+ DEFAULT_LIGHT = "burning warm rim light along the right side, cold fill light from the left"
+ LONG_LINE_S, SHORT_LINE_S, PART_LINES = 7.0, 3.5, 40
++SPLIT_LINE_S, HELD_MIN = 2.4, 0.3      # a line from this length may be told in two shots; the shortest held breath
+ CUT_FIRST_MIN_S, CUT_LATER_S = 3.5, 5.0
+ ACTING_MIN, FACE_MIN = 60, 25
+ BEHIND = re.compile(r"(from behind|seen from behind|walking away|walks away|walked away|back view|back to (?:the|our) (?:camera|viewer)|backs? to (?:the|our)|turned away|turns away)", re.I)
+-FRONT_BAD = re.compile(r"\b(side view|profile view|side profile|from behind|back view|seen from behind)\b", re.I)
++FRONT_BAD = re.compile(r"\b(from behind|back view|seen from behind)\b", re.I)
++# NO CATALOGUE POSES (28 Dec 2026): the first sheet this plan ordered alone came back as four men standing about; what made the difference was a deed at its peak in every field and a named camera
++POSE_RESTS = re.compile(r"\b(stand(?:s|ing)? (?:still|tall|upright|quietly|there)|at rest|neutral|idle|relaxed|motionless|unmoving|waiting|arms? at (?:his|her|its|the) sides?)\b", re.I)
++SOFT_FAULT = re.compile(r"no catalogue poses|says where the camera stands")
++FIELD_CAMERA = re.compile(r"\b(from (?:low|far |high )?(?:below|down|above|up|the side|the front)|seen from (?:low|below|above|the side|the front)|low angle|high angle|side view|three-quarter|straight at us|into the lens|toward us|close to us)\b", re.I)
+ _hits_cache = None
+ 
+ 
+@@ -111,7 +116,9 @@ CAMERA_RULES = ("Camera laws: never the same camera word in three shots in a row
+                 "A long shot over 4 s needs a second pose, piece, stride, change or travelling layer, never only a moving camera.")
+ SIZES = {"whole": 1.0, "waist": 0.85, "face": 0.7, "small": 0.45, "large": 1.2}
+ ATS = {"left": [-0.18, 0], "centre": [0, 0], "right": [0.18, 0], "low": [0, 0.09], "high": [0, -0.09]}
+-PATHS = {"still": None, "fall": [0, 0.08], "rise": [0, -0.08], "across": [0.1, 0], "away": [-0.1, 0]}
++PATHS = {"still": None, "fall": [0, 0.08], "rise": [0, -0.08], "across": [0.1, 0], "away": [-0.1, 0], "come": [0, 0.05]}
++PATH_SAYS = {"still": "it lies or stands where it is", "fall": "it falls in from above the picture, faster and faster, to its place", "rise": "it shoots up from below the picture to its place, slower and slower",
++             "across": "it flies through the whole picture from one side to the other", "away": "it flies off into the depth and grows small", "come": "it rushes out of the depth toward us and grows huge"}
+ ORDER_VERBS = ("climb", "come", "open", "stay", "take", "give", "go", "stop", "hold", "run", "look", "watch", "bring", "shut", "push", "pull", "wait", "follow")
+ RUN_WORDS = ("run", "runs", "running", "ran", "flee", "flees", "fleeing", "fled", "chase", "chases", "chasing", "march", "marches", "marching", "charge", "charges", "charging", "walk", "walks", "walking", "walked")
+ FREE_WORDS = ("fly", "flies", "flying", "flew", "fall", "falls", "falling", "fell", "thrown", "throw", "throws", "slide", "slides", "sliding", "swim", "swims", "swimming", "ride", "rides", "riding", "rode")
+@@ -120,6 +127,82 @@ FREE_RE = re.compile(rf"\b({'|'.join(FREE_WORDS)})\b", re.I)
+ STRIDE_ORDER_LINE = "Who runs or walks across a view for more than half a second gets a stride sheet, at most three such sheets in a film, the most seen beings first; crowds far away need none (smaller than a fifth of the height)."
+ STRIDE_EXAMPLE = {"stride": "<a stride sheet id>", "from": [0.1, 0.92], "to": [0.8, 0.92], "size": "whole", "pace": "run"}
+ STRIDE_COVER = {"run": 1.1, "walk": 0.55}
++THING_EXAMPLE = {"thing": "<a field>", "path": "fall", "from": [0.5, 0.45], "to": [-0.3, 1.1], "size": 0.6, "to_size": 0.9, "turn": -40, "t0": 0.4, "t1": 1.6}
++
++
++def _spot(v):
++    """A place on or just outside the screen: [x, y] from -1 to 2."""
++    return [float(v[0]), float(v[1])] if isinstance(v, (list, tuple)) and len(v) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool) and -1 <= x <= 2 for x in v) else None
++
++
++def _eye_of(shot, secs):
++    """Where a piece belongs when the planner did not say: the place looked at, else where the travelling thing or being arrives, else where the being stands."""
++    look = _look_at_of(shot) if isinstance(shot, dict) else None
++    if look: return [float(look[0]), float(look[1])], None
++    for l in (shot or {}).get("layers") or []:
++        if not isinstance(l, dict) or not any(k in l for k in ("thing", "alive", "face")): continue
++        f = flight(l, secs) if ("thing" in l or _flies(l)) else None
++        if f and 0 <= f[-1][1] <= 1 and 0 <= f[-1][2] <= 1: return f[-1][1:3], f[-1][0]
++    for l in (shot or {}).get("layers") or []:
++        if isinstance(l, dict) and ("alive" in l or "poses" in l):
++            q = ATS.get(l.get("at"), [0, 0]) if isinstance(l.get("at"), str) else [0, 0]; return [.5 + q[0], .55 + q[1]], None
++    return [.5, .5], None
++
++
++def piece_full(l, shot):
++    """A piece with every number its drawer needs: what the planner gave and is usable, the rest filled in by the shot itself. A bare {"piece": "lines"} was a crash in the drawing and a dull safe shot on the screen (28 Dec 2026: 21 of 48 views)."""
++    n = l.get("piece"); secs = max(.2, float((shot or {}).get("secs") or 3)); (x, y), lands = _eye_of(shot, secs); base = float((shot or {}).get("t0") or 0)
++    hit = next((h["t"] - base for h in (shot or {}).get("hits") or [] if isinstance(h, dict) and isinstance(h.get("t"), (int, float)) and not isinstance(h.get("t"), bool) and .05 <= h["t"] - base <= secs - .1), None)
++    at0 = round(min(max(lands if lands and lands < secs - .15 else hit if hit is not None else .3 * secs, .04), max(.04, secs - .2)), 3); low = [x, min(.95, max(y, .8))]
++    full = {"bolts": {"at": [x, y], "t0": at0, "t1": min(secs, at0 + .7), "n": 7, "r": [.05, .26], "sky": .25}, "dust": {"at": low, "t0": at0, "h": .6}, "embers": {"at": [x, 1.02], "t0": 0.0, "size": [.34, .5], "k": .55, "n": 150, "flame": 0},
++            "hit": {"at": [x, y], "t0": at0}, "jag": {"at": [max(.02, x - .42), max(.02, y - .35)], "to": [min(.98, x + .4), min(.98, y + .33)], "t0": at0, "t1": min(secs, at0 + .25), "gone": max(at0 + .5, secs - .15)},
++            "lines": {"at": [x, y], "t0": 0.0, "t1": secs}, "roar": {"path": [[min(.9, x + .1), max(.1, y - .12), .05], [1.08, max(.1, y - .05), .26]], "go": [[at0, 0], [min(secs, at0 + .45), 1]], "trench": 0, "spray": 0},
++            "seam": {"path": [[max(.05, x - .25), min(.95, y + .3)], [x, y], [min(.95, x + .2), max(.05, y - .3)]], "k": [[at0, 0], [min(secs, at0 + .6), 1]]},
++            "slash": {"at": [x, y], "r": .34, "a0": 205, "a1": 15, "t0": at0, "t1": min(secs, at0 + .16)}, "snow": {"t0": 0.0}, "swords": {"t0": at0}, "ground": {"at": low, "t0": at0, "light": low},
++            "meteor": {"at": [x, .3]}, "sun": {"at": [x, .3], "r": .12, "t0": 0.0, "t1": secs}, "saw": {"path": [[.08, .45, .03], [x, y, .22]], "go": [[0.05, 0], [max(.35, at0), 1]]}}.get(n, {})
++    got = {}
++    for k, v in l.items():
++        if k in ("piece", "cover") or v is None: continue
++        if k in ("at", "light"):      # a place: a pair of shares, or one of our words; anything else is left out
++            v = _spot(v) if isinstance(v, (list, tuple)) else [.5 + ATS[v][0], .5 + ATS[v][1]] if isinstance(v, str) and v in ATS else None
++            if v is None: continue
++        if k == "to" and not _spot(v): continue
++        if k in ("t0", "t1", "gone", "stop", "late") and (not isinstance(v, (int, float)) or isinstance(v, bool)): continue
++        if k == "path" and not (isinstance(v, list) and len(v) >= 2 and all(isinstance(q, (list, tuple)) and len(q) >= 2 and all(isinstance(z, (int, float)) and not isinstance(z, bool) for z in q) for q in v)): continue
++        if k == "path" and n in ("roar", "saw"): v = [list(q) if len(q) > 2 else [*q, .03 + .19 * i / max(1, len(v) - 1)] for i, q in enumerate(v)]
++        got[k] = v
++    out = {**full, **got}
++    if n == "seam" and not (isinstance(out.get("k"), list) and len(out["k"]) >= 2 and all(isinstance(q, (list, tuple)) and len(q) == 2 for q in out["k"])): out["k"] = full["k"]
++    if "t0" in out and "t1" in out and out["t1"] <= out["t0"]: out["t1"] = min(secs, out["t0"] + .3) if out["t0"] < secs - .1 else out["t0"] + .3
++    if "gone" in out and out["gone"] <= out.get("t1", 0): out["gone"] = out["t1"] + .4
++    return out
++
++
++def _flies(l):
++    """Does this standing being cross the picture itself: from and to, two different places?"""
++    a, b = _spot(l.get("from")), _spot(l.get("to"))
++    return bool(a and b and abs(a[0] - b[0]) + abs(a[1] - b[1]) > .02)
++
++
++def flight(l, secs):
++    """The real way of a thing: [[t, x, y, how many pictures high, degrees], ...]; None = it stands still. A thing that was said to fall moved by a twelfth of the picture, bent like cloth (28 Dec 2026): now it travels, falls faster and faster, and keeps its shape."""
++    w = l.get("path") if isinstance(l.get("path"), str) else "still"; a, b = _spot(l.get("from")), _spot(l.get("to"))
++    if PATHS.get(w) is None and not (a and b): return None
++    at = l.get("at", "centre"); at = _spot(at) if isinstance(at, (list, tuple)) else None
++    if at is None: q = ATS.get(l.get("at", "centre"), [0, 0]) if isinstance(l.get("at", "centre"), str) else [0, 0]; at = [.5 + q[0], .5 + q[1]]
++    num = lambda v, d: SIZES[v] if isinstance(v, str) and v in SIZES else float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and .02 <= v <= 4 else d
++    s0 = num(l.get("size"), SIZES["small"]); s1 = num(l.get("to_size"), s0 * {"away": .22, "come": 2.4, "fall": 1.15}.get(w, 1.0))
++    d0 = {"fall": [at[0] - .05, at[1] - .5 - s0 * .6], "rise": [at[0], at[1] + .5 + s0 * .6], "across": [-.05 - s0 * .5, at[1]], "come": [at[0] + .04, at[1] - .06]}.get(w, at)
++    d1 = {"across": [1.05 + s1 * .5, at[1] - .03], "away": [at[0] + .14, at[1] - .14]}.get(w, at)
++    a, b = a or d0, b or d1; secs = max(.1, float(secs or 0)); tt = lambda v, d: float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= secs else d
++    t0, t1 = tt(l.get("t0"), 0.0), tt(l.get("t1"), secs); t1 = t1 if t1 > t0 + .08 else min(secs, t0 + .5) if t0 + .1 < secs else secs
++    if t1 <= t0: t0 = 0.0
++    turn = float(l["turn"]) if isinstance(l.get("turn"), (int, float)) and not isinstance(l.get("turn"), bool) and abs(l["turn"]) <= 1080 else 0.0
++    ease = {"fall": lambda u: u * u, "come": lambda u: u ** 2.4, "rise": lambda u: 1 - (1 - u) ** 2, "away": lambda u: 1 - (1 - u) ** 1.6}.get(w, lambda u: u)
++    out = []
++    for i in range(9):
++        u = i / 8; e = ease(u); out.append([round(t0 + (t1 - t0) * u, 3), round(a[0] + (b[0] - a[0]) * e, 4), round(a[1] + (b[1] - a[1]) * e, 4), round(s0 * (max(s1, .02) / s0) ** e, 4), round(turn * u, 2)])
++    return out
+ CHANGE_WAYS = ("left", "right", "up", "burst")
+ CHANGE_EXAMPLE = {"change": {"from": "<the field as it is>", "to": "<the field changed>", "way": "left", "at": 1.0, "secs": 0.6}}
+ STRIDE_FPS_MIN, STRIDE_FPS_BASE, STRIDE_FPS_MAX = 8.0, 11.0, 14.0
+@@ -140,7 +223,7 @@ def _max():
+     except Exception: return 14
+ 
+ 
+-NOT_OFFERED = {"ripple": "roar", **dict.fromkeys(("tremble", "fist", "man", "knee", "mouth", "giant"))}      # 28 Dec 2026: bodies are painted, code moves air, water, dust, light; rings and a drum skin lie on a painting like a second film
++NOT_OFFERED = {"ripple": "roar", **dict.fromkeys(("tremble", "fist", "man", "knee", "mouth", "giant", "city", "earth", "sea", "sun", "ground", "veil", "meteor", "ranks", "saw", "wave"))}      # 28 Dec 2026: bodies are painted, code moves air, water, dust, light; rings and a drum skin lie on a painting like a second film
+ 
+ 
+ def menu():
+@@ -148,13 +231,15 @@ def menu():
+     out = [f"camera {w}: {d}" for w, (d, _c) in CAMERAS.items()]
+     out += [f"size {w}: size {v:g} of the picture width" for w, v in SIZES.items()]
+     out += [f"at {w}: stands {w}" for w in ATS]
+-    out += [f"path {w}: the thing travels on path {w}" for w in PATHS]
++    out += [f"path {w}: {PATH_SAYS[w]}" for w in PATHS]
+     out += ["layer place: the place without its figure, behind everything", "layer alive: a being that stands and lives (breath, blink, hair)",
+-            "layer poses: one being changes between painted poses of one figure sheet (2 to 4 fields) or neighbouring fields of one move sheet (4 to 6, each with its own time in when)",
++            "layer poses: one being changes between painted poses of one figure sheet (2 to 4 fields) or neighbouring fields of one move sheet (4 to 6, each with its own time in when); \"at\" and \"size\" may be lists with one place [x, y] of the feet and one size for each pose, so it really moves from pose to pose",
++            "a being that flies, falls, is thrown or is dragged: alive (or face) with from, to, size, to_size, turn, t0, t1 like a thing: it crosses the picture itself, never only the place behind it",
+             "layer stride: a being runs or walks in a repeating four-picture stride " + json.dumps(STRIDE_EXAMPLE) + " (pace run or walk; from and to are the screen places of the feet)",
+-            "layer face: head and shoulders, speaking or still", "layer thing: one thing alone travelling on its path",
++            "layer face: head and shoulders, speaking or still", "layer thing: one thing alone that really travels: its path word, or its own way with from and to (screen places of its middle, 0 to 1, outside = out of the picture), size and to_size (shares of the picture), turn (degrees), t0 and t1 (seconds of the shot); two halves that break apart are two such things "
++            + json.dumps(THING_EXAMPLE),
+             "layer change: one place turns into another, the first lives until at then a ragged front runs over it in secs (way left, right, up or burst); use it whenever a line says that something BECOMES something else in front of our eyes " + json.dumps(CHANGE_EXAMPLE)]
+-    for n in sorted(set(PIECES) - set(NOT_OFFERED)):
++    for n in sorted(set(PIECES) - set(NOT_OFFERED) - {"sky"}):      # flat drawn places (a sea, a city, a wall of water) stand on a painting like paper: seen side by side on 28 Dec 2026, the painter paints them
+         doc = " ".join((PIECES[n].__doc__ or n).split())
+         out.append(f"piece: {n} - {doc.split('.')[0] if doc else n}")
+     return "\n".join(out)
+@@ -227,6 +312,16 @@ def _forbidden(text):
+     return out
+ 
+ 
++def _wide_figure(sheet):
++    """A figure sheet whose deeds are wide (flying, leaping, lying) may take the four wide fields of the grid."""
++    return str((sheet or {}).get("kind") or "") == "figure" and str((sheet or {}).get("layout") or "") == "grid"
++
++
++def _deeds_on():
++    try: return bool(S("PAINT_DEEDS_ON", bool))
++    except Exception: return True
++
++
+ def _ground(sheet):
+     if sheet.get("kind") == "place": return "none"
+     blob = " " + str(sheet.get("look") or "").lower() + " " + " ".join(str(f.get("text") or "").lower() for f in sheet.get("fields") or []) + " "
+@@ -254,7 +349,7 @@ def sheet_faults(raw, paper, most=None):
+         is_stride = kind == "move" and sh.get("stride") is True
+         if "facing" in sh and str(sh.get("facing") or "") not in ("left", "right"): F.append(f"sheet '{sid}': facing '{sh.get('facing')}' is not left or right")
+         if "pace" in sh and str(sh.get("pace") or "") not in STRIDE_COVER: F.append(f"sheet '{sid}': pace '{sh.get('pace')}' is not run or walk")
+-        want_layout = "grid" if is_stride else LAYOUT_BY_KIND.get(kind)
++        want_layout = "grid" if is_stride or _wide_figure(sh) else LAYOUT_BY_KIND.get(kind)
+         if want_layout and str(sh.get("layout") or "") and str(sh.get("layout")) != want_layout:
+             F.append(f"sheet '{sid}': layout '{sh.get('layout')}' is not '{want_layout}' for kind {kind}")
+         if not of: F.append(f"sheet '{sid}': of is empty")
+@@ -275,7 +370,11 @@ def sheet_faults(raw, paper, most=None):
+             if shots and not used: F.append(f"field '{nm}' is used by no shot of the script: give it to a shot or take it out")
+         all_text = " " + str(sh.get("look") or "") + " " + " ".join(str(f.get("text") or "") for f in fields if isinstance(f, dict)) + " "
+         if kind == "figure" and not _is_back(sh) and FRONT_BAD.search(all_text):
+-            F.append(f"sheet '{sid}': a figure sheet stands in three-quarter front view, not side, profile or from behind")
++            F.append(f"sheet '{sid}': a figure sheet is not seen from behind (that is the back sheet's)")
++        if kind == "figure" and not _is_back(sh) and _deeds_on():
++            texts = [str(f.get("text") or "") for f in fields if isinstance(f, dict)]
++            if sum(1 for t in texts if POSE_RESTS.search(t)) > 1: F.append(f"sheet '{sid}': no catalogue poses: one field at most rests, every other field is one deed at its very peak, the body one bent line")
++            if texts and sum(1 for t in texts if FIELD_CAMERA.search(t)) < min(3, len(texts)): F.append(f"sheet '{sid}': each field says where the camera stands: from low down, from above, from the side, or straight at us with the near hand huge")
+         if kind == "figure" and _is_back(sh):
+             low = all_text.lower()
+             for cue, words in (("standing", ("standing", "stands")), ("arm raised", ("arm raised", "raised arm", "arm up")), ("walking away", ("walking away", "walks away")), ("on one knee", ("one knee",))):
+@@ -313,7 +412,7 @@ def _norm_sheets(raw):
+         s = {"id": " ".join(str(sh.get("id") or "").split()), "kind": str(sh.get("kind") or ""), "of": " ".join(str(sh.get("of") or "").split()),
+              "look": " ".join(str(sh.get("look") or "").split()),
+              "fields": [{"name": " ".join(str(f.get("name") or "").split()), "text": " ".join(str(f.get("text") or "").split())} for f in sh.get("fields") or []]}
+-        s["layout"] = "grid" if (s["kind"] == "move" and sh.get("stride") is True) else LAYOUT_BY_KIND.get(s["kind"], str(sh.get("layout") or "grid"))
++        s["layout"] = "grid" if ((s["kind"] == "move" and sh.get("stride") is True) or _wide_figure(sh)) else LAYOUT_BY_KIND.get(s["kind"], str(sh.get("layout") or "grid"))
+         if sh.get("stride") is True: s["stride"] = True
+         if str(sh.get("facing") or "") in ("left", "right"): s["facing"] = str(sh["facing"])
+         if str(sh.get("pace") or "") in STRIDE_COVER: s["pace"] = str(sh["pace"])
+@@ -326,13 +425,23 @@ def _norm_sheets(raw):
+     return out
+ 
+ 
+-def _read_sheets(d, paper):
++def _read_sheets(d, paper, last=False):
+     raw = d.get("sheets") if isinstance(d, dict) else d
+     F = sheet_faults(raw, paper)
++    if last and F and all(SOFT_FAULT.search(f) for f in F):      # a pose or a camera word that is still missing is a note, never a stopped film
++        log("painter sheets: taken with a note: " + "; ".join(F)[:300], "WARN"); F = []
+     if F: raise ValueError("; ".join(F))
+     return _norm_sheets(raw)
+ 
+ 
++def _sheet_reader(paper):
++    """The reading for ask_read: the first reply hears every fault, the second is taken when only poses or camera words are missing."""
++    seen = [0]
++    def read(d):
++        seen[0] += 1; return _read_sheets(d, paper, last=seen[0] > 1)
++    return read
++
++
+ def _master_guides(names):
+     try:
+         from whatifs import masters as MA
+@@ -351,15 +460,15 @@ def _master_notes(notes):
+ 
+ 
+ def sheets_system(notes=None):
+-    kinds = ("figure = ONE being, whole body, four tall fields in a row side by side (layout row), three-quarter front view, same size, same side, flat ground, nothing crossing its field, the figure fills nine tenths of the height; "
+-             "faces = ONE being, head and shoulders in a 2 by 2 grid (layout grid), four faces: still, speaking (mouth open), and two feelings the script needs; "
++    kinds = ("figure = ONE being, whole body, four tall fields in a row side by side (layout row), same being, same size of head, flat ground, nothing crossing its field, the figure fills nine tenths of the height (a being that flies, leaps, swims or lies: layout grid, four wide fields two by two, the figure fills nine tenths of the width). NO CATALOGUE POSES: one field at most rests, and even that one stands with weight and will; every other field is ONE DEED OF THIS SCRIPT AT ITS VERY PEAK, the instant of the hit, the leap, the shout, the fall: say where the weight is, what each arm and leg does far from the body, how the body bends, what hair and clothes do, what eyes and mouth do. Each field says its camera, and they differ: from low down, from the side, from above, or straight at us with the near hand or foot huge; "
++             "faces = ONE being, four film close-ups in a 2 by 2 grid (layout grid), head and shoulders filling the whole field: still, speaking (mouth open), and two feelings the script needs, each at its strongest, the whole face taking part, each from another camera (straight on, three quarters, from below, from above); "
+              "place = ONE place four times in a 2 by 2 grid (layout grid: as it is, changed by the story, from below, from far), nobody in it, no ground; a place that changes has its two states as neighbouring fields of ONE sheet: the same view, every house on the same spot; "
+              "things = four single things in a 2 by 2 grid (layout grid), each alone on flat ground; "
+              "move = ONE movement of ONE being in six pictures in a 3 by 2 grid (layout six, three above, three below): begins, a third, two thirds, just before the end, the end, after; at most "
+               f"{_moves_max()} move sheets in all (PAINT_MOVES_MAX), only for a line the script marks strike, climax or moment; "
+               "move with stride true = ONE stride of ONE being in four moments in a 2 by 2 grid (layout grid): front heel touching the ground, low over the bent front leg, pushing off with the other knee high, both feet in the air, all facing the same way (facing left or right), same size. "
+              "A being seen from behind in two shots or more gets a second figure sheet in a row (layout row) whose id says back and whose four fields are standing, arm raised, walking away, on one knee, seen from behind. "
+-              "The look sentence must be word for word the same on every sheet of one being, so exactly that it is the same in every sheet. "
++              "A back sheet keeps its own four poses. The look sentence says age, he or she (when the script does not say it, decide it once), build, hair, skin, each piece of clothing with its colour, and the one thing by which everybody knows this being at the size of a stamp; a being named after a force of nature IS made of it. It must be word for word the same on every sheet of one being, so exactly that it is the same in every sheet. "
+               f"{STRIDE_ORDER_LINE} "
+              "No field text may hold words of blood or wounds, name a known film, comic, game or person, or ask for writing in the picture.")
+     shape = ('{"sheets": [{"id": "a short id", "kind": "figure|faces|place|things|move", "layout": "row|grid|six", "stride": "true only on a stride move sheet", "facing": "left or right on a stride sheet", "pace": "run or walk on a stride sheet", "of": "the being or place name", '
+@@ -400,7 +509,7 @@ def sheets(paper, purse=None, ask=None, book=None, notes=None):
+     if not on(): return []
+     rows = _paper_shots(paper); purse = _purse(purse); ask = ask or CW._door
+     system, prompt = sheets_system(notes), "THE SCRIPT SHOTS\n" + json.dumps(rows)
+-    make = lambda: CW.ask_read(_PaintPurse(purse), ask, SHEETS_STEP, system, prompt, lambda d: _read_sheets(d, rows))
++    make = lambda: CW.ask_read(_PaintPurse(purse), ask, SHEETS_STEP, system, prompt, _sheet_reader(rows))
+     return book.get(SHEETS_STEP, purse, make) if book else make()
+ 
+ 
+@@ -486,7 +595,8 @@ def _acts(shot):
+     for l in shot.get("layers") or []:
+         if "poses" in l or "stride" in l or "change" in l: return True
+         if "piece" in l: return True
+-        if "thing" in l and l.get("path") not in (None, "still"): return True
++        if "thing" in l and (l.get("path") not in (None, "still") or l.get("to")): return True
++        if ("alive" in l or "face" in l) and _flies(l): return True
+     return False
+ 
+ 
+@@ -641,7 +751,8 @@ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=No
+             if l.get("pace") is not None and str(l.get("pace")) not in STRIDE_COVER: F.append(f"shot {n}: {tag}stride pace '{l.get('pace')}' is not run or walk")
+             if ("from" in l and not _point(l.get("from"))) or ("to" in l and not _point(l.get("to"))): F.append(f"shot {n}: {tag}a stride layer's from and to are the screen places of the feet")
+         if "piece" in l and l.get("piece") not in PIECES: F.append(f"shot {n}: {tag}piece '{l.get('piece')}' is not in the menu")
+-        if "thing" in l and l.get("path") not in PATHS: F.append(f"shot {n}: {tag}thing path '{l.get('path')}' is not in the menu")
++        if "thing" in l and l.get("path") not in PATHS and not (_spot(l.get("from")) and _spot(l.get("to"))): F.append(f"shot {n}: {tag}thing path '{l.get('path')}' is not in the menu")
++        if "thing" in l and any(k in l and not _spot(l[k]) for k in ("from", "to")): F.append(f"shot {n}: {tag}a thing's from and to are screen places [x, y] from -1 to 2")
+         sz = l.get("size")
+         if isinstance(sz, str) and sz not in SIZES: F.append(f"shot {n}: {tag}size '{sz}' is not in the menu")
+     if isinstance(v.get("size"), str) and v["size"] not in SIZES: F.append(f"shot {n}: {tag}size '{v['size']}' is not in the menu")
+@@ -684,10 +795,12 @@ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=No
+             if len(pts) < 2 or max(p[0] for p in pts) - min(p[0] for p in pts) <= 0.12: continue
+             being = str(sheet_of.get(field) or field)
+             F.append(f"shot {n}: {tag}'{being}' runs with frozen legs: give it a stride sheet")
+-    acts = _acts(v); reacts = _tremble(v) >= 0.5
++    acts = _acts(v); reacts = _tremble(v) >= HELD_MIN
+     for l in layers:
+         if isinstance(l, dict) and isinstance(l.get("face"), str): reacts = True
+         if isinstance(l, dict) and isinstance(l.get("alive"), str) and sheet_of.get(l["alive"]) is not None and l["alive"] != last_shown.get(sheet_of[l["alive"]]): reacts = True
++    beings = [l for l in v.get("layers") or [] if isinstance(l, dict) and any(k in l for k in ("alive", "poses", "face", "thing", "stride"))]; extra = [l for l in v.get("layers") or [] if isinstance(l, dict) and "piece" in l and not l.get("cover")]
++    if len(beings) > 3 or len(extra) > 2: F.append(f"shot {n}: {tag}a crowded picture ({len(beings)} beings or things, {len(extra)} pieces): one deed a view, take away what the line does not need")
+     if not acts and not reacts: F.append(f"shot {n}: {tag}nothing acts or reacts (no poses, piece or moving thing, and no new face or alive field for its being)")
+     secs = v.get("secs")
+     long_change = any(isinstance(l, dict) and ("poses" in l or "piece" in l or "stride" in l or "change" in l or _travelling_layer(l)) for l in layers)
+@@ -856,7 +969,7 @@ def shot_faults(raw, paper, sheets_list):
+             prev_view, prev_n = v, n
+             if isinstance(v.get("secs"), (int, float)) and not isinstance(v.get("secs"), bool):
+                 film_t += float(v["secs"]); v_at += float(v["secs"])
+-        if prev_shot is not None and prev_shot.get("n") in orders and not (max(_tremble(s), _tremble(views[0] if views else s)) >= 0.5 and not first_acts):
++        if prev_shot is not None and prev_shot.get("n") in orders and not (max(_tremble(s), _tremble(views[0] if views else s)) >= HELD_MIN and not first_acts):
+             F.append(f"shot {n}: after the hero order in shot {prev_shot.get('n')}, nothing but a held breath for half a second: the picture stands still (held 0.5 is missing; old papers say tremble)")
+         prev_shot = s
+     F += _fits_faults(shots, {n: [r] for n, r in rows_by.items()}, sheets_list)
+@@ -920,7 +1033,7 @@ def copy_layers(layers):
+ 
+ 
+ FIRST_DEED_ORDER = ('Before you write a shot, say who does what in it that a deaf viewer would retell; no answer = another shot. '
+-                    'THE FIRST DEED is done by second 5; no line before it may explain (who he is, what the rule is, what happened before). ONE TOUCH is one line only, within the first 45 seconds and after the first deed; the writer names its line number in the field "touch". A CALM MOMENT inside a fight stands only with the danger already in the picture behind it. A word, a power or a sound that does something flies, hits or bends something in the picture; never only said.')      # for the planner of the shots, never for the painter of a sheet: words in a picture order get painted
++                    'THE FIRST DEED is done by second 5; no line before it may explain (who he is, what the rule is, what happened before). ONE TOUCH is the one small human thing every viewer knows from his own life (a glance, a habit, a hand that is held); it is one line only, within the first 45 seconds and after the first deed; the writer names its line number in the field "touch". A CALM MOMENT inside a fight stands only with the danger already in the picture behind it. A word, a power or a sound that does something flies, hits or bends something in the picture; never only said. When a power works, its light is SEEN where it comes from and where it lands, in the view of the deed itself (bolts round a body or a hand, a seam that runs to its goal, roar for a voice, then hit or dust where it strikes). After every great deed the viewer SEES what it did to the world (a thing broken, thrown, bent, lit) in the same shot or the next.')      # for the planner of the shots, never for the painter of a sheet: words in a picture order get painted
+ 
+ 
+ def shots_system(sheets_list, notes=None):
+@@ -930,8 +1043,8 @@ def shots_system(sheets_list, notes=None):
+         lines.append(f"{s.get('kind')} of {s.get('of')} (sheet {s.get('id')}): {names}")
+     fits = fits_on()
+     shape = ('{"shots": [{"n": 1, "secs": 3, ' + ('"feel": "one closed feeling", "whose": "whose face or body shows the feeling", ' if fits else '') + '"layers": [{"place": "a field"}], "camera": "one word of the menu", "words": "who speaks", "hits": [{"t": 0.5, "what": "one sound name"}]}]}\n'
+-             'A layer is one of {"place": field}, {"alive": field, "size": word, "at": word}, {"poses": [2 to 4 fields of ONE figure sheet], "when": [seconds]}, {"poses": [4 to 6 neighbouring fields of ONE move sheet], "when": [one time a field]}, '
+-             '{"face": field, "speaks": true or false}, {"thing": field, "path": word}, {"piece": a name of the menu}, '
++             'A layer is one of {"place": field}, {"alive": field, "size": word, "at": word} (it stands) or {"alive": field, "from": [x, y], "to": [x, y], "size": share, "to_size": share, "turn": degrees} (it flies), {"poses": [2 to 4 fields of ONE figure sheet], "when": [seconds]}, {"poses": [4 to 6 neighbouring fields of ONE move sheet], "when": [one time a field]}, '
++             '{"face": field, "speaks": true or false}, {"thing": field, "path": word, "from": [x, y], "to": [x, y], "size": share, "to_size": share, "turn": degrees, "t0": second, "t1": second} (all but thing and path may be left out), {"piece": a name of the menu}, '
+              '{"change": {"from": field, "to": field, "way": left|right|up|burst, "at": second, "secs": 0.2 to 1.5}} (two fields of ONE place sheet). '
+              'A shot may instead hold "cuts": two or three views of one moment, each {"secs", "layers", "camera", "size"}, sharing the shot seconds and sound. Every shot says hits.')
+     fit_rules = ""
+@@ -940,10 +1053,10 @@ def shots_system(sheets_list, notes=None):
+                      "The power's owner is calm, the mightier foe loses his face. Light and weather answer the story: danger is never under a plain blue sky. A figure in danger never rests. A being whose face changes for fear, pain or a scream changes its body too (a pose of its own), never the face alone on a resting body. "
+                      "A sound is of one kind, serves the feeling, and a sound starts at the frame of its cause. ")
+     nt = _master_notes(notes)
+-    return CW._prompt("STEP: THE PAINTED SHOTS. Give one shot for each shot of the script, secs 1.5 to 7. Every shot acts (poses, a piece, a thing on its path) or reacts (a face, or an alive figure in a new field of its being). "
+-                      "No shot over 4 s without a second pose, a piece, a place changing, a stride or a travelling layer; a moving camera does not count. No two neighbours with the same main field and the same size. "
++    return CW._prompt("STEP: THE PAINTED SHOTS. Give one shot for each shot of the script, secs 1.5 to 7 (where the step below gives the lines their times, those times decide). Every shot acts (poses, a piece, a thing on its path) or reacts (a face, or an alive figure in a new field of its being). "
++                      "No shot over 4 s without a second pose, a piece, a place changing, a stride or a travelling layer; a moving camera does not count. ONE deed a view, found by the eye at once: beside the place at most three beings or things and at most two pieces. No two views one after the other (cuts counted) with the same first being or thing in the same size. "
+                       + CAMERA_RULES + " "
+-                      "After an order spoken by the hero, the next shot holds its breath for half a second: everything in the picture and the camera stand still, no shaking (\"held\": 0.5 on that shot). A place stands behind every figure unless a piece covers the whole picture (\"cover\": true). "
++                      "After an order spoken by the hero, the next shot holds its breath for half a second: everything in the picture and the camera stand still, no shaking (\"held\": 0.5 on that next shot, never on the shot of the order itself). A place stands behind every figure unless a piece covers the whole picture (\"cover\": true). "
+                       + "\n" + FIRST_DEED_ORDER,
+                       *_master_guides(("CAMERA", "MOTION")), nt,
+                       fit_rules + CW.sounds_order() + "\n" + menu(),
+@@ -1277,8 +1390,8 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
+             partial = (float(t0) > times[i][0] + 0.02 or float(t1) < times[i][1] - 0.02) and float(t0) < times[i][1] and float(t1) > times[i][0]
+             if ldur > LONG_LINE_S and whole:
+                 F.append(f"shot {n}: line {i + 1} is long ({ldur:g} s): split it into parts, never take it whole")
+-            if partial and ldur <= LONG_LINE_S:
+-                F.append(f"shot {n}: covers only part of line {i + 1}, which is not long: a shot covers a whole line, part of a long line, or two short ones")
++            if partial and ldur < SPLIT_LINE_S:
++                F.append(f"shot {n}: covers only part of line {i + 1}, which is not long: a shot covers a whole line, part of a line of 2.4 s or more, or two short ones")
+             if float(t1) <= times[i][0] or float(t0) >= times[i][1]:
+                 F.append(f"shot {n}: does not cover line {i + 1} at all")
+         covered += [i for i in idxs if i in want_idxs]
+@@ -1310,8 +1423,9 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
+             has_move = any(kind.get(f) == "move" for v in views_of(s) if isinstance(v, dict) for l in v.get("layers") or [] if isinstance(l, dict) for f in _layer_fields(l)) or any(isinstance(l, dict) and "stride" in l for v in views_of(s) if isinstance(v, dict) for l in v.get("layers") or [])
+             if not has_poses and not has_move:
+                 F.append(f"shot {n}: a strike, climax or moment line gets a move sheet or poses")
+-        if any(rows[i].get("n") in orders for i in idxs if 0 <= i < len(rows)) and _tremble(s) < 0.5:
+-            F.append(f"shot {n}: an order spoken aloud ends on a held breath of half a second: the picture stands still (held 0.5 is missing; old papers say tremble)")
++        after = next((x for x in shots if isinstance(x.get("t0"), (int, float)) and isinstance(s.get("t0"), (int, float)) and x["t0"] > s["t0"]), None)      # the breath belongs to the shot after the order; on the order's own shot it is taken too
++        if any(rows[i].get("n") in orders for i in idxs if 0 <= i < len(rows)) and max(_tremble(s), _tremble(after) if after else 0, _tremble(views_of(after)[0]) if after and views_of(after) else 0) < HELD_MIN:
++            F.append(f"shot {n}: an order spoken aloud ends on a held breath of half a second: the picture of the next shot stands still (held 0.5 is missing there; old papers say tremble)")
+         blob = " ".join(_texts(r) + " " + str(r.get("who") or "") + " " + str(r.get("place") or "") + " " + " ".join(_line_sounds(r)) for r in grows).lower()
+         toks = {w for w in re.findall(r"[a-z0-9]+", blob) if len(w) >= 3}
+         if grows and blob.strip():
+@@ -1324,7 +1438,7 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
+                         if sh is None: continue
+                         ftext = next((str(x.get("text") or "") for x in sh.get("fields") or [] if x.get("name") == f), "")
+                         cand = {w for w in re.findall(r"[a-z0-9]+", (f + " " + ftext).lower()) if len(w) >= 3}
+-                        related = _word_in(sh.get("of"), blob) or f.lower() in blob or any(w in toks for w in cand)
++                        related = _word_in(sh.get("of"), blob) or (str(sh.get("of") or "").lower() in ("you", "hero") and bool(toks & {"you", "your", "yours", "yourself"})) or f.lower() in blob or any(w in toks for w in cand)
+                         if not related:
+                             F.append(f"shot {n}: field '{f}' shows a third thing its lines do not say or leave unsaid")
+     if sorted(set(covered)) != sorted(set(want_idxs)):
+@@ -1347,12 +1461,83 @@ shot_clock_faults = clock_shot_faults
+ 
+ 
+ def _clock_system(sheets_list, notes=None):
+-    return (shots_system(sheets_list, notes) + "\nSTEP: THE CLOCK. Each line has t0 and t1 from the voices. A shot covers one line, part of a long line, or two short lines, never more. "
+-            "Shots cover the film's time from its first second to the last line's end without a gap, in order, to the picture. An order spoken aloud ends on a held breath of half a second: everything in the picture and the camera stand still, no shaking "
+-            "(\"held\": 0.5 on that shot). A shot shows what its lines say or leave unsaid, never a third thing. A strike, climax or moment line gets poses from a move sheet or a figure sheet. "
++    return (shots_system(sheets_list, notes) + "\nSTEP: THE CLOCK. Every shot names the lines it covers, \"lines\": [their numbers], and its own \"t0\" and \"t1\" in film seconds; the times in when, at, t0 and t1 of a LAYER count from the start of its shot (or its cut). Each line has t0 and t1 from the voices. A shot covers one line, a part of a line of 2.4 s or more, or two neighbouring lines that are each under 3.5 s, never more; a line over 7 s is always split. "
++            "Shots cover the film's time from its first second to the last line's end without a gap, in order, to the picture. The shot after an order spoken aloud begins with a short held breath "
++            "(\"held\": 0.3 to 0.5 on that next shot; for twice that time it takes no cut, no pose change and no hit: the picture stands and then catches up). A shot shows what its lines say or leave unsaid, never a third thing (whoever the line speaks of is none: your, yourself = you). A shot of dread, fear, shock, rage or grief takes no field whose text says calm, smiling, relaxed, cheerful or cute. A strike, climax or moment line gets poses from a move sheet or a figure sheet. "
+             "Every shot says hits, t in film seconds and what one sound name. Cuts share the shot's seconds and sound; no single view over 3.5 s in the first minute, 5 s after.\n")
+ 
+ 
++TASTE = ("a crowded picture", "covers only part of line", "covers two lines but", "shows a third thing", "same main field and size", "contradicts a field that says", "is not with a '", "its picture is held and then", "held breath", "a strike, climax or moment line",
++         "whose is missing", "whose '", "sunny, clear or holiday", "no single view over", "a travelling move is", "speaking more than three words", "over 4 s with no second", "nothing acts or reacts", "at most two lines a shot", "split it into parts",
++         "is outside the shot", "hits are missing", "a gap or overlap", "from its t0 to t1", "two lines are not neighbours", "does not cover line", "not lines of this part", "punch needs", "follow needs", "in a row", "of film", "over 7 s")
++
++
++def taste(fault):
++    """Is this fault about how a shot is told (asked about once, then a note), and not about whether it can be drawn at all?"""
++    return any(w in fault for w in TASTE)
++
++
++def _hole(kept, t0, t1):
++    """The longest stretch of t0..t1 that no kept shot covers, or None when it is short enough for the neighbours to close."""
++    free, at = [], t0
++    for k in sorted(kept, key=lambda s: float(s["t0"])):
++        a, b = float(k["t0"]), float(k["t1"])
++        if b <= at or a >= t1: continue
++        if a > at: free.append((at, a))
++        at = max(at, b)
++    if at < t1: free.append((at, t1))
++    big = max(free, key=lambda f: f[1] - f[0], default=None)
++    return (round(big[0], 3), round(big[1], 3)) if big and (big[1] - big[0] >= 1.2 or big[1] - big[0] >= .9 * (t1 - t0)) else None
++
++
++def _stretch(s, t0, t1):
++    """The same shot over t0..t1: its seconds, its cuts, its layer times and its hits go with it."""
++    s = dict(s); old = float(s["t1"]) - float(s["t0"]); new = round(t1 - t0, 3); s["t0"], s["t1"], s["secs"] = round(t0, 3), round(t1, 3), new
++    if isinstance(s.get("cuts"), list) and s["cuts"] and all(isinstance(c, dict) and isinstance(c.get("secs"), (int, float)) for c in s["cuts"]):
++        total = sum(float(c["secs"]) for c in s["cuts"]); s["cuts"] = [dict(c) for c in s["cuts"]]
++        if total > 0 and abs(total - new) > .001:
++            for c in s["cuts"][:-1]: c["secs"] = round(float(c["secs"]) * new / total, 3)
++            s["cuts"][-1]["secs"] = max(.05, round(new - sum(c["secs"] for c in s["cuts"][:-1]), 3))
++    elif new < old - .001:
++        for l in s.get("layers") or []:
++            if isinstance(l, dict) and isinstance(l.get("when"), list) and l["when"] and all(isinstance(w, (int, float)) and not isinstance(w, bool) for w in l["when"]) and max(l["when"]) > new - .15: l["when"] = [round(float(w) * new / old, 3) for w in l["when"]]
++    if isinstance(s.get("hits"), list): s["hits"] = [{**h, "t": round(min(max(float(h["t"]), t0), t1 - .05), 3)} if isinstance(h, dict) and isinstance(h.get("t"), (int, float)) and not isinstance(h.get("t"), bool) and t0 - .6 <= h["t"] <= t1 + .6 else h for h in s["hits"]]
++    return s
++
++
++def _close_up(shots):
++    """Shots in the film's order without gap or overlap: the next one's start (it stands on a word) decides; a shot that lies wholly under another goes."""
++    out = []
++    for s in sorted(shots, key=lambda s: (float(s["t0"]), float(s["t1"]))):
++        if out and float(s["t0"]) - float(out[-1]["t0"]) < .25:
++            if float(s["t1"]) <= float(out[-1]["t1"]) + .02: continue
++            s = _stretch(s, float(out[-1]["t1"]), float(s["t1"])) if float(s["t1"]) - float(out[-1]["t1"]) >= .5 else None
++            if s is None: continue
++        out.append(s)
++    for a, b in zip(range(len(out)), range(1, len(out))):
++        if abs(float(out[a]["t1"]) - float(out[b]["t0"])) > .001: out[a] = _stretch(out[a], float(out[a]["t0"]), float(out[b]["t0"]))
++    return out
++
++
++def tidy_clock(shots, rows, times, interval, n_start):
++    """What needs no second asking is put right by code: order, numbers, seconds, small gaps and overlaps, a hit a little outside its shot, the lines a shot really lies over."""
++    good = [s for s in shots or [] if isinstance(s, dict) and all(isinstance(s.get(k), (int, float)) and not isinstance(s.get(k), bool) for k in ("t0", "t1")) and s["t1"] - s["t0"] > .05]
++    if not good or len(good) != len(shots): return shots
++    lo, hi = float(interval[0]), float(interval[1]); good.sort(key=lambda s: (float(s["t0"]), float(s["t1"]))); out = []
++    for i, s in enumerate(good):
++        t0, t1 = float(s["t0"]), float(s["t1"])
++        if i == 0 and abs(t0 - lo) <= 1.2: t0 = lo
++        if i == len(good) - 1 and abs(t1 - hi) <= 1.2: t1 = hi
++        if i + 1 < len(good) and abs(float(good[i + 1]["t0"]) - t1) <= 1.2 and float(good[i + 1]["t0"]) - t0 > .3: t1 = float(good[i + 1]["t0"])
++        if t1 - t0 <= .05: return shots
++        s = _stretch(s, t0, t1); s["n"] = n_start + i
++        over = [k + 1 for k, (a, b) in enumerate(times) if min(b, t1) - max(a, t0) > min(.35, .5 * (b - a))]
++        have = [x for x in s.get("lines") or [] if isinstance(x, int)]
++        if over and (not set(have) & set(over) or len(have) > 2): s["lines"] = over[:2]
++        out.append(s)
++    return out
++
++
+ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, notes=None):
+     rows = _paper_shots(paper); times = _line_times(rows, clock); groups = _clock_groups(rows, times)
+     parts = []; cur = []; cur_lines = 0
+@@ -1382,17 +1567,18 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
+                 if str(e).startswith("money:") and not out: raise      # a later part the money refuses leaves the paid parts standing
+                 log(f"painted shots part {pi + 1} of {len(parts)} not asked: {scrub(e)[:160]}", "WARN")
+             if first is not None:
+-                first = mend_known(first)
++                first = mend_known(tidy_clock(first, rows, times, interval, n_start))
+                 faults = clock_shot_faults(first, rows, times, sheets_list, interval=interval, line_idxs=idxs, n_start=n_start,
+                                            prev_shot=(out[-1] if out else None), with_look=(len(parts) == 1))
+                 if faults:
+-                    try: first = sight(prompt + "\nMEND THESE SHOTS:\n" + "\n".join(faults))
++                    try: first = sight(prompt + "\nYOUR SHOTS\n" + json.dumps(first) + "\nMEND THESE SHOTS (change only what is named; give back ALL the shots of this part in order, numbered on from " + str(n_start) + "):\n" + "\n".join(faults))
+                     except CW.Held as e:
+                         if str(e).startswith("money:"): raise
+-                    first = mend_known(first)
++                    first = mend_known(tidy_clock(first, rows, times, interval, n_start))
+                 faults = clock_shot_faults(first, rows, times, sheets_list, interval=interval, line_idxs=idxs, n_start=n_start,
+                                            prev_shot=(out[-1] if out else None), with_look=(len(parts) == 1))
+-                bad = {int(m.group(1)) for f in faults for m in [re.match(r"shot (\d+):", f)] if m}
++                bad = {int(m.group(1)) for f in faults if not taste(f) for m in [re.match(r"shot (\d+):", f)] if m}      # a matter of taste was asked about once; it never puts a dull safe shot in the place of a painted one
++                if faults: log(f"painted shots, notes after the mend: {len([f for f in faults if taste(f)])} of taste, {len(bad)} shot(s) that cannot be drawn: " + "; ".join(faults[:3])[:300], "INFO")
+                 rep = look_report(first, sheets_list)
+                 act_named = {s["n"] for s in first if rep["acting_pct"] < ACTING_MIN and not any(isinstance(v, dict) and _acts(v) for v in views_of(s))} if len(parts) == 1 else set()
+                 _b2, kind2, _o2 = _field_maps(sheets_list)
+@@ -1404,14 +1590,14 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
+                     kept.append(s2)
+                 orders = _order_ns(rows)
+                 for g in part:
+-                    represented = any(set(x - 1 for x in k.get("lines") or []) & set(g["lines"]) and
+-                                      min(float(k["t1"]), float(g["t1"])) - max(float(k["t0"]), float(g["t0"])) >= 0.9 * (float(g["t1"]) - float(g["t0"])) for k in kept)
+-                    if represented: continue
++                    hole = _hole(kept, float(g["t0"]), float(g["t1"]))      # only what no kept shot covers: a line told in two shots, or two lines cut otherwise than code groups them, is told
++                    if not hole: continue
++                    g = {**g, "t0": hole[0], "t1": hole[1]}
+                     safe = _safe_clock_shot(g, rows, times, sheets_list,
+                                             follows_order=any(rows[i].get("n") in orders for i in g["lines"]),
+                                             act=bool(act_named), face=bool(face_named))
+                     kept.append(safe)
+-                kept.sort(key=lambda s: (float(s["t0"]), float(s["t1"])))
++                kept = _close_up(kept)
+                 for j, s in enumerate(kept): s["n"] = n_start + j
+                 out += kept
+             else:
+@@ -1510,11 +1696,38 @@ def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes
+ 
+ # ------------------------------------------------------------------ the painter's order and one plan
+ 
++def _pb_fill():
++    from whatifs import paintbuy as PB
++    return PB._faces_fill()
++
++
++@functools.lru_cache(maxsize=256)
++def _low_edge(path):
++    """Where a cut face ends below, as a part of its picture's height (None = not a cut picture)."""
++    try:
++        import numpy as np
++        from PIL import Image
++        with Image.open(path) as im:
++            if "A" not in im.getbands(): return None
++            rows = np.flatnonzero((np.asarray(im.getchannel("A")) > 128).mean(axis=1) > 0.08)
++        return float(rows[-1] + 1) / im.size[1] if len(rows) else None
++    except Exception:
++        return None
++
++
++def _face_seat(path, size, shift, alone):
++    """A face is a close-up, never a bust that floats: its cut lower edge runs out of the frame (3 of 100 below it); alone it fills the picture."""
++    b = _low_edge(path) if _pb_fill() else None
++    if b is None: return size, shift
++    size = max(size, min(1.3, max(1.06, 0.53 / max(0.2, b - 0.5)))) if alone else max(size, 0.7)
++    return round(size, 4), [shift[0], round(max(float(shift[1]), (0.53 - (b - 0.5) * size) * 9 / 16), 4)]
++
++
+ def order(sheet):
+     """The exact order to the picture maker for one sheet: its layout in words, its fields by number, the look sentence, the light by side and colour, the ground, and the style line."""
+     sheet = sheet or {}; kind = str(sheet.get("kind") or ""); layout = layout_of(sheet)
+-    ground = {"green": "plain flat green everywhere behind the subject", "magenta": "plain flat magenta everywhere behind the subject",
+-              "none": "no flat ground colour; every field is a full picture"}.get(sheet.get("ground") or "green", "plain flat green everywhere behind the subject")
++    ground = {"green": "plain flat green everywhere behind the subject: one single screen colour, pure #00FF00, like a studio green screen; no grass, no water, no painted ground, no shadow on it", "magenta": "plain flat magenta everywhere behind the subject: one single screen colour, pure #FF00FF, no shadow on it",
++              "none": "no flat ground colour; every field is a full picture"}.get(sheet.get("ground") or "green", "plain flat green everywhere behind the subject: one single screen colour, pure #00FF00, like a studio green screen; no grass, no water, no painted ground, no shadow on it")
+     light = sheet.get("light") if isinstance(sheet.get("light"), str) and str(sheet.get("light")).strip() else DEFAULT_LIGHT
+     if layout == "row":
+         head = f"One picture of four equal tall fields side by side, the figure fills nine tenths of the height: {kind} of {sheet.get('of')} (layout row)."
+@@ -1530,14 +1743,18 @@ def order(sheet):
+         lines.append("A place that changes puts its two states as neighbouring fields of ONE sheet: the same view, every house on the same spot.")
+     if kind == "move" and sheet.get("stride") is True:
+         lines.append("One stride in four moments: front heel touching the ground; low over the bent front leg; pushing off, other knee high; both feet in the air. All facing the same way, same size.")
++    if kind == "things":
++        lines.append("Every thing is whole and alone in the middle of its field, bare ground all round it, as large as that allows: a ship, a car or a house without its water, road or lawn; nothing is cut off by a border. Only a hand or an arm that reaches in from outside comes from one side.")
++    if kind == "faces" and _pb_fill():
++        lines.append("Every field is its own film close-up: head and shoulders fill it, the shoulders run out only at the field's bottom edge, a little bare ground stays above the hair and at both sides, nothing of one field reaches into another. Each feeling at its strongest: brows, eyes, mouth, neck and hair all take part.")
+     if kind == "figure" and _is_back(sheet):
+         lines.append("Seen from behind: standing, arm raised, walking away, on one knee.")
+     elif kind == "figure":
+-        lines.append("Three-quarter front view, the figure fills nine tenths of the height.")
++        lines.append("No catalogue poses: every field is one deed at its very peak, the whole body one strong bent line, arms and legs far from the body, hair and clothes flying, the face at full feeling, strong foreshortening where a hand or a foot comes toward us. The figure fills nine tenths of its field and a finger's breadth of bare ground stays free all round it: ropes, chains, cloth, hair and spray curl inside too, nothing touches a border or a neighbour, every hand with exactly five fingers. Every being is covered from the waist to the knee by what it wears or is made of: cloth, armour, a skirt of water, stone, fur.")
+     for i, f in enumerate(sheet.get("fields") or []):
+         spot = spots[i] if i < len(spots) else f"number {i + 1}"
+         lines.append(f"field {i + 1} ({spot}): {f.get('name')} - {f.get('text')}")
+-    lines.append(PAINT_STYLE)
++    lines.append(PAINT_STYLE if kind not in ("place", "things") else PAINT_STYLE.replace(", hair and cloth in motion, big open faces with their whole feeling", ""))      # nobody lives in a place: a word of faces there paints one
+     return "\n".join(lines)
+ 
+ 
+@@ -1622,7 +1839,8 @@ def _say_count(say_words=None, v=None):
+ 
+ def _travelling_layer(l):
+     if not isinstance(l, dict): return False
+-    if isinstance(l.get("thing"), str) and l.get("path") not in (None, "still"): return True
++    if isinstance(l.get("thing"), str) and (l.get("path") not in (None, "still") or l.get("to")): return True
++    if ("alive" in l or "face" in l) and _flies(l): return True
+     if l.get("travel") is True: return True
+     if _point(l.get("from")) and _point(l.get("to")) and list(l.get("from")) != list(l.get("to")): return True
+     if isinstance(l.get("path"), list) and len(l["path"]) >= 2:
+@@ -1679,6 +1897,8 @@ def _follow_path(v, secs):
+             if isinstance(a, list) and _point(a): start = _point(a)
+             else:
+                 sh = _at_xy(a); start = [.5 + sh[0], .5 + sh[1]]
++            fl = flight(l, secs)
++            if fl and abs(fl[-1][1] - fl[0][1]) + abs(fl[-1][2] - fl[0][2]) > .02: return [(k[0], k[1], k[2]) for k in fl]
+             d = PATHS[l["path"]]; end = [start[0] + d[0], start[1] + d[1]]
+             if abs(end[0] - start[0]) + abs(end[1] - start[1]) > .02:
+                 return [(0.0, float(start[0]), float(start[1])), (secs, float(end[0]), float(end[1]))]
+@@ -1966,7 +2186,7 @@ def plan(shot, files, sheets_list=None):
+                 a, b = l.get("at"), l.get("to")
+                 if NOT_OFFERED[l["piece"]] and a and b:
+                     layers.append(PS.piece(NOT_OFFERED[l["piece"]], path=[[a[0], a[1], .03], [b[0], b[1], .2]], go=[[l.get("t0", 0), 0], [l.get("t1", 1), 1]], trench=0, spray=0))
+-            else: layers.append(PS.piece(l["piece"], **{k: v for k, v in l.items() if k not in ("piece", "cover")}))
++            else: layers.append(PS.piece(l["piece"], **piece_full(l, shot)))
+         elif "poses" in l:
+             secs = float(shot.get("secs") or 0); whens = l.get("when") if isinstance(l.get("when"), list) else []
+             made = []
+@@ -2024,6 +2244,12 @@ def plan(shot, files, sheets_list=None):
+                              "travel": round(float(travel), 6), "hold": int(math.ceil(travel)) if actual_w >= dist_w - 1e-12 else None,
+                              "bob": bob, "flip": flip, "cover": round(cover_w, 6)}
+             layers.append(lay)
++        elif ("alive" in l or "face" in l) and _flies(l):
++            k = "alive" if "alive" in l else "face"; inf = info(l[k]); fs = []; hf = _hair_field(inf.get("hair"))
++            if hf: fs.append(hf)
++            size = l.get("size", "whole"); fl = flight({**l, "size": _pose_size(size), **({"to_size": _pose_size(l["to_size"])} if "to_size" in l else {})}, shot.get("secs"))
++            layers.append(PS.stand(pic(l[k]), fl, near=l.get("near", .6), fields=fs, lids=inf["eyes"] if isinstance(inf.get("eyes"), list) else [],
++                                   **({"green": 1} if ground(l[k]) == "green" else {}), **({"magenta": 1} if ground(l[k]) == "magenta" else {})))
+         elif "alive" in l:
+             inf = info(l["alive"]); moves = []
+             hf = _hair_field(inf.get("hair"))
+@@ -2036,14 +2262,16 @@ def plan(shot, files, sheets_list=None):
+             mouth = _point(inf.get("mouth"))
+             if l.get("speaks") and mouth: moves.append({"kind": "pull", "at": mouth, "r": .12, "d": [0, .012], "when": {"f": 2.0}})
+             hf = _hair_field(inf.get("hair"))
++            size, shift = _face_seat(pic(l["face"]), _size_num(l.get("size", "face")), _at_xy(l.get("at", "centre")), sum(any(k in x for k in ("alive", "poses", "face", "stride")) for x in shot["layers"] if isinstance(x, dict)) < 2)
+             layers.append(PS.living(pic(l["face"]), near=l.get("near", .8), green=1 if ground(l["face"]) == "green" else 0, magenta=1 if ground(l["face"]) == "magenta" else 0,
+                                     hair={k: v for k, v in hf.items() if k != "kind"} if hf else None,
+                                     breath=_point(inf.get("chest")), eyes=inf.get("eyes") if isinstance(inf.get("eyes"), list) else [],
+-                                    size=_size_num(l.get("size", "face")), shift=_at_xy(l.get("at", "centre")), moves=moves))
++                                    size=size, shift=shift, moves=moves))
+             if l.get("speaks") and mouth: layers[-1]["speaks"] = list(mouth)      # the one movement that may repeat faster than once a second (paintshot._mouth_talks)
+         elif "thing" in l:
+-            inf = info(l["thing"]); d = PATHS.get(l.get("path"), None); moves = []
+-            if d: moves.append({"kind": "pull", "at": [.5, .5], "r": .3, "d": list(d), "when": {"t0": 0, "t1": float(shot.get("secs") or 0)}})
++            fl = flight(l, shot.get("secs")); moves = []
++            if fl:
++                layers.append(PS.stand(pic(l["thing"]), fl, near=l.get("near", .65), **({"green": 1} if ground(l["thing"]) == "green" else {}), **({"magenta": 1} if ground(l["thing"]) == "magenta" else {}))); continue
+             layers.append(PS.living(pic(l["thing"]), near=l.get("near", .65), green=1 if ground(l["thing"]) == "green" else 0, magenta=1 if ground(l["thing"]) == "magenta" else 0,
+                                     size=_size_num(l.get("size", "small")), shift=_at_xy(l.get("at", "centre")), moves=moves))
+         elif "change" in l:
+@@ -2054,10 +2282,11 @@ def plan(shot, files, sheets_list=None):
+                 return _p
+             layers.append(PS.change(_ch_place(ch.get("from")), _ch_place(ch.get("to")), ch.get("way", "left"), ch.get("at", 0.0), ch.get("secs", 0.6), near=l.get("near", 0)))
+         else: raise ValueError("a layer is none of place, alive, poses, face, thing, piece, stride, change")
++    if layers and not any(isinstance(l, dict) and (k in l) for l in shot.get("layers") or [] for k in ("place", "change")) and not any(isinstance(L, dict) and L.get("piece") in ("sky", "stars") for L in layers): layers.insert(0, PS.piece("sky"))      # the flat place it named is no longer offered: nothing stands before black
+     if not layers and shot.get("layers"): layers = [PS.piece("sky")]      # nothing is left of a shot that named only pieces no longer offered
+     if shot.get("camera") not in CAMERAS: raise ValueError(f"camera '{shot.get('camera')}' is not in the menu")
+     light = shot.get("light")
+-    light_list = light if isinstance(light, list) else ([{"x0": .2, "x1": .8, "t0": 0, "t1": float(shot.get("secs") or 0), "w": .25, "top": [.5, 0.0], "col": [255, 240, 205], "k": .4}] if light else [])
++    light_list = light if isinstance(light, list) else ([{"x0": .2, "x1": .8, "t0": 0, "t1": float(shot.get("secs") or 0), "w": .25, "top": [.5, 0.0], "k": .12}] if light else [])
+     held = _tremble(shot)
+     cam_word = shot["camera"]
+     if cam_word in NEW_CAMERAS:
+diff --git a/whatifs/sellers.py b/whatifs/sellers.py
+index 47241e1..291230a 100644
+--- a/whatifs/sellers.py
++++ b/whatifs/sellers.py
+@@ -143,7 +143,7 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=
+         heard[:] = [_Heard(OB.Numbered())]
+         return SK.call(kind, text, http=heard[0], start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
+     def again(r, price, basis):      # a try that may be billed is BOOKED before the next one is asked, and the money door is asked again before that one
+-        cost(item(kind), k["provider"], units(kind), price, ep, model=r.get("model") or k["model"], basis=basis, cid=OB.mine())
++        _BOOKED.inr = cost(item(kind), k["provider"], units(kind), price, ep, model=r.get("model") or k["model"], basis=basis, cid=OB.mine())
+         ok, why = door(kind)
+         if not ok: raise RuntimeError(why)
+         return ask()
+@@ -245,8 +245,8 @@ def pic_known(slot):
+ 
+ def _pic_mark(row, **cells):
+     try:
+-        store().update_where("Text_Batches", {"key": row["key"], "batch_id": row["batch_id"], "state": row["state"]}, cells)
+-        row.update(cells)
++        ok = store().update_where("Text_Batches", {"key": row["key"], "batch_id": row["batch_id"], "state": row["state"]}, cells)
++        row.update(cells); return bool(ok)
+     except Exception as e:
+         log(f"picture batch {row.get('batch_id')}: its row was not written ({scrub(e)[:120]})", "WARN")
+ 
+@@ -256,6 +256,35 @@ def _pic_cid(row):
+     return f"pl-{_pic_id(row['key'])}-{n}"
+ 
+ 
++
++def pic_order_rows():
++    """The open half-price picture orders as order-book rows, at their USD bound in rupees, unless that charge already stands in Cost_Log."""
++    booked = {str(r.get("cid")) for r in store().rows("Cost_Log") if r.get("cid")}
++    rate = S("USD_INR", float)
++    out = []
++    for r in _pic_rows():
++        t = parse_iso(r.get("ts"))
++        if str(r.get("state") or "") not in ("open", "sending") or (t and (now_utc() - t).total_seconds() > 7 * 86400):
++            continue      # an order nobody read in a week is an orphan: it holds no money for ever
++        cid = _pic_cid(r)
++        if cid in booked:
++            continue
++        try:
++            usd_v = float(r.get("usd") or 0.0)
++        except Exception:
++            usd_v = usd("pic_google_wide2k")
++        out.append({
++            "cid": cid,
++            "ts": r.get("ts") or iso(now_utc()),
++            "episode_id": str(r.get("episode_id") or ""),
++            "item": "image",
++            "provider": "google",
++            "inr": round(usd_v * rate, 2),
++            "number": "batch",
++            "state": "out",
++        })
++    return out
++
+ def _pic_book_once(row, kind, half_usd, ep, mid):
+     flush_costs()
+     cid = _pic_cid(row)
+@@ -478,23 +507,39 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
+     headers = {"x-goog-api-key": SK._key("google"), "content-type": "application/json"}
+     row = _pic_row(key)
+ 
++    def _lost(why):      # paid and gone: the kept copy first (free), else one line for him and no further buy
++        if slot and slot.endswith("|0") and pic_known(slot[:-1] + "1"):
++            return path      # not lost: the first painting was judged and removed, its second try is ordered
++        if name:
++            from whatifs import skins as SKN
++            if SKN._fetch(name, str(path)):
++                return path
++        if isinstance(p, dict) and p.get("id"):
++            from whatifs import comicfilm as CF
++            CF._away(p, "lostpic", f"The long film '{p.get('title') or p['id']}' has no file for a picture it paid for: it is not bought again. Nothing for you to do.", at_once=True)
++        raise Unsettled(f"{label}: {why}")
++
+     def _full():
++        nonlocal row
+         if before_full is not None:
+             before_full()
+-        if row is not None:
+-            _pic_mark(row, state="full")
++        if row is None and slot and not FAKE and _painted(p) and S("PICTURE_HALF_PRICE_ON", bool):      # a painted film's direct buy is written down too
++            row = {"ts": iso(t_now), "key": key, "batch_id": "-", "episode_id": str(ep or ""), "role": label, "family": "google", "model": mid, "state": "full", "usd": round(usd(kind), 6)}
++            store().append("Text_Batches", [row])
++        if row is not None and not _pic_mark(row, state="full"):      # written down BEFORE it is sent, or not sent (another job has it, or the Sheet refused)
++            raise PictureLater(f"{label}: the full buy could not be written down: not sent")
+         try:
+             out = buy(kind, text, ep, path, refs=refs)
+-        except (Declined, Unsettled):
++        except (Declined, Unsettled, Refused):
+             if row is not None:
+-                _pic_mark(row, state="done")
++                _pic_mark(row, state="fulled" if booked_inr() is not None else "none")
+             raise
+         except Exception:
+             if row is not None:
+-                _pic_mark(row, state="dead")
++                _pic_mark(row, state="fulled" if booked_inr() is not None else "dead")
+             raise
+         if row is not None:
+-            _pic_mark(row, state="done")
++            _pic_mark(row, state="fulled")
+         return out
+ 
+     if row and row.get("state") == "sending":
+@@ -556,18 +601,21 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
+         raise PictureLater(f"{label}: picture batch {bid} ordered", bid)
+ 
+     state = str(row.get("state") or "")
+-    if state == "done" and os.path.exists(path):
++    if state in ("done", "fulled", "none") and os.path.exists(path):
+         return path
+     if state == "dead":
+         return _full()
+     if state == "full":
+-        raise Unsettled(f"{label}: full-price fallback was already started by a killed job: not bought twice")
++        return _lost("full-price fallback was already started by a killed job: not bought twice")
+     # A success can be booked before its PNG has reached this runner or Drive.
+     # A completed full-price fallback has no batch charge and must never be repeated.
+     cid = _pic_cid(row)
+     paid_image = any(r.get("cid") == cid for r in store().rows("Cost_Log"))
+-    if state == "done" and not paid_image:
+-        return path
++    if state == "none":
++        return path      # asked once, declined, nothing billed: not asked again
++    if state in ("done", "fulled") and not paid_image:
++        return _lost("paid, but its file is gone")      # bought at full price once: no third buy
++    # a batch-paid row is read again below: the seller keeps the answer and reading it is free
+ 
+     bid = str(row["batch_id"])
+     full_usd = float(row.get("usd") or usd(kind))
+@@ -577,6 +625,8 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
+ 
+     def _stuck(what):
+         """A paid picture that stays unreadable: after PIC_UNREADABLE_H ordered once more at the direct price (its own cost id), inside the film's stop; else it waits on."""
++        if row.get("state") == "fulled":
++            return _lost(f"{what}: paid, file lost")
+         if age_h > PIC_UNREADABLE_H and (not painted and pays is None or _fits(p, pays, full_usd * S("USD_INR", float))):
+             log(f"picture batch {bid} for {label}: {what} after {age_h:.0f} h: ordered once more at full price", "WARN", ep)
+             return _full()
+@@ -646,5 +696,5 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
+     half_usd = round(float(base_usd) * S("PRICE_BATCH_DISCOUNT", float), 6)
+     _BOOKED.inr = _pic_book_once(row, kind, half_usd, ep, row.get("model") or mid)
+     _pic_write(kind, path, raw)
+-    _pic_mark(row, state="done")
++    _pic_mark(row, state="fulled" if row.get("state") == "fulled" else "done")
+     return path
+diff --git a/whatifs/skyfx.py b/whatifs/skyfx.py
+index 14d9ebd..60a7cc2 100644
+--- a/whatifs/skyfx.py
++++ b/whatifs/skyfx.py
+@@ -199,7 +199,7 @@ def bolts(im, q, t):
+ def embers(im, q, t):
+     """Sparks that rise round a figure, and a flame of light close to it."""
+     if t < q["t0"]: return im
+-    h, w = im.shape[:2]; hw = h / w; X, Y = xy(im); x, y = q["at"][0], q["at"][1] * hw; k = q.get("k", 1) * out3((t - q["t0"]) / .3); C = col(*q.get("col", [90, 205, 255])); wide, tall = q.get("size", [.075, .26]); dx, up = (X - x) / wide, (y - Y) / tall; n = look(noise(51, 2.3), X * 1.3 + .3, Y * .7 + t * 1.1) - .5; sh = np.clip(1 - np.abs(dx + n * .9 * np.clip(up, 0, 1)) ** 1.3 / np.maximum(.05, 1.02 - .86 * np.clip(up, 0, 1.2) + n * .5), 0, 1) * sm((up + .05) / .06) * (1 - sm((up - .75) / .4)); a1, a2 = sm((sh - .12) / .10), sm((sh - .48) / .10); im = im + ((a1 * .36 + a2 * .34) * k)[..., None] * C; im = glow(im, a1 * k, C, .03, .5)
++    h, w = im.shape[:2]; hw = h / w; X, Y = xy(im); x, y = q["at"][0], q["at"][1] * hw; k = q.get("k", 1) * out3((t - q["t0"]) / .3); C = col(*q.get("col", [90, 205, 255])); wide, tall = q.get("size", [.075, .26]); dx, up = (X - x) / wide, (y - Y) / tall; n = look(noise(51, 2.3), X * 1.3 + .3, Y * .7 + t * 1.1) - .5; fl = q.get("flame", 1); sh = fl * np.clip(1 - np.abs(dx + n * .9 * np.clip(up, 0, 1)) ** 1.3 / np.maximum(.05, 1.02 - .86 * np.clip(up, 0, 1.2) + n * .5), 0, 1) * sm((up + .05) / .06) * (1 - sm((up - .75) / .4)); a1, a2 = sm((sh - .12) / .10), sm((sh - .48) / .10); im = im + ((a1 * .36 + a2 * .34) * k)[..., None] * C; im = glow(im, a1 * k, C, .03, .5)
+     g = np.random.RandomState(q.get("seed", 2)); o = np.zeros((h, w), np.uint8)
+     for i in range(q.get("n", 110)): a, v, p, s = g.rand() * 2 - 1, .5 + g.rand(), g.rand(), g.rand(); L = 1.1 / v; e = ((t + p * L) % L) / L; px = x + a * wide * (1.2 + 1.6 * e) + .008 * math.sin(7 * t + i); py = y + .01 - e * tall * 1.5 * v; ln = .010 * v * (1 - e); cv2.line(o, (int(px * w * 16), int(py * w * 16)), (int(px * w * 16), int((py + ln) * w * 16)), int(255 * (1 - e) * min(1, e * 9)), max(1, round((.0010 + .0018 * s ** 3) * w)), cv2.LINE_AA, 4)
+     m = o.astype(F) / 255 * k; im = glow(im, m, C, .004, 1.6); return lay(im, m, mix(C, col(255, 255, 255), .6))
+diff --git a/tests/test_fits_28dec.py b/tests/test_fits_28dec.py
+index 3411d20..a473e1d 100644
+--- a/tests/test_fits_28dec.py
++++ b/tests/test_fits_28dec.py
+@@ -5,7 +5,7 @@ from whatifs import comiccheck as CC, core, paintplan as PP, paintfilm as PF, vi
+ 
+ def _sheet(sid, kind, of, fields):
+     return {"id": sid, "kind": kind, "of": of, "look": f"{of} as plainly seen", "ground": "none" if kind == "place" else "green",
+-            "fields": [{"name": n, "text": t} for n, t in fields]}
++            "fields": [{"name": n, "text": t + (", seen from the side" if kind == "figure" and "behind" not in t else "")} for n, t in fields]}
+ 
+ 
+ SHEETS = [
+diff --git a/tests/test_paintbuy2_28dec.py b/tests/test_paintbuy2_28dec.py
+index 0be2d42..6dbdb85 100644
+--- a/tests/test_paintbuy2_28dec.py
++++ b/tests/test_paintbuy2_28dec.py
+@@ -170,12 +170,12 @@ def test_six_layout_three_by_two(tmp_path):
+             assert im.size == (400, 400)
+ 
+ 
+-def test_grid_layout_stays_two_by_two_and_a_crossing_figure_still_fails_in_a_row(tmp_path):
++def test_grid_layout_stays_two_by_two_and_a_wide_figure_in_a_row_is_cut_round_its_own_body(tmp_path):
+     rec = _cut(tmp_path, _grid(str(tmp_path / "grid.png")), _sheet(sid="grid", layout="grid"))
+     assert rec["ok"] and [f["name"] for f in rec["fields"]] == ["front", "three", "side", "back"]
+     crossed = _cut(tmp_path, _row(str(tmp_path / "cross.png"), cross="row"),
+                    _sheet(sid="cross", layout="row"))
+-    assert not crossed["ok"] and any("edge" in x or "cross" in x for x in crossed["faults"])
++    assert crossed["ok"], crossed["faults"]      # 28 Dec: a wide deed over its field's line is whole and its neighbour is not in it (test_paintdeeds_28dec); one that touches the picture's border still fails
+ 
+ 
+ def _fake_larger(calls):
+@@ -232,13 +232,13 @@ def test_every_later_sheet_of_a_being_is_ordered_with_one_field_of_the_first(tmp
+     faces = PB.sheet_ready(ep, _sheet(sid="hero_faces", kind="faces", of="Hero"), wd,
+                            buy=buy, pays=lambda need: True, look=_look(True))
+     assert faces["ready"], faces
+-    assert [str(r) for r in calls[1]["refs"]] == [first["fields"][0]["file"]]
++    assert [str(r) for r in calls[1]["refs"]] == [os.path.splitext(first["fields"][0]["file"])[0] + ".shown.jpg"]
+     assert SENTENCE in calls[1]["text"]
+     move_names = ("stand", "walk1", "walk2", "jump", "kneel", "run")
+     move = PB.sheet_ready(ep, _sheet(sid="hero_move", kind="move", layout="six", names=move_names, of="Hero"), wd,
+                           buy=buy, pays=lambda need: True, look=_look(True))
+     assert move["ready"] and len(move["used"]) == 6, move
+-    assert [str(r) for r in calls[2]["refs"]] == [first["fields"][0]["file"]]     # still the FIRST sheet's field
++    assert [str(r) for r in calls[2]["refs"]] == [os.path.splitext(first["fields"][0]["file"])[0] + ".shown.jpg"]     # still the FIRST sheet's field
+     assert SENTENCE in calls[2]["text"] and move["ground_line"] == pytest.approx(0.86, abs=0.02)
+     other = PB.sheet_ready(ep, _sheet(sid="other_fig", of="Other"), wd, buy=buy, pays=lambda need: True, look=_look(True))
+     assert other["ready"] and not calls[3]["refs"] and SENTENCE not in calls[3]["text"]
+diff --git a/tests/test_paintbuy_27dec.py b/tests/test_paintbuy_27dec.py
+index 84a0d42..6142cd1 100644
+--- a/tests/test_paintbuy_27dec.py
++++ b/tests/test_paintbuy_27dec.py
+@@ -152,7 +152,7 @@ def test_four_good_fields_are_cut_keyed_and_the_ground_is_gone(tmp_path):
+ 
+ def test_a_figure_crossing_its_field_fails_the_edge_check(tmp_path):
+     rec = _cut(tmp_path, _crossing(str(tmp_path / "cross.png")), _sheet(sid="cross"))
+-    assert not rec["ok"] and any("cross" in x or "edge" in x for x in rec["faults"])
++    assert not rec["ok"] and any("cross" in x or "edge" in x or "pieces" in x for x in rec["faults"])      # 28 Dec: a loose bar over the seam goes to the nearer body and is no part of it
+ 
+ 
+ def test_a_green_coat_on_magenta_is_figure_not_ground(tmp_path):
+@@ -235,7 +235,7 @@ def test_a_failed_sheet_is_ordered_once_more_with_the_fault_named(tmp_path):
+                          buy=_fake_buy(calls, [bad, good]), pays=lambda need: True, look=_sheet_look(True))
+     assert rec["ready"], rec
+     assert len(calls) == 2 and calls[1]["text"].startswith(_sheet(sid="retry")["text"])
+-    assert ("edge" in calls[1]["text"] or "cross" in calls[1]["text"]) and calls[1]["text"] != calls[0]["text"]
++    assert any(w in calls[1]["text"] for w in ("edge", "cross", "pieces")) and calls[1]["text"] != calls[0]["text"]
+     assert rec["same"] is True and rec["points"] and len(rec["used"]) == 4
+ 
+ 
+diff --git a/tests/test_paintcut_28dec.py b/tests/test_paintcut_28dec.py
+index 8ddc7be..cf3f778 100644
+--- a/tests/test_paintcut_28dec.py
++++ b/tests/test_paintcut_28dec.py
+@@ -273,14 +273,12 @@ def test_law3_and_law4_things_hits_and_sideways_moves(painted):
+     assert PC.report(got, shots[1:2] + shots[4:5], fields, folder) == []
+     # sideways camera slide becomes a vertical slide of the same share
+     assert got[1]["cam"].get("slide", [0, 0])[0] == 0 and abs(got[1]["cam"]["slide"][1] - plans[4]["cam"]["slide"][0]) < 1e-9
+-    # the lantern's across path falls by the same share, inside the middle 900 x 1400 (rows 220..1540 kept here)
++    # the lantern really flies through the tall picture, from one side out of the other (28 Dec: it moved by a tenth before)
+     thing = next(L for L in got[1]["layers"] if "pic" in L and L.get("near") == .65)
+-    pull = next(f for f in thing["fields"] if f["kind"] == "pull")
+-    assert pull["d"] == [0, 0.1]
++    assert thing["path"][0][1] < 0 and thing["path"][-1][1] > 1 and .1 < thing["path"][0][3] < .5
+     box = PC.boxes(got[1], shots[4], fields, folder)
+     fly = next(b for b in box if b["kind"] == "thing")
+-    assert 90 <= fly["path"][0][0] <= 990 and 220 <= fly["path"][0][1] <= 1540
+-    assert 90 <= fly["path"][1][0] <= 990 and 220 <= fly["path"][1][1] <= 1540
++    assert fly["path"] == [] and fly["bbox"][2] > fly["bbox"][0]
+     hit = next(L for L in got[1]["layers"] if L.get("piece") == "hit")
+     assert hit["t0"] == 2.0 and 220 <= hit["at"][1] * 1080 <= 1540                  # hits keep their time, in the middle
+     # the storm's sideways pose travel becomes a move down by the same share; pose times are kept
+@@ -433,3 +431,11 @@ def test_scenecut_with_the_cell_off_draws_the_stage_way(painted, setting, monkey
+     monkeypatch.setattr(PC, "draw", lambda *a, **k: pytest.fail("the painted road was taken while PAINTED_ON is FALSE"))
+     got = SC.run(LID, NOW)
+     assert got["ok"] and len(stage_calls) == 1
++
++
++def test_a_falling_thing_lands_in_the_middle_and_off_the_face():
++    from whatifs import paintplan as PP
++    L = {"path": PP.flight({"thing": "x", "path": "fall", "at": "centre", "size": .5}, 2.0)}
++    PC._flight_set(L, 1080, actor_x=540)
++    end = L["path"][-1]; assert abs(end[1] * PC.W - 540) >= 260 and PC.SAFE_Y[0] <= end[2] * PC.H <= PC.SAFE_Y[1] and L["path"][0][2] < 0
++    ys = [k[2] for k in L["path"]]; assert ys == sorted(ys)
+diff --git a/tests/test_painted_audit_3.py b/tests/test_painted_audit_3.py
+index 2c0a7b7..4b9fa5c 100644
+--- a/tests/test_painted_audit_3.py
++++ b/tests/test_painted_audit_3.py
+@@ -89,7 +89,7 @@ def test_half_price_sheets_wait_for_the_same_beings_reference(painted, monkeypat
+             raise SL.PictureLater("out")
+         Path(path).write_bytes(b"sheet")
+ 
+-    def cut(path, sheet, out_dir, fid):
++    def cut(path, sheet, out_dir, fid, last=False):
+         fields = []
+         for field in sheet["fields"]:
+             name = field["name"]
+diff --git a/tests/test_paintfilm_28dec.py b/tests/test_paintfilm_28dec.py
+index 542fcf2..7e11776 100644
+--- a/tests/test_paintfilm_28dec.py
++++ b/tests/test_paintfilm_28dec.py
+@@ -33,7 +33,7 @@ def clean_paint():
+ 
+ def _sheet(sid, kind, of, look, names):
+     return {"id": sid, "kind": kind, "of": of, "ground": "green", "look": look,
+-            "fields": [{"name": n, "text": f"{n} shown plainly"} for n in names]}
++            "fields": [{"name": n, "text": f"{n} shown plainly, from the side"} for n in names]}
+ 
+ 
+ GOOD_SHEETS = {"sheets": [
+@@ -179,7 +179,7 @@ def paint_sheet(path, text, bad=()):
+         for i in range(4):      # a figure sheet is one row of four tall fields (paintplan's layout row), not a 2x2 grid
+             _figure_row(d, i * 200, coat)
+         if ("figure of ana" in text and "ana" in bad) or ("figure of ben" in text and "ben" in bad):
+-            d.rectangle([330, 150, 470, 190], fill=(30, 30, 200))     # across the seam: the field edge check fails
++            d.rectangle([330, 20, 470, 430], fill=(30, 30, 200))      # half a side across the seam: the field edge check fails, on the second order too (a torn end under a third of the side fades out there)
+     im.save(path)
+     return path
+ 
+diff --git a/tests/test_paintmend_28dec.py b/tests/test_paintmend_28dec.py
+index 2fa6412..795588a 100644
+--- a/tests/test_paintmend_28dec.py
++++ b/tests/test_paintmend_28dec.py
+@@ -39,7 +39,7 @@ def clean_paint():
+ 
+ def _sheet(sid, kind, of, look, names):
+     return {"id": sid, "kind": kind, "of": of, "ground": "green" if kind != "place" else "none", "look": look,
+-            "fields": [{"name": n, "text": f"{n} shown plainly"} for n in names]}
++            "fields": [{"name": n, "text": f"{n} shown plainly, from the side"} for n in names]}
+ 
+ 
+ GOOD_SHEETS = {"sheets": [
+diff --git a/tests/test_paintplan2_28dec.py b/tests/test_paintplan2_28dec.py
+index a67cc01..5810181 100644
+--- a/tests/test_paintplan2_28dec.py
++++ b/tests/test_paintplan2_28dec.py
+@@ -46,7 +46,7 @@ STORM_LOOK = "A tall storm being of dark cloud, face of rain"
+ 
+ def _sheet(sid, kind, of, look, pairs, layout, ground="green"):
+     return {"id": sid, "kind": kind, "of": of, "look": look, "layout": layout, "ground": ground,
+-            "fields": [{"name": n, "text": t} for n, t in pairs]}
++            "fields": [{"name": n, "text": t + (", seen from the side" if kind == "figure" and "behind" not in t else "")} for n, t in pairs]}
+ 
+ GOOD = {"sheets": [
+     _sheet("fig_keeper", "figure", "keeper", KEEPER_LOOK, [
+@@ -198,7 +198,7 @@ def test_layouts_and_order_words(setting):
+     assert "four equal tall fields side by side, the figure fills nine tenths of the height" in row
+     assert "burning warm rim light along the right side, cold fill light from the left" in row
+     for i in (1, 2, 3, 4): assert f"field {i}" in row
+-    assert row.index("field 1") < row.index("field 4") and "three-quarter front view" in row
++    assert row.index("field 1") < row.index("field 4") and "No catalogue poses" in row
+     grid = PP.order(by["faces_keeper"])
+     assert "four equal fields, two above, two below" in grid and "field 4" in grid and "top left" in grid
+     six = PP.order(by["move_keeper"])
+@@ -229,13 +229,13 @@ def _broken_sheets(fn):
+ 
+ 
+ SHEET_BREAKS2 = [
+-    ("layout", lambda d: d["sheets"][0].__setitem__("layout", "grid"), "layout"),
++    ("layout", lambda d: d["sheets"][0].__setitem__("layout", "six"), "layout"),
+     ("movefields", lambda d: d["sheets"][5].__setitem__("fields", d["sheets"][5]["fields"][:5]), "six"),
+     ("moveunjustified", lambda d: d["sheets"].append(_sheet("move_gull", "move", "gull", "A grey gull", [
+         (f"gull_{i}", f"gull picture {i} over the shore") for i in range(6)], "six")), "strike, climax or moment"),
+     ("backmissing", lambda d: d["sheets"].pop(2), "back figure sheet"),
+     ("backfields", lambda d: d["sheets"][2]["fields"].__setitem__(2, {"name": "storm_back_walk", "text": "storm standing still from behind"}), "walking away"),
+-    ("frontview", lambda d: d["sheets"][0]["fields"].__setitem__(0, {"name": "keeper_stand", "text": "keeper in side profile view standing tall"}), "three-quarter"),
++    ("resting", lambda d: [d["sheets"][0]["fields"].__setitem__(i, {"name": n, "text": "keeper standing still, seen from the side"}) for i, n in ((0, "keeper_stand"), (1, "keeper_laughs"))], "no catalogue poses"),
+ ]
+ 
+ 
+@@ -357,7 +357,7 @@ def test_clock_shot_law_broken_then_mended(setting, name, mut, word):
+     assert any(word in f for f in faults), (name, faults)
+     fake = FakeAsk(shots=[{"shots": bad}, GOOD_CLOCK_SHOTS])
+     got = PP.shots(LINES, sheets, CLOCK, _purse(), fake)
+-    assert fake.n("paint_shots") == 2, name
++    assert fake.n("paint_shots") == (1 if name in ("gap", "toomanylines") else 2), name      # a small gap and a wrong list of lines are put right by code (tidy_clock), nothing is asked twice for them
+     assert PP.clock_shot_faults(got, LINES, TIMES, sheets) == [], name
+ 
+ 
+diff --git a/tests/test_paintplan_27dec.py b/tests/test_paintplan_27dec.py
+index 10a6690..bed76f5 100644
+--- a/tests/test_paintplan_27dec.py
++++ b/tests/test_paintplan_27dec.py
+@@ -17,7 +17,7 @@ PAPER = [
+ 
+ def _sheet(sid, kind, of, look, names_texts, ground="green"):
+     return {"id": sid, "kind": kind, "of": of, "ground": ground, "look": look,
+-            "fields": [{"name": n, "text": t} for n, t in names_texts]}
++            "fields": [{"name": n, "text": t + (", seen from the side" if kind == "figure" and "behind" not in t else "")} for n, t in names_texts]}
+ 
+ GOOD_SHEETS = {"sheets": [
+     _sheet("fig_keeper", "figure", "keeper", "An old keeper in a green coat, grey beard, tall and thin",
+@@ -221,7 +221,7 @@ def test_plan_read_by_paintshot(setting):
+     poses = P["layers"][2]["poses"]
+     assert [p["t"] for p in poses] == [0, 1.8, 3.2] and all(p["green"] == 1 for p in poses)
+     assert poses[0]["lids"] and poses[0]["fields"] and poses[1]["lids"] == [] and poses[1]["fields"] == []
+-    thing = P["layers"][3]; assert thing["pic"] == "lantern.png" and thing["fields"][0]["kind"] == "pull" and thing["fields"][0]["d"] == [.1, 0]
++    thing = P["layers"][3]; assert thing["pic"] == "lantern.png" and thing["path"][0][1] < 0 and thing["path"][-1][1] > 1
+     alive = P["layers"][4]; assert alive.get("magenta") == 1 and "green" not in alive and alive["shift"] == [.18, 0]
+     assert alive["lids"] and any(f["kind"] == "swell" for f in alive["fields"])
+ 
+diff --git a/tests/test_paintstride_28dec.py b/tests/test_paintstride_28dec.py
+index 0294a86..af40ec8 100644
+--- a/tests/test_paintstride_28dec.py
++++ b/tests/test_paintstride_28dec.py
+@@ -15,7 +15,7 @@ STRIDE_NAMES = ["mother_stride_land", "mother_stride_low", "mother_stride_push",
+ 
+ def _sheet(sid, kind, of, look, pairs, layout, **kw):
+     d = {"id": sid, "kind": kind, "of": of, "look": look, "layout": layout,
+-         "fields": [{"name": n, "text": t} for n, t in pairs]}
++         "fields": [{"name": n, "text": t + (", seen from the side" if kind == "figure" and "behind" not in t else "")} for n, t in pairs]}
+     d.update(kw)
+     return d
+ 
