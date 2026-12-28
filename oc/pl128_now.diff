@@ -1,0 +1,615 @@
+diff --git a/tests/test_gaps_29dec.py b/tests/test_gaps_29dec.py
+new file mode 100644
+index 00000000..7495be9a
+--- /dev/null
++++ b/tests/test_gaps_29dec.py
+@@ -0,0 +1,178 @@
++"""The three gaps of 29 Dec 2026: a quiet view, the hero's kept kind, and the kept reserve's room."""
++import json
++import pytest
++from whatifs import comicwrite as CW, paintfilm as PF, paintplan as PP
++
++
++@pytest.fixture(autouse=True)
++def _cutout(setting): setting("COMIC_DRAWER", "cutout")
++
++
++def _sh(sid, kind, of, names):
++    return {"id": sid, "kind": kind, "of": of, "fields": [{"name": n, "text": n} for n in names]}
++
++
++SHEETS = [
++    _sh("place_pier", "place", "pier", ["pier_a", "pier_b"]),
++    _sh("fig_keeper", "figure", "keeper", ["keeper_a", "keeper_b", "keeper_c"]),
++    _sh("fig_solo", "figure", "solo", ["solo_a"]),
++    _sh("faces_keeper", "faces", "keeper", ["keeper_still", "keeper_speak"]),
++]
++
++
++def _v(secs=3.0, layers=None, camera="push"):
++    return {"secs": secs, "camera": camera, "layers": layers or [{"place": "pier_a"}, {"alive": "keeper_a", "size": "whole", "at": "centre"}]}
++
++
++def _maps():
++    _by, kind, sheet_of = PP._field_maps(SHEETS)
++    sheet_by, index_of = PP._pose_maps(SHEETS)
++    return kind, sheet_of, sheet_by, index_of
++
++
++def test_a_quiet_three_second_view_faults_and_a_second_pose_does_not():
++    kind, sheet_of, sheet_by, index_of = _maps()
++    F = PP._view_faults(_v(), 1, kind, sheet_of, sheet_by, index_of, {})
++    assert any("shot 1:" in f and "quiet" in f and "deed" in f and "1.8" in f for f in F), F
++    good = _v(layers=[{"place": "pier_a"}, {"poses": ["keeper_a", "keeper_b"], "when": [0, 1.0]}])
++    F2 = PP._view_faults(good, 1, kind, sheet_of, sheet_by, index_of, {})
++    assert not any("quiet" in f or "deed" in f for f in F2), F2
++
++
++def test_quiet_views_in_a_row_and_one_marked_held_breath_in_sixty_seconds():
++    kind, sheet_of, sheet_by, index_of = _maps()
++    state = {"prev": False, "heard_at": None}
++    PP._view_faults(_v(1.5), 1, kind, sheet_of, sheet_by, index_of, {}, start0=0, quiet_state=state)
++    F = PP._view_faults(_v(1.5), 2, kind, sheet_of, sheet_by, index_of, {}, start0=1.5, quiet_state=state)
++    assert any("two quiet views in a row" in f for f in F), F
++    st = {"prev": False, "heard_at": None}
++    F1 = PP._view_faults(_v(2.5), 1, kind, sheet_of, sheet_by, index_of, {}, start0=0, quiet_state=st, marked={"moment": True})
++    assert not any("quiet" in f or "held breath" in f for f in F1), F1
++    st2 = {"prev": False, "heard_at": 0.0}
++    F2 = PP._view_faults(_v(2.5), 2, kind, sheet_of, sheet_by, index_of, {}, start0=30, quiet_state=st2, marked={"moment": True})
++    assert any("60 s" in f for f in F2), F2
++
++
++def test_safe_shot_and_stand_in_get_a_pose_or_are_one_point_eight_seconds():
++    row = {"n": 1, "who": "keeper", "place": "pier", "say": "the keeper raises the lamp", "seen": "keeper at the pier"}
++    shot = PP._safe_shot(row, SHEETS, secs_hint=3.0)
++    assert shot["secs"] == pytest.approx(3.0) and any("poses" in l for l in shot["layers"]), shot
++    one = PP._safe_shot({"n": 1, "who": "solo", "place": "pier", "say": "solo waits", "seen": "solo at the pier"}, SHEETS, secs_hint=3.0)
++    assert one["secs"] <= 1.8 and not any("poses" in l for l in one["layers"]), one
++    script = {"lines": [{"say": "a", "who": "keeper", "place": "pier"}, {"say": "b", "who": "keeper", "place": "pier"}],
++              "paper": [{"n": 1, "who": "keeper", "place": "pier", "say": "a"}, {"n": 2, "who": "keeper", "place": "pier", "say": "b"}],
++              "painted": {"sheets": SHEETS, "shots": [
++                  {"n": 1, "secs": 3.0, "t0": 0.0, "t1": 3.0, "lines": [1], "camera": "push", "hits": [], "layers": [{"place": "pier_a"}, {"alive": "keeper_a", "size": "whole", "at": "centre"}]},
++                  {"n": 2, "secs": 3.0, "t0": 3.0, "t1": 6.0, "lines": [2], "camera": "push", "hits": [], "layers": [{"place": "pier_a"}, {"alive": "keeper_a", "size": "whole", "at": "centre"}]}]}}
++    paper = PF.paper_shots(script)
++    stand = PF._stand_in(script, paper, 1)
++    assert stand is not None and stand["secs"] == pytest.approx(3.0) and any("poses" in l for l in stand["layers"]), stand
++
++
++def test_moment_mark_survives_paper_shots():
++    script = {"lines": [{"say": "the kettle sings", "who": "keeper", "place": "pier", "moment": {"word": "kettle"}}],
++              "rows": [{"line": 0, "place": "pier"}], "clock": [(0.0, 2.0)]}
++    out = PF.paper_shots(script)
++    assert out and out[0].get("moment") is True
++
++
++H1 = {"age": "adult", "sex": "him", "day": "baker", "home": "a bakery"}
++H2 = {"age": "old", "sex": "her", "day": "sailor", "home": "a harbour"}
++
++
++def test_four_same_heroes_in_the_ask_then_one_mend_line_then_it_goes_on(tmp_path, setting):
++    from tests.test_comicwrite import IDEA, spine
++    from whatifs import comicfilm as CF
++    setting("PROMISE_ON", "FALSE")
++    rows = [({"id": f"P{i}", "ts": f"2026-12-2{i}T00:00:00Z"}, {"id": f"P{i}", "hero_kind": dict(H1)}) for i in range(1, 5)]
++    CF_old = CF.papers
++    CF.papers = lambda: rows
++    try:
++        calls = []
++        answers = [dict(spine(), hero_kind=dict(H1)), dict(spine(), hero_kind=dict(H2))]
++        def ask(role, prompt, **kw):
++            calls.append(prompt)
++            return answers[len(calls) - 1]
++        book = CW.Book("G2", work=str(tmp_path))
++        purse = CW.Purse("E9", spent=lambda ep: 0.0, keep=0, stop=10000)
++        got = CW.spine_step(IDEA, purse, ask, book)
++        assert len(calls) == 2 and "THE LAST FOUR HEROES" in calls[0] and "baker" in calls[0] and "a bakery" in calls[0]
++        assert "MEND THIS ONE THING" in calls[1] and got["hero_kind"] == H2
++    finally:
++        CF.papers = CF_old
++
++
++def test_hero_kind_is_kept_on_the_script_and_the_story_row(tmp_path, setting, monkeypatch):
++    from whatifs import comicfilm as CF, comicwrite as CW2, setfilm as SF
++    p = {"id": "SC1", "title": "The Kettle", "plan": {"title": "The Kettle", "wish": "quiet tea"}, "flags": {}, "law": CW2.law_marks()}
++    monkeypatch.setattr(CW2, "run", lambda *a, **k: {"paper": {"hero_kind": dict(H2)}, "lines": [], "rows": [], "paper_full": {}})
++    monkeypatch.setattr(SF, "_store", lambda *a, **k: None)
++    monkeypatch.setattr(CF, "_sent", lambda *a, **k: None)
++    monkeypatch.setattr(CF, "_told", lambda *a, **k: None)
++    monkeypatch.setattr(CF, "_back_in", lambda *a, **k: None)
++    monkeypatch.setattr(CF, "rest_inr", lambda *a, **k: 0.0)
++    monkeypatch.setattr(CF, "stop", lambda *a, **k: 100.0)
++    wd = tmp_path / "wd"
++    CF._write(p, str(wd), set(), now=__import__("datetime").datetime(2026, 12, 29, tzinfo=__import__("datetime").timezone.utc))
++    assert p.get("hero_kind") == H2
++    kept = json.loads((wd / "script.json").read_text())
++    assert kept["paper"]["hero_kind"] == H2
++
++
++def test_the_kept_reserve_is_a_number_and_the_second_part_keeps_never_plus_one(tmp_path, monkeypatch):
++    from whatifs import comicwrite as CW2
++    # direct purse: never 100, part 100, three parts -> second part keeps 200 (never + one part).
++    class P:
++        ep = "E3"; spent = lambda self, ep: 0.0; keep = 0.0; all_usual = 0.0; stop = 1e9; usual = 0.0; top = 0.0
++        def keep_for(self, left): self.keep = 100.0 + left * 100.0; self.all_usual = 100.0 + (left + 1) * 100.0
++    p = P(); p.keep_for(2)
++    assert p.keep == 300.0
++    p.keep_for(1)
++    assert p.keep == 200.0 and p.keep is not None
++
++
++def test_paint_purse_asks_with_the_smaller_room_that_fits(monkeypatch):
++    role, system, prompt = "story_reader", "a rule", "a prompt " * 50
++    mt = CW.sized(role, PP.SHOTS_INR, system, prompt)
++    need = CW.most(role, system, prompt, mt)
++    stop = max(CW.most(role, system, prompt, CW.MIN_TOKENS), need * 0.65)
++    class P:
++        ep = "E3"; spent = lambda self, ep: 0.0; keep = 0.0; all_usual = 0.0; usual = 0.0; top = 0.0
++        def __init__(self): self.stop = stop
++    p = P(); got = {}
++    def ask(role_, prompt_, **kw):
++        got["mt"] = kw["max_tokens"]; return "{}"
++    out = PP._PaintPurse(p).call(ask, PP.SHOTS_STEP, system, prompt, role=role)
++    assert out == "{}" and CW.MIN_TOKENS <= got["mt"] < mt
++    assert CW.most(role, system, prompt, got["mt"]) <= stop + 1e-6 and p.keep == 0.0
++
++
++def test_clock_three_parts_keeps_never_plus_one_part(setting):
++    setting("PAINTED_ON", "TRUE")
++    setting("FITS_ON", "FALSE")
++    rows = [{"n": i + 1, "who": "keeper", "place": "pier", "say": "the keeper turns the lamp", "seen": "keeper at pier"} for i in range(85)]
++    times = [(i * 2.0, (i + 1) * 2.0) for i in range(85)]
++    groups = PP._clock_groups(rows, times)
++    keeps, calls = [], []
++
++    class P:
++        ep = "E3"; keep = 0.0; all_usual = 0.0; stop = 1e9; usual = 0.0; top = 0.0
++        def spent(self, ep): return 0.0
++        def keep_for(self, left): self.keep = 100.0 + left * 100.0
++
++    p = P()
++
++    def ask(role, prompt, **kw):
++        keeps.append(p.keep); calls.append(kw.get("max_tokens"))
++        arr, _ = json.JSONDecoder().raw_decode(prompt, prompt.index("["))
++        idxs = {r["line"] - 1 for r in arr}
++        gs = [g for g in groups if all(i in idxs for i in g["lines"])]
++        out = []
++        for k, g in enumerate(gs):
++            s = PP._safe_clock_shot(g, rows, times, SHEETS)
++            s["n"] = k + 1; s["camera"] = ["push", "still", "slide", "pull"][k % 4]; out.append(s)
++        return {"shots": out}
++
++    got = PP._shots_clock(rows, SHEETS, times, p, ask)
++    assert keeps[0] == 300.0 and set(keeps) == {300.0, 200.0, 100.0} and keeps[-1] == 100.0
++    assert len(got) == len(groups) and all(isinstance(s.get("layers"), list) for s in got)
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 2ba8a471..ea4c403a 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -1428,6 +1428,10 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
+         raise Held(f"its script: {x}")
+     finally: CW.Book._on_save = was_save
+     keep_book()
++    try:
++        hk = (w.get("paper") or {}).get("hero_kind") if isinstance(w, dict) and isinstance(w.get("paper"), dict) else None
++        if isinstance(hk, dict): p["hero_kind"] = dict(hk)
++    except Exception: pass
+     if not points and not closed: p["written"] = iso(now or now_utc()); _told(p)
+     try:
+         from whatifs import lessons as LS
+diff --git a/whatifs/comicwrite.py b/whatifs/comicwrite.py
+index 9f3b4a0c..43abb140 100644
+--- a/whatifs/comicwrite.py
++++ b/whatifs/comicwrite.py
+@@ -1005,6 +1005,70 @@ def desc_hook_of(d, title=""):
+     return out
+ 
+ 
++HERO_AGES, HERO_SEXES = ("child", "teen", "adult", "old"), ("her", "him")
++
++
++def _hero_kind_read(kind):
++    """The hero's kept kind: age, sex, day and home, all filled and in their plain menus."""
++    if not isinstance(kind, dict): raise ValueError("hero_kind is not an object with age, sex, day and home")
++    out = {}
++    for k in ("age", "sex", "day", "home"):
++        v = kind.get(k)
++        if not isinstance(v, str) or not v.strip(): raise ValueError(f"hero_kind {k} is empty: give age, sex, day and home")
++        out[k] = " ".join(v.split())
++    out["age"], out["sex"] = out["age"].lower(), out["sex"].lower()
++    if out["age"] not in HERO_AGES: raise ValueError(f"hero_kind age '{out['age']}' is not child, teen, adult or old")
++    if out["sex"] not in HERO_SEXES: raise ValueError(f"hero_kind sex '{out['sex']}' is not her or him")
++    return out
++
++
++def _hero_kind_faults(kind, heroes=()):
++    """What a hero_kind breaks against the last four films, each line a plain mend instruction ([] = fine)."""
++    if kind is None: return ["hero_kind is missing: give the hero's age, sex, day and home"] if heroes else []
++    try: k = _hero_kind_read(kind)
++    except ValueError as e: return [str(e)]
++    F = []; hs = [h for h in heroes or () if isinstance(h, dict)]
++    if hs:
++        last = hs[-1]
++        if k["age"] == str(last.get("age") or "").strip().lower() and k["sex"] == str(last.get("sex") or "").strip().lower():
++            F.append("hero_kind age and sex are the same as the last hero: another person must differ in age or sex from the last one")
++        for h in hs[-4:]:
++            diff = sum(1 for key in ("age", "sex", "day", "home") if str(k.get(key) or "").strip().lower() != str(h.get(key) or "").strip().lower())
++            if diff < 2:
++                F.append("hero_kind is too like one of the last four heroes: another person differs in at least two of age, sex, day and home from each of them")
++                break
++    return F
++
++
++def _hero_ask(heroes=()):
++    order = "another person: at least two of the four differ from each of these, and age or sex from the last one; who he is must belong to THIS story"
++    return ('\nIn the spine JSON also "hero_kind": {"age": "child|teen|adult|old", "sex": "her|him", "day": "what they do for a living or all day", "home": "the kind of place they live in"} - who the hero is.\n'
++            "THE LAST FOUR HEROES, oldest first:\n" + json.dumps(list(heroes or ()), ensure_ascii=False) + "\n" + order)
++
++
++def _hero_history(ep=""):
++    """The last four kept hero kinds of earlier finished papers, oldest first, excluding this ep."""
++    try:
++        from whatifs import comicfilm as CF
++        rows = list(CF.papers())
++    except Exception: return []
++    try: rows = sorted(rows, key=lambda x: str((x[0] or {}).get("ts") or ""))
++    except Exception: pass
++    out = []
++    for r, d in rows:
++        if not isinstance(d, dict): continue
++        rid = str((r or {}).get("id") or d.get("id") or "")
++        if ep and rid and rid == str(ep): continue
++        hk = d.get("hero_kind")
++        if hk is None and isinstance(d.get("paper"), dict): hk = d["paper"].get("hero_kind")
++        if hk is None and isinstance(d.get("plan"), dict): hk = d["plan"].get("hero_kind")
++        if hk is None: continue
++        try: hk = _hero_kind_read(hk)
++        except ValueError: continue
++        out.append(hk)
++    return out[-4:]
++
++
+ def read_spine(d, strict=False, last="", title="", power=None):
+     """The spine as code holds it: every field there, 9 to 20 scenes of 15 to 50 s joined by BUT or SO, each changing who has what, from the third on two things of the hero's in each other's way,
+     every planted thing paid, 3 to 4 people with a want, a habit, a voice of storysound.CAST and the scene it moves us in, the first picture again, the choice, 2 to 3 ways out shut by 50 s,
+@@ -1012,6 +1076,7 @@ def read_spine(d, strict=False, last="", title="", power=None):
+     miss = [k for k in SPINE_KEYS if k not in d]
+     if miss: raise ValueError(f"the spine lacks {', '.join(miss)}")
+     if strict and soft_faults(d): raise ValueError("; ".join(soft_faults(d)[:6]))
++    if "hero_kind" in d: d["hero_kind"] = _hero_kind_read(d["hero_kind"])
+     for k in ("want", "secret", "rule", "bill", "first", "last"): _text(d[k], k)
+     d["carrier"] = carrier_of(d["carrier"])
+     _text((d["reasons"] or {}).get("funny"), "the funny reason"); _text(d["reasons"].get("true"), "the true reason")
+@@ -1463,7 +1528,37 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
+         from whatifs import worlds as _W
+         if _W.on(): card = _W.card_text_of(idea)
+     except Exception: card = ""
+-    return book.get("spine" if k == 1 else f"spine_{k}", purse, lambda: ask_read(purse, ask, "spine", _system(step, power=said is True, card=card), _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", promised, learned(idea.get("trial_lessons")), DESC_ASK), lambda d: read_spine(d, strict=True, last=(list(lost) + [""])[0], title=idea.get("title") or "", power=said)))
++    heroes = _hero_history(getattr(purse, "ep", ""))
++    hero_prompt = _hero_ask(heroes)
++    base_prompt = _prompt(f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}{more}", promised, learned(idea.get("trial_lessons")), DESC_ASK, hero_prompt)
++    system = _system(step, power=said is True, card=card)
++    def read(d):
++        has_hk = isinstance(d, dict) and "hero_kind" in d
++        try: return read_spine(d, strict=True, last=(list(lost) + [""])[0], title=idea.get("title") or "", power=said)
++        except ValueError as e:
++            if has_hk and "hero_kind" in str(e):
++                hk = d.get("hero_kind")
++                d2 = {k: v for k, v in d.items() if k != "hero_kind"}
++                out = read_spine(d2, strict=True, last=(list(lost) + [""])[0], title=idea.get("title") or "", power=said)
++                out["hero_kind"] = hk
++                return out
++            raise
++    def make():
++        out = ask_read(purse, ask, "spine", system, base_prompt, read)
++        faults = _hero_kind_faults(out.get("hero_kind"), heroes)
++        if faults:
++            from whatifs.core import log
++            try:
++                again = ask_read(purse, ask, "spine", system, base_prompt + "\nMEND THIS ONE THING: " + "; ".join(faults), read)
++                if again is not None:
++                    out = again
++                    left = _hero_kind_faults(out.get("hero_kind"), heroes)
++                    if left: log(f"comic writing: hero_kind still breaks after one mend: {left[0][:160]}", "WARN", getattr(purse, "ep", None))
++            except Exception as e:
++                if not isinstance(e, (Held, Away)): raise
++                log(f"comic writing: hero_kind mend could not be asked ({str(e)[:120]}); the spine goes on", "WARN", getattr(purse, "ep", None))
++        return out
++    return book.get("spine" if k == 1 else f"spine_{k}", purse, make)
+ 
+ 
+ def guess_cut(spine):
+diff --git a/whatifs/paintfilm.py b/whatifs/paintfilm.py
+index f59cdea1..bd34fdd6 100644
+--- a/whatifs/paintfilm.py
++++ b/whatifs/paintfilm.py
+@@ -283,10 +283,10 @@ def paper_shots(script, v=None, idxs=None):
+         l, r = lines[i] if isinstance(lines[i], dict) else {}, _row_for_line(script, i)
+         cam = r.get("camera") if isinstance(r.get("camera"), dict) else {}
+         a, b = times[i] if i < len(times) else (0.0, 2.0)
++        marks = {k: True for k in ("climax", "hush", "moment", "big", "strike") if l.get(k) or r.get(k)}
+         out.append({"n": i + 1, "line": i, "who": str(l.get("who") or ""), "place": str(l.get("place") or r.get("place") or r.get("set") or ""),
+                     "say": str(l.get("say") or ""), "seen": str(l.get("seen") or r.get("wants") or l.get("say") or ""),
+-                    "size": str(l.get("size") or cam.get("size") or "whole"), "secs": round(max(0.1, b - a), 3),
+-                    **({"climax": True} if l.get("climax") or r.get("climax") else {})})
++                    "size": str(l.get("size") or cam.get("size") or "whole"), "secs": round(max(0.1, b - a), 3), **marks})
+     return out
+ 
+ 
+@@ -568,6 +568,21 @@ def _stand_in(script, paper, i):
+                 if isinstance(when, list) and when and max(when) > secs:
+                     layer["when"] = [round(x * 0.9 * secs / max(when), 3) for x in when]
+             shot.update(secs=secs, hits=[])
++            if not PP._view_deed(shot) and secs > PP.QUIET_MAX_S:
++                sheets = [x for x in (painted.get("sheets") or []) if isinstance(x, dict)]
++                changed = False
++                for layer in shot.get("layers") or []:
++                    if not isinstance(layer, dict) or not isinstance(layer.get("alive"), str): continue
++                    fld = layer["alive"]
++                    sh = next((x for x in sheets if any(isinstance(f, dict) and f.get("name") == fld for f in x.get("fields") or [])), None)
++                    fs = [f.get("name") for f in (sh or {}).get("fields") or [] if isinstance(f, dict) and f.get("name")]
++                    if len(fs) >= 2:
++                        layer.pop("alive", None); layer.pop("at", None)
++                        layer["poses"] = fs[:2]; layer["when"] = [0, round(secs / 3, 3)]
++                        changed = True
++                        break
++                if not changed and not PP._view_deed(shot):
++                    shot["secs"] = PP.QUIET_MAX_S
+             return shot
+     return None
+ 
+@@ -576,10 +591,19 @@ def _stand_ins(script, v):
+     """Every unmade shot of the list is given its stand-in; it stays counted in painted["safe"]."""
+     painted = script["painted"]
+     paper = paper_shots(script, v)
+-    for i in painted.get("safe") or ():
++    shots = painted.get("shots") or []
++    for i in list(painted.get("safe") or ()):
++        was = float((shots[i] or {}).get("secs") or 0) if i < len(shots) and isinstance(shots[i], dict) else 0.0
+         stand = _stand_in(script, paper, i)
+         if stand is not None:
+             painted["shots"][i] = stand
++            cut = was - float(stand.get("secs") or 0)
++            if cut > 1e-6 and "t0" not in stand and "t1" not in stand:
++                for j in (i + 1, i - 1):
++                    nb = painted["shots"][j] if 0 <= j < len(painted["shots"]) else None
++                    if isinstance(nb, dict) and j not in set(painted.get("safe") or ()) and not nb.get("safe") and "t0" not in nb and "t1" not in nb:
++                        nb["secs"] = round(min(7.0, float(nb.get("secs") or 0) + cut), 3)
++                        break
+ 
+ 
+ def _mark_safe(painted):
+diff --git a/whatifs/paintplan.py b/whatifs/paintplan.py
+index 968b57ef..dc4783b9 100644
+--- a/whatifs/paintplan.py
++++ b/whatifs/paintplan.py
+@@ -85,6 +85,30 @@ def _deed(line):
+     return bool((line or {}).get("strike") or (line or {}).get("climax") or (line or {}).get("moment"))
+ 
+ 
++QUIET_MAX_S, HELD_BREATH_MAX_S, HELD_BREATH_GAP_S = 1.8, 2.5, 60.0
++
++
++def _view_marked(v, marked=False, row=None):
++    if marked is True: return True
++    for d in (marked, row, v):
++        if isinstance(d, dict) and any(d.get(k) for k in ("hush", "moment", "big")):
++            return True
++    return False
++
++
++def _view_deed(v, hits=None, start0=None):
++    """True where a view does a deed of its own: a second pose, piece, stride, change or travelling layer, or a hit."""
++    if not isinstance(v, dict): return False
++    secs = v.get("secs") if isinstance(v.get("secs"), (int, float)) and not isinstance(v.get("secs"), bool) else 3.0
++    for l in v.get("layers") or []:
++        if not isinstance(l, dict): continue
++        if isinstance(l.get("poses"), list) and len({x for x in l["poses"] if isinstance(x, str)}) >= 2: return True
++        if "piece" in l or "stride" in l: return True
++        if isinstance(l.get("change"), dict): return True
++        if _travelling_layer(l): return True
++    return bool(_hit_locals(v, secs, start0, hits))
++
++
+ def _is_back(sheet):
+     if (sheet or {}).get("back") is True: return True
+     sid = str((sheet or {}).get("id") or "").lower()
+@@ -368,6 +392,18 @@ def sheets_system(notes=None):
+     return CW._prompt(f"STEP: THE PAINTER'S LIST. One picture is a sheet, in the layout of its kind. At most {_max()} sheets.\n{kinds}", nt, f"Answer ONLY with this JSON:\n{shape}", CW.ONLY_JSON)
+ 
+ 
++def _room_tokens(role, system, prompt, max_tokens, room):
++    """The largest max_tokens at or under max_tokens whose most cost fits room, or None where CW.MIN_TOKENS cannot fit."""
++    if room <= 0: return None
++    try:
++        tk = min(int(max_tokens), CW.sized(role, max(0.0, float(room) - float(CW.price(role, (0, CW.think(role))))), system, prompt))
++    except Exception:
++        return None
++    while tk >= CW.MIN_TOKENS and CW.most(role, system, prompt, tk) > float(room) + 1e-6:
++        tk -= 1
++    return tk if tk >= CW.MIN_TOKENS else None
++
++
+ class _PaintPurse:
+     """The film's money stop for a step comicwrite's price table does not hold (stagewrite._Small's way): sized at its rupees, refused before the ask when the film's stop has no room."""
+     def __init__(self, purse): self.p = purse; self.ep = getattr(purse, "ep", "")
+@@ -385,7 +421,10 @@ class _PaintPurse:
+         mt = CW.sized(role, amount, system, prompt); need = CW.most(role, system, prompt, mt)
+         spent = getattr(p, "spent", None); had = float(spent(p.ep) or 0) if callable(spent) else 0.0
+         keep, stop = float(getattr(p, "keep", 0.0) or 0), float(getattr(p, "stop", float("inf")) or float("inf"))
+-        if had + need + keep > stop: raise CW.Held(f"money: Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {keep:.0f} kept is over Rs {stop:.0f}")
++        if had + need + keep > stop:
++            small = _room_tokens(role, system, prompt, mt, stop - had - keep)
++            if small is None: raise CW.Held(f"money: Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {keep:.0f} kept is over Rs {stop:.0f}")
++            mt = small; need = CW.most(role, system, prompt, mt)
+         try: p.usual += CW.price(role, (CW._in(system, prompt), mt)); p.top += need
+         except Exception: pass
+         return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
+@@ -591,7 +630,7 @@ def _whole_for(size, poses=False):
+     return False
+ 
+ 
+-def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=None, words="", sheets_list=None, hits=None, start0=None, say_words=None):
++def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=None, words="", sheets_list=None, hits=None, start0=None, say_words=None, quiet_state=None, marked=False, row=None):
+     F = []; tag = f"cut {cut_no}: " if cut_no else ""
+     layers = v.get("layers") if isinstance(v.get("layers"), list) else []
+     if not layers: F.append(f"shot {n}: {tag}layers are empty")
+@@ -693,6 +732,38 @@ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=No
+     long_change = any(isinstance(l, dict) and ("poses" in l or "piece" in l or "stride" in l or "change" in l or _travelling_layer(l)) for l in layers)
+     if isinstance(secs, (int, float)) and float(secs) > 4 and not long_change:
+         F.append(f"shot {n}: {tag}over 4 s with no second pose, piece, stride, change or travelling layer")
++    quiet = not _view_deed(v, hits, start0)
++    if isinstance(quiet_state, dict):
++        was = bool(quiet_state.get("prev"))
++        heard = quiet_state.get("heard_at")
++        at = float(start0) if isinstance(start0, (int, float)) and not isinstance(start0, bool) else None
++        if quiet:
++            if was:
++                F.append(f"shot {n}: {tag}two quiet views in a row: give this one a deed of its own")
++            elif float(secs_v) > QUIET_MAX_S + 1e-9:
++                mark = _view_marked(v, marked, row)
++                room = float(secs_v) <= HELD_BREATH_MAX_S + 1e-9
++                far = heard is None or at is None or at - float(heard) >= HELD_BREATH_GAP_S - 1e-9
++                if mark and room and far:
++                    quiet_state["heard_at"] = at
++                elif mark and room:
++                    F.append(f"shot {n}: {tag}a held breath of {float(secs_v):g} s comes within 60 s of another held breath")
++                elif mark:
++                    F.append(f"shot {n}: {tag}a held breath of {float(secs_v):g} s is over 2.5 s")
++                else:
++                    F.append(f"shot {n}: {tag}a quiet view of {float(secs_v):g} s has no deed of its own (second pose, piece, stride, change, travelling layer or hit): a new face or breathing body alone carries at most 1.8 s")
++            quiet_state["prev"] = True
++        else:
++            quiet_state["prev"] = False
++    elif quiet and float(secs_v) > QUIET_MAX_S + 1e-9:
++        mark = _view_marked(v, marked, row)
++        room = float(secs_v) <= HELD_BREATH_MAX_S + 1e-9
++        if mark and room:
++            pass
++        elif mark:
++            F.append(f"shot {n}: {tag}a held breath of {float(secs_v):g} s is over 2.5 s")
++        else:
++            F.append(f"shot {n}: {tag}a quiet view of {float(secs_v):g} s has no deed of its own (second pose, piece, stride, change, travelling layer or hit): a new face or breathing body alone carries at most 1.8 s")
+     fig_at = next((i for i, l in enumerate(layers) if isinstance(l, dict) and any(k in l for k in ("alive", "poses", "face", "stride"))), None)
+     if fig_at is not None:
+         has_place = any(isinstance(l, dict) and ("place" in l or "change" in l) for l in layers[:fig_at]); cover = any(isinstance(l, dict) and l.get("cover") is True for l in layers if "piece" in l)
+@@ -827,6 +898,7 @@ def shot_faults(raw, paper, sheets_list):
+     if not isinstance(raw, list): return ["the shots are no list"]
+     shots = sorted([s for s in raw if isinstance(s, dict)], key=lambda s: s.get("n") if isinstance(s.get("n"), int) else 0)
+     orders = _order_ns(rows); last_shown = {}; prev_view, prev_n, prev_shot, film_t = None, None, None, 0.0
++    quiet = {"prev": False, "heard_at": None}
+     for s in shots:
+         n = s.get("n"); secs = s.get("secs"); has_cuts = isinstance(s.get("cuts"), list) and bool(s.get("cuts"))
+         if not has_cuts and (not isinstance(secs, (int, float)) or isinstance(secs, bool) or not 1.5 <= float(secs) <= 7):
+@@ -842,7 +914,7 @@ def shot_faults(raw, paper, sheets_list):
+             row = rows_by.get(n, {})
+             say = str(row.get("say") or "") if row else None
+             F += _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=(vi + 1 if has_cuts else None), words=_texts(row), sheets_list=sheets_list,
+-                              hits=s.get("hits"), start0=v_at, say_words=say)
++                              hits=s.get("hits"), start0=film_t + v_at, say_words=say, quiet_state=quiet, marked=row)
+             if vi == 0: first_acts = _acts(v)
+             if prev_view is not None and _main(v) is not None and _main(v) == _main(prev_view) and _size_of(v) is not None and _size_of(v) == _size_of(prev_view):
+                 F.append(f"shot {n}: same main field and size as shot {prev_n}; change the size or the field")
+@@ -943,6 +1015,7 @@ def shots_system(sheets_list, notes=None):
+     return CW._prompt("STEP: THE PAINTED SHOTS. Give one shot for each shot of the script, secs 1.5 to 7. Every shot acts (poses, a piece, a thing on its path) or reacts (a face, or an alive figure in a new field of its being). "
+                       "No shot over 4 s without a second pose, a piece, a place changing, a stride or a travelling layer; a moving camera does not count. No two neighbours with the same main field and the same size. "
+                       + CAMERA_RULES + " "
++                      "A view over 1.8 s needs a deed of its own (second pose, piece, stride, change, travelling layer or hit): a new face or breathing body alone carries at most 1.8 s, never two quiet views in a row, and once in 60 s one marked hush or moment held breath may last 2.5 s. "
+                       "After an order spoken by the hero, the next shot holds its breath for half a second: everything in the picture and the camera stand still, no shaking (\"held\": 0.5 on that shot). A place stands behind every figure unless a piece covers the whole picture (\"cover\": true). "
+                       + "\n" + FIRST_DEED_ORDER,
+                       *_master_guides(("CAMERA", "MOTION")), nt,
+@@ -968,15 +1041,18 @@ def _safe_shot(row, sheets_list, secs_hint=None, follows_order=False):
+             if s.get("kind") == "place" and s.get("fields"): place_field = s["fields"][0]["name"]; break
+     alive_field = None
+     face_field = None
++    fig_fields = []
+     for s in sheets_list or []:
+         if s.get("kind") == "figure" and str(s.get("of") or "").lower() == being and s.get("fields"):
+-            alive_field = s["fields"][0]["name"]
++            alive_field = s["fields"][0]["name"]; fig_fields = [f.get("name") for f in s["fields"] if isinstance(f, dict) and f.get("name")]
+             break
+         if face_field is None and s.get("kind") == "faces" and str(s.get("of") or "").lower() == being and s.get("fields"):
+             face_field = s["fields"][0]["name"]
+     if not alive_field and not face_field:
+         for s in sheets_list or []:
+-            if s.get("kind") == "figure" and s.get("fields"): alive_field = s["fields"][0]["name"]; break
++            if s.get("kind") == "figure" and s.get("fields"):
++                alive_field = s["fields"][0]["name"]; fig_fields = [f.get("name") for f in s["fields"] if isinstance(f, dict) and f.get("name")]; break
++    secs = secs_hint if isinstance(secs_hint, (int, float)) else row.get("secs") if isinstance(row.get("secs"), (int, float)) else 3
+     layers = []
+     if place_field: layers.append({"place": place_field})
+     else: layers.append({"piece": "sky" if "sky" in PIECES else sorted(PIECES)[0], "cover": True})
+@@ -985,12 +1061,16 @@ def _safe_shot(row, sheets_list, secs_hint=None, follows_order=False):
+         layers.append({"stride": str(stride_sheet.get("id") or ""), "from": [0.25, 0.92], "to": [0.7, 0.92], "size": "whole", "pace": _pace_of(row_text)})
+         used_stride = True
+     elif alive_field:
+-        alive = {"alive": alive_field, "size": "waist" if _run_hit(row_text) else "whole", "at": "centre"}
+-        layers.append(alive)
++        if len(fig_fields) >= 2 and float(secs) > QUIET_MAX_S:
++            layers.append({"poses": fig_fields[:2], "when": [0, round(float(secs) / 3, 3)], "size": "waist" if _run_hit(row_text) else "whole"})
++        else:
++            alive = {"alive": alive_field, "size": "waist" if _run_hit(row_text) else "whole", "at": "centre"}
++            layers.append(alive)
+     elif face_field:
+         face = {"face": face_field, "speaks": False}
+         layers.append(face)
+-    secs = secs_hint if isinstance(secs_hint, (int, float)) else row.get("secs") if isinstance(row.get("secs"), (int, float)) else 3
++    if not any(k in l for l in layers for k in ("poses", "stride", "piece", "change")) and float(secs) > QUIET_MAX_S:
++        secs = QUIET_MAX_S
+     camera = "still" if used_stride else ("slide" if _run_hit(row_text) and alive_field else "push")
+     fields = {}
+     if fits_on():
+@@ -1165,7 +1245,7 @@ def _safe_clock_shot(group, rows, times, sheets_list, follows_order=False, act=F
+         lay = {"poses": [f["name"] for f in mov["fields"][:k]], "when": when}
+         if 2 <= (when[-1] - when[0]) <= 4: lay["travel"] = True
+         layers.append(lay)
+-    elif (deed or act) and fig and len(fig["fields"]) >= 2:
++    elif (deed or act or secs > QUIET_MAX_S) and fig and len(fig["fields"]) >= 2:
+         layers.append({"poses": [f["name"] for f in fig["fields"][:2]], "when": [0, round(secs / 2, 3)] if secs > 0 else [0, 0], **({"size": "waist"} if run_hit else {})})
+     elif fig:
+         layers.append({"alive": fig["fields"][0]["name"], "size": "waist" if run_hit else "whole", "at": "centre"})
+@@ -1242,6 +1322,7 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
+         pv = views_of(prev_shot)
+         if pv: prev_view = pv[-1]
+     covered = []
++    quiet = {"prev": False, "heard_at": None}
+     for pos, s in enumerate(shots):
+         n = s.get("n"); t0, t1, secs = s.get("t0"), s.get("t1"), s.get("secs")
+         exp_n = (n_start or 1) + pos
+@@ -1292,7 +1373,7 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
+             if not isinstance(v, dict):
+                 F.append(f"shot {n}: a view is no table"); continue
+             F += _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=(vi + 1 if has_cuts else None), words=" ".join(_texts(rows[i]) for i in idxs if 0 <= i < len(rows)), sheets_list=sheets_list,
+-                              hits=s.get("hits"), start0=float(t0) + v_at, say_words=say_all)
++                              hits=s.get("hits"), start0=float(t0) + v_at, say_words=say_all, quiet_state=quiet, marked=any(_view_marked(None, False, rows[i]) for i in idxs if 0 <= i < len(rows)))
+             if prev_view is not None and _main(v) is not None and _main(v) == _main(prev_view) and _size_of(v) is not None and _size_of(v) == _size_of(prev_view):
+                 F.append(f"shot {n}: same main field and size as the view before; change the size or the field")
+             for l in v.get("layers") or []:
+@@ -1374,7 +1455,7 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
+             prompt = "THE SCRIPT LINES WITH THEIR TIMES (t0/t1 in film seconds)\n" + json.dumps(part_rows)
+             if out: prompt += "\nTHE LAST TWO SHOTS BEFORE\n" + json.dumps(out[-2:])
+             prompt += "\nTHE SHEETS\n" + json.dumps(sheets_list or []) + _misfit_note()
+-            if hasattr(purse, "keep_for"): purse.keep = purse.keep_for(len(parts) - pi - 1)      # the parts after this one, at usual
++            if hasattr(purse, "keep_for"): purse.keep_for(len(parts) - pi - 1)      # the parts after this one, at usual
+             sight = lambda pr: CW.ask_read(_PaintPurse(purse), ask, SHOTS_STEP, system, pr, lambda d: _read_clock_shots(d, rows, times, idxs, n_start))
+             first = None
+             try: first = sight(prompt)
+@@ -1484,6 +1565,18 @@ def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes
+         def mend_known(shots_list, unknown=False):
+             fixed, cm = _mend_cameras(shots_list, include_unknown=unknown, say_by_n=say_by); mends.extend(cm); return fixed
+         def finish(out):
++            for i, r in enumerate(rows):
++                cur = out[i] if i < len(out) else None
++                if not isinstance(cur, dict) or not cur.get("safe") or cur.get("t0") is not None: continue
++                orig = r.get("secs") if isinstance(r.get("secs"), (int, float)) and not isinstance(r.get("secs"), bool) else None
++                if orig is None or float(cur.get("secs") or 0) + 1e-6 >= float(orig): continue
++                if any(isinstance(l, dict) and "poses" in l for l in cur.get("layers") or []): continue
++                cut = float(orig) - float(cur.get("secs") or 0)
++                for j in (i + 1, i - 1):
++                    nb = out[j] if 0 <= j < len(out) else None
++                    if isinstance(nb, dict) and not nb.get("safe") and nb.get("t0") is None:
++                        nb["secs"] = round(min(7.0, float(nb.get("secs") or 0) + cut), 3)
++                        break
+             fixed = mend_known(out, unknown=True); _log_cam_mend(mends); return fixed
+         try: first = ask_once(prompt)
+         except CW.Held as e:
