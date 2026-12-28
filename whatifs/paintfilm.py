@@ -504,23 +504,9 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     if not sheets:
         return _fallback(p, script, wd, "no painter sheets were asked")
     lost = set(str(x) for x in (p.get("painted_lost") or ()))
-    for sh in sheets:
-        if not isinstance(sh, dict):
-            continue
+
+    def _keep_sheet(sh, rec):
         sid = str(sh.get("id") or "")
-        if not sid or sid in lost or sh.get("ready"):
-            continue
-        names = [str(f.get("name") or "") for f in sh.get("fields") or () if isinstance(f, dict)]
-        if names and all(n in fields for n in names):
-            sh["ready"] = True
-            continue
-        try:
-            CF._pays(p, f"the painted sheet {sid}", PB.sheet_inr(), "pictures")
-        except CF.Held as e:
-            raise CF.Waits(str(e))
-        CF._sent(p, f"paint-{sid}")
-        rec = PB.sheet_ready(p["id"], dict(sh, text=PP.order(sh)), wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look)
-        CF._back_in(p)
         if rec.get("ready"):
             sh["ready"] = True
             pts = rec.get("points") or []
@@ -542,6 +528,120 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             sh["ready"] = False
             sh["fault"] = str(rec.get("fault") or "not usable")[:200]
         _dump(p, script, wd)
+
+    batch_SL = None
+    if buy is None and S("PICTURE_HALF_PRICE_ON", bool):
+        from whatifs import sellers as _SL
+        pending = [sh for sh in sheets if isinstance(sh, dict) and str(sh.get("id") or "") and str(sh.get("id") or "") not in lost and not sh.get("ready")]
+        any_known = any(_SL.pic_known(f"{p['id']}|sheet|{str(sh.get('id') or '')}|{a}") for sh in pending for a in (0, 1))
+        if any_known or _SL.picture_later_on(p):
+            batch_SL = _SL
+    if batch_SL is not None:
+        SL = batch_SL
+        waiting, to_order, by_sid = [], [], {}
+        for sh in sheets:
+            if not isinstance(sh, dict):
+                continue
+            sid = str(sh.get("id") or "")
+            if not sid or sid in lost or sh.get("ready"):
+                continue
+            names = [str(f.get("name") or "") for f in sh.get("fields") or () if isinstance(f, dict)]
+            if names and all(n in fields for n in names):
+                sh["ready"] = True
+                continue
+            by_sid[sid] = sh
+            trial = dict(sh, text=PP.order(sh))
+            s0, s1 = f"{p['id']}|sheet|{sid}|0", f"{p['id']}|sheet|{sid}|1"
+            bf = lambda s=sid: CF._sent(p, f"paint-{s}")
+            if SL.pic_known(s1):
+                try:
+                    rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=None, look=look, paper=p, skip_pays=True, before_full=bf)
+                except SL.PictureLater as x:
+                    waiting.append(x); continue
+                if str(p.get("out") or "") == f"paint-{sid}":
+                    CF._back_in(p)
+                if rec is not None:
+                    _keep_sheet(sh, rec)
+            elif SL.pic_known(s0):
+                try:
+                    rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=None, look=look, paper=p, skip_pays=True, before_full=bf, defer_retry=to_order)
+                except SL.PictureLater as x:
+                    waiting.append(x); continue
+                if str(p.get("out") or "") == f"paint-{sid}":
+                    CF._back_in(p)
+                if rec is not None:
+                    _keep_sheet(sh, rec)
+            else:
+                to_order.append((sh, trial, 0, ""))
+        if to_order:
+            try:
+                CF._pays(p, f"{len(to_order)} painted sheets", len(to_order) * PB.sheet_inr(), "pictures")
+            except CF.Held as e:
+                raise CF.Waits(str(e))
+            for item_sh, trial, attempt, _fault in to_order:
+                sid = str(item_sh.get("id") or "")
+                sh = by_sid.get(sid, item_sh)
+                bf = lambda s=sid: CF._sent(p, f"paint-{s}")
+                try:
+                    path = PB.buy_sheet(p["id"], trial, wd, buy=buy, pays=None, force=attempt > 0, paper=p, skip_pays=True, before_full=bf)
+                except SL.PictureLater as x:
+                    waiting.append(x); continue
+                if str(p.get("out") or "") == f"paint-{sid}":
+                    CF._back_in(p)
+                if path:
+                    try:
+                        rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=None, look=look, paper=p, skip_pays=True, before_full=bf)
+                    except SL.PictureLater as x:
+                        waiting.append(x); continue
+                    if str(p.get("out") or "") == f"paint-{sid}":
+                        CF._back_in(p)
+                    if rec is not None:
+                        _keep_sheet(sh, rec)
+                else:
+                    sh["ready"] = False
+                    sh["fault"] = f"the painted sheet {sid} was not bought: the seller or the money stop said no."
+                    _dump(p, script, wd)
+        if waiting:
+            raise SL.PictureLater(f"{len(waiting)} painted sheet orders out")
+    else:
+        for sh in sheets:
+            if not isinstance(sh, dict):
+                continue
+            sid = str(sh.get("id") or "")
+            if not sid or sid in lost or sh.get("ready"):
+                continue
+            names = [str(f.get("name") or "") for f in sh.get("fields") or () if isinstance(f, dict)]
+            if names and all(n in fields for n in names):
+                sh["ready"] = True
+                continue
+            try:
+                CF._pays(p, f"the painted sheet {sid}", PB.sheet_inr(), "pictures")
+            except CF.Held as e:
+                raise CF.Waits(str(e))
+            CF._sent(p, f"paint-{sid}")
+            rec = PB.sheet_ready(p["id"], dict(sh, text=PP.order(sh)), wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look)
+            CF._back_in(p)
+            if rec.get("ready"):
+                sh["ready"] = True
+                pts = rec.get("points") or []
+                for j, f in enumerate(rec.get("fields") or ()):
+                    if not isinstance(f, dict) or not f.get("ok"):
+                        continue
+                    rel = os.path.relpath(str(f["file"]), wd)
+                    fields[str(f["name"])] = {"pic": rel.replace(os.sep, "/"), "points": pts[j] if isinstance(pts, list) and j < len(pts) and isinstance(pts[j], dict) else {},
+                                              "ground": sh.get("ground") or "green"}
+                try:
+                    from whatifs import setfilm as SF
+                    names_list = [os.path.relpath(str(rec["sheet_file"]), wd)] if rec.get("sheet_file") else []
+                    names_list += [os.path.relpath(str(f["file"]), wd) for f in rec.get("fields") or () if isinstance(f, dict) and f.get("file")]
+                    if names_list:
+                        SF._store(p, f"paint-{sid}", wd, names_list, {"sheet": sid})
+                except Exception as e:
+                    log(f"comic film {p['id']}: the painted sheet {sid} was not kept as an archive ({scrub(e)[:100]})", "WARN", p["id"])
+            else:
+                sh["ready"] = False
+                sh["fault"] = str(rec.get("fault") or "not usable")[:200]
+            _dump(p, script, wd)
     ready = [s for s in sheets if isinstance(s, dict) and s.get("ready")]
     main = _main_being(paper)
     if main and not any(str(s.get("kind") or "") == "figure" and str(s.get("of") or "").lower() == main.lower() for s in ready):
@@ -1245,13 +1345,15 @@ def _main_face_ref(script, wd):
 def covers(p, script, wd):
     """The covers of a painted film: BOUGHT loud through the road that stands (LOUD_COVER_ON, the story writer's COVER_IDEAS, inside the film's purse, with the main being's own face sheet as the reference picture). A still of a strongest shot at full size, never a stage drawing, is only the way back when the purse or the seller refuses - and the log says so."""
     from PIL import Image, ImageDraw, ImageEnhance
-    from whatifs import comicfilm as CF, drawn as DR, growth as GR, loudcover as LC
+    from whatifs import comicfilm as CF, drawn as DR, growth as GR, loudcover as LC, models as M
     loud_one, why = None, ""
     if on() and LC.on():
         try:
             ref = _main_face_ref(script, wd)
             cands = LC.make(p, script, wd, ref)
             chosen = LC.pick(cands, wd, p.get("id")) if cands else []
+        except M.BatchLater:
+            raise
         except Exception as e:
             why, chosen = f"the loud cover road failed ({scrub(e)[:120]})", []
         if len(chosen) >= 2:
