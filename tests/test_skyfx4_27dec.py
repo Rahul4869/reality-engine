@@ -17,9 +17,9 @@ def test_the_lines_of_what_it_passes_light_up_and_only_there():
     a, b = pic(.7, SKY, {**B, "wash": 1}), pic(.7, SKY, B); d = (a - b)[..., 0]; assert (d[80:140, 40:190] > 25).sum() > 60 and (d[:, 280:] > 25).sum() == 0
 
 
-def test_the_whole_picture_shivers_for_half_a_second_and_then_stands():
+def test_the_whole_picture_is_drawn_aside_for_half_a_second_and_never_shivers():
     q = {"piece": "tremble", "t0": .5, "dur": .5}; m = lambda t: np.abs(pic(t, SKY, q) - pic(t, SKY)).mean(); assert m(.45) == 0 and min(m(.6), m(.7), m(.8)) > .8 and m(1.02) == 0
-    s = np.abs(pic(.7, SKY, q) - pic(.7 + 1 / 60, SKY, q)).mean(2); assert min(s[:60, :100].mean(), s[100:, 220:].mean(), s[60:120, 100:220].mean()) > .2
+    s = np.abs(pic(.7, SKY, q) - pic(.7 + 1 / 60, SKY, q)).mean(2); assert s.mean() < .5
 
 
 def test_the_front_of_teeth_comes_from_far_and_grows_and_turns_up():

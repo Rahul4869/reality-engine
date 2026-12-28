@@ -83,8 +83,8 @@ def block(x, y, a, b, turn=0, r=.30):
 
 
 def fist(im, q, t):
-    """An armoured fist as large as a hill that comes at us out of the sky; heard: at that second it trembles, fights, and stands still in the air."""
-    h, w = im.shape[:2]; X, Y = xy(im); hw = h / w; hd = q.get("heard", 1e9); u = min(1, max(0, (min(t, hd) - q["t0"]) / (q["t1"] - q["t0"]))); u = u * u; z = t - hd; sh = .0055 * math.exp(-1.6 * z) * min(1, z * 12) if 0 < z < 1.3 else 0; s = q.get("size", .30) * (.30 + .70 * u); far = q.get("way", [.16, -.42]); x0 = q.get("at", [.6, .5])[0] + far[0] * (1 - u) + sh * math.sin(121 * t); y0 = (q.get("at", [.6, .5])[1] + far[1] * (1 - u)) * hw + sh * math.sin(149 * t + 1); P = lambda a, b: ((x0 + a * s) * w, (y0 - b * s) * w); A, B = (X - x0) / s, (y0 - Y) / s
+    """An armoured fist as large as a hill that comes at us out of the sky; heard: at that second it is held and stands still in the air. Never a shiver."""
+    h, w = im.shape[:2]; X, Y = xy(im); hw = h / w; hd = q.get("heard", 1e9); u = min(1, max(0, (min(t, hd) - q["t0"]) / (q["t1"] - q["t0"]))); u = u * u; z = t - hd; s = q.get("size", .30) * (.30 + .70 * u); far = q.get("way", [.16, -.42]); x0 = q.get("at", [.6, .5])[0] + far[0] * (1 - u); y0 = (q.get("at", [.6, .5])[1] + far[1] * (1 - u)) * hw; P = lambda a, b: ((x0 + a * s) * w, (y0 - b * s) * w); A, B = (X - x0) / s, (y0 - Y) / s
     C = [col(*c) for c in q.get("tones", [[46, 30, 30], [92, 66, 62], [156, 122, 110]])]; n = look(noise(121, 1.8), A * .3, B * .3); disc = lambda x, y, r, r2, k=26: [P(x + r * math.cos(6.2832 * i / k), y + r2 * math.sin(6.2832 * i / k)) for i in range(k)]
     box = lambda *k: [P(*v) for v in block(*k)]
     lit = math.exp(-3.2 * z) if z > 0 else 0; before = im.copy()

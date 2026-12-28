@@ -13,10 +13,10 @@ def contours(im, lo=26, hi=80):
 
 
 def tremble(im, q, t):
-    """For half a second the whole picture shivers as the skin of a drum, its lines stand double in the colour of the ripple, and nothing else happens; then it is still at once."""
+    """For half a second the whole picture is drawn slowly aside like the skin of a drum under a held breath, its lines stand double in the colour of the ripple, and nothing else happens; then it lets go. Never a shiver."""
     u = (t - q["t0"]) / q.get("dur", .5)
     if not 0 < u < 1: return im
-    h, w = im.shape[:2]; X, Y = xy(im); x, y = q.get("at", [.5, .5]); e = float(sm(u / .12)) * (1 - .55 * u) * q.get("k", 1); n = look(noise(151, 2.6), X * .8, Y * .8); d = np.hypot(X - x, Y - y * h / w) + .05 * n; a = 2 * math.pi * 15 * (t - q["t0"]) + .9; r = np.sin(d * 95 - .6 * a); fx, fy = (X - x) / (d + .02), (Y - y * h / w) / (d + .02); k = .0021 * e * math.sin(a); dx, dy = k * (r * fx + .55 * np.sin(Y * 70 + 3 * n)), k * (r * fy + .55 * np.sin(X * 62 + 4 * n))
+    h, w = im.shape[:2]; X, Y = xy(im); x, y = q.get("at", [.5, .5]); e = float(sm(u / .4) * sm((1 - u) / .25)) * q.get("k", 1); n = look(noise(151, 2.6), X * .8, Y * .8); d = np.hypot(X - x, Y - y * h / w) + .05 * n; r = np.sin(d * 95 - .54); fx, fy = (X - x) / (d + .02), (Y - y * h / w) / (d + .02); k = .0021 * e; dx, dy = k * (r * fx + .55 * np.sin(Y * 70 + 3 * n)), k * (r * fy + .55 * np.sin(X * 62 + 4 * n))
     at = lambda s: cv2.remap(im.astype(F), ((X + s * dx) * w - .5).astype(F), ((Y + s * dy) * w - .5).astype(F), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
     out = at(1); L = contours(at(-1.5)) * e * (.45 + .55 * np.abs(r)); return glow(lay(out, L * .60, col(*q.get("col", BLUE))), L, col(*q.get("col", BLUE)), .006, .35)
 

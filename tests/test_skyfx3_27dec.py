@@ -30,8 +30,8 @@ def test_the_jag_is_black_with_a_light_rim_and_grows_towards_its_end():
     base = (120, 120, 120); a = [reach(pic(t, J, base=base).max(2) < 40, .8, .3) for t in (.15, .3, .45, .62)]; im = pic(.62, J, base=base); assert a[0] == 0 and 0 < a[1] < a[2] < a[3] and (im.min(2) > 215).sum() > 30
 
 
-def test_the_fist_comes_trembles_when_it_hears_and_stands():
-    q = {"piece": "fist", "at": [.6, .5], "t0": 0, "t1": 1, "heard": .6}; s = lambda a: np.abs(pic(a, q) - pic(a + 1 / 60, q)).mean(); assert s(.5) > .3 and s(.7) > .3 and s(2.0) < .05
+def test_the_fist_comes_and_when_it_hears_stands_without_a_shiver():
+    q = {"piece": "fist", "at": [.6, .5], "t0": 0, "t1": 1, "heard": .6}; s = lambda a: np.abs(pic(a, q) - pic(a + 1 / 60, q)).mean(); assert s(.5) > .3 and s(.7) < s(.5) and s(2.0) < .05
 
 
 def test_a_block_with_cut_corners_never_crosses_itself():
