@@ -132,8 +132,10 @@ def _ask(name, guide, question, data, read, purse, ask):
                     return out
                 raise ValueError("the answer was empty")
             except Exception as e:
+                if type(e).__name__ == "BatchLater":
+                    raise      # an order is out: the film waits for it, nothing is asked twice
                 why = str(e)[:240] or type(e).__name__
-                if type(e).__name__ in ("Held", "Away", "BatchLater"):
+                if type(e).__name__ in ("Held", "Away"):
                     break
         raise RuntimeError(why or "the answer was empty")
 
@@ -142,6 +144,8 @@ def _ask(name, guide, question, data, read, purse, ask):
             return CW.Book(str(purse.ep)).get(step, purse, one)
         return one()
     except Exception as e:
+        if type(e).__name__ == "BatchLater":
+            raise
         why = str(e)[:240] or type(e).__name__
         log(f"craft master {name} was not used: {why}", "WARN", getattr(purse, "ep", None))
         return None
