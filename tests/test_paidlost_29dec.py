@@ -5,6 +5,11 @@ import pytest
 from PIL import Image
 from whatifs import core, models as M, sellers as SL, skins, loudcover as LC, paintbuy as PB, paintfilm as PF
 
+import importlib, re
+for _p in (Path(__file__).resolve().parents[1] / "whatifs").glob("*.py"):      # whoever takes FAKE with him at his import is loaded before a test turns it off, or he keeps "real" for every test after this file
+    if re.search(r"^from (?:whatifs)?\.\w+ import .*\bFAKE\b", _p.read_text(encoding="utf-8"), re.M):
+        importlib.import_module("whatifs." + _p.stem)
+
 NOW = dt.datetime(2026, 12, 28, 10, 0, tzinfo=dt.timezone.utc)
 SLOT_FAR = NOW + dt.timedelta(hours=40)
 SLOT_NEAR = NOW + dt.timedelta(hours=29)
