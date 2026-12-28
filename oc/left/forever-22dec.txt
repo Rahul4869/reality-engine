@@ -1,0 +1,38 @@
+COMMIT 4f9fcdc0 FOREVER 1, 2, 4, 6: every new card shows the cause and what he can do in the lines his phone shows
+COMMIT 1bd3baa0 FOREVER 7: the page card says what he can do in the lines his phone shows
+FILE whatifs/facts_watch.py
+def one(c): return f"about {TOUCHES[c['touches']]}: {c['what'].rstrip('.')[:220]}."
+COMMIT 315ef274 FOREVER 2: the retired-model check keeps the makers' module to its own short list of imports
+FILE whatifs/samplekinds.py
+def _says_gone(text):  """True when a refusal's words say that a model, an endpoint or an app (named at most 160 characters before) is missing or retired."""
+COMMIT 8a27f1b3 FOREVER 8 (C4): the small-channel watch renews itself once a month and drops the dead
+FILE whatifs/core.py
+CELL "SMALL_WATCH_GROW_ON": ("TRUE", "FOREVER 8 (22 Dec 2026): TRUE = once a month the growing channels behind the weekly trend scout's finds join the small-channel watch (at most 5 a month, 30 in all; YouTube quota only, Rs 0), and a channel that ended or did not post for 90 days is not read daily; FALSE = the lists as typed"),
+CELL "SMALL_WATCH_ADDED": ("", "auto - FOREVER 8: the channels that joined (id=last day read,last day it had a hit|...); an id leaves after 21 days without a read or 90 without a hit"),
+CELL "SMALL_WATCH_DEAD": ("", "auto - FOREVER 8: list entries found dead (entry=day|...); each is looked at again after 21 days"),
+CELL "SMALL_WATCH_GREW": ("", "auto - FOREVER 8: the month the scout's finds were last looked at for growing channels"),
+FILE whatifs/smallwatch.py
+def _growing(): return S("SMALL_WATCH_GROW_ON", bool)
+def _pairs(cell):
+def _put(cell, d):
+def _past(day, days, now):
+def _own():
+def grow(finds, now=None):  """FOREVER 8: once a month the channels behind the weekly scout's finds ([{channel_id, title, views, length_s}], most viewed first) are read as the watch
+def ours(v): return 0 < int(v.get("length_s") or 0) <= SHORT_MAX_S and any(w in str(v.get("title") or "").lower() for w in words)
+COMMIT bdcceaca FOREVER 8 (C7): the log's rows over 90 days leave the Sheet once the week's backup zip holds them
+FILE whatifs/caretaker.py
+def _trim_log(st, rows, now):  """FOREVER 8 (C7): the log's rows over RUN_LOG_KEEP_D days leave the Sheet - `rows` are those the saved zip holds. Only Run_Log, oldest first (the log is written in
+FILE whatifs/core.py
+def drop_first(self, tab, n, last):  """The first n rows leave the tab; `last` = the first cell of the last one of them (rows that moved meanwhile: nothing leaves). Returns how many left."""
+def drop_first(self, tab, n, last):  """The first n rows (under the header) leave the tab in ONE request, so a row another job adds meanwhile is never lost; `last` = the first cell
+CELL "RUN_LOG_KEEP_D": ("90", "FOREVER 8 (22 Dec 2026): rows of tab Run_Log older than this many days leave the Sheet once the week's backup zip that holds them is saved on Drive (never fewer than 30 days; 0 = they stay for good). No other tab is ever trimmed; the zip itself is kept BACKUP_KEEP weeks"),
+COMMIT 5b378b2a FOREVER 7: the page watch knows the channel and tells him what touches him; the scout is done only when it worked
+FILE whatifs/core.py
+CELL "SCOUT_WEEKDAY": ("2", "v11: 0=Mon"), "SCOUT_LAST": ("", "auto - when the weekly tool scout last WORKED (FOREVER 7)"),
+CELL "PLATFORM_CARD_ON": ("TRUE", "FOREVER 7 (22 Dec 2026): TRUE = a watched page that changed on money, monetisation, AI videos or the end of something in use is ONE plain card of his a week (facts_watch; inside the week's one call that is made anyway); FALSE = only a row of tab Features"),
+CELL "SCOUT_TRIED_AT": ("", "auto - FOREVER 7: when the weekly tool scout was last tried and did not finish; it is tried again six hours later"),
+FILE whatifs/facts_watch.py
+def _in_use():  """The ids of the models the pipeline uses now, read live: never a name typed here."""
+def _touches(said, what, url):  """What a change touches ("" = nothing of his): the model's word, else what code recognises - earning or AI videos on an official platform page, the end of a model in use."""
+def _tell(changes):  """FOREVER 7: ONE plain card a run for the changes that touch money, monetisation, AI videos or the end of something in use - never one a change."""
+FILE whatifs/scout.py

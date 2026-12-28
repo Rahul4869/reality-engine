@@ -1,0 +1,73 @@
+COMMIT 2e0c1df3 Safe change: the lock is in the sales package, the monthly offer is run under its own packages
+COMMIT 0717b53e Safe change 7: an older voice is never offered as newer, and the watch is not the repair's to change
+COMMIT 11b42dbb Safe change 7: eight bad upgrades are planted, and the three that got through are caught
+FILE whatifs/changes.py
+def _eleven():
+def fall_alone(films, now, st):  """SAFECHANGE 7: the Shorts got clearly worse and no change of ours is on trial - a maker may have changed a model under its old name. Asked once per LOOK_MAX judged
+def tell_fall(f, now):  """The one line about it, once a month at most."""
+FILE whatifs/core.py
+CELL "ELEVEN_MODEL": ("v4", "tools V1/V2: the ElevenLabs voice model on fal: v4 = Eleven v4 (USD 0.08 per 1,000 characters), turbo = Eleven v4 Turbo (USD 0.04); a newer one on fal's listing speaks only after his tap (ELEVEN_IDS)"),
+CELL "ELEVEN_IDS": ("{}", "desk 22 Dec 2026 (SAFECHANGE): written by the code - the ElevenLabs model each kind (ELEVEN_MODEL) speaks with, when it is not the one the code names: after his tap on a newer one, or when fal no longer offers the old one"),
+FILE whatifs/eleven.py
+def in_use(kind):  """The endpoint the kind speaks with (cell ELEVEN_IDS; empty = the pinned one, TTS)."""
+def listed(mid):  """Does fal still offer this model? (free)"""
+def use(kind, mid):  """From now on the kind speaks with `mid`."""
+def take(kind, mid, why):  """The kind moves to `mid`: the cell, and one line of the book (whatifs/changes.py), so the Shorts after it are read against those before."""
+def _newer(kind, ids):  """SAFECHANGE 7 (desk, 22 Dec 2026): which model speaks, of the active ones on fal's listing (newest first). A newer version never speaks by itself while the one in
+FILE whatifs/notify.py
+def told(key):  """Was a card with this key ever sent, open or closed? (send itself knows only the open ones.)"""
+COMMIT 6b933eb8 Safe change 6: a change log he can read
+FILE whatifs/changes.py
+def _month_inr(cells):  """What a month of the plan costs with these cells (the one cost model, costguard.lines): its Shorts in the mix of their forms, and its long videos."""
+def cells_inr(before, after):  """Rupees a month more (or less, with a minus) with the cells `after` than with `before`, as the book keeps it; "" = it could not be counted (that never stops a change)."""
+def text_inr(role, frm, to):  """The same for a text model, from its own prices and the work it really did (drift.extra_month_inr; 0 = no more)."""
+def name(role):  """What changed, in his words."""
+def lines(now=None, n=20, st=None):  """[{at, what, why, cost, how}]: the newest n changes of the book, newest first. A row of before the watch, or one that ran out its days, was kept."""
+FILE whatifs/drift.py
+def log_change(role, frm, to, kind, why, detail="", limit=300, inr=""):  """One row of tab Model_Changes (v12 DRIFT: + kind, detail at the end): candidate, canary, canary_wait, switch, rollback, api - countable per
+FILE whatifs/steward.py
+def _log(role, frm, to, why, kind="", inr=""):
+COMMIT a7ab11ac Safe change 5: a code change that turns out bad has one tap back
+FILE tools/newest.py
+def propose(br, title, body, entries, main=""):  """One pull request onto main made through GitHub's own data calls (nothing is checked out, Rs 0), with its Checks started. `entries`: the files as git/trees takes them. Returns its number."""
+FILE tools/repair.py
+def _went_bad():  """SAFECHANGE 5: this job was green, a change was merged, and it has failed twice in a row since = one card with "Go back" (builds.went_bad). Unread = nothing."""
+FILE whatifs/builds.py
+def _merges():  """main's newest 100 commits, newest first: [{n (its pull request, "" = none), sha, before, at, title, back (the numbers it takes back)}]."""
+def _way_back(n, log_=None):  """(the changes that go out together, oldest first; the files as they were before change n). A later change that touched one of these files goes out with it: nothing is mixed by a guess."""
+def files(sha):
+def touched(c): a, b = files(c["before"]), files(c["sha"]); return {p for p in {*a, *b} if a.get(p) != b.get(p)}
+def went_bad(what, good, bad):  """The newest change merged between two moments (it worked at `good`, it was bad at `bad`) = ONE card for ever with ONE tap. "" = no change came in between, or it could not be looked at."""
+def short_lost(ep, err, now):  """A new Short was lost to an error of the code (shorts2.run): the first one after a merge, and the Short before it was made = the card above."""
+def go_back(n):  """Change #n taken out of main as ONE pull request, its checks started, and its Merge card. Returns the pull request's number, or the words why there is none to make."""
+def _on_back(row, choice):
+FILE whatifs/core.py
+CELL "GO_BACK_ON": ("TRUE", "desk 22 Dec 2026 (SAFECHANGE): a job that was green before a merge and fails twice in a row after it, or the first new Short after it lost to an error of the code, = one card with one tap that makes the pull request taking the change out (Rs 0; his Merge puts it in). FALSE = no such card"),
+COMMIT 849eeed5 Safe change 4: the machine under the code is named exactly, and somebody looks at it
+FILE tools/newest.py
+def _read(*p):
+def _workflows(root=ROOT): return {os.path.relpath(p, root).replace(os.sep, "/"): _read(p) for p in sorted(glob.glob(os.path.join(root, WF, 
+def current(root=ROOT):  """{"image", "python", "actions": {name: major}} as the workflow files name them today (Pipeline's own lines; one major per action everywhere)."""
+def read_lock(text):  """{package: version} of a lock: exact versions and comments, nothing else (an address, a range or an option raises ValueError)."""
+def made(root=ROOT):  """The day the lock in use was made (its first line)."""
+def needs(root=ROOT):  """{package: its written bounds} of all that any job installs: the two lists and every hand-written pip line."""
+def _uv(args, text):
+def lock_for(python, root=ROOT, today=""):  """(ok, text): the exact newest versions inside our written bounds, wheels only, for this Python on GitHub's Linux machine; torch without the graphics-card parts."""
+def _newest_actions(names):  """{action: its newest major} from GitHub's own release list; one that cannot be read is left out (it then stays as it is)."""
+def resolve(out, root=ROOT, top=None, today="", image=""):  """Write what would be the newest: the newest Python every package has a wheel for, its lock, this machine's image, the actions' newest majors. SystemExit when no Python fits."""
+def _api(method, path, body=None):
+def _runs(): return sorted(_api("GET", f"actions/workflows/{TRIAL}/runs?branch=main&per_page=20").get("workflow_runs") or [], key=lambda r: 
+def last_run():  """The newest run of the trial, or {}."""
+def _green_last_month(now):
+def _checked(out, here, root):  """(move, lock text) of the trial's answer, or ValueError: only a newer image, Python and action by their exact forms, and a lock of exact versions that holds all we need."""
+def moved(root, here, m, text, actions=False):  """{file: its new text}: every job on the newer image and Python, the new lock, and the actions' newest majors when `actions`. A 1-core job keeps its image (it has one name only)."""
+def offer(out, root=ROOT, now=None):  """The trial was green. Green last month too, or an end date nearer than SOON_DAYS = ONE pull request with the move, its checks started, one card (his Merge); else nothing.
+def main(a):
+FILE whatifs/core.py
+CELL "NEWEST_ON": ("TRUE", "desk 22 Dec 2026 (SAFECHANGE): once a month a free job tries the newest image, Python and packages (newest.yml); green two months in a row, or an end date nearer than 120 days = one pull request that waits for his Merge. FALSE = no offer is made and no end date is looked at"),
+FILE whatifs/drift.py
+def _free_page(url):  """One free page as text; fake mode never looks live (the book's canned answer stands in)."""
+def machine_ends(get=None):  """{part: its last supported day, "" = no day is said yet}: the image and the Python every job names, and the Node version GitHub's own actions run on (read in their files)."""
+def probe_machine(now=None):  """Book row R1: the end dates of the machine's parts. One nearer than newest.SOON_DAYS starts the monthly trial now (its first green then makes the offer); nearer than 30 days and still
+def probe_packages(now=None):  """Book row R2: does the monthly trial of the newest packages still run? Its last answer is the note (red = noted, nothing changes); none for 45 days = blind."""
+FILE whatifs/fakes.py

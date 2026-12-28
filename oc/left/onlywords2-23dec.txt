@@ -1,0 +1,37 @@
+COMMIT 07ccb106 Row 22: a long video's topic goes through the topic judge before money
+FILE whatifs/core.py
+CELL "LONG_TOPIC_JUDGE_ON": ("TRUE", "Row 22 (23 Dec 2026): before any money the topic judge reads the topics a long video may be made about (at most 3, about Rs 2 each, only while the judge is proven; before that only its free rules speak): those it passed come first and its word stands beside each. It holds nothing, and a topic real viewers chose, your own or a promised one is never moved. FALSE = the order as before"),
+FILE whatifs/topicgate.py
+def _after(kind): return "its word only, a long video is not held by it" if kind == "long" else "logged, replaced, never made"
+def order_long(pitches, fixed=None, episode=None):  """Row 22 of the open rows (23 Dec 2026): THE LONG VIDEO'S TOPIC BEFORE MONEY. (pitches, note): the pitches of a free choice with the judge's word on each (topic_judge), those it passed
+COMMIT 75eec936 H8: does staying bring a push - one line from 20 read Shorts on
+FILE whatifs/brain.py
+def stay_share(row):  """LEARN: the share of viewers who stayed (engaged views / views) in a Short's first LADDER_READ_DAYS processed days, from its Analytics row
+def stay_line():  """H8 (the open rows, row 21, 23 Dec 2026): does staying bring a push? One line of "What we learned" from STAY_LINE_N Shorts on: how closely the share who stayed (stay_share) and the public views
+def ranks(v): v = np.array(v); return np.array([(v < x).sum() + ((v == x).sum() + 1) / 2 for x in v])
+COMMIT 4d65c98b H2: the openings that are asked for follow what viewers did
+FILE whatifs/core.py
+CELL "OPENINGS_BY_EVIDENCE": ("TRUE", "H2 (23 Dec 2026): the kinds of opening the three scripts of a Short are asked for follow what viewers did: a kind the learning core retired is not asked for while two others are left, the rest come best first; the blind jury still chooses. FALSE = every kind in turn, as before"),
+FILE whatifs/formats.py
+def _by_evidence(kinds):  """H2 (the open rows, row 21, 23 Dec 2026): `kinds` (the drawn one first) without those the learning core retired, worst first, as long as two are left; the drawn one stays first, the
+def p(k): r = rows.get(k) or {}; return float(r.get("p_beats_baseline") or 0) if r.get("status") not in (None, "", "untested") and int(float
+COMMIT 9bd892a0 H6: cold start and the follow-up's floor follow the niche's own lines
+FILE whatifs/core.py
+CELL "NICHE_LINES_ON": ("TRUE", "YEARS (22 Dec 2026): the two lines of a Short's 48-hour step (900 tested, 1,500 passed) follow the pile-up where the niche's own Shorts stop, when 20 or more of them stand in it (tab Niche_Shorts, the niche tracker) [FALSE = the typed lines]"),
+FILE whatifs/lifetime.py
+def lines():  """(tested, passed): the views at which YouTube's first test leaves a Short standing, and those from which it has passed it. STEP_TESTED and STEP_PASSED, unless the
+def held(a, b): return sum(1 for v in ends if a <= v < b)
+def cell_line(cell, i):  """H6 (the open rows, row 21, 23 Dec 2026): the views in `cell` (COLD_VIEWS_48H: i = 0, tested; WINNER_FLOOR_VIEWS: i = 1, passed). While it holds the shipped number the line is the niche's own
+COMMIT c45f085a desk tracker: the niche's Shorts are re-read daily, inside a 21-day window
+FILE whatifs/core.py
+CELL "NICHE_ON": ("TRUE", "desk tracker: from the small-channel watch's own daily read (no request more, Rs 0) every Short's views are kept at 1, 2, 3, 7, 10, 14 and 20 days, and once a week four numbers of the niche are written (tab Niche_Shorts); everything goes at 21 days - YouTube lets nobody keep other channels' numbers past 30. FALSE = nothing new is kept"),
+FILE whatifs/niche.py
+def _views(r):  """{age: views} of one Short's row: the marks it has."""
+def _fresh(r, now):  """May this row still be kept? (A row without a readable date may not.)"""
+def purge(now=None):  """The rows whose time is over go, whole. Called at the start of every daily watch, also with the watch or the tracker switched off. Returns how many went."""
+def keep(seen, now=None):  """The day's work, from the watch's own answer: `seen` = [(channel key, [{video_id, title, length_s, published, views}])]. Each Short's views go into the mark its age is
+def _count(rows):  """The four numbers over the Shorts of the window, each None under MIN_SHORTS."""
+def share(x, test): return round(sum(1 for v in x if test(v)) / len(x), 4) if len(x) >= MIN_SHORTS else None
+def numbers(now=None):  """THE one reading of the niche's four numbers, None = none this week. {"ts", "stopped_900_1499": the share of Shorts that stand at 900 to 1,499 views from day 10 on,
+COMMIT 7bec6ae7 The Palace's seed file is read again on a new day: its answer 'not in the future' was kept for good
+FILE whatifs/org/palace.py

@@ -1,0 +1,77 @@
+COMMIT 4e9bb341 LESSONS 2, mend: an answer without its sources never stops every Short
+FILE whatifs/room.py
+def facts_asked(premise, facts, script, episode, tell="Check the facts now.", fake_key="factcheck", role="research"):  """The ONE searched question about a script's facts (a long video's: fact_check; a Short's: shortfacts.look). Returns the checker's reply; raises when nobody answers."""
+FILE whatifs/shortfacts.py
+def second_inr():  """Rs of one look by the other maker's search (SECOND), from its price cells and the price of a search."""
+def look(sc, topic, ep, role="research"):  """One searched look at the whole script by `role`'s search. -> {"ok": True | False | None, "why", "bad": [the wrong and unfounded claims]}: None = nobody could look (no
+FILE whatifs/shorts2.py
+def door(est): est += sum(l["inr"] for l in CG.lines("short", fmt=fmt)); return (G.extras_allowed(est, kind=PU.kind(ep)) if brk else _budget
+COMMIT fde01b3a LESSONS 3: the count of the month's money is held beside the real bills
+FILE whatifs/bills.py
+def on(): return S("REAL_BILLS_ON", bool)
+def _last(now=None): return ((now or now_utc()).replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
+def _word(ym): return dt.date(int(ym[:4]), int(ym[5:7]), 1).strftime("%B")
+def _state():  """The cell BILL_FACTORS: {service: {"m" the month last settled, "why" told | read | far | box | again, "f" the factor in force, "of" the month it was found for}}."""
+def _keep(svc, **k):
+def factor(provider, month=None):  """What the count of `provider` is multiplied by in `month` (YYYY-MM; none = this one): 1.0 without a bill of an earlier month."""
+def ours(svc, ym):  """Our own count of a month, in rupees, as it was written: never a correction upon a correction."""
+def _unit(svc):  """The rupees of OUR count in one unit of the service's page: fal's page is in US dollars, Google's in rupees before the card's fee and tax
+def _settle(svc, ym, bill, why):  """The bill of a month held beside our count of it. -> (taken?, the ratio)."""
+def boxes():  """The snapshot's part "The real bills" (dash._balances): a box for each bill of last month that is asked for, a line for each that is settled."""
+def tell(svc, amount):  """The tap BILL|<service>|<what its page says> (dash.route). (ok, note)."""
+def _fal_usd(ym):  """fal's own number for a month in US dollars. -> (usd | None, may this key read it?)."""
+def monthly():  """Once a month, from its FROM_DAYth day (manage.money_check, the daily learning job): fal's bill of last month is read by itself and settled. Free: a reading, no
+FILE whatifs/core.py
+CELL "REAL_BILLS_ON": ("TRUE", "LESSONS 3 (22 Dec 2026): TRUE = once a month, from its 3rd day, the money page asks what Google's own page says for last month (fal's is read by itself where the key may, else it has the same box): the bill over our count of that month corrects the month's count for the months after, between 0.6 and 1.4, else it is refused. Never a message; empty = nothing changes. FALSE = the count as it i
+CELL "BILL_FACTORS": ("", "auto - each service's last real bill over our own count of that month (JSON: the factor, its month, told or read), written by the money page's box and by the daily money check (bills.tell, bills.monthly); empty = the count is not corrected"),
+COMMIT bc487b38 LESSONS 2, mend: the rewrite of a refused line asks the month's money first
+COMMIT 2fcccca5 LESSONS 2: a Short's science is looked up at a source before its voice is bought
+FILE whatifs/core.py
+CELL "SHORT_FACTS_ON": ("TRUE", "LESSONS 2 (22 Dec 2026): TRUE = the science of every Short is looked up at a source once, on its last text and before its voice is bought (the long videos' searched check, about Rs 8 a look; a launch row's own facts count as sources): a wrong or unfounded line is written again once with the source's fact, still wrong = the next topic; a look that finds no source is never a yes - the Short 
+CELL "SHORT_LESSONS_ON": ("TRUE", "LESSONS 1 (22 Dec 2026): TRUE = a refused Short teaches the next one of its form - the reasons of the last nos (the film judge's, the finished file's, the pictures'; at most five, the newest first, gone after ten Shorts without them) reach the writer, the picture words, the clip words and the voice in our own plain words; after SHORT_STOP_AFTER nos in a row the next Short takes another t
+FILE whatifs/room.py
+def facts_asked(premise, facts, script, episode, tell="Check the facts now.", fake_key="factcheck"):  """The ONE searched question about a script's facts (a long video's: fact_check; a Short's: shortfacts.look). Returns the checker's reply; raises when nobody answers."""
+FILE whatifs/shortfacts.py
+def on(): return S("SHORT_FACTS_ON", bool)
+def look_inr():  """Rs of one look, from the price cells of the model that is asked first (its thinking counted as output)."""
+def road_inr(): return look_inr() if on() else 0.0      # a script rewritten after its voice is looked up again: part of what that road cost
+def _text(sc):
+def _sha(sc): return hashlib.sha1(_text(sc).encode("utf-8")).hexdigest()[:12]
+def start(ep, row=None):  """A Short's book, opened as its run starts: empty, or as the row of a Short kept from an earlier job left it."""
+def book(ep):  """What this Short's looks found: {"ok": [texts that passed], "looks", "waits", "fixed" (its one rewrite is spent), "claims"}."""
+def cell(ep):  """The row's `facts` column."""
+def seen(ep, sc): return _sha(sc) in book(ep)["ok"]
+def _link(name, text, call):  """The address behind a claim: a page THE SEARCH returned whose site the checker named, else the page the search itself tied to these words, else ''
+def look(sc, topic, ep):  """One searched look at the whole script. -> {"ok": True | False | None, "why", "bad": [the wrong and unfounded claims]}: None = nobody could look (no
+def one(x, is_, fact, name): return {"claim": str(x.get("claim") or "")[:200], "is": is_, "fact": str(fact or "")[:260], "link": _link(name,
+def passed(ep, sc): b = book(ep); b["ok"] = list(dict.fromkeys(b["ok"] + [_sha(sc)]))[-6:]
+def again(sc, topic, ep):  """A script rewritten AFTER its voice (shorts2._road_again), before it is voiced again: looked up like the first one. Raises when a source refuses it or
+FILE whatifs/shorts2.py
+def _facts_out():  """LESSONS 2: the topic the newest Short stopped at (a source refused it, or nobody could look) is never the next one's: {"premises", "slates"}, {} = none."""
+def _draft_of(ep, sc, topic, choice, brk, fallback=None):  """The draft a waiting Short keeps on its row (_resumed reads it)."""
+def _facts(sc, rec, ep, fmt, arch, hist, topic, choice, brk, now, fm_, wait):  """LESSONS 2 (22 Dec 2026, NO_HANDS row 3): the science of the Short is looked up at a source (shortfacts.look), on its last text and before its tags and
+def stop(status, why, **out):
+COMMIT a91456c0 LESSONS 1: a refused Short teaches the next one
+FILE whatifs/core.py
+CELL "SHORT_LESSONS_ON": ("TRUE", "LESSONS 1 (22 Dec 2026): TRUE = a refused Short teaches the next one of its form - the reasons of the last nos (the film judge's, the finished file's, the pictures'; at most five, the newest first, gone after ten Shorts without them) reach the writer, the picture words, the clip words and the voice in our own plain words; after SHORT_STOP_AFTER nos in a row the next Short takes another t
+FILE whatifs/lessons.py
+def on(): return S("SHORT_LESSONS_ON", bool)
+def of_judge(ev, noes=()):  """The faults one refusal of the film judge names (its evidence; `noes` = the stills answer's): a number nobody could read is no fault of the film."""
+def of_check(check, said):  """The fault one failed check of the finished file names ('' = none known); `said` = what it found."""
+def of_pace(said):  """The faults in the pace gate's words (shorts2._film_pace: FILM_PACE_SAYS with the film's own numbers), read as the film judge's."""
+def keep(ep, failed):  """What the finished file's gate found, on record ([(check, words)]): the pace gate's words stood only on his card. Never raises."""
+def faults(r, rows):  """Why this Short was a no, as keys: FAULTS, "gate:<check>" (its script was held: the writers are told by its open memo already) or "broke:<words>" (its
+def last(fmt, since=None):  """[(row, its faults)] of this form's last Shorts, newest first, as far back as WINDOW of them that show a film or a script (a broken one shows neither)."""
+def reasons(fmt):  """The reasons of this form's last nos (FAULTS keys), newest first, at most MOST; [] with the switch off. Never raises."""
+def told(step, fmt, keys=None, figure=True, first=True, room=None):  """What ONE step is told of the last nos: its own lines, newest first, inside its characters (and the `room` its maker's words leave; the newest one
+def _say(k):
+def _again(win, keys=None, count=None):  """The faults seen SAME times or more in these Shorts (only those in `keys`; `count(row, fault)` = does this one count), the most frequent two."""
+def _fresh(): return parse_iso(S("RESUMED_AT"))      # K2's rule: what failed before his last Resume is over
+def again(rows):  """(c): the words that take the place of "Nothing for you to do" on the card of a stop (`rows` = the Shorts of its run): '' = no fault came three times."""
+def tell():  """(c), asked by every tick (shorts2.due): a fault that came SAME times since it was last told to him - in a row or with good Shorts between - is ONE
+def new(r, k): t = max((a for a, w in said if a and _say(k) in w), default=None); return not t or (parse_iso(r.get("ts")) or t) > t
+FILE whatifs/shorts2.py
+def after_stop():  """LESSONS 1 (b) (22 Dec 2026): what the next Short must not be again after SHORT_STOP_AFTER nos in a row with none made between (cadence's run: his own
+def taught(kind, s, words): t = LES.told(kind, pl.get("format"), nos, figure=bool(sheet) and LK.shows_figure(s), first=not s["i"], room=SK.T
+COMMIT be5691f4 A ready Short's card sent in a pause says that nothing is posted before his Resume
+FILE whatifs/touches.py

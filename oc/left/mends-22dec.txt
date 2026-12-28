@@ -1,0 +1,41 @@
+COMMIT ca1284f8 Mends 4: the Google card's name fits the 24 letters his phone allows
+COMMIT c4153a4b Mends 9: each bought clip is checked and looked at before it is laid into the film
+FILE whatifs/clipeye.py
+def on(): return S("SHORT_CLIP_LOOK_ON", bool)
+def rate(now=None):  """The share of bought clips that were right at once (shorts2._note_clips, on the Shorts' rows), RATE_LOW at least; FIRST_RATE while too few are measured or the rows cannot be read."""
+def again_most(n, now=None):  """The second takes a Short of `n` bought clips is priced with and may buy: rate() of them are right at once, and one is always there."""
+def _frames(clip, upto=None):  """([its frames in colour], frames a second) of a clip, at most `upto` seconds of it; ([], 0) when it cannot be read."""
+def _grey(f):
+def _changed(v, fps, t):
+def changed(clip):  """{second: % of the picture that changed by then} of a clip file, at the two moments the checks read."""
+def code_fault(clip, img, first, sec=None):  """What code finds wrong with a bought clip beside the picture it starts on: 'broken', 'shape', 'frozen', 'late' (only of the Short's first scene), 'dark'
+def judged(r):  """CODE's verdict on one answer: '' = nothing found, else the fault in the look's words; None = an answer that cannot be read."""
+def _sheet(v):  """The six moments as ONE picture: three across, two down."""
+def look(clip, img, sec, scene, ep, t):  """ONE look (models.ask_vision) at the part of the clip its scene shows. judged()'s answer; None when nobody could look or the answer cannot be read:
+def ask():
+def start(shots, kept, unread):  """The Short's tally, before its first clip is bought: how many clips it will buy, the second takes left, what was found."""
+def _time(t, more):  """Is there time in the job for `more` further buys beside the clips still to come - each as long as this Short's own took so far?"""
+def _money(ep, brk):  """The money door of a second take: the clip and its look (a push or breakout Short pays from its own part, as its pictures do)."""
+def _no(clip, s, img, sec, ep, t, tell=True):  """(what is wrong with a take: '' nothing, None nobody could say; is it code's own finding)."""
+def settle(t, s, img, clip, sec, ep, brk, buy):  """The clip just bought for shot `s` (its picture `img`, `sec` seconds of it shown): checked by code, then looked at. A no = ONE more take - buy(path, the words in front,
+FILE whatifs/core.py
+CELL "SHORT_CLIP_LOOK_ON": ("TRUE", "MENDS 22 Dec 2026 (recheck 1 and 2, P1_RULING D): TRUE = each clip bought for a Short of form D is checked before it is laid into the film (whatifs/clipeye.py) - by code for nothing (another shape, frozen, a late start of the first scene, a first frame darker than its picture), then with one cheap look (the figure whole, nothing grown, nothing melted). A no buys ONE more take, inside t
+FILE whatifs/shorts2.py
+def _note_clips(ep, t):  """MENDS 22 Dec 9: what the first answers on a Short's bought clips were - looked at, right at once, right at the second take, moved by code instead - on its row
+COMMIT bf0789bb Mends 8: one weekly line of quality - in the weekly mail and on his page, no message of its own
+FILE whatifs/dash.py
+def _week_line(now=None):
+FILE whatifs/digests.py
+def _because(sid):  """MENDS 8: the ONE thing the pipeline changed by itself because of the week's views, as the rows say it: a second Short on the best one (tab
+def week_line(now=None):  """MENDS 22 Dec 2026 point 8 (RULINGS R5): ONE line of quality a week, in the weekly message (`head`) and on his page (dash._videos): the Shorts
+COMMIT 3c1806bf Mends 6 and 7: January's count never leans on the Claude credit; the older tests' figures moved by the music's sound line
+COMMIT 34dffc50 Mends 7: his counted what-if has music made for its story - bought once, kept, used again; the code's bed stays the fall-back
+FILE whatifs/core.py
+CELL "ELEVEN_SOUND_ON": ("TRUE", "tools V3: TRUE = a scenes Short (A, B and, since 22 Dec 2026, the counted what-if D) has an ElevenLabs music bed, rise and hit from the library (bought once, re-used), with FAL_KEY present; any piece missing = the code-made sound, whole [FALSE]"),
+COMMIT 96b0fdc9 Mends 6: the Claude credit is used until it ends - the plan and the clips' share count what it still pays, less the USD 40 he keeps
+FILE whatifs/core.py
+CELL "CREDIT_AHEAD_ON": ("TRUE", "PR11 G0b; MENDS 22 Dec 2026 (his standing order 811): ships TRUE, his live cell moved once where it still held FALSE (manage.creditahead_upgrade). TRUE = the month's plan (month_fit, split) and the clips' share (motion_share) count the cover the open Claude credit line will still pay this month - the Claude lines of the videos still to make, for the days of the month inside the line, at m
+CELL "CREDIT_AHEAD_MOVED": ("", "auto - MENDS 22 Dec 2026: set once CREDIT_AHEAD_ON moved from FALSE to TRUE where the cell still held the old default; never runs twice"),
+FILE whatifs/manage.py
+def creditahead_upgrade(st):  """MENDS 22 Dec 2026 point 6 (his standing order 811), ONE time: CREDIT_AHEAD_ON FALSE -> TRUE on his Sheet where the cell still holds the old default."""
+FILE whatifs/org/finance.py

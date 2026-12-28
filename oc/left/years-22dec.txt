@@ -1,0 +1,44 @@
+COMMIT 5ccc605f YEARS K2: the learning job writes the Shorts' measured numbers onto the Ladder every day (found by the live simulator)
+COMMIT 069df8f6 YEARS: the simulator's data file names no file that is not on this branch (check docs_current held the rehearsal's long video)
+COMMIT 06ca8492 YEARS: the tired story order as data for the live simulator
+FILE tools/livesim_years.py
+def tired(life, w, v, t):  """Every second Short reaches 4,000 views until day 35 of the life, and none more than 300 after it: the running story order has tired, so another one must be tried by itself."""
+COMMIT 042d1ac7 YEARS: 425 planted days lived in both money states; his line says what the month's money pays
+COMMIT acd83f28 YEARS K5 and K4: a Shorts' story order that YouTube no longer tests gets one other order beside it, and the views decide
+FILE whatifs/coldstart.py
+def form_tired(tested):  """{"on", "now", "before", "n", "p"} of one order's Shorts, oldest first (True = YouTube tested it: 900 public views at 48 hours, lifetime.step). on = of the newest TIRED_N
+FILE whatifs/core.py
+CELL "FORM_ORDERS_ON": ("TRUE", "YEARS (22 Dec 2026): when none of the running story order's newest 10 Shorts was tested by YouTube (900 views at 48 hours), or clearly fewer than before, ONE other order of telling inside the same form is tried on half of the Shorts; 10 of each decide: none tested beside 2 or more = it rests, else the order with more tested Shorts gets four of five. The form's look, pace, voice, judge and 
+CELL "FORM_TRY_DAYS": ("90", "YEARS: the fewest days from the start of one trial of a story order to the start of the next"),
+CELL "FORM_LIVE_MAX": ("3", "YEARS: the most story orders alive in one form, its own always among them; for a new one the weakest makes room"),
+CELL "FORM_TIRED_P": ("0.05", "YEARS: the running order is tired when its newest 20 Shorts hold so many fewer tested ones than the 20 before that chance alone gives it at most this share of the time; 10 of 20 -> 4 of 20 is, 10 of 20 -> 7 of 20 is not [0 = off]"),
+CELL "FORM_ORDER_EST_INR": ("20", "YEARS: what one ask for another story order is taken to cost at the most (one call of the strong writer; not measured yet), paid inside GROWTH_ALLOWANCE_INR"),
+FILE whatifs/formats.py
+def short_brief(key, hook="", avoid=(), title="", outcome="", fixed=None, telling=""):  """The writer's brief of a Short in format `key`: the house rules with the seat's numbers, the format's beats, the hook archetype the learning core
+FILE whatifs/orders.py
+def on(): return S("FORM_ORDERS_ON", bool)
+def _rows(form=None, st=None): return [r for r in (st or store()).rows(TAB) if form is None or r.get("form") == form]
+def _at(r, k): return parse_iso(r.get(k))
+def _days(now, t): return (now - t).total_seconds() / 86400 if t else 1e9
+def _words(t): return set(re.findall(r"[a-z]{3,}", str(t or "").lower()))
+def _alive(rs): return [r for r in rs if r.get("state") == "alive"]
+def _trial(rs): return next((r for r in rs if r.get("state") == "trial"), None)
+def _lead(rs): return next((r["id"] for r in _alive(rs) if r.get("lead") == "YES"), OWN)
+def _form():  """The running form: the one with the largest share, when it is told in scenes (the marked place stands in their brief); "" else."""
+def form_ok(o, form):  """Why a proposed order may not be tried ("" = it may). It is held to values that stand in the rows of formats.SHORTS, to the form's own beats and label (its checks and its judge
+def _cadence(form, st, since=None):  """The rows of tab Specials that took a turn, oldest first: Shorts of this form the cadence made (no launch slate row, no winner's follow-up, no push Short), held ones too."""
+def _told(form, tid, st, since=None, now=None):  """[tested by YouTube?] of the public Shorts of this form told in this order whose second day is read, oldest first (lifetime.step: 2 or 3 = tested)."""
+def due(form, now=None, st=None):  """Why the running order needs a trial beside it ("" = it does not): none of its N newest read Shorts was tested, or it is tired (coldstart.form_tired). Shorts from before his last
+def _ask(form, why, now, st):  """The one paid call: the strong writer proposes up to three orders, its best first. It is given the form's own brief, our own orders and our own numbers - never another channel's
+def _new(st): return f"T{1 + max([int(m.group(1)) for m in (re.match(r'T(\d+)$', str(r.get('id') or '')) for r in st.rows(TAB)) if m] or [0]
+def _start(form, why, now, st):  """One trial: a rested order whose half year is over returns (once, for nothing), else a new one is asked for. With FORM_LIVE_MAX orders alive the weakest that does not lead rests first."""
+def _judge(form, now, st):  """The verdict of the running trial once N Shorts of each side are read: none tested beside BESIDE or more = it rests; else it lives, and the side with more tested Shorts leads."""
+def daily(now=None, st=None):  """The daily learning run (manage.learn): the running trial judged, or one started when the running order is failing or tired. At most one paid call (_ask), never in a pause."""
+def turn(form):  """The order of the cadence's next Short (shorts2.run): its id, "" = the form's own. On trial: half of the Shorts (TURNS). Else the leading order tells four of five and
+def telling(tid, form=None):  """The paragraph of an order as the writer is told it; "" for the form's own, for another form's and for one that cannot be read."""
+def of(short_id):  """The order a made Short was told in: a winner's follow-up is told as its winner was."""
+def line(now=None):  """Their part of his monthly line (years.line): how many live, the trial that runs, and what was decided or refused in the last SAID_DAYS days."""
+COMMIT 4432cc5c YEARS section 8: the weekly paid rule search rests, and a Short format without a proven judge never gets a share
+FILE whatifs/core.py
+CELL "PLAYBOOK_RESEARCH_ON": ("FALSE", "YEARS (22 Dec 2026): FALSE = the weekly paid search for new rules is not made: five videos a side can only tell a gap of about 8.5 times, so its rules were kept or closed by chance. The rules that stand are still read, and a rule the Council or Strategy sends is still tried and judged [TRUE = the weekly search as before]"),
+FILE whatifs/playbook.py

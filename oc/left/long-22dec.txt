@@ -1,0 +1,12 @@
+COMMIT 450bf891 The long door's proof reads its bars and code as text: the hourly job, which has no ffmpeg, asks the door and loads nothing
+COMMIT d0cfd7e0 flat_film stands after the look bar: the three checks of a finished long film stay neighbours
+COMMIT a0110789 Counts of checks moved by design (+ flat_film); a comment no longer names the reference cell in the film's module
+COMMIT 3179d312 His own Approve is said to be his in one place only (longdoor.approved): every other film's Approve is called as before
+FILE whatifs/longdoor.py
+def approved(ep):  """HIS OWN tap (or his kept one) on a film, handed on: a flat film's is said to be his - only then is it a pass (yes); any other film's goes as before."""
+COMMIT 059969d9 The flat film's two price cells are read by the one cost model; the long film's door is on the list the repair robot never merges by itself
+FILE whatifs/flat2d.py
+def cost_lines(plan_inr, look_inr):  """What only a drawn film pays, as lines of the one cost model (which reads the two price cells): the Director's longer list and the eye on every sheet of finished pictures."""
+COMMIT ccc5640b No long video asks him to raise the month: the "Add Rs" card is for Shorts only (his items 814, 830)
+FILE whatifs/makeup.py
+def owed_card(n, now=None, from_month=None):  """D-P1: ONE card a month, ONE figure, ONE button: the Shorts owed that the month's money cannot hold wait for his word (nothing is dropped). Never

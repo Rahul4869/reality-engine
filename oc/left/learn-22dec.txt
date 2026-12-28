@@ -1,0 +1,73 @@
+COMMIT 5db980bb LEARN E: what cannot work while only Shorts are made rests
+FILE whatifs/core.py
+CELL "TREND_CHANNELS": ("@worldsupclose,@TheHiddenComet,@Kilonaut,@BrixShorts67,@WatchSpaceGlitch,@OMEGAIF,@KekLolFilms,@sixequalsthree", "channels watched weekly (LEARN E, 22 Dec 2026: the first eight what-if Shorts channels of whatifs/smallwatch.json, was eight big general ones; at most 10 are read)"),
+CELL "LEARN_TREND_DONE": ("", "auto: when the one-time move of TREND_CHANNELS to the what-if Shorts channels ran, and what it moved (manage.learn_trends_upgrade)"),
+FILE whatifs/manage.py
+def _long_lately(now=None):  """LEARN E: was a long video public in the last LONG_REST_DAYS days? Without one the weekly paid rule research can prove nothing."""
+def learn_trends_upgrade(st):  """LEARN E (22 Dec 2026), ONE time: his live TREND_CHANNELS moves from the eight big general channels to the what-if Shorts channels of the default, only where the
+COMMIT 8f3b41f4 LEARN D: one rule at a time is tried in the Shorts, judged by the share of viewers who stayed
+FILE whatifs/core.py
+CELL "SHORT_PLAYBOOK_RULES": ("2", "UPDATE 1 U10, LEARN D: the most KEPT rules that reach a Short's writers - only rules that won their trial on our own Shorts, those with the largest gap; never a long video's rule [0 = none, and no trial runs in the Shorts]"),
+CELL "SHORT_TRIAL_ON": ("TRUE", "LEARN D (22 Dec 2026): TRUE = one rule at a time is tried in the Shorts: every second Short is told to follow it (never a launch-slate row, a winner's follow-up or a second form's Short) and the share of viewers who stayed decides. An empty list of trials runs nothing; FALSE = no trial and no verdict"),
+CELL "SHORT_TRIAL_PLAYS": ("10", "LEARN D: the Shorts read on EACH side (told to follow the rule / not told) before the trial is decided; a Short under 30 views never counts, and a trial without them after 90 days is closed as unanswered"),
+CELL "SHORT_TRIAL_MARGIN": ("0.10", "LEARN D: how much larger the mean share of viewers who stayed must be with the rule than without it for the rule to be kept (0.10 = ten points: about what ten Shorts a side can show); less is dropped as not shown at our size"),
+FILE whatifs/org/strategy.py
+def _for_short(how): return isinstance((how or {}).get("value"), dict) and how["value"].get("for") == "short"      # LEARN D: a rule for the
+def _slots_full(short=False):  """RUL-GJ2 J11-1: every rulebook trial slot is in use - the executor's own count (playbook.slots_full)."""
+FILE whatifs/playbook.py
+def is_short(r): return str((r or {}).get("for") or "") == "short"
+def for_short(row):  """A rulebook row as a rule for the Shorts; its id is its own, so the same sentence can be a long video's rule too."""
+def short_on():  """Do the Shorts carry trials? Not with SHORT_PLAYBOOK_RULES 0: a rule that may never reach a Short needs no verdict."""
+def short_trial(rs=None): return next((r for r in (rows() if rs is None else rs) if is_short(r) and r.get("status") == "trial"), None)
+def slots_full(short=False, rs=None):  """Is every trial slot in use? The Shorts have ONE of their own, the long videos MAX_TRIALS."""
+def short_arm(made):  """"PBxxxxxx:on" or ":off": the rule on trial and the side of the next Short - the other one than the last of `made` (rows of tab Specials, oldest first)
+def short_rules(k):  """The k rules kept by the Shorts' own trials with the largest measured gap."""
+def short_told(arm):  """The rule on trial as THIS Short is told it: its sentence on the "on" side, "" on the other or with no arm."""
+def _carried(r, st):  """[(row of tab Specials, side)]: the Shorts that carried rule `r` since its trial began."""
+def credit_shorts(st=None):  """Every Short of the running trial whose first days are read and hold 30 views or more is counted ONCE on its side (its `trial` cell then ends in :read)."""
+def queue_shorts(st=None):  """The desk's list (data.SHORT_TRIALS) into the queue, each rule once, through the rulebook's own door (vet)."""
+def _tested(r, st):  """The note beside a verdict, never its reason: how many Shorts of each side YouTube tested (900 public views at 48 hours)."""
+def judge_shorts(st=None, now=None):  """The running trial decided once both sides have their Shorts: kept at SHORT_TRIAL_MARGIN or more, else dropped as not shown. A free slot goes to the oldest
+def _pattern_waits(st):  """Does a counted pattern for the Shorts wait for the slot (tab Candidates, state filed), with the CEO's rule that brings it (strategy.trial_move) on?"""
+def short(how):
+def short_daily(now=None, st=None):  """The daily learning run (brain.daily, right after the Shorts' numbers are read). No paid call."""
+FILE whatifs/shorts2.py
+def _trial_arm(ep):  """LEARN D: the rule on trial and this Short's side (playbook.short_arm): the other side than the last Short that was MADE, and the same on every retry of an id."""
+COMMIT c6eab9e2 LEARN C: the viewers' own what-ifs under the Shorts become subjects
+FILE whatifs/lifetime.py
+def row_step(r, now=None):  """LEARN: `step` of a row of tab Lifetime as it stands: 1, 2 or 3, "" while its 48 hours are not read."""
+FILE whatifs/smallwatch.py
+def _asked(r): return {"author": "", "text": "", "comment_id": id_mark(r.get("comment_id"))}      # LEARN C: a viewer's name and words; the 
+FILE whatifs/viewers.py
+def _shorts(passed=False):  """LEARN C: the SHORTS_N newest really public Shorts of the last SHORTS_DAYS days, newest first; `passed` = only those that reached step 3 (lifetime.STEP_PASSED
+def collect(passed=False):  """The viewers' what-ifs under our videos into tab Viewer_Questions: weekly the four newest long videos and the newest public Shorts; `passed` (daily, right
+COMMIT eb61cbfb LEARN A: ten Shorts of one form that YouTube did not test - the code decides what next
+FILE whatifs/brain.py
+def stay_share(row):  """LEARN: the share of viewers who stayed (engaged views / views) in a Short's first LADDER_READ_DAYS processed days, from its Analytics row
+FILE whatifs/coldstart.py
+def form_rows(form, st=None):  """The public Shorts of this form whose 48-hour step is read (lifetime.step), oldest first: [{"id", "tested", "stay"}] - tested = step 2 or 3, stay =
+def form_fail(form, st=None):  """{"on", "n", "ids"}: on = none of the form's FORM_FAIL_N newest read Shorts was tested by YouTube (900 views at 48 hours: lifetime.STEP_TESTED). 0 = off."""
+def second_form(form):  """The form of FORM_ALT when it can really take a Short's place: another form that is switched on and whose film judge is proven - asked of the door
+def form_turn(form, st=None):  """The form of the next Short of the cadence (shorts2.run; never a slate row's, a winner's follow-up's or a forced form's): `form`, until it fails (form_fail) and
+def form_text(n, form, alt=""):  """His ONE line per FORM_FAIL_N Shorts: what the number says and what the code does about it."""
+def form_tell(now=None, st=None):  """The daily learning run: ONE inform line to him per FORM_FAIL_N Shorts of the running form (the one with the largest share) that were not tested, keyed by the
+FILE whatifs/core.py
+CELL "FORM_FAIL_N": ("10", "LEARN A (22 Dec 2026): of this many newest public Shorts of the running form (since his last Resume) none was tested by YouTube - 900 public views at 48 hours: the form is under its mark, the code acts on it and he is told in one line per this many Shorts [0 = nothing looks at the form]"),
+CELL "FORM_ALT": ("", "LEARN A (22 Dec 2026): the second form of the Shorts (a letter of the Short formats). Once the running form is under its mark (FORM_FAIL_N) and this form's film judge is proven it gets every second Short, and after FORM_FAIL_N of each the form YouTube tested more often gets four of five; never a slate row, never a winner's follow-up [empty, or its judge not proven = nothing is switched and no Short 
+CELL "FORM_TOLD": ("", "auto - LEARN A: the Short at which he was last told that the running form is under its mark; the next line needs FORM_FAIL_N more read Shorts"),
+FILE whatifs/shorts2.py
+def _turned(fmt):  """LEARN A: the picked form, or the second form when this Short is its turn (coldstart.form_turn). Never while a form is forced or the launch slate has a row
+COMMIT 59e96fe2 LEARN B: an opening is no longer dropped on noise, and never for good
+FILE whatifs/brain.py
+def _pooled(rows, key, fmt):  """LEARN B: (hits, views) of these videos together. A Short counts for at most BRAIN_VIEWS_CAP of its views, its hits scaled with them, so one Short with
+FILE whatifs/core.py
+CELL "BRAIN_DEMOTE_P": ("0.6", "v11: a proven technique (LEARN B: a promising one too) falls back to testing below this"),
+CELL "BRAIN_RETIRE_P": ("0.05", "v11: retired at or below this (with enough videos and, LEARN B, BRAIN_MIN_TRIALS counted views). LEARN B (22 Dec 2026): 0.05; was 0.3, which five Shorts of 30 views reach by luck; his live cell moved once where it still held 0.3 (manage.learn_retire_upgrade)"),
+CELL "BRAIN_VIEWS_CAP": ("300", "LEARN B (22 Dec 2026): the most views one Short counts for when kinds of openings, titles and topics are compared (its engaged views and subscribers scaled with them), so one Short with 20,000 views never decides its kind alone; a long video counts whole [0 = every view, as before]"),
+CELL "BRAIN_MIN_TRIALS": ("2000", "v11: pooled views before a technique can be proven (LEARN B: or retired; a Short brings at most BRAIN_VIEWS_CAP of them)"),
+CELL "BRAIN_RULE_DAYS": ("60", "v11: a rule expires unless re-confirmed within this many days. LEARN B: a retired kind sits out this many days, then is on trial again for as many"),
+CELL "LEARN_RETIRE_DONE": ("", "auto - LEARN B (22 Dec 2026): set once BRAIN_RETIRE_P moved from 0.3 to 0.05 where the cell still held the old default; a figure he typed is left; never runs twice"),
+FILE whatifs/manage.py
+def learn_retire_upgrade(st):  """LEARN B (22 Dec 2026), ONE time, the way job56_upgrade moves a default: his live BRAIN_RETIRE_P 0.3 -> 0.05 (0.3 is reached by luck: a kind of opening was
+COMMIT be5691f4 A ready Short's card sent in a pause says that nothing is posted before his Resume
+FILE whatifs/touches.py

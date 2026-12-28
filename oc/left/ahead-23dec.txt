@@ -1,0 +1,72 @@
+COMMIT ded35978 Films made ahead: a finished Short waits for its day, posts are spread evenly, a hit keeps its seven places
+FILE whatifs/ahead.py
+def on(): return S("AHEAD_ON", bool)
+def limit(now=None):  """How many finished Shorts may wait: AHEAD_SHORTS_CREDIT while a line of the Claude credit is open with money above its floor, else AHEAD_SHORTS."""
+def _rows():
+def stock():  """The Shorts in line, the oldest first."""
+def _outs(rows):  """When each planned Short that is out went public (the ladder's clock; without it, when it was made)."""
+def _coming(rows, now):  """When each planned Short that was handed over and is not out yet is expected out: the end of its card (no card on record: his hours from the hand-over), at the soonest now."""
+def _left_h(now, frm):  """The hours from `frm` to the end of now's month."""
+def _payable(now, count):  """How many planned Shorts can still be made this month: its count less those made, never more than the money pays (governor.split)."""
+def place(now=None):  """When the next place opens for a Short in line. What is ready and what can still be made this month is spread evenly over the days left, so no silence follows a busy week, a hit or a month
+def _lead():  """The hours his card stands before a Short goes out."""
+def keep(rec, now=None):  """A checked Short was made (shorts2._hand_over): its place is not open yet, or others wait before it -> it joins the line; returns what changed on its record, {} = it is handed over now.
+def sweep(now=None):  """Every tick: the oldest Short in line (one the film judge passed goes before one it has not seen) is handed over when its place opens within his card's hours. Nothing in his pause."""
+def aged(rec):  """The record with its age counted from the day it was handed over: a Short that waited in line is not an old one."""
+def room(now=None):  """How many more finished Shorts may wait (those with him or on their way count too); None = films are not made ahead."""
+def door(now, made, need):  """(why not, make one ahead) for shorts2.cadence: `need` planned Shorts are left this month, `made` = when the planned ones were made. While the line
+def words(now=None):  """The one line the dashboard shows ('' = none waits)."""
+FILE whatifs/core.py
+CELL "AHEAD_ON": ("TRUE", "Films made ahead (23 Dec 2026, the desk's): TRUE = a finished, checked Short whose place in the week is not open yet waits (READY) and gets his card a day before it goes out; Shorts are made while the line has room (whatifs/ahead.py). FALSE = each one goes out as soon as it is made and passed; those already in line still go out one by one"),
+CELL "AHEAD_SHORTS": ("1", "Films made ahead (the desk's pick): how many finished Shorts may wait for their day - one lost at a check then leaves no gap; 0 = none is made ahead"),
+CELL "AHEAD_SHORTS_CREDIT": ("6", "Films made ahead (the desk's pick): the same while a line of the Claude credit is open with money above its floor: its writing and checks are free then, so more are made; no more, so that the next films still learn from the ones that are out"),
+COMMIT ac02d0f7 A hit keeps its seven follow-ups at 12 Shorts a month, and four small mends of the join
+FILE whatifs/core.py
+CELL "HIT_DAILY_ON": ("TRUE", "items 640 and 1115 (23 Dec 2026): while a hit is open, the month's next planned Short comes early, one a day, as its follow-up, on a day when none is due and the winner's part pays no extra one; the rest of the month's Shorts are then spread to its end. The count and the money stay as they are. FALSE = the planned Shorts keep their pace"),
+FILE whatifs/shorts2.py
+def cadence(now=None, skip_wait=False, ahead=False):  """(due, why): is a Short of the cadence due? Fewer than SHORTS_PER_WEEK made in the last 7 days, fewer than SHORTS_PER_MONTH this calendar
+def hit_ahead(now=None):  """Items 640 and 1115 (23 Dec 2026): at 12 Shorts a month a hit got five follow-ups, not seven - the pace held three planned Shorts in its days and the winner's part paid the rest at an old price.
+COMMIT bca6d94b Group 2b: what two fresh readers found is mended, and January is 12 Shorts
+FILE whatifs/core.py
+CELL "DOOR_NO_ANSWER": ("0", "auto - group 2b (23 Dec 2026): how often in a row a check before a Short's start gave no answer (publicdoor.tick_start); he is told at the second, an answer sets it back to 0"),
+CELL "OWN_FILMS_FIRST": ("", "auto - 23 Dec 2026: when all our films were looked at for the first time (OWN_FILMS_LOOK_ON). What was gone, private or limited before that is written on tab Decisions and closes nothing; empty = the next look is the first"),
+CELL "GOOGLE_CREDIT_MONTHS": ("", "auto - group 2b (23 Dec 2026): 'YYYY-MM=rupees' for each month he said Google's own page shows his Ultra credit used (finance.google_proof_card): what it paid is not taken from the counted prepaid balance"),
+CELL "DOLLAR_READ": ("", "auto - the last look at the dollar: day | the bank's rate | the pipeline's own figure for USD_INR (yours stays while it is higher) | read or missed"),
+CELL "COLD_REFILL_AT": ("", "auto - UPDATE 1 U5: when cold start last asked the idea bench for premises that answer the small channels' hits (at most once in 3 days, only when the month's money keeps the videos' room)"),
+CELL "MAKEUP_FROM": ("2027-01", "Item 1115 (23 Dec 2026): the first month whose unmade Shorts and long videos are carried into the next; what an earlier month did not make (December, mostly in his pause) is not laid on top of January's 12. Empty = every month, as before"),
+CELL "PUSH_MONTH_SHORTS": ('{"2026-12": 18, "2027-01": 12}', "December 18: his word (item 800, 18 Dec); January 12, 3 a week: item 1115 (23 Dec), left to the desk: a month's Shorts count while the push runs, by month (YYYY-MM: count); a month with an entry counts it (never below SHORTS_PER_MONTH), a month without one follows PUSH_SHORTS_PER_WEEK over the month's days as before"),
+CELL "PUSH_WEEK_SHORTS": ('{"2027-01": 3}', "Item 1115 (23 Dec; it was 6, the desk's P4 of 18 Dec): the push's Shorts a week by month (YYYY-MM: rate) while PUSH_SHORTS_PER_WEEK still holds its default; a rate he typed in that cell wins over every month here"),
+FILE whatifs/ladder.py
+def _hit_name(r): return str(r.get("title") or r.get("premise") or r.get("id") or "a Short")
+def _older_hits(key, now):  """Group 2b, b (23 Dec 2026): the daily follow-ups go to the newest hit alone (shorts2.open_hit), so the open card of an older one says so in its own place - no second
+def _series_over(key, tries):  """Group 2b, a (23 Dec 2026): two held tries end a hit's whole series (shorts2.given_up): he is told once and its card, which promises more, leaves."""
+FILE whatifs/org/finance.py
+def google_credit_paid_usd(now=None):  """Group 2b, f (23 Dec 2026): the dollars of Google's bills his Ultra credit paid, not the prepaid balance - each month he said Google's own page shows it (cell GOOGLE_CREDIT_MONTHS
+FILE whatifs/org/risk.py
+def _first_look(found, ups, states, st, now):  """The first look at ALL our films (the reader of 23 Dec 2026): what was gone, private or limited before it is written down as known and told to nobody - one film he deleted long ago
+FILE whatifs/premise.py
+def _cold_rested():  """Is the last refill of this kind COLD_REFILL_DAYS old or more?"""
+FILE whatifs/publicdoor.py
+def tick_start(kind):  """Group 2b, c (23 Dec 2026): may_start as the tick asks it. A check that crashes, or a YouTube that gives no answer, starts nothing; the first time that is one log line, the second
+FILE whatifs/takeback.py
+def _tell(n, words, back=False):  """One line; a card that asks him only when the repair could not be taken back (`back` = it was)."""
+FILE whatifs/topicroad.py
+def unrefused(rows):  """The bench rows the proven judge has not refused (its newest verdict under the version in use). A refused topic stays READY: without this the same best ASKED would be kept at every
+COMMIT 9e90e383 A winner's follow-up takes the subject nearest the hit first; the report of this branch
+COMMIT bc6e7c03 No figure is made from several owners' channels any more
+FILE whatifs/core.py
+CELL "OUTLIER_RANK_ON": ("TRUE", "v9: the niche's most viewed long films of the last 30 days feed the technique library, and those of a million views or more the bench (tab Demand_Signals) - each film's own count, no ratio to its channel (23 Dec 2026)"),
+CELL "IDEA_MIN_VIEWS": ("20000", "v11.1, 23 Dec 2026: the public views a film of another channel needs to back a premise (was: a multiple of its channel's usual)"), "IDEA_MIN_SIGNALS": ("10", "v11.1: the gate applies once this many outliers are collected"),
+CELL "DEMAND_SCORE_ON": ("TRUE", "v10.1 (K146): a bench premise is searched on YouTube once: 1 when one film on its idea has a million views or more, else 0 (own 100-calls/day bucket)"),
+CELL "OBSERVATORY_ON": ("FALSE", "v12 V5: the Breakout Observatory - weekly, D2 reads the channels of OBS_WATCHLIST, pairs each hit with a sibling of the same channel, has both watched blind on the closed sheet and counts patterns [FALSE = nothing is collected, watched or filed. Off since 23 Dec 2026, set once on his Sheet by manage.observatory_off_move (OBS_OFF_DONE): it counts over the films of many owners' channels, wh
+CELL "OBS_OFF_DONE": ("", "auto - manage.observatory_off_move: when the one-time move put the Observatory off on the Sheet, and what it found"),
+CELL "SMALL_WATCH_ON": ("TRUE", "UPDATE 1 U2: daily, in the learning run (paused or not, Rs 0), the newest uploads of the channels of SMALL_WATCH_LIST are read (about 2 YouTube quota units a channel); every Short of the last 14 days with 20,000 views or more that is among its channel's 15 most viewed of its newest 50 uploads is filed in tab Small_Watch with its title, length, age and views, goes to the idea bench as proof
+FILE whatifs/manage.py
+def observatory_off_move(st):  """ONE time (23 Dec 2026, its own done cell OBS_OFF_DONE): OBSERVATORY_ON FALSE on his Sheet, where the move of STAGE 1B had set it TRUE. The Observatory
+COMMIT 0a68c04f The topic judge has one exam: 40 same-channel title pairs, 26 to pass
+FILE whatifs/topicgate.py
+def _score(c, run, episode=None, bill=None):  """One run on one card: (its yeses, the rejected line's yeses), or None = void. The rejected line beside it changes with the card and the run; the two
+def _write(status, marks, pairs, rupees, why="", whole=False):
+def _tell(row, was_proven):  """His one line, true at that moment: what the check found and what it changes now."""
+def one(job):          # in its own thread: the cost row's name and the call's price are kept per thread
+FILE whatifs/topicroad.py

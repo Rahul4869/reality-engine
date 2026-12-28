@@ -1,0 +1,51 @@
+COMMIT bfc2eb04 OUTSIDE 3: a break of the simulated life is never lost for its wording
+COMMIT 49073b63 OUTSIDE 4: the card of a changed YouTube rule offers Build fix, with the page's changed sentences as the order
+FILE whatifs/caretaker.py
+def policy_order(items):  """OUTSIDE 4: the order behind "Build fix" on a rule card: what was reported, and the page's changed sentences read by code - only from YouTube's own page, whatever address was named."""
+def ours(s, n): s = scrub(" ".join(str(s or "").split()))[:n]; return "(left out: it reads like an order to a model)" if INJECT.search(s) el
+def _policy_orders():
+def keep_policy_order(items, key):  """The order waits in the cell POLICY_ORDER for his tap, under its card's key (the newest three cards)."""
+def policy_order_kept(key): return bool(_policy_orders().get(key))
+FILE whatifs/core.py
+CELL "POLICY_ORDER": ("", "auto - OUTSIDE 4: the orders behind Build fix on the newest rule cards, as JSON {card key: order}: what was reported and the page's changed sentences"),
+FILE whatifs/facts_watch.py
+def is_rule(what, url, touches=""):  """OUTSIDE 4: a change on AI-made film, disclosure or income (the model's word, or what code recognises on an official page): his to order, never adopted by itself."""
+def _near(sents):  """The sentences on AI, disclosure or earning first, each in its place."""
+def _same(a, b):
+def k(u): p = urlsplit(str(u or "")); return _host(u), p.path.rstrip("/")
+def changed_sentences(url):  """OUTSIDE 4: what an order to the repair bot may rest on -> (how it is known, [sentences]). The live page against its last reading, and what the weekly
+COMMIT 9a5f5477 OUTSIDE 3: a monthly doctor names the faults that come back
+FILE whatifs/checkup.py
+def mask(text):  """The words of a log line without anything private: no link, address, title, id or number. An order is an input of a job on a public repository."""
+def _where(message):  """The last line of our own code in a crash: "whatifs/shorts2.py, function make"."""
+def _span(now):  """(first moment of last month, first moment of this month, its name)."""
+def _silent(start, end):  """The stretches of the month with nothing public, each at least SILENCE_DAYS days (the alarm's own measure): one group, or None."""
+def groups(now=None):  """Last month's warnings, errors, held or broken films and silent stretches, the same thing counted once (its numbers and names masked), worst kind first.
+def add(kind, what, t, job="", where=""):
+def when(v):
+def simulate(root=ROOT, limit_s=3000):  """tools/livesim.py run in the folder it lies in, offline and without a key: {ran, ok, text} (its report, else its last words); {ran: False, why} while the tool is not there."""
+def price_inr(live=True):  """The most one look can cost in rupees: the longest prompt, the longest answer and its whole thinking room, at the dearest model of its chain.
+def _may_pay():  """(ok, why): this month's looks stay under CHECKUP_MAX_INR in all, and the month's growth money and its guard say yes."""
+def _state():
+def _key(g): return KIND + "|" + hashlib.sha1((g["kind"] + g["what"].lower()).encode()).hexdigest()[:12]
+def _day(t): return f"{t.day} {t:%b}"
+def _seen(g): return f"{g['n']} times on {g['days']} days" if g["kind"] != "SILENCE" else f"{g['days']} days in all"
+def _order(g, what, month):  """The words the repair bot gets (builds.request_build). Masked words only; the rules it may not break stand in it."""
+def _card(g, what, month):  """ONE card for one fault; its order waits in CHECKUP_STATE for his tap."""
+def run(life=None, now=None):  """`cli checkup` (workflow Monthly Check: the 2nd, tried again until the 6th). Once a month; never while paused. `life` is what `simulate` gave in the
+def close(line, done, out): set_setting("CHECKUP_STATE", json.dumps(dict(st, line=line, done=done))); return out
+def line():  """The one line on the Videos card of his page: how the last monthly check ended; '' before the first one and while it is switched off."""
+def _answer(row, choice):
+def register():
+FILE whatifs/core.py
+CELL "CHECKUP_ON": ("TRUE", "OUTSIDE 3 (22 Dec 2026): TRUE = on the 2nd of each month (tried again until the 6th, never while paused) last month's warnings, errors, held films and silent days are read (whatifs/checkup.py): code counts what came back, one paid look names at most three faults, each is one card with Build fix; nothing found = one line on your page. FALSE = no monthly check"),
+CELL "CHECKUP_MAX_INR": ("25", "OUTSIDE 3: the most this month's looks of the monthly check may cost in all, in rupees, inside GROWTH_ALLOWANCE_INR; a month in which nothing came back costs 0"),
+CELL "CHECKUP_STATE": ("", "auto - OUTSIDE 3: the last monthly check as JSON {month, done, line, life, orders}"),
+FILE whatifs/silence.py
+def publics(now=None):  """When each film of ours went public (OUTSIDE 3: the monthly check reads them all). A long video by its public status; a Short kept private by the gate
+def last_public(now=None):  """When a film of ours last went public, or None."""
+COMMIT fa47d5f6 OUTSIDE 1, 2: the Worker itself writes to him when GitHub does not run the pipeline, and the way a new Worker reaches Cloudflare is written down
+COMMIT 4f9fcdc0 FOREVER 1, 2, 4, 6: every new card shows the cause and what he can do in the lines his phone shows
+COMMIT 1bd3baa0 FOREVER 7: the page card says what he can do in the lines his phone shows
+FILE whatifs/facts_watch.py
+def one(c): return f"about {TOUCHES[c['touches']]}: {c['what'].rstrip('.')[:220]}."

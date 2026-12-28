@@ -1,0 +1,97 @@
+COMMIT 3566cdfb FILM AGENT A4: the module's docstring in the form the truth check wants
+COMMIT fd83e3e7 FILM AGENT A3: more patience with a busy service, money kept on a late fault, two tests sharpened after a break run (every guard's test seen red)
+COMMIT c9e93475 FILM AGENT A1: the loop of the film agent, its handbook, a strict stand-in for the service and the loop's tests; off as shipped
+FILE whatifs/filmagent.py
+class _Stop(Exception):  """The end of the film, with its code."""
+def __init__(self, code): super().__init__(code); self.code = code
+class _Late(Exception):  """A call that did not come back in its time."""
+def _cell(key, default):  """A cell by its name: this process's own value, else his Sheet when the job holds one, else the job's environment, else the value it ships with, else `default`."""
+def _amount(key, default):
+def on(): return _cell("FILM_AGENT_ON", "FALSE").upper() in ("TRUE", "YES", "1", "ON")
+def usd_of(u, mid):  """The dollars of one answer from its usage block. A cache write whose lifetime is not told counts at the dearer rate."""
+def picture(path, side=LOOK):  """(the image block, its tokens) of a picture file, at most `side` pixels long; (None, 0) when it is no picture."""
+def _block(im, side):
+def _clean(s, names=False):  """A tool's schema without the words JSON Schema does not know: one of them is a 400 for the whole call."""
+def _timed(fn, secs):  """fn() in a thread of its own, given up after `secs`: no tool and no call can hang the film."""
+def go():
+def _text(s): return {"type": "text", "text": s}
+def _short(x, n):
+class Api:  """The one door to Claude: a request, its status, its answer, the seconds the service asks to wait."""
+def send(self, body, timeout):
+class _Quiet:  """The public log. Between shut() and open() everything this process and its children print goes into a private file; only say() reaches the log, and it is given names from a list, numbers, codes."""
+def shut(self, path):
+def say(self, *cells): os.write(self.real[0], ("film agent | " + " | ".join(str(c) for c in cells) + "\n").encode("ascii", "replace"))
+def open(self):
+class Wall:  """The fence of the shell: bubblewrap with every namespace of its own (no network, no other process in sight), an empty environment, the system read-only and only the work folder to write in.
+def __init__(self, wd):
+def _argv(self):
+def run(self, command, secs=SHELL_S):  """One command behind the wall -> {ok, note}: killed whole after `secs`, its output cut to its head and its tail."""
+def _try(self):  """Look from inside for what must not be there: a network, a variable of this job, another process, a file outside the work folder. 'ok' or what was found."""
+class _Film:  """One film: the runner's count, its record, and the talk with Claude."""
+def __init__(self, job, tools, client, clock, sleep, wall, log):
+def minutes(self): return (self.clock() - self.t0) / 60
+def used(self): return {"api_usd": self.usd_api, "machine_usd": self.usd_machine, "minutes": self.minutes(), "calls": self.calls}
+def share(self): u = self.used(); return max(u[k] / s if s > 0 else 1.0 for k, s in self.stops.items())
+def shut(self): return self.share() >= CLOSE_AT  """The stop that is reached, or that the next call would pass by its longest so far; None = go on."""
+def over(self):  """The stop that is reached, or that the next call would pass by its longest so far; None = go on."""
+def say(self, tool, s=0.0, usd=0.0, code="ok", **n):  """One line of the public log and one row of the ledger: the turn, a name from the list, seconds, money, a code, counts."""
+def sums(self): return {"usd_api": round(self.usd_api, 4), "usd_machine": round(self.usd_machine, 4), "calls": self.calls, "minutes": round(
+def write(self, name, what, mode="w"):
+def body(self, messages, out, eye=False):
+def messages(self):  """This page's messages, the cache markers set on copies: the page's first message, the tail of the last call, the tail of this one."""
+def weigh(self, blocks):  """The tokens of blocks the runner wrote, counted a little high."""
+def size(self): return self.weigh(self.first) + sum(w for _m, w in self.live)
+def room(self, body, page):  """The seconds this call may take; its answer cut to what the money still holds. A call that could pass a stop is not made."""
+def ask(self, first=None, out=MAX_OUT, eye=False):  """One answer of Claude: to this page, or to `first`, a talk of one message beside it. A busy service is asked three times; a refused request once more on a fresh page; anything else ends the film with its code."""
+def fresh_eye(self, sheet):  """What a reader who knows only the shot list sees on the sheet of a joined draft: a talk of its own, because a model favours what it is told is its own work."""
+def count(self):
+def new_page(self, note=""):  """A new conversation of one message, written from the runner's record; the tool list is made anew, without pictures and clips once they are closed."""
+def order_book(self):  """Every ask of a machine with its words, its files and the agent's line a take; the oldest words go first when it grows too long."""
+def tool_list(self):  """The tools of this page, always in the same order: a changed list costs the whole cache."""
+def fold(self):  """Is this page over? Its reason, or None."""
+def nudge(self, words):  """A word of the runner at the end of the last message: nothing answered it yet, so nothing earlier changes."""
+def rel(self, p): return os.path.relpath(p, self.wd).replace(os.sep, "/")  """The real path of a file of the work folder, or None: a link that leads out of it is not followed."""
+def inside(self, p):  """The real path of a file of the work folder, or None: a link that leads out of it is not followed."""
+def inward(self, a, there=False):  """The arguments with every file name as the tools gave it. Raises ValueError with a name that leads out of the work folder, or (there) of a picture, clip or sound that does not exist."""
+def outward(self, a):  """The same the other way: names from the work folder."""
+def use(self, name, a):  """A tool of the film -> (ok, usd, code, note, files): it may fail, break, answer nonsense or not come back; the film goes on."""
+def ledger(self, a):
+def save(self, a):
+def finish(self, a):
+def shell(self, a):
+def act(self, b):  """One tool call -> its tool_result block. Everything about it is written into the record here."""
+def words(self, a, files=False):  """The texts inside a call's arguments: its orders' words, or (files) the files it names."""
+def film_of(self, files):
+def draft(self, args, files):  """The film the agent joined itself, kept beside its cut list: if the last join of the runner fails, a saved cut that was joined before is not lost."""
+def play(self):  """The whole film -> its code. Whatever happens, it ends here and not in a trace."""
+def step(self):  """One answer and what it asks for."""
+def refusal(self):  """An answer the safety check stopped: nothing of it is used. Once the shot is asked for in milder words, on a fresh page; then the film goes on without it; a third in a row ends the work."""
+def no_tool(self, why, content):  """An answer with nothing to run (cut short, a broken tool call, only words): dropped whole, and said once or twice before the film ends."""
+def close(self, code):  """The end, whatever the reason: the runner joins the last saved cut; a cut that no longer joins gives way to the one saved before it."""
+def run(job, tools, client=None, clock=time.monotonic, sleep=time.sleep, wall=None):  """Make one film -> {ok, film, saved, usd_api, usd_machine, calls, minutes, tokens_a_call, stop, join, model, ledger}. `ok` = there is a joined file, whatever ended the work; `stop` says what did.
+COMMIT 23ba9a5c FELTK 11: the proof keeps a bought breath beside the takes to be heard before a film is laid with it; the waiting-for-his-scene message has its reason in the join
+FILE whatifs/feltproof.py
+def hear(ep):  """The breath a film may have under it (ordeal.breath, about Rs 1), bought beside this one and laid under nothing: it is heard first, then the cell FELT_BREATH_ON lays it under the next film."""
+COMMIT f9f4bc73 FELTK 10: the other forms leave the code byte for byte as before (a test and a record beside the base), the looks at the states are counted, seven rows of the enforcement table
+COMMIT 961f889d FELTK 5 and 9: his body in the sound (heart by code, one bought breath a film behind FELT_BREATH_ON) and what the ice film taught: one base picture and every state an edit of it, no mark asked of a clip maker, a rise is a sinking clip played backwards, a fall goes into the dark by code, clothes dark and plain in every order, a second round in new words
+FILE whatifs/core.py
+CELL "FELT_BREATH_ON": ("FALSE", "FELTK (23 Dec 2026, FELT_MACHINE): read only for a felt Short of ONE ORDEAL. TRUE = its voice's seller is asked once a film for a take of a man out of breath (about Rs 1), cut into its single breaths and laid under the film by code, harder and harder up to the worst shot; silent in the held second and while his face is under water (whatifs/ordeal.py body). FALSE (as it ships) = his heart 
+CELL "FELT_STATES_ON": ("FALSE", "FELTK (23 Dec 2026, BRIEFS/ICE_LESSONS.md): read only for a felt Short of ONE ORDEAL whose pictures come from the free machines. TRUE = a shot that goes on gets a picture of its own, an edit of the ONE base picture with every mark so far (one picture to read), and its clip starts there; what does not come home goes on from the clip before as with FALSE. And he shoots up = a clip of him si
+FILE whatifs/felt.py
+def score(bed, voice, pl, wd, tl=None, ep=""):  """(bed, voice) as a felt Short mixes them: the bed silent in the held breath and carrying each rung's cue, the voice lower while a cue strikes. The two files as they are for any other Short."""
+FILE whatifs/ordeal.py
+def wet(pl):  """[(from, to)] of the shots in which his face is under water: there no breath is heard, his heart alone."""
+def breathing(fmt): return F.on(fmt) and not S("FELT_LONG_ON", bool) and S("FELT_BREATH_ON", bool)
+def breath(wd, ep):  """The file of the ONE breath take a film buys from its own voice's seller ('' = none: the cell is off, that voice cannot breathe, no money, no answer, nothing in it). Never a second one for the same film."""
+def body(bed, pl, tl, wd, ep):  """The bed's file with his body in it: his heart by code (Rs 0), rising to the worst shot, and his breath when one was bought. No breath is made of noise. Laid before the cues and the held second, which stays silent."""
+FILE whatifs/takes.py
+def stands(): return S("FELT_STATES_ON", bool) and S("FELT_FREE_PICTURES_ON", bool)  """The shot whose own picture is the base of this one: man, place and camera."""
+def _root(pl, s):  """The shot whose own picture is the base of this one: man, place and camera."""
+def _stand(st, pl):  """The shots whose state came home as a picture: each stands on it from here on, and hangs on no clip."""
+def _ahead(pl): q = dict(pl, shots=[dict(s) for s in pl["shots"]]); _stand({"state": {str(s["i"]): 1 for s in _shots(q, ("chain",))} if stan
+def _edits(s): t = KIN.lib()["picture_tries"]; return t["edit_later"] if stands() and s["i"] >= KIN.lib()["opening"]["clips"] else t["edit"]  """Tries of one picture as jobs: a machine makes no more than so many of one job (freemotion.MOST_TRIES)."""
+def _wears(s): g = F.worn_here(s).rstrip("."); return f"He wears {g}." if g else ""
+def move_words(s, k, again=False):  """What the clip maker is asked: his move, what he wears, the kind's own words. again = the one more round: what is seen first, the first of the move alone, and that nothing else comes in - when every try of a
+def _window(n, fps, need, k, chained, followed, start=False, jumps=(), end=False):  """(first frame, frame after the last one, speed) of a take of n frames for a shot of `need` seconds: the middle of what may be shown (the second of most change was no better: PART P's exam), its beginning
+def _dark(f):  """The darkest place in the middle of a frame, as shares of its width and height: where a fall goes."""
+def cut(raw, out, s, W, H, followed=False, chained=False, jumps=(), lead=None, flash=None, alone=False, piece=None, back=False):  """One take as its shot shows it, on the film's own grid (OUT_FPS): the window, the speed, the kind's camera (zoom, look, roll, shake, the blur a cut comes in with), him thrown at the lens (the other clip

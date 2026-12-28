@@ -1,0 +1,84 @@
+COMMIT f07bc176 The stills proof may cost Rs 110, and still runs in a month with less left
+FILE whatifs/core.py
+CELL "STILLS_PROOF_MOST_INR": ("110", "The owner, 22 Dec 2026 ('Raise it to Rs 110'): from 1 January 2027 Flash is listed at twice its December price and the set needs Rs 96.40 (18 looks, Rs 74.57 + the worst one more look Rs 21.83), so at Rs 55 every run refused. A month with less left than this still runs when the whole set fits what is left, and is held to that. His live cell is moved once from 55 (stillsproof.bound110
+CELL "STILLSCAP110_DONE": ("", "auto - the owner, 22 Dec 2026: set once STILLS_PROOF_MOST_INR moved from 55 to 110 where the cell still held 55; any other figure is left and named in one WARN line"),
+FILE whatifs/stillsproof.py
+def _bound_move(st, old, new, stamp):  """ONE time (stamp): his live STILLS_PROOF_MOST_INR moves from `old` to `new`, only where it still holds `old`. Any other figure (one he typed) is left as it is and
+def bound_upgrade(st):  """JOB 55, after manage.stillscap51_upgrade: 51 -> 55 (our own sets in: 18 looks)."""
+def bound110_upgrade(st):  """The owner, 22 Dec 2026 ("Raise it to Rs 110"), after bound_upgrade: 55 -> 110 (the same set at Flash's price from 1 January 2027: Rs 96.40)."""
+def stand_ins():  """The set's shape before any film is made ready (free; nothing is read): enough for size()."""
+COMMIT c7a0fa6b The automatic repair never merges a change to what starts a paid proof
+FILE whatifs/core.py
+CELL "TEXT_CANARY_CAP_INR": ("150", "v12 DRIFT: rupees at most for one candidate model's shadow test (the canary); a test that does not fit it whole is made on its two shortest tasks, held to it call by call"),
+COMMIT c4597e8d A newer Opus is tested inside the same cap, and Fable's own price
+FILE whatifs/core.py
+CELL "FABLE_PRICE_DONE": ("", "auto - when the one-time move of Fable's price ran (10 / 50, version 5.1's, to 8 / 40, version 5.2's; a figure he typed is left alone)"),
+CELL "PRICE_FABLE_IN": ("8", "USD per million input, Claude Fable 5.2 (read on platform.claude.com, 22 Dec 2026)"), "PRICE_FABLE_OUT": ("40", "USD per million output, Claude Fable 5.2"),
+CELL "PRICE_FABLE_CACHE_READ": ("0.025", "cache read share of the Fable input price (0.025x for Fable 5.2)"),
+FILE whatifs/drift.py
+def _call_inr(role, mid, t):  """The most ONE direct call of the shadow test can cost, in rupees: its frozen words in, its whole answer room out (a WATCHING task: the pictures and the thinking room too)."""
+def canary_tasks(role, cur, cand):  """Desk 22 Dec (models), point 4: the golden tasks this shadow test is made on. The whole set where its worst case fits TEXT_CANARY_CAP_INR; else the TWO
+def _purse():  """The money of ONE shadow test as it is booked (core.COST_TAPS). Yields room(inr): True while the money so far and `inr` more stay inside TEXT_CANARY_CAP_INR;
+def room(inr):
+def _short_test(role, cur, cand, tasks, ask):  """The shadow test on canary_tasks' short list: (current rows, candidate rows, look rows), every paid call asked of the purse first."""
+def held(judge, system, prompt, **k):
+FILE whatifs/manage.py
+def fable_price(st):  """ONE time (desk 22 Dec, models): a cell that still holds version 5.1's price gets version 5.2's; a figure he typed is left alone. Returns the cells written."""
+COMMIT d9763f80 The pipeline proves a judge's successor by itself
+FILE whatifs/core.py
+CELL "PROOF_SELF_ON": ("TRUE", "desk 22 Dec 2026: the pipeline starts the paid proof of the film judge or of the stills look by itself (calibrate.yml) - for the successor of a model its maker stopped serving, and for a newer model beside the one in use; inside each proof's own bound and the month's growth allowance, never in a pause. FALSE = only by hand, and a proven model never moves while it is served"),
+CELL "PROOF_AFTER_SHORTS": ("5", "desk 22 Dec 2026: how many Shorts must be public before a NEWER model may be proven beside the proven one (at most one such proof a month over both judges)"),
+FILE whatifs/drift.py
+def hold(role, to, why, newer=False):  """K2: True = a paid proof stands on the role's present model, so an AUTOMATIC move of it is not made (his own 'Go back' is never held). One
+FILE whatifs/models.py
+def proving(): return "_cand" if PROVING else ""      # what a proof run's row carries behind its name while it looks through a candidate (r
+def _suspect(role, mid):  """A model a paid proof stands on answered 'not found' to a direct look: noted on its role; the tick (reproof.tick) asks it once more and replaces it. Never raises."""
+FILE whatifs/reproof.py
+def on(): return S("DRIFT_ON", bool) and S("PROOF_SELF_ON", bool)
+def begin(kind):  """Asked by each step of calibrate.yml before its run (kind: film_judge, stills_look, topic_gate). True = run. JUDGE_MODEL (the input `model`; empty = the hand start, as
+def _as(role, mid):  """`mid` stands for the role inside this block: the proofs' own version() and price lines then read it."""
+def _rows_for(role, version):  """The proof rows of this role written for exactly this version of its judge, the door's and the candidates', in the order written."""
+def _version(role):
+def _good(role, r):  """A row the door would take: a pass, or the film judge's fail on the design part alone (publicdoor.judge_ready)."""
+def _topic_ok(row):  """The topic gate is asked by the same model: where it is in force, the run that proves a new film judge must pass it too."""
+def _starts(role=None):  """The proofs the pipeline started ({role, to, ts, why}), oldest first; one its job gave back in a pause is not counted."""
+def _open_start(role, mid): return next((s for s in reversed(_starts(role)) if s["to"] == mid), None)
+def asked(role, mid, now=None):  """(word, when) of the proof of `mid` for the role: "" never asked, "running", "pass", "fail", or "refused" (it stopped once at Rs 0, before any look)."""
+def carry(role):  """The model in use has a proof of its own (made beside the older one, or from before): its row becomes the door's newest. Called by every move of a model
+def fits(role, mid, room):  """Does the whole proof, at this model's price, fit `room`? The run's own sizing (filmjudge.size_set, stillsproof.size). None = it could not be read."""
+def bound(role):  """The bound that stands in the code for this proof (Rs)."""
+def money_says(role, mid):  """(ok, why) - free: the same questions the run asks before its first look (its room, its set, the money door), so a run that would stop at Rs 0 is not started."""
+def may_upgrade(role, cand, now=None):  """(ok, why): the proof of a NEWER model beside the proven one may be paid for - asked before its shadow test is (drift.hold) and before its start. Only once
+def tick(now=None):  """From manage.tick, outside a pause (every 30 minutes; a role with nothing to prove costs one read of a cell). Returns what it did, "" = nothing."""
+def _newer(role, s, now):
+def _gone(role, s, now):  """The role's model was replaced because its maker stopped serving it, and no proof stands on the new one."""
+def _others(role, cur):  """The other priced models the role could run on, best first, from its maker's list read now (free); None = the list could not be read."""
+def _start(role, frm, mid, why, now):  """One run of calibrate.yml for `mid`, by the road and the token every other start takes (builds.dispatch). Never beside a live or a just started one; GitHub's list
+def _card(role, s, tried):  """His one card, once for each set of models tried: nothing the pipeline may do by itself is left for now."""
+COMMIT fe6c945f A dearer text model must be better and fit the month's plan
+FILE whatifs/core.py
+CELL "TEXT_MAX_PRICE_RATIO": ("1.0", "v12 DRIFT; since 22 Dec 2026: a candidate text model that costs more than this many times the model in use (input or output, at the price of the day) is taken only when its test says better, not just as good, and the month's plan still holds (drift.decide)"),
+FILE whatifs/drift.py
+def _bar(rows):  """(looks, how many of them must be won) of one shadow test: TEXT_CANARY_PASS_LOOKS of six, as a share of the looks its MECHANICAL rows call for."""
+def better(rows):  """Desk 22 Dec (models), THE RULE FOR A DEARER MODEL: the test passed AND the margin is reached by the looks that named the CANDIDATE alone ("same" does
+def _tests_of(role, cur, cand):  """The rows of every shadow test of `cand` against `cur` for the role (Model_Changes, kind "canary"), oldest first."""
+def _too_dear(role, cur, cand, rows):  """Desk 22 Dec (models): why a candidate that passed is not taken yet, "" = it is taken. At the prices of the day: one that costs more must have been better
+COMMIT ea7a50f0 A new model line of a known maker is offered to the role its price fits
+FILE whatifs/core.py
+CELL "GEM_TIER_ALIASES": ("", "PR11 G3b: a new Google tier word and the text role it is a CANDIDATE for, comma-separated word:role (role gem_pro or gem_flash), e.g. ultra:gem_pro - his own word over the code's; empty (since 22 Dec 2026) = a model whose id holds neither pro nor flash is offered to the role its PRICE fits beside the models in use (drift.price_roles)"),
+FILE whatifs/drift.py
+def price_roles(out, use, order):  """Pure, THE RULE: a model is a candidate of a role when its output price lies between the models in use of the role below and of the role above it
+def _first_seen():  """{model line: the day it was first listed} - the "new line" rows of tab Model_Changes (_new_line)."""
+def _day_of(line, seen): return seen.get(line) or next((d for k, d in seen.items() if k and line.startswith(k + "-")), "")
+def dearer(role, cur, cand):  """The candidate costs more than the model in use at the prices of the day (either number, USD a million in or out)."""
+def candidates(role, cur, named, lines, born=None, dead=False):  """The ids a role may be offered now, best first. named = the ids of the role's own family (ranked), lines = {id: line} of the new lines whose price
+def _offer(found, cur, maker, key):  """discover's last step: every text id a list shows that a role could run on gets its price from its maker's own page (free), and each text role is offered
+def _page(maker):  """The maker's own price page, its lines (free, no key; fake mode reads nothing); "" when it cannot be read - then it is asked again at the next look."""
+def _dated(text):  """(price now, (the day it changes, price then) or None) of one cell of Google's list: "$0.75 through December 31, 2026. $1.50 starting January 1, 2027."
+def _google_price(mid, page):
+def _claude_price(mid, page):
+def page_price(mid, page):  """Pure: the row of MODEL_PRICES a maker's own price page gives for one text model id, or None (not listed there, not priced a million tokens, or the page
+def free_price(mid, maker):  """True when the id has a known price, read now from its maker's own page if it had none (written into MODEL_PRICES with its address). Never a paid call."""
+def _line_role(call):  """The text role a paid call of the cost model asks ("text:<task>", "watch:<task>", "video:<role>": costguard.lines' `calls`); "" = none."""
+def extra_month_inr(role, cur, cand):  """Rupees a month a role's work would cost MORE on `cand` than on `cur` at the prices of the day; 0 = no more. The larger of two readings: what the month's
+def plan_holds(role, cur, cand):  """A dearer model is offered and taken only while the money the month's whole plan leaves free (governor.split) carries what it costs more; a plan that

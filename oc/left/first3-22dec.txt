@@ -1,0 +1,24 @@
+COMMIT 90222a01 FIRST3: the judge's own job takes a Short of his own look too (one line in judgejob.py, needs PR 0)
+COMMIT 6250bfaf The film judge runs in the job that made the Short (desk PR 0, 22 Dec)
+FILE whatifs/judgejob.py
+def can_look(): return bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+def _asked(fid):
+def open_films():  """The waiting Shorts a look can still settle: the judge of their form is ready, their stills answer is read, a paid try and a start are left."""
+def here():  """The job that made a Short, and the judge's own job: every waiting film judged now. Nothing is asked where it could not be finished. Never raises."""
+def tick(now=None):  """The tick's sweep of the door. With no ffmpeg on its machine and a film that waits for its looks the sweep only stamps (as in a pause): no judge is
+def start(now=None):  """The tick, after its other starts: one job with ffmpeg for the films that wait. Never while paused, never beside a live or just started run of that
+COMMIT bac4efc8 FIRST3: the first three Shorts by his own look, only if the stills proof failed (cell FIRST3_BY_LOOK, ships FALSE)
+FILE whatifs/core.py
+CELL "FIRST3_BY_LOOK": ("FALSE", "FIRST3 (desk, 22 Dec 2026): TRUE = while the stills proof has FAILED and never passed, up to three form-D Shorts may go public by his own look - each judged in full by the calibrated film judge, its own stills answer a pass, and only by his tap Good on that film (row first3_tap; his silence posts nothing); one PASS of the stills proof shuts it for ever; FALSE = the door as it was, and it 
+FILE whatifs/publicdoor.py
+def _made_short(film_id):
+def by_look(form):  """The road is laid for this form: the switch is TRUE, form D, and the stills proof has a FAIL row and has NEVER passed - one PASS shuts it for ever, whatever model moves later."""
+def first3_taps():  """The films that carry his tap, oldest first, each once - counted from the ledger every time it is asked, so a restart forgets none."""
+def first3(form=None, film_id=""):  """THE RULE: open only while by_look() holds, ONLY the stills half of judge_ready is missing (its reason is stills_proven's own) and fewer than FIRST3_MOST OTHER
+def _first3_full():  """'' while one more Short may be STARTED on this road, else why not (he reads it: VOID_LINE): his card must be able to ask him, taps + films that still wait stay under FIRST3_MOST and the
+def _first3_no(fid, kind):  """'' when a film with an UNPROVEN pass may go on through the door, else why not: a form-D Short, the switch still TRUE, its own stills answer a pass, his tap one of the first three."""
+def first3_good(film_id):  """His Good on a film of this road (touches.eye_good asks it FIRST): his tap is written before anything is sent, so a crash can only use one up. Returns '' to go on
+COMMIT f5a110f6 C2: the wait of the long videos is never told as "Production stopped"
+COMMIT 01cb2cae C2: the early writing of a long video asks the door too
+COMMIT 984e5654 C2: no money on long videos until a judge can pass them
+FILE whatifs/publicdoor.py

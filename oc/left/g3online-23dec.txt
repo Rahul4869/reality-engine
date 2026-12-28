@@ -1,0 +1,29 @@
+COMMIT 49b0cd48 Every tick read the tab Models alone since judgetops: it joins the tick's one request
+COMMIT a91e8c5a The Claude credit is counted until it ends: CREDIT_AHEAD_ON ships TRUE, and a month's count never leans on it
+FILE whatifs/core.py
+CELL "CREDIT_AHEAD_ON": ("TRUE", "PR11 G0b; MENDS 22 Dec 2026 (his standing order 811): ships TRUE, his live cell moved once where it still held FALSE (manage.creditahead_upgrade). TRUE = the month's plan (month_fit, split) and the clips' share (motion_share) count the cover the open Claude credit line will still pay this month - the Claude lines of the videos still to make, for the days of the month inside the line, at m
+CELL "CREDIT_AHEAD_MOVED": ("", "auto - MENDS 22 Dec 2026: set once CREDIT_AHEAD_ON moved from FALSE to TRUE where the cell still held the old default; never runs twice"),
+FILE whatifs/manage.py
+def creditahead_upgrade(st):  """MENDS 22 Dec 2026 point 6 (his standing order 811), ONE time: CREDIT_AHEAD_ON FALSE -> TRUE on his Sheet where the cell still holds the old default."""
+COMMIT 9cb3772a Small numbers: until his Resume every film of ours is an old one, and the writer's digest is made anew at the tick that begins it
+FILE whatifs/dash.py
+def _verdict(v, peers, kind="long", at=None, now=None):  """A few words on a video's views; Waiting when not read yet. TINY NUMBERS: a Short against YouTube's own first test (lifetime.judged) and the hit line, never against our other Shorts.
+def _seen(x):  """(views, when it went public) for the word on a video: of a Short the most public views known at any age (its marks on tab Lifetime; the list shows its 7-day count) and the time the
+FILE whatifs/lifetime.py
+def early(published, kind="short", now=None):  """Is this Short public for under 48 hours - the age both lines are read at? Then it is too early to say, whatever it counts: "not tested" beside 5,000 views on its first day would be untrue."""
+COMMIT 6c03e624 TEACHER T1: a watch thinks at the low level, has room for its answer, and a cut reply is asked once more
+FILE whatifs/models.py
+def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None,
+COMMIT 64305276 A look may wait for half the price where the job's clock can spare it (cell off), and a picture's thinking is booked at its own price
+FILE whatifs/core.py
+CELL "HALF_LOOKS_ON": ("FALSE", "G3c (22 Dec 2026): TRUE = the film judge, the stranger and the looks at a Short's pictures ask Google at half the price first (its tier flex: the same model, an answer in 1 to 15 minutes, it may refuse), only while the job's clock can spare the wait; refused twice or no answer = the same look at the full price. The estimate and every money stop keep the full price; Cost_Log books what the 
+FILE whatifs/models.py
+def half(keep_min):  """G3c (22 Dec 2026): what a look that may be bought at Google's half price (service tier "flex": an answer in 1 to 15 minutes, it may refuse) adds to its call:
+def _half_post(post, body, room, episode, unread):  """G3c: the call at half price, asked again once after a refusal, all of it inside `room` seconds. None = the caller asks the same at the full price (refused
+def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None,
+def post(b, wait): return requests.post(GEM + f"models/{mid}:generateContent", headers={"x-goog-api-key": env("GEMINI_KEY")}, json=b, timeou
+def unread():                                                          # PATCH1 A2 (M5): the request was sent - its input side is on record 
+def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES, half=None):  """v8.2: independent frame check by Gemini Flash (then Pro). images = [(mime, base64 string)]. Returns parsed JSON, or None if no model could answer
+def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_flash", fake=None, max_tokens=2000, think=None, half=None):  """v10 (Outlier Lab): Gemini Flash watches the first `seconds` of a public YouTube video. Parsed JSON, or None (never raises).
+COMMIT d76d2cbb Safe change: the lock is in the sales package, the monthly offer is run under its own packages
+FILE tools/package.py

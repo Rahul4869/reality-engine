@@ -1,0 +1,23 @@
+COMMIT 56f38167 Long videos: the plan marks one person's turn in the middle and names its chapters (desk C1a, 22 Dec)
+FILE whatifs/enforce.py
+def fix_all(script, wbrief, spine, episode, fmt="long", reserve_s=0.0, ps=None, bible=None):  """ONE mandatory rewrite carrying EVERY open retention + marker problem (two separate rewrites could undo each other). Returns (script, issues).
+FILE whatifs/episode.py
+def chapters(timeline, beats_at, first="Intro"):
+FILE whatifs/turnmap.py
+def _beats(bible):
+def _n(beat, i=0):
+def _is(beat, mark): return str(beat.get("turn") or "").strip().lower() == mark
+def _bad_name(name):
+def _tidy(name):
+def chapter_name(beat, i=0):  """The name a viewer reads: the scene's own, else the beat's purpose (a plan written before the turn map), else its number; cut at a word."""
+def big(bible):  """The number of the beat marked turn=big, or None."""
+def plan_issues(bible):  """What is wrong with the plan's turn and its chapter names, in words for the one re-ask; [] = a good plan."""
+def settle(bible):  """A plan with exactly one middle turn and no bad chapter name, made by code: of the marked middle beats (of all middle beats when none is marked)
+def plan(bible, again):  """The bible the film is written from: a plan with a fault is asked for ONCE more (`again(prompt)`), the better of the two goes on, and what is still
+def _range(share, words): return f"between word {round(share[0] * words)} and word {round(share[1] * words)}"
+def writer_brief(bible, words):  """The writer's own lines about the turn: which beat, whose, and the words between which it must begin; '' for a plan without one."""
+def _count(text, bible):  """(spoken words before the big turn's beat, all spoken words), or None: no turn in the plan, or its '## BEAT' heading is not in the script."""
+def place(text, bible):  """Where the person's turn begins, as a share of the spoken words; None = it cannot be told (never a fault)."""
+def off(text, bible):  """How far outside HARD the turn begins (0 = inside it; 1 = it cannot be told)."""
+def script_issues(text, bible):  """For the writers' ONE fix (enforce.fix_all, tag TURN FIX): one instruction when the turn begins outside HARD; [] otherwise."""
+def heard(units, total_s, bible):  """Where the person's turn begins in the narration as it was SPOKEN, as a share of the film (kept in the episode's draw as `turn_at`); None = it

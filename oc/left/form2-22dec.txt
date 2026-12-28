@@ -1,0 +1,52 @@
+COMMIT 9890f31c Form E's share counts toward no strategy decision: the owner's daily brief says what it said before
+COMMIT 74d2a487 Form E's proof never runs the topic gate's proof again; the judge's money line reads as it did for form D
+COMMIT 374d6a2a Form E, task 6: the sample cards (printed, nothing bought), the free frame sheet, the ten-second join
+FILE tools/form2_samples.py
+def even_timeline(sc, slow=None, wps=3.1, head=0.25, gap=0.35):  """A voice timeline before a voice exists: one unit a line, its words evenly spread at the form's pace; `slow` = {line: the seconds it really takes}."""
+def plan(sc, tl):  """The film's plan by the live code (shorts2.plan, then the seat's shape), as shorts2.run makes it."""
+def _shots(name): return plan(TOPICS[name], even_timeline(TOPICS[name]))["shots"]
+def _first_words(shot):
+def first_card(card_id, only=("T1", "T3", "T2")):  """Step "stills": the first picture of each topic, for his eye beside a hit's first frame."""
+def ten_pictures(card_id):  """Step "r1s1": the three pictures of T1's first ten seconds, the later two with the first as their reference (looks.buyer)."""
+def ten_clips(card_id, run):  """Step "r1s2" of the same card: each picture's whole clip, and the two lines in the voice of cell SHORT_VOICE_D. `run` = the id of the ten_pictures run."""
+def _ff(*a): subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *a], check=True)
+def _words(sc, tl, pl, path):
+def frames(out, name="T1"):  """FREE: the frame at each of the four moments as the live caption code draws it, over a plain colour, and the four side by side. Returns the files."""
+def film(folder, out, voice=True):  """FREE: T1's first ten seconds from the files the two card runs bought (`folder`: T1.clip0-2.mp4, T1.voice.wav), the question, the counter and the label
+COMMIT 58f859d1 Form E, tasks 4 and 5: its own judge table beside form D's, its lines in the cost model, its three guards (off)
+FILE whatifs/costguard.py
+def _event(fmt):
+FILE whatifs/filmjudge.py
+def table(form="D"):  """What a Short of `form` is judged by: its own row of JUDGES, else form D's own constants (read when asked)."""
+def _own(form):  """(form,) for a form with a table of its own, () for every other: the arguments its readers are called with."""
+def version(form="D"):  """12 hex digits of everything that makes the judge THIS judge: the gate table, the bar, the question, the role AND the model behind it, the caps and the set.
+def load_set(form="D"):
+def bases(folder=None, form="D"):  """JOB 35 P5: OUR OWN clips the text and the fade plants are made on - the banked form-D sample clips (AI-made, no captions), as [(name, path)] in name
+def code_gates(m, form="D"):  """The names of the gates a film's numbers fail (a number that is missing fails its gate: a check that could not look is not a pass). `form`: its own table (JUDGES)."""
+def failed_measured(m, form="D"):  """The gates a film fails on a number that WAS read (M2 counts these alone: a missing number holds a film, it never proves the judge)."""
+def m1(tops, form="D"):  """M1 (free): every top passes each code gate it has a RECORDED value for. A gate the design gives the tops a range for, but no value of each film's own
+def judge_marks(S_, form="D"):  """Marks M2 to M8 from what the two runs and the pair looks read. S_ = {"tops": {id: {"a": [look, look], "realistic": bool, "design": bool}}, "pairs": [(hit_id, flop_id)], "reads": {id: [look, look]},
+def verdict(m1res, marks, form="D"):  """pass / fail and the printed 'k/n' of every mark. THE DOOR (JOB 33 Y2; JOB 35 P1 and P2, help desk 3 after proving run 3): the run PASSES only on M1, M2,
+def run_bound(form="D"):  """The run's bound: CALIB_MOST_INR, or less when the month's growth allowance (GROWTH_ALLOWANCE_INR, the door's own line) has less left (Rs 1 kept
+FILE whatifs/publicdoor.py
+def own_judge(form):  """True when a form is judged by a table of its own (filmjudge.JUDGES): its proof is its own row, and no other form reads it."""
+def version_of(form=None):  """The version a proof of `form` must be of: that of its own table, else the film judge's one version (_judge_version)."""
+FILE whatifs/shorts2.py
+def _own_family(fmt, b):  """FORM E: is this bench row a premise of the form's own families (its row's "fits")? A row whose family nobody told is not."""
+def plain_form():  """FORM E's place is taken by this form when E may not have it (a winner's follow-up, no premise of its families): the form with the largest share that is no counted event, else form D."""
+COMMIT 6b6bcb72 Form E, task 3: whole clips, the live counter, the question on top from the first frame to the last (off)
+FILE whatifs/shortab.py
+def _edges(beats, units, total):  """Where each scene begins on the real timeline: in the middle of the pause between two lines (the voice job makes one unit a sentence)."""
+def event_plan(sc, tl, fmt):  """FORM E: THE PICTURES OF A COUNTED EVENT, planned by code from the script and the REAL timeline: every scene is ONE whole bought clip of the
+def counter_steps(pl):  """FORM E: the counter as it is drawn: [(start, end, words before, number, words after)], a new one every COUNT_STEP_S from the first frame to the
+def event_report(pl, fmt):  """FORM E: what its plan must hold, before any money ([] = all of it, or another form): every shot a whole moving clip played at most STRETCH_MAX
+def _lined(text, size, most, avail, W, H, m):  """FORM E: (lines, size) - `text` on at most `most` lines at the largest size up to `size` they hold; of equals the fewest lines, the widest one shortest."""
+def event_words(pl, W, H, m, sz):  """FORM E: the words above the picture, all film, one under the other in the band that carries words (TYPE_TOP, EVENT_GAP between two blocks): the QUESTION in at most two lines at
+def say(a, e, style, at, text, an=8, px=x): ev.append(f"Dialogue: 2,{_ts(a)},{_ts(e)},{style},,0,0,0,,{{\\an{an}\\pos({px},{at})}}{text}")
+COMMIT c1d37ca9 Form E, task 2: nobody on screen, the first picture is every later picture's reference (off)
+FILE whatifs/looks.py
+def ready(fmt="D"):  """Why a form-D Short cannot be made with the cells as they are ('' = it can), asked BEFORE its first paid call: the look, the maker of the
+def anchor(fmt, wd):  """What the pictures and clips of a Short are bought with beside their words: form D the figure's sheet (sheet: it raises without one); FORM E the
+def _refs(shot, path):  """FORM E: the reference a picture is bought with. Every later picture: the first one. The first itself: none - or, made again when the others stand
+def one_place(prompt, path, episode, seed=None, w=None, h=None, tail=""):
+FILE whatifs/shortvoice.py

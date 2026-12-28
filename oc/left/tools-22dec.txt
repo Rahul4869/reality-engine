@@ -1,0 +1,118 @@
+COMMIT 0fc68254 TOOLS: the cost model's list names the test of a better maker, the two money modules are protected, the list of tools is up to date
+COMMIT 000974a5 TOOLS 5: every price the plan counts with has a source and a day, is read again free after 45 days, and a rise counts from that day
+FILE whatifs/core.py
+CELL "PRICE_READ_ON": ("TRUE", "TOOLS 5 (22 Dec 2026): every price the plan counts with has a source and a day (whatifs/pricebook.py); one older than PRICE_AGE_D days is read again free on its maker's page in the weekly look at the outside things, a rise counts from that day and he is told once. FALSE = no page is read, every price stays as it is"),
+CELL "PRICE_AGE_D": ("45", "TOOLS 5: a price read longer ago than this many days is read again"),
+CELL "PRICE_READ": ("", "auto - TOOLS 5: the day each price was last read on its maker's page and what the page said"),
+FILE whatifs/makers.py
+def page_price(kind, x, day):  """TOOLS 5: the maker's own page asks `x` times the typed price: counted from `day` as a move of the weekly list is; the list's own figure of today becomes the
+FILE whatifs/pricebook.py
+CELL "ANTH_SEARCH_USD": (ANTH, _U + r"(?:usd )?per 1,000 searches", 0.001), "PRICE_BATCH_DISCOUNT": (ANTH, r"batch api[^$]{0,160}?(\d+) ?(?:percent|%) discount", 0.01),
+CELL "PRICE_STILL_PER_MP": (FAL + "{FAL_STILL_MODEL}", _U + "per megapixel", 1.0), "PRICE_THUMB_USD": (FAL + "{FAL_PREMIUM_MODEL}", _U + "per megapixel", 2.0), "PRICE_CLIP_SOUND_USD_S": (FAL + "{FAL_CLIP_SOUND_MODEL}", _U + "per second", 1.0),
+CELL "PRICE_KLING_USD": (FAL + "{FAL_HERO_MODEL}", ("size",), 5.0), "PRICE_LIVING_USD": (FAL + "{FAL_LIVING_MODEL}", ("size",), 5.0),
+CELL "PRICE_ELEVEN_V4_USD_1K": (FAL + "elevenlabs/tts/eleven-v4", _U + "per 1000 character", 1.0), "PRICE_ELEVEN_TURBO_USD_1K": (FAL + "elevenlabs/tts/eleven-v4-turbo", _U + "per 1000 character", 1.0),
+CELL "PRICE_ELEVEN_SFX_USD_S": (FAL + "elevenlabs/sound-effects/v3", _U + "per second", 1.0), "PRICE_ELEVEN_MUSIC_USD_MIN": (FAL + "elevenlabs/music/v2.5", _U + "per (?:output )?(?:audio )?minute", 1.0),
+def on(): return S("PRICE_READ_ON", bool)
+def _kept():  """Cell PRICE_READ: {price: {"on": the day its page was last read, "said": the page's figure in the count's own unit}}."""
+def _clips():
+def _texts():
+def _day(s):
+def day_of(key):  """The day this price was last read on its maker's page."""
+def book():  """{price: (page, how, per)} of BOOK, the makers the pipeline found itself, every row of the clip table and every price row of one text model."""
+def count(key):  """What the money door counts now, in the same unit as the page's figure."""
+def _claude(text, mid):  """{in, out, read, w5, w1h} of one Claude model in the page's BASE table - known by its five prices: the fast table and the batch table name the same model with two."""
+def _on(words, day):  """The first figure that holds on `day`: the page prints a dated step as '$a through <day>' and '$b starting <day>'."""
+def _section(text, mid):  """What Google's page says of one model: from its id to the next heading, the place that holds its prices."""
+def _google(text, mid, day):
+def _second(text, size):  """USD a second of a clip at one size ('-' = the model has one size), in the three forms the makers write it."""
+def _ids(role, text):  """The model ids a price of a role stands for: the one that answers now, then the one its cells were typed for."""
+def figure(key, text, day):  """What the page says this price is on `day`, in the count's own unit; None = the page does not say it."""
+def put(key, new, day):  """The money door counts with `new` from today."""
+def _row(key, text, day):  """A row with several prices (the clip table, one text model): its dearer figures and its day are written. [(what, old, new)], or None = the page does not say its price."""
+def _name(key):
+def _tell(up, late, now):  """At most two cards: what got dearer (counted already, nothing to do), and - once a quarter - what nobody could read for weeks (one thing to do)."""
+def who(page): return MAKERS.get(page.split("/")[2], page.split("/")[2])
+def probe(now=None, fetch=None):  """Book row C1 (weekly, free): every price older than PRICE_AGE_D days is read again on its maker's page, each page once. The same or cheaper = its day moves, the
+COMMIT 9c75bd37 TOOLS 3, mend: the tick asks fal whether it works again without reaching the offline drawing code (its machine has no ffmpeg)
+FILE whatifs/sellers.py
+def paid(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):  """buy's paid half: the door, the one call, its row, the file. steward.fal_ready asks it by itself: the tick's machine draws no stand-in (no ffmpeg there)."""
+COMMIT 861780fa TOOLS 4: a better maker of a Short's pictures or clips is found, tested once beside the one in use and taken only when at least as good; a voice is only proposed
+FILE whatifs/bettertools.py
+def on(): return S("BETTER_ON", bool)
+def _book():  """Cell BETTER_SEEN: {"seen": {model: [day, why it was not taken]}, "paid": [the days of the tests paid for], "voice": the day of the last word on a voice}."""
+def _keep(b): set_setting("BETTER_SEEN", json.dumps({**b, "seen": dict(sorted(b["seen"].items(), key=lambda x: str(x[1]))[-150:]), "paid": b
+def may_start(role, now):  """(ok, why): one change at a time, asked before a test is paid for. The book of changes decides once it is on the branch (whatifs/changes.py of
+def page_usd(text, job, size=""):  """USD one piece costs at our size, as the maker's own page says it: the DEAREST figure for one picture (or one second of a clip) at our size, and the fee
+def got(what): return [float(x) for x in re.findall(usd + what, t)]
+def _words(p):  """The values an input takes ([] = any)."""
+def _inputs(doc):  """(the input fields, the ones it will not do without) of a model's own document."""
+def _request(job, p):  """({the fixed part of the request, the fields the pictures go in}, "") or (None, why this model cannot do the job)."""
+def read(job, mid, fetch, now_usd):  """(row, "") = this model can do the job at a price inside the scout's price rule; (None, why)."""
+def usd_now(job): return LK.clip_usd() if job == "clip" else LK.plan_usd(job == "figure")
+def _fits(job, more):  """May the month carry a dearer maker? What it adds to every Short of the month's plan stands inside what the plan leaves free."""
+def find(now, fetch, b):  """The first maker of the week that passes every free look: {job, row, now: the maker in use, usd: its price}; None = nobody. Newest first; every refusal is
+def fresh(i):
+def worst_inr(job, usd_cur, usd_new):  """The most one test can cost, in rupees: every piece of both makers and every look at its bound (the sizes the picture eye's own money door counts)."""
+def _piece(kind, text, ep, path, sheet=None, start=None, seed=1):  """One picture or clip of one maker through the sellers' door (money asked, booked); a refusal is that maker's own."""
+class Void(RuntimeError):  """No verdict: a look could not look, or the maker in use failed. The candidate is tested again another week."""
+def _eye(img, shot, ep):
+def _set(paths, ep):
+def _clip_faults(path, start, secs):  """What code can see on one clip: its shape, its length, a picture that stands still, a jump inside it."""
+def _judged(tag, job, kind, ep, wd, sheet, starts):  """One maker's pieces, bought and looked at: {eye: how many a viewer would pass, noes: what the look over all of them says no to, faults, files}."""
+def test(job, row, kind, ep):  """The candidate beside the maker in use `kind`, on the same words: {ok, why}. Raises Void when nobody can say. As good = no fault code can see, as many pieces
+def cur(fn, *a, **k):
+def card(role, frm, to, why):  """The words and the answers of a change of a Short's maker (steward.switch sends them)."""
+def take(job, row, frm, why, now):  """The candidate makes that job's pieces from now on: its row in cell MAKERS_FOUND, then the switch (a row of Model_Changes, one card)."""
+def put_back(role):  """His tap: the maker before this one is back, and this one is never offered again."""
+def voice(now, b):  """A voice is never tested nor switched by itself (his item 874: George speaks every Short). A cheaper commercial voice maker that came since the last word is told, once a quarter at most."""
+def weekly(now=None, fetch=None):  """manage's Sunday block, never in a pause and only when no other paid test ran this week: at most ONE test a week and MONTH_MOST a month, inside the scout's
+FILE whatifs/core.py
+CELL "SCOUT_CATEGORIES": ("image-to-video,text-to-image,image-to-image,text-to-speech", "PR11 G3b; TOOLS 4 (22 Dec 2026): pictures and voices too, his live cell moved once from image-to-video (manage.tools4_upgrade): the fal catalogue categories the weekly scout reads, comma-separated, of image-to-video, text-to-image, image-to-image, text-to-speech; a new entry of another category is written to Tool_Scout with its listed
+CELL "SHORT_FIGURE_KIND": ("pic_google", "TOOLS 4 (22 Dec 2026): the maker of every form-D picture that SHOWS the figure: pic_google (the one that takes his sheet), or a maker the pipeline found, tested beside it and took by itself (cell MAKERS_FOUND holds its row). To go back by hand: write pic_google"),
+CELL "BETTER_ON": ("TRUE", "TOOLS 4 (22 Dec 2026): every week the scout's new models are read (free) for a maker of a Short's pictures or clips that fits the job and stands inside the price rule; one is tested beside the maker in use (whatifs/bettertools.py), taken only when at least as good, one change at a time, told with the way back. A cheaper voice is only told. FALSE = nothing is looked for, tested or taken"),
+CELL "BETTER_TEST_MOST_INR": ("120", "TOOLS 4: the most ONE such test may cost, in rupees, both makers' pieces and every look at their bounds; at most two tests a calendar month and never more than BAKEOFF_CAP_INR each: at most Rs 240 a month"),
+CELL "BETTER_SEEN": ("", "auto - TOOLS 4: which models were looked at and why they were not taken, and the days of the tests paid for"),
+CELL "MAKERS_FOUND": ("", "auto - TOOLS 4: the makers the pipeline found, tested and took: model, price and request of each, as its maker's page and inputs said"),
+CELL "TOOLS4_DONE": ("", "auto - TOOLS 4: when the one-time move let the weekly scout read pictures and voices too"),
+FILE whatifs/looks.py
+def may(job, kind):  """Is `kind` a maker this job may be done by? The typed ones, or one the pipeline found and tested for this very job (TOOLS 4)."""
+FILE whatifs/makers.py
+def found_rows():  """{kind: its row} of cell MAKERS_FOUND: the makers the pipeline found, tested and took by itself (whatifs/bettertools.py); {} when it is empty or unreadable."""
+def learn(kind, row=None):  """A found maker stands in the sellers' table of this process: True, or False when nobody knows it."""
+def forget(kind):  """A maker that lost its test leaves the table again; a typed one never does."""
+FILE whatifs/manage.py
+def tools4_upgrade(st):  """ONE time on a live Sheet (TOOLS 4, 22 Dec 2026): the weekly scout reads pictures and voices beside clips - only where SCOUT_CATEGORIES still holds its old
+FILE whatifs/samplekinds.py
+def add(kind, row):  """TOOLS 4: a maker the pipeline found and tested by itself stands beside the typed kinds: its model, its price and its request are the DATA of `row`
+FILE whatifs/steward.py
+def _log(role, frm, to, why, kind=""):
+def switch(role, to_entry, why, tier="now", kind=""):
+COMMIT a5f308d3 TOOLS 3: naming fal's refusal can never turn 'nothing billed' into 'may be billed'
+COMMIT d2916b3f TOOLS 3: a tool that is out stops a Short before its script, with one card and its own way back
+FILE whatifs/core.py
+CELL "MAKER_STRIKES": ("", "auto - TOOLS 3: how many answers in a row of a maker of the Shorts held no usable file, as JSON; at 2 the next maker takes its work (makers._answered)"),
+CELL "FAL_STOP_AT": ("", "auto - TOOLS 3: when fal last refused the pipeline's account (its balance used up, its key ended); no Short is started on it. Emptied by itself when fal answers again"),
+CELL "FAL_STOP_MIN": ("60", "TOOLS 3 (22 Dec 2026): after fal refused the account no Short starts for this many minutes, then fal is asked again by itself: its balance (free), or one picture of the cheapest maker (under a rupee, paid only when fal works again); 0 = off, every Short tries"),
+FILE whatifs/makers.py
+def _answered(kind, why=""):  """TOOLS 3: a maker whose answers changed their shape is paid and gives nothing: counted a model (cell MAKER_STRIKES), a good answer counts from zero again.
+def _tell(m, hit, until, why=""):
+FILE whatifs/samplekinds.py
+def _purse(r):  """TOOLS 3: fal refused the ACCOUNT, not the job: named, so the sellers' door tells him and the next Short waits before its script is paid."""
+FILE whatifs/sellers.py
+class Busy(RuntimeError):  """TOOLS 3: the seller refuses every order for now (429) or cannot be reached - asked again over BUSY_WAITS; nothing was billed. The Short keeps its script and waits."""
+def _sleep(s): time.sleep(s)
+def _ask(kind, **a):  """samplekinds.call, sent again while the seller is only busy and the job has time; busy to the end: Busy."""
+FILE whatifs/shorts2.py
+def _voice_wait(rec, sc, topic, choice, brk, e, now, what=""):  """THIRD PR T9 (TV-b, ruling A), item 874: the Shorts' voice could not speak this Short - its row keeps the script (column draft: the writers' JSON,
+FILE whatifs/steward.py
+def fal_stopped():  """'' or why no Short is started for fal's account: our own count is empty, or fal refused the account and has not answered since. A pure reading."""
+def fal_ready(now=None):  """(ok, why) before a Short pays anything. No stop on record: nobody is asked. Within FAL_STOP_MIN of a refusal: no. After it fal is asked by itself: the
+FILE whatifs/toolwatch.py
+def george(ask=None):  """(state, note) of the Shorts' voice on fal's listing: there | gone (the version in use, and no newer one) | newer (gone, but a newer one is listed) |
+def _lost_words(note):
+def probe_george(ask=None):  """Book row E1 (daily, free): the voice of the Shorts. A version that is gone while a newer one is listed is no alarm: the next Short tests that one by
+def looks_live():
+def tell(row_id, note):  """The watch book's own card of a row, now (one a week, whoever finds it: the daily look or the start of a Short)."""
+def voice_lost(tested=None):  """'' or why no Short may be started: its voice is off fal's list, so its script would be paid for nothing (free; asked by the tick and again by the Short).
+def short_waits(now=None):  """(word, why) when a tool a form-D Short lives on is out, ("", "") = start. Asked by the tick before a machine is started and by shorts2.run before anything is paid."""
+def fal_left(ask=None):  """(state, USD): money (fal's own balance) | hidden (the key may not see it) | dead (fal takes the key nowhere) | unread. The reply also names the

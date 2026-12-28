@@ -1,0 +1,4 @@
+COMMIT ada14d79 desk curve: the countries and the retention curve of every Short are kept
+FILE whatifs/lifetime.py
+def _report(yt_id, t, now, dimension, metrics):  """ONE call: [[a value of `dimension`, its numbers ...]] over the video's whole life so far; [] = YouTube shows nothing (it leaves out what is under a view
+def _audience(row, age, t, now):  """The changes to a Short's two cells at the newest AUDIENCE_AT mark it reached since its last read: {"country": ..., "curve": ...}, each {mark: [age in days, rows]}.

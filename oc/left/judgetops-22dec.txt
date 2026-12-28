@@ -1,0 +1,48 @@
+COMMIT 1ea6c901 The look at the top Shorts asks as every older request does
+COMMIT f5a2b209 The stills proof may cost at most Rs 100 (the owner's yes)
+FILE whatifs/core.py
+CELL "STILLS_PROOF_MOST_INR": ("100", "desk 22 Dec (TOPS_BRIEF point 4, the owner's yes): Rs 100 - at USD 1.50 / 7.50 a million (a newer model's price, and today's Flash from 1 January 2027) the 18 looks and the worst one more need Rs 96.40, so at 55 the look could not be proven at all; an upper limit, never a target. His live cell is moved once from 55 (stillsproof.bounds_up). Before that, JOB 55 (22 Dec): Rs 55 - with o
+CELL "STILLSCAP100_DONE": ("", "auto - desk 22 Dec: set once STILLS_PROOF_MOST_INR moved from 55 to 100 (the owner's yes) where the cell still held 55; any other figure is left and named in one WARN line"),
+FILE whatifs/stillsproof.py
+def _bound_move(st, old, new, stamp):
+def bounds_up(st):  """Desk, 22 Dec 2026 (the owner's yes): 51 -> 55 (bound_upgrade), then 55 -> the cell's default of Rs 100, each ONE time and only where the old figure still stands. Called wherever
+COMMIT c757694c A family name nobody knows: a picture or voice model gets one card
+FILE whatifs/drift.py
+def _offer_av(found, cur):  """Desk, 22 Dec 2026 (C3): a picture or voice model of a family nobody knows is offered to the role of its KIND, as its maker's own page says beside its price (free), the cheapest
+def _av_price(mid):
+def _google_cells(mid, page):  """(what goes in, what comes out, the cache's lines) of a model's own section on Google's list, its Standard table; None = not there, or not priced a million tokens."""
+def kind_of(mid, page):  """Pure (desk, 22 Dec 2026, C3): what a Google model ANSWERS with, by the words its maker sets beside its output price: "text", "picture", "voice" (text in, only sound out) or
+def _google_price(mid, page):
+COMMIT 23b3d8cd The topic gate never stops all making, and is proven again by itself
+FILE whatifs/reproof.py
+def _topic(now):  """Desk, 22 Dec (A2): the topic gate was proven once and is not in force now - its word is advice meanwhile and nothing stops. One run of its own step (mode "topic") for the model
+FILE whatifs/topicgate.py
+def asked_model():  """The model that really answers for JUDGE_ROLE: the first of its chain (models.CHAINS), the film judge's own. Desk, 22 Dec (A2): the version cannot name it - JUDGE_ROLE has no
+def rows_of(mid):  """The proving runs' rows for this model, in the order written: those that name it - a candidate's too, once it is the model in use (reproof) - and those from before a row
+def judged(r):  """Did this run judge the gate? The money door's no and an hour without titles are none (status void; before 22 Dec 2026 both were written as a fail)."""
+def in_force():  """THE question every caller asks (desk, 22 Dec 2026, A2): does the gate hold and pass topics now? Only while it is ready(). Never proven, or proven once and not ready now (its model
+COMMIT 3cb302ef A top Short its owner deletes no longer stops the publish gate
+FILE whatifs/core.py
+CELL "JUDGE_TOPS_ON": ("TRUE", "desk 22 Dec 2026: one free look a week says which of the top Shorts the film judge names are still public on YouTube; a gone one is skipped and the next of the set, then a spare (data/judge_spares.json), stands in; with fewer than five left no Short is started. FALSE = the five as typed, never looked at"),
+CELL "JUDGE_TOPS_STATE": ("{}", "auto - desk 22 Dec 2026: the last look at the film judge's top Shorts (at, tried, and the ids that are gone with the day first seen); written by judgetops.look"),
+FILE whatifs/filmjudge.py
+def beside(top, ours_first):  """One pair look of our film and this top (who it chose; None = void). None too, and nothing bought, when it could take the film past what the door was asked for (most)."""
+def ask(i):  """Look i of the publish gate: top by top, ours shown first and then the top shown first. Desk 22 Dec (A1): void because that top is gone from YouTube (asked free) - the
+FILE whatifs/judgetops.py
+def on(): return S("JUDGE_TOPS_ON", bool)
+def spares():  """The spare tops in their order (data/judge_spares.json); [] when the file cannot be read (the set's own tops then stand alone, as before)."""
+def _state():
+def gone():  """The ids the last look that was read found not public (a film that cannot be seen by everybody cannot be seen by the judge); none while the cell is FALSE."""
+def _watched():  """Every film of the set (tops, changed design, pairs) and every spare: {id: channel}."""
+def _public(ids):  """{id: is it public} from ONE free videos.list (part status: one unit of the day's 10,000, the pipeline's own sign-in); None when it was not read - and when
+def look(now=None):  """One free look at every film the judge names, now. True when it was read: the cell then holds what is gone, and he is told ONCE of each film that fell out."""
+def weekly(now=None):  """From manage.tick, before it starts anything: a look when the last one read is LOOK_DAYS old. None = not due."""
+def _tell(new, films, day):  """His one line for the tops and spares that fell out at this look (the pairs only prove the judge: the log's line)."""
+def usable():  """The tops a film may be set beside, best first: the set's own in their order, then the spares, without those that are gone (cell FALSE: the set as typed)."""
+def instead(vid, used, now=None):  """A pair look beside `vid` gave no answer. Is it gone - asked free, now? Then the next usable top that is not in `used`. None = it is still public, the read failed
+def for_proof(js, now=None):  """(the set without its gone films, their ids) for the judge's own proof (filmjudge.calibrate), after a free look now (one that failed: what was known). A pair
+FILE whatifs/publicdoor.py
+def tops_ready():  """(ok, why) - desk 22 Dec (A1): enough of the judge's top Shorts (the set's, then the spares: judgetops.usable) are still public for the publish gate. Not enough: no
+COMMIT c7a0fa6b The automatic repair never merges a change to what starts a paid proof
+FILE whatifs/core.py
+CELL "TEXT_CANARY_CAP_INR": ("150", "v12 DRIFT: rupees at most for one candidate model's shadow test (the canary); a test that does not fit it whole is made on its two shortest tasks, held to it call by call"),
