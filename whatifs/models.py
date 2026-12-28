@@ -1684,7 +1684,7 @@ def _batch_close(bid, headers, episode=None, custom=""):
 VISION_ROLES = ("gem_flash", "gem_pro", "gem_flash")      # ask_vision's roads, in order: Flash, then Pro, then Flash again (JOB 52: the stills proof asks Flash alone)
 
 @_one_look
-def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES):
+def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES, think=None):
     """v8.2: independent frame check by Gemini Flash (then Pro). images = [(mime, base64 string)]. Returns parsed JSON, or None if no model could answer
     (the caller then reports 'vision check unavailable' and carries on: a missing judge never blocks and never fakes a pass). roles = the roads tried in order
     (VISION_ROLES; JOB 52: the stills proof passes its one role, so a failed call is None, never another model)."""
@@ -1697,7 +1697,7 @@ def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES):
     gone = set(); _CALL.down = ""                              # the models whose answer was lost: the same look is not bought of them twice (core.lost)
     for role in roles:
         if role in gone: continue
-        try: return parse_json(_gemini(role, system, prompt, 4000, 0.1, False, True, images=images, episode=episode))
+        try: return parse_json(_gemini(role, system, prompt, 4000, 0.1, False, True, images=images, episode=episode, think=think))
         except Exception as e:
             if lost(e): gone.add(role)
             _CALL.down = str(e)[:300]                          # why this thread's look had no answer (vision_down)
@@ -1732,7 +1732,7 @@ def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_f
             parts = [{"inlineData": {"mimeType": mime, "data": _b64(youtube_url)}}, {"text": prompt}]
             return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, parts=parts, think=think,
                                       video=(None, 0, "low")))      # the parts are sent; the third member asks LOW media resolution (whatifs.stranger prices its frames at it)
-        return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, video=(youtube_url, seconds, "low" if low else None, tail) if tail else (youtube_url, seconds, "low") if low else (youtube_url, seconds)))
+        return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, video=(youtube_url, seconds, "low" if low else None, tail) if tail else (youtube_url, seconds, "low") if low else (youtube_url, seconds), think=think))
     except Exception as e: _CALL.down = str(e)[:300]; log(f"video look failed: {str(e)[:160]}", "WARN", episode); return None
 
 def ask_sheet(system, prompt, youtube_url, seconds=60):

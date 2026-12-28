@@ -140,9 +140,14 @@ def voice_inr(sec, cheap=False, most=False):
     return EL.voice_inr(float(sec), EL.model_id("turbo" if cheap else "v4")) * ((1 + max(0, S("TTS_RETAKES", int))) if most else 1)
 
 def look_inr(sec, most=False):
-    """One look of the check at a film of `sec` seconds: as one of the long films' judge (filmjudge._worst_inr); most = all its looks of one verdict (setjudge.looks_inr)."""
-    from whatifs import filmjudge as FJ, setjudge as SJ
-    return SJ.looks_inr(sec) if most else FJ._worst_inr(sec)
+    """The comic check's own look at a film of `sec` seconds: its stills (first road only, or every road at most) and one watch of the whole film."""
+    from whatifs import comiccheck as CC
+    return CC.stills_inr(first=not most) + CC.watch_inr(sec)
+
+def door_inr(sec, full=False):
+    """The door's judge at a film of `sec` seconds: one watch when its bytes were already checked; full = both looks of the check when they differ."""
+    from whatifs import comiccheck as CC
+    return look_inr(sec, most=True) if full else CC.watch_inr(sec)
 
 def _painted_counting(p=None):
     """Do the prices reckon a painted film: the cell PAINTED_ON, and this film has not taken the way back (its paper's painted_fallback)."""
@@ -179,7 +184,7 @@ def writing_inr(no8=False, most=False, ahead=False):
     return round(total, 2)
 
 ORDER = ("script", "voice", "pictures", "check", "door")
-ORDER_S = (540.0, 600.0)        # Job 80: the paper is ordered at so many seconds (comicwrite.order_s); before there is a voice the plan reckons with the top of it (the hold stays SECONDS)
+ORDER_S = (500.0, 540.0)        # Job 80: the paper is ordered at so many seconds (comicwrite.order_s); before there is a voice the plan reckons with the top of it (the hold stays SECONDS)
 PICTURES_LEAST = 10             # a cut for the money takes the pictures from COMIC_PICTURES_MOST down to so many, the places seen for the shortest time first (they are drawn flat)
 SKINS_LEAST = 7                 # ... and the painted places of a stage film down to so many, the places seen for the shortest time first (they stay flat drawn); never fewer for a second plot
 LOUD_LEAST = 2                  # the loud thumbnail pictures stand at least so many; the third is the cut that falls after the skins
@@ -255,7 +260,8 @@ def rest_inr(p, after):
     gate asks it at its most, and every optional gate before it reserves it at most)."""
     i = ORDER.index(after) if after in ORDER else -1; plan = i < 0
     w, v, n, looks = _left(p, after); f = p.get("flags") or {}; sec = float(p.get("seconds") or ORDER_S[1])
-    per_look = look_inr(sec) if (plan or i == 1 or (i == 3 and not p.get("loud_buying"))) else look_inr(sec, most=True)
+    check_left = 0 if p.get("verdict") or i >= 3 else 1; door_left = 0 if p.get("door") or i >= 4 else 1
+    check_part = check_left * look_inr(sec, most=not (plan or i == 1)) + door_left * door_inr(sec)
     half = half_picture_on(p)
     pics = n * picture_inr() if (plan or i == 1) else 0.0
     if _painted_counting(p) and i < 2:
@@ -266,7 +272,7 @@ def rest_inr(p, after):
     loud_part = (_loud_left_inr(p, least=(i == 2)) if (plan or i in (2, 3)) else 0.0) * g
     return ((writing_inr(f.get("no8"), ahead=_ahead(p)) + _plot_inr(p) if w else 0.0)
             + (voice_inr(sec - float(p.get("silent") or 0), f.get("cheap"), most=not plan) if v else 0.0)
-            + pics + skins_part + loud_part + looks * per_look)
+            + pics + skins_part + loud_part + check_part)
 
 def _plot_inr(p):
     from whatifs import comicwrite as CW
@@ -286,7 +292,7 @@ def _two_rest(p):
     if S("PAINTED_ON", bool) and _painted_counting(p):
         from whatifs import costguard as CG
         sheets = next((float(x["inr"]) for x in CG.paid_steps("long", pictures=SKINS_LEAST, half=half) if x["key"] == "painted_sheets"), 0.0)
-    return (w + voice_inr(sec - float(p.get("silent") or 0), f.get("cheap")) + 2 * look_inr(sec)
+    return (w + voice_inr(sec - float(p.get("silent") or 0), f.get("cheap")) + look_inr(sec) + door_inr(sec)
             + skins * g + pics * g + loud * g + sheets)
 
 def _two_month(p):
@@ -312,7 +318,8 @@ def plan_inr(sec=None, no8=False, pictures=None):
     sec = float(sec or ORDER_S[1]); n = pictures_most({}) if pictures is None else pictures
     by = {x["key"]: x for x in CG.paid_steps("long", seconds=sec, pictures=n, no8=no8)}
     pics_line = by.get("pictures") or by.get("painted_sheets") or {"inr": 0.0}      # while painted sheets stand, their line carries the pictures step
-    out = {"writing": writing_inr(no8), "voices": by["voices"]["inr"], "pictures": pics_line["inr"], "second look": by["looks"]["unit_inr"], "door's look": by["looks"]["unit_inr"]}
+    look = by["looks"]; check_us = float(look.get("check_inr", look["unit_inr"])); door_us = float(look.get("door_inr", look["unit_inr"]))
+    out = {"writing": writing_inr(no8), "voices": by["voices"]["inr"], "pictures": pics_line["inr"], "second look": check_us, "door's look": door_us}
     return dict(out, all=round(sum(out.values()), 2))
 
 def price_inr(p):
@@ -685,6 +692,7 @@ def speak(p, lines, wd, people=(), now=None):
     import contextlib, numpy as np, soundfile as sf
     from whatifs import steward as STW, storyvoice as SV, voice as V
     runs = pieces(lines); cast = _cast(lines, people); units, waves, at, rate, zero = [], [], 0.0, 0, {}; words = lambda k: sum(len(lines[i]["say"].split()) for r in runs[k:] for i in r) / ST.WPS
+    def piece_words(k): return sum(len(lines[i]["say"].split()) for i in runs[k]) / ST.WPS
     quiet = {i: s for i, l in enumerate(lines) if (s := silence(l)) is not None}
     def after(i):      # the silent lines that follow line i (-1 = that open the film)
         k = i + 1
@@ -700,7 +708,9 @@ def speak(p, lines, wd, people=(), now=None):
         if not os.path.exists(js):
             SF._clock(MINUTES["voice"])
             if p.get("step") == "speaking": _voices_hold(p, [lines[i] for i in run], [lines[i] for r in runs[k + 1:] for i in r] + second(lines) + chorus(lines), people)
-            else: _pays(p, f"the voices from piece {k + 1}", lambda q: voice_inr(words(k), (q.get("flags") or {}).get("cheap"), most=True), "voice")
+            else:
+                cur = piece_words(k); later = max(0.0, words(k) - cur)
+                _pays(p, f"the voices from piece {k + 1}", lambda q: voice_inr(cur, (q.get("flags") or {}).get("cheap"), most=True) + voice_inr(later, (q.get("flags") or {}).get("cheap")), "voice")
             _sent(p, f"voice{k}")
             try:
                 with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else contextlib.nullcontext()):
@@ -1916,7 +1926,7 @@ def make(p, wd, now, have=None):
         if not kept.get("file"): _away(p, "drive", f"The comic film '{p['title']}' waits: Google Drive did not keep its finished file. It tries again by itself.", now); raise Waits("Drive did not keep the finished film: the next job tries again")
         store().update("Specials", "id", p["id"], {"status": DOOR.NO_VERDICT, "sec": round(v["seconds"], 1), **kept}); p["mastered"] = int(p.get("again") or 0); _keep(p)
     if DOOR.verdict(p["id"])[0] == "void":                                                             # 9. THE DOOR'S JUDGE: only it writes a pass (publicdoor.sweep, for format comic setjudge's own branch)
-        p["step"] = "door"; _pays(p, "the door's look", look_inr(v["seconds"], most=True), "door"); _sent(p, "door"); DOOR.sweep(now, only=p["id"]); p["door"] = True; _back_in(p)
+        same = rec.get("looked") == REL.sha(at("film.mp4")); p["step"] = "door"; _pays(p, "the door's look", door_inr(v["seconds"], full=not same), "door"); _sent(p, "door"); DOOR.sweep(now, only=p["id"]); p["door"] = True; _back_in(p)
     said = DOOR.verdict(p["id"])[0]
     if said == "void": p["door"] = False; _keep(p); raise Waits("the door's judge gave no verdict yet: the next job asks again")
     if said != "pass":

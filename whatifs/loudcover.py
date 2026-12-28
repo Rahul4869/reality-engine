@@ -411,7 +411,7 @@ def make(p, script, wd, ref=None):
                 to_order.append((n, idea, part, fname, ""))
         if to_order:
             try:
-                CF._pays(p, f"{len(to_order)} loud covers", len(to_order) * CF.picture_inr(), "check")
+                CF._pays(p, f"{len(to_order)} loud covers", len(to_order) * CF.picture_inr() * (0.5 if CF.half_picture_on(p) else 1.0), "check")
             except Exception as e:
                 log(f"loud covers for {p.get('id')}: no pictures are bought ({scrub(e)[:140]})", "WARN", p.get("id")); money_stop = True; to_order = []
             for n, idea, part, fname, fault in to_order:
@@ -461,7 +461,7 @@ def make(p, script, wd, ref=None):
         candidates[at] = rc; look([rc], f"loud_sheet{c['n']}b.jpg")
     if retry_order:
         try:
-            CF._pays(p, f"{len(retry_order)} loud covers again", len(retry_order) * CF.picture_inr(), "check")
+            CF._pays(p, f"{len(retry_order)} loud covers again", len(retry_order) * CF.picture_inr() * (0.5 if CF.half_picture_on(p) else 1.0), "check")
         except Exception as e:
             log(f"loud cover retries for {p.get('id')}: no pictures are bought ({scrub(e)[:140]})", "WARN", p.get("id")); retry_order = []
         for at, c, part, fname, fault in retry_order:

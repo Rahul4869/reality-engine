@@ -466,27 +466,29 @@ def _see(page_path, prompt, episode=None):
     import base64
     from whatifs import models as M
     with open(page_path, "rb") as f: img = base64.b64encode(f.read()).decode()
-    a = M.ask_vision(LOOK_SYSTEM, prompt, [("image/jpeg", img)], episode)
+    from whatifs import filmjudge as FJ
+    a = M.ask_vision(LOOK_SYSTEM, prompt, [("image/jpeg", img)], episode, think=FJ.THINK_TOK)
     return dict(STANDIN) if M.FAKE else a
 
 def _watch(small, prompt, seconds, episode=None):
     """The default road of the whole film: models.ask_video, sent inline."""
     from whatifs import models as M
-    return M.ask_video(LOOK_SYSTEM, prompt, str(small), seconds=int(seconds), episode=episode, role=WATCH_ROLE, fake=dict(STANDIN), max_tokens=WATCH_TOK)
+    from whatifs import filmjudge as FJ
+    return M.ask_video(LOOK_SYSTEM, prompt, str(small), seconds=int(seconds), episode=episode, role=WATCH_ROLE, fake=dict(STANDIN), max_tokens=WATCH_TOK, think=FJ.THINK_TOK)
 
-def stills_inr():
-    """The most the page look can cost: each road models.ask_vision may take, the page in, its whole room out."""
-    from whatifs import models as M
+def stills_inr(first=False):
+    """The most the page look can cost: each road models.ask_vision may take, the page in, its whole room out; first = its first road alone."""
+    from whatifs import filmjudge as FJ, models as M
     tin = M._gem_in_most(LOOK_SYSTEM, STILLS_Q, images=[("image/jpeg", "")]); most = 0.0
-    for role in M.VISION_ROLES:
-        pin, pout = M._gem_prices(role, M.model(role))[:2]; most += (tin * float(pin) + (4000 + M.THINK_ROOM) * float(pout)) / 1e6
+    for role in (M.VISION_ROLES[:1] if first else M.VISION_ROLES):
+        pin, pout = M._gem_prices(role, M.model(role))[:2]; most += (tin * float(pin) + (4000 + FJ.THINK_TOK) * float(pout)) / 1e6
     return most * S("USD_INR", float)
 
 def watch_inr(seconds):
     """The most the look at the whole film can cost: its seconds at LOW (STRANGER_VIDEO_TOK_S a second) and the words in, its whole room out."""
-    from whatifs import models as M
+    from whatifs import filmjudge as FJ, models as M
     pin, pout = M._gem_prices(WATCH_ROLE, M.model(WATCH_ROLE))[:2]; tin = float(seconds) * S("STRANGER_VIDEO_TOK_S", float) + (len(LOOK_SYSTEM) + len(WATCH_Q)) // 3
-    return (tin * float(pin) + (WATCH_TOK + M.THINK_ROOM) * float(pout)) / 1e6 * S("USD_INR", float)
+    return (tin * float(pin) + (WATCH_TOK + FJ.THINK_TOK) * float(pout)) / 1e6 * S("USD_INR", float)
 
 def read_look(a, key, most):
     """[(number, what)] of what an answer names as broken; None = it cannot be read. Only "broken" is read: an answer that only praises adds nothing."""

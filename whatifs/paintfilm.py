@@ -607,7 +607,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             else:
                 to_order.append((sh, trial, 0, ""))
         if to_order:
-            need = len(to_order) * PB.sheet_inr()
+            need = len(to_order) * PB.sheet_inr() * (0.5 if CF.half_picture_on(p) else 1.0)
             figures = sum(1 for x in to_order if x[0].get("kind") in PB.FIGURE_KINDS)
             if figures:
                 try:
