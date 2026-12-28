@@ -5,7 +5,7 @@ from whatifs import comiccheck as CC, core, paintplan as PP, paintfilm as PF, vi
 
 def _sheet(sid, kind, of, fields):
     return {"id": sid, "kind": kind, "of": of, "look": f"{of} as plainly seen", "ground": "none" if kind == "place" else "green",
-            "fields": [{"name": n, "text": t} for n, t in fields]}
+            "fields": [{"name": n, "text": t + (", seen from the side" if kind == "figure" and "behind" not in t else "")} for n, t in fields]}
 
 
 SHEETS = [

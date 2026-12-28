@@ -33,7 +33,7 @@ def clean_paint():
 
 def _sheet(sid, kind, of, look, names):
     return {"id": sid, "kind": kind, "of": of, "ground": "green", "look": look,
-            "fields": [{"name": n, "text": f"{n} shown plainly"} for n in names]}
+            "fields": [{"name": n, "text": f"{n} shown plainly, from the side"} for n in names]}
 
 
 GOOD_SHEETS = {"sheets": [
@@ -179,7 +179,7 @@ def paint_sheet(path, text, bad=()):
         for i in range(4):      # a figure sheet is one row of four tall fields (paintplan's layout row), not a 2x2 grid
             _figure_row(d, i * 200, coat)
         if ("figure of ana" in text and "ana" in bad) or ("figure of ben" in text and "ben" in bad):
-            d.rectangle([330, 150, 470, 190], fill=(30, 30, 200))     # across the seam: the field edge check fails
+            d.rectangle([330, 20, 470, 430], fill=(30, 30, 200))      # half a side across the seam: the field edge check fails, on the second order too (a torn end under a third of the side fades out there)
     im.save(path)
     return path
 

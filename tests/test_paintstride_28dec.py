@@ -15,7 +15,7 @@ STRIDE_NAMES = ["mother_stride_land", "mother_stride_low", "mother_stride_push",
 
 def _sheet(sid, kind, of, look, pairs, layout, **kw):
     d = {"id": sid, "kind": kind, "of": of, "look": look, "layout": layout,
-         "fields": [{"name": n, "text": t} for n, t in pairs]}
+         "fields": [{"name": n, "text": t + (", seen from the side" if kind == "figure" and "behind" not in t else "")} for n, t in pairs]}
     d.update(kw)
     return d
 
@@ -268,4 +268,4 @@ def test_old_plans_byte_for_byte(setting):
     shot2 = {"n": 1, "secs": 3, "camera": "push", "words": "ana", "light": True, "hits": [],
              "layers": [{"place": "yard_as"}, {"alive": "ana_stand", "size": "whole", "at": "centre"}]}
     got2 = hashlib.sha256(json.dumps(PP.plan(shot2, files), sort_keys=True).encode()).hexdigest()
-    assert got2 == "4f3dea3153dcd3a6ec05a895e8a0665817917fc2e54ad4d5fa235c345a722309"
+    assert got2 == "04f5fbfc5b5a0ade6710b05c25c52a78ff72db2a0caa11ecc9b9316b35e81056"      # 29 Dec 2026: the light of a shot is soft (k .12, no white column over a face)

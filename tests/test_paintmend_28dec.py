@@ -39,7 +39,7 @@ def clean_paint():
 
 def _sheet(sid, kind, of, look, names):
     return {"id": sid, "kind": kind, "of": of, "ground": "green" if kind != "place" else "none", "look": look,
-            "fields": [{"name": n, "text": f"{n} shown plainly"} for n in names]}
+            "fields": [{"name": n, "text": f"{n} shown plainly, from the side"} for n in names]}
 
 
 GOOD_SHEETS = {"sheets": [

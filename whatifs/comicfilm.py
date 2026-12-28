@@ -345,7 +345,8 @@ def price_inr(p):
 def _out(fid):
     """What the open orders of this film may cost (tab Orders_Out): an order that a killed job left out is counted at its highest price until it is booked."""
     from whatifs import outbook as OB
-    return sum(OB._inr(r) for r in OB._open() if r.get("item") != OB.FILM and str(r.get("episode_id") or "").split("|")[0] == fid)
+    return (sum(OB._inr(r) for r in OB._open() if r.get("item") != OB.FILM and str(r.get("episode_id") or "").split("|")[0] == fid)
+            + sum(OB._inr(r) for r in OB.open_pics() if str(r.get("episode_id") or "").split("|")[0] == fid))
 
 def _had(fid): return _spent(fid) + _out(fid)
 

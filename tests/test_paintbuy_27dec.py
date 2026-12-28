@@ -152,7 +152,7 @@ def test_four_good_fields_are_cut_keyed_and_the_ground_is_gone(tmp_path):
 
 def test_a_figure_crossing_its_field_fails_the_edge_check(tmp_path):
     rec = _cut(tmp_path, _crossing(str(tmp_path / "cross.png")), _sheet(sid="cross"))
-    assert not rec["ok"] and any("cross" in x or "edge" in x for x in rec["faults"])
+    assert not rec["ok"] and any("cross" in x or "edge" in x or "pieces" in x for x in rec["faults"])      # 28 Dec: a loose bar over the seam goes to the nearer body and is no part of it
 
 
 def test_a_green_coat_on_magenta_is_figure_not_ground(tmp_path):
@@ -235,7 +235,7 @@ def test_a_failed_sheet_is_ordered_once_more_with_the_fault_named(tmp_path):
                          buy=_fake_buy(calls, [bad, good]), pays=lambda need: True, look=_sheet_look(True))
     assert rec["ready"], rec
     assert len(calls) == 2 and calls[1]["text"].startswith(_sheet(sid="retry")["text"])
-    assert ("edge" in calls[1]["text"] or "cross" in calls[1]["text"]) and calls[1]["text"] != calls[0]["text"]
+    assert any(w in calls[1]["text"] for w in ("edge", "cross", "pieces")) and calls[1]["text"] != calls[0]["text"]
     assert rec["same"] is True and rec["points"] and len(rec["used"]) == 4
 
 

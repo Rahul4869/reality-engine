@@ -89,7 +89,7 @@ def test_half_price_sheets_wait_for_the_same_beings_reference(painted, monkeypat
             raise SL.PictureLater("out")
         Path(path).write_bytes(b"sheet")
 
-    def cut(path, sheet, out_dir, fid):
+    def cut(path, sheet, out_dir, fid, last=False):
         fields = []
         for field in sheet["fields"]:
             name = field["name"]

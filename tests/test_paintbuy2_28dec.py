@@ -170,12 +170,12 @@ def test_six_layout_three_by_two(tmp_path):
             assert im.size == (400, 400)
 
 
-def test_grid_layout_stays_two_by_two_and_a_crossing_figure_still_fails_in_a_row(tmp_path):
+def test_grid_layout_stays_two_by_two_and_a_wide_figure_in_a_row_is_cut_round_its_own_body(tmp_path):
     rec = _cut(tmp_path, _grid(str(tmp_path / "grid.png")), _sheet(sid="grid", layout="grid"))
     assert rec["ok"] and [f["name"] for f in rec["fields"]] == ["front", "three", "side", "back"]
     crossed = _cut(tmp_path, _row(str(tmp_path / "cross.png"), cross="row"),
                    _sheet(sid="cross", layout="row"))
-    assert not crossed["ok"] and any("edge" in x or "cross" in x for x in crossed["faults"])
+    assert crossed["ok"], crossed["faults"]      # 28 Dec: a wide deed over its field's line is whole and its neighbour is not in it (test_paintdeeds_28dec); one that touches the picture's border still fails
 
 
 def _fake_larger(calls):
@@ -232,13 +232,13 @@ def test_every_later_sheet_of_a_being_is_ordered_with_one_field_of_the_first(tmp
     faces = PB.sheet_ready(ep, _sheet(sid="hero_faces", kind="faces", of="Hero"), wd,
                            buy=buy, pays=lambda need: True, look=_look(True))
     assert faces["ready"], faces
-    assert [str(r) for r in calls[1]["refs"]] == [first["fields"][0]["file"]]
+    assert [str(r) for r in calls[1]["refs"]] == [os.path.splitext(first["fields"][0]["file"])[0] + ".shown.jpg"]
     assert SENTENCE in calls[1]["text"]
     move_names = ("stand", "walk1", "walk2", "jump", "kneel", "run")
     move = PB.sheet_ready(ep, _sheet(sid="hero_move", kind="move", layout="six", names=move_names, of="Hero"), wd,
                           buy=buy, pays=lambda need: True, look=_look(True))
     assert move["ready"] and len(move["used"]) == 6, move
-    assert [str(r) for r in calls[2]["refs"]] == [first["fields"][0]["file"]]     # still the FIRST sheet's field
+    assert [str(r) for r in calls[2]["refs"]] == [os.path.splitext(first["fields"][0]["file"])[0] + ".shown.jpg"]     # still the FIRST sheet's field
     assert SENTENCE in calls[2]["text"] and move["ground_line"] == pytest.approx(0.86, abs=0.02)
     other = PB.sheet_ready(ep, _sheet(sid="other_fig", of="Other"), wd, buy=buy, pays=lambda need: True, look=_look(True))
     assert other["ready"] and not calls[3]["refs"] and SENTENCE not in calls[3]["text"]

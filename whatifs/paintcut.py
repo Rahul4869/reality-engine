@@ -313,6 +313,7 @@ def _descs(P, shot, fields, folder):
         elif sl and "alive" in sl: kind, nm = "alive", str(sl.get("alive") or "")
         else:
             kind, nm = ("place" if not near else "alive"), name_of("", L.get("pic", ""))
+        if isinstance(L.get("path"), list): kind = "thing"      # what crosses the picture itself is seated by its way, a being too
         nm = name_of("", L.get("pic", "")) or nm      # the plan's own picture names the field, whatever order the layers stand in
         pic = _resolve((_field(fields, nm).get("pic") if nm else "") or L.get("pic", ""), folder)
         ground = "green" if L.get("green") else "magenta" if L.get("magenta") else _field(fields, nm).get("ground")
@@ -500,7 +501,24 @@ def _poses_set(L, d, target, at, zmid):
         q["to"] = [round(foot_screen_x / W, 5), round(new_y / H, 5)]
 
 
+def _flight_set(L, oh, actor_x=None, being=False):
+    """A thing that really travels (paintplan.flight) keeps its way in the tall picture: as big in points as in the wide one (a little larger), its landing place kept in the middle and off the face."""
+    K = [list(k) for k in L["path"]]; land = K[-1][1:3]; ends = all(-.02 <= v <= 1.02 for v in land)
+    x, y = land
+    if ends:
+        x = _clamp(x * W, SAFE_X[0], SAFE_X[1]); y = _clamp((.12 + .72 * y) * H, SAFE_Y[0], SAFE_Y[1])
+        if actor_x is not None and abs(x - actor_x) < 260: x = actor_x + 280 if actor_x + 280 <= SAFE_X[1] else actor_x - 280
+        x, y = x / W, y / H
+    n = max(1, len(K) - 1); a = K[0]; d0, d1 = land[0] - a[1], land[1] - a[2]
+    for i, k in enumerate(K):
+        done = max((abs(k[1] - a[1]) / abs(d0)) if abs(d0) > .01 else 0, (abs(k[2] - a[2]) / abs(d1)) if abs(d1) > .01 else 0) if abs(d0) + abs(d1) > .01 else i / n      # how much of the way is done: the landing's shift grows with it
+        k[1] += (x - land[0]) * min(1, done); k[2] += (y - land[1]) * min(1, done); k[3] = round(k[3] * (.9 if being else oh / H * 1.15), 4)
+        k[1], k[2] = round(k[1], 4), round(k[2], 4)
+    L["path"] = K
+
+
 def _thing_set(L, d, ow, oh, at, zmid, actor_x=None):
+    if isinstance(L.get("path"), list): return _flight_set(L, oh, actor_x, being=bool(d.get("shot") and not d["shot"].get("thing")))
     info = d["info"]; bx0, by0, bx1, by1 = info["bbox"]
     wide_share = (max(1, by1 - by0) * max(ow / info["w"], oh / info["h"]) * _num(L.get("size"), 1)) / max(1, oh)
     h_px = _clamp(wide_share, .10, .35) * H
@@ -580,6 +598,11 @@ def _transform(P0, shot, fields, folder):
             info = d["info"]
             if t[0] == "face":
                 f = t[3] / max(1, info["head_w"])
+                if d["kind"] == "face" and i == prim and info["bbox"][3] >= .9 * info["h"]:      # a close-up ends below the frame, never as a bust that floats: larger, and at most a little lower
+                    for eye in (t[2], .36 * H, .40 * H, .44 * H):
+                        need = (1.02 * H - eye) / max(1, info["bbox"][3] - d["eyes_share"][1])
+                        if need * info["head_w"] <= .8 * W: break
+                    f = max(f, need); t = (t[0], t[1], eye, t[3])
             else:
                 f = t[2] / max(1, info["bbox"][3] - info["bbox"][1])
             _living_set(L, d, (t[1], t[2] if t[0] == "face" else t[4]), f, atp, zmid)
@@ -619,6 +642,12 @@ def _measure(d, at, zmid, ow=1920, oh=1080):
         return {"kind": d["kind"], "name": d["name"], "speaks": bool(d.get("speaks")), "whole": bool(d.get("whole")),
                 "bbox": tuple(round(v, 1) for v in bbox), "eyes": (round(eyes[0], 1), round(eyes[1], 1)),
                 "head_w": round(info["head_w"] * f, 1), "path": [(round(x, 1), round(y, 1)) for x, y in path]}
+    if d["kind"] == "thing" and isinstance(L.get("path"), list):
+        k = L["path"][len(L["path"]) // 2]; e = L["path"][-1]; f = k[3] * H / max(1, info["h"]); cx, cy = k[1] * W, k[2] * H
+        box = (cx + (bx0 - info["w"] / 2) * f, cy + (by0 - info["h"] / 2) * f, cx + (bx1 - info["w"] / 2) * f, cy + (by1 - info["h"] / 2) * f)
+        lands = 0 <= e[1] <= 1 and 0 <= e[2] <= 1      # what flies out of the picture is meant to
+        return {"kind": "thing", "name": d["name"], "speaks": False, "whole": False, "bbox": tuple(round(v, 1) for v in box), "eyes": (round(cx, 1), round(cy, 1)), "head_w": 0.0,
+                "path": [(round(e[1] * W, 1), round(e[2] * H, 1))] if lands else []}
     near = _num(L.get("near"), .6 if d["kind"] != "place" else 0)
     pushk = 1 + (zmid - 1) * (.45 + near)
     f = max(W / info["w"], H / info["h"]) * pushk * _num(L.get("size"), 1)
@@ -864,7 +893,7 @@ def draw(plans, folder, wd, out):
                     if (q.get("green") or q.get("magenta")) and _already_keyed(q["pic"]):
                         q.pop("green", None); q.pop("magenta", None)
                 if isinstance(q, dict) and isinstance(q.get("mask"), str): q["mask"] = _resolve(q["mask"], folder)
-        layers = [PL.layer(x, folder, P["w"], P["h"]) for x in P["layers"]]
+        layers = PL.stage(P, folder)
         for k in range(max(1, int(round(P["secs"] * P["fps"])))):
             cv2.imwrite(os.path.join(frames, f"f{n:05d}.jpg"), PL.draw(P, layers, k), [cv2.IMWRITE_JPEG_QUALITY, 95]); n += 1
     fps = plans[0].get("fps", FPS) if plans else FPS
