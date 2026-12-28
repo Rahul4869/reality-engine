@@ -362,6 +362,32 @@ def _fits(p, need, after):
     """Does the call fit: spent + open orders + the most this call can cost + the steps and looks still to come <= the stop."""
     n = need(p) if callable(need) else float(need); return _had(p["id"]) + n + rest_inr(p, after) <= stop(p, after) + 1e-9
 
+def _left_out(p, name, say=True):
+    """An addition on top that the film's money left out: named once in the paper (and from there on the film's record, "left_out"), so the weekly decision check does not call it in name only."""
+    out = p.setdefault("left_out", [])
+    if name in out: return
+    out.append(name)
+    if say: log(f"comic film {p['id']}: for its money the {name} is left out", "INFO", p["id"])
+    _keep(p)
+
+def _optional(p, name, need, after, reserve=0.0):
+    """AN ADDITION ON TOP yields first and never holds a film: it asks for its rupees plus what the steps after it still need at their most; no room = left out, one log line."""
+    if _fits(p, need + reserve, after): return True
+    _left_out(p, name); return False
+
+def _beside_room(p, sec):
+    """The beside-hit look, before the check: kept for the check at its most, the door and two loud covers."""
+    from whatifs import besidehit as BH
+    return _optional(p, "beside-hit look", BH.inr(), "check", look_inr(sec, most=True) - look_inr(sec))
+
+def _redraw_room(p, sec, painted):
+    """The misfit redraw, the first addition to yield: its shots asked again, the door's full look in place of one watch (the bytes change), and the third loud cover kept."""
+    from whatifs import paintfilm as PF, paintplan as PP
+    need = door_inr(sec, full=True) - door_inr(sec)
+    if painted: need += PF._ask_most(PP.SHOTS_STEP, ())
+    third = picture_inr() * (0.5 if half_picture_on(p) else 1.0) if _loud_n(p) > LOUD_LEAST and len(p.get("loud_paid") or []) <= LOUD_LEAST else 0.0
+    return _optional(p, "misfit redraw", need, "check", third)
+
 def _cut_words(flag, v):
     """(the short word for a Held line, the long word for the log line) of one cut."""
     if flag == "no8": return "step 8 left out", "step 8 of the writer"
@@ -391,6 +417,7 @@ def _pays(p, what, need, after):
     if f != was:
         for long_, rupees in fell: log(f"comic film {p['id']}: for its money {long_} falls (Rs {rupees:.0f} kept for what must come)", "INFO", p["id"])
         _keep(p)
+        if f.get("loud") and not was.get("loud"): _left_out(p, "third loud cover", say=False)
     ok, why = G.extras_allowed(n + rest, kind="film", ref=p["id"])
     if not ok: raise Waits(f"money: {why}")
 
@@ -1700,6 +1727,55 @@ def _tells_record(p, script, back):
     except Exception: pass
     return texts
 
+def _fits_note(p, script, ev, wd):
+    """Record the misfits a passed check named, in the film's paper and lesson book, once a film (never a fail)."""
+    from whatifs import comiccheck as CC
+    mis = [dict(m) for m in (ev or {}).get("misfits") or [] if isinstance(m, dict) and str(m.get("why") or "").strip()]
+    if not mis: return []
+    script["misfits"] = mis
+    try:
+        with open(os.path.join(wd, "script.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(script, f)
+        SF._store(p, "script", wd, ["script.json"])
+    except Exception: pass
+    if not p.get("misfits_noted"):
+        p["misfits_noted"] = True
+        try: CC.note_misfits(p.get("id", ""), mis)
+        except Exception as x: log(f"comic film {p.get('id')}: its misfit lessons were not kept ({scrub(x)[:100]})", "WARN", p.get("id"))
+        _keep(p)
+    return mis
+
+
+def _fits_redraw(p, script, ev, v, wd, rec):
+    """A passed check with misfits: redraw only the feared moments once, if FITS_ON, a viewer round and the money door allow; any fault leaves the film as it was and it goes on."""
+    from whatifs import paintfilm as PF, paintplan as PP, viewer as VW
+    mis = script.get("misfits") or []
+    left = int(p.get("viewer_rounds") or 0)
+    if not mis or not PP.fits_on() or p.get("misfit_redrawn") or VW.rounds() <= 0 or left >= VW.rounds(): return rec, None
+    try:
+        if not _redraw_room(p, v["seconds"], PF.is_painted(script)): return rec, None
+        p["misfit_redrawn"] = True; p["viewer_rounds"] = left + 1; _keep(p)
+        _pays(p, "the misfit's shot", door_inr(v["seconds"], full=True) - door_inr(v["seconds"]), "check")
+        if PF.is_painted(script):
+            before = json.dumps([script.get("painted", {}).get("shots"), script.get("painted", {}).get("plans")], default=str)
+            mend(p, script, {"mend": mis}, wd)
+            if json.dumps([script.get("painted", {}).get("shots"), script.get("painted", {}).get("plans")], default=str) == before:
+                log(f"comic film {p['id']}: its misfits got no new shot; the film goes on", "WARN", p["id"]); return rec, None
+            PF.film(p, script, v, wd)
+        else:
+            mend(p, script, {"mend": mis}, wd)
+            scenes(p, script, v, wd)
+        made = sound(p, script, v, wd, float(p.get("under") or 0))
+        rec = record(p, script, v, made)
+        with open(os.path.join(wd, "comic.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(rec, f)
+        p["filmed"] = int(p.get("rounds") or 0); _keep(p)
+        SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "heard": made.get("heard", ""), "of": _of(p)})
+        log(f"comic film {p['id']}: its misfits were redrawn: " + "; ".join(str(m.get("why") or "") for m in mis)[:240], "INFO", p["id"])
+        return rec, made
+    except Exception as x:
+        log(f"comic film {p['id']}: its misfits were not redrawn ({scrub(x)[:140]}): the film goes on", "WARN", p["id"])
+        return rec, None
+
+
 def _viewer(p, script, v, wd, measure=None, ask=None):
     """THE VIEWER (27 Dec 2026) and TELLS: the drawn and voiced film is looked at by the stranger without
     words (three pictures a row), by the tired viewer sheet by sheet with the words spoken there, and by
@@ -1723,7 +1799,7 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
             if got.get("strongest") is not None: script["viewer_strongest"] = got["strongest"]
             if got.get("move"): p["move"] = got["move"]
             if isinstance(got.get("strips"), dict): script["told"] = sorted(int(r) for r in (got["strips"].get("told") or {}) if isinstance(r, int) or str(r).isdigit())
-            if not bh_done and rnd < VW.rounds() and BH.on():
+            if not bh_done and rnd < VW.rounds() and BH.on() and _beside_room(p, v["seconds"]):
                 bh_done = True
                 try:
                     bh = BH.run(p, script, v, wd, film=os.path.join(wd, "film.mp4"),
@@ -1861,7 +1937,7 @@ def make(p, wd, now, have=None):
         from whatifs import skins
         def _skin_pays(need_inr):
             try:
-                _pays(p, "a painted skin", need_inr, "pictures"); return True
+                _pays(p, "a painted skin", float(need_inr) * _skin_unit_inr() / picture_inr(), "pictures"); return True      # the picture and its one look
             except Exception:
                 log(f"comic film {p['id']}: for its money a painted place, the place seen least falls (Rs {float(need_inr):.0f} kept for what must come)", "INFO", p["id"]); return False
         script["skins"] = skins.ensure(p, script, wd, pays=_skin_pays); dump("script.json", script); SF._store(p, "script", wd, ["script.json"])
@@ -1884,7 +1960,7 @@ def make(p, wd, now, have=None):
         _sent(p, "check"); status, ev = judge(rec, made["path"]); ev = dict(ev or {}); p["out"] = None      # 7. the check
         if status == "fail" and ev.get("mend") and int(p.get("rounds") or 0) < mend_rounds(p, v["seconds"]):
             p["rounds"] = int(p.get("rounds") or 0) + 1; _keep(p); under = p["under"] = max(under, mend(p, script, ev, wd)); _keep(p); continue      # kept: the next job may be the one that mixes
-        p["verdict"] = [status, {k: ev.get(k) for k in ("why", "faults", "mend", "not_checked", "digest")}]; _back_in(p)
+        p["verdict"] = [status, {k: ev.get(k) for k in ("why", "faults", "mend", "not_checked", "digest", "misfits", "mends")}]; _back_in(p)
     status, ev = p["verdict"]
     if status == "void":
         p.pop("verdict"); _keep(p); _away(p, "check", f"The comic film '{p['title']}' waits: its check judge gave no verdict ({scrub(ev.get('why') or '')[:120]}). The finished film is kept and it goes on by itself.", now)
@@ -1892,6 +1968,7 @@ def make(p, wd, now, have=None):
     if status != "pass":
         if _again(p, script, wd, ev): return make(p, wd, now, _notes(p))
         raise Held(f"its check said no: {scrub(ev.get('why') or '')[:160]}")
+    _fits_note(p, script, ev, wd)
     if not os.path.exists(at("film.mp4")) or p.get("filmed") == -1:                                                             # no check of its own: the film is made here, once
         if "film" in have and p.get("filmed") == int(p.get("rounds") or 0) and (have["film"] or {}).get("of") == _of(p): pass
         else:
@@ -1900,11 +1977,21 @@ def make(p, wd, now, have=None):
     vmade = _viewer(p, script, v, wd)      # 27 Dec 2026: the viewer on the no-second-look road too (once: viewer_done)
     if vmade is not None: made = vmade; dump("comic.json", record(p, script, v, made))
     rec = load("comic.json")                                                                           # 8. the cover, the title, the chapters
+    if script.get("misfits") and not rec.get("misfits"):
+        rec["misfits"] = script["misfits"]; dump("comic.json", rec)
+    rec, _misfit_made = _fits_redraw(p, script, ev, v, wd, rec)
+    if _misfit_made is not None: made = _misfit_made
+    if script.get("misfits") and rec.get("misfits") != script.get("misfits"):
+        rec["misfits"] = script["misfits"]; dump("comic.json", rec)
+    if script.get("misfits"):
+        try: SF._store(p, "rec", wd, ["comic.json", "script.json"])
+        except Exception: pass
     if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
     else: SF._clock(MINUTES["cover"]); cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
     if isinstance(rec, dict):
         rec["thumbnails"] = [os.path.basename(c) for c in cv]
         if rec.get("chapters"): rec["desc_chapters"] = True
+        if p.get("left_out"): rec["left_out"] = list(p["left_out"])
         dump("comic.json", rec)
     if status == "pass" and ev.get("digest") and rec.get("looked") != ev["digest"] and ev["digest"] == REL.sha(at("film.mp4")):      # our own check passed this very cut: the door's judge need not pay for the same looks
         rec["looked"] = ev["digest"]; dump("comic.json", rec); have.pop("rec", None)
@@ -1997,9 +2084,10 @@ def record(p, script, v, made):
         from whatifs import comicstage as CG
         rows = (CG.LAST.get("rows") or {}).values()
         if any(isinstance(n, dict) and any(n.get(x) for x in ("life", "act", "act_layer", "alive")) for n in rows): more["act_layer"] = True
-    return {**more, **({"beside_hit": script["beside_hit"]} if script.get("beside_hit") else {}), "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"], "wish": pl.get("wish"),
+    return {**more, **({"beside_hit": script["beside_hit"]} if script.get("beside_hit") else {}), **({"left_out": list(p["left_out"])} if p.get("left_out") else {}), "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"], "wish": pl.get("wish"),
             "lines": [{k: l.get(k, "") for k in ("say", "who", "place", "seen", "shown")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],
             "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"], "heard": made.get("heard", ""), **({"lame": script["lame"]} if script.get("lame") else {}), **({"tells": script["tells"]} if script.get("tells") else {}),
+            **({"misfits": script["misfits"]} if script.get("misfits") else {}),
             "desc_hook": (script.get("paper") or {}).get("desc_hook") or [], **_own_words(script, v["clock"])}
 
 

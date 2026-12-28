@@ -286,6 +286,8 @@ def _answer_switch(e, snap, restored=False):
     hit = any(_has_trace(e, f, snap, f.get("id")) for f in films)
     if not hit: hit = _has_trace(e, {}, snap)
     if hit: return THERE, {}
+    if e.get("left_out") and any(isinstance(f, dict) and e["left_out"] in (f.get("left_out") or ()) for f in films):      # an addition the film's money left out, by name, is not in name only
+        return THERE, {"left_out": True}
     if any(x in snap.get("errors", set()) for x in ("Stories", "Specials", "Decided_Traces", "Settings")):
         return NOT_READ, {}
     return IN_NAME_ONLY, {}

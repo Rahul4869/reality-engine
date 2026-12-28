@@ -7,7 +7,7 @@ import json, os, re, subprocess, tempfile
 import numpy as np
 
 from whatifs.comicfilm import SECONDS
-from whatifs.core import S, log, quiet, scrub, store
+from whatifs.core import S, iso, log, quiet, scrub, store
 
 SAYS = "this check stops broken films, it says nothing about whether a film is good"
 LENGTH_S = (SECONDS[0] - 2.0, SECONDS[1] + 2.0)      # a comic film runs so many seconds: the maker's own bounds (comicfilm.SECONDS), and two seconds for the joins
@@ -436,14 +436,16 @@ def alike(row, last, path=None):
 STILLS, GRID = 24, (6, 4)       # one page of so many stills, so many across and down, each at SIDE
 LOOK_SYSTEM = "You look for what is broken in a drawn comic film. Reply with the JSON only."
 STILLS_Q = ("These are 24 numbered stills of ONE drawn comic film, in its order. Name ONLY what is broken in a still: an arm or a leg that is broken or bent the wrong way, a face left empty, "
-            "a word on the picture that cannot be read. Name nothing else. Answer ONLY with this JSON: {\"broken\": [{\"still\": <its number>, \"what\": \"<a few words>\"}]}; an empty list when nothing is broken.")
+            "a word on the picture that cannot be read. Name nothing else. Beside that, in a second list \"misfit\", name at most five moments where a face, a gesture, a movement, the light or a sound contradicts what is said or done at that moment: a sound of the wrong kind, a sound too early or too late; say what it should be in a few words. "
+            "Answer ONLY with this JSON: {\"broken\": [{\"still\": <its number>, \"what\": \"<a few words>\"}], \"misfit\": [{\"still\": <its number>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\"}]}; empty lists when none.")
 WATCH_Q = ("This is ONE drawn comic film with its sound, from its first second to its last. Say ONLY what is broken in it, and at which second: a drawing that breaks, a word on the picture that cannot be read, "
-           "a voice or a sound that breaks off or jumps. Name nothing else. Answer ONLY with this JSON: {\"broken\": [{\"second\": <the second>, \"what\": \"<a few words>\"}]}; an empty list when nothing is broken.")
+           "a voice or a sound that breaks off or jumps. Name nothing else. Beside that, in a second list \"misfit\", name at most five moments where a face, a gesture, a movement, the light or a sound contradicts what is said or done at that moment: a sound of the wrong kind, a sound too early or too late; say what it should be in a few words. "
+           "Answer ONLY with this JSON: {\"broken\": [{\"second\": <the second>, \"what\": \"<a few words>\"}], \"misfit\": [{\"second\": <the second>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\"}]}; empty lists when none.")
 STRANGER_Q = ("You are a stranger who found this video by chance; you watch it once, with its sound. Say in one plain sentence what it is about. Then name the seconds at which you would leave, and why; and the seconds at which you "
               "no longer understood what happens. Do not praise and do not rate it. Answer ONLY with this JSON: {\"about\": \"<one sentence>\", \"leave\": [{\"second\": <the second>, \"why\": \"<a few words>\"}], "
               "\"lost\": [{\"second\": <the second>, \"why\": \"<a few words>\"}]}; at most three of each.")
 WATCH_ROLE, WATCH_TOK = "gem_pro", 2000      # the whole film is watched by the strongest model that takes a film with its sound (models.ask_video), its answer room
-STANDIN = {"broken": [], "why": "offline stand-in"}      # the answer of the default roads offline (WI_FAKE): nothing is asked of anybody
+STANDIN = {"broken": [], "misfit": [], "why": "offline stand-in"}      # the answer of the default roads offline (WI_FAKE): nothing is asked of anybody
 
 def page(path, seconds, out):
     """One page of STILLS stills spread over the film (the middle of each STILLS-th part), each numbered from 1: a JPEG at out. The last picture is held for one part more: without it 5 of 14 lengths gave 23 stills, and such a film was never judged."""
@@ -507,26 +509,102 @@ def read_look(a, key, most):
     return None if malformed and not out else out
 
 
+def read_misfit(a, key, most):
+    """[(number, "is ... should be ...")] of what an answer says does not fit the moment; None = it cannot be read. At most five rows are kept, and an answer without a "misfit" list is not read."""
+    if isinstance(a, list) and len(a) == 1: a = a[0]
+    if not isinstance(a, dict) or not isinstance(a.get("misfit"), list): return None
+    out, malformed = [], False
+    for x in a["misfit"][:5]:
+        try:
+            n = float(x[key])
+            is_ = scrub(str(x.get("is") or x.get("what") or "")).strip()[:80]
+            should = scrub(str(x.get("should") or x.get("should_be") or "")).strip()[:80]
+        except (TypeError, KeyError, ValueError, AttributeError):
+            malformed = True
+            continue
+        if not is_ or not should or not 0 <= n <= most or (key == "still" and (n < 1 or not n.is_integer())):
+            malformed = True
+            continue
+        out.append((n, f"is {is_} should be {should}"))
+    return None if malformed and not out else out[:5]
+
+
+read_misfits = read_misfit
+
+
+def _still_prompt(rec, seconds):
+    """STILLS_Q with the words spoken at each still (one short line a still), so the look can judge a face or gesture against what is said then."""
+    lines, clock = rec.get("lines") or [], rec.get("clock") or {}
+    out = []
+    for k in range(1, STILLS + 1):
+        try:
+            i = line_at(clock, still_s(k, seconds)); say = " ".join(str((lines[i] or {}).get("say") or "").split())
+        except Exception:
+            say = ""
+        out.append(f"{k}: {say[:120]}")
+    return STILLS_Q + "\nTHE LINE SPOKEN AT EACH STILL (one line a still)\n" + "\n".join(out)
+
+
+def misfit_lines(items):
+    """The misfits as lines for the record and the lesson book: "misfit: is ... should be ..."."""
+    out = []
+    for x in items or []:
+        why = str(x.get("why") if isinstance(x, dict) else x or "").strip()
+        if why and f"misfit: {why}" not in out: out.append(f"misfit: {why}")
+    return out
+
+
+def note_misfits(fid, items):
+    """What stays a misfit into the lesson book (tab Lessons, applies_to the drawer), once a misfit."""
+    lines = misfit_lines(items)
+    if lines: store().append("Lessons", [{"ts": iso(), "lesson": ln, "evidence": str(fid or "")[:80], "applies_to": "drawer"} for ln in lines])
+    return lines
+
+
 class Void(Exception): pass
 
+
+class _Looked(list):
+    """The broken faults, as looks always returned, and the moments that do not fit beside them."""
+    def __init__(self, faults=(), misfits=()):
+        super().__init__(faults); self.misfits = list(misfits)
+
+
+def _misfit_rows(rec, rows, clock, key, found, seconds):
+    """What the two looks named does not fit, each a row of the mend round with its "is ... should be ..." as why."""
+    out = []
+    for k, why in found or []:
+        t = still_s(int(k), seconds) if key == "still" else float(k)
+        m = _mend(rec, rows, _row_at(rows, clock, t))
+        if m is not None:
+            m = dict(m, why=why, at=round(t, 1), **({key: int(k) if key == "still" else round(float(k), 1)}))
+            out.append(m)
+    return out
+
+
 def looks(p, rec, fid, seconds, see=None, watch=None):
-    """[(fault, mend)] of the two looks: (a) the page of stills; (b) only when (a) names nothing, the whole film once. Each is asked only when production_room_inr holds what it can cost; no room or an answer
-    that cannot be read raises Void. The prompts ask only what is broken and where, never whether the film is good."""
+    """The faults of the two looks (a) the page of stills (with the one short line spoken at each still); (b) only when (a) names nothing broken, the whole film once. Each is asked only when
+    production_room_inr holds what it can cost; no room or an answer that cannot be read raises Void. The prompt asks only what is broken, and beside it what does not fit the moment."""
     from whatifs import governor as G, setjudge as SJ
-    rows, clock, out = rec["rows"], rec["clock"], []
+    rows, clock, out, misfits = rec["rows"], rec["clock"], [], []
     def room(need, what):
         have = float(G.production_room_inr())
         if have < need: raise Void(f"the money door said no: Rs {need:.2f} at most for {what}, Rs {have:.0f} of production money left this month")
     with tempfile.TemporaryDirectory(prefix="comic_look_") as d:
-        room(stills_inr(), "the look at its stills"); a = read_look((see or _see)(page(p, seconds, os.path.join(d, "page.jpg")), STILLS_Q, fid), "still", STILLS)
-        if a is None: raise Void("the look at its stills could not be read")
-        for k, what in a: t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
-        if out: return out
+        room(stills_inr(), "the look at its stills")
+        a = (see or _see)(page(p, seconds, os.path.join(d, "page.jpg")), _still_prompt(rec, seconds), fid)
+        broken = read_look(a, "still", STILLS)
+        if broken is None: raise Void("the look at its stills could not be read")
+        for k, what in broken: t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
+        misfits += _misfit_rows(rec, rows, clock, "still", read_misfit(a, "still", STILLS) or [], seconds)
+        if out: return _Looked(out, misfits)
         room(watch_inr(seconds), "the look at the whole film"); small = SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4"))
-        b = read_look((watch or _watch)(small, WATCH_Q, seconds, fid), "second", seconds)
-        if b is None: raise Void("the look at the whole film could not be read")
-        for t, what in b: out.append((_at(t, f"{what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
-    return out
+        a = (watch or _watch)(small, WATCH_Q, seconds, fid)
+        broken = read_look(a, "second", seconds)
+        if broken is None: raise Void("the look at the whole film could not be read")
+        for t, what in broken: out.append((_at(t, f"{what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
+        misfits += _misfit_rows(rec, rows, clock, "second", read_misfit(a, "second", seconds) or [], seconds)
+    return _Looked(out, misfits)
 
 
 def stranger(p, fid, seconds, watch=None):
@@ -612,6 +690,9 @@ def verdict(row, path=None, see=None, watch=None):
     try: found = looks(p, rec, fid, m["seconds"], see, watch)
     except Void as e: return void(str(e), digest=digest, measures=m)
     except Exception as e: return void(f"the looks could not be made: {type(e).__name__}: {e}", digest=digest, measures=m)
+    mis = list(getattr(found, "misfits", None) or [])
     ev.update(faults=[f for f, _m in found], mend=_mends(found))
+    if mis: ev.update(misfits=mis, mends=mis)
     if found: log(f"comic check: {fid} fails its looks: {'; '.join(ev['faults'])[:300]}", "WARN", fid, public=f"comic check: {fid} fails its looks: {len(ev['faults'])} fault(s) (named in the run log)"); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
-    return say("pass", f"code and two looks found no fault ({SAYS})")
+    if mis: log(f"comic check: {fid} misfits: {'; '.join(str(x.get('why') or '') for x in mis)[:300]}", "INFO", fid)
+    return say("pass", f"code and two looks found no fault ({SAYS})" if not mis else f"code and two looks found no fault, {len(mis)} misfit(s) ({SAYS})")

@@ -6,7 +6,7 @@ from collections import Counter
 
 from whatifs import comicwrite as CW
 from whatifs import paintshot as PS
-from whatifs.core import S
+from whatifs.core import S, store
 from whatifs.skyfx import PIECES
 
 PAINT_STYLE = "Drawn like a top cartoon film with cinematic light: bold clean ink lines of changing width, rich painted shading in flat steps, strong rim light, deep shadows, saturated colours. Original, not resembling any known film, comic, game or anime. No text, no watermark, no frame lines."
@@ -16,6 +16,39 @@ KINDS = ("figure", "faces", "place", "things", "move")
 LAYOUT_BY_KIND = {"figure": "row", "faces": "grid", "place": "grid", "things": "grid", "move": "six"}
 FIELDS_BY_KIND = {"figure": 4, "faces": 4, "place": 4, "things": 4, "move": 6}
 MOVE_STAGES = ("begins", "a third", "two thirds", "just before the end", "the end", "after")
+FEELS = ("dread", "fear", "shock", "rage", "awe", "triumph", "calm power", "wonder", "tender", "playful", "grief", "mockery")
+_DANGER_FEELS = frozenset(("dread", "fear", "shock", "rage", "grief"))
+_SOFT_WORDS = re.compile(r"\b(smiling|laughing|relaxed|calm|cheerful|cute)\b", re.I)
+_CRASH_PIECES = frozenset(("crash", "roar", "explosion"))
+_SUNNY_PLACE = re.compile(r"\b(sunny|clear|holiday)\b", re.I)
+
+
+def fits_on():
+    try: return S("FITS_ON", bool)
+    except Exception: return True
+
+
+def misfit_lessons(most=3, rows=None):
+    """The newest "misfit: ..." lessons, at most most of them, for the next painted plan's prompt."""
+    try: rows = store().rows("Lessons") if rows is None else rows
+    except Exception: return []
+    out = []
+    for r in reversed(list(rows or [])):
+        text = str((r or {}).get("lesson") or "")
+        if text.lower().startswith("misfit:"):
+            why = text.split(":", 1)[1].strip()
+            if why and why not in out: out.append(why)
+            if len(out) >= most: break
+    return out
+
+
+def _misfit_note():
+    if not fits_on(): return ""
+    got = misfit_lessons(3)
+    if not got: return ""
+    return "\nMISFITS TO AVOID (from earlier films: is ... should be ...)\n" + "\n".join(f"- {x}" for x in got)
+
+
 DEFAULT_LIGHT = "burning warm rim light along the right side, cold fill light from the left"
 LONG_LINE_S, SHORT_LINE_S, PART_LINES = 7.0, 3.5, 40
 CUT_FIRST_MIN_S, CUT_LATER_S = 3.5, 5.0
@@ -643,6 +676,66 @@ def _held_faults(s, n, start):
     return [f"shot {n}: its picture is held and then catches up: no cut, pose change or hit in its first {free:g} s"]
 
 
+def _fits_faults(shots, rows_by_n, sheets_list):
+    """The plain contradictions of feeling and whose: missing or unknown feeling, whose not in the shot, a soft field against a dark feeling, a playful or tender feeling with a crash, roar or explosion piece, and three dangerous shots in a row under a sunny, clear or holiday place. A plan without either field on any shot is an old plan and is let be."""
+    if not fits_on(): return []
+    by, _kind, sheet_of = _field_maps(sheets_list); by_id = {str(s.get("id") or ""): s for s in sheets_list or []}
+    shots = [s for s in shots if isinstance(s, dict)]
+    if not any("feel" in s or "whose" in s for s in shots): return []
+    shots.sort(key=lambda s: (float(s.get("t0")) if isinstance(s.get("t0"), (int, float)) else 0.0, s.get("n") if isinstance(s.get("n"), int) else 0))
+    F, sunny_run = [], 0
+    for s in shots:
+        n = s.get("n"); feel = str(s.get("feel") or "").strip().lower(); whose = str(s.get("whose") or "").strip(); grows = rows_by_n.get(n) or []
+        if feel not in FEELS: F.append(f"shot {n}: feel '{s.get('feel')}' is not one of the closed feelings: {', '.join(FEELS)}")
+        fields, pieces, places, texts, people, field_texts = set(), set(), set(), [], set(), []
+        for r in grows:
+            people |= _beings(r); texts += [_texts(r), str(r.get("who") or ""), str(r.get("say") or ""), str(r.get("seen") or "")]
+        for k in ("who", "words", "speaker", "being", "beings", "cast", "people"):
+            v = s.get(k)
+            for x in (v if isinstance(v, list) else [v]):
+                if isinstance(x, str) and x.strip(): people.add(x.strip().lower())
+        for v in views_of(s):
+            if not isinstance(v, dict): continue
+            for l in v.get("layers") or []:
+                if not isinstance(l, dict): continue
+                if isinstance(l.get("piece"), str): pieces.add(l["piece"].lower())
+                for f in _layer_fields(l):
+                    if isinstance(f, str): fields.add(f)
+                if isinstance(l.get("place"), str): places.add(l["place"])
+                sid = l.get("stride")
+                if isinstance(sid, str) and sid in by_id:
+                    sh = by_id[sid]
+                    if sh.get("of"): people.add(str(sh.get("of")).strip().lower())
+                    for x in sh.get("fields") or []:
+                        if x.get("name"): fields.add(x["name"])
+        blob = " ".join([str(x) for x in texts] + [str(x) for x in fields] + [str(x) for x in pieces]).lower()
+        for f in fields:
+            sh = by.get(f)
+            if sh is None: continue
+            if sheet_of.get(f): people.add(str(sheet_of[f]).strip().lower())
+            for x in sh.get("fields") or []:
+                if x.get("name") == f:
+                    ft = str(x.get("text") or ""); texts.append(ft); field_texts.append(ft); blob += " " + ft.lower()
+        if not whose:
+            F.append(f"shot {n}: whose is missing: name the person whose face or body shows the feeling in the shot")
+        elif whose.lower() != "nobody":
+            wl = whose.lower(); names = {wl, re.sub(r"^the\s+", "", wl)}
+            in_shot = any(nm in people or re.search(r"(?<![a-z0-9])" + re.escape(nm) + r"(?![a-z0-9])", blob) for nm in names if nm)
+            if not in_shot: F.append(f"shot {n}: whose '{whose}' is not in the shot")
+        if feel in _DANGER_FEELS:
+            hits = _SOFT_WORDS.findall(" ".join(field_texts))
+            if hits: F.append(f"shot {n}: feel '{feel}' contradicts a field that says '{hits[0]}'")
+        if feel in ("playful", "tender"):
+            hit = sorted(pieces & _CRASH_PIECES)
+            if hit: F.append(f"shot {n}: feel '{feel}' is not with a '{hit[0]}' piece")
+        ptext = " ".join(str(by.get(f, {}).get("look") or "") + " " + " ".join(str(x.get("text") or "") for x in by.get(f, {}).get("fields") or []) for f in places)
+        sunny = bool(_SUNNY_PLACE.search(ptext))
+        danger = feel in _DANGER_FEELS or any(_deed(r) for r in grows)
+        sunny_run = sunny_run + 1 if danger and sunny else 0
+        if sunny_run == 3: F.append(f"shot {n}: three dangerous shots in a row stand under a sunny, clear or holiday place")
+    return F
+
+
 def shot_faults(raw, paper, sheets_list):
     """What painted shots as written break, each line "shot n: ..." for the one mend round: seconds, unknown fields, poses (a figure's, or neighbouring fields of a move sheet each with its own time), pieces, cameras, paths and sizes, cuts too long for their minute, hits outside the closed sound names or outside the shot, a shot that neither acts nor reacts, a long shot with no second pose, piece or camera change, neighbours of one main field and size, a hero order with no held half second after it, and a figure with no place behind it."""
     rows = _paper_shots(paper); rows_by = {r["n"]: r for r in rows}; _by, kind, sheet_of = _field_maps(sheets_list); sheet_by, index_of = _pose_maps(sheets_list); F = []
@@ -677,6 +770,7 @@ def shot_faults(raw, paper, sheets_list):
         if prev_shot is not None and prev_shot.get("n") in orders and not (max(_tremble(s), _tremble(views[0] if views else s)) >= 0.5 and not first_acts):
             F.append(f"shot {n}: after the hero order in shot {prev_shot.get('n')}, nothing but a held breath for half a second: the picture stands still (held 0.5 is missing; old papers say tremble)")
         prev_shot = s
+    F += _fits_faults(shots, {n: [r] for n, r in rows_by.items()}, sheets_list)
     return F
 
 
@@ -718,6 +812,8 @@ def _read_shots(d, paper):
         out.append({"n": s["n"], "secs": float(secs), "layers": copy_layers(layers), "camera": s.get("camera") or (cuts[0]["camera"] if cuts else None),
                     "words": s.get("words") if isinstance(s.get("words"), str) else "",
                     "hits": copy_layers(s["hits"]) if isinstance(s.get("hits"), list) else [],
+                    **({"feel": s["feel"]} if isinstance(s.get("feel"), str) else {}),
+                    **({"whose": s["whose"]} if isinstance(s.get("whose"), str) else {}),
                     **({"cuts": cuts} if cuts else {}),
                     **({"size": s["size"]} if "size" in s else {}), **_holds(s), **({"light": s["light"]} if "light" in s else {})})
     want = [r["n"] for r in rows]
@@ -738,14 +834,20 @@ def shots_system(sheets_list):
     for s in sheets_list or []:
         names = ", ".join(f["name"] for f in s.get("fields") or [])
         lines.append(f"{s.get('kind')} of {s.get('of')} (sheet {s.get('id')}): {names}")
-    shape = ('{"shots": [{"n": 1, "secs": 3, "layers": [{"place": "a field"}], "camera": "one word of the menu", "words": "who speaks", "hits": [{"t": 0.5, "what": "one sound name"}]}]}\n'
+    fits = fits_on()
+    shape = ('{"shots": [{"n": 1, "secs": 3, ' + ('"feel": "one closed feeling", "whose": "whose face or body shows the feeling", ' if fits else '') + '"layers": [{"place": "a field"}], "camera": "one word of the menu", "words": "who speaks", "hits": [{"t": 0.5, "what": "one sound name"}]}]}\n'
              'A layer is one of {"place": field}, {"alive": field, "size": word, "at": word}, {"poses": [2 to 4 fields of ONE figure sheet], "when": [seconds]}, {"poses": [4 to 6 neighbouring fields of ONE move sheet], "when": [one time a field]}, '
              '{"face": field, "speaks": true or false}, {"thing": field, "path": word}, {"piece": a name of the menu}. '
              'A shot may instead hold "cuts": two or three views of one moment, each {"secs", "layers", "camera", "size"}, sharing the shot seconds and sound. Every shot says hits.')
+    fit_rules = ""
+    if fits:
+        fit_rules = ("Every shot carries feel, one of: " + ", ".join(FEELS) + ", and whose, the person whose face or body shows the feeling; the face, body, speed of the movement, light and weather, and every sound serve this one feeling and make it bigger. "
+                     "The power's owner is calm, the mightier foe loses his face. Light and weather answer the story: danger is never under a plain blue sky. A figure in danger never rests. "
+                     "A sound is of one kind, serves the feeling, and a sound starts at the frame of its cause. ")
     return CW._prompt("STEP: THE PAINTED SHOTS. Give one shot for each shot of the script, secs 1.5 to 7. Every shot acts (poses, a piece, a thing on its path) or reacts (a face, or an alive figure in a new field of its being). "
                       "No shot over 4 s without a second pose, a piece or a camera change. No two neighbours with the same main field and the same size. "
                       "After an order spoken by the hero, the next shot holds its breath for half a second: everything in the picture and the camera stand still, no shaking (\"held\": 0.5 on that shot). A place stands behind every figure unless a piece covers the whole picture (\"cover\": true). "
-                      + "\n" + FIRST_DEED_ORDER + "\n"
+                      + "\n" + FIRST_DEED_ORDER + "\n" + fit_rules
                       + CW.sounds_order() + "\n"
                       + menu() + "\nTHE SHEETS\n" + "\n".join(lines) + "\n" + shape, CW.ONLY_JSON)
 
@@ -792,8 +894,12 @@ def _safe_shot(row, sheets_list, secs_hint=None, follows_order=False):
         layers.append(face)
     secs = secs_hint if isinstance(secs_hint, (int, float)) else row.get("secs") if isinstance(row.get("secs"), (int, float)) else 3
     camera = "still" if used_stride else ("slide" if _run_hit(row_text) and alive_field else "push")
+    fields = {}
+    if fits_on():
+        fl = str(row.get("feel") or "").strip().lower()
+        fields = {"feel": fl if fl in FEELS else "awe", "whose": str(row.get("whose") or being or _speaker(row) or "nobody").strip() or "nobody"}
     return {"n": row.get("n"), "secs": round(min(7.0, max(1.5, float(secs))), 3), "layers": layers, "camera": camera, "words": _speaker(row), "light": True, "hits": [],
-            **({"held": 0.5} if follows_order else {})}
+            **fields, **({"held": 0.5} if follows_order else {})}
 
 
 # ------------------------------------------------------------------ the clock: shots over the voiced film's time
@@ -969,6 +1075,10 @@ def _safe_clock_shot(group, rows, times, sheets_list, follows_order=False, act=F
     hits = [h for h in _derived_hits(idxs, rows, times) if float(group["t0"]) - 1e-9 <= h["t"] <= float(group["t1"]) + 1e-9]
     shot = {"n": 0, "lines": [rows[i].get("n", i + 1) for i in idxs], "t0": float(group["t0"]), "t1": float(group["t1"]), "secs": secs,
             "layers": layers, "camera": "still" if used_stride else ("slide" if run_hit else "push"), "words": _speaker(grows[0]) if grows else "", "hits": hits}
+    if fits_on():
+        fl = next((str(r.get("feel") or "").strip().lower() for r in grows if str(r.get("feel") or "").strip().lower() in FEELS), "")
+        wh = next((str(r.get("whose") or "").strip() for r in grows if str(r.get("whose") or "").strip()), "")
+        shot.update({"feel": fl or "awe", "whose": wh or who or "nobody"})
     if follows_order: shot["held"] = 0.5
     return shot
 
@@ -1001,6 +1111,8 @@ def _read_clock_shots(d, rows, times, line_idxs, n_start):
                     "layers": copy_layers(layers), "camera": s.get("camera") or (cuts[0]["camera"] if cuts else None),
                     "words": s.get("words") if isinstance(s.get("words"), str) else "",
                     **({"hits": copy_layers(s["hits"])} if "hits" in s else {}),
+                    **({"feel": s["feel"]} if isinstance(s.get("feel"), str) else {}),
+                    **({"whose": s["whose"]} if isinstance(s.get("whose"), str) else {}),
                     **({"cuts": cuts} if cuts else {}),
                     **({"size": s["size"]} if "size" in s else {}), **_holds(s),
                     **({"light": s["light"]} if "light" in s else {})})
@@ -1111,6 +1223,11 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
         if missing: F.append(f"shot {shots[-1].get('n')}: line {missing[0]} is covered by no shot")
         if extra: F.append(f"shot {shots[-1].get('n')}: line {extra[0]} is covered twice")
     whole_film = (not line_idxs) or set(line_idxs) == set(range(len(rows)))
+    by_n = {}
+    for s in shots:
+        idxs = [ln - 1 if isinstance(ln, int) and not isinstance(ln, bool) else -1 for ln in s.get("lines") or []]
+        by_n[s.get("n")] = [rows[i] for i in idxs if 0 <= i < len(rows)]
+    F += _fits_faults(shots, by_n, sheets_list)
     if with_look and whole_film: F += look_faults(shots_list, sheets_list)
     return F
 
@@ -1141,7 +1258,7 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None):
             interval = (float(part[0]["t0"]), float(part[-1]["t1"])); n_start = (out[-1]["n"] + 1) if out else 1
             prompt = "THE SCRIPT LINES WITH THEIR TIMES (t0/t1 in film seconds)\n" + json.dumps(part_rows)
             if out: prompt += "\nTHE LAST TWO SHOTS BEFORE\n" + json.dumps(out[-2:])
-            prompt += "\nTHE SHEETS\n" + json.dumps(sheets_list or [])
+            prompt += "\nTHE SHEETS\n" + json.dumps(sheets_list or []) + _misfit_note()
             sight = lambda pr: CW.ask_read(_PaintPurse(purse), ask, SHOTS_STEP, system, pr, lambda d: _read_clock_shots(d, rows, times, idxs, n_start))
             first = None
             try: first = sight(prompt)
@@ -1224,7 +1341,7 @@ def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None):
         elif ask is not None and not callable(ask): purse, ask = ask, None
     if clock is not None: return _shots_clock(paper, sheets_list, clock, purse, ask, book)
     rows = _paper_shots(paper); purse = _purse(purse); ask = ask or CW._door
-    system = shots_system(sheets_list); prompt = "THE SCRIPT SHOTS\n" + json.dumps(rows) + "\nTHE SHEETS\n" + json.dumps(sheets_list or [])
+    system = shots_system(sheets_list); prompt = "THE SCRIPT SHOTS\n" + json.dumps(rows) + "\nTHE SHEETS\n" + json.dumps(sheets_list or []) + _misfit_note()
     def ask_once(pr):
         return CW.ask_read(_PaintPurse(purse), ask, SHOTS_STEP, system, pr, lambda d: _read_shots(d, rows))
     def make():
