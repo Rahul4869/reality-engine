@@ -305,6 +305,8 @@ def road(monkeypatch, setting, tmp_path):
 
     monkeypatch.setattr(BLD, "dispatch", dispatch)
     cc = types.ModuleType("whatifs.comiccheck")
+    import importlib
+    real = importlib.import_module("whatifs.comiccheck"); cc.stills_inr, cc.watch_inr = real.stills_inr, real.watch_inr      # the real prices: the stand-in judges, it does not price
     cc.verdict = lambda rec, path=None: ("pass", {"why": "", "faults": [], "mend": [], "not_checked": []})
     cc.alike = lambda row, last: []
     monkeypatch.setitem(sys.modules, "whatifs.comiccheck", cc)

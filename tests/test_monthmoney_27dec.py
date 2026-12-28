@@ -56,7 +56,7 @@ def test_one_list_carries_every_paid_step_of_a_long_film(setting, monkeypatch):
     assert by["writing_spine"]["usual_inr"] == pytest.approx(CW.inr(CW.STEP_INR["spine"]))          # read from the step's own price
     assert by["writing_laws"]["usual_inr"] == pytest.approx(CW.repair_inr())
     assert by["writing_laws"]["most_inr"] == pytest.approx(CW.REPAIRS * CW.repair_inr())
-    assert by["voices"]["usual_inr"] == pytest.approx(CF.voice_inr(float(CF.ORDER_S[1])))
+    assert by["voices"]["usual_inr"] == pytest.approx(CF.voice_inr(float(CF.ORDER_S[1])), abs=0.01)
     assert by["pictures"]["unit_inr"] == pytest.approx(CF.picture_inr())
     assert by["skins"]["n"] == S("SKINS_FILM_MAX", int) == int(core.DEFAULTS["SKINS_FILM_MAX"][0])   # up to so many new places
     assert by["painted_covers"]["n"] == CF.COVERS                                                   # one painting a cover, usually

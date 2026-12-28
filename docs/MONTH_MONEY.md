@@ -24,13 +24,13 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | one mend of the paper by the film's laws, usually; repairs at most | 1 | 18.02 | 9.01 | 36.04 | 18.02 |
 | two plots compete and one is chosen blind (the further spine and the choice between them) | 1 | 40.00 | 23.00 | 40.00 | 23.00 |
 | the rooms of a stage film: the set of each place, with the two covers ordered in the same call | 1 | 4.00 | 2.00 | 22.72 | 11.36 |
-| the voices, by the second | 1 | 84.24 | 84.24 | 168.48 | 168.48 |
+| the voices, by the second | 1 | 75.82 | 75.82 | 151.63 | 151.63 |
 | the pictures the film buys, the wide seller at its bound | 0 | 0.00 | 0.00 | 0.00 | 0.00 |
 | painted places: a new skin a place and light, looked at once, one more try on a no; kept skins are never bought again | 14 | 116.76 | 116.76 | 270.48 | 270.48 |
 | the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed | 1 | 36.38 | 36.38 | 69.74 | 69.74 |
 | the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most | 0 | 0.00 | 0.00 | 25.02 | 25.02 |
-| the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 53.54 | 53.54 | 321.24 | 321.24 |
-| one long film, painted places apart | | 454.18 | 326.25 | 1,474.07 | 1,097.52 |
+| the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 64.17 | 64.17 | 222.73 | 222.73 |
+| one long film, painted places apart | | 456.39 | 328.46 | 1,358.71 | 982.16 |
 | its stop (the most one film may cost) | | | | | 450 |
 
 ## One Short
@@ -43,7 +43,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 
 | line | count | usual (Rs) | at most (Rs) |
 |---|---|---|---|
-| 20 long films at their usual price, painted places apart | 20 | 9,083.60 | 29,481.40 |
+| 20 long films at their usual price, painted places apart | 20 | 9,127.80 | 27,174.20 |
 | 20 Shorts at their usual price | 20 | 1,200.00 | 9,000.00 |
 | new painted places this month, bought once and kept for ever | 1 | 116.76 | 270.48 |
 | WhatsApp to him, at the most a month can cost | 1 | 100.00 | 100.00 |
@@ -53,8 +53,8 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | one repair: a build and its second reading | 1 | 231.28 | 289.78 |
 | kept free for what no estimate knows (not spent) | 1 | 300.00 | 300.00 |
 | the month's top | | 13,250 | |
-| planned (usual, with the painted covers' second tries held) | | 11,876.89 | |
-| left under the top | | 1,373.11 | |
+| planned (usual, with the painted covers' second tries held) | | 11,921.09 | |
+| left under the top | | 1,328.91 | |
 
 ## What gives way first when it gets tight
 

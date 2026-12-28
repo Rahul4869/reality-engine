@@ -552,7 +552,7 @@ def test_loudcover_one_visit_orders_all(env, tmp_path, monkeypatch):
         LC.make(p, script, str(tmp_path), None)
     assert "3" in str(exc.value)
     assert len(env.posts) == 3
-    assert len(asked) == 1 and asked[0][1] == pytest.approx(3 * CF.picture_inr())
+    assert len(asked) == 1 and asked[0][1] == pytest.approx(3 * CF.picture_inr() * 0.5)      # the gate asks the half price the order is billed (PICTURE_HALF_PRICE_ON)
     assert not p.get("out")
 
     # Visit 2: reads all 3 and returns candidates (no new POSTs for first 3)
@@ -596,7 +596,7 @@ def test_14_sheets_two_visits(env, tmp_path, setting, monkeypatch):
         PF.prepare(p, script, v, str(tmp_path))
     assert "14" in str(exc.value)
     assert len(env.posts) == 14
-    assert len(asked) == 1 and asked[0][1] == pytest.approx(14 * PB.sheet_inr())
+    assert len(asked) == 1 and asked[0][1] == pytest.approx(14 * PB.sheet_inr() * 0.5)      # the gate asks the half price the order is billed (PICTURE_HALF_PRICE_ON)
     assert not p.get("out")
 
     # Visit 2: all 14 answers in -> reads, checks, stores, finishes
@@ -638,7 +638,7 @@ def test_14_sheets_two_bad_three_visits(env, tmp_path, setting, monkeypatch):
         PF.prepare(p, script, v, str(tmp_path))
     assert "2" in str(exc2.value)
     assert len(env.posts) == 16
-    assert len(asked) == 2 and asked[1][1] == pytest.approx(2 * PB.sheet_inr())
+    assert len(asked) == 2 and asked[1][1] == pytest.approx(2 * PB.sheet_inr() * 0.5)      # the gate asks the half price the order is billed (PICTURE_HALF_PRICE_ON)
     assert sum(1 for s in script["painted"]["sheets"] if s.get("ready")) == 12
 
     # Visit 3: 2 retries good -> all 14 ready
@@ -669,7 +669,7 @@ def test_money_stop_blocks_all_before_any_order_leaves(env, tmp_path, setting, m
     # a money stop never leaves the film waiting for ever, but it also never goes back to the stage: the film waits
     with pytest.raises(CF.Waits):
         PF.prepare(p, script, v, str(tmp_path))
-    assert len(asked) == 1 and asked[0][1] == pytest.approx(14 * PB.sheet_inr())
+    assert len(asked) == 1 and asked[0][1] == pytest.approx(14 * PB.sheet_inr() * 0.5)      # the gate asks the half price the order is billed (PICTURE_HALF_PRICE_ON)
     assert env.posts == []
     assert _pic_rows() == []
 

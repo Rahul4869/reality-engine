@@ -141,10 +141,12 @@ def test_the_room_keeps_voices_and_looks_at_their_most(setting, monkeypatch):
     spent = [0.0]; _pin(monkeypatch, CF, spent)
     p = {"id": "SCM", "flags": {}, "ahead": False, "seconds": 480.0}
     rest_script = CF.rest_inr(p, "script")      # the writer's keep, from the first paid call on
-    assert rest_script >= CF.voice_inr(480.0, most=True) + 2 * CF.look_inr(480.0, most=True) - 1e-9
+    assert rest_script >= CF.voice_inr(480.0, most=True) + CF.look_inr(480.0, most=True) + CF.door_inr(480.0) - 1e-9
     rest_pictures = CF.rest_inr(p, "pictures")  # an optional thing's gate (the skins): both looks at their most
-    assert rest_pictures >= 2 * CF.look_inr(480.0, most=True) - 1e-9
-    assert CF.look_inr(480.0, most=True) == pytest.approx(3 * CF.look_inr(480.0))
+    assert rest_pictures >= CF.look_inr(480.0, most=True) + CF.door_inr(480.0) - 1e-9
+    from whatifs import comiccheck as CC
+    assert CF.look_inr(480.0, most=True) == pytest.approx(CC.stills_inr() + CC.watch_inr(480.0)) and CF.look_inr(480.0, most=True) > CF.look_inr(480.0)
+    assert CF.door_inr(480.0) == pytest.approx(CC.watch_inr(480.0))      # the door adds one watch to bytes the check already passed
 
 
 def test_cuts_fall_skins_least_first_then_the_third_loud_picture(setting, monkeypatch):
@@ -327,11 +329,11 @@ def _walk(setting, monkeypatch, sec, two_requested, ahead):
             held = str(x)
     if held is None:
         try:
-            CF._pays(p, "the door's look", CF.look_inr(sec, most=True), "door")
+            CF._pays(p, "the door's look", CF.door_inr(sec), "door")
         except (CF.Held, CF.Waits) as x:
             held = str(x)
         else:
-            spent[0] += CF.look_inr(sec)
+            spent[0] += CF.door_inr(sec)
     return {"sec": sec, "two_requested": two_requested, "two": bool(p.get("two")), "ahead": ahead,
             "paid": round(spent[0], 2), "skins": skins_bought, "loud": loud_bought,
             "held": held, "flags": dict(p.get("flags") or {}), "log": lines}
