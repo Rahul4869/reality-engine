@@ -104,7 +104,7 @@ def test_the_money_tells_the_guess_step_right(setting):
     setting("PROMISE_ON", "TRUE")      # the promise steps stand in the writing price while their cell does, as the guess does
     from whatifs import comicfilm as CF
     assert CW.ROLE["guess"] == CW.ROLE["strangers"] and CW.CALLS["guess"] == 3 and CW.STEP_INR["guess"] > 0
-    steps_inr = {k: v for k, v in CW.STEP_INR.items() if k not in ("moments", "guess")}
+    steps_inr = {k: v for k, v in CW.STEP_INR.items() if k not in ("moments", "guess") + CW.MASTER_STEPS}      # the craft masters are bought at the film, not in the writing
     usual = float(sum(CW.inr(v) for v in steps_inr.values())) + CW.repair_inr()
     assert CF.writing_inr() == pytest.approx(usual + CW.inr(CW.STEP_INR["guess"])) and CF.writing_inr(most=True) > CF.writing_inr()
 
