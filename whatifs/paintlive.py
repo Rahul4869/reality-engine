@@ -259,6 +259,109 @@ def held_of(P):
     return max(vals) if vals else 0.0
 
 
+class Change:
+    def __init__(self, L, folder):
+        self.L = L; ch = L.get("change") if isinstance(L.get("change"), dict) else {}
+        mk = lambda q: Layer(q if isinstance(q, dict) else {"pic": str(q or ""), "near": L.get("near", 0)}, folder)
+        self.from_l = mk(ch.get("from")); self.to_l = mk(ch.get("to"))
+        self.way = str(ch.get("way") or "left"); self.at = float(ch.get("at", 0.0)); self.secs = max(1e-6, float(ch.get("secs", 0.6)))
+        self._noise = {}
+
+    def noise(self, h, w, way):
+        key = (h, w, "noise", way)
+        if key in self._noise: return self._noise[key]
+        g = np.random.RandomState({"burst": 17031, "left": 17032, "right": 17033, "up": 17034}.get(way, 17032))
+        small = g.rand(max(8, h // 24), max(8, w // 24)).astype(np.float32)      # every way has the burst's ragged edge of embers, never rows of spikes
+        n = (cv2.resize(small, (w, h), interpolation=cv2.INTER_CUBIC) - .5) * 2.0
+        self._noise[key] = n; return n
+
+    def dust(self, h, w):
+        key = (h, w, "dust")
+        if key in self._noise: return self._noise[key]
+        g = np.random.RandomState(17041)
+        n = cv2.resize(g.rand(max(8, h // 8), max(8, w // 8)).astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR)
+        self._noise[key] = n; return n
+
+    def front(self, h, w, t):
+        p = float(np.clip((t - self.at) / self.secs, 0.0, 1.0))
+        if p <= 0.0 or p >= 1.0: return p, None, None
+        X, Y = _grid2(w, h); a = h / w; margin = 0.06; tear = 0.03
+        if self.way == "left": coord, span = X / w, 1.0
+        elif self.way == "right": coord, span = 1.0 - X / w, 1.0
+        elif self.way == "up": coord, span = (h - Y) / w, a
+        else:
+            coord = np.hypot(X / w - .5, Y / w - a / 2); span = math.hypot(.5, a / 2)
+        front = -margin + p * (span + 2 * margin)
+        dist = front + self.noise(h, w, self.way) * tear - coord
+        mask = smooth(dist / 0.034 + .5).astype(np.float32)
+        return p, mask, dist
+
+
+def _paint_one(out, L, j, P, t, w, h, z, at, sl, shut):
+    if isinstance(L, dict):
+        from whatifs.skyfx import PIECES
+        return PIECES[L["piece"]](out, valued(L, t), t).astype(np.float32)
+    near = L.L.get("near", 0); k = (1 + (z - 1) * (.45 + near)) * L.L.get("size", 1)
+    if hasattr(L, "now"): return acted(out, L, t, P["fps"], k, at, sl * (near - .3) * w, shut)
+    if "path" in L.L: return placed(out, L, t, k, at, sl * (near - .3) * w, shut)
+    W, H = L.w, L.h; f = max(w / W, h / H) * k; cx, cy = at[0] * W, at[1] * H; ox, oy = sl * (near - .3) * w + np.array(L.L.get("shift", [0, 0])) * w
+    if not FAST:
+        X, Y = _grid2(w, h)
+        px, py = (X - at[0] * w - ox) / f + cx, (Y - at[1] * h - oy) / f + cy; px, py = px.astype(np.float32), py.astype(np.float32)
+        if L.F: dx, dy = L.moved(t); sx = cv2.remap(dx, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); sy = cv2.remap(dy, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); px, py = (px - sx).astype(np.float32), (py - sy).astype(np.float32)
+        a = cv2.remap(L.a, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[..., None]
+        if j and P.get("shade"): q = P["shade"]; s = cv2.GaussianBlur(a, (0, 0), w * .012); m = np.float32([[1, 0, q["d"][0] * w + sweep_x(P, t) * w], [0, 1, q["d"][1] * w]]); out *= 1 - q["k"] * cv2.warpAffine(s, m, (w, h))[..., None] * (1 - a)
+        out = out * (1 - a) + cv2.remap(L.seen(t, shut), px, py, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT) * a
+        for i, d in enumerate(L.L.get("dots", [])): dot(out, a, L, d, i, t, f, at, (ox, oy), (w, h), (cx, cy))
+    else:
+        Af = [[1 / f, 0, cx - (at[0] * w + ox) / f], [0, 1 / f, cy - (at[1] * h + oy) / f]]
+        dots = L.L.get("dots", []); dm = int(8 * max([d.get("r", .005) for d in dots] + [0]) * w / f) if dots else 0
+        box = _aff_box(Af, L.abox, (H, W), (h, w), (L.dbound + 3 if L.F else 2) + dm)
+        if box is not None:
+            outer = box
+            if j and P.get("shade") and not L.aone:
+                ex = int(w * .012 * 3.5) + 4; outer = (slice(max(0, box[0].start - ex), min(h, box[0].stop + ex)), slice(max(0, box[1].start - ex), min(w, box[1].stop + ex)))
+            key = (outer, tuple(x for r in Af for x in r))
+            if not L.F and L.seen_static and L._cache and L._cache[0] == key: rgbw, ab = L._cache[1], L._cache[2]
+            else:
+                seen = L.rgb if not L.F and L.seen_static else L.seen(t, shut)
+                if L.F:
+                    mx, my = _field_maps(L, Af, outer, t)
+                    ab = None if L.aone else cv2.remap(L.a, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[..., None]
+                    rgbw = cv2.remap(seen, mx, my, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+                else:
+                    rgbw = _warp1(seen, Af, outer, cv2.INTER_CUBIC, cv2.BORDER_REFLECT)
+                    ab = None if L.aone else _warp1(L.a, Af, outer, cv2.INTER_LINEAR, cv2.BORDER_REPLICATE)[..., None]
+                if not L.F and L.seen_static: L._cache = (key, rgbw, ab)
+            if j and P.get("shade") and ab is not None:
+                q = P["shade"]; oy0, ox0 = outer[0].start, outer[1].start
+                s = _blurq(ab[:, :, 0], w * .012); m = np.float32([[1, 0, q["d"][0] * w + sweep_x(P, t) * w], [0, 1, q["d"][1] * w]])
+                out[outer] *= 1 - q["k"] * cv2.warpAffine(s, m, (outer[1].stop - outer[1].start, outer[0].stop - outer[0].start))[..., None] * (1 - ab)
+            iy = slice(box[0].start - outer[0].start, box[0].stop - outer[0].start); ix = slice(box[1].start - outer[1].start, box[1].stop - outer[1].start)
+            o = out[box]
+            if ab is None: o[:] = rgbw[iy, ix]
+            else:
+                aib = ab[iy, ix]; o *= (1 - aib); o += rgbw[iy, ix] * aib
+            for i, d in enumerate(dots): dot(out, ab, L, d, i, t, f, at, (ox, oy), (w, h), (cx, cy), (outer[1].start, outer[0].start))
+    return out
+
+
+def _change_draw(out, L, j, P, t, w, h, z, at, sl, shut):
+    if t < L.at: return _paint_one(out, L.from_l, j, P, t, w, h, z, at, sl, shut)
+    if t >= L.at + L.secs: return _paint_one(out, L.to_l, j, P, t, w, h, z, at, sl, shut)
+    out_from = _paint_one(out.copy(), L.from_l, j, P, t, w, h, z, at, sl, shut)
+    out_to = _paint_one(out.copy(), L.to_l, j, P, t, w, h, z, at, sl, shut)
+    p, mask, dist = L.front(h, w, t)
+    comp = out_from * (1 - mask[..., None]) + out_to * mask[..., None]
+    band = np.exp(-(dist / 0.014) ** 2).astype(np.float32) * (0.55 + 0.45 * L.dust(h, w))
+    col = np.clip(out_to.reshape(-1, 3).mean(axis=0) * 0.92 + 18.0, 0, 255).astype(np.float32)
+    comp = comp + (band * (0.25 + 0.75 * math.sin(math.pi * p) ** .5))[..., None] * col * 0.75
+    if L.way != "burst":      # a few sparks run ahead of the edge, over what is still the old place (dist < 0 there)
+        ahead = smooth((L.dust(h, w) - 0.78) / 0.08) * np.exp(-((dist + 0.035) / 0.018) ** 2)
+        comp = comp + (ahead.astype(np.float32) * math.sin(math.pi * p) ** .5)[..., None] * np.clip(col + 70.0, 0, 255)
+    return comp
+
+
 def draw(P, layers, n):
     raw = n / P["fps"]; held = max(0.0, held_of(P))
     t = 0.0 if raw < held else 2 * (raw - held) if raw < 2 * held else raw      # the picture stands, catches up, and is on its word again
@@ -268,51 +371,11 @@ def draw(P, layers, n):
         Q["layers"] = []
         im = draw(Q, layers[i], round(t * P["fps"])); q = Q.get("look")
         return closer(im, keyed(q, t) if isinstance(q[0], list) else q, P["w"], P["h"]) if q else im
-    w, h = P["w"], P["h"]; T = P.get("span", [0, P["secs"]]); u = (t - T[0]) / max(1e-6, T[1] - T[0]); C = P.get("cam", {}); e = 1 - (1 - u) ** 2 if C.get("ease") == "out" else float(smooth(u)) if C.get("ease") == "io" else u; z = C.get("push", [1.03, 1.12]); z = z[0] + (z[1] - z[0]) * e; sl = np.array(C.get("slide", [0, 0]), float) * e; at = C.get("at", [.5, .5]); X, Y = _grid2(w, h); out = np.zeros((h, w, 3), np.float32); shut = shut_at(P, t); R = P.get("rain"); front = None
+    w, h = P["w"], P["h"]; T = P.get("span", [0, P["secs"]]); u = (t - T[0]) / max(1e-6, T[1] - T[0]); C = P.get("cam", {}); e = 1 - (1 - u) ** 2 if C.get("ease") == "out" else float(smooth(u)) if C.get("ease") == "io" else u; z = C.get("push", [1.03, 1.12]); z = z[0] + (z[1] - z[0]) * e; sl = np.array(C.get("slide", [0, 0]), float) * e; at = C.get("at", [.5, .5]); out = np.zeros((h, w, 3), np.float32); shut = shut_at(P, t); R = P.get("rain")
     for j, L in enumerate(layers):
         if P.get("soft") and j == P["soft"][0]: out = _blurq(out, P["soft"][1] * w)
-        if isinstance(L, dict): from whatifs.skyfx import PIECES; out = PIECES[L["piece"]](out, valued(L, t), t).astype(np.float32); continue
-        near = L.L.get("near", 0); k = (1 + (z - 1) * (.45 + near)) * L.L.get("size", 1)
-        if hasattr(L, "now"): out = acted(out, L, t, P["fps"], k, at, sl * (near - .3) * w, shut); continue
-        if "path" in L.L: out = placed(out, L, t, k, at, sl * (near - .3) * w, shut); continue
-        W, H = L.w, L.h; f = max(w / W, h / H) * k; cx, cy = at[0] * W, at[1] * H; ox, oy = sl * (near - .3) * w + np.array(L.L.get("shift", [0, 0])) * w
-        if not FAST:
-            px, py = (X - at[0] * w - ox) / f + cx, (Y - at[1] * h - oy) / f + cy; px, py = px.astype(np.float32), py.astype(np.float32)
-            if L.F: dx, dy = L.moved(t); sx = cv2.remap(dx, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); sy = cv2.remap(dy, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); px, py = (px - sx).astype(np.float32), (py - sy).astype(np.float32)
-            a = cv2.remap(L.a, px, py, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[..., None]
-            if j and P.get("shade"): q = P["shade"]; s = cv2.GaussianBlur(a, (0, 0), w * .012); m = np.float32([[1, 0, q["d"][0] * w + sweep_x(P, t) * w], [0, 1, q["d"][1] * w]]); out *= 1 - q["k"] * cv2.warpAffine(s, m, (w, h))[..., None] * (1 - a)
-            out = out * (1 - a) + cv2.remap(L.seen(t, shut), px, py, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT) * a
-            for i, d in enumerate(L.L.get("dots", [])): dot(out, a, L, d, i, t, f, at, (ox, oy), (w, h), (cx, cy))
-        else:
-            Af = [[1 / f, 0, cx - (at[0] * w + ox) / f], [0, 1 / f, cy - (at[1] * h + oy) / f]]
-            dots = L.L.get("dots", []); dm = int(8 * max([d.get("r", .005) for d in dots] + [0]) * w / f) if dots else 0
-            box = _aff_box(Af, L.abox, (H, W), (h, w), (L.dbound + 3 if L.F else 2) + dm)
-            if box is not None:
-                outer = box
-                if j and P.get("shade") and not L.aone:
-                    ex = int(w * .012 * 3.5) + 4; outer = (slice(max(0, box[0].start - ex), min(h, box[0].stop + ex)), slice(max(0, box[1].start - ex), min(w, box[1].stop + ex)))
-                key = (outer, tuple(x for r in Af for x in r))
-                if not L.F and L.seen_static and L._cache and L._cache[0] == key: rgbw, ab = L._cache[1], L._cache[2]
-                else:
-                    seen = L.rgb if not L.F and L.seen_static else L.seen(t, shut)
-                    if L.F:
-                        mx, my = _field_maps(L, Af, outer, t)
-                        ab = None if L.aone else cv2.remap(L.a, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[..., None]
-                        rgbw = cv2.remap(seen, mx, my, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
-                    else:
-                        rgbw = _warp1(seen, Af, outer, cv2.INTER_CUBIC, cv2.BORDER_REFLECT)
-                        ab = None if L.aone else _warp1(L.a, Af, outer, cv2.INTER_LINEAR, cv2.BORDER_REPLICATE)[..., None]
-                    if not L.F and L.seen_static: L._cache = (key, rgbw, ab)
-                if j and P.get("shade") and ab is not None:
-                    q = P["shade"]; oy0, ox0 = outer[0].start, outer[1].start
-                    s = _blurq(ab[:, :, 0], w * .012); m = np.float32([[1, 0, q["d"][0] * w + sweep_x(P, t) * w], [0, 1, q["d"][1] * w]])
-                    out[outer] *= 1 - q["k"] * cv2.warpAffine(s, m, (outer[1].stop - outer[1].start, outer[0].stop - outer[0].start))[..., None] * (1 - ab)
-                iy = slice(box[0].start - outer[0].start, box[0].stop - outer[0].start); ix = slice(box[1].start - outer[1].start, box[1].stop - outer[1].start)
-                o = out[box]
-                if ab is None: o[:] = rgbw[iy, ix]
-                else:
-                    aib = ab[iy, ix]; o *= (1 - aib); o += rgbw[iy, ix] * aib
-                for i, d in enumerate(dots): dot(out, ab, L, d, i, t, f, at, (ox, oy), (w, h), (cx, cy), (outer[1].start, outer[0].start))
+        if isinstance(L, Change): out = _change_draw(out, L, j, P, t, w, h, z, at, sl, shut)
+        else: out = _paint_one(out, L, j, P, t, w, h, z, at, sl, shut)
         if R and j < len(layers) - 1: out = rain(out, R, t, 0 if j == 0 else 1, 0)
     for q in P.get("sweep", []): out = beam(out, q, t)
     for q in P.get("sparks", []):
@@ -387,9 +450,10 @@ def acted(out, A, t, fps, k, at, o, shut):
 
 
 def layer(x, folder, w=1920, h=1080):
-    """One layer of a plan: a piece of the sky, a being in poses, or a painting."""
+    """One layer of a plan: a piece of the sky, a being in poses, a painting, or one place changing into another."""
     if "piece" in x: return x
     if "poses" in x: from whatifs.poses import Acts; return Acts(x, folder, h, w)
+    if "change" in x: return Change(x, folder)
     return Layer({**x, "fit": 1.25 * h * max(k[3] for k in x["path"])} if "path" in x and "fit" not in x else x, folder)
 
 
