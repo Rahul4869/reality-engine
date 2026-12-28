@@ -1,0 +1,86 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && mkdir -p private/patch && cp -r private/patch/. . && python -X utf8 private/draw.py --machine 0 8 2>&1 | tail -40; exit ${PIPESTATUS[0]}"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && mkdir -p private/patch && cp -r private/patch/. . && python -X utf8 private/draw.py --machine 1 8 2>&1 | tail -40; exit ${PIPESTATUS[0]}"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && mkdir -p private/patch && cp -r private/patch/. . && python -X utf8 private/draw.py --machine 2 8 2>&1 | tail -40; exit ${PIPESTATUS[0]}"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && mkdir -p private/patch && cp -r private/patch/. . && python -X utf8 private/draw.py --machine 3 8 2>&1 | tail -40; exit ${PIPESTATUS[0]}"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && mkdir -p private/patch && cp -r private/patch/. . && python -X utf8 private/draw.py --machine 4 8 2>&1 | tail -40; exit ${PIPESTATUS[0]}"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && mkdir -p private/patch && cp -r private/patch/. . && python -X utf8 private/draw.py --machine 5 8 2>&1 | tail -40; exit ${PIPESTATUS[0]}"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && mkdir -p private/patch && cp -r private/patch/. . && python -X utf8 private/draw.py --machine 6 8 2>&1 | tail -40; exit ${PIPESTATUS[0]}"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && mkdir -p private/patch && cp -r private/patch/. . && python -X utf8 private/draw.py --machine 7 8 2>&1 | tail -40; exit ${PIPESTATUS[0]}"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir -p "$RUNNER_TEMP/k" "$RUNNER_TEMP/pub"; openssl req -x509 -newkey rsa:3072 -nodes -days 2 -subj /CN=try -keyout "$RUNNER_TEMP/k/key.pem" -out "$RUNNER_TEMP/pub/pub.pem" 2>/dev/null
+      - uses: actions/upload-artifact@v6
+        with:
+          name: pub-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/pub
+          retention-days: 1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+          BOX: refs/heads/try/proofdraw-28201056-box${{ strategy.job-index }}
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out private; K="$RUNNER_TEMP/k"
+          for t in $(seq 120); do git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$BOX" 2>/dev/null && break; sleep 10; done
+          git show FETCH_HEAD:box.bin > "$K/box.bin" 2>/dev/null && git show FETCH_HEAD:box.key > "$K/box.key" 2>/dev/null || { echo no parcel came; exit 9; }
+          openssl cms -decrypt -inform DER -in "$K/box.key" -inkey "$K/key.pem" -recip "$RUNNER_TEMP/pub/pub.pem" -out "$K/k" 2>/dev/null
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$K/box.bin" -pass "file:$K/k" 2>/dev/null | tar x -C private 2>/dev/null || { echo parcel not opened; exit 9; }
+          rm -f "$K"/*; bash -c "$CMD" > out/log.txt 2>&1; X=$?; echo "exit $X"; exit $X
+      - if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/back"; cat > "$RUNNER_TEMP/pc.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIID+zCCAmOgAwIBAgIUEdjJyyeESP4+p9gZfdRE1znZta0wDQYJKoZIhvcNAQEL
+          BQAwDTELMAkGA1UEAwwCcGMwHhcNMjYxMjI4MjAxMDU2WhcNMjYxMjMxMjAxMDU2
+          WjANMQswCQYDVQQDDAJwYzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGB
+          AKGspV9ZsIuN9sxWIZd3liINj1TJi5xVKAUdKOiP9q5UcN8Vm3BdBKaGtoL1QUqL
+          RmqIIBFZ0jYhAXPnMLOdkVyQ8qW8qwv8WXvgr4gUpSK1c1UMceqxf8yBv82Rm/Am
+          XYBeDto9NkmfHIt6vTciRFEDFywdM1je/RdVTARGiqVB4pPIpTGIyMACD75Hs/xU
+          pz8C6yBqCeijQ4nZJLkqNubMonlOHBEntkczgAMkXnxmr+35TE8dIOU7v7Bz3jVW
+          cYavKguBuHE3q/2Lw6qSfPXvg1Jxc5pRjB7X1R75bO7fjKCDuhjjmK6xJxI0z61a
+          orfVaLiSvRTZALDyUWmZC9ZGbgR1j716zO9Ay1b+Gnn0UHAUkqeZAV9tj/Kiyxfy
+          rhW93LwQQ6u6COWXatb72SB5Ni/CKe/MNSzmzLfuivvAVs/BsxiITOVMGbQL5n5u
+          XIAAC/w+KTdTFI9/5MYWCuxa0gCrH8PA9yAebdflJz6jY/TkC+OjR46L6cdwKo81
+          4wIDAQABo1MwUTAdBgNVHQ4EFgQUI/D226mOaSuXHLufrDmXZI3AyPEwHwYDVR0j
+          BBgwFoAUI/D226mOaSuXHLufrDmXZI3AyPEwDwYDVR0TAQH/BAUwAwEB/zANBgkq
+          hkiG9w0BAQsFAAOCAYEAmEr3ReqlLm8ck68gSHMyuHB7RWaE7UaelJGDTdWF8cuh
+          YbECBSDaj5viIRz854Dd2A0H+357l2elbIAOUSHE/oKYDyHH1nZBk3EW2KnDFOKV
+          Ozqp/0aBN5o8c9AgCgOUt7mduNoiErL6ZpT28/CNVzDalwDTojDoQNUp7e2n76aY
+          vm+XjcxrNXmhAo2nUQGaD7Hil3B9Titf0kpwCtodJHBETlhhmKbHRZbzh3Rs15cR
+          NrAAytiVEteixkA7qW57pVcCe0eR4uKGHgzw0bP5QMIBMblI/zRUfNnBThPeZRlJ
+          uwZOH6E49AWrSbayrE6/MTeCTVXLI6ojcFtD4HGFRQShH1qr9AyjaL9/1+MERl8a
+          lL9tYbGfht7xHaEIf40pgydPRBBvyG/S1g6sufyMya/AN4mAcQNLAl+2GUqC3umb
+          cQiOihfKL0hYpc4v6MBV7HiKmLBnTeOqqakxoyU5O2irS6DBfq8xpjpK2c9O6zF8
+          mqVwPomVVWhJvDfuhB2z
+          -----END CERTIFICATE-----
+          PEM
+          openssl rand -hex 32 > "$RUNNER_TEMP/k2"; tar c out 2>/dev/null | openssl enc -aes-256-cbc -pbkdf2 -pass "file:$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.bin"
+          openssl cms -encrypt -aes256 -binary -outform DER -in "$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.key" "$RUNNER_TEMP/pc.pem"; rm -f "$RUNNER_TEMP/k2"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/back
+          retention-days: 2
