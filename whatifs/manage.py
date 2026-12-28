@@ -632,6 +632,9 @@ def tick():
         try:                                                    # the sets (23 Dec 2026, cell SET_ON): one job for a set's next plan, script or long film
             from whatifs import setfilm as SF; SF.start()
         except Exception as x: log(f"the sets' job was not started: {scrub(x)}", "WARN")
+        try:                                                    # the bait clip of a finished long film, once, at an ET slot
+            from whatifs import baitclip as BC28; BC28.tick()
+        except Exception as x: log(f"the bait clip tick was skipped: {scrub(x)}", "WARN")
         try:                                                    # v11 (K158): the 48-hour breakout monitor (1 API unit per 50 videos)
             from whatifs import breakout as BRKM; BRKM.monitor()
         except Exception as x: log(f"breakout monitor skipped: {scrub(x)}", "WARN")

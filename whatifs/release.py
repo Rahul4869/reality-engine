@@ -865,6 +865,30 @@ def _facebook(row, path, digest, cov, tx, rec, now):
     rc["file"] = [KEPT, f"sha256 {digest[:12]}: the master"]; rc["fit"] = [KEPT, "3 to 90 s, upright"]
     return fid, sent, got, rc
 
+def post_bait(fid, path, caption, now=None):
+    """Post one film's bait clip to Instagram and Facebook through the one public door and with a receipt per platform (kind bait)."""
+    from whatifs import publish as PUB, publicdoor as DOOR
+    fid = str(fid); now = now or now_utc(); path = str(path); digest = sha(path); cap = str(caption or "")
+    prev = {str(r.get("platform") or ""): r for r in records(fid) if r.get("kind") == "bait"}
+    out = {}
+    ig = str((prev.get("instagram") or {}).get("native_id") or "")
+    if not ig:
+        DOOR.ask(fid, "R12", path, "bait", now)
+        trial = "SS_PERFORMANCE" if PUB.trial_ok() else ""; audio = channel_text(str(S("IG_AUDIO_NAME") or "")).strip()
+        base = PUB.ig_reel_params(cap, None, None, audio, trial)
+        def before_ig(box): _save(fid, "instagram", now, kind="bait", state=SENDING, sent=box, sha=digest, note="baitclip")
+        ig = str(PUB.ig_reel(None, cap, video_path=path, audio_name=audio, trial=trial, ref=fid, before=before_ig))
+        _save(fid, "instagram", now, kind="bait", native_id=ig, state=DONE, sha=digest, sent=base, note="baitclip")
+    out["instagram"] = ig
+    fb = str((prev.get("facebook") or {}).get("native_id") or "")
+    if not fb:
+        DOOR.ask(fid, "R12", path, "bait", now)
+        def before_fb(box): _save(fid, "facebook", now, kind="bait", state=SENDING, sent=box, sha=digest, note="baitclip")
+        fb = str(PUB.fb_reel(None, cap, video_path=path, ref=fid, before=before_fb))
+        _save(fid, "facebook", now, kind="bait", native_id=fb, state=DONE, sha=digest, sent=PUB.fb_reel_finish(cap, fb), note="baitclip")
+    out["facebook"] = fb
+    return out
+
 _SEND = {"youtube": _youtube, "instagram": _instagram, "facebook": _facebook}
 
 def connected(platform):
@@ -1003,6 +1027,14 @@ def outs(sid="", recs=None, long=True):
         from whatifs import comicfilm as CF
         at = CF.hours()      # 27 Dec 2026: a long film goes up days before its hour; the distance is kept from the hour
         ts += [(i, at.get(i) or up.get(r["yt_id"], r.get("ts"))) for i, r in films.items() if i not in had and str(r.get("yt_id") or "").strip() and r.get("status") == "POSTED"]
+    try:
+        bait_done = set()
+        for r in records():
+            bid = str(r.get("id") or "")
+            if str(r.get("kind")) != "bait" or bid == str(sid) or not _out(r) or bid in bait_done: continue
+            sent = _js(r.get("sent"), {}); at = parse_iso(sent.get("at") if isinstance(sent, dict) else "") or parse_iso(r.get("ts"))
+            if at: ts.append((bid, at)); bait_done.add(bid)
+    except Exception: pass
     return [(i, t) for i, x in ts if (long or i not in films) and (t := parse_iso(x))]
 
 def _long_films(): return {str(r.get("id")): r for r in store().rows("Specials") if r.get("kind") == "setfilm"}

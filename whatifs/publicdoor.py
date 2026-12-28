@@ -14,7 +14,7 @@ HIS_WORD = "HELD (his word"
 NO_VERDICT = "HELD (no film verdict)"    # a long video taken off its clock, or a film held at the door, for want of a pass
 LEGACY = False                           # tests/conftest.py sets it for the test files of LEGACY_DOOR_FILES only: a film with NO door row passes there
 ROADS = {"R1": "YouTube Short", "R2": "Instagram Reel", "R3": "Facebook Reel", "R4": "the HD gate", "R5": "the long video's upload", "R6": "his Approve",
-         "R7": "the re-schedule after a pause", "R8": "the HD gate's new time", "R9": "the compilation's upload", "R11": "the Instagram carousel"}
+         "R7": "the re-schedule after a pause", "R8": "the HD gate's new time", "R9": "the compilation's upload", "R11": "the Instagram carousel", "R12": "the bait clip"}
 
 
 class Refused(RuntimeError):
@@ -295,6 +295,14 @@ def may_go_public(film_id, road, path=None, kind="short", now=None, vid=""):
     if not fid: return False, f"{where}: no film named"
     if fid.startswith(SAMPLE): return False, f"{where}: a sample film never goes public"
     if his_refusal(fid): return False, f"{where}: the owner refused this film"
+    if kind == "bait":
+        from whatifs import shown as SHOWN
+        now = now or now_utc()
+        r = next((x for x in store().rows("Specials") if str(x.get("id") or "") == fid), None)
+        t = SHOWN.public_hour(r, now) if r else None
+        ok = bool(r and r.get("kind") == SETFILM and r.get("format") == "comic" and str(r.get("yt_id") or "").strip()
+                  and str(r.get("status") or "").upper() == "POSTED" and t is not None and t <= now)
+        return (True, "the long film is public") if ok else (False, f"{where}: the long film is not public")
     if LEGACY and not _rows(fid, VERDICT): return True, "legacy test: no verdict row"
     v, digest = verdict(fid)
     if v != "pass": return False, f"{where}: " + ("the film judge said fail" if v == "fail" else "no film verdict")

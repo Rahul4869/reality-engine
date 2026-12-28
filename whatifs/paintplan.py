@@ -362,6 +362,10 @@ class _PaintPurse:
     def __init__(self, purse): self.p = purse; self.ep = getattr(purse, "ep", "")
     def call(self, ask, step, system, prompt, role=None):
         p = self.p; role = role or PAINT_ROLE
+        if step == SHEETS_STEP and CW.LATER is not None and getattr(p, "at", None):      # L357: the sheets may be ordered at half price (the shots run in parts, each after the one before: asked direct)
+            if getattr(p, "_paint_at", None) is not p.at: p._paint_at, p.n = p.at, 0
+            else: p.n += 1
+            return p.call(ask, step, system, prompt, role)
         amount = SHEETS_INR if step == SHEETS_STEP else SHOTS_INR
         mt = CW.sized(role, amount, system, prompt); need = CW.most(role, system, prompt, mt)
         spent = getattr(p, "spent", None); had = float(spent(p.ep) or 0) if callable(spent) else 0.0
