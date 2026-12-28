@@ -175,7 +175,7 @@ def numbered(text): return {l.split(".")[0]: l for l in text.splitlines() if l.s
 
 
 def test_the_long_writers_instructions_hold_each_law():
-    law = SS._file("LONG_LAW.md"); t = numbered(law); assert list(t) == [f"L{n}" for n in range(1, len(FL.LAWS) + 1)]
+    law = SS._file("LONG_LAW.md"); t = numbered(law); assert list(t) == [f"L{n}" for n in range(1, len(FL.LAWS) + 2)]      # one law more than checks: law 14 (what a line calls "it" is seen) is a sentence only
     for n, words in {1: (f"by second {FL.SECOND_BY_S:g}", f"first {FL.ALIVE_S:g} s", f"at most {FL.INSERT_MOST_S['long']:g} s", "to_hero", "in_picture"),
                      2: tuple(f"by second {x:g}" for x in (*FL.STEP_BY_S, FL.WHAT_IF_BY_S)) + ("opening", "What if"), 3: (f"last {FL.ANSWER_LAST_S:g} s", '"answer"', '"story_end"'),
                      4: (f"over {FL.PLACE_MOST_S:g} s",), 5: (f"at most {FL.SAD_MOST_S:g} s", '"sad"', '"climax"'),
@@ -190,7 +190,7 @@ def test_the_long_writers_instructions_hold_each_law():
 
 
 def test_the_short_writers_text_holds_each_law():
-    t = numbered(FL.SHORT_TEXT); assert list(t) == [f"L{n}" for n in range(1, len(FL.LAWS) + 1)]
+    t = numbered(FL.SHORT_TEXT); assert list(t) == [f"L{n}" for n in range(1, len(FL.LAWS) + 2)]
     for n, w in ((1, "at most 1 s"), (2, "What if"), (3, "at most 2.5 s"), (4, "95 s"), (5, "15 s"), (6, "1 to 3 big moments"), (7, "hidden thing"), (8, "subscribe"), (9, "at most 6 spoken words"), (10, "Of long films only: what can be lost")): assert w in t[f"L{n}"], n      # counted on 23 films, 27 Dec 2026: 95 s (was 90 s)
     assert '"price"' in t["L2"] and "six words" in t["L2"] and "by second 5" in t["L2"]
 
