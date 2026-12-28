@@ -154,7 +154,7 @@ def _plan(monkeypatch, k=1.0, spent=0.0):
 
 def test_at_todays_prices_a_film_of_600_seconds_starts_with_no_cut(monkeypatch):
     CF, p = _plan(monkeypatch); CF._pays(p, "the script", 0.0, "")
-    assert p["flags"] == {} and CF.ORDER_S == (500.0, 540.0) and CW.order_s() == (500, 540) and CF.SECONDS == (480.0, 660.0)
+    assert p["flags"] == {} and CF.ORDER_S == (500.0, 525.0) and CW.order_s() == (500, 525) and CF.SECONDS == (480.0, 660.0)
     pl = CF.plan_inr(); assert pl["all"] <= 450 and set(pl) == {"writing", "voices", "pictures", "second look", "door's look", "all"} and pl["voices"] == pytest.approx(CF.voice_inr(540.0), abs=0.01)
     assert CF.rest_inr(p, "") == pytest.approx(pl["all"], abs=0.01) and CF.plan_inr(500.0)["all"] < pl["all"]
 
