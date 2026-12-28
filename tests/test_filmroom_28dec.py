@@ -285,7 +285,7 @@ def _walk(setting, monkeypatch, sec, two_requested, ahead):
         while held is None and done < sec - 1e-9:
             this = min(piece, sec - done)
             try:
-                CF._pays(p, "the voices", lambda q, r=sec - done: CF.voice_inr(r, most=True), "voice")
+                CF._pays(p, "the voices", lambda q, c=this, r=max(0.0, sec - done - this): CF.voice_inr(c, most=True) + CF.voice_inr(r), "voice")      # as the voices gate asks: this piece at its most, the pieces after it at usual
             except (CF.Held, CF.Waits) as x:
                 held = str(x); break
             spent[0] += CF.voice_inr(this); done += this
@@ -295,7 +295,7 @@ def _walk(setting, monkeypatch, sec, two_requested, ahead):
             planned = (p.get("flags") or {}).get("skins")
             if isinstance(planned, int) and k >= planned: break
             try:
-                CF._pays(p, "a painted skin", CF.picture_inr(), "pictures")
+                CF._pays(p, "a painted skin", unit, "pictures")      # as the skins gate asks: the picture and its one look
             except (CF.Held, CF.Waits):
                 break
             spent[0] += unit; skins_bought += 1
