@@ -1341,7 +1341,7 @@ def _batches_old(headers):
     """A batch nobody asked for again: after its 24 hours it has ended, and what it cost reaches the books (three a time). Never raises."""
     try:
         old = iso(now_utc() - dt.timedelta(hours=24))
-        for r in [r for r in store().rows("Text_Batches") if r.get("state") == "open" and str(r.get("ts")) < old][:3]:
+        for r in [r for r in store().rows("Text_Batches") if r.get("state") == "open" and str(r.get("ts")) < old and not str(r.get("key")).startswith("piclater|")][:3]:
             st = requests.get(ANTH + f"messages/batches/{r['batch_id']}", headers=headers, timeout=60).json() or {}
             if st.get("processing_status") != "ended": continue
             if str(r.get("key")).startswith(LATER):                        # an order of its own row (several may share one number): settled by its own name, never booked a second time

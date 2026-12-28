@@ -284,26 +284,42 @@ def _kept_rows(p):
     except Exception: return {}
 
 
-def _buy_one(p, script, wd, ref, n, idea, part, fname, fault=""):
+def _buy_one(p, script, wd, ref, n, idea, part, fname, fault="", skip_pays=False):
     """One loud picture bought through the sellers' door inside the film's purse and kept at once: (candidate or None, money stopped)."""
     from whatifs import comicfilm as CF, sellers as SL, setfilm as SF
     path = os.path.join(wd, fname)
-    p["loud_buying"] = True      # its gate counts the pictures still planned after this one, not this one twice
-    try:
-        CF._pays(p, f"the loud cover {n}" + (" again" if fault else ""), CF.picture_inr(), "check")
-    except Exception as e:
-        log(f"loud cover {n} for {p.get('id')}: no picture is bought ({scrub(e)[:140]})", "WARN", p.get("id")); return None, True
-    finally:
-        p.pop("loud_buying", None)
-    paid = p.setdefault("loud_paid", [])
-    if part not in paid: paid.append(part)
-    CF._sent(p, part)      # said first: a job killed in the buy never pays this picture twice
-    try:
-        SL.buy(WIDE_KIND, order(idea, script, fault), p["id"], path, refs=[ref] if ref else [])
-    except Exception as e:
-        try: CF._back_in(p)
-        except Exception: pass
-        return {"n": n, "idea": idea, "path": path, "part": part, "faults": [("seller", f"the picture maker gave no loud cover ({scrub(e)[:140]})")], "facts": {}}, False
+    slot = f"{p.get('id') or ''}|loud|{part}"
+    use_later = SL.pic_later_active(slot, p)
+    if not skip_pays and not (use_later and SL.pic_known(slot)):
+        p["loud_buying"] = True      # its gate counts the pictures still planned after this one, not this one twice
+        try:
+            CF._pays(p, f"the loud cover {n}" + (" again" if fault else ""), CF.picture_inr(), "check")
+        except Exception as e:
+            log(f"loud cover {n} for {p.get('id')}: no picture is bought ({scrub(e)[:140]})", "WARN", p.get("id")); return None, True
+        finally:
+            p.pop("loud_buying", None)
+    if use_later:
+        try:
+            SL.picture_later(WIDE_KIND, order(idea, script, fault), p["id"], path, name=part, refs=[ref] if ref else [],
+                             slot=slot, p=p, before_full=lambda: CF._sent(p, part))
+        except SL.PictureLater:
+            raise
+        except Exception as e:
+            try: CF._back_in(p)
+            except Exception: pass
+            return {"n": n, "idea": idea, "path": path, "part": part, "faults": [("seller", f"the picture maker gave no loud cover ({scrub(e)[:140]})")], "facts": {}}, False
+        paid = p.setdefault("loud_paid", [])
+        if part not in paid: paid.append(part)
+    else:
+        paid = p.setdefault("loud_paid", [])
+        if part not in paid: paid.append(part)
+        CF._sent(p, part)      # said first: a job killed in the buy never pays this picture twice
+        try:
+            SL.buy(WIDE_KIND, order(idea, script, fault), p["id"], path, refs=[ref] if ref else [])
+        except Exception as e:
+            try: CF._back_in(p)
+            except Exception: pass
+            return {"n": n, "idea": idea, "path": path, "part": part, "faults": [("seller", f"the picture maker gave no loud cover ({scrub(e)[:140]})")], "facts": {}}, False
     try: SF._store(p, part, wd, [fname], {"key": n, "idea": idea, "fault": fault})
     except Exception as e: log(f"loud cover {n} for {p.get('id')}: its picture was made but not kept ({scrub(e)[:120]})", "WARN", p.get("id"))
     try: CF._back_in(p)
@@ -355,7 +371,7 @@ def make(p, script, wd, ref=None):
     if not ideas_list: return []
     ref = _ref(p, script, wd, ref)
     candidates, money_stop = [], False
-    def one(n, idea):      # this idea's picture: the kept one, or bought now; True = money stopped
+    def one(n, idea, skip_pays=False):      # this idea's picture: the kept one, or bought now; True = money stopped
         part, fname, path = f"loudcover{n}", f"loud{n}.jpg", os.path.join(wd, f"loud{n}.jpg")
         if part in lost:
             candidates.append({"n": n, "idea": idea, "path": path, "part": part,
@@ -363,7 +379,7 @@ def make(p, script, wd, ref=None):
         if os.path.isfile(path) and (part in rows or part in (p.get("loud_paid") or [])):
             faults, facts = measure(path)
             candidates.append({"n": n, "idea": idea, "path": path, "part": part, "faults": faults, "facts": facts}); return False
-        cand, stop = _buy_one(p, script, wd, ref, n, idea, part, fname)
+        cand, stop = _buy_one(p, script, wd, ref, n, idea, part, fname, skip_pays=skip_pays)
         if cand is not None: candidates.append(cand)
         return stop
     def look(some, name):
@@ -371,14 +387,55 @@ def make(p, script, wd, ref=None):
     try: planned = int((p.get("flags") or {}).get("loud"))
     except Exception: planned = FIRST
     planned = FIRST if not isinstance(planned, int) or isinstance(planned, bool) else max(2, min(FIRST, planned))      # the film's money gate may cut the third picture; never under two
-    for n, idea in enumerate(ideas_list[:planned], 1):
-        money_stop = one(n, idea)
-        if money_stop: break
-    look(candidates, "loud_sheet.jpg")
+    batch_SL = None
+    if S("PICTURE_HALF_PRICE_ON", bool):
+        from whatifs import sellers as _SL
+        ep_ = str(p.get("id") or "")
+        any_known = any(_SL.pic_known(f"{ep_}|loud|loudcover{n}{suf}") for n in range(1, len(ideas_list) + 1) for suf in ("", "b"))
+        if any_known or _SL.picture_later_on(p):
+            batch_SL = _SL
+    if batch_SL is not None:
+        SL = batch_SL; ep_ = str(p.get("id") or ""); waiting, to_order = [], []
+        for n, idea in enumerate(ideas_list[:planned], 1):
+            part, fname, path = f"loudcover{n}", f"loud{n}.jpg", os.path.join(wd, f"loud{n}.jpg")
+            if part in lost:
+                candidates.append({"n": n, "idea": idea, "path": path, "part": part,
+                                   "faults": [("lost", "paid by a job that ended and not kept: not bought again")], "facts": {}}); continue
+            if os.path.isfile(path) and (part in rows or part in (p.get("loud_paid") or [])):
+                faults, facts = measure(path)
+                candidates.append({"n": n, "idea": idea, "path": path, "part": part, "faults": faults, "facts": facts}); continue
+            if SL.pic_known(f"{ep_}|loud|{part}"):
+                try: one(n, idea, skip_pays=True)
+                except SL.PictureLater as x: waiting.append(x)
+            else:
+                to_order.append((n, idea, part, fname, ""))
+        if to_order:
+            try:
+                CF._pays(p, f"{len(to_order)} loud covers", len(to_order) * CF.picture_inr(), "check")
+            except Exception as e:
+                log(f"loud covers for {p.get('id')}: no pictures are bought ({scrub(e)[:140]})", "WARN", p.get("id")); money_stop = True; to_order = []
+            for n, idea, part, fname, fault in to_order:
+                try: one(n, idea, skip_pays=True)
+                except SL.PictureLater as x: waiting.append(x)
+        if candidates:
+            look(candidates, "loud_sheet.jpg")
+        if waiting:
+            raise SL.PictureLater(f"{len(waiting)} loud cover orders out")
+    else:
+        for n, idea in enumerate(ideas_list[:planned], 1):
+            money_stop = one(n, idea)
+            if money_stop: break
+        look(candidates, "loud_sheet.jpg")
     for n, idea in enumerate(ideas_list[FIRST:], FIRST + 1):
         if money_stop or planned < FIRST or _two(candidates): break      # cut to two: no fourth or fifth picture is bought in its place
-        before = len(candidates); money_stop = one(n, idea); look(candidates[before:], f"loud_sheet{n}.jpg")
-    retries = 0
+        before = len(candidates)
+        if batch_SL is not None:
+            try: money_stop = one(n, idea)
+            except batch_SL.PictureLater as x: raise batch_SL.PictureLater(f"1 loud cover order out") from x
+        else:
+            money_stop = one(n, idea)
+        look(candidates[before:], f"loud_sheet{n}.jpg")
+    retries, retry_wait, retry_order = 0, [], []
     for at, c in enumerate(list(candidates)):
         if retries >= RETRY_MOST or money_stop or _two(candidates): break
         if not c["faults"] or any(code in ("seller", "lost") for code, _ in c["faults"]): continue
@@ -389,10 +446,30 @@ def make(p, script, wd, ref=None):
         if os.path.isfile(path) and (part in rows or part in (p.get("loud_paid") or [])):
             faults, facts = measure(path)
             rc = {"n": c["n"], "idea": c["idea"], "path": path, "part": part, "faults": faults, "facts": facts}
-        else:
-            rc, money_stop = _buy_one(p, script, wd, ref, c["n"], c["idea"], part, fname, fault)
-            if rc is None: break
+            candidates[at] = rc; look([rc], f"loud_sheet{c['n']}b.jpg"); continue
+        if batch_SL is not None:
+            ep_ = str(p.get("id") or "")
+            if batch_SL.pic_known(f"{ep_}|loud|{part}"):
+                try: rc, money_stop = _buy_one(p, script, wd, ref, c["n"], c["idea"], part, fname, fault, skip_pays=True)
+                except batch_SL.PictureLater as x: retry_wait.append(x); continue
+                if rc is not None: candidates[at] = rc; look([rc], f"loud_sheet{c['n']}b.jpg")
+            else:
+                retry_order.append((at, c, part, fname, fault))
+            continue
+        rc, money_stop = _buy_one(p, script, wd, ref, c["n"], c["idea"], part, fname, fault)
+        if rc is None: break
         candidates[at] = rc; look([rc], f"loud_sheet{c['n']}b.jpg")
+    if retry_order:
+        try:
+            CF._pays(p, f"{len(retry_order)} loud covers again", len(retry_order) * CF.picture_inr(), "check")
+        except Exception as e:
+            log(f"loud cover retries for {p.get('id')}: no pictures are bought ({scrub(e)[:140]})", "WARN", p.get("id")); retry_order = []
+        for at, c, part, fname, fault in retry_order:
+            try: rc, _stop = _buy_one(p, script, wd, ref, c["n"], c["idea"], part, fname, fault, skip_pays=True)
+            except batch_SL.PictureLater as x: retry_wait.append(x); continue
+            if rc is not None: candidates[at] = rc; look([rc], f"loud_sheet{c['n']}b.jpg")
+    if retry_wait:
+        raise batch_SL.PictureLater(f"{len(retry_wait)} loud cover orders out")
     return candidates
 
 

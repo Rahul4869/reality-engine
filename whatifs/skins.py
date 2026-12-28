@@ -603,62 +603,154 @@ def ensure(p, script, wd, buy=None, look=None, ask=None, pays=None):
         else:
             missing.append(w)
     bought, spent, started, cache, stop = [], 0.0, 0, {}, False
-    for w in missing:
-        if stop or started >= cap_now():
-            break
-        started += 1
-        dest = os.path.join(wd, w["file"])
-        ref = _ref_for(w["place"], w["light"], w["kind"], wd)
-        text0 = words(w["place"], w["light"], w["kind"], ask=ask, ep=ep, cache=cache)
-        if ref:
-            lead = "the very same place, now at night" if w["light"] == "night" else f"the very same place, now in {w['light']} light"
-            text0 += f" Use the reference picture: {lead}, keep the very same walls and shapes and change only the light."
-        fault = ""
-        for attempt in range(2):
+    batch_SL = None
+    if buy is None and S("PICTURE_HALF_PRICE_ON", bool):
+        from whatifs import sellers as _SL
+        todo_w = missing[:cap_now()]
+        any_known = any(_SL.pic_known(f"{ep}|skin|{w['file']}|{a}") for w in todo_w for a in (0, 1))
+        if any_known or _SL.picture_later_on(p):
+            batch_SL = _SL
+    if batch_SL is not None:
+        SL = batch_SL
+        waiting, to_order = [], []
+
+        def _ask_sum(n):
+            need = n * price
             if pays is not None:
                 try:
-                    ok = pays(price)
+                    return bool(pays(need))
                 except Exception as e:
-                    log(f"the skin {w['file']} was not bought: its purse could not be asked ({scrub(e)[:100]})", "WARN", ep)
-                    ok = False
-                if not ok:
-                    stop = True
-                    break
-            elif not _default_pays(p, price):
-                stop = True
-                break
-            text = f"Fix this first: {fault}. {text0}" if fault else text0
-            try:
-                if buy is not None:
-                    try:
-                        buy(kind_seller, text, ep, dest, refs=[ref] if ref else ())
-                    except TypeError:
-                        buy(kind_seller, text, ep, dest)
-                else:
-                    from whatifs import sellers as SL
-                    SL.buy(kind_seller, text, ep, dest, refs=[ref] if ref else ())
-            except Exception as e:
-                log(f"the skin {w['file']} was not drawn ({scrub(e)[:120]}): its place stays as it is drawn today", "WARN", ep)
-                break
+                    log(f"the skins were not bought: their purse could not be asked ({scrub(e)[:100]})", "WARN", ep)
+                    return False
+            return _default_pays(p, need)
+
+        def _check_skin(w, dest, ref, text0, attempt, fault, queue_retry):
+            nonlocal spent
             if not os.path.exists(dest):
                 log(f"the skin {w['file']} brought no file: its place stays as it is drawn today", "WARN", ep)
-                break
-            spent += price
-            fault = _looked(dest, ep, w, fault, look)
-            if fault == NO_ANSWER:      # nobody could look: a second picture would cost money and be as unseen; it stays plain, unkept
-                _away(dest); log(f"the skin {w['file']} could not be looked at: its place stays as it is drawn today", "WARN", ep); break
-            if not fault:
-                _finer(dest, ep)
-                _keep(w["file"], dest)
-                bought.append(w["file"])
+                return
+            spent += (SL.booked_inr() if SL.booked_inr() is not None else price)
+            new_fault = _looked(dest, ep, w, fault, look)
+            if new_fault == NO_ANSWER:
+                _away(dest); log(f"the skin {w['file']} could not be looked at: its place stays as it is drawn today", "WARN", ep); return
+            if not new_fault:
+                _finer(dest, ep); _keep(w["file"], dest); bought.append(w["file"]); have.add(w["file"])
                 if isinstance(p, dict): p.setdefault("skins_bought", []).append(w["file"])      # the film's gate counts what is bought against what is still planned
-                have.add(w["file"])
-                break
+                return
             if attempt == 0:
-                continue
+                _away(dest)
+                text1 = f"Fix this first: {new_fault}. {text0}"
+                if queue_retry:
+                    to_order.append((w, dest, ref, text0, text1, 1, new_fault))
+                else:
+                    try:
+                        SL.picture_later(kind_seller, text1, ep, dest, name=w["file"], refs=[ref] if ref else (),
+                                         slot=f"{ep}|skin|{w['file']}|1", p=p)
+                    except SL.PictureLater as x:
+                        waiting.append(x); return
+                    except Exception as e:
+                        log(f"the skin {w['file']} was not drawn ({scrub(e)[:120]}): its place stays as it is drawn today", "WARN", ep); return
+                    _check_skin(w, dest, ref, text0, 1, new_fault, False)
+                return
             _away(dest)
-            log(f"the skin {w['file']} was refused twice ({fault}): its place stays as it is drawn today", "WARN", ep)
-            break
+            log(f"the skin {w['file']} was refused twice ({new_fault}): its place stays as it is drawn today", "WARN", ep)
+
+        for w in missing[:cap_now()]:
+            dest = os.path.join(wd, w["file"])
+            ref = _ref_for(w["place"], w["light"], w["kind"], wd)
+            text0 = words(w["place"], w["light"], w["kind"], ask=ask, ep=ep, cache=cache)
+            if ref:
+                lead = "the very same place, now at night" if w["light"] == "night" else f"the very same place, now in {w['light']} light"
+                text0 += f" Use the reference picture: {lead}, keep the very same walls and shapes and change only the light."
+            s0, s1 = f"{ep}|skin|{w['file']}|0", f"{ep}|skin|{w['file']}|1"
+            if SL.pic_known(s1):
+                try:
+                    SL.picture_later(kind_seller, text0, ep, dest, name=w["file"], refs=[ref] if ref else (), slot=s1, p=p)
+                except SL.PictureLater as x:
+                    waiting.append(x); continue
+                except Exception as e:
+                    log(f"the skin {w['file']} was not drawn ({scrub(e)[:120]}): its place stays as it is drawn today", "WARN", ep); continue
+                _check_skin(w, dest, ref, text0, 1, "", False)
+            elif SL.pic_known(s0):
+                try:
+                    SL.picture_later(kind_seller, text0, ep, dest, name=w["file"], refs=[ref] if ref else (), slot=s0, p=p)
+                except SL.PictureLater as x:
+                    waiting.append(x); continue
+                except Exception as e:
+                    log(f"the skin {w['file']} was not drawn ({scrub(e)[:120]}): its place stays as it is drawn today", "WARN", ep); continue
+                _check_skin(w, dest, ref, text0, 0, "", True)
+            else:
+                to_order.append((w, dest, ref, text0, text0, 0, ""))
+
+        if to_order and _ask_sum(len(to_order)):
+            for w, dest, ref, text0, text, attempt, fault in to_order:
+                slot = f"{ep}|skin|{w['file']}|{attempt}"
+                try:
+                    SL.picture_later(kind_seller, text, ep, dest, name=w["file"], refs=[ref] if ref else (), slot=slot, p=p)
+                except SL.PictureLater as x:
+                    waiting.append(x); continue
+                except Exception as e:
+                    log(f"the skin {w['file']} was not drawn ({scrub(e)[:120]}): its place stays as it is drawn today", "WARN", ep); continue
+                _check_skin(w, dest, ref, text0, attempt, fault, False)
+        if waiting:
+            raise SL.PictureLater(f"{len(waiting)} painted skin orders out")
+    else:
+        for w in missing:
+            if stop or started >= cap_now():
+                break
+            started += 1
+            dest = os.path.join(wd, w["file"])
+            ref = _ref_for(w["place"], w["light"], w["kind"], wd)
+            text0 = words(w["place"], w["light"], w["kind"], ask=ask, ep=ep, cache=cache)
+            if ref:
+                lead = "the very same place, now at night" if w["light"] == "night" else f"the very same place, now in {w['light']} light"
+                text0 += f" Use the reference picture: {lead}, keep the very same walls and shapes and change only the light."
+            fault = ""
+            for attempt in range(2):
+                if pays is not None:
+                    try:
+                        ok = pays(price)
+                    except Exception as e:
+                        log(f"the skin {w['file']} was not bought: its purse could not be asked ({scrub(e)[:100]})", "WARN", ep)
+                        ok = False
+                    if not ok:
+                        stop = True
+                        break
+                elif not _default_pays(p, price):
+                    stop = True
+                    break
+                text = f"Fix this first: {fault}. {text0}" if fault else text0
+                try:
+                    if buy is not None:
+                        try:
+                            buy(kind_seller, text, ep, dest, refs=[ref] if ref else ())
+                        except TypeError:
+                            buy(kind_seller, text, ep, dest)
+                    else:
+                        from whatifs import sellers as SL
+                        SL.buy(kind_seller, text, ep, dest, refs=[ref] if ref else ())
+                except Exception as e:
+                    log(f"the skin {w['file']} was not drawn ({scrub(e)[:120]}): its place stays as it is drawn today", "WARN", ep)
+                    break
+                if not os.path.exists(dest):
+                    log(f"the skin {w['file']} brought no file: its place stays as it is drawn today", "WARN", ep)
+                    break
+                spent += price
+                fault = _looked(dest, ep, w, fault, look)
+                if fault == NO_ANSWER:      # nobody could look: a second picture would cost money and be as unseen; it stays plain, unkept
+                    _away(dest); log(f"the skin {w['file']} could not be looked at: its place stays as it is drawn today", "WARN", ep); break
+                if not fault:
+                    _finer(dest, ep)
+                    _keep(w["file"], dest)
+                    bought.append(w["file"])
+                    if isinstance(p, dict): p.setdefault("skins_bought", []).append(w["file"])      # the film's gate counts what is bought against what is still planned
+                    have.add(w["file"])
+                    break
+                if attempt == 0:
+                    continue
+                _away(dest)
+                log(f"the skin {w['file']} was refused twice ({fault}): its place stays as it is drawn today", "WARN", ep)
+                break
     heads = _heads_for((script or {}).get("rows") or [])
     for n in heads:      # copied into the film folder like a kept skin; lay fetches them again on the drawing machines
         dest = os.path.join(wd, n)

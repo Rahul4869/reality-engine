@@ -169,7 +169,7 @@ def _pays(fid, need_inr, pays=None):
         log(f"no painted sheet is bought: {scrub(e)[:120]}", "WARN", _ep(fid)); return False
 
 
-def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=()):
+def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=(), paper=None, skip_pays=False, before_full=None):
     """ONE sheet bought through the sellers door (cell PAINT_SHEET_KIND, pic_google_wide2k by default;
     the 1K wide kind is tried once when the seller refuses the size and nothing was billed), kept by film
     and sheet id in Drive (skins._keep/_fetch) so it is never bought twice. A later sheet of a being is
@@ -191,8 +191,15 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=()):
                 return dest
         except Exception:
             pass
-    if not _pays(fid, sheet_inr(), pays):
-        log(f"no painted sheet is bought for {sid}: the money stop said no", "WARN", ep); return None
+    slot = f"{ep}|sheet|{sid}|{int(bool(force))}"
+    p_obj = paper if isinstance(paper, dict) else _paper(fid)
+    use_later, SL = False, None
+    if buy is None and S("PICTURE_HALF_PRICE_ON", bool):
+        from whatifs import sellers as SL
+        use_later = SL.pic_later_active(slot, p_obj)
+    if not skip_pays and not (use_later and SL.pic_known(slot)):
+        if not _pays(fid, sheet_inr(), pays):
+            log(f"no painted sheet is bought for {sid}: the money stop said no", "WARN", ep); return None
     ref = _ref_field(folder, sheet, refs)
     refs_list = [ref] if ref else []
     if ref and REF_SENTENCE not in text:
@@ -207,10 +214,14 @@ def buy_sheet(fid, sheet, wd=None, buy=None, pays=None, force=False, refs=()):
                     buy(k, text, ep, dest, refs=refs_list)
                 except TypeError:
                     buy(k, text, ep, dest)
+            elif use_later:
+                SL.picture_later(k, text, ep, dest, name=name, refs=refs_list, slot=slot, p=p_obj, before_full=before_full)
             else:
                 from whatifs import sellers as SL
                 SL.buy(k, text, ep, dest, refs=refs_list)
         except Exception as e:
+            if SL is not None and isinstance(e, SL.PictureLater):
+                raise
             err = e
             try:
                 if os.path.exists(dest): os.remove(dest)
@@ -718,7 +729,7 @@ def _points_sheet(field_files, sheet, look, episode):
 
 # ------------------------------------------------------------------ the sheet, whole
 
-def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None, refs=()):
+def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None, refs=(), paper=None, skip_pays=False, before_full=None, defer_retry=None):
     """Buy a sheet (its first sheet of a being first: every later sheet of it is ordered with one cut
     field of the first as its reference picture, see buy_sheet), cut and check it by its layout, and
     (for a figure, faces, back or move sheet) measure its points and ask whether it is the same being
@@ -740,20 +751,40 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
         return {"ready": False, "fault": fault, "sheet_file": None, "fields": [], "points": None, "same": None, "used": [], "inr": 0.0,
                 "layout": layout if layout in LAYOUTS else "grid", "ground_line": None}
     folder = _wd(fid, wd); fault, spent, last = "", 0.0, {}
+    use_batch = buy is None and S("PICTURE_HALF_PRICE_ON", bool)
     for attempt in range(2):
+        if use_batch and attempt == 0:
+            from whatifs import sellers as _SL
+            if _SL.pic_known(f"{ep}|sheet|{sid}|1"):
+                continue
         trial = dict(sheet)
         if fault:
             trial["text"] = f"{str(sheet.get('text') or '').strip()} {fault}"
-        path = buy_sheet(fid, trial, folder, buy=buy, pays=pays, force=attempt > 0, refs=refs)
+        path = buy_sheet(fid, trial, folder, buy=buy, pays=pays, force=attempt > 0, refs=refs,
+                         paper=paper, skip_pays=skip_pays, before_full=before_full)
         if not path:
             return {"ready": False, "fault": f"the painted sheet {sid} was not bought: the seller or the money stop said no.",
                     "sheet_file": None, "fields": last.get("fields") or [], "points": last.get("points"), "same": last.get("same"),
                     "used": [], "inr": round(spent, 2), "layout": layout, "ground_line": last.get("ground_line")}
-        spent += sheet_inr()
+        if use_batch:
+            from whatifs import sellers as _SL
+            spent += (_SL.booked_inr() if _SL.booked_inr() is not None else sheet_inr())
+        else:
+            spent += sheet_inr()
         last = cut(path, sheet, os.path.join(folder, "fields"), fid=ep)
         if last["faults"]:
             fault = last["faults"][0]
             if attempt == 0:
+                if use_batch:
+                    try:
+                        if os.path.exists(path): os.remove(path)
+                    except OSError:
+                        pass
+                if defer_retry is not None:
+                    retry_trial = dict(sheet)
+                    retry_trial["text"] = f"{str(sheet.get('text') or '').strip()} {fault}"
+                    defer_retry.append((sheet, retry_trial, 1, fault))
+                    return None
                 continue
             break
         points_list, same = None, None
@@ -764,6 +795,16 @@ def sheet_ready(fid, sheet, wd=None, buy=None, pays=None, look=None, vision=None
                          f"the look gave no answer on whether the {expected} fields show the same being.")
                 last.update(points=points_list, same=same)
                 if attempt == 0:
+                    if use_batch:
+                        try:
+                            if os.path.exists(path): os.remove(path)
+                        except OSError:
+                            pass
+                    if defer_retry is not None:
+                        retry_trial = dict(sheet)
+                        retry_trial["text"] = f"{str(sheet.get('text') or '').strip()} {fault}"
+                        defer_retry.append((sheet, retry_trial, 1, fault))
+                        return None
                     continue
                 break
         from whatifs import skins as SK

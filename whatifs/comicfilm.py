@@ -118,6 +118,7 @@ def _paper(w, now, ahead=False):
         trials = list(trials) + ME.assign_trial(fid, now=now)
     except Exception as e: log(f"comic film {fid}: the market look trial was not assigned: {scrub(e)[:100]}", "WARN")
     return {"id": fid, "idea": row["id"], "title": d["title"], "next": nxt, "step": "script", "jobs": 0, "rounds": 0,
+         **({"ahead": True} if ahead else {}),
          **({"trial_lessons": trials} if trials else {}),
           "plan": {k: d.get(k) for k in ("title", "wish", "engine", "palette", "opening", "ending") + (("pitch",) if d.get("pitch") else ()) + (("promise",) if d.get("promise") else ()) + (("world", "form", "new_world") if d.get("world") else ()) + (("form",) if d.get("form") and not d.get("world") else ())}}
 
@@ -1164,11 +1165,12 @@ def covers(p, script, wd):
     if staged(script) or PF.is_painted(script):
         loud_one = ""      # one loud cover passing fills the first place; the painted cover fills the other (loudcover)
         try:
-            from whatifs import loudcover as LC
+            from whatifs import loudcover as LC, models as M
             if LC.on():
                 chosen = LC.pick(LC.make(p, script, wd, None), wd, p["id"])
                 if len(chosen) == 2: return chosen
                 if chosen: loud_one = os.path.join(wd, "loud_one.jpg"); shutil.copyfile(chosen[0], loud_one)
+        except M.BatchLater: raise
         except (Held, Waits) as x: log(f"comic film {p.get('id')}: its loud covers were not made, the painted cover goes: {scrub(x)[:200]}", "WARN", p.get("id"))
         except Exception as x: log(f"comic film {p.get('id')}: its loud covers failed, the painted cover goes: {scrub(x)[:200]}", "WARN", p.get("id"))
         if CK.on() and not PF.is_painted(script):      # each cover a picture of its own (clickrules), painted over while COVER_PAINTED_ON stands; where the stage cannot draw here, the frames of the film as before. On a painted film no cover is painted over a stage drawing: the loud covers, else its strongest shot at full size
