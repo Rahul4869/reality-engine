@@ -72,6 +72,10 @@ def pick(script, voice=None, paper=None):
     cuts += [times[x][0] for key in ("answer", "story_end") for x in [pdoc.get(key) if isinstance(pdoc, dict) else None] if isinstance(x, int) and not isinstance(x, bool) and 0 <= x < len(times)]
     f = pdoc.get("find") if isinstance(pdoc, dict) else None
     if isinstance(f, dict) and isinstance(f.get("where_line"), int) and 0 <= f["where_line"] < len(times): cuts.append(times[f["where_line"]][0])
+    places = [str((l.get("place") or l.get("set") or "") if isinstance(l, dict) else "") for l in lines]      # a line in the film's last place (the hidden thing's place) is never inside the piece
+    if len(set(places)) > 1:
+        k = next(i for i in range(len(places)) if all(x == places[-1] for x in places[i:]))
+        if k < len(times): cuts.append(times[k][0])
     cutoff = min(cuts)
     try: from whatifs import besidehit as BH; peak_t = float(BH._peak(b, v))
     except Exception: peak_t = total * .5
