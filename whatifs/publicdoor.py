@@ -537,7 +537,7 @@ def tick_start(kind):
     return ok, why
 
 
-def may_start(kind, now=None, form=None, follow=False):
+def may_start(kind, now=None, form=None, follow=False, scene=False):
     """(ok, why) - THE question every paid start (a Short, a long video, a compilation, Case Files, the produce job's catch-ups) asks FIRST. Today it
     is judge_ready() alone. Not ready: nothing starts, and the owner is told once an outage (the line is closed when the judge is ready again).
     STAGE 1 D12: a Short asks again once its form is known, with `form` - the judge of its OWN form; that outage has its own line and key, so the
@@ -558,7 +558,7 @@ def may_start(kind, now=None, form=None, follow=False):
         from whatifs import setjudge as SJ; return SJ.may_start(now)
     if kind == "short":
         from whatifs import unwatched as UNW
-        why_c = UNW.claude_waits(now)
+        why_c = "" if scene else UNW.claude_waits(now)
         if why_c: log(f"short: not started - {why_c}", "WARN"); return False, why_c      # C11: with its recharge card, never half made
         why_f = felt_lock()
         if why_f:

@@ -717,12 +717,15 @@ def _build_plan(shot, fields, folder):
 
 
 def _safe_plan(shot, fields, folder):
-    """The being alone on its place, slow push; a place alone if no being's picture stands, a drawn sky if nothing stands. Never a black bar."""
-    secs = _shot_secs(shot); layers = []
+    """The being alone on its place, slow push; a place alone if no being's picture stands, a drawn sky if nothing stands; a shot naming pictures none of which exists raises."""
+    secs = _shot_secs(shot); layers = []; wanted = []
+    raw_layers = (shot or {}).get("layers") or [] if isinstance(shot, dict) else []
+    asked_sky = any(isinstance(L, dict) and L.get("piece") == "sky" for L in raw_layers)
     place_pic = being_pic = ""; change_pair = None
-    for L in (shot or {}).get("layers") or [] if isinstance(shot, dict) else []:
+    for L in raw_layers:
         if not isinstance(L, dict): continue
-        if not place_pic and isinstance(L.get("place"), str): place_pic = _resolve(_field(fields, L["place"]).get("pic", ""), folder)
+        if not place_pic and isinstance(L.get("place"), str):
+            place_pic = _resolve(_field(fields, L["place"]).get("pic", ""), folder); wanted.append(f"place '{L['place']}'")
         if not change_pair and isinstance(L.get("change"), dict):
             ch = L["change"]
             def _ch_pic(v):
@@ -730,14 +733,20 @@ def _safe_plan(shot, fields, folder):
                 if isinstance(v, str): return _resolve(_field(fields, v).get("pic", ""), folder)
                 return ""
             pa, pb = _ch_pic(ch.get("from")), _ch_pic(ch.get("to"))
+            for v in (ch.get("from"), ch.get("to")):
+                if isinstance(v, str): wanted.append(f"picture '{v}'")
+                elif isinstance(v, dict) and isinstance(v.get("pic"), str): wanted.append(f"picture '{v['pic']}'")
             if pa and pb and os.path.exists(pa) and os.path.exists(pb):
                 change_pair = (pa, pb, ch.get("way", "left"), ch.get("at", 0.0), ch.get("secs", 0.6))
             elif pa: place_pic = pa
         if not being_pic:
             for k in ("alive", "face"):
-                if isinstance(L.get(k), str): being_pic = _resolve(_field(fields, L[k]).get("pic", ""), folder)
-            if isinstance(L.get("poses"), list) and L["poses"]: being_pic = _resolve(_field(fields, str(L["poses"][0])).get("pic", ""), folder)
-        if not being_pic and isinstance(L.get("thing"), str): being_pic = _resolve(_field(fields, L["thing"]).get("pic", ""), folder)
+                if isinstance(L.get(k), str):
+                    being_pic = _resolve(_field(fields, L[k]).get("pic", ""), folder); wanted.append(f"being '{L[k]}'")
+            if isinstance(L.get("poses"), list) and L["poses"]:
+                being_pic = _resolve(_field(fields, str(L["poses"][0])).get("pic", ""), folder); wanted.append(f"being '{L['poses'][0]}'")
+        if not being_pic and isinstance(L.get("thing"), str):
+            being_pic = _resolve(_field(fields, L["thing"]).get("pic", ""), folder); wanted.append(f"thing '{L['thing']}'")
     if not place_pic:
         for name in sorted(fields or {}):
             pic = _resolve(_field(fields, name).get("pic", ""), folder)
@@ -749,7 +758,9 @@ def _safe_plan(shot, fields, folder):
         layers.append(PS.change(PS.place(pa), PS.place(pb), way, at, csecs))
     elif place_pic and os.path.exists(place_pic): layers.append(PS.place(place_pic))
     if being_pic and os.path.exists(being_pic): layers.append(PS.living(being_pic, near=.6, size=1, shift=(0, 0)))
-    if not layers: layers = [PS.piece("sky")]
+    if not layers:
+        if wanted and not asked_sky: raise ValueError(f"shot {(shot or {}).get('n') or '?'}: no painted picture for {', '.join(dict.fromkeys(wanted))}")
+        layers = [PS.piece("sky")]
     plan = PS.film(layers, secs=secs, camera={"push": [1.02, 1.08]}, w=1920, h=1080, fps=60)
     try:
         return _transform(plan, shot if isinstance(shot, dict) else {}, fields, folder)

@@ -6,7 +6,7 @@ from collections import Counter
 
 from whatifs import comicwrite as CW
 from whatifs import paintshot as PS
-from whatifs.core import S, store
+from whatifs.core import S, log, store
 from whatifs.skyfx import PIECES
 
 PAINT_STYLE = "Drawn like a top cartoon film with cinematic light: bold clean ink lines of changing width, rich painted shading in flat steps, strong rim light, deep shadows, saturated colours. Original, not resembling any known film, comic, game or anime. No text, no watermark, no frame lines."
@@ -953,7 +953,7 @@ def _safe_shot(row, sheets_list, secs_hint=None, follows_order=False):
     if fits_on():
         fl = str(row.get("feel") or "").strip().lower()
         fields = {"feel": fl if fl in FEELS else "awe", "whose": str(row.get("whose") or being or _speaker(row) or "nobody").strip() or "nobody"}
-    return {"n": row.get("n"), "secs": round(min(7.0, max(1.5, float(secs))), 3), "layers": layers, "camera": camera, "words": _speaker(row), "light": True, "hits": [],
+    return {"safe": True, "n": row.get("n"), "secs": round(min(7.0, max(1.5, float(secs))), 3), "layers": layers, "camera": camera, "words": _speaker(row), "light": True, "hits": [],
             **fields, **({"held": 0.5} if follows_order else {})}
 
 
@@ -1132,7 +1132,7 @@ def _safe_clock_shot(group, rows, times, sheets_list, follows_order=False, act=F
         fc = next((s for s in sheets_list or [] if s.get("kind") == "faces" and str(s.get("of") or "").lower() == who and s.get("fields")), None)
         if fc: layers.append({"face": fc["fields"][0]["name"], "speaks": False})
     hits = [h for h in _derived_hits(idxs, rows, times) if float(group["t0"]) - 1e-9 <= h["t"] <= float(group["t1"]) + 1e-9]
-    shot = {"n": 0, "lines": [rows[i].get("n", i + 1) for i in idxs], "t0": float(group["t0"]), "t1": float(group["t1"]), "secs": secs,
+    shot = {"safe": True, "n": 0, "lines": [rows[i].get("n", i + 1) for i in idxs], "t0": float(group["t0"]), "t1": float(group["t1"]), "secs": secs,
             "layers": layers, "camera": "still" if used_stride else ("slide" if run_hit else "push"), "words": _speaker(grows[0]) if grows else "", "hits": hits}
     if fits_on():
         fl = next((str(r.get("feel") or "").strip().lower() for r in grows if str(r.get("feel") or "").strip().lower() in FEELS), "")
@@ -1318,11 +1318,13 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
             prompt = "THE SCRIPT LINES WITH THEIR TIMES (t0/t1 in film seconds)\n" + json.dumps(part_rows)
             if out: prompt += "\nTHE LAST TWO SHOTS BEFORE\n" + json.dumps(out[-2:])
             prompt += "\nTHE SHEETS\n" + json.dumps(sheets_list or []) + _misfit_note()
+            if hasattr(purse, "keep_for"): purse.keep = purse.keep_for(len(parts) - pi - 1)      # the parts after this one, at usual
             sight = lambda pr: CW.ask_read(_PaintPurse(purse), ask, SHOTS_STEP, system, pr, lambda d: _read_clock_shots(d, rows, times, idxs, n_start))
             first = None
             try: first = sight(prompt)
             except CW.Held as e:
-                if str(e).startswith("money:"): raise
+                if str(e).startswith("money:") and not out: raise      # a later part the money refuses leaves the paid parts standing
+                log(f"painted shots part {pi + 1} of {len(parts)} not asked: {scrub(e)[:160]}", "WARN")
             if first is not None:
                 faults = clock_shot_faults(first, rows, times, sheets_list, interval=interval, line_idxs=idxs, n_start=n_start,
                                            prev_shot=(out[-1] if out else None), with_look=(len(parts) == 1))
