@@ -1684,10 +1684,11 @@ def _batch_close(bid, headers, episode=None, custom=""):
 VISION_ROLES = ("gem_flash", "gem_pro", "gem_flash")      # ask_vision's roads, in order: Flash, then Pro, then Flash again (JOB 52: the stills proof asks Flash alone)
 
 @_one_look
-def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES, think=None):
+def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES, think=None, room=None):
     """v8.2: independent frame check by Gemini Flash (then Pro). images = [(mime, base64 string)]. Returns parsed JSON, or None if no model could answer
     (the caller then reports 'vision check unavailable' and carries on: a missing judge never blocks and never fakes a pass). roles = the roads tried in order
-    (VISION_ROLES; JOB 52: the stills proof passes its one role, so a failed call is None, never another model)."""
+    (VISION_ROLES; JOB 52: the stills proof passes its one role, so a failed call is None, never another model). room(role) = may a road after the first be
+    asked (the film's own money); False = no answer, nothing bought."""
     if learn_paused(): return None
     if FAKE:
         from whatifs.fakes import fake_reply
@@ -1695,8 +1696,10 @@ def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES, think=N
     from whatifs.governor import monthly_cap_reached
     if monthly_cap_reached(maintenance=True): return None      # v8.3: the picture check of an episode that is already paid for may use the small reserve above the cap (about Rs 1)
     gone = set(); _CALL.down = ""                              # the models whose answer was lost: the same look is not bought of them twice (core.lost)
-    for role in roles:
+    for k, role in enumerate(roles):
         if role in gone: continue
+        if k and room is not None and not room(role):
+            log(f"vision check: no room in the film's money for the road via {role}: no answer", "WARN", episode); break
         try: return parse_json(_gemini(role, system, prompt, 4000, 0.1, False, True, images=images, episode=episode, think=think))
         except Exception as e:
             if lost(e): gone.add(role)

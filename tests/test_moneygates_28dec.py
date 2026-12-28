@@ -72,7 +72,7 @@ def test_ask_vision_passes_think_and_both_comic_looks_ask_the_filmjudge_room(set
     assert calls[-1] == ("watch", CC.WATCH_TOK, FJ.THINK_TOK)
 
 
-def test_rest_prices_the_check_usual_or_most_and_the_door_as_one_watch(setting, monkeypatch):
+def test_rest_prices_the_check_at_its_first_road_and_the_door_as_one_watch(setting, monkeypatch):
     _ship(setting, painted=False, half=False)
     from whatifs import comicfilm as CF, comiccheck as CC, comicwrite as CW
     spent = [0.0]; _pin(monkeypatch, CF, spent)
@@ -80,11 +80,11 @@ def test_rest_prices_the_check_usual_or_most_and_the_door_as_one_watch(setting, 
     setting("PAINTED_ON", "FALSE"); setting("PLACE_SKINS_ON", "FALSE")
     sec = 500.0
     p = {"id": "MGREST", "flags": {}, "ahead": False, "seconds": sec}
-    us, most, door = CF.look_inr(sec), CF.look_inr(sec, most=True), CF.door_inr(sec)
+    us, door = CF.look_inr(sec), CF.door_inr(sec)      # the desk, 28 Dec: a backup road of the check is asked by its own gate, never held in advance
     assert CF.rest_inr(p, "check") == pytest.approx(door)
-    assert CF.rest_inr(p, "pictures") == pytest.approx(most + door)
+    assert CF.rest_inr(p, "pictures") == pytest.approx(us + door)
     assert CF.rest_inr(p, "voice") == pytest.approx(us + door)
-    assert CF.rest_inr(p, "script") == pytest.approx(CF.voice_inr(sec, most=True) + most + door)
+    assert CF.rest_inr(p, "script") == pytest.approx(CF.voice_inr(sec, most=True) + us + door)
     assert CF.rest_inr(p, "") == pytest.approx(CF.writing_inr() + CF.voice_inr(sec) + us + door)
     assert CF._two_rest(p) == pytest.approx(CF.writing_inr() + CW.more_inr(CW.OWN_TRIES) + CF.voice_inr(sec) + us + door)
 
@@ -164,12 +164,6 @@ def _walk(setting, monkeypatch, sec, adverse=False):
                       "sum": round(spent[0] + n + still, 2), "stop": round(stop, 2), "after": after})
         book(); return True
 
-    asked = []; real_forecast = CF._forecast_room
-    def seen_forecast(p_, name, need, between, sec_):
-        mend = CF.look_inr(sec_, most=True) + CF.rest_inr(p_, "check")
-        asked.append(f"{name}: spent={spent[0]:.2f} need={need:.2f} between={between:.2f} mend_gate={mend:.2f} sum={spent[0] + need + between + mend:.2f}")
-        return real_forecast(p_, name, need, between, sec_)
-    monkeypatch.setattr(CF, "_forecast_room", seen_forecast)
     from whatifs import viewer as VW
     # 1. the script and its plots (the written-ahead price kept in the one list)
     if gate("the script", 0.0, "", lambda: None):
@@ -232,7 +226,7 @@ def _walk(setting, monkeypatch, sec, adverse=False):
         gate("the door's look", CF.door_inr(sec, full=redrawn), "door",
              lambda: spent.__setitem__(0, spent[0] + CF.door_inr(sec, full=redrawn)))
     return {"sec": sec, "adverse": adverse, "paid": round(spent[0], 2), "gates": gates,
-            "held": held[0] if held else None, "two": bool(p.get("two")), "flags": dict(p.get("flags") or {}), "left_out": list(p.get("left_out") or []), "room": round(min(g["stop"] - g["sum"] for g in gates), 2), "bought": [g["what"] for g in gates], "asked": asked, "viewer": VW.inr(sec)}
+            "held": held[0] if held else None, "two": bool(p.get("two")), "flags": dict(p.get("flags") or {}), "left_out": list(p.get("left_out") or []), "room": round(min(g["stop"] - g["sum"] for g in gates), 2), "bought": [g["what"] for g in gates], "viewer": VW.inr(sec)}
 
 
 _PROOF = {}
@@ -243,8 +237,6 @@ def _write_proof():
     lines = []
     for r in sorted(_PROOF.values(), key=lambda x: (x["sec"], x["adverse"])):
         lines.append(f"film {r['sec']:.0f}s adverse={r['adverse']} two={r['two']} paid={r['paid']:.2f} held={r['held'] or 'no'} flags={r['flags']} left_out={r['left_out']} smallest_room={r['room']:.2f} viewer_looks_at_most={r['viewer']:.2f}")
-        for a in r["asked"]:
-            lines.append(f"  asked {a}")
         for g in r["gates"]:
             lines.append(f"  {g['what']}: spent={g['spent']:.2f} need={g['need']:.2f} still={g['still']:.2f} "
                          f"sum={g['sum']:.2f} <= 450 (stop {g['stop']:.2f})")
