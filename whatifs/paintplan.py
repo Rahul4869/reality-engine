@@ -92,6 +92,9 @@ def _max():
     except Exception: return 14
 
 
+NOT_OFFERED = {"ripple": "roar"}      # 28 Dec 2026: thin glowing rings lie on a painting like a neon circle; the front of pressed air does that job
+
+
 def menu():
     """Every word a painted shot may use, one line each: cameras, sizes, places, paths, then every piece that exists with the first line of its own docstring - built from paintshot, poses and PIECES, never typed twice."""
     out = [f"camera {w}: {d}" for w, (d, _c) in CAMERAS.items()]
@@ -102,7 +105,7 @@ def menu():
             "layer poses: one being changes between painted poses of one figure sheet (2 to 4 fields) or neighbouring fields of one move sheet (4 to 6, each with its own time in when)",
             "layer stride: a being runs or walks in a repeating four-picture stride " + json.dumps(STRIDE_EXAMPLE) + " (pace run or walk; from and to are the screen places of the feet)",
             "layer face: head and shoulders, speaking or still", "layer thing: one thing alone travelling on its path"]
-    for n in sorted(PIECES):
+    for n in sorted(set(PIECES) - set(NOT_OFFERED)):
         doc = " ".join((PIECES[n].__doc__ or n).split())
         out.append(f"piece: {n} - {doc.split('.')[0] if doc else n}")
     return "\n".join(out)
@@ -1341,7 +1344,12 @@ def plan(shot, files, sheets_list=None):
             if on():      # a place is drawn a little larger than the frame, so no rim of its field can show (off: the plan as before)
                 _p["size"] = 1.06
             layers.append(_p)
-        elif "piece" in l: layers.append(PS.piece(l["piece"], **{k: v for k, v in l.items() if k not in ("piece", "cover")}))
+        elif "piece" in l:
+            if l["piece"] in NOT_OFFERED:      # a paper that still names it: the front along its way, or nothing
+                a, b = l.get("at"), l.get("to")
+                if not (a and b): layers.extend([PS.piece("sky")] if len(shot.get("layers")) == 1 else []); continue      # a shot with nothing else gets the sky
+                layers.append(PS.piece(NOT_OFFERED[l["piece"]], path=[[a[0], a[1], .03], [b[0], b[1], .2]], go=[[l.get("t0", 0), 0], [l.get("t1", 1), 1]], trench=0, spray=0))
+            else: layers.append(PS.piece(l["piece"], **{k: v for k, v in l.items() if k not in ("piece", "cover")}))
         elif "poses" in l:
             secs = float(shot.get("secs") or 0); whens = l.get("when") if isinstance(l.get("when"), list) else []
             made = []
