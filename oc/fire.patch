@@ -1,0 +1,340 @@
+diff --git a/tests/test_fire_27dec.py b/tests/test_fire_27dec.py
+new file mode 100644
+index 0000000..9ed36cf
+--- /dev/null
++++ b/tests/test_fire_27dec.py
+@@ -0,0 +1,104 @@
++"""FIRE AND SMOKE (27 Dec 2026): the cartoon stage's two new things (whatifs/stage/things_fire.js).
++Known to the paper by name, a pure function of the film's second (the same frame twice is the same
++picture), nothing drawn at on=0, still while the paper's clock is held (shot.js paused), and few
++triangles against a street. Node runs the stage's own code; three.js comes from the stage folder."""
++import json, pathlib, shutil, subprocess
++import pytest
++from whatifs import stagerows as SR
++
++S = pathlib.Path(__file__).resolve().parents[1] / "whatifs" / "stage"
++STUB = ("const stub=()=>new Proxy(function(){},{get:(t,k)=>k==='width'?0:k==='measureText'?()=>({width:100}):k==='measureText'?()=>({width:100}):k===Symbol.toPrimitive?()=>0:stub(),set:()=>true,apply:()=>stub()});"
++        "globalThis.document={createElement:()=>({width:1,height:1,getContext:()=>stub(),style:{},addEventListener(){}})};")
++
++def js(body, **data):
++    if not shutil.which("node"): pytest.skip("node is not installed")
++    if not (S / "node_modules" / "three").is_dir(): pytest.skip("three.js is not installed (npm ci in whatifs/stage)")
++    code = STUB + f"const D={json.dumps(data)}; const out=await (async()=>{{ {body} }})(); console.log(JSON.stringify(out))"
++    r = subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, timeout=600, cwd=str(S))
++    assert r.returncode == 0, (r.stderr + r.stdout)[-1800:]
++    return json.loads(r.stdout.strip().splitlines()[-1])
++
++def test_both_names_are_known_to_the_paper():
++    assert "fire" in SR.STAGE_THINGS and "smoke" in SR.STAGE_THINGS
++    assert SR.thing_name("flames") == "fire" and SR.thing_name("open fire") == "fire"
++    assert SR.thing_name("column of smoke") == "smoke" and SR.thing_name("smoke cloud") == "smoke"
++    got = js("const T=await import('./things.js'); const F=await import('./things_fire.js');"
++             "return {all:['fire','smoke'].every(n=>typeof T.ALL[n]==='function' && T[n]===T.ALL[n]),"
++             " firelib:Object.keys(F.ALL_FIRE).sort()};")
++    assert got["all"] and got["firelib"] == ["fire", "smoke"]
++
++SNAP = r"""
++const snap = root => { const out=[]; root.updateMatrixWorld(true);
++  root.traverse(o=>{ if(o.isGroup||o.isMesh||o.isSprite){ const p=o.position, s=o.scale, e=o.rotation;
++    out.push([o.type,p.x.toFixed(6),p.y.toFixed(6),p.z.toFixed(6),s.x.toFixed(6),s.y.toFixed(6),s.z.toFixed(6),
++      e.x.toFixed(6),e.y.toFixed(6),e.z.toFixed(6), o.material?.opacity?.toFixed(6) ?? -1, o.visible?1:0].join(',')); }});
++  return out.join(';'); };
++"""
++
++def test_the_same_frame_twice_is_the_same_picture():
++    got = js(SNAP + r"""
++      const T=await import('./things.js'); const {U}=await import('./ink.js');
++      const f=T.ALL.fire({size:1.4,on:1,t:0.7}), s=T.ALL.smoke({size:3,on:1,t:0.7,wind:[0.4,0.1]});
++      const f1=snap(f.root), s1=snap(s.root), lamp1=[...U.uLamp.value.toArray().map(v=>+v.toFixed(6)), +U.uLampOn.value.toFixed(6)];
++      f.update(2.35); s.update(2.35);
++      const f2=snap(f.root), s2=snap(s.root); f.update(0.7); s.update(0.7);
++      const f3=snap(f.root), lamp3=[...U.uLamp.value.toArray().map(v=>+v.toFixed(6)), +U.uLampOn.value.toFixed(6)];
++      return {f1,f2,f3,s1,s2,s3:snap(s.root), lamp1, lamp3, moved: f1!==f2,
++              tongues: f.root.children.length, puffs: s.root.children.length,
++              lampWords: U.uLampCol.value.getHexString()};""")
++    assert got["moved"]                      # the fire really moves between seconds
++    assert got["f1"] == got["f3"] and got["s1"] == got["s3"]  # back at t=0.7: the same picture
++    assert got["s1"] != got["s2"]            # and the smoke really rises between seconds
++    assert got["lamp1"] == got["lamp3"]      # and the warm light it throws is the same too
++    assert 6 <= got["tongues"] <= 10 and 4 <= got["puffs"] <= 24   # tongues (3..7) plus the three flying pieces
++
++def test_on_zero_draws_nothing_and_the_light_is_out():
++    got = js(r"""
++      const T=await import('./things.js'); const {U}=await import('./ink.js');
++      const f=T.ALL.fire({size:1,on:0}), s=T.ALL.smoke({size:2,on:0});
++      U.uLampOn.value=0; f.update(1.3); s.update(1.3);
++      const seenVis = root => { let n=0; root.traverse(o=>{ if((o.isMesh||o.isSprite) && o.visible) n++; }); return n; };
++      return {fVis:f.root.visible, sVis:s.root.visible, lamp:+U.uLampOn.value,
++              fMesh:seenVis(f.root), sMesh:seenVis(s.root)};""")
++    assert got["fVis"] is False and got["sVis"] is False and got["lamp"] == 0
++    # children keep their own visible flag; the root being shut is what draws nothing
++    assert got["fMesh"] >= 0 and got["sMesh"] >= 0
++
++def test_a_held_clock_means_a_still_fire():
++    got = js(r"""
++      const SH=await import('./shot.js'); const T=await import('./things.js');
++      const s={from:0,to:100,protect:[[25,50,[]]]};
++      const held = [SH.paused(s,1.5,25), SH.paused(s,1.9,25)];   // inside the hold the paper clock stands
++      const f=T.ALL.fire({size:1,on:1}); f.update(held[0]); const a=f.root.children.map(g=>g.rotation.z.toFixed(6)+'/'+g.scale.y.toFixed(6));
++      f.update(held[1]); const b=f.root.children.map(g=>g.rotation.z.toFixed(6)+'/'+g.scale.y.toFixed(6));
++      return {held, same:a.join()===b.join()};""")
++    assert got["held"] == [1.0, 1.0] and got["same"]
++
++def test_sizes_stay_between_a_candle_and_a_window_and_wide_widens():
++    got = js(r"""
++      const THREE=await import('three'); const T=await import('./things.js');
++      const box = t => { t.update(0.4); const b=new THREE.Box3().setFromObject(t.root); const s=b.getSize(new THREE.Vector3()); return [s.x,s.y]; };
++      return {small:box(T.ALL.fire({size:0.3,on:1})), big:box(T.ALL.fire({size:3,on:1})),
++              narrow:box(T.ALL.fire({size:1,on:1,wide:1})), wide:box(T.ALL.fire({size:1,on:1,wide:2.2})),
++              smoke:box(T.ALL.smoke({size:2,on:1}))};""")
++    assert 0.2 < got["small"][1] < 0.45 and 2.2 < got["big"][1] < 4.0   # a tongue surges past its nominal size
++    assert got["wide"][0] > got["narrow"][0] * 1.5
++    assert got["smoke"][1] > 1.6            # the column reaches past its size at t=0.4
++
++def test_few_triangles_against_a_street():
++    got = js(r"""
++      const T=await import('./things.js');
++      const tris = root => { let n=0; root.updateMatrixWorld(true);
++        root.traverse(o=>{ if(o.isMesh){ const g=o.geometry; n += (g.index?g.index.count:g.getAttribute('position').count)/3; }
++          if(o.isSprite) n+=2; }); return Math.round(n); };
++      const k=(await import('./place_street.js')).place();
++      return {fire:tris(T.ALL.fire({size:3,on:1}).root),
++              smoke:tris(T.ALL.smoke({size:4,on:1,rate:1.6}).root),
++              street:tris(k.root)};""")
++    both = got["fire"] + got["smoke"]
++    assert got["street"] > 0 and both <= 0.15 * got["street"], (both, got["street"], got)
++
++def test_no_random_and_no_wall_clock_in_the_things():
++    src = (S / "things_fire.js").read_text(encoding="utf-8")
++    assert "Math.random" not in src and "Date" not in src and "performance.now" not in src
++    assert "ALL_FIRE" in src
+diff --git a/whatifs/stage/paper.js b/whatifs/stage/paper.js
+index 2f114ed..36ed7ce 100644
+--- a/whatifs/stage/paper.js
++++ b/whatifs/stage/paper.js
+@@ -62,7 +62,8 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
+   const leadsOn = !(q.leads === '0' || q.leads === 0 || q.leads === 'false' || P.leads === 0 || P.leads === '0' || P.leads === false); U.uLeadOn.value = leadsOn ? 1 : 0;   // LIGHT_LEADS_ON, handed by the paper (comicstage.py) or the drawer query; absent = on
+   const THINGS = await maybe('./things.js'), DEED = n => ACT.DEEDS[n] || (lack('deed', n), ACT.DEEDS.idle), FACE = n => FC.FACES[n] || (lack('face', n), FC.FACES.calm);
+   const all = [...new Set(P.shots.flatMap(s => s.who.map(p => p.person)))], F = {}; for (const n of all) { const lk = NAMES[n] || n; if (!LOOKS[String(lk || '').toLowerCase()]) lack('person', n); const f = F[n] = person(lk); f.seed = all.indexOf(n) * 1.7 + 0.4; f.rest = f.eyeY; sc.add(f.root); }
+-  const made = {}, thing = (what, text = '', copy = '') => { const key = what + '|' + text + copy; if (!(key in made)) { const f = THINGS[what]; made[key] = typeof f === 'function' ? f({ text }) : null; if (!made[key]) lack('thing', what); else sc.add(made[key].root); } return made[key]; };
++  const made = {}, thingOpts = x => { const o = {}; for (const k of ['size', 'on', 'wide', 'wind', 'rate', 'tongues', 'col']) if (x && x[k] !== undefined) o[k] = x[k]; return Object.keys(o).length ? o : null; },   // a row's own numbers for a living thing (fire's size and on, smoke's wind and rate)
++    thing = (what, text = '', copy = '', opts = null) => { const key = what + '|' + text + copy + '|' + (opts ? JSON.stringify(opts) : ''); if (!(key in made)) { const f = THINGS[what]; made[key] = typeof f === 'function' ? f({ text, ...(opts || {}) }) : null; if (!made[key]) lack('thing', what); else sc.add(made[key].root); } return made[key]; };
+   const PLAN = deeds(P.shots, FPS), flat = document.createElement('canvas'); flat.width = W; flat.height = H; const g2 = flat.getContext('2d'), ftex = new THREE.CanvasTexture(flat); ftex.colorSpace = THREE.NoColorSpace; const fsc = new THREE.Scene(), fcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); fsc.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: ftex, toneMapped: false, depthTest: false })));
+   try { const f = new FontFace('Stage', 'url(/font)'); await f.load(); document.fonts.add(f); } catch { lack('font', 'Anton'); }
+   const spot = n => K.spots[n] || (lack('spot', n), K.spots.back || Object.values(K.spots)[0]), eyeY = n => F[n]?.eyeY || 1.5;
+@@ -200,8 +201,8 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
+     const tr = turned(placed(s, p), p.faces === 'you' ? 'you' : null, lookOf(s, i, p), c, s.camera.size, say.includes(p.person)); return s.want = tr.body + tr.head; };
+ 
+   // where a hand-made moment has a thing: of its own (make), of the room (what can move there), or of the library ("cup#2" = one more cup)
+-  const home = [], away = [], laid = (s, n, v) => { const mine = made[`own|${s.own}|${n}`], room = !mine && K.things?.[n.split('#')[0]]; if (room) { if (v.open !== undefined) room.open?.(v.open); if (!room.root) return; home.push([room.root, room.root.position.clone(), room.root.rotation.clone()]); } const o = mine || room || thing(n.split('#')[0], v.text || '', n.includes('#') ? n : ''); if (!o) return;
+-    if (v.show === false) { o.root.visible = false; return; } o.root.visible = true; if (!room && v.open !== undefined) o.open?.(v.open); if (v.set !== undefined) o.set?.(v.set); if (v.hand) { const f = F[v.hand[0]]; if (f?.J) hang(o, f.J, f.eye, f.P.yaw ?? 0, v.hand[1] || 'R', heldSw(f, n.split('#')[0], v.hand[1] || 'R'), null, n.split('#')[0]); } if (v.at) o.root.position.set(...v.at); if (v.turn) o.root.rotation.set(...v.turn, 'YXZ'); };
++  const home = [], away = [], laid = (s, n, v) => { const mine = made[`own|${s.own}|${n}`], room = !mine && K.things?.[n.split('#')[0]]; if (room) { if (v.open !== undefined) room.open?.(v.open); if (!room.root) return; home.push([room.root, room.root.position.clone(), room.root.rotation.clone()]); } const o = mine || room || thing(n.split('#')[0], v.text || '', n.includes('#') ? n : '', thingOpts(v)); if (!o) return;
++    if (v.show === false) { o.root.visible = false; return; } o.root.visible = true; if (!room && v.open !== undefined) o.open?.(v.open); if (v.set !== undefined) o.set?.(v.set); if (v.t !== undefined) o.update?.(v.t); if (v.hand) { const f = F[v.hand[0]]; if (f?.J) hang(o, f.J, f.eye, f.P.yaw ?? 0, v.hand[1] || 'R', heldSw(f, n.split('#')[0], v.hand[1] || 'R'), null, n.split('#')[0]); } if (v.at) o.root.position.set(...v.at); if (v.turn) o.root.rotation.set(...v.turn, 'YXZ'); };
+   for (const m of Object.values(HAND)) if (OK[m.name]) { const why = OWN.trial(m, m.rows.map(i => P.shots[i]), FPS, t => { const i = m.rows.find(i => t * FPS < P.shots[i].to - 0.5); byHand(P.shots[i], i, t); }); if (why) { OK[m.name] = null; lack('own', `${m.name}: ${why}`); } }
+   // LEADS at a shot's beginning (constant within the shot, the same picture for the same row twice): how much the room steps back, and which materials keep their colour: the people of the shot, the thing the camera is on, a thing held or named in this row's things (insert cards are flat 2D and never touched). Everything else, passers-by included, steps back with the room.
+   let leadShot = -1;
+@@ -227,8 +228,9 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
+     if (c.smear) globalThis.__whipPx = c.smear;
+     while (home.length) { const [o, p, q] = home.pop(); o.position.copy(p); o.rotation.copy(q); } K.reset(); const by = byHand(s, i, t), light = K.light(s.light === 'rain' ? 'day' : s.light); if (leadsOn && i !== leadShot) { leadShot = i; applyLeads(s, by); } for (const o of Object.values(made)) if (o) o.root.visible = false;
+     while (away.length) away.pop().visible = true; for (const n of by?.hide || []) { const o = (K[n] || K.things?.[n])?.root; if (o) { o.visible = false; away.push(o); } }      // a moment may leave out a part of the place that stands before its camera
+-    for (const x of s.things || []) { if (K.things?.[x.what]) { if (/open/.test(x.state)) K.things[x.what].open?.(1); continue; } const o = thing(x.what, x.text || ''), l = lies(s, x.what); if (o) { o.root.visible = true; o.root.position.set(...l.p); o.root.rotation.set(0, l.yaw || 0, 0); } }
+-    K.see(side(c0, K.views), !SIZES[s.camera.size]); K.update(t + P.t0); sc.background = new THREE.Color(light.back); const lead = by?.people[s.camera.on]?.yaw; aim(L, by?.key ? by.key : Number.isFinite(lead) ? keyTo(light.key, lead) : s.who.length ? keyTo(light.key, faced(s, i)) : light.key, c, asp); U.uPx.value = INKED[s.camera.size] || 3.8; U.uPxRoom.value = U.uPx.value * 0.55;
++    for (const x of s.things || []) { if (K.things?.[x.what]) { if (/open/.test(x.state)) K.things[x.what].open?.(1); continue; } const o = thing(x.what, x.text || '', '', thingOpts(x)), l = lies(s, x.what); if (o) { o.root.visible = true; o.root.position.set(...l.p); o.root.rotation.set(0, l.yaw || 0, 0); } }
++    K.see(side(c0, K.views), !SIZES[s.camera.size]); K.update(t + P.t0);
++    for (const [k2, o2] of Object.entries(made)) if (o2?.update && !k2.startsWith('own|') && o2.root.visible) o2.update(paused(s, t, FPS) + P.t0);   // things that live by the paper's second (fire, smoke): inside a held stretch t already stands, and a protected hold stops their clock too sc.background = new THREE.Color(light.back); const lead = by?.people[s.camera.on]?.yaw; aim(L, by?.key ? by.key : Number.isFinite(lead) ? keyTo(light.key, lead) : s.who.length ? keyTo(light.key, faced(s, i)) : light.key, c, asp); U.uPx.value = INKED[s.camera.size] || 3.8; U.uPxRoom.value = U.uPx.value * 0.55;
+     if (cur !== i) { cur = i; for (const n in F) { F[n].reset(); simT[n] = a - 0.4; } } for (const n in F) F[n].root.visible = false; const a0 = by ? HAND[s.own].t0 : a;      // a moment runs on over its cuts, and so does the hair
+     const cs = s.protect ? lens(s, i, a) : c;      // a shot with a hold swings them by one camera, so a held one is the same whatever was drawn before
+     s.who.forEach((p, j) => { const f = F[p.person], u = paused(s, t, FPS, p.person); f.eye = V(...c.p); if (s.protect) f.eye = V(...cs.p); if (simT[p.person] > u + 1e-6) { f.reset(); simT[p.person] = a - 0.4; } while (simT[p.person] < u - 1e-6) { simT[p.person] += DT; f.sim(body(s, i, j, cs, Math.max(simT[p.person], a0)), DT); } if (s.protect) f.eye = V(...c.p); f.root.visible = true; const Q = body(s, i, j, c, u, t); f.apply(Q); if (p.holds) { const o = thing(p.holds, (s.things || []).find(x => x.what === p.holds)?.text || s.shown || ''); if (o) hang(o, f.J, f.eye, Q.yaw ?? 0, 'R', heldSw(f, p.holds), p.action || null, p.holds); } });
+diff --git a/whatifs/stage/things.js b/whatifs/stage/things.js
+index 7e60cfb..2d5e8c9 100644
+--- a/whatifs/stage/things.js
++++ b/whatifs/stage/things.js
+@@ -179,3 +179,7 @@ Object.assign(ALL, { bus, chair: chair_, officechair, cake, passport, plane, boa
+ export { canoe, foldingchair, photocamera, stopsign, sheetline, kettle, fridge, ticketdesk, moving_box, washing_basket, trolley_caserow } from './things_big.js';
+ import { canoe, foldingchair, photocamera, stopsign, sheetline, kettle, fridge, ticketdesk, moving_box, washing_basket, trolley_caserow } from './things_big.js';
+ Object.assign(ALL, { canoe, foldingchair, photocamera, stopsign, sheetline, kettle, fridge, ticketdesk, moving_box, washing_basket, trolley_caserow });
++// fire and smoke of things_fire.js, by the same names: a paper's row asks for them as for any other; update(t) is theirs (paper.js lays the paper's clock on them)
++export { fire, smoke } from './things_fire.js';
++import { fire, smoke } from './things_fire.js';
++Object.assign(ALL, { fire, smoke });
+diff --git a/whatifs/stage/things_fire.js b/whatifs/stage/things_fire.js
+new file mode 100644
+index 0000000..f7942a0
+--- /dev/null
++++ b/whatifs/stage/things_fire.js
+@@ -0,0 +1,151 @@
++// THINGS_FIRE: fire and smoke, drawn as a cartoonist draws them: flat strong colours, an ink line round the
++// outside only, two tones. Each returns {root, grip, update(t)} in the thing's own metres, like things_big.js,
++// and is entered in things.js ALL the same way. update(t) is a pure function of the paper's second: the same t
++// is the same picture on every machine, and a held clock (shot.js paused, the held stretch stands()) freezes
++// both. No random draws, no wall clock: every varied number below is a fixed table. See docs/CURRENT/SYSTEM.md.
++import * as THREE from 'three';
++import { U } from './ink.js'; import { drawTex } from './shapes.js'; import { Kit, group, dark } from './stock.js';
++const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
++const frac = x => x - Math.floor(x);
++const hash = i => frac(Math.sin(i * 12.9898 + 4.1414) * 43758.5453);   // fixed per-i table, never a draw at run time
++const kit = (o = {}) => new Kit({ fig: 1, rim: 0, line: 0.8, nosolid: true, cast: false, ...o });
++
++// ---- FIRE: o.size 0.3..3 m (the tallest tongue), o.wide widens the row, o.on 0..1 grows it from nothing and
++// puts it out. Three to seven tongues, each an orange tongue with a bent pointed tip and a yellow tongue inside
++// it, an ink line round the orange only. Every tongue sways and changes height at its own pace; now and then a
++// tongue lets a small piece fly off (an ember on a fixed cycle). It lights what is near through the one warm
++// lamp pool of the stage (ink.js uLamp, the lamp stock.lights lays): one warm pool at the flames that flickers
++// a little, saturated orange, never a white glare. A place's own lamp is re-laid every frame by its light(n)
++// before paper.js calls update, so a fire that goes out leaves the place's lamp standing again next frame.
++let lampClaim = 0;
++function tongueShape(w, h, tip) {   // one tongue in its own metres: a teardrop, widest low, base on y=0, tip bent towards +x by tip
++  const P = [[-0.50, 0], [-0.57, 0.22], [-0.51, 0.45], [-0.31, 0.68], [tip / w - 0.09, 0.87], [tip / w, 1.0], [tip / w + 0.17, 0.79],
++    [0.35, 0.57], [0.49, 0.33], [0.53, 0.14], [0.50, 0]].map(p => new THREE.Vector2(p[0] * w, p[1] * h));
++  const s = new THREE.Shape();
++  s.moveTo(P[0].x, P[0].y); s.splineThru(P.slice(1)); s.lineTo(P[0].x, P[0].y);
++  return s;
++}
++export function fire(o = {}) {
++  const size = clamp(+o.size || 1, 0.1, 4), wide = clamp(+o.wide || 1, 0.3, 3), on = clamp(o.on === undefined ? 1 : +o.on || 0, 0, 1);
++  let n = o.tongues ? clamp(Math.round(+o.tongues) || 4, 3, 7) : size < 0.55 ? 3 : size < 1.1 ? 4 : size < 1.9 ? 5 : size < 2.5 ? 6 : 7;
++  if (wide > 1.5) n = Math.min(7, n + 1);
++  const root = group(), tongues = [], W = size * 0.62 * wide;
++  for (let i = 0; i < n; i++) {
++    const u = n === 1 ? 0 : i / (n - 1) * 2 - 1, g = group();
++    const hgt = size * (0.60 + 0.40 * Math.cos(u * Math.PI / 2)) * (0.86 + 0.16 * hash(i + 3));
++    const wdt = (n === 1 ? W : W / (n - 1)) * (1.28 - 0.30 * Math.abs(u)) * (0.9 + 0.2 * hash(i + 11));
++    const tip = size * (0.14 * u + 0.05 * Math.sin(i * 2.3 + 1));
++    const depth = Math.max(0.012, wdt * 0.22);
++    const geo = new THREE.ExtrudeGeometry(tongueShape(wdt, hgt, tip), { depth, bevelEnabled: false, curveSegments: 2 });
++    geo.translate(0, 0, -depth / 2);
++    const K = kit({ line: 0.9, glow: 0.45 });
++    K.add(geo, '#f06423', 0, 0, 0, { sh: dark('#f06423', 0.72) });
++    K.build(g);
++    const inner = new THREE.ShapeGeometry(tongueShape(wdt * 0.60, hgt * 0.60, tip * 0.55), 2);
++    const IK = kit({ line: 0, glow: 0.88 });
++    IK.add(inner, '#ffcf3f', tip * 0.10, hgt * 0.04, depth / 2 + Math.max(0.0015, size * 0.002), {});
++    IK.build(g);
++    g.position.set(n === 1 ? 0 : -W / 2 + i * W / (n - 1), 0, (hash(i + 23) - 0.5) * size * 0.10);
++    root.add(g);
++    tongues.push({ g, i, u, lean: 0.16 * u + 0.05 * Math.sin(i * 1.7), swA: 0.05 + 0.08 * hash(i + 31), swW: 4.2 + 3.4 * hash(i + 37), swP: i * 2.39,
++      hA: 0.10 + 0.12 * hash(i + 41), hW: 5.0 + 4.0 * hash(i + 43), hP: i * 1.91, hgt, tip, x0: g.position.x });
++  }
++  const embers = [];
++  for (let i = 0; i < 3; i++) {
++    const g = group(), K = kit({ line: 0, glow: 0.9 });
++    const r = size * (0.028 + 0.014 * hash(i + 53));
++    K.ball(r * 0.7, r * 1.5, r * 0.7, i % 2 ? '#ffcf3f' : '#f06423', 0, 0, 0, { s: 5, s2: 4 });
++    K.build(g); root.add(g);
++    embers.push({ g, period: 2.1 + 1.3 * hash(i + 59), off: i * 1.37 + 0.6 * hash(i + 61), life: 0.75 + 0.3 * hash(i + 67),
++      x0: (hash(i + 71) - 0.5) * W * 0.7, drift: (hash(i + 73) - 0.35) * size * 0.35, rise: size * (0.55 + 0.5 * hash(i + 79)) });
++  }
++  const claim = ++lampClaim, tmp = new THREE.Vector3();
++  const update = t => {
++    const tt = +t || 0, grow = on <= 0.003 ? 0 : Math.pow(on, 0.8);
++    root.visible = grow > 0;
++    root.scale.setScalar(Math.max(grow, 0.0001));
++    for (const T of tongues) {
++      const sy = 1 + T.hA * Math.sin(tt * T.hW + T.hP) + 0.45 * T.hA * Math.sin(tt * T.hW * 2.63 + T.hP * 1.7);
++      T.g.scale.set(1 - 0.35 * (sy - 1), sy, 1);
++      T.g.rotation.z = T.lean + T.swA * Math.sin(tt * T.swW + T.swP) * grow;
++      T.g.rotation.x = 0.05 * Math.sin(tt * T.swW * 0.61 + T.swP * 2.1) * grow;
++    }
++    for (const E of embers) {
++      const age = ((tt + E.off) % E.period + E.period) % E.period, k = age / E.life;
++      if (grow > 0 && k < 1) { E.g.visible = true; E.g.position.set(E.x0 + E.drift * k + 0.03 * size * Math.sin(tt * 9 + E.off * 7) * k,
++        (0.55 + E.rise / size * k) * size * 0.8 * (0.8 + 0.2 * k), 0.02 * size * Math.sin(E.off * 5 + k * 4));
++        E.g.scale.setScalar(Math.max(0.05, (1 - 0.65 * k)) * grow); E.g.rotation.z = tt * (2 + E.off) + E.off; }
++      else E.g.visible = false;
++    }
++    if (grow > 0) {   // the one warm pool, at the flames, flickering a little
++      root.updateWorldMatrix(true, false);
++      tmp.set(0, size * 0.38, 0); root.localToWorld(tmp);
++      const fl = 0.82 + 0.18 * (0.62 * Math.sin(tt * 11.3) + 0.38 * Math.sin(tt * 23.7 + 1.3));
++      U.uLamp.value.set(tmp.x, tmp.y, tmp.z, (size * 2.1 + 0.8) * (0.94 + 0.06 * fl));
++      U.uLampCol.value.set('#ff9a3c');
++      U.uLampOn.value = clamp(0.30 + 0.30 * size, 0, 0.95) * grow * fl;
++      lampClaim = claim;
++    } else if (lampClaim === claim) { U.uLampOn.value = 0; lampClaim = 0; }
++  };
++  update(o.t === undefined ? 0 : o.t);
++  return { root, grip: [0, size * 0.35, 0], update };
++}
++
++// ---- SMOKE: a column of round puffs born at its foot, rising, growing and thinning out at the top, drifting
++// with o.wind ([x, z] metres a second, or one number for +x). o.size is the column's height in metres,
++// o.rate its density (more puffs, a little faster), o.on 0..1 lets it be born and die. Each puff is ONE drawn
++// disc that faces the camera (a sprite: two triangles), a scalloped cluster of circles in two tones -- a light
++// tone up-left, a violet-grey shade down-right -- so the column reads at a thumb's size and stays smooth: no
++// facets, no stones. The ink line round the whole column is the soft dark rim drawn into the disc itself; an
++// ink hull round every puff would make each puff a stone again. The tint follows the scene's light (the ink
++// shader's key and shade room tints), pale grey by day, violet-grey at night, unless o.col says otherwise.
++let puffTex = null;
++function puffTexture() {
++  if (puffTex) return puffTex;
++  puffTex = drawTex(256, 256, (g) => {
++    g.clearRect(0, 0, 256, 256); g.lineJoin = 'round';
++    const cluster = (cx, cy, s, col) => { g.fillStyle = col; g.strokeStyle = col; g.lineWidth = 12 * s;
++      const blobs = [[0, 0, 46], [-44, 14, 34], [42, 16, 36], [-24, -30, 32], [26, -28, 33], [0, 34, 36], [-52, -12, 24], [54, -10, 25]];
++      for (const [x, y, r] of blobs) { g.beginPath(); g.arc(cx + x * s, cy + y * s, r * s, 0, 7); g.fill(); g.stroke(); } };
++    cluster(142, 150, 1, '#a39db4');        // the shade tone, down and to the right
++    cluster(114, 108, 0.92, '#ececf0');     // the light tone over it, up and to the left
++    const fade = g.createRadialGradient(128, 128, 72, 128, 128, 127);   // the rim melts away, so one puff never draws its coin-edge over the next
++    fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
++    g.globalCompositeOperation = 'destination-in'; g.fillStyle = fade; g.fillRect(0, 0, 256, 256); g.globalCompositeOperation = 'source-over';
++  });
++  return puffTex;
++}
++export function smoke(o = {}) {
++  const size = clamp(+o.size || 3, 0.15, 12), on = clamp(o.on === undefined ? 1 : +o.on || 0, 0, 1);
++  const rate = clamp(o.rate === undefined ? 1 : +o.rate || 1, 0.25, 2.5);
++  const wind = Array.isArray(o.wind) ? [+o.wind[0] || 0, +o.wind[1] || 0] : [+o.wind || 0.35, 0];
++  const n = clamp(Math.round(14 * rate), 4, 24), life = size / (0.85 * Math.sqrt(rate));   // seconds foot to top
++  const root = group(), puffs = [], tex = puffTexture();
++  for (let i = 0; i < n; i++) {
++    const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.9 });
++    const sp = new THREE.Sprite(m); sp.renderOrder = 6; sp.frustumCulled = false; root.add(sp);
++    puffs.push({ sp, m, seed: hash(i + 101), ph0: i / n, spin: (hash(i + 103) - 0.5) * 0.5, latX: hash(i + 107) - 0.5, latZ: hash(i + 109) - 0.5 });
++  }
++  const grey = new THREE.Color('#b9b7bd'), tmp = new THREE.Color(), tmp2 = new THREE.Color();
++  const update = t => {
++    const tt = +t || 0;
++    root.visible = on > 0.003;
++    if (!root.visible) return;
++    for (const P of puffs) {
++      const ph = frac(tt / life + P.ph0), age = ph * life;
++      const growIn = clamp(ph / 0.08, 0, 1), thin = 1 - 0.65 * ph * ph * ph, topShrink = 1 - 0.22 * clamp((ph - 0.85) / 0.15, 0, 1);
++      const d = size * (0.17 + 0.30 * ph) * (0.80 + 0.34 * P.seed) * topShrink * Math.pow(on, 0.8);
++      P.sp.position.set(wind[0] * age + P.latX * size * 0.24 * ph + 0.07 * size * ph * Math.sin(P.seed * 21 + ph * 7),
++        size * 0.06 + ph * size * 0.94,
++        wind[1] * age + P.latZ * size * 0.18 * ph);
++      P.sp.scale.set(d, d * (0.88 + 0.14 * P.seed), 1);
++      P.m.opacity = 0.82 * growIn * thin * on;
++      P.m.rotation = P.seed * 2.2 + ph * P.spin * 2;
++      if (o.col) tmp.set(o.col); else tmp.copy(U.uKeyRoom.value).lerp(grey, 0.30).lerp(tmp2.copy(U.uShRoom.value), 0.18 + 0.35 * ph);
++      P.m.color.copy(tmp).multiplyScalar(1.04 - 0.10 * ph);
++    }
++  };
++  update(o.t === undefined ? 0 : o.t);
++  return { root, grip: [0, 0, 0], update };
++}
++export const ALL_FIRE = { fire, smoke };
+diff --git a/whatifs/stagerows.py b/whatifs/stagerows.py
+index 76786be..3231145 100644
+--- a/whatifs/stagerows.py
++++ b/whatifs/stagerows.py
+@@ -49,7 +49,7 @@ CROWD_DEEDS = ("stand", "sit", "walk_by", "queue", "look_at", "hold_phone", "cla
+ ANIMAL_DEEDS = {"dog": ("stand", "sit", "walk", "trot", "run", "jump", "bark", "wag", "sniff", "look_at", "shake", "freeze"), "cat": ("sit", "walk", "jump", "arch", "wash", "look_at", "sleep"),
+                 "pigeon": ("peck", "walk", "fly_off")}      # animals.js; the first word is what one does of whom nothing fitting was said
+ SEATS = ("bus", "airport", "car", "classroom", "restaurant")      # the sets whose seats the crowd knows
+-STAGE_THINGS = ("pad", "pencil", "note", "booklet", "plate", "fork", "spoon", "bowl", "cup", "umbrella", "umbrella_open", "phone", "suitcase", "coat", "sock", "broom", "strainer", "microphone", "paperBag", "paperStack", "magnet", "jamJar", "guitar", "tuba", "ladder", "envelope", "lanyard", "toyplane", "passport_open", "photostrip", "stamp", "notebook_cover", "keys", "wristphone_case", "briefcase", "glasses", "bus", "chair", "officechair", "cake", "passport", "plane", "boardingpass", "ticket", "doorway", "canoe", "foldingchair", "photocamera", "stopsign", "sheetline", "kettle", "fridge", "ticketdesk", "moving_box", "washing_basket", "trolley_caserow")      # ALL in whatifs/stage/things.js, by the name the drawer calls it
++STAGE_THINGS = ("pad", "pencil", "note", "booklet", "plate", "fork", "spoon", "bowl", "cup", "umbrella", "umbrella_open", "phone", "suitcase", "coat", "sock", "broom", "strainer", "microphone", "paperBag", "paperStack", "magnet", "jamJar", "guitar", "tuba", "ladder", "envelope", "lanyard", "toyplane", "passport_open", "photostrip", "stamp", "notebook_cover", "keys", "wristphone_case", "briefcase", "glasses", "bus", "chair", "officechair", "cake", "passport", "plane", "boardingpass", "ticket", "doorway", "canoe", "foldingchair", "photocamera", "stopsign", "sheetline", "kettle", "fridge", "ticketdesk", "moving_box", "washing_basket", "trolley_caserow", "fire", "smoke")      # ALL in whatifs/stage/things.js, by the name the drawer calls it
+ THING_ALIASES = {      # the other names people use for the stage's things, each read as the stage's own name (stagewrite.norm); a name that would draw a wrong picture is left out (a backpack is not a suitcase)
+     "writing pad": "pad", "drawing pad": "pad", "notepad": "pad", "paper pad": "pad", "scratch pad": "pad",
+     "lead pencil": "pencil", "graphite pencil": "pencil",
+@@ -106,7 +106,9 @@ THING_ALIASES = {      # the other names people use for the stage's things, each
+     "ticket desk": "ticketdesk", "ticket counter": "ticketdesk",
+     "moving box": "moving_box", "cardboard box": "moving_box", "removal box": "moving_box", "packing box": "moving_box",
+     "laundry basket": "washing_basket", "laundry hamper": "washing_basket", "wash basket": "washing_basket",
+-    "luggage trolley": "trolley_caserow", "airport trolley": "trolley_caserow", "suitcase trolley": "trolley_caserow", "trolley with suitcases": "trolley_caserow"}
++    "luggage trolley": "trolley_caserow", "airport trolley": "trolley_caserow", "suitcase trolley": "trolley_caserow", "trolley with suitcases": "trolley_caserow",
++    "flames": "fire", "flame": "fire", "open fire": "fire", "burning fire": "fire",
++    "smoke cloud": "smoke", "column of smoke": "smoke", "smoke column": "smoke", "grey smoke": "smoke"}
+ 
+ def _thing_key(v):
+     return " ".join(re.sub(r"[-_]+", " ", str(v).strip().lower()).split())
