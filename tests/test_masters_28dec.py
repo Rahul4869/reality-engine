@@ -193,3 +193,34 @@ def test_the_masters_run_in_the_painted_road_and_the_film_still_reaches_its_plan
     assert all(not s.get("hits") or MA._deed_shot(s) for s in script["painted"]["shots"])      # an empty list empties a shot, never a deed
     assert sorted(ln for s in script["painted"]["shots"] for ln in s["lines"]) == list(range(1, 10))
     assert len(script["painted"]["plans"]) == len(script["painted"]["shots"])
+
+
+def test_the_masters_wait_in_one_order_and_are_not_asked_twice_for_room(setting, monkeypatch, tmp_path):
+    from whatifs import comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF
+    script = {"painted": {"masters": {}}}; cache = script["painted"]["masters"]
+    room, seen = [], []
+    monkeypatch.setattr(CF, "_master_room", lambda p, step, sec: room.append(step) or True)
+    monkeypatch.setattr(CF, "_masters_wait", lambda p: True)
+    monkeypatch.setattr(CF, "_back_in", lambda p: None)
+    monkeypatch.setattr(PF, "_dump", lambda *a: None)
+
+    def out(craft):
+        seen.append((craft, CW.LATER["urgent"]))
+        raise M.BatchLater("out")
+    with pytest.raises(M.BatchLater):
+        PF._ask_masters({"id": "SCWAIT"}, script, {"seconds": 500.0}, str(tmp_path), ("acting", "light"), out)
+    assert seen == [("acting", False), ("light", False)]      # two asks, one waiting batch, neither urgent
+    assert cache["acting_ordered"] and cache["light_ordered"] and not cache.get("acting_done")
+    PF._ask_masters({"id": "SCWAIT"}, script, {"seconds": 500.0}, str(tmp_path), ("acting", "light"), lambda craft: {craft: 1})
+    assert room == ["master_acting", "master_light"]      # an order that is out keeps its room
+    assert cache["acting"] == {"acting": 1} and cache["light_done"]
+
+
+def test_a_film_that_cannot_wait_asks_its_masters_direct_and_the_third_loud_cover_is_kept_only_after_the_check(setting, monkeypatch):
+    from whatifs import comicfilm as CF
+    setting("LOUD_COVER_ON", "TRUE")
+    assert CF._masters_wait({"id": "X"}) is False
+    p = {"id": "X", "flags": {}, "seconds": 500.0}
+    before = CF.rest_inr(p, "check")
+    p["verdict"] = ["pass", {}]
+    assert CF.rest_inr(p, "check") > before

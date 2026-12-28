@@ -16,14 +16,14 @@ def cell(monkeypatch, **cells):
 
 # A: the length comes from comicfilm.SECONDS
 def test_a_the_length_and_the_order_come_from_the_films_seconds(monkeypatch, tmp_path):
-    assert CW.order_s() == (500, 540) and CW.all_words() == (1344, 1848)
+    assert CW.order_s() == (500, 525) and CW.all_words() == (1344, 1848)
     lines = T.good() * 2; assert any("not 480 to 660" in f for f in CW.counts(lines, CW.estimate(lines)))
     seen = []
     class W(T.Writer):
         def __call__(self, role, prompt, **kw): seen.append((kw["step"], kw["system"])); return super().__call__(role, prompt, **kw)
     CW.run(T.IDEA, "A1", ask=W(), spent=lambda ep: 0.0, work=str(tmp_path))
     words = next(s for k, s in seen if k == "words")
-    assert "500 to 540 seconds" in words and "8 to 11 minutes" in words and "9 to 14" not in words and "1,340 to 1,850 words" in CW.law() and "540 to 840" not in CW.law()
+    assert "500 to 525 seconds" in words and "8 to 11 minutes" in words and "9 to 14" not in words and "1,340 to 1,850 words" in CW.law() and "540 to 840" not in CW.law()
 
 
 def test_a_a_stage_film_is_told_it_is_jointed_people_who_do_things(monkeypatch):
