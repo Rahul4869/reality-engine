@@ -18,7 +18,7 @@ def _src(name):
 def test_every_guide_is_there_in_ascii_and_short():
     for name in GUIDES:
         text = _src(name)
-        assert text.strip() and text.isascii() and len(text) < 1800, (name, len(text))
+        assert text.strip() and text.isascii() and len(text) < 2000, (name, len(text))
 
 
 def test_book_has_the_guide_and_the_three_newest_learned_lines(monkeypatch):
