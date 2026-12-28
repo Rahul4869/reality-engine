@@ -1892,6 +1892,10 @@ def make(p, wd, now, have=None):
     rec = load("comic.json")                                                                           # 8. the cover, the title, the chapters
     if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
     else: SF._clock(MINUTES["cover"]); cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
+    if isinstance(rec, dict):
+        rec["thumbnails"] = [os.path.basename(c) for c in cv]
+        if rec.get("chapters"): rec["desc_chapters"] = True
+        dump("comic.json", rec)
     if status == "pass" and ev.get("digest") and rec.get("looked") != ev["digest"] and ev["digest"] == REL.sha(at("film.mp4")):      # our own check passed this very cut: the door's judge need not pay for the same looks
         rec["looked"] = ev["digest"]; dump("comic.json", rec); have.pop("rec", None)
     if "rec" not in have or p.get("again"): SF._store(p, "rec", wd, ["comic.json", "script.json"])      # small, and never cleared: paper_of
@@ -1918,6 +1922,14 @@ def make(p, wd, now, have=None):
     if said != "pass":
         if _again(p, script, wd, DOOR._ev(DOOR._rows(p["id"], DOOR.VERDICT)[-1])): return make(p, wd, now, _notes(p))
         raise DoorNo("the door's judge said no")
+    try:
+        marks = {k: rec.get(k) for k in ("promise", "world", "form", "new_world", "hit", "power", "lame", "tells", "yardstick", "viewer", "viewer_done", "inside", "act_layer", "alive", "sound_worlds", "hit_teaches", "cover_painted", "captions", "thumbnails", "desc_chapters", "first_deed_s", "act_every_shot", "dead_seconds", "no_dead_second", "drawer", "painted") if rec.get(k) not in (None, "", False, [], {})}
+        if marks: SPL._row(REC, p["id"], now, json=SPL._js({**short_rec(p, rec, script), **marks}))
+    except Exception as x: log(f"comic film {p['id']}: its marks were not kept on its record row: {scrub(x)[:120]}", "WARN", p["id"])
+    try:
+        from whatifs import decided as DEC
+        DEC.after_film(p["id"], record=rec, now=now)
+    except Exception as x: log(f"comic film {p['id']}: its decisions were not checked: {scrub(x)[:160]}", "WARN", p["id"])
     return next(r for r in store().rows("Specials") if str(r.get("id")) == p["id"])
 
 def _click_noted(p, rec, script, now):
@@ -1963,6 +1975,18 @@ def record(p, script, v, made):
     if p.get("desk"): more["desk"] = True
     if p.get("move_still"): more["move"] = {**(p.get("move") or {}), "still": p["move_still"]}      # the move law: what could not be made to move still stands in the film's record (27 Dec 2026)
     elif p.get("move"): more["move"] = p["move"]
+    paper = script.get("paper") if isinstance(script.get("paper"), dict) else {}
+    for k in ("promise", "world", "form", "new_world", "hit", "power", "lame", "tells", "yardstick", "viewer", "inside", "sound_worlds", "dead_seconds", "no_dead_second"):
+        val = pl.get(k) or paper.get(k) or script.get(k) or p.get(k)
+        if val not in (None, "", False, [], {}): more[k] = val
+    for k in ("first_deed_s", "act_every_shot", "act_layer", "viewer_done", "sound_worlds", "hit_teaches", "cover_painted", "captions", "thumbnails", "desc_chapters"):
+        val = p.get(k, script.get(k))
+        if val is not None: more[k] = val
+    if "lame" in script or "tells" in script or p.get("viewer_done") or script.get("viewer_done"): more["viewer_done"] = True
+    if staged(script):
+        from whatifs import comicstage as CG
+        rows = (CG.LAST.get("rows") or {}).values()
+        if any(isinstance(n, dict) and any(n.get(x) for x in ("life", "act", "act_layer", "alive")) for n in rows): more["act_layer"] = True
     return {**more, **({"beside_hit": script["beside_hit"]} if script.get("beside_hit") else {}), "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"], "wish": pl.get("wish"),
             "lines": [{k: l.get(k, "") for k in ("say", "who", "place", "seen", "shown")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],
             "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"], "heard": made.get("heard", ""), **({"lame": script["lame"]} if script.get("lame") else {}), **({"tells": script["tells"]} if script.get("tells") else {}),

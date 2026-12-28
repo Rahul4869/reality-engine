@@ -456,6 +456,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Replays | 9 | ts, card, case, a, b, a_value ... |  |
 | Sound_Library | 9 | ts, kind, mood, bucket, file, seconds ... |  |
 | Plan_Facts | 5 | day, pair, plan, fact, done |  |
+| Decided_Traces | 4 | ts, id, film, value |  |
 
 ## 9. Modules
 | module | purpose |
@@ -507,6 +508,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/dash.py | The phone dashboard's data snapshot and its taps (never contains secrets, scripts or unreleased premises). |
 | whatifs/data.py | Seed data loaded into the Sheet at setup: topic grids, banned list, strategy pools, director lessons. |
 | whatifs/daytwo.py | Day-two title and cover rescue for drawn long films. |
+| whatifs/decided.py | The pipeline checks itself against what was decided: one list, three answers, and the mends that need no hand. |
 | whatifs/deeptrial.py | The monthly Deep Trial: one long slot a month becomes a ~20-minute episode. |
 | whatifs/demand.py | Search demand for bench premises from the YouTube search API (no scraping): did one film on this idea get there. |
 | whatifs/digests.py | The daily and weekly WhatsApp briefs, built only from the owner view. |

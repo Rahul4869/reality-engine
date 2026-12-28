@@ -260,7 +260,11 @@ def _mix(now):
     return plan, fact, done
 
 # ------------------------------------------------------------------ the day
-PAIRS = {6: _money, 1: _film_price, 2: _short_price, 3: _pace, 4: _films, 5: _shorts, 7: _stock, 8: _credit, 9: _half_price, 10: _minutes, 11: _github_month, 12: _modal_month, 13: _dead_run, 14: _views, 15: _mix}
+def _decisions(now):
+    from whatifs import decided
+    return decided.weekly(now)
+
+PAIRS = {6: _money, 1: _film_price, 2: _short_price, 3: _pace, 4: _films, 5: _shorts, 7: _stock, 8: _credit, 9: _half_price, 10: _minutes, 11: _github_month, 12: _modal_month, 13: _dead_run, 14: _views, 15: _mix, 16: _decisions}
 
 def daily(now=None):
     """The daily job (manage.learn), once a day, never in his pause. Each pair stands alone. Returns the rows it wrote."""
@@ -271,6 +275,7 @@ def daily(now=None):
     got = {}
     for nr, pair in PAIRS.items():
         if nr == 15 and now.day != 1: continue
+        if nr == 16 and now.weekday() != 0: continue
         try: got[nr] = pair(now)
         except Exception as e:
             log(f"plan and facts: pair {nr} was not read: {scrub(e)[:120]}", "WARN"); got[nr] = ("", NOT_READ, NOT_READ)

@@ -252,6 +252,8 @@ TABS = {
  "Sound_Library":   ["ts", "kind", "mood", "bucket", "file", "seconds", "usd", "model", "prompt"],
  # 26 Dec 2026 (whatifs/facts.py): one row a day a pair - the plan, the fact, what was done
  "Plan_Facts":      ["day", "pair", "plan", "fact", "done"],
+ # 28 Dec 2026 (whatifs/decided.py): one trace of a decision on one film
+ "Decided_Traces":  ["ts", "id", "film", "value"],
 }
 
 def _note_tabs_recreated(st, tabs, now=None):
@@ -1851,6 +1853,7 @@ DEFAULTS = {
  "SHORTS_BESIDE_LONG": ("20", "Long films first: the most Shorts of a month while long films are made; 0 = none. A follow-up of a hit stays outside this count; a lower entry of the month in PUSH_MONTH_SHORTS wins while the push runs (the desk's figure)"),
 "FACTS_OVER": ("", "auto - 26 Dec 2026 (whatifs/facts.py): the month (YYYY-MM) in which the money used went ahead of the days, so that no new long film is begun until the line is met; empty otherwise"),
 "FACTS_STATE": ("", "auto - 26 Dec 2026 (whatifs/facts.py): what the daily check of plan and facts wrote last, so that a value you typed yourself is never touched"),
+ "DECIDED_STATE": ("", "auto - 28 Dec 2026 (whatifs/decided.py): what the weekly check of what was decided wrote last, so that a value you typed yourself is never touched"),
 "MIX_LONG": ("", "auto - 26 Dec 2026 (whatifs/facts.py): at most so many long films a month while the minutes watched for a rupee speak for the Shorts, never above COMIC_FILMS_MONTH; empty = that top"),
 "MIX_SHORT": ("", "auto - 26 Dec 2026 (whatifs/facts.py): at most so many Shorts a month while the minutes watched for a rupee speak for the long films, never above SHORTS_BESIDE_LONG; empty = that top"),
  "LONG_SHORT_GAP_H": ("6", "How many hours lie between a long film and a Short going public; two Shorts keep PUBLIC_GAP_H between them (the desk's figure)"),
