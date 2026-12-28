@@ -700,7 +700,7 @@ function linkButtons(c) {     // an address in a row is one tap - only https, na
     `<a class="btn ghost" href="${esc(u)}" target="_blank" rel="noopener">${/^https:\/\/studio\.youtube\.com\//.test(u) ? "Open Studio" : "Open the page"}</a>`).join("");
 }
 const KIND = { pick: "Pick a cover", merge: "Change ready", sheets: "Portraits", advisor: "Idea", idea: "Idea", visual_idea: "Idea", linkpack: "Links", held: "Held video", hold: "Held video",
-               expiry: "Renewal", decided: "Decided", alarm: "Alarm", topup: "Money", credit_line: "Money", machine_time: "Machine time", ypp_tier: "Partner Programme", desk: "Your input" };
+               expiry: "Renewal", meta_key_renewal: "Renewal", decided: "Decided", alarm: "Alarm", topup: "Money", credit_line: "Money", machine_time: "Machine time", ypp_tier: "Partner Programme", desk: "Your input" };
 function headOf(c) {          // one plain sentence on top, the rest under it
   const t = String(c.title || ""), w = String(c.why || "");
   if (!w || w === t) return [t, ""];
@@ -730,6 +730,7 @@ function caseCard(c, say) {
   const ran = /^ran by default/.test(c.default_label || "");      // a card says what is true of it
   const deadline = c.default_at && isFinite(new Date(c.default_at).getTime());
   const fuse = c.kind === "decided" ? (ran ? `<div class="fuse"><p><b>${esc(c.default_label)}</b>${c.default_at ? ", " + esc(ago(c.default_at)) : ""}.</p></div>` : "")
+    : c.kind === "meta_key_renewal" ? ""
     : c.overdue ? `<div class="fuse"><p>${esc(c.default_label)}</p></div>`
     : deadline ? `<div class="fuse"><div class="fuse-line"><i style="width:${pct.toFixed(1)}%"></i></div>
       <p>If you don't tap: <b>${esc(c.default_label)}</b> in ${esc(left(c.default_at))}.</p></div>`
@@ -742,7 +743,7 @@ function caseCard(c, say) {
     ${body}
     ${fuse}
     ${r ? `<p class="done-note">${ICON.check} ${esc(r.label)}: ${esc(r.note)}</p>` : ""}
-    ${say && !r ? sayBox(c) : ""}
+    ${say && !r && c.kind !== "meta_key_renewal" ? sayBox(c) : ""}
   </article>`;
 }
 function alarmCard(a) {       // an open alarm is an incident - its count and its newest firing; pinned first
@@ -794,7 +795,7 @@ function needRow(it) {
   if (expanded.has(c.id)) return `<div class="opened">${caseCard(c, true)}${less(c.id)}</div>`;
   const vs = Object.entries(c.verbs || {}), links = (c.links || []).filter(u => /^https:\/\//.test(u));
   const deadline = c.default_at && isFinite(new Date(c.default_at).getTime());
-  const sub = c.overdue ? String(c.default_label || "") : deadline ? `If you don't tap: ${c.default_label} in ${left(c.default_at)}` : "No deadline: it waits for your tap.";      // DASH1 L (4): past its deadline - its own words, never "in now"
+  const sub = c.overdue ? String(c.default_label || "") : c.kind === "meta_key_renewal" ? c.default_label : deadline ? `If you don't tap: ${c.default_label} in ${left(c.default_at)}` : "No deadline: it waits for your tap.";      // DASH1 L (4): past its deadline - its own words, never "in now"
   const one = vs.length === 1 ? vs[0] : null;      // one tap is enough: the card's answer sits on the row
   const two = c.kind !== "pick" && vs.length === 2;      // finish-7dec 13 (ONE TAP): a card with two answers (Approve, Remake; Merge now, Reject) shows both on its row
   const main = c.kind === "pick" ? "" : two ? `<div class="nbtns">${verbButtons(c)}</div>`
@@ -810,6 +811,8 @@ function alarmPart() {
 const NEED_RULE = "Nothing old, nothing already settled, nothing the pipeline decides itself is ever listed here.";
 function planRow(n) {        // JOB 23: one row of "Needs you" - a plain title, three plain lines, its buttons on the row
   if (Array.isArray(n.rows)) return `<article class="nd-row" id="case-${esc(n.id)}"><h3>${esc(n.title)}</h3>${n.rows.map(planRow).join("")}</article>`;      // CARDS 7: a busy week's decisions in one row
+  if (n.kind === "meta_key_renewal") return `<article class="nd-row" id="case-${esc(n.id)}">
+    <h3>${esc(n.title)}</h3><p>${esc(n.text)}</p><div class="nd-btns">${linkButtons(n)}</div></article>`;
   const r = ruled[n.id], b = n.fund ? balRows().find(x => x.id === n.fund) : null;
   if (n.kind === "pick" && n.card && expanded.has(n.id)) return `<div class="opened">${caseCard(n.card, false)}${less(n.id)}</div>`;
   const links = (n.links || []).filter(u => /^https:\/\//.test(u));
@@ -1215,7 +1218,7 @@ function inputsFold() {      // DUET dash 23 mend 4: the text of each input is h
 function healthFold() {
   const h = S.health || {};
   const runs = (h.last_runs || []).map(r => `<div class="li"><p>${esc(JOBS[r.workflow] || "A job")}<br><small>${esc(ago(r.at))}</small></p><span class="tag ${r.ok ? "high" : "neg"}">${r.ok ? ICON.check + "Fine" : ICON.alert + "Error"}</span></div>`);
-  const keys = (h.expiring || []).map(x => `<div class="li"><p>${esc(x.name)}<br><small>Renews ${esc(x.date)}. A reminder comes 14 and 3 days before.</small></p><span class="tag">${esc(left(x.date + "T00:00:00Z"))}</span></div>`);
+  const keys = (h.expiring || []).map(x => `<div class="li"><p>${esc(x.name)}<br><small>${x.renew ? `Ends ${esc(x.date)}. ${esc(x.renew)}` : `Renews ${esc(x.date)}. A reminder comes 14 and 3 days before.`}</small></p><span class="tag">${esc(left(x.date + "T00:00:00Z"))}</span></div>`);
   return fold("runs", "Runs and keys", plural(runs.length, "run"), `${listOr(runs, "No run has been read yet.")}<p class="sub">Keys and renewals</p>${listOr(keys, "No renewal date is on file.")}`);
 }
 function partMore() {

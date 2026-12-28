@@ -1,6 +1,7 @@
 """The release sheet (Publishing, D9): every setting of every platform as data - who sets it, what it must be, how it is proven - one master file sent natively to YouTube Shorts, Instagram Reels and Facebook Reels, and a receipt for every row read back from the platform. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import hashlib, json, os, re, time, uuid
+from whatifs import meta_keys as MK
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, SMALL, scrub, channel_text
 
 TAB = "Release_Sheet"
@@ -800,7 +801,7 @@ def _instagram(row, path, digest, cov, tx, rec, now):
                 except Exception as e: log(f"the cover link could not be opened ({scrub(e)[:80]}): Instagram takes the promise frame", "WARN", row["id"])
             off = None if curl or not S("SHORT_THUMB_ON", bool) else PROMISE_FRAME_MS
             try: mid = PUB.ig_reel(None, cap, curl, video_path=path, url_fn=lambda: link(path), thumb_offset_ms=off, audio_name=audio, trial=trial, ref=row["id"], before=_mark(row["id"], "instagram", now, rec))
-            except PUB.Unsure: raise                                                 # ONEPOST: it may be out - never a second Reel for the cover's sake
+            except (PUB.Unsure, MK.Rejected): raise                                                 # ONEPOST: it may be out - never a second Reel for the cover's sake
             except Exception as e:
                 if not curl: raise
                 # Instagram must FETCH a cover image from a link, and a link can fail on Meta's side: the Reel is never lost for its cover - once more, on the promise frame
@@ -897,6 +898,48 @@ def _file_out(platform, digest, sid):
     if not digest: return ""
     return next((str(r.get("native_id") or "") for r in records() if r.get("platform") == platform and str(r.get("id") or "") != str(sid) and str(r.get("sha") or "") == str(digest) and _out(r)), "")
 
+META_WAIT = "Waiting for the Facebook and Instagram key to work again"
+META_SKIPPED = "Left out after the key was replaced. Only the two newest waiting posts go out."
+CAROUSEL_WAIT = "WAITING (Meta key)"
+
+
+def _meta_pending(rec):
+    return (rec or {}).get("state") not in FINAL and "meta_key" in ((rec or {}).get("receipts") or {})
+
+
+def _wait_for_meta(sid, platform, rec, now):
+    receipts = dict((rec or {}).get("receipts") or {}, meta_key=[WAITING, META_WAIT])
+    _save(sid, platform, now, state=RETRY, note=META_WAIT, receipts=receipts)
+    return RETRY
+
+
+def _trim_meta_backlog(now):
+    """Keep the newest two unsent posts per destination, including Instagram carousels."""
+    st = store()
+    waiting = [r for r in records() if r.get("platform") != "youtube" and _meta_pending(r) and not _out(r)]
+    carousels = [r for r in st.rows("Carousels") if r.get("status") == CAROUSEL_WAIT]
+    if not waiting and not carousels:
+        return
+    made = {r["id"]: r.get("made") or r.get("ts") for r in st.rows("Specials") if r.get("id")}
+    for platform in ("instagram", "facebook"):
+        reels = [(made.get(r["id"]) or r.get("ts") or "", r["id"], False, r)
+                 for r in waiting if r["platform"] == platform]
+        slides = [(r.get("ts") or "", r["episode_id"], True, r) for r in carousels] if platform == "instagram" else []
+        older = sorted(reels + slides, key=lambda item: item[:3], reverse=True)[2:]
+        skipped = 0
+        for _, sid, carousel, row in older:
+            if not carousel and _busy([row], now):
+                continue
+            if carousel:
+                st.update("Carousels", "episode_id", sid, {"status": "SKIPPED (Meta key)"})
+            else:
+                _save(sid, platform, now, state=SKIPPED, note=META_SKIPPED,
+                      receipts={"meta_key": [SKIPPED, META_SKIPPED]})
+            skipped += 1
+        if skipped:
+            log(f"{NAMES[platform].split()[0]}: {skipped} older waiting posts left out after the key was replaced.")
+
+
 def _one(platform, row, path, digest, cov, pr, tx, rec, now):
     """Send (or finish) ONE platform's release of a Short and write its record. Never raises: a failure is a record."""
     sid = row["id"]; tries = int(float((rec or {}).get("tries") or 0))
@@ -906,6 +949,8 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
         bad = fit(platform, pr)
         if bad and not (rec or {}).get("native_id"):                                 # the file does not fit this platform: it is not sent there, and never cut to fit
             _save(sid, platform, now, state=SKIPPED, note="; ".join(bad)[:300], receipts={"fit" if platform != "youtube" else "short": [SKIPPED, "; ".join(bad)[:200]]}); return SKIPPED
+        if platform != "youtube" and MK.dead(MK.PAGE, now):
+            return _wait_for_meta(sid, platform, rec, now)
         if platform != "youtube": rec = _ask_reel(platform, sid, rec, now)            # ONEPOST: sent before and no answer kept - asked first
         if platform != "youtube" and not _out(rec):                                   # C2: the same file (its hash) already out there under another record: never sent twice on one platform
             there = _file_out(platform, digest, sid)
@@ -918,6 +963,9 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
               note="; ".join(f"{k}: {v[1]}" for k, v in rc.items() if v[0] in BAD + (WAITING,))[:300])
         return stt
     except Exception as e:
+        if platform != "youtube" and (isinstance(e, MK.Rejected) or re.search(r"['\"]code['\"]\s*:\s*190\b", str(e))):
+            MK.mark_dead(MK.PAGE)
+            return _wait_for_meta(sid, platform, rec, now)
         if type(e).__name__ == "Refused":        # T11 of job 26: the door to the public said no - not a try, nothing sent; asked again at the next pass
             _save(sid, platform, now, state=RETRY, tries=tries, note=f"held at the door: {scrub(e)[:200]}"); return RETRY
         if type(e).__name__ == "Unsure":         # ONEPOST: the platform has not said whether it is out - it waits and is asked at the next pass; the question is no try (_mark counted the sending)
@@ -1077,6 +1125,9 @@ def _release(sid, path, cov, now):
                 if seen and DOOR.hand_vid(sid) and not connected(p): _save(sid, p, now, sent={ASKED: iso(now)})      # an older Sheet, or a person who was quicker than the queue: _there asks
                 else: _save(sid, p, now, state=SKIPPED, note="its YouTube Short was found on the channel, so this one went out with it: it is not sent a second time")
             have = {r["platform"]: r for r in records(sid)}
+    if not MK.dead(MK.PAGE, now):
+        _trim_meta_backlog(now)
+        have = {r["platform"]: r for r in records(sid)}
     wait = _there(row, have, now); have = {r["platform"]: r for r in records(sid)}
     held = _door(sid, row, path, have, now)                                        # T11 of job 26 (R1-R3): the one door to the public, asked before ANY platform is sent
     if held: return {"id": sid, "held": held, "states": {p: (have.get(p) or {}).get("state", "") for p in PLATFORMS}, "yt_id": str(row.get("yt_id") or "")}
@@ -1093,6 +1144,9 @@ def _release(sid, path, cov, now):
             _save(sid, p, now, state=RETRY, note=f"waiting: YouTube strike upload stop until {LD.day_words(until)}"); states[p] = RETRY; continue
         if p == "youtube" and not _out(rec) and (rec or {}).get("state") not in FINAL and RISK.probe_full(sid, now):
             _save(sid, p, now, state=RETRY, note="waiting: one test film is being watched for 48 hours"); states[p] = RETRY; continue
+        if p in wait and wait[p] == META_WAIT:
+            states[p] = _wait_for_meta(sid, p, rec, now)
+            continue
         if p in wait: _save(sid, p, now, state=RETRY, note=wait[p]); states[p] = RETRY; continue
         states[p] = rec["state"] if rec and rec.get("state") in FINAL else _one(p, row, path, digest, cov, pr, tx, rec, now)
     recs = {r["platform"]: r for r in records(sid)}; yt = str((recs.get("youtube") or {}).get("native_id") or "")
@@ -1161,6 +1215,9 @@ def _there(row, have, now):
     for p, key in (("instagram", "caption"), ("facebook", "description")):
         rec = have.get(p) or {}; t = _asked(rec)
         if not t or _out(rec) or rec.get("state") in FINAL: continue
+        if MK.dead(MK.PAGE, now):
+            wait[p] = META_WAIT
+            continue
         try:
             st = dict(COLD._stories()).get(sid) or {}; own = str(st.get("title") or "")      # the first film after a rest goes out under its other title (after_rest_title), and an older Sheet does not know it: both are asked for
             nid = PUB.reel_there(p, [texts(dict(row, title=t))[p][key] for t in (str(row.get("title") or ""), own, own and COLD._other_title(st, own)) if t], parse_iso(row.get("made")))
@@ -1539,6 +1596,11 @@ def settle(now=None):
     SEO.weekly(now)                                                                  # X_SEO items 6, 8: once a week; never raises
     try: rs = records()
     except Exception as e: log(f"release settle: Release_Sheet could not be read ({scrub(e)[:120]}); tried again next tick", "WARN"); return []
+    if not MK.dead(MK.PAGE, now):
+        _trim_meta_backlog(now)
+        from whatifs import carousel as CAR
+        CAR.resume()
+        rs = records()
     for r in rs: by.setdefault(r.get("id"), {})[r.get("platform")] = r
     if not by: return []
     try: made = {r["id"]: r for r in store().rows("Specials") if r.get("kind") == "short" and str(r.get("made") or "").strip()}
@@ -1552,7 +1614,12 @@ def settle(now=None):
         row = made.get(sid)
         if not row or all(str(r.get("checked") or "").strip() for r in recs.values()) or row.get("status") == SH.HAND_WAITS: continue      # judged: finished; or a person posts it (row 39)
         t0 = parse_iso(row.get("made"))
-        if not t0 or _past(t0, recs.get("youtube"), now) and not DOOR.hand_in(sid): continue      # past the ladder's window nothing is sent any more - but what a person put up is opened (its card says so), and a film of the present channel that YouTube never had is still sent
+        waits_for_meta = any(_meta_pending(r) for r in recs.values())
+        if not t0 or _past(t0, recs.get("youtube"), now) and not (waits_for_meta or DOOR.hand_in(sid)): continue
+        if waits_for_meta and MK.dead(MK.PAGE, now) and all(
+            r.get("state") in FINAL or _meta_pending(r) for r in recs.values()
+        ):
+            continue      # past the ladder's window nothing is sent any more - but what a person put up is opened (its card says so), and a film of the present channel that YouTube never had is still sent
         try:
             if _busy(recs.values(), now): continue                                       # another run is sending it now: left alone for SENDING_H
             if any(r.get("state") in (QUEUED, RETRY, SENDING) for r in recs.values()):      # an old SENDING: its run died - looked for on the channel, then sent (_look_for)

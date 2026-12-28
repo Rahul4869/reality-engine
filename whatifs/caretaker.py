@@ -1,14 +1,14 @@
 """Keeps the channel safe and the owner informed without noise (policy rescue and related watch duties). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import base64, csv, datetime as dt, hashlib, html, io, json, os, re, statistics, zipfile
+from whatifs import meta_keys as MK
 from whatifs.core import S, env, log, store, iso, now_utc, parse_iso, TABS, FAKE, scrub, set_setting
 
 EXPIRY_SEED = [("Anthropic key balance check", "2026-12-10", "Check the pipeline's Anthropic key still has a prepaid balance"),      # item 630 (TOOLS I3): was a row named after a Claude plan
                ("Google AI Pro (Jio)", "2028-03-13", "Keep the Jio plan active; renew AI Pro or remove GEMINI_CREDIT_USD_MONTH"),
                ("GitHub merge key (GH_MERGE_TOKEN)", "", "GitHub -> Settings -> Developer settings -> Fine-grained tokens -> Regenerate; paste as the secret"),
                ("Relay key (GH_DISPATCH_TOKEN, Cloudflare)", "", "Regenerate the fine-grained token; paste into the Cloudflare Worker secret"),
-               ("Meta WhatsApp token (WA_TOKEN)", "", "Business Settings -> System users -> Generate token; paste as the secret"),
-               ("Meta Page key (META_PAGE_KEY)", "", "Business Settings -> System users -> Generate token with the Page's rights; paste as the secret"),   # v12 DRIFT S8 step 24
+               *((MK.ITEMS[k], "", MK.instructions(k)) for k in (MK.WA, MK.PAGE)),
                ("Google sign-in (G_REFRESH)", "", "Google Sign-in link 1 again; for good: the consent screen In production")]      # = preflight.SIGNIN_ITEM
 
 # ------------------------------------------------------------------ Policy Rescue
@@ -109,12 +109,17 @@ def _undated_card(st, items, NT, now):
              and "nodate" in str(r.get("reminded") or "").split(",") and "noend" not in str(r.get("reminded") or "").split(",")]
     if not waits: NT.close_key(UNDATED_KEY, "every key on it has its end date", prefix=True)
 
-def expiry_check(now=None):
-    """14 days before = 'week' card; 3 days before = 'now' card (urgent); each once. Returns the cards sent."""
+def expiry_check(now=None, meta_only=False):
+    """Send the reminders due today, once per date and threshold."""
     from whatifs import notify as NT
     now = now or now_utc(); st = store(); sent = []; und = []
     for r in st.rows("Expiry_Calendar"):
         if retired(r.get("item")): continue                                  # item 630 (TOOLS I3): nothing asks him for a plan token again
+        if (key := row_key(r.get("item"))) in MK.ITEMS:
+            if MK.ask_again(key, r, now): continue                              # a key marked dead is tried once a day with itself
+            sent += MK.remind(key, r, now)
+            continue
+        if meta_only: continue
         try: d = dt.date.fromisoformat(str(r.get("expires") or ""))
         except ValueError: und += _undated(st, r, NT); continue
         left = (d - now.date()).days; done = str(r.get("reminded") or "")
@@ -133,6 +138,7 @@ def expiry_check(now=None):
                         default="reminder again nearer the date" if tier == "week" else "it may stop working on that day", expires_h=72, dedupe_key=f"expiry|{r['item']}|{mark}")
                 st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join([x for x in done.split(",") if x] + [mark])}); sent.append(f"{r['item']}:{tag}")
                 break
+    if meta_only: return sent
     _undated_card(st, [x.rsplit(":", 1)[0] for x in und], NT, now)      # TOOLS PART B W3: ONE card for every key of this pass with no end date
     return sent + und
 
@@ -942,6 +948,11 @@ def last_runs():
 def expiring():
     out = []
     for r in store().rows("Expiry_Calendar"):
+        key = row_key(r.get("item"))
+        if key in MK.ITEMS:
+            if r.get("expires"):
+                out.append({"name": MK.NAMES[key], "date": r["expires"], "renew": MK.instructions(key)})
+            continue
         if r.get("expires") and not renewed(r) and not retired(r.get("item")): out.append({"name": r.get("item"), "date": r.get("expires")})      # FACE2 F6: a key he marked renewed is not "next to end"; item 630 (TOOLS I3): nor a retired plan row
     return sorted(out, key=lambda x: x["date"])[:6]
 
