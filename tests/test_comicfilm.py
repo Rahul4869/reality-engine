@@ -64,6 +64,8 @@ def road(monkeypatch, setting, tmp_path):
         Image.new("RGB", (64, 36), (90, 140, 200)).save(path); return path
     monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(CF, "music", lambda mood, n, name: np.zeros(n))
     cc = types.ModuleType("whatifs.comiccheck")
+    import importlib
+    real = importlib.import_module("whatifs.comiccheck"); cc.stills_inr, cc.watch_inr = real.stills_inr, real.watch_inr      # the real prices: the stand-in judges, it does not price
     def verdict(rec, path=None):
         R.calls.append(("check", rec["id"])); core.cost("look", "google", 1, 0.02, rec["id"])
         return R.verdicts.pop(0) if R.verdicts else ("pass", {"why": "", "faults": [], "mend": [], "not_checked": []})
@@ -152,9 +154,9 @@ def _plan(monkeypatch, k=1.0, spent=0.0):
 
 def test_at_todays_prices_a_film_of_600_seconds_starts_with_no_cut(monkeypatch):
     CF, p = _plan(monkeypatch); CF._pays(p, "the script", 0.0, "")
-    assert p["flags"] == {} and CF.ORDER_S == (540.0, 600.0) and CW.order_s() == (540, 600) and CF.SECONDS == (480.0, 660.0)
+    assert p["flags"] == {} and CF.ORDER_S == (500.0, 540.0) and CW.order_s() == (500, 540) and CF.SECONDS == (480.0, 660.0)
     pl = CF.plan_inr(); assert pl["all"] <= 450 and set(pl) == {"writing", "voices", "pictures", "second look", "door's look", "all"} and pl["voices"] == pytest.approx(CF.voice_inr(600.0))
-    assert CF.rest_inr(p, "") == pytest.approx(pl["all"], abs=0.01) and CF.plan_inr(540.0)["all"] < pl["all"]
+    assert CF.rest_inr(p, "") == pytest.approx(pl["all"], abs=0.01) and CF.plan_inr(500.0)["all"] < pl["all"]
 
 # 26 Dec 2026: one mend of the paper by the film's laws is in the usual price now (Rs 18), so the cuts come a little earlier. A film of our own stage buys no picture: test below
 # NO DEAD SECOND (27 Dec 2026): the same three price factors under both states of the cell. Off = the order of cuts as it was first proved. On (as shipped) = the bored mend is

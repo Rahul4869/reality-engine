@@ -623,8 +623,14 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         L.append(_step_line("loud_covers", "the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed", 1, usual, "visuals", "sellers.buy+models.ask_vision+models.ask", most_unit=top))
     if S("COVER_PAINTED_ON", bool):      # while the loud covers stand, a painted one is bought only where they fail: in the most alone
         L.append(_step_line("painted_covers", "the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most", 0 if loud else CF.COVERS, pic + look, "visuals", "sellers.buy+models.ask_vision", most_n=CF.COVERS + 1))
-    L.append(_step_line("looks", "the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most", 2, CF.look_inr(sec), "ai_writing", "models.ask_vision+models.ask_video",
-                        most_n=2 + CF.ROUNDS + 2 * int(again or 0), most_unit=CF.look_inr(sec, most=True)))
+    check_us, check_most, door = CF.look_inr(sec), CF.look_inr(sec, most=True), CF.door_inr(sec)
+    checks_n, doors_n = 1 + CF.ROUNDS + int(again or 0), 1 + int(again or 0)
+    looks = _step_line("looks", "the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most", 2, (check_us + door) / 2, "ai_writing", "models.ask_vision+models.ask_video",
+                       most_n=checks_n + doors_n, most_unit=(checks_n * check_most + doors_n * door) / max(1, checks_n + doors_n))
+    looks.update(unit_inr=round((check_us + door) / 2, 4), usual_inr=round(check_us + door, 2), most_inr=round(checks_n * check_most + doors_n * door, 2),
+                 ahead_usual_inr=round(check_us + door, 2), ahead_most_inr=round(checks_n * check_most + doors_n * door, 2),
+                 check_inr=round(check_us, 4), door_inr=round(door, 4), check_most_inr=round(check_most, 4), check_most_n=checks_n, door_most_n=doors_n)
+    L.append(looks)
     if S("SHORT_ANSWERS_ON", bool):
         from whatifs import community as COM
         L.append(_step_line("answers", "replies to comments in its first hours: one call a pass", COM.ANSWER_H // COM.ANSWER_GAP_H, COM.answer_inr(), "ai_writing", "models.ask"))

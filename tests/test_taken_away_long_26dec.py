@@ -91,6 +91,8 @@ def road(monkeypatch, setting, tmp_path):
     monkeypatch.setattr(CF, "music", lambda mood, n, name: np.zeros(n))
 
     cc = types.ModuleType("whatifs.comiccheck")
+    import importlib
+    real = importlib.import_module("whatifs.comiccheck"); cc.stills_inr, cc.watch_inr = real.stills_inr, real.watch_inr      # the real prices: the stand-in judges, it does not price
     def verdict(rec, path=None):
         R.calls.append(("check", rec["id"])); core.cost("look", "google", 1, 0.02, rec["id"])
         return R.verdicts.pop(0) if R.verdicts else ("pass", {"why": "", "faults": [], "mend": [], "not_checked": []})
