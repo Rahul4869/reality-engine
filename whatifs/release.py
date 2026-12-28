@@ -211,12 +211,15 @@ def _texts(row):
             "facebook": {"description": "\n".join(x for x in (title, hook, HOW, tags("facebook")) if x is not None).strip()}}
 
 FULL_LINE = re.compile("^Full story: " + re.escape("https://youtu.be/") + r"[\w-]{6,15}$", re.M)
+IG_LINE = re.compile(r"^Whole story on YouTube, search: .+$", re.M)      # 28 Dec 2026: the one line of ours that names a scene's long film on Instagram (seo.texts, scenecut.ig_search_line)
 def text_issues(platform, text):
     """What is recognisably wrong with a text next to a Short ([] = nothing): an ask (the Short's own rule), a courtroom word (a Short is never a
     trial), a link, more hashtags than the platform's row allows. Only what code can RECOGNISE is named."""
     from whatifs import formats as FMT
     from whatifs.org import shortseat as SEAT
     t = FULL_LINE.sub("", str(text or ""), count=1); out = []      # 27 Dec 2026: the one line of ours that leads a scene to its long film (seo.texts) is meant
+    found = IG_LINE.search(t)
+    if found and "://" not in found.group(0) and "www." not in found.group(0).lower(): t = t[:found.start()] + t[found.end():]      # 28 Dec 2026: the one search line, as FULL_LINE; a line carrying a link is not it, and a second one stays found
     m = SEAT.ASK_RX.search(t)
     if m: out.append(f"an ask ('{m.group(0)}')")
     c = FMT._TRIAL_RX.search(t)
@@ -830,6 +833,9 @@ def _instagram(row, path, digest, cov, tx, rec, now):
     rc["audio"] = [SENT, f"'{audio}' (Instagram shows no field to read it back)"] if "audio_name" in sent else [OFF, "IG_AUDIO_NAME is blank"]
     rc["trial"] = [SENT, "Trial Reel, graduated by performance (Instagram shows no field to read it back)"] if "trial_params" in sent else [OFF, "no Trial Reel: IG_TRIAL_REELS_ON is FALSE, or the followers are under IG_TRIAL_MIN_FOLLOWERS"]
     rc["file"] = [KEPT, f"sha256 {digest[:12]}: the master"]; rc["fit"] = [KEPT, "inside Instagram's limits"]
+    from whatifs import scenecut as SC
+    if SC.scene_of(row):      # 28 Dec 2026: the scene's own receipt says whether its caption carried the search line, so the verdict can read it later
+        rc["ig_search_line"] = [KEPT, "the caption carries the search line"] if IG_LINE.search(cap) else [SKIPPED, "no search line on this caption"]
     return mid, sent, got, rc
 
 def _facebook(row, path, digest, cov, tx, rec, now):

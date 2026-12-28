@@ -234,6 +234,8 @@ def reels(now):
         mark = {} if age < 24 else {"24": n} if age < 48 and "24" not in was else {"48": n} if 48 <= age <= S("BREAKOUT_WINDOW_H", float) + 26 and "48" not in was else {}
         st.update_where("Release_Sheet", {"id": key, "platform": "instagram"}, {"plays": json.dumps({k: v for k, v in was.items() if k != "why"} | mark | {"now": n, "at": iso(now)})})
         if 0 < line <= n and key in own and key not in had and LAD.order_followup(key, own[key], float(n), None, max(1, int(age)), now, line=line, where=" on Instagram"): out.append(key)
+    try: from whatifs import scenecut as SC; SC.ig_line_watch(now)      # 28 Dec 2026: the Instagram search line's verdict, read here once a week at most, where Instagram's plays are read anyway
+    except Exception as e: log(f"the Instagram search line was not judged: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     return out
 
 def monitor(now=None):
