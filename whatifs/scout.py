@@ -1,7 +1,7 @@
 """The weekly tool scout: new models, prices and deprecations from the fal catalog and Artificial Analysis. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, math
-from whatifs.core import S, log, store, iso, now_utc, set_setting, env, FAKE, scrub
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting, env, FAKE, scrub
 
 FAL = "https://api.fal.ai/v1"
 AA = "https://artificialanalysis.ai/api/v2"
@@ -204,10 +204,17 @@ def makers_week(cat=None):
     except Exception as e: log(f"the clip makers were not looked up on fal's list ({scrub(e)[:120]})", "WARN")
     return out
 
+SCOUT_AGAIN_H = 6
+
 def weekly(now=None):
-    now = now or now_utc()
-    if not S("SCOUT_ON", bool) or str(S("SCOUT_LAST") or "")[:10] == now.strftime("%Y-%m-%d") or now.weekday() != S("SCOUT_WEEKDAY", int): return {}
-    set_setting("SCOUT_LAST", iso(now)); res = {"new": [], "deprecated": []}
+    """The week's look on SCOUT_WEEKDAY. It is stamped done (SCOUT_LAST) only after it worked (22 Dec 2026 patch, joined to today's code); one that failed
+    is tried again SCOUT_AGAIN_H hours later, on the days after too (a stamp older than a week is due on any day, so a week with no Wednesday tick is
+    not lost)."""
+    now = now or now_utc(); last, tried = parse_iso(str(S("SCOUT_LAST") or "")), parse_iso(str(S("SCOUT_TRIED_AT") or ""))
+    if not S("SCOUT_ON", bool) or str(S("SCOUT_LAST") or "")[:10] == now.strftime("%Y-%m-%d"): return {}
+    if now.weekday() != S("SCOUT_WEEKDAY", int) and not (last and (now - last).days >= 7): return {}
+    if tried and 0 <= (now - tried).total_seconds() < SCOUT_AGAIN_H * 3600: return {}
+    set_setting("SCOUT_TRIED_AT", iso(now)); res = {"new": [], "deprecated": []}
     try:
         st = store(); seen = {r.get("endpoint_id") for r in st.rows("Tool_Scout")}
         for i, s in fal_status(used_endpoints()).items():
@@ -246,6 +253,7 @@ def weekly(now=None):
             if len(res["new"]) > before: log(f"tool scout: {len(res['new']) - before} new {cn} model(s) logged in Tool_Scout")
         makers_week(whole)                                                     # JOB 66 part 3: both clip makers of the story films, on the list just read
         if cats != ["image-to-video"]: res["bakeoff"] = bakeoff_refresh(st)
+        set_setting("SCOUT_LAST", iso(now)); set_setting("SCOUT_TRIED_AT", "")      # last: done only when it worked
     except Exception as e: log(f"tool scout skipped: {scrub(e)[:160]}", "WARN")
     from whatifs import eleven as EL; EL.newer()                               # ONE VOICE: a newer version of the voice model is told, never used
     return res

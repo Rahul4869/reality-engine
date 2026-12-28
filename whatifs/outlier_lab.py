@@ -13,13 +13,13 @@ def _search():
     q = str(S("OUTLIER_LAB_QUERY") or "what if")
     r = requests.get(YT + "search", params={"part": "snippet", "q": q, "type": "video", "order": "viewCount", "publishedAfter": after, "maxResults": 15,
                                             "relevanceLanguage": "en", "safeSearch": "strict"}, headers=gheaders(), timeout=30).json()
-    return [{"id": i["id"]["videoId"], "title": i["snippet"]["title"]} for i in r.get("items", []) if i.get("id", {}).get("videoId")]
+    return [{"id": i["id"]["videoId"], "title": i["snippet"]["title"], "channel_id": i["snippet"].get("channelId", "")} for i in r.get("items", []) if i.get("id", {}).get("videoId")]
 
 def _small():
     """UPDATE 1 U4: the small channels' hits of the last 14 days (smallwatch.HIT_VIEWS views or more), most viewed
     first - what the lab watches while the wide daily search stays ended (OBS_LAB_ENDS_ON)."""
     from whatifs import smallwatch as SW
-    return [{"id": r["video_id"], "title": r.get("title") or "", "length_s": r.get("length_s") or 0} for r in SW.recent(14) if r.get("video_id")]
+    return [{"id": r["video_id"], "title": r.get("title") or "", "length_s": r.get("length_s") or 0, "channel_id": r.get("channel_id") or ""} for r in SW.recent(14) if r.get("video_id")]
 
 def _long(seen):
     """The one long hit the lab watches whole this week (the most viewed it has not seen), or None when it has had its week's look or there is none. The small channels are read here for it and nothing of the read
@@ -31,11 +31,12 @@ def _long(seen):
         if not SW.entries() or not DR.yt_allowed("main"): return None
         pairs = SW.resolve(SW.entries())[0]; DR.yt_spend("main", 2 * len(pairs), "small_watch"); found = []
         for _ring, key, cid in pairs:
-            try: found += SW.long_hits(SW._read(cid, now), now)
+            try: found += [dict(h, channel_id=cid) for h in SW.long_hits(SW._read(cid, now), now)]
             except Exception as e: log(f"Outlier Lab: {key} was not read ({scrub(e)[:100]})", "WARN")
     except Exception as e: log(f"Outlier Lab: no long film was looked for ({scrub(e)[:120]})", "WARN"); return None
     new = [h for h in found if h["video_id"] not in seen and SW.id_mark(h["video_id"]) not in seen]
-    return {"id": max(new, key=lambda h: float(h.get("views") or 0))["video_id"], "length_s": int(max(new, key=lambda h: float(h.get("views") or 0))["length_s"])} if new else None
+    hit = max(new, key=lambda h: float(h.get("views") or 0)) if new else None
+    return {"id": hit["video_id"], "title": hit.get("title") or "", "views": hit.get("views") or 0, "channel_id": hit.get("channel_id") or "", "length_s": int(hit["length_s"])} if hit else None
 
 def _watch_long(c):
     """The second question, for a long hit alone: the whole film's turns, chapters and end. True when a look was paid for."""
@@ -116,4 +117,6 @@ def run():
         store().append("Outlier_Lab", [{"ts": iso(), "video_id": c["id"], "title": str(c["title"])[:120], "status": status, "shape": json.dumps(shape, separators=(",", ":")) if shape else ""}])
         done.append(c["id"])
     if far and _watch_long(far): done.append(far["id"])
+    try: SW.grow([{"channel_id": c.get("channel_id") or "", "title": c.get("title") or "", "views": int(c.get("views") or 0), "length_s": int(c.get("length_s") or 0)} for c in cands] + ([{"channel_id": far.get("channel_id") or "", "title": far.get("title") or "", "views": int(far.get("views") or 0), "length_s": int(far.get("length_s") or 0)}] if far else []))      # the lab's candidates are finds that exist anyway: once a month their growing channels may join the watch (grow's own stamp and quota door; its failure changes nothing here)
+    except Exception as e: log(f"Outlier Lab: the watch's list was not renewed ({scrub(e)[:100]})", "WARN")
     return done
