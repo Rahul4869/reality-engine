@@ -495,11 +495,14 @@ def stills_inr(first=False):
         pin, pout = M._gem_prices(role, M.model(role))[:2]; most += (tin * float(pin) + (4000 + FJ.THINK_TOK) * float(pout)) / 1e6
     return most * S("USD_INR", float)
 
-def watch_inr(seconds):
-    """The most the look at the whole film can cost: its seconds at LOW (STRANGER_VIDEO_TOK_S a second) and the words in, its whole room out."""
+WATCH_USUAL_TOK = 3000      # what a look ahead writes: three times what was measured (filmjudge.LOOK_USD, proving run 3: 68 looks, about 1,000 tokens out each)
+
+def watch_inr(seconds, usual=False):
+    """The most the look at the whole film can cost: its seconds at LOW (STRANGER_VIDEO_TOK_S a second) and the words in, its whole room out.
+    usual = the same words in and WATCH_USUAL_TOK out: what a sum that looks ahead reckons for a later look."""
     from whatifs import filmjudge as FJ, models as M
     pin, pout = M._gem_prices(WATCH_ROLE, M.model(WATCH_ROLE))[:2]; tin = float(seconds) * S("STRANGER_VIDEO_TOK_S", float) + (len(LOOK_SYSTEM) + len(WATCH_Q)) // 3
-    return (tin * float(pin) + (WATCH_TOK + FJ.THINK_TOK) * float(pout)) / 1e6 * S("USD_INR", float)
+    return (tin * float(pin) + (WATCH_USUAL_TOK if usual else WATCH_TOK + FJ.THINK_TOK) * float(pout)) / 1e6 * S("USD_INR", float)
 
 def read_look(a, key, most):
     """[(number, what)] of what an answer names as broken; None = it cannot be read. Only "broken" is read: an answer that only praises adds nothing."""

@@ -68,7 +68,12 @@ def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec,
     def booked(p, what, need, after):
         pays(p, what, need, after)
         n = float(need(p) if callable(need) else need)
-        spent[0] += 0.0 if what.startswith("the voices") else n      # a voice piece is booked at its call
+        likely = n      # what the call is likely to cost; the at-most walk books its most
+        if not at_most:
+            if what == "a look of its check" and n > 10.0: likely = CF.look_inr(sec)
+            elif what == "the door's look": likely = CF.door_inr(sec)
+            elif what == "the viewer's looks": likely = CF.VIEWER_USUAL_INR
+        spent[0] += 0.0 if what.startswith("the voices") else likely      # a voice piece is booked at its call
         events.append((visit[0], "book", f"{what} Rs {n:.2f} (spent {spent[0]:.2f})"))
     monkeypatch.setattr(CF, "_pays", booked)
     left = CF._left_out
@@ -238,7 +243,7 @@ def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec,
     monkeypatch.setattr(cc, "verdict", verdict)
     lines = CG.paid_steps("long", seconds=sec, two_plots=True, ahead=True, half=True)
     writing = sum(x["inr"] for x in lines if x["key"].startswith("writing_") and x["key"] != "writing_moments" and x["key"][8:] not in CW.MASTER_STEPS)
-    spent[0] = writing
+    spent[0] = 0.0 if first else writing      # a paper of the stock is written under its own credit id: none of it is in the film's rupees
 
     fid = f"SCREAL{int(sec)}" + ("F" if first else "") + ("M" if at_most else "") + {0: "", 1: "A", -1: "Z"}[dear] + ("R" if mended else "")      # a film of its own: no answer of another case is picked up
     p = PT.seed(fid, road.wd, _long_script(sec))

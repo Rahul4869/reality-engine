@@ -44,9 +44,11 @@ def test_look_prices_are_the_comic_check_itself_with_filmjudge_thinking(setting,
     assert CC.stills_inr(first=True) == pytest.approx(one)
     assert CC.stills_inr() == pytest.approx(len(M.VISION_ROLES) * one)
     assert CC.watch_inr(500.0) == pytest.approx(watch)
-    assert CF.look_inr(500.0) == pytest.approx(one + watch)
+    likely = (watch * 1e6 / usd - (CC.WATCH_TOK + FJ.THINK_TOK) * 0.002 + CC.WATCH_USUAL_TOK * 0.002) / 1e6 * usd      # the desk, 28 Dec: a sum that looks ahead takes the usual answer
+    assert CC.watch_inr(500.0, usual=True) == pytest.approx(likely)
+    assert CF.look_inr(500.0) == pytest.approx(one + likely) and CF.look_inr(500.0, own=True) == pytest.approx(one + watch)
     assert CF.look_inr(500.0, most=True) == pytest.approx(len(M.VISION_ROLES) * one + watch)
-    assert CF.door_inr(500.0) == pytest.approx(watch)
+    assert CF.door_inr(500.0) == pytest.approx(likely) and CF.door_inr(500.0, own=True) == pytest.approx(watch)
     assert CF.door_inr(500.0, full=True) == pytest.approx(len(M.VISION_ROLES) * one + watch)
 
 
@@ -98,7 +100,7 @@ def test_looks_line_counts_check_and_door_separately_at_usual_and_most(setting, 
     line = by["looks"]
     assert line["n"] == 2
     assert line["usual_inr"] == pytest.approx(CF.look_inr(sec) + CF.door_inr(sec), abs=0.01)
-    want = (1 + CF.ROUNDS + again) * CF.look_inr(sec, most=True) + (1 + again) * CF.door_inr(sec)
+    want = (1 + CF.ROUNDS + again) * CF.look_inr(sec, most=True) + (1 + again) * CF.door_inr(sec, own=True)
     assert line["most_inr"] == pytest.approx(want, abs=0.01)
     plan = CF.plan_inr(sec)
     assert plan["second look"] == pytest.approx(CF.look_inr(sec), abs=0.01)

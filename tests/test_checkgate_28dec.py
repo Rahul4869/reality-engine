@@ -64,3 +64,14 @@ def test_the_ideas_call_is_reserved_once(monkeypatch, setting):
     open_ = CF.drawn_later_inr(dict(p), 500.0)
     paid = CF.drawn_later_inr(dict(p, loud_ideas=[{"x": 1}]), 500.0)
     assert round(open_ - paid, 2) == LC.IDEAS_INR
+
+
+def test_a_look_has_two_prices_its_own_gate_the_most_and_a_sum_ahead_the_usual():
+    assert CF.door_inr(525.0, own=True) == CC.watch_inr(525.0) > CC.watch_inr(525.0, usual=True) == CF.door_inr(525.0)
+    assert CF.look_inr(525.0, most=True) > CF.look_inr(525.0, own=True) > CF.look_inr(525.0)
+
+
+def test_a_credit_written_papers_rows_are_not_the_films_money():
+    from whatifs import core
+    core.store().append("Cost_Log", [{"episode_id": "CRD-x", "inr": 236.0, "role": "script"}])
+    assert CF._spent("SC1") == 0 and CF._spent("CRD-x") == 236.0
