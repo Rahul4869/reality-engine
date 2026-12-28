@@ -1880,7 +1880,6 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
             left, back = [x for x in left if x.get("row") not in only], []
     except Exception as x:
         log(f"comic film {p['id']}: the viewer was not finished ({scrub(x)[:140]}): the film goes on", "WARN", p["id"])
-    p["viewer_done"] = True
     tells = _tells_record(p, script, back)
     if left:
         script["lame"] = left
@@ -1893,6 +1892,13 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
         with open(os.path.join(wd, "script.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(script, f)
         SF._store(p, "script", wd, ["script.json"])
     except Exception: pass
+    from whatifs import paintfilm as PF
+    if made is not None and PF.is_painted(script):
+        with open(os.path.join(wd, "comic.json"), "w", encoding="utf-8", newline="\n") as f:
+            json.dump(record(dict(p, viewer_done=True), script, v, made), f)
+        SF._store(p, "film", wd, ["film.mp4", "comic.json"],
+                  {"missed": made["missed"], "heard": made.get("heard", ""), "of": _of(p), "viewer_done": True})
+    p["viewer_done"] = True
     _keep(p)
     return made
 
@@ -1986,6 +1992,9 @@ def make(p, wd, now, have=None):
         p["step"] = "pictures"; SF._clock(MINUTES["pictures"]); p["pictures_left"] -= 1; _pays(p, f"the picture {x['file']}", picture_inr(), "pictures")
         _sent(p, "pic-" + x["file"][:-4]); buy(p, x, wd); SF._store(p, "pic-" + x["file"][:-4], wd, [x["file"]], {"key": x["key"]}); _back_in(p)
     p["pictures_left"] = 0; under = float(p.get("under") or 0)
+    saved_film = have.get("film") or {}
+    if PFm2.is_painted(script) and saved_film.get("of") == _of(p) and saved_film.get("viewer_done"):
+        p["viewer_done"] = True
     if (p.get("flags") or {}).get("nosecond") and not p.get("verdict"): p["verdict"] = ["pass", {"why": "no check of its own: the money has no room for a second look, the door's judge is its one look"}]
     while not p.get("verdict"):
         if "film" in have and p.get("filmed") == int(p.get("rounds") or 0) and (have["film"] or {}).get("of") == _of(p): rec = load("comic.json"); made = {"path": at("film.mp4"), "missed": rec["missed"], "sounds": rec["sounds"], "heard": rec.get("heard", "")}; have.pop("film")      # kept by a job that ended
@@ -1995,7 +2004,12 @@ def make(p, wd, now, have=None):
             p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)       # 6. the sound and the music
             rec = record(p, script, v, made); dump("comic.json", rec); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "heard": made.get("heard", ""), "of": _of(p)})
         vmade = _viewer(p, script, v, wd)      # 27 Dec 2026: the viewer, drawn and voiced, before the check; never a hold
-        if vmade is not None: made = vmade; rec = record(p, script, v, made); dump("comic.json", rec); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "heard": made.get("heard", ""), "of": _of(p)})
+        if vmade is not None:
+            made = vmade
+            if PFm2.is_painted(script):
+                rec = load("comic.json")
+            else:
+                rec = record(p, script, v, made); dump("comic.json", rec); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "heard": made.get("heard", ""), "of": _of(p)})
         p["step"] = "check"; SF._clock(MINUTES["check"]); _pays(p, "a look of its check", look_inr(v["seconds"], most=True), "check")
         _sent(p, "check"); status, ev = judge(rec, made["path"]); ev = dict(ev or {}); p["out"] = None      # 7. the check
         if status == "fail" and ev.get("mend") and int(p.get("rounds") or 0) < mend_rounds(p, v["seconds"]):
@@ -2015,7 +2029,10 @@ def make(p, wd, now, have=None):
             p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd); _move_mend(p, script, v, wd); p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)
             dump("comic.json", record(p, script, v, made)); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "heard": made.get("heard", ""), "of": _of(p)})
     vmade = _viewer(p, script, v, wd)      # 27 Dec 2026: the viewer on the no-second-look road too (once: viewer_done)
-    if vmade is not None: made = vmade; dump("comic.json", record(p, script, v, made))
+    if vmade is not None:
+        made = vmade
+        if not PFm2.is_painted(script):
+            dump("comic.json", record(p, script, v, made))
     rec = load("comic.json")                                                                           # 8. the cover, the title, the chapters
     if script.get("misfits") and not rec.get("misfits"):
         rec["misfits"] = script["misfits"]; dump("comic.json", rec)
@@ -2996,6 +3013,9 @@ def _film(now, private):
         row = make(p, os.path.join(WORK, p["id"]), now)
     except (Waits, M.BatchLater) as x:      # BatchLater: an order could not be read or stopped: asked again by the next job
         log(f"comic film {p['id']}: {scrub(x)[:200]}", "INFO", p["id"])
+        if p.get("step") == "pictures" and S("PAINTED_ON", bool) and isinstance(x, M.BatchLater):
+            from whatifs import paintfilm as PF
+            PF._waited(p, scrub(x), now)
         if not str(x).endswith("goes on from here"): p["jobs"] -= 1
         if str(x).startswith("money"): p["after"] = iso(now + dt.timedelta(hours=REST_H))
         _keep(p, now); return {"ok": False, "waits": str(x), "id": p["id"]}

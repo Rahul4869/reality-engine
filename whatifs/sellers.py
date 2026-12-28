@@ -416,10 +416,12 @@ def _pic_cancel_and_reread(bid, headers, http):
 
 def _pic_write(kind, path, raw):
     data = SK._png(raw)
+    part = str(path) + ".part"
     for last in (False, True):
         try:
-            with open(path, "wb") as f:
+            with open(part, "wb") as f:
                 f.write(data)
+            os.replace(part, path)
             break
         except OSError as e:
             if last:
@@ -528,7 +530,11 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
         return _full()
     if state == "full":
         raise Unsettled(f"{label}: full-price fallback was already started by a killed job: not bought twice")
-    if state == "done":
+    # A success can be booked before its PNG has reached this runner or Drive.
+    # A completed full-price fallback has no batch charge and must never be repeated.
+    cid = _pic_cid(row)
+    paid_image = any(r.get("cid") == cid for r in store().rows("Cost_Log"))
+    if state == "done" and not paid_image:
         return path
 
     bid = str(row["batch_id"])
@@ -543,6 +549,8 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
         raise PictureLater(f"{label}: picture batch {bid} cannot be read", bid) from None
 
     st = _pic_state(j)
+    if paid_image and st != "JOB_STATE_SUCCEEDED":
+        raise PictureLater(f"{label}: its paid picture is not readable yet", bid)
     age_h = (t_now - (parse_iso(row.get("ts")) or t_now)).total_seconds() / 3600.0
     urgent = _slot_near(p, t_now, slot_at)
     if st in ("JOB_STATE_PENDING", "JOB_STATE_RUNNING", ""):
@@ -572,11 +580,15 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
 
     it = _pic_item(j, custom)
     if it.get("error"):
+        if paid_image:
+            raise PictureLater(f"{label}: its paid picture could not be recovered", bid)
         log(f"picture batch {bid} for {label}: item error - bought at full price", "WARN", ep)
         _pic_mark(row, state="dead")
         return _full()
     raw, resp = _pic_bytes(it)
     if not raw:
+        if paid_image:
+            raise PictureLater(f"{label}: its paid picture has no image in the answer", bid)
         log(f"picture batch {bid} for {label}: no image in answer - bought at full price", "WARN", ep)
         _pic_mark(row, state="dead")
         return _full()
@@ -585,6 +597,6 @@ def picture_later(kind, text, ep, path, name="", refs=(), slot="", pays=None, p=
         base_usd = full_usd
     half_usd = round(float(base_usd) * S("PRICE_BATCH_DISCOUNT", float), 6)
     _BOOKED.inr = _pic_book_once(row, kind, half_usd, ep, row.get("model") or mid)
-    _pic_mark(row, state="done")
     _pic_write(kind, path, raw)
+    _pic_mark(row, state="done")
     return path

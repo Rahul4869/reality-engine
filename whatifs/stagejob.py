@@ -158,10 +158,10 @@ def _scenes(p, script, v, wd, now=None):
     """The film without sound, joined from its scenes, or Waits while the machines draw them. The machines are asked once; asked again when WAIT_H brought no end; after STARTS the film is held."""
     now = now or now_utc(); rows, clock = script["rows"], v["clock"]; left = _missing(p, rows, clock, script); r, a = int(p.get("rounds") or 0), int(p.get("again") or 0)
     if not left:
-        SF._back(p, wd); p.update(drawing=None)
+        kept = SF._back(p, wd); p.update(drawing=None)
         from whatifs import paintfilm as PF
         if PF.is_painted(script):
-            return PF.film(p, script, v, wd)
+            return PF.film(p, script, v, wd, kept=kept)
         notes = []; out = CG.film(rows, {}, clock, os.path.join(wd, "silent.mp4"), notes=notes)
         for n in notes: log(f"comic film {p['id']}: {n}", "INFO", p["id"])
         return out

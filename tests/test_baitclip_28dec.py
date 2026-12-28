@@ -72,6 +72,16 @@ def test_pick_keeps_the_hidden_thing_and_the_answer_out_of_the_piece():
     assert c and 14.0 <= c["seconds"] <= 22.0 and c["t1"] <= at(18)
 
 
+def test_pick_never_takes_a_line_of_the_films_last_place():
+    script, voice = film(answer=27)
+    for i, l in enumerate(script["lines"]): l["place"] = "kitchen" if i < 17 else "roof"      # the last place begins at line 17, the answer later
+    c = BC.pick(script, voice)
+    assert c is None or c["t1"] <= at(17)
+    for l in script["lines"]: l["place"] = "kitchen"
+    wide = BC.pick(script, voice)
+    assert wide and wide["t1"] > at(17)
+
+
 def test_claim_has_a_readable_word_in_yellow_and_fits_the_width_in_two_or_three_lines(tmp_path):
     claim = "A kettle that pours itself over the kitchen table by noon"
     rows = BC.claim_rows(claim)
