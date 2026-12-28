@@ -1,4 +1,4 @@
-"""THE COMIC FILM'S ROAD (Job 74): an idea on tab Stories becomes a drawn comic story film of 8 to 11 minutes, one film at a time, over as many jobs as it needs. See docs/CURRENT/SYSTEM.md."""
+"""THE COMIC FILM'S ROAD (Job 74): an idea on tab Stories becomes a drawn comic story film of 8 to 11 minutes, one film at a time, over as many jobs as it needs; a finished film handed in by file goes up as it stands. See docs/CURRENT/SYSTEM.md."""
 # Called by setfilm.due / setfilm.run (special --kind set), before the sets are asked. The order of one film: the oldest waiting idea is taken -> its script (comicwrite) -> its voices (storyvoice, in pieces) -> its clock
 # -> its pictures (the places, the "picture" rows; the wide seller, the most used first) -> its scenes (comicshots.film) -> its sound and music -> its check (comiccheck, its mends) -> its cover, title and chapters
 # -> its records -> the send. Every step is kept in his Drive (setfilm._store) before the next one is paid, so the next job on an empty disk goes on from there. Waits = the next job goes on; Held = one card, never again.
@@ -1954,9 +1954,13 @@ FOUND_DAYS, FOUND_S = 3, 2.0     # ours on the list: the same title, begun in th
 
 def _tried(fid): return next((_js(r) for r in ST.rows(SENDS) if r.get("id") == f"{fid}|send"), {})
 def hours(): return {str(r.get("id")).removesuffix("|send"): at for r in ST.rows(SENDS) if (at := _js(r).get("at"))}      # {film: the hour it opens or opened}, as its sending wrote it down
+def _handfile(fid): return _tried(fid).get("handfile") or {}
+
 def _try(fid, d, now):
     h = d.get("hand") or _tried(fid).get("hand")      # JOB K16: what is known of a film a person puts up stays on its record
-    SPL._row(SENDS, f"{fid}|send", now, json=SPL._js(dict(d, hand=h) if h else d))
+    hf = d.get("handfile") or _handfile(fid)      # a handed-in film's words, hour, cover and captions stay on its record too
+    keep = {**({"hand": h} if h else {}), **({"handfile": hf} if hf else {})}
+    SPL._row(SENDS, f"{fid}|send", now, json=SPL._js(dict(d, **keep)))
 
 def unsent(now=None):
     """The made comic film that passed its check and is not on YouTube yet, or None. One whose upload broke waits its day."""
@@ -2013,14 +2017,18 @@ def _went(row, got, wd, public, cover_path=""):
         try: PUB.yt_thumbnail(got["yt_id"], cover_path or PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg")))
         except Exception as x: log(f"comic film {row['id']} is up; its cover is not: {scrub(x)[:160]}", "WARN", row["id"])
     from whatifs import clickrules as CK
-    if CK.on():
+    if CK.on() and not _handfile(row["id"]):
         try: CK.posted(row["id"], got["yt_id"], parse_iso(_tried(row["id"]).get("at")), public=public)      # from its public hour, not its upload
         except Exception as x: log(f"comic film {row['id']}: its cover will not be judged by itself: {scrub(x)[:120]}", "WARN", row["id"])
-    try:      # its own captions, from the clock of its voice (as a set's long film gets them)
-        from whatifs import render as RN
-        SF._back({"id": row["id"]}, wd, "rec")
-        with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
-        PUB.yt_captions(got["yt_id"], RN.srt({"units": line_units(rec["lines"], rec["clock"])}, os.path.join(wd, "words.srt")))
+    try:      # its own captions, from the clock of its voice (as a set's long film gets them); a handed-in film's are the ones handed in
+        if hf := _handfile(row["id"]):
+            if hf.get("srt"):
+                srt_path = os.path.join(wd, "handed.srt"); PUB.drive_download(str(hf["srt"]).removeprefix("drive:"), srt_path); PUB.yt_captions(got["yt_id"], srt_path)
+        else:
+            from whatifs import render as RN
+            SF._back({"id": row["id"]}, wd, "rec")
+            with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
+            PUB.yt_captions(got["yt_id"], RN.srt({"units": line_units(rec["lines"], rec["clock"])}, os.path.join(wd, "words.srt")))
     except Exception as x: log(f"comic film {row['id']} is up; its captions are not: {scrub(x)[:160]}", "WARN", row["id"])
     try: SF.clean(row["id"])
     except Exception as x: log(f"comic film {row['id']}: its steps stay on the Drive: {scrub(x)[:120]}", "WARN", row["id"])
@@ -2072,7 +2080,7 @@ def send(row, private, now=None):
     if fresh and str(fresh.get("status") or "") == SENDING and str(was) != SENDING: was = SENDING      # another visit is sending it now (the row in hand is stale): the SENDING road below leaves it alone - never twice at once
     private = old.get("private", private) if was == SENDING else private
     wd = os.path.join(WORK, str(fid)); os.makedirs(wd, exist_ok=True)
-    if was != SENDING and not private and (by := _by_hand_road(row, now)) is not None: return by      # JOB K16: the film is a person's to put up
+    if was != SENDING and not private and not _handfile(fid) and (by := _by_hand_road(row, now)) is not None: return by      # JOB K16: the film is a person's to put up (a handed-in film is the program's)
     if was == SENDING:
         try: got = _found(row, private, now, wd)
         except GoogleSignInDead: raise
@@ -2084,10 +2092,20 @@ def send(row, private, now=None):
         n = int(old.get("n") or 0) + 1
     path, _sha = REL.master(row); SF._back({"id": fid}, wd, "rec")
     if was == SENDING and old.get("sha") and old["sha"] != _sha: return _held_up(row, "its master changed during an unconfirmed upload")
-    with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
-    desc, tags = _words(row, rec)
+    hf = _handfile(fid)
+    if hf:      # handed in finished: its texts are the json's, word for word
+        desc, tags, rec = str(hf.get("desc") or ""), list(hf.get("tags") or []), {}
+    else:
+        with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
+        desc, tags = _words(row, rec)
     cover_path = ""
-    if not private and str(row.get("cover") or "").startswith("drive:"):
+    if hf and not private and str(row.get("cover") or "").startswith("drive:"):
+        try:
+            cover_path = PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg"))
+            with Image.open(cover_path) as cover: cover.load()
+        except GoogleSignInDead: raise
+        except Exception: cover_path = ""      # no cover of ours is made for it; it goes up without one rather than wait
+    if not hf and not private and str(row.get("cover") or "").startswith("drive:"):
         try:
             cover_path = PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg"))
             with Image.open(cover_path) as cover: cover.load()
@@ -2103,13 +2121,21 @@ def send(row, private, now=None):
                 NT.send("slot_skipped", f"The film '{row['title']}' is made, but its cover picture cannot be read and a new one could not be made. The film waits, kept in your Drive, and it goes out by itself once a cover can be read.",
                         episode=fid, dedupe_key=f"comic_cover|{fid}")
                 return {"status": was}
-    at = None if private else publish_slot(now)
+    at = None
+    if not private:
+        if hf:
+            hat = parse_iso(hf.get("at") or "")
+            if hat and hat > now: at = iso(hat)
+            else: private = True      # never public at once: without its future hour it goes up private
+        else:
+            at = publish_slot(now)
     title = (old.get("title") if was == SENDING else None) or row["title"]
     sec = (old.get("sec") if was == SENDING else None) or row.get("sec")
     _try(fid, {"n": n, "after": later_at, "first": first, "title": title, "sec": sec, "sha": _sha, "private": private, **({"at": at} if at else {})}, now)
     store().update("Specials", "id", fid, {"status": SENDING})
     try:
         if private: got = {"yt_id": PUB.yt_upload(path, title, desc, tags, privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "PRIVATE (the desk looks at it and opens it)"}
+        elif hf: got = {"yt_id": PUB.yt_upload(path, title, desc, tags, publish_at=at, privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "POSTED"}      # its hour, and no door of our own films: it was handed in finished
         else: got = SPO._publish_long(path, title, desc, fid, kind=KIND, tags=tags, publish_at=at)
     except GoogleSignInDead: _try(fid, dict(old, first=first), now); store().update("Specials", "id", fid, {"status": was}); raise
     except DR.QuotaHeld as x: log(f"comic film {fid}: {scrub(x)[:160]}", "INFO", fid); _try(fid, dict(old, first=first), now); store().update("Specials", "id", fid, {"status": was}); return {"status": was}      # no request was sent: the next job asks again
@@ -2367,16 +2393,24 @@ def _none(p, why, now):
     return {"ok": False, "why": why, "id": p["id"]}
 
 # ------------------------------------------------------------------ a paper the desk closed by hand (27 Dec 2026)
-OWN = re.compile(r"\s*comic\s+(?!voices\b)([a-z][a-z0-9-]*)(?:\s+voices\s+(\d+(?:\.\d+)?))?\s*", re.I)
+OWN = re.compile(r"\s*comic\s+(?!voices\b)([a-z][a-z0-9-]*)(?:\s+voices\s+(\d+(?:\.\d+)?)|\s+(file))?\s*", re.I)
 
 def asked():
-    """LONG_ALONE names a paper of the desk: "comic <name> voices <rupees>" = its voices alone, for so much at most; "comic <name>" = its film, from those voices on. (name, rupees or None); None = it names none.
+    """LONG_ALONE names a paper of the desk: "comic <name> voices <rupees>" = its voices alone, for so much at most; "comic <name>" = its film, from those voices on;
+    "comic <name> file" = a finished film handed in by file, (name, None, "file"). (name, rupees or None); None = it names none.
     A value that speaks of voices and is none of these raises ValueError: it must never be read as "comic", a whole film."""
     t = str(S("LONG_ALONE") or ""); m = OWN.fullmatch(t)
     if not m or m[2] and not float(m[2]):
         if "voices" in t.lower(): raise ValueError("LONG_ALONE speaks of voices and is not of the form: comic <name> voices <rupees>")
         return None
+    if m[3]: return m[1].lower(), None, "file"
     return m[1].lower(), float(m[2]) if m[2] else None
+
+def _file_asked():
+    """LONG_ALONE is "comic <name> file": its <name>, else None. Reading only, and never raises."""
+    try: a = asked()
+    except ValueError: return None
+    return a[0] if a and len(a) > 2 and a[2] == "file" else None
 
 def own_paper(raw):
     """A paper of the desk as this road reads it: {"title", "lines", "paper"} and, where it is ready to be drawn, all the writer gives ("rows", "chapters" ...). Raises ValueError, which names the line and never says a word of it."""
@@ -2454,6 +2488,7 @@ _said = lambda q: ST._sum(json.dumps([[(l.get("who") or "", l["say"], l.get("ton
 
 def _own_due():
     """What the desk's own order asks for now: ("voices" | "film", its paper on tab Stories, as read), or None with the reason in the log. Reading only."""
+    if _file_asked(): return "file", None, None
     try:
         name, most = asked(); raw = ST.paper_of(DESK, name)
         if raw is None: raise ValueError("no paper of that name lies on tab Stories")
@@ -2588,6 +2623,84 @@ def _own_film(q, p, now):
     SF._store(p, "script", wd, ["script.json"]); p.update(step="voice", seconds=v["seconds"], begun=iso(now), title=title, plan=plan, **({"unwritten": miss} if miss else {})); p.pop("voices_most", None); _keep(p, now); return ""
 
 
+# ------------------------------------------------------------------ a finished film handed in by file ("comic <name> file")
+def _handed_at(v, now):
+    """The hour in a handed-in film's json (UTC), as iso, only while it is still ahead; else "" (it goes up private)."""
+    if not v: return ""
+    t = parse_iso(v)
+    if t is None:
+        try:
+            t = dt.datetime.fromisoformat(str(v).strip().replace("Z", "+00:00"))
+            if t.tzinfo is None: t = t.replace(tzinfo=dt.timezone.utc)
+        except Exception:
+            return ""
+    return iso(t) if t > now else ""
+
+def _handed_words(d):
+    """(title, description, tags, seconds) of a handed-in film's json, as the hand-in checks them, else None. Never a word of them is logged."""
+    if not isinstance(d, dict): return None
+    title, desc, tags = d.get("title"), d.get("description", "") or "", d.get("tags") or []
+    if not isinstance(title, str) or not title.strip() or not 1 <= len(title) <= 100: return None
+    if not isinstance(desc, str) or len(desc) >= 5000: return None
+    if isinstance(tags, str): tags = [tags]
+    if not isinstance(tags, (list, tuple)) or not all(isinstance(x, str) for x in tags): return None
+    if any("<" in w or ">" in w for w in [title, desc, *tags]): return None
+    try: sec = float(d.get("seconds") or 0)
+    except (TypeError, ValueError): sec = 0.0
+    return title, desc, list(tags), sec if sec == sec and 0 <= sec < float("inf") else 0.0
+
+def _in_drive(name):
+    """The Drive id of a file of that name (newest first), or ""."""
+    from whatifs import storymask as MASK
+    try: ids = MASK._in_store(name) or []
+    except Exception: return ""
+    return str(ids[0]) if ids else ""
+
+def _send_handed(name, now):
+    """LONG_ALONE "comic <name> file": the handed-in film film_<name>.* in Drive gets its row on tab Specials
+    (kind and format of a comic film, its file, sec and title) and goes up by send(), once. Nothing is written,
+    voiced, drawn or bought, and no check of our own films holds it: whoever handed it in has judged it."""
+    from whatifs import publish as PUB, release as REL
+    now = now or now_utc()
+    mp4_id, json_id = _in_drive(f"film_{name}.mp4"), _in_drive(f"film_{name}.json")
+    if not mp4_id or not json_id:
+        log(f"comic films: the handed-in film {name} is not in Drive: nothing is sent", "WARN"); return {"ok": False, "why": "its handed-in film is not in Drive", "did": "file"}
+    jpg_id, srt_id = _in_drive(f"film_{name}.jpg"), _in_drive(f"film_{name}.srt")
+    wd = os.path.join(WORK, f"handed_{name}"); os.makedirs(wd, exist_ok=True)
+    try:
+        PUB.drive_download(json_id, os.path.join(wd, "film.json"))
+        with open(os.path.join(wd, "film.json"), encoding="utf-8") as f: words = json.load(f)
+    except Exception as x:
+        log(f"comic films: the handed-in film {name} could not be read: {type(x).__name__}", "WARN"); return {"ok": False, "why": "its handed-in film could not be read", "did": "file"}
+    if (got := _handed_words(words)) is None:
+        log(f"comic films: the handed-in film {name} does not pass the hand-in checks: nothing is sent", "WARN"); return {"ok": False, "why": "its handed-in words do not pass", "did": "file"}
+    title, desc, tags, sec = got; at = _handed_at(words.get("public_at"), now)
+    hf = {"name": name, "desc": desc, "tags": tags, "at": at, "sec": sec,
+          "srt": f"drive:{srt_id}" if srt_id else "", "cover": f"drive:{jpg_id}" if jpg_id else ""}
+    row = next((r for r in store().rows("Specials") if r.get("slate") == f"handed:{name}"), None)
+    if row and str(row.get("yt_id") or "").strip():
+        log(f"comic film {row['id']}: handed in finished and on YouTube already: it is not sent again", "INFO", row["id"])
+        return {"ok": True, "did": "file", "id": row["id"], "yt_id": row["yt_id"], "sent": row.get("status") or ""}
+    if not row:
+        fid = f"{MARK}{now:%Y%m%d%H%M%S}"; had = {str(r.get("id")) for r in store().rows("Specials")}
+        while fid in had: fid += "1"
+        wd = os.path.join(WORK, fid); os.makedirs(wd, exist_ok=True)
+        try:
+            PUB.drive_download(mp4_id, os.path.join(wd, f"{fid}.mp4")); sha = REL.sha(os.path.join(wd, f"{fid}.mp4"))
+        except Exception as x:
+            log(f"comic film {fid}: its handed-in film could not be read from Drive: {type(x).__name__}", "WARN", fid); return {"ok": False, "why": "its handed-in film could not be read", "did": "file", "id": fid}
+        if not sha:
+            log(f"comic film {fid}: its handed-in film could not be read from Drive", "WARN", fid); return {"ok": False, "why": "its handed-in film could not be read", "did": "file", "id": fid}
+        row = {"ts": iso(now), "id": fid, "kind": KIND, "format": FORMAT, "title": title, "status": "HANDED",
+               "file": f"drive:{mp4_id}", "cover": hf["cover"], "sec": sec, "sha": sha, "made": iso(now),
+               "slate": f"handed:{name}", "yt_id": ""}
+        store().append("Specials", [row])
+    fid = row["id"]; _try(fid, dict(_tried(fid), handfile=hf), now)
+    log(f"comic film {fid}: handed in finished: it was not written, voiced or drawn here, and no check of our own films holds it", "INFO", fid)
+    sent = send(row, not at, now)
+    return {"ok": bool(sent.get("yt_id")), "did": "file", "id": fid, "yt_id": sent.get("yt_id") or "", "sent": sent.get("status") or ""}
+
+
 def by_hand():
     """LONG_ALONE begins with "comic": the desk asks for one comic film by hand (the start by hand of special.yml), put up private."""
     return str(S("LONG_ALONE") or "").strip().lower().startswith("comic")
@@ -2598,6 +2711,7 @@ def due(now=None, hand=False):
     now = now or now_utc()
     if not (S("COMIC_ON", bool) or (hand and by_hand())): return ""
     if hand and _owned(): return (_own_due() or ("",))[0]
+    if _file_asked(): return "file"
     what = _due(now)
     from whatifs import publicdoor as DOOR
     return "" if what and DOOR.youtube_refuses() else what
@@ -2641,6 +2755,7 @@ def run(now=None, hand=False):
     if hand: SF._BY_HAND.clear(); SF._BY_HAND.add(1)
     try:
         what = due(now, hand)
+        if what == "file": return _send_handed(_file_asked(), now)
         if what and hand and _owned():
             w, q, p = _own_due()
             if w == "voices": return _own_voices(q, p, now)
