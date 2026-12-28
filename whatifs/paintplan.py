@@ -953,7 +953,7 @@ def _safe_shot(row, sheets_list, secs_hint=None, follows_order=False):
     if fits_on():
         fl = str(row.get("feel") or "").strip().lower()
         fields = {"feel": fl if fl in FEELS else "awe", "whose": str(row.get("whose") or being or _speaker(row) or "nobody").strip() or "nobody"}
-    return {"n": row.get("n"), "secs": round(min(7.0, max(1.5, float(secs))), 3), "layers": layers, "camera": camera, "words": _speaker(row), "light": True, "hits": [],
+    return {"safe": True, "n": row.get("n"), "secs": round(min(7.0, max(1.5, float(secs))), 3), "layers": layers, "camera": camera, "words": _speaker(row), "light": True, "hits": [],
             **fields, **({"held": 0.5} if follows_order else {})}
 
 
@@ -1132,7 +1132,7 @@ def _safe_clock_shot(group, rows, times, sheets_list, follows_order=False, act=F
         fc = next((s for s in sheets_list or [] if s.get("kind") == "faces" and str(s.get("of") or "").lower() == who and s.get("fields")), None)
         if fc: layers.append({"face": fc["fields"][0]["name"], "speaks": False})
     hits = [h for h in _derived_hits(idxs, rows, times) if float(group["t0"]) - 1e-9 <= h["t"] <= float(group["t1"]) + 1e-9]
-    shot = {"n": 0, "lines": [rows[i].get("n", i + 1) for i in idxs], "t0": float(group["t0"]), "t1": float(group["t1"]), "secs": secs,
+    shot = {"safe": True, "n": 0, "lines": [rows[i].get("n", i + 1) for i in idxs], "t0": float(group["t0"]), "t1": float(group["t1"]), "secs": secs,
             "layers": layers, "camera": "still" if used_stride else ("slide" if run_hit else "push"), "words": _speaker(grows[0]) if grows else "", "hits": hits}
     if fits_on():
         fl = next((str(r.get("feel") or "").strip().lower() for r in grows if str(r.get("feel") or "").strip().lower() in FEELS), "")
@@ -1322,7 +1322,7 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
             first = None
             try: first = sight(prompt)
             except CW.Held as e:
-                if str(e).startswith("money:"): raise
+                if str(e).startswith("money:") and not out: raise      # a later part the money refuses leaves the paid parts standing
             if first is not None:
                 faults = clock_shot_faults(first, rows, times, sheets_list, interval=interval, line_idxs=idxs, n_start=n_start,
                                            prev_shot=(out[-1] if out else None), with_look=(len(parts) == 1))
