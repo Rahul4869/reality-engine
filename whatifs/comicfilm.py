@@ -1802,10 +1802,14 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
     bh_done = False
     try:
         for rnd in range(VW.rounds() + 1):
+            seen = True
             try: _pays(p, "the viewer's looks", VW.inr(v["seconds"]), "check")
-            except Exception as x: log(f"comic film {p['id']}: the viewer was not paid for ({scrub(x)[:120]}): the film goes on", "WARN", p["id"]); break
-            got = (measure or VW.measure)(os.path.join(wd, "film.mp4"), script, v["clock"], p["id"])
-            left = got.get("lame") or []; back = got.get("back") or []
+            except Exception as x:
+                log(f"comic film {p['id']}: the viewer was not paid for ({scrub(x)[:120]}): the film goes on", "WARN", p["id"])
+                if bh_done: break
+                seen = False      # the beside-hit look has its own gate: it runs without the viewer
+            got = (measure or VW.measure)(os.path.join(wd, "film.mp4"), script, v["clock"], p["id"]) if seen else {}
+            left = (got.get("lame") or []) if seen else left; back = got.get("back") or []
             if got.get("strongest") is not None: script["viewer_strongest"] = got["strongest"]
             if got.get("move"): p["move"] = got["move"]
             if isinstance(got.get("strips"), dict): script["told"] = sorted(int(r) for r in (got["strips"].get("told") or {}) if isinstance(r, int) or str(r).isdigit())
