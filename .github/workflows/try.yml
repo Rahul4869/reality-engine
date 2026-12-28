@@ -1,0 +1,79 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "(sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg) >/dev/null 2>&1; pip install -q numpy opencv-python-headless >/dev/null 2>&1; mkdir -p out; python -B private/nomove.py whatifs || exit 1; export OPENBLAS_NUM_THREADS=1; for n in 90; do F=$(python -c \"import json;p=json.load(open('private/s$n.json'));print(round(p['secs']*p['fps']))\"); C=$(nproc); for i in $(seq 0 $((C-1))); do python -B -m whatifs.paintshot private/s$n.json /tmp/$n $((F*i/C)) $((F*(i+1)/C)) & done 2>&1 | tail -2 | cut -c1-300; wait; python -B private/breathhold.py $n /tmp/$n; ffmpeg -nostdin -y -loglevel error -framerate 60 -start_number 0 -i /tmp/$n/f%05d.jpg -c:v libx264 -crf 16 -pix_fmt yuv420p out/$n.mp4; ls /tmp/$n | wc -l; done"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir -p "$RUNNER_TEMP/k" "$RUNNER_TEMP/pub"; openssl req -x509 -newkey rsa:3072 -nodes -days 2 -subj /CN=try -keyout "$RUNNER_TEMP/k/key.pem" -out "$RUNNER_TEMP/pub/pub.pem" 2>/dev/null
+      - uses: actions/upload-artifact@v6
+        with:
+          name: pub-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/pub
+          retention-days: 1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+          BOX: refs/heads/try/r22w-28154414-box${{ strategy.job-index }}
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out private; K="$RUNNER_TEMP/k"
+          for t in $(seq 120); do git fetch -q --depth 1 "https://github.com/$GITHUB_REPOSITORY" "$BOX" 2>/dev/null && break; sleep 10; done
+          git show FETCH_HEAD:box.bin > "$K/box.bin" 2>/dev/null && git show FETCH_HEAD:box.key > "$K/box.key" 2>/dev/null || { echo no parcel came; exit 9; }
+          openssl cms -decrypt -inform DER -in "$K/box.key" -inkey "$K/key.pem" -recip "$RUNNER_TEMP/pub/pub.pem" -out "$K/k" 2>/dev/null
+          openssl enc -d -aes-256-cbc -pbkdf2 -in "$K/box.bin" -pass "file:$K/k" 2>/dev/null | tar x -C private 2>/dev/null || { echo parcel not opened; exit 9; }
+          rm -f "$K"/*; bash -c "$CMD" > out/log.txt 2>&1; X=$?; echo "exit $X"; exit $X
+      - if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/back"; cat > "$RUNNER_TEMP/pc.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIID+zCCAmOgAwIBAgIUIokR6MkcGZu9IG1bH+Lh91LcXHYwDQYJKoZIhvcNAQEL
+          BQAwDTELMAkGA1UEAwwCcGMwHhcNMjYxMjI4MTU0NDE0WhcNMjYxMjMxMTU0NDE0
+          WjANMQswCQYDVQQDDAJwYzCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGB
+          AMN06TBMH0308zUq+SIpP2XKGdsCElg+Owwp3vcXVRlCpLSXBRbr8MljRUMXFNf9
+          aK8Fm5SkdgRpk+PQUNc/hfMgcakHUjm9mUXRwG3s2ViRuS05LkNeS4tQMyx3kQbS
+          0Kpu++qaQeLa5GUBuxavIiwU7xWvKzqSCuEoUc4f7boma97BL+mTNS+xKyTSgDnX
+          30hXZwiQOVHsNiotGglTLiMB/62/ixTpnyzyL/zXwlT+7rAYW1zQUuVXjR0wf3tc
+          8+jSxK2OXcuncDxWIiqB4LphqGZ7VHGAONc94C0Rkxvmcat3yMmJFUAgI2oWpFvc
+          JjhRX5TCihRgexcfPaQwpIxx5jzzmC2wob9HMmKWzvQwwSQaKCra6pXl22eZCrnk
+          RoN68nYpuBZ8N1U9koYmMncpZPuOQWCaR8pUEXKlB7NUfx7VRB9zg0St0USYMHMO
+          sF6evrva6ae3SR7yGoEGQJ4DnFDoDwOuBQ4+y2mdw4vfcXo7fWnQjHwrDdYNaEyi
+          xwIDAQABo1MwUTAdBgNVHQ4EFgQUvbkxIRFUrKt1NkZqCnYI6qKJslswHwYDVR0j
+          BBgwFoAUvbkxIRFUrKt1NkZqCnYI6qKJslswDwYDVR0TAQH/BAUwAwEB/zANBgkq
+          hkiG9w0BAQsFAAOCAYEAlSWtvZie8RfUFTdTvIRgiUTUzzLHk3AN0d6jNS9ne7gB
+          1hx6DtoQHBRJ6Es80gcuB2wwQv/bdLEM5klJEDeXHoT75+ysRNXWoOTHTb5md7Nk
+          1ZlWrmr0sKGAjgPCl1PjNPgHHHeCPJqYmdNTMPXljj8Wv3cqhvg4rbUC8v+xiOHe
+          uuTUh6zW/7Kq5V8BGTVcAbEVGjg5xUP2asxc1sz59mwQ4y/rYF3BX1JCEf51X0H1
+          cnWZmwuueZ7T/48hBwPUDn351D8jvS92lfhOWNcpEbfBi5OgkFCQANkMkHAyHxQh
+          mnqQJfk4S5xfnrDsO/48ZxMxDkSRlKUG4jcqk4xumXYCcwqAqLv4qBBBs94nIDDm
+          plNz75t3zOInIdalJl2QMHc9OPR0XLhFcXGpvLJDHZ2ORxxquLR3u9+J2U1fCfeX
+          9T/cBJNtkVQglyIbTNrG0P4axLOSZV8boHT6H7J14D/QzCec3iLi0WgMXvkqQwv2
+          VrCUNBtTJZzdCO95srXp
+          -----END CERTIFICATE-----
+          PEM
+          openssl rand -hex 32 > "$RUNNER_TEMP/k2"; tar c out 2>/dev/null | openssl enc -aes-256-cbc -pbkdf2 -pass "file:$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.bin"
+          openssl cms -encrypt -aes256 -binary -outform DER -in "$RUNNER_TEMP/k2" -out "$RUNNER_TEMP/back/back.key" "$RUNNER_TEMP/pc.pem"; rm -f "$RUNNER_TEMP/k2"
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/back
+          retention-days: 2
