@@ -145,7 +145,7 @@ def test_1b_film_stop_on_sheet_buy_and_shots_never_waits_forever(tmp_path, setti
     script["painted"] = {"sheets": json.loads(_sheets_reply())["sheets"], "fields": {}, "shots": [], "plans": []}
     v = _voice_basic()
     # Enough for PP.sheets to already exist, NOT enough for sheet_inr + rest_inr("pictures")
-    _seed_cost(p["id"], 340.0)
+    _seed_cost(p["id"], 400.0)      # the looks reserved after the sheets cost less since 28 Dec: more must be spent for them not to fit
     monkeypatch.setattr(CF, "_keep", lambda paper, now=None: None)
     monkeypatch.setattr(SF, "_store", lambda *a, **k: None)
 

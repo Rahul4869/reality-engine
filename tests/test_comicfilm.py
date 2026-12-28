@@ -141,7 +141,7 @@ def test_the_open_orders_of_the_film_count_before_every_paid_call(road, monkeypa
 def test_the_looks_still_to_come_are_counted_at_their_usual_price(road, monkeypatch):
     """Job 80: the plan reckons the steps to come at their usual prices, two looks included (a look's own call is still asked at its most when it comes)."""
     from whatifs import comicfilm as CF, filmjudge as FJ
-    monkeypatch.setattr(FJ, "_worst_inr", lambda sec: 500.0); r = CF.run(NOW); assert not r["ok"] and r["why"].startswith("money") and road.calls == [] and spent(r["id"]) == 0
+    monkeypatch.setattr(CF, "look_inr", lambda sec, most=False: 500.0); r = CF.run(NOW); assert not r["ok"] and r["why"].startswith("money") and road.calls == [] and spent(r["id"]) == 0
 
 # Job 80 part 8: the money order. The old order (the cheaper voice, no step 8, no second look) is gone: the second look and the voice are never cut.
 def _plan(monkeypatch, k=1.0, spent=0.0):
@@ -155,18 +155,18 @@ def _plan(monkeypatch, k=1.0, spent=0.0):
 def test_at_todays_prices_a_film_of_600_seconds_starts_with_no_cut(monkeypatch):
     CF, p = _plan(monkeypatch); CF._pays(p, "the script", 0.0, "")
     assert p["flags"] == {} and CF.ORDER_S == (500.0, 540.0) and CW.order_s() == (500, 540) and CF.SECONDS == (480.0, 660.0)
-    pl = CF.plan_inr(); assert pl["all"] <= 450 and set(pl) == {"writing", "voices", "pictures", "second look", "door's look", "all"} and pl["voices"] == pytest.approx(CF.voice_inr(600.0))
+    pl = CF.plan_inr(); assert pl["all"] <= 450 and set(pl) == {"writing", "voices", "pictures", "second look", "door's look", "all"} and pl["voices"] == pytest.approx(CF.voice_inr(540.0), abs=0.01)
     assert CF.rest_inr(p, "") == pytest.approx(pl["all"], abs=0.01) and CF.plan_inr(500.0)["all"] < pl["all"]
 
 # 26 Dec 2026: one mend of the paper by the film's laws is in the usual price now (Rs 18), so the cuts come a little earlier. A film of our own stage buys no picture: test below
 # NO DEAD SECOND (27 Dec 2026): the same three price factors under both states of the cell. Off = the order of cuts as it was first proved. On (as shipped) = the bored mend is
 # kept and priced, so at the same factor the cuts go further, and at 1.105 the ladder ends and the film is held.
-@pytest.mark.parametrize("k, flags", [(1.03, {"no8": True}), (1.06, {"no8": True, "pictures": 13}), (1.105, {"no8": True, "pictures": 10})])
+@pytest.mark.parametrize("k, flags", [(1.03, {"no8": True}), (1.06, {"no8": True, "pictures": 13}), (1.105, {"no8": True, "pictures": 11})])
 def test_the_cuts_come_one_at_a_time_in_their_order(monkeypatch, setting, k, flags):
     setting("NO_DEAD_SECOND_ON", "FALSE")
     CF, p = _plan(monkeypatch, k); CF._pays(p, "the script", 0.0, ""); assert p["flags"] == flags, (k, p["flags"], CF.plan_inr())
 
-@pytest.mark.parametrize("k, flags", [(1.03, {"no8": True, "pictures": 12}), (1.06, {"no8": True, "pictures": 11}), (1.105, None)])
+@pytest.mark.parametrize("k, flags", [(1.03, {"no8": True, "pictures": 13}), (1.06, {"no8": True, "pictures": 11}), (1.105, None)])
 def test_with_the_mend_kept_the_cuts_at_the_same_factors_go_further(monkeypatch, k, flags):
     CF, p = _plan(monkeypatch, k)
     if flags is None:

@@ -445,7 +445,7 @@ def test_true_counts_paint_asks_and_sheets_not_stage_shots_moments_skins_picture
     from whatifs import comicfilm as CF, comicwrite as CW, costguard as CG, paintfilm as PF
     setting("PAINTED_ON", "TRUE"); setting("OWN_SCENES_ON", "TRUE"); setting("PLACE_SKINS_ON", "TRUE")
     p = {"id": "SCPF0", "flags": {}, "seconds": 600.0}
-    by = {x["key"]: x for x in CG.paid_steps("long", most=True, two_plots=False)}
+    by = {x["key"]: x for x in CG.paid_steps("long", most=True, two_plots=False, seconds=600.0)}
     assert "painted_sheets" in by and "pictures" not in by and "skins" not in by
     total = sum(x["most_inr"] for x in by.values())
     shots = by["writing_shots"]["most_inr"]; moments = by.get("writing_moments", {}).get("most_inr", 0.0)

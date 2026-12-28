@@ -62,7 +62,7 @@ def test_one_list_carries_every_paid_step_of_a_long_film(setting, monkeypatch):
     assert by["painted_covers"]["n"] == CF.COVERS                                                   # one painting a cover, usually
     assert by["painted_covers"]["most_inr"] > by["painted_covers"]["usual_inr"]                     # its second tries cost more
     assert by["looks"]["n"] == 2, by["looks"]
-    assert by["looks"]["most_inr"] == pytest.approx((2 + CF.ROUNDS) * CF.look_inr(float(CF.ORDER_S[1]), most=True), abs=0.01)
+    assert by["looks"]["most_inr"] == pytest.approx((1 + CF.ROUNDS) * CF.look_inr(float(CF.ORDER_S[1]), most=True) + CF.door_inr(float(CF.ORDER_S[1])), abs=0.01)      # the checks at their most and the door's one watch
     assert all(x["most_inr"] >= x["usual_inr"] - 1e-9 for x in L), [(x["key"], x["usual_inr"], x["most_inr"]) for x in L if x["most_inr"] < x["usual_inr"]]
     assert all(x["door"] for x in L), [x["key"] for x in L if not x["door"]]                        # every line names the door that pays it
 
