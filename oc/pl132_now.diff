@@ -1,0 +1,538 @@
+diff --git a/docs/CURRENT/ENFORCEMENT_MATRIX.md b/docs/CURRENT/ENFORCEMENT_MATRIX.md
+index f4a3cbc7..65835519 100644
+--- a/docs/CURRENT/ENFORCEMENT_MATRIX.md
++++ b/docs/CURRENT/ENFORCEMENT_MATRIX.md
+@@ -580,3 +580,5 @@ This file lives in docs/CURRENT (the only docs to follow); the list of retired c
+ | HIS PHONE IS LOST: WHATSAPP ANSWERS STOP (27 Dec 2026): one tap on the dashboard's Controls or one link in the regular mail stops WhatsApp answers at once - messages are read and kept but never obeyed, whatever they say or tap, and messages out go without buttons that decide anything; said by mail; only a dashboard tap after its PIN turns them back on | `fn:whatifs.wa.stop_answers` `fn:whatifs.wa.answers_on` `fn:whatifs.wa.start_answers` `fn:whatifs.dash.route` | `tests/test_phonelost_27dec.py` |
+ | A FILM LEADS TO THE NEXT ONE (27 Dec 2026; OFF: NEXT_FILM_ON): the words under a long film open on the two sentences its writer gave with the paper, each 60 to 150 letters of situation and what can be lost and never the ending or the title again, judged when the paper is read; a Short going public rewrites the marked first link line of the last three public films before it and a long film those of the two long films before it, to the newest film sharing that film's wish else the newest long one, at most one change a film in 24 hours at the update kind's YouTube-day units with the old text kept on the film's record, and the channel's first comment ends on an older film to watch next | `fn:whatifs.comicwrite.desc_hook_of` `fn:whatifs.comicfilm.describe` `fn:whatifs.seo.link_next` `fn:whatifs.seo.with_next_line` `fn:whatifs.seo.best_next` `fn:whatifs.ladder._older_tail` `fn:whatifs.ladder.own_comment` | code + tests (`tests/test_nextfilm_27dec.py`) |
+ | PAINTED SHEETS (27 Dec 2026, second step 28 Dec 2026; OFF: PAINTED_ON): one wide picture of a sheet's equal fields is bought once through the sellers door (cell PAINT_SHEET_KIND, pic_google_wide2k at 2K by default, its bound; the 1K wide kind is tried once when the seller refuses the size and nothing was billed; the film money stop and the open-order book held as for a painted place) and kept by film and sheet id in the kept store, never bought twice; the first sheet of a being is bought first and every later sheet of it (faces, back, move) is ordered with one cut field of the first as its reference picture and the sentence naming exactly this character; it is cut by its layout (row four side by side, grid 2 by 2, six 3 by 2), each field checked (on a green or magenta ground the four outer edges are ground, the ground is 25 to 92 percent and the figure is one body of at least 85 percent, flying bits allowed; a place has no flat ground and is not nearly black), its figure's box ("body") and lowest point ("stand") recorded, a move sheet carrying one ground line (the median stand of its standing fields) in all six, enlarged as one sheet where the enlarger runs until the tallest figure is at least 1300 points high and never stretched, and written keyed with no ground shine on the rim; for a figure, faces, back or move sheet one reading-model ask measures the eyes, mouth, chest and hair and whether it is the same being in every field, and what fails the code checks is left out; a sheet that fails the cut or the same-being ask is ordered once more with one sentence naming the fault, then given up to the stage way, never stopping the film; while PAINTED_ON stands its one cost line painted_sheets (PAINT_SHEETS_MAX sheets, one in five again usually, all twice at most) replaces the pictures and skins lines, and while it is FALSE nothing changes | `fn:whatifs.paintbuy.buy_sheet` `fn:whatifs.paintbuy.cut` `fn:whatifs.paintbuy.points` `fn:whatifs.paintbuy.sheet_ready` `fn:whatifs.costguard.paid_steps` | `tests/test_paintbuy_27dec.py` `tests/test_paintbuy2_28dec.py` |
++| The hero's voice comes from the film's paper, not a guess: a child, old woman, old man, she or he is named by `hero_kind`, else read from the hero's look; two speakers get different voices while another fitting voice is free; a paper's explicit hero voice stays and a kept voice is never bought again | `fn:whatifs.comicfilm.hero_voice` `fn:whatifs.comicfilm.cast_voices` `fn:whatifs.comicfilm._cast` `fn:whatifs.comicfilm.speak` | tests/test_firsttry_29dec.py + every film's voice step |
++| Each long film keeps one first-try row when it finishes or is given up: the steps right at their first go, what was made again with the reason and the rupees of its second goes; the last ten films give at most their two most repeated reasons (each in at least two films) to the next writer and painter; shown on the dashboard and in the weekly letter; FIRST_TRY_ON off writes nothing | `fn:whatifs.firsttry.record` `fn:whatifs.firsttry.line` `fn:whatifs.firsttry.lessons` `fn:whatifs.comicfilm._close` `fn:whatifs.dash._first_try` `fn:whatifs.digests.head` `fn:whatifs.comicwrite.learned` `fn:whatifs.paintplan._misfit_note` | tests/test_firsttry_29dec.py + every long film's close |
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index 54a5b3bd..86f77a65 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -530,6 +530,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/filmlaws.py | THE TEN LAWS OF A FILM'S PAPER (26 Dec 2026): faults(paper, kind) says what a paper breaks, one plain sentence each. |
+ | whatifs/filmmodels.py | Every paid model a story film cannot be made without, and what the pipeline does the day its maker ends one. |
+ | whatifs/firstrun.py | v12 B10 step 10: the first-run verification is code (issues 18, 92, 117, 212, 214; 01 section 12). |
++| whatifs/firsttry.py | The long film's first-try book: one row a finished or given-up film, the steps right at their first go, what was made again and what its second goes cost. |
+ | whatifs/fixes.py | Repairs for problems full QC finds, in a fixed order with limits: free fixes first, paid fixes only up to a rupee cap. |
+ | whatifs/format_engine.py | Presentation-format controls (Settings cell PRESENTATION_FORMAT) and the code check of the script's format. |
+ | whatifs/formats.py | Formats: the show's formats as data - which one an episode is, what it tells the writers, and which devices it requires, allows or leaves out (the three-tier contract). |
+diff --git a/tests/test_firsttry_29dec.py b/tests/test_firsttry_29dec.py
+new file mode 100644
+index 00000000..c5b01f0d
+--- /dev/null
++++ b/tests/test_firsttry_29dec.py
+@@ -0,0 +1,91 @@
++"""The long film's first try (29 Dec 2026): the paper says who is the hero, two people never share a voice, and one row a film says what was right at the first go and what came again. Fake mode, no keys."""
++import datetime as dt
++import importlib, json
++
++from whatifs import comicfilm as CF, core, dash as DS, digests as DGS, firsttry as FT
++from whatifs import setplan as SPL, storyshort as ST
++
++
++def _now(): return core.parse_iso("2026-12-29T10:00:00Z")
++
++
++def _paper(kind="hero", look="", people=None, painted=None):
++    p = {"people": people or [{"name": "hero", "look": look}], "hero_kind": kind}
++    if painted is not None: p["painted"] = painted
++    return p
++
++
++def test_paper_kind_sets_the_hero_voice_and_no_clue_is_he():
++    assert CF.hero_voice(_paper("child")) == "CHILD"
++    assert CF.hero_voice({"hero_kind": {"age": "old", "sex": "her"}}) == "OLDWOMAN"
++    assert CF.hero_voice({"hero_kind": {"age": "old", "sex": "him"}}) == "OLDMAN"
++    assert CF.hero_voice({"hero_kind": {"sex": "her"}}) == "SHE"
++    assert CF.hero_voice({"hero_kind": {"sex": "him"}}) == "HE"
++    assert CF.hero_voice({}) == "HE"
++
++
++def test_the_look_says_it_when_the_paper_has_no_kind():
++    assert CF.hero_voice({"people": [{"name": "hero", "look": "a small girl of nine"}]}) == "CHILD"
++    assert CF.hero_voice({"painted": {"sheets": [{"kind": "figure", "of": "hero", "look": "an old woman with grey hair"}]}}) == "OLDWOMAN"
++    assert CF.hero_voice({"people": [{"name": "hero", "look": "a man of forty"}]}) == "HE"
++
++
++def test_two_speakers_get_different_voices_and_an_explicit_one_stays():
++    got = CF.cast_voices(["hero", "lady"], [{"name": "hero", "voice": "oldwoman"}, {"name": "lady", "voice": "oldwoman"}], {"hero_kind": {"sex": "her"}})
++    assert got["hero"] == "OLDWOMAN" and got["lady"] != got["hero"]
++    assert CF.cast_voices(["hero"], [{"name": "hero", "voice": "MAN"}], {"hero_kind": {"sex": "her"}})["hero"] == "MAN"
++
++
++def _made(fid, sids):
++    for sid in sids:
++        ST.store().append("Stories", [{"ts": "2026-12-29T09:00:00Z", "kind": "setmade", "id": f"{fid}|paint-{sid}", "json": json.dumps({"sheet": sid})}])
++
++
++def _retry(fid, sid, usd=9.5 / 117.0):
++    ST.store().append("Text_Batches", [{"ts": "2026-12-29T09:30:00Z", "key": f"piclater|{fid}|sheet|{sid}|1", "state": "read", "usd": usd}])
++
++
++def test_a_film_finished_with_two_second_goes_writes_one_row_of_nine_of_eleven_and_its_money():
++    fid = "F1"; sids = ["a", "b", "c", "d", "e"]; _made(fid, sids); _retry(fid, "b"); _retry(fid, "d")
++    p = {"id": fid, "begun": True, "sheet_ids": sids, "closed": "2026-12-29T10:00:00Z"}
++    FT.record(p, _now(), ended=True); FT.record(p, _now(), ended=True)
++    rows = [r for r in ST.rows("firsttry") if r["id"] == f"{fid}|firsttry"]
++    assert len(rows) == 1
++    d = json.loads(rows[0]["json"]); assert (d["right"], d["total"], d["again"], d["money_inr"]) == (9, 11, 2, 19.0)
++    assert rows[0]["note"] == "Right at the first try: 9 of 11 steps. Made again: 2 picture sheets, Rs 19."
++    assert FT.line(_now()) == rows[0]["note"]
++
++
++def test_nothing_is_written_before_the_film_ends_and_a_new_day_reads_the_same_row():
++    p = {"id": "F2", "begun": True, "sheet_ids": ["a"]}
++    assert FT.record(p, _now()) is None and ST.rows("firsttry") == []
++    FT.record(dict(p, closed="2026-12-29T10:00:00Z"), _now(), ended=True)
++    mod = importlib.reload(FT)
++    assert mod.line(_now() + dt.timedelta(days=2)) == "Right at the first try: 7 of 7 steps."
++
++
++def test_two_repeated_reasons_go_to_the_next_film_and_one_alone_does_not():
++    SPL._row("firsttry", "solo|firsttry", _now(), note="", short_id="", json=SPL._js({"id": "solo", "right": 9, "total": 11, "again": 2, "reasons": {"picture": 2}, "money_inr": 19}))
++    assert FT.lessons() == ""
++    for n in range(2):
++        d = {"id": f"L{n}", "right": 9, "total": 11, "again": 2, "reasons": {"picture": 2, "check": 1}, "money_inr": 19}
++        SPL._row("firsttry", f"L{n}|firsttry", _now(), note=FT.row_line(d), short_id="", json=SPL._js(d))
++    line = FT.lessons(); assert "6 picture sheets" in line and "2 checks" in line
++
++
++def test_dashboard_and_weekly_letter_show_the_long_films_line(monkeypatch):
++    d = {"id": "D1", "right": 9, "total": 11, "again": 2, "reasons": {"picture": 2}, "money_inr": 19}
++    SPL._row("firsttry", "D1|firsttry", _now(), note=FT.row_line(d), short_id="", json=SPL._js(d))
++    monkeypatch.setattr(FT, "now_utc", lambda: _now())
++    assert FT.line(_now()) in DS._first_try()
++    assert FT.line(_now()) in DGS.head("weekly", _now())
++
++
++def test_the_switch_off_writes_nothing(monkeypatch):
++    monkeypatch.setattr(core, "S", lambda key, cast=str: False if key == "FIRST_TRY_ON" else "8")
++    importlib.reload(FT)
++    try:
++        p = {"id": "OFF", "begun": True, "closed": "2026-12-29T10:00:00Z"}
++        assert FT.record(p, _now(), ended=True) is None and FT.rows() == []
++    finally:
++        importlib.reload(FT)
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 2ba8a471..ce51df02 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -59,7 +59,12 @@ def current():
+ AHEAD_STEPS = ("writing", "ordered", "ready", "speaking", "spoken")      # a paper written ahead: being written, waiting for a half-price order (several may stand side by side), waiting for its film; the desk's own: its voices alone are bought, or lie ready
+ 
+ def _keep(p, now=None): quiet(p.get("title"), p.get("next"), p.get("plan")); SPL._row(PAPER, p["id"], now, json=SPL._js(p))
+-def _close(p, how, now=None): p["closed"] = iso(now or now_utc()); SPL._row(PAPER, p["id"], now, short_id=str(how)[:200], json=SPL._js(p))
++def _close(p, how, now=None):
++    p["closed"] = iso(now or now_utc()); SPL._row(PAPER, p["id"], now, short_id=str(how)[:200], json=SPL._js(p))
++    try:
++        from whatifs import firsttry as FT
++        FT.record(p, now, ended=True)
++    except Exception as e: log(f"comic film {p['id']}: its first-try row was not written ({scrub(e)[:120]})", "WARN", p["id"])
+ 
+ def begin(now):
+     """The oldest paper written ahead is begun; else one that waits for an order (the film does not: make() writes it on at the full price); else the oldest waiting idea is taken: its paper is written first,
+@@ -609,7 +614,53 @@ def _away(p, kind, line, now=None, at_once=False):
+ # ------------------------------------------------------------------ the voices and the clock
+ KINDS = {"HE": "he", "MAN": "he", "MAN2": "he", "MAN3": "he", "MAN4": "he", "MAN5": "he", "MAN6": "he", "BIGMAN": "he", "OLDMAN": "he", "SHE": "she", "WOMAN": "she", "WOMAN2": "she", "WOMAN3": "she", "OLDWOMAN": "she", "CHILD": "child"}      # Job 82: the kind of each voice of VOICES, and of those a paper may name
+ 
+-def cast_voices(who, people=()):
++_FEMALE = re.compile(r"\b(she|her|hers|herself|woman|women|girl|mother|mum|mom|daughter|sister|wife|oldwoman|old lady|grandmother|grandma|queen|princess|nun|nurse|teacher)\b", re.I)
++_MALE = re.compile(r"\b(he|him|his|himself|man|men|boy|father|dad|son|brother|husband|oldman|old man|grandfather|grandpa|king|prince|monk|fireman)\b", re.I)
++_CHILD = re.compile(r"\b(child|children|kid|baby|infant|boy|girl|schoolboy|schoolgirl)\b", re.I)
++_OLD = re.compile(r"\b(old|elderly|aged|ancient|grandmother|grandfather|grandma|grandpa)\b", re.I)
++def hero_voice(paper):
++    """The hero's voice from the paper: hero_kind's age and sex, else the hero's own look words, else HE."""
++    paper = paper if isinstance(paper, dict) else {}
++    hk = paper.get("hero_kind")
++    if isinstance(hk, str): hk = {"age": hk}
++    kind = hk if isinstance(hk, dict) else {}
++    age = str(kind.get("age") or "").strip().lower(); sex = str(kind.get("sex") or "").strip().lower()
++    if age not in ("child", "teen", "adult", "old"): age = ""
++    if sex not in ("her", "him"): sex = ""
++    if not age or not sex:
++        texts = []
++        people = paper.get("people") if isinstance(paper.get("people"), list) else []
++        hero = next((q for q in people if isinstance(q, dict) and str(q.get("name") or "").strip().lower() in ("hero", "you")), people[0] if people and isinstance(people[0], dict) else {})
++        if isinstance(hero, dict):
++            texts += [str(hero.get(k) or "") for k in ("look", "appearance", "description")]
++        sheets = []
++        for key in ("sheets", "painted", "figure_sheets"):
++            v = paper.get(key)
++            if isinstance(v, dict): sheets += v.get("sheets") or []
++            elif isinstance(v, list): sheets += v
++        if isinstance(paper.get("figure"), dict): sheets.append(paper["figure"])
++        for sh in sheets:
++            if not isinstance(sh, dict) or str(sh.get("kind") or "") != "figure": continue
++            who = str(sh.get("of") or "").strip().lower()
++            if who in ("hero", "you", str(hero.get("name") or "").strip().lower() if isinstance(hero, dict) else ""):
++                texts += [str(sh.get("look") or "")]
++                texts += [str(f.get("text") or "") for f in sh.get("fields") or [] if isinstance(f, dict)]
++                break
++        text = " ".join(texts)
++        if not age and _CHILD.search(text): age = "child"
++        elif not age and _OLD.search(text): age = "old"
++        if not sex:
++            if _FEMALE.search(text) and not _MALE.search(text): sex = "her"
++            elif _MALE.search(text) and not _FEMALE.search(text): sex = "him"
++            elif _FEMALE.search(text): sex = "her"
++            elif _MALE.search(text): sex = "him"
++    if age == "child": return "CHILD"
++    if age == "old": return "OLDWOMAN" if sex == "her" else "OLDMAN"
++    if sex == "her": return "SHE"
++    if sex == "him": return "HE"
++    return "HE"
++
++def cast_voices(who, people=(), paper=None):
+     """Job 82: {speaker: a key of VOICES}. The paper's people (comicwrite: "people", the hero first) take their voices in the paper's order, not in the order they first speak: each the voice
+     the paper gives, or another of the same kind while that one is taken and another of its kind is free; the hero ("hero" or the first person's name) speaks with the first person's.
+     A speaker the paper does not give takes the next free voice: of VOICES, then of CAST_MORE, then any of KINDS; one is given twice only when no other of its kind is left. The narrator's is never among them. The lasting cast (CAST_VOICE) is asked first: each of them keeps its own voice in every film."""
+@@ -625,31 +676,33 @@ def cast_voices(who, people=()):
+         if v: return next((x for x in free if KINDS[x] == KINDS[v]), v)
+         return free[0] if free else VOICES[len(by) % len(VOICES)]
+     given = [str(q.get("name") or "").strip() for q in people or () if isinstance(q, dict)]; known = {key(n) for n in given}
++    hero = hero_voice(paper if isinstance(paper, dict) else {"people": list(people or ())})
++    explicit = {key(str(q.get("name") or "").strip()): str(q.get("voice") or "").strip().upper() for q in people or () if isinstance(q, dict) and str(q.get("name") or "").strip() and str(q.get("voice") or "").strip().upper() in KINDS}
+     for n in sorted(given + [w for w in who if key(w) not in known], key=lambda n: ([*CAST_VOICE, n.lower()]).index(n.lower())):      # the lasting cast takes its voices before anyone, also one the paper does not list; of two with one voice the first of the table keeps it
+-        v = CAST_VOICE.get(n.lower())
++        v = (explicit.get(key(n)) or hero) if n.lower() in ("hero", "you") else CAST_VOICE.get(n.lower())
+         if v and key(n) not in by and pick(v) == v: by[key(n)] = v
+     for q in people or ():
+         if isinstance(q, dict) and str(q.get("name") or "").strip() and key(str(q["name"]).strip()) not in by:
+-            n = str(q["name"]).strip(); v = str(q.get("voice") or "").strip().upper(); by[key(n)] = pick(CAST_VOICE.get(n.lower()) or (v if v in KINDS else ""))
++            n = str(q["name"]).strip(); v = str(q.get("voice") or "").strip().upper(); own = (explicit.get(key(n)) or hero) if n.lower() in ("hero", "you") else CAST_VOICE.get(n.lower()); by[key(n)] = pick(own or (v if v in KINDS else ""))
+     for w in who:
+-        if key(w) not in by: by[key(w)] = pick(CAST_VOICE.get(w.lower(), ""))
++        if key(w) not in by: by[key(w)] = pick(hero if w.lower() in ("hero", "you") else CAST_VOICE.get(w.lower(), ""))
+     return {w: by[key(w)] for w in who}
+ 
+ BETWEEN_S, REST_MOST_S = 0.25, 0.5      # storyvoice's time between two lines; the longest between two spoken ones without a "hold"
+ LINE_S = 0.1      # a line lasts as long as it is spoken, then storyvoice's quarter of a second (LEAD_S, TAIL_S) and the next: with a second at least for each, a "No." was answered 0.6 s late (27 Dec 2026); what should rest longer has a "hold"
+ FIRST_WORD_MAX_S, FIRST_WORD_LEAD_S = 0.25, 0.05      # counted on 23 films, 27 Dec 2026: the voice's first word starts within this many seconds of the first frame, at its full level (the silence before it is cut)
+-def _cast(lines, people=()):
++def _cast(lines, people=(), paper=None):
+     """{speaker: voice} of the whole film: it is spoken piece by piece, and a piece that casts alone gives a person another voice. A line with "voices" (a crowd's) is spoken by those, its others under names of their own (chorus)."""
+     who = [w for l in lines if not l.get("voices") and (w := str(l.get("who") or "").strip()) and w.upper() != ST.NARRATOR]
+-    return {**cast_voices(list(dict.fromkeys(who)), people), **{str(x["who"]).strip(): x["voices"][n] for l in lines if l.get("voices") for n, x in enumerate([l, *chorus([l])])}}
++    return {**cast_voices(list(dict.fromkeys(who)), people, paper), **{str(x["who"]).strip(): x["voices"][n] for l in lines if l.get("voices") for n, x in enumerate([l, *chorus([l])])}}
+ 
+-def _story(lines, people=(), cast=None):
++def _story(lines, people=(), cast=None, paper=None):
+     """The lines as storyvoice speaks them: one beat a line, the narrator (who is empty) with the Shorts' voice, the others with one of VOICES each (cast_voices; the hero never with the narrator's)."""
+     who = []
+     for l in lines:
+         w = str(l.get("who") or "").strip()
+         if w and w.upper() != ST.NARRATOR and w not in who: who.append(w)
+-    vs = cast or cast_voices(who, people); figs = [{"id": w, "voice": vs[w], "words": ""} for w in who]
++    vs = cast or cast_voices(who, people, paper); figs = [{"id": w, "voice": vs[w], "words": ""} for w in who]
+     beats = [{"lines": [{"who": (str(l.get("who") or "").strip() if str(l.get("who") or "").strip().upper() != ST.NARRATOR else "") or ST.NARRATOR, "say": l["say"], "tone": l.get("tone") or ""}],
+               "shots": [{"seconds": LINE_S}], "sound": {"silence": 0, "inside_of": "", "rooms": [], "hits": []}} for l in lines]
+     return {"figures": figs, "beats": beats}
+@@ -750,12 +803,12 @@ def _voiced_piece(units, count):
+     )
+ 
+ 
+-def speak(p, lines, wd, people=(), now=None):
++def speak(p, lines, wd, people=(), now=None, paper=None):
+     """Every line spoken by the story road's voices, a piece at a time (pieces), each piece kept at once (voice<k>) and asked for at the money stop; then joined (as setfilm.speak): {"seconds", "units", "clock"}
+     and voice.wav. The clock: {"words": [{"w","t0","t1"}], "lines": [{"first","last","who"}]}. A silent line is bought from nobody: so many seconds of silence, and one wordless entry of its own in the clock."""
+     import contextlib, numpy as np, soundfile as sf
+     from whatifs import steward as STW, storyvoice as SV, voice as V
+-    runs = pieces(lines); cast = _cast(lines, people); units, waves, at, rate, zero = [], [], 0.0, 0, {}; words = lambda k: sum(len(lines[i]["say"].split()) for r in runs[k:] for i in r) / ST.WPS
++    runs = pieces(lines); cast = _cast(lines, people, paper); units, waves, at, rate, zero = [], [], 0.0, 0, {}; words = lambda k: sum(len(lines[i]["say"].split()) for r in runs[k:] for i in r) / ST.WPS
+     def piece_words(k): return sum(len(lines[i]["say"].split()) for i in runs[k]) / ST.WPS
+     quiet = {i: s for i, l in enumerate(lines) if (s := silence(l)) is not None}
+     def after(i):      # the silent lines that follow line i (-1 = that open the film)
+@@ -778,7 +831,7 @@ def speak(p, lines, wd, people=(), now=None):
+             _sent(p, f"voice{k}")
+             try:
+                 with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else contextlib.nullcontext()):
+-                    v = SV.speak(_story([lines[i] for i in run], people, cast), p["id"], os.path.join(wd, f"voice_{k}"))
++                    v = SV.speak(_story([lines[i] for i in run], people, cast, paper), p["id"], os.path.join(wd, f"voice_{k}"))
+                 if not _voiced_piece(v["timeline"]["units"], len(run)):
+                     raise V.NewVoiceOnce("the voice piece lacks a spoken line or its word times")
+             except V.NewVoiceOnce as e:
+@@ -1958,7 +2011,7 @@ def make(p, wd, now, have=None):
+     script = load("script.json")
+     if "voice" not in have: _whole_look(p, script)                        # 27 Dec 2026: counted and logged before a voice or a picture is bought; a floor missed by over half is told here
+     if "voice" not in have:                                               # 2. the voices, 3. the clock
+-        p["step"] = "voice"; v = speak(p, script["lines"], wd, (script.get("paper") or {}).get("people") or (), now=now)
++        p["step"] = "voice"; v = speak(p, script["lines"], wd, (script.get("paper") or {}).get("people") or (), now=now, paper=script.get("paper") or {})
+         if staged(script):
+             from whatifs import stagesound as SO
+             v["clock"]["held"] = SO.held(script, v["clock"])
+@@ -2775,12 +2828,12 @@ def _own_voices(q, p, now):
+         if p.get("out") and p["out"] in have: _back_in(p)
+         if p.get("out"): raise Held(f"a paid call ({p['out']}) went out with a job that was killed and was not kept: the desk looks at the books first")
+         if not G.film_holds(p["id"], max(0.0, most - _had(p["id"]))): raise Waits("money: another job holds the last of this month's money")
+-        v = speak(p, lines, wd, people, now=now)
+-        twice, many = second(lines), chorus(lines); cast = _cast(lines, people)
++        v = speak(p, lines, wd, people, now=now, paper=q.get("paper") or {})
++        twice, many = second(lines), chorus(lines); cast = _cast(lines, people, q.get("paper") or {})
+         for n, xs, after, of in (("takes", twice, many, [i for i, l in enumerate(lines) if any(l is x for x in twice)]), ("chorus", many, [], [i for i, l in enumerate(lines) for _x in chorus([l])])):
+             if not xs or n in have: continue
+             _voices_hold(p, xs, after, people); _sent(p, n)
+-            with _more_voices(): t = SV.speak(_story(xs, people, cast), p["id"], at(f"{n}_wd"))
++            with _more_voices(): t = SV.speak(_story(xs, people, cast, q.get("paper") or {}), p["id"], at(f"{n}_wd"))
+             os.replace(t["wav"], at(f"{n}.wav"))
+             with open(at(f"{n}.json"), "w", encoding="utf-8", newline="\n") as f: json.dump({"lines": of, "seconds": t["seconds"], "units": t["timeline"]["units"]}, f)
+             SF._store(p, n, wd, [f"{n}.wav", f"{n}.json"]); _back_in(p)
+diff --git a/whatifs/comicwrite.py b/whatifs/comicwrite.py
+index 9f3b4a0c..106fb1a9 100644
+--- a/whatifs/comicwrite.py
++++ b/whatifs/comicwrite.py
+@@ -2027,7 +2027,12 @@ def learned(trial_ids=None):
+     except Exception as e:
+         from whatifs.core import log, scrub
+         log(f"comic writing: the yardstick book lines could not be read ({scrub(e)[:100]})", "WARN"); yard = []
+-    items = (list(yard) + book + (list(got) if isinstance(got, (list, tuple)) else ([str(got)] if got else [])))[:12]
++    extra = []
++    try:
++        from whatifs import firsttry as FT
++        if (ft := FT.lessons()): extra.append(ft)
++    except Exception: pass
++    items = (list(yard) + book + (list(got) if isinstance(got, (list, tuple)) else ([str(got)] if got else [])) + extra)[:12]
+     text = "\n".join(str(x) for x in items)
+     return "WHAT OUR FILMS HAVE TAUGHT\n" + text if text.strip() else ""
+ 
+diff --git a/whatifs/core.py b/whatifs/core.py
+index a524e050..b78ca8d6 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1874,7 +1874,8 @@ DEFAULTS = {
+   "LONG_COLD_OWN_MIN": ("12", "Once this many of our long films have 28 days, the 0:30 and middle marks move to our own lower third; under it the desk's figures stand"),
+   "LONG_COLD_HOUR_SHIFT": ("6", "Door 0's third change: the next film goes up this many hours later in the day"),
+   "COVER_PAINTED_ON": ("TRUE", "The painted cover (board L199, 27 Dec 2026): TRUE = after our stage draws and measures a long film cover, the picture maker paints it again from that drawing (wide for a long film, upright for a Short), one vision look beside the drawing and the letters measured again at phone size decide, one second try in all for a film or the drawn cover goes, and the film money stop is asked before each picture; FALSE = the drawn cover as before and nothing is bought for a cover"),
+-  "FITS_ON": ("TRUE", "Everything fits its moment (28 Dec 2026): TRUE = every painted shot carries a feeling from the closed list and whose: the person whose face or body shows it, the shot writer is told the laws of face, body, movement, light and sound, plain contradictions go to its one mend round, and the two looks of a comic film name at most five misfits beside broken things; a misfit is never a fail, is redrawn once where money and the viewer rounds allow, and what stays is recorded and told to the next painted plan. FALSE = as before and none of it is asked"),
++  "FIRST_TRY_ON": ("TRUE", "The long film's first-try book (whatifs/firsttry.py): TRUE = one row for each long film when it is finished or given up counts its steps right at the first go and what was made again, its second goes in rupees, shown on the dashboard and in the weekly letter and the most repeated reasons go to the next writer or painter; FALSE = no row is written and no line is shown"),
++ "FITS_ON": ("TRUE", "Everything fits its moment (28 Dec 2026): TRUE = every painted shot carries a feeling from the closed list and whose: the person whose face or body shows it, the shot writer is told the laws of face, body, movement, light and sound, plain contradictions go to its one mend round, and the two looks of a comic film name at most five misfits beside broken things; a misfit is never a fail, is redrawn once where money and the viewer rounds allow, and what stays is recorded and told to the next painted plan. FALSE = as before and none of it is asked"),
+   "PAINTED_ON": ("FALSE", "Painted films (whatifs/paintplan.py): TRUE = a long film's finished script is planned as paintings that live (painter sheets, painted shots, one plan a shot, all by code from the script) instead of the stage figures; FALSE = nothing changes and no painted plan is asked or drawn. And painted sheets (whatifs/paintbuy.py): TRUE = a long film's pictures and painted places are bought as painted sheets (one wide picture of four fields, cut and measured by paintbuy), and the one cost line painted_sheets replaces the pictures and skins lines in paid_steps; FALSE = as before and nothing changes anywhere"),
+   "MASTERS_ON": ("TRUE", "Painted films (whatifs/masters.py): TRUE = the masters of acting, light and sound read their guides before the sheets and after the shots, and the camera, motion and voice guides are carried by the painted shot and words orders; FALSE = nothing changes and no master is asked"),
+   "PAINT_SHEETS_MAX": ("14", "Painted films: the most painter sheets asked for one film (one sheet = one picture: four tall fields in a row for a figure, 2 by 2 fields for faces, a place or things, six fields 3 by 2 for a move)"),
+diff --git a/whatifs/dash.py b/whatifs/dash.py
+index 7e782c77..f718058a 100644
+--- a/whatifs/dash.py
++++ b/whatifs/dash.py
+@@ -319,9 +319,15 @@ def _whole_line():
+     return f"Whole-story Shorts this month: the money carries {n} of {m}." + (f" Rs {x:,} a month for AI, services and GitHub's machines would carry all {m}." if x > 0 else "") + ws9
+ 
+ def _first_try():
+-    from whatifs import storytries as TRY
+-    try: return TRY.line()
+-    except Exception as e: log(f"dashboard: the line of the first tries was not read: {scrub(e)[:120]}", "WARN"); return ""
++    from whatifs import firsttry as FT, storytries as TRY
++    parts = []
++    try:
++        if (x := FT.line()): parts.append(x)
++    except Exception as e: log(f"dashboard: the line of the long films' first tries was not read: {scrub(e)[:120]}", "WARN")
++    try:
++        if (x := TRY.line()): parts.append(x)
++    except Exception as e: log(f"dashboard: the line of the first tries was not read: {scrub(e)[:120]}", "WARN")
++    return " ".join(parts)
+ 
+ def _money():
+     from whatifs import governor as G
+diff --git a/whatifs/digests.py b/whatifs/digests.py
+index 1f00b3ee..e4418c92 100644
+--- a/whatifs/digests.py
++++ b/whatifs/digests.py
+@@ -145,6 +145,11 @@ def head(kind="daily", now=None):
+             y = DS._yardstick(now)
+             if y: lines.append(y)
+         except Exception as e: log(f"the weekly head's yardstick line was not built: {scrub(e)[:120]}", "WARN")
++    if kind == "weekly":                                                              # the long films' first-try line: one plain line in the weekly message
++        try:
++            from whatifs import firsttry as FT
++            if (ft := FT.line(now)): lines.append(ft)
++        except Exception as e: log(f"the weekly line of the long films' first tries was not built: {scrub(e)[:120]}", "WARN")
+     if kind == "weekly" and loc.day <= 7:                                             # the month's first weekly message: how much of what was ordered was right at once (24 Dec 2026)
+         try:
+             from whatifs import storytries as TRY
+diff --git a/whatifs/firsttry.py b/whatifs/firsttry.py
+new file mode 100644
+index 00000000..6c8ab3ad
+--- /dev/null
++++ b/whatifs/firsttry.py
+@@ -0,0 +1,156 @@
++"""The long film's first-try book: one row a finished or given-up film, the steps right at their first go, what was made again and what its second goes cost. See docs/CURRENT/SYSTEM.md."""
++import datetime as dt
++import json
++
++from whatifs import core as C, setplan as SPL, storyshort as ST
++from whatifs.core import S, log, now_utc, parse_iso, scrub
++
++KIND = "firsttry"
++TAB = ST.TAB
++
++
++def on():
++    try: return S("FIRST_TRY_ON", bool)
++    except Exception: return True
++
++
++def _id(fid): return f"{fid}|{KIND}"
++
++
++def rows():
++    out = []
++    for r in ST.rows(KIND):
++        try: d = json.loads(r.get("json") or "{}")
++        except (TypeError, ValueError): continue
++        if isinstance(d, dict): out.append((r, d))
++    return out
++
++
++def _started(p):
++    return bool(p.get("begun") or p.get("written") or p.get("seconds") or int(p.get("jobs") or 0) > 0)
++
++
++def _sheets(fid, p):
++    ids = set()
++    for k in ("sheet_ids", "painted_sheets"):
++        v = p.get(k)
++        if isinstance(v, dict): ids.update(str(x) for x in v)
++        elif isinstance(v, (list, tuple, set)): ids.update(str(x) for x in v if str(x).strip())
++    for r in ST.rows("setmade"):
++        if not str(r.get("id") or "").startswith(fid + "|paint-"): continue
++        try: note = json.loads(r.get("json") or "{}")
++        except (TypeError, ValueError): note = {}
++        sid = str((note or {}).get("sheet") or str(r.get("id")).split("|paint-", 1)[1])
++        if sid: ids.add(sid)
++    return ids
++
++
++def _batch_rows(fid, sid, retry=True):
++    pre = f"piclater|{fid}|sheet|{sid}|"
++    out = []
++    for r in C.store().rows("Text_Batches"):
++        key = str(r.get("key") or "")
++        if key == pre + ("1" if retry else "0") or (retry and key.startswith(pre) and key.rsplit("|", 1)[-1] not in ("0", "1")):
++            out.append(r)
++    return out
++
++
++def _money(row):
++    for k in ("inr", "cost_inr"):
++        try:
++            v = float(row.get(k) or 0)
++            if v: return v
++        except (TypeError, ValueError): pass
++    try: return float(row.get("usd") or 0) * float(S("USD_INR", float))
++    except (TypeError, ValueError): return 0.0
++
++
++def count(p):
++    fid = str(p.get("id") or "")
++    sheets = _sheets(fid, p)
++    retried = set()
++    reasons = {}; money = 0.0
++    explicit = p.get("sheet_retries")
++    if isinstance(explicit, dict): retried.update(str(k) for k in explicit)
++    elif isinstance(explicit, (list, tuple, set)): retried.update(str(k) for k in explicit)
++    for sid in sheets:
++        rs = _batch_rows(fid, sid, retry=True)
++        if rs:
++            retried.add(sid); money += sum(_money(r) for r in rs)
++        if _batch_rows(fid, sid, retry=False) and not rs:
++            pass
++    if retried: reasons["picture"] = len(retried)
++    def mark(key, reason):
++        nonlocal money
++        if p.get(key): reasons[reason] = reasons.get(reason, 0) + 1
++    mark("script_again", "script")
++    if p.get("mends") or p.get("written_again"): reasons["script"] = reasons.get("script", 0) + 1
++    mark("voice_again", "voice")
++    mark("sound_again", "sound")
++    try:
++        if float(p.get("under") or 0) > 0 and "sound" not in reasons: reasons["sound"] = 1
++    except (TypeError, ValueError): pass
++    try:
++        if int(p.get("rounds") or 0) > 0: reasons["check"] = 1
++    except (TypeError, ValueError): pass
++    try:
++        if int(p.get("again") or 0) > 0 or int(p.get("viewer_rounds") or 0) > 0 or p.get("misfit_redrawn"): reasons["scenes"] = 1
++    except (TypeError, ValueError): pass
++    if p.get("cover_draws_failed") or p.get("cover_again") or p.get("covers_redrawn"): reasons["thumbnail"] = 1
++    for k in ("script_again_inr", "voice_again_inr", "sound_again_inr", "check_again_inr", "scenes_again_inr", "thumbnail_again_inr"):
++        try: money += float(p.get(k) or 0)
++        except (TypeError, ValueError): pass
++    try: money += float(p.get("first_try_money") or 0)
++    except (TypeError, ValueError): pass
++    total = 6 + len(sheets)
++    made = sum(int(v or 0) for v in reasons.values())
++    return {"right": max(0, total - made), "total": total, "again": made, "reasons": dict(sorted(reasons.items())), "money_inr": round(money, 2), "sheets": len(sheets)}
++
++
++def _word(k, n):
++    names = {"picture": ("picture sheet", "picture sheets"), "script": ("script", "scripts"), "voice": ("voice", "voices"),
++             "scenes": ("scene pass", "scene passes"), "sound": ("sound", "sounds"), "check": ("check", "checks"), "thumbnail": ("thumbnail", "thumbnails")}
++    one, many = names.get(k, (k, k + "s"))
++    return f"{n} {one if n == 1 else many}"
++
++
++def row_line(d):
++    try: right, total, reasons, money = int(d.get("right") or 0), int(d.get("total") or 0), dict(d.get("reasons") or {}), float(d.get("money_inr") or 0)
++    except (TypeError, ValueError): return ""
++    if total <= 0: return ""
++    text = f"Right at the first try: {right} of {total} steps."
++    items = [k for k, v in sorted(reasons.items(), key=lambda x: (-int(x[1] or 0), x[0])) if int(v or 0) > 0]
++    if items:
++        text += " Made again: " + ", ".join(_word(k, int(reasons[k])) for k in items) + f", Rs {round(money):.0f}."
++    return text
++
++
++def record(p, now=None, ended=False):
++    if not on(): return None
++    fid = str((p or {}).get("id") or "")
++    if not fid or not _started(p) or (not ended and not p.get("closed")): return None
++    rid = _id(fid)
++    old = next((d for r, d in rows() if r.get("id") == rid), None)
++    if old is not None: return old
++    d = dict(count(p), id=fid)
++    SPL._row(KIND, rid, now, title=str(p.get("title") or "")[:200], note=row_line(d), short_id="", json=SPL._js(d))
++    return d
++
++
++def line(now=None):
++    since = (now or now_utc()) - dt.timedelta(days=30)
++    got = [d for r, d in rows() if (parse_iso(r.get("ts")) or since) > since and d.get("total")]
++    return row_line(max(got, key=lambda d: str(d.get("id") or ""))) if got else ""
++
++
++def lessons(limit=10):
++    got = [d for _r, d in rows()][-int(limit):]
++    counts, films = {}, {}
++    for d in got:
++        for k, n in (d.get("reasons") or {}).items():
++            if int(n or 0) <= 0: continue
++            counts[k] = counts.get(k, 0) + int(n or 0)
++            films.setdefault(k, set()).add(str(d.get("id") or ""))
++    top = [(k, n) for k, n in sorted(counts.items(), key=lambda x: (-x[1], x[0])) if len(films.get(k) or ()) >= 2][:2]
++    if not top: return ""
++    return "What earlier long films made again most often: " + ", ".join(_word(k, n) for k, n in top) + "."
+diff --git a/whatifs/paintplan.py b/whatifs/paintplan.py
+index 968b57ef..40a543ee 100644
+--- a/whatifs/paintplan.py
++++ b/whatifs/paintplan.py
+@@ -45,11 +45,15 @@ def misfit_lessons(most=3, rows=None):
+ 
+ def _misfit_note():
+     if not fits_on(): return ""
++    from whatifs import firsttry as FT
++    ft = ""
++    try: ft = FT.lessons()
++    except Exception: ft = ""
+     from whatifs import masters as MA
+-    if MA.on(): return ""      # each craft's guide already carries its own lessons: never told twice
++    if MA.on(): return ("\n" + ft) if ft else ""      # each craft's guide already carries its own lessons: never told twice
+     got = misfit_lessons(3)
+-    if not got: return ""
+-    return "\nMISFITS TO AVOID (from earlier films: is ... should be ...)\n" + "\n".join(f"- {x}" for x in got)
++    out = ("\nMISFITS TO AVOID (from earlier films: is ... should be ...)\n" + "\n".join(f"- {x}" for x in got)) if got else ""
++    return (out + ("\n" + ft if ft else "")).strip("\n")
+ 
+ 
+ DEFAULT_LIGHT = "burning warm rim light along the right side, cold fill light from the left"
