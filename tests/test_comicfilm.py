@@ -100,7 +100,7 @@ def test_the_oldest_idea_becomes_a_comic_film_step_by_step_and_goes_up(road):
     x = row(fid); assert (x["kind"], x["format"], x["title"]) == ("setfilm", "comic", "The Kettle That Flew") and DOOR.verdict(fid)[0] == "pass" and x["yt_id"] == "vidPUB"
     assert road.up[0][0] == "public" and "\n0:00 part 0" in road.up[0][2]
     (pr, pd), = paper(); assert pr["short_id"] == f"made: {fid}"
-    short = next(json.loads(s["json"]) for s in ST.rows("comicrec") if s["id"] == fid); assert short == {"title": "The Kettle That Flew", "engine": "grows", "palette": "warm", "opening": "thing", "ending": "return"}
+    short = next(json.loads(s["json"]) for s in ST.rows("comicrec") if s["id"] == fid); assert short == {"title": "The Kettle That Flew", "engine": "grows", "palette": "warm", "opening": "thing", "ending": "return", "thumbnails": ["cover1.jpg", "cover2.jpg"], "desc_chapters": True}      # the row also keeps the marks the decision check reads (28 Dec 2026)
     wd = os.path.join(core.WORK, "back"); os.makedirs(wd, exist_ok=True); SF._back({"id": fid}, wd, "rec"); rec = json.load(open(os.path.join(wd, "comic.json")))
     assert set(rec) >= {"id", "seconds", "engine", "palette", "opening", "ending", "lines", "clock", "rows", "chapters", "sounds", "missed"} and rec["missed"] == [] and len(rec["chapters"]) == 5 and rec["seconds"] == 30.0     # (26 Dec) the first chapter lasts 10 s, YouTube's rule: this 30 s film's short ones are one
     assert len(rec["clock"]["lines"]) == 10 and rec["clock"]["words"][0] == {"w": "the", "t0": 0.0, "t1": 0.35} and rec["clock"]["lines"][4]["who"] == "TOM"

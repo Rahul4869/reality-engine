@@ -94,12 +94,12 @@ def test_no_card_to_the_owner_and_what_is_not_there_twice_is_one_case(setting, m
     assert [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("decided|")] == []
 
 
-def test_with_fewer_than_two_finished_films_nothing_is_judged(setting, monkeypatch, tmp_path):
+def test_with_fewer_than_two_finished_films_nothing_is_judged(setting, monkeypatch, tmp_path, capsys):
     crash = tmp_path / "last_error.txt"; monkeypatch.setenv("WI_CRASH_FILE", str(crash))
     setting("PROMISE_ON", "TRUE"); film("SC1", {})
     plan, fact, done = D.weekly(MON1); D.weekly(MON2)
     assert "too early" in done and not crash.exists()
-    assert any("too early" in str(r.get("message") or "") for r in core.store().rows("Run_Log"))
+    assert "too early" in capsys.readouterr().out
 
 
 def test_film_entries_after_a_film():
