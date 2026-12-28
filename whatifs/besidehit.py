@@ -13,7 +13,10 @@ QUESTION = ("OUR film is the attached small file (its first 40 seconds and its h
             "At which second does our opening lose against it, in what, and what ONE mend in our own story fixes that second? "
             "The same for our highest moment against the hit's highest. Techniques only; never name or copy anything of the hit. "
             "Answer ONLY as JSON: {\"opening\": {\"second\": <second>, \"row\": <our row number>, \"loses_in\": \"<size on screen|contrast|speed of change|who acts|face|sound>\", \"mend\": \"<one mend in our own story>\"}, "
-            "\"highest\": {\"second\": <second>, \"row\": <our row number>, \"loses_in\": \"<...>\", \"mend\": \"<one mend in our own story>\"}}")
+            "\"highest\": {\"second\": <second>, \"row\": <our row number>, \"loses_in\": \"<...>\", \"mend\": \"<one mend in our own story>\"}, "
+            "\"first_frame\": {\"asks\": \"<the question you ask yourself, or nothing>\", \"strange\": <true or false>, \"better_s\": <number or null>}} "
+            "THE ONE-SECOND TEST: look at our very first frame ALONE, for one second, as somebody who knows nothing: what is he doing, and which question do you ask yourself? If you ask nothing (one figure standing or talking, a place, a title): "
+            "strange = false, and name in better_s the second inside our first 15 seconds whose picture should stand there instead.")
 LINE = "beside_hit"
 _STOP = frozenset("a an the and or of to in on at for from by with is are was were be as it its this that what if your you my our his her their new why how when where who "
                   "will can could would should not no yes one two many most more less long short film video".split())
@@ -338,6 +341,21 @@ def mends_of(ans, script, v, h):
     return out
 
 
+FIRST_ASKS_NOTHING = "the first picture asks nothing"
+
+
+def first_frame(ans, script):
+    """The one-second test's mend on the first row, or None: only an answer that says the first frame asks nothing AND names a second inside the first 15."""
+    f = ans.get("first_frame") if isinstance(ans, dict) else None
+    if not isinstance(f, dict) or f.get("strange") is not False or not ((script or {}).get("rows") or []): return None
+    s = f.get("better_s")
+    if isinstance(s, bool) or not isinstance(s, (int, float)) or not 0 <= s <= 15: return None
+    from whatifs import paintfilm as PF
+    sec = round(float(s), 1)
+    return {"rows": [0], "row": 0, "why": FIRST_ASKS_NOTHING if PF.is_painted(script) else "empty", "loses_in": FIRST_ASKS_NOTHING, "second": sec, "part": "first_frame",
+            "mend": f"{FIRST_ASKS_NOTHING}: let the picture that now stands at second {sec:g} be the first one"}
+
+
 def _ask_one(script, v, h, clip, wd, episode=None, ask=None):
     from whatifs import models as M
     our = _our_parts(clip, _peak(script, v), float((v or {}).get("seconds") or OPEN_S))
@@ -410,10 +428,13 @@ def run(p, script, v, wd, film=None, ask=None, pay=None):
         log(f"beside hit: its one look gave no answer ({scrub(x)[:100]}) - the film goes on", "WARN", pid); return None
     try: ms = mends_of(ans, script, v, h)
     except Exception: ms = []
+    one = first_frame(ans, script)
+    if one: ms = [one] + [m for m in ms if m.get("row") != 0]
     if not ms:
         log("beside hit: the answer had no usable mend - nothing kept; the film goes on", "INFO", pid); return None
     words = [str(m.get("mend") or "")[:240] for m in ms if str(m.get("mend") or "").strip()]
     rec = {"link": h["link"], "seconds": looked, "words": words}
+    if one: rec["first_frame"] = {"why": FIRST_ASKS_NOTHING, "better_s": one["second"]}
     script["beside_hit"] = rec
     _lesson(p, script, h, words)
     return {"hit": h, "mend": ms, "record": rec}

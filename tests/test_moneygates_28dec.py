@@ -161,11 +161,13 @@ def _walk(setting, monkeypatch, sec, adverse=False):
                       "sum": round(spent[0] + n + still, 2), "stop": round(stop, 2), "after": after})
         book(); return True
 
-    asked = []; real_optional = CF._optional
-    def seen_optional(p_, name, need, after, reserve=0.0):
-        asked.append(f"{name}: spent={spent[0]:.2f} need={need:.2f} reserve={reserve:.2f} rest={CF.rest_inr(p_, after):.2f} sum={spent[0] + need + reserve + CF.rest_inr(p_, after):.2f}")
-        return real_optional(p_, name, need, after, reserve)
-    monkeypatch.setattr(CF, "_optional", seen_optional)
+    asked = []; real_forecast = CF._forecast_room
+    def seen_forecast(p_, name, need, between, sec_):
+        mend = CF.look_inr(sec_, most=True) + CF.rest_inr(p_, "check")
+        asked.append(f"{name}: spent={spent[0]:.2f} need={need:.2f} between={between:.2f} mend_gate={mend:.2f} sum={spent[0] + need + between + mend:.2f}")
+        return real_forecast(p_, name, need, between, sec_)
+    monkeypatch.setattr(CF, "_forecast_room", seen_forecast)
+    from whatifs import viewer as VW
     # 1. the script and its plots (the written-ahead price kept in the one list)
     if gate("the script", 0.0, "", lambda: None):
         gate("the plots", CF._plot_inr(p), "script", lambda: spent.__setitem__(0, spent[0] + _writing_paid(CG, sec)))
@@ -181,7 +183,7 @@ def _walk(setting, monkeypatch, sec, adverse=False):
     # 2b. the craft masters of acting and light, before the sheets
     def master(step):
         if not held and CF._master_room(p, step, sec):
-            cost = next(float(x["most_inr" if adverse else "usual_inr"]) for x in CG.paid_steps("long", seconds=sec) if x["key"] == "writing_" + step)
+            cost = next(float(x["usual_inr" if adverse else "ahead_usual_inr"]) for x in CG.paid_steps("long", seconds=sec) if x["key"] == "writing_" + step)      # waiting at half price; adverse: no answer in time, asked direct
             gate("the " + step, cost, "pictures" if step == "master_sound" else "voice", lambda: spent.__setitem__(0, spent[0] + cost))
     master("master_acting"); master("master_light")
     # 3. painted sheets at half, with their figure looks; one sheet is bought twice in the adverse walk
@@ -206,6 +208,7 @@ def _walk(setting, monkeypatch, sec, adverse=False):
     if not held and adverse and CF._redraw_room(p, sec, True):
         from whatifs import paintfilm as PF, paintplan as PP
         redrawn = gate("the misfit's shot", PF._ask_most(PP.SHOTS_STEP, ()), "check", lambda: spent.__setitem__(0, spent[0] + PF._ask_most(PP.SHOTS_STEP, ())))
+    p["verdict"] = ["pass", {}]      # the third loud cover is ordered only after the check has passed
     # 5. the loud thumbnail pictures: the ideas, then the three at half and one look
     if not held:
         def book_ideas():
@@ -222,7 +225,7 @@ def _walk(setting, monkeypatch, sec, adverse=False):
         gate("the door's look", CF.door_inr(sec, full=redrawn), "door",
              lambda: spent.__setitem__(0, spent[0] + CF.door_inr(sec, full=redrawn)))
     return {"sec": sec, "adverse": adverse, "paid": round(spent[0], 2), "gates": gates,
-            "held": held[0] if held else None, "two": bool(p.get("two")), "flags": dict(p.get("flags") or {}), "left_out": list(p.get("left_out") or []), "room": round(min(g["stop"] - g["sum"] for g in gates), 2), "bought": [g["what"] for g in gates], "asked": asked}
+            "held": held[0] if held else None, "two": bool(p.get("two")), "flags": dict(p.get("flags") or {}), "left_out": list(p.get("left_out") or []), "room": round(min(g["stop"] - g["sum"] for g in gates), 2), "bought": [g["what"] for g in gates], "asked": asked, "viewer": VW.inr(sec)}
 
 
 _PROOF = {}
@@ -232,7 +235,7 @@ def _write_proof():
     out = Path("out/gates.txt"); out.parent.mkdir(exist_ok=True)
     lines = []
     for r in sorted(_PROOF.values(), key=lambda x: (x["sec"], x["adverse"])):
-        lines.append(f"film {r['sec']:.0f}s adverse={r['adverse']} two={r['two']} paid={r['paid']:.2f} held={r['held'] or 'no'} flags={r['flags']} left_out={r['left_out']} smallest_room={r['room']:.2f}")
+        lines.append(f"film {r['sec']:.0f}s adverse={r['adverse']} two={r['two']} paid={r['paid']:.2f} held={r['held'] or 'no'} flags={r['flags']} left_out={r['left_out']} smallest_room={r['room']:.2f} viewer_looks_at_most={r['viewer']:.2f}")
         for a in r["asked"]:
             lines.append(f"  asked {a}")
         for g in r["gates"]:
