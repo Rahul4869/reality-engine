@@ -40,7 +40,7 @@ def _long_script(sec):
 
 
 @pytest.mark.parametrize("sec", [500.0, 525.0])
-def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec, first=False, at_most=False, dear=0):
+def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec, first=False, at_most=False, dear=0, mended=False):
     from whatifs import besidehit as BH, comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF, storyvoice as SV, viewer as VW
     for k, v in [("STORY_HALF_PRICE_ON", "TRUE"), ("BATCH_ON", "TRUE"), ("PRICE_BATCH_DISCOUNT", "0.5"), ("PICTURE_HALF_PRICE_ON", "TRUE"),
                  ("MASTERS_ON", "TRUE"), ("FITS_ON", "TRUE"), ("BESIDE_HIT_ON", "TRUE"), ("VIEWER_ON", "TRUE"), ("VIEWER_MENDS_MOST", "2"),
@@ -216,12 +216,20 @@ def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec,
     from whatifs import loudcover as LC, release as REL
     monkeypatch.setattr(LC, "measure", lambda path: ([], {}))      # the fake seller's flat pictures are taken as good: a usual film's covers pass
     from whatifs import comiccheck as cc
-    monkeypatch.setattr(cc, "verdict", lambda rec, path=None: called("check") or ("pass", {"why": "", "faults": [], "mend": [], "not_checked": [], "digest": REL.sha(path) if path else ""}))
+    checks = []
+
+    def verdict(rec, path=None):      # mended: our check says no once, naming a row; after the mend it sees the stills only and passes
+        called("check"); checks.append(bool(rec.get("mended")))
+        got = {"why": "", "faults": [], "mend": [], "not_checked": [], "digest": REL.sha(path) if path else ""}
+        if mended and len(checks) == 1: return "fail", dict(got, why="a row is black", faults=["a row is black"], mend=[{"scene": 0, "why": "black"}])
+        if rec.get("mended"): got["watched"] = False
+        return "pass", got
+    monkeypatch.setattr(cc, "verdict", verdict)
     lines = CG.paid_steps("long", seconds=sec, two_plots=True, ahead=True, half=True)
     writing = sum(x["inr"] for x in lines if x["key"].startswith("writing_") and x["key"] != "writing_moments" and x["key"][8:] not in CW.MASTER_STEPS)
     spent[0] = writing
 
-    fid = f"SCREAL{int(sec)}" + ("F" if first else "") + ("M" if at_most else "") + {0: "", 1: "A", -1: "Z"}[dear]      # a film of its own: no answer of another case is picked up
+    fid = f"SCREAL{int(sec)}" + ("F" if first else "") + ("M" if at_most else "") + {0: "", 1: "A", -1: "Z"}[dear] + ("R" if mended else "")      # a film of its own: no answer of another case is picked up
     p = PT.seed(fid, road.wd, _long_script(sec))
     p.update(seconds=sec, ahead=True, slot_at=core.iso(core.now_utc() + dt.timedelta(days=3)))
     if first:      # an empty channel just after Resume: no slot yet, the paper written on the credit (so not "ahead")
@@ -256,6 +264,7 @@ def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec,
     calls = {e[2] for e in events if e[1] == "call"}
     assert set(p.get("left_out") or []) <= ({"third loud cover", "light master", "acting master"} if at_most or dear else set()), p.get("left_out")
     assert spent[0] <= 450.0, spent[0]
+    if mended: assert checks == [False, True], checks
     assert len(p.get("loud_paid") or []) >= (2 if dear else 3) and door, (p.get("loud_paid"), door)
     for name in ("door", "loud cover look", "voice", "master_acting", "master_light", "paint_sheets", "picture paint", "paint_shots", "master_sound", "viewer tired", "viewer strips", "beside-hit"):
         assert any(c == name or c.startswith(name) for c in calls), (name, sorted(calls))
@@ -274,3 +283,8 @@ def test_with_every_painter_ask_at_its_most_only_additions_fall(road, setting, m
 @pytest.mark.parametrize("dear", [1, -1])
 def test_one_shots_part_at_its_most_still_finishes_the_film(road, setting, monkeypatch, dear):
     test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, 525.0, dear=dear)
+
+
+@pytest.mark.parametrize("sec", [500.0, 525.0])
+def test_a_film_that_fails_its_check_once_is_mended_and_finished(road, setting, monkeypatch, sec):
+    test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec, mended=True)
