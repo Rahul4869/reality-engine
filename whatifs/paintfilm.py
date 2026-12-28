@@ -512,24 +512,27 @@ def _ask_masters(p, script, v, wd, crafts, one_craft):
     if not todo: return
 
     def one(k):
+        craft = todo[k]
         try:
-            return one_craft(todo[k])
+            answer = one_craft(craft)
         except M.BatchLater:
             raise
         except Exception:
-            return None
+            answer = None
+        if craft != "sound":
+            cache[craft] = answer
+        cache[craft + "_done"] = True
+        _dump(p, script, wd)
     try:
         with CW.half_price(p["id"], urgent=not CF._masters_wait(p)):
-            answers = CW.in_one_order(len(todo), one)
+            CW.in_one_order(len(todo), one)
     except M.BatchLater:
-        for craft in todo: cache[craft + "_ordered"] = True
+        for craft in todo:
+            if not cache.get(craft + "_done"):
+                cache[craft + "_ordered"] = True
         _dump(p, script, wd)
         CF._back_in(p)
         raise
-    for craft, ans in zip(todo, answers):
-        if craft != "sound": cache[craft] = ans
-        cache[craft + "_done"] = True
-    _dump(p, script, wd)
     CF._back_in(p)
 
 
@@ -581,6 +584,33 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         return _fallback(p, script, wd, "no painter sheets were asked")
     lost = set(str(x) for x in (p.get("painted_lost") or ()))
 
+    # A related order needs a field from the accepted front sheet, including on a fresh runner.
+    front = {}
+    for sh in sheets:
+        if isinstance(sh, dict) and sh.get("kind") == "figure" and not PP._is_back(sh):
+            front.setdefault(PB._of(sh).casefold(), sh)
+    ordered = sorted(sheets, key=lambda sh: front.get(PB._of(sh).casefold()) is not sh)
+    fields_fetched = False
+
+    def with_reference(sh, trial):
+        nonlocal fields_fetched
+        first = front.get(PB._of(sh).casefold())
+        if sh.get("kind") not in PB.FIGURE_KINDS or first is None or first is sh:
+            return trial
+        if not first.get("ready"):
+            return None
+        for f in first["fields"]:
+            pic = (fields.get(f["name"]) or {}).get("pic")
+            if not pic:
+                continue
+            ref = os.path.join(wd, pic)
+            if not fields_fetched and not os.path.isfile(ref):
+                fetch_fields(script, wd, p)
+                fields_fetched = True
+            if os.path.isfile(ref):
+                return dict(trial, ref=ref)
+        return None
+
     def _keep_sheet(sh, rec):
         sid = str(sh.get("id") or "")
         if rec.get("ready"):
@@ -615,7 +645,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     if batch_SL is not None:
         SL = batch_SL
         waiting, to_order, by_sid = [], [], {}
-        for sh in sheets:
+        for sh in ordered:
             if not isinstance(sh, dict):
                 continue
             sid = str(sh.get("id") or "")
@@ -628,6 +658,10 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             by_sid[sid] = sh
             trial = dict(sh, text=PP.order(sh))
             s0, s1 = f"{p['id']}|sheet|{sid}|0", f"{p['id']}|sheet|{sid}|1"
+            referred = with_reference(sh, trial)
+            if referred is None and not (SL.pic_known(s0) or SL.pic_known(s1)):
+                continue
+            trial = referred or trial
             bf = lambda s=sid: CF._sent(p, f"paint-{s}")
             if SL.pic_known(s1):
                 try:
@@ -689,9 +723,9 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                     if str(p.get("out") or "") == f"paint-{sid}":
                         CF._back_in(p)
         if waiting:
-            raise SL.PictureLater(f"{len(waiting)} painted sheet orders out")
+            raise SL.PictureLater(f"{len(waiting)} painted sheet orders out: {waiting[0]}")
     else:
-        for sh in sheets:
+        for sh in ordered:
             if not isinstance(sh, dict):
                 continue
             sid = str(sh.get("id") or "")
@@ -700,6 +734,9 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             names = [str(f.get("name") or "") for f in sh.get("fields") or () if isinstance(f, dict)]
             if names and all(n in fields for n in names):
                 sh["ready"] = True
+                continue
+            trial = with_reference(sh, dict(sh, text=PP.order(sh)))
+            if trial is None:
                 continue
             need = PB.sheet_inr()
             if sh.get("kind") in PB.FIGURE_KINDS:
@@ -714,7 +751,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 log(f"comic film {p['id']}: no room for painted sheet {sid} ({scrub(e)[:120]}): stopping sheet buys", "WARN", p["id"])
                 break
             CF._sent(p, f"paint-{sid}")
-            rec = PB.sheet_ready(p["id"], dict(sh, text=PP.order(sh)), wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look)
+            rec = PB.sheet_ready(p["id"], trial, wd, buy=buy, pays=lambda need: _sheet_pays(p, need), look=look)
             if rec.get("ready"):
                 sh["ready"] = True
                 pts = rec.get("points") or []
@@ -753,7 +790,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         else:
             CF._sent(p, "paint-ask-shots")
             try:
-                shots = PP.shots(paper, ready, _purse(p, "voice"), ask, clock=clock, notes=master_notes) if clock is not None else PP.shots(paper, ready, _purse(p, "voice"), ask, notes=master_notes)
+                shots = PP.shots(paper, ready, _purse(p, "pictures"), ask, clock=clock, notes=master_notes)
             except CF.Waits:
                 CF._back_in(p)
                 raise
@@ -772,7 +809,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
         CF._back_in(p)
     if MA.on():
         def hear(_craft):
-            heard = MA.sound(painted.get("shots") or [], _purse(p, "voice"), ask, paper)
+            heard = MA.sound(painted.get("shots") or [], _purse(p, "pictures"), ask, paper)
             if heard is not None: painted["shots"] = heard
             return None
         _ask_masters(p, script, v, wd, ("sound",), hear)
@@ -836,19 +873,17 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None):
         except Exception as e:
             log(f"comic film {p['id']}: the painted shots could not be asked again ({scrub(e)[:120]})", "WARN", p["id"])
             return []
+        times = shot_times(script, v)
         matched = []
         for si in todo_shots:
             want = set(_shot_line_idxs(old_shots[si], si, len(paper_all)))
-            cand = next((s for s in new or () if isinstance(s, dict) and set(_shot_line_idxs(s, len(matched), len(paper_all))) == want), None)
+            cand = next((s for s in new or () if isinstance(s, dict)
+                         and (s.get("t0"), s.get("t1")) == (old_shots[si].get("t0"), old_shots[si].get("t1"))
+                         and set(_shot_line_idxs(s, si, len(paper_all))) == want), None)
             if cand is not None:
-                matched.append((si, cand))
+                matched.append((si, dict(cand, n=old_shots[si].get("n", si + 1))))
         if not matched:
             return []
-        for si, cand in matched:
-            painted["shots"][si] = cand
-        if wd:
-            _dump(p, script, wd)      # the paid shots are kept before they are planned again
-        times = shot_times(script, v)
         changed = []
         for si, cand in matched:
             dur = float(times[si][1] - times[si][0]) if si < len(times) else float(cand.get("secs") or 2.0)
@@ -858,8 +893,9 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None):
             plans = painted.setdefault("plans", [])
             while len(plans) <= si:
                 plans.append(None)
-            if plan != plans[si]:
+            if plan != plans[si] or cand != old_shots[si]:
                 plans[si] = plan
+                painted["shots"][si] = cand
                 changed += [li for li in _shot_line_idxs(cand, si, len(paper_all)) if li in todo]
                 if wd:
                     _dump(p, script, wd)
@@ -1231,7 +1267,7 @@ def fetch_fields(script, wd, p=None):
     return fields
 
 
-def film(p, script, v, wd, share=None, store=True):
+def film(p, script, v, wd, share=None, store=True, kept=None):
     """The silent film from the painted plans, at comicstage.out_fps()'s rate: one file a segment, kept and not drawn twice (its fingerprint is its name), each kept at once on the store; share=(k, n) draws only machine k's segments and joins nothing."""
     out = os.path.join(wd, "silent.mp4")
     parts = out + ".scenes"
@@ -1241,22 +1277,28 @@ def film(p, script, v, wd, share=None, store=True):
     if not segs:
         raise RuntimeError("no painted segments to draw: the painted plan is empty")
     voice = _voice_data(wd, v)
+    kept = kept or {}
+    safe_shots = {}
     mine = list(range(len(segs))) if share is None else sorted(shares(script, v, share[1])[share[0]])
     for idx in mine:
         dest = os.path.join(parts, names[idx])
         if os.path.isfile(dest):
             LAST["kept"].append(idx)
+            note = kept.get(f"pscene{idx:03d}") or {}
+            if note.get("file") == names[idx] and note.get("fallback"):
+                safe_shots[segs[idx]["shot"]] = note["fallback"]
             continue
-        try:
-            _draw_segment(segs[idx], dest, wd, voice)
-        except Exception as e:
-            log(f"a painted shot could not be drawn ({scrub(e)[:140]}): the safe shot is drawn", "WARN")
-            safe = dict(segs[idx], plan=_safe_segment_plan(segs[idx], script, v, wd))
-            _draw_segment(safe, dest, wd, voice)
+        fallback = _draw_with_fallback(segs[idx], dest, wd, script, v, voice)
+        if fallback:
+            safe_shots[segs[idx]["shot"]] = fallback
+            log(f"a painted shot could not be drawn ({fallback}): the safe shot is drawn", "WARN")
         LAST["drawn"].append(idx)
         if p and store:
             from whatifs import setfilm as SF
-            SF._store(p, f"pscene{idx:03d}", wd, [os.path.join("silent.mp4.scenes", names[idx])], {"file": names[idx], "shot": segs[idx]["shot"]})
+            note = {"file": names[idx], "shot": segs[idx]["shot"]}
+            if fallback:
+                note["fallback"] = fallback
+            SF._store(p, f"pscene{idx:03d}", wd, [os.path.join("silent.mp4.scenes", names[idx])], note)
     if share is not None:
         return ""
     paths = [os.path.join(parts, n) for n in names]
@@ -1267,6 +1309,10 @@ def film(p, script, v, wd, share=None, store=True):
     with open(lst, "w", encoding="utf-8", newline="\n") as f:
         f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in paths))
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy", "-an", "-movflags", "+faststart", out], check=True, timeout=900)
+    if p and safe_shots:
+        from whatifs import comicfilm as CF
+        shot, reason = next(iter(safe_shots.items()))
+        CF._away(p, "painted_safe", f"The long film '{p.get('title') or p['id']}' used a safe shot in place of {len(safe_shots)} planned painted shot(s). Shot {shot + 1}: {reason}.", at_once=True)
     return out
 
 
@@ -1278,17 +1324,22 @@ def _part_init():
     _cv2.setNumThreads(1)          # one process a processor, each with one cv2 thread: the processes are the parallelism
 
 
+def _draw_with_fallback(seg, dest, wd, script, v, voice):
+    try:
+        _draw_segment(seg, dest, wd, voice)
+    except Exception as e:
+        _draw_segment(dict(seg, plan=_safe_segment_plan(seg, script, v, wd)), dest, wd, voice)
+        return scrub(e)[:140] or type(e).__name__
+    return ""
+
+
 def _part_task(task):
-    """One segment in a worker (the safe shot on a failure): (idx, ok, fault)."""
+    """One segment in a worker: (idx, ok, original fault if a safe shot was used)."""
     global _PART_VOICE
     idx, seg, dest, wd, script, v = task
     if _PART_VOICE is None: _PART_VOICE = _voice_data(wd, v)      # a spawned worker loads the voice once, on its first segment
     try:
-        try:
-            _draw_segment(seg, dest, wd, _PART_VOICE)
-        except Exception:
-            _draw_segment(dict(seg, plan=_safe_segment_plan(seg, script, v, wd)), dest, wd, _PART_VOICE)
-        return idx, True, ""
+        return idx, True, _draw_with_fallback(seg, dest, wd, script, v, _PART_VOICE)
     except Exception as e:
         return idx, False, scrub(e)[:140]
 
@@ -1316,7 +1367,10 @@ def part(p, script, v, wd, k):
             return
         if p:
             from whatifs import setfilm as SF
-            SF._store(p, f"pscene{idx:03d}", wd, [os.path.join("silent.mp4.scenes", names[idx])], {"file": names[idx], "shot": segs[idx]["shot"]})
+            note = {"file": names[idx], "shot": segs[idx]["shot"]}
+            if err:
+                note["fallback"] = err
+            SF._store(p, f"pscene{idx:03d}", wd, [os.path.join("silent.mp4.scenes", names[idx])], note)
         made += 1
 
     tasks = [(i, segs[i], os.path.join(parts, names[i]), wd, script, v) for i in missing]

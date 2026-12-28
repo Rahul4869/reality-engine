@@ -368,7 +368,7 @@ def sound(shots, purse, ask=None, paper=None):
                     continue
                 if not (-1e-9 <= float(t) <= secs + 1e-9):
                     continue
-                hits.append({"t": round(float(t), 3), "what": what})
+                hits.append({"t": round(float(s2.get("t0") or 0) + float(t), 3), "what": what})
                 if len(hits) == 3:
                     break
             if hits or (not x["hits"] and not _deed_shot(s2)):

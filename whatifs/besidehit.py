@@ -244,6 +244,11 @@ def _peak(script, v):
     try:
         from whatifs import paintfilm as PF
         got = PF.strongest(script or {}, v)
+        if PF.is_painted(script) and isinstance(got, int):
+            times = PF.shot_times(script, v)
+            if 0 <= got < len(times):
+                start, end = times[got]
+                return (start + end) / 2
         if isinstance(got, dict):
             for k in ("seconds", "strongest", "at"):
                 if got.get(k) is not None: return max(0.0, float(got[k]))
