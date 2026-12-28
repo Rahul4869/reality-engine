@@ -234,9 +234,41 @@ def stage(P, folder):
     return [layer(x, folder, P["w"], P["h"]) for x in P["layers"]]
 
 
+def held_of(P):
+    """The held breath of a plan in seconds: its own held, or the old tremble of papers already written, on the plan, a cut or a layer."""
+    vals = []
+    def add(d):
+        if isinstance(d, dict):
+            for k in ("held", "tremble"):
+                v = d.get(k)
+                if isinstance(v, (int, float)) and not isinstance(v, bool): vals.append(float(v))
+    def visit(d):
+        add(d)
+        for L in (d or {}).get("layers") or []:
+            add(L)
+            if isinstance(L, dict):
+                for q in L.get("poses") or []: add(q)
+        for c in (d or {}).get("cuts") or []:
+            if isinstance(c, dict):
+                add(c)
+                for L in c.get("layers") or []:
+                    add(L)
+                    if isinstance(L, dict):
+                        for q in L.get("poses") or []: add(q)
+    visit(P)
+    return max(vals) if vals else 0.0
+
+
 def draw(P, layers, n):
-    if P.get("cuts"): i = sum(c["t0"] <= n / P["fps"] + 1e-6 for c in P["cuts"]) - 1; Q = view(P, i); im = draw(Q, layers[i], n); q = Q.get("look"); return closer(im, keyed(q, n / P["fps"]) if isinstance(q[0], list) else q, P["w"], P["h"]) if q else im
-    w, h, t = P["w"], P["h"], n / P["fps"]; T = P.get("span", [0, P["secs"]]); u = (t - T[0]) / max(1e-6, T[1] - T[0]); C = P.get("cam", {}); e = 1 - (1 - u) ** 2 if C.get("ease") == "out" else float(smooth(u)) if C.get("ease") == "io" else u; z = C.get("push", [1.03, 1.12]); z = z[0] + (z[1] - z[0]) * e; sl = np.array(C.get("slide", [0, 0]), float) * e; at = C.get("at", [.5, .5]); X, Y = _grid2(w, h); out = np.zeros((h, w, 3), np.float32); shut = shut_at(P, t); R = P.get("rain"); front = None
+    raw = n / P["fps"]; held = max(0.0, held_of(P))
+    t = 0.0 if raw < held else 2 * (raw - held) if raw < 2 * held else raw      # the picture stands, catches up, and is on its word again
+    if P.get("cuts"):
+        i = sum(c["t0"] <= t + 1e-6 for c in P["cuts"]) - 1; Q = dict(view(P, i))
+        for k in ("held", "tremble"): Q.pop(k, None)
+        Q["layers"] = []
+        im = draw(Q, layers[i], round(t * P["fps"])); q = Q.get("look")
+        return closer(im, keyed(q, t) if isinstance(q[0], list) else q, P["w"], P["h"]) if q else im
+    w, h = P["w"], P["h"]; T = P.get("span", [0, P["secs"]]); u = (t - T[0]) / max(1e-6, T[1] - T[0]); C = P.get("cam", {}); e = 1 - (1 - u) ** 2 if C.get("ease") == "out" else float(smooth(u)) if C.get("ease") == "io" else u; z = C.get("push", [1.03, 1.12]); z = z[0] + (z[1] - z[0]) * e; sl = np.array(C.get("slide", [0, 0]), float) * e; at = C.get("at", [.5, .5]); X, Y = _grid2(w, h); out = np.zeros((h, w, 3), np.float32); shut = shut_at(P, t); R = P.get("rain"); front = None
     for j, L in enumerate(layers):
         if P.get("soft") and j == P["soft"][0]: out = _blurq(out, P["soft"][1] * w)
         if isinstance(L, dict): from whatifs.skyfx import PIECES; out = PIECES[L["piece"]](out, valued(L, t), t).astype(np.float32); continue

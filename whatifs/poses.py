@@ -8,6 +8,7 @@ import cv2, numpy as np
 from whatifs import paintlive as PL
 
 STEP = 1 / 240
+SETTLE_S, WIND_S = 0.25, 5 / 60
 
 
 def centre(a): m = a / max(1e-6, a.sum()); return [float((m.sum(0) * np.arange(a.shape[1])).sum() / a.shape[1]), float((m.sum(1) * np.arange(a.shape[0])).sum() / a.shape[0])]
@@ -23,7 +24,7 @@ class Acts:
         self.L = L; self.w, self.h = w or h * 16 / 9, h; self.P = []; last = None
         self.stride = L.get("stride") if isinstance(L.get("stride"), dict) else ({} if L.get("stride") is True or any(isinstance(q, dict) and q.get("stride") for q in L.get("poses") or []) else None)
         for q in L["poses"]:
-            q = {"t": 0, "take": .14, "wind": .14, "hop": 0, "lean": 1, "size": .7, "foot": [.5, .97], **(last and {"to": last["to"], "size": last["size"]} or {}), **q}; q["layer"] = PL.Layer({**q, "fit": q["size"] * h * 1.2, "fields": q.get("fields", []) + [{"kind": "late", **f} for f in q.get("late", [])]}, folder); self.P.append(q); last = q
+            q = {"t": 0, "take": .14, "wind": WIND_S, "hop": 0, "lean": 1, "size": .7, "foot": [.5, .97], **(last and {"to": last["to"], "size": last["size"]} or {}), **q}; q["layer"] = PL.Layer({**q, "fit": q["size"] * h * 1.2, "fields": q.get("fields", []) + [{"kind": "late", **f} for f in q.get("late", [])]}, folder); self.P.append(q); last = q
         for a, b in zip(self.P, self.P[1:]):
             d = np.array([(b["to"][0] - a["to"][0]) * self.w, (b["to"][1] - a["to"][1]) * h]); D = float(np.hypot(*d)); v = np.array(b.get("dir") or (d if D > 1 else [0, 1]), float); b["D"], b["v"] = D, v / np.hypot(*v); b["go"] = D > .02 * self.w
         for q in self.P: L2 = q["layer"]; k = q["size"] * h / L2.h; m = np.array(q.get("mass") or centre(L2.a)); L2.mass = m; q["off"] = (m * [L2.w, L2.h] - np.array(q["foot"]) * [L2.w, L2.h]) * k * [-1 if q.get("flip") else 1, 1]; q["sum"] = q["off"] + [q["to"][0] * self.w, q["to"][1] * h]
@@ -56,7 +57,10 @@ class Acts:
         def far(b): return (min(.035 * W, .12 * b["D"] + .008 * W) * b["lean"]) if b["go"] else .010 * W * b["lean"]
         def rest(b, t):
             x = t - b["t"]
-            return (0, 1) if x < 0 or "v" not in b or b.get("flow") and not b.get("land") else (2 * .85 * far(b) * b["v"][0] * math.exp(-7 * x) * math.cos(2 * math.pi * 2.6 * x), 1 - (.12 if b["go"] or b["hop"] else .06) * math.exp(-7.5 * x) * math.sin(2 * math.pi * 2.9 * x))
+            if x < 0 or x >= SETTLE_S or "v" not in b or b.get("flow") and not b.get("land"): return (0, 1)
+            env = 1 - (x / SETTLE_S) ** 4
+            return (2 * .85 * far(b) * b["v"][0] * math.exp(-7 * x) * math.cos(2 * math.pi * 2.6 * x) * env,
+                    1 - (.12 if b["go"] or b["hop"] else .06) * math.exp(-7.5 * x) * math.sin(2 * math.pi * 2.9 * x) * env)
         for a, b in zip(self.P, self.P[1:]):
             go = b["t"] - b["take"]
             if b.get("flow"):

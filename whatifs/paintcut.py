@@ -664,7 +664,7 @@ def _build_plan(shot, fields, folder):
              "layers": copy.deepcopy(shot.get("layers") or []),
              "camera": shot.get("camera") if shot.get("camera") in _PP.CAMERAS else "push",
              "words": _speaker(shot)}
-    for k in ("size", "tremble", "light", "blink"):
+    for k in ("size", "held", "tremble", "light", "blink"):
         if k in shot: built[k] = copy.deepcopy(shot[k])
     return _PP.plan(built, _pp_files(shot, fields, folder))
 

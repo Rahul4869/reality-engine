@@ -381,9 +381,22 @@ def _size_of(shot):
     return None
 
 
+def _holds(*ds):
+    out = {}
+    for d in ds:
+        if not isinstance(d, dict): continue
+        if "held" in d: out["held"] = d["held"]
+        if "tremble" in d:
+            out["tremble"] = d["tremble"]
+            out.setdefault("held", d["tremble"])
+    return out
+
+
 def _tremble(shot):
-    vals = [shot.get("tremble")] + [l.get("tremble") for l in shot.get("layers") or []]
-    nums = [float(v) for v in vals if isinstance(v, (int, float))]
+    vals = []
+    for d in (shot, *(shot.get("layers") or [])):
+        if isinstance(d, dict): vals += [d.get("held"), d.get("tremble")]
+    nums = [float(v) for v in vals if isinstance(v, (int, float)) and not isinstance(v, bool)]
     return max(nums) if nums else 0.0
 
 
@@ -531,6 +544,10 @@ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=No
     if isinstance(v.get("size"), str) and v["size"] not in SIZES: F.append(f"shot {n}: {tag}size '{v['size']}' is not in the menu")
     if v.get("camera") not in CAMERAS: F.append(f"shot {n}: {tag}camera '{v.get('camera')}' is not in the menu")
     own_text = " ".join([str(words or "")] + [str(v.get(k) or "") for k in ("say", "seen", "text", "line", "words", "who", "speaker") if isinstance(v.get(k), str)])
+    for l in layers:
+        if isinstance(l, dict):
+            for msg in PS.layer_motion_faults(l, own_text):
+                F.append(f"shot {n}: {tag}{msg}")
     if _run_hit(own_text) and not FREE_RE.search(own_text):
         for l in layers:
             if not isinstance(l, dict) or "stride" in l: continue
@@ -602,8 +619,29 @@ def _cut_faults(shot, n, start0):
     return F
 
 
+def _held_faults(s, n, start):
+    """A held shot stands and then catches up, so its first two held breaths take no cut, pose change or hit: one mend line, never a hold."""
+    views = views_of(s); first = views[0] if views and isinstance(views[0], dict) else s
+    free = 2 * max(_tremble(s), _tremble(first))
+    if free <= 0: return []
+    def num(v): return isinstance(v, (int, float)) and not isinstance(v, bool)
+    at = []
+    cuts = s.get("cuts")
+    if isinstance(cuts, list) and cuts and isinstance(cuts[0], dict) and num(cuts[0].get("secs")): at.append(float(cuts[0]["secs"]))
+    secs = first.get("secs") if num(first.get("secs")) else s.get("secs")
+    for l in first.get("layers") or []:
+        if not isinstance(l, dict) or not isinstance(l.get("poses"), list): continue
+        whens = l.get("when") if isinstance(l.get("when"), list) else []
+        for i in range(1, len(l["poses"])):
+            if i < len(whens) and num(whens[i]): at.append(float(whens[i]))
+            elif num(secs): at.append(i * float(secs) / len(l["poses"]))
+    at += [float(h["t"]) - float(start) for h in (s.get("hits") if isinstance(s.get("hits"), list) else []) if isinstance(h, dict) and num(h.get("t"))]
+    if not any(-1e-9 <= t < free - 1e-9 for t in at): return []
+    return [f"shot {n}: its picture is held and then catches up: no cut, pose change or hit in its first {free:g} s"]
+
+
 def shot_faults(raw, paper, sheets_list):
-    """What painted shots as written break, each line "shot n: ..." for the one mend round: seconds, unknown fields, poses (a figure's, or neighbouring fields of a move sheet each with its own time), pieces, cameras, paths and sizes, cuts too long for their minute, hits outside the closed sound names or outside the shot, a shot that neither acts nor reacts, a long shot with no second pose, piece or camera change, neighbours of one main field and size, a hero order with no trembling half second after it, and a figure with no place behind it."""
+    """What painted shots as written break, each line "shot n: ..." for the one mend round: seconds, unknown fields, poses (a figure's, or neighbouring fields of a move sheet each with its own time), pieces, cameras, paths and sizes, cuts too long for their minute, hits outside the closed sound names or outside the shot, a shot that neither acts nor reacts, a long shot with no second pose, piece or camera change, neighbours of one main field and size, a hero order with no held half second after it, and a figure with no place behind it."""
     rows = _paper_shots(paper); rows_by = {r["n"]: r for r in rows}; _by, kind, sheet_of = _field_maps(sheets_list); sheet_by, index_of = _pose_maps(sheets_list); F = []
     if not isinstance(raw, list): return ["the shots are no list"]
     shots = sorted([s for s in raw if isinstance(s, dict)], key=lambda s: s.get("n") if isinstance(s.get("n"), int) else 0)
@@ -615,6 +653,7 @@ def shot_faults(raw, paper, sheets_list):
         F += _cut_faults(s, n, film_t)
         t1 = film_t + float(secs) if isinstance(secs, (int, float)) and not isinstance(secs, bool) else None
         F += _hits_faults(s, n, film_t, t1, require=True)
+        F += _held_faults(s, n, film_t)
         views = views_of(s); first_acts = None
         for vi, v in enumerate(views):
             if not isinstance(v, dict):
@@ -632,8 +671,8 @@ def shot_faults(raw, paper, sheets_list):
                         if isinstance(f, str) and sheet_of.get(f): last_shown[sheet_of[f]] = f
             prev_view, prev_n = v, n
             if isinstance(v.get("secs"), (int, float)) and not isinstance(v.get("secs"), bool): film_t += float(v["secs"])
-        if prev_shot is not None and prev_shot.get("n") in orders and not (_tremble(views[0] if views else s) >= 0.5 and not first_acts):
-            F.append(f"shot {n}: after the hero order in shot {prev_shot.get('n')}, nothing but trembling for half a second")
+        if prev_shot is not None and prev_shot.get("n") in orders and not (max(_tremble(s), _tremble(views[0] if views else s)) >= 0.5 and not first_acts):
+            F.append(f"shot {n}: after the hero order in shot {prev_shot.get('n')}, nothing but a held breath for half a second: the picture stands still (held 0.5 is missing; old papers say tremble)")
         prev_shot = s
     return F
 
@@ -643,7 +682,7 @@ def _norm_cut(c):
     if not isinstance(c.get("secs"), (int, float)) or isinstance(c.get("secs"), bool): raise ValueError("a cut has no secs")
     if not isinstance(c.get("layers"), list) or not c["layers"]: raise ValueError("a cut has no layers")
     return {"secs": float(c["secs"]), "layers": copy_layers(c["layers"]), "camera": c.get("camera"),
-            **({"size": c["size"]} if "size" in c else {}), **({"tremble": c["tremble"]} if "tremble" in c else {})}
+            **({"size": c["size"]} if "size" in c else {}), **_holds(c)}
 
 
 def _check_layer_tables(layers, n):
@@ -660,6 +699,11 @@ def _read_shots(d, paper):
         if not isinstance(s, dict): raise ValueError("a shot is no table")
         if not isinstance(s.get("n"), int) or isinstance(s.get("n"), bool): raise ValueError("a shot has no number")
         cuts = [_norm_cut(c) for c in s["cuts"]] if isinstance(s.get("cuts"), list) and s.get("cuts") else None
+        if cuts:
+            hs = _holds(s)
+            if hs:
+                for c in cuts:
+                    if not _holds(c): c.update(hs)
         secs = s.get("secs")
         if not isinstance(secs, (int, float)) or isinstance(secs, bool): secs = sum(c["secs"] for c in cuts) if cuts else None
         if secs is None: raise ValueError(f"shot {s.get('n')}: secs is no number")
@@ -672,7 +716,7 @@ def _read_shots(d, paper):
                     "words": s.get("words") if isinstance(s.get("words"), str) else "",
                     "hits": copy_layers(s["hits"]) if isinstance(s.get("hits"), list) else [],
                     **({"cuts": cuts} if cuts else {}),
-                    **({"size": s["size"]} if "size" in s else {}), **({"tremble": s["tremble"]} if "tremble" in s else {}), **({"light": s["light"]} if "light" in s else {})})
+                    **({"size": s["size"]} if "size" in s else {}), **_holds(s), **({"light": s["light"]} if "light" in s else {})})
     want = [r["n"] for r in rows]
     if sorted(s["n"] for s in out) != want: raise ValueError(f"the shots are not one a script shot ({', '.join(map(str, want))})")
     return sorted(out, key=lambda s: s["n"])
@@ -693,7 +737,7 @@ def shots_system(sheets_list):
              'A shot may instead hold "cuts": two or three views of one moment, each {"secs", "layers", "camera", "size"}, sharing the shot seconds and sound. Every shot says hits.')
     return CW._prompt("STEP: THE PAINTED SHOTS. Give one shot for each shot of the script, secs 1.5 to 7. Every shot acts (poses, a piece, a thing on its path) or reacts (a face, or an alive figure in a new field of its being). "
                       "No shot over 4 s without a second pose, a piece or a camera change. No two neighbours with the same main field and the same size. "
-                      "After an order spoken by the hero, the next shot holds nothing but trembling for half a second (\"tremble\": 0.5 on its alive layer). A place stands behind every figure unless a piece covers the whole picture (\"cover\": true). "
+                      "After an order spoken by the hero, the next shot holds its breath for half a second: everything in the picture and the camera stand still, no shaking (\"held\": 0.5 on that shot). A place stands behind every figure unless a piece covers the whole picture (\"cover\": true). "
                       + CW.sounds_order() + "\n"
                       + menu() + "\nTHE SHEETS\n" + "\n".join(lines) + "\n" + shape, CW.ONLY_JSON)
 
@@ -734,15 +778,14 @@ def _safe_shot(row, sheets_list, secs_hint=None, follows_order=False):
         used_stride = True
     elif alive_field:
         alive = {"alive": alive_field, "size": "waist" if _run_hit(row_text) else "whole", "at": "centre"}
-        if follows_order: alive["tremble"] = 0.5
         layers.append(alive)
     elif face_field:
         face = {"face": face_field, "speaks": False}
-        if follows_order: face["tremble"] = 0.5
         layers.append(face)
     secs = secs_hint if isinstance(secs_hint, (int, float)) else row.get("secs") if isinstance(row.get("secs"), (int, float)) else 3
     camera = "still" if used_stride else ("slide" if _run_hit(row_text) and alive_field else "push")
-    return {"n": row.get("n"), "secs": round(min(7.0, max(1.5, float(secs))), 3), "layers": layers, "camera": camera, "words": _speaker(row), "light": True, "hits": []}
+    return {"n": row.get("n"), "secs": round(min(7.0, max(1.5, float(secs))), 3), "layers": layers, "camera": camera, "words": _speaker(row), "light": True, "hits": [],
+            **({"held": 0.5} if follows_order else {})}
 
 
 # ------------------------------------------------------------------ the clock: shots over the voiced film's time
@@ -918,9 +961,7 @@ def _safe_clock_shot(group, rows, times, sheets_list, follows_order=False, act=F
     hits = [h for h in _derived_hits(idxs, rows, times) if float(group["t0"]) - 1e-9 <= h["t"] <= float(group["t1"]) + 1e-9]
     shot = {"n": 0, "lines": [rows[i].get("n", i + 1) for i in idxs], "t0": float(group["t0"]), "t1": float(group["t1"]), "secs": secs,
             "layers": layers, "camera": "still" if used_stride else ("slide" if run_hit else "push"), "words": _speaker(grows[0]) if grows else "", "hits": hits}
-    if follows_order:
-        shot["tremble"] = 0.5
-        if main_at < len(layers): layers[main_at] = dict(layers[main_at], tremble=0.5)
+    if follows_order: shot["held"] = 0.5
     return shot
 
 
@@ -937,6 +978,11 @@ def _read_clock_shots(d, rows, times, line_idxs, n_start):
         if not isinstance(t0, (int, float)) or isinstance(t0, bool) or not isinstance(t1, (int, float)) or isinstance(t1, bool):
             raise ValueError(f"shot {s.get('n')}: t0 and t1 are no seconds")
         cuts = [_norm_cut(c) for c in s["cuts"]] if isinstance(s.get("cuts"), list) and s.get("cuts") else None
+        if cuts:
+            hs = _holds(s)
+            if hs:
+                for c in cuts:
+                    if not _holds(c): c.update(hs)
         layers = s.get("layers") if isinstance(s.get("layers"), list) and s.get("layers") else (cuts[0]["layers"] if cuts else None)
         if not layers: raise ValueError(f"shot {s.get('n')}: layers are empty")
         _check_layer_tables(layers, s.get("n"))
@@ -948,13 +994,13 @@ def _read_clock_shots(d, rows, times, line_idxs, n_start):
                     "words": s.get("words") if isinstance(s.get("words"), str) else "",
                     **({"hits": copy_layers(s["hits"])} if "hits" in s else {}),
                     **({"cuts": cuts} if cuts else {}),
-                    **({"size": s["size"]} if "size" in s else {}), **({"tremble": s["tremble"]} if "tremble" in s else {}),
+                    **({"size": s["size"]} if "size" in s else {}), **_holds(s),
                     **({"light": s["light"]} if "light" in s else {})})
     return sorted(out, key=lambda s: (s["t0"], s["n"]))
 
 
 def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=None, interval=None, line_idxs=None, n_start=1, prev_shot=None, with_look=True):
-    """What clock shots as written break, each line "shot n: ...": coverage of the film's time without a gap or overlap in order, secs against t0/t1, a shot covering more than a line, part of a long line or two short lines, a long line taken whole, hits missing, outside the shot or outside our sound names, cuts too long for their minute, the layer laws, a strike/climax/moment line with no move or poses, an order with no trembling half second at its end, a shot showing a third thing its lines do not say or leave unsaid, and (for the whole film) the whole look under its floors."""
+    """What clock shots as written break, each line "shot n: ...": coverage of the film's time without a gap or overlap in order, secs against t0/t1, a shot covering more than a line, part of a long line or two short lines, a long line taken whole, hits missing, outside the shot or outside our sound names, cuts too long for their minute, the layer laws, a strike/climax/moment line with no move or poses, an order with no held breath half a second at its end, a shot showing a third thing its lines do not say or leave unsaid, and (for the whole film) the whole look under its floors."""
     rows = _paper_shots(paper)
     if times is None: times = _line_times(rows, clock)
     _by, kind, sheet_of = _field_maps(sheets_list); sheet_by, index_of = _pose_maps(sheets_list); F = []
@@ -1012,6 +1058,7 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
         covered += [i for i in idxs if i in want_idxs]
         F += _hits_faults(s, n, float(t0), float(t1), require=True)
         F += _cut_faults(s, n, float(t0))
+        F += _held_faults(s, n, float(t0))
         has_cuts = isinstance(s.get("cuts"), list) and bool(s.get("cuts"))
         for vi, v in enumerate(views_of(s)):
             if not isinstance(v, dict):
@@ -1034,7 +1081,7 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
             if not has_poses and not has_move:
                 F.append(f"shot {n}: a strike, climax or moment line gets a move sheet or poses")
         if any(rows[i].get("n") in orders for i in idxs if 0 <= i < len(rows)) and _tremble(s) < 0.5:
-            F.append(f"shot {n}: an order spoken aloud ends on a half second in which only the picture trembles (tremble 0.5 is missing)")
+            F.append(f"shot {n}: an order spoken aloud ends on a held breath of half a second: the picture stands still (held 0.5 is missing; old papers say tremble)")
         blob = " ".join(_texts(r) + " " + str(r.get("who") or "") + " " + str(r.get("place") or "") + " " + " ".join(_line_sounds(r)) for r in grows).lower()
         toks = {w for w in re.findall(r"[a-z0-9]+", blob) if len(w) >= 3}
         if grows and blob.strip():
@@ -1065,8 +1112,8 @@ shot_clock_faults = clock_shot_faults
 
 def _clock_system(sheets_list):
     return (shots_system(sheets_list) + "\nSTEP: THE CLOCK. Each line has t0 and t1 from the voices. A shot covers one line, part of a long line, or two short lines, never more. "
-            "Shots cover the film's time from its first second to the last line's end without a gap, in order, to the picture. An order spoken aloud ends on a half second in which only the picture trembles "
-            "(\"tremble\": 0.5). A shot shows what its lines say or leave unsaid, never a third thing. A strike, climax or moment line gets poses from a move sheet or a figure sheet. "
+            "Shots cover the film's time from its first second to the last line's end without a gap, in order, to the picture. An order spoken aloud ends on a held breath of half a second: everything in the picture and the camera stand still, no shaking "
+            "(\"held\": 0.5 on that shot). A shot shows what its lines say or leave unsaid, never a third thing. A strike, climax or moment line gets poses from a move sheet or a figure sheet. "
             "Every shot says hits, t in film seconds and what one sound name. Cuts share the shot's seconds and sound; no single view over 3.5 s in the first minute, 5 s after.\n")
 
 
@@ -1271,7 +1318,7 @@ def plan(shot, files, sheets_list=None):
         for c in shot["cuts"]:
             sub = {"n": shot.get("n"), "secs": c.get("secs"), "layers": c.get("layers"), "camera": c.get("camera"), "words": shot.get("words", ""),
                    **({"size": c["size"]} if "size" in c else ({"size": shot["size"]} if "size" in shot else {})),
-                   **({"tremble": c["tremble"]} if "tremble" in c else ({"tremble": shot["tremble"]} if "tremble" in shot else {})),
+                   **(_holds(c) if _holds(c) else _holds(shot)),
                    **({"light": c["light"]} if "light" in c else ({"light": shot["light"]} if "light" in shot else {})),
                    **({"hits": shot["hits"]} if isinstance(shot.get("hits"), list) else {})}
             out.append(plan(sub, files, sheets_list))
@@ -1354,7 +1401,6 @@ def plan(shot, files, sheets_list=None):
             layers.append(lay)
         elif "alive" in l:
             inf = info(l["alive"]); moves = []
-            if _tremble({"layers": [l]}) >= 0.5: moves.append({"kind": "pull", "at": _point(inf.get("chest")) or [.5, .5], "r": .3, "d": [.004, 0], "when": {"shake": 1.0}})
             hf = _hair_field(inf.get("hair"))
             layers.append(PS.living(pic(l["alive"]), near=l.get("near", .6), green=1 if ground(l["alive"]) == "green" else 0, magenta=1 if ground(l["alive"]) == "magenta" else 0,
                                     hair={k: v for k, v in hf.items() if k != "kind"} if hf else None,
@@ -1369,6 +1415,7 @@ def plan(shot, files, sheets_list=None):
                                     hair={k: v for k, v in hf.items() if k != "kind"} if hf else None,
                                     breath=_point(inf.get("chest")), eyes=inf.get("eyes") if isinstance(inf.get("eyes"), list) else [],
                                     size=_size_num(l.get("size", "face")), shift=_at_xy(l.get("at", "centre")), moves=moves))
+            if l.get("speaks") and mouth: layers[-1]["speaks"] = list(mouth)      # the one movement that may repeat faster than once a second (paintshot._mouth_talks)
         elif "thing" in l:
             inf = info(l["thing"]); d = PATHS.get(l.get("path"), None); moves = []
             if d: moves.append({"kind": "pull", "at": [.5, .5], "r": .3, "d": list(d), "when": {"t0": 0, "t1": float(shot.get("secs") or 0)}})
@@ -1378,9 +1425,10 @@ def plan(shot, files, sheets_list=None):
     if shot.get("camera") not in CAMERAS: raise ValueError(f"camera '{shot.get('camera')}' is not in the menu")
     light = shot.get("light")
     light_list = light if isinstance(light, list) else ([{"x0": .2, "x1": .8, "t0": 0, "t1": float(shot.get("secs") or 0), "w": .25, "top": [.5, 0.0], "col": [255, 240, 205], "k": .4}] if light else [])
+    held = _tremble(shot)
     P = PS.film(layers, secs=float(shot.get("secs")), camera=json.loads(json.dumps(CAMERAS[shot["camera"]][1])), light=light_list,
-                blink=shot.get("blink") if isinstance(shot.get("blink"), list) else ())
+                blink=shot.get("blink") if isinstance(shot.get("blink"), list) else (), held=held)
     if isinstance(shot.get("hits"), list): P["hits"] = copy_layers(shot["hits"])
     if isinstance(shot.get("t0"), (int, float)): P["t0"] = float(shot["t0"])
-    PS.check(P)
+    PS.check(P, words=_texts(shot))
     return P

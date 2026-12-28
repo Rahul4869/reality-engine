@@ -1,7 +1,7 @@
 """ONE SMALL LIBRARY FOR EVERY PAINTED SHOT: place, living, poses and the pieces of the sky, all by the second t, joined to one plan. See docs/CURRENT/SYSTEM.md."""
 # from whatifs.paintshot import *;  film([place("street.png"), piece("sky", ...), living("man.png", green=1, hair={...}, breath=[x, y], eyes=[...]), poses({...}, {...}), piece("hit", ...)], secs=3, camera={...}, light=[...], blink=[1.2])
 # python -m whatifs.paintshot PLAN.json OUT_FOLDER [from to | n,n,n]
-import sys
+import re, sys
 from whatifs.paintlive import layer, main                                                                     # noqa: F401
 from whatifs.skyfx import PIECES
 
@@ -41,16 +41,133 @@ def view(t, layers=None, camera=None, look=None, soft=None, sparks=None, light=N
     return {"t0": t, **{k: v for k, v in (("layers", layers), ("cam", camera), ("look", look), ("soft", soft), ("sparks", sparks), ("sweep", light), ("fine", fine)) if v is not None}}
 
 
-def film(layers, secs, camera=None, light=(), blink=(), shut=None, rain=None, sparks=(), shade=None, w=1920, h=1080, fps=60, cuts=()):
+def film(layers, secs, camera=None, light=(), blink=(), shut=None, rain=None, sparks=(), shade=None, w=1920, h=1080, fps=60, cuts=(), held=0):
     assert not cuts or cuts[0]["t0"] == 0 and all(a["t0"] < b["t0"] < secs for a, b in zip(cuts, cuts[1:])), "the first view starts at 0, the others follow in order"
-    return {**({"cuts": list(cuts)} if cuts else {}), "w": w, "h": h, "fps": fps, "secs": secs, "layers": list(layers), "cam": camera or {"push": [1.02, 1.08]}, "sweep": list(light), "sparks": list(sparks), "shut": shut or blinks(blink), **({"rain": rain} if rain else {}), **({"shade": shade} if shade else {})}
+    hd = float(held or 0)
+    return {**({"cuts": list(cuts)} if cuts else {}), "w": w, "h": h, "fps": fps, "secs": secs, "layers": list(layers), "cam": camera or {"push": [1.02, 1.08]}, "sweep": list(light), "sparks": list(sparks), "shut": shut or blinks(blink), **({"held": hd} if hd != 0 else {}), **({"rain": rain} if rain else {}), **({"shade": shade} if shade else {})}
 
 
-def check(P):
-    """Refuse a plan the reader cannot take, without drawing a frame: picture size and seconds, every layer a piece that exists, a picture, or at least two poses with a picture each, wave fields with the polygon that stands still, and a camera the reader knows."""
+SHIVER = re.compile(r"\b(shiver(?:s|ed|ing)?|trembl(?:e|es|ed|ing)|cold|freezing|fever(?:ish)?|fear(?:ful)?|afraid|scared|terrified)\b", re.I)
+
+
+def _word_text(v):
+    if isinstance(v, str): return v
+    if isinstance(v, dict): return " ".join(_word_text(x) for x in v.values())
+    if isinstance(v, (list, tuple)): return " ".join(_word_text(x) for x in v)
+    return str(v) if v is not None and not isinstance(v, (int, float, bool)) else ""
+
+
+def _shows_being(L):
+    if not isinstance(L, dict) or "piece" in L: return False
+    if any(k in L for k in ("poses", "path", "alive", "face", "stride")): return True
+    if "pic" not in L: return False
+    if any(k in L for k in ("lids", "dots", "shift", "green", "magenta", "mask", "speaks")): return True
+    return "near" not in L
+
+
+def _layer_field_list(L):
+    out = []
+    if isinstance(L, dict):
+        for k in ("fields", "moves"):
+            if isinstance(L.get(k), list): out += [f for f in L[k] if isinstance(f, dict)]
+        for q in L.get("poses") or []:
+            if isinstance(q, dict):
+                for k in ("fields", "moves"):
+                    if isinstance(q.get(k), list): out += [f for f in q[k] if isinstance(f, dict)]
+    return out
+
+
+def _offence(f, L):
+    kind = str(f.get("kind") or "")
+    wh = f.get("when") if isinstance(f.get("when"), dict) else {}
+    if "shake" in wh and wh["shake"] not in (0, None, False): return "shake"
+    if "shake" in f and f["shake"] not in (0, None, False): return "shake"
+    if isinstance(L, dict) and L.get("shake") not in (0, None, False): return "shake"
+    if kind in ("pull", "turn"):
+        for src in (wh, f):
+            v = src.get("f")
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and abs(float(v)) > 1.0 + 1e-9: return "fast"
+    return None
+
+
+def _duration(f):
+    for src in (f.get("when") if isinstance(f.get("when"), dict) else {}, f):
+        a, b = src.get("t0"), src.get("t1")
+        if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool) and b > a:
+            return float(b) - float(a)
+        h = src.get("hold")
+        if isinstance(h, (list, tuple)) and len(h) == 2 and all(isinstance(x, (int, float)) for x in h) and h[1] > h[0]:
+            return float(h[1]) - float(h[0])
+    for k in ("secs", "seconds", "duration", "s"):
+        v = f.get(k)
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0: return float(v)
+    return None
+
+
+def _shoulders_only(f):
+    for k in ("part", "only", "where", "body"):
+        v = str(f.get(k) or "").strip().lower()
+        if "shoulder" in v: return True
+    if f.get("shoulders") is True: return True
+    poly = f.get("in")
+    if isinstance(poly, list) and len(poly) >= 3 and all(isinstance(p, (list, tuple)) and len(p) == 2 and all(isinstance(z, (int, float)) for z in p) for p in poly):
+        ys = [float(p[1]) for p in poly]
+        if min(ys) >= 0.12 and max(ys) <= 0.90 and max(ys) - min(ys) <= 0.45: return True
+    at = f.get("at"); r = f.get("r")
+    if isinstance(at, (list, tuple)) and len(at) == 2 and all(isinstance(x, (int, float)) for x in at):
+        if r is None: small = True
+        elif isinstance(r, (list, tuple)):
+            rr = [float(x) for x in r if isinstance(x, (int, float))]
+            small = (len(rr) >= 2 and rr[0] <= .35 and rr[1] <= .22) or (not rr)
+        else: small = float(r or .2) <= .24
+        if 0.22 <= float(at[1]) <= 0.68 and small: return True
+    return False
+
+
+def _mouth_talks(L, f):
+    """A speaking mouth is no shaking: the layer says where it speaks, and the pull is that point's, small."""
+    m = L.get("speaks"); r = f.get("r")
+    return (isinstance(m, (list, tuple)) and str(f.get("kind")) == "pull" and list(f.get("at") or []) == list(m)
+            and isinstance(r, (int, float)) and r <= .12 + 1e-9 and _offence(f, None) == "fast")
+
+
+def _motion_faults(layers, words=""):
+    bad = []
+    for L in layers or []:
+        if not isinstance(L, dict) or not _shows_being(L): continue
+        for f in _layer_field_list(L):
+            k = None if _mouth_talks(L, f) else _offence(f, None)
+            if k: bad.append((L, f, k))
+        if L.get("shake") not in (0, None, False): bad.append((L, None, "shake"))
+    if not bad: return []
+    text = _word_text(words)
+    if len(bad) == 1 and SHIVER.search(text):
+        L, f, kind = bad[0]
+        if f is not None and _shoulders_only(f):
+            d = _duration(f)
+            if d is not None and d <= 0.6 + 1e-9:
+                return []
+    if any(k == "shake" for _L, _f, k in bad):
+        return ["a being shakes on screen: no layer that shows a being may shake; a head, hand or body moves only from one painted pose to the next, and no turn or pull repeats faster than once a second (only in cold, fever or fear may the shoulders shiver, once, at most 0.6 s)"]
+    return ["a being's turn or pull repeats faster than once a second: a head, hand or body moves only from one painted pose to the next; no turn or pull on a being repeats faster than once a second (only in cold, fever or fear may the shoulders shiver, once, at most 0.6 s)"]
+
+
+def layer_motion_faults(layer, words=""):
+    return _motion_faults([layer], words)
+
+
+def _held_ok(d, what):
+    if isinstance(d, dict) and "held" in d:
+        v = d["held"]
+        if not isinstance(v, (int, float)) or isinstance(v, bool) or v < 0: raise ValueError(f"{what} held is no non-negative number of seconds")
+
+
+def check(P, words=""):
+    """Refuse a plan the reader cannot take, without drawing a frame: picture size and seconds, every layer a piece that exists, a picture, or at least two poses with a picture each, wave fields with the polygon that stands still, a camera the reader knows, a held breath that is no negative number, and no shaking or fast-repeating turn or pull on a being (unless the row's own words say he shivers, once, on the shoulders only, at most 0.6 s)."""
     if not isinstance(P, dict): raise ValueError("the plan is not a table")
     for k in ("w", "h", "fps", "secs"):
         if not isinstance(P.get(k), (int, float)) or P[k] <= 0: raise ValueError(f"the plan's {k} is no positive number")
+    _held_ok(P, "the plan's")
     layers = P.get("layers")
     if not isinstance(layers, list) or not layers: raise ValueError("the plan has no layers")
     def point(v, what):
@@ -65,6 +182,7 @@ def check(P):
         if "piece" in L:
             if L["piece"] not in PIECES: raise ValueError(f"no piece {L['piece']}: {', '.join(PIECES)}")
         elif "poses" in L:
+            _held_ok(L, "a poses layer's")
             if not isinstance(L["poses"], list) or len(L["poses"]) < 2: raise ValueError("a poses layer needs at least two poses")
             if len(L["poses"]) > 8: raise ValueError("a poses layer holds at most eight pictures")
             for q in L["poses"]:
@@ -74,6 +192,7 @@ def check(P):
                 if "foot" in q: point(q["foot"], "a pose's foot")
                 fields(q.get("fields", []))
         elif "pic" in L:
+            _held_ok(L, "a picture layer's")
             if not isinstance(L["pic"], str) or not L["pic"]: raise ValueError("a picture layer has no pic")
             fields(L.get("fields", []))
             if not isinstance(L.get("lids", []), list) or any(not isinstance(e, dict) or not all(k in e for k in ("up", "low", "skin")) for e in L.get("lids", [])): raise ValueError("a lid is not up, low and skin")
@@ -87,6 +206,9 @@ def check(P):
     if P.get("shut") is not None:
         if not isinstance(P["shut"], list): raise ValueError("shut is no list")
         for k in P["shut"]: point(k, "a shut key")
+    w = " ".join([_word_text(words)] + [_word_text(P.get(k)) for k in ("words", "say", "text", "row", "row_words")])
+    bad = _motion_faults(layers, w)
+    if bad: raise ValueError(bad[0])
     return True
 
 
