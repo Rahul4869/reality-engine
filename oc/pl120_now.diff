@@ -1,0 +1,775 @@
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index 54a5b3bd..a8673dd7 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -614,6 +614,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/quietday.py | The quiet hours of the clock: a pass with nothing due is a light one, and pre-production's hourly look is part of the full one. |
+ | whatifs/reach.py | Impressions and thumbnail click-through per video per day from the YouTube Reporting API. |
+ | whatifs/reactions.py | Reaction moments: a short voiced reaction plus original code-drawn effects that amplify the feeling. |
++| whatifs/realbill.py | The real bill: on day 3 the month before's Cost_Log is laid beside a seller's own meter, and its plan factor is kept in a cell. |
+ | whatifs/release.py | The release sheet (Publishing, D9): every setting of every platform as data - who sets it, what it must be, how it is proven - one master file sent natively to YouTube Shorts, Instagram Reels and Facebook Reels, and a receipt for every row read back from the platform. |
+ | whatifs/remake.py | A film a judge refuses is made again, once: cut again from what is paid, or its topic told once more with the reason. |
+ | whatifs/render.py | The renderer: segments (parallax stills, crops, clips, graphics, particles) piped into FFmpeg, frame-accurate against the narration clock, with score and effects. |
+@@ -632,6 +633,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/scoreboard.py | The scoreboard: the Partner Program's own numbers every morning, each beside the pace its bar needs. |
+ | whatifs/scout.py | The weekly tool scout: new models, prices and deprecations from the fal catalog and Artificial Analysis. |
+ | whatifs/seedbook.py | The seed: 30 measured-pattern Short topics loaded once onto the premise bench as priors, through every gate a topic passes today. |
++| whatifs/sellerprices.py | The price pages of Anthropic and our voice seller, read once a week under Google's price laws. |
+ | whatifs/sellers.py | STAGE 1 D4: the ONE door a form-D Short buys a picture or a clip through - the sample-maker's kinds, the money door first, the Cost_Log row by its state. |
+ | whatifs/seo.py | The words next to a story Short (X_SEO, 23 Dec 2026), every Short's caption file, the weekly typed search words and, off by default, the channel's own words. |
+ | whatifs/setfilm.py | THE LONG FILM OF A SET: wide, drawn, voiced and scored by the story road's own parts, over as many jobs as it needs; its money, its film file and its way to the public. |
+diff --git a/tests/test_realbill_29dec.py b/tests/test_realbill_29dec.py
+new file mode 100644
+index 00000000..810a69a6
+--- /dev/null
++++ b/tests/test_realbill_29dec.py
+@@ -0,0 +1,67 @@
++"""The real bill (29 Dec 2026): on day 3 the month before's Cost_Log is laid beside the seller's own meter,
++the factor real/book is held to 0.6..1.4 in a cell, and the month's plan multiplies that provider's forecast."""
++import datetime as dt, importlib, json, sys
++import pytest
++from whatifs import core
++from whatifs.core import S
++
++UTC = dt.timezone.utc
++
++
++def at(t):
++    for m in [m for k, m in sys.modules.items() if k.startswith("whatifs") and hasattr(m, "now_utc")]:
++        m.now_utc = lambda t=t: t
++
++
++def T(y, m, d, h=6): return dt.datetime(y, m, d, h, tzinfo=UTC)
++
++
++def pay(month, provider, inr, usd=None):
++    core.store().append("Cost_Log", [{"ts": f"{month}-18T00:00:00Z", "episode_id": "EP1", "item": "llm", "provider": provider,
++                                      "inr": inr, "usd": "" if usd is None else usd, "basis": "measured"}])
++
++
++def test_day_three_lays_the_books_beside_fals_meter_and_keeps_the_clamped_factor(setting, monkeypatch):
++    from whatifs import realbill as RB, scout as SC
++    setting("USD_INR", "100")
++    pay("2027-01", "fal", 1000, 10.0)
++    pay("2027-01", "anthropic", 500, 5.0)
++    bal = {"v": 100.0}
++    monkeypatch.setattr(SC, "fal_balance", lambda: bal["v"])
++    at(T(2027, 1, 1)); RC = importlib.reload(RB); RC.run(T(2027, 1, 1))
++    bal["v"] = 86.0
++    at(T(2027, 1, 31)); RC.run(T(2027, 1, 31))
++    # day 2: nothing is decided yet
++    bal["v"] = 85.0
++    at(T(2027, 2, 2)); RC.run(T(2027, 2, 2))
++    assert S("REALBILL_FACTOR_FAL", float) == 1.0
++    # day 3: real spend = 100 - 86 = 14 USD, book = 10 USD -> 1.4
++    at(T(2027, 2, 3)); RC.run(T(2027, 2, 3))
++    assert S("REALBILL_FACTOR_FAL", float) == pytest.approx(1.4)
++    assert S("REALBILL_FACTOR_ANTHROPIC", float) == 1.0      # no readable meter: factor 1 plus a line
++    assert RC.factor("fal") == pytest.approx(1.4)
++    last = json.loads(S("REALBILL_LAST"))
++    assert last["month"] == "2027-01" and last["providers"]["fal"]["book_usd"] == pytest.approx(10.0)
++    cards = [r for r in core.store().rows("Owner_Actions") if "Anthropic" in str(r.get("text")) and "meter" in str(r.get("text"))]
++    assert cards, "no readable meter is said in one line"
++    # Reload and the next day: the same month is not run twice.
++    bal["v"] = 10.0
++    at(T(2027, 2, 4)); RC = importlib.reload(RB); RC.run(T(2027, 2, 4))
++    assert S("REALBILL_FACTOR_FAL", float) == pytest.approx(1.4)
++
++
++def test_without_a_meter_factor_is_one_and_the_plan_scales_that_providers_forecast(setting, monkeypatch):
++    from whatifs import realbill as RB, costguard as CG
++    setting("USD_INR", "100")
++    at(T(2027, 2, 3)); RC = importlib.reload(RB); RC.run(T(2027, 2, 3))
++    assert RC.factor("google") == 1.0 and RC.factor("anthropic") == 1.0 and RC.factor("fal") == 1.0
++    at(T(2027, 1, 10))
++    base = CG.month_lines(2, 2)
++    setting("REALBILL_FACTOR_ANTHROPIC", "1.4")
++    scaled = CG.month_lines(2, 2)
++    assert scaled[0]["usual_inr"] != base[0]["usual_inr"]
++    assert scaled[1]["usual_inr"] != base[1]["usual_inr"]
++    plan_base = CG.month_plan(2, 2, top=10**9)
++    setting("REALBILL_FACTOR_ANTHROPIC", "1.0")
++    plan_one = CG.month_plan(2, 2, top=10**9)
++    assert plan_base["planned_inr"] > plan_one["planned_inr"]
+diff --git a/tests/test_sellerprices_29dec.py b/tests/test_sellerprices_29dec.py
+new file mode 100644
+index 00000000..9a36bc67
+--- /dev/null
++++ b/tests/test_sellerprices_29dec.py
+@@ -0,0 +1,138 @@
++"""Seller price pages (29 Dec 2026): Anthropic's public price page and the voice seller's fal model pages, read
++weekly under Google's laws: a rise at once, a fall on two days, a deep fall by his tap, a bad page costs nothing
++and is told after three days."""
++import datetime as dt, json, os, sys
++import pytest
++from whatifs import core
++from whatifs.core import S
++
++UTC = dt.timezone.utc
++MON = dt.datetime(2026, 12, 28, 6, 0, tzinfo=UTC)
++NEXT_MON = dt.datetime(2027, 1, 4, 6, 0, tzinfo=UTC)
++OPUS = "claude" + "-" + "opus-5-5"
++SONNET = "claude" + "-" + "sonnet-5-5"
++HAIKU = "claude" + "-" + "haiku-5-5"
++V4 = "elevenlabs/tts/eleven-v4"
++TURBO = "elevenlabs/tts/eleven-v4-turbo"
++
++
++def at(t):
++    for m in [m for k, m in sys.modules.items() if k.startswith("whatifs") and hasattr(m, "now_utc")]:
++        m.now_utc = lambda t=t: t
++
++
++def anth_page(opus=None, sonnet=None, haiku=None):
++    o = opus or (4.0, 20.0, 5.0, 8.0, 0.4)
++    s = sonnet or (2.0, 10.0, 2.5, 4.0, 0.2)
++    h = haiku or (0.1, 0.5, 0.125, 0.2, 0.01)
++    def sec(name, v):
++        return (f"## {name}\n\n"
++                f"| Model | Input | 5m cache writes | 1h cache writes | Cache hits | Output |\n"
++                f"| --- | --- | --- | --- | --- | --- |\n"
++                f"| Claude | ${v[0]:g} / MTok | ${v[2]:g} / MTok | ${v[3]:g} / MTok | ${v[4]:g} / MTok | ${v[1]:g} / MTok |\n\n")
++    return "# Pricing\n\nBatch API: 50% of the standard price.\n\n" + sec("Claude Opus 5.5", o) + sec("Claude Sonnet 5.5", s) + sec("Claude Haiku 5.5", h)
++
++
++def fal_page(mid, price, unit="1000 characters"):
++    return ('<html><script>window.__DATA__={"endpointBilling":{"endpoint":"' + mid +
++            '","billing_unit":"' + unit + '","price":' + str(price) + ',"currency":"USD"}}</script></html>')
++
++
++def told(kind="scout_price"):
++    return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == kind]
++
++
++@pytest.fixture
++def seller(monkeypatch, setting):
++    from whatifs import drift as DR, models as M
++    setting("DRIFT_ON", "TRUE")
++    monkeypatch.setenv("ANTHROPIC_KEY", "made-up"); monkeypatch.setenv("FAL_KEY", "made-up")
++    core.store().replace("Models", [{"role": "opus", "provider": "anthropic", "model": OPUS, "chosen_at": "t"},
++                                    {"role": "sonnet", "provider": "anthropic", "model": SONNET, "chosen_at": "t"},
++                                    {"role": "haiku", "provider": "anthropic", "model": HAIKU, "chosen_at": "t"}])
++    core.store().replace("Settings", [r for r in core.store().rows("Settings") if r.get("key") not in ("MODEL_PRICES",)])
++    rows = {OPUS: {"in": 4.0, "out": 20.0, "read": .1, "w5": 1.25, "w1h": 2.0},
++            SONNET: {"in": 2.0, "out": 10.0, "read": .1, "w5": 1.25, "w1h": 2.0},
++            HAIKU: {"in": .1, "out": .5, "read": .1, "w5": 1.25, "w1h": 2.0}}
++    setting("MODEL_PRICES", json.dumps(rows)); setting("PRICE_BATCH_DISCOUNT", "0.5")
++    state = {"anth": anth_page(), "fal": {V4: fal_page(V4, .08), TURBO: fal_page(TURBO, .04)}, "asked": 0}
++    def fetch(url):
++        state["asked"] += 1
++        if "platform.claude.com" in url:
++            if state["anth"] is None: raise OSError("no page")
++            return state["anth"]
++        for mid in (TURBO, V4):
++            if mid in url:
++                v = state["fal"].get(mid)
++                if v is None: raise OSError("no page")
++                return v
++        raise OSError("unknown page " + url)
++    monkeypatch.setattr("whatifs.sellerprices._fetch", fetch)
++    return state
++
++
++def look(t, now=MON):
++    from whatifs import sellerprices as SP
++    at(now)
++    return SP.read(now)
++
++
++def test_anthropic_and_voice_prices_are_read_and_take_a_rise_at_once(seller, monkeypatch):
++    from whatifs import sellerprices as SP, models as M, eleven as EL
++    assert look(MON) == ""
++    p = M.prices("opus", OPUS)
++    assert (p["in"], p["out"], p["read"], p["w5"], p["w1h"]) == pytest.approx((4.0, 20.0, .1, 1.25, 2.0))
++    assert S("PRICE_ELEVEN_V4_USD_1K", float) == pytest.approx(.08) and S("PRICE_ELEVEN_TURBO_USD_1K", float) == pytest.approx(.04)
++    # The next weekly reading: Anthropic's Opus up, the voice's v4 doubled; both count at once.
++    seller["anth"] = anth_page(opus=(5.0, 25.0, 6.25, 10.0, .5))
++    seller["fal"][V4] = fal_page(V4, .16)
++    said = look(NEXT_MON, NEXT_MON)
++    assert "Opus" in said or "opus" in said.lower()
++    p = M.prices("opus", OPUS)
++    assert (p["in"], p["out"]) == pytest.approx((5.0, 25.0))
++    assert S("PRICE_ELEVEN_V4_USD_1K", float) == pytest.approx(.16)
++    assert S("PRICE_OPUS_IN", float) == pytest.approx(5.0) and S("PRICE_OPUS_OUT", float) == pytest.approx(25.0)
++    assert len(told()) >= 1
++
++
++def test_a_bad_page_changes_nothing_and_is_told_after_three_silent_days(seller, monkeypatch):
++    from whatifs import sellerprices as SP, models as M
++    look(MON)
++    before = M.prices("sonnet", SONNET)
++    seller["anth"] = None
++    for d in (4, 5, 6):
++        day = dt.datetime(2027, 1, d, 6, tzinfo=UTC)
++        assert look(day, day) == "" and not told()
++    assert M.prices("sonnet", SONNET) == before
++    day = dt.datetime(2027, 1, 7, 6, tzinfo=UTC)
++    look(day, day)
++    cards = [r for r in told() if "three days" in r["text"]]
++    assert cards and "Anthropic" in cards[0]["text"]
++
++
++def test_a_deep_fall_is_his_tap_and_his_yes_takes_it_over_at_the_next_reading(seller, monkeypatch):
++    from whatifs import sellerprices as SP, models as M, notify as NT
++    # First reading establishes the shipped baseline.
++    look(MON)
++    seller["anth"] = anth_page(opus=(1.0, 5.0, 1.25, 2.0, .1))       # 75% less
++    for d in range(4, 11):
++        day = dt.datetime(2027, 1, d, 6, tzinfo=UTC)
++        look(day, day)
++    cards = [r for r in told() if "Opus" in r["text"] and "less" in r["text"]]
++    assert cards, [r["text"] for r in told()]
++    c = cards[0]
++    assert M.prices("opus", OPUS)["in"] == pytest.approx(4.0)       # not taken by itself
++    yes = next(v for _l, v in json.loads(c["buttons"]) if v.endswith("YES"))
++    NT.answer(c["id"], yes)
++    look(dt.datetime(2027, 1, 11, 8, tzinfo=UTC), dt.datetime(2027, 1, 11, 8, tzinfo=UTC))
++    assert M.prices("opus", OPUS)["in"] == pytest.approx(1.0)
++
++
++def test_read_is_weekly_and_requires_the_sellers_key(seller, monkeypatch):
++    from whatifs import sellerprices as SP
++    look(MON); n = seller["asked"]
++    look(dt.datetime(2026, 12, 29, 6, tzinfo=UTC), dt.datetime(2026, 12, 29, 6, tzinfo=UTC))
++    assert seller["asked"] == n
++    monkeypatch.delenv("ANTHROPIC_KEY"); monkeypatch.delenv("FAL_KEY")
++    day = dt.datetime(2027, 1, 5, 6, tzinfo=UTC)
++    assert SP.read(day) == "" and seller["asked"] == n
+diff --git a/whatifs/core.py b/whatifs/core.py
+index a524e050..adf2055d 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -893,6 +893,11 @@ DEFAULTS = {
+  "BATCH_MAX_WAIT_MIN": ("40", "longest wait for a batch before the normal call is used"),
+  "BATCH_JOB_WAIT_MIN": ("20", "the desk, 23 Dec 2026: the most minutes the daily job waits in all for half-price answers (Message Batches). After that a small call is asked at the normal price, and the Review Board, the Council and the month's topic bank start in the next day's job: on the day of a Resume ten waits took 28 of its 60 minutes and it was cut. 0 = no limit"),
+  "PRICE_BATCH_DISCOUNT": ("0.5", "batch price as a share of the normal price (Nov 2026 docs; verify)"),
++ "REALBILL_FACTOR_GOOGLE": ("1", "month plan multiplier for Google's forecast: the seller's real bill of the month before divided by our book, held to 0.6..1.4 on day 3 (whatifs/realbill.py); 1 = no correction"),
++ "REALBILL_FACTOR_ANTHROPIC": ("1", "month plan multiplier for Anthropic's forecast: the real bill of the month before divided by our book, held to 0.6..1.4 on day 3 (whatifs/realbill.py); 1 = no correction"),
++ "REALBILL_FACTOR_FAL": ("1", "month plan multiplier for fal's forecast: its own meter less our book, held to 0.6..1.4 on day 3 (whatifs/realbill.py); 1 = no correction"),
++ "REALBILL_METERS": ("{}", "the seller meters we can read, kept by day (fal's balance in USD) for the day-3 look back at the month before (whatifs/realbill.py)"),
++ "REALBILL_LAST": ("{}", "the last real-bill check: its month, each provider's book, real spend and factor (whatifs/realbill.py)"),
+  "FLEX_LOOKS_ON": ("FALSE", "FALSE until the first half-price answer was seen on a real bill (the desk, 26 Dec 2026). TRUE = Gemini looks and judgements (never a judge's exam: calibrate, smallproof, stillsproof) ask serviceTier flex at half price when the film's slot is more than 2 hours away or unset; after 20 minutes or a refusal the same call goes out once normally"),
+  "TTS_CACHE_ON": ("TRUE", "TRUE = every voiced request is cached by text + voice + style inside the job, so a retry or a reel never pays for the same audio twice"),
+  # tools PART V with AMENDMENT 1 (his items 624, 629, 632; whatifs/eleven.py): ElevenLabs bought THROUGH FAL with the pipeline's FAL_KEY - no account, key or plan of its own
+diff --git a/whatifs/costguard.py b/whatifs/costguard.py
+index 3dacfecd..4d0906a6 100644
+--- a/whatifs/costguard.py
++++ b/whatifs/costguard.py
+@@ -666,30 +666,37 @@ def short_steps(most=False):
+     return [{"key": "short_redrawn", "what": "a Short that is a scene of a long film drawn again", "n": 1, "usual_inr": one,
+              "most_inr": float(G._short_stop()) if most else max(one, float(G._short_stop()))}]
+ 
++def _rb(amount, line=None, provider=None):
++    from whatifs import realbill as RB
++    try: return RB.scale(amount, line=line, provider=provider)
++    except Exception: return float(amount)
++
++
+ def month_lines(n_long=20, n_short=20, now=None):
+     """A month counted whole, as lines: the long films at their usual price (their painted places counted once, below,
+     bought once and kept), the Shorts, WhatsApp at its cap, the market looks, the organisation's own questions and
+     checks, one repair, and the reserve kept free. Every figure read from its own step."""
+     from whatifs import lessons as LS, topickinds as TK
+     long_u, long_m = paid_steps("long"), paid_steps("long", most=True)
+-    skins_u = next((x["usual_inr"] for x in long_u if x["key"] == "skins"), 0.0)
+-    skins_m = next((x["most_inr"] for x in long_m if x["key"] == "skins"), 0.0)
+-    long_usual = sum(x["usual_inr"] for x in long_u) - skins_u
+-    long_most = sum(x["most_inr"] for x in long_m) - skins_m
++    su = next((x for x in long_u if x["key"] == "skins"), None); sm = next((x for x in long_m if x["key"] == "skins"), None)
++    skins_u = _rb(su["usual_inr"], su) if su else 0.0
++    skins_m = _rb(sm["most_inr"], sm) if sm else 0.0
++    long_usual = sum(_rb(x["usual_inr"], x) for x in long_u) - skins_u
++    long_most = sum(_rb(x["most_inr"], x) for x in long_m) - skins_m
+     if S("PAINTED_ON", bool):      # while painted films stand, the month counts paintplan's two asks and the painted sheets, not the stage's shots or moments (the list carries the sheets already)
+         from whatifs import paintfilm as PF
+         by_u = {x["key"]: x for x in long_u}; by_m = {x["key"]: x for x in long_m}
+-        asks_u = PF.paint_asks_inr() if "paint_sheets" not in by_u and "paint_shots" not in by_u else 0.0
+-        asks_m = PF.paint_asks_inr(most=True) if "paint_sheets" not in by_m and "paint_shots" not in by_m else 0.0
++        asks_u = _rb(PF.paint_asks_inr(), {"stage": "ai_writing"}) if "paint_sheets" not in by_u and "paint_shots" not in by_u else 0.0
++        asks_m = _rb(PF.paint_asks_inr(most=True), {"stage": "ai_writing"}) if "paint_sheets" not in by_m and "paint_shots" not in by_m else 0.0
+         long_usual += asks_u - float(by_u.get("writing_shots", {}).get("usual_inr") or 0) - float(by_u.get("writing_moments", {}).get("usual_inr") or 0)
+         long_most += asks_m - float(by_m.get("writing_shots", {}).get("most_inr") or 0) - float(by_m.get("writing_moments", {}).get("most_inr") or 0)
+-    short_usual = sum(x["usual_inr"] for x in short_steps())
+-    short_most = sum(x["most_inr"] for x in short_steps(most=True))
++    short_usual = sum(_rb(x["usual_inr"], x) for x in short_steps())
++    short_most = sum(_rb(x["most_inr"], x) for x in short_steps(most=True))
+     weeks = 30 / 7
+     pair_week = S("OBS_WATCH_EST_INR", float) * (2 * LS.LONG_LOOK_S) / 60.0
+-    checks = total(lines("org"))
++    checks = sum(_rb(l["inr"], l) for l in lines("org"))
+     rate = S("USD_INR", float) or 117.0
+-    build_u = total(lines("build")); read_u = total(lines("repair_read"))
++    build_u = sum(_rb(l["inr"], l) for l in lines("build")); read_u = sum(_rb(l["inr"], l) for l in lines("repair_read"))
+     return [_mline("long_films", f"{n_long} long films at their usual price, painted places apart", n_long, n_long * long_usual, n_long * long_most),
+             _mline("shorts", f"{n_short} Shorts at their usual price", n_short, n_short * short_usual, n_short * short_most),
+             _mline("skins", "new painted places this month, bought once and kept for ever", 1, skins_u, skins_m),
+diff --git a/whatifs/googleprices.py b/whatifs/googleprices.py
+index 6b23592b..f2624c6b 100644
+--- a/whatifs/googleprices.py
++++ b/whatifs/googleprices.py
+@@ -235,6 +235,9 @@ def answer(row, choice):
+     """His tap on that card: the sum he saw, of that model, is taken over at the next reading - if the page still says it."""
+     from whatifs import scout as SC
+     key = str(row.get("dedupe_key") or "").split("|")
++    if key[0] in ("anthropic_low",) or (key[0] == "fal_low" and key[1].startswith("elevenlabs/")):
++        from whatifs import sellerprices as SP
++        return SP.answer(row, choice)
+     if key[0] not in ("google_low", "fal_low") or str(choice).upper() != "GOOGLEPRICE YES": return "the price of before stays" if key[0] in ("google_low", "fal_low") else ""
+     d = SC._listed(); g = d.setdefault("google", {})
+     if key[0] == "fal_low":
+diff --git a/whatifs/manage.py b/whatifs/manage.py
+index a34dc806..5b1a92fe 100644
+--- a/whatifs/manage.py
++++ b/whatifs/manage.py
+@@ -592,6 +592,12 @@ def tick():
+         try:                                                    # BOARD row Q12 (25 Dec 2026): Google's price page once a week, for every model of Google's in use
+             from whatifs import googleprices as GPR; GPR.read()
+         except Exception as x: log(f"Google's prices were not read: {scrub(x)}", "WARN")
++        try:                                                    # 29 Dec 2026: Anthropic's public page and our voice seller's page, weekly under the same laws
++            from whatifs import sellerprices as SPR; SPR.read()
++        except Exception as x: log(f"the seller prices were not read: {scrub(x)}", "WARN")
++        try:                                                    # 29 Dec 2026: on day 3 the month before's book beside the seller's own meter
++            from whatifs import realbill as RBL; RBL.run()
++        except Exception as x: log(f"the real bill was not checked: {scrub(x)}", "WARN")
+         try:                                                    # BOARD row 17b (24 Dec 2026): the counted balance beside the seller's own, once a day
+             from whatifs import unwatched as UNWB; UNWB.balances()
+         except Exception as x: log(f"the seller's own balance was not compared: {scrub(x)}", "WARN")
+diff --git a/whatifs/realbill.py b/whatifs/realbill.py
+new file mode 100644
+index 00000000..833c1046
+--- /dev/null
++++ b/whatifs/realbill.py
+@@ -0,0 +1,112 @@
++"""The real bill: on day 3 the month before's Cost_Log is laid beside a seller's own meter, and its plan factor is kept in a cell. See docs/CURRENT/SYSTEM.md."""
++from __future__ import annotations
++import datetime as dt, json
++from whatifs.core import S, log, now_utc, row_usd, set_setting
++
++PROVIDERS = ("google", "anthropic", "fal")
++NAMES = {"google": "Google", "anthropic": "Anthropic", "fal": "fal"}
++LO, HI = 0.6, 1.4
++
++
++def _json(cell):
++    try:
++        v = json.loads(S(cell) or "{}"); return v if isinstance(v, dict) else {}
++    except Exception: return {}
++
++
++def factor(provider):
++    """The plan multiplier of one provider, held to 0.6..1.4 (1 = uncorrected)."""
++    p = str(provider or "").strip().lower()
++    if p not in PROVIDERS: return 1.0
++    try: v = float(S(f"REALBILL_FACTOR_{p.upper()}", float))
++    except (TypeError, ValueError): return 1.0
++    return min(HI, max(LO, v)) if v == v else 1.0
++
++
++def _shares(line):
++    """Who is paid for one cost line: {provider: share}, summing to 1."""
++    if not isinstance(line, dict): return {"google": 1.0}
++    key = str(line.get("key") or ""); item = str(line.get("item") or ""); stage = str(line.get("stage") or "")
++    calls = json.dumps(line.get("calls") or {}, sort_keys=True).lower()
++    if line.get("claude") is True: return {"anthropic": 1.0}
++    if line.get("claude") is False: return {"google": 1.0}
++    if item.startswith("gemini") or "gemini" in calls: return {"google": 1.0}
++    if item.startswith(("eleven", "kling", "fal")) or item in ("image", "image_ref", "image_premium", "hero_clip", "living_clip") or stage == "visuals": return {"fal": 1.0}
++    if stage == "tts" or key in ("voices", "voice"): return {"fal": 1.0} if item.startswith("eleven") else {"google": 1.0}
++    if stage in ("ai_writing", "thinking") or key == "writing" or key.startswith("writing_"):
++        if any(w in key for w in ("flash", "gem")) or "gemini" in calls or "flash" in calls: return {"google": 1.0}
++        return {"anthropic": 1.0}
++    if key in ("pictures", "hero_clips", "start_frames", "stills", "living_clips", "key_art", "skins"): return {"fal": 1.0}
++    return {"google": 1.0}
++
++
++def scale(amount, line=None, provider=None):
++    """A rupee forecast after the provider's real-bill factor(s) of its line."""
++    try: x = float(amount)
++    except (TypeError, ValueError): return 0.0
++    sh = {provider: 1.0} if provider else _shares(line)
++    return x * sum(share * factor(p) for p, share in sh.items())
++
++
++def _fal_real(ym, meters):
++    vals = []
++    for d, v in ((meters.get("fal") or {}).items()):
++        if str(d).startswith(ym):
++            try: vals.append((str(d), float(v)))
++            except (TypeError, ValueError): pass
++    vals.sort()
++    if len(vals) < 2: return None
++    spent = 0.0
++    for (_d0, a), (_d1, b) in zip(vals, vals[1:]):
++        if b < a: spent += a - b
++    return round(spent, 6)
++
++
++def _book(ym):
++    from whatifs import core
++    out = {p: 0.0 for p in PROVIDERS}
++    for r in core.store().rows("Cost_Log"):
++        if str(r.get("ts") or "")[:7] != ym or str(r.get("basis") or "") == "summary": continue
++        if core.cost_note(r): continue
++        p = str(r.get("provider") or "").strip().lower()
++        if p in ("gemini", "claude"): p = "google" if p == "gemini" else "anthropic"
++        if p not in out: continue
++        out[p] += row_usd(r)
++    return {p: round(v, 6) for p, v in out.items()}
++
++
++def run(now=None):
++    """Every day: keep fal's meter. On day 3: lay last month's books beside it, write the factors and the report once."""
++    from whatifs import notify as NT, scout as SC
++    now = now or now_utc(); day = now.date(); ym = now.strftime("%Y-%m")
++    meters = _json("REALBILL_METERS")
++    try:
++        from whatifs.core import env
++        fn = SC.fal_balance
++        bal = fn() if (env("FAL_KEY") or getattr(fn, "__module__", "") != "whatifs.scout") else None
++    except Exception as e:
++        bal = None; log(f"fal's balance was not read for the real bill: {type(e).__name__}: {str(e)[:100]}", "WARN")
++    if bal is not None:
++        try: meters.setdefault("fal", {})[day.isoformat()] = round(float(bal), 6)
++        except (TypeError, ValueError): pass
++    set_setting("REALBILL_METERS", json.dumps(meters, sort_keys=True, separators=(",", ":")))
++    prev = (day.replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
++    last = _json("REALBILL_LAST")
++    if day.day != 3 or last.get("month") == prev: return last
++    book = _book(prev); real = {p: (_fal_real(prev, meters) if p == "fal" else None) for p in PROVIDERS}
++    report, missing = {"month": prev, "day": day.isoformat(), "providers": {}}, []
++    for p in PROVIDERS:
++        b, r = book[p], real[p]
++        f = min(HI, max(LO, r / b)) if r is not None and b > 0 else 1.0
++        f = round(f, 4)
++        set_setting(f"REALBILL_FACTOR_{p.upper()}", f"{f:g}")
++        report["providers"][p] = {"book_usd": round(b, 4), "real_usd": (round(r, 4) if r is not None else None),
++                                   "factor": f, "meter": r is not None}
++        if b > 0 and r is None: missing.append(p)
++    set_setting("REALBILL_LAST", json.dumps(report, sort_keys=True, separators=(",", ":")))
++    if missing:
++        names = ", ".join(NAMES[p] for p in missing)
++        NT.send("scout_price", f"The real bill for {names} has no readable meter, so its monthly forecast stays at our own count (factor 1). "
++                "Our book is still kept every day; nothing for you to do.", [("OK", "OK")], tier="week", default="ok", expires_h=72,
++                dedupe_key=f"realbill|{prev}")
++    return report
+diff --git a/whatifs/sellerprices.py b/whatifs/sellerprices.py
+new file mode 100644
+index 00000000..f1afc589
+--- /dev/null
++++ b/whatifs/sellerprices.py
+@@ -0,0 +1,315 @@
++"""The price pages of Anthropic and our voice seller, read once a week under Google's price laws. See docs/CURRENT/SYSTEM.md."""
++from __future__ import annotations
++import datetime as dt, json, math, re
++from whatifs.core import S, env, log, now_utc, scrub, set_setting
++
++ANTHROPIC = "https://platform.claude.com/docs/en/about-claude/pricing"
++VOICE_PAGE = "https://fal.ai/models/"
++EVERY_D, SILENT_D = 7, 3
++STEP = "2027-01-01"
++ANTH_SELLER = ("anthropic_low", "Anthropic's price page shows", f"slip of the page, so it is not taken over by itself. The page: {ANTHROPIC}")
++VOICE_SELLER = ("fal_low", "The price list of our seller fal shows", "slip of the list, so it is not taken over by itself. The page: https://fal.ai/models/{mid}")
++
++
++def _fetch(url):
++    import requests
++    r = requests.get(url, timeout=25, headers={"User-Agent": "RealityEngine-sellerprices/1.0"}); r.raise_for_status()
++    return r.text
++
++
++def _listed():
++    from whatifs import scout as SC
++    return SC._listed()
++
++
++def _save(d): set_setting("PRICES_LISTED", json.dumps(d, separators=(",", ":")))
++
++
++def _day(v):
++    try: return dt.date.fromisoformat(str(v))
++    except ValueError: return None
++
++
++def due(g, day):
++    from whatifs import googleprices as GP
++    g = g if isinstance(g, dict) else {}
++    read, step = _day(g.get("read")), _day(g.get("next"))
++    return _day(g.get("try")) != day and (not read or (day - read).days >= EVERY_D or bool(step and read < step <= day))
++
++
++# ------------------------------------------------------------------ what we pay for
++def used_anthropic():
++    """[(role, model id, how he reads it)] of every Claude model in use."""
++    from whatifs import drift as DR, models as M
++    cur = DR._current()
++    return [(r, cur[r], f"the {r.title()} model") for r in M.CLAUDE_FAMILIES if cur.get(r)]
++
++
++def used_voice():
++    """[(fal endpoint, the Settings cell it feeds, how he reads it)] of the voice seller pages we pay today."""
++    from whatifs import eleven as EL
++    return [(EL.TTS["v4"], "PRICE_ELEVEN_V4_USD_1K", "the ElevenLabs v4 voice"),
++            (EL.TTS["turbo"], "PRICE_ELEVEN_TURBO_USD_1K", "the ElevenLabs Turbo voice")]
++
++
++# ------------------------------------------------------------------ the pages
++_NUM = re.compile(r"\$\s*(\d+(?:\.\d+)?)")
++_HEAD = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
++
++
++def _section(text, mid):
++    """The lines under the heading named for `mid`, up to the next heading of the same or a higher level."""
++    from whatifs import drift as DR
++    names = [mid.lower()] + DR.id_names(mid)
++    lines = str(text or "").splitlines(); start = level = None
++    for i, line in enumerate(lines):
++        m = _HEAD.match(line.strip())
++        if not m: continue
++        low = m.group(2).lower()
++        if start is None:
++            if any(n in low for n in names): start, level = i + 1, len(m.group(1))
++        elif len(m.group(1)) <= level: return lines[start:i]
++    return lines[start:] if start is not None else []
++
++
++def _column(word):
++    w = str(word or "").lower()
++    if "output" in w: return "out"
++    if "5m" in w or "5-minute" in w or "5 min" in w: return "w5"
++    if "1h" in w or "1-hour" in w or "1 hour" in w: return "w1h"
++    if "cache hit" in w or "cache read" in w or "refreshes" in w or w.strip() == "read": return "read"
++    if "input" in w or "base" in w: return "in"
++    return None
++
++
++def anthropic_page(text, mid):
++    """{"in", "out", "read", "w5", "w1h"} in a MODEL_PRICES row's units (USD per million; cache shares of input), or None."""
++    part = _section(text, mid)
++    if not part: return None
++    raw = {}
++    for line in part:
++        k = _column(line)
++        m = _NUM.search(line)
++        if k and m and k not in raw: raw[k] = float(m.group(1))
++    if len(raw) < 5:
++        labels = None
++        for line in part:
++            if "|" not in line: continue
++            cs = [x.strip() for x in line.strip().strip("|").split("|")]
++            ls = [_column(x) for x in cs]
++            if sum(1 for x in ls if x) >= 4:
++                labels = ls; continue
++            if labels:
++                for i, k in enumerate(labels):
++                    if k and i < len(cs):
++                        m = _NUM.search(cs[i])
++                        if m: raw.setdefault(k, float(m.group(1)))
++                if len(raw) >= 5: break
++    if len(raw) < 5:
++        nums = [float(x) for x in _NUM.findall("\n".join(part))]
++        if len(nums) >= 5:
++            for k, v in zip(("in", "out", "w5", "w1h", "read"), nums):
++                raw.setdefault(k, v)
++    if any(raw.get(k) is None or not math.isfinite(raw[k]) or raw[k] <= 0 for k in ("in", "out", "read", "w5", "w1h")): return None
++    return {"in": raw["in"], "out": raw["out"], "read": raw["read"] / raw["in"], "w5": raw["w5"] / raw["in"], "w1h": raw["w1h"] / raw["in"]}
++
++
++def batch_discount(text):
++    """The batch share of the standard price the page says (0.5 when it says half or 50%), or None."""
++    t = str(text or "")
++    for m in re.finditer(r"batch[^\n]{0,160}", t, re.I):
++        s = m.group(0)
++        if "%" in s:
++            p = re.search(r"(\d+(?:\.\d+)?)\s*%", s)
++            if p:
++                v = 1.0 - float(p.group(1)) / 100.0 if re.search(r"less|discount|off|saving", s, re.I) else float(p.group(1)) / 100.0
++                if 0 < v <= 1: return round(v, 4)
++        if re.search(r"\bhalf\b", s, re.I): return 0.5
++    return None
++
++
++def _voice_kind(endpoint):
++    low = endpoint.lower()
++    if "/tts/" in low: return "1k"
++    if "/sound-effects/" in low: return "s"
++    if "/music/" in low: return "min"
++    return ""
++
++
++def _convert(price, unit, endpoint):
++    """The seller's price in the unit our Settings cell holds (1000 characters, one second, one minute)."""
++    u = str(unit or "").lower().replace(",", ""); kind = _voice_kind(endpoint); p = float(price)
++    if kind == "1k":
++        m = re.search(r"(\d+(?:\.\d+)?)\s*(k|thousand|million|m)?\s*character", u)
++        n = float(m.group(1)) if m else 1.0
++        if m and m.group(2) == "k": n *= 1000
++        elif m and m.group(2) in ("million", "m"): n *= 1_000_000
++        return p * 1000.0 / n if n else None
++    m = re.search(r"(\d+(?:\.\d+)?)\s*(second|minute|hour)", u)
++    n = float(m.group(1)) if m else 1.0; word = m.group(2) if m else ("second" if kind == "s" else "minute")
++    secs = n * (60.0 if word == "minute" else 3600.0 if word == "hour" else 1.0)
++    if kind == "s": return p / secs if secs else None
++    if kind == "min": return p * 60.0 / secs if secs else None
++    return None
++
++
++def voice_page(text, endpoint):
++    """(price in our cell's unit, the page's unit) for one fal model page, or None."""
++    t = str(text or "").replace('\\"', '"')
++    for m in re.finditer(r'"endpointBilling"\s*:\s*\{([^{}]*)\}', t):
++        block = m.group(1)
++        em = re.search(r'"endpoint"\s*:\s*"([^"]+)"', block)
++        if em and em.group(1) != endpoint: continue
++        pm = re.search(r'"price"\s*:\s*"?(\d+(?:\.\d+)?)"?', block)
++        um = re.search(r'"billing_unit"\s*:\s*"([^"]+)"', block)
++        if pm:
++            unit = um.group(1) if um else ""
++            v = _convert(pm.group(1), unit, endpoint)
++            if v is not None and math.isfinite(v) and v > 0: return v, unit
++    flat = re.sub(r"<[^>]+>", " ", t)
++    pat = re.search(r"\$\s*(\d+(?:\.\d+)?)\s*(?:per|/)\s*([^<\n.,;]+(?:\s+[^<\n.,;]+)?)", flat, re.I)
++    if pat:
++        unit = pat.group(2).strip(); v = _convert(pat.group(1), unit, endpoint)
++        if v is not None and math.isfinite(v) and v > 0: return v, unit
++    return None
++
++
++# ------------------------------------------------------------------ taking a price over
++def _before_anth(role, mid):
++    from whatifs import models as M
++    p = M.prices(role, mid)
++    return (float(p["in"]), float(p["out"]), float(p["read"]), float(p["w5"]), float(p["w1h"]))
++
++
++def _take_anth(role, mid, vals, day):
++    from whatifs import models as M
++    try: rows = json.loads(S("MODEL_PRICES") or "{}")
++    except ValueError: rows = {}
++    if not isinstance(rows, dict): rows = {}
++    old = rows.get(mid) if isinstance(rows.get(mid), dict) else {}
++    row = {**old, "in": vals[0], "out": vals[1], "read": vals[2], "w5": vals[3], "w1h": vals[4], "url": ANTHROPIC, "at": day.isoformat()}
++    rows[mid] = row
++    if old != row: set_setting("MODEL_PRICES", json.dumps(rows, sort_keys=True))
++    if role in M.CLAUDE_FAMILIES:
++        F = role.upper()
++        for cell, v in ((f"PRICE_{F}_IN", vals[0]), (f"PRICE_{F}_OUT", vals[1]), (f"PRICE_{F}_CACHE_READ", vals[2]),
++                        (f"PRICE_{F}_CACHE_W5", vals[3]), (f"PRICE_{F}_CACHE_W1H", vals[4])):
++            try: same = abs(float(S(cell)) - float(v)) < 1e-9
++            except (TypeError, ValueError): same = False
++            if not same: set_setting(cell, f"{float(v):g}")
++
++
++def _take_voice(cell, vals):
++    try: same = abs(float(S(cell)) - float(vals[0])) < 1e-9
++    except (TypeError, ValueError): same = False
++    if not same: set_setting(cell, f"{float(vals[0]):g}")
++
++
++def answer(row, choice):
++    """His tap on a deep-fall card of either seller."""
++    from whatifs import scout as SC
++    key = str(row.get("dedupe_key") or "").split("|")
++    if key[0] not in ("anthropic_low", "fal_low") or not key[1].startswith(("claude", "elevenlabs/")) or str(choice).upper() != "GOOGLEPRICE YES":
++        return "the price of before stays" if key[0] in ("anthropic_low", "fal_low") else ""
++    d = SC._listed(); g = d.setdefault("anthropic" if key[0] == "anthropic_low" else "voice", {})
++    for k, e in (g.get("odd") or {}).items():
++        if str(k).partition("|")[2] == key[1] and e.get("asked"): e["yes"] = e["asked"][:-1]
++    g["try"] = ""; _save(d)
++    return "the lower price is taken over at the next reading, if the page still says it"
++
++
++# ------------------------------------------------------------------ one seller's week
++def _read_seller(d, key, day, items, odd_key, moved, pages, show, seller, page_vals, was_of, take):
++    """Read one seller's used pages under Google's laws. True when a page was due and tried."""
++    from whatifs import googleprices as GP
++    g = d.setdefault(key, {})
++    if not due(g, day): return False
++    g["try"] = day.isoformat(); _save(d)
++    items_st = d.setdefault(odd_key, {})
++    odd = g.setdefault("odd", {})
++    for uid, mid, cell, what in items():
++        k = f"{uid}|{mid}"; e = odd.setdefault(k, {"since": day.isoformat()}); e.update(what=what, why="unread")
++        try:
++            url = ANTHROPIC if key == "anthropic" else VOICE_PAGE + mid
++            text = pages(url); p = page_vals(key, text, uid, mid)
++            if not p:
++                log(f"{show}'s price page gives no price for {mid}: the price of before stays", "WARN"); continue
++            st = items_st.setdefault(k, {})
++            was = tuple(st.get("now") or was_of(uid, mid, cell)); base = tuple(st.setdefault("base", list(was)))
++            got = GP._weigh(tuple(p), was, base, e, "now", day)
++            if not got:
++                log(f"{show}'s price page gives {p} for {mid} (counted: {was}): the price of before stays", "WARN"); continue
++            out, why = got
++            take(uid, mid, cell, out, day); st["now"] = list(out)
++            if why == "deep": e["why"] = "deep"; GP._ask(what, mid, tuple(p), was, None, e, day, True, seller)
++            elif why == "wait": e["why"] = "wait"
++            else: e.pop("why", None); odd.pop(k, None)
++            ch = max((abs(a / b - 1) for a, b in zip(out, was) if b), default=0.0)
++            if ch >= 0.005:
++                sign = 1 if sum((a - b) for a, b in zip(out, was) if b) >= 0 else -1
++                moved.append((what, sign * ch))
++        except Exception as x:
++            log(f"{show}'s price of {mid} was not read ({type(x).__name__}: {scrub(x)[:100]}): the price of before stays", "WARN")
++    live = {f"{u}|{m}" for u, m, _c, _w in items()}
++    g["odd"] = {k: v for k, v in odd.items() if k in live}
++    if not g["odd"]: g["read"] = day.isoformat()
++    g["next"] = dt.date.max.isoformat(); _save(d)
++    return True
++
++
++def _silent(d, key, day, label):
++    g = d.get(key) or {}; out = []
++    for k, e in (g.get("odd") or {}).items():
++        if e.get("told") or e.get("why") == "deep": continue
++        if (day - (_day(e.get("since")) or day)).days >= SILENT_D:
++            e["told"] = day.isoformat(); out.append(f"{e.get('what') or k} on {label}")
++    _save(d); return out
++
++
++def read(now=None):
++    """In the daily tick beside Google's weekly read. Returns the line he was sent ("" = none)."""
++    from whatifs import notify as NT
++    now = now or now_utc(); day = now.date(); d = _listed(); moved = []; silent = []
++    pages = {}
++    def page(url):
++        if url not in pages:
++            try: pages[url] = _fetch(url)
++            except Exception as e: log(f"a seller's price page was not read ({type(e).__name__}: {scrub(e)[:100]})", "WARN"); pages[url] = ""
++        return pages[url]
++    if env("ANTHROPIC_KEY"):
++        def anth_values(key, text, uid, mid):
++            p = anthropic_page(text, mid)
++            return (p["in"], p["out"], p["read"], p["w5"], p["w1h"]) if p else None
++        def anth_take(uid, mid, cell, out, day_): _take_anth(uid, mid, out, day_)
++        def anth_was(uid, mid, cell): return _before_anth(uid, mid)
++        did_anth = _read_seller(d, "anthropic", day, lambda: [(r, m, None, w) for r, m, w in used_anthropic()], "anthropic_items", moved, page,
++                     "Anthropic", ANTH_SELLER, anth_values, anth_was, anth_take)
++        if did_anth:
++            try:
++                bd = batch_discount(page(ANTHROPIC))
++                if bd and 0 < bd <= 1.0:
++                    try: old = float(S("PRICE_BATCH_DISCOUNT"))
++                    except (TypeError, ValueError): old = 0.5
++                    if abs(old - bd) > 1e-9: set_setting("PRICE_BATCH_DISCOUNT", f"{bd:g}")
++            except Exception: pass
++            silent += _silent(d, "anthropic", day, "Anthropic's price page")
++    if env("FAL_KEY"):
++        def voice_values(key, text, uid, mid):
++            r = voice_page(text, mid)
++            return (r[0],) if r else None
++        def voice_take(uid, mid, cell, out, day_): _take_voice(cell, out)
++        def voice_was(uid, mid, cell):
++            try: return (float(S(cell)),)
++            except (TypeError, ValueError): return (0.0,)
++        _read_seller(d, "voice", day, lambda: [(ep, ep, c, w) for ep, c, w in used_voice()], "voice_items", moved, page,
++                     "The voice seller", VOICE_SELLER, voice_values, voice_was, voice_take)
++        silent += _silent(d, "voice", day, "The voice seller's page")
++    _save(d); say = ""
++    if moved:
++        parts = ", ".join(f"{abs(k) * 100:.0f} percent {'more' if k > 0 else 'less'} for {w}" for w, k in moved)
++        say = f"Our sellers' pages show {parts} than before. From now on every call is counted and booked at the new price, so this month's money may make fewer films. Nothing for you to do."
++        NT.send("scout_price", say, [("OK", "OK")], tier="week", default="ok", expires_h=72, dedupe_key=f"price_sellers|{day}")
++    if silent:
++        NT.send("scout_price", f"For three days a seller's price page has given no price that can be right for {', '.join(dict.fromkeys(silent))}. Your films are counted at the price of before; if the seller asks more, its bill is higher than our count. "
++                "The page is read again every day. Nothing for you to do.", [("OK", "OK")], tier="week", default="ok", expires_h=72, dedupe_key=f"price_sellers_unread|{day}")
++    return say
