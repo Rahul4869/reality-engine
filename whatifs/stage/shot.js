@@ -514,15 +514,16 @@ export function personBox(c, m, asp, part = 'body') {
   }
   return [Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)];
 }
-// CROWD LAW (27 Dec 2026, revised): a crowd figure (people_crowd.js: simple, no ink line, made for far away) is never nearer the camera
+// CROWD LAW (27 Dec 2026, revised; bars lowered 28 Dec): a crowd figure (people_crowd.js: simple, no ink line) is made for far away;
+// near the camera it looks like a dummy beside the drawn cast (a near person is a figure of the cast). So he is never nearer the camera
 // than the nearest figure of the cast in the picture, and never taller in the picture than CROWD_CAST_FACTOR times the tallest cast
 // figure in it, his full height counted (m.h metres, else a standing 1.82k), soles to the top of the head, even where an edge cuts
 // him. With no cast figure in the picture he is at most CROWD_NO_CAST_TALLEST of the picture's height; in no case over
 // CROWD_ABSOLUTE_TALLEST. Behind the camera or wholly past a side edge he is not in the picture: 0. A centre nearer than 0.2 m:
 // Infinity (past the lens).
-export const CROWD_CAST_FACTOR = 1.0;
-export const CROWD_NO_CAST_TALLEST = 0.55;
-export const CROWD_ABSOLUTE_TALLEST = 0.85;
+export const CROWD_CAST_FACTOR = 0.62;
+export const CROWD_NO_CAST_TALLEST = 0.40;
+export const CROWD_ABSOLUTE_TALLEST = 0.55;
 export function crowdDepth(c, m) {        // along the line of sight to his centre, metres in front of the camera
   const k = m.k || 1, y0 = m.y || 0, h = m.h ?? 1.82 * k;
   let f = [0, 1, 2].map(i => c.look[i] - c.p[i]); const n = Math.hypot(...f) || 1; f = f.map(v => v / n);
