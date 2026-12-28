@@ -171,8 +171,9 @@ def _asked_story(sid, **k):
     ST.keep(dict(ST.read(dict(copy.deepcopy(RAW), own_question=Q)), **k), sid); return Q, {"id": sid, "hook": "story", "premise": RAW["title"], "title": "x"}
 
 @pytest.fixture
-def named(monkeypatch):
-    """The writer is asked to name the comment its story came from."""
+def named(monkeypatch, setting):
+    """The writer is asked to name the comment its story came from, and stories are made (the invitation is said only then)."""
+    setting("STORY_3D_ON", "TRUE")
     from whatifs import storyshort as ST
     f = ST.form() + '"from_comment"'; monkeypatch.setattr(ST, "form", lambda: f)
 

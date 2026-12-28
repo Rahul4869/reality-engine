@@ -683,12 +683,12 @@ def _thanks(sid):
 def own_text(r, link="", word="Full story: "):
     """One plain question from the Short's own premise, by rule (no model call; no ask for likes, subscribers or shares): 'If <the what-if>, what
     would you do first?'; with `link` (its long video is public) a second paragraph 'Full story: <link>'. "" when the row has no premise or title.
-    A story's own question, written with it (storyshort.own_question), stands in the rule's place. Under a story INVITE follows it, but only while the writer is asked to name the comment
+    A story's own question, written with it (storyshort.own_question), stands in the rule's place. Under a story INVITE follows it, but only while stories are made (STORY_3D_ON) and the writer is asked to name the comment
     a story came from: before that nobody could tell that one ever became a film. Where the finished film really holds the lost sock one line asks for it (storyfind.ask)."""
     more = chr(10) * 2 + word + link if link else ""
     if r.get("hook") == "story":
         from whatifs import storyfind as FIND, storyshort as ST
-        find = FIND.ask(r.get("id")); more = (chr(10) + find if find else "") + (chr(10) + INVITE if '"from_comment"' in ST.form() else "") + more + _thanks(r.get("id")); q = ST.question_of(r.get("id"))
+        find = FIND.ask(r.get("id")); more = (chr(10) + find if find else "") + (chr(10) + INVITE if S("STORY_3D_ON", bool) and '"from_comment"' in ST.form() else "") + more + _thanks(r.get("id")); q = ST.question_of(r.get("id"))
         if q: return q + more
     p = " ".join(str(r.get("premise") or r.get("title") or "").split()).strip().rstrip("?.!").strip()
     if p.lower().startswith("what if "): p = p[8:].strip()
