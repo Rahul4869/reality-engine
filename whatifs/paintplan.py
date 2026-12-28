@@ -44,6 +44,8 @@ def misfit_lessons(most=3, rows=None):
 
 def _misfit_note():
     if not fits_on(): return ""
+    from whatifs import masters as MA
+    if MA.on(): return ""      # each craft's guide already carries its own lessons: never told twice
     got = misfit_lessons(3)
     if not got: return ""
     return "\nMISFITS TO AVOID (from earlier films: is ... should be ...)\n" + "\n".join(f"- {x}" for x in got)
@@ -317,7 +319,24 @@ def _read_sheets(d, paper):
     return _norm_sheets(raw)
 
 
-def sheets_system():
+def _master_guides(names):
+    try:
+        from whatifs import masters as MA
+        if not MA.on(): return []
+        return [MA.book(n) for n in names if MA.book(n)]
+    except Exception:
+        return []
+
+
+def _master_notes(notes):
+    try:
+        from whatifs import masters as MA
+        return MA.notes_text(notes)
+    except Exception:
+        return ""
+
+
+def sheets_system(notes=None):
     kinds = ("figure = ONE being, whole body, four tall fields in a row side by side (layout row), three-quarter front view, same size, same side, flat ground, nothing crossing its field, the figure fills nine tenths of the height; "
              "faces = ONE being, head and shoulders in a 2 by 2 grid (layout grid), four faces: still, speaking (mouth open), and two feelings the script needs; "
              "place = ONE place four times in a 2 by 2 grid (layout grid: as it is, changed by the story, from below, from far), nobody in it, no ground; "
@@ -331,7 +350,8 @@ def sheets_system():
              "No field text may hold words of blood or wounds, name a known film, comic, game or person, or ask for writing in the picture.")
     shape = ('{"sheets": [{"id": "a short id", "kind": "figure|faces|place|things|move", "layout": "row|grid|six", "stride": "true only on a stride move sheet", "facing": "left or right on a stride sheet", "pace": "run or walk on a stride sheet", "of": "the being or place name", '
              '"ground": "green|magenta|none", "look": "one sentence", "light": "optional light by side and colour", "fields": [{"name": "a field name", "text": "what this field shows"}]}]}')
-    return CW._prompt(f"STEP: THE PAINTER'S LIST. One picture is a sheet, in the layout of its kind. At most {_max()} sheets.\n{kinds}\nAnswer ONLY with this JSON:\n{shape}", CW.ONLY_JSON)
+    nt = _master_notes(notes)
+    return CW._prompt(f"STEP: THE PAINTER'S LIST. One picture is a sheet, in the layout of its kind. At most {_max()} sheets.\n{kinds}", nt, f"Answer ONLY with this JSON:\n{shape}", CW.ONLY_JSON)
 
 
 class _PaintPurse:
@@ -353,11 +373,11 @@ def _purse(purse):
     return purse if purse is not None else CW.Purse("", spent=lambda ep: 0, keep=0, stop=float("inf"))
 
 
-def sheets(paper, purse=None, ask=None, book=None):
+def sheets(paper, purse=None, ask=None, book=None, notes=None):
     """The painter sheets of a finished script (paper: shots or lines, each with its words, who speaks and its place), asked once of the shot writer's model under the film's purse and stop, and once more when a sheet breaks a law. Off (PAINTED_ON FALSE): nothing is asked and the list is empty."""
     if not on(): return []
     rows = _paper_shots(paper); purse = _purse(purse); ask = ask or CW._door
-    system, prompt = sheets_system(), "THE SCRIPT SHOTS\n" + json.dumps(rows)
+    system, prompt = sheets_system(notes), "THE SCRIPT SHOTS\n" + json.dumps(rows)
     make = lambda: CW.ask_read(_PaintPurse(purse), ask, SHEETS_STEP, system, prompt, lambda d: _read_sheets(d, rows))
     return book.get(SHEETS_STEP, purse, make) if book else make()
 
@@ -829,7 +849,7 @@ FIRST_DEED_ORDER = ('Before you write a shot, say who does what in it that a dea
                     'THE FIRST DEED is done by second 5; no line before it may explain (who he is, what the rule is, what happened before). ONE TOUCH is one line only, within the first 45 seconds and after the first deed; the writer names its line number in the field "touch". A CALM MOMENT inside a fight stands only with the danger already in the picture behind it. A word, a power or a sound that does something flies, hits or bends something in the picture; never only said.')      # for the planner of the shots, never for the painter of a sheet: words in a picture order get painted
 
 
-def shots_system(sheets_list):
+def shots_system(sheets_list, notes=None):
     lines = []
     for s in sheets_list or []:
         names = ", ".join(f["name"] for f in s.get("fields") or [])
@@ -844,12 +864,14 @@ def shots_system(sheets_list):
         fit_rules = ("Every shot carries feel, one of: " + ", ".join(FEELS) + ", and whose, the person whose face or body shows the feeling; the face, body, speed of the movement, light and weather, and every sound serve this one feeling and make it bigger. "
                      "The power's owner is calm, the mightier foe loses his face. Light and weather answer the story: danger is never under a plain blue sky. A figure in danger never rests. "
                      "A sound is of one kind, serves the feeling, and a sound starts at the frame of its cause. ")
+    nt = _master_notes(notes)
     return CW._prompt("STEP: THE PAINTED SHOTS. Give one shot for each shot of the script, secs 1.5 to 7. Every shot acts (poses, a piece, a thing on its path) or reacts (a face, or an alive figure in a new field of its being). "
                       "No shot over 4 s without a second pose, a piece or a camera change. No two neighbours with the same main field and the same size. "
                       "After an order spoken by the hero, the next shot holds its breath for half a second: everything in the picture and the camera stand still, no shaking (\"held\": 0.5 on that shot). A place stands behind every figure unless a piece covers the whole picture (\"cover\": true). "
-                      + "\n" + FIRST_DEED_ORDER + "\n" + fit_rules
-                      + CW.sounds_order() + "\n"
-                      + menu() + "\nTHE SHEETS\n" + "\n".join(lines) + "\n" + shape, CW.ONLY_JSON)
+                      + "\n" + FIRST_DEED_ORDER,
+                      *_master_guides(("CAMERA", "MOTION")), nt,
+                      fit_rules + CW.sounds_order() + "\n" + menu(),
+                      "THE SHEETS\n" + "\n".join(lines) + "\n" + shape, CW.ONLY_JSON)
 
 
 def _safe_shot(row, sheets_list, secs_hint=None, follows_order=False):
@@ -1235,21 +1257,21 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
 shot_clock_faults = clock_shot_faults
 
 
-def _clock_system(sheets_list):
-    return (shots_system(sheets_list) + "\nSTEP: THE CLOCK. Each line has t0 and t1 from the voices. A shot covers one line, part of a long line, or two short lines, never more. "
+def _clock_system(sheets_list, notes=None):
+    return (shots_system(sheets_list, notes) + "\nSTEP: THE CLOCK. Each line has t0 and t1 from the voices. A shot covers one line, part of a long line, or two short lines, never more. "
             "Shots cover the film's time from its first second to the last line's end without a gap, in order, to the picture. An order spoken aloud ends on a held breath of half a second: everything in the picture and the camera stand still, no shaking "
             "(\"held\": 0.5 on that shot). A shot shows what its lines say or leave unsaid, never a third thing. A strike, climax or moment line gets poses from a move sheet or a figure sheet. "
             "Every shot says hits, t in film seconds and what one sound name. Cuts share the shot's seconds and sound; no single view over 3.5 s in the first minute, 5 s after.\n")
 
 
-def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None):
+def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, notes=None):
     rows = _paper_shots(paper); times = _line_times(rows, clock); groups = _clock_groups(rows, times)
     parts = []; cur = []; cur_lines = 0
     for g in groups:
         if cur and cur_lines + len(g["lines"]) > PART_LINES: parts.append(cur); cur = []; cur_lines = 0
         cur.append(g); cur_lines += len(g["lines"])
     if cur: parts.append(cur)
-    purse = _purse(purse); ask = ask or CW._door; system = _clock_system(sheets_list)
+    purse = _purse(purse); ask = ask or CW._door; system = _clock_system(sheets_list, notes)
     def make():
         out = []
         for pi, part in enumerate(parts):
@@ -1332,16 +1354,30 @@ def prices(n_lines=150, paper=None, sheets_list=None):
 ask_prices = prices
 
 
-def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None):
+def _from_acting(shots_list, notes):
+    """Each shot takes feel and whose of its line from the acting master's answer; a line it did not answer keeps what the shot writer chose."""
+    if not fits_on(): return shots_list
+    by = {x.get("line"): x for x in (((notes or {}).get("acting") or {}).get("lines") or []) if isinstance(x, dict)}
+    for s in shots_list or []:
+        for n in s.get("lines") or [s.get("n")]:
+            x = by.get(n)
+            if x and x.get("feel") in FEELS:
+                s["feel"] = x["feel"]
+                if x.get("whose"): s["whose"] = x["whose"]
+                break
+    return shots_list
+
+
+def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes=None):
     """One painted shot for each shot of a finished script, asked once of the shot writer's model under the film's purse and stop; broken shots go back in one mend round naming each shot, and a shot still wrong becomes the safe one (its place, its being alive, slow push, light) - the film never stops for a shot. With the clock after the voices (clock_of's clock, as the third argument or clock=): shots over the film's time, one line, part of a long line or two short ones a shot, asked in parts of 40 lines. Off: nothing is asked and the list is empty."""
     if not on(): return []
     if clock is None and _is_clock(purse):
         clock, purse = purse, None
         if book is not None and callable(book) and ask is not None and not callable(ask): purse, ask, book = ask, book, None   # the clock stood in the purse's place: the rest stood one place on
         elif ask is not None and not callable(ask): purse, ask = ask, None
-    if clock is not None: return _shots_clock(paper, sheets_list, clock, purse, ask, book)
+    if clock is not None: return _from_acting(_shots_clock(paper, sheets_list, clock, purse, ask, book, notes), notes)
     rows = _paper_shots(paper); purse = _purse(purse); ask = ask or CW._door
-    system = shots_system(sheets_list); prompt = "THE SCRIPT SHOTS\n" + json.dumps(rows) + "\nTHE SHEETS\n" + json.dumps(sheets_list or []) + _misfit_note()
+    system = shots_system(sheets_list, notes); prompt = "THE SCRIPT SHOTS\n" + json.dumps(rows) + "\nTHE SHEETS\n" + json.dumps(sheets_list or []) + _misfit_note()
     def ask_once(pr):
         return CW.ask_read(_PaintPurse(purse), ask, SHOTS_STEP, system, pr, lambda d: _read_shots(d, rows))
     def make():
@@ -1363,7 +1399,7 @@ def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None):
                 out.append(_safe_shot(r, sheets_list, s.get("secs") if s else None, follows_order=(i > 0 and rows[i - 1]["n"] in orders))); continue
             s = dict(s); s["words"] = _speaker(r); s["secs"] = float(s["secs"]); out.append(s)
         return out
-    return book.get(SHOTS_STEP, purse, make) if book else make()
+    return _from_acting(book.get(SHOTS_STEP, purse, make) if book else make(), notes)
 
 
 # ------------------------------------------------------------------ the painter's order and one plan

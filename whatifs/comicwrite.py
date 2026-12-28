@@ -218,14 +218,15 @@ def inr(rs):
     from whatifs.core import S
     fx = S("USD_INR", float) or BASE_USD_INR
     return round(float(rs) * min(SCALE_MOST, max(1.0, fx / BASE_USD_INR)), 2)
-STEP_INR = {"spine": 28, "guess": 7, "strangers": 7, "mend": 18, "words": 60, "weak": 14, "readers": 12, "bored": 14, "thumb_check": 4, "shots": 31, "reshoot": 7, "moments": 40, "promise": 12, "promise_pick": 4}      # the usual rupees of each step (steps 2 to 10, and the moments step after the voices: comicfilm._own_moments, not part of the writing); the guess (27 Dec 2026) is the strangers' road: two guesses from two thirds of the spine and one judge; the promise (27 Dec 2026) is before the spine: the writer's wide moments and a stranger model's pick among them; NO_DEAD_SECOND (27 Dec 2026): the readers' longer answers Rs 2 more, and one cheap old-or-new check (thumb_check) Rs 4, only after a mend the new fields named
+STEP_INR = {"spine": 28, "guess": 7, "strangers": 7, "mend": 18, "words": 60, "weak": 14, "readers": 12, "bored": 14, "thumb_check": 4, "shots": 31, "reshoot": 7, "moments": 40, "promise": 12, "promise_pick": 4, "master_acting": 6, "master_light": 6, "master_sound": 8}      # the usual rupees of each step (steps 2 to 10, and the moments step after the voices: comicfilm._own_moments, not part of the writing); the guess (27 Dec 2026) is the strangers' road: two guesses from two thirds of the spine and one judge; the promise (27 Dec 2026) is before the spine: the writer's wide moments and a stranger model's pick among them; NO_DEAD_SECOND (27 Dec 2026): the readers' longer answers Rs 2 more, and one cheap old-or-new check (thumb_check) Rs 4, only after a mend the new fields named
 ROLE = {"spine": ("story_writer",), "guess": ("gem_pro", "story_reader"), "strangers": ("gem_pro", "story_reader"), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
         "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "thumb_check": ("story_reader",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader"), "moments": ("story_writer",),
-        "promise": ("story_writer",), "promise_pick": ("gem_pro",)}
+        "promise": ("story_writer",), "promise_pick": ("gem_pro",), "master_acting": ("story_reader",), "master_light": ("story_reader",), "master_sound": ("story_reader",)}
 MORE_INR = {"choose": 12}       # a step beside the one plain road (L203, item 1471): two readers choose, blind, between the versions of a spine or of the words
 CREDIT_REPAIRS = 2              # so many repairs more while the free credit pays: ten laws are many for two tries
 CREDIT_TRIES = (3, 2)           # so many spines and so many wordings while the free credit pays the paper; else OWN_TRIES
 CALLS = {"guess": 3, "strangers": 2, "words": 3, "readers": 2, "shots": 3, "choose": 2}      # calls a step makes; each is sized at its share of the step's rupees
+MASTER_STEPS = ("master_acting", "master_light", "master_sound")      # the three craft masters of a painted film
 LEFT_OUT = ("thumb_check",)       # while NO_DEAD_SECOND_ON: the only step left out, not held, when the money has no room for it (the bored mend is kept like the other steps); while the cell is off, _left_out() is ("bored",) as before
 
 
@@ -1592,7 +1593,13 @@ def words_step(spine, purse, ask, book, k=1):
         if a == 2: step = _prompt(step, END_ASK)
         bt = _HIT_TEACH_BLOCK
         first = "THE SPINE\n" + json.dumps(spine) + ("\n\n" + bt if bt else "")
-        got = book.get(f"act{a + 1}" + ("" if k == 1 else f"_{k}"), purse, lambda: ask_read(purse, ask, "words", _system(step + "\n" + sounds_order(), power=_power_film(spine)),
+        step_text = step + "\n" + sounds_order()
+        try:
+            from whatifs import masters as _MA
+            if _MA.on(): step_text = _prompt(_MA.book("VOICE"), step_text)
+        except Exception:
+            pass
+        got = book.get(f"act{a + 1}" + ("" if k == 1 else f"_{k}"), purse, lambda: ask_read(purse, ask, "words", _system(step_text, power=_power_film(spine)),
                                                            _prompt(first, before), read_act))
         chapters += [dict(c, line=c["line"] + len(lines)) for c in got["chapters"]]; lines += got["lines"]; prev = got["lines"]
     return lines, chapters

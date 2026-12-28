@@ -11,7 +11,7 @@ from whatifs import core
 def _ship(setting, painted=True, half=True):
     vals = [("STORY_HALF_PRICE_ON", "TRUE"), ("BATCH_ON", "TRUE"), ("PRICE_BATCH_DISCOUNT", "0.5"),
             ("PROMISE_ON", "TRUE"), ("ENDING_GUESS_ON", "TRUE"), ("LOUD_COVER_ON", "TRUE"),
-            ("NO_DEAD_SECOND_ON", "TRUE"), ("PLACE_SKINS_ON", "FALSE"),
+            ("NO_DEAD_SECOND_ON", "TRUE"), ("MASTERS_ON", "TRUE"), ("FITS_ON", "TRUE"), ("BESIDE_HIT_ON", "TRUE"), ("PLACE_SKINS_ON", "FALSE"),
             ("PAINTED_ON", "TRUE" if painted else "FALSE"), ("PICTURE_HALF_PRICE_ON", "TRUE" if half else "FALSE"),
             ("COVER_PAINTED_ON", "TRUE"), ("COMIC_DRAWER", "stage"), ("COMIC_FILM_MAX_INR", "450"),
             ("COMIC_PICTURES_MOST", "14"), ("SKINS_FILM_MAX", "14"), ("PAINT_SHEETS_MAX", "14")]
@@ -133,8 +133,9 @@ def test_order_is_500_to_540_seconds_and_the_writer_follows_it(setting, monkeypa
 
 # ------------------------------------------------------------------ the walk
 def _writing_paid(CG, sec):
+    from whatifs import comicwrite as CW
     lines = CG.paid_steps("long", seconds=sec, two_plots=True, ahead=True, half=True)
-    return round(sum(x["inr"] for x in lines if x["key"].startswith("writing_") and x["key"] != "writing_moments"), 2)
+    return round(sum(x["inr"] for x in lines if x["key"].startswith("writing_") and x["key"] != "writing_moments" and x["key"][8:] not in CW.MASTER_STEPS), 2)
 
 
 def _walk(setting, monkeypatch, sec, adverse=False):
@@ -172,6 +173,12 @@ def _walk(setting, monkeypatch, sec, adverse=False):
                     lambda c=this: spent.__setitem__(0, spent[0] + CF.voice_inr(c) * (1.1 if adverse else 1.0))):
             break
         done += this
+    # 2b. the craft masters of acting and light, before the sheets
+    def master(step):
+        if not held and CF._master_room(p, step, sec):
+            cost = next(float(x["most_inr" if adverse else "usual_inr"]) for x in CG.paid_steps("long", seconds=sec) if x["key"] == "writing_" + step)
+            gate("the " + step, cost, "pictures" if step == "master_sound" else "voice", lambda: spent.__setitem__(0, spent[0] + cost))
+    master("master_acting"); master("master_light")
     # 3. painted sheets at half, with their figure looks; one sheet is bought twice in the adverse walk
     if not held:
         n_sheets = max(0, core.S("PAINT_SHEETS_MAX", int)); figures = min(4, n_sheets)
@@ -180,6 +187,7 @@ def _walk(setting, monkeypatch, sec, adverse=False):
         def book_sheets():
             spent[0] += need + ((sheet_half + STR.look_inr()) if adverse else 0.0)
         gate(f"{n_sheets} painted sheets", need, "pictures", book_sheets)
+    master("master_sound")
     # 4. the check and one mend round's check at their most, booked at usual
     for label in ("check", "mend check"):
         if not held:

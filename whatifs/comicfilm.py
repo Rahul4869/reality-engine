@@ -175,9 +175,9 @@ def _paint_delta(lines, most=False):
 
 def writing_inr(no8=False, most=False, ahead=False):
     """The script: at its usual price (comicwrite's rupees of each step), or at its most (every call of every step at its own stop, comicwrite.most, with the law read whole). ahead = written ahead, its Claude steps at the batch half price (costguard's ahead figures); due at once every step at full price. Read from the one list (costguard.paid_steps): its writing lines, the moments step after the voices left out. While painted films stand: paintplan's two asks in place of the stage's shots (the moments step is never in this sum)."""
-    from whatifs import costguard as CG
+    from whatifs import comicwrite as CW, costguard as CG
     lines = CG.paid_steps("long", most=most, no8=no8, ahead=ahead)
-    total = sum(x["inr"] for x in lines if x["key"].startswith("writing_") and x["key"] not in ("writing_plots", "writing_rooms", "writing_moments"))
+    total = sum(x["inr"] for x in lines if x["key"].startswith("writing_") and x["key"] not in ("writing_plots", "writing_rooms", "writing_moments") and x["key"][8:] not in CW.MASTER_STEPS)      # a master is an addition on top: its own gate asks it
     if _painted_counting():
         by = {x["key"]: x for x in lines}
         total = total - float(by.get("writing_shots", {}).get("inr") or 0) + _paint_add(lines, most)
@@ -376,9 +376,9 @@ def _optional(p, name, need, after, reserve=0.0):
     _left_out(p, name); return False
 
 def _beside_room(p, sec):
-    """The beside-hit look, before the check: kept for the check at its most, the door and two loud covers."""
+    """The beside-hit look, before the check: kept for the check and one mend round's check at their most, the door and two loud covers."""
     from whatifs import besidehit as BH
-    return _optional(p, "beside-hit look", BH.inr(), "check", look_inr(sec, most=True) - look_inr(sec))
+    return _optional(p, "beside-hit look", BH.inr(), "check", 2 * look_inr(sec, most=True) - look_inr(sec))      # the check and one mend round's check at their most
 
 def _redraw_room(p, sec, painted):
     """The misfit redraw, the first addition to yield: its shots asked again, the door's full look in place of one watch (the bytes change), and the third loud cover kept."""
@@ -387,6 +387,16 @@ def _redraw_room(p, sec, painted):
     if painted: need += PF._ask_most(PP.SHOTS_STEP, ())
     third = picture_inr() * (0.5 if half_picture_on(p) else 1.0) if _loud_n(p) > LOUD_LEAST and len(p.get("loud_paid") or []) <= LOUD_LEAST else 0.0
     return _optional(p, "misfit redraw", need, "check", third)
+
+def _master_room(p, step, sec):
+    """One craft master, the last of the additions to yield: its rupees at their most, and kept for what must still come: the painter's asks, the check and one mend round's check at their most, the door and two loud covers. The other additions yield to it."""
+    from whatifs import comicwrite as CW, costguard as CG, paintfilm as PF, paintplan as PP
+    need = next((float(x["most_inr"]) for x in CG.paid_steps("long", most=True, seconds=sec) if x["key"] == "writing_" + step), CW.inr(CW.STEP_INR[step]))
+    half = 0.5 if half_picture_on(p) else 1.0
+    after = "pictures" if step == "master_sound" else "voice"
+    reserve = look_inr(sec, most=True)      # one mend round's check, beside the check itself
+    if after == "voice": reserve += PF._ask_most(PP.SHEETS_STEP) + PF._ask_most(PP.SHOTS_STEP) + look_inr(sec, most=True) - look_inr(sec) + _loud_left_inr(p, least=True) * half
+    return _optional(p, step.replace("master_", "") + " master", need, after, reserve)
 
 def _cut_words(flag, v):
     """(the short word for a Held line, the long word for the log line) of one cut."""

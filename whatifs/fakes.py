@@ -757,6 +757,18 @@ def fake_reply(key, prompt):
     if key == "comic_judge": return _fake_comic_judge(prompt)
     if key == "comic_promise": return _fake_promise(prompt)
     if key == "comic_promise_pick": return _fake_promise_pick(prompt)
+    if key == "comic_master_acting":
+        try: d = json.loads(str(prompt).splitlines()[0])
+        except Exception: d = {"lines": []}
+        return json.dumps({"lines": [{"line": int(x.get("line")), "feel": "held and wary", "whose": "the speaker", "eyes": "on the threat", "mouth": "tight and shut", "body": "still with weight"} for x in d.get("lines") or [] if isinstance(x, dict) and isinstance(x.get("line"), int)]})
+    if key == "comic_master_light":
+        try: d = json.loads(str(prompt).splitlines()[0])
+        except Exception: d = {"scenes": []}
+        return json.dumps({"scenes": [{"scene": int(x.get("scene")), "main": "from the window, cold blue", "against": "warm gold", "sky": "low dark cloud", "changes_at_line": 1, "changes_to": "a hard bright edge"} for x in d.get("scenes") or [] if isinstance(x, dict) and isinstance(x.get("scene"), int)]})
+    if key == "comic_master_sound":
+        try: d = json.loads(str(prompt).splitlines()[0])
+        except Exception: d = {"shots": []}
+        return json.dumps({"shots": [{"n": int(x.get("n")), "hits": list(x.get("hits") or [])[:3]} for x in d.get("shots") or [] if isinstance(x, dict) and isinstance(x.get("n"), int)]})
     if key == "comic_worldcard":
         m = re.search(r"The new world's words: (.+)", prompt); words = m.group(1).strip() if m else "a new world"
         return json.dumps({"words": words, "promise": f"to live {words} at its wildest", "force": "whatever in it should win against you", "too_small": "a copy of a film that did well", "nonsense": "odd for being odd", "joins": "one sentence a child repeats to a friend"})
