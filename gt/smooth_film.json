@@ -1,0 +1,82 @@
+{
+ "rows": [
+  {
+   "line": 0,
+   "word": 0,
+   "kind": "scene",
+   "place": "street",
+   "set": "street",
+   "light": "day",
+   "camera": {"view": "front", "on": "hero", "size": "whole", "move": "still", "join": null},
+   "who": [
+    {"person": "hero", "spot": "a", "to_spot": "f", "action": "run", "target": "nina", "faces": null, "face": "calm", "holds": null},
+    {"person": "nina", "spot": "e", "to_spot": null, "action": "listen", "target": null, "faces": "hero", "face": "calm", "holds": null}
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [
+    {"at": 0.4, "who": 0, "action": "stop_short", "face": "surprised", "faces": "nina"},
+    {"at": 0.86, "who": 0, "action": "idle", "face": "calm", "faces": "nina"}
+   ],
+   "wants": "He runs across the street, stops short before her and turns to her.",
+   "sound": ""
+  },
+  {
+   "line": 1,
+   "word": 0,
+   "kind": "scene",
+   "place": "street",
+   "set": "street",
+   "light": "day",
+   "camera": {"view": "right", "on": "nina", "size": "whole", "move": "still", "join": "whip"},
+   "who": [
+    {"person": "hero", "spot": "f", "to_spot": null, "action": "idle", "target": null, "faces": "nina", "face": "surprised", "holds": null},
+    {"person": "nina", "spot": "e", "to_spot": null, "action": "celebrate", "target": null, "faces": "hero", "face": "surprised", "holds": null}
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [],
+   "wants": "The camera whips to her and she throws both hands up.",
+   "sound": ""
+  },
+  {
+   "line": 2,
+   "word": 0,
+   "kind": "scene",
+   "place": "street",
+   "set": "street",
+   "light": "day",
+   "camera": {"view": "front", "on": "hero", "size": "whole", "move": "still", "join": null},
+   "who": [
+    {"person": "hero", "spot": "f", "to_spot": "a", "action": "panic", "target": null, "faces": "you", "face": "scared", "holds": null},
+    {"person": "nina", "spot": "e", "to_spot": null, "action": "celebrate", "target": null, "faces": "hero", "face": "happy", "holds": null}
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [
+    {"at": 0.45, "who": 0, "action": "jump", "face": "surprised", "faces": "you"},
+    {"at": 0.7, "who": 0, "action": "panic", "face": "scared", "faces": "you"}
+   ],
+   "wants": "A big moment: he reacts and the picture holds on it.",
+   "sound": ""
+  }
+ ],
+ "lines": [
+  {"say": "He runs and stops short.", "who": "", "place": "street", "new": false, "joke": 0, "hurt": false, "fact": false, "source": "", "danger": false, "plant": "", "pay": "", "ask": false, "answer": false, "face": "calm", "tone": "", "name": [], "strike": false, "seen": "He runs across the street.", "shown": "", "hold": 0.0, "felt": "", "still": false},
+  {"say": "She throws her hands up.", "who": "", "place": "street", "new": false, "joke": 0, "hurt": false, "fact": false, "source": "", "danger": false, "plant": "", "pay": "", "ask": false, "answer": false, "face": "calm", "tone": "", "name": [], "strike": false, "seen": "She throws both hands up.", "shown": "", "hold": 0.0, "felt": "", "still": false},
+  {"say": "The big moment holds.", "who": "", "place": "street", "new": false, "joke": 0, "hurt": false, "fact": false, "source": "", "danger": false, "plant": "", "pay": "", "ask": false, "answer": false, "face": "calm", "tone": "", "name": [], "strike": false, "seen": "A big moment held.", "shown": "", "hold": 0.0, "felt": "", "still": false}
+ ],
+ "clock": {
+  "words": [
+   {"w": "He", "t0": 0.0, "t1": 1.2}, {"w": "runs", "t0": 1.2, "t1": 2.4}, {"w": "and", "t0": 2.4, "t1": 3.6}, {"w": "stops", "t0": 3.6, "t1": 4.2}, {"w": "short.", "t0": 4.2, "t1": 4.8},
+   {"w": "She", "t0": 4.8, "t1": 5.5}, {"w": "throws", "t0": 5.5, "t1": 6.2}, {"w": "her", "t0": 6.2, "t1": 6.7}, {"w": "hands", "t0": 6.7, "t1": 7.1}, {"w": "up.", "t0": 7.1, "t1": 7.4},
+   {"w": "The", "t0": 7.4, "t1": 8.4}, {"w": "big", "t0": 8.4, "t1": 9.4}, {"w": "moment", "t0": 9.4, "t1": 10.6}, {"w": "holds.", "t0": 10.6, "t1": 12.0}
+  ],
+  "lines": [
+   {"first": 0, "last": 4, "who": ""},
+   {"first": 5, "last": 9, "who": ""},
+   {"first": 10, "last": 13, "who": ""}
+  ],
+  "held": [[8.9, 10.3]]
+ }
+}
