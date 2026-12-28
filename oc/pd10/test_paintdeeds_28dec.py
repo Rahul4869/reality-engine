@@ -1,0 +1,191 @@
+"""THE PIPELINE PAINTS THE WAY WE PAINT (28 Dec 2026): no catalogue poses, a camera in every field, our own style picture first among the references."""
+import os
+
+import pytest
+
+from whatifs import paintbuy as PB, paintplan as PP
+
+LOOK = "A lean young man of eighteen, black hair, green jacket"
+DEEDS = [("hero_plants", "plants his feet wide before the danger, seen from low down"), ("hero_shields", "throws himself down on one knee, one arm flung back as a shield, from the side"),
+         ("hero_points", "lunges straight at us, the pointing hand huge"), ("hero_shouts", "head thrown back, mouth torn open, seen from below")]
+
+
+def _sheet(pairs, **k):
+    return dict({"id": "fig_hero", "kind": "figure", "of": "hero", "look": LOOK, "layout": "row", "ground": "magenta", "fields": [{"name": n, "text": t} for n, t in pairs]}, **k)
+
+
+def _said(pairs):
+    return [w for w in PP.sheet_faults([_sheet(pairs)], {}) if "catalogue" in w or "camera" in w]
+
+
+def test_deeds_pass_and_catalogue_poses_do_not(monkeypatch):
+    monkeypatch.setattr(PP, "_deeds_on", lambda: True)
+    assert _said(DEEDS) == []
+    dull = [(n, t) for n, t in zip([d[0] for d in DEEDS], ["standing still", "standing upright, calm", "arm out, body motionless", "mouth open"])]
+    said = _said(dull); assert any("catalogue" in w for w in said) and any("camera" in w for w in said)
+    one = [DEEDS[0], DEEDS[1], DEEDS[2], ("hero_shouts", "standing still, seen from the front")]
+    assert _said(one) == []
+    monkeypatch.setattr(PP, "_deeds_on", lambda: False)
+    assert _said(dull) == []
+
+
+def test_the_order_asks_for_deeds_and_the_planner_is_told():
+    text = PP.order(_sheet(DEEDS)); assert "No catalogue poses" in text and "exactly five fingers" in text and "front view" not in text
+    asked = PP.sheets_system(); asked = asked if isinstance(asked, str) else str(asked)
+    assert "NO CATALOGUE POSES" in asked and "AT ITS VERY PEAK" in asked and "three-quarter front view" not in asked
+
+
+@pytest.mark.parametrize("kind,want", [("figure", "people.jpg"), ("place", "place.jpg")])
+def test_our_style_picture_goes_first(monkeypatch, tmp_path, kind, want):
+    style = tmp_path / "style"; style.mkdir()
+    for n in ("people.jpg", "place.jpg"): (style / n).write_bytes(b"x" * 10)
+    monkeypatch.setattr(PB, "STYLE_DIR", str(style)); own = tmp_path / "own.png"; own.write_bytes(b"y" * 10); got = []
+
+    def buy(k, text, ep, path, refs=()):
+        got.append((text, [os.path.basename(str(r)) for r in refs])); open(path, "wb").write(b"z" * 10)
+
+    on = {"PAINT_STYLE_PICTURE_ON": True}; real = PB.S
+    monkeypatch.setattr(PB, "S", lambda k, *a, **kw: on.get(k) if k in on else real(k, *a, **kw))
+    sheet = _sheet(DEEDS, id=f"s_{kind}", kind=kind, text="THE ORDER")
+    assert PB.buy_sheet("SCSTYLE1", sheet, wd=str(tmp_path / "a"), buy=buy, skip_pays=True, refs=[str(own)])
+    text, refs = got[-1]; assert refs == [want, "own.png"] and text.startswith(PB.STYLE_SENTENCE) and "SECOND attached picture" in text and "THE ORDER" in text
+    on["PAINT_STYLE_PICTURE_ON"] = False
+    assert PB.buy_sheet("SCSTYLE2", dict(sheet, id=f"t_{kind}"), wd=str(tmp_path / "b"), buy=buy, skip_pays=True, refs=[str(own)])
+    text, refs = got[-1]; assert refs == ["own.png"] and PB.STYLE_SENTENCE not in text and "reference picture" in text
+
+
+def test_a_flying_being_may_take_the_wide_fields(monkeypatch):
+    monkeypatch.setattr(PP, "_deeds_on", lambda: True)
+    said = PP.sheet_faults([_sheet(DEEDS, layout="grid")], {}); assert not [w for w in said if "layout" in w]
+    assert "two above, two below" in PP.order(_sheet(DEEDS, layout="grid")) and "side by side" in PP.order(_sheet(DEEDS))
+    assert isinstance(PP.CAMERAS, dict)      # the film's own camera words keep their name
+
+
+def test_a_missing_pose_is_asked_once_more_and_then_only_noted(monkeypatch):
+    monkeypatch.setattr(PP, "_deeds_on", lambda: True)
+    dull = _sheet([(d[0], "standing still") for d in DEEDS]); read = PP._sheet_reader({})
+    with pytest.raises(ValueError, match="catalogue"): read({"sheets": [dull]})
+    assert read({"sheets": [dull]})[0]["id"] == "fig_hero"
+    broken = dict(dull, fields=dull["fields"][:2]); read = PP._sheet_reader({})
+    for _ in range(2):
+        with pytest.raises(ValueError): read({"sheets": [broken]})
+
+
+def _drawn(path, shapes, ground=(255, 0, 255)):
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (1600, 900), ground); d = ImageDraw.Draw(im)
+    for x0, y0, x1, y1, c in shapes: d.ellipse((x0, y0, x1, y1), fill=c)
+    im.save(path); return str(path)
+
+
+def test_a_wide_deed_is_cut_round_its_own_body(tmp_path):
+    from PIL import Image
+    import numpy as np
+    red, blue, sand, teal = (200, 30, 30), (30, 60, 200), (200, 170, 110), (20, 130, 130)
+    shapes = [(40, 200, 430, 860, red), (445, 60, 790, 860, blue), (815, 60, 1190, 860, sand), (1215, 100, 1560, 860, teal), (60, 120, 90, 150, red)]
+    pic = _drawn(tmp_path / "sheet.png", shapes); sheet = _sheet(DEEDS)
+    got = PB.cut(pic, sheet, out_dir=str(tmp_path / "f"), fid="SCCUT1")
+    assert not [f for f in got["faults"] if "crosses" in f], got["faults"]
+    first = np.array(Image.open(got["fields"][0]["file"]).convert("RGBA")); shown = first[first[..., 3] > 200][:, :3].astype(int)
+    assert len(shown) and (np.abs(shown - np.array(red)).sum(1) < 60).mean() > 0.97      # nothing of the blue neighbour hangs in it
+    plain = _drawn(tmp_path / "plain.png", [(60 + 400 * i, 80, 340 + 400 * i, 860, c) for i, c in enumerate((red, blue, sand, teal))])
+    assert PB._own_fields(Image.open(plain).convert("RGB"), [(400 * i, 0, 400 * i + 400, 900) for i in range(4)], "figure", "magenta") is None
+    stuck = _drawn(tmp_path / "stuck.png", [(40, 200, 460, 860, red), (440, 60, 790, 860, red)] + [s for s in shapes[2:4]])
+    assert PB._own_fields(Image.open(stuck).convert("RGB"), [(400 * i, 0, 400 * i + 400, 900) for i in range(4)], "figure", "magenta") is None
+
+
+def test_a_cut_figure_is_shown_on_plain_grey(tmp_path):
+    import base64, io
+    import numpy as np
+    from PIL import Image
+    a = np.zeros((40, 40, 4), np.uint8); a[:, :, 0] = 200; a[10:30, 10:30] = (20, 120, 40, 255)      # dirt under the clear part
+    p = tmp_path / "x.png"; Image.fromarray(a, "RGBA").save(p)
+    mime, b = PB._images([str(p)])[0]; im = np.array(Image.open(io.BytesIO(base64.b64decode(b))).convert("RGB")).astype(int)
+    assert mime == "image/jpeg" and abs(im[2, 2] - 226).max() < 8 and abs(im[20, 20] - np.array([20, 120, 40])).max() < 30
+    q = tmp_path / "y.png"; Image.new("RGB", (10, 10), (1, 2, 3)).save(q); assert PB._shown(str(q)) == str(q)
+
+
+def test_a_torn_end_fades_and_costs_no_figure_on_the_second_order(tmp_path):
+    from PIL import Image
+    import numpy as np
+    red, blue, sand, teal = (200, 30, 30), (30, 60, 200), (200, 170, 110), (20, 130, 130)
+    pic = _drawn(tmp_path / "torn.png", [(40, 100, 380, 860, red), (-200, 300, 200, 420, red), (440, 60, 780, 860, blue), (830, 60, 1180, 860, sand), (1220, 100, 1560, 860, teal)])
+    first = PB.cut(pic, _sheet(DEEDS), out_dir=str(tmp_path / "a"), fid="SCT1")
+    assert not first["ok"] and "border" in first["faults"][0]
+    second = PB.cut(pic, _sheet(DEEDS), out_dir=str(tmp_path / "b"), fid="SCT1", last=True)
+    assert second["ok"], second["faults"]
+    a = np.array(Image.open(second["fields"][0]["file"]).convert("RGBA"))[..., 3].astype(int); h, w = a.shape; row = a[int(h * 0.4)]
+    assert row[1] < 60 < 200 < row[int(w * 0.12)]                                                         # from nothing at the border to full
+    assert a[int(h * 0.7), int(w * 0.5)] == 255                                                            # the body itself is untouched
+    wide = _drawn(tmp_path / "wide.png", [(-300, 60, 380, 860, red), (440, 60, 780, 860, blue), (830, 60, 1180, 860, sand), (1220, 100, 1560, 860, teal)])
+    assert not PB.cut(wide, _sheet(DEEDS), out_dir=str(tmp_path / "c"), fid="SCT1", last=True)["ok"]      # half a body is still no figure
+
+
+def _busts(path):
+    """Four close-ups two by two, each cut off by its field's lower edge."""
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (1600, 900), (255, 0, 255)); d = ImageDraw.Draw(im)
+    for x in (0, 800):
+        for y in (0, 450): d.ellipse((x + 280, y + 40, x + 520, y + 330), fill=(210, 160, 120)); d.rectangle((x + 180, y + 300, x + 620, y + 449), fill=(40, 120, 50))
+    im.save(path); return str(path)
+
+
+def test_a_close_up_fills_its_field_and_never_floats(tmp_path, monkeypatch):
+    monkeypatch.setattr(PB, "_faces_fill", lambda: True)
+    faces = {"id": "faces_hero", "kind": "faces", "of": "hero", "layout": "grid", "ground": "magenta", "look": "a boy", "fields": [{"name": n, "text": n} for n in ("still", "talk", "fear", "joy")]}
+    assert "runs out only at" in PP.order(faces) or "run out only at" in PP.order(faces)
+    got = PB.cut(_busts(tmp_path / "b.png"), faces, out_dir=str(tmp_path / "f"), fid="SCF1"); assert got["ok"], got["faults"]
+    pic = got["fields"][0]["file"]; low = PP._low_edge(pic); assert low and low > 0.9
+    size, shift = PP._face_seat(pic, 0.7, [0, 0], True); assert size >= 1.06 and 0.5 + (low - 0.5) * size + shift[1] * 16 / 9 >= 1.02      # alone: the picture is full and its cut edge is below the frame
+    size, shift = PP._face_seat(pic, 0.7, [-0.2, 0], False); assert size == 0.7 and shift[0] == -0.2 and 0.5 + (low - 0.5) * size + shift[1] * 16 / 9 >= 1.02
+    monkeypatch.setattr(PB, "_faces_fill", lambda: False); assert PP._face_seat(pic, 0.7, [0, 0], True) == (0.7, [0, 0]); assert not PB.cut(_busts(tmp_path / "b2.png"), faces, out_dir=str(tmp_path / "g"), fid="SCF1")["ok"]
+    place = {"id": "p", "kind": "place", "of": "bay", "layout": "grid", "ground": "none", "look": "a bay", "fields": [{"name": n, "text": n} for n in "abcd"]}
+    assert "faces" not in PP.order(place) and "cinematic light" in PP.order(place)
+
+
+def test_a_thing_that_reaches_in_from_outside_is_taken_and_fades(tmp_path):
+    from PIL import Image, ImageDraw
+    import numpy as np
+    im = Image.new("RGB", (1600, 900), (0, 255, 0)); d = ImageDraw.Draw(im)
+    d.rectangle((0, 120, 500, 300), fill=(150, 80, 40))                                                   # a finger from the left
+    for x, y in ((880, 60), (80, 520), (880, 520)): d.ellipse((x, y, x + 560, y + 320), fill=(60, 60, 160))
+    p = tmp_path / "t.png"; im.save(p)
+    things = {"id": "props", "kind": "things", "of": "props", "layout": "grid", "ground": "green", "fields": [{"name": n, "text": n} for n in "abcd"]}
+    got = PB.cut(str(p), things, out_dir=str(tmp_path / "f"), fid="SCP1"); assert got["ok"], got["faults"]
+    a = np.array(Image.open(got["fields"][0]["file"]).convert("RGBA"))[..., 3].astype(int); h, w = a.shape; assert a[int(h * 0.45), 2] < 70 and a[int(h * 0.45), int(w * 0.3)] == 255
+    assert "without its water" in PP.order(things)
+    d.rectangle((0, 451, 799, 899), fill=(20, 60, 90)); im.save(p)                                        # a whole field of sea is no thing: ordered once more
+    assert not PB.cut(str(p), things, out_dir=str(tmp_path / "g"), fid="SCP1")["ok"]
+
+
+def test_a_worse_second_painting_never_replaces_a_usable_first(tmp_path):
+    import shutil
+    from PIL import Image, ImageDraw
+    first = Image.new("RGB", (1600, 900), (0, 255, 0)); d = ImageDraw.Draw(first)
+    for x, y in ((80, 60), (880, 60), (80, 520), (880, 520)): d.ellipse((x, y, x + 560, y + 320), fill=(60, 60, 160))
+    d.rectangle((0, 700, 799, 899), fill=(20, 60, 90)); a, b = tmp_path / "a.png", tmp_path / "b.png"; first.save(a)      # one ship stands on a strip of sea that runs to three borders
+    Image.new("RGB", (1600, 900), (90, 150, 80)).save(b)                                                                          # the second: a meadow, nothing can be cut from it
+    bought = []
+    def buy(kind, text, ep, dest, refs=()): shutil.copy([a, b][len(bought)], dest); bought.append(text)
+    things = {"id": "props", "kind": "things", "of": "props", "layout": "grid", "ground": "green", "text": "THE ORDER", "fields": [{"name": n, "text": n} for n in "abcd"]}
+    rec = PB.sheet_ready("SCP9", things, wd=str(tmp_path / "w"), buy=buy, pays=lambda n: True)
+    assert rec["ready"], rec["fault"]
+    assert len(bought) == 2 and "must not happen again" in bought[1] and bought[1].startswith("THE ORDER")
+
+
+# ------------------------------------------------------------------ a thing really travels, and the question says what it wants
+def test_a_thing_that_falls_really_falls():
+    f = PP.flight({"thing": "moon", "path": "fall", "at": "centre", "size": "small"}, 3.0)
+    assert f[0][2] < -.2 and abs(f[-1][2] - .5) < .01 and f[-1][0] == 3.0                                 # from above the picture to its place
+    assert f[8][2] - f[7][2] > 5 * (f[1][2] - f[0][2])                                                   # faster and faster
+    assert PP.flight({"thing": "moon", "path": "still"}, 3.0) is None
+    a = PP.flight({"thing": "l", "path": "still", "from": [.5, .5], "to": [-.4, 1.0], "size": .6, "to_size": .9, "turn": -40, "t0": .5, "t1": 1.5}, 3.0)      # one half of a thing that breaks apart
+    assert a[0][:4] == [.5, .5, .5, .6] and a[-1] == [1.5, -.4, 1.0, .9, -40.0]
+    away, come = PP.flight({"thing": "x", "path": "away"}, 2), PP.flight({"thing": "x", "path": "come"}, 2)
+    assert away[-1][3] < away[0][3] * .3 and come[-1][3] > come[0][3] * 2
+
+
+def test_the_shot_question_names_every_field_the_reader_needs():
+    q = PP._clock_system([{"id": "s", "kind": "things", "of": "x", "fields": [{"name": "moon"}]}])
+    for w in ('"lines": [', '"t0" and "t1" in film seconds', "count from the start of its shot", '"from": [x, y]', "two halves that break apart", "every viewer knows from his own life", "SEES what it did to the world", "on that next shot"): assert w in q, w
+    assert "travels on path" not in q
