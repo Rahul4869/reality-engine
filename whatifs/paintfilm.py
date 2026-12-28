@@ -310,15 +310,41 @@ def _purse(p, after="voice"):
     return CW.Purse(p["id"], spent=lambda ep: CF._had(p["id"]), keep=float(CF.rest_inr(p, after) or 0), stop=float(CF.stop(p, after) or 0))
 
 
+def _never_falls(p, sec):
+    """What comes after the shots and may never fall, at its usual price: the check, the door's look, the viewer, the beside-hit look and the sound.
+    The third loud cover and then the masters are what a dear painter ask may eat."""
+    from whatifs import besidehit as BH, comicfilm as CF, comicwrite as CW, masters as MA, viewer as VW
+    got = CF.look_inr(sec) + CF.door_inr(sec)
+    if MA.on(): got += CW.inr(CW.STEP_INR["master_sound"]) * (0.5 if CF._masters_wait(p) else 1.0)
+    if VW.on() and not p.get("viewer_done"): got += CF.VIEWER_USUAL_INR
+    if BH.on(): got += BH.inr()
+    return got
+
+
 def _ask_purse(p):
-    """The purse of the shot asks: what is paid, the ask's own most and every later step at its USUAL price stand under the stop (no mend round,
-    so one dear part never holds the film at the check)."""
+    """The purse of the shot asks. Two sums stand under the stop: everything at its usual price (all_usual), and this part at its real most with the
+    other parts at usual and the later steps that may never fall (keep)."""
     from whatifs import comicfilm as CF, paintplan as PP
     sec = float(p.get("seconds") or CF.ORDER_S[1])
-    base = CF.drawn_later_inr(p, sec)
+    never, later, part = _never_falls(p, sec), CF.drawn_later_inr(p, sec), ask_usual(PP.SHOTS_STEP)
     purse = _purse(p, "pictures")
-    purse.keep_for = lambda parts_left: base + parts_left * ask_usual(PP.SHOTS_STEP)
-    purse.keep = purse.keep_for(0)
+
+    def keep_for(parts_left):
+        purse.keep, purse.all_usual = never + parts_left * part, later + (parts_left + 1) * part
+    purse.keep_for = keep_for
+    keep_for(0)
+    return purse
+
+
+def _sheet_purse(p):
+    """The same two sums for the sheet ask. An order already out is in the books at its highest price, so the usual sum is not asked again then."""
+    from whatifs import comicfilm as CF, costguard as CG, paintplan as PP
+    sec = float(p.get("seconds") or CF.ORDER_S[1])
+    lines = CG.paid_steps("long", pictures=CF.pictures_most(p), half=CF.half_picture_on(p))
+    after = next((float(x["inr"]) for x in lines if x["key"] == "painted_sheets"), 0.0) + shot_parts() * ask_usual(PP.SHOTS_STEP)
+    purse = _purse(p, "voice")
+    purse.keep = after + _never_falls(p, sec)
+    if not CF._out(p["id"]): purse.all_usual = after + CF.drawn_later_inr(p, sec) + ask_usual(PP.SHEETS_STEP)
     return purse
 
 
@@ -737,7 +763,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             from whatifs import comicwrite as CW, models as M
             with CW.half_price(p["id"], urgent=not CF._masters_wait(p)):
                 with _booked_as(PP.SHEETS_STEP):
-                    sheets = PP.sheets(paper, _purse(p, "voice"), ask, book=CW.Book(str(p["id"])), notes=master_notes)
+                    sheets = PP.sheets(paper, _sheet_purse(p), ask, book=CW.Book(str(p["id"])), notes=master_notes)
         except (CF.Waits, M.BatchLater):
             CF._back_in(p)
             raise
