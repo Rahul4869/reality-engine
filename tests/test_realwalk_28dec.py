@@ -40,7 +40,7 @@ def _long_script(sec):
 
 
 @pytest.mark.parametrize("sec", [500.0, 525.0])
-def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec, first=False, at_most=False):
+def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec, first=False, at_most=False, dear=0):
     from whatifs import besidehit as BH, comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF, storyvoice as SV, viewer as VW
     for k, v in [("STORY_HALF_PRICE_ON", "TRUE"), ("BATCH_ON", "TRUE"), ("PRICE_BATCH_DISCOUNT", "0.5"), ("PICTURE_HALF_PRICE_ON", "TRUE"),
                  ("MASTERS_ON", "TRUE"), ("FITS_ON", "TRUE"), ("BESIDE_HIT_ON", "TRUE"), ("VIEWER_ON", "TRUE"), ("VIEWER_MENDS_MOST", "2"),
@@ -59,6 +59,7 @@ def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec,
     monkeypatch.setattr(CF, "log", lambda msg, level="INFO", *a, **k: warns.append(f"{level} {msg}"))
     from whatifs import paintplan as PPL
     monkeypatch.setattr(PPL, "log", lambda msg, level="INFO", *a, **k: warns.append(f"{level} {msg}"), raising=False)
+    monkeypatch.setattr(PF, "log", lambda msg, level="INFO", *a, **k: warns.append(f"{level} {msg}"), raising=False)
     monkeypatch.setattr(CF, "_had", lambda fid: spent[0])
     pays = CF._pays
 
@@ -83,13 +84,19 @@ def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec,
             return {"scenes": [{"scene": 1, "main": "warm from the gate", "against": "blue", "sky": "dark", "changes_at_line": 2, "changes_to": "flash"}]}
         return {}
 
+    part_no = [0]      # dear = the one shots part (1 = the first, -1 = the last) that costs its real most
+
     def ask(role, prompt, system="", max_tokens=0, episode=None, step=""):
         called(step or role)
         if "MEND THESE SHOTS:" in prompt:
             f = prompt.split("MEND THESE SHOTS:", 1)[1].strip().splitlines()
             events.append((visit[0], "note", f"faults {len(f)}: " + " | ".join(x[:90] for x in f[:6])))
         if step.startswith("paint_"):
-            spent[0] += PF._ask_most(step) if at_most else PF.ask_usual(step)      # each ask at its measured size, or at its most
+            top = at_most
+            if step == "paint_shots" and dear and "MEND THESE SHOTS:" not in prompt:
+                part_no[0] += 1
+                top = part_no[0] == (dear if dear > 0 else PF.shot_parts(n_lines))
+            spent[0] += PF._ask_most(step) if top else PF.ask_usual(step)      # each ask at its measured size, or at its most
             if step == "paint_sheets":
                 other_sheets()
                 L = CW.LATER
@@ -238,9 +245,9 @@ def test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec,
     faulthandler.cancel_dump_traceback_later()
     assert ended and ended.startswith("film done"), (ended, spent[0], [e[2] for e in events if e[1] == "wait"][-2:])
     calls = {e[2] for e in events if e[1] == "call"}
-    assert set(p.get("left_out") or []) <= ({"third loud cover", "light master", "acting master"} if at_most else set()), p.get("left_out")
+    assert set(p.get("left_out") or []) <= ({"third loud cover", "light master", "acting master"} if at_most or dear else set()), p.get("left_out")
     assert spent[0] <= 450.0, spent[0]
-    assert len(p.get("loud_paid") or []) >= 3 and door, (p.get("loud_paid"), door)
+    assert len(p.get("loud_paid") or []) >= (2 if dear else 3) and door, (p.get("loud_paid"), door)
     for name in ("door", "loud cover look", "voice", "master_acting", "master_light", "paint_sheets", "picture paint", "paint_shots", "master_sound", "viewer tired", "viewer strips", "beside-hit"):
         assert any(c == name or c.startswith(name) for c in calls), (name, sorted(calls))
     assert not [w for w in warns if "not paid for" in w or "is left out" in w], warns
@@ -253,3 +260,8 @@ def test_the_first_film_after_resume_is_finished_under_the_stop(road, setting, m
 @pytest.mark.parametrize("sec", [500.0, 525.0])
 def test_with_every_painter_ask_at_its_most_only_additions_fall(road, setting, monkeypatch, sec):
     test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, sec, at_most=True)
+
+
+@pytest.mark.parametrize("dear", [1, -1])
+def test_one_shots_part_at_its_most_still_finishes_the_film(road, setting, monkeypatch, dear):
+    test_a_usual_film_calls_every_step_it_books(road, setting, monkeypatch, 525.0, dear=dear)
