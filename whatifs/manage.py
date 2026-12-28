@@ -413,7 +413,7 @@ def _exam_tab():
 TICK_TABS = ("Settings", "Episodes", "Owner_Actions", "Owner_Input", "Owner_Desk", "Owner_Verdicts", "WA_Outbox", "Specials", "Appetite", "Appetite_Plans",
              "Breakout_Queue", "Monitor48", "Lifetime", "Ladder", "Release_Sheet", "HD_Wait", "Revenue_Log", "Cost_Log", "Memos", "Tickets", "Org_Audit", "Duties",
              "Sessions", "Pilots", "Video_Features", "Character_Sheets", "Localizations",
-             "Packaging_Tests", "Sound_Library", "Feature_Ledger", "Stories", "Orders_Out")      # 24 Dec 2026: Stories, asked in every tick by the story road, and Orders_Out (orders a seller may still bill); JOB 26 T12 follow-up: Feature_Ledger, read by the door's judge_ready and sweep in every tick; JOB 2B N1: the 27 tabs every idle tick reads (tests/test_job2b_tick.py); JOIN4 J2: Packaging_Tests, read alone by PK.ab_ready (a461974) in every tick;
+             "Packaging_Tests", "Sound_Library", "Feature_Ledger", "Stories", "Orders_Out", "Carousels")      # 24 Dec 2026: Stories, asked in every tick by the story road, and Orders_Out (orders a seller may still bill); JOB 26 T12 follow-up: Feature_Ledger, read by the door's judge_ready and sweep in every tick; JOB 2B N1: the 27 tabs every idle tick reads (tests/test_job2b_tick.py); JOIN4 J2: Packaging_Tests, read alone by PK.ab_ready (a461974) in every tick;
 #                                                         JOINB (the desk's word, 12 Dec): Sound_Library, read alone in every tick by governor's yield memo key (0bdf990 h7)
 
 def clocks():
@@ -462,7 +462,15 @@ def tick():
                         [("Pause 7 days", "PAUSE")], tier="now", urgent=True, default="posts go on", expires_h=24 * 7, dedupe_key="policy|" + late[-1][7:17])
             if late: set_setting("GUARDIAN_SEEN", "|".join(x for x in cell if not x.startswith("untold@")))
         except Exception as x: log(f"the policy pause's telling skipped: {scrub(x)}", "WARN")
+    try:
+        from whatifs import wa as WA
+        WA.resume_waiting()
+    except Exception as x: log(f"WhatsApp recovery skipped ({type(x).__name__})", "WARN")
     if paused():
+        try:
+            from whatifs import caretaker as CT
+            CT.expiry_check(meta_only=True)
+        except Exception as x: log(f"Meta renewal check skipped ({type(x).__name__})", "WARN")
         n = hold_scheduled("paused")
         try:                                                           # FOREVER 1 (22 Dec 2026): a pause ends the count of quiet days and closes its card
             from whatifs import silence as SIL; SIL.tick(paused=True)
