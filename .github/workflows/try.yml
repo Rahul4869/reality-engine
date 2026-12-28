@@ -1,0 +1,45 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p out fonts; git rm -rqf oc gt 2>/dev/null; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > out/npm.txt 2>&1; pip install -q --only-binary :all: \"skia-python>=144,<145\" pytest-xdist > /dev/null 2>&1; env WI_NO_SKIPS=1 python -X utf8 -m pytest -q -n 4 --dist loadfile -p no:cacheprovider tests/test_noquiver_28dec.py tests/test_paintpair_28dec.py tests/test_skyfx2_27dec.py tests/test_skyfx3_27dec.py tests/test_skyfx4_27dec.py tests/test_skyfx5_28dec.py tests/test_skyfx_27dec.py"
+          - "mkdir -p out fonts; git rm -rqf oc gt 2>/dev/null; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > out/npm.txt 2>&1; pip install -q --only-binary :all: \"skia-python>=144,<145\" pytest-xdist > /dev/null 2>&1; env WI_NO_SKIPS=1 python -X utf8 -m pytest -q -n 4 --dist loadfile -p no:cacheprovider tests/test_alarms_24dec.py tests/test_blocks_28dec.py tests/test_b_years_24dec.py tests/test_codex1_24dec.py tests/test_drive_full_24dec.py tests/test_duet_outage_text.py tests/test_duet_outage_youtube.py tests/test_finish_7dec.py tests/test_gapmends_27dec.py tests/test_ow16_drive.py tests/test_ow22_ends.py tests/test_paintplan_27dec.py tests/test_quick_28dec.py tests/test_ribbon_28dec.py tests/test_second_channel_key.py tests/test_stands_28dec.py"
+          - "mkdir -p out fonts; git rm -rqf oc gt 2>/dev/null; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > out/npm.txt 2>&1; pip install -q --only-binary :all: \"skia-python>=144,<145\" pytest-xdist > /dev/null 2>&1; env WI_NO_SKIPS=1 python -X utf8 -m pytest -q -n 4 --dist loadfile -p no:cacheprovider tests/test_story_run.py tests/test_taken_away_26dec.py tests/test_tools_v_eleven.py tests/test_travel_28dec.py tests/test_v12_afb_bowner.py tests/test_v12_b10.py tests/test_v12_drawn_b.py tests/test_v12_drift.py tests/test_v12_floor.py tests/test_v12_learn_b8b_notes.py tests/test_v12_look.py tests/test_v12_money.py tests/test_v12_motion.py tests/test_v12_owner.py tests/test_v12_pk.py tests/test_v82.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
