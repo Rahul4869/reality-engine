@@ -11,7 +11,7 @@ from whatifs import core
 def _ship(setting, painted=True, half=True):
     vals = [("STORY_HALF_PRICE_ON", "TRUE"), ("BATCH_ON", "TRUE"), ("PRICE_BATCH_DISCOUNT", "0.5"),
             ("PROMISE_ON", "TRUE"), ("ENDING_GUESS_ON", "TRUE"), ("LOUD_COVER_ON", "TRUE"),
-            ("NO_DEAD_SECOND_ON", "TRUE"), ("PLACE_SKINS_ON", "FALSE"),
+            ("NO_DEAD_SECOND_ON", "TRUE"), ("MASTERS_ON", "TRUE"), ("FITS_ON", "TRUE"), ("BESIDE_HIT_ON", "TRUE"), ("PLACE_SKINS_ON", "FALSE"),
             ("PAINTED_ON", "TRUE" if painted else "FALSE"), ("PICTURE_HALF_PRICE_ON", "TRUE" if half else "FALSE"),
             ("COVER_PAINTED_ON", "TRUE"), ("COMIC_DRAWER", "stage"), ("COMIC_FILM_MAX_INR", "450"),
             ("COMIC_PICTURES_MOST", "14"), ("SKINS_FILM_MAX", "14"), ("PAINT_SHEETS_MAX", "14")]
@@ -133,8 +133,9 @@ def test_order_is_500_to_540_seconds_and_the_writer_follows_it(setting, monkeypa
 
 # ------------------------------------------------------------------ the walk
 def _writing_paid(CG, sec):
+    from whatifs import comicwrite as CW
     lines = CG.paid_steps("long", seconds=sec, two_plots=True, ahead=True, half=True)
-    return round(sum(x["inr"] for x in lines if x["key"].startswith("writing_") and x["key"] != "writing_moments"), 2)
+    return round(sum(x["inr"] for x in lines if x["key"].startswith("writing_") and x["key"] != "writing_moments" and x["key"][8:] not in CW.MASTER_STEPS), 2)
 
 
 def _walk(setting, monkeypatch, sec, adverse=False):
@@ -160,6 +161,11 @@ def _walk(setting, monkeypatch, sec, adverse=False):
                       "sum": round(spent[0] + n + still, 2), "stop": round(stop, 2), "after": after})
         book(); return True
 
+    asked = []; real_optional = CF._optional
+    def seen_optional(p_, name, need, after, reserve=0.0):
+        asked.append(f"{name}: spent={spent[0]:.2f} need={need:.2f} reserve={reserve:.2f} rest={CF.rest_inr(p_, after):.2f} sum={spent[0] + need + reserve + CF.rest_inr(p_, after):.2f}")
+        return real_optional(p_, name, need, after, reserve)
+    monkeypatch.setattr(CF, "_optional", seen_optional)
     # 1. the script and its plots (the written-ahead price kept in the one list)
     if gate("the script", 0.0, "", lambda: None):
         gate("the plots", CF._plot_inr(p), "script", lambda: spent.__setitem__(0, spent[0] + _writing_paid(CG, sec)))
@@ -172,6 +178,12 @@ def _walk(setting, monkeypatch, sec, adverse=False):
                     lambda c=this: spent.__setitem__(0, spent[0] + CF.voice_inr(c) * (1.1 if adverse else 1.0))):
             break
         done += this
+    # 2b. the craft masters of acting and light, before the sheets
+    def master(step):
+        if not held and CF._master_room(p, step, sec):
+            cost = next(float(x["most_inr" if adverse else "usual_inr"]) for x in CG.paid_steps("long", seconds=sec) if x["key"] == "writing_" + step)
+            gate("the " + step, cost, "pictures" if step == "master_sound" else "voice", lambda: spent.__setitem__(0, spent[0] + cost))
+    master("master_acting"); master("master_light")
     # 3. painted sheets at half, with their figure looks; one sheet is bought twice in the adverse walk
     if not held:
         n_sheets = max(0, core.S("PAINT_SHEETS_MAX", int)); figures = min(4, n_sheets)
@@ -180,15 +192,15 @@ def _walk(setting, monkeypatch, sec, adverse=False):
         def book_sheets():
             spent[0] += need + ((sheet_half + STR.look_inr()) if adverse else 0.0)
         gate(f"{n_sheets} painted sheets", need, "pictures", book_sheets)
+    master("master_sound")
+    if not held and CF._beside_room(p, sec):      # our opening beside one known long hit: one look, inside the viewer's round
+        from whatifs import besidehit as BH
+        gate("the beside-hit look", BH.inr(), "check", lambda: spent.__setitem__(0, spent[0] + BH.inr()))
     # 4. the check and one mend round's check at their most, booked at usual
     for label in ("check", "mend check"):
         if not held:
             gate(f"the {label}", CF.look_inr(sec, most=True), "check",
                  lambda: spent.__setitem__(0, spent[0] + CF.look_inr(sec)))
-        if label == "check" and not held:      # our opening beside one known long hit: one look, inside the viewer's round
-            from whatifs import besidehit as BH
-            if CF._beside_room(p, sec):
-                gate("the beside-hit look", BH.inr(), "check", lambda: spent.__setitem__(0, spent[0] + BH.inr()))
     # 4b. one misfit in the adverse films: its redraw only where the money keeps the door's full look
     redrawn = False
     if not held and adverse and CF._redraw_room(p, sec, True):
@@ -210,7 +222,7 @@ def _walk(setting, monkeypatch, sec, adverse=False):
         gate("the door's look", CF.door_inr(sec, full=redrawn), "door",
              lambda: spent.__setitem__(0, spent[0] + CF.door_inr(sec, full=redrawn)))
     return {"sec": sec, "adverse": adverse, "paid": round(spent[0], 2), "gates": gates,
-            "held": held[0] if held else None, "two": bool(p.get("two")), "flags": dict(p.get("flags") or {}), "left_out": list(p.get("left_out") or [])}
+            "held": held[0] if held else None, "two": bool(p.get("two")), "flags": dict(p.get("flags") or {}), "left_out": list(p.get("left_out") or []), "room": round(min(g["stop"] - g["sum"] for g in gates), 2), "bought": [g["what"] for g in gates], "asked": asked}
 
 
 _PROOF = {}
@@ -220,7 +232,9 @@ def _write_proof():
     out = Path("out/gates.txt"); out.parent.mkdir(exist_ok=True)
     lines = []
     for r in sorted(_PROOF.values(), key=lambda x: (x["sec"], x["adverse"])):
-        lines.append(f"film {r['sec']:.0f}s adverse={r['adverse']} two={r['two']} paid={r['paid']:.2f} held={r['held'] or 'no'} flags={r['flags']} left_out={r['left_out']}")
+        lines.append(f"film {r['sec']:.0f}s adverse={r['adverse']} two={r['two']} paid={r['paid']:.2f} held={r['held'] or 'no'} flags={r['flags']} left_out={r['left_out']} smallest_room={r['room']:.2f}")
+        for a in r["asked"]:
+            lines.append(f"  asked {a}")
         for g in r["gates"]:
             lines.append(f"  {g['what']}: spent={g['spent']:.2f} need={g['need']:.2f} still={g['still']:.2f} "
                          f"sum={g['sum']:.2f} <= 450 (stop {g['stop']:.2f})")
@@ -236,6 +250,9 @@ def test_whole_painted_films_fit_450_through_every_gate(setting, monkeypatch, se
     assert row["paid"] <= 450.0 + 1e-6, row
     assert all(g["sum"] <= 450.0 + 0.01 for g in row["gates"]), row
     assert all(g["sum"] <= g["stop"] + 0.01 for g in row["gates"]), row
+    if not adverse:      # a part that is always left out is there in name only: the usual films buy all three masters and the beside-hit look
+        assert {"the master_acting", "the master_light", "the master_sound", "the beside-hit look"} <= set(row["bought"]), row
+        assert not set(row["left_out"]) & {"acting master", "light master", "sound master", "beside-hit look"}, row
     if adverse and sec == 540.0:
         assert row["left_out"], row      # the dearest film leaves an addition out, by name, and is not held
     _PROOF[(sec, adverse)] = row

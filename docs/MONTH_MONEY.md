@@ -21,6 +21,9 @@ Written ahead, a paper's Claude steps go through Message Batches at half price; 
 | the writer's step reshoot: 1 call(s) | 1 | 7.00 | 3.50 | 25.72 | 12.86 |
 | the writer's step promise: 1 call(s) | 1 | 12.00 | 6.00 | 49.44 | 24.72 |
 | the writer's step promise_pick: 1 call(s) | 1 | 4.00 | 4.00 | 26.46 | 26.46 |
+| the writer's step master_acting: 0 call(s) | 0 | 0.00 | 0.00 | 0.00 | 0.00 |
+| the writer's step master_light: 0 call(s) | 0 | 0.00 | 0.00 | 0.00 | 0.00 |
+| the writer's step master_sound: 0 call(s) | 0 | 0.00 | 0.00 | 0.00 | 0.00 |
 | one mend of the paper by the film's laws, usually; repairs at most | 1 | 18.02 | 9.01 | 36.04 | 18.02 |
 | two plots compete and one is chosen blind (the further spine and the choice between them) | 1 | 40.00 | 23.00 | 40.00 | 23.00 |
 | the rooms of a stage film: the set of each place, with the two covers ordered in the same call | 1 | 4.00 | 2.00 | 22.72 | 11.36 |
