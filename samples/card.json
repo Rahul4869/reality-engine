@@ -1,0 +1,168 @@
+{
+ "card_id": "voice-film-one-c3",
+ "step": "voices",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "t001",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3,
+   "chars": 420,
+   "fp": "ce6434995525ab4bb55944ae2dfae4b33e3bebaa0ca1000f7f006af7576481c2"
+  },
+  {
+   "key": "t002",
+   "kind": "voice_el_v4",
+   "voice": "ktkP7Nsj67dw2zcplQYt",
+   "stability": 0.3,
+   "chars": 485,
+   "fp": "53d6f1bc3a5ff3792acf1f01a3bfee5fa7f80a069e10201613fe90a3f68dfb40"
+  },
+  {
+   "key": "t003",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3,
+   "chars": 489,
+   "fp": "fa42bc3434ec88b7e7ff149a3c72d007ce04f349c0f9d243acb0bcd1264aec28"
+  },
+  {
+   "key": "t004",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3,
+   "chars": 469,
+   "fp": "95fb890bc8958e32712e1c071fdb72d938d2eb47c1847c0448aa8119fac2c284"
+  },
+  {
+   "key": "t005",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3,
+   "chars": 474,
+   "fp": "e005dde27b28d1c517180e96e5cbcabffc4942a96c78e2d1d3013ccb61afd202"
+  },
+  {
+   "key": "t006",
+   "kind": "voice_el_v4",
+   "voice": "8dEUmyPMdDdK91vboYih",
+   "stability": 0.3,
+   "chars": 104,
+   "fp": "26ba5bf97c2503ccd1fdf0d00ac64940e1b634f492cfea9280e287ef817e2875"
+  },
+  {
+   "key": "t007",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3,
+   "chars": 482,
+   "fp": "d9b7eea093961f2763799a1f5593364382af2153141759d23c05fa1791f86242"
+  },
+  {
+   "key": "t008",
+   "kind": "voice_el_v4",
+   "voice": "WQP7cQUF5aAS6Axh5yaa",
+   "stability": 0.3,
+   "chars": 119,
+   "fp": "9bbc9e49da054690c0c7532ce2501ce3e8dc5e985a682f7315ace362236209c1"
+  },
+  {
+   "key": "t009",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3,
+   "chars": 478,
+   "fp": "c23c0edcc353b6c295a4895b6a1159bfe0d91cc2d4121ccb52b20556f1dc3316"
+  },
+  {
+   "key": "t010",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3,
+   "chars": 457,
+   "fp": "9fe77ee137ce70a1196c8ae5bfdfc048f05ead563d3fac6b4dbc49f5def9c859"
+  },
+  {
+   "key": "t011",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3,
+   "chars": 448,
+   "fp": "6ae0aa4a552d87bd9f8af45758bf28f61bdf106f4708dc8884fe4a3fa20490cb"
+  },
+  {
+   "key": "t012",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3,
+   "chars": 425,
+   "fp": "b497fadb1712b7492c8db40c62448d06186baa3caa77a7c7f77768a085e64278"
+  },
+  {
+   "key": "t013",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3,
+   "chars": 465,
+   "fp": "864ec23abf928e06440d967e6455568958e8fc56970e4044086a9228c560e098"
+  },
+  {
+   "key": "t014",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3,
+   "chars": 472,
+   "fp": "325f645ed08fc042667930a4baaa1968d6c4e1fe7ca36edd6cac3845e0c042f2"
+  },
+  {
+   "key": "t015",
+   "kind": "voice_el_v4",
+   "voice": "ktkP7Nsj67dw2zcplQYt",
+   "stability": 0.3,
+   "chars": 183,
+   "fp": "91ea0f20576f1231dd59d22547cc60311f6fd670b5eb1cbd688f136ec0f6c0f5"
+  },
+  {
+   "key": "t016",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3,
+   "chars": 411,
+   "fp": "ce83fc68566bbf5045a22f68a0dc31909fc20c24330807077741560f3b0bdfc3"
+  },
+  {
+   "key": "t017",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3,
+   "chars": 223,
+   "fp": "a6ee9f1abbd40bc71a8c24eb6398b016cc6f92caa935114b61a1c1620378965b"
+  },
+  {
+   "key": "t018",
+   "kind": "voice_el_v4",
+   "voice": "FrS6cKLB1wg4WYgPa9GW",
+   "stability": 0.3,
+   "chars": 98,
+   "fp": "9842aeabbd7c1cb2eb2126edad06b5b2f4605d4472a15869a525fab85a50738d"
+  },
+  {
+   "key": "t019",
+   "kind": "voice_el_v4",
+   "voice": "FrS6cKLB1wg4WYgPa9GW",
+   "stability": 0.3,
+   "chars": 68,
+   "fp": "7287e5a4eec677429a4609c7c0ac1a4e1665dd6830e6e2b7a4a0a5a9090b6d0b"
+  },
+  {
+   "key": "t020",
+   "kind": "voice_el_v4",
+   "voice": "FrS6cKLB1wg4WYgPa9GW",
+   "stability": 0.3,
+   "chars": 78,
+   "fp": "f9cf545dafcbc0da1bb083bd9997b23bb8ca80bb7db1e48c7376f9ce81a388d1"
+  }
+ ],
+ "locked": true
+}
