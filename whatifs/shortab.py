@@ -1082,7 +1082,7 @@ def music_bed(total, cuts, seed, path, sr=48000, sounds=None, keep=None):
     sf.write(path, np.stack([bed, bed], 1).astype(np.float32), sr); return path, "music"
 
 
-def mix(bed, voice, out, under_db=None, clips=None, sounds=None, spans=None, extra_db=0.0, hits=None):
+def mix(bed, voice, out, under_db=None, clips=None, sounds=None, spans=None, extra_db=0.0, hits=None, cuts=None):
     """The voice over the bed: the bed set `under_db` (SHORT_BED_UNDER_DB) under the voice's speaking level and held there (no pumping), the
     voice placed at 0.0 as the voice job made it; with `spans` (the spoken clock) everything but the voice is also ducked under the voice
     to VOICE_OVER_DB in the voice band while anybody speaks (whatifs/voiceheard.py); the sum scaled down only if it would clip; its stems
@@ -1103,7 +1103,7 @@ def mix(bed, voice, out, under_db=None, clips=None, sounds=None, spans=None, ext
         from whatifs import voiceheard as VH
         hits = hits or [float(h["at"]) for h in (sounds or {}).get("hits") or [] if isinstance(h, dict) and "at" in h] if isinstance(sounds, dict) else hits
         vv = np.pad(v, (0, max(0, len(y) - len(v))))[:len(y)]
-        g, _rep = VH.gain_for(vv, (bd + (cl if cl is not None else 0.0))[:len(y)], r, VH.spans_of(spans), extra_db, hits)
+        g, _rep = VH.gain_for(vv, (bd + (cl if cl is not None else 0.0))[:len(y)], r, VH.spans_of(spans), extra_db, hits, keep=cuts)
         if len(g) and float(g.min()) <= 0.994:
             bd = bd * np.pad(g, (0, max(0, len(bd) - len(g))))[:len(bd)]; y = bd.copy(); y[:e] += v[:e]
             if cl is not None: cl = cl * np.pad(g, (0, max(0, len(cl) - len(g))))[:len(cl)]; y += cl
