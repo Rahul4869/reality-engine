@@ -792,7 +792,7 @@ def _linker(opened, sid, master):
 def _instagram(row, path, digest, cov, tx, rec, now):
     from whatifs import publish as PUB
     opened = []; link = _linker(opened, row["id"], path); cap = tx["instagram"]["caption"]; curl = None
-    trial = "SS_PERFORMANCE" if PUB.trial_ok() else ""; audio = channel_text(str(S("IG_AUDIO_NAME") or "")).strip()      # C7: the follower number Instagram asks (a cell), read from its answer
+    trial = "SS_PERFORMANCE" if PUB.trial_ok() else ""; audio = _audio_name()      # C7: the follower number Instagram asks (a cell), read from its answer
     from whatifs import seo as SEO; audio = SEO.sound(row, audio)
     mid = str((rec or {}).get("native_id") or "")
     if mid: sent = _js((rec or {}).get("sent"), {}); curl = sent.get("cover_url")      # it is up already: a later pass only reads it back, it never posts a second Reel
@@ -865,6 +865,9 @@ def _facebook(row, path, digest, cov, tx, rec, now):
     rc["file"] = [KEPT, f"sha256 {digest[:12]}: the master"]; rc["fit"] = [KEPT, "3 to 90 s, upright"]
     return fid, sent, got, rc
 
+def _audio_name(): return channel_text(str(S("IG_AUDIO_NAME") or "")).strip()      # the one reader of the cell
+
+
 def post_bait(fid, path, caption, now=None):
     """Post one film's bait clip to Instagram and Facebook through the one public door and with a receipt per platform (kind bait)."""
     from whatifs import publish as PUB, publicdoor as DOOR
@@ -874,7 +877,7 @@ def post_bait(fid, path, caption, now=None):
     ig = str((prev.get("instagram") or {}).get("native_id") or "")
     if not ig:
         DOOR.ask(fid, "R12", path, "bait", now)
-        trial = "SS_PERFORMANCE" if PUB.trial_ok() else ""; audio = channel_text(str(S("IG_AUDIO_NAME") or "")).strip()
+        trial = "SS_PERFORMANCE" if PUB.trial_ok() else ""; audio = _audio_name()
         base = PUB.ig_reel_params(cap, None, None, audio, trial)
         def before_ig(box): _save(fid, "instagram", now, kind="bait", state=SENDING, sent=box, sha=digest, note="baitclip")
         ig = str(PUB.ig_reel(None, cap, video_path=path, audio_name=audio, trial=trial, ref=fid, before=before_ig))

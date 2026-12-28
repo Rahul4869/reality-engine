@@ -160,13 +160,13 @@ def test_at_todays_prices_a_film_of_600_seconds_starts_with_no_cut(monkeypatch):
 
 # 26 Dec 2026: one mend of the paper by the film's laws is in the usual price now (Rs 18), so the cuts come a little earlier. A film of our own stage buys no picture: test below
 # NO DEAD SECOND (27 Dec 2026): the same three price factors under both states of the cell. Off = the order of cuts as it was first proved. On (as shipped) = the bored mend is
-# kept and priced, so at the same factor the cuts go further, and at 1.105 the ladder ends and the film is held.
-@pytest.mark.parametrize("k, flags", [(1.03, {"no8": True}), (1.06, {"no8": True}), (1.105, {"no8": True, "pictures": 11})])
+# kept and priced, so at the same factor the cuts go further, and at the highest the ladder ends and the film is held. (28 Dec: looks ahead take the usual answer, so the same cuts start at higher factors.)
+@pytest.mark.parametrize("k, flags", [(1.09, {"no8": True}), (1.105, {"no8": True}), (1.165, {"no8": True, "pictures": 11})])
 def test_the_cuts_come_one_at_a_time_in_their_order(monkeypatch, setting, k, flags):
     setting("NO_DEAD_SECOND_ON", "FALSE")
     CF, p = _plan(monkeypatch, k); CF._pays(p, "the script", 0.0, ""); assert p["flags"] == flags, (k, p["flags"], CF.plan_inr())
 
-@pytest.mark.parametrize("k, flags", [(1.03, {"no8": True, "pictures": 13}), (1.06, {"no8": True, "pictures": 12}), (1.105, None)])
+@pytest.mark.parametrize("k, flags", [(1.085, {"no8": True, "pictures": 13}), (1.105, {"no8": True, "pictures": 12}), (1.175, None)])
 def test_with_the_mend_kept_the_cuts_at_the_same_factors_go_further(monkeypatch, k, flags):
     CF, p = _plan(monkeypatch, k)
     if flags is None:

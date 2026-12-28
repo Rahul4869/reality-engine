@@ -435,6 +435,10 @@ def _pays(p, what, need, after):
     look, never the cheaper voice, never under two loud pictures, never the places seen longest. Still no room: Held, with the reason in one line. And the month's own door
     (governor.extras_allowed): no room there = Waits. need = rupees, or a function of the paper."""
     from whatifs import governor as G
+    if what == "a painted skin" and skins_most(p):      # an optional buy leaves the check's and the door's own gates their room: those ask the most, sums ahead only the usual
+        sec, base = float(p.get("seconds") or ORDER_S[1]), need
+        own = look_inr(sec, own=True) - look_inr(sec) + door_inr(sec, own=True) - door_inr(sec)
+        need = lambda q: (base(q) if callable(base) else float(base)) + own
     f = p.setdefault("flags", {}); was = dict(f); tried, fell = [], []
     prev_rest = rest_inr(p, after)
     for flag, v in [(None, None)] + _cuts(p, after):

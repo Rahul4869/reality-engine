@@ -937,7 +937,7 @@ def shots_system(sheets_list, notes=None):
     fit_rules = ""
     if fits:
         fit_rules = ("Every shot carries feel, one of: " + ", ".join(FEELS) + ", and whose, the person whose face or body shows the feeling; the face, body, speed of the movement, light and weather, and every sound serve this one feeling and make it bigger. "
-                     "The power's owner is calm, the mightier foe loses his face. Light and weather answer the story: danger is never under a plain blue sky. A figure in danger never rests. "
+                     "The power's owner is calm, the mightier foe loses his face. Light and weather answer the story: danger is never under a plain blue sky. A figure in danger never rests. A being whose face changes for fear, pain or a scream changes its body too (a pose of its own), never the face alone on a resting body. "
                      "A sound is of one kind, serves the feeling, and a sound starts at the frame of its cause. ")
     nt = _master_notes(notes)
     return CW._prompt("STEP: THE PAINTED SHOTS. Give one shot for each shot of the script, secs 1.5 to 7. Every shot acts (poses, a piece, a thing on its path) or reacts (a face, or an alive figure in a new field of its being). "

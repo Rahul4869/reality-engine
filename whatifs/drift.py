@@ -59,6 +59,7 @@ _B = (  # id, what, hosts, guard, when, watch
     ("O3", "The dollar to rupee rate and the WhatsApp message prices", ("www.ecb.europa.eu", "api.frankfurter.dev"), "fn:whatifs.dollar.daily", "weekly", "none"),      # the open rows, row 14 (23 Dec 2026): the rate is read daily by dollar.daily, which keeps the higher rate when both banks' files are silent; the message prices stay unwatched
     ("R1", "The GitHub runner image, ffmpeg, Python and torch; the browser of the drawing machines (cloud_stage.py)", ("dl.google.com",), "file:.github/workflows/checks.yml", "weekly", "none"),
     ("R2", "The Python packages", (), "file:requirements.txt", "weekly", "none"),
+    ("TW", "What people type into YouTube, read from its free autocomplete suggestions", ("suggestqueries.google.com",), "fn:whatifs.typed.on", "weekly", "guard"),
     ("W1", "facts_watch, the page watcher itself", ("developers.google.com", "support.google.com", "docs.claude.com", "ai.google.dev", "developers.cloudflare.com", "platform.claude.com", "developers.facebook.com", "fal.ai"), "fn:whatifs.facts_watch.run", "weekly", "S9"),
 )
 PROBES = {"V1": ("probe_anth_version", "api_drift"), "V3": ("probe_search_tool", "api_drift"),
