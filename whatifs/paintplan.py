@@ -6,6 +6,7 @@ from collections import Counter
 
 from whatifs import comicwrite as CW
 from whatifs import paintshot as PS
+from whatifs import paintlive as PL
 from whatifs.core import S, log, scrub, store
 from whatifs.skyfx import PIECES
 
@@ -97,7 +98,17 @@ CAMERAS = {
     "pull": ("a slow pull back", {"push": [1.08, 1.0]}),
     "slide": ("a slow slide sideways, no push", {"push": [1, 1], "slide": [-0.04, 0]}),
     "push_slide": ("a slow push in while sliding sideways", {"push": [1.02, 1.08], "slide": [-0.04, 0]}),
+    "punch": ("a hard punch-in on every hit, then back to rest; when something lands (needs a hit in the shot)", {"push": [1, 1]}),
+    "follow": ("travel beside a moving being at one screen place while the place moves past, starting 0.12 s after the being and settling 0.2 s after it; when somebody runs, flies or falls across (needs a traveller)", {"push": [1.12, 1.12]}),
+    "reveal": ("start close at 1.5x on look_at, hold 0.4 s, pull back to the whole picture fast first and soft at end over 0.5 to 1.2 s; when the viewer must first believe it is small (needs look_at)", {"push": [1.5, 1]}),
+    "dive": ("fall toward look_at, accelerating from 1x to 1.45x, slow in the first third; when we go in with him (needs look_at)", {"push": [1, 1.45]}),
+    "rise": ("rise from the lower to the upper third at 1.4x, for something huge; when how tall it is matters", {"push": [1.4, 1.4]}),
+    "lean": ("a slow 1.06x to 1.14x push while turning at most 3 degrees, for dread; when something is wrong", {"push": [1.06, 1.14]}),
 }
+NEW_CAMERAS = ("punch", "follow", "reveal", "dive", "rise", "lean")
+CAMERA_RULES = ("Camera laws: never the same camera word in three shots in a row (still counts); punch at most once in any 6 s of film; a speaking face of more than three words uses only still, push or lean; at least one of punch, follow, reveal, dive, rise or lean every 40 s of film. "
+                "punch needs a hit in its shot; follow needs a traveller; reveal and dive need look_at [x, y] in picture shares 0..1; rise and lean take an optional look_at. Never show a black edge: travel is clamped to what the zoom leaves. "
+                "A long shot over 4 s needs a second pose, piece, stride, change or travelling layer, never only a moving camera.")
 SIZES = {"whole": 1.0, "waist": 0.85, "face": 0.7, "small": 0.45, "large": 1.2}
 ATS = {"left": [-0.18, 0], "centre": [0, 0], "right": [0.18, 0], "low": [0, 0.09], "high": [0, -0.09]}
 PATHS = {"still": None, "fall": [0, 0.08], "rise": [0, -0.08], "across": [0.1, 0], "away": [-0.1, 0]}
@@ -580,7 +591,7 @@ def _whole_for(size, poses=False):
     return False
 
 
-def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=None, words="", sheets_list=None):
+def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=None, words="", sheets_list=None, hits=None, start0=None, say_words=None):
     F = []; tag = f"cut {cut_no}: " if cut_no else ""
     layers = v.get("layers") if isinstance(v.get("layers"), list) else []
     if not layers: F.append(f"shot {n}: {tag}layers are empty")
@@ -634,7 +645,25 @@ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=No
         sz = l.get("size")
         if isinstance(sz, str) and sz not in SIZES: F.append(f"shot {n}: {tag}size '{sz}' is not in the menu")
     if isinstance(v.get("size"), str) and v["size"] not in SIZES: F.append(f"shot {n}: {tag}size '{v['size']}' is not in the menu")
-    if v.get("camera") not in CAMERAS: F.append(f"shot {n}: {tag}camera '{v.get('camera')}' is not in the menu")
+    camera = v.get("camera")
+    if camera not in CAMERAS: F.append(f"shot {n}: {tag}camera '{camera}' is not in the menu")
+    look = v.get("look_at")
+    if look is not None and not _look_at_of(v):
+        F.append(f"shot {n}: {tag}look_at {look!r} is not [x, y] in picture shares 0..1")
+    secs_v = v.get("secs") if isinstance(v.get("secs"), (int, float)) and not isinstance(v.get("secs"), bool) else 3.0
+    if camera == "punch":
+        hv = hits if hits is not None else v.get("hits")
+        if not _hit_locals(v, secs_v, start0, hv):
+            F.append(f"shot {n}: {tag}punch needs a hit in this shot")
+    elif camera == "follow":
+        if not _follow_path(v, secs_v):
+            F.append(f"shot {n}: {tag}follow needs something travelling in this shot")
+    elif camera in ("reveal", "dive") and not _look_at_of(v):
+        F.append(f"shot {n}: {tag}{camera} needs look_at [x, y] in picture shares 0..1")
+    if camera in CAMERAS and _has_speaking_face(v):
+        text = str(say_words if say_words is not None else words or "")
+        if _say_count(text) > 3 and camera not in ("still", "push", "lean"):
+            F.append(f"shot {n}: {tag}a face speaking more than three words uses only still, push or lean (not '{camera}')")
     own_text = " ".join([str(words or "")] + [str(v.get(k) or "") for k in ("say", "seen", "text", "line", "words", "who", "speaker") if isinstance(v.get(k), str)])
     for l in layers:
         if isinstance(l, dict):
@@ -661,9 +690,9 @@ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=No
         if isinstance(l, dict) and isinstance(l.get("alive"), str) and sheet_of.get(l["alive"]) is not None and l["alive"] != last_shown.get(sheet_of[l["alive"]]): reacts = True
     if not acts and not reacts: F.append(f"shot {n}: {tag}nothing acts or reacts (no poses, piece or moving thing, and no new face or alive field for its being)")
     secs = v.get("secs")
-    long_change = any(isinstance(l, dict) and ("poses" in l or "piece" in l or "stride" in l or "change" in l) for l in layers) or (v.get("camera") in CAMERAS and v.get("camera") != "still")
+    long_change = any(isinstance(l, dict) and ("poses" in l or "piece" in l or "stride" in l or "change" in l or _travelling_layer(l)) for l in layers)
     if isinstance(secs, (int, float)) and float(secs) > 4 and not long_change:
-        F.append(f"shot {n}: {tag}over 4 s with no second pose, piece or camera change")
+        F.append(f"shot {n}: {tag}over 4 s with no second pose, piece, stride, change or travelling layer")
     fig_at = next((i for i, l in enumerate(layers) if isinstance(l, dict) and any(k in l for k in ("alive", "poses", "face", "stride"))), None)
     if fig_at is not None:
         has_place = any(isinstance(l, dict) and ("place" in l or "change" in l) for l in layers[:fig_at]); cover = any(isinstance(l, dict) and l.get("cover") is True for l in layers if "piece" in l)
@@ -793,7 +822,7 @@ def _fits_faults(shots, rows_by_n, sheets_list):
 
 
 def shot_faults(raw, paper, sheets_list):
-    """What painted shots as written break, each line "shot n: ..." for the one mend round: seconds, unknown fields, poses (a figure's, or neighbouring fields of a move sheet each with its own time), pieces, cameras, paths and sizes, cuts too long for their minute, hits outside the closed sound names or outside the shot, a shot that neither acts nor reacts, a long shot with no second pose, piece or camera change, neighbours of one main field and size, a hero order with no held half second after it, and a figure with no place behind it."""
+    """What painted shots as written break, each line "shot n: ..." for the one mend round: seconds, unknown fields, poses (a figure's, or neighbouring fields of a move sheet each with its own time), pieces, the six timed cameras and their rules, paths and sizes, cuts too long for their minute, hits outside the closed sound names or outside the shot, a shot that neither acts nor reacts, a long shot with no second pose, piece, stride, change or travelling layer, neighbours of one main field and size, a hero order with no held half second after it, and a figure with no place behind it."""
     rows = _paper_shots(paper); rows_by = {r["n"]: r for r in rows}; _by, kind, sheet_of = _field_maps(sheets_list); sheet_by, index_of = _pose_maps(sheets_list); F = []
     if not isinstance(raw, list): return ["the shots are no list"]
     shots = sorted([s for s in raw if isinstance(s, dict)], key=lambda s: s.get("n") if isinstance(s.get("n"), int) else 0)
@@ -806,11 +835,14 @@ def shot_faults(raw, paper, sheets_list):
         t1 = film_t + float(secs) if isinstance(secs, (int, float)) and not isinstance(secs, bool) else None
         F += _hits_faults(s, n, film_t, t1, require=True)
         F += _held_faults(s, n, film_t)
-        views = views_of(s); first_acts = None
+        views = views_of(s); first_acts = None; v_at = 0.0
         for vi, v in enumerate(views):
             if not isinstance(v, dict):
                 F.append(f"shot {n}: a view is no table"); continue
-            F += _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=(vi + 1 if has_cuts else None), words=_texts(rows_by.get(n, {})), sheets_list=sheets_list)
+            row = rows_by.get(n, {})
+            say = str(row.get("say") or "") if row else None
+            F += _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=(vi + 1 if has_cuts else None), words=_texts(row), sheets_list=sheets_list,
+                              hits=s.get("hits"), start0=v_at, say_words=say)
             if vi == 0: first_acts = _acts(v)
             if prev_view is not None and _main(v) is not None and _main(v) == _main(prev_view) and _size_of(v) is not None and _size_of(v) == _size_of(prev_view):
                 F.append(f"shot {n}: same main field and size as shot {prev_n}; change the size or the field")
@@ -822,11 +854,13 @@ def shot_faults(raw, paper, sheets_list):
                     for f in l["poses"]:
                         if isinstance(f, str) and sheet_of.get(f): last_shown[sheet_of[f]] = f
             prev_view, prev_n = v, n
-            if isinstance(v.get("secs"), (int, float)) and not isinstance(v.get("secs"), bool): film_t += float(v["secs"])
+            if isinstance(v.get("secs"), (int, float)) and not isinstance(v.get("secs"), bool):
+                film_t += float(v["secs"]); v_at += float(v["secs"])
         if prev_shot is not None and prev_shot.get("n") in orders and not (max(_tremble(s), _tremble(views[0] if views else s)) >= 0.5 and not first_acts):
             F.append(f"shot {n}: after the hero order in shot {prev_shot.get('n')}, nothing but a held breath for half a second: the picture stands still (held 0.5 is missing; old papers say tremble)")
         prev_shot = s
     F += _fits_faults(shots, {n: [r] for n, r in rows_by.items()}, sheets_list)
+    F += _camera_film_faults(_camera_views(shots))
     return F
 
 
@@ -835,7 +869,7 @@ def _norm_cut(c):
     if not isinstance(c.get("secs"), (int, float)) or isinstance(c.get("secs"), bool): raise ValueError("a cut has no secs")
     if not isinstance(c.get("layers"), list) or not c["layers"]: raise ValueError("a cut has no layers")
     return {"secs": float(c["secs"]), "layers": copy_layers(c["layers"]), "camera": c.get("camera"),
-            **({"size": c["size"]} if "size" in c else {}), **_holds(c)}
+            **({"size": c["size"]} if "size" in c else {}), **({"look_at": copy_layers(c["look_at"])} if "look_at" in c else {}), **_holds(c)}
 
 
 def _check_layer_tables(layers, n):
@@ -857,6 +891,9 @@ def _read_shots(d, paper):
             if hs:
                 for c in cuts:
                     if not _holds(c): c.update(hs)
+            if "look_at" in s:
+                for c in cuts:
+                    if "look_at" not in c: c["look_at"] = copy_layers(s["look_at"])
         secs = s.get("secs")
         if not isinstance(secs, (int, float)) or isinstance(secs, bool): secs = sum(c["secs"] for c in cuts) if cuts else None
         if secs is None: raise ValueError(f"shot {s.get('n')}: secs is no number")
@@ -870,6 +907,7 @@ def _read_shots(d, paper):
                     "hits": copy_layers(s["hits"]) if isinstance(s.get("hits"), list) else [],
                     **({"feel": s["feel"]} if isinstance(s.get("feel"), str) else {}),
                     **({"whose": s["whose"]} if isinstance(s.get("whose"), str) else {}),
+                    **({"look_at": copy_layers(s["look_at"])} if "look_at" in s else {}),
                     **({"cuts": cuts} if cuts else {}),
                     **({"size": s["size"]} if "size" in s else {}), **_holds(s), **({"light": s["light"]} if "light" in s else {})})
     want = [r["n"] for r in rows]
@@ -903,7 +941,8 @@ def shots_system(sheets_list, notes=None):
                      "A sound is of one kind, serves the feeling, and a sound starts at the frame of its cause. ")
     nt = _master_notes(notes)
     return CW._prompt("STEP: THE PAINTED SHOTS. Give one shot for each shot of the script, secs 1.5 to 7. Every shot acts (poses, a piece, a thing on its path) or reacts (a face, or an alive figure in a new field of its being). "
-                      "No shot over 4 s without a second pose, a piece, a place changing or a camera change. No two neighbours with the same main field and the same size. "
+                      "No shot over 4 s without a second pose, a piece, a place changing, a stride or a travelling layer; a moving camera does not count. No two neighbours with the same main field and the same size. "
+                      + CAMERA_RULES + " "
                       "After an order spoken by the hero, the next shot holds its breath for half a second: everything in the picture and the camera stand still, no shaking (\"held\": 0.5 on that shot). A place stands behind every figure unless a piece covers the whole picture (\"cover\": true). "
                       + "\n" + FIRST_DEED_ORDER,
                       *_master_guides(("CAMERA", "MOTION")), nt,
@@ -1164,6 +1203,9 @@ def _read_clock_shots(d, rows, times, line_idxs, n_start):
             if hs:
                 for c in cuts:
                     if not _holds(c): c.update(hs)
+            if "look_at" in s:
+                for c in cuts:
+                    if "look_at" not in c: c["look_at"] = copy_layers(s["look_at"])
         layers = s.get("layers") if isinstance(s.get("layers"), list) and s.get("layers") else (cuts[0]["layers"] if cuts else None)
         if not layers: raise ValueError(f"shot {s.get('n')}: layers are empty")
         _check_layer_tables(layers, s.get("n"))
@@ -1176,6 +1218,7 @@ def _read_clock_shots(d, rows, times, line_idxs, n_start):
                     **({"hits": copy_layers(s["hits"])} if "hits" in s else {}),
                     **({"feel": s["feel"]} if isinstance(s.get("feel"), str) else {}),
                     **({"whose": s["whose"]} if isinstance(s.get("whose"), str) else {}),
+                    **({"look_at": copy_layers(s["look_at"])} if "look_at" in s else {}),
                     **({"cuts": cuts} if cuts else {}),
                     **({"size": s["size"]} if "size" in s else {}), **_holds(s),
                     **({"light": s["light"]} if "light" in s else {})})
@@ -1243,10 +1286,13 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
         F += _cut_faults(s, n, float(t0))
         F += _held_faults(s, n, float(t0))
         has_cuts = isinstance(s.get("cuts"), list) and bool(s.get("cuts"))
+        say_all = " ".join(str(rows[i].get("say") or "") for i in idxs if 0 <= i < len(rows))
+        v_at = 0.0
         for vi, v in enumerate(views_of(s)):
             if not isinstance(v, dict):
                 F.append(f"shot {n}: a view is no table"); continue
-            F += _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=(vi + 1 if has_cuts else None), words=" ".join(_texts(rows[i]) for i in idxs if 0 <= i < len(rows)), sheets_list=sheets_list)
+            F += _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=(vi + 1 if has_cuts else None), words=" ".join(_texts(rows[i]) for i in idxs if 0 <= i < len(rows)), sheets_list=sheets_list,
+                              hits=s.get("hits"), start0=float(t0) + v_at, say_words=say_all)
             if prev_view is not None and _main(v) is not None and _main(v) == _main(prev_view) and _size_of(v) is not None and _size_of(v) == _size_of(prev_view):
                 F.append(f"shot {n}: same main field and size as the view before; change the size or the field")
             for l in v.get("layers") or []:
@@ -1256,6 +1302,7 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
                     if isinstance(l.get("poses"), list):
                         for f in l["poses"]:
                             if isinstance(f, str) and sheet_of.get(f): last_shown[sheet_of[f]] = f
+            if isinstance(v.get("secs"), (int, float)) and not isinstance(v.get("secs"), bool): v_at += float(v["secs"])
             prev_view = v
         grows = [rows[i] for i in idxs if 0 <= i < len(rows)]
         if any(_deed(r) for r in grows):
@@ -1291,6 +1338,7 @@ def clock_shot_faults(shots_list, paper, times=None, sheets_list=None, clock=Non
         idxs = [ln - 1 if isinstance(ln, int) and not isinstance(ln, bool) else -1 for ln in s.get("lines") or []]
         by_n[s.get("n")] = [rows[i] for i in idxs if 0 <= i < len(rows)]
     F += _fits_faults(shots, by_n, sheets_list)
+    if whole_film: F += _camera_film_faults(_camera_views(shots, by_time=True), origin=lo, end=hi)
     if with_look and whole_film: F += look_faults(shots_list, sheets_list)
     return F
 
@@ -1314,7 +1362,11 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
     if cur: parts.append(cur)
     purse = _purse(purse); ask = ask or CW._door; system = _clock_system(sheets_list, notes)
     def make():
-        out = []
+        out = []; mends = []
+        def say_by(shots_list):
+            return {s.get("n"): " ".join(str(rows[ln - 1].get("say") or "") for ln in s.get("lines") or [] if isinstance(ln, int) and 0 < ln <= len(rows)) for s in shots_list or [] if isinstance(s, dict)}
+        def mend_known(shots_list, unknown=False):
+            fixed, cm = _mend_cameras(shots_list, by_time=True, include_unknown=unknown, say_by_n=say_by(shots_list)); mends.extend(cm); return fixed
         for pi, part in enumerate(parts):
             idxs = [i for g in part for i in g["lines"]]
             part_rows = [dict(rows[i], line=i + 1, t0=times[i][0], t1=times[i][1]) for i in idxs]
@@ -1330,12 +1382,14 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
                 if str(e).startswith("money:") and not out: raise      # a later part the money refuses leaves the paid parts standing
                 log(f"painted shots part {pi + 1} of {len(parts)} not asked: {scrub(e)[:160]}", "WARN")
             if first is not None:
+                first = mend_known(first)
                 faults = clock_shot_faults(first, rows, times, sheets_list, interval=interval, line_idxs=idxs, n_start=n_start,
                                            prev_shot=(out[-1] if out else None), with_look=(len(parts) == 1))
                 if faults:
                     try: first = sight(prompt + "\nMEND THESE SHOTS:\n" + "\n".join(faults))
                     except CW.Held as e:
                         if str(e).startswith("money:"): raise
+                    first = mend_known(first)
                 faults = clock_shot_faults(first, rows, times, sheets_list, interval=interval, line_idxs=idxs, n_start=n_start,
                                            prev_shot=(out[-1] if out else None), with_look=(len(parts) == 1))
                 bad = {int(m.group(1)) for f in faults for m in [re.match(r"shot (\d+):", f)] if m}
@@ -1366,6 +1420,8 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
                     safe = _safe_clock_shot(g, rows, times, sheets_list, follows_order=any(rows[i].get("n") in orders for i in g["lines"]))
                     safe["n"] = n_start + len(kept); kept.append(safe)
                 out += kept
+        out = mend_known(out, unknown=True)
+        _log_cam_mend(mends)
         return out
     return book.get(SHOTS_STEP, purse, make) if book else make()
 
@@ -1424,16 +1480,23 @@ def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes
     def ask_once(pr):
         return CW.ask_read(_PaintPurse(purse), ask, SHOTS_STEP, system, pr, lambda d: _read_shots(d, rows))
     def make():
+        mends = []; say_by = {r["n"]: str(r.get("say") or "") for r in rows}
+        def mend_known(shots_list, unknown=False):
+            fixed, cm = _mend_cameras(shots_list, include_unknown=unknown, say_by_n=say_by); mends.extend(cm); return fixed
+        def finish(out):
+            fixed = mend_known(out, unknown=True); _log_cam_mend(mends); return fixed
         try: first = ask_once(prompt)
         except CW.Held as e:
             if str(e).startswith("money:"): raise
-            return [_safe_shot(r, sheets_list) for r in rows]
+            return finish([_safe_shot(r, sheets_list) for r in rows])
+        first = mend_known(first)
         faults = shot_faults(first, rows, sheets_list)
         if faults:
             mend = prompt + "\nMEND THESE SHOTS:\n" + "\n".join(faults)
             try: first = ask_once(mend)
             except CW.Held as e:
                 if str(e).startswith("money:"): raise
+            first = mend_known(first)
         bad = {int(m.group(1)) for f in shot_faults(first, rows, sheets_list) for m in [re.match(r"shot (\d+):", f)] if m}
         orders = _order_ns(rows); by = {s["n"]: s for s in first}; out = []
         for i, r in enumerate(rows):
@@ -1441,7 +1504,7 @@ def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes
             if s is None or r["n"] in bad:
                 out.append(_safe_shot(r, sheets_list, s.get("secs") if s else None, follows_order=(i > 0 and rows[i - 1]["n"] in orders))); continue
             s = dict(s); s["words"] = _speaker(r); s["secs"] = float(s["secs"]); out.append(s)
-        return out
+        return finish(out)
     return _from_acting(book.get(SHOTS_STEP, purse, make) if book else make(), notes)
 
 
@@ -1479,7 +1542,7 @@ def order(sheet):
 
 
 def _point(v):
-    return [float(v[0]), float(v[1])] if isinstance(v, (list, tuple)) and len(v) == 2 and all(isinstance(x, (int, float)) for x in v) else None
+    return [float(v[0]), float(v[1])] if isinstance(v, (list, tuple)) and len(v) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v) else None
 
 
 def _size_num(v, default=1.0):
@@ -1517,17 +1580,368 @@ def _hair_field(hair):
     return None
 
 
+def _hit_locals(v, secs, start0=None, hits=None):
+    H = hits if hits is not None else v.get("hits")
+    if not isinstance(H, list): return []
+    base = start0 if isinstance(start0, (int, float)) and not isinstance(start0, bool) else (v.get("t0") if isinstance(v.get("t0"), (int, float)) and not isinstance(v.get("t0"), bool) else None)
+    out = []
+    for h in H:
+        if not isinstance(h, dict) or not isinstance(h.get("t"), (int, float)) or isinstance(h.get("t"), bool): continue
+        t = float(h["t"]) - float(base) if base is not None else float(h["t"])
+        if -1e-9 <= t <= float(secs) + 1e-9: out.append(max(0.0, min(float(secs), t)))
+    return sorted(out)
+
+
+def _look_at_of(v):
+    p = _point((v or {}).get("look_at"))
+    if p and 0 <= p[0] <= 1 and 0 <= p[1] <= 1: return p
+    return None
+
+
+def _target_of(v):
+    p = _look_at_of(v)
+    if p: return p
+    for l in (v.get("layers") or []):
+        if not isinstance(l, dict): continue
+        if _point(l.get("at")): return _point(l.get("at"))
+        if _point(l.get("from")): return _point(l.get("from"))
+        if isinstance(l.get("at"), str): return _to_xy(l.get("at"))
+    return [.5, .5]
+
+
+def _has_speaking_face(v):
+    for l in (v.get("layers") or []):
+        if isinstance(l, dict) and isinstance(l.get("face"), str) and bool(l.get("speaks")): return True
+    return False
+
+
+def _say_count(say_words=None, v=None):
+    text = str(say_words or "") if say_words is not None else str((v or {}).get("words") or "")
+    return len(re.findall(r"[A-Za-z0-9']+", text))
+
+
+def _travelling_layer(l):
+    if not isinstance(l, dict): return False
+    if isinstance(l.get("thing"), str) and l.get("path") not in (None, "still"): return True
+    if l.get("travel") is True: return True
+    if _point(l.get("from")) and _point(l.get("to")) and list(l.get("from")) != list(l.get("to")): return True
+    if isinstance(l.get("path"), list) and len(l["path"]) >= 2:
+        pp = _trajectory(l)
+        if any(abs(a[0] - b[0]) + abs(a[1] - b[1]) > .02 for a, b in zip(pp, pp[1:])): return True
+    ats = l.get("at")
+    if isinstance(ats, list) and len(ats) >= 2 and any(str(a) != str(ats[0]) for a in ats[1:]): return True
+    return False
+
+
+def _stride_motion_shot(l, secs):
+    frm = _point(l.get("from")) or (_to_xy(l.get("from")) if isinstance(l.get("from"), str) else [.5, .92])
+    to = _point(l.get("to")) or (_to_xy(l.get("to")) if isinstance(l.get("to"), str) else [.5, .92])
+    pace = str(l.get("pace") or "run").lower()
+    if pace not in STRIDE_COVER: pace = "run"
+    sr = l.get("size"); sr = sr[0] if isinstance(sr, list) and sr else l.get("size", "whole")
+    sh = _pose_size(sr); hw = 9 / 16; dx, dy = to[0] - frm[0], to[1] - frm[1]
+    dist = math.hypot(dx, dy * hw)
+    if dist <= .01 or secs <= 0: return None
+    cover = STRIDE_COVER[pace] * sh * hw
+    if cover <= 0: return None
+    fps = min(STRIDE_FPS_MAX, max(STRIDE_FPS_MIN, 4 * (dist / secs) / cover))
+    gait = cover * fps / 4 * secs; actual = min(dist, gait); travel = 4 * actual / cover
+    dur = min(secs, travel / fps) if fps > 0 else secs
+    k = actual / dist if dist else 0
+    end = [frm[0] + dx * k, frm[1] + dy * k]
+    if abs(end[0] - frm[0]) + abs(end[1] - frm[1]) <= .02 or dur <= .02: return None
+    return [(0.0, float(frm[0]), float(frm[1])), (float(dur), float(end[0]), float(end[1]))]
+
+
+def _follow_path(v, secs):
+    secs = float(secs or 3)
+    def num(x): return isinstance(x, (int, float)) and not isinstance(x, bool)
+    for l in (v.get("layers") or []):
+        if not isinstance(l, dict): continue
+        if "stride" in l:
+            pts = _stride_motion_shot(l, secs)
+            if pts: return pts
+            continue
+        if "poses" in l and isinstance(l.get("poses"), list) and l["poses"]:
+            ats = l.get("at")
+            if isinstance(ats, list) and len(ats) > 1:
+                wh = l.get("when") if isinstance(l.get("when"), list) else None
+                pts = []
+                for i, a in enumerate(ats):
+                    t = float(wh[i]) if wh and i < len(wh) and num(wh[i]) else (secs * i / max(1, len(ats) - 1))
+                    p = _to_xy(a)
+                    pts.append((max(0.0, min(secs, t)), float(p[0]), float(p[1])))
+                pts.sort(key=lambda p: p[0])
+                if len(pts) >= 2 and any(abs(a[1] - b[1]) + abs(a[2] - b[2]) > .02 for a, b in zip(pts, pts[1:])): return pts
+            continue
+        if "thing" in l and isinstance(l.get("path"), str) and l["path"] in PATHS and PATHS[l["path"]]:
+            a = l.get("at", "centre")
+            if isinstance(a, list) and _point(a): start = _point(a)
+            else:
+                sh = _at_xy(a); start = [.5 + sh[0], .5 + sh[1]]
+            d = PATHS[l["path"]]; end = [start[0] + d[0], start[1] + d[1]]
+            if abs(end[0] - start[0]) + abs(end[1] - start[1]) > .02:
+                return [(0.0, float(start[0]), float(start[1])), (secs, float(end[0]), float(end[1]))]
+            continue
+        pathpts = _trajectory(l)
+        if pathpts and len(pathpts) >= 2 and any(abs(a[0] - b[0]) + abs(a[1] - b[1]) > .02 for a, b in zip(pathpts, pathpts[1:])):
+            wh = l.get("when") if isinstance(l.get("when"), list) else None
+            rows = l.get("path") if isinstance(l.get("path"), list) else None
+            pts = []
+            for i, p in enumerate(pathpts):
+                t = float(wh[i]) if wh and i < len(wh) and num(wh[i]) else (secs * i / max(1, len(pathpts) - 1))
+                if rows and i < len(rows) and isinstance(rows[i], (list, tuple)) and len(rows[i]) >= 3 and num(rows[i][0]): t = float(rows[i][0])
+                pts.append((max(0.0, min(secs, t)), float(p[0]), float(p[1])))
+            pts.sort(key=lambda p: p[0])
+            return pts
+    return None
+
+
+def _path_at(pts, t):
+    if not pts: return .5, .5
+    if t <= pts[0][0]: return pts[0][1], pts[0][2]
+    if t >= pts[-1][0]: return pts[-1][1], pts[-1][2]
+    for a, b in zip(pts, pts[1:]):
+        if a[0] <= t <= b[0]:
+            u = 0.0 if b[0] <= a[0] else (t - a[0]) / (b[0] - a[0])
+            return a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u
+    return pts[-1][1], pts[-1][2]
+
+
+def _ckey(t, cx, cy, z, roll=0.0, ease="lin"):
+    return [round(max(0.0, float(t)), 6), round(float(cx), 6), round(float(cy), 6), round(float(z), 6), round(float(roll), 4), ease]
+
+
+def _make_cam(v, word, secs, start0=None, hits=None):
+    secs = max(.001, float(secs or 3)); v = v if isinstance(v, dict) else {}; look = _look_at_of(v)
+    if word == "punch":
+        hs = _hit_locals(v, secs, start0, hits)
+        if not hs: raise ValueError("punch needs a hit in this shot")
+        ts = {0.0, secs}
+        for h in hs: ts.update([min(secs, h), min(secs, h + 2 / 60.0), min(secs, h + .18), min(secs, h + .35)])
+        def val(t):
+            vals = []
+            for h in hs:
+                u = t - h
+                if u < 0 or u > .35: continue
+                if u <= 2 / 60.0: q = 1 + .08 * (u / (2 / 60.0))
+                elif u <= .18: q = 1.08 + (.995 - 1.08) * ((u - 2 / 60.0) / (.18 - 2 / 60.0))
+                else: q = .995 + (1 - .995) * ((u - .18) / (.35 - .18))
+                vals.append(q)
+            return max(vals) if vals else 1.0
+        return {"word": word, "keys": [_ckey(t, .5, .5, val(t), 0.0, "lin") for t in sorted(ts)]}
+    if word == "follow":
+        pts = _follow_path(v, secs)
+        if not pts: raise ValueError("follow needs something travelling in this shot")
+        xs, ys = [p[1] for p in pts], [p[2] for p in pts]
+        D = max(max(xs) - min(xs), max(ys) - min(ys))
+        if D <= .02: raise ValueError("follow needs something travelling in this shot")
+        z = max(1.12, 1.02 / (1 - D)) if D < .98 else 4.0
+        z = max(z, PL.cam_clamp(.5, .5, z, 0, 1920, 1080)[2])
+        m = 1 / (2 * z)
+        ox = ((m - min(xs)) + (1 - m - max(xs))) / 2.0; oy = ((m - min(ys)) + (1 - m - max(ys))) / 2.0
+        def cxy(t):
+            x, y = _path_at(pts, t)
+            return min(max(x + ox, m), 1 - m), min(max(y + oy, m), 1 - m)
+        t0, t1 = pts[0][0], pts[-1][0]; ts = min(t1, t0 + .12)
+        times = {0.0, ts, t1}
+        if ts > t0 + 1e-4: times.add(ts - 1e-4)
+        for p in pts:
+            if ts < p[0] < t1: times.add(p[0])
+        settle = min(secs, t1 + .2)
+        times.add(settle); times.add(secs)
+        keys = []
+        for t in sorted(set(round(max(0.0, min(secs, x)), 6) for x in times)):
+            cx, cy = cxy(t0) if t < ts - 1e-9 else cxy(t)
+            keys.append(_ckey(t, cx, cy, z, 0.0, "lin"))
+        cam = {"word": word, "keys": keys}
+        if look: cam["look_at"] = list(look)
+        return cam
+    if word == "reveal":
+        if not look: raise ValueError("reveal needs look_at [x, y] in picture shares 0..1")
+        cx, cy, z = PL.cam_clamp(look[0], look[1], 1.5, 0, 1920, 1080)
+        hold = min(.4, secs); end = min(secs, hold + min(1.2, max(.5, secs - hold)))
+        keys = [_ckey(0, cx, cy, z, 0, "lin"), _ckey(hold, cx, cy, z, 0, "out"), _ckey(end, .5, .5, 1, 0, "lin")]
+        if end < secs - 1e-6: keys.append(_ckey(secs, .5, .5, 1, 0, "lin"))
+        seen = {}
+        for k in keys: seen[k[0]] = k
+        return {"word": word, "keys": [seen[t] for t in sorted(seen)], "look_at": list(look)}
+    if word == "dive":
+        if not look: raise ValueError("dive needs look_at [x, y] in picture shares 0..1")
+        cx, cy, z = PL.cam_clamp(look[0], look[1], 1.45, 0, 1920, 1080)
+        return {"word": word, "keys": [_ckey(0, .5, .5, 1, 0, "in"), _ckey(secs, cx, cy, z, 0, "lin")], "look_at": list(look)}
+    if word == "rise":
+        tgt = _target_of(v); z = 1.4
+        cx0, cy0, _ = PL.cam_clamp(tgt[0], .68, z, 0, 1920, 1080)
+        cx1, cy1, _ = PL.cam_clamp(tgt[0], .32, z, 0, 1920, 1080)
+        cam = {"word": word, "keys": [_ckey(0, cx0, cy0, z, 0, "io"), _ckey(secs, cx1, cy1, z, 0, "lin")]}
+        if look: cam["look_at"] = list(look)
+        return cam
+    if word == "lean":
+        tgt = _target_of(v)
+        cx0, cy0, z0 = PL.cam_clamp(tgt[0], tgt[1], 1.06, 0, 1920, 1080)
+        cx1, cy1, z1 = PL.cam_clamp(tgt[0], tgt[1], 1.14, 3, 1920, 1080)
+        cam = {"word": word, "keys": [_ckey(0, cx0, cy0, z0, 0, "io"), _ckey(secs, cx1, cy1, z1, 3, "lin")]}
+        if look: cam["look_at"] = list(look)
+        return cam
+    raise ValueError(f"camera '{word}' is not a timed camera")
+
+
+def _camera_views(shots, by_time=False):
+    def num(x): return isinstance(x, (int, float)) and not isinstance(x, bool)
+    if not isinstance(shots, list): return []
+    ss = [s for s in shots if isinstance(s, dict)]
+    if by_time: ss.sort(key=lambda s: (float(s.get("t0")) if num(s.get("t0")) else 0.0, s.get("n") if isinstance(s.get("n"), int) else 0))
+    else: ss.sort(key=lambda s: s.get("n") if isinstance(s.get("n"), int) else 0)
+    out = []; cur = 0.0
+    for s in ss:
+        base = float(s["t0"]) if by_time and num(s.get("t0")) else cur
+        views = views_of(s); total = float(s["secs"]) if num(s.get("secs")) else None; vs = base
+        for vi, v in enumerate(views):
+            if not isinstance(v, dict): continue
+            sv = float(v["secs"]) if num(v.get("secs")) else ((total or 0.0) / max(1, len(views)))
+            ve = vs + sv
+            if by_time and vi == 0 and not s.get("cuts") and num(s.get("t1")): ve = float(s["t1"]); sv = max(0.0, ve - vs)
+            out.append({"shot": s, "view": v, "n": s.get("n"), "vi": vi, "start": vs, "end": ve, "secs": sv, "camera": v.get("camera")})
+            vs = ve
+        if by_time and num(s.get("t1")): cur = float(s["t1"])
+        else: cur = base + (total if total is not None else max(0.0, vs - base))
+    return out
+
+
+def _camera_film_faults(entries, origin=0.0, end=None):
+    F = []
+    for i in range(2, len(entries)):
+        c = entries[i].get("camera")
+        if isinstance(c, str) and entries[i - 1].get("camera") == c and entries[i - 2].get("camera") == c:
+            F.append(f"shot {entries[i].get('n')}: three camera words in a row are '{c}' (at most two)")
+    last_punch = None
+    for e in entries:
+        if e.get("camera") == "punch":
+            if last_punch is not None and e["start"] - last_punch < 6 - 1e-6:
+                F.append(f"shot {e.get('n')}: punch inside 6 s of the punch before (at most one in 6 s)")
+            last_punch = e["start"]
+    if not entries: return F
+    total_end = float(end) if isinstance(end, (int, float)) and not isinstance(end, bool) else max((e["end"] for e in entries), default=origin)
+    last = float(origin)
+    for e in entries:
+        if e.get("camera") in NEW_CAMERAS:
+            if e["start"] - last > 40 + 1e-6:
+                fv = next((x for x in entries if x["start"] <= last + 40 + 0.05 and x["end"] > last + 40 - 1e-6), None) or next((x for x in entries if x["start"] >= last + 40 - 1e-6), e)
+                F.append(f"shot {fv.get('n')}: no new camera word for 40 s of film (use punch, follow, reveal, dive, rise or lean)")
+            last = max(last, e["start"])
+            if last >= total_end - 1e-9: pass
+    if total_end - last > 40 + 1e-6:
+        fv = next((x for x in entries if x["start"] <= last + 40 + 0.05 and x["end"] > last + 40 - 1e-6), None) or entries[-1]
+        F.append(f"shot {fv.get('n')}: no new camera word for 40 s of film (use punch, follow, reveal, dive, rise or lean)")
+    return F
+
+
+def _alt_camera(word):
+    return {"still": "push", "push": "still", "pull": "still", "slide": "still", "push_slide": "still",
+            "punch": "push", "follow": "slide", "reveal": "pull", "dive": "push", "rise": "slide", "lean": "push"}.get(word, "push")
+
+
+def _fallback_camera(word):
+    return {"punch": "push", "follow": "slide", "reveal": "pull", "dive": "push", "rise": "slide", "lean": "push"}.get(word, "push")
+
+
+def _mend_cameras(shots, by_time=False, include_unknown=False, say_by_n=None, origin=0.0):
+    raw = json.loads(json.dumps(shots)) if isinstance(shots, list) else shots
+    if not isinstance(raw, list): return raw, []
+    say_by_n = say_by_n or {}; msgs = []
+    def note(s, old, new, why):
+        msgs.append(f"shot {s}: {old} -> {new} ({why})")
+    def entries(): return _camera_views(raw, by_time)
+    def start_for(e):
+        if by_time: return e["start"]
+        shot = e["shot"]; t0 = shot.get("t0")
+        base = float(t0) if isinstance(t0, (int, float)) and not isinstance(t0, bool) else 0.0
+        if shot.get("cuts"):
+            return base + sum(float(v.get("secs") or 0) for v in views_of(shot)[:e["vi"]])
+        return base
+    # impossible new words and unknown words
+    for e in entries():
+        v = e["view"]; c = v.get("camera")
+        if e["shot"].get("safe"): continue
+        if v.get("look_at") is not None and not _look_at_of(v):
+            note(e["n"], c, c, "look_at not in 0..1"); v.pop("look_at", None)
+        if c in NEW_CAMERAS:
+            try: _make_cam(v, c, e["secs"] or v.get("secs") or 3, start_for(e), e["shot"].get("hits"))
+            except Exception:
+                fb = _fallback_camera(c); note(e["n"], c, fb, "cannot be made"); v["camera"] = fb; v.pop("look_at", None)
+        elif include_unknown and c not in CAMERAS:
+            note(e["n"], c, "push", "not in menu"); v["camera"] = "push"; v.pop("look_at", None)
+    # speaking face rule
+    for e in entries():
+        v = e["view"]; c = v.get("camera"); sw = say_by_n.get(e["n"], v.get("words", ""))
+        if e["shot"].get("safe"): continue
+        if _has_speaking_face(v) and _say_count(sw, v) > 3 and c not in ("still", "push", "lean"):
+            note(e["n"], c, "push", "speaking face over three words"); v["camera"] = "push"; v.pop("look_at", None)
+    # film rules, by code, until clean (bounded)
+    for _ in range(max(4, 2 * len(raw) + 10)):
+        es = entries(); changed = False
+        # three in a row: change the middle of the first triple
+        for i in range(2, len(es)):
+            c = es[i].get("camera")
+            if c in CAMERAS and es[i - 1].get("camera") == c and es[i - 2].get("camera") == c:
+                mid = es[i - 1]
+                if mid["shot"].get("safe"): continue
+                nw = _alt_camera(c); note(mid["n"], c, nw, "three alike"); mid["view"]["camera"] = nw; mid["view"].pop("look_at", None); changed = True; break
+        if changed: continue
+        # punch spacing
+        lp = None
+        for e in es:
+            if e.get("camera") == "punch":
+                if lp is not None and e["start"] - lp < 6 - 1e-6:
+                    if e["shot"].get("safe"): lp = e["start"]; continue
+                    note(e["n"], "punch", "push", "punch within six seconds"); e["view"]["camera"] = "push"; e["view"].pop("look_at", None); changed = True; break
+                lp = e["start"]
+        if changed: continue
+        # coverage: find first gap > 40 s
+        total_end = max((e["end"] for e in es), default=float(origin)); last = float(origin); gap = None
+        for e in es:
+            if e.get("camera") in NEW_CAMERAS:
+                if e["start"] - last > 40 + 1e-6: gap = last + 40; break
+                last = max(last, e["start"])
+        if gap is None and total_end - last > 40 + 1e-6: gap = last + 40
+        if gap is not None:
+            cand = [i for i, e in enumerate(es) if e["start"] <= gap + 1e-6]
+            order = list(reversed(cand)) if cand else list(range(len(es) - 1, -1, -1))
+            done = False
+            for i in order:
+                e = es[i]; v = e["view"]; old = v.get("camera")
+                if e["shot"].get("safe"): continue
+                speaking = _has_speaking_face(v) and _say_count(say_by_n.get(e["n"], v.get("words", "")), v) > 3
+                for nw in ("lean", "rise", "dive", "reveal", "follow", "punch"):
+                    if nw == old or (speaking and nw not in ("still", "push", "lean")): continue
+                    try: _make_cam(v, nw, e["secs"] or v.get("secs") or 3, start_for(e), e["shot"].get("hits"))
+                    except Exception: continue
+                    v["camera"] = nw; note(e["n"], old, nw, "new word due within 40 s"); done = True; break
+                if done: break
+            if done: changed = True
+        if not changed: break
+    return raw, msgs
+
+
+def _log_cam_mend(msgs):
+    if msgs: log("painted cameras mended: " + "; ".join(msgs[:4]) + (" ..." if len(msgs) > 4 else ""), "INFO")
+
+
 def plan(shot, files, sheets_list=None):
     """One painted shot as paintshot's own plan (film): field names become the picture files given in files ({pic, eyes, mouth, chest, hair, ground}), a point that is missing leaves blink, breath or hair out, and the plan is refused unless paintshot.check accepts it without drawing. A shot with cuts returns one plan a cut, in order, sharing the shot's seconds order and sound (its hits ride on every cut's plan)."""
     if isinstance((shot or {}).get("cuts"), list) and shot.get("cuts"):
-        out = []
+        out = []; at = 0.0
+        base = float(shot["t0"]) if isinstance(shot.get("t0"), (int, float)) and not isinstance(shot.get("t0"), bool) else 0.0
         for c in shot["cuts"]:
             sub = {"n": shot.get("n"), "secs": c.get("secs"), "layers": c.get("layers"), "camera": c.get("camera"), "words": shot.get("words", ""),
                    **({"size": c["size"]} if "size" in c else ({"size": shot["size"]} if "size" in shot else {})),
+                   **({"look_at": copy_layers(c["look_at"])} if "look_at" in c else ({"look_at": copy_layers(shot["look_at"])} if "look_at" in shot else {})),
                    **(_holds(c) if _holds(c) else _holds(shot)),
                    **({"light": c["light"]} if "light" in c else ({"light": shot["light"]} if "light" in shot else {})),
-                   **({"hits": shot["hits"]} if isinstance(shot.get("hits"), list) else {})}
+                   **({"hits": shot["hits"]} if isinstance(shot.get("hits"), list) else {}), "_start": base + at}
             out.append(plan(sub, files, sheets_list))
+            at += float(c.get("secs") or 0.0)
         return out
     files = files or {}; ground_by = {}
     for s in sheets_list or []:
@@ -1645,7 +2059,15 @@ def plan(shot, files, sheets_list=None):
     light = shot.get("light")
     light_list = light if isinstance(light, list) else ([{"x0": .2, "x1": .8, "t0": 0, "t1": float(shot.get("secs") or 0), "w": .25, "top": [.5, 0.0], "col": [255, 240, 205], "k": .4}] if light else [])
     held = _tremble(shot)
-    P = PS.film(layers, secs=float(shot.get("secs")), camera=json.loads(json.dumps(CAMERAS[shot["camera"]][1])), light=light_list,
+    cam_word = shot["camera"]
+    if cam_word in NEW_CAMERAS:
+        start0 = shot.get("_start")
+        if not (isinstance(start0, (int, float)) and not isinstance(start0, bool)):
+            start0 = shot.get("t0") if isinstance(shot.get("t0"), (int, float)) and not isinstance(shot.get("t0"), bool) else 0.0
+        camera = _make_cam(shot, cam_word, float(shot.get("secs") or 3), float(start0), shot.get("hits"))
+    else:
+        camera = json.loads(json.dumps(CAMERAS[cam_word][1]))
+    P = PS.film(layers, secs=float(shot.get("secs")), camera=camera, light=light_list,
                 blink=shot.get("blink") if isinstance(shot.get("blink"), list) else (), held=held)
     if isinstance(shot.get("hits"), list): P["hits"] = copy_layers(shot["hits"])
     if isinstance(shot.get("t0"), (int, float)): P["t0"] = float(shot["t0"])

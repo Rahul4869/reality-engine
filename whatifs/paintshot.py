@@ -1,7 +1,7 @@
 """ONE SMALL LIBRARY FOR EVERY PAINTED SHOT: place, living, poses and the pieces of the sky, all by the second t, joined to one plan. See docs/CURRENT/SYSTEM.md."""
 # from whatifs.paintshot import *;  film([place("street.png"), piece("sky", ...), living("man.png", green=1, hair={...}, breath=[x, y], eyes=[...]), poses({...}, {...}), piece("hit", ...)], secs=3, camera={...}, light=[...], blink=[1.2])
 # python -m whatifs.paintshot PLAN.json OUT_FOLDER [from to | n,n,n]
-import re, sys
+import math, re, sys
 from whatifs.paintlive import layer, main                                                                     # noqa: F401
 from whatifs.skyfx import PIECES
 
@@ -179,8 +179,9 @@ def check(P, words=""):
     _held_ok(P, "the plan's")
     layers = P.get("layers")
     if not isinstance(layers, list) or not layers: raise ValueError("the plan has no layers")
+    def number(x): return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(float(x))
     def point(v, what):
-        if not (isinstance(v, (list, tuple)) and len(v) == 2 and all(isinstance(x, (int, float)) for x in v)): raise ValueError(f"{what} is no place of two numbers")
+        if not (isinstance(v, (list, tuple)) and len(v) == 2 and all(number(x) for x in v)): raise ValueError(f"{what} is no place of two numbers")
     def fields(fs):
         if not isinstance(fs, list): raise ValueError("a layer's fields are no list")
         for f in fs:
@@ -225,6 +226,24 @@ def check(P, words=""):
         for k in ("push", "slide"):
             if k in cam: point(cam[k], f"the camera's {k}")
         if cam.get("ease") not in (None, "out", "io"): raise ValueError(f"the camera's ease '{cam.get('ease')}' is not known")
+        if "word" in cam and cam["word"] not in ("still", "push", "pull", "slide", "push_slide", "punch", "follow", "reveal", "dive", "rise", "lean"):
+            raise ValueError(f"the camera's word '{cam['word']}' is not known")
+        if "look_at" in cam:
+            point(cam["look_at"], "the camera's look_at")
+            if not all(0 <= float(x) <= 1 for x in cam["look_at"]): raise ValueError("the camera's look_at is not in picture shares 0..1")
+        if "keys" in cam:
+            keys = cam["keys"]
+            if not isinstance(keys, list) or not keys: raise ValueError("the camera's keys are no non-empty list")
+            last_t = -1.0
+            for i, k in enumerate(keys):
+                if not (isinstance(k, (list, tuple)) and 4 <= len(k) <= 6): raise ValueError(f"camera key {i} is not [t, x, y, zoom, roll, ease]")
+                if any(not number(v) for v in k[:4]): raise ValueError(f"camera key {i} has a value that is no number")
+                t, x, y, z = [float(v) for v in k[:4]]
+                if t < 0 or t < last_t - 1e-9: raise ValueError(f"camera key {i} goes back in time")
+                if z <= 0: raise ValueError(f"camera key {i} zoom is no positive number")
+                if len(k) > 4 and not number(k[4]): raise ValueError(f"camera key {i} roll is no number")
+                if len(k) > 5 and k[5] not in (None, "lin", "in", "out", "io"): raise ValueError(f"camera key {i} ease '{k[5]}' is not known")
+                last_t = t
     if P.get("shut") is not None:
         if not isinstance(P["shut"], list): raise ValueError("shut is no list")
         for k in P["shut"]: point(k, "a shut key")

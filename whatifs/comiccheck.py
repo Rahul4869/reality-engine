@@ -712,5 +712,5 @@ def verdict(row, path=None, see=None, watch=None):
     if only == "stills": ev["watched"] = False
     if mis: ev.update(misfits=mis, mends=mis)
     if found: log(f"comic check: {fid} fails its looks: {'; '.join(ev['faults'])[:300]}", "WARN", fid, public=f"comic check: {fid} fails its looks: {len(ev['faults'])} fault(s) (named in the run log)"); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
-    if mis: log(f"comic check: {fid} misfits: {'; '.join(str(x.get('why') or '') for x in mis)[:300]}", "INFO", fid)
+    if mis: log(f"comic check: {fid} misfits: {'; '.join(str(x.get('why') or '') for x in mis)[:300]}", "INFO", fid, public=f"comic check: {len(mis)} misfit shot(s)")
     return say("pass", f"code and two looks found no fault ({SAYS})" if not mis else f"code and two looks found no fault, {len(mis)} misfit(s) ({SAYS})")
