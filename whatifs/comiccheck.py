@@ -469,7 +469,8 @@ def _see(page_path, prompt, episode=None):
     from whatifs import models as M
     with open(page_path, "rb") as f: img = base64.b64encode(f.read()).decode()
     from whatifs import filmjudge as FJ
-    a = M.ask_vision(LOOK_SYSTEM, prompt, [("image/jpeg", img)], episode, think=FJ.THINK_TOK)
+    kw = {} if ROOM is None else {"room": lambda role: ROOM(road_inr(role))}      # a backup road is bought only where the film's money holds it
+    a = M.ask_vision(LOOK_SYSTEM, prompt, [("image/jpeg", img)], episode, think=FJ.THINK_TOK, **kw)
     return dict(STANDIN) if M.FAKE else a
 
 def _watch(small, prompt, seconds, episode=None):
@@ -477,6 +478,14 @@ def _watch(small, prompt, seconds, episode=None):
     from whatifs import models as M
     from whatifs import filmjudge as FJ
     return M.ask_video(LOOK_SYSTEM, prompt, str(small), seconds=int(seconds), episode=episode, role=WATCH_ROLE, fake=dict(STANDIN), max_tokens=WATCH_TOK, think=FJ.THINK_TOK)
+
+ROOM = None      # set by the film's maker round its own check: ROOM(rupees) = may a backup road of the stills be bought
+
+def road_inr(role):
+    """The most one road of the page look can cost: the page in, its whole room out."""
+    from whatifs import filmjudge as FJ, models as M
+    pin, pout = M._gem_prices(role, M.model(role))[:2]; tin = M._gem_in_most(LOOK_SYSTEM, STILLS_Q, images=[("image/jpeg", "")])
+    return (tin * float(pin) + (4000 + FJ.THINK_TOK) * float(pout)) / 1e6 * S("USD_INR", float)
 
 def stills_inr(first=False):
     """The most the page look can cost: each road models.ask_vision may take, the page in, its whole room out; first = its first road alone."""
@@ -566,8 +575,8 @@ class Void(Exception): pass
 
 class _Looked(list):
     """The broken faults, as looks always returned, and the moments that do not fit beside them."""
-    def __init__(self, faults=(), misfits=()):
-        super().__init__(faults); self.misfits = list(misfits)
+    def __init__(self, faults=(), misfits=(), watched=True):
+        super().__init__(faults); self.misfits = list(misfits); self.watched = watched
 
 
 def _misfit_rows(rec, rows, clock, key, found, seconds):
@@ -582,22 +591,24 @@ def _misfit_rows(rec, rows, clock, key, found, seconds):
     return out
 
 
-def looks(p, rec, fid, seconds, see=None, watch=None):
+def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
     """The faults of the two looks (a) the page of stills (with the one short line spoken at each still); (b) only when (a) names nothing broken, the whole film once. Each is asked only when
-    production_room_inr holds what it can cost; no room or an answer that cannot be read raises Void. The prompt asks only what is broken, and beside it what does not fit the moment."""
+    production_room_inr holds what it can cost; no room or an answer that cannot be read raises Void. The prompt asks only what is broken, and beside it what does not fit the moment.
+    only = "stills" (our second check of a mended film) or "watch" (the door's one look at it); "" = both."""
     from whatifs import governor as G, setjudge as SJ
     rows, clock, out, misfits = rec["rows"], rec["clock"], [], []
     def room(need, what):
         have = float(G.production_room_inr())
         if have < need: raise Void(f"the money door said no: Rs {need:.2f} at most for {what}, Rs {have:.0f} of production money left this month")
     with tempfile.TemporaryDirectory(prefix="comic_look_") as d:
-        room(stills_inr(), "the look at its stills")
-        a = (see or _see)(page(p, seconds, os.path.join(d, "page.jpg")), _still_prompt(rec, seconds), fid)
-        broken = read_look(a, "still", STILLS)
-        if broken is None: raise Void("the look at its stills could not be read")
-        for k, what in broken: t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
-        misfits += _misfit_rows(rec, rows, clock, "still", read_misfit(a, "still", STILLS) or [], seconds)
-        if out: return _Looked(out, misfits)
+        if only != "watch":
+            room(stills_inr(first=only == "stills"), "the look at its stills")
+            a = (see or _see)(page(p, seconds, os.path.join(d, "page.jpg")), _still_prompt(rec, seconds), fid)
+            broken = read_look(a, "still", STILLS)
+            if broken is None: raise Void("the look at its stills could not be read")
+            for k, what in broken: t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
+            misfits += _misfit_rows(rec, rows, clock, "still", read_misfit(a, "still", STILLS) or [], seconds)
+        if out or only == "stills": return _Looked(out, misfits, watched=False)
         room(watch_inr(seconds), "the look at the whole film"); small = SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4"))
         a = (watch or _watch)(small, WATCH_Q, seconds, fid)
         broken = read_look(a, "second", seconds)
@@ -685,13 +696,17 @@ def verdict(row, path=None, see=None, watch=None):
         try: return _ruled(fid, row, status, dict(ev, why=what), found, nc)
         except Exception as e: return void(f"its row could not be written: {type(e).__name__}: {e}", digest=digest, measures=m)      # a round that is not on record would be asked again and again
     if found: log(f"comic check: {fid} fails: {'; '.join(ev['faults'])[:300]}", "WARN", fid, public=f"comic check: {fid} fails: {len(ev['faults'])} fault(s) (named in the run log)"); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
-    if not given(row) and rec.get("looked") == digest:      # the door (gap 70, 26 Dec 2026): its maker's two looks saw these very bytes; they are not paid again, a stranger's question is asked instead
+    door_watch = not given(row) and rec.get("looked") == digest and rec.get("mended") and rec.get("watched") != digest      # a mended film: our check saw its stills, nobody watched it whole yet
+    if not given(row) and rec.get("looked") == digest and not door_watch:      # the door (gap 70, 26 Dec 2026): its maker's two looks saw these very bytes; they are not paid again, a stranger's question is asked instead
         s = stranger(p, fid, m["seconds"], watch); nc = nc if s else nc + ["what a stranger says of it"]; ev.update(not_checked=nc, **({"stranger": s} if s else {})); return say("pass", f"code and its maker's two looks found no fault ({SAYS})")
-    try: found = looks(p, rec, fid, m["seconds"], see, watch)
+    only = "watch" if door_watch else ("stills" if given(row) and rec.get("mended") else "")
+    if door_watch: nc = nc + ["what a stranger says of it"]; ev.update(not_checked=nc)
+    try: found = looks(p, rec, fid, m["seconds"], see, watch, only=only)
     except Void as e: return void(str(e), digest=digest, measures=m)
     except Exception as e: return void(f"the looks could not be made: {type(e).__name__}: {e}", digest=digest, measures=m)
     mis = list(getattr(found, "misfits", None) or [])
     ev.update(faults=[f for f, _m in found], mend=_mends(found))
+    if only == "stills": ev["watched"] = False
     if mis: ev.update(misfits=mis, mends=mis)
     if found: log(f"comic check: {fid} fails its looks: {'; '.join(ev['faults'])[:300]}", "WARN", fid, public=f"comic check: {fid} fails its looks: {len(ev['faults'])} fault(s) (named in the run log)"); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
     if mis: log(f"comic check: {fid} misfits: {'; '.join(str(x.get('why') or '') for x in mis)[:300]}", "INFO", fid)
