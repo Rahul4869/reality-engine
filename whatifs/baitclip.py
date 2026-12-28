@@ -322,5 +322,7 @@ def due(now=None):
 def tick(now=None):
     now = now or now_utc()
     if not on(): return {"ok": False, "skipped": "off"}
+    from whatifs import judgejob as JJ
+    if not JJ.can_look(): return {"ok": False, "skipped": "no ffmpeg on this machine"}      # the tick job installs none: the clip waits for a job that has it
     fid = due(now)
     return run(fid, now) if fid else {"ok": False, "skipped": "nothing due"}
