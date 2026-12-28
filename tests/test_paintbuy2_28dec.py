@@ -7,6 +7,14 @@ import pytest
 from PIL import Image, ImageDraw
 from whatifs import core, paintbuy as PB
 
+
+def _beings(call):
+    """The being's own pictures of an order; our style picture leads every order (29 Dec 2026)."""
+    refs = [str(r) for r in call["refs"] or []]
+    style = [r for r in refs if os.path.dirname(r) == PB.STYLE_DIR]
+    assert not style or refs[0] == style[0] and len(style) == 1
+    return [r for r in refs if r not in style]
+
 GREEN = (0, 255, 0)
 SKIN, COAT = (240, 200, 160), (200, 40, 40)
 SENTENCE = "exactly this character, same face, armour or clothes, colours and proportions"
@@ -228,20 +236,20 @@ def test_every_later_sheet_of_a_being_is_ordered_with_one_field_of_the_first(tmp
     wd = str(tmp_path / "w")
     first = PB.sheet_ready(ep, _sheet(sid="hero_fig", of="Hero"), wd, buy=buy, pays=lambda need: True, look=_look(True))
     assert first["ready"], first
-    assert not calls[0]["refs"] and SENTENCE not in calls[0]["text"]
+    assert not _beings(calls[0]) and SENTENCE not in calls[0]["text"]
     faces = PB.sheet_ready(ep, _sheet(sid="hero_faces", kind="faces", of="Hero"), wd,
                            buy=buy, pays=lambda need: True, look=_look(True))
     assert faces["ready"], faces
-    assert [str(r) for r in calls[1]["refs"]] == [os.path.splitext(first["fields"][0]["file"])[0] + ".shown.jpg"]
+    assert _beings(calls[1]) == [os.path.splitext(first["fields"][0]["file"])[0] + ".shown.jpg"]
     assert SENTENCE in calls[1]["text"]
     move_names = ("stand", "walk1", "walk2", "jump", "kneel", "run")
     move = PB.sheet_ready(ep, _sheet(sid="hero_move", kind="move", layout="six", names=move_names, of="Hero"), wd,
                           buy=buy, pays=lambda need: True, look=_look(True))
     assert move["ready"] and len(move["used"]) == 6, move
-    assert [str(r) for r in calls[2]["refs"]] == [os.path.splitext(first["fields"][0]["file"])[0] + ".shown.jpg"]     # still the FIRST sheet's field
+    assert _beings(calls[2]) == [os.path.splitext(first["fields"][0]["file"])[0] + ".shown.jpg"]     # still the FIRST sheet's field
     assert SENTENCE in calls[2]["text"] and move["ground_line"] == pytest.approx(0.86, abs=0.02)
     other = PB.sheet_ready(ep, _sheet(sid="other_fig", of="Other"), wd, buy=buy, pays=lambda need: True, look=_look(True))
-    assert other["ready"] and not calls[3]["refs"] and SENTENCE not in calls[3]["text"]
+    assert other["ready"] and not _beings(calls[3]) and SENTENCE not in calls[3]["text"]
 
 
 def test_a_reference_handed_to_buy_sheet_goes_to_the_seller_with_the_sentence(tmp_path):
@@ -249,7 +257,7 @@ def test_a_reference_handed_to_buy_sheet_goes_to_the_seller_with_the_sentence(tm
     ref = _grid(str(tmp_path / "ref.png"))
     PB.buy_sheet("SC2D", _sheet(sid="direct"), str(tmp_path / "w"),
                  buy=_fake_buy(calls, _grid(str(tmp_path / "g.png"))), pays=lambda need: True, refs=[ref])
-    assert calls[0]["refs"] == [ref] and SENTENCE in calls[0]["text"]
+    assert _beings(calls[0]) == [ref] and SENTENCE in calls[0]["text"]
 
 
 # ------------------------------------------------------------------ body, stand and the ground line

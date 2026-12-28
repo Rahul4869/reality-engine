@@ -544,7 +544,9 @@ def cut(pic, sheet=None, out_dir=None, fid="", last=False):
         faults, info = _checks(rgb, name, kind, ground)
         faults = trim_faults + faults
         if kind in FIGURE_KINDS + ("things",) and ground in ("green", "magenta"):
-            plain = boxes[i]; info["_ends"] = _straight_ends(rgb, ground, [0, plain[0] - box[0], plain[2] - box[0], box[2] - box[0]], [0, plain[1] - box[1], plain[3] - box[1], box[3] - box[1]])
+            plain = boxes[i]
+            try: info["_ends"] = _straight_ends(rgb, ground, [0, plain[0] - box[0], plain[2] - box[0], box[2] - box[0]], [0, plain[1] - box[1], plain[3] - box[1], box[3] - box[1]])
+            except Exception as e: log(f"painted sheet {sid}, field {name}: its rim could not be measured ({type(e).__name__}), it is taken as it is", "WARN", ep)
             torn = 0.67 if last and kind != "things" else 0.0 if last else 0.5 if kind == "things" else 2.0      # a hand that reaches in from outside, a ship on its piece of sea: a thing may touch a border at once
             if faults and all("crosses its field edge" in f for f in faults) and float(info.get("edge_min") or 0) >= torn:
                 log(f"painted sheet {sid}, field {name}: what touches the border fades out there and is taken", "INFO", ep); faults = []
