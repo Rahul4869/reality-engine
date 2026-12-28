@@ -80,7 +80,7 @@ def test_only_what_both_name_or_the_viewers_dark_empty_unreadable_faceless_is_dr
 
 
 # ------------------------------------------------------------------ the sheets, the question, the words
-def test_the_pictures_go_sheet_by_sheet_48_a_sheet_with_their_seconds_and_the_words_spoken_there():
+def test_one_question_takes_all_sheets_of_a_stretch_48_a_sheet_with_their_seconds_and_the_words():
     thumbs = [np.full((90, 160, 3), 12, np.uint8) for _ in range(50)]
     secs = [i * 0.5 for i in range(50)]
     sheet = VW.sheet_of(thumbs[:48], secs[:48])
@@ -89,12 +89,42 @@ def test_the_pictures_go_sheet_by_sheet_48_a_sheet_with_their_seconds_and_the_wo
     def ask(system, prompt, images, ep):
         calls.append((system, prompt, images, ep))
         return {"swipe": [{"from": secs[0], "to": secs[47], "why": "dark"}], "strongest": [0.0, 1.0, 2.0]}
-    said = VW.ask_sheets(thumbs, secs, ["word"] * 50, "SCVIEW", ask=ask)
-    assert VW.PER_SHEET == 48 and len(calls) == 2 and all(ep == "SCVIEW" for _s, _p, _i, ep in calls)
-    for _system, prompt, images, _ep in calls:
-        assert QUESTION in prompt and "Answer as JSON" in prompt and "word" in prompt
-        im = Image.open(io.BytesIO(base64.b64decode(images[0][1]))); assert im.size[0] >= 8 * 80
-    assert said["swipe"][0]["why"] == "dark" and said["strongest"] == [0.0, 1.0, 2.0]      # the cheapest sheet's answer stands in for both, strongest named once
+    said = VW.ask_sheets(thumbs, secs, ["word"] * 50, "SCVIEW", ask=ask)      # L357: one question, its sheets together
+    assert VW.PER_SHEET == 48 and len(calls) == 1
+    _system, prompt, images, ep = calls[0]
+    assert ep == "SCVIEW" and len(images) == 2 and QUESTION in prompt and "Answer as JSON" in prompt and "word" in prompt
+    im = Image.open(io.BytesIO(base64.b64decode(images[0][1]))); assert im.size[0] >= 8 * 80
+    assert said["swipe"][0]["why"] == "dark" and said["strongest"] == [0.0, 1.0, 2.0]
+
+
+def test_a_long_film_is_shown_one_picture_a_second_after_the_first_thirty():
+    assert VW.shown(240) == list(range(240))
+    got = VW.shown(1000)
+    assert got[:60] == list(range(60)) and got[60:63] == [60, 62, 64] and len(got) == 60 + 470
+
+
+def test_the_price_is_exactly_the_looks_asked_and_the_second_road_only_when_the_first_brought_nothing(tmp_path, monkeypatch):
+    from whatifs import models as M
+    script, clock = _script()
+    path = _clip(tmp_path / "bright.mp4", False)
+    calls = []
+    def vision(system, prompt, images, episode=None, roles=M.VISION_ROLES, think=None):
+        calls.append((tuple(roles), len(images), think, VW.look_inr(len(images), len(system) + len(prompt), roles[0])))
+        return {"swipe": [], "strongest": [1.0]}
+    monkeypatch.setattr(M, "ask_vision", vision)
+    VW.measure(path, script, clock, "SCVIEW")
+    assert len(calls) == 3 and {c[0] for c in calls} == {M.VISION_ROLES[:1]} and {c[2] for c in calls} == {M.THINK_ROOM_BY_EFFORT["low"]}      # the strips, the two halves
+    assert 0.0 < sum(c[3] for c in calls) <= VW.inr(4.0, len(script["rows"])) + 1e-9
+    del calls[:]
+    VW.measure(path, script, clock, "SCVIEW", only={1})
+    assert len(calls) == 1 and calls[0][3] <= VW.inr(4.0, 2, only_s=2.0) + 1e-9
+    del calls[:]; asked = []
+    monkeypatch.setattr(M, "ask_vision", lambda system, prompt, images, episode=None, roles=(), think=None: calls.append(tuple(roles)))
+    VW.measure(path, script, clock, "SCVIEW", only={1}, more=lambda n: asked.append(n) or False)
+    assert calls == [M.VISION_ROLES[:1]] and len(asked) == 1
+    del calls[:]
+    VW.measure(path, script, clock, "SCVIEW", only={1}, more=lambda n: True)
+    assert calls == [M.VISION_ROLES[:1], M.VISION_ROLES[1:2]]
 
 
 def test_a_made_up_dark_film_is_named_and_a_bright_one_passes(tmp_path):
