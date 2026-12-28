@@ -1,0 +1,266 @@
+8a27f1b3 FOREVER 8 (C4): the small-channel watch renews itself once a month and drops the dead
+smallwatch.grow, called by the weekly trend scout with what its searches found anyway: a channel of the niche with a hit
+now joins the daily watch (5 a month, 30 in all), leaves after 90 days without one; a channel that ended is not read
+daily. Only the id and two dates are kept, 21 days at most without a new read. Rs 0.
+Cells SMALL_WATCH_GROW_ON, SMALL_WATCH_ADDED, SMALL_WATCH_DEAD, SMALL_WATCH_GREW.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UsidJYhYsaw2EAimT7a9j3
+
+
+diff --git a/tests/test_forever_growers.py b/tests/test_forever_growers.py
+new file mode 100644
+index 00000000..a1543a8c
+--- /dev/null
++++ b/tests/test_forever_growers.py
+@@ -0,0 +1,82 @@
++"""FOREVER 8 (22 Dec 2026, the audit's C4): once a month the weekly scout's best finds bring their growing channels onto the daily watch, and a channel that is
++dead leaves it - in code, with no search of its own, and of another channel only its id, given again by YouTube daily (21 days at most without). Fake mode."""
++import datetime as dt
++import pytest
++from whatifs import core, drift as DR, manage as M, smallwatch as SW
++
++NOW = dt.datetime(2027, 2, 1, 6, 0, tzinfo=dt.timezone.utc)
++D = dt.timedelta(days=1)
++def cid(n): return "UC" + f"{n}".rjust(22, "z")      # made-up ids, built so no channel-id shape stands in the text
++BASE, NEW, FLAT, SONG = cid("base"), cid("new"), cid("flat"), cid("song")
++
++
++def vids(now, hit=True, title="What if your room froze", last=2):
++    v = [{"video_id": f"m{k}", "title": f"{title} {k}", "length_s": 40, "published": core.iso(now - dt.timedelta(days=last + 8 + k)), "views": 100} for k in range(4)]
++    return v + [{"video_id": "h", "title": title, "length_s": 40, "published": core.iso(now - last * D), "views": 900 if hit else 100}]
++
++@pytest.fixture
++def world(monkeypatch, setting):
++    w = {"now": NOW, "read": [], "spent": [], "up": True,
++         "ch": {BASE: lambda n: vids(n, False), NEW: lambda n: vids(n), FLAT: lambda n: vids(n, False), SONG: lambda n: vids(n, title="Love you more (official video)")}}
++    for k, v in {"SMALL_WATCH_ON": "TRUE", "SMALL_WATCH_LIST": BASE, "SMALL_WATCH_GREW": "", "SMALL_WATCH_ADDED": "", "SMALL_WATCH_DEAD": "", "SCOUT_QUERIES": "what if you|what if earth"}.items(): setting(k, v)
++    monkeypatch.setattr(DR, "yt_allowed", lambda b: w["up"]); monkeypatch.setattr(DR, "yt_spend", lambda b, u, what: w["spent"].append((b, u, what)))
++    def read(c, now): w["read"].append(c); return w["ch"][c](now)
++    monkeypatch.setattr(SW, "_read", read); return w
++
++def find(c, views, title="What if your room froze", length=40): return {"channel_id": c, "title": title, "views": views, "length_s": length}
++FINDS = [find(FLAT, 9000), find(SONG, 90000, "What if you love me (official video)"), find(NEW, 5000), find(BASE, 4000)]
++def _watched(w, now): w["read"].clear(); SW.run(now); return list(w["read"])
++
++
++def test_the_growing_channel_behind_a_find_joins_and_is_read_daily(world):
++    assert SW.grow(FINDS, NOW) == [NEW], "its own Shorts are the niche's and one runs at 3 times its usual; the flat one and the song are not"
++    assert ("main", 2, "small_watch_grow") in world["spent"] and BASE not in world["read"], "a channel already watched is not read again"
++    assert core.S("SMALL_WATCH_ADDED") == f"{NEW}=2027-02-01,2027-02-01", "only the id and two dates: no name, no title, no number"
++    assert _watched(world, NOW) == [BASE, NEW]
++    assert any(r["channel_id"] == NEW and r["ring"] == "grower" for r in core.store().rows(SW.TAB))
++
++def test_once_a_month_and_not_done_when_it_could_not_look(world):
++    world["up"] = False; assert SW.grow(FINDS, NOW) == [] and not core.S("SMALL_WATCH_GREW")
++    world["up"] = True; assert SW.grow([], NOW) == [] and not core.S("SMALL_WATCH_GREW")
++    def down(n): raise RuntimeError("HTTP 500")
++    good = dict(world["ch"]); world["ch"].update({c: down for c in (NEW, FLAT, SONG)}); assert SW.grow(FINDS, NOW) == [] and not core.S("SMALL_WATCH_GREW")
++    world["ch"].update(good); assert SW.grow(FINDS, NOW + 7 * D) == [NEW]; n = len(world["read"])
++    assert SW.grow(FINDS, NOW + 14 * D) == [] and len(world["read"]) == n, "the same month: no second look"
++
++def test_at_most_a_few_a_month_and_never_his_own_channel(world, monkeypatch):
++    many = [cid(f"c{k}") for k in range(12)]; world["ch"].update({c: (lambda n: vids(n)) for c in many})
++    monkeypatch.setattr(SW, "_own", lambda: set()); assert SW.grow([find(many[1], 9)], NOW) == [] and not core.S("SMALL_WATCH_GREW"), "ours not known: not done"
++    monkeypatch.setattr(SW, "_own", lambda: {many[0]})
++    got = SW.grow([find(c, 1000 - k) for k, c in enumerate(many)], NOW); assert got == many[1:1 + SW.GROW_MAX] and len(world["read"]) <= SW.GROW_LOOKS
++
++def test_an_added_channel_that_stopped_growing_leaves(world):
++    SW.grow(FINDS, NOW); world["ch"][NEW] = lambda n: vids(n, False)
++    for k in range(0, 90, 10): assert NEW in _watched(world, NOW + k * D)
++    _watched(world, NOW + 91 * D); assert core.S("SMALL_WATCH_ADDED") == "" and NEW not in _watched(world, NOW + 92 * D)
++
++def test_an_id_youtube_did_not_give_again_for_three_weeks_leaves(world):
++    SW.grow(FINDS, NOW); SW.purge(now=NOW + 20 * D); assert NEW in core.S("SMALL_WATCH_ADDED")
++    SW.purge(now=NOW + 21 * D); assert core.S("SMALL_WATCH_ADDED") == ""
++
++@pytest.mark.parametrize("how", ["silent", "gone", "empty"])
++def test_a_dead_channel_is_not_read_daily_and_is_no_fault(world, monkeypatch, how):
++    def dead(n):
++        if how == "gone": raise RuntimeError("playlistItems HTTP 404")
++        return [] if how == "empty" else vids(n, last=100)
++    said = []; monkeypatch.setattr(SW, "status", lambda what, ok, why="": said.append(ok))
++    world["ch"][BASE] = dead; assert _watched(world, NOW) == [BASE]; assert said == [True], "no red row for a channel that ended"
++    assert _watched(world, NOW + 1 * D) == [] and _watched(world, NOW + 20 * D) == []
++    world["ch"][BASE] = lambda n: vids(n); assert _watched(world, NOW + 22 * D) == [BASE] and _watched(world, NOW + 23 * D) == [BASE], "looked at again: it lives"
++
++def test_a_refused_read_is_not_a_dead_channel(world):
++    def down(n): raise RuntimeError("playlistItems HTTP 403")
++    world["ch"][BASE] = down; _watched(world, NOW); assert _watched(world, NOW + 1 * D) == [BASE] and not core.S("SMALL_WATCH_DEAD")
++
++def test_switched_off_nothing_joins_and_nothing_leaves(world, setting):
++    setting("SMALL_WATCH_GROW_ON", "FALSE"); assert SW.grow(FINDS, NOW) == [] and world["read"] == []
++    world["ch"][BASE] = lambda n: []; _watched(world, NOW); assert _watched(world, NOW + D) == [BASE]
++
++def test_the_weekly_scout_hands_its_finds_over(setting, monkeypatch):
++    from tests.test_update_scout import test_the_weekly_scout_sends_every_source_to_its_model_and_searches_the_niches_words as scout
++    got = []; monkeypatch.setattr(SW, "grow", lambda finds, now=None: got.append(finds) or []); scout(setting, monkeypatch)
++    f = got[0][0]; assert f["title"] == "found 0" and f["views"] == 9 and f["length_s"] == 40 and "channel_id" in f and len(got[0]) == 20
+diff --git a/whatifs/core.py b/whatifs/core.py
+index 48717d90..d8c7b948 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1898,6 +1898,10 @@ DEFAULTS = {
+  # UPDATE 1 (13 Dec 2026, the owner's words: "We need a SOLID tactics actually implemented to get that initial and consistent push throughout"; "We need to learn from others also until we make our channel successful")
+  "SMALL_WATCH_ON": ("TRUE", "UPDATE 1 U2: daily, in the learning run (paused or not, Rs 0), the newest uploads of the channels of SMALL_WATCH_LIST are read (about 2 YouTube quota units a channel); every Short of the last 14 days at 3 times its channel's usual views or more (the count's own hit) is filed in tab Small_Watch with its title, length, age and multiple, goes to the idea bench as proof of demand, is offered to the Short writers and is what the weekly scout sees of small channels [FALSE = nothing is read]"),
+  "SMALL_WATCH_LIST": ("seed", "UPDATE 1 U2: the channels the small-channel watch reads, comma separated: @handles or channel ids (UC...); 'grower:' before one keeps it on the growers' ring; the word seed = every channel of the repo's list whatifs/smallwatch.json (the 51 small what-if channels of the count of 12 Dec and the fastest growers). Add a channel after a comma; an @handle is looked up once"),
++ "SMALL_WATCH_GROW_ON": ("TRUE", "FOREVER 8 (22 Dec 2026): TRUE = once a month the growing channels behind the weekly trend scout's finds join the small-channel watch (at most 5 a month, 30 in all; YouTube quota only, Rs 0), and a channel that ended or did not post for 90 days is not read daily; FALSE = the lists as typed"),
++ "SMALL_WATCH_ADDED": ("", "auto - FOREVER 8: the channels that joined (id=last day read,last day it had a hit|...); an id leaves after 21 days without a read or 90 without a hit"),
++ "SMALL_WATCH_DEAD": ("", "auto - FOREVER 8: list entries found dead (entry=day|...); each is looked at again after 21 days"),
++ "SMALL_WATCH_GREW": ("", "auto - FOREVER 8: the month the scout's finds were last looked at for growing channels"),
+  "SMALL_WATCH_IDS": ("", "auto - UPDATE 1 U2: the channel id each @handle of SMALL_WATCH_LIST was found to have (@handle=UC...|...; '-' = no such handle), looked up once"),
+  "UPDATE1_DONE": ("", "auto - UPDATE 1: when the one-time move put the small-channel watch's list and switch on the Sheet (and moved OUTLIER_LAB_QUERY off the old 'what if' it still held), and what it found"),
+  "SCOUT_QUERIES": ("what if you|what if your|what if earth|what if the|if you ever|what to do if|how to survive", "UPDATE 1 U3: the weekly trend scout's YouTube searches (100 quota units each), separated by | - UPDATE2 G18: the survival what-ifs' own words join them ('if you ever', 'what to do if', 'how to survive'); the niche's own words: the first words of the hit titles of the count of 12 Dec ('what if you' 54 of the 309 hits, 'what if the' 15, 'what if your' 12, 'what if earth' 8)"),
+diff --git a/whatifs/manage.py b/whatifs/manage.py
+index cf038a83..9a13c3c7 100644
+--- a/whatifs/manage.py
++++ b/whatifs/manage.py
+@@ -847,6 +847,7 @@ def trend_scout():
+     from whatifs import drift as DR                              # v12 DRIFT S10 step 29: the drift book's weekly looks, OUTSIDE the Sunday test and after the model refresh (a Monday it misses is looked at by money_check's catch-up, RULINGS_U3n 2)
+     try: DR.run("weekly")
+     except Exception as e: log(f"drift run skipped: {scrub(e)[:120]}", "WARN"); DR.blind_all("weekly", e)
++    finds = []                                                    # FOREVER 8 (C4): whose videos the searches found
+     found, chart, outl, gtr = [], [], [], []                      # UPDATE 1 U1: each source in its own list, so each gets its share of what the model sees
+     if not FAKE:
+         try:
+@@ -864,6 +865,7 @@ def trend_scout():
+                     for x in v.get("items", []):
+                         found.append({"title": x["snippet"]["title"], "channel": x["snippet"]["channelTitle"], "views": x["statistics"].get("viewCount"),
+                                       "len": x["contentDetails"]["duration"]})
++                        finds.append({"channel_id": x["snippet"].get("channelId", ""), "title": x["snippet"]["title"], "views": int(x["statistics"].get("viewCount") or 0), "length_s": x["contentDetails"]["duration"]})
+             ch = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet,statistics", "chart": "mostPopular",
+                               "regionCode": "US", "videoCategoryId": "28", "maxResults": 15}, timeout=30).json()
+             for x in ch.get("items", []): chart.append({"chart": "US science top", "title": x["snippet"]["title"], "channel": x["snippet"]["channelTitle"], "views": x["statistics"].get("viewCount")})
+@@ -878,6 +880,9 @@ def trend_scout():
+         if S("SMALL_WATCH_ON", bool):
+             from whatifs import smallwatch as SW; small = SW.scout_items()
+     except Exception as e: log(f"the small channels' hits were not read for the scout: {scrub(e)[:120]}", "WARN")
++    try:                                                         # FOREVER 8 (C4): once a month the growing channels behind the finds join the daily watch
++        from whatifs import smallwatch as SW; SW.grow([dict(f, length_s=SW.dur_s(f["length_s"])) for f in finds])
++    except Exception as e: log(f"the small channels' list was not renewed: {scrub(e)[:120]}", "WARN")
+     api = _scout_items([outl, small, chart, gtr, found])          # UPDATE 1 U1: the measured outliers first, then each source in turn - none falls past the cut
+     rep = ask("research", P.fill(P.TRENDS, channels=S("TREND_CHANNELS"), api=json.dumps(api)), "Research now. Return the JSON only.",
+               search=True, fake_key="research", temperature=0.3)
+diff --git a/whatifs/smallwatch.py b/whatifs/smallwatch.py
+index a73e5096..8fc24538 100644
+--- a/whatifs/smallwatch.py
++++ b/whatifs/smallwatch.py
+@@ -156,6 +156,68 @@ def hits(vids, now):
+ def _clean(t): return " ".join(str(t or "").split())[:140]
+ 
+ 
++# ---------------- FOREVER 8 (C4): the list renews itself. SMALL_WATCH_ADDED = "<channel id>=<last day YouTube gave it>,<last day it had a hit>|..." (nothing
++# else of another channel is kept; an id not given again for PURGE_AT days leaves); SMALL_WATCH_DEAD = "<list entry>=<day>|..." (looked at again after PURGE_AT days).
++GROW_LOOKS = 10             # the most channels of the scout's finds read a month (2 quota units each)
++GROW_MAX = 5                # the most that join a month
++ADDED_MAX = 30              # the most that stand beside the lists
++GROWN_D = 90                # an added channel without a hit for this long no longer grows: it leaves
++DEAD_D = 90                 # a channel without a new upload for this long is dead
++
++
++def _growing(): return S("SMALL_WATCH_GROW_ON", bool)
++
++
++def _pairs(cell):
++    out = {}
++    for p in str(S(cell) or "").split("|"):
++        k, eq, v = p.rpartition("=")
++        if eq and k.strip(): out[k.strip()] = v.strip()
++    return out
++
++
++def _put(cell, d):
++    text = "|".join(f"{k}={v}" for k, v in d.items())
++    if text != str(S(cell) or ""): set_setting(cell, text)
++
++
++def _past(day, days, now):
++    t = parse_iso(f"{str(day)[:10]}T00:00:00Z")
++    return t is None or now - t >= dt.timedelta(days=days)
++
++
++def _own():
++    from whatifs import observatory as OBS
++    return {OBS._mine()} - {""}
++
++
++def grow(finds, now=None):
++    """FOREVER 8: once a month the channels behind the weekly scout's finds ([{channel_id, title, views, length_s}], most viewed first) are read as the watch
++    reads; one whose own Shorts are the niche's (a word of SCOUT_QUERIES in the titles of three) and that has a hit now joins the daily watch, at most
++    GROW_MAX. Code only, no search of its own. A month in which no channel could be read is not stamped. Returns the ids that joined."""
++    now = now or now_utc()
++    if not finds or not S("SMALL_WATCH_ON", bool) or not _growing() or str(S("SMALL_WATCH_GREW") or "") == f"{now:%Y-%m}": return []
++    from whatifs import drift as DR
++    if not DR.yt_allowed("main"): return []
++    own = _own()
++    if not own: return []      # which channel is ours is not known: next week
++    words = [w.strip().lower() for w in str(S("SCOUT_QUERIES") or "").split("|") if w.strip()]
++    def ours(v): return 0 < int(v.get("length_s") or 0) <= SHORT_MAX_S and any(w in str(v.get("title") or "").lower() for w in words)
++    added = _pairs("SMALL_WATCH_ADDED"); have = {c for _r, _k, c in resolve(entries())[0]} | set(added) | own; new, looked, read = [], 0, 0
++    for f in sorted(finds, key=lambda f: -int(f.get("views") or 0)):
++        c = str(f.get("channel_id") or "")
++        if c in have or not _ID.match(c) or not ours(f): continue
++        if looked >= GROW_LOOKS or len(new) >= GROW_MAX or len(added) >= ADDED_MAX: break
++        have.add(c); looked += 1; DR.yt_spend("main", 2, "small_watch_grow")
++        try: vids = _read(c, now)
++        except Exception as e: log(f"small watch: a found channel was not read ({scrub(e)[:100]})", "WARN"); continue
++        read += 1
++        if sum(1 for v in vids if ours(v)) >= MIN_MATURE and hits(vids, now)[0]: added[c] = f"{now:%Y-%m-%d},{now:%Y-%m-%d}"; new.append(c)
++    if looked and not read: return []
++    _put("SMALL_WATCH_ADDED", added); set_setting("SMALL_WATCH_GREW", f"{now:%Y-%m}")
++    log(f"small watch: {len(new)} growing channel(s) of the scout's finds joined the daily watch ({looked} looked at)"); return new
++
++
+ def run(now=None):
+     """The daily read (cli learn -> manage.learn, paused or not). Returns {read, listed, filed, missing}; never raises out of its caller's try."""
+     if not S("SMALL_WATCH_ON", bool): return {"read": 0, "listed": 0, "filed": 0, "missing": []}
+@@ -163,24 +225,38 @@ def run(now=None):
+     now = now or now_utc(); st = store(); ents = entries()
+     try: purge(st, now)
+     except Exception as e: log(f"small watch: the old rows were not purged ({scrub(e)[:100]})", "WARN")
++    added, dead = (_pairs("SMALL_WATCH_ADDED"), {k: v for k, v in _pairs("SMALL_WATCH_DEAD").items() if not _past(v, PURGE_AT, now)}) if _growing() else ({}, {})      # FOREVER 8 (C4)
++    ents = [e for e in ents if e[1] not in dead] + [("grower", c) for c in added]
+     if not ents: return {"read": 0, "listed": 0, "filed": 0, "missing": []}
+     if not DR.yt_allowed("main"):
+         log("small watch: YouTube's quota for today is spent - the small channels are read tomorrow", "WARN"); return {"read": 0, "listed": len(ents), "filed": 0, "missing": []}
+     pairs, missing = resolve(ents)
++    if _growing():
++        for k in [k for k in missing if _cache().get(k.lower()) == "-"]: dead[k] = f"{now:%Y-%m-%d}"; missing.remove(k)      # YouTube knows no such handle (any more)
+     pairs = [p for k, p in enumerate(pairs) if p[2] not in {q[2] for q in pairs[:k]}]      # one channel read once (a seed handle and a grower's id can name the same channel)
+     DR.yt_spend("main", 2 * len(pairs), "small_watch")      # counted before the requests (v12 DRIFT S7 step 21), 2 units a channel
+     have = {str(r.get("video_id")) for r in safe_rows(TAB) if r.get("video_id")}
+     rows, read = [], 0
+     for ring, key, cid in pairs:
+         try: vids = _read(cid, now)
+-        except Exception as e: log(f"small watch: {key} was not read ({scrub(e)[:100]})", "WARN"); missing.append(key); continue
+-        read += 1
+-        for h in hits(vids, now)[0]:
++        except Exception as e:
++            if _growing() and "HTTP 404" in str(e): vids = []      # the channel is gone
++            else: log(f"small watch: {key} was not read ({scrub(e)[:100]})", "WARN"); missing.append(key); continue
++        read += 1; high = hits(vids, now)[0]
++        if _growing():
++            ended = all(_past(v.get("published"), DEAD_D, now) for v in vids)
++            if key in added:
++                last = f"{now:%Y-%m-%d}" if high else added[key].partition(",")[2]
++                if ended or _past(last, GROWN_D, now): del added[key]
++                else: added[key] = f"{now:%Y-%m-%d},{last}"
++            elif ended: dead[key] = f"{now:%Y-%m-%d}"
++        for h in high:
+             if h["video_id"] in have: continue
+             have.add(h["video_id"])
+             rows.append({"id": "SW" + hashlib.sha1(h["video_id"].encode()).hexdigest()[:10], "ts": iso(now), "ring": ring, "channel": key, "channel_id": cid,
+                          "video_id": h["video_id"], "title": _clean(h["title"]), "length_s": int(h["length_s"]), "age_d": h["age_d"], "views": int(h["views"]),
+                          "usual": h["usual"], "multiple": h["multiple"], "published": h["published"], "purged": "", "mark": ND.title_mark(h["title"])})      # UPDATE 1 U11
++    if _growing(): _put("SMALL_WATCH_ADDED", added); _put("SMALL_WATCH_DEAD", dead)
+     if rows:
+         safe_append(TAB, rows)
+         dem = {str(r.get("video_id")) for r in safe_rows("Demand_Signals")}
+@@ -305,6 +381,7 @@ def purge(st=None, now=None):
+         except Exception as e: log(f"the 21-day purge of {tab} failed: {scrub(e)[:100]}", "WARN")
+     at = _cache().get("_at", "")      # the channel ids of the handles came from the API: looked up again (1 quota unit each) instead of kept
+     if S("SMALL_WATCH_IDS") and _old(f"{at}T00:00:00Z", now): set_setting("SMALL_WATCH_IDS", "")
++    _put("SMALL_WATCH_ADDED", {k: v for k, v in _pairs("SMALL_WATCH_ADDED").items() if not _past(v, PURGE_AT, now)})      # FOREVER 8: an added id YouTube did not give again
+     return n
+ 
+ 
