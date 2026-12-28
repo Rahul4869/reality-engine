@@ -570,6 +570,8 @@ def paid_steps(kind="long", most=False, now=None, two_plots=True, seconds=None, 
         return float(CW.batch_disc()) if hasattr(CW, "batch_disc") else 0.5
     for k in steps:
         n = CW.CALLS.get(k, 1); role = CW.ROLE[k][0]; unit = CW.inr(CW.STEP_INR[k]) / n
+        if k in tuple(getattr(CW, "MASTER_STEPS", ())) and not (S("MASTERS_ON", bool) and S("PAINTED_ON", bool)):
+            n = 0
         L.append(_step_line(f"writing_{k}", f"the writer's step {k}: {n} call(s)", n, unit, "ai_writing", "models.ask",
                             most_unit=CW.most(role, system, "", CW.sized(role, unit, system, "")), claude=CW.answers(role)[0] == "c", role=role, ahead=_factor(k, role)))
     rep = CW.repair_inr(); laws_role = (CW.ROLE.get("laws") or ("story_writer",))[0]
