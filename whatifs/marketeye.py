@@ -52,7 +52,7 @@ def pick(read, now=None):
         middle = statistics.median(_num(v.get("views")) for v in longs)
         for v in sorted(longs, key=lambda x: -_num(x.get("views"))):
             if _num(v.get("views")) >= LONG_VIEWS and _num(v.get("views")) >= FAR_TIMES * middle:
-                out.append(_norm(v)); break                     # the channel's rising film: its first only this week
+                out.append(dict(_norm(v), channel_id=_cid)); break                     # the channel's rising film: its first only this week (the channel id rides along in memory only, for the watch's renewal; it is never kept)
         if len(out) >= MAX_FILMS:
             break
     return out[:MAX_FILMS]

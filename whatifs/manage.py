@@ -956,7 +956,7 @@ def trend_scout():
         if not owed: set_setting("TRENDS_OWED", "TRUE")          # the first tick after his Resume starts this job once: the writers read its week for 13 days at most
         flush_log(); return {}
     if owed: set_setting("TRENDS_OWED", "")
-    found, chart, outl, gtr = [], [], [], []                      # UPDATE 1 U1: each source in its own list, so each gets its share of what the model sees
+    found, chart, outl, gtr, finds = [], [], [], [], []                      # UPDATE 1 U1: each source in its own list, so each gets its share of what the model sees; finds = the searched films' channels, for the watch's monthly renewal below
     if not FAKE:
         try:
             after = (now_utc() - dt.timedelta(days=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -973,6 +973,7 @@ def trend_scout():
                     for x in v.get("items", []):
                         found.append({"title": x["snippet"]["title"], "channel": x["snippet"]["channelTitle"], "views": x["statistics"].get("viewCount"),
                                       "len": x["contentDetails"]["duration"]})
+                        finds.append({"channel_id": x["snippet"].get("channelId", ""), "title": x["snippet"]["title"], "views": int(x["statistics"].get("viewCount") or 0), "length_s": x["contentDetails"]["duration"]})
             from whatifs import storyshort as STY      # while every Short is a story the science chart teaches nothing: not read, not paid for (25 Dec 2026); the policy watch below stays
             ch = {} if STY.on() else requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet,statistics", "chart": "mostPopular",
                               "regionCode": "US", "videoCategoryId": "28", "maxResults": 15}, timeout=30).json()
@@ -988,6 +989,10 @@ def trend_scout():
         if S("SMALL_WATCH_ON", bool):
             from whatifs import smallwatch as SW; small = SW.scout_items()
     except Exception as e: log(f"the small channels' hits were not read for the scout: {scrub(e)[:120]}", "WARN")
+    try:                                                         # once a month the growing channels behind the finds that exist anyway join the daily watch (quota only, inside grow's own month stamp; its failure changes nothing here)
+        from whatifs import smallwatch as SW
+        SW.grow([dict(f, length_s=SW.dur_s(f["length_s"])) for f in finds] + [{"channel_id": str(o.get("channel_id") or ""), "title": str(o.get("title") or ""), "views": int(o.get("views") or 0), "length_s": SW.dur_s(o.get("len") or "")} for o in outl])
+    except Exception as e: log(f"the small channels' list was not renewed: {scrub(e)[:120]}", "WARN")
     api = _scout_items([outl, small, chart, gtr, found])          # UPDATE 1 U1: the measured outliers first, then each source in turn - none falls past the cut
     rep = ask("research", P.fill(P.TRENDS, channels=", ".join(dict.fromkeys(str(o["channel"]) for o in outl if o.get("channel"))) or S("TREND_CHANNELS"), api=json.dumps(api)), "Research now. Return the JSON only.",      # their names where the read gave them: an id says nothing to a search
               search=True, fake_key="research", temperature=0.3)
@@ -1051,7 +1056,7 @@ def _outliers():
             ids = ",".join(i["contentDetails"]["videoId"] for i in pl.get("items", []))
             v = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet,statistics,contentDetails", "id": ids}, timeout=30).json().get("items", [])
             for x in sorted(v, key=lambda x: -int(x["statistics"].get("viewCount", 0)))[:3]:
-                out.append({"channel": x["snippet"].get("channelTitle") or h, "title": x["snippet"]["title"], "views": int(x["statistics"].get("viewCount", 0)), "len": x["contentDetails"]["duration"]})
+                out.append({"channel": x["snippet"].get("channelTitle") or h, "channel_id": x["snippet"].get("channelId", ""), "title": x["snippet"]["title"], "views": int(x["statistics"].get("viewCount", 0)), "len": x["contentDetails"]["duration"]})
         except Exception as e: log(f"outlier scan {h} failed: {e}", "WARN"); missing.append(h)
     status("trend_channels", not missing, ("not found: " + ", ".join(missing)) if missing else "all watched channels found")
     return out
