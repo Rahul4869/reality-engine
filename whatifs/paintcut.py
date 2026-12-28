@@ -738,14 +738,30 @@ def draw(plans, folder, wd, out):
     os.makedirs(wd, exist_ok=True)
     frames = os.path.join(wd, "paint_frames"); os.makedirs(frames, exist_ok=True)
     n = 0
+    def _already_keyed(path):
+        try:
+            from PIL import Image
+            import numpy as np
+            with Image.open(path) as im:
+                if im.mode != "RGBA":
+                    return False
+                return int(np.array(im)[:, :, 3].min()) < 250
+        except Exception:
+            return False
     for P0 in plans or []:
         P = copy.deepcopy(P0)
         for L in P.get("layers") or []:
             if not isinstance(L, dict): continue
-            if isinstance(L.get("pic"), str): L["pic"] = _resolve(L["pic"], folder)
+            if isinstance(L.get("pic"), str):
+                L["pic"] = _resolve(L["pic"], folder)
+                if (L.get("green") or L.get("magenta")) and _already_keyed(L["pic"]):
+                    L.pop("green", None); L.pop("magenta", None)
             if isinstance(L.get("mask"), str): L["mask"] = _resolve(L["mask"], folder)
             for q in L.get("poses") or []:
-                if isinstance(q, dict) and isinstance(q.get("pic"), str): q["pic"] = _resolve(q["pic"], folder)
+                if isinstance(q, dict) and isinstance(q.get("pic"), str):
+                    q["pic"] = _resolve(q["pic"], folder)
+                    if (q.get("green") or q.get("magenta")) and _already_keyed(q["pic"]):
+                        q.pop("green", None); q.pop("magenta", None)
                 if isinstance(q, dict) and isinstance(q.get("mask"), str): q["mask"] = _resolve(q["mask"], folder)
         layers = [PL.layer(x, folder, P["w"], P["h"]) for x in P["layers"]]
         for k in range(max(1, int(round(P["secs"] * P["fps"])))):
