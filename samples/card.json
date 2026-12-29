@@ -1,0 +1,24 @@
+{
+ "card_id": "voice-film-one-c7",
+ "step": "voices",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "nd1",
+   "kind": "voice_el_v4",
+   "voice": "ktkP7Nsj67dw2zcplQYt",
+   "stability": 0.4,
+   "chars": 303,
+   "fp": "e11ece100c7de9e73804fdff9ecf514c7439fe1bd5ce2462477e5bee17c6407a"
+  },
+  {
+   "key": "nd2",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.4,
+   "chars": 303,
+   "fp": "8f1acf6dcf70e68e339dfb973a92df45af08fb6d2864670644899e61d8edab2a"
+  }
+ ],
+ "locked": true
+}
