@@ -1,0 +1,988 @@
+diff --git a/.github/workflows/checks.yml b/.github/workflows/checks.yml
+index 13d60cd8..d86597b9 100644
+--- a/.github/workflows/checks.yml
++++ b/.github/workflows/checks.yml
+@@ -5,6 +5,9 @@ on:
+   pull_request:
+   workflow_dispatch:
+     inputs:
++      road:
++        description: "M11: on a private repository 'full' runs the whole suite (the pipeline asks it only from spare money); empty = the bitten tests"
++        default: ""
+       repeat_suite:
+         description: "v9.1: run the full unit-test suite this many times (repeatability evidence); 1 = normal"
+         default: "1"
+@@ -38,9 +41,97 @@ jobs:
+         env:
+           GH_TOKEN: ${{ github.token }}
+         run: python tools/tree_seen.py || true
+-  guard_and_rehearsal:
++  bitten:
++    # M11: a private repository pays for every machine minute. The check of a repair or a build is then ONE machine: Plan Guard, the free rehearsal and the tests the change
++    # bites with the walks of a whole film and the money stops (tools/bitten.py). A public repository never comes here.
+     needs: already_green
+-    if: ${{ !cancelled() && needs.already_green.outputs.seen != 'yes' }}
++    if: ${{ !cancelled() && github.event.repository.private && inputs.road != 'full' && needs.already_green.outputs.seen != 'yes' }}
++    runs-on: ubuntu-latest
++    timeout-minutes: 60
++    steps:
++      - uses: actions/checkout@v6
++        with:
++          persist-credentials: false
++          fetch-depth: 2          # the history is far too large to fetch: two commits, and a second checkout of what the change is compared with
++      - uses: actions/checkout@v6
++        if: github.ref != 'refs/heads/main' || github.event.before
++        with:
++          ref: ${{ github.event.pull_request.base.sha || (github.ref == 'refs/heads/main' && github.event.before) || 'main' }}
++          path: .base
++          persist-credentials: false
++      - uses: actions/setup-python@v6
++        with:
++          python-version: "3.11"
++      - name: What this change touches (first of all, then the second checkout goes)
++        env:
++          BASE: ${{ (github.ref != 'refs/heads/main' || github.event.before) && '.base' || 'HEAD^' }}
++        run: |
++          python tools/bitten.py --changed "$BASE" > "$RUNNER_TEMP/changed.txt"
++          rm -rf .base
++      - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
++        timeout-minutes: 30
++        uses: ./.github/actions/ffmpeg          # the one bounded step, as the suite's job
++        with:
++          extra: mesa-vulkan-drivers          # the 3D stage draws on it; without it its tests fail with "Error creating WebGL context" (29 Dec 2026)
++      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
++      - name: The L1 trial's candidate renderer (a measurement - the pipeline does not need it)
++        continue-on-error: true
++        timeout-minutes: 5
++        run: |
++          pip install -q --only-binary :all: "skia-python>=144,<145"
++      - name: Restore code from Word copies (this job only, nothing is committed)
++        run: |
++          python - <<'EOF'
++          import glob, os, docx
++          n = 0
++          for d in glob.glob("**/*.docx", recursive=True):
++              if d.replace(os.sep, "/").split("/")[0] not in ("whatifs", "tools", "tests"): continue      # only the code folders
++              lines = [p.text for p in docx.Document(d).paragraphs]
++              with open(d[:-5] + ".py", "w", encoding="utf-8", newline="\n") as f:
++                  f.write("\n".join(lines))
++              os.remove(d); n += 1
++          print("restored", n, "files")
++          EOF
++      - uses: actions/setup-node@v5
++        with:
++          node-version: "22"
++      - name: Dashboard server and page (v9.4b)
++        run: |
++          node --test mission_control/test_worker.mjs
++      - name: Plan Guard
++        run: python tools/plan_guard.py
++      - uses: actions/cache@v5          # REVIEW1 B11: the rehearsal judges a Short in its own font - kept as the render job keeps it. Before the unit tests and in every part since 27 Dec 2026: the tests of the covers letter in it
++        with:
++          path: fonts
++          key: fonts-v1
++      - name: "Tools (the render job's retrying font step, for the unit tests and the rehearsal; a font that cannot be fetched fails the part, never a rehearsal in a fallback font)"
++        run: |
++          mkdir -p fonts
++          [ -s fonts/Anton-Regular.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/anton/Anton-Regular.ttf; } && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
++          [ -s fonts/Inter-Bold.ttf ] || { { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/inter/Inter%5Bopsz,wght%5D.ttf"; } && mv fonts/Inter-Bold.part fonts/Inter-Bold.ttf; }
++      - name: The stage's one library (three.js, by the lock file), so that its own tests run and none is skipped
++        run: cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
++      - name: Free rehearsal (fake AI, fake images, full pipeline)
++        env:
++          WI_FAKE: "1"
++          WI_SMALL: "1"
++          WI_WORK: rh
++        run: |
++          set +e
++          python -m whatifs.cli rehearsal 2>&1 | tee "$RUNNER_TEMP/rehearsal.log"; rc=${PIPESTATUS[0]}
++          python tools/ci_report.py rehearsal "$RUNNER_TEMP/rehearsal.log" "$rc"
++          exit "$rc"
++      - name: The tests this change bites, the walks of a whole film and the money stops (no keys, no network)
++        env:
++          WI_NO_SKIPS: "1"
++        run: |
++          set +e
++          python tools/bitten.py "$RUNNER_TEMP/changed.txt" 2>&1 | tee "$RUNNER_TEMP/unit.log"; rc=${PIPESTATUS[0]}
++          python tools/ci_report.py unit "$RUNNER_TEMP/unit.log" "$rc"
++          exit "$rc"
++  guard_and_rehearsal:
++    needs: [already_green, bitten]          # M11: it waits for the bitten job so that its own "skipped" never shows before that job's result
++    if: ${{ !cancelled() && (inputs.road == 'full' || (needs.already_green.outputs.seen != 'yes' && !github.event.repository.private)) }}
+     runs-on: ubuntu-latest
+     timeout-minutes: 350
+     strategy:
+@@ -133,8 +224,8 @@ jobs:
+   ready_mail:
+     # AF-L7d (audit M4): the change-ready mail runs on a second machine, only after every check above passed, from main's code - never from the
+     # pull request's tree - so a pull request's code never runs beside the Sheet, Google, WhatsApp and merge keys
+-    needs: guard_and_rehearsal
+-    if: github.event_name == 'pull_request' && success()
++    needs: [guard_and_rehearsal, bitten]
++    if: ${{ !cancelled() && !failure() && github.event_name == 'pull_request' && (needs.guard_and_rehearsal.result == 'success' || needs.bitten.result == 'success') }}
+     runs-on: ubuntu-latest
+     timeout-minutes: 15
+     steps:
+diff --git a/.github/workflows/claude-build.yml b/.github/workflows/claude-build.yml
+index 34af8388..3f646fcc 100644
+--- a/.github/workflows/claude-build.yml
++++ b/.github/workflows/claude-build.yml
+@@ -195,6 +195,7 @@ jobs:
+           if [ "$BUILDER_OUTCOME" = "failure" ] || [ "$BUILDER_OUTCOME" = "cancelled" ] || [ "$MIN" -ge $(( ${BUILD_MAX_MINUTES:-90} - 1 )) ]; then STOPPED=1; fi
+           PR=$(gh pr list --repo "$GH_REPO" --head "$BUILD_BRANCH" --json number --jq '.[0].number')
+           if [ -z "$PR" ]; then echo "no pull request was opened"; if [ "$BUILD_KIND" = "repair" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" && RUN_ID="$GITHUB_RUN_ID" python tools/repair.py --failed "the builder ended without a change to offer; it is not tried again by itself" || true; fi; if [ -n "$BUILD_REQUEST" ]; then pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" && python -m whatifs.cli build_used "$BUILD_REQUEST" "$MIN" "$STOPPED" || true; fi; exit 1; fi
+-          gh workflow run checks.yml --repo "$GH_REPO" --ref "$BUILD_BRANCH" || true
+-          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"
++          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" || true
++          ROAD=$(python -m whatifs.cli check_road | grep -x 'road=full' || true)          # M11: a private repository runs the whole suite only from money the month's posts do not need
++          gh workflow run checks.yml --repo "$GH_REPO" --ref "$BUILD_BRANCH" ${ROAD:+-f "$ROAD"} || true
+           python -m whatifs.cli build_ready "$PR" "$BUILD_KIND" "$BUILD_BRANCH" "$BUILD_REQUEST" "$MIN" "$STOPPED"
+diff --git a/.github/workflows/lookahead.yml b/.github/workflows/lookahead.yml
+index 726a433f..99764755 100644
+--- a/.github/workflows/lookahead.yml
++++ b/.github/workflows/lookahead.yml
+@@ -11,6 +11,8 @@ permissions:
+   contents: read
+ jobs:
+   ahead:
++    # M11: on a private repository the schedule starts no machine (a skipped job costs nothing); the tick starts this job by hand when the month's posts do not need the time
++    if: github.event_name != 'schedule' || !github.event.repository.private
+     runs-on: ubuntu-latest
+     timeout-minutes: 60
+     env:
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index 194de4e2..1ceebca8 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -298,7 +298,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | brief.yml | Monthly Brief | 15 6 1 * * | workflow_dispatch | brief |
+ | calibrate.yml | Calibrate the film judge | - | workflow_dispatch | - |
+ | checks.yml | Checks | - | workflow_dispatch, push, pull_request | prready, rehearsal |
+-| claude-build.yml | Claude build | - | workflow_dispatch | build_ready, build_used |
++| claude-build.yml | Claude build | - | workflow_dispatch | build_ready, build_used, check_road |
+ | dash.yml | Dashboard action | - | repository_dispatch | dash_action |
+ | fix.yml | Fix held video | - | workflow_dispatch, issues | fixheld |
+ | floorkit.yml | Floor kit | - | workflow_dispatch | floorkit |
+@@ -782,6 +782,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/org/wraps.py | Department wrappers: what each wrapped production step reports about its own output (measures, lessons, problem memos) when it runs under the department runner. |
+ | tools/art_in.py | THE HAND-IN: every asset of the repository's DRAFT release named "painted" (seen only with contents: write, never public) is checked (a painted, head, head-list or painted-sheet-field picture, or a handed-in film film_<name>.mp4/.jpg/.srt/.json checked as a film) and put into the pipeline's Drive under its own name, replacing an older one of the same name; one line says how many were new, replaced and refused, with why, and never a word of a film's texts. |
+ | tools/atmos_bench.py | Render performance check: times one still shot through the real render path with the atmosphere layer off and on (run: python tools/atmos_bench.py [seconds]). |
++| tools/bitten.py | Bitten: the check of a repair or a build on a private repository: the walks of a whole film, the money stops, the tests the change bites and the look ahead's list, on one machine. |
+ | tools/ci_report.py | CI report: turns the unit-test or rehearsal log of GitHub's Checks into annotations on the run page (readable without a sign-in), so a red run names its cause and a green run shows its totals and the rehearsal's episode id. |
+ | tools/cutout.py | A cut-out for the story road by hand: takes the plain ground away round a thing that was drawn alone on it. |
+ | tools/demo.py | v12 B10 step 12 (c): `cli demo` - one long video and one Short made offline, with no key, into a folder (demo/ unless --out says another). |
+diff --git a/tests/test_af_L7d.py b/tests/test_af_L7d.py
+index 544cb80d..cf5802fe 100644
+--- a/tests/test_af_L7d.py
++++ b/tests/test_af_L7d.py
+@@ -6,7 +6,7 @@ import copy, os
+ import yaml
+ 
+ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+-MAIL_IF = "github.event_name == 'pull_request' && success()"
++MAIL_IF = "${{ !cancelled() && !failure() && github.event_name == 'pull_request' && (needs.guard_and_rehearsal.result == 'success' || needs.bitten.result == 'success') }}"      # M11: after the road that ran
+ 
+ 
+ def _load():
+diff --git a/tests/test_finish_7dec_b.py b/tests/test_finish_7dec_b.py
+index 2e614f5a..add219dd 100644
+--- a/tests/test_finish_7dec_b.py
++++ b/tests/test_finish_7dec_b.py
+@@ -81,7 +81,7 @@ def test_11_the_tick_publishes_once_at_its_end(cf, monkeypatch, tmp_path):
+ 
+ ASKS = {"tick", "dash_drain", "dash_action", "wa_inbound", "produce", "$RELEASE_ACTION", "special", "learn", "trends", "research", "bakeoff", "voices",
+         "sheets", "fixheld", "preview", "previewdecide", "build_ready", "prready", "floorkit", "$CMD", "upload_check"}
+-NEVER = {"stagepart": "one machine's share of a film's scenes; it holds no key and writes no row", "stage": "draws scenes and starts the film's own job; that job writes the cards (a refused start is told by the tick, which starts it again)", "brief": "the monthly brief is an inform row (nothing to tap)", "preprod": "drafts only; preprod.py writes no owner row",
++NEVER = {"check_road": "M11: claude-build.yml asks which road Checks takes and reads one word; no owner row", "stagepart": "one machine's share of a film's scenes; it holds no key and writes no row", "stage": "draws scenes and starts the film's own job; that job writes the cards (a refused start is told by the tick, which starts it again)", "brief": "the monthly brief is an inform row (nothing to tap)", "preprod": "drafts only; preprod.py writes no owner row",
+          "setup": "writes the Sheet's tabs; no owner row", "wa_templates": "WhatsApp's templates; no owner row",
+          "freepics": "pictures drawn free outside are laid in or looked at, by hand; no owner row", "remix": "another sound for a made film nobody can see yet, by hand; no owner row", "build_used": "a build's minutes on its ticket (an inform row)", "rehearsal": "fake mode in Checks: no key, no dashboard"}
+ 
+diff --git a/tests/test_job_imports.py b/tests/test_job_imports.py
+index 588eeeb3..304798f2 100644
+--- a/tests/test_job_imports.py
++++ b/tests/test_job_imports.py
+@@ -25,7 +25,7 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
+              ("whatsapp.yml", "inbound"): ["resume", "status", "approve", "typed", "snapshot"],
+              ("preprod.yml", "due"): LOOK, ("preprod.yml", "preprod"): LOOK, ("special.yml", "due"): LOOK,
+              ("learn.yml", "run"): ["learn", "snapshot"],      # BATTLE A1: the learning run under its own line (no torch, no speech or depth model)
+-             ("checks.yml", "ready_mail"): ["prready", "snapshot"], ("claude-build.yml", "report"): ["build_ready", "build_used", "snapshot"],
++             ("checks.yml", "ready_mail"): ["prready", "snapshot"], ("claude-build.yml", "report"): ["build_ready", "build_used", "check_road", "snapshot"],
+              ("preview.yml", "decide"): ["previewdecide", "snapshot"], ("research.yml", "run"): ["research", "research_new_models", "snapshot"], ("sheets.yml", "sheets"): ["sheets", "snapshot"],
+              ("upload_check.yml", "check"): ["upload_check", "snapshot"], ("wa_setup.yml", "setup"): ["wa_templates"],
+              ("repair.yml", "repair"): ["plan_guard_imports", "repair_imports"], ("google_signin.yml", "signin"): ["signin_imports"],
+@@ -36,11 +36,12 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
+              **{("stage.yml", j): ["stage_film"] for j in ("cloud", "draw", "done")},      # THE STAGE (26 Dec 2026): the three jobs that draw a film, on a film of two scenes; only the browser is a stand-in
+              ("sample.yml", "buy"): ["buy"]}      # M0 v3 (T-D): BUY on main - GATE's copy of the test card bought through whatifs.samplekinds over a fake seller
+ NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
++           ("checks.yml", "bitten"): "M11: the private road - it runs tests and the rehearsal themselves under this line",
+            ("lookahead.yml", "ahead"): "it runs the unit suite itself under this line, on a day still to come: every test it runs is its proof",
+            ("claude-build.yml", "build"): "Claude Code works there; whatifs runs only in the commands it types (gen_docs, Plan Guard, tests), under repair.yml's own list",
+            ("restore.yml", "restore"): "an inline script of its own (python-docx and the standard library); no repo module runs there",
+            ("sample.yml", "assemble"): "the branch's assembler (tools/sample_maker.py: no key, no whatifs) lives on the samples branch, pinned by its own tests there"}
+-COMMAND = {"look": None, "prready": ["prready"], "build_ready": ["build_ready", "41", "tweak", "build-41", "", "12", "0"], "build_used": ["build_used", "BR-1", "12", "0"],
++COMMAND = {"look": None, "prready": ["prready"], "build_ready": ["build_ready", "41", "tweak", "build-41", "", "12", "0"], "build_used": ["build_used", "BR-1", "12", "0"], "check_road": ["check_road"],
+            "previewdecide": ["previewdecide", "APPROVE DRAFT20261206"], "research": ["research"], "sheets": ["sheets"], "upload_check": ["upload_check", "--force"],
+            "wa_templates": ["wa_templates"], "learn": ["learn"]}
+ 
+diff --git a/tests/test_pr10_machine_time.py b/tests/test_pr10_machine_time.py
+index 98ae26d2..8c5d645a 100644
+--- a/tests/test_pr10_machine_time.py
++++ b/tests/test_pr10_machine_time.py
+@@ -187,7 +187,7 @@ def test_t6_the_workflows():
+     assert len(ag["steps"]) == 3 and all(s.get("if") == MAIN_ONLY for s in ag["steps"]) and "secrets." not in json.dumps(ag)
+     assert ag["outputs"] == {"seen": "${{ steps.seen.outputs.seen }}"} and ag["steps"][-1]["run"] == "python tools/tree_seen.py || true"
+     g = ck["jobs"]["guard_and_rehearsal"]
+-    assert g["needs"] == "already_green" and g["if"] == "${{ !cancelled() && needs.already_green.outputs.seen != 'yes' }}"
++    assert g["needs"] == ["already_green", "bitten"] and g["if"] == "${{ !cancelled() && (inputs.road == 'full' || (needs.already_green.outputs.seen != 'yes' && !github.event.repository.private)) }}"      # M11: a private repository takes the bitten road
+     reh = [s for s in g["steps"] if s.get("name") == "Free rehearsal (fake AI, fake images, full pipeline)"]
+     assert len(reh) == 1 and reh[0].get("if") == "matrix.shard == 1"                                 # one rehearsal a run, in part 1
+     for f, heavy, look in (("preprod.yml", "preprod", "python -m whatifs.cli preprod --check | tail -n 1"),
+diff --git a/tests/test_private_minutes_29dec.py b/tests/test_private_minutes_29dec.py
+new file mode 100644
+index 00000000..d0540e24
+--- /dev/null
++++ b/tests/test_private_minutes_29dec.py
+@@ -0,0 +1,383 @@
++"""M11 - once the code is private every machine minute costs. The check of a repair or a build is then the tests its change bites (one machine), the whole
++suite only from spare money, and no repair, build, look-ahead or hit study takes what the month's films and Shorts still need. No keys, no network."""
++import datetime as dt, json, os, re, subprocess, sys, types
++
++import pytest
++import time_machine
++import yaml
++
++from whatifs import builds as BLD, core, machine_time as MT, notify as NT, takeback as TK
++from tests.test_job63_repairs import GOOD_FIX, _cards, _f, _patch, _run, hub  # noqa: F401  (hub is a fixture)
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++UTC = dt.timezone.utc
++NOW = dt.datetime(2027, 1, 12, 12, 0, tzinfo=UTC)
++FULL = "guard_and_rehearsal"
++
++
++def _wf(name): return yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", name), encoding="utf-8"))
++
++
++def _count(setting, used, now=NOW, private=True, avg=None):
++    """A fresh count as the tick leaves it, `used` USD this month, two whole days of USD 0.10 each behind it."""
++    setting("REPO_VISIBILITY", "private" if private else "public")
++    day = {"base": 0.1, "prod": 0.0, "test": 0.0, "stage": 0.0}
++    setting("MACHINE_TIME_STATE", json.dumps({"m": now.strftime("%Y-%m"), "day": now.date().isoformat(), "done": {}, "usd": {"base": used, "prod": 0.0, "test": 0.0, "stage": 0.0},
++                                              "days": {(now - dt.timedelta(days=2)).date().isoformat(): day, (now - dt.timedelta(days=1)).date().isoformat(): day},
++                                              "live": 0.0, "avg": avg or {"produce": [], "short": [], "checks": [], "stage": []}, "at": core.iso(now - dt.timedelta(minutes=10)),
++                                              "behind": False, "err": "", "last": {}}))
++
++
++def _planned(monkeypatch, films, shorts):
++    from whatifs import governor as G, makeup as MU, shorts2 as SH2
++    monkeypatch.setattr(G, "long_kept", lambda *a, **k: films)
++    monkeypatch.setattr(MU, "on", lambda: True); monkeypatch.setattr(MU, "month_count", lambda *a, **k: shorts)
++    monkeypatch.setattr(SH2, "made_this_month", lambda *a, **k: 0)
++
++
++def _held(): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "machine_time" and "|held|" in str(r.get("dedupe_key"))]
++
++
++# ------------------------------------------------------------------ 2: the two roads of Checks, as GitHub reads the file
++def _says(expr, private, road="", seen="", event="push"):
++    e = str(expr).strip()
++    e = e[3:-2] if e.startswith("${{") else e
++    for old, new in (("!cancelled()", "True"), ("needs.already_green.outputs.seen", repr(seen)), ("github.event.repository.private", repr(private)), ("github.event_name", repr(event)),
++                     ("inputs.road", repr(road)), ("&&", " and "), ("||", " or ")): e = e.replace(old, new)
++    return bool(eval(re.sub(r"!(?!=)", " not ", e).strip()))
++
++
++@pytest.mark.parametrize("private, road, seen, full, bitten", [
++    (False, "", "", True, False), (False, "", "yes", False, False), (False, "full", "", True, False),
++    (True, "", "", False, True), (True, "", "yes", False, False), (True, "full", "", True, False), (True, "full", "yes", True, False),
++], ids=["public", "public-tested", "public-asked", "private", "private-tested", "private-money", "private-money-after-bitten"])
++def test_checks_runs_exactly_one_road(private, road, seen, full, bitten):
++    jobs = _wf("checks.yml")["jobs"]
++    assert _says(jobs[FULL]["if"], private, road, seen) is full and _says(jobs["bitten"]["if"], private, road, seen) is bitten
++
++
++def test_the_private_road_is_one_machine_of_at_most_sixty_minutes_and_holds_no_key():
++    wf = _wf("checks.yml"); job = wf["jobs"]["bitten"]; runs = " ; ".join(str(s.get("run", "")) for s in job["steps"])
++    assert job["runs-on"] == "ubuntu-latest" and job["timeout-minutes"] <= 60 and "strategy" not in job and "secrets." not in json.dumps(job)
++    for word in ("tools/plan_guard.py", "tools/bitten.py", "whatifs.cli rehearsal"): assert word in runs, word
++    assert "road" in wf[True]["workflow_dispatch"]["inputs"]
++    guard = wf["jobs"][FULL]
++    assert guard["needs"] == ["already_green", "bitten"]          # its "skipped" shows only once the bitten job has ended: a missing check is never read as the tree rule
++    mail = wf["jobs"]["ready_mail"]
++    assert mail["needs"] == [FULL, "bitten"] and "needs.bitten.result == 'success'" in mail["if"] and "!failure()" in mail["if"]
++
++
++# ------------------------------------------------------------------ 2: which tests a change bites
++def test_the_choice_holds_the_walks_the_money_stops_the_look_aheads_list_and_what_names_the_change():
++    from tools import bitten as BT
++    must, more = BT.choose(["whatifs/takeback.py", "tests/test_split_suite.py", "docs/CURRENT/SYSTEM.md"], ROOT)
++    look = _wf("lookahead.yml")["jobs"]["ahead"]["env"]["BITTEN"].split()
++    assert set(BT.WALKS) | set(BT.MONEY) | {BT.PAPERS, "tests/test_split_suite.py"} <= set(must)
++    assert all(f in must + more or f.split("::")[0] in must + more for f in look)          # the look ahead's own choice, read from its file
++    assert "tests/test_realwalk_28dec.py" in BT.WALKS and "tests/test_long_road.py" in BT.WALKS
++    assert "tests/test_ow25_takeback.py" in must + more and "tests/test_kids.py" not in must
++    assert all(os.path.isfile(os.path.join(ROOT, f.split("::")[0])) for f in must + more) and not set(must) & set(more)
++    _m, yml = BT.choose([".github/workflows/merge.yml"], ROOT)
++    assert "tests/test_pr10_machine_time.py" in _m + yml          # a workflow is named by its file name
++
++
++def test_a_choice_that_does_not_fit_says_so_and_a_change_that_cannot_be_read_is_red(capsys):
++    from tools import bitten as BT
++    ran, clock = [], [0.0]
++
++    def run(files):
++        ran.append(list(files)); clock[0] += 20 * 60; return 0
++
++    assert BT.main(["x"], run=run, clock=lambda: clock[0], listed=lambda path: ["whatifs/core.py"]) == 0
++    said = capsys.readouterr().out
++    assert len(ran) == 2 and "Bitten tests left out" in said and set(BT.MONEY) <= set(ran[0])
++    assert BT.main(["x"], run=lambda f: 1 if "tests/test_docs_current.py" in f else 0, clock=lambda: 0.0, listed=lambda path: []) == 1
++    assert BT.main(["no-such-list"], run=run, clock=lambda: 0.0) == 1          # nothing is taken for green
++
++
++def _repo(path, files):
++    path.mkdir(parents=True, exist_ok=True)
++    for name, text in files.items(): (path / name).write_text(text, encoding="ascii")
++    for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t", "commit", "-qm", "c"]):
++        subprocess.run(["git", "-C", str(path), *args], check=True, capture_output=True)
++
++
++def test_the_change_is_read_without_a_token_from_a_second_checkout(tmp_path):
++    from tools import bitten as BT
++    root = tmp_path / "now"
++    _repo(root, {"same.py": "a\n", "mended.py": "new\n", "added.py": "x\n"})
++    _repo(root / ".base", {"same.py": "a\n", "mended.py": "old\n", "gone.py": "y\n"})
++    assert BT.changed(".base", str(root)) == ["added.py", "gone.py", "mended.py"]
++    assert BT.changed("HEAD^", str(root)) is None          # one commit: it cannot be read
++    (root / "empty").mkdir(); assert BT.changed("empty", str(root)) is None
++    steps = _wf("checks.yml")["jobs"]["bitten"]["steps"]; outs = [s for s in steps if str(s.get("uses", "")).startswith("actions/checkout")]
++    assert len(outs) == 2 and all(s["with"]["persist-credentials"] is False for s in outs) and outs[1]["with"]["path"] == ".base" and "'main'" in outs[1]["with"]["ref"]
++    runs = [str(s.get("run", "")) for s in steps]; read = next(i for i, r in enumerate(runs) if "bitten.py --changed" in r)
++    assert "rm -rf .base" in runs[read] and read < next(i for i, r in enumerate(runs) if "plan_guard" in r or "docx" in r)          # gone before anything reads the tree
++
++
++# ------------------------------------------------------------------ 3: BUILD's judge knows both roads
++def _check(name, c="success"): return {"name": name, "status": "completed" if c else "in_progress", "conclusion": c or None}
++
++
++def _runs_of(monkeypatch, runs):
++    import requests
++    monkeypatch.setattr(BLD, "FAKE", False); monkeypatch.setenv("GH_REPO", "o/r")
++    monkeypatch.setattr(requests, "get", lambda url, **k: types.SimpleNamespace(status_code=200, text="", json=lambda: {"check_runs": runs}))
++
++
++PARTS = [_check(f"{FULL} ({i})") for i in range(1, 7)]
++BITTEN_ROAD = [_check("already_green"), _check("bitten"), _check(FULL, "skipped")]
++
++
++@pytest.mark.parametrize("runs, want", [
++    (BITTEN_ROAD, "green"),
++    ([_check("already_green"), _check("bitten", "failure"), _check(FULL, "skipped")], "red"),
++    ([_check("already_green"), _check("bitten", "")], "pending"),
++    ([_check("already_green"), _check("bitten")], "pending"),
++    ([_check("already_green"), _check("bitten", "neutral"), _check(FULL, "skipped")], "pending"),
++    ([_check("already_green"), _check("bitten", "cancelled"), _check(FULL, "skipped")], "red"),
++    ([_check("already_green"), _check("bitten", "skipped")] + PARTS, "green"),
++    ([_check("already_green"), _check("bitten", "skipped")] + PARTS[:5], "pending"),
++    ([_check("already_green"), _check("bitten")] + PARTS[:5], "pending"),
++    ([_check("already_green"), _check("bitten", "skipped"), _check(FULL, "skipped")], "green"),
++])
++def test_commit_state_on_both_roads(monkeypatch, runs, want):
++    _runs_of(monkeypatch, runs); assert BLD.commit_state("abc") == want
++
++
++@pytest.mark.parametrize("runs, want", [
++    (BITTEN_ROAD, "green"),
++    ([_check("bitten", "failure"), _check(FULL, "skipped")], "red"),
++    ([_check("bitten", "")], ""),
++    (PARTS + [_check("bitten", "skipped")], "green"),
++])
++def test_the_take_back_reads_the_bitten_road_too(monkeypatch, runs, want):
++    monkeypatch.setattr(TK, "_api", lambda *a, **k: {"check_runs": runs})
++    assert TK._tests("abc") == want
++
++
++@pytest.mark.parametrize("name", ["whatifs/publish.py", "whatifs/governor.py", "whatifs/builds.py", "whatifs/takeback.py", "whatifs/machine_time.py",
++                                  "tools/bitten.py", ".github/workflows/checks.yml"])
++def test_a_repair_of_money_publishing_or_the_repair_road_asks_him_when_only_the_bitten_tests_ran(monkeypatch, hub, name):
++    _runs_of(monkeypatch, BITTEN_ROAD); hub.checks = BLD.commit_state("abc"); monkeypatch.setattr(BLD, "FAKE", True)
++    assert hub.checks == "green"
++    _run(hub, [_f(name, _patch("-    return out", "+    return out or None"))])
++    assert hub.merged == [] and len(_cards()) == 1 and "did not go in by itself" in _cards()[0]["text"], _cards()
++
++
++def test_the_bot_never_merges_the_file_that_chooses_the_tests_and_a_plain_repair_still_goes_in(hub):
++    from tools.repair import PROTECTED
++    assert "tools/bitten.py" in PROTECTED
++    _run(hub, [GOOD_FIX]); assert [n for n, _h in hub.merged] == ["63"]
++
++
++# ------------------------------------------------------------------ 4: posting comes first
++def test_no_repair_build_look_ahead_or_study_takes_what_the_posts_need(setting, monkeypatch):
++    _planned(monkeypatch, films=10, shorts=5)
++    _count(setting, 0.0); r = MT.reading(NOW)
++    post, films, shorts = MT.posting_need(r, NOW)
++    assert (films, shorts) == (10, 5)
++    assert post == pytest.approx(r["reserve"] + 10 * (r["need"]["produce"] + r["need"]["stage"]) + 5 * r["need"]["short"])
++    for kind in ("repair", "build", "lookahead", "study", "suite"):
++        need = MT.reading(NOW)["need"]["build" if kind == "repair" else kind]
++        _count(setting, 12.0 - post - need + 0.02)
++        ok, why = MT.room(kind, NOW)
++        assert not ok and "posting comes first" in why and "10 long films and 5 Shorts" in why, (kind, why)
++        _count(setting, max(0.0, 12.0 - post - need - 0.02)); setting("MACHINE_LIMIT_USD", "12")
++        if 12.0 - post - need - 0.02 > 0: assert MT.room(kind, NOW)[0], kind
++    _count(setting, 6.0); assert MT.room("produce", NOW)[0] and MT.room("short", NOW)[0]          # the posts themselves are as before
++    _count(setting, 0.0, private=False); assert MT.room("repair", NOW)[0] and MT.room("build", NOW)[0]          # public: a machine costs nothing, the posts hold nothing back
++
++
++def test_more_used_than_the_limit_starts_no_repair_when_private(setting, monkeypatch):
++    _planned(monkeypatch, films=1, shorts=0); _count(setting, 13.0)
++    assert MT.room("produce", NOW)[0] and not MT.room("repair", NOW)[0] and not MT.room("build", NOW)[0]
++
++
++def test_he_is_told_once_in_plain_words(setting, monkeypatch):
++    setting("TWO_SCREENS_ON", "TRUE"); _planned(monkeypatch, films=10, shorts=5); went = []
++    monkeypatch.setattr(BLD, "dispatch", lambda *a, **k: went.append(a) or True)
++    with time_machine.travel(NOW, tick=False):
++        _count(setting, 9.0)
++        assert not BLD.request_build("REPAIR. boom", "repair") and not BLD.request_build("bigger titles", "tweak")
++        for kind in ("repair", "lookahead", "study"): MT.held(kind, MT.room(kind, NOW)[1])
++    rows = _held()
++    assert went == [] and len(rows) == 1 and "Posting comes first" in rows[0]["text"] and "USD 3.00" in rows[0]["text"], rows
++    assert [k["spec"] for k in json.loads(core.S("MACHINE_HELD_BUILDS"))] == ["bigger titles"]          # his order waits
++
++
++def test_a_waiting_build_meets_the_same_door(setting, monkeypatch):
++    _planned(monkeypatch, films=10, shorts=5); monkeypatch.setattr(BLD, "_priced", lambda i: (i, None))
++    with time_machine.travel(NOW, tick=False):
++        _count(setting, 9.0); assert BLD.dispatch("claude-build.yml", {"spec": "x", "kind": "feature"}) is False and BLD.LAST["held"]
++        _count(setting, 0.0); setting("MACHINE_LIMIT_USD", "40"); assert BLD.dispatch("claude-build.yml", {"spec": "x", "kind": "feature"}) is True
++
++
++def test_a_hit_study_is_not_started_when_the_posts_need_the_time(setting, monkeypatch):
++    from whatifs import models as M, outlier_lab as OL
++    _planned(monkeypatch, films=10, shorts=5); setting("HIT_TEACHES_ON", "TRUE")
++    monkeypatch.setattr(OL, "_kept_film", lambda hit: {"video_id": hit, "length_s": 100}); monkeypatch.setattr(OL, "_studied", lambda hit: None)
++    monkeypatch.setattr(M, "ask_video", lambda *a, **k: pytest.fail("a study was started"))
++    with time_machine.travel(NOW, tick=False):
++        _count(setting, 9.0); assert OL.study_hit({"hit": "abc"}) is None
++
++
++def test_the_look_ahead_of_a_private_repository_is_started_by_the_tick_and_only_with_room(setting, monkeypatch):
++    job = _wf("lookahead.yml")["jobs"]["ahead"]
++    assert not _says(job["if"], True, event="schedule") and _says(job["if"], False, event="schedule") and _says(job["if"], True, event="workflow_dispatch")
++    went = []; monkeypatch.setattr(BLD, "dispatch", lambda wf, inputs, ref="main": went.append(wf) or True); _planned(monkeypatch, films=2, shorts=0)
++    third = NOW.replace(day=3)
++    with time_machine.travel(third.replace(day=10), tick=False):
++        _count(setting, 1.0, third.replace(day=10)); MT.look_ahead(third.replace(day=10))
++    with time_machine.travel(third, tick=False):
++        setting("MACHINE_TIME_STATE", ""); MT.look_ahead(third)          # not counted: nobody knows what is left
++    assert went == [] and _held() == []
++    with time_machine.travel(third, tick=False):
++        _count(setting, 11.9, third); MT.look_ahead(third); assert went == []
++        _count(setting, 1.0, third); MT.look_ahead(third); MT.look_ahead(third); assert went == ["lookahead.yml"]
++    _count(setting, 1.0, third.replace(day=2)); MT.look_ahead(third.replace(day=2))
++    _count(setting, 1.0, third, private=False); setting("MACHINE_WARN_SENT", ""); MT.look_ahead(third)
++    assert went == ["lookahead.yml"]          # not before the 3rd, and never when public: the schedule does it
++
++
++# ------------------------------------------------------------------ 2: the whole suite from spare money only
++def test_the_whole_suite_is_asked_only_when_the_posts_are_held_back_first(setting, monkeypatch):
++    _planned(monkeypatch, films=10, shorts=5); posted = []
++    import requests
++    monkeypatch.setattr(requests, "post", lambda url, **k: posted.append(k["json"]) or types.SimpleNamespace(status_code=204, text=""))
++    monkeypatch.setattr(BLD, "FAKE", False); monkeypatch.setenv("GH_REPO", "o/r")
++    with time_machine.travel(NOW, tick=False):
++        for used, limit, private, road in ((0.0, "12", True, {}), (0.0, "40", True, {"road": "full"}), (30.0, "40", True, {}), (0.0, "40", False, {})):
++            _count(setting, used, private=private); setting("MACHINE_LIMIT_USD", limit)
++            assert MT.suite_full(NOW) is bool(road); assert BLD.dispatch("checks.yml", {}, ref="br") and posted[-1] == {"ref": "br", "inputs": road}
++    _count(setting, 0.0); setting("MACHINE_LIMIT_USD", "40"); setting("MACHINE_TIME_STATE", ""); assert MT.suite_full(NOW) is False          # not counted: no
++
++
++def test_the_build_asks_for_its_road():
++    run = _wf("claude-build.yml")["jobs"]["report"]["steps"][-1]["run"]
++    at = run.index("gh workflow run checks.yml")
++    assert "whatifs.cli check_road" in run[:at] and '${ROAD:+-f "$ROAD"}' in run[at:].split("\n", 1)[0]
++
++
++@pytest.mark.parametrize("may, line", [(True, "road=full"), (False, "road=bitten")])
++def test_the_command_the_build_reads_prints_one_plain_line(monkeypatch, capsys, may, line):
++    from whatifs import caretaker, cellmoves, cli, unwatched
++    for mod, name in ((caretaker, "guard_settings"), (cellmoves, "first_job"), (unwatched, "check_spend")): monkeypatch.setattr(mod, name, lambda *a, **k: None)
++    monkeypatch.setattr(MT, "suite_full", lambda *a: may); monkeypatch.setattr(sys, "argv", ["cli", "check_road"])
++    cli.main()
++    assert line in capsys.readouterr().out.split("\n")
++
++
++def test_the_count_keeps_the_bitten_road_apart_from_the_whole_suite(setting, monkeypatch):
++    setting("REPO_VISIBILITY", "private"); setting("MACHINE_COUNT_FROM", "2027-01-01T00:00:00Z")
++
++    def job(name, mins, c="success"):
++        return {"name": name, "started_at": "2027-01-12T01:00:00Z", "completed_at": core.iso(dt.datetime(2027, 1, 12, 1, tzinfo=UTC) + dt.timedelta(minutes=mins)),
++                "labels": ["ubuntu-latest"], "runner_group_name": "GitHub Actions" if c != "skipped" else None, "status": "completed", "conclusion": c}
++
++    jobs = {"1": [job("bitten", 45), job(FULL, 0, "skipped")], "2": [job(f"{FULL} ({i})", 150) for i in range(1, 7)] + [job("bitten", 0, "skipped")]}
++    runs = [{"id": int(i), "name": "Checks", "status": "completed", "conclusion": "success", "created_at": "2027-01-12T01:00:00Z"} for i in jobs]
++    monkeypatch.setattr(MT, "FAKE", False); monkeypatch.setattr(MT, "_VIS", [])
++    monkeypatch.setattr(MT, "_get", lambda path, **p: {"private": True} if path == "" else
++                        {"workflow_runs": runs if p.get("created") == "2027-01-12" else []} if path == "/actions/runs" else {"jobs": jobs[path.split("/")[3]]})
++    monkeypatch.setenv("GH_REPO", "o/r"); monkeypatch.setenv("GH_ACTIONS_TOKEN", "planted-not-a-token")
++    st = MT.count(NOW)
++    assert st["avg"]["bitten"] == [0.27] and st["avg"]["checks"] == [5.4]
++    need = MT.reading(NOW)["need"]
++    assert need["checks"] == pytest.approx(0.27) and need["build"] == pytest.approx(0.54 + 0.27) and need["suite"] == pytest.approx(5.4)
++
++
++# ------------------------------------------------------------------ a practice month in private mode
++FILM_DAYS = [1, 2, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23, 25, 26, 28, 30]          # 20 long films
++SHORT_DAYS = [1, 3, 6, 9, 12, 15, 18, 21, 24, 27, 29, 31]          # 12 Shorts
++REPAIR_DAYS, BUILD_DAY = (6, 18), 12
++
++
++class Month:
++    """January 2027, private: GitHub's runs and jobs as they pile up, read by the real count; every gate is the pipeline's own."""
++    def __init__(self, monkeypatch, setting, limit, film_min, clock_min, asks):
++        self.runs, self.jobs, self.n, self.std, self.slim, self.films, self.shorts, self.went, self.took = {}, {}, 0, 0, 0, 0, 0, [], 0
++        self.film_min, self.clock_min, self.asks, self.day, self.m = film_min, clock_min, asks, None, monkeypatch
++        setting("TWO_SCREENS_ON", "TRUE"); setting("MACHINE_LIMIT_USD", limit); setting("MACHINE_COUNT_FROM", "2027-01-01T00:00:00Z"); setting("BUILDS_ON", "TRUE")
++        from whatifs import governor as G, makeup as MU, shorts2 as SH2
++        monkeypatch.setattr(G, "long_kept", lambda *a, **k: len(FILM_DAYS) - self.films)
++        monkeypatch.setattr(MU, "on", lambda: True); monkeypatch.setattr(MU, "month_count", lambda *a, **k: len(SHORT_DAYS))
++        monkeypatch.setattr(SH2, "made_this_month", lambda *a, **k: self.shorts)
++        monkeypatch.setattr(MT, "FAKE", False); monkeypatch.setattr(MT, "_VIS", []); monkeypatch.setattr(MT, "_get", self.get)
++        monkeypatch.setenv("GH_REPO", "o/r"); monkeypatch.setenv("GH_ACTIONS_TOKEN", "planted-not-a-token"); monkeypatch.delenv("GH_MERGE_TOKEN", raising=False)
++        monkeypatch.setattr(BLD, "_priced", lambda i: (i, None))          # the build's rupees have their own tests
++        real = BLD.dispatch
++
++        def dispatch(wf, inputs, ref="main"):
++            ok = real(wf, inputs, ref)
++            if ok: self.went.append((wf, self.day.day))
++            return ok
++
++        monkeypatch.setattr(BLD, "dispatch", dispatch)
++
++    def get(self, path, **p):
++        if path == "": return {"private": True, "visibility": "private"}
++        if path == "/actions/runs": return {"workflow_runs": self.runs.get(p["created"], []) if p.get("page", 1) == 1 else []}
++        return {"jobs": self.jobs[path.split("/")[3]]}
++
++    def add(self, wf, *jobs):
++        """One run: jobs as (name, minutes, on the small machine)."""
++        self.n += 1; day = self.day.date().isoformat(); start = self.day.replace(hour=1)
++        self.runs.setdefault(day, []).append({"id": self.n, "name": wf, "status": "completed", "conclusion": "success", "created_at": core.iso(start)})
++        self.jobs[str(self.n)] = [{"name": name, "started_at": core.iso(start), "completed_at": core.iso(start + dt.timedelta(minutes=mins)), "runner_group_name": "GitHub Actions",
++                                   "labels": ["ubuntu-slim" if slim else "ubuntu-latest"], "status": "completed", "conclusion": "success"} for name, mins, slim in jobs]
++        for _n, mins, slim in jobs:
++            if slim: self.slim += mins
++            else: self.std += mins
++
++    def change(self, repair):
++        """What one repair or build that starts really takes: the bot's look, the builder, its report and the bitten check."""
++        if repair: self.add("Repair Bot", ("repair", 3, False))
++        self.add("Claude build", ("build", 35, False), ("report", 2, False)); self.add("Checks", ("already_green", 1, True), ("bitten", 45, False))
++        self.took += (3 if repair else 0) + 35 + 2 + 45
++
++    def live(self):
++        for d in range(1, 32):
++            self.day = dt.datetime(2027, 1, d, 12, 0, tzinfo=UTC)
++            with time_machine.travel(self.day, tick=False):
++                self.add("Pipeline", ("tick", 48, True), ("release", self.clock_min, False))
++                seen = len(self.went); MT.each_tick(self.day)
++                for wf, _d in self.went[seen:]:
++                    if wf == "lookahead.yml": self.add("Look Ahead", ("ahead", 17, False)); self.took += 17
++                    if wf == "claude-build.yml": self.change(False)
++                MT.count(self.day)
++                if self.asks and (d in REPAIR_DAYS or d == BUILD_DAY):
++                    repair = d in REPAIR_DAYS
++                    if BLD.request_build("REPAIR. boom" if repair else "a bigger title", "repair" if repair else "tweak"):
++                        self.change(repair); MT.count(self.day)
++                for days, kind, wf, job, mins, what in ((FILM_DAYS, "produce", "Pipeline", "produce", self.film_min, "films"), (SHORT_DAYS, "short", "Special reel", "special", 6, "shorts")):
++                    if d in days and MT.room(kind, self.day)[0]:
++                        self.add(wf, (job, mins, False)); setattr(self, what, getattr(self, what) + 1); MT.count(self.day)
++        self.usd = round(self.std * 0.006 + self.slim * 0.002, 2); self.rs = round(self.usd * 117)
++        started = [(wf, day) for wf, day in self.went if wf in ("claude-build.yml", "lookahead.yml")]
++        print(f"practice month: 2-core {self.std} min, small {self.slim} min, USD {self.usd}, Rs {self.rs}; films {self.films}/20, Shorts {self.shorts}/12; "
++              f"repairs and build took {self.took} 2-core min; started {started}; told {len(_held())}")
++        return self
++
++
++@pytest.mark.parametrize("case, limit, starts", [
++    ("his budget of Rs 250 on top (USD 14.14)", "14.14", None),
++    ("one tap more (USD 17)", "17", 3),
++    ("USD 13.00, no room for a change", "13.0", 0),
++])
++def test_a_practice_month_no_post_is_missed(monkeypatch, setting, case, limit, starts):
++    got = Month(monkeypatch, setting, limit, film_min=60, clock_min=10, asks=True).live()
++    builds = [w for w, _d in got.went if w == "claude-build.yml"]
++    assert (got.films, got.shorts) == (20, 12), case
++    assert got.usd <= float(limit), (case, got.usd)
++    if starts is None: assert 1 <= len(builds) <= 2 and len(_held()) == 1, (case, builds)
++    else: assert len(builds) == starts and len(_held()) == (0 if starts == 3 else 1), (case, builds)
++
++
++@pytest.mark.parametrize("asks", [False, True], ids=["nothing asked", "two repairs and a build asked"])
++def test_the_month_of_the_daily_work_as_counted_the_repairs_take_nothing_from_the_posts(monkeypatch, setting, asks):
++    """2,700 to 3,400 two-core minutes of daily work is more than USD 14.14 buys (2,356 minutes): posts are lost to that, and never one to a repair or a build."""
++    assert 2700 <= 31 * (48 / 3 + 15) + len(FILM_DAYS) * 100 + len(SHORT_DAYS) * 6 <= 3400          # the planned daily work in two-core minutes
++    got = Month(monkeypatch, setting, "14.14", film_min=100, clock_min=15, asks=asks).live()
++    assert got.took == 0 and (got.films, got.shorts) == (12, 12), (got.took, got.films, got.shorts)
+diff --git a/tools/bitten.py b/tools/bitten.py
+new file mode 100644
+index 00000000..133c1090
+--- /dev/null
++++ b/tools/bitten.py
+@@ -0,0 +1,86 @@
++"""Bitten: the check of a repair or a build on a private repository: the walks of a whole film, the money stops, the tests the change bites and the look ahead's list, on one machine. See docs/CURRENT/SYSTEM.md."""
++# M11. A test is bitten by a change when it is the changed file or names a changed file (a module by its import or path, any other file by its name). What
++# Look Ahead calls BITTEN (lookahead.yml, the tests a date has bitten) is read from that file, not copied. The minutes are counted here, on the machine itself:
++# the walks, the money stops and the changed tests always run; the rest runs in batches until MINUTES are used, and what did not fit is named.
++import glob, os, re, subprocess, sys, time
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++WALKS = ("tests/test_realwalk_28dec.py", "tests/test_long_road.py")
++PAPERS = "tests/test_docs_current.py"          # the map of the program stays true
++MONEY = tuple(f"tests/test_{n}.py" for n in ("moneygates_28dec", "money_27dec", "v12_money", "tools_partb_money", "monthmoney_27dec", "patch1_money", "pr10_machine_time", "repair_money_24dec",
++                                             "hunt_money_24dec", "longmoney_26dec", "m6_picture_stop", "s1d_money", "duet20_f14_budget_words", "duet20_f2_outage_cap", "duet20_f9_stall_money", "c2_long_stop"))
++MINUTES = 32          # of the job's 60: the installs, Plan Guard and the rehearsal come first, and the last batch may run over
++BATCH = 4
++
++def look_ahead_list(root=ROOT):
++    import yaml
++    with open(os.path.join(root, ".github", "workflows", "lookahead.yml"), encoding="utf-8") as f:
++        return yaml.safe_load(f)["jobs"]["ahead"]["env"]["BITTEN"].split()
++
++def _names(path):
++    """The pattern by which a test names this file."""
++    m = re.fullmatch(r"(whatifs|tools)/(?:.+/)?([^/]+)\.py", path)
++    if not m: return re.compile(rf"(?<![\w-]){re.escape(os.path.basename(path))}(?![\w-])")
++    top, stem = m.groups()
++    return re.compile(rf"\b{top}(?:\.\w+)*\.{stem}\b|{top}/(?:\w+/)*{stem}\.py|\bfrom {top}(?:\.\w+)* import [^\n#]*\b{stem}\b")
++
++def choose(changed_files, root=ROOT):
++    """(must, more): what always runs, and what runs while the minutes last - the tests that name the rarest changed file first, then the rest of the look ahead's list."""
++    tests = {}
++    for f in sorted(glob.glob(os.path.join(root, "tests", "test_*.py"))):
++        with open(f, encoding="utf-8") as fh: tests["tests/" + os.path.basename(f)] = fh.read()
++    must = [f for f in dict.fromkeys([*WALKS, *MONEY, PAPERS, *(p for p in changed_files if p in tests)]) if f in tests]
++    weight = {}
++    for p in changed_files:
++        if p in tests or p.startswith("docs/"): continue          # the papers have their own test, on the look ahead's list
++        rx = _names(p); hit = [t for t, text in tests.items() if rx.search(text)]
++        for t in hit: weight[t] = weight.get(t, 0.0) + 1.0 / len(hit)
++    named = [t for t in sorted(weight, key=lambda t: (-weight[t], t)) if t not in must]
++    whole = set(must) | set(named)
++    return must, named + [t for t in look_ahead_list(root) if t.split("::")[0] not in whole]
++
++def changed(base, root=ROOT):
++    """The files that differ from `base`, or None when that cannot be read. `base` is a second checkout of what the change is compared with (a folder), or a commit the
++    checkout already holds ("HEAD^"). Nothing is fetched: the job keeps no token on disk."""
++    def git(where, *args):
++        out = subprocess.run(["git", "-C", where, *args], capture_output=True, text=True, timeout=300)
++        if out.returncode: raise OSError(out.stderr)
++        return out.stdout.splitlines()
++    try:
++        other = os.path.join(root, base)
++        if os.path.isdir(other):
++            if not os.path.isdir(os.path.join(other, ".git")): return None          # else git would answer for the folder above it: "nothing changed"
++            was, now = (set(git(d, "ls-files", "-s")) for d in (other, root))
++            return sorted({line.split("\t", 1)[1] for line in was ^ now})
++        return git(root, "diff", "--name-only", "--no-renames", base, "HEAD")
++    except (OSError, subprocess.SubprocessError): return None
++
++def listed(path):
++    """The changed files as the step "What this change touches" wrote them, or None."""
++    try:
++        with open(path, encoding="utf-8") as f: return f.read().splitlines()
++    except OSError: return None
++
++def _pytest(files):
++    return subprocess.run([sys.executable, "-m", "pytest", *files, "-q"], cwd=ROOT).returncode
++
++def main(argv=None, run=None, clock=time.monotonic, listed=listed):
++    """`--changed <base>` prints the files a change touches; `<that list>` runs the tests they bite."""
++    argv = sys.argv[1:] if argv is None else argv; run = run or _pytest; start = clock()
++    if argv[:1] == ["--changed"]:
++        files = changed(argv[1], ROOT)
++        print("\n".join(files or [])); return 1 if files is None else 0
++    files = listed(argv[0])
++    if files is None:
++        print("::error title=Bitten tests::what the change touches could not be read, so no test can be chosen: nothing is taken for green"); return 1
++    must, more = choose(files)
++    print(f"bitten: {len(files)} changed file(s); {len(must)} test files always, {len(more)} while the minutes last", flush=True)
++    rc = 1 if run(must) else 0
++    for i in range(0, len(more), BATCH):
++        if clock() - start >= MINUTES * 60:
++            print(f"::warning title=Bitten tests left out::{len(more) - i} test files did not fit {MINUTES} minutes: " + " ".join(more[i:])[:3000], flush=True); break
++        if run(more[i:i + BATCH]): rc = 1
++    return rc
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/tools/repair.py b/tools/repair.py
+index 4cffa194..2237a426 100644
+--- a/tools/repair.py
++++ b/tools/repair.py
+@@ -16,7 +16,7 @@ PROTECTED = ("whatifs/qc.py", "whatifs/storyclear.py", "whatifs/freepics.py", "w
+              "whatifs/org/palace.py", "whatifs/org/schemas.py", "whatifs/org/memos.py", "whatifs/org/registry.py", "whatifs/org/runner.py", "whatifs/org/wraps.py",
+              "whatifs/org/levers.py", "whatifs/org/execute.py", "whatifs/builds.py", "whatifs/org/rnd.py", "whatifs/org/board.py", "whatifs/org/council.py", "whatifs/org/cite.py", "whatifs/org/canon.py", "whatifs/org/audience.py", "whatifs/org/inside.py", "whatifs/path.py", "whatifs/org/layman.py", "whatifs/org/floor.py", "whatifs/org/verdicts.py", "whatifs/maker.py", "whatifs/story.py", "whatifs/formats.py", "whatifs/org/shortseat.py", "whatifs/shorts2.py",
+              "whatifs/contract.py", "whatifs/truth.py", "whatifs/ladder.py", "whatifs/release.py", "whatifs/opening.py", "whatifs/clips.py", "whatifs/costguard.py", "whatifs/motion.py", "whatifs/stock.py", "whatifs/scoreboard.py", "whatifs/org/finance.py", "whatifs/org/strategy.py", "whatifs/org/risk.py", "whatifs/org/desk.py", "whatifs/org/salvo.py", "whatifs/org/psyche.py", "whatifs/hdgate.py", "whatifs/drawn.py", "whatifs/scenes.py",      # v8.11: Kling placement and the model routing / ship-the-best gates      # v8.10: the new paid call (TTS) and the new quality gates
+-             "whatifs/machine_time.py", "tools/tree_seen.py",      # PR10 R2: the machine-time count and the tested-tree proof
++             "whatifs/machine_time.py", "tools/tree_seen.py", "tools/bitten.py",      # PR10 R2: the machine-time count and the tested-tree proof
+              "whatifs/repairread.py", "whatifs/facts.py", "whatifs/lessons.py", "whatifs/levelexam.py", "whatifs/proof.py",      # K1 (30 Dec 2026): the second reader of a repair that would go live by itself (and builds.py, models.py, costguard.py, fakes.py above)
+              # desk I1 (22 Dec 2026): what judges, buys and publishes a Short today - the door to the public and its judges, the text and file gates, the sellers and samples, the counts, his money tap
+              "whatifs/publicdoor.py", "whatifs/filmjudge.py", "whatifs/stillsproof.py", "whatifs/topicgate.py", "whatifs/topickinds.py", "whatifs/longcold.py", "whatifs/stranger.py", "whatifs/shortab.py", "whatifs/shorthook.py", "whatifs/slop.py",
+diff --git a/whatifs/builds.py b/whatifs/builds.py
+index ec69abe1..a90f2d1e 100644
+--- a/whatifs/builds.py
++++ b/whatifs/builds.py
+@@ -15,8 +15,10 @@ def dispatch(workflow, inputs, ref="main"):
+     build money door first (_priced): held, it waits for the 1st (wait) and nothing starts; started, it carries its model and its hard cap, and its
+     Cost_Log row is written (_book). Every other workflow is started as before."""
+     est = None
++    if workflow == "checks.yml" and MT.suite_full(): inputs = dict(inputs, road="full")      # M11: private and the month has the money to spare - else Checks runs the bitten tests there
+     if workflow == BUILD_WF:
+         LAST["held"] = False
++        if not _machine_room(inputs): return False
+         go = _priced(inputs)
+         if go is None: return False
+         inputs, est = go
+@@ -31,9 +33,18 @@ def dispatch(workflow, inputs, ref="main"):
+     if ok and est is not None: _book(inputs, est)
+     return ok
+ 
++def _machine_room(inputs):
++    """M11: every build meets the machine's door here too (one that waited for the 1st, one a card starts): refused, it stays where it waits and he is told."""
++    what = "repair" if str(inputs.get("kind")) == "repair" else "build"
++    try: ok, why = MT.room(what)
++    except Exception: return True          # a room check that fails never holds anything
++    if not ok: LAST["held"] = True; MT.held(what, why)
++    return ok
++
+ # ------------------------------------------------------------------ TO2 (REVIEW1 area 3 #7, Duet job 15 F11 / job 16 M1): GitHub's refusals are never silent
+ REFUSED_WHAT = {"special.yml": "the job that makes the Shorts and the specials", "claude-build.yml": "a build of a change or a repair",
+-                "fix.yml": "your fix request", "sheets.yml": "the character pictures job", "preview.yml": "the preview job", "preprod.yml": "pre-production (the writing of the next long video ahead of its slot)", "checks.yml": "the checks of a merged change"}
++                "fix.yml": "your fix request", "sheets.yml": "the character pictures job", "preview.yml": "the preview job", "preprod.yml": "pre-production (the writing of the next long video ahead of its slot)", "checks.yml": "the checks of a merged change",
++                "lookahead.yml": "the monthly look at a day still to come"}
+ REFUSED_KEY = "pipeline_stop|github|"      # one alarm a workflow GitHub refuses to start; it closes by itself at the first start GitHub accepts
+ 
+ def _starts(workflow, n):
+@@ -332,6 +343,7 @@ def repair_shut(films=False):
+ 
+ SUITE_SHARDS = 6
+ SUITE_JOB = "guard_and_rehearsal"          # PR10: Checks begins with a one-minute job (already_green); a commit is green only once the suite's own check run exists (a skipped one counts: the tree rule skipped it)
++BITTEN_JOB = "bitten"          # M11: the private repository's road - the suite's job then shows "skipped", only after this one has ended (it needs it)
+ 
+ def commit_state(sha):
+     """'green' | 'red' | 'pending' for the check runs of one commit (FAKE: green)."""
+@@ -345,7 +357,8 @@ def commit_state(sha):
+     expected = {f"{SUITE_JOB} ({i})" for i in range(1, SUITE_SHARDS + 1)}
+     if expected <= suite.keys():
+         return "green" if all(suite[name].get("conclusion") == "success" for name in expected) else "pending"
+-    if set(suite) == {SUITE_JOB} and suite[SUITE_JOB].get("conclusion") == "skipped": return "green"
++    bitten = [r.get("conclusion") for r in runs if str(r.get("name") or "") == BITTEN_JOB]
++    if set(suite) == {SUITE_JOB} and suite[SUITE_JOB].get("conclusion") == "skipped" and all(c in ("success", "skipped") for c in bitten): return "green"      # both skipped: the tree rule
+     return "pending"
+ 
+ def pr_files(n):
+diff --git a/whatifs/cli.py b/whatifs/cli.py
+index bd5bcd70..9881404a 100644
+--- a/whatifs/cli.py
++++ b/whatifs/cli.py
+@@ -410,6 +410,8 @@ def main():
+             from whatifs.dash import build_snapshot; print(_json.dumps(build_snapshot())[:2000])
+         elif cmd == "build_ready":                                       # v9.4a (WP3): claude-build.yml -> one owner message (Merge / Reject)
+             from whatifs.builds import build_ready; print(build_ready(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else "", sys.argv[5] if len(sys.argv) > 5 else "", minutes=sys.argv[6] if len(sys.argv) > 6 else "", stopped=sys.argv[7] if len(sys.argv) > 7 else ""))
++        elif cmd == "check_road":                                        # M11: claude-build.yml - may the whole suite be asked for on a private repository?
++            from whatifs.machine_time import suite_full; print("road=full" if suite_full() else "road=bitten")
+         elif cmd == "build_used":                                        # v12 V4c step 17: claude-build.yml, a run that opened no pull request -> its minutes on the ticket's ledger
+             from whatifs.org.execute import build_used; print(build_used(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "", sys.argv[4] if len(sys.argv) > 4 else ""))
+         elif cmd == "salvo":                                             # v12 V4b (step 3a): arm the launch flagship (a pack step; data, no lever)
+diff --git a/whatifs/machine_time.py b/whatifs/machine_time.py
+index 9fa3447a..cf407209 100644
+--- a/whatifs/machine_time.py
++++ b/whatifs/machine_time.py
+@@ -8,8 +8,14 @@ MARGIN = 0.30          # USD kept aside for what the count cannot see (no token
+ CAP = 30               # job-list calls in one pass at most; the rest waits for the next tick (the count is then "behind" and holds nothing)
+ FRESH_H = 3            # a count older than this many hours holds nothing
+ TEST_WF = ("Checks", "Claude build", "Repair Bot")
++# M11 (the private repository): USD on the 2-core machine until the count has measured the bitten check and the whole suite (900 minutes on six machines); constants, so an old Sheet cell changes nothing
++EST_PRIVATE = {"bitten": 0.36, "suite": 5.4, "lookahead": 0.12, "study": 0.01}
++POSTING_KINDS = ("repair", "build", "suite", "lookahead", "study")          # none of these starts when the rest of the month's films and Shorts need the minutes
++POSTING = "posting comes first"
++LOOKAHEAD_DAYS = (3, 9)          # from the day of lookahead.yml's cron, a week
+ BUTTONS = [("Budget +5 USD", "RAISE5"), ("Budget -5 USD", "LOWER5")]
+-WORDS = {"produce": "The next long video", "short": "The next Short", "build": "A change you ordered", "repair": "A code repair", "stage": "The long film's drawing"}
++WORDS = {"produce": "The next long video", "short": "The next Short", "build": "A change you ordered", "repair": "A code repair", "stage": "The long film's drawing",
++         "lookahead": "The monthly look ahead", "study": "A hit film's study"}
+ RAISED = ("When you raise GitHub's budget, tap I raised it for GitHub on the dashboard and type the US dollars you added: the pipeline cannot read "
+           "GitHub's budget itself.")      # T14 (F73): a raise of any figure is told by "I raised it" (dash.funded), never by USD 5 taps; T14b (job 26): the dollars added, not a total
+ OVER = ("If you raised GitHub's budget, tap I raised it for GitHub on the dashboard and type the US dollars you added: the pipeline cannot read "
+@@ -128,8 +134,14 @@ def _before(day):
+ 
+ def _need(st):
+     est = _pairs("MACHINE_EST_USD"); a = st["avg"]; checks = _mean(a.get("checks")) or est["checks"]
++    suite = _mean(a.get("checks")) or EST_PRIVATE["suite"]
++    if _private(): checks = _mean(a.get("bitten")) or EST_PRIVATE["bitten"]          # M11: the check of a repair or a build is then the bitten tests
+     return {"produce": _mean(a.get("produce")) or est["produce"], "short": _mean(a.get("short")) or est["short"], "checks": checks, "build": est["build"] + checks,
+-            "stage": 0.0 if _stage_free() else _mean(a.get("stage")) or est["stage"]}
++            "stage": 0.0 if _stage_free() else _mean(a.get("stage")) or est["stage"], "suite": suite, "lookahead": EST_PRIVATE["lookahead"], "study": EST_PRIVATE["study"]}
++
++def _private():
++    """Was the code last read as private (cell REPO_VISIBILITY, as repo_public writes it)?"""
++    return str(S("REPO_VISIBILITY") or "").strip().lower() == "private"
+ 
+ def _stage_free():
+     """Does a drawing cost no minute of GitHub: the code is public (the last read), or it is drawn on Modal (stagejob.where)?"""
+@@ -150,6 +162,7 @@ def _expect(wf, jobs, need):
+     ks = {klass(wf, str(j.get("name") or "")) for j in jobs if j.get("status") == "in_progress" or (j.get("status") == "completed" and j.get("conclusion") != "skipped")}
+     if "stage" in ks: return need["stage"]
+     if "prod" in ks: return need["short"] if wf == "Special reel" else need["produce"]
++    if "test" in ks and wf == "Checks" and _private() and any(str(j.get("name") or "").startswith("guard_and_rehearsal") and j.get("conclusion") != "skipped" for j in jobs): return need["suite"]
+     if "test" in ks: return need["checks"] if wf == "Checks" else need["build"]
+     return 0.0
+ 
+@@ -195,7 +208,9 @@ def count(now=None):
+                 row = days.setdefault(jd, {"base": 0.0, "prod": 0.0, "test": 0.0, "stage": 0.0}); row[k] = round(row.get(k, 0.0) + c, 4)
+                 if c and j.get("conclusion") == "success" and wf == "Pipeline" and name.startswith("produce"): avg["produce"] = (avg.get("produce", []) + [round(c, 4)])[-3:]
+                 if c and j.get("conclusion") == "success" and wf == "Special reel" and name == "special": avg["short"] = (avg.get("short", []) + [round(c, 4)])[-3:]
+-            if wf == "Checks" and run.get("conclusion") in ("success", "failure") and mins >= 60: avg["checks"] = (avg.get("checks", []) + [round(total, 4)])[-3:]
++            if wf == "Checks" and run.get("conclusion") in ("success", "failure"):
++                key = "bitten" if any(str(j.get("name") or "") == "bitten" and j.get("conclusion") != "skipped" for j in jobs) else "checks"
++                if mins >= (5 if key == "bitten" else 60): avg[key] = (avg.get(key, []) + [round(total, 4)])[-3:]
+             if wf == "Stage" and run.get("conclusion") == "success" and total: avg["stage"] = (avg.get("stage", []) + [round(total, 4)])[-3:]
+             done.update({f"{rid}:{a}": d.isoformat() for a in range(1, n + 1)})
+         d += dt.timedelta(days=1)
+@@ -277,17 +292,52 @@ def shown(now=None):
+                 line=f"Machine time (GitHub): USD {used:.2f} of {r['limit']:.2f} used this month. The clock and your taps need about USD {r['reserve']:.2f} more until {_day(r['renew'])}.",
+                 src=f"GitHub's own bill, read {_when(c['at'])}" + (", and the days counted since" if c["since"] else ""))
+ 
++def posting_need(r, now):
++    """(USD, long films, Shorts): what the rest of the month's posting still needs on a private repository - the clock and releases (the reading's reserve), each long film
++    still planned with its drawing, and each Short of the month not yet made."""
++    from whatifs import governor as G, makeup as MU, shorts2 as SH2, storyshort as STY
++    films, shorts = max(0, G.long_kept(now)), 0
++    if S("SHORTS_TRACK_ON", bool):
++        plan = MU.month_count(now.strftime("%Y-%m"), now) if MU.on() or STY.on() else max(1, S("SHORTS_PER_MONTH", int))
++        shorts = max(0, plan - SH2.made_this_month(now))
++    return r["reserve"] + films * (r["need"]["produce"] + r["need"]["stage"]) + shorts * r["need"]["short"], films, shorts
++
+ def room(kind, now=None):
+-    """(ok, why) before a big job starts - kind produce | short | stage | build | repair. A Short and a change keep the drawing's share of the long films still planned too. Open whenever the count is not fresh (no count, an old one, one still
++    """(ok, why) before a big job starts - kind produce | short | stage | build | repair, or suite | lookahead | study. A Short and a change keep the drawing's share of the long films still planned too. Open whenever the count is not fresh (no count, an old one, one still
+     catching up) or more is used than the limit (GitHub then plainly does not block); shut only when what is left cannot carry the job AND keep the
+-    clock's share (and, for a change, the month's remaining videos' share). The clock, his taps and releases are never held."""
+-    r = reading(now)
+-    if not r["fresh"] or r["used"] > r["limit"] + 0.5: return True, ""
++    clock's share (and, for a change, the month's remaining videos' share). The clock, his taps and releases are never held.
++    M11, a private repository: POSTING COMES FIRST - a repair, a build, the whole suite, the look ahead and a hit study start only while what is left after them still carries
++    posting_need, also when more is used than the limit; the whole suite never starts on a count that is not fresh."""
++    now = now or now_utc(); r = reading(now); first = kind in POSTING_KINDS and _private()
++    if not r["fresh"]: return (False, "this month's machine time was not counted lately") if kind == "suite" else (True, "")
++    if r["used"] > r["limit"] + 0.5 and not first: return True, ""
+     need = r["need"]["build" if kind == "repair" else kind]; films = r["stage_left"] if kind in ("short", "build") else 0.0
++    if first:
++        post, n, shorts = posting_need(r, now)
++        if r["left"] - need < post:
++            return False, (f"USD {max(r['left'], 0.0):.2f} of machine time is left this month and the {n} long films and {shorts} Shorts still planned, "
++                           f"with the clock, need about USD {post:.2f}: {POSTING}")
+     keep = r["reserve"] + films + (r["prod_left"] if kind == "build" else 0.0)
+     if r["left"] - need >= keep: return True, ""
+     who = "the clock and this month's videos need" if kind == "build" else "the clock and the long films' drawing need" if films else "the clock needs"
+-    return False, f"USD {r['left']:.2f} of machine time is left this month; this needs about USD {need:.2f} and {who} USD {keep:.2f} until {_day(r['renew'])}"
++    return False, f"USD {r['left']:.2f} of machine time is left this month; this needs about USD {need:.2f} and {who} USD {keep:.2f} until {_day(r['renew'])}" + (f": {POSTING}" if first else "")
++
++def suite_full(now=None):
++    """May the whole suite be asked for on a private repository? Only from money the month's posting does not need; anything unread = no. Public: Checks runs it by itself."""
++    try: return repo_public() is False and room("suite", now)[0]
++    except Exception as e: log(f"the whole suite is not asked for, the month could not be read ({scrub(e)[:120]})", "WARN"); return False
++
++def look_ahead(now=None):
++    """The monthly look ahead of a private repository: its schedule starts no machine there (lookahead.yml), so the tick starts it, once a month from the 3rd to the 9th, on a fresh count, when the posts do not need the time."""
++    now = now or now_utc(); tag = f"{now:%Y-%m}:ahead"
++    sent = [t for t in str(S("MACHINE_WARN_SENT") or "").split(",") if t]
++    if not _private() or not LOOKAHEAD_DAYS[0] <= now.day <= LOOKAHEAD_DAYS[1] or tag in sent or not reading(now)["fresh"]: return
++    ok, why = room("lookahead", now)
++    if not ok: held("lookahead", why); return
++    from whatifs import builds as BLD
++    if BLD.dispatch("lookahead.yml", {}):
++        sent = [t for t in str(S("MACHINE_WARN_SENT") or "").split(",") if t]
++        set_setting("MACHINE_WARN_SENT", ",".join((sent + [tag])[-24:]))
+ 
+ def held(kind, why, keep=None):
+     """A job held for machine time: an order of his (`keep`) is kept in MACHINE_HELD_BUILDS (newest 5) for the tick to start when room is back; he is
+@@ -299,15 +349,19 @@ def held(kind, why, keep=None):
+             except ValueError: kept = []
+             kept = kept if isinstance(kept, list) else []
+             if keep not in kept: set_setting("MACHINE_HELD_BUILDS", json.dumps((kept + [keep])[-5:]))
+-        sent = [t for t in str(S("MACHINE_WARN_SENT") or "").split(",") if t]; tag = f"{m}:held:{kind}"
++        first = POSTING in str(why)          # M11: one message a month says it for every kind that waits for the posting
++        sent = [t for t in str(S("MACHINE_WARN_SENT") or "").split(",") if t]; tag = f"{m}:held:{'posting' if first else kind}"
+         if tag in sent: return
+         from whatifs import notify as NT
+         words, renew = WORDS.get(kind, "A job"), _day(reading(now)["renew"])
+         again = (f"It starts by itself as soon as there is room, on {renew} at the latest." if kind in ("produce", "short") or keep is not None
+                  else f"It is asked for again by itself once there is room, on {renew} at the latest.")
+         html = f"<p>{words} is held for machine time: {why}.</p><p>{again} Videos already made are released as planned; the dashboard and WhatsApp keep working.</p>" + PAY + TAPS
++        if first:
++            html = (f"<p>Posting comes first. {why}.</p><p>So no repair, build, look ahead or hit study starts for now. Films and Shorts are made and posted as planned. "
++                    f"What waits is asked for again once there is room, on {renew} at the latest.</p>" + PAY + TAPS)
+         if kind in ("produce", "short"): NT.mail("pipeline_stop", "Held for machine time", html, dedupe_key=f"pipeline_stop|machine|{m}")
+-        NT.mail("machine_time", f"{words} is held for machine time", html, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|held|{kind}")
++        NT.mail("machine_time", "Repairs and builds wait: posting comes first" if first else f"{words} is held for machine time", html, buttons=BUTTONS, dedupe_key=f"machine_time|{m}|held|{kind}")
+         set_setting("MACHINE_WARN_SENT", ",".join((sent + [tag])[-24:]))
+     except Exception as x: log(f"machine time: a hold was not told ({scrub(x)[:160]}); it is told at the next hold", "WARN")
+ 
+@@ -422,6 +476,8 @@ def each_tick(now=None):
+             if core.settings(refresh=True) and MG.paused(): pass      # MEND 3 (the read of 22 Dec): the paused tick comes here too - as builds.start_waiting, his order stays kept; a pause that cannot be read raises: not started
+             elif BLD.dispatch("claude-build.yml", kept[0]): set_setting("MACHINE_HELD_BUILDS", json.dumps(kept[1:]))
+     except Exception as x: log(f"machine time: a held change was not started ({scrub(x)[:160]})", "WARN")
++    try: look_ahead(now)
++    except Exception as x: log(f"machine time: the look ahead was not started ({scrub(x)[:160]})", "WARN")
+     try:                                                    # item 630 (TOOLS I2, AMENDMENT 1): a build that waited for the 1st starts at the first tick of a later month, through the build money door again
+         from whatifs import builds as BLD
+         BLD.start_waiting(now)
+diff --git a/whatifs/outlier_lab.py b/whatifs/outlier_lab.py
+index 3e876895..9159444f 100644
+--- a/whatifs/outlier_lab.py
++++ b/whatifs/outlier_lab.py
+@@ -286,6 +286,12 @@ def study_hit(idea):
+         return None
+     from whatifs import governor as G
+     from whatifs.models import ask_video
++    from whatifs import machine_time as MT          # M11: private, and the month's posting needs the minutes - the film goes on without the study
++    try: ok, why = MT.room("study")
++    except Exception: ok, why = True, ""
++    if not ok:
++        MT.held("study", why)
++        return None
+     total = int(f.get("length_s") or 0)
+     head, tail = windows(total)
+     sec = look_s(total)
+diff --git a/whatifs/takeback.py b/whatifs/takeback.py
+index 4b4454d1..c664593e 100644
+--- a/whatifs/takeback.py
++++ b/whatifs/takeback.py
+@@ -20,7 +20,7 @@ def _api(method, path, body=None):
+ def _tests(sha):
+     """'red', 'green' or '' (not run, or still running) - of the suite's own jobs alone: a commit of main also carries every tick's run, and a red tick is no broken code."""
+     from whatifs import builds as BLD
+-    runs = [r for r in _api("GET", f"commits/{sha}/check-runs?per_page=100").get("check_runs") or [] if str(r.get("name") or "").startswith(BLD.SUITE_JOB)]
++    runs = [r for r in _api("GET", f"commits/{sha}/check-runs?per_page=100").get("check_runs") or [] if str(r.get("name") or "").startswith((BLD.SUITE_JOB, BLD.BITTEN_JOB))]      # M11: either road
+     if any(r.get("conclusion") == "failure" for r in runs): return "red"
+     return "green" if runs and all(r.get("status") == "completed" and r.get("conclusion") in ("success", "skipped") for r in runs) else ""
+ 
+diff --git a/whatifs/truth.py b/whatifs/truth.py
+index f11cf423..47a3d35b 100644
+--- a/whatifs/truth.py
++++ b/whatifs/truth.py
+@@ -603,7 +603,9 @@ def workflow_issues(root=None):
+     for f in sorted(x for x in os.listdir(wf) if x.endswith((".yml", ".yaml"))):
+         t = _read(os.path.join(wf, f))
+         if re.search(r"apt-get .*install", t): out.append(f".github/workflows/{f}: installs a package on its own - use {FFMPEG_ACTION}")
+-        if "ffmpeg" in t and f"uses: {FFMPEG_ACTION}" not in t: out.append(f".github/workflows/{f}: names ffmpeg but does not use {FFMPEG_ACTION}")
++        if "ffmpeg" in t and (f"uses: {FFMPEG_ACTION}" not in t or any(re.search(r"^\s*(?:- )?run:[^\n#]*\bffmpeg\b", j, re.M) and f"uses: {FFMPEG_ACTION}" not in j
++                                                                   for j in re.split(r"(?m)^  (?=[\w-]+:\s*$)", t))):      # M11: each job for itself - Checks has two that need it
++            out.append(f".github/workflows/{f}: names ffmpeg but does not use {FFMPEG_ACTION}")
+         named = named or "ffmpeg" in t
+     a = os.path.join(base, ".github", "actions", "ffmpeg", "action.yml")
+     if not named and not os.path.exists(a): return out                 # no workflow needs ffmpeg (a mini repository of the truth tests): no action to keep

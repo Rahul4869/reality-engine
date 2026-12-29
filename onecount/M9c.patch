@@ -1,0 +1,563 @@
+diff --git a/docs/CURRENT/ENFORCEMENT_MATRIX.md b/docs/CURRENT/ENFORCEMENT_MATRIX.md
+index 24ff1a93..f8714407 100644
+--- a/docs/CURRENT/ENFORCEMENT_MATRIX.md
++++ b/docs/CURRENT/ENFORCEMENT_MATRIX.md
+@@ -586,3 +586,4 @@ This file lives in docs/CURRENT (the only docs to follow); the list of retired c
+ | THE BEST DARE ANSWER NAMES THE NEXT FILM AND VIEWER WHAT-IFS BECOME WISHES (29 Dec 2026; OFF: NAMES_IN_FILM_ON): seven days after a public long film its comments are read once, the best cleanly named answer becomes "Best answer last time: NAME." in the next film's description and first comment, and viewers' own what-if comments become at most five waiting wishes with their name | `fn:whatifs.names.tick` `fn:whatifs.names.take` `fn:whatifs.names.for_film` `fn:whatifs.comicidea.file_comment_wishes` `fn:whatifs.ladder._long_question` `fn:whatifs.comicfilm.describe` | `tests/test_names_29dec.py` |
+ | A LONG FILM THAT RUNS IS FOLLOWED FOR SEVEN DAYS (cell FOLLOW_SEVEN_ON): the follow's day rows on tab Stories (kind "follow7"), the oldest waiting idea of the same world else form put first, the Shorts it may cut beyond the scene limit (limit() + extra), the one plain card when the follow ends (a gain under half of the best ends it early; day seven ends it) | `fn:whatifs.follow7.tick` `fn:whatifs.follow7.extra` `fn:whatifs.scenecut.due` | code + tests (`tests/test_follow7_29dec.py`) |
+ | AN UPLOAD YOUTUBE REFUSES IS NEVER SILENT: refused on two days on which an upload was tried and none taken between (a proof of identity, a limit or a lock that nothing else tells) = one card with YouTube's own words; a record and a card only, it stops no film | `fn:whatifs.publish._yt_said_no` `fn:whatifs.publish._yt_took` | code + tests (`tests/test_m9b.py`) |
++| A PAUSE HOLDS EVERY FILM THAT IS NOT PUBLIC YET: a long film the program dated loses its date (never one a person uploaded or dated; a pause with an end leaves a film dated after it), a refusal is one card with the title and what to tap, and after the pause each gets the next free day in the old order, one a day | `fn:whatifs.manage.hold_scheduled` `fn:whatifs.comicfilm.hold_dated` `fn:whatifs.comicfilm.resume_dated` | code + tests (`tests/test_m9c.py`) |
+diff --git a/docs/CURRENT/MANUAL.md b/docs/CURRENT/MANUAL.md
+index 89b678f8..5e7d91f6 100644
+--- a/docs/CURRENT/MANUAL.md
++++ b/docs/CURRENT/MANUAL.md
+@@ -30,7 +30,7 @@ Two more checks live in `tools/`: `tools/guide_check.py` reads a guide and names
+ 
+ ## Settings
+ 
+-The tab `Settings` is the one place you change behaviour: one cell a switch, each with a note. Code writes some cells itself; the note says so. The three you give at the start are `CHANNEL_NAME`, `OPERATOR_EMAIL` and `BUDGET_CEILING_INR`. `PAUSED` set to TRUE stops making and sending; a drawn long film already dated on YouTube still goes public, and a few jobs you start by hand still run. Change one cell at a time and read its note first.
++The tab `Settings` is the one place you change behaviour: one cell a switch, each with a note. Code writes some cells itself; the note says so. The three you give at the start are `CHANNEL_NAME`, `OPERATOR_EMAIL` and `BUDGET_CEILING_INR`. `PAUSED` set to TRUE: a pause holds every film that is not public yet (one you uploaded or dated yourself is left alone); a few jobs you start by hand still run. Change one cell at a time and read its note first.
+ 
+ ## Money
+ 
+diff --git a/docs/CURRENT/OWNER_HELP.md b/docs/CURRENT/OWNER_HELP.md
+index 54645442..f8a37275 100644
+--- a/docs/CURRENT/OWNER_HELP.md
++++ b/docs/CURRENT/OWNER_HELP.md
+@@ -36,14 +36,15 @@ Takes as long as they take. Meanwhile films are still made; what that site refus
+ 2. If YouTube refuses our films on two days, your dashboard shows **A part stands still** with YouTube's words. Open YouTube Studio on your phone.
+ 3. Do the same for a card **Uploads locked**, **Uploads kept private** or **Replace a Meta key**: it says what.
+ ## 7. I want to stop everything
+-Takes 1 minute; the program needs up to an hour. Meanwhile it still reads and mails you; public films stay up.
++Takes 1 minute (written in the Sheet: up to an hour). Meanwhile it still reads and mails you; public films stay up.
+ 1. In the controls touch **Pause**, then **Pause** again. Or write TRUE in `PAUSED`.
+-2. Open YouTube Studio and set every film marked Scheduled to private. The program cannot hold all of them.
+-3. To stop paying: on each company's own page switch off automatic recharge and end paid plans.
++2. A pause holds every film that is not public yet. A film you uploaded or dated yourself stays as you set it.
++3. A card says YouTube did not take a date off? Do what the card says.
++4. To stop paying: on each company's own page switch off automatic recharge and end paid plans.
+ ## 8. I want to start again
+-Takes 1 minute; work starts within an hour. Meanwhile held films get new dates by themselves.
++Takes 1 minute; work starts within an hour. Meanwhile held films get new days by themselves, one a day.
+ 1. In the controls touch **Resume**, then **Resume** again. Or write FALSE in `PAUSED` and empty `PAUSED_UNTIL`.
+-2. Under **Money** pay in what is empty (part 3). Films you set to private in part 7 may be put out again now.
++2. Under **Money** pay in what is empty (part 3).
+ 3. Still stopped and something stands in `CHANNEL_SHUT_AT`? Open YouTube Studio and do what YouTube asks.
+ ## 9. Nothing has come for three days
+ Takes 10 minutes to look. Meanwhile the program tries again by itself.
+diff --git a/docs/CURRENT/START_HERE.md b/docs/CURRENT/START_HERE.md
+index e89cb90e..0a8260bc 100644
+--- a/docs/CURRENT/START_HERE.md
++++ b/docs/CURRENT/START_HERE.md
+@@ -4,7 +4,8 @@ For a programmer. The map is `docs/CURRENT/SYSTEM.md`; the owner's page is `docs
+ Actions from the branch main; its memory is one Google Sheet. Go in order.
+ 
+ 1. See whether it is meant to be still. Sheet tab `Settings`: `PAUSED`, `PAUSED_UNTIL`, `CHANNEL_SHUT_AT` (YouTube shut the channel),
+-   `UPLOAD_LOCK` (YouTube keeps uploads private). A month whose money or film count is used up makes nothing, and posting can rest.
++   `UPLOAD_LOCK` (YouTube keeps uploads private). A pause holds every film that is not public yet
++   (a long one then reads PAUSED on tab `Specials`). A month whose money or film count is used up makes nothing, and posting can rest.
+ 2. Read what it says itself. Tab `Owner_Actions`, open rows: the silent-stop card begins "Nothing has gone public since" and comes no
+    sooner than the days in `SILENCE_DAYS`. Cell `SILENCE_STOP` holds time|code|why. Tab `Run_Log`: the newest rows with level ERROR or WARN.
+ 3. See that the clock runs. GitHub, Actions, workflow **Pipeline**: a run about every 30 minutes. None? Look for a schedule GitHub
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index 701ff932..8294ccfa 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -202,7 +202,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | CASEFILES_ON | FALSE | one Case Files countdown a month once enough episodes are archived. v12 V4: PAUSED, not built - it publishes a long video no gate has judged (a lever of D1 whose switching on waits for a tap, the desk's ruling) |
+ | DEEP_TRIAL_ON | FALSE | one long slot a month becomes a ~20-minute Deep Trial (three acts + a Jury Room segment). v12 V4: PAUSED, not built - it comes back only rebuilt (a lever of D1 whose switching on waits for a tap, the desk's ruling) |
+ | PREPROD_ON | TRUE | the writers' room for the next slot runs early (when nobody waits) through Message Batches at half price; production takes the result as written [FALSE = the room runs inside production] |
+-| PAUSED | FALSE | TRUE = no new film is started on the schedule and no Short is sent. At the next run (within 30 minutes; about 55 if GitHub is late) long videos of tab Episodes still waiting for their hour are made private. A drawn long film already dated on YouTube still goes public: set it to private in YouTube Studio. Reading, mail and the dashboard go on |
++| PAUSED | FALSE | TRUE = a pause holds every film that is not public yet. No new film is started and no Short is sent. A long film with a date on YouTube loses it (at once from the dashboard's Pause; else at the next run, within 30 minutes, about 55 if GitHub is late) and gets a new one after the pause. A film you uploaded or dated yourself is not touched. Reading, mail and the dashboard go on |
+ | SCENE_FELT_OK | FALSE | The desk's rule of 22 Dec 2026 for the older Shorts, without effect while the stories run (STORY_ON); no program sets it: TRUE once a joined ten-second scene made you feel it. While it is not TRUE no Short of any kind is started or paid for, after your Resume too; Shorts already made are still checked and published |
+ 
+ **Writers' room and show**
+diff --git a/mission_control/mission_control.html b/mission_control/mission_control.html
+index 63eb4262..7a290db5 100644
+--- a/mission_control/mission_control.html
++++ b/mission_control/mission_control.html
+@@ -659,7 +659,7 @@ function status() {           // ONE word for the whole business: PROBLEM, PAUSE
+   if (al.length) return { k: "bad", word: "PROBLEM", icon: "alert", line: (al[0].name ? al[0].name + (al.length > 1 ? " and " + (al.length - 1) + " more" : "") : plural(al.length, "alarm") + " open") + " - read " + (al.length > 1 ? "them" : "it") + " below." };
+   if (empty.length) return { k: "bad", word: "PROBLEM", icon: "alert", line: `${empty[0].name} has no money left: new videos wait until you recharge it.` };
+   if (hs.k === "bad") return { k: "bad", word: "PROBLEM", icon: "alert", line: "A run of the pipeline failed. Health, under More, says which." };
+-  if (e.status === "paused") return { k: "paused", word: "PAUSED", icon: "pause", line: "No new film is started until you resume. A film already dated on YouTube may still go public." };
++  if (e.status === "paused") return { k: "paused", word: "PAUSED", icon: "pause", line: "Every film that is not public yet is held until you resume." };
+   if (!S.engine) return { k: "none", word: "NO DATA", icon: "dash", line: "The pipeline has not sent its state yet." };
+   if (needs && needs.length) return { k: "needs", word: "NEEDS YOU", icon: "bell", line: "First: " + needs[0].title + (needs.length > 1 ? " (and " + (needs.length - 1) + " more below)" : "") };      // the same list as below, its first card by name
+   const n = needs ? 0 : open + low.length;
+@@ -968,7 +968,7 @@ function homeHealth() {      // JOB 23: Home shows health only when it is NOT a
+   if (hs.k === "ok" && !paused) return "";
+   return `<div class="blk"><div class="card status" id="home-health">
+     ${hs.k === "ok" ? "" : `<p class="fact"><i class="light ${hs.light}" aria-hidden="true"></i><span>${esc(hs.line)}</span> <span class="tag ${hs.cls}">${hs.tag}</span></p>`}
+-    ${paused ? `<p class="fact">Paused: no new film is started. A film already dated on YouTube may still go public.</p>` : ""}
++    ${paused ? `<p class="fact">Paused: every film that is not public yet is held until you resume.</p>` : ""}
+     <button class="lrow" data-go="settled" data-anchor="status"><span class="lt"><b>Health and controls</b><small>${paused ? "Resume is here" : "Which run, and what was read"}</small></span>${ICON.right}</button></div></div>`;
+ }
+ function partHome() {
+@@ -1145,7 +1145,7 @@ function controlsCard() {
+       <button class="toggle" role="switch" aria-checked="${!!(S.program || {})[key]}" data-toggle="${esc(key)}" data-box="program" aria-label="${esc(label)}"></button></div>`;      // his two Partner Program switches; their state is S.program
+   return `<div class="sec-head"><h2>Controls</h2><span>safe defaults always on</span></div>
+     <div class="card">
+-      <div class="switch-row"><p>${paused ? "The pipeline is paused" : "The pipeline is running"}<small>${paused ? "No new film is started until you resume. A drawn long film already dated on YouTube still goes public." : "No new film is started. At the next run (within 30 minutes, 55 if GitHub is late) long videos waiting for their hour are made private. A drawn long film already dated on YouTube still goes public."}</small></p>
++      <div class="switch-row"><p>${paused ? "The pipeline is paused" : "The pipeline is running"}<small>${paused ? "Every film that is not public yet is held until you resume." : "Holds every film that is not public yet. One with a date on YouTube loses it and gets a new one after you resume."}</small></p>
+         <button class="btn ${paused ? "good" : "bad"}" data-pause="${paused ? "RESUME" : "PAUSE"}">${paused ? "Resume" : "Pause"}</button></div>
+       <div class="switch-row"><p>${on("wa_answers") ? "WhatsApp answers are on" : "WhatsApp answers are stopped"}<small>${on("wa_answers") ? "Anyone holding your phone can tap WhatsApp buttons that spend money or post." : "Messages from WhatsApp are read but not obeyed. Only this tap, after your PIN, turns them back on."}</small></p>
+         <button class="btn ${on("wa_answers") ? "bad" : "good"}" data-waphone="${on("wa_answers") ? "WALOST" : "WABACK"}">${on("wa_answers") ? "My phone is lost: stop WhatsApp" : "Turn WhatsApp answers back on"}</button></div>
+@@ -1423,7 +1423,7 @@ document.addEventListener("click", async ev => {
+   }
+   if (t.dataset.pause) {
+     const p = t.dataset.pause === "PAUSE";
+-    const okc = await confirmSheet(p ? "Pause the pipeline?" : "Resume the pipeline?", p ? "No new film is started. At the next run (within 30 minutes, 55 if GitHub is late) long videos waiting for their hour are made private. A drawn long film already dated on YouTube still goes public: make it private in YouTube Studio. Nothing is deleted." : "Held videos are rescheduled and making restarts within 30 minutes.", p ? "Pause" : "Resume");
++    const okc = await confirmSheet(p ? "Pause the pipeline?" : "Resume the pipeline?", p ? "Holds every film that is not public yet: nothing new is made or sent, and a film with a date on YouTube loses it and gets a new one after you resume. If YouTube refuses, a card says what to tap. Nothing is deleted." : "Held videos are rescheduled and making restarts within 30 minutes.", p ? "Pause" : "Resume");
+     if (!okc) return;
+     if (await send(t.dataset.pause, p ? "Paused" : "Resumed")) { S.engine.status = p ? "paused" : "running"; render(); }
+     return;
+diff --git a/tests/test_m9b.py b/tests/test_m9b.py
+index f1da4d2d..7ee5b467 100644
+--- a/tests/test_m9b.py
++++ b/tests/test_m9b.py
+@@ -27,25 +27,27 @@ def test_the_page_offers_a_new_pin_and_says_what_it_does():
+ 
+ 
+ # ---------------------------------------------------------------- 2. what a pause really does
+-def test_a_pause_holds_the_long_videos_of_the_plan_and_not_a_film_youtube_already_has_a_date_for(monkeypatch):
+-    """The words of the cell and of the page say this, so it is pinned: hold_scheduled reads tab Episodes; a drawn long film stands on tab Specials."""
++def test_a_pause_holds_the_long_videos_of_the_plan_and_the_drawn_long_films(monkeypatch):
++    """M9c: hold_scheduled reads both tabs - a drawn long film stands on tab Specials, its date on tab Stories."""
+     asked = []
+     monkeypatch.setattr(PUB, "yt_set_privacy", lambda vid, p: asked.append(vid) or True)
+     soon = core.iso(core.now_utc() + dt.timedelta(hours=5))
+     core.store().append("Episodes", [{"episode_id": "EP1", "status": "SCHEDULED", "yt_id": "plan1", "slot_et": soon}])
+     core.store().append("Specials", [{"id": "SF1", "kind": "setfilm", "status": "POSTED", "yt_id": "drawn1"}])
+-    assert manage.hold_scheduled("paused") == 1 and asked == ["plan1"]
++    from whatifs import comicfilm as CF
++    CF._try("SF1", {"at": soon}, core.now_utc())
++    assert manage.hold_scheduled("paused") == 2 and asked == ["plan1", "drawn1"]
+ 
+ def test_the_cell_and_the_page_say_what_a_pause_does_and_when():
+     note = core.DEFAULTS["PAUSED"][1]
+     assert "stops everything" not in note
+-    for word in ("next run", "30 minutes", "55", "already dated on YouTube"): assert word in note, word
++    for word in ("next run", "30 minutes", "55", "every film that is not public yet"): assert word in note, word
+     worker = _read("mission_control/worker.js")
+     assert "env.WATCHDOG_STALE_MIN || 45" in worker and "7,37 * * * *" in _read(".github/workflows/pipeline.yml")      # the 30 and the 55 (45 + the outside clock's 10)
+     page = _read("mission_control/mission_control.html")
+     for old in ("anything not yet released", "Nothing new is made or released until you resume", "nothing new is made or released until you resume"):
+         assert old not in page, old
+-    assert page.count("already dated on YouTube") >= 4 and "55 if GitHub is late" in page
++    assert page.lower().count("every film that is not public yet") >= 4
+ 
+ def test_the_true_note_reaches_his_sheet_and_leaves_his_own_words_alone():
+     st = core.store()
+diff --git a/tests/test_m9c.py b/tests/test_m9c.py
+new file mode 100644
+index 00000000..ab77bfa1
+--- /dev/null
++++ b/tests/test_m9c.py
+@@ -0,0 +1,139 @@
++"""M9c: a pause holds every film that is not public yet. A film the program dated loses its date and gets a new one after the pause; a film a
++person uploaded or dated is left alone. See docs/CURRENT/SYSTEM.md."""
++import datetime as dt, sys
++from whatifs import core, comicfilm as CF, manage as MG, notify as NT, publicdoor as DOOR, publish as PUB, shown as SHOWN
++
++NOW = dt.datetime(2027, 3, 1, 12, 0, tzinfo=dt.timezone.utc)
++HELD = "PAUSED (the pause took its date)"
++
++
++def _world(monkeypatch, refuse=(), youtube=None):
++    """A made-up YouTube: what it holds for each video, and what it was asked. The clock stands at NOW."""
++    for mod in (MG, CF, SHOWN, DOOR, NT, core): monkeypatch.setattr(mod, "now_utc", lambda: NOW)
++    yt = dict(youtube or {}); asked = []
++    def private(vid, privacy):
++        asked.append((vid, privacy))
++        if vid in refuse: return False
++        yt[vid] = {"privacyStatus": privacy}; return True
++    def schedule(vid, at):
++        asked.append((vid, at))
++        if vid in refuse: return False
++        yt[vid] = {"privacyStatus": "private", "publishAt": at}; return True
++    monkeypatch.setattr(PUB, "yt_set_privacy", private)
++    monkeypatch.setattr(PUB, "yt_schedule", schedule)
++    monkeypatch.setattr(PUB, "yt_status_full", lambda vid: dict(yt.get(vid) or {"privacyStatus": "private"}))
++    monkeypatch.setattr(DOOR, "may_go_public", lambda *a, **k: (True, ""))
++    return yt, asked
++
++def _at(days, hour=17): return core.iso((NOW + dt.timedelta(days=days)).replace(hour=hour, minute=0))
++
++def _film(fid, days, status="POSTED", **record):
++    core.store().append("Specials", [{"id": fid, "kind": "setfilm", "format": "comic", "title": f"Title of {fid}", "status": status, "yt_id": "v" + fid, "ts": core.iso(NOW - dt.timedelta(days=1))}])
++    CF._try(fid, dict({"at": _at(days)}, **record), NOW)
++
++def _row(fid): return next(r for r in core.store().rows("Specials") if r["id"] == fid)
++def _ep(ep): return next(r for r in core.store().rows("Episodes") if r["episode_id"] == ep)
++def _episode(ep, days): core.store().append("Episodes", [{"episode_id": ep, "status": "SCHEDULED", "title": f"Title of {ep}", "yt_id": "v" + ep, "slot_et": _at(days)}])
++def _cards(ref): return [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"uploads_private|pause|{ref}"]
++def _day(t): return core.parse_iso(t).astimezone(MG.ET).date()
++
++
++def test_a_pause_takes_the_date_off_every_film_the_program_dated(monkeypatch, setting):
++    yt, asked = _world(monkeypatch)
++    _film("SC1", 2); _film("SC2", 40, hand={"by": "program", "state": "done"}); _episode("EP1", 3)
++    setting("PAUSED", "TRUE")
++    assert MG.hold_scheduled("paused") == 3
++    assert sorted(asked) == [("vEP1", "private"), ("vSC1", "private"), ("vSC2", "private")]
++    assert _row("SC1")["status"] == HELD and CF._tried("SC1")["at"] == "" and CF._tried("SC1")["was"] == _at(2)
++    assert _ep("EP1")["status"] == "HELD" and "held: paused" in _ep("EP1")["notes"]
++    assert MG.hold_scheduled("paused") == 0 and len(asked) == 3                 # held once, never asked again
++
++def test_a_film_a_person_uploaded_or_dated_and_one_that_is_public_are_left_alone(monkeypatch, setting):
++    yt, asked = _world(monkeypatch, youtube={"vSC3": {"privacyStatus": "private", "publishAt": _at(9)}, "vSC4": {"privacyStatus": "public"},
++                                             "vEP2": {"privacyStatus": "private", "publishAt": _at(8)}})
++    _film("SC1", 2, hand={"by": "person", "state": "done"}); _film("SC2", 2, hand={"by": "person", "his_hour": True})
++    _film("SC3", 2); _film("SC4", 2); _film("SC5", -2); _episode("EP2", 3)           # SC3 and EP2: YouTube holds another hour than ours
++    setting("PAUSED", "TRUE")
++    assert MG.hold_scheduled("paused") == 0 and asked == []
++
++def test_a_pause_that_ends_before_a_films_hour_changes_nothing_for_it(monkeypatch, setting):
++    yt, asked = _world(monkeypatch)
++    _film("SC1", 1); _film("SC2", 20); _episode("EP1", 2); _episode("EP2", 21)
++    setting("PAUSED_UNTIL", _at(7))
++    assert MG.hold_scheduled("policy watch") == 2
++    assert sorted(v for v, _p in asked) == ["vEP1", "vSC1"] and _row("SC2")["status"] == "POSTED" and _ep("EP2")["status"] == "SCHEDULED"
++    setting("PAUSED", "TRUE")                                                  # and then he pauses until he says: now all of them
++    assert MG.hold_scheduled("paused") == 2 and _row("SC2")["status"] == HELD
++
++def test_a_refusal_is_one_card_with_the_title_and_what_to_tap_and_it_leaves_when_it_works(monkeypatch, setting):
++    refuse = {"vSC1", "vEP1"}
++    yt, asked = _world(monkeypatch, refuse=refuse)
++    _film("SC1", 2); _episode("EP1", 3); setting("PAUSED", "TRUE")
++    MG.hold_scheduled("paused"); MG.hold_scheduled("paused")
++    for ref, vid in (("SC1", "vSC1"), ("EP1", "vEP1")):
++        card = _cards(ref)
++        assert len(card) == 1 and f"Title of {ref}" in card[0]["text"], card
++        for word in ("YouTube Studio", "Visibility", "Private", "Save", f"studio.youtube.com/video/{vid}/edit"): assert word in card[0]["text"], word
++        assert "after your Resume" not in card[0]["text"]                      # the pause's own rewording of hours must not touch it
++    assert _row("SC1")["status"] == "POSTED" and CF._tried("SC1")["at"] == _at(2)
++    refuse.clear()
++    assert MG.hold_scheduled("paused") == 2
++    assert [r["status"] for r in _cards("SC1") + _cards("EP1")] == ["ANSWERED", "ANSWERED"]
++
++def test_after_the_pause_each_film_gets_the_next_free_day_in_the_old_order_never_two_on_one_day(monkeypatch, setting):
++    yt, asked = _world(monkeypatch)
++    _film("SC2", 3); _film("SC1", 1); _film("SC3", 30)
++    setting("PAUSED", "TRUE"); assert MG.hold_scheduled("paused") == 3
++    later = NOW + dt.timedelta(days=10)
++    for mod in (MG, CF, SHOWN, DOOR, NT, core): monkeypatch.setattr(mod, "now_utc", lambda: later)
++    _episode("EP1", 11)                                                          # an older road's film already stands on the next day
++    setting("PAUSED", "FALSE")
++    assert CF.resume_dated(later) == 3
++    new = [CF._tried(f)["at"] for f in ("SC1", "SC2", "SC3")]
++    assert new == sorted(new) and len({_day(t) for t in new}) == 3 and _day(_at(11)) not in {_day(t) for t in new}, new
++    assert all(core.parse_iso(t) > later for t in new) and new[2] == _at(30)      # one whose own hour is still ahead and free keeps it
++    for f, t in zip(("SC1", "SC2", "SC3"), new): assert _row(f)["status"] == "POSTED" and yt["v" + f] == {"privacyStatus": "private", "publishAt": t}
++    assert CF.resume_dated(later) == 0
++
++def test_a_resume_keeps_an_hour_he_gave_and_waits_for_the_judges_pass(monkeypatch, setting):
++    yt, asked = _world(monkeypatch)
++    _film("SC1", 1); _film("SC2", 2)
++    setting("PAUSED", "TRUE"); MG.hold_scheduled("paused")
++    yt["vSC1"] = {"privacyStatus": "private", "publishAt": _at(5)}                # he dated it himself during the pause
++    monkeypatch.setattr(DOOR, "may_go_public", lambda *a, **k: (False, "no film verdict"))
++    setting("PAUSED", "FALSE"); del asked[:]
++    assert CF.resume_dated(NOW) == 0 and asked == []
++    assert CF._tried("SC1")["at"] == _at(5) and _row("SC1")["status"] == "POSTED" and _row("SC2")["status"] == HELD
++
++def test_a_held_film_is_read_as_not_public_and_still_holds_its_place_in_the_month(monkeypatch, setting):
++    _world(monkeypatch)
++    _film("SC1", 1); setting("PAUSED", "TRUE"); MG.hold_scheduled("paused")
++    assert SHOWN.public_hours([_row("SC1")], NOW + dt.timedelta(days=60)) == {} and SHOWN.long_films(NOW + dt.timedelta(days=60)) == []
++    assert DOOR._comps_public("2027-02", "setfilm", "", "comic") == 1
++    from whatifs import governor as G
++    core.store().update("Specials", "id", "SC1", {"ts": core.iso(NOW)})
++    assert G.long_first() is False or G.long_videos_this_month(NOW) == 1          # no second film is made in its place
++
++def test_the_tap_holds_at_once_the_quiet_pass_holds_and_the_tick_resumes(monkeypatch, setting):
++    yt, asked = _world(monkeypatch)
++    _film("SC1", 2)
++    from whatifs import dash as DS
++    ok, note = DS.route("PAUSE")
++    assert ok and _row("SC1")["status"] == HELD, (ok, note)
++    core.store().update("Specials", "id", "SC1", {"status": "POSTED"}); CF._try("SC1", dict(CF._tried("SC1"), at=_at(2)), NOW)
++    from whatifs import cli, quietday as QD
++    monkeypatch.setattr(QD, "light", lambda now=None: True)
++    monkeypatch.setattr(sys, "argv", ["cli", "tick"]); del asked[:]
++    cli.main()
++    assert asked == [("vSC1", "private")]
++    src = open(MG.__file__, encoding="utf-8").read()
++    assert 0 < src.find("\n    resume_held()\n") < src.find("CFR.resume_dated()")
++
++def test_the_words_say_a_pause_holds_every_film_that_is_not_public_yet():
++    import os
++    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++    def read(rel): return open(os.path.join(root, *rel.split("/")), encoding="utf-8").read()
++    for text in (core.DEFAULTS["PAUSED"][1], read("docs/CURRENT/OWNER_HELP.md"), read("docs/CURRENT/MANUAL.md"), read("docs/CURRENT/START_HERE.md")):
++        assert "every film that is not public yet" in " ".join(text.split()).lower()
++    page = read("mission_control/mission_control.html")
++    assert page.lower().count("every film that is not public yet") >= 4 and "still goes public" not in page and "may still go public" not in page
+diff --git a/whatifs/cli.py b/whatifs/cli.py
+index bd5bcd70..3135dbfe 100644
+--- a/whatifs/cli.py
++++ b/whatifs/cli.py
+@@ -236,8 +236,8 @@ def main():
+             from whatifs import core as _core, notify as _NT
+             from whatifs import quietday as QD; t0 = _core.now_utc()     # BATTLE A1: nothing due (the last full pass said until when): only what may never wait, one billed minute
+             if QD.light():
+-                from whatifs.manage import kill_check
+-                tick = lambda: (kill_check(), {"action": "quiet"})[1]
++                from whatifs.manage import light_pass
++                tick = lambda: light_pass()
+             _NT.DEFER[0] = True                                         # finish-7dec 11: a card the tick writes is published once, when it returns - never once a card
+             try: a = tick(); _NT.show()
+             finally: _NT.DEFER[0] = False; log("sheet calls: " + json.dumps(_core.sheet_calls()))      # RULING_B10D D4 (B-SF 2): the tick's own count goes to the Run_Log, where firstrun reads it - on every way out of tick
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 9806f1cb..c0a6cf36 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -2398,7 +2398,7 @@ def publish_slot(now, but=""):
+     """When the film goes public: the next hour of the plan (manage.next_slots) on any day, US Eastern, that lies as far from our other long films as the week's pace asks (evenly above; the practice month put five up in a row and then none for days: 27 Dec 2026). None = no such day: at once.
+     The cell PUBLISH_DAYS is the old road's, one a week: by it three films a week would have waited for Saturdays (26 Dec 2026). `but` = the film asked for: its own record holds no day."""
+     from whatifs import manage as MG
+-    took = [parse_iso(_tried(str(r.get("id"))).get("at")) or parse_iso(r.get("ts")) for r in store().rows("Specials") if r.get("kind") == KIND and str(r.get("yt_id") or "").strip() and str(r.get("id")) != but]
++    took = [parse_iso(_tried(str(r.get("id"))).get("at")) or parse_iso(r.get("ts")) for r in store().rows("Specials") if r.get("kind") == KIND and str(r.get("yt_id") or "").strip() and str(r.get("id")) != but and r.get("status") != PAUSE_HELD]
+     took += [parse_iso(_tried(str(r.get("id"))).get("at")) for r in waiting_by_hand() if str(r.get("id")) != but]      # JOB K16: the hour a waiting film's card names is taken
+     held = {t.astimezone(MG.ET).date() for t in took if t}; n = min(7, max(1, week_most(now)))
+     try:
+@@ -2549,6 +2549,79 @@ def send(row, private, now=None):
+     return _went(row, got, wd, not private, cover_path)
+ 
+ 
++# ------------------------------------------------------------------ M9c: a pause holds every film that is not public yet
++PAUSE_HELD = "PAUSED (the pause took its date)"      # its status while the pause holds it: no reader takes it for public, and it still has its place in the month
++
++def hold_dated(until, now=None):
++    """Every long film the program uploaded and dated, not public yet, loses its date (until = the hour the pause ends by itself, None = only he ends it: a film dated after it stays). Never one a person put up
++    or dated. Refused = one card a film, asked again at the next run. -> how many."""
++    from whatifs import manage as MG, publish as PUB
++    now = now or now_utc(); n = 0
++    for r in store().rows("Specials"):
++        fid, status = str(r.get("id") or ""), r.get("status")
++        if r.get("kind") != KIND or status not in ("POSTED", SENDING): continue
++        rec = _tried(fid); at = parse_iso(rec.get("at")); h = rec.get("hand") or {}
++        if not at or at <= now or (until and at > until) or h.get("by") == "person" or h.get("his_hour"): continue
++        vid = str(r.get("yt_id") or "").strip()
++        try:
++            if not vid and status == SENDING:      # its upload's answer was lost: it may be on YouTube with its date
++                wd = os.path.join(WORK, fid); os.makedirs(wd, exist_ok=True)
++                vid = str((_found(r, False, now, wd) or {}).get("yt_id") or "")
++            if not vid or PUB.yt_status_full(vid).get("privacyStatus") == "public" or MG.his_date(vid, rec["at"]): continue
++            ok = PUB.yt_set_privacy(vid, "private") is not False
++        except Exception as x: ok = False; log(f"long film {fid}: the pause could not take it private: {scrub(x)[:120]}", "WARN", fid)
++        if not ok:
++            if vid: MG.pause_refused(r.get("title") or fid, vid, at, fid)
++            continue
++        _try(fid, dict(rec, at="", was=rec["at"]), now)
++        store().update("Specials", "id", fid, {"status": PAUSE_HELD, "yt_id": vid}); n += 1
++        from whatifs import notify as NT
++        NT.close_key(f"uploads_private|pause|{fid}", "the pause took its date")
++        log(f"long film {fid}: held (the pause took its date)", "INFO", fid)
++    return n
++
++def _next_free(was, after, fid):
++    """Its own hour while that is still ahead and its day free, else the next free one (publish_slot); never the day of another long film."""
++    from whatifs import manage as MG
++    day = lambda t: parse_iso(t).astimezone(MG.ET).date()
++    eps = {day(e["slot_et"]) for e in store().rows("Episodes") if e.get("status") == "SCHEDULED" and parse_iso(e.get("slot_et"))}
++    others = {day(at) for i, at in hours().items() if i != fid}
++    if parse_iso(was) and parse_iso(was) >= after and day(was) not in eps | others: return was
++    t = after
++    for _ in range(30):
++        at = publish_slot(t, but=fid)
++        if not at or day(at) not in eps: return at
++        t = parse_iso(at) + dt.timedelta(hours=18)
++    return None
++
++def resume_dated(now=None):
++    """The pause is over: each held film gets its next free day by the usual rules, in the order the films had. What he opened or dated meanwhile stands. -> how many were dated."""
++    from whatifs import manage as MG, publish as PUB, publicdoor as DOOR
++    now = now or now_utc(); n = 0; after = now + dt.timedelta(minutes=45)
++    held = [r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("status") == PAUSE_HELD and str(r.get("yt_id") or "").strip()]
++    for r in sorted(held, key=lambda x: str(_tried(str(x["id"])).get("was") or "")):
++        fid, vid = str(r["id"]), str(r["yt_id"]); rec = _tried(fid)
++        try:
++            stt = PUB.yt_status_full(vid) or {}; his = parse_iso(stt.get("publishAt"))
++            if his or stt.get("privacyStatus") == "public":
++                _try(fid, dict(rec, at=iso(his or now), was=""), now); store().update("Specials", "id", fid, {"status": "POSTED"}); continue
++            at = _next_free(rec.get("was"), after, fid)
++            if not at or not _handfile(fid) and not DOOR.may_go_public(fid, "R9", None, KIND, now=now, vid=vid)[0]:
++                log(f"long film {fid} stays held and private: no free day or no pass", "WARN", fid); continue
++            ok = PUB.yt_schedule(vid, at)
++        except Exception as x: ok = False; log(f"long film {fid}: its new date was not set: {scrub(x)[:120]}", "WARN", fid)
++        if not ok:
++            from whatifs import notify as NT
++            NT.send("uploads_private", f"'{r.get('title') or fid}': the pause is over, but YouTube did not take its new date. Open YouTube Studio, tap this video, tap Visibility, choose Schedule, pick a day, "
++                    f"tap Schedule: https://studio.youtube.com/video/{vid}/edit", episode=fid, dedupe_key=f"uploads_private|pause|{fid}")
++            continue
++        _try(fid, dict(rec, at=at, was=""), now)
++        store().update("Specials", "id", fid, {"status": "POSTED"}); n += 1; after = parse_iso(at) + dt.timedelta(minutes=1)
++        from whatifs import notify as NT
++        NT.close_key(f"uploads_private|pause|{fid}", "it has its new date")
++        log(f"long film {fid} re-dated for {at}", "INFO", fid)
++    return n
++
+ # ------------------------------------------------------------------ a long film a person puts up from his phone (JOB K16, cell LONG_BY_HAND), by the parts of the Shorts' road (shorts2)
+ HAND_AGAIN_H, HAND_OWN_H = (24, 72), 96      # the card again after so many hours; without the film after HAND_OWN_H hours the pipeline uploads it itself
+ WAIT_MOST = 2                       # so many long films wait for him at most
+diff --git a/whatifs/core.py b/whatifs/core.py
+index 65830907..b8f3559e 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -642,7 +642,7 @@ def store():
+ # ---------------- settings ----------------
+ DEFAULTS = {
+  # schedule
+- "PAUSED": ("FALSE", "TRUE = no new film is started on the schedule and no Short is sent. At the next run (within 30 minutes; about 55 if GitHub is late) long videos of tab Episodes still waiting for their hour are made private. A drawn long film already dated on YouTube still goes public: set it to private in YouTube Studio. Reading, mail and the dashboard go on"),
++ "PAUSED": ("FALSE", "TRUE = a pause holds every film that is not public yet. No new film is started and no Short is sent. A long film with a date on YouTube loses it (at once from the dashboard's Pause; else at the next run, within 30 minutes, about 55 if GitHub is late) and gets a new one after the pause. A film you uploaded or dated yourself is not touched. Reading, mail and the dashboard go on"),
+  "PAUSED_UNTIL": ("", "auto-set by Guardian"),
+  "SCENE_FELT_OK": ("FALSE", "The desk's rule of 22 Dec 2026 for the older Shorts, without effect while the stories run (STORY_ON); no program sets it: TRUE once a joined ten-second scene made you feel it. While it is not TRUE no Short of any kind is started or paid for, after your Resume too; Shorts already made are still checked and published"),
+  "RESUMED_AT": ("", "auto - K2: when his last Resume ended a pause; Shorts held or crashed before it no longer count toward the 72-hour stop (shorts2.cadence)"),
+@@ -2533,12 +2533,22 @@ def pause_state(read=None, clock=None):
+     if read("CHANNEL_SHUT_AT"): return True, None
+     raw = str(read("PAUSED_UNTIL") or "").strip()
+     if not raw: return False, None
++    until = _pause_end(raw)
++    if until is None: return True, ("PAUSED_UNTIL", raw)
++    return until > clock(), None
++
++def _pause_end(raw):
+     until = parse_iso(raw)
+     if until is None and (m := re.fullmatch(r"(\d{1,2})[-/](\d{1,2})[-/](\d{4})", raw)):
+         try: until = dt.datetime(int(m[3]), int(m[2]), int(m[1]), 23, 59, 59, tzinfo=dt.timezone.utc)
+         except ValueError: pass
+-    if until is None: return True, ("PAUSED_UNTIL", raw)
+-    return until > clock(), None
++    return until
++
++def pause_until(read=None, clock=None):
++    """The hour a pause ends by itself; None = only he ends it (PAUSED, an unreadable cell, a shut channel), or PAUSED_UNTIL says nothing."""
++    read = read or S
++    if pause_state(lambda k: "" if k == "PAUSED_UNTIL" else read(k), clock)[0]: return None
++    return _pause_end(str(read("PAUSED_UNTIL") or "").strip())
+ 
+ 
+ def count_in(v, default=0):
+diff --git a/whatifs/dash.py b/whatifs/dash.py
+index 0aff4b2a..304598b1 100644
+--- a/whatifs/dash.py
++++ b/whatifs/dash.py
+@@ -931,7 +931,11 @@ def route(verb):
+         if head == "RESUME":                                                 # FACE2 F3: Resume ends EVERY pause (his "Pause 7 days" too) - the one road of the policy card's Resume
+             from whatifs import caretaker as CT
+             return True, str(CT._policy_answer({}, "RESUME"))
+-        set_setting("PAUSED", "TRUE"); log("paused by the owner"); return True, "paused"
++        set_setting("PAUSED", "TRUE"); log("paused by the owner")
++        try:                                                             # M9c: at once - a film due before the next tick must not slip out
++            from whatifs.manage import hold_scheduled; hold_scheduled("paused by the owner")
++        except Exception as x: log(f"the films were not held at the tap, the next tick holds them: {scrub(x)[:120]}", "WARN")
++        return True, "paused"
+     if head == "SET" and len(parts) == 3 and parts[1] in SETTINGS_MAP:
+         key, kind = SETTINGS_MAP[parts[1]]
+         from whatifs.core import DEFAULTS
+diff --git a/whatifs/manage.py b/whatifs/manage.py
+index 80442bad..2ac2bca2 100644
+--- a/whatifs/manage.py
++++ b/whatifs/manage.py
+@@ -5,7 +5,7 @@ import requests
+ from zoneinfo import ZoneInfo
+ import hashlib
+ import html as _html          # AF-L7c (RULING_AUDIT_2 H3, M9): the model's words in a card or mail are escaped (a bare `html` is a local name in one function below)
+-from whatifs.core import S, fit_json, store, log, iso, parse_iso, now_utc, set_setting, status, flush_log, JOB, FAKE, env, DEFAULTS, TABS, pause_state, month_spend, gheaders, WORK, scrub, TICK_READ_KEEP_S, FAULTS
++from whatifs.core import S, fit_json, store, log, iso, parse_iso, now_utc, set_setting, status, flush_log, JOB, FAKE, env, DEFAULTS, TABS, pause_state, pause_until, month_spend, gheaders, WORK, scrub, TICK_READ_KEEP_S, FAULTS
+ from whatifs import prompts as P
+ from whatifs.models import ask, discover_models
+ from whatifs import publish as PUB
+@@ -113,19 +113,41 @@ def kill_check():
+             st.update("Episodes", "episode_id", e["episode_id"], {"status": "KILLED", "updated": iso()}); log(f"{e['episode_id']} (held) dropped by owner")
+             _CK.clear(e["episode_id"])          # v8.3: its saved pictures and clips no longer sit in Drive for ever
+ 
++def his_date(vid, ours):
++    """M9c: he dated it himself - YouTube holds another hour than the one the program wrote."""
++    seen, mine = parse_iso((PUB.yt_status_full(vid) or {}).get("publishAt")), parse_iso(ours)
++    return bool(seen and mine and abs((seen - mine).total_seconds()) > 60)
++
++def pause_refused(title, vid, at, ref):
++    """M9c: YouTube did not take a film off its date in a pause - ONE card a film, with what to tap (never "goes public <hour>": the pause rewrites that)."""
++    NT.send("uploads_private", f"'{title}': the pause could NOT take its date off YouTube. Its date still stands: {NT.his_time(iso(at))}. Open YouTube Studio, tap this video, tap Visibility, choose Private, "
++            f"tap Save: https://studio.youtube.com/video/{vid}/edit", episode=ref, dedupe_key=f"uploads_private|pause|{ref}")
++
++def light_pass():
++    """A quiet pass of the clock does only what may never wait: his KILL, and in a pause the films that still carry a date."""
++    kill_check()
++    if paused(): hold_scheduled("paused")
++    return {"action": "quiet"}
++
+ def hold_scheduled(reason="paused"):
+     """While paused, videos already on YouTube's schedule are switched to private so they do NOT publish on their own.
+     v12 B-OWNER (PART J, CJ-1 = OF-6): a video waiting for his approval that YouTube kept on its schedule (CF-1b's open `unscheduled|<ep>` hold) is asked
+     too - taken private it stays AWAITING_APPROVAL (never HELD: the pause's end re-schedules HELD, and he never approved it) and the hold closes; refused
+     (False or a raise), nothing is touched and the alarm says so with the Studio link - the next paused tick asks again."""
+-    st = store(); n = 0
++    st = store(); n = 0; until = pause_until()
++    if until and until <= now_utc(): until = None
+     kept = {str(r.get("dedupe_key"))[len("unscheduled|"):] for r in NT.open_rows() if str(r.get("dedupe_key") or "").startswith("unscheduled|")}
+     for e in st.rows("Episodes"):
+         t = parse_iso(e.get("slot_et"))
++        if until and t and t > until: continue      # M9c: the pause ends before its hour
+         if e.get("status") == "SCHEDULED" and e.get("yt_id") and t and t > now_utc():
+-            try: held_now = PUB.yt_set_privacy(e["yt_id"], "private")      # P2-M1 (audit MONEY L9): a raise is a refusal for THIS video only - the other videos are still asked and the paused tick goes on
++            try:
++                if his_date(e["yt_id"], e["slot_et"]): continue
++                held_now = PUB.yt_set_privacy(e["yt_id"], "private")      # P2-M1 (audit MONEY L9): a raise is a refusal for THIS video only - the other videos are still asked and the paused tick goes on
+             except Exception as x: held_now = False; log(f"{e['episode_id']}: the pause could not take it private ({scrub(x)[:120]}) - asked again at the next paused run", "WARN", e["episode_id"])
++            if not held_now: pause_refused(e.get("title") or e["episode_id"], e["yt_id"], t, e["episode_id"])
+             if held_now:
++                NT.close_key(f"uploads_private|pause|{e['episode_id']}", "the pause took its date")
+                 st.update("Episodes", "episode_id", e["episode_id"], {"status": "HELD", "notes": _note(e, f"held: {reason}"), "updated": iso()}); n += 1
+                 log(f"{e['episode_id']} held ({reason}) - it will be re-scheduled when the pause ends")
+         elif e.get("status") == "AWAITING_APPROVAL" and e.get("episode_id") in kept and e.get("yt_id") and t and t > now_utc():      # CJ-1: YouTube kept it on its schedule
+@@ -141,6 +163,9 @@ def hold_scheduled(reason="paused"):
+             log(f"{ep_} made private ({reason}) - it still waits for his approval, so the pause's end does not schedule it")
+             for r in NT.open_rows():
+                 if r.get("dedupe_key") in (f"unscheduled|{ep_}", f"uploads_private|pause|{ep_}"): st.update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": f"done: made private by the pause ({reason})"})
++    try:
++        from whatifs import comicfilm as CF; n += CF.hold_dated(until)      # M9c: the long films of tab Specials carry a date too
++    except Exception as x: log(f"the pause did not reach the long films ({scrub(x)[:120]}) - asked again at the next paused run", "WARN")
+     return n
+ 
+ KEPT_PRIVATE = "kept private after the pause (DASH1)"      # DASH1 H: the note that marks a held video kept private, so it is named to him once
+@@ -525,6 +550,9 @@ def tick():
+         SAL_.pair(now_utc())
+     except Exception as x: log(f"the launch pair's step skipped: {scrub(x)}", "WARN")
+     resume_held()
++    try:                                                        # M9c: the long films the pause took off their date get their next free days
++        from whatifs import comicfilm as CFR; CFR.resume_dated()
++    except Exception as x: log(f"the long films of the pause were not dated again: {scrub(x)[:120]}", "WARN")
+     try:                                                        # v12 V4b step 6 (memo 3.6, THE READING): every hour, before any model call - a long video's
+         from whatifs.org import appetite as APP                 # views, likes, comments and asking authors in its hours 1 to 48 (a failed read writes nothing)
+         APP.read(now_utc())
+diff --git a/whatifs/publicdoor.py b/whatifs/publicdoor.py
+index 4bbe6fe3..e141cc8d 100644
+--- a/whatifs/publicdoor.py
++++ b/whatifs/publicdoor.py
+@@ -258,8 +258,9 @@ def _longs_public(mk, but=""):
+ 
+ 
+ def _comps_public(mk, kind, but="", fmt=None):
++    from whatifs import comicfilm as CF
+     return sum(1 for r in store().rows("Specials") if r.get("kind") == kind and (fmt is None or r.get("format") == fmt) and str(r.get("id") or "") != but and str(r.get("yt_id") or "").strip()
+-               and str(r.get("ts") or "").startswith(mk) and str(r.get("status") or "").upper() == "POSTED")
++               and str(r.get("ts") or "").startswith(mk) and (str(r.get("status") or "").upper() == "POSTED" or r.get("status") == CF.PAUSE_HELD))      # M9c: a held film keeps its place in the month
+ 
+ 
+ def month_full(kind, film_id, now=None):
+diff --git a/whatifs/shown.py b/whatifs/shown.py
+index 0bc757fa..ee189f59 100644
+--- a/whatifs/shown.py
++++ b/whatifs/shown.py
+@@ -45,6 +45,7 @@ def public_hours(rows, now=None):
+     out = {}
+     for r in rows:
+         fid, vid = str(r.get("id")), str(r.get("yt_id"))
++        if r.get("status") == CF.PAUSE_HELD: continue      # M9c: held by a pause = not public
+         w = waits.get(vid) or {}
+         at = parse_iso(hours.get(fid))
+         if w and w.get("state") not in (HG.PUBLIC, HG.CAP) or at and at > now: continue
