@@ -96,15 +96,161 @@ def _first_look(found, ups, states, st, now):
     set_setting("OWN_FILMS_FIRST", iso(now)); log(f"watch book: the first look at our {len(ups)} films: {len(rows)} were gone, private or limited before it - written down, nothing is closed for them")
     return acts
 
-def lock(vid, why, now=None, title=""):
-    """Close the uploads (UPLOAD_LOCK on) and say so in its own true words, with one tap that opens them again. Never launch.lock_detected (its mail
-    speaks of private uploads and an audit form, and no tap opens its lock)."""
+LOCK_WAIT_D, LOCK_EXTEND_D, PROBE_WAIT_H, REJ_WAIT_D, REJ_REPEAT_D, REJ_REMIND_D = 7, 14, 48, 14, 90, 7
+
+def lock_meta():
+    """JSON dict of the current upload lock: reason, at, stage (locked/probe/manual/manual_repeat), wait_days, vid, probe_sent, probe_at, rej_at."""
+    try: d = json.loads(S("UPLOAD_LOCK_META") or "{}"); return d if isinstance(d, dict) else {}
+    except (TypeError, ValueError): return {}
+
+def _save_lock_meta(meta):
+    set_setting("UPLOAD_LOCK_META", json.dumps(meta, separators=(",", ":")))
+
+def _rej_recent(cur, now):
+    out = []
+    for item in cur.get("rej_at") or []:
+        if not isinstance(item, (list, tuple)) or len(item) != 2: continue
+        t = parse_iso(item[1])
+        if t and (now - t).total_seconds() < REJ_REPEAT_D * 86400: out.append([str(item[0]), item[1]])
+    return out
+
+def _say_lock(line, key, now):
+    """One plain-word line to the owner by mail and dashboard, no answer needed."""
     from whatifs import notify as NT
+    try: NT.mail("film_changed", line, f"<p>{line}</p>", buttons=(), dedupe_key=key)
+    except Exception as e: log(f"risk lock notice failed: {scrub(e)[:120]}", "WARN")
+
+def probe_full(sid="", now=None):
+    """True while a reopened lock is watching its ONE test film for 48 hours."""
+    m = lock_meta()
+    return m.get("reason") in ("gone", "rejected") and m.get("stage") == "probe" and bool(m.get("probe_sent")) and str(m.get("probe_sent")) != str(sid or "")
+
+def mark_probe_sent(vid, now=None):
+    """Record the ONE test film sent during the probe window."""
+    m = lock_meta(); now = now or now_utc()
+    if m.get("reason") not in ("gone", "rejected") or m.get("stage") != "probe" or m.get("probe_sent"): return False
+    m.update(probe_sent=str(vid), probe_at=iso(now)); _save_lock_meta(m)
+    _say_lock(f"One test film went up after the wait. Uploads pause for {PROBE_WAIT_H} hours while the channel is checked.",
+              f"risk_auto|probe|{vid}|{iso(now)[:13]}", now)
+    return True
+
+STRIKE = "Look at it in Studio first - the next violation inside 90 days is a strike."      # said of every gone and every rejected film
+
+def lock(vid, why, now=None, title=""):
+    """Close the uploads and tell the owner in plain words, with one tap that opens them again."""
+    from whatifs import notify as NT
+    now = now or now_utc(); cur = lock_meta(); w_low = str(why).lower()
+    is_gone = w_low.startswith("gone"); is_rej = "rejected" in w_low
     set_setting("UPLOAD_LOCK", "on")
-    head = (f"The uploads are closed: {title or vid} is gone from YouTube and you did not say that you deleted it." if str(why).startswith("gone")
-            else f"The uploads are closed: {why}.")
-    return NT.send("risk_lock", head + " Look at it in Studio first - the next violation inside 90 days is a strike. One tap opens the uploads again.",
-                   [("Open the uploads", f"RISK OPEN {vid}")], tier="now", urgent=True, default="the uploads stay closed until you open them", dedupe_key=f"risk_lock|{vid}")
+    if is_gone:
+        days = LOCK_EXTEND_D if cur.get("reason") == "gone" and cur.get("stage") in ("locked", "probe") else LOCK_WAIT_D
+        meta = {"reason": "gone", "at": iso(now), "stage": "locked", "wait_days": days, "vid": str(vid)}
+        kept = _rej_recent(cur, now)
+        if kept: meta["rej_at"] = kept
+        _save_lock_meta(meta)
+        head = f"Uploads are closed: {title or vid} vanished from YouTube and you did not say that you deleted it."
+        body = f"{head} It stays closed for {days} days, then checks the channel and tries one test film. {STRIKE} One tap opens uploads sooner."
+    elif is_rej:
+        recent = _rej_recent(cur, now); vid_s = str(vid)
+        prior_other = [x for x in recent if x[0] != vid_s]
+        updated = prior_other + [[vid_s, iso(now)]]
+        if prior_other:
+            _save_lock_meta({"reason": "rejected", "at": iso(now), "stage": "manual_repeat", "wait_days": 0, "vid": vid_s, "reminded_at": iso(now), "rej_at": updated})
+            body = f"Uploads are closed: a second video ({title or vid_s}) was rejected within {REJ_REPEAT_D} days. They stay closed until you open them on your dashboard. You will get this note once a week. {STRIKE}"
+        else:
+            _save_lock_meta({"reason": "rejected", "at": iso(now), "stage": "locked", "wait_days": REJ_WAIT_D, "vid": vid_s, "rej_at": updated})
+            body = f"Uploads are closed: {why}. They stay closed for {REJ_WAIT_D} days, then check the channel and try one test film. {STRIKE} One tap opens uploads sooner."
+    else:
+        _save_lock_meta({"reason": str(why)[:40], "at": iso(now), "stage": "manual", "vid": str(vid)})
+        body = f"Uploads are closed: {why}. They stay closed until you open them on your dashboard."
+    return NT.send("risk_lock", body, [("Open the uploads", f"RISK OPEN {vid}")], tier="now", urgent=True,
+                   default="uploads stay closed until the wait ends or you open them", dedupe_key=f"risk_lock|{vid}")
+
+def _clear_for_reopen(now, old_vid=""):
+    """(ok, new_bad_kind, new_vid) checking channel reachability, no strike/warning, and no further gone/rejected film."""
+    from whatifs import lastday as LD, notify as NT, publish as PUB
+    if PUB.yt_account(unknown="?") != "": return False, "", ""
+    if LD.strike_until(now): return False, "", ""
+    if any(r.get("kind") == "risk_lock" and "strike" in str(r.get("dedupe_key") or "") for r in NT.open_rows()): return False, "", ""
+    flags = platform_flag(now)
+    gone_new = next((f["point"] for f in flags if f.get("kind") == "gone" and f.get("point") != old_vid), "")
+    if gone_new: return False, "gone", gone_new
+    rej_new = next((f["point"] for f in flags if f.get("kind") == "rejected" and f.get("point") != old_vid), "")
+    if rej_new: return False, "rejected", rej_new
+    return True, "", ""
+
+def lock_step(now=None):
+    """Advance an automatic gone (7/14 d) or rejected (14 d) lock: wait, open for ONE test film, wait 48 h, then clear.
+    A second rejection within 90 days stays closed until the owner taps, with a weekly note. Manual locks are never opened."""
+    from whatifs import launch as LA
+    now = now or now_utc(); m = lock_meta(); reason = m.get("reason")
+    if not m or reason not in ("gone", "rejected"): return ""
+    stage = m.get("stage"); kept = _rej_recent(m, now)
+    if stage == "manual_repeat":
+        if LA.lock_state() != "on": return ""
+        rem = parse_iso(m.get("reminded_at"))
+        if rem and (now - rem).total_seconds() < REJ_REMIND_D * 86400: return "manual_repeat"
+        _save_lock_meta({**m, "reminded_at": iso(now), "rej_at": kept})
+        _say_lock(f"Uploads are still closed because a second video was rejected within {REJ_REPEAT_D} days. They stay closed until you open them on your dashboard.",
+                  f"risk_auto|repeat|{iso(now)[:10]}", now)
+        return "reminded_repeat"
+    if stage == "locked":
+        if LA.lock_state() != "on": return ""
+        at = parse_iso(m.get("at")); days = int(m.get("wait_days") or (REJ_WAIT_D if reason == "rejected" else LOCK_WAIT_D))
+        if not at or now < at + dt.timedelta(days=days): return "waiting"
+        ok, bad_kind, new_vid = _clear_for_reopen(now, m.get("vid") or "")
+        if bad_kind == "rejected" and reason == "rejected":
+            updated = [x for x in kept if x[0] != new_vid] + [[new_vid, iso(now)]]
+            _save_lock_meta({"reason": "rejected", "at": iso(now), "stage": "manual_repeat", "wait_days": 0, "vid": new_vid, "reminded_at": iso(now), "rej_at": updated})
+            set_setting("UPLOAD_LOCK", "on")
+            _say_lock(f"A second video was rejected within {REJ_REPEAT_D} days, so uploads stay closed until you open them on your dashboard. You will get this note once a week. {STRIKE}",
+                      f"risk_auto|repeat|{new_vid}|{iso(now)[:10]}", now)
+            return "manual_repeat"
+        if bad_kind == "gone":
+            meta = {"reason": "gone", "at": iso(now), "stage": "locked", "wait_days": LOCK_EXTEND_D, "vid": new_vid}
+            if kept: meta["rej_at"] = kept
+            _save_lock_meta(meta)
+            set_setting("UPLOAD_LOCK", "on")
+            _say_lock(f"Another video vanished during the wait, so uploads stay closed for {LOCK_EXTEND_D} more days. {STRIKE}",
+                      f"risk_auto|extend|{new_vid}|{iso(now)[:10]}", now)
+            return "extended_14d"
+        if not ok: return "blocked"
+        set_setting("UPLOAD_LOCK", "off")
+        _save_lock_meta({**m, "stage": "probe", "opened_at": iso(now), "probe_sent": "", "probe_at": ""})
+        _say_lock(f"Uploads opened for one test film after {days} days with no new trouble. After it goes up, the pipeline waits {PROBE_WAIT_H} hours and checks again.",
+                  f"risk_auto|open|{iso(now)[:10]}", now)
+        return "opened_probe"
+    if stage == "probe":
+        if not m.get("probe_sent"): return "probing"
+        ok, bad_kind, new_vid = _clear_for_reopen(now, m.get("vid") or "")
+        if bad_kind == "rejected" and reason == "rejected":
+            updated = [x for x in kept if x[0] != new_vid] + [[new_vid, iso(now)]]
+            set_setting("UPLOAD_LOCK", "on")
+            _save_lock_meta({"reason": "rejected", "at": iso(now), "stage": "manual_repeat", "wait_days": 0, "vid": new_vid, "reminded_at": iso(now), "rej_at": updated})
+            _say_lock(f"A second video was rejected within {REJ_REPEAT_D} days during the {PROBE_WAIT_H}-hour test, so uploads stay closed until you open them on your dashboard. {STRIKE}",
+                      f"risk_auto|repeat|{new_vid}|{iso(now)[:10]}", now)
+            return "manual_repeat"
+        if bad_kind == "gone":
+            set_setting("UPLOAD_LOCK", "on")
+            meta = {"reason": "gone", "at": iso(now), "stage": "locked", "wait_days": LOCK_EXTEND_D, "vid": new_vid}
+            if kept: meta["rej_at"] = kept
+            _save_lock_meta(meta)
+            _say_lock(f"Another video vanished during the {PROBE_WAIT_H}-hour test, so uploads closed again for {LOCK_EXTEND_D} days. {STRIKE}",
+                      f"risk_auto|relock|{new_vid}|{iso(now)[:10]}", now)
+            return "relocked_14d"
+        pa = parse_iso(m.get("probe_at"))
+        if not pa or now < pa + dt.timedelta(hours=PROBE_WAIT_H): return "probing"
+        if not ok: return "blocked"
+        _save_lock_meta({"rej_at": kept} if kept else {})
+        _say_lock(f"The test film stayed up for {PROBE_WAIT_H} hours with no trouble. Uploads are back to normal.",
+                  f"risk_auto|clear|{iso(now)[:10]}", now)
+        return "cleared"
+    return ""
+
+def strike(when, vid="", now=None):
+    """27 Dec 2026: a Community Guidelines strike (Studio shows it; no free call reads it): one card of kind risk_lock with the week without uploads and the 90 days worked out."""
+    from whatifs import lastday as LD
+    return LD.send_strike(when, vid=vid, now=now)
 
 def _act_platform(f, now, st):
     from whatifs import notify as NT
@@ -144,7 +290,9 @@ def channel_look(now=None):
 def daily_look(now=None):
     """Row 11: the daily job's look at our own public films and at the channel, paused or not, Rs 0. OWN_FILMS_LOOK_ON FALSE: nothing."""
     if not S("OWN_FILMS_LOOK_ON", bool): return
-    if channel_look(now) != "shut": run(now, only=("platform_flag",))
+    if channel_look(now) != "shut":
+        run(now, only=("platform_flag",))
+        lock_step(now)
 
 # ------------------------------------------------------------------ repetition (D4), upload_mix (D9), pace_slip (D14)
 def repetition(now=None, st=None):
@@ -707,7 +855,7 @@ def _title(vid):
     return r["why"][:-len(" is gone from YouTube")] if r else vid
 
 def _open(row, choice):
-    vid = _vid(choice); set_setting("UPLOAD_LOCK", "off"); st = store()
+    vid = _vid(choice); set_setting("UPLOAD_LOCK", "off"); _save_lock_meta({}); st = store()
     for r in _rows(st):
         if r["key"] == "platform_flag" and str(r.get("new")) == vid:
             st.update("Decisions", "id", r["id"], {"numbers": json.dumps(dict(_js(r.get("numbers"), {}), opened=iso()))})

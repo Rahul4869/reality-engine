@@ -1,5 +1,6 @@
 """P4 (the desk, 18 Dec): January's push runs 6 Shorts a week by itself, from a dated setting; a rate he typed still wins."""
 import datetime as dt, json
+import pytest
 from whatifs import core, push as PU
 
 def T(s): return dt.datetime.strptime(s, "%Y-%m-%d %H:%M").replace(tzinfo=dt.timezone.utc)
@@ -26,3 +27,10 @@ def test_a_month_without_a_dated_rate_keeps_the_cell(monkeypatch):
     jan = T("2027-01-10 06:00"); _push(monkeypatch, jan)
     core.set_setting("PUSH_WEEK_SHORTS", "{}")
     assert PU.terms(jan, 3, 12) == (5, 23, 24.0)
+
+
+@pytest.fixture(autouse=True)
+def push_months(monkeypatch):
+    """26 Dec 2026 (ruling 28): the push's money and counts end with December (push.LAST_MONTH). These tests hold the push's own working for the months they were written with, so that last month is set far off."""
+    from whatifs import push
+    monkeypatch.setattr(push, "LAST_MONTH", "9999-12")

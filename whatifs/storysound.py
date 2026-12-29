@@ -53,8 +53,26 @@ def placed():
     """The names a script may place on a frame: what we have a recording of, and the two marks. One more recording of a sound ("of") is no name of its own; one that is heard as something else ("off" = why) is placed by nobody; one made for a single film ("film") is offered to no other."""
     return sorted(n for n, x in library().items() if not any(x.get(k) for k in ("place", "of", "off", "film")) and n not in BODY) + [STOP, GO]
 
+def sisters(name):
+    """The sister recordings of a name ("of" in list.json), without the name itself."""
+    base = str((library().get(str(name or "")) or {}).get("of") or name or "")
+    return sorted(n for n, x in library().items() if x.get("of") == base and n != name)
+
+
+def _shift(x, semitones):
+    """The same recording pitched by `semitones` (resampled, so its length follows, its peak kept); 0 = the recording itself."""
+    if not semitones or x is None or not len(x):
+        return x
+    out = max(1, int(round(len(x) / 2 ** (float(semitones) / 12.0))))
+    y = np.interp(np.linspace(0, len(x) - 1, out), np.arange(len(x)), np.asarray(x, dtype=np.float64))
+    peak, cur = float(np.max(np.abs(x))), float(np.max(np.abs(y))) if len(y) else 0.0
+    return y * (peak / cur) if cur > 1e-12 else y
+
+
 def recording(what, sid):
     """Which recording this story hears for that name: a breath or a laugh of which we have several is another one in the next film, and one and the same in one film."""
+    if str(what or "").strip().lower() == "breath_in_deep":      # a deep breath reads as a spray can: a figure's breath takes breath_in and its sisters (the name itself stays allowed)
+        what = "breath_in"
     kin = [what] + [n for n, x in library().items() if x.get("of") == what]
     if len(kin) == 1: return what
     from whatifs import storyshort as ST
@@ -158,11 +176,39 @@ def place(words):
     mine = [n for n, x in library().items() if x.get("place") and set(n.split("_")) <= said]; most = max((n.count("_") for n in mine), default=0); mine = [n for n in mine if n.count("_") == most]
     return kind if kind in mine or not mine else mine[0]
 
+def _tame(c):
+    """A recording with its loudest knocks turned down: a 10 ms peak more than 9 dB over the recording's own median peak is brought to that, sample by sample (the gain never rises inside a loud block)."""
+    w = int(0.01 * _SR); m = len(c) // w
+    if m < 3: return c
+    peaks = np.max(np.abs(np.asarray(c)[:m * w].reshape(m, w)), axis=1); med = float(np.median(peaks))
+    if med <= 1e-12: return c
+    g = np.minimum(1.0, (med * 10 ** (9 / 20)) / np.maximum(peaks, 1e-12))
+    g = np.minimum(g, np.minimum(np.roll(g, 1), np.roll(g, -1))); g[0] = min(g[0], g[1]); g[-1] = min(g[-1], g[-2])
+    return c * np.interp(np.arange(len(c)), (np.arange(m) + 0.5) * w, g)
+
 def room(words, n, rng):
-    """The place as one hears it, n samples, the level of the music (shortab.BED_RMS): its recording, which is a loop, so any place in it may be the first. None = we have none of it."""
+    """The place as one hears it, n samples, the level of the music (shortab.BED_RMS). Shorter than its recording: the recording from a random place, as before. Longer: pieces of 2.5..5 s from random places joined with equal-power crossfades of 0.4 s (never the same piece twice running), its loudest knocks tamed (_tame), so no clatter comes round again. None = we have none of it."""
     from whatifs.shortab import BED_RMS
     c = _rec(place(words))
-    return None if c is None else _rms(np.resize(np.roll(c, -int(rng.integers(len(c)))), n), BED_RMS)
+    if c is None: return None
+    if n <= len(c): return _rms(np.resize(np.roll(c, -int(rng.integers(len(c)))), n), BED_RMS)
+    c = _tame(c); fade = int(0.4 * _SR); out = np.zeros(n); filled = 0; prev = None
+    while filled < n:
+        plen = max(1, min(int(rng.uniform(2.5, 5.0) * _SR), len(c))); start = 0
+        for _try in range(20):
+            start = int(rng.integers(0, len(c) - plen + 1)) if len(c) > plen else 0
+            if prev is None or (start, plen) != prev: break
+        prev = (start, plen); piece = c[start:start + plen]
+        if not filled:
+            m = min(len(piece), n); out[:m] = piece[:m]; filled = m; continue
+        at = filled - fade; m = min(len(piece), n - at)
+        if m <= 0: break
+        k = min(fade, m)
+        if k > 0:
+            w = np.linspace(0, np.pi / 2, k); out[at:at + k] = out[at:at + k] * np.cos(w) + piece[:k] * np.sin(w)
+        if m > k: out[at + k:at + m] = piece[k:m]
+        filled = at + m
+    return _rms(out, BED_RMS)
 
 @functools.lru_cache(maxsize=512)
 def _note(m, sec, kind):

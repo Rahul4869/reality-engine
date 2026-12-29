@@ -153,11 +153,29 @@ def test_a_passed_film_goes_up_with_its_chapters_and_a_failed_one_stays(made, mo
     DOOR.record(r["id"], "pass", {}, r["sha"], "j"); assert SF.due(NOW) == "send"; got = SF.run(NOW); assert got["sent"] == ["POSTED"] and SF.unsent() == [] and up == [("fake" + r["id"], "thumb_up.jpg"), ("fake" + r["id"], "words.srt")]
     said = SF.describe(SPL.sets()[0], json.loads(r["line_map"])); assert "0:00 The kitchen listens" in said and "https://www.youtube.com/shorts/yt0" in said and said.startswith("Who lights the lantern?")
 
-def test_an_upload_that_broke_is_never_sent_twice_and_a_full_quota_waits(made, monkeypatch):
+def _broke(made, monkeypatch):
     from whatifs import drift as DR
     day = NOW + dt.timedelta(days=1)      # an id of its own: release.master keeps the file it fetched
     r = SF.run(day); DOOR.record(r["id"], "pass", {}, r["sha"], "j"); made.clear(); monkeypatch.setattr(SPO, "_publish_long", lambda *a, **k: (_ for _ in ()).throw(DR.QuotaHeld("full"))); assert SF.run(day)["sent"] == [DOOR.NO_VERDICT] and SF.due(day) == "send" and made == []
-    monkeypatch.setattr(SPO, "_publish_long", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("the line broke"))); assert SF.run(day)["sent"] == ["HELD"] and len(made) == 1 and "never be there twice" in made[0] and SF.due(day) != "send"
+    tried = []; monkeypatch.setattr(SPO, "_publish_long", lambda *a, **k: tried.append(1) or (_ for _ in ()).throw(RuntimeError("the line broke"))); assert SF.run(day)["sent"] == [SF.SENDING] and made == []
+    for _ in range(2): assert SF.due(day) != "send" and SF.unsent(day) == []; SF.run(day)      # a second and a third run of the same day send nothing
+    assert tried == [1]; return r, day + dt.timedelta(days=1.1), tried
+
+def test_an_upload_that_broke_is_never_sent_twice_and_a_full_quota_waits(made, monkeypatch): _broke(made, monkeypatch)
+
+def test_an_upload_that_broke_and_stands_on_our_list_is_taken_as_it_is(made, monkeypatch):
+    r, later, tried = _broke(made, monkeypatch)
+    from whatifs import publish as PUB
+    row = next(x for x in core.store().rows("Specials") if x["id"] == r["id"]); monkeypatch.setattr(PUB, "unheld_all", lambda title, since=None: [("yt-up", later)]); monkeypatch.setattr(PUB, "yt_duration_s", lambda v: float(row["sec"]))
+    assert SF.run(later)["sent"] == ["POSTED"] and tried == [1] and made == []
+    assert next(x for x in core.store().rows("Specials") if x["id"] == r["id"])["yt_id"] == "yt-up"
+
+def test_an_upload_that_broke_and_is_not_on_our_list_after_its_day_is_held_with_one_card(made, monkeypatch):
+    r, later, tried = _broke(made, monkeypatch)
+    from whatifs import publish as PUB
+    monkeypatch.setattr(PUB, "unheld_all", lambda title, since=None: [])
+    assert SF.run(later)["sent"] == ["HELD (upload unconfirmed)"] and tried == [1] and len(made) == 1 and "Check YouTube Studio" in made[0]
+    assert SF.unsent(later + dt.timedelta(days=2)) == [] and tried == [1]
 
 def test_a_film_that_its_judge_refuses_is_said_once_and_owes_nothing(made, monkeypatch):
     r = SF.run(NOW); made.clear(); monkeypatch.setattr(DOOR, "judge_ready", lambda *a: (True, "")); monkeypatch.setattr(FJ, "film_verdict", lambda *a: ("fail", {"why": "bars"})); assert DOOR.sweep(NOW)["judged"] == [r["id"]]

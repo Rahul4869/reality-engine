@@ -87,8 +87,8 @@ def test_a_sound_that_is_not_there_holds_the_film_before_anything_is_bought(one,
     assert SF.due(NOW) == "" and "tune_of_nobody" in capsys.readouterr().out and not core.store().rows("Cost_Log")
 
 def test_the_photos_own_sounds_are_there_and_no_other_story_is_offered_them():
-    own = {n for n, x in SS.library().items() if x.get("film")}; assert own == {"tune_iron_five", "tune_iron_two", "tune_whistle_five", "tune_whistle_two", "triangle_two", "iron_breaks"}
-    assert all(SS._rec(n) is not None for n in own) and not own & set(SS.placed())
+    own = {n for n, x in SS.library().items() if x.get("film") == "the-photo"}; assert own == {"tune_iron_five", "tune_iron_two", "tune_whistle_five", "tune_whistle_two", "triangle_two", "iron_breaks"}
+    assert all(SS._rec(n) is not None for n in own) and not {n for n, x in SS.library().items() if x.get("film")} & set(SS.placed())
 
 def test_the_sets_never_take_it_for_theirs(one, monkeypatch):
     monkeypatch.setattr(SH, "time_left_min", lambda: 10); assert SF.run(NOW)["waits"]; one("SET_ON", "TRUE"); assert SPL.current() is None and SF.due(NOW) == "alone"

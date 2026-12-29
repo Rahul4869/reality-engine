@@ -127,3 +127,10 @@ def test_room_for_one_reads_the_months_count(his_plan, monkeypatch):
     _december_of(12)
     monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: (True, ""))      # desk A3: the stand-in takes the run's day
     assert SH.room_for_one(T("2026-12-20 12:00")) is True
+
+
+@pytest.fixture(autouse=True)
+def push_months(monkeypatch):
+    """26 Dec 2026 (ruling 28): the push's money and counts end with December (push.LAST_MONTH). These tests hold the push's own working for the months they were written with, so that last month is set far off."""
+    from whatifs import push
+    monkeypatch.setattr(push, "LAST_MONTH", "9999-12")

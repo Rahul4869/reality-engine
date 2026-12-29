@@ -320,9 +320,9 @@ def repair_shut(films=False):
     from whatifs import governor as G, manage, unwatched as UNW
     most = int(S("MAX_REPAIRS_PER_WEEK", float)); since = iso(now_utc() - dt.timedelta(days=7))
     if most < 1: return "repairs are switched off", "Open your Sheet, tab Settings, and set MAX_REPAIRS_PER_WEEK to 3", False
-    if sum(str(r.get("message") or "").startswith("repair attempt ") and str(r.get("ts") or "") > since for r in store().rows("Run_Log")) >= most: return f"the week's {most} repairs are used", "Give this card to a coding assistant, or wait: it is asked for again when the week has a place", False
+    if sum(str(r.get("message") or "").startswith("repair attempt ") and str(r.get("ts") or "") > since for r in store().rows("Run_Log")) >= most: return f"the week's {most} repairs are used", "Give this card to a coding assistant, or wait: it is asked for again when the week has a place", True
     if manage.paused(): return "the pipeline is paused", "Tap Resume, and the repair starts at the next stop", False
-    if UNW.claude_empty(): return "Claude's credit is used up", "Recharge Claude on the page its card names", False
+    if UNW.claude_empty(): return "Claude's credit is used up", "Recharge Claude on the page its card names; until then it waits and is tried again by itself", True
     ok, why = MT.room("repair")
     if not ok: return f"the month's machine time at GitHub does not carry it ({why})", "Raise the limit in GitHub's settings, or wait for the day named", False
     if str(S("REPAIR_ENGINE")).strip().lower() == "claude_code" and S("BUILDS_ON", bool):
@@ -330,6 +330,7 @@ def repair_shut(films=False):
         if est > G.build_room_inr(repair=True) and est > _month_room({"kind": "repair", "spec": STOPS_FILMS if films else REPAIR_SPEC}): return "this month's money for repairs is used up", "Its own card lets you start it sooner", True
     return "", "", False
 
+SUITE_SHARDS = 6
 SUITE_JOB = "guard_and_rehearsal"          # PR10: Checks begins with a one-minute job (already_green); a commit is green only once the suite's own check run exists (a skipped one counts: the tree rule skipped it)
 
 def commit_state(sha):
@@ -338,8 +339,14 @@ def commit_state(sha):
     import requests
     runs = _read(requests.get(f"{API}/repos/{env('GH_REPO')}/commits/{sha}/check-runs", headers=_h(), params={"per_page": 100}, timeout=30), "check-runs", need="check_runs")["check_runs"] if sha else []
     if not runs or not all(r.get("status") == "completed" for r in runs): return "pending"
-    if not any(str(r.get("name") or "").startswith(SUITE_JOB) for r in runs): return "pending"
-    return "green" if all(r.get("conclusion") in ("success", "skipped", "neutral") for r in runs) else "red"
+    suite = {str(r.get("name") or ""): r for r in runs if str(r.get("name") or "").startswith(SUITE_JOB)}
+    if not suite: return "pending"
+    if any(r.get("conclusion") not in ("success", "skipped", "neutral") for r in runs): return "red"
+    expected = {f"{SUITE_JOB} ({i})" for i in range(1, SUITE_SHARDS + 1)}
+    if expected <= suite.keys():
+        return "green" if all(suite[name].get("conclusion") == "success" for name in expected) else "pending"
+    if set(suite) == {SUITE_JOB} and suite[SUITE_JOB].get("conclusion") == "skipped": return "green"
+    return "pending"
 
 def pr_files(n):
     """The real diff of pull request n: [{'filename', 'status', 'additions', 'deletions', 'patch'}] (FAKE: nothing, so nothing merges by itself)."""
@@ -980,7 +987,8 @@ def _repair_held(files):
     return ""
 
 def _repair_look(n, went, now):
-    """(what to do with a repair that waits, why, its fault's tag): "wait", "card" (his tap after all), "gone" (settled on GitHub), "told" (it went in and he was not told yet) or "go"."""
+    """(what to do with a repair that waits, why, its fault's tag): "wait", "card" (his tap after all), "gone" (settled on GitHub), "told" (it went in and he was not told yet), "harm" (K1: the second reader
+    found harm - it does not go in) or "go"."""
     from whatifs.core import parse_iso
     if not S("AUTO_MERGE_REPAIRS", bool): return "card", "", ""      # he took his yes back
     st = pr_state(n)
@@ -1000,6 +1008,13 @@ def _repair_look(n, went, now):
     if why: return "card", why, ""
     again = pr_state(n)                                                                                       # Job 63: a commit pushed while the diff was read
     if again.get("head") != st.get("head") or again.get("checks") != "green": return "wait", "its code changed after its checks went green", ""
+    if S("REPAIR_READ_ON", bool):                                                                             # K1 (30 Dec 2026): the last question - a second mind of another maker reads it (whatifs/repairread.py)
+        from whatifs import repairread as RR
+        v, said = RR.read(n, files, sig, now, head=st.get("head"))
+        if v == "harm":                                                                                       # the first harmful repair of a fault is closed and the fault may be repaired once more; the second is his card
+            twice = len(RR.harms(sig)) > 1
+            return ("card" if twice else "harm"), f"a second reader, a model of another maker than the one that wrote it, found that it does harm: {said}" + (" (an earlier repair of the same fault was found harmful too)" if twice else ""), sig
+        if v != "ok": return "wait", said or "its second reader did not answer", ""
     _PIN[str(n)] = str(st.get("head") or ""); return "go", "", sig
 
 def told_live(n):
@@ -1020,6 +1035,8 @@ def repairs_in(now=None):
         if do == "wait" and (now - (parse_iso(since) or now)).total_seconds() >= REPAIR_WAIT_H * 3600: do = "card"
         if do == "wait": continue
         try:
+            if do == "harm":                                                                                  # K1: it does not go in; its sentence stays with the fault (repairread.harms) for the next repair
+                log(f"repair #{n} does not go in: {why}", "WARN"); do = "gone" if close_pr(n) else "card"
             if do == "go":
                 d["went"].pop(sig, None); d["went"][sig] = [iso(now), n]; _live_put(d)      # written down before it is tried: whatever happens now, this fault has no second try today
                 ok, msg = merge_pr(n, "his yes on repairs: every check is green"); do, why = ("told", "") if ok else ("card", _plain(msg))

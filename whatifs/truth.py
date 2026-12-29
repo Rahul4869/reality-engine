@@ -34,7 +34,7 @@ SCAN_BASELINE = {
     ("whatifs/fakes.py", "phone"): (1, "a count of people (eight thousand million) in the fake writer's graphic, never a telephone"),
     ("tests/test_v91_insights.py", "email"): (1, "an e-mail-shaped test string (a placeholder at a fake domain), never an address"),
     ("whatifs/smallwatch.json", "channel_id"): (61, "UPDATE 1 U2: the public YouTube ids of other channels of the niche that the small-channel watch reads, never his own channel nor a secret"),
-    ("whatifs/core.py", "channel_id"): (16, "STAGE 1B item 4: the public YouTube ids of the 16 channels help desk 3 named for the Observatory (OBS_WATCHLIST's default), each read from the channel's own page, never his own channel nor a secret"),
+    ("whatifs/core.py", "channel_id"): (26, "the public YouTube ids of other channels: 16 of the Observatory (OBS_WATCHLIST's default, STAGE 1B item 4) and 10 whose new hits the topics are read from (TREND_CHANNELS' default), each read from the channel's own page, never his own channel nor a secret"),
 }
 CLAUDE_MD_MAX_LINES = 200          # Anthropic's own target for a CLAUDE.md file; a longer file is followed less reliably
 I = re.I
@@ -69,14 +69,14 @@ RETIRED = [
     {"id": "old_version_tag", "pattern": r"\bv(?:7|8|9|10)(?:\.\d+)*[a-z]?\b", "flags": 0, "unless": None, "scopes": ("docs",),
      "truth": "current docs describe what the code does now, without the history of versions 7 to 10"},
     {"id": "old_long_cadence", "pattern": r"\btwice a week\b|\b2 long videos\b|\b8 (?:long )?videos (?:a|per) month", "flags": I, "unless": None, "scopes": ("docs", "prompts"),
-     "truth": "the plan is 4 long videos a month, one a week (STANDARD_MAX_LONG_PER_MONTH, PUBLISH_DAYS); lines for viewers say 'every week'; while COMIC_ON is TRUE the long films come first, by the month: COMIC_FILMS_MONTH at most, then SHORTS_BESIDE_LONG Shorts at most"},
+     "truth": "long films come first, 3 a week and 5 after three in a row pass at the first try; lines for viewers say 'every week'"},
     {"id": "no_kling_statement", "pattern": r"ffmpeg[- ]only|\bno[- ]Kling\b|without Kling", "flags": I, "unless": None, "scopes": ("docs",),
      "truth": "every long video has animated scenes of the hero clip model (ANIM_SHOTS) plus the ffmpeg/OpenCV render"},
     {"id": "daily_shorts_cadence", "pattern": r"SHORTS_PER_DAY|SHORTS_KLING_EVERY|REPLAN_MAX_SHORTS_PER_DAY|\bShorts ?(?:per|/) ?day\b|\bdaily Shorts\b|\b1\.5 (?:standalone )?Shorts\b", "flags": I, "unless": None, "scopes": ("docs", "prompts"),
      "truth": "the Shorts cadence is set in weeks: SHORTS_PER_WEEK (3) and SHORTS_PER_MONTH (12); every topic starts as a Short (whatifs/ladder.py)"},
     {"id": "cutdown_reels", "pattern": r"REELS_PER_VIDEO|REEL_STYLE\b|REEL[234]_DELAY_MIN|REEL1_SHORTS_ON|(?i:\bbridge (?:Shorts?|reels?)\b|\b(?:Shorts?|reels?) cut from (?:each|every|the|a) long video|\b[24] (?:Shorts|reels) (?:per|a|from each) (?:long )?video)",
      "flags": 0, "unless": r"\bno\b|\bnot\b|never|retired|gone|removed|history", "scopes": ("docs", "prompts"),
-     "truth": "a long video makes no cut-down reels: the channel's short videos are the standalone Shorts (whatifs/shorts2.py), each sent through whatifs/release.py; the pull from a Short to its long video is the related-video link, set by hand"},
+     "truth": "a Short is an upright scene of a long film, drawn again for the upright picture and never cut out of the wide one, each sent through whatifs/release.py; the pull from a Short to its long video is the related-video link, set by hand"},
     {"id": "presenter_silhouette", "pattern": r"(?i)\bonly as silhouettes?\b|\bpresenter silhouettes?\b|\bprocedural silhouette\b|\bfell back to a silhouette\b|\(silhouette\b|\bsilhouette behind\b|\bSilhouetted person\b",
      "flags": 0, "unless": r"\bno\b|\bnot\b|never|retired|gone|removed|deleted|history", "scopes": ("docs", "prompts"),
      "truth": "a character is drawn or absent: it appears only as its approved character art (whatifs/living.py); without approved art nobody is shown and no shape is ever drawn in its place"},
@@ -189,10 +189,10 @@ def docstring_issues(root=None):
 _PATH = re.compile(r"(?<![\w/.-])(?:docs|tools|whatifs|tests|handoff_v12|mission_control|\.github)/[\w./-]*\.(?:md|py|yml|js|mjs|html)\b")
 
 def layout_issues(root=None):
-    """docs/ = CURRENT + ARCHIVE only; ARCHIVE files are marked; CLAUDE.md is short and points only at CURRENT; every path a current doc names exists."""
+    """docs/ = CURRENT + ARCHIVE only, plus the one generated month table (MONTH_MONEY.md, tools/gen_docs.py); ARCHIVE files are marked; CLAUDE.md is short and points only at CURRENT; every path a current doc names exists."""
     root = root or ROOT; out = []; docs = os.path.join(root, "docs")
-    extra = sorted(set(os.listdir(docs)) - {"CURRENT", "ARCHIVE"}) if os.path.isdir(docs) else ["(docs folder missing)"]
-    if extra: out.append(f"docs/: only CURRENT and ARCHIVE may live here, found {', '.join(extra)}")
+    extra = sorted(set(os.listdir(docs)) - {"CURRENT", "ARCHIVE", "STORY_RULES_IN_LONG_FILMS.md", "MONTH_MONEY.md", "SILENT_MONTH.md"}) if os.path.isdir(docs) else ["(docs folder missing)"]      # the long films' story table lives at the path its test asks; MONTH_MONEY.md is the one generated month table
+    if extra: out.append(f"docs/: only CURRENT and ARCHIVE may live here (the story table, the month table and the silent month excepted), found {', '.join(extra)}")
     for f in REQUIRED_DOCS:
         if not os.path.exists(os.path.join(root, *CURRENT_DIR.split("/"), f)): out.append(f"{CURRENT_DIR}/{f}: required current doc is missing")
     arch = os.path.join(root, *ARCHIVE_DIR.split("/"))

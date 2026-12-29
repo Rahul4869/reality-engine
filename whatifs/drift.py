@@ -26,7 +26,7 @@ _B = (  # id, what, hosts, guard, when, watch
     ("V3", "The Claude web-search tool type", ("api.anthropic.com",), "fn:whatifs.models._claude", "weekly", "S6"),
     ("V4", "The Gemini v1beta base for text, pictures and voice", ("generativelanguage.googleapis.com", "ai.google.dev"), "fn:whatifs.facts_watch.run", "weekly", "guard"),
     ("V5", "Gemini voice on the interactions endpoint and its reply shapes", ("generativelanguage.googleapis.com",), "fn:whatifs.tts_gemini.synth", "call", "step 26"),
-    ("V6", "YouTube Data API v3", ("www.googleapis.com", "developers.google.com"), "fn:whatifs.publish.yt_read", "weekly", "guard"),
+    ("V6", "YouTube Data API v3", ("www.googleapis.com", "developers.google.com", "i.ytimg.com"), "fn:whatifs.publish.yt_read", "weekly", "guard"),
     ("V7", "YouTube Analytics v2 metrics and Reporting v1", ("youtubeanalytics.googleapis.com", "youtubereporting.googleapis.com"), "fn:whatifs.facts_watch.run", "weekly", "none"),
     ("V8", "The Meta Graph version for Facebook and Instagram", ("graph.facebook.com", "rupload.facebook.com"), "fn:whatifs.publish.graph_version", "weekly", "S8"),
     ("V9", "The Meta Graph version for WhatsApp", ("graph.facebook.com",), "fn:whatifs.preflight.run", "weekly", "S8"),
@@ -46,7 +46,7 @@ _B = (  # id, what, hosts, guard, when, watch
     ("Q2", "Gemini voice requests a minute", ("generativelanguage.googleapis.com",), "fn:whatifs.tts_gemini.synth", "call", "guard"),
     ("Q3", "Sheets requests a minute", ("sheets.googleapis.com",), "fn:whatifs.core.SheetStore._req", "call", "guard"),
     ("K1", "The Google sign-in for YouTube, Sheets, Drive and Gmail", ("oauth2.googleapis.com",), "fn:whatifs.preflight.run", "preflight", "S8"),
-    ("K2", "Keys in the expiry calendar with no date", ("api.github.com",), "fn:whatifs.caretaker.expiry_check", "weekly", "S8"),
+    ("K2", "Keys in the expiry calendar with no date", ("api.github.com", "business.facebook.com"), "fn:whatifs.caretaker.expiry_check", "weekly", "S8"),
     ("K3", "The Meta Page key", ("graph.facebook.com",), "fn:whatifs.manage._meta_ids", "weekly", "S8"),
     ("K4", "Plan and credit end dates", (), "fn:whatifs.caretaker.expiry_check", "daily", "guard"),
     ("F1", "fal clip models, the hero and living models, the model ladders", ("fal.ai", "api.fal.ai", "queue.fal.run"), "fn:whatifs.steward.next_candidate", "weekly", "S9"),
@@ -57,8 +57,9 @@ _B = (  # id, what, hosts, guard, when, watch
     ("O1", "The Google Trends feed", ("trends.google.com",), "fn:whatifs.research._http", "weekly", "none"),
     ("O2", "Stack Exchange, NASA pictures, Pexels and Artificial Analysis", ("api.stackexchange.com", "images-api.nasa.gov", "api.pexels.com", "artificialanalysis.ai"), "fn:whatifs.research.collect_qa", "call", "guard"),
     ("O3", "The dollar to rupee rate and the WhatsApp message prices", ("www.ecb.europa.eu", "api.frankfurter.dev"), "fn:whatifs.dollar.daily", "weekly", "none"),      # the open rows, row 14 (23 Dec 2026): the rate is read daily by dollar.daily, which keeps the higher rate when both banks' files are silent; the message prices stay unwatched
-    ("R1", "The GitHub runner image, ffmpeg, Python and torch", (), "file:.github/workflows/checks.yml", "weekly", "none"),
+    ("R1", "The GitHub runner image, ffmpeg, Python and torch; the browser of the drawing machines (cloud_stage.py)", ("dl.google.com",), "file:.github/workflows/checks.yml", "weekly", "none"),
     ("R2", "The Python packages", (), "file:requirements.txt", "weekly", "none"),
+    ("TW", "What people type into YouTube, read from its free autocomplete suggestions", ("suggestqueries.google.com",), "fn:whatifs.typed.on", "weekly", "guard"),
     ("W1", "facts_watch, the page watcher itself", ("developers.google.com", "support.google.com", "docs.claude.com", "ai.google.dev", "developers.cloudflare.com", "platform.claude.com", "developers.facebook.com", "fal.ai"), "fn:whatifs.facts_watch.run", "weekly", "S9"),
 )
 PROBES = {"V1": ("probe_anth_version", "api_drift"), "V3": ("probe_search_tool", "api_drift"),
@@ -128,6 +129,11 @@ def alarm(row, status, note, now=None, blinds=1):
     if status == "blind":
         return NT.send("watch_blind", f"An outside check could not look twice in a row: {row['what']} ({row['id']}): {note}. Nothing was changed; "
                        "the pipeline looks again by itself on its next run.", default="it is tried again next week", expires_h=24 * 7, dedupe_key=key)      # v12 DRIFT S10 (test 2: every card of this file has a default)
+    # The Meta publishing keys have their own standing renewal cards.
+    if row.get("id") == "K3" and note.startswith("META_PAGE_KEY is no longer valid"):
+        return None
+    if row.get("id") == "K2" and note.startswith("WA_TOKEN is no longer valid"):
+        return None
     t = TIERS.get(row.get("id"))
     return NT.send(row["kind"], f"Something outside changed: {row['what']} ({row['id']}): {note}", dedupe_key=key, **({"tier": t, "urgent": t == "now"} if t else {}), default=ALARM_DEFAULTS.get(row.get("id"), "nothing changes"), expires_h=24 * 7)      # RULINGS_DRIFT10 2 (c): every card of this file has a default and closes by his silence
 
@@ -371,7 +377,12 @@ def discover(dead=(), get=None):
             for line, ms in sorted(((found.get(key) or {}).get("new") or {}).items()): _new_line(provider, line, ms)
     except Exception as e: log(f"drift: a new model line was not written down: {scrub(e)[:120]}", "WARN")
     found["dead"] = {**(found["claude"].get("dead") or {}), **{r: cur.get(r) for r in dead if r}}
+    for role in [r for r in dead if r in PROOFS]:                     # JOB 66 part 2: a judge whose model ended takes the model that already passed the small proof,
+        from whatifs import judgenext as JN                          # before a newer one that has not (its proof counts at once: smallproof.counts)
+        p = JN.proven(role)
+        if p: found["chosen"][role] = p
     _note_retired(found["dead"]); _expiry((found["claude"] or {}).get("retiring") or {}, cur)
+    _expiry(judge_ends(cur), cur)                                     # JOB 66 part 1: the two judges' end days, from Google's own page, once a week
     return found
 
 NEW_LINE = "new line"          # PATCH1 C4: the role (and, with "_", the kind) of a Model_Changes row that only records a model line no role runs on - never a switch
@@ -402,6 +413,54 @@ def _expiry(retiring, cur):
         item, day = f"Text model {role} ({cur.get(role) or '?'}) is retired by its maker", str(when)[:10]
         if item not in have: st.append("Expiry_Calendar", [{"item": item, "expires": day, "renew": "DRIFT prices and tests a newer model", "reminded": ""}])
         elif have[item].get("expires") != day: st.update("Expiry_Calendar", "item", item, {"expires": day})
+
+ENDS_PAGE = "https://ai.google.dev/gemini-api/docs/deprecations"      # JOB 66 part 1: Google's own page of ending models (read free, once a week)
+_MONTHS = "january|february|march|april|may|june|july|august|september|october|november|december"
+_DAY = re.compile(r"\b(" + _MONTHS + r")\s+(?:(\d{1,2}),\s*)?(\d{4})\b", re.I)
+_ENDS_HEAD = re.compile(r"\bmodel\b.*\brelease date\b.*\bshutdown date\b.*\breplacement\b", re.I)
+
+def ends_of(text, mid):
+    """JOB 66 part 1, pure: the shutdown day ("YYYY-MM-DD") that Google's page of ending models gives the model `mid`, "" = none named, None = the page
+    is not of the form we know (its table head is missing). Only the row whose FIRST cell is the id itself counts: a day on another model's row, or a
+    row that names `mid` only as its replacement, is not its end. Cells: model, release date, shutdown date, replacement. "No shutdown date announced"
+    or "N/A" is no end; a month without a day is read as its first day (the page's days are the earliest possible anyway)."""
+    text = str(text or "")
+    if re.search(r"(?i)<tr\b", text): text = _lines(re.sub(r"(?is)<tr\b.*?</tr\s*>", lambda m: " ".join(m.group(0).split()), text))      # the page as this reader is served it: tags as text, each cell on its own line
+    lines = text.splitlines()
+    if not any(_ENDS_HEAD.search(x) for x in lines): return None
+    mid = str(mid or "").split("/")[-1].strip().lower()
+    if not mid: return ""
+    for line in lines:
+        cells = line.replace("`", " ").split()
+        if not cells or cells[0].lower() != mid: continue
+        rest = " ".join(cells[1:]); low = rest.lower()
+        if "no shutdown date" in low or re.search(r"(?<![\w/])n/a(?![\w/])", low): return ""
+        days = list(_DAY.finditer(rest))
+        if not days: return ""
+        m = days[1] if len(days) >= 2 else days[0]                     # release, shutdown; a row without a release day holds the shutdown alone
+        month = _MONTHS.split("|").index(m.group(1).lower()) + 1
+        return f"{int(m.group(3)):04d}-{month:02d}-{int(m.group(2) or 1):02d}"
+    return ""
+
+def judge_ends(cur, now=None, fetch=None):
+    """JOB 66 part 1: ONCE an ISO week (cell JUDGE_ENDS_READ), Google's page of ending models is read through _fetch_page, free; returns {role: day}
+    for the models of gem_pro and gem_flash that the page names an end for (what _expiry writes into Expiry_Calendar). A page not read, or of a form
+    we do not know, gives {} and one log line - never "no end": nothing already written is taken away. A page not read is read again at the next
+    look; one of another form waits for the next week."""
+    from whatifs import core as C
+    if C.FAKE and fetch is None and _fetch_page is _FETCH0: return {}             # fake mode never reads a page (as find_price)
+    now = now or now_utc(); week = "%04d-W%02d" % now.isocalendar()[:2]
+    if str(S("JUDGE_ENDS_READ") or "") == week: return {}
+    try: page = (fetch or _fetch_page)(ENDS_PAGE)
+    except Exception as e:
+        log(f"drift: Google's page of ending models was not read ({scrub(e)[:120]}); nothing changed", "WARN"); return {}
+    set_setting("JUDGE_ENDS_READ", week); out = {}
+    for role in sorted(PROOFS):
+        day = ends_of(page, cur.get(role))
+        if day is None:
+            log("drift: Google's page of ending models has a form we do not know; nothing changed", "WARN"); return {}
+        if day: out[role] = day
+    return out
 
 def _tstate():
     """The cell TEXT_MODEL_STATE: {role: {"state", "cand", "cur", "since", "rejected", ...}}; an unreadable cell is an empty state."""
@@ -508,19 +567,21 @@ GONE_WHO = {"gem_pro": ("The judge that checks your videos", "Its backup model s
 GONE_FLOOR = ("The first-minute viewer check needs this judge: until it is back each long video comes to you to watch first, and if you do nothing "
               "it goes public on its slot.")      # finish-7dec 4: the floor's Gemini viewer (chain board_g) is gem_pro alone - void floor = episode.py's floor_eye card
 _REVIVED = {}             # (role, failed id) -> the id that answered, or "" (none did): the canary walk runs once per job, a later 404 of the same id only tells
+_OTHER = [""]             # the model that answered in another one's place since the last one-token call began (served)
 _PROBING = [False]        # True during revive's one-token call: price_missing sends no card for it (its cost row is still written, at the dearest price)
 
 def _answers(role, mid):
     """F1 (a): ONE direct call with one token of answer room, `mid` forced (as run_mechanical: no chain, no repair, no retry) - (True, "") when the
     provider served it (a reply cut at the one token is served), else (False, why). Its cost row carries the role drift_canary (forced)."""
     from whatifs import models as M
-    _PROBING[0] = True
+    _PROBING[0] = True; _OTHER[0] = ""
+    other = lambda: _OTHER[0] and (False, f"not found: {mid} is answered by {_OTHER[0]}")      # an ended model's id is answered by another model: that is no answer of its own
     try:
         with forced(role, mid):
             if role in M.CLAUDE_FAMILIES: M._claude(role, "Answer with one word.", "Say OK.", 1, 0.0, False, "drift", "", task="drift_canary", think=0)
             else: M._gemini(role, "Answer with one word.", "Say OK.", 1, 0.0, False, False, episode="drift", think=0)
-        return True, ""
-    except M.Truncated: return True, "cut at its one token: it answered"
+        return other() or (True, "")
+    except M.Truncated: return other() or (True, "cut at its one token: it answered")
     except Exception as e: return False, f"{type(e).__name__}: {scrub(e)}"[:200]
     finally: _PROBING[0] = False
 
@@ -536,6 +597,8 @@ def revive(role, failed, found=None, probe=None, now=None):
         return _REVIVED[(role, failed)] or None
     key = "gemini" if role.startswith("gem_") else "claude"
     ranked = ((((found or {}).get(key) or {}).get("ranked") or {}).get(role)) or []
+    if role in PROOFS:                                                # JOB 66 part 2: the proven successor of a judge is asked first
+        from whatifs import judgenext as JN; ranked = JN.first(role, ranked)
     skip = set((_tstate().get(role) or {}).get("rejected") or ()) | set((_tstate().get(role) or {}).get("not_found") or ()) | {failed}      # JOB 2B N3: never an id that answered 'not found'
     for mid in [m for m in ranked if m not in skip]:
         ok, why = (probe or _answers)(role, mid)
@@ -810,6 +873,8 @@ def _fetch_page(url):
     r = requests.get(url, timeout=25, headers={"User-Agent": "RealityEngine-drift/1.0"}); r.raise_for_status()
     return _lines(r.text)
 
+_FETCH0 = _fetch_page      # JOB 66: the real reader, so fake mode can tell it from a test's stand-in
+
 def _nums(line, names):
     for n in names: line = line.replace(n, " " * len(n))              # the numbers inside an id are not prices
     return [float(x) for x in _NUM.findall(line.replace(",", ""))]
@@ -1044,6 +1109,8 @@ def _usd_m(role, mid):
     if "pro" in str(mid).lower(): return S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)
     from whatifs.models import _flash_cells; return _flash_cells()      # PR11 G3a: the one source of the Flash cells (they step on 1 Jan 2027)
 
+_USD_M0 = _usd_m      # the real _usd_m: a stand-in _usd_m (a test's) counts as a known price in _counted_price below
+
 def canary_cost(role, cur, cand):
     """Step 12: the canary in rupees BEFORE it runs (an ESTIMATE): golden tasks x 2 models x est_tokens at EACH model's own price row (in = the frozen
     system and prompt, out = the task's answer room) + the 7 looks at the judge's row (in = the task and both answers, out = JUDGE_MAX), x USD_INR.
@@ -1117,6 +1184,40 @@ def _when(x):
     except (TypeError, ValueError): return None
     return t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
 
+def _counted_price(role, mid):
+    """The counted price (in, out) USD per million of `mid` for `role`, or None when it is unknown, tried in decide's dearer gate (28 Dec 2026): a known
+    price row (price_row, the family cells for the base model included), a Gemini tier's cells (_usd_m's own source there), or a stand-in _usd_m; a
+    Claude id with no row is unknown, because _usd_m alone would only fall back to the dearest row known."""
+    try: p = _usd_m(role, mid)
+    except Exception: return None
+    try: p = (float(p), float(p)) if isinstance(p, (int, float)) else (float(p[0]), float(p[1]))
+    except (TypeError, ValueError, IndexError): return None
+    if p[0] <= 0 or p[1] <= 0: return None
+    try: row = price_row(role, mid)
+    except Exception: row = None
+    if row and row.get("in") and row.get("out"): return p
+    if globals().get("_usd_m") is not _USD_M0: return p
+    from whatifs.models import CLAUDE_FAMILIES
+    return None if role in CLAUDE_FAMILIES else p
+
+def _cur_gone(role, cur):
+    """True when drift already knows the role's CURRENT model is ending or refused, so staying is no choice (28 Dec 2026): an announced end in
+    Expiry_Calendar (step 13's _expiry, from a "deprecated" / retiring listing or the judges' ends page; _ending's 14 days included), a 'not found'
+    (not_found), a model its maker no longer serves (gone), a re-route away from it (rediscover), or prev_retired / retired / dead in its state."""
+    s = _tstate().get(role) or {}
+    if s.get("prev_retired") or s.get("rediscover") or s.get("gone") == cur or cur in (s.get("not_found") or ()): return True
+    for k in ("retired", "deprecated", "dead", "ending", "cur_retired", "cur_dead", "cur_gone"):
+        v = s.get(k)
+        if v is True or v == cur or (isinstance(v, (list, tuple, set)) and cur in v) or (isinstance(v, dict) and (v.get(role) == cur or bool(v.get(cur)))): return True
+    try:
+        if _ending(role, cur): return True
+    except Exception: pass
+    exact = f"Text model {role} ({cur}) is retired by its maker"
+    for r in store().rows("Expiry_Calendar"):
+        item = str(r.get("item") or "")
+        if item == exact or (cur and cur in item and ("retir" in item.lower() or "no longer" in item.lower())): return True
+    return False
+
 def reject(role, cand, rows):
     """A canary that did not PASS. FAIL: the id joins `rejected` (never proposed again). VOID: `tries` + 1, the walk tests it again on a later run;
     after two VOIDs one watch_blind card and the walk stops for this id. Tab Models is never touched. Returns the verdict."""
@@ -1131,8 +1232,20 @@ def reject(role, cand, rows):
     return v
 
 def decide(role, cand, rows):
-    """Step 13: the walk after a canary - the verdict recomputed from its rows; the switch only on PASS."""
+    """Step 13: the walk after a canary - the verdict recomputed from its rows; the switch only on PASS. 28 Dec 2026: a candidate whose counted price
+    is more than 1.1 times the current model's (output price, or in+out, by _usd_m) takes the role only when it was named better ("cand", not "same")
+    in at least half the looks - else rejected as reject() does, with one log line, and the current model stays. The current model ending or refused
+    (_cur_gone), an unknown price of either, or a cheaper/equal candidate: today's rule, letter for letter."""
     if canary_verdict(rows) != "PASS": return reject(role, cand, rows)
+    s = _tstate().get(role) or {}; cur = s.get("cur") or _current().get(role) or ""
+    looks = [r for r in (rows or []) if isinstance(r, dict) and r.get("kind") == "look"]
+    if cur and cand and cur != cand and looks and not _cur_gone(role, cur):
+        cp, up = _counted_price(role, cand), _counted_price(role, cur)
+        if cp and up and (cp[1] > 1.1 * up[1] or cp[0] + cp[1] > 1.1 * (up[0] + up[1])):
+            wins = sum(1 for r in looks if r.get("named") == "cand")
+            if 2 * wins < len(looks):
+                log(f"{cand} for {role} is dearer than {cur} (output ${cp[1]:g} vs ${up[1]:g} per million, more than 1.1 times) and was named better in only {wins} of {len(looks)} looks (not at least half), so it is rejected and {cur} stays", "WARN")
+                reject(role, cand, rows); return "FAIL"
     switch_text(role, cand, "its shadow test passed"); return "PASS"
 
 def switch_text(role, cand, why):
@@ -1143,6 +1256,12 @@ def switch_text(role, cand, why):
     if any(r.get("role") == role for r in st.rows("Models")): st.update("Models", "role", role, {"model": cand, "chosen_at": iso()})
     else: st.append("Models", [{"role": role, "provider": "anthropic" if role in CLAUDE_FAMILIES else "google", "model": cand, "chosen_at": iso()}])
     _put(role, state="probation", prev=old, cur=cand, cand=cand, since=iso(), fails=0, tries=0)
+    if role in PROOFS:                                                # JOB 66 part 2: a judge's successor that passed the small proof while the old model answered:
+        from whatifs import judgenext as JN                          # no proof fell, films go on, nothing to tap
+        if JN._state_of(role, cand) == "pass":
+            log_change(role, old, cand, "switch", why)
+            return NT.send("text_model_new", f"{PROOFS[role][1][:1].upper()}{PROOFS[role][1][1:]} now runs on {cand} (was {old}): {why}. It passed our check of two planted faults "
+                           "before the old model ended, so films go on. Nothing for you to do.", default="it checks from now on", dedupe_key=f"drift|switch|{role}|{cand}")
     log_change(role, old, cand, "switch", why); fell = _fell(role, old, cand, stood)
     return NT.send("text_model_switch", f"{role} now runs on {cand} (was {old}): {why}.{fell} It is on probation for {S('TEXT_PROBATION_DAYS', int)} days and "
                    "failures roll it back by themselves. 'Go back' returns to the older model now.", buttons=(("OK", "OK"), ("Go back", f"BACK {role}")),
@@ -1233,7 +1352,7 @@ def served(role, asked, got):
     """Step 15 (after every 200: models._claude j["model"], models._gemini j["modelVersion"]): the id the reply is costed and noted with. The
     provider naming ANOTHER model than the one asked (date suffixes cut from both) is a re-route (rerouted); a reply that names no model is ok."""
     got = str(got or "").strip().split("/")[-1]
-    if got and base_id(got) != base_id(asked): rerouted(role, asked, got)
+    if got and base_id(got) != base_id(asked): _OTHER[0] = got; rerouted(role, asked, got)
     return asked if not got or base_id(asked) == base_id(got) else got
 
 def rerouted(role, asked, got):
@@ -1300,7 +1419,8 @@ def advance(now=None, ask=None, discover=None):
         for r in redo: _put(r, rediscover=False)
         try:
             if discover is None: from whatifs.models import discover_models as discover
-            discover()
+            judges = tuple(r for r in redo if r in PROOFS)      # Google answers an ended model's id with another model, never with 'not found': for a judge that is its end (its proof stands on the old one)
+            discover(dead=judges) if judges else discover()
         except Exception as e: log(f"the model list after a re-route could not be read: {scrub(e)}", "WARN")
         out.update({r: "rediscovered" for r in redo})
     for role, s in sorted(_tstate().items()):
@@ -1568,7 +1688,7 @@ def yt_seen(r, bucket="search", now=None, episode=None):
         r = _Reply(int(err.get("code") or 0), json.dumps(r))
     elif not hasattr(r, "status_code"):
         r = r.response if getattr(r, "response", None) is not None else _Reply(0, str(r))
-    if r.status_code == 403 and "quotaExceeded" in r.text: return _yt_mark(bucket, now, episode)
+    if r.status_code in (400, 403) and ("quotaExceeded" in r.text or "uploadLimitExceeded" in r.text): return _yt_mark(bucket, now, episode)
     return False
 
 def _yt_mark(bucket, now=None, episode=None):
@@ -1609,51 +1729,83 @@ def _gh_get(token):
     r = requests.get("https://api.github.com/rate_limit", headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}, timeout=30)
     return r.status_code, {str(k).lower(): v for k, v in r.headers.items()}
 
-def _meta_debug(token):
-    """Meta's debug_token on the token itself (free): (status code, its `data`). The token goes only into the request Meta's endpoint asks for."""
+def _meta_debug(token, app_access=None):
+    """Ask Meta about a key using the access key of the app that issued it."""
     import requests
     from whatifs.core import FAKE
     if FAKE: raise RuntimeError("fake mode: no live look")
-    r = requests.get(f"https://graph.facebook.com/{S('META_GRAPH_VERSION')}/debug_token", params={"input_token": token, "access_token": token}, timeout=30)
-    try: d = (r.json() or {}).get("data")
-    except ValueError: d = None
-    return r.status_code, d if isinstance(d, dict) else {}
+    from whatifs import meta_keys as MK
+    app_access = app_access or env(MK.APP_ACCESS[MK.PAGE])
+    if not app_access: return 0, {}
+    r = requests.get(f"https://graph.facebook.com/{S('META_GRAPH_VERSION')}/debug_token",
+                     params={"input_token": token}, headers={"Authorization": f"Bearer {app_access}"}, timeout=30)
+    try: reply = r.json()
+    except ValueError: reply = {}
+    data = reply.get("data") if isinstance(reply, dict) else None
+    return r.status_code, data if isinstance(data, dict) else {}
 
 def _token_end(key, gh, meta):
-    """("read" | "invalid" | "blind", end date YYYY-MM-DD or "", why) for one key. GitHub: the reply header github-authentication-token-expiration
-    (CONFIRM; none = the token has no end date). Meta: is_valid, and the EARLIER of expires_at / data_access_expires_at (CONFIRM; 0 = never)."""
+    """Read one key. GitHub returns a date. Meta returns the earlier timestamp, ignoring zero."""
     tok = env(key)
     if key.startswith("GH_"):
         code, h = gh(tok)
         if code != 200: return "blind", "", f"GitHub answered {code}"
         return "read", str((h or {}).get("github-authentication-token-expiration") or "").strip()[:10], ""
-    code, d = meta(tok)
-    if code != 200 or "is_valid" not in (d or {}): return "blind", "", f"Meta's debug_token answered {code}"
-    if not d.get("is_valid"): return "invalid", "", ""
-    ends = sorted(int(d.get(f) or 0) for f in ("expires_at", "data_access_expires_at") if int(d.get(f) or 0) > 0)
-    return "read", dt.datetime.fromtimestamp(ends[0], dt.timezone.utc).strftime("%Y-%m-%d") if ends else "", ""
+    if meta is None:
+        from whatifs import meta_keys as MK
+        app_access = env(MK.APP_ACCESS[key]) if key in MK.APP_ACCESS else tok
+        if not app_access:
+            return "blind", "", "Give this check its app access key in GitHub Actions settings"
+        code, d = _meta_debug(tok, app_access)
+    else:
+        code, d = meta(tok)
+    if (d or {}).get("is_valid") is False: return "invalid", "", ""
+    if code != 200 or (d or {}).get("is_valid") is not True: return "blind", "", f"Meta answered {code}"
+    ends = [int(d.get(field) or 0) for field in ("expires_at", "data_access_expires_at")]
+    first = min((end for end in ends if end > 0), default=0)
+    return "read", dt.datetime.fromtimestamp(first, dt.timezone.utc) if first else "", ""
 
 def probe_tokens(keys=TOKEN_KEYS, gh=None, meta=None):
-    """Step 24 (book row K2, weekly, free): every SET key of `keys` is read where it was made - its end date goes onto its Expiry_Calendar row
-    (caretaker.expiry_check cards it at 14 and 3 days); a key read with NO end date tags its row noend (review change 12: caretaker.mark_noend);
-    a Meta key no longer valid = "changed" -> the alarm `expiry` at tier "now" at once (run -> alarm, TIERS). No key reaches a log or a note."""
-    from whatifs import caretaker as CT
-    gh, meta = gh or _gh_get, meta or _meta_debug
+    """Read the configured keys for the weekly check and keep their dates and validity."""
+    from whatifs import caretaker as CT, meta_keys as MK
+    gh = gh or _gh_get
     st = store(); rows = {CT.row_key(r.get("item")): r for r in st.rows("Expiry_Calendar")}
+    if any(key in MK.ITEMS and key not in rows and env(key) for key in keys):
+        CT.ensure_expiry_seed()
+        rows = {CT.row_key(r.get("item")): r for r in st.rows("Expiry_Calendar")}
     read, bad, blind = [], [], []
     for k in keys:
         if not env(k): continue
         try: how, end, why = _token_end(k, gh, meta)
-        except Exception as e: how, end, why = "blind", "", scrub(e)[:80]
+        except Exception as e: how, end, why = "blind", "", type(e).__name__
         if how == "blind": blind.append(f"{k}: {why}"); continue
-        if how == "invalid": bad.append(k); continue
-        read.append(k); r = rows.get(k)
+        r = rows.get(k)
+        if how == "invalid":
+            bad.append(k)
+            if k in MK.ITEMS:
+                MK.mark_dead(k, r)
+                MK.remind(k, MK.row_for(k), now_utc())
+            continue
+        read.append(k)
         if r is None: continue
+        if k in MK.ITEMS:
+            MK.observed(k, r, end)
+            continue
+        if isinstance(end, dt.datetime): end = end.date().isoformat()
         if end and r.get("expires") != end: st.update("Expiry_Calendar", "item", r["item"], {"expires": end})
         elif not end and "noend" not in str(r.get("reminded") or "").split(","): CT.mark_noend(st, r)
-    if bad: return "changed", "; ".join(f"{k} is no longer valid at Meta - make it again: {(rows.get(k) or {}).get('renew') or 'Business Settings -> System users'}" for k in bad)
+    if bad:
+        invalid = []
+        for k in bad:
+            note = f"{k} is no longer valid at Meta"
+            if k not in MK.ITEMS:
+                how = (rows.get(k) or {}).get("renew") or "Business Settings -> System users"
+                note += f" - make it again: {how}"
+            invalid.append(note)
+        return "changed", "; ".join(invalid)
     if not read: return "blind", "; ".join(blind) or f"no key of {', '.join(keys)} is set here"
     return "ok", f"read {', '.join(read)}" + (f"; blind: {'; '.join(blind)}" if blind else "")
+
 
 def probe_page_key(gh=None, meta=None):
     """Book row K3 (weekly, free): probe_tokens on the Meta Page key (META_PAGE_KEY) alone."""

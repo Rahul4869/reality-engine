@@ -83,3 +83,10 @@ def test_january_begun_under_the_old_rule_ends_at_26_without_ten_silent_days(wor
     setting("MAKEUP_FROM", ""); setting("MAKEUPFROM_FLIPS_DONE", ""); shorts("2026-12", (7, 10)); world.now = JAN; PU.start(JAN); his_money()
     world.walk(JAN, 2); assert MU.carried("2027-01")[0] > 0; MG.makeupfrom_upgrade(core.store()); world.walk(JAN + dt.timedelta(days=2), 29); d = days()
     assert planned("2027-01") == len(d) == 26 and gaps("2027-01") <= 7, [t.strftime("%d %H:%M") for t in d]
+
+
+@pytest.fixture(autouse=True)
+def push_months(monkeypatch):
+    """26 Dec 2026 (ruling 28): the push's money and counts end with December (push.LAST_MONTH). These tests hold the push's own working for the months they were written with, so that last month is set far off."""
+    from whatifs import push
+    monkeypatch.setattr(push, "LAST_MONTH", "9999-12")

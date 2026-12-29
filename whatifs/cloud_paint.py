@@ -1,0 +1,125 @@
+"""PAINTED SEGMENTS ON MODAL'S ORDINARY PROCESSORS, the machine's side: a segment's plan and pictures go over, its film comes back; it counts its own money and stands alone beside cloud_stage.py. See docs/CURRENT/SYSTEM.md."""
+import time
+T0 = time.time()                    # on the machine: the moment our code starts there
+import json, os, subprocess, sys, tempfile
+if __package__: modal = None; from . import cloud_motion as CM      # inside the pipeline: only this file's sums are read
+else: import modal, cloud_motion as CM                              # in the client's folder and on the machine: the files lie side by side
+
+# ---- the money and the time. One machine = 4 of their cores (8 threads: twice a free machine of GitHub's) and up to 16 GiB, no card; its LIMITS are counted, so the count is high, never low (cloud_stage's own figures)
+CORES, GIBS, MACHINES = 4, 16, 20
+RATE = CORES * CM.CORE + GIBS * CM.GIB
+SHIPPED = 0.15                      # seconds one painted picture takes, as shipped (cell PAINT_FRAME_S carries the same figure at home; the machine copy knows no Sheet)
+START_S = 40                        # a machine's start
+LIMIT_S, USD_MOST = 2700, 2.0       # the longest an order may take, and the most one may cost (cloud_stage's own)
+HERE = os.path.dirname(os.path.abspath(__file__))
+PAINT_MODULES = ("paintlive", "poses", "paintshot", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5")     # the drawing laid beside this file for the machine (stagejob._cloud_paint)
+
+
+def frame_s():
+    """Seconds one painted picture takes on their processors: the cell PAINT_FRAME_S at home (clamped sane), else the shipped figure."""
+    if not __package__: return SHIPPED
+    try:
+        from whatifs.core import S
+        v = float(S("PAINT_FRAME_S", float))
+    except Exception:
+        return SHIPPED
+    return min(2.0, max(0.01, v)) if v > 0 else SHIPPED
+
+
+def machines(jobs):
+    """How many of the processors an order spreads over, by its pictures' rate: 8 at 25 a second, 20 at 60 (and never more than the jobs), as cloud_stage.machines."""
+    if not jobs: return 1
+    out = max((j.get("fps") or 25) for j in jobs)
+    return max(1, min(-(-8 * int(out) // 25), len(jobs)))
+
+
+def order_s(jobs):
+    """How long an order takes: the segments side by side, or the longest one alone."""
+    t = [START_S + j["frames"] * frame_s() for j in jobs]; return max(max(t), 1.3 * sum(t) / machines(jobs))
+
+
+def film_usd(jobs): return order_s(jobs) * machines(jobs) * RATE
+
+
+# ------------------------------------------------------------------ on the machine
+def _set_mouth(layers, factor):
+    """One frame's mouth opening on the layers: the same walk paintfilm._apply_mouth does with the voice's level (the factors are counted at home from the same voice)."""
+    for layer in (x for y in layers or () for x in (y if isinstance(y, list) else [y])):
+        subs = [layer] + [q.get("layer") for q in getattr(layer, "P", []) or () if isinstance(q, dict)]
+        for one in subs:
+            for g in getattr(one, "F", []) or []:
+                f = g.get("f") if isinstance(g, dict) else None
+                if isinstance(f, dict) and f.get("_mouth"):
+                    base = f.get("_base_d") or f.get("d") or [0, 0]
+                    f["d"] = [round(float(base[0]) * factor, 6), round(float(base[1]) * factor, 6)]; f["when"] = {}
+
+
+def paint_segment(p):
+    """One segment as its own film, its pictures laid from p["pics"] (base64), its frames piped to ffmpeg. p = {i, plan, seg, frames, fps, code, pics, mouth, allow, until}."""
+    import base64, shutil
+    t = time.time(); CM.watch(p, RATE, T0, START_S); d = tempfile.mkdtemp(prefix="paint_"); proc = None
+    try:
+        for rel, b64 in (p.get("pics") or {}).items():
+            dest = os.path.join(d, rel); os.makedirs(os.path.dirname(dest) or d, exist_ok=True)
+            with open(dest, "wb") as f: f.write(base64.b64decode(b64))
+        from whatifs import paintlive as PL
+        plan, seg = p["plan"], p["seg"]; fps = int(p.get("fps") or seg.get("fps") or plan.get("fps") or 30)
+        layers = PL.stage({**plan, "w": int(plan.get("w") or 1920), "h": int(plan.get("h") or 1080)}, d)      # the stage of a single picture (see paintfilm._draw_segment)
+        factors = p.get("mouth") or []; base = int(seg.get("from", 0)) - int(seg.get("shot_from", 0))
+        film = os.path.join(d, "s.mp4"); errf = tempfile.TemporaryFile()
+        proc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
+                                 "-s", f"{int(plan.get('w') or 1920)}x{int(plan.get('h') or 1080)}", "-r", f"{fps:g}", "-i", "pipe:0",
+                                 *p["code"], film], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=errf)
+        for n in range(int(p["frames"])):
+            if n < len(factors): _set_mouth(layers, factors[n])
+            proc.stdin.write(PL.draw(plan, layers, base + n))
+        proc.stdin.close(); proc.wait()
+        if proc.returncode:
+            errf.seek(0); raise RuntimeError(errf.read().decode("utf-8", "replace").strip()[-300:])
+        errf.close()
+        with open(film, "rb") as f: return {"i": p["i"], "fault": "", "mp4": f.read(), "s": round(time.time() - t, 1)}
+    except Exception as e:
+        return {"i": p["i"], "fault": type(e).__name__[:40], "mp4": b"", "s": round(time.time() - t, 1)}
+    finally:
+        if proc is not None and proc.poll() is None: proc.kill()
+        shutil.rmtree(d, ignore_errors=True)
+
+
+if modal:
+    app = modal.App("free-paint")
+    _draws = (modal.Image.debian_slim(python_version="3.12").apt_install("ffmpeg")
+              .pip_install("opencv-python-headless==4.13.0.92", "numpy>=1.26,<2.1")
+              .env({"PYTHONPATH": "/pkg"})
+              .add_local_dir(os.path.join(HERE, "whatifs"), "/pkg/whatifs", copy=True)
+              .add_local_python_source("cloud_motion"))
+
+    @app.function(image=_draws, cpu=(CORES, CORES), memory=(GIBS * 512, GIBS * 1024), timeout=LIMIT_S, max_containers=MACHINES, min_containers=0, scaledown_window=2, startup_timeout=600)
+    def paint_it(p): return paint_segment(p)
+
+
+# ------------------------------------------------------------------ at home
+class Segments(CM.Run):
+    """An order of painted segments seen from home (cloud_motion.Run): each film is written down as it comes, c<segment>.mp4, whole or not at all. THE COUNT: every machine of the order from the asking to the end of the last, whether it draws or not."""
+    boot, told = START_S, ("jobs", "allow")
+    @property
+    def rate(self): return RATE * machines(self.p["jobs"])
+    def app(self): return app
+    def lacks(self): return []
+    def need(self): return order_s(self.p["jobs"])
+    def ask_it(self, told):
+        for x in paint_it.map([dict(j, allow=told["allow"], until=told["until"]) for j in told["jobs"]], order_outputs=False, return_exceptions=True):
+            if isinstance(x, KeyboardInterrupt): raise x
+            if isinstance(x, BaseException):
+                if type(x).__name__ in CM.CODES and CM.CODES[type(x).__name__] in ("refused", "credit"): raise x
+                self.r["err"] = type(x).__name__[:40]; continue
+            yield x
+        yield {"end": ""}
+    def keep(self, x):
+        self.r.setdefault("segments", {})[str(x["i"])] = {k: x[k] for k in ("fault", "s")}
+        if not x["mp4"]: return
+        p = os.path.join(self.out, f"c{x['i']}.mp4")
+        with open(p + ".new", "wb") as f: f.write(x["mp4"])
+        os.replace(p + ".new", p)
+
+
+if __name__ == "__main__": Segments(sys.argv[1]).go()

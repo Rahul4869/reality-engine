@@ -347,7 +347,12 @@ def buyer(shot, sheet_path):
             from whatifs.core import log
             log(f"Short {episode}: a picture's words are over the seller's {SK.TEXT_MOST} characters - cut, and lost: " + " | ".join(f"'{x[:300]}'" for x in lost), "WARN", episode,
                 public=f"Short {episode}: a picture's words are over the seller's {SK.TEXT_MOST} characters - cut ({len(lost)} part(s) lost)")
-        return SL.buy(kind, asked, episode, path, refs=[sheet_path] if fig else (), seed=seed), None
+        try: return SL.buy(kind, asked, episode, path, refs=[sheet_path] if fig else (), seed=seed), None
+        except SL.Refused:      # A1: the seller itself marked the picture refused (paid, booked, never taken): asked once more in the simpler words (shorts2.PICTURE_SIMPLE), never the same order again
+            from whatifs.core import log
+            from whatifs.shorts2 import PICTURE_SIMPLE
+            log(f"Short {episode}: the seller marked its picture refused: ordered once more in simpler words", "WARN", episode)
+            return SL.buy(kind, _cut(asked.rstrip() + PICTURE_SIMPLE, SK.text_most(kind)), episode, path, refs=[sheet_path] if fig else (), seed=seed), None
     still.takes_first = True      # CUTS (22 Dec 2026): a picture made again is told what to draw instead before anything else of its shot (shorts2._mend_words)
     still.anew = lambda picture: buyer(dict(shot, picture=picture), sheet_path)      # BATCH 2: a shot whose own words are written anew has its own buyer - this one would send the old words again
     return still

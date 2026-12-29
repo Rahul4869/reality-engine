@@ -64,7 +64,8 @@ def _system():
 def _each():
     """What a drawing and what a clip cost, in rupees."""
     from whatifs import looks as LK, sellers as SL
-    u = S("USD_INR", float); return LK.plan_usd() * u, SL.usd("clip_heygen_768_5s") * u
+    from whatifs import filmmodels as FMD
+    u = S("USD_INR", float); return LK.plan_usd() * u, SL.usd(FMD.clip_maker()) * u
 def _price(st): (p, c), (_s, n, m) = _each(), _size(st); return (n + SF.n_pieces(st)) * p + m * c      # all that is bought to film it
 def _paper(st): return {k: v for k, v in st.items() if k not in NOT_SENT}
 def _of(st): return zlib.crc32(json.dumps(st["beats"], sort_keys=True).encode())

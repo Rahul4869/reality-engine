@@ -176,8 +176,9 @@ def _voice_line(who, text, style, path, episode):
     a, sec = TG.synth([(spk, text, style)], {spk: gv}, episode)
     sf.write(path, a, TG.SR); return path, float(sec)
 
-def _mix(bed, voices, out, sr=48000, clips=None):
-    """The code-made bed with each voice line placed at its beat start; the bed ducks under speech (about -10 dB)."""
+def _mix(bed, voices, out, sr=48000, clips=None, spans=None, extra_db=0.0):
+    """The code-made bed with each voice line placed at its beat start; the bed ducks under speech (about -10 dB), and with `spans`
+    (the spoken clock) everything but the voices is also ducked to VOICE_OVER_DB in the voice band while anybody speaks."""
     import soundfile as sf
     x, r = sf.read(bed, dtype="float32")
     if x.ndim == 1: x = np.stack([x, x], 1)
@@ -206,6 +207,17 @@ def _mix(bed, voices, out, sr=48000, clips=None):
             k = int(at * r); e = min(len(x), k + len(v))
             if e > k: vs[k:e] += v[:e - k] * 0.984                # as the two passes above leave it: 0.95 x 0.32 + 0.68
         x += CS.layer(len(x), r, clips, vs)[:, None]
+    if spans:
+        from whatifs import voiceheard as VH
+        vs = np.zeros(len(x))
+        for vp, at in voices:
+            v, vr = sf.read(vp, dtype="float32"); v = v.mean(1) if v.ndim > 1 else v
+            if vr != r: v = np.interp(np.linspace(0, len(v) - 1, int(len(v) * r / vr)), np.arange(len(v)), v)
+            k = int(at * r); e = min(len(x), k + len(v))
+            if e > k: vs[k:e] += v[:e - k] * 0.984                # as the two passes above leave the voices: 0.95 x 0.32 + 0.68
+        other = x.mean(1) - vs
+        g, _rep = VH.gain_for(vs, other, r, VH.spans_of(spans), extra_db)
+        if len(g) and float(g.min()) <= 0.994: x = (vs[:, None] + (x - vs[:, None]) * g[:, None]).astype(x.dtype)
     x = x / (np.max(np.abs(x)) + 1e-9) * 0.89
     sf.write(out, x, r); return out
 
@@ -215,8 +227,18 @@ def _cover(frame, title, path, W, H):
     from whatifs.media import font
     im = Image.open(frame).convert("RGB"); r = max(W / im.width, H / im.height)
     im = im.resize((int(im.width * r) + 1, int(im.height * r) + 1)); x0, y0 = (im.width - W) // 2, (im.height - H) // 2; im = im.crop((x0, y0, x0 + W, y0 + H))
-    d = ImageDraw.Draw(im); f = font(max(28, W // 9)); y = int(H * 0.70)
-    for line in _wrap(d, title.upper(), f, int(W * 0.9))[:3]:
+    d = ImageDraw.Draw(im); sz = max(28, W // 9); f = font(sz); lines = _wrap(d, title.upper(), f, int(W * 0.9))[:3]; y = int(H * 0.70)
+    if H > W and lines:
+        from whatifs import clickrules as CK
+        lo, hi = CK.UPRIGHT_BAND[0] * H / CK.UPRIGHT_SIZE[1], CK.UPRIGHT_BAND[1] * H / CK.UPRIGHT_SIZE[1]
+        while True:
+            step = int(f.size * 1.15); ys = [d.textbbox(((W - d.textlength(ln, font=f)) / 2, y + i * step), ln, font=f) for i, ln in enumerate(lines)]
+            box = [min(b[0] for b in ys), min(b[1] for b in ys), max(b[2] for b in ys) + 3, max(b[3] for b in ys) + 3]
+            if not CK.upright_faults((W, H), [("the words", box)]): break
+            if box[3] > hi: y -= int(box[3] - hi) + 1
+            elif box[1] < lo: y += int(lo - box[1]) + 1
+            if (box[3] - box[1]) > (hi - lo) and sz > 28: sz = max(28, sz - 6); f = font(sz); lines = _wrap(d, title.upper(), f, int(W * 0.9))[:3]
+    for line in lines:
         w = d.textlength(line, font=f); d.text(((W - w) / 2 + 3, y + 3), line, font=f, fill=(0, 0, 0)); d.text(((W - w) / 2, y), line, font=f, fill=(255, 214, 0)); y += int(f.size * 1.15)
     im.save(path, "PNG"); return path
 
@@ -405,7 +427,9 @@ def run(kind="special", force=False, publish=True):
             blank = _card_png("", "", os.path.join(wd, "blank.png"), W, H)
             clips.insert(0, covclip); cards.insert(0, blank); beats = [{"sec": 0.6, "who": "COVER"}] + beats
         snd = _sound(sum(b["sec"] for b in beats) + 2.5, [b["sec"] for b in beats], os.path.join(wd, "sound.wav"))
-        if voices: snd = _mix(snd, voices, os.path.join(wd, "mix.wav"))
+        if voices:
+            from whatifs import voiceheard as VH
+            snd = _mix(snd, voices, os.path.join(wd, "mix.wav"), spans=VH.voice_spans(voices))
         out = _assemble(clips, [b["sec"] for b in beats], cards, end, snd, os.path.join(wd, f"{episode}.mp4"), W, H)
         rec = {"ts": iso(), "id": episode, "kind": kind, "title": c["title"], "format": c.get("format", ""), "ask": c.get("ask", ""), "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": ""}
         if publish: rec.update(_held(episode, out))              # v12 B10: made, kept in his Drive (private), told on both screens - code posts no special, so no card asks him to approve a post

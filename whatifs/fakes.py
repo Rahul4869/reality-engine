@@ -607,6 +607,32 @@ def _fake_council(prompt):
     return json.dumps({"answers": ans})
 
 
+def _fake_loud_cover(prompt):
+    """The loud cover offline: five ideas from the film's own seen lines in the prompt, one of them wordless, never a title word."""
+    sec = prompt.split("THE FILM'S LINES (number: what is seen):", 1)[-1].split("THE RULES, IN THIS ORDER:", 1)[0]
+    seen = [(int(i), t.strip()) for i, t in re.findall(r"^(\d+): (.+)$", sec, re.M)]
+    title = (re.search(r"^TITLE: (.+)$", prompt, re.M).group(1) if re.search(r"^TITLE: (.+)$", prompt, re.M) else "").lower()
+    if not seen: seen = [(0, "the deed happens in mid-air")]
+    picks = []
+    for k in range(5):
+        i, t = seen[min(len(seen) - 1, round(k * (len(seen) - 1) / 4))]
+        if i not in [x["from_line"] for x in picks]: picks.append({"i": i, "seen": t})
+    words = ["FREEZE", "", "BOOM", "TOO LATE", "CRASH"]
+    skies = ["electric blue sky, hot orange burst", "violet sky, gold glow", "hot pink sky, orange street glow", "turquoise sky, white glow", "hot orange sky, yellow burst"]
+    airs = [["a flying spoon", "a spinning clock", "a bouncing teacup", "a frozen sausage"],
+            ["a flying alarm bell", "a spinning teapot", "a falling spoon", "a jumping cat"],
+            ["a flying hubcap", "a spinning steering wheel", "a jumping traffic cone", "a frozen pigeon"],
+            ["a flying teacup", "a spinning lid", "a bouncing egg", "a startled spoon"],
+            ["a flying lid", "a spinning stove knob", "a jumping pan", "a frozen splash"]]
+    out = []
+    for k, x in enumerate(picks[:5]):
+        w = words[k] if words[k].lower() not in title.split() else "ZOOM"
+        out.append({"moment": x["seen"][:120], "hero_does": f"in the deed: {x['seen'][:100]}", "hero_face": "eyes wide, huge grin",
+                    "thing_giant": "the giant thing in the deed", "other": "" if k == 1 else "a shocked boss beside him",
+                    "sky_and_colours": skies[k % len(skies)], "word": w, "in_the_air": airs[k % len(airs)], "from_line": x["i"]})
+    return json.dumps({"ideas": out})
+
+
 def _fake_story():
     """The story road: one whole story as the writer hands it in."""
     import os
@@ -619,11 +645,155 @@ def _fake_join(prompt):
                        "links": [f"That was story {i}. Hold on to that feeling, because story {i + 1} starts somewhere else." for i in range(1, n)],
                        "ending": "Twelve days, twelve strange things, and you got through every one of them in the end.", "thumb": {"story": 1, "words": "TWELVE DAYS"}})
 
+_COMIC_VERBS = ("Hummed To|Waved At|Thanked|Counted|Fed|Folded|Polished|Whistled At|Painted|Saluted|Tied|Named|Carried|Washed|Borrowed|Dusted|Drew|Guarded|Mended|Measured|Planted|Rang|Sewed|Turned|Walked|Wrote").split("|")
+_COMIC_OBJECTS = ("Kettle|Napkin|Pebble|Shoelace|Puddle|Ribbon|Pillar|Umbrella|Clock|Basket|Bottle|Stair|Candle|Ticket|Fence|Bucket|Ladder|Curtain|Lantern|Mirror|Notebook|Pencil|Scarf|Spoon|Pillow|Broom").split("|")
+
+def _fake_comic_wish(prompt):
+    """JOB 75: a plain wish for one long hit's title, one of our own that is not the title again."""
+    from whatifs import comicidea as CI
+    m = re.search(r"THE TITLE: (.*)", prompt)
+    title = m.group(1).strip() if m else ""
+    own = CI.OWN_WISHES; start = sum(ord(c) for c in title) % len(own)
+    for k in range(len(own)):
+        w = own[(start + k) % len(own)]
+        try: CI.read_wish({"wish": w}, title); return json.dumps({"wish": w})
+        except ValueError: continue
+    return json.dumps({"wish": "to be seen"})
+
+def _fake_hookwords(prompt):
+    """27 Dec 2026: the scene Short's hook words and titles, built from the wish, the Short's lines and its first picture in the prompt, so the offline writer holds the law (scenecut.hook_words)."""
+    wish = re.search(r"^THE FILM'S WISH \(one line\): (.*)$", prompt, re.M)
+    wish = wish.group(1).strip() if wish else ""
+    m = re.search(r"SEEN IN ITS FIRST TWO SECONDS: (.*?)(?:\nLong film title:|\Z)", prompt, re.S)
+    seen = m.group(1).strip() if m else ""
+    lines = []
+    if "THE SHORT'S LINES:\n" in prompt:
+        body = prompt.split("THE SHORT'S LINES:\n", 1)[1].split("\nSEEN IN ITS FIRST TWO SECONDS:", 1)[0]
+        lines = [x.strip() for x in body.splitlines() if x.strip()]
+    dangle = {"the", "a", "an", "on", "in", "at", "to", "of", "and", "or", "but", "with", "for", "from", "into", "as", "by"}
+    def shorten(text, n=6):
+        ws = [w.strip(" ?!.,;:") for w in str(text or "").split() if w.strip(" ?!.,;:")][:n]
+        while len(ws) > 2 and ws[-1].lower() in dangle: ws.pop()
+        return " ".join(ws).upper()
+    def fit60(text):
+        s = " ".join(str(text or "").split()).strip(" ?!.")
+        if len(s) > 60:
+            cut = s[:60]; s = (cut.rsplit(" ", 1)[0] if " " in cut else cut).rstrip(" ,;:!?")
+        return (s[0].upper() + s[1:]) if s else s
+    core = re.sub(r"(?i)^\s*what\s+(if|happens\s+if|would\s+happen\s+if)\s+", "", wish).strip(" ?!.")
+    hooks = [shorten(core), shorten(seen.split(";")[0]), shorten(lines[1] if len(lines) > 1 else (lines[0] if lines else core))]
+    hooks = [h for h in hooks if 2 <= len(h.split()) <= 6] or ["YOU SEE THE ROOM CHANGE"]
+    titles = [fit60(wish), fit60(lines[1] if len(lines) > 1 else (lines[0] if lines else wish)), fit60(seen.split(";")[0])]
+    titles = [t for t in titles if t] or [fit60(core)]
+    return json.dumps({"hooks": (hooks + hooks[:1] * 3)[:3], "titles": (titles + titles[:1] * 3)[:3]})
+
+TYPED_WORDS = (
+    "what if you could walk on clouds",
+    "what if you had a year of sundays",
+    "what if you were the last person awake",
+    "what if you became a mountain for a day",
+    "what if you woke up inside your favorite song",
+    "what if you never needed sleep again",
+    "what if your shadow had its own plans",
+    "what if everyone heard your thoughts",
+    "what if nobody remembered yesterday",
+    "what if time ran backwards on sundays",
+    "what if animals could send you letters",
+    "what if one door in your house led anywhere",
+)
+
+def _fake_comic_ideas(prompt):
+    """JOB 75: MAKE ideas of the closed words allowed now, each answering one of the wishes given, a different batch for another brief."""
+    from whatifs import comicidea as CI
+    ws = []
+    body = prompt.split("THE WISHES:", 1)[1] if "THE WISHES:" in prompt else ""
+    body = body.split("WHAT PEOPLE TYPE INTO YOUTUBE THIS WEEK", 1)[0].split("THE WORDS ALLOWED NOW:", 1)[0]
+    for line in body.splitlines():
+        m = re.match(r"\s*(?:-|\d+\.)\s+(.*\S)\s*$", line)
+        if m: ws.append(m.group(1).strip())
+    ws = ws or list(CI.OWN_WISHES)
+    free = {}
+    for k, default in (("engine", CI.ENGINES), ("palette", CI.PALETTES), ("opening", CI.OPENINGS), ("ending", CI.ENDINGS)):
+        m = re.search(rf"^{k}: (.+)$", prompt, re.M)
+        got = [x.strip() for x in m.group(1).split(",") if x.strip()] if m else []
+        free[k] = got or list(default)
+    pairs = [(v, o) for v in _COMIC_VERBS for o in _COMIC_OBJECTS]
+    random.Random("comic_ideas|" + prompt).shuffle(pairs)
+    from whatifs import worlds as WORLDS
+    on = WORLDS.on()
+    wlist = re.findall(r"^WORLD (\w+):", prompt, re.M) if on else []
+    forms = ("power", "survive", "plan", "rule", "limit", "known", "only_you", "rise", "free")
+    out = []
+    for i, (v, o) in enumerate(pairs[:CI.MAKE]):
+        action = v.split()[0].lower()
+        one = {"title": f"What If You {v} Every {o} For Years", "wish": ws[i % len(ws)], "from": i % len(ws) + 1,
+                    "engine": free["engine"][i % len(free["engine"])], "palette": free["palette"][i % len(free["palette"])],
+                    "opening": free["opening"][i % len(free["opening"])], "ending": free["ending"][i % len(free["ending"])],
+                    "rule": f"every {o.lower()} you {action} answers you once", "catch": f"one {o.lower()} a day is lost for ever",
+                    "force": f"the rival crew that should win the {o.lower()} harbour", "price": f"the last {o.lower()} at home",
+                    "stakes": f"your home and the next {o.lower()}"}
+        if on:
+            form = forms[i % len(forms)]
+            one.update(world=wlist[i % len(wlist)] if wlist else WORLDS.names()[i % len(WORLDS.names())], form=form, power=form == "power")
+            if i == 0: one.update(world="new", new_world="a city that moves at night")
+        out.append(one)
+    return json.dumps({"ideas": out})
+
+def _fake_comic_judge(prompt):
+    """JOB 75: the judge says yes to every idea it is shown, best for the first."""
+    ns = [int(n) for n in re.findall(r"^(\d+)\. ", prompt, re.M)]
+    return json.dumps({"ideas": [{"n": n, "friend": "yes", "loses": "yes", "see": "yes", "stakes": "yes", "wants": "yes", "sense": "yes", "rule": "yes", "catch": "yes", "best": max(1, len(ns) - k)} for k, n in enumerate(ns)]})
+
+def _fake_promise(prompt):
+    """27 Dec 2026: the offline promise: 24 wide moments of many kinds and sizes, none of them a too-small thing, for any title and wish."""
+    m = re.search(r"^wish: (.+)$", prompt, re.M); wish = (m.group(1).strip()[:80] if m else "")
+    kinds = ("awe", "joy", "dread", "love", "pride", "wonder", "fury", "warmth"); sizes = ("person", "town", "world", "beyond")
+    foes = ("the storm over the square that should win", "the rival crew that should win the harbour", "the locked gate of the old mill",
+            "the rising river that should take the bridge", "the clock of the last train home", "the giant who guards the valley pass",
+            "the fire in the tall warehouse", "the wall of ice below the pass")
+    moments = [{"foe": f"{foes[i % len(foes)]} number {i + 1}", "act": f"he stills it with one calm deed {i + 1} before the crowd",
+                "breaks": f"the danger {i + 1} breaks open and turns aside", "seen_by": f"the whole valley {i + 1} watches and gasps",
+                "kind": kinds[i % len(kinds)], "size": sizes[i % len(sizes)]} for i in range(24)]
+    return json.dumps({"promise": f"to live {wish} at its very highest" if wish else "to feel this wish at its very highest",
+                       "too_small": ["skipping the queue at the shop", "cutting through traffic on the road", "a favour from a clerk"],
+                       "nonsense": ["floating stars over a quiet field", "ribbons of light with nobody at stake", "a pretty glow that changes nothing"],
+                       "moments": moments})
+
+def _fake_promise_pick(prompt):
+    """27 Dec 2026: the offline stranger model would live every numbered moment, pulse 9."""
+    ns = [int(n) for n in re.findall(r"^(\d+)\.\s+\{", prompt, re.M)]
+    return json.dumps({"picks": [{"n": n, "want": "yes", "pulse": 9} for n in ns]})
+
 def fake_reply(key, prompt):
     r = random.Random(len(prompt))
+    if key == "comic_topics": return json.dumps({"top": ["danger_love", "known_disaster", "only_you"], "bottom": ["money_subject"], "new": [], "worlds_top": ["school", "crime"], "worlds_bottom": [], "new_worlds": []})      # JOB K14: a reading that says the start values; 27 Dec 2026: of the worlds too, the start ones
+    if key == "comic_ourkinds": return json.dumps({"best": ["only_you"], "worst": ["plain_love"]})
+    if key == "comic_wish": return _fake_comic_wish(prompt)
+    if key == "comic_hookwords": return _fake_hookwords(prompt)
+    if key == "comic_ideas": return _fake_comic_ideas(prompt)
+    if key == "comic_judge": return _fake_comic_judge(prompt)
+    if key == "comic_promise": return _fake_promise(prompt)
+    if key == "comic_promise_pick": return _fake_promise_pick(prompt)
+    if key == "comic_master_acting":
+        try: d = json.loads(str(prompt).splitlines()[0])
+        except Exception: d = {"lines": []}
+        return json.dumps({"lines": [{"line": int(x.get("line")), "feel": "held and wary", "whose": "the speaker", "eyes": "on the threat", "mouth": "tight and shut", "body": "still with weight"} for x in d.get("lines") or [] if isinstance(x, dict) and isinstance(x.get("line"), int)]})
+    if key == "comic_master_light":
+        try: d = json.loads(str(prompt).splitlines()[0])
+        except Exception: d = {"scenes": []}
+        return json.dumps({"scenes": [{"scene": int(x.get("scene")), "main": "from the window, cold blue", "against": "warm gold", "sky": "low dark cloud", "changes_at_line": 1, "changes_to": "a hard bright edge"} for x in d.get("scenes") or [] if isinstance(x, dict) and isinstance(x.get("scene"), int)]})
+    if key == "comic_master_sound":
+        try: d = json.loads(str(prompt).splitlines()[0])
+        except Exception: d = {"shots": []}
+        return json.dumps({"shots": [{"n": int(x.get("n")), "hits": list(x.get("hits") or [])[:3]} for x in d.get("shots") or [] if isinstance(x, dict) and isinstance(x.get("n"), int)]})
+    if key == "comic_worldcard":
+        m = re.search(r"The new world's words: (.+)", prompt); words = m.group(1).strip() if m else "a new world"
+        return json.dumps({"words": words, "promise": f"to live {words} at its wildest", "force": "whatever in it should win against you", "too_small": "a copy of a film that did well", "nonsense": "odd for being odd", "joins": "one sentence a child repeats to a friend"})
+    if key == "comic_thumb_check": return json.dumps({"pairs": [{"i": int(n), "holds": "same"} for n in re.findall(r"(?m)^WINDOW (\d+)$", prompt)]})      # NO_DEAD_SECOND (27 Dec 2026): the offline reader holds neither version better
     if key == "cite_again":                                          # v12 B7c: the offline department quotes its own final answer, as a compliant model would
         from whatifs.org import cite as CITE
         return json.dumps({"answer": prompt.split(CITE.MARK, 1)[-1][:4000]})
+    if key == "loud_cover": return _fake_loud_cover(prompt)
     if key == "story_writer": return _fake_story()
     if key == "join_writer": return _fake_join(prompt)
     if key == "story_director":      # the film as it was written; asked for loose pieces (stagefilm), with some
@@ -633,12 +803,13 @@ def fake_reply(key, prompt):
         return json.dumps({"movement": "offline", "beats": beats})
     if key == "story_retell": return "A young man lies to his grandmother on the telephone. Her tea turns green with each lie. She is angry. He comes home and tells her the truth. I did not understand why there were two cups."
     if key == "story_second": return json.dumps({"lines": [{"n": 3, "say": "You say it."}]})
+    if key == "repair_read": return json.dumps({"harm": "none"})          # K1: the offline second reader finds no harm (the tests plant their own answers)
     if key == "story_view": return json.dumps({k: "yes" for k in ("happened", "wanted", "changed", "cost")})
     if key == "story_odd": return json.dumps({"same": "yes"})
     if key == "story_idea": return json.dumps({"known": "yes", "wait": "yes", "why": ""})
     if key == "story_draw": return json.dumps({"shots": []})
     if key == "story_words": return json.dumps({"picks": [{"n": 3, "pick": "A", "why": "offline"}]})
-    if key == "story_judge": return json.dumps({"leave": [], "same_question": [], "nowhere": [], "told_before": "", "cheap": "", "unsafe": "", "best": 5, "opening": 4, "opening_why": "his lie is already in her cup", "one_change": ""})
+    if key == "story_judge": return json.dumps({"leave": [], "thumb": [], "same_question": [], "nowhere": [], "told_before": "", "cheap": "", "unsafe": "", "best": 5, "opening": 4, "opening_why": "his lie is already in her cup", "one_change": ""})
     if key == "owner_desk": return _fake_desk(prompt)
     if key == "premortem": return json.dumps({"risks": [{"risk": "the Shorts views that count fall under the Partner Programme line", "dept": "D1", "likelihood": 3, "damage": 5, "warning": "shorts_engaged_90d", "threshold": 1000,
                                                          "kind": "lever", "mitigation": "SHORTS_PER_WEEK"}]})      # v12 V4c step 12: one risk code can watch
@@ -844,6 +1015,15 @@ def fake_reply(key, prompt):
             "description": "What happens if every pillow on Earth floats away at once?\n\nChapters\n\n#science #whatif #space",
             "tags": ["what if", "science"], "pinned_comment": "Would you chase yours?"})
     if key == "vision":
+        if "your thumb is on the screen" in prompt: return json.dumps({"swipe": [], "strongest": [0.0, 1.0, 2.0]})      # THE VIEWER offline (27 Dec 2026): no stretch is lame unless a test drives the eye
+        if "You know nothing of this film" in prompt:
+            _rows = [int(x) for x in re.findall(r"\d+", prompt.split("numbered by their row:", 1)[-1])]      # TELLS offline: every strip tells its deed unless a test drives the eye
+            return json.dumps({"strips": [{"row": r, "want": "to see what changes", "does": "lifts the thing and shows it", "changes": "the thing is up"} for r in _rows], "nothing": []})
+        if "LOUD COVER LOOK" in prompt:
+            return json.dumps({"covers": [{"n": int(n), "hero": "yes", "fingers": "yes", "words": "" if w.strip() == "(none)" else w.strip(), "only_words": "yes", "mark": "no", "tells": "yes", "seen": moment.strip(), "scary": "no", "ugly": "no"} for n, w, moment in re.findall(r"^(\d+): word: (.*?); moment: (.*)$", prompt, re.M)]})      # the loud cover offline: every numbered picture is our hero saying its word at its moment, unless a test drives the eye
+        if "PAINTED COVER LOOK" in prompt:
+            m = re.search(r"note's words are: ([A-Z0-9 ]+)\.", prompt)
+            return json.dumps({"people": "yes", "clothes": "yes", "sides": "yes", "words": m.group(1).strip() if m else "", "only_words": "yes", "hands": "yes", "feelings": "yes", "mark": "no"})      # the painted cover offline (board L199): the same people, exactly the note's words, unless a test drives the eye
         if "1. shows - does the picture" in prompt: return json.dumps({"shows": True, "clean": True, "why": "fine"})      # PICTURE MEND 15 Dec: the picture eye offline - every picture fine unless a test drives the eye
         if "You are shown the FIRST picture of a short vertical video" in prompt: return json.dumps({"seen": "a wave over the street", "moment": "happening", "size": "over a half"})      # THE BEAT SHEET 22 Dec: the look at picture 1 offline - fine unless a test drives it
         if "Name the four corners of the largest flat" in prompt: return json.dumps({"ground": [[80, 950], [920, 950], [600, 500], [400, 500]]})      # row 20 (23 Dec 2026): the look at a drawn moment's ground offline
@@ -855,6 +1035,9 @@ def fake_reply(key, prompt):
             from whatifs.storyclear import _cell
             return json.dumps({"shots": [{"shot": int(k), "thing": "the thing", "boxes": [[round(1000 * (y + 0.3 * h)), round(1000 * (x + 0.3 * w)), round(1000 * (y + 0.6 * h)), round(1000 * (x + 0.6 * w))] for i in range(int(a) - 1, int(b or a)) for x, y, w, h in [_cell(i)]]} for a, b, k in re.findall(r"^Pictures? (\d+)(?: to (\d+))?: shot (\d+)", prompt, re.M)]})      # where a shot's thing lies, offline (storyclear)
         if "are tries of ONE person of an animated story" in prompt: return json.dumps({"best": 1})
+        if "PAINTED SHEET POINTS" in prompt:      # paintbuy's points ask offline: mid-field points and the same being in every field, unless a test drives the eye (tests/test_paintbuy_27dec.py)
+            _one = {"eyes": {"left": {"upper": [0.44, 0.34], "lower": [0.44, 0.40]}, "right": {"upper": [0.56, 0.34], "lower": [0.56, 0.40]}}, "mouth": {"x0": 0.44, "y0": 0.47, "x1": 0.56, "y1": 0.53}, "chest": [0.5, 0.72], "hair": [[0.40, 0.16], [0.60, 0.16], [0.62, 0.28], [0.38, 0.28]]}
+            return json.dumps({"fields": [_one, _one, _one, _one], "same": True}) if '"fields"' in prompt else json.dumps({**_one, "same": True})
         n = int(re.search(r"FRAMES: (\d+)", prompt).group(1)) if re.search(r"FRAMES: (\d+)", prompt) else 3
         return json.dumps({"frames": [{"i": i, "match": 9, "artifact": False, "note": ""} for i in range(n)]})
     if key == "memo2":

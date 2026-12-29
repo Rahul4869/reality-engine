@@ -2,7 +2,7 @@
 from __future__ import annotations
 import os, hashlib, json, re, time, datetime as dt, concurrent.futures as cf
 from PIL import Image
-from whatifs.core import S, log, store, iso, JOB, WORK, FAKE, SMALL, flush_log, now_utc, set_setting, scrub, env, month_spend, refresh_spend, take_degraded, note_degraded
+from whatifs.core import S, fit_json, log, store, iso, JOB, WORK, FAKE, SMALL, flush_log, now_utc, set_setting, scrub, env, month_spend, refresh_spend, take_degraded, note_degraded
 from whatifs import room as ROOM, media as M, render as RN, art as ART, qc as QC, publish as PUB, hooks as HOOKS, cutmap as CUTMAP, tableread as TR
 from whatifs import reactions as RX, checkpoint as CK, fixes as FIX, preflight as PF
 from whatifs.voice import narrate, Blend, NarrationResult
@@ -475,12 +475,21 @@ class Job:
         return {"master": self.master, "duration": self.vo.duration, "fps": self.fps, "wav": self.vo.wav_path, "srt": self.srt, "timeline": self.tl, "units": self.units,
                 "shots": self.shots, "own": self.own(), "delivered": self.files.get("delivered", {}), "kling_min": S("KLING_MIN_CLIPS", int),
                 "missing_images": [i for i in self.files.get("anchors", []) if i not in self.files["img"]], "episode": self.ep,
+                "heard_bad": getattr(self, "heard_bad", ""), "heard": getattr(self, "heard_line", ""),
                 "show_plan": (getattr(self, "d", None) or {}).get("show_plan") if getattr(self, "show_overlay", None) is not None else None,
                 "teacups": getattr(getattr(self, "show_overlay", None), "cups", None), "atmosphere": getattr(self, "atmosphere", None)}
     # ---- fixes
     def remix(self, lufs):
-        mix = RN.score(self.vo.duration, self.ep, self.events, self.vo.wav_path, design=getattr(self, "design", None), **({"clips": self.clip_sounds} if getattr(self, "clip_sounds", None) else {})); aud = RN.write_mix(mix, os.path.join(self.out, "mix.wav"), lufs=lufs)      # TOOLS S1: a remix keeps the clips' own sounds
-        self.master = RN.mux(self.video, aud, os.path.join(self.out, "master.mp4")); return self.master
+        from whatifs import voiceheard as VH
+        units = getattr(self, "units", None) or (getattr(self, "tl", {}) or {}).get("units")
+        mix = RN.score(self.vo.duration, self.ep, self.events, self.vo.wav_path, design=getattr(self, "design", None), spans=units, **({"clips": self.clip_sounds} if getattr(self, "clip_sounds", None) else {})); aud = RN.write_mix(mix, os.path.join(self.out, "mix.wav"), lufs=lufs)      # TOOLS S1: a remix keeps the clips' own sounds
+        self.master = RN.mux(self.video, aud, os.path.join(self.out, "master.mp4"))
+        try:
+            chk = VH.check_file(aud, self.vo.wav_path, units or [])
+            if chk: self.heard_line = chk["line"]; self.heard_bad = chk["bad_text"] if chk["fail"] else ""
+        except Exception as e:      # never silent: a sound nobody listened to is said so
+            log(f"the finished sound was not listened to: {scrub(e)[:120]}", "WARN"); self.heard_line = "not listened to"
+        return self.master
     def rebuild_captions(self): RN.srt(self.tl, self.srt); return self.srt
     def rebuild_video(self):
         self.video = RN.concat([m["path"] for m in self.segmeta], os.path.join(self.out, "video.mp4"))
@@ -739,9 +748,20 @@ def _render(job):
     if job.design is not None and S("SOUND_IMMERSIVE_ON", bool): job.design.update(SD.immersive(shots, units, total, seed=ep))
     from whatifs import clipsound as CS
     job.clip_sounds = CS.long_pieces(job) if CS.on() else None      # TOOLS S1: each clip's own sound where the render played it (None = today's mix)
-    mix = RN.score(total, ep, events, vo.wav_path, design=job.design, **({"clips": job.clip_sounds} if job.clip_sounds else {}))
-    aud = RN.write_mix(mix, os.path.join(out, "mix.wav"))
-    return RN.mux(job.video, aud, os.path.join(out, "master.mp4"))
+    from whatifs import voiceheard as VH
+    extra = 0.0; master = ""
+    for _try in range(2):      # 27 Dec 2026: the finished mix listened to against the script; lost lines go 4 dB lower once, then the film waits at its gate (p_music)
+        mix = RN.score(total, ep, events, vo.wav_path, design=job.design, spans=units, extra_db=extra, **({"clips": job.clip_sounds} if job.clip_sounds else {}))
+        aud = RN.write_mix(mix, os.path.join(out, "mix.wav"))
+        master = RN.mux(job.video, aud, os.path.join(out, "master.mp4"))
+        chk = VH.check_file(aud, vo.wav_path, units)
+        if not chk: break
+        job.heard_line = chk["line"]
+        if chk["fail"] and _try == 0: extra = {ln: VH.LISTEN_DOWN_DB for ln in chk["bad_lines"]}; continue
+        job.heard_bad = chk["bad_text"] if chk["fail"] else ""
+        if job.heard_bad: log(f"episode {ep}: {chk['line']}: held at its gate until its words are heard", "WARN", ep)
+        break
+    return master
 
 
 
@@ -1395,7 +1415,7 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
         deg = take_degraded() if S("DEGRADED_NOTE_ON", bool) else []
         st.update("Episodes", "episode_id", ep, {"title": title, "yt_id": vid, "status": "SCHEDULED", "release_tag": ep, "assets": dict({k: v for k, v in old.items() if k.startswith("_ckpt")}, **assets), "updated": iso(),
                                                "teacup_json": json.dumps(getattr(getattr(job, "show_overlay", None), "cups", None) or []),
-                                               "shots_json": json.dumps([{"t": round(float(units[i]["start"]), 1), "type": s_.get("type")} for i, s_ in enumerate(shots) if i < len(units)])[:20000] if isinstance(shots, list) else "",
+                                               "shots_json": fit_json([{"t": round(float(units[i]["start"]), 1), "type": s_.get("type")} for i, s_ in enumerate(shots) if i < len(units)], 20000) if isinstance(shots, list) else "",
                                                "cost_inr": round(_ep_cost(ep), 1), "notes": CK.set_attempts(("degraded: " + "; ".join(deg))[:300] if deg else "", CK.attempts(cur))})
     except Exception as e:
         try: PUB.yt_set_privacy(vid, "private")          # uploaded but not finished: keep it private so a half-packaged video never publishes on its own
@@ -1421,7 +1441,7 @@ def _finish(st, ep, out, S_, files, vo, tl, units, fix, slot_iso, stage):
             CAST.mark_used(d["cast"])
         nt = d.get("next_tease") or {}
         if nt.get("premise") and S("NEXT_TEASE_ON", bool):      # v8.9: only a video that is really going out sets the promise the next episode keeps
-            set_setting("NEXT_PREMISE", json.dumps(dict({k: nt.get(k, "") for k in ("premise", "headline", "family", "ptype")}, set_at=iso()), ensure_ascii=False)[:600])
+            set_setting("NEXT_PREMISE", fit_json(dict({k: nt.get(k, "") for k in ("premise", "headline", "family", "ptype")}, set_at=iso()), 600, ("premise", "headline", "family", "ptype", "set_at")))
         log(f"SCHEDULED {vid} for {slot_iso}: {title}", public=f"SCHEDULED {vid} for {slot_iso}")
         if not S("PILOT_DONE", bool): set_setting("PILOT_DONE", "TRUE"); log("pilot episode made")
     except Exception as e: log(f"bookkeeping after the upload not written (the video is kept, the review gate is still asked): {scrub(e)[:160]}", "WARN", ep)

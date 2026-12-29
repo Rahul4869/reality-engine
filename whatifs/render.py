@@ -478,7 +478,9 @@ def concat(segs, path):
 
 # ---------------- original score + SFX (no licensing risk) ----------------
 SR = 48000
-def score(duration, seed, events, voice_wav=None, bed_db=-24, duck_db=9, design=None, clips=None):
+def score(duration, seed, events, voice_wav=None, bed_db=-24, duck_db=9, design=None, clips=None, spans=None, extra_db=0.0):
+    """The long video's sound: bed, textures, effects and clip sounds under the voice; with `spans` (the spoken clock) everything
+    but the voice is also ducked to VOICE_OVER_DB in the voice band while anybody speaks, hits on words included (whatifs/voiceheard.py)."""
     rng = np.random.default_rng(int(hashlib.md5(seed.encode()).hexdigest()[:8], 16)); n = int(duration * SR)
     t = np.arange(n, dtype=np.float32) / SR
     pal = float(rng.uniform(0.86, 1.22)); riser_rate = float(rng.uniform(450, 800)); pop_shift = float(rng.uniform(0.9, 1.12))      # v8.3: every episode gets its own boom / riser / pop colour
@@ -575,6 +577,11 @@ def score(duration, seed, events, voice_wav=None, bed_db=-24, duck_db=9, design=
         if design and design.get("impacts"): lay = lay * SD.impact_gain(t, design["impacts"]).astype(np.float32)
         mix += lay[:, None]
     mix += sfx[:, None] + sfx2
+    if spans and voice_wav is not None:
+        from whatifs import voiceheard as VH
+        g, _rep = VH.gain_for(v, (mix - v[:, None]).mean(1), SR, VH.spans_of(spans), extra_db,
+                              [float(at) for _k, at in events or []])
+        if len(g) and float(g.min()) <= 0.994: mix = (v[:, None] + (mix - v[:, None]) * g[:, None]).astype(mix.dtype)
     return mix
 
 def write_mix(mix, path, lufs=-14):

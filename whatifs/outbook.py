@@ -13,20 +13,22 @@ BLIP_S = 5.0         # the wait before the Sheet is asked once more to write tha
 FILM_H, DEAD_H = 6.5, 1.0      # no job lives longer than six hours; no order is waited for longer than half an hour
 
 _mine, _done, _late, _now, _lock = set(), [], set(), threading.local(), threading.Lock()
-_seen = {"inr": 0.0, "at": 0.0}
+_seen = {"inr": 0.0, "at": 0.0, "unread": 0}
 
 def forget():
     """A new job begins (the tests' word for another machine)."""
-    _mine.clear(); _done.clear(); _late.clear(); _seen.update(inr=0.0, at=0.0); _now.cid = None
+    _mine.clear(); _done.clear(); _late.clear(); _seen.update(inr=0.0, at=0.0, unread=0); _now.cid = None
 
 HELD = "held"        # the state of an order that is written down and has not left yet; "out" = it may have left
 def _open():
-    return [r for r in core.safe_rows(TAB) if r.get("state") in ("out", HELD)]
+    try: return [r for r in store().rows(TAB) if r.get("state") in ("out", HELD)]
+    except Exception: _seen["unread"] += 1; return []
 
 def _age_h(r, now): t = parse_iso(r.get("ts")); return (now - t).total_seconds() / 3600 if t else 0.0
 def _inr(r):
-    try: return float(r.get("inr") or 0)
-    except (TypeError, ValueError): return 0.0
+    v = core.rupees(core.plain_money(r.get("inr") or ""))
+    if v is None: _seen["unread"] += 1; return 0.0
+    return v
 
 def others_inr(again=False):
     """What other jobs hold now: their orders at the highest price, and of a film that is being made what it has not paid yet (an order of it that is out is part of that). Read at most once a minute; `again` = now."""
@@ -35,11 +37,23 @@ def others_inr(again=False):
     by, _live = held()
     with _lock: _seen.update(inr=round(sum(by.values()), 2), at=time.time()); return _seen["inr"]
 
+def open_pics():
+    """Open half-price picture orders on Text_Batches, as order rows with their own bounds."""
+    try:
+        from whatifs import sellers as SL
+        return SL.pic_order_rows()
+    except Exception:
+        _seen["unread"] += 1; return []      # unread is never "nothing": nothing is bought until it can be read
+
+
 def held(ref=""):
     """({a film: what other jobs hold for it}, the films a living job is making). ref = the film that asks: what a dead job of its own held is nobody's any more, the orders it left out still count."""
-    now = now_utc(); rows = [r for r in _open() if r.get("cid") not in _mine]; by = {}; live = set()
+    _seen["unread"] = 0; now = now_utc(); rows = [r for r in _open() if r.get("cid") not in _mine]; by = {}; live = set()
     for r in rows:
         if r.get("item") != FILM: by[str(r.get("episode_id"))] = by.get(str(r.get("episode_id")), 0.0) + _inr(r)
+    for r in open_pics():
+        if r.get("cid") in _mine: continue
+        by[str(r.get("episode_id"))] = by.get(str(r.get("episode_id")), 0.0) + _inr(r)
     for r in rows:
         ep = str(r.get("episode_id"))
         if r.get("item") != FILM or _age_h(r, now) > FILM_H or ep == ref: continue
@@ -103,7 +117,7 @@ def close():
         print("the orders' book was not closed:", scrub(e))
         with _lock: _done[:0] = todo
 
-core.COSTS_STAND.append(close)
+core.COSTS_STAND.append(close); core.UNREAD.append(lambda: _seen.get("unread", 0))
 
 class Numbered:
     """requests, but the seller's answer to an order is read for the order's number (samplekinds.call takes it as `http`)."""
@@ -133,7 +147,8 @@ def brought(url):
 
 def unbooked_inr(films, booked):
     """What the orders of these films' dead jobs may have cost and settle has not booked yet; booked = the ids of the orders whose charge stands."""
-    return sum(_inr(r) for r in _open() if r.get("item") != FILM and str(r.get("episode_id")).split("|")[0] in films and r.get("cid") not in _mine and r.get("cid") not in booked and (r.get("state") != HELD or str(r.get("number") or "")))
+    return (sum(_inr(r) for r in _open() if r.get("item") != FILM and str(r.get("episode_id")).split("|")[0] in films and r.get("cid") not in _mine and r.get("cid") not in booked and (r.get("state") != HELD or str(r.get("number") or "")))
+            + sum(_inr(r) for r in open_pics() if str(r.get("episode_id")).split("|")[0] in films and r.get("cid") not in _mine and r.get("cid") not in booked))
 
 def settle(now=None):
     """Every tick: an order whose job died while it waited is booked at its highest price, once, unless the seller says that it failed or it never left; a dead job's film holds nothing any more. Returns how many rows were closed."""
@@ -143,9 +158,12 @@ def settle(now=None):
         if r.get("cid") in _mine or _age_h(r, now) <= (FILM_H if film else DEAD_H): continue
         if paid is None: paid = {str(c.get("cid")) for c in core.safe_rows("Cost_Log") if c.get("cid")}      # a job killed between its charge and the closing of its order had paid it twice in the books (25 Dec 2026)
         word = "over" if film else "back" if r["cid"] in paid else "never sent" if r.get("state") == HELD and not str(r.get("number") or "") else "not billed" if _refused(str(r.get("number") or "")) else "booked"
-        if not store().update(TAB, "cid", r["cid"], {"state": word}): continue      # closed first: a second tick never books it again
         if word == "booked":
-            cost(str(r.get("item")), str(r.get("provider")), 1, _inr(r) / S("USD_INR", float), r.get("episode_id"), basis="unsettled")
+            cost(str(r.get("item")), str(r.get("provider")), 1, _inr(r) / S("USD_INR", float), r.get("episode_id"), basis="unsettled", cid=r["cid"])
+            core.flush_costs()
+            if not any(c.get("cid") == r["cid"] for c in store().rows("Cost_Log")): break
+            paid.add(r["cid"])
             log(f"an order of a job that died while it waited may have been billed: booked at its highest price, Rs {_inr(r):.0f}", "WARN", r.get("episode_id"))
+        if not store().update(TAB, "cid", r["cid"], {"state": word}): continue
         n += 1
     return n

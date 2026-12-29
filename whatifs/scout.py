@@ -1,7 +1,7 @@
 """The weekly tool scout: new models, prices and deprecations from the fal catalog and Artificial Analysis. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, math
-from whatifs.core import S, log, store, iso, now_utc, set_setting, env, FAKE, scrub
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting, env, FAKE, scrub
 
 FAL = "https://api.fal.ai/v1"
 AA = "https://artificialanalysis.ai/api/v2"
@@ -173,10 +173,48 @@ def bakeoff_refresh(st, n=3, clip_s=5):
     if not keep or (ms == str(S("BAKEOFF_CLIP_MODELS") or "") and ps == str(S("BAKEOFF_CLIP_PRICES") or "")): return []
     set_setting("BAKEOFF_CLIP_MODELS", ms); set_setting("BAKEOFF_CLIP_PRICES", ps); return [k for k, _ in keep]
 
+def makers_week(cat=None):
+    """JOB 66 part 3 (c, g): both clip makers of the story films looked up on fal's own list, free. An announced end is told once; a maker that answered 'gone'
+    and is listed again is forgotten (filmmodels.clip_back), and it is asked again in no other way. A NEWER clip model of either maker on fal's list is one
+    plain line for each version - never used by itself: a clip maker is chosen by looking at its clips. Never raises."""
+    from whatifs import filmmodels as FMD, notify as NT, samplekinds as SK
+    out = {}
+    try:
+        ids = {SK.KINDS[k]["model"]: k for k in FMD._makers()}
+        for mid, s in fal_status(list(ids)).items():
+            k = ids[mid]; out[k] = s
+            if s == "active": FMD.clip_back(k)
+            elif s != "missing":
+                NT.send("text_model_new", f"fal says the clip maker {FMD._name(k)} is {s}: the day it stops, your films' clips are made by the other maker by themselves. Nothing for you to do.",
+                        default="the other maker takes over by itself", dedupe_key=f"clip_ending|{k}|{s}")
+        from whatifs import eleven as EL, looks as LK                    # JOB 66 part 4: the pinned voice model of the story films, on the same list
+        eng, ver = LK.VOICE_KINDS.get(LK.voice_pick()[0]) or ("", None)
+        if eng == "eleven":
+            v = EL.TTS["turbo" if ver == "turbo" else "v4"]; s = fal_status([v]).get(v, "active"); out["voice"] = s
+            if s != "active": FMD.voice_ended(v, s)
+        cat = fal_catalog() if cat is None else cat; dates = {m.get("endpoint_id"): str((m.get("metadata") or {}).get("date") or "") for m in cat}
+        for mid, k in ids.items():
+            mine = dates.get(mid, "")
+            for m in cat:
+                e, md = str(m.get("endpoint_id") or ""), m.get("metadata") or {}
+                if e == mid or not e.startswith(mid.split("/")[0] + "/") or str(md.get("status") or "active") != "active" or (mine and str(md.get("date") or "") <= mine): continue
+                NT.send("clip_family_new", f"The clip maker {FMD._name(k)} has a newer clip model on fal ({md.get('display_name') or e}). Nothing changes: your films keep the clips of the model they "
+                        "use now, until its clips are looked at. Nothing for you to do.", default="nothing changes", dedupe_key=f"newer_clip|{e}")
+                out.setdefault("newer", []).append(e)
+    except Exception as e: log(f"the clip makers were not looked up on fal's list ({scrub(e)[:120]})", "WARN")
+    return out
+
+SCOUT_AGAIN_H = 6
+
 def weekly(now=None):
-    now = now or now_utc()
-    if not S("SCOUT_ON", bool) or str(S("SCOUT_LAST") or "")[:10] == now.strftime("%Y-%m-%d") or now.weekday() != S("SCOUT_WEEKDAY", int): return {}
-    set_setting("SCOUT_LAST", iso(now)); res = {"new": [], "deprecated": []}
+    """The week's look on SCOUT_WEEKDAY. It is stamped done (SCOUT_LAST) only after it worked (22 Dec 2026 patch, joined to today's code); one that failed
+    is tried again SCOUT_AGAIN_H hours later, on the days after too (a stamp older than a week is due on any day, so a week with no Wednesday tick is
+    not lost)."""
+    now = now or now_utc(); last, tried = parse_iso(str(S("SCOUT_LAST") or "")), parse_iso(str(S("SCOUT_TRIED_AT") or ""))
+    if not S("SCOUT_ON", bool) or str(S("SCOUT_LAST") or "")[:10] == now.strftime("%Y-%m-%d"): return {}
+    if now.weekday() != S("SCOUT_WEEKDAY", int) and not (last and (now - last).days >= 7): return {}
+    if tried and 0 <= (now - tried).total_seconds() < SCOUT_AGAIN_H * 3600: return {}
+    set_setting("SCOUT_TRIED_AT", iso(now)); res = {"new": [], "deprecated": []}
     try:
         st = store(); seen = {r.get("endpoint_id") for r in st.rows("Tool_Scout")}
         for i, s in fal_status(used_endpoints()).items():
@@ -199,10 +237,11 @@ def weekly(now=None):
                 from whatifs import notify as NT
                 NT.send("scout_price", f"Price update: {hero} now costs ${real5:.3f} per 5-second scene (the cost model said ${cur:.3f}). The budget plan now uses "
                         "the real price.", [("OK", "OK")], tier="digest", default="ok", expires_h=72, dedupe_key=f"price|{hero}|{real5}")
-        cats = categories()                                                    # PR11 G3b: SCOUT_CATEGORIES (default image-to-video = today's one read)
+        cats = categories(); whole = None                                      # PR11 G3b: SCOUT_CATEGORIES (default image-to-video = today's one read)
         for cn in cats:
             one = cn == "image-to-video"; seen |= set(res["new"]); before = len(res["new"])
-            cat = [m for m in (fal_catalog() if one else fal_catalog(cn)) if m.get("endpoint_id") not in seen]
+            got = fal_catalog() if one else fal_catalog(cn); whole = got if one else whole
+            cat = [m for m in got if m.get("endpoint_id") not in seen]
             prices = fal_prices([m["endpoint_id"] for m in cat]); aa = aa_ranking() if one else aa_ranking(cn); rows = []
             for m in cat:
                 md = m.get("metadata") or {}; p = prices.get(m["endpoint_id"], {})
@@ -212,7 +251,9 @@ def weekly(now=None):
                              "note": ("Data: Artificial Analysis" if elo else "") if one else vs_price(cn, p, elo)})
             if rows: st.append("Tool_Scout", rows); res["new"] += [r["endpoint_id"] for r in rows]      # desk ruling S4: one Sheet write a category, all its rows
             if len(res["new"]) > before: log(f"tool scout: {len(res['new']) - before} new {cn} model(s) logged in Tool_Scout")
+        makers_week(whole)                                                     # JOB 66 part 3: both clip makers of the story films, on the list just read
         if cats != ["image-to-video"]: res["bakeoff"] = bakeoff_refresh(st)
+        set_setting("SCOUT_LAST", iso(now)); set_setting("SCOUT_TRIED_AT", "")      # last: done only when it worked
     except Exception as e: log(f"tool scout skipped: {scrub(e)[:160]}", "WARN")
     from whatifs import eleven as EL; EL.newer()                               # ONE VOICE: a newer version of the voice model is told, never used
     return res

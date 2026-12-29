@@ -81,3 +81,9 @@ def test_the_evening_of_31_december_gives_no_second_short_and_takes_none_from_ja
     assert "made today" in ask(T("2026-12-31 23:00"))[1] and "made today" in ask(T("2027-01-01 06:00"))[1]
     ok, why = ask(T("2027-01-01 18:31")); assert "made today" not in why and "this month" not in why, why
     assert G.shorts_plan(T("2027-01-01 18:31")) == 10 and SH.made_this_month() == 0
+
+
+@pytest.fixture(autouse=True)
+def tops(setting):
+    """26 Dec 2026: the month's tops are now 20 and 20 (COMIC_FILMS_MONTH, SHORTS_BESIDE_LONG). These tests read the money left beside a top, so they plant the 12 and 10 they were written with."""
+    setting("COMIC_FILMS_MONTH", "12"); setting("SHORTS_BESIDE_LONG", "10")
