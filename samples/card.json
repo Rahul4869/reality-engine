@@ -1,0 +1,88 @@
+{
+ "card_id": "voice-film-one-c5",
+ "step": "voices",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "na1",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3,
+   "chars": 98,
+   "fp": "c85f6ecb1d76110e5d7eac7406fda8bacc13e79c1b9062c76120a6269514c019"
+  },
+  {
+   "key": "ha1",
+   "kind": "voice_el_v4",
+   "voice": "ktkP7Nsj67dw2zcplQYt",
+   "stability": 0.3,
+   "chars": 28,
+   "fp": "e3a2d546001c192a5e3d9f8b7b6eaf36336389fd0f5957c506922623dfa70538"
+  },
+  {
+   "key": "na2",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3,
+   "chars": 279,
+   "fp": "fbc8a41287020d98ef115dd131f14bd9febf1ae3051940752bfbd8c18936a806"
+  },
+  {
+   "key": "na3",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3,
+   "chars": 350,
+   "fp": "1fba88ead88c1943f3269da5a7add560fe70cc4a17de801cb106809fef3c456e"
+  },
+  {
+   "key": "ha2",
+   "kind": "voice_el_v4",
+   "voice": "ktkP7Nsj67dw2zcplQYt",
+   "stability": 0.3,
+   "chars": 37,
+   "fp": "d981850741d12c70505090194bf96a0ff125752d3b34254b0e262cb8dae8bcb5"
+  },
+  {
+   "key": "na4",
+   "kind": "voice_el_v4",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3,
+   "chars": 370,
+   "fp": "1116c30d8421c18ff5cb625648285670314d08a1c36f31cdb4ddcc988014d619"
+  },
+  {
+   "key": "nb1",
+   "kind": "voice_el_v4",
+   "voice": "8dEUmyPMdDdK91vboYih",
+   "stability": 0.3,
+   "chars": 98,
+   "fp": "de39f85b4813e220da4a209d9d42d361b31e3f975082b3db07c28df2538cdb5d"
+  },
+  {
+   "key": "nb2",
+   "kind": "voice_el_v4",
+   "voice": "8dEUmyPMdDdK91vboYih",
+   "stability": 0.3,
+   "chars": 279,
+   "fp": "cf658ecb5dd4ac2715accb4f773431c26f670772396cd18c49c0a57a652d51da"
+  },
+  {
+   "key": "nb3",
+   "kind": "voice_el_v4",
+   "voice": "8dEUmyPMdDdK91vboYih",
+   "stability": 0.3,
+   "chars": 350,
+   "fp": "525b8229df096fce4dad23ea1d6680c0d8f4fcb31eb968219b2d3979fa339d8a"
+  },
+  {
+   "key": "nb4",
+   "kind": "voice_el_v4",
+   "voice": "8dEUmyPMdDdK91vboYih",
+   "stability": 0.3,
+   "chars": 370,
+   "fp": "76f3588bcd89cc89046597f06fd9da57a63ece62711dcd59af97b640f2aaf4f2"
+  }
+ ],
+ "locked": true
+}
