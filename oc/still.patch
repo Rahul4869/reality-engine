@@ -1,0 +1,687 @@
+diff --git a/tests/test_lastreply_27dec.py b/tests/test_lastreply_27dec.py
+new file mode 100644
+index 0000000..b49dc63
+--- /dev/null
++++ b/tests/test_lastreply_27dec.py
+@@ -0,0 +1,63 @@
++"""THE LAST REPLY IS SEEN (27 Dec 2026): the last line a person says keeps its picture for its whole length and 0.6 s more, at least 1.5 s, taken from the narrator pictures after it. Made-up rows and clock; no drawing."""
++from whatifs import comicstage as CG
++
++def row(line_i, who="hero", size="face", on="hero", action="talk"):
++    return {"line": line_i, "word": 0, "kind": "scene", "place": "kitchen", "set": "kitchen", "light": "day",
++            "camera": {"view": "front", "on": on, "size": size, "move": "still"},
++            "who": [{"person": who, "spot": "left", "to_spot": None, "action": action, "target": None, "faces": "you", "face": "calm", "holds": None}],
++            "things": [], "insert": None, "beats": [], "wants": "he answers", "sound": ""}
++
++def clock():
++    """Narrator 0-4 s, hero's one-word reply 4.0-4.3 s, narrator 4.3-12 s; one word a second."""
++    words, lines = [], []
++    spans = [(0.0, 4.0, ""), (4.0, 4.3, "hero"), (4.3, 8.3, ""), (8.3, 12.0, "")]
++    for t0, t1, who in spans:
++        first = len(words)
++        if who:
++            words.append({"w": "No", "t0": t0, "t1": t1})
++        else:
++            n = round(t1 - t0)
++            for k in range(n):
++                words.append({"w": "word", "t0": round(t0 + k * (t1 - t0) / n, 3), "t1": round(t0 + (k + 1) * (t1 - t0) / n, 3)})
++        lines.append({"first": first, "last": len(words) - 1, "who": who})
++    return {"words": words, "lines": lines}
++
++def rows(**kw):
++    return [row(0, action="idle"), row(1, **kw), row(2, action="idle"), row(3, action="idle")]
++
++def test_the_reply_is_seen_for_its_length_and_more_without_a_longer_film():
++    p = CG.paper(rows(), clock(), 0)
++    assert p["frames"] == 300
++    s = p["shots"][1]
++    assert s["from"] == 100
++    assert s["to"] - s["from"] >= 38
++    assert s["to"] >= round((4.3 + 0.6) * 25)
++    assert p["shots"][-1]["to"] == 300 and sum(x["to"] - x["from"] for x in p["shots"]) == 300
++    assert p["shots"][2]["from"] == s["to"] and p["shots"][2]["to"] - p["shots"][2]["from"] < round(4.0 * 25)
++    assert not p.get("faults")
++
++def test_a_long_reply_needs_only_the_0_point_6():
++    ck = clock()
++    ck["words"][4]["t1"] = 7.0
++    ck["lines"][1]["last"] = 4
++    for w in ck["words"][5:]:
++        w["t0"] = round(w["t0"] + 2.7, 3); w["t1"] = round(w["t1"] + 2.7, 3)
++    ck["lines"][2] = {"first": 5, "last": 8, "who": ""}
++    ck["lines"][3] = {"first": 9, "last": len(ck["words"]) - 1, "who": ""}
++    p = CG.paper(rows(), ck, 0)
++    s = p["shots"][1]
++    assert s["to"] - s["from"] >= round(3.6 * 25) and p["shots"][-1]["to"] == p["frames"] == round(14.7 * 25)
++
++def test_a_camera_not_on_the_speakers_face_or_chest_is_a_fault():
++    for size, on in (("whole", "hero"), ("room", "hero"), ("waist", "note")):
++        p = CG.paper(rows(size=size, on=on), clock(), 0)
++        assert any("last reply" in f for f in p.get("faults", [])), (size, on, p.get("faults"))
++    for size in ("face", "waist", "eyes"):
++        p = CG.paper(rows(size=size), clock(), 0)
++        assert not any("last reply" in f for f in p.get("faults", [])), (size, p.get("faults"))
++
++def test_no_person_line_means_no_reply_to_hold():
++    ck = clock()
++    for ln in ck["lines"]: ln["who"] = ""
++    p = CG.paper(rows(), ck, 0)
++    assert p["shots"][1]["to"] == round(4.3 * 25) and not p.get("faults")
+diff --git a/tests/test_stillworld_27dec.py b/tests/test_stillworld_27dec.py
+new file mode 100644
+index 0000000..185ccf5
+--- /dev/null
++++ b/tests/test_stillworld_27dec.py
+@@ -0,0 +1,166 @@
++"""STILL WORLD (27 Dec 2026): a row may stop time for everybody but its own actors. Made-up street rows; the pixel tests draw with the stage's own drawer where a browser is."""
++import json, os, pathlib, shutil, subprocess
++import pytest
++from PIL import Image
++from whatifs import comicstage as CG, comicwrite as CW, stagerows as SR, stagewrite as ST
++
++ROOT = pathlib.Path(__file__).resolve().parents[1]
++S = ROOT / "whatifs" / "stage"
++BROWSERS = ("/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", "C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
++
++def line(place, who=""):
++    return CW.read_line({"say": "hero waits here for nina and then goes home now", "who": who, "place": place})
++
++def rooms(*places):
++    return [{"place": p, "set": p} for p in places]
++
++def mkrow(line_i, place, who=None, **kw):
++    spot = SR.spots_of(place)[0]
++    r = {"line": line_i, "word": 0, "kind": "scene", "place": place, "light": "day",
++         "camera": {"view": "front", "on": "hero", "size": "whole", "move": "still"},
++         "who": who or [{"person": "hero", "spot": spot, "to_spot": None, "action": "idle", "target": None, "faces": "you", "face": "calm", "holds": None}],
++         "things": [], "insert": None, "beats": [], "wants": "he waits", "sound": ""}
++    r.update(kw)
++    return r
++
++def normed(line_i, place, **kw):
++    return ST.norm(mkrow(line_i, place, **kw), [line(place)], rooms(place), {"hero", "nina"})
++
++def test_norm_takes_still_world_and_nothing_else():
++    assert normed(0, "street", still_world=True)["still_world"] is True
++    assert "still_world" not in normed(0, "street")
++    assert "still_world" not in normed(0, "street", still_world=False)
++    assert "still_world" not in normed(0, "street", still_world="yes")
++    assert "still_world" in SR.OPTIONAL
++
++def test_the_writer_is_told_what_still_world_means():
++    s = ST.shots_system({"hero", "nina"})
++    assert '"still_world": true = time stands still for everybody and everything but the persons of who that have an action or a walk of their own in this row' in s
++
++def test_the_fault_between_two_still_rows_of_one_scene():
++    lines = [line("street"), line("square"), line("street")]
++    R = rooms("street", "square")
++    people = {"hero", "nina"}
++    a = ST.norm(mkrow(0, "street", still_world=True), lines, R, people)
++    b = ST.norm(mkrow(1, "square", crowd=[{"n": 3, "deed": "walk_by"}]), lines, R, people)
++    c = ST.norm(mkrow(2, "street", still_world=True), lines, R, people)
++    got = ST.faults([a, b, c], lines, people, R)
++    assert any("the world stands still, but row 1 moves" in f for f in got), got
++    b2 = ST.norm(mkrow(1, "square", still_world=True, crowd=[{"n": 3, "deed": "walk_by"}]), lines, R, people)
++    assert not any("the world stands still" in f for f in ST.faults([a, b2, c], lines, people, R))
++    lines2 = [line("street"), line("kitchen"), line("street")]
++    d = ST.norm(mkrow(1, "kitchen", crowd=[]), lines2, [{"place": "kitchen", "set": "kitchen"}] + R, people)
++    assert not any("the world stands still" in f for f in ST.faults([a, d, c], lines2, people, [{"place": "kitchen", "set": "kitchen"}] + R))
++
++def clock(lines):
++    words, out = [], []
++    for who, secs in lines:
++        n = max(1, round(secs))
++        first = len(words)
++        for k in range(n):
++            t0 = words[-1]["t1"] if words else 0.0
++            words.append({"w": "word", "t0": t0, "t1": round(t0 + secs / n, 3)})
++        out.append({"first": first, "last": len(words) - 1, "who": who})
++    return {"words": words, "lines": out}
++
++def walkers():
++    return [{"person": "hero", "spot": "a", "to_spot": "f", "action": "walk", "target": None, "faces": "you", "face": "calm", "holds": None},
++            {"person": "nina", "spot": "e", "to_spot": None, "action": "idle", "target": None, "faces": "you", "face": "calm", "holds": None}]
++
++def street_rows(still, two_cameras=False):
++    ck = clock([("", 2.0), ("", 2.0)] if two_cameras else [("", 4.0)])
++    dog = [{"animal": "dog", "action": "walk", "from": "b", "to": "f"}]
++    kw = {"still_world": True} if still else {}
++    r0 = mkrow(0, "street", who=walkers(), animals=dog, **kw)
++    if two_cameras:
++        r1 = mkrow(1, "street", who=walkers(), animals=dog, camera={"view": "left", "on": "all", "size": "whole", "move": "still"}, **kw)
++        return [r0, r1], ck
++    return [r0], ck
++
++def test_paper_holds_one_moment_for_a_run_and_the_still_people():
++    rows, ck = street_rows(True, two_cameras=True)
++    p = CG.paper(rows, ck, 0)
++    a, b = p["shots"]
++    assert a["still_world"] is True and b["still_world"] is True
++    assert a["still_at"] == b["still_at"] == a["from"]
++    assert a["still_free"] == ["nina"] and b["still_free"] == ["nina"]
++    rows, ck = street_rows(False, two_cameras=True)
++    p = CG.paper(rows, ck, 0)
++    assert all("still_at" not in s and "still_free" not in s for s in p["shots"])
++
++def browser():
++    exe = os.environ.get("CHROME") or next((p for p in BROWSERS if os.path.exists(p)), None)
++    if not shutil.which("node") or not (S / "node_modules" / "three").is_dir() or not exe:
++        pytest.skip("no browser: the drawn still world is NOT checked")
++    return exe
++
++def draw_frames(tmp, name, rows, ck, frames):
++    sheet = CG.paper(rows, ck, 0)
++    for s in sheet["shots"]:
++        for k in ("push", "cam_move", "protect"):
++            s.pop(k, None)
++    folder = tmp / name; folder.mkdir(parents=True, exist_ok=True)
++    jsfile = folder / "paper.json"; out = folder / "frames"
++    jsfile.write_text(json.dumps(sheet), encoding="utf-8")
++    cmd = ["node", str(S / "draw.mjs"), f"paper={jsfile}", f"out={out}", "from=0", f"to={sheet['frames']}",
++           "procs=1", "limit=900", "w=480", "h=270", "at=" + ",".join(str(f) for f in frames)]
++    r = subprocess.run(cmd, capture_output=True, text=True, timeout=900, cwd=str(ROOT))
++    assert r.returncode == 0, (r.stdout + r.stderr)[-1800:]
++    return {f: out / f"f{f:05d}.jpg" for f in frames}
++
++def hero_boxes(paths):
++    """The hero's box in each picture (from his green cardigan: head above it, legs below, a swinging arm in front) and his shadow's box on the ground."""
++    boxes = []
++    for path in paths:
++        im = Image.open(path).convert("RGB"); px = im.load(); w, h = im.size
++        gx, gy = [], []
++        for y in range(h):
++            for x in range(w):
++                r, g, b = px[x, y]
++                if 60 < g < 190 and g > r + 22 and g > b + 30 and r < 175:
++                    gx.append(x); gy.append(y)
++        assert gx, f"no hero cardigan found in {path}"
++        x0, x1, y0, y1 = min(gx), max(gx), min(gy), max(gy); th = y1 - y0; cx = (x0 + x1) / 2
++        feet, top, height = y1 + 1.9 * th, y0 - 1.0 * th, (y1 + 1.9 * th) - (y0 - 1.0 * th)
++        boxes.append((cx - 0.32 * height, cx + 0.55 * height, top, feet + 0.15 * height))
++        boxes.append((cx - 0.95 * height, cx + 0.55 * height, feet - 0.05 * height, feet + 0.42 * height))
++    return boxes
++
++def diffs_outside(a, b):
++    """Changed blocks (a quarter size, so the drawer's ink jitter blends away) inside and outside the hero's boxes."""
++    ia = Image.open(a).convert("RGB").resize((120, 68)); ib = Image.open(b).convert("RGB").resize((120, 68))
++    pa, pb = ia.load(), ib.load()
++    boxes = hero_boxes([a, b])
++    inside = outside = 0
++    for y in range(68):
++        for x in range(120):
++            d = max(abs(int(pa[x, y][c]) - int(pb[x, y][c])) for c in range(3))
++            if d <= 18: continue
++            if any(x0 / 4 <= x <= x1 / 4 and y0 / 4 <= y <= y1 / 4 for x0, x1, y0, y1 in boxes): inside += 1
++            else: outside += 1
++    return inside, outside
++
++@pytest.fixture(scope="module")
++def drawn(tmp_path_factory):
++    browser()
++    tmp = tmp_path_factory.mktemp("stillworld")
++    still_rows, ck = street_rows(True)
++    move_rows, _ = street_rows(False)
++    two_rows, ck2 = street_rows(True, two_cameras=True)
++    return {"still": draw_frames(tmp, "still", still_rows, ck, [25, 75]),
++            "move": draw_frames(tmp, "move", move_rows, ck, [25, 75]),
++            "two": draw_frames(tmp, "two", two_rows, ck2, [25, 49, 51, 99])}
++
++def test_two_seconds_apart_only_the_hero_moves(drawn):
++    inside, outside = diffs_outside(drawn["still"][25], drawn["still"][75])
++    assert inside > 50, inside
++    assert outside <= 3, outside
++
++def test_without_still_world_the_crowd_goes_on_as_before(drawn):
++    inside, outside = diffs_outside(drawn["move"][25], drawn["move"][75])
++    assert outside > 20, outside
++
++def test_two_cameras_hold_the_same_moment(drawn):
++    for a, b in ((25, 49), (51, 99)):
++        inside, outside = diffs_outside(drawn["two"][a], drawn["two"][b])
++        assert outside <= 3, (a, b, outside)
+diff --git a/tests/test_tears_27dec.py b/tests/test_tears_27dec.py
+new file mode 100644
+index 0000000..8185124
+--- /dev/null
++++ b/tests/test_tears_27dec.py
+@@ -0,0 +1,69 @@
++"""EYES THAT CRY (27 Dec 2026): pupils stay there while tears run, the drop is one small drop, a dry face is untouched. Node runs face.js's own sums."""
++import json, pathlib, shutil, subprocess
++import pytest
++
++ROOT = pathlib.Path(__file__).resolve().parents[1]
++S = ROOT / "whatifs" / "stage"
++
++def js(body, **data):
++    if not shutil.which("node"): pytest.skip("node is not installed")
++    code = (f"const FC = await import({json.dumps((S / 'face.js').as_uri())});"
++            f" const MO = await import({json.dumps((S / 'mouth.js').as_uri())});"
++            f" const D = {json.dumps(data)}; const out = await (async () => {{ {body} }})(); console.log(JSON.stringify(out))")
++    r = subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, timeout=120, cwd=str(S))
++    assert r.returncode == 0, (r.stderr + r.stdout)[-1500:]
++    return json.loads(r.stdout.strip().splitlines()[-1])
++
++def test_pupils_are_there_at_every_tenth_of_a_cry():
++    got = js(r"""
++      const F = {ex: 0.0655, ey: 0.212, er: 1, eh: 1, pr: 1};
++      const rows = [];
++      for (const base of ['happy', 'calm', 'laugh', 'sad', 'cry', 'angry']) {
++        for (let i = 1; i <= 10; i++) {
++          const u = i / 10, f = FC.cryWith(base, u);
++          rows.push({base, u, tear: f.tear, pr: f.pr, smile: f.c,
++                     left: FC.pupilShare(f, F, 1), right: FC.pupilShare(f, F, -1),
++                     wm: FC.tearDrop(f, F, 1).w, hm: FC.tearDrop(f, F, 1).h, eye: FC.tearDrop(f, F, 1).eye,
++                     y0: FC.tearDrop(f, F, 1).y0, y1: FC.tearDrop(f, F, 1).y1});
++        }
++      }
++      return rows;
++    """)
++    for r in got:
++        assert r["pr"] >= 0.8, r
++        assert r["left"] >= 0.8 and r["right"] >= 0.8, r
++        assert r["wm"] <= 0.35 * r["eye"] and r["hm"] <= 0.35 * r["eye"], r
++    by_u = {}
++    for r in got:
++        if r["base"] == "happy": by_u[r["u"]] = r
++    ys = [by_u[round(i / 10, 1)]["y1"] for i in range(1, 11)]
++    assert all(b <= a for a, b in zip(ys, ys[1:])), ys
++    assert ys[-1] < ys[0]
++
++def test_the_cry_preset_itself_keeps_the_pupils():
++    got = js("const f = FC.FACES.cry; return {tear: f.tear, safe: FC.tearSafe(f), left: FC.pupilShare(f, {}, 1), right: FC.pupilShare(f, {}, -1)};")
++    assert got["tear"] == 1 and got["safe"]["apL"] >= 0.72 and got["safe"]["apR"] >= 0.72 and got["safe"]["pr"] >= 0.8
++    assert got["left"] >= 0.8 and got["right"] >= 0.8
++
++def test_cry_with_the_feeling_glad_keeps_the_smile():
++    got = js(r"""
++      const happy = FC.FACES.happy, f = FC.cryWith('happy', 0.6);
++      const said = {list: [[0, 'E'], [0.5, 'M']], words: [{w: 'no', a: 0, b: 0.5, stress: 1}], end: 0.5};
++      const talked = MO.talkFace(f, said, 0.1);
++      return {c: f.c, w: f.w, happyC: happy.c, happyW: happy.w, tear: f.tear,
++              talkTear: talked.tear, talkLeft: FC.pupilShare(talked, {}, 1), talkRight: FC.pupilShare(talked, {}, -1)};
++    """)
++    assert got["c"] == got["happyC"] and got["w"] == got["happyW"]
++    assert got["tear"] == 0.6 and got["talkTear"] == 0.6
++    assert got["talkLeft"] >= 0.8 and got["talkRight"] >= 0.8
++
++def test_a_dry_face_is_not_changed_by_one_number():
++    names = ["calm", "happy", "sad", "angry", "surprised", "sly", "laugh", "blink"]
++    got = js("return D.names.map(n => { const a = FC.faceOf(n), b = FC.tearSafe(a); return Object.keys(a).every(k => a[k] === b[k]) && Object.keys(b).every(k => a[k] === b[k]); });", names=names)
++    assert got == [True] * len(names)
++
++def test_the_drop_is_drawn_from_the_small_drop_and_the_deed_cry_sets_it():
++    src = (S / "face.js").read_text(encoding="utf-8")
++    assert "tearDrop(f" in src and src.index("tearDrop(f") > src.index("drawFace")
++    paper = (S / "paper.js").read_text(encoding="utf-8")
++    assert "cryWith" in paper
+diff --git a/whatifs/comicstage.py b/whatifs/comicstage.py
+index fdb40cd..4832090 100644
+--- a/whatifs/comicstage.py
++++ b/whatifs/comicstage.py
+@@ -8,7 +8,7 @@ from whatifs import comicshots as CS, stagerows as SR
+ from whatifs.core import S
+ 
+ STAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stage")
+-LAST = {"drawn": [], "kept": [], "notes": [], "rows": {}, "lacks": {}}      # what the last film() did: the scenes it drew, the scenes it found made, what it noted, the drawer's note of each row, the places and spots a scene lacked (by its first row)
++LAST = {"drawn": [], "kept": [], "notes": [], "rows": {}, "lacks": {}, "faults": []}      # what the last film() did: the scenes it drew, the scenes it found made, what it noted, the drawer's note of each row, the places and spots a scene lacked (by its first row), the paper's faults
+ 
+ SHAPE = "scale=in_range=full:out_range=limited,format=yuv420p,setparams=colorspace=unknown"      # a JPEG is full range; the other pieces of a film are not, and they are joined as they are
+ scenes = CS.scenes      # [[row indices]]: the rows in a row with one place
+@@ -18,6 +18,80 @@ class NotDrawn(RuntimeError):
+     """The stage could not draw it; the words say why."""
+ 
+ 
++LAST_REPLY_AFTER_S, LAST_REPLY_MIN_S = 0.6, 1.5      # the last line a person says stays on his face for its whole length and so much more, at least that long in all
++STILL_WATCH = ("idle", "listen", "sit")      # who only does this has no deed or walk of his own in a still world
++
++
++def _still_free(row):
++    """The persons of who with no action or walk of their own in this row: in a still world they hold the one moment."""
++    who = row.get("who") or []; beats = row.get("beats") or []
++    out = []
++    for i, p in enumerate(who):
++        if not isinstance(p, dict) or not p.get("person"): continue
++        own = bool(p.get("to_spot") and p.get("to_spot") != p.get("spot")) or p.get("action") not in (None, *STILL_WATCH)
++        own = own or any(isinstance(b, dict) and b.get("who") == i and b.get("action") not in (None, *STILL_WATCH) for b in beats)
++        if not own: out.append(p["person"])
++    return out
++
++
++def _last_line(clock):
++    """(line, who, t0, t1) of the last line of the film that a person says, else None."""
++    words = clock.get("words") or []; best = None
++    for i, ln in enumerate(clock.get("lines") or []):
++        who = ln.get("who"); f, l = ln.get("first"), ln.get("last")
++        if not who or not isinstance(f, int) or not isinstance(l, int) or not 0 <= f <= l < len(words): continue
++        t0, t1 = float(words[f]["t0"]), float(words[l]["t1"])
++        if t1 > t0: best = (i, str(who), t0, t1)
++    return best
++
++
++def _reply(rows, clock, fps, sp):
++    """What the last reply needs: its line, speaker, the second it must be seen to and its shot; a fault when that shot is not on the speaker's face (face or waist on him, eyes counts as nearer than face)."""
++    got = _last_line(clock)
++    if not got or not sp: return None
++    li, who, t0, t1 = got; need = max(t1 + LAST_REPLY_AFTER_S, t0 + LAST_REPLY_MIN_S)
++    a, b = t0 * fps, t1 * fps
++    seen = []
++    for i, r in enumerate(rows):
++        if i >= len(sp) or not isinstance(r, dict) or r.get("kind") == "insert": continue
++        if sp[i][0] < b and sp[i][1] > a and any(isinstance(p, dict) and str(p.get("person") or "").lower() == who.lower() for p in r.get("who") or []): seen.append(i)
++    if not seen:
++        at = next((i for i, (x, y) in enumerate(sp) if x <= (a + b) / 2 < y), min(len(sp) - 1, max(0, int((a + b) / 2 / fps))))
++        return {"line": li, "who": who, "t0": t0, "t1": t1, "need_end": need, "row": at,
++                "fault": f"row {at}: the last reply by {who} is not seen on {who}'s face (no shot of the speaker under it)"}
++    target = seen[-1]; r = rows[target]; cam = r.get("camera") or {}; on, size = str(cam.get("on") or ""), cam.get("size")
++    fault = None
++    if size not in ("eyes", "face", "waist") or not (on == "all" or on.lower() == who.lower()):
++        fault = f"row {target}: the last reply by {who} is not seen on {who}'s face (camera {size} on {on or 'all'}; need face or waist on {who})"
++    return {"line": li, "who": who, "t0": t0, "t1": t1, "need_end": need, "row": target, "fault": fault}
++
++
++def last_reply_info(rows, clock, fps=SR.FPS):
++    """The last reply's needs and fault (comicstage._reply over the shots as first spanned)."""
++    return _reply(rows, clock, fps, CS.spans(rows, clock, fps))
++
++
++def _spans(rows, clock, fps=SR.FPS):
++    """(spans, reply): the shots' frames, with the last reply held on its speaker: seconds are taken from the shots after it (the narrator's lines there), never added to the film."""
++    sp = [list(x) for x in CS.spans(rows, clock, fps)]; info = _reply(rows, clock, fps, sp)
++    if not info or info["row"] is None or info["row"] >= len(sp): return [tuple(x) for x in sp], info
++    import math
++    target = info["row"]; delta = int(math.ceil((info["need_end"] - sp[target][1] / fps) * fps - 1e-9))
++    if delta <= 0: return [tuple(x) for x in sp], info
++    durations = [y - x for x, y in sp]; left = delta
++    for leave in (round(0.5 * fps), 1):
++        for j in range(target + 1, len(sp)):
++            if left <= 0: break
++            take = min(left, max(0, durations[j] - leave)); durations[j] -= take; left -= take
++        if left <= 0: break
++    if left < delta:
++        durations[target] += delta - left; at = sp[0][0]
++        for j in range(len(sp)):
++            sp[j] = [at, at + durations[j]]; at += durations[j]
++        info = dict(info, **{"from": sp[target][0], "to": sp[target][1]})
++    return [tuple(x) for x in sp], info
++
++
+ def _rare_eyes(rows, sp, fps):
+     """The rows as they are drawn: a shot of the eyes within two minutes of the last one becomes a face. The rows given stay as they are."""
+     out, last = [], None
+@@ -58,7 +132,7 @@ def push_size(n, fps=SR.FPS):
+ def pushes(rows, clock, fps=SR.FPS):
+     """{row: (first frame, frame after the last)} of the slow push in, laid by code on PUSH_SHARE of the shots (a moment typed by hand has a camera of its own and is not counted): first where the picture would
+     stand dead (_dead), the rest spread evenly over those that may have one: not while words or a number are read beside a person, not in a held picture, not in the last picture, not where the camera moves already."""
+-    sp = CS.spans(rows, clock, fps); held = [(round(x * fps), round(y * fps)) for x, y in clock.get("held") or []]; free, sure = {}, {}
++    sp = _spans(rows, clock, fps)[0]; held = [(round(x * fps), round(y * fps)) for x, y in clock.get("held") or []]; free, sure = {}, {}
+     held += [(x, y) for r, (a, b) in zip(rows, sp) for x, y, _who in protected(r, a, b, fps)]      # no push in a protected hold either
+     for i, (r, (a, b)) in enumerate(zip(rows, sp)):
+         thing = not r.get("who") and r.get("kind") != "insert" and not r.get("insert")
+@@ -121,7 +195,7 @@ def moves(rows, clock, fps=SR.FPS):
+     3. draw_back (pay/answer/turning hurt, 1.2-2s pull back from face/thing, <=1 per 60s);
+     4. turn_round (climax or warm/wonder >3s, 10-16 deg arc, <=3 per film).
+     Never overrides an explicit camera.move, never touches own rows, never while words/numbers are read, never two moves in one row."""
+-    sp = CS.spans(rows, clock, fps)
++    sp = _spans(rows, clock, fps)[0]
+     cut_guard = round(CUT_GUARD_S * fps)
+     out = {}
+     last_punch_s = None
+@@ -188,7 +262,7 @@ def pushed_share(rows, clock, fps=SR.FPS):
+ 
+ def paper(rows, clock, k, fps=SR.FPS):
+     """What the drawer needs of scene k. Frames are rounded on the film's clock and then counted from the scene's first, so the scenes add up to the film's length exactly."""
+-    g = scenes(rows)[k]; sp = CS.spans(rows, clock, fps); rows = [SR.clean(r) for r in _rare_eyes(rows, sp, fps)]; a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
++    g = scenes(rows)[k]; sp, reply = _spans(rows, clock, fps); rows = [SR.clean(r) for r in _rare_eyes(rows, sp, fps)]; a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
+     shots = [dict(rows[i], row=i, **{"from": sp[i][0] - a, "to": sp[i][1] - a}) for i in g]
+     for s in shots:      # a thing under another name is the stage's thing (stagerows.thing_name, as stagewrite.norm reads it): a row drawn straight, without the writer's norm, is read the same
+         if isinstance(s.get("things"), list): s["things"] = [dict(t, what=SR.thing_name(t.get("what"))) if isinstance(t, dict) else t for t in s["things"]]
+@@ -215,6 +289,14 @@ def paper(rows, clock, k, fps=SR.FPS):
+         if pending is not None: s["from"] = pending; pending = None
+         kept.append(s)
+     if kept: shots = kept
++    n = 0
++    while n < len(shots):      # a run of still_world shots holds one moment: still_at is the run's first frame, the same from shot to shot, whichever camera looks
++        if shots[n].get("still_world") is not True: n += 1; continue
++        m = n
++        while m < len(shots) and shots[m].get("still_world") is True: m += 1
++        for s in shots[n:m]:
++            s["still_at"] = shots[n]["from"]; s["still_until"] = shots[m - 1]["to"]; s["still_free"] = _still_free(s)
++        n = m
+     for n, s in enumerate(shots):      # the protected holds (shot.js paused); a whip's four frames stay the camera's
+         turns_in = 4 if (s.get("camera") or {}).get("join") else 0
+         turns_out = 4 if ((shots[n + 1].get("camera") or {}).get("join") if n + 1 < len(shots) else s.get("whip_out")) else 0
+@@ -224,7 +306,12 @@ def paper(rows, clock, k, fps=SR.FPS):
+     for w, ln in zip(clock.get("words") or [], CS._line_of(clock)):
+         who = None if ln is None else clock["lines"][ln].get("who")      # the narrator has no name here: he moves no mouth
+         if who and w["t1"] > t0 and w["t0"] < t1: said.append({"who": who, "w": w.get("w") or "", "t0": round(max(w["t0"], t0) - t0, 3), "t1": round(min(w["t1"], t1) - t0, 3)})
+-    return {"fps": fps, "place": rows[g[0]].get("set") or rows[g[0]].get("place"), "frames": b - a, "t0": t0, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0, **SR.life([rows[i] for i in g])}      # its "crowd" stands in every shot that has none of its own (people_crowd.js)
++    out = {"fps": fps, "place": rows[g[0]].get("set") or rows[g[0]].get("place"), "frames": b - a, "t0": t0, "shots": shots, "said": said, "leads": 1 if S("LIGHT_LEADS_ON", bool) else 0, **SR.life([rows[i] for i in g])}      # its "crowd" stands in every shot that has none of its own (people_crowd.js)
++    if reply and reply["row"] in g:
++        out["last_reply"] = {"line": reply["line"], "who": reply["who"], "row": reply["row"], "t0": reply["t0"], "t1": reply["t1"],
++                             "need_end": round(reply["need_end"], 3), "from": sp[reply["row"]][0], "to": sp[reply["row"]][1]}
++        if reply.get("fault"): out["faults"] = [reply["fault"]]
++    return out
+ 
+ 
+ def ready():
+@@ -324,10 +411,13 @@ def film(rows, places, clock, out, lib=None, fps=SR.FPS, procs=None, notes=None,
+     machine k of n are drawn, nothing is joined and "" comes back. places and lib are not needed here (the rooms are the stage's own); they keep comicshots.film's call."""
+     sz = () if not size or tuple(size) == (1920, 1080) else tuple(size)
+     notes = notes if notes is not None else []; parts = out + ".scenes"; os.makedirs(parts, exist_ok=True)
+-    LAST.update(drawn=[], kept=[], notes=notes, rows={}, lacks={})
++    LAST.update(drawn=[], kept=[], notes=notes, rows={}, lacks={}, faults=[])
+     papers = [paper(rows, clock, k, fps) for k in range(len(scenes(rows)))]; names = files(rows, clock, fps, size=sz); paths = [os.path.join(parts, n) for n in names]
+     mine = range(len(papers)) if share is None else shares(rows, clock, share[1], fps)[share[0]]
+     for k, (p, path) in enumerate(zip(papers, paths)):      # one after another: draw.mjs itself uses two browsers
++        for f in p.get("faults") or []:
++            if f not in LAST["faults"]: LAST["faults"].append(f)
++            if f not in notes: notes.append(f)
+         if k not in mine: continue
+         if os.path.isfile(path): LAST["kept"].append(k)
+         else:
+diff --git a/whatifs/stage/face.js b/whatifs/stage/face.js
+index 3621543..f0e1706 100644
+--- a/whatifs/stage/face.js
++++ b/whatifs/stage/face.js
+@@ -14,7 +14,7 @@ export const FACES = {
+   grin: e({ ap: [0.98, 1.10], sq: [0.50, 0.34], bi: [-0.004, 0.020], bo: [0.006, 0.018], w: 0.056, c: 0.85, s: 0.25, o: 0.36, t: 1, ch: 1, my: 0.004 }),
+   surprised: e({ ap: [1.46, 1.40], sq: 0, pr: 0.80, bi: [0.028, 0.034], bo: [0.021, 0.029], w: 0.0285, o: 0.59, r: 1, my: -0.004 }),
+   sad: e({ ap: [0.78, 0.84], sq: 0.12, bi: [0.021, 0.023], bo: [-0.006, -0.004], nx: 0.003, w: 0.040, c: -0.62, s: -0.1 }),
+-  cry: e({ ap: [0.24, 0.32], sq: 0.45, bi: [0.024, 0.027], bo: [-0.006, -0.002], nx: 0.004, w: 0.048, c: -0.75, o: 0.34, t: 0.6, tear: 1 }),
++  cry: e({ ap: [0.82, 0.86], sq: 0.12, pr: 0.9, bi: [0.024, 0.027], bo: [-0.006, -0.002], nx: 0.004, w: 0.048, c: -0.75, o: 0.34, t: 0.6, tear: 1 }),
+   angry: e({ ap: [0.94, 0.88], sq: 0.34, pr: 0.92, bi: [-0.024, -0.021], bo: [0.006, 0.004], nx: 0.005, w: 0.049, c: -0.45, s: -0.15, mp: 1 }),
+   scared: e({ ap: [1.40, 1.46], sq: 0, pr: 0.66, bi: [0.034, 0.038], bo: [0.012, 0.016], nx: 0.003, w: 0.047, c: -0.50, o: 0.56, r: 0.2, t: 0.8, sweat: 1 }),
+   sly: e({ ap: [0.72, 0.98], sq: [0.30, 0.12], bi: [-0.012, 0.012], bo: [-0.002, 0.016], s: 0.65, c: 0.12, w: 0.043, ch: 0.35 }),
+@@ -37,6 +37,20 @@ export const BLINK = 5 / 25;
+ export function closure(x) { if (!(x > 0 && x < 5)) return 0; const i = Math.floor(x), u = x - i, u2 = u * u, u3 = u2 * u; return clamp((2 * u3 - 3 * u2 + 1) * BL[i] + (u3 - 2 * u2 + u) * TA[i] + (3 * u2 - 2 * u3) * BL[i + 1] + (u3 - u2) * TA[i + 1]); }
+ export const face = (a, b, k) => mix(get(a), get(b ?? a), k ?? 0);
+ // the simple talking mouth: u 0..1 inside the word being said, loud 0..1. Letter by letter: mouth.js
++// TEARS: in every face that carries tears the pupils stay there: the lids never shut past 0.85 of the usual opening, the cheek never pushes the lower lid above 0.12 and the pupil is never under 0.85 of its size. A face without tears is returned number for number as it was.
++export function tearSafe(f) { const b = get(f); if (!(b.tear > 0.05)) return { ...b }; return { ...b, apL: Math.max(b.apL || 0, 0.85), apR: Math.max(b.apR || 0, 0.85), sqL: Math.min(b.sqL || 0, 0.12), sqR: Math.min(b.sqR || 0, 0.12), pr: Math.max(b.pr || 1, 0.85) }; }
++// the tear of a crying deed laid over a face of its own: the feeling (its mouth, its smile) stands, the tears run down as u goes 0 to 1 over the deed
++export function cryWith(base, u = 1) { const b = get(base), t = clamp(u ?? 1); return tearSafe({ ...b, tear: t, nx: Math.max(b.nx || 0, (FACES.cry.nx || 0) * Math.min(1, t * 1.5)) }); }
++// how much of the iris the two lids leave in sight at the pupil's place (the same sum drawFace marks): 1 = the whole iris, 0 = covered
++export function pupilShare(f, F = {}, s = 1) { const b = tearSafe(f), FF = { ex: 0.0655, ey: 0.212, er: 1, eh: 1, pr: 1, cant: 0, ...F }, E = eyeShape(b, FF, s), { cx, cy, up, lo, k } = E; if (k >= 0.97) return 0;
++  const er = FF.er || 1, ir = 0.0196 * er * lerp(1, (b.pr || 1) * (FF.pr || 1), 0.55), X = cx + (b.px || 0) * 0.0255 * er; let Y = cy - 0.0005 + (b.py || 0) * 0.0215 * er;
++  const run = c => Array.from({ length: 17 }, (_, i) => at3(c, i / 16)), U = run(up), Lw = run(lo), lidAt = c => { for (let i = 1; i < c.length; i++) { const a = c[i - 1], q = c[i]; if ((X - a[0]) * (X - q[0]) <= 0) return lerp(a[1], q[1], (X - a[0]) / ((q[0] - a[0]) || 1)); } return c[8][1]; };
++  const yu = lidAt(U) - 0.0064 * (FF.lash ? 1.32 : 1) * 0.4, yl = lidAt(Lw) + 0.0012;
++  if (b.dn && k < 0.5) Y = lerp(Y, clamp(Y, yl - ir + 0.96 * ir, Math.max(yu + ir - 0.96 * ir, yl - 0.04 * ir)), b.dn);
++  return clamp((Math.min(yu, Y + ir) - Math.max(yl, Y - ir)) / (2 * ir)); }
++// the one small drop on a cheek: its top runs from under the lower lid down toward the mouth as the tear goes 0 to 1; never wider or taller than 0.35 of the eye's width
++export function tearDrop(f, F = {}, s = 1) { const b = tearSafe(f), FF = { ex: 0.0655, ey: 0.212, er: 1, eh: 1, ...F }, E = eyeShape(b, FF, s), { cx, cy, rx, D } = E, u = clamp(b.tear || 0), h = 0.55 * rx, top0 = cy - D + 0.002, top1 = Math.min(top0, 0.076 + (FF.my || 0) + 0.02 + h), y0 = lerp(top0, top1, u);
++  return { x: cx + s * rx * 0.25, y0, y1: y0 - h, w: 0.32 * rx, h, eye: 2 * rx, u }; }
+ export function speak(f, u, loud = 0.6) {
+   if (!(u > 0 && u < 1) || loud <= 0) return f; const b = get(f), n = Math.sin(Math.PI * u), k = clamp(n * 1.4) * loud, sh = 0.5 + 0.5 * Math.sin(u * 9.4 + 0.6);
+   return { ...b, r: 0.25 + 0.5 * (1 - sh), o: 0.10 * k + 0.44 * k * (0.45 + 0.55 * sh), w: lerp(b.w, lerp(0.021, 0.036, sh), clamp(k * 1.6)), t: 0.8, tg: 0.4, biL: b.biL + 0.006 * n * loud, boL: b.boL + 0.006 * n * loud, biR: b.biR + 0.009 * n * loud, boR: b.boR + 0.009 * n * loud }; }
+@@ -48,7 +62,7 @@ export function eyeShape(f, F, s) {
+   const Z = lerp(-D0 + 0.22 * (U + D0), 0.010 * er, clamp((sq - 0.35) / 0.65)), hl = lerp(-D, Z, k), hu = lerp(lerp(U, Z, k), hl, clamp(f['ud' + n] || 0)); // shut: the line hangs a little; a cheek pushed right up turns it into an arch
+   const ci = lerp(clamp(1 - 20 * sl, 0.30, 1.32), 1, k), co = lerp(clamp(1 + 11 * sl, 0.62, 1.22), 1, k), xi = cx - s * rx, xo = cx + s * rx, yi = cy - 0.0045 - 0.09 * clamp(sl, -0.03, 0.03), yo = cy + 0.0015 + (F.cant || 0) + 0.10 * clamp(sl, -0.03, 0.03), X = u => lerp(xi, xo, u);
+   return { cx, cy, rx, k, U, D: Math.max(D, 0.004), up: [[xi, yi], [X(0.20), yi + hu * ci / 0.75], [X(0.76), yo + hu * co / 0.75], [xo, yo]], lo: [[xi, yi], [X(0.24), yi + hl / 0.75], [X(0.80), yo + hl / 0.75], [xo, yo]] }; }
+-export function drawFace(g, W, H, f, L, F) {
++export function drawFace(g, W, H, f, L, F) { f = tearSafe(f);
+   const ink = L.ink, S = W / BOX[2]; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = L.skin; g.fillRect(0, 0, W, H); g.setTransform(S, 0, 0, -S, -BOX[0] * S, H + BOX[1] * S); g.lineCap = g.lineJoin = 'round';
+   const old = F.age || 0, line = (w, a, ...p) => { g.strokeStyle = ink; g.lineWidth = w; g.globalAlpha = a; g.beginPath(); for (const c of p) { g.moveTo(c[0], c[1]); g.quadraticCurveTo(c[2], c[3], c[4], c[5]); } g.stroke(); g.globalAlpha = 1; }, my0 = 0.076 + (F.my || 0);
+   if (L.stubble) { g.fillStyle = L.stubble; g.globalAlpha = 0.55; g.beginPath(); g.moveTo(-0.135, 0.135); g.quadraticCurveTo(-0.09, 0.112, -0.052, 0.108); g.quadraticCurveTo(0, 0.126, 0.052, 0.108); g.quadraticCurveTo(0.09, 0.112, 0.135, 0.135); g.lineTo(0.17, -0.05); g.lineTo(-0.17, -0.05); g.closePath(); g.fill(); g.globalAlpha = 1;
+@@ -79,7 +93,7 @@ export function drawFace(g, W, H, f, L, F) {
+     const bt = F.brow, edy = F.ey - 0.212, yi = 0.2785 + edy + bi, yo = 0.277 + edy + bo, xi = s * ((F.bxi || 0.021) - (f.nx || 0)), xo = s * (F.bx || 0.118), xm = (xi + xo) * 0.5, ym = 0.297 + edy + (bi * 0.45 + bo * 0.55) * 1.12, slope = bo - bi;
+     g.fillStyle = L.brow; g.beginPath(); g.moveTo(xi, yi + 0.010 * bt); g.quadraticCurveTo(xm, ym - 0.002 + 0.010 * bt, xo, yo); g.quadraticCurveTo(xm, ym - 0.002 - 0.010 * bt, xi + s * 0.002, yi - 0.011 * bt); g.closePath(); g.fill();
+     if (slope > 0.020) line(0.0034, clamp((slope - 0.020) * 90), [s * 0.010, 0.262, s * 0.006, 0.274, s * 0.009, 0.289]); const ry = D;
+-    if (f.tear > 0.05) { g.fillStyle = '#8fd8ff'; g.strokeStyle = ink; g.lineWidth = 0.0026; const y1 = cy - ry * 0.9, y2 = lerp(y1, my0 - 0.005, clamp(f.tear)), x = cx + s * 0.012; g.beginPath(); g.moveTo(x - 0.008, y1); g.quadraticCurveTo(x - 0.004, (y1 + y2) / 2, x - 0.009, y2 + 0.006); g.quadraticCurveTo(x, y2 - 0.009, x + 0.009, y2 + 0.006); g.quadraticCurveTo(x + 0.004, (y1 + y2) / 2, x + 0.008, y1); g.closePath(); g.fill(); g.stroke(); }
++    if (f.tear > 0.05) { const td = tearDrop(f, F, s), x = td.x, y1 = td.y0, y2 = td.y1, hw = td.w / 2; g.fillStyle = '#8fd8ff'; g.strokeStyle = ink; g.lineWidth = 0.0026; g.beginPath(); g.moveTo(x, y1); g.quadraticCurveTo(x - hw * 0.55, (y1 + y2) / 2, x - hw, y2 + td.h * 0.28); g.quadraticCurveTo(x, y2 - td.h * 0.12, x + hw, y2 + td.h * 0.28); g.quadraticCurveTo(x + hw * 0.55, (y1 + y2) / 2, x, y1); g.closePath(); g.fill(); g.stroke(); }      // one small drop with an ink edge, running down the cheek
+     if (old > 0.3) line(0.0032, 0.35 + 0.5 * old, [s * 0.036, 0.118, s * 0.054, 0.104, s * 0.056, 0.082 + (F.my || 0) * 0.5]); }
+   if (old > 0.6) line(0.0026, 0.6, [-0.05, 0.318, 0, 0.324, 0.05, 0.317], [-0.035, 0.331, 0, 0.336, 0.038, 0.330]);
+   if (f.sweat > 0.05) { g.globalAlpha = clamp(f.sweat); g.fillStyle = '#bfe9ff'; g.strokeStyle = ink; g.lineWidth = 0.0026; const x = 0.128, y = 0.268; g.beginPath(); g.moveTo(x, y + 0.020); g.quadraticCurveTo(x + 0.013, y, x, y - 0.006); g.quadraticCurveTo(x - 0.013, y, x, y + 0.020); g.fill(); g.stroke(); g.globalAlpha = 1; }
+diff --git a/whatifs/stage/paper.js b/whatifs/stage/paper.js
+index 2f114ed..da9637b 100644
+--- a/whatifs/stage/paper.js
++++ b/whatifs/stage/paper.js
+@@ -130,7 +130,7 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
+       else if (!skip && look && Math.abs(look[1] - eyeY(p.person)) > 0.14) { Q.hp = (Q.hp || 0) + ACT.hpTo(look, [a.x, eyeY(p.person), a.z]); Q.eyes = look; Q.eyesK = 1; }
+       if (!skip && curWord === 'shut') Q.shut = Math.max(Q.shut || 0, 1);
+     }
+-    let f = FACE(p.face); if (p.action === 'sly_look') f = ACT.slyFace(f, p.side || (F[p.person].seed % 2 ? 'R' : 'L'), Math.max(t - p.t0, 0) * 25); Q.face = { ...f, px: (f.px || 0) + (Q.gaze === false ? 0 : (gaze ? clamp(gaze.eyes, -1.1, 1.1) : tu.eyes) * 0.9) }; return Q; };
++    let f = FACE(p.face); if (p.action === 'sly_look') f = ACT.slyFace(f, p.side || (F[p.person].seed % 2 ? 'R' : 'L'), Math.max(t - p.t0, 0) * 25); if (ef.act === 'cry') f = FC.cryWith(f, clamp((t - p.t0) / Math.max(p.d || 1, 1e-3))); Q.face = { ...f, px: (f.px || 0) + (Q.gaze === false ? 0 : (gaze ? clamp(gaze.eyes, -1.1, 1.1) : tu.eyes) * 0.9) }; return Q; };
+   const plain = (s, i, j, c, t) => { const g = PLAN[i][j]; let k = g.length - 1; while (k && g[k].at > t) k--; const at = (h, u) => { let imm = null, eff = null;
+     if (h) { imm = g[h - 1]; eff = imm; while ((eff.faces || null) === 'shut' && g.indexOf(eff) > 0) eff = g[g.indexOf(eff) - 1]; }      // over a shut piece the head stays as it was before it: eff is that piece, imm the shut one itself
+     else if (g[h].gazeFrom) { const pi = i ? (PLAN[i - 1] || []).findIndex(x => x[0] && x[0].person === g[h].person) : -1;
+@@ -141,6 +141,7 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
+     // NOBODY IS A STATUE (shot.js reactionFor): with no deed of his own he reacts once to another's hit, then stays
+     // there. A held stretch of this paper (s.held), a frozen or still figure, a speaker and a hand-made moment are exempt.
+     const heldNow = (s.held || []).some(([a, b]) => t * FPS >= a && t * FPS < b);
++    const stillW = !!s.still_world && (s.still_free ? s.still_free.includes(n) : !((s.who[j].to_spot && s.who[j].to_spot !== s.who[j].spot) || !['idle', 'listen', 'sit', null, undefined].includes(ALIAS[s.who[j].action] || s.who[j].action) || (s.beats || []).some(b => (b.who || 0) === j && b.action && !['idle', 'listen', 'sit'].includes(ALIAS[b.action] || b.action)))) && t >= (s.still_at ?? s.from) / FPS && t < s.to / FPS; if (stillW) { Q.still = 1; Q.breath = 0; }      // a still world: he holds the run's moment, hair and cloth with him
+     if (!hand && !said && !heldNow && !Q.frozen && !(Q.still > 0.5) && Q.gaze !== false) {
+       const pieceHit = p => { if (p._hit === undefined) { let ev = null; try { ev = ACT.eventOf(ALIAS[p.action] || p.action, { d: p.d, seed: 0, from: { x: 0, z: 0, yaw: 0 } }); } catch (e) {} p._hit = ev === null || ev === undefined ? p.t0 + clamp(0.45 * (p.d || 1), 4 / FPS, Math.max(4 / FPS, (p.d || 1) - 4 / FPS)) : p.t0 + ev; } return p._hit; };
+       const R = reactionFor(PLAN, j, t, { seed: f.seed, held: heldNow, hitOf: pieceHit, aimOf: (ai, piece) => { const tg = piece.target ? where(s, ai, piece.target, piece.person) : null; if (tg) return tg; const w = (PLAN[i][ai] || []).find(x => x.t0 <= t && t < x.t0 + x.d) || piece, sp = w && w.to_spot && t > w.t0 + (w.d || 0) / 2 ? spot(w.to_spot) : placed(s, w || s.who[ai]); return [sp.x, 1.32 * (F[s.who[ai]?.person]?.k || 1), sp.z]; } });
+@@ -153,7 +154,7 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
+         if (!Q['h' + R.hand]) Q['a' + R.hand] = mix(Q['a' + R.hand] || { sw: 0.05, out: 0.13, el: 0.34 }, { sw: 0.5, out: 0.34, el: 1.15 }, clamp(0.45 * kk * amt)); } }
+     Q.blink = Q.asleep ? 1 : Math.max(Q.shut || 0, ACT.blinkAt(t + P.t0, f.seed), n0 && g[k].face !== g[k - 1].face ? FC.closure((t - g[k].at + 0.04) * 25) : 0);      // and one over each change of expression
+     if (stilled(s, now * FPS, n)) Q.blink = Q.asleep ? 1 : Q.shut || 0;      // a held one never stands in the middle of a blink
+-    if (said && g[k].action !== 'talk' && Q.gaze !== false) Q.hp = (Q.hp || 0) + nod(said, t); if (lips) { const px = Q.face.px; Q.face = { ...talkFace(Q.face, lips, now), px }; } Q.held = heldNow; return Q; };
++    if (said && !stillW && g[k].action !== 'talk' && Q.gaze !== false) Q.hp = (Q.hp || 0) + nod(said, t); if (lips && !stillW) { const px = Q.face.px; Q.face = { ...talkFace(Q.face, lips, now), px }; } Q.held = heldNow; return Q; };
+   // NEAR (27 Dec 2026): before the first frame, one place for every run of rows with the same near pair (shot.js nearPlan/besidePlace):
+   // the same place in every shot of the run, 1.15 m from the other, across the run's first view, clear of the room's things (the solids
+   // solidsOf knows, as the crowd is kept out of them) and of a third person; no place fits: he stays at his own spot and it is lacked.
+@@ -228,10 +229,10 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
+     while (home.length) { const [o, p, q] = home.pop(); o.position.copy(p); o.rotation.copy(q); } K.reset(); const by = byHand(s, i, t), light = K.light(s.light === 'rain' ? 'day' : s.light); if (leadsOn && i !== leadShot) { leadShot = i; applyLeads(s, by); } for (const o of Object.values(made)) if (o) o.root.visible = false;
+     while (away.length) away.pop().visible = true; for (const n of by?.hide || []) { const o = (K[n] || K.things?.[n])?.root; if (o) { o.visible = false; away.push(o); } }      // a moment may leave out a part of the place that stands before its camera
+     for (const x of s.things || []) { if (K.things?.[x.what]) { if (/open/.test(x.state)) K.things[x.what].open?.(1); continue; } const o = thing(x.what, x.text || ''), l = lies(s, x.what); if (o) { o.root.visible = true; o.root.position.set(...l.p); o.root.rotation.set(0, l.yaw || 0, 0); } }
+-    K.see(side(c0, K.views), !SIZES[s.camera.size]); K.update(t + P.t0); sc.background = new THREE.Color(light.back); const lead = by?.people[s.camera.on]?.yaw; aim(L, by?.key ? by.key : Number.isFinite(lead) ? keyTo(light.key, lead) : s.who.length ? keyTo(light.key, faced(s, i)) : light.key, c, asp); U.uPx.value = INKED[s.camera.size] || 3.8; U.uPxRoom.value = U.uPx.value * 0.55;
++    K.see(side(c0, K.views), !SIZES[s.camera.size]); K.update((s.still_world && s.still_at !== undefined ? s.still_at / FPS : t) + P.t0); sc.background = new THREE.Color(light.back); const lead = by?.people[s.camera.on]?.yaw; aim(L, by?.key ? by.key : Number.isFinite(lead) ? keyTo(light.key, lead) : s.who.length ? keyTo(light.key, faced(s, i)) : light.key, c, asp); U.uPx.value = INKED[s.camera.size] || 3.8; U.uPxRoom.value = U.uPx.value * 0.55;
+     if (cur !== i) { cur = i; for (const n in F) { F[n].reset(); simT[n] = a - 0.4; } } for (const n in F) F[n].root.visible = false; const a0 = by ? HAND[s.own].t0 : a;      // a moment runs on over its cuts, and so does the hair
+     const cs = s.protect ? lens(s, i, a) : c;      // a shot with a hold swings them by one camera, so a held one is the same whatever was drawn before
+-    s.who.forEach((p, j) => { const f = F[p.person], u = paused(s, t, FPS, p.person); f.eye = V(...c.p); if (s.protect) f.eye = V(...cs.p); if (simT[p.person] > u + 1e-6) { f.reset(); simT[p.person] = a - 0.4; } while (simT[p.person] < u - 1e-6) { simT[p.person] += DT; f.sim(body(s, i, j, cs, Math.max(simT[p.person], a0)), DT); } if (s.protect) f.eye = V(...c.p); f.root.visible = true; const Q = body(s, i, j, c, u, t); f.apply(Q); if (p.holds) { const o = thing(p.holds, (s.things || []).find(x => x.what === p.holds)?.text || s.shown || ''); if (o) hang(o, f.J, f.eye, Q.yaw ?? 0, 'R', heldSw(f, p.holds), p.action || null, p.holds); } });
++    s.who.forEach((p, j) => { const f = F[p.person]; let u = paused(s, t, FPS, p.person); if (s.still_world && s.still_free?.includes(p.person) && s.still_at !== undefined) u = s.still_at / FPS; f.eye = V(...c.p); if (s.protect) f.eye = V(...cs.p); if (simT[p.person] > u + 1e-6) { f.reset(); simT[p.person] = a - 0.4; } while (simT[p.person] < u - 1e-6) { simT[p.person] += DT; f.sim(body(s, i, j, cs, Math.max(simT[p.person], a0)), DT); } if (s.protect) f.eye = V(...c.p); f.root.visible = true; const Q = body(s, i, j, c, u, t); f.apply(Q); if (p.holds) { const o = thing(p.holds, (s.things || []).find(x => x.what === p.holds)?.text || s.shown || ''); if (o) hang(o, f.J, f.eye, Q.yaw ?? 0, 'R', heldSw(f, p.holds), p.action || null, p.holds); } });
+     if (by) { for (const n in by.people) if (!s.who.some(p => p.person === n)) { const f = F[n], at = u => { const q = posed({ x: 0, z: 0, yaw: 0, face: { ...FACE('calm') } }, byHand(s, i, u).people[n]); q.blink = ACT.blinkAt(u + P.t0, f.seed); return q; }; f.eye = V(...c.p); if (simT[n] > t + 1e-6) { f.reset(); simT[n] = a - 0.4; } while (simT[n] < t - 1e-6) { simT[n] += DT; f.sim(at(Math.max(simT[n], a0)), DT); } f.root.visible = true; f.apply(at(t)); } for (const [n, v] of Object.entries(by.things)) laid(s, n, v || { show: false }); }
+     EX.frame(s, i, t, c, F, f => lens(s, i, (s.from + f * (s.to - s.from)) / FPS), asp, !!by && !by.life); cam.position.set(...c.p); cam.fov = c.fov; cam.updateProjectionMatrix(); cam.lookAt(...c.look); (pass ? lit(R, sc, cam, { state: K.state, on: true }) : R.render(sc, cam)); return { s, i, c }; };
+   const tiny = document.createElement('canvas'); tiny.width = asp < 1 ? 270 : 480; tiny.height = asp < 1 ? 480 : 270; const g3 = tiny.getContext('2d', { willReadFrequently: true }), small = () => { g3.drawImage(R.domElement, 0, 0, tiny.width, tiny.height); return g3.getImageData(0, 0, tiny.width, tiny.height).data; };
+diff --git a/whatifs/stage/people_crowd.js b/whatifs/stage/people_crowd.js
+index a7716d1..7c49180 100644
+--- a/whatifs/stage/people_crowd.js
++++ b/whatifs/stage/people_crowd.js
+@@ -440,6 +440,8 @@ export async function film(R, W, H, grab, q, log) {
+ // A name (a person of the scene, a spot of the place) stands for its place; 'near: nina' puts an animal at her side; 'leash: nina' ties it to her right hand.
+ export async function stageExtras(P, K, sc) {
+   const live = { F: null }, shots = P.shots || [], anyAnimal = !!(P.animals || shots.some(s => s.animals)), AN = anyAnimal ? await import('./animals.js') : null, made = {};
++  const stillRuns = []; { let r0 = null; for (const s of shots) { if (s.still_world) { if (!r0) r0 = [s.from / (P.fps || 25), s.to / (P.fps || 25)]; else r0[1] = s.to / (P.fps || 25); } else if (r0) { stillRuns.push(r0); r0 = null; } } if (r0) stillRuns.push(r0); }
++  const warpWorld = t => { let off = 0; for (const [a, b] of stillRuns) { if (t > a && t < b) return a - off; if (t >= b) off += b - a; } return t - off; };      // a still world: the crowd and the animals stand in the run's moment, and go on from there after it
+   const spotsUsed = [...new Set(shots.flatMap(s => (s.who || []).flatMap(p => [p.spot, p.to_spot]).filter(Boolean)))].map(n => K.spots[n]).filter(Boolean), name = String(P.place || '').toLowerCase();
+   const point = (s, w, F) => { if (Array.isArray(w)) return w.length === 2 ? [w[0], 1.2, w[1]] : w; if (F && F[w]?.J) return F[w].J.headPos.toArray(); const p = (s?.who || []).find(q => q.person === w); const z = K.spots[p ? p.spot : w]; return z ? [z.x, 1.4, z.z] : null; };
+   const xz = (s, w) => { const p = point(s, w); return p ? [p[0], p[2]] : undefined; };
+@@ -463,7 +465,7 @@ export async function stageExtras(P, K, sc) {
+       const partAt = f => (s.who || []).filter(p => K.spots[p.spot]).map(p => { const a = K.spots[p.spot], b = p.to_spot && p.to_spot !== p.spot ? K.spots[p.to_spot] : null, up = s.up?.[p.person] || s.nearAt?.[p.person];
+         const ax = up?.x ?? a.x, az = up?.z ?? a.z; return { x: ax + ((b ? b.x : ax) - ax) * f, z: az + ((b ? b.z : az) - az) * f, k: live.F?.[p.person]?.k || 1, y: 0, person: p.person }; });
+       const instants = [0, 0.5, 1].map(f => {
+-        const cam = cams ? cams(f) : c, tt = s.from / FPS + f * (s.to - s.from) / FPS, part = partAt(f), boxes = [];
++        const cam = cams ? cams(f) : c, tt = warpWorld(s.from / FPS + f * (s.to - s.from) / FPS), part = partAt(f), boxes = [];
+         const onPt = s.camera?.on && s.camera.on !== 'all' && !(s.who || []).some(p => p.person === s.camera.on) ? thingPoint(s, s.camera.on) : null;
+         const box = pt => { const b = pointBox(cam, pt, asp, 0.14); if (b) boxes.push(Object.assign(b, { dist: Math.hypot(...pt.map((v, k) => v - cam.p[k])) })); };
+         if (onPt) box(onPt);
+@@ -487,10 +489,10 @@ export async function stageExtras(P, K, sc) {
+     if (s.animals) want.add(get('animals-' + i, () => animalsOf(s.animals, s)));
+     const pets = [made['scene-animals'], made['animals-' + i]].filter(Boolean).flatMap(A => A.items.flatMap(a => a.path ? a.path.flatMap(([x0, z0], j, L) => j ? Array.from({ length: 6 }, (_, u) => [L[j - 1][0] + (x0 - L[j - 1][0]) * u / 5, L[j - 1][1] + (z0 - L[j - 1][1]) * u / 5]) : []) : [[a.o.x ?? 0, a.o.z ?? 0], [(a.o.x ?? 0) + Math.sin(a.o.yaw || 0) * 0.9, (a.o.z ?? 0) + Math.cos(a.o.yaw || 0) * 0.9]]));      // where the animals are and go: no person stands there
+     if (life) want.add(get('scene-crowd', () => crowdsOf(P.crowd, shots[0], K.views.front, undefined, pets)));
+-    if (s.crowd?.length) want.add(get('crowd-' + i, () => crowdsOf(s.crowd, s, c, undefined, pets)));
++    if (s.crowd?.length) want.add(get('crowd-' + i, () => crowdsOf(s.crowd, s, s.still_world ? K.views.front : c, undefined, pets)));      // a still crowd stands at the same spots from shot to shot, whichever camera looks
+     for (const v of Object.values(made)) for (const x of [].concat(v)) x.root.visible = want.has(v);
+     live.F = F;
+     if (life) for (const cr of [].concat(made['scene-crowd'])) sieve(cr, s, i, false, c, cams, asp);
+     if (s.crowd?.length) for (const cr of [].concat(made['crowd-' + i])) sieve(cr, s, i, true, c, cams, asp);
+-    for (const v of want) for (const x of [].concat(v)) x.at(t); } };
++    for (const v of want) for (const x of [].concat(v)) x.at(warpWorld(t)); } };
+ }
+diff --git a/whatifs/stagerows.py b/whatifs/stagerows.py
+index 76786be..6084265 100644
+--- a/whatifs/stagerows.py
++++ b/whatifs/stagerows.py
+@@ -148,7 +148,7 @@ def number_card_ok(text):
+     return value >= 2
+ CROWDS_MOST, CROWD_ONE, CROWD_ALL, ANIMALS_MOST = 3, 20, 30, 3      # of one picture: groups, people in a group, people in all (crowd_check.mjs: 30 stay under its 60,000 triangles), animals
+ CROWD_SCENES = 2                # so many scenes of a film may have a crowd the writer asked for (the desk, 26 Dec 2026)
+-OPTIONAL = ("crowd", "animals", "near")      # a row may carry them; "crowd": [] = this place is empty on purpose; "near": {person: person} = the first stands beside the second, turned to each other (whatifs/talk.py lays it)
++OPTIONAL = ("crowd", "animals", "near", "still_world")      # a row may carry them; "crowd": [] = this place is empty on purpose; "near": {person: person} = the first stands beside the second, turned to each other (whatifs/talk.py lays it); "still_world": true = time stands still for everybody but the persons of who with a deed or walk of their own in this row (stagewrite faults a moving row between two still ones of one place)
+ OWN = re.compile(r"[a-z][a-z0-9_]{0,23}")      # "own": the name of a moment typed by hand (whatifs/stage/own_<name>.js); no writer is told of it
+ KEYS = ("line", "word", "kind", "place", "set", "light", "camera", "who", "things", "insert", "beats", "wants", "sound")
+ PERSON = ("person", "spot", "to_spot", "action", "target", "faces", "face", "holds")
+@@ -220,9 +220,10 @@ def clean(row):
+     """The row with its crowd and animals in words the drawer knows: a wrong name is left out, a wrong deed becomes a plain one, a wrong number or animal goes. Never a reason to hold a film."""
+     if not isinstance(row, dict) or not any(k in row for k in OPTIONAL + ("own",)): return row
+     row = dict(row); of = row.get("set") or row.get("place"); spots = spots_of(of); people = [p.get("person") for p in row.get("who") or [] if isinstance(p, dict)]; first = people[0] if people else None
++    if row.get("still_world") is not True: row.pop("still_world", None)      # only true stands still; false or any other word is no still world
+     known = lambda x, names: {k: x[k] for k in ("target", "from", "to", "spot", "near", "leash") if isinstance(x.get(k), str) and x[k] in names[k]}
+     for k in OPTIONAL:
+-        if k in row and k != "near" and not isinstance(row[k], list): row.pop(k)      # null = the writer said nothing
++        if k in row and k not in ("near", "still_world") and not isinstance(row[k], list): row.pop(k)      # null = the writer said nothing
+     if "own" in row and not (isinstance(row["own"], str) and OWN.fullmatch(row["own"])): row.pop("own")
+     if "near" in row and not (isinstance(row["near"], dict) and row["near"] and all(isinstance(k, str) and isinstance(v, str) and k in people and v in people for k, v in row["near"].items())): row.pop("near")
+     if row.get("crowd"):
+diff --git a/whatifs/stagewrite.py b/whatifs/stagewrite.py
+index 272c245..fe46860 100644
+--- a/whatifs/stagewrite.py
++++ b/whatifs/stagewrite.py
+@@ -142,6 +142,7 @@ Below, THE ROOMS says for each place of the lines the set it is drawn in and its
+ A standing thing the words name which the set has not is a thing of the shot, on a put or a wall.
+ Passers-by of a public place are put there by code. Ask for people of your own only where many must SEE or DO something for the story (a rule that holds for all, a square, a queue), in one or two scenes of the film: "crowd": [{"n": 1 to %(crowd_one)s, "deed": "%(crowd)s", "target": "a person of who or a spot", "from": "a spot", "to": "a spot"}]; "crowd": [] = the place is empty on purpose.
+ A dog, a cat or pigeons where they do something: "animals": [{"animal": "%(animals)s", "action": "%(animal_action)s", "near": "a person of who", "spot": "a spot", "from": "a spot", "to": "a spot", "leash": "who holds it"}]. Leave both out everywhere else.
++"still_world": true = time stands still for everybody and everything but the persons of who that have an action or a walk of their own in this row.
+ A line may bring "moment" (a big moment: the shot on its word shows face_from and then face_to), "find" (a hidden thing: it lies in that shot's "things", nobody says or points at it) and "power" (the shot shows the power acting).
+ At most %(most)d people in a shot, never two on one spot. Use ONLY these words; any other word refuses the row."""
+ CAMERA = {"view": "front", "on": "", "size": "waist", "move": "still", "join": None}      # join: a whip pan into this row, null by default (shot.js whipCamera)
+@@ -302,6 +303,7 @@ def row_faults(r, lines, people, rooms):
+     near = r.get("near")
+     if near is not None and not (isinstance(near, dict) and near and all(isinstance(k, str) and isinstance(v, str) and k in persons and v in persons for k, v in near.items())):
+         F.append(f"near '{near}' is not one person of who beside another")
++    if "still_world" in r and r["still_world"] is not True and r["still_world"] is not False: F.append(f"still_world '{r['still_world']}' is true or left out")
+     for b in beats:
+         if not isinstance(b["at"], (int, float)) or not 0 <= b["at"] <= 1: F.append(f"a beat at {b['at']}")
+         if not isinstance(b["who"], int) or not 0 <= b["who"] < len(who): F.append(f"a beat of person {b['who']}, who is not there"); continue
+@@ -365,9 +367,29 @@ def _whip_faults(rows, lines, clock=None):
+     return F
+ 
+ 
++def _row_moves(r):
++    """Does this row move the world by itself: a crowd or an animal there (its own or the place's life), or running water (a fountain square, rain)?"""
++    if not isinstance(r, dict): return False
++    life = SR.life([r])
++    return bool(r.get("crowd") or r.get("animals") or life.get("crowd") or life.get("animals") or (r.get("set") or r.get("place")) == "square" or r.get("light") == "rain")
++
++
++def _still_faults(rows):
++    """[(row, why)]: between two still_world rows of one place stands a moving row of another place: the still moment is broken from outside."""
++    still = [(i, r.get("place")) for i, r in enumerate(rows) if isinstance(r, dict) and r.get("still_world") is True]
++    out = []
++    for k, r in enumerate(rows):
++        if not isinstance(r, dict) or r.get("still_world") is True or not _row_moves(r): continue
++        places = {p for i, p in still if (i < k or i > k)}
++        for p in places:
++            if r.get("place") != p and any(i < k and q == p for i, q in still) and any(i > k and q == p for i, q in still):
++                out.append((k, f"the world stands still, but row {k} moves")); break
++    return out
++
++
+ def hard_faults(rows, lines, people, rooms, clock=None):
+     """The faults the drawer cannot draw, each "row 3: why"."""
+-    F = [(i, f) for i, r in enumerate(rows) for f in row_faults(r, lines, people, rooms)] + _jumps(rows) + [(i, f"no living being in the picture in the first {FL.ALIVE_S:g} s") for i in bare_early(rows, lines, clock)] + _whip_faults(rows, lines, clock) + LIFE.hold_faults(rows)
++    F = [(i, f) for i, r in enumerate(rows) for f in row_faults(r, lines, people, rooms)] + _jumps(rows) + [(i, f"no living being in the picture in the first {FL.ALIVE_S:g} s") for i in bare_early(rows, lines, clock)] + _whip_faults(rows, lines, clock) + LIFE.hold_faults(rows) + _still_faults(rows)
+     return [f"row {i}: {f}" for i, f in sorted(F, key=lambda x: x[0])]
+ 
+ 
