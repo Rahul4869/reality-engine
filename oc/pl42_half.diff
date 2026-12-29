@@ -1,0 +1,1176 @@
+diff --git a/tests/test_alone2_27dec.py b/tests/test_alone2_27dec.py
+new file mode 100644
+index 00000000..0b04c4ab
+--- /dev/null
++++ b/tests/test_alone2_27dec.py
+@@ -0,0 +1,217 @@
++"""27 Dec 2026 (alone2): reach, seat, walking out, two pictures alike. Laws by code: stagerows.touch_law (reach/seat, applied at the drawer in comicstage.paper and, for the end spot and the seat, in stagewrite.settle), stagewrite.settle (two alike), shot.js choose (walking out of an over/past picture)."""
++import copy, json, math, pathlib, subprocess
++import pytest
++from whatifs import comicstage as CG, comicwrite as CW, stagerows as SR, stagewrite as ST
++
++S = pathlib.Path(__file__).resolve().parents[1] / "whatifs" / "stage"
++VIEWS = {
++    "front": {"p": [0.2, 1.45, 5.6], "look": [0.2, 1.15, 0], "fov": 38},
++    "left": {"p": [-2.7, 1.6, 4.3], "look": [1.3, 1.05, 0.6], "fov": 42},
++    "right": {"p": [2.9, 1.6, 4.3], "look": [-1.2, 1.05, 0.6], "fov": 42},
++}
++
++
++def js(expr, **data):
++    code = f"import * as S from {json.dumps((S / 'shot.js').as_uri())}; const D = {json.dumps(data)}; console.log(JSON.stringify({expr}))"
++    r = subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, timeout=60)
++    assert r.returncode == 0, r.stderr[-900:]
++    return json.loads(r.stdout)
++
++
++def person(name, spot, action="idle", target=None, face="calm", to_spot=None, holds=None, faces=None):
++    return {"person": name, "spot": spot, "to_spot": to_spot, "action": action, "target": target, "faces": faces, "face": face, "holds": holds}
++
++
++def row(place="kitchen", who=(), things=(), line=0, word=0, cam=None, wants="he wants his kettle", beats=()):
++    return {"line": line, "word": word, "kind": "scene", "place": place, "set": place, "light": "day",
++            "camera": cam or {"view": "front", "on": "hero", "size": "waist", "move": "still"},
++            "who": list(who), "things": [dict(t) for t in things], "insert": None, "beats": list(beats), "wants": wants, "sound": ""}
++
++
++def dist(a, b):
++    return math.hypot(a[0] - b[0], a[1] - b[1])
++
++
++def end_xy(r, p):
++    e = SR.catalogue()[r["set"]]["xy"]
++    return e[p["to_spot"] or p["spot"]]
++
++
++# ------------------------------------------------------------------ a. REACH
++def test_a_far_kettle_moves_figure_to_nearest_free_spot():
++    r = row(who=[person("hero", "front", "reach", "kettle")], things=[{"what": "kettle", "at": "back_right", "state": "", "text": ""}])
++    xy = SR.catalogue()["kitchen"]["xy"]
++    assert dist(xy["front"], xy["back_right"]) > SR.REACH_M          # the fault: hand in empty air
++    got = SR.touch_law(r)
++    hero = got["who"][0]
++    assert hero["action"] == "reach" and hero["target"] == "kettle"
++    assert dist(end_xy(got, hero), xy["back_right"]) <= SR.REACH_M  # at the kettle's spot
++
++
++def test_a_puttable_thing_goes_to_surface_nearest_figure_when_no_spot_is_free():
++    r = row(who=[person("hero", "back", "reach", "kettle"), person("nina", "back_right", "idle"), person("boss", "right", "idle")],
++            things=[{"what": "kettle", "at": "back_right", "state": "", "text": ""}])
++    cat = SR.catalogue()["kitchen"]; xy, put = cat["xy"], cat["put_xy"]
++    taken = {"back_right", "right"}
++    assert all(dist(xy[s], xy["back_right"]) > SR.REACH_M for s in xy if s not in taken | {"back"})
++    assert dist(xy["back"], [put["counter"][0], put["counter"][2]]) <= SR.REACH_M
++    got = SR.touch_law(r)
++    assert got["who"][0]["spot"] == "back" and got["who"][0]["action"] == "reach"
++    assert got["things"][0]["at"] == "counter"                      # laid on the surface nearest him
++
++
++def test_a_person_target_with_no_free_spot_becomes_a_deed_without_touch():
++    r = row(who=[person("hero", "front", "hit", "nina"), person("nina", "back_right", "idle"), person("boss", "right", "idle")])
++    got = SR.touch_law(r)
++    assert got["who"][0]["action"] == "idle" and got["who"][0]["target"] is None   # never a hand in empty air
++
++
++def test_a_within_reach_is_left_alone():
++    r = row(who=[person("hero", "right", "reach", "kettle")], things=[{"what": "kettle", "at": "back_right", "state": "", "text": ""}])
++    assert SR.touch_law(r) == r
++
++
++def test_a_moving_figure_end_spot_is_the_spot_nearest_the_thing():
++    r = row(who=[person("hero", "front", "push", "kettle", to_spot="left")], things=[{"what": "kettle", "at": "back_right", "state": "", "text": ""}])
++    got = SR.touch_law(r)
++    assert got["who"][0]["to_spot"] == "back_right"                  # end spot, not the start spot
++
++
++def test_a_paper_applies_the_law_to_rows_drawn_straight():
++    r = row(line=0, who=[person("hero", "front", "reach", "kettle")], things=[{"what": "kettle", "at": "back_right", "state": "", "text": ""}])
++    lines = [{"i": 0, "say": "the kettle is far away from him", "who": "hero", "place": "kitchen", "face": "calm"}]
++    clock = CW.estimate(lines)
++    got = CG.paper([r], clock, 0)
++    who = got["shots"][0]["who"]
++    assert who[0]["spot"] == "back_right", who
++
++
++# ------------------------------------------------------------------ b. SEAT
++def test_b_sit_without_a_seat_stands():
++    r = row(who=[person("hero", "front", "sit")], wants="he waits")
++    assert "front" not in SR.catalogue()["kitchen"]["seat"]
++    assert SR.touch_law(r)["who"][0]["action"] == "idle"
++
++
++def test_b_sit_on_a_seat_stays_sitting():
++    r = row(place="livingroom", who=[person("hero", "sofa_l", "sit")], wants="he waits")
++    assert "sofa_l" in SR.catalogue()["livingroom"]["seat"]
++    assert SR.touch_law(r)["who"][0]["action"] == "sit"
++
++
++def test_b_tired_figure_sinks_to_the_floor_where_that_deed_exists():
++    r = row(who=[person("hero", "front", "sit", face="sad")], wants="tired and beaten, he sinks down")
++    assert "fall" in SR.ACTIONS
++    assert SR.touch_law(r)["who"][0]["action"] == "fall"
++
++
++def test_b_beat_sit_without_a_seat_stands_too():
++    r = row(who=[person("hero", "front", "idle")], beats=[{"at": 0.5, "who": 0, "action": "sit", "face": None, "faces": None}])
++    assert SR.touch_law(r)["beats"][0]["action"] == "idle"
++
++
++def test_b_settle_also_refuses_the_invisible_chair():
++    r = row(line=0, who=[person("hero", "front", "sit")], wants="he waits")
++    got = ST.settle([r])
++    assert got[0]["who"][0]["action"] == "idle"
++
++
++# ------------------------------------------------------------------ catalogue fields
++def test_catalogue_carries_seat_and_surface_coordinates_from_the_places_code():
++    cat = SR.catalogue()
++    for n, e in cat.items():
++        assert set(e["seat"]) <= set(e["spots"]), n
++        assert set(e["put_xy"]) == set(e["put"]), n
++        assert set(e["walls_xy"]) == set(e["walls"]), n
++        assert all(len(v) == 3 for v in e["seat"].values()) and all(len(v) == 3 for v in e["put_xy"].values()), n
++    assert cat["livingroom"]["seat"]["sofa_l"] == [0.04, 0.56, 1.26]
++    assert cat["kitchen"]["put_xy"]["counter"] == [0.9, 0.95, 0.4]
++
++
++# ------------------------------------------------------------------ d. TWO ALIKE
++def two_rows():
++    cam1 = {"view": "front", "on": "hero", "size": "waist", "move": "still"}
++    cam2 = {"view": "front", "on": "hero", "size": "waist", "move": "still"}
++    a = row(line=3, word=0, who=[person("hero", "left", "talk", faces="nina"), person("nina", "right", "listen", faces="hero")], cam=cam1)
++    b = row(line=3, word=5, who=[person("hero", "left", "talk", faces="nina"), person("nina", "right", "listen", faces="hero")], cam=cam2)
++    return [a, b]
++
++
++def test_d_second_half_of_a_split_line_never_looks_like_the_first():
++    got = ST.settle(two_rows())
++    a, b = got[0]["camera"], got[1]["camera"]
++    assert not (a["size"] == b["size"] and a["view"] == b["view"] and a["on"] == b["on"]), (a, b)   # size step or a new whom
++
++
++def test_d_listener_is_the_usual_second_look():
++    got = ST.settle(two_rows())
++    b = got[1]["camera"]
++    assert b["on"] == "nina" and b["size"] in ("face", "waist") and b["view"] == "front"
++
++
++def test_d_first_two_pictures_never_look_alike():
++    rows = two_rows(); rows[1]["line"] = 4
++    got = ST.settle(rows)
++    a, b = got[0]["camera"], got[1]["camera"]
++    assert not (a["size"] == b["size"] and a["view"] == b["view"] and a["on"] == b["on"]), (a, b)
++
++
++def test_d_a_new_place_may_look_like_the_last_of_the_old_one():
++    rows = two_rows()
++    rows[1]["place"] = rows[1]["set"] = "street"
++    rows[1]["who"] = [person("hero", "c", "talk"), person("nina", "f", "listen")]
++    rows[1]["line"] = 4
++    got = ST.settle(rows)
++    assert got[1]["camera"] == rows[1]["camera"]
++
++
++def test_d_already_different_pictures_are_left_alone():
++    rows = two_rows(); rows[1]["camera"] = {"view": "left", "on": "hero", "size": "face", "move": "still"}
++    got = ST.settle(rows)
++    assert got[1]["camera"] == rows[1]["camera"]
++
++
++def test_d_a_listener_with_hands_is_not_shown_face_only():
++    rows = two_rows()
++    rows[1]["who"][1] = person("nina", "right", "reach", "kettle")
++    rows[1]["things"] = [{"what": "kettle", "at": "right", "state": "", "text": ""}]
++    got = ST.settle(rows)
++    b = got[1]["camera"]
++    assert not (b["on"] == "nina" and b["size"] == "face"), b
++
++
++def test_d_a_hand_typed_picture_is_left_as_written():
++    rows = two_rows(); rows[1]["own"] = "alone_example"
++    got = ST.settle(rows)
++    assert got[1]["camera"] == rows[1]["camera"]
++
++
++# ------------------------------------------------------------------ c. WALKING OUT
++def _walk_case(cam, people):
++    return js("""(() => { const cam = { ...D.cam }, g = S.choose(cam, D.views, D.people, {}, 16 / 9, {}, [], null, null);
++      const c = S.camera(cam, D.views, D.people, {}, 16 / 9, 0, null, g.pick, null);
++      const P = D.people.hero, at = f => S.headBox(c, { x: P.x + ((P.to?.x ?? P.x) - P.x) * f, z: P.z + ((P.to?.z ?? P.z) - P.z) * f }, 16 / 9);
++      const inside = b => !!(b && b[0] >= 0.04 && b[1] <= 0.96 && b[2] >= 0 && b[3] <= 0.964);
++      return { cam, bad: g.bad, thirds: [0, 0.5, 1].map(f => inside(at(f))), boxes: [0, 0.5, 1].map(f => at(f)) }; })()""",
++               views=VIEWS, cam=cam, people=people)
++
++
++def test_c_past_a_person_the_far_walk_stays_in_or_the_shot_is_ordinary():
++    people = {"nina": {"x": 0.2, "z": 3.0, "look": 3.14}, "hero": {"x": 0.2, "z": 1.0, "look": 0.0, "to": {"x": 2.0, "z": 1.0}}}
++    cam = {"view": "front", "on": "hero", "size": "waist", "move": "still", "from": "past", "past": "nina"}
++    got = _walk_case(cam, people)
++    assert got["cam"].get("from") != "past" or all(got["thirds"]), got     # widened to hold him, or ordinary
++
++
++def test_c_over_a_shoulder_a_walk_out_at_the_end_falls_back():
++    people = {"nina": {"x": 1.2, "z": 3.0, "look": 3.14}, "hero": {"x": 0.2, "z": 1.0, "look": 0.0, "to": {"x": -6.0, "z": 1.0}}}
++    cam = {"view": "front", "on": "hero", "over": "nina", "size": "waist", "move": "still"}
++    got = _walk_case(cam, people)
++    assert got["cam"].get("over") is None or all(got["thirds"]), got
++
++
++def test_c_a_walk_that_stays_in_keeps_its_past_shot():
++    people = {"nina": {"x": 0.2, "z": 3.0, "look": 3.14}, "hero": {"x": 0.2, "z": 1.0, "look": 0.0}}
++    cam = {"view": "front", "on": "hero", "size": "waist", "move": "still", "from": "past", "past": "nina"}
++    got = _walk_case(cam, people)
++    assert got["cam"].get("from") == "past" and all(got["thirds"]), got
+diff --git a/tests/test_alone_27dec.py b/tests/test_alone_27dec.py
+new file mode 100644
+index 00000000..1934f254
+--- /dev/null
++++ b/tests/test_alone_27dec.py
+@@ -0,0 +1,334 @@
++"""JOB g19 (27 Dec 2026): towering low camera and unattended pipeline fixes."""
++import json, math, pathlib, subprocess
++import pytest
++
++S = pathlib.Path(__file__).resolve().parents[1] / "whatifs" / "stage"
++VIEWS = {
++    "front": {"p": [0.2, 1.45, 5.6], "look": [0.2, 1.15, 0], "fov": 38},
++    "left":  {"p": [-2.7, 1.6, 4.3], "look": [1.3, 1.05, 0.6], "fov": 42},
++    "right": {"p": [2.9, 1.6, 4.3], "look": [-1.2, 1.05, 0.6], "fov": 42},
++}
++STREET_VIEWS = {
++    "front": {"p": [0.0, 1.5, 8.0], "look": [0.0, 1.2, 1.5], "fov": 42},
++    "left":  {"p": [-4.5, 1.6, 6.0], "look": [0.5, 1.2, 1.5], "fov": 44},
++    "right": {"p": [4.5, 1.6, 6.0], "look": [-0.5, 1.2, 1.5], "fov": 44},
++}
++ROOM_BOX = [-3.7, 3.7, 0, 2.9, 0, 6.4]
++
++
++def js(expr, **data):
++    code = f"import * as S from {json.dumps((S / 'shot.js').as_uri())}; const D = {json.dumps(data)}; console.log(JSON.stringify({expr}))"
++    r = subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, timeout=60)
++    assert r.returncode == 0, r.stderr[-900:]
++    return json.loads(r.stdout)
++
++
++def _pitch_deg(c):
++    dx = c["look"][0] - c["p"][0]
++    dy = c["look"][1] - c["p"][1]
++    dz = c["look"][2] - c["p"][2]
++    return math.degrees(math.atan2(dy, math.hypot(dx, dz)))
++
++
++def _dist_to_box(p, b):
++    mn, mx = b["min"], b["max"]
++    cx = min(max(p[0], mn[0]), mx[0])
++    cy = min(max(p[1], mn[1]), mx[1])
++    cz = min(max(p[2], mn[2]), mx[2])
++    return math.hypot(p[0] - cx, p[1] - cy, p[2] - cz)
++
++
++def _proj_box(c, b, asp):
++    mn, mx = b["min"], b["max"]
++    pts = [
++        [x, y, z]
++        for x in (mn[0], mx[0])
++        for y in (mn[1], mx[1])
++        for z in (mn[2], mx[2])
++    ]
++    edges = [
++        (0, 1), (2, 3), (4, 5), (6, 7),
++        (0, 2), (1, 3), (4, 6), (5, 7),
++        (0, 4), (1, 5), (2, 6), (3, 7),
++    ]
++    fx = c["look"][0] - c["p"][0]
++    fy = c["look"][1] - c["p"][1]
++    fz = c["look"][2] - c["p"][2]
++    fn = math.hypot(fx, fy, fz) or 1.0
++    fx, fy, fz = fx / fn, fy / fn, fz / fn
++    w = math.hypot(fx, fz) or 1e-9
++    rx, rz = -fz / w, fx / w
++    ux, uy, uz = -rz * fy, w, rx * fy
++    t = math.tan(math.radians(c["fov"]) / 2.0)
++
++    def to_cam(pt):
++        dx, dy, dz = pt[0] - c["p"][0], pt[1] - c["p"][1], pt[2] - c["p"][2]
++        return (dx * rx + dz * rz, dx * ux + dy * uy + dz * uz, dx * fx + dy * fy + dz * fz)
++
++    xs, ys = [], []
++    near = 0.05
++    for i, j in edges:
++        a, b2 = to_cam(pts[i]), to_cam(pts[j])
++        if a[2] < near and b2[2] < near:
++            continue
++        if a[2] < near:
++            k = (near - a[2]) / (b2[2] - a[2])
++            a = (a[0] + k * (b2[0] - a[0]), a[1] + k * (b2[1] - a[1]), near)
++        elif b2[2] < near:
++            k = (near - b2[2]) / (a[2] - b2[2])
++            b2 = (b2[0] + k * (a[0] - b2[0]), b2[1] + k * (a[1] - b2[1]), near)
++        for q in (a, b2):
++            xs.append(0.5 + q[0] / (2.0 * q[2] * t * asp))
++            ys.append(0.5 + q[1] / (2.0 * q[2] * t))
++    if not xs:
++        return None
++    return [min(xs), max(xs), min(ys), max(ys)]
++
++
++@pytest.mark.parametrize("asp", [16 / 9, 9 / 16])
++def test_low_with_bus_danger_towers_over_hero(asp):
++    bus = {
++        "middle": [2.2, 1.45, 2.3],
++        "height": 2.9, "width": 4.4, "depth": 2.4,
++        "min": [0.0, 0.0, 1.1], "max": [4.4, 2.9, 3.5],
++    }
++    res = js(
++        """(() => {
++          const cam = { view: 'front', on: 'hero', size: 'whole', move: 'still', from: 'low' };
++          const people = { hero: { x: -0.75, z: 2.3 } };
++          const things = { bus: D.bus };
++          const g = S.choose(cam, D.views, people, things, D.asp);
++          const c = S.camera(cam, D.views, people, things, D.asp, 0, null, g.pick);
++          return { cam, c, hb: S.headBox(c, people.hero, D.asp) };
++        })()""",
++        views=STREET_VIEWS, asp=asp, bus=bus,
++    )
++    assert res["cam"].get("from") == "low" and not res["cam"].get("fromNote"), res["cam"]
++    c, hb = res["c"], res["hb"]
++    assert 0.2 <= c["p"][1] <= 0.4, c
++    assert 48 <= c["fov"] <= 60, c
++    pitch = _pitch_deg(c)
++    assert 10 <= pitch <= 22, (pitch, c)
++    d_feet = math.hypot(c["p"][0] - (-0.75), c["p"][1], c["p"][2] - 2.3)
++    d_bus = _dist_to_box(c["p"], bus)
++    assert 0.8 <= min(d_feet, d_bus) <= 1.6, (d_feet, d_bus, c)
++    db = _proj_box(c, bus, asp)
++    assert db is not None
++    vis_h = min(1.0, db[3]) - max(0.0, db[2])
++    assert vis_h >= 0.60, (vis_h, db, c)
++    assert hb and hb[0] >= 0.02 and hb[1] <= 0.98 and hb[2] >= 0.0 and hb[3] <= 0.98, hb
++    assert db[3] > hb[3], (db, hb)
++
++
++@pytest.mark.parametrize("asp", [16 / 9, 9 / 16])
++def test_low_alone_boss_towers(asp):
++    res = js(
++        """(() => {
++          const cam = { view: 'front', on: 'boss', size: 'whole', move: 'still', from: 'low' };
++          const people = { boss: { x: 0.0, z: 2.0, eye: 1.59 } };
++          const g = S.choose(cam, D.views, people, {}, D.asp, {}, [], null, D.box);
++          const c = S.camera(cam, D.views, people, {}, D.asp, 0, null, g.pick, D.box);
++          return { cam, c, hb: S.headBox(c, people.boss, D.asp), pb: S.personBox(c, people.boss, D.asp) };
++        })()""",
++        views=VIEWS, asp=asp, box=ROOM_BOX,
++    )
++    assert res["cam"].get("from") == "low" and not res["cam"].get("fromNote"), res["cam"]
++    c, hb, pb = res["c"], res["hb"], res["pb"]
++    assert 0.2 <= c["p"][1] <= 0.4, c
++    assert 48 <= c["fov"] <= 60, c
++    pitch = _pitch_deg(c)
++    assert 10 <= pitch <= 22, (pitch, c)
++    d_feet = math.hypot(c["p"][0] - 0.0, c["p"][1], c["p"][2] - 2.0)
++    assert 0.8 <= d_feet <= 1.6, (d_feet, c)
++    assert pb is not None
++    vis_h = min(1.0, pb[3]) - max(0.0, pb[2])
++    assert vis_h >= 0.60, (vis_h, pb, c)
++    assert hb and hb[0] >= 0.02 and hb[1] <= 0.98 and hb[2] >= 0.0 and hb[3] <= 0.98, hb
++
++
++# --- PART 2: 7 unattended-pipeline cause fixes (each seen RED before edit) ---
++from whatifs import comicwrite as CW, stagerows as SR, stagewrite as SW
++
++
++def test_c1_furnish_skips_missing_stage_things():
++    lines = [
++        CW.read_line({"say": "Walk out that door now.", "who": "boss", "place": "office"}),
++        CW.read_line({"say": "Sit at the kitchen table.", "who": "Nina", "place": "kitchen"}),
++    ]
++    rooms = [{"place": "office", "set": "office"}, {"place": "kitchen", "set": "kitchen"}]
++    r_off = SW.norm({"line": 0, "word": 0, "place": "office", "who": [{"person": "boss", "spot": "aisle"}]}, lines, rooms, {"boss"})
++    r_kit = SW.norm({"line": 1, "word": 0, "place": "kitchen", "who": [{"person": "Nina", "spot": "left"}]}, lines, rooms, {"Nina"})
++    assert "door" not in [t["what"] for t in r_off["things"]], r_off["things"]
++    assert "table" not in [t["what"] for t in r_kit["things"]], r_kit["things"]
++
++
++def test_c2_fill_drops_from_on_split_row():
++    lines = [
++        CW.read_line({"say": "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen", "who": "hero", "place": "street"}),
++    ]
++    rooms = [{"place": "street", "set": "street"}]
++    row = SW.norm({
++        "line": 0, "word": 0, "place": "street",
++        "camera": {"view": "front", "on": "hero", "size": "whole", "move": "still", "from": "low"},
++        "who": [{"person": "hero", "spot": "e", "action": "scared", "face": "scared"}],
++    }, lines, rooms, {"hero"})
++    out = SW.fill([row], lines, rooms)
++    assert len(out) >= 2
++    assert out[0]["camera"].get("from") == "low"
++    assert all(r["camera"].get("from") is None for r in out[1:]), [r["camera"] for r in out]
++
++
++def test_c3_run_settles_after_talk_no_jumps_or_collisions():
++    lines = [
++        CW.read_line({"say": "If I promise those numbers hold my clock hits zero.", "who": "hero", "place": "office"}),
++        CW.read_line({"say": "Nobody reads page nine. Promise me by five now.", "who": "boss", "place": "office"}),
++        CW.read_line({"say": "Walk out that door and you owe me the quarter.", "who": "boss", "place": "office"}),
++    ]
++    rooms = [{"place": "office", "set": "office"}]
++    r0 = SW.norm({"line": 0, "word": 0, "place": "office", "camera": {"view": "front", "on": "all", "size": "whole"},
++                  "who": [{"person": "hero", "spot": "clock", "to_spot": "front", "action": "walk_rec", "face": "scared"},
++                          {"person": "boss", "spot": "desks", "action": "point", "target": "hero", "face": "angry"}]}, lines, rooms, {"hero", "boss"})
++    r1 = SW.norm({"line": 1, "word": 0, "place": "office", "camera": {"view": "front", "on": "boss", "size": "whole", "from": "low"},
++                  "who": [{"person": "boss", "spot": "desks", "to_spot": "aisle", "action": "walk_rec", "face": "angry"},
++                          {"person": "hero", "spot": "front", "action": "listen", "face": "scared"}]}, lines, rooms, {"hero", "boss"})
++    r2 = SW.norm({"line": 1, "word": 5, "place": "office", "camera": {"view": "right", "on": "boss", "size": "face"},
++                  "who": [{"person": "boss", "spot": "aisle", "action": "talk", "face": "angry"},
++                          {"person": "hero", "spot": "front", "action": "listen", "face": "scared"}]}, lines, rooms, {"hero", "boss"})
++    r3 = SW.norm({"line": 2, "word": 0, "place": "office", "camera": {"view": "front", "on": "boss", "size": "waist"},
++                  "who": [{"person": "boss", "spot": "aisle", "action": "point", "target": "hero", "face": "angry"},
++                          {"person": "hero", "spot": "front", "action": "idle", "face": "scared"}]}, lines, rooms, {"hero", "boss"})
++    out = SW._talk(SW.settle([r0, r1, r2, r3]), lines)
++    faults = SW.hard_faults(out, lines, {"hero", "boss"}, rooms)
++    assert not faults, faults
++
++
++def test_c4_row_faults_rejects_single_person_crop_on_pair_deed():
++    lines = [CW.read_line({"say": "Get back here you pawned the key!", "who": "Nina", "place": "street"})]
++    rooms = [{"place": "street", "set": "street"}]
++    row = SW.norm({
++        "line": 0, "word": 0, "place": "street",
++        "camera": {"view": "left", "on": "Nina", "size": "waist", "move": "still"},
++        "who": [
++            {"person": "Nina", "spot": "c", "action": "quarrel", "target": "hero", "face": "angry"},
++            {"person": "hero", "spot": "f", "action": "quarrel", "target": "Nina", "face": "scared"},
++        ],
++    }, lines, rooms, {"Nina", "hero"})
++    faults = SW.row_faults(row, lines, {"Nina", "hero"}, rooms)
++    assert any("quarrel" in f or "two-person" in f or "both" in f for f in faults), faults
++
++
++def test_c5_choose_16x9_avoids_other_person_blocking_subject_face():
++    res = js(
++        """(() => {
++          const cam = { view: 'front', on: 'boss', size: 'waist', move: 'still' };
++          const people = {
++            boss: { x: 0.0, z: 1.0, eye: 1.59 },
++            hero: { x: 0.08, z: 2.2, eye: 1.49 },
++          };
++          // With before.sides preferring the front side, without screens() in 16:9 choose stays blocked
++          const before = { sides: { 'boss|0|1|hero|0.08|2.2': false } };
++          const g = S.choose(cam, D.views, people, {}, 16 / 9, before);
++          const c = S.camera(cam, D.views, people, {}, 16 / 9, 0, null, g.pick);
++          return { c, pick: g.pick, bad: g.bad, blocked: S.screens(c, people.hero, [people.boss.x, 1.59, people.boss.z], 16 / 9) };
++        })()""",
++        views=VIEWS,
++    )
++    assert not res["blocked"], res
++
++
++def test_c6_paper_honors_explicit_at_spot_for_room_thing():
++    paper_js = (S / "paper.js").read_text(encoding="utf-8")
++    # When a row puts a built-in room thing (like bus in street) at an explicit spot (e.g. at: 'e'),
++    # paper.js must reposition K.things[what].root to lies(s, what) rather than skipping it.
++    assert "K.things?.[x.what]" in paper_js
++    assert "x.at && K.spots?.[x.at]" in paper_js or "rec.at && K.spots?.[rec.at]" in paper_js
++
++
++def test_c7_brief_warns_sound_big_deeds_pairs_and_faces_within_300_chars():
++    base_len = 7453      # this copy's SHOTS before alone.patch (dive/wears wording already in it: the patch's 6746 was the older copy's)
++    assert len(SW.SHOTS) <= base_len + 300, f"brief grew by {len(SW.SHOTS) - base_len} chars (max 300)"
++    sys_txt = SW.shots_system(["hero", "Nina", "boss"]).lower()
++    assert "80" in sys_txt and "sound" in sys_txt, "brief must mention sound on deed rows"
++    assert "two-person" in sys_txt and "all" in sys_txt and "whole" in sys_txt, "brief must state on: all, size: whole for two-person deeds"
++    assert "exact" in sys_txt or "only the" in sys_txt or "worried" in sys_txt, "brief must warn against non-list face words"
++
++def test_low_original_hill_bus_scene_towers_without_edge_clip():
++    hill_views = {
++        "front": {"p": [0.0, 1.7, 10.5], "look": [0.0, 1.4, 0.0], "fov": 46},
++        "left":  {"p": [-7.0, 1.7, 8.8], "look": [1.5, 1.1, 1.2], "fov": 48},
++        "right": {"p": [7.0, 1.7, 8.8], "look": [-1.5, 1.1, 1.2], "fov": 48},
++    }
++    bus = {
++        "middle": [2.8, 1.4, 1.7],
++        "height": 2.8, "width": 5.5, "depth": 2.2,
++        "min": [0.05, 0.0, 0.6], "max": [5.55, 2.8, 2.8],
++    }
++    res = js(
++        """(() => {
++          const cam = { view: 'left', on: 'hero', size: 'whole', move: 'still', from: 'low' };
++          const people = { hero: { x: -2.6, z: 1.6, to: { x: -1.4, z: 3.3 } } };
++          const things = { bus: D.bus };
++          const g = S.choose(cam, D.views, people, things, 16 / 9);
++          const c = S.camera(cam, D.views, people, things, 16 / 9, 0, null, g.pick);
++          const mid = { x: (-2.6 - 1.4) / 2, z: (1.6 + 3.3) / 2 };
++          return { cam, c, hb0: S.headBox(c, people.hero, 16 / 9), hbm: S.headBox(c, mid, 16 / 9) };
++        })()""",
++        views=hill_views, bus=bus,
++    )
++    assert res["cam"].get("from") == "low" and not res["cam"].get("fromNote"), res["cam"]
++    c, hb0, hbm = res["c"], res["hb0"], res["hbm"]
++    assert 0.2 <= c["p"][1] <= 0.4, c
++    assert 48 <= c["fov"] <= 60, c
++    pitch = _pitch_deg(c)
++    assert 10 <= pitch <= 22, (pitch, c)
++    mid_pt = [-2.0, 0.0, 2.45]
++    d_feet = min(
++        math.hypot(c["p"][0] - (-2.6), c["p"][1], c["p"][2] - 1.6),
++        math.hypot(c["p"][0] - mid_pt[0], c["p"][1], c["p"][2] - mid_pt[2]),
++    )
++    d_bus = _dist_to_box(c["p"], bus)
++    assert 0.8 <= min(d_feet, d_bus) <= 1.6, (d_feet, d_bus, c)
++    db = _proj_box(c, bus, 16 / 9)
++    assert db is not None
++    vis_h = min(1.0, db[3]) - max(0.0, db[2])
++    vis_w = min(1.0, db[1]) - max(0.0, db[0])
++    assert vis_h >= 0.60, (vis_h, db, c)
++    assert vis_w >= 0.25, (vis_w, db, c)
++    assert hb0 and hb0[0] >= 0.02 and hb0[1] <= 0.98 and hb0[2] >= 0.0 and hb0[3] <= 0.98, hb0
++    assert hbm and hbm[0] >= 0.02 and hbm[1] <= 0.98 and hbm[2] >= 0.0 and hbm[3] <= 0.98, hbm
++    assert db[3] > max(hb0[3], hbm[3]), (db, hb0, hbm)
++
++def test_c8_thing_blocks_low_and_ordinary_camera_avoids_or_falls_back():
++    # Bus parked directly between front camera and hero (like street row #23/#24/#25)
++    bus = {
++        "middle": [2.2, 1.45, 2.2],
++        "height": 2.9, "width": 10.0, "depth": 2.4,
++        "min": [-2.8, 0.0, 1.0], "max": [7.2, 2.9, 3.4],
++    }
++    views = {
++        "front": {"p": [-0.4, 1.55, 9.2], "look": [-0.4, 1.6, 0.0], "fov": 42},
++        "left":  {"p": [-5.0, 1.6, 8.2], "look": [2.0, 1.4, 1.0], "fov": 44},
++        "right": {"p": [5.3, 1.6, 8.6], "look": [-2.2, 1.4, 1.0], "fov": 44},
++    }
++    res = js(
++        """(() => {
++          const people = { hero: { x: -3.6, z: 1.3 }, Nina: { x: 0.9, z: 1.3 } };
++          const things = { bus: D.bus };
++          const camLow = { view: 'front', on: 'hero', size: 'whole', move: 'still', from: 'low' };
++          const gLow = S.choose(camLow, D.views, people, things, 16 / 9);
++          const cLow = S.camera(camLow, D.views, people, things, 16 / 9, 0, null, gLow.pick);
++          const camOrd = { view: 'front', on: 'hero', size: 'waist', move: 'still' };
++          const gOrd = S.choose(camOrd, D.views, people, things, 16 / 9);
++          const cOrd = S.camera(camOrd, D.views, people, things, 16 / 9, 0, null, gOrd.pick);
++          const head = [people.hero.x, 1.493, people.hero.z];
++          return {
++            camLow, cLow,
++            lowBlocked: typeof S.thingBlocks === 'function' ? S.thingBlocks(cLow, head, things) : true,
++            cOrd,
++            ordBlocked: typeof S.thingBlocks === 'function' ? S.thingBlocks(cOrd, head, things) : true,
++          };
++        })()""",
++        views=views, bus=bus,
++    )
++    assert not res["lowBlocked"], res
++    assert not res["ordBlocked"], res
+diff --git a/tests/test_stageplaces.py b/tests/test_stageplaces.py
+index 76518312..be7c0efa 100644
+--- a/tests/test_stageplaces.py
++++ b/tests/test_stageplaces.py
+@@ -20,7 +20,7 @@ def test_every_set_has_an_entry_with_its_spots():
+     got = cat()
+     assert sorted(got) == files() and list(got) == sorted(got)
+     for n, e in got.items():
+-        assert sorted(e) == (["inside", "kind", "lights", "put", "spots", "things", "walls", "xy"] if e["kind"] == "inside" else ["kind", "lights", "put", "spots", "things", "walls", "xy"]), n
++        assert sorted(e) == (["inside", "kind", "lights", "put", "put_xy", "seat", "spots", "things", "walls", "walls_xy", "xy"] if e["kind"] == "inside" else ["kind", "lights", "put", "put_xy", "seat", "spots", "things", "walls", "walls_xy", "xy"]), n
+         assert set(e["xy"]) == set(e["spots"]) and all(len(v) == 2 and all(round(x, 2) == x for x in v) for v in e["xy"].values()), n
+         if e["kind"] == "inside":
+             assert len(e["inside"]) == 6 and e["inside"][0] < e["inside"][1] and e["inside"][2] < e["inside"][3] and e["inside"][4] < e["inside"][5], (n, e["inside"])
+diff --git a/tools/stage_places.mjs b/tools/stage_places.mjs
+index 8903fdc8..318a2bf9 100644
+--- a/tools/stage_places.mjs
++++ b/tools/stage_places.mjs
+@@ -1,5 +1,5 @@
+ // THE CATALOGUE of the stage's sets: node tools/stage_places.mjs [out=<file>] loads every whatifs/stage/place_*.js with a stand-in for the canvas (as check.mjs does, no browser) and writes whatifs/stage/places.json:
+-// {name: {spots: {spot: what stands there or ""}, things, put, walls, lights, kind, inside?}}. The writer's side (whatifs/stagerows.py) reads it, so it is told only what can be drawn. Run it after a set changes (npm ci in whatifs/stage once).
++// {name: {spots: {spot: what stands there or ""}, xy, seat: {spot: [x,y,z] where the sitter lands}, put_xy, walls_xy, things, put, walls, lights, kind, inside?}}. The writer's side (whatifs/stagerows.py) reads it, so it is told only what can be drawn. Run it after a set changes (npm ci in whatifs/stage once).
+ import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url';
+ const stage = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'whatifs', 'stage');
+ const arg = Object.fromEntries(process.argv.slice(2).map(s => s.split(/=(.*)/s).slice(0, 2)));
+@@ -12,7 +12,10 @@ const sorted = o => Object.keys(o || {}).sort();
+ for (const n of names) {
+   if (!KIND[n]) throw new Error(`the set ${n} has no kind in tools/stage_places.mjs`);
+   const { place } = await import(pathToFileURL(path.join(stage, `place_${n}.js`)).href), K = place();
+-  out[n] = { spots: Object.fromEntries(Object.entries(K.spots).map(([s, v]) => [s, String(v.what || '')])), xy: Object.fromEntries(Object.entries(K.spots).map(([s, v]) => [s, [Math.round((v.x || 0) * 100) / 100, Math.round((v.z || 0) * 100) / 100]])), things: sorted(K.things), put: sorted(K.put), walls: sorted(K.walls),
++  const xyz = v => (Array.isArray(v) ? v : [v.x || 0, v.y || 0, v.z || 0]).map(x => Math.round((x || 0) * 100) / 100);
++  out[n] = { spots: Object.fromEntries(Object.entries(K.spots).map(([s, v]) => [s, String(v.what || '')])), xy: Object.fromEntries(Object.entries(K.spots).map(([s, v]) => [s, [Math.round((v.x || 0) * 100) / 100, Math.round((v.z || 0) * 100) / 100]])),
++    seat: Object.fromEntries(Object.entries(K.spots).filter(([, v]) => v.seat).map(([s, v]) => [s, xyz(v.seat)])), put_xy: Object.fromEntries(Object.entries(K.put || {}).map(([s, v]) => [s, xyz(v)])), walls_xy: Object.fromEntries(Object.entries(K.walls || {}).map(([s, v]) => [s, xyz(v)])),
++    things: sorted(K.things), put: sorted(K.put), walls: sorted(K.walls),
+     lights: [...new Set(['day', 'evening', 'night', ...(K.states || []), ...(/weather\(o\)/.test(fs.readFileSync(path.join(stage, `place_${n}.js`), 'utf8')) ? ['rain'] : [])])], kind: KIND[n],
+     ...(K.inside ? { inside: K.inside.map(v => Math.round(v * 1000) / 1000) } : {}) };
+ }
+diff --git a/whatifs/comicstage.py b/whatifs/comicstage.py
+index 282bc615..4dbd753f 100644
+--- a/whatifs/comicstage.py
++++ b/whatifs/comicstage.py
+@@ -192,6 +192,7 @@ def paper(rows, clock, k, fps=SR.FPS, bare=False):
+     if any((r.get("camera") or {}).get("join") == "dive" for r in rows):      # the dive's law on the film's real clock, whoever wrote the rows
+         from whatifs import stagewrite as SW
+         rows = SW.dive_law(rows, clock, fps)
++    rows = [SR.touch_law(r) for r in rows]      # reach and seat on the film's rows, whoever wrote them (stagerows.touch_law; settle already mends the writer's rows under continuity)
+     film = rows; g = scenes(rows)[k]; sp = CS.spans(rows, clock, fps); rows = [SR.clean(r) for r in _rare_eyes(rows, sp, fps)]; a, b = sp[g[0]][0], sp[g[-1]][1]; t0, t1 = a / fps, b / fps
+     shots = [dict(rows[i], row=i, **{"from": sp[i][0] - a, "to": sp[i][1] - a}) for i in g]
+     for s in shots:      # a thing under another name is the stage's thing (stagerows.thing_name, as stagewrite.norm reads it): a row drawn straight, without the writer's norm, is read the same
+diff --git a/whatifs/stage/paper.js b/whatifs/stage/paper.js
+index bf6ac4ef..d09e4295 100644
+--- a/whatifs/stage/paper.js
++++ b/whatifs/stage/paper.js
+@@ -203,13 +203,35 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
+     });
+     if (b.isEmpty()) return null;
+     const sz = b.getSize(V()), mid = b.getCenter(V());
+-    return { height: sz.y, width: Math.max(sz.x, sz.z), depth: Math.min(sz.x, sz.z), middle: [mid.x, mid.y, mid.z] };
++    return { height: sz.y, width: Math.max(sz.x, sz.z), depth: Math.min(sz.x, sz.z), middle: [mid.x, mid.y, mid.z], min: [b.min.x, b.min.y, b.min.z], max: [b.max.x, b.max.y, b.max.z] };
++  };
++  const placeRoomThing = (s, rt, sp) => {
++    rt.position.set(sp.x, 0, sp.z);
++    let bx = boxOfRoot(rt);
++    if (!bx || bx.height <= 0.35 || !s.who?.length) return bx;
++    const pts = s.who.map(p => placed(s, p));
++    const pad = 0.65;
++    const hits = b => pts.some(q => q.x >= b.min[0] - pad && q.x <= b.max[0] + pad && q.z >= b.min[2] - pad && q.z <= b.max[2] + pad);
++    if (!hits(bx)) return bx;
++    const cx = pts.reduce((a, q) => a + q.x, 0) / pts.length, cz = pts.reduce((a, q) => a + q.z, 0) / pts.length;
++    const sx = (sp.x - cx) >= 0 ? 1 : -1;
++    const needX = sx > 0 ? Math.max(...pts.map(q => q.x)) + pad - bx.min[0] : Math.min(...pts.map(q => q.x)) - pad - bx.max[0];
++    rt.position.set(sp.x + needX, 0, sp.z);
++    return boxOfRoot(rt);
+   };
+   const thingBoxAt = (s, n) => {
+     s._tbox ||= {};
+     if (n in s._tbox) return s._tbox[n];
+-    if (K.things?.[n]?.root) return s._tbox[n] = boxOfRoot(K.things[n].root);
+     const rec = (s.things || []).find(x => x.what === n);
++    if (K.things?.[n]?.root) {
++      if (rec && rec.at && K.spots?.[rec.at]) {
++        const rt = K.things[n].root, sp = spot(rec.at), op = rt.position.clone();
++        const bx = placeRoomThing(s, rt, sp);
++        rt.position.copy(op);
++        return s._tbox[n] = bx;
++      }
++      return s._tbox[n] = boxOfRoot(K.things[n].root);
++    }
+     if (rec) {
+       const o = thing(rec.what, rec.text || ''), l = lies(s, rec.what);
+       if (o && l) {
+@@ -222,7 +244,7 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
+     }
+     return s._tbox[n] = null;
+   };
+-  const seen = (s, i) => { const c = s.camera, M = marks(s), T = {}; if (!M[c.on] && c.on && c.on !== 'all') { const bx = thingBoxAt(s, c.on), w = where(s, i, c.on); if (bx) T[c.on] = bx; else if (w) T[c.on] = w; } if (c.past && !M[c.past]) { const hIdx = s.who.findIndex(p => p.holds === c.past); if (hIdx >= 0) { const h = s.who[hIdx], v0 = K.views[c.view] || K.views.front, { Q } = plain(s, i, hIdx, v0, (s.from + s.to) / 2 / FPS), f = F[h.person]; f.apply(Q); f.root.updateMatrixWorld(true); const o = thing(c.past, (s.things || []).find(x => x.what === c.past)?.text || s.shown || ''); if (o && f.J) { const was = o.root.visible; o.root.visible = true; hang(o, f.J, V(...v0.p), Q.yaw ?? 0, 'R', heldSw(f, c.past), h.action || null, c.past); const bx = boxOfRoot(o.root); o.root.visible = was; if (bx) T[c.past] = bx; } } if (!T[c.past]) { const bx = thingBoxAt(s, c.past), w = where(s, i, c.past); if (bx) T[c.past] = bx; else if (w) T[c.past] = w; } } for (const p of s.who) { const z = lookOf(s, i, p), m = M[p.person]; if (m.to) m.look = Math.atan2(m.to.x - m.x, m.to.z - m.z); else if (z && p.faces !== 'you') m.look = Math.atan2(z[0] - m.x, z[2] - m.z); } const act = s.who.find(p => !['idle', 'listen', 'sit', 'talk', undefined, null].includes(p.action)); return { row: s, cam: c, people: M, things: T, say: talks(s), lead: talks(s).find(n => M[n]) || act?.person || null }; };      // lead: whom an upright shot goes on when it cannot hold them all
++  const seen = (s, i) => { const c = s.camera, M = marks(s), T = {}; if (!M[c.on] && c.on && c.on !== 'all') { const bx = thingBoxAt(s, c.on), w = where(s, i, c.on); if (bx) T[c.on] = bx; else if (w) T[c.on] = w; } for (const x of s.things || []) if (!T[x.what]) { const bx = thingBoxAt(s, x.what); if (bx && (c.from === 'low' || bx.height > 0.35)) T[x.what] = bx; } if (c.from === 'low') { for (const [k, v] of Object.entries(K.things || {})) if (!T[k] && v?.root) { const bx = thingBoxAt(s, k); if (bx && bx.height >= 1.5) T[k] = bx; } } if (c.past && !M[c.past]) { const hIdx = s.who.findIndex(p => p.holds === c.past); if (hIdx >= 0) { const h = s.who[hIdx], v0 = K.views[c.view] || K.views.front, { Q } = plain(s, i, hIdx, v0, (s.from + s.to) / 2 / FPS), f = F[h.person]; f.apply(Q); f.root.updateMatrixWorld(true); const o = thing(c.past, (s.things || []).find(x => x.what === c.past)?.text || s.shown || ''); if (o && f.J) { const was = o.root.visible; o.root.visible = true; hang(o, f.J, V(...v0.p), Q.yaw ?? 0, 'R', heldSw(f, c.past), h.action || null, c.past); const bx = boxOfRoot(o.root); o.root.visible = was; if (bx) T[c.past] = bx; } } if (!T[c.past]) { const bx = thingBoxAt(s, c.past), w = where(s, i, c.past); if (bx) T[c.past] = bx; else if (w) T[c.past] = w; } } for (const p of s.who) { const z = lookOf(s, i, p), m = M[p.person]; if (m.to) m.look = Math.atan2(m.to.x - m.x, m.to.z - m.z); else if (z && p.faces !== 'you') m.look = Math.atan2(z[0] - m.x, z[2] - m.z); } const act = s.who.find(p => !['idle', 'listen', 'sit', 'talk', undefined, null].includes(p.action)); return { row: s, cam: c, people: M, things: T, say: talks(s), lead: talks(s).find(n => M[n]) || act?.person || null }; };      // lead: whom an upright shot goes on when it cannot hold them all
+   const pieces = m => {      // a large mesh is asked by the ray piece by piece, each with its own bounds: the same triangles and the same answer, in a tenth of the time (the good side asks thousands of times)
+     const g = m.geometry, P = g.attributes.position, I = g.index, n = I ? I.count : P.count; if (m.isInstancedMesh || m.isSkinnedMesh || Array.isArray(m.material) || g.drawRange.count !== Infinity || n <= 96) return [m];
+     return Array.from({ length: Math.ceil(n / 96) }, (_, k) => { const at = Float32Array.from({ length: 3 * Math.min(96, n - 96 * k) }, (_, j) => { const i = 96 * k + (j / 3 | 0); return P.getComponent(I ? I.getX(i) : i, j % 3); }), o = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(at, 3)), m.material); o.geometry.computeBoundingBox(); o.matrixWorld.copy(m.matrixWorld); return o; }); };
+@@ -306,7 +328,7 @@ export async function film(R, W, H, grab, q, log, note = () => {}) {
+     if (c.smear) globalThis.__whipPx = c.smear;
+     while (home.length) { const [o, p, q] = home.pop(); o.position.copy(p); o.rotation.copy(q); } K.reset(); const by = byHand(s, i, t), light = K.light(s.light === 'rain' ? 'day' : s.light); if (leadsOn && i !== leadShot) { leadShot = i; applyLeads(s, by); } for (const o of Object.values(made)) if (o) o.root.visible = false;
+     while (away.length) away.pop().visible = true; for (const n of by?.hide || []) { const o = (K[n] || K.things?.[n])?.root; if (o) { o.visible = false; away.push(o); } }      // a moment may leave out a part of the place that stands before its camera
+-    for (const x of s.things || []) { if (by && x.text) continue; if (K.things?.[x.what]) { if (/open/.test(x.state)) K.things[x.what].open?.(1); continue; } const o = thing(x.what, x.text || '', '', thingOpts(x)), l = lies(s, x.what); if (o) { o.root.visible = true; o.root.position.set(...l.p); o.root.rotation.set(0, l.yaw || 0, 0); } }
++    for (const x of s.things || []) { if (by && x.text) continue; if (K.things?.[x.what]) { if (/open/.test(x.state)) K.things[x.what].open?.(1); if (x.at && K.spots?.[x.at] && K.things[x.what].root) { const rt = K.things[x.what].root, sp = spot(x.at); home.push([rt, rt.position.clone(), rt.rotation.clone()]); placeRoomThing(s, rt, sp); } continue; } const o = thing(x.what, x.text || '', '', thingOpts(x)), l = lies(s, x.what); if (o) { o.root.visible = true; o.root.position.set(...l.p); o.root.rotation.set(0, l.yaw || 0, 0); } }
+     K.see(side(c0, K.views), !SIZES[s.camera.size]); K.update(t + P.t0);
+     for (const [k2, o2] of Object.entries(made)) if (o2?.update && !k2.startsWith('own|') && o2.root.visible) o2.update(paused(s, t, FPS, 'a thing') + P.t0);      // things that live by the paper's second (fire, smoke): inside a held stretch t already stands, and a protected hold stops their clock too
+     sc.background = new THREE.Color(light.back); const lead = by?.people[s.camera.on]?.yaw; aim(L, by?.key ? by.key : Number.isFinite(lead) ? keyTo(light.key, lead) : s.who.length ? keyTo(light.key, faced(s, i)) : light.key, c, asp); U.uPx.value = INKED[s.camera.size] || 3.8; U.uPxRoom.value = U.uPx.value * 0.55;
+diff --git a/whatifs/stage/places.json b/whatifs/stage/places.json
+index eb2efc75..6c0697d7 100644
+--- a/whatifs/stage/places.json
++++ b/whatifs/stage/places.json
+@@ -1,25 +1,25 @@
+ {
+-"airport": {"spots":{"desk":"desk","queue":"queue","queue2":"queue","glass":"glass door","seats":"seats","front":"","counter2":"counter","counter2_front":"counter"},"xy":{"desk":[-3.2,1.9],"queue":[-0.4,3.65],"queue2":[1.6,3.65],"glass":[4.9,2.6],"seats":[-4.2,4.6],"front":[0.8,6.2],"counter2":[3.55,2],"counter2_front":[3,3]},"things":["barrier","counter2","door","ticket_window"],"put":["counter2","desk"],"walls":["glass","pillar","ticket"],"lights":["day","evening","night"],"kind":"inside","inside":[-6,6,0,4.6,0,9.5]},
+-"bathroom": {"spots":{"basin":"basin","away":"basin","shower":"shower","towel":"towel","talk_l":"","talk_r":""},"xy":{"basin":[-0.9,1.08],"away":[-0.15,1.05],"shower":[1.95,2.1],"towel":[-1.7,2.2],"talk_l":[-0.55,2.95],"talk_r":[0.6,2.95]},"things":["door","shower","tap"],"put":["basin","shelf"],"walls":["shower","side","wall"],"lights":["day","evening","night"],"kind":"inside","inside":[-2.6,2.6,0,2.7,0,4.8]},
+-"bedroom": {"spots":{"bedside":"bed","window":"window","foot":"bed","middle":"","wardrobe":"wardrobe","front":""},"xy":{"bedside":[-0.35,1.05],"window":[1.4,0.95],"foot":[-1.75,2.75],"middle":[0.55,2.4],"wardrobe":[1.75,3.35],"front":[-0.6,3.95]},"things":["wardrobe","window"],"put":["chest","shelf"],"walls":["wall","wardrobe"],"lights":["day","evening","night"],"kind":"inside","inside":[-3.1,3.1,0,2.7,0,7]},
+-"bus": {"spots":{"front":"seats","aisle1":"seats","mid_door":"middle door","aisle2":"seats","aisle3":"seats","back":"back row"},"xy":{"front":[2.75,0],"aisle1":[1.6,0],"mid_door":[0.25,0.62],"aisle2":[-0.9,0],"aisle3":[-1.95,0],"back":[-3,0]},"things":["doors"],"put":["seat"],"walls":["back","inside","side"],"lights":["day","evening","night"],"kind":"vehicle"},
+-"canteen": {"spots":{"counter_l":"counter","counter_m":"counter","counter_r":"counter","table_a":"long table","table_b":"long table","side":"small table"},"xy":{"counter_l":[-2,1.95],"counter_m":[0.2,2],"counter_r":[2.2,1.95],"table_a":[-1.3,6],"table_b":[1.5,6.1],"side":[-3.6,4.8]},"things":[],"put":["counter","table"],"walls":["side","wall"],"lights":["day","evening","night"],"kind":"inside","inside":[-5.2,5.2,0,3,0,9.4]},
+-"car": {"spots":{"driver":"driver seat","passenger":"passenger seat","back_l":"back bench","back_r":"back bench","kerb_l":"kerb","kerb_r":"kerb"},"xy":{"driver":[-0.43,2.02],"passenger":[0.43,2.02],"back_l":[-0.3,1.02],"back_r":[0.3,1.02],"kerb_l":[-1.55,1.35],"kerb_r":[1.55,1.35]},"things":["door","glovebox","wheel"],"put":["bench","dash"],"walls":["door_l","door_r"],"lights":["day","evening","night","rain"],"kind":"vehicle"},
+-"classroom": {"spots":{"board":"board","teacher":"teacher desk","middle_l":"","middle_r":"","seat_a":"desk","seat_b":"desk"},"xy":{"board":[-2.05,1.05],"teacher":[1,1.35],"middle_l":[-0.6,2.5],"middle_r":[0.6,2.5],"seat_a":[0,3.77],"seat_b":[0,5.27]},"things":["door","drawer","window"],"put":["desk","teacher_desk"],"walls":["board_side","coats"],"lights":["day","evening","night"],"kind":"inside","inside":[-4.5,4.5,0,3.1,0,7.6]},
+-"coffee": {"spots":{"window":"window","counter":"counter","door":"back door","tables":"table","middle":"","front":""},"xy":{"window":[-1.5,1.35],"counter":[1.75,1.8],"door":[2,0.75],"tables":[-2.6,2.7],"middle":[0,3],"front":[1.3,4.6]},"things":["door"],"put":["counter","table"],"walls":["side","wall"],"lights":["day","evening","night","rain"],"kind":"inside","inside":[-4,4,0,3,0,7.6]},
+-"field": {"spots":{"fence_l":"fence","fence_m":"fence","fence_r":"fence","grass_a":"","puddle":"puddle","back":""},"xy":{"fence_l":[-2.6,1.3],"fence_m":[0,1.25],"fence_r":[2.6,1.35],"grass_a":[-1.4,3.2],"puddle":[2.3,3.6],"back":[-0.4,5.6]},"things":[],"put":[],"walls":["gate","post"],"lights":["day","evening","night"],"kind":"outside"},
+-"hall": {"spots":{"door":"door","post":"post","mirror":"mirror","rail":"stairs","coats":"coats","front":""},"xy":{"door":[-0.2,0.95],"post":[0.6,1.75],"mirror":[-0.58,2.6],"rail":[-0.55,3.35],"coats":[-0.5,4.6],"front":[0.35,5.3]},"things":["door"],"put":["rail"],"walls":["door","wall"],"lights":["day","evening","night"],"kind":"inside","inside":[-1.15,1.15,0,2.6,0,8.2]},
+-"hill": {"spots":{"rail_left":"rail","rail_mid":"rail","rail_right":"rail","road_a":"","road_b":"","road_c":""},"xy":{"rail_left":[-2.6,1.6],"rail_mid":[0.1,1.5],"rail_right":[2.8,1.7],"road_a":[-1.4,3.3],"road_b":[1.5,3.5],"road_c":[0,5.6]},"things":[],"put":["rail"],"walls":["rail","sign"],"lights":["day","evening","night"],"kind":"outside"},
+-"hospital": {"spots":{"bed":"bed","visitor":"chair","window":"window","door":"door","talk_l":"","talk_r":""},"xy":{"bed":[-1.35,2.95],"visitor":[0.98,2.6],"window":[-0.55,1.05],"door":[1.45,1.15],"talk_l":[0.8,3.85],"talk_r":[1.95,3.85]},"things":["blinds","door","drawer","monitor"],"put":["cabinet","sill"],"walls":["side","wall"],"lights":["day","evening","night"],"kind":"inside","inside":[-3.4,3.4,0,2.9,0,6.2]},
+-"kitchen": {"spots":{"back_left":"","back":"window","back_right":"fridge","left":"","right":"","front":""},"xy":{"back_left":[-2.3,1],"back":[-0.1,1],"back_right":[2.45,1.55],"left":[-2.3,2.4],"right":[2.4,2.5],"front":[0.2,2.9]},"things":["door","fridge"],"put":["counter"],"walls":["fridge"],"lights":["day","evening","night","morning","packed","rain"],"kind":"inside","inside":[-3.15,3.4,0,3.15,0,4.9]},
+-"livingroom": {"spots":{"window":"window","sofa_l":"sofa","sofa_r":"sofa","door":"door","talk_l":"","talk_r":""},"xy":{"window":[-2.15,1.15],"sofa_l":[0.12,2],"sofa_r":[1.27,1.89],"door":[2.55,1.15],"talk_l":[0.15,3.7],"talk_r":[1.3,3.7]},"things":["door","tv_drawer"],"put":["board","shelf","sill"],"walls":["side","wall"],"lights":["day","evening","night"],"kind":"inside","inside":[-3.7,3.7,0,2.9,0,6.4]},
+-"mayor": {"spots":{"desk":"desk","visitor":"desk","left":"","right":"","middle":"","front":""},"xy":{"desk":[1.55,2],"visitor":[0.95,3.85],"left":[-0.69,3.55],"right":[2.5,3.6],"middle":[-1.9,5.4],"front":[2.6,5.2]},"things":["chair"],"put":["desk"],"walls":["left_wall","wall"],"lights":["day","evening","night"],"kind":"inside","inside":[-4,4,0,3.1,0,7.2]},
+-"office": {"spots":{"lift":"lift","clock":"clock","window":"window","desks":"desk","aisle":"","front":""},"xy":{"lift":[-3.1,1.1],"clock":[-0.7,1.25],"window":[2.1,1.3],"desks":[-3.9,3.8],"aisle":[0.8,3.85],"front":[3.9,6.6]},"things":["lift"],"put":["desk","printer"],"walls":["lift","wall"],"lights":["day","evening","night"],"kind":"inside","inside":[-5,5,0,3,0,8.8]},
+-"park": {"spots":{"bench_left":"bench_left","bench_right":"bench_right","path_a":"","path_b":"","path_c":"","grass":""},"xy":{"bench_left":[-4.6,1.15],"bench_right":[4.6,1.15],"path_a":[-2.2,2.1],"path_b":[0.3,2.3],"path_c":[2.6,2.2],"grass":[-0.9,4.1]},"things":[],"put":["bench","bin"],"walls":["lamp","tree"],"lights":["day","evening","night"],"kind":"outside"},
+-"restaurant": {"spots":{"bench":"bench","table_west":"round table","table_east":"round table","bar":"bar","talk_left":"","talk_right":""},"xy":{"bench":[-2.6,1.5],"table_west":[-1.5,4.3],"table_east":[1.5,4.3],"bar":[2.65,2.9],"talk_left":[-0.58,6.5],"talk_right":[0.58,6.5]},"things":["swing_doors","till"],"put":["bar","bench_table","table"],"walls":["back","bench","side"],"lights":["day","evening","night"],"kind":"inside","inside":[-5,5,0,3.2,0,9.2]},
+-"rooftop": {"spots":{"edge":"parapet","edge2":"parapet","talk":"","unit":"air unit","stair":"stair door","crate":"crate"},"xy":{"edge":[0,1.65],"edge2":[1,1.65],"talk":[-1.35,4.6],"unit":[3.3,5.2],"stair":[3.6,4.15],"crate":[-3.8,5.02]},"things":["door","hatch"],"put":["crate","unit"],"walls":["parapet","stair"],"lights":["day","evening","night","rain"],"kind":"outside"},
+-"runway": {"spots":{"desk":"desk","desk_front":"desk","desk_post":"post","middle":"","near_left":"","near_right":"","far":"runway"},"xy":{"desk":[5.8,98.15],"desk_front":[5.8,101.75],"desk_post":[3.95,100.95],"middle":[0,62],"near_left":[-9.8,94],"near_right":[12,97],"far":[-1.8,10]},"things":["desk_lamp","lamps","windsock"],"put":["desk"],"walls":["desk","tower"],"lights":["day","evening","night","rain"],"kind":"outside"},
+-"shop": {"spots":{"shelf":"shelf","side":"shelf","till":"till","cashier":"till","talk_l":"","talk_r":""},"xy":{"shelf":[-1.78,1.25],"side":[-3.69,3],"till":[0.95,3.3],"cashier":[2.05,1.45],"talk_l":[0.15,4.55],"talk_r":[1.3,4.55]},"things":["door","fridge","till"],"put":["shelf","till"],"walls":["door","side","wall"],"lights":["day","evening","night"],"kind":"inside","inside":[-4.4,4.4,0,3.1,0,6.6]},
+-"square": {"spots":{"front":"fountain","front_left":"fountain","front_right":"fountain","back_left":"fountain","back_right":"fountain","lamp":"lamp post"},"xy":{"front":[1,7.8],"front_left":[-2.5,6.7],"front_right":[2.5,6.8],"back_left":[-2.6,3.3],"back_right":[2.6,3.2],"lamp":[4.6,8.2]},"things":[],"put":["basin","bench"],"walls":["house","lamp"],"lights":["day","evening","night","rain"],"kind":"outside"},
+-"street": {"spots":{"a":"bin","b":"house door","c":"","d":"","e":"kerb","f":""},"xy":{"a":[-3.6,1.3],"b":[-1.5,1.25],"c":[0.9,1.3],"d":[-2.6,2.35],"e":[0,2.3],"f":[2.2,2.2]},"things":["bus","window"],"put":["bin"],"walls":["bus","house","lamp"],"lights":["day","evening","night","rain"],"kind":"outside"}
++"airport": {"spots":{"desk":"desk","queue":"queue","queue2":"queue","glass":"glass door","seats":"seats","front":"","counter2":"counter","counter2_front":"counter"},"xy":{"desk":[-3.2,1.9],"queue":[-0.4,3.65],"queue2":[1.6,3.65],"glass":[4.9,2.6],"seats":[-4.2,4.6],"front":[0.8,6.2],"counter2":[3.55,2],"counter2_front":[3,3]},"seat":{},"put_xy":{"desk":[-3.2,1.1,0.95],"counter2":[4.05,1.06,0.95]},"walls_xy":{"pillar":[-5.6,1.6,0.23],"glass":[5.97,1.5,6.5],"ticket":[5.42,1.65,0.26]},"things":["barrier","counter2","door","ticket_window"],"put":["counter2","desk"],"walls":["glass","pillar","ticket"],"lights":["day","evening","night"],"kind":"inside","inside":[-6,6,0,4.6,0,9.5]},
++"bathroom": {"spots":{"basin":"basin","away":"basin","shower":"shower","towel":"towel","talk_l":"","talk_r":""},"xy":{"basin":[-0.9,1.08],"away":[-0.15,1.05],"shower":[1.95,2.1],"towel":[-1.7,2.2],"talk_l":[-0.55,2.95],"talk_r":[0.6,2.95]},"seat":{},"put_xy":{"basin":[-0.9,0.89,0.7],"shelf":[-2.05,1.48,0.16]},"walls_xy":{"wall":[0.9,1,0.01],"side":[-2.56,1.85,1.1],"shower":[2.56,1.6,1.9]},"things":["door","shower","tap"],"put":["basin","shelf"],"walls":["shower","side","wall"],"lights":["day","evening","night"],"kind":"inside","inside":[-2.6,2.6,0,2.7,0,4.8]},
++"bedroom": {"spots":{"bedside":"bed","window":"window","foot":"bed","middle":"","wardrobe":"wardrobe","front":""},"xy":{"bedside":[-0.35,1.05],"window":[1.4,0.95],"foot":[-1.75,2.75],"middle":[0.55,2.4],"wardrobe":[1.75,3.35],"front":[-0.6,3.95]},"seat":{},"put_xy":{"shelf":[-0.55,2.08,0.12],"chest":[-0.7,0.51,0.25]},"walls_xy":{"wall":[-1.75,1.7,0.01],"wardrobe":[2.49,1.5,2.9]},"things":["wardrobe","window"],"put":["chest","shelf"],"walls":["wall","wardrobe"],"lights":["day","evening","night"],"kind":"inside","inside":[-3.1,3.1,0,2.7,0,7]},
++"bus": {"spots":{"front":"seats","aisle1":"seats","mid_door":"middle door","aisle2":"seats","aisle3":"seats","back":"back row"},"xy":{"front":[2.75,0],"aisle1":[1.6,0],"mid_door":[0.25,0.62],"aisle2":[-0.9,0],"aisle3":[-1.95,0],"back":[-3,0]},"seat":{},"put_xy":{"seat":[-3.2,0.5,-0.73]},"walls_xy":{"inside":[-1.3,0.45,-1.12],"side":[-2.6,0.36,1.25],"back":[-5.75,0.38,0]},"things":["doors"],"put":["seat"],"walls":["back","inside","side"],"lights":["day","evening","night"],"kind":"vehicle"},
++"canteen": {"spots":{"counter_l":"counter","counter_m":"counter","counter_r":"counter","table_a":"long table","table_b":"long table","side":"small table"},"xy":{"counter_l":[-2,1.95],"counter_m":[0.2,2],"counter_r":[2.2,1.95],"table_a":[-1.3,6],"table_b":[1.5,6.1],"side":[-3.6,4.8]},"seat":{},"put_xy":{"counter":[0,0.97,1],"table":[0,0.78,4.2]},"walls_xy":{"wall":[3.6,1.8,0.01],"side":[-5.17,1.8,7.5]},"things":[],"put":["counter","table"],"walls":["side","wall"],"lights":["day","evening","night"],"kind":"inside","inside":[-5.2,5.2,0,3,0,9.4]},
++"car": {"spots":{"driver":"driver seat","passenger":"passenger seat","back_l":"back bench","back_r":"back bench","kerb_l":"kerb","kerb_r":"kerb"},"xy":{"driver":[-0.43,2.02],"passenger":[0.43,2.02],"back_l":[-0.3,1.02],"back_r":[0.3,1.02],"kerb_l":[-1.55,1.35],"kerb_r":[1.55,1.35]},"seat":{"driver":[-0.43,0.72,2.02],"passenger":[0.43,0.72,2.02],"back_l":[-0.3,0.72,1.02],"back_r":[0.3,0.72,1.02]},"put_xy":{"dash":[0.3,1.16,2.84],"bench":[0,0.73,1.02]},"walls_xy":{"door_l":[-0.8,0.72,2],"door_r":[0.8,0.72,1]},"things":["door","glovebox","wheel"],"put":["bench","dash"],"walls":["door_l","door_r"],"lights":["day","evening","night","rain"],"kind":"vehicle"},
++"classroom": {"spots":{"board":"board","teacher":"teacher desk","middle_l":"","middle_r":"","seat_a":"desk","seat_b":"desk"},"xy":{"board":[-2.05,1.05],"teacher":[1,1.35],"middle_l":[-0.6,2.5],"middle_r":[0.6,2.5],"seat_a":[0,3.77],"seat_b":[0,5.27]},"seat":{"seat_a":[0,0.47,3.77],"seat_b":[0,0.47,5.27]},"put_xy":{"teacher_desk":[-0.9,0.79,1.5],"desk":[0,0.71,3.15]},"walls_xy":{"board_side":[-3.5,1.85,0.01],"coats":[4.47,1.9,5.4]},"things":["door","drawer","window"],"put":["desk","teacher_desk"],"walls":["board_side","coats"],"lights":["day","evening","night"],"kind":"inside","inside":[-4.5,4.5,0,3.1,0,7.6]},
++"coffee": {"spots":{"window":"window","counter":"counter","door":"back door","tables":"table","middle":"","front":""},"xy":{"window":[-1.5,1.35],"counter":[1.75,1.8],"door":[2,0.75],"tables":[-2.6,2.7],"middle":[0,3],"front":[1.3,4.6]},"seat":{},"put_xy":{"counter":[2.95,1.06,2.6],"table":[-2.6,0.76,1.5]},"walls_xy":{"wall":[1.6,1.7,0.01],"side":[-3.96,1.7,5]},"things":["door"],"put":["counter","table"],"walls":["side","wall"],"lights":["day","evening","night","rain"],"kind":"inside","inside":[-4,4,0,3,0,7.6]},
++"field": {"spots":{"fence_l":"fence","fence_m":"fence","fence_r":"fence","grass_a":"","puddle":"puddle","back":""},"xy":{"fence_l":[-2.6,1.3],"fence_m":[0,1.25],"fence_r":[2.6,1.35],"grass_a":[-1.4,3.2],"puddle":[2.3,3.6],"back":[-0.4,5.6]},"seat":{},"put_xy":{},"walls_xy":{"post":[-1,1,0.05],"gate":[6.3,0.75,0.43]},"things":[],"put":[],"walls":["gate","post"],"lights":["day","evening","night"],"kind":"outside"},
++"hall": {"spots":{"door":"door","post":"post","mirror":"mirror","rail":"stairs","coats":"coats","front":""},"xy":{"door":[-0.2,0.95],"post":[0.6,1.75],"mirror":[-0.58,2.6],"rail":[-0.55,3.35],"coats":[-0.5,4.6],"front":[0.35,5.3]},"seat":{},"put_xy":{"rail":[0.14,1,3.8]},"walls_xy":{"wall":[1.14,1.6,6.6],"door":[0,1.5,0.04]},"things":["door"],"put":["rail"],"walls":["door","wall"],"lights":["day","evening","night"],"kind":"inside","inside":[-1.15,1.15,0,2.6,0,8.2]},
++"hill": {"spots":{"rail_left":"rail","rail_mid":"rail","rail_right":"rail","road_a":"","road_b":"","road_c":""},"xy":{"rail_left":[-2.6,1.6],"rail_mid":[0.1,1.5],"rail_right":[2.8,1.7],"road_a":[-1.4,3.3],"road_b":[1.5,3.5],"road_c":[0,5.6]},"seat":{},"put_xy":{"rail":[0,0.78,0.42]},"walls_xy":{"sign":[-9,2,8.43],"rail":[-5,0.62,0.46]},"things":[],"put":["rail"],"walls":["rail","sign"],"lights":["day","evening","night"],"kind":"outside"},
++"hospital": {"spots":{"bed":"bed","visitor":"chair","window":"window","door":"door","talk_l":"","talk_r":""},"xy":{"bed":[-1.35,2.95],"visitor":[0.98,2.6],"window":[-0.55,1.05],"door":[1.45,1.15],"talk_l":[0.8,3.85],"talk_r":[1.95,3.85]},"seat":{"bed":[-1.35,0.55,2.28],"visitor":[1.56,0.46,2.77]},"put_xy":{"cabinet":[0.12,0.84,0.4],"sill":[-1.65,0.95,0.18]},"walls_xy":{"wall":[1.35,1.7,0.01],"side":[3.36,1.7,2.8]},"things":["blinds","door","drawer","monitor"],"put":["cabinet","sill"],"walls":["side","wall"],"lights":["day","evening","night"],"kind":"inside","inside":[-3.4,3.4,0,2.9,0,6.2]},
++"kitchen": {"spots":{"back_left":"","back":"window","back_right":"fridge","left":"","right":"","front":""},"xy":{"back_left":[-2.3,1],"back":[-0.1,1],"back_right":[2.45,1.55],"left":[-2.3,2.4],"right":[2.4,2.5],"front":[0.2,2.9]},"seat":{},"put_xy":{"counter":[0.9,0.95,0.4]},"walls_xy":{"fridge":[2.46,1.42,0.89]},"things":["door","fridge"],"put":["counter"],"walls":["fridge"],"lights":["day","evening","night","morning","packed","rain"],"kind":"inside","inside":[-3.15,3.4,0,3.15,0,4.9]},
++"livingroom": {"spots":{"window":"window","sofa_l":"sofa","sofa_r":"sofa","door":"door","talk_l":"","talk_r":""},"xy":{"window":[-2.15,1.15],"sofa_l":[0.12,2],"sofa_r":[1.27,1.89],"door":[2.55,1.15],"talk_l":[0.15,3.7],"talk_r":[1.3,3.7]},"seat":{"sofa_l":[0.04,0.56,1.26],"sofa_r":[1.2,0.56,1.14]},"put_xy":{"board":[2.3,0.49,2.43],"shelf":[0.6,1.81,0.15],"sill":[-2.1,0.79,0.14]},"walls_xy":{"wall":[1.75,1.65,0.01],"side":[-3.66,1.7,5]},"things":["door","tv_drawer"],"put":["board","shelf","sill"],"walls":["side","wall"],"lights":["day","evening","night"],"kind":"inside","inside":[-3.7,3.7,0,2.9,0,6.4]},
++"mayor": {"spots":{"desk":"desk","visitor":"desk","left":"","right":"","middle":"","front":""},"xy":{"desk":[1.55,2],"visitor":[0.95,3.85],"left":[-0.69,3.55],"right":[2.5,3.6],"middle":[-1.9,5.4],"front":[2.6,5.2]},"seat":{},"put_xy":{"desk":[0,0.82,2.7]},"walls_xy":{"wall":[1.85,1.85,0.03],"left_wall":[-1.35,1.85,0.03]},"things":["chair"],"put":["desk"],"walls":["left_wall","wall"],"lights":["day","evening","night"],"kind":"inside","inside":[-4,4,0,3.1,0,7.2]},
++"office": {"spots":{"lift":"lift","clock":"clock","window":"window","desks":"desk","aisle":"","front":""},"xy":{"lift":[-3.1,1.1],"clock":[-0.7,1.25],"window":[2.1,1.3],"desks":[-3.9,3.8],"aisle":[0.8,3.85],"front":[3.9,6.6]},"seat":{},"put_xy":{"desk":[0.7,0.76,2.6],"printer":[-4.55,1.03,4.2]},"walls_xy":{"wall":[-4.4,1.6,0.01],"lift":[-1.9,1.5,0.01]},"things":["lift"],"put":["desk","printer"],"walls":["lift","wall"],"lights":["day","evening","night"],"kind":"inside","inside":[-5,5,0,3,0,8.8]},
++"park": {"spots":{"bench_left":"bench_left","bench_right":"bench_right","path_a":"","path_b":"","path_c":"","grass":""},"xy":{"bench_left":[-4.6,1.15],"bench_right":[4.6,1.15],"path_a":[-2.2,2.1],"path_b":[0.3,2.3],"path_c":[2.6,2.2],"grass":[-0.9,4.1]},"seat":{"bench_left":[-4.6,0.46,0.55],"bench_right":[4.6,0.46,0.55]},"put_xy":{"bench":[0,0.47,0.5],"bin":[2.3,0.79,0.45]},"walls_xy":{"lamp":[-7.4,1.6,0.47],"tree":[-7.7,1.4,-1.02]},"things":[],"put":["bench","bin"],"walls":["lamp","tree"],"lights":["day","evening","night"],"kind":"outside"},
++"restaurant": {"spots":{"bench":"bench","table_west":"round table","table_east":"round table","bar":"bar","talk_left":"","talk_right":""},"xy":{"bench":[-2.6,1.5],"table_west":[-1.5,4.3],"table_east":[1.5,4.3],"bar":[2.65,2.9],"talk_left":[-0.58,6.5],"talk_right":[0.58,6.5]},"seat":{"table_west":[-0.78,0.47,4.3],"table_east":[0.78,0.47,4.3]},"put_xy":{"table":[0,0.79,4.3],"bar":[4.35,1.08,3],"bench_table":[-3.5,0.75,1.75]},"walls_xy":{"back":[0.9,2.05,0.01],"bench":[-2.4,2.05,0.01],"side":[-4.97,1.85,4.6]},"things":["swing_doors","till"],"put":["bar","bench_table","table"],"walls":["back","bench","side"],"lights":["day","evening","night"],"kind":"inside","inside":[-5,5,0,3.2,0,9.2]},
++"rooftop": {"spots":{"edge":"parapet","edge2":"parapet","talk":"","unit":"air unit","stair":"stair door","crate":"crate"},"xy":{"edge":[0,1.65],"edge2":[1,1.65],"talk":[-1.35,4.6],"unit":[3.3,5.2],"stair":[3.6,4.15],"crate":[-3.8,5.02]},"seat":{"crate":[-3.8,0.56,4.3]},"put_xy":{"unit":[4.65,1.21,6.3],"crate":[-3.8,0.56,4.3]},"walls_xy":{"parapet":[-0.8,0.3,1.21],"stair":[3.5,1.7,3.48]},"things":["door","hatch"],"put":["crate","unit"],"walls":["parapet","stair"],"lights":["day","evening","night","rain"],"kind":"outside"},
++"runway": {"spots":{"desk":"desk","desk_front":"desk","desk_post":"post","middle":"","near_left":"","near_right":"","far":"runway"},"xy":{"desk":[5.8,98.15],"desk_front":[5.8,101.75],"desk_post":[3.95,100.95],"middle":[0,62],"near_left":[-9.8,94],"near_right":[12,97],"far":[-1.8,10]},"seat":{},"put_xy":{"desk":[5.8,1.07,99.5]},"walls_xy":{"desk":[5.8,0.62,99.96],"tower":[-19,10.6,10.73]},"things":["desk_lamp","lamps","windsock"],"put":["desk"],"walls":["desk","tower"],"lights":["day","evening","night","rain"],"kind":"outside"},
++"shop": {"spots":{"shelf":"shelf","side":"shelf","till":"till","cashier":"till","talk_l":"","talk_r":""},"xy":{"shelf":[-1.78,1.25],"side":[-3.69,3],"till":[0.95,3.3],"cashier":[2.05,1.45],"talk_l":[0.15,4.55],"talk_r":[1.3,4.55]},"seat":{},"put_xy":{"till":[2.6,0.99,2.45],"shelf":[-2.7,1.78,2.3]},"walls_xy":{"wall":[0.9,2.45,0.01],"side":[-4.36,1.75,5],"door":[3.78,2.55,0.01]},"things":["door","fridge","till"],"put":["shelf","till"],"walls":["door","side","wall"],"lights":["day","evening","night"],"kind":"inside","inside":[-4.4,4.4,0,3.1,0,6.6]},
++"square": {"spots":{"front":"fountain","front_left":"fountain","front_right":"fountain","back_left":"fountain","back_right":"fountain","lamp":"lamp post"},"xy":{"front":[1,7.8],"front_left":[-2.5,6.7],"front_right":[2.5,6.8],"back_left":[-2.6,3.3],"back_right":[2.6,3.2],"lamp":[4.6,8.2]},"seat":{},"put_xy":{"basin":[1.6,0.5,5.2],"bench":[-6.4,0.47,6]},"walls_xy":{"house":[-2,1.6,0.01],"lamp":[3.6,1.6,8.67]},"things":[],"put":["basin","bench"],"walls":["house","lamp"],"lights":["day","evening","night","rain"],"kind":"outside"},
++"street": {"spots":{"a":"bin","b":"house door","c":"","d":"","e":"kerb","f":""},"xy":{"a":[-3.6,1.3],"b":[-1.5,1.25],"c":[0.9,1.3],"d":[-2.6,2.35],"e":[0,2.3],"f":[2.2,2.2]},"seat":{},"put_xy":{"bin":[-4.9,0.79,0.45]},"walls_xy":{"house":[-5.6,1.6,0.01],"lamp":[-7.5,1.6,2.81],"bus":[12.6,0.85,3.14]},"things":["bus","window"],"put":["bin"],"walls":["bus","house","lamp"],"lights":["day","evening","night","rain"],"kind":"outside"}
+ }
+diff --git a/whatifs/stage/shot.js b/whatifs/stage/shot.js
+index c7eb2eae..b9406313 100644
+--- a/whatifs/stage/shot.js
++++ b/whatifs/stage/shot.js
+@@ -72,7 +72,81 @@ const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), near = (p, a, b) =>
+ const thingPt = t => !t ? null : Array.isArray(t) ? t : (t.middle || t.p || null);
+ const thingBox = t => !t || Array.isArray(t) ? null : (Number.isFinite(t.height) || Number.isFinite(t.width) ? t : null);
+ const largeThing = b => !!(b && (b.height || 0) > 0.35);      // up to 0.35 m high: framed as today, whatever its width
++function boxMinMax(b) {
++  if (b.min && b.max) return [b.min, b.max];
++  const m = b.middle || [0, 0, 0], w = (b.width || 0.5) / 2, h = (b.height || 0.5) / 2, dp = (b.depth || b.width || 0.5) / 2;
++  return [[m[0] - w, m[1] - h, m[2] - dp], [m[0] + w, m[1] + h, m[2] + dp]];
++}
++function distToBox(p, b) {
++  const [mn, mx] = boxMinMax(b);
++  const cx = clamp(p[0], mn[0], mx[0]), cy = clamp(p[1], mn[1], mx[1]), cz = clamp(p[2], mn[2], mx[2]);
++  return Math.hypot(p[0] - cx, p[1] - cy, p[2] - cz);
++}
++// does a large thing in things sit inside the camera or across the line from c.p to pt?
++export function thingBlocks(c, pt, things, skip = null) {
++  const p = c.p, d = [pt[0] - p[0], pt[1] - p[1], pt[2] - p[2]];
++  for (const [n, raw] of Object.entries(things || {})) {
++    if (n === skip) continue;
++    const b = thingBox(raw);
++    if (!largeThing(b)) continue;
++    const [mn, mx] = boxMinMax(b);
++    const pad = 0.16;
++    if (p[0] >= mn[0] - pad && p[0] <= mx[0] + pad && p[1] >= mn[1] - pad && p[1] <= mx[1] + pad && p[2] >= mn[2] - pad && p[2] <= mx[2] + pad) return true;
++    let t0 = 0.02, t1 = 0.96, hit = true;
++    for (let i = 0; i < 3; i++) {
++      if (Math.abs(d[i]) < 1e-9) { if (p[i] < mn[i] || p[i] > mx[i]) { hit = false; break; } }
++      else {
++        let a = (mn[i] - p[i]) / d[i], e = (mx[i] - p[i]) / d[i];
++        if (a > e) [a, e] = [e, a];
++        t0 = Math.max(t0, a); t1 = Math.min(t1, e);
++        if (t0 > t1) { hit = false; break; }
++      }
++    }
++    if (hit) return true;
++  }
++  return false;
++}
++function projBox(c, b, asp) {
++  const [mn, mx] = boxMinMax(b);
++  const pts = [];
++  for (const x of [mn[0], mx[0]]) for (const y of [mn[1], mx[1]]) for (const z of [mn[2], mx[2]]) pts.push([x, y, z]);
++  const edges = [[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
++  const f = [0, 1, 2].map(i => c.look[i] - c.p[i]), fn = Math.hypot(...f) || 1;
++  const F = f.map(v => v / fn), w = Math.hypot(F[0], F[2]) || 1e-9, r = [-F[2] / w, F[0] / w], u = [-r[1] * F[1], w, r[0] * F[1]];
++  const t = Math.tan(c.fov * Math.PI / 360), nearZ = 0.05;
++  const toCam = pt => { const dx = pt[0] - c.p[0], dy = pt[1] - c.p[1], dz = pt[2] - c.p[2]; return [dx * r[0] + dz * r[1], dx * u[0] + dy * u[1] + dz * u[2], dx * F[0] + dy * F[1] + dz * F[2]]; };
++  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
++  for (const [i, j] of edges) {
++    let a = toCam(pts[i]), e2 = toCam(pts[j]);
++    if (a[2] < nearZ && e2[2] < nearZ) continue;
++    if (a[2] < nearZ) { const k = (nearZ - a[2]) / (e2[2] - a[2]); a = [a[0] + k * (e2[0] - a[0]), a[1] + k * (e2[1] - a[1]), nearZ]; }
++    else if (e2[2] < nearZ) { const k = (nearZ - e2[2]) / (a[2] - e2[2]); e2 = [e2[0] + k * (a[0] - e2[0]), e2[1] + k * (a[1] - e2[1]), nearZ]; }
++    for (const q of [a, e2]) {
++      const px = 0.5 + q[0] / (2 * q[2] * t * asp), py = 0.5 + q[1] / (2 * q[2] * t);
++      if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
++    }
++  }
++  return x0 < Infinity ? [x0, x1, y0, y1] : null;
++}
++function findDanger(who, people, things) {
++  const ref = who.length ? [who.reduce((a, n) => a + people[n].x, 0) / who.length, 0, who.reduce((a, n) => a + people[n].z, 0) / who.length] : null;
++  let best = null, bestScore = -Infinity;
++  for (const [n, raw] of Object.entries(things || {})) {
++    const bx = thingBox(raw);
++    if (!bx || (bx.height || 0) < 1.5) continue;
++    const d = ref ? distToBox(ref, bx) : 0;
++    if (ref && d > 6.5) continue;
++    const sc = bx.height - d * 0.4;
++    if (sc > bestScore) { bestScore = sc; best = { name: n, box: bx }; }
++  }
++  return best;
++}
+ const seat = (cam, people, things) => { const who = cam.on === 'all' ? Object.keys(people) : people[cam.on] ? [cam.on] : [], raw = !who.length && things[cam.on], thing = thingPt(raw), tbox = thingBox(raw); return { who, thing, tbox, open: !SIZES[cam.size] || (!who.length && !thing) }; };
++function walkOut(e, names, people, asp) {      // does a far figure's whole walk leave this picture? his head at the start, the middle and the end of his way, with the usual edges
++  for (const n of names) { const m = people[n]; if (!m || !m.to) continue;
++    for (const f of [0, 0.5, 1]) { const b = headBox(e, { ...m, x: m.x + (m.to.x - m.x) * f, z: m.z + (m.to.z - m.z) * f }, asp);
++      if (!b || b[0] < EDGE || b[1] > 1 - EDGE || b[3] > 1 - EDGE + 0.004 || b[2] < 0 || (asp < 1 && b[1] > 1 - UI_RIGHT + 0.004)) return true; } }
++  return false; }
+ // a place's inside box [x0, x1, y0, y1, z0, z1] (place_NAME.js inside, tools/stage_places.mjs): the inner faces of its walls, its floor and its ceiling; the front at z1 is open
+ const boxOf = (views, inside) => inside || (views && Array.isArray(views.inside) ? views.inside : null);
+ const followNow = (cam, people, f) => { const m = people[cam.on]; return m && m.to ? { x: m.x + (m.to.x - m.x) * f, z: m.z + (m.to.z - m.z) * f } : null; };      // where the followed one stands at share f of the shot
+@@ -242,7 +316,36 @@ function placeCamera(cam, views, people, things, asp, k, now, pick, room) {
+ 
+   const isLow = cam.from === 'low';
+   if (isLow) {
+-    if (who.length) c[1] = (cam.size === 'face' || cam.size === 'eyes' ? 1.48 : cam.size === 'waist' ? 1.28 : 0.96) + lift;
++    const danger = findDanger(who, people, things);
++    const pY = clamp(0.28 + (extra.dy || 0), 0.20, 0.40);
++    const outFov = clamp(54 + (extra.dfov || 0), 48, 60);
++    const pitchDeg = clamp(17 + (extra.dpitch || 0), 10, 21.95);
++    const zoomMove = cam.move === 'push_in' ? (1.03 - 0.12 * K) : cam.move === 'pull_back' ? (0.91 + 0.12 * K) : 1;
++    const baseDist = clamp((extra.dist || 1.42) * zoomMove, 0.82, 1.58);
++    const a = Math.atan2(v.p[0] - c[0], v.p[2] - c[2]) + round + swing;
++    let m = baseDist;
++    for (const [i, s] of [[0, Math.sin(a)], [2, Math.cos(a)]]) {
++      const lim = s > 0 ? cbox[i ? 3 : 1] : cbox[i ? 2 : 0];
++      if (Math.abs(s) > 1e-6) m = Math.min(m, Math.max((lim - c[i]) / s, 0.85));
++    }
++    const at = [c[0] + m * Math.sin(a), pY, c[2] + m * Math.cos(a)];
++    let lx = c[0], lz = c[2];
++    if (danger && who.length) {
++      const [mn, mx] = boxMinMax(danger.box);
++      const nx = clamp(c[0], mn[0], mx[0]), nz = clamp(c[2], mn[2], mx[2]);
++      const aimK = extra.aim ?? 0.22;
++      lx = c[0] + (nx - c[0]) * aimK;
++      lz = c[2] + (nz - c[2]) * aimK;
++    }
++    const flatD = Math.max(flat(at, [lx, 0, lz]), 0.5);
++    const look = [lx, pY + flatD * Math.tan(pitchDeg * Math.PI / 180), lz];
++    const out = { tall: 2 * flatD * Math.tan(outFov * Math.PI / 360), p: at, look, fov: outFov };
++    if (cam.move === 'follow' && now && who.length === 1) {
++      const dx = now.x - c[0], dz = now.z - c[2];
++      out.look = [look[0] + dx, look[1], look[2] + dz];
++      out.p = [clamp(out.p[0] + dx, cbox[0], cbox[1]), pY, clamp(out.p[2] + dz, cbox[2], cbox[3])];
++    }
++    return out;
+   } else {
+     if (who.length) c[1] = (cam.size === 'face' || cam.size === 'eyes' ? 1.38 : cam.size === 'waist' ? 1.12 : 0.85) + lift;
+   }
+@@ -430,8 +533,11 @@ function choosePlace(cam, views, people, things, asp, before, say, blocks, box)
+             : place === 'past' ? (cam.on === 'all' ? allNames.filter(n => n !== cam.past) : (cam.on !== cam.past && people[cam.on] ? [cam.on] : []))
+             : (rawWho.length ? rawWho : (!thing && allNames.length ? allNames : []));
+   const cands = [];
++  const danger = place === 'low' ? findDanger(who, people, things) : null;
+   if (place === 'low') {
+-    for (const dy of [0, 0.08, 0.14, -0.08]) for (const dist of [1.02, 1.12, 0.92]) for (const o of [0, 1, -1, 2, -2, 3, -3, 4, -4]) cands.push([o * STEP, 1, { dy, dist }]);
++    const lensPairs = [[6, 5], [4, 3], [0, -2]];
++    const aims = danger ? [0.55, 0.35, 0.18, 0.0] : [0];
++    for (const aim of aims) for (const dy of [0, 0.11]) for (const dist of [1.56, 1.42, 1.20]) for (const [dfov, dpitch] of lensPairs) for (const o of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) cands.push([o * STEP, 1, { dy, dist, dfov, dpitch, aim }]);
+   } else if (place === 'high') {
+     for (const dy of [0, 0.3, -0.5, -1.0]) for (const dist of [1.05, 1.20, 1.38]) for (const o of [0, 1, -1, 2, -2, 3, -3, 4, -4]) cands.push([o * STEP, 1, { dy, dist }]);
+   } else if (place === 'eyes_of') {
+@@ -454,8 +560,15 @@ function choosePlace(cam, views, people, things, asp, before, say, blocks, box)
+       if (box && leavesRoom(e, box, asp)) fail(4, 'wall or room edge');
+       if (place !== 'eyes_of' && e.p[2] - e.look[2] < 0.05 * flat(e.p, e.look)) fail(3, 'unbuilt side');
+       if (place === 'low') {
+-        if (e.look[1] - e.p[1] < 0.2) fail(2, 'not looking up');
+-        for (const [, m] of Object.entries(people)) if (Math.hypot(m.x - e.p[0], m.z - e.p[2]) < 0.90) fail(3, 'too close to feet');
++        if (e.p[1] < 0.2 - 1e-6 || e.p[1] > 0.4 + 1e-6) fail(2, 'height out of range');
++        if (e.fov < 48 - 1e-6 || e.fov > 60 + 1e-6) fail(2, 'lens not 48-60 deg');
++        const pitchDeg = Math.atan2(e.look[1] - e.p[1], flat(e.look, e.p)) * 180 / Math.PI;
++        if (pitchDeg < 10 - 1e-6 || pitchDeg > 22 + 1e-6) fail(2, 'pitch not 10-22 deg');
++        const dFeet = who.length ? Math.min(...who.flatMap(n => { const m = fNow && n === cam.on ? fNow : people[n]; const pts = [[m.x, m.z]]; if (m.to && cam.move !== 'follow') pts.push([(m.x + m.to.x) / 2, (m.z + m.to.z) / 2]); return pts.map(([px, pz]) => Math.hypot(e.p[0] - px, e.p[1], e.p[2] - pz)); })) : Infinity;
++        const dDanger = danger ? distToBox(e.p, danger.box) : Infinity;
++        const dNear = Math.min(dFeet, dDanger);
++        if (dNear < 0.8 - 1e-6 || dNear > 1.6 + 1e-6) fail(2, 'not near 0.8-1.6m');
++        for (const [, m] of Object.entries(people)) if (Math.hypot(m.x - e.p[0], m.z - e.p[2]) < 0.72) fail(3, 'too close to feet');
+       }
+       if (place === 'high') {
+         if (e.p[1] - e.look[1] < 0.8) fail(2, 'not high enough');
+@@ -477,6 +590,31 @@ function choosePlace(cam, views, people, things, asp, before, say, blocks, box)
+         const w = (Math.min(a[1], b[1]) - Math.max(a[0], b[0])) / Math.min(a[1] - a[0], b[1] - b[0]);
+         if (w > (portrait ? -0.06 : 0.1)) fail(1, 'heads overlap');
+       }));
++      if (place === 'low') {
++        if (danger) {
++          for (const n of who) {
++            const m = people[n];
++            if (m && m.to && cam.move !== 'follow') {
++              const bm = headBox(e, { ...m, x: (m.x + m.to.x) / 2, z: (m.z + m.to.z) / 2 }, asp);
++              if (!bm || bm[0] < EDGE || bm[1] > 1 - EDGE || bm[3] > 1 - EDGE + 0.004 || bm[2] < 0) fail(1, 'cut head');
++              else seen.push(bm);
++            }
++          }
++          const db = projBox(e, danger.box, asp);
++          const visH = db ? Math.min(1, db[3]) - Math.max(0, db[2]) : 0;
++          const visW = db ? Math.min(1, db[1]) - Math.max(0, db[0]) : 0;
++          if (!db || visH < 0.60) fail(2, 'danger under 60% height');
++          if (!db || visW < 0.25) fail(2, 'danger cut at edge');
++          const maxHead = seen.length ? Math.max(...seen.map(b => b[3])) : 0;
++          if (!db || (seen.length && db[3] <= maxHead)) fail(2, 'danger not higher than person');
++          nice += visH * 0.5 + visW * 0.4;
++        } else if (who.length) {
++          const pbs = who.map(n => personBox(e, fNow && n === cam.on ? { ...people[n], x: fNow.x, z: fNow.z } : people[n], asp)).filter(Boolean);
++          const visH = pbs.length ? Math.max(...pbs.map(b => Math.min(1, b[3]) - Math.max(0, b[2]))) : 0;
++          if (visH < 0.60) fail(2, 'person does not tower');
++          nice += visH * 0.4;
++        }
++      }
+       if (place === 'past') {
+         const fgIsPerson = !!people[cam.past], fgBox = !fgIsPerson ? thingBox(things[cam.past]) : null;
+         const fgR = fgIsPerson ? 0.21 : (fgBox ? clamp(Math.max(fgBox.width || 0, fgBox.height || 0) * 0.5, 0.08, 0.45) : 0.14);
+@@ -488,12 +626,14 @@ function choosePlace(cam, views, people, things, asp, before, say, blocks, box)
+           if (!leftOk && !rightOk) fail(2, 'foreground not 20-35% at edge');
+           for (const hb of seen) if (fgB[0] < hb[1] && hb[0] < fgB[1] && fgB[2] < hb[3] && hb[2] < fgB[3]) fail(2, 'foreground covers subject');
+         }
++        if (walkOut(e, who, people, asp)) fail(2, 'walk out of the picture');      // the far figure's whole walk stays in: a wider place first (scored), else no past shot at all (below)
+       }
+       if (thing && Object.entries(people).some(([n, m]) => !(place === 'eyes_of' && n === cam.whose) && !(place === 'past' && n === cam.past) && screens(e, m, thing, asp))) fail(3, 'person in the way');
+       if (who.length) for (const [n, m] of Object.entries(people)) {
+         if (who.includes(n) || (place === 'eyes_of' && n === cam.whose) || (place === 'past' && n === cam.past)) continue;
+         if (who.some(w => { const q = people[w]; return screens(e, m, [q.x, HEAD.eye + tall0(q), q.z], asp); })) fail(3, 'person in the way');
+       }
++      if (who.length && who.some(w => { const q = fNow && w === cam.on ? { ...people[w], x: fNow.x, z: fNow.z } : people[w]; return thingBlocks(e, [q.x, HEAD.eye + tall0(q), q.z], things, place === 'past' ? cam.past : null); })) fail(4, 'thing in the way');
+     }
+     const score = nice - Math.abs(pick[0]) * 0.02 - 10 * bad;
+     all.push({ pick, bad, score, ends, why });
+@@ -504,6 +644,7 @@ function choosePlace(cam, views, people, things, asp, before, say, blocks, box)
+     const hides = e => who.filter(n => { const m = people[n], w = flat(e.p, [m.x, 0, m.z]) || 1, r = [(m.z - e.p[2]) / w * 0.12, (e.p[0] - m.x) / w * 0.12], y = HEAD.eye + tall0(m); return [[0, 0], [1, 0], [-1, 0]].some(([s, d]) => blocks(e, e.p, [m.x + s * r[0], y + d, m.z + s * r[1]])); }).length;
+     best = null;
+     for (const a of all) {
++      if (a.bad >= 1) { if (!best) best = a; break; }
+       if (best && best.score >= a.score) break;
+       const n = Math.max(...a.ends.map(e => hides(e)));
+       const score = a.score - 20 * n, bad = a.bad + 2 * n;
+@@ -547,11 +688,13 @@ export function choose(cam, views, people, things, asp, before = {}, say = [], b
+             if (!(mid < 0.33 || mid > 0.67)) bad += 1;
+             if (spB && liB[3] - liB[2] < 1.25 * (spB[3] - spB[2])) bad += 1;
+             if (spB && liB[0] < spB[1] && spB[0] < liB[1] && liB[2] < spB[3] && spB[2] < liB[3]) bad += 1; }
++          if (walkOut(e, [overOn], people, asp)) bad += 2;      // the far figure's whole walk stays in, at its start, middle and end: a wider candidate first (scored), else no shoulder shot (below)
+           if (Math.cos(turnTo(round(e, li) - faceOf(li, sp))) > 0) bad += 1; }      // the camera behind the line of his shoulders: behind or beside him
+         if (twoNear && e === ends[0] && seen.length === 2) { const ms = seen.map(b => (b[0] + b[1]) / 2).sort((a, b) => a - b);
+           if (ms[0] < 0.30 || ms[0] > 0.40) bad += 1; if (ms[1] < 0.60 || ms[1] > 0.70) bad += 1; } }      // two beside each other at a third and two thirds across (where the room allows: the best candidate at least gets closest)
+       if (thing) for (const e of ends) if (Object.values(people).some(m => (m.to && cam.move !== 'follow' ? [m, m.to] : [m]).some(q => screens(e, q, thing, asp)))) bad += 3;
+-      if (portrait && who.length) for (const e of ends) if (Object.entries(people).some(([n, m]) => !who.includes(n) && who.some(w => { const q = people[w]; return screens(e, m, [q.x, HEAD.eye + tall0(q), q.z], asp); }))) bad += 4;      // nobody's back stands before the thing one is to see
++      if (!overWho && who.length) for (const e of ends) if (Object.entries(people).some(([n, m]) => !who.includes(n) && who.some(w => { const q = people[w]; if (portrait) return screens(e, m, [q.x, HEAD.eye + tall0(q), q.z], asp); if (cam.size === 'face' || Math.hypot(m.x - q.x, m.z - q.z) >= 1.45) return false; const pb = personBox(e, m, asp), hb = headBox(e, q, asp), ov = !!(pb && hb && dTo(e, m) < dTo(e, q) - 0.05 && pb[0] < hb[1] && hb[0] < pb[1] && pb[2] < hb[3] && hb[2] < pb[3]); return ov || (!pb && screens(e, m, [q.x, HEAD.eye + tall0(q), q.z], asp)); }))) bad += 4;      // nobody's back stands before the person one is to see: in the wide film a nearer body covering his head (beside him, heads apart, is a two-shot, not a screen)
++      if (who.length) for (const e of ends) if (who.some(w => { const q = people[w]; return thingBlocks(e, [q.x, HEAD.eye + tall0(q), q.z], things); })) bad += 4;
+       if (one) { const m = people[one]; if (before.m && Math.hypot(before.m.x - m.x, before.m.z - m.z) < 0.8 && cam.move !== 'follow') { const s = tall(c, m) / tall(before.end, before.m); if (s < 4 / 3 && s > 0.75 && Math.abs(turnTo(round(c, m) - round(before.end, before.m))) < CUT) bad += 1; } }
+       const now = sides(c, people); for (const [n, s] of Object.entries(before.sides || {})) if (n in now && now[n] !== s) bad += overWho ? 4 : 1.5;      // the sides law above every other: in a shoulder shot a camera that crossed the line between the two is the worst candidate there is
+       for (const n of who) { const m = people[n]; if (m.to && Number.isFinite(m.look)) nice -= 0.3 * Math.max(0, Math.abs(turnTo(m.look - round(c, m))) - 1.2); }      // who walks is seen from before him
+diff --git a/whatifs/stagerows.py b/whatifs/stagerows.py
+index 06efe99b..311cfad2 100644
+--- a/whatifs/stagerows.py
++++ b/whatifs/stagerows.py
+@@ -13,7 +13,7 @@
+ # An insert (kind "insert") has no people: {"insert": {"what": "note", "text": "ONE RULE"} (a number may name its thing: "with": "clock"), "who": [], ...}: a flat, sharp picture by code.
+ from __future__ import annotations
+ 
+-import functools, json, os, re
++import functools, json, math, os, re
+ 
+ FPS = 25                        # frames a second of a film of the stage
+ SPOTS = ("back_left", "back", "back_right", "left", "right", "front")      # the KITCHEN's six places where somebody can stand (whatifs/stage/place_kitchen.js); every set has its own: spots_of
+@@ -215,6 +215,101 @@ def spots_of(place):
+     return tuple((catalogue().get(str(place)) or {}).get("spots") or ())
+ 
+ 
++REACH_M = 1.2      # spot centre to thing: the arm is about 0.7 m from the shoulder (whatifs/stage/actions.js REACHERS, arm 0.57), the shoulder stands ahead of the spot centre and the figure steps in up to 0.5 m (stepIn there); past this the hand is in empty air
++TOUCH = ("reach", "take", "give", "hold", "stick", "write", "hit", "push", "eat", "pull_resist")      # the deeds whose hand must arrive at their target (stage/actions.js REACHERS, and write/eat at their surface); point/throw need no arrival, stop_short/miss are the failed arrival itself
++_NOT_PUTTABLE = {"bus", "car", "van", "motorbike", "bicycle", "piano", "fridge", "televisions", "television", "sailboat", "canoe", "pram", "ladder", "trolley_caserow", "moving_box", "fire", "smoke", "mayorchair", "ticketdesk", "doorway", "chair", "officechair", "foldingchair"}      # too big to lay on a surface
++_TIRED = re.compile(r"\b(tired|beaten|exhausted|exhaust|collapse|collapses|collapsed|sinking|sinks)\b", re.I)
++
++
++def _entry(row):
++    return catalogue().get(str(row.get("set") or row.get("place"))) or {}
++
++
++def seat_spots(of):
++    """The spots of a set that have a seat (places.json "seat", from the place's own code): only there may somebody sit."""
++    return tuple((catalogue().get(str(of)) or {}).get("seat") or ())
++
++
++def has_seat(of, spot):
++    return spot in ((catalogue().get(str(of)) or {}).get("seat") or {})
++
++
++def _at_xy(e, at):
++    for key in ("xy", "put_xy", "walls_xy"):
++        v = (e.get(key) or {}).get(at)
++        if v is not None: return (v[0], v[2]) if len(v) == 3 else (v[0], v[1])
++    return None
++
++
++def _end_xy(e, p):
++    return (e.get("xy") or {}).get(p.get("to_spot") or p.get("spot") or "")
++
++
++def _target_xy(r, e, p, target):
++    """Where the thing/person a deed touches stands in this row, as (x, z), or None where the row does not say."""
++    for q in r["who"]:
++        if q.get("person") == target and q is not p: return _end_xy(e, q)
++    for t in r["things"]:
++        if isinstance(t, dict) and t.get("what") == target: return _at_xy(e, t.get("at"))
++    for q in r["who"]:
++        if q.get("holds") == target: return _end_xy(e, q)
++    for s, what in (e.get("spots") or {}).items():
++        if what == target: return (e["xy"][s][0], e["xy"][s][1])
++    return _at_xy(e, target)
++
++
++def _seatless(p, r):
++    """No seat under a sitter: he stands, or a tired/beaten one sinks to the floor (the fall deed, where the stage has it)."""
++    tired = p.get("face") in ("sad", "scared") or bool(_TIRED.search(str(r.get("wants") or "")))
++    return "fall" if tired and "fall" in ACTIONS else "idle"
++
++
++def touch_law(row, stay=()):
++    """The row with no hand in empty air and no sitter on air: a touch deed stands within REACH_M of its target (the end spot becomes the free spot nearest the target, else a small thing is laid on the surface nearest the figure, else the deed is one without touch), and "sit" only where the set has a seat. stay = persons whose start spot continuity fixes: their end spot still moves, their start does not. Rows it cannot place are returned as they are."""
++    if not isinstance(row, dict) or row.get("kind") == "insert" or not isinstance(row.get("who"), list) or not row["who"]: return row
++    e = _entry(row)
++    if not e.get("xy"): return row
++    stay = {str(s) for s in stay or ()}
++    r = dict(row, who=[dict(p) if isinstance(p, dict) else p for p in row["who"]])
++    if "things" in row: r["things"] = [dict(t) if isinstance(t, dict) else t for t in row.get("things") or []]
++    if "beats" in row: r["beats"] = [dict(b) if isinstance(b, dict) else b for b in row.get("beats") or []]
++    r.setdefault("things", []); r.setdefault("beats", [])
++    seats = e.get("seat") or {}
++    for p in r["who"]:
++        if isinstance(p, dict) and p.get("action") == "sit" and (p.get("spot") or "") not in seats:
++            p["action"] = _seatless(p, r); p["target"] = None
++    for b in r["beats"]:
++        if isinstance(b, dict) and b.get("action") == "sit" and isinstance(b.get("who"), int) and 0 <= b["who"] < len(r["who"]):
++            p = r["who"][b["who"]]
++            if isinstance(p, dict) and (p.get("spot") or "") not in seats: b["action"] = _seatless(p, r)
++    def fix(p, act):
++        target = p.get("target") or (p.get("holds") if act == "hold" else None)
++        if not target or target == p.get("person"): return True
++        txy, exy = _target_xy(r, e, p, target), _end_xy(e, p)
++        if txy is None or exy is None or math.dist(exy, txy) <= REACH_M: return True
++        used = {(q.get("to_spot") or q.get("spot")) for q in r["who"] if isinstance(q, dict) and q is not p}
++        if act in GOES or str(p.get("person")) not in stay:
++            cands = sorted((math.dist(v, txy), s) for s, v in e["xy"].items() if s not in used)
++            if cands and cands[0][0] <= REACH_M:
++                if act in GOES: p["to_spot"] = cands[0][1]
++                else: p["spot"], p["to_spot"] = cands[0][1], None
++                return True
++        rec = next((t for t in r["things"] if isinstance(t, dict) and t.get("what") == target), None)
++        if rec is not None and thing_name(target) in STAGE_THINGS and thing_name(target) not in _NOT_PUTTABLE:
++            puts = sorted((math.dist(exy, (v[0], v[2])), n) for n, v in (e.get("put_xy") or {}).items())
++            if puts and puts[0][0] <= REACH_M: rec["at"] = puts[0][1]; return True
++        return False
++    for p in r["who"]:
++        if not isinstance(p, dict): continue
++        act = ACTION_ALIASES.get(p.get("action"), p.get("action"))
++        if act in TOUCH and not fix(p, act): p["action"], p["target"], p["to_spot"] = "idle", None, None
++    for b in r["beats"]:
++        if not isinstance(b, dict) or b.get("action") not in TOUCH or not isinstance(b.get("who"), int) or not (0 <= b["who"] < len(r["who"])): continue
++        p = r["who"][b["who"]]
++        if isinstance(p, dict) and not fix(p, b["action"]): b["action"] = "idle"
++    return r
++
++
+ # THE LIFE OF A PLACE: who is there although no row asks for it, by the light. A private place (kitchen, bedroom, bathroom, hall, hill, field, livingroom, hospital, rooftop, a car) has nobody, nor has the classroom (the crowd knows grown-ups only): a family room and a patient's room hold only the story's own people.
+ LIFE = {"street": {"day": {"walk_by": 12, "hold_phone": 2}, "evening": {"walk_by": 7, "hold_phone": 1}, "night": {"walk_by": 4}, "rain": {"walk_by": 4}},
+         "square": {"day": {"walk_by": 8, "stand": 2}, "evening": {"walk_by": 6, "stand": 1}, "night": {"walk_by": 3}, "rain": {"walk_by": 2}},
+diff --git a/whatifs/stagewrite.py b/whatifs/stagewrite.py
+index 102296c0..82a13d93 100644
+--- a/whatifs/stagewrite.py
++++ b/whatifs/stagewrite.py
+@@ -129,16 +129,16 @@ THE RULES
+ join: whip only when one thought leaps to another place, at most twice a film; else leave it out.
+ dive only when a thing truly leads there: a photo to its day, a phone to the other end, a note to who wrote it; name it in into.
+ from (optional camera place - puts the viewer inside what happens):
+-- "low": just above the floor (0.12 to 0.45 m), looking up at danger or power (example: {"view":"front","on":"hero","size":"whole","move":"push_in","from":"low"} before a bus).
++- "low": 0.2 to 0.4 m up, near, wide lens looking up at towering danger or power (keep subject still, no to_spot; example: {"view":"front","on":"hero","size":"whole","move":"still","from":"low"} before a bus).
+ - "high": 2.8 to 4.5 m up, looking steeply down at someone alone, lost, trapped or a whole mess (example: {"view":"front","on":"hero","size":"whole","move":"still","from":"high"} alone in an evening street).
+ - "eyes_of" with "whose": through that person's eyes (he is not drawn, the other looks into the lens), for what he cannot escape (example: {"view":"front","on":"nina","size":"face","move":"still","from":"eyes_of","whose":"hero"} as she tells him no).
+-- "past" with "past": a thing of things or person of who large and cut off at one edge (20 to 35 per cent of width), what matters behind it, for a secret watched or lost thing (example: {"view":"front","on":"girl","size":"waist","move":"still","from":"past","past":"cake"} as she reaches for it).
++- "past" with "past": a foreground thing or person nearer the front, cut off at one edge (20-35%% width), subject behind it (example: {"view":"front","on":"girl","size":"waist","move":"still","from":"past","past":"cake"}).
+ Over a whole film at least 35 of 100 scene rows are taken from inside (from, over, or size face/eyes) and at least 15 of 100 use "from"; never more than two rows with the same "from" in a row; never "from" where hands must be seen unless they are.
+ 3. At least half of the shots are near (eyes, face, waist, thing). Never two shots beside each other with the same view and size. "eyes" at most once in two minutes.
+ 4. An insert at least every 20 seconds (never later than 40), never two in a row: the rule on its note, a number (only two or more, money, a time, an age, or a distance in units), a clock, a phone. Each claim gets a proof one can see. A number stands beside its thing ("with").
+ 5. The first two seconds show the what-if itself and say it. No silent walk as an opening.
+ somebody DOES something in most pictures, quick and clear, but no hand moves only to be busy.
+-6. One clear deed a shot, simple and exact. What none of the actions does is told by a hand, a face or an insert.
++6. One clear deed a shot (~6 big deeds/min, no idle gap over 4 s), simple and exact; give at least 80%% of deed rows a sound from SOUND NAMES. Two-person deeds use on:"all", size:"whole". What none of the actions does is told by a hand, a face or an insert.
+ 7. A shot ends on a face that has understood something: the last beat of a scene shot changes a face, unless the shot is under 1.5 seconds.
+ 8. A line's "seen" is what the shot shows; "shown" is the insert's or the thing's text.
+ 9. Who is where stays true from shot to shot: a person changes his spot only by "to_spot" (%(goes)s want one); a thing that was taken is held or laid down.
+@@ -152,7 +152,7 @@ A standing thing the words name which the set has not is a thing of the shot, on
+ Passers-by of a public place are put there by code. Ask for people of your own only where many must SEE or DO something for the story (a rule that holds for all, a square, a queue): at most a quarter of the film's shots carry a crowd you ask for: "crowd": [{"n": 1 to %(crowd_one)s, "deed": "%(crowd)s", "target": "a person of who or a spot", "from": "a spot", "to": "a spot"}]; "crowd": [] = the place is empty on purpose. %(crowd_line)s
+ A dog, a cat or pigeons where they do something: "animals": [{"animal": "%(animals)s", "action": "%(animal_action)s", "near": "a person of who", "spot": "a spot", "from": "a spot", "to": "a spot", "leash": "who holds it"}]. Leave both out everywhere else.
+ A line may bring "moment" (a big moment: the shot on its word shows face_from and then face_to), "find" (a hidden thing: it lies in that shot's "things", nobody says or points at it) and "power" (the shot shows the power acting).
+-At most %(most)d people in a shot, never two on one spot. Use ONLY these words; any other word refuses the row."""
++At most %(most)d people in a shot, never two on one spot. Use ONLY the exact listed words (for face, only the 9 listed, never worried); any other word refuses the row."""
+ CAMERA = {"view": "front", "on": "", "size": "waist", "move": "still", "join": None}      # join: a whip pan into this row, null by default (shot.js whipCamera)
+ STANDINS_MOST = 0.25      # more of the film's shots than this made by code's plain stand-in: the writer did not write the film, it is held
+ STANDIN_WANTS = "wants to see what comes next"      # a stand-in is known by these words
+@@ -194,7 +194,7 @@ def _furnish(r, lines, rooms):
+     place = lines[r["line"]]["place"]; e = SR.catalogue().get(set_of(rooms, place))
+     if not e: return r
+     text = " ".join(f"{l.get('seen') or ''} {l['say']}" for l in lines if l["place"] == place).lower(); has = room_names(set_of(rooms, place)); at = e["put"] + e["walls"]
+-    miss = [w for w in STANDING if at and re.search(rf"\b{w}s?\b", text) and not any(w in v for v in has)]
++    miss = [w for w in STANDING if w not in ("door", "table") and at and re.search(rf"\b{w}s?\b", text) and not any(w in v for v in has)]
+     there = {t.get("what") for t in r["things"] if isinstance(t, dict)}
+     r["things"] = r["things"] + [{"what": w, "at": at[i % len(at)], "state": "", "text": ""} for i, w in enumerate(miss) if w not in there]
+     return r
+@@ -354,6 +354,9 @@ def row_faults(r, lines, people, rooms):
+         elif f and h is None: F.append("freeze without a hold keeps nobody still")
+     for n, a, t in [(n, p["action"], p["target"]) for n, p in enumerate(who)] + [(b["who"], b["action"], who[b["who"]]["target"]) for b in beats if isinstance(b["who"], int) and 0 <= b["who"] < len(who)]:
+         if a in SR.FAILED and (t is None or t == who[n]["person"] or t in spots and t not in stands): F.append(f"{a} wants a target: a person or a thing by its name")
++    pairs = [p["action"] for p in who if p["action"] in ("pull_resist", "quarrel", "comfort", "stumble_into")]
++    if len(pairs) >= 2 and (c.get("on") != "all" or c.get("size") in ("face", "eyes", "waist")):
++        F.append(f"two-person deed '{pairs[0]}' must show both people (camera on 'all', size 'whole')")
+     if not isinstance(r["wants"], str) or not isinstance(r["sound"], str): F.append("wants and sound must be text")
+     return F
+ 
+@@ -623,8 +626,31 @@ def _free(of, taken):
+     return next((s for s in order if s not in taken), order[-1] if order else "front")
+ 
+ 
++def _unlike(prev, r, first_two):
++    """The row r made unlike prev's picture: the second half of one split line (same line, place and people) and the film's second picture never share size and camera. Second look: the listener's face (waist where his hands must be seen), else one size step."""
++    if prev is None or not isinstance(r, dict) or not isinstance(prev, dict) or r.get("kind") == "insert" or prev.get("kind") == "insert" or r.get("own"): return r
++    if r.get("place") != prev.get("place"): return r
++    def cam(x): return x["camera"] if isinstance(x.get("camera"), dict) else {}
++    a, b = cam(prev), cam(r)
++    alike = b.get("size") == a.get("size") and b.get("view") == a.get("view") and b.get("from") == a.get("from") and b.get("over") == a.get("over") and b.get("on") == a.get("on")
++    if not alike: return r
++    people = [p["person"] for p in r["who"] if isinstance(p, dict) and p.get("person")]
++    same_line = isinstance(r.get("line"), int) and r.get("line") == prev.get("line") and {str(x).lower() for x in people} == {str(p.get("person")).lower() for p in prev["who"] if isinstance(p, dict)}
++    if not (first_two or same_line): return r
++    c = dict(b)
++    other = next((n for n in people if str(n).lower() != str(b.get("on") or "").lower()), None) if b.get("on") in people else None
++    if other is not None and len(people) >= 2:
++        c["on"] = other; c["size"] = "waist" if SR.hands(r, other) else "face"
++    else:
++        held = b.get("on") if b.get("on") in people else None
++        for cand in (NEARER.get(b.get("size"), "waist"), "waist", "whole", "face", "room"):
++            if cand != a.get("size") and not (cand in ("face", "eyes") and ((held is not None and SR.hands(r, held)) or (b.get("on") == "all" and any(SR.hands(r, n) for n in people)))):
++                c["size"] = cand; break
++    return dict(r, camera=c) if c != b else r
++
++
+ def settle(rows):
+-    """Who is where stays true: in a scene a person is where the shot before left them; nobody shares a spot; who goes somewhere goes to a free one."""
++    """Who is where stays true: in a scene a person is where the shot before left them; nobody shares a spot; who goes somewhere goes to a free one. No hand in empty air and no sitter on air (stagerows.touch_law, start spots kept where continuity fixes them), and no two neighbouring pictures alike (_unlike)."""
+     out, place, pos = [], None, {}
+     for r in rows:
+         r = dict(r, who=[dict(p) for p in r["who"]])
+@@ -637,6 +663,8 @@ def settle(rows):
+             if p["action"] not in SR.GOES: p["to_spot"] = None; continue
+             if p["to_spot"] in ends | taken or p["to_spot"] is None: p["to_spot"] = _free(of, ends | taken)
+             ends.add(p["to_spot"])
++        r = SR.touch_law(r, stay=[p["person"] for p in r["who"] if p["person"] in pos])
++        r = _unlike(out[-1] if out else None, r, len(out) == 1)
+         here = {p["person"]: p["to_spot"] or p["spot"] for p in r["who"]}
+         pos = dict({n: s for n, s in pos.items() if s not in here.values()}, **here)
+         out.append(r)
+@@ -766,7 +794,7 @@ def fill(rows, lines, rooms, clock=None):
+             if cut is None: continue
+             r = rows[j]; f = (CW._start({"line": cut[0], "word": cut[1]}, clock) - a) / d[j]
+             if r["kind"] == "insert": rows.insert(j + 1, stand_in(cut[0], cut[1], lines, rooms, r)); break      # an insert is never split into two inserts
+-            first, who, beats = _parts(r, f); c = dict(r["camera"], view=_view(r["camera"]["view"]), move="still")
++            first, who, beats = _parts(r, f); c = {k: v for k, v in r["camera"].items() if k not in ("from", "whose", "past")}; c.update(view=_view(r["camera"]["view"]), move="still")
+             if who: c["size"] = NEARER[c["size"]]
+             if c["on"] == "all" and c["size"] == "face" and who: c["on"] = who[0]["person"]
+             if c["size"] in ("face", "eyes") and SR.hands({"who": who, "beats": beats}, c["on"]): c["size"] = "waist"      # as in close()
+@@ -1003,7 +1031,7 @@ def _talk(rows, lines):
+     from whatifs.core import S
+     if not S("TALK_LAW_ON", bool): return rows
+     from whatifs import talk as TK
+-    return TK.stage(rows, lines)
++    return settle(TK.stage(rows, lines))
+ 
+ 
+ def run(spine, lines, chapters, book, purse, ask):
