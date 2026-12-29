@@ -1,0 +1,1330 @@
+From b12d42c0fe381ef78899a305ae3e18ad6be65ada Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:09 +0000
+Subject: [PATCH] S1 01 [on 69602b3a + M5b]: the pinned OpenCV is not on the
+ golden frames' verified list: Checks red, no repair ever merges
+
+---
+ tests/golden/v9_render_frames.json |  3 ++-
+ tests/test_sham_29dec.py           | 18 ++++++++++++++++++
+ 2 files changed, 20 insertions(+), 1 deletion(-)
+ create mode 100644 tests/test_sham_29dec.py
+
+diff --git a/tests/golden/v9_render_frames.json b/tests/golden/v9_render_frames.json
+index 169a1bb..177016d 100644
+--- a/tests/golden/v9_render_frames.json
++++ b/tests/golden/v9_render_frames.json
+@@ -7,7 +7,8 @@
+ {
+ "cv2": "4.14.0",
+ "numpy": "2.0.2"
+-}
++},
++{"cv2": "4.13.0", "numpy": "2.0.2"}
+ ],
+ "verified_note": "10 Nov 2026 (v12 B0b): identical hashes on OpenCV 4.13.0 + NumPy 2.4.4 (Linux, where the file was made, and Windows 11) and on OpenCV 4.14.0 + NumPy 2.0.2 (Windows 11), with the layers of tests/golden_frames.py LATER_LAYERS_OFF switched off. The comparison never skips.",
+ "frames": [
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+new file mode 100644
+index 0000000..e71c004
+--- /dev/null
++++ b/tests/test_sham_29dec.py
+@@ -0,0 +1,18 @@
++"""JOB S1, the sham reader: one test a fault found in the patches of the one count. Each was red on 69602b3a plus its patch and is green with its mend."""
++
++
++# ---- M5b: the pinned OpenCV is not on the golden frames' verified list: Checks red, no repair ever merges
++import os, re
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++
++
++def test_M5b_pinned_opencv_is_a_verified_setup():
++    from tests.golden_frames import golden
++    req = open(os.path.join(ROOT, "requirements.txt"), encoding="utf-8").read()
++    pin = re.search(r"^opencv-python-headless>=(\d+\.\d+\.\d+)", req, re.M).group(1)
++    lo, hi = re.search(r"^numpy>=([\d.]+),<([\d.]+)", req, re.M).groups()
++    v = lambda s: tuple(int(x) for x in s.split("."))
++    g = golden()
++    ok = [s for s in [g["versions"]] + g["verified"] if s["cv2"] == pin and v(lo) <= v(s["numpy"]) < v(hi)]
++    assert ok, f"no verified pair for the pinned OpenCV {pin} with NumPy >={lo},<{hi}: the v9 golden test fails where production installs"
+-- 
+2.50.1
+
+From 776a611029af55bdfb3797699e6d10961b7ff005 Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:09 +0000
+Subject: [PATCH] S1 02 [on 69602b3a + M3]: enddates.py is not PROTECTED:
+ test_job63_repairs stays red, Checks red
+
+---
+ tests/test_sham_29dec.py | 6 ++++++
+ tools/repair.py          | 2 +-
+ 2 files changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index e71c004..e859bbe 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -16,3 +16,9 @@ def test_M5b_pinned_opencv_is_a_verified_setup():
+     g = golden()
+     ok = [s for s in [g["versions"]] + g["verified"] if s["cv2"] == pin and v(lo) <= v(s["numpy"]) < v(hi)]
+     assert ok, f"no verified pair for the pinned OpenCV {pin} with NumPy >={lo},<{hi}: the v9 golden test fails where production installs"
++
++
++# ---- M3: enddates.py is not PROTECTED: test_job63_repairs stays red, Checks red
++def test_m3_enddates_is_protected():
++    from tools import repair as RP
++    assert "whatifs/enddates.py" in RP.PROTECTED
+diff --git a/tools/repair.py b/tools/repair.py
+index 4cffa19..cd09166 100644
+--- a/tools/repair.py
++++ b/tools/repair.py
+@@ -21,7 +21,7 @@ PROTECTED = ("whatifs/qc.py", "whatifs/storyclear.py", "whatifs/freepics.py", "w
+              # desk I1 (22 Dec 2026): what judges, buys and publishes a Short today - the door to the public and its judges, the text and file gates, the sellers and samples, the counts, his money tap
+              "whatifs/publicdoor.py", "whatifs/filmjudge.py", "whatifs/stillsproof.py", "whatifs/topicgate.py", "whatifs/topickinds.py", "whatifs/longcold.py", "whatifs/stranger.py", "whatifs/shortab.py", "whatifs/shorthook.py", "whatifs/slop.py",
+              "whatifs/similarity.py", "whatifs/launch.py", "whatifs/specials.py", "whatifs/spinoff.py", "whatifs/push.py", "whatifs/makeup.py", "whatifs/settle.py", "whatifs/allin.py", "whatifs/sellers.py", "whatifs/skins.py", "whatifs/daytwo.py", "whatifs/marketeye.py", "whatifs/loudcover.py", "whatifs/baitclip.py", "whatifs/besidehit.py",
+-             "whatifs/meta_keys.py", "whatifs/samples.py", "whatifs/samplekinds.py", "whatifs/eleven.py", "whatifs/drift.py", "whatifs/judgenext.py", "whatifs/filmmodels.py",
++             "whatifs/meta_keys.py", "whatifs/enddates.py", "whatifs/samples.py", "whatifs/samplekinds.py", "whatifs/eleven.py", "whatifs/drift.py", "whatifs/judgenext.py", "whatifs/filmmodels.py",
+              # Job 63 (24 Dec 2026): what tests/test_job63_repairs.py COMPUTES from the source (PAYS below): every file in whatifs/ that buys, holds a price or a ceiling,
+              # writes to the public, deletes, judges a film or reads a key
+              "whatifs/anim.py", "whatifs/badrule.py", "whatifs/bakeoff.py", "whatifs/beat.py", "whatifs/breakout.py", "whatifs/caretaker.py", "whatifs/carousel.py", "whatifs/cli.py", "whatifs/clickrules.py", "whatifs/clipsound.py",
+-- 
+2.50.1
+
+From f1a8ecad665862f2f2e66a7c0f7468b125d89289 Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:09 +0000
+Subject: [PATCH] S1 03 [on 69602b3a + M3]: joined with M6 the two-build cap is
+ lost and the monthly look can crash
+
+---
+ tests/test_sham_29dec.py | 15 +++++++++++++++
+ whatifs/enddates.py      | 14 +++++++++++---
+ 2 files changed, 26 insertions(+), 3 deletions(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index e859bbe..0c22ee9 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -22,3 +22,18 @@ def test_M5b_pinned_opencv_is_a_verified_setup():
+ def test_m3_enddates_is_protected():
+     from tools import repair as RP
+     assert "whatifs/enddates.py" in RP.PROTECTED
++
++
++# ---- M3: joined with M6 the two-build cap is lost and the monthly look can crash
++def test_M6_an_error_two_builds_did_not_mend_buys_no_third(setting):
++    import datetime as dt, json
++    from whatifs import core, comebacks as CB, enddates as ED
++    now = dt.datetime(2027, 3, 1, 12, tzinfo=dt.timezone.utc)
++    line = "release of SH1 refused: the sample fault"
++    core.store().append("Run_Log", [{"ts": core.iso(now - dt.timedelta(days=k)), "level": "ERROR", "message": line} for k in (1, 3, 5)])
++    key = CB.norm(line)
++    setting("END_DATES", "[]")
++    setting("END_DATE_REPAIRS", json.dumps([{"name": key[:200], "at": at, "tag": ED.tag_of(key)} for at in ("2027-01-01", "2027-02-01")]))
++    asked = []
++    ED.start_monthly(now=now, request=lambda spec, kind: asked.append(spec) or True)
++    assert asked == [], "a third repair build was bought for the same error"
+diff --git a/whatifs/enddates.py b/whatifs/enddates.py
+index 752e8bf..84b6529 100644
+--- a/whatifs/enddates.py
++++ b/whatifs/enddates.py
+@@ -480,13 +480,20 @@ def start_monthly(now=None, request=None):
+     if started[:7] == mk and "|" in started: miss_clear(_pulls_url()); return ""
+     lines = month_lines(now)
+     _report(lines, now)
+-    item = due(now)[0] if due(now) else None
++    hist = _stored_rows_hist()
++    def spent(name):
++        """Two builds were started for it and it is still there: a note in the monthly mail, never a third build."""
++        if sum(1 for h in hist if h.get("name") == name and h.get("ok") is not False) < 2: return False
++        note(f"still there after two repair builds, so no third one is started: {html.escape(name[:160])}", now)
++        return True
++    item = next((x for x in due(now) if not spent(x["name"])), None)
+     bad, unread, got = None, False, []
+     def pulls():
+         if not got: got.append(_pulls(now))
+         return got[0]
+     if item is None:
+         for g in sorted((x for x in lines if x["stop"] and len(x["days"]) >= ERR_DAYS), key=lambda x: (-len(x["days"]), x["key"])):
++            if spent(g["key"][:200]): continue
+             days = _unrepaired(g, now, pulls)
+             if days is None: unread = True
+             elif len(days) >= ERR_DAYS: bad = (g, days); break
+@@ -508,10 +515,9 @@ def start_monthly(now=None, request=None):
+                 f"Put this tag in the pull request body so that this fault is known again: {item['tag']}.")
+     spec = ("REPAIR. " + what + " Fix it the usual way: the exam and the two days' rule, no price and no limit is raised. "
+             "Change nothing by itself: no model, price or limit moves without the usual exam and the two days' rule.")
+-    hist = _stored_rows_hist()
+     hist.append({"name": item["name"], "where": item["where"], "end": item["end"], "source": item["source"],
+                  "at": now.strftime("%Y-%m-%d"), "line": line, **({"tag": item["tag"]} if item.get("tag") else {})})
+-    set_setting("END_DATE_REPAIRS", json.dumps(hist, separators=(",", ":")))
++    set_setting("END_DATE_REPAIRS", json.dumps(hist[-60:], separators=(",", ":")))
+     set_setting("NEWEST_STARTED", f"{mk}|{item['name']}")          # before the start: a killed job never starts it twice
+     fn = request
+     if fn is None:
+@@ -519,6 +525,8 @@ def start_monthly(now=None, request=None):
+         fn = BLD.request_build
+     ok = bool(fn(spec, "repair"))
+     if not ok:
++        hist[-1]["ok"] = False      # nothing was built: no try
++        set_setting("END_DATE_REPAIRS", json.dumps(hist[-60:], separators=(",", ":")))
+         try:
+             from whatifs import builds as BLD
+             if BLD.LAST.get("held"):
+-- 
+2.50.1
+
+From 61a51525a9f63bff3a887495c1a673138bb46058 Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:09 +0000
+Subject: [PATCH] S1 04 [on 69602b3a + M9b]: no step saves the YouTube channel
+ key: the first link of the channel sign-in is skipped
+
+---
+ docs/CURRENT/OWNER_HELP.md |  2 +-
+ tests/test_sham_29dec.py   | 17 +++++++++++++++++
+ 2 files changed, 18 insertions(+), 1 deletion(-)
+
+diff --git a/docs/CURRENT/OWNER_HELP.md b/docs/CURRENT/OWNER_HELP.md
+index 5464544..aaeeacc 100644
+--- a/docs/CURRENT/OWNER_HELP.md
++++ b/docs/CURRENT/OWNER_HELP.md
+@@ -13,7 +13,7 @@ Takes 30 minutes. Meanwhile nothing new is made; films that already have a date
+ 1. On GitHub, under Actions, open the workflow **Google Sign-in (one time)**. Touch **Run workflow** and leave its box empty.
+ 2. Open the finished job and read it. Link 1 stands there in two pieces: join them as it says. Too hard? Ask a helper.
+ 3. Open the link and allow all. The last page will not load: that is right. Copy its address, start the job again with it in the box. Save the key you get by mail on GitHub (Settings, then Secrets) as `G_REFRESH`.
+-4. Start it again with the word channel in the box. Do the same with the second link in the mail. Save that key as `G_REFRESH_MAIL`.
++4. Start it again with the word channel in the box. Do the same with both links in the mail: save the first key as `G_REFRESH_YT`, the second as `G_REFRESH_MAIL`.
+ ## 3. My bank card changed or was refused
+ Takes 10 minutes. Meanwhile films go on while money is left; then they wait and try again by themselves.
+ 1. On your dashboard open **Money**, then look under **Balances**. Do the next two steps for each company that card pays, the empty one first.
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index 0c22ee9..7fce13d 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -37,3 +37,20 @@ def test_M6_an_error_two_builds_did_not_mend_buys_no_third(setting):
+     asked = []
+     ED.start_monthly(now=now, request=lambda spec, kind: asked.append(spec) or True)
+     assert asked == [], "a third repair build was bought for the same error"
++
++
++# ---- M9b: no step saves the YouTube channel key: the first link of the channel sign-in is skipped
++import os, re, urllib.parse
++
++
++def test_M9b_every_key_of_the_channel_sign_in_has_its_step(monkeypatch):
++    from tools import google_signin as G
++    got = []
++    monkeypatch.setenv("G_CLIENT_ID", "cid")
++    monkeypatch.setattr(G, "_tell", lambda pairs, steps, tail: got.extend(pairs))      # only the sending is stood in
++    G.channel_link()
++    names = [G.key_name(urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["scope"][0]) for _head, url in got]
++    assert names == ["G_REFRESH_YT", "G_REFRESH_MAIL"]
++    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "CURRENT", "OWNER_HELP.md"), encoding="utf-8") as f:
++        part = re.split(r"(?m)^## ", f.read())[2]
++    assert not [n for n in names if f"`{n}`" not in part], part
+-- 
+2.50.1
+
+From 014fa9d77f146c31ca353b64834b7f345a573e6c Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:09 +0000
+Subject: [PATCH] S1 05 [on 69602b3a + M3]: a fault from outside still buys a
+ repair build (RULES 3)
+
+---
+ tests/test_sham_29dec.py | 54 ++++++++++++++++++++++++++++++++++++++++
+ whatifs/enddates.py      |  9 ++++++-
+ 2 files changed, 62 insertions(+), 1 deletion(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index 7fce13d..3fd6600 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -54,3 +54,57 @@ def test_M9b_every_key_of_the_channel_sign_in_has_its_step(monkeypatch):
+     with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "CURRENT", "OWNER_HELP.md"), encoding="utf-8") as f:
+         part = re.split(r"(?m)^## ", f.read())[2]
+     assert not [n for n in names if f"`{n}`" not in part], part
++
++
++# ---- M3: a fault from outside still buys a repair build (RULES 3)
++import datetime as dt
++import pytest
++from whatifs import core, enddates as ED
++
++DAYS = [dt.datetime(2027, 1, d, 9, 0, tzinfo=dt.timezone.utc) for d in (10, 11, 12)]
++
++
++class _Answer:
++    def __init__(self, code, body): self.status_code, self._body, self.text = code, body, str(body)
++    def json(self): return self._body
++
++
++def _builds(monkeypatch):
++    from whatifs import builds as BLD
++    calls = []
++    monkeypatch.setattr(BLD, "request_build", lambda spec, kind="tweak", **kw: calls.append((spec, kind)) or True)
++    return calls
++
++
++def test_m3_dead_youtube_signin_buys_no_repair(monkeypatch, setting):
++    from whatifs import scenecut as SC, publish as PUB
++    calls = _builds(monkeypatch)
++    for k, v in (("SCENE_ON", "TRUE"), ("COMIC_ON", "TRUE")): setting(k, v)
++    core.store().append("Specials", [{"id": "SC202701010000", "kind": "setfilm", "format": "comic", "status": "POSTED", "yt_id": "vidLONG",
++                                      "ts": "2027-01-01T09:00:00Z", "title": "A film"}])
++    monkeypatch.setattr(core.requests, "post", lambda *a, **k: _Answer(400, {"error": "invalid_grant", "error_description": "Token has been expired or revoked."}))
++    monkeypatch.setattr(PUB, "yt_status", lambda vid: core.google_access("yt"))      # the seller's answer, through the real sign-in code
++    monkeypatch.setitem(core._gtok, "yt", {"v": "", "exp": 0})
++    for day in DAYS:
++        monkeypatch.setattr(core, "now_utc", lambda day=day: day)
++        assert not SC.run("SC202701010000", day)["ok"]
++        core.flush_log()
++    said = [r["message"] for r in core.store().rows("Run_Log") if "the job broke" in r["message"]]
++    assert len(said) == 3 and "invalid_grant" in said[0], said
++    ED.start_monthly(now=DAYS[-1])
++    assert calls == [], calls
++
++
++@pytest.mark.parametrize("line", [
++    "comic films: the job broke: RuntimeError: all models failed for script: Claude 400: Your credit balance is too low to access the Anthropic API",
++    "episode failed: image credit is empty - top up fal.ai (reminder email sent); will retry next hour",
++    "film judge: the run broke: RuntimeError: Gemini 429: RESOURCE_EXHAUSTED",
++    "pre-flight FAILED: google sign-in: Google sign-in failed (400): invalid_grant",
++    "tick crashed: Sheets busy after retries",
++    "episode failed: monthly budget cap reached; no new paid model calls will be started",
++])
++def test_m3_outside_lines_buy_no_repair(monkeypatch, line):
++    calls = _builds(monkeypatch)
++    core.store().append("Run_Log", [{"ts": core.iso(d), "job": "special", "episode_id": "", "level": "ERROR", "message": line} for d in DAYS])
++    ED.start_monthly(now=DAYS[-1])
++    assert calls == [], calls
+diff --git a/whatifs/enddates.py b/whatifs/enddates.py
+index 84b6529..9fe1fb4 100644
+--- a/whatifs/enddates.py
++++ b/whatifs/enddates.py
+@@ -14,6 +14,8 @@ GRAPH_PAGE = "https://developers.facebook.com/documentation/development/graph-ap
+ # the first line of a log row that says a job stopped or a film was held (ERROR); 'the job broke' is said at WARN by the jobs that never raise
+ _STOPS = re.compile(r"^(?:\S+ crashed: |episode failed: |pre-flight (?:failed|FAILED): |release of \S+ refused: |[^:]+: the (?:design )?run broke: )")
+ _BROKE = re.compile(r"^[^:]*: the job broke\b")
++# RULES 3: a fault from outside (an empty balance, a dead sign-in, a missing key, a seller's refusals) never buys a repair build: it has its own card
++_OUTSIDE = re.compile(r"invalid_grant|GoogleSignInDead|credit (?:is empty|exhausted)|MISSING \(GitHub Actions secret\)|busy after retries|uploadLimitExceeded|quotaExceeded|budget cap")
+ _ASKED = set()                                    # the pages this monthly run asked: a miss of a page no longer asked leaves the record
+ TRY_DAYS = 3                                      # a page that does not answer is tried again on the next days' ticks, at most this many days, then said once in the monthly mail
+ _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+@@ -384,6 +386,11 @@ def grep_line(name):
+     return ""
+ 
+ 
++def _outside(line):
++    from whatifs import steward as SW
++    return bool(_OUTSIDE.search(line) or SW.account_fault(line) or DR.weather(line))
++
++
+ def month_lines(now=None):
+     """The WARN and ERROR lines of the last ERR_WINDOW days, alike ones together (their first lines, without numbers and ids):
+     [{key, line, days, stop, words}]. stop = the line says a job stopped or a film was held; words = what it says went wrong."""
+@@ -398,7 +405,7 @@ def month_lines(now=None):
+         m = _BROKE.match(line) or (_STOPS.match(line) if level == "ERROR" else None)
+         x = g.setdefault(key, {"key": key, "days": set(), "stop": False, "words": ""})
+         x["days"].add(day); x["line"] = line
+-        if m: x.update(stop=True, words=line[m.end():].strip(" :("))
++        if m and not _outside(line): x.update(stop=True, words=line[m.end():].strip(" :("))
+     return list(g.values())
+ 
+ 
+-- 
+2.50.1
+
+From 37f76783ebdbdb5558bea0517460a48dc7b27deb Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:09 +0000
+Subject: [PATCH] S1 06 [on 69602b3a + M8]: the ideas still run out once three
+ hit wishes are on the tab
+
+---
+ tests/test_sham_29dec.py | 23 +++++++++++++++++++++++
+ whatifs/comicidea.py     |  6 ++++--
+ 2 files changed, 27 insertions(+), 2 deletions(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index 3fd6600..57932da 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -108,3 +108,26 @@ def test_m3_outside_lines_buy_no_repair(monkeypatch, line):
+     core.store().append("Run_Log", [{"ts": core.iso(d), "job": "special", "episode_id": "", "level": "ERROR", "message": line} for d in DAYS])
+     ED.start_monthly(now=DAYS[-1])
+     assert calls == [], calls
++
++
++# ---- M8: the ideas still run out once three hit wishes are on the tab
++import datetime as dt
++
++
++def test_m8_shelf_does_not_run_dry_beside_three_hit_wishes(monkeypatch, setting):
++    from whatifs import comicidea as CI, governor as G, demand as DM, setplan as SPL
++    setting("COMIC_IDEAS_ON", "TRUE")
++    monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, "room")); monkeypatch.setattr(DM, "_views_for", lambda q: [])
++    start = dt.datetime(2027, 1, 1, 6, tzinfo=dt.timezone.utc)
++    CI.file_wishes([{"wish": w, "hit": f"v{i}", "views": 100, "at": "2026-12-01"} for i, w in enumerate(("to fly over every wall", "to own a second sun", "to talk to the sea"))], start)
++    films = 0
++    for day in range(90):
++        now = start + dt.timedelta(days=day)
++        CI.weekly([], now)
++        waiting = [(r, d) for r, d in CI.newest(CI.IDEA) if d.get("state") == "waiting"]
++        if not waiting: continue
++        r, d = waiting[-1]; films += 1
++        SPL._row(CI.IDEA, r["id"], now, json=SPL._js(dict(d, state="taken")))
++        SPL._row(CI.REC, f"SC{films:03d}", now, json=SPL._js({k: d.get(k) for k in ("title", "engine", "palette", "opening", "ending")}))
++        if films >= 60: break
++    assert films >= 60, f"the shelf ran dry after {films} films"
+diff --git a/whatifs/comicidea.py b/whatifs/comicidea.py
+index 44d410e..8d25013 100644
+--- a/whatifs/comicidea.py
++++ b/whatifs/comicidea.py
+@@ -195,10 +195,12 @@ OWN_WISHES = ("to get one lost day back", "to know what people really think", "t
+ 
+ def round_wishes(found, now):
+     """The wishes of one round: viewers' newest first (at most two of the three open places), then proven hits (at least one when one exists), then other wishes; every empty place our own."""
++    from whatifs import storyshort as SS
++    held = _ours()[1]; free = lambda t: all(SS._share(t, x) < ALIKE for x in held)      # a wish screen() would refuse today takes none of the places
+     seen, ws = {}, []
+     for w in found or []:
+         d = _wish_row(w); t = d.get("wish")
+-        if not t: continue
++        if not t or not free(t): continue
+         if t in seen:
+             if d.get("hit") and not seen[t].get("hit"): seen[t].update(d)
+             continue
+@@ -211,7 +213,7 @@ def round_wishes(found, now):
+     picked = viewers + (hits + others)[:max(0, slots - len(viewers))]
+     k = now.toordinal() * FROM_WISHES
+     own = [OWN_WISHES[(k + i) % len(OWN_WISHES)] for i in range(len(OWN_WISHES))]
+-    return picked + [{"wish": w} for w in own if w not in {d["wish"] for d in picked}][:FROM_WISHES - len(picked)]
++    return picked + [{"wish": w} for w in own if w not in {d["wish"] for d in picked} and free(w)][:FROM_WISHES - len(picked)]
+ 
+ 
+ NOT_AGAIN = {"engine": 3, "palette": 4, "opening": 2, "ending": 2}      # a word of one of the last so many films is not used again
+-- 
+2.50.1
+
+From a0ee617e07424b464c8aa88186d30ae24e9a98f9 Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:09 +0000
+Subject: [PATCH] S1 07 [on 69602b3a + M15]: one sheet too many lets a partial
+ second answer replace every sheet
+
+---
+ tests/test_sham_29dec.py | 25 +++++++++++++++++++++++++
+ whatifs/paintform.py     |  1 -
+ 2 files changed, 25 insertions(+), 1 deletion(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index 57932da..e6772aa 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -131,3 +131,28 @@ def test_m8_shelf_does_not_run_dry_beside_three_hit_wishes(monkeypatch, setting)
+         SPL._row(CI.REC, f"SC{films:03d}", now, json=SPL._js({k: d.get(k) for k in ("title", "engine", "palette", "opening", "ending")}))
+         if films >= 60: break
+     assert films >= 60, f"the shelf ran dry after {films} films"
++
++
++# ---- M15: one sheet too many lets a partial second answer replace every sheet
++def test_M15_a_count_fault_keeps_the_sheets_that_were_right(setting):
++    import copy
++    from whatifs import paintplan as PP
++    from tests.test_paintfilm_28dec import ANA_FIG, BEN_FIG, _sheet
++    setting("PAINTED_ON", "TRUE")
++    rows = [{"n": 1, "who": "ana", "place": "yard", "say": "I keep the gate.", "seen": "ana at the gate in the yard"},
++            {"n": 2, "who": "ben", "place": "yard", "say": "Look at me.", "seen": "ben in the yard", "climax": True}]
++    good = [_sheet("fig_ana", "figure", "ana", "Ana, a tall woman in a red coat", ANA_FIG),
++            _sheet("fig_ben", "figure", "ben", "Ben, a short man in a blue coat", BEN_FIG),
++            _sheet("place_yard", "place", "yard", "A yard with a gate", ["yard_as", "yard_changed", "yard_below", "yard_far"])]
++    moves = [dict(_sheet(f"mv_{i}", "move", "ben", "Ben, a short man in a blue coat", [f"ben_{i}_{k}" for k in range(6)]), layout="six")
++             for i in range(4)]                                     # one more than PAINT_MOVES_MAX (3)
++    first = copy.deepcopy(good) + moves
++    first[1]["look"] = ""                                           # and one ordinary fault on one sheet
++    heard = []
++
++    def ask(role, prompt, **kw):
++        heard.append(prompt)                                        # the second time it does as it is told: the named sheet alone
++        return {"sheets": copy.deepcopy(first if len(heard) == 1 else [good[1]])}
++    got = [s["id"] for s in PP.sheets(rows, ask=ask)]
++    assert "give back ONLY the sheets named here" in heard[1]
++    assert {"fig_ana", "fig_ben", "place_yard", "mv_0"} <= set(got), got
+diff --git a/whatifs/paintform.py b/whatifs/paintform.py
+index 1c28195..a43f7ea 100644
+--- a/whatifs/paintform.py
++++ b/whatifs/paintform.py
+@@ -273,7 +273,6 @@ def merge(first, second, faults):
+     from whatifs import paintplan as PP
+     who = lambda s: (s["kind"], s["of"].lower(), s["kind"] == "figure" and PP._is_back(s))
+     named = " ".join(faults)
+-    if second and "sheets, at most" in named and not _over(second) and len(second) <= PP._max(): return second      # a count was wrong: the whole new list stands
+     bad = {id(s) for s in first if f"sheet '{s['id']}'" in named or any(f"field '{f['name']}'" in named for f in s["fields"])}
+     out, used = list(first), set()
+     for i, s in enumerate(out):
+-- 
+2.50.1
+
+From 36307b21c5c6ce63d1f248c998b85f5ded0617c5 Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:09 +0000
+Subject: [PATCH] S1 08 [on 69602b3a + M3]: a crash that stops all paper
+ writing is taken for a warning
+
+---
+ tests/test_sham_29dec.py | 23 +++++++++++++++++++++++
+ whatifs/enddates.py      |  2 +-
+ 2 files changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index e6772aa..72ecb8b 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -156,3 +156,26 @@ def test_M15_a_count_fault_keeps_the_sheets_that_were_right(setting):
+     got = [s["id"] for s in PP.sheets(rows, ask=ask)]
+     assert "give back ONLY the sheets named here" in heard[1]
+     assert {"fig_ana", "fig_ben", "place_yard", "mv_0"} <= set(got), got
++
++
++# ---- M3: a crash that stops all paper writing is taken for a warning
++import datetime as dt
++from whatifs import core, enddates as ED
++
++
++def test_m3_paper_writer_that_crashes_every_day_is_repaired(monkeypatch, setting):
++    from whatifs import comicfilm as CF, builds as BLD
++    calls = []
++    monkeypatch.setattr(BLD, "request_build", lambda spec, kind="tweak", **kw: calls.append((spec, kind)) or True)
++    setting("COMIC_ON", "TRUE"); setting("COMIC_PAPERS_ON", "TRUE")
++    def broken(): raise KeyError("step")      # a mistake of our own code, inside the job
++    monkeypatch.setattr(CF, "_picked_up", broken)
++    for d in (10, 11, 12):
++        day = dt.datetime(2027, 1, d, 9, 0, tzinfo=dt.timezone.utc)
++        monkeypatch.setattr(core, "now_utc", lambda day=day: day)
++        assert CF.write_ahead(day)["written"] == 0
++        core.flush_log()
++    said = [r["message"] for r in core.store().rows("Run_Log") if "no paper was written ahead: KeyError" in r["message"]]
++    assert len(said) == 3, said
++    ED.start_monthly(now=day)
++    assert len(calls) == 1 and calls[0][1] == "repair", calls
+diff --git a/whatifs/enddates.py b/whatifs/enddates.py
+index 9fe1fb4..d817678 100644
+--- a/whatifs/enddates.py
++++ b/whatifs/enddates.py
+@@ -13,7 +13,7 @@ CLAUDE_PAGE = "https://platform.claude.com/docs/en/about-claude/model-deprecatio
+ GRAPH_PAGE = "https://developers.facebook.com/documentation/development/graph-api/changelog"
+ # the first line of a log row that says a job stopped or a film was held (ERROR); 'the job broke' is said at WARN by the jobs that never raise
+ _STOPS = re.compile(r"^(?:\S+ crashed: |episode failed: |pre-flight (?:failed|FAILED): |release of \S+ refused: |[^:]+: the (?:design )?run broke: )")
+-_BROKE = re.compile(r"^[^:]*: the job broke\b")
++_BROKE = re.compile(r"^[^:]*: (?:the job broke\b|no paper was written ahead:|this visit did not take it on:)")
+ # RULES 3: a fault from outside (an empty balance, a dead sign-in, a missing key, a seller's refusals) never buys a repair build: it has its own card
+ _OUTSIDE = re.compile(r"invalid_grant|GoogleSignInDead|credit (?:is empty|exhausted)|MISSING \(GitHub Actions secret\)|busy after retries|uploadLimitExceeded|quotaExceeded|budget cap")
+ _ASKED = set()                                    # the pages this monthly run asked: a miss of a page no longer asked leaves the record
+-- 
+2.50.1
+
+From b926b701c00995ad4b8e118822ccb22aaa36bdc0 Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:09 +0000
+Subject: [PATCH] S1 09 [on 69602b3a + M15]: after one unreadable answer money
+ and a silent service no longer make the film wait
+
+---
+ tests/test_sham_29dec.py | 21 +++++++++++++++++++++
+ whatifs/paintplan.py     |  2 +-
+ 2 files changed, 22 insertions(+), 1 deletion(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index 72ecb8b..416612d 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -179,3 +179,24 @@ def test_m3_paper_writer_that_crashes_every_day_is_repaired(monkeypatch, setting
+     assert len(said) == 3, said
+     ED.start_monthly(now=day)
+     assert len(calls) == 1 and calls[0][1] == "repair", calls
++
++
++# ---- M15: after one unreadable answer money and a silent service no longer make the film wait
++import pytest
++
++
++@pytest.mark.parametrize("why", ["money", "away"])
++def test_M15_waits_for_money_and_a_silent_service_after_an_unreadable_answer(setting, why):
++    from whatifs import comicwrite as CW, paintplan as PP
++    setting("PAINTED_ON", "TRUE")
++    rows = [{"n": 1, "who": "ana", "place": "yard", "say": "I keep the gate.", "seen": "ana at the gate in the yard"}]
++    then = CW.Held("money: Rs 90 spent is over Rs 100") if why == "money" else CW.Away("503")
++    heard = []
++
++    def ask(role, prompt, **kw):
++        heard.append(prompt)
++        if len(heard) == 1: return "no json here"
++        raise then
++    with pytest.raises(type(then)):
++        got = PP.sheets(rows, ask=ask)
++        print([s["id"] for s in got])
+diff --git a/whatifs/paintplan.py b/whatifs/paintplan.py
+index dd63b9e..92c93f5 100644
+--- a/whatifs/paintplan.py
++++ b/whatifs/paintplan.py
+@@ -941,7 +941,7 @@ def sheets(paper, purse=None, ask=None, book=None, notes=None, power=False):
+         state, money = {}, _PaintPurse(purse)
+         try: return CW.ask_read(money, ask, SHEETS_STEP, system, prompt, _sheet_reader(rows, state))
+         except (CW.Held, CW.Away) as e:
+-            if "raw" not in state and not money.answered: raise      # money, or a service that does not answer: the film waits
++            if "raw" not in state and (not money.answered or isinstance(e, CW.Away) or str(e).startswith("money:")): raise      # money, or a service that does not answer: the film waits
+             log(f"painter sheets: the second try brought nothing ({scrub(e)[:140]}): what is there is put right by code", "WARN")
+             return _read_sheets({"sheets": []}, rows, last=True, state=state)
+     return book.get(SHEETS_STEP, purse, make) if book else make()
+-- 
+2.50.1
+
+From 1a14ede7037703f74ce3b6d87619cd5c5c0a368a Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:09 +0000
+Subject: [PATCH] S1 10 [on 69602b3a + last_dot]: the block on new ideas after
+ a money stop lifts with the next day's dollar rate
+
+---
+ tests/test_sham_29dec.py | 22 ++++++++++++++++++++++
+ whatifs/comicfilm.py     |  8 ++++----
+ 2 files changed, 26 insertions(+), 4 deletions(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index 416612d..67c01d5 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -200,3 +200,25 @@ def test_M15_waits_for_money_and_a_silent_service_after_an_unreadable_answer(set
+     with pytest.raises(type(then)):
+         got = PP.sheets(rows, ask=ask)
+         print([s["id"] for s in got])
++
++
++# ---- last_dot: the block on new ideas after a money stop lifts with the next day's dollar rate
++import datetime as dt
++from whatifs import core
++from tests.test_comicfilm import road as comic_road, NOW as COMIC_NOW, paper      # noqa: F401 (the offline comic film)
++
++
++def test_last_dot_money_block_outlives_the_next_days_dollar_rate(comic_road, monkeypatch, setting):      # noqa: F811
++    from whatifs import comicfilm as CF, storyvoice as SV, dollar as DOL
++    setting("COMIC_DRAWER", "cutout"); setting("DOLLAR_DAILY_ON", "TRUE")
++    DOL.daily(COMIC_NOW)                                      # today's rate is written
++    speak = SV.speak
++    def dear(st, ep, wd):
++        core.cost("voice", "eleven", 1, 4.0, f"{ep}|short")      # the seller billed far more than planned: this film cannot finish
++        return speak(st, ep, wd)
++    monkeypatch.setattr(SV, "speak", dear)
++    r = CF.run(COMIC_NOW); assert not r["ok"] and r["why"].startswith("money"), r
++    assert CF.due(COMIC_NOW + dt.timedelta(hours=2)) == ""     # blocked, as the card says
++    monkeypatch.setattr(DOL, "bank", lambda last: 92.4)  # next morning the bank says 0.2 rupees more
++    DOL.daily(COMIC_NOW + dt.timedelta(days=1))
++    assert CF.due(COMIC_NOW + dt.timedelta(days=1)) == "", "the next idea is paid for again, on the same budget"
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index adb5d2f..8cc0216 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -320,14 +320,14 @@ def realistic_writing_inr(ahead=False):
+     return round(total, 2)
+ 
+ def _budget_sig():
+-    return f"{S('COMIC_FILM_MAX_INR', float):.2f}|{S('USD_INR', float):.2f}|{S('PAINTED_ON', bool)}|{S('PICTURE_HALF_PRICE_ON', bool)}|{S('STORY_HALF_PRICE_ON', bool)}|{S('TTS_ENGINE')}"
++    return f"{S('COMIC_FILM_MAX_INR', float):.2f}|{S('PAINTED_ON', bool)}|{S('PICTURE_HALF_PRICE_ON', bool)}|{S('STORY_HALF_PRICE_ON', bool)}|{S('TTS_ENGINE')}"
+ 
+-def _budget_blocked():
++def _budget_blocked(now):
+     sig = _budget_sig()
+     done = sorted(((parse_iso(d.get("closed")) or parse_iso(r.get("ts")) or now_utc(), str(r.get("short_id") or ""), d) for r, d in papers() if str(r.get("short_id") or "").strip()), key=lambda x: x[0])
+     if not done: return False
+     _t, why, d = done[-1]
+-    return why.startswith("none: money") and d.get("budget_sig") == sig
++    return why.startswith("none: money") and d.get("budget_sig") == sig and now - _t < dt.timedelta(days=7)      # not the day's dollar rate in the sign: dollar.daily moves it; and nothing waits for ever
+ 
+ def _plot_inr(p):
+     from whatifs import comicwrite as CW
+@@ -3185,7 +3185,7 @@ def _due(now):
+     if unsent(now): return "send"
+     p = current(); after = parse_iso((p or {}).get("after"))
+     if p: return "" if after and now < after else "film"
+-    if _budget_blocked(): return ""
++    if _budget_blocked(now): return ""
+     return "film" if (_ready() or _ordered() or (ideas() and not _refused_row(now))) and room(now) else ""
+ 
+ def _alive(r):
+-- 
+2.50.1
+
+From 33db9b30f4eb560b0d2da77aa2582b6702a95b5c Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:09 +0000
+Subject: [PATCH] S1 11 [on 69602b3a + last_story]: the mend of the spine can
+ hold a paid film over a description sentence
+
+---
+ tests/test_sham_29dec.py | 16 ++++++++++++++++
+ whatifs/comicwrite.py    | 11 ++++++++++-
+ 2 files changed, 26 insertions(+), 1 deletion(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index 67c01d5..b64d333 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -222,3 +222,19 @@ def test_last_dot_money_block_outlives_the_next_days_dollar_rate(comic_road, mon
+     monkeypatch.setattr(DOL, "bank", lambda last: 92.4)  # next morning the bank says 0.2 rupees more
+     DOL.daily(COMIC_NOW + dt.timedelta(days=1))
+     assert CF.due(COMIC_NOW + dt.timedelta(days=1)) == "", "the next idea is paid for again, on the same budget"
++
++
++# ---- last_story: the mend of the spine can hold a paid film over a description sentence
++def test_last_story_a_description_that_says_the_title_twice_holds_no_film(tmp_path, setting):
++    import json
++    from whatifs import comicwrite as CW
++    from tests.test_comicwrite import spine as base_spine
++    setting("COMIC_DRAWER", "cutout"); setting("NEXT_FILM_ON", "TRUE")
++    title = "Placeholder Title Words"
++    sp = dict(base_spine(), title=title, desc_hook=[
++        "This neutral filler sentence stands in the first place of the words under the film today.",
++        "A second neutral filler sentence stands here so that the form of two sentences is kept."])
++    reply = dict(sp, desc_hook=["This filler says " + title + " again, so that the check of these words refuses it.", sp["desc_hook"][1]])
++    purse = CW.Purse("T_G4", spent=lambda ep: 0.0, keep=0.0, stop=9999.0)
++    out = CW.mend_step(dict(sp), ["fix rule"], purse, lambda *a, **k: json.dumps(reply), CW.Book("T_G4", work=str(tmp_path)), title=title)
++    assert not any(title.lower() in s.lower() for s in out.get("desc_hook") or [])
+diff --git a/whatifs/comicwrite.py b/whatifs/comicwrite.py
+index 8ee3464..1519d4f 100644
+--- a/whatifs/comicwrite.py
++++ b/whatifs/comicwrite.py
+@@ -1633,7 +1633,16 @@ def strangers_step(spine, purse, ask, book, key):
+ 
+ 
+ def mend_step(spine, notes, purse, ask, book, last="", key="mend", title=""):
+-    out = book.get(key, purse, lambda: ask_read(purse, ask, "mend", _system(MEND, power=_power_film(spine)), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes), DESC_ASK), lambda d: read_spine(d, strict=True, last=last, title=title or spine.get("title") or "", power=is_power(spine))))
++    tried = []
++    def read(d):
++        tried.append(1)
++        try: return read_spine(d, strict=True, last=last, title=title or spine.get("title") or "", power=is_power(spine))
++        except ValueError as e:
++            if len(tried) < 2 or "says the title again" not in str(e): raise
++            out = read_spine({k: v for k, v in d.items() if k != "desc_hook"}, strict=True, last=last, power=is_power(spine))      # a sentence of the description holds no film: the spine's own two stand
++            if spine.get("desc_hook"): out["desc_hook"] = spine["desc_hook"]
++            return out
++    out = book.get(key, purse, lambda: ask_read(purse, ask, "mend", _system(MEND, power=_power_film(spine)), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes), DESC_ASK), read))
+     if isinstance(out, dict) and "hero_kind" not in out and spine.get("hero_kind"): out["hero_kind"] = spine["hero_kind"]
+     return out
+ 
+-- 
+2.50.1
+
+From 62a7549593d47a7000dfe659282d156d02e634a1 Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:10 +0000
+Subject: [PATCH] S1 12 [on 69602b3a + M15]: a refused moment field becomes an
+ empty place, shown alone
+
+---
+ tests/test_sham_29dec.py | 18 ++++++++++++++++++
+ whatifs/paintform.py     |  5 ++++-
+ 2 files changed, 22 insertions(+), 1 deletion(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index b64d333..e5cef3f 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -238,3 +238,21 @@ def test_last_story_a_description_that_says_the_title_twice_holds_no_film(tmp_pa
+     purse = CW.Purse("T_G4", spent=lambda ep: 0.0, keep=0.0, stop=9999.0)
+     out = CW.mend_step(dict(sp), ["fix rule"], purse, lambda *a, **k: json.dumps(reply), CW.Book("T_G4", work=str(tmp_path)), title=title)
+     assert not any(title.lower() in s.lower() for s in out.get("desc_hook") or [])
++
++
++# ---- M15: a refused moment field becomes an empty place, shown alone
++def test_M15_a_moment_field_made_plain_still_holds_its_being(setting):
++    import copy
++    from whatifs import paintplan as PP
++    from tests.test_paintfilm_28dec import ANA_FIG, _sheet
++    setting("PAINTED_ON", "TRUE")
++    rows = [{"n": 1, "who": "ana", "place": "yard", "say": "I keep the gate.", "seen": "ana at the gate in the yard", "climax": True}]
++    moment = dict(_sheet("m_yard", "place", "yard", "The yard at the gate", ["gate_hit", "gate_fall", "gate_rise", "gate_end"]), moment=True, beings=["ana"])
++    for f in moment["fields"]:
++        f["text"] = "ana strikes the gate, from below"
++    moment["fields"][0]["text"] = "ana strikes the gate, blood on her knuckles, from below"
++    sheets = [_sheet("fig_ana", "figure", "ana", "Ana, a tall woman in a red coat", ANA_FIG), moment,
++              _sheet("place_yard", "place", "yard", "A yard with a gate", ["yard_as", "yard_changed", "yard_below", "yard_far"])]
++    got = PP.sheets(rows, ask=lambda role, prompt, **kw: {"sheets": copy.deepcopy(sheets)})
++    text = next(f["text"] for s in got for f in s["fields"] if f["name"] == "gate_hit")
++    assert "ana" in text.lower() and "blood" not in text.lower(), text
+diff --git a/whatifs/paintform.py b/whatifs/paintform.py
+index a43f7ea..dcf2130 100644
+--- a/whatifs/paintform.py
++++ b/whatifs/paintform.py
+@@ -261,7 +261,10 @@ def plain_list(rows):
+ def _plain_field(sh, i):
+     from whatifs import paintplan as PP
+     key = "back" if sh["kind"] == "figure" and PP._is_back(sh) else sh["kind"]
+-    if sh["kind"] == "move":
++    if PP._is_moment(sh):      # a moment field is shown alone: it must hold its beings
++        who = " and ".join(str(b) for b in sh.get("beings") or []) or "the beings of the story"
++        n, t = f"instant {i + 1}", f"{who} in {sh['of']} at the peak of the deed, seen from {('the side', 'below', 'above', 'the front')[i % 4]}"
++    elif sh["kind"] == "move":
+         n, t = f"moment {i + 1}", f"the movement at its {PP.MOVE_STAGES[i % len(PP.MOVE_STAGES)]}, seen from the side"
+     else:
+         n, t = PLAIN.get(key, PLAIN["things"])[i % 4]
+-- 
+2.50.1
+
+From b6bfa3d47fa5f1111bcd25efef715793b4058f07 Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:10 +0000
+Subject: [PATCH] S1 13 [on 69602b3a + M6]: a film the door refused is
+ announced as the coming film
+
+---
+ tests/test_sham_29dec.py | 17 +++++++++++++++++
+ whatifs/comicfilm.py     |  3 ++-
+ 2 files changed, 19 insertions(+), 1 deletion(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index e5cef3f..4132aae 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -256,3 +256,20 @@ def test_M15_a_moment_field_made_plain_still_holds_its_being(setting):
+     got = PP.sheets(rows, ask=lambda role, prompt, **kw: {"sheets": copy.deepcopy(sheets)})
+     text = next(f["text"] for s in got for f in s["fields"] if f["name"] == "gate_hit")
+     assert "ana" in text.lower() and "blood" not in text.lower(), text
++
++
++# ---- M6: a film the door refused is announced as the coming film
++def test_M6_a_refused_film_is_not_the_coming_film(setting):
++    import datetime as dt, json
++    from whatifs import comicfilm as CF, comicidea as CI, core, ladder as LAD, publicdoor as DOOR, setplan as SPL
++    now = dt.datetime(2027, 1, 20, 12, tzinfo=dt.timezone.utc)
++    setting("SHORT_OWN_COMMENT_ON", "TRUE"); setting("NEXT_FILM_ON", "FALSE"); setting("PAUSED", "FALSE")
++    own = {"claim": "First claim.", "ask": "First ask?"}; refused = {"claim": "Refused claim.", "ask": "Refused ask?"}
++    core.store().append("Specials", [
++        {"id": "F1", "kind": "setfilm", "format": "comic", "status": "POSTED", "yt_id": "yF1", "title": "n", "ts": core.iso(now - dt.timedelta(days=1)), "posted": core.iso(now - dt.timedelta(days=1))},
++        {"id": "F2", "kind": "setfilm", "format": "comic", "status": DOOR.NO_VERDICT, "title": "n", "ts": core.iso(now)}])
++    for fid, dare in (("F1", own), ("F2", refused)): SPL._row(CI.REC, fid, now, title="n", json=json.dumps({"id": fid, "dare": dare}))
++    DOOR.record("F2", "fail", {"why": "x"})      # the door's judge said no: comicfilm._film closes the paper, the row stays HELD for good
++    assert CF.unsent(now) is None
++    text = LAD._long_question({"id": "F1", "title": "n"})
++    assert "Refused" not in text and "First claim." in text, text
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 10b1a14..46c1ecd 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -2350,7 +2350,8 @@ def coming(but="", now=None):
+     public = {str(r.get("id")): str(r.get("ts") or "") for r, _t in SHOWN.long_films(now)}; since = max(public.values(), default="")      # an older one that never went out is not next
+     waits = (DOOR.NO_VERDICT, SENDING, SH.HAND_WAITS, "POSTED")
+     made = sorted((r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") == FORMAT and str(r.get("id")) not in public and str(r.get("ts") or "") > since
+-                   and (r.get("status") in waits or str(r.get("status") or "").startswith("PRIVATE"))), key=lambda r: str(r.get("ts") or ""))
++                   and (r.get("status") in waits or str(r.get("status") or "").startswith("PRIVATE"))
++                   and not (r.get("status") == DOOR.NO_VERDICT and DOOR.verdict(r["id"])[0] == "fail")), key=lambda r: str(r.get("ts") or ""))
+     out = [(str(r["id"]), str(r.get("title") or ""), None) for r in made]
+     out += [(str(p["id"]), str(p.get("title") or ""), p) for p in ([current()] if current() else []) + _ready()]
+     return [x for x in out if x[0] != str(but) and x[0] not in public]
+-- 
+2.50.1
+
+From b898a7ef87cd2d07fc32bb1efa7c7afe70cfe954 Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:10 +0000
+Subject: [PATCH] S1 14 [on 69602b3a + M1]: a usual 500 s film of 2027 loses
+ both masters while the third thumbnail is bought
+
+---
+ tests/test_sham_29dec.py | 17 +++++++++++++++++
+ whatifs/comicfilm.py     |  7 +++++--
+ 2 files changed, 22 insertions(+), 2 deletions(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index 4132aae..02f3ab7 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -273,3 +273,20 @@ def test_M6_a_refused_film_is_not_the_coming_film(setting):
+     assert CF.unsent(now) is None
+     text = LAD._long_question({"id": "F1", "title": "n"})
+     assert "Refused" not in text and "First claim." in text, text
++
++
++# ---- M1: a usual 500 s film of 2027 loses both masters while the third thumbnail is bought
++import datetime as dt
++
++from tests.test_paintfilm_28dec import road, clean_paint      # noqa: F401 (fixtures)
++
++
++def test_m1_a_usual_500_s_film_of_2027_keeps_its_two_masters(road, setting, monkeypatch):
++    import time_machine
++    from whatifs import comicfilm as CF
++    from tests import test_realwalk_28dec as RW
++    left, real = [], CF._left_out
++    monkeypatch.setattr(CF, "_left_out", lambda p, name, say=True: (left.append(name), real(p, name, say))[1])      # only listened to
++    with time_machine.travel(dt.datetime(2027, 1, 4, 6, 0, tzinfo=dt.timezone.utc), tick=True):
++        RW._film_walk(road, setting, monkeypatch, 500.0)      # the whole film on the real road, under Rs 450
++    assert not [x for x in left if "master" in x], left
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index c244af8..e127361 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -438,7 +438,7 @@ def _master_room(p, step, sec):
+     from whatifs import comicwrite as CW
+     wait = 0.5 if _masters_wait(p) else 1.0
+     usual = lambda k: CW.inr(CW.usual(k)) * wait
+-    later = _painter_rest(p, sec)
++    later = _painter_rest(p, sec, gate=True)
+     if step == "master_light": later += usual("master_acting")
+     if _had(p["id"]) + CW.inr(CW.usual(step)) + later <= stop(p) + 1e-9: return True
+     _left_out(p, step.replace("master_", "") + " master"); return False
+@@ -448,13 +448,16 @@ def door_least_inr(sec):
+     from whatifs import comiccheck as CC
+     return max(door_inr(sec), CC._watch_room_cost(CC.ROOM_MIN_TOK, sec))
+ 
+-def _painter_rest(p, sec):
++def _painter_rest(p, sec, gate=False):
+     """From the sheet ask on, both loud thumbnails held: the larger of the two sums that ask must pass (everything at usual, and the ask at its most beside what may never fall)."""
+     from whatifs import costguard as CG, paintfilm as PF, paintplan as PP
+     wait = 0.5 if _masters_wait(p) else 1.0
+     sheets = next((float(x["inr"]) for x in CG.paid_steps("long", seconds=sec, pictures=pictures_most(p), half=half_picture_on(p)) if x["key"] == "painted_sheets"), 0.0)
+     body = sheets + PF.shot_parts() * PF.ask_usual(PP.SHOTS_STEP)
+     most = PF._ask_most(PP.SHEETS_STEP) * wait + PF._never_falls(p, sec) + door_least_inr(sec) - door_inr(sec)
++    if gate:      # the masters: the sum the sheet ask's own gate (paintfilm._sheet_purse) will really ask, the cause law's extra sheet yielding there
++        from whatifs import paintbuy as PB, storyrun as STR
++        most -= door_least_inr(sec) - door_inr(sec) + ((PB.sheet_inr() * (0.5 if half_picture_on(p) else 1.0) + STR.look_inr()) if PP.cause_on() else 0.0)
+     return body + max(PF.ask_usual(PP.SHEETS_STEP) * wait + drawn_later_inr(p, sec), most)
+ 
+ def after_writing_inr(p):
+-- 
+2.50.1
+
+From 1906512bb230254392a91b6569f016c3951f991e Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:10 +0000
+Subject: [PATCH] S1 15 [on 69602b3a + M4]: a refused second ask puts a safe
+ stand-in shot over a painted one
+
+---
+ tests/test_sham_29dec.py | 39 +++++++++++++++++++++++++++++++++++++++
+ whatifs/paintfilm.py     |  2 +-
+ 2 files changed, 40 insertions(+), 1 deletion(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index 02f3ab7..b6c4228 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -290,3 +290,42 @@ def test_m1_a_usual_500_s_film_of_2027_keeps_its_two_masters(road, setting, monk
+     with time_machine.travel(dt.datetime(2027, 1, 4, 6, 0, tzinfo=dt.timezone.utc), tick=True):
+         RW._film_walk(road, setting, monkeypatch, 500.0)      # the whole film on the real road, under Rs 450
+     assert not [x for x in left if "master" in x], left
++
++
++# ---- M4: a refused second ask puts a safe stand-in shot over a painted one
++import copy
++
++from tests.test_paintfilm_28dec import FakePaintAsk, GOOD_SHEETS, clean_paint      # noqa: F401 (fixtures)
++from tests.test_painted_audit_3 import painted      # noqa: F401 (fixture)
++
++
++def test_m4_a_refused_second_ask_never_puts_a_safe_shot_over_a_painted_one(painted, setting, monkeypatch, tmp_path):
++    from whatifs import comicfilm as CF, paintfilm as PF, paintplan as PP
++    setting("PAINTED_ON", "TRUE"); setting("COMIC_FILM_MAX_INR", "450")
++    sheets = copy.deepcopy(GOOD_SHEETS["sheets"])
++    for s in sheets: s["ready"] = True
++    fields = {f["name"]: {"pic": f["name"] + ".png", "points": {}} for s in sheets for f in s["fields"]}
++    n = 30
++    lines = [{"who": "Ana", "place": "yard", "say": f"Line {i} of the yard."} for i in range(n)]
++    script = {"drawer": "stage", "rows": [], "lines": lines, "painted": {"sheets": sheets, "fields": fields, "shots": [], "plans": []}}
++    v = {"clock": [(i * 3.0, i * 3.0 + 3.0) for i in range(n)], "seconds": n * 3.0}
++    had = [0.0]
++    monkeypatch.setattr(CF, "_had", lambda fid: had[0])
++    assert PF.prepare(painted, script, v, str(tmp_path), ask=FakePaintAsk())
++    named = 20
++    at = next(i for i, s in enumerate(script["painted"]["shots"]) if named + 1 in s["lines"])
++    old = copy.deepcopy(script["painted"]["shots"][at])
++
++    class Bad(FakePaintAsk):      # the named line comes back with a picture no sheet holds; the money is then gone
++        def __call__(self, role, prompt, **kw):
++            got = super().__call__(role, prompt, **kw)
++            for s in got["shots"]:
++                if named + 1 in s["lines"]: s["layers"] = [{"place": "no_such_field"}]
++            had[0] += 1000.0 if len(self.calls) else 0.0
++            return got
++    had[0] = 450.0 - CF.rest_inr(painted, "check") - PF._ask_most(PP.SHOTS_STEP, sheets) - 0.5
++    ask = Bad()
++    PF.replan(painted, script, [named], words=["brighter"], v=v, wd=str(tmp_path), ask=ask)
++    assert ask.calls == ["paint_shots"], ask.calls      # one ask fitted, the second was refused for money
++    new = script["painted"]["shots"][at]
++    assert not new.get("safe") and new["layers"] == old["layers"], new
+diff --git a/whatifs/paintfilm.py b/whatifs/paintfilm.py
+index 8485028..91bf059 100644
+--- a/whatifs/paintfilm.py
++++ b/whatifs/paintfilm.py
+@@ -1200,7 +1200,7 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None):
+                          and set(_shot_line_idxs(s, si, len(paper_all))) == want), None)
+             if cand is None:      # the writer moved a bound: the one new shot of these lines takes the one old shot's times
+                 cand = _only_shot(old_shots, new, si, want, len(paper_all))
+-            if cand is None:
++            if cand is None or cand.get("safe"):      # a stand-in never takes a painted shot's place
+                 log(f"comic film {p['id']}: mend not taken: shot {si + 1}", "WARN", p["id"])
+                 p.setdefault("mend_not_taken", []).append(si + 1)
+             else:
+-- 
+2.50.1
+
+From 36d448be2f4e399fb5e47cfff4876148f21cee8f Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:10 +0000
+Subject: [PATCH] S1 16 [on 69602b3a + M4]: the writing price is halved twice
+ after three half-price films
+
+---
+ tests/test_sham_29dec.py | 21 +++++++++++++++++++++
+ whatifs/realprice.py     |  4 ++--
+ 2 files changed, 23 insertions(+), 2 deletions(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index b6c4228..11a09d2 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -329,3 +329,24 @@ def test_m4_a_refused_second_ask_never_puts_a_safe_shot_over_a_painted_one(paint
+     assert ask.calls == ["paint_shots"], ask.calls      # one ask fitted, the second was refused for money
+     new = script["painted"]["shots"][at]
+     assert not new.get("safe") and new["layers"] == old["layers"], new
++
++
++# ---- M4: the writing price is halved twice after three half-price films
++import pytest
++
++from tests.test_halfprice_26dec import seller      # noqa: F401 (fixture)
++
++
++def test_m4_three_half_price_films_do_not_halve_the_reckoned_writing_price_twice(seller, setting, monkeypatch, tmp_path):
++    from tests import test_halfprice_26dec as HP
++    from whatifs import comicwrite as CW, core, costguard as CG
++    setting("STORY_HALF_PRICE_ON", "TRUE"); setting("BATCH_ON", "TRUE")
++    for out in range(1000, 400000, 250):      # an answer whose full price is the spine's guess
++        if HP.full_inr(2000, out) >= CW.STEP_INR["spine"]: break
++    monkeypatch.setitem(HP.USAGE, "output_tokens", out)
++    ahead = lambda: next(x for x in CG.paid_steps("long", ahead=True) if x["key"] == "writing_spine")["inr"]
++    for ep in ("SC1", "SC2", "SC3"):
++        HP.through(tmp_path, seller, ep=ep)
++    paid = [float(r["inr"]) for r in HP.books("SC1") if r["basis"] == "measured_batch" and str(r["role"]).split(":")[-1] == "story_writer"]
++    assert paid[0] == pytest.approx(HP.full_inr(2000, out) * 0.5, rel=0.02)      # the spine's order, billed at half
++    assert ahead() == pytest.approx(paid[0], rel=0.05), (ahead(), paid[0], CW.usual("spine"))
+diff --git a/whatifs/realprice.py b/whatifs/realprice.py
+index 3afe53f..72e438c 100644
+--- a/whatifs/realprice.py
++++ b/whatifs/realprice.py
+@@ -93,8 +93,8 @@ def usual(step, guess):
+         if film not in films:
+             order.append(film)
+             films[film] = 0.0
+-        try:
+-            films[film] += float(r.get("inr") or 0)
++        try:      # an order booked at half price says the step's FULL price: the callers halve it themselves where it may wait
++            films[film] += float(r.get("inr") or 0) / ((S("PRICE_BATCH_DISCOUNT", float) or 1.0) if r.get("basis") == "measured_batch" else 1.0)
+         except (TypeError, ValueError):
+             continue
+     last = order[-3:]
+-- 
+2.50.1
+
+From 16f3f4c91d2256e37c4ef9137ed6af5f066c4b14 Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:10 +0000
+Subject: [PATCH] S1 17 [on 69602b3a + M6]: failed tries of the ordinary Shorts
+ eat the earned extra Shorts
+
+---
+ tests/test_sham_29dec.py | 16 ++++++++++++++++
+ whatifs/scenecut.py      |  6 ++++--
+ 2 files changed, 20 insertions(+), 2 deletions(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index 11a09d2..7dfbad1 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -350,3 +350,19 @@ def test_m4_three_half_price_films_do_not_halve_the_reckoned_writing_price_twice
+     paid = [float(r["inr"]) for r in HP.books("SC1") if r["basis"] == "measured_batch" and str(r["role"]).split(":")[-1] == "story_writer"]
+     assert paid[0] == pytest.approx(HP.full_inr(2000, out) * 0.5, rel=0.02)      # the spine's order, billed at half
+     assert ahead() == pytest.approx(paid[0], rel=0.05), (ahead(), paid[0], CW.usual("spine"))
++
++
++# ---- M6: failed tries of the ordinary Shorts eat the earned extra Shorts
++def test_M6_failures_before_the_extras_do_not_eat_them(monkeypatch):
++    import datetime as dt, json
++    from whatifs import core, follow7 as F7, publish as PUB, scenecut as SC, setplan as SPL
++    now = dt.datetime(2027, 1, 20, 12, tzinfo=dt.timezone.utc); day = dt.timedelta(days=1)
++    core.set_setting("SCENE_ON", "TRUE"); core.set_setting("SCENE_SHORTS", "2")
++    core.store().append("Specials", [{"ts": core.iso(now - 30 * day), "id": "F1", "kind": "setfilm", "format": "comic", "status": "POSTED", "yt_id": "yF1", "title": "n"}])
++    monkeypatch.setattr(SC, "films", lambda now=None: [{"id": "F1", "yt_id": "yF1", "title": "n", "ts": core.iso(now)}])
++    monkeypatch.setattr(PUB, "yt_status", lambda vid: "public")
++    SPL._row(F7.KIND, "F1", now, json=json.dumps({"began": "2027-01-18", "days": [["2027-01-18", 100], ["2027-01-19", 250]], "best": 150, "ended": False}))
++    bad = lambda i, d: {"ep": f"SHx{i}", "at": core.iso(now - d * day), "failed": "no"}
++    good = lambda i, d: {"ep": f"SH{i}", "at": core.iso(now - d * day)}
++    SPL._row(SC.KIND, "F1", now, json=json.dumps({"made": [bad(1, 9), good(1, 8), bad(2, 6), good(2, 5)], "now": None, "plan": [], "no": ""}))
++    assert F7.extra("F1") == 1 and SC.due(now) == "F1"
+diff --git a/whatifs/scenecut.py b/whatifs/scenecut.py
+index 7ef8598..b451c80 100644
+--- a/whatifs/scenecut.py
++++ b/whatifs/scenecut.py
+@@ -1330,8 +1330,10 @@ def due(now=None, but=()):
+     from whatifs import follow7 as F7
+     for lid in got:      # 29 Dec 2026: the Shorts beyond the limit that a film that runs has earned, never more than one a day
+         st = _state(lid); good = sum(1 for x in st["made"] if not x.get("failed"))
+-        more = F7.extra(lid)      # one failed try is made up for, no more: len(made) counts the failed ones
+-        if not st["no"] and cap <= good < cap + more and len(st["made"]) <= cap + more and not any(str(x.get("at") or "").startswith(iso(now)[:10]) for x in st["made"]) and F7.public(by_id[lid].get("yt_id")): return lid
++        more = F7.extra(lid)
++        ran = [i for i, x in enumerate(st["made"]) if not x.get("failed")]      # one failed try AFTER the ordinary Shorts is made up for, no more
++        lost = sum(1 for x in st["made"][ran[cap - 1] + 1 if 0 < cap <= len(ran) else 0:] if x.get("failed"))
++        if not st["no"] and cap <= good < cap + more and lost <= 1 and not any(str(x.get("at") or "").startswith(iso(now)[:10]) for x in st["made"]) and F7.public(by_id[lid].get("yt_id")): return lid
+     return ""
+ 
+ 
+-- 
+2.50.1
+
+From 1eef749c95204b5bc25a6d9f403805dd4084eb3a Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:10 +0000
+Subject: [PATCH] S1 18 [on 69602b3a + M6]: one lost answer at a follow's end
+ loses the owner's card for good
+
+---
+ tests/test_sham_29dec.py | 17 +++++++++++++++++
+ whatifs/follow7.py       | 12 ++++++++----
+ 2 files changed, 25 insertions(+), 4 deletions(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index 7dfbad1..353d5cc 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -366,3 +366,20 @@ def test_M6_failures_before_the_extras_do_not_eat_them(monkeypatch):
+     good = lambda i, d: {"ep": f"SH{i}", "at": core.iso(now - d * day)}
+     SPL._row(SC.KIND, "F1", now, json=json.dumps({"made": [bad(1, 9), good(1, 8), bad(2, 6), good(2, 5)], "now": None, "plan": [], "no": ""}))
+     assert F7.extra("F1") == 1 and SC.due(now) == "F1"
++
++
++# ---- M6: one lost answer at a follow's end loses the owner's card for good
++def test_M6_the_follow_card_survives_one_lost_answer(monkeypatch, setting):
++    import datetime as dt, json
++    from whatifs import comicidea as CI, core, follow7 as F7, publish as PUB, setplan as SPL
++    now = dt.datetime(2027, 1, 20, 12, tzinfo=dt.timezone.utc); day = dt.timedelta(days=1)
++    core.store().append("Specials", [{"id": "F1", "kind": "setfilm", "format": "comic", "status": "POSTED", "yt_id": "yF1", "title": "n", "ts": core.iso(now - 9 * day), "posted": core.iso(now - 9 * day)}])
++    SPL._row(CI.REC, "F1", now - 9 * day, title="n", json=json.dumps({"id": "F1"}))
++    calls = []
++    def status(vid):
++        calls.append(vid)
++        if len(calls) == 1: raise ConnectionError("reset")
++        return "public"
++    monkeypatch.setattr(PUB, "yt_status", status)
++    for i, views in enumerate((20000, 30000, 30000, 30000, 30000)): F7.tick([], {"yF1": views}, now + i * day)
++    assert [r for r in core.store().rows("Owner_Actions") if "was followed for" in str(r.get("text"))], "the card never came"
+diff --git a/whatifs/follow7.py b/whatifs/follow7.py
+index f09c33c..09151c2 100644
+--- a/whatifs/follow7.py
++++ b/whatifs/follow7.py
+@@ -60,7 +60,7 @@ def _day(fid, count, now):
+     g = _gains(days)
+     d.update(days=days, best=max(g) if g else None, ended=late >= DAYS - 1 or bool(g and (g[-1] <= 0 or g[-1] * 2 < max(g))))
+     _keep(fid, d, now)
+-    if d["ended"]: _tell(fid, d, now)
++    if d["ended"] and not _tell(fid, d, now) and late < DAYS + 3: _keep(fid, dict(d, ended=False), now)      # YouTube gave no answer: asked again, at most three days more
+ 
+ 
+ def public(vid):
+@@ -71,11 +71,14 @@ def public(vid):
+ 
+ 
+ def _tell(fid, d, now):
+-    """The one plain card when the follow ends: the views it brought, how many Shorts, which story comes next."""
+-    from whatifs import comicfilm as CF, longlearn as LL, notify as NT, scenecut as SC
++    """The one plain card when the follow ends: the views it brought, how many Shorts, which story comes next. False = YouTube gave no answer."""
++    from whatifs import comicfilm as CF, longlearn as LL, notify as NT, publish as PUB, scenecut as SC
+     try:
+         row = LL.films().get(str(fid)) or {}
+-        if not public(row.get("yt_id")): log(f"follow7: {fid} is not public any more: no card", "INFO", str(fid)); return
++        try: seen = PUB.yt_status(str(row.get("yt_id") or ""))
++        except Exception as e: log(f"follow7: YouTube did not say whether a film is public: {scrub(e)[:120]}", "WARN"); return False
++        if seen is None: return False
++        if seen != "public": log(f"follow7: {fid} is not public any more: no card", "INFO", str(fid)); return True
+         days = d.get("days") or []
+         brought = int(days[-1][1]) - int(days[0][1]) if days else 0
+         title = str(row.get("title") or fid)
+@@ -84,6 +87,7 @@ def _tell(fid, d, now):
+         text = f"The long film '{title}' was followed for {len(days)} day(s) and brought {brought:,} views; {shorts(fid)} Short(s) are cut from it so far, {more} extra earned; the next story is {nxt}."
+         NT.send("plan_turn", text, (), tier="week", dedupe_key=f"follow7|{fid}")
+     except Exception as e: log(f"follow7 card of {fid} was not sent: {scrub(e)}", "WARN", str(fid))
++    return True
+ 
+ 
+ def tick(vids, views, now=None):
+-- 
+2.50.1
+
+From 48c37f71d96aa3ee7c31d164b71538fc24f0b2c1 Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:10 +0000
+Subject: [PATCH] S1 19 [on 69602b3a + first14_F9_only]: the last chapter may
+ still be under ten seconds
+
+---
+ tests/test_sham_29dec.py | 11 +++++++++++
+ whatifs/comicfilm.py     |  5 ++++-
+ 2 files changed, 15 insertions(+), 1 deletion(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index 353d5cc..af0a068 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -383,3 +383,14 @@ def test_M6_the_follow_card_survives_one_lost_answer(monkeypatch, setting):
+     monkeypatch.setattr(PUB, "yt_status", status)
+     for i, views in enumerate((20000, 30000, 30000, 30000, 30000)): F7.tick([], {"yF1": views}, now + i * day)
+     assert [r for r in core.store().rows("Owner_Actions") if "was followed for" in str(r.get("text"))], "the card never came"
++
++
++# ---- first14_F9_only: the last chapter may still be under ten seconds
++def test_first14_F9_only_the_last_chapter_lasts_ten_seconds_too(setting):
++    from whatifs import comicfilm as CF
++    setting("CLICK_RULES_ON", "TRUE")
++    starts = [0.0, 20.0, 40.0, 60.0, 94.0]; end = 100.0
++    clock = {"words": [{"t0": s, "t1": s + 1.0} for s in starts] + [{"t0": end - 1.0, "t1": end}], "lines": [{"first": i, "last": i} for i in range(len(starts) + 1)]}
++    got = CF.chapters({"chapters": [{"name": f"c{i}", "line": i} for i in range(len(starts))]}, clock)
++    t = [c[0] for c in got] + [end]
++    assert len(got) >= 3 and all(b - a >= 10.0 for a, b in zip(t, t[1:])), got
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 9806f1c..52fe28f 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -1467,7 +1467,10 @@ def chapters(script, clock):
+         i = int(c.get("line") or 0); f = L[i]["first"] if 0 <= i < len(L) else 0; t = float(T[f]["t0"]) if 0 <= f < len(T) else 0.0
+         out.append([0.0 if not out else round(t, 1), c["name"]])
+     from whatifs import clickrules as CK
+-    return CK.chapters_fix(out) if CK.on() else out
++    if not CK.on(): return out
++    out = CK.chapters_fix(out)
++    while T and len(out) > 3 and float(T[-1]["t1"]) - out[-1][0] < CH_LEAST_S: del out[-1]      # the last one lasts so long too, else YouTube shows none
++    return out
+ 
+ def under_words(rec):
+     """What seo.py offers a story, asked with this film's own what-if and wish: {"description", "tags", ...} of YouTube."""
+-- 
+2.50.1
+
+From 9a07c13153feb26bf0b5c4462b7f1b0dafe17329 Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:10 +0000
+Subject: [PATCH] S1 20 [on 69602b3a + M2]: falling snow or running water
+ counts a standing being as flying or running
+
+---
+ tests/test_sham_29dec.py | 18 ++++++++++++++++++
+ whatifs/paintplan.py     |  6 ++++--
+ 2 files changed, 22 insertions(+), 2 deletions(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index af0a068..0c5ab96 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -394,3 +394,21 @@ def test_first14_F9_only_the_last_chapter_lasts_ten_seconds_too(setting):
+     got = CF.chapters({"chapters": [{"name": f"c{i}", "line": i} for i in range(len(starts))]}, clock)
+     t = [c[0] for c in got] + [end]
+     assert len(got) >= 3 and all(b - a >= 10.0 for a, b in zip(t, t[1:])), got
++
++
++# ---- M2: falling snow or running water counts a standing being as flying or running
++import pytest
++
++
++@pytest.mark.parametrize("seen", ["hero waits, falling snow all round", "running water under the bridge", "hero stands. Flying sparks fill the night"])
++def test_M2_weather_and_water_do_not_make_a_standing_being_fly_or_run(setting, seen):
++    from whatifs import paintplan as PP
++    setting("PAINTED_ON", "TRUE")
++    sheets = [{"id": "fig_hero", "kind": "figure", "of": "hero", "fields": [{"name": "hero_stand", "text": "hero standing tall"}]},
++              {"id": "face_hero", "kind": "faces", "of": "hero", "fields": [{"name": "hero_face", "text": "hero face close"}]},
++              {"id": "yard", "kind": "place", "of": "yard", "fields": [{"name": "yard", "text": "the yard"}]}]
++    rows = [{"n": i, "who": "", "place": "yard", "say": "So it goes.", "seen": s} for i, s in ((1, seen), (2, "hero face"), (3, seen))]
++    stand = {"alive": "hero_stand", "size": "whole", "at": "centre"}
++    shots = [{"n": n, "secs": 2, "camera": c, "words": "", "hits": [], "layers": [{"place": "yard"}, l]}
++             for n, c, l in ((1, "push", stand), (2, "still", {"face": "hero_face", "speaks": False}), (3, "pull", dict(stand)))]
++    assert not [f for f in PP.shot_faults(shots, rows, sheets) if "shown the same way" in f]
+diff --git a/whatifs/paintplan.py b/whatifs/paintplan.py
+index 71b2936..94a5814 100644
+--- a/whatifs/paintplan.py
++++ b/whatifs/paintplan.py
+@@ -1127,10 +1127,12 @@ def _copies(layers):
+ def _act_told(of, seen, field_text):
+     """"in the air", "running" or None, as the script's picture words or the painted field say it of this being (hair or snow that flies is not the being)."""
+     name = rf"(?:the\s+)?{re.escape(of)}" if of else r"(?!x)x"
+-    start = rf"(?:^|[,.;:])\s*(?:(?:{name}|he|she|they|you)\s+)?(?:(?:is|are)\s+)?(?:\w+ly\s+)?"
++    start = rf"(?:^|[,.;:])\s*(?:{name}|he|she|they|you)\s+(?:(?:is|are)\s+)?(?:\w+ly\s+)?"
++    bare = r"(?:^|[,.;:])\s*(?:\w+ly\s+)?"      # no subject written: "falling snow" and "running water" are not the being
++    goes = r"(?=\s*(?:$|[,.;:]|(?:\w+ly|over|above|past|through|across|into|off|from|down|up|toward|towards|away|in|out|after|along|around|between|to|at|on|with|by)\b))"
+     named = rf"\b{name}\s+(?:(?:is|are)\s+|(?:\w+\s+){{0,3}}and\s+)?(?:\w+ly\s+)?"      # "hero flies", "hero takes off and flies"
+     for act, words in (("in the air", _AIR_ACTS), ("running", _RUN_ACTS), ("walking", _WALK_ACTS)):
+-        pat = rf"(?:{start}|{named}){words}\b"
++        pat = rf"(?:{start}|{named}){words}\b|{bare}{words}\b{goes}"
+         if act == "in the air": pat += rf"|\b{name}\b[^,.;]*?\b{_ALOFT}\b"
+         if re.search(pat, seen, re.I) or re.search(pat, field_text, re.I) or (act == "in the air" and re.search(rf"\b{_ALOFT}\b", field_text, re.I)): return act
+     return None
+-- 
+2.50.1
+
+From eded812a9e82c131579534fb3e819aadabae627c Mon Sep 17 00:00:00 2001
+From: s1 <s1@local>
+Date: Tue, 29 Dec 2026 11:03:10 +0000
+Subject: [PATCH] S1 21 [on 69602b3a + M15]: unreadable shot answers give a
+ film of safe shots that passes the gate (RULES 12; M15b may supersede)
+
+---
+ tests/test_sham_29dec.py | 23 +++++++++++++++++++++++
+ whatifs/paintfilm.py     |  2 +-
+ 2 files changed, 24 insertions(+), 1 deletion(-)
+
+diff --git a/tests/test_sham_29dec.py b/tests/test_sham_29dec.py
+index 0c5ab96..25305b3 100644
+--- a/tests/test_sham_29dec.py
++++ b/tests/test_sham_29dec.py
+@@ -412,3 +412,26 @@ def test_M2_weather_and_water_do_not_make_a_standing_being_fly_or_run(setting, s
+     shots = [{"n": n, "secs": 2, "camera": c, "words": "", "hits": [], "layers": [{"place": "yard"}, l]}
+              for n, c, l in ((1, "push", stand), (2, "still", {"face": "hero_face", "speaks": False}), (3, "pull", dict(stand)))]
+     assert not [f for f in PP.shot_faults(shots, rows, sheets) if "shown the same way" in f]
++
++
++# ---- M15: unreadable shot answers give a film of safe shots that passes the gate (RULES 12; M15b may supersede)
++import pytest
++from tests.test_paintfilm_28dec import FakePaintAsk, clean_paint, lines9, road, script_of, seed      # noqa: F401
++
++
++def test_M15_a_film_of_safe_shots_is_not_sent_to_the_machines(road, monkeypatch):
++    from whatifs import comicfilm as CF, comicwrite as CW
++    from tests.test_paintfilm_28dec import NOW
++
++    class Prose(FakePaintAsk):
++        def __call__(self, role, prompt, system="", max_tokens=0, episode=None, step=""):
++            if step == "paint_shots":
++                self.calls.append(step)
++                return "I am sorry, here is no list."
++            return super().__call__(role, prompt, system, max_tokens, episode, step)
++
++    monkeypatch.setattr(CW, "_door", Prose())
++    p = seed("SCPG2SAFE", road.wd, script_of(lines9()))
++    with pytest.raises(CF.Waits, match="painted shots not finished"):      # M15: it goes on to the machines with every shot safe
++        CF.make(p, road.wd, NOW, have={"script": {}})
++    assert not road.dispatched
+diff --git a/whatifs/paintfilm.py b/whatifs/paintfilm.py
+index 74c3df5..631f311 100644
+--- a/whatifs/paintfilm.py
++++ b/whatifs/paintfilm.py
+@@ -644,7 +644,7 @@ def _mark_safe(painted):
+ 
+ def _gated(painted):
+     """The safe shots that may hold a film back: not those the form or a law of an answer cost."""
+-    return [i for i in painted.get("safe") or [] if i not in set(painted.get("noted") or ())]
++    return list(painted.get("safe") or [])      # RULES 12: every safe shot counts, whatever cost it
+ 
+ 
+ def _safe_unfinished(script, v, bad):
+-- 
+2.50.1
+

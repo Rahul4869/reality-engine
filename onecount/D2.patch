@@ -1,0 +1,1312 @@
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index 194de4e2..5340ffd7 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -523,6 +523,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/enforce.py | Hard enforcement of the researched breakout rules: writer instruction, one automatic fix, then the Feature Contract check. |
+ | whatifs/engage.py | Engagement engine and emotion beats: typed, in-character audience prompts and one earned emotion beat in the writer brief. |
+ | whatifs/episode.py | One full episode in resumable stages: plan (writing, voice, shots), assets (paid pictures and clips) and the final render with its checks and packaging. |
++| whatifs/eyelaws.py | Seven laws of the eye for the painted films (29 Dec 2026): one move once, a bridge between two places, who acts is seen large, only heard words are lettered, nothing small crosses a face, the look holds, a picture on a wall stays on it. |
+ | whatifs/factafter.py | A fact found wrong after publishing: a claim the fact check of a later film finds false, met in a public film of ours, is one card for him. |
+ | whatifs/facts.py | The pipeline compares its plan with the facts once a day, one row a pair on tab Plan_Facts, and on the 1st the mix of long films and Shorts by the minutes watched for a rupee. |
+ | whatifs/facts_watch.py | Platform Facts watcher: weekly fingerprint of the official change-log pages; a changed page is classified by the organisation (one call a week, never handed to the owner), and switched off it sends the owner one message. |
+diff --git a/tests/test_eyelaws_29dec.py b/tests/test_eyelaws_29dec.py
+new file mode 100644
+index 00000000..2eb4cec7
+--- /dev/null
++++ b/tests/test_eyelaws_29dec.py
+@@ -0,0 +1,234 @@
++"""JOB D2: seven laws of the eye and two left over from D1 (29 Dec 2026). Offline: made-up people and things only."""
++import json
++
++import cv2, numpy as np
++import pytest
++
++from whatifs import paintlive as PL, paintplan as PP
++from tests.test_fiveweak_29dec import H, RUNS, SLIDER, W, _flat, _person, _plan, _sheet, _thing, _world
++
++MARK = "(eye)"
++
++
++@pytest.fixture(autouse=True)
++def painted(setting):
++    setting("PAINTED_ON", "TRUE")
++
++
++def _rows(*says, who="mira", place="yard"):
++    return [{"n": i + 1, "who": who, "say": s, "place": place} for i, s in enumerate(says)]
++
++
++def _shot(n, layers, camera="still", secs=2.0):
++    return {"n": n, "secs": secs, "camera": camera, "layers": layers, "hits": []}
++
++
++def _asked(sheets, rows, shots):
++    """The shots as the planner's road gives them back when the writer answers the same twice: the one mend, then code."""
++    said = []
++
++    def ask(role, prompt, **kw):
++        said.append(prompt)
++        return json.dumps({"shots": shots})
++
++    return PP.shots(rows, sheets, ask=ask), said
++
++
++JUMP = [{"place": "yard"}, {"poses": ["mira_stand", "mira_leap"], "when": [0, 1.0], "at": [[0.3, 0.8], [0.6, 0.8]], "size": "whole"}]
++
++
++# 1 the same move twice
++def test_the_same_move_is_told_to_the_planner_and_mended_by_code(tmp_path):
++    files, sheets = _world(tmp_path)
++    shots = [_shot(1, JUMP), _shot(2, [{"place": "sea"}, {"thing": "pole", "path": "still", "size": "small"}, dict(JUMP[1])])]      # another thing stands first
++    faults = [f for f in PP.shot_faults(shots, _rows("Mira jumps.", "Mira jumps again."), sheets) if MARK in f]
++    assert faults and faults[0].startswith("shot 2:") and PP.taste(faults[0])
++    got, said = _asked(sheets, _rows("Mira jumps.", "Mira jumps again."), shots)
++    assert any("same move" in p for p in said[1:])
++    moves = [json.dumps({k: l.get(k) for k in ("poses", "at", "size")}, sort_keys=True) for s in got for l in s["layers"] if "poses" in l]
++    assert len(moves) == 2 and moves[0] != moves[1] and not any(s.get("safe") for s in got)
++    assert "same move" in PP.shots_system(sheets)
++
++
++def test_a_law_of_the_eye_alone_buys_a_second_ask_only_from_spare_money(setting):
++    from tests import test_paintplan2_28dec as T      # a clock reply whose poses come round again and again
++    sheets, _ = T._sheets(setting)
++    for spare, asks in ((False, 1), (True, 2)):
++        fake = T.FakeAsk(shots=[T.GOOD_CLOCK_SHOTS, T.GOOD_CLOCK_SHOTS]); purse = T._purse(); purse.note_room = lambda: spare
++        got = PP.shots(T.LINES, sheets, T.CLOCK, purse, fake)
++        from whatifs import eyelaws as EY
++        assert fake.n("paint_shots") == asks and EY._moves(T.GOOD_CLOCK_SHOTS["shots"], sheets) and not EY._moves(got, sheets) and all(PP.taste(f) for f in PP.clock_shot_faults(got, T.LINES, T.TIMES, sheets)) and not any(s.get("safe") for s in got)
++
++
++# 3 who acts is too small
++def test_a_doer_named_too_small_is_made_whole_unless_the_line_says_he_is_tiny(tmp_path):
++    files, sheets = _world(tmp_path)
++    small = [{"place": "yard"}, dict(JUMP[1], size=0.2)]
++    got, _said = _asked(sheets, _rows("Mira jumps."), [_shot(1, small)])
++    assert [l["size"] for l in got[0]["layers"] if "poses" in l] == ["whole"]
++    got, _said = _asked(sheets, _rows("Mira jumps, a tiny speck far away."), [_shot(1, small)])
++    assert [l["size"] for l in got[0]["layers"] if "poses" in l] == [0.2]
++
++
++def _box_frac(files, name):
++    b = files[name]["box"]
++    return b[3] - b[1]
++
++
++def test_a_painted_figure_that_comes_out_small_is_drawn_a_quarter_high_and_near_after_tiny(tmp_path):
++    from whatifs import eyelaws as EY
++    files, sheets = _world(tmp_path)
++    shot = _shot(1, [{"place": "yard"}, dict(JUMP[1], size=0.2)])
++    plans = [PP.plan(shot, files, sheets)]
++    EY.film(plans, [shot], _rows("Mira jumps."), files, sheets)
++    lay = next(l for l in plans[0]["layers"] if "poses" in l)
++    assert max(q["size"] for q in lay["poses"]) * _box_frac(files, "mira_leap") >= .249
++    shots = [_shot(1, [{"place": "yard"}, dict(JUMP[1], size=0.2)]), _shot(2, [{"place": "yard"}, {"alive": "mira_stand", "size": 0.3}])]
++    plans = [PP.plan(s, files, sheets) for s in shots]
++    EY.film(plans, shots, _rows("Mira jumps, a tiny speck far away.", "Mira waits."), files, sheets)
++    assert max(q["size"] for q in plans[0]["layers"][1]["poses"]) == pytest.approx(0.2)
++    assert plans[1]["layers"][1]["size"] * _box_frac(files, "mira_stand") >= .549
++
++
++# 2 a bare change of place inside one deed
++def test_a_bridge_covers_the_change_from_land_to_water_inside_one_deed(tmp_path):
++    from whatifs import eyelaws as EY
++    files, sheets = _world(tmp_path)
++    shots = [_shot(1, JUMP), _shot(2, [{"place": "sea"}, {"alive": "mira_fall", "size": "whole"}, {"piece": "hit", "at": [0.5, 0.5]}])]
++    plans = [PP.plan(s, files, sheets) for s in shots]
++    for p in plans:
++        p["w"], p["h"], p["fps"] = W, H, 30
++        for l in p["layers"]:
++            l.pop("green", None)
++            for q in l.get("poses") or []: q.pop("green", None)
++    EY.film(plans, shots, _rows("Mira jumps off the yard.", "She is under water."), files, sheets)
++    assert plans[0]["bridge_out"] == {"kind": "foam", "secs": .25} and plans[1]["bridge"] == {"kind": "foam", "secs": .35}
++    L = PL.stage(plans[1], "")
++    first, later = PL.draw(plans[1], L, 0), PL.draw(plans[1], L, 30)
++    assert (first.min(axis=2) > 215).mean() > .7 and (later.min(axis=2) > 215).mean() < .05
++    assert EY.bridge_kind("the yard", "a small room") == "door" and EY.bridge_kind("the yard", "the night sky") == "light" and EY.bridge_kind("the yard", "a forest") == "dust"
++    calm = [_shot(1, [{"place": "yard"}, {"alive": "mira_stand", "size": "whole"}]), _shot(2, [{"place": "sea"}, {"alive": "mira_stand", "size": 0.6}])]
++    plans = [PP.plan(s, files, sheets) for s in calm]
++    EY.film(plans, calm, _rows("Mira waits.", "Later she thinks of it."), files, sheets)
++    assert "bridge" not in plans[1] and "bridge_out" not in plans[0]      # no deed runs over the two places
++
++
++# 4 a drawn word is the word heard then
++def test_only_the_word_the_voice_says_then_is_lettered():
++    from whatifs import eyelaws as EY
++    sheets = [{"id": "f", "kind": "force", "of": "the shout", "word": "STOP", "fields": []}]
++    words = [{"w": "He", "t0": 10.0, "t1": 10.2}, {"w": "shouts", "t0": 10.2, "t1": 10.6}, {"w": "stop!", "t0": 11.0, "t1": 11.4}]
++    plan = {"secs": 3.0, "layers": [{"force": "f", "say": True}], "letters": [{"text": "STOP", "t0": 0, "t1": 3, "quad": []}, {"text": "FIRE", "t0": 0, "t1": 3, "quad": []}]}
++    EY.film([plan], [_shot(1, [], secs=3.0)], _rows("He shouts stop!"), {}, sheets, times=[(10.0, 13.0)], words=words)
++    assert [q["text"] for q in plan["letters"]] == ["STOP"] and plan["letters"][0]["t0"] == pytest.approx(1.0) and plan["letters"][0]["t1"] == pytest.approx(1.9)
++    assert plan["layers"][0]["say"] is True and plan["layers"][0]["say_t"] == [1.0, 1.9]
++    other = {"secs": 3.0, "layers": [{"force": "f", "say": True}]}
++    EY.film([other], [_shot(1, [], secs=3.0)], _rows("He says nothing."), {}, sheets, times=[(0.0, 3.0)], words=words)
++    assert other["layers"][0]["say"] is False
++
++
++# 5 something crosses a face
++def test_a_jagged_bar_passes_behind_the_head_and_a_big_known_thing_stays(tmp_path):
++    files, sheets = _world(tmp_path)
++    files["mira_face"] = {"pic": _person(tmp_path, "mira_face"), "ground": "green"}
++    sheets.append(_sheet("fc", "faces", "mira", [("mira_face", "mira's face, close")]))
++    files["splinter"] = {"pic": _thing(tmp_path, "splinter", w=200, h=20), "ground": "green"}
++    sheets.append(_sheet("sp", "things", "bits", [("splinter", "a long splinter")]))
++    P = PP.plan(_shot(1, [{"place": "yard"}, {"face": "mira_face", "size": "face"}, {"piece": "jag", "from": [0, 0.3], "to": [1, 0.5]}, {"thing": "splinter", "path": "still", "size": 0.4},
++                          {"thing": "hand", "path": "still", "size": 1.2}]), files, sheets)
++    order = [l.get("piece") or l.get("pic", "").rsplit("/", 1)[-1] for l in P["layers"]]
++    face = order.index("mira_face.png")
++    assert order.index("jag") < face and order.index("splinter.png") < face and order.index("hand.png") > face
++    assert P["sweep_under"] == face
++
++
++# 6 eyes, clothes, lost things
++def test_every_field_keeps_the_looks_eyes_and_clothes():
++    look = "a young woman with green eyes, a red coat and black boots"
++    raw = {"sheets": [{"id": "a", "kind": "figure", "of": "mira", "look": look, "fields": [{"name": "a1", "text": "she stands, her blue eyes wide, in a blue coat, seen from low down"},
++                                                                                        {"name": "a2", "text": "she leaps, seen from the side, eyes glowing"}]}]}
++    from whatifs import eyelaws as EY
++    assert len(EY.sheet_faults(raw["sheets"])) == 1
++    got = EY.hold_look(PP._norm_sheets(raw["sheets"]))
++    assert got[0]["fields"][0]["text"] == "she stands, her green eyes wide, in a red coat, seen from low down" and got[0]["fields"][1]["text"].endswith("eyes glowing")
++    assert "eye colour" in PP.sheets_system()
++
++
++def test_what_she_lost_she_does_not_wear_again(tmp_path):
++    files, sheets = _world(tmp_path)
++    files["mira_crown"] = {"pic": _person(tmp_path, "mira_crown"), "ground": "green"}
++    sheets[0]["fields"].append({"name": "mira_crown", "text": "mira standing with her golden crown"})
++    shots = [_shot(1, [{"place": "yard"}, {"alive": "mira_crown", "size": "whole"}, {"piece": "hit", "at": [0.5, 0.5]}]), _shot(2, [{"place": "yard"}, {"alive": "mira_crown", "size": 0.8}, {"piece": "hit", "at": [0.5, 0.5]}])]
++    rows = _rows("Mira loses her crown.", "Mira walks home.")
++    got, said = _asked(sheets, rows, shots)
++    assert got[0]["layers"][1]["alive"] == "mira_crown" and got[1]["layers"][1]["alive"] != "mira_crown"
++    assert any("lost the crown" in p for p in said[1:])
++
++
++# 7 a picture in a picture
++def _edge(frame, colour):
++    cols = np.flatnonzero((np.abs(frame.astype(int) - colour).max(axis=2) < 30).any(axis=0))
++    return float(cols.mean())
++
++
++def test_a_window_moves_with_its_wall(tmp_path):
++    files, sheets = _world(tmp_path)
++    wall = np.full((H, W, 3), (110, 130, 150), np.uint8)
++    wall[:, 440:446] = (0, 0, 255)      # a mark on the wall beside the window
++    cv2.imwrite(str(tmp_path / "wall.png"), wall)
++    files["wall"] = {"pic": str(tmp_path / "wall.png"), "ground": "none"}
++    files["window"] = {"pic": _thing(tmp_path, "window", w=60, h=80, colour=(0, 255, 255)), "ground": "green"}
++    sheets += [_sheet("wl", "place", "wall", [("wall", "a wall")]), _sheet("wn", "things", "window", [("window", "a window")])]
++    P = _plan(files, sheets, [{"place": "wall"}, {"thing": "window", "path": "still", "size": 0.15, "at": [0.3, 0.0]}], camera="push", secs=2.0)
++    P["cam"] = {"push": [1.0, 1.25]}
++    L = PL.stage(P, "")
++    frames = [PL.draw(P, L, n) for n in (0, 59)]
++    gaps = [_edge(f, (0, 0, 255)) - _edge(f, (0, 255, 255)) for f in frames]
++    zoom = (1 + .25 * .45)      # the wall's own growth
++    assert gaps[1] == pytest.approx(gaps[0] * zoom, abs=1.6), gaps
++
++
++def test_a_window_stays_pinned_while_others_fly_and_is_let_go_when_it_falls(tmp_path):
++    from whatifs import eyelaws as EY
++    files, sheets = _world(tmp_path)
++    sheets.append(_sheet("wn", "things", "window", [("window", "a window")]))
++    shot = _shot(1, [{"thing": "window", "from": [0.7, 0.4], "to": [0.7, 0.4]}])
++    assert EY.pin(dict(shot, say="Mira flies past the window."), sheets)["layers"][0].get("pinned")
++    for say in ("The window falls out of the wall.", "Mira tears the window out."):
++        assert not EY.pin(dict(shot, say=say), sheets)["layers"][0].get("pinned"), say
++
++
++# 8 walking, 9 the upright runner
++def test_a_walker_goes_on_only_when_the_picture_changes(tmp_path):
++    files, sheets = _world(tmp_path)
++    sheets.append(_sheet("mv", "move", "mira", [(n, "mira walking, seen from the side") for n in ("mira_run_a", "mira_run_b", "mira_stand", "mira_sit")]))
++    P = _plan(files, sheets, [{"place": "yard"}, {"stride": "mv", "from": [0.2, 0.8], "to": [0.8, 0.8], "size": "whole", "pace": "walk"}], say="Mira walks home.")
++    walker = next(x for x in PL.stage(P, "") if getattr(x, "planted", None))
++    spots = [float(walker.where(n / 30).pos[0]) for n in range(31)]
++    poses = [walker.where(n / 30).pose for n in range(31)]
++    assert all(a == b or p != q for a, b, p, q in zip(spots, spots[1:], poses, poses[1:])) and spots[-1] > spots[0]
++    files, sheets = _world(tmp_path, run=False)
++    P = _plan(files, sheets, [dict(x) for x in SLIDER], say="Mira walks across the yard.")
++    lay = next(l for l in P["layers"] if "poses" in l)
++    assert {q["pic"] for q in lay["poses"]} == {files["mira_stand"]["pic"]} and len({tuple(q["to"]) for q in lay["poses"]}) == 1 and lay["poses"][0]["size"] == pytest.approx(0.6)      # he stands, as large as asked, and is not slid
++
++
++def test_upright_the_runner_runs_to_the_end_of_the_shot_over_a_moving_ground(tmp_path):
++    from whatifs import paintcut as PC
++    files, sheets = _world(tmp_path)
++    im = cv2.imread(files["yard"]["pic"])
++    for x in range(0, W, 90): im[:, x:x + 12] = (20, 200, 220)      # posts, so that a moving ground shows
++    cv2.imwrite(files["yard"]["pic"], im)
++    fields = {n: {"pic": f["pic"], "ground": f["ground"], "points": {}} for n, f in files.items()}
++    shot = {"n": 1, "secs": 4.0, "camera": "still", "words": "mira", "say": RUNS, "hits": [], "layers": [dict(x) for x in SLIDER]}
++    P = PC.upright([PP.plan(dict(shot, layers=[dict(x) for x in SLIDER]), files, sheets)], [shot], fields, 0, 1, str(tmp_path))[0]
++    P["w"], P["h"], P["fps"] = 270, 480, 30
++    for l in P["layers"]:
++        l.pop("green", None)
++        for q in l.get("poses") or []: q.pop("green", None)
++    L = PL.stage(P, str(tmp_path))
++    runner = next(x for x in L if getattr(x, "planted", None))
++    late = [runner.where(3.0 + n / 30) for n in range(20)]
++    assert {s.pose for s in late} == {0, 1} and len({round(float(s.pos[0]), 3) for s in late}) == 1      # still running, on the spot
++    top = [PL.draw(P, L, n)[:40].astype(int) for n in (90, 96, 102, 108)]      # the ground above him goes by
++    assert max(np.abs(a - b).max() for a, b in zip(top, top[1:])) > 40
+diff --git a/tests/test_fiveweak_29dec.py b/tests/test_fiveweak_29dec.py
+index cd671efb..c0776140 100644
+--- a/tests/test_fiveweak_29dec.py
++++ b/tests/test_fiveweak_29dec.py
+@@ -298,7 +298,7 @@ def test_upright_the_runner_keeps_its_surface_and_the_split_stays_one_thing(tmp_
+         return PC.upright([wide], [shot], fields, 0, 1, str(tmp_path))[0]
+     P = tall(RUNS, [{"place": "sea"}, {"thing": "hand", "path": "still", "size": 1.0, "at": [0.0, 0.1]}, {"alive": "mira_stand", "size": 0.3, "from": [0.15, 0.55], "to": [0.8, 0.55]}])
+     meta = next(l for l in P["layers"] if "stride" in l)["stride"]
+-    assert meta["planted"] and meta["end"][0] - meta["start"][0] > .5 and meta["end"][1] == meta["start"][1]      # it crosses the narrow picture on one line
++    assert meta["planted"] and meta["treadmill"] and meta["end"] == meta["start"]      # D2: it would cross the narrow picture before the shot ends, so it runs on the spot to the end
+     for l in P["layers"]:
+         l.pop("green", None)
+         for q in l.get("poses") or []: q.pop("green", None)
+@@ -324,12 +324,12 @@ def test_halves_that_only_lie_there_are_not_broken_again(tmp_path):
+     assert not any("split" in l for l in P["layers"]) and sum("pic" in l for l in P["layers"]) == 3
+ 
+ 
+-def test_a_walk_is_drawn_as_it_was(tmp_path):
++def test_a_walk_has_planted_feet_too(tmp_path):
+     files, sheets = _world(tmp_path)
+     sheets.append(_sheet("mv", "move", "mira", [(n, "mira walking, seen from the side") for n in ("mira_run_a", "mira_run_b", "mira_stand", "mira_sit")]))
+     P = _plan(files, sheets, [{"place": "yard"}, {"stride": "mv", "from": [0.2, 0.8], "to": [0.8, 0.8], "size": "whole", "pace": "walk"}], say="Mira walks home.")
+     meta = next(l for l in P["layers"] if "stride" in l)["stride"]
+-    assert "planted" not in meta and set(meta) == {"fps", "pace", "step", "start", "end", "travel", "hold", "bob", "flip", "cover"}      # D1 speaks of a runner
++    assert meta["planted"] == 1      # D2: walking no longer glides either
+ 
+ 
+ def test_a_followed_runner_runs_until_the_shot_ends_and_never_freezes_mid_stride(tmp_path):
+diff --git a/whatifs/eyelaws.py b/whatifs/eyelaws.py
+new file mode 100644
+index 00000000..3aaab3d1
+--- /dev/null
++++ b/whatifs/eyelaws.py
+@@ -0,0 +1,453 @@
++"""Seven laws of the eye for the painted films (29 Dec 2026): one move once, a bridge between two places, who acts is seen large, only heard words are lettered, nothing small crosses a face, the look holds, a picture on a wall stays on it. See docs/CURRENT/SYSTEM.md."""
++# One place for each law. What the shot list can know is a fault the planner hears once, with the sentence below in its question (marked "(eye)": a note after the one mend, never a safe shot) and is then
++# mended here by code (laws 1, 3 as to the size word, 6). What only the pictures and the voice can tell is mended where the plan is built or drawn (laws 2, 3, 4, 5, 7). Nothing here pays or holds.
++from __future__ import annotations
++import json, re
++
++MARK = "(eye)"
++SHOT_WORDS = ("ONE MOVE, ONCE: a being makes the same move (the same poses along the same way) once in a film; the second time take other poses, another side or size, or show the other one's reaction. "
++              "WHO DOES THE DEED is at least a quarter of the picture high (size whole or large); only a shot that shows how small he is may show him smaller, and then the next shot shows him near. "
++              "WHAT A BEING LOSES in the story it does not wear or use in any later shot.")
++SHEET_WORDS = ("EYES, CLOTHES, LOST THINGS: the look sentence names the eye colour and each piece of clothing with its colour; no field gives another eye colour or another colour of clothes; "
++               "what a being loses in the story gets fields without it for every picture after that.")
++QUARTER, NEAR = .25, .55      # who does the deed: this share of the picture's height at least; and so large after a shot that showed how small he is
++_SMALL = re.compile(r"\b(tiny|speck|dwarfed|how small|so small|small as|far (?:away|off|below)|in the distance|miles? (?:away|below))\b", re.I)
++_PINNED = re.compile(r"\b(window|screen|mirror|painting|poster|portrait|picture frame|framed (?:picture|photo)|television|tv|monitor)\b", re.I)
++_PIN_NAMES = r"(?:window|screen|mirror|painting|poster|portrait|frame|picture|photo|television|tv|monitor)s?"      # the thing itself falls or is torn away; others flying past move nothing
++_LOOSE = re.compile(rf"\b{_PIN_NAMES}\s+(?:\w+\s+){{0,2}}?(?:fall\w*|fell|drops?|dropped|breaks?|broke|shatter\w*|swings?|flies|flew|tumbl\w+)\b|\b(?:break\w*|broke|smash\w*|shatter\w*|rips?|ripped|tears?|tore|throws?|threw|drops?|dropped|carr\w+|lift\w*)\s+(?:\w+\s+){{0,2}}?{_PIN_NAMES}\b", re.I)
++_SPLINTER_PIECES = ("jag", "slash", "lines", "dust", "saw", "seam", "snow", "roar", "drops", "ripple", "embers")      # drawn bits and bars nobody can name at a glance
++_SPLINTER_WORDS = re.compile(r"\b(splinter\w*|shard\w*|chip|sliver|scrap\w*|fragment\w*|debris|stick|bar|rod|beam|shadow|piece of)\b", re.I)
++_EYE_COLOURS = "amber|black|blue|brown|golden|gold|green|grey|gray|hazel|red|silver|violet|white|yellow|orange|pink|purple|teal"
++_CLOTHES = "coat|cloak|cape|shirt|dress|robe|tunic|jacket|trousers|pants|skirt|boots|shoes|hat|hood|scarf|gloves|belt|armour|armor|crown|apron|vest|sweater|uniform|gown|cap"
++_EYES = re.compile(rf"\b({_EYE_COLOURS})\b((?:[- ](?!(?:glow|burn|shin|flash|blaz|turn))[a-z]+){{0,1}} eyes)\b", re.I)
++_GARMENT = re.compile(rf"\b({_EYE_COLOURS})\b((?:[- ][a-z]+){{0,2}}? ({_CLOTHES}))\b", re.I)
++_POWER = re.compile(r"^(power|powers|magic|glow|light|fire|flame)$", re.I)
++_GLOWS = re.compile(r"\b(glow\w*|flam\w+|fire|lightning|aura|magic|power|radian\w+|blaz\w+)\b", re.I)
++_LOST = (re.compile(r"\b(?P<who>[A-Za-z]+)?\s*\b(?:loses|lost|gives up|gave up|surrenders|surrendered|hands over|handed over)\s+(?:his|her|its|their|your|my|the|all(?: of)?(?: his| her| its| your| the)?)\s+(?:own\s+)?(?P<what>[a-z]+)", re.I),
++         re.compile(r"\b(?P<who>[A-Za-z]+)'s\s+(?P<what>[a-z]+)\s+(?:is|are|was|were)\s+(?:gone|taken(?: away)?|broken off|torn off)\b", re.I),
++         re.compile(r"\b(?:takes|took|strips)\s+(?:away\s+)?(?P<who>[A-Za-z]+)'s\s+(?P<what>[a-z]+)", re.I))
++_DEED_WORDS = re.compile(r"\b(jump\w*|leap\w*|dive[sd]?|diving|dove|fall\w*|fell|throw\w*|thrown|run\w*|ran|climb\w*|swim\w*|swam|fl(?:y|ies|ew|ying)|step\w*|walk\w*|plung\w+|sink\w*|sank|land\w*|crash\w*)\b", re.I)
++_WATER = re.compile(r"\b(sea|ocean|water|river|lake|waves?|underwater|pond|surf|seabed|deep)\b", re.I)
++_SKY = re.compile(r"\b(sky|clouds?|stars?|space|heavens?|orbit)\b", re.I)
++_INDOOR = re.compile(r"\b(room|hall|house|cave|inside|indoors?|palace|corridor|chamber|kitchen|bedroom|office|school|temple|tunnel|cellar|attic)\b", re.I)
++
++
++def _PP():
++    from whatifs import paintplan as PP
++    return PP
++
++
++def _words(text): return " ".join(re.sub(r"[_]", " ", str(text or "")).split())
++
++
++def _of(sheets, field):
++    """The being or place a field belongs to (its sheet's "of"), lower case; "" = no sheet holds it."""
++    return str(_PP()._field_text(sheets, field)[1].get("of") or "").strip().lower()
++
++
++def _kind(sheets, field): return str(_PP()._field_text(sheets, field)[1].get("kind") or "")
++
++
++def _being_of_layer(l, sheets):
++    """(the being of a shot's layer, its fields) - ("", []) where it is no being."""
++    if not isinstance(l, dict): return "", []
++    if "stride" in l:
++        sh = next((s for s in sheets or [] if str(s.get("id") or "") == str(l.get("stride") or "")), None)
++        return (str((sh or {}).get("of") or "").lower(), [f.get("name") for f in (sh or {}).get("fields") or []]) if sh else ("", [])
++    got = [x for x in l.get("poses") or [] if isinstance(x, str)] if isinstance(l.get("poses"), list) else [l[k] for k in ("alive", "face") if isinstance(l.get(k), str)]
++    got = [x for x in got if _kind(sheets, x) in ("figure", "faces", "move")]
++    return (_of(sheets, got[0]), got) if got else ("", [])
++
++
++def _shot_rows(shot, rows):
++    """The script's rows one shot tells: by its lines (the clock's shots), else by its number."""
++    idx = [i - 1 for i in shot.get("lines") or [] if isinstance(i, int) and 0 < i <= len(rows)]
++    return [rows[i] for i in idx] if idx else [r for r in rows if r.get("n") == shot.get("n")]
++
++
++def _said(rows): return " ".join(_PP()._texts(r) for r in rows)
++
++
++# ------------------------------------------------------------------ 1 one move, once
++def _way(l):
++    PP = _PP(); pts = PP._trajectory(l)
++    if pts: return tuple((round(p[0] * 5) / 5, round(p[1] * 5) / 5) for p in pts)
++    at = l.get("at")
++    return (json.dumps(at) if at not in (None, "") else "centre",)
++
++
++def _scale(l, view):
++    """A layer's size as the plan reads it: poses, strides and ways count in pictures high, a standing figure against its field."""
++    PP = _PP(); size = l.get("size", view.get("size", "whole")); size = size[0] if isinstance(size, list) and size else size
++    return PP._pose_size(size) if any(k in l for k in ("poses", "stride", "from", "to")) else PP._size_num(size)
++
++
++def _move_key(l, shot, sheets):
++    """What makes two moves the same: the being, its pose pair (or its stride), the way it goes and how large it is; None = the layer is no move."""
++    PP = _PP(); being, fields = _being_of_layer(l, sheets)
++    if not being: return None
++    big = round(_scale(l, shot) * 10) / 10
++    if "stride" in l: return (being, "stride", str(l.get("stride")), _way(l), big)
++    if isinstance(l.get("poses"), list) and len(set(fields)) >= 2: return (being, "poses", tuple(sorted(set(fields))), _way(l), big)
++    pts = PP._trajectory(l)
++    if len(pts) >= 2 and pts[0] != pts[-1]: return (being, "goes", tuple(fields[:1]), _way(l), big)
++    return None
++
++
++def _moves(shots, sheets):
++    """[(shot index, view index, layer index, the shot it repeats)] of the moves a film shows a second time."""
++    seen, out = {}, []
++    for si, shot in enumerate(shots or []):
++        if not isinstance(shot, dict): continue
++        for vi, view in enumerate(_PP().views_of(shot)):
++            for li, l in enumerate((view or {}).get("layers") or []):
++                key = _move_key(l, view, sheets)
++                if key is None: continue
++                if key in seen: out.append((si, vi, li, seen[key]))
++                else: seen[key] = shot.get("n")
++    return out
++
++
++def _mirrored(l):
++    """The same move from the other side of the picture, or None where its places are not given."""
++    flip = lambda p: [round(1 - float(p[0]), 4), *p[1:]] if isinstance(p, (list, tuple)) and len(p) >= 2 and all(isinstance(x, (int, float)) for x in p[:2]) else {"left": "right", "right": "left"}.get(p, p) if isinstance(p, str) else p
++    out = dict(l); changed = False
++    if isinstance(l.get("poses"), list): out["mirror"] = not l.get("mirror")      # the figure turns with its way: never walking backwards
++    for k in ("from", "to", "at"):
++        if k in l:
++            v = l[k]
++            new = [flip(x) for x in v] if isinstance(v, list) and v and not all(isinstance(x, (int, float)) for x in v) else flip(v)
++            if k == "at" and isinstance(v, list) and v and all(isinstance(x, (int, float)) for x in v): new = [round(-float(v[0]), 4), *v[1:]]      # a standing being's "at" is a shift from the middle
++            changed = changed or new != v; out[k] = new
++    return out if changed else None
++
++
++def _other_moves(l, view, sheets):
++    """The ways code tells the second time otherwise, the nearest first: the other side, another size, both; then the other one's reaction. (Other poses are the planner's to choose: a picked one might not fit the deed.)
++    Where something flies from a doer to a target (the cause is seen), only the size changes: the places are the cause's."""
++    n = _scale(l, view); sizes = [round(n * k, 3) for k in (1.35, .7, 1.6) if n * k * .9 >= QUARTER]      # never told smaller than the doer may be
++    cause = any(isinstance(x, dict) and "carries" in x for x in view.get("layers") or [])
++    sides = []
++    if not cause:
++        m = _mirrored(l)
++        if m: sides = [m]
++        elif "stride" not in l and l.get("at") in (None, "", "centre"): sides = [dict(l, at="left"), dict(l, at="right", **({"mirror": True} if "poses" in l else {}))]
++    yield from sides
++    for size in sizes:
++        yield dict(l, size=size)
++        for side in sides: yield dict(side, size=size)
++    if cause: return
++    being = _being_of_layer(l, sheets)[0]
++    for s in sheets or []:
++        if s.get("kind") == "faces" and str(s.get("of") or "").lower() != being:
++            for f in s.get("fields") or []: yield {"face": f.get("name")}
++
++
++def _like_neighbour(shots, si, vi, new):
++    """Would the view, so changed, show the same main field at the same size as the one before or after it (a fault the planner's list already knows)?"""
++    PP = _PP(); seq = [(j, k, v) for j, s in enumerate(shots) if isinstance(s, dict) for k, v in enumerate(PP.views_of(s))]
++    at = next(n for n, (j, k, _v) in enumerate(seq) if (j, k) == (si, vi))
++    return any(PP._main(new) is not None and PP._main(new) == PP._main(v) and PP._size_of(new) is not None and PP._size_of(new) == PP._size_of(v)
++               for _j, _k, v in seq[max(0, at - 1):at] + seq[at + 1:at + 2])
++
++
++def _mend_moves(shots, sheets):
++    shots = json.loads(json.dumps(shots))
++    for si, vi, li, _first in _moves(shots, sheets):
++        view = _PP().views_of(shots[si])[vi]; layers = view["layers"]; used = set()
++        for j, s in enumerate(shots):
++            for k, v in enumerate(_PP().views_of(s) if isinstance(s, dict) else []):
++                used |= {_move_key(x, v, sheets) for i, x in enumerate((v or {}).get("layers") or []) if (j, k, i) != (si, vi, li)}
++        for new in _other_moves(layers[li], view, sheets):
++            key = _move_key(new, view, sheets)      # None = no move at all: the reaction, taken only where the view does not go quiet by it
++            quiet = key is None and float(view.get("secs") or shots[si].get("secs") or 0) > _PP().QUIET_MAX_S and not _PP()._view_deed(dict(view, layers=[*layers[:li], new, *layers[li + 1:]]), shots[si].get("hits"))
++            if not quiet and (key is None or key not in used) and not _like_neighbour(shots, si, vi, dict(view, layers=[*layers[:li], new, *layers[li + 1:]])): layers[li] = new; break
++        if "cuts" not in shots[si]: shots[si]["layers"] = layers
++    return shots
++
++
++# ------------------------------------------------------------------ 3 who acts is seen large (the size word; the painted box is measured in film())
++def _doers(view):
++    return [l for l in (view or {}).get("layers") or [] if isinstance(l, dict) and ("stride" in l or (isinstance(l.get("poses"), list) and len(set(map(str, l["poses"]))) >= 2) or ("alive" in l and _PP()._flies(l)))]
++
++
++def _too_small(l, view):
++    PP = _PP(); size = l.get("size", view.get("size", "whole"))
++    sizes = [PP._pose_size(x) for x in (size if isinstance(size, list) else [size])]
++    if "to_size" in l: sizes.append(PP._pose_size(l["to_size"]))
++    return bool(sizes) and max(sizes) * .9 < QUARTER      # a figure fills nine tenths of its field
++
++
++def _mend_small(shots, rows):
++    shots = json.loads(json.dumps(shots))
++    for s in shots:
++        if not isinstance(s, dict) or _SMALL.search(_said(_shot_rows(s, rows))): continue
++        for view in _PP().views_of(s):
++            for l in _doers(view):
++                if _too_small(l, view):
++                    l["size"] = "whole"; l.pop("to_size", None)
++    return shots
++
++
++# ------------------------------------------------------------------ 6 what a being lost it does not wear again
++def _losses(shots, sheets, rows):
++    """[(the index of the first shot after the loss, being, the lost thing)] from the lines of the script; only a thing a picture of that being shows counts."""
++    beings = {str(s.get("of") or "").strip().lower(): s for s in sheets or [] if s.get("kind") in ("figure", "faces", "move")}
++    out = []
++    for r in rows:
++        text = str(r.get("say") or "") + " " + " ".join(str(r.get(k) or "") for k in ("seen", "what", "text"))
++        for rx in _LOST:
++            for m in rx.finditer(text):
++                who, what = str(m.group("who") or "").lower(), m.group("what").lower()
++                being = next((b for b in beings if who and (b == who or who in b.split())), None)
++                if being is None:      # he, she, you: the one the line belongs to, else the one with the most pictures
++                    speaker = str(_PP()._speaker(r) or "").lower()
++                    being = speaker if speaker in beings else max(beings, key=lambda b: sum(1 for s in sheets if str(s.get("of") or "").lower() == b), default=None)
++                if not being: continue
++                if not (_POWER.match(what) or any(_shows(sheets, f.get("name"), what) for s in sheets if str(s.get("of") or "").lower() == being for f in s.get("fields") or [])): continue
++                at = next((i for i, s in enumerate(shots) if isinstance(s, dict) and r in _shot_rows(s, rows)), None)
++                if at is not None: out.append((at + 1, being, what))
++    return out
++
++
++def _shows(sheets, field, what):
++    """Does the field's own name or text show the lost thing? "no crown", "without his wings" do not."""
++    text = _words(_PP()._field_text(sheets, field)[0]).lower()
++    if _POWER.match(what): return bool(_GLOWS.search(text))
++    stem = what[:-1] if what.endswith("s") and len(what) > 3 else what
++    text = re.sub(rf"\b(?:no|without|lost|missing)\s+(?:\w+\s+)?{re.escape(stem)}s?\b", " ", text)
++    return bool(re.search(rf"\b{re.escape(stem)}s?\b", text))
++
++
++def _lost_fields(shots, sheets, rows):
++    """[(shot index, view index, layer index, being, thing, field)] of the pictures that wear what was lost."""
++    out = []
++    for first, being, what in _losses(shots, sheets, rows):
++        for si in range(first, len(shots)):
++            if not isinstance(shots[si], dict): continue
++            for vi, view in enumerate(_PP().views_of(shots[si])):
++                for li, l in enumerate((view or {}).get("layers") or []):
++                    b, fields = _being_of_layer(l, sheets)
++                    bad = [f for f in fields if b == being and _shows(sheets, f, what)]
++                    if bad and "stride" not in l: out.append((si, vi, li, being, what, bad[0]))
++    return out
++
++
++def _mend_lost(shots, sheets, rows):
++    shots = json.loads(json.dumps(shots))
++    for si, vi, li, being, what, field in _lost_fields(shots, sheets, rows):
++        view = _PP().views_of(shots[si])[vi]; l = view["layers"][li]; kind = _kind(sheets, field)
++        clean = [f["name"] for s in sheets if str(s.get("of") or "").lower() == being for f in s.get("fields") or [] if s.get("kind") in (kind, "figure") and not _shows(sheets, f.get("name"), what)]
++        if not clean: continue
++        if isinstance(l.get("poses"), list):
++            new = [x if not _shows(sheets, x, what) else clean[(i) % len(clean)] for i, x in enumerate(l["poses"])]
++            if len(set(new)) == 1 and len(set(clean)) > 1: new = [clean[i % len(clean)] for i in range(len(new))]
++            l["poses"] = new
++        for k in ("alive", "face"):
++            if l.get(k) == field: l[k] = clean[0]
++        if _POWER.match(what): view["layers"] = [x for x in view["layers"] if not (isinstance(x, dict) and x.get("piece") in ("embers", "bolts"))]
++    return shots
++
++
++# ------------------------------------------------------------------ the planner's list and the mend of it (laws 1, 3, 6)
++def shot_faults(shots, sheets, rows, numbers=None):
++    """What the shots break, each "shot n: ... (eye)". numbers = only these shots are named (the part just asked); the rest of the film is read all the same."""
++    shots = [s for s in shots or [] if isinstance(s, dict)]; F = []
++    for si, vi, li, first in _moves(shots, sheets):
++        being = _being_of_layer(_PP().views_of(shots[si])[vi]["layers"][li], sheets)[0]
++        F.append((shots[si].get("n"), f"'{being}' makes the same move as in shot {first} (the same poses along the same way): take other poses, another side or size, or show the other one's reaction"))
++    for s in shots:
++        if _SMALL.search(_said(_shot_rows(s, rows))): continue
++        for view in _PP().views_of(s):
++            for l in _doers(view):
++                if _too_small(l, view): F.append((s.get("n"), "the one who does the deed is under a quarter of the picture's height: size whole or large"))
++    for si, vi, li, being, what, field in _lost_fields(shots, sheets, rows):
++        F.append((shots[si].get("n"), f"'{being}' lost the {what} and does not wear it again: field '{field}' still shows it"))
++    return [f"shot {n}: {text} {MARK}" for n, text in F if numbers is None or n in numbers]
++
++
++def mend_shots(shots, sheets, rows):
++    """What the one mend left is mended by code: never a safe shot, never a held film."""
++    for step in (lambda s: _mend_lost(s, sheets, rows), lambda s: _mend_small(s, rows), lambda s: _mend_moves(s, sheets)):
++        try: shots = step(shots)
++        except Exception as e:
++            from whatifs.core import log, scrub
++            log(f"a law of the eye was not mended by code ({type(e).__name__}: {scrub(e)[:100]}): the shots stand", "WARN")
++    return shots
++
++
++# ------------------------------------------------------------------ 6 the look holds in every sheet
++def _colours(look):
++    eye = (_EYES.search(look) or [None, ""])[1].lower() if _EYES.search(look) else ""
++    return eye, {m.group(3).lower(): m.group(1).lower() for m in _GARMENT.finditer(look)}
++
++
++def _held_to_look(text, look):
++    """A field's words with the look's own eye colour and clothes' colours."""
++    eye, worn = _colours(look)
++    text = _EYES.sub(lambda m: (eye if eye and m.group(1).lower() != eye else m.group(1)) + m.group(2), text)
++    return _GARMENT.sub(lambda m: (worn[m.group(3).lower()] if m.group(3).lower() in worn and m.group(1).lower() != worn[m.group(3).lower()] else m.group(1)) + m.group(2), text)
++
++
++def sheet_faults(raw):
++    """A field that gives a being other eyes or other clothes than its look sentence."""
++    F, looks = [], {}
++    for sh in raw if isinstance(raw, list) else []:
++        if not isinstance(sh, dict) or sh.get("kind") not in ("figure", "faces", "move"): continue
++        look = looks.setdefault(str(sh.get("of") or "").strip().lower(), str(sh.get("look") or ""))
++        for f in sh.get("fields") or []:
++            if isinstance(f, dict) and _held_to_look(str(f.get("text") or ""), look) != str(f.get("text") or ""):
++                F.append(f"field '{f.get('name')}': another eye colour or other clothes than the look sentence gives; they are the same in every sheet {MARK}")
++    return F
++
++
++def hold_look(sheets):
++    """The sheets as they go to the painter: every field's colours are the look's."""
++    for s in sheets:
++        if s.get("kind") in ("figure", "faces", "move"):
++            for f in s.get("fields") or []: f["text"] = _held_to_look(f.get("text") or "", s.get("look") or "")
++    return sheets
++
++
++# ------------------------------------------------------------------ 5 nothing small crosses a face
++def behind_faces(asked, sheets):
++    """The layers of a view with what is small or unnameable moved behind its (first) face; a big known thing (a force too) stays in front."""
++    face = next((i for i, x in enumerate(asked) if isinstance(x, dict) and "face" in x), None)
++    if face is None: return asked
++    def crosses(x):
++        if not isinstance(x, dict): return False
++        if "piece" in x: return x["piece"] in _SPLINTER_PIECES and not x.get("cover")
++        if "thing" in x:
++            text = _words(_PP()._field_text(sheets, x["thing"])[0])
++            return x.get("path") in ("across", "away", "rise") or bool(_SPLINTER_WORDS.search(text)) and _PP()._size_num(x.get("size", "small")) < .9
++        return False
++    move = [x for x in asked[face + 1:] if crosses(x)]
++    if not move: return asked
++    rest = [x for x in asked if not any(x is y for y in move)]
++    i = next(i for i, x in enumerate(rest) if isinstance(x, dict) and "face" in x)
++    return rest[:i] + move + rest[i:]
++
++
++# ------------------------------------------------------------------ 7 a picture in a picture stays on its wall
++def pin(shot, sheets):
++    """A window, screen or mirror of a shot: no way of its own, no depth of its own; it moves with its wall (paintlive). One that falls or breaks in this line is left as it is."""
++    if _LOOSE.search(_words(_PP()._texts(shot) + " " + str(shot.get("say") or ""))): return shot
++    layers = list(shot.get("layers") or []); changed = False
++    for i, l in enumerate(layers):
++        if not isinstance(l, dict) or not isinstance(l.get("thing"), str) or l.get("path") == "fall" or not _PINNED.search(_words(_PP()._field_text(sheets, l["thing"])[0])): continue
++        start = _PP()._point(l.get("from"))
++        new = {k: v for k, v in l.items() if k not in ("from", "to", "path", "turn", "to_size", "t0", "t1")}
++        if start: new["at"] = [round(start[0] - .5, 4), round((start[1] - .5) * 9 / 16, 4)]
++        layers[i] = dict(new, pinned=True); changed = True
++    return dict(shot, layers=layers) if changed else shot
++
++
++# ------------------------------------------------------------------ 2, 3, 4: the whole film, once its plans stand
++def _norm_word(w): return re.sub(r"[^a-z0-9']", "", str(w or "").lower())
++
++
++def _heard(words, text, a, b):
++    """(from, to) of the words `text` as the voice says them somewhere in the film's seconds a..b, else None."""
++    want = [_norm_word(w) for w in str(text or "").split() if _norm_word(w)]
++    for i in range(len(words) - len(want) + 1):
++        got = words[i:i + len(want)]
++        if want and [w for w, _s, _e in got] == want and got[0][1] < b and got[-1][2] > a: return got[0][1], got[-1][2]
++    return None
++
++
++def _letters(plan, sheets, words, off, secs):
++    """Law 4: a drawn word shows only while the voice says it; one not said in this view is not drawn."""
++    kept = []
++    for q in plan.get("letters") or []:
++        h = _heard(words, q.get("text"), off - .3, off + secs + .3)
++        if h: kept.append(dict(q, t0=round(max(0.0, h[0] - off), 3), t1=round(max(.3, min(secs, h[1] - off + .5)), 3)))
++    if "letters" in plan: plan["letters"] = kept
++    for L in plan.get("layers") or []:
++        if not (isinstance(L, dict) and "force" in L and L.get("say")): continue
++        word = next((str(s.get("word") or "") for s in sheets or [] if str(s.get("id") or "") == str(L["force"])), "")
++        h = _heard(words, word, off - .3, off + secs + .3)
++        if h: L["say_t"] = [round(max(0.0, h[0] - off), 3), round(h[1] - off + .5, 3)]
++        else: L["say"] = False
++
++
++def _place_of(view, sheets):
++    """(the place a view shows, the place it ends on), each the sheet's "of" or "" - and whether it opens with a change of its own."""
++    PP = _PP(); got = []
++    for l in (view or {}).get("layers") or []:
++        if not isinstance(l, dict): continue
++        if isinstance(l.get("change"), dict): got += [l["change"].get("from"), l["change"].get("to")]
++        elif isinstance(l.get("place"), str) and l["place"] not in PP._moment_fields(sheets): got.append(l["place"])
++    got = [f for f in got if isinstance(f, str)]
++    return (got[0], got[-1], len(got) > 1) if got else ("", "", False)
++
++
++def bridge_kind(a, b):
++    """How one place turns into the other, chosen by the two places' own words."""
++    if _WATER.search(a) or _WATER.search(b): return "foam"
++    if bool(_INDOOR.search(a)) != bool(_INDOOR.search(b)) or (_INDOOR.search(a) and _INDOOR.search(b)): return "door"
++    if _SKY.search(a) or _SKY.search(b): return "light"
++    return "dust"
++
++
++BRIDGE_OUT, BRIDGE_IN = .25, .35      # seconds of the old picture covered and of the new one uncovered: 0.6 in all
++
++
++def film(plans, shots, rows, files, sheets, times=None, words=()):
++    """Every plan of a film, in place: the bridges between two places of one deed (law 2), who acts large enough and near after he was shown small (law 3), only heard words lettered (law 4). rows = one script row a shot.
++    Asked again on the same plans it gives the same. Never raises, never holds."""
++    try: _film(plans, shots, rows, files, sheets, times, [( _norm_word(w.get("w")), float(w["t0"]), float(w["t1"])) for w in words or () if isinstance(w, dict) and _norm_word(w.get("w"))])
++    except Exception as e:
++        from whatifs.core import log, scrub
++        log(f"the laws of the eye were not laid on this film's plans ({type(e).__name__}: {scrub(e)[:100]})", "WARN")
++    return plans
++
++
++def _film(plans, shots, rows, files, sheets, times, words):
++    PP = _PP(); seq = []
++    for i, plan in enumerate(plans or []):
++        shot = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}
++        views = PP.views_of(shot); row = rows[i] if i < len(rows) else {}
++        off = float(times[i][0]) if times and i < len(times) else float(shot.get("t0") or 0.0)
++        for j, p in enumerate(plan if isinstance(plan, list) else [plan]):
++            if not isinstance(p, dict): continue
++            view = views[j] if j < len(views) else views[-1]
++            secs = float(p.get("secs") or shot.get("secs") or 2.0)
++            seq.append((p, view or {}, row, off, secs)); off += secs
++    by_pic = {f.get("pic"): (name, f) for name, f in (files or {}).items() if isinstance(f, dict) and f.get("pic")}
++    small_one = ""
++    for p, view, row, off, secs in seq:
++        said = PP._texts(row) if row else ""
++        p.pop("bridge", None); p.pop("bridge_out", None)
++        _letters(p, sheets, words, off, secs) if words else None
++        small_now = bool(_SMALL.search(said))
++        here = set()
++        for L in p.get("layers") or []:
++            if not isinstance(L, dict) or "force" in L or "split" in L or L.get("seat") == "off": continue
++            pics = [q.get("pic") for q in L.get("poses") or []] or [L.get("pic")]
++            name, f = by_pic.get(pics[0], ("", {}))
++            if _kind(sheets, name) not in ("figure", "move"): continue
++            being = _of(sheets, name); here.add(being)
++            frac = max(((b[3] - b[1]) if b else .9) for b in (by_pic.get(x, ("", {}))[1].get("box") for x in pics))
++            acts = "path" in L or len(set(pics)) > 1 or bool(_DEED_WORDS.search(said))
++            want = NEAR if small_one == being else 0.0 if small_now or not acts else QUARTER
++            if not want: continue
++            sizes = [q.get("size", 1.0) for q in L.get("poses") or []] or [e[3] for e in L.get("path") or []] or [L.get("size", 1.0)]
++            have = max(float(x) for x in sizes) * frac
++            if have >= want - 1e-6 or have <= 0: continue
++            k = want / have
++            if L.get("poses"):
++                for q in L["poses"]:
++                    q["size"] = round(float(q.get("size", 1.0)) * k, 4)
++                    if isinstance(q.get("to"), list): q["to"] = [q["to"][0], round(q["to"][1] + PP._head_in(q["to"][1], q["size"], 1 - frac, .97), 4)]
++            elif L.get("path"): L["path"] = [[*e[:3], round(float(e[3]) * k, 4), *e[4:]] for e in L["path"]]
++            else: L["size"] = round(float(L.get("size", 1.0)) * k, 4)
++        if small_one in here and not small_now: small_one = ""
++        if small_now and here: small_one = sorted(here)[0]
++    for (p, view, row, _o, secs), (q, after, row2, _o2, secs2) in zip(seq, seq[1:]):
++        a, b = _place_of(view, sheets), _place_of(after, sheets)
++        if not a[1] or not b[0] or b[2] or _of(sheets, a[1]) == _of(sheets, b[0]) or secs < 1.0 or secs2 < 1.0: continue
++        one = {_being_of_layer(l, sheets)[0] for l in view.get("layers") or []} & {_being_of_layer(l, sheets)[0] for l in after.get("layers") or []} - {""}
++        deed = bool(_doers(view)) or bool(_DEED_WORDS.search((PP._texts(row) if row else "") + " " + (PP._texts(row2) if row2 else "")))
++        if not one or not deed: continue
++        kind = bridge_kind(*(_words(PP._field_text(sheets, f)[0] + " " + _of(sheets, f)) for f in (a[1], b[0])))
++        p["bridge_out"] = {"kind": kind, "secs": BRIDGE_OUT}; q["bridge"] = {"kind": kind, "secs": BRIDGE_IN}
+diff --git a/whatifs/paintcut.py b/whatifs/paintcut.py
+index 986be10b..d0799273 100644
+--- a/whatifs/paintcut.py
++++ b/whatifs/paintcut.py
+@@ -271,17 +271,19 @@ def _descs(P, shot, fields, folder):
+     speaker = _speaker(shot)
+     def name_of(field_name, pic):
+         return field_name or by_pic.get(os.path.basename(str(pic or "")), "")
+-    out, si = [], 0
++    out, si, used = [], 0, set()
+     for L in P.get("layers") or []:
+         if not isinstance(L, dict): continue
+         sl, found = None, None
+-        for j in range(si, len(slayers)):
++        mine = name_of("", L.get("pic", "")) if "pic" in L and "force" not in L else ""      # its own field or piece first: what crosses a face stands behind it in the plan (29 Dec 2026)
++        found = next((j for j, c in enumerate(slayers) if j not in used and (mine and mine in [c.get(k) for k in ("place", "alive", "face", "thing")] or "piece" in L and c.get("piece") == L.get("piece"))), None)
++        for j in range(si, len(slayers)) if found is None else ():
+             cand = slayers[j]
+-            ok = (("piece" in L and "piece" in cand) or ("poses" in L and "poses" in cand) or ("change" in L and "change" in cand) or
++            ok = j not in used and (("piece" in L and "piece" in cand) or ("poses" in L and "poses" in cand) or ("change" in L and "change" in cand) or
+                   ("force" in L and "force" in cand) or
+                   ("pic" in L and any(k in cand for k in ("place", "alive", "face", "thing"))))
+-            if ok: found, sl = j, cand; break
+-        if found is not None: si = found + 1
++            if ok: found = j; break
++        if found is not None: sl = slayers[found]; used.add(found); si = max(si, found + 1)
+         if "split" in L:
+             out.append({"plan": L, "shot": None, "kind": "split", "name": "", "pic": "", "info": None, "speaks": False, "whole": False})
+             continue
+@@ -600,6 +602,10 @@ def _run_set(L, size, feet, secs, zoom=1.0):
+         q["size"] = size * .45
+         q["to"] = [a, y]
+     meta.update(start=[a, y], end=[b, y], step=[round((b - a) / travel, 6), 0.0], travel=round(travel, 4), hold=None, bob=[0] * len(poses))
++    if (2.6 if meta.get("pace") == "walk" else 1.3) < max(.5, secs):      # the narrow picture is crossed before the shot ends: he runs on the spot against a ground that goes by (29 Dec 2026)
++        mid = round(.5 - way * .06, 5)
++        meta.update(start=[mid, y], end=[mid, y], treadmill=1)
++        for q in poses: q["to"], q["size"] = [mid, y], size * .8      # he need not be small to fit several steps: he crosses nothing
+ 
+ 
+ def _flight_set(L, oh, actor_x=None, being=False):
+@@ -733,6 +739,9 @@ def _transform(P0, shot, fields, folder):
+             _poses_set(L, d, base, atp, zmid)
+             if isinstance(L.get("stride"), dict) and L["stride"].get("planted"):
+                 _run_set(L, _num((L.get("poses") or [{}])[0].get("size"), .5), base[1], _num(P.get("secs"), None) or _shot_secs(shot), zmid)
++                if L["stride"].get("treadmill"):
++                    for q in descs:
++                        if q["kind"] == "place": q["plan"]["ground_scroll"] = 1
+         else:
+             info = d["info"]
+             if t[0] == "face":
+@@ -768,6 +777,7 @@ def _transform(P0, shot, fields, folder):
+         for slot, layer in zip(slots, ordered): P["layers"][slot] = layer
+     for L in P["layers"]:
+         if isinstance(L, dict): _rotate_fields(L)
++    if "sweep_under" in P: P["sweep_under"] = next((i for i, L in enumerate(P["layers"]) if isinstance(L, dict) and L.get("is_face")), P["sweep_under"])
+     for q in P.get("sparks") or []: _clamp_at(q, False)
+     P.update(w=W, h=H, fps=FPS, secs=float(_num(P.get("secs"), None) or _shot_secs(shot)))
+     P["cam"] = cam
+@@ -992,6 +1002,7 @@ def upright(plans, shots, fields, first, last, folder=None):
+     Missing plans are built from the shots and fields; a shot that cannot be composed upright falls back to the being alone on its place, slow push.
+     """
+     fields = fields or {}; shots = [s if isinstance(s, dict) else {} for s in (shots or [])]
++    cut_off = lambda made: (made[0].pop("bridge", None), made[-1].pop("bridge_out", None)) if made else None      # a Short neither opens nor ends half covered
+     try: first = int(first)
+     except (TypeError, ValueError): first = 0
+     try: last = int(last)
+@@ -1008,6 +1019,7 @@ def upright(plans, shots, fields, first, last, folder=None):
+                 try: made = _build_plan(shot, fields, folder); made = _transform(made, shot, fields, folder)
+                 except Exception: made = _safe_plan(shot, fields, folder)
+             out.append(made)
++    cut_off(out)
+     return out
+ 
+ 
+diff --git a/whatifs/paintfilm.py b/whatifs/paintfilm.py
+index fe3f9781..23a30b50 100644
+--- a/whatifs/paintfilm.py
++++ b/whatifs/paintfilm.py
+@@ -1125,6 +1125,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+         _dump(p, script, wd)      # each plan kept at once: a killed job plans only what is missing
+     _mark_safe(painted)
+     _safe_gate(p, script, v, wd)
++    _eye_film(script, v, files, ready)
+     if len(plans) != len(shots) or not plans or any(pl is None for pl in plans):
+         return _fallback(p, script, wd, "a painted shot has no plan")
+     p["painted_fields"] = len(fields)
+@@ -1206,6 +1207,10 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None):
+                 changed += [li for li in _shot_line_idxs(cand, si, len(paper_all)) if li in todo]
+                 if wd:
+                     _dump(p, script, wd)
++        if changed:
++            _eye_film(script, v, files, sheets)
++            if wd:
++                _dump(p, script, wd)
+         return sorted(set(changed))
+     times = shot_times(script, v)
+     sub = []
+@@ -1240,6 +1245,10 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None):
+             changed.append(i)
+             if wd:
+                 _dump(p, script, wd)
++    if changed:
++        _eye_film(script, v, files, sheets)
++        if wd:
++            _dump(p, script, wd)
+     return changed
+ 
+ 
+@@ -1291,6 +1300,17 @@ def mend(p, script, ev, wd, ask=None):
+ 
+ 
+ # ------------------------------------------------------------------ segments, files, shares
++def _eye_film(script, v, files, sheets):
++    """The laws of the eye that need the whole film and its voice (whatifs/eyelaws.py film), laid on the plans in place."""
++    from whatifs import eyelaws as EY
++    painted = script.get("painted") or {}
++    shots, plans = painted.get("shots") or [], painted.get("plans") or []
++    paper = paper_shots(script, v)
++    clock = v.get("clock") if isinstance(v, dict) else None
++    EY.film(plans, shots, [_row_for_shot(script, paper, i) for i in range(len(plans))], files, sheets, times=shot_times(script, v),
++            words=(clock or {}).get("words") if isinstance(clock, dict) else ())
++
++
+ def _cuts_of(plan, shot, frames, fps):
+     """Frame offsets inside one shot where its views begin: seconds a plain cut names, a view's own "secs" shared in order, or a cut's at/t (a frac of the shot)."""
+     raw = None
+@@ -1380,7 +1400,7 @@ def _pics_of(plan):
+ 
+ def _drawer_fp():
+     h = hashlib.md5()
+-    for name in ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "paintfilm", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5"):      # every module that draws
++    for name in ("paintlive", "paintseat", "paintband", "paintmove", "poses", "paintshot", "paintfilm", "skyfx", "skyfx2", "skyfx3", "skyfx4", "skyfx5", "eyelaws"):      # every module that draws
+         try:
+             with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py"), "rb") as f:
+                 h.update(name.encode() + b"\0" + f.read() + b"\0")
+@@ -1392,7 +1412,7 @@ def _drawer_fp():
+ def segment_name(seg, idx):
+     """A segment's file name for ever: a fingerprint of its plan, its pictures and the drawer (the same name = the same pictures, on every machine)."""
+     plan = seg.get("plan") or {}
+-    payload = {"plan": {k: plan.get(k) for k in ("layers", "cam", "sweep", "sparks", "shut", "rain", "shade", "w", "h", "secs")},
++    payload = {"plan": {k: plan.get(k) for k in ("layers", "cam", "sweep", "sparks", "shut", "rain", "shade", "w", "h", "secs", "bridge", "bridge_out", "letters", "sweep_under")},
+                "fps": seg.get("fps"), "frames": seg.get("frames"), "at": seg.get("from", 0) - seg.get("shot_from", 0),
+                "pics": _pics_of(plan), "drawer": _drawer_fp()}
+     return f"pscene{idx:03d}_" + hashlib.md5(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()[:12] + ".mp4"
+diff --git a/whatifs/paintlive.py b/whatifs/paintlive.py
+index 4bddcce4..a1536b9c 100644
+--- a/whatifs/paintlive.py
++++ b/whatifs/paintlive.py
+@@ -298,7 +298,7 @@ class Force:
+             self.start, self.hit = 0.0, 1.0
+         if self.hit <= self.start: self.hit = self.start + .01
+         self.end = str(self.L.get("end") or "hit")
+-        self.say = bool(self.L.get("say"))
++        self.say = bool(self.L.get("say")); self.say_t = self.L.get("say_t") if isinstance(self.L.get("say_t"), list) else None
+         self.speed = max(.6, _force_cell("PAINT_FORCE_SPEED", .7, float))
+         self.amp = min(.08, max(0.0, _force_cell("PAINT_FORCE_BREATH", .05, float)))
+         self.hz = min(1.0, max(.01, _force_cell("PAINT_FORCE_BREATH_HZ", .6, float)))
+@@ -357,6 +357,7 @@ class Force:
+         if self.end == "at us": path = self._at_us_path(path, w, h)      # it comes until it covers the picture: wider than any limit
+         go = [[self.start, 0.0], [self.hit, 1.0]]
+         end = self.end
++        said = self.say and (self.say_t is None or self.say_t[0] <= t <= self.say_t[1])      # the word stands only while the voice says it (eyelaws law 4)
+         q = {"path": path, "tex": self.raw["body"], "head": self.raw["front"], "lit": self.lit,
+              "go": go, "tail": [[self.start, 0.0]], "scraps": self._scraps, "n": 1,
+              "seed": self.seed, "flow": 2.0 * self.speed, "breath": (self.amp, self.hz), "dark": .42, "bolts": 1}
+@@ -365,16 +366,16 @@ class Force:
+             q.update({"ball": 1, "tex": self.raw["front"], "head": None, "lit": None,
+                       "close": self.close if (self.close is not None and t >= near_s) else None,
+                       "open": float(smooth((t - near_s) / min(.3, (self.hit - self.start) / 3)))})
+-            if self.say and self.word is not None:
++            if said and self.word is not None:
+                 q["no"] = self.word; q["noon"] = [self.start, self.hit + .18]; q["ball"] = 1; q["nobig"] = 1.25
+             return PB.band(out, q, t)
+         if end == "hit":
+-            say = self.word if (self.say and self.word is not None) else np.zeros((4, 4, 4), np.uint8)
++            say = self.word if (said and self.word is not None) else np.zeros((4, 4, 4), np.uint8)
+             q.update({"say": say, "glow": [[path[-1][0], path[-1][1], .32, .26]], "burn": .32,
+-                      "stay": .16, "melt": .12, "big": 1.0 if self.word is not None and self.say else .0001,
++                      "stay": .16, "melt": .12, "big": 1.0 if self.word is not None and said else .0001,
+                       "grow": .22, "scraps": self._scraps})
+             return np.asarray(PB.said(out, q, t), np.float32)      # its glow hands back float64, and a water line drawn after it raised
+-        if self.say and self.word is not None:
++        if said and self.word is not None:
+             q["no"] = self.word; q["noon"] = [self.start, self.hit + .18]
+         return PB.band(out, q, t)
+ 
+@@ -682,6 +683,10 @@ def _paint_one(out, L, j, P, t, w, h, z, at, sl, shut):
+         out = placed(out, L, t, k, at, _off, shut)
+         return _PS.after(out, L, P, t, w, h, k, at, _off) if _seat and _seat.get("kind") == "water" else out
+     W, H = L.w, L.h; f = max(w / W, h / H) * k; cx, cy = at[0] * W, at[1] * H; ox, oy = sl * (near - .3) * w + np.array(L.L.get("shift", [0, 0])) * w
++    scroll = getattr(L, "_scroll", None)
++    if scroll is not None: ox, oy = ox + float(scroll[0]), oy + float(scroll[1])
++    if L.L.get("pinned"):      # fixed to its wall: its distance from the wall's middle grows with the wall
++        wall = getattr(L, "_wall", np.zeros(2)); m = 1 + (z - 1) * (.45 + near); ox, oy = sl * (near - .3) * w + (wall + (np.array(L.L.get("shift", [0, 0]), float) - wall) * m) * w
+     if not FAST:
+         X, Y = _grid2(w, h)
+         px, py = (X - at[0] * w - ox) / f + cx, (Y - at[1] * h - oy) / f + cy; px, py = px.astype(np.float32), py.astype(np.float32)
+@@ -693,7 +698,7 @@ def _paint_one(out, L, j, P, t, w, h, z, at, sl, shut):
+     else:
+         Af = [[1 / f, 0, cx - (at[0] * w + ox) / f], [0, 1 / f, cy - (at[1] * h + oy) / f]]
+         dots = L.L.get("dots", []); dm = int(8 * max([d.get("r", .005) for d in dots] + [0]) * w / f) if dots else 0
+-        box = _aff_box(Af, L.abox, (H, W), (h, w), (L.dbound + 3 if L.F else 2) + dm)
++        box = _aff_box(Af, L.abox, (H, W), (h, w), (L.dbound + 3 if L.F else 2) + dm) if scroll is None else (slice(0, h), slice(0, w))      # a ground that goes by is mirrored on beyond its rim
+         if box is not None:
+             outer = box
+             if j and P.get("shade") and not L.aone:
+@@ -778,6 +783,60 @@ def letters(img, words):
+             return img
+ 
+ 
++def bridge(out, kind, c, n):
++    """What stands between two places of one deed (eyelaws): c of 1 covers the old or new place with foam, dust, light or a closed door; n is the frame."""
++    h, w = out.shape[:2]; c = float(smooth(c))
++    if c <= 0.001: return out
++    if kind == "door":
++        half = int(round(w / 2 * c)); wood = np.array([44, 74, 116], np.float32); dark = wood * .55; im = out.astype(np.float32)
++        for a, b in ((0, half), (w - half, w)):
++            if b <= a: continue
++            im[:, a:b] = wood
++            for x in range(a + max(2, w // 24), b, max(4, w // 12)): im[:, x:x + max(1, w // 300)] = dark
++        t = max(2, w // 160)
++        if half: im[:, max(0, half - t):half] = dark; im[:, w - half:w - half + t] = dark
++        return im.astype(out.dtype)
++    g = np.random.RandomState({"foam": 71, "dust": 72, "light": 73}.get(kind, 72)); small = g.rand(max(6, int(round(20 * h / w))), 20).astype(np.float32)      # round clouds, upright too
++    grow = 1.0 + .25 * (n % 90) / 90.0; noise = cv2.resize(small, (int(w * grow) + 1, int(h * grow) + 1), interpolation=cv2.INTER_CUBIC)[:h, :w]
++    X, Y = _grid2(w, h)
++    if kind == "light":
++        r = np.hypot(X / w - .5, (Y - h / 2) / w); a = np.clip(c * 2.2 - r * 1.4 + .15 * (noise - .5), 0, 1) * min(1.0, c * 1.6); col = np.array([215, 245, 255], np.float32)
++    elif kind == "foam":      # it rises from below
++        a = smooth((c * 1.45 - (1 - Y / h) + .22 * (noise - .5) - .1) * 4); col = np.array([250, 244, 232], np.float32)
++    else:
++        a = np.clip(c * 1.5 + .7 * (noise - .5) * min(1.0, 2 * c) - .25 * (1 - c), 0, 1) * min(1.0, c * 1.8); col = np.array([128, 158, 186], np.float32)
++    a = a[..., None].astype(np.float32); body = col * (.9 + .2 * noise[..., None])
++    im = out.astype(np.float32) * (1 - a) + body * a
++    if kind == "foam":
++        for _ in range(60):
++            x, y, r = int(g.rand() * w), int(h - (c * 1.2 - g.rand() * .5) * h), max(2, int(w * (.004 + .012 * g.rand())))
++            if 0 <= y < h: cv2.circle(im, (x, y), r, (255.0, 252.0, 246.0), max(1, r // 3), cv2.LINE_AA)
++    return np.clip(im, 0, 255).astype(out.dtype)
++
++
++def _bridged(out, P, n):
++    """The frame with its bridge, by the frame's own second (a held breath does not hold the bridge)."""
++    t = n / P["fps"]; a, b = P.get("bridge"), P.get("bridge_out")
++    if a and t < a["secs"]: out = bridge(out, a["kind"], 1 - t / a["secs"], n)
++    if b and t > P["secs"] - b["secs"]: out = bridge(out, b["kind"], (t - (P["secs"] - b["secs"]) + 1 / P["fps"]) / b["secs"], n)
++    return out
++
++
++def _moving_ground(layers, t):
++    """An upright runner stays in the picture and the ground goes by under him (eyelaws law 9): one step back at each change of picture."""
++    run = next((L for L in layers if getattr(L, "planted", None) and L.stride.get("treadmill")), None)
++    for L in layers:
++        if isinstance(L, Layer) and L.L.get("ground_scroll"):
++            L._scroll = -run.planted[0] * int(t * run.planted[1] + 1e-6) if run is not None else None
++
++
++def _wall_of(layers):
++    """The shift of the place a pinned picture hangs on (the first place of the view)."""
++    wall = next((L.L.get("shift", [0, 0]) for L in layers if isinstance(L, Layer) and "lids" not in L.L and "path" not in L.L), [0, 0])      # a place has no lids: every being and thing carries the key
++    for L in layers:
++        if isinstance(L, Layer) and L.L.get("pinned"): L._wall = np.array(wall, float)
++
++
+ def draw(P, layers, n, _fine=False, _out=None):
+     raw = n / P["fps"]; held = max(0.0, held_of(P))
+     t = 0.0 if raw < held else 2 * (raw - held) if raw < 2 * held else raw      # the picture stands, catches up, and is on its word again
+@@ -788,20 +847,26 @@ def draw(P, layers, n, _fine=False, _out=None):
+         out = (int(round(P["w"] * zl)), int(round(P["h"] * zl))) if q else (P["w"], P["h"])
+         im = draw(Q, layers[i], round(t * P["fps"]), _fine=True, _out=out)
+         im = closer(im, keyed(q, t) if isinstance(q[0], list) else q, P["w"], P["h"]) if q else im
+-        return letters(im, P.get("letters"))
++        return letters(_bridged(im, P, n) if not _fine else im, P.get("letters"))
+     w, h = P["w"], P["h"]; T = P.get("span", [0, P["secs"]]); u = (t - T[0]) / max(1e-6, T[1] - T[0]); C = P.get("cam", {}); keyed_cam = _cam_keys(C) is not None; e = 1 - (1 - u) ** 2 if C.get("ease") == "out" else float(smooth(u)) if C.get("ease") == "io" else u; z = C.get("push", [1.03, 1.12]); z = z[0] + (z[1] - z[0]) * e; sl = np.array(C.get("slide", [0, 0]), float) * e; at = C.get("at", [.5, .5])
+     if keyed_cam:
+         if not _fine: zf = cam_zf(C); w, h = int(round(w * zf)), int(round(h * zf)); out_w, out_h = P["w"], P["h"]
+         else: out_w, out_h = _out or (w, h)
+         z, sl, at = 1.0, np.array([0.0, 0.0]), [.5, .5]
+     out = np.zeros((h, w, 3), np.float32); shut = shut_at(P, t); R = P.get("rain")
++    _moving_ground(layers, t); _wall_of(layers)
++    under = P.get("sweep_under")
+     for j, L in enumerate(layers):
+         if P.get("soft") and j == P["soft"][0]: out = _blurq(out, P["soft"][1] * w)
++        if j == under:      # a bar of light or shadow, and sparks, pass behind the head
++            for q in P.get("sweep", []): out = beam(out, q, t)
++            for q in P.get("sparks", []):
++                if q.get("t0", 0) <= t <= q.get("t1", 1e9): out = sparks(out, q, t, w)
+         if isinstance(L, Change): out = _change_draw(out, L, j, P, t, w, h, z, at, sl, shut)
+         else: out = _paint_one(out, L, j, P, t, w, h, z, at, sl, shut)
+         if R and j < len(layers) - 1: out = rain(out, R, t, 0 if j == 0 else 1, 0)
+-    for q in P.get("sweep", []): out = beam(out, q, t)
+-    for q in P.get("sparks", []):
++    for q in P.get("sweep", []) if under is None else []: out = beam(out, q, t)
++    for q in P.get("sparks", []) if under is None else []:
+         if q.get("t0", 0) <= t <= q.get("t1", 1e9): out = sparks(out, q, t, w)
+     if R: out = rain(out, R, t, 2, 0) if len(layers) == 1 else rain(rain(out, {**R, "n": R["n"] * .5}, t, 1, 0), R, t, 2, 0)
+     if keyed_cam:
+@@ -810,6 +875,7 @@ def draw(P, layers, n, _fine=False, _out=None):
+         if pace: at_t = int(t * pace + 1e-6) / pace      # the ground moves when the picture changes, so the planted foot stays on its spot
+         out = _cam_window(out, C, at_t - T[0], w, h, out_w, out_h)
+     out = np.clip(out, 0, 255).astype(np.uint8)
++    if not _fine: out = _bridged(out, P, n)
+     return letters(out, [x for x in P.get("letters") or [] if x.get("t0", 0) <= t - T[0] <= x.get("t1", 1e9)])
+ 
+ 
+diff --git a/whatifs/paintplan.py b/whatifs/paintplan.py
+index a0b33b47..105b2a65 100644
+--- a/whatifs/paintplan.py
++++ b/whatifs/paintplan.py
+@@ -783,10 +783,12 @@ def _read_sheets(d, paper, last=False):
+         if top_look and _power_look_shape(d.get("foe_power_look")):
+             if _colour_key(_power_look_shape(top_look)["colour"]) == _colour_key(_power_look_shape(d.get("foe_power_look"))["colour"]):
+                 F.append("foe_power_look: the foe's colour must contrast with the film's power_look colour")
+-    if last and F and all(SOFT_FAULT.search(f) or CAUSE_FAULT.search(f) for f in F):      # a pose or a camera word that is still missing is a note, never a stopped film
++    from whatifs import eyelaws as EY
++    F += EY.sheet_faults(raw)
++    if last and F and all(SOFT_FAULT.search(f) or CAUSE_FAULT.search(f) or EY.MARK in f for f in F):      # a pose or a camera word that is still missing is a note, never a stopped film
+         log("painter sheets: taken with a note: " + "; ".join(F)[:300], "WARN"); F = []
+     if F: raise ValueError("; ".join(F))
+-    sheets_out = _norm_sheets(raw, paper, top_look)
++    sheets_out = EY.hold_look(_norm_sheets(raw, paper, top_look))
+     if cause_on() and isinstance(d, dict) and _power_look_shape(d.get("foe_power_look")):
+         for s in sheets_out: s["foe_power_look"] = dict(_power_look_shape(d.get("foe_power_look")))
+     return sheets_out
+@@ -857,6 +859,8 @@ def sheets_system(notes=None, power_look=None, power=False):
+     if cause_on() and (power or power_look is not None):
+         shape = ('{"power_look": {"what": "the power in words", "colour": "its colour", "sheet": "the sheet where its look is painted"}, "sheets": [{"id": "a short id", "kind": "figure|faces|place|things|move", "layout": "row|grid|six", "stride": "true only on a stride move sheet", "facing": "left or right on a stride sheet", "pace": "run or walk on a stride sheet", ' + moment_shape + '"of": "the being or place name", '
+                  '"ground": "green|magenta|none", "look": "one sentence", "light": "optional light by side and colour", "expects": ["4 to 6 fixed features on a non-ordinary being"], "fields": [{"name": "a field name", "text": "what this field shows"}]}]}')
++    from whatifs import eyelaws as EY
++    kinds += " " + EY.SHEET_WORDS
+     nt = _master_notes(notes)
+     return CW._prompt(f"STEP: THE PAINTER'S LIST. One picture is a sheet, in the layout of its kind. At most {_max()} sheets.\n{kinds}", nt, f"Answer ONLY with this JSON:\n{shape}", CW.ONLY_JSON)
+ 
+@@ -1629,6 +1633,8 @@ def shot_faults(raw, paper, sheets_list):
+         F += _power_faults(shots, sheets_list, paper)
+     F += _camera_film_faults(_camera_views(shots))
+     F += _force_film_faults(shots)
++    from whatifs import eyelaws as EY
++    F += EY.shot_faults(shots, sheets_list, rows)
+     return F
+ 
+ 
+@@ -1693,6 +1699,11 @@ FIRST_DEED_ORDER = ('Before you write a shot, say who does what in it that a dea
+                     'THE FIRST DEED is done by second 5; no line before it may explain (what the rule is, what happened before), except who he is: a line may say who he is before the first deed. ONE TOUCH is the one small human thing every viewer knows from his own life (a glance, a habit, a hand that is held); it is one line only, within the first 45 seconds and after the first deed; the writer names its line number in the field "touch". A CALM MOMENT inside a fight stands only with the danger already in the picture behind it. A word, a power or a sound that does something flies, hits or bends something in the picture; never only said. When a power works, its light is SEEN where it comes from and where it lands, in the view of the deed itself (bolts round a body or a hand, a seam that runs to its goal, bolts at the mouth for a voice, then hit where it strikes; dust only where the ground is near and seen from the side, never in a view from above or over a far town). After every great deed the viewer SEES what it did to the world (a thing broken, thrown, bent, lit) in the same shot or the next.')      # for the planner of the shots, never for the painter of a sheet: words in a picture order get painted
+ 
+ 
++def _eye_words():
++    from whatifs import eyelaws as EY
++    return EY.SHOT_WORDS
++
++
+ def shots_system(sheets_list, notes=None):
+     lines = []
+     for s in sheets_list or []:
+@@ -1724,7 +1735,7 @@ def shots_system(sheets_list, notes=None):
+                       + CAMERA_RULES + " "
+                       "A view over 1.8 s needs a deed of its own (second pose, piece, stride, change, travelling layer or hit): a new face or breathing body alone carries at most 1.8 s, never two quiet views in a row, and once in 60 s one marked hush or moment held breath may last 2.5 s. "
+                       "After an order spoken by the hero, the next shot holds its breath for half a second: everything in the picture and the camera stand still, no shaking (\"held\": 0.5 on that next shot, never on the shot of the order itself). A place stands behind every figure unless a piece covers the whole picture (\"cover\": true). "
+-                      + "\n" + FIRST_DEED_ORDER + moment_line,
++                      + "\n" + _eye_words() + "\n" + FIRST_DEED_ORDER + moment_line,
+                       *_master_guides(("CAMERA", "MOTION")), nt,
+                       fit_rules + CW.sounds_order() + "\n" + menu(),
+                       "THE SHEETS\n" + "\n".join(lines) + "\n" + shape, CW.ONLY_JSON)
+@@ -2149,7 +2160,7 @@ def _clock_system(sheets_list, notes=None):
+ 
+ TASTE = (CAUSE_NOTE, "force layer", "a crowded picture", "covers only part of line", "covers two lines but", "shows a third thing", "same main field and size", "contradicts a field that says", "is not with a '", "its picture is held and then", "held breath", "a strike, climax or moment line",
+          "whose is missing", "whose '", "sunny, clear or holiday", "no single view over", "a travelling move is", "speaking more than three words", "over 4 s with no second", "nothing acts or reacts", "at most two lines a shot", "split it into parts",
+-         "(pose)", "is outside the shot", "hits are missing", "a gap or overlap", "from its t0 to t1", "two lines are not neighbours", "does not cover line", "not lines of this part", "punch needs", "follow needs", "in a row", "of film", "over 7 s", "quiet view")
++         "(pose)", "(eye)", "is outside the shot", "hits are missing", "a gap or overlap", "from its t0 to t1", "two lines are not neighbours", "does not cover line", "not lines of this part", "punch needs", "follow needs", "in a row", "of film", "over 7 s", "quiet view")
+ 
+ 
+ def taste(fault):
+@@ -2226,6 +2237,7 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
+         cur.append(g); cur_lines += len(g["lines"])
+     if cur: parts.append(cur)
+     purse = _purse(purse); ask = ask or CW._door; system = _clock_system(sheets_list, notes)
++    from whatifs import eyelaws as EY
+     def make():
+         out = []; mends = []
+         def say_by(shots_list):
+@@ -2251,8 +2263,11 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
+                 first = mend_known(tidy_clock(first, rows, times, interval, n_start))
+                 faults = clock_shot_faults(first, rows, times, sheets_list, interval=interval, line_idxs=idxs, n_start=n_start,
+                                            prev_shot=(out[-1] if out else None), with_look=(len(parts) == 1))
++                faults += EY.shot_faults(out + first, sheets_list, rows, numbers={s.get("n") for s in first if isinstance(s, dict)})
+                 spare = getattr(purse, "note_room", None)
+-                if faults and spare is not None and all(CAUSE_NOTE in f for f in faults) and not spare():      # 29 Dec 2026: the cause law alone is asked again only from spare money; else it is a note at once (it cost a mended film its loud covers)
++                if faults and all(EY.MARK in f for f in faults) and not (spare is not None and spare()):      # code mends a law of the eye itself: a second ask for it alone is bought from spare money only
++                    log(f"painted shots part {pi + 1}: the laws of the eye are mended by code, the film's money is kept", "INFO")
++                elif faults and spare is not None and all(CAUSE_NOTE in f or EY.MARK in f for f in faults) and not spare():      # 29 Dec 2026: the cause law alone is asked again only from spare money; else it is a note at once (it cost a mended film its loud covers)
+                     log(f"painted shots part {pi + 1}: the cause is not asked again, the film's money is kept for its check and covers", "INFO")
+                 elif faults:
+                     try: first = sight(prompt + "\nYOUR SHOTS\n" + json.dumps(first) + "\nMEND THESE SHOTS (change only what is named; give back ALL the shots of this part in order, numbered on from " + str(n_start) + "):\n" + "\n".join(faults))
+@@ -2261,6 +2276,7 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
+                     first = mend_known(tidy_clock(first, rows, times, interval, n_start))
+                 faults = clock_shot_faults(first, rows, times, sheets_list, interval=interval, line_idxs=idxs, n_start=n_start,
+                                            prev_shot=(out[-1] if out else None), with_look=(len(parts) == 1))
++                faults += EY.shot_faults(out + first, sheets_list, rows, numbers={s.get("n") for s in first if isinstance(s, dict)})
+                 bad = {int(m.group(1)) for f in faults if not taste(f) for m in [re.match(r"shot (\d+):", f)] if m}      # a matter of taste was asked about once; it never puts a dull safe shot in the place of a painted one
+                 if faults: log(f"painted shots, notes after the mend: {len([f for f in faults if taste(f)])} of taste, {len(bad)} shot(s) that cannot be drawn: " + "; ".join(faults[:3])[:300], "INFO")
+                 rep = look_report(first, sheets_list); mfields = _moment_fields(sheets_list)
+@@ -2290,7 +2306,7 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
+                     safe = _safe_clock_shot(g, rows, times, sheets_list, follows_order=any(rows[i].get("n") in orders for i in g["lines"]))
+                     safe["n"] = n_start + len(kept); kept.append(safe)
+                 out += kept
+-        out = mend_known(out, unknown=True)
++        out = EY.mend_shots(mend_known(out, unknown=True), sheets_list, rows)
+         _log_cam_mend(mends)
+         return out
+     return book.get(SHOTS_STEP, purse, make) if book else make()
+@@ -2367,7 +2383,8 @@ def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes
+                     if isinstance(nb, dict) and not nb.get("safe") and nb.get("t0") is None:
+                         nb["secs"] = round(min(7.0, float(nb.get("secs") or 0) + cut), 3)
+                         break
+-            fixed = mend_known(out, unknown=True); _log_cam_mend(mends); return fixed
++            from whatifs import eyelaws as EY
++            fixed = EY.mend_shots(mend_known(out, unknown=True), sheets_list, rows); _log_cam_mend(mends); return fixed
+         try: first = ask_once(prompt)
+         except CW.Held as e:
+             if str(e).startswith("money:"): raise
+@@ -2378,10 +2395,10 @@ def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes
+             mend = prompt + "\nMEND THESE SHOTS:\n" + "\n".join(faults)
+             try: first = ask_once(mend)
+             except CW.Held as e:
+-                if str(e).startswith("money:") and not all(_is_note(f) for f in faults): raise
++                if str(e).startswith("money:") and not all(_is_note(f) or "(eye)" in f for f in faults): raise
+             first = mend_known(first)
+         faults = shot_faults(first, rows, sheets_list)
+-        bad = {int(m.group(1)) for f in faults if not _is_note(f) and CAUSE_NOTE not in f and "force layer" not in f and "(pose)" not in f for m in [re.match(r"shot (\d+):", f)] if m}
++        bad = {int(m.group(1)) for f in faults if not _is_note(f) and CAUSE_NOTE not in f and "force layer" not in f and "(pose)" not in f and "(eye)" not in f for m in [re.match(r"shot (\d+):", f)] if m}
+         q = [f for f in faults if _is_note(f)]
+         if q: log(f"painted shots: {len(q)} quiet views stay after one mend: {q[0][:120]}", "WARN")
+         orders = _order_ns(rows); by = {s["n"]: s for s in first}; out = []
+@@ -3216,6 +3233,10 @@ def _runner_law(shot, sheets_list):
+             if _pose_of(text) == "standing" and not STRIDE_FIELD_RE.search(text): layers[i]["rest"] = field      # arrived, it stands: never frozen mid-stride
+         elif moment:
+             return dict(shot, layers=[{"place": moment}] + [x for x in layers if isinstance(x, dict) and "piece" in x], camera="push")
++        elif _pace_of(said) == "walk":      # one picture and no steps to take: he stands where the middle of his way is, never slid
++            high = float((_pose_size if "poses" in l else _size_num)(size[0] if isinstance(size, list) and size else size))
++            feet = [round((pts[0][0] + pts[-1][0]) / 2, 4), round(min(.97, (pts[0][1] + pts[-1][1]) / 2 + (0 if "poses" in l else .45 * high)), 4)]      # a way gives the middle of a picture, a pose its feet
++            layers[i] = {"poses": [field, field], "at": [feet, feet], "size": high, "when": [0, .1]}
+         else:
+             leap = next((f["name"] for s in own if s.get("kind") in ("figure", "move") for f in s.get("fields") or []
+                          if FLY_RE.search(str(f.get("name") or "").replace("_", " ") + " " + str(f.get("text") or ""))), field)
+@@ -3270,7 +3291,9 @@ def plan(shot, files, sheets_list=None):
+             at += float(c.get("secs") or 0.0)
+         return out
+     if on() and isinstance(shot, dict):
++        from whatifs import eyelaws as EY
+         shot = _split_law(_pose_law(_runner_law(shot, sheets_list), sheets_list, _moment_fields(sheets_list)), sheets_list)      # runners first: who runs is on a surface, not in the air
++        shot = EY.pin(shot, sheets_list)
+     files = files or {}; ground_by = {}; sheet_kind = {}
+     for s in sheets_list or []:
+         for f in s.get("fields") or []:
+@@ -3316,10 +3339,9 @@ def plan(shot, files, sheets_list=None):
+     if back:      # what fills the whole picture is a background wherever it was named: a star sky named last covered the scene for a second and a half (29 Dec 2026)
+         asked = [x for x in asked if not any(x is y for y in back)]
+         if not any(isinstance(x, dict) and ("place" in x or "change" in x) for x in asked): asked[0:0] = back      # a painted place is the better sky: the drawn one would hide it
+-    if on() and any(isinstance(x, dict) and "face" in x for x in asked):      # what crosses the picture passes behind a face, never over it; what comes at the viewer stays in front
+-        cross = [x for x in asked if isinstance(x, dict) and "thing" in x and x.get("path") in ("across", "away", "rise")]
+-        if cross:
+-            asked = [x for x in asked if not any(x is y for y in cross)]; i = next(i for i, x in enumerate(asked) if isinstance(x, dict) and "face" in x); asked[i:i] = cross
++    if on():      # what crosses the picture passes behind a face, never over it; what comes at the viewer stays in front
++        from whatifs import eyelaws as EY
++        asked = EY.behind_faces(asked, sheets_list)
+     _pw = " ".join(str(x.get(k) if k == "place" or not isinstance(x.get(k), dict) else x[k].get("to")) for x in asked if isinstance(x, dict) for k in ("place", "change") if k in x).replace("_", " ").replace("-", " ")
+     _seat_place = "water" if re.search(r"\b(sea|ocean|waves?|water|river|lake|trough|surf)\b", _pw, re.I) else ("sky" if not _pw.strip() or re.search(r"\b(sky|clouds?|space|stars?)\b", _pw, re.I) else "ground")
+     _air = lambda names: names and all(FLY_RE.search(_field_text(sheets_list, x)[0]) for x in names)      # in the air: no foam ring, no contact line
+@@ -3367,7 +3389,7 @@ def plan(shot, files, sheets_list=None):
+                 d = {"pic": pic(field), "t": float(whens[i]) if i < len(whens) and isinstance(whens[i], (int, float)) else round(i * secs / max(1, len(l.get("poses") or [])), 3),
+                      "to": _to_xy(at_i), "size": _pose_size(size_i), "foot": [.5, .97], "fields": fs,
+                      "lids": inf["eyes"] if isinstance(inf.get("eyes"), list) else [],
+-                     **({"green": 1} if ground(field) == "green" else {}), **({"magenta": 1} if ground(field) == "magenta" else {})}
++                     **({"flip": 1} if l.get("mirror") else {}), **({"green": 1} if ground(field) == "green" else {}), **({"magenta": 1} if ground(field) == "magenta" else {})}
+                 if inf.get("box"): d["to"] = [d["to"][0], round(d["to"][1] + _head_in(d["to"][1], d["size"], inf["box"][1], .97, .2 if shot.get("camera") == "follow" else .04), 4)]
+                 made.append(d)
+             if l.get("leap") and len(made) == 2: made[1].update(hop=.14, take=round(max(.2, made[1]["t"] - .12), 3))
+@@ -3411,7 +3433,7 @@ def plan(shot, files, sheets_list=None):
+                 made.append({"pic": pic(field), "t": round(j / fps, 3), "to": [round(frm[0] + step[0] * j, 6), round(frm[1] + step[1] * j + bob[j], 6)],
+                              "size": size_h, "foot": [.5, .97], "fields": fs, "lids": inf["eyes"] if isinstance(inf.get("eyes"), list) else [],
+                              **({"flip": 1} if flip else {}), **({"green": 1} if ground(field) == "green" else {}), **({"magenta": 1} if ground(field) == "magenta" else {})})
+-            if pace == "run" and isinstance(l.get("rest"), str):
++            if isinstance(l.get("rest"), str):
+                 made.append({"pic": pic(l["rest"]), "t": round(len(made) / fps, 3), "to": made[-1]["to"], "size": size_h, "foot": [.5, .97], "fields": [], "lids": [], "rest": 1,
+                              **({"flip": 1} if flip else {}), **({"green": 1} if ground(l["rest"]) == "green" else {}), **({"magenta": 1} if ground(l["rest"]) == "magenta" else {})})
+                 bob = bob + [0.0]
+@@ -3421,7 +3443,7 @@ def plan(shot, files, sheets_list=None):
+                              "start": [round(frm[0], 6), round(frm[1], 6)], "end": [round(end[0], 6), round(end[1], 6)],
+                              "travel": round(float(travel), 6), "hold": int(math.ceil(travel)) if actual_w >= dist_w - 1e-12 else None,
+                              "bob": bob, "flip": flip, "cover": round(cover_w, 6)}
+-            if pace == "run": lay["stride"].update(planted=1, secs=round(secs, 3), follow=int(shot.get("camera") == "follow"))      # a runner's feet meet the ground (D1); a walk is as it was
++            lay["stride"].update(planted=1, secs=round(secs, 3), follow=int(shot.get("camera") == "follow"))      # a runner's feet meet the ground (D1), and so does a walker's: the body goes on only when the picture changes
+             layers.append(lay)
+         elif ("alive" in l or "face" in l) and _flies(l):
+             k = "alive" if "alive" in l else "face"; inf = info(l[k]); fs = []; hf = _hair_field(inf.get("hair"))
+@@ -3452,7 +3474,7 @@ def plan(shot, files, sheets_list=None):
+                                     hair={k: v for k, v in hf.items() if k != "kind"} if hf else None,
+                                     breath=_point(inf.get("chest")), eyes=inf.get("eyes") if isinstance(inf.get("eyes"), list) else [],
+                                     size=size, shift=shift, moves=moves))
+-            if on(): layers[-1]["seat"] = "none"
++            if on(): layers[-1]["seat"] = "none"; layers[-1]["is_face"] = 1
+             if l.get("speaks") and mouth: layers[-1]["speaks"] = list(mouth)      # the one movement that may repeat faster than once a second (paintshot._mouth_talks)
+         elif l.get("look") and isinstance(l.get("look"), str) and (l.get("thing") or l.get("alive")) and l.get("look") in files and (l.get("thing") or l.get("alive")) in files:
+             a, b = l.get("thing") or l.get("alive"), l.get("look")
+@@ -3480,6 +3502,11 @@ def plan(shot, files, sheets_list=None):
+                    **({"green": 1} if ground(field) == "green" else {}), **({"magenta": 1} if ground(field) == "magenta" else {})}
+             if on(): _ly["seat"] = "off"
+             layers.append(_ly)
++        elif "thing" in l and l.get("pinned"):      # a window or screen: of its wall's own depth, nothing of it moves by itself
++            layers.append(PS.living(pic(l["thing"]), near=next((float(x.get("near", 0)) for x in layers if isinstance(x, dict) and "pic" in x and "size" in x), 0.0), green=1 if ground(l["thing"]) == "green" else 0,
++                                    magenta=1 if ground(l["thing"]) == "magenta" else 0, size=_size_num(l.get("size", "small")), shift=_at_xy(l.get("at", "centre"))))
++            layers[-1]["pinned"] = 1
++            if on(): layers[-1]["seat"] = "off"
+         elif "thing" in l:
+             fl = flight(l, shot.get("secs")); moves = []
+             if fl:
+@@ -3518,6 +3545,8 @@ def plan(shot, files, sheets_list=None):
+         camera = json.loads(json.dumps(CAMERAS[cam_word][1]))
+     P = PS.film(layers, secs=float(shot.get("secs")), camera=camera, light=light_list,
+                 blink=shot.get("blink") if isinstance(shot.get("blink"), list) else (), held=held)
++    face_at = next((i for i, L in enumerate(layers) if isinstance(L, dict) and L.get("is_face")), None)
++    if face_at is not None: P["sweep_under"] = face_at      # a bar of light or shadow passes behind the head (paintlive.draw)
+     if isinstance(shot.get("hits"), list): P["hits"] = copy_layers(shot["hits"])
+     if isinstance(shot.get("t0"), (int, float)): P["t0"] = float(shot["t0"])
+     if cause_on():
+diff --git a/whatifs/paintseat.py b/whatifs/paintseat.py
+index 788197a6..0e9ec625 100644
+--- a/whatifs/paintseat.py
++++ b/whatifs/paintseat.py
+@@ -845,6 +845,9 @@ def _step_dust(out, seat, L, P, t, w, h, k, at, o):
+     """D1: every step throws dust behind the foot that landed, or a splash in water: soft clouds in the surface's own light that swell and slow."""
+     from whatifs.skyfx import puff
+     step, cadence, steps = L.planted
++    walker = L.stride.get("pace") == "walk"
++    if walker and not seat["water"]: return      # a walker raises no dust; in water his steps still splash
++    if L.stride.get("treadmill"): steps = int(t * cadence + 1e-6)
+     way = 1.0 if step[0] >= 0 else -1.0
+     grey = float(_luma(seat["place_bgr"])) * 255.0      # as bright as the surface, but the warm brown of dust: in the surface's own blue it read as foam
+     lit = np.clip(np.array([0.78, 0.92, 1.02], np.float32) * grey + 50.0, 0, 255).astype(np.float32)
+diff --git a/whatifs/poses.py b/whatifs/poses.py
+index 3d961991..6b6b0a7e 100644
+--- a/whatifs/poses.py
++++ b/whatifs/poses.py
+@@ -66,21 +66,24 @@ class Acts:
+         plain = max(1e-6, float(np.hypot(*way)))      # the step the plan counted
+         step = float(np.clip(spread * 2.0 / len(run), .5 * plain, max(.5, float(meta.get("travel") or 1) / 1.5) * plain)) if spread else plain      # the drawn stride rules, whatever the plan counted
+         fps = float(meta.get("fps") or 11)
++        if meta.get("treadmill") and spread: step = spread * 2.0 / len(run)      # on the spot nothing has to be crossed: the drawn stride alone
+         steps = max(1, int(plain * float(meta.get("travel") or 1) / step + .5))
++        slow = meta.get("pace") == "walk"      # a walker takes two or three steps a second, a runner three to seven
+         if len(run) == 2 and not meta.get("follow") and meta.get("secs"):      # two pictures are two whole steps: a runner takes three to seven a second and runs the shot out
+-            cadence = float(np.clip(steps / (.9 * float(meta["secs"])), 3.0, 7.0))
++            cadence = float(np.clip(steps / (.9 * float(meta["secs"])), 1.6, 3.0) if slow else np.clip(steps / (.9 * float(meta["secs"])), 3.0, 7.0))
+         else:      # the plan's own speed, which its following camera keeps
+-            cadence = float(np.clip(plain * fps / step, 3.0 if fps < 8 else 5.0, 14.0))
++            cadence = float(np.clip(plain * fps / step, 3.0, 8.0) if slow else np.clip(plain * fps / step, 3.0 if fps < 8 else 5.0, 14.0))
+         return way / plain * step, cadence, steps
+ 
+     def where(self, t):
+         """Pose, feet, lean of the head in pixels, stretch along the way and squash at second t."""
+         if getattr(self, "planted", None):
+             step, cadence, steps = self.planted
+-            j = min(steps, max(0, int(t * cadence + 1e-6)))      # the body goes on only when the picture changes
++            on_spot = self.stride.get("treadmill")      # upright: he runs on the spot and the ground goes by, to the end of the shot
++            j = max(0, int(t * cadence + 1e-6)) if on_spot else min(steps, max(0, int(t * cadence + 1e-6)))      # the body goes on only when the picture changes
+             start = self.stride.get("start") or self.P[0]["to"]
+-            pos = np.array([start[0] * self.w, start[1] * self.h], float) + step * j
+-            rest = len(self.P) > 1 and self.P[-1].get("rest") and t * cadence >= steps + 1
++            pos = np.array([start[0] * self.w, start[1] * self.h], float) + (0 if on_spot else step * j)
++            rest = not on_spot and len(self.P) > 1 and self.P[-1].get("rest") and t * cadence >= steps + 1
+             n = len(self.P) - (1 if self.P[-1].get("rest") else 0)
+             return NS(pose=len(self.P) - 1 if rest else j % n, pos=pos, lean=0.0, stretch=1.0, squash=1.0, lift=0.0, v=step / max(1e-6, float(np.hypot(*step))), u=None)
+         if getattr(self, "stride", None) is not None and self.P:
