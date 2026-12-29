@@ -6,7 +6,12 @@ from PIL import Image
 from whatifs import comicfilm as CF, core, scenecut as SC, viewer as VW
 from tests import test_scenecut_26dec as TSC
 
-QUESTION = ("You are tired, it is midnight, your thumb is on the screen. For each stretch: would you stay? "
+
+@pytest.fixture(autouse=True)
+def _asked_again(setting): setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the tired viewer's sheets are silent beside the one viewer; these tests are of the sheets themselves
+
+QUESTION = ("You clicked this film because of its title and have seen the biggest hits of its kind; a hundred others wait one tap away. "      # RULES 40
+            "For each stretch: would you stay? "
             "Name every stretch where you would swipe: from second, to second, and why in five words: dark, empty, "
             "same picture too long, nothing happens, cannot read it, face missing, ugly, confusing. Do not be kind. "
             "Name also the three strongest seconds.")

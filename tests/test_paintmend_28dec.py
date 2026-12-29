@@ -39,7 +39,7 @@ def clean_paint():
 
 def _sheet(sid, kind, of, look, names):
     return {"id": sid, "kind": kind, "of": of, "ground": "green" if kind != "place" else "none", "look": look,
-            "fields": [{"name": n, "text": f"{n} shown plainly"} for n in names]}
+            "fields": [{"name": n, "text": f"{n} shown plainly, from the side"} for n in names]}
 
 
 GOOD_SHEETS = {"sheets": [
@@ -347,9 +347,9 @@ def test_place_fields_are_trimmed_of_green_and_separator_rims(tmp_path, setting)
     from whatifs import paintbuy as PB
     _sheet = {"id": "place_yard", "kind": "place", "ground": "none", "layout": "grid",
               "fields": [{"name": n, "text": n} for n in ("yard_as", "yard_changed", "yard_below", "yard_far")]}
-    _off = PB.cut(_place_sheet(str(tmp_path / "place_off.png")), _sheet, str(tmp_path / "off"), "SCPMEND")
+    _off = PB.cut(_place_sheet(str(tmp_path / "place_off.png"), rim_cols=8), _sheet, str(tmp_path / "off"), "SCPMEND")
     with Image.open(_off["fields"][0]["file"]) as im:
-        assert _green_share(np.asarray(im.convert("RGB"))[:, -1:]) > 0.5      # PAINTED_ON FALSE: cut exactly as before, green rim and all
+        assert _green_share(np.asarray(im.convert("RGB"))[:, -1:]) > 0.5      # PAINTED_ON FALSE: nothing is trimmed; a rim wider than the 4 pixels every field is cut inside (RULES 8) stays
     setting("PAINTED_ON", "TRUE")
     pic = _place_sheet(str(tmp_path / "place.png"))
     sheet = {"id": "place_yard", "kind": "place", "ground": "none", "layout": "grid",
@@ -389,7 +389,7 @@ def test_a_place_is_drawn_a_little_larger_than_the_frame(setting):
 def _loud_image(path):
     im = Image.new("RGB", (1280, 720), (200, 40, 200))
     d = ImageDraw.Draw(im)
-    d.ellipse((60, 60, 520, 520), fill=(234, 150, 91)); d.ellipse((700, 200, 900, 400), fill=(255, 210, 63))
+    d.ellipse((440, 250, 700, 470), fill=(234, 150, 91)); d.ellipse((700, 280, 840, 450), fill=(255, 210, 63))
     im.save(path)
     return path
 
