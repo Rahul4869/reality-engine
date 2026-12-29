@@ -1,0 +1,1011 @@
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index b77656a9..bec7e17d 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -562,6 +562,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/microscope.py | Retention Microscope: second-by-second retention turns shot types into boosters or killers for the writer's brief. |
+ | whatifs/models.py | Model discovery (names never typed in code), Claude and Gemini calls with prompt caching and routing, JSON repair, fallback and fake mode. |
+ | whatifs/motion.py | The motion ladder (Visual Production, D6): the moving seconds of a video as a budget - placed by code on lines that can show a whole clip, cut by one rule the renderer and the checks share, and found again on the finished file. |
++| whatifs/moves.py | THE MOVE LAW's measure (27 Dec 2026): the share of the picture that moves by itself in a finished silent film, the camera taken out - oc/motion_beside.py as a function, per row and for the film. |
+ | whatifs/notdone.py | The mark of every technique the outside learning files (done by us, can do now, needs) and the weekly not-done lines. |
+ | whatifs/notify.py | The one owner-messaging layer with no-spam tiers; every owner message goes through notify.send(). |
+ | whatifs/observatory.py | The Breakout Observatory (D2): a fixed watch-list, a hit and its sibling of the same channel, both watched blind on the closed sheet of the aspect map, patterns counted by code, one bridge into the arm book. |
+diff --git a/tests/conftest.py b/tests/conftest.py
+index f689a548..bd18fa22 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -55,6 +55,7 @@ OLD_MEND2 = {"PALACE_STALE_OUT_ON": "FALSE"}      # MEND2 ruling 5: the older te
+ OLD_HOOK2 = {"SHORT_HOOK_SCORE_ON": "FALSE", "HOOK_TRIES": "1"}      # UPDATE2 H2: the older tests make their Shorts without the first line's score (their calls and cost lines as written); its own tests: tests/test_update2_h2.py
+ OLD_BILL = {"SHORT_SCRIPT_INR": "0", "FILM_PACE_HOLDS": "TRUE", "FILM_STILL_MAX": "0", "TOPIC_ROAD_ON": "FALSE", "LONG_FIRST_FREE": "FALSE"}      # row 6 of the open rows (23 Dec 2026): the older tests count a Short's writing at the written allowance they pin; its own tests: tests/test_ow6_bill.py; and list 2 row 1: with the pace a hold and no second cut for standing still, as they pin it (tests/test_ow8_pace.py)
+ OLD_WHOLELOOK = {"WHOLE_LOOK_ON": "FALSE"}      # 27 Dec 2026: the older tests run without the whole look (whatifs/wholelook.py), whose floors would hold their made-up films; its own tests are tests/test_wholelook_27dec.py and switch it on
++OLD_MOVE = {"MOVE_LAW_ON": "FALSE"}      # 27 Dec 2026: the older tests run without the move law (whatifs/moves.py, stagewrite's row mend), whose deeds would change their made-up shot tables; its own tests are tests/test_movelaw_27dec.py and switch it on
+ OLD_SAIDSEEN = {"SAIDSEEN_ON": "FALSE"}      # 27 Dec 2026: the older tests run without said is seen (whatifs/saidseen.py), whose mend would change their made-up shot tables; its own tests are tests/test_saidseen_27dec.py and switch it on
+ OLD_JANUARY = {"OWN_FILMS_FIRST": "2026-01-01T00:00:00Z", "HIT_DAILY_ON": "FALSE", "MAKEUP_FROM": "", "MAKEUPFROM_FLIPS_DONE": "test", "HIT_VIEWS_6H": "0"}      # 25 Dec 2026: the last one, hour 6, has its own tests (tests/test_hour6_25dec.py). Group 2b (23 Dec 2026): the older tests run with our films looked at long ago, the planned Shorts at their own pace and every month's unmade ones carried; what ships has its own tests (test_g2b_mends_23dec.py, test_g2b_hit_23dec.py, test_evenjan_23dec.py)
+ OLD_SHORTLEARN = {"LOCALIZE_AFTER_HIT_ON": "FALSE", "LOCALIZE_LANGS": "hi,es,pt,de,fr,id", "LOCALIZE_FLIPS_DONE": "test", "OPT_MIN_SHORTS": "0"}      # 23 Dec 2026: the older tests translate from the first film on, in the ranking of before, and run the optimizer with no Short shown; what ships has its own tests (tests/test_shortlearn_23dec.py)
+@@ -207,7 +208,7 @@ def fresh_store(tmp_path):
+     core.set_setting("V11_FLIPS_DONE", "test")
+     core.set_setting("FORMAT_FORCE", "F2")                      # v12 V2a: the older tests are the trial's tests; formats are tested on their own (test_v12_formats)
+     core.set_setting("LADDER_ON", "FALSE")                      # v12 V2c-b: the older tests make long videos straight from the premise bench; the ladder has its own tests (test_v12_ladder), the rehearsal and the sweep walk it
+-    for _k, _v in list(OLD_ROADS.items()) + list(OLD_SHOW.items()) + list(OLD_GAP.items()) + list(OLD_RETELL.items()) + list(OLD_BILL.items()) + list(OLD_JANUARY.items()) + list(OLD_SHORTLEARN.items()) + list(OLD_ROLES_B.items()) + list(OLD_LEARN22.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_SAIDSEEN.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()) + list(OLD_WHOLELOOK.items()) + list(OLD_LONGCOLD.items()): core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them
++    for _k, _v in list(OLD_ROADS.items()) + list(OLD_SHOW.items()) + list(OLD_GAP.items()) + list(OLD_RETELL.items()) + list(OLD_BILL.items()) + list(OLD_JANUARY.items()) + list(OLD_SHORTLEARN.items()) + list(OLD_ROLES_B.items()) + list(OLD_LEARN22.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_SAIDSEEN.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()) + list(OLD_WHOLELOOK.items()) + list(OLD_MOVE.items()) + list(OLD_LONGCOLD.items()): core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them
+     from whatifs import formats as _fm; _fm.use("")
+     core.set_setting("DEEP_TRIAL_ON", "FALSE")                  # v11: the monthly Deep Trial is tested on its own (test_v11_deeptrial)                  # v11: the November allowance flip is tested on its own (test_v11_stage_a)            # v10.2: older tests expect direct scheduling; the owner review gate is tested in test_v102 + the rehearsal
+     core.set_setting("DUTIES_ON", "FALSE")      # RULING_B10D (4): the dated seed duty (2027-01-01) never makes another test depend on today's date; duties tests set TRUE
+diff --git a/tests/test_movelaw_27dec.py b/tests/test_movelaw_27dec.py
+new file mode 100644
+index 00000000..d7d186e1
+--- /dev/null
++++ b/tests/test_movelaw_27dec.py
+@@ -0,0 +1,283 @@
++"""THE MOVE LAW (27 Dec 2026): a pipeline notices a slideshow itself. Rows are mended before drawing
++(whatifs/stagewrite.py), the finished silent film is measured after drawing (whatifs/moves.py, the
++measure of oc/motion_beside.py), weak rows only are drawn again, a Short is cut only from rows that
++move. Made-up clips and rows only."""
++import copy, math, os, shutil
++
++import cv2
++import numpy as np
++import pytest
++
++from whatifs import core, moves as MV
++
++
++# ------------------------------------------------------------------ made-up clips
++def _canvas():
++    rng = np.random.default_rng(7)
++    img = np.full((420, 760, 3), (90, 110, 130), np.uint8)
++    for _ in range(260):
++        x, y = int(rng.integers(0, 740)), int(rng.integers(0, 400))
++        w, h = int(rng.integers(6, 34)), int(rng.integers(6, 30))
++        c = tuple(int(v) for v in rng.integers(20, 240, 3))
++        cv2.rectangle(img, (x, y), (x + w, y + h), c, -1)
++    cv2.GaussianBlur(img, (3, 3), 0, dst=img)
++    return img
++
++
++def _wave_frame(base, i):
++    f = base.copy()
++    cv2.rectangle(f, (60, 60), (120, 180), (30, 30, 200), -1)          # body
++    cv2.circle(f, (90, 42), 22, (30, 30, 200), -1)                     # head
++    a = 0.9 * math.sin(i * 0.55)                                       # the arm waves
++    hand = (int(120 + 95 * math.cos(a)), int(60 - 95 * math.sin(a)))
++    cv2.line(f, (120, 66), hand, (200, 40, 30), 26)
++    cv2.circle(f, hand, 17, (200, 40, 30), -1)
++    return f
++
++
++def clip(path, kind, n=48, fps=8):
++    """A small made-up clip: 'pan' is one still picture with the camera moving, 'wave' a figure
++    waving on a still background, 'still' one held picture."""
++    base = _canvas()
++    wr = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (320, 180))
++    assert wr.isOpened()
++    for i in range(n):
++        if kind == "pan":
++            f = base[40:220, 20 + 3 * i:340 + 3 * i]
++        elif kind == "wave":
++            f = _wave_frame(base[40:220, 20:340], i)
++        else:
++            f = base[40:220, 20:340]
++        wr.write(f)
++    wr.release()
++    return str(path)
++
++
++def _row(line=0, word=0, who=None, size="waist", move="still", on=None, beats=None, place="kitchen", **more):
++    who = who if who is not None else [{"person": "hero", "spot": "left", "to_spot": None, "action": "talk",
++                                        "target": None, "faces": "you", "face": "calm", "holds": None}]
++    r = {"line": line, "word": word, "kind": "scene", "place": place, "set": place, "light": "day",
++         "camera": {"view": "front", "on": on or who[0]["person"], "size": size, "move": move},
++         "who": who, "things": [], "insert": None, "beats": beats or [], "wants": "he wants to see it", "sound": ""}
++    r.update(more)
++    return r
++
++
++def _lines(*says):
++    from whatifs import comicwrite as CW
++    return [CW.read_line({"say": s, "who": "hero", "place": "kitchen", "face": "calm"}) for s in says]
++
++
++LONG = "the hero waits by the door and says nothing much at all today friend"
++POINT = "the hero points at the fridge and tells nina to look at the bright door"
++
++
++# ------------------------------------------------------------------ the cells and the measure
++def test_the_cells_ship_as_the_job_says():
++    assert core.DEFAULTS["MOVE_LAW_ON"][0] == "TRUE"
++    assert core.DEFAULTS["MOVE_MIN"][0] == "2.5"
++    assert core.DEFAULTS["MOVE_MOMENTS"][0] == "60"
++    assert core.DEFAULTS["MOVE_MENDS_MOST"][0] == "2"
++
++
++def test_a_still_picture_with_a_camera_move_is_called_still(tmp_path):
++    got = MV.measure(clip(tmp_path / "pan.mp4", "pan"))
++    assert got["share"] < 1.0 and got["moments"] < 60
++    rows = MV.measure(clip(tmp_path / "pan2.mp4", "pan"), spans=[(0.0, 2.0), (2.0, 4.0), (4.0, 6.0)])
++    assert rows["rows"] and all(v is not None and v < 1.0 for v in rows["rows"])
++
++
++def test_a_figure_that_waves_is_not_called_still(tmp_path):
++    got = MV.measure(clip(tmp_path / "wave.mp4", "wave"))
++    assert got["share"] >= 2.5 and got["moments"] >= 60
++
++
++def test_rows_marked_frozen_are_left_out_of_both_numbers(tmp_path):
++    p = clip(tmp_path / "half.mp4", "wave", n=24)
++    wr = cv2.VideoWriter(str(tmp_path / "half2.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 8, (320, 180))
++    base = _canvas()[40:220, 20:340]
++    for i in range(24):
++        wr.write(_wave_frame(base, i) if i < 12 else base[0:180, 0:320])
++    wr.release()
++    spans = [(0.0, 1.5), (1.5, 3.0)]
++    got = MV.measure(str(tmp_path / "half2.mp4"), spans=spans, frozen=[False, True])
++    assert got["rows"][1] is None and got["rows"][0] is not None and got["share"] >= 2.5
++
++
++# ------------------------------------------------------------------ before anything is drawn: the rows' law
++def test_a_quiet_long_row_gets_a_deed_that_fits_its_words(setting):
++    from whatifs import stagewrite as ST
++    setting("MOVE_LAW_ON", "TRUE")
++    lines = _lines(POINT, LONG)
++    r = _row(things=[{"what": "fridge", "at": "front", "state": "", "text": ""}])
++    r["who"][0]["target"] = "fridge"
++    rows = [r, _row(line=1, word=0)]
++    got = ST.move_mend(rows, lines)
++    assert got[0]["who"][0]["action"] not in ("stand", "sit", "talk", "idle", "listen", "hold")
++    assert not [f for f in ST.move_faults(got, lines) if f.startswith("row 0:")]
++
++
++def test_the_speakers_gesture_beats_come_every_1_2_seconds(setting):
++    from whatifs import comicwrite as CW, stagewrite as ST
++    setting("MOVE_LAW_ON", "TRUE")
++    lines = _lines((LONG + " ") * 2, "short")
++    rows = [_row(), _row(line=1)]
++    clock = CW.estimate(lines)
++    d = CW.lengths(rows, lines, dict(clock, said=lines))
++    assert d[0] > 2.6
++    got = ST.move_mend(rows, lines)
++    beats = [b for b in got[0]["beats"] if b.get("action")]
++    assert beats and all(b["action"] in ("point", "reach") for b in beats)
++    times = sorted(b["at"] * d[0] for b in beats)
++    assert times[0] <= 1.2 + 0.05 and all(b - a <= 1.25 for a, b in zip(times, times[1:]))
++
++
++def test_no_two_neighbours_with_the_same_deed_and_no_camera_only_row(setting):
++    from whatifs import stagewrite as ST
++    setting("MOVE_LAW_ON", "TRUE")
++    lines = _lines("the hero walks to the door and points at the door now please hurry",
++                   "the hero walks to the door and points at the door now please hurry",
++                   LONG)
++    w = lambda act: [{"person": "hero", "spot": "left", "to_spot": "right" if act == "walk" else None,
++                      "action": act, "target": "fridge", "faces": "you", "face": "calm", "holds": None}]
++    rows = [_row(who=w("walk"), things=[{"what": "fridge", "at": "front", "state": "", "text": ""}]),
++            _row(line=1, who=w("walk"), things=[{"what": "fridge", "at": "front", "state": "", "text": ""}]),
++            _row(line=2, who=w("talk"), move="push_in")]
++    got = ST.move_mend(rows, lines)
++    deeds = [r["who"][0]["action"] for r in got]
++    assert deeds[0] != deeds[1]
++    assert deeds[2] not in ("talk",) or got[2]["camera"]["move"] == "still" or got[2]["beats"]
++    assert not ST.move_faults(got, lines)
++
++
++def test_the_acting_figure_fills_half_the_picture_unless_the_row_shows_the_place(setting):
++    from whatifs import stagewrite as ST
++    setting("MOVE_LAW_ON", "TRUE")
++    lines = _lines(LONG, LONG, LONG)
++    walker = [{"person": "hero", "spot": "left", "to_spot": "right", "action": "walk", "target": None,
++               "faces": "you", "face": "calm", "holds": None}]
++    rows = [_row(who=copy.deepcopy(walker), size="room"),
++            _row(line=1, who=copy.deepcopy(walker) + [{"person": "nina", "spot": "right", "to_spot": None,
++                                                        "action": "talk", "target": None, "faces": "you",
++                                                        "face": "calm", "holds": None}], size="room", on="all"),
++            _row(line=2, who=copy.deepcopy(walker), size="room")]
++    got = ST.move_mend(rows, lines)
++    assert got[0]["camera"]["size"] != "room"
++    assert got[1]["camera"]["size"] == "room"
++
++
++def test_the_writer_is_told_the_move_law_in_five_lines(setting):
++    from whatifs import stagewrite as ST
++    setting("MOVE_LAW_ON", "TRUE")
++    system = ST.shots_system({"hero"})
++    for line in ("who does WHAT with the whole body", "every 1.2 seconds",
++                 "only the camera moves", "flies, falls, breaks or runs", "half the picture height"):
++        assert line in system
++    setting("MOVE_LAW_ON", "FALSE")
++    assert "who does WHAT with the whole body" not in ST.shots_system({"hero"})
++
++
++def test_with_the_switch_off_the_rows_are_left_as_written():
++    from whatifs import stagewrite as ST
++    lines = _lines(LONG, LONG)
++    rows = [_row(move="push_in"), _row(line=1)]
++    assert ST.move_mend(rows, lines) == rows
++    assert ST.move_faults(rows, lines) == []
++
++
++# ------------------------------------------------------------------ a Short is cut only from rows that move
++def test_a_short_is_cut_only_from_rows_that_move(setting):
++    from tests.test_scenecut_26dec import film
++    from whatifs import scenecut as SC
++    script, voice = film()
++    setting("MOVE_LAW_ON", "FALSE")
++    assert SC.choose(script, voice) is not None
++    setting("MOVE_LAW_ON", "TRUE")
++    assert SC.choose(script, voice) is None
++    for i, r in enumerate(script["rows"]):
++        for p in r["who"]:
++            p["action"] = "walk" if i % 2 else "jump"
++    assert SC.choose(script, voice) is not None
++
++
++# ------------------------------------------------------------------ after drawing: mend the weakest rows only
++def test_weak_rows_are_drawn_again_and_only_they_up_to_the_most_rounds(tmp_path, setting):
++    setting("MOVE_LAW_ON", "TRUE"); setting("MOVE_MENDS_MOST", "2")
++    lines = _lines(LONG, LONG)
++    rows = [_row(sound="a door"), _row(line=1, sound="a bell")]
++    still = clip(tmp_path / "still.mp4", "pan")
++    wave = clip(tmp_path / "wave.mp4", "wave")
++    calls = []
++
++    def redraw(new_rows, weak):
++        calls.append((copy.deepcopy(new_rows), list(weak)))
++        return wave
++
++    got = MV.mend_rounds(still, rows, lines, spans=[(0.0, 3.0), (3.0, 6.0)], redraw=redraw)
++    assert got["rounds"] == 1 and calls[0][1] == [0, 1]
++    for old, new in zip(rows, got["rows"]):
++        assert (new["line"], new["word"], new["sound"]) == (old["line"], old["word"], old["sound"])
++    assert got["result"]["share"] >= 2.5 and not got["still"]
++
++
++def test_still_weak_rows_are_recorded_and_the_film_is_never_held(tmp_path, setting):
++    setting("MOVE_LAW_ON", "TRUE"); setting("MOVE_MENDS_MOST", "2")
++    lines = _lines(LONG, LONG)
++    rows = [_row(), _row(line=1)]
++    still = clip(tmp_path / "still.mp4", "pan")
++    calls = []
++
++    def redraw(new_rows, weak):
++        calls.append(list(weak))
++        return still
++
++    got = MV.mend_rounds(still, rows, lines, spans=[(0.0, 3.0), (3.0, 6.0)], redraw=redraw, film_id="F1")
++    assert len(calls) == 2 and got["still"]
++    assert all(t.startswith("still: row ") and "deed" in t and "place kitchen" in t for t in got["still"])
++    told = MV.writer_lines()
++    assert told and told[0].startswith("still:") and "kitchen" in told[0]
++
++
++def test_the_films_record_carries_what_is_still_weak(setting):
++    from whatifs import comicfilm as CF
++    p = {"id": "F9", "title": "a film", "plan": {}, "move": {"share": 0.1, "moments": 0.0},
++         "move_still": ["still: row 1, deed talk, place kitchen"]}
++    script = {"lines": _lines(LONG), "rows": [_row()], "drawer": "cutout"}
++    v = {"seconds": 4.0, "clock": {"words": [], "lines": []}, "units": []}
++    rec = CF.record(p, script, v, {"sounds": [], "missed": []})
++    assert rec["move"]["still"] == p["move_still"]
++
++
++def test_a_broken_measurement_never_holds_a_film(tmp_path, setting):
++    from whatifs import comicfilm as CF
++    setting("MOVE_LAW_ON", "TRUE"); setting("WHOLE_LOOK_ON", "TRUE")
++    script = {"lines": _lines(LONG), "rows": [_row()], "drawer": "cutout"}
++    v = {"seconds": 4.0, "clock": {"words": [], "lines": []}}
++    assert CF._move_mend({"id": "F8", "title": "a film"}, script, v, str(tmp_path)) is None
++
++
++def test_the_whole_look_place_measures_and_redraws_only_the_weak_scenes(tmp_path, monkeypatch, setting):
++    from tests.test_scenecut_26dec import film
++    from whatifs import comicfilm as CF, setfilm as SF
++    setting("MOVE_LAW_ON", "TRUE"); setting("WHOLE_LOOK_ON", "TRUE"); setting("MOVE_MENDS_MOST", "2")
++    script, voice = film(n=6, ask=None, answer=None, places=lambda i: "kitchen")
++    script["drawer"] = "cutout"
++    v = {"seconds": voice["seconds"], "clock": voice["clock"]}
++    wave = clip(tmp_path / "wave.mp4", "wave")
++    calls = []
++
++    def fake_scenes(p, sc, vv, wd):
++        calls.append(copy.deepcopy(sc["rows"]))
++        shutil.copy(wave, os.path.join(wd, "silent.mp4"))
++        return os.path.join(wd, "silent.mp4")
++
++    monkeypatch.setattr(CF, "scenes", fake_scenes)
++    monkeypatch.setattr(SF, "_store", lambda *a, **k: None)
++    shutil.copy(clip(tmp_path / "still.mp4", "pan"), os.path.join(str(tmp_path), "silent.mp4"))      # the film as drawn, still moving only its camera
++    old = copy.deepcopy(script["rows"])
++    got = CF._move_mend({"id": "F7", "title": "a film"}, script, v, str(tmp_path))
++    assert got is not None and len(calls) == 1
++    changed = [i for i, (a, b) in enumerate(zip(old, script["rows"])) if a != b]
++    assert changed and set(changed) <= {0, 1}
++    assert all((b["line"], b["word"], b.get("sound")) == (a["line"], a["word"], a.get("sound"))
++               for a, b in zip(old, script["rows"]))
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 17c21929..5ce56178 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -1338,6 +1338,44 @@ def _whole_look(p, script):
+     p["look"] = bad[:3]      # told, never a wait: nobody is there to end it (L231; the rows' own mend after this count: K14)
+     if bad: log(f"comic film {p['id']}: missed by more than half: {bad[0]}", "WARN", p["id"])
+ 
++def _move_mend(p, script, v, wd):
++    """The move law after drawing (27 Dec 2026), beside the whole look (WHOLE_LOOK_ON): the finished
++    silent film is measured for motion by itself (whatifs/moves.py); under MOVE_MIN or MOVE_MOMENTS
++    the weakest rows only are mended by rule and drawn again, at most MOVE_MENDS_MOST rounds in all,
++    clock and sound staying. What is still weak stands in the film's record and in the lesson book.
++    A film is never held for it: a measurement that cannot be read is logged and the film goes on."""
++    try:
++        from whatifs import comicshots as CS, moves as MV, stagerows as SR, wholelook as WL
++        if not (WL.on() and MV.on()): return None
++        rows, clock = script.get("rows") or [], (v or {}).get("clock") or {}
++        path = os.path.join(wd, "silent.mp4")
++        if not rows or not os.path.exists(path): return None
++        fps = SR.FPS if staged(script) else FPS
++        spans = [(a / fps, b / fps) for a, b in CS.spans(rows, clock, fps)]
++        def redraw(new_rows, weak):
++            p["move_mends"] = int(p.get("move_mends") or 0) + 1; _keep(p)      # spent before the redraw: a wait for the drawing machines has had its round
++            script["rows"] = new_rows
++            with open(os.path.join(wd, "script.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(script, f)
++            SF._store(p, "script", wd, ["script.json"])
++            if staged(script):
++                from whatifs import stagejob as SJ
++                for k, g in enumerate(CS.scenes(new_rows)):
++                    if any(i in weak for i in g): SJ.again(p, k)      # only the scenes holding a weak row are drawn again
++            if os.path.exists(path): os.remove(path)
++            return scenes(p, script, v, wd)
++        got = MV.mend_rounds(path, rows, script.get("lines") or [], spans, frozen=MV.frozen_rows(rows),
++                             redraw=redraw, film_id=p.get("id", ""), rounds=int(p.get("move_mends") or 0))
++        script["rows"] = got["rows"]
++        p["move"] = {"share": got["result"]["share"], "moments": got["result"]["moments"]}
++        if got["still"]: p["move_still"] = got["still"]
++        _keep(p)
++        log(f"comic film {p['id']}: moves by itself {got['result']['share']} per cent (median), in {got['result']['moments']:.0f} per cent of the moments" + (f"; still weak: {'; '.join(got['still'][:3])}" if got["still"] else ""), "INFO", p["id"])
++        return got
++    except Waits:
++        raise          # the drawing machines are waited for as always; that is no hold for this law
++    except Exception as e:
++        log(f"comic film {p.get('id')}: the move measure could not be read ({scrub(e)[:120]}); the film goes on", "WARN", p.get("id")); return None
++
+ def _of(p):
+     """Which film of this paper: the check's mends and the door's. It stands on the kept film itself, so a job killed between saying and keeping never leaves the film before the mend as the mended one."""
+     return f"{int(p.get('rounds') or 0)}.{int(p.get('again') or 0)}"
+@@ -1406,6 +1444,7 @@ def make(p, wd, now, have=None):
+         if "film" in have and p.get("filmed") == int(p.get("rounds") or 0) and (have["film"] or {}).get("of") == _of(p): rec = load("comic.json"); made = {"path": at("film.mp4"), "missed": rec["missed"], "sounds": rec["sounds"]}; have.pop("film")      # kept by a job that ended
+         else:
+             p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd)                  # 5. the scenes
++            _move_mend(p, script, v, wd)      # the move law: the drawn silent film measured, its weakest rows drawn again where weak; never a hold (27 Dec 2026)
+             p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)       # 6. the sound and the music
+             rec = record(p, script, v, made); dump("comic.json", rec); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "of": _of(p)})
+         p["step"] = "check"; SF._clock(MINUTES["check"]); _pays(p, "a look of its check", look_inr(v["seconds"], most=True), "check")
+@@ -1423,7 +1462,7 @@ def make(p, wd, now, have=None):
+     if not os.path.exists(at("film.mp4")) or p.get("filmed") == -1:                                                             # no check of its own: the film is made here, once
+         if "film" in have and p.get("filmed") == int(p.get("rounds") or 0) and (have["film"] or {}).get("of") == _of(p): pass
+         else:
+-            p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd); p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)
++            p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd); _move_mend(p, script, v, wd); p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)
+             dump("comic.json", record(p, script, v, made)); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "of": _of(p)})
+     rec = load("comic.json")                                                                           # 8. the cover, the title, the chapters
+     if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
+@@ -1485,6 +1524,8 @@ def record(p, script, v, made):
+         faults = list(own.get("notes") or []) + [x for x in (CG.LAST.get("own_faults") or []) if x not in (own.get("notes") or [])]
+         if faults: more["own_faults"] = faults      # every written scene that stayed plain or failed at the drawer, with its moment's number (w1..w6)
+     if p.get("desk"): more["desk"] = True
++    if p.get("move_still"): more["move"] = {**(p.get("move") or {}), "still": p["move_still"]}      # the move law: what could not be made to move still stands in the film's record (27 Dec 2026)
++    elif p.get("move"): more["move"] = p["move"]
+     return {**more, "id": p["id"], "seconds": v["seconds"], **{k: pl.get(k) for k in ("engine", "palette", "opening", "ending")}, "title": p["title"], "wish": pl.get("wish"),
+             "lines": [{k: l.get(k, "") for k in ("say", "who", "place", "seen", "shown")} for l in script["lines"]], "clock": v["clock"], "rows": script["rows"],
+             "chapters": chapters(script, v["clock"]), "sounds": made["sounds"], "missed": made["missed"], **_own_words(script, v["clock"])}
+diff --git a/whatifs/core.py b/whatifs/core.py
+index ea103a78..1ee23877 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1793,7 +1793,11 @@ DEFAULTS = {
+  "OWN_SCENES_ON": ("FALSE", "Own scenes (27 Dec 2026; ships FALSE until the scene writer's trial is ruled on): TRUE = after a long stage film's voices are measured, up to six of its great moments are written as their own little stage scenes (whatifs/ownscene.py) and drawn in place of the plain rows, paid from STEP_INR moments (Rs 40) only while the whole film still fits under COMIC_FILM_MAX_INR; a film that already names a hand-made own scene is left alone. FALSE = every row is drawn plain, as before"),
+  "WHOLE_LOOK_ON": ("TRUE", "The whole look (27 Dec 2026): TRUE = every film is counted in all its parts at once (whatifs/wholelook.py: deeds, big deeds, touches, crowds, sounds, camera, places, moments, tones and faces against the desk's floors); its faults join the rows writer's mend (at most 12, no new call) and its page is written to the film's log before any voice or picture is bought, and a floor missed by more than half makes the film wait with one plain line. FALSE = counted nowhere and no film waits for it"),
+  "SAIDSEEN_ON": ("TRUE", "Said is seen (27 Dec 2026): TRUE = a long stage film's named things and deeds are counted against the rows that run under them (whatifs/saidseen.py), its faults join the shot writer's first mend (no new call there) and its report stands in the film's soft notes, a named thing we do not own without a make goes back to the words once, and the lines with a make are collected in the paper; FALSE = counted nowhere and nothing is asked"),
+- "SCORE_ON": ("TRUE", "The music follows the story (27 Dec 2026): TRUE = a long film (over 120 s, with shot rows) gets scored music part by part in whatifs/score.py instead of one mood for the whole film; FALSE = one mood as before. A Short and a film without rows are unchanged either way"),
++  "SCORE_ON": ("TRUE", "The music follows the story (27 Dec 2026): TRUE = a long film (over 120 s, with shot rows) gets scored music part by part in whatifs/score.py instead of one mood for the whole film; FALSE = one mood as before. A Short and a film without rows are unchanged either way"),
++  "MOVE_LAW_ON": ("TRUE", "The move law (27 Dec 2026): TRUE = rows longer than 1.2 s whose people only stand, sit or talk get a fitting whole-arm or whole-body deed or the speaker's gesture beats every 1.2 s before anything is drawn (whatifs/stagewrite.py, whatifs/stagerows.py), neighbours never carry the same deed, no row moves only its camera, and the acting figure fills at least half the picture height unless the row shows the place; after drawing the finished silent film is measured for motion by itself (whatifs/moves.py) and weak rows only are drawn again, never holding the film; a Short is cut only from rows that move. FALSE = counted and mended nowhere, as before"),
++  "MOVE_MIN": ("2.5", "The move law: the median share of the picture that moves by itself in a finished silent film, at least this per cent (a hit film measured 4.87, ours 0.09 on 27 Dec 2026)"),
++  "MOVE_MOMENTS": ("60", "The move law: in at least this many of 100 moments the picture moves by itself over 1 per cent (the same film measured 74, ours 28 on 27 Dec 2026)"),
++  "MOVE_MENDS_MOST": ("2", "The move law: at most so many rounds of drawing the weakest rows again after the finished film is measured"),
+  "COMIC_FILM_MAX_INR": ("450", "The long story films: the most rupees one may cost, everything in it; before every paid call what is spent, what is out and all still to come must fit under it, and the money of every film still owed this month is kept at this price until COMIC_KEEP_INR says less (the desk's figure)"),
+  "COMIC_KEEP_INR": ("", "auto - 26 Dec 2026 (governor.keeps_write): what is kept for one long film still owed - the dearest of the last three finished ones and a tenth on top, never above COMIC_FILM_MAX_INR; empty = that stop"),
+  "SHORT_KEEP_INR": ("60", "auto - 26 Dec 2026 (governor.keeps_write): what the month's plan counts for a Short that is a long film's scene drawn again - the dearest of the last five and a tenth on top, never above STORY_FILM_MAX_INR; it counts once such a Short exists"),
+diff --git a/whatifs/moves.py b/whatifs/moves.py
+new file mode 100644
+index 00000000..6c8eb5e7
+--- /dev/null
++++ b/whatifs/moves.py
+@@ -0,0 +1,284 @@
++"""THE MOVE LAW's measure (27 Dec 2026): the share of the picture that moves by itself in a finished silent film, the camera taken out - oc/motion_beside.py as a function, per row and for the film. See docs/CURRENT/SYSTEM.md."""
++# A still picture the camera travels over reads still here: the camera's own move is warped away and only what it cannot explain is counted.
++import collections, copy, re, subprocess
++
++import cv2, numpy as np
++
++from whatifs import stagerows as SR
++from whatifs.core import S
++
++W, H, FPS = 320, 180, 8
++
++
++def on():
++    """The switch MOVE_LAW_ON (ships TRUE): the rows' mend, this measure and its redraws, and a Short cut only from rows that move."""
++    return S("MOVE_LAW_ON", bool)
++
++
++def min_share():
++    """MOVE_MIN: the median own-motion share at least this per cent."""
++    return float(S("MOVE_MIN", float))
++
++
++def moments_min():
++    """MOVE_MOMENTS: own motion over 1 per cent in at least this many of 100 moments."""
++    return float(S("MOVE_MOMENTS", float))
++
++
++def mends_most():
++    """MOVE_MENDS_MOST: at most so many rounds of drawing the weakest rows again."""
++    return max(0, int(S("MOVE_MENDS_MOST", int)))
++
++
++# ------------------------------------------------------------------ the measure itself
++def _gray(a):
++    return cv2.GaussianBlur(cv2.cvtColor(a, cv2.COLOR_RGB2GRAY), (5, 5), 0)
++
++
++def _pair(a, b):
++    """Own-motion share between two neighbouring grey frames (None where a cut or too little
++    background leaves nothing to judge by): what the homography of the background cannot explain."""
++    hh, ww = a.shape
++    try:
++        if np.abs(a.astype(int) - b).mean() > 38: return None          # a cut
++        p = cv2.goodFeaturesToTrack(a, 300, .01, 6)
++        if p is None or len(p) < 12: return None
++        q, ok, _ = cv2.calcOpticalFlowPyrLK(a, b, p, None); ok = ok.ravel() == 1
++        if ok.sum() < 12: return None
++        M, _ = cv2.findHomography(p[ok], q[ok], cv2.RANSAC, 2.0)
++        if M is None: return None
++        w = cv2.warpPerspective(a, M, (ww, hh), borderValue=0)
++        m = cv2.warpPerspective(np.full_like(a, 255), M, (ww, hh)) > 250
++        m = cv2.erode(m.astype(np.uint8), np.ones((9, 9))) > 0
++        d = np.abs(w.astype(int) - b) > 22
++        d = cv2.morphologyEx((d & m).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3)))
++        return 100 * d.sum() / max(m.sum(), 1)
++    except Exception:
++        return None
++
++
++
++def _both(vals):
++    o = np.array([v for v in vals if v is not None], dtype=float)
++    if not len(o): return 0.0, 0.0
++    return round(float(np.median(o)), 2), round(float((o > 1).mean() * 100))
++
++
++def _frozen_set(frozen, n):
++    if frozen is None: return set()
++    if isinstance(frozen, (set, frozenset)): return {i for i in frozen if isinstance(i, int)}
++    if isinstance(frozen, (list, tuple)):
++        if frozen and all(isinstance(x, bool) for x in frozen): return {i for i, x in enumerate(frozen) if x}
++        return {x for x in frozen if isinstance(x, int)}
++    return set()
++
++
++def _tally(pairs, spans, frozen, fps):
++    """The two film numbers and one share a row from (pair index, share-or-None) pairs: rows marked
++    frozen are left out of the film's numbers and read None in "rows"."""
++    spans = [(float(a), float(b)) for a, b in spans]
++    fz = _frozen_set(frozen, len(spans))
++    per, film = [[] for _ in spans], []
++    for i, v in pairs:
++        if v is None: continue
++        t = (i + 0.5) / fps
++        k = next((j for j, (a, b) in enumerate(spans) if a <= t < b or j == len(spans) - 1 and a <= t <= b), None)
++        if k is None or k in fz: continue
++        per[k].append(v); film.append(v)
++    rows = [None if k in fz or not per[k] else round(float(np.median(per[k])), 2) for k in range(len(spans))]
++    share, moments = _both(film)
++    return {"share": share, "moments": moments, "rows": rows, "pairs": len(film)}
++
++
++
++def _stream_pairs(path, fps):
++    """(pair index, share) streamed from ffmpeg a frame at a time: a whole film is never held in memory."""
++    proc = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', str(path), '-vf', f'fps={fps},scale={W}:{H}',
++                             '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
++    size, prev, i, buf = H * W * 3, None, 0, b""
++    try:
++        while True:
++            chunk = proc.stdout.read(1 << 16)
++            if not chunk: break
++            buf += chunk
++            while len(buf) >= size:
++                g = _gray(np.frombuffer(buf[:size], np.uint8).reshape(H, W, 3)); buf = buf[size:]
++                if prev is not None:
++                    yield i, _pair(prev, g); i += 1
++                prev = g
++    finally:
++        proc.stdout.close(); proc.wait(timeout=60)
++    if i == 0: raise OSError(f"no frames could be read from {path}")
++
++
++def measure(path, spans=None, frozen=(), fps=FPS):
++    """The move measure of a finished silent film file (_tally over its streamed frames)."""
++    if spans is None: spans = [(0.0, float("inf"))]
++    return _tally(_stream_pairs(path, fps), spans, frozen, fps)
++
++
++def under(got):
++    """Is this film under MOVE_MIN or MOVE_MOMENTS?"""
++    return got["share"] < min_share() - 1e-9 or got["moments"] < moments_min() - 1e-9
++
++
++def weak_rows(got, spans, frozen=()):
++    """The weakest rows first: measured, each under half of MOVE_MIN and longer than 0.8 s, frozen left out."""
++    fz = _frozen_set(frozen, len(spans)); out = []
++    for i, (a, b) in enumerate(spans):
++        v = (got.get("rows") or [None] * len(spans))[i] if i < len(got.get("rows") or []) else None
++        if v is None or i in fz or b - a <= 0.8 or v >= min_share() / 2 - 1e-9: continue
++        out.append(i)
++    return sorted(out, key=lambda i: (got["rows"][i], -(spans[i][1] - spans[i][0]), i))
++
++
++def frozen_rows(rows):
++    """[True where the row is marked frozen: a protected hold of the row or a beat, or a cutout freeze]."""
++    out = []
++    for r in rows or []:
++        out.append(bool(isinstance(r, dict) and (SR.holds(r) or r.get("move") == "freeze")))
++    return out
++
++
++def _canon(v):
++    v = str(v or "").strip().lower()
++    return SR.ACTION_ALIASES.get(v, v)
++
++
++def row_moves(row):
++    """Does this row move the world by itself - a deed beyond standing, sitting or talking, or life
++    behind it? The camera moving alone is not moving. (For a Short cut only from rows that move.)"""
++    if not isinstance(row, dict): return False
++    if row.get("own"): return True
++    acts = [_canon(p.get("action") or p.get("pose")) for p in row.get("who") or [] if isinstance(p, dict)]
++    acts += [_canon(b.get("action")) for b in row.get("beats") or [] if isinstance(b, dict)]
++    if any(a and a not in SR.MOVE_QUIET for a in acts): return True
++    for x in row.get("crowd") or []:
++        if isinstance(x, dict) and _canon(x.get("deed")) not in ("", "stand", "sit", "freeze", "queue"): return True
++    for x in row.get("animals") or []:
++        if isinstance(x, dict) and _canon(x.get("action")) not in ("", "stand", "sit", "freeze", "sleep"): return True
++    return False
++
++
++def deed_of(row):
++    """The row's main deed in words: the camera subject's (else the first person's, else a beat's), or 'none'."""
++    if not isinstance(row, dict): return "none"
++    who = [p for p in row.get("who") or [] if isinstance(p, dict)]
++    cam = row.get("camera") if isinstance(row.get("camera"), dict) else {}
++    for p in who:
++        if str(p.get("person") or "") == str(cam.get("on") or "") and _canon(p.get("action")): return _canon(p["action"])
++    for p in who:
++        if _canon(p.get("action")): return _canon(p["action"])
++    for b in row.get("beats") or []:
++        if isinstance(b, dict) and _canon(b.get("action")): return _canon(b["action"])
++    return "none"
++
++
++def still_texts(rows, got, spans):
++    """What is still weak, one line a row: 'still: row 4, deed talk, place kitchen'."""
++    out = []
++    for i in weak_rows(got, spans):
++        r = rows[i] if isinstance(rows, (list, tuple)) and i < len(rows) and isinstance(rows[i], dict) else {}
++        out.append(f"still: row {i + 1}, deed {deed_of(r)}, place {r.get('place') or r.get('set') or 'nowhere'}")
++    return out
++
++
++# ------------------------------------------------------------------ the lesson book: the three commonest stills
++def _stills_of(obs):
++    out = []
++    for o in obs or []:
++        for s in (o.get("stills") or []) if isinstance(o, dict) else []:
++            if isinstance(s, dict): out.append((str(s.get("deed") or "none"), str(s.get("place") or "nowhere")))
++            elif isinstance(s, str) and "still:" in s: out.append(("none", "nowhere"))
++    return out
++
++
++def record_stills(film_id, rows, got=None, spans=None, st=None):
++    """Write what is still weak of one film into the lesson book (whatifs/lessons.py, one observation
++    of the moves kind) and return its lines. Never raises: the film's own record carries them too."""
++    texts = still_texts(rows, got, spans) if got is not None and spans is not None else \
++        [str(x) for x in rows] if isinstance(rows, (list, tuple)) else []
++    made = []
++    for t in texts:
++        row = re.search(r"\brow (\d+)", t); deed = re.search(r"\bdeed (\S+)", t); place = re.search(r"\bplace (.+)$", t)
++        made.append({"row": row.group(1) if row else "", "deed": deed.group(1).rstrip(",") if deed else "none",
++                     "place": place.group(1).strip() if place else "nowhere"})
++    try:
++        from whatifs import lessons as LS
++        from whatifs.core import iso, now_utc
++        LS._save_obs(f"moves:{film_id}", {"from": "moves", "ref": str(film_id), "ts": iso(now_utc()), "stills": made}, st=st)
++    except Exception as e:
++        from whatifs.core import log, scrub
++        log(f"move law: the still rows could not be written in the lesson book ({scrub(e)[:100]})", "WARN")
++    return texts
++
++
++def commonest(n=3, st=None):
++    """The three commonest stills on record, as lines for the next film's row writer ('still: deed X, place Y (n)')."""
++    try:
++        from whatifs import lessons as LS
++        obs = LS._load_obs("moves", st=st)
++    except Exception:
++        return []
++    counts = collections.Counter(_stills_of(obs))
++    return [f"still: deed {d}, place {p} ({c})" for (d, p), c in
++            sorted(counts.items(), key=lambda kv: (-kv[1], kv[0][0], kv[0][1]))[:max(0, int(n))]]
++
++
++def writer_lines(st=None):
++    """The commonest stills told to the next film's row writer (in stagewrite.shots_system, switch on)."""
++    return commonest(3, st) if on() else []
++
++
++# ------------------------------------------------------------------ mending the measured film: weakest rows only
++NEARER = {"room": "whole", "whole": "waist", "waist": "face"}      # one step nearer: the acting figure grows in the picture
++
++
++def mend_rows(rows, lines, weak, spans=None):
++    """The weakest rows by rule, the rest untouched (copies): a quiet row gets the deed that fits its
++    words (stagewrite.fit_deed) or gesture beats; a row that already acts gets a nearer camera, or a
++    stronger deed where the camera is already near. No line, word or sound of any row changes."""
++    from whatifs import stagewrite as SW
++    out = [copy.deepcopy(r) if isinstance(r, dict) else r for r in rows or []]
++    for i in weak or []:
++        if not (isinstance(i, int) and 0 <= i < len(out) and isinstance(out[i], dict)): continue
++        r = out[i]; who = [p for p in r.get("who") or [] if isinstance(p, dict)]
++        if not who: continue
++        idx = SW.main_idx(r, lines)
++        dur = (spans[i][1] - spans[i][0]) if spans and i < len(spans) else 2.0
++        acts = [_canon(p.get("action")) for p in who] + [_canon(b.get("action")) for b in r.get("beats") or [] if isinstance(b, dict)]
++        quiet = all(not a or a in SR.MOVE_QUIET for a in acts)
++        cam = r.get("camera") if isinstance(r.get("camera"), dict) else {}
++        if quiet:
++            deed = SW.fit_deed(r, lines, idx)
++            if deed: SW.apply_deed(r, idx, deed)
++            else: SW.gesture_beats(r, idx, dur)
++        elif cam.get("size") in NEARER:
++            cam["size"] = NEARER[cam["size"]]; r["camera"] = cam
++        else:
++            deed = SW.fit_deed(r, lines, idx, avoid={_canon(who[idx].get("action"))}, strong=True)
++            if deed: SW.apply_deed(r, idx, deed)
++            else: SW.gesture_beats(r, idx, dur)
++    return out
++
++
++def mend_rounds(path, rows, lines, spans, frozen=(), redraw=None, film_id="", rounds=0, st=None):
++    """Measure the silent film; while it is under MOVE_MIN or MOVE_MOMENTS, mend the weakest rows by
++    rule and draw only they again (redraw(new_rows, weak) -> the redrawn film's path), at most
++    MOVE_MENDS_MOST rounds in all (`rounds` already spent by earlier jobs counts). Clock and sound
++    stay: no row's line, word or sound changes. What is still weak is returned in 'still' and, with a
++    film_id, written in the lesson book. A film is never held for it: this raises nothing of its own."""
++    spans = [(float(a), float(b)) for a, b in spans]
++    got = measure(path, spans, frozen)
++    done = int(rounds or 0)
++    for _ in range(64):                                  # a redraw that answers with the same file still spends its round below
++        if not under(got) or done >= mends_most(): break
++        weak = weak_rows(got, spans, frozen)
++        if not weak: break
++        rows = mend_rows(rows, lines, weak, spans)
++        done += 1                                        # spent before the redraw: one that waits for the drawing machines has had its round
++        if redraw is not None: path = redraw(rows, weak)
++        got = measure(path, spans, frozen)
++    still = still_texts(rows, got, spans)
++    if still and film_id: record_stills(film_id, still, st=st)
++    return {"result": got, "rounds": done, "rows": rows, "still": still, "path": path}
+diff --git a/whatifs/scenecut.py b/whatifs/scenecut.py
+index 5280521a..e8451db1 100644
+--- a/whatifs/scenecut.py
++++ b/whatifs/scenecut.py
+@@ -101,6 +101,12 @@ def deeds(rows):
+     """How much is done in these shots: every person's deed that is more than standing and talking."""
+     return sum(a not in QUIET for r in rows for a in [p.get("action") for p in r.get("who") or []] + [b.get("action") for b in r.get("beats") or []])
+ 
++def _all_move(rows, ks):
++    """The move law (27 Dec 2026, switch MOVE_LAW_ON): a Short is cut only from rows that move - every
++    row of the run carries a deed beyond standing, sitting or talking, or life behind it."""
++    from whatifs import moves as MV
++    return not MV.on() or all(MV.row_moves(rows[k]) for k in ks)
++
+ def _people(r): return {p.get("person") for p in r.get("who") or [] if p.get("person")}
+ 
+ def strongest(rows, ks):
+@@ -423,6 +429,7 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None):
+             if not ks: continue
+             s = strongest(rows, ks)
+             if rows[s].get("kind") != "scene": continue
++            if not _all_move(rows, ks): continue
+             push_n = sum(1 for k in ks if k in push_rows)
+             marks_n = sum(1 for k in range(i, j + 1) if lines[k].get("strike") or lines[k].get("danger") or lines[k].get("joke") or str(lines[k].get("face") or "") in STRONG or str(lines[k].get("tone") or "").lower() in HOT_TONES)
+             big_one = any(i <= k <= j for k in big)
+@@ -532,6 +539,7 @@ def candidates(script, voice, taken=()):
+             if t1 - t0 < RUN_S[0] or not ask: continue
+             a, b = round(t0 * FPS), round(t1 * FPS); ks = _within(sp, a, b)
+             if not ks or len({rows[k].get("set") or rows[k].get("place") for k in ks}) != 1: continue      # one room
++            if not _all_move(rows, ks): continue
+             pre = i != w and w in at; total = (wlen if pre else 0.0) + t1 - t0
+             if not SHORT_S[0] <= total <= SHORT_S[1]: continue
+             s = strongest(rows, ks)
+diff --git a/whatifs/stagerows.py b/whatifs/stagerows.py
+index e0e7e65a..a6170937 100644
+--- a/whatifs/stagerows.py
++++ b/whatifs/stagerows.py
+@@ -327,6 +327,7 @@ PUSH_SHARE, PUSH_LEAST, PUSH_MOST = 0.6, 0.5, 2 / 3      # 26 Dec 2026, counted
+ PUSH_RATE, PUSH_S, PUSH_SHORT_S = 0.0014, 1.0, 0.5       # so much of the picture a frame on the mean of the move, about so many seconds long, never shorter than the last
+ PUSH_STAND_S = 0.5              # 27 Dec 2026, seen in the first two whole films: a longer shot is pushed in on until so many seconds before its end, half as fast after the first PUSH_S; a picture in which nobody is or acts, to its end
+ CALM = ("idle", "listen", "hold", "sit")      # who only does this moves too little for a picture whose camera stands
++MOVE_QUIET = ("idle", "talk", "listen", "hold", "sit", "stand")      # the move law (27 Dec 2026): a person doing only this only stands, sits or talks; in a row over 1.2 s stagewrite.move_mend gives him a deed that fits his words, or the speaker's gesture beats every 1.2 s
+ OPEN_S, OPEN_MOST_S = 15.0, 2.5      # in the first 15 s no picture stands longer (27 Dec 2026: three hits of tiny channels change theirs every 1 to 2 s there; twelve long hits: median 1.7 s)
+ MEAN_MOST = 2.1                 # seconds of a shot on the mean: about 30 shots a minute
+ PLATE_MIN_S, PLATE_MAX_S = 1.2, 3.5      # a plate stands at least so long (where its shot allows) and at most so long; it comes in within 0.2 s (whatifs/stage/insert.js drawPlate)
+diff --git a/whatifs/stagewrite.py b/whatifs/stagewrite.py
+index 409e3470..14a87b8b 100644
+--- a/whatifs/stagewrite.py
++++ b/whatifs/stagewrite.py
+@@ -1,9 +1,9 @@
+ """JOB 84: the writer's rooms and shot rows for a film of our own stage (the rows' form is stagerows.py), with code's mends and faults. See docs/CURRENT/SYSTEM.md."""
+ from __future__ import annotations
+ 
+-import json, os, re
++import copy, json, os, re
+ 
+-from whatifs import clickrules as CK, comicwrite as CW, filmlaws as FL, saidseen as SAID, stagerows as SR, storylife as LIFE, storysound as SND
++from whatifs import clickrules as CK, comicwrite as CW, filmlaws as FL, moves as MV, saidseen as SAID, stagerows as SR, storylife as LIFE, storysound as SND
+ 
+ # ------------------------------------------------------------------ the rooms: one cheap step before the shots. The stage has its sets (stagerows.catalogue): the writer picks, nothing is invented
+ ROOMS_INR, ROOMS_ROLE = 4, "story_reader"      # the step's usual rupees and who answers; kept here, not in comicwrite.STEP_INR, which prices a film of drawings
+@@ -157,6 +157,11 @@ At most %(most)d people in a shot, never two on one spot. Use ONLY these words;
+ CAMERA = {"view": "front", "on": "", "size": "waist", "move": "still", "join": None}      # join: a whip pan into this row, null by default (shot.js whipCamera)
+ STANDINS_MOST = 0.25      # more of the film's shots than this made by code's plain stand-in: the writer did not write the film, it is held
+ STANDIN_WANTS = "wants to see what comes next"      # a stand-in is known by these words
++MOVE_LINES = ("MOVE LAW - every row: who does WHAT with the whole body, a whole arm or the whole body, never only standing, sitting or talking.\n"
++              "No row over 1.2 seconds only stands, sits or talks: give it a deed that fits its words, or the speaker gestures every 1.2 seconds.\n"
++              "Neighbours never carry the same deed, and a row where only the camera moves is no row.\n"
++              "What flies, falls, breaks or runs is in the row, and what lives behind it moves too.\n"
++              "The acting figure fills at least half the picture height, unless the row is there to show the place.")      # the move law in five short lines, told to the rows writer while MOVE_LAW_ON stands
+ 
+ 
+ def shots_system(people):
+@@ -166,7 +171,8 @@ def shots_system(people):
+     w.update(crowd="|".join(SR.CROWD_DEEDS), crowd_one=SR.CROWD_ONE, crowd_line=SR.CROWD_LINE, animals="|".join(SR.ANIMAL_DEEDS), animal_action="; ".join(f"{k}: " + "|".join(v) for k, v in SR.ANIMAL_DEEDS.items()))
+     deeds = "\n".join(SR.DEED_LINES[n] for n in SR.DEED_LINES) + "\nAn old word means the new deed: hug means comfort, pull means pull_resist, cry_c3 means cry, laugh_c3 means laugh. For a two-person deed both people in the shot carry the same action word; the first in \"who\" takes the first part, the other the second (for comfort the first is held and the second holds him)."
+     things = f"The stage has these things: {','.join(SR.STAGE_THINGS)}. A thing the story is about must be one of them or be shown as a word on a note."
+-    return CW._prompt(SHOTS % w, deeds, things, CW.sounds_order(), CW.ONLY_JSON)
++    stills = "\n".join(MV.writer_lines()) if MV.on() else ""      # what was still weak in our last films, the three commonest kinds, told to this row writer
++    return CW._prompt(SHOTS % w, deeds, things, CW.sounds_order(), MOVE_LINES if MV.on() else "", stills, CW.ONLY_JSON)
+ 
+ 
+ def names(lines, people):
+@@ -624,6 +630,7 @@ def count_faults(rows, lines, clock=None):
+         a = CW._start(r, clock); b = a + d[i]
+         out = [n for n, c in enumerate(clock["lines"][:len(lines)]) if c["last"] >= c["first"] and min(b, words[c["last"]]["t1"]) - max(a, words[c["first"]]["t0"]) > 0.05 and _unseen(r, lines[n].get("who"))]
+         if out: F.append(f"row {i}: the speaker is not in the picture ({lines[out[0]]['who']})")
++    F += move_faults(rows, lines, clock)      # the move law's counts (27 Dec 2026): what code's mend could not fix stands here as a note
+     return F
+ 
+ 
+@@ -1015,6 +1022,197 @@ def close(rows, lines, clock=None):
+     return out
+ 
+ 
++# ------------------------------------------------------------------ the move law before drawing: no slideshow rows (27 Dec 2026)
++def _canon(v):
++    v = str(v or "").strip().lower(); return SR.ACTION_ALIASES.get(v, v)
++
++
++def main_idx(r, lines):
++    """The person the row is about: the line's speaker where he stands in it, else the camera's subject, else the first."""
++    who = [p for p in r.get("who") or [] if isinstance(p, dict)] if isinstance(r, dict) else []
++    if not who: return 0
++    ln = lines[r["line"]] if isinstance(r, dict) and _line_ok(r, lines or []) else {}
++    spk = str(ln.get("who") or "").strip().lower()
++    for i, p in enumerate(who):
++        if spk and spk not in ("narrator",) and str(p.get("person") or "").strip().lower() == spk: return i
++    on = str((r.get("camera") or {}).get("on") or "")
++    for i, p in enumerate(who):
++        if str(p.get("person") or "") == on: return i
++    return 0
++
++
++def _row_deeds(r):
++    if not isinstance(r, dict): return set()
++    out = {_canon(p.get("action")) for p in r.get("who") or [] if isinstance(p, dict)}
++    out |= {_canon(b.get("action")) for b in r.get("beats") or [] if isinstance(b, dict)}
++    return {d for d in out if d}
++
++
++def _quiet(r): return all(d in SR.MOVE_QUIET for d in _row_deeds(r))
++
++
++def _effective_deed(r):
++    """The deed a neighbour is compared by: the last beat's where a beat carries one, else the main person's."""
++    beats = [b for b in r.get("beats") or [] if isinstance(b, dict) and _canon(b.get("action"))] if isinstance(r, dict) else []
++    if beats: return _canon(max(beats, key=lambda b: float(b.get("at") or 0)).get("action"))
++    who = [p for p in r.get("who") or [] if isinstance(p, dict)] if isinstance(r, dict) else []
++    cam = r.get("camera") if isinstance(r, dict) and isinstance(r.get("camera"), dict) else {}
++    for p in who:
++        if str(p.get("person") or "") == str(cam.get("on") or "") and _canon(p.get("action")): return _canon(p["action"])
++    return _canon(who[0].get("action")) if who else ""
++
++
++_FIT = ((r"\b(?:laugh|laughs|laughing|funny|joke)\b", "laugh", "any"),
++        (r"\b(?:cry|cries|crying|tears|sob)\b", "cry", "any"),
++        (r"\b(?:scared|afraid|fright|terrified|startled)\b", "scared", "any"),
++        (r"\b(?:celebrat\w*|won|victory|cheering|cheers)\b", "celebrate", "any"),
++        (r"\b(?:panic|alarmed)\b", "panic", "any"),
++        (r"\b(?:quarrel\w*|argu\w*|shout\w*|fight\w*)\b", "quarrel", "two"),
++        (r"\b(?:comfort|hug\w*|embrace\w*)\b", "comfort", "two"),
++        (r"\b(?:fall|falls|fell|tripped|slipped|slips)\b", "fall", "any"),
++        (r"\b(?:jump\w*|leap\w*|hop\w*)\b", "jump", "any"),
++        (r"\b(?:run|runs|running|chase\w*|flee\w*|escape\w*)\b", "run", "any"),
++        (r"\b(?:sneak\w*|creep\w*)\b", "sneak", "any"),
++        (r"\b(?:walk\w*|comes|goes|leaves|enters|arrives|hurry|hurries)\b", "walk", "any"),
++        (r"\b(?:breaks|broke|smash\w*|shatter\w*)\b", "hit", "target"),
++        (r"\b(?:throw\w*|toss\w*)\b", "throw", "heldthings"),
++        (r"\b(?:hit\w*|slap\w*|knock\w*)\b", "hit", "target"),
++        (r"\bpush\w*\b", "push", "target"),
++        (r"\bpull\w*\b", "pull_resist", "two"),
++        (r"\b(?:write|writes|writing|written)\b", "write", "heldthings"),
++        (r"\b(?:eat|eats|eating|drink\w*)\b", "eat", "heldthings"),
++        (r"\bpoint\w*\b", "point", "target"),
++        (r"\b(?:give|gives|given|hands)\b", "give", "heldtwo"),
++        (r"\b(?:take|takes|grab\w*|pick up|picks up)\b", "take", "target"),
++        (r"\breach\w*\b", "reach", "target"),
++        (r"\b(?:look at|shows|show)\b", "point", "target"))      # words that name a deed, whole body before whole arm; what fits is judged against the row's own people and things
++
++
++def fit_deed(r, lines, idx, avoid=(), strong=False):
++    """A deed of stagerows.ACTIONS that fits this row's words for who[idx] - whole arm or whole body -
++    or '' where none fits (the caller then lays gesture beats). `avoid` deeds are passed over."""
++    who = [p for p in r.get("who") or [] if isinstance(p, dict)]
++    if not who or not (0 <= idx < len(who)): return ""
++    p = who[idx]; ln = lines[r["line"]] if _line_ok(r, lines or []) else {}
++    text = " ".join(str(x or "") for x in (ln.get("say"), ln.get("seen"), r.get("wants"), p.get("holds"),
++                                            *[t.get("what") for t in r.get("things") or [] if isinstance(t, dict)])).lower()
++    held = p.get("holds") or ""; things = [str(t.get("what") or "") for t in r.get("things") or [] if isinstance(t, dict) and t.get("what")]
++    others = [str(q.get("person") or "") for q in who if q is not p and q.get("person")]
++    there = set(others) | set(things) | ({held} if held else set())
++    target_ok = bool(held or things or others or (p.get("target") and str(p["target"]) in there | {str(x.get("person") or "") for x in who}))
++    ok = {"any": True, "two": len(who) >= 2, "target": target_ok,
++          "heldthings": bool(held or things), "heldtwo": bool(held and others)}
++    avoid = {_canon(a) for a in avoid or () if _canon(a)}
++    for rx, deed, need in _FIT:
++        if deed in avoid or not ok[need] or not re.search(rx, text): continue
++        return deed
++    if "point" not in avoid and target_ok: return "point"
++    if "reach" not in avoid and (things or held): return "reach"
++    return "jump" if strong and "jump" not in avoid else ""
++
++
++def apply_deed(r, idx, deed):
++    """Who[idx] does `deed` in this row (in place, on the copy the caller mends): a two-person deed is
++    carried by both, a hand deed takes the target the row itself has, a going deed's spot is settle's."""
++    who = r.get("who") or []
++    if not (0 <= idx < len(who)) or deed not in SR.ACTIONS: return r
++    if deed in ("pull_resist", "quarrel", "comfort", "stumble_into") and len(who) >= 2:
++        for q in who:
++            q["action"] = deed; q["to_spot"] = None
++        return r
++    p = who[idx]; p["action"] = deed
++    if deed not in SR.GOES: p["to_spot"] = None
++    if deed in SR.HANDS or deed in ("point", "reach"):
++        if not p.get("target"):
++            things = [str(t.get("what") or "") for t in r.get("things") or [] if isinstance(t, dict) and t.get("what")]
++            others = [str(q.get("person") or "") for q in who if q is not p and q.get("person")]
++            cand = p.get("holds") or next(iter(things), "") or next((x for x in others if x != p.get("person")), "")
++            if cand: p["target"] = cand
++    return r
++
++
++def gesture_beats(r, idx, dur, avoid=()):
++    """The speaker's gesture beats every 1.2 s of this row (point, reach, point...), laid where none
++    stands already. Returns how many were laid."""
++    who = r.get("who") or []
++    if not (0 <= idx < len(who)) or not dur or dur <= 0: return 0
++    acts = [a for a in ("point", "reach") if a not in {_canon(x) for x in avoid or ()}] or ["point"]
++    have = [float(b.get("at") or 0) * dur for b in r.get("beats") or [] if isinstance(b, dict)]
++    beats, t, k = list(r.get("beats") or []), 1.2, 0
++    while t < dur:
++        if all(abs(t - x) > 0.3 for x in have):
++            faces = who[idx].get("target") or "you"
++            beats.append({"at": round(t / dur, 3), "who": idx, "action": acts[k % len(acts)], "face": None, "faces": faces})
++            have.append(t); k += 1
++        t += 1.2
++    if k: r["beats"] = sorted(beats, key=lambda b: float(b.get("at") or 0) if isinstance(b, dict) else 0)
++    return k
++
++
++def move_mend(rows, lines, clock=None):
++    """The rows' move law by code, before anything is drawn (switch MOVE_LAW_ON): no row over 1.2 s
++    whose people only stand, sit or talk (a fitting deed, else gesture beats every 1.2 s), no two
++    neighbours with the same deed, no row where only the camera moves, and the acting figure nearer
++    than a room shot unless the row shows the place. Copies; the input is untouched."""
++    if not MV.on(): return rows
++    clock = _clock(lines, clock)
++    try: d = CW.lengths(rows, lines, clock)
++    except Exception: d = [2.0] * len(rows)
++    out = [copy.deepcopy(r) if isinstance(r, dict) else r for r in rows or []]
++    prev = ""
++    for i, r in enumerate(out):
++        if not isinstance(r, dict) or r.get("kind") == "insert" or r.get("own"):
++            prev = _effective_deed(r) if isinstance(r, dict) else ""; continue
++        who = [p for p in r.get("who") or [] if isinstance(p, dict)]
++        if not isinstance(r.get("camera"), dict): r["camera"] = dict(CAMERA)
++        cam = r["camera"]
++        if who:
++            idx = main_idx(r, lines); acted = False
++            if d[i] > 1.2 and _quiet(r):
++                deed = fit_deed(r, lines, idx, avoid={prev} if prev else ())
++                if deed: apply_deed(r, idx, deed); acted = True
++                elif gesture_beats(r, idx, d[i], avoid={prev} if prev else ()): acted = True
++            elif prev and _effective_deed(r) and _effective_deed(r) == prev:
++                deed = fit_deed(r, lines, idx, avoid={prev})
++                if deed: apply_deed(r, idx, deed); acted = True
++                elif gesture_beats(r, idx, d[i], avoid={prev}): acted = True
++            if cam.get("move") not in (None, "", "still") and _quiet(r) and not acted and not _row_moves(r):
++                cam["move"] = "still"      # only the camera moved: it stands now, the deed carries the row or nobody does
++            persons = {str(p.get("person") or "") for p in who}
++            if _row_deeds(r) - set(SR.MOVE_QUIET) and cam.get("size") == "room" and str(cam.get("on") or "") in persons:
++                cam["size"] = "whole"      # an acting figure fills at least half the picture; a room shot on nobody shows the place and stands
++        elif cam.get("move") not in (None, "", "still") and not _row_moves(r):
++            cam["move"] = "still"
++        prev = _effective_deed(r)
++    return out
++
++
++def move_faults(rows, lines, clock=None):
++    """What the rows' move law still finds after the mend, each 'row i: why' (count_faults carries them;
++    the mend above is what fixes them). [] with the switch off."""
++    if not MV.on(): return []
++    clock = _clock(lines, clock)
++    try: d = CW.lengths(rows, lines, clock)
++    except Exception: d = [2.0] * len(rows)
++    out, prev = [], ""
++    for i, r in enumerate(rows or []):
++        if not isinstance(r, dict) or r.get("kind") == "insert": continue
++        who = [p for p in r.get("who") or [] if isinstance(p, dict)]
++        cam = r.get("camera") if isinstance(r.get("camera"), dict) else {}
++        if who and d[i] > 1.2 and _quiet(r):
++            out.append(f"row {i}: only stands, sits or talks for {d[i]:.1f} s: give a deed that fits its words (whole arm or whole body), or the speaker gestures every 1.2 s")
++        eff = _effective_deed(r)
++        if who and eff and eff == prev:
++            out.append(f"row {i}: the same deed as row {i - 1} ({eff}): neighbours never carry the same deed")
++        if eff: prev = eff
++        if cam.get("move") not in (None, "", "still") and _quiet(r) and not _row_moves(r):
++            out.append(f"row {i}: only the camera moves")
++        persons = {str(p.get("person") or "") for p in who}
++        if _row_deeds(r) - set(SR.MOVE_QUIET) and cam.get("size") == "room" and str(cam.get("on") or "") in persons:
++            out.append(f"row {i}: the acting figure fills under half the picture (a room shot): bring the camera nearer, unless the row shows the place")
++    return out
++
++
+ # ------------------------------------------------------------------ after the voice: the same mends on the real clock
+ def _off(rows, lines, clock): return bool(off_why(rows, lines, clock))
+ 
+@@ -1035,7 +1233,7 @@ def measure(rows, lines, spine, rooms, clock):
+     if not rows or not clock.get("words") or not _off(rows, lines, clock): return rows
+     new = fill(rows, lines, rooms, clock)
+     new = carry(plates(new, lines, clock), lines, spine, rooms)
+-    new = settle(close(stills(new, lines, clock), lines, clock))
++    new = settle(close(stills(move_mend(new, lines, clock), lines, clock), lines, clock))      # the move law on the real clock too, before anything is drawn
+     new = put_find(settle(shown(new, lines, rooms)), spine, rooms)
+     for i in bare_early(new, lines, clock): new[i] = stand_in(new[i]["line"], new[i]["word"], lines, rooms, new[i])
+     new = settle(new)
+@@ -1084,7 +1282,7 @@ def run(spine, lines, chapters, book, purse, ask):
+     rooms = rooms_step(lines, purse, ask, book)
+     notes = []; rows = settle(_order(shots_step(lines, spine, rooms, purse, ask, book, notes), lines, rooms))
+     rows = plates(rows, lines)      # an insert row a writer still gave is a plate from here on, before any mend draws
+-    rows = settle(close(stills(carry(fill(rows, lines, rooms), lines, spine, rooms), lines), lines))
++    rows = settle(close(stills(move_mend(carry(fill(rows, lines, rooms), lines, spine, rooms), lines), lines), lines))      # the move law (27 Dec 2026): deeds and cameras mended by code before anything is drawn
+     rows = put_find(settle(shown(rows, lines, rooms)), spine, rooms)
+     wet = [r for r in rows if r["light"] == "rain" and "rain" not in SR.catalogue()[r["set"]]["lights"]]      # street and square hold K.rain as a list, which the drawer would call
+     for r in wet: r["light"] = "day"
