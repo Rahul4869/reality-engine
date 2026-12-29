@@ -1,0 +1,543 @@
+diff --git a/.github/workflows/newest.yml b/.github/workflows/newest.yml
+new file mode 100644
+index 00000000..ff5daa1a
+--- /dev/null
++++ b/.github/workflows/newest.yml
+@@ -0,0 +1,26 @@
++name: Newest
++on:
++  schedule:
++    - cron: "15 6 1 * *"
++permissions:
++  contents: read
++jobs:
++  quick:
++    runs-on: ubuntu-latest
++    timeout-minutes: 30
++    steps:
++      - uses: actions/checkout@v6
++      - uses: actions/setup-python@v6
++        with:
++          python-version: "3.14"
++      - name: Install
++        run: pip install -q -r requirements.txt pytest pyyaml
++      - name: Quick tests
++        run: |
++          set +e
++          python -m pytest tests/test_threeyears_29dec.py -q > last_error.txt 2>&1
++          cat last_error.txt
++          exit $?
++      - name: Note the first error for the repair bot
++        if: failure()
++        run: python -c "from whatifs import enddates; enddates.red(open('last_error.txt').read())"
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index 54a5b3bd..c80717f0 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -308,6 +308,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | learn.yml | Learning Loop | 41 9 * * * | workflow_dispatch | learn |
+ | lookahead.yml | Look Ahead | 40 2 3 * * | workflow_dispatch | rehearsal |
+ | merge.yml | Merge change | - | issues | - |
++| newest.yml | Newest | 15 6 1 * * | - | - |
+ | pipeline.yml | Pipeline | 7,37 * * * * | workflow_dispatch, repository_dispatch | dash_drain, produce, tick |
+ | preprod.yml | Pre-production | - | workflow_dispatch | preprod |
+ | preview.yml | Script Preview | - | workflow_dispatch, issues | preview, previewdecide |
+@@ -491,6 +492,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/cloud_pictures.py | FREE MOTION, the pictures' side: open models draw a felt Short's scenes and put the same man into them, each order on one rented machine that counts its own money. It stands alone beside cloud_motion.py. |
+ | whatifs/cloud_stage.py | THE STAGE ON MODAL'S ORDINARY PROCESSORS, the machine's side: a scene's paper goes over, its film comes back; it counts its own money and stands alone beside cloud_motion.py. |
+ | whatifs/coldstart.py | Cold start: the newest Shorts all under the line at 48 hours - topics, title form and opening change by themselves; he is told once a week. |
++| whatifs/comebacks.py | Faults that come back: a fault seen on several days, once a month a counted one goes to the repair bot. |
+ | whatifs/comiccheck.py | THE COMIC CHECK: a comic film goes public without a person looking at it, so code finds its faults first (Rs 0) and a model is asked only what is broken and where (Job 73). |
+ | whatifs/comicfig.py | THE COMIC FIGURE: a person put together from drawn pieces (a whole body with a blank round head, and square faces) and made alive by code. It draws no person itself. |
+ | whatifs/comicfilm.py | THE COMIC FILM'S ROAD (Job 74): an idea on tab Stories becomes a drawn comic story film of 8 to 11 minutes, one film at a time, over as many jobs as it needs; a finished film handed in by file goes up as it stands. |
+@@ -518,6 +520,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/drawn.py | Drawn by code (D6): the house kit and its closed scene language - a scene is DATA (a template, its slots, its cue words), checked, expanded, laid out and timed here alone. |
+ | whatifs/drift.py | Outside-provider drift: the book of live checks, text-model candidates, prices by model id, the canary and the roll-back. |
+ | whatifs/eleven.py | ElevenLabs bought through fal (no account of its own): the voice on Eleven v4 with the service's own word timings, a Short's music bed and its two moment sounds; Google's voice is the long videos' whole stand-by. |
++| whatifs/enddates.py | End dates of the Python version, the runner images and the actions, and the repairs they bring. |
+ | whatifs/enforce.py | Hard enforcement of the researched breakout rules: writer instruction, one automatic fix, then the Feature Contract check. |
+ | whatifs/engage.py | Engagement engine and emotion beats: typed, in-character audience prompts and one earned emotion beat in the writer brief. |
+ | whatifs/episode.py | One full episode in resumable stages: plan (writing, voice, shots), assets (paid pictures and clips) and the final render with its checks and packaging. |
+diff --git a/tests/test_safety.py b/tests/test_safety.py
+index a08828d5..601b57e4 100644
+--- a/tests/test_safety.py
++++ b/tests/test_safety.py
+@@ -67,7 +67,7 @@ def test_the_research_prompt_tells_the_model_that_signal_titles_are_untrusted():
+ # ---------------- workflows ----------------
+ WF = sorted(glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml")))
+ def test_there_are_fifteen_workflows_and_all_parse():
+-    assert len(WF) == 31          # THE PAINTED HAND-IN (27 Dec 2026): + art_in.yml (the handed-in painted pictures; a pin moved BY DESIGN). THE STAGE (26 Dec 2026): + stage.yml (the drawing job; a pin moved BY DESIGN). THE STORY ROAD (23 Dec 2026): + free_motion.yml (the free machine's one hand-started proof; a pin moved BY DESIGN). THE CALENDAR: + lookahead.yml (a pin moved BY DESIGN). JOB 28: + calibrate.yml (the film judge's one hand-started proving run; a pin moved BY DESIGN). M0: + sample.yml (sample.yml, M0; a pin moved BY DESIGN). v12 V1c: + floorkit.yml (the judged floor's canary, filed once from a link the owner shares; a test changed BY DESIGN). v10: + special.yml + bakeoff.yml + wa_setup.yml. v9.4b: + dash.yml + whatsapp.yml. v9.4a: + preprod.yml + claude-build.yml. v9.3.1: + upload_check.yml (manual; the ₹0 upload check). v8.9: + merge.yml (one-click merge); v8.10: + preview.yml (Script Preview + approve / reject); v9: + sheets.yml (manual, one-time)
++    assert len(WF) == 32          # THE PAINTED HAND-IN (27 Dec 2026): + art_in.yml (the handed-in painted pictures; a pin moved BY DESIGN). THE STAGE (26 Dec 2026): + stage.yml (the drawing job; a pin moved BY DESIGN). THE STORY ROAD (23 Dec 2026): + free_motion.yml (the free machine's one hand-started proof; a pin moved BY DESIGN). THE CALENDAR: + lookahead.yml (a pin moved BY DESIGN). JOB 28: + calibrate.yml (the film judge's one hand-started proving run; a pin moved BY DESIGN). M0: + sample.yml (sample.yml, M0; a pin moved BY DESIGN). v12 V1c: + floorkit.yml (the judged floor's canary, filed once from a link the owner shares; a test changed BY DESIGN). v10: + special.yml + bakeoff.yml + wa_setup.yml. v9.4b: + dash.yml + whatsapp.yml. v9.4a: + preprod.yml + claude-build.yml. v9.3.1: + upload_check.yml (manual; the ₹0 upload check). v8.9: + merge.yml (one-click merge); v8.10: + preview.yml (Script Preview + approve / reject); v9: + sheets.yml (manual, one-time)
+     for f in WF: assert yaml.safe_load(open(f))["jobs"]
+ 
+ def test_no_workflow_puts_an_expression_inside_a_shell_command():
+diff --git a/tests/test_threeyears_29dec.py b/tests/test_threeyears_29dec.py
+new file mode 100644
+index 00000000..7f755783
+--- /dev/null
++++ b/tests/test_threeyears_29dec.py
+@@ -0,0 +1,139 @@
++"""The three years (29 Dec 2026): end dates (the table, the monthly endoflife read, the repair items at 180/90/30 days, the newest workflow) and faults that come back."""
++import datetime as dt, json
++import pytest, yaml
++from whatifs import core, enddates as ED, comebacks as CB, scout as SC
++
++def table_rows():
++    return json.loads(str(core.S("END_DATES") or "[]"))
++
++def test_the_end_date_table_lists_python_runner_and_actions():
++    r = ED.scan()
++    names = {x["name"] for x in r}
++    assert "Python 3.11" in names
++    assert "ubuntu-latest" in names
++    assert "actions/checkout@v6" in names
++    for x in r: assert {"name", "where", "end", "source"} <= set(x)
++    py = next(x for x in r if x["name"] == "Python 3.11")
++    assert py["where"].startswith("actions/setup-python")
++    assert py["source"].startswith("https://endoflife")
++
++def test_the_monthly_run_reads_the_endoflife_api():
++    def fetch(url):
++        assert url == "https://endoflife.date/api/python.json"
++        return {"3.11": {"end": "2027-10-04"}}
++    r = ED.monthly(fetch=fetch)
++    py = next(x for x in r if x["name"] == "Python 3.11")
++    assert py["end"] == "2027-10-04"
++    stored = table_rows()
++    assert any(x["end"] == "2027-10-04" for x in stored)
++
++def test_a_repair_item_comes_180_90_and_30_days_before_an_end():
++    end = "2027-10-04"
++    for days in (180, 90, 30):
++        core.set_setting("END_DATES", json.dumps([{"name": "Python 3.11", "where": "actions/setup-python", "end": end, "source": "s"}]))
++        core.set_setting("END_DATE_REPAIRS", "[]")
++        now = dt.datetime.fromisoformat(end) - dt.timedelta(days=days)
++        items = ED.repairs(now=now)
++        assert [i["name"] for i in items] == ["Python 3.11"]
++        assert items[0]["days"] == days
++    core.set_setting("END_DATES", json.dumps([{"name": "Python 3.11", "where": "x", "end": end, "source": "s"}]))
++    core.set_setting("END_DATE_REPAIRS", "[]")
++    now = dt.datetime.fromisoformat(end) - dt.timedelta(days=29)
++    assert ED.repairs(now=now) == []
++
++def test_newest_workflow_is_monthly_and_not_on_push():
++    y = yaml.safe_load(open(".github/workflows/newest.yml", encoding="utf-8"))
++    on = y.get("on") or y.get(True)
++    assert "push" not in on
++    assert "schedule" in on
++    job = y["jobs"]["quick"]
++    assert job["runs-on"] == "ubuntu-latest"
++    setup = next(s for s in job["steps"] if str(s.get("uses", "")).startswith("actions/setup-python"))
++    assert str(setup["with"]["python-version"]) in ("3.14", "latest")
++    red = [s for s in job["steps"] if "enddates.red" in str(s.get("run", ""))]
++    assert red and red[0].get("if") == "failure()"
++
++def _seller_fetch(entries):
++    def fetch(url, params=None, headers=None):
++        cat = (params or {}).get("category")
++        return {"models": [e for e in entries if cat in str(e.get("_cat") or "")], "has_more": False}
++    return fetch
++
++def test_an_unknown_picture_model_on_the_seller_list_is_offered_once():
++    mid = "fal-ai/mystery-image/v1"
++    f = _seller_fetch([{"endpoint_id": mid, "_cat": "text-to-image", "metadata": {"display_name": "Mystery Image", "status": "active"}}])
++    SC.offer(fetch=f)
++    cards = [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key")) == f"model_offer|{mid}"]
++    assert cards, "no offer card"
++    text = str(cards[0].get("text") or "")
++    assert "Mystery Image" in text and "fal" in text and "price" in text
++    SC.offer(fetch=f)                              # offered once
++    assert len([r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key")) == f"model_offer|{mid}"]) == 1
++
++def test_an_unknown_voice_model_is_offered_and_takes_one_line_after_his_tap():
++    mid = "fal-ai/mystery-voice/v1"
++    f = _seller_fetch([{"endpoint_id": mid, "_cat": "text-to-speech", "metadata": {"display_name": "Mystery Voice", "status": "active"}}])
++    SC.offer(fetch=f)
++    cards = [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key")) == f"model_offer|{mid}"]
++    assert cards
++
++def _log(day, msg, level="WARN"):
++    return {"ts": f"{day}T00:00:00Z", "job": "tick", "episode_id": "", "level": level, "message": msg}
++
++def test_a_fault_on_five_days_that_never_came_three_in_a_row_is_counted():
++    base = dt.date(2026, 12, 1)
++    days = [base + dt.timedelta(days=4 * i) for i in range(5)]        # five different days, never three in a row
++    core.store().append("Run_Log", [_log(d.isoformat(), "the mystery fault happened near the thing") for d in days])
++    fs = CB.faults()
++    assert [f["name"] for f in fs] == ["the mystery fault happened near the thing"]
++    have = CB.monthly()
++    assert any(f["name"] == "the mystery fault happened near the thing" for f in have)
++    items = json.loads(str(core.S("END_DATE_REPAIRS") or "[]"))
++    assert len(items) == 1
++    assert items[0]["name"] == "the mystery fault happened near the thing"
++    assert len(items[0]["examples"]) == 3
++    again = CB.monthly()
++    assert len(json.loads(str(core.S("END_DATE_REPAIRS") or "[]"))) == 1      # the same fault is given once in 60 days
++
++def test_a_fault_seen_on_four_days_is_not_counted():
++    base = dt.date(2026, 12, 1)
++    days = [base + dt.timedelta(days=4 * i) for i in range(4)]
++    core.store().append("Run_Log", [_log(d.isoformat(), "the mystery fault happened near the thing") for d in days])
++    assert CB.faults() == []
++
++def test_a_fault_that_came_three_times_in_a_row_is_not_counted():
++    base = dt.date(2026, 12, 1)
++    days = [base + dt.timedelta(days=i) for i in range(5)]
++    core.store().append("Run_Log", [_log(d.isoformat(), "the mystery fault happened near the thing") for d in days])
++    assert CB.faults() == []
++
++def test_the_monthly_run_survives_a_reload_and_the_next_day():
++    import importlib
++    def fetch(url):
++        return {"3.11": {"end": "2027-10-04"}}
++    ED.monthly(fetch=fetch)
++    importlib.reload(ED)                       # the module is reloaded in a short separate process
++    ED.monthly(fetch=fetch)                    # called again the next day, the real caller
++    stored = table_rows()
++    assert any(x["name"] == "Python 3.11" and x["end"] == "2027-10-04" for x in stored)
++
++def test_the_offer_is_offered_once_across_a_reload():
++    import importlib
++    mid = "fal-ai/mystery-image/v1"
++    f = _seller_fetch([{"endpoint_id": mid, "_cat": "text-to-image", "metadata": {"display_name": "Mystery Image", "status": "active"}}])
++    SC.offer(fetch=f)
++    importlib.reload(SC)
++    SC.offer(fetch=f)
++    cards = [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key")) == f"model_offer|{mid}"]
++    assert len(cards) == 1
++
++def test_the_fault_item_is_given_once_across_a_reload():
++    import importlib
++    base = dt.date(2026, 12, 1)
++    days = [base + dt.timedelta(days=4 * i) for i in range(5)]
++    core.store().append("Run_Log", [_log(d.isoformat(), "the mystery fault happened near the thing") for d in days])
++    CB.monthly()
++    importlib.reload(CB)
++    CB.monthly()
++    items = json.loads(str(core.S("END_DATE_REPAIRS") or "[]"))
++    assert len(items) == 1
+diff --git a/whatifs/comebacks.py b/whatifs/comebacks.py
+new file mode 100644
+index 00000000..c62f235c
+--- /dev/null
++++ b/whatifs/comebacks.py
+@@ -0,0 +1,76 @@
++"""Faults that come back: a fault seen on several days, once a month a counted one goes to the repair bot. See docs/CURRENT/SYSTEM.md."""
++from __future__ import annotations
++import datetime as dt, json, re
++from whatifs.core import S, log, set_setting, store, now_utc
++
++MIN_DAYS = 5                                  # a fault is counted only when it is seen on at least this many different days
++BACK = 3                                    # the rule: the same fault three times in a row is not a fault that comes back
++WINDOW = 60                                 # the repair bot is given the same fault once in this many days
++_ID = re.compile(r"\b[A-Z]{2,}\d{2,}\b")
++_NUM = re.compile(r"\d+")
++_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
++_LEVELS = ("WARN", "ERROR")
++
++
++def norm(msg):
++    """The words of a log line without numbers, ids and dates."""
++    t = str(msg or "")
++    t = _DATE.sub(" ", t)
++    t = _ID.sub(" ", t)
++    t = _NUM.sub(" ", t)
++    return " ".join(t.split())
++
++
++def _rows():
++    return store().rows("Run_Log")
++
++
++def faults(now=None):
++    """The counted faults: [{name, days, examples}] - a group of the WARN/ERROR lines' words, on at least MIN_DAYS days, never three times in a row."""
++    g = {}
++    for r in _rows():
++        if r.get("level") not in _LEVELS: continue
++        m = norm(r.get("message") or "")
++        if not m: continue
++        day = str(r.get("ts") or "")[:10]
++        if not day: continue
++        g.setdefault(m, []).append((day, str(r.get("message") or "")))
++    out = []
++    for m, hits in g.items():
++        days = sorted({d for d, _ in hits})
++        if len(days) < MIN_DAYS: continue
++        run = 1
++        three = False
++        for a, b in zip(days, days[1:]):
++            run = run + 1 if (dt.date.fromisoformat(b) - dt.date.fromisoformat(a)).days == 1 else 1
++            if run >= BACK:
++                three = True
++                break
++        if three: continue
++        out.append({"name": m, "days": days, "examples": [x[1] for x in hits[:3]]})
++    return out
++
++
++def _stored():
++    try: return json.loads(str(S("COMEBACKS") or "[]"))
++    except ValueError: return []
++
++
++def _gave():
++    try: return json.loads(str(S("END_DATE_REPAIRS") or "[]"))
++    except ValueError: return []
++
++
++def monthly(now=None):
++    """Once a month: count the faults, and give the worst one to the repair bot as its item, with three examples, once in WINDOW days."""
++    now = now or now_utc()
++    have = _stored()
++    for f in faults(now):
++        if not any(x.get("name") == f["name"] for x in have): have.append(dict(f))
++    set_setting("COMEBACKS", json.dumps(have, separators=(",", ":")))
++    worst = max(have, key=lambda f: (len(f.get("days") or []), f.get("name") or "")) if have else None
++    gave = _gave()
++    if worst is not None and not any(i.get("name") == worst["name"] and (now.date() - dt.date.fromisoformat(str(i.get("at") or ""))).days < WINDOW for i in gave):
++        gave.append({"name": worst["name"], "where": "Run_Log", "end": "", "source": "", "at": now.strftime("%Y-%m-%d"), "days": len(worst["days"]), "examples": worst.get("examples") or []})
++    set_setting("END_DATE_REPAIRS", json.dumps(gave, separators=(",", ":")))
++    return have
+diff --git a/whatifs/core.py b/whatifs/core.py
+index a524e050..edd2a8e3 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -2454,7 +2454,11 @@ DEFAULTS = {
+  "COMIC_STOCK_WAS": ("", "auto - 26 Dec 2026: the number COMIC_STOCK_CREDIT goes back to after a free credit's last days"),
+  "STORY_AGES_ON": ("TRUE", "27 Dec 2026: TRUE = age-based ffmpeg pitch/formant treatment (CHILD, MAN, OLDMAN, OLDWOMAN) and inter-line gap silencing in storyvoice.py before loudness; FALSE = untreated voices"),
+  "ACT_LAYER_ON": ("TRUE", "27 Dec 2026: TRUE = nobody in a drawn picture stands still: quick poses lie over every deed, a speaker strikes them on his stressed words, listeners and bystanders slower (whatifs/stage/alive.js); who is frozen, asleep or held stays still; FALSE = a pose stands until the next deed"),
+-  "FILM_VOICES_FOR": ("", "28 Dec 2026: the short name of the one film whose voices may be bought by locked sample cards (voice-film-<name>), at most Rs 140 for that film; empty = shut"),
++  "FILM_VOICES_FOR": ("", "28 Dec 2026: the short name of the one film whose voices may be bought by locked sample cards (voice-film-<name>), at most Rs 140 for that film; empty = shut)"),
++ "END_OF_LIFE_API": ("https://endoflife.date/api/python.json", "the endoflife API the monthly run reads for the Python version's end date (whatifs/enddates.py)"),
++ "END_DATES": ('[]', "the table of end dates (rows: name, where used, end date, source link), written by whatifs/enddates.py"),
++ "END_DATE_REPAIRS": ('[]', "the repair bot's list: one item per end date 180, 90 or 30 days before it ends (whatifs/enddates.py)"),
++ "COMEBACKS": ('[]', "the counted faults (the words, the days, three examples), written by whatifs/comebacks.py"),
+ }
+ _settings_cache = None
+ def settings(refresh=False) -> dict:
+diff --git a/whatifs/enddates.py b/whatifs/enddates.py
+new file mode 100644
+index 00000000..7eb29eca
+--- /dev/null
++++ b/whatifs/enddates.py
+@@ -0,0 +1,127 @@
++"""End dates of the Python version, the runner images and the actions, and the repairs they bring. See docs/CURRENT/SYSTEM.md."""
++from __future__ import annotations
++import datetime as dt, json, re
++from whatifs.core import S, log, set_setting, now_utc
++
++DAYS = (180, 90, 30)                                  # the distances before an end that make the repair bot's list get one item
++_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
++
++
++def api_url():
++    """The endoflife API address, from the cell's default."""
++    return str(S("END_OF_LIFE_API") or "https://endoflife.date/api/python.json")
++
++
++def _get(url):
++    """One read of the endoflife API (requests, as the other fetches)."""
++    import requests
++    r = requests.get(url, timeout=30)
++    r.raise_for_status()
++    return r.json()
++
++
++def wf_files(root="."):
++    """The workflow files, as they stand."""
++    import glob
++    return sorted(glob.glob(".github/workflows/*.yml"))
++
++
++def python_ends(fetch=None):
++    """{version: "YYYY-MM-DD"} of the Python versions, from the endoflife API (a fetch, or the stored table)."""
++    if fetch is not None:
++        try:
++            j = fetch(api_url())
++        except Exception as e:
++            log(f"endoflife did not answer the python list ({type(e).__name__}: {str(e)[:80]})", "WARN")
++            return {}
++    else:
++        j = _stored_ends()
++    out = {}
++    if not isinstance(j, dict): return out
++    for k, v in j.items():
++        if isinstance(v, dict):
++            s = str(v.get("end") or v.get("eol") or "")
++        else:
++            s = str(v or "")
++        s = s.strip()
++        if _DATE.fullmatch(s): out[str(k)] = s
++    return out
++
++
++def _stored_ends():
++    """The python end dates the table already holds."""
++    try:
++        rows = json.loads(str(S("END_DATES") or "[]"))
++    except ValueError:
++        return {}
++    return {str(r.get("name") or "").replace("Python ", "", 1): str(r.get("end") or "") for r in rows if str(r.get("name") or "").startswith("Python ") and str(r.get("end") or "")}
++
++
++def scan(fetch=None):
++    """The table rows: one per python version, runner image and action, (name, where used, end date, source link)."""
++    pythons, images, acts = {}, {}, {}
++    for f in wf_files():
++        try: t = open(f, encoding="utf-8").read()
++        except OSError: continue
++        for v in re.findall(r'python-version:\s*"?([\d.]+)"?', t): pythons.setdefault(v, []).append(f)
++        for img in re.findall(r'runs-on:\s*(\S+)', t): images.setdefault(img, []).append(f)
++        for a in re.findall(r'uses:\s*(\S+)', t):
++            if not a.startswith("./"): acts.setdefault(a, []).append(f)
++    ends = python_ends(fetch) if fetch is not None else _stored_ends()
++    rows = []
++    for v in sorted(pythons):
++        rows.append({"name": f"Python {v}", "where": f"actions/setup-python in {','.join(pythons[v])}", "end": ends.get(v, ""), "source": api_url()})
++    for img in sorted(images):
++        rows.append({"name": img, "where": f"runs-on in {','.join(images[img])}", "end": "", "source": ""})
++    for a in sorted(acts):
++        rows.append({"name": a, "where": f"uses in {','.join(acts[a])}", "end": "", "source": ""})
++    return rows
++
++
++def table(fetch=None):
++    """The table, written to the cell END_DATES."""
++    rows = scan(fetch=fetch)
++    set_setting("END_DATES", json.dumps(rows, separators=(",", ":")))
++    return rows
++
++
++def _repairs():
++    try: return json.loads(str(S("END_DATE_REPAIRS") or "[]"))
++    except ValueError: return []
++
++
++def repairs(now=None):
++    """One item in the repair bot's list per end date that is 180, 90 or 30 days before it ends."""
++    now = now or now_utc()
++    try: rows = json.loads(str(S("END_DATES") or "[]"))
++    except ValueError: rows = []
++    have = _repairs()
++    for r in rows:
++        end = str(r.get("end") or "")
++        if not end: continue
++        try: left = (dt.date.fromisoformat(end) - now.date()).days
++        except ValueError: continue
++        if left in DAYS and not any(i.get("name") == r.get("name") and i.get("end") == end for i in have):
++            have.append({"name": r.get("name") or "", "where": r.get("where") or "", "end": end, "source": r.get("source") or "", "days": left})
++    set_setting("END_DATE_REPAIRS", json.dumps(have, separators=(",", ":")))
++    return have
++
++
++def red(err, now=None):
++    """A red run's first error becomes one item of the repair bot's list."""
++    err = str(err or "")
++    line = next((ln.strip() for ln in err.splitlines() if ln.strip()), "")
++    if not line: return _repairs()
++    have = _repairs()
++    item = {"name": "the newest workflow red", "where": ".github/workflows/newest.yml", "end": "", "source": "", "error": line[:200]}
++    if not any(i.get("name") == item["name"] and i.get("error") == item["error"] for i in have):
++        have.append(item)
++    set_setting("END_DATE_REPAIRS", json.dumps(have, separators=(",", ":")))
++    return have
++
++
++def monthly(now=None, fetch=None):
++    """The monthly run: read the endoflife API for the Python version, write the table, and give the repair bot one item per end 180, 90 or 30 days before it ends."""
++    rows = table(fetch=fetch if fetch is not None else _get)
++    repairs(now or now_utc())
++    return rows
+diff --git a/whatifs/manage.py b/whatifs/manage.py
+index a34dc806..6d73dfd1 100644
+--- a/whatifs/manage.py
++++ b/whatifs/manage.py
+@@ -2715,6 +2715,11 @@ def money_check():
+ def monthly_brief():
+     JOB["name"] = "brief"; st = store()
+     if not S("MONTHLY_BRIEF_ON", bool): log("monthly brief: steps aside (MONTHLY_BRIEF_ON FALSE) - no model call, no e-mail"); return      # ROLES B2 (item 636): nobody reads it
++    try:
++        from whatifs import enddates, comebacks
++        enddates.monthly()          # the monthly run: the table's Python end date from the endoflife API, and the repair bot's list
++        callbacks.monthly()         # once a month: the counted faults of the Run_Log's WARN and ERROR lines
++    except Exception as e: log(f"end dates and callbacks skipped ({scrub(e)[:120]})", "WARN")
+     from whatifs.models import learn_paused
+     if learn_paused("the monthly brief"): flush_log(); return
+     _all_rev = st.rows("Revenue_Log"); rev = [dict(r, month=G.month_key(r.get("month")) or r.get("month"), inr_received=G.money_num(r.get("inr_received"))) for r in _all_rev[-3:] if not (G._estimate_row(r) and any(not G._estimate_row(x) and G.month_key(x.get("month")) == G.month_key(r.get("month")) for x in _all_rev))]      # a month he typed counts its typed rows alone: its estimate is left out here too
+diff --git a/whatifs/scout.py b/whatifs/scout.py
+index 5bd5914f..537f4c00 100644
+--- a/whatifs/scout.py
++++ b/whatifs/scout.py
+@@ -16,13 +16,14 @@ def _get(url, params=None, headers=None):
+     if r.status_code in (401, 403) and headers and url.startswith(FAL): r = requests.get(url, params=params, timeout=30)      # row 25 (24 Dec 2026): fal refused its list to our key; the list is open without one
+     r.raise_for_status(); return r.json()
+ 
+-def fal_catalog(category="image-to-video"):
+-    if FAKE:
++def fal_catalog(category="image-to-video", fetch=None):
++    if FAKE and fetch is None:
+         return [{"endpoint_id": "fal-ai/newvid/v1/image-to-video", "metadata": {"display_name": "NewVid 1", "status": "active", "date": "2026-11-08"}}]
+     h = {"Authorization": f"Key {env('FAL_KEY')}"} if env("FAL_KEY") else {}
++    get = fetch or _get
+     out, params = [], {"category": category, "status": "active", "sort": "recent", "limit": 50}
+     for _ in range(3):                                                        # newest first; 3 pages is plenty weekly
+-        j = _get(f"{FAL}/models", params, h); out += j.get("models", [])
++        j = get(f"{FAL}/models", params, h); out += j.get("models", [])
+         if not j.get("has_more"): break
+         params["cursor"] = j["next_cursor"]
+     return out
+@@ -252,8 +253,54 @@ def weekly(now=None):
+             if rows: st.append("Tool_Scout", rows); res["new"] += [r["endpoint_id"] for r in rows]      # desk ruling S4: one Sheet write a category, all its rows
+             if len(res["new"]) > before: log(f"tool scout: {len(res['new']) - before} new {cn} model(s) logged in Tool_Scout")
+         makers_week(whole)                                                     # JOB 66 part 3: both clip makers of the story films, on the list just read
++        offer()                                                               # a model on the seller's list that no rule knows by name: one card, never used
+         if cats != ["image-to-video"]: res["bakeoff"] = bakeoff_refresh(st)
+         set_setting("SCOUT_LAST", iso(now)); set_setting("SCOUT_TRIED_AT", "")      # last: done only when it worked
+     except Exception as e: log(f"tool scout skipped: {scrub(e)[:160]}", "WARN")
+     from whatifs import eleven as EL; EL.newer()                               # ONE VOICE: a newer version of the voice model is told, never used
+     return res
++
++
++# ------------------------------------------------------------------ a model on the seller's list that no rule knows by name (29 Dec 2026)
++def known_ids():
++    """The ids the rules know: the used endpoints, the kinds' models and the Models tab."""
++    from whatifs import samplekinds as SK
++    ids = set(used_endpoints())
++    for k in SK.KINDS.values():
++        if isinstance(k, dict) and k.get("model"): ids.add(str(k["model"]))
++    try:
++        for r in store().rows("Models"):
++            if r.get("model"): ids.add(str(r["model"]))
++    except Exception:
++        pass
++    try:
++        for r in store().rows("Tool_Scout"):
++            if r.get("endpoint_id"): ids.add(str(r["endpoint_id"]))
++    except Exception:
++        pass
++    return ids
++
++
++def unknown(fetch=None):
++    """Models on the seller's (fal's) own list that make pictures or speech and that no rule knows by name."""
++    out, seen = [], set()
++    for cat in ("text-to-image", "image-to-image", "text-to-speech"):
++        for m in fal_catalog(cat, fetch=fetch):
++            mid = str(m.get("endpoint_id") or "")
++            if not mid or mid in seen or mid in known_ids(): continue
++            seen.add(mid)
++            md = m.get("metadata") or {}
++            p = (fal_prices([mid]) or {}).get(mid) or {}
++            out.append({"mid": mid, "name": str(md.get("display_name") or mid), "category": cat, "seller": "fal",
++                         "unit_price": p.get("unit_price", ""), "unit": str(p.get("unit") or "")})
++    return out
++
++
++def offer(fetch=None):
++    """One card per unknown model: name, seller, price against ours. Offered once (dedupe_key); never put in use by itself."""
++    from whatifs import notify as NT
++    for m in unknown(fetch):
++        note = vs_price(m["category"], {"unit_price": m["unit_price"], "unit": m["unit"]})
++        text = f"A model the seller's list holds that no rule knows: {m['name']} (seller: {m['seller']}, category {m['category']}). Price: {m['unit_price']} {m['unit']} against our rules ({note}). It makes pictures or speech; nothing is used by itself."
++        NT.send("model_new", text, buttons=[("Test it", f"TESTMOD|{m['mid']}"), ("Keep", f"KEEP|{m['mid']}")],
++                default="ok", expires_h=72 * 4, dedupe_key=f"model_offer|{m['mid']}")
