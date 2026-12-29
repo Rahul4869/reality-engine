@@ -5,6 +5,9 @@
 import json, math, os, sys
 import cv2, numpy as np
 
+LOST = set()      # the pieces a machine had to leave out, each named once
+from whatifs import paintband as PB
+
 FAST = True        # the fast drawing: a warp only in the box where a layer can show (and, with fields, only where something moves), fixed-point maps (cv2.convertMaps) kept per layer and re-used on a redraw, a still layer drawn once while its places repeat, blurs at quarter size. False = the old full-frame drawing below, kept as its measure (tests/test_paintfast_28dec.py compares the two)
 _GRID = {}
 
@@ -229,6 +232,304 @@ class Layer:
         return im
 
 
+
+def _force_cell(name, default, kind):
+    """One Settings cell of the force, or its safe default when the sheet cannot be reached."""
+    try:
+        from whatifs.core import S
+        return kind(S(name, kind))
+    except Exception:
+        return default
+
+
+def _raw_picture(p, folder):
+    """One force picture as an unpremultiplied RGBA float array in 0..255."""
+    if isinstance(p, np.ndarray):
+        m = np.asarray(p, np.float32)
+        if m.ndim == 2: m = np.dstack([m, m, m, np.full(m.shape, 255, np.float32)])
+        elif m.shape[2] == 3: m = np.dstack([m, np.full(m.shape[:2], 255, np.float32)])
+        if m.size and float(np.nanmax(m)) <= 1.0: m = m * 255.0
+        return np.ascontiguousarray(np.clip(m, 0, 255).astype(np.float32))
+    q = str(p or "")
+    if not q: raise ValueError("a force picture has no path")
+    path = q if os.path.isabs(q) else os.path.join(folder, q)
+    m = cv2.imread(path, cv2.IMREAD_UNCHANGED)
+    if m is None: raise ValueError(f"no picture {p}")
+    m = m.astype(np.float32)
+    if m.ndim == 2: m = np.dstack([m, m, m, np.full(m.shape, 255, np.float32)])
+    elif m.shape[2] == 3: m = np.dstack([m, np.full(m.shape[:2], 255, np.float32)])
+    return np.ascontiguousarray(m)
+
+
+def _force_lit(raw):
+    """The same painted body, lit from inside so its middle burns brighter than its edge."""
+    out = raw.copy(); out[..., :3] = np.clip(out[..., :3] * 1.45 + 38.0, 0, 255); return out
+
+
+HIT_WIDER = 1.33
+
+
+class Force:
+    """An unseen force: its front, lit body, rushing close-up and shouted word along a path."""
+
+    def __init__(self, L, folder, w=1920, h=1080):
+        self.L = dict(L); self.folder = folder
+        num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+        pics = self.L.get("pics") if isinstance(self.L.get("pics"), dict) else {}
+        raw = {str(k): _raw_picture(v, folder) for k, v in pics.items() if v is not None}
+        if "front" not in raw and self.L.get("pic") is not None:
+            raw["front"] = _raw_picture(self.L["pic"], folder)
+        if "front" not in raw: raise ValueError("a force layer has no front picture")
+        if "body" not in raw: raw["body"] = raw["front"]
+        self.raw = raw
+        self.lit = _force_lit(raw["body"])
+        self.close = raw.get("close")
+        self.word = raw.get("word")
+        path = self.L.get("path") if isinstance(self.L.get("path"), list) else []
+        pts = []
+        for p in path:
+            if isinstance(p, (list, tuple)) and len(p) >= 2 and num(p[0]) and num(p[1]):
+                pts.append([float(p[0]), float(p[1]), float(p[2]) if len(p) >= 3 and num(p[2]) and float(p[2]) > 0 else .3])
+        self.path = pts if len(pts) >= 2 else [[.1, .5, .3], [.9, .5, .3]]
+        go = self.L.get("go")
+        if isinstance(go, (list, tuple)) and len(go) == 2 and num(go[0]) and num(go[1]):
+            self.start, self.hit = float(go[0]), float(go[1])
+        else:
+            self.start, self.hit = 0.0, 1.0
+        if self.hit <= self.start: self.hit = self.start + .01
+        self.end = str(self.L.get("end") or "hit")
+        self.say = bool(self.L.get("say")); self.say_t = self.L.get("say_t") if isinstance(self.L.get("say_t"), list) else None
+        self.speed = max(.6, _force_cell("PAINT_FORCE_SPEED", .7, float))
+        self.amp = min(.08, max(0.0, _force_cell("PAINT_FORCE_BREATH", .05, float)))
+        self.hz = min(1.0, max(.01, _force_cell("PAINT_FORCE_BREATH_HZ", .6, float)))
+        self.wmin = max(.01, _force_cell("PAINT_FORCE_WIDTH_MIN", .12, float))
+        self.wmax = max(self.wmin, min(1.0, _force_cell("PAINT_FORCE_WIDTH_MAX", .6, float)))
+        self.seed = int(self.L.get("seed", 5)) if num(self.L.get("seed", 5)) else 5
+        self._scraps = self._cut_scraps()
+
+    def _cut_scraps(self):
+        """Torn pieces of the force's own matter for the blow and the torn end."""
+        base = self.raw.get("pieces")
+        if base is None: base = self.raw.get("body")
+        if base is None: base = self.raw["front"]
+        hh, ww = base.shape[:2]; out = []
+        if min(hh, ww) < 2: return out
+        g = np.random.RandomState(9100 + self.seed)
+        for _i in range(4):
+            pw = max(3, int(ww * (.09 + .08 * g.rand()))); x0 = int(g.rand() * max(1, ww - pw)); y0 = int(g.rand() * max(1, hh - max(3, hh // 3)))
+            piece = base[y0:min(hh, y0 + max(3, hh // 2)), x0:x0 + pw]
+            a = piece[..., 3] if piece.shape[2] == 4 else np.full(piece.shape[:2], 255.0)
+            ys, xs = np.nonzero(a > 5)
+            if len(ys): out.append(np.ascontiguousarray(piece[ys.min():ys.max() + 1, xs.min():xs.max() + 1]))
+        return out
+
+    def _screen_path(self, w, h, k, at, sl):
+        near = self.L.get("near", 0); shift = np.array(self.L.get("shift", [0, 0]), float)
+        ox, oy = sl * (near - .3) * w + shift * w
+        path = []
+        for p in self.path:
+            sx = (p[0] * w - at[0] * w) * k + at[0] * w + ox
+            sy = (p[1] * h - at[1] * h) * k + at[1] * h + oy
+            zpx = max(2.0, p[2] * h * k / 2.0)
+            path.append([sx / w, sy / h, zpx / w])
+        return path
+
+    def _sized(self, path, t):
+        """The force as wide as the cells allow, breathing: PAINT_FORCE_WIDTH_MIN and MAX (of the picture width) and PAINT_FORCE_BREATH."""
+        lo, hi = self.wmin / 2 / (1 - self.amp), self.wmax / 2 / (1 + self.amp)
+        b = 1 + self.amp * math.sin(2 * math.pi * self.hz * (t - self.start))
+        return [[x, y, min(hi, max(lo, r)) * b] for x, y, r in path]
+
+    def _at_us_path(self, path, w, h):
+        if self.end != "at us": return path
+        pts = [list(p) for p in path]; lx, ly = pts[-1][0] * w, pts[-1][1] * h
+        far = max(math.hypot(cx - lx, (cy - ly) * 1.12) for cx, cy in ((0, 0), (w, 0), (0, h), (w, h)))
+        rneed = far / .30
+        pts[-1][2] = max(pts[-1][2], rneed / w)
+        if len(pts) > 2: pts[-2][2] = max(pts[-2][2], .35 * rneed / w)
+        return pts
+
+    def paint(self, out, t, w, h, k, at, sl):
+        if t < self.start: return out
+        path = self._screen_path(w, h, k, at, sl)
+        if self.end == "hit": path = [[x, y, r * HIT_WIDER] for x, y, r in path]      # drawn with real paintings the hit was a little thin (29 Dec 2026)
+        path = self._sized(path, t)
+        if self.end == "at us": path = self._at_us_path(path, w, h)      # it comes until it covers the picture: wider than any limit
+        go = [[self.start, 0.0], [self.hit, 1.0]]
+        end = self.end
+        said = self.say and (self.say_t is None or self.say_t[0] <= t <= self.say_t[1])      # the word stands only while the voice says it (eyelaws law 4)
+        q = {"path": path, "tex": self.raw["body"], "head": self.raw["front"], "lit": self.lit,
+             "go": go, "tail": [[self.start, 0.0]], "scraps": self._scraps, "n": 1,
+             "seed": self.seed, "flow": 2.0 * self.speed, "breath": (self.amp, self.hz), "dark": .42, "bolts": 1}
+        if end == "at us":
+            near_s = self.start + (self.hit - self.start) * 2 / 3
+            q.update({"ball": 1, "tex": self.raw["front"], "head": None, "lit": None,
+                      "close": self.close if (self.close is not None and t >= near_s) else None,
+                      "open": float(smooth((t - near_s) / min(.3, (self.hit - self.start) / 3)))})
+            if said and self.word is not None:
+                q["no"] = self.word; q["noon"] = [self.start, self.hit + .18]; q["ball"] = 1; q["nobig"] = 1.25
+            return PB.band(out, q, t)
+        if end == "hit":
+            say = self.word if (said and self.word is not None) else np.zeros((4, 4, 4), np.uint8)
+            q.update({"say": say, "glow": [[path[-1][0], path[-1][1], .32, .26]], "burn": .32,
+                      "stay": .16, "melt": .12, "big": 1.0 if self.word is not None and said else .0001,
+                      "grow": .22, "scraps": self._scraps})
+            return np.asarray(PB.said(out, q, t), np.float32)      # its glow hands back float64, and a water line drawn after it raised
+        if said and self.word is not None:
+            q["no"] = self.word; q["noon"] = [self.start, self.hit + .18]
+        return PB.band(out, q, t)
+
+class Split:
+    """A huge thing that breaks (D1): whole until the blow; then light bursts through a thin jagged crack that grows from it, pieces break off along the crack and fly each at its own pace,
+    the halves turn a little with their broken faces glowing, dust stands in the gap, and they part. L = {split: one or two pictures, at, size (share of the height), t0 (the blow)}."""
+    GROW, PART_AT, PART_S = .25, .3, .75
+
+    def __init__(self, L, folder, w=1920, h=1080):
+        self.L, self.aone, self.t0 = L, True, float(L["t0"])
+        arts = []
+        for q in L["split"]:
+            one = Layer(dict(q), folder); ys, xs = one.abox
+            arts.append(np.dstack([one.rgb[ys, xs], one.a[ys, xs] * 255]).astype(np.float32))
+        tall = float(L["size"]) * h
+        tall *= min(1.0, .9 * w / (1.42 * sum(a.shape[1] * tall / a.shape[0] for a in arts)))      # both halves stay in the picture when they have parted, wide or upright
+        arts = [cv2.resize(a, (max(8, int(round(a.shape[1] * tall / a.shape[0]))), max(8, int(round(tall)))), interpolation=cv2.INTER_AREA) for a in arts]
+        H, total = arts[0].shape[0], sum(a.shape[1] for a in arts)
+        self.H, self.total, self.S = H, total, .17 * total
+        A = self.A = max(5.0, .035 * total)
+        padx, pady = int(A + .14 * H) + 8, int(.16 * H) + 8      # room for the light round the crack, which a tight canvas cut into a square
+        cw, ch = self.cw, self.ch = total + 2 * padx, H + 2 * pady
+        cx = cw / 2.0; g = np.random.RandomState(61)
+        nodes = [0.0]
+        while nodes[-1] < ch: nodes.append(nodes[-1] + H * (.025 + .11 * g.rand() ** 1.5))      # uneven teeth, long and short: an even zigzag looked drawn with a ruler
+        self.jag = np.interp(np.arange(ch), nodes, [cx + A * (1 if i % 2 else -1) * (.12 + .88 * g.rand()) for i in range(len(nodes))]).astype(np.float32)
+        X = np.arange(cw, dtype=np.float32)[None, :]
+        left_of = np.clip(self.jag[:, None] - X + .5, 0, 1)
+        def laid(art, x0):
+            c = np.zeros((ch, cw, 4), np.float32); x0 = int(round(x0)); a0, a1 = max(0, x0), min(cw, x0 + art.shape[1])
+            c[pady:pady + H, a0:a1] = art[:, a0 - x0:a1 - x0]
+            return c
+        if len(arts) == 2:
+            trim = int(.035 * H) + 2      # the painter's own outline along a broken face would show as a black line through the whole thing
+            halves = [laid(arts[0], cx + A + trim - arts[0].shape[1]), laid(arts[1], cx - A - trim)]
+            both = (halves[0][..., 3] > 128).any(axis=1) & (halves[1][..., 3] > 128).any(axis=1)
+            for k, c in enumerate(halves):      # a painted half that stops short of the crack is carried on to it: no hole before the blow
+                line = int(.015 * H) + 3      # as wide as the painter's outline
+                for y in np.flatnonzero(both):
+                    on = np.flatnonzero(c[y, :, 3] > 128); j = int(self.jag[y]); way = 1 if k == 0 else -1
+                    end = int(on[-1] if k == 0 else on[0]) - way * line
+                    if way * (j + way * 2 - end) > 0:      # the edge or its outline reaches the crack: the paint inside it is mirrored on to the crack
+                        to = np.arange(end, j + way * 2, way)
+                        c[y, to] = c[y, np.clip(2 * end - way - to, on[0], on[-1])]
+        else:
+            whole = laid(arts[0], padx); halves = [whole, whole.copy()]
+        for k, c in enumerate(halves):
+            c[..., 3] *= left_of if k == 0 else 1 - left_of
+            c[..., :3] *= c[..., 3:] / 255.0
+        self.halves = halves
+        self.dist = np.abs(X - self.jag[:, None]).astype(np.float32)
+        self.yb = ch / 2.0
+        self.shards = []
+        for i in range(22):
+            y = self.yb + (g.rand() - .5) * H * .92; side = -1 if i % 2 else 1; j = float(self.jag[int(y)])
+            near = halves[0 if side < 0 else 1][int(y), int(np.clip(j + side * (A + 4), 0, cw - 1))]
+            colour = near[:3] * 255.0 / near[3] if near[3] > 60 else np.float32([150, 150, 160])
+            m = 4 + int(g.rand() * 3)
+            self.shards.append({"x": j + side * A, "y": y, "born": .03 + self.GROW * abs(y - self.yb) / (H / 2) + .07 * g.rand(), "vx": side * (.4 + 1.3 * g.rand() ** 1.3) * total,      # off the crack at once: heaped on it they hid the light
+                                "vy": (.18 - .75 * g.rand()) * H, "spin": (g.rand() - .5) * 13, "colour": colour,
+                                "shape": [(math.cos(6.283 * n / m), math.sin(6.283 * n / m)) for n in range(m)], "r": H * (.012 + .028 * g.rand() ** 1.7), "len": [.6 + .8 * g.rand() for _n in range(m)]})
+
+    def _into(self, out, part, ox, oy):
+        """A premultiplied canvas part laid into the frame with its corner at (ox, oy)."""
+        h, w = out.shape[:2]
+        x0, y0, x1, y1 = max(0, ox), max(0, oy), min(w, ox + part.shape[1]), min(h, oy + part.shape[0])
+        if x1 > x0 and y1 > y0:
+            p = part[y0 - oy:y1 - oy, x0 - ox:x1 - ox]
+            o = out[y0:y1, x0:x1]; o *= 1 - p[..., 3:] / 255.0; o += p[..., :3]
+
+    def _light(self, out, m, ox, oy, colour):
+        """Light added where the canvas mask m (0..1) lies."""
+        h, w = out.shape[:2]
+        x0, y0, x1, y1 = max(0, ox), max(0, oy), min(w, ox + m.shape[1]), min(h, oy + m.shape[0])
+        if x1 > x0 and y1 > y0:
+            out[y0:y1, x0:x1] += m[y0 - oy:y1 - oy, x0 - ox:x1 - ox][..., None] * colour
+
+    def paint(self, out, t, w, h):
+        from whatifs.skyfx import puff
+        u = t - self.t0; cw, ch, H = self.cw, self.ch, self.H
+        ax, ay = float(self.L["at"][0]) * w, float(self.L["at"][1]) * h
+        ox, oy = int(round(ax - cw / 2)), int(round(ay - ch / 2))
+        if u < 0:
+            self._into(out, self.halves[0] + self.halves[1], ox, oy)
+            return out
+        k = h / 1080.0 if h < w else w / 1080.0
+        grow = float(smooth(u / self.GROW)); move = 1 - (1 - min(1.0, max(0.0, (u - self.PART_AT) / self.PART_S))) ** 3
+        half_gap = max(1.6, (2.5 + 6.0 * float(smooth((u - .08) / .2))) * k)
+        rows = np.arange(ch, dtype=np.float32)
+        seen = np.clip((grow * H * .56 - np.abs(rows - self.yb)) / (6 * k + 2) + .5, 0, 1)[:, None].astype(np.float32)      # the crack runs from the blow both ways
+        body = np.clip((self.halves[0][..., 3] + self.halves[1][..., 3]) / 255.0, 0, 1)
+        power = 1.0 - float(smooth((u - .4) / .55))
+        # 1. behind the halves: the light of the gap, white in its middle
+        wide = half_gap + self.S * move * .2
+        gap = np.clip((wide - self.dist) / (2.0 * k + 1) + .6, 0, 1) * seen * body * float(smooth(u / .05))
+        core = np.clip(1 - self.dist / (wide + 1), 0, 1) ** .35      # mostly white: the light, with its colour at the rims
+        solid = gap * power * (1 - float(smooth(move / .5)))      # gone once they are apart: a bar of light left in the open gap read as a third thing
+        lit = np.zeros((ch, cw, 4), np.float32)
+        lit[..., 3] = solid * 255.0
+        lit[..., :3] = (np.float32([80, 190, 255]) + np.float32([175, 65, 0]) * core[..., None]) * solid[..., None]
+        self._into(out, lit, ox, oy)
+        # 2. the halves, their broken faces glowing, each turning a little as they part
+        hot = float(smooth(u / .1)) * (1 - .8 * float(smooth((u - .65) / .9)))
+        for n, c in enumerate(self.halves):
+            side = -1 if n == 0 else 1
+            im = c.copy()
+            deep = self.A * .7 + 4 * k      # the broken face: hot orange, then one dark edge, so that the crack reads on a pale thing
+            face = np.clip((half_gap + deep - self.dist) / (deep * .6), 0, 1) * seen * hot
+            im[..., :3] += (np.float32([50, 160, 255]) * (im[..., 3:] / 255.0) - im[..., :3]) * face[..., None]
+            edge = np.clip(1 - np.abs(self.dist - half_gap - deep) / (2.5 * k + 1), 0, 1) * seen * float(smooth(u / .08))
+            im[..., :3] *= 1 - .85 * edge[..., None]
+            im *= (1 - np.clip(half_gap - self.dist + .5, 0, 1) * seen)[..., None]
+            pivot = (cw * (.18 if n == 0 else .82), ch * .92)
+            M = cv2.getRotationMatrix2D(pivot, -side * 8.0 * move, 1.0)
+            M[0, 2] += side * self.S * move; M[1, 2] += .02 * H * move
+            room = int(self.S + .2 * H) + 8
+            M[0, 2] += room; M[1, 2] += room
+            self._into(out, cv2.warpAffine(im, M, (cw + 2 * room, ch + 2 * room), flags=cv2.INTER_LINEAR), ox - room, oy - room)
+        # 3. the light that bursts out of the crack
+        small = cv2.GaussianBlur(cv2.resize(gap, (max(2, cw // 8), max(2, ch // 8)), interpolation=cv2.INTER_AREA), (0, 0), max(1.0, 2.6 * k))
+        self._light(out, cv2.resize(small, (cw, ch), interpolation=cv2.INTER_LINEAR) * (.6 * power * (1 - .5 * move)), ox, oy, np.float32([40, 130, 255]))
+        burst = 1 - float(smooth((u - .05) / .45))
+        if burst > 0:      # thin soft shafts out of the crack
+            g = np.random.RandomState(17); rays = np.zeros((h, w), np.uint8); bx, by = ox + float(self.jag[int(self.yb)]), oy + self.yb
+            for i in range(10):
+                an = (i + g.rand() * .7) * 6.283 / 10; far = H * (.3 + .5 * g.rand()) * grow; wd = .012 + .022 * g.rand()
+                cv2.fillConvexPoly(rays, np.int32([[bx, by], [bx + math.cos(an - wd) * far, by + math.sin(an - wd) * far], [bx + math.cos(an + wd) * far, by + math.sin(an + wd) * far]]), 255, cv2.LINE_AA)
+            rays = cv2.resize(cv2.GaussianBlur(cv2.resize(rays, (w // 4, h // 4), interpolation=cv2.INTER_AREA), (0, 0), max(.8, 1.6 * k)), (w, h), interpolation=cv2.INTER_LINEAR)
+            yy, xx = np.ogrid[0:h, 0:w]
+            reach = np.clip(1 - np.hypot(xx - bx, yy - by).astype(np.float32) / (H * .85), 0, 1)
+            out += (rays.astype(np.float32) / 255.0 * reach * .9 * burst * float(smooth(u / .05)))[..., None] * np.float32([120, 205, 255])
+        # 4. dust stands in the gap
+        e = u - self.PART_AT
+        if e > 0:
+            g = np.random.RandomState(23)
+            for i in range(14):
+                y = oy + self.yb + (g.rand() - .5) * H * .85; j = ox + float(self.jag[int(np.clip(y - oy, 0, ch - 1))])
+                swell = 1 - math.exp(-e / .2); x = j + (g.rand() - .5) * self.S * (.3 + .7 * swell)
+                puff(out, x, y + .05 * H * swell * (g.rand() - .3), H * (.035 + .06 * g.rand()) * (.35 + .65 * swell), .85 * (1 - float(smooth((e - .4) / .9))),
+                     np.float32([80, 88, 104]), np.float32([160, 200, 236]), j, oy + self.yb)
+        # 5. pieces that broke off, each at its own pace, with a short trail
+        for s in self.shards:
+            a = u - s["born"]
+            if a <= 0 or a > 1.5: continue
+            where = lambda a: (ox + s["x"] + s["vx"] * (1 - math.exp(-a / .8)) * .8, oy + s["y"] + s["vy"] * a + .42 * H * a * a)
+            p, was = where(a), where(max(0.0, a - .06)); r = s["r"] * (1 - float(smooth((a - 1.0) / .5))); turn = s["spin"] * a
+            if r < 1: continue
+            cv2.line(out, (int(was[0] * 8), int(was[1] * 8)), (int(p[0] * 8), int(p[1] * 8)), (np.float32([120, 200, 255]) * .5 + s["colour"] * .5).tolist(), max(1, int(r * .6)), cv2.LINE_AA, 3)
+            pts = np.array([[p[0] + (c * math.cos(turn) - q * math.sin(turn)) * r * m, p[1] + (c * math.sin(turn) + q * math.cos(turn)) * r * m] for (c, q), m in zip(s["shape"], s["len"])])
+            cv2.fillPoly(out, [np.int32(pts * 8)], (s["colour"] * .85).tolist(), cv2.LINE_AA, 3)
+            cv2.polylines(out, [np.int32(pts[:3] * 8)], False, (90.0, 200.0, 255.0), max(1, int(r * .28)), cv2.LINE_AA, 3)
+        return out
+
+
 def shut_at(P, t):
     """How far the eyes are closed: keys [[second, share], ...]."""
     K = P.get("shut") or [[0, 0]]
@@ -284,7 +585,14 @@ def stage(P, folder, _fine=None):
     if _fine is None and _cam_keys(P.get("cam")):
         z = cam_zf(P.get("cam")); w, h = int(round(P["w"] * z)), int(round(P["h"] * z))
     else: w, h = P["w"], P["h"]
-    return [layer(x, folder, w, h) for x in P["layers"]]
+    if _fine is None: PB.CACHE.clear(); PB.PICS.clear()      # the pictures of the shot drawn before are let go: a force held about 70 MB a segment
+    layers = [layer(x, folder, w, h) for x in P["layers"]]
+    first = P["layers"][0] if P["layers"] else {}
+    if first.get("piece") == "sky" and "horizon" not in first and not any("piece" in x for x in P["layers"][1:]):
+        layers[0] = dict(first, horizon=1.15)      # nothing lies under it: left at its horizon, the lower fifth was black
+    from whatifs import paintseat as _PS
+    _PS.prepare(P, layers, w, h)
+    return layers
 
 
 def held_of(P):
@@ -353,11 +661,32 @@ class Change:
 def _paint_one(out, L, j, P, t, w, h, z, at, sl, shut):
     if isinstance(L, dict):
         from whatifs.skyfx import PIECES
-        return PIECES[L["piece"]](out, valued(L, t), t).astype(np.float32)
+        try: return PIECES[L["piece"]](out.copy(), valued(L, t), t).astype(np.float32)
+        except Exception as e:      # one effect that cannot be drawn costs that effect, never the painted shot round it
+            key = (str(L.get("piece")), type(e).__name__, str(e)[:60])
+            if key not in LOST: LOST.add(key); print(f"[WARN] the piece '{L.get('piece')}' could not be drawn and is left out: {type(e).__name__} {str(e)[:120]}", flush=True)
+            return out
+    if isinstance(L, Split): return L.paint(out, t, w, h)
     near = L.L.get("near", 0); k = (1 + (z - 1) * (.45 + near)) * L.L.get("size", 1)
-    if hasattr(L, "now"): return acted(out, L, t, P["fps"], k, at, sl * (near - .3) * w, shut)
-    if "path" in L.L: return placed(out, L, t, k, at, sl * (near - .3) * w, shut)
+    if isinstance(L, Force): return L.paint(out, t, w, h, k, at, sl)
+    _seat = getattr(L, "_seat", None); _off = sl * (near - .3) * w
+    if getattr(L, "_live", None):
+        from whatifs import paintseat as _PS
+        _PS.follow(L, t)
+    if _seat:
+        from whatifs import paintseat as _PS
+        out = _PS.before(out, L, P, t, w, h, k, at, _off)
+    if hasattr(L, "now"):
+        out = acted(out, L, t, P["fps"], k, at, _off, shut)
+        return _PS.after(out, L, P, t, w, h, k, at, _off) if _seat and (_seat.get("kind") == "water" or getattr(L, "planted", None)) else out
+    if "path" in L.L:
+        out = placed(out, L, t, k, at, _off, shut)
+        return _PS.after(out, L, P, t, w, h, k, at, _off) if _seat and _seat.get("kind") == "water" else out
     W, H = L.w, L.h; f = max(w / W, h / H) * k; cx, cy = at[0] * W, at[1] * H; ox, oy = sl * (near - .3) * w + np.array(L.L.get("shift", [0, 0])) * w
+    scroll = getattr(L, "_scroll", None)
+    if scroll is not None: ox, oy = ox + float(scroll[0]), oy + float(scroll[1])
+    if L.L.get("pinned"):      # fixed to its wall: its distance from the wall's middle grows with the wall
+        wall = getattr(L, "_wall", np.zeros(2)); m = 1 + (z - 1) * (.45 + near); ox, oy = sl * (near - .3) * w + (wall + (np.array(L.L.get("shift", [0, 0]), float) - wall) * m) * w
     if not FAST:
         X, Y = _grid2(w, h)
         px, py = (X - at[0] * w - ox) / f + cx, (Y - at[1] * h - oy) / f + cy; px, py = px.astype(np.float32), py.astype(np.float32)
@@ -369,7 +698,7 @@ def _paint_one(out, L, j, P, t, w, h, z, at, sl, shut):
     else:
         Af = [[1 / f, 0, cx - (at[0] * w + ox) / f], [0, 1 / f, cy - (at[1] * h + oy) / f]]
         dots = L.L.get("dots", []); dm = int(8 * max([d.get("r", .005) for d in dots] + [0]) * w / f) if dots else 0
-        box = _aff_box(Af, L.abox, (H, W), (h, w), (L.dbound + 3 if L.F else 2) + dm)
+        box = _aff_box(Af, L.abox, (H, W), (h, w), (L.dbound + 3 if L.F else 2) + dm) if scroll is None else (slice(0, h), slice(0, w))      # a ground that goes by is mirrored on beyond its rim
         if box is not None:
             outer = box
             if j and P.get("shade") and not L.aone:
@@ -396,6 +725,7 @@ def _paint_one(out, L, j, P, t, w, h, z, at, sl, shut):
             else:
                 aib = ab[iy, ix]; o *= (1 - aib); o += rgbw[iy, ix] * aib
             for i, d in enumerate(dots): dot(out, ab, L, d, i, t, f, at, (ox, oy), (w, h), (cx, cy), (outer[1].start, outer[0].start))
+    if _seat and _seat.get("kind") == "water": out = _PS.after(out, L, P, t, w, h, k, at, _off)
     return out
 
 
@@ -405,6 +735,7 @@ def _change_draw(out, L, j, P, t, w, h, z, at, sl, shut):
     out_from = _paint_one(out.copy(), L.from_l, j, P, t, w, h, z, at, sl, shut)
     out_to = _paint_one(out.copy(), L.to_l, j, P, t, w, h, z, at, sl, shut)
     p, mask, dist = L.front(h, w, t)
+    if mask is None: return out_from if p <= .5 else out_to      # the very first and last instant of a change
     comp = out_from * (1 - mask[..., None]) + out_to * mask[..., None]
     band = np.exp(-(dist / 0.014) ** 2).astype(np.float32) * (0.55 + 0.45 * L.dust(h, w))
     col = np.clip(out_to.reshape(-1, 3).mean(axis=0) * 0.92 + 18.0, 0, 255).astype(np.float32)
@@ -431,6 +762,81 @@ def _cam_window(out, C, t, sw, sh, dw, dh):
     return cv2.warpAffine(src, M, (dw, dh), flags=interp | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
 
 
+def letters(img, words):
+    """Loud words drawn by code over a finished frame: no painted text and no sheet holds them."""
+    if not words: return img
+    try:
+        from whatifs.paintmove import letter, any_font
+        font = any_font(); u = img if img.dtype == np.uint8 else np.clip(img, 0, 255).astype(np.uint8)
+        for w in words:
+            if isinstance(w, dict) and w.get("text") and isinstance(w.get("quad"), list) and len(w["quad"]) == 4:
+                u = letter(u, w, font)
+        return u if img.dtype == np.uint8 else u.astype(img.dtype)
+    except BaseException:
+        try:
+            u = img if img.dtype == np.uint8 else np.clip(img, 0, 255).astype(np.uint8); h, w0 = u.shape[:2]
+            for x in words:
+                if isinstance(x, dict) and x.get("text"):
+                    cv2.putText(u, str(x["text"]), (int(w0 * .2), int(h * .25)), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (40, 40, 220), 6, cv2.LINE_AA)
+            return u if img.dtype == np.uint8 else u.astype(img.dtype)
+        except Exception:
+            return img
+
+
+def bridge(out, kind, c, n):
+    """What stands between two places of one deed (eyelaws): c of 1 covers the old or new place with foam, dust, light or a closed door; n is the frame."""
+    h, w = out.shape[:2]; c = float(smooth(c))
+    if c <= 0.001: return out
+    if kind == "door":
+        half = int(round(w / 2 * c)); wood = np.array([44, 74, 116], np.float32); dark = wood * .55; im = out.astype(np.float32)
+        for a, b in ((0, half), (w - half, w)):
+            if b <= a: continue
+            im[:, a:b] = wood
+            for x in range(a + max(2, w // 24), b, max(4, w // 12)): im[:, x:x + max(1, w // 300)] = dark
+        t = max(2, w // 160)
+        if half: im[:, max(0, half - t):half] = dark; im[:, w - half:w - half + t] = dark
+        return im.astype(out.dtype)
+    g = np.random.RandomState({"foam": 71, "dust": 72, "light": 73}.get(kind, 72)); small = g.rand(max(6, int(round(20 * h / w))), 20).astype(np.float32)      # round clouds, upright too
+    grow = 1.0 + .25 * (n % 90) / 90.0; noise = cv2.resize(small, (int(w * grow) + 1, int(h * grow) + 1), interpolation=cv2.INTER_CUBIC)[:h, :w]
+    X, Y = _grid2(w, h)
+    if kind == "light":
+        r = np.hypot(X / w - .5, (Y - h / 2) / w); a = np.clip(c * 2.2 - r * 1.4 + .15 * (noise - .5), 0, 1) * min(1.0, c * 1.6); col = np.array([215, 245, 255], np.float32)
+    elif kind == "foam":      # it rises from below
+        a = smooth((c * 1.45 - (1 - Y / h) + .22 * (noise - .5) - .1) * 4); col = np.array([250, 244, 232], np.float32)
+    else:
+        a = np.clip(c * 1.5 + .7 * (noise - .5) * min(1.0, 2 * c) - .25 * (1 - c), 0, 1) * min(1.0, c * 1.8); col = np.array([128, 158, 186], np.float32)
+    a = a[..., None].astype(np.float32); body = col * (.9 + .2 * noise[..., None])
+    im = out.astype(np.float32) * (1 - a) + body * a
+    if kind == "foam":
+        for _ in range(60):
+            x, y, r = int(g.rand() * w), int(h - (c * 1.2 - g.rand() * .5) * h), max(2, int(w * (.004 + .012 * g.rand())))
+            if 0 <= y < h: cv2.circle(im, (x, y), r, (255.0, 252.0, 246.0), max(1, r // 3), cv2.LINE_AA)
+    return np.clip(im, 0, 255).astype(out.dtype)
+
+
+def _bridged(out, P, n):
+    """The frame with its bridge, by the frame's own second (a held breath does not hold the bridge)."""
+    t = n / P["fps"]; a, b = P.get("bridge"), P.get("bridge_out")
+    if a and t < a["secs"]: out = bridge(out, a["kind"], 1 - t / a["secs"], n)
+    if b and t > P["secs"] - b["secs"]: out = bridge(out, b["kind"], (t - (P["secs"] - b["secs"]) + 1 / P["fps"]) / b["secs"], n)
+    return out
+
+
+def _moving_ground(layers, t):
+    """An upright runner stays in the picture and the ground goes by under him (eyelaws law 9): one step back at each change of picture."""
+    run = next((L for L in layers if getattr(L, "planted", None) and L.stride.get("treadmill")), None)
+    for L in layers:
+        if isinstance(L, Layer) and L.L.get("ground_scroll"):
+            L._scroll = -run.planted[0] * int(t * run.planted[1] + 1e-6) if run is not None else None
+
+
+def _wall_of(layers):
+    """The shift of the place a pinned picture hangs on (the first place of the view)."""
+    wall = next((L.L.get("shift", [0, 0]) for L in layers if isinstance(L, Layer) and "lids" not in L.L and "path" not in L.L), [0, 0])      # a place has no lids: every being and thing carries the key
+    for L in layers:
+        if isinstance(L, Layer) and L.L.get("pinned"): L._wall = np.array(wall, float)
+
+
 def draw(P, layers, n, _fine=False, _out=None):
     raw = n / P["fps"]; held = max(0.0, held_of(P))
     t = 0.0 if raw < held else 2 * (raw - held) if raw < 2 * held else raw      # the picture stands, catches up, and is on its word again
@@ -440,25 +846,37 @@ def draw(P, layers, n, _fine=False, _out=None):
         Q["layers"] = []; q = Q.get("look"); zl = _look_z(Q)
         out = (int(round(P["w"] * zl)), int(round(P["h"] * zl))) if q else (P["w"], P["h"])
         im = draw(Q, layers[i], round(t * P["fps"]), _fine=True, _out=out)
-        return closer(im, keyed(q, t) if isinstance(q[0], list) else q, P["w"], P["h"]) if q else im
+        im = closer(im, keyed(q, t) if isinstance(q[0], list) else q, P["w"], P["h"]) if q else im
+        return letters(_bridged(im, P, n) if not _fine else im, P.get("letters"))
     w, h = P["w"], P["h"]; T = P.get("span", [0, P["secs"]]); u = (t - T[0]) / max(1e-6, T[1] - T[0]); C = P.get("cam", {}); keyed_cam = _cam_keys(C) is not None; e = 1 - (1 - u) ** 2 if C.get("ease") == "out" else float(smooth(u)) if C.get("ease") == "io" else u; z = C.get("push", [1.03, 1.12]); z = z[0] + (z[1] - z[0]) * e; sl = np.array(C.get("slide", [0, 0]), float) * e; at = C.get("at", [.5, .5])
     if keyed_cam:
         if not _fine: zf = cam_zf(C); w, h = int(round(w * zf)), int(round(h * zf)); out_w, out_h = P["w"], P["h"]
         else: out_w, out_h = _out or (w, h)
         z, sl, at = 1.0, np.array([0.0, 0.0]), [.5, .5]
     out = np.zeros((h, w, 3), np.float32); shut = shut_at(P, t); R = P.get("rain")
+    _moving_ground(layers, t); _wall_of(layers)
+    under = P.get("sweep_under")
     for j, L in enumerate(layers):
         if P.get("soft") and j == P["soft"][0]: out = _blurq(out, P["soft"][1] * w)
+        if j == under:      # a bar of light or shadow, and sparks, pass behind the head
+            for q in P.get("sweep", []): out = beam(out, q, t)
+            for q in P.get("sparks", []):
+                if q.get("t0", 0) <= t <= q.get("t1", 1e9): out = sparks(out, q, t, w)
         if isinstance(L, Change): out = _change_draw(out, L, j, P, t, w, h, z, at, sl, shut)
         else: out = _paint_one(out, L, j, P, t, w, h, z, at, sl, shut)
         if R and j < len(layers) - 1: out = rain(out, R, t, 0 if j == 0 else 1, 0)
-    for q in P.get("sweep", []): out = beam(out, q, t)
-    for q in P.get("sparks", []):
+    for q in P.get("sweep", []) if under is None else []: out = beam(out, q, t)
+    for q in P.get("sparks", []) if under is None else []:
         if q.get("t0", 0) <= t <= q.get("t1", 1e9): out = sparks(out, q, t, w)
     if R: out = rain(out, R, t, 2, 0) if len(layers) == 1 else rain(rain(out, {**R, "n": R["n"] * .5}, t, 1, 0), R, t, 2, 0)
     if keyed_cam:
-        out = _cam_window(out, C, t - T[0], w, h, out_w, out_h)
-    return np.clip(out, 0, 255).astype(np.uint8)
+        at_t = t
+        pace = next((L.planted[1] for L in layers if getattr(L, "planted", None)), None) if C.get("word") == "follow" else None
+        if pace: at_t = int(t * pace + 1e-6) / pace      # the ground moves when the picture changes, so the planted foot stays on its spot
+        out = _cam_window(out, C, at_t - T[0], w, h, out_w, out_h)
+    out = np.clip(out, 0, 255).astype(np.uint8)
+    if not _fine: out = _bridged(out, P, n)
+    return letters(out, [x for x in P.get("letters") or [] if x.get("t0", 0) <= t - T[0] <= x.get("t1", 1e9)])
 
 
 def placed(out, L, t, k, at, o, shut):
@@ -529,6 +947,8 @@ def acted(out, A, t, fps, k, at, o, shut):
 def layer(x, folder, w=1920, h=1080):
     """One layer of a plan: a piece of the sky, a being in poses, a painting, or one place changing into another."""
     if "piece" in x: return x
+    if "force" in x: return Force(x, folder, w, h)
+    if "split" in x: return Split(x, folder, w, h)
     if "poses" in x: from whatifs.poses import Acts; return Acts(x, folder, h, w)
     if "change" in x: return Change(x, folder)
     return Layer({**x, "fit": 1.25 * h * max(k[3] for k in x["path"])} if "path" in x and "fit" not in x else x, folder)

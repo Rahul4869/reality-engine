@@ -36,7 +36,7 @@ def _paper(st):
     while shots[k - 1].get("same"): k = shots[k - 1]["same"]
     return dict(own, words=t["words"], start=shots[k - 1])
 
-COVER_FRAME = ("The place is a real one everybody knows, clear to see behind them. The upper quarter is calm background with room for large letters. Nothing that counts stands in the lowest fifth or at the right edge.")
+COVER_FRAME = ("The place is a real one everybody knows, clear to see behind them. The upper quarter is calm background with room for large letters. Nothing that counts stands in the lowest fifth or at the right edge. The one thing is huge.")
 TOP, ACROSS, LOW = 0.10, 0.78, 0.80      # the letters begin here (an upright cover: below EDGE), are no wider than this, and end above the lowest fifth (parts of the picture)
 CAP_110 = 9                              # the least height of a capital, in dots, when the cover is 110 dots wide
 WHITE, YELLOW = (255, 255, 255), (255, 225, 0)
@@ -256,12 +256,18 @@ def finish(st, ep, wd, now):
             pic, had = film(t["shot"]), PICS._count(ep)["picture"].get(t["shot"], ("", {}))[1]; said = had if had.get("cover") and not ST.laid(st, t["shot"]) else _look(pic, _alone(st, t, a=a), None, ep)
             if said is None: why.append("nobody looked at it: the cut stands as the paper has it"); return done(pic, a, "not looked at")
         bad = _wrong(t, said) if said else ["nobody looked at it" if pic else "no maker gave a picture"]
+        if bad and said:
+            from whatifs import firsttry as FT
+            FT.refused("cover", bad[0], ep)
         if not bad: return done(pic, a, "good")
         why.append("first try: " + ", ".join(bad)); near = _nearer(t, said) if said else None
         if near: a, said = near, _look(pic, _alone(st, t, t["own"], near), page, ep)
         elif pic and said is None: raise _No("no second picture is bought while nobody looks")
         else: own = _alone(st, t, t["own"] or _of(st, ST.shots(st)[t["shot"] - 1])); a = WHOLE; pic, page = _draw(own, ep, wd, said); bought += bool(pic); said = _look(pic, own, page, ep) if pic else None
         bad = _wrong(t, said) if said else ["nobody looked at it" if pic else "no maker gave a picture"]
+        if bad and said:
+            from whatifs import firsttry as FT
+            FT.refused("cover", bad[0], ep, "fallback")
         if not bad: return done(pic, a, "good")
         why.append("second try: " + ", ".join(bad))
     except _No as e: why.append(str(e))

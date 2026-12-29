@@ -162,16 +162,35 @@ def test_a_films_voices_are_shut_until_the_cell_names_this_film(world, pc):
     assert core.DEFAULTS["FILM_VOICES_FOR"][0] == ""
     g = _film(world, pc); assert not g["go"] and "FILM_VOICES_FOR" in g["why"]
     for other in ("two", "on", "TRUE", ".*", "one-c2"): assert not _film(world, pc, cell=other)["go"], other
-    g = _film(world, pc, cell="one"); assert g["go"] and g["ceiling_inr"] == 140.0
+    g = _film(world, pc, cell="two", card="voice-film-two-c1", rows_of="voice-film-two-c0"); assert g["go"] and g["ceiling_inr"] == 140.0
 
 
 def test_a_films_140_is_its_own_and_moves_no_other_stop(world, pc):
-    g = _film(world, pc, 100.0, "one"); assert g["ceiling_inr"] == pytest.approx(40.0)
-    g = _film(world, pc, 140.0, "one"); assert not g["go"] and "no money is left" in g["why"]
-    g = _film(world, pc, 90.0, "one", rows_of="voice-act-23dec"); assert g["ceiling_inr"] == 140.0
+    two = dict(card="voice-film-two-c2", rows_of="voice-film-two-c1")
+    g = _film(world, pc, 100.0, "two", **two); assert g["ceiling_inr"] == pytest.approx(40.0)
+    g = _film(world, pc, 140.0, "two", **two); assert not g["go"] and "no money is left" in g["why"]
+    g = _film(world, pc, 90.0, "two", card="voice-film-two-c2", rows_of="voice-act-23dec"); assert g["ceiling_inr"] == 140.0
     past = {"1": {"inr": 100.0, "step": "voices", "card_id": "voice-film-one-c1"}}
     assert SMP.ceiling("voices", past, 5000.0, card_id="voice-act-x") == 100.0 and SMP.ceiling("voices", past, 5000.0) == 30.0 and SMP.ceiling("r2", past, 5000.0) == 400.0
     assert SMP.ceiling("voices", past, 25.0, card_id="voice-film-one-c2") == 25.0 and SMP.ceiling("voices", past, 5000.0, card_id="voice-film-two") == 140.0      # never past the month's room; each film its own
+
+
+def test_only_a_film_in_the_table_has_a_stop_of_its_own_and_every_other_film_stays_at_140(world, pc):
+    assert SMP.VOICE_FILM_OWN_INR == {"one": 218.0} and SMP.VOICE_FILM_MOST_INR == 140.0
+    g = _film(world, pc, 140.0, "one"); assert g["go"] and g["ceiling_inr"] == pytest.approx(78.0)
+    g = _film(world, pc, 218.0, "one"); assert not g["go"] and "no money is left" in g["why"]
+    for name in ("two", "one-more", "ones", "on"): assert SMP.ceiling("voices", {}, 5000.0, card_id="voice-film-" + name) == 140.0, name      # the whole name, never a part of it
+    past = {"1": {"inr": 200.0, "step": "voices", "card_id": "voice-film-one-c6"}}
+    assert SMP.ceiling("voices", past, 5000.0, card_id="voice-film-one-c7") == pytest.approx(18.0) and SMP.ceiling("voices", past, 4.0, card_id="voice-film-one-c7") == 4.0      # never past the month's room
+    assert SMP.ceiling("voices", past, 5000.0, card_id="voice-film-two") == 140.0 and SMP.ceiling("voices", past, 5000.0, card_id="voice-act-x") == 100.0 and SMP.ceiling("voices", past, 5000.0) == 30.0
+
+
+def test_everything_ever_spent_for_film_ones_voices_ends_within_the_typed_230():
+    """The owner's typed word of 29 Dec 2026: at most Rs 230 in all. Its first test ran on a voice-act- card (Rs 11.19, ledger), which film_of never counts for the film: so it is taken off here."""
+    before = {"1": {"inr": 11.19, "step": "voices", "card_id": "voice-act-film1-a"}}
+    assert 11.19 + SMP.ceiling("voices", before, 5000.0, card_id="voice-film-one-c1") <= 230.0
+    spent = dict(before, **{"2": {"inr": 127.42, "step": "voices", "card_id": "voice-film-one-c7"}})
+    left = SMP.ceiling("voices", spent, 5000.0, card_id="voice-film-one-c8"); assert left == pytest.approx(90.58) and 11.19 + 127.42 + left == pytest.approx(229.19)
 
 
 def test_a_films_words_never_lie_open(): assert any("must be locked" in p for p in SMP.check_card(_open(1, card_id="voice-film-one"), {}))

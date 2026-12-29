@@ -2,6 +2,7 @@
 Fake mode, no keys, no money."""
 import pytest
 from whatifs import core, costguard as CG, governor as G, storypics as SP, storyrun as RUN, storyshort as ST, stranger as STRG
+from whatifs import direction as DIR      # V1 (29 Dec 2026): the direction stands at the head of every judging question
 from whatifs.org import finance as FIN
 from whatifs.storyshort import first_list as SHIPPED
 from tests.test_stage1_frame0 import pics, story, stranger      # noqa: F401 - fixtures
@@ -26,14 +27,14 @@ PLANTED = {"idea": ({"so_what": "phones sort photos already"}, "so_what"), "logi
 @pytest.mark.parametrize("name", list(PLANTED))
 def test_a_fault_planted_in_one_side_is_asked_there_and_comes_back_as_a_note(asked, setting, name):
     setting("STORY_JUDGE_SPLIT_ON", "TRUE"); said, code = PLANTED[name]; asked.say["jury"] = [said if s == name else {} for s in ST.SIDES]
-    notes, _k, _why = ST.judge(ST.read(raw()), "S1"); assert [c for c, _s in notes] == [code] and roles(asked) == ["jury"] * 5 and [x[1] for x in asked.log] == [ST.side(s) for s in ST.SIDES]
+    notes, _k, _why = ST.judge(ST.read(raw()), "S1"); assert [c for c, _s in notes] == [code] and roles(asked) == ["jury"] * 5 and [x[1] for x in asked.log] == [DIR.head(ST.side(s)) for s in ST.SIDES]
     assert ["EARLIER STORIES" in x[2] for x in asked.log] == [True] + [False] * 4
 
 def test_a_side_that_does_not_answer_is_no_judgment(asked, setting):
     setting("STORY_JUDGE_SPLIT_ON", "TRUE"); asked.say["jury"] = [{}, RuntimeError("down"), {}]; assert ST.judge(ST.read(raw()), "S1") is None
 
 def test_the_one_prompt_is_what_is_asked_and_the_five_calls_would_be_priced(asked, setting):
-    assert core.DEFAULTS["STORY_JUDGE_SPLIT_ON"][0] == "FALSE"; ST.judge(ST.read(raw()), "S1"); assert roles(asked) == ["jury"] and asked.log[0][1].startswith(ST.JUDGE)
+    assert core.DEFAULTS["STORY_JUDGE_SPLIT_ON"][0] == "FALSE"; ST.judge(ST.read(raw()), "S1"); assert roles(asked) == ["jury"] and asked.log[0][1].startswith(DIR.head(ST.JUDGE))
     cost = lambda: next(x["inr"] for x in RUN.lines([]) if x["key"] == "story_judge"); one = cost(); setting("STORY_JUDGE_SPLIT_ON", "TRUE"); assert cost() > one
 
 
