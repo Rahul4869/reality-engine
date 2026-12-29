@@ -447,6 +447,7 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
             from whatifs import shorts2 as SH
             core._store = core.LocalStore(os.path.join(work, "sheet.json")); core._store.ensure_tabs(); core._settings_cache = None
             for k, v in TEST_SETTINGS.items(): core.set_setting(k, v)
+            from whatifs import cellmoves as CM; core.set_setting("STANDARDS_DONE", CM.stamped())      # M12: the old values this walk plants on purpose stay (as tools/demo.py)
             core.set_setting("PUBLIC_GAP_H", "0")                                    # both Shorts go out within a minute here; the hours between two public films have their own tests (tests/test_follow2_gap.py)
             if org: core.set_setting("HD_GATE_ON", "TRUE")                          # v12 B-OWNER (R22 (11)): the gate is FALSE as shipped; the sweep's runs with the organisation on walk it (R24)
             if not org: core.set_setting("ORG_ON", "FALSE")
@@ -546,6 +547,7 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
         else:                                                                      # the recipe of the end-to-end test in tests/test_v12_org.py
             core._store = core.LocalStore(os.path.join(work, "sheet.json")); core._store.ensure_tabs(); core._settings_cache = None
             for k, v in TEST_SETTINGS.items(): core.set_setting(k, v)
+            from whatifs import cellmoves as CM; core.set_setting("STANDARDS_DONE", CM.stamped())      # M12: the old values this walk plants on purpose stay (as tools/demo.py)
             if org: core.set_setting("HD_GATE_ON", "TRUE")                          # v12 B-OWNER (R22 (11)): the gate is FALSE as shipped; the sweep's runs with the organisation on walk it (R24)
             if not org: core.set_setting("ORG_ON", "FALSE")
             V.KokoroBackend = lambda blend: ToneVoice()

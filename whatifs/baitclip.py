@@ -47,7 +47,11 @@ def _deeds(b, pdoc, times, cutoff):
         l = lines[i] if i < len(lines) and isinstance(lines[i], dict) else {}; t = times[i][0]
         if l.get("answer") or l.get("story_end") or l.get("find") or l.get("ask"): return
         if i < len(cl) and isinstance(cl[i], dict) and isinstance(cl[i].get("first"), int):
-            fi = cl[i]["first"] + int(word or 0); t = ws[fi]["t0"] if 0 <= fi < len(ws) else t
+            k = _num(word, None)
+            if k is None:      # filmlaws: a moment's "word" is a word of its line
+                from whatifs import filmlaws as FL
+                own = ws[cl[i]["first"]:int(cl[i].get("last", cl[i]["first"])) + 1]; k = next((n for n, x in enumerate(own) if FL._word(x["w"]) == FL._word(word)), 0)
+            fi = cl[i]["first"] + int(k); t = ws[fi]["t0"] if 0 <= fi < len(ws) else t
         out.append({"line": i, "t": min(max(t, times[i][0]), max(times[i][0], times[i][1] - .01)), "strength": w, "name": name})
     for m in pdoc.get("moments") or []:
         if isinstance(m, dict) and isinstance(m.get("line"), int): add(m["line"], 8.0, "moment", m.get("word", 0))
@@ -56,7 +60,7 @@ def _deeds(b, pdoc, times, cutoff):
         if l.get("climax") or l.get("strike"): add(i, 10.0 if l.get("climax") else 7.0, "climax" if l.get("climax") else "strike")
         for r in by.get(i, []):
             move = str(r.get("move") or "").strip().lower(); best, name = (2.0 if move in ("walk", "sneak") else 8.0 if move in STRONG else 4.0) if move and move not in QUIET else 0.0, move if move and move not in QUIET else ""
-            poses = [str(w.get("pose") or "").strip().lower() for w in r.get("who") or [] if isinstance(w, dict) and w.get("pose")] + [str(q.get("pose") or "").strip().lower() for q in r.get("beats") or [] if isinstance(q, dict) and q.get("pose")]
+            poses = [str(w.get("pose") or w.get("action")).strip().lower() for w in (r.get("who") or []) + (r.get("beats") or []) if isinstance(w, dict) and (w.get("pose") or w.get("action"))]
             ps = [(8.0 if p in STRONG else 3.0, p) for p in poses if p not in QUIET]
             if ps and max(ps)[0] > best: best, name = max(ps)
             if best: add(i, best, name, r.get("word", 0))
@@ -89,7 +93,7 @@ def pick(script, voice=None, paper=None):
         for speech in ends:
             fin = speech + FREEZE_S; dur = fin - start
             if not (MIN_S - 1e-6 <= dur <= MAX_S + 1e-6) or fin > cutoff + 1e-6 or _in_word(fin, ws) or _in_word(start, ws): continue
-            pos = (peak_t - start) / dur; score = -abs((speech - start) - WANT_S) - abs(pos - .45) * 6 - d["strength"] * .05
+            pos = (peak_t - start) / dur; score = -abs((speech - start) - WANT_S) - abs(pos - .45) * 6 + d["strength"] * .05
             c = {"t0": round(start, 3), "t1": round(fin, 3), "seconds": round(dur, 3), "freeze": round(speech, 3), "sound_end": round(speech + BREATH_S, 3), "peak_at": round(peak_t, 3), "peak_pos": round(pos, 3), "deed": d["line"], "deed_name": d["name"], "peak": peak_i}
             if best is None or score > best[0]: best = (score, c)
     if best is None: return _none(b, "no clean cut of 14 to 22 seconds")
@@ -116,7 +120,13 @@ def focus_windows(script, voice=None, t0=0.0, t1=None, default=.5):
     if not times: return [(lo, hi, float(default))]
     shots, plans, fields = painted.get("shots") or [], painted.get("plans") or [], painted.get("fields") or {}; out = []
     for i, (a, z) in enumerate((float(a), float(z)) for a, z in times):
-        if z > lo + 1e-6 and a < hi - 1e-6: out.append((max(a, lo), min(z, hi), _focus_of(plans[i] if i < len(plans) else None, shots[i] if i < len(shots) else None, fields)))
+        pl, sh_ = plans[i] if i < len(plans) else None, shots[i] if i < len(shots) else None; vs = [(a, z, pl, sh_)]
+        if isinstance(pl, list) and pl:      # a shot of several views: each its own window
+            cs = (sh_.get("cuts") if isinstance(sh_, dict) else None) or []; vs, x = [], a
+            for n, v1 in enumerate(p if isinstance(p, dict) else {} for p in pl):
+                y = z if n == len(pl) - 1 else min(z, x + _num(v1.get("secs"), 0.0)); vs.append((x, y, v1, dict(sh_, **cs[n]) if len(cs) == len(pl) and isinstance(cs[n], dict) else sh_)); x = y
+        for x, y, v1, s1 in vs:
+            if y > x and y > lo + 1e-6 and x < hi - 1e-6: out.append((max(x, lo), min(y, hi), _focus_of(v1, s1, fields)))
     return out or [(lo, hi, float(default))]
 def _split(words, n, measure):
     if len(words) <= n: return [words]
@@ -287,7 +297,11 @@ def _public_now(row, now):
     if not isinstance(row, dict) or row.get("kind") != SF.KIND or row.get("format") != "comic" or not str(row.get("yt_id") or "").strip() or str(row.get("status") or "").upper() != "POSTED": return False
     try: from whatifs import publicdoor as DOOR; return bool(DOOR.may_go_public(str(row.get("id") or ""), "R12", kind="bait", now=now)[0])
     except Exception: return False
-def _post(fid, baked, c, paper, meta, row, now): pp = paper.get("paper") if isinstance(paper, dict) and isinstance(paper.get("paper"), dict) else {}; return REL.post_bait(fid, baked, caption(row or _spec(fid) or {}, paper or {}, pp), now)
+def _post(fid, baked, c, paper, meta, row, now):
+    pp = paper.get("paper") if isinstance(paper, dict) and isinstance(paper.get("paper"), dict) else {}
+    for r in REL.records(fid):      # an earlier publishing call without an answer: asked first, never sent again blind
+        if r.get("kind") == "bait" and REL._ask_reel(r.get("platform"), fid, r, now).get("native_id") and r.get("state") != REL.DONE: REL._save(fid, r.get("platform"), now, state=REL.DONE, note="baitclip")
+    return REL.post_bait(fid, baked, caption(row or _spec(fid) or {}, paper or {}, pp), now)
 def post(fid, now=None, force=False):
     now = now or now_utc(); fid = str(fid)
     if not on(): return {"ok": False, "skipped": "off", "id": fid}
@@ -310,13 +324,20 @@ def _film_id(row): return str(next((row[k] for k in ("id", "film", "lid", "fid")
 def run(fid, now=None, by_hand=False, force=False):
     now = now or now_utc(); fid = (fid[0] if fid else "") if isinstance(fid, (list, tuple)) else fid; fid = _film_id(fid)
     if not on(): return {"ok": False, "skipped": "off", "id": fid}
-    try: return post(fid, now, force=force or by_hand)
-    except Exception as e: log(f"bait of {fid}: the job broke ({type(e).__name__}: {scrub(e)[:160]})", "WARN", fid); return {"ok": False, "why": scrub(e)[:200], "id": fid}
+    try: got = post(fid, now, force=force or by_hand)
+    except Exception as e: log(f"bait of {fid}: the job broke ({type(e).__name__}: {scrub(e)[:160]})", "WARN", fid); got = {"ok": False, "why": scrub(e)[:200], "id": fid}
+    if not got.get("ok") and got.get("why"):      # the next film's turn; this one again tomorrow, TRIES times in all
+        try: st = _state(fid); st.update(tries=int(st.get("tries") or 0) + 1, tried=iso(now), why=str(got["why"])[:160]); _keep(fid, st, now)
+        except Exception: pass
+    return got
+TRIES = 3
 def due(now=None):
     now = now or now_utc()
     if not on() or not at_slot(now) or day_taken(now): return ""
     for row in films(now):
         fid = str(row.get("id") or ""); st = _state(fid) if fid else {}; native = st.get("native") if isinstance(st.get("native"), dict) else {}
+        tried = parse_iso(st.get("tried")) if st.get("tried") else None
+        if int(st.get("tries") or 0) >= TRIES or (tried and now - tried < dt.timedelta(hours=20)): continue
         if fid and not (st.get("posted") or (native.get("instagram") and native.get("facebook"))): return fid
     return ""
 def tick(now=None):

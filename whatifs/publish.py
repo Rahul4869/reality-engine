@@ -474,7 +474,7 @@ def _key_is_good():
     from whatifs import notify as NT
     for k in ("channel_", "wrong_channel", "yt_signin"): NT.close_key("pipeline_stop|" + k, "the YouTube key opens our channel", prefix=True)
 
-ITS_ID = "write this id into the cell YT_CHANNEL_OURS of your Sheet, tab Settings, and run Setup"
+ITS_ID = "open your Google Sheet (Settings tab), paste this channel id under YT_CHANNEL_OURS, and run Setup"
 UNMARKED = {"unnamed": "The new YouTube key opens {who}. No film is sent before it is written down that this is our channel. If it is: " + ITS_ID + ". If not: make the YouTube key again and pick our channel at its sign-in.",
             "stranger": "The new YouTube key opens {who}. That is not our channel, so no film is sent. Make the YouTube key again and pick our channel at its sign-in. If this one is meant to be ours from now on: " + ITS_ID + ".",
             "same": "The new YouTube key opens the same channel as the old one, so no film is sent. Make the YouTube key again and pick the new channel at its sign-in.",
@@ -496,7 +496,7 @@ def channel_check():
     try: _right_channel()
     except WrongChannel: pass                            # he was told
     except DR.QuotaHeld as e:
-        if REL.shut_out() and _REFUSED[0]: e = C.GoogleSignInDead("YouTube answers 401"); e.kind = "yt"; PF.signin_dead(e)      # only he can end that: told at once
+        if _REFUSED[0]: e = C.GoogleSignInDead("YouTube answers 401"); e.kind = "yt"; PF.signin_dead(e)      # confirmed 401: told within a day whether or not a film waits
         elif REL.shut_out(): NT.send("pipeline_stop", f"A finished film waits because {scrub(e)[:140]}. It is tried again by itself.", dedupe_key="pipeline_stop|channel_mute")
     except Exception as e: log(f"the channel of our YouTube key was not checked today: {scrub(e)[:120]}", "WARN")
 
@@ -520,7 +520,7 @@ def _right_channel():
     if got is None:
         if not env("G_REFRESH_YT"): return
         raise DR.QuotaHeld("YouTube did not say which channel our key opens - the upload waits, nothing is sent")
-    NT.send("pipeline_stop", f"The YouTube sign-in opens {channel_who()}, not ours, so no film is sent. If that was not meant: make the YouTube key again - that run mails you its links whole by e-mail - and pick our channel at its sign-in. If the channel was changed on purpose: empty the cell YT_CHANNEL_MARK in the Sheet, write this id into the cell YT_CHANNEL_OURS and run Setup.", dedupe_key="pipeline_stop|wrong_channel")
+    NT.send("pipeline_stop", f"The YouTube sign-in opens {channel_who()}, not ours, so no film is sent. If that was not meant: make the YouTube key again - that run mails you its links whole by e-mail - and pick our channel at its sign-in. If the channel was changed on purpose: empty the cell YT_CHANNEL_MARK, then " + ITS_ID + ".", dedupe_key="pipeline_stop|wrong_channel")
     raise WrongChannel("our YouTube key opens another channel than the one Setup marked - nothing is sent")
 
 def story_waits():
@@ -534,6 +534,34 @@ def story_waits():
     NT.send("pipeline_stop", "A finished Short waits: the key of our new YouTube channel is missing, so nothing is posted anywhere, and nothing goes to the old channel. The step that is missing: on GitHub, tab Actions, run 'Google Sign-in (one time)' with "
             "the word channel (that run mails you its links whole by e-mail), pick the new channel, save the key you get by mail as the secret G_REFRESH_YT, then run Setup. The Short goes out by itself after that.", default="the Shorts wait; nothing goes to the old channel", dedupe_key="pipeline_stop|channel_unmarked")
     return "the key of our new channel is missing"
+
+REFUSED_KEY = "pipeline_stop|yt_refused"
+
+def _yt_said_no(r, now=None):
+    """M9b: YouTube said no to an upload and no other card tells why. Refused on two days on which an upload was tried, none taken between (cell YT_REFUSED_ON: the first day; an accepted upload empties it) = ONE card in YouTube's own words.
+    A record and a card only: it stops no film. Never raises."""
+    try:
+        if not 400 <= r.status_code < 500 or r.status_code in (408, 429) or "quotaExceeded" in r.text: return      # these pass by themselves; a used-up quota has its own card
+        from whatifs import notify as NT
+        from whatifs.core import set_setting
+        day = (now or now_utc()).astimezone(NT.IST).date().isoformat(); first = str(S("YT_REFUSED_ON") or "")
+        if not first: set_setting("YT_REFUSED_ON", day)
+        if not first or first >= day: return
+        try: err = r.json().get("error") or {}; one = (err.get("errors") or [{}])[0]; words, why = err.get("message") or one.get("message") or "", one.get("reason") or err.get("status") or ""
+        except Exception: words, why = r.text, ""
+        words = " ".join(re.sub(r"<[^>]*>|[<>]", " ", scrub(words)).split())[:120]
+        NT.send("pipeline_stop", f"YouTube refused our uploads on two days and took none between. Open YouTube Studio on your phone, it says what it needs. Its words: \"{words}\" ({str(why)[:30]} {r.status_code}).",
+                tier="now", urgent=True, default="each new upload is still tried", dedupe_key=REFUSED_KEY)
+    except Exception as e: log(f"the refused upload was not counted: {scrub(e)[:120]}", "WARN")
+
+def _yt_took():
+    """YouTube took an upload: the count of refused days ends and its card closes. Never raises."""
+    try:
+        if not S("YT_REFUSED_ON"): return
+        from whatifs import notify as NT
+        from whatifs.core import set_setting
+        set_setting("YT_REFUSED_ON", ""); NT.close_key(REFUSED_KEY, "YouTube takes our uploads again")
+    except Exception as e: log(f"the refused upload's count was not ended: {scrub(e)[:120]}", "WARN")
 
 def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True, category=None, guard=True):
     """privacy: v9.3.1 explicit privacy (e.g. 'private' for the upload check); default = private when scheduled, else public.
@@ -595,6 +623,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
                 _yt_count("upload", "upload")
                 r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body) + quiet, headers=h, json=body, timeout=60)
             _yt_seen(r, "upload", now)      # v12 DRIFT S7 step 22
+            if r.status_code >= 400: _yt_said_no(r, now)
             if "uploadLimitExceeded" in r.text: raise DR.QuotaHeld("YouTube takes no more uploads from this channel for now (a young channel may send fewer a day) - the upload waits")      # 24 Dec 2026
             if r.status_code >= 400: raise RuntimeError(f"YouTube start {r.status_code}: {r.text[:400]}")
             at = r.headers["Location"]; session.update(row=_ledger_open("short" if short else "long", fsha, script_sha, size, at, now) if led else "", loc=at)      # on record before the first byte
@@ -615,6 +644,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
                     try: return rr.json()["id"]
                     except Exception: raise UploadIdLost("YouTube says the upload is complete but did not say the video's id")      # JOB 19 (3): done, id unknown - never a second upload
                 if rr.status_code != 308:
+                    if rr.status_code not in (404, 410): _yt_said_no(rr, now)      # 404 / 410: the upload session ran out, no refusal
                     if a == 0 and 400 <= rr.status_code < 500 and rr.status_code not in (401, 403, 408, 429): _ledger_drop(session.get("row")); session.clear()      # a plain no to these very bytes: no film came of them, the next try is a new session
                     raise RuntimeError(f"YouTube chunk {rr.status_code}: {rr.text[:300]}")
                 rng = rr.headers.get("Range"); sent = int(rng.split("-")[1]) + 1 if rng else 0; f.seek(sent)
@@ -628,6 +658,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
     except Exception:
         if session.get("loc") and (session.get("asked") == "unknown" or session.get("whole")): _upload_unknown(path, session["loc"], "short" if short else "long", fsha, script_sha, led, now, body["status"], row=session.get("row") or "")      # PATCH2 P1: the question was lost on the last try - a row and ONE alarm, never a silent give-up
         raise
+    _yt_took()
     if led: _ledger_done(session.get("row"), vid, "short" if short else "long", fsha, script_sha, now)      # v12 V4b step 2: as soon as the id is known
     if later.get("paid") and not (yt_set_paid(vid) and yt_read(vid).get("paid") is S("YT_PAID_PLACEMENT", bool)): _paid_unset(vid)      # RUL-U3B 3: a set is believed only on its read-back (as release.py:246) - one videos.list, only on this rare path
     if later.get("label"):                                                                                    # AF-L6 (M8): set after a refused insert; videos.list often omits the field (verify_upload), so only a failed set or an explicit False is "did not hold"
@@ -830,7 +861,11 @@ def yt_read(vid):
 
 def yt_comments_off(vid):
     """Row L52: True = YouTube says itself that the comments of this public video are off (commentThreads.list, 1 unit), False = they can be read, None = no plain answer. Never asked of a private video: it has none."""
-    if FAKE: return False
+    if FAKE:
+        f = _fault("youtube", "comments_off")
+        if isinstance(f, dict): return bool(f.get(str(vid)))
+        if isinstance(f, (list, tuple, set)): return str(vid) in {str(x) for x in f}
+        return f is True
     try:
         r = requests.get(YT + "commentThreads", params={"part": "id", "videoId": vid, "maxResults": 1}, headers=gheaders(), timeout=30)
         if r.status_code < 300: return False
@@ -891,6 +926,8 @@ def yt_captions(vid, srt_path):
 
 @_hands_off(False)
 def yt_playlist(vid, name, description=""):
+    name, description = str(name)[:150], str(description or "")      # RULES 37: cut by code to what YouTube takes, never found out by a refusal
+    while len(description.encode("utf-8")) > 4900: description = description[:-50]
     if FAKE:
         ok = "playlist" not in (_fault("youtube", "refuse") or ())
         if ok: _fake_put("youtube", vid, playlist=str(name), **({"playlist_about": str(description)} if description else {}))
@@ -1282,8 +1319,10 @@ def reel_out(platform, box):
     kept as "container <id>". Facebook: the video's status (publish_status published = out; an error, or the publishing not started = no)."""
     from whatifs.core import parse_iso
     from whatifs.release import _same
+    from whatifs import meta_keys as MK
     at = parse_iso(box.get("at")); late = bool(at) and (now_utc() - at).total_seconds() >= NOT_OUT_MIN * 60; cid = str(box["container"]); no = False
-    def ask(what, **q): return requests.get(gv() + what, headers=MH(), params=q, timeout=30).json()
+    def ask(what, **q):
+        j = requests.get(gv() + what, headers=MH(), params=q, timeout=30).json(); MK.check_reply(j); return j      # a refused key waits for a new one, the container stays on record
     if platform == "instagram" and box.get("waiting"): return _reel_waiting(box, at, ask)
     try:
         if platform == "instagram":
@@ -1297,6 +1336,7 @@ def reel_out(platform, box):
             if pub.get("publish_status") == "published": return cid
             no = "error" in (said, pub.get("status"), pub.get("publish_status"), (st.get("processing_phase") or {}).get("status"), (st.get("uploading_phase") or {}).get("status")) \
                 or said in ("expired", "upload_failed") or (late and pub.get("status") == "not_started" and said in ("uploading", "upload_complete", "ready"))
+    except MK.Rejected: raise
     except Exception as e: said = type(e).__name__                # never its words: they can carry the account's id, and the log is public
     if no: return ""
     raise Unsure(f"{platform.capitalize()} has not said yet whether the Reel went out ({said}): it is asked again, not sent again")
@@ -1307,16 +1347,19 @@ def _reel_waiting(box, at, ask):
     """JOB 65 (1c): a container still being worked on when its ten minutes ran out (no publishing call was sent). FINISHED = published now, the same
     container; IN_PROGRESS inside a day = Unsure (asked again at the next tick); ERROR, EXPIRED or a day gone = before a second one may be made, the
     account is asked whether the first is out (reel_there): its id, or "" = surely not. Anything else = Unsure."""
+    from whatifs import meta_keys as MK
     cid = str(box["container"]); old = not at or (now_utc() - at).total_seconds() >= WAIT_DAY_H * 3600
     try: said = ask(cid, fields="status_code").get("status_code")
+    except MK.Rejected: raise
     except Exception as e: said = type(e).__name__
     if said == "PUBLISHED": return reel_out("instagram", {k: v for k, v in box.items() if k != "waiting"})
     if said == "FINISHED":
-        try: mid = requests.post(gv() + f"{S('IG_USER_ID')}/media_publish", headers=MH(), data={"creation_id": cid}, timeout=60).json().get("id")
-        except Exception: mid = ""
+        try: got = requests.post(gv() + f"{S('IG_USER_ID')}/media_publish", headers=MH(), data={"creation_id": cid}, timeout=60).json(); mid = got.get("id")
+        except Exception: got, mid = {}, ""
+        MK.check_reply(got)
         if mid: return mid
         raise Unsure("Instagram: the kept Reel was sent to be published and has not said whether it is out: it is asked again, not sent again")
-    if said in ("ERROR", "EXPIRED") or (said == "IN_PROGRESS" and old):
+    if said in ("ERROR", "EXPIRED") or old:      # after a day Instagram's container is over, whatever it answers: the account's list decides
         return reel_there("instagram", [box.get("caption")], at)
     raise Unsure(f"Instagram: the Reel is still being worked on ({said}): asked again at the next tick, not made again")
 
@@ -1332,7 +1375,10 @@ def reel_there(platform, words, since):
             got = [dict(_fake_get(platform, i).get("sent") or {}, id=i) for i in ids]
         else:
             what = f"{S('IG_USER_ID')}/media" if platform == "instagram" else f"{S('FB_PAGE_ID')}/video_reels"
-            got = requests.get(gv() + what, headers=MH(), params={"fields": f"id,{key}", "limit": 50, **({"since": int(since.timestamp()) - 3600} if since else {})}, timeout=30).json()["data"]
+            j = requests.get(gv() + what, headers=MH(), params={"fields": f"id,{key}", "limit": 50, **({"since": int(since.timestamp()) - 3600} if since else {})}, timeout=30).json()
+            from whatifs import meta_keys as MK
+            if MK.rejected(j): MK.mark_dead(MK.PAGE)      # the next tick waits for a new key instead of leaving the Reel out
+            got = j["data"]
         mid = next((str(m["id"]) for m in got if any(w and _same(m.get(key), w) for w in words)), "")
         trial = platform == "instagram" and S("IG_TRIAL_REELS_ON", bool)
         if mid or len(got) < 50 and not trial: return mid
@@ -1342,8 +1388,13 @@ def reel_there(platform, words, since):
 
 def _ig_finish(ig, cid, base=None, before=None):
     from whatifs import meta_keys as MK
+    lost = 0
     for _ in range(60):
-        s = requests.get(gv() + cid, headers=MH(), params={"fields": "status_code,status"}, timeout=30).json()
+        try: s = requests.get(gv() + cid, headers=MH(), params={"fields": "status_code,status"}, timeout=30).json(); lost = 0
+        except (requests.ConnectionError, requests.Timeout, ValueError):      # a lost answer or two is no lost container
+            lost += 1
+            if lost > 3: raise
+            time.sleep(10); continue
         MK.check_reply(s)
         if s.get("status_code") == "FINISHED": break
         if s.get("status_code") in ("ERROR", "EXPIRED"): raise RuntimeError(f"IG processing ({s.get('status_code')}): {s}")      # A3: a dead container at once - a new one may be made (once), never published
@@ -1561,6 +1612,8 @@ def _fb_wait(vid, tries=60):
             log(f"FB status check failed: {e}", "WARN"); time.sleep(10); continue
         st = s.get("status") or {}
         vs = st.get("video_status"); ph = (st.get("processing_phase") or {}).get("status"); up = (st.get("uploading_phase") or {}).get("status")
+        pb = st.get("publishing_phase") or {}
+        if "error" in (pb.get("status"), pb.get("publish_status")) or vs in ("expired", "upload_failed"): raise RuntimeError(f"FB processing: {s}")
         if vs in ("ready", "published") or ph == "complete": return True
         if "error" in (vs, ph, up): raise RuntimeError(f"FB processing: {s}")
         time.sleep(10)

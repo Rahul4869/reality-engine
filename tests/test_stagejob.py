@@ -1,5 +1,6 @@
 """THE STAGE'S DRAWING JOB (26 Dec 2026): the scenes of a film of the stage are drawn by four free machines at once (stage.yml), each scene kept as soon as it is made; the film's own job only waits and joins (whatifs/stagejob.py)."""
 import datetime as dt, json, os, yaml
+from types import SimpleNamespace
 import pytest
 from whatifs import builds as BLD, comicstage as CG, core, manage as MG, setfilm as SF, setplan as SPL, stagejob as SJ
 
@@ -23,7 +24,7 @@ def world(monkeypatch, tmp_path):
     def draw(p, path, procs):
         if p["place"] in W.broken: raise CG.NotDrawn("12 frames are missing")
         W.drawn.append(p["place"]); open(path, "wb").write(p["place"].encode()); open(path[:-4] + ".json", "w").write("{}")
-    monkeypatch.setattr(CG, "_draw_scene", draw); monkeypatch.setattr(CG.subprocess, "run", lambda cmd, **k: open(cmd[-1], "wb").write(b"film"))
+    monkeypatch.setattr(CG, "_draw_scene", draw); monkeypatch.setattr(CG.subprocess, "run", lambda cmd, **k: SimpleNamespace(stdout='{"streams":[{"nb_read_packets":"25","r_frame_rate":"25/1"}]}') if cmd[0] == "ffprobe" else open(cmd[-1], "wb").write(b"film"))      # RULES 38 (b): the join reads each scene's frames first
     from whatifs import machine_time as MT; monkeypatch.setattr(MT, "repo_public", lambda: True)
     monkeypatch.setattr(BLD, "dispatch", lambda w, i, ref="main": W.sent.append((w, i)) or True); monkeypatch.setattr(MG, "paused", lambda: W.off); monkeypatch.setattr(SF, "_BY_HAND", set())
     W.p = {"id": "SC1", "step": "scenes"}; W.wd = lambda n: str(tmp_path / n); monkeypatch.setattr(SJ, "WORK", str(tmp_path / "work")); monkeypatch.setattr(SJ, "_keep", lambda p: None)
@@ -83,3 +84,13 @@ def test_the_workflow_gives_the_machines_no_paid_key_and_names_four():
     assert draw["strategy"] == {"fail-fast": False, "matrix": {"part": [0, 1, 2, 3]}} and SJ.MACHINES == 4 and draw["timeout-minutes"] <= 150 and y["jobs"]["done"]["needs"] == ["cloud", "draw"]
     for k in ("ANTHROPIC", "GEMINI", "FAL", "ELEVEN", "META", "WA_"): assert k not in txt
     assert y["permissions"] == {"contents": "read"} and "npm ci --ignore-scripts" in txt and "mesa-vulkan-drivers" in txt and '"$FILM"' in txt      # the film's id goes in as a value, never as words of the script
+
+
+def test_the_checks_have_the_graphics_driver_the_stage_draws_on():
+    """29 Dec 2026: the pull request's own checks ran the stage's tests on a machine without it: "Error creating WebGL context", one part red after ninety minutes."""
+    import yaml
+    from pathlib import Path
+    y = yaml.safe_load((Path(__file__).resolve().parents[1] / ".github" / "workflows" / "checks.yml").read_text(encoding="utf-8"))
+    steps = [s for j in y["jobs"].values() for s in j["steps"]]
+    assert any("npm ci" in str(s.get("run")) for s in steps)
+    assert [s for s in steps if str(s.get("uses", "")).endswith("/ffmpeg") and "mesa-vulkan-drivers" in str((s.get("with") or {}).get("extra"))]
