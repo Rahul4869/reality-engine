@@ -187,7 +187,7 @@ def test_t6_the_workflows():
     assert len(ag["steps"]) == 3 and all(s.get("if") == MAIN_ONLY for s in ag["steps"]) and "secrets." not in json.dumps(ag)
     assert ag["outputs"] == {"seen": "${{ steps.seen.outputs.seen }}"} and ag["steps"][-1]["run"] == "python tools/tree_seen.py || true"
     g = ck["jobs"]["guard_and_rehearsal"]
-    assert g["needs"] == "already_green" and g["if"] == "${{ !cancelled() && needs.already_green.outputs.seen != 'yes' }}"
+    assert g["needs"] == ["already_green", "bitten"] and g["if"] == "${{ !cancelled() && (inputs.road == 'full' || (needs.already_green.outputs.seen != 'yes' && !github.event.repository.private)) }}"      # M11: a private repository takes the bitten road
     reh = [s for s in g["steps"] if s.get("name") == "Free rehearsal (fake AI, fake images, full pipeline)"]
     assert len(reh) == 1 and reh[0].get("if") == "matrix.shard == 1"                                 # one rehearsal a run, in part 1
     for f, heavy, look in (("preprod.yml", "preprod", "python -m whatifs.cli preprod --check | tail -n 1"),
@@ -633,7 +633,7 @@ def test_m3_the_tick_restores_its_python_and_packages_and_installs_only_on_a_mis
     assert c["with"]["key"] == "tick-python-${{ runner.os }}-${{ hashFiles('.github/workflows/pipeline.yml') }}" and "restore-keys" not in c["with"]      # an exact hit only: the pip line is in the key
     assert steps[i_py]["with"] == {"python-version": "3.11"}
     assert "if" not in steps[i_pip]      # REVIEW1 B14: was `if: steps.pycache.outputs.cache-hit != 'true'` - on a hit a newer Python patch had no packages and every tick failed on import; pip now runs on every tick (a hit finds them installed)
-    assert steps[i_pip]["run"].startswith('pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"')
+    assert steps[i_pip]["run"].startswith('pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.13.0.92,<=4.13.0.92" "pillow>=10,<13"')
     assert steps[i_pip + 1] == {"id": "t", "run": "python -m whatifs.cli tick"}          # the tick right after the install (M9 item 9 adds only its failure upload after it)
     pl = _wf("pipeline.yml")["jobs"]
     for j in ("owner_inbox", "produce", "release"): assert not any(str(s.get("with", {}).get("path", "")).endswith("/Python") for s in pl[j]["steps"]), j      # nothing else changed

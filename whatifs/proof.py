@@ -10,6 +10,8 @@ W, H = 1280, 720
 SKIP_KEYS = ("key", "token", "secret", "password", "credential", "authorization", "header")
 
 
+CAP3 = "We write more than one version and keep the stronger one."      # what the appeal film says of the choosing (29 Dec 2026)
+
 def _js(row):
     try:
         d = json.loads((row or {}).get("json") or "{}"); return d if isinstance(d, dict) else {}
@@ -758,8 +760,7 @@ def appeal(ids=None, wd=None, now=None, voice=False):
         plots = [p for p in plots if p]
         if len(plots) < 2 or not man.get("blind_choice"): continue
         why, winner = _blind_why(man.get("blind_choice"))
-        cap3 = "We write two different stories for each film and let test readers choose, without knowing which is which. This one lost. This one won."
-        if why: cap3 += f" It won because {why}"
+        cap3 = CAP3
         panels = [(f["stills"][0] if f["stills"] else None, "First story" + (" - this one won" if winner == 0 else " - this one lost" if winner == 1 else ""), plots[0]),
                   (f["stills"][-1] if f["stills"] else None, "Second story" + (" - this one won" if winner == 1 else " - this one lost" if winner == 0 else ""), plots[1])]
         def make_plots(wav=None, panels=panels, cap3=cap3, f=f):

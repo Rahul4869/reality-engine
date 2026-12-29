@@ -8,13 +8,13 @@ from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, scrub, store
 
 AGE_DAYS = 7
 BOOK_PREFIX = "against our best film:"
-VIEWER = ("You are twenty-two. It is half past midnight, you had a long day and you are tired. "
+VIEWER = ("You are twenty-two. You love this kind of film and have seen its biggest hits. "
           "Below are the words only of two films, nothing else: no pictures and no titles. "
           "You do not know which film is which, and they were not made to impress you. "
-          "Read both as the tired viewer you are. Say honestly which one you would finish, where your thumb would move on to the next film (the number of the line), "
+          "Read both as that viewer. Say honestly which one you would finish, where your thumb would move on to the next film (the number of the line), "
           "and how strongly each film grips you: thrill, fear, wonder, love, laughter, whatever it promises.")
 ASK = """Answer ONLY with this JSON: {"finish": "A or B: the one you would finish", "thumb_a": [the numbers of the lines in film A where you would move on], "thumb_b": [the same for film B], "power_a": a number 0 to 10: how strongly film A grips you, "power_b": the same for film B, "next_a": a number 0 to 10: how much you want the next part of film A, "next_b": the same for film B, "lacks": "what the weaker one has not, at most 20 words"}"""
-MEND_ASK = """STEP: THE YARDSTICK MEND. A tired viewer read these lines beside a stronger film and would have moved on where named below; what the weaker one lacks is named too. Mend ONLY the lines named, one line for one line, so the film holds him: keep every plant, pay and mark, and every count of the law; change nothing else.
+MEND_ASK = """STEP: THE YARDSTICK MEND. A viewer who loves such films read these lines beside a stronger film and would have moved on where named below; what the weaker one lacks is named too. Mend ONLY the lines named, one line for one line, so the film holds him: keep every plant, pay and mark, and every count of the law; change nothing else.
 Answer ONLY with this JSON: {"lines": [{"i": line number, "to": [the ONE line that stands there now]}]}
 """ + "THE FORM OF A LINE"  # replaced by comicwrite.LINE_FORM where the mend is asked (see run)
 
@@ -342,6 +342,6 @@ def prices():
     from whatifs import comicwrite as CW
     out = []
     for what, step, role in (("the blind reading", "readers", CW.ROLE["readers"][1]), ("the one mend", "mend", CW.ROLE["mend"][0])):
-        rs = CW.inr(CW.STEP_INR[step]) / CW.CALLS.get(step, 1)
+        rs = CW.inr(CW.usual(step)) / CW.CALLS.get(step, 1)
         out.append((what, round(rs, 2), round(CW.most(role, VIEWER, "", CW.sized(role, rs, VIEWER, "")), 2)))
     return out

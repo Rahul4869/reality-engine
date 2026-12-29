@@ -8,6 +8,7 @@ import numpy as np
 
 from whatifs.comicfilm import SECONDS
 from whatifs.core import S, iso, log, quiet, scrub, store
+from whatifs import direction as DIR
 
 SAYS = "this check stops broken films, it says nothing about whether a film is good"
 LENGTH_S = (SECONDS[0] - 2.0, SECONDS[1] + 2.0)      # a comic film runs so many seconds: the maker's own bounds (comicfilm.SECONDS), and two seconds for the joins
@@ -81,8 +82,8 @@ def picture_faults(fr, seconds, frozen=FROZEN_S):
 # ------------------------------------------------------------------ a film of the stage
 def _spans(rows, clock):
     """[(first frame, frame after the last)] of every row at the drawer's rate, as the paper says (comicstage draws by the same count)."""
-    from whatifs import comicshots as CS, stagerows as SR
-    return CS.spans(rows, clock, SR.FPS)
+    from whatifs import comicstage as CG, stagerows as SR
+    return CG._spans(rows, clock, SR.FPS)[0]      # RULES 38 (a): the drawer's own times, the last reply held on its speaker
 
 def unheld(runs, clock):
     """The still stretches without what the paper holds still on purpose (clock["held"], the face of a big moment)."""
@@ -441,9 +442,13 @@ STILLS_Q = ("These are 24 numbered stills of ONE drawn comic film, in its order.
 WATCH_Q = ("This is ONE drawn comic film with its sound, from its first second to its last. Say ONLY what is broken in it, and at which second: a drawing that breaks, a word on the picture that cannot be read, "
            "a voice or a sound that breaks off or jumps. Name nothing else. Beside that, in a second list \"misfit\", name at most five moments where a face, a gesture, a movement, the light or a sound contradicts what is said or done at that moment: a sound of the wrong kind, a sound too early or too late; say what it should be in a few words. "
            "Answer ONLY with this JSON: {\"broken\": [{\"second\": <the second>, \"what\": \"<a few words>\"}], \"misfit\": [{\"second\": <the second>, \"is\": \"<what contradicts>\", \"should\": \"<what it should be>\"}]}; empty lists when none.")
-STRANGER_Q = ("You are a stranger who found this video by chance; you watch it once, with its sound. Say in one plain sentence what it is about. Then name the seconds at which you would leave, and why; and the seconds at which you "
-              "no longer understood what happens. Do not praise and do not rate it. Answer ONLY with this JSON: {\"about\": \"<one sentence>\", \"leave\": [{\"second\": <the second>, \"why\": \"<a few words>\"}], "
-              "\"lost\": [{\"second\": <the second>, \"why\": \"<a few words>\"}]}; at most three of each.")
+PICTURE_WRONG = ("slides like a cutout", "hangs in the air", "still picture", "looks cheap", "wrong face or gesture", "cannot tell what happens")
+SOUND_WRONG = ("silent blow", "too quiet", "too loud", "wrong mood", "words not understood", "sound at the wrong moment")
+MOMENTS_MOST = 4
+STRANGER_Q = ("You are a stranger who found this video by chance; you watch it once, with its sound. Retell its story in one plain sentence. Then name at most four moments that would make you leave: "
+              "the second, what looks or sounds wrong, and what you should see or hear instead in a few words. For the picture say one of: " + ", ".join(PICTURE_WRONG) + ". For the sound say one of: "
+              + ", ".join(SOUND_WRONG) + ". Then the second at which you would leave for good, null when you would watch to the end. Do not praise and do not rate it. Answer ONLY with this JSON: "
+              "{\"about\": \"<one sentence>\", \"moments\": [{\"second\": <the second>, \"wrong\": \"<one of the words>\", \"instead\": \"<a few words>\"}], \"gone\": <the second or null>}")
 WATCH_ROLE, WATCH_TOK = "gem_pro", 2000      # the whole film is watched by the strongest model that takes a film with its sound (models.ask_video), its answer room
 STANDIN = {"broken": [], "misfit": [], "why": "offline stand-in"}      # the answer of the default roads offline (WI_FAKE): nothing is asked of anybody
 
@@ -473,13 +478,18 @@ def _see(page_path, prompt, episode=None):
     a = M.ask_vision(LOOK_SYSTEM, prompt, [("image/jpeg", img)], episode, think=FJ.THINK_TOK, **kw)
     return dict(STANDIN) if M.FAKE else a
 
-def _watch(small, prompt, seconds, episode=None):
-    """The default road of the whole film: models.ask_video, sent inline."""
+def _watch(small, prompt, seconds, episode=None, room=None):
+    """The default road of the whole film: models.ask_video, sent inline. room = the room (max output tokens) the call may be asked with."""
     from whatifs import models as M
     from whatifs import filmjudge as FJ
-    return M.ask_video(LOOK_SYSTEM, prompt, str(small), seconds=int(seconds), episode=episode, role=WATCH_ROLE, fake=dict(STANDIN), max_tokens=WATCH_TOK, think=FJ.THINK_TOK)
+    from whatifs.models import cost_as
+    room = WATCH_CAP if room is None else room
+    think = FJ.THINK_TOK if room is None else max(0, min(FJ.THINK_TOK, int(room) - WATCH_TOK))
+    with cost_as("watch"):
+        return M.ask_video(LOOK_SYSTEM, prompt, str(small), seconds=int(seconds), episode=episode, role=WATCH_ROLE, fake=dict(STANDIN), max_tokens=WATCH_TOK if room is None else int(room) - think, think=think)
 
 ROOM = None      # set by the film's maker round its own check: ROOM(rupees) = may a backup road of the stills be bought
+WATCH_CAP = None      # set by the film's maker: the most out room (answer and thinking) the watch may be asked with
 
 def road_inr(role):
     """The most one road of the page look can cost: the page in, its whole room out."""
@@ -497,12 +507,42 @@ def stills_inr(first=False):
 
 WATCH_USUAL_TOK = 3000      # what a look ahead writes: three times what was measured (filmjudge.LOOK_USD, proving run 3: 68 looks, about 1,000 tokens out each)
 
+WHOLE_ROOM_TOK = 2000 + 8000     # a look at its whole room: 2,000 + 8,000 tokens out
+ROOM_MIN_TOK = 5000            # a smaller room is only used when it is at least this
+
+
+def _watch_room_cost(room, seconds):
+    """The most the whole-film look can cost when its out room is `room` (total out tokens)."""
+    from whatifs import models as M
+    pin, pout = M._gem_prices(WATCH_ROLE, M.model(WATCH_ROLE))[:2]
+    tin = float(seconds) * S("STRANGER_VIDEO_TOK_S", float) + (len(LOOK_SYSTEM) + len(WATCH_Q)) // 3
+    return (tin * float(pin) + room * float(pout)) / 1e6 * S("USD_INR", float)
+
+
+def look_room(stop, seconds):
+    """(need, room): the most the whole-film look may cost under `stop`, and the room (total out tokens) to ask it with: its whole room when that fits, else the largest room that fits when that is at least ROOM_MIN_TOK, else (the whole room's need, None)."""
+    whole = WHOLE_ROOM_TOK
+    if _watch_room_cost(whole, seconds) <= stop:
+        return _watch_room_cost(whole, seconds), whole
+    room = whole
+    while room > 0 and _watch_room_cost(room, seconds) > stop:
+        room -= 1
+    if room < ROOM_MIN_TOK:
+        return _watch_room_cost(whole, seconds), None
+    return _watch_room_cost(room, seconds), room
+
 def watch_inr(seconds, usual=False):
     """The most the look at the whole film can cost: its seconds at LOW (STRANGER_VIDEO_TOK_S a second) and the words in, its whole room out.
     usual = the same words in and WATCH_USUAL_TOK out: what a sum that looks ahead reckons for a later look."""
     from whatifs import filmjudge as FJ, models as M
-    pin, pout = M._gem_prices(WATCH_ROLE, M.model(WATCH_ROLE))[:2]; tin = float(seconds) * S("STRANGER_VIDEO_TOK_S", float) + (len(LOOK_SYSTEM) + len(WATCH_Q)) // 3
-    return (tin * float(pin) + (WATCH_USUAL_TOK if usual else WATCH_TOK + FJ.THINK_TOK) * float(pout)) / 1e6 * S("USD_INR", float)
+    pin, pout = M._gem_prices(WATCH_ROLE, M.model(WATCH_ROLE))[:2]
+    tin = float(seconds) * S("STRANGER_VIDEO_TOK_S", float) + (len(LOOK_SYSTEM) + len(WATCH_Q)) // 3
+    out_tok = WATCH_USUAL_TOK if usual else WATCH_TOK + FJ.THINK_TOK
+    need = (tin * float(pin) + out_tok * float(pout)) / 1e6 * S("USD_INR", float)
+    if not usual:
+        return need
+    from whatifs import realprice
+    return realprice.usual("watch", need)
 
 def read_look(a, key, most):
     """[(number, what)] of what an answer names as broken; None = it cannot be read. Only "broken" is read: an answer that only praises adds nothing."""
@@ -612,8 +652,13 @@ def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
             for k, what in broken: t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
             misfits += _misfit_rows(rec, rows, clock, "still", read_misfit(a, "still", STILLS) or [], seconds)
         if out or only == "stills": return _Looked(out, misfits, watched=False)
-        room(watch_inr(seconds), "the look at the whole film"); small = SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4"))
-        a = (watch or _watch)(small, WATCH_Q, seconds, fid)
+        have = float(G.production_room_inr())
+        need, call_room = look_room(have, seconds)
+        if have < need: raise Void(f"the money door said no: Rs {need:.2f} at most for the look at the whole film, Rs {have:.0f} of production money left this month")
+        if WATCH_CAP is not None and call_room is not None: call_room = min(call_room, WATCH_CAP)
+        small = SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4"))
+        kw = {"room": call_room} if call_room is not None and call_room != WHOLE_ROOM_TOK else {}
+        a = (watch or _watch)(small, WATCH_Q, seconds, fid, **kw)
         broken = read_look(a, "second", seconds)
         if broken is None: raise Void("the look at the whole film could not be read")
         for t, what in broken: out.append((_at(t, f"{what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
@@ -621,20 +666,75 @@ def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
     return _Looked(out, misfits)
 
 
-def stranger(p, fid, seconds, watch=None):
-    """What somebody who does not know the film says of it: {"about", "leave", "lost"}, or None = not asked (no money, no answer). It holds no film: a model cannot tell a hit, its words stand beside the real curve later."""
+def read_moments(rows, seconds):
+    """The moments of a stranger's answer a mend can use: at most MOMENTS_MOST, each {"second", "kind", "wrong", "instead"}. A word outside the two lists, a second outside the film, a broken entry: dropped."""
+    out = []
+    for x in rows if isinstance(rows, list) else []:
+        try: t, wrong = float(x["second"]), " ".join(str(x.get("wrong") or "").lower().split()).strip(" .!")
+        except (TypeError, KeyError, ValueError, AttributeError): continue
+        kind = "picture" if wrong in PICTURE_WRONG else "sound" if wrong in SOUND_WRONG else ""
+        if kind and 0 <= t <= seconds: out.append({"second": t, "kind": kind, "wrong": wrong, "instead": scrub(str(x.get("instead") or "")).strip()[:80]})
+    return out[:MOMENTS_MOST]
+
+
+def viewer_question(hit=""):
+    """V1, ONE VIEWER: the stranger's question with its two lines more, the direction at its head."""
+    named = f'"{hit}"' if hit and hit != DIR.NAMELESS else DIR.NAMELESS
+    q = STRANGER_Q.replace("Do not praise and do not rate it. ",
+                           "Do not praise and do not rate it, except to answer two last questions. "
+                           f"Is this viral-worthy beside the named hit of its kind, {named}: yes or no, and the one thing that decides it, with the second where it shows. "
+                           "Which second would you send to a friend? ")
+    return DIR.head(q.replace('"gone": <the second or null>}', '"gone": <the second or null>, "viral": "yes" or "no", "thing": "<the one thing>", "thing_at": <its second>, "send": <the second you would send>}'))
+
+
+def viewer_inr(seconds):
+    """The most the one viewer's look can cost: a look at the whole film, and the direction beside its words."""
+    from whatifs import models as M
+    return watch_inr(seconds) + DIR.tokens() * float(M._gem_prices(WATCH_ROLE, M.model(WATCH_ROLE))[0]) / 1e6 * S("USD_INR", float)
+
+
+def read_viewer(a, seconds):
+    """The viewer's two lines out of an answer: viral True, False or None (not said), his one thing and its second, the second to send."""
+    a = a if isinstance(a, dict) else {}
+    said = str(a.get("viral")).strip().lower()
+    def at(k):
+        try: t = int(float(a.get(k)))
+        except (TypeError, ValueError): return None
+        return t if 0 <= t <= seconds else None
+    return {"viral": True if said in ("yes", "true") else (False if said in ("no", "false") else None), "thing": scrub(str(a.get("thing") or "")).strip()[:200], "thing_at": at("thing_at"), "send": at("send")}
+
+
+def viewer_mend(rec, answer):
+    """The mend of the viewer's one thing: the row that plays where he saw it (else where he would first leave), with the thing as its why; [] where no mend reaches it."""
+    thing = DIR.viewer_no(answer); rows = rec.get("rows") if isinstance(rec, dict) else None
+    if not thing or not rows or not isinstance(rec.get("clock"), dict): return []
+    t = answer.get("thing_at")
+    if t is None: t = next((x["second"] for x in answer.get("leave") or []), 0)
+    m = _mend(rec, rows, _row_at(rows, rec["clock"], float(t)))
+    return [dict(m, why=f"the viewer: {thing}", at=float(t))] if m is not None else []
+
+
+def stranger(p, fid, seconds, watch=None, hit=""):
+    """What somebody who does not know the film says of it: {"about", "leave", "lost", "viral", "thing", "thing_at", "send"}, or None = not asked (no money, no answer). It holds no film: a model cannot tell a hit, its words stand beside the real curve later."""
     from whatifs import governor as G, setjudge as SJ
     try:
-        if float(G.production_room_inr()) < watch_inr(seconds): return None
-        with tempfile.TemporaryDirectory(prefix="comic_look_") as d: a = (watch or _watch)(SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4")), STRANGER_Q, seconds, fid)
+        if float(G.production_room_inr()) < viewer_inr(seconds): return None
+        with tempfile.TemporaryDirectory(prefix="comic_look_") as d: a = (watch or _watch)(SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4")), viewer_question(hit), seconds, fid)
         a = a[0] if isinstance(a, list) and len(a) == 1 else a; about = scrub(str(a.get("about") or "")).strip()[:160]
         spots = lambda k: [{"second": int(float(x["second"])), "why": scrub(str(x.get("why") or ""))[:60]} for x in (a.get(k) or [])[:3] if 0 <= float(x["second"]) <= seconds]
-        return {"about": about, "leave": spots("leave"), "lost": spots("lost")} if about else None
+        out = {"about": about, "leave": spots("leave"), "lost": spots("lost"), **read_viewer(a, seconds)}      # V1
+        if "moments" in a: out["moments"] = read_moments(a["moments"], seconds)
+        if "gone" in a:
+            try: g = None if a["gone"] is None else float(a["gone"]); out.update(gone=g) if g is None or 0 <= g <= seconds else None
+            except (TypeError, ValueError): pass
+        return out if about else None
     except Exception as e: log(f"comic check: {fid}: no stranger looked at it ({scrub(str(e))[:100]})", "WARN", fid); return None
 
 def told(s):
     """A stranger's words as they stand on the film's row."""
-    return "a stranger: " + "; ".join([s["about"]] + [f"would leave at {x['second']} s: {x['why']}" for x in s["leave"]] + [f"lost at {x['second']} s: {x['why']}" for x in s["lost"]])
+    viral = [] if s.get("viral") is None else [f"viral-worthy beside the hit: {'yes' if s['viral'] else 'no'}" + (f", {s['thing']}" if s.get("thing") else "") + (f"; would send second {s['send']}" if s.get("send") is not None else "")]
+    return "a stranger: " + "; ".join([s["about"]] + [f"would leave at {x['second']} s: {x['why']}" for x in s["leave"]] + [f"lost at {x['second']} s: {x['why']}" for x in s["lost"]]
+                                      + [f"at {x['second']:g} s {x['wrong']}" for x in s.get("moments") or []] + ([f"would leave for good at {s['gone']:g} s"] if s.get("gone") is not None else []) + viral)
 
 # ------------------------------------------------------------------ the verdict
 def _mends(found):
@@ -700,10 +800,18 @@ def verdict(row, path=None, see=None, watch=None):
         except Exception as e: return void(f"its row could not be written: {type(e).__name__}: {e}", digest=digest, measures=m)      # a round that is not on record would be asked again and again
     if found: log(f"comic check: {fid} fails: {'; '.join(ev['faults'])[:300]}", "WARN", fid, public=f"comic check: {fid} fails: {len(ev['faults'])} fault(s) (named in the run log)"); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
     door_watch = not given(row) and rec.get("looked") == digest and rec.get("mended") and rec.get("watched") != digest      # a mended film: our check saw its stills, nobody watched it whole yet
+    kept = rec.get("stranger") if isinstance(rec.get("stranger"), dict) and rec["stranger"].get("digest") == digest and not given(row) else None      # these very bytes were watched by the maker (eyemend): not paid again
+    if kept and kept.get("said"): ev["stranger"] = kept["said"]
     if not given(row) and rec.get("looked") == digest and not door_watch:      # the door (gap 70, 26 Dec 2026): its maker's two looks saw these very bytes; they are not paid again, a stranger's question is asked instead
-        s = stranger(p, fid, m["seconds"], watch); nc = nc if s else nc + ["what a stranger says of it"]; ev.update(not_checked=nc, **({"stranger": s} if s else {})); return say("pass", f"code and its maker's two looks found no fault ({SAYS})")
+        seen = rec.get("viewer_said") if isinstance(rec.get("viewer_said"), dict) else {}      # ONE viewer (M14 joined with V1): what the maker asked of these very bytes is not paid twice
+        if kept: s = kept.get("said") or None
+        elif seen.get("digest") == digest: s = seen.get("said")
+        else:
+            s = stranger(p, fid, m["seconds"], watch, hit=DIR.hit_name(False, str(rec.get("hit") or "")))
+            if DIR.viewer_no(s): DIR.note_next(fid, DIR.viewer_no(s))      # nobody mends after the door: the next plan hears it
+        nc = nc if s else nc + ["what a stranger says of it"]; ev.update(not_checked=nc, **({"stranger": s} if s else {})); return say("pass", f"code and its maker's two looks found no fault ({SAYS})")
     only = "watch" if door_watch else ("stills" if given(row) and rec.get("mended") else "")
-    if door_watch: nc = nc + ["what a stranger says of it"]; ev.update(not_checked=nc)
+    if door_watch and not ev.get("stranger"): nc = nc + ["what a stranger says of it"]; ev.update(not_checked=nc)
     try: found = looks(p, rec, fid, m["seconds"], see, watch, only=only)
     except Void as e: return void(str(e), digest=digest, measures=m)
     except Exception as e: return void(f"the looks could not be made: {type(e).__name__}: {e}", digest=digest, measures=m)

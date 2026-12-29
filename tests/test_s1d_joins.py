@@ -87,9 +87,11 @@ def _looks(monkeypatch, answers, chosen=("ours",)):
     seen = Seen(); seen.pairs = []
     def look(src, seconds=FJ.SECONDS, episode=None):
         seen.append((str(src), episode)); a = answers[min(len(seen), len(answers)) - 1]
+        FJ._VOID["why"] = "unread" if a is None else ""      # as the real look: it says why it was void and clears the reason of the call before (a "cap" left by an earlier test counted no try)
         return None if a is None else dict(a)
     def pair_look(first, second, episode=None):
         seen.pairs.append((str(first), str(second), episode)); c = chosen[min(len(seen.pairs), len(chosen)) - 1]
+        FJ._VOID["why"] = "unread" if c is None else ""
         ours, pro = ("second", "first") if str(first).startswith("http") else ("first", "second")          # a top is shown by its address, our film as a file
         return None if c is None else {"better": ours if c == "ours" else pro, "why": "stood in"}
     monkeypatch.setattr(FJ, "look", look); monkeypatch.setattr(FJ, "pair_look", pair_look); return seen
@@ -160,7 +162,7 @@ def test_a_try_that_ends_void_is_never_a_verdict_and_is_paid_a_bounded_number_of
     monkeypatch.setattr(PD, "LEGACY", False); calibrated("D"); film = make_film(tmp_path / "f.mp4", 60, shot=1.6); _made("SHV1", film)
     seen = _looks(monkeypatch, [YES, None])                                                         # the second look comes back void (unread, a failed call)
     for h in range(FJ.LIVE_TRIES + 3): assert PD.sweep(T0 + dt.timedelta(hours=h))["judged"] == []
-    assert PD.verdict("SHV1")[0] == "void" and len(PD._rows("SHV1", FJ.TRIED)) == FJ.LIVE_TRIES == 3   # tried LIVE_TRIES times and no more: a film nobody can read is not looked at for ever
+    assert PD.verdict("SHV1")[0] == "void" and len(PD._rows("SHV1", FJ.TRIED)) == FJ.LIVE_TRIES == 3, (PD.verdict("SHV1"), [PD._ev(r) for r in PD._rows("SHV1", PD.VERDICT)[-1:]], list(seen))   # tried LIVE_TRIES times and no more: a film nobody can read is not looked at for ever
     assert len(seen) == 2 + (FJ.LIVE_TRIES - 1) and seen.pairs == []                                # the first try: one good look and the void one; every later try ends at its first void look; no pair look on looks that settle nothing
     assert PD.waited_h("SHV1") == float(FJ.LIVE_TRIES + 2)                                          # its judged hours grow: the door's own end (lost and owed) still comes
     # JOB 36 item 3 (b): a HOLD is a void try too (else every tick would buy the looks again) - rows the looks do not settle, and a pair look that is void

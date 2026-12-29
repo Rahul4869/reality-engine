@@ -1,8 +1,8 @@
 """The release sheet (Publishing, D9): every setting of every platform as data - who sets it, what it must be, how it is proven - one master file sent natively to YouTube Shorts, Instagram Reels and Facebook Reels, and a receipt for every row read back from the platform. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import hashlib, json, os, re, time, uuid
+import datetime as dt, hashlib, json, os, re, time, uuid
 from whatifs import meta_keys as MK
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, SMALL, scrub, channel_text
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, SMALL, scrub, channel_text, WAIT_D
 
 TAB = "Release_Sheet"
 PLATFORMS = ("youtube", "instagram", "facebook")
@@ -663,6 +663,8 @@ def _size_receipt(vid, got, late):
     if not size: return [SKIPPED, "YouTube never said the size it holds" + sd] if late else [WAITING, "YouTube has not said the size it holds yet"]
     return [KEPT, f"{size[0]} x {size[1]}{sd}"]
 
+_VISIT_WAITED = [0.0]      # RULES 34: the seconds this visit (one job) has waited for YouTube's processing, all its uploads together
+
 def _extras_youtube(vid, rc, row, cov, got, first, now, was_paid=""):
     """The rows of YouTube that are calls of their own: the AI field repaired once, the thumbnail (only after processing), the playlist."""
     from whatifs import publish as PUB, formats as FMT, seo as SEO
@@ -677,9 +679,9 @@ def _extras_youtube(vid, rc, row, cov, got, first, now, was_paid=""):
             rc["thumbnail"] = ([WAITING, "its kept cover could not be fetched this pass"] if str(row.get("cover") or "").strip() and not late
                                else [REFUSED, "it has no cover of its own: YouTube picks a frame"])
         else:
-            left = 0 if FAKE else max(0.0, S("SHORT_THUMB_WAIT_S", float)) if first else 0
-            while not got.get("processed") and left > 0:
-                time.sleep(POLL_S); left -= POLL_S; got = PUB.yt_read(vid) or got
+            left = 0 if FAKE else max(0.0, S("SHORT_THUMB_WAIT_S", float) - _VISIT_WAITED[0]) if first else 0      # the cell is the visit's budget, not each upload's
+            while not got.get("processed") and left >= POLL_S:
+                time.sleep(POLL_S); left -= POLL_S; _VISIT_WAITED[0] += POLL_S; got = PUB.yt_read(vid) or got
             if got.get("processed"):
                 ok = PUB.yt_thumbnail(vid, cov)
                 rc["thumbnail"] = [SENT, "set after processing had succeeded"] if ok else [OFF, COVER_NOT_YET] if ok is None else [REFUSED, "YouTube refused the thumbnail (custom thumbnails need a phone-verified channel)"]
@@ -903,7 +905,7 @@ def connected(platform):
     return ""
 
 PASSING_H = 6                                   # Job 67 part 9 (a): how often a film is tried again whose quick tries met only errors that say nothing against it
-META_PASSING = (1, 2, 4, 17, 341, 190)          # Meta's Graph API: its temporary codes 1, 2, 4, 17 and 341 (as its error-handling page names them), and 190, its dead sign-in
+META_PASSING = (1, 2, 4, 17, 341, 190, 32, 613, 80001, 80002)          # Meta's Graph API: its temporary codes 1, 2, 4, 17 and 341 (as its error-handling page names them), and 190, its dead sign-in
 _PASSING_RX = re.compile(r"(?:^|\s)(?:401|408|429|5\d\d)(?::|\s+Server Error|\s*$)")
 _WAITS_RX = re.compile(r"^waiting: since (\S+), last try (\S+), again every \d+ h: ")
 
@@ -912,7 +914,7 @@ def _passing(e):
     import requests
     from whatifs import core as C
     if isinstance(e, (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError, ConnectionError, TimeoutError, C.GoogleSignInDead)): return True
-    s = str(e); return bool(_PASSING_RX.search(s)) or any(int(c) in META_PASSING for c in re.findall(r"['\"]code['\"]\s*:\s*(\d+)", s))
+    s = str(e); return bool(_PASSING_RX.search(s)) or any(int(c) in META_PASSING for c in re.findall(r"['\"]code['\"]\s*:\s*(\d+)", s)) or bool(re.search(r"['\"]error_subcode['\"]\s*:\s*2207042\b", s))
 
 def _waits(rec):
     """(since, last try) of a record that waits out errors that say nothing against its film; (None, None) else."""
@@ -1002,7 +1004,7 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
         if type(e).__name__ == "Refused":        # T11 of job 26: the door to the public said no - not a try, nothing sent; asked again at the next pass
             _save(sid, platform, now, state=RETRY, tries=tries, note=f"held at the door: {scrub(e)[:200]}"); return RETRY
         if type(e).__name__ == "Unsure":         # ONEPOST: the platform has not said whether it is out - it waits and is asked at the next pass; the question is no try (_mark counted the sending)
-            _save(sid, platform, now, state=RETRY, note=f"waiting: {scrub(e)[:200]}"); log(f"release of {sid} to {NAMES[platform]} waits: {scrub(e)[:160]}", "WARN", sid); return RETRY
+            _save(sid, platform, now, state=RETRY, note=f"waiting: {scrub(e)[:200]}", sent=_waits_since(sid, platform, now)); log(f"release of {sid} to {NAMES[platform]} waits: {scrub(e)[:160]}", "WARN", sid); return RETRY
         if type(e).__name__ in ("QuotaHeld", "WrongChannel"):      # v12 DRIFT S7 step 22: YouTube's quota is used up - the try is not counted; settle tries again on a later tick, after the reset
             _save(sid, platform, now, state=RETRY, tries=tries, note=f"waiting: {scrub(e)[:200]}"); log(f"release of {sid} to {NAMES[platform]} waits: {scrub(e)[:160]}", "WARN", sid); return RETRY
         tries += 1; most = max(1, S("RELEASE_TRIES_MAX", int)); since = _waits(rec)[0]
@@ -1626,6 +1628,31 @@ def _behind(sid, row, recs, held, now):
     if str(row.get("status") or "") != f"UPLOAD_WAITING ({why})": store().update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"})
     return True
 
+def _waits_since(sid, platform, now):
+    """Column `sent` of a record that waits on its own film, with the day it began to wait."""
+    sent = _js(next((r for r in records(sid) if r.get("platform") == platform), {}).get("sent"), {})
+    sent = sent if isinstance(sent, dict) else {}
+    return dict(sent, waits_since=sent.get("waits_since") or iso(now))
+
+def _end_waits(row, recs, now):
+    """A record that waits on its own film (the platform has not said whether it is out, the door holds it) ends after WAIT_D days: failed, one line. What shuts a whole channel (quota, a wrong or dead key, an outage, Meta's key)
+    is no fault of a film and ends none here (Job 67)."""
+    from whatifs import publicdoor as DOOR
+    sid = row["id"]
+    for p, rec in recs.items():
+        note = str(rec.get("note") or ""); door = note.startswith("held at the door")
+        if rec.get("state") != RETRY or not (door or note.startswith("waiting")) or door and DOOR.month_full("short", sid, now): continue
+        sent = _js(rec.get("sent"), {}); since = parse_iso(sent.get("waits_since")) if isinstance(sent, dict) else None
+        if not since:
+            if door: _save(sid, p, now, sent=_waits_since(sid, p, now))
+            continue
+        if now - since < dt.timedelta(days=WAIT_D): continue
+        rec.update(state=FAILED, note=f"it waited {WAIT_D} days: {note}"[:300])
+        _save(sid, p, now, state=FAILED, note=rec["note"], tries=max(1, S("RELEASE_TRIES_MAX", int)))
+        from whatifs import notify as NT
+        NT.send("special_held", f"'{row.get('title') or sid}' did not go out on {NAMES[p]} in {WAIT_D} days: it is not tried there again. It is kept in your Drive.", (), tier="now", episode=sid, dedupe_key=f"special_held|waited|{sid}|{p}")
+        log(f"release of {sid} to {NAMES[p]}: {rec['note']}", "WARN", sid)
+
 def settle(now=None):
     """Every tick: finish what waits. A Short that was HANDED TO PUBLISHING (it has a record - a Short that still waits for the owner's Approve has
     none) and is not out yet goes out as soon as uploads are open; a platform that failed is tried again; a row that waited for YouTube's
@@ -1655,6 +1682,8 @@ def settle(now=None):
         row = made.get(sid)
         if not row or all(str(r.get("checked") or "").strip() for r in recs.values()) or row.get("status") == SH.HAND_WAITS: continue      # judged: finished; or a person posts it (row 39)
         t0 = parse_iso(row.get("made"))
+        try: _end_waits(row, recs, now)
+        except Exception as e: log(f"release settle of {sid}: its waiting records were not ended: {scrub(e)[:160]}", "WARN", sid)
         waits_for_meta = any(_meta_pending(r) for r in recs.values())
         if not t0 or _past(t0, recs.get("youtube"), now) and not (waits_for_meta or DOOR.hand_in(sid)): continue
         if waits_for_meta and MK.dead(MK.PAGE, now) and all(

@@ -1,0 +1,472 @@
+{
+ "rows": [
+  {
+   "line": 0,
+   "word": 0,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "day",
+   "camera": {
+    "view": "front",
+    "on": "Nina",
+    "size": "face",
+    "move": "still"
+   },
+   "who": [
+    {
+     "person": "Nina",
+     "spot": "front",
+     "to_spot": null,
+     "action": "cry",
+     "target": null,
+     "faces": "you",
+     "face": "cry",
+     "holds": null
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [],
+   "wants": "Nina cries",
+   "sound": ""
+  },
+  {
+   "line": 1,
+   "word": 0,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "day",
+   "camera": {
+    "view": "front",
+    "on": "Nina",
+    "size": "waist",
+    "move": "still"
+   },
+   "who": [
+    {
+     "person": "Nina",
+     "spot": "front",
+     "to_spot": null,
+     "action": "cry",
+     "target": null,
+     "faces": "you",
+     "face": "cry",
+     "holds": null
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [],
+   "wants": "Nina cries",
+   "sound": ""
+  },
+  {
+   "line": 2,
+   "word": 0,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "day",
+   "camera": {
+    "view": "front",
+    "on": "Nina",
+    "size": "face",
+    "move": "still"
+   },
+   "who": [
+    {
+     "person": "Nina",
+     "spot": "front",
+     "to_spot": null,
+     "action": "cry",
+     "target": null,
+     "faces": "you",
+     "face": "laugh",
+     "holds": null
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [],
+   "wants": "Nina cries and laughs",
+   "sound": ""
+  },
+  {
+   "line": 3,
+   "word": 0,
+   "kind": "scene",
+   "place": "office",
+   "set": "office",
+   "light": "day",
+   "camera": {
+    "view": "front",
+    "on": "Nina",
+    "size": "waist",
+    "move": "still"
+   },
+   "who": [
+    {
+     "person": "Nina",
+     "spot": "front",
+     "to_spot": null,
+     "action": "cry",
+     "target": null,
+     "faces": "you",
+     "face": "laugh",
+     "holds": null
+    }
+   ],
+   "things": [],
+   "insert": null,
+   "beats": [],
+   "wants": "Nina cries and laughs",
+   "sound": ""
+  }
+ ],
+ "lines": [
+  {
+   "say": "Nina stands still and cries with tears on her cheeks today",
+   "who": "",
+   "place": "office",
+   "new": false,
+   "joke": 0,
+   "hurt": false,
+   "fact": false,
+   "source": "",
+   "danger": false,
+   "plant": "",
+   "pay": "",
+   "ask": false,
+   "answer": false,
+   "face": "cry",
+   "tone": "",
+   "name": [],
+   "strike": false,
+   "seen": "Nina cries, near",
+   "shown": "",
+   "hold": 0.0,
+   "felt": "",
+   "still": false
+  },
+  {
+   "say": "Nina stands still and cries with tears on her cheeks today",
+   "who": "",
+   "place": "office",
+   "new": false,
+   "joke": 0,
+   "hurt": false,
+   "fact": false,
+   "source": "",
+   "danger": false,
+   "plant": "",
+   "pay": "",
+   "ask": false,
+   "answer": false,
+   "face": "cry",
+   "tone": "",
+   "name": [],
+   "strike": false,
+   "seen": "Nina cries, head and shoulders",
+   "shown": "",
+   "hold": 0.0,
+   "felt": "",
+   "still": false
+  },
+  {
+   "say": "Nina stands still and cries laughing with tears on her cheeks",
+   "who": "",
+   "place": "office",
+   "new": false,
+   "joke": 0,
+   "hurt": false,
+   "fact": false,
+   "source": "",
+   "danger": false,
+   "plant": "",
+   "pay": "",
+   "ask": false,
+   "answer": false,
+   "face": "laugh",
+   "tone": "",
+   "name": [],
+   "strike": false,
+   "seen": "Nina cries and laughs, near",
+   "shown": "",
+   "hold": 0.0,
+   "felt": "",
+   "still": false
+  },
+  {
+   "say": "Nina stands still and cries laughing with tears on her cheeks",
+   "who": "",
+   "place": "office",
+   "new": false,
+   "joke": 0,
+   "hurt": false,
+   "fact": false,
+   "source": "",
+   "danger": false,
+   "plant": "",
+   "pay": "",
+   "ask": false,
+   "answer": false,
+   "face": "laugh",
+   "tone": "",
+   "name": [],
+   "strike": false,
+   "seen": "Nina cries and laughs, head and shoulders",
+   "shown": "",
+   "hold": 0.0,
+   "felt": "",
+   "still": false
+  }
+ ],
+ "clock": {
+  "words": [
+   {
+    "w": "Nina",
+    "t0": 0.0,
+    "t1": 0.36
+   },
+   {
+    "w": "stands",
+    "t0": 0.36,
+    "t1": 0.72
+   },
+   {
+    "w": "still",
+    "t0": 0.72,
+    "t1": 1.08
+   },
+   {
+    "w": "and",
+    "t0": 1.08,
+    "t1": 1.44
+   },
+   {
+    "w": "cries",
+    "t0": 1.44,
+    "t1": 1.8
+   },
+   {
+    "w": "with",
+    "t0": 1.8,
+    "t1": 2.16
+   },
+   {
+    "w": "tears",
+    "t0": 2.16,
+    "t1": 2.52
+   },
+   {
+    "w": "on",
+    "t0": 2.52,
+    "t1": 2.88
+   },
+   {
+    "w": "her",
+    "t0": 2.88,
+    "t1": 3.24
+   },
+   {
+    "w": "cheeks",
+    "t0": 3.24,
+    "t1": 3.6
+   },
+   {
+    "w": "today",
+    "t0": 3.6,
+    "t1": 3.96
+   },
+   {
+    "w": "Nina",
+    "t0": 3.96,
+    "t1": 4.32
+   },
+   {
+    "w": "stands",
+    "t0": 4.32,
+    "t1": 4.68
+   },
+   {
+    "w": "still",
+    "t0": 4.68,
+    "t1": 5.04
+   },
+   {
+    "w": "and",
+    "t0": 5.04,
+    "t1": 5.4
+   },
+   {
+    "w": "cries",
+    "t0": 5.4,
+    "t1": 5.76
+   },
+   {
+    "w": "with",
+    "t0": 5.76,
+    "t1": 6.12
+   },
+   {
+    "w": "tears",
+    "t0": 6.12,
+    "t1": 6.48
+   },
+   {
+    "w": "on",
+    "t0": 6.48,
+    "t1": 6.84
+   },
+   {
+    "w": "her",
+    "t0": 6.84,
+    "t1": 7.2
+   },
+   {
+    "w": "cheeks",
+    "t0": 7.2,
+    "t1": 7.56
+   },
+   {
+    "w": "today",
+    "t0": 7.56,
+    "t1": 7.92
+   },
+   {
+    "w": "Nina",
+    "t0": 7.92,
+    "t1": 8.28
+   },
+   {
+    "w": "stands",
+    "t0": 8.28,
+    "t1": 8.64
+   },
+   {
+    "w": "still",
+    "t0": 8.64,
+    "t1": 9.0
+   },
+   {
+    "w": "and",
+    "t0": 9.0,
+    "t1": 9.36
+   },
+   {
+    "w": "cries",
+    "t0": 9.36,
+    "t1": 9.72
+   },
+   {
+    "w": "laughing",
+    "t0": 9.72,
+    "t1": 10.08
+   },
+   {
+    "w": "with",
+    "t0": 10.08,
+    "t1": 10.44
+   },
+   {
+    "w": "tears",
+    "t0": 10.44,
+    "t1": 10.8
+   },
+   {
+    "w": "on",
+    "t0": 10.8,
+    "t1": 11.16
+   },
+   {
+    "w": "her",
+    "t0": 11.16,
+    "t1": 11.52
+   },
+   {
+    "w": "cheeks",
+    "t0": 11.52,
+    "t1": 11.88
+   },
+   {
+    "w": "Nina",
+    "t0": 11.88,
+    "t1": 12.24
+   },
+   {
+    "w": "stands",
+    "t0": 12.24,
+    "t1": 12.6
+   },
+   {
+    "w": "still",
+    "t0": 12.6,
+    "t1": 12.96
+   },
+   {
+    "w": "and",
+    "t0": 12.96,
+    "t1": 13.32
+   },
+   {
+    "w": "cries",
+    "t0": 13.32,
+    "t1": 13.68
+   },
+   {
+    "w": "laughing",
+    "t0": 13.68,
+    "t1": 14.04
+   },
+   {
+    "w": "with",
+    "t0": 14.04,
+    "t1": 14.4
+   },
+   {
+    "w": "tears",
+    "t0": 14.4,
+    "t1": 14.76
+   },
+   {
+    "w": "on",
+    "t0": 14.76,
+    "t1": 15.12
+   },
+   {
+    "w": "her",
+    "t0": 15.12,
+    "t1": 15.48
+   },
+   {
+    "w": "cheeks",
+    "t0": 15.48,
+    "t1": 15.84
+   }
+  ],
+  "lines": [
+   {
+    "first": 0,
+    "last": 10,
+    "who": ""
+   },
+   {
+    "first": 11,
+    "last": 21,
+    "who": ""
+   },
+   {
+    "first": 22,
+    "last": 32,
+    "who": ""
+   },
+   {
+    "first": 33,
+    "last": 43,
+    "who": ""
+   }
+  ]
+ }
+}

@@ -1,7 +1,7 @@
 """Shorts Studio (D14): the standalone Short as a product of its own - a Short format as data, three scripts judged blind, every second moving (a paid clip, or between clips a picture moved by code), the loop closed by code where the format loops (a whole story ends on a finished line), and the viewer's seat (D13) for a Short before any picture is paid. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import datetime as dt, json, math, os, re, subprocess, time
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, scrub, quiet, count_in
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, scrub, quiet, count_in, WAIT_D
 from whatifs import formats as FMT
 from whatifs.org import shortseat as SEAT
 
@@ -74,7 +74,10 @@ def _voice_wait(rec, sc, topic, choice, brk, e, now):
     record, or None when the draft could not be kept (the Short then fails as before)."""
     ep = rec["id"]; tries = _voice_tries(rec); h = VOICE_WAIT_H[tries - 1]
     try:
-        draft = json.dumps({"sc": sc, "topic": topic, "choice": {k: choice.get(k) for k in ("level", "holdout", "p_draws") if k in choice}, "brk": bool(brk),
+        had = next((r for r in _rows() if r.get("id") == ep), {})
+        try: since = json.loads(had.get("draft") or "{}").get("since")
+        except ValueError: since = ""
+        draft = json.dumps({"since": since or iso(now), "sc": sc, "topic": topic, "choice": {k: choice.get(k) for k in ("level", "holdout", "p_draws") if k in choice}, "brk": bool(brk),
                             "spent": [k for k, s_ in (("open", _OPEN_RETRIED), ("mend", _GATE_MENDED), ("ear", _EAR_HEARD)) if ep in s_],      # JOB 26 D1: a road spent is spent at the next run too
                             "fallback": getattr(e, "fallback", None)},      # JOB 26 D2: the ear rewrite's passing first version
                            ensure_ascii=True, default=str, separators=(",", ":"))
@@ -229,7 +232,9 @@ def _hand_comment(rec):
             txt = LAD._long_question(rec)
         else:
             r = dict(rec, hook="story") if str(rec.get("slate") or "").startswith("story:") and not rec.get("hook") else rec
-            txt = LAD.own_text(r)
+            from whatifs import scenecut as SC
+            vid = SC.long_of(r) if SC.scene_of(r) else ""      # the comment he pins leads to the scene's own long film, as the one sent by code does
+            txt = LAD.own_text(r, f"https://youtu.be/{vid}") if vid else LAD.own_text(r)
     except Exception:
         txt = ""
     txt = _ascii_line(txt)
@@ -244,7 +249,7 @@ def hand_taps(rec, text):
     long = str(rec.get("kind") or "") == "setfilm" or float(rec.get("sec") or 0) > 180      # the app has no "Add sound" for a long film: the song line is an upright Short's alone
     if not long and "add sound" not in low and "add a song" not in low:
         lines.append(f"Add a song: https://www.youtube.com/upload - in the app tap Add sound, search for {_hand_mood(rec)}, set volume low.")
-    if "first comment" not in low and "pin" not in low:
+    if "first comment" not in low and not re.search(r"\b(tap|and|then|to) pin\b", low):
         yt = str(rec.get("yt_id") or "").strip()
         url = f"https://studio.youtube.com/video/{yt}/comments" if re.fullmatch(r"[\w-]{11}", yt) else "https://studio.youtube.com"
         lines.append(f"First comment: {url} - paste: {_hand_comment(rec)} Then post it and tap Pin.")
@@ -302,11 +307,12 @@ def _hand_again(now, rows=None, hours=HAND_AGAIN_H, own=None, reopen=False):
 
 def hand_cards(now=None):
     """One card a film, once the film judge has said yes; its file in Drive gets the film's name. posted_by_hand closes it. Then the reminders (_hand_again). Returns how many cards were new. Asked by the tick, paused or not."""
-    from whatifs import notify as NT, publicdoor as DOOR, publish as PUB
-    n = 0; _hand_again(now or now_utc())
+    from whatifs import notify as NT, publicdoor as DOOR, publish as PUB, scenecut as SC
+    now = now or now_utc()
+    n = 0; _hand_again(now)
     for r in _rows():
         key = f"special|{r.get('id')}"
-        if r.get("status") != HAND_WAITS or DOOR.verdict(r["id"])[0] != "pass" or _hand_card(r): continue
+        if r.get("status") != HAND_WAITS or DOOR.verdict(r["id"])[0] != "pass" or _hand_card(r) or SC.post_wait(r, now): continue
         PUB.drive_rename(str(r.get("file")).replace("drive:", ""), file_name(_hand_title(r)))
         NT.send("post_film", hand_text(r), [("Done", "OK")], tier="now", episode=r["id"], default=hand_words(r, now), dedupe_key=key); n += 1
     return n
@@ -438,9 +444,10 @@ def posted_by_hand(now=None):
         if s == HAND_WAITS and seen in HIDDEN and DOOR.verdict(r["id"])[0] == "pass" and _fits(r, vid): _hand_in(r, vid, now); n += 1; continue
         if seen != "public": log(f"Short {r['id']}: the address in its row is not public yet, or YouTube did not answer: asked again at the next tick", "INFO", r["id"]); continue
         at = parse_iso((x.get("snippet") or {}).get("publishedAt")); t = min(at, now) if at else now
+        # queued before the row says POSTED: a write that fails here is tried again at the next tick
+        if s in (HAND_WAITS, TRIAL_KEPT): from whatifs import release as REL; REL.put_up(r["id"], vid, t)      # 25 Dec 2026: the trial film too, once a person posted it and typed its address
         store().update("Specials", "id", r["id"], {"yt_id": vid, "status": "POSTED"}); LAD.went_public(r["id"], vid, t); NT.close_key(f"special|{r['id']}", "it was posted by hand"); n += 1
         if at and (not (t0 := parse_iso(S("JUDGE_FROM"))) or at < t0): set_setting("JUDGE_FROM", iso(at))      # posted before his Resume: it is this channel's all the same, and its numbers count
-        if s in (HAND_WAITS, TRIAL_KEPT): from whatifs import release as REL; REL.put_up(r["id"], vid, t)      # 25 Dec 2026: the trial film too, once a person posted it and typed its address
         log(f"Short {r['id']}: it was posted by hand; its numbers are read from now on", "INFO", r["id"])
     if late := _too_late(clear, now): _hand_in(late, "", now)
     return n
@@ -2190,6 +2197,7 @@ def _assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0, swell=
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", *CLEAN, "-movflags", "+faststart", out], check=True, timeout=900)
     from whatifs import shortab as AB
     AB.under_peak(out, snd, total, (*CLEAN, "-movflags", "+faststart"))      # 25 Dec 2026: the encoder's own peaks
+    AB.level(out, (*CLEAN, "-movflags", "+faststart"))      # RULES 7: -14 LUFS plus or minus 1, on the file itself
     return out
 
 # ------------------------------------------------------------------ PICTURE MEND 15 Dec (owner, 15 Dec: "making cheap things and trying to make them pass high QC"): each picture looked at as it is made
@@ -2753,7 +2761,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     else: bed, sound_kind = SP._sound(total, beat_secs, os.path.join(wd, "bed.wav")), ""
     mk = pl.get("mend") or {}                                   # STAGE 1B J7: the code mends of the finished file's faults (_code_fix), kept on the plan for every make after it
     units_ = tl.get("units") or []
-    snd = AB.mix(bed, v["wav"], os.path.join(wd, "mix.wav"), **(dict(cl_, sounds=pl.get("sounds")) if cs_ else {}), **({"under_db": float(mk["bed_under"])} if "bed_under" in mk else {}), spans=units_, cuts=[float(x["start"]) for x in pl["scenes"][1:]]) if pl.get("scenes") else SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"), spans=units_, **cl_)
+    snd = AB.mix(bed, v["wav"], os.path.join(wd, "mix.wav"), **(dict(cl_, sounds=pl.get("sounds")) if cs_ else {}), **({"under_db": float(mk["bed_under"])} if "bed_under" in mk else {}), spans=units_, cuts=[float(x["start"]) for x in pl["scenes"][1:]] + INS.knocks(pl)) if pl.get("scenes") else SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"), spans=units_, **cl_)
     if pl.get("stems") and not cs_: pl["stems"].pop("clips", None)      # SOUND S2: a clips' stem only when clip sounds were laid
     mst = AB.master(snd, tl.get("units") or [], **({"stems": list(pl["stems"].values())} if pl.get("stems") else {})) if (S("SHORT_LUFS", float) < 0 or S("SHORT_END_WITHIN_DB", float) > 0) else {}      # UPDATE 1 U14 + U15: no fade-out at the end; -14 LUFS, true peak -1 dBTP
     if mk.get("head_db") or mk.get("gain_db"): _mend_sound(snd, mk, list((pl.get("stems") or {}).values()))      # STAGE 1B J7: the first second's sound mended by code
@@ -3959,6 +3967,33 @@ def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
         upd = dict(SP._held(ep, what="Short"), checks="pass")
     st.update("Specials", "id", ep, upd); return upd
 
+def end_waits(now=None):
+    """NO SHORT WAITS FOR EVER (every tick, before hand_again's own work): a voice that never came (its tries over), a film nobody puts up that is too old to be sent, a scene Short whose long film is not public. Each ends after
+    WAIT_D days, with one line. Never raises. Returns the ids."""
+    from whatifs import notify as NT
+    now = now or now_utc(); done = []
+    try:
+        for r in store().rows("Specials"):
+            ep, s = str(r.get("id") or ""), str(r.get("status") or ""); made = parse_iso(r.get("made")); new = line = ""
+            if r.get("kind") == "short" and s.startswith(VOICE_WAITING) and not made:
+                try: since = parse_iso(json.loads(r.get("draft") or "{}").get("since"))
+                except (ValueError, AttributeError): since = None
+                since = since or parse_iso(r.get("ts"))
+                if since and now - since >= dt.timedelta(hours=sum(VOICE_WAIT_H) + 3):      # its last try, and a tick or two for it
+                    new, line = f"FAILED (its voices could not be had in {WAIT_D} days)", f"A Short is given up: its voice could not be had in {WAIT_D} days. Its story can be told again."
+            elif s == HAND_WAITS and r.get("format") not in ("comic", "hour") and _past(r, now):
+                card = _hand_card(r); since = parse_iso((card or {}).get("created")) or made
+                if since and now - since >= dt.timedelta(days=WAIT_D):
+                    new, line = "HELD (nobody put it up: too old for the pipeline to send)", f"'{r.get('title') or ep}' was not put up in {WAIT_D} days and is too old to be sent: it is kept in your Drive."
+                    NT.close_key(f"special|{ep}", "the film is held")
+            elif r.get("kind") == "short" and s.startswith("UPLOAD_WAITING (its long film is not public") and made and now - made >= dt.timedelta(days=WAIT_D):
+                new, line = "HELD (its long film is not public)", f"The Short '{r.get('title') or ep}' is kept, not posted: its long film has not been public for {WAIT_D} days."
+            if not new: continue
+            NT.send("special_held", line, (), tier="now", episode=ep, dedupe_key=f"special_held|waited|{ep}")
+            store().update("Specials", "id", ep, {"status": new}); log(f"Short {ep}: {new}", "WARN", ep); done.append(ep)
+    except Exception as x: log(f"the Shorts that wait were not looked at: {scrub(x)[:160]}", "WARN")
+    return done
+
 def hand_again(now=None):
     """LIST D (D6; job 8 F6): a checked Short whose hand-over failed (HANDOVER_FAILED) was stuck - no retry, no line to him. Every tick (from
     specials.ready_sweep) it is handed over ONCE more, on the same road (`_route`: his eye card, his Approve card or Publishing, where the release rule
@@ -3970,6 +4005,7 @@ def hand_again(now=None):
     from whatifs import notify as NT
     now = now or now_utc(); st = store(); done = []; kept = []; old = S("CARD_OLD_DAYS", int)      # THE ONE PR R1 (the desk's ruling, 13 Dec): 0 = every age, as before
     retry = HANDOVER_RETRY.split("{")[0]
+    end_waits(now)
     from whatifs import release as REL, ladder as LAD
     for r in [x for x in _rows() if _made(x) and (str(x.get("status") or "") in (HANDOVER_FAILED, HANDOVER_OLD_WORDS) or str(x.get("status") or "").startswith(retry) or _left_made(x, now))]:
         ep = r["id"]; s = str(r.get("status") or "")
