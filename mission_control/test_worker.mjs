@@ -316,3 +316,31 @@ test("a road that is shut hides no other; with every road shut the next look tri
   c = await clockAt({ okH: 4, letter: false });
   try { await c.look(); assert.equal(c.out.length, 0); assert.equal((await c.status()).ok, "2026-12-24T08:00:00.000Z"); } finally { c.done(); }
 });
+// M9b: a lost phone - a new PIN ends every login at once, and only a phone where the PIN was just typed may set it
+test("M9b: a new PIN ends every login, this phone's too; the old PIN is dead and the new one opens", async () => {
+  const e = env(); await e.RE_KV.put("snapshot", JSON.stringify({ generated_at: "x", acks: [] }));
+  const stored = await pinHash("123456"); await e.RE_KV.put("pin_hash", stored);
+  const lost = "re_s=" + await signSession(e.SESSION_KEY, 29, await sessionK(e.SESSION_KEY, stored));     // a phone signed in a day ago
+  const snap = c => worker.fetch(req(root(e) + "/api/snapshot", { headers: { cookie: c } }), e);
+  let r = await worker.fetch(post(root(e) + "/api/pin", { next: "654321" }, { cookie: lost }), e);
+  assert.equal(r.status, 403); assert.equal(e.RE_KV.m.get("pin_hash"), stored);       // the old PIN was not typed just now: nothing changes
+  r = await worker.fetch(post(root(e) + "/api/login", { pin: "123456" }), e);
+  const mine = r.headers.get("set-cookie").split(";")[0];
+  r = await worker.fetch(post(root(e) + "/api/pin", { next: "654321" }, { cookie: mine }), e);
+  assert.equal(r.status, 200); assert.match(r.headers.get("set-cookie"), /re_s=;.*Max-Age=0/);
+  for (const c of [lost, mine]) { r = await snap(c); assert.equal(r.status, 401); assert.equal((await r.json()).setup, undefined); }
+  assert.equal((await worker.fetch(post(root(e) + "/api/login", { pin: "123456" }), e)).status, 401);
+  r = await worker.fetch(post(root(e) + "/api/login", { pin: "654321" }), e);
+  assert.equal(r.status, 200); assert.equal((await snap(r.headers.get("set-cookie").split(";")[0])).status, 200);
+});
+test("M9b: a new PIN needs a login and six digits", async () => {
+  const e = env();
+  const stored = await pinHash("123456"); await e.RE_KV.put("pin_hash", stored);
+  let r = await worker.fetch(post(root(e) + "/api/pin", { next: "654321" }), e);
+  assert.equal(r.status, 401);
+  const c = (await worker.fetch(post(root(e) + "/api/login", { pin: "123456" }), e)).headers.get("set-cookie").split(";")[0];
+  for (const next of ["12345", "1234567", "", "abcdef"]) {
+    r = await worker.fetch(post(root(e) + "/api/pin", { next }, { cookie: c }), e); assert.equal(r.status, 400, next);
+  }
+  assert.equal(e.RE_KV.m.get("pin_hash"), stored);
+});

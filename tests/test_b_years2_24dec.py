@@ -19,6 +19,7 @@ def _next_job():
 from tests import test_story_pics as TP      # noqa: E402
 from tests.test_story_pics import Maker, eye      # noqa: E402, F401
 from whatifs import preprod as PP, storypics as SP, storyshort as ST      # noqa: E402
+from whatifs import setfilm      # noqa: E402,F401  RULES 29: its wide maker is built on storypics.StandIn when it is first read: before the fixture puts a function there
 pics = TP.road
 LATE = dt.datetime(2027, 1, 29, 6, 0, tzinfo=dt.timezone.utc)
 

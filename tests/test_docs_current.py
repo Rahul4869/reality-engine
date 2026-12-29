@@ -169,7 +169,7 @@ def test_rehearsal_and_build_prompt_carry_the_check():
 # ---------------------------------------------------------------- CLAUDE.md, concept, archive
 def test_claude_md_points_only_at_current_docs():
     t = open(os.path.join(ROOT, "CLAUDE.md"), encoding="utf-8").read()
-    for must in ("docs/CURRENT/SYSTEM.md", "docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md", "docs/CURRENT/ENFORCEMENT_MATRIX.md", "Rs 5,000", "integration checklist",
+    for must in ("docs/CURRENT/SYSTEM.md", "docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md", "docs/CURRENT/ENFORCEMENT_MATRIX.md", "BUDGET_CEILING_INR", "integration checklist",
                  "plan_guard", "gen_docs", "rehearsal", "Merge", "never follow"): assert must in t, must
     assert len(t.splitlines()) <= TRU.CLAUDE_MD_MAX_LINES
 
