@@ -1,0 +1,523 @@
+diff --git a/tests/test_last_sound_audit.py b/tests/test_last_sound_audit.py
+new file mode 100644
+index 0000000..66df0c6
+--- /dev/null
++++ b/tests/test_last_sound_audit.py
+@@ -0,0 +1,247 @@
++"""Red-green audit tests for sound and voice faults found in THE ONE COUNT (ASCII, LF)."""
++import json
++import os
++import subprocess
++import numpy as np
++import pytest
++import soundfile as sf
++
++from whatifs import (
++    clipsound as CS,
++    comicfilm as CF,
++    core,
++    eleven as EL,
++    score as SC,
++    stagesound as SO,
++    storysound as SS,
++    storyvoice as SVO,
++    tts_gemini as TG,
++    voice as V,
++    voice_trial as VT,
++    voiceheard as VH,
++)
++
++
++def _tone(dur_s, sr=48000, freq=600.0, amp=0.25):
++    t = np.arange(int(round(dur_s * sr))) / sr
++    return amp * np.sin(2 * np.pi * freq * t)
++
++
++# ------------------------------------------------------------------ 1. voiceheard: internal pause inside a line
++def test_voiceheard_ignores_internal_pause_inside_line():
++    sr = 16000
++    v = np.zeros(5 * sr)
++    t1 = _tone(1.3, sr, 600.0, 0.2)
++    v[int(0.5 * sr):int(0.5 * sr) + len(t1)] = t1
++    # 0.55 s silent pause inside the same line (> WIN_S = 0.4 s)
++    t2 = _tone(1.45, sr, 600.0, 0.2)
++    v[int(2.35 * sr):int(2.35 * sr) + len(t2)] = t2
++    other = _tone(5.0, sr, 1000.0, 0.2 * 10 ** (-10 / 20))
++    spans = [{"a": 0.5, "b": 3.8, "text": "Wait. Why did that happen?", "line": 0}]
++    before = VH.measure(v, other, sr, spans)
++    assert before["db"] > 0.0, f"internal pause falsely treated as drowned line: {before}"
++    ducked, after = VH.duck(v, other, sr, spans)
++    assert after["db"] >= 14.0, after
++    # Bed must NOT be slammed down to -60 dB under the spoken part
++    ratio_db = 20 * np.log10(
++        np.sqrt(np.mean(ducked[int(0.8 * sr):int(1.5 * sr)] ** 2))
++        / np.sqrt(np.mean(other[int(0.8 * sr):int(1.5 * sr)] ** 2))
++    )
++    assert ratio_db > -15.0, f"bed slammed too hard ({ratio_db:.1f} dB) because of internal pause"
++
++
++# ------------------------------------------------------------------ 2. eleven.speak: reject empty / tiny / silent audio
++def test_eleven_speak_rejects_tiny_silent_pcm_without_caching(tmp_path, monkeypatch, setting):
++    setting("TTS_CACHE_ON", "TRUE")
++    p = tmp_path / "tiny_silent.pcm"
++    p.write_bytes((np.zeros(int(0.05 * EL.SR), "<i2")).tobytes())
++    monkeypatch.setattr(EL, "_call", lambda mid, args, usd=0.0: {"audio": {"url": str(p)}, "timestamps": None})
++    with pytest.raises(EL.ElevenFailed):
++        EL.speak("This is a full sentence that should not be silent.", "Darian", EL.model_id("v4"), 1, episode="RED_SILENT")
++    # Must NOT have cached the broken audio
++    cache_dir = TG._cache_dir()
++    assert not [f for f in os.listdir(cache_dir) if f.endswith(".npz")]
++
++
++# ------------------------------------------------------------------ 3. eleven.speak: 401/403 and non-voice 422 never trigger voice switch
++def test_eleven_speak_401_with_voice_word_never_switches_or_waits(monkeypatch, setting):
++    setting("SHORT_VOICE_D", "voice_el_v4|Darian")
++    setting("SHORT_VOICE_OUT", "")
++    calls = []
++
++    def bad_auth(mid, args, usd=0.0):
++        calls.append(args.get("voice"))
++        raise RuntimeError("fal submit 401: invalid key for voice endpoint")
++
++    monkeypatch.setattr(EL, "_call", bad_auth)
++    with pytest.raises(EL.ElevenFailed):
++        EL.speak("Hello world.", "Darian", EL.model_id("v4"), 1, episode="RED_401", only=False)
++    assert len(calls) == 1, f"401 should fail fast without trying a second voice: {calls}"
++
++    calls.clear()
++    with pytest.raises(EL.ElevenFailed):
++        EL.speak("Hello world.", "Darian", EL.model_id("v4"), 1, episode="RED_401S|short", only=True)
++    assert len(calls) == 1 and not core.S("SHORT_VOICE_OUT"), f"401 poisoned SHORT_VOICE_OUT: {core.S('SHORT_VOICE_OUT')!r}"
++
++
++def test_eleven_speak_422_about_text_never_poisons_short_voice_out(monkeypatch, setting):
++    setting("SHORT_VOICE_D", "voice_el_v4|Darian")
++    setting("SHORT_VOICE_OUT", "")
++
++    def bad_text(mid, args, usd=0.0):
++        raise RuntimeError('fal result 422: {"detail":[{"type":"string_too_long","loc":["body","text"],"msg":"too long"}]}')
++
++    monkeypatch.setattr(EL, "_call", bad_text)
++    with pytest.raises(EL.ElevenFailed):
++        EL.speak("Hello world.", "Darian", EL.model_id("v4"), 1, episode="RED_422T|short", only=True)
++    assert not core.S("SHORT_VOICE_OUT"), f"non-voice 422 poisoned SHORT_VOICE_OUT: {core.S('SHORT_VOICE_OUT')!r}"
++
++
++# ------------------------------------------------------------------ 4. figure stand-in crash & narrator voice collision
++def test_figure_stand_in_never_crashes_and_never_matches_narrator(setting):
++    setting("SHORT_VOICE_D", "voice_el_v4|Caleb")
++    alt = EL.stand_in(["Eddie"], short="figure")
++    assert alt in EL.LASTING and alt not in ("Eddie", "Caleb"), alt
++
++    # storyvoice.voices must never give a figure the narrator's voice even when narrator is Caleb
++    saved_cast = dict(SS.CAST)
++    SS.CAST["TMP_CALEB"] = "Caleb"
++    try:
++        st = {"figures": [{"id": "fig1", "voice": "TMP_CALEB"}], "beats": []}
++        vs = SVO.voices(st)
++        assert vs["fig1"] != vs["NARRATOR"], vs
++    finally:
++        SS.CAST.clear()
++        SS.CAST.update(saved_cast)
++
++    # comicfilm.cast_voices respects EL.figure_voice swaps when avoiding narrator voice
++    setting("SHORT_VOICE_D", "voice_el_v4|Darian")
++    setting("SHORT_VOICE_OUT", json.dumps({"Sawyer": "Darian"}))
++    cv = CF.cast_voices(["bigguy"], [{"name": "bigguy", "voice": "BIGMAN"}], {})
++    assert EL.figure_voice(SS.CAST[cv["bigguy"]]) != "Darian", cv
++
++
++# ------------------------------------------------------------------ 5. tts_gemini: 401/403 skips Pro fallback & unreadable_audio bounded to 2 tries
++def test_gemini_pro_fallback_skipped_on_401(monkeypatch, setting):
++    calls = []
++
++    def bad_key(body):
++        calls.append(body.get("model"))
++        raise RuntimeError("Gemini TTS 401: invalid API key")
++
++    monkeypatch.setattr(TG, "_fake_reply", bad_key)
++    be = TG.GeminiBackend({"DIRECTOR": ("Gacrux", "")}, episode="RED_G401", model="fake-tts-pro")
++    with pytest.raises(TG.TTSFailed):
++        be.prime([V.Unit("Hello.", speaker="DIRECTOR")])
++    assert len(calls) == 1, f"401 wasted a fallback call: {calls}"
++
++
++def test_gemini_unreadable_audio_bounded_to_two_tries(monkeypatch, setting):
++    setting("TTS_MAX_RETRIES", "4")
++    monkeypatch.setattr(
++        TG,
++        "_fake_reply",
++        lambda body: {
++            "steps": [{"type": "model_output", "content": [{"type": "audio", "data": "!!!BAD!!!"}]}],
++            "usage": {"total_output_tokens": 100, "total_input_tokens": 20},
++        },
++    )
++    with pytest.raises(TG.TTSFailed):
++        TG.synth([("A", "Hello world.", "")], {"A": "Gacrux"}, episode="RED_UNREAD")
++    core.flush_costs()
++    rows = [r for r in core.store().rows("Cost_Log") if r.get("episode_id") == "RED_UNREAD"]
++    assert len(rows) <= 2, f"unreadable audio billed {len(rows)} times instead of <= 2"
++
++
++# ------------------------------------------------------------------ 6. comicfilm.sound filters music entries out of hits
++def test_comicfilm_sound_does_not_pass_music_entries_as_hits(tmp_path, monkeypatch):
++    seen_hits = []
++    sr = 48000
++    wd = str(tmp_path)
++    sf.write(os.path.join(wd, "voice.wav"), np.zeros(sr * 2, np.float32), sr)
++    subprocess.run(
++        ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=64x36:r=30",
++         "-t", "2", "-c:v", "libx264", "-preset", "ultrafast", os.path.join(wd, "silent.mp4")],
++        check=True,
++    )
++    monkeypatch.setattr(
++        CF,
++        "bed",
++        lambda script, clock, total, fid, path, rate: (
++            sf.write(path, np.zeros(int(total * rate), np.float32), rate)
++            or [[0.0, "music: MYSTERY warm_guitar"], [1.0, "slap"]]
++        ),
++    )
++    ab_mod = __import__("whatifs.shortab", fromlist=["mix"])
++    orig_mix = ab_mod.mix
++    orig_duck = VH.duck_file
++    monkeypatch.setattr(ab_mod, "mix", lambda *a, **k: (seen_hits.append(("mix", k.get("hits"))) or orig_mix(*a, **k)))
++    monkeypatch.setattr(VH, "duck_file", lambda *a, **k: (seen_hits.append(("duck", k.get("hits"))) or orig_duck(*a, **k)))
++    units = [{"line": 0, "who": "", "start": 0.2, "end": 1.8, "text": "hello", "words": [{"w": "hello", "s": 0.2, "e": 1.8}]}]
++    CF.sound({"id": "RED_HITS"}, {"rows": [], "plan": {"palette": "warm"}}, {"seconds": 2.0, "clock": CF.clock_of(units), "units": units}, wd, reader=lambda _p: None)
++    assert seen_hits and all(h == [1.0] for _where, h in seen_hits), seen_hits
++
++
++# ------------------------------------------------------------------ 7. voice_trial._blind tags format D as A
++def test_voice_trial_blind_format_d_maps_take_two_to_voice_a(tmp_path, monkeypatch, setting):
++    from whatifs import notify as NT, publish as PUB
++    setting("ELEVEN_VOICE_A", "Sawyer")
++    setting("ELEVEN_VOICE_B", "Caleb")
++    monkeypatch.setattr(EL, "turbo_ok", lambda: False)
++    monkeypatch.setattr(VT, "_say", lambda *a, **k: (str(tmp_path / "t.wav"), 100.0, "elevenlabs/tts/eleven-v4"))
++    monkeypatch.setattr(VT, "todays_voice", lambda fmt="": ("Gacrux", "clear"))
++    monkeypatch.setattr(PUB, "drive_upload", lambda *a, **k: ("fid", "url"))
++    monkeypatch.setattr(NT, "send", lambda *a, **k: "card1")
++    monkeypatch.setattr(subprocess, "run", lambda cmd, *a, **k: open(cmd[-1], "wb").close())
++    sf.write(str(tmp_path / "t.wav"), np.zeros(1000, np.float32), 24000)
++    out = VT._blind({"format": "D", "script": "Line one.\nLine two."})
++    assert out["ways"][1].endswith(" A"), f"format D take 2 tagged wrong cell: {out['ways'][1]!r}"
++
++
++# ------------------------------------------------------------------ 8. stagesound.bed apart=True does not truncate build with to > 0
++def test_stagesound_bed_apart_keeps_build_tail_past_moment(tmp_path, monkeypatch):
++    monkeypatch.setattr(SS, "_rec", lambda name: _tone(3.0, SS._SR, 300.0, 0.5) if name == "test_build" else None)
++    monkeypatch.setattr(SC, "on", lambda *a, **k: False)
++    script = {
++        "rows": [{"line": 0, "kind": "scene", "place": "kitchen", "light": "day", "who": [], "sound": ""}],
++        "lines": [{"say": "one two three", "who": "", "tone": ""}],
++        "moments": [{"line": 0, "word": "", "at": -1.0, "out_from": 0.0, "out_to": 0.0, "hit_sound": "", "build": [{"from": -1.0, "to": 0.5, "sound": "test_build"}]}],
++    }
++    clock = {"words": [{"w": "one", "t0": 1.0, "t1": 1.5}, {"w": "two", "t0": 1.5, "t1": 2.0}, {"w": "three", "t0": 2.0, "t1": 3.0}], "lines": [{"first": 0, "last": 2, "who": ""}]}
++    SO.bed(script, clock, 4.0, "RED_BUILD", str(tmp_path / "b.wav"), SS._SR, lambda n: np.zeros(n), apart=True)
++    builds = [b for b in SO.LAST["blows"] if b.get("build")]
++    assert builds and len(builds[0]["x"]) >= int(1.4 * SS._SR), f"build truncated: {len(builds[0]['x']) / SS._SR if builds else 0:.2f}s"
++
++
++# ------------------------------------------------------------------ 9. music/list.json: morning_mood not tagged EPIC
++def test_morning_mood_is_not_tagged_epic():
++    mp = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs", "data", "story", "music", "list.json")
++    pieces = {x["name"]: x["moods"] for x in json.load(open(mp, encoding="utf-8"))["pieces"]}
++    assert "EPIC" not in pieces["morning_mood"], pieces["morning_mood"]
++    assert "EPIC" in pieces["vltava"], pieces["vltava"]
++    assert len([n for n, ms in pieces.items() if "TENDER" in ms]) >= 2, pieces
++
++
++# ------------------------------------------------------------------ 10. clipsound.duck & render.score handle single loud transient
++def test_clipsound_duck_still_ducks_normal_speech_after_loud_transient(setting):
++    setting("CLIP_SOUND_DUCK_DB", "10")
++    sr = 48000
++    v = np.zeros(6 * sr)
++    # One 150 ms shout peak at 1.0 s (amplitude 1.0)
++    s_hi = _tone(0.15, sr, 800.0, 1.0)
++    v[sr:sr + len(s_hi)] = s_hi
++    # Normal steady speech from 2.5 to 5.0 s (amplitude 0.03)
++    s_lo = _tone(2.5, sr, 600.0, 0.03)
++    i0 = int(round(2.5 * sr))
++    v[i0:i0 + len(s_lo)] = s_lo
++    g = CS.duck(v, len(v), sr)
++    # During normal speech (3.0 to 4.5 s), ducking must be at least 6 dB (gain <= 0.5)
++    assert float(np.mean(g[int(3.0 * sr):int(4.5 * sr)])) <= 0.5, float(np.mean(g[int(3.0 * sr):int(4.5 * sr)]))
++
++
++# ------------------------------------------------------------------ 11. shorts2.make passes knocks to AB.mix cuts (while keeping CLIP_SOUND_ON=FALSE kwargs contract)
++def test_shorts2_make_passes_knocks_to_mix_cuts():
++    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs", "shorts2.py"), encoding="utf-8").read()
++    line = next(l for l in src.splitlines() if "AB.mix(bed," in l)
++    assert "INS.knocks(pl)" in line, line
++    assert "if cs_ else {}" in line, line
+diff --git a/whatifs/clipsound.py b/whatifs/clipsound.py
+index 2c4d17e..0c28fba 100644
+--- a/whatifs/clipsound.py
++++ b/whatifs/clipsound.py
+@@ -270,7 +270,9 @@ def duck(v, n, sr):
+     v = np.pad(np.abs(np.asarray(v, np.float64)), (0, max(0, n - len(v))))[:n]; blk = max(1, sr // 100); m = n // blk + 1
+     lo = np.pad(v, (0, m * blk - n)).reshape(m, blk).mean(1); s = 12.0; k = np.exp(-0.5 * (np.arange(-36, 37) / s) ** 2); lo = np.convolve(lo, k / k.sum(), "same")
+     env = np.interp(np.arange(n), (np.arange(m) + 0.5) * blk, lo)
+-    return 1.0 - (1.0 - 10 ** (-S("CLIP_SOUND_DUCK_DB", float) / 20.0)) * np.clip(env / (env.max() * 0.15 + 1e-9), 0.0, 1.0)
++    act = env[env > 0.02 * (env.max() + 1e-9)]
++    ref = float(np.median(act)) if len(act) else float(env.max())
++    return 1.0 - (1.0 - 10 ** (-S("CLIP_SOUND_DUCK_DB", float) / 20.0)) * np.clip(env / (ref * 0.15 + 1e-9), 0.0, 1.0)
+ 
+ 
+ def keep(n, sr, pieces):
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 9806f1c..33a936b 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -688,7 +688,7 @@ def cast_voices(who, people=(), paper=None):
+     from whatifs import eleven as EL, storysound as SS
+     by, told, named = {}, EL.short_voice() or EL.DEFAULT_VOICE, {**SS.CAST, **CAST_MORE}
+     def pick(v):
+-        used = set(by.values()) | {x for x in KINDS if named[x] == told}; free = [x for x in dict.fromkeys((*VOICES, *CAST_MORE, *KINDS)) if x not in used]
++        used = set(by.values()) | {x for x in KINDS if named[x] == told or EL.figure_voice(named[x]) == told}; free = [x for x in dict.fromkeys((*VOICES, *CAST_MORE, *KINDS)) if x not in used]
+         if v and v not in used: return v
+         if v: return next((x for x in free if KINDS[x] == KINDS[v]), v)
+         return free[0] if free else VOICES[len(by) % len(VOICES)]
+@@ -1211,11 +1211,11 @@ def sound(p, script, v, wd, under=0.0, reader=None):
+     for _try in range(2):
+         laid = bed(script, v["clock"], v["seconds"], p["id"], at("bed.wav"), rate); _duck_bed(at("bed.wav"), at("voice.wav"))
+         AB.mix(at("bed.wav"), at("voice.wav"), at("mix.wav"), under_db=S("SHORT_BED_UNDER_DB", float) + under, spans=v["units"], extra_db=extra,
+-               hits=[float(t) for t, _n in laid])
++               hits=[float(t) for t, n in laid if not str(n).startswith("music:")])
+         SS.loud(at("mix.wav"))
+         from whatifs import paintfilm as PF
+         if staged(script) or PF.is_painted(script): from whatifs import stagesound as SO; SO.lift(at("mix.wav"))      # what is done in it, against the voice, not as low as the music; after loud(), which presses the voice's peaks
+-        VH.duck_file(at("mix.wav"), at("voice.wav"), v["units"], extra_db=extra, hits=[float(t) for t, _n in laid])      # the lifted deeds too: nothing over a word stands loud
++        VH.duck_file(at("mix.wav"), at("voice.wav"), v["units"], extra_db=extra, hits=[float(t) for t, n in laid if not str(n).startswith("music:")])      # the lifted deeds too: nothing over a word stands loud
+         AB.master(at("mix.wav"), [])      # as loud as every film of ours (27 Dec 2026: the whole practice film came out at -19.4 LUFS and would have been held); no lines given: the hush at the end stays a hush
+         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", at("silent.mp4"), "-i", at("mix.wav"), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{v['seconds']:.3f}", "-movflags", "+faststart", out], check=True, timeout=900)
+         AB.under_peak(out, at("mix.wav"), v["seconds"], ("-movflags", "+faststart"))      # the encoder's own peaks
+diff --git a/whatifs/data/story/music/list.json b/whatifs/data/story/music/list.json
+index 428efe0..4fc5766 100644
+--- a/whatifs/data/story/music/list.json
++++ b/whatifs/data/story/music/list.json
+@@ -49,7 +49,7 @@
+    "from": "https://commons.wikimedia.org/wiki/File:Musopen_-_Morning.ogg",
+    "licence": "public domain: released into the public domain by its author, Musopen, worldwide; free for any use, no credit asked",
+    "moods": [
+-    "EPIC"
++    "TENDER"
+    ],
+    "sha256": "9fc87b4876c0f3d7efd463458dd563e9425f912b1213b74bedf6f66f5f912fb4"
+   },
+diff --git a/whatifs/eleven.py b/whatifs/eleven.py
+index 4811fc1..8f15e53 100644
+--- a/whatifs/eleven.py
++++ b/whatifs/eleven.py
+@@ -152,7 +152,7 @@ def stand_in(out, short=False):
+     the next of SHORT_PICKS; a figure of a story ("figure"): the one closest to it. A long video: ONE voice - the lasting one that follows an old voice, or the closest to a lasting one."""
+     if short and short != "figure": return next((v for v in SHORT_PICKS if v not in out), "")
+     if short and len(out) == 1:      # a figure: never the one who tells the film (26 Dec 2026)
+-        tells = short_voice() or DEFAULT_VOICE; return next(v for v in (CLOSEST.get(out[0]), "Caleb", "Eddie") if v and v != tells and v not in out)
++        tells = short_voice() or DEFAULT_VOICE; return next((v for v in (CLOSEST.get(out[0]), "Caleb", "Eddie", *LASTING) if v and v != tells and v not in out), "")
+     return "" if len(out) > 1 else ENDS.get(out[0]) or CLOSEST.get(out[0], DEFAULT_VOICE)
+ 
+ _GONE, _CARD = {}, threading.Lock()
+@@ -675,7 +675,17 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=Fal
+         except Exception as e:
+             last = e; s = str(e)
+             named = bool(re.search(r"voice", s, re.I))                     # a refusal in other words (400, 404, 422) of a Short's voice counts too: refused requests are free, and if the next one speaks the same words after the three days, the voice was the reason
+-            if named and re.search(r"\b(400|401|403|404|422)\b|fal failed", s) or only and re.search(r"\b(400|404|422)\b", s):
++            other_field = False
++            if re.search(r"\b422\b", s):
++                m_ = re.search(r"\{.*\}", s, re.S)
++                if m_:
++                    try:
++                        ds = json.loads(m_.group(0)).get("detail") or []
++                        if isinstance(ds, list) and ds:
++                            locs = [str(x).lower() for d in ds if isinstance(d, dict) for x in (d.get("loc") or [])]
++                            if locs and not any("voice" in x for x in locs): other_field = True
++                    except Exception: pass
++            if not other_field and (named and re.search(r"\b(400|404|422)\b|fal failed", s) or only and re.search(r"\b(400|404|422)\b", s)):
+                 if only and not out and _waits(voice): raise ElevenFailed(f"ElevenLabs refused voice {voice}: the Short waits for it, {REFUSED_H} hours at most ({scrub(e)[:120]})")
+                 out.append(voice); alt = stand_in(out, only)
+                 if not alt: break
+@@ -693,9 +703,12 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=Fal
+         url = ((j or {}).get("audio") or {}).get("url")
+         if not url: raise ElevenFailed("ElevenLabs on fal answered with no audio")
+         words = word_list((j or {}).get("timestamps"))
++        spoken_text = re.sub(r"\[[^\]]*\]", "", text).strip()
+         for f in range(2):                                              # T3 (job 26): an answer that cannot be read is fetched again once (free), never bought again
+             try:
+                 audio = _decode(_fetch(url), SR, args["output_format"])
++                if spoken_text and (audio.size < int(0.08 * SR) or float(np.max(np.abs(audio))) < 1e-4):
++                    raise ValueError("the audio is empty or silent")
+                 if words and audio.size / SR < max(e for _w, _s, e in words) - 0.25: raise ValueError("the audio is shorter than its own word timings")
+                 break
+             except Exception as e:
+diff --git a/whatifs/render.py b/whatifs/render.py
+index bfcefe7..212142e 100644
+--- a/whatifs/render.py
++++ b/whatifs/render.py
+@@ -568,7 +568,9 @@ def score(duration, seed, events, voice_wav=None, bed_db=-24, duck_db=9, design=
+         m_ = len(v) // blk + 1; lo = np.abs(np.pad(v, (0, m_ * blk - len(v)))).reshape(m_, blk).mean(1)
+         lo = cv2.GaussianBlur(lo.reshape(1, -1).astype(np.float32), (0, 0), sigmaX=0.12 * SR / blk).ravel()
+         env = np.interp(np.arange(len(v)), (np.arange(m_) + 0.5) * blk, lo).astype(np.float32)
+-        g = 1 - (1 - 10 ** (-duck_db / 20)) * np.clip(env / (env.max() * 0.15 + 1e-6), 0, 1)
++        act = env[env > 0.02 * (float(env.max()) + 1e-6)]
++        ref = float(np.median(act)) if len(act) else float(env.max())
++        g = 1 - (1 - 10 ** (-duck_db / 20)) * np.clip(env / (ref * 0.15 + 1e-6), 0, 1)
+         mix *= g[:, None]
+         mix += v[:, None]
+     if clips:                       # TOOLS S1: the clips' own sounds under the voice, ducked under its words, hushed with the bed before an impact
+diff --git a/whatifs/score.py b/whatifs/score.py
+index f2b1c4e..e108420 100644
+--- a/whatifs/score.py
++++ b/whatifs/score.py
+@@ -408,7 +408,7 @@ def fetch_piece(piece, mood, n, offset, seed):
+     if start + n <= len(y):
+         return np.array(y[start:start + n], dtype=np.float64)
+     out = np.array(y[start:], dtype=np.float64)
+-    fade = int(0.25 * SS._SR)
++    fade = max(1, min(int(1.5 * SS._SR), len(y) // 3, len(out)))
+     while len(out) < n:
+         need = n - len(out)
+         seg = y[:need + fade] if len(y) >= need + fade else np.resize(y, need + fade)
+diff --git a/whatifs/shorts2.py b/whatifs/shorts2.py
+index fbc48bc..ffcbb1e 100644
+--- a/whatifs/shorts2.py
++++ b/whatifs/shorts2.py
+@@ -2753,7 +2753,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
+     else: bed, sound_kind = SP._sound(total, beat_secs, os.path.join(wd, "bed.wav")), ""
+     mk = pl.get("mend") or {}                                   # STAGE 1B J7: the code mends of the finished file's faults (_code_fix), kept on the plan for every make after it
+     units_ = tl.get("units") or []
+-    snd = AB.mix(bed, v["wav"], os.path.join(wd, "mix.wav"), **(dict(cl_, sounds=pl.get("sounds")) if cs_ else {}), **({"under_db": float(mk["bed_under"])} if "bed_under" in mk else {}), spans=units_, cuts=[float(x["start"]) for x in pl["scenes"][1:]]) if pl.get("scenes") else SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"), spans=units_, **cl_)
++    snd = AB.mix(bed, v["wav"], os.path.join(wd, "mix.wav"), **(dict(cl_, sounds=pl.get("sounds")) if cs_ else {}), **({"under_db": float(mk["bed_under"])} if "bed_under" in mk else {}), spans=units_, cuts=[float(x["start"]) for x in pl["scenes"][1:]] + INS.knocks(pl)) if pl.get("scenes") else SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"), spans=units_, **cl_)
+     if pl.get("stems") and not cs_: pl["stems"].pop("clips", None)      # SOUND S2: a clips' stem only when clip sounds were laid
+     mst = AB.master(snd, tl.get("units") or [], **({"stems": list(pl["stems"].values())} if pl.get("stems") else {})) if (S("SHORT_LUFS", float) < 0 or S("SHORT_END_WITHIN_DB", float) > 0) else {}      # UPDATE 1 U14 + U15: no fade-out at the end; -14 LUFS, true peak -1 dBTP
+     if mk.get("head_db") or mk.get("gain_db"): _mend_sound(snd, mk, list((pl.get("stems") or {}).values()))      # STAGE 1B J7: the first second's sound mended by code
+diff --git a/whatifs/stagesound.py b/whatifs/stagesound.py
+index 4bca9d9..6edd342 100644
+--- a/whatifs/stagesound.py
++++ b/whatifs/stagesound.py
+@@ -745,7 +745,7 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
+             LAST["blows"].append({"t": e["put_t"] if deed else e["t"], "name": e["actual"], "deep": bool(e.get("deep")), "pitch": e.get("pitch", 0), "under": under, "gain": e["gain"] / SOUND_PEAK if deed else 1.0, "x": e["x"] if deed else None, "build": False})
+         for h, m in at_adj:
+             for b in m.get("build") or []:
+-                t = h + float(b.get("from") or 0); z = np.zeros(int(max(0.0, h - t) * SS._SR) + 1); build(z, h - t, {"build": [b]})
++                t = h + float(b.get("from") or 0); end_t = max(h, h + float(b.get("to") or 0)); z = np.zeros(int(max(0.0, end_t - t) * SS._SR) + 1); build(z, h - t, {"build": [b]})
+                 if t >= 0 and z.any(): LAST["blows"].append({"t": t, "name": _eff_name(str(b.get("sound") or "")), "deep": False, "pitch": 0, "under": LIFT_ROW_DB, "gain": 1.0, "x": z, "build": True})
+         if pz is not None:
+             for mk in marks:
+diff --git a/whatifs/storyvoice.py b/whatifs/storyvoice.py
+index add98ff..fbf51d7 100644
+--- a/whatifs/storyvoice.py
++++ b/whatifs/storyvoice.py
+@@ -23,8 +23,16 @@ OTHER = "Caleb"      # who speaks for a figure whose voice is the narrator's in
+ def voices(st):
+     """{speaker: the seller's voice}: the narrator speaks with the Shorts' own voice (cell SHORT_VOICE_D), a figure with the one of its kind, or with the narrator's own."""
+     from whatifs import eleven as EL
+-    mine = EL.short_voice() or EL.DEFAULT_VOICE; own = lambda kind: (v if (v := EL.figure_voice(SS.CAST[kind])) != mine else OTHER) if SS.CAST[kind] else mine      # nobody but a figure that IS the narrator sounds like him
+-    return {"NARRATOR": mine, **{f["id"]: own(f["voice"]) for f in st["figures"] if f["voice"]}}
++    mine = EL.short_voice() or EL.DEFAULT_VOICE
++    out, used = {"NARRATOR": mine}, {mine}
++    for f in st["figures"]:
++        if not f["voice"]: continue
++        kind = f["voice"]
++        v = EL.figure_voice(SS.CAST[kind]) if SS.CAST[kind] else mine
++        if SS.CAST[kind] and v in used:
++            v = next((c for c in (OTHER, EL.CLOSEST.get(v), *EL.LASTING) if c and c not in used), v)
++        out[f["id"]] = v; used.add(v)
++    return out
+ 
+ def _units(st):
+     """The story's lines as they are spoken. All lines of one speaker are ONE take: a line that follows another of his always brings a tone, the plain one where its paper names none: before a tone he rested in 103 of 103 places of our own takes, before a mere space not always (25 Dec 2026)."""
+diff --git a/whatifs/tts_gemini.py b/whatifs/tts_gemini.py
+index 4865bb1..3291b34 100644
+--- a/whatifs/tts_gemini.py
++++ b/whatifs/tts_gemini.py
+@@ -337,7 +337,7 @@ def _in_estimate(turns):
+ def synth(turns, voices, episode=None, model=None, _half=False):
+     """One request -> (audio array, seconds). Retries 429/5xx with back-off. Cost logged per request (at the prices of the model that spoke); one whose
+     answer was lost is booked with the sound it may have made, and never sent again (core.lost)."""
+-    body = _body(turns, voices, model); last = None; mid = body["model"]; unf = 0      # A2: unfinished answers counted apart: one more try, then the halves below
++    body = _body(turns, voices, model); last = None; mid = body["model"]; unf = 0; unr = 0      # A2: unfinished answers counted apart: one more try, then the halves below
+     for a in range(max(1, S("TTS_MAX_RETRIES", int))):
+         _pace()
+         try:
+@@ -367,15 +367,15 @@ def synth(turns, voices, episode=None, model=None, _half=False):
+                 continue
+             out_t, in_t = _usage_out(j)                                     # PATCH1 A2 (M5): the usage is read BEFORE the audio is decoded ...
+             try: audio = wav_bytes_to_array(_audio_of(j)); sec = len(audio) / SR
+-            except Exception:                                               # ... so an answer whose audio cannot be read still leaves its cost row, then the retry loop goes on
++            except Exception:                                               # ... so an answer whose audio cannot be read still leaves its cost row, then at most one retry
+                 cost("gemini_tts", "google", out_t or 0, ((out_t or 0) * price_out(mid) + (in_t if in_t is not None else _in_estimate(turns)) * price_in(mid)) / 1e6,
+-                     episode, basis="unreadable_audio"); raise
++                     episode, basis="unreadable_audio"); unr += 1; raise
+             if out_t is None: out_t, in_t = int(sec * TOK_PER_SEC), _in_estimate(turns)
+             cost("gemini_tts", "google", out_t, (out_t * price_out(mid) + (in_t or 0) * price_in(mid)) / 1e6, episode)
+             return audio, sec
+         except Exception as e:
+             last = e
+-            if re.search(r"\b(400|401|403|404)\b", str(e)): break          # a refused voice / key / model: retrying the same request cannot help
++            if unr >= 2 or re.search(r"\b(400|401|403|404)\b", str(e)): break          # a refused voice / key / model or repeated unreadable audio: retrying cannot help
+             log(f"TTS request failed (try {a + 1}): {scrub(e)[:200]}", "WARN", episode); time.sleep(0 if FAKE else 4 * (a + 1))
+     if unf >= 2 and len(turns) == 1 and not _half:      # a half is never halved again: at most two whole tries and two a half; A2: twice not finished: the one line in two halves (each half its own tries); too short to halve = the usual road below
+         sp, text, style = turns[0]; ws = str(text or "").split()
+@@ -425,7 +425,7 @@ class GeminiBackend:
+         self.stats["requests"] += 1
+         try: a, sec = synth(turns, voices, self.ep, **({"model": self.model} if self.model else {}))
+         except TTSFailed as e:                                                      # K12 V4: the Pro voice model withdrawn ('not found'): today's model speaks, by itself
+-            if not self.model: raise                                                # the TV join (REVIEW1 line 28): ANY failure of the Pro model - not only a 404 -
++            if not self.model or re.search(r"\b(401|403)\b", str(e)): raise         # the TV join (REVIEW1 line 28): ANY non-auth failure of the Pro model - not only a 404 -
+             log(f"the voice model {self.model} failed ({scrub(e)[:120]}) - today's voice model speaks instead", "WARN", self.ep)      # is today's model, never Kokoro
+             self.model = None; self.stats["model"] = "fallback:" + str(tts_model()); self.stats["requests"] += 1
+             a, sec = synth(turns, voices, self.ep); key = _cache_key([self.ep] + turns, voices)
+diff --git a/whatifs/voice_trial.py b/whatifs/voice_trial.py
+index 5fdd627..5751cf3 100644
+--- a/whatifs/voice_trial.py
++++ b/whatifs/voice_trial.py
+@@ -189,7 +189,7 @@ def _blind(row):
+     if EL.turbo_ok(): two = ("eleven", "turbo", v1, "ELEVEN turbo")
+     else:
+         v2 = EL.voice_name(S("ELEVEN_VOICE_B") if fmt in ("A", "C", "D") else S("ELEVEN_VOICE_A")) or EL.DEFAULT_VOICE
+-        two = ("eleven", "v4", v2, f"ELEVEN v4 {v2} {'A' if fmt in ('A', 'C') else 'B'}")
++        two = ("eleven", "v4", v2, f"ELEVEN v4 {v2} {'A' if fmt in ('A', 'C', 'D') else 'B'}")
+     gv, gs = todays_voice(fmt)
+     if not gv: raise RuntimeError("no Google voice for the guide of a Short")
+     pro = TG.find_pro()
+diff --git a/whatifs/voiceheard.py b/whatifs/voiceheard.py
+index 18e852f..aade1cd 100644
+--- a/whatifs/voiceheard.py
++++ b/whatifs/voiceheard.py
+@@ -110,13 +110,24 @@ def _seg(x, sr, a, b):
+     return x[max(0, int(round(a * sr))):max(0, int(round(b * sr)))]
+ 
+ 
++def _active_windows(v, sr, s):
++    """0.4 s windows inside span s where speech is actually present (within 12 dB of the span's 75th-percentile window level); falls back to all windows when the whole span is quiet."""
++    ws = _windows(s["a"], s["b"], WIN_S, HOP_S)
++    if len(ws) <= 1:
++        return ws
++    lvs = [_levels(_seg(v, sr, a, b), _seg(v, sr, a, b), sr)[0] for a, b in ws]
++    ref = float(np.percentile(lvs, 75))
++    active = [w for w, lv in zip(ws, lvs) if lv >= ref - 12.0]
++    return active or ws
++
++
+ def measure(voice, other, sr, spans):
+     """The lowest distance (voice over everything else, dB) over 0.4 s windows inside the spoken spans, and where."""
+     sp = spans_of(spans); v, o = _mono(voice), _mono(other); n = min(len(v), len(o))
+     if not sp or n == 0 or sr <= 0: return {"db": 120.0, "at": float(sp[0]["a"]) if sp else 0.0, "line": sp[0]["line"] if sp else None}
+     v, o = v[:n], o[:n]; worst, at, line = math.inf, sp[0]["a"], sp[0]["line"]
+     for s in sp:
+-        for a, b in _windows(s["a"], s["b"], WIN_S, HOP_S):
++        for a, b in _active_windows(v, sr, s):
+             d = _dist_db(_seg(v, sr, a, b), _seg(o, sr, a, b), sr)
+             if d < worst: worst, at, line = d, a, s["line"]
+     return {"db": round(float(min(120.0, worst)), 1), "at": round(float(at), 2), "line": line}
+@@ -149,7 +160,7 @@ def gain_for(voice, other, sr, spans, extra_db=0.0, hits=None, keep=None):
+     for idx, s in enumerate(sp):
+         target = need + _extra_for(s, idx, extra_db)
+         span_need = 0.0
+-        for a, b in _windows(s["a"], s["b"], WIN_S, HOP_S):
++        for a, b in _active_windows(v, sr, s):
+             span_need = max(span_need, target - _dist_db(_seg(v, sr, a, b), _seg(o, sr, a, b), sr))
+         v_span = _levels(_seg(v, sr, s["a"], s["b"]), _seg(v, sr, s["a"], s["b"]), sr)[0]
+         dips = []
