@@ -46,7 +46,7 @@ STORM_LOOK = "A tall storm being of dark cloud, face of rain"
 
 def _sheet(sid, kind, of, look, pairs, layout, ground="green"):
     return {"id": sid, "kind": kind, "of": of, "look": look, "layout": layout, "ground": ground,
-            "fields": [{"name": n, "text": t} for n, t in pairs]}
+            "fields": [{"name": n, "text": t + (", seen from the side" if kind == "figure" and "behind" not in t else "")} for n, t in pairs]}
 
 GOOD = {"sheets": [
     _sheet("fig_keeper", "figure", "keeper", KEEPER_LOOK, [
@@ -82,6 +82,10 @@ GOOD = {"sheets": [
         ("lantern", "one lantern alone"), ("rope", "one coiled rope alone"),
         ("lamp", "one great lamp alone"), ("door", "one heavy door alone")], "grid"),
 ]}
+
+STORM_EXPECTS = ["body of dark cloud", "face of rain", "arms of wind", "voice of thunder"]
+for _s in GOOD["sheets"]:
+    if _s.get("of") == "storm": _s["expects"] = list(STORM_EXPECTS)
 
 
 def _clock(lines, durs=None):
@@ -122,7 +126,7 @@ def _clock_reply(lines, times):
         elif any(r.get("moment") for r in rows):
             layers.append({"poses": fig[who], "when": [0, round(secs / 2, 3)]})
         elif gi % 4 == 3:
-            layers.append({"alive": alive[who], "size": "whole", "at": "centre"})
+            layers.append({"poses": fig[who], "when": [0, round(secs / 2, 3)]})
         else:
             layers.append({"poses": fig[who], "when": [0, round(secs / 2, 3)]})
         if gi % 3 == 1 and not any(r.get("strike") for r in rows):
@@ -132,8 +136,13 @@ def _clock_reply(lines, times):
             for snd in (lines[idx].get("sounds") or []):
                 ht = round(times[idx][0] + 0.2, 3)
                 if g["t0"] - 1e-9 <= ht < g["t1"]: hits.append({"t": ht, "what": snd})
+        if any(r.get("strike") or r.get("climax") or r.get("moment") for r in rows):      # 29 Dec 2026, the cause is seen: a deed shows the doer, a thing that flies from him, its hit on the target, and the target changed after it
+            cause_t = round(secs * 0.75, 3)
+            foe = "keeper" if any(r.get("climax") for r in rows) and not any(r.get("strike") for r in rows) else ("storm" if any(r.get("strike") for r in rows) else other)
+            layers.append({"poses": fig[foe], "when": [0, cause_t]})
+            layers.append({"carries": "lantern", "path": [[0, 0.4, 0.5], [cause_t, 0.6, 0.5]], "hits": [{"t": round(g["t0"] + cause_t, 3), "at": [0.6, 0.5]}]})
         shot = {"n": gi + 1, "lines": [i + 1 for i in g["lines"]], "t0": g["t0"], "t1": g["t1"], "secs": secs,
-                "layers": layers, "camera": ["push", "still", "slide", "pull"][gi % 4], "words": who, "hits": hits}
+                "layers": layers, "camera": ["push", "still", "rise", "pull"][gi % 4], "words": who, "hits": hits}
         if orders & {lines[i]["n"] for i in g["lines"]}:
             shot["tremble"] = 0.5; layers[-1] = dict(layers[-1], tremble=0.5)
         if gi == 2:
@@ -198,7 +207,7 @@ def test_layouts_and_order_words(setting):
     assert "four equal tall fields side by side, the figure fills nine tenths of the height" in row
     assert "burning warm rim light along the right side, cold fill light from the left" in row
     for i in (1, 2, 3, 4): assert f"field {i}" in row
-    assert row.index("field 1") < row.index("field 4") and "three-quarter front view" in row
+    assert row.index("field 1") < row.index("field 4") and "No catalogue poses" in row
     grid = PP.order(by["faces_keeper"])
     assert "four equal fields, two above, two below" in grid and "field 4" in grid and "top left" in grid
     six = PP.order(by["move_keeper"])
@@ -229,13 +238,13 @@ def _broken_sheets(fn):
 
 
 SHEET_BREAKS2 = [
-    ("layout", lambda d: d["sheets"][0].__setitem__("layout", "grid"), "layout"),
+    ("layout", lambda d: d["sheets"][0].__setitem__("layout", "six"), "layout"),
     ("movefields", lambda d: d["sheets"][5].__setitem__("fields", d["sheets"][5]["fields"][:5]), "six"),
     ("moveunjustified", lambda d: d["sheets"].append(_sheet("move_gull", "move", "gull", "A grey gull", [
         (f"gull_{i}", f"gull picture {i} over the shore") for i in range(6)], "six")), "strike, climax or moment"),
     ("backmissing", lambda d: d["sheets"].pop(2), "back figure sheet"),
     ("backfields", lambda d: d["sheets"][2]["fields"].__setitem__(2, {"name": "storm_back_walk", "text": "storm standing still from behind"}), "walking away"),
-    ("frontview", lambda d: d["sheets"][0]["fields"].__setitem__(0, {"name": "keeper_stand", "text": "keeper in side profile view standing tall"}), "three-quarter"),
+    ("resting", lambda d: [d["sheets"][0]["fields"].__setitem__(i, {"name": n, "text": "keeper standing still, seen from the side"}) for i, n in ((0, "keeper_stand"), (1, "keeper_laughs"))], "no catalogue poses"),
 ]
 
 
@@ -246,7 +255,8 @@ def test_new_sheet_law_broken_then_mended(setting, name, mut, word):
     assert any(word in f for f in faults), (name, faults)
     setting("PAINTED_ON", "TRUE"); fake = FakeAsk(sheets=[bad, GOOD])
     got = PP.sheets(LINES, _purse(), fake)
-    assert fake.n("paint_sheets") == 2 and PP.sheet_faults(got, LINES) == []
+    asks = 1 if name in ("layout", "moveunjustified") else 2      # M15: the layout is set by code; a move sheet no line allows is dropped with a note
+    assert fake.n("paint_sheets") == asks and PP.sheet_faults(got, LINES) == []
 
 
 def test_moves_max_broken_then_mended(setting):
@@ -306,7 +316,7 @@ def test_whole_script_through_fake_model_sheets_shots_plans(setting):
         if s.get("cuts"): continue
         p = PP.plan(s, files, sheets); assert paintshot.check(p) and p["secs"] == s["secs"]
     strike = _shot_covering(got, 10); sp = PP.plan(strike, files, sheets)
-    pose_pics = [q["pic"] for lay in sp["layers"] if "poses" in lay for q in lay["poses"]]
+    pose_pics = [q["pic"] for lay in sp["layers"] if "poses" in lay and lay["poses"][0]["pic"].startswith("keeper_swing") for q in lay["poses"]]      # the swing itself; the being it hits stands in a second pose layer (the cause is seen)
     assert pose_pics == ["keeper_swing_begins.png", "keeper_swing_third.png", "keeper_swing_twothirds.png", "keeper_swing_beforeend.png"]
     climax = _shot_covering(got, 18); cp = PP.plan(climax, files, sheets)
     assert any("poses" in lay and lay["poses"][0]["pic"].startswith("storm_surge") for lay in cp["layers"])
@@ -357,7 +367,7 @@ def test_clock_shot_law_broken_then_mended(setting, name, mut, word):
     assert any(word in f for f in faults), (name, faults)
     fake = FakeAsk(shots=[{"shots": bad}, GOOD_CLOCK_SHOTS])
     got = PP.shots(LINES, sheets, CLOCK, _purse(), fake)
-    assert fake.n("paint_shots") == 2, name
+    assert fake.n("paint_shots") == (1 if name in ("gap", "toomanylines") else 2), name      # a small gap and a wrong list of lines are put right by code (tidy_clock), nothing is asked twice for them
     assert PP.clock_shot_faults(got, LINES, TIMES, sheets) == [], name
 
 
@@ -448,3 +458,24 @@ def test_prices_usual_and_most_for_150_lines_in_parts(setting):
     one = PP.prices(40)
     assert one["parts"] == 1 and p["shots"]["usual"] > 3 * one["shots"]["usual"]
     assert PP.prices(24, LINES)["parts"] == 1
+
+
+def test_a_doer_that_swings_counts_as_the_doer_and_a_lone_change_does_not():
+    swing = {"poses": ["a_1", "a_2"], "when": [0, 0.8]}; struck = {"poses": ["b_1", "b_2"], "when": [0, 2.4]}
+    ball = {"carries": "lantern", "path": [[0, 0.4, 0.5], [2.4, 0.6, 0.5]], "hits": [{"t": 2.4, "at": [0.6, 0.5]}]}
+    assert PP._cause_view_faults({"secs": 3.2, "layers": [swing, ball, struck]}, 1, [], True, None)[0] == []
+    lone = PP._cause_view_faults({"secs": 3.2, "layers": [ball, struck]}, 1, [], True, None)[0]
+    assert lone and "doer" in lone[0]
+
+
+@pytest.mark.parametrize("room, asks", [(True, 2), (False, 1)])
+def test_the_cause_alone_is_asked_again_only_from_spare_money(setting, room, asks):
+    sheets, _ = _sheets(setting)
+    bare = copy.deepcopy(GOOD_CLOCK_SHOTS)
+    for x in bare["shots"]: x["layers"] = [l for l in x["layers"] if "carries" not in l]      # no thing flies: only the cause law is broken
+    faults = PP.clock_shot_faults(bare["shots"], LINES, TIMES, sheets)
+    assert faults and all(PP.CAUSE_NOTE in f for f in faults), faults
+    purse = _purse(); purse.note_room = lambda: room
+    fake = FakeAsk(shots=[bare, GOOD_CLOCK_SHOTS])
+    got = PP.shots(LINES, sheets, CLOCK, purse, fake)
+    assert fake.n("paint_shots") == asks and got and not any(x.get("safe") for x in got)      # no money for it: a note, never a safe shot in the painted one's place

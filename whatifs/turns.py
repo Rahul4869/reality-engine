@@ -48,6 +48,7 @@ def _kind(now):
     best = max([n for _i, n in rs] or [0])
     if best >= KIND_UNDER and _said().get("long_line"): _keep("long_line", "")
     if len(rs) < KIND_N or best >= KIND_UNDER or {i for i, _n in rs} & set(_said().get("kind") or []): return ""
+    if best < S("STORY_UNSHOWN_UNDER", float): return ""      # all five shown to almost nobody: that says nothing about their openings or wishes
     from whatifs import hitshape as HS
     k = (int(_said().get("long_open", -1)) + 1) % len(HS.OPENS)      # each turn takes the next opening form
     wishes = "; ".join(dict.fromkeys(w for i, _n in rs if (w := " ".join(str(mine[i].get("premise") or "").split())[:80])))

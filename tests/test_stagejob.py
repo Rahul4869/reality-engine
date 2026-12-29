@@ -83,3 +83,13 @@ def test_the_workflow_gives_the_machines_no_paid_key_and_names_four():
     assert draw["strategy"] == {"fail-fast": False, "matrix": {"part": [0, 1, 2, 3]}} and SJ.MACHINES == 4 and draw["timeout-minutes"] <= 150 and y["jobs"]["done"]["needs"] == ["cloud", "draw"]
     for k in ("ANTHROPIC", "GEMINI", "FAL", "ELEVEN", "META", "WA_"): assert k not in txt
     assert y["permissions"] == {"contents": "read"} and "npm ci --ignore-scripts" in txt and "mesa-vulkan-drivers" in txt and '"$FILM"' in txt      # the film's id goes in as a value, never as words of the script
+
+
+def test_the_checks_have_the_graphics_driver_the_stage_draws_on():
+    """29 Dec 2026: the pull request's own checks ran the stage's tests on a machine without it: "Error creating WebGL context", one part red after ninety minutes."""
+    import yaml
+    from pathlib import Path
+    y = yaml.safe_load((Path(__file__).resolve().parents[1] / ".github" / "workflows" / "checks.yml").read_text(encoding="utf-8"))
+    steps = [s for j in y["jobs"].values() for s in j["steps"]]
+    assert any("npm ci" in str(s.get("run")) for s in steps)
+    assert [s for s in steps if str(s.get("uses", "")).endswith("/ffmpeg") and "mesa-vulkan-drivers" in str((s.get("with") or {}).get("extra"))]

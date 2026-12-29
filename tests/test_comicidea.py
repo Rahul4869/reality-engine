@@ -5,6 +5,7 @@ import datetime as dt
 import pytest
 
 from whatifs import core, smallwatch as SW
+from whatifs import direction as DIR
 
 NOW = dt.datetime(2026, 12, 20, 6, 0, tzinfo=dt.timezone.utc)
 UC = "UC" + "abcdefghijklmnopqrstuv"      # a made-up channel id
@@ -277,7 +278,7 @@ def test_faked_lists_fill_the_stock_and_there_is_one_round_a_day_at_most(round_o
 def test_the_price_is_asked_before_each_call_and_a_round_holds_rs_20(round_on):
     calls = []; ask = lambda *a, **k: calls.append(a) or {}
     p = CI.Purse(ask, "CIR-x", spent=lambda ep: 0.0)
-    need = CWR.price("story_writer", (CWR._in("s", "p"), 300)); p("story_writer", "p", system="s", max_tokens=300, step="wish")
+    need = CWR.price("story_writer", (CWR._in(DIR.head("s"), "p"), 300)); p("story_writer", "p", system="s", max_tokens=300, step="wish")      # V1 (29 Dec 2026): the direction is counted in the price
     assert calls and abs(p.priced - need) < 1e-9
     with pytest.raises(CI.Held): CI.Purse(ask, "CIR-x", spent=lambda ep: 19.99)("story_writer", "p", system="s", max_tokens=300, step="wish")
     assert len(calls) == 1                                                                    # held before the call: nobody asked

@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import time_machine
 
 from whatifs import comicfilm as CF, core, models as M, paintfilm as PF, paintplan as PP, sellers as SL
 from tests.test_painted_audit_3 import NOW, painted      # noqa: F401 (fixture)
@@ -42,28 +43,31 @@ def test_a_mend_that_matches_no_shot_is_written_on_the_films_record(painted, mon
 
 
 # ------------------------------------------------------------------ B
-def _prepared(p, tmp_path, monkeypatch, safe_lines, visits):
-    """prepare() on a film of ten lines of 6 s whose writer's answer is safe at safe_lines (1-based), `visits` times."""
+def _prepared(p, tmp_path, monkeypatch, safe_lines, visits, n=14):
+    """prepare() on a film of n lines of 6 s whose writer's answer is safe at safe_lines (1-based), `visits` times, each visit two days after the last
+    (M15b: the missing shots are asked on the next working day, and here that ask brings nothing)."""
     names = ["ana_stand", "ana_kneel", "ana_lift", "ana_rest"]
-    script = {"drawer": "stage", "rows": [], "lines": [{"who": "Ana", "place": "yard", "say": "I keep the gate open."} for _ in range(10)],
+    script = {"drawer": "stage", "rows": [], "lines": [{"who": "Ana", "place": "yard", "say": "I keep the gate open."} for _ in range(n)],
               "painted": {"sheets": [{"id": "ana", "kind": "figure", "of": "ana", "ready": True, "fields": [{"name": n} for n in names]}],
                           "fields": {n: {"pic": n + ".png"} for n in names}}}
-    v = {"clock": [(i * 6.0, (i + 1) * 6.0) for i in range(10)], "seconds": 60.0}
+    v = {"clock": [(i * 6.0, (i + 1) * 6.0) for i in range(n)], "seconds": n * 6.0}
     asked = []
 
     def shots(*a, **k):
         asked.append(1)
-        return [dict(_shot(i + 1, i * 6.0, (i + 1) * 6.0, "pull"), safe=(i + 1) in safe_lines) for i in range(10)]
+        return [dict(_shot(i + 1, i * 6.0, (i + 1) * 6.0, "pull"), safe=(i + 1) in safe_lines) for i in range(n)]
     monkeypatch.setattr(PP, "shots", shots)
+    monkeypatch.setattr(PP, "shots_missing", lambda *a, **k: asked.append(1) or {})
     ends = []
-    for _ in range(visits):
-        try:
-            PF.prepare(p, script, v, str(tmp_path))
-            ends.append("ready")
-        except CF.Waits:
-            ends.append("waits")
-        except CF.Held:
-            ends.append("held")
+    for visit in range(visits):
+        with time_machine.travel(dt.datetime(2026, 12, 28, 9, tzinfo=dt.timezone.utc) + dt.timedelta(days=2 * visit), tick=False):
+            try:
+                PF.prepare(p, script, v, str(tmp_path))
+                ends.append("ready")
+            except CF.Waits:
+                ends.append("waits")
+            except CF.Held:
+                ends.append("held")
     return ends, asked, script
 
 
@@ -83,7 +87,7 @@ def test_two_stand_ins_side_by_side_are_not_a_finished_film(painted, tmp_path, m
 
 
 def test_two_stand_ins_apart_pass_as_the_neighbours_painting_nearer(painted, tmp_path, monkeypatch):
-    ends, _asked, script = _prepared(painted, tmp_path, monkeypatch, {7, 9}, 1)
+    ends, _asked, script = _prepared(painted, tmp_path, monkeypatch, {7, 9}, 1, n=24)
     assert ends == ["ready"] and script["painted"]["safe"] == [6, 8]
     stand, before = script["painted"]["shots"][6], script["painted"]["shots"][5]
     assert (stand["t0"], stand["t1"], stand["camera"]) == (36.0, 42.0, before["camera"])
