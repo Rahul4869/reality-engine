@@ -1400,7 +1400,7 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
     how = comicwrite.half_price's words (the paper is written ahead: Claude's steps may be ordered at half price, models.BatchLater = one is out); None = somebody waits: the full price, after an order
     that is out was read or cancelled."""
     from whatifs import comicwrite as CW, models as M
-    p["ahead"] = bool(((how and not how.get("urgent", False)) or (how is None and p.get("ahead") and CW.half_on())) and not _credit_ep({"ep": ep}))      # written ahead on the month's money: its Claude steps at half price; due at once or on the credit at full
+    p["ahead"] = bool(((how and not how.get("urgent", False)) or (how is None and p.get("half_only") and CW.half_on())) and not _credit_ep({"ep": ep}))      # written ahead on the month's money: its Claude steps at half price; due at once or on the credit at full
     tries = (1, 1) if points else CW.CREDIT_TRIES if ep else _two_plots(p); own = not ep; ep = ep or p["id"]; at = lambda n: os.path.join(wd, n); p.setdefault("law", CW.law_marks())
     f = p.get("flags") or {}; log(f"comic film {p['id']}: its plan before the script, at usual prices: " + ", ".join(f"{k} Rs {v:.0f}" for k, v in plan_inr(None, f.get("no8"), pictures_most(p)).items()), "INFO", p["id"]); wk = at("write"); os.makedirs(wk, exist_ok=True); kept = {n for n in os.listdir(wk) if n.endswith(".json")} if "write" in have else set()
     def keep_book(again=False):
@@ -1411,7 +1411,7 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
         keep_book(); _sent(p, f"write:{_book_n(wk)}"); return _had(ep)
     was_save = CW.Book._on_save; CW.Book._on_save = keep_book
     try:
-        with _no8((p.get("flags") or {}).get("no8")), CW.half_price(p["id"], **(how or {"urgent": not bool(p.get("ahead"))})): w = CW.finish(closed, ep, ask=ask, spent=spent, keep=rest_inr(p, "voice"), stop=stop(p, ""), work=wk) if closed else CW.run(dict(p["plan"], next=p.get("next") or "", **({"trial_lessons": p["trial_lessons"]} if "trial_lessons" in p else {})), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, "") + (0.0 if own else CW.more_inr(tries)), work=wk, tries=tries, points=points)
+        with _no8((p.get("flags") or {}).get("no8")), CW.half_price(p["id"], **(how or {"urgent": not (p.get("half_only") and p["ahead"])})): w = CW.finish(closed, ep, ask=ask, spent=spent, keep=rest_inr(p, "voice"), stop=stop(p, ""), work=wk) if closed else CW.run(dict(p["plan"], next=p.get("next") or "", **({"trial_lessons": p["trial_lessons"]} if "trial_lessons" in p else {})), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, "") + (0.0 if own else CW.more_inr(tries)), work=wk, tries=tries, points=points)
     except M.BatchLater: keep_book(True); _back_in(p); raise      # an order is out: nothing of this job went unkept
     except CW.Away as x:
         keep_book(); _back_in(p); why = scrub(x)[:160]
@@ -3072,8 +3072,8 @@ def _film(now, private):
     except DoorNo as x: _close(p, f"none: {x}", now); return {"ok": False, "why": str(x), "id": p["id"]}
     except Held as x:
         if str(x).startswith("money") and S("PAINTED_ON", bool) and not p.get("painted_fallback") and not _had(p["id"]):      # refused before anything was paid: no idea is burnt by a price
-            was_ahead = bool(p.get("ahead"))
-            p["ahead"] = True; p["jobs"] -= 1      # dear only because it is due at once: the next job goes on at half price, no day is lost
+            was_ahead = bool(p.get("half_only"))
+            p["ahead"] = p["half_only"] = True; p["jobs"] -= 1      # dear only because it is due at once: the next job goes on at half price, no day is lost
             if was_ahead: p["after"] = iso(now + dt.timedelta(hours=REST_H))
             _keep(p, now)
             if was_ahead: _away(p, "money_stop", f"The comic film '{p['title']}' cannot fit under COMIC_FILM_MAX_INR even at half price ({scrub(x)[:140]}). It waits and retries daily.", now, at_once=True)
