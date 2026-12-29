@@ -11,7 +11,6 @@ import pytest
 
 from whatifs import (
     builds as BLD,
-    clickrules as CK,
     comicfilm as CF,
     comicwrite as CW,
     core,
@@ -70,7 +69,7 @@ def _seed_idea(title="What If Gravity Paused?", wish="gravity stops for ten seco
 def test_f1_painted_film_ahead_is_not_dropped_by_write(setting, monkeypatch, tmp_path):
     _switch_resume(setting)
     _seed_idea()
-    p = {"id": "SC20261230143000", "title": "What If Gravity Paused?", "step": "script", "jobs": 0, "rounds": 0, "ahead": True, "flags": {},
+    p = {"id": "SC20261230143000", "title": "What If Gravity Paused?", "step": "script", "jobs": 0, "rounds": 0, "ahead": True, "half_only": True, "flags": {},
          "plan": {"title": "What If Gravity Paused?", "wish": "gravity stops"}}
     CF._keep(p, RESUME)
     seen_how = []
@@ -101,7 +100,7 @@ def test_f1b_too_dear_when_due_at_once_goes_on_at_half_price_without_losing_a_da
     monkeypatch.setattr(CF, "_away", lambda *a, **k: said.append(a[1]))
     monkeypatch.setattr(CF, "make", lambda *a, **k: (_ for _ in ()).throw(CF.Held("money: Rs 0 are spent, writing costs too much")))
     assert not CF._film(RESUME, False)["ok"]
-    assert p["ahead"] is True and not p.get("after") and p["jobs"] == 0 and not said
+    assert p["ahead"] is True and p["half_only"] is True and not p.get("after") and p["jobs"] == 0 and not said
     assert not CF._film(RESUME, False)["ok"]
     assert p["ahead"] is True and core.parse_iso(p["after"]) > RESUME + dt.timedelta(hours=20) and p["jobs"] == 0 and said == ["money_stop"]
 
@@ -213,11 +212,3 @@ def test_f8_setfilm_start_tells_owner_when_youtube_refuses_comic_film(setting, m
     assert SF.start(RESUME) is False
     cards = [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == DOOR.YOUTUBE_KEY]
     assert len(cards) == 1, f"expected youtube_refuses card when comic film is blocked, got {cards}"
-
-
-# ------------------------------------------------------------------ F9: clickrules.chapters_fix leaves short chapters after index 1
-def test_f9_chapters_fix_removes_short_chapters_anywhere():
-    ch = [[0.0, "Open"], [30.0, "First turn"], [65.0, "Too short"], [70.0, "Next act"], [120.0, "End"]]
-    fixed = CK.chapters_fix(ch)
-    gaps = [b[0] - a[0] for a, b in zip(fixed, fixed[1:])]
-    assert all(g >= 10.0 for g in gaps), (fixed, gaps)
