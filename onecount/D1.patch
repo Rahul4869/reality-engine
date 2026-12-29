@@ -1,0 +1,1395 @@
+diff --git a/tests/test_fiveweak_29dec.py b/tests/test_fiveweak_29dec.py
+new file mode 100644
+index 00000000..cd671efb
+--- /dev/null
++++ b/tests/test_fiveweak_29dec.py
+@@ -0,0 +1,374 @@
++"""JOB D1: five weak moments of a painted film (29 Dec 2026): a runner who slid, a sitter in the air, a split like two doors, paper dust, water under a metal hand. Offline: made-up people and things only."""
++import math
++import cv2, numpy as np
++import pytest
++
++from whatifs import paintlive as PL, paintplan as PP, paintseat as SE, paintshot as PS, skyfx as SF
++
++W, H = 640, 360
++RED, BLUE = (60, 60, 200), (120, 80, 50)
++
++
++@pytest.fixture(autouse=True)
++def painted(setting):
++    setting("PAINTED_ON", "TRUE")
++
++
++def _save(path, im):
++    cv2.imwrite(str(path), im)
++    return str(path)
++
++
++def _person(tmp_path, name, feet=(-70, 70), low=0, up=0):
++    """A head, a body, two legs: feet = where they stand left and right of the body; low = clear rows left under them (a field is never cut alike)."""
++    im = np.zeros((400 + low, 300, 4), np.uint8)
++    for dx in feet:
++        cv2.line(im, (150, 240), (150 + dx, 380 - up), (*BLUE, 255), 24)
++        cv2.rectangle(im, (150 + dx - 16, 376 - up), (150 + dx + 16, 390 - up), (20, 20, 20, 255), -1)
++    cv2.rectangle(im, (120, 120), (180, 250), (*RED, 255), -1)
++    cv2.circle(im, (150, 70), 45, (150, 185, 235, 255), -1)
++    return _save(tmp_path / f"{name}.png", im)
++
++
++def _thing(tmp_path, name, w=400, h=160, colour=(150, 140, 132)):
++    im = np.zeros((h, w, 4), np.uint8)
++    cv2.rectangle(im, (4, 4), (w - 5, h - 5), (*colour, 255), -1)
++    return _save(tmp_path / f"{name}.png", im)
++
++
++def _moon(tmp_path, side):
++    im = np.zeros((420, 220, 4), np.uint8)
++    c = (210, 210) if side == "left" else (10, 210)
++    cv2.ellipse(im, c, (200, 200), 0, 90 if side == "left" else -90, 270 if side == "left" else 90, (196, 204, 210, 255), -1)
++    return _save(tmp_path / f"moon_{side}.png", im)
++
++
++def _flat(tmp_path, name, bgr):
++    return _save(tmp_path / f"{name}.png", np.full((H, W, 3), bgr, np.uint8))
++
++
++def _sheet(sid, kind, of, fields, **kw):
++    return dict({"id": sid, "kind": kind, "of": of, "ground": "green", "look": of, "fields": [{"name": n, "text": t} for n, t in fields]}, **kw)
++
++
++def _world(tmp_path, run=True, leap=True, moment=False):
++    files = {}
++    for n in ("mira_stand", "mira_sit", "mira_leap", "mira_fall"):
++        files[n] = {"pic": _person(tmp_path, n), "ground": "green"}
++    files["mira_run_a"] = {"pic": _person(tmp_path, "mira_run_a", feet=(-70, 70)), "ground": "green"}
++    files["mira_run_b"] = {"pic": _person(tmp_path, "mira_run_b", feet=(70, -70), low=40, up=0), "ground": "green"}      # cut with more clear rows under its feet
++    files["sea"] = {"pic": _flat(tmp_path, "sea", (128, 92, 44)), "ground": "none"}
++    files["yard"] = {"pic": _flat(tmp_path, "yard", (110, 130, 150)), "ground": "none"}
++    files["hand"] = {"pic": _thing(tmp_path, "hand"), "ground": "green"}
++    files["pole"] = {"pic": _thing(tmp_path, "pole", w=40, h=160), "ground": "green"}
++    for side in ("left", "right"):
++        files[f"moon_{side}"] = {"pic": _moon(tmp_path, side), "ground": "green"}
++    for n, f in files.items():
++        box = PP.box_of(f["pic"])
++        if box:
++            f["box"] = box
++    fig = [("mira_stand", "mira standing, seen from the side"), ("mira_sit", "mira sitting with her knees bent"), ("mira_fall", "mira falling backwards")]
++    if leap:
++        fig.append(("mira_leap", "mira leaping forward, legs wide"))
++    sheets = [_sheet("fig", "figure", "mira", fig), _sheet("pl_sea", "place", "sea", [("sea", "the sea")]), _sheet("pl_yard", "place", "yard", [("yard", "the yard")]),
++              _sheet("th", "things", "the giant hand", [("hand", "a huge metal hand"), ("pole", "a thin pole")]),
++              _sheet("tm", "things", "the moon", [("moon_left", "the left half of the moon"), ("moon_right", "the right half of the moon")])]
++    if run:
++        sheets.append(_sheet("run", "figure", "mira", [("mira_run_a", "mira running stride, left foot forward, facing right"), ("mira_run_b", "mira running stride, right foot forward, facing right")]))
++    if moment:
++        files["mira_dash"] = {"pic": _flat(tmp_path, "mira_dash", (90, 90, 160)), "ground": "none"}
++        sheets.append(_sheet("mo", "place", "dash", [("mira_dash", "mira dashing over the hand, painted whole")], moment=True, beings=["mira"]))
++    return files, sheets
++
++
++def _plan(files, sheets, layers, say="", secs=2.0, camera="still", hits=()):
++    P = PP.plan({"n": 1, "secs": secs, "camera": camera, "words": "mira", "say": say, "hits": list(hits), "layers": layers}, files, sheets)
++    P["w"], P["h"], P["fps"] = W, H, 30
++    for l in P["layers"]:      # keyed already, as paintfilm leaves them
++        l.pop("green", None)
++        for q in (l.get("poses") or []) + (l.get("split") or []):
++            q.pop("green", None)
++    return P
++
++
++RUNS = "Mira runs across the giant hand."
++SLIDER = [{"place": "yard"}, {"alive": "mira_stand", "size": 0.6, "from": [0.15, 0.6], "to": [0.8, 0.6]}]
++
++
++def _runner(files, sheets, secs=2.0, camera="still"):
++    P = _plan(files, sheets, [dict(x) for x in SLIDER], say=RUNS, secs=secs, camera=camera)
++    lay = next(l for l in P["layers"] if "poses" in l)
++    return P, lay
++
++
++def _shoes(frame):
++    """The columns of the two shoes of the lowest line, and that line."""
++    m = (frame.max(axis=2) < 35).astype(np.uint8)
++    n, _lab, st, cen = cv2.connectedComponentsWithStats(m)
++    big = [i for i in range(1, n) if st[i, 4] > 20]
++    low = max(st[i, 1] + st[i, 3] for i in big)
++    return sorted(float(cen[i, 0]) for i in big if st[i, 1] + st[i, 3] >= low - 6), low
++
++
++# 1 the runner
++def test_a_runner_with_one_picture_gets_the_stride_pictures_of_the_sheet(tmp_path):
++    files, sheets = _world(tmp_path)
++    P, lay = _runner(files, sheets)
++    assert [q["pic"] for q in lay["poses"]][:2] == [files["mira_run_a"]["pic"], files["mira_run_b"]["pic"]] and lay["stride"]["planted"]
++    assert not any("path" in l for l in P["layers"])      # no single picture slides
++
++
++def test_the_feet_stand_on_one_line_and_nothing_slides(tmp_path, setting):
++    setting("PAINT_CONTACT_ON", "FALSE")
++    files, sheets = _world(tmp_path)
++    P, lay = _runner(files, sheets)
++    L = PL.stage(P, "")
++    frames = [PL.draw(P, L, n) for n in range(24)]
++    feet = [_shoes(f) for f in frames]
++    assert max(y for _x, y in feet) - min(y for _x, y in feet) <= 2, [y for _x, y in feet]      # one line, whatever each field was cut like
++    held = changes = 0
++    for (a, _), (b, _) in zip(feet, feet[1:]):
++        if np.allclose(a, b, atol=1.0):
++            held += 1
++        else:      # the picture changed: the body went one step on, so a shoe stands exactly where one stood
++            changes += 1
++            assert min(abs(x - y) for x in a for y in b) <= 4, (a, b)
++    assert changes >= 2 and held >= 2 * changes, (held, changes)
++
++
++def test_behind_a_followed_runner_the_ground_moves_only_when_the_picture_changes(tmp_path, setting):
++    setting("PAINT_CONTACT_ON", "FALSE")
++    files, sheets = _world(tmp_path)
++    im = cv2.imread(files["yard"]["pic"])
++    im[::1, ::40] = (20, 200, 220)      # posts, so that a moving ground shows
++    cv2.imwrite(files["yard"]["pic"], im)
++    P, lay = _runner(files, sheets, camera="follow")
++    L = PL.stage(P, "")
++    cadence = next(x.planted[1] for x in L if getattr(x, "planted", None))
++    top = [PL.draw(P, L, n)[:40].astype(int) for n in range(40)]      # the sky above the runner: only the camera moves it
++    moved = [n for n, (a, b) in enumerate(zip(top, top[1:])) if np.abs(a - b).max() > 20]
++    assert len(moved) >= 3 and all(int((n + 1) / 30 * cadence + 1e-6) != int(n / 30 * cadence + 1e-6) for n in moved), (moved, cadence)
++
++
++def test_every_step_throws_dust_and_the_standing_foot_has_its_shadow(tmp_path):
++    files, sheets = _world(tmp_path)
++    P, lay = _runner(files, sheets)
++    L = PL.stage(P, "")
++    runner = L[-1]
++    assert runner._seat and runner._seat["kind"] == "ground"
++    cadence = runner.planted[1]
++    base = np.full((H, W, 3), 200, np.float32)
++    seen = []
++    for t in (2 / cadence + .03, 2 / cadence + .5 / cadence + .001 if .5 / cadence > .2 else 2 / cadence + .08):
++        out = SE.after(base.copy(), runner, P, t, W, H, 1.0, [.5, .5], np.zeros(2))
++        seen.append(int((np.abs(out - 200).max(axis=2) > 12).sum()))
++    assert seen[0] > 60, seen      # dust at the step
++    before = SE.before(base.copy(), runner, P, 2 / cadence + .01, W, H, 1.0, [.5, .5], np.zeros(2))
++    assert float(200 - before.min()) > 150      # a hard shadow where the foot stands
++
++
++def test_without_stride_pictures_the_shot_is_a_moment_or_a_leap(tmp_path):
++    files, sheets = _world(tmp_path, run=False, moment=True)
++    P = _plan(files, sheets, [dict(x) for x in SLIDER], say=RUNS)
++    assert [l.get("pic") for l in P["layers"]] == [files["mira_dash"]["pic"]]
++    files, sheets = _world(tmp_path, run=False)
++    P = _plan(files, sheets, [dict(x) for x in SLIDER], say=RUNS)
++    lay = next(l for l in P["layers"] if "poses" in l)
++    assert lay["poses"][-1]["pic"] == files["mira_leap"]["pic"] and lay["poses"][-1]["hop"] > .05
++    files, sheets = _world(tmp_path, run=False, leap=False)
++    P = _plan(files, sheets, [dict(x) for x in SLIDER], say=RUNS)
++    lay = next(l for l in P["layers"] if "poses" in l)
++    assert lay["poses"][-1]["hop"] > .05 and not any("path" in l for l in P["layers"])      # a leap, never a slid picture
++
++
++# 2 nobody stands in the air
++def _faults(files, sheets, layers, say=""):
++    shot = {"n": 1, "secs": 2.0, "camera": "still", "words": "mira", "hits": [], "layers": layers}
++    return [f for f in PP.shot_faults([shot], [{"n": 1, "who": "mira", "say": say, "place": "yard"}], sheets) if "(pose)" in f]
++
++
++def test_a_sitting_or_falling_pose_on_nothing_is_asked_again_and_then_picked_by_code(tmp_path):
++    files, sheets = _world(tmp_path)
++    sit = [{"place": "yard"}, {"alive": "mira_sit", "size": "whole", "at": "centre"}]
++    assert _faults(files, sheets, sit) and PP.taste(_faults(files, sheets, sit)[0])      # asked once, then a note: never a safe shot
++    P = _plan(files, sheets, [dict(x) for x in sit])
++    assert files["mira_sit"]["pic"] not in [l.get("pic") for l in P["layers"]] and files["mira_stand"]["pic"] in [l.get("pic") for l in P["layers"]]
++    assert not _faults(files, sheets, sit + [{"thing": "hand", "path": "still"}])      # it sits on something seen
++    fly = [{"place": "yard"}, {"alive": "mira_fall", "size": 0.4, "from": [0.3, 0.2], "to": [0.5, 0.5]}]
++    assert _faults(files, sheets, fly) and not _faults(files, sheets, fly + [{"piece": "hit", "at": [0.3, 0.2]}])      # thrown by a seen blow
++    leap = [{"place": "yard"}, {"alive": "mira_leap", "size": 0.4, "from": [0.3, 0.3], "to": [0.6, 0.3]}]
++    assert not _faults(files, sheets, leap)
++    stand = [{"place": "yard"}, {"alive": "mira_stand", "size": 0.4, "from": [0.3, 0.2], "to": [0.6, 0.3]}]
++    assert _faults(files, sheets, stand)
++    P = _plan(files, sheets, stand)
++    assert files["mira_leap"]["pic"] in [l.get("pic") for l in P["layers"]]      # in the air: the flying picture
++
++
++# 3 a huge thing splits
++SPLIT = [{"place": "yard"}, {"thing": "moon_left", "path": "across", "size": 0.6, "from": [0.42, 0.45], "to": [0.2, 0.45]},
++         {"thing": "moon_right", "path": "across", "size": 0.6, "from": [0.58, 0.45], "to": [0.8, 0.45]}, {"piece": "seam", "path": [[0.5, 0.1], [0.5, 0.9]], "k": [[0, 0], [1, 1]]}]
++
++
++def _split(tmp_path):
++    files, sheets = _world(tmp_path)
++    P = _plan(files, sheets, [dict(x) for x in SPLIT], say="The moon splits in two.", hits=[{"t": 0.3, "what": "crack"}])
++    return P, PL.stage(P, "")
++
++
++def test_a_split_is_drawn_as_one_thing_that_breaks(tmp_path):
++    P, L = _split(tmp_path)
++    assert [x for x in P["layers"] if "split" in x] and not any(x.get("piece") == "seam" for x in P["layers"])
++    ground = np.array((110, 130, 150))
++    moon = lambda f: (np.abs(f.astype(int) - ground).max(axis=2) > 30)
++    before = PL.draw(P, L, 6)
++    m = moon(before)
++    row = np.nonzero(m[H * 45 // 100])[0]
++    assert m[H * 45 // 100, row.min():row.max() + 1].all()      # one whole thing, no line through it
++    crack = PL.draw(P, L, 15)      # 0.2 s after the blow
++    mid = crack[H * 30 // 100:H * 60 // 100, W // 2 - 40:W // 2 + 40]
++    hot = (mid.min(axis=2) > 235)      # brighter than the pale moon itself
++    assert hot.any(axis=1).mean() > .7 and hot.sum(axis=1).max() < 45, hot.sum(axis=1).max()      # light through a thin crack
++    xs = [float(np.nonzero(hot[r])[0].mean()) for r in range(hot.shape[0]) if hot[r].any()]
++    assert np.ptp(xs) > 5      # jagged
++    late = PL.draw(P, L, 50)
++    m = moon(late) & (late.min(axis=2) < 225)
++    n, _lab, st, _c = cv2.connectedComponentsWithStats(m.astype(np.uint8))
++    halves = sorted(range(1, n), key=lambda i: -st[i, 4])[:2]
++    assert abs(st[halves[0], 0] - st[halves[1], 0]) > W * .2      # they parted
++    assert n - 1 >= 6      # and pieces fly
++    for i in halves:      # each turned a little: its inner face is no longer upright
++        lab = _lab == i
++        x0, y0, bw, bh = st[i, :4]
++        left = x0 < W / 2
++        edge = lambda y: (np.nonzero(lab[y])[0].max() if left else np.nonzero(lab[y])[0].min())
++        assert abs(edge(y0 + bh // 4) - edge(y0 + 3 * bh // 4)) > 5
++
++
++# 4 dust
++def _dust(t, half=None):
++    q = {"piece": "dust", "at": [.5, .85], "t0": .1, "h": 1, "free": .1, **({"half": half} if half else {})}
++    pic = lambda do: SF.draw({"w": 480, "h": 270, "fps": 60, "secs": 3, "base": [60, 40, 30], "do": do}, round(t * 60)).astype(int)
++    return pic([q]), pic([])
++
++
++def test_dust_is_soft_clouds_that_swell_and_slow_with_hard_bits_before_them():
++    areas = []
++    for t in (.14, .24, .34, .44):
++        a, b = _dust(t)
++        areas.append(int((np.abs(a - b).max(axis=2) > 25).sum()))
++    grow = [y - x for x, y in zip(areas, areas[1:])]
++    assert grow[0] > 0 and grow[0] > grow[1] > grow[2], areas      # swells fast, then slows
++    a, b = _dust(.5, half="far")
++    d = np.abs(a - b).max(axis=2)
++    soft = ((d > 8) & (d < .5 * np.percentile(d[d > 8], 90))).sum() / max(1, (d > 8).sum())
++    assert soft > .25, soft      # a cloud fades out at its rim, it is no cut paper
++    a, b = _dust(.13)
++    d = (np.abs(a - b).max(axis=2) > 25).astype(np.uint8)
++    n, _lab, st, c = cv2.connectedComponentsWithStats(d)
++    far = sorted(range(1, n), key=lambda i: -abs(c[i, 0] - 240))[:2]
++    assert n > 3 and all(st[i, 4] < 260 for i in far), [int(st[i, 4]) for i in far]      # the farthest things are small hard bits
++    a, b = _dust(.4, half="near")
++    d = np.abs(a - b).max(axis=2) > 40
++    red = a[..., 2]
++    outer = np.r_[red[:, 150:200][d[:, 150:200]], red[:, 280:330][d[:, 280:330]]]
++    assert red[:, 200:280][d[:, 200:280]].mean() > outer.mean() + 8      # the warm light of the blow (at x 240), strongest close to it
++
++
++# 5 what lies under the feet
++def test_the_thing_under_the_feet_decides_the_seat(tmp_path):
++    files, sheets = _world(tmp_path)
++    stand = {"alive": "mira_stand", "size": 0.3, "at": [0.0, 0.0]}
++    for under, want in (([{"thing": "hand", "path": "still", "size": 1.0, "at": [0.0, 0.1]}], "ground"),
++                        ([], "water"), ([{"thing": "pole", "path": "still", "size": 0.1, "at": [0.0, 0.1]}], "water")):
++        P = _plan(files, sheets, [{"place": "sea"}, *[dict(x) for x in under], dict(stand)])
++        L = PL.stage(P, "")
++        assert L[-1]._seat and L[-1]._seat["kind"] == want, (under, L[-1]._seat and L[-1]._seat["kind"])
++    P = _plan(files, sheets, [{"place": "sea"}, {"alive": "mira_leap", "size": 0.3, "at": [0.0, 0.0]}])
++    assert PL.stage(P, "")[-1]._seat is None      # in the air: no foam ring, no contact line
++
++
++# 6 the upright film keeps both
++def test_upright_the_runner_keeps_its_surface_and_the_split_stays_one_thing(tmp_path):
++    from whatifs import paintcut as PC
++    files, sheets = _world(tmp_path)
++    fields = {n: {"pic": f["pic"], "ground": f["ground"], "points": {}} for n, f in files.items()}
++    def tall(say, layers, hits=()):
++        shot = {"n": 1, "secs": 2.0, "camera": "still", "words": "mira", "say": say, "hits": list(hits), "layers": layers}
++        wide = PP.plan(dict(shot, layers=[dict(x) for x in layers]), files, sheets)
++        return PC.upright([wide], [shot], fields, 0, 1, str(tmp_path))[0]
++    P = tall(RUNS, [{"place": "sea"}, {"thing": "hand", "path": "still", "size": 1.0, "at": [0.0, 0.1]}, {"alive": "mira_stand", "size": 0.3, "from": [0.15, 0.55], "to": [0.8, 0.55]}])
++    meta = next(l for l in P["layers"] if "stride" in l)["stride"]
++    assert meta["planted"] and meta["end"][0] - meta["start"][0] > .5 and meta["end"][1] == meta["start"][1]      # it crosses the narrow picture on one line
++    for l in P["layers"]:
++        l.pop("green", None)
++        for q in l.get("poses") or []: q.pop("green", None)
++    L = PL.stage(P, str(tmp_path))
++    assert L[-1]._seat and L[-1]._seat["kind"] == "ground"      # the hand is still under its feet: no sea, no foam
++    P = tall("The moon splits in two.", [dict(x) for x in SPLIT], hits=[{"t": 0.3, "what": "crack"}])
++    assert [l["at"] for l in P["layers"] if "split" in l] == [[0.5, 0.42]]
++
++
++# 7 an ordinary shot stays as it was
++def test_a_jump_off_the_ground_keeps_its_standing_picture(tmp_path):
++    files, sheets = _world(tmp_path)
++    jump = [{"place": "yard"}, {"poses": ["mira_stand", "mira_leap"], "when": [0, 1.0], "at": [[0.4, 0.8], [0.6, 0.4]], "size": "whole"}]
++    assert not _faults(files, sheets, jump)      # each picture is judged where it is shown
++    lay = next(l for l in _plan(files, sheets, [dict(x) for x in jump])["layers"] if "poses" in l)
++    assert [q["pic"] for q in lay["poses"]] == [files["mira_stand"]["pic"], files["mira_leap"]["pic"]]
++
++
++def test_halves_that_only_lie_there_are_not_broken_again(tmp_path):
++    files, sheets = _world(tmp_path)
++    lying = [{"place": "yard"}, {"thing": "moon_left", "path": "still", "size": 0.4, "at": "left"}, {"thing": "moon_right", "path": "still", "size": 0.4, "at": "right"}]
++    P = _plan(files, sheets, [dict(x) for x in lying], say="Two halves of the split moon hang there.")
++    assert not any("split" in l for l in P["layers"]) and sum("pic" in l for l in P["layers"]) == 3
++
++
++def test_a_walk_is_drawn_as_it_was(tmp_path):
++    files, sheets = _world(tmp_path)
++    sheets.append(_sheet("mv", "move", "mira", [(n, "mira walking, seen from the side") for n in ("mira_run_a", "mira_run_b", "mira_stand", "mira_sit")]))
++    P = _plan(files, sheets, [{"place": "yard"}, {"stride": "mv", "from": [0.2, 0.8], "to": [0.8, 0.8], "size": "whole", "pace": "walk"}], say="Mira walks home.")
++    meta = next(l for l in P["layers"] if "stride" in l)["stride"]
++    assert "planted" not in meta and set(meta) == {"fps", "pace", "step", "start", "end", "travel", "hold", "bob", "flip", "cover"}      # D1 speaks of a runner
++
++
++def test_a_followed_runner_runs_until_the_shot_ends_and_never_freezes_mid_stride(tmp_path):
++    files, sheets = _world(tmp_path)
++    P, lay = _runner(files, sheets, secs=3.0, camera="follow")
++    runner = next(x for x in PL.stage(P, "") if getattr(x, "planted", None))
++    assert [c for c in P["cam"]["keys"] if c[0] > 2.2 and c[1] != P["cam"]["keys"][0][1]]
++    spots = [float(runner.where(t).pos[0]) for t in (1.2, 1.8, 2.4)]
++    assert spots[0] < spots[1] < spots[2], spots
++
++
++def test_a_runner_who_has_arrived_stands_in_its_standing_picture(tmp_path):
++    files, sheets = _world(tmp_path)
++    P, lay = _runner(files, sheets)
++    assert [q["pic"] for q in lay["poses"]][2:] == [files["mira_stand"]["pic"]]
++    runner = next(x for x in PL.stage(P, "") if getattr(x, "planted", None))
++    step, cadence, steps = runner.planted
++    assert {runner.where(j / cadence + .001).pose for j in range(steps)} == {0, 1}      # running: the stride pictures only
++    assert runner.where((steps + 1) / cadence + .001).pose == 2      # arrived: no figure is left frozen in the middle of a stride
++
++
++def test_upright_the_step_is_the_one_the_feet_are_drawn_with(tmp_path):
++    from whatifs import paintcut as PC
++    files, sheets = _world(tmp_path)
++    fields = {n: {"pic": f["pic"], "ground": f["ground"], "points": {}} for n, f in files.items()}
++    shot = {"n": 1, "secs": 4.0, "camera": "still", "words": "mira", "say": RUNS, "hits": [], "layers": [dict(x) for x in SLIDER]}
++    P = PC.upright([PP.plan(dict(shot, layers=[dict(x) for x in SLIDER]), files, sheets)], [shot], fields, 0, 1, str(tmp_path))[0]
++    for l in P["layers"]:
++        for q in l.get("poses") or []: q.pop("green", None)
++    runner = next(x for x in PL.stage(P, str(tmp_path)) if getattr(x, "planted", None))
++    q = runner.P[0]      # the two shoes of the first picture, as drawn on the screen
++    from whatifs.poses import feet_and_body
++    _foot, spread, _tall = feet_and_body(q["layer"].a)
++    assert float(runner.planted[0][0]) == pytest.approx(spread * q["size"] * P["h"] / q["layer"].h, rel=.05)
++
++
++def test_a_being_that_bends_while_it_stands_is_not_in_the_air(tmp_path):
++    files, sheets = _world(tmp_path)
++    for text, caught in (("mira leaning down over the shore", False), ("mira leaning forward, hands out", False), ("mira leaning back against a wall", True), ("mira leaning forward on nothing", True)):
++        files["mira_pose"] = files["mira_sit"]
++        sheets[0]["fields"][1] = {"name": "mira_pose", "text": text}      # a name that says nothing of the pose
++        assert bool(_faults(files, sheets, [{"place": "yard"}, {"alive": "mira_pose", "size": "whole", "at": "centre"}])) is caught, text
+diff --git a/tests/test_paintstride_28dec.py b/tests/test_paintstride_28dec.py
+index f9676a0a..0a3b947a 100644
+--- a/tests/test_paintstride_28dec.py
++++ b/tests/test_paintstride_28dec.py
+@@ -187,8 +187,10 @@ def test_stride_drawn_all_four_in_order_three_times_and_body_glides(tmp_path):
+     arrive = meta["travel"] / fps
+     xs = [float(A.where(n / 60).pos[0]) for n in range(int(arrive * 60) + 12)]
+     moving = [b - a for n, (a, b) in enumerate(zip(xs, xs[1:])) if (n + 1) / 60 <= arrive]
+-    assert moving and moving == pytest.approx([step[0] * fps / 60] * len(moving)), "the body glides by the same amount on every frame"
+-    assert xs[-1] == pytest.approx(xs[-6]) and xs[-1] == pytest.approx((meta["start"][0] + meta["step"][0] * meta["travel"]) * 640), "it stops where it arrives"
++    # D1 (29 Dec 2026), "the ground's speed = the length of one step for each change of picture, so nothing slides": the body no longer glides between the pictures
++    assert moving and all(m == pytest.approx(0) or m == pytest.approx(step[0]) for m in moving), "the body goes on by one whole step or not at all"
++    assert sum(m > 0 for m in moving) == int(arrive * fps + 1e-6) or sum(m > 0 for m in moving) == int(arrive * fps + 1e-6) - 1, "once for each change of picture"
++    assert xs[-1] == pytest.approx(xs[-6]) and xs[-1] == pytest.approx((meta["start"][0] + meta["step"][0] * int(meta["travel"] + .5)) * 640), "it stops where it arrives, after whole steps (D1: a part step would slide the foot)"
+     assert [A.where((n + .5) / fps).pose for n in range(8)] == [0, 1, 2, 3] * 2
+     assert 4 * float(np.hypot(*step)) == pytest.approx(meta["cover"] * 640, abs=.01), "one stride of pictures covers one stride of ground"
+     assert float(A.where(4 / fps).pos[0] - A.where(0).pos[0]) == pytest.approx(4 * step[0])
+diff --git a/whatifs/paintcut.py b/whatifs/paintcut.py
+index 5043f0de..986be10b 100644
+--- a/whatifs/paintcut.py
++++ b/whatifs/paintcut.py
+@@ -282,6 +282,9 @@ def _descs(P, shot, fields, folder):
+                   ("pic" in L and any(k in cand for k in ("place", "alive", "face", "thing"))))
+             if ok: found, sl = j, cand; break
+         if found is not None: si = found + 1
++        if "split" in L:
++            out.append({"plan": L, "shot": None, "kind": "split", "name": "", "pic": "", "info": None, "speaks": False, "whole": False})
++            continue
+         if "piece" in L:
+             out.append({"plan": L, "shot": sl, "kind": "piece", "name": str(L.get("piece") or ""),
+                         "pic": "", "info": None, "speaks": False, "whole": False})
+@@ -548,6 +551,57 @@ def _poses_set(L, d, target, at, zmid):
+         q["to"] = [round(foot_screen_x / W, 5), round(new_y / H, 5)]
+ 
+ 
++def _already_keyed(path):
++    try:
++        from PIL import Image
++        import numpy as np
++        with Image.open(path) as im:
++            if im.mode != "RGBA":
++                return False
++            return int(np.array(im)[:, :, 3].min()) < 250
++    except Exception:
++        return False
++
++
++def _under_feet(P0, folder, j, ow, oh):
++    """D1: the thing that lay under the being's feet in the wide picture (layer j's surface) and where on it they stood: (its layer, x, y in its own pixels), else None."""
++    if not folder:
++        return None
++    from whatifs import paintlive as PL, paintseat as SE
++    try:
++        read = copy.deepcopy(P0["layers"])
++        for x in read:      # a plan built here still asks for keying: a field that is cut already keeps its own transparency
++            for q in [x] + list(x.get("poses") or []) if isinstance(x, dict) else []:
++                if isinstance(q, dict) and isinstance(q.get("pic"), str) and _already_keyed(_resolve(q["pic"], folder)):
++                    q.pop("green", None); q.pop("magenta", None)
++        layers = [PL.layer(x, folder, int(ow), int(oh)) for x in read]
++        box = SE._box_in_frame(layers[j], P0, 0.0, int(ow), int(oh))
++        i = SE._surface(layers, j, P0, int(ow), int(oh), box)
++        if i is None:
++            return None
++        M, _sub = SE._onto(layers[i], P0, 0.0, int(ow), int(oh))
++        import numpy as np
++        u, v = np.linalg.solve(M[:, :2], np.array([0.5 * (box[0] + box[2]), box[3]]) - M[:, 2])
++        return i, float(u), float(v)
++    except Exception:
++        return None
++
++
++def _run_set(L, size, feet, secs, zoom=1.0):
++    """A planted runner crosses the tall picture sideways, on one line: smaller than a standing figure, so that several steps fit."""
++    meta = L["stride"]
++    poses = [q for q in L.get("poses") or [] if isinstance(q, dict)]
++    way = -1.0 if float((meta.get("step") or [1])[0]) < 0 else 1.0
++    a, b = (.5 - way * .29 / max(1.0, zoom), .5 + way * .29 / max(1.0, zoom))      # the whole figure inside the picture, pushed in or not
++    rate = 3.0 if sum(not q.get("rest") for q in poses) == 2 else float(meta.get("fps") or 11)      # two pictures: few long steps, so that the drawn stride sets the step and nothing slides
++    travel = max(1.0, rate * max(.5, secs) * .8)
++    y = round(feet / H, 5)
++    for q in poses:
++        q["size"] = size * .45
++        q["to"] = [a, y]
++    meta.update(start=[a, y], end=[b, y], step=[round((b - a) / travel, 6), 0.0], travel=round(travel, 4), hold=None, bob=[0] * len(poses))
++
++
+ def _flight_set(L, oh, actor_x=None, being=False):
+     """A thing that really travels (paintplan.flight) keeps its way in the tall picture: as big in points as in the wide one (a little larger), its landing place kept in the middle and off the face."""
+     K = [list(k) for k in L["path"]]
+@@ -677,6 +731,8 @@ def _transform(P0, shot, fields, folder):
+         if d["kind"] == "poses":
+             base = (t[2], t[3], t[4], t[1]) if t[0] == "whole" else (t[2] * 1.0, t[2] + 500, t[2], t[1])
+             _poses_set(L, d, base, atp, zmid)
++            if isinstance(L.get("stride"), dict) and L["stride"].get("planted"):
++                _run_set(L, _num((L.get("poses") or [{}])[0].get("size"), .5), base[1], _num(P.get("secs"), None) or _shot_secs(shot), zmid)
+         else:
+             info = d["info"]
+             if t[0] == "face":
+@@ -689,7 +745,20 @@ def _transform(P0, shot, fields, folder):
+             else:
+                 f = t[2] / max(1, info["bbox"][3] - info["bbox"][1])
+             _living_set(L, d, (t[1], t[2] if t[0] == "face" else t[4]), f, atp, zmid)
+-    for d in descs:
++    under = None
++    if prim is not None and targets[prim][0] == "whole" and any(d["kind"] == "thing" for d in descs):
++        j = next((n for n, x in enumerate(P["layers"]) if x is descs[prim]["plan"]), None)
++        under = _under_feet(P0, folder, j, ow, oh) if j is not None else None
++    for n, d in enumerate(descs):
++        if d["kind"] == "split": d["plan"]["at"] = [.5, .42]
++        if under and d["plan"] is P["layers"][under[0]]:      # the surface stays under the feet, as wide as the tall picture
++            info = d["info"]; bx0, by0, bx1, by1 = info["bbox"]; _i, u, v = under
++            f = 1.25 * W / max(1, bx1 - bx0)
++            running = isinstance(descs[prim]["plan"].get("stride"), dict)
++            left = (W - (bx1 - bx0) * f) / 2 - bx0 * f if running else _clamp(targets[prim][1] - u * f, W - bx1 * f, -bx0 * f)
++            top = targets[prim][3] - v * f
++            _living_set(d["plan"], d, (left + (bx0 + bx1) / 2 * f, top + (by0 + by1) / 2 * f), f, atp, zmid)
++            continue
+         if d["kind"] == "thing": _thing_set(d["plan"], d, ow, oh, atp, zmid, actor_x=prim_eye[0] if prim is not None else None)
+         if d["kind"] == "force": _force_set(d["plan"], d, fields, folder)
+         if d["kind"] == "piece": _clamp_at(d["plan"], True)
+@@ -949,21 +1018,12 @@ def draw(plans, folder, wd, out):
+     os.makedirs(wd, exist_ok=True)
+     frames = os.path.join(wd, "paint_frames"); os.makedirs(frames, exist_ok=True)
+     n = 0
+-    def _already_keyed(path):
+-        try:
+-            from PIL import Image
+-            import numpy as np
+-            with Image.open(path) as im:
+-                if im.mode != "RGBA":
+-                    return False
+-                return int(np.array(im)[:, :, 3].min()) < 250
+-        except Exception:
+-            return False
+     for P0 in plans or []:
+         P = copy.deepcopy(P0)
+         for L in P.get("layers") or []:
+             if not isinstance(L, dict): continue
+             subs = list(L["change"].values()) if isinstance(L.get("change"), dict) else []
++            subs += list(L["split"]) if isinstance(L.get("split"), list) else []
+             for sub in [L] + [q for q in subs if isinstance(q, dict)]:
+                 if isinstance(sub.get("pic"), str):
+                     sub["pic"] = _resolve(sub["pic"], folder)
+diff --git a/whatifs/paintlive.py b/whatifs/paintlive.py
+index 2c6a92da..4bddcce4 100644
+--- a/whatifs/paintlive.py
++++ b/whatifs/paintlive.py
+@@ -378,6 +378,157 @@ class Force:
+             q["no"] = self.word; q["noon"] = [self.start, self.hit + .18]
+         return PB.band(out, q, t)
+ 
++class Split:
++    """A huge thing that breaks (D1): whole until the blow; then light bursts through a thin jagged crack that grows from it, pieces break off along the crack and fly each at its own pace,
++    the halves turn a little with their broken faces glowing, dust stands in the gap, and they part. L = {split: one or two pictures, at, size (share of the height), t0 (the blow)}."""
++    GROW, PART_AT, PART_S = .25, .3, .75
++
++    def __init__(self, L, folder, w=1920, h=1080):
++        self.L, self.aone, self.t0 = L, True, float(L["t0"])
++        arts = []
++        for q in L["split"]:
++            one = Layer(dict(q), folder); ys, xs = one.abox
++            arts.append(np.dstack([one.rgb[ys, xs], one.a[ys, xs] * 255]).astype(np.float32))
++        tall = float(L["size"]) * h
++        tall *= min(1.0, .9 * w / (1.42 * sum(a.shape[1] * tall / a.shape[0] for a in arts)))      # both halves stay in the picture when they have parted, wide or upright
++        arts = [cv2.resize(a, (max(8, int(round(a.shape[1] * tall / a.shape[0]))), max(8, int(round(tall)))), interpolation=cv2.INTER_AREA) for a in arts]
++        H, total = arts[0].shape[0], sum(a.shape[1] for a in arts)
++        self.H, self.total, self.S = H, total, .17 * total
++        A = self.A = max(5.0, .035 * total)
++        padx, pady = int(A + .14 * H) + 8, int(.16 * H) + 8      # room for the light round the crack, which a tight canvas cut into a square
++        cw, ch = self.cw, self.ch = total + 2 * padx, H + 2 * pady
++        cx = cw / 2.0; g = np.random.RandomState(61)
++        nodes = [0.0]
++        while nodes[-1] < ch: nodes.append(nodes[-1] + H * (.025 + .11 * g.rand() ** 1.5))      # uneven teeth, long and short: an even zigzag looked drawn with a ruler
++        self.jag = np.interp(np.arange(ch), nodes, [cx + A * (1 if i % 2 else -1) * (.12 + .88 * g.rand()) for i in range(len(nodes))]).astype(np.float32)
++        X = np.arange(cw, dtype=np.float32)[None, :]
++        left_of = np.clip(self.jag[:, None] - X + .5, 0, 1)
++        def laid(art, x0):
++            c = np.zeros((ch, cw, 4), np.float32); x0 = int(round(x0)); a0, a1 = max(0, x0), min(cw, x0 + art.shape[1])
++            c[pady:pady + H, a0:a1] = art[:, a0 - x0:a1 - x0]
++            return c
++        if len(arts) == 2:
++            trim = int(.035 * H) + 2      # the painter's own outline along a broken face would show as a black line through the whole thing
++            halves = [laid(arts[0], cx + A + trim - arts[0].shape[1]), laid(arts[1], cx - A - trim)]
++            both = (halves[0][..., 3] > 128).any(axis=1) & (halves[1][..., 3] > 128).any(axis=1)
++            for k, c in enumerate(halves):      # a painted half that stops short of the crack is carried on to it: no hole before the blow
++                line = int(.015 * H) + 3      # as wide as the painter's outline
++                for y in np.flatnonzero(both):
++                    on = np.flatnonzero(c[y, :, 3] > 128); j = int(self.jag[y]); way = 1 if k == 0 else -1
++                    end = int(on[-1] if k == 0 else on[0]) - way * line
++                    if way * (j + way * 2 - end) > 0:      # the edge or its outline reaches the crack: the paint inside it is mirrored on to the crack
++                        to = np.arange(end, j + way * 2, way)
++                        c[y, to] = c[y, np.clip(2 * end - way - to, on[0], on[-1])]
++        else:
++            whole = laid(arts[0], padx); halves = [whole, whole.copy()]
++        for k, c in enumerate(halves):
++            c[..., 3] *= left_of if k == 0 else 1 - left_of
++            c[..., :3] *= c[..., 3:] / 255.0
++        self.halves = halves
++        self.dist = np.abs(X - self.jag[:, None]).astype(np.float32)
++        self.yb = ch / 2.0
++        self.shards = []
++        for i in range(22):
++            y = self.yb + (g.rand() - .5) * H * .92; side = -1 if i % 2 else 1; j = float(self.jag[int(y)])
++            near = halves[0 if side < 0 else 1][int(y), int(np.clip(j + side * (A + 4), 0, cw - 1))]
++            colour = near[:3] * 255.0 / near[3] if near[3] > 60 else np.float32([150, 150, 160])
++            m = 4 + int(g.rand() * 3)
++            self.shards.append({"x": j + side * A, "y": y, "born": .03 + self.GROW * abs(y - self.yb) / (H / 2) + .07 * g.rand(), "vx": side * (.4 + 1.3 * g.rand() ** 1.3) * total,      # off the crack at once: heaped on it they hid the light
++                                "vy": (.18 - .75 * g.rand()) * H, "spin": (g.rand() - .5) * 13, "colour": colour,
++                                "shape": [(math.cos(6.283 * n / m), math.sin(6.283 * n / m)) for n in range(m)], "r": H * (.012 + .028 * g.rand() ** 1.7), "len": [.6 + .8 * g.rand() for _n in range(m)]})
++
++    def _into(self, out, part, ox, oy):
++        """A premultiplied canvas part laid into the frame with its corner at (ox, oy)."""
++        h, w = out.shape[:2]
++        x0, y0, x1, y1 = max(0, ox), max(0, oy), min(w, ox + part.shape[1]), min(h, oy + part.shape[0])
++        if x1 > x0 and y1 > y0:
++            p = part[y0 - oy:y1 - oy, x0 - ox:x1 - ox]
++            o = out[y0:y1, x0:x1]; o *= 1 - p[..., 3:] / 255.0; o += p[..., :3]
++
++    def _light(self, out, m, ox, oy, colour):
++        """Light added where the canvas mask m (0..1) lies."""
++        h, w = out.shape[:2]
++        x0, y0, x1, y1 = max(0, ox), max(0, oy), min(w, ox + m.shape[1]), min(h, oy + m.shape[0])
++        if x1 > x0 and y1 > y0:
++            out[y0:y1, x0:x1] += m[y0 - oy:y1 - oy, x0 - ox:x1 - ox][..., None] * colour
++
++    def paint(self, out, t, w, h):
++        from whatifs.skyfx import puff
++        u = t - self.t0; cw, ch, H = self.cw, self.ch, self.H
++        ax, ay = float(self.L["at"][0]) * w, float(self.L["at"][1]) * h
++        ox, oy = int(round(ax - cw / 2)), int(round(ay - ch / 2))
++        if u < 0:
++            self._into(out, self.halves[0] + self.halves[1], ox, oy)
++            return out
++        k = h / 1080.0 if h < w else w / 1080.0
++        grow = float(smooth(u / self.GROW)); move = 1 - (1 - min(1.0, max(0.0, (u - self.PART_AT) / self.PART_S))) ** 3
++        half_gap = max(1.6, (2.5 + 6.0 * float(smooth((u - .08) / .2))) * k)
++        rows = np.arange(ch, dtype=np.float32)
++        seen = np.clip((grow * H * .56 - np.abs(rows - self.yb)) / (6 * k + 2) + .5, 0, 1)[:, None].astype(np.float32)      # the crack runs from the blow both ways
++        body = np.clip((self.halves[0][..., 3] + self.halves[1][..., 3]) / 255.0, 0, 1)
++        power = 1.0 - float(smooth((u - .4) / .55))
++        # 1. behind the halves: the light of the gap, white in its middle
++        wide = half_gap + self.S * move * .2
++        gap = np.clip((wide - self.dist) / (2.0 * k + 1) + .6, 0, 1) * seen * body * float(smooth(u / .05))
++        core = np.clip(1 - self.dist / (wide + 1), 0, 1) ** .35      # mostly white: the light, with its colour at the rims
++        solid = gap * power * (1 - float(smooth(move / .5)))      # gone once they are apart: a bar of light left in the open gap read as a third thing
++        lit = np.zeros((ch, cw, 4), np.float32)
++        lit[..., 3] = solid * 255.0
++        lit[..., :3] = (np.float32([80, 190, 255]) + np.float32([175, 65, 0]) * core[..., None]) * solid[..., None]
++        self._into(out, lit, ox, oy)
++        # 2. the halves, their broken faces glowing, each turning a little as they part
++        hot = float(smooth(u / .1)) * (1 - .8 * float(smooth((u - .65) / .9)))
++        for n, c in enumerate(self.halves):
++            side = -1 if n == 0 else 1
++            im = c.copy()
++            deep = self.A * .7 + 4 * k      # the broken face: hot orange, then one dark edge, so that the crack reads on a pale thing
++            face = np.clip((half_gap + deep - self.dist) / (deep * .6), 0, 1) * seen * hot
++            im[..., :3] += (np.float32([50, 160, 255]) * (im[..., 3:] / 255.0) - im[..., :3]) * face[..., None]
++            edge = np.clip(1 - np.abs(self.dist - half_gap - deep) / (2.5 * k + 1), 0, 1) * seen * float(smooth(u / .08))
++            im[..., :3] *= 1 - .85 * edge[..., None]
++            im *= (1 - np.clip(half_gap - self.dist + .5, 0, 1) * seen)[..., None]
++            pivot = (cw * (.18 if n == 0 else .82), ch * .92)
++            M = cv2.getRotationMatrix2D(pivot, -side * 8.0 * move, 1.0)
++            M[0, 2] += side * self.S * move; M[1, 2] += .02 * H * move
++            room = int(self.S + .2 * H) + 8
++            M[0, 2] += room; M[1, 2] += room
++            self._into(out, cv2.warpAffine(im, M, (cw + 2 * room, ch + 2 * room), flags=cv2.INTER_LINEAR), ox - room, oy - room)
++        # 3. the light that bursts out of the crack
++        small = cv2.GaussianBlur(cv2.resize(gap, (max(2, cw // 8), max(2, ch // 8)), interpolation=cv2.INTER_AREA), (0, 0), max(1.0, 2.6 * k))
++        self._light(out, cv2.resize(small, (cw, ch), interpolation=cv2.INTER_LINEAR) * (.6 * power * (1 - .5 * move)), ox, oy, np.float32([40, 130, 255]))
++        burst = 1 - float(smooth((u - .05) / .45))
++        if burst > 0:      # thin soft shafts out of the crack
++            g = np.random.RandomState(17); rays = np.zeros((h, w), np.uint8); bx, by = ox + float(self.jag[int(self.yb)]), oy + self.yb
++            for i in range(10):
++                an = (i + g.rand() * .7) * 6.283 / 10; far = H * (.3 + .5 * g.rand()) * grow; wd = .012 + .022 * g.rand()
++                cv2.fillConvexPoly(rays, np.int32([[bx, by], [bx + math.cos(an - wd) * far, by + math.sin(an - wd) * far], [bx + math.cos(an + wd) * far, by + math.sin(an + wd) * far]]), 255, cv2.LINE_AA)
++            rays = cv2.resize(cv2.GaussianBlur(cv2.resize(rays, (w // 4, h // 4), interpolation=cv2.INTER_AREA), (0, 0), max(.8, 1.6 * k)), (w, h), interpolation=cv2.INTER_LINEAR)
++            yy, xx = np.ogrid[0:h, 0:w]
++            reach = np.clip(1 - np.hypot(xx - bx, yy - by).astype(np.float32) / (H * .85), 0, 1)
++            out += (rays.astype(np.float32) / 255.0 * reach * .9 * burst * float(smooth(u / .05)))[..., None] * np.float32([120, 205, 255])
++        # 4. dust stands in the gap
++        e = u - self.PART_AT
++        if e > 0:
++            g = np.random.RandomState(23)
++            for i in range(14):
++                y = oy + self.yb + (g.rand() - .5) * H * .85; j = ox + float(self.jag[int(np.clip(y - oy, 0, ch - 1))])
++                swell = 1 - math.exp(-e / .2); x = j + (g.rand() - .5) * self.S * (.3 + .7 * swell)
++                puff(out, x, y + .05 * H * swell * (g.rand() - .3), H * (.035 + .06 * g.rand()) * (.35 + .65 * swell), .85 * (1 - float(smooth((e - .4) / .9))),
++                     np.float32([80, 88, 104]), np.float32([160, 200, 236]), j, oy + self.yb)
++        # 5. pieces that broke off, each at its own pace, with a short trail
++        for s in self.shards:
++            a = u - s["born"]
++            if a <= 0 or a > 1.5: continue
++            where = lambda a: (ox + s["x"] + s["vx"] * (1 - math.exp(-a / .8)) * .8, oy + s["y"] + s["vy"] * a + .42 * H * a * a)
++            p, was = where(a), where(max(0.0, a - .06)); r = s["r"] * (1 - float(smooth((a - 1.0) / .5))); turn = s["spin"] * a
++            if r < 1: continue
++            cv2.line(out, (int(was[0] * 8), int(was[1] * 8)), (int(p[0] * 8), int(p[1] * 8)), (np.float32([120, 200, 255]) * .5 + s["colour"] * .5).tolist(), max(1, int(r * .6)), cv2.LINE_AA, 3)
++            pts = np.array([[p[0] + (c * math.cos(turn) - q * math.sin(turn)) * r * m, p[1] + (c * math.sin(turn) + q * math.cos(turn)) * r * m] for (c, q), m in zip(s["shape"], s["len"])])
++            cv2.fillPoly(out, [np.int32(pts * 8)], (s["colour"] * .85).tolist(), cv2.LINE_AA, 3)
++            cv2.polylines(out, [np.int32(pts[:3] * 8)], False, (90.0, 200.0, 255.0), max(1, int(r * .28)), cv2.LINE_AA, 3)
++        return out
++
++
+ def shut_at(P, t):
+     """How far the eyes are closed: keys [[second, share], ...]."""
+     K = P.get("shut") or [[0, 0]]
+@@ -514,6 +665,7 @@ def _paint_one(out, L, j, P, t, w, h, z, at, sl, shut):
+             key = (str(L.get("piece")), type(e).__name__, str(e)[:60])
+             if key not in LOST: LOST.add(key); print(f"[WARN] the piece '{L.get('piece')}' could not be drawn and is left out: {type(e).__name__} {str(e)[:120]}", flush=True)
+             return out
++    if isinstance(L, Split): return L.paint(out, t, w, h)
+     near = L.L.get("near", 0); k = (1 + (z - 1) * (.45 + near)) * L.L.get("size", 1)
+     if isinstance(L, Force): return L.paint(out, t, w, h, k, at, sl)
+     _seat = getattr(L, "_seat", None); _off = sl * (near - .3) * w
+@@ -525,7 +677,7 @@ def _paint_one(out, L, j, P, t, w, h, z, at, sl, shut):
+         out = _PS.before(out, L, P, t, w, h, k, at, _off)
+     if hasattr(L, "now"):
+         out = acted(out, L, t, P["fps"], k, at, _off, shut)
+-        return _PS.after(out, L, P, t, w, h, k, at, _off) if _seat and _seat.get("kind") == "water" else out
++        return _PS.after(out, L, P, t, w, h, k, at, _off) if _seat and (_seat.get("kind") == "water" or getattr(L, "planted", None)) else out
+     if "path" in L.L:
+         out = placed(out, L, t, k, at, _off, shut)
+         return _PS.after(out, L, P, t, w, h, k, at, _off) if _seat and _seat.get("kind") == "water" else out
+@@ -653,7 +805,10 @@ def draw(P, layers, n, _fine=False, _out=None):
+         if q.get("t0", 0) <= t <= q.get("t1", 1e9): out = sparks(out, q, t, w)
+     if R: out = rain(out, R, t, 2, 0) if len(layers) == 1 else rain(rain(out, {**R, "n": R["n"] * .5}, t, 1, 0), R, t, 2, 0)
+     if keyed_cam:
+-        out = _cam_window(out, C, t - T[0], w, h, out_w, out_h)
++        at_t = t
++        pace = next((L.planted[1] for L in layers if getattr(L, "planted", None)), None) if C.get("word") == "follow" else None
++        if pace: at_t = int(t * pace + 1e-6) / pace      # the ground moves when the picture changes, so the planted foot stays on its spot
++        out = _cam_window(out, C, at_t - T[0], w, h, out_w, out_h)
+     out = np.clip(out, 0, 255).astype(np.uint8)
+     return letters(out, [x for x in P.get("letters") or [] if x.get("t0", 0) <= t - T[0] <= x.get("t1", 1e9)])
+ 
+@@ -727,6 +882,7 @@ def layer(x, folder, w=1920, h=1080):
+     """One layer of a plan: a piece of the sky, a being in poses, a painting, or one place changing into another."""
+     if "piece" in x: return x
+     if "force" in x: return Force(x, folder, w, h)
++    if "split" in x: return Split(x, folder, w, h)
+     if "poses" in x: from whatifs.poses import Acts; return Acts(x, folder, h, w)
+     if "change" in x: return Change(x, folder)
+     return Layer({**x, "fit": 1.25 * h * max(k[3] for k in x["path"])} if "path" in x and "fit" not in x else x, folder)
+diff --git a/whatifs/paintplan.py b/whatifs/paintplan.py
+index e72a4696..a0b33b47 100644
+--- a/whatifs/paintplan.py
++++ b/whatifs/paintplan.py
+@@ -467,6 +467,7 @@ def flight(l, secs):
+ CHANGE_WAYS = ("left", "right", "up", "burst")
+ CHANGE_EXAMPLE = {"change": {"from": "<the field as it is>", "to": "<the field changed>", "way": "left", "at": 1.0, "secs": 0.6}}
+ STRIDE_FPS_MIN, STRIDE_FPS_BASE, STRIDE_FPS_MAX = 8.0, 11.0, 14.0
++RUNNER_FPS_MIN = 3.0      # D1: a runner made out of a slid picture
+ KNOWN = ("batman", "superman", "spider-man", "spiderman", "mickey mouse", "disney", "pixar", "marvel comics", "pokemon", "mario", "zelda", "fortnite", "minecraft",
+          "harry " "potter", "star wars", "star trek", "anime style", "in the style of")
+ BLOOD = re.compile(r"\b(blood|bloody|bleeding|bleeds|wound|wounds|wounded|gore|gash)\b", re.I)
+@@ -1202,6 +1203,8 @@ def _view_faults(v, n, kind, sheet_of, sheet_by, index_of, last_shown, cut_no=No
+             if len(pts) < 2 or max(p[0] for p in pts) - min(p[0] for p in pts) <= 0.12: continue
+             being = str(sheet_of.get(field) or field)
+             F.append(f"shot {n}: {tag}'{being}' runs with frozen legs: give it a stride sheet")
++    for _i, field, pose in _floating(v, sheets_list, _moment_fields(sheets_list)) if sheets_list else []:
++        F.append(f"shot {n}: {tag}'{field}' is a {pose} figure in the air with nothing seen to hold it (pose): take a field that flies or leaps, or one that stands on the ground, or show what it sits on, hangs from or is thrown by")
+     acts = _acts(v, _moment_fields(sheets_list)); reacts = _tremble(v) >= HELD_MIN
+     for l in layers:
+         if isinstance(l, dict) and isinstance(l.get("face"), str): reacts = True
+@@ -2146,7 +2149,7 @@ def _clock_system(sheets_list, notes=None):
+ 
+ TASTE = (CAUSE_NOTE, "force layer", "a crowded picture", "covers only part of line", "covers two lines but", "shows a third thing", "same main field and size", "contradicts a field that says", "is not with a '", "its picture is held and then", "held breath", "a strike, climax or moment line",
+          "whose is missing", "whose '", "sunny, clear or holiday", "no single view over", "a travelling move is", "speaking more than three words", "over 4 s with no second", "nothing acts or reacts", "at most two lines a shot", "split it into parts",
+-         "is outside the shot", "hits are missing", "a gap or overlap", "from its t0 to t1", "two lines are not neighbours", "does not cover line", "not lines of this part", "punch needs", "follow needs", "in a row", "of film", "over 7 s", "quiet view")
++         "(pose)", "is outside the shot", "hits are missing", "a gap or overlap", "from its t0 to t1", "two lines are not neighbours", "does not cover line", "not lines of this part", "punch needs", "follow needs", "in a row", "of film", "over 7 s", "quiet view")
+ 
+ 
+ def taste(fault):
+@@ -2378,7 +2381,7 @@ def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes
+                 if str(e).startswith("money:") and not all(_is_note(f) for f in faults): raise
+             first = mend_known(first)
+         faults = shot_faults(first, rows, sheets_list)
+-        bad = {int(m.group(1)) for f in faults if not _is_note(f) and CAUSE_NOTE not in f and "force layer" not in f for m in [re.match(r"shot (\d+):", f)] if m}
++        bad = {int(m.group(1)) for f in faults if not _is_note(f) and CAUSE_NOTE not in f and "force layer" not in f and "(pose)" not in f for m in [re.match(r"shot (\d+):", f)] if m}
+         q = [f for f in faults if _is_note(f)]
+         if q: log(f"painted shots: {len(q)} quiet views stay after one mend: {q[0][:120]}", "WARN")
+         orders = _order_ns(rows); by = {s["n"]: s for s in first}; out = []
+@@ -2703,7 +2706,7 @@ def _stride_motion_shot(l, secs):
+     if dist <= .01 or secs <= 0: return None
+     cover = STRIDE_COVER[pace] * sh * hw
+     if cover <= 0: return None
+-    fps = min(STRIDE_FPS_MAX, max(STRIDE_FPS_MIN, 4 * (dist / secs) / cover))
++    fps = min(STRIDE_FPS_MAX, max(RUNNER_FPS_MIN if l.get("fields") and not l.get("stride") else STRIDE_FPS_MIN, 4 * (dist / secs) / cover))
+     gait = cover * fps / 4 * secs; actual = min(dist, gait); travel = 4 * actual / cover
+     dur = min(secs, travel / fps) if fps > 0 else secs
+     k = actual / dist if dist else 0
+@@ -3085,6 +3088,172 @@ def _stir_crowd(layers, asked, files, sheets_list, secs):
+         return
+ 
+ 
++# ------------------------------------------------------------------ D1: five weak moments, mended where the shot is planned
++STRIDE_FIELD_RE = re.compile(r"\b(stride|mid-?stride|running)\b", re.I)
++FLY_RE = re.compile(r"\b(fl(?:y|ies|ying|ew|own)|flight|soar\w*|hover\w*|glid\w*|leap\w*|jump\w*|vault\w*|div(?:e|es|ing)|mid-?air|airborne)\b", re.I)
++_SIT_RE, _LEAN_RE, _FALL_RE = re.compile(r"\b(sit|sits|sitting|seated|sat)\b", re.I), re.compile(r"\blean(?:s|ing|ed)?(?: \w+)? (?:on|against)\b|\blean(?:s|ing|ed)? back\b", re.I), re.compile(r"\b(fall|falls|falling|tumbl\w+|toppl\w+|plung\w+)\b", re.I)
++_PROP_RE = re.compile(r"\blean\w* on (?:a|his|her|their|the) (?:own )?(?:staff|cane|stick|crutch|sword|spear|broom)\b", re.I)
++_FLOOR_RE = re.compile(r"\b(?:sit\w*|seated|sat) (?:\w+ ){0,2}on (?:the )?(?:ground|floor|grass|sand|earth|snow|steps?)\b", re.I)
++_BLOWS = ("hit", "bolts", "swords", "knee", "wave", "slash", "ground", "meteor", "dust")      # what can throw somebody, seen
++SPLIT_RE = re.compile(r"\b(splits|splitting|(?:splits?|cracks?|breaks?|breaking|broke|cleaves?|cuts?|slic\w+|tears?|snaps?) (?:\w+ )?(?:(?:in|into) (?:two|half|halves)|apart|open)|shatters|shattering)\b", re.I)
++
++
++def _field_text(sheets_list, field):
++    """(the field's own name and words, its sheet)."""
++    for s in sheets_list or []:
++        for f in s.get("fields") or []:
++            if isinstance(f, dict) and f.get("name") == field:
++                return str(field).replace("_", " ") + " " + str(f.get("text") or ""), s
++    return str(field).replace("_", " "), {}
++
++
++def _pose_of(text):
++    if FLY_RE.search(text): return "flying"
++    if _FALL_RE.search(text): return "falling"
++    if _SIT_RE.search(text) and not _FLOOR_RE.search(text): return "sitting"
++    if _LEAN_RE.search(text) and not _PROP_RE.search(text) and not STRIDE_FIELD_RE.search(text): return "leaning"
++    return "standing"
++
++
++def _being_fields(l):
++    if not isinstance(l, dict) or "stride" in l or l.get("leap"): return []
++    if isinstance(l.get("alive"), str): return [l["alive"]]
++    return [x for x in l.get("poses") or [] if isinstance(x, str)] if isinstance(l.get("poses"), list) else []
++
++
++def _in_air(l, field=None):
++    """Does the layer set its being above the ground: a way, or a pose's place, with the feet high in the picture (a standing being's "at" is a shift from the middle, not a place)."""
++    pts = [p for p in (_point(l.get("from")), _point(l.get("to"))) if p]
++    at = l.get("at")
++    if isinstance(l.get("poses"), list):
++        if field is not None and isinstance(at, list) and len(at) == len(l["poses"]):      # each picture is judged where it is shown: a jump starts on the ground
++            at = [a for a, x in zip(at, l["poses"]) if x == field]
++        pts += [p for p in ([_point(at)] if _point(at) else [_point(x) for x in at] if isinstance(at, list) else []) if p]
++    return any(p[1] < .6 for p in pts)      # under the horizon is ground, seen near or far
++
++
++def _floating(view, sheets_list, mfields):
++    """The beings that stand in the air with nothing seen to hold them: [(layer index, field, pose)]."""
++    out = []
++    layers = [l for l in view.get("layers") or [] if isinstance(l, dict)]
++    for i, l in enumerate(layers):
++        for field in _being_fields(l):
++            text, sheet = _field_text(sheets_list, field)
++            pose = _pose_of(text)
++            if pose == "flying" or (pose == "standing" and not _in_air(l, field)):
++                continue
++            me = str(sheet.get("of") or field).lower()
++            others = [x for x in layers if x is not l]
++            held = any("thing" in x or "force" in x or (isinstance(x.get("place"), str) and x["place"] in mfields) or
++                       any(str(_field_text(sheets_list, f)[1].get("of") or f).lower() != me for f in _being_fields(x) + ([x["face"]] if isinstance(x.get("face"), str) else [])) for x in others)
++            if pose in ("falling", "standing"):
++                held = held or any(x.get("piece") in _BLOWS for x in others)
++            if not held:
++                out.append((i, field, pose))
++    return out
++
++
++def _pick_field(field, sheets_list, air):
++    """The best field of the same being there is: in the air a flying or leaping one, else a standing one."""
++    of = str(_field_text(sheets_list, field)[1].get("of") or "").lower()
++    got = []
++    for s in sheets_list or []:
++        if s.get("kind") in ("figure", "move") and str(s.get("of") or "").lower() == of:
++            for f in s.get("fields") or []:
++                text = str(f.get("name") or "").replace("_", " ") + " " + str(f.get("text") or "")
++                if f.get("name") != field and not STRIDE_FIELD_RE.search(text):
++                    got.append((f["name"], _pose_of(text), s.get("kind")))
++    want = "flying" if air else "standing"
++    return next((n for n, pose, kind in sorted(got, key=lambda x: x[2] != "figure") if pose == want), None)
++
++
++def _pose_law(shot, sheets_list, mfields):
++    bad = _floating(shot, sheets_list, mfields)
++    if not bad: return shot
++    layers = [dict(l) if isinstance(l, dict) else l for l in shot.get("layers") or []]
++    tables = [l for l in layers if isinstance(l, dict)]
++    for i, field, _pose in bad:
++        l = tables[i]
++        air = _in_air(l, field)
++        new = _pick_field(field, sheets_list, air)
++        if new is None and air:      # no flying picture at all: he stands on the ground instead
++            new = _pick_field(field, sheets_list, False)
++            if new is not None:
++                for k in ("from", "to", "path", "turn", "to_size"): l.pop(k, None)
++                l["at"] = "centre"
++        if new is None: continue
++        if l.get("alive") == field: l["alive"] = new
++        elif isinstance(l.get("poses"), list): l["poses"] = [new if x == field else x for x in l["poses"]]
++    return dict(shot, layers=layers)
++
++
++def _runner_law(shot, sheets_list):
++    """A single picture never slides across the ground while its being runs: the stride pictures, else a moment painted whole, else a leap."""
++    said = _texts(shot)
++    layers = list(shot.get("layers") or [])
++    for i, l in enumerate(layers):
++        fields = _being_fields(l)
++        size = l.get("size", shot.get("size", "whole"))
++        if not fields or len(set(fields)) != 1 or size == "small" or (_pose_size if "poses" in l else _size_num)(size[0] if isinstance(size, list) and size else size) < .3:      # a far crowd needs no legs
++            continue
++        field = fields[0]
++        text, sheet = _field_text(sheets_list, field)
++        pts = _trajectory(l)
++        if len(pts) < 2 or max(p[0] for p in pts) - min(p[0] for p in pts) <= 0.12:
++            continue
++        if not (((_run_hit(said) or STRIDE_FIELD_RE.search(text)) and not FREE_RE.search(said))):
++            continue
++        being = str(sheet.get("of") or "").lower()
++        own = [s for s in sheets_list or [] if str(s.get("of") or "").lower() == being]
++        way = {"from": list(pts[0]), "to": list(pts[-1]), "size": size}
++        stride = _stride_sheet(sheets_list, being=being)
++        pair = [f["name"] for s in own if s.get("kind") in ("figure", "move") for f in s.get("fields") or []
++                if STRIDE_FIELD_RE.search(str(f.get("name") or "").replace("_", " ") + " " + str(f.get("text") or ""))]
++        moment = next((f["name"] for s in sheets_list or [] if _is_moment(s) and being in [str(b).strip().lower() for b in s.get("beings") or []] for f in s.get("fields") or []), None)
++        if stride or len(pair) >= 2:
++            layers[i] = {"stride": str((stride or {}).get("id") or ""), "pace": _pace_of(said), **way}
++            if not stride: layers[i]["fields"] = pair[:4] if len(pair) >= 4 else pair[:2]
++            if _pose_of(text) == "standing" and not STRIDE_FIELD_RE.search(text): layers[i]["rest"] = field      # arrived, it stands: never frozen mid-stride
++        elif moment:
++            return dict(shot, layers=[{"place": moment}] + [x for x in layers if isinstance(x, dict) and "piece" in x], camera="push")
++        else:
++            leap = next((f["name"] for s in own if s.get("kind") in ("figure", "move") for f in s.get("fields") or []
++                         if FLY_RE.search(str(f.get("name") or "").replace("_", " ") + " " + str(f.get("text") or ""))), field)
++            secs = float(shot.get("secs") or 2.0)
++            layers[i] = {"poses": [field, leap], "leap": True, "at": [way["from"], way["to"]], "size": way["size"], "when": [0, round(min(secs * .75, 1.0), 3)]}
++        camera = shot.get("camera")
++        if camera == "follow" and "stride" not in layers[i]: camera = "push"
++        shot = dict(shot, layers=layers, camera=camera)
++    return shot
++
++
++def _split_law(shot, sheets_list):
++    """A thing that splits is one layer that breaks (paintlive.Split), never two pictures pushed apart under a drawn line."""
++    layers = list(shot.get("layers") or [])
++    things = [(i, l) for i, l in enumerate(layers) if isinstance(l, dict) and isinstance(l.get("thing"), str)]
++    halves = [(i, l) for i, l in things if re.search(r"\b(half|halves)\b", _field_text(sheets_list, l["thing"])[0], re.I)]
++    said = _texts(shot)
++    spot = lambda l: _point(l.get("from")) or [.5 + _at_xy(l.get("at", "centre"))[0], .45 + _at_xy(l.get("at", "centre"))[1] * 16 / 9]
++    end = lambda l: _point(l.get("to")) or spot(l)
++    apart = lambda f: max(f(l)[0] for _i, l in halves) - min(f(l)[0] for _i, l in halves)
++    # it breaks NOW: the words say so, or a crack is drawn over the halves, or a blow drives them apart; halves that only lie there stay as they are
++    if len(halves) == 2 and (SPLIT_RE.search(said) or any(isinstance(l, dict) and l.get("piece") in ("seam", "slash", "jag") for l in layers) or (shot.get("hits") and apart(end) > apart(spot) + .1)):
++        parts = halves
++    elif len(things) == 1 and SPLIT_RE.search(said) and shot.get("hits"):
++        parts = things
++    else:
++        return shot
++    parts = sorted(parts, key=lambda x: (0 if re.search(r"\bleft\b", _field_text(sheets_list, x[1]["thing"])[0], re.I) else 1, end(x[1])[0]))
++    secs = float(shot.get("secs") or 3.0)
++    hits = _hit_locals(shot, secs, shot.get("t0") if isinstance(shot.get("t0"), (int, float)) else None)
++    at = [round(sum(spot(l)[k] for _i, l in parts) / len(parts), 4) for k in (0, 1)]
++    one = {"split": [l["thing"] for _i, l in parts], "at": at, "size": round(min(.9, max(.45, max(_size_num(l.get("size", "whole")) for _i, l in parts))), 3),
++           "t0": round(hits[0] if hits else min(.3 * secs, .6), 3)}
++    gone = {i for i, _l in parts} | {i for i, l in enumerate(layers) if isinstance(l, dict) and l.get("piece") in ("seam", "slash", "jag")}
++    first = min(i for i, _l in parts)
++    return dict(shot, layers=[one if i == first else l for i, l in enumerate(layers) if i == first or i not in gone])
++
++
+ def plan(shot, files, sheets_list=None):
+     """One painted shot as paintshot's own plan (film): field names become the picture files given in files ({pic, eyes, mouth, chest, hair, ground}), a point that is missing leaves blink, breath or hair out, and the plan is refused unless paintshot.check accepts it without drawing. A shot with cuts returns one plan a cut, in order, sharing the shot's seconds order and sound (its hits ride on every cut's plan)."""
+     if isinstance((shot or {}).get("cuts"), list) and shot.get("cuts"):
+@@ -3100,6 +3269,8 @@ def plan(shot, files, sheets_list=None):
+             out.append(plan(sub, files, sheets_list))
+             at += float(c.get("secs") or 0.0)
+         return out
++    if on() and isinstance(shot, dict):
++        shot = _split_law(_pose_law(_runner_law(shot, sheets_list), sheets_list, _moment_fields(sheets_list)), sheets_list)      # runners first: who runs is on a surface, not in the air
+     files = files or {}; ground_by = {}; sheet_kind = {}
+     for s in sheets_list or []:
+         for f in s.get("fields") or []:
+@@ -3150,7 +3321,8 @@ def plan(shot, files, sheets_list=None):
+         if cross:
+             asked = [x for x in asked if not any(x is y for y in cross)]; i = next(i for i, x in enumerate(asked) if isinstance(x, dict) and "face" in x); asked[i:i] = cross
+     _pw = " ".join(str(x.get(k) if k == "place" or not isinstance(x.get(k), dict) else x[k].get("to")) for x in asked if isinstance(x, dict) for k in ("place", "change") if k in x).replace("_", " ").replace("-", " ")
+-    _seat_place = "water" if re.search(r"\b(sea|ocean|waves?|water|river|lake|trough|surf)\b", _pw, re.I) else ("none" if not _pw.strip() or re.search(r"\b(sky|clouds?|space|stars?)\b", _pw, re.I) else "ground")
++    _seat_place = "water" if re.search(r"\b(sea|ocean|waves?|water|river|lake|trough|surf)\b", _pw, re.I) else ("sky" if not _pw.strip() or re.search(r"\b(sky|clouds?|space|stars?)\b", _pw, re.I) else "ground")
++    _air = lambda names: names and all(FLY_RE.search(_field_text(sheets_list, x)[0]) for x in names)      # in the air: no foam ring, no contact line
+     _NO_FEET_SIZE = {"waist", "chest", "face", "knees", "head", "close"}
+     for l in asked:
+         if "place" in l:
+@@ -3198,14 +3370,17 @@ def plan(shot, files, sheets_list=None):
+                      **({"green": 1} if ground(field) == "green" else {}), **({"magenta": 1} if ground(field) == "magenta" else {})}
+                 if inf.get("box"): d["to"] = [d["to"][0], round(d["to"][1] + _head_in(d["to"][1], d["size"], inf["box"][1], .97, .2 if shot.get("camera") == "follow" else .04), 4)]
+                 made.append(d)
++            if l.get("leap") and len(made) == 2: made[1].update(hop=.14, take=round(max(.2, made[1]["t"] - .12), 3))
+             _ly = PS.poses(*made, near=l.get("near", .5))
+-            if on(): _ly["seat"] = "none" if str(l.get("size") or "").lower() in _NO_FEET_SIZE else _seat_place
++            if on(): _ly["seat"] = "none" if str(l.get("size") or "").lower() in _NO_FEET_SIZE or (not l.get("leap") and _air(l.get("poses"))) else _seat_place
+             layers.append(_ly)
+         elif "stride" in l:
+             sid = str(l.get("stride") or ""); sheet = next((s for s in sheets_list or [] if isinstance(s, dict) and str(s.get("id") or "") == sid), None)
+             names = [f["name"] for f in (sheet or {}).get("fields") or [] if isinstance(f, dict)]
+             if len(names) != 4 and isinstance(l.get("fields"), list) and len(l["fields"]) == 4 and all(isinstance(x, str) for x in l["fields"]): names = list(l["fields"])
+-            if sheet is None or len(names) != 4: raise ValueError(f"stride sheet '{sid}' has no four fields")
++            if sheet is None and isinstance(l.get("fields"), list) and len(l["fields"]) in (2, 4) and not sid:      # the runner law's pictures, out of the being's own sheets
++                names, sheet = list(l["fields"]), {"fields": [{"name": x, "text": _field_text(sheets_list, x)[0]} for x in l["fields"]]}
++            if sheet is None or len(names) not in (2, 4): raise ValueError(f"stride sheet '{sid}' has no four fields")
+             pace = str(l.get("pace") or sheet.get("pace") or "run").lower()
+             if pace not in STRIDE_COVER: raise ValueError(f"stride pace '{pace}' is not run or walk")
+             frm = _point(l.get("from")) or ([0.5, 0.92] if not isinstance(l.get("from"), str) else _to_xy(l.get("from")))
+@@ -3216,7 +3391,8 @@ def plan(shot, files, sheets_list=None):
+             dx, dy = to[0] - frm[0], to[1] - frm[1]; dist_w = math.hypot(dx, dy * hw)
+             ux_w, uy_w = (dx / dist_w, dy * hw / dist_w) if dist_w > 1e-9 else (1.0, 0.0)
+             cover_w = STRIDE_COVER[pace] * size_h * hw; step_w = cover_w / 4
+-            fps = min(STRIDE_FPS_MAX, max(STRIDE_FPS_MIN, 4 * (dist_w / secs) / cover_w)) if dist_w > 1e-9 and cover_w > 0 else STRIDE_FPS_BASE
++            lo = RUNNER_FPS_MIN if l.get("fields") and not sid else STRIDE_FPS_MIN      # the runner law's run lasts the shot: arriving early it stood frozen mid-stride
++            fps = min(STRIDE_FPS_MAX, max(lo, 4 * (dist_w / secs) / cover_w)) if dist_w > 1e-9 and cover_w > 0 else STRIDE_FPS_BASE
+             gait_w = cover_w * fps / 4 * secs; actual_w = min(dist_w, gait_w)
+             end = [frm[0] + ux_w * actual_w, frm[1] + uy_w * actual_w / hw]
+             step = [ux_w * step_w, uy_w * step_w / hw]
+@@ -3235,12 +3411,17 @@ def plan(shot, files, sheets_list=None):
+                 made.append({"pic": pic(field), "t": round(j / fps, 3), "to": [round(frm[0] + step[0] * j, 6), round(frm[1] + step[1] * j + bob[j], 6)],
+                              "size": size_h, "foot": [.5, .97], "fields": fs, "lids": inf["eyes"] if isinstance(inf.get("eyes"), list) else [],
+                              **({"flip": 1} if flip else {}), **({"green": 1} if ground(field) == "green" else {}), **({"magenta": 1} if ground(field) == "magenta" else {})})
++            if pace == "run" and isinstance(l.get("rest"), str):
++                made.append({"pic": pic(l["rest"]), "t": round(len(made) / fps, 3), "to": made[-1]["to"], "size": size_h, "foot": [.5, .97], "fields": [], "lids": [], "rest": 1,
++                             **({"flip": 1} if flip else {}), **({"green": 1} if ground(l["rest"]) == "green" else {}), **({"magenta": 1} if ground(l["rest"]) == "magenta" else {})})
++                bob = bob + [0.0]
+             lay = PS.poses(*made, near=l.get("near", .5))
+             if on(): lay["seat"] = "none" if str(l.get("size") or "").lower() in _NO_FEET_SIZE else _seat_place
+             lay["stride"] = {"fps": round(float(fps), 3), "pace": pace, "step": [round(step[0], 6), round(step[1], 6)],
+                              "start": [round(frm[0], 6), round(frm[1], 6)], "end": [round(end[0], 6), round(end[1], 6)],
+                              "travel": round(float(travel), 6), "hold": int(math.ceil(travel)) if actual_w >= dist_w - 1e-12 else None,
+                              "bob": bob, "flip": flip, "cover": round(cover_w, 6)}
++            if pace == "run": lay["stride"].update(planted=1, secs=round(secs, 3), follow=int(shot.get("camera") == "follow"))      # a runner's feet meet the ground (D1); a walk is as it was
+             layers.append(lay)
+         elif ("alive" in l or "face" in l) and _flies(l):
+             k = "alive" if "alive" in l else "face"; inf = info(l[k]); fs = []; hf = _hair_field(inf.get("hair"))
+@@ -3260,7 +3441,7 @@ def plan(shot, files, sheets_list=None):
+                                     hair={k: v for k, v in hf.items() if k != "kind"} if hf else None,
+                                     breath=_point(inf.get("chest")), eyes=inf.get("eyes") if isinstance(inf.get("eyes"), list) else [],
+                                     size=sz, shift=sh, moves=moves))
+-            if on(): layers[-1]["seat"] = "none" if str(l.get("size") or "").lower() in _NO_FEET_SIZE else _seat_place
++            if on(): layers[-1]["seat"] = "none" if str(l.get("size") or "").lower() in _NO_FEET_SIZE or _air([l["alive"]]) else _seat_place
+         elif "face" in l:
+             inf = info(l["face"]); moves = []
+             mouth = _point(inf.get("mouth"))
+@@ -3309,6 +3490,9 @@ def plan(shot, files, sheets_list=None):
+                                     size=_size_num(l.get("size", "small")), shift=_at_xy(l.get("at", "centre")), moves=moves)
+             if on(): _ly["seat"] = "off"
+             layers.append(_ly)
++        elif "split" in l:
++            layers.append({"split": [{"pic": pic(x), **({"green": 1} if ground(x) == "green" else {}), **({"magenta": 1} if ground(x) == "magenta" else {})} for x in l["split"]],
++                           "at": list(l["at"]), "size": l["size"], "t0": l["t0"], "near": .6})
+         elif "change" in l:
+             ch = l["change"] if isinstance(l.get("change"), dict) else {}
+             def _ch_place(field):
+diff --git a/whatifs/paintseat.py b/whatifs/paintseat.py
+index faa48fbb..788197a6 100644
+--- a/whatifs/paintseat.py
++++ b/whatifs/paintseat.py
+@@ -158,6 +158,53 @@ def _is_being(L, j):
+     return hasattr(L, "rgb") and hasattr(L, "a")
+ 
+ 
++def _onto(F, P, t, w, h):
++    """The affine of layer F's own pixels into the frame at second t, and the picture it shows then."""
++    z, at, sl = _cam_at_t(P, t, w, h)
++    near = F.L.get("near", 0)
++    fn, sub, _s = _layer_pt_fn(F, P, t, w, h, (1.0 + (z - 1.0) * (0.45 + near)) * F.L.get("size", 1.0), at, sl * (near - 0.3) * w)
++    o, x, y = np.array(fn(0, 0), float), np.array(fn(1, 0), float), np.array(fn(0, 1), float)
++    return np.column_stack([x - o, y - o, o]), sub
++
++
++def _surface(layers, j, P, w, h, box):
++    """D1: what lies under the being's feet: a thing, a hand or a face drawn before it that holds the feet point and is wider than half the picture."""
++    if box is None:
++        return None
++    t0 = float(P.get("span", [0, 0])[0])
++    tall = box[3] - box[1]
++    feet = [np.array([0.5 * (box[0] + box[2]), box[3] + d * tall]) for d in (-0.02, 0.03)]      # at the sole and just under it: a figure stands on a surface's upper edge
++    for i in range(j - 1, 0, -1):
++        F = layers[i]
++        if isinstance(F, dict) or hasattr(F, "from_l") or hasattr(F, "raw") or not isinstance(getattr(F, "L", None), dict):
++            continue
++        if not hasattr(F, "now") and getattr(F, "aone", True):      # a painting that fills its field is a place, not a thing
++            continue
++        try:
++            b = _box_in_frame(F, P, t0, w, h)
++            if b is None or b[2] - b[0] <= 0.5 * w:
++                continue
++            M, sub = _onto(F, P, t0, w, h)
++            for foot in feet:
++                x, y = np.linalg.solve(M[:, :2], foot - M[:, 2])
++                if 0 <= x < sub.w and 0 <= y < sub.h and sub.a[int(y), int(x)] > 0.5:
++                    return i
++        except Exception:
++            continue
++    return None
++
++
++def _with_surface(im, scale, F, P, w, h):
++    """The small place picture with the surface laid on it: the light on the figure is the light of what it stands on."""
++    if im is None:
++        return im
++    M, sub = _onto(F, P, float(P.get("span", [0, 0])[0]), w, h)
++    size = (im.shape[1], im.shape[0])
++    a = cv2.warpAffine(sub.a, np.float32(M * scale), size, flags=cv2.INTER_LINEAR)[..., None]
++    rgb = cv2.warpAffine(sub.rgb, np.float32(M * scale), size, flags=cv2.INTER_LINEAR)
++    return im * (1.0 - a) + rgb * a
++
++
+ def _measure_light(place_im, scale, box, sub, w, h):
+     """Measure place light around box (half as wide again on both sides) and left/right strips."""
+     if place_im is None or box is None or sub.abox is None:
+@@ -292,12 +339,14 @@ def _foot_metrics(sub):
+     return fx0, fx1, fcx, float(y1), float(bh), soles or [(fx0, fx1, float(y1))]
+ 
+ 
+-def _seat_kind(L, layers, P, w, h):
+-    """Decide 'ground', 'water', or None for layer L based on explicit plan seat, place words, and motion/cut checks."""
++def _seat_kind(L, layers, P, w, h, on_thing=False):
++    """Decide 'ground', 'water', or None for layer L based on explicit plan seat, place words, what lies under its feet, and motion/cut checks."""
+     explicit = L.L.get("seat")
+-    if explicit in ("none", "sky", "off", False):
++    if explicit in ("none", "off", False) or (explicit == "sky" and not on_thing):
+         return None
+-    if explicit in ("ground", "water"):
++    if on_thing:      # D1: what lies under the feet decides, never the place's name
++        kind = "ground"
++    elif explicit in ("ground", "water"):
+         kind = explicit
+     else:
+         L0 = layers[0] if layers else None
+@@ -377,9 +426,11 @@ def _footing_track(L, P, w, h, kind):
+     return None if got.min() >= 0.999 else (ts, got)
+ 
+ 
+-def _looks(layers, P, w, h, box, sub):
++def _looks(layers, P, w, h, box, sub, surface=None):
+     """The place's light on the being at t0 and, where the place turns (a change, a piece), the light it turns to with how far it has turned by each second: [(light, water sample)], (seconds, share) or None."""
++    on_it = (lambda im, sc: _with_surface(im, sc, layers[surface], P, w, h)) if surface is not None else (lambda im, sc: im)
+     place_im, scale = _sample_place(layers, P, w, h)
++    place_im = on_it(place_im, scale)
+     info = _measure_light(place_im, scale, box, sub, w, h)
+     if info is None:
+         return [], None
+@@ -392,6 +443,7 @@ def _looks(layers, P, w, h, box, sub):
+     seen = []
+     for x in ts:
+         im, sc = _sample_place(layers, P, w, h, float(x))
++        im = on_it(im, sc)
+         seen.append((_measure_light(im, sc, box, sub, w, h), im, sc))
+     if any(i[0] is None for i in seen):
+         return looks, None
+@@ -541,7 +593,8 @@ def prepare(P, layers, w, h):
+             if not subs or subs[0].abox is None:
+                 continue
+             box = _box_in_frame(L, P, t0, w, h)
+-            looks, turning = _looks(layers, P, w, h, box, subs[0])
++            surface = _surface(layers, j, P, w, h, box)
++            looks, turning = _looks(layers, P, w, h, box, subs[0], surface)
+             if not looks:
+                 continue
+             flash = _flashes(layers, j, P, t0, box, w, h)
+@@ -562,7 +615,7 @@ def prepare(P, layers, w, h):
+             L._seat_light = info
+             L._seat = None
+ 
+-            kind = _seat_kind(L, layers, P, w, h)
++            kind = _seat_kind(L, layers, P, w, h, surface is not None)
+             feet_map = {}
+             water_map = {}
+             water = []
+@@ -727,6 +780,10 @@ def before(out, L, P, t, w, h, k, at, o):
+             r = max(4.0, 0.56 * math.hypot(q1[0] - q0[0], q1[1] - q0[1]))
+             rr = max(2.8, min(r * 0.2, ry * 0.5))
+             marks.append((qc[0], qc[1] + rr * 0.1, r, rr, 0.4, 0.80))
++        if getattr(L, "planted", None) and feet:      # D1: a runner's standing foot presses on the surface
++            q0, q1, qc = max(feet, key=lambda f: (f[2][1], f[2][0] * (1 if L.planted[0][0] >= 0 else -1)))
++            r = max(5.0, 0.6 * math.hypot(q1[0] - q0[0], q1[1] - q0[1]))
++            marks.append((qc[0], qc[1] + r * 0.08, r * 1.15, max(3.0, r * 0.24), 0.55, 0.93))
+         x0 = max(0, int(math.floor(min(m[0] - m[2] for m in marks))) - 2)
+         x1 = min(w, int(math.ceil(max(m[0] + m[2] for m in marks))) + 2)
+         y0 = max(0, int(math.floor(min(m[1] - m[3] for m in marks))) - 2)
+@@ -784,13 +841,50 @@ def before(out, L, P, t, w, h, k, at, o):
+     return _foam(out, seat, ws, fn, t, w, h, "back")
+ 
+ 
++def _step_dust(out, seat, L, P, t, w, h, k, at, o):
++    """D1: every step throws dust behind the foot that landed, or a splash in water: soft clouds in the surface's own light that swell and slow."""
++    from whatifs.skyfx import puff
++    step, cadence, steps = L.planted
++    way = 1.0 if step[0] >= 0 else -1.0
++    grey = float(_luma(seat["place_bgr"])) * 255.0      # as bright as the surface, but the warm brown of dust: in the surface's own blue it read as foam
++    lit = np.clip(np.array([0.78, 0.92, 1.02], np.float32) * grey + 50.0, 0, 255).astype(np.float32)
++    dark = lit * np.float32(0.6)
++    for j in range(max(1, int((t - 0.36) * cadence)), min(steps, int(t * cadence + 1e-6)) + 1):
++        a = t - j / cadence
++        if not 0.0 <= a < 0.34:
++            continue
++        fn, sub, _s = _layer_pt_fn(L, P, j / cadence, w, h, k, at, o)
++        fm = seat["feet"].get(id(sub))
++        if fm is None:
++            continue
++        _x0, _x1, fcx, fy, bh, soles = fm
++        low = max(y for _a, _b, y in soles)
++        sx, sy = max((fn(0.5 * (a0 + b0), y) for a0, b0, y in soles if y >= low - 0.04 * bh), key=lambda q: q[0] * way)
++        tall = abs(fn(fcx, fy)[1] - fn(fcx, fy - bh)[1])
++        swell, fade = 1.0 - math.exp(-a / 0.07), 1.0 - _smooth((a - 0.1) / 0.24)
++        g = np.random.RandomState(500 + j)
++        if seat["kind"] == "water":
++            for i in range(14):
++                vx, vy = (g.rand() - 0.6) * way * tall * 1.1, -(0.35 + 0.9 * g.rand()) * tall
++                x, y = sx + vx * a, sy + vy * a + 2.6 * tall * a * a
++                puff(out, x, y, tall * (0.012 + 0.014 * g.rand()), 0.95 * float(fade), np.float32([215, 190, 160]), np.float32([255, 252, 248]), sx, sy - tall)
++        for i in range(9):      # low, loose and uneven, never a row of bubbles
++            g1, g2, g3 = g.rand(3)
++            back = way * tall * (0.02 * i + (0.03 + 0.2 * g1) * swell)
++            x, y = sx - back, sy - tall * (0.01 + 0.09 * g2 * g2 * swell)
++            puff(out, x, y, tall * (0.028 + 0.06 * g3 * g3) * (0.45 + 0.9 * swell), float((0.6 + 0.35 * g2) * fade), dark, lit, sx, sy - tall * 0.3)
++
++
+ def after(out, L, P, t, w, h, k, at, o):
+-    """Per-frame front of the foam drawn AFTER the being so it wraps in front of the submerged entry."""
++    """Per-frame front of the foam drawn AFTER the being so it wraps in front of the submerged entry, and a runner's dust or splash."""
+     seat = getattr(L, "_seat", None)
+-    if not seat or seat["kind"] != "water":
+-        return out
+-    fn, sub, _s = _layer_pt_fn(L, P, t, w, h, k, at, o)
+-    ws = seat["water"].get(id(sub))
+-    if ws is None:
++    if not seat:
+         return out
+-    return _foam(out, seat, ws, fn, t, w, h, "front")
++    if seat["kind"] == "water":
++        fn, sub, _s = _layer_pt_fn(L, P, t, w, h, k, at, o)
++        ws = seat["water"].get(id(sub))
++        if ws is not None:
++            out = _foam(out, seat, ws, fn, t, w, h, "front")
++    if getattr(L, "planted", None):
++        _step_dust(out, seat, L, P, t, w, h, k, at, o)
++    return out
+diff --git a/whatifs/paintshot.py b/whatifs/paintshot.py
+index 03b1f0de..e92372db 100644
+--- a/whatifs/paintshot.py
++++ b/whatifs/paintshot.py
+@@ -227,6 +227,10 @@ def check(P, words=""):
+                 if "to" in q: point(q["to"], "a pose's to")
+                 if "foot" in q: point(q["foot"], "a pose's foot")
+                 fields(q.get("fields", []))
++        elif "split" in L:
++            if not isinstance(L["split"], list) or not 1 <= len(L["split"]) <= 2 or any(not isinstance(q, dict) or not isinstance(q.get("pic"), str) or not q["pic"] for q in L["split"]): raise ValueError("a split layer is not one or two pictures")
++            point(L.get("at"), "a split layer's at")
++            if not number(L.get("size")) or not number(L.get("t0")) or L["size"] <= 0 or L["t0"] < 0: raise ValueError("a split layer's size or blow second is no number")
+         elif "force" in L:
+             _held_ok(L, "a force layer's")
+             pics = L.get("pics") if isinstance(L.get("pics"), dict) else {}
+diff --git a/whatifs/poses.py b/whatifs/poses.py
+index 3cdd68ba..3d961991 100644
+--- a/whatifs/poses.py
++++ b/whatifs/poses.py
+@@ -19,12 +19,28 @@ def through(a, b):
+     return np.zeros(2) if a is None or b is None else np.where(a * b > 0, np.sign(a) * np.minimum(np.abs(a + b) / 2, 2.5 * np.minimum(np.abs(a), np.abs(b))), 0)
+ 
+ 
++def feet_and_body(a):
++    """Of one stride picture: [x of the body, y of its lowest point] as shares, how far apart its two feet stand and how tall the figure is, in its own pixels."""
++    solid = a > .5
++    rows = np.flatnonzero(solid.any(axis=1))
++    if not len(rows): return [.5, .97], 0.0, 1.0
++    top, low = int(rows[0]), int(rows[-1]) + 1
++    tall = max(1, low - top)
++    upper = solid[top:top + int(.55 * tall) + 1].sum(axis=0)
++    x = float((upper * np.arange(a.shape[1])).sum() / max(1, upper.sum()))
++    cols = np.flatnonzero(solid[max(top, low - int(.08 * tall)):low].any(axis=0))      # the shoes, not the legs above them
++    runs = np.split(cols, np.flatnonzero(np.diff(cols) > max(1, int(.02 * tall))) + 1)
++    mids = [.5 * (r[0] + r[-1]) for r in runs if len(r)]
++    return [x / a.shape[1], low / a.shape[0]], float(mids[-1] - mids[0]) if len(mids) > 1 else 0.0, float(tall)
++
++
+ class Acts:
+     def __init__(self, L, folder, h=1080, w=None):
+         self.L = L; self.w, self.h = w or h * 16 / 9, h; self.P = []; last = None
+         self.stride = L.get("stride") if isinstance(L.get("stride"), dict) else ({} if L.get("stride") is True or any(isinstance(q, dict) and q.get("stride") for q in L.get("poses") or []) else None)
+         for q in L["poses"]:
+             q = {"t": 0, "take": .14, "wind": WIND_S, "hop": 0, "lean": 1, "size": .7, "foot": [.5, .97], **(last and {"to": last["to"], "size": last["size"]} or {}), **q}; q["layer"] = PL.Layer({**q, "fit": q["size"] * h * 1.2, "fields": q.get("fields", []) + [{"kind": "late", **f} for f in q.get("late", [])]}, folder); self.P.append(q); last = q
++        self.planted = self._plant() if self.stride is not None and self.stride.get("planted") else None
+         for a, b in zip(self.P, self.P[1:]):
+             d = np.array([(b["to"][0] - a["to"][0]) * self.w, (b["to"][1] - a["to"][1]) * h]); D = float(np.hypot(*d)); v = np.array(b.get("dir") or (d if D > 1 else [0, 1]), float); b["D"], b["v"] = D, v / np.hypot(*v); b["go"] = D > .02 * self.w
+         for q in self.P: L2 = q["layer"]; k = q["size"] * h / L2.h; m = np.array(q.get("mass") or centre(L2.a)); L2.mass = m; q["off"] = (m * [L2.w, L2.h] - np.array(q["foot"]) * [L2.w, L2.h]) * k * [-1 if q.get("flip") else 1, 1]; q["sum"] = q["off"] + [q["to"][0] * self.w, q["to"][1] * h]
+@@ -35,8 +51,38 @@ class Acts:
+         self.tracks = {}
+         for q in self.P: q["layer"].drag = lambda lag, r, t, q=q: self.drag(lag, r, t, q)
+ 
++    def _plant(self):
++        """A stride that cannot slide (D1): every picture's lowest point stands on one line, and at each change of picture the body goes on by exactly one step of the drawn feet. Gives (the step in frame pixels, pictures a second, how many steps)."""
++        meta = self.stride
++        run = [q for q in self.P if not q.get("rest")]
++        spread = tall = high_run = 0.0
++        for q in self.P:
++            q["foot"], apart, high = feet_and_body(q["layer"].a)
++            if apart > .08 * high: spread = max(spread, apart * q["size"] * self.h / q["layer"].h)
++            tall = max(tall, high * q["size"] * self.h / q["layer"].h)
++            if not q.get("rest"): high_run = max(high_run, high * q["size"] * self.h / q["layer"].h)
++            elif high_run: q["size"] *= 1.05 * high_run / (high * q["size"] * self.h / q["layer"].h)      # standing a touch taller than running: sheets are not cut alike
++        way = np.array([meta["step"][0] * self.w, meta["step"][1] * self.h], float)
++        plain = max(1e-6, float(np.hypot(*way)))      # the step the plan counted
++        step = float(np.clip(spread * 2.0 / len(run), .5 * plain, max(.5, float(meta.get("travel") or 1) / 1.5) * plain)) if spread else plain      # the drawn stride rules, whatever the plan counted
++        fps = float(meta.get("fps") or 11)
++        steps = max(1, int(plain * float(meta.get("travel") or 1) / step + .5))
++        if len(run) == 2 and not meta.get("follow") and meta.get("secs"):      # two pictures are two whole steps: a runner takes three to seven a second and runs the shot out
++            cadence = float(np.clip(steps / (.9 * float(meta["secs"])), 3.0, 7.0))
++        else:      # the plan's own speed, which its following camera keeps
++            cadence = float(np.clip(plain * fps / step, 3.0 if fps < 8 else 5.0, 14.0))
++        return way / plain * step, cadence, steps
++
+     def where(self, t):
+         """Pose, feet, lean of the head in pixels, stretch along the way and squash at second t."""
++        if getattr(self, "planted", None):
++            step, cadence, steps = self.planted
++            j = min(steps, max(0, int(t * cadence + 1e-6)))      # the body goes on only when the picture changes
++            start = self.stride.get("start") or self.P[0]["to"]
++            pos = np.array([start[0] * self.w, start[1] * self.h], float) + step * j
++            rest = len(self.P) > 1 and self.P[-1].get("rest") and t * cadence >= steps + 1
++            n = len(self.P) - (1 if self.P[-1].get("rest") else 0)
++            return NS(pose=len(self.P) - 1 if rest else j % n, pos=pos, lean=0.0, stretch=1.0, squash=1.0, lift=0.0, v=step / max(1e-6, float(np.hypot(*step))), u=None)
+         if getattr(self, "stride", None) is not None and self.P:
+             meta = self.stride if isinstance(self.stride, dict) else {}; W, H = self.w, self.h
+             fps = float(meta.get("fps") or 11); s = max(0, int(t * fps)) if t > 0 else 0
+diff --git a/whatifs/skyfx.py b/whatifs/skyfx.py
+index 60a7cc2a..79944ef4 100644
+--- a/whatifs/skyfx.py
++++ b/whatifs/skyfx.py
+@@ -46,6 +46,20 @@ def lay(im, m, c):
+     k = m[b][..., None]; q = im[b]; out = im.copy(); out[b] = q * (1 - k) + (c[b] if np.ndim(c) == 3 else c) * k; return out
+ 
+ 
++def puff(im, x, y, r, a, dark, lit, lx, ly):
++    """One soft round cloud (x, y, r in pixels), thickest in its middle and fading at its rim, bright on the side toward the light at (lx, ly); laid into im (float32)."""
++    h, w = im.shape[:2]
++    x0, x1, y0, y1 = max(0, int(x - r)), min(w, int(x + r) + 1), max(0, int(y - r)), min(h, int(y + r) + 1)
++    if r < 1 or a <= 0 or x1 <= x0 or y1 <= y0: return
++    X = np.arange(x0, x1, dtype=F)[None, :] - x; Y = np.arange(y0, y1, dtype=F)[:, None] - y
++    m = (sm((1 - np.sqrt(X * X + Y * Y) / r) / .5) * a)[..., None]
++    n = math.hypot(lx - x, ly - y) or 1.0
++    ux, uy = (lx - x) / n * .5 * r, (ly - y) / n * .5 * r - .25 * r
++    s = sm(1.15 - np.hypot(X - ux, Y - uy) / (1.15 * r))[..., None]      # a round body: brightest on the shoulder that faces the light
++    part = im[y0:y1, x0:x1]
++    part += ((dark + (lit - dark) * s) - part) * m
++
++
+ def shaped(w, h, parts, K=2):
+     """A mask out of polygons and discs whose places are in pixels; drawn larger and made small, so its edge is clean."""
+     m = np.zeros((h * K, w * K), np.uint8)
+diff --git a/whatifs/skyfx2.py b/whatifs/skyfx2.py
+index 4f5f6542..44ae8622 100644
+--- a/whatifs/skyfx2.py
++++ b/whatifs/skyfx2.py
+@@ -2,7 +2,7 @@
+ # they are called by whatifs/skyfx.py like the others: {"piece": "wave" | "knee" | "swords" | "snow" | "mouth", ...}; colours are blue, green, red
+ import math
+ import cv2, numpy as np
+-from whatifs.skyfx import box, F, INK, col, glow, lay, look, mix, noise, out3, shaped, sm, xy
++from whatifs.skyfx import box, F, INK, col, glow, lay, look, mix, noise, out3, puff, shaped, sm, xy
+ 
+ 
+ def shifted(m, dx, dy): h, w = m.shape; return cv2.warpAffine(m, np.float32([[1, 0, dx * w], [0, 1, dy * w]]), (w, h), borderMode=cv2.BORDER_REPLICATE)
+@@ -42,13 +42,47 @@ def stones(im, q, z, C):
+ 
+ 
+ def dust(im, q, t):
+-    """A wall of dust that runs away from a blow to both sides, and the stones it throws up: {at, t0, h, free, stones, tones}."""
+-    h, w = im.shape[:2]; X, Y = xy(im); z = t - q["t0"]; x0, yb = q["at"][0], q["at"][1] * h / w
+-    if z <= 0 or not q.get("h", 1): return im
+-    C = [col(*c) for c in q.get("tones", [[92, 74, 70], [150, 130, 122], [214, 198, 186]])]; im = stones(im, q, z, C) if q.get("stones") else im
+-    for d in ("far", "near"):
+-        if q.get("half", d) == d: im = puffs(im, q, z, C if d == "near" else [mix(c, C[2], .45) for c in C], d == "far", X, Y)
+-    return im
++    """Dust thrown by a blow: soft round clouds that swell and slow down, small hard bits before them with their trails, lit from the blow: {at, t0, h, free, stones, tones, half}."""
++    h, w = im.shape[:2]; z = t - q["t0"]; H = q.get("h", 1)
++    if z <= 0 or not H: return im
++    C = [col(*c) for c in q.get("tones", [[92, 74, 70], [150, 130, 122], [214, 198, 186]])]; x0, y0 = q["at"][0] * w, q["at"][1] * h; free = q.get("free", .1)
++    out = im.astype(F).copy(); fire = col(120, 205, 255); flash = math.exp(-z / .09)
++    big = max(w, h)      # sizes: in an upright picture dust measured by the width was a few specks at a being's feet
++    R = .09 * H * big
++    if flash > .03:      # the blow lights what is near it
++        a0, a1, b0, b1 = max(0, int(x0 - R)), min(w, int(x0 + R) + 1), max(0, int(y0 - R * .6)), min(h, int(y0 + R * .6) + 1)
++        if a1 > a0 and b1 > b0:
++            d = np.hypot(np.arange(a0, a1, dtype=F)[None, :] - x0, (np.arange(b0, b1, dtype=F)[:, None] - y0) / .6) / R
++            out[b0:b1, a0:a1] += fire * (sm(1 - d) * .5 * flash)[..., None]
++    for far in (True, False):
++        name = "far" if far else "near"
++        if q.get("half", name) != name: continue
++        g = np.random.RandomState(q.get("seed", 31) + far); clouds = []
++        for i in range(11 if far else 15):
++            sg = 1 if i % 2 else -1; a, g1, g2, g3 = g.rand(4)
++            swell = 1 - math.exp(-z / .1); run = 1 - math.exp(-z / .18)      # quick at first, then they slow
++            x = x0 + sg * (free * (.1 + .6 * g1) + (.02 + .26 * a) * run) * w
++            y = y0 - H * (.17 if far else .075) * (1 - .5 * a) * (.35 + .85 * g2) * big * run * (1 - .85 * float(sm((z - .55) / 1.2)))
++            r = H * big * (.038 if far else .032) * (.55 + .9 * g3) * (.45 + .55 * swell) * (1 - .5 * float(sm((z - 1.2) / 1.1)))
++            clouds.append((y - r * .4, x, r, (.75 if far else .92) * (1 - float(sm((z - .65 - .5 * g1) / 1.1)))))
++        dark, lit = (mix(C[0], C[2], .65), mix(C[2], col(255, 255, 255), .2)) if far else (mix(C[0], C[2], .35), C[2])      # close tones: with a dark side each puff read as a ball
++        for y, x, r, a in sorted(clouds):
++            near = 1 - float(sm(abs(x - x0) / (.3 * w)))      # the warm light of the blow is strongest close to it
++            puff(out, x, y, r, a, dark, mix(lit, fire, max(.6 * flash, .65 * near)), x0, y0 - r)
++    if q.get("half") != "far":      # hard bits fly before the clouds
++        g = np.random.RandomState(q.get("seed", 31) + 7); fade = 1 - float(sm((z - 1.0) / .5))
++        for i in range(int(q.get("stones", 14))):
++            sg = 1 if i % 2 else -1; v, u, s, turn = g.rand(4)
++            vx, vy = .18 + .42 * v, .12 + .3 * u; down = 2 * vy / .95; lie = (g.rand() - .35) * .04 * w      # each comes to rest on its own spot of the ground, not on one ruled line
++            def at(e): e = min(e, down); return x0 + sg * (free * (1.25 + .7 * v) + vx * (1 - math.exp(-e / .3)) * .42) * w, y0 - (vy * e - .475 * e * e) * w + lie * e / down
++            if fade <= 0: break
++            p, was = at(z), at(max(0.0, z - .05)); r = max(2.6, big * H * (.004 + .007 * s * s)) * (.4 + .6 * fade); spin = turn * 6.283 + 9 * min(z, down) * sg
++            cv2.line(out, (int(was[0] * 8), int(was[1] * 8)), (int(p[0] * 8), int(p[1] * 8)), mix(C[1], fire, .45 * flash + .2).tolist(), max(1, int(r * .5)), cv2.LINE_AA, 3)
++            pts = np.array([[p[0] + math.cos(spin + j * 1.2566) * r * (1.25 if j % 2 else .85), p[1] + math.sin(spin + j * 1.2566) * r * (1.25 if j % 2 else .85)] for j in range(5)])
++            cv2.fillConvexPoly(out, np.int32(pts * 8), (C[0] * .5).tolist(), cv2.LINE_AA, 3)
++            to = np.array([x0 - p[0], y0 - p[1]]); to /= np.linalg.norm(to) + 1e-6
++            cv2.fillConvexPoly(out, np.int32(((pts - p) * .55 + p + to * r * .4) * 8), mix(C[2], fire, flash * .7).tolist(), cv2.LINE_AA, 3)
++    return out
+ 
+ 
+ def puffs(im, q, z, C, far, X, Y):
