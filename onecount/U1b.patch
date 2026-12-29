@@ -1,0 +1,1279 @@
+diff --git a/tests/test_paintcut_28dec.py b/tests/test_paintcut_28dec.py
+index cf3f778e..90d4838a 100644
+--- a/tests/test_paintcut_28dec.py
++++ b/tests/test_paintcut_28dec.py
+@@ -366,14 +366,15 @@ def _scene_road(tmp_path, painted, setting, monkeypatch):
+     sf.write(os.path.join(wd, "voice.wav"), a, rate)
+     for name, val in (("script.json", script), ("voice.json", voice)):
+         with open(os.path.join(wd, name), "w", encoding="utf-8", newline="\n") as f: json.dump(val, f)
+-    for pic in ("keeper.png", "storm.png", "place_wide.png"):
++    pics = sorted(n for n in os.listdir(folder) if n.endswith(".png") and ".up" not in n)      # every painting the shots name: a missing one is no longer drawn over in silence (job U1)
++    for pic in pics:
+         import shutil as _sh; _sh.copy(os.path.join(folder, pic), os.path.join(wd, pic))
+     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x36:r=5:d=4",
+                     "-i", os.path.join(wd, "voice.wav"), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "35", os.path.join(wd, "film.mp4")],
+                    check=True, timeout=300)
+     p = {"id": LID}
+     SF._store(p, "script", wd, ["script.json"]); SF._store(p, "voice", wd, ["voice.wav", "voice.json"])
+-    SF._store(p, "film", wd, ["film.mp4", "keeper.png", "storm.png", "place_wide.png"])
++    SF._store(p, "film", wd, ["film.mp4", *pics])
+     core.store().append("Specials", [{"ts": core.iso(NOW - dt.timedelta(days=1)), "id": LID, "kind": "setfilm", "format": "comic",
+                                      "title": "What if your kettle could fly?", "yt_id": "vidPC12345678", "status": "POSTED"}])
+     setting("SCENE_ON", "TRUE"); setting("POST_BY_HAND_ON", "TRUE")
+diff --git a/tests/test_u1_phone_picture.py b/tests/test_u1_phone_picture.py
+new file mode 100644
+index 00000000..4309f8b5
+--- /dev/null
++++ b/tests/test_u1_phone_picture.py
+@@ -0,0 +1,367 @@
++"""JOB U1: the upright picture holds everybody who matters. Offline, WI_FAKE=1: every picture painted by PIL, no net, no key.
++"Inside" = 6 of 100 free at both sides, nothing under 80 of 100 of the height, nothing in the right 12 of 100."""
++import copy, datetime as dt, json, os, tempfile
++
++import numpy as np
++import pytest
++from PIL import Image, ImageDraw
++
++from whatifs import core, paintcut as PC, paintfilm as PF, paintlive as PL, paintplan as PP
++from tests.test_paintcut_28dec import LID, NOW, SKIN, _being, _lids, _row_film, _scene_road, _testsrc, paint_set, painted  # noqa: F401  (painted is a fixture)
++
++W, H = 1080, 1920
++LEFT, RIGHT, FOOT = .06 * W, .88 * W, .80 * H
++STORM, GIANT, LANTERN = (196, 196, 220), (150, 232, 150), (255, 150, 40)
++INK = (20, 16, 24, 255)
++
++
++def _giant(path):
++    """A giant with both arms flung wide: far broader than a man."""
++    im = Image.new("RGBA", (1000, 620), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
++    coat = (150, 40, 60, 255)
++    d.polygon([(400, 300), (30, 200), (60, 130), (440, 240)], fill=coat); d.polygon([(600, 300), (970, 200), (940, 130), (560, 240)], fill=coat)
++    d.polygon([(330, 600), (390, 250), (610, 250), (670, 600)], fill=coat, outline=INK, width=5)
++    d.ellipse([390, 40, 610, 260], fill=GIANT + (255,), outline=INK, width=5)
++    for ex in (455, 545): d.ellipse([ex - 12, 128, ex + 12, 152], fill=INK)
++    im.save(path)
++
++
++def _moment(path):
++    """One wide painted moment with both of them in it, far apart."""
++    im = Image.new("RGB", (1920, 1080), (60, 90, 150)); d = ImageDraw.Draw(im)
++    d.rectangle([0, 700, 1920, 1080], fill=(92, 128, 84))
++    for x, skin, coat in ((260, SKIN, (22, 110, 128)), (1660, STORM, (112, 78, 168))):
++        d.polygon([(x - 110, 800), (x - 70, 480), (x + 70, 480), (x + 110, 800)], fill=coat)
++        d.ellipse([x - 90, 300, x + 90, 480], fill=skin)
++    im.save(path)
++
++
++def u1_set(folder):
++    fields, pp = paint_set(folder)
++    _giant(os.path.join(folder, "giant.png")); _moment(os.path.join(folder, "moment.png"))
++    eyes = {"left": {"upper": [.455, .2], "lower": [.455, .25]}, "right": {"upper": [.545, .2], "lower": [.545, .25]}}
++    fields["giant_stand"] = {"pic": "giant.png", "points": {"eyes": eyes}}
++    pp["giant_stand"] = {"pic": "giant.png", "ground": "none", "eyes": [_lids(.455, .226), _lids(.545, .226)]}
++    Image.new("RGB", (1920, 1080), (40, 42, 48)).save(os.path.join(folder, "flat.png"))      # a plain dark place: what differs from it in a drawn frame is a figure
++    fields["place_flat"] = {"pic": "flat.png"}; pp["place_flat"] = {"pic": "flat.png", "ground": "none"}
++    fields["mom_clash"] = {"pic": "moment.png", "points": {}, "moment": True}
++    pp["mom_clash"] = {"pic": "moment.png", "ground": "none"}
++    return fields, pp
++
++
++def _alive(name, size="whole", at="centre"): return {"alive": name, "size": size, "at": at}
++
++
++def _poses(a, b, size="whole", at="centre"): return {"poses": [a, b], "when": [0, 1.2], "size": size, "at": at}
++
++
++PLACE = {"place": "place_flat"}
++KINDS = {      # name: (layers, the painted colours that must all be whole in the picture)
++    "doer_and_giant": ([PLACE, _alive("keeper_stand", "small", "left"), _alive("giant_stand", "large", "right")], (SKIN, GIANT)),
++    "throw": ([PLACE, _poses("keeper_stand", "keeper_move", at="left"), {"thing": "lantern", "path": "across"}, _alive("storm_stand", at="right")], (SKIN, STORM)),
++    "hit": ([PLACE, _alive("keeper_stand", "large", "left"), _alive("storm_stand", "large", "right"), {"piece": "hit", "t0": 2.4, "at": [.78, .4]}], (SKIN, STORM)),
++    "word_that_lands": ([PLACE, {"face": "keeper_speaking", "speaks": True}, _alive("storm_stand", at="right")], (SKIN, STORM)),
++    "crowd": ([PLACE, _alive("keeper_stand", at="left"), _alive("storm_stand", at="centre"), _alive("giant_stand", "large", "right")], (SKIN, STORM, GIANT)),
++    "pair": ([PLACE, {"face": "keeper_speaking", "speaks": True}, {"face": "storm_speaking", "speaks": False}], (SKIN, STORM)),
++    "chase": ([PLACE, _poses("keeper_stand", "keeper_move", "waist", "left"), _poses("storm_stand", "storm_move", "large", "right")], (SKIN, STORM)),
++    "wide_moment": ([{"place": "mom_clash"}], (SKIN, STORM)),
++}
++
++
++def shot_of(kind, pp, secs=3.0):
++    layers = copy.deepcopy(KINDS[kind][0])
++    shot = {"n": 1, "lines": [0], "start": 0.0, "seconds": secs, "secs": secs, "layers": layers, "camera": "still", "words": "keeper", "hits": [{"t": 1.5, "at": [.8, .5]}]}
++    return shot, PP.plan(shot, pp)
++
++
++def frame(plan, folder, at=0.5):
++    layers = PL.stage(plan, folder)
++    return PL.draw(plan, layers, int(plan["secs"] * plan["fps"] * at))
++
++
++def blob(img, rgb, tol=40):
++    want = np.array(rgb[::-1], float)
++    ys, xs = np.where(np.sqrt(((img.astype(float) - want) ** 2).sum(axis=2)) < tol)
++    return (int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max()), len(xs)) if len(xs) > 400 else None
++
++
++def _mask(a, b): return np.abs(a.astype(int) - b.astype(int)).max(axis=2) > 45      # shadows and rims stay under this
++
++
++def drawn(plan, folder, at=0.5):
++    """Every being and thing of a drawn upright frame, by the pixels it alone makes: [(picture, its whole extent drawn on the place alone, how much of it is still seen)]."""
++    movers = [i for i, L in enumerate(plan["layers"]) if "piece" not in L and not (L.get("near", 1) == 0 and "pic" in L)]
++    def of(keep): return frame(dict(plan, layers=[L for i, L in enumerate(plan["layers"]) if i not in movers or i in keep]), folder, at)
++    empty, full, out = of(()), of(movers), []
++    for i in movers:
++        alone = _mask(of((i,)), empty)
++        seen = _mask(full, of([j for j in movers if j != i])) & alone
++        ys, xs = np.where(alone)
++        L = plan["layers"][i]; pic = os.path.basename(str(L.get("pic") or L["poses"][0]["pic"]))
++        out.append((pic, (int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())), seen.sum() / max(1, alone.sum())))
++    return out
++
++
++@pytest.fixture(scope="module")
++def u1():
++    folder = tempfile.mkdtemp(prefix="u1set")
++    fields, pp = u1_set(folder)
++    return folder, fields, pp
++
++
++def _composed(u1, kind):
++    folder, fields, pp = u1
++    shot, plan = shot_of(kind, pp)
++    got = PC.upright([plan], [shot], fields, 0, 1, folder=folder)
++    return got, shot, fields, folder
++
++
++# ------------------------------------------------------------------ everybody who matters is in the picture (pixels)
++@pytest.mark.parametrize("kind", [k for k in KINDS if k != "wide_moment"])
++def test_everybody_who_matters_is_whole_in_the_drawn_picture(u1, kind):
++    got, shot, fields, folder = _composed(u1, kind)
++    found = drawn(got[0], folder)
++    wanted = [fields[x]["pic"] for L in shot["layers"] for x in [L.get("alive") or L.get("face") or L.get("thing") or (L.get("poses") or [None])[0]] if x]
++    assert len(found) >= len(wanted), (kind, found, wanted)
++    towers = {os.path.basename(str(L.get("pic") or L["poses"][0]["pic"])) for L in got[0]["layers"] if L.get("towers")}
++    for pic, (x0, y0, x1, y1), seen in found:
++        if pic in towers:      # U1b: the mighty one stands behind: its face is held (measured by its own test), its feet and an idle arm may leave
++            assert y0 >= 0 and seen >= .4, (kind, pic, (x0, y0, x1, y1), seen)
++            continue
++        if "face" in pic: y1 = min(y1, y0 + (x1 - x0))                               # a close face: its head; the bust may run out below
++        assert x0 >= LEFT - 2 and x1 <= RIGHT + 2 and y0 >= 0 and y1 <= FOOT + 2, (kind, pic, (x0, y0, x1, y1))
++        assert seen >= .55, (kind, pic, "hidden", seen)
++    assert PC.report(got, [shot], fields, folder) == [], PC.report(got, [shot], fields, folder)
++
++
++def test_a_wide_painted_moment_goes_from_one_to_the_other(u1):
++    got, shot, fields, folder = _composed(u1, "wide_moment")
++    first, last = frame(got[0], folder, 0.0), frame(got[0], folder, 0.99)
++    a, b = blob(first, SKIN), blob(last, STORM)
++    assert a and b, "a narrow window lost one of them"                                   # the doer at the start, the one who is hit at the end
++    assert a[0] >= LEFT and b[2] <= RIGHT, (a, b)
++    path = next(L for L in got[0]["layers"] if L.get("pan"))["path"]
++    moving = [(p, q) for p, q in zip(path, path[1:]) if abs(q[1] - p[1]) > 1e-6]
++    assert len(moving) == 1 and moving[0][1][0] - moving[0][0][0] <= 0.6 + 1e-6, path
++    assert PC.report(got, [shot], fields, folder) == []
++
++
++# ------------------------------------------------------------------ the report says it
++def test_the_report_says_when_a_second_face_is_cut(u1):
++    got, shot, fields, folder = _composed(u1, "pair")
++    bad = copy.deepcopy(got[0]); bad.pop("seen", None)
++    second = [L for L in bad["layers"] if "pic" in L and "storm" in str(L["pic"])][0]
++    second["shift"] = [second["shift"][0] + 0.45, second["shift"][1]]                 # half of him leaves the picture
++    said = PC.report([bad], [shot], fields, folder)
++    assert any("storm_speaking" in s for s in said), said
++
++
++def test_the_report_says_when_the_other_one_is_not_there_at_all(u1):
++    got, shot, fields, folder = _composed(u1, "hit")
++    bad = copy.deepcopy(got[0]); bad.pop("seen", None)
++    bad["layers"] = [L for L in bad["layers"] if "storm" not in str(L.get("pic"))]
++    said = PC.report([bad], [shot], fields, folder)
++    assert any("storm_stand" in s and "not in the picture" in s for s in said), said
++
++
++def test_a_shot_that_cannot_be_composed_never_loses_the_other_one_in_silence(u1, monkeypatch):
++    folder, fields, pp = u1
++    shot, plan = shot_of("hit", pp)
++    real, said = PC._transform, []
++    def broken(P0, *a, **k):
++        if len([L for L in P0.get("layers") or [] if "pic" in L]) > 2: raise ValueError("cannot be composed")
++        return real(P0, *a, **k)
++    monkeypatch.setattr(PC, "_transform", broken)
++    monkeypatch.setattr(core, "log", lambda m, lv="INFO", *a, **k: said.append((lv, m)))
++    got = PC.upright([plan], [shot], fields, 0, 1, folder=folder)
++    img = frame(got[0], folder)
++    assert blob(img, SKIN) and blob(img, STORM), "the being alone was drawn"
++    assert any(lv == "WARN" and "upright" in m for lv, m in said), said
++
++
++def test_a_close_look_at_one_face_stays(u1):
++    folder, fields, pp = u1
++    shot = {"n": 1, "seconds": 3, "secs": 3, "layers": [PLACE, {"face": "keeper_speaking", "speaks": True}], "camera": "still", "words": "keeper"}
++    got = PC.upright([PP.plan(shot, pp)], [shot], fields, 0, 1, folder=folder)
++    face = PC.boxes(got[0], shot, fields, folder)[0]
++    assert face["head_w"] >= .40 * W and face["bbox"][3] > FOOT                       # near enough that the bust leaves the frame
++    assert PC.report(got, [shot], fields, folder) == [] and not got[0].get("apart")
++
++
++# ------------------------------------------------------------------ the Short: a faulty shot is never drawn
++def _road(tmp_path, painted, setting, monkeypatch):
++    setting("PAINTED_ON", "TRUE")
++    SC, DOOR, SH = _scene_road(tmp_path, painted, setting, monkeypatch)
++    drawn = []
++    def fake_paint(plans_up, folder_, wd, out):
++        drawn.append(plans_up); _testsrc(int(sum(p["secs"] for p in plans_up) * 30), 30, out); return out
++    monkeypatch.setattr(PC, "draw", fake_paint)
++    return SC, drawn
++
++
++def test_a_scene_with_a_faulty_shot_gives_way_to_another(painted, setting, monkeypatch, tmp_path):
++    SC, drawn = _road(tmp_path, painted, setting, monkeypatch)
++    script, voice = _row_film(); one = SC.choose(script, voice, [])      # this small film holds one scene: a second is stood beside it
++    monkeypatch.setattr(SC, "choose", lambda s, v, taken=(), **k: dict(one, scene=one["scene"] + len(taken)) if len(taken) < 2 else None)
++    asked = []
++    def report(plans, *a, **k):
++        asked.append(plans); return ["shot 1: storm_stand is outside the phone picture"] if len(asked) == 1 else []
++    monkeypatch.setattr(PC, "report", report)
++    got = SC.run(LID, NOW)
++    assert got["ok"], got
++    assert len(asked) == 2 and len(drawn) == 1 and drawn[0] is asked[1]
++    made = SC._state(LID)["made"]
++    assert len(made) == 2 and made[0]["failed"].startswith("upright") and not made[1].get("failed") and made[0]["scene"] != made[1]["scene"], made
++    assert not [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"upright|{LID}"]
++
++
++def test_no_scene_that_holds_everybody_means_no_short_and_he_is_told(painted, setting, monkeypatch, tmp_path):
++    SC, drawn = _road(tmp_path, painted, setting, monkeypatch)
++    monkeypatch.setattr(PC, "report", lambda plans, *a, **k: ["shot 1: storm_stand is outside the phone picture"])
++    said = []; real = SC.log
++    monkeypatch.setattr(SC, "log", lambda m, lv="INFO", *a, **k: said.append(m) or real(m, lv, *a, **k))
++    words = []; monkeypatch.setattr(SC, "hook_words", lambda *a, **k: words.append(a) or {"hook": "h", "title": "t"})
++    got = SC.run(LID, NOW)
++    assert not got["ok"] and not drawn and not words, (got, len(words))             # nothing drawn, no word paid for
++    assert not [r for r in core.store().rows("Specials") if r.get("kind") == "short"]
++    (card,) = [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"upright|{LID}"]
++    assert "phone" in card["text"] and "shot 1" not in card["text"] and "storm_stand" not in card["text"], card["text"]
++    assert any("phone picture" in m for m in said), said
++    before = len(SC._state(LID)["made"])
++    SC.run(LID, NOW + dt.timedelta(hours=2))
++    assert len(SC._state(LID)["made"]) == before and SC.due(NOW + dt.timedelta(hours=2)) != LID
++
++
++# ------------------------------------------------------------------ every painted film shows its number
++def test_every_painted_film_shows_how_many_upright_shots_are_faulty(u1, monkeypatch, tmp_path, setting):
++    folder, fields, pp = u1
++    shot, plan = shot_of("hit", pp)
++    gone = copy.deepcopy(shot); gone["layers"] = [PLACE, _alive("keeper_stand", at="left"), _alive("nobody_painted", at="right")]
++    script = {"painted": {"fields": fields, "shots": [shot, gone], "plans": [plan, None]}}
++    for name in os.listdir(folder):
++        import shutil; shutil.copy(os.path.join(folder, name), tmp_path / name)
++    fields2 = dict(fields, nobody_painted={"pic": "no_such.png"}); script["painted"]["fields"] = fields2
++    said = []; monkeypatch.setattr(PF, "log", lambda m, lv="INFO", *a, **k: said.append(m))
++    monkeypatch.setattr(PF, "segments", lambda s, v: [{"shot": 0}])
++    monkeypatch.setattr(PF, "files", lambda s, v: ["a.mp4"])
++    monkeypatch.setattr(PF, "_voice_data", lambda wd, v: {})
++    monkeypatch.setattr(PF, "_draw_with_fallback", lambda seg, dest, *a: _testsrc(3, 30, dest) and "")
++    PF.film(None, script, {"seconds": 6.0}, str(tmp_path))
++    assert script["painted"]["upright_faulty"] == 1
++    assert any("1 of 2 upright shots" in m for m in said), said
++
++
++@pytest.mark.parametrize("kind", ["hit", "doer_and_giant", "crowd", "pair", "word_that_lands", "chase", "throw"])
++def test_no_eye_of_anybody_is_behind_somebody_else(u1, kind):
++    got, shot, fields, folder = _composed(u1, kind)
++    P = got[0]; movers = [i for i, L in enumerate(P["layers"]) if "piece" not in L and not (L.get("near", 1) == 0 and "pic" in L)]
++    def of(keep): return frame(dict(P, layers=[L for i, L in enumerate(P["layers"]) if i not in movers or i in keep]), folder)
++    empty, full = of(()), of(movers)
++    eyes_ink = lambda img: (img.astype(int).max(axis=2) < 40) & _mask(img, empty)      # the pupils: near black
++    for i in movers:
++        pic = str(P["layers"][i].get("pic") or P["layers"][i]["poses"][0]["pic"])
++        if "lantern" in pic: continue
++        alone = of((i,)); ys, xs = np.where(_mask(alone, empty))
++        head = np.zeros(alone.shape[:2], bool); head[ys.min():ys.min() + int((xs.max() - xs.min()) * .9), xs.min():xs.max() + 1] = True
++        if P["layers"][i].get("towers"):      # its arms are wide: its head is where its face's colour is
++            gy, gx = np.where(np.abs(alone.astype(int) - np.array(GIANT[::-1])).sum(axis=2) < 60)
++            head[:] = False; head[gy.min():gy.max() + 1, gx.min():gx.max() + 1] = True
++        ink = (alone.astype(int).max(axis=2) < 25) & head
++        if ink.sum() < 50: continue
++        kept = (ink & (full.astype(int).max(axis=2) < 40)).sum() / ink.sum()
++        assert kept >= .97, (kind, os.path.basename(pic), "eyes hidden", kept)
++
++
++def test_a_painting_that_was_not_fetched_refuses_no_scene(painted, setting, monkeypatch, tmp_path):
++    from whatifs import setfilm as SF
++    SC, drawn = _road(tmp_path, painted, setting, monkeypatch)
++    kept = str(tmp_path / "long")
++    SF._store({"id": LID}, "film", kept, ["film.mp4", "place_wide.png"])      # the Drive gave no painting of anybody back this time
++    got = SC.run(LID, NOW)
++    st = SC._state(LID)
++    assert not got["ok"] and not drawn and not st["no"] and not st["made"] and st["now"]["tries"] == 1, (got, st)
++    assert "shot " in got["why"] and "keeper_stand" in got["why"], got["why"]
++    assert not [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"upright|{LID}"]
++
++
++def test_two_scenes_put_aside_do_not_hide_the_film_from_the_next_visit(painted, setting, monkeypatch, tmp_path):
++    SC, _drawn = _road(tmp_path, painted, setting, monkeypatch)
++    SC._keep(LID, {"made": [{"ep": "SHx", "scene": k, "failed": "upright: somebody would be outside the phone picture"} for k in (7, 8)], "now": None, "plan": [], "no": ""}, NOW)
++    assert SC.due(NOW) == LID
++
++
++# ------------------------------------------------------------------ U1b: staged, not stacked
++def _staged(u1, kind):
++    """The kind over the painted place with a ground: (plans, shot, fields, folder, frame, the empty place, its horizon)."""
++    folder, fields, pp = u1
++    shot, _plan = shot_of(kind, pp)
++    shot["layers"] = [{"place": "place_wide"} if L == PLACE else L for L in shot["layers"]]
++    got = PC.upright([PP.plan(shot, pp)], [shot], fields, 0, 1, folder=folder)
++    empty = frame(dict(got[0], layers=[L for L in got[0]["layers"] if "pic" in L and L.get("near", 1) == 0]), folder)
++    column = empty[:, 30].astype(int)
++    horizon = next(y for y in range(700, 1900) if column[y][1] > column[y][0] + 15)      # where the ground's green begins
++    return got, shot, fields, folder, frame(got[0], folder), empty, horizon
++
++
++def _extent(got, folder, empty, name):
++    """One being's own pixels on the place alone: (x0, y0, x1, y1)."""
++    P = got[0]
++    L = next(L for L in P["layers"] if name in str(L.get("pic") or (L.get("poses") or [{}])[0].get("pic")))
++    ys, xs = np.where(_mask(frame(dict(P, layers=[P["layers"][0], L]), folder), empty))
++    return int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())
++
++
++@pytest.mark.parametrize("kind", ["doer_and_giant", "crowd"])
++def test_the_mighty_one_stands_on_the_ground_behind_the_small_one(u1, kind):
++    got, shot, fields, folder, img, empty, horizon = _staged(u1, kind)
++    g, k = _extent(got, folder, empty, "giant"), _extent(got, folder, empty, "keeper")
++    assert g[3] >= horizon, ("the giant floats", g, horizon)
++    head = blob(img, GIANT)
++    assert head[2] - head[0] >= 2 * 190, ("small as a doll: U1 drew this head 190 wide", head)
++    assert head[0] >= LEFT and head[2] <= RIGHT and head[1] >= 0 and head[1] < H / 3, head
++    assert k[3] - k[1] >= .2 * H and k[0] >= LEFT - 2 and k[2] <= RIGHT + 2 and horizon <= k[3] <= FOOT + 12, ("the small one", k)
++    assert k[1] >= head[3], ("the small one covers the mighty face", k, head)
++    at = [i for i, L in enumerate(got[0]["layers"]) if "giant" in str(L.get("pic"))][0]
++    assert all(i > at for i, L in enumerate(got[0]["layers"]) if "keeper" in str(L.get("pic"))), "the giant stands behind"
++    assert (k[0] + k[2]) / 2 < W / 3, ("the small one stands at the side the giant looks to", k)      # in the wide picture he stands at the left
++    assert PC.report(got, [shot], fields, folder) == []
++
++
++@pytest.mark.parametrize("kind", ["throw", "chase"])
++def test_two_alike_both_stand_on_the_ground_near_and_far(u1, kind):
++    got, shot, fields, folder, img, empty, horizon = _staged(u1, kind)
++    near, far = _extent(got, folder, empty, "keeper"), _extent(got, folder, empty, "storm")
++    assert near[3] >= horizon and far[3] >= horizon, ("one of them floats", near, far, horizon)
++    assert near[3] - near[1] >= 1.4 * (far[3] - far[1]) and near[3] > far[3], ("no depth", near, far)
++    assert (near[0] + near[2]) / 2 < W / 2 < (far[0] + far[2]) / 2, ("not at two sides", near, far)
++    assert min(near[1], far[1]) <= H / 3, "more than a third of the screen is empty sky"
++    for x0, y0, x1, y1 in (near, far): assert x0 >= LEFT - 2 and x1 <= RIGHT + 2 and y1 <= FOOT + 12, (near, far)
++    if kind == "throw":
++        lantern = next(L for L in got[0]["layers"] if "lantern" in str(L.get("pic")))
++        xs = [k[1] * W for k in lantern["path"]]
++        assert (near[0] + near[2]) / 2 - 8 <= min(xs) and max(xs) <= (far[0] + far[2]) / 2 + 8, (xs, near, far)
++    assert PC.report(got, [shot], fields, folder) == []
++
++
++@pytest.mark.parametrize("kind", list(KINDS))
++def test_nobody_is_lost_in_any_of_the_pictures(u1, kind):
++    got, shot, fields, folder, *_rest = _staged(u1, kind)
++    assert PC.report(got, [shot], fields, folder) == [], PC.report(got, [shot], fields, folder)
++
++
++def test_a_mighty_one_that_acts_keeps_the_hand_that_acts(u1):
++    folder, fields, pp = u1
++    layers = [{"place": "place_wide"}, _alive("keeper_stand", "small", "left"), _poses("giant_stand", "giant_stand", "large", "right")]
++    shot = {"n": 1, "seconds": 3, "secs": 3, "layers": layers, "camera": "still", "words": "keeper"}
++    got = PC.upright([PP.plan(shot, pp)], [shot], fields, 0, 1, folder=folder)
++    empty = frame(dict(got[0], layers=got[0]["layers"][:1]), folder)
++    g, k = _extent(got, folder, empty, "giant"), _extent(got, folder, empty, "keeper")
++    assert [L.get("towers") for L in got[0]["layers"] if "poses" in L] == [-1], got[0]["layers"]
++    assert g[0] >= LEFT - 4 and g[3] > k[1] and PC.report(got, [shot], fields, folder) == [], (g, k)      # its left hand, toward the small one, is inside
++
++
++def test_where_depth_cannot_hold_everybody_they_are_laid_above_and_below_as_before(u1, monkeypatch):
++    monkeypatch.setattr(PC, "_behind", lambda *a, **k: False)
++    got, shot, fields, folder, img, *_rest = _staged(u1, "doer_and_giant")
++    assert got[0].get("apart") and not any(L.get("towers") for L in got[0]["layers"]) and PC.report(got, [shot], fields, folder) == []
++    assert blob(img, GIANT) and blob(img, SKIN)
+diff --git a/whatifs/paintcut.py b/whatifs/paintcut.py
+index 5043f0de..d84929c6 100644
+--- a/whatifs/paintcut.py
++++ b/whatifs/paintcut.py
+@@ -2,7 +2,7 @@
+ # upright(plans, shots, fields, first, last): plans/shots are a painted film's (script["painted"], a plan may be a list of cuts),
+ # fields is {name: {"pic", points}}, first/last are shot indices, last excluded. The return is new paintshot plans at 1080x1920, 30 fps.
+ from __future__ import annotations
+-import copy, os, subprocess
++import copy, os, re, subprocess
+ 
+ from whatifs import paintplan as _PP
+ from whatifs import paintshot as PS
+@@ -10,7 +10,12 @@ from whatifs.core import S
+ 
+ W, H, FPS = 1080, 1920, 30
+ TOP_S, LOW_S, SIDE_S = 220, 380, 90                    # rows/columns the story needs nothing in (the apps' own words stand there)
+-SAFE_X, SAFE_Y = (SIDE_S, W - SIDE_S), (TOP_S, H - LOW_S)
++# who matters stays whole inside: 6 of 100 free at both sides, nothing under 80 of 100 of the height nor in the right 12 of 100 (the apps' buttons)
++KEEP_L, KEEP_R, KEEP_FOOT = round(.06 * W), round(.88 * W), round(.80 * H)
++FOOT = 1490                                             # where a whole figure's feet are laid: the slow push takes them no lower than KEEP_FOOT
++SAFE_X, SAFE_Y = (SIDE_S, KEEP_R), (TOP_S, H - LOW_S)
++MIGHTY = re.compile(r"\b(giant|giantess|titan|colossus|god|goddess|dragon|monster|kraken|leviathan)\b", re.I)
++_DRY = False                                            # counting only: no picture is made finer
+ MID_X = (W // 3, 2 * W // 3)
+ FACE_Y = (0.22, 0.45)
+ WHOLE = (0.60, 0.80)
+@@ -195,7 +200,7 @@ def strongest(pic):
+ 
+ def _enlarge(path, factor):
+     """A picture made finer by the enlarger's way (storylarge where it runs, else a Lanczos sizing), by at most the factor asked; its own shape kept."""
+-    if factor <= 1.001 or not path or not os.path.exists(path): return path
++    if _DRY or factor <= 1.001 or not path or not os.path.exists(path): return path
+     folder, name = os.path.dirname(os.path.abspath(path)), os.path.basename(path)
+     stem, ext = os.path.splitext(name)
+     out = os.path.join(folder, f"{stem}.up{round(factor * 100)}{ext or '.png'}")
+@@ -330,7 +335,7 @@ def _descs(P, shot, fields, folder):
+         elif sl and "alive" in sl: kind, nm = "alive", str(sl.get("alive") or "")
+         else:
+             kind, nm = ("place" if not near else "alive"), name_of("", L.get("pic", ""))
+-        if isinstance(L.get("path"), list): kind = "thing"      # what crosses the picture itself is seated by its way, a being too
++        if isinstance(L.get("path"), list) and not L.get("pan"): kind = "thing"      # what crosses the picture itself is seated by its way, a being too
+         nm = name_of("", L.get("pic", "")) or nm      # the plan's own picture names the field, whatever order the layers stand in
+         pic = _resolve((_field(fields, nm).get("pic") if nm else "") or L.get("pic", ""), folder)
+         ground = "green" if L.get("green") else "magenta" if L.get("magenta") else _field(fields, nm).get("ground")
+@@ -458,6 +463,12 @@ def _clamp_at(obj, width_share=True):
+         for v in obj: _clamp_at(v, width_share)
+ 
+ 
++def _half(d, h_px):
++    """Half the width of a whole figure drawn h_px high."""
++    x0, y0, x1, y1 = d["info"]["bbox"]
++    return (x1 - x0) * h_px / max(1, y1 - y0) / 2
++
++
+ # ------------------------------------------------------------------ geometry
+ def _living_set(L, d, desired_xy, f, at, zmid):
+     info = d["info"]; near = _num(L.get("near"), .6)
+@@ -477,16 +488,16 @@ def _whole_target(d, centre_x, eye_share=0.30):
+     for share in (eye_share, .27, .25, .23, .22):
+         s = _clamp((1480 - share * H) / ((1 - rel) * H), WHOLE[0], .78)
+         cand_h, cand_f = s * H, share * H + (1 - rel) * s * H
+-        if cand_f <= 1520: h_px, feet = cand_h, cand_f; break
++        if cand_f <= FOOT: h_px, feet = cand_h, cand_f; break
+     if h_px is None:
+         h_px = WHOLE[0] * H; feet = .22 * H + (1 - rel) * h_px
+     if d.get("speaks"):
+         head_at = info["head_w"] * h_px / bh
+         if head_at < SPEAK_W * W:
+-            s2 = min(WHOLE[1], (h_px / H) * (SPEAK_W * W) / max(1.0, head_at))
++            s2 = min(WHOLE[1], (h_px / H) * (SPEAK_W * W) / max(1.0, head_at), (FOOT - FACE_Y[0] * H) / ((1 - rel) * H))
+             if s2 * H > h_px:
+                 h_px = s2 * H
+-                feet = min(1520, .22 * H + (1 - rel) * h_px)
++                feet = min(FOOT, .22 * H + (1 - rel) * h_px)
+                 if feet - (1 - rel) * h_px < FACE_Y[0] * H: feet = FACE_Y[0] * H + (1 - rel) * h_px
+     return h_px, feet, feet - (1 - rel) * h_px
+ 
+@@ -544,7 +555,7 @@ def _poses_set(L, d, target, at, zmid):
+         dx = orig[0] - first_to[0]                       # sideways travel becomes down/up by the same share
+         foot = _pt(q.get("foot")) or [.5, .97]
+         foot_screen_x = target[3] + (foot[0] * info["w"] - (info["bbox"][0] + info["bbox"][2]) / 2) * f
+-        new_y = _clamp(feet + dx * H, h_px + TOP_S + 10, H - LOW_S)
++        new_y = _clamp(feet + dx * H, h_px + TOP_S + 10, FOOT + 10)
+         q["to"] = [round(foot_screen_x / W, 5), round(new_y / H, 5)]
+ 
+ 
+@@ -616,7 +627,7 @@ def _force_set(L, d, fields, folder):
+             if str(L.get("end") or "") == "at us":
+                 x, y = .5, .5
+             else:
+-                x = _clamp(q[0], SIDE_S / W, 1 - SIDE_S / W)
++                x = _clamp(q[0], SIDE_S / W, KEEP_R / W)
+                 y = _clamp(q[1], TOP_S / H, 1 - LOW_S / H)
+             pts.append([round(x, 5), round(y, 5), round(_clamp(size * .8, .01, 1.0), 5)])
+         if pts: L["path"] = pts
+@@ -653,6 +664,7 @@ def _transform(P0, shot, fields, folder):
+             targets[prim] = ("face", centre_x, .32 * H, .58 * W if pd.get("speaks") else .50 * W)
+         else:
+             h_px, feet, ey = _whole_target(pd, centre_x)
++            if len(beings) > 1: centre_x = _clamp(80 + 1.05 * _half(pd, h_px), centre_x, 540)
+             targets[prim] = ("whole", centre_x, h_px, feet, ey)
+         prim_eye = (targets[prim][1], targets[prim][2] if targets[prim][0] == "face" else targets[prim][4])
+         prim_h = targets[prim][3] if targets[prim][0] == "face" else targets[prim][2]
+@@ -664,7 +676,8 @@ def _transform(P0, shot, fields, folder):
+                 targets[i] = ("face", cx, _clamp(prim_eye[1] - 120, 430, 700), .30 * W)
+             else:
+                 h_px = _clamp(.42 * prim_h, .26 * H, .38 * H)
+-                feet = _clamp(prim_feet - .38 * prim_h - k * 60, h_px + TOP_S + 15, H - LOW_S)
++                feet = _clamp(prim_feet - .38 * prim_h - k * 60, h_px + TOP_S + 15, FOOT)
++                half = 1.05 * _half(d, h_px); cx = _clamp(cx, KEEP_L + half, max(KEEP_L + half, KEEP_R - half))
+                 targets[i] = ("whole", cx, h_px, feet, feet - (1 - d.get("eye_rel", .18)) * h_px)
+             d["plan"]["near"] = min(_num(d["plan"].get("near"), .5), .35)          # far, behind the first
+         if len(beings) > 1: pd["plan"]["near"] = max(_num(pd["plan"].get("near"), .6), .5)
+@@ -761,14 +774,17 @@ def boxes(plan, shot, fields, folder=None):
+     return [_measure(d, at, _zmid(cam)) for d in descs if d["kind"] in ("alive", "face", "poses", "thing")]
+ 
+ 
+-def report(plans, shots, fields, folder=None):
+-    """Laws 1 and 3 as sentences, [] when they hold: the speaking/acting being in the middle third with its face at 22-45 of 100 and
+-    a whole figure at 60-80 of 100, and nothing that lands or flies outside the middle (rows 220 and 1540 kept)."""
++def report(plans, shots, fields, folder=None, only_lost=False):
++    """[] when every upright plan holds. First the sentences that lose somebody (_lost: everybody who matters whole inside the picture, nobody hidden, nobody missing,
++    a wide moment seen from end to end); only_lost stops there, and only these keep a Short from being drawn. Then the older laws of the first being (middle third, face at
++    22-45 of 100, a whole figure 60-80 of 100) and of what lands or flies; a shot laid above and below is not held to these."""
+     faults = []
+     shots = shots or []
+     for i, P in enumerate(plans or []):
+-        shot = shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}
+         if not isinstance(P, dict): faults.append(f"shot {i + 1}: no plan"); continue
++        shot = P.get("seen") if isinstance(P.get("seen"), dict) else shots[i] if i < len(shots) and isinstance(shots[i], dict) else {}
++        faults += [f"shot {i + 1}: {why}" for why in _lost(P, shot, fields or {}, folder)]
++        if only_lost or P.get("apart"): continue
+         descs = _descs(P, shot, fields or {}, folder)
+         cam = _cam(P, shot); at = _pt(cam.get("at")) or [.5, .5]; zmid = _zmid(cam)
+         prim = _primary(descs)
+@@ -790,6 +806,539 @@ def report(plans, shots, fields, folder=None):
+     return faults
+ 
+ 
++# ------------------------------------------------------------------ everybody who matters
++def _base(pic): return re.sub(r"\.up\d+(?=\.\w+$)", "", os.path.basename(str(pic or "")))
++
++
++def _pics_in(node, out):
++    if isinstance(node, dict):
++        if isinstance(node.get("pic"), str): out.add(_base(node["pic"]))
++        for v in node.values(): _pics_in(v, out)
++    elif isinstance(node, list):
++        for v in node: _pics_in(v, out)
++    return out
++
++
++def _named(shot, fields):
++    """[(field, its picture, kind)] of every being and thing the shot's own layers name."""
++    out = []
++    for L in (shot or {}).get("layers") or []:
++        if not isinstance(L, dict): continue
++        got = [(k, L[k]) for k in ("alive", "face", "thing") if isinstance(L.get(k), str)]
++        if isinstance(L.get("carries"), str): got.append(("thing", L["carries"]))
++        if isinstance(L.get("poses"), list) and L["poses"]: got.append(("poses", str(L["poses"][0])))
++        out += [(name, _base(_field(fields, name).get("pic", "")), kind) for kind, name in got]
++    return [x for x in out if x[1]]
++
++
++def _aligned(P, shot, fields):
++    """The shot with its layers in the order of this plan's layers, each matched by its painting: composing puts the first being in front, and a layer read by its place in
++    the list would take another one's name."""
++    left = [L for L in (shot or {}).get("layers") or [] if isinstance(L, dict)]
++    out = []
++    for L in P.get("layers") or []:
++        pics = _pics_in(L, set())
++        key = next((k for k in ("piece", "force", "poses", "change") if isinstance(L, dict) and k in L), None)
++        def mine(x):
++            if key == "poses": return bool(isinstance(x.get("poses"), list) and x["poses"] and _base(_field(fields, str(x["poses"][0])).get("pic", "")) in pics)      # two posing beings: each by his own painting
++            if key: return key in x
++            names = [x[k] for k in ("place", "alive", "face", "thing", "carries") if isinstance(x.get(k), str)]
++            return any(_base(_field(fields, n).get("pic", "")) in pics for n in names)
++        got = next((x for x in left if mine(x)), None)
++        if got is not None: left.remove(got)
++        elif key == "poses": got = {"poses": []}
++        elif key: got = {key: L[key]}
++        else: got = {"place": ""} if not L.get("near") else {"alive": ""}
++        out.append(got)
++    return dict(shot or {}, layers=out)
++
++
++def _who(wide, shot, fields, folder):
++    """Who matters in this view: the beings and things the film's own wide plan shows (who does, who is hit, the acting hand or thing); without a plan, the ones the shot names."""
++    if isinstance(wide, dict):
++        got = [(d["name"] or _base(d["pic"]), _base(d["pic"]), d["kind"]) for d in _descs(wide, shot, fields, folder) if d["kind"] in ("alive", "face", "poses", "thing") and d["pic"]]
++        if got: return got
++    return _named(shot, fields)
++
++
++def _views_of_box(P, cam, near, box):
++    """A box of the picture as the camera shows it at its start, middle and end."""
++    out = []
++    secs = _num(P.get("secs"), 3.0)
++    for u in (.05, .5, .95):
++        if isinstance(cam.get("keys"), list) and cam["keys"]:
++            cx, cy, z = [float(v) for v in _PP.PL.cam_at(cam, u * secs)[:3]]
++            out.append(tuple((v - (cx if i % 2 == 0 else cy) * (W if i % 2 == 0 else H)) * z + (W if i % 2 == 0 else H) / 2 for i, v in enumerate(box)))
++        else:
++            a, b = (cam.get("push") or [1, 1])[:2]; z = a + (b - a) * u; k = 1 + (z - 1) * (.45 + near); at = _pt(cam.get("at")) or [.5, .5]
++            out.append(tuple(at[i % 2] * (W if i % 2 == 0 else H) + (v - at[i % 2] * (W if i % 2 == 0 else H)) * k for i, v in enumerate(box)))
++    return out
++
++
++def _seen_boxes(P, d):
++    """[(whole box, face box)] of one being or thing on the upright screen, before the camera: one a pose, one a way's end."""
++    L = d["plan"]; info = d["info"]
++    if d["kind"] == "thing" and isinstance(L.get("path"), list):
++        K = L["path"]; lands = 0 <= K[-1][1] <= 1 and 0 <= K[-1][2] <= 1
++        k = K[-1] if lands else K[len(K) // 2]
++        if not lands and len(K) == 2: k = [0] + [(K[0][j] + K[1][j]) / 2 for j in (1, 2, 3)]
++        x0, y0, x1, y1 = info["bbox"]; f = k[3] * H / max(1, info["h"]); cx, cy = k[1] * W, k[2] * H
++        box = (cx + (x0 - info["w"] / 2) * f, cy + (y0 - info["h"] / 2) * f, cx + (x1 - info["w"] / 2) * f, cy + (y1 - info["h"] / 2) * f)
++        return [(box, box)]
++    if d["kind"] == "poses":
++        out = []
++        for q in [q for q in L.get("poses") or [] if isinstance(q, dict)]:
++            pic = q.get("pic", ""); pic = pic if os.path.exists(str(pic)) else d["pic"] if _base(pic) == _base(d["pic"]) else os.path.join(os.path.dirname(d["pic"]), os.path.basename(str(pic)))
++            qi = _info(pic, "green" if q.get("green") else "magenta" if q.get("magenta") else None) if os.path.exists(pic) else info
++            f = _num(q.get("size"), .7) * H / max(1, qi["h"]); to = _pt(q.get("to")) or [.5, .92]; foot = _pt(q.get("foot")) or [.5, .97]
++            fx, fy = foot[0] * qi["w"], foot[1] * qi["h"]; x0, y0, x1, y1 = qi["bbox"]
++            box = (to[0] * W + (x0 - fx) * f, to[1] * H + (y0 - fy) * f, to[0] * W + (x1 - fx) * f, to[1] * H + (y1 - fy) * f)
++            mid = (box[0] + box[2]) / 2; hw = qi["head_w"] * f / 2
++            out.append((box, _face_of(d, box) if L.get("towers") else (mid - hw, box[1], mid + hw, box[1] + 2 * hw)))
++        return out
++    m = _measure(d, _pt((P.get("cam") or {}).get("at")) or [.5, .5], 1.0)
++    if L.get("towers"): return [(m["bbox"], _face_of(d, m["bbox"]))]
++    hw = m["head_w"] / 2; ex, ey = m["eyes"]
++    return [(m["bbox"], (ex - hw, m["bbox"][1], ex + hw, ey + 1.2 * hw))]
++
++
++def _face_of(d, box):
++    """The face of a being that stands behind: by the run of its head at the eyes, placed in its box on the screen."""
++    a0, b0, a1, _b1 = d["info"]["bbox"]; ex, ey = d["eyes_share"]; run, top = _head(d); f = (box[2] - box[0]) / max(1, a1 - a0)
++    x, y = box[0] + (ex - a0) * f, box[1] + (ey - b0) * f
++    return (x - run * f / 2, box[1] + (top - b0) * f, x + run * f / 2, y + .6 * run * f)
++
++
++def _lost(P, shot, fields, folder):
++    """Who this upright view loses, one plain sentence each; [] when everybody who matters is whole in it."""
++    descs = _descs(P, shot, fields, folder); cam = _cam(P, shot); out = []
++    there = _pics_in(P.get("layers"), set())
++    who = P.get("who") if isinstance(P.get("who"), list) else _named(shot, fields)
++    out += [f"{name} is not in the picture" for name, pic, _kind in who if pic not in there]
++    if any(isinstance(L, dict) and "force" in L for L in shot.get("layers") or []) and not any(d["kind"] == "force" for d in descs):
++        out.append("the force is not in the picture")
++    things = [d for d in descs if d["kind"] in ("alive", "face", "poses", "thing") and d["pic"]]
++    close = len(things) == 1 and things[0]["kind"] == "face"      # a deliberate close look at one face, the shot naming one being only
++    faces = []
++    for d in things:
++        near = _num(d["plan"].get("near"), .6); got = _seen_boxes(P, d); name = d["name"] or _base(d["pic"])
++        for whole, face in got:
++            if close:
++                ex, ey = _views_of_box(P, cam, near, _measure(d, [.5, .5], 1.0)["eyes"] * 2)[1][:2]
++                if not (KEEP_L <= ex <= KEEP_R and 0 <= ey <= KEEP_FOOT): out.append(f"{name} is outside the picture")
++                continue
++            tower = d["plan"].get("towers")      # it stands behind: its face is held, and the hand that acts; legs and an idle arm may leave
++            box = face if d["kind"] == "face" or tower else whole
++            if tower and d["kind"] == "poses":
++                tip = _reach(d, tower) * (whole[2] - whole[0]) / max(1, d["info"]["bbox"][2] - d["info"]["bbox"][0])
++                x = (face[0] + face[2]) / 2 + tower * tip
++                if not KEEP_L - 3 <= x <= KEEP_R + 3: out.append(f"{name} is outside the picture or cut")
++            if any(v[0] < KEEP_L - 3 or v[2] > KEEP_R + 3 or v[3] > KEEP_FOOT + 3 or v[1] < -3 for v in _views_of_box(P, cam, near, box)):
++                out.append(f"{name} is outside the picture or cut")
++        if got:
++            order = next(i for i, L in enumerate(P["layers"]) if L is d["plan"])
++            faces.append((order, name, d["kind"], _views_of_box(P, cam, near, got[0][0])[1], _views_of_box(P, cam, near, got[0][1])[1]))
++    for i, name, what, _whole, face in faces:
++        fw, fh = face[2] - face[0], face[3] - face[1]      # of a face, what must stay seen: its eyes and mouth
++        core = face if what == "thing" else (face[0] + .12 * fw, face[1] + .3 * fh, face[2] - .12 * fw, face[3] - .1 * fh)
++        area = max(1.0, (core[2] - core[0]) * (core[3] - core[1]))
++        covered = lambda b: max(0.0, min(core[2], b[2]) - max(core[0], b[0])) * max(0.0, min(core[3], b[3]) - max(core[1], b[1])) / area
++        for j, _other, kind, whole, over in faces:
++            if j <= i or kind == "thing": continue
++            trunk = (whole[0] + .15 * (whole[2] - whole[0]), over[3], whole[2] - .15 * (whole[2] - whole[0]), whole[3])      # its head, and its body under the head
++            if max(covered(over), covered(trunk)) > (.45 if what == "thing" else .08):
++                out.append(f"{name} is hidden" if what == "thing" else f"the face of {name} is hidden"); break
++    for d in descs:
++        if d["kind"] == "force" and isinstance(d["plan"].get("path"), list) and d["plan"]["path"] and str(d["plan"].get("end") or "") != "at us":
++            x, y = d["plan"]["path"][-1][:2]
++            if not (KEEP_L / W - .003 <= x <= KEEP_R / W + .003 and y <= KEEP_FOOT / H + .003): out.append("the force ends outside the picture")
++        if d["kind"] == "place" and _field(fields, d["name"]).get("moment") and _wide(d["pic"]):
++            K = d["plan"].get("path") if d["plan"].get("pan") else None
++            half = _wide(d["pic"]) / 2
++            moving = [(p, q) for p, q in zip(K or [], (K or [])[1:]) if abs(q[1] - p[1]) > 1e-6]
++            if not K or max(k[1] for k in K) * W - half > 1 or min(k[1] for k in K) * W + half < W - 1 or sum(q[0] - p[0] for p, q in moving) > .6 + 1e-6:
++                out.append("a wide painted moment is seen through a narrow window")
++    return list(dict.fromkeys(out))
++
++
++def _wide(pic):
++    """How many points wide a picture stands at the frame's height, when that is more than the frame holds; else 0."""
++    if not pic or not os.path.exists(pic): return 0.0
++    info = _info(pic); w = info["w"] * H / max(1, info["h"]) * 1.004
++    return w if w > 1.15 * W else 0.0
++
++
++def _pan(P, shot, fields, folder):
++    """A wide painted moment (one picture with several people) that does not fit: the view goes from the doer to the one who is hit, one move of at most 0.6 s."""
++    for d in _descs(P, shot, fields, folder):
++        if d["kind"] != "place" or d["plan"].get("pan") or not _field(fields, d["name"]).get("moment") or not _wide(d["pic"]): continue
++        L = d["plan"]; secs = float(P.get("secs") or 3.0); w = _wide(d["pic"])
++        hit_t, hit_at = None, None
++        for h in shot.get("hits") or []:
++            t, at = _hit_time_point(h)
++            if t is not None and hit_t is None: hit_t = t - _num(shot.get("t0"), _num(shot.get("start"), 0.0)) if t > secs else t
++            if at and hit_at is None: hit_at = at
++        left, right = w / 2 / W, (W - w / 2) / W      # the picture's middle when its left end, its right end, fills the frame
++        a, b = (right, left) if hit_at and hit_at[0] < .5 else (left, right)
++        move = min(.6, .6 * secs); at = hit_t if hit_t is not None and 0 < hit_t <= secs else secs / 2 + move / 2
++        t0 = _clamp(at - move, .1 * secs, max(.1 * secs, secs - move - .05))
++        pic = L["pic"]
++        L.clear(); L.update(pic=pic, near=0, fields=[], pin=[.5, .5], pan=True,
++                            path=[[0.0, a, .5, 1.004, 0.0], [round(t0, 3), a, .5, 1.004, 0.0], [round(t0 + move, 3), b, .5, 1.004, 0.0], [secs, b, .5, 1.004, 0.0]])
++        P["cam"] = {"push": [1.0, 1.0]}
++    return P
++
++
++def _tall_in(d, ow=1920, oh=1080):
++    """How much of the wide picture's height the film gave a whole being (0 for a face or a thing: their size says nothing of theirs)."""
++    L = d["plan"]; info = d["info"]; bh = info["bbox"][3] - info["bbox"][1]
++    if d["kind"] == "poses":
++        q = next((q for q in L.get("poses") or [] if isinstance(q, dict)), {})
++        return _num(q.get("size"), .7) * bh / max(1, info["h"])
++    if d["kind"] == "alive": return _num(L.get("size"), 1) * max(ow / info["w"], oh / info["h"]) * bh / oh
++    return 0.0
++
++
++def _ranks(wide, shot, fields, folder):
++    """{picture: (mighty by name, its height in the wide picture)} of the beings: who fills the top when they cannot stand side by side."""
++    out = {}
++    if isinstance(wide, dict):
++        for d in _descs(wide, shot, fields, folder):
++            if d["kind"] in ("alive", "face", "poses") and d["pic"]:
++                out[_base(d["pic"])] = (bool(MIGHTY.search(str(d["name"]).replace("_", " "))), _tall_in(d))
++    for name, pic, _kind in _named(shot, fields):
++        out.setdefault(pic, (bool(MIGHTY.search(name.replace("_", " "))), 0.0))
++    return out
++
++
++def _shrunk(P, shot, fields, folder, ranks):
++    """True when the upright view draws the one the film made bigger or mightier smaller than the other."""
++    got = []
++    for d in _descs(P, shot, fields, folder):
++        if d["kind"] in ("alive", "poses") and d["pic"] and _base(d["pic"]) in ranks:
++            box = _seen_boxes(P, d)
++            if box: got.append((ranks[_base(d["pic"])], box[0][0][3] - box[0][0][1]))
++    return any((ra[1] >= 1.3 * rb[1] > 0 or (ra[0] and not rb[0] and ra[1] >= rb[1])) and ha < hb for ra, ha in got for rb, hb in got)
++
++
++def _parts(d):
++    """[(pose, its picture's measure, its box from its own foot point, in its own pixels)] of a being in poses."""
++    out = []
++    for q in [q for q in d["plan"].get("poses") or [] if isinstance(q, dict)]:
++        pic = str(q.get("pic", "")); pic = pic if os.path.exists(pic) else os.path.join(os.path.dirname(d["pic"]), os.path.basename(pic))
++        qi = _info(pic, "green" if q.get("green") else "magenta" if q.get("magenta") else None) if os.path.exists(pic) else d["info"]
++        foot = _pt(q.get("foot")) or [.5, .97]; fx, fy = foot[0] * qi["w"], foot[1] * qi["h"]; a0, b0, a1, b1 = qi["bbox"]
++        out.append((q, qi, (a0 - fx, b0 - fy, a1 - fx, b1 - fy)))
++    return out
++
++
++def _span(d):
++    """(width, height) in picture pixels of a being, all its poses together."""
++    if d["kind"] == "poses" and (got := _parts(d)):
++        return max(r[2] for *_x, r in got) - min(r[0] for *_x, r in got), max(r[3] for *_x, r in got) - min(r[1] for *_x, r in got)
++    x0, y0, x1, y1 = d["info"]["bbox"]
++    return x1 - x0, y1 - y0
++
++
++def _fit(d, x0, y0, x1, y1, top_h=None):
++    """One being laid as large as the region takes it, standing on its lower edge in its middle. -> its height on the screen."""
++    L = d["plan"]; info = d["info"]; rx, rw, rh = (x0 + x1) / 2, x1 - x0, y1 - y0
++    if d["kind"] == "poses":
++        parts = _parts(d)
++        if not parts: return None
++        ux0, uy0 = min(r[0] for *_x, r in parts), min(r[1] for *_x, r in parts); ux1, uy1 = max(r[2] for *_x, r in parts), max(r[3] for *_x, r in parts)
++        f = min(rw / max(1, ux1 - ux0), rh / max(1, uy1 - uy0), top_h / max(1, uy1 - uy0) if top_h else 1e9)
++        for q, qi, _r in parts:
++            q["size"] = f * qi["h"] / H; q["to"] = [(rx - (ux0 + ux1) / 2 * f) / W, (y1 - uy1 * f) / H]
++        L.pop("stride", None)
++        return (uy1 - uy0) * f
++    a0, b0, a1, b1 = info["bbox"]; ex, ey = d["eyes_share"]
++    if d["kind"] == "face": hw = info["head_w"] / 2; box = (ex - hw, b0, ex + hw, min(b1, ey + 1.2 * hw))
++    else: box = info["bbox"]
++    f = min(rw / max(1, box[2] - box[0]), rh / max(1, box[3] - box[1]), top_h / max(1, box[3] - box[1]) if top_h else 1e9)
++    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
++    anchor = (ex, ey) if d["kind"] in ("alive", "face") else ((a0 + a1) / 2, (b0 + b1) / 2)
++    _living_set(L, d, (rx + (anchor[0] - cx) * f, y1 - (box[3] - box[1]) * f / 2 + (anchor[1] - cy) * f), f, [.5, .5], 1.0)
++    return (box[3] - box[1]) * f
++
++
++# ------------------------------------------------------------------ staged: on the ground, in depth
++def _head(d):
++    """(width of the head, its top row) in picture pixels: the run of the figure at its eyes, so arms spread wide are no head."""
++    info = d["info"]; ex, ey = d["eyes_share"]; top, run = info["bbox"][1], info["head_w"]
++    try:
++        import numpy as np
++        from PIL import Image
++        with Image.open(d["pic"]) as im: a = np.array(im.convert("RGBA"))
++        if a[:, :, 3].min() < 250: mask = a[:, :, 3] > 96
++        else:
++            r, g, b = (a[:, :, i].astype(float) for i in range(3)); ground = (d.get("field") or {}).get("ground")
++            mask = ((np.minimum(r, b) - g) if ground == "magenta" else (g - np.maximum(r, b))) <= 28
++        row = mask[int(_clamp(ey, 0, mask.shape[0] - 1))]; x = int(_clamp(ex, 0, mask.shape[1] - 1))
++        if row[x]:
++            gaps = np.where(~row)[0]
++            left, right = gaps[gaps < x], gaps[gaps > x]
++            run = (right[0] if len(right) else len(row)) - (left[-1] + 1 if len(left) else 0)
++        rows = np.where(mask[:, x])[0]
++        if len(rows): top = int(rows[0])
++    except Exception:
++        pass
++    return max(1, min(run, info["head_w"])), top
++
++
++def _reach(d, side):
++    """How far, in picture pixels from the eyes, the figure reaches to one side above its lowest third: the acting hand on that side."""
++    try:
++        import numpy as np
++        from PIL import Image
++        info = d["info"]; y0, y1 = info["bbox"][1], info["bbox"][3]; ex = d["eyes_share"][0]; far = 0.0
++        for q, qi, _r in _parts(d):
++            pic = str(q.get("pic", "")); pic = pic if os.path.exists(pic) else os.path.join(os.path.dirname(d["pic"]), os.path.basename(pic))
++            with Image.open(pic) as im: a = np.array(im.convert("RGBA"))[:, :, 3]
++            a0, b0, a1, b1 = qi["bbox"]; cut = a[b0:b0 + max(1, (b1 - b0) * 2 // 3), a0:a1] > 96
++            xs = np.where(cut.any(axis=0))[0]
++            if not len(xs): continue
++            tip = a0 + (xs.max() if side > 0 else xs.min()); mid = (a0 + a1) / 2 + (ex - (info["bbox"][0] + info["bbox"][2]) / 2)
++            far = max(far, (tip - mid) * side)
++        return far
++    except Exception:
++        x0, _y0, x1, _y1 = d["info"]["bbox"]
++        return (x1 - x0) / 2
++
++
++def _wide_x(wide, shot, fields, folder):
++    """{picture: where the being stands in the wide picture, -.5 to .5}: who looks or strikes which way."""
++    out = {}
++    if isinstance(wide, dict):
++        for d in _descs(wide, shot, fields, folder):
++            L = d["plan"]
++            if d["kind"] == "poses":
++                to = _pt(next((q for q in L.get("poses") or [] if isinstance(q, dict)), {}).get("to"))
++                if to: out[_base(d["pic"])] = to[0] - .5
++            elif d["kind"] == "alive": out[_base(d["pic"])] = _num((L.get("shift") or [0, 0])[0], 0.0)
++    return out
++
++
++def _horizon(P, folder):
++    """The row of the upright place where its ground begins: the strongest level edge of its middle; .66 of the height where none shows."""
++    try:
++        import numpy as np
++        from PIL import Image
++        L = next(L for L in P["layers"] if isinstance(L, dict) and isinstance(L.get("pic"), str) and not L.get("near"))
++        with Image.open(_resolve(L["pic"], folder)) as im: a = np.array(im.convert("RGB"), float)
++        h, w = a.shape[:2]; f = max(W / w, H / h) * _num(L.get("size"), 1); oy = H / 2 + _num((L.get("shift") or [0, 0])[1], 0) * W - h * f / 2
++        edge = np.abs(np.diff(a.mean(axis=1), axis=0)).sum(axis=1)
++        rows = [(edge[y], oy + (y + 1) * f) for y in range(len(edge)) if .45 * H <= oy + (y + 1) * f <= .8 * H]
++        best, at = max(rows)
++        if best > 4 * float(np.median(edge)) + 6: return at
++    except Exception:
++        pass
++    return .66 * H
++
++
++def _behind(m, others, side, horizon):
++    """THE MIGHTY ONE STANDS ON THE GROUND BEHIND: its face in the upper third and as large as it may be, its body filling the middle, its legs and an idle arm free to
++    leave; the small ones stand low in front, whole, at the side it looks to. -> True when all of it can be so."""
++    info = m["info"]; a0, b0, a1, b1 = info["bbox"]; ex, ey = m["eyes_share"]; run, top = _head(m)
++    hand = _reach(m, side) if m["kind"] == "poses" else 0.0      # a standing figure does nothing with a hand; one in poses acts
++    span = KEEP_R - KEEP_L - 24
++    f = min(.52 * W / run, span / max(1.0, run / 2 + max(hand, run / 2)))
++    for _go in range(12):
++        lowest = (ey - top) * f + 60
++        highest = max(H / 3, min(.4 * H, horizon + 50 - (b1 - ey) * f))      # the upper third; a little lower only where a figure held small by its hand would float
++        eye_y = _clamp(KEEP_FOOT + 40 - (b1 - ey) * f, lowest, max(lowest, highest))
++        chin = eye_y + .75 * run * f; h_s = min(.34 * H, FOOT - chin - 20)
++        if h_s >= .2 * H and eye_y <= highest: break
++        f *= .92
++    else: return False
++    if eye_y + (b1 - ey) * f < horizon + 40: return False      # too short a figure to stand with its face up there
++    half = run / 2 * f; lo, hi = KEEP_L + 12 + (hand * f if side < 0 else half), KEEP_R - 12 - (hand * f if side > 0 else half)
++    lo, hi = max(lo, KEEP_L + 12 + half), min(hi, KEEP_R - 12 - half)
++    if lo > hi: return False
++    at = _clamp(W / 2 - side * 130, lo, hi)
++    if m["kind"] == "poses":
++        for q, qi, _r in _parts(m):
++            c0, d0, c1, _d1 = qi["bbox"]; foot = _pt(q.get("foot")) or [.5, .97]
++            mx, my = (c0 + c1) / 2 + (ex - (a0 + a1) / 2), d0 + (ey - b0)      # this pose's eyes, by its own box
++            q["size"] = f * qi["h"] / H; q["to"] = [(at - (mx - foot[0] * qi["w"]) * f) / W, (eye_y - (my - foot[1] * qi["h"]) * f) / H]
++        m["plan"].pop("stride", None)
++    else: _living_set(m["plan"], m, (at, eye_y), f, [.5, .5], 1.0)
++    m["plan"].update(near=.3, towers=side)
++    edge = {1: KEEP_R - 12, -1: KEEP_L + 12}
++    for k, d in enumerate(others):      # the first at the side it looks to, a second at the other: the middle of the big body stays free
++        s = side if k % 2 == 0 else -side; w_, h_ = _span(d); tall = min(h_s, (KEEP_R - KEEP_L) * .4 * h_ / max(1, w_)); wide = w_ * tall / max(1, h_)
++        if tall < .2 * H - 1: return False
++        x0 = edge[s] - wide if s > 0 else edge[s]
++        _fit(d, x0, FOOT - tall, x0 + wide, FOOT); edge[s] -= s * (wide + 12)
++        d["plan"]["near"] = .5
++    return True
++
++
++def _two_alike(near, far, side, horizon):
++    """TWO ALIKE, BOTH ON THE GROUND: the near one large and low at its side, the other smaller and higher toward the horizon at the other. side = where the near one stands."""
++    wn, hn = _span(near); wf, hf = _span(far); span = KEEP_R - KEEP_L - 24
++    feet = _clamp(horizon + 50, .55 * H, FOOT - 130)
++    tall_n = .62 * H
++    for _go in range(14):
++        tall_f = .55 * tall_n; wide_n, wide_f = wn * tall_n / max(1, hn), wf * tall_f / max(1, hf)
++        if wide_n + wide_f <= span: break
++        tall_n *= .94
++    if wide_n + wide_f > span or tall_n < .36 * H or feet - tall_f > H * .5: return None
++    xn = KEEP_L + 12 if side < 0 else KEEP_R - 12 - wide_n
++    xf = KEEP_R - 12 - wide_f if side < 0 else KEEP_L + 12
++    _fit(near, xn, FOOT - tall_n, xn + wide_n, FOOT); _fit(far, xf, feet - tall_f, xf + wide_f, feet)
++    near["plan"]["near"], far["plan"]["near"] = .6, .3
++    return (xn + wide_n / 2, FOOT - .45 * tall_n), (xf + wide_f / 2, feet - .55 * tall_f)
++
++
++def _stage(P0, wide, shot, fields, folder, ranks):
++    """The beings staged in depth instead of one over the other. -> the new plan, or None where this cannot be (a close face, somebody missing, nobody clearly placed)."""
++    P = copy.deepcopy(P0); P.pop("cuts", None)
++    descs = _descs(P, shot, fields, folder)
++    beings = [d for d in descs if d["kind"] in ("alive", "face", "poses") and d["pic"]]
++    there = _pics_in(P["layers"], set())
++    if len(beings) < 2 or any(d["kind"] == "face" for d in beings) or any(pic not in there for _n, pic, _k in P.get("who") or []): return None
++    rank = {id(d): ranks.get(_base(d["pic"]), (False, 0.0)) for d in beings}
++    order = sorted(beings, key=lambda d: rank[id(d)], reverse=True); first, rest = order[0], order[1:]
++    mighty = (rank[id(first)][0] and not any(rank[id(d)][0] for d in rest)) or rank[id(first)][1] >= 1.8 * max(rank[id(d)][1] for d in rest) > 0      # a size word or two is no giant
++    xs = _wide_x(wide, shot, fields, folder); x_of = lambda d: xs.get(_base(d["pic"]), 0.0)
++    horizon = _horizon(P, folder); P["cam"] = {"push": [1.0, 1.0]}
++    for d in descs:
++        if d["kind"] == "place" and not d["plan"].get("pan"): _place_set(d["plan"], d, fields, folder, (W / 2, 620), [.5, .5], 1.0)
++        if d["kind"] == "change": _change_set(d["plan"], d, fields, folder, (W / 2, 620), [.5, .5], 1.0)
++    horizon = _horizon(P, folder); ways = [d for d in descs if d["kind"] == "thing" and isinstance(d["plan"].get("path"), list)]
++    ends = None
++    if mighty:
++        side = 1 if sum(x_of(d) for d in rest) / len(rest) > x_of(first) else -1
++        if not _behind(first, rest, side, horizon): return None
++        ordered = [first] + rest
++    elif len(beings) == 2:
++        near, far = sorted(beings, key=lambda d: (bool(d.get("speaks")), d["kind"] == "poses", rank[id(d)][1]), reverse=True)
++        side = -1 if x_of(near) <= x_of(far) else 1
++        ends = _two_alike(near, far, side, horizon)
++        if not ends: return None
++        ordered = [far, near]
++    else: return None
++    for d in ways:      # the thrown thing flies on the line between the two, or between the mighty one's middle and the small one
++        L = d["plan"]; a0, b0, a1, b1 = d["info"]["bbox"]; secs = max(.01, _num(P.get("secs"), 3.0))
++        a, b = ends if ends else ((W / 2, .52 * H), (W / 2, .62 * H))
++        if (L["path"][-1][1] - L["path"][0][1]) * (b[0] - a[0]) < 0: a, b = b, a
++        for k in L["path"]:
++            u = _clamp(k[0] / secs, 0.0, 1.0); size = min(k[3], 200 * d["info"]["h"] / max(1, b1 - b0) / H)
++            k[1], k[2], k[3] = (a[0] + (b[0] - a[0]) * u) / W, (a[1] + (b[1] - a[1]) * u) / H, size
++    # drawn from the back: the mighty or the far one first, what travels last
++    seen = dict(zip(map(id, P["layers"]), _aligned(P, shot, fields)["layers"]))
++    movers = [d["plan"] for d in ordered]; slots = [i for i, L in enumerate(P["layers"]) if any(L is x for x in movers)]
++    for i, L in zip(slots, movers): P["layers"][i] = L
++    for d in ways:
++        P["layers"].remove(d["plan"]); P["layers"].append(d["plan"])
++    P["seen"] = dict(shot, layers=[seen[id(L)] for L in P["layers"]]); P["apart"] = True
++    PS.check(P)
++    return P
++
++
++def _apart(P0, shot, fields, folder, ranks):
++    """ABOVE AND BELOW: the bigger or mightier one fills the top, the others stand at the bottom; the place behind may be cut, people and deeds never. Whoever the composed
++    view lost is laid in from his own painting. -> the new plan (its "seen" shot names its layers), or None when there is nobody to lay."""
++    P = copy.deepcopy(P0); P.pop("cuts", None)
++    slayers = {id(d["plan"]): d["shot"] for d in _descs(P, shot, fields, folder)}
++    seen = [slayers.get(id(L)) or {} for L in P["layers"]]
++    there = _pics_in(P["layers"], set())
++    for name, pic, kind in P.get("who") or []:
++        path = _resolve(_field(fields, name).get("pic", ""), folder)
++        if pic in there or not path or not os.path.exists(path): continue
++        P["layers"].append(PS.living(path, near=.6)); seen.append({"face" if kind == "face" else "thing" if kind == "thing" else "alive": name}); there.add(pic)
++    shot = dict(shot, layers=seen)
++    descs = _descs(P, shot, fields, folder)
++    beings = [d for d in descs if d["kind"] in ("alive", "face", "poses") and d["pic"]]
++    things = [d for d in descs if d["kind"] == "thing" and d["pic"] and not isinstance(d["plan"].get("path"), list)]
++    rank = lambda d: ranks.get(_base(d["pic"]), (False, 0.0))
++    tall = lambda d: 1.0 if d["kind"] == "face" else rank(d)[1]      # a close face is as much of the picture as the film gives anybody
++    most = max([tall(d) for d in beings] or [0.0])
++    beings.sort(key=lambda d: (rank(d)[0], tall(d) >= .85 * most, bool(d.get("speaks")), tall(d)), reverse=True)
++    members = beings + things
++    if not members: return None
++    ways = [d for d in descs if d["kind"] == "thing" and d["pic"] and isinstance(d["plan"].get("path"), list)]
++    L_, R_, TOP, MID, BOT = KEEP_L + 14, KEEP_R - 14, 100, 780 if ways else 900, 1500
++    LOW = MID + 280 if ways else MID + 40      # what travels has a band of its own between them, so it covers nobody and nobody covers it
++    if len(members) == 1: regions = [(L_, TOP, R_, MID if ways else BOT)]
++    else:
++        n = len(members) - 1; w = (R_ - L_ - 24 * (n - 1)) / n
++        regions = [(L_, TOP, R_, MID)] + [(L_ + k * (w + 24), LOW, L_ + k * (w + 24) + w, BOT) for k in range(n)]
++    P["cam"] = {"push": [1.0, 1.0]}; top_h = None
++    for d, (x0, y0, x1, y1) in zip(members, regions):
++        tall = _fit(d, x0, y0, x1, y1, top_h)
++        if tall is None: continue
++        if top_h is None: top_h = .75 * tall      # the small one stays the smaller
++    for d in descs:
++        L = d["plan"]
++        if d["kind"] == "place" and not L.get("pan"): _place_set(L, d, fields, folder, (W / 2, 620), [.5, .5], 1.0)
++        if d["kind"] == "change": _change_set(L, d, fields, folder, (W / 2, 620), [.5, .5], 1.0)
++        if d["kind"] == "thing" and isinstance(L.get("path"), list):      # the acting thing keeps its way, all of it inside
++            a0, b0, a1, b1 = d["info"]["bbox"]
++            for k in L["path"]:
++                size = min(k[3], .3 * W * d["info"]["h"] / max(1, a1 - a0) / H, 230 * d["info"]["h"] / max(1, b1 - b0) / H)
++                hw, hh = (a1 - a0) * size * H / d["info"]["h"] / 2, (b1 - b0) * size * H / d["info"]["h"] / 2
++                k[1], k[2], k[3] = _clamp(k[1] * W, L_ + hw, R_ - hw) / W, _clamp(k[2] * H, MID + 20 + hh, LOW - 10 - hh) / H, size
++        if d["kind"] == "force" and isinstance(L.get("path"), list) and L["path"]:
++            L["path"][-1][0] = _clamp(L["path"][-1][0], KEEP_L / W, KEEP_R / W); L["path"][-1][1] = _clamp(L["path"][-1][1], 0, KEEP_FOOT / H)
++    # the top one is drawn first: the small one stands in front of whatever of the big one reaches down
++    slots = [i for i, L in enumerate(P["layers"]) if any(L is d["plan"] for d in members)]
++    ordered = [d["plan"] for d in members]; names = {id(L): s for L, s in zip(P["layers"], seen)}
++    for i, L in zip(slots, ordered): P["layers"][i] = L
++    P["seen"] = dict(shot, layers=[names.get(id(L)) or {} for L in P["layers"]]); P["apart"] = True
++    PS.check(P)
++    return P
++
++
++def _front(P0, shot, fields, folder, hidden):
++    """A smaller figure that stands behind the first one's head steps in front of him, low: below his face, the big one stays as he was. -> the new plan."""
++    P = copy.deepcopy(P0); cam = _cam(P, shot); at = _pt(cam.get("at")) or [.5, .5]; zmid = _zmid(cam)
++    moved = [d for d in _descs(P, shot, fields, folder) if d["kind"] in ("alive", "poses") and d["pic"] and (d["name"] or _base(d["pic"])) in hidden]
++    if not moved: return None
++    for d in moved:
++        x = (_measure(d, at, zmid)["eyes"][0]); h = .30 * H; half = 1.05 * _half(d, h); x = _clamp(x, KEEP_L + half, max(KEEP_L + half, KEEP_R - half))
++        ey = FOOT - (1 - d.get("eye_rel", .18)) * h
++        if d["kind"] == "poses": _poses_set(d["plan"], d, (h, FOOT, ey, x), at, zmid)
++        else: _living_set(d["plan"], d, (x, ey), h / max(1, d["info"]["bbox"][3] - d["info"]["bbox"][1]), at, zmid)
++        d["plan"]["near"] = max(_num(d["plan"].get("near"), .5), .5)
++    front = [d["plan"] for d in moved]; seen = dict(zip(map(id, P["layers"]), _aligned(P, shot, fields)["layers"]))
++    last = max(i for i, L in enumerate(P["layers"]) if "piece" not in L)
++    P["layers"] = [L for i, L in enumerate(P["layers"]) if i <= last and L not in front] + front + [L for L in P["layers"][last + 1:] if L not in front]
++    P["seen"] = dict(shot, layers=[seen[id(L)] for L in P["layers"]])
++    PS.check(P)
++    return P
++
++
++def _everybody(made, wide, shot, fields, folder):
++    """The composed view held to the rule, laid again once above and below when it loses somebody or draws the mightier one small."""
++    named = shot; shot = _aligned(made, named, fields)
++    made = _pan(made, shot, fields, folder)
++    made["who"] = _who(wide, named, fields, folder)
++    ranks = _ranks(wide, named, fields, folder)
++    lost = _lost(made, shot, fields, folder)
++    if lost and all(x.startswith("the face of ") and x.endswith(" is hidden") for x in lost) and not _shrunk(made, shot, fields, folder, ranks):
++        other = _front(made, shot, fields, folder, {x[len("the face of "):-len(" is hidden")] for x in lost})
++        if other is not None and not _lost(other, other["seen"], fields, folder) and not _shrunk(other, other["seen"], fields, folder, ranks): return other
++    if lost or _shrunk(made, shot, fields, folder, ranks):
++        try:      # staged in depth first; one over the other only where that cannot hold everybody
++            other = _stage(made, wide, shot, fields, folder, ranks)
++            if other is not None and not _lost(other, other["seen"], fields, folder): return other
++        except Exception as e: _warn(f"an upright view could not be staged in depth ({type(e).__name__}: {str(e)[:120]})")
++        try: other = _apart(made, shot, fields, folder, ranks)
++        except Exception as e:
++            _warn(f"an upright view could not be laid above and below ({type(e).__name__}: {str(e)[:120]})"); other = None
++        if other is not None and (len(_lost(other, other["seen"], fields, folder)) < len(lost) or not _lost(other, other["seen"], fields, folder)):
++            return other
++    made["seen"] = shot
++    return made
++
++
++def _warn(words):
++    from whatifs import core
++    core.log(words, "WARN")
++
++
+ # ------------------------------------------------------------------ building a plan, and the last safe one
+ def _lid(v, fallback=None):
+     p = _avg_pt(v)
+@@ -908,6 +1457,9 @@ def _safe_plan(shot, fields, folder):
+         plan.update(w=W, h=H, fps=FPS); PS.check(plan); return plan
+ 
+ 
++def _hit_time_point(h): return _PP._hit_time_point(h)
++
++
+ def _entries(plans, idx):
+     entry = None
+     if isinstance(plans, (list, tuple)) and 0 <= idx < len(plans): entry = plans[idx]
+@@ -916,12 +1468,14 @@ def _entries(plans, idx):
+     return [entry if isinstance(entry, dict) else None]
+ 
+ 
+-def upright(plans, shots, fields, first, last, folder=None):
++def upright(plans, shots, fields, first, last, folder=None, dry=False):
+     """The same shots composed anew for 1080 x 1920 (never a cropped wide picture): shot indices first..last-1 of a painted film.
+ 
+     plans is script["painted"]["plans"] (one plan a shot, or a list of cuts a shot), shots its shots, fields its field pictures and points.
+-    Missing plans are built from the shots and fields; a shot that cannot be composed upright falls back to the being alone on its place, slow push.
++    Missing plans are built from the shots and fields; a shot that cannot be composed upright falls back to its plainest form, which is said in the log; whoever that loses is laid back in above and below (_everybody).
++    What still loses somebody says so in report(). dry = for counting only: no picture is made finer.
+     """
++    global _DRY
+     fields = fields or {}; shots = [s if isinstance(s, dict) else {} for s in (shots or [])]
+     try: first = int(first)
+     except (TypeError, ValueError): first = 0
+@@ -929,16 +1483,24 @@ def upright(plans, shots, fields, first, last, folder=None):
+     except (TypeError, ValueError): last = len(shots)
+     first, last = _clamp(first, 0, len(shots)), _clamp(last, 0, len(shots))
+     out = []
+-    for idx in range(first, last):
+-        shot = shots[idx]
+-        for entry in _entries(plans, idx):
+-            try:
+-                plan = entry if entry is not None else _build_plan(shot, fields, folder)
+-                made = _transform(plan, shot, fields, folder)
+-            except Exception:
+-                try: made = _build_plan(shot, fields, folder); made = _transform(made, shot, fields, folder)
+-                except Exception: made = _safe_plan(shot, fields, folder)
+-            out.append(made)
++    was, _DRY = _DRY, _DRY or dry
++    try:
++        for idx in range(first, last):
++            whole = shots[idx]; es = _entries(plans, idx); cuts = whole.get("cuts") if isinstance(whole.get("cuts"), list) else []
++            for n, entry in enumerate(es):
++                shot = dict(whole, **cuts[n]) if len(cuts) == len(es) and isinstance(cuts[n], dict) else whole      # each view by its own layers and size
++                try:
++                    plan = entry if entry is not None else _build_plan(shot, fields, folder)
++                    made = _transform(plan, shot, fields, folder)
++                except Exception as e:
++                    _warn(f"upright shot {idx + 1} could not be composed ({type(e).__name__}: {str(e)[:120]}): it is built again from its shot")
++                    try: made = _build_plan(shot, fields, folder); made = _transform(made, shot, fields, folder)
++                    except Exception as e2:
++                        _warn(f"upright shot {idx + 1} could not be built either ({type(e2).__name__}: {str(e2)[:120]}): its plainest form is taken")
++                        made = _safe_plan(shot, fields, folder)
++                made = _everybody(made, entry, shot, fields, folder); made["at"] = idx
++                out.append(made)
++    finally: _DRY = was
+     return out
+ 
+ 
+diff --git a/whatifs/paintfilm.py b/whatifs/paintfilm.py
+index bf8618a3..c452fade 100644
+--- a/whatifs/paintfilm.py
++++ b/whatifs/paintfilm.py
+@@ -1591,6 +1591,21 @@ def fetch_fields(script, wd, p=None):
+     return fields
+ 
+ 
++def upright_count(p, script, wd):
++    """The same report the Short is held to, run on the finished film's own plans: how many of its shots would lose somebody upright. A figure in the log, kept on the film
++    (painted["upright_faulty"]); it never holds a film."""
++    painted = (script or {}).get("painted") or {}
++    try:
++        from whatifs import paintcut as PC
++        shots, fields = painted.get("shots") or [], painted.get("fields") or {}
++        ups = PC.upright(painted.get("plans"), shots, fields, 0, len(shots), folder=wd, dry=True)
++        bad = sorted({P["at"] + 1 for P in ups if PC.report([P], [], fields, wd, only_lost=True)})
++        painted["upright_faulty"] = len(bad)
++        log(f"painted film {(p or {}).get('id') or ''}: {len(bad)} of {len(shots)} upright shots would lose somebody" + (f" (shots {', '.join(map(str, bad[:12]))})" if bad else ""), "WARN" if bad else "INFO")
++    except Exception as e:
++        log(f"the upright shots of this film were not counted ({type(e).__name__}: {scrub(e)[:120]})", "WARN")
++
++
+ def film(p, script, v, wd, share=None, store=True, kept=None):
+     """The silent film from the painted plans, at comicstage.out_fps()'s rate: one file a segment, kept and not drawn twice (its fingerprint is its name), each kept at once on the store; share=(k, n) draws only machine k's segments and joins nothing."""
+     out = os.path.join(wd, "silent.mp4")
+@@ -1636,6 +1651,7 @@ def film(p, script, v, wd, share=None, store=True, kept=None):
+     with open(lst, "w", encoding="utf-8", newline="\n") as f:
+         f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in paths))
+     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy", "-an", "-movflags", "+faststart", out], check=True, timeout=900)
++    upright_count(p, script, wd)
+     bad = sorted(set(safe_shots) | set((script.get("painted") or {}).get("safe") or ())) if safe_shots else []
+     if p and bad and _safe_unfinished(script, v, bad):
+         _safe_stop(p, "safe_draws", bad)
+diff --git a/whatifs/scenecut.py b/whatifs/scenecut.py
+index b9976284..92653b80 100644
+--- a/whatifs/scenecut.py
++++ b/whatifs/scenecut.py
+@@ -18,6 +18,8 @@ SHORT_S = (26.5, 59.0)                 # the whole Short: the door holds a story
+ TAIL_S = 2.5                           # it ends at most so long after the answer
+ WHATIF_PAUSE = 0.25                    # between the film's "What if ..." and the scene
+ FLASH_S = 1.0                          # brief moving flash of the strongest shot when it is not already shot 0
++SCENES_TRIED = 3                       # so many scenes of one film are tried for a Short whose upright picture holds everybody who matters
++UPRIGHT_NO = "no scene of it holds everybody in the phone picture"
+ HOOK_S = 2.5                           # how long the opening hook stands on the first frames
+ SECOND_BY_S = 2.0                      # a second person or creature is in the picture by then
+ AGAIN_VIEWS = 1500                     # the first scene of a film passed: a second one may be cut early (lifetime.STEP_PASSED)
+@@ -1319,7 +1321,7 @@ def due(now=None, but=()):
+     if begun: return begun
+     for lid in got:
+         st = _state(lid)
+-        if not st["no"] and not any(not x.get("failed") for x in st["made"]) and len(st["made"]) < max(2, cap): return lid
++        if not st["no"] and not any(not x.get("failed") for x in st["made"]) and sum(1 for x in st["made"] if not str(x.get("failed") or "").startswith("upright")) < max(2, cap): return lid      # a scene put aside for the phone picture is no try
+     if cap >= 2:
+         for lid in got:
+             st = _state(lid); good = [x for x in st["made"] if not x.get("failed")]
+@@ -1378,6 +1380,7 @@ def _run(lid, now):
+         try: p["about"] = scene_about(script, voice, p)
+         except Exception: pass
+     if not p:
++        if _refused(st) >= SCENES_TRIED: return {"ok": False, "why": st["no"] or UPRIGHT_NO, "id": lid}
+         taken = [x["scene"] for x in st["made"]]
+         if script.get("drawer") != "stage" and not _painted(script): st["no"] = "it was not drawn by our stage"
+         else:
+@@ -1388,10 +1391,11 @@ def _run(lid, now):
+             else:
+                 cands = pick_scenes(script, voice, taken=taken, n=3, now=now)
+                 if cands:
+-                    picked = look_pick(script, voice, cands, lid, limit=max(1, cap - len(good)), long_title=str(long_.get("title") or ""))
++                    picked = cands if _refused(st) else look_pick(script, voice, cands, lid, limit=max(1, cap - len(good)), long_title=str(long_.get("title") or ""))      # after a scene that lost somebody nothing is asked again
+                     if picked: c, st["plan"] = picked[0], picked[1:]
+                 if c is None:
+                     c = choose(script, voice, taken, now=now)
++            if not c and _refused(st): return _no_upright(lid, st, long_, now)
+             if not c: st["no"] = "no run of its lines holds a question and its answer with two in the picture" if not st["made"] else "no second scene can be cut of it"
+             else:
+                 if not isinstance(c.get("about"), dict):
+@@ -1408,6 +1412,14 @@ def _run(lid, now):
+     if not ok: log(f"scene of {lid}: no room for a Short now: {scrub(why)[:200]}", "INFO", lid); return {"ok": False, "skipped": "no room", "why": str(why)[:200], "id": ep}
+     if p["tries"] >= TRIES: return _closed(lid, st, p, now, {"ok": False, "id": ep, "why": f"{TRIES} tries did not finish it"}, failed=True, wd=wd)
+     p["tries"] += 1; _keep(lid, st, now)
++    ups = None
++    if _painted(script) and "silent" not in SF._rows({"id": ep}):      # composed and measured before a word is paid for or a frame is drawn
++        ups, lost = _upright_views(lid, script, voice, p, src)
++        if lost:
++            log(f"scene of {lid}: scene {p['scene']} is not drawn, somebody would be outside the phone picture: {'; '.join(lost[:3])}", "WARN", ep)
++            st["made"].append({"ep": ep, "scene": p["scene"], "at": iso(now), "lid": lid, "failed": "upright: somebody would be outside the phone picture"}); st["now"] = None
++            _keep(lid, st, now)
++            return _no_upright(lid, st, long_, now) if _refused(st) >= SCENES_TRIED else _run(lid, now)
+     if not p.get("words_done"):      # once per Short, kept before anything is drawn: its hook words and title by the film's writer, or the wish shortened
+         p.update(hook_words(script, voice, p, lid, long_title=str(long_.get("title") or ""))); p["words_done"] = True
+         if isinstance(p.get("about"), dict): p["about"]["hook"] = p["hook"]
+@@ -1415,13 +1427,7 @@ def _run(lid, now):
+     one = {"id": ep}; silent = os.path.join(wd, "silent.mp4")
+     if "silent" in SF._rows(one): SF._back(one, wd, "silent")
+     elif _painted(script):
+-        from whatifs import paintcut as PC, paintfilm as PF
+-        painted = script.get("painted") or {}
+-        SF._back({"id": lid}, src, "film")
+-        PF.fetch_fields(script, src, {"id": lid})
+-        at = times(voice); a = at[p["w"]][0] if p.get("pre") and p.get("w") in at else p["t0"]
+-        first, last = PC.slice_for_window(painted.get("shots") or [], a, p["t1"])
+-        ups = PC.upright(painted.get("plans"), painted.get("shots") or [], painted.get("fields") or {}, first, last, folder=src)
++        from whatifs import paintcut as PC
+         PC.draw(ups, src, wd, silent)
+         SF._store(one, "silent", wd, ["silent.mp4"])
+     else:
+@@ -1430,6 +1436,38 @@ def _run(lid, now):
+         SF._store(one, "silent", wd, ["silent.mp4"])
+     return _finish(lid, st, p, long_, script, voice, wd, src, silent, now)
+ 
++def _upright_views(lid, script, voice, p, src):
++    """The scene's painted shots composed upright, and who they would lose (paintcut.report), [] = nobody."""
++    from whatifs import paintcut as PC, paintfilm as PF
++    painted = script.get("painted") or {}
++    SF._back({"id": lid}, src, "film")
++    PF.fetch_fields(script, src, {"id": lid})
++    at = times(voice); a = at[p["w"]][0] if p.get("pre") and p.get("w") in at else p["t0"]
++    first, last = PC.slice_for_window(painted.get("shots") or [], a, p["t1"])
++    fields = painted.get("fields") or {}
++    for k, x in enumerate((painted.get("shots") or [])[first:last], first):      # a fault from outside: this try only, no scene is put aside for it
++        away = [name for name, _pic, _kind in PC._named(x, fields) if not os.path.isfile(PC._resolve(PC._field(fields, name)["pic"], src))]
++        if away: raise RuntimeError(f"shot {k + 1}: no painted picture for {', '.join(dict.fromkeys(away))}: it could not be fetched")
++    ups = PC.upright(painted.get("plans"), painted.get("shots") or [], painted.get("fields") or {}, first, last, folder=src)
++    return ups, PC.report(ups, (painted.get("shots") or [])[first:last], painted.get("fields") or {}, folder=src, only_lost=True)
++
++def _refused(st):
++    """How many scenes in a row were put aside because the upright picture would lose somebody."""
++    n = 0
++    for x in reversed(st["made"]):
++        if not str(x.get("failed") or "").startswith("upright"): break
++        n += 1
++    return n
++
++def _no_upright(lid, st, long_, now):
++    """Every scene tried would lose somebody: no Short, said in the log and on his card in plain words."""
++    from whatifs import notify as NT
++    st.update(no=UPRIGHT_NO, now=None); _keep(lid, st, now)
++    log(f"scene of {lid}: no Short: {UPRIGHT_NO} (scenes tried: {_refused(st)})", "WARN", lid)
++    NT.send("slot_skipped", f"No Short was made from the film '{long_.get('title') or lid}': in every scene tried, somebody who matters would have been outside the upright phone picture. The long film is not touched. Nothing to do.",
++            dedupe_key=f"upright|{lid}")
++    return {"ok": False, "why": UPRIGHT_NO, "id": lid}
++
+ def _closed(lid, st, p, now, out, failed=False, wd=None):
+     rec = {"ep": p["ep"], "scene": p["scene"], "at": iso(now), "lid": lid}      # its record of what the scene is (and how it was leaned/turned) stays with it, for learn_rows
+     if isinstance(p.get("about"), dict): rec["about"] = p["about"]

@@ -1,0 +1,1943 @@
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index 194de4e2..133d0668 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -514,6 +514,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/deeptrial.py | The monthly Deep Trial: one long slot a month becomes a ~20-minute episode. |
+ | whatifs/demand.py | Search demand for bench premises from the YouTube search API (no scraping): did one film on this idea get there. |
+ | whatifs/digests.py | The daily and weekly WhatsApp briefs, built only from the owner view. |
++| whatifs/direction.py | ONE DIRECTION, ONE PATH, ONE VIEWER (V1): the direction every question that invents, chooses or judges a film begins with, the send-on moment, the viewer's one thing. |
+ | whatifs/doctor.py | v12 V4c step 4: the script doctor reads a finished long script once on the credit, offers single-line edits and keeps one only when code and a blind pair agree; it never holds a video. |
+ | whatifs/dollar.py | What a dollar costs him in rupees, read once a day from the European Central Bank's free file. |
+ | whatifs/drawn.py | Drawn by code (D6): the house kit and its closed scene language - a scene is DATA (a template, its slots, its cue words), checked, expanded, laid out and timed here alone. |
+@@ -1159,7 +1160,7 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
+ | the Palace playbook inside the creative prompts | 1 | 22.0 | 22.0 |
+ | the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
+ | the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's | 1 | 40.0 | 40.0 |
+-| a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 5.83 | 5.83 |
++| a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 5.86 | 5.86 |
+ | the same stranger hears the opening of the voice take before any picture is paid: one call | 1 | 4.39 | 4.39 |
+ | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
+ | the explaining scenes drawn by code: one writer's call for the video's diagrams | 0.25 | 38.0 | 9.5 |
+@@ -1169,7 +1170,7 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
+ | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 108 s | 0.117 | 12.64 |
+ | a small community line | 1 | 1.5 | 1.5 |
+ | a small community line | 1 | 1.5 | 1.5 |
+-| one video | | | 989.04 |
++| one video | | | 989.07 |
+ ### ladder
+ | line | count | price (Rs) | Rs |
+ |---|---|---|---|
+@@ -1187,7 +1188,7 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
+ | the Palace playbook inside the creative prompts | 1 | 22.0 | 22.0 |
+ | the promise line-up: two cheap readers | 1 | 0.5 | 0.5 |
+ | the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's | 1 | 40.0 | 40.0 |
+-| a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 5.83 | 5.83 |
++| a stranger who sees only the opening of the finished film, with its sound: one call | 1 | 5.86 | 5.86 |
+ | the same stranger hears the opening of the voice take before any picture is paid: one call | 1 | 4.39 | 4.39 |
+ | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
+ | the explaining scenes drawn by code: one writer's call for the video's diagrams | 0.25 | 38.0 | 9.5 |
+@@ -1197,89 +1198,80 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
+ | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 96 s | 0.117 | 11.23 |
+ | a small community line | 1 | 1.5 | 1.5 |
+ | a small community line | 1 | 1.5 | 1.5 |
+-| one video | | | 929.95 |
++| one video | | | 929.98 |
+ ### short S1
+ | line | count | price (Rs) | Rs |
+ |---|---|---|---|
+ | the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
+ | the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
+-| the story found and written, and one rewrite | 1 | 66.456 | 66.46 |
+-| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.764 | 10.76 |
+-| a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.85 | 5.85 |
+-| can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1294 | 2.13 |
++| the story found and written, and one rewrite | 1 | 66.5824 | 66.58 |
++| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.8588 | 10.86 |
++| a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8816 | 5.88 |
++| can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.161 | 2.16 |
+ | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
+-| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.8706 | 3.87 |
+-| the finished film marked from its own stills, a note | 1 | 7.94 | 7.94 |
++| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.9022 | 3.9 |
+ | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
+-| two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.585 | 0.58 |
+-| one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
++| two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.6166 | 0.62 |
++| one judge reads the story and its five openings | 1 | 7.543 | 7.54 |
+ | the guide's voice, by the second | 1 | 4.1214 | 4.12 |
+ | did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures | 2 | 0.3042 | 0.61 |
+ | one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 1.32 | 31.68 |
+ | the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
+-| one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note | 1 | 1.65 | 1.65 |
+-| one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
+-| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
++| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.4 | 4.4 |
+ | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
+-| one video | | | 425.53 |
++| one video | | | 414.92 |
+ ### short S2
+ | line | count | price (Rs) | Rs |
+ |---|---|---|---|
+ | the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
+ | the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
+-| the story found and written, and one rewrite | 1 | 66.456 | 66.46 |
+-| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.764 | 10.76 |
+-| a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.85 | 5.85 |
+-| can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1294 | 2.13 |
++| the story found and written, and one rewrite | 1 | 66.5824 | 66.58 |
++| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.8588 | 10.86 |
++| a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8816 | 5.88 |
++| can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.161 | 2.16 |
+ | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
+-| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.8706 | 3.87 |
+-| the finished film marked from its own stills, a note | 1 | 7.94 | 7.94 |
++| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.9022 | 3.9 |
+ | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
+-| two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.585 | 0.58 |
+-| one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
++| two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.6166 | 0.62 |
++| one judge reads the story and its five openings | 1 | 7.543 | 7.54 |
+ | the guide's voice, by the second | 1 | 4.1214 | 4.12 |
+ | did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures | 2 | 0.3042 | 0.61 |
+ | one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 1.32 | 31.68 |
+ | the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
+-| one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note | 1 | 1.65 | 1.65 |
+-| one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
+-| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.48 | 4.48 |
++| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.51 | 4.51 |
+ | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
+-| one video | | | 425.65 |
++| one video | | | 415.03 |
+ ### short S3
+ | line | count | price (Rs) | Rs |
+ |---|---|---|---|
+ | the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
+ | the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
+-| the story found and written, and one rewrite | 1 | 66.456 | 66.46 |
+-| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.764 | 10.76 |
+-| a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.85 | 5.85 |
+-| can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1294 | 2.13 |
++| the story found and written, and one rewrite | 1 | 66.5824 | 66.58 |
++| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.8588 | 10.86 |
++| a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.8816 | 5.88 |
++| can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.161 | 2.16 |
+ | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
+-| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.8706 | 3.87 |
+-| the finished film marked from its own stills, a note | 1 | 7.94 | 7.94 |
++| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.9022 | 3.9 |
+ | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
+-| two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.585 | 0.58 |
+-| one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
++| two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.6166 | 0.62 |
++| one judge reads the story and its five openings | 1 | 7.543 | 7.54 |
+ | the guide's voice, by the second | 1 | 4.1214 | 4.12 |
+ | did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures | 2 | 0.3042 | 0.61 |
+ | one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 1.32 | 31.68 |
+ | the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
+-| one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note | 1 | 1.65 | 1.65 |
+-| one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
+-| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
++| a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.4 | 4.4 |
+ | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
+-| one video | | | 425.53 |
++| one video | | | 414.92 |
+ ### the month at the shipped settings
+ | line | count | price (Rs) | Rs |
+ |---|---|---|---|
+-| long videos | 4 | 989.04 | 3956.16 |
+-| Shorts (the formats' shares as the month's plan counts them) | 13 | 426.29 | 5541.77 |
++| long videos | 4 | 989.07 | 3956.28 |
++| Shorts (the formats' shares as the month's plan counts them) | 13 | 415.68 | 5403.84 |
+ | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
+ | the comment agent | | | 0 |
+ | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
+ | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 121.99 |
+-| one month | | | 9809.62 |
++| one month | | | 9671.81 |
+ | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
+ 
+ ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
+diff --git a/tests/test_besidehit_28dec.py b/tests/test_besidehit_28dec.py
+index f80b38b9..47442937 100644
+--- a/tests/test_besidehit_28dec.py
++++ b/tests/test_besidehit_28dec.py
+@@ -5,6 +5,10 @@ from whatifs import core, models as M, comicfilm as CF, comicwrite as CW, paintf
+ from whatifs import besidehit as BH
+ 
+ 
++@pytest.fixture(autouse=True)
++def _asked_again(setting): setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the look is silent beside the one viewer; these tests are of the look itself
++
++
+ def _rows_script(n=2, secs=4.0, light="night"):
+     words, clock_lines, rows = [], [], []
+     for i in range(n):
+diff --git a/tests/test_comiccheck.py b/tests/test_comiccheck.py
+index d66c1ec3..5db09862 100644
+--- a/tests/test_comiccheck.py
++++ b/tests/test_comiccheck.py
+@@ -321,7 +321,7 @@ def test_the_door_asks_a_stranger_what_the_maker_did_not_ask(film, short, tmp_pa
+     def watch(small, prompt, seconds, ep=None): asked.append(prompt); return said
+     never = lambda *a, **k: pytest.fail("the maker's question was paid again")
+     store_rec("SC0600", rec(id="SC0600", looked=REL.sha(str(film))), tmp_path); s, ev = CC.verdict(film_row("SC0600", film), str(film), see=never, watch=watch)
+-    assert s == "pass" and asked == [CC.STRANGER_Q] and ev["stranger"] == said, ev
++    assert s == "pass" and asked == [CC.viewer_question("the biggest hit of its kind that you know")] and {k: ev["stranger"][k] for k in said} == said, ev      # V1 (29 Dec 2026): his question gets two lines more, the direction at its head
+     ch = row_of("SC0600")["checks"]; assert "a stranger: a man whose kettle tells the truth" in ch and "would leave at 41 s: the same joke again" in ch
+ 
+ 
+diff --git a/tests/test_comicidea.py b/tests/test_comicidea.py
+index c31e1208..530f5d15 100644
+--- a/tests/test_comicidea.py
++++ b/tests/test_comicidea.py
+@@ -5,6 +5,7 @@ import datetime as dt
+ import pytest
+ 
+ from whatifs import core, smallwatch as SW
++from whatifs import direction as DIR
+ 
+ NOW = dt.datetime(2026, 12, 20, 6, 0, tzinfo=dt.timezone.utc)
+ UC = "UC" + "abcdefghijklmnopqrstuv"      # a made-up channel id
+@@ -277,7 +278,7 @@ def test_faked_lists_fill_the_stock_and_there_is_one_round_a_day_at_most(round_o
+ def test_the_price_is_asked_before_each_call_and_a_round_holds_rs_20(round_on):
+     calls = []; ask = lambda *a, **k: calls.append(a) or {}
+     p = CI.Purse(ask, "CIR-x", spent=lambda ep: 0.0)
+-    need = CWR.price("story_writer", (CWR._in("s", "p"), 300)); p("story_writer", "p", system="s", max_tokens=300, step="wish")
++    need = CWR.price("story_writer", (CWR._in(DIR.head("s"), "p"), 300)); p("story_writer", "p", system="s", max_tokens=300, step="wish")      # V1 (29 Dec 2026): the direction is counted in the price
+     assert calls and abs(p.priced - need) < 1e-9
+     with pytest.raises(CI.Held): CI.Purse(ask, "CIR-x", spent=lambda ep: 19.99)("story_writer", "p", system="s", max_tokens=300, step="wish")
+     assert len(calls) == 1                                                                    # held before the call: nobody asked
+diff --git a/tests/test_comicwrite.py b/tests/test_comicwrite.py
+index 980d02cd..158ad441 100644
+--- a/tests/test_comicwrite.py
++++ b/tests/test_comicwrite.py
+@@ -192,6 +192,7 @@ def spine():
+     d["scenes"] = [dict({"what": f"scene {i} with the kettle", "join": "" if i == 0 else ("BUT" if i % 2 else "SO"), "has": {"man": f"thing {i}"}, "s": 50, "seen": f"the kettle in picture {i}"},
+                         **({"clash": "the lie to his sister and the singing kettle at the same table"} if i >= 2 else {})) for i in range(12)]
+     d["planted"] = [{"id": "kettle", "plant": 1, "pay": 11}]
++    d["send_on"] = {"line": "is it the kettle or the window", "who": "the man holds the singing kettle to the window", "why": "everybody has wanted a kettle that knows"}      # V1 (29 Dec 2026): a plot names its send-on moment
+     d["people"] = [{"name": "man", "want": "a quiet tea", "habit": "he taps the lid twice", "voice": "HE", "moves": 11}, {"name": "sister", "want": "the truth", "habit": "she hums", "voice": "SHE", "moves": 9},
+                    {"name": "dog", "want": "the biscuit", "habit": "he sits on shoes", "voice": "MAN", "moves": 10}]
+     d.update(first_again="the kettle was already singing when he was a boy", choice={"could": "lie and keep the tea", "instead": "he tells the truth", "own": "the quiet was his mother's gift to him"},
+diff --git a/tests/test_follow1_frames.py b/tests/test_follow1_frames.py
+index 5cd76570..9971a723 100644
+--- a/tests/test_follow1_frames.py
++++ b/tests/test_follow1_frames.py
+@@ -7,7 +7,7 @@ from whatifs import core, costguard as CG, models as M, shorts2 as SH, storyrun
+ WORDS = ["grandmother", "lie"]      # the topic words of the story, as its writer hands them in
+ 
+ @pytest.fixture(autouse=True)
+-def _on(setting): setting("STORY_FRAMES_ON", "TRUE")
++def _on(setting): setting("STORY_FRAMES_ON", "TRUE"); setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the four stills are silent beside the one viewer; these tests are of the look itself
+ 
+ @pytest.fixture
+ def film(tmp_path):
+diff --git a/tests/test_hunt_money_24dec.py b/tests/test_hunt_money_24dec.py
+index 5837d380..be0100f6 100644
+--- a/tests/test_hunt_money_24dec.py
++++ b/tests/test_hunt_money_24dec.py
+@@ -279,7 +279,7 @@ def test_10_run_saves_paid_work_when_frame_zero_raises_non_held_error(setting, m
+ 
+ # 11. [A] storyrun.carried() and governor.TRIAL_AFTER omit story_looks, cover, ugly_film, film_marks, four_frames, story_view
+ def test_11_carried_and_trial_after_include_all_story_non_clip_costs(setting):
+-    _shipped_story(setting)
++    _shipped_story(setting); setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the silent looks cost nothing; here they are asked
+     L = {x["key"]: x["inr"] for x in CG.lines("short", fmt="D")}
+     most = core.S("STORY_FILM_MAX_INR", float)
+     non_visual = sum(v for k, v in L.items() if k not in ("hero_clips", "pictures", "rented_machine"))
+@@ -527,7 +527,7 @@ def test_21_reopened_updates_only_story_row_not_earlier_row_with_same_short_id(s
+ # 22. [S7 / D] storymarks.py:62 + storyvoice.py:100: dropping a spare line misaligns zip(units, ...) timestamps
+ def test_22_storymarks_does_not_misalign_lines_after_dropped_spare_line(setting, monkeypatch):
+     from whatifs import models as M, opening as OP, storymarks as MK
+-    _shipped_story(setting)
++    _shipped_story(setting); setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the marks are silent beside the film judge; here they are asked
+     st = _story(1)
+     # Mark beat 1's first line as dropped spare; build units without it
+     all_lines = [(k, j, l["say"]) for k, b in enumerate(st["beats"], 1) for j, l in enumerate(b["lines"])]
+diff --git a/tests/test_job62_hitshape.py b/tests/test_job62_hitshape.py
+index 80d1ab1f..05d82f23 100644
+--- a/tests/test_job62_hitshape.py
++++ b/tests/test_job62_hitshape.py
+@@ -41,7 +41,8 @@ def test_the_lab_asks_the_four_questions_in_its_one_watch_and_keeps_only_the_ans
+     assert OL.run() == ["v1"] and all(k in asked[0] for k in ("first_turn_s", "turns", "ending", "opening"))
+     row, = core.store().rows("Outlier_Lab"); s = json.loads(row["shape"]); assert s == {"opening": HS.OTHER, "first_turn_s": 4.0, "turns_min": 4.5, "ending": "a joke"}      # 3 turns in its 40 s
+ 
+-def test_our_film_is_asked_the_same_four_in_its_one_look(monkeypatch):
++def test_our_film_is_asked_the_same_four_in_its_one_look(monkeypatch, setting):
++    setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the leave look is silent beside the one viewer
+     core.store().append("Specials", [{"ts": "2026-12-23T10:00:00Z", "id": "S9", "kind": "short", "title": "Mine", "format": "D", "status": "PUBLIC", "slate": ST.MARK + "x", "stranger": ""}])
+     monkeypatch.setattr(LL, "_master", lambda row, path: "f.mp4"); monkeypatch.setattr(LL, "_small", lambda p, wd: p); monkeypatch.setattr(LL, "_seconds", lambda p: 30.0); asked = []
+     monkeypatch.setattr(M, "ask_video", lambda system, *a, **k: (asked.append(system), {"leave_s": 3, "why": "slow", "opening": "the one question", "first_turn_s": 6, "turns": 2, "ending": "a joke"})[1])
+diff --git a/tests/test_job62_leavelook.py b/tests/test_job62_leavelook.py
+index a5381a5b..131dec36 100644
+--- a/tests/test_job62_leavelook.py
++++ b/tests/test_job62_leavelook.py
+@@ -5,6 +5,10 @@ import pytest
+ from whatifs import core, costguard as CG, digests as DG, governor as G, models as M, publicdoor as DOOR, storyrun as RUN, storyshort as ST
+ from whatifs import leavelook as LL
+ 
++
++@pytest.fixture(autouse=True)
++def _asked_again(setting): setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the leave look is silent beside the one viewer; these tests are of the look itself
++
+ SAY = {"leave_s": 4, "why": "Nothing happens after the first picture."}
+ 
+ def _short(sid, stranger="", ts="2026-12-20T10:00:00Z"):
+diff --git a/tests/test_job68_side.py b/tests/test_job68_side.py
+index 7d402ccf..242edabd 100644
+--- a/tests/test_job68_side.py
++++ b/tests/test_job68_side.py
+@@ -9,6 +9,10 @@ from whatifs import core, models as M, storyrun as RUN
+ from whatifs.core import cost_mark
+ from tests import duet_outage_kit as K
+ 
++
++@pytest.fixture(autouse=True)
++def _asked_again(setting): setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the stills and the marks are silent beside the one viewer; these tests are of the three looks side by side
++
+ EP = "SHSIDE1"
+ SAY = "A dragon eats the moon."
+ ST = {"title": "The dragon who ate the moon", "topic_words": ["dragon"], "beats": [{"lines": [{"say": SAY, "shot": 1}]}]}
+diff --git a/tests/test_judge_24dec.py b/tests/test_judge_24dec.py
+index 6abf8b42..490bd3e6 100644
+--- a/tests/test_judge_24dec.py
++++ b/tests/test_judge_24dec.py
+@@ -2,6 +2,7 @@
+ Fake mode, no keys, no money."""
+ import pytest
+ from whatifs import core, costguard as CG, governor as G, storypics as SP, storyrun as RUN, storyshort as ST, stranger as STRG
++from whatifs import direction as DIR      # V1 (29 Dec 2026): the direction stands at the head of every judging question
+ from whatifs.org import finance as FIN
+ from whatifs.storyshort import first_list as SHIPPED
+ from tests.test_stage1_frame0 import pics, story, stranger      # noqa: F401 - fixtures
+@@ -26,14 +27,14 @@ PLANTED = {"idea": ({"so_what": "phones sort photos already"}, "so_what"), "logi
+ @pytest.mark.parametrize("name", list(PLANTED))
+ def test_a_fault_planted_in_one_side_is_asked_there_and_comes_back_as_a_note(asked, setting, name):
+     setting("STORY_JUDGE_SPLIT_ON", "TRUE"); said, code = PLANTED[name]; asked.say["jury"] = [said if s == name else {} for s in ST.SIDES]
+-    notes, _k, _why = ST.judge(ST.read(raw()), "S1"); assert [c for c, _s in notes] == [code] and roles(asked) == ["jury"] * 5 and [x[1] for x in asked.log] == [ST.side(s) for s in ST.SIDES]
++    notes, _k, _why = ST.judge(ST.read(raw()), "S1"); assert [c for c, _s in notes] == [code] and roles(asked) == ["jury"] * 5 and [x[1] for x in asked.log] == [DIR.head(ST.side(s)) for s in ST.SIDES]
+     assert ["EARLIER STORIES" in x[2] for x in asked.log] == [True] + [False] * 4
+ 
+ def test_a_side_that_does_not_answer_is_no_judgment(asked, setting):
+     setting("STORY_JUDGE_SPLIT_ON", "TRUE"); asked.say["jury"] = [{}, RuntimeError("down"), {}]; assert ST.judge(ST.read(raw()), "S1") is None
+ 
+ def test_the_one_prompt_is_what_is_asked_and_the_five_calls_would_be_priced(asked, setting):
+-    assert core.DEFAULTS["STORY_JUDGE_SPLIT_ON"][0] == "FALSE"; ST.judge(ST.read(raw()), "S1"); assert roles(asked) == ["jury"] and asked.log[0][1].startswith(ST.JUDGE)
++    assert core.DEFAULTS["STORY_JUDGE_SPLIT_ON"][0] == "FALSE"; ST.judge(ST.read(raw()), "S1"); assert roles(asked) == ["jury"] and asked.log[0][1].startswith(DIR.head(ST.JUDGE))
+     cost = lambda: next(x["inr"] for x in RUN.lines([]) if x["key"] == "story_judge"); one = cost(); setting("STORY_JUDGE_SPLIT_ON", "TRUE"); assert cost() > one
+ 
+ 
+diff --git a/tests/test_moneygates_28dec.py b/tests/test_moneygates_28dec.py
+index 8a445b78..5697c3c3 100644
+--- a/tests/test_moneygates_28dec.py
++++ b/tests/test_moneygates_28dec.py
+@@ -12,6 +12,7 @@ def _ship(setting, painted=True, half=True):
+     vals = [("STORY_HALF_PRICE_ON", "TRUE"), ("BATCH_ON", "TRUE"), ("PRICE_BATCH_DISCOUNT", "0.5"),
+             ("PROMISE_ON", "TRUE"), ("ENDING_GUESS_ON", "TRUE"), ("LOUD_COVER_ON", "TRUE"),
+             ("NO_DEAD_SECOND_ON", "TRUE"), ("MASTERS_ON", "TRUE"), ("FITS_ON", "TRUE"), ("BESIDE_HIT_ON", "TRUE"), ("VIEWER_ON", "TRUE"), ("PLACE_SKINS_ON", "FALSE"),
++            ("REPEAT_JUDGES_ON", "TRUE"),      # V1 (29 Dec 2026): the walk counts the beside-hit look, which is asked only with the repeating judges on
+             ("PAINTED_ON", "TRUE" if painted else "FALSE"), ("PICTURE_HALF_PRICE_ON", "TRUE" if half else "FALSE"),
+             ("COVER_PAINTED_ON", "TRUE"), ("COMIC_DRAWER", "stage"), ("COMIC_FILM_MAX_INR", "450"),
+             ("COMIC_PICTURES_MOST", "14"), ("SKINS_FILM_MAX", "14"), ("PAINT_SHEETS_MAX", "14")]
+diff --git a/tests/test_monthmoney_27dec.py b/tests/test_monthmoney_27dec.py
+index 454862df..cfd50a03 100644
+--- a/tests/test_monthmoney_27dec.py
++++ b/tests/test_monthmoney_27dec.py
+@@ -8,6 +8,10 @@ import pytest
+ from whatifs import core
+ from whatifs.core import S
+ 
++
++@pytest.fixture(autouse=True)
++def _asked_again(setting): setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the one list is counted here with the repeating judges on
++
+ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ UTC = dt.timezone.utc
+ 
+diff --git a/tests/test_onedirection_29dec.py b/tests/test_onedirection_29dec.py
+new file mode 100644
+index 00000000..645da0af
+--- /dev/null
++++ b/tests/test_onedirection_29dec.py
+@@ -0,0 +1,333 @@
++"""V1 (29 Dec 2026): one direction at the head of every question that invents, chooses or judges; one send-on moment; one viewer of the finished film;
++judges that repeat another are silent. Offline: fake asks and made-up stories only."""
++import copy, json, os
++import pytest
++from whatifs import comiccheck as REAL_CC, comicwrite as CW, core
++from tests.test_comicfilm import NOW, road                                              # noqa: F401  (fixture)
++from tests.test_comicwrite import IDEA, Writer, good, spine, steps
++from tests.test_loudcover_27dec import paper as cover_paper, rig, script as cover_script, vision_stub, writer_stub      # noqa: F401  (fixture)
++from tests.test_sceneshort_27dec import _rich_film
++
++MOMENT = {"line": "is it the kettle or the window", "who": "the man holds the singing kettle up to the storm", "why": "nobody expects a kettle to win"}
++
++
++@pytest.fixture(autouse=True)
++def _the_old_drawer(setting): setting("COMIC_DRAWER", "cutout")      # the writer's made-up paper (test_comicwrite) is the flat drawings' one
++
++
++def D():
++    from whatifs import direction as DIR
++    return DIR.text()
++
++
++def once(s):
++    assert D() and str(s).count(D()) == 1 and str(s).startswith(D()), str(s)[:200]
++
++
++def plain():
++    d = spine(); d.pop("send_on", None); return d
++
++
++def with_moment():
++    return dict(spine(), send_on=dict(MOMENT))
++
++
++class Seen:
++    """An ask of any shape: keeps what it was given, answers nothing useful."""
++    def __init__(self, answer=None): self.systems, self.prompts, self.answer = [], [], {} if answer is None else answer
++    def __call__(self, *a, **k):
++        self.systems.append(k.get("system", a[1] if len(a) > 1 else "")); self.prompts.append(k.get("prompt", a[2] if len(a) > 2 else "")); return self.answer
++
++
++@pytest.fixture
++def asked(monkeypatch):
++    """models.ask, ask_vision and ask_video, all kept: (system, prompt)."""
++    from whatifs import models as M
++    got = []
++    def ask(role, system, prompt, *a, **k): got.append((str(system), str(prompt))); return {}
++    def vision(system, prompt, *a, **k): got.append((str(system), str(prompt))); return None
++    def video(system, prompt, *a, **k): got.append((str(system), str(prompt))); return {}
++    monkeypatch.setattr(M, "ask", ask); monkeypatch.setattr(M, "ask_vision", vision); monkeypatch.setattr(M, "ask_video", video)
++    return got
++
++
++# ------------------------------------------------------------------ 2 one direction
++def test_the_direction_file_is_short_plain_and_says_what_was_ordered():
++    from whatifs import direction as DIR
++    raw = open(DIR.PATH, encoding="utf-8").read()
++    assert len(raw) <= 1200 and raw.isascii() and "\r" not in raw
++    low = " ".join(raw.lower().split())
++    for part in ("impossible", "tonight", "you love", "nobody guessed", "second 5", "first frame", "bigger than the last", "somebody acts in every shot", "one send-on moment", "friend",
++                 "first minute", "one last new thing", "two words"):
++        assert part in low, part
++
++
++@pytest.mark.parametrize("step", ["promise", "promise_pick", "spine", "choose", "mend", "words", "weak", "readers", "bored", "thumb_check", "laws", "retell_mend", "retell_mend2",
++                                  "shots", "reshoot", "moments", "master_acting", "master_light", "master_sound"])
++def test_every_writing_question_begins_with_the_direction_once(step):
++    for system in ("SYS", None):
++        ask = Seen(); purse = CW.Purse("E1", spent=lambda ep: 0.0, keep=0, stop=1e9)
++        purse.call(ask_role(ask), step, "SYS" if system else D() + "\n\nSYS", "PROMPT", role="story_reader")
++        once(ask.systems[0])
++        assert ask.systems[0].endswith("SYS")
++
++
++@pytest.mark.parametrize("step", ["paint_sheets", "paint_shots", "hook_words", "rooms"])
++def test_the_painter_and_stage_purses_get_it_once_too(step):
++    from whatifs import paintplan as PP
++    ask = Seen({"ok": 1}); purse = CW.Purse("E1", spent=lambda ep: 0.0, keep=0, stop=1e9)
++    CW.ask_read(PP._PaintPurse(purse), ask_role(ask), step, "SYS", "PROMPT", lambda d: d, role="story_reader")
++    once(ask.systems[0])
++
++
++def ask_role(seen):
++    return lambda role, prompt, **kw: seen(role, kw.get("system"), prompt)
++
++
++@pytest.mark.parametrize("step", ["strangers", "guess", "retell_a", "retell_b", "retell_c", "retell_judge", "retell_judge2"])
++def test_a_blind_reader_and_a_truth_check_are_not_told_what_the_film_is_meant_to_be(step):
++    ask = Seen(); CW.Purse("E1", spent=lambda ep: 0.0, keep=0, stop=1e9).call(ask_role(ask), step, "SYS", "PROMPT", role="story_reader")
++    assert ask.systems == ["SYS"]
++
++
++def test_the_direction_is_counted_in_the_price(monkeypatch):
++    from whatifs import besidehit as BH, direction as DIR, stranger as STRG
++    def prices():
++        room = []      # a writing step is sized to its rupees: the direction's input leaves that much less room for the answer
++        CW.Purse("E1", spent=lambda ep: 0.0, keep=0, stop=1e9).call(lambda role, prompt, **kw: room.append(kw["max_tokens"]) or {}, "spine", "SYS", "PROMPT")
++        return -room[0], BH.inr(30), STRG.inr(30), REAL_CC.viewer_inr(300)
++    with_ = prices()
++    monkeypatch.setattr(DIR, "text", lambda: "")
++    without = prices()
++    assert all(a > b for a, b in zip(with_, without)), (with_, without)
++    from whatifs import storyrun as SR
++    assert SR.WRITE_TOK[0] > 22000 and SR.JUDGE_TOK[0] > 16500 and SR.IDEA_TOK[0] > 500
++
++
++def test_the_idea_thumbnail_and_viewer_questions_begin_with_the_direction_once(asked, rig, monkeypatch, tmp_path):
++    from whatifs import besidehit as BH, comicidea as CI, loudcover as LC, models as M, viewer as VW
++    seen = Seen()
++    CI.Purse(ask_role(seen), "E1", spent=lambda ep: 0.0)("story_writer", "PROMPT", system="SYS", max_tokens=100, step="ideas")
++    once(seen.systems[0])
++    w = []; monkeypatch.setattr(M, "ask", writer_stub(w)); LC.ideas(cover_paper(), cover_script(), rig["dir"]); once(w[0]["system"])
++    v = []; monkeypatch.setattr(M, "ask_vision", vision_stub(v))
++    from PIL import Image
++    path = str(tmp_path / "c.jpg"); Image.new("RGB", (64, 36), (9, 9, 9)).save(path)
++    LC._vision([{"path": path, "idea": {}, "faults": [], "facts": {}}], rig["dir"], cover_paper(), "look.jpg"); once(v[0]["system"])
++    import numpy as np
++    s = []; VW.ask_sheets([np.zeros((36, 64), np.uint8)], [0.0], [""], "E1", ask=lambda system, prompt, images, ep: s.append(system) or {}); once(s[0])
++    b = []; BH._ask_one({"rows": []}, {"seconds": 30}, {"link": "https://x/v"}, path, rig["dir"], ask=lambda system, prompt, parts, video, ep: b.append(system) or {}); once(b[0])
++
++
++def test_the_viewer_of_the_finished_film_and_short_begins_with_the_direction_once(asked, monkeypatch, tmp_path):
++    from whatifs import setjudge as SJ, stranger as STRG
++    got = []
++    monkeypatch.setattr(SJ, "copy_of", lambda parts, out: "small.mp4")
++    REAL_CC.stranger("film.mp4", "E1", 60, watch=lambda small, prompt, seconds, fid: got.append(prompt) or {}, hit="The Hit")
++    once(got[0])
++    for kind in ("short", "story"):
++        STRG._ask(kind, "f.mp4", "p", "t", "E1"); once(asked[-1][0])
++    STRG._ask("ear", "f.wav", "p", "t", "E1")
++    assert D() not in asked[-1][0], "the voice alone, before any picture, is a check"
++
++
++def test_the_story_short_questions_begin_with_the_direction_once(asked, setting):
++    from whatifs import storydraw as DRAW, storyshort as ST, storyview as VIEW, storywords as WORDS
++    st = copy.deepcopy(ST.first_list()[0]); st.setdefault("openings", []); st["core"] = {k: "a made-up line" for k in ST.CORE}
++    setting("STORY_DRAW_ON", "TRUE"); setting("STORY_SECOND_WORDS_ON", "TRUE")
++    runs = [lambda: ST._draft("WRITE IT", "E1"), lambda: ST.dull(st, "E1"), lambda: ST.judge(st, "E1"), lambda: ST.judge(st, "E1", role="story_reader"),
++            lambda: WORDS.better(st, "E1"), lambda: DRAW.simpler(st, "E1"), lambda: VIEW.anew(st, {"answer": {"about": "x", "happens": ["y"], "wanted": "", "changed": "", "cost": ""}, "lost": ["wanted"]}, "E1")]
++    for run in runs:
++        n = len(asked); run(); assert len(asked) == n + 1, run
++        once(asked[-1][0])
++
++
++def test_the_scene_short_and_the_moment_questions_begin_with_the_direction_once(asked, monkeypatch):
++    from whatifs import comicfilm as CF, scenecut as SC
++    script, voice = _rich_film(); cands = SC.pick_scenes(script, voice, n=3)
++    got = Seen(); SC.look_pick(script, voice, cands, "SC1", ask=lambda role, system, prompt, **k: got(role, system, prompt)); once(got.systems[0])
++    got = Seen(); SC.hook_words(script, voice, cands[0], "SC1", ask=ask_role(got), recent=[]); once(got.systems[0])
++    monkeypatch.setattr(CF, "_fits", lambda p, need, after: True)
++    CF._own_ask({"id": "SC1"}, [])("SYSTEM", "USER"); once(asked[-1][0])
++
++
++# ------------------------------------------------------------------ 3 the send-on moment
++def run(tmp_path, ep, w, **kw):
++    return CW.run(IDEA, ep, ask=w, spent=lambda e: 0.0, work=str(tmp_path / ep), **kw)
++
++
++def test_a_plot_without_a_moment_is_asked_once_more(tmp_path):
++    w = Writer(spine=[plain(), with_moment()]); got = run(tmp_path, "V1", w)
++    assert steps(w)[:3] == ["spine", "spine", "strangers"] and got["paper"]["send_on"] == MOMENT
++    assert [l["say"] for l in got["lines"] if l.get("send")] == [MOMENT["line"]]
++
++
++def test_a_plot_that_still_lacks_it_gives_way_to_the_next_plot(tmp_path):
++    w = Writer(spine=[plain(), plain(), with_moment()]); got = run(tmp_path, "V2", w, tries=(2, 1))
++    assert steps(w)[:3] == ["spine", "spine", "spine"] and got["paper"]["send_on"] == MOMENT
++    w = Writer(spine=lambda p: plain())
++    with pytest.raises(CW.Held, match="send-on moment"): run(tmp_path, "V3", w)
++    assert steps(w) == ["spine", "spine"]
++
++
++def test_a_mend_that_forgets_the_moment_does_not_lose_it(tmp_path):
++    ok = {"retell": "a man and a kettle", "rule": spine()["rule"], "loss": spine()["bill"], "leave": 0, "next": ""}
++    w = Writer(spine=lambda p: with_moment(), mend=lambda p: plain(), strangers=[dict(ok, leave=4, next="why"), ok, ok, ok])
++    assert run(tmp_path, "V4", w)["paper"]["send_on"] == MOMENT
++
++
++def test_a_paper_begun_before_the_moment_was_asked_for_goes_on(tmp_path):
++    work = str(tmp_path / "old"); CW.Book("V5", work).get("spine", CW.Purse("V5", spent=lambda e: 0.0, keep=0, stop=1e9), plain)
++    w = Writer(); CW.run(IDEA, "V5", ask=w, spent=lambda e: 0.0, work=work)
++    assert "spine" not in steps(w)
++
++
++def test_the_shot_planners_are_told_to_give_it_the_biggest_picture(setting):
++    from whatifs import paintfilm as PF, paintplan as PP
++    setting("PAINTED_ON", "TRUE")
++    lines = [{"say": "the kettle sings", "who": "man", "place": "kitchen"}, {"say": MOMENT["line"], "who": "man", "place": "kitchen", "send": True}]
++    rows = PF.paper_shots({"lines": lines, "rows": []})
++    assert rows[1]["send"] and rows[1]["big"] and "send" not in rows[0]
++    got = Seen()
++    for call in (lambda: PP.sheets({"shots": rows}, ask=ask_role(got)), lambda: PP.shots(rows, [], ask=ask_role(got))):
++        n = len(got.systems)
++        try: call()
++        except Exception: pass
++        assert len(got.systems) > n and "SEND-ON MOMENT" in got.systems[n] and "biggest picture" in got.systems[n]
++
++
++def test_the_short_of_that_film_is_built_on_it():
++    from whatifs import scenecut as SC
++    script, voice = _rich_film()
++    first = SC.pick_scenes(script, voice, n=3)
++    other = first[1]
++    script["lines"][other["i"] + 1]["send"] = True
++    picks = SC.pick_scenes(script, voice, n=3)
++    assert picks[0]["send"] and picks[0]["i"] <= other["i"] + 1 <= picks[0]["j"]
++    got = SC.look_pick(script, voice, picks, "SC1", limit=1, ask=lambda *a, **k: {"picks": [{"index": 1}]})
++    assert [c["i"] for c in got] == [picks[0]["i"]]
++
++
++def test_one_of_the_two_thumbnails_is_built_on_it(asked, rig, monkeypatch, tmp_path):
++    from whatifs import clickrules as CK, loudcover as LC, models as M
++    noted = {}
++    monkeypatch.setattr(CK, "note", lambda fid, **kw: noted.update(kw))
++    s = cover_script(); s["lines"][6]["send"] = True
++    w = []; monkeypatch.setattr(M, "ask", writer_stub(w)); ideas = LC.ideas(cover_paper(), s, rig["dir"])
++    assert "THE SEND-ON MOMENT is line 6" in w[0]["prompt"] and [x["from_line"] for x in ideas if x.get("send")] == [6] and ideas[0]["from_line"] == 6
++    cands = []
++    for n, idea in enumerate(ideas, 1):
++        path = str(tmp_path / f"c{n}.jpg")
++        from PIL import Image
++        Image.new("RGB", (1280, 720), (200, 120 - 20 * n, 20 * n)).save(path)
++        cands.append({"n": n, "idea": dict(idea, at_s=40.0 if idea.get("send") else 2.0), "path": path, "faults": [], "facts": {"brightness": 0.2 if idea.get("send") else 0.9, "saturation": 0.5}})
++    assert len(LC.pick(cands, str(tmp_path / "out"), "SC1")) == 2
++    assert 6 in [c["from_line"] for c in noted["loud_covers"]]
++
++
++# ------------------------------------------------------------------ 4 one viewer
++NO = {"about": "a man and a kettle", "leave": [], "lost": [], "viral": False, "thing": "he only watches the storm", "thing_at": 3, "send": 5}
++
++
++def test_the_viewer_is_asked_two_lines_more():
++    q = REAL_CC.viewer_question("The Named Hit")
++    assert "viral-worthy beside the named hit of its kind, \"The Named Hit\"" in q and "send to a friend" in q and '"viral"' in q and '"thing"' in q and '"send"' in q
++    a = REAL_CC.read_viewer({"about": "x", "leave": [], "lost": [], "viral": "no", "thing": "t", "thing_at": 3, "send": "5"}, 30)
++    assert a["viral"] is False and a["thing"] == "t" and a["thing_at"] == 3 and a["send"] == 5
++    assert REAL_CC.read_viewer({"about": "x"}, 30)["viral"] is None
++
++
++def viewer_road(road, monkeypatch, setting, answers):
++    import sys
++    from whatifs import comicfilm as CF
++    cc = sys.modules["whatifs.comiccheck"]
++    def stranger(path, fid, seconds, watch=None, hit=""):
++        road.calls.append(("viewer", fid)); return dict(answers.pop(0)) if answers else None
++    cc.stranger, cc.viewer_inr, cc.viewer_mend = stranger, REAL_CC.viewer_inr, REAL_CC.viewer_mend
++    mended = []
++    monkeypatch.setattr(CF, "mend", lambda p, script, ev, wd: mended.append(copy.deepcopy(ev["mend"])) or 0.0)
++    from whatifs import release as REL
++    real = REL.sha
++    monkeypatch.setattr(REL, "sha", lambda path: f"{len(mended)}-{real(path)}")      # the stand-in mend changes no byte: a mended film is another cut all the same
++    return mended
++
++
++def viewer_lessons():
++    return [r for r in core.store().rows("Lessons") if "VIEWER" in str(r.get("lesson"))]
++
++
++def test_the_viewers_no_goes_first_into_the_mend_and_a_second_no_holds_nothing(road, monkeypatch, setting):
++    from whatifs import comicfilm as CF
++    mended = viewer_road(road, monkeypatch, setting, [NO, NO, NO])
++    road.verdicts += [("pass", {"why": "", "faults": [], "mend": [], "not_checked": [], "misfits": [{"scene": 2, "why": "a face"}]})]
++    r = CF.run(NOW)
++    assert r["ok"], r
++    assert len(mended) >= 1 and mended[0][0]["why"].startswith("the viewer: " + NO["thing"]) and mended[0][1]["why"] == "a face"
++    assert [c[0] for c in road.calls].count("viewer") == 2 and sum(m[0]["why"].startswith("the viewer") for m in mended) == 1
++    assert len(viewer_lessons()) == 1 and NO["thing"] in viewer_lessons()[0]["lesson"]
++
++
++def test_a_viewers_yes_changes_nothing(road, monkeypatch, setting):
++    from whatifs import comicfilm as CF
++    mended = viewer_road(road, monkeypatch, setting, [dict(NO, viral=True)])
++    assert CF.run(NOW)["ok"] and mended == [] and [c[0] for c in road.calls].count("viewer") == 1 and viewer_lessons() == []
++
++
++def test_the_shorts_viewer_no_goes_first_and_holds_nothing(monkeypatch):
++    from whatifs import storyrun as SR, storyview as VIEW, stranger as STRG
++    ans = {"about": "a video about the kettle", "understood_at_s": 1, "watch": 8, "mismatch": [], "defects": [], "voice": {"clear": "yes"}, "viral": "no", "thing": "nobody does anything"}
++    assert STRG.verdict(ans, "the kettle", "The Kettle")[0] == "pass"
++    monkeypatch.setattr(VIEW, "where", lambda st, pl, path, said, ep, wd: {("picture", 2): {"draw": "he acts", "faults": []}} if "nobody" in said else {})
++    gf = {"ok": True, "failed": [], "viewer": ans}
++    m = SR._viewer_first(gf, None, {}, {}, {"path": "f"}, "E1", "w")
++    assert list(m["wrong"]) == [("picture", 2)] and m["said"].startswith("the viewer: nobody does anything")
++    other = {"wrong": {("clip", 4): {"draw": "x", "faults": []}}, "said": "a face"}
++    m = SR._viewer_first(dict(gf, ok=False), other, {}, {}, {"path": "f"}, "E1", "w")
++    assert list(m["wrong"]) == [("picture", 2), ("clip", 4)]
++    assert SR._viewer_first(dict(gf, viewer={"viral": "yes"}), None, {}, {}, {"path": "f"}, "E1", "w") is None
++
++
++# ------------------------------------------------------------------ 5 judges that repeat each other are silent
++def test_a_silent_judge_is_not_asked(asked, setting, tmp_path):
++    import numpy as np
++    from whatifs import besidehit as BH, leavelook as LL, storymarks as MK, stranger as STRG, viewer as VW
++    setting("STORY_MARKS_ON", "TRUE"); setting("STORY_FRAMES_ON", "TRUE")
++    assert not BH.on() and not LL.on() and not MK.on()
++    assert STRG.frames("", str(tmp_path / "no.mp4"), [], "E1") == "" and asked == []
++    assert not VW.sheets_on()
++    setting("REPEAT_JUDGES_ON", "TRUE"); setting("STORY_MARKS_ON", "TRUE")
++    assert BH.on() and LL.on() and MK.on() and VW.sheets_on()
++
++
++def test_the_tired_viewers_sheets_are_not_asked_while_silent(monkeypatch, setting):
++    import numpy as np
++    from whatifs import viewer as VW
++    monkeypatch.setattr(VW, "frames_of", lambda path: [np.zeros((36, 64), np.uint8)] * 8)
++    asked_ = []
++    def ask(system, prompt, images, ep): asked_.append(system); return {}
++    rows = [{"line": 0, "word": 0, "kind": "scene", "place": "a", "who": []}]
++    clock = {"words": [{"w": "a", "t0": 0.0, "t1": 4.0}], "lines": [{"first": 0, "last": 0}]}
++    VW.measure("f.mp4", {"rows": rows}, clock, "E1", ask=ask, only=[0])
++    assert asked_ == []
++    setting("REPEAT_JUDGES_ON", "TRUE")
++    VW.measure("f.mp4", {"rows": rows}, clock, "E1", ask=ask, only=[0])
++    assert len(asked_) >= 1
++
++
++def test_without_room_for_the_mend_his_no_is_a_note_and_the_film_goes_on(road, monkeypatch, setting):
++    from whatifs import comicfilm as CF
++    mended = viewer_road(road, monkeypatch, setting, [NO])
++    real = CF._optional
++    monkeypatch.setattr(CF, "_optional", lambda p, name, need, after, reserve=0.0: False if name == "viewer's mend" else real(p, name, need, after, reserve))
++    assert CF.run(NOW)["ok"] and mended == [] and len(viewer_lessons()) == 1
++
++
++def test_the_door_is_not_charged_for_the_look_its_maker_has_made(road, monkeypatch, setting):
++    from whatifs import comicfilm as CF
++    viewer_road(road, monkeypatch, setting, [dict(NO, viral=True)])
++    import sys; cc = sys.modules["whatifs.comiccheck"]
++    cc.verdict = lambda rec, path=None: ("pass", {"why": "", "faults": [], "mend": [], "not_checked": [], "digest": __import__("whatifs.release", fromlist=["sha"]).sha(path)})
++    paid = []; real = CF._pays
++    monkeypatch.setattr(CF, "_pays", lambda p, what, need, after: paid.append((what, need(p) if callable(need) else need)) or real(p, what, need, after))
++    assert CF.run(NOW)["ok"]
++    assert [round(n, 2) for w, n in paid if w == "the door's look"] == [0.0] and [w for w, _n in paid].count("the viewer") == 1, paid
+diff --git a/tests/test_powerlaw_27dec.py b/tests/test_powerlaw_27dec.py
+index 93cb93e7..7213263a 100644
+--- a/tests/test_powerlaw_27dec.py
++++ b/tests/test_powerlaw_27dec.py
+@@ -4,6 +4,7 @@ import os
+ 
+ import pytest
+ 
++from whatifs import direction as DIR
+ from whatifs import comicwrite as CW
+ from whatifs import comicidea as CI
+ from tests.test_comicwrite import LOSS, RULE, Writer, spine as cw_spine
+@@ -133,9 +134,9 @@ def test_a_plain_films_orders_do_not_change_by_one_letter(tmp_path):
+     w = PowerWriter(); got = run_with(tmp_path, w, PLAIN_IDEA, ep="PW2")
+     assert got["paper"]["power"] is False
+     assert all("THE LAW OF A POWER FILM" not in c["system"] and TEST_VIEWER not in c["system"] for c in w.calls)
+-    assert w.by_step("spine")[0]["system"] == CW._system(CW.SPINE)
++    assert w.by_step("spine")[0]["system"] == DIR.head(CW._system(CW.SPINE))      # V1 (29 Dec 2026): the direction at its head
+     assert all(c["system"] == CW.STRANGER for c in w.by_step("strangers"))
+-    assert all(c["system"] == CW.READER for c in w.by_step("readers"))
++    assert all(c["system"] == DIR.head(CW.READER) for c in w.by_step("readers"))
+ 
+ 
+ def test_an_older_idea_without_power_is_decided_by_the_spine_writer(tmp_path):
+diff --git a/tests/test_price_days_24dec.py b/tests/test_price_days_24dec.py
+index 99794e8f..75d7f228 100644
+--- a/tests/test_price_days_24dec.py
++++ b/tests/test_price_days_24dec.py
+@@ -6,6 +6,10 @@ import pytest, time_machine
+ from whatifs import storyrun as STR, core, costguard as CG, dash as DS, governor as G, manage as MG, models as M, scout as SC, shorts2 as SH, tts_gemini as TG
+ from tests.test_years_24dec import live      # noqa: F401 - fixture
+ 
++
++@pytest.fixture(autouse=True)
++def _asked_again(setting): setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the one list is counted here with the repeating judges on
++
+ BEFORE, INDIA, LAST, UTC, AFTER = "2026-12-31T12:00:00Z", "2026-12-31T18:30:00Z", "2026-12-31T23:59:59Z", "2027-01-01T00:00:00Z", "2027-01-02T12:00:00Z"
+ DAYS = [(BEFORE, 1), (INDIA, 1), (LAST, 1), (UTC, 2), (AFTER, 2)]      # (the moment, how many times December's price): Google names the day and no hour; the books are UTC, so India's first hours of January are still December's
+ FLASH = "gem" + "ini-3.8-flash"
+diff --git a/tests/test_promise_27dec.py b/tests/test_promise_27dec.py
+index 2b56abe8..f2681d81 100644
+--- a/tests/test_promise_27dec.py
++++ b/tests/test_promise_27dec.py
+@@ -5,6 +5,7 @@ import re
+ 
+ import pytest
+ 
++from whatifs import direction as DIR
+ from whatifs import comicwrite as CW
+ from whatifs import comicidea as CI
+ from tests.test_powerlaw_27dec import PowerWriter
+@@ -109,7 +110,7 @@ def test_a_love_topics_order_carries_its_own_promise_and_no_cosmic_words_of_the_
+         assert cosmic not in order, cosmic
+     assert [c["role"] for c in w.by_step("promise")] == ["story_writer"]
+     pick = w.by_step("promise_pick")[0]
+-    assert pick["role"] == "gem_pro" and pick["system"].startswith(CW.PICK_VIEWER + "\nThe title: " + LOVE_IDEA["title"]) and "strongest" not in pick["system"] + pick["prompt"]      # a love topic is not judged by the fighter
++    assert pick["role"] == "gem_pro" and pick["system"].startswith(DIR.head(CW.PICK_VIEWER + "\nThe title: " + LOVE_IDEA["title"])) and "strongest" not in pick["system"] + pick["prompt"]      # a love topic is not judged by the fighter
+ 
+ 
+ def test_a_moment_without_a_foe_is_thrown_out():
+@@ -216,4 +217,4 @@ def test_a_short_topic_with_a_promise_carries_it_in_its_writers_system(monkeypat
+ def test_a_power_films_moments_are_judged_by_the_test_viewer(tmp_path):
+     w = PromiseWriter(replies=[promise_reply()])
+     run_with(tmp_path, w, dict(LOVE_IDEA, power=True))
+-    assert w.by_step("promise_pick")[0]["system"].startswith(TEST_VIEWER)
++    assert w.by_step("promise_pick")[0]["system"].startswith(DIR.head(TEST_VIEWER))
+diff --git a/tests/test_realwalk_28dec.py b/tests/test_realwalk_28dec.py
+index d2fc884e..9a7c6080 100644
+--- a/tests/test_realwalk_28dec.py
++++ b/tests/test_realwalk_28dec.py
+@@ -42,7 +42,7 @@ def _long_script(sec):
+ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear=0, mended=False, held=False):
+     from whatifs import besidehit as BH, comicfilm as CF, comicwrite as CW, models as M, paintfilm as PF, storyvoice as SV, viewer as VW
+     for k, v in [("STORY_HALF_PRICE_ON", "TRUE"), ("BATCH_ON", "TRUE"), ("PRICE_BATCH_DISCOUNT", "0.5"), ("PICTURE_HALF_PRICE_ON", "TRUE"),
+-                 ("MASTERS_ON", "TRUE"), ("FITS_ON", "TRUE"), ("BESIDE_HIT_ON", "TRUE"), ("VIEWER_ON", "TRUE"), ("VIEWER_MENDS_MOST", "2"),
++                 ("MASTERS_ON", "TRUE"), ("FITS_ON", "TRUE"), ("BESIDE_HIT_ON", "TRUE"), ("REPEAT_JUDGES_ON", "TRUE"), ("VIEWER_ON", "TRUE"), ("VIEWER_MENDS_MOST", "2"),
+                  ("LOUD_COVER_ON", "TRUE"), ("COVER_PAINTED_ON", "TRUE"), ("NO_DEAD_SECOND_ON", "TRUE"), ("PLACE_SKINS_ON", "FALSE"),
+                  ("COMIC_FILM_MAX_INR", "450"), ("PAINT_SHEETS_MAX", "14"), ("COMIC_PICTURES_MOST", "14")]:
+         setting(k, v)
+@@ -162,20 +162,22 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
+     monkeypatch.setattr(M, "later_known", lambda slot: False)
+ 
+     def vision(system, prompt, images, episode=None, **k):
+-        if system == VW.SYSTEM: called("viewer tired"); return {"swipe": [], "strongest": [200.0]}
++        from whatifs import direction as DIR      # V1 (29 Dec 2026): the direction stands at the head of these questions
++        if system == DIR.head(VW.SYSTEM): called("viewer tired"); return {"swipe": [], "strongest": [200.0]}
+         if system == VW.STRIP_SYSTEM:
+             called("viewer strips")
+             given = [int(x) for x in prompt.rsplit("numbered by their row: ", 1)[1].rstrip(".").split(", ")]      # a usual film: every row tells something
+             return {"strips": [{"row": r, "want": "the gate open", "does": "pushes the gate", "changes": "it opens"} for r in given], "nothing": []}
+         from whatifs import loudcover as LC
+-        if system == LC.LOOK_SYSTEM:
++        if system == DIR.head(LC.LOOK_SYSTEM):
+             called("loud cover look")
+             return {"covers": [{"n": i + 1, "hero": "yes", "fingers": "yes", "words": "", "only_words": "yes", "mark": "no", "seen": "a gate flying", "tells": "yes", "scary": "no", "ugly": "no"} for i in range(5)]}
+         called("sheet points look"); return PT.fake_vision(system, prompt, images)
+     monkeypatch.setattr(M, "ask_vision", vision)
+ 
+     def gemini(role, system, prompt, *a, **k):
+-        called("beside-hit" if system == BH.SYSTEM else f"gemini {role}")
++        from whatifs import direction as DIR
++        called("beside-hit" if system == DIR.head(BH.SYSTEM) else f"gemini {role}")
+         return "{}"
+     monkeypatch.setattr(M, "_gemini", gemini)
+     def plain_ask(role, prompt, *a, **k):
+diff --git a/tests/test_review1_b.py b/tests/test_review1_b.py
+index f227dc50..6e3d4a25 100644
+--- a/tests/test_review1_b.py
++++ b/tests/test_review1_b.py
+@@ -54,7 +54,8 @@ def test_b1_the_strangers_call_has_room_to_think_and_still_answer_and_inr_prices
+     assert STRG.THINK >= FL.THINK and room == STRG.OUT_TOK == STRG.THINK + STRG.ANSWER and STRG.ANSWER >= 1000, (room, STRG.THINK)
+     u = core.S("USD_INR", float); pin, pout = core.S("PRICE_GEM_PRO_IN", float), core.S("PRICE_GEM_PRO_OUT", float)
+     plan = STRG.ANSWER + core.S("STRANGER_PLAN_THINK_TOK", int)                                          # REVIEW1 B1a: the plan prices the answer room and the PLANNED thinking (was: the whole room)
+-    assert plan < room and STRG.inr(30) == round(((30 * 100 + STRG.IN_TOK) * pin + plan * pout) / 1e6 * u, 2)
++    from whatifs import direction as DIR      # V1 (29 Dec 2026): a finished film's look carries the direction, counted in its price
++    assert plan < room and STRG.inr(30) == round(((30 * 100 + STRG.IN_TOK + DIR.tokens()) * pin + plan * pout) / 1e6 * u, 2)
+ 
+ 
+ # ------------------------------------------------------------------ B1a (the desk's ruling on B1): the call keeps its room, the plan prices a planned look
+@@ -72,10 +73,11 @@ def test_b1a_the_plan_prices_a_planned_look_while_the_call_keeps_its_whole_room_
+     monkeypatch.setattr(M, "FAKE", True); monkeypatch.setattr(STRG, "FAKE", True)
+     setting("SHORTS_PER_MONTH", "12"); line = G.line_usd_s(); pk = CL.choice()                                   # his order: 12 Shorts a month
+     assert 0.054 < line < 0.057 and pk and pk["fits"] and CL.usd_s(pk["row"]) <= line, (line, pk and pk["why"])     # the pre-B1 line (0.045704 measured); the cheapest ranked hero clip fits; the tools join part B (h6): at the seed 6370 (the standing need) measured 0.067986. MOVED BY JOB 34 Z6 (E4: a dollar is Rs 117): the same seed buys fewer dollars - measured 0.055294 (the window was 0.067 to 0.069 at Rs 99); the hero clip (USD 0.035) still fits
+-    assert (STRG.inr(30), STRG.inr(90)) == (4.42, 5.83), (STRG.inr(30), STRG.inr(90))                           # the pre-B1 prices of a look, at Rs 117 a dollar (JOB 34 Z6: they were 3.74 and 4.93 at Rs 99 - the same dollars)
++    assert (STRG.inr(30), STRG.inr(90)) == (4.45, 5.86), (STRG.inr(30), STRG.inr(90))                           # V1 (29 Dec 2026): 3 paise more, the direction's tokens; the pre-B1 prices of a look, at Rs 117 a dollar (JOB 34 Z6: they were 3.74 and 4.93 at Rs 99 - the same dollars)
+     u, pin, pout = core.S("USD_INR", float), core.S("PRICE_GEM_PRO_IN", float), core.S("PRICE_GEM_PRO_OUT", float)
+-    pre = lambda s, tok_s: round(((s * tok_s + STRG.IN_TOK) * pin + 2500 * pout) / 1e6 * u, 2)                  # the figure priced before B1 (2,500 output tokens)
+-    assert core.S("STRANGER_PLAN_THINK_TOK", int) == 1500 and STRG.inr(30) == pre(30, 100) and STRG.inr(55, picture=False) == pre(55, 32)
++    from whatifs import direction as DIR      # V1 (29 Dec 2026): counted in the price of a finished film's look
++    pre = lambda s, tok_s, more=DIR.tokens(): round(((s * tok_s + STRG.IN_TOK + more) * pin + 2500 * pout) / 1e6 * u, 2)                  # the figure priced before B1 (2,500 output tokens)
++    assert core.S("STRANGER_PLAN_THINK_TOK", int) == 1500 and STRG.inr(30) == pre(30, 100) and STRG.inr(55, picture=False) == pre(55, 32, 0)
+     setting("STRANGER_PLAN_THINK_TOK", "4000")
+     assert STRG.inr(30) > pre(30, 100) and G.line_usd_s() < line, (STRG.inr(30), G.line_usd_s())                  # the cell is read: a larger planned look costs more and leaves less a second
+ 
+diff --git a/tests/test_stagewrite.py b/tests/test_stagewrite.py
+index 25821553..3eee78c6 100644
+--- a/tests/test_stagewrite.py
++++ b/tests/test_stagewrite.py
+@@ -1,6 +1,7 @@
+ """JOB 84 (26 Dec 2026): the writer's rooms and shot rows for a film of our own stage. Made-up people and places only (a kitchen, a street, an office; hero, nina, boss)."""
+ import copy, hashlib, json
+ import pytest
++from whatifs import direction as DIR
+ from whatifs import comicwrite as CW
+ from whatifs import core
+ from tests import test_comicwrite as T
+@@ -12,7 +13,7 @@ h = lambda v: hashlib.md5(json.dumps(v, sort_keys=True).encode()).hexdigest()
+ def _keep_calls(base, calls):
+     class K(base):
+         def __call__(self, role, prompt, **kw):
+-            if kw["step"] in ("shots", "reshoot"): calls.append([role, kw["step"], prompt, kw["system"]])
++            if kw["step"] in ("shots", "reshoot"): assert kw["system"].startswith(DIR.text() + "\n\n"); calls.append([role, kw["step"], prompt, kw["system"].removeprefix(DIR.text() + "\n\n")])      # V1 (29 Dec 2026): the direction stands at the head; all after it is as it was
+             return super().__call__(role, prompt, **kw)
+     return K()
+ 
+diff --git a/tests/test_viewerstep_27dec.py b/tests/test_viewerstep_27dec.py
+index fc694ecb..01338a6d 100644
+--- a/tests/test_viewerstep_27dec.py
++++ b/tests/test_viewerstep_27dec.py
+@@ -6,6 +6,10 @@ from PIL import Image
+ from whatifs import comicfilm as CF, core, scenecut as SC, viewer as VW
+ from tests import test_scenecut_26dec as TSC
+ 
++
++@pytest.fixture(autouse=True)
++def _asked_again(setting): setting("REPEAT_JUDGES_ON", "TRUE")      # V1 (29 Dec 2026): the tired viewer's sheets are silent beside the one viewer; these tests are of the sheets themselves
++
+ QUESTION = ("You are tired, it is midnight, your thumb is on the screen. For each stretch: would you stay? "
+             "Name every stretch where you would swipe: from second, to second, and why in five words: dark, empty, "
+             "same picture too long, nothing happens, cannot read it, face missing, ugly, confusing. Do not be kind. "
+diff --git a/whatifs/besidehit.py b/whatifs/besidehit.py
+index d02934ea..e2f5198d 100644
+--- a/whatifs/besidehit.py
++++ b/whatifs/besidehit.py
+@@ -3,6 +3,7 @@ from __future__ import annotations
+ import json, math, os, re, statistics
+ 
+ from whatifs.core import S, iso, log, now_utc, parse_iso, safe_rows, scrub, store
++from whatifs import direction as DIR
+ 
+ OPEN_S, PEAK_S, HIT_PEAK_S = 40, 8, 8
+ MAX_TOKENS, THINK, TOK_IN = 500, 0, 36000
+@@ -23,15 +24,15 @@ _STOP = frozenset("a an the and or of to in on at for from by with is are was we
+ 
+ 
+ def on():
+-    """The switch BESIDE_HIT_ON: TRUE = the opening and the highest moment stand beside a known long hit once a film."""
+-    return S("BESIDE_HIT_ON", bool)
++    """The switch BESIDE_HIT_ON: TRUE = the opening and the highest moment stand beside a known long hit once a film. V1: it repeats the one viewer's question and is silent unless REPEAT_JUDGES_ON."""
++    return S("BESIDE_HIT_ON", bool) and S("REPEAT_JUDGES_ON", bool)
+ 
+ 
+ def inr(seconds=None):
+     """The most one beside-hit look can cost, from the Flashes' price cells and USD_INR (the dearest case is under 4 rupees)."""
+     from whatifs import models as M
+     i, o = M._flash_cells()
+-    tok = TOK_IN if seconds is None else min(TOK_IN, int(max(0.0, float(seconds)) * S("STRANGER_VIDEO_TOK_S", float)) + 800)
++    tok = TOK_IN if seconds is None else min(TOK_IN, int(max(0.0, float(seconds)) * S("STRANGER_VIDEO_TOK_S", float)) + 800 + DIR.tokens())
+     return round(((tok * float(i) + MAX_TOKENS * float(o)) / 1e6) * S("USD_INR", float), 2)
+ 
+ 
+@@ -401,10 +402,11 @@ def _ask_one(script, v, h, clip, wd, episode=None, ask=None):
+         parts += [{"text": "The hit's strongest end:"},
+                   {"fileData": {"fileUri": h["link"]}, "videoMetadata": {"startOffset": f"{tail[0]}s", "endOffset": f"{tail[1]}s"}}]
+     video = (h["link"], OPEN_S, "low", tail) if tail else (h["link"], OPEN_S, "low")
++    system = DIR.head(SYSTEM)
+     if ask is not None:
+-        raw = ask(SYSTEM, prompt, parts, video, episode)
++        raw = ask(system, prompt, parts, video, episode)
+     else:
+-        raw = M._gemini(ROLE, SYSTEM, prompt, MAX_TOKENS, 0.2, False, True, episode=episode, parts=parts, video=video, think=THINK)
++        raw = M._gemini(ROLE, system, prompt, MAX_TOKENS, 0.2, False, True, episode=episode, parts=parts, video=video, think=THINK)
+     if isinstance(raw, str):
+         try: ans = json.loads(raw)
+         except (TypeError, ValueError):
+diff --git a/whatifs/comiccheck.py b/whatifs/comiccheck.py
+index bc0897ec..946997da 100644
+--- a/whatifs/comiccheck.py
++++ b/whatifs/comiccheck.py
+@@ -8,6 +8,7 @@ import numpy as np
+ 
+ from whatifs.comicfilm import SECONDS
+ from whatifs.core import S, iso, log, quiet, scrub, store
++from whatifs import direction as DIR
+ 
+ SAYS = "this check stops broken films, it says nothing about whether a film is good"
+ LENGTH_S = (SECONDS[0] - 2.0, SECONDS[1] + 2.0)      # a comic film runs so many seconds: the maker's own bounds (comicfilm.SECONDS), and two seconds for the joins
+@@ -661,20 +662,58 @@ def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
+     return _Looked(out, misfits)
+ 
+ 
+-def stranger(p, fid, seconds, watch=None):
+-    """What somebody who does not know the film says of it: {"about", "leave", "lost"}, or None = not asked (no money, no answer). It holds no film: a model cannot tell a hit, its words stand beside the real curve later."""
++def viewer_question(hit=""):
++    """V1, ONE VIEWER: the stranger's question with its two lines more, the direction at its head."""
++    named = f'"{hit}"' if hit and hit != DIR.NAMELESS else DIR.NAMELESS
++    q = STRANGER_Q.replace("Do not praise and do not rate it. ",
++                           "Do not praise and do not rate it, except to answer two last questions. "
++                           f"Is this viral-worthy beside the named hit of its kind, {named}: yes or no, and the one thing that decides it, with the second where it shows. "
++                           "Which second would you send to a friend? ")
++    return DIR.head(q.replace('at most three of each.', '"viral": "yes" or "no", "thing": "<the one thing>", "thing_at": <its second>, "send": <the second you would send> in the same JSON; at most three of each.'))
++
++
++def viewer_inr(seconds):
++    """The most the one viewer's look can cost: a look at the whole film, and the direction beside its words."""
++    from whatifs import models as M
++    return watch_inr(seconds) + DIR.tokens() * float(M._gem_prices(WATCH_ROLE, M.model(WATCH_ROLE))[0]) / 1e6 * S("USD_INR", float)
++
++
++def read_viewer(a, seconds):
++    """The viewer's two lines out of an answer: viral True, False or None (not said), his one thing and its second, the second to send."""
++    a = a if isinstance(a, dict) else {}
++    said = str(a.get("viral")).strip().lower()
++    def at(k):
++        try: t = int(float(a.get(k)))
++        except (TypeError, ValueError): return None
++        return t if 0 <= t <= seconds else None
++    return {"viral": True if said in ("yes", "true") else (False if said in ("no", "false") else None), "thing": scrub(str(a.get("thing") or "")).strip()[:200], "thing_at": at("thing_at"), "send": at("send")}
++
++
++def viewer_mend(rec, answer):
++    """The mend of the viewer's one thing: the row that plays where he saw it (else where he would first leave), with the thing as its why; [] where no mend reaches it."""
++    thing = DIR.viewer_no(answer); rows = rec.get("rows") if isinstance(rec, dict) else None
++    if not thing or not rows or not isinstance(rec.get("clock"), dict): return []
++    t = answer.get("thing_at")
++    if t is None: t = next((x["second"] for x in answer.get("leave") or []), 0)
++    m = _mend(rec, rows, _row_at(rows, rec["clock"], float(t)))
++    return [dict(m, why=f"the viewer: {thing}", at=float(t))] if m is not None else []
++
++
++def stranger(p, fid, seconds, watch=None, hit=""):
++    """What somebody who does not know the film says of it: {"about", "leave", "lost", "viral", "thing", "thing_at", "send"}, or None = not asked (no money, no answer). It holds no film: a model cannot tell a hit, its words stand beside the real curve later."""
+     from whatifs import governor as G, setjudge as SJ
+     try:
+-        if float(G.production_room_inr()) < watch_inr(seconds): return None
+-        with tempfile.TemporaryDirectory(prefix="comic_look_") as d: a = (watch or _watch)(SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4")), STRANGER_Q, seconds, fid)
++        if float(G.production_room_inr()) < viewer_inr(seconds): return None
++        with tempfile.TemporaryDirectory(prefix="comic_look_") as d: a = (watch or _watch)(SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4")), viewer_question(hit), seconds, fid)
+         a = a[0] if isinstance(a, list) and len(a) == 1 else a; about = scrub(str(a.get("about") or "")).strip()[:160]
+         spots = lambda k: [{"second": int(float(x["second"])), "why": scrub(str(x.get("why") or ""))[:60]} for x in (a.get(k) or [])[:3] if 0 <= float(x["second"]) <= seconds]
+-        return {"about": about, "leave": spots("leave"), "lost": spots("lost")} if about else None
++        return {"about": about, "leave": spots("leave"), "lost": spots("lost"), **read_viewer(a, seconds)} if about else None
+     except Exception as e: log(f"comic check: {fid}: no stranger looked at it ({scrub(str(e))[:100]})", "WARN", fid); return None
+ 
+ def told(s):
+     """A stranger's words as they stand on the film's row."""
+-    return "a stranger: " + "; ".join([s["about"]] + [f"would leave at {x['second']} s: {x['why']}" for x in s["leave"]] + [f"lost at {x['second']} s: {x['why']}" for x in s["lost"]])
++    viral = [] if s.get("viral") is None else [f"viral-worthy beside the hit: {'yes' if s['viral'] else 'no'}" + (f", {s['thing']}" if s.get("thing") else "") + (f"; would send second {s['send']}" if s.get("send") is not None else "")]
++    return "a stranger: " + "; ".join([s["about"]] + [f"would leave at {x['second']} s: {x['why']}" for x in s["leave"]] + [f"lost at {x['second']} s: {x['why']}" for x in s["lost"]] + viral)
+ 
+ # ------------------------------------------------------------------ the verdict
+ def _mends(found):
+@@ -741,7 +780,10 @@ def verdict(row, path=None, see=None, watch=None):
+     if found: log(f"comic check: {fid} fails: {'; '.join(ev['faults'])[:300]}", "WARN", fid, public=f"comic check: {fid} fails: {len(ev['faults'])} fault(s) (named in the run log)"); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
+     door_watch = not given(row) and rec.get("looked") == digest and rec.get("mended") and rec.get("watched") != digest      # a mended film: our check saw its stills, nobody watched it whole yet
+     if not given(row) and rec.get("looked") == digest and not door_watch:      # the door (gap 70, 26 Dec 2026): its maker's two looks saw these very bytes; they are not paid again, a stranger's question is asked instead
+-        s = stranger(p, fid, m["seconds"], watch); nc = nc if s else nc + ["what a stranger says of it"]; ev.update(not_checked=nc, **({"stranger": s} if s else {})); return say("pass", f"code and its maker's two looks found no fault ({SAYS})")
++        seen = rec.get("viewer_said") if isinstance(rec.get("viewer_said"), dict) else {}      # V1: its maker asked the one viewer of these very bytes: he is not paid twice
++        s = seen.get("said") if seen.get("digest") == digest else stranger(p, fid, m["seconds"], watch, hit=DIR.hit_name(False, str(rec.get("hit") or "")))
++        if seen.get("digest") != digest and DIR.viewer_no(s): DIR.note_next(fid, DIR.viewer_no(s))      # nobody mends after the door: the next plan hears it
++        nc = nc if s else nc + ["what a stranger says of it"]; ev.update(not_checked=nc, **({"stranger": s} if s else {})); return say("pass", f"code and its maker's two looks found no fault ({SAYS})")
+     only = "watch" if door_watch else ("stills" if given(row) and rec.get("mended") else "")
+     if door_watch: nc = nc + ["what a stranger says of it"]; ev.update(not_checked=nc)
+     try: found = looks(p, rec, fid, m["seconds"], see, watch, only=only)
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 9806f1cb..9f6ac334 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -7,7 +7,7 @@ import shutil
+ import datetime as dt, json, math, os, re, subprocess
+ 
+ from whatifs.core import GoogleSignInDead, S, WORK, channel_name, disk_full, iso, log, now_utc, parse_iso, quiet, scrub, store
+-from whatifs import setfilm as SF, setplan as SPL, storyshort as ST
++from whatifs import direction as DIR, setfilm as SF, setplan as SPL, storyshort as ST
+ 
+ DESK = "comicown"               # a paper the desk closed by hand (tools/paper_rows.py lays its rows)
+ IDEA, REC, PAPER, FORMAT = "comicidea", "comicrec", "comicfilm", "comic"      # kinds of rows on tab Stories (an idea, the short record, the film's paper); the format of its row on Specials
+@@ -515,6 +515,7 @@ def _own_ask(p, captured):
+     Bare text, no JSON: models.ask with want_json FALSE, sized as the paper's steps are and held to _fits before it is paid."""
+     def ask(system, user):
+         from whatifs import comicwrite as CW, models as M
++        system = DIR.head(system)      # V1: the one direction, before the price is reckoned
+         role = CW.ROLE["moments"][0]
+         try: mt = CW.sized(role, CW.inr(CW.STEP_INR["moments"]) / 6.0, system, user)
+         except Exception: mt = 4000
+@@ -1250,6 +1251,44 @@ def _notes(p):
+     return {what: json.loads(r.get("json") or "{}") for what, r in SF._rows(p).items()}
+ 
+ 
++# ------------------------------------------------------------------ the one viewer (V1)
++def _viewer_room(p, sec):
++    """His mend is an addition on top and yields first: its shots asked again (a painted film) and the door's full look in place of one watch, both on top of what is still to come."""
++    from whatifs import paintfilm as PF, paintplan as PP
++    need = look_inr(sec) - door_inr(sec) + (PF._ask_most(PP.SHOTS_STEP, ()) if _painted_counting(p) and S("PAINTED_ON", bool) else 0.0)
++    return _optional(p, "viewer's mend", need, "check")
++
++
++def _one_viewer(p, rec, made, v):
++    """THE ONE VIEWER of the finished film: the stranger who sees it in motion and with sound, asked once the check passes. His NO to "viral-worthy beside the named hit" gives the mend of his one thing, once a
++    film; a second no is a note for the next plan. His word never holds a film: no money, no answer or any fault of this step = nothing is mended and the film goes on. Returns the mend rows, [] = none."""
++    if p.get("viewer_closed"): return []
++    try:
++        from whatifs import comiccheck as CC, release as REL
++        fid, sec = p["id"], v["seconds"]
++        digest = REL.sha(made["path"]); seen = p.get("viewer_said") or {}
++        if seen.get("digest") != digest:
++            if p.get("viewer_asked") == digest: return []      # paid by a job that was killed: not asked again of the same bytes
++            need = CC.viewer_inr(sec)
++            if not _fits(p, need, "check"): return []      # the door asks him as before
++            _pays(p, "the viewer", need, "check"); p["viewer_asked"] = digest; _keep(p)
++            said = CC.stranger(made["path"], fid, sec, hit=DIR.hit_name(False, str((p.get("plan") or {}).get("hit") or p.get("hit") or "")))
++            if not said: return []
++            seen = p["viewer_said"] = {"digest": digest, "said": said}; _keep(p)
++        said = seen["said"]; thing = DIR.viewer_no(said)
++        if not thing: p["viewer_closed"] = True; _keep(p); return []
++        if not p.get("viewer_mend") and int(p.get("rounds") or 0) < mend_rounds(p, sec):
++            mine = CC.viewer_mend(rec, said)
++            if mine and _viewer_room(p, sec):
++                p["viewer_mend"] = True; _keep(p)
++                log(f"comic film {fid}: its viewer said no: his one thing goes first into the mend", "INFO", fid)
++                return mine + list(rec.get("misfits") or [])
++        p["viewer_closed"] = True; _keep(p); DIR.note_next(fid, thing)
++        return []
++    except Exception as e:
++        log(f"comic film {p.get('id')}: its viewer was not asked ({scrub(e)[:100]}): the film goes on", "WARN", p.get("id")); return []
++
++
+ # ------------------------------------------------------------------ the check, its mends
+ def judge(rec, path):
+     """comiccheck.verdict of the finished film (Job 73's part; imported here)."""
+@@ -2163,8 +2202,13 @@ def make(p, wd, now, have=None):
+         try: _sent(p, "check"); status, ev = judge(rec, made["path"])      # 7. the check
+         finally: CC.ROOM = None; CC.WATCH_CAP = None
+         ev = dict(ev or {}); p["out"] = None
+-        if status == "fail" and ev.get("mend") and int(p.get("rounds") or 0) < mend_rounds(p, v["seconds"]):
++        if status == "fail" and ev.get("mend") and int(p.get("rounds") or 0) < mend_rounds(p, v["seconds"]) + bool(p.get("viewer_mend")):      # the viewer's round is never taken from the check's
+             p["rounds"] = int(p.get("rounds") or 0) + 1; _keep(p); under = p["under"] = max(under, mend(p, script, ev, wd)); _keep(p); continue      # kept: the next job may be the one that mixes
++        if status == "pass":
++            his = _one_viewer(p, dict(rec, misfits=ev.get("misfits") or []), made, v)      # V1
++            if his:
++                if len(his) > 1: p["misfit_redrawn"] = True      # they go in this round: not drawn a second time
++                p["rounds"] = int(p.get("rounds") or 0) + 1; _keep(p); under = p["under"] = max(under, mend(p, script, {"mend": his}, wd)); _keep(p); continue
+         p["verdict"] = [status, {k: ev.get(k) for k in ("why", "faults", "mend", "not_checked", "digest", "misfits", "mends", "watched")}]; _back_in(p)
+     status, ev = p["verdict"]
+     if status == "void":
+@@ -2200,6 +2244,7 @@ def make(p, wd, now, have=None):
+     except Exception as x: log(f"comic film {p['id']}: click_s was not noted ({scrub(x)[:120]})", "WARN", p.get("id"))
+     if isinstance(rec, dict):
+         rec["thumbnails"] = [os.path.basename(c) for c in cv]
++        if p.get("viewer_said"): rec["viewer_said"] = p["viewer_said"]      # V1: the door does not pay him twice for the same bytes
+         if p.get("click_s") is not None: rec["click_s"] = p["click_s"]
+         if rec.get("chapters"): rec["desc_chapters"] = True
+         if p.get("left_out"): rec["left_out"] = list(p["left_out"])
+@@ -2232,6 +2277,7 @@ def make(p, wd, now, have=None):
+         st = 0.0 if same else CC.stills_inr()      # every road of the stills, as before
+         left = stop(p) - _had(p["id"]) - rest_inr(p, "door")       # what is left of the film for the look
+         need, cap = CC.look_room(left, v["seconds"])     # the look's room from what is left of the film
++        if same and not rec.get("mended") and (p.get("viewer_said") or {}).get("digest") == REL.sha(at("film.mp4")): need, cap = 0.0, None      # V1: its maker asked the one viewer of these bytes: the door makes no look
+         try:
+             CC.WATCH_CAP = cap; p["step"] = "door"; _pays(p, "the door's look", st + need, "door"); _sent(p, "door"); DOOR.sweep(now, only=p["id"]); p["door"] = True; _back_in(p)
+         finally: CC.WATCH_CAP = None
+diff --git a/whatifs/comicidea.py b/whatifs/comicidea.py
+index 6dd5b59b..1a7f8eee 100644
+--- a/whatifs/comicidea.py
++++ b/whatifs/comicidea.py
+@@ -1,7 +1,7 @@
+ """The comic films' ideas (JOB 75): the wish behind each long hit of the small channels, never their title, and the ideas made from it. See docs/CURRENT/SYSTEM.md."""
+ import hashlib, json, re
+ 
+-from whatifs import worlds as W
++from whatifs import direction as DIR, worlds as W
+ 
+ WISH, IDEA, REC, ROUND = "comicwish", "comicidea", "comicrec", "comicround"      # the kinds of row on tab Stories
+ WISH_WORDS = 8                  # a wish is at most so many words of the model's own
+@@ -597,6 +597,7 @@ class Purse:
+ 
+     def __call__(self, role, prompt, system="", max_tokens=6000, episode=None, step=""):
+         from whatifs import comicwrite as CW
++        system = DIR.head(system)      # V1: the one direction, before the price is reckoned
+         need = CW.price(role, (CW._in(system, prompt), max_tokens)); had = max(float(self.spent(self.ep) or 0), self.priced)
+         if had + need + self.keep > self.stop: raise Held(f"Rs {had:.1f} spent + Rs {need:.1f} for {step} + Rs {self.keep:.1f} kept is over Rs {self.stop:.0f}")
+         self.priced += need; self.calls += 1
+@@ -612,7 +613,7 @@ def _spent(ep):
+ def _room():
+     """What the ideas' two calls are counted at, kept while the wishes are asked."""
+     from whatifs import comicwrite as CW
+-    size = SIZE + 800 if W.on() else SIZE      # while the worlds are on, the ideas' call carries the cards of the hungry worlds besides
++    size = (SIZE + 800 if W.on() else SIZE) + DIR.tokens()      # while the worlds are on, the ideas' call carries the cards of the hungry worlds besides; V1: each call carries the direction
+     return CW.price(IDEA_ROLE, (size, IDEA_TOKENS)) + CW.price(JUDGE_ROLE, (size, JUDGE_TOKENS))
+ 
+ 
+diff --git a/whatifs/comicwrite.py b/whatifs/comicwrite.py
+index 6dc798f3..db4d43ae 100644
+--- a/whatifs/comicwrite.py
++++ b/whatifs/comicwrite.py
+@@ -246,6 +246,9 @@ def no_dead_on():
+ def _left_out():
+     """The steps the money may leave out, not hold: the thumb check while the new reading stands, else step 8 (bored) as before."""
+     return LEFT_OUT if no_dead_on() else ("bored",)
++NO_MOMENT = 'the send-on moment is missing: "send_on" with its "line", "who" does what, and "why" somebody would send it on'
++NO_PLOT = "no plot names its send-on moment after one more ask: the next one is taken"
++SEND_WORDS = 'THE SEND-ON MOMENT (the spine\'s "send_on") is played out in its act: its line is said as written there.'
+ REPAIRS = 2                     # the tries to mend a paper that breaks the film's laws (filmlaws); then it is not ready
+ LAWS_TOKENS = (14000, 4900)     # one repair: the lines it reads and the lines it writes again
+ MIN_TOKENS = 1000                       # no step is asked for a shorter answer than this, whatever its rupees say
+@@ -443,6 +446,7 @@ class Purse:
+         self.at, self.n, self.direct = None, 0, False      # at = (the Book, the step's key) while a step is made; n = the try; direct = this step went back to the full price
+ 
+     def call(self, ask, step, system, prompt, role=None):
++        if step not in DIR.BLIND: system = DIR.head(system)      # V1: the one direction, before the price is reckoned
+         if LATER is not None and self.at and answers(role or ROLE[step][0])[0] == "c":      # Gemini's calls stay direct
+             role = role or ROLE[step][0]; book, key = self.at; f = book.file(key, f".{role}.{self.n}.order.json"); kept = _load(f) if os.path.exists(f) else None
+             from whatifs import models as M
+@@ -515,6 +519,7 @@ class Purse:
+ # ------------------------------------------------------------------ part 3: the writing steps 2 to 8
+ import json, os
+ import glob
++from whatifs import direction as DIR
+ 
+ LAW = "LONG_LAW.md"             # the long films' law (whatifs/data/story): every writer's prompt reads it whole
+ POWER_LAW = "POWER_LAW.md"      # 27 Dec 2026: the law of a film whose wish is a power (same folder), for its spine, words and shots writers
+@@ -787,7 +792,7 @@ def promise_for(title, wish, episode=None, ask=None, power=False):
+         except Exception as e: log(f"the promise step was skipped ({scrub(e)[:100]}): written as before", "WARN", episode); return None
+         ask = _door
+     def ring(step, system, prompt, read, role):
+-        return read(_json(ask(role, prompt, system=system, max_tokens=6000, episode=episode, step=step)))
++        return read(_json(ask(role, prompt, system=DIR.head(system), max_tokens=6000, episode=episode, step=step)))
+     card = ""
+     try:
+         from whatifs import worlds as _W
+@@ -890,6 +895,7 @@ def ask_read(purse, ask, step, system, prompt, read, role=None):
+             if "reply was cut" in str(e).lower(): raise Held(f"{step}: the reply was cut off at the token limit ({str(e)[:160]})") from e
+             if DR.away(e) or isinstance(e, M.LaneClosed) or re.search(r"\b404\b|not[_ ]found|monthly budget cap|no opus today", str(e), re.I): raise Away(str(e)) from e
+             raise _Failed(str(e)) from e
++    if step not in DIR.BLIND: system = DIR.head(system)      # V1: the one direction, for every purse that takes this step (Purse.call adds it only where it is not there yet)
+     why = ""; at = getattr(purse, "at", None); said = None
+     if at and len(ROLE.get(step, ())) > 1:      # two readers: what one said is kept while the other's order is out, so it is paid once
+         said = at[0].file(at[1], f".{role or ROLE[step][0]}.reply.json")
+@@ -1405,6 +1411,7 @@ SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answ
+  "people": [{"name": "the hero first", "want": "what he wants", "habit": "one funny habit", "voice": "%(voices)s", "moves": scene number where the habit comes back and moves us}],
+  "carries": [{"bit": "a step that bit the hero in the first half", "bit_scene": its scene, "scene": the scene in the last quarter where the same thing carries him}],
+  "uses": [{"wish": "at most 12 words", "does": "what he does", "result": "SEEN at once", "scene": its scene, "place": "one word", "seen_by": "one|few|crowd|city"}],
++  "send_on": {"line": "THE SEND-ON MOMENT: the one line of it, as it will be said, at most 16 words", "who": "who does what at that moment", "why": "why somebody would send it to a friend"},
+   "carrier": "ONE plain word: the object that carries the idea and that a picture can show (a note with the rule on it, a number, a list, the thing wished for)",
+   "dare": {"claim": "one sentence of at most 14 words, bold, true inside the film, that a viewer would argue with", "ask": "one question of at most 14 words, answerable with one name or one trick"},
+   "desc_hook": ["60 to 150 letters", "60 to 150 letters"]}
+@@ -1530,6 +1537,7 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
+     if bt:
+         more = (more + "\n\n" + bt) if more else "\n\n" + bt
+     if others: more += "\n\nTHESE ARE WRITTEN ALREADY. Take the idea another way: other clashes, other ways out, another greatest moment.\n" + "\n\n".join(tell(o) for o in others)
++    send = send_on_asked(purse, book)
+     said = is_power(idea) if power_on() else None      # 27 Dec 2026: said once by the idea step; None (an older row) = the spine writer decides it, asked for in this order
+     if said is None and power_on() and str(idea.get("form") or "") == "power":
+         try:
+@@ -1561,6 +1569,7 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
+     def make():
+         out = ask_read(purse, ask, "spine", system, base_prompt, read)
+         faults = _hero_kind_faults(out.get("hero_kind"), heroes)
++        if send and not DIR.moment(out): faults = list(faults) + [NO_MOMENT]      # V1: a plot without its send-on moment is asked once more
+         if faults:
+             from whatifs.core import log
+             try:
+@@ -1573,7 +1582,9 @@ def spine_step(idea, purse, ask, book, lost=(), k=1, others=()):
+                 if not isinstance(e, (Held, Away)): raise
+                 log(f"comic writing: hero_kind mend could not be asked ({str(e)[:120]}); the spine goes on", "WARN", getattr(purse, "ep", None))
+         return out
+-    return book.get("spine" if k == 1 else f"spine_{k}", purse, make)
++    out = book.get("spine" if k == 1 else f"spine_{k}", purse, make)
++    if send and not DIR.moment(out): raise Held(NO_PLOT)      # ... then the next plot is taken (best, second_plot)
++    return out
+ 
+ 
+ def guess_cut(spine):
+@@ -1627,6 +1638,11 @@ def guess_notes(guessed):
+     return [f"{lead} {quoted} - let this be TRIED in full at about two thirds and FAIL, for a reason planted in the first minute; then comes the end he did not see, by the same one rule, bigger and more dangerous, the hero's own idea, in deeds."]
+ 
+ 
++def send_on_asked(purse, book):
++    """V1: is a plot without its send-on moment refused? A paper whose plot was written before the moment was asked for goes on as it is."""
++    return book.get("send_law", purse, lambda: not book.has("spine"))
++
++
+ def strangers_step(spine, purse, ask, book, key):
+     system = STRANGER_POWER if _power_film(spine) else STRANGER      # 27 Dec 2026: a power film's strangers are the test viewer, in the same two calls
+     return book.get(key, purse, lambda: [ask_read(purse, ask, "strangers", system, "THE SCENES\n" + tell(spine), read_stranger, role=r) for r in ROLE["strangers"]])
+@@ -1635,13 +1651,16 @@ def strangers_step(spine, purse, ask, book, key):
+ def mend_step(spine, notes, purse, ask, book, last="", key="mend"):
+     out = book.get(key, purse, lambda: ask_read(purse, ask, "mend", _system(MEND, power=_power_film(spine)), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes), DESC_ASK), lambda d: read_spine(d, strict=True, last=last, power=is_power(spine))))
+     if isinstance(out, dict) and "hero_kind" not in out and spine.get("hero_kind"): out["hero_kind"] = spine["hero_kind"]
++    if isinstance(out, dict) and not DIR.moment(out) and DIR.moment(spine): out["send_on"] = spine["send_on"]      # V1: a mend that forgets the moment does not lose it
+     return out
+ 
+ 
+ def second_plot(idea, purse, ask, book, lost=()):
+     """27 Dec 2026: the second spine best() already made beside the first (kept in the Book, so it costs nothing again), mended once if its strangers name anything: it stands only when its strangers agree and it passes the power gate. None = there is no second plot, or it does not stand either."""
+     if not book.has("spine_2"): return None
+-    spine = spine_step(idea, purse, ask, book, lost, 2, ()); two = strangers_step(spine, purse, ask, book, "strangers_second")
++    try: spine = spine_step(idea, purse, ask, book, lost, 2, ())
++    except Held: return None      # V1: without its send-on moment it is no plot
++    two = strangers_step(spine, purse, ask, book, "strangers_second")
+     notes = named(spine, two)
+     if notes:
+         spine = mend_step(spine, notes, purse, ask, book, (list(lost) + [""])[0], key="mend_second"); two = strangers_step(spine, purse, ask, book, "strangers_second2")
+@@ -1705,6 +1724,7 @@ def words_step(spine, purse, ask, book, k=1):
+         step = WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=round(sum(order_s()) / 2 * WPS / 3), s0=order_s()[0], s1=order_s()[1])
+         if not a and _click(book): step = _prompt(step, _click(book).OPENING_ASK)
+         if a == 2: step = _prompt(step, END_ASK)
++        if DIR.moment(spine): step = _prompt(step, SEND_WORDS)
+         bt = _HIT_TEACH_BLOCK
+         first = "THE SPINE\n" + json.dumps(spine) + ("\n\n" + bt if bt else "")
+         step_text = step + "\n" + sounds_order()
+@@ -2130,6 +2150,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
+     mk = SSD.makes(lines) if SSD.on() else []      # SAID IS SEEN: the moments we cannot show yet, heaviest first; another part of the program will draw them
+     spine = dict(spine, moments=paper["moments"], find=paper["find"][0], guessed=guessed, **({"dropped": gone} if gone else {}), **({"reading": found} if found else {}), **({"makes": mk} if mk else {}), **({"yardstick": yard} if yard else {}))      # K2 I: what the readers named, mended and cut; guessed (27 Dec 2026): the ending guesses and the answer, beside how many stayed
+     lines = [dict({k: v for k, v in l.items() if k not in ("moment", "find", "dare")}, **({"big": True} if l.get("moment") else {})) for l in lines]
++    lines = DIR.mark_send(lines, DIR.moment(spine))      # V1: the script carries the send-on moment to the shots, the Short and the thumbnail
+     return spine, lines, chapters, book, purse
+ 
+ 
+diff --git a/whatifs/core.py b/whatifs/core.py
+index afe77b27..1fe53ccf 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1853,6 +1853,7 @@ DEFAULTS = {
+   "VIEWER_ON": ("TRUE", "The viewer (27 Dec 2026): TRUE = when a long film is drawn and voiced, first the stranger without words sees, for every row over 1.2 s, three pictures (start, middle, end) in a line numbered with no words, title or story, and names what the person wants, does and what changes - or NOTHING; beside it code measures each row's own motion. Then the tired viewer sees the pictures sheet by sheet (two a second, 48 a sheet, each with its second) with the words spoken there; code besides names the dark, empty and same-picture stretches (neighbouring pictures by their mean difference). A row is sent back to the rows writer with what the stranger saw when it answers NOTHING, when the tired viewer names it nothing happens, confusing or same picture too long, or when its motion is under half of MOVE_MIN and no deed was named; rows with still_why and frozen rows never go back. The other whys are mended on the stage itself (dark: a step brighter; empty: a crowd or a thing the stage has; face missing: the camera on the person; cannot read it: the insert bigger or the camera nearer), never by text in wants. At most VIEWER_MENDS_MOST rounds for both looks together, only those scenes drawn again, clock and sound untouched; what still tells nothing stands in the film's record and in the lesson book, never a hold, and no scene Short begins in a named stretch; FALSE = nobody looks and nothing is drawn again for it"),
+   "VIEWER_MENDS_MOST": ("2", "The viewer (27 Dec 2026): at most so many rounds of drawing the lame stretches of a long film again (whatifs/viewer.py); 0 = looked at, drawn again never"),
+   "BESIDE_HIT_ON": ("TRUE", "The beside hit (28 Dec 2026): TRUE = once a finished long film stands beside one known long hit from the stored channel-relative hits (its own channel's usual, never raw views across channels): our first 40 seconds and our highest moment, one look at the Flash price under 4 rupees; a named mend goes through the viewer's own mend rows before its last look, is written as beside_hit on the record and in the lesson book; no hit, no room or no answer = one log line and the film goes on; FALSE = none of it"),
++    "REPEAT_JUDGES_ON": ("FALSE", "V1 (29 Dec 2026): FALSE = a judge that only asks again what another of the table asks of the same thing is silent: the beside-hit look and the tired viewer's sheets (the one viewer of the finished film asks both), and a story Short's leave look, four stills and phrase marks. No check of truth, safety, law, money or a broken file is among them. TRUE = they are asked as before"),
+  "COMIC_FILM_MAX_INR": ("450", "The long story films: the most rupees one may cost, everything in it; before every paid call what is spent, what is out and all still to come must fit under it, and the money of every film still owed this month is kept at this price until COMIC_KEEP_INR says less (the desk's figure)"),
+  "COMIC_KEEP_INR": ("", "auto - 26 Dec 2026 (governor.keeps_write): what is kept for one long film still owed - the dearest of the last three finished ones and a tenth on top, never above COMIC_FILM_MAX_INR; empty = that stop"),
+  "SHORT_KEEP_INR": ("60", "auto - 26 Dec 2026 (governor.keeps_write): what the month's plan counts for a Short that is a long film's scene drawn again - the dearest of the last five and a tenth on top, never above STORY_FILM_MAX_INR; it counts once such a Short exists"),
+diff --git a/whatifs/data/story/DIRECTION.md b/whatifs/data/story/DIRECTION.md
+new file mode 100644
+index 00000000..0ae2bdb1
+--- /dev/null
++++ b/whatifs/data/story/DIRECTION.md
+@@ -0,0 +1,6 @@
++THE DIRECTION
++You suddenly have, or you alone know, something impossible. A mightier foe or a known disaster comes tonight. Somebody you love can be lost. It climbs without a pause and is won in a way nobody guessed.
++The deed is seen by second 5, and the sound is full from the first frame.
++Every step is bigger than the last. Somebody acts in every shot.
++There is ONE SEND-ON MOMENT, the one a viewer sends to a friend.
++One end: the win promised in the first minute, one last new thing, and the hardest choice of the story as two words.
+diff --git a/whatifs/direction.py b/whatifs/direction.py
+new file mode 100644
+index 00000000..fbd9f2ae
+--- /dev/null
++++ b/whatifs/direction.py
+@@ -0,0 +1,84 @@
++"""ONE DIRECTION, ONE PATH, ONE VIEWER (V1): the direction every question that invents, chooses or judges a film begins with, the send-on moment, the viewer's one thing. See docs/CURRENT/SYSTEM.md."""
++import os, re
++
++from whatifs.core import iso, log, safe_rows, scrub, store
++
++PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "DIRECTION.md")
++BLIND = ("strangers", "guess", "retell_a", "retell_b", "retell_c", "retell_judge", "retell_judge2")      # readers who must not know what the film is meant to be, and checks of what is true
++NAMELESS = "the biggest hit of its kind that you know"
++
++
++def text():
++    """The direction; "" when its file cannot be read (one line, and every question goes out as it was)."""
++    try:
++        with open(PATH, encoding="utf-8") as f: return f.read().strip()
++    except OSError as e:
++        log(f"the direction could not be read ({scrub(e)[:80]}): the questions go without it", "WARN"); return ""
++
++
++def head(system):
++    """A question's system text with the direction at its head, once."""
++    d, s = text(), str(system or "")
++    return s if not d or d in s else (f"{d}\n\n{s}" if s else d)
++
++
++def tokens():
++    """What the direction adds to a question's input, counted as models.est_tokens counts (4 letters a token)."""
++    d = text(); return len(d) // 4 + 1 if d else 0
++
++
++# ------------------------------------------------------------------ the send-on moment
++def moment(paper):
++    """The paper's send-on moment {"line", "who", "why"}, or None when one of the three is not named."""
++    m = paper.get("send_on") if isinstance(paper, dict) else None
++    return m if isinstance(m, dict) and all(isinstance(m.get(k), str) and m[k].strip() for k in ("line", "who", "why")) else None
++
++
++def mark_send(lines, m):
++    """The lines with the one that says the moment marked "send": the line that shares the most words with it. None shares one: none is marked."""
++    if not m: return lines
++    words = lambda t: set(re.findall(r"[a-z0-9']+", str(t or "").lower()))
++    want = words(m.get("line"))
++    share = [len(want & words(l.get("say"))) / max(1, len(want | words(l.get("say")))) for l in lines]
++    if not share or max(share) <= 0:
++        log("comic writing: no line says the send-on moment: it is carried on the paper alone", "WARN"); return lines
++    k = share.index(max(share))
++    return [dict(l, send=True) if i == k else l for i, l in enumerate(lines)]
++
++
++def planner_note(rows):
++    """What a shot planner is told when a row carries the moment; "" for a paper without one."""
++    row = next((r for r in rows or [] if isinstance(r, dict) and r.get("send")), None)
++    if not row: return ""
++    return f"\nTHE ROW MARKED \"send\" IS THE SEND-ON MOMENT (\"{' '.join(str(row.get('say') or '').split())[:200]}\"): give it the biggest picture of the whole film.\n"
++
++
++# ------------------------------------------------------------------ the one viewer
++def hit_name(short, video_id=""):
++    """The title of the named hit of its kind: the film's own source hit where its title is stored, else the known hit (a long film: the beside-hit's; a Short: the strongest watched Short); else NAMELESS."""
++    try:
++        from whatifs import besidehit as BH
++        if short:
++            rows = [r for r in safe_rows("Small_Watch") if str(r.get("title") or "").strip() and not r.get("purged") and 0 < BH._num(r.get("length_s")) <= 180]
++            best = max(rows, key=lambda r: (BH._num(r.get("multiple")), BH._num(r.get("views"))), default=None)
++            title = BH._title(best.get("title")) if best else ""
++        else:
++            from whatifs.core import now_utc
++            own = next((c for c in BH._candidates(now_utc()) if video_id and c["video_id"] == video_id and c.get("title")), None)
++            title = (own or BH.hit() or {}).get("title") or ""
++        return " ".join(str(title).split())[:120] or NAMELESS
++    except Exception as e:
++        log(f"the hit of its kind could not be named ({scrub(e)[:80]})", "WARN"); return NAMELESS
++
++
++def viewer_no(answer):
++    """The viewer's one thing when he said NO to "viral-worthy beside the hit", else ""."""
++    a = answer if isinstance(answer, dict) else {}
++    no = a.get("viral") is False or str(a.get("viral") or "").strip().lower() == "no"
++    return " ".join(str(a.get("thing") or "").split())[:200] if no else ""
++
++
++def note_next(fid, thing):
++    """A no that stands is a note for the next plan (tab Lessons, the writer's): it holds nothing."""
++    try: store().append("Lessons", [{"ts": iso(), "lesson": f"VIEWER: not viral-worthy beside the hit of its kind; the one thing that decides it: {thing}"[:400], "evidence": str(fid)[:80], "applies_to": "writer"}])
++    except Exception as e: log(f"the viewer's note for the next plan was not kept ({scrub(e)[:80]})", "WARN", fid)
+diff --git a/whatifs/leavelook.py b/whatifs/leavelook.py
+index 0cda7acb..dcfac2c3 100644
+--- a/whatifs/leavelook.py
++++ b/whatifs/leavelook.py
+@@ -19,7 +19,7 @@ ASK = "The video is attached: at which second do you swipe away, and why?"
+ FAKE_ANSWER = {"leave_s": None, "why": "Offline: nobody looked."}
+ 
+ 
+-def on(): return S("LEAVE_LOOK_ON", bool)
++def on(): return S("LEAVE_LOOK_ON", bool) and S("REPEAT_JUDGES_ON", bool)      # V1: a note that repeats where the film judge and the viewer would leave
+ 
+ def inr(seconds=None):
+     """The planned rupees of one look: the film's seconds at the stranger's tokens a second, the question in, the answer and the thinking out, at Flash's cells of the day."""
+diff --git a/whatifs/loudcover.py b/whatifs/loudcover.py
+index 5cbbf992..e9aa7c26 100644
+--- a/whatifs/loudcover.py
++++ b/whatifs/loudcover.py
+@@ -2,6 +2,7 @@
+ from __future__ import annotations
+ import base64, io, json, os, re
+ from whatifs.core import S, log, scrub
++from whatifs import direction as DIR
+ 
+ WIDE_KIND = "pic_google_wide"      # the sellers' wide kind for a long film (samplekinds.KINDS; clickrules.PAINTED_KINDS["16:9"])
+ SIZE = (1280, 720)
+@@ -125,6 +126,9 @@ def ideas(p, script, wd=None):
+              "e. funny or breathtaking, never ugly, no blood, nobody ill;\n"
+              "f. at least one idea without any word;\n"
+              "g. the main being's colour and what stands behind it must be opposites in light and colour (warm against cold, dark against bright).\n")
++    send = next((i for i, l in enumerate(lines) if isinstance(l, dict) and l.get("send")), None)      # V1: one of the two thumbnails is built on the send-on moment
++    if send is not None:
++        rules += f"i. THE SEND-ON MOMENT is line {send}: one idea, the strongest, is built on it (from_line {send}).\n"
+     if kept:
+         rules += "h. the first idea is the deed of the line marked click, or of a line that starts by second 10; at least three ideas start by second 30.\n"
+     prompt = (f"TITLE: {title}\nTHE POWER AND ITS PRICE: {_power_and_price(p, script)}\n"
+@@ -132,7 +136,7 @@ def ideas(p, script, wd=None):
+               "THE RULES, IN THIS ORDER:\n" + rules + "\n"
+               f"Answer ONLY with this JSON: {{\"ideas\": [{{\"moment\": \"the moment in a few words\", \"hero_does\": \"the hero in the deed\", \"hero_face\": \"the hero's face\", \"thing_giant\": \"the one thing, giant\", \"other\": \"a second person, or empty\", \"sky_and_colours\": \"sky and colours\", \"being_colour\": \"the main being's light and colour\", \"behind_colour\": \"what stands behind the main being, the opposite light and colour\", \"box\": [0.05, 0.1, 0.45, 0.9], \"word\": \"0 to 2 words, at most 10 letters, never a word of the title, or empty\", \"in_the_air\": [\"4 to 6 absurd things\"], \"from_line\": 0}}]}} "
+               f"with exactly {want} ideas, strongest first: the one a thumb stops at.")
+-    try: raw = M.ask("story_writer", IDEAS_SYSTEM, prompt, want_json=True, max_tokens=4000, temperature=1.0, episode=(p or {}).get("id"), fake_key="loud_cover")
++    try: raw = M.ask("story_writer", DIR.head(IDEAS_SYSTEM), prompt, want_json=True, max_tokens=4000, temperature=1.0, episode=(p or {}).get("id"), fake_key="loud_cover")
+     except Exception as e:
+         log(f"loud cover ideas for {(p or {}).get('id')}: the story writer gave nothing ({scrub(e)[:140]})", "WARN", (p or {}).get("id")); return []
+     if isinstance(raw, str):
+@@ -177,6 +181,15 @@ def ideas(p, script, wd=None):
+             x["at_s"] = round(float(at[x["from_line"]]), 3) if x["from_line"] < len(at) else 0.0
+             if x["word"] and any(w not in said for w in _words(x["word"])): x["word"] = ""
+         out.sort(key=lambda x: 0 if x["at_s"] <= 10.0 + 1e-6 else (1 if x["at_s"] <= 30.0 + 1e-6 else 2))
++    if send is not None and out:
++        got = next((x for x in out if x["from_line"] == send), None)
++        if got is None:      # the writer left it out: the strongest idea is moved onto it, in the place of the weakest
++            who = _ascii((DIR.moment(script.get("paper")) or {}).get("who") or lines[send].get("seen") or lines[send].get("say"), 240)
++            got = dict(out[0], moment=who, hero_does=who, from_line=send, word="", **({"at_s": round(float(at[send]), 3)} if kept and send < len(at) else {}))
++            out = out[:max(1, want - 1)]
++        else:
++            out.remove(got)
++        out.insert(0, dict(got, send=True))      # bought first
+     return out
+ 
+ 
+@@ -407,7 +420,7 @@ def _vision(candidates, wd, p, name):
+     try:
+         with open(sheet, "rb") as f: images = [("image/jpeg", base64.b64encode(f.read()).decode())]
+     except OSError: images = []
+-    try: said = M.ask_vision(LOOK_SYSTEM, prompt, images, episode=(p or {}).get("id"))
++    try: said = M.ask_vision(DIR.head(LOOK_SYSTEM), prompt, images, episode=(p or {}).get("id"))
+     except Exception: said = None
+     by_n = {}
+     if isinstance(said, dict) and isinstance(said.get("covers"), list):
+@@ -718,6 +731,9 @@ def pick(candidates, wd=None, fid=None, p=None):
+             at = _at_second(chosen[0])
+             if at is not None:
+                 log(f"loud covers for {fid}: no cover scene starts by second 30; thumbnail one comes at {at:.1f} s", "WARN", fid)
++    sent = [c for c in passing if (c.get("idea") or {}).get("send")]
++    if sent and not any((c.get("idea") or {}).get("send") for c in chosen):      # V1: one of the two thumbnails is built on the send-on moment
++        chosen = chosen[:1] + [max(sent, key=lambda c: (not c.get("faults"), _vivid(c)))]
+     if any(c.get("faults") for c in chosen): log(f"loud covers for {fid}: the background is not the opposite colour: noted, the picture goes", "WARN", fid)
+     os.makedirs(wd, exist_ok=True)
+     out = []
+diff --git a/whatifs/paintfilm.py b/whatifs/paintfilm.py
+index bf8618a3..4968d00f 100644
+--- a/whatifs/paintfilm.py
++++ b/whatifs/paintfilm.py
+@@ -288,9 +288,9 @@ def paper_shots(script, v=None, idxs=None):
+         row = {"n": i + 1, "line": i, "who": str(l.get("who") or ""), "place": str(l.get("place") or r.get("place") or r.get("set") or ""),
+                     "say": str(l.get("say") or ""), "seen": str(l.get("seen") or r.get("wants") or l.get("say") or ""),
+                     "size": str(l.get("size") or cam.get("size") or "whole"), "secs": round(max(0.1, b - a), 3)}
+-        for k in ("climax", "strike", "moment", "hush", "big"):
++        for k in ("climax", "strike", "moment", "hush", "big", "send"):
+             if l.get(k) or r.get(k): row[k] = True
+-        if l.get("moment") or r.get("moment"): row["big"] = True
++        if l.get("moment") or r.get("moment") or l.get("send"): row["big"] = True      # V1: the send-on moment gets the biggest picture
+         out.append(row)
+     return out
+ 
+diff --git a/whatifs/paintplan.py b/whatifs/paintplan.py
+index ee7c0967..8706dcaf 100644
+--- a/whatifs/paintplan.py
++++ b/whatifs/paintplan.py
+@@ -5,6 +5,7 @@ import functools, json, math, re
+ from collections import Counter
+ 
+ from whatifs import comicwrite as CW
++from whatifs import direction as DIR
+ from whatifs import paintshot as PS
+ from whatifs import paintlive as PL
+ from whatifs.core import S, log, scrub, store
+@@ -906,7 +907,7 @@ def sheets(paper, purse=None, ask=None, book=None, notes=None, power=False):
+     """The painter sheets of a finished script (paper: shots or lines, each with its words, who speaks and its place), asked once of the shot writer's model under the film's purse and stop, and once more when a sheet breaks a law. Off (PAINTED_ON FALSE): nothing is asked and the list is empty."""
+     if not on(): return []
+     rows = _paper_shots(paper); purse = _purse(purse); ask = ask or CW._door
+-    system, prompt = sheets_system(notes, power_look=film_power_look(None, paper), power=power), "THE SCRIPT SHOTS\n" + json.dumps(rows)
++    system, prompt = sheets_system(notes, power_look=film_power_look(None, paper), power=power) + DIR.planner_note(rows), "THE SCRIPT SHOTS\n" + json.dumps(rows)
+     make = lambda: CW.ask_read(_PaintPurse(purse), ask, SHEETS_STEP, system, prompt, _sheet_reader(rows))
+     return book.get(SHEETS_STEP, purse, make) if book else make()
+ 
+@@ -2222,7 +2223,7 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
+         if cur and cur_lines + len(g["lines"]) > PART_LINES: parts.append(cur); cur = []; cur_lines = 0
+         cur.append(g); cur_lines += len(g["lines"])
+     if cur: parts.append(cur)
+-    purse = _purse(purse); ask = ask or CW._door; system = _clock_system(sheets_list, notes)
++    purse = _purse(purse); ask = ask or CW._door; system = _clock_system(sheets_list, notes) + DIR.planner_note(rows)
+     def make():
+         out = []; mends = []
+         def say_by(shots_list):
+@@ -2343,7 +2344,7 @@ def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes
+         elif ask is not None and not callable(ask): purse, ask = ask, None
+     if clock is not None: return _from_acting(_shots_clock(paper, sheets_list, clock, purse, ask, book, notes), notes)
+     rows = _paper_shots(paper); purse = _purse(purse); ask = ask or CW._door
+-    system = shots_system(sheets_list, notes); prompt = "THE SCRIPT SHOTS\n" + json.dumps(rows) + "\nTHE SHEETS\n" + json.dumps(sheets_list or []) + _misfit_note()
++    system = shots_system(sheets_list, notes) + DIR.planner_note(rows); prompt = "THE SCRIPT SHOTS\n" + json.dumps(rows) + "\nTHE SHEETS\n" + json.dumps(sheets_list or []) + _misfit_note()
+     def ask_once(pr):
+         return CW.ask_read(_PaintPurse(purse), ask, SHOTS_STEP, system, pr, lambda d: _read_shots(d, rows))
+     def make():
+diff --git a/whatifs/scenecut.py b/whatifs/scenecut.py
+index b9976284..46a8f41b 100644
+--- a/whatifs/scenecut.py
++++ b/whatifs/scenecut.py
+@@ -7,7 +7,7 @@ import copy, datetime as dt, json, os, re, shutil, statistics, subprocess
+ import requests
+ 
+ from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, scrub, store
+-from whatifs import comicshots as CS, comicstage as CG, setfilm as SF, setplan as SPL, stagerows as SR, storyshort as ST
++from whatifs import comicshots as CS, comicstage as CG, direction as DIR, setfilm as SF, setplan as SPL, stagerows as SR, storyshort as ST
+ 
+ KIND = "scenecut"                      # its rows on tab Stories, one a long film (id = the film's): {"made": [its scenes], "now": the scene in the making, "plan": [queued picks], "no": why none can be cut of it}
+ FPS = SR.FPS
+@@ -854,17 +854,18 @@ def pick_scenes(script, voice, taken=(), n=3, learned=None, now=None):
+                 "i": i, "j": j, "scene": scene[i], "scenes": sc_set, "places": list(dict.fromkeys(pl)),
+                 "t0": round(t0, 3), "t1": round(t1, 3), "pre": pre, "flash": False, "w": w_idx if pre else 0, "s": s,
+                 "seconds": round(total, 2), "question": _answer(lines, i, j), "hook": hook, "title": title, "score": score,
+-                "price_early": early_price,
++                "price_early": early_price, "send": any(lines[k].get("send") for k in range(i, j + 1)),
+             }
+             cand["about"] = scene_about(script, voice, cand); cands.append(cand)
+     weights, free, turn = _learn_plan(_history(learned, now), _made_count() if learned is None else len(_history(learned, now)))
+     cands = _apply_learn(cands, weights, free, turn, now)
+-    cands.sort(key=lambda c: (c["score"][:3], c["lean_bonus"], c["score"][3:], -c["i"], -c["j"]), reverse=True)
++    cands.sort(key=lambda c: (c["send"], c["score"][:3], c["lean_bonus"], c["score"][3:], -c["i"], -c["j"]), reverse=True)      # V1: a scene that holds the send-on moment comes first
+     out = []
+     for c in cands:
+         if any(not (c["j"] < x["i"] or c["i"] > x["j"]) for x in out): continue
+         c["about"]["rank"] = len(out); out.append(c)
+         if len(out) >= n: break
++    if any(l.get("send") for l in lines) and not any(c["send"] for c in out): log("scene picker: no lawful scene holds the send-on moment: the best without it is cut")
+     if not out and short_runs: log(f"scene picker: no scene is long enough whole (at least {SHORT_S[0]:g} seconds from the voices' clock): none chosen, nothing drawn")
+     return out
+ 
+@@ -898,7 +899,8 @@ def look_pick(script, voice, cands, lid, limit=2, ask=None, long_title=""):
+         excerpt = " / ".join(_said(script["lines"][k]) for k in range(c["i"], c["j"] + 1))[:500]
+         items.append(f"[{idx}] places={','.join(c.get('places') or [])} sec={c['seconds']}s: {excerpt}")
+     prompt = f"Long film title: {long_title or 'untitled'}\nPick up to {limit} scenes:\n" + "\n".join(items)
+-    try: need = CW.most(LOOK_ROLE, LOOK_SYS, prompt, LOOK_TOKENS)
++    system = DIR.head(LOOK_SYS)
++    try: need = CW.most(LOOK_ROLE, system, prompt, LOOK_TOKENS)
+     except Exception: need = CW.price(LOOK_ROLE, LOOK_TOKENS)
+     if CF._had(lid) + need > _film_stop(lid) + 1e-9:
+         log(f"scene of {lid}: film stop reached (Rs {CF._had(lid):.1f} + {need:.1f} > {_film_stop(lid):.1f}); code picks alone", "INFO", lid)
+@@ -908,7 +910,7 @@ def look_pick(script, voice, cands, lid, limit=2, ask=None, long_title=""):
+         log(f"scene of {lid}: story look skipped ({scrub(why)[:120]}); code picks alone", "INFO", lid)
+         return fb
+     try:
+-        raw = ask(LOOK_ROLE, LOOK_SYS, prompt, episode=lid) if ask else M.ask(LOOK_ROLE, LOOK_SYS, prompt, want_json=True, max_tokens=LOOK_TOKENS, temperature=0.2, episode=lid, fake_key="sceneshort_look")
++        raw = ask(LOOK_ROLE, system, prompt, episode=lid) if ask else M.ask(LOOK_ROLE, system, prompt, want_json=True, max_tokens=LOOK_TOKENS, temperature=0.2, episode=lid, fake_key="sceneshort_look")
+         data = M.parse_json(raw) if isinstance(raw, str) else raw
+         picks = data.get("picks") if isinstance(data, dict) else None
+         if not isinstance(picks, list): return fb
+@@ -920,6 +922,8 @@ def look_pick(script, voice, cands, lid, limit=2, ask=None, long_title=""):
+             used.add(idx)
+             out.append(dict(top[idx], picked_by="look"))
+             if len(out) >= limit: break
++        sent = next((c for c in top if c.get("send")), None)      # V1: the Short of the film is built on its send-on moment, whatever the look picks
++        if sent is not None and all(c["i"] != sent["i"] for c in out): out = [dict(sent, picked_by="moment"), *out][:limit]
+         return out or fb
+     except Exception as e:
+         log(f"scene of {lid}: story look failed ({type(e).__name__}: {scrub(e)[:120]}); code picks alone", "WARN", lid)
+diff --git a/whatifs/stagewrite.py b/whatifs/stagewrite.py
+index 322c6eac..0e589b79 100644
+--- a/whatifs/stagewrite.py
++++ b/whatifs/stagewrite.py
+@@ -3,7 +3,7 @@ from __future__ import annotations
+ 
+ import copy, json, os, re
+ 
+-from whatifs import clickrules as CK, comicwrite as CW, filmlaws as FL, moves as MV, saidseen as SAID, stagerows as SR, storylife as LIFE, storysound as SND
++from whatifs import clickrules as CK, comicwrite as CW, direction as DIR, filmlaws as FL, moves as MV, saidseen as SAID, stagerows as SR, storylife as LIFE, storysound as SND
+ 
+ # ------------------------------------------------------------------ the rooms: one cheap step before the shots. The stage has its sets (stagerows.catalogue): the writer picks, nothing is invented
+ ROOMS_INR, ROOMS_ROLE = 4, "story_reader"      # the step's usual rupees and who answers; kept here, not in comicwrite.STEP_INR, which prices a film of drawings
+@@ -781,13 +781,13 @@ def words_back(lines, chapters, purse, ask, book, spine=None):
+ 
+ def shots_step(lines, spine, rooms, purse, ask, book, notes=None):
+     """The rows in comicwrite.PARTS parts, the refused ones asked once more, a row still refused stood in for by code."""
+-    people = CW.cast(lines, spine) - {"dog"}; n = len(lines); big = {m["line"]: {k: m[k] for k in ("word", "face_from", "face_to")} for m in (spine or {}).get("moments") or []}; hid = (spine or {}).get("find") or {}; cut = [round(k * n / CW.PARTS) for k in range(CW.PARTS + 1)]; system = shots_system(set(names(lines, people).values()), spine)
++    people = CW.cast(lines, spine) - {"dog"}; n = len(lines); big = {m["line"]: {k: m[k] for k in ("word", "face_from", "face_to")} for m in (spine or {}).get("moments") or []}; hid = (spine or {}).get("find") or {}; cut = [round(k * n / CW.PARTS) for k in range(CW.PARTS + 1)]; system = shots_system(set(names(lines, people).values()), spine) + DIR.planner_note(lines)
+     from whatifs import viewer as VW
+     vnote = VW.drawer_note()      # 27 Dec 2026 (the viewer): the lesson book's three commonest lame stretches, told to this film's shot writer; "" while off or none was ever lame
+     def part(p):
+         ids = range(cut[p], cut[p + 1]); seen = rooms_shown(rooms, dict.fromkeys(lines[i]["place"] for i in ids))
+         shown = json.dumps([{"i": i, "say": lines[i]["say"], "who": lines[i]["who"], "place": lines[i]["place"], "words": len(lines[i]["say"].split()),
+-                             **{k: lines[i][k] for k in ("seen", "shown", "power") if lines[i].get(k)}, **({"moment": big[i]} if i in big else {}), **({"find": hid["what"]} if hid.get("where_line") == i else {})} for i in ids])
++                             **{k: lines[i][k] for k in ("seen", "shown", "power", "send") if lines[i].get(k)}, **({"moment": big[i]} if i in big else {}), **({"find": hid["what"]} if hid.get("where_line") == i else {})} for i in ids])
+         return book.get(f"stage{p + 1}", purse, lambda: CW.ask_read(purse, ask, "shots", system, CW._prompt(seen + (f"\n{vnote}" if vnote else ""), "THE LINES\n" + shown), _part_reader(lines, ids)))
+     rows = [r for got in CW.in_one_order(CW.PARTS, part) for r in got]
+     dropped_wears = wears_notes(rows)
+diff --git a/whatifs/storydirect.py b/whatifs/storydirect.py
+index 62e2ae1f..9b191950 100644
+--- a/whatifs/storydirect.py
++++ b/whatifs/storydirect.py
+@@ -4,7 +4,7 @@
+ import json, re, zlib
+ 
+ from whatifs.core import S, log, scrub
+-from whatifs import stagefilm as SF, storydraw as DRAW, storyshort as ST
++from whatifs import direction as DIR, stagefilm as SF, storydraw as DRAW, storyshort as ST
+ 
+ BOOK = ("DIRECTOR_BOOK.md", "9166308e656d202b088589a8caecc59bdc70f457e80b07b88b094e5f66630fcb")      # the desk's own words for a director (NOTES/STORY_BRAIN); a changed file needs a changed line here
+ EST_INR = 60.0                 # the allowance for one directed story on the credit (storyshort.write_ahead): two calls
+@@ -167,7 +167,7 @@ def directed(st, ep, notes=(), paper=None, ahead=False, now=None):
+     try:
+         prompt = _asked(st, now)
+         for _turn in (0, 1):      # his film, and at most one mend
+-            got = ask("story_director", _system(), prompt + more, max_tokens=ST.MOST_TOKENS, temperature=1.0, episode=ep, fake_key="story_director"); ST.quiet(got)
++            got = ask("story_director", DIR.head(_system()), prompt + more, max_tokens=ST.MOST_TOKENS, temperature=1.0, episode=ep, fake_key="story_director"); ST.quiet(got)
+             try:
+                 two = _merged(st, ST._dict(got, "the answer"))
+                 if _turn and (gone_ := SF.thin(two)): two["stage_notes"] = [*(two.get("stage_notes") or []), *gone_]      # said once and still too many: the least needed go
+diff --git a/whatifs/storydraw.py b/whatifs/storydraw.py
+index 5d9c2065..4c448f63 100644
+--- a/whatifs/storydraw.py
++++ b/whatifs/storydraw.py
+@@ -3,7 +3,7 @@
+ import re
+ 
+ from whatifs.core import S, log, scrub
+-from whatifs import storyshort as ST
++from whatifs import direction as DIR, storyshort as ST
+ 
+ _NUM = "five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|(?:a|one|two|three|four) (?:dozen|hundred|thousand)|[5-9]|[1-9][0-9]+"
+ _UNIT = r"o'?clock|percent|years?|months?|weeks?|days?|hours?|minutes?|seconds?|inch(?:es)?|feet|foot|yards?|miles?|met(?:er|re)s?|pounds?|floors?|storeys?|stories|times|degrees|dollars?|in the (?:morning|evening)|at night"
+@@ -58,7 +58,7 @@ def simpler(st, ep):
+     found = hard(st); kept = 0
+     try:
+         say = "\n".join(f"SHOT {k}\n  START: {x['start']}\n  END: {x['end']}" for k in ST.pictures(st) if not ST.laid(st, k) for x in [ST.shots(st)[k - 1]])
+-        ans = ask("story_draw", DRAW, "THE PICTURES:\n" + say + ("\n\nFOUND ALREADY, these must become simpler:\n" + "\n".join(f"- {t}" for _k, _w, t in found) if found else ""), max_tokens=4000, temperature=0.2, episode=ep)
++        ans = ask("story_draw", DIR.head(DRAW), "THE PICTURES:\n" + say + ("\n\nFOUND ALREADY, these must become simpler:\n" + "\n".join(f"- {t}" for _k, _w, t in found) if found else ""), max_tokens=4000, temperature=0.2, episode=ep)
+         for a in ans["shots"]:
+             k = int(a["shot"])
+             if k in ST.pictures(st) and not ST.laid(st, k): kept += put(st, k, a.get("start"), a.get("end"))
+diff --git a/whatifs/storymarks.py b/whatifs/storymarks.py
+index 6cff6f7e..c23c2fb8 100644
+--- a/whatifs/storymarks.py
++++ b/whatifs/storymarks.py
+@@ -16,7 +16,7 @@ SMILE: which thirds of the film have at least one thing that makes you smile? Do
+ Answer ONLY with this JSON, one entry for EVERY number: {"marks": [{"n": 1, "fit": <0 to 10>, "words": <0 to 10>, "why": "what is missing, at most twelve words; empty when both are 8 or more"}], "smile": [<1, 2, 3: the thirds with a smile>]}"""
+ 
+ 
+-def on(): return S("STORY_MARKS_ON", bool)
++def on(): return S("STORY_MARKS_ON", bool) and S("REPEAT_JUDGES_ON", bool)      # V1: a note that repeats the film judge's "do the pictures explain"
+ 
+ def phrases(st):
+     """Every spoken sentence, numbered: {n, beat, line, say, shot} - a line of two sentences is two phrases."""
+diff --git a/whatifs/storyrun.py b/whatifs/storyrun.py
+index a7fba690..bb4387ca 100644
+--- a/whatifs/storyrun.py
++++ b/whatifs/storyrun.py
+@@ -4,7 +4,7 @@
+ from __future__ import annotations
+ import copy, datetime as dt, json, os, re, shutil, subprocess, tempfile
+ from whatifs.core import DISK_FULL, S, WORK, disk_full, iso, log, now_utc, parse_iso, quiet, scrub, store
+-from whatifs import handback as HB, stagefilm as SF, storycover as COVER, storylift as LIFT, storyshort as ST, storysound as SS
++from whatifs import direction as DIR, handback as HB, stagefilm as SF, storycover as COVER, storylift as LIFT, storyshort as ST, storysound as SS
+ 
+ FORM = "D"                              # a story is a KIND of form D (its film judge is the proven one); its row says so in the column slate (storyshort.told)
+ MEAN = {"pictures": 8, "clips": 7, "people": 2, "seconds": 38.0}      # the size rule (storyshort.PICTURES, CLIPS): what a story is priced at before it is written
+@@ -12,6 +12,9 @@ AGAIN = 0.3                             # an ASSUMPTION until films are made: so
+ DIRECT_TOK = (13000, 9000)              # the director, one call: the form, its book and the story in (12,000 to 15,000 by their letters), every beat again (4,000) and the thinking out (an estimate, 24 Dec 2026); a mend is asked for only when its film can pay it (storydirect._mend_fits)
+ SECOND_TOK, PICK_TOK = (3500, 2500), (4000, 2000)          # the second versions of the weakest lines, and the reader who picks: the film in, the lines and the thinking out (an estimate, 24 Dec 2026)
+ WRITE_TOK, JUDGE_TOK, READ_TOK, RETELL_TOK, DRAW_TOK, VIEW_TOK, IDEA_TOK, SAME_TOK, SIDE_TOK = (22000, 24000), (16500, 2600), (12000, 2600), (3000, 1500), (2600, 1300), (1200, 120), (500, 400), (550, 150), (4500, 2000)      # two drafts, the one judge, the second reader and the cheap retelling of the pictures: tokens in and out (the book, the moods and the forms measured by their letters; the answers' lengths are an estimate)
++_D = DIR.tokens()      # V1: the direction at the head of each of these questions is paid too (two writer's calls)
++WRITE_TOK, JUDGE_TOK, READ_TOK, DRAW_TOK, IDEA_TOK = [(a + n * _D, b) for (a, b), n in ((WRITE_TOK, 2), (JUDGE_TOK, 1), (READ_TOK, 1), (DRAW_TOK, 1), (IDEA_TOK, 1))]
++SECOND_TOK, PICK_TOK = (SECOND_TOK[0] + _D, SECOND_TOK[1]), (PICK_TOK[0] + _D, PICK_TOK[1])
+ LOOK_TOK = (6000, 300)                  # an ESTIMATE: one look at a picture, or at five frames of a clip, with the sheet: tokens in and out, at Flash's price of the day (look_inr)
+ STILL_MOST, STILL_GOOD = 25.0, 10.0     # per cent of the film in which nothing at all moves (filmjudge.still_time), its ordered stillness left out: over the first it is refused, over the second its row says so. MEASURED 23 and 25 Dec 2026: 40 films of the niche
+ #                                         with a million views and more 0 to 8, one of 878,000 views 10, our own made by hand 0 to 8.5, our first one by this road 21.7. Films that failed read 0 to 9 too: standing still explains no failure below ten
+@@ -81,7 +84,7 @@ def lines(base, shots=None, seconds=None):
+     if cash > 0: L.append(ln("rented_machine", "the rented machines past the month's free credit", 1, cash * u, "visuals", "", "rented_machine", None))
+     if LL.on(): L.append(ln(LL.LINE, "one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note", 1, LL.inr(sec), "ai_writing", "", None, {"video:gem_flash": 1}))
+     if SF.on(): L.append(ln(SF.LINE, "the finished film asked bluntly what is broken in it, once more after it was mended by numbers, and a second eye before anything is paid for it", 1, SF.asked_inr(), "ai_writing", "", None, {"video:gem_pro": 2, "text:story_view": 2, "vision": 1}))
+-    if S("STORY_FRAMES_ON", bool): L.append(ln("four_frames", "one cheap look at four stills of the finished film, no sound, no title: what is it about", 1, STRG.frames_inr(), "ai_writing", "", None, {"vision": 1}))
++    if S("STORY_FRAMES_ON", bool) and S("REPEAT_JUDGES_ON", bool): L.append(ln("four_frames", "one cheap look at four stills of the finished film, no sound, no title: what is it about", 1, STRG.frames_inr(), "ai_writing", "", None, {"vision": 1}))
+     if S("SHORT_ANSWERS_ON", bool):
+         from whatifs import community as COM
+         L.append(ln("answers", "answers to viewers in its first two days: one call a pass", COM.ANSWER_H // COM.ANSWER_GAP_H, COM.answer_inr(), "ai_writing", "", None, {"text:viewer_answer": 1}))
+@@ -304,7 +307,8 @@ def judged(made, st, v, pl, rec, ep, wd):
+     if not g["ok"]: return g                                    # it is held already: no look is paid for
+     sg = VIEW.seen(st, made["path"], STRG.look(made["path"], st["title"], st["title"], ep, wd), ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg); rec["stranger"] = STRG.frames(rec["stranger"], made["path"], st["topic_words"], ep); rec["stranger"] = MK.film(rec["stranger"], made["path"], st, v["timeline"]["units"], ep)      # notes, no gate
+     x = CON.run("short_file", {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"]["units"], "sound": made["sound"], "format": FORM, "plan": pl}, "stranger": sg}, ep, only=[CON.p_short_stranger])
+-    return {"ok": g["ok"] and x["ok"], "failed": g["failed"] + x["failed"], "rows": g["rows"] + x["rows"], "lost": sg if sg.get("lost") else None, "eye": "" if x["ok"] else str(sg.get("why") or "")}
++    seen = sg.get("answer") if isinstance(sg.get("answer"), dict) else {}      # V1: the one viewer's two lines; they hold nothing
++    return {"ok": g["ok"] and x["ok"], "failed": g["failed"] + x["failed"], "rows": g["rows"] + x["rows"], "lost": sg if sg.get("lost") else None, "eye": "" if x["ok"] else str(sg.get("why") or ""), "viewer": seen}
+ 
+ 
+ # ------------------------------------------------------------------ the next posting slot
+@@ -571,7 +575,10 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
+         except Exception: PICS.save(st, ep, wd); raise
+         gf = judged(made, st, v, pl, rec, ep, wd)
+         made, gf, more = SF.watched(st, made, gf, v, pl, got, rec, ep, wd)      # one blunt question, and what numbers can mend is mended for nothing
+-        if not gf["ok"] or more and SF.sure(made, pl, more["at"], ep, wd): st, sc, made, gf = _mended(st, sc, made, gf, v, pl, got, rec, ep, wd, notes, more if gf["ok"] else None)
++        first = _viewer_first(gf, None, st, pl, made, ep, wd)      # V1
++        if first: st, sc, made, gf = _mended(st, sc, made, gf, v, pl, got, rec, ep, wd, notes, first)
++        elif not gf["ok"] or more and SF.sure(made, pl, more["at"], ep, wd): st, sc, made, gf = _mended(st, sc, made, gf, v, pl, got, rec, ep, wd, notes, more if gf["ok"] else None)
++        if DIR.viewer_no(gf.get("viewer")): DIR.note_next(ep, DIR.viewer_no(gf["viewer"]))      # still no after the one round (or no picture to mend): the next plan's note; the film goes on
+         SH.step(ep, "file", "1" if gf["ok"] else "h")
+         return _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now, planned=planned)
+     except Exception as e:
+@@ -610,6 +617,21 @@ def first_kept(made, v, pl, rec, ep, wd, low=False):
+         rec["sec"] = pl["seconds"]; _line_map(rec, v["timeline"]["units"], pl, ep)
+     return restore
+ 
++def _viewer_first(gf, m, st, pl, made, ep, wd):
++    """V1: the one viewer said NO - his one thing goes first into the one mend round. m = what that round would mend without him (None = nothing). Returns the round's mend, or None where his thing is in no
++    one picture (then it is a note alone). A fault that holds the film is never pushed out of the round by him."""
++    from whatifs import remake as RMK, storyview as VIEW
++    thing = DIR.viewer_no(gf.get("viewer"))
++    if not thing or not RMK.on(): return None
++    if not gf["ok"]:
++        m = m or _wrong(gf, st, pl, made, ep, wd)
++        if not m or "wrong" not in m: return None      # his picture cannot join a mend of another kind
++    x = VIEW.where(st, pl, made["path"], thing, ep, wd)
++    if not x: return None
++    both = {**x, **{k: val for k, val in (m or {}).get("wrong", {}).items() if k not in x}} if not gf["ok"] else x
++    if len(both) > VIEW.SHOTS: return None
++    return {"wrong": both, "said": f"the viewer: {thing}" + (f"; and {m['said']}" if not gf["ok"] else "")}
++
+ def _mended(st, sc, made, gf, v, pl, got, rec, ep, wd, notes, m=None):
+     """ONE thing is wrong with the finished film (_wrong): that is made once more, everything else of it stays, and it is judged again. Never twice, and never for more than a third of a new film (storypics.once_more). (the story, its script, the film,
+     its gate) - those of the first film when nothing here mends it, or the money or the job's time says no."""
+diff --git a/whatifs/storyshort.py b/whatifs/storyshort.py
+index 66062a45..2d9d240a 100644
+--- a/whatifs/storyshort.py
++++ b/whatifs/storyshort.py
+@@ -5,7 +5,7 @@ from __future__ import annotations
+ import hashlib, json, os, re, threading, time, zlib
+ 
+ from whatifs.core import hushed, iso, log, now_utc, quiet, S, safe_rows, scrub, store
+-from whatifs import formats as FMT, storyfx as FX, storylift as LIFT
++from whatifs import direction as DIR, formats as FMT, storyfx as FX, storylift as LIFT
+ 
+ DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
+ # The book is the prompt, so what the writer is NOT told stands here (25 Dec 2026): more law lines lost a blind test 0 to 3. "No new rule after second 5" and "the sign that returns" are asked by the judge (JUDGE); "a joke in a picture stands one
+@@ -1113,7 +1113,7 @@ def judge(st, ep, told=(), role="jury", taught=""):
+     taught = what our films brought back (came_back), for a story of the shelf that is judged once more (rejudge); "" = as ever."""
+     from whatifs.models import ask
+     before = (f"WHAT OUR LAST FILMS BROUGHT BACK (read the story with it in mind; numbers are a hint, never a rule):\n{taught}\n\n" if taught else "") + "EARLIER STORIES: " + ("; ".join(f"{q['title']} ({q['power']}" + ("; this story is the next film of it on purpose, with the same people and power: told before only when the same thing HAPPENS again)" if q.get("kin") else ")") for q in told) or "none") + "\n\n"; after = ("\n\nOPENINGS (each would take the place of beat 1's first line and first picture):\n" + "\n".join(f"{i}. \"{o['say']}\" | ON THE SCREEN: {o['screen'] or '-'} | SEEN: {o['picture']}" for i, o in enumerate(st["openings"], 1)) if st["openings"] and role == "jury" else "") + ("\n\n" + MISREAD.format(st["retold"]) if st.get("retold") and role == "jury" else "")
+-    call = lambda system, user: ask(role, system, user, max_tokens=3600, temperature=0.3, episode=ep, fake_key="story_judge")
++    call = lambda system, user: ask(role, DIR.head(system), user, max_tokens=3600, temperature=0.3, episode=ep, fake_key="story_judge")
+     try:
+         if role == "jury" and S("STORY_JUDGE_SPLIT_ON", bool): r = {k: v for name in SIDES for k, v in dict(call(side(name), (before if name == "idea" else "") + _plain(st) + (after if name == "pictures" else ""))).items()}
+         else: r = call(_judge_text() + "\n\n" + _file("CRITIQUE.md").strip(), before + _plain(st) + after)
+@@ -1187,7 +1187,7 @@ def _by(st, ep):
+ def _draft(prompt, ep):
+     """One writer's call and its reading: (story, []) or (None, [why it could not be read])."""
+     from whatifs.models import ask
+-    try: raw = ask("story_writer", book() + "\n\n" + form(), prompt, max_tokens=MOST_TOKENS, temperature=1.0, episode=ep, fake_key="story_writer"); quiet(raw); return _by(read(raw), ep), []
++    try: raw = ask("story_writer", DIR.head(book() + "\n\n" + form()), prompt, max_tokens=MOST_TOKENS, temperature=1.0, episode=ep, fake_key="story_writer"); quiet(raw); return _by(read(raw), ep), []
+     except (Unread, ValueError) as e: return None, [("json", f"the JSON could not be used: {scrub(str(e))[:200]}")]
+ 
+ def _shaped(st, shown, none):
+@@ -1217,7 +1217,7 @@ IDEA_BACK = 2                   # so often a dull idea goes back to the writer,
+ def dull(st, ep):
+     """Why the bare idea of a new story is not worth a film, "" = it is; None = nobody could say. (Read blind, 24 Dec 2026: 6 of 6 planted dull ideas found, 17 of our 18 passed.)"""
+     from whatifs.models import ask
+-    try: r = ask("story_reader", IDEA, f"TITLE: {st['title']}\nTHE POWER: {st['power']}\nITS RULE: {st['rule']}\nTHE MOMENT: {st['moment']}", max_tokens=1500, temperature=0.0, episode=ep, fake_key="story_idea"); got = [str(r[k]).strip().lower() for k in ("known", "wait")]
++    try: r = ask("story_reader", DIR.head(IDEA), f"TITLE: {st['title']}\nTHE POWER: {st['power']}\nITS RULE: {st['rule']}\nTHE MOMENT: {st['moment']}", max_tokens=1500, temperature=0.0, episode=ep, fake_key="story_idea"); got = [str(r[k]).strip().lower() for k in ("known", "wait")]
+     except Exception as e: log(f"Short {ep}: nobody asked whether its idea is dull ({scrub(e)[:120]}): nothing is held", "WARN", ep); return None
+     if not set(got) <= {"yes", "no"}: return None
+     return "; ".join([say for v, say in zip(got, ("not everybody knows this thing from their own life", "nobody says 'wait, what?'")) if v == "no"] + ([_t(r.get("why"), 200)] if "no" in got and _t(r.get("why")) else []))
+diff --git a/whatifs/storyview.py b/whatifs/storyview.py
+index efe98a3d..53553aed 100644
+--- a/whatifs/storyview.py
++++ b/whatifs/storyview.py
+@@ -5,7 +5,7 @@ import copy, json, os
+ 
+ from whatifs import core
+ from whatifs.core import S, log, scrub
+-from whatifs import storyshort as ST
++from whatifs import direction as DIR, storyshort as ST
+ 
+ POINTS = {"happened": "what happened", "wanted": "what he wanted", "changed": "what is different at the end", "cost": "what it cost him"}
+ HOLDS = "happened"              # the one point that holds a film when two viewers both miss it; what he wanted, what changed and what it cost him are only written down (24 Dec 2026)
+@@ -104,7 +104,7 @@ def anew(st, sg, ep):
+     from whatifs.models import ask
+     can = [k for k in ST.pictures(st) if k > 1 and not ST.laid(st, k)]; two = copy.deepcopy(st); n = 0
+     try:
+-        ans = ask("story_draw", ANEW.format(DRAW.MOST), "WHAT WAS MISSED\n" + _beside(st, sg.get("answer"), sg["lost"]) + "\n\nTHE STORY\n" + ST._plain(st) + "\n\nTHE PICTURES THAT CAN BE MADE ANEW\n" + "\n".join(f"SHOT {k}\n  START: {ST.shots(st)[k - 1]['start']}\n  END: {ST.shots(st)[k - 1]['end']}" for k in can), max_tokens=3000, temperature=0.4, episode=ep)
++        ans = ask("story_draw", DIR.head(ANEW.format(DRAW.MOST)), "WHAT WAS MISSED\n" + _beside(st, sg.get("answer"), sg["lost"]) + "\n\nTHE STORY\n" + ST._plain(st) + "\n\nTHE PICTURES THAT CAN BE MADE ANEW\n" + "\n".join(f"SHOT {k}\n  START: {ST.shots(st)[k - 1]['start']}\n  END: {ST.shots(st)[k - 1]['end']}" for k in can), max_tokens=3000, temperature=0.4, episode=ep)
+         for a in ans["shots"]:
+             if n < SHOTS and int(a["shot"]) in can: n += DRAW.put(two, int(a["shot"]), a.get("start"), a.get("end"))
+     except Exception as e: log(f"Short {ep}: nobody told its weak pictures anew ({scrub(e)[:120]})", "WARN", ep); return None
+diff --git a/whatifs/storywords.py b/whatifs/storywords.py
+index e4b9f745..238fff38 100644
+--- a/whatifs/storywords.py
++++ b/whatifs/storywords.py
+@@ -4,7 +4,7 @@
+ import random
+ 
+ from whatifs.core import S, log, scrub
+-from whatifs import storyshort as ST
++from whatifs import direction as DIR, storyshort as ST
+ 
+ MOST = 8                       # the most lines that get a second version
+ LONGER = 2                     # the words a second version may have more than the first
+@@ -50,10 +50,10 @@ def better(st, ep):
+     from whatifs.models import ask
+     if not on(): return st
+     try:
+-        new = _handed(ask("story_writer", SECOND, _sheet(st, lambda n, l: f"  {n}. " + ("" if l["who"] == ST.NARRATOR else l["who"] + ": ") + f'"{l["say"]}"'), max_tokens=6000, temperature=1.0, episode=ep, fake_key="story_second"), st); why = "the second versions could not be read"
++        new = _handed(ask("story_writer", DIR.head(SECOND), _sheet(st, lambda n, l: f"  {n}. " + ("" if l["who"] == ST.NARRATOR else l["who"] + ": ") + f'"{l["say"]}"'), max_tokens=6000, temperature=1.0, episode=ep, fake_key="story_second"), st); why = "the second versions could not be read"
+         if new:
+             at = {n: random.Random(f"{ep}:{n}").choice("AB") for n in new}; both = lambda n, l: f'  LINE {n}\n    A: "{new[n] if at[n] == "A" else l["say"]}"\n    B: "{new[n] if at[n] == "B" else l["say"]}"' if n in new else f'  SAID: "{l["say"]}"'
+-            took = _picked(ask("story_words", PICK, "THE FILM:\n" + _sheet(st, both), max_tokens=5000, temperature=0.2, episode=ep), new, at); why = "not every line was picked"
++            took = _picked(ask("story_words", DIR.head(PICK), "THE FILM:\n" + _sheet(st, both), max_tokens=5000, temperature=0.2, episode=ep), new, at); why = "not every line was picked"
+         else: took = None if new is None else []
+     except Exception as e: new, took, why = None, None, scrub(e)[:120]
+     if took is None: log(f"Short {ep}: no line got a second version ({why}): the story goes on as it is, nothing is held", "WARN", ep); return st
+diff --git a/whatifs/stranger.py b/whatifs/stranger.py
+index e91c088b..581430b6 100644
+--- a/whatifs/stranger.py
++++ b/whatifs/stranger.py
+@@ -10,6 +10,7 @@
+ from __future__ import annotations
+ import json, os, subprocess, time
+ from whatifs.core import S, log, quiet, store, FAKE, scrub
++from whatifs import direction as DIR
+ 
+ IN_TOK = 900                # the fixed form and its few words
+ THINK = 8000                # REVIEW1 B1: the thinking room of the one call - the house's room for a look (org/floor.py THINK); was 1,800, and a Pro look that thought more was cut, paid, and read as could not look
+@@ -26,7 +27,7 @@ _VOICE = ('"voice": {"clear": "yes|no", "natural": "yes|no", "same_tone": "yes|n
+           '"odd_stress": "<a word said with an odd stress, or none>", "too_quiet": "<a line too quiet to hear, or none>", '
+           '"person": "yes|no (does it sound like a person, not a machine)", "fits": "yes|no (does it fit what is told and the scene)", "why": "<one sentence>"}')      # the join (V6): the voice builder's questions, the same call
+ 
+-def _form(picture=True, long=False, story=False):
++def _form(picture=True, long=False, story=False, viewer=False):
+     """THE ONE FORM: the eye's (with the picture questions) and the ear's (without them) are the same fields, the same names."""
+     keep = ("keep watching it" if long else "watch it to the end and again") if picture else "keep listening to the end"
+     return ('{"about": "<one sentence: what is this about>", "happens": ["<what happens, in order>"], '
+@@ -36,14 +37,17 @@ def _form(picture=True, long=False, story=False):
+             + ('"defects": [<the numbers of the scenes that show a deformed or melted face or hand, or garbled or misspelled text>], ' if picture else "")      # THE ONE PR (13 Dec): the Shorts' defect reject, in the same call
+             + _VOICE + ", "
+             + ('"music": {"present": "yes|no", "effect": "fits|distracts|none", "why": "<one sentence>"}, ' if picture else "")
++            + ('"viral": "yes|no", "thing": "<the one thing that decides it>", "thing_at": <the second where it shows>, "send": <the second you would send>, ' if viewer else "")
+             + f'"watch": <1 to 10: would you {keep}>, "watch_why": "<the one reason>"}}')
+ 
+-def system(picture=True, long=False, story=False):
++def system(picture=True, long=False, story=False, hit=None):
++    """hit (V1, ONE VIEWER of a finished Short): the named hit of its kind - the question gets its two lines more."""
+     what = (("the OPENING of a video" if long else "ONE video") if picture else
+             ("the OPENING of one video's narration, without its pictures" if long else "ONE voice recording (the narration of a short video, without its pictures)"))
+     how = "Watch it with its sound" if picture else "Listen to it"
+     return (f"You are a stranger scrolling a phone. You are given {what} and nothing else: no title, no description, no script. {how}, as it is, and answer "
+-            "ONLY from what you saw and heard. Return JSON only, exactly this form: " + _form(picture, long, story))
++            "ONLY from what you saw and heard. Return JSON only, exactly this form: " + _form(picture, long, story, hit is not None)
++            + ("" if hit is None else f"\nTwo last questions, answered in the same JSON. Is this viral-worthy beside the named hit of its kind, {hit}: yes or no, and the one thing that decides it, with the second where it shows? Which second would you send to a friend?"))
+ 
+ def inr(seconds, picture=True):
+     """The most ONE stranger call costs, in rupees, from the price cells: the seconds at STRANGER_VIDEO_TOK_S tokens (a film: its frames at low
+@@ -53,7 +57,7 @@ def inr(seconds, picture=True):
+     whole room: the plan never prices a ceiling nobody has measured; Cost_Log books what the service reports it used (models._gemini)."""
+     tok_s = S("STRANGER_VIDEO_TOK_S", float) if picture else S("STRANGER_AUDIO_TOK_S", float)
+     out = ANSWER + max(0, S("STRANGER_PLAN_THINK_TOK", int))
+-    usd = ((float(seconds or 0) * tok_s + IN_TOK) * S("PRICE_GEM_PRO_IN", float) + out * S("PRICE_GEM_PRO_OUT", float)) / 1e6
++    usd = ((float(seconds or 0) * tok_s + IN_TOK + (DIR.tokens() if picture else 0)) * S("PRICE_GEM_PRO_IN", float) + out * S("PRICE_GEM_PRO_OUT", float)) / 1e6
+     return round(usd * S("USD_INR", float), 2)
+ 
+ 
+@@ -126,7 +130,10 @@ def _ask(kind, path, premise, title, ep):
+     from whatifs import models as M
+     pic = kind not in ("ear", "ear_long")
+     ask = "The " + ("video" if pic else "recording") + " is attached: fill in the form."
+-    return M.ask_video(system(pic, kind in ("long", "ear_long"), kind == "story"), ask, path, episode=ep, role="gem_pro", fake=fake_answer(premise, title, pic) if FAKE else None,
++    seen = kind in ("short", "story")      # V1: the one viewer of the finished Short, who sees it in motion and with sound
++    hit = DIR.hit_name(True) if seen else None
++    text = system(pic, kind in ("long", "ear_long"), kind == "story", hit and (hit if hit == DIR.NAMELESS else f'"{hit}"'))
++    return M.ask_video(DIR.head(text) if seen else text, ask, path, episode=ep, role="gem_pro", fake=fake_answer(premise, title, pic) if FAKE else None,
+                        max_tokens=ANSWER, think=THINK)
+ 
+ def _judge(kind, path, premise, title, ep, small=None):
+@@ -227,7 +234,7 @@ def frames_inr():
+ def frames(rec_field, path, words, ep):
+     """FRAMES stills of a finished story Short, no sound, no title: "what is this film about?" - one cheap look of its own, outside the film judge's (whose version stays). Code compares the answer with the title's topic
+     (`words`: the story's own topic words): "pass", "miss" or "unread". It holds nothing: returns the Short's record with the answer as a note ("frames")."""
+-    if not S("STORY_FRAMES_ON", bool): return rec_field
++    if not S("STORY_FRAMES_ON", bool) or not S("REPEAT_JUDGES_ON", bool): return rec_field      # V1: it repeats the one viewer's "what is it about"
+     import base64
+     res = {"status": "unread", "why": "the four stills could not be looked at", "answer": None}
+     try:
+diff --git a/whatifs/viewer.py b/whatifs/viewer.py
+index ea4d3939..4d68e0ad 100644
+--- a/whatifs/viewer.py
++++ b/whatifs/viewer.py
+@@ -4,6 +4,7 @@ import base64, collections, copy, math, re, subprocess
+ import numpy as np
+ 
+ from whatifs.core import S, iso, log, scrub, store
++from whatifs import direction as DIR
+ 
+ QUESTION = ("You are tired, it is midnight, your thumb is on the screen. For each stretch: would you stay? "
+             "Name every stretch where you would swipe: from second, to second, and why in five words: dark, empty, "
+@@ -60,12 +61,13 @@ def inr(seconds, rows=0, only_s=None):
+     """L357: the most the viewer's first road can cost, exactly the looks measure() asks: the tired viewer's two halves of the film, each one question with its sheets, and one look of the stranger without words over all strips; only_s = a second round: one look over so many mended seconds."""
+     try:
+         seconds = max(0.0, float(seconds))
++        head = len(DIR.text())      # V1: the direction at the head of each of the tired viewer's questions
+         if only_s is not None:
+             n = len(shown(math.ceil(max(0.0, float(only_s)) * SAMPLE_FPS))) if only_s > 0 else 0
+-            return look_inr(math.ceil(n / PER_SHEET), 1000 + only_s * CHARS_A_SECOND) if n else 0.0
++            return look_inr(math.ceil(n / PER_SHEET), 1000 + head + only_s * CHARS_A_SECOND) if n else 0.0
+         all_ = shown(math.ceil(seconds * SAMPLE_FPS))
+         first = sum(1 for i in all_ if i / SAMPLE_FPS < seconds / 2)
+-        most = sum(look_inr(math.ceil(n / PER_SHEET), 1000 + seconds / 2 * CHARS_A_SECOND) for n in (first, len(all_) - first) if n)
++        most = sum(look_inr(math.ceil(n / PER_SHEET), 1000 + head + seconds / 2 * CHARS_A_SECOND) for n in (first, len(all_) - first) if n)
+         if rows: most += look_inr(math.ceil(rows / STRIPS_PER_SHEET), 1000)
+         return most
+     except Exception: return 0.0
+@@ -378,6 +380,11 @@ def words_between(clock, a, b):
+     return " ".join(str(w.get("w") or "") for w in (clock or {}).get("words") or [] if float(w.get("t1") or 0) > a and float(w.get("t0") or 0) < b)
+ 
+ 
++def sheets_on():
++    """Is the tired viewer asked sheet by sheet (cell REPEAT_JUDGES_ON)?"""
++    return S("REPEAT_JUDGES_ON", bool)
++
++
+ def ask_sheets(thumbs, secs, texts, ep, ask=None):
+     """The viewer's answer over one stretch of the film in ONE question (L357): its sheets together, each picture numbered with its second, the words spoken there. `ask(system, prompt, images, episode)` may stand in (a test's fake)."""
+     ask = ask or _asker()
+@@ -389,7 +396,7 @@ def ask_sheets(thumbs, secs, texts, ep, ask=None):
+               f"\"strongest\": [<second>, <second>, <second>]}}\n"
+               f"PICTURES: {len(thumbs)} pictures on {len(images)} sheets in order, each numbered with its second ({secs[0]:g} to {secs[-1]:g} seconds).\n"
+               f"WORDS SPOKEN THERE: {text or '(no words)'}")
+-    try: got = said_of(ask(SYSTEM, prompt, images, ep))
++    try: got = said_of(ask(DIR.head(SYSTEM), prompt, images, ep))
+     except Exception as x:
+         log(f"viewer: the sheets were not looked at ({scrub(x)[:120]})", "WARN", ep); return {"swipe": [], "strongest": []}
+     return {"swipe": got["swipe"], "strongest": got["strongest"][:3]}
+@@ -507,7 +514,7 @@ def measure(path, script, clock, ep, ask=None, only=None, more=None):
+     total = len(thumbs) / SAMPLE_FPS
+     halves = [see] if only is not None else [[i for i in see if secs[i] < total / 2], [i for i in see if secs[i] >= total / 2]]
+     answers = []
+-    for part in halves:
++    for part in halves if sheets_on() else ():      # V1: the tired viewer repeats the one viewer of the finished film and is silent
+         if not part: continue
+         ends = [secs[j] for j in part[1:]] + [secs[part[-1]] + 1.0]
+         texts = [words_between(clock, secs[i], min(e, secs[i] + 1.0)) for i, e in zip(part, ends)]

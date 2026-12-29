@@ -1,0 +1,1397 @@
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index 194de4e2..6e8015fc 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -474,6 +474,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/besidehit.py | THE BESIDE HIT (28 Dec 2026): one known long hit beside our opening and our highest moment, one look a film, its mends through the viewer's own rows, a note and a lesson. |
+ | whatifs/brain.py | Channel Brain, the learning core: video features, engaged-view outcomes, Technique_Evidence (Beta-binomial), Thompson sampling with a holdout, forecasts and the weekly 'what we learned'. |
+ | whatifs/breakout.py | Breakout Protocol checks and tools: promise-paid, the aliveness (still-photo) detector, the Breakout Score and the 48-hour breakout monitor. |
++| whatifs/breath.py | THE BREATH (T1, 29 Dec 2026): a passage is one take and is laid as one piece, only its silence is touched, and the shots take their length from it. |
+ | whatifs/builds.py | Owner builds and repairs through Claude Code in GitHub Actions (claude-build workflow) and the Merge / Reject / auto-merge rules. |
+ | whatifs/buyer.py | v12 B10 step 12 (d): `cli setup --ask` - the settings a buyer must give, asked one by one (whatifs/org/seed/buyer.json). |
+ | whatifs/caretaker.py | Keeps the channel safe and the owner informed without noise (policy rescue and related watch duties). |
+@@ -718,6 +719,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | whatifs/tableread.py | The optional table read of writers' room v1 (off by default; room v2 does not use it) and its with/without comparison. |
+ | whatifs/takeback.py | A merged change that turns the tests of main red is taken back by a pull request; a repair of the Repair Bot is merged back by the machine, any other merge waits for his Merge, and he reads one line. |
+ | whatifs/talk.py | THE TALK LAW: in a talk the two who speak most stand together, face each other and are mostly seen together from one side, and no walk outruns its seconds. |
++| whatifs/telling.py | THE TELLING (T1, 29 Dec 2026): the story is told first as prose, by one call, judged by one reader who knows nothing; the paper only divides its words. |
+ | whatifs/topicgate.py | The topic gate: one judge of a topic and of the first words spoken, before any voice is paid, and the run that proves it. |
+ | whatifs/topickinds.py | Which kinds of topic explode: once a month a model reads the titles at the top and at the bottom of the watched channels' long films, in two halves of the channels, and the idea step is told the kinds. |
+ | whatifs/topicroad.py | The road of a Short's topic: 30 found, 8 kept by free code, the proven judge decides; until it is proven a live hit of others comes first and nothing is held. |
+diff --git a/docs/MONTH_MONEY.md b/docs/MONTH_MONEY.md
+index 79a1907a..6dc771a7 100644
+--- a/docs/MONTH_MONEY.md
++++ b/docs/MONTH_MONEY.md
+@@ -19,7 +19,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price;
+ | the writer's step retell_mend: 1 call(s) | 1 | 4.00 | 2.00 | 41.44 | 20.72 |
+ | the writer's step retell_mend2: 1 call(s) | 1 | 4.00 | 2.00 | 41.44 | 20.72 |
+ | the writer's step mend: 1 call(s) | 1 | 18.00 | 9.00 | 55.44 | 27.72 |
+-| the writer's step words: 3 call(s) | 3 | 60.00 | 30.00 | 172.32 | 86.16 |
++| the writer's step words: 3 call(s) | 3 | 60.00 | 30.00 | 172.31 | 86.16 |
+ | the writer's step weak: 1 call(s) | 1 | 14.00 | 7.00 | 51.44 | 25.72 |
+ | the writer's step readers: 2 call(s) | 2 | 12.00 | 9.00 | 56.93 | 42.70 |
+ | the writer's step bored: 1 call(s) | 1 | 14.00 | 7.00 | 51.44 | 25.72 |
+@@ -40,7 +40,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price;
+ | the loud covers: the ideas, three pictures and one look; a fourth, a fifth and two second tries only while two have not passed | 1 | 36.38 | 36.38 | 69.74 | 69.74 |
+ | the painted covers: one painting over each drawn cover and one look beside the drawing; one second try in all at most | 0 | 0.00 | 0.00 | 25.02 | 25.02 |
+ | the looks at the finished film: its check and the door's judge; mend rounds and redraws asked again at most | 2 | 43.88 | 43.88 | 221.59 | 221.59 |
+-| one long film, painted places apart | | 446.89 | 312.51 | 1,480.01 | 1,040.11 |
++| one long film, painted places apart | | 446.89 | 312.51 | 1,480.00 | 1,040.11 |
+ | its stop (the most one film may cost) | | | | | 450 |
+ 
+ ## One Short
+@@ -53,7 +53,7 @@ Written ahead, a paper's Claude steps go through Message Batches at half price;
+ 
+ | line | count | usual (Rs) | at most (Rs) |
+ |---|---|---|---|
+-| 20 long films at their usual price, painted places apart | 20 | 8,937.80 | 29,600.20 |
++| 20 long films at their usual price, painted places apart | 20 | 8,937.80 | 29,600.00 |
+ | 20 Shorts at their usual price | 20 | 1,200.00 | 9,000.00 |
+ | new painted places this month, bought once and kept for ever | 1 | 116.76 | 270.48 |
+ | WhatsApp to him, at the most a month can cost | 1 | 100.00 | 100.00 |
+diff --git a/tests/conftest.py b/tests/conftest.py
+index a8a7fba2..8602b51c 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -28,6 +28,7 @@ OLD_RETELL = {"RETELL_ON": "FALSE", "STORY_RETELL_ON": "FALSE", "STORY_IDEA_ON":
+ OLD_STRATEGY = {"STRATEGY_ON": "FALSE", "ORG_BUILDS_ON": "TRUE"}      # v12 V4: the older tests run without the CEO (no scoreboard line, no review, no watch, no desk; the credit a view) - a change BY DESIGN; the older tests keep the organisation's code builds on as they were - tests/test_v12_exec.py walks that road (RR-36, BY DESIGN)
+ # v12 DRAWN: ... and with the number cards as they were (no drawn scene, no writer's call). The batch's own tests are tests/test_v12_drawn.py.
+ OLD_DRAWN = {"DRAWN_ON": "FALSE"}
++OLD_RETELL["VOICE_BREATH_ON"] = OLD_RETELL["TELLING_ON"] = "FALSE"      # T1 (29 Dec 2026): the older tests speak line by line and write without a telling; the job's own tests are tests/test_telling_29dec.py
+ OLD_RETELL["STORY_DIRECT_ON"] = "FALSE"      # L1 (24 Dec 2026): the older tests film a story as it was written; the director's own tests are tests/test_director_24dec.py
+ OLD_LOOK = {"LOOK_BAR_ON": "FALSE", "SHORT_TITLE_KEPT_ON": "FALSE"}      # v12 DRAWN-b: the older tests run without the look bar (its own tests: tests/test_v12_look.py); LOOK G19 (13 Dec 2026): and with the top line leaving after its opening seconds, as the JOIN5/T10/J3 layout pins were written (its own tests: tests/test_look_g19_title.py)
+ OLD_V4C = {"CREDIT_WIDE_ON": "FALSE", "AUDITOR_FROM": "", "EXAM_ON": "FALSE", "DOCTOR_ON": "FALSE", "EXPLORE_ROUNDS_WEEK": "0", "CORE_PIN_ON": "FALSE", "CORE_SCREEN_ON": "FALSE", "ACT_OR_EXPLAIN_ON": "FALSE", "INVEST_CASE_ON": "FALSE", "PREMORTEM_ON": "FALSE", "AUDITOR_ON": "FALSE", "TREASURY_ON": "FALSE", "RECHARGE_ADVICE_ON": "FALSE", "FEATURE_WATCH_ON": "FALSE", "BUILD_CAPS_ON": "FALSE", "CREDIT_WINDOW_MAX_D": "120"}      # v12 V4c (step 18: the older tests plant a window of up to ~50 days; the step's own tests set 35): the older tests run without the credit's wide lanes (steps 6-7 add CORE_PIN_ON, CORE_SCREEN_ON; each step adds its own switch here; the batch's own tests are tests/test_v12_v4c_<n>.py)
+diff --git a/tests/test_comicwrite.py b/tests/test_comicwrite.py
+index 980d02cd..405641b0 100644
+--- a/tests/test_comicwrite.py
++++ b/tests/test_comicwrite.py
+@@ -92,7 +92,6 @@ CASES = [
+     ("the ask is no joke", _set(61, joke=0)),
+     ("the ask comes at", lambda ls: (ls[61].update(ask=False), ls[17].update(ask=True))),
+     ("before the last 120 s", _set(100, answer=True)),
+-    ("words in one line", _set(30, say="the man sets the kettle down near the window and waits there for one long hour")),
+     ("slop", _set(30, say="the man will leverage the kettle near the window and waits")),
+     ("unsafe", _set(30, say="dare you to try this at home says the man with the kettle")),
+     ("words in all", lambda ls: [l.update(say=" ".join(l["say"].split()[:8])) for l in ls]),
+@@ -381,7 +380,7 @@ def test_the_law_keeps_its_seven_rules_and_adds_the_arc_and_the_ends_numbered():
+     assert t.isascii() and "\r" not in t and len([l for l in t.splitlines() if l.startswith("- ")]) == 7 and not [l for l in arc.splitlines() if l.startswith("- ")]
+     nums = [int(l.split(".")[0]) for l in arc.splitlines() if l[:1].isdigit()]; assert nums == list(range(1, 34))      # Job 82: 20 to 24; 26 Dec: 25 to 31; 32: tension; 33: the end
+     for w in ("1,340 to 1,850 words", "0 to 15 s", "To 3:30", "At 40 to 55 per cent", "To 75 per cent", "To 90 per cent", "first picture returns", "9 s between two new", "35 s", "paid twice",
+-              "40 per cent of the jokes", "No joke by the hero or the narrator while", "None to two true facts", "Exactly one question", "last 120 s", "14 words", "by 12 s the rule", "by 25 s the first laugh",
++              "40 per cent of the jokes", "No joke by the hero or the narrator while", "None to two true facts", "Exactly one question", "last 120 s", "No machine phrase", "by 12 s the rule", "by 25 s the first laugh",
+               "by 30 s one second of the worst", "no greeting", "8 to 12 chapters", "named as a joke", "heart, laugh, riddle", "2.5 s after the line that answers"):
+         assert w in arc, w
+ 
+diff --git a/tests/test_directed_24dec.py b/tests/test_directed_24dec.py
+index 8143e1b7..3601cfb8 100644
+--- a/tests/test_directed_24dec.py
++++ b/tests/test_directed_24dec.py
+@@ -44,7 +44,7 @@ def test_one_room_is_right_when_the_trouble_grows_at_every_step():
+     f = ST.faults(ST.read(r)); assert "one_room" in [c for c, _s in f] and not any("one place" in say for say in ST.broken(f))
+ 
+ def test_the_form_says_the_same_as_the_check():
+-    f = " ".join(ST.form().split()); assert (ST.SPEAKERS, ST.FIGURES, ST.BEAT_S) == (6, 6, (1.2, 9.0)) and "six voices with the narrator at the most" in f and "at most two short lines" in f and "a cut after one second is right when the next shot goes on with the same deed" in f and "the trouble grows at every step" in f
++    f = " ".join(ST.form().split()); assert (ST.SPEAKERS, ST.FIGURES, ST.BEAT_S) == (6, 6, (1.2, 9.0)) and "six voices with the narrator at the most" in f and "at most two lines" in f and "a cut after one second is right when the next shot goes on with the same deed" in f and "the trouble grows at every step" in f
+     assert "at its table" in ST.JUDGE
+ 
+ def test_what_code_moves_in_layers_stands_not_still_and_needs_no_clip(monkeypatch):
+diff --git a/tests/test_k2_reading.py b/tests/test_k2_reading.py
+index 8b959b3d..9a2f63f2 100644
+--- a/tests/test_k2_reading.py
++++ b/tests/test_k2_reading.py
+@@ -151,7 +151,7 @@ def test_e_a_reply_with_no_fewer_faults_is_not_taken_and_the_paper_is_not_ready(
+ def test_f_one_text_for_the_form_of_a_line_and_its_limits_in_every_prompt_that_asks_for_lines():
+     words = CW.WORDS_ASK.format(act=1, scenes="1 to 4", n=600, s0=1, s1=2)
+     for p in (words, CW.WEAK_ASK, CW.BORED, CW.LAWS_ASK, CW.POINTS_ASK): assert CW.LINE_FORM in p and "same form" not in p
+-    for limit in (f"at most {CW.LINE_MOST} words", f"at most {CW.SEEN_MOST} words", "1-6", "0 to 1.5", '"place"', '"say"'): assert limit in CW.LINE_FORM, limit
++    for limit in ("plain and clear", f"at most {CW.SEEN_MOST} words", "1-6", "0 to 1.5", '"place"', '"say"'): assert limit in CW.LINE_FORM, limit
+     assert all(f'"{m}"' in CW.LINE_FORM for m in FL.MARKS)
+ 
+ 
+diff --git a/tests/test_telling_29dec.py b/tests/test_telling_29dec.py
+new file mode 100644
+index 00000000..ddf7ef96
+--- /dev/null
++++ b/tests/test_telling_29dec.py
+@@ -0,0 +1,313 @@
++"""T1 (29 Dec 2026), told not stitched: the narrator's passage goes out as one take and keeps its breath; the story is told first, by one call, judged by one reader,
++and the paper only divides its words. Offline: the stand-in voice, fake asks, made-up stories only."""
++import copy, json, os, re
++import numpy as np
++import pytest
++import soundfile as sf
++from whatifs import comicfilm as CF, comicwrite as CW, core, eleven as EL, storyvoice as SV, voice as V
++
++BANNED = ("low", "warm", "close", "soft", "breathy", "whisper", "weary", "sigh")
++BASE = "[confident, bright, energetic]"
++SWAG = "[youthful, cool swagger, quietly cocky, relishing every reveal]"
++
++
++@pytest.fixture(autouse=True)
++def _on(monkeypatch, setting):
++    monkeypatch.setenv("FAL_KEY", "dummy-offline")
++    setting("TTS_CACHE_ON", "FALSE"); setting("BUDGET_FLOOR_INR", "20000"); setting("BUDGET_CEILING_INR", "20000")
++    setting("VOICE_BREATH_ON", "TRUE"); setting("TELLING_ON", "TRUE"); setting("COMIC_DRAWER", "cutout")
++
++
++@pytest.fixture
++def requests(monkeypatch):
++    """Every voice request the stand-in seller got: its arguments."""
++    seen = []; real = EL._fake
++    monkeypatch.setattr(EL, "_fake", lambda mid, args: (seen.append(dict(args)) if "/tts/" in mid else None) or real(mid, args))
++    return seen
++
++
++def line(say, who="", **kw):
++    return dict({"who": who, "say": say}, **kw)
++
++
++def speak(lines, tmp_path, name="v"):
++    wd = str(tmp_path / name); os.makedirs(wd, exist_ok=True)
++    return SV.speak(CF._story(lines, (), {"Tom": "HE"}), f"SCT{name}", wd)
++
++
++def quiet_between(v, a, b):
++    """The longest silence in the film's voice between the last word of unit a and the first of unit b."""
++    x, sr = sf.read(v["wav"]); u = v["timeline"]["units"]
++    i, j = int((u[a]["words"][-1]["e"] - 0.06) * sr), int((u[b]["words"][0]["s"] + 0.06) * sr)
++    w = int(0.01 * sr); loud = [np.sqrt(np.mean(x[k:k + w] ** 2)) > 10 ** (-40 / 20) for k in range(i, j - w + 1, w)]
++    best = run = 0
++    for on in loud:
++        run = 0 if on else run + 1; best = max(best, run)
++    return best * 0.01
++
++
++# ------------------------------------------------------------------ A, the breath
++def test_two_narrator_lines_of_one_take_keep_their_own_short_pause_and_a_long_one_becomes_short(tmp_path, requests):
++    v = speak([line("The king had one night left,"), line("and the sea was already rising."), line("So he called the boy.")], tmp_path)
++    assert len(requests) == 1 and quiet_between(v, 0, 1) == pytest.approx(0.08, abs=0.03), "a pause of the take under 0.25 s stays as it is"
++    assert quiet_between(v, 1, 2) == pytest.approx(0.2, abs=0.03), "a longer one becomes 0.2 s"
++
++
++def test_one_longer_pause_stays_where_the_telling_marks_a_stop(tmp_path, requests):
++    v = speak([line("He opened the door."), line("And there she stood..."), line("alive.")], tmp_path)
++    assert quiet_between(v, 0, 1) == pytest.approx(0.2, abs=0.03) and quiet_between(v, 1, 2) == pytest.approx(0.42, abs=0.04)
++
++
++def test_a_figure_between_them_cuts(tmp_path, requests):
++    v = speak([line("The boy did not move."), line("Not tonight.", "Tom"), line("But the water was at the door.")], tmp_path)
++    assert [r["voice"] for r in requests].count(EL._voice_id("Darian")) == 2 and len(requests) == 3
++    for a in (0, 1): assert 0.25 <= quiet_between(v, a, a + 1) <= 0.36, quiet_between(v, a, a + 1)
++
++
++def test_a_passage_goes_out_whole_in_takes_of_at_most_500_letters(tmp_path, requests, monkeypatch):
++    from whatifs import storyshort as ST
++    monkeypatch.setattr(ST, "LEN_S", (28.0, 600.0))      # as a long film's words
++    lines = [line(f"Then the giant lifted number {i} of the towers and threw it at the boy.") for i in range(16)]
++    speak(lines, tmp_path)
++    texts = [r["text"] for r in requests]
++    assert len(texts) >= 3 and all(t.startswith(BASE + " ") and t.count("[") == 1 for t in texts)
++    assert all(len(t) - len(BASE) - 1 <= 500 and t.endswith(".") for t in texts), [len(t) for t in texts]
++    assert " ".join(t[len(BASE) + 1:] for t in texts) == " ".join(l["say"] for l in lines)
++
++
++def test_a_writers_mark_low_warm_close_reaches_the_seller_as_the_base_mark(tmp_path, requests):
++    speak([line("The king had one night left.", tone="low, warm, close"), line("So he called the boy.", tone="whispers"), line("Away with you.", "Tom", tone="warm")], tmp_path)
++    mine = [r for r in requests if r["voice"] == EL._voice_id("Darian")]
++    assert len(mine) == 1 and mine[0]["text"].startswith(BASE + " ") and mine[0]["stability"] == 0.4
++    assert not any(w in mine[0]["text"].split("]")[0] for w in BANNED) and mine[0]["text"].count("[") == 1
++    requests.clear(); speak([line("Then the sky tore open.", tone="awe, low")], tmp_path, "w")
++    assert requests[0]["text"].startswith("[confident, bright, energetic, awed] ")
++
++
++def test_a_film_that_shows_off_a_power_is_told_with_the_swagger_and_every_other_with_the_base(tmp_path, requests):
++    lines = [line("The king had one night left.", tone="awe"), line("Away.", "Tom"), line("So he called the boy.")]
++    for n, (power, head) in enumerate(((True, SWAG), ("he stops time with a clap", SWAG), (False, BASE), ("false", BASE), (None, BASE))):
++        requests.clear(); wd = str(tmp_path / f"p{n}"); os.makedirs(wd); st = CF._story(lines, (), {"Tom": "HE"})
++        SV.speak(st if power is None else dict(st, power=power), f"SCTp{n}", wd)
++        mine = [r for r in requests if r["voice"] == EL._voice_id("Darian")]
++        assert len(mine) == 2 and mine[0]["text"].startswith(head[:-1] + ", awed] ") and mine[1]["text"].startswith(head + " ") and {r["stability"] for r in mine} == {0.4}, (power, [r["text"] for r in mine])
++
++
++def test_the_painted_film_decides_it_once_from_the_ideas_own_field(tmp_path):
++    from whatifs import breath as BR
++    assert BR.nature({"power_film": True, "plan": {}}, {"power": False}) is True      # the idea said it: it holds over what the paper says
++    assert BR.nature({"plan": {}}, {"power": True}) is True and BR.nature({"plan": {"form": "power"}}, None) is True      # an idea that said nothing: the paper, else its form
++    assert BR.nature({"plan": {"form": "survive"}}, {}) is False
++    p = {"plan": {}}; assert BR.nature(p, {"power": True}) is True and BR.nature(p, {"power": False}) is True and p["swagger"] is True      # once a film
++
++
++def test_captions_sit_on_the_words(tmp_path, requests):
++    v = speak([line("The king had one night left."), line("So he called the boy."), line("Not tonight.", "Tom"), line("But the water came.")], tmp_path)
++    x, sr = sf.read(v["wav"]); words = [w for u in v["timeline"]["units"] for w in u["words"]]
++    assert [w["w"] for w in words] == "The king had one night left. So he called the boy. Not tonight. But the water came.".split()
++    for w in words:
++        mid = x[int((w["s"] + 0.02) * sr):int((w["e"] - 0.02) * sr)]
++        assert np.sqrt(np.mean(mid ** 2)) > 0.01, w
++    assert all(a["e"] <= b["s"] + 1e-6 for a, b in zip(words, words[1:]))
++
++
++def test_a_hold_stays_and_a_piece_never_ends_inside_a_passage(tmp_path, requests, monkeypatch):
++    v = speak([line("He lifted the stone.", hold=1.0), line("Nobody breathed.")], tmp_path)
++    assert len(requests) == 2, "a hold ends the passage: two takes"
++    lines = [line(f"And the boy walked on past house number {i} without looking back.") for i in range(30)]
++    lines[9]["hold"] = 1.0; lines[10] = line("Stop.", "Tom")
++    monkeypatch.setattr(CF, "VOICE_S", 20.0)
++    runs = CF.pieces(lines, breath=True)
++    assert [i for r in runs for i in r] == list(range(30)) and all(r[0] == 0 or r[0] in (10, 11) or lines[r[0] - 1]["say"].endswith(".") for r in runs)
++    takes = CF.BR.passages(CF.BR.of_lines(lines))
++    for t in takes: assert sum(t[0] in r for r in runs) == 1 and all(i in next(r for r in runs if t[0] in r) for i in t), (t, runs)
++
++
++def test_a_sentence_over_two_shots_is_spoken_without_a_seam(tmp_path, requests):
++    v = speak([line("The king had only one night", goes_on=True), line("to save his little son.")], tmp_path)
++    assert len(requests) == 1 and quiet_between(v, 0, 1) <= 0.11
++
++
++def test_the_short_keeps_the_breath_too_and_its_shots_take_their_length_from_the_voice(tmp_path, requests):
++    st = {"figures": [], "beats": [{"lines": [{"who": "NARRATOR", "say": "The king had one night left.", "tone": "warm"}], "shots": [{"seconds": 6.0}], "sound": {"silence": 0}},
++                                   {"lines": [{"who": "NARRATOR", "say": "So he called the boy.", "tone": "low"}], "shots": [{"seconds": 6.0}], "sound": {"silence": 0}}]}
++    wd = str(tmp_path / "s"); os.makedirs(wd)
++    v = SV.speak(st, "SHT1", wd)
++    assert len(requests) == 1 and quiet_between(v, 0, 1) == pytest.approx(0.2, abs=0.03) and v["seconds"] < 6.0 and len(v["clock"]) == 2
++    u = v["timeline"]["units"]; assert u[0]["words"][-1]["e"] <= v["clock"][0]["end"] + 0.05 and v["clock"][1]["start"] <= u[1]["words"][0]["s"] + 0.05
++
++
++def test_a_short_planned_long_enough_does_not_fall_under_its_least_by_the_breath(tmp_path):
++    st = {"figures": [], "least": 28.0, "beats": [{"lines": [{"who": "NARRATOR", "say": "The king had one night left.", "tone": ""}], "shots": [{"seconds": 30.0}], "sound": {"silence": 0}}]}
++    wd = str(tmp_path / "m"); os.makedirs(wd)
++    v = SV.speak(st, "SHT2", wd)
++    assert v["seconds"] == pytest.approx(28.0, abs=0.05) and v["clock"][-1]["end"] == v["seconds"] and v["timeline"]["units"][0]["words"][-1]["e"] < 4.0
++
++# ------------------------------------------------------------------ B, the telling first
++TELL = ('A mother had one night left with her boy. The river lord wanted him by dawn, and nobody in the town dared say no to him. So the boy, who could not even swim, walked into the water and told it to stand. '
++        'It stood. "Go back," said the lord. "Make me," said the boy, and the whole river turned round and ran up the hill.')
++IDEA = {"title": "The Boy Who Told The River", "wish": "a boy the water obeys"}
++SPINE = {"rule": "the water obeys the boy when he is not afraid", "people": [{"name": "boy", "want": "to stay with his mother"}, {"name": "lord", "want": "the boy"}],
++         "gives_up": {"what": "his voice, for one year"}, "bill": "his voice", "scenes": [{"what": "the lord comes"}] * 3}
++
++
++class Ask:
++    """The writer's asks, answered; `say` overrides a step."""
++    def __init__(self, **say): self.log, self.say = [], say
++    def __call__(self, role, prompt, system="", max_tokens=0, episode=None, step="", **kw):
++        self.log.append({"role": role, "step": step, "system": system, "prompt": prompt})
++        v = self.say.get(step)
++        if v is not None: return v.pop(0) if isinstance(v, list) else v
++        if step == "telling": return {"telling": TELL}
++        if step == "telling_reader": return {"stop": "", "why": "", "know": "what the lord does next"}
++        return {}
++    def steps(self): return [c["step"] for c in self.log]
++
++
++def purse():
++    return CW.Purse("E1", spent=lambda ep: 0.0, keep=0, stop=1e9)
++
++
++def told(tmp_path, ask, name="E1"):
++    from whatifs import telling as TL
++    return TL.tell(IDEA, SPINE, purse(), ask, CW.Book(name, str(tmp_path / name)))
++
++
++def test_the_telling_is_one_call_with_the_idea_the_two_papers_and_who_listens_and_no_law_book(tmp_path, monkeypatch):
++    from whatifs import telling as TL
++    ask = Ask(); got = told(tmp_path, ask)
++    assert got == TELL and ask.steps() == ["telling", "telling_reader"]
++    system, prompt = ask.log[0]["system"], ask.log[0]["prompt"]
++    assert TL.law() in system and "WHAT VIEWERS OF THE FILMS THAT WIN GO BACK TO" in system and "a boy the water obeys" in prompt and "to stay with his mother" in prompt and "his voice, for one year" in prompt and "WHO LISTENS" in prompt
++    both = system + prompt
++    for book in (CW.law(), CW.power_law(), "THE FORM OF A LINE"):
++        assert book.strip()[:200] not in both
++    assert "scenes" not in prompt and "the lord comes" not in prompt and len(both) < 4000
++
++
++def test_the_direction_stands_at_its_head_when_its_file_is_there(tmp_path, monkeypatch):
++    from whatifs import telling as TL
++    d = tmp_path / "DIRECTION.md"; d.write_text("THE DIRECTION\nOne end.\n")
++    monkeypatch.setattr(TL, "DIRECTION", str(d))
++    ask = Ask(); told(tmp_path, ask, "E2")
++    assert ask.log[0]["system"].startswith("THE DIRECTION\nOne end.") and ask.log[0]["system"].count("THE DIRECTION") == 1 and "THE DIRECTION" not in ask.log[1]["system"]
++
++
++def test_one_reader_who_knows_nothing_gets_the_telling_alone_and_one_named_place_is_told_anew_once(tmp_path):
++    ask = Ask(telling_reader={"stop": "It stood.", "why": "nothing happens", "know": "does he win"}, telling_mend={"old": "It stood.", "new": "It stood like a wall, and the lord stepped back."})
++    got = told(tmp_path, ask)
++    assert ask.steps() == ["telling", "telling_reader", "telling_mend"] and "like a wall" in got and got == TELL.replace("It stood.", "It stood like a wall, and the lord stepped back.")
++    reader = ask.log[1]
++    assert reader["prompt"] == TELL and "Where did you want to stop?" in reader["system"] and "What do you have to know now?" in reader["system"] and "TELLING" not in reader["system"] and "boy the water obeys" not in reader["system"]
++    assert "nothing happens" in ask.log[2]["prompt"] and "does he win" in ask.log[2]["prompt"]
++
++
++def test_a_telling_with_nothing_named_is_not_touched_and_a_short_sentence_is_no_fault(tmp_path):
++    short = "He ran. He fell. She died. The end."
++    ask = Ask(telling={"telling": short}); assert told(tmp_path, ask) == short and ask.steps() == ["telling", "telling_reader"]
++
++
++def test_only_a_forbidden_word_or_a_film_too_long_asks_the_telling_anew(tmp_path, monkeypatch):
++    ask = Ask(telling={"telling": "Mix bleach, the lord said. " + TELL}, telling_mend={"old": "Mix bleach, the lord said. ", "new": ""})
++    assert told(tmp_path, ask, "E3") == TELL and ask.steps() == ["telling", "telling_mend", "telling_reader"] and "bleach" in ask.log[1]["prompt"]
++    monkeypatch.setattr(CW, "seconds", lambda: (10.0, 12.0))
++    ask = Ask(telling_mend={"old": TELL, "new": "A boy told the river to stand, and it stood."})
++    assert told(tmp_path, ask, "E4") == "A boy told the river to stand, and it stood." and ask.steps() == ["telling", "telling_mend", "telling_reader"] and "too long" in ask.log[1]["prompt"]
++
++
++# ------------------------------------------------------------------ the paper divides exactly those words
++def paper_of(*says, **who):
++    return {"lines": [{"say": s, "who": who.get(str(i), ""), "place": "river", "seen": "the water stands"} for i, s in enumerate(says)], "chapters": []}
++
++
++def test_the_paper_holds_every_word_once_and_none_changed():
++    from whatifs import telling as TL
++    good = ["A mother had one night left", "with her boy.", "The river lord wanted him by dawn,", "and nobody in the town dared say no to him.",
++            "So the boy, who could not even swim, walked into the water and told it to stand.", "It stood.", "Go back,", "said the lord.", "Make me,", "said the boy, and the whole river turned round and ran up the hill."]
++    lines = paper_of(*good)["lines"]; assert TL.faults(TELL, lines) == []
++    lost = [dict(l) for l in lines]; lost[4] = dict(lost[4], say="So the boy walked into the water and told it to stand.")
++    F = TL.faults(TELL, lost); assert F and "who could not even swim" in F[0]
++    fixed = TL.fit(TELL, lost)
++    assert TL.faults(TELL, fixed) == [] and [l["say"] for l in fixed] == good and fixed[0].get("goes_on") is True and not fixed[1].get("goes_on")
++
++
++def test_the_words_are_divided_not_written_and_nothing_after_rewrites_them(tmp_path):
++    from whatifs import telling as TL
++    part = lambda p: p.split("THE WORDS OF THIS ACT\n", 1)[1].split("\n\n")[0]
++    class Divide(Ask):
++        def __call__(self, role, prompt, **kw):
++            if kw.get("step") == "words":
++                self.log.append({"role": role, "step": "words", "system": kw.get("system"), "prompt": prompt})
++                return {"lines": [{"say": s, "who": "", "place": "river", "seen": "the water stands"} for s in re.findall(r"[^.!?]+[.!?]+\"?|[^.!?]+$", part(prompt)) if s.strip()], "chapters": []}
++            return super().__call__(role, prompt, **kw)
++    ask = Divide(); book = CW.Book("E5", str(tmp_path / "E5"))
++    lines, chapters = TL.paper(TELL, SPINE, purse(), ask, book)
++    assert ask.steps() == ["words"] * 3 and TL.faults(TELL, lines) == []
++    assert all("at its height" in c["system"] and "goes_on" in c["system"] and '"say": "at most 14 words"' not in c["system"] for c in ask.log)
++
++
++def test_the_writer_with_a_telling_asks_no_step_that_rewrites_words(tmp_path, monkeypatch):
++    from tests.test_comicwrite import IDEA as I, Writer
++    from whatifs import telling as TL
++    monkeypatch.setattr(TL, "tell", lambda idea, spine, purse, ask, book: TELL)
++    monkeypatch.setattr(TL, "paper", lambda text, spine, purse, ask, book: (TL.fit(text, [{"say": s, "who": "", "place": "river", "seen": "water"} for s in ("A mother had one night.", "It stood.")]), []))
++    w = Writer(); got = CW.write(I, "E6", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
++    spine, lines = got[0], got[1]
++    assert spine["telling"] == TELL and TL.faults(TELL, lines) == []
++    assert not {"weak", "readers", "bored", "thumb_check", "laws", "choose", "words", "retell_mend"} & {s for _r, s in w.log}
++
++
++def test_an_old_paper_without_a_telling_still_films(tmp_path, setting):
++    from tests.test_comicwrite import IDEA as I, Writer
++    w = Writer(); got = CW.write(I, "E7", ask=w, spent=lambda ep: 0.0, work=str(tmp_path / "a"))      # the telling unreadable: the paper is written as before
++    assert "telling" not in got[0] and [s for _r, s in w.log].count("words") == 3
++    setting("TELLING_ON", "FALSE"); w = Writer(); CW.write(I, "E8", ask=w, spent=lambda ep: 0.0, work=str(tmp_path / "b"))
++    assert not {"telling", "telling_reader"} & {s for _r, s in w.log}
++    setting("TELLING_ON", "TRUE"); w2 = Writer(); CW.write(I, "E8", ask=w2, spent=lambda ep: 0.0, work=str(tmp_path / "b"))      # words written before the telling: it goes on as it is
++    assert w2.log == []
++
++
++# ------------------------------------------------------------------ C and the older rules
++def test_the_shot_planners_cut_on_the_word_that_names_the_new_thing(setting):
++    from whatifs import paintplan as PP, stagewrite as ST
++    setting("PAINTED_ON", "TRUE")
++    assert "cut on the word that names the new thing" in PP._clock_system([]) and "cut on the word that names the new thing" in ST.shots_system(set(), {})
++
++
++def test_no_older_rule_asks_for_short_sentences():
++    from whatifs import retell as RT, storyshort as SS
++    here = lambda n: open(os.path.join(os.path.dirname(CW.__file__), "data", "story", n), encoding="utf-8").read()
++    assert "short sentences" not in here("STORY_BRAIN.md") and "14 words" not in here("LONG_LAW.md").split("L11.")[0]
++    assert "14 words" not in CW.LINE_FORM and "ten words" not in CW.WORDS_ASK + RT.PLAIN_LAW and "14 words" not in CW.END_ASK and "short sentence" not in RT.SECOND_MEND_ORDER
++    assert "short line" not in SS.form()
++    lines = [{"say": "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen", "who": ""}]
++    assert not any("words in one line" in f for f in CW.counts(lines, CW.estimate(lines)))
++
++
++def test_an_older_paper_is_not_mended_again_for_the_reworded_point():
++    marks = CW.law_marks()
++    import hashlib
++    old = hashlib.sha1("16. No line over 14 words, no machine phrase, no unsafe word in the voice or on a picture.".encode()).hexdigest()[:8]
++    new = [x for x in CW.law().splitlines() if x.strip().startswith("16.")][0]
++    had = [m for m in marks if m != hashlib.sha1(new.strip().encode()).hexdigest()[:8]] + [old]
++    assert new.strip() not in CW.new_points(had)
++
++
++def test_the_long_film_keeps_the_breath_through_its_pieces_and_a_kept_piece_of_before_stays(tmp_path, requests, monkeypatch):
++    from whatifs import setfilm as SF
++    monkeypatch.setattr(CF, "_pays", lambda *a, **k: None); monkeypatch.setattr(CF, "_sent", lambda *a, **k: None); monkeypatch.setattr(SF, "_store", lambda *a, **k: None); monkeypatch.setattr(SF, "_clock", lambda *a, **k: None); monkeypatch.setattr(CF, "_back_in", lambda *a, **k: None)
++    lines = [line("The king had one night left,"), line("and the sea was already rising.", hold=1.0), line("So he called the boy."), line("SILENCE [the water, 1.0]"), line("Not tonight.", "Tom"), line("But the water came."), line("It did not stop.")]
++    wd = str(tmp_path / "f"); os.makedirs(wd); p = {"id": "LONG1", "title": "t", "plan": {"form": "power"}}
++    v = CF.speak(p, lines, wd, [{"name": "Tom", "voice": "HE"}])
++    mine = [r["text"] for r in requests if r["voice"] == EL._voice_id("Darian")]
++    assert p["swagger"] is True and len(mine) == 3 and all(t.startswith(SWAG + " ") for t in mine) and mine[2] == f"{SWAG} But the water came. It did not stop."
++    u = [x for x in v["units"] if x["words"][0]["w"]]
++    gap = lambda a, b: u[b]["words"][0]["s"] - u[a]["words"][-1]["e"]
++    assert gap(0, 1) == pytest.approx(0.08, abs=0.02) and gap(1, 2) > 1.2 and gap(4, 5) == pytest.approx(0.2, abs=0.03) and u[4]["take"] == u[5]["take"]
++    with open(os.path.join(wd, "voice0.json")) as f: kept = json.load(f)
++    assert kept.pop("breath") is True
++    with open(os.path.join(wd, "voice0.json"), "w") as f: json.dump(kept, f)
++    seen = []; real = CF.pieces
++    monkeypatch.setattr(CF, "pieces", lambda ls, breath=None: seen.append(breath) or real(ls, breath))
++    requests.clear(); CF.speak(p, lines, wd, [{"name": "Tom", "voice": "HE"}])
++    assert seen[0] is False and requests == []
+diff --git a/whatifs/breath.py b/whatifs/breath.py
+new file mode 100644
+index 00000000..072d05ed
+--- /dev/null
++++ b/whatifs/breath.py
+@@ -0,0 +1,131 @@
++"""THE BREATH (T1, 29 Dec 2026): a passage is one take and is laid as one piece, only its silence is touched, and the shots take their length from it. See docs/CURRENT/SYSTEM.md."""
++# The owner heard the finished film: "sentences stitched", no story teller. A passage = the lines of one speaker that follow each other. The narrator's passage is one request of at most LETTERS letters
++# (never cut inside); it goes out with ONE mark and keeps the pauses and breaths of the recording: a pause over PAUSE_OVER_S becomes PAUSE_S, one longer pause stays where the telling marks a stop.
++from __future__ import annotations
++import numpy as np
++from whatifs.core import S
++
++MARK = "confident, bright, energetic"      # the base mark of every narrator passage; never low, warm, close, soft, breathy, whispers, weary, sighs at its head
++SWAGGER = "youthful, cool swagger, quietly cocky, relishing every reveal"      # ... and of a film that shows off a power (swagger)
++STABILITY = 0.4
++FEELINGS = (("awe", "awed"), ("dread", "with dread"), ("wonder", "wondering"), ("amus", "amused"))      # a passage may ask for a feeling, only added to the base
++LETTERS = 500
++PAUSE_OVER_S, PAUSE_S, STOP_MOST_S, QUIET_DB = 0.25, 0.2, 0.9, 40.0
++BETWEEN_S = 0.24      # between two takes, whose edges are trimmed to 0.03 s: 0.3 s are heard
++STOPS = ("...", "\u2026", "--", "\u2014", " -")
++
++def on(): return S("VOICE_BREATH_ON", bool)
++
++def swagger(power):
++    """Does this film show off a power? Its own field "power": true/false (the idea step), or a story's one impossible thing said in words; nothing said = no."""
++    from whatifs import comicwrite as CW
++    got = CW._bool_value(power); return bool(str(power or "").strip()) if got is None else got
++
++def nature(p, paper=None):
++    """Decided ONCE per painted film and kept with it (p["swagger"]): the idea's own "power", else the paper's (the spine says it for an idea that did not), else its form. No model is asked."""
++    from whatifs import comicwrite as CW
++    if "swagger" not in p:
++        said = next((v for v in (CW._bool_value(p.get("power_film")), CW.is_power(paper)) if v is not None), None)
++        p["swagger"] = str((p.get("plan") or {}).get("form") or "") == "power" if said is None else said
++    return p["swagger"]
++
++def mark(tones, power=None):
++    """The mark a narrator passage goes out with: the film's own, with one feeling when a tone of the passage asks for one."""
++    said = " ".join(str(t or "").lower() for t in tones)
++    return "[" + (SWAGGER if swagger(power) else MARK) + next((f", {word}" for stem, word in FEELINGS if stem in said), "") + "]"
++
++def _ends(x): return str(x["say"]).rstrip(" \"')\u201d\u2019").endswith((".", "!", "?", "\u2026")) and not x.get("goes_on")
++
++def passages(items):
++    """[[indexes]] of the passages: items = [{"who", "say", "before", "after", "silent", "goes_on"}]. A passage ends where another speaks, at a silence, before an item marked `before`, after one marked
++    `after`, and before it would pass LETTERS: at its last full sentence when it has one."""
++    out, cur = [], []
++    size = lambda ids: sum(len(items[j]["say"]) + 1 for j in ids) - 1
++    for i, x in enumerate(items):
++        if x.get("silent"):
++            if cur: out.append(cur); cur = []
++            continue
++        if cur and (x["who"] != items[cur[-1]]["who"] or items[cur[-1]].get("after") or x.get("before")): out.append(cur); cur = []
++        if cur and size(cur + [i]) > LETTERS:
++            k = next((k for k in range(len(cur), 0, -1) if _ends(items[cur[k - 1]])), len(cur)); out.append(cur[:k]); cur = cur[k:]
++            if cur and size(cur + [i]) > LETTERS: out.append(cur); cur = []
++        cur.append(i)
++    if cur: out.append(cur)
++    return out
++
++def of_lines(lines):
++    """The items of a painted film's paper (comicfilm): a hold, a SILENCE after it and a time of its own end a passage."""
++    from whatifs import comicfilm as CF
++    out = []
++    for i, l in enumerate(lines):
++        who = str(l.get("who") or "").strip(); quiet = CF.silence(l) is not None
++        out.append({"who": who if who and who.upper() != "NARRATOR" else "NARRATOR", "say": str(l.get("say") or ""), "silent": quiet, "goes_on": l.get("goes_on"),
++                    "before": CF.at_of(l) is not None or CF.in_of(l) is not None or bool(l.get("opens")),
++                    "after": not quiet and (bool(l.get("cut")) or CF._hold(l) > 0)})
++    return out
++
++def shots(st):
++    """(the story's shots in order [(beat, seconds, a silence stands before it)], the shot of each line in the lines' order)."""
++    flat, of = [], []
++    for k, b in enumerate(st["beats"], 1):
++        first, m, n, at = len(flat), len(b["shots"]), len(b["lines"]), 0
++        flat += [(k, float(x["seconds"]), j == b["sound"]["silence"] - 1) for j, x in enumerate(b["shots"])]
++        for i, l in enumerate(b["lines"]):
++            at = max(at, i * m // n, min(m, int(l.get("shot") or 1)) - 1); of.append(first + at)
++    return flat, of
++
++def of_story(st):
++    """The items of a story as it is spoken: beyond what of_lines says, a passage ends at a silence, at a shot nobody speaks in, and around a line that may be left out."""
++    flat, of = shots(st); spoken = set(of); out = []; i = 0
++    for b in st["beats"]:
++        for l in b["lines"]:
++            jump = i and any(flat[g][2] for g in range(of[i - 1] + 1, of[i] + 1)) or i and any(g not in spoken for g in range(of[i - 1] + 1, of[i]))
++            spare = bool(l.get("spare"))
++            out.append({"who": l["who"], "say": l["say"], "goes_on": l.get("goes_on"), "before": bool(jump or spare or l.get("fresh")), "after": bool(spare or l.get("cut"))}); i += 1
++    return out
++
++def tighten(x, sr, words, cuts):
++    """One passage's wave with its long pauses made short: (wave, [(word, start, end)], the cuts between its lines). Only silence is taken out, from its middle; breaths are sound and stay. One longer pause
++    stays where the telling marks a stop (STOPS after a word), STOP_MOST_S at most."""
++    step = max(1, int(0.01 * sr)); n = len(x) // step
++    if n < 3: return x, words, cuts
++    r = np.sqrt(np.mean(np.asarray(x[:n * step], np.float64).reshape(n, step) ** 2, 1)); top = float(np.mean(np.sort(r)[::-1][:max(1, n // 4)]))
++    quiet = r < top * 10 ** (-QUIET_DB / 20); runs = []; i = 0
++    while i < n:
++        if not quiet[i]: i += 1; continue
++        j = i
++        while j < n and quiet[j]: j += 1
++        if i and j < n: runs.append((i * step / sr, j * step / sr))
++        i = j
++    marked = None
++    for k, (w, s, _e) in enumerate(words[:-1]):
++        if str(w).rstrip("\"'\u201d\u2019").endswith(STOPS):
++            near = [(b - a, (a, b)) for a, b in runs if b > s and a < words[k + 1][2]]
++            if near and max(near)[0] > PAUSE_OVER_S: marked = max(near)[1]; break
++    gone = []      # (from, to) seconds taken out
++    for a, b in runs:
++        keep = min(b - a, STOP_MOST_S) if (a, b) == marked else (PAUSE_S if b - a > PAUSE_OVER_S + 1e-6 else b - a)
++        if b - a - keep > 1e-6: gone.append((a + keep / 2, b - keep / 2))
++    if not gone: return x, words, cuts
++    parts, at = [], 0
++    for a, b in gone: parts.append(x[at:int(round(a * sr))]); at = int(round(b * sr))
++    moved = lambda t: t - sum(min(max(t - a, 0.0), b - a) for a, b in gone)
++    return np.concatenate(parts + [x[at:]]), [(w, moved(s), moved(e)) for w, s, e in words], [moved(c) for c in cuts]
++
++def lay(st, rows, left_out=(), share=1.0):
++    """THE CLOCK under the breath: ({line: its start}, [{beat, start, end} a shot], total), as storyvoice.lay. rows = [(passage, seconds)] in the lines' order. The lines of a passage follow each other without a
++    gap, a shot with words lasts as long as they are spoken (the cut falls in their own pause), a shot without words keeps its planned time (share of it)."""
++    from whatifs import storyvoice as SV, storysound as SS
++    flat, of = shots(st); mine = [[i for i, g in enumerate(of) if g == at and i not in left_out] for at in range(len(flat))]
++    order = [i for ids in mine for i in ids]; after = {a: b for a, b in zip(order, order[1:])}
++    starts, clock, t, said, last = {}, [], 0.0, None, None
++    for g, (beat, planned, _hush) in enumerate(flat):
++        for i in mine[g]:
++            if last is not None and rows[i][0] == rows[last][0]: starts[i] = starts[last] + rows[last][1]
++            else: starts[i] = max(t + (SV.FIRST_S if said is None else SV.LEAD_S), 0.0 if said is None else said + BETWEEN_S)
++            said, last = starts[i] + rows[i][1], i
++        if not mine[g]: end = t + planned * share
++        else: end = said if last in after and rows[after[last]][0] == rows[last][0] and of[after[last]] > g else said + SV.TAIL_S
++        if g + 1 < len(flat) and flat[g + 1][2] and said is not None: end = max(end, said + SS.SILENCE_S + 0.03)
++        clock.append({"beat": beat, "start": SS.frame(t), "end": SS.frame(end)}); t = clock[-1]["end"]
++    return starts, clock, t
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 9806f1cb..272dd4e9 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -7,6 +7,7 @@ import shutil
+ import datetime as dt, json, math, os, re, subprocess
+ 
+ from whatifs.core import GoogleSignInDead, S, WORK, channel_name, disk_full, iso, log, now_utc, parse_iso, quiet, scrub, store
++from whatifs import breath as BR
+ from whatifs import setfilm as SF, setplan as SPL, storyshort as ST
+ 
+ DESK = "comicown"               # a paper the desk closed by hand (tools/paper_rows.py lays its rows)
+@@ -130,6 +131,7 @@ def _paper(w, now, ahead=False):
+     except Exception as e: log(f"comic film {fid}: the market look trial was not assigned: {scrub(e)[:100]}", "WARN")
+     return {"id": fid, "idea": row["id"], "title": d["title"], "next": nxt, "step": "script", "jobs": 0, "rounds": 0,
+          **({"ahead": True} if ahead else {}),
++         **({"power_film": d["power"]} if "power" in d else {}),      # T1: what the idea step said, for the narrator's mark (breath.nature)
+          **({"trial_lessons": trials} if trials else {}),
+           "plan": {k: d.get(k) for k in ("title", "wish", "engine", "palette", "opening", "ending") + (("pitch",) if d.get("pitch") else ()) + (("promise",) if d.get("promise") else ()) + (("hit",) if d.get("hit") else ()) + (("world", "form", "new_world") if d.get("world") else ()) + (("form",) if d.get("form") and not d.get("world") else ())}}
+ 
+@@ -720,7 +722,8 @@ def _story(lines, people=(), cast=None, paper=None):
+         w = str(l.get("who") or "").strip()
+         if w and w.upper() != ST.NARRATOR and w not in who: who.append(w)
+     vs = cast or cast_voices(who, people, paper); figs = [{"id": w, "voice": vs[w], "words": ""} for w in who]
+-    beats = [{"lines": [{"who": (str(l.get("who") or "").strip() if str(l.get("who") or "").strip().upper() != ST.NARRATOR else "") or ST.NARRATOR, "say": l["say"], "tone": l.get("tone") or ""}],
++    beats = [{"lines": [{"who": (str(l.get("who") or "").strip() if str(l.get("who") or "").strip().upper() != ST.NARRATOR else "") or ST.NARRATOR, "say": l["say"], "tone": l.get("tone") or "", **({"cut": True} if l.get("cut") or _hold(l) else {}),
++                        **({"fresh": True} if at_of(l) is not None or in_of(l) is not None or l.get("opens") else {}), **({"goes_on": True} if l.get("goes_on") else {})}],
+               "shots": [{"seconds": LINE_S}], "sound": {"silence": 0, "inside_of": "", "rooms": [], "hits": []}} for l in lines]
+     return {"figures": figs, "beats": beats}
+ 
+@@ -769,14 +772,13 @@ def _more_voices():
+         finally: SS.CAST.clear(); SS.CAST.update(was)
+     return laid()
+ 
+-def pieces(lines):
+-    """[[line numbers]] of the pieces it is spoken in: VOICE_S seconds at most each, by the words. A silent line is in none."""
++def pieces(lines, breath=None):
++    """[[line numbers]] of the pieces it is spoken in: VOICE_S seconds at most each, by the words; under the breath (breath.py) a piece ends at the end of a passage, never inside one. A silent line is in none."""
+     runs, t = [[]], 0.0
+-    for i, l in enumerate(lines):
+-        if silence(l) is not None: continue
+-        n = len(l["say"].split()) / ST.WPS + 0.4 + _hold(l)
++    for run in BR.passages(BR.of_lines(lines)) if (BR.on() if breath is None else breath) else [[i] for i, l in enumerate(lines) if silence(l) is None]:
++        n = sum(len(lines[i]["say"].split()) / ST.WPS + 0.4 + _hold(lines[i]) for i in run)
+         if runs[-1] and t + n > VOICE_S: runs.append([]); t = 0.0
+-        runs[-1].append(i); t += n
++        runs[-1] += run; t += n
+     return [r for r in runs if r]
+ 
+ def _hold(l):
+@@ -826,8 +828,11 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
+     import contextlib, numpy as np, soundfile as sf
+     from whatifs import steward as STW, storyvoice as SV, voice as V
+     if not os.path.exists(os.path.join(wd, "voice0.json")): p["hero_new"] = 1
+-    paper = paper if p.get("hero_new") else None
+-    runs = pieces(lines); cast = _cast(lines, people, paper); units, waves, at, rate, zero = [], [], 0.0, 0, {}; words = lambda k: sum(len(lines[i]["say"].split()) for r in runs[k:] for i in r) / ST.WPS
++    breath = None
++    if os.path.exists(os.path.join(wd, "voice0.json")):      # the pieces already paid stay as they were cut
++        with open(os.path.join(wd, "voice0.json"), encoding="utf-8") as f: breath = bool(json.load(f).get("breath"))
++    swag = BR.nature(p, paper); paper = paper if p.get("hero_new") else None
++    runs = pieces(lines) if breath is None else pieces(lines, breath); cast = _cast(lines, people, paper); units, waves, at, rate, zero = [], [], 0.0, 0, {}; words = lambda k: sum(len(lines[i]["say"].split()) for r in runs[k:] for i in r) / ST.WPS
+     def piece_words(k): return sum(len(lines[i]["say"].split()) for i in runs[k]) / ST.WPS
+     quiet = {i: s for i, l in enumerate(lines) if (s := silence(l)) is not None}
+     def after(i):      # the silent lines that follow line i (-1 = that open the film)
+@@ -850,7 +855,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
+             _sent(p, f"voice{k}")
+             try:
+                 with _more_voices(), (_cheap() if (p.get("flags") or {}).get("cheap") else contextlib.nullcontext()):
+-                    v = SV.speak(_story([lines[i] for i in run], people, cast, paper), p["id"], os.path.join(wd, f"voice_{k}"))
++                    v = SV.speak(dict(_story([dict(lines[i], cut=True) if i + 1 in quiet else lines[i] for i in run], people, cast, paper), power=swag), p["id"], os.path.join(wd, f"voice_{k}"))
+                 if not _voiced_piece(v["timeline"]["units"], len(run)):
+                     raise V.NewVoiceOnce("the voice piece lacks a spoken line or its word times")
+             except V.NewVoiceOnce as e:
+@@ -858,7 +863,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
+                 if fault != "money": _away(p, "voice", f"The comic film '{p['title']}' waits at voice piece {k + 1}: the voice seller did not answer ({scrub(e)[:120]}). Paid pieces are kept and it goes on by itself.", now, at_once=fault == "key")
+                 raise Waits(f"the voice seller did not answer ({scrub(e)[:120]}): next job resumes from piece {k + 1}")
+             x, r = sf.read(v["wav"], dtype="float32"); x = x if x.ndim == 1 else x.mean(1); size = int(round(v["seconds"] * r)); sf.write(wav, np.pad(x[:size], (0, max(0, size - len(x)))), r)
+-            with open(js, "w", encoding="utf-8", newline="\n") as f: json.dump({"seconds": v["seconds"], "units": v["timeline"]["units"]}, f)
++            with open(js, "w", encoding="utf-8", newline="\n") as f: json.dump({"seconds": v["seconds"], "units": v["timeline"]["units"], **({"breath": True} if any("passage" in u for u in v["timeline"]["units"]) else {})}, f)
+             SF._store(p, f"voice{k}", wd, [os.path.basename(js), os.path.basename(wav)]); _back_in(p)
+         with open(js, encoding="utf-8") as f: v = json.load(f)
+         got = v["units"]
+@@ -868,7 +873,7 @@ def speak(p, lines, wd, people=(), now=None, paper=None):
+         for j, i in enumerate(run):
+             u = got[j]; a = at + moved[j]
+             units.append({"line": i, "who": lines[i].get("who") or "", "start": round(u["start"] + a, 3), "end": round(u["end"] + a, 3),
+-                          "words": [{"w": w["w"], "s": round(w["s"] + a, 3), "e": round(w["e"] + a, 3)} for w in u["words"]]})
++                          "words": [{"w": w["w"], "s": round(w["s"] + a, 3), "e": round(w["e"] + a, 3)} for w in u["words"]], **({"take": f"{k}.{u['passage']}"} if "passage" in u else {})})
+             for q in after(i): hush(q, laid[q])
+         at = round(at + v["seconds"] + put, 3)
+     if lead: waves.insert(0, np.zeros(int(round(lead * (rate or 48000))), np.float32))
+@@ -915,6 +920,17 @@ def heard(units, x, rate):
+     """The units as they are heard in the joined voice x at rate: every spoken word laid inside the sound of its own line. Steps of 10 ms (RMS, lightly smoothed); speaking level = the upper quarter of the file's own steps; silent = over 30 dB under it for at least 60 ms. A line's first word begins at its sound's first step and its last ends at its sound's last step, the words between scaled with them; a word lying wholly in a silence of over 0.25 s is put on the nearest sound of its line. No word is lost or overlaps the next, and wordless silent entries are untouched. A file with no such silence inside the spoken span has no sound edge to find: the units stand as they were."""
+     import copy
+     import numpy as np
++    if any(u.get("take") for u in units or []):      # the breath: the lines of one take run into each other, so they are fitted to their sound as one
++        runs = []
++        for u in units:
++            if u.get("take") and runs and runs[-1][-1].get("take") == u["take"]: runs[-1].append(u)
++            else: runs.append([u])
++        whole = [dict({k: v for k, v in g[0].items() if k != "take"}, end=g[-1]["end"], words=[w for u in g for w in u["words"]]) for g in runs]; out = []
++        for g, was, got in zip(runs, whole, heard(whole, x, rate)):
++            at = 0
++            for u in g:
++                ws = got["words"][at:at + len(u["words"])]; at += len(u["words"]); out.append(dict(u, words=ws) if got["words"] == was["words"] or not ws else dict(u, words=ws, start=ws[0]["s"], end=ws[-1]["e"]))
++        return out
+     out = copy.deepcopy(units)
+     try: rate = float(rate)
+     except (TypeError, ValueError): return out
+@@ -995,14 +1011,16 @@ def _level_join(wave, units, lines, rate):
+     """The joined voice with each line at its speaker's median (storyvoice.speaker_gains on the lines as heard, tones from the paper): the same gain in every piece, so a speaker does not jump between pieces either."""
+     import numpy as np
+     from whatifs import storyvoice as SV
+-    a = np.asarray(wave); parts, spans, who, tones = [], [], [], []
++    a = np.asarray(wave); parts, spans, who, tones, takes = [], [], [], [], []
+     for u in units:
+         if not any(str(w.get("w") or "").strip() for w in (u.get("words") or []) if isinstance(w, dict)): continue
+         try: i, j = int(round(float(u["start"]) * rate)), int(round(float(u["end"]) * rate))
+         except (KeyError, TypeError, ValueError): continue
+         i, j = max(0, i), min(len(a), j)
+         if j - i < max(1, int(round(0.05 * rate))): continue
+-        li = u.get("line"); parts.append(np.asarray(a[i:j])); spans.append((i, j)); who.append(str(u.get("who") or "")); tones.append(str((lines[li] or {}).get("tone") or "") if lines and isinstance(li, int) and 0 <= li < len(lines) and isinstance(lines[li], dict) else "")
++        if u.get("take") and takes and takes[-1] == u["take"]:      # the breath: one gain a take
++            spans[-1] = (spans[-1][0], j); parts[-1] = np.asarray(a[spans[-1][0]:j]); continue
++        takes.append(u.get("take")); li = u.get("line"); parts.append(np.asarray(a[i:j])); spans.append((i, j)); who.append(str(u.get("who") or "")); tones.append(str((lines[li] or {}).get("tone") or "") if lines and isinstance(li, int) and 0 <= li < len(lines) and isinstance(lines[li], dict) else "")
+     if not parts: return wave
+     out = np.array(a, copy=True)
+     for (i, j), g in zip(spans, SV.speaker_gains(parts, who, tones)):
+@@ -2922,7 +2940,7 @@ def _own_voices(q, p, now):
+         for n, xs, after, of in (("takes", twice, many, [i for i, l in enumerate(lines) if any(l is x for x in twice)]), ("chorus", many, [], [i for i, l in enumerate(lines) for _x in chorus([l])])):
+             if not xs or n in have: continue
+             _voices_hold(p, xs, after, people); _sent(p, n)
+-            with _more_voices(): t = SV.speak(_story(xs, people, cast, q.get("paper") or {}), p["id"], at(f"{n}_wd"))
++            with _more_voices(): t = SV.speak(dict(_story(xs, people, cast, q.get("paper") or {}), power=p.get("swagger")), p["id"], at(f"{n}_wd"))
+             os.replace(t["wav"], at(f"{n}.wav"))
+             with open(at(f"{n}.json"), "w", encoding="utf-8", newline="\n") as f: json.dump({"lines": of, "seconds": t["seconds"], "units": t["timeline"]["units"]}, f)
+             SF._store(p, n, wd, [f"{n}.wav", f"{n}.json"]); _back_in(p)
+diff --git a/whatifs/comicwrite.py b/whatifs/comicwrite.py
+index 6dc798f3..7b3615f6 100644
+--- a/whatifs/comicwrite.py
++++ b/whatifs/comicwrite.py
+@@ -4,7 +4,6 @@ import re
+ 
+ # ------------------------------------------------------------------ part 1: the counts (Rs 0, before any picture)
+ WPS = 2.8                       # words a second of the voice, for the clock that stands in before there is a voice
+-LINE_MOST = 14                  # words in one line
+ ORDER_SPAN_S = 30               # the words are ordered at the middle of the film's seconds, so many seconds either way
+ NEW_GAP_S = 9.0                 # the most seconds between two "new" lines (aim 4 to 8)
+ BEAT_GAP_S = 12.0               # the most seconds without a joke, a hurt or a fact
+@@ -175,7 +174,6 @@ def counts(lines, clock, rows=(), spine=None):
+         if not _int(lines[i].get("joke")): F.append((at(i), "the ask is no joke inside the story"))
+         if end and not ASK_AT[0] <= at(i) / end <= ASK_AT[1]: F.append((at(i), f"the ask comes at {100 * at(i) / end:.0f}% of the time, not between a third and a half"))
+     F += [(at(i), f"the answer comes before the last {ANSWER_LAST_S:.0f} s") for i, l in enumerate(lines) if l.get("answer") and at(i) < end - ANSWER_LAST_S]
+-    F += [(at(i), f"{_spoken(l)} words in one line, over {LINE_MOST}") for i, l in enumerate(lines) if _spoken(l) > LINE_MOST]
+     F += [(at(i), f"slop: '{w}'") for i, l in enumerate(lines) for w in SS.slop(_say(l))]
+     for kind, where in WC.hard({"title": "", "beats": [{"line": _say(l)} for l in lines]}):
+         m = re.search(r"'(.+)'", where); i = next((i for i, l in enumerate(lines) if m and m.group(1).lower() in _say(l).lower()), None)
+@@ -226,9 +224,9 @@ def usual(step):
+ STEP_INR = {"spine": 28, "guess": 7, "strangers": 7, "retell_a": 0.5, "retell_b": 0.5, "retell_c": 0.5, "retell_judge": 1.7, "retell_judge2": 1.7, "retell_mend": 4, "retell_mend2": 4, "mend": 18, "words": 60, "weak": 14, "readers": 12, "bored": 14, "thumb_check": 4, "shots": 31, "reshoot": 7, "moments": 40, "promise": 12, "promise_pick": 4, "master_acting": 6, "master_light": 6, "master_sound": 8}      # the usual rupees of each step (steps 2 to 10, and the moments step after the voices: comicfilm._own_moments, not part of the writing); the guess (27 Dec 2026) is the strangers' road: two guesses from two thirds of the spine and one judge; the promise (27 Dec 2026) is before the spine: the writer's wide moments and a stranger model's pick among them; NO_DEAD_SECOND (27 Dec 2026): the readers' longer answers Rs 2 more, and one cheap old-or-new check (thumb_check) Rs 4, only after a mend the new fields named
+ ROLE = {"spine": ("story_writer",), "guess": ("gem_pro", "story_reader"), "strangers": ("gem_pro", "story_reader"), "retell_a": ("story_retell",), "retell_b": ("story_retell",), "retell_c": ("story_retell",), "retell_judge": ("story_reader",), "retell_judge2": ("story_reader",), "retell_mend": ("story_writer",), "retell_mend2": ("story_writer",), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
+         "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "thumb_check": ("story_reader",), "shots": ("story_reader",), "reshoot": ("story_reader",), "laws": ("story_writer",), "choose": ("gem_pro", "story_reader"), "moments": ("story_writer",),
+-        "promise": ("story_writer",), "promise_pick": ("gem_pro",), "master_acting": ("story_reader",), "master_light": ("story_reader",), "master_sound": ("story_reader",),
++        "telling": ("story_writer",), "telling_reader": ("story_reader",), "telling_mend": ("story_writer",), "promise": ("story_writer",), "promise_pick": ("gem_pro",), "master_acting": ("story_reader",), "master_light": ("story_reader",), "master_sound": ("story_reader",),
+         "paint_sheets": ("story_reader",)}
+-MORE_INR = {"choose": 12, "paint_sheets": 18}       # paint_sheets: paintplan.SHEETS_INR, here so it can be ordered at half price
++MORE_INR = {"choose": 12, "paint_sheets": 18, "telling": 14, "telling_reader": 1.2, "telling_mend": 6}       # paint_sheets: paintplan.SHEETS_INR, here so it can be ordered at half price; the telling (T1): one call, one cheap reader, one place told anew
+ # a step beside the one plain road (L203, item 1471): two readers choose, blind, between the versions of a spine or of the words
+ CREDIT_REPAIRS = 2              # so many repairs more while the free credit pays: ten laws are many for two tries
+ CREDIT_TRIES = (3, 2)           # so many spines and so many wordings while the free credit pays the paper; else OWN_TRIES
+@@ -813,10 +811,13 @@ def law_marks():
+ def new_points(marks):
+     """The points of today's law, and at most LESSONS_A_MEND of our films' lessons (the newest), that these marks do not hold. None = the paper does not say what it was written to: nothing is new."""
+     if marks is None: return []
+-    law_, taught = _points(); return [x for m, x in law_ if m not in marks] + [x for m, x in taught if m not in marks][:LESSONS_A_MEND]
++    import hashlib
++    held = lambda x: x in SOFTENED and hashlib.sha1(SOFTENED[x].encode()).hexdigest()[:8] in marks      # a point that only lost a demand mends no paper that was written to its old words
++    law_, taught = _points(); return [x for m, x in law_ if m not in marks and not held(x)] + [x for m, x in taught if m not in marks][:LESSONS_A_MEND]
+ 
+ 
+ LESSONS_A_MEND = 3
++SOFTENED = {"16. No machine phrase, no unsafe word in the voice or on a picture.": "16. No line over 14 words, no machine phrase, no unsafe word in the voice or on a picture."}      # T1: today's words -> the words before
+ 
+ 
+ def _door(role, prompt, system="", max_tokens=6000, episode=None, step=""):
+@@ -1264,6 +1265,7 @@ def read_line(d):
+     if d.get("stake") and str(d["stake"]).lower() not in ("false", "0", "no"): l["stake"] = True      # K2 D: only where given
+     if isinstance(d.get("make"), dict): l["make"] = {k: d["make"][k] for k in ("what", "place", "people") if k in d["make"]}      # SAID IS SEEN: only where given, so an old line keeps its shape
+     elif str(d.get("make") or "").strip(): l["make"] = " ".join(str(d["make"]).split())
++    if str(d.get("goes_on") or "").lower() in ("true", "yes", "1"): l["goes_on"] = True      # T1: the line ends inside its sentence: spoken without a seam
+     return l
+ 
+ 
+@@ -1424,7 +1426,7 @@ GUESS = """You are a stranger. You know nothing of this story but the scenes bel
+ {"guess": "how it ends, one line", "sure": your sureness, 0 to 100}"""
+ GUESS_JUDGE = """Below are two guesses at how a story film ends, made from only its first scenes, and then the film's REAL last scenes. Say RIGHT OR WRONG for each guess, in the order given: right only if that guess is how the film really ends. Answer ONLY with this JSON:
+ {"right": [true or false, true or false]}"""
+-LINE_FORM = """THE FORM OF A LINE: {"say": "at most 14 words", "who": "hero for the hero's own spoken lines, empty for the narrator, else the name", "place": "one word", "new": true if something new happens,
++LINE_FORM = """THE FORM OF A LINE: {"say": "the words, plain and clear", "who": "hero for the hero's own spoken lines, empty for the narrator, else the name", "place": "one word", "new": true if something new happens,
+   "seen": "what the picture shows while it is said, one sentence, at most 30 words, made of what we can show", "shown": "words on the carrier or a sign then",
+   "make": "one sentence: what one sees, in which place, who does what (only where we cannot show it; at most five in a film)", "hold": seconds of silence after it, 0 to 1.5 (to 3 with a "moment"),
+   "felt": "wonder|warm|suspense", "joke": 0 or the joke kind 1-6, "hurt": true if somebody is hurt or loses something, "fact": true for a fact of the real world, "source": "where it is written",
+@@ -1437,7 +1439,7 @@ WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). A
+ Half the jokes are only seen; a joke holds 0.5 s, a hurt 1 s.
+ When the idea strikes, never the same way twice running: the hero says it, somebody else does it, or we only see it; its result comes within one line.
+ In act 1 the first ten seconds are three steps of 2 to 4 s each: the impossible thing seen; the proof that it is so; a second question before the first one dies.
+-The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain (what the rule is, what happened before), except who he is: a line may say who he is before the first deed. PLAIN: while the first deed happens, one line of at most ten words says who is in danger and what he is to the hero; this is no explanation. By second 15 one sentence a ten year old can repeat says the RULE. By second 45 one sentence says what is coming and why the power may not be enough. A line says one plain thing; no 'it', 'that', 'there' whose meaning stands in another line; no riddle where a fact is needed. One touch of the viewer's own day: one line only, within the first 45 seconds and after the first deed. A calm moment inside a fight stands only with the danger already in the picture behind it. A word, a power or a sound that does something flies, hits or bends something in the picture; never only said.
++The first deed of the power, or the first impossible event without a power, is done by second 5; no line before it may explain (what the rule is, what happened before), except who he is: a line may say who he is before the first deed. PLAIN: while the first deed happens, one plain line says who is in danger and what he is to the hero; this is no explanation. By second 15 one sentence a ten year old can repeat says the RULE. By second 45 one sentence says what is coming and why the power may not be enough. A line says one plain thing; no 'it', 'that', 'there' whose meaning stands in another line; no riddle where a fact is needed. One touch of the viewer's own day: one line only, within the first 45 seconds and after the first deed. A calm moment inside a fight stands only with the danger already in the picture behind it. A word, a power or a sound that does something flies, hits or bends something in the picture; never only said.
+ The power is at work in the first sentence, "What if" starts by second 2.5, and the second person (where the story has one) does something by second 2.
+ The hero speaks aloud by 10 s, a second voice by 35 s; never 40 s with the narrator alone.
+ Move on by about 50 s; 12 to 20 places in a film of ten minutes (counted on 23 films, 27 Dec 2026).
+@@ -1446,7 +1448,7 @@ Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up;
+ 5 two things the hero started run into each other; 6 somebody who never speaks does it alone, only seen. Use at least four kinds, none over 40 per cent of the jokes.
+ 8 to 12 chapters in the whole film. The film ends at most 2.5 s after the line that answers its last question: nothing follows but the question to the viewer (point 33), and never a word about another film.
+ """ + LINE_FORM.replace("{", "{{").replace("}", "}}")
+-END_ASK = 'After the line with "answer": true write the last line of the film, the question to the viewer, shaped {"say": "The lighthouse or the ferry?", "ask": true}: two sides this film has shown, at most 14 words; and after the last "out" give two payoffs or more "paid_from": the id of a "plant" of the first half.'      # point 33: told to the last act alone
++END_ASK = 'After the line with "answer": true write the last line of the film, the question to the viewer, shaped {"say": "The lighthouse or the ferry?", "ask": true}: two sides this film has shown; and after the last "out" give two payoffs or more "paid_from": the id of a "plant" of the first half.'      # point 33: told to the last act alone
+ WEAK_ASK = """STEP: THE WEAK WINDOWS. Below are the windows of 20 seconds that are weakest by the counts (faults, no joke, nothing new). Write each again: same length, same place, same plants and pays, stronger.
+ First ask which thing already running could get in the way here: a clash is better than a better sentence.
+ Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in THE FORM OF A LINE]}]}
+@@ -2062,15 +2064,20 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
+                 got2 = second_plot(idea, purse, ask, book, lost)
+                 if got2 is None: raise Held(f"the power plot does not stand after one mend ({why}): the idea goes back with its reason")
+                 spine, two = got2
+-    lines, chapters = best("words", tries[1], lambda k, made: words_step(spine, purse, ask, book, k), lambda v: "\n".join((f"{l['who']}: " if l.get("who") else "") + _heard_seen(l) for l in v[0]), purse, ask, book, lambda v: broken_n(v, spine))
+-    lines = weak_step(lines, purse, ask, book, spine)
+-    said, found = [], {}; lines, bored, wrong = readers_step(lines, purse, ask, book, said, found, spine)
+-    lines = one_place(bored_step(lines, bored, wrong, purse, ask, book, said, found, spine))
+-    from whatifs import yardstick as YS
+-    lines, yard = YS.run(lines, ep, purse, ask, book)
++    from whatifs import telling as TL
++    told = TL.tell(idea, spine, purse, ask, book) if TL.on() and (book.has("telling") or not book.has("act1")) else ""      # words written before the telling stay as they are
++    if told:      # T1: the words are final; the paper divides them and nothing after rewrites them
++        spine = dict(spine, telling=told); lines, chapters = TL.paper(told, spine, purse, ask, book); lines = one_place(lines); said, found, yard = [], {}, None
++    else:
++        lines, chapters = best("words", tries[1], lambda k, made: words_step(spine, purse, ask, book, k), lambda v: "\n".join((f"{l['who']}: " if l.get("who") else "") + _heard_seen(l) for l in v[0]), purse, ask, book, lambda v: broken_n(v, spine))
++        lines = weak_step(lines, purse, ask, book, spine)
++        said, found = [], {}; lines, bored, wrong = readers_step(lines, purse, ask, book, said, found, spine)
++        lines = one_place(bored_step(lines, bored, wrong, purse, ask, book, said, found, spine))
++        from whatifs import yardstick as YS
++        lines, yard = YS.run(lines, ep, purse, ask, book)
+     held = lambda ls, ch: ends(ls, ch, idea["title"]) + counts(ls, estimate(ls), spine=spine) + FL.faults(judged(ls), "long")
+     mends = range(REPAIRS + (CREDIT_REPAIRS if tries[1] > 1 or book.has(f"laws{REPAIRS + 1}") else 0))
+-    for new in [None, *points]:
++    for new in [] if told else [None, *points]:
+         if new:
+             import hashlib
+             was = lines; tag = "p" + hashlib.sha1("\n".join(new).encode()).hexdigest()[:8] + "_"
+@@ -2093,7 +2100,7 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
+                 break
+             if told and len(held(*was)) <= len(held(lines, chapters)): lines, chapters = was
+     from whatifs import retell as RT
+-    if RT.on():
++    if RT.on() and not told:
+         if book.has("shots1") or book.has("stage1") or book.has("stage2") or book.has("stage3") or book.has("rooms"):
+             kept = RT.saved_result(book)
+             if kept is not None: spine = dict(spine, retell=kept)
+@@ -2124,11 +2131,13 @@ def write(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_
+     soft = FL.click_faults(judged(lines))
+     F = E + [x for x in counts(lines, estimate(lines), spine=spine) if not LS.is_warning(x)] + [x for x in FL.faults(judged(lines), "long") if x not in soft]
+     if soft: log(f"comic writing: the click is not kept, a note: {soft[0][:120]}", "WARN")
++    if told and F:      # no count and no law holds or mends a told story: only what is unsafe
++        log(f"comic writing: {len(F)} counts and laws are not kept by the told story, notes only: {'; '.join(F[:3])[:200]}", "INFO", ep); F = [x for x in F if "unsafe:" in x]
+     if F: raise NotReady(F, spine, lines)
+     lines, gone = drop_sounds(lines); paper = FL.named(lines)
+     from whatifs import saidseen as SSD
+     mk = SSD.makes(lines) if SSD.on() else []      # SAID IS SEEN: the moments we cannot show yet, heaviest first; another part of the program will draw them
+-    spine = dict(spine, moments=paper["moments"], find=paper["find"][0], guessed=guessed, **({"dropped": gone} if gone else {}), **({"reading": found} if found else {}), **({"makes": mk} if mk else {}), **({"yardstick": yard} if yard else {}))      # K2 I: what the readers named, mended and cut; guessed (27 Dec 2026): the ending guesses and the answer, beside how many stayed
++    spine = dict(spine, moments=paper["moments"], find=(paper["find"] or [{}])[0], guessed=guessed, **({"dropped": gone} if gone else {}), **({"reading": found} if found else {}), **({"makes": mk} if mk else {}), **({"yardstick": yard} if yard else {}))      # K2 I: what the readers named, mended and cut; guessed (27 Dec 2026): the ending guesses and the answer, beside how many stayed
+     lines = [dict({k: v for k, v in l.items() if k not in ("moment", "find", "dare")}, **({"big": True} if l.get("moment") else {})) for l in lines]
+     return spine, lines, chapters, book, purse
+ 
+@@ -2514,6 +2523,8 @@ def run(idea, ep, ask=None, spent=None, keep=None, stop=None, work=None, next_ti
+     if ST.wanted(book): return dict(ST.run(spine, lines, chapters, book, purse, ask or _door), guessed=spine.get("guessed") or _no_guess())      # a film of our own stage: its rooms and its own rows; the guesses stand on its script too
+     rows = shots_step(lines, spine, purse, ask or _door, book)
+     left = rows_faults(rows, lines, cast(lines, spine)) + counts(lines, estimate(lines), rows=rows, spine=spine)
++    if spine.get("telling"):      # the words are final: what they break is a note, what the shots or an unsafe word break holds
++        noted = set(counts(lines, estimate(lines), spine=spine)); left = [x for x in left if x not in noted or "unsafe:" in x]
+     if left: raise Held("the shot table still breaks: " + "; ".join(left[:6]))
+     return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "guessed": spine.get("guessed") or _no_guess(), "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left, "soft": soft_faults(spine) + paper_notes(spine)}
+ 
+diff --git a/whatifs/core.py b/whatifs/core.py
+index afe77b27..e868d893 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -2475,6 +2475,8 @@ DEFAULTS = {
+  "CREDITCARD_FLIPS_DONE": ("", "auto - 26 Dec 2026: set once GOOGLE_CREDIT_CARD_FROM moved from 9999-01-01 (never) to the day of its default, and what it wrote"),
+  "COMIC_STOCK_LAST": ("36", "The comic films: in the last three days of a free Claude credit COMIC_STOCK_CREDIT takes this number by itself, so the credit is written and not lost, and gets its own number back afterwards"),
+  "COMIC_STOCK_WAS": ("", "auto - 26 Dec 2026: the number COMIC_STOCK_CREDIT goes back to after a free credit's last days"),
++"TELLING_ON": ("TRUE", "29 Dec 2026 (T1): TRUE = a long film's story is told first as prose by one call, judged by one reader, and the paper only divides its words (whatifs/telling.py); FALSE = the words are written act by act and mended as before"),
++"VOICE_BREATH_ON": ("TRUE", "29 Dec 2026 (T1): TRUE = the narrator's passage is one take with one mark (swagger where the film shows off a power), laid as one piece: its pauses over 0.25 s become 0.2 s and nothing else is cut or put in (whatifs/breath.py); FALSE = every line is trimmed and laid on its own"),
+  "STORY_AGES_ON": ("TRUE", "27 Dec 2026: TRUE = age-based ffmpeg pitch/formant treatment (CHILD, MAN, OLDMAN, OLDWOMAN) and inter-line gap silencing in storyvoice.py before loudness; FALSE = untreated voices"),
+  "ACT_LAYER_ON": ("TRUE", "27 Dec 2026: TRUE = nobody in a drawn picture stands still: quick poses lie over every deed, a speaker strikes them on his stressed words, listeners and bystanders slower (whatifs/stage/alive.js); who is frozen, asleep or held stays still; FALSE = a pose stands until the next deed"),
+   "FILM_VOICES_FOR": ("", "28 Dec 2026: the short name of the one film whose voices may be bought by locked sample cards (voice-film-<name>), at most Rs 140 for that film; empty = shut"),
+diff --git a/whatifs/data/story/LONG_LAW.md b/whatifs/data/story/LONG_LAW.md
+index 14bdb6c8..b4f8781b 100644
+--- a/whatifs/data/story/LONG_LAW.md
++++ b/whatifs/data/story/LONG_LAW.md
+@@ -26,7 +26,7 @@ THE ARC AND THE ENDS: the comic films of 8 to 11 minutes.
+ 13. No joke by the hero or the narrator while somebody can be lost; at most one dry line by somebody else.
+ 14. None to two true facts in the film, each with its source.
+ 15. Exactly one question asked, as a joke, between a third and a half of the time. The title's answer only in the last 120 s.
+-16. No line over 14 words, no machine phrase, no unsafe word in the voice or on a picture.
++16. No machine phrase, no unsafe word in the voice or on a picture.
+ 17. The first 30 seconds: sentence one = the power at work on a thing of yours, sentence two = a number or a second blow that makes one smile; by 12 s the rule in one sentence; by 25 s the first laugh; by 30 s one second of the worst moment to come; no greeting.
+ 18. 8 to 12 chapters, each named as a joke, none telling the end.
+ 19. End: heart, laugh, riddle, in this order (8), before or with the answer. The last picture is never broken. The film ends at most 2.5 s after the line that answers its last question; nothing speaks into another film. Only the question to the viewer (33) may follow, within 6 s; count 2.5 s from it.
+diff --git a/whatifs/data/story/STORY_BRAIN.md b/whatifs/data/story/STORY_BRAIN.md
+index 21e8fe89..4c9db405 100644
+--- a/whatifs/data/story/STORY_BRAIN.md
++++ b/whatifs/data/story/STORY_BRAIN.md
+@@ -74,7 +74,7 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
+ - Ways that worked: the last line turns the first one or makes one laugh; a thing from the first picture is understood only now; the same rule catches somebody else. No loop is forced.
+ 
+ ## 6. WORDS AND THE LAST LOOK
+-"You", present tense, short sentences a tired stranger gets at once; 2.8 to 3.2 words a second while somebody speaks; as many words as the story needs. The narrator adds what the picture cannot say: the rule, a thought, a joke; never what is seen in that moment ("She leaves."). What a figure says is clear without a guess: "Don't move.", never "Don't." Up to six voices with his; when there are many, each but the hero says two short lines at the most. One line people will quote, and it is no lesson.
++"You", present tense, plain sentences a tired stranger gets at once; 2.8 to 3.2 words a second while somebody speaks; as many words as the story needs. The narrator adds what the picture cannot say: the rule, a thought, a joke; never what is seen in that moment ("She leaves."). What a figure says is clear without a guess: "Don't move.", never "Don't." Up to six voices with his; when there are many, each but the hero says two lines at the most. One line people will quote, and it is no lesson.
+ Tell the film in six pictures without sound: would a stranger know what happens? Then read it as an impatient seventeen-year-old: where does the thumb move? Mend that place. Would one tag his girlfriend, his brother, his boss?
+ 
+ ## 7. TWO EXAMPLES OF HOW A STORY MOVES (to feel the pace, never to be copied)
+diff --git a/whatifs/data/story/crafts/TELLING.md b/whatifs/data/story/crafts/TELLING.md
+new file mode 100644
+index 00000000..2addd812
+--- /dev/null
++++ b/whatifs/data/story/crafts/TELLING.md
+@@ -0,0 +1,17 @@
++WHAT VIEWERS OF THE FILMS THAT WIN GO BACK TO, again and again:
++- THE POWER LET LOOSE where everybody sees it: a whole row of giants falls, a whole hall obeys at once, the bully weighs a ton, one blow and the sky is clear. The deed is bigger than anybody asked for.
++- THE CALM ONE BEFORE THE MIGHTY ONE: a god stops time, and he goes on eating and asks him to dinner. The mighty one does not understand what he sees.
++- THE SECOND EVERYTHING TURNS: "and then, on an ordinary day ..." The sky opens. Somebody greater stands there.
++- THE POWER TURNS ON ITS OWNER, or something answers that should not be there.
++WHERE THEY DO NOT GO BACK: what is explained after the deed, waiting, hiding, the long goodbye.
++HOW THE FILM IS PUSHED: chosen in the feed for one impossible promise; the promise kept in the first seconds; every stretch gives a reason for the next one; watched to the end, sent to a friend. That is all the algorithm sees. So:
++1. THE IMPOSSIBLE DEED AT ONCE, against somebody far too strong, for somebody who would be lost.
++2. BUILT FROM SUCH MOMENTS, one after the other, each greater than the last and grown out of it. What lies between them is short and winds the spring.
++3. EVERY WIN MAKES THE NEXT ENEMY. The way he won is what the next one uses against him.
++4. THE HERO STAYS COOL where everybody else would kneel. His strength is felt because the others show it.
++5. ONE QUESTION ALWAYS OPEN, a bigger one lit before it closes.
++6. TOLD BY SOMEBODY WITH A REASON to tell it, sure of every word, as if he had stood there. He does not explain and does not describe the picture. One detail nobody could invent.
++7. THE WAY OUT WAS THERE ALL THE TIME. One moment to send to a friend. A last line that opens the next door.
++NEVER: a row of facts, the sound of a list, a joke to fill a hole.
++THE TEST: told without pictures to one who knows nothing: where would he have left? what must he know now? Nothing is counted.
++THE PICTURES come after and show the very thing that is told, at its greatest. THE VOICE is one take, whole passages, his own pauses, nothing cut, nothing laid together.
+diff --git a/whatifs/data/story/crafts/VOICE.md b/whatifs/data/story/crafts/VOICE.md
+index 76adfdc2..5cda4bf4 100644
+--- a/whatifs/data/story/crafts/VOICE.md
++++ b/whatifs/data/story/crafts/VOICE.md
+@@ -1,12 +1,12 @@
+ # VOICE: how a line is said
+ You direct speakers. A line is a deed.
+ 1. The word for the tone is something one DOES to somebody: warns, teases, begs, orders, confesses, dares. Never only sad, happy, loud.
+-2. The narrator talks to ONE person beside him, not to a hall. Quick while things happen; he stops dead before the punch. The weight lies now on the last word, now on the first, now on a pause: never twice in a row the same tune.
+-3. Loud is rare. Before the greatest moment he becomes quiet.
++2. THE NARRATOR is one man through the whole film, clear and alive, who enjoys telling it. The program gives him the film's mark: of a film that shows off a power, youthful, cool swagger, quietly cocky; of every other film, confident, bright, energetic. His tone on a line only adds a feeling where the passage needs one (awe, dread, wonder, amusement), never low, warm, close, soft, breathy, whispers, weary or sighs.
++3. His passage is spoken whole, with the pauses of somebody talking. The one longer stop of a passage is written "..." in the words.
+ 4. The hero's word of power is short and sure: a breath before it, a clear vowel, a hard last letter, understood at the first hearing. No scream, unless he breaks.
+ 5. The mighty foe is slow and low; his voice rises only when he loses.
+ 6. A child is quick, direct, a little cheeky, never sweet on purpose.
+-7. A pause belongs before what matters, never after every sentence.
++7. A figure's pause belongs before what matters, never after every sentence.
+ Once a film a listener cuts the speaker off on the word that changes everything.
+ 8. Once or twice a film a line is said against its meaning: a joke by one who is afraid.
+ CHEAP, never: the same melody in every line; a film-trailer voice from first to last; laughing at one's own joke; explaining what is seen.
+diff --git a/whatifs/eleven.py b/whatifs/eleven.py
+index 4811fc1c..4a8edb73 100644
+--- a/whatifs/eleven.py
++++ b/whatifs/eleven.py
+@@ -324,7 +324,7 @@ def chunks(units, limit):
+ def by_speaker(units, limit):
+     """All that one speaker says in one request (<= limit characters), whoever speaks between: a story's voice goes through the film in one breath. [[indexes]]."""
+     who = {}
+-    for i, u in enumerate(units): who.setdefault(str(u.speaker).upper(), []).append(i)
++    for i, u in enumerate(units): who.setdefault((str(u.speaker).upper(), getattr(u, "take", None)), []).append(i)      # T1: a narrator passage is a request of its own (breath.py)
+     return [[ids[j] for j in g] for ids in who.values() for g in chunks([units[i] for i in ids], limit)]
+ 
+ # ---------------------------------------------------------------- the reply: audio and the service's own timings
+@@ -646,7 +646,7 @@ def _cache_put(key, a, words):
+     try: np.savez(os.path.join(_cache_dir(), key + ".npz"), a=np.asarray(a, np.float32), w=np.array(json.dumps(words)))
+     except Exception as e: log(f"voice cache write skipped: {scrub(e)[:100]}", "WARN")
+ 
+-def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=False):
++def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=False, stab=None):
+     """ONE request: (audio at 24 kHz, [(word, start, end)]). The door before it (the narration's purse when one is given: no Sheet read); bounded
+     tries on a busy answer (ELEVEN_MAX_RETRIES); a voice the model refuses is no try: the next one is asked (stand_in: a long video's ONE stand-in, a
+     Short's next of the three, only once its own was refused for 12 hours: _waits) and he gets the card (voice_card); a refused request is not billed, and a Cost_Log row (provider fal) is written for
+@@ -655,7 +655,7 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=Fal
+     from whatifs.media import FalUnsettled
+     from whatifs.governor import NoRoom
+     voice = spoken(voice_name(voice) if only else resolve(voice, mid, notes))
+-    stab = S("ELEVEN_STABILITY", float)
++    stab = S("ELEVEN_STABILITY", float) if stab is None else stab
+     hit = _cache_get(_cache_key(episode, mid, _voice_id(voice), text, stab, seed))
+     if hit is not None: return hit[0], [tuple(x) for x in hit[1]], True
+     usd = len(text) / 1000.0 * usd_1k(mid)
+@@ -731,7 +731,7 @@ class ElevenBackend:
+         from whatifs.tts_gemini import _clean, split_turns, _weight
+         if self.purse is not None and self.purse.stop.is_set(): raise ElevenFailed("an earlier request of this narration failed: nothing more is sent")
+         text = " ".join(say(units[i]) for i in g)
+-        audio, wts, cached = speak(text, self._voice(units[g[0]].speaker), self.mid, self.seed, self.ep, self.notes, purse=self.purse, only="figure" if str(units[g[0]].speaker).upper() in self.figures else self.short)
++        audio, wts, cached = speak(text, self._voice(units[g[0]].speaker), self.mid, self.seed, self.ep, self.notes, purse=self.purse, only="figure" if str(units[g[0]].speaker).upper() in self.figures else self.short, stab=getattr(units[g[0]], "stab", None))
+         with self._lock:
+             self.stats["requests"] += 0 if cached else 1; self.stats["characters"] += 0 if cached else len(text); self.stats["seconds"] += len(audio) / SR
+             if cached: self.stats["cache_hits"] = self.stats.get("cache_hits", 0) + 1
+diff --git a/whatifs/hourfilm.py b/whatifs/hourfilm.py
+index ab043bc9..aaec6db3 100644
+--- a/whatifs/hourfilm.py
++++ b/whatifs/hourfilm.py
+@@ -163,7 +163,7 @@ The film starts with story 1 itself: no word stands before it.
+ - bridge k, between story k and story k+1: %(bridge)s words; it carries one thing or thought out of story k into the first picture of story k+1, where the hero stands beside the thing named there. The FIRST bridge also promises something of story %(n)d, the LAST one, that one wants to wait for.
+ - "end": %(end)s words; it keeps the first bridge's promise, and its last line asks the viewer one choice between two of the stories, "... this or that?"; "choice" names the two by number.
+ - "names": stories %(one)d and %(two)d as a title would call them, at most %(name)d letters each.
+-- Every line at most %(line)d words. No greeting; no request to subscribe, like, comment or share."""
++- Plain and clear. No greeting; no request to subscribe, like, comment or share."""
+ 
+ def thing_of(rec):
+     """One thing of a film's own pictures, the first that can stand somewhere else (no fixture of a room), else its carrier."""
+@@ -195,7 +195,6 @@ def word_faults(w, n):
+     names = w.get("names"); ch = w.get("choice")
+     if not (isinstance(names, list) and len(names) == 2 and all(isinstance(x, str) and 0 < len(x.strip()) <= NAME_MOST for x in names) and names[0] != names[1]): F.append(f"\"names\" must be two different names of at most {NAME_MOST} letters")
+     else: every += names
+-    F += [f"a line of {len(x.split())} words, over {CW.LINE_MOST}: '{x[:40]}'" for x in every if len(x.split()) > CW.LINE_MOST]
+     F += [f"slop: '{s}'" for x in every for s in ST.slop(x)]
+     F += [f"unsafe: {kind}, {where}" for kind, where in WC.hard({"title": "", "beats": [{"line": x} for x in every]})]
+     F += [f"a greeting or a request to the viewer: '{x[:40]}'" for x in every if FL.ASK.search(x) or CK.GREETING.search(x) or CK.REQUEST.search(x)]
+@@ -209,7 +208,7 @@ def _write(p, films):
+     """The new words. Each try is paid once and counted on the paper before it goes out; after TRIES the join is given up."""
+     from whatifs import comicwrite as CW, drift as DR, models as M
+     n = len(films); one, two = (i + 1 for i in p["best"]); role = CW.ROLE["words"][0]; prompt = _told(films)
+-    system = CW._system(ASK % dict({k: "%d to %d" % v for k, v in WORDS.items()}, n=n, b=n - 1, one=one, two=two, name=NAME_MOST, line=CW.LINE_MOST))
++    system = CW._system(ASK % dict({k: "%d to %d" % v for k, v in WORDS.items()}, n=n, b=n - 1, one=one, two=two, name=NAME_MOST))
+     w = None
+     while int(p.get("tries") or 0) < TRIES:
+         SF._clock(MINUTES["words"]); msg = prompt + (CW.AGAIN.format(why=p["why"]) if p.get("why") else "")
+diff --git a/whatifs/paintplan.py b/whatifs/paintplan.py
+index ee7c0967..f7bbc0ea 100644
+--- a/whatifs/paintplan.py
++++ b/whatifs/paintplan.py
+@@ -2141,7 +2141,8 @@ def _clock_system(sheets_list, notes=None):
+     return (shots_system(sheets_list, notes) + "\nSTEP: THE CLOCK. Every shot names the lines it covers, \"lines\": [their numbers], and its own \"t0\" and \"t1\" in film seconds; the times in when, at, t0 and t1 of a LAYER count from the start of its shot (or its cut). Each line has t0 and t1 from the voices. A shot covers one line, a part of a line of 2.4 s or more, or two neighbouring lines that are each under 3.5 s, never more; a line over 7 s is always split. "
+             "Shots cover the film's time from its first second to the last line's end without a gap, in order, to the picture. The shot after an order spoken aloud begins with a short held breath "
+             "(\"held\": 0.3 to 0.5 on that next shot; for twice that time it takes no cut, no pose change and no hit: the picture stands and then catches up). A shot shows what its lines say or leave unsaid, never a third thing (whoever the line speaks of is none: your, yourself = you). A shot of dread, fear, shock, rage or grief takes no field whose text says calm, smiling, relaxed, cheerful or cute. A strike, climax or moment line gets poses from a move sheet or a figure sheet. "
+-            "Every shot says hits, t in film seconds and what one sound name. Cuts share the shot's seconds and sound; no single view over 3.5 s in the first minute, 5 s after.\n")
++            "Every shot says hits, t in film seconds and what one sound name. Cuts share the shot's seconds and sound; no single view over 3.5 s in the first minute, 5 s after. "
++            "Each shot names the words it shows and the deed at its height; cut on the word that names the new thing. The words and their times come from the voice and no shot changes them.\n")
+ 
+ 
+ TASTE = (CAUSE_NOTE, "force layer", "a crowded picture", "covers only part of line", "covers two lines but", "shows a third thing", "same main field and size", "contradicts a field that says", "is not with a '", "its picture is held and then", "held breath", "a strike, climax or moment line",
+diff --git a/whatifs/retell.py b/whatifs/retell.py
+index 681a6f2b..bfc74dd0 100644
+--- a/whatifs/retell.py
++++ b/whatifs/retell.py
+@@ -9,10 +9,10 @@ GUESS = "GUESS"      # what a stranger writes where he would have to guess
+ FIRST60_S = 60       # the opening the strangers read: the lines of the first 60 seconds
+ MAX_CHANGED_LINES = 8       # the one mend may change at most this many lines of the first 60 seconds
+ LENGTH_TOL = 0.15    # a changed line's words and seen together stay within this share of its length
+-SECOND_MEND_ORDER = "The second mend order: say it outright in one short sentence, in the first 45 seconds."
++SECOND_MEND_ORDER = "The second mend order: say it outright in one plain sentence, in the first 45 seconds."
+ PERSONAS = ("You are a tired adult at night. You have no strength left for this story but what the lines show.",
+             "You are a person whose second language this is. You work every word out.")
+-PLAIN_LAW = ("PLAIN: while the first deed happens, one line of at most ten words says who is in danger and what he is to the hero; "
++PLAIN_LAW = ("PLAIN: while the first deed happens, one plain line says who is in danger and what he is to the hero; "
+               "this is no explanation. By second 15 one sentence a ten year old can repeat says the RULE. "
+               "By second 45 one sentence says what is coming and why the power may not be enough. "
+               "A line says one plain thing; no 'it', 'that', 'there' whose meaning stands in another line; "
+@@ -334,4 +334,4 @@ def lesson_line(record):
+     """The one line the lesson road gets for what stayed lost."""
+     lost = (record or {}).get("lost") or []
+     if not lost: return ""
+-    return "the retell of the opening: " + ", ".join(lost) + " stayed lost, said in one short sentence in the first 45 seconds"
++    return "the retell of the opening: " + ", ".join(lost) + " stayed lost, said in one plain sentence in the first 45 seconds"
+diff --git a/whatifs/stagewrite.py b/whatifs/stagewrite.py
+index 322c6eac..6fc2eab5 100644
+--- a/whatifs/stagewrite.py
++++ b/whatifs/stagewrite.py
+@@ -164,6 +164,9 @@ MOVE_LINES = ("Every row, before you choose its action: what does he WANT here,
+               "A moment that hurts or stuns may stand still: say still_why in five words; at most one row in six.")      # TELLS (27 Dec 2026): the five lines told to the rows writer while MOVE_LAW_ON stands; code never invents a deed for him
+ 
+ 
++CUT = "Each shot names the words it shows and the deed at its height; cut on the word that names the new thing. The words and their times come from the voice and no shot changes them."
++
++
+ def shots_system(people, spine=None):
+     w = {k: "|".join(v) for k, v in SR.WORDS.items()}
+     w.update(hold=f"{SR.HOLD_S[0]:g} to {SR.HOLD_S[1]:g}", holds=LIFE.HOLDS_MOST, holds_s=LIFE.HOLDS_ALL_S)
+@@ -173,7 +176,7 @@ def shots_system(people, spine=None):
+     things = f"The stage has these things: {','.join(SR.STAGE_THINGS)}. A thing the story is about must be one of them or be shown as a word on a note."
+     law = ("Where POWER_LAW and LONG_LAW differ, POWER_LAW holds.\n" + CW.power_law().strip()) if CW._power_film(spine) else ""
+     stills = "\n".join(MV.writer_lines()) if MV.on() else ""      # what was still weak in our last films, the three commonest kinds, told to this row writer
+-    return CW._prompt(SHOTS % w, deeds, things, law, CW.sounds_order(), "\n".join(MOVE_LINES) if MV.on() else "", stills, CW.ONLY_JSON)
++    return CW._prompt(SHOTS % w, CUT, deeds, things, law, CW.sounds_order(), "\n".join(MOVE_LINES) if MV.on() else "", stills, CW.ONLY_JSON)
+ 
+ 
+ def names(lines, people):
+@@ -767,7 +770,7 @@ def _part_reader(lines, ids):
+ 
+ def words_back(lines, chapters, purse, ask, book, spine=None):
+     """SAID IS SEEN: a named thing we do not own and that carries no make goes back to the words ONCE ("say it with something we can show, or drop it"); it never stops a film."""
+-    if not SAID.on(): return lines, chapters
++    if not SAID.on() or (spine or {}).get("telling"): return lines, chapters      # T1: a told story's words are final
+     try: bad = SAID.unknown_mentions(lines)
+     except Exception: return lines, chapters
+     if not bad: return lines, chapters
+diff --git a/whatifs/storyrun.py b/whatifs/storyrun.py
+index a7fba690..966e2673 100644
+--- a/whatifs/storyrun.py
++++ b/whatifs/storyrun.py
+@@ -525,7 +525,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
+         rec["stranger"] = STRG.record(rec.get("stranger"), "frame_zero", sc["frame_zero"])
+         kept = lambda shelf=True: PICS.save(st, ep, wd, shelf=shelf)
+         try:
+-            from whatifs import storyvoice as SV; v = SV.speak(st, ep, wd)
++            from whatifs import storyvoice as SV; v = SV.speak(dict(st, least=ST.LEN_S[0]), ep, wd)      # T1: under the breath the shots take their length from the voice, the film not under this
+             if SV.keep(v, wd): kept(False)      # a job that is killed from here on leaves its first picture and its voice to the next try (25 Dec 2026; storyshort.cut_off)
+         except ST.Held as e:      # its words do not fit the film: told as a fault of its story, one card for all such films
+             kept(False); SH.step(ep, "stills", "h"); return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "HELD", {"held": True}, say("story"))
+diff --git a/whatifs/storyshort.py b/whatifs/storyshort.py
+index 66062a45..093cd848 100644
+--- a/whatifs/storyshort.py
++++ b/whatifs/storyshort.py
+@@ -549,7 +549,7 @@ def faults(st, past=()):
+     if over := RUN.dear(np + _loose().n_pieces(st), nc, bool(st.get("id")) or _AHEAD[0]): add("price", f"its {np} new pictures and {nc} clips cost about Rs {over:.0f} more than one film may, and such a story is not filmed; {p_} pictures and {c_} clips fit: let shots stand on an earlier picture or clip until it does")
+     who = list(dict.fromkeys(l["who"] for l in spoken(st))); mute = [w for w in who if w != NARRATOR and not next(f["voice"] for f in st["figures"] if f["id"] == w)]
+     much = [w for w in who if w not in (NARRATOR, st["figures"][0]["id"]) and sum(l["who"] == w for l in spoken(st)) > 2] if len(who) > 4 else []
+-    if len(who) > SPEAKERS or much: add("speakers", f"{len(who)} voices ({', '.join(who)}); {SPEAKERS} with the narrator at the most, and of so many each says two short lines at the most" + (f": {', '.join(much)} says more" if much else ""))
++    if len(who) > SPEAKERS or much: add("speakers", f"{len(who)} voices ({', '.join(who)}); {SPEAKERS} with the narrator at the most, and of so many each says two lines at the most" + (f": {', '.join(much)} says more" if much else ""))
+     if mute: add("voice", f"{', '.join(mute)} speaks and has no voice of his or her own")
+     if not 1 <= sum(x["hero"] for x in shots(st)) <= HEROES: add("hero", "mark one or two hero pictures")
+     run = stretch(st)
+@@ -619,7 +619,7 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
+  "places": [{"id": "CAFE", "words": "what this place looks like in light and colour, at most 200 characters"}, ONE place in which something keeps changing (right when the trouble grows at every step: who is caught by the power, what is at stake, how big it is), or as many as the story needs: your choice],
+  "seeds": [{"what": "a figure, a place's thing or a sound that comes in after beat 1", "first_beat": <where it is first seen or heard in passing>, "matters_beat": <the later beat where it matters>}],
+  "beats": [{"feeling": "one or two words", "mood": <only when this beat has a mood of its own: one of @@MOODS@@; else leave it out>, "place": "CAFE", "figures": ["who is in the picture"],
+-   "lines": [{"who": "NARRATOR or a figure's id", "tone": "one of @@TONES@@", "say": "the words, no brackets", "shot": <only when the line begins on a later shot of the beat: that shot's number in the beat>, "spare": <true on one short line that can be left out when the voice runs long, else leave the field out>, "heard": <"far" when it comes from far away, "unseen" when its speaker is near and the picture does not show him, else leave the field out>}],
++   "lines": [{"who": "NARRATOR or a figure's id", "tone": "one of @@TONES@@", "say": "the words, no brackets", "shot": <only when the line begins on a later shot of the beat: that shot's number in the beat>, "spare": <true on one line that can be left out when the voice runs long, else leave the field out>, "heard": <"far" when it comes from far away, "unseen" when its speaker is near and the picture does not show him, else leave the field out>}],
+    "shots": [{"seconds": 2.6, "start": "what stands in the picture when the shot begins: who, where, body, face, light; complete in itself, at most 400 characters", "end": "what stands there when it ends; never the same",
+               "act": "the cause, then what the body does because of it (never the name of a feeling alone)", "camera": "how it looks and moves (locked = no move at all); in a shot with people that is not the hero shot the camera stands still today", "hero": false,
+               "figures": [<only when they are not the beat's: who is seen in THIS picture; [] when nobody is>], "place": <only when it is not the beat's>, "part": <only when no more than a part of a person is seen: which, else leave it out>, "crowd": <only when small people stand far behind: who, else leave it out>,
+@@ -635,7 +635,7 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
+              "event": "empty, or one of join (two hearts fall into one), apart (two out of step), miss (one beat is missing), away (fainter and slower)", "breath": "an id or empty", "music": "out, bed, or heart (notes on the heart's own beats)",
+              "silence": <the number of the shot in this beat before which there is half a second of nothing, else 0>, "hits": [{"what": "one of @@HITS@@", "shot": 1, "at": <seconds after that shot begins>, "backwards": <true only when that sound is played backwards: it then ENDS on this second; else leave it out>}]},
+    "question": "what the viewer asks after this beat", "because": "BECAUSE of what in the beat before", "carry": {"kind": "one of @@CARRIES@@", "what": "what is seen or heard at the end of the beat before AND in this one"}}]}
+-THE FORM OF THE FILM (where the book says otherwise, this form wins): ONE narrator tells it to "you", present tense, one short line a picture. People may speak too, in short lines, each in his own voice, seen from behind or while we look at the one who listens: no lips are drawn; six voices with the narrator at the most, and when there are many, everybody but the one we follow says at most two short lines. A name may be said. A jump in time needs a bridge one sees or hears; no flashback in the first 5 seconds. No joke out of another film,
++THE FORM OF THE FILM (where the book says otherwise, this form wins): ONE narrator tells it to "you", present tense, a plain line a picture. People may speak too, each in his own voice, seen from behind or while we look at the one who listens: no lips are drawn; six voices with the narrator at the most, and when there are many, everybody but the one we follow says at most two lines. A name may be said. A jump in time needs a bridge one sees or hears; no flashback in the first 5 seconds. No joke out of another film,
+ no last line that another film has. It moves: BUT NOW (a trouble or a new delight), SO YOU (what he does about it at once). Hints, not rules: each beat comes BECAUSE of the one before it, or ONE promise is kept in several wishes, each a sight of its own; the last line answers the first.
+ OPENINGS: five DIFFERENT ways into the same beat 1 (somebody says a thing that stops the thumb; it has already happened; the power seen at work; the one question; something that should not be there). A reader picks one, and its words take the place of beat 1's first line and its picture the place of the first shot's start.
+ So each one is spoken by the voice of beat 1's first line, stands in beat 1's place with its people (and the plant, when there is one), lets the first shot's act and end follow from it, and gives away nothing of the end.
+diff --git a/whatifs/storyvoice.py b/whatifs/storyvoice.py
+index add98ff4..7c522387 100644
+--- a/whatifs/storyvoice.py
++++ b/whatifs/storyvoice.py
+@@ -5,7 +5,7 @@ from __future__ import annotations
+ import hashlib, json, os, re, shutil, subprocess, tempfile
+ import numpy as np
+ from whatifs.core import S, log
+-from whatifs import storyshort as ST, storysound as SS
++from whatifs import storyshort as ST, storysound as SS, breath as BR
+ 
+ # A story's tone -> the seller's audio tag. ElevenLabs' v4 page (best practices, read 23 Dec 2026) names [whispers] [laughs] [curious] [excited] [exhales] [mischievously] and says that descriptions of
+ # a state work as well. A tone without a mark is said as the voice says it.
+@@ -32,6 +32,12 @@ def _units(st):
+     out, spoke = [], set()
+     for k, b in enumerate(st["beats"], 1):
+         for l in b["lines"]: u = Unit(l["say"], speaker=l["who"], beat=k, direction=l["tone"]); u.mark, u.heard = MARKS.get(l["tone"], "") or (PLAIN if l["who"] in spoke else ""), l.get("heard", ""); spoke.add(l["who"]); out.append((u, bool(l.get("spare"))))
++    if BR.on():      # T1: the narrator's passage is one request with one mark at its head (breath.py)
++        for n, run in enumerate(BR.passages(BR.of_story(st))):
++            for i in run: out[i][0].passage = n
++            if out[run[0]][0].speaker == ST.NARRATOR:
++                for i in run: u = out[i][0]; u.mark, u.take, u.stab = "", n, BR.STABILITY
++                out[run[0]][0].mark = BR.mark([out[i][0].direction for i in run], st.get("power"))
+     return out
+ 
+ def _part(secs, mine, lead, tail):
+@@ -239,7 +245,7 @@ def age_track(raw, sr, rows, kinds, metas=None):
+     for idx in range(len(rows) - 1):
+         g0 = bounds[idx][1] + GAP_AFTER_S
+         g1 = bounds[idx + 1][0] - GAP_BEFORE_S
+-        if g1 - g0 < GAP_MIN_S: continue
++        if g1 - g0 < GAP_MIN_S or rows[idx].get("passage") is not None and rows[idx].get("passage") == rows[idx + 1].get("passage"): continue
+         m0 = metas[idx] if metas and idx < len(metas) else None
+         m1 = metas[idx + 1] if metas and idx + 1 < len(metas) else None
+         if _has_sound_tag(m0, rows[idx]) or _has_sound_tag(m1, rows[idx + 1]): continue
+@@ -254,6 +260,32 @@ def age_track(raw, sr, rows, kinds, metas=None):
+     return out
+ 
+ 
++def _passages(be, units):
++    """The breath: each passage's lines joined again to the piece of the take they were cut from, only its pauses made short: ([[lines]], [wave], [[(word, start, end)]], [the seconds of its cuts])."""
++    from whatifs import voice as V
++    runs = {}
++    for i, u in enumerate(units): runs.setdefault(u.passage, []).append(i)
++    waves, words, cuts = [], [], []
++    for run in runs.values():
++        xs, ws, at = [], [], [0.0]
++        for i in run:
++            a, w = be.take(i, units[i]); xs.append(a); ws += [(x["w"], at[-1] + x["s"], at[-1] + x["e"]) for x in w]; at.append(at[-1] + len(a) / V.SR)
++        x, ws, at = BR.tighten(np.concatenate(xs), V.SR, ws, at); x, lead = V._trim(x, info=True); total = len(x) / V.SR; inside = lambda t: min(max(t - lead, 0.0), total)
++        waves.append(x); words.append([(w, inside(s), inside(e)) for w, s, e in ws]); cuts.append([0.0] + [inside(t) for t in at[1:-1]] + [total])
++    return list(runs.values()), waves, words, cuts
++
++def _lines_of(runs, waves, words, cuts, n):
++    """(wave, words) a line, cut out of its passage: laid one after the other they are the passage again."""
++    from whatifs import voice as V
++    parts, out = [None] * n, [None] * n
++    for run, x, ws, at in zip(runs, waves, words, cuts):
++        k = 0
++        for j, i in enumerate(run):
++            a, b = at[j], at[j + 1]; parts[i] = x[int(round(a * V.SR)):int(round(b * V.SR))]; mine = []
++            while k < len(ws) and (j == len(run) - 1 or (ws[k][1] + ws[k][2]) / 2 < b): mine.append((ws[k][0], max(0.0, ws[k][1] - a), max(0.0, ws[k][2] - a))); k += 1
++            out[i] = mine
++    return parts, out
++
+ def _said_of(st, kind):
+     """What the voice and its clock were made from: the lines with their tones, who speaks them, and the lengths and silences they are laid on."""
+     return hashlib.sha256(json.dumps([kind, voices(st), ST.LEN_S, [[b["lines"], [x["seconds"] for x in b["shots"]], b["sound"]["silence"]] for b in st["beats"]]], sort_keys=True).encode()).hexdigest()      # the ages are not in it: a voice that is paid and kept is never bought again for them
+@@ -291,29 +323,40 @@ def speak(st, ep, wd):
+         except Exception as e:
+             from whatifs.core import scrub
+             raise V.NewVoiceOnce(f"the Shorts' voice could not speak: {scrub(e)[:160]}") from e
+-    parts, words = [], []; level = {w: VQ.take_gain([V._trim(np.asarray(be.parts[i], np.float32)) for i, u in enumerate(units) if u.speaker == w]) for w in {u.speaker for u in units}}      # each speaker levelled as one: a whisper stays a whisper
+-    for i, u in enumerate(units):
+-        a, w = be.take(i, u); a, lead = V._trim(a, info=True); parts.append(a * np.float32(10 ** ((level[u.speaker] or 0.0) / 20)))
+-        words.append([(x["w"], max(0.0, x["s"] - lead), max(0.0, x["e"] - lead)) for x in w])
+-    up = lifts(parts, [u.speaker for u in units]); parts = [a * np.float32(10 ** (g / 20)) for a, g in zip(parts, up)]
+-    even = speaker_gains(parts, [u.speaker for u in units], [u.direction for u in units]); parts = [a * np.float32(10 ** (g / 20)) for a, g in zip(parts, even)]      # one gain a speaker had (take_gain above) cannot mend his lines against each other: each line now stands near his median
+-    parts = [VQ.limiter(a, V.SR, S("VOICE_PEAK_DBFS", float)) for a in parts]
+-    if any(up): log(f"Short {ep}: lifted, for they lay too far under the narrator: " + ", ".join(f"line {i} by {g:.1f} dB" for i, g in enumerate(up, 1) if g), "INFO", ep)
++    breath = BR.on()
++    if breath:
++        runs, waves, heard, cuts = _passages(be, units); who = [units[r[0]].speaker for r in runs]
++        level = {w: VQ.take_gain([x for x, v in zip(waves, who) if v == w]) for w in set(who)}; waves = [x * np.float32(10 ** ((level[w] or 0.0) / 20)) for x, w in zip(waves, who)]
++        up = lifts(waves, who); waves = [a * np.float32(10 ** (g / 20)) for a, g in zip(waves, up)]      # one gain a passage: inside a take only silence is touched
++        even = speaker_gains(waves, who, ["" if w == ST.NARRATOR else units[r[0]].direction for r, w in zip(runs, who)]); waves = [VQ.limiter(a * np.float32(10 ** (g / 20)), V.SR, S("VOICE_PEAK_DBFS", float)) for a, g in zip(waves, even)]
++        parts, words = _lines_of(runs, waves, heard, cuts, len(units))
++    else:
++        parts, words = [], []; level = {w: VQ.take_gain([V._trim(np.asarray(be.parts[i], np.float32)) for i, u in enumerate(units) if u.speaker == w]) for w in {u.speaker for u in units}}      # each speaker levelled as one: a whisper stays a whisper
++        for i, u in enumerate(units):
++            a, w = be.take(i, u); a, lead = V._trim(a, info=True); parts.append(a * np.float32(10 ** ((level[u.speaker] or 0.0) / 20)))
++            words.append([(x["w"], max(0.0, x["s"] - lead), max(0.0, x["e"] - lead)) for x in w])
++        up = lifts(parts, [u.speaker for u in units]); parts = [a * np.float32(10 ** (g / 20)) for a, g in zip(parts, up)]
++        even = speaker_gains(parts, [u.speaker for u in units], [u.direction for u in units]); parts = [a * np.float32(10 ** (g / 20)) for a, g in zip(parts, even)]      # one gain a speaker had (take_gain above) cannot mend his lines against each other: each line now stands near his median
++        parts = [VQ.limiter(a, V.SR, S("VOICE_PEAK_DBFS", float)) for a in parts]
++        if any(up): log(f"Short {ep}: lifted, for they lay too far under the narrator: " + ", ".join(f"line {i} by {g:.1f} dB" for i, g in enumerate(up, 1) if g), "INFO", ep)
+     spare = [i for i, (_u, s) in enumerate(us) if s]; early = [l.get("early", 0) for l in ST.spoken(st)]; waits = [l.get("shot", 1) for l in ST.spoken(st)]; most = ST.LEN_S[1]
+-    timed = lambda pace, share, out: lay(st, [(u.beat, u.speaker, len(a) / V.SR / pace, s, e) for u, a, s, e in zip(units, parts, waits, early)], out, share)
++    timed = lambda pace, share, out: BR.lay(st, [(u.passage, len(a) / V.SR / pace) for u, a in zip(units, parts)], out, share) if breath else lay(st, [(u.beat, u.speaker, len(a) / V.SR / pace, s, e) for u, a, s, e in zip(units, parts, waits, early)], out, share)
+     for pace, share, cut in [(1.0, *p) for p in PRESS] + [(p, *PRESS[-1]) for p in (1.04, 1.07, PACE_MOST)]:      # too long: the wordless moments a little shorter, then the spare line, then shorter still, then all of it a little faster
+         out = spare if cut else []
+         if timed(pace, share, out)[2] <= most: break
+     else: raise ST.Held(f"its words need {timed(pace, share, out)[2]:.1f} s, spoken a little faster and without its spare line: {most:g} s is the most")
+     os.makedirs(wd, exist_ok=True); base = os.path.join(wd, "voice")
+-    if pace > 1.0: parts = [_faster(x, pace, base) for x in parts]; words = [[(w, s / pace, e / pace) for w, s, e in ws] for ws in words]
++    if pace > 1.0 and breath: parts, words = _lines_of(runs, [_faster(x, pace, base) for x in waves], [[(w, s / pace, e / pace) for w, s, e in ws] for ws in heard], [[c / pace for c in at] for at in cuts], len(units))
++    elif pace > 1.0: parts = [_faster(x, pace, base) for x in parts]; words = [[(w, s / pace, e / pace) for w, s, e in ws] for ws in words]
+     starts, clock, total = timed(1.0, share, out)
++    floor = min(float(st.get("least") or 0), sum(float(x["seconds"]) for b in st["beats"] for x in b["shots"])) if breath else 0.0
++    if total < floor: clock[-1]["end"] = total = SS.frame(floor)      # a Short under its least is held (storyshort.HOLD_S): the last picture stays; nothing goes into the voice
+     raw = np.zeros(int(round(total * V.SR)), np.float32); rows = []
+     for i, u in enumerate(units):
+         if i in out: continue
+-        a = starts[i]; n = int(a * V.SR); x = parts[i][:max(0, len(raw) - n)]; y = SS.heard(x, V.SR, units[i].heard)[:max(0, len(raw) - n)]; raw[n:n + len(y)] += y; e = a + len(x) / V.SR; was = rows[-1]["end"] if rows else 0.0
++        a = starts[i]; n = int(a * V.SR + (0.5 if breath else 0.0)); x = parts[i][:max(0, len(raw) - n)]; y = SS.heard(x, V.SR, units[i].heard)[:max(0, len(raw) - n)]; raw[n:n + len(y)] += y; e = a + len(x) / V.SR; was = rows[-1]["end"] if rows else 0.0
+         rows.append({"i": len(rows), "text": u.text, "tag": "none", "speaker": u.speaker, "speed": pace, "curve": [], "show": [], "start": round(a, 3), "end": round(e, 3), "words": [{"w": w, "s": round(a + s, 3), "e": round(min(e, a + z), 3)} for w, s, z in words[i]],
+-                     "pause_before": round(a - was, 3), "pause_before_reasons": ["direction"], "pause_after": 0.0, "pause_after_reasons": [], "beat": u.beat - 1, "direction": u.direction, "stress": "", "loud": 0})
++                     "pause_before": round(a - was, 3), "pause_before_reasons": ["direction"], "pause_after": 0.0, "pause_after_reasons": [], "beat": u.beat - 1, "direction": u.direction, "stress": "", "loud": 0, **({"passage": u.passage} if breath else {})})
+     kinds = {str(f.get("id") or ""): str(f.get("voice") or "").upper() for f in (st.get("figures") or []) if f.get("id")}
+     metas = [{"mark": getattr(u, "mark", ""), "direction": u.direction, "text": u.text, "tag": getattr(u, "tag", ""), "events": getattr(u, "events", ()), "curve": getattr(u, "curve", ())} for i, u in enumerate(units) if i not in out]
+     raw = age_track(raw, V.SR, rows, kinds, metas)
+diff --git a/whatifs/telling.py b/whatifs/telling.py
+new file mode 100644
+index 00000000..2a8dbfee
+--- /dev/null
++++ b/whatifs/telling.py
+@@ -0,0 +1,159 @@
++"""THE TELLING (T1, 29 Dec 2026): the story is told first as prose, by one call, judged by one reader who knows nothing; the paper only divides its words. See docs/CURRENT/SYSTEM.md."""
++# The owner heard the finished film: "sentences stitched", no story teller, and pictures made to match weak words. No count and no law book touches the telling: only a film too long for its length, a forbidden
++# word of the platform (and, by its order, a real person) asks it anew. One reader names one place at most; the writer tells that place anew once. Then the words are final.
++from __future__ import annotations
++import difflib, json, os, re
++from whatifs import comicwrite as CW, wordcheck as WC
++from whatifs.core import S, log, scrub
++
++HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
++LAW = os.path.join(HERE, "crafts", "TELLING.md")
++DIRECTION = os.path.join(HERE, "DIRECTION.md")      # V1's direction: at the head of the telling when the file is there
++MOST_SHARE = 0.9      # of the film's longest voice (comicwrite.seconds) the words may fill at comicwrite.WPS: its holds and pauses need the rest
++
++TELL = """STEP: THE STORY TOLD. Tell the whole story from its first word to its last, exactly as the narrator will say it aloud, with the figures' few spoken lines inside it in quotes. About %d words.
++It is one telling, not a list of sentences. Where the teller would stop for the listener, write "...". No real person, no brand, nothing that tells somebody to do harm.
++Answer ONLY with this JSON: {"telling": "the whole story as one text"}"""
++READER = """You know nothing of this story. Somebody tells it to you; read it once, as heard. Answer two questions only: Where did you want to stop? What do you have to know now?
++Answer ONLY with this JSON: {"stop": "the words of the ONE place where you wanted to stop, copied exactly; empty when you did not", "why": "why there, else empty", "know": "what you have to know now"}"""
++MEND = """STEP: ONE PLACE TOLD ANEW. A story told aloud, and one thing about one place in it. Tell that one place anew by your own judgement, in the same voice; change nothing else.
++Answer ONLY with this JSON: {"old": "the passage to replace, copied exactly from the story", "new": "that passage told anew"}"""
++DIVIDE = """STEP: THE PAPER, act %d of 3. The story is already told: THE WORDS OF THIS ACT are the film's words and they are final. Divide them into lines in their order: every word once, none changed, none added,
++none left out; no law and no list above asks for other words, only for pictures. A line is one shot: a sentence may run over two or three shots, and a line that ends inside its sentence says "goes_on": true.
++The cut falls on the word that names the new thing. A figure's quoted words stand as lines of their own, with "who". On each line "seen" shows the words it speaks and the deed at its height; the pictures serve the words.
++Answer ONLY with this JSON: {"lines": [lines in THE FORM OF A LINE, each also with "goes_on" where it is so], "chapters": [{"name": "a joke that never tells the end", "line": index of its first line in THIS act}, three or four]}
++"""
++
++def on(): return S("TELLING_ON", bool)
++
++def _file(path):
++    try:
++        with open(path, encoding="utf-8") as f: return f.read().strip()
++    except OSError: return ""
++
++def law(): return _file(LAW)
++
++def _n(t): return re.sub(r"[^a-z0-9]", "", str(t).lower())
++def _tokens(text): return [t for t in re.sub("[\"\u201c\u201d]", "", str(text)).split()]
++def _ends(t): return str(t).rstrip("')\u2019").endswith((".", "!", "?", "\u2026"))
++def _sentences(text): return [s.strip() for s in re.findall(r"[^.!?\u2026]*[.!?\u2026]+[\"')\u201d\u2019]*\s*|[^.!?\u2026]+$", str(text)) if s.strip()]
++
++def _read_tell(d): return CW._text(d["telling"], "the telling")
++def _read_reader(d): return {k: " ".join(str(d[k] or "").split()) for k in ("stop", "why", "know")}
++def _read_mend(d): return {"old": CW._text(d["old"], "the passage"), "new": " ".join(str(d["new"] or "").split())}
++
++def _ask(purse, ask, step, system, prompt, read):
++    """One step, read; "" when it cannot be read twice (the film goes on). Money still stops."""
++    try: return CW.ask_read(purse, ask, step, system, prompt, read)
++    except CW.Held as e:
++        if str(e).startswith("money:"): raise
++        log(f"comic writing: {step} could not be read: the film goes on without it ({scrub(e)[:120]})", "WARN", purse.ep); return ""
++
++def _brief(idea, spine):
++    pitch = idea.get("pitch") if isinstance(idea.get("pitch"), dict) else {}
++    people = "\n".join(f"- {p.get('name')}: wants {p.get('want') or '?'}" for p in spine.get("people") or [] if isinstance(p, dict))
++    stake = [str(x) for x in ((spine.get("gives_up") or {}).get("what"), spine.get("bill"), pitch.get("stakes")) if x]
++    who = CW.TEST_VIEWER if CW._power_film(spine) or CW._power_film(idea) else CW.PICK_VIEWER
++    return "\n\n".join(x for x in (f"THE IDEA\n{idea.get('title') or ''}\n{idea.get('wish') or ''}", f"ITS RULE\n{spine.get('rule')}" if spine.get("rule") else "",
++                                   f"ITS PEOPLE\n{people}" if people else "", "WHAT IS AT STAKE\n" + "; ".join(stake) if stake else "", f"WHO LISTENS\n{who}") if x)
++
++def too_long_words(): return int(CW.seconds()[1] * CW.WPS * MOST_SHARE)
++
++def _bad(telling):
++    """What may ask the telling anew: a forbidden word of the platform, or more words than the film's length holds. "" = nothing."""
++    out = [f"{kind}, {where}" for kind, where in WC.hard({"title": "", "beats": [{"line": x} for x in _sentences(telling)]})]
++    n, most = len(telling.split()), too_long_words()
++    if n > most: out.append(f"too long: {n} words, and the film's length holds {most}: tell it in fewer")
++    return "; ".join(out)
++
++def _mended(telling, got):
++    if not got or got["old"] not in telling: return telling
++    new = " ".join(telling.replace(got["old"], got["new"], 1).split())
++    return new or telling
++
++def tell(idea, spine, purse, ask, book):
++    """The story as prose, final. "" = no telling could be read: the paper is written as before. Each call is kept in the Book."""
++    head = _file(DIRECTION)
++    system = "\n\n".join(x for x in (head, law(), TELL % round(sum(CW.order_s()) / 2 * CW.WPS)) if x)
++    text = book.get("telling", purse, lambda: _ask(purse, ask, "telling", system, _brief(idea, spine), _read_tell))
++    if not text: return ""
++    if bad := _bad(text):
++        got = book.get("telling_safe", purse, lambda: _ask(purse, ask, "telling_mend", MEND, f"WHAT IS WRONG\n{bad}\n\nTHE STORY\n{text}", _read_mend))
++        text = _mended(text, got)
++        still = WC.hard({"title": "", "beats": [{"line": x} for x in _sentences(text)]})
++        if still: raise CW.Held(f"the telling still holds {still[0][0]} after one new telling of the place")
++        if len(text.split()) > too_long_words(): log(f"comic writing: the telling is still long ({len(text.split())} words): a note, the film goes on", "WARN", purse.ep)
++    read = book.get("telling_read", purse, lambda: _ask(purse, ask, "telling_reader", READER, text, _read_reader))
++    if read and read["stop"]:
++        said = f"A listener who knows nothing wanted to stop at: {read['stop']}\nBecause: {read['why']}\nWhat he has to know now: {read['know']}"
++        got = book.get("telling_anew", purse, lambda: _ask(purse, ask, "telling_mend", MEND, f"{said}\n\nTHE STORY\n{text}", _read_mend))
++        new = _mended(text, got)
++        if WC.hard({"title": "", "beats": [{"line": x} for x in _sentences(new)]}): log("comic writing: the place told anew holds a forbidden word: the telling stays as it was", "WARN", purse.ep)
++        else: text = new
++    CW._quiet(text)
++    return text
++
++def _spoken(lines): return [k for k, l in enumerate(lines) if CW.silent_s(l) is None]
++
++def faults(telling, lines):
++    """[what the paper did to the words] ([] = every word of the telling stands in it once and none is changed)."""
++    a = [t for t in _tokens(telling) if _n(t)]; b = [t for k in _spoken(lines) for t in _tokens(lines[k]["say"]) if _n(t)]
++    lost, added = [], []
++    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, [_n(t) for t in a], [_n(t) for t in b], autojunk=False).get_opcodes():
++        if tag in ("delete", "replace"): lost.append(" ".join(a[i1:i2]))
++        if tag in ("insert", "replace"): added.append(" ".join(b[j1:j2]))
++    return [f"words of the telling lost: '{x}'" for x in lost] + [f"words that are not of the telling: '{x}'" for x in added]
++
++def _fit(telling, lines):
++    """(the lines with the telling's own words divided among them as the paper divided them, the old number of each)."""
++    spoken = _spoken(lines); P = [(_n(t), k) for k in spoken for t in _tokens(lines[k]["say"]) if _n(t)]
++    toks = _tokens(telling); T = [_n(t) for t in toks]; own = [None] * len(T)
++    if not P: raise ValueError("the paper holds no word")
++    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, T, [p[0] for p in P], autojunk=False).get_opcodes():
++        if tag == "equal" or tag == "replace":
++            for n in range(i2 - i1): own[i1 + n] = P[min(j2 - 1, j1 + n * (j2 - j1) // (i2 - i1))][1]
++    last = next((o for o in own if o is not None), spoken[0])
++    for i, o in enumerate(own):
++        if o is not None and T[i]: last = max(last, o)
++        own[i] = last
++    said = {}
++    for t, k in zip(toks, own): said.setdefault(k, []).append(t)
++    out, was = [], []
++    for k, l in enumerate(lines):
++        if k in spoken:
++            if k not in said: continue
++            l = {x: v for x, v in l.items() if x != "goes_on"}; l["say"] = " ".join(said[k])
++            if not _ends(l["say"]): l["goes_on"] = True
++        out.append(l); was.append(k)
++    return out, was
++
++def fit(telling, lines): return _fit(telling, lines)[0]
++
++def _read_divided(d):
++    got = CW.read_act(d)
++    if not any(_n(got["lines"][k]["say"]) for k in _spoken(got["lines"])): raise ValueError("no line holds a word of the story")
++    return got
++
++def acts(telling):
++    """The telling in three runs of whole sentences of about the same length."""
++    said = _sentences(telling); total = sum(len(s.split()) for s in said); out, n = [[], [], []], 0
++    for s in said: out[min(2, int((n + len(s.split()) / 2) * 3 / max(1, total)))].append(s); n += len(s.split())
++    return [" ".join(a) for a in out]
++
++def paper(telling, spine, purse, ask, book):
++    """(lines, chapters): the paper with its shots, which only divides the telling's words. A word the writer lost or changed is put back by code (a note, no second call)."""
++    lines, chapters, prev = [], [], []
++    for a, words in enumerate(acts(telling)):
++        if not words: continue
++        step = DIVIDE % (a + 1) + CW.LINE_FORM + "\n" + CW.sounds_order()
++        try:
++            from whatifs import masters as MA
++            if MA.on(): step = CW._prompt(MA.book("VOICE"), step)
++        except Exception: pass
++        before = CW._prompt("THE ACT BEFORE\n" + json.dumps([{k: l[k] for k in ("say", "who", "seen", "place") if k in l} for l in prev]), "PLANTED, NOT YET PAID: " + (", ".join(CW.open_plants(lines)) or "none")) if prev else ""
++        prompt = CW._prompt("THE SPINE\n" + json.dumps({k: v for k, v in spine.items() if k != "telling"}), before, "THE WORDS OF THIS ACT\n" + words, "Divide exactly these words.")
++        got = book.get(f"told_act{a + 1}", purse, lambda: CW.ask_read(purse, ask, "words", CW._system(step, power=CW._power_film(spine)), prompt, _read_divided))
++        for f in faults(words, got["lines"])[:3]: log(f"comic writing: act {a + 1}: {f[:80]}: code puts the telling's words back", "WARN", purse.ep)
++        mine, was = _fit(words, got["lines"])
++        chapters += [dict(c, line=len(lines) + next((i for i, k in enumerate(was) if k >= c["line"]), len(was) - 1)) for c in got["chapters"]]; lines += mine; prev = mine
++    return lines, chapters

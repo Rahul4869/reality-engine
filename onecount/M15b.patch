@@ -1,0 +1,1268 @@
+diff --git a/tests/test_getthrough_29dec.py b/tests/test_getthrough_29dec.py
+index 6e34a29e..9d4be1f4 100644
+--- a/tests/test_getthrough_29dec.py
++++ b/tests/test_getthrough_29dec.py
+@@ -1,8 +1,8 @@
+ """M15: the planner always gets through. A fault in the form of an answer is put right by code; a fault on one sheet or
+ shot costs that one alone; every law the code checks stands in its question. Offline: fake asks, fake seller. No key, no net."""
+-import ast, copy, json, os, re
+-import pytest
+-from whatifs import comicwrite as CW, models as M, paintfilm as PF, paintplan as PP
++import ast, copy, datetime as dt, json, os, re
++import pytest, time_machine
++from whatifs import comicwrite as CW, models as M, paintplan as PP
+ from tests.test_paintfilm_28dec import (ANA_FACE, ANA_FIG, BEN_FIG, GOOD_SHEETS, NOW, FakePaintAsk, _figure_row, _sheet,
+                                         clean_paint, fake_vision, lines9, paint_sheet, road, script_of, seed)  # noqa: F401
+ from tests.test_force_29dec import _paper
+@@ -167,13 +167,7 @@ def test_one_unreadable_shot_costs_one_shot_and_is_asked_alone(monkeypatch, sett
+     setting("CAUSE_SEEN_ON", "FALSE")
+     got = PP.shots(_rows(), sheets, ask=ask)
+     assert len(heard) == 2 and "shot 2:" in heard[1] and "shot 1:" not in heard[1].split("MEND THESE SHOTS")[1]
+-    assert [bool(s.get("safe")) for s in got] == [False, True, False] and got[1]["noted"] is True
+-
+-
+-def test_a_safe_shot_the_answer_cost_never_holds_the_film():
+-    painted = {"shots": [{"n": 1, "safe": True, "noted": True}, {"n": 2, "safe": True, "noted": True}, {"n": 3, "safe": True}]}
+-    PF._mark_safe(painted)
+-    assert painted["safe"] == [0, 1, 2] and PF._gated(painted) == [2] and "noted" not in painted["shots"][0]
++    assert [bool(s.get("safe")) for s in got] == [False, True, False]
+ 
+ 
+ # ------------------------------------------------------------------ every law stands in its question
+@@ -538,6 +532,11 @@ class Normal(FakePaintAsk):
+             return {"lines": [{"line": str(i), "feel": "Awe", "whose": "ana"} for i in range(1, 10)],
+                     "scenes": [{"scene": "1", "main": "left, gold", "against": "blue", "sky": "clears", "changes_at_line": "5", "changes_to": "dawn"}],
+                     "shots": [{"n": "1", "hits": []}, "a stray word"]}
++        if "THE MISSING SHOTS" in prompt:      # M15b: the one later ask, for the safe shots alone
++            self.calls.append("missing")
++            return {"shots": [{"n": int(n), "lines": [int(x) for x in lines.split(",")], "t0": float(a), "t1": float(b), "camera": "lean", "hits": [], "feel": "awe", "whose": "ana",
++                               "layers": [{"place": "yard_as"}, {"poses": ANA_FIG[1:3], "when": [0, 1]}]}
++                              for n, lines, a, b in re.findall(r"shot (\d+): line ([\d, ]+), t0 ([\d.]+) to t1 ([\d.]+)", prompt)]}
+         return self.spoil(super().__call__(role, prompt, system, max_tokens, episode, step)["shots"])
+ 
+ 
+@@ -578,7 +577,7 @@ class Painter:
+ 
+ @pytest.mark.parametrize("name, sheets, shots", [("careless", _sheets_careless, _careless), ("too_long", _sheets_long, _long), ("slips", _sheets_slips, _slips)])
+ def test_the_whole_painted_road_is_ready_on(road, monkeypatch, setting, name, sheets, shots):
+-    from whatifs import comicfilm as CF, sellers as SL
++    from whatifs import comicfilm as CF, core, sellers as SL
+     setting("MASTERS_ON", "TRUE"); setting("CAUSE_SEEN_ON", "TRUE")
+     ask = Normal(sheets, shots)
+     monkeypatch.setattr(CW, "_door", ask)
+@@ -586,7 +585,13 @@ def test_the_whole_painted_road_is_ready_on(road, monkeypatch, setting, name, sh
+     monkeypatch.setattr(M, "ask_vision", lambda system, prompt, images, episode=None, **kw: dict(fake_vision(system, prompt, images), same="true", ok="true"))
+     p = seed("SCPF15" + name[:3].upper(), road.wd, script_of(_lines()))
+     with pytest.raises(CF.Waits):
+-        CF.make(p, road.wd, NOW, have={"script": {}})          # only the machines are waited for
++        CF.make(p, road.wd, NOW, have={"script": {}})          # only the machines are waited for, or the next working day
++    if name == "slips":      # one safe shot in the first 30 s: not a film yet; the missing shot alone is asked on the next working day (M15b)
++        assert not road.dispatched and p["safe_wait"]["next"] == p["after"]
++        with time_machine.travel(core.parse_iso(p["after"]) + dt.timedelta(hours=1), tick=False):
++            with pytest.raises(CF.Waits):
++                CF.make(p, road.wd, NOW, have={"script": {}})
++        assert ask.n("missing") == 1
+     assert road.dispatched and road.dispatched[0][0] == "stage.yml", "the road stopped before the machines"
+     row = CF.make(p, road.wd, NOW)
+     painted = json.load(open(os.path.join(road.wd, "script.json")))["painted"]
+@@ -596,4 +601,4 @@ def test_the_whole_painted_road_is_ready_on(road, monkeypatch, setting, name, sh
+     lost = [s["id"] for s in painted["sheets"] if not s.get("ready")]
+     print(f"M15 {name}: sheets {len(painted['sheets'])}, plain {len(plain)}, not ready {len(lost)}; shots {len(painted['shots'])}, safe {len(painted.get('safe') or [])}; "
+           f"asks sheets {ask.n('paint_sheets')} shots {ask.n('paint_shots')}")
+-    assert not lost and len(painted["safe"]) <= 1
++    assert not lost and painted["safe"] == []
+diff --git a/tests/test_guards_29dec.py b/tests/test_guards_29dec.py
+new file mode 100644
+index 00000000..f5af36e4
+--- /dev/null
++++ b/tests/test_guards_29dec.py
+@@ -0,0 +1,311 @@
++"""M15b: one small test for each unguarded line that matters to what is SEEN or PAID: the planner's laws and repairs, money kept back,
++a second purchase, public or private. Offline: fakes everywhere, no key, no net."""
++import copy, datetime as dt, json, os, types
++import pytest
++from whatifs import comicfilm as CF, comicwrite as CW, core, paintbuy as PB, paintfilm as PF, paintplan as PP, sellers as SL
++from tests.test_getthrough_29dec import _good, _rows
++from tests.test_paintfilm_28dec import clean_paint, road, script_of, seed, lines9      # noqa: F401 (fixtures)
++from tests.test_painted_audit_3 import painted      # noqa: F401 (fixture)
++from tests.test_safecount_29dec import NAMES, _film, _shot
++
++NOW = dt.datetime(2026, 12, 29, 9, 0, tzinfo=dt.timezone.utc)
++
++
++class Stop(BaseException):
++    pass
++
++
++def stop(*a, **k):
++    raise Stop()
++
++
++# ------------------------------------------------------------------ the planner's laws: seen on the screen, or a second ask paid
++def _sheet(**more):
++    return dict({"id": "s", "kind": "figure", "of": "storm", "look": "a storm being", "layout": "row",
++                 "fields": [{"name": f"storm_{i}", "text": "storm leaps, seen from the side"} for i in range(4)]}, **more)
++
++
++def test_the_same_feature_twice_is_not_four_features():
++    said = PP.sheet_faults([_sheet(expects=["grey cloak", "Grey cloak", "white eyes", "long beard"])], [])
++    assert any("same feature twice" in f for f in said)
++
++
++def test_a_power_look_that_lacks_its_colour_is_named():
++    shots = [{"n": 1, "power_look": {"what": "a shout", "sheet": "s"}}]
++    assert any("table with what, colour and sheet" in f for f in PP._power_faults(shots))
++
++
++def test_crimson_is_red_so_the_foe_may_not_wear_it():
++    hero = {"what": "a flame", "colour": "bright red", "sheet": "a"}
++    foe = {"what": "a flame", "colour": "crimson", "sheet": "b"}
++    said = PP._power_faults([{"n": 1, "power_look": hero}, {"n": 2, "foe_power_look": foe}])
++    assert any("contrast" in f for f in said)
++
++
++def test_a_figure_sheet_is_never_used_as_a_force():
++    sheets = PP._norm_sheets(_good()["sheets"], _rows())
++    layer = {"force": "fig_ana", "path": [[.1, .5, .3], [.9, .5, .4]], "go": [0, 1], "end": "hit"}
++    said = PP._force_layer_faults(layer, 1, "", {}, 3.0, sheets)
++    assert any("cannot be used as a force" in f for f in said)
++
++
++def test_no_writing_reaches_the_picture_order_through_expects(monkeypatch, setting):
++    setting("PAINTED_ON", "TRUE")
++    d = _good()
++    d["sheets"][0]["expects"] = ["red coat", "dark hair", "tall", "green eyes", "a sign saying HERO on her back"]
++    got = PP.sheets(_rows(), ask=lambda *a, **k: copy.deepcopy(d))
++    assert "HERO" not in PP.order(got[0]) and len(got[0]["expects"]) == 4
++
++
++def test_a_force_layer_with_wrong_times_and_words_is_put_right():
++    shot = {"n": 1, "lines": [1], "t0": 0, "t1": 3, "camera": "push", "hits": [],
++            "layers": [{"place": "yard_as"}, {"force": "f", "path": [[.1, .5, .3], [.9, .5, .4]], "go": [5, 1], "end": "boom", "say": "yes"}]}
++    sheets = [{"id": "f", "kind": "force", "of": "ben", "fields": [{"name": "front", "text": "x"}]}]
++    got = PP._read_clock_shots({"shots": [shot]}, [{"n": 1}], [(0.0, 3.0)], [0], 1, sheets)[0]["layers"][1]
++    assert 0 <= got["go"][0] < got["go"][1] <= 3 and got["end"] == "hit" and got["say"] is False
++
++
++def test_a_mend_without_a_voice_clock_takes_no_safe_shot_either(painted, monkeypatch):
++    script = {"lines": [{"who": "Ana", "say": "a"}], "rows": [], "painted": {"sheets": [], "fields": {}, "shots": [{"n": 1, "secs": 3}], "plans": [{}]}}
++    monkeypatch.setattr(CF, "_pays", lambda *a: None)
++    monkeypatch.setattr(PP, "shots", lambda *a, **k: [{"n": 1, "secs": 3, "safe": True, "camera": "push", "layers": [{"piece": "sky", "cover": True}], "hits": []}])
++    assert PF.replan(painted, script, [0]) == [] and script["painted"]["shots"] == [{"n": 1, "secs": 3}]
++
++
++# ------------------------------------------------------------------ money kept back
++def _parts(monkeypatch, setting):
++    from whatifs import besidehit as BH, viewer as VW
++    setting("MASTERS_ON", "FALSE")
++    monkeypatch.setattr(CF, "look_inr", lambda *a, **k: 1.0)
++    monkeypatch.setattr(CF, "door_inr", lambda *a, **k: 2.0)
++    monkeypatch.setattr(CF, "viewer_usual", lambda: 10.0)
++    monkeypatch.setattr(VW, "on", lambda: True)
++    monkeypatch.setattr(BH, "on", lambda: True)
++    monkeypatch.setattr(BH, "inr", lambda: 100.0)
++
++
++def test_what_may_never_fall_holds_the_viewer_and_the_beside_hit_look(monkeypatch, setting):
++    _parts(monkeypatch, setting)
++    assert PF._never_falls({}, 500.0) == 113.0
++    assert PF._never_falls({"viewer_done": True}, 500.0) == 103.0
++
++
++def _purse(monkeypatch, spent=0.0, top=float("inf")):
++    monkeypatch.setattr(PF, "_never_falls", lambda p, sec: 100.0)
++    monkeypatch.setattr(PF, "ask_usual", lambda step: 10.0)
++    monkeypatch.setattr(PF, "shot_parts", lambda *a: 2)
++    monkeypatch.setattr(CF, "drawn_later_inr", lambda p, sec: 1000.0)
++    monkeypatch.setattr(CF, "look_inr", lambda *a, **k: 1.0)
++    monkeypatch.setattr(PF, "_purse", lambda p, after="voice": types.SimpleNamespace(ep="E", spent=lambda ep: spent, stop=top, keep=0.0))
++
++
++def test_the_shot_ask_keeps_the_later_steps_and_the_other_parts(monkeypatch):
++    _purse(monkeypatch)
++    purse = PF._ask_purse({"id": "E"})
++    purse.keep_for(2)
++    assert purse.keep == 120.0 and purse.all_usual == 1030.0
++
++
++@pytest.mark.parametrize("top, may", [(2000.0, True), (1500.0, False)])
++def test_notes_alone_are_mended_only_from_spare_money(monkeypatch, top, may):
++    _purse(monkeypatch, spent=600.0, top=top)
++    assert PF._ask_purse({"id": "E"}).note_room() is may
++
++
++def test_the_sheet_ask_keeps_the_sheets_the_shots_and_the_later_steps(monkeypatch):
++    from whatifs import costguard as CG
++    _purse(monkeypatch)
++    monkeypatch.setattr(CF, "_out", lambda fid: 0.0)
++    monkeypatch.setattr(CF, "pictures_most", lambda p: 0)
++    monkeypatch.setattr(CF, "half_picture_on", lambda p: False)
++    monkeypatch.setattr(CG, "paid_steps", lambda *a, **k: [{"key": "painted_sheets", "inr": 50.0}])
++    purse = PF._sheet_purse({"id": "E"})
++    assert purse.keep == 170.0 and purse.all_usual == 1080.0
++
++
++def test_a_sheet_the_stop_refuses_is_not_paid(monkeypatch):
++    def held(*a):
++        raise CF.Held("money: no room")
++    monkeypatch.setattr(CF, "_pays", held)
++    assert PF._sheet_pays({"id": "E"}, 5.0) is False
++
++
++def test_a_mend_the_stop_refuses_asks_nothing(painted, monkeypatch):
++    script, v = _film()
++    script["painted"].update(shots=[_shot(i) for i in range(1, 15)])
++    def held(*a):
++        raise CF.Held("money: no room")
++    monkeypatch.setattr(CF, "_pays", held)
++    monkeypatch.setattr(PP, "shots", stop)
++    assert PF.replan(painted, script, [2], v=v) == []
++
++
++# ------------------------------------------------------------------ never bought twice
++def _order(**more):
++    return dict({"id": "fig_ana", "kind": "figure", "of": "ana", "ground": "green", "layout": "row", "text": "PAINT IT",
++                 "fields": [{"name": n, "text": n} for n in NAMES]}, **more)
++
++
++def test_a_sheet_that_lies_on_the_disk_is_not_bought_again(tmp_path):
++    path = tmp_path / PB.sheet_name("SCG1", "fig_ana")
++    path.write_bytes(b"the painting")
++    assert PB.buy_sheet("SCG1", _order(), str(tmp_path), buy=stop, pays=lambda n: True) == str(path)
++
++
++def test_without_a_film_paper_nothing_is_bought():
++    assert PB._pays("SCNOPAPER", 5.0) is False
++
++
++def test_a_sheet_is_painted_twice_at_most(tmp_path):
++    from PIL import Image
++    calls = []
++
++    def buy(kind, text, ep, path, refs=(), **kw):
++        calls.append(1)
++        Image.new("RGB", (800, 450), (0, 255, 0)).save(path)
++    got = PB.sheet_ready("SCG2", _order(), str(tmp_path), buy=buy, pays=lambda n: True)
++    assert len(calls) == 2 and not got["ready"]
++
++
++def test_a_moment_sheet_is_not_looked_at_without_room(tmp_path, monkeypatch):
++    monkeypatch.setattr(PB, "cut", lambda *a, **k: {"faults": [], "fields": [], "ground_line": None})
++    monkeypatch.setattr(PB, "_check_moment", stop)
++    room = iter([True, False])
++
++    def buy(kind, text, ep, path, refs=(), **kw):
++        open(path, "wb").write(b"x")
++    mom = _order(id="mom", kind="place", ground="none", layout="grid", moment=True, beings=["ana"])
++    assert PB.sheet_ready("SCG3", mom, str(tmp_path), buy=buy, pays=lambda n: next(room))["ready"]
++
++
++def test_a_refused_order_is_not_tried_again_in_another_size(tmp_path):
++    class Refused(Exception):
++        pass
++    calls = []
++
++    def buy(*a, **k):
++        calls.append(1)
++        raise Refused("no")
++    assert PB.buy_sheet("SCG4", _order(), str(tmp_path), buy=buy, pays=lambda n: True) is None and len(calls) == 1
++
++
++def test_an_order_already_out_is_read_whatever_the_stop_says(tmp_path, monkeypatch, setting):
++    setting("PICTURE_HALF_PRICE_ON", "TRUE")
++    monkeypatch.setattr(SL, "pic_later_active", lambda *a: True)
++    monkeypatch.setattr(SL, "pic_known", lambda *a: True)
++    monkeypatch.setattr(SL, "picture_later", lambda k, text, ep, path, **kw: open(path, "wb").write(b"x"))
++    monkeypatch.setattr(PB, "_pays", lambda *a: False)
++    assert PB.buy_sheet("SCG5", _order(), str(tmp_path), paper={"id": "SCG5"})
++
++
++def _batch(monkeypatch, known):
++    monkeypatch.setattr(SL, "picture_later_on", lambda p: True)
++    monkeypatch.setattr(SL, "pic_known", lambda slot: known(slot))
++    monkeypatch.setattr(CF, "_pays", lambda *a: None)
++
++
++def _two_sheets():
++    script, v = _film()
++    one = script["painted"]["sheets"][0]
++    script["painted"] = {"sheets": [dict(_order(id=i), ready=False) for i in ("a", "b")], "fields": {}, "shots": [], "plans": []}
++    return script, v
++
++
++def test_a_lost_sheet_is_not_ordered_again(painted, monkeypatch, tmp_path):
++    script, v = _two_sheets()
++    painted["painted_lost"] = ["a"]
++    ordered = []
++    _batch(monkeypatch, lambda slot: False)
++
++    def buy_sheet(fid, sheet, wd, **kw):
++        ordered.append(sheet["id"])
++        raise Stop()
++    monkeypatch.setattr(PB, "buy_sheet", buy_sheet)
++    with pytest.raises(Stop):
++        PF.prepare(painted, script, v, str(tmp_path), ask=stop)
++    assert ordered == ["b"]
++
++
++def test_the_second_order_of_a_sheet_is_a_second_picture(painted, monkeypatch, tmp_path):
++    script, v = _two_sheets()
++    forced = []
++    _batch(monkeypatch, lambda slot: slot.endswith("|a|0"))
++
++    def sheet_ready(fid, sheet, wd, defer_retry=None, **kw):
++        if defer_retry is not None:
++            defer_retry.append((sheet, dict(sheet), 1, "torn"))
++
++    def buy_sheet(fid, sheet, wd, force=False, **kw):
++        forced.append((sheet["id"], force))
++        if sheet["id"] == "a":
++            raise Stop()
++    monkeypatch.setattr(PB, "sheet_ready", sheet_ready)
++    monkeypatch.setattr(PB, "buy_sheet", buy_sheet)
++    with pytest.raises(Stop):
++        PF.prepare(painted, script, v, str(tmp_path), ask=stop)
++    assert ("a", True) in forced
++
++
++def test_the_shot_ask_is_written_down_before_it_is_paid(painted, monkeypatch, tmp_path):
++    script, v = _film()
++    monkeypatch.setattr(PP, "shots", stop)
++    with pytest.raises(Stop):
++        PF.prepare(painted, script, v, str(tmp_path), ask=stop)
++    assert painted["out"] == "paint-ask-shots"
++
++
++def test_a_killed_painted_call_is_marked_lost(painted, monkeypatch, tmp_path):
++    painted["out"] = "paint-fig_ana"
++    monkeypatch.setattr(CF, "_pays", stop)
++    with pytest.raises(Stop):
++        CF.make(painted, str(tmp_path), NOW, have={})
++    assert painted["painted_lost"] == ["fig_ana"] and "out" not in painted
++
++
++# ------------------------------------------------------------------ public or private
++def _sending(monkeypatch, tmp_path, tried, handfile=None):
++    """send() of a passed film whose upload may or may not have begun; returns what was uploaded."""
++    from whatifs import publish as PUB, release as REL, setfilm as SF
++    sent = []
++    monkeypatch.setattr(CF, "WORK", str(tmp_path))
++    monkeypatch.setattr(CF, "_tried", lambda fid: dict(tried))
++    monkeypatch.setattr(CF, "_try", lambda *a: None)
++    monkeypatch.setattr(CF, "_handfile", lambda fid: handfile or {})
++    monkeypatch.setattr(CF, "_found", lambda *a: None)
++    monkeypatch.setattr(CF, "_by_hand_road", lambda *a: None)
++    monkeypatch.setattr(CF, "_words", lambda *a: ("words", []))
++    monkeypatch.setattr(CF, "publish_slot", lambda now, *a: "2026-12-31T15:00:00Z")
++    monkeypatch.setattr(CF, "_went", lambda row, got, *a: got)
++    monkeypatch.setattr(REL, "master", lambda row: ("film.mp4", "sha"))
++    monkeypatch.setattr(SF, "_back", lambda *a: {})
++    monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: sent.append(k) or "vid")
++    from whatifs import spinoff as SPO
++    monkeypatch.setattr(SPO, "_publish_long", lambda *a, **k: sent.append({"privacy": "public-door"}) or {"yt_id": "vid", "status": "POSTED"})
++    os.makedirs(tmp_path / "SCSEND", exist_ok=True)
++    (tmp_path / "SCSEND" / "comic.json").write_text("{}")
++    return sent
++
++
++def test_a_private_upload_sent_again_stays_private(monkeypatch, tmp_path):
++    sent = _sending(monkeypatch, tmp_path, {"private": True, "after": core.iso(NOW - dt.timedelta(days=2)), "n": 0, "sha": "sha"})
++    got = CF.send({"id": "SCSEND", "status": CF.SENDING, "title": "t", "sec": 500}, False, NOW)
++    assert [k["privacy"] for k in sent] == ["private"] and got["status"].startswith("PRIVATE")
++
++
++def test_a_handed_film_without_a_future_hour_goes_up_private(monkeypatch, tmp_path):
++    sent = _sending(monkeypatch, tmp_path, {}, handfile={"desc": "d", "tags": [], "at": core.iso(NOW - dt.timedelta(days=1))})
++    got = CF.send({"id": "SCSEND", "status": "passed", "title": "t", "sec": 500, "cover": ""}, False, NOW)
++    assert got["status"].startswith("PRIVATE") and not sent[0].get("publish_at")
++
++
++def test_a_film_the_door_refuses_is_not_passed_on(road, monkeypatch):
++    from whatifs import publicdoor as DOOR
++    monkeypatch.setattr(DOOR, "verdict", lambda fid: ("fail", {}))
++    monkeypatch.setattr(DOOR, "_rows", lambda *a: [{}])
++    monkeypatch.setattr(DOOR, "_ev", lambda row: {})
++    monkeypatch.setattr(CF, "_again", lambda *a: False)
++    p = seed("SCGDOOR", road.wd, script_of(lines9()))
++    with pytest.raises(CF.Waits):
++        CF.make(p, road.wd, NOW, have={"script": {}})
++    with pytest.raises(CF.DoorNo):
++        CF.make(p, road.wd, NOW)
+diff --git a/tests/test_painted_add_28dec.py b/tests/test_painted_add_28dec.py
+index caa683d8..d91cb2ac 100644
+--- a/tests/test_painted_add_28dec.py
++++ b/tests/test_painted_add_28dec.py
+@@ -6,6 +6,7 @@ from pathlib import Path
+ from types import SimpleNamespace
+ 
+ import pytest
++import time_machine
+ 
+ from whatifs import comicfilm as CF, core, models as M, paintfilm as PF, paintplan as PP, sellers as SL
+ from tests.test_painted_audit_3 import NOW, painted      # noqa: F401 (fixture)
+@@ -42,28 +43,31 @@ def test_a_mend_that_matches_no_shot_is_written_on_the_films_record(painted, mon
+ 
+ 
+ # ------------------------------------------------------------------ B
+-def _prepared(p, tmp_path, monkeypatch, safe_lines, visits):
+-    """prepare() on a film of ten lines of 6 s whose writer's answer is safe at safe_lines (1-based), `visits` times."""
++def _prepared(p, tmp_path, monkeypatch, safe_lines, visits, n=14):
++    """prepare() on a film of n lines of 6 s whose writer's answer is safe at safe_lines (1-based), `visits` times, each visit two days after the last
++    (M15b: the missing shots are asked on the next working day, and here that ask brings nothing)."""
+     names = ["ana_stand", "ana_kneel", "ana_lift", "ana_rest"]
+-    script = {"drawer": "stage", "rows": [], "lines": [{"who": "Ana", "place": "yard", "say": "I keep the gate open."} for _ in range(10)],
++    script = {"drawer": "stage", "rows": [], "lines": [{"who": "Ana", "place": "yard", "say": "I keep the gate open."} for _ in range(n)],
+               "painted": {"sheets": [{"id": "ana", "kind": "figure", "of": "ana", "ready": True, "fields": [{"name": n} for n in names]}],
+                           "fields": {n: {"pic": n + ".png"} for n in names}}}
+-    v = {"clock": [(i * 6.0, (i + 1) * 6.0) for i in range(10)], "seconds": 60.0}
++    v = {"clock": [(i * 6.0, (i + 1) * 6.0) for i in range(n)], "seconds": n * 6.0}
+     asked = []
+ 
+     def shots(*a, **k):
+         asked.append(1)
+-        return [dict(_shot(i + 1, i * 6.0, (i + 1) * 6.0, "pull"), safe=(i + 1) in safe_lines) for i in range(10)]
++        return [dict(_shot(i + 1, i * 6.0, (i + 1) * 6.0, "pull"), safe=(i + 1) in safe_lines) for i in range(n)]
+     monkeypatch.setattr(PP, "shots", shots)
++    monkeypatch.setattr(PP, "shots_missing", lambda *a, **k: asked.append(1) or {})
+     ends = []
+-    for _ in range(visits):
+-        try:
+-            PF.prepare(p, script, v, str(tmp_path))
+-            ends.append("ready")
+-        except CF.Waits:
+-            ends.append("waits")
+-        except CF.Held:
+-            ends.append("held")
++    for visit in range(visits):
++        with time_machine.travel(dt.datetime(2026, 12, 28, 9, tzinfo=dt.timezone.utc) + dt.timedelta(days=2 * visit), tick=False):
++            try:
++                PF.prepare(p, script, v, str(tmp_path))
++                ends.append("ready")
++            except CF.Waits:
++                ends.append("waits")
++            except CF.Held:
++                ends.append("held")
+     return ends, asked, script
+ 
+ 
+@@ -83,7 +87,7 @@ def test_two_stand_ins_side_by_side_are_not_a_finished_film(painted, tmp_path, m
+ 
+ 
+ def test_two_stand_ins_apart_pass_as_the_neighbours_painting_nearer(painted, tmp_path, monkeypatch):
+-    ends, _asked, script = _prepared(painted, tmp_path, monkeypatch, {7, 9}, 1)
++    ends, _asked, script = _prepared(painted, tmp_path, monkeypatch, {7, 9}, 1, n=24)
+     assert ends == ["ready"] and script["painted"]["safe"] == [6, 8]
+     stand, before = script["painted"]["shots"][6], script["painted"]["shots"][5]
+     assert (stand["t0"], stand["t1"], stand["camera"]) == (36.0, 42.0, before["camera"])
+diff --git a/tests/test_painted_audit_3.py b/tests/test_painted_audit_3.py
+index 36495e98..d7152ff2 100644
+--- a/tests/test_painted_audit_3.py
++++ b/tests/test_painted_audit_3.py
+@@ -203,6 +203,7 @@ def test_safe_worker_substitution_is_reported_on_the_join(painted, monkeypatch,
+     v = {"clock": {}, "seconds": 1}
+     # this is about the report on the join; a stand-in in the opening holding the film is tested in test_painted_add
+     monkeypatch.setattr(PF, "SAFE_OPEN_S", 0.0)
++    monkeypatch.setattr(PF, "SAFE_ONE_IN", 1)      # (M15b: one safe shot of one is over one in twelve; the count is tested in test_safecount)
+     def draw(seg, dest, wd, voice):
+         if PF._pics_of(seg["plan"]):
+             raise FileNotFoundError("missing.png")
+diff --git a/tests/test_safecount_29dec.py b/tests/test_safecount_29dec.py
+new file mode 100644
+index 00000000..7c1e37fd
+--- /dev/null
++++ b/tests/test_safecount_29dec.py
+@@ -0,0 +1,301 @@
++"""M15b: a film made of safe shots is a slideshow and is never public. After both tries the safe shots are counted: at most one
++in twelve, none in the first 30 seconds, no two side by side. Else the missing shots alone are asked once more on the next working
++day, and a film that still fails gives way. Never longer than three days. Offline: fake asks, no key, no net."""
++import copy, datetime as dt, json
++import pytest
++import time_machine
++from whatifs import comicfilm as CF, comicwrite as CW, core, paintfilm as PF, paintplan as PP
++from tests.test_painted_audit_3 import painted      # noqa: F401 (fixture)
++
++UTC = dt.timezone.utc
++FRIDAY = dt.datetime(2026, 12, 25, 10, 0, tzinfo=UTC)      # 15:30 in India
++MONDAY = dt.datetime(2026, 12, 28, 1, 0, tzinfo=UTC)       # Monday 06:30 in India
++NAMES = ["ana_stand", "ana_kneel", "ana_lift", "ana_rest"]
++
++
++def _shot(i, **more):
++    return dict({"n": i, "lines": [i], "t0": (i - 1) * 6.0, "t1": i * 6.0, "secs": 6.0, "camera": ["push", "pull", "still"][i % 3], "hits": [],
++                 "layers": [{"piece": "sky", "cover": True}, {"poses": [NAMES[i % 4], NAMES[(i + 1) % 4]], "when": [0, 3]}]}, **more)
++
++
++def _film(n=14):
++    script = {"drawer": "stage", "rows": [], "lines": [{"who": "Ana", "place": "yard", "say": "I keep the gate open."} for _ in range(n)],
++              "painted": {"sheets": [{"id": "ana", "kind": "figure", "of": "ana", "ready": True, "fields": [{"name": x, "text": x} for x in NAMES]}],
++                          "fields": {x: {"pic": x + ".png"} for x in NAMES}}}
++    return script, {"clock": [(i * 6.0, (i + 1) * 6.0) for i in range(n)], "seconds": n * 6.0}
++
++
++class Planner:
++    """The first planning gives safe shots at the lines named; the later ask (the missing shots alone) is answered by `later`."""
++    def __init__(self, monkeypatch, safe, later="good", n=14):
++        self.first, self.asked, self.prompts, self.later = 0, 0, [], later
++        def shots(*a, **k):
++            self.first += 1
++            return [_shot(i, safe=True) if i in safe else _shot(i) for i in range(1, n + 1)]
++        monkeypatch.setattr(PP, "shots", shots)
++        self.safe = sorted(safe)
++
++    def __call__(self, role, prompt, system="", max_tokens=0, episode=None, step=""):
++        self.asked += 1
++        self.prompts.append(prompt)
++        if isinstance(self.later, BaseException):
++            raise self.later
++        return {"shots": [_shot(i) for i in self.safe]} if self.later == "good" else self.later
++
++
++def _go(p, script, v, tmp_path, ask, when):
++    with time_machine.travel(when, tick=False):
++        try:
++            PF.prepare(p, script, v, str(tmp_path), ask=ask)
++            return "ready"
++        except CF.GiveWay:
++            return "gives way"
++        except CF.Waits:
++            return "waits"
++
++
++@pytest.mark.parametrize("n, safe, ends", [(14, set(), "ready"), (14, {8}, "ready"), (14, {2}, "waits"), (14, {8, 11}, "waits"),
++                                           (24, {8, 14}, "ready"), (24, {8, 9}, "waits"), (24, {8, 12, 16}, "waits"), (11, {8}, "waits")])
++def test_the_count_is_one_in_twelve_none_early_none_side_by_side(painted, monkeypatch, tmp_path, n, safe, ends):
++    script, v = _film(n)
++    assert _go(painted, script, v, tmp_path, Planner(monkeypatch, safe, n=n), FRIDAY) == ends
++
++
++def test_a_shot_the_answer_cost_counts_like_any_other(painted, monkeypatch, tmp_path):
++    script, v = _film()
++    ask = Planner(monkeypatch, {2})
++    monkeypatch.setattr(PP, "shots", lambda *a, **k: [_shot(i, safe=True, noted=True) if i == 2 else _shot(i) for i in range(1, 15)])
++    assert _go(painted, script, v, tmp_path, ask, FRIDAY) == "waits"
++
++
++def test_it_waits_for_the_next_working_day_and_buys_nothing_meanwhile(painted, monkeypatch, tmp_path):
++    script, v = _film()
++    ask = Planner(monkeypatch, {2})
++    bought = []
++    monkeypatch.setattr(CF, "_pays", lambda p, what, *a: bought.append(what))
++    assert _go(painted, script, v, tmp_path, ask, FRIDAY) == "waits"
++    assert painted["after"] == "2026-12-27T18:30:00Z"      # Monday 00:00 in India
++    assert not script["painted"]["plans"]
++    before = len(bought)
++    assert _go(painted, script, v, tmp_path, ask, FRIDAY + dt.timedelta(days=1)) == "waits"
++    assert ask.asked == 0 and ask.first == 1 and len(bought) == before and painted["after"] == "2026-12-27T18:30:00Z"
++
++
++def test_then_the_missing_shots_alone_are_asked_once(painted, monkeypatch, tmp_path):
++    script, v = _film()
++    ask = Planner(monkeypatch, {2, 9})
++    assert _go(painted, script, v, tmp_path, ask, FRIDAY) == "waits"
++    assert _go(painted, script, v, tmp_path, ask, MONDAY) == "ready"
++    assert ask.asked == 1 and ask.first == 1
++    asked = ask.prompts[0].split("THE MISSING SHOTS")[1]
++    assert "shot 2: line 2, t0 6 to t1 12" in asked and "shot 9: line 9" in asked and "shot 3:" not in asked
++    assert '"line": 3' not in ask.prompts[0] and '"line": 2' in ask.prompts[0]
++    assert script["painted"]["safe"] == [] and script["painted"]["shots"][1]["layers"][1]["poses"] == ["ana_lift", "ana_rest"]
++
++
++@pytest.mark.parametrize("later", ["no json", {"shots": []}, {"shots": [_shot(2, layers=[{"place": "nowhere"}])]}])
++def test_still_failing_after_that_ask_the_film_gives_way(painted, monkeypatch, tmp_path, later):
++    script, v = _film()
++    ask = Planner(monkeypatch, {2}, later=later)
++    assert _go(painted, script, v, tmp_path, ask, FRIDAY) == "waits"
++    assert _go(painted, script, v, tmp_path, ask, MONDAY) == "gives way" and ask.asked == 1
++
++
++def test_never_longer_than_three_days(painted, monkeypatch, tmp_path):
++    script, v = _film()
++    ask = Planner(monkeypatch, {2})
++    assert _go(painted, script, v, tmp_path, ask, FRIDAY) == "waits"
++    assert _go(painted, script, v, tmp_path, ask, FRIDAY + dt.timedelta(days=4)) == "gives way" and ask.asked == 0
++
++
++@pytest.mark.parametrize("why", [CW.Held("money: no room"), CW.Away("503")])
++def test_money_or_a_silent_service_waits_only_inside_the_three_days(painted, monkeypatch, tmp_path, why):
++    script, v = _film()
++    ask = Planner(monkeypatch, {2}, later=why)
++    tuesday = dt.datetime(2026, 12, 23, 1, 0, tzinfo=UTC)      # Wednesday
++    assert _go(painted, script, v, tmp_path, ask, tuesday) == "waits"
++    assert _go(painted, script, v, tmp_path, ask, tuesday + dt.timedelta(days=1)) == "waits" and ask.asked == 1
++    assert _go(painted, script, v, tmp_path, ask, tuesday + dt.timedelta(days=3)) == "gives way" and ask.asked == 2
++
++
++# ------------------------------------------------------------------ a killed job
++def test_shots_cut_short_by_a_killed_job_count_as_unreadable(painted, monkeypatch, tmp_path):
++    script, v = _film()
++    ask = Planner(monkeypatch, set())
++    painted["painted_lost"] = ["ask-shots"]
++    assert _go(painted, script, v, tmp_path, ask, FRIDAY) == "waits" and ask.first == 0 and ask.asked == 0
++    assert len(script["painted"]["safe"]) == len(script["painted"]["shots"])
++
++
++def test_a_missing_shots_ask_cut_short_is_not_asked_twice(painted, monkeypatch, tmp_path):
++    class Killed(BaseException):
++        pass
++    script, v = _film()
++    ask = Planner(monkeypatch, {2}, later=Killed())
++    assert _go(painted, script, v, tmp_path, ask, FRIDAY) == "waits"
++    with pytest.raises(Killed):
++        _go(painted, script, v, tmp_path, ask, MONDAY)
++    assert painted["out"] == "paint-ask-missing" and painted["safe_wait"]["asked"] is True
++    assert _go(painted, script, v, tmp_path, ask, MONDAY + dt.timedelta(hours=3)) == "gives way" and ask.asked == 1
++
++
++def _sheet_answer():
++    return {"sheets": [{"id": "fig_ana", "kind": "figure", "of": "ana", "look": "Ana in red",
++                        "fields": [{"name": x, "text": x + " seen from the side"} for x in NAMES]}]}
++
++
++@pytest.mark.parametrize("kept", [True, False])
++def test_sheets_cut_short_by_a_killed_job_are_read_free_or_made_plain(painted, monkeypatch, tmp_path, kept):
++    script, v = _film()
++    script["painted"] = {"sheets": [], "fields": {}, "shots": [], "plans": []}
++    painted["painted_lost"] = ["ask-sheets"]
++    painted["id"] = f"SCAUDIT{int(kept)}"      # each case its own work folder: one must never read the other's kept answer
++    if kept:      # the answer reached the film's work folder before the job died
++        CW.Book(painted["id"]).get(PP.SHEETS_STEP, CW.Purse(painted["id"], spent=lambda e: 0, keep=0, stop=1e9), lambda: PP._norm_sheets(_sheet_answer()["sheets"]))
++    asked = []
++
++    class Stop(BaseException):
++        pass
++
++    def stop(*a, **k):
++        raise Stop()
++    from whatifs import paintbuy as PB
++    monkeypatch.setattr(PB, "sheet_ready", stop)
++    monkeypatch.setattr(PB, "buy_sheet", stop)
++    monkeypatch.setattr(CF, "_pays", lambda *a: None)
++    with pytest.raises(Stop):
++        PF.prepare(painted, script, v, str(tmp_path), ask=lambda *a, **k: asked.append(1))
++    ids = [s["id"] for s in script["painted"]["sheets"]]
++    assert not asked and (ids == ["fig_ana"] if kept else ids == ["plain figure ana", "plain place yard"])
++
++
++# ------------------------------------------------------------------ no other door for a safe shot
++def test_a_mend_never_takes_a_safe_shot(painted, monkeypatch):
++    script, v = _film()
++    script["painted"].update(shots=[_shot(i) for i in range(1, 15)], plans=[{} for _ in range(14)])
++    monkeypatch.setattr(CF, "_pays", lambda *a: None)
++    monkeypatch.setattr(PP, "shots", lambda *a, **k: [_shot(i, camera="lean", safe=True) for i in range(1, 15)])
++    assert PF.replan(painted, script, [2], v=v) == [] and painted["mend_not_taken"] == [3]
++
++
++def test_the_drawing_gate_ends_in_giving_way(painted):
++    with pytest.raises(CF.Waits):
++        PF._safe_stop(painted, "safe_draws", [3])
++    with pytest.raises(CF.GiveWay):
++        PF._safe_stop(painted, "safe_draws", [3])
++
++
++@pytest.mark.parametrize("where", ["_fits_redraw", "_viewer"])
++def test_a_mend_that_draws_safe_shots_is_not_swallowed(monkeypatch, painted, tmp_path, where):
++    from whatifs import viewer as VW
++    monkeypatch.setattr(PF, "is_painted", lambda s: True)
++    monkeypatch.setattr(CF, "_pays", lambda *a: None)
++    monkeypatch.setattr(CF, "_redraw_room", lambda *a: True)
++    monkeypatch.setattr(CF, "mend", lambda p, script, ev, wd: script["painted"].update(shots=["new"]))
++    monkeypatch.setattr(VW, "rounds", lambda: 2)
++    monkeypatch.setattr(PP, "fits_on", lambda: True)
++
++    def film(*a, **k):
++        raise CF.GiveWay("safe shots")
++    monkeypatch.setattr(PF, "film", film)
++    script = {"misfits": [{"row": 0, "why": "x"}], "painted": {"shots": [], "plans": []}, "rows": []}
++    with pytest.raises(CF.GiveWay):
++        if where == "_fits_redraw":
++            CF._fits_redraw(painted, script, {}, {"seconds": 500.0}, str(tmp_path), {})
++        else:
++            monkeypatch.setattr(VW, "on", lambda: True)
++            monkeypatch.setattr(CF, "_viewer_stage_mend", lambda *a: [], raising=False)
++            CF._viewer(painted, script, {"seconds": 500.0, "clock": []}, str(tmp_path),
++                       measure=lambda *a, **k: {"mend": [{"rows": [0], "why": "empty"}], "back": [], "lame": []})
++
++
++# ------------------------------------------------------------------ giving way
++def test_the_idea_goes_back_the_next_one_starts_and_one_line_is_sent(setting, monkeypatch):
++    from whatifs import notify as NT, setplan as SPL, storyshort as ST
++    now = dt.datetime(2026, 12, 29, 9, 0, tzinfo=UTC)
++    sent = []
++    monkeypatch.setattr(NT, "send", lambda kind, text, **k: sent.append((kind, text)))
++    monkeypatch.setattr(CF, "room", lambda now: True)
++
++    def film(p, wd, when, have=None):
++        raise CF.GiveWay("its pictures are not finished")
++    monkeypatch.setattr(CF, "make", film)
++    with time_machine.travel(now, tick=False):
++        for i, title in enumerate(("First Title", "Second Title")):
++            SPL._row(CF.IDEA, f"idea{i}", now + dt.timedelta(seconds=i), title=title, json=SPL._js({"title": title, "wish": "w", "state": "waiting"}))
++        first = CF.begin(now)
++        got = CF._film(now, True)
++        assert got["gave_way"] and got["id"] == first["id"]
++        assert [r["short_id"].split(":")[0] for r, _d in CF.papers() if r["id"] == first["id"]] == ["gaveway"]
++        assert [r["id"] for r, _d in CF.ideas(now)] == []                            # one waits for its film now, the other is back but not for today
++        assert CF.current()["idea"] == "idea1"
++        assert [r["id"] for r, _d in CF.ideas(now + dt.timedelta(days=1))] == ["idea0"]
++    assert len(sent) == 1 and "\n" not in sent[0][1] and "Title" not in sent[0][1]
++
++
++# ------------------------------------------------------------------ the second answer's merge (an M15 fault this count brought to light)
++def test_a_second_answer_that_gives_the_whole_list_again_stands_as_it_is():
++    from whatifs import paintform as PFo
++    s = lambda n, a, b, line: {"n": n, "t0": a, "t1": b, "lines": [line]}
++    first = [s(1, 0, 6, 1), s(2, 6, 12, 2), s(3, 12, 6, 2), s(4, 12, 18, 3)]      # one shot ends before it begins
++    assert PFo.merge_clock(first, copy.deepcopy(first)) == first
++    assert PFo.merge_clock(first, [s(3, 6, 12, 2)]) == [first[0], s(3, 6, 12, 2), first[3]]
++
++
++def test_a_second_answer_a_little_too_long_does_not_take_its_neighbour():
++    from whatifs import paintform as PFo
++    s = lambda n, a, b: {"n": n, "t0": a, "t1": b, "lines": [n]}
++    assert PFo.merge_clock([s(1, 0, 6), s(2, 6, 12), s(3, 12, 18)], [s(2, 6, 12.4)]) == [s(1, 0, 6), s(2, 6, 12.4), s(3, 12, 18)]
++
++
++def test_a_second_answer_numbered_afresh_takes_no_good_shot():
++    from whatifs import paintform as PFo
++    s = lambda n, a, b: {"n": n, "t0": a, "t1": b, "lines": [n]}
++    got = PFo.merge_clock([s(1, 0, 6), s(2, 6, 12), s(3, 12, 18)], [s(1, 12, 18)])
++    assert [(x["t0"], x["n"]) for x in got] == [(0, 1), (6, 2), (12, 1)]
++
++
++@pytest.mark.parametrize("gone", [CW.Away("503"), RuntimeError("connection reset")])
++def test_a_whole_film_of_missing_shots_is_asked_in_parts(setting, gone):
++    import re
++    setting("PAINTED_ON", "TRUE")
++    script, v = _film(90)
++    rows = PF.paper_shots(script, v)
++    old = [_shot(i, safe=True) for i in range(1, 91)]
++    asked = []
++
++    def ask(role, prompt, system="", max_tokens=0, episode=None, step=""):
++        ns = [int(n) for n in re.findall(r"shot (\d+): line", prompt)]
++        asked.append(len(ns))
++        if len(asked) == 3:
++            raise gone
++        return {"shots": [_shot(n) for n in ns]}
++    got = PP.shots_missing(rows, script["painted"]["sheets"], old, list(range(90)), None, ask, clock=v["clock"])
++    assert asked == [PP.PART_LINES, PP.PART_LINES, 10] and sorted(got) == list(range(80))      # what was answered is kept
++
++
++# ------------------------------------------------------------------ a shot that cannot be planned is safe, and is counted
++def _unplannable(monkeypatch):
++    real = PP.plan
++
++    def plan(shot, files, sheets_list=None):
++        if shot.get("broken"):
++            raise ValueError("cannot be planned")
++        return real(shot, files, sheets_list)
++    monkeypatch.setattr(PP, "plan", plan)
++
++
++def test_a_shot_that_cannot_be_planned_is_counted_though_its_line_speaks(painted, monkeypatch, tmp_path):
++    _unplannable(monkeypatch)
++    script, v = _film()
++    monkeypatch.setattr(PP, "shots", lambda *a, **k: [_shot(i, broken=True) if i == 2 else _shot(i) for i in range(1, 15)])
++    assert _go(painted, script, v, tmp_path, None, FRIDAY) == "waits" and script["painted"]["safe"] == [1]
++
++
++def test_a_mend_whose_new_shot_cannot_be_planned_is_not_taken(painted, monkeypatch):
++    _unplannable(monkeypatch)
++    script, v = _film()
++    script["painted"].update(shots=[_shot(i) for i in range(1, 15)], plans=[{} for _ in range(14)])
++    monkeypatch.setattr(CF, "_pays", lambda *a: None)
++    monkeypatch.setattr(PP, "shots", lambda *a, **k: [_shot(i, camera="lean", broken=True) for i in range(1, 15)])
++    assert PF.replan(painted, script, [2], v=v) == [] and script["painted"]["plans"][2] == {}
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 9806f1cb..d43e82b5 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -38,6 +38,8 @@ COVER_WAIT_H = 24                # a cover that cannot be read is waited for so
+ Held, Waits = SF.Held, SF.Waits
+ class DoorNo(Held): """The door's judge said no: its own card told him (publicdoor), so no second one is sent."""
+ class NotReady(DoorNo): """A paper that breaks the film's laws after its repairs: the next idea is taken, nobody is told."""
++class GiveWay(Held): """A painted film whose pictures cannot be finished: its idea goes back on the list, the next one starts, he hears one line."""
++class SafeWait(Waits): """Too many safe shots: the film waits, and nothing is bought for it meanwhile."""
+ 
+ 
+ # ------------------------------------------------------------------ the rows of tab Stories
+@@ -45,11 +47,11 @@ def _js(r):
+     try: d = json.loads(r.get("json") or "{}"); return d if isinstance(d, dict) else {}
+     except (TypeError, ValueError): return {}
+ 
+-def ideas():
+-    """[(row, its json)] of the ideas that wait, the oldest first; one that a paper names already is taken."""
+-    named = {d.get("idea") for r, d in papers() if not str(r.get("short_id") or "").startswith("broken")}
+-    out = [(r, _js(r)) for r in ST.rows(IDEA)]
+-    return sorted([(r, d) for r, d in out if d.get("state") == "waiting" and r.get("id") not in named and str(d.get("title") or "").strip()],
++def ideas(now=None):
++    """[(row, its json)] of the ideas that wait, the oldest first; one that a paper names already is taken. One whose film gave way today waits for tomorrow."""
++    named = {d.get("idea") for r, d in papers() if not str(r.get("short_id") or "").startswith(("broken", "gaveway"))}
++    out = [(r, _js(r)) for r in ST.rows(IDEA)]; today = iso(now or now_utc())[:10]
++    return sorted([(r, d) for r, d in out if d.get("state") == "waiting" and r.get("id") not in named and str(d.get("title") or "").strip() and d.get("gave_way") != today],
+                   key=lambda x: (0 if x[1].get("first") else 1, str(x[0].get("ts") or "")))
+ 
+ def papers(): return [(r, _js(r)) for r in ST.rows(PAPER)]
+@@ -74,7 +76,7 @@ def begin(now):
+     if r: r.update(step="voice", begun=iso(now)); _keep(r, now); return r
+     r = next((d for d in _ordered()), None)
+     if r: r.update(step="script", begun=iso(now), stock=True); r.pop("picked", None); _keep(r, now); return r
+-    while not _refused_row(now) and (w := ideas()):
++    while not _refused_row(now) and (w := ideas(now)):
+         p = _paper(w, now); _keep(p, now)
+         if _first(p, now): _take(w[0], now, p["id"]); return p
+     return None
+@@ -1769,6 +1771,20 @@ def _dropped(p, how, now):
+     if row: SPL._row(IDEA, row["id"], now, json=SPL._js(dict(_js(row), state="waiting")))
+ 
+ 
++def _give_way(p, why, now):
++    """The film's paper is closed, its idea goes back to the end of the list (not taken again today), the next one starts at once, he hears one line."""
++    from whatifs import notify as NT
++    _close(p, f"gaveway: {why}", now); log(f"comic film {p['id']}: it gives way: {why}", "WARN", p["id"])
++    row = next((r for r in ST.rows(IDEA) if r.get("id") == p.get("idea")), None)
++    if row: SPL._row(IDEA, row["id"], now, ts=iso(now), json=SPL._js(dict(_js(row), state="waiting", first=False, gave_way=iso(now)[:10])))
++    try: NT.send("slot_skipped", "A long film gave way: its pictures could not be finished. Its idea is back on the list and the next one starts.", episode=p["id"], dedupe_key=f"comic_gaveway|{p['id']}")
++    except Exception as x: log(f"the line about the comic film was not sent: {scrub(x)[:120]}", "WARN")
++    try:
++        if room(now): begin(now)
++    except Exception as x: log(f"comic films: the next film could not be begun yet ({scrub(x)[:120]}): the next job begins it", "WARN")
++    return {"ok": False, "why": why, "id": p["id"], "gave_way": True}
++
++
+ # ------------------------------------------------------------------ one film, step by step
+ def _whole_look(p, script):
+     """27 Dec 2026: before any voice or picture is bought, the whole look's page goes to the film's log as one block; a floor missed by more than half is told in one plain line naming the part."""
+@@ -1934,6 +1950,7 @@ def _fits_redraw(p, script, ev, v, wd, rec):
+         SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"], "heard": made.get("heard", ""), "of": _of(p)})
+         log(f"comic film {p['id']}: its misfits were redrawn: " + "; ".join(str(m.get("why") or "") for m in mis)[:240], "INFO", p["id"])
+         return rec, made
++    except (GiveWay, SafeWait): raise
+     except Exception as x:
+         log(f"comic film {p['id']}: its misfits were not redrawn ({scrub(x)[:140]}): the film goes on", "WARN", p["id"])
+         return rec, None
+@@ -2015,6 +2032,7 @@ def _viewer(p, script, v, wd, measure=None, ask=None):
+             only = set(i for i in ev_rows if isinstance(i, int))
+             only |= {i for m in got.get("mend") or [] for i in m.get("rows") or [] if isinstance(i, int)}
+             left, back = [x for x in left if x.get("row") not in only], []
++    except (GiveWay, SafeWait): raise
+     except Exception as x:
+         log(f"comic film {p['id']}: the viewer was not finished ({scrub(x)[:140]}): the film goes on", "WARN", p["id"])
+     tells = _tells_record(p, script, back)
+@@ -3195,6 +3213,7 @@ def _film(now, private):
+             from whatifs import sellers as SL
+             if isinstance(x, SL.PictureLater): p["pic_since"] = iso(now)
+         _keep(p, now); return {"ok": False, "waits": str(x), "id": p["id"]}
++    except GiveWay as x: return _give_way(p, scrub(x)[:160], now)
+     except DoorNo as x: _close(p, f"none: {x}", now); return {"ok": False, "why": str(x), "id": p["id"]}
+     except Held as x:
+         if str(x).startswith("money") and S("PAINTED_ON", bool) and not p.get("painted_fallback") and not _had(p["id"]):      # refused before anything was paid: no idea is burnt by a price
+diff --git a/whatifs/paintfilm.py b/whatifs/paintfilm.py
+index 74c3df55..4a92cca0 100644
+--- a/whatifs/paintfilm.py
++++ b/whatifs/paintfilm.py
+@@ -1,7 +1,8 @@
+ """A LONG FILM MADE OF PAINTINGS: a finished script and its clock become painter sheets, painted shots and silent.mp4 by paintshot, shared over the machines like the stage's scenes. See docs/CURRENT/SYSTEM.md."""
+ from __future__ import annotations
+ 
+-import contextlib, copy, hashlib, json, math, multiprocessing as _mp, os, re, shutil, subprocess, tempfile
++import contextlib
++import datetime as dt, copy, hashlib, json, math, multiprocessing as _mp, os, re, shutil, subprocess, tempfile
+ 
+ from whatifs.core import S, log, scrub
+ 
+@@ -541,18 +542,19 @@ def _safe_plan(row, files, sheets, dur, fps):
+ 
+ def _plan_for(row, shot, files, sheets, dur, fps):
+     from whatifs import paintplan as PP
++    own = shot      # the film's own shot: a safe mark lands on it, never on the copy that carries the row's words
+     try:
+         if PP.cause_on() and isinstance(shot, dict) and row.get("say") and "say" not in shot:
+             shot = dict(shot, say=row.get("say"))
+         return _mark_mouth(_adjust(PP.plan(shot, files, list(sheets or ())), dur, fps, shot), files)
+     except Exception as e:
+         log(f"a painted shot could not be planned ({scrub(e)[:100]}): the safe shot is drawn", "WARN")
+-        if isinstance(shot, dict):
+-            shot["safe"] = True
++        if isinstance(own, dict):
++            own["safe"] = True
+         return _safe_plan(row, files, sheets, dur, fps)
+ 
+ 
+-SAFE_OPEN_S, SAFE_MOST, SAFE_VISITS = 30.0, 3, 2      # a stand-in in the opening, more than three in a film or two side by side: made once more, then held
++SAFE_OPEN_S, SAFE_ONE_IN, SAFE_VISITS, SAFE_DAYS = 30.0, 12, 2, 3      # a film goes on with at most one safe shot in twelve, none in the opening, none side by side
+ STAND_NEARER = 1.35
+ 
+ 
+@@ -629,75 +631,130 @@ def _stand_ins(script, v):
+ 
+ 
+ def _mark_safe(painted):
+-    """The shots that are safe substitutes, by number in painted["safe"]; the mark is taken off the shot. painted["noted"]: those the planner's
+-    answer cost (M15), a note that never holds the film."""
+-    bad, noted = set(painted.get("safe") or ()), set(painted.get("noted") or ())
++    """The shots that are safe substitutes, by number in painted["safe"]; the mark is taken off the shot."""
++    bad = set(painted.get("safe") or ())
+     for i, s in enumerate(painted.get("shots") or ()):
+-        if isinstance(s, dict) and s.pop("noted", False):
+-            noted.add(i)
+         if isinstance(s, dict) and s.pop("safe", False):
+             bad.add(i)
+     painted["safe"] = sorted(bad)
+-    if noted:
+-        painted["noted"] = sorted(noted)
+-
+-
+-def _gated(painted):
+-    """The safe shots that may hold a film back: not those the form or a law of an answer cost."""
+-    return [i for i in painted.get("safe") or [] if i not in set(painted.get("noted") or ())]
+ 
+ 
+ def _safe_unfinished(script, v, bad):
++    """Too many safe shots for a film: over one in SAFE_ONE_IN, one in the first SAFE_OPEN_S seconds, or two side by side."""
+     times = shot_times(script, v)
+-    return len(bad) > SAFE_MOST or any(i + 1 in bad for i in bad) or any(i < len(times) and times[i][0] < SAFE_OPEN_S for i in bad)
++    n = len(((script or {}).get("painted") or {}).get("shots") or ()) or len(times)
++    return len(bad) * SAFE_ONE_IN > n or any(i + 1 in bad for i in bad) or any(i < len(times) and times[i][0] < SAFE_OPEN_S for i in bad)
++
++
++def _safe_what(bad):
++    return f"{len(bad)} safe shot(s) in place of painted ones, shot {min(bad) + 1} first"
+ 
+ 
+ def _safe_stop(p, key, bad):
+-    """One more visit, then the film is held (one card, never posted)."""
++    """The drawing's own gate: one more visit, then the film gives way."""
+     from whatifs import comicfilm as CF
+     p[key] = int(p.get(key) or 0) + 1
+-    what = f"{len(bad)} safe shot(s) in place of painted ones, shot {min(bad) + 1} first"
+     if p[key] >= SAFE_VISITS:
+-        raise CF.Held(f"its pictures are not finished after {SAFE_VISITS} visits: {what}")
+-    raise CF.Waits(f"painted shots not finished ({what}): made once more on the next visit")
++        raise CF.GiveWay(f"its pictures are not finished after {SAFE_VISITS} visits: {_safe_what(bad)}")
++    raise CF.SafeWait(f"painted shots not finished ({_safe_what(bad)}): made once more on the next visit")
++
++
++def _next_working_day(now):
++    """00:00 in India of the next Monday to Friday, as a UTC time."""
++    from whatifs.touches import IST
++    day = (now + IST).date() + dt.timedelta(days=1)
++    while day.weekday() >= 5:
++        day += dt.timedelta(days=1)
++    return dt.datetime.combine(day, dt.time(0), dt.timezone.utc) - IST
++
++
++def _days_since(at, now):
++    from whatifs.core import parse_iso
++    from whatifs.touches import IST
++    return ((now + IST).date() - (parse_iso(at) + IST).date()).days
++
++
++def _safe_wait(p, until, why):
++    from whatifs import comicfilm as CF
++    from whatifs.core import iso
++    p["after"] = iso(until)
++    CF._keep(p)
++    raise CF.SafeWait(why)
+ 
+ 
+ def _safe_gate(p, script, v, wd):
++    """After both tries the safe shots are counted. Too many: the missing ones are asked once more on the next working day (_ask_missing); where
++    that ask has been made already, the film gives way."""
++    from whatifs import comicfilm as CF
++    from whatifs.core import iso, now_utc, parse_iso
+     painted = script["painted"]
+-    bad = _gated(painted)
++    bad = painted.get("safe") or []
+     if not bad or not _safe_unfinished(script, v, bad):
+         return
+     painted["plans"] = []
+     _dump(p, script, wd)
+-    _safe_stop(p, "safe_plans", bad)
++    wait = p.setdefault("safe_wait", {})
++    if wait.get("asked"):
++        raise CF.GiveWay(f"its pictures are not finished after the second ask: {_safe_what(bad)}")
++    if not wait.get("since"):
++        wait.update(since=iso(now_utc()), next=iso(_next_working_day(now_utc())))
++    _safe_wait(p, parse_iso(wait["next"]), f"painted shots not finished ({_safe_what(bad)}): the missing ones are asked once more on the next working day")
++
+ 
++def _not_yet(p):
++    """While the film waits for its working day nothing is asked and nothing is bought."""
++    from whatifs.core import now_utc, parse_iso
++    wait = p.get("safe_wait") or {}
++    if wait.get("since") and not wait.get("asked") and now_utc() < parse_iso(wait["next"]):
++        _safe_wait(p, parse_iso(wait["next"]), "painted shots not finished: the missing ones are asked on the next working day")
+ 
+-def _shots_again(p, script, wd, paper, ready, clock, ask, notes):
++
++def _ask_missing(p, script, wd, paper, ready, clock, ask, notes):
++    """The one later ask, for the missing shots alone, inside the film's purse; never later than SAFE_DAYS after the first count. Money or a silent
++    service waits inside those days only. A job killed in it leaves it asked: unreadable."""
+     from whatifs import comicfilm as CF, paintplan as PP
++    from whatifs.core import now_utc
+     painted = script["painted"]
+-    old = painted["shots"]
+-    if not _safe_unfinished(script, {"clock": clock} if clock is not None else None, _gated(painted)):
++    wait = p.get("safe_wait") or {}
++    if not wait.get("since") or wait.get("asked") or not painted.get("safe"):
+         return
++    now = now_utc()
++    days = _days_since(wait["since"], now)
++    if days > SAFE_DAYS:
++        raise CF.GiveWay(f"its pictures are not finished after {SAFE_DAYS} days: {_safe_what(painted['safe'])}")
++    wait["asked"] = True
++    CF._sent(p, "paint-ask-missing")
+     try:
+-        new = PP.shots(paper, ready, _ask_purse(p), ask, clock=clock, notes=notes)
+-    except CF.Waits:
+-        raise
++        with _booked_as(PP.SHOTS_STEP):
++            got = PP.shots_missing(paper, ready, painted["shots"], painted["safe"], _ask_purse(p), ask, clock=clock, notes=notes)
+     except Exception as e:
++        wait["asked"] = False
++        CF._back_in(p)
+         log(f"comic film {p['id']}: its missing shots could not be asked ({scrub(e)[:100]})", "WARN", p["id"])
+-        return
+-    left = []
+-    for i in painted["safe"]:
+-        cand = None
+-        if i < len(old):
+-            want = set(_shot_line_idxs(old[i], i, len(paper)))
+-            cand = _only_shot(old, new, i, want, len(paper)) or next((s for s in new or () if isinstance(s, dict) and (s.get("t0"), s.get("t1")) == (old[i].get("t0"), old[i].get("t1"))
+-                                                                  and set(_shot_line_idxs(s, i, len(paper))) == want), None)
+-        if cand is None or cand.get("safe"):
+-            left.append(i)
+-        else:
+-            old[i] = dict(cand, n=old[i].get("n", i + 1))
+-    painted["safe"] = left
++        if days >= SAFE_DAYS:
++            raise CF.GiveWay(f"its missing shots could not be asked in {SAFE_DAYS} days: {scrub(e)[:100]}")
++        money = str(e).startswith("money")
++        _safe_wait(p, now + dt.timedelta(hours=CF.REST_H if money else CF.ORDER_REST_H), f"{'money: ' if money else ''}its missing shots could not be asked: the next visit")
++    for i, shot in got.items():
++        painted["shots"][i] = shot
++    painted["safe"] = [i for i in painted["safe"] if i not in got]
+     _dump(p, script, wd)
++    CF._back_in(p)
++
++
++def _sheets_of_a_killed_job(p, paper, ask, notes, power):
++    """The sheet ask of a killed job is read where that costs nothing (its kept result, an order that left); else it counts as unreadable and code
++    makes the plain list. Nothing is bought here."""
++    from whatifs import comicwrite as CW, models as M, paintplan as PP
++    free = CW.Purse(p["id"], spent=lambda ep: 0.0, keep=0.0, stop=-1.0)
++    try:
++        with CW.half_price(p["id"], urgent=False, may_spend=False):
++            return PP.sheets(paper, free, ask, book=CW.Book(str(p["id"])), notes=notes, power=power)
++    except M.BatchLater:
++        raise
++    except Exception as e:
++        log(f"comic film {p['id']}: the killed job's sheet answer is not there ({scrub(e)[:100]}): the plain list is taken", "WARN", p["id"])
++        return PP.unread_sheets(paper)
+ 
+ 
+ def _main_being(paper):
+@@ -804,6 +861,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+         CF._back_in(p)
+     paper = paper_shots(script, v)
+     clock = _clock_of(v)
++    _not_yet(p)
+     lost = set(str(x) for x in (p.get("painted_lost") or ()))
+     from whatifs import masters as MA
+     cache = painted.get("masters") if isinstance(painted.get("masters"), dict) else {}
+@@ -811,9 +869,12 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+     if MA.on() and not painted.get("sheets"):
+         _ask_masters(p, script, v, wd, ("acting", "light"), lambda craft: MA.acting(paper, _purse(p, "voice"), ask) if craft == "acting" else MA.light(script, paper, _purse(p, "voice"), ask))
+     master_notes = {"acting": cache.get("acting"), "light": cache.get("light")}
++    if not painted.get("sheets") and "ask-sheets" in lost:
++        from whatifs import comicwrite as CW
++        spine = script.get("paper") if isinstance(script.get("paper"), dict) else {}
++        painted["sheets"] = [dict(s) for s in _sheets_of_a_killed_job(p, paper, ask, master_notes, CW.is_power(spine) is True) or ()]
++        _dump(p, script, wd)
+     if not painted.get("sheets"):
+-        if "ask-sheets" in lost:
+-            return _fallback(p, script, wd, "its painter sheets were asked by a job that was killed: they are not asked again")
+         CF._sent(p, "paint-ask-sheets")
+         try:
+             from whatifs import comicwrite as CW, models as M
+@@ -1106,8 +1167,8 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
+         painted["shots"] = [dict(s) if isinstance(s, dict) else s for s in shots or ()]
+         _dump(p, script, wd)      # the paid shots are kept before any plan is made: a killed job asks them once
+         CF._back_in(p)
+-    elif painted.get("safe"):      # the next visit: only the missing shots are taken from a new answer
+-        _shots_again(p, script, wd, paper, ready, clock, ask, master_notes)
++    elif painted.get("safe"):      # the next working day: the missing shots alone are asked once more
++        _ask_missing(p, script, wd, paper, ready, clock, ask, master_notes)
+     _mark_safe(painted)
+     _stand_ins(script, v)
+     _safe_gate(p, script, v, wd)
+@@ -1194,7 +1255,7 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None):
+                          and set(_shot_line_idxs(s, si, len(paper_all))) == want), None)
+             if cand is None:      # the writer moved a bound: the one new shot of these lines takes the one old shot's times
+                 cand = _only_shot(old_shots, new, si, want, len(paper_all))
+-            if cand is None:
++            if cand is None or cand.get("safe"):      # a mend never puts a safe shot into a finished film
+                 log(f"comic film {p['id']}: mend not taken: shot {si + 1}", "WARN", p["id"])
+                 p.setdefault("mend_not_taken", []).append(si + 1)
+             else:
+@@ -1205,7 +1266,7 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None):
+         for si, cand in matched:
+             dur = float(times[si][1] - times[si][0]) if si < len(times) else float(cand.get("secs") or 2.0)
+             plan = _plan_for(_row_for_shot(script, paper_all, si), cand, files, sheets, dur, fps)
+-            if plan is None:
++            if plan is None or cand.get("safe"):
+                 continue
+             plans = painted.setdefault("plans", [])
+             while len(plans) <= si:
+@@ -1234,11 +1295,11 @@ def replan(p, script, idxs, words=(), v=None, wd=None, ask=None):
+         if j >= len(todo) or not isinstance(shot, dict):
+             continue
+         i = todo[j]
+-        if shot.get("n") not in (None, i + 1):
++        if shot.get("n") not in (None, i + 1) or shot.get("safe"):      # a mend never puts a safe shot into a finished film
+             continue
+         dur = float(times[i][1] - times[i][0]) if i < len(times) else float(shot.get("secs") or 2.0)
+         plan = _plan_for(paper_all[i], shot, files, sheets, dur, fps)
+-        if plan is None:
++        if plan is None or shot.get("safe"):
+             continue
+         plans = painted.setdefault("plans", [])
+         while len(plans) <= i:
+@@ -1646,7 +1707,7 @@ def film(p, script, v, wd, share=None, store=True, kept=None):
+     with open(lst, "w", encoding="utf-8", newline="\n") as f:
+         f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in paths))
+     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy", "-an", "-movflags", "+faststart", out], check=True, timeout=900)
+-    bad = sorted(set(safe_shots) | set(_gated(script.get("painted") or {}))) if safe_shots else []
++    bad = sorted(set(safe_shots) | set((script.get("painted") or {}).get("safe") or ())) if safe_shots else []
+     if p and bad and _safe_unfinished(script, v, bad):
+         _safe_stop(p, "safe_draws", bad)
+     if p and safe_shots:
+diff --git a/whatifs/paintform.py b/whatifs/paintform.py
+index 1c28195c..f0ecda35 100644
+--- a/whatifs/paintform.py
++++ b/whatifs/paintform.py
+@@ -586,9 +586,14 @@ def settle_shots(shots, sheets_list, row_of, line_path=False):
+ 
+ 
+ def merge_clock(first, second):
+-    """The second answer holds the wrong shots alone: each takes the place of the shots over its own seconds."""
++    """The second answer holds the wrong shots alone: each takes the place of the shot of its number and of those it covers by more than half.
++    An answer that gives every number again is the whole list and stands as it is."""
++    named = {s.get("n") for s in second}
++    if {s.get("n") for s in first} <= named: return list(second)
+     spans = [(float(s["t0"]), float(s["t1"])) for s in second]
+-    kept = [s for s in first if not any(min(float(s["t1"]), b) - max(float(s["t0"]), a) > .05 for a, b in spans)]
++    covered = lambda s: sum(max(0.0, min(float(s["t1"]), b) - max(float(s["t0"]), a)) for a, b in spans) > .5 * max(.0, float(s["t1"]) - float(s["t0"]))
++    same = lambda s: s.get("n") in named and (float(s["t1"]) <= float(s["t0"]) or any(min(float(s["t1"]), b) - max(float(s["t0"]), a) > 0 for a, b in spans))
++    kept = [s for s in first if not (same(s) or covered(s))]
+     return sorted(kept + list(second), key=lambda s: (float(s["t0"]), float(s["t1"])))
+ 
+ 
+diff --git a/whatifs/paintplan.py b/whatifs/paintplan.py
+index dd63b9e9..61a59594 100644
+--- a/whatifs/paintplan.py
++++ b/whatifs/paintplan.py
+@@ -2350,7 +2350,7 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
+                     safe = _safe_clock_shot(g, rows, times, sheets_list,
+                                             follows_order=any(rows[i].get("n") in orders for i in g["lines"]),
+                                             act=bool(act_named), face=bool(face_named))
+-                    kept.append(dict(safe, noted=True))      # M15: the answer cost this shot: a note, it never holds the film
++                    kept.append(safe)
+                 kept = _close_up(kept)
+                 for j, s in enumerate(kept): s["n"] = n_start + j
+                 out += kept
+@@ -2358,7 +2358,7 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
+                 orders = _order_ns(rows); kept = []
+                 for g in part:
+                     safe = _safe_clock_shot(g, rows, times, sheets_list, follows_order=any(rows[i].get("n") in orders for i in g["lines"]))
+-                    safe["n"] = n_start + len(kept); kept.append(dict(safe, noted=True) if money.answered else safe)      # an unreadable answer is a note; no answer is not
++                    safe["n"] = n_start + len(kept); kept.append(safe)
+                 out += kept
+         out = mend_known(out, unknown=True)
+         _log_cam_mend(mends)
+@@ -2366,6 +2366,66 @@ def _shots_clock(paper, sheets_list, clock, purse=None, ask=None, book=None, not
+     return book.get(SHOTS_STEP, purse, make) if book else make()
+ 
+ 
++def shots_missing(paper, sheets_list, shots_list, missing, purse=None, ask=None, clock=None, notes=None):
++    """M15b: the shots at the places missing, asked alone with the plain list of what is missing, once (at most PART_LINES in one ask, as the
++    first time). {place: shot} of those that can be drawn; an answer that cannot be read gives none. Money or a silent service raises where
++    nothing was answered yet; later it keeps what was."""
++    rows = _paper_shots(paper); purse = _purse(purse); ask = ask or CW._door
++    missing = [i for i in missing if 0 <= i < len(shots_list)]
++    out = {}
++    for k in range(0, len(missing) if on() else 0, PART_LINES):
++        try: out.update(_missing_part(rows, sheets_list, shots_list, missing[k:k + PART_LINES], purse, ask, clock, notes))
++        except RuntimeError as e:      # money or a service (Held and Away are both of this kind): what is answered and paid stays
++            if not out: raise
++            log(f"painted shots: the next part of the missing ones was not asked ({scrub(e)[:120]})", "WARN"); break
++    return out
++
++
++def _missing_part(rows, sheets_list, shots_list, missing, purse, ask, clock, notes):
++    from whatifs import models as M, paintform as PF
++    times = _line_times(rows, clock) if clock is not None else []
++    lines_of = lambda s: [x - 1 for x in s.get("lines") or [s.get("n")] if isinstance(x, int) and 0 < x <= len(rows)]
++    idxs = sorted({k for i in missing for k in lines_of(shots_list[i])})
++    told = [dict(rows[k], line=k + 1, **({"t0": times[k][0], "t1": times[k][1]} if times else {})) for k in idxs]
++    listed = [f"shot {shots_list[i].get('n')}: line {', '.join(str(k + 1) for k in lines_of(shots_list[i]))}" + (f", t0 {shots_list[i]['t0']:g} to t1 {shots_list[i]['t1']:g}" if times else "") for i in missing]
++    system = _clock_system(sheets_list, notes) if times else shots_system(sheets_list, notes)
++    prompt = ("THE SCRIPT LINES NEEDED, WITH THEIR TIMES\n" + json.dumps(told) + "\nTHE SHEETS\n" + json.dumps(sheets_list or [])
++              + "\nTHE MISSING SHOTS (these alone could not be made. Give back ONLY these, each whole with its own n" + (", lines, t0 and t1" if times else "")
++              + ", acting, with fields of THE SHEETS):\n" + "\n".join(listed))
++    try:
++        r = _PaintPurse(purse).call(ask, SHOTS_STEP, system, prompt)
++        if r is None: return {}
++        d = CW._json(r)
++        got = _read_clock_shots(d, rows, times, idxs, shots_list[missing[0]].get("n") or 1, sheets_list) if times else _read_shots(d, rows, sheets_list)
++    except (M.Truncated, ValueError, KeyError, TypeError, AttributeError, IndexError) as e:
++        log(f"painted shots: the answer for the missing ones could not be read ({scrub(e)[:120]})", "WARN")
++        return {}
++    out = {}
++    for i in missing:
++        old = shots_list[i]
++        if times:
++            over = lambda s: min(float(s["t1"]), float(old["t1"])) - max(float(s["t0"]), float(old["t0"]))
++            cand = max((s for s in got if over(s) > .5 * (float(old["t1"]) - float(old["t0"]))), key=over, default=None)
++            if cand is None: continue
++            cand = dict(_stretch(cand, float(old["t0"]), float(old["t1"])), lines=old.get("lines"), n=old.get("n"))
++        else:
++            cand = next((s for s in got if s.get("n") == old.get("n")), None)
++            if cand is None: continue
++        full = [dict(s) for s in shots_list]; full[i] = cand
++        full = PF.settle_shots(full, sheets_list, lambda x: rows[lines_of(x)[0]] if lines_of(x) else {}, line_path=not times)
++        full, _msgs = _mend_cameras(full, by_time=bool(times), include_unknown=True)
++        faults = clock_shot_faults(full, rows, times, sheets_list, with_look=False) if times else shot_faults(full, rows, sheets_list)
++        if any(f.startswith(f"shot {old.get('n')}:") and not (taste(f) if times else _is_note(f) or CAUSE_NOTE in f or "force layer" in f) and "is covered by no shot" not in f for f in faults):
++            log(f"painted shots: the new shot {old.get('n')} still cannot be drawn", "WARN"); continue
++        out[i] = full[i]
++    return out
++
++
++def unread_sheets(paper):
++    """The painter's list code makes where the planner's answer cannot be had at all."""
++    return _read_sheets({"sheets": []}, paper, last=True)
++
++
+ def prices(n_lines=150, paper=None, sheets_list=None):
+     """The asks' prices in rupees for a film: the usual and the most of the sheets ask and of the shots asks, the shots asked in parts of 40 lines (the last two shots of a part shown to the next)."""
+     rows = _paper_shots(paper) if paper is not None else [
+@@ -2449,7 +2509,7 @@ def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes
+         try: first = ask_once(prompt)
+         except CW.Held as e:
+             if str(e).startswith("money:"): raise
+-            return finish([dict(_safe_shot(r, sheets_list), **({"noted": True} if money.answered else {})) for r in rows])
++            return finish([_safe_shot(r, sheets_list) for r in rows])
+         first = mend_known(first)
+         faults = line_faults(first)
+         if faults:
+@@ -2467,7 +2527,7 @@ def shots(paper, sheets_list, purse=None, ask=None, book=None, clock=None, notes
+         for i, r in enumerate(rows):
+             s = by.get(r["n"])
+             if s is None or r["n"] in bad:
+-                out.append(dict(_safe_shot(r, sheets_list, s.get("secs") if s else None, follows_order=(i > 0 and rows[i - 1]["n"] in orders)), noted=True)); continue
++                out.append(_safe_shot(r, sheets_list, s.get("secs") if s else None, follows_order=(i > 0 and rows[i - 1]["n"] in orders))); continue
+             s = dict(s); s["words"] = _speaker(r); s["secs"] = float(s["secs"]); out.append(s)
+         return finish(out)
+     return _from_acting(book.get(SHOTS_STEP, purse, make) if book else make(), notes)
