@@ -716,8 +716,10 @@ def run(now=None, by_hand=False):
 
 def start(now=None):
     """The tick: one job of special.yml when something is due, never while he is paused, GAP_H apart (the workflow holds these jobs in a queue of their own). True when started."""
-    from whatifs import builds as BLD, manage as MG
+    from whatifs import builds as BLD, manage as MG, notify as NT, publicdoor as DOOR
     now = now or now_utc(); last = parse_iso(S("SET_LAST_DISPATCH"))
+    if S("COMIC_ON", bool) and not MG.paused() and (said := DOOR.youtube_refuses()) and said != DOOR.YOUTUBE_MUTE:
+        NT.send("uploads_private", DOOR.YOUTUBE_LINE.format(said=said), tier="now", urgent=True, default="no new film is started; the pipeline asks YouTube again at every check", dedupe_key=DOOR.YOUTUBE_KEY)
     if not (S("SET_ON", bool) or S("COMIC_ON", bool) or S("SCENE_ON", bool) or str(S("LONG_ALONE") or "").strip()) or MG.paused() or (last and (now - last).total_seconds() < GAP_H * 3600) or not due(now): return False
     if not BLD.dispatch("special.yml", {"kind": "set"}): return False
     set_setting("SET_LAST_DISPATCH", iso(now)); return True

@@ -784,7 +784,10 @@ def speak(p, lines, wd, people=(), now=None):
                     raise V.NewVoiceOnce("the voice piece lacks a spoken line or its word times")
             except V.NewVoiceOnce as e:
                 _back_in(p); fault = STW.account_fault(e)
-                if fault != "money": _away(p, "voice", f"The comic film '{p['title']}' waits at voice piece {k + 1}: the voice seller did not answer ({scrub(e)[:120]}). Paid pieces are kept and it goes on by itself.", now, at_once=fault == "key")
+                if fault == "money":
+                    if not STW.tell_account("fal", e): _away(p, "voice", f"The comic film '{p['title']}' waits at voice piece {k + 1}: the voice seller balance ran out ({scrub(e)[:120]}). Paid pieces are kept and it goes on once topped up.", now, at_once=True)
+                else:
+                    _away(p, "voice", f"The comic film '{p['title']}' waits at voice piece {k + 1}: the voice seller did not answer ({scrub(e)[:120]}). Paid pieces are kept and it goes on by itself.", now, at_once=fault == "key")
                 raise Waits(f"the voice seller did not answer ({scrub(e)[:120]}): next job resumes from piece {k + 1}")
             x, r = sf.read(v["wav"], dtype="float32"); x = x if x.ndim == 1 else x.mean(1); size = int(round(v["seconds"] * r)); sf.write(wav, np.pad(x[:size], (0, max(0, size - len(x)))), r)
             with open(js, "w", encoding="utf-8", newline="\n") as f: json.dump({"seconds": v["seconds"], "units": v["timeline"]["units"]}, f)
@@ -1397,7 +1400,7 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
     how = comicwrite.half_price's words (the paper is written ahead: Claude's steps may be ordered at half price, models.BatchLater = one is out); None = somebody waits: the full price, after an order
     that is out was read or cancelled."""
     from whatifs import comicwrite as CW, models as M
-    p["ahead"] = bool(how and not how.get("urgent", False) and not _credit_ep({"ep": ep}))      # written ahead on the month's money: its Claude steps at half price; due at once or on the credit at full
+    p["ahead"] = bool(((how and not how.get("urgent", False)) or (how is None and p.get("ahead") and CW.half_on())) and not _credit_ep({"ep": ep}))      # written ahead on the month's money: its Claude steps at half price; due at once or on the credit at full
     tries = (1, 1) if points else CW.CREDIT_TRIES if ep else _two_plots(p); own = not ep; ep = ep or p["id"]; at = lambda n: os.path.join(wd, n); p.setdefault("law", CW.law_marks())
     f = p.get("flags") or {}; log(f"comic film {p['id']}: its plan before the script, at usual prices: " + ", ".join(f"{k} Rs {v:.0f}" for k, v in plan_inr(None, f.get("no8"), pictures_most(p)).items()), "INFO", p["id"]); wk = at("write"); os.makedirs(wk, exist_ok=True); kept = {n for n in os.listdir(wk) if n.endswith(".json")} if "write" in have else set()
     def keep_book(again=False):
@@ -1408,7 +1411,7 @@ def _write(p, wd, have, ep=None, ask=None, points=(), now=None, how=None, closed
         keep_book(); _sent(p, f"write:{_book_n(wk)}"); return _had(ep)
     was_save = CW.Book._on_save; CW.Book._on_save = keep_book
     try:
-        with _no8((p.get("flags") or {}).get("no8")), CW.half_price(p["id"], **(how or {"urgent": True})): w = CW.finish(closed, ep, ask=ask, spent=spent, keep=rest_inr(p, "voice"), stop=stop(p, ""), work=wk) if closed else CW.run(dict(p["plan"], next=p.get("next") or "", **({"trial_lessons": p["trial_lessons"]} if "trial_lessons" in p else {})), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, "") + (0.0 if own else CW.more_inr(tries)), work=wk, tries=tries, points=points)
+        with _no8((p.get("flags") or {}).get("no8")), CW.half_price(p["id"], **(how or {"urgent": not bool(p.get("ahead"))})): w = CW.finish(closed, ep, ask=ask, spent=spent, keep=rest_inr(p, "voice"), stop=stop(p, ""), work=wk) if closed else CW.run(dict(p["plan"], next=p.get("next") or "", **({"trial_lessons": p["trial_lessons"]} if "trial_lessons" in p else {})), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, "") + (0.0 if own else CW.more_inr(tries)), work=wk, tries=tries, points=points)
     except M.BatchLater: keep_book(True); _back_in(p); raise      # an order is out: nothing of this job went unkept
     except CW.Away as x:
         keep_book(); _back_in(p); why = scrub(x)[:160]
@@ -2271,25 +2274,36 @@ def publish_slot(now, but=""):
 
 def _went(row, got, wd, public, cover_path=""):
     """The film is on YouTube: its row says so, and its cover is set."""
-    from whatifs import publish as PUB
-    got.pop("premise", None); store().update("Specials", "id", row["id"], got)
+    from whatifs import notify as NT, publish as PUB
+    got.pop("premise", None); store().update("Specials", "id", row["id"], got); miss = []
     if str(row.get("cover") or "").startswith("drive:"):
-        try: PUB.yt_thumbnail(got["yt_id"], cover_path or PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg")))
-        except Exception as x: log(f"comic film {row['id']} is up; its cover is not: {scrub(x)[:160]}", "WARN", row["id"])
+        try:
+            ok_t = PUB.yt_thumbnail(got["yt_id"], cover_path or PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg")))
+            if ok_t is not True: miss.append("thumbnail"); log(f"comic film {row['id']} is up; its cover was not taken ({ok_t!r})", "WARN", row["id"])
+        except Exception as x: miss.append("thumbnail"); log(f"comic film {row['id']} is up; its cover is not: {scrub(x)[:160]}", "WARN", row["id"])
     from whatifs import clickrules as CK
     if CK.on() and not _handfile(row["id"]):
         try: CK.posted(row["id"], got["yt_id"], parse_iso(_tried(row["id"]).get("at")), public=public)      # from its public hour, not its upload
         except Exception as x: log(f"comic film {row['id']}: its cover will not be judged by itself: {scrub(x)[:120]}", "WARN", row["id"])
     try:      # its own captions, from the clock of its voice (as a set's long film gets them); a handed-in film's are the ones handed in
+        ok_c = True
         if hf := _handfile(row["id"]):
             if hf.get("srt"):
-                srt_path = os.path.join(wd, "handed.srt"); PUB.drive_download(str(hf["srt"]).removeprefix("drive:"), srt_path); PUB.yt_captions(got["yt_id"], srt_path)
+                srt_path = os.path.join(wd, "handed.srt"); PUB.drive_download(str(hf["srt"]).removeprefix("drive:"), srt_path); ok_c = PUB.yt_captions(got["yt_id"], srt_path)
         else:
             from whatifs import render as RN
             SF._back({"id": row["id"]}, wd, "rec")
             with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
-            PUB.yt_captions(got["yt_id"], RN.srt({"units": line_units(rec["lines"], rec["clock"])}, os.path.join(wd, "words.srt")))
-    except Exception as x: log(f"comic film {row['id']} is up; its captions are not: {scrub(x)[:160]}", "WARN", row["id"])
+            ok_c = PUB.yt_captions(got["yt_id"], RN.srt({"units": line_units(rec["lines"], rec["clock"])}, os.path.join(wd, "words.srt")))
+        if ok_c is not True: miss.append("captions"); log(f"comic film {row['id']} is up; its captions were not taken ({ok_c!r})", "WARN", row["id"])
+    except Exception as x: miss.append("captions"); log(f"comic film {row['id']} is up; its captions are not: {scrub(x)[:160]}", "WARN", row["id"])
+    if miss:
+        what = " and ".join(miss)
+        note = f"its {what} did not upload to YouTube"
+        cur = next((r for r in store().rows("Specials") if str(r.get("id")) == str(row["id"])), row)
+        store().update("Specials", "id", row["id"], {"checks": f"{cur.get('checks') or ''} | {note}".strip(" |")})
+        try: NT.send("slot_skipped", f"The comic film '{row.get('title') or row['id']}' is on YouTube, but {note}. Upload {what} in YouTube Studio if needed: https://studio.youtube.com/video/{got['yt_id']}/edit", episode=row["id"], dedupe_key=f"comic_meta|{row['id']}")
+        except Exception as x: log(f"comic film {row['id']}: the line about its missing {what} was not sent: {scrub(x)[:120]}", "WARN", row["id"])
     try: SF.clean(row["id"])
     except Exception as x: log(f"comic film {row['id']}: its steps stay on the Drive: {scrub(x)[:120]}", "WARN", row["id"])
     return got
@@ -3048,7 +3062,8 @@ def _film(now, private):
             from whatifs import paintfilm as PF
             PF._waited(p, scrub(x), now)
         if not str(x).endswith("goes on from here"): p["jobs"] -= 1
-        if str(x).startswith("money"): p["after"] = iso(now + dt.timedelta(hours=REST_H))
+        from whatifs import steward as STW
+        if str(x).startswith("money") or (str(x).startswith("writing waits:") and STW.account_fault(x) == "money"): p["after"] = iso(now + dt.timedelta(hours=REST_H))
         elif isinstance(x, M.BatchLater):      # its order is out: the machines cut Shorts meanwhile
             p["after"] = iso(now + dt.timedelta(hours=ORDER_REST_H))
             from whatifs import sellers as SL
@@ -3057,7 +3072,11 @@ def _film(now, private):
     except DoorNo as x: _close(p, f"none: {x}", now); return {"ok": False, "why": str(x), "id": p["id"]}
     except Held as x:
         if str(x).startswith("money") and S("PAINTED_ON", bool) and not p.get("painted_fallback") and not _had(p["id"]):      # refused before anything was paid: no idea is burnt by a price
-            p.update(ahead=True, after=iso(now + dt.timedelta(hours=REST_H))); p["jobs"] -= 1; _keep(p, now)
+            was_ahead = bool(p.get("ahead"))
+            p["ahead"] = True; p["jobs"] -= 1      # dear only because it is due at once: the next job goes on at half price, no day is lost
+            if was_ahead: p["after"] = iso(now + dt.timedelta(hours=REST_H))
+            _keep(p, now)
+            if was_ahead: _away(p, "money_stop", f"The comic film '{p['title']}' cannot fit under COMIC_FILM_MAX_INR even at half price ({scrub(x)[:140]}). It waits and retries daily.", now, at_once=True)
             return {"ok": False, "waits": scrub(x)[:160], "id": p["id"]}
         return _none(p, scrub(x)[:200], now)
     except Exception as x:

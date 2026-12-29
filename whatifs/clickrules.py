@@ -596,9 +596,12 @@ def first_faults(lines, clock, chapters=(), rows=(), order=None, bill="", channe
 
 
 def chapters_fix(ch):
-    """YouTube takes chapters only when each lasts 10 s: a second chapter that starts too soon goes into the first, as long as three are left."""
+    """YouTube takes chapters only when each lasts 10 s: drop any chapter under 10 s after the one before it, as long as three are left."""
     out = list(ch)
-    while len(out) > 3 and out[1][0] - out[0][0] < 10.0: del out[1]
+    i = 0
+    while len(out) > 3 and i < len(out) - 1:
+        if out[i + 1][0] - out[i][0] < 10.0: del out[i + 1]
+        else: i += 1
     return out
 
 
