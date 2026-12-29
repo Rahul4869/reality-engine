@@ -1,0 +1,670 @@
+diff --git a/tests/test_music29.py b/tests/test_music29.py
+new file mode 100644
+index 00000000..0ddce3c0
+--- /dev/null
++++ b/tests/test_music29.py
+@@ -0,0 +1,257 @@
++"""music29 (29 Dec 2026): music for a year — rotation across films, no repeat within the last five
++of a mood, old film keeps its piece, missing/broken file skipped, parts of one film never repeat
++when another piece of the mood exists, EPIC breakout lands on the marked big moment, no store
++behaves as before, and every catalogued piece has licence fields, sha256, duration, size and format."""
++import hashlib
++import json
++import os
++
++import numpy as np
++import pytest
++import soundfile as sf
++
++from whatifs import core, score as SC, storysound as SS
++
++SR = SS._SR
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++MUSIC_DIR = os.path.join(ROOT, "whatifs", "data", "story", "music")
++
++
++def _make_shelf(tmp_path, monkeypatch, specs):
++    """specs: list of (name, moods, sec, freq, extra_dict)."""
++    d = tmp_path / "music"
++    d.mkdir(exist_ok=True)
++    pieces = []
++    for name, moods, sec, freq, extra in specs:
++        t = np.arange(int(sec * SR)) / SR
++        y = 0.2 * np.sin(2 * np.pi * freq * t)
++        path = d / f"{name}.wav"
++        sf.write(str(path), y, SR)
++        row = {
++            "name": name,
++            "file": f"{name}.wav",
++            "title": name.title(),
++            "maker": "Test Maker",
++            "from": f"https://example.org/{name}",
++            "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
++            "moods": list(moods),
++            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
++        }
++        row.update(extra or {})
++        pieces.append(row)
++    (d / "list.json").write_text(json.dumps({"pieces": pieces}), encoding="utf-8")
++    monkeypatch.setattr(SS, "PIECES", str(d))
++    SS.pieces.cache_clear()
++    return d
++
++
++def _pitch(x):
++    return round(float(np.argmax(np.abs(np.fft.rfft(x[:SR])))))
++
++
++def _clear_store_music():
++    st = core.store()
++    if hasattr(st, "d"):
++        st.d["Stories"] = [r for r in st.d.get("Stories", []) if r.get("kind") != "music_played"]
++
++
++def _build_script(specs, line_s=10.0, chapters="each5"):
++    lines, rows, words, clock_lines = [], [], [], []
++    places = ["kitchen", "garden"]
++    for i, s in enumerate(specs):
++        say = f"w{i}a w{i}b w{i}c w{i}d"
++        lines.append({"say": say, "who": "", "tone": s.get("tone", "")})
++        a = i * line_s
++        for j, w in enumerate(say.split()):
++            words.append({"w": w, "t0": round(a + j * line_s / 4, 3), "t1": round(a + (j + 1) * line_s / 4, 3)})
++        clock_lines.append({"first": 4 * i, "last": 4 * i + 3, "who": ""})
++        row = {
++            "line": i, "word": 0, "kind": "pair", "place": places[i % 2], "crop": "whole", "light": "day",
++            "who": [{"person": "hero", "pose": s.get("pose", "stand"), "face": s.get("face", "calm"), "at": [0.4, 0.9], "scale": 1.0}],
++            "move": s.get("move", ""), "camera": "still", "thing": None, "words": "", "sound": "", "wants": "",
++        }
++        rows.append(row)
++    script = {"rows": rows, "lines": lines, "plan": {"palette": "warm"}, "paper": {}}
++    if chapters == "each5":
++        script["chapters"] = [{"name": f"part {k}", "line": i} for k, i in enumerate(range(0, len(specs), 5))]
++    elif chapters:
++        script["chapters"] = chapters
++    return script, {"words": words, "lines": clock_lines}, float(len(specs) * line_s)
++
++
++# ------------------------------------------------------------------ 1. 30 films in a row & last-5 rotation
++def test_thirty_films_in_a_row_no_repeat_within_last_five(tmp_path, monkeypatch):
++    _clear_store_music()
++    specs = [(f"e{i}", ["EPIC"], 2.0, 200 + 20 * i, {}) for i in range(9)]
++    _make_shelf(tmp_path, monkeypatch, specs)
++    played = []
++    for k in range(30):
++        fid = f"FILM_{k:02d}"
++        y = SS.piece("EPIC", SR, fid)
++        assert y is not None
++        c = SS.choice("EPIC", fid)
++        played.append(c["name"])
++    counts = {f"e{i}": played.count(f"e{i}") for i in range(9)}
++    assert min(counts.values()) >= 3 and max(counts.values()) <= 4, counts
++    for i in range(len(played)):
++        recent = played[max(0, i - 5):i]
++        assert played[i] not in recent, (i, played[i], recent)
++
++
++def test_real_catalogue_thirty_films_every_mood_no_repeat_in_last_five():
++    _clear_store_music()
++    SS.pieces.cache_clear()
++    for mood in ("EPIC", "MYSTERY", "TENDER", "PLAYFUL"):
++        pool = [x["name"] for x in SS.pieces() if mood in x["moods"]]
++        assert len(pool) >= 3, (mood, len(pool)); span = min(5, len(pool) - 1)
++        played = []
++        for k in range(30):
++            fid = f"REAL_{mood}_{k:02d}"
++            y = SS.piece(mood, SR, fid)
++            assert y is not None
++            played.append(SS.choice(mood, fid)["name"])
++        counts = {n: played.count(n) for n in pool}
++        assert min(counts.values()) >= 1, (mood, counts)
++        assert max(counts.values()) - min(counts.values()) <= 1, (mood, counts)
++        for i in range(len(played)):
++            recent = played[max(0, i - span):i]
++            assert played[i] not in recent, (mood, i, played[i], recent)
++
++
++# ------------------------------------------------------------------ 2. Old film redrawn keeps its piece
++def test_old_film_redrawn_keeps_its_piece(tmp_path, monkeypatch):
++    _clear_store_music()
++    specs = [(f"m{i}", ["MYSTERY"], 2.0, 220 + 25 * i, {}) for i in range(7)]
++    _make_shelf(tmp_path, monkeypatch, specs)
++    first_y = SS.piece("MYSTERY", SR, "OLD_01")
++    first_name = SS.choice("MYSTERY", "OLD_01")["name"]
++    assert first_y is not None
++    for k in range(10):
++        assert SS.piece("MYSTERY", SR, f"NEW_{k:02d}") is not None
++    redrawn_name = SS.choice("MYSTERY", "OLD_01")["name"]
++    redrawn_y = SS.piece("MYSTERY", SR, "OLD_01")
++    assert redrawn_name == first_name
++    assert _pitch(redrawn_y) == _pitch(first_y)
++
++
++# ------------------------------------------------------------------ 3. Missing or broken file is skipped
++def test_missing_or_broken_file_is_skipped(tmp_path, monkeypatch):
++    _clear_store_music()
++    specs = [
++        ("missing_one", ["EPIC"], 2.0, 200, {}),
++        ("broken_one", ["EPIC"], 2.0, 250, {}),
++        ("good_one", ["EPIC"], 2.0, 300, {}),
++    ]
++    d = _make_shelf(tmp_path, monkeypatch, specs)
++    os.remove(d / "missing_one.wav")
++    (d / "broken_one.wav").write_bytes(b"not an audio file at all")
++    for k in range(5):
++        y = SS.piece("EPIC", SR, f"SKIP_{k}")
++        assert y is not None and _pitch(y) == 300
++
++
++# ------------------------------------------------------------------ 4. No store = behaves as today
++def test_no_store_falls_back_to_rng_order(tmp_path, monkeypatch):
++    specs = [(f"p{i}", ["PLAYFUL"], 2.0, 220 + 20 * i, {}) for i in range(6)]
++    _make_shelf(tmp_path, monkeypatch, specs)
++    monkeypatch.setattr(core, "store", lambda: (_ for _ in ()).throw(RuntimeError("no store")))
++    got1 = [SS.choice("PLAYFUL", f"NS_{k}")["name"] for k in range(10)]
++    got2 = [SS.choice("PLAYFUL", f"NS_{k}")["name"] for k in range(10)]
++    assert got1 == got2
++    assert len(set(got1)) >= 2
++
++
++# ------------------------------------------------------------------ 5. Parts of one film: no piece twice unless mood has no other
++def test_parts_of_one_film_do_not_repeat_piece_unless_no_other(tmp_path, monkeypatch):
++    _clear_store_music()
++    specs = [
++        ("ep_a", ["EPIC"], 60.0, 200, {}),
++        ("ep_b", ["EPIC"], 60.0, 260, {}),
++        ("pl_a", ["PLAYFUL"], 60.0, 320, {}),
++    ]
++    _make_shelf(tmp_path, monkeypatch, specs)
++    monkeypatch.setattr(SS, "_choices", lambda mood, name="", story="": [
++        x for x in SS.pieces() if mood in x["moods"]
++    ])
++    lines = [{"move": "run", "pose": "run"}] * 5 + [{"face": "happy"}] * 5 + [{"move": "run", "pose": "run"}] * 5 + [{"face": "happy"}] * 5
++    script, clock, total = _build_script(lines)
++    _y, laid = SC.wave(script, clock, total, "MULTIPART")
++    picked = [x[1].split()[2] for x in laid]
++    assert picked[0] == "ep_a"
++    assert picked[1] == "pl_a"
++    assert picked[2] == "ep_b", picked
++    assert picked[3] == "pl_a"
++
++
++# ------------------------------------------------------------------ 6. EPIC breakout lands on marked big moment
++def test_epic_breakout_lands_on_marked_big_moment(tmp_path, monkeypatch):
++    _clear_store_music()
++    d = tmp_path / "music"
++    d.mkdir(exist_ok=True)
++    sec = 90.0
++    n = int(sec * SR)
++    t = np.arange(n) / SR
++    breaks_at = 30.0
++    env = np.where(t >= breaks_at, 0.8, 0.1)
++    y = env * np.sin(2 * np.pi * 220 * t)
++    sf.write(str(d / "climb.wav"), y, SR)
++    meta = {
++        "name": "climb", "file": "climb.wav", "title": "Climb", "maker": "Test",
++        "from": "https://example.org/climb",
++        "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
++        "moods": ["EPIC"], "breaks_at": breaks_at,
++        "sha256": hashlib.sha256((d / "climb.wav").read_bytes()).hexdigest(),
++    }
++    (d / "list.json").write_text(json.dumps({"pieces": [meta]}), encoding="utf-8")
++    monkeypatch.setattr(SS, "PIECES", str(d))
++    SS.pieces.cache_clear()
++    lines = [{"move": "run", "pose": "run"}] * 6 + [{"face": "sad", "move": "hug", "pose": "hug"}] * 6
++    script, clock, total = _build_script(lines, chapters=[{"name": "p0", "line": 0}, {"name": "p1", "line": 6}])
++    script["moments"] = [{"line": 1, "word": "", "at": 0.0, "build": [], "out_from": 0.0, "out_to": 0.0, "hit_sound": "", "face_from": 0.0, "face_to": 0.0}]
++    seen = []
++    orig_fetch = SC.fetch_piece
++    def spy(piece, mood, n_s, offset, seed):
++        seen.append((piece["name"] if piece else None, mood, round(offset, 2)))
++        return orig_fetch(piece, mood, n_s, offset, seed)
++    monkeypatch.setattr(SC, "fetch_piece", spy)
++    SC.wave(script, clock, total, "BREAKTEST")
++    assert seen and seen[0][0] == "climb" and seen[0][1] == "EPIC"
++    assert abs(seen[0][2] - 10.0) < 0.5, seen
++    seen.clear()
++    script.pop("moments")
++    SC.wave(script, clock, total, "NOMOMENT")
++    assert seen and seen[0][0] == "climb" and seen[0][2] == 0.0, seen
++
++
++# ------------------------------------------------------------------ 7. Catalogue integrity & licence fields never empty
++def test_catalogue_licence_fields_and_audio_integrity():
++    SS.pieces.cache_clear()
++    all_p = SS.pieces()
++    by_mood = {m: [x for x in all_p if m in x["moods"]] for m in ("EPIC", "MYSTERY", "TENDER", "PLAYFUL")}
++    assert len(all_p) >= 17, len(all_p)
++    assert len(by_mood["EPIC"]) >= 5, len(by_mood["EPIC"])
++    assert len(by_mood["MYSTERY"]) >= 5, len(by_mood["MYSTERY"])
++    assert len(by_mood["TENDER"]) >= 5, len(by_mood["TENDER"])
++    assert len(by_mood["PLAYFUL"]) >= 3, len(by_mood["PLAYFUL"])
++    total_added_bytes = 0
++    orig_five = {"parlor_guitar", "light_dance", "warm_guitar", "morning_mood", "vltava"}
++    for x in all_p:
++        for field in ("name", "file", "title", "maker", "from", "licence", "moods", "sha256"):
++            assert x.get(field), (x.get("name"), field)
++        assert "public domain" in x["licence"].lower()
++        assert x["from"].startswith("https://")
++        assert all(m in ("EPIC", "MYSTERY", "TENDER", "PLAYFUL") for m in x["moods"])
++        f = os.path.join(MUSIC_DIR, x["file"])
++        assert os.path.exists(f), f
++        raw = open(f, "rb").read()
++        assert hashlib.sha256(raw).hexdigest() == x["sha256"], x["name"]
++        info = sf.info(f)
++        assert info.samplerate == SR, (x.get("name"), info.samplerate)
++        assert len(raw) <= 900 * 1024, (x.get("name"), len(raw))
++        if x["name"] not in orig_five:
++            total_added_bytes += len(raw)
++            assert 80.0 - 0.1 <= info.duration <= 150.0 + 0.1, (x["name"], info.duration)
++            assert x.get("licence_quote") and x.get("read_date"), x["name"]
++            if "EPIC" in x["moods"]:
++                assert isinstance(x.get("breaks_at"), (int, float)) and 0.0 <= x["breaks_at"] <= info.duration, x["name"]
++    assert total_added_bytes <= 20 * 1024 * 1024, total_added_bytes
+diff --git a/whatifs/data/story/music/list.json b/whatifs/data/story/music/list.json
+index 4fc57660..75ae2a29 100644
+--- a/whatifs/data/story/music/list.json
++++ b/whatifs/data/story/music/list.json
+@@ -1,5 +1,5 @@
+ {
+- "what": "pieces of music in the public domain, about 80 seconds each, played from their beginning where a story's music comes in; picked by a machine's ear without names, heard by no person yet (24 Dec 2026)",
++ "what": "pieces of music in the public domain (CC0 1.0 or author public-domain release), 80 to 150 s for added pieces (original five 78.7 to 80 s), 48 kHz mono ogg at about -20 LUFS; measured by machine, the added ones listened to and chosen as music for these films (29 Dec 2026)",
+  "pieces": [
+   {
+    "name": "parlor_guitar",
+@@ -64,6 +64,202 @@
+     "EPIC"
+    ],
+    "sha256": "1e98f8b1da1f579ed0a435c7ca2b109e1837600f63c11caaace971f57a12b866"
++  },
++  {
++   "name": "epic_boss_battle",
++   "file": "epic_boss_battle.ogg",
++   "title": "Boss Battle Music",
++   "maker": "SubspaceAudio",
++   "from": "https://opengameart.org/content/boss-battle-music",
++   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
++   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/)",
++   "read_date": "2026-12-29",
++   "moods": [
++    "EPIC"
++   ],
++   "feel": "driving",
++   "duration": 108.0,
++   "sha256": "241621ce9abf206af16ed040722861115c897de996581bfdcf6df086cd390fd7",
++   "breaks_at": 17.0
++  },
++  {
++   "name": "epic_determined_pursuit",
++   "file": "epic_determined_pursuit.ogg",
++   "title": "Determined Pursuit (epic orchestra loop)",
++   "maker": "Emma_MA",
++   "from": "https://opengameart.org/content/determined-pursuit-epic-orchestra-loop",
++   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
++   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/) | Copyright/Attribution Notice: This track is in the public domain as of January 2017. No attribution necessary.",
++   "read_date": "2026-12-29",
++   "moods": [
++    "EPIC"
++   ],
++   "feel": "climb",
++   "duration": 108.0,
++   "sha256": "276b7b2f67dab531596eff98652eedbfb1d99ef89a3637374a630f53d53c0129",
++   "breaks_at": 18.0
++  },
++  {
++   "name": "epic_endgame_choir",
++   "file": "epic_endgame_choir.ogg",
++   "title": "Epic Endgame Cinematic",
++   "maker": "cynicmusic",
++   "from": "https://opengameart.org/content/epic-endgame-cinematic",
++   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
++   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/) | Copyright/Attribution Notice: http://cynicmusic.com http://pixelsphere.org",
++   "read_date": "2026-12-29",
++   "moods": [
++    "EPIC"
++   ],
++   "feel": "choir",
++   "duration": 91.21,
++   "sha256": "59aa3d5f45f90d897e59fa40aa9c279fbb39ecbbba3b40cbe671d5e5d195c2d7",
++   "breaks_at": 44.0
++  },
++  {
++   "name": "epic_cant_beat_machine",
++   "file": "epic_cant_beat_machine.ogg",
++   "title": "You can't beat the machine",
++   "maker": "Loyalty Freak Music",
++   "from": "https://opengameart.org/content/you-cant-beat-the-machine",
++   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
++   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/)",
++   "read_date": "2026-12-29",
++   "moods": [
++    "EPIC"
++   ],
++   "feel": "climb",
++   "duration": 108.0,
++   "sha256": "1450b4020edac86322fe01ad4563def9066bf35f93f082ce60a0b9e4a3788cbd",
++   "breaks_at": 20.0
++  },
++  {
++   "name": "mystery_night_of_streets",
++   "file": "mystery_night_of_streets.ogg",
++   "title": "Night of the Streets [Horror/Suspense]",
++   "maker": "nene",
++   "from": "https://opengameart.org/content/night-of-the-streets-horrorsuspense",
++   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
++   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/)",
++   "read_date": "2026-12-29",
++   "moods": [
++    "MYSTERY"
++   ],
++   "feel": "dread",
++   "duration": 108.0,
++   "sha256": "73e98421f6a82d67376d4de661f1aef6db001ba8ec5e1cc915ec9fab2e6f85fd"
++  },
++  {
++   "name": "mystery_opening_suspense",
++   "file": "mystery_opening_suspense.ogg",
++   "title": "Opening Theme [Action/Suspense]",
++   "maker": "nene",
++   "from": "https://opengameart.org/content/opening-theme-actionsuspense",
++   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
++   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/)",
++   "read_date": "2026-12-29",
++   "moods": [
++    "MYSTERY"
++   ],
++   "feel": "danger",
++   "duration": 90.0,
++   "sha256": "bc00829b3c3c5e7505b69e2ab6e3567eaaee51b93811f5f32f26af11ece051fb"
++  },
++  {
++   "name": "mystery_goodbye_aftermath",
++   "file": "mystery_goodbye_aftermath.ogg",
++   "title": "Goodbye to Friends",
++   "maker": "Écrivain",
++   "from": "https://opengameart.org/content/goodbye-to-friends",
++   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
++   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/)",
++   "read_date": "2026-12-29",
++   "moods": [
++    "MYSTERY"
++   ],
++   "feel": "held_breath",
++   "duration": 108.0,
++   "sha256": "2abd2f3aa8d278adfe15374ead1dafe2769b6c96d87288335637ecab373d8ff6"
++  },
++  {
++   "name": "mystery_deep_space_array",
++   "file": "mystery_deep_space_array.ogg",
++   "title": "Deep Space Array",
++   "maker": "Tozan",
++   "from": "https://opengameart.org/content/deep-space-array",
++   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
++   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/) | Copyright/Attribution Notice: CC0",
++   "read_date": "2026-12-29",
++   "moods": [
++    "MYSTERY"
++   ],
++   "feel": "dread",
++   "duration": 103.8,
++   "sha256": "ad7c79364998fc5182d2f1d899015f0a01df0b6cd2392b7d3b4bda51607cbbc4"
++  },
++  {
++   "name": "tender_the_hope",
++   "file": "tender_the_hope.ogg",
++   "title": "The Hope",
++   "maker": "TAD",
++   "from": "https://opengameart.org/content/the-hope",
++   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
++   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/)",
++   "read_date": "2026-12-29",
++   "moods": [
++    "TENDER"
++   ],
++   "feel": "warm",
++   "duration": 108.0,
++   "sha256": "3f968ddfa5efcbefd75674d16712b36ec64164af5473264d19796912447d7b7c"
++  },
++  {
++   "name": "tender_catmint",
++   "file": "tender_catmint.ogg",
++   "title": "Catmint",
++   "maker": "Kistol",
++   "from": "https://opengameart.org/content/catmint",
++   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
++   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/) | Copyright/Attribution Notice: Music by Kistol.",
++   "read_date": "2026-12-29",
++   "moods": [
++    "TENDER"
++   ],
++   "feel": "gentle",
++   "duration": 108.0,
++   "sha256": "632216323ebd42f4be68d97d3a09a465bacd48f230581dc11f293cbb9c893307"
++  },
++  {
++   "name": "tender_ending_scene",
++   "file": "tender_ending_scene.ogg",
++   "title": "Ending Scene",
++   "maker": "nene",
++   "from": "https://opengameart.org/content/ending-scene",
++   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
++   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/)",
++   "read_date": "2026-12-29",
++   "moods": [
++    "TENDER"
++   ],
++   "feel": "emotional",
++   "duration": 108.0,
++   "sha256": "ca7f764c93610d63a80b29b89ad30188d409aedba4b7f21745afacb7a661b3d5"
++  },
++  {
++   "name": "playful_pacific_ocean",
++   "file": "playful_pacific_ocean.ogg",
++   "title": "Pacific Ocean",
++   "maker": "josepharaoh99",
++   "from": "https://opengameart.org/content/pacific-ocean",
++   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
++   "licence_quote": "License(s): CC0 (http://creativecommons.org/publicdomain/zero/1.0/) | Copyright/Attribution Notice: No credit required. If you want to credit, credit to Dan Alan.",
++   "read_date": "2026-12-29",
++   "moods": [
++    "PLAYFUL"
++   ],
++   "feel": "lighthearted",
++   "duration": 108.0,
++   "sha256": "a80898b776fbd4b03ef1d1e74ddfa78c11d1437a9478b346c725a6b8478323ab"
+   }
+  ]
+ }
+diff --git a/whatifs/score.py b/whatifs/score.py
+index e108420b..22e2402f 100644
+--- a/whatifs/score.py
++++ b/whatifs/score.py
+@@ -368,16 +368,57 @@ def on(script, total):
+     return bool(S("SCORE_ON", bool))
+ 
+ 
+-def _pick_piece(mood, name, prev, used):
+-    """(its piece dict or None, its name, where in it this part begins): another piece than the part before, and a piece used
+-    again begun at another place of it; none we have = tune() ("tune")."""
++def _piece_readable(piece):
++    """True when `piece` is a dict without a file path (synthetic tests) or its audio file exists and can be opened."""
++    if not isinstance(piece, dict) or not piece.get("file"):
++        return True
+     try:
+-        choices = SS._choices(mood, name)
++        import os, soundfile as sf
++        path = os.path.join(SS.PIECES, str(piece["file"]))
++        return os.path.exists(path) and sf.info(path).frames > 0
++    except Exception:
++        return False
++
++
++def _piece_duration(piece):
++    if isinstance(piece, dict):
++        dur = piece.get("duration")
++        if isinstance(dur, (int, float)) and dur > 0:
++            return float(dur)
++        if piece.get("file"):
++            try:
++                import os, soundfile as sf
++                return float(sf.info(os.path.join(SS.PIECES, str(piece["file"]))).duration)
++            except Exception:
++                return None
++    return None
++
++
++def _pick_piece(mood, name, prev, used, moments=(), part_start=0.0, part_end=0.0):
++    """(its piece dict or None, its name, where in it this part begins): no piece twice in one film unless the mood has no other;
++    a piece used again begins at another place of it; an EPIC piece's breaks_at lands on the part's marked big moment where known;
++    unreadable files are skipped; none we have = tune() ("tune")."""
++    try:
++        choices = [x for x in SS._choices(mood, name) if _piece_readable(x)]
+     except Exception:
+         choices = []
+-    picked = next((x for x in choices if str(x.get("name") or "") != prev), choices[0] if choices else None)
++    # Prefer a piece not yet used anywhere in this film; fall back to != prev, then choices[0].
++    picked = next((x for x in choices if not used.get(str(x.get("name") or ""))), None)
++    if picked is None:
++        picked = next((x for x in choices if str(x.get("name") or "") != prev), choices[0] if choices else None)
+     pname = str((picked or {}).get("name") or "tune")
+     offset = 0.0 if not used.get(pname) else float(SS._rng(name, pname, used[pname]).uniform(8.0, 24.0))
++    breaks_at = (picked or {}).get("breaks_at") if mood == "EPIC" else None
++    if isinstance(breaks_at, (int, float)) and breaks_at >= 0 and moments:
++        inside = [float(h) for h in moments if float(part_start) < float(h) <= float(part_end)]
++        if inside:
++            delta = inside[0] - float(part_start)
++            if delta <= float(breaks_at):
++                offset = float(breaks_at) - delta
++            else:
++                dur = _piece_duration(picked)
++                if dur and dur > 0:
++                    offset = (float(breaks_at) - delta) % dur
+     return picked, pname, offset
+ 
+ 
+@@ -500,7 +541,9 @@ def wave(script, clock, total, name="film"):
+         i0, i1 = max(0, min(i0, n_total)), max(i0, min(i1, n_total))
+         if i1 <= i0:
+             continue
+-        piece, pname, offset = _pick_piece(mood, name, prev, used)
++        piece, pname, offset = _pick_piece(mood, name, prev, used, moments=pl.get("moments") or (), part_start=a, part_end=b)
++        if piece is not None and pname != "tune":
++            SS.remember(name, mood, pname)
+         seg = np.asarray(fetch_piece(piece, mood, i1 - i0, offset, name), dtype=np.float64)
+         seg = np.pad(seg[:i1 - i0], (0, max(0, (i1 - i0) - len(seg))))
+         g = 10 ** (_part_gain_db(a, b, level, i0, i1, pl) / 20.0)
+diff --git a/whatifs/storysound.py b/whatifs/storysound.py
+index 7c5b2747..ced36697 100644
+--- a/whatifs/storysound.py
++++ b/whatifs/storysound.py
+@@ -246,9 +246,97 @@ def pieces():
+         with open(os.path.join(PIECES, "list.json"), encoding="utf-8") as f: return json.load(f)["pieces"]
+     except FileNotFoundError: return []
+ 
++MUSIC_KIND = "music_played"      # row kind on tab Stories: remembers which piece each film played per mood so consecutive films do not repeat
++
++def _music_store():
++    """The store (tab Stories) when reachable, else None (behave as before)."""
++    try:
++        from whatifs import core
++        return core.store()
++    except Exception:
++        return None
++
++def _music_history(mood):
++    """({film_name: piece_name}, [piece_names oldest->newest]) for this mood from tab Stories; ({}, []) when there is no store."""
++    st = _music_store()
++    if st is None:
++        return {}, []
++    try:
++        rows = [r for r in st.rows("Stories") if str(r.get("kind") or "") == MUSIC_KIND]
++    except Exception:
++        return {}, []
++    by_film, recent = {}, []
++    for r in rows:
++        if str(r.get("well") or "") != mood:
++            continue
++        pname = str(r.get("note") or "").strip()
++        fid = ""
++        try:
++            d = json.loads(r.get("json") or "{}")
++            if isinstance(d, dict):
++                fid = str(d.get("name") or "")
++                pname = pname or str(d.get("piece") or "").strip()
++                parts = d.get("pieces")
++                if isinstance(parts, list) and parts:
++                    recent.extend(str(p) for p in parts if p)
++                elif pname:
++                    recent.append(pname)
++            elif pname:
++                recent.append(pname)
++        except (TypeError, ValueError):
++            if pname:
++                recent.append(pname)
++        if not fid:
++            rid = str(r.get("id") or "")
++            fid = rid.split("|", 1)[0] if "|" in rid else rid
++        if fid and pname and fid not in by_film:
++            by_film[fid] = pname
++    return by_film, recent
++
++def remember(name, mood, piece_name):
++    """Record that film `name` played `piece_name` for `mood` in tab Stories. An existing row for (name, mood) keeps its first piece (old film redrawn)."""
++    fid, pname = str(name or "").strip(), str(piece_name or "").strip()
++    if not fid or not pname or pname == "tune":
++        return
++    st = _music_store()
++    if st is None:
++        return
++    try:
++        from whatifs.core import iso
++        rid = f"{fid}|{mood}"
++        rows = st.rows("Stories")
++        existing = next((r for r in rows if str(r.get("kind") or "") == MUSIC_KIND and str(r.get("id") or "") == rid), None)
++        if existing is not None:
++            return
++        st.append("Stories", [{
++            "ts": iso(),
++            "kind": MUSIC_KIND,
++            "id": rid,
++            "well": mood,
++            "note": pname,
++            "json": json.dumps({"name": fid, "mood": mood, "piece": pname}, separators=(",", ":")),
++        }])
++    except Exception:
++        return
++
+ def _choices(mood, name, story=""):
+-    mine = [x for x in pieces() if mood in x["moods"]]; k = int(_rng(name, mood, "piece").integers(len(mine))) if mine else 0
+-    return sorted(mine[k:] + mine[:k], key=lambda x: story not in x.get("stories", ()))
++    mine = [x for x in pieces() if mood in x["moods"]]
++    if not mine:
++        return []
++    k = int(_rng(name, mood, "piece").integers(len(mine)))
++    order = mine[k:] + mine[:k]
++    by_film, recent = _music_history(mood)
++    kept = by_film.get(str(name or "").strip()) if name else None
++    if not recent and not kept:
++        return sorted(order, key=lambda x: story not in x.get("stories", ()))
++    last_at = {p: i for i, p in enumerate(recent)}
++    def _rank(x):
++        pn = x.get("name")
++        is_kept = 0 if (kept and pn == kept) else 1
++        is_story = 0 if (story and story in x.get("stories", ())) else 1
++        return (is_kept, is_story, last_at.get(pn, -1))
++    return sorted(order, key=_rank)
++
+ def choice(mood, name, story=""):
+     """The piece piece() plays, as the list tells of it (maker, from, licence); None = made by code."""
+     return next(iter(_choices(mood, name, story)), None)
+@@ -259,7 +347,9 @@ def piece(mood, n, name, story=""):
+     for x in _choices(mood, name, story):
+         try: y, r = sf.read(os.path.join(PIECES, x["file"]), dtype="float64", frames=n)
+         except Exception as e: from whatifs.core import log, scrub; log(f"the piece of music {x['name']} could not be read ({scrub(e)[:80]})", "WARN"); continue
+-        if r == _SR and len(y) >= n: return y if y.ndim == 1 else y.mean(1)
++        if r == _SR and len(y) >= n:
++            remember(name, mood, x["name"])
++            return y if y.ndim == 1 else y.mean(1)
+     return None
+ 
+ def tune(mood, n, rng):
