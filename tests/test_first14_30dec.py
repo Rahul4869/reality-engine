@@ -10,6 +10,7 @@ import types
 import pytest
 
 from whatifs import (
+    clickrules as CK,
     builds as BLD,
     comicfilm as CF,
     comicwrite as CW,
