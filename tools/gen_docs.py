@@ -431,8 +431,13 @@ def render_month_money():
         from whatifs import core
         old, read14 = core._settings_cache, core.settings; ship14 = {k: v[0] for k, v in core.DEFAULTS.items()}; ship14.update(MONTH_START_CELLS); core.settings = lambda refresh=False: ship14
         try:
-            from whatifs import costguard as CG
-            return CG.month_money_text()
+            from whatifs import costguard as CG, realprice
+            real = realprice.usual
+            realprice.usual = lambda s, g: float(g or 0)
+            CG._WSYS.clear()      # the law's text is kept by module and not by cell (29 Dec 2026, law 16's cell): the page is made with the paper's cells, never with an earlier caller's
+            try:
+                return CG.month_money_text()
+            finally: realprice.usual = real; CG._WSYS.clear()
         finally: core._settings_cache, core.settings = old, read14
 
 def main():

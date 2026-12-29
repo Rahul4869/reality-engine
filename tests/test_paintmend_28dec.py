@@ -389,7 +389,7 @@ def test_a_place_is_drawn_a_little_larger_than_the_frame(setting):
 def _loud_image(path):
     im = Image.new("RGB", (1280, 720), (200, 40, 200))
     d = ImageDraw.Draw(im)
-    d.ellipse((60, 60, 520, 520), fill=(234, 150, 91)); d.ellipse((700, 200, 900, 400), fill=(255, 210, 63))
+    d.ellipse((440, 250, 700, 470), fill=(234, 150, 91)); d.ellipse((700, 280, 840, 450), fill=(255, 210, 63))
     im.save(path)
     return path
 

@@ -219,6 +219,7 @@ def _cloud_paint(film, now, p, wd, rows, clock, script):
     segs = PF.segments(script, v); voice = PF._voice_data(wd, v); jobs, shapes, bare = [], {}, {}
     for k in left:
         seg = segs[k]; plan = PF._unkey(copy.deepcopy(seg["plan"])); plan["fps"] = int(seg.get("fps") or plan.get("fps") or 30)
+        plan["contact"] = bool(S("PAINT_CONTACT_ON", bool))      # their machine has no core.py: the cell travels in the plan (paintseat.prepare)
         try: PS.check(plan)
         except Exception: bare[k] = "its plan would not stand"; continue
         pics, bad = {}, None

@@ -15,6 +15,8 @@ TEMPLATE = ("Create one image, 16:9 landscape: a YouTube thumbnail that EXPLODES
             "Thick black ink outlines. THE MOMENT: {MOMENT}. {HERO} is gigantic and very close to us, seen from slightly below: head and shoulders fill the left half, head almost half the picture's height, {HERO_DOES}, {FACE}, eyes on us. "
             "{OTHER}Hanging in the air all around: {AIR}. {WORD_SENTENCE}"
             "LOOK: maximum colour: {COLOURS}, hot orange light behind, thick white glow line around the hero, radiating speed lines from the point of impact, sparks, dust. "
+            "Colour at phone size - being_colour: {being_colour}. behind_colour: {behind_colour}. "
+            "What stands behind the main being has the opposite light and colour: warm against cold, dark against bright. "
             "Extreme wide-angle perspective, everything bursts towards us. Glossy, clean, funny, not ugly. Nothing important in the lower right corner. {WRITING} No logo, no frame.")
 IDEAS_SYSTEM = "You invent loud YouTube thumbnails for our own cartoon film. The deed is seen before any word is read. Answer with JSON only."
 LOOK_SYSTEM = "You compare loud cartoon thumbnails on one contact sheet. Answer with JSON only."
@@ -91,24 +93,44 @@ def _power_and_price(p, script):
     return "; ".join(out) or _ascii(paper.get("carrier") or "the power of this film", 200)
 
 
-def ideas(p, script):
+def _clock(wd, lines):
+    from whatifs import comicwrite as CW
+    if wd:
+        try:
+            with open(os.path.join(str(wd), "voice.json"), encoding="utf-8") as f: return json.load(f)["clock"]
+        except Exception: pass
+    return CW.estimate(lines)
+
+
+def _idea_clock(wd, lines):
+    """The start second of each line: the film's voice clock when it is there (as comicfilm._cover_words reads it), else the estimate."""
+    from whatifs import clickrules as CK
+    return CK.starts(_clock(wd, lines))
+
+
+def ideas(p, script, wd=None):
     """COVER_IDEAS loud ideas from one story_writer call: the title, the power and its price, the film's lines as seen, and the people's looks; a line that is not in the film and a word the title already says are taken out by code."""
-    from whatifs import clickrules as CK, models as M
+    from whatifs import clickrules as CK, filmlaws as FL, models as M
     script = script or {}; title = _title(p, script); lines = script.get("lines") or []
+    kept = FL.click_kept_on(); at = _idea_clock(wd, lines) if kept else []
     try: want = max(1, int(S("COVER_IDEAS", int)) or 5)
     except Exception: want = 5
-    seen_lines = "\n".join(f"{i}: {_ascii(l.get('seen') or l.get('say') or '', 220)}" for i, l in enumerate(lines))
+    seen_lines = "\n".join(f"{i}: " + (f"at {at[i]:.1f} s: " if kept and i < len(at) else "") + _ascii(l.get('seen') or l.get('say') or '', 220) + (" [click]" if kept and l.get("click") else "")
+                            for i, l in enumerate(lines))
     people = "\n".join(f"{_ascii(q.get('name'), 60)}: {_look_of(q) or _ascii(q.get('name'), 60)}" for q in _people(script))
+    rules = ("a. what the power DID is seen before any word is read;\n"
+             "b. at least three ideas show different moments;\n"
+             "c. full force: the instant of the hit, the burst, the fall, never before or after, never people just standing;\n"
+             "d. never what the film does not show (from_line must exist; code checks it);\n"
+             "e. funny or breathtaking, never ugly, no blood, nobody ill;\n"
+             "f. at least one idea without any word;\n"
+             "g. the main being's colour and what stands behind it must be opposites in light and colour (warm against cold, dark against bright).\n")
+    if kept:
+        rules += "h. the first idea is the deed of the line marked click, or of a line that starts by second 10; at least three ideas start by second 30.\n"
     prompt = (f"TITLE: {title}\nTHE POWER AND ITS PRICE: {_power_and_price(p, script)}\n"
               f"THE PEOPLE (name: how they look):\n{people}\nTHE FILM'S LINES (number: what is seen):\n{seen_lines}\n\n"
-              "THE RULES, IN THIS ORDER:\n"
-              "a. what the power DID is seen before any word is read;\n"
-              "b. at least three ideas show different moments;\n"
-              "c. full force: the instant of the hit, the burst, the fall, never before or after, never people just standing;\n"
-              "d. never what the film does not show (from_line must exist; code checks it);\n"
-              "e. funny or breathtaking, never ugly, no blood, nobody ill;\n"
-              "f. at least one idea without any word.\n\n"
-              f"Answer ONLY with this JSON: {{\"ideas\": [{{\"moment\": \"the moment in a few words\", \"hero_does\": \"the hero in the deed\", \"hero_face\": \"the hero's face\", \"thing_giant\": \"the one thing, giant\", \"other\": \"a second person, or empty\", \"sky_and_colours\": \"sky and colours\", \"word\": \"0 to 2 words, at most 10 letters, never a word of the title, or empty\", \"in_the_air\": [\"4 to 6 absurd things\"], \"from_line\": 0}}]}} "
+              "THE RULES, IN THIS ORDER:\n" + rules + "\n"
+              f"Answer ONLY with this JSON: {{\"ideas\": [{{\"moment\": \"the moment in a few words\", \"hero_does\": \"the hero in the deed\", \"hero_face\": \"the hero's face\", \"thing_giant\": \"the one thing, giant\", \"other\": \"a second person, or empty\", \"sky_and_colours\": \"sky and colours\", \"being_colour\": \"the main being's light and colour\", \"behind_colour\": \"what stands behind the main being, the opposite light and colour\", \"box\": [0.05, 0.1, 0.45, 0.9], \"word\": \"0 to 2 words, at most 10 letters, never a word of the title, or empty\", \"in_the_air\": [\"4 to 6 absurd things\"], \"from_line\": 0}}]}} "
               f"with exactly {want} ideas, strongest first: the one a thumb stops at.")
     try: raw = M.ask("story_writer", IDEAS_SYSTEM, prompt, want_json=True, max_tokens=4000, temperature=1.0, episode=(p or {}).get("id"), fake_key="loud_cover")
     except Exception as e:
@@ -135,10 +157,26 @@ def ideas(p, script):
         word = _ascii(x.get("word"), 60).upper().strip(" .!*")
         letters = sum(len(w) for w in re.findall(r"[A-Za-z0-9]+", word))
         if word and (len(word.split()) > 2 or letters > 10 or set(_words(word)) & bad_title): word = ""
-        out.append({"moment": moment, "hero_does": does, "hero_face": face, "thing_giant": thing,
-                    "other": _ascii(x.get("other"), 240), "sky_and_colours": _ascii(x.get("sky_and_colours"), 200) or "hot orange and electric blue",
-                    "word": word, "in_the_air": air, "from_line": i})
+        row = {"moment": moment, "hero_does": does, "hero_face": face, "thing_giant": thing,
+               "other": _ascii(x.get("other"), 240), "sky_and_colours": _ascii(x.get("sky_and_colours"), 200) or "hot orange and electric blue",
+               "word": word, "in_the_air": air, "from_line": i}
+        being, behind = _ascii(x.get("being_colour"), 200), _ascii(x.get("behind_colour"), 200)
+        if being: row["being_colour"] = being
+        if behind: row["behind_colour"] = behind
+        if isinstance(x.get("box"), (list, tuple)) and len(x["box"]) == 4: row["box"] = list(x["box"])
+        elif isinstance(x.get("layout"), dict): row["layout"] = json.loads(json.dumps(x.get("layout")))
+        out.append(row)
     if out and all(x["word"] for x in out): out[0]["word"] = ""      # rule f, mended by code
+    if kept and out:
+        said = set()
+        for w in _clock(wd, lines).get("words") or []:
+            try:
+                if float(w.get("t0", 0.0)) <= 30.0 + 1e-6: said.update(CK._words(w.get("w")))
+            except (TypeError, ValueError): pass
+        for x in out:
+            x["at_s"] = round(float(at[x["from_line"]]), 3) if x["from_line"] < len(at) else 0.0
+            if x["word"] and any(w not in said for w in _words(x["word"])): x["word"] = ""
+        out.sort(key=lambda x: 0 if x["at_s"] <= 10.0 + 1e-6 else (1 if x["at_s"] <= 30.0 + 1e-6 else 2))
     return out
 
 
@@ -153,6 +191,8 @@ def order(idea, script, fault=""):
             "OTHER": f"{other}, very big, cut by the edge. " if other else "",
             "AIR": ", ".join(_ascii(a, 120) for a in (idea.get("in_the_air") or [])),
             "COLOURS": _ascii(idea.get("sky_and_colours"), 240) or "hot orange and electric blue",
+            "being_colour": _ascii(idea.get("being_colour"), 200) or _ascii(idea.get("looks"), 200) or _ascii(_looks(script), 200) or "the main being in its strongest light and colour",
+            "behind_colour": _ascii(idea.get("behind_colour"), 200) or _ascii(idea.get("sky_and_colours"), 200) or "the opposite light and colour",
             "WORD_SENTENCE": f"The word {word} is as large as the face and tilted. " if word else "",
             "WRITING": f"{word} is the only writing." if word else "No writing anywhere."}
     text = TEMPLATE
@@ -161,11 +201,88 @@ def order(idea, script, fault=""):
     return text[:2400]
 
 
-def measure(path):
-    """([faults], facts) of one loud picture measured by code: brightness, colourfulness, the lower right corner and the size."""
+def _box_fraction(value, width, height, xywh=False):
+    """One box as fractions (x0, y0, x1, y1), accepting [x0,y0,x1,y1], [x,y,w,h] or a dict."""
+    try:
+        if isinstance(value, dict):
+            if all(k in value for k in ("x0", "y0", "x1", "y1")):
+                a, b, c, d = (float(value[k]) for k in ("x0", "y0", "x1", "y1")); xywh = False
+            elif all(k in value for k in ("x", "y")) and any(k in value for k in ("w", "width")):
+                a, b = float(value["x"]), float(value["y"])
+                c = float(value.get("w", value.get("width"))); d = float(value.get("h", value.get("height")))
+                xywh = True
+            else: return None
+        elif isinstance(value, (list, tuple)) and len(value) == 4 and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value):
+            a, b, c, d = (float(v) for v in value)
+        else: return None
+        if max(abs(a), abs(b), abs(c), abs(d)) <= 1.0 + 1e-9:
+            x0, y0, x1, y1 = (a, b, a + c, b + d) if xywh else (a, b, c, d)
+        else:
+            if xywh: x0, y0, x1, y1 = a, b, a + c, b + d
+            else: x0, y0, x1, y1 = a, b, c, d
+            x0, x1 = x0 / float(width or 1), x1 / float(width or 1)
+            y0, y1 = y0 / float(height or 1), y1 / float(height or 1)
+        x0, x1 = max(0.0, min(1.0, x0)), max(0.0, min(1.0, x1))
+        y0, y1 = max(0.0, min(1.0, y0)), max(0.0, min(1.0, y1))
+        return (x0, y0, x1, y1) if x1 > x0 and y1 > y0 else None
+    except (TypeError, ValueError, ZeroDivisionError):
+        return None
+
+
+def _main_box(layout, width, height):
+    """The main being's box as fractions from a painter's layout: canvas + elements, a named box, or a plain box."""
+    if isinstance(layout, (list, tuple)):
+        if len(layout) == 4 and all(isinstance(v, (int, float)) for v in layout): return _box_fraction(layout, width, height)
+        for item in layout:
+            got = _main_box(item, width, height)
+            if got: return got
+        return None
+    if not isinstance(layout, dict): return None
+    cw, ch = width, height
+    if isinstance(layout.get("canvas"), (list, tuple)) and len(layout["canvas"]) == 2:
+        try: cw, ch = float(layout["canvas"][0]), float(layout["canvas"][1])
+        except (TypeError, ValueError): cw, ch = width, height
+    elements = layout.get("elements") if isinstance(layout.get("elements"), list) else None
+    if elements:
+        ranked = []
+        for i, e in enumerate(elements):
+            if not isinstance(e, dict): continue
+            eid, kind = str(e.get("id") or "").lower(), str(e.get("kind") or "").lower()
+            box = e.get("box", e.get("bbox"))
+            if box is None: continue
+            rank = 0 if eid in ("hero", "being", "main", "main_being", "subject") else 1 if kind in ("hero", "being", "main") else 2 if kind == "figure" else 9
+            ranked.append((rank, i, box))
+        for rank, _, box in sorted(ranked):
+            if rank < 9:
+                got = _box_fraction(box, cw, ch, xywh=True)
+                if got: return got
+    for key in ("main_being", "being", "main", "hero", "figure", "subject", "box", "bbox"):
+        if key not in layout: continue
+        val = layout[key]
+        if isinstance(val, dict) and any(k in val for k in ("x", "x0", "box", "bbox")):
+            inner = val.get("box", val.get("bbox", val))
+            got = _box_fraction(inner, cw, ch, xywh=("w" in inner or "width" in inner))
+        else:
+            got = _box_fraction(val, cw, ch)
+        if got: return got
+    for key in ("figures", "boxes"):
+        val = layout.get(key)
+        if isinstance(val, dict):
+            for k in ("hero", "being", "main", "main_being"):
+                if k in val:
+                    got = _box_fraction(val[k], cw, ch, xywh=isinstance(val[k], (list, tuple)) and max(val[k] or [0]) > 1 if isinstance(val[k], (list, tuple)) else False)
+                    if got: return got
+        elif isinstance(val, list):
+            got = _main_box(val, cw, ch)
+            if got: return got
+    return None
+
+
+def measure(path, idea=None, box=None, layout=None):
+    """([faults], facts) of one loud picture measured by code: brightness, colourfulness, the lower right corner, size and the opposite colour behind the being at phone size."""
     import numpy as np
     from PIL import Image
-    facts = {"brightness": 0.0, "saturation": 0.0, "corner": 0.0, "size": [0, 0]}
+    facts = {"brightness": 0.0, "saturation": 0.0, "corner": 0.0, "contrast": None, "size": [0, 0]}
     try: im = Image.open(path).convert("RGB")
     except Exception as e: return [("read", f"the loud cover could not be read ({scrub(e)[:100]})")], facts
     W, H = im.size; facts["size"] = [W, H]; F = []
@@ -187,6 +304,44 @@ def measure(path):
     else: grad = 0.0
     facts["corner"] = round(float(grad), 2)
     if facts["corner"] > CALM_GRADIENT_MAX: F.append(("corner", "the lower right corner is busy, not calm"))
+    if W and H:
+        if isinstance(idea, (list, tuple)) and box is None:
+            box, idea = idea, None
+        if isinstance(idea, dict) and layout is None and not any(k in idea for k in ("moment", "from_line", "being_colour", "behind_colour", "sky_and_colours")) and any(k in idea for k in ("canvas", "elements", "main", "being", "hero", "figure", "subject", "bbox")):
+            layout, idea = idea, None
+        idea = idea if isinstance(idea, dict) else {}
+        try:
+            frac = _box_fraction(box, W, H) if box is not None else None
+            if frac is None: frac = _main_box(idea.get("layout"), W, H)
+            if frac is None: frac = _main_box(idea.get("box"), W, H)
+            if frac is None: frac = _main_box(layout, W, H)
+        except Exception: frac = None      # the box is the model's own words: a strange one never stops a cover (R-K8)
+        if frac is None: frac = (1 / 3, 1 / 3, 2 / 3, 2 / 3)
+        PW, PH = 168, 94
+        x0, y0 = int(round(frac[0] * PW)), int(round(frac[1] * PH))
+        x1, y1 = int(round(frac[2] * PW)), int(round(frac[3] * PH))
+        x0, x1 = max(0, min(PW - 1, x0)), max(1, min(PW, x1)); y0, y1 = max(0, min(PH - 1, y0)), max(1, min(PH, y1))
+        if x1 <= x0: x1 = min(PW, x0 + 1)
+        if y1 <= y0: y1 = min(PH, y0 + 1)
+        try:
+            import cv2
+            phone = np.asarray(im.resize((PW, PH)).convert("RGB"), np.float32) / 255.0
+            lab = cv2.cvtColor(phone, cv2.COLOR_RGB2LAB).astype(float)
+            inside = lab[y0:y1, x0:x1]
+            mean = inside.reshape(-1, 3).mean(axis=0)
+            pad = max(4, int(.25 * max(x1 - x0, y1 - y0)))
+            rx0, ry0 = max(0, x0 - pad), max(0, y0 - pad); rx1, ry1 = min(PW, x1 + pad), min(PH, y1 + pad)
+            mask = np.ones((ry1 - ry0, rx1 - rx0), bool); mask[y0 - ry0:y1 - ry0, x0 - rx0:x1 - rx0] = False
+            ring = lab[ry0:ry1, rx0:rx1][mask]
+            if len(ring):
+                dist = float(np.linalg.norm(ring.mean(axis=0) - mean))
+                facts["contrast"] = round(dist, 1)
+                if dist < 25.0:
+                    being = _ascii(idea.get("being_colour"), 120) or "the main being"
+                    behind = _ascii(idea.get("behind_colour"), 120) or _ascii(idea.get("sky_and_colours"), 120) or "what stands behind it"
+                    F.append(("contrast", f"the background must be the opposite colour: {being} against {behind}"))
+        except Exception:
+            pass
     return F, facts
 
 
@@ -324,7 +479,7 @@ def _buy_one(p, script, wd, ref, n, idea, part, fname, fault="", skip_pays=False
     except Exception as e: log(f"loud cover {n} for {p.get('id')}: its picture was made but not kept ({scrub(e)[:120]})", "WARN", p.get("id"))
     try: CF._back_in(p)
     except Exception: pass
-    faults, facts = measure(path)
+    faults, facts = measure(path, idea=idea)
     return {"n": n, "idea": idea, "path": path, "part": part, "faults": faults, "facts": facts}, False
 
 
@@ -363,7 +518,7 @@ def make(p, script, wd, ref=None):
         except Exception as e:
             log(f"loud cover ideas for {p.get('id')}: no writer call is made ({scrub(e)[:140]})", "WARN", p.get("id")); return []
         CF._sent(p, "loudideas")
-        try: ideas_list = ideas(p, script)
+        try: ideas_list = ideas(p, script, wd)
         except Exception as e:
             log(f"loud cover ideas for {p.get('id')}: the story writer gave nothing ({scrub(e)[:140]})", "WARN", p.get("id")); ideas_list = []
         if ideas_list:
@@ -383,7 +538,7 @@ def make(p, script, wd, ref=None):
             candidates.append({"n": n, "idea": idea, "path": path, "part": part,
                                "faults": [("lost", "paid by a job that ended and not kept: not bought again")], "facts": {}}); return False
         if os.path.isfile(path) and (part in rows or part in (p.get("loud_paid") or [])):
-            faults, facts = measure(path)
+            faults, facts = measure(path, idea=idea)
             candidates.append({"n": n, "idea": idea, "path": path, "part": part, "faults": faults, "facts": facts}); return False
         cand, stop = _buy_one(p, script, wd, ref, n, idea, part, fname, **({"skip_pays": True} if skip_pays else {}))
         if cand is not None: candidates.append(cand)
@@ -409,7 +564,7 @@ def make(p, script, wd, ref=None):
                 candidates.append({"n": n, "idea": idea, "path": path, "part": part,
                                    "faults": [("lost", "paid by a job that ended and not kept: not bought again")], "facts": {}}); continue
             if os.path.isfile(path) and (part in rows or part in (p.get("loud_paid") or [])):
-                faults, facts = measure(path)
+                faults, facts = measure(path, idea=idea)
                 candidates.append({"n": n, "idea": idea, "path": path, "part": part, "faults": faults, "facts": facts}); continue
             if SL.pic_known(f"{ep_}|loud|{part}"):
                 try: one(n, idea, skip_pays=True)
@@ -434,7 +589,7 @@ def make(p, script, wd, ref=None):
             if money_stop: break
         look(candidates, "loud_sheet.jpg")
     for n, idea in enumerate(ideas_list[FIRST:], FIRST + 1):
-        if money_stop or planned < FIRST or _two(candidates): break      # cut to two: no fourth or fifth picture is bought in its place
+        if money_stop or planned < FIRST or _two(candidates, noted=True): break      # cut to two: no fourth or fifth picture is bought in its place
         before = len(candidates)
         if batch_SL is not None:
             try: money_stop = one(n, idea)
@@ -451,7 +606,7 @@ def make(p, script, wd, ref=None):
         fault = "; ".join(why for _, why in c["faults"])
         if part in lost: continue
         if os.path.isfile(path) and (part in rows or part in (p.get("loud_paid") or [])):
-            faults, facts = measure(path)
+            faults, facts = measure(path, idea=c["idea"])
             rc = {"n": c["n"], "idea": c["idea"], "path": path, "part": part, "faults": faults, "facts": facts}
             candidates[at] = rc; look([rc], f"loud_sheet{c['n']}b.jpg"); continue
         if batch_SL is not None:
@@ -485,9 +640,13 @@ def _differ(a, b):
     return int(ia.get("from_line") != ib.get("from_line") or _ascii(ia.get("moment")).lower() != _ascii(ib.get("moment")).lower()) + int(_ascii(ia.get("thing_giant")).lower() != _ascii(ib.get("thing_giant")).lower())
 
 
-def _two(candidates):
-    """Do two passing pictures that differ lie here already? Then nothing more is bought."""
-    ok = [c for c in candidates if not c.get("faults") and os.path.isfile(str(c.get("path")))]
+def _colour_only(c):      # the phone-size colour fault: one more try, then only a note (R-K8)
+    return bool(c.get("faults")) and all(code == "contrast" for code, _ in c["faults"])
+
+
+def _two(candidates, noted=False):
+    """Do two passing pictures that differ lie here already? Then nothing more is bought. noted: a colour fault alone counts as passing."""
+    ok = [c for c in candidates if (not c.get("faults") or (noted and _colour_only(c))) and os.path.isfile(str(c.get("path")))]
     return any(_differ(a, b) > 0 for i, a in enumerate(ok) for b in ok[i + 1:])
 
 
@@ -516,24 +675,50 @@ def _resize_under(path, out):
     return out
 
 
+def _at_second(c):
+    v = (c.get("idea") or {}).get("at_s")
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
 def pick(candidates, wd=None, fid=None, p=None):
     """The two passing candidates that differ most (another moment, another thing_giant; between equals the brighter and more colourful first) as cover1.jpg/cover2.jpg, 1280x720 and under 2 MB, their ideas and words noted on the film's comicclick row. One passing: [cover1.jpg]; none that differ: the brightest one; none passing: []."""
-    from whatifs import clickrules as CK
+    from whatifs import clickrules as CK, filmlaws as FL
     candidates = [c for c in (candidates or []) if isinstance(c, dict)]
     fid = fid or (p or {}).get("id") or next((c.get("fid") for c in candidates if c.get("fid")), None)
     wd = wd or (os.path.dirname(str(candidates[0].get("path") or "")) if candidates else ".")
     passing = [c for c in candidates if not c.get("faults") and c.get("path") and os.path.isfile(str(c["path"]))]
+    if len(passing) < 2:      # a colour fault left after its one more try is a note: such a picture may fill the empty place
+        passing += [c for c in candidates if _colour_only(c) and os.path.isfile(str(c.get("path") or ""))]
     if not passing: return []
-    best, best_key = None, None
-    for i, a in enumerate(passing):
-        for b in passing[i + 1:]:
-            differ = _differ(a, b)
-            key = (differ, _vivid(a) + _vivid(b))
-            if best_key is None or key > best_key: best, best_key = (a, b), key
-    if best and best_key and best_key[0] > 0:
-        chosen = sorted(best, key=_vivid, reverse=True)
+    early = [c for c in passing if _at_second(c) is not None and _at_second(c) <= 10.0 + 1e-6] if FL.click_kept_on() else []
+    middle = [c for c in passing if _at_second(c) is not None and _at_second(c) <= 30.0 + 1e-6] if FL.click_kept_on() else []
+    if early or middle:
+        first = max(early or middle, key=lambda c: (not c.get("faults"), _vivid(c)))      # a picture without a fault first
+        def best_other(pool):
+            best, best_key = None, None
+            for c in pool:
+                differ = _differ(first, c); key = (not c.get("faults"), differ, _vivid(first) + _vivid(c))
+                if differ > 0 and (best_key is None or key > best_key): best, best_key = c, key
+            return best
+        others = [c for c in passing if c is not first]
+        second = best_other([c for c in others if _at_second(c) is not None and _at_second(c) <= 30.0 + 1e-6]) or best_other(others)
+        chosen = [first] + ([second] if second else [])
     else:
-        chosen = [max(passing, key=_vivid)]
+        best, best_key = None, None
+        for i, a in enumerate(passing):
+            for b in passing[i + 1:]:
+                differ = _differ(a, b)
+                key = (differ > 0, (not a.get("faults")) + (not b.get("faults")), differ, _vivid(a) + _vivid(b))      # a picture without a fault first
+                if best_key is None or key > best_key: best, best_key = (a, b), key
+        if best and best_key[0]:
+            chosen = sorted(best, key=_vivid, reverse=True)
+        else:
+            chosen = [max(passing, key=lambda c: (not c.get("faults"), _vivid(c)))]
+        if FL.click_kept_on():
+            at = _at_second(chosen[0])
+            if at is not None:
+                log(f"loud covers for {fid}: no cover scene starts by second 30; thumbnail one comes at {at:.1f} s", "WARN", fid)
+    if any(c.get("faults") for c in chosen): log(f"loud covers for {fid}: the background is not the opposite colour: noted, the picture goes", "WARN", fid)
     os.makedirs(wd, exist_ok=True)
     out = []
     for k, c in enumerate(chosen, 1):
@@ -541,8 +726,10 @@ def pick(candidates, wd=None, fid=None, p=None):
     if fid:
         def feat(c):
             idea = c.get("idea") or {}; facts = c.get("facts") or {}
-            return {"n": c.get("n"), "moment": idea.get("moment"), "thing_giant": idea.get("thing_giant"), "word": idea.get("word") or "",
-                    "from_line": idea.get("from_line"), "brightness": facts.get("brightness"), "saturation": facts.get("saturation")}
+            out = {"n": c.get("n"), "moment": idea.get("moment"), "thing_giant": idea.get("thing_giant"), "word": idea.get("word") or "",
+                   "from_line": idea.get("from_line"), "brightness": facts.get("brightness"), "saturation": facts.get("saturation")}
+            if "at_s" in idea: out["at_s"] = idea.get("at_s")
+            return out
         try: CK.note(fid, loud_covers=[feat(c) for c in chosen], loud_chosen=[c.get("n") for c in chosen],
                      loud_ideas=[c.get("idea") for c in candidates if isinstance(c.get("idea"), dict)])
         except Exception as e: log(f"loud covers for {fid}: their row was not noted ({scrub(e)[:120]})", "WARN", fid)

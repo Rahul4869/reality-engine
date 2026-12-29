@@ -19,6 +19,7 @@ JOBS_MOST = 12                  # the jobs one long film gets
 GAP_H = 2.0                     # between two jobs of a set
 REST_H = 24.0                   # after a job that found no money for the film
 ZOOM = {"whole": (1.0, 0.5), "left": (1.4, 0.36), "middle": (1.4, 0.5), "right": (1.4, 0.64)}      # a view: how near the camera stands, and where the middle of what it sees lies from left to right
+BAIT_MIN = 6.0                  # minutes this job must have left for one bait clip cut
 
 class Held(RuntimeError): pass
 
@@ -694,6 +695,14 @@ def run(now=None, by_hand=False):
     are the same. Never raises."""
     from whatifs.manage import paused
     now = now or now_utc(); _BY_HAND.clear(); _BY_HAND.update([1] if by_hand else [])
+    if not by_hand and not paused():
+        from whatifs import baitclip as BC, shorts2 as SH
+        try:
+            if BC.due(now):      # the job's clock is read only when a clip waits
+                left = SH.time_left_min()
+                if left is None or left >= BAIT_MIN: BC.tick(now)
+                else: log(f"the bait clip waits: {left:.0f} minutes are left of this job, under {BAIT_MIN:.0f}", "INFO")
+        except Exception as x: log(f"the bait clip in the sets' job broke: {type(x).__name__}: {scrub(x)[:160]}", "WARN")
     from whatifs import comicfilm as CF
     if (by_hand and CF.by_hand()) or (not by_hand and not paused() and CF.due(now)): return CF.run(now, hand=by_hand)      # Job 74: the comic film's own road (by hand: LONG_ALONE "comic", up private)
     what = _alone_due(now, paused=True) if by_hand else "" if paused() else due(now); p = SPL.current() if what else None; ep = f"SF{now:%Y%m%d%H%M}"
@@ -716,8 +725,9 @@ def run(now=None, by_hand=False):
 
 def start(now=None):
     """The tick: one job of special.yml when something is due, never while he is paused, GAP_H apart (the workflow holds these jobs in a queue of their own). True when started."""
-    from whatifs import builds as BLD, manage as MG
+    from whatifs import baitclip as BC, builds as BLD, manage as MG
     now = now or now_utc(); last = parse_iso(S("SET_LAST_DISPATCH"))
-    if not (S("SET_ON", bool) or S("COMIC_ON", bool) or S("SCENE_ON", bool) or str(S("LONG_ALONE") or "").strip()) or MG.paused() or (last and (now - last).total_seconds() < GAP_H * 3600) or not due(now): return False
-    if not BLD.dispatch("special.yml", {"kind": "set"}): return False
+    if MG.paused() or (last and (now - last).total_seconds() < GAP_H * 3600): return False
+    work = (S("SET_ON", bool) or S("COMIC_ON", bool) or S("SCENE_ON", bool) or str(S("LONG_ALONE") or "").strip()) and due(now)
+    if not (work or BC.due(now)) or not BLD.dispatch("special.yml", {"kind": "set"}): return False
     set_setting("SET_LAST_DISPATCH", iso(now)); return True

@@ -206,7 +206,7 @@ class Looks:
     def see(self, page_path, prompt, episode=None):
         import cv2
         im = cv2.imread(page_path); self.asked.append(("see", prompt, im.shape[:2])); return self.a
-    def watch(self, small, prompt, seconds, episode=None): self.asked.append(("watch", prompt, os.path.getsize(small))); return self.b
+    def watch(self, small, prompt, seconds, episode=None, room=None): self.asked.append(("watch", prompt, os.path.getsize(small), room)); return self.b
 
 def judged(fid, film, tmp_path, lk, **kw):
     store_rec(fid, rec(id=fid, **kw), tmp_path); return CC.verdict(film_row(fid, film), str(film), see=lk.see, watch=lk.watch)
@@ -247,7 +247,8 @@ def test_each_look_is_paid_only_when_the_money_door_holds_it(film, short, tmp_pa
     assert s == "void" and "the money door said no" in ev["why"] and lk.asked == []
     left = [CC.stills_inr() + 0.01, CC.watch_inr(SEC) - 0.01]; monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: left.pop(0))      # the page fits, then what is left does not hold the whole film
     lk = Looks(); s, ev = judged("SC0207", film, tmp_path, lk)
-    assert s == "void" and "the whole film" in ev["why"] and [x[0] for x in lk.asked] == ["see"]
+    assert s == "pass" and [x[0] for x in lk.asked] == ["see", "watch"], (s, ev)
+    assert lk.asked[-1][-1] is not None and lk.asked[-1][-1] < CC.WHOLE_ROOM_TOK
     a, b = CC.stills_inr(), CC.watch_inr(600); assert 0 < a and 0 < b; print(f"comic check looks, the most by the code's prices: stills Rs {a:.2f}, the whole film of 600 s Rs {b:.2f}, of 840 s Rs {CC.watch_inr(840):.2f}")
 
 def test_the_default_roads_are_models_ask_vision_and_ask_video(film, short, tmp_path, room, monkeypatch):

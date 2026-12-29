@@ -37,6 +37,16 @@ def change(frm, to, way="left", at=1.0, secs=0.6, near=0):
 def piece(name, **k): assert name in PIECES, f"no piece {name}: {', '.join(PIECES)}"; return {"piece": name, **k}
 
 
+def force(pic, path, go=None, end="hit", say=False, **k):
+    """An unseen force: front, lit body, rushing close-up and shouted word along a path of [x, y, size] points."""
+    out = {"pic": pic, "force": str(k.get("force") or ""), "path": [list(p) for p in path],
+           "go": [float(x) for x in (go or [0.0, 1.0])], "end": str(end), "say": bool(say), "green": 1}
+    if isinstance(k.get("pics"), dict): out["pics"] = dict(k["pics"])
+    for key in ("near", "size", "shift", "seed", "seed_close"):
+        if key in k: out[key] = k[key]
+    return out
+
+
 def blinks(at, down=.12, stay=.05, up=.18):
     """Seconds at which the eyes close and open again, as the keys of "shut"."""
     return [[0, 0]] + [k for t in at for k in ([t, 0], [t + down, 1], [t + down + stay, 1], [t + down + stay + up, 0])]
@@ -64,7 +74,7 @@ def _word_text(v):
 
 
 def _shows_being(L):
-    if not isinstance(L, dict) or "piece" in L: return False
+    if not isinstance(L, dict) or "piece" in L or "force" in L: return False
     if any(k in L for k in ("poses", "path", "alive", "face", "stride")): return True
     if "pic" not in L: return False
     if any(k in L for k in ("lids", "dots", "shift", "green", "magenta", "mask", "speaks")): return True
@@ -182,6 +192,9 @@ def check(P, words=""):
     def number(x): return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(float(x))
     def point(v, what):
         if not (isinstance(v, (list, tuple)) and len(v) == 2 and all(number(x) for x in v)): raise ValueError(f"{what} is no place of two numbers")
+    def fpoint(v, what):
+        if not (isinstance(v, (list, tuple)) and len(v) in (2, 3) and all(number(x) for x in v[:2])): raise ValueError(f"{what} is no place of two numbers and a size")
+        if len(v) == 3 and (not number(v[2]) or float(v[2]) <= 0): raise ValueError(f"{what} has no positive size")
     def fields(fs):
         if not isinstance(fs, list): raise ValueError("a layer's fields are no list")
         for f in fs:
@@ -214,12 +227,32 @@ def check(P, words=""):
                 if "to" in q: point(q["to"], "a pose's to")
                 if "foot" in q: point(q["foot"], "a pose's foot")
                 fields(q.get("fields", []))
+        elif "force" in L:
+            _held_ok(L, "a force layer's")
+            pics = L.get("pics") if isinstance(L.get("pics"), dict) else {}
+            if not isinstance(L.get("pic"), str) or not L["pic"]:
+                if not isinstance(pics.get("front"), str) or not pics["front"]: raise ValueError("a force layer has no pic")
+            if not isinstance(L.get("force"), str) or not L["force"].strip(): raise ValueError("a force layer has no force sheet id")
+            path = L.get("path")
+            if not isinstance(path, list) or not 2 <= len(path) <= 5: raise ValueError("a force layer's path is not two to five places")
+            for p in path:
+                fpoint(p, "a force layer's path point")
+                if not isinstance(p, (list, tuple)) or len(p) != 3: raise ValueError("a force layer's path point is not [x, y, size]")
+                if not all(0 <= float(x) <= 1 for x in p[:2]): raise ValueError("a force layer's path point is not in picture shares 0..1")
+            go = L.get("go")
+            if not (isinstance(go, (list, tuple)) and len(go) == 2 and all(number(x) for x in go)):
+                raise ValueError("a force layer's go is not [start second, hit second]")
+            if float(go[0]) < 0 or float(go[1]) <= float(go[0]): raise ValueError("a force layer's hit is not after its start")
+            if number(P.get("secs")) and float(go[1]) > float(P["secs"]) + 1e-6: raise ValueError("a force layer's hit is after the shot ends")
+            if str(L.get("end", "")) not in ("hit", "stay", "at us"): raise ValueError("a force layer's end is not hit, stay or at us")
+            if "say" in L and not isinstance(L.get("say"), bool): raise ValueError("a force layer's say is not true or false")
+            fields(L.get("fields", []))
         elif "pic" in L:
             _held_ok(L, "a picture layer's")
             if not isinstance(L["pic"], str) or not L["pic"]: raise ValueError("a picture layer has no pic")
             fields(L.get("fields", []))
             if not isinstance(L.get("lids", []), list) or any(not isinstance(e, dict) or not all(k in e for k in ("up", "low", "skin")) for e in L.get("lids", [])): raise ValueError("a lid is not up, low and skin")
-        else: raise ValueError("a layer is no piece, poses or picture")
+        else: raise ValueError("a layer is no piece, poses, force or picture")
     cam = P.get("cam")
     if cam is not None:
         if not isinstance(cam, dict): raise ValueError("the camera is no table")

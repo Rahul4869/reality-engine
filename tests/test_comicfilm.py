@@ -66,6 +66,8 @@ def road(monkeypatch, setting, tmp_path):
     cc = types.ModuleType("whatifs.comiccheck")
     import importlib
     real = importlib.import_module("whatifs.comiccheck"); cc.stills_inr, cc.watch_inr = real.stills_inr, real.watch_inr      # the real prices: the stand-in judges, it does not price
+    cc.look_room, cc._watch_room_cost = real.look_room, real._watch_room_cost      # the real look-room rule: a look's room from what is left of the film
+    cc.WHOLE_ROOM_TOK, cc.ROOM_MIN_TOK = real.WHOLE_ROOM_TOK, real.ROOM_MIN_TOK
     def verdict(rec, path=None):
         R.calls.append(("check", rec["id"])); core.cost("look", "google", 1, 0.02, rec["id"])
         return R.verdicts.pop(0) if R.verdicts else ("pass", {"why": "", "faults": [], "mend": [], "not_checked": []})

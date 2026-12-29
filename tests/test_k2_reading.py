@@ -138,7 +138,7 @@ def test_e_count_faults_go_once_to_the_writer_with_their_lines_and_a_better_repl
     w = Counts(lambda l: dict(l, new=True)); got = CW.run(IDEA, "E1", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
     assert steps(w).count("laws") == 1 and faults(got["lines"]) == []
     system, prompt = w.asked[0]; told = prompt.split("WHAT THEY BREAK\n", 1)[1]
-    assert "line 42 (at " in told and "no new line for" in told and CW.LINE_FORM in system
+    assert "line 42 (at " in told and "no new line for" in told and CW.LINE_FORM.replace(', "click", "more"', "") in system
 
 
 def test_e_a_reply_with_no_fewer_faults_is_not_taken_and_the_paper_is_not_ready(tmp_path):

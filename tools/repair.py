@@ -40,6 +40,8 @@ PROTECTED = ("whatifs/qc.py", "whatifs/storyclear.py", "whatifs/freepics.py", "w
              "whatifs/voice_lab.py", "whatifs/voice_trial.py", "whatifs/wa.py", "whatifs/storypiece.py",
              # 26 Dec 2026: the ten laws a film's paper is held to, and every drawing file of our own stage (it makes the film the public sees)
              "whatifs/filmlaws.py", "whatifs/longlearn.py", "whatifs/scenecut.py",
+             # 29 Dec 2026, the last update: each asks or reads a price, a judge or the Sheet (test_job63_repairs computes it from PAYS): first-try book, what a thing costs today, the retelling ask, the viewers' names (one judge ask), the real bill, the sellers' prices, the seven-day follow
+             "whatifs/firsttry.py", "whatifs/realprice.py", "whatifs/retell.py", "whatifs/names.py", "whatifs/realbill.py", "whatifs/sellerprices.py", "whatifs/follow7.py",
              "whatifs/stage/actions.js", "whatifs/stage/face.js", "whatifs/stage/figure.js", "whatifs/stage/figure_batch.js", "whatifs/stage/figure_hair.js", "whatifs/stage/film.js",
              "whatifs/stage/ink.js", "whatifs/stage/insert.js", "whatifs/stage/kitchen.js", "whatifs/stage/look.js", "whatifs/stage/motion.js",
              "whatifs/stage/mouth.js", "whatifs/stage/paper.js", "whatifs/stage/people.js", "whatifs/stage/place_airport.js", "whatifs/stage/place_bedroom.js", "whatifs/stage/place_bus.js", "whatifs/stage/place_canteen.js",

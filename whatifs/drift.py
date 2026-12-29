@@ -57,6 +57,7 @@ _B = (  # id, what, hosts, guard, when, watch
     ("O1", "The Google Trends feed", ("trends.google.com",), "fn:whatifs.research._http", "weekly", "none"),
     ("O2", "Stack Exchange, NASA pictures, Pexels and Artificial Analysis", ("api.stackexchange.com", "images-api.nasa.gov", "api.pexels.com", "artificialanalysis.ai"), "fn:whatifs.research.collect_qa", "call", "guard"),
     ("O3", "The dollar to rupee rate and the WhatsApp message prices", ("www.ecb.europa.eu", "api.frankfurter.dev"), "fn:whatifs.dollar.daily", "weekly", "none"),      # the open rows, row 14 (23 Dec 2026): the rate is read daily by dollar.daily, which keeps the higher rate when both banks' files are silent; the message prices stay unwatched
+    ("O4", "The endoflife list of Python's end dates (the monthly newest look)", ("endoflife.date",), "fn:whatifs.enddates.python_ends", "weekly", "guard"),      # its own retry and mail line when it does not answer
     ("R1", "The GitHub runner image, ffmpeg, Python and torch; the browser of the drawing machines (cloud_stage.py)", ("dl.google.com",), "file:.github/workflows/checks.yml", "weekly", "none"),
     ("R2", "The Python packages", (), "file:requirements.txt", "weekly", "none"),
     ("TW", "What people type into YouTube, read from its free autocomplete suggestions", ("suggestqueries.google.com",), "fn:whatifs.typed.on", "weekly", "guard"),

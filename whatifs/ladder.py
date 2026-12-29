@@ -711,18 +711,20 @@ def _long_link(r, st, now=None):
     return "", ""
 
 def _long_question(r):
-    """A long film's first comment: its dare's claim and ask first, then the line that asks for the hidden thing; else the question the film itself ends on and the hidden thing (comicfilm.short_rec keeps all); else its row's own first_comment, else one question made of its title; no model, no call."""
-    from whatifs import comicidea as CI, comicfilm as CF
+    """A long film's first comment: the best answer line when one waits, then its dare's claim and ask first, then the line that asks for the hidden thing; else the question the film itself ends on and the hidden thing (comicfilm.short_rec keeps all); else its row's own first_comment, else one question made of its title; no model, no call."""
+    from whatifs import comicidea as CI, comicfilm as CF, names as NM
     d = next((d for x, d in CI.newest(CI.REC) if x.get("id") == r.get("id")), None) or {}
+    lead = NM.name_line(NM.for_film(r.get("id"), d))
+    def out(text): return "\n".join(x for x in (lead, text) if x)
     dare = d.get("dare") if isinstance(d.get("dare"), dict) else (CF.dare_of(r.get("id")) or {})
     claim, ask = " ".join(str(dare.get("claim") or "").split()), " ".join(str(dare.get("ask") or "").split())
     if claim and ask:
         text = (claim if claim[-1] in ".?!" else claim + ".") + " " + (ask if ask[-1] in ".?!" else ask + "?")
-        return "\n".join(x for x in (text, str(d.get("hidden") or "").strip()) if x)
+        return out("\n".join(x for x in (text, str(d.get("hidden") or "").strip()) if x))
     q = str(d.get("ask") or "").strip()
-    if q: return "\n".join(x for x in (q if q[-1] in ".?!" else q + "?", str(d.get("hidden") or "").strip()) if x)
+    if q: return out("\n".join(x for x in (q if q[-1] in ".?!" else q + "?", str(d.get("hidden") or "").strip()) if x))
     title = " ".join(str(r.get("title") or "").split()).rstrip("?.! ")
-    return str(r.get("first_comment") or "").strip() or (f'"{title}": what would you have done first?' if title else "")
+    return out(str(r.get("first_comment") or "").strip() or (f'"{title}": what would you have done first?' if title else ""))
 
 def _older_tail(r, when, now):
     """The tail of a new film's first comment (cell NEXT_FILM_ON): an older public film to watch next, the newest sharing this film's wish else the newest long one before it. "" when there is none."""

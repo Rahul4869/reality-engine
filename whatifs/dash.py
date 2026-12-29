@@ -319,9 +319,15 @@ def _whole_line():
     return f"Whole-story Shorts this month: the money carries {n} of {m}." + (f" Rs {x:,} a month for AI, services and GitHub's machines would carry all {m}." if x > 0 else "") + ws9
 
 def _first_try():
-    from whatifs import storytries as TRY
-    try: return TRY.line()
-    except Exception as e: log(f"dashboard: the line of the first tries was not read: {scrub(e)[:120]}", "WARN"); return ""
+    from whatifs import firsttry as FT, storytries as TRY
+    parts = []
+    try:
+        if (x := FT.line()): parts.append(x)
+    except Exception as e: log(f"dashboard: the line of the long films' first tries was not read: {scrub(e)[:120]}", "WARN")
+    try:
+        if (x := TRY.line()): parts.append(x)
+    except Exception as e: log(f"dashboard: the line of the first tries was not read: {scrub(e)[:120]}", "WARN")
+    return " ".join(parts)
 
 def _money():
     from whatifs import governor as G
@@ -1220,7 +1226,7 @@ def _verdict(v, peers, kind=""):
     """One word against his own usual (the median of the same kind, at least 3 read): Strong, Good, Usual, Below; Waiting when not read yet. A Short under YouTube's first test is neither good nor bad, and no measure for others."""
     from whatifs.lifetime import STEP_TESTED
     if v is None: return "Waiting"
-    low = STEP_TESTED if kind == "short" else 0
+    low = STEP_TESTED if kind in ("short", "long") else 0      # K19 (29 Dec 2026): a long film too: 8 views against a usual 4 were called Strong
     if v < low: return "Not tested yet"
     read = [p for p in peers if p is not None and p >= low]
     if len(read) < 3: return ""

@@ -830,7 +830,11 @@ def yt_read(vid):
 
 def yt_comments_off(vid):
     """Row L52: True = YouTube says itself that the comments of this public video are off (commentThreads.list, 1 unit), False = they can be read, None = no plain answer. Never asked of a private video: it has none."""
-    if FAKE: return False
+    if FAKE:
+        f = _fault("youtube", "comments_off")
+        if isinstance(f, dict): return bool(f.get(str(vid)))
+        if isinstance(f, (list, tuple, set)): return str(vid) in {str(x) for x in f}
+        return f is True
     try:
         r = requests.get(YT + "commentThreads", params={"part": "id", "videoId": vid, "maxResults": 1}, headers=gheaders(), timeout=30)
         if r.status_code < 300: return False

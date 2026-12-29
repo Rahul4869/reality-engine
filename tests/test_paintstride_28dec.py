@@ -169,6 +169,7 @@ def _black_x(frame):
 
 
 def test_stride_drawn_all_four_in_order_three_times_and_body_glides(tmp_path):
+    from whatifs import core; core.set_setting("PAINT_CONTACT_ON", "FALSE")      # this one knows the four drawings by their exact colours; the place's light (test_paintseat_29dec) changes them
     P = _stride_plan(tmp_path, [0.08, 0.92], [0.73, 0.92])
     lay = next(L for L in P["layers"] if "poses" in L)
     assert lay.get("stride", {}).get("fps") == pytest.approx(8.0, abs=0.05)
@@ -194,6 +195,7 @@ def test_stride_drawn_all_four_in_order_three_times_and_body_glides(tmp_path):
 
 
 def test_stride_mirrored_when_way_goes_against_facing(tmp_path):
+    from whatifs import core; core.set_setting("PAINT_CONTACT_ON", "FALSE")      # this one finds the figure by its exact colours; the place's light (test_paintseat_29dec) changes them
     P = _stride_plan(tmp_path, [0.73, 0.92], [0.08, 0.92])
     frames = _frames(P, tmp_path, n=30)
     seen = 0
@@ -231,7 +233,7 @@ RUN_ROW = {"n": 3, "who": "mother", "place": "yard", "secs": 3,
 
 def test_safe_shot_without_stride_moves_no_whole_figure():
     shot = PP._safe_shot(RUN_ROW, [FIG, PLACE])
-    main = next(L for L in shot["layers"] if "alive" in L)
+    main = next(L for L in shot["layers"] if "alive" in L or "poses" in L)      # over 1.8 s it takes a second pose: a deed, still on the spot
     assert main["size"] == "waist" and shot["camera"] == "slide"
     assert "from" not in main and "to" not in main and "path" not in main
     assert not isinstance(main.get("at"), list)

@@ -431,6 +431,8 @@ def tick():
     try:                                                               # T11 of job 26 (R10): YouTube's own clock never posts a film the judge did not pass (paused or not)
         from whatifs import publicdoor as DOOR, judgejob as JJ; DOOR.sweep_private(); JJ.tick()      # T12: the waiting films judged, their judged hours counted (not while paused; PR 0: nor on a machine without ffmpeg)
     except Exception as x: log(f"the public door's sweep did not run: {scrub(x)[:160]}", "WARN")
+    try: monthly_jobs()          # the monthly newest look: once a month on the tick (and daily retries while a sellers' page does not answer)
+    except Exception as x: log(f"the monthly newest look skipped: {scrub(x)[:160]}", "WARN")
     try:                                                               # READ_69 (24 Dec 2026): the trial film the desk posted by hand, paused or not
         from whatifs import shorts2 as SH2; SH2.posted_by_hand(); SH2.hand_cards()      # row B22: the card of a film a person posts
     except Exception as x: log(f"the trial film's address was not read: {scrub(x)[:160]}", "WARN")
@@ -592,6 +594,12 @@ def tick():
         try:                                                    # BOARD row Q12 (25 Dec 2026): Google's price page once a week, for every model of Google's in use
             from whatifs import googleprices as GPR; GPR.read()
         except Exception as x: log(f"Google's prices were not read: {scrub(x)}", "WARN")
+        try:                                                    # 29 Dec 2026: Anthropic's public page and our voice seller's page, weekly under the same laws
+            from whatifs import sellerprices as SPR; SPR.read()
+        except Exception as x: log(f"the seller prices were not read: {scrub(x)}", "WARN")
+        try:                                                    # 29 Dec 2026: on day 3 the month before's book beside the seller's own meter
+            from whatifs import realbill as RBL; RBL.run()
+        except Exception as x: log(f"the real bill was not checked: {scrub(x)}", "WARN")
         try:                                                    # BOARD row 17b (24 Dec 2026): the counted balance beside the seller's own, once a day
             from whatifs import unwatched as UNWB; UNWB.balances()
         except Exception as x: log(f"the seller's own balance was not compared: {scrub(x)}", "WARN")
@@ -635,6 +643,9 @@ def tick():
         try:                                                    # the bait clip of a finished long film, once, at an ET slot
             from whatifs import baitclip as BC28; BC28.tick()
         except Exception as x: log(f"the bait clip tick was skipped: {scrub(x)}", "WARN")
+        try:                                                    # 29 Dec 2026: dare answers 7 days on and viewer what-if comments
+            from whatifs import names as NM29; NM29.tick()
+        except Exception as x: log(f"the names tick was skipped: {scrub(x)}", "WARN")
         try:                                                    # v11 (K158): the 48-hour breakout monitor (1 API unit per 50 videos)
             from whatifs import breakout as BRKM; BRKM.monitor()
         except Exception as x: log(f"breakout monitor skipped: {scrub(x)}", "WARN")
@@ -2712,8 +2723,37 @@ def money_check():
             due.append((days, name, what, url, f"about <b data-n='{name} credit'>{days:.0f} days</b> of credit left."))
     if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html=_recharge_html(due, msgs, "<p>If you do nothing: videos already scheduled still publish, but no new video can be made once the fal or Claude credit runs out (pictures have no free stand-in; without Claude no new story is written, only the stories that lie ready are filmed, and the checking moves to Gemini). If you switch on automatic recharge on a provider's own page, also switch on \"Automatic recharge\" in your dashboard's Money tab: these reminders then stop.</p>"))
 
+def monthly_jobs(now=None, fetch=None):
+    """Once a month, on the tick (monthly_brief asks it first, before the brief's switch): the sellers' pages' end dates into the one table, the counted
+    faults, ONE repair build started by the look itself (whatifs/enddates.py:start_monthly), no card of its own, and the month's lines
+    in the monthly mail. A page that does not answer is tried again on the next days' ticks (at most three days, then said once in the monthly mail) and
+    the month is NOT stamped done meanwhile: a red run is never shown green."""
+    now = now or now_utc(); mk = now.strftime("%Y-%m")
+    from whatifs import enddates, comebacks
+    if pause_state(clock=lambda: now)[0]: return      # his pause: no repair is bought (as tools/repair.py); the month stays open, so it runs by itself after his Resume
+    stamped = str(S("MONTHLY_JOBS") or "")[:7] == mk
+    if stamped and not enddates.retry_due(now): return
+    v = enddates.miss()
+    if v.get("days") and not v.get("told") and len(v["days"]) < enddates.TRY_DAYS and v["days"][-1] >= now.strftime("%Y-%m-%d"): return      # tried today: the next day's tick
+    try:
+        enddates.monthly(now=now, fetch=fetch)          # the sellers' pages: the table is rewritten, a miss records its day
+        comebacks.monthly(now=now)                      # once a month: the counted faults of the Run_Log's WARN and ERROR lines
+        enddates.start_monthly(now=now)                 # at most one repair build a month, started here
+        if not FAKE:
+            try:
+                from whatifs import scout as _SC; _SC.offer(now=now)   # new models nobody knows: a log line and a monthly-mail line, never a card
+            except Exception as e: log(f"the new-model lines were not noted ({scrub(e)[:120]})", "WARN")
+        if enddates.miss_pending() and len(enddates.miss()["days"]) < enddates.TRY_DAYS:
+            return                                      # not stamped green: tomorrow's tick tries the page again
+        if enddates.miss_pending(): enddates.after_miss(now)      # three days tried: said once in the monthly mail
+        else: enddates.monthly_mail(now=now)            # the month's lines (new models, pages) in one mail
+    except Exception as e: log(f"end dates and counted faults skipped ({scrub(e)[:120]})", "WARN"); return
+    set_setting("MONTHLY_JOBS", mk)
+
+
 def monthly_brief():
     JOB["name"] = "brief"; st = store()
+    monthly_jobs()      # the monthly jobs run before the brief's switch: they run even when the brief steps aside
     if not S("MONTHLY_BRIEF_ON", bool): log("monthly brief: steps aside (MONTHLY_BRIEF_ON FALSE) - no model call, no e-mail"); return      # ROLES B2 (item 636): nobody reads it
     from whatifs.models import learn_paused
     if learn_paused("the monthly brief"): flush_log(); return

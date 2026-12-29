@@ -14,6 +14,7 @@ SECOND_BY_S, ALIVE_S, INSERT_MOST_S = 2.0, 8.0, {"long": 2.0, "short": 1.0}     
 STEPS = ("impossible", "proof", "question"); STEP_BY_S, WHAT_IF_BY_S = (1.0, 5.0, 8.0), 2.5      # law 2 (long): each step starts by its second; the first deed (the proof) is done by second 5
 FIRST_DEED_S = 5.0                                # the first deed is DONE by this second
 TOUCH_BY_S = 45.0                               # law 12 (long): the ONE touch is within the first 45 s
+CLICK_BY_S, MORE_BY_S = 10.0, 50.0              # law 16 (long): the title's promise is done by 10 s, the greater thing is promised by 50 s
 PRICE_BY_S, PRICE_WORDS = 5.0, 6      # law 2 (short): the "proof" is the price, starting by this second in at most this many words
 STEP_S, SHORT_STEP_BY_S = (2.0, 4.0), (3.0, PRICE_BY_S, 11.0)      # law 2: a long film's step lasts so long; a short's starts
 END_AFTER_S, ANSWER_LAST_S = 2.5, 10.0             # law 3: short, long
@@ -36,7 +37,7 @@ DARE_NO = frozenset("is are am was were do does did can could will would shall s
 BEG = re.compile(r"\b(?:comments?|likes?|shares?|subscrib\w*)\b", re.I)      # point 33: words the question to the viewer never says
 MOMENT_KEYS = ("word", "at", "build", "out_from", "out_to", "hit_sound", "face_from", "face_to")      # a row of the paper's "moments", beside "line"
 BUILD_KEYS = ("from", "to", "sound", "cut")
-MARKS = ("in_picture", "to_hero", "opening", "sad", "climax", "moment", "find", "dare", "power", "story_end", "loss", "decides", "paid_from")      # a line's fields beside those it had ("answer" was there)
+MARKS = ("in_picture", "to_hero", "opening", "sad", "climax", "moment", "find", "dare", "power", "story_end", "loss", "decides", "paid_from", "click", "more")      # a line's fields beside those it had ("answer" was there)
 ASK = re.compile(r"\bsubscrib\w*|(?:^|[.!?]\s*|\bplease\s+)(?:like|share|follow|comment)(?=\s+(?:this|that video|the (?:video|film|channel)|for|if|and|below|with your)\b|\s*[.!]?$)"
                  r"|\b(?:in the comments|comments? (?:below|down)|leave a comment|hit (?:the )?(?:like|bell)|let (?:me|us) know|tell (?:me|us) below)\b", re.I)
 
@@ -58,7 +59,8 @@ SHORT_TEXT = "\n".join((
     'L12. Of long films only: ONE TOUCH of the viewer\'s own day, one line only, within the first 45 s and after the first deed: the writer names its line number in the field "touch"; it is a touch, never the story.',
     'L13. Of long films only: A CALM MOMENT INSIDE A FIGHT stands only with the danger already in the picture behind it: the viewer sees it before the figures do.',
     'L14. Of long films only: WHAT A LINE CALLS "it" MUST BE SEEN: a word, a power or a sound that does something flies, hits or bends something in the picture; never only said.',
-    'L15. THE FIRST DEED: the first deed of the power, or the first impossible event without a power, is DONE by second 5; no line before it may explain (who he is, what the rule is, what happened before). A film may start in the middle of the danger and tell the how afterwards in at most 12 seconds.',
+    'L15. THE FIRST DEED: the first deed of the power, or the first impossible event without a power, is DONE by second 5; no line before it may explain (what the rule is, what happened before), except who he is: a line may say who he is before the first deed. A film may start in the middle of the danger and tell the how afterwards in at most 12 seconds.',
+    f'L16. THE CLICK IS KEPT, THEN MORE: one of the film\'s three greatest sights, the title\'s promise itself, is DONE in the picture by second {CLICK_BY_S:g}: mark its line "click": true. By second {MORE_BY_S:g} one line says what still greater thing is on its way (who or what, never how it ends): mark it "more": true.',
 ))
 
 
@@ -207,9 +209,9 @@ def _three_steps(f):
 
 
 def _explains_before_deed(l):
-    """A line before the first deed may not explain: who he is, what the rule is, what happened before."""
+    """A line before the first deed may not explain: what the rule is, what happened before; it may say who he is."""
     t = _say(l)
-    return bool(re.search(r"\b(?:the rule is|who he is|what happened before)\b", t))
+    return bool(re.search(r"\b(?:the rule is|what happened before)\b", t))
 
 
 def _first_deed(f):
@@ -223,8 +225,42 @@ def _first_deed(f):
         out.append(f'{f.at(di)}: the first deed is done by second {FIRST_DEED_S:g}, not by second {f.T[di][0]:g}: move the proof line earlier so the deed is done by second {FIRST_DEED_S:g}')
     for i in range(di):
         if _explains_before_deed(f.lines[i]):
-            out.append(f'{f.at(i)}: line {i} is before the first deed, so it may not explain (who he is, what the rule is, what happened before): move it after the deed')
+            out.append(f'{f.at(i)}: line {i} is before the first deed, so it may not explain (what the rule is, what happened before; saying who he is allowed): move it after the deed')
     return out
+
+
+def click_kept_on():
+    """Law 16 is on (cell CLICK_KEPT_ON): the title's promise is done by 10 s and the greater thing is promised by 50 s."""
+    try:
+        from whatifs.core import S
+        return bool(S("CLICK_KEPT_ON", bool))
+    except Exception: return False
+
+
+def _click_kept(f):
+    """Law 16 (long): the title's promise is done by second 10 (line marked "click"), and by second 50 one line says what still greater thing is on its way (line marked "more"); the "more" comes after the "click"."""
+    out = []
+    if f.kind != "long" or not click_kept_on(): return out
+    clicks = [i for i, l in enumerate(f.lines) if isinstance(l, dict) and l.get("click")]
+    mores = [i for i, l in enumerate(f.lines) if isinstance(l, dict) and l.get("more")]
+    if not clicks:
+        out.append(f'line 0: no line "click": mark the line where the title\'s promise is done in the picture by second {CLICK_BY_S:g} "click": true.')
+    for i in clicks:
+        if f.stop(i) > CLICK_BY_S + 1e-6:
+            out.append(f'{f.at(i)}: the "click" ends after 10 s (after second {CLICK_BY_S:g}), at {f.stop(i):.1f} s: do it earlier or shorten the line.')
+    if not mores:
+        out.append(f'line 0: no line "more": mark the line by second {MORE_BY_S:g} that says what still greater thing is on its way "more": true.')
+    for i in mores:
+        if f.T[i][0] > MORE_BY_S + 1e-6:
+            out.append(f'{f.at(i)}: the "more" starts after 50 s (after second {MORE_BY_S:g}), at {f.T[i][0]:.1f} s: move it earlier.')
+    if clicks and mores and min(mores) < min(clicks):
+        out.append(f'{f.at(min(mores))}: the "more" stands before the "click": say what is coming after the promise is kept.')
+    return out
+
+
+def click_faults(paper):
+    """The law-16 fault sentences alone (a note, never a stop)."""
+    return _click_kept(_Film(paper or {}, "long"))
 
 
 def _touch(f):
@@ -569,7 +605,7 @@ def dare_faults(paper, kind="long"):
     return _dare(_Film(paper or {}, kind))
 
 
-LAWS = (_first_deed, _second_by_2, _three_steps, _end, _place, _sad_beat, _moments, _hidden_thing, _one_ask, _numbers, _tension, _dare, _touch, _calm_in_fight)
+LAWS = (_first_deed, _second_by_2, _three_steps, _end, _place, _sad_beat, _moments, _hidden_thing, _one_ask, _numbers, _tension, _dare, _touch, _calm_in_fight, _click_kept)
 
 
 def faults(paper, kind):

@@ -56,6 +56,18 @@ def limit():
     except Exception: n = 2
     return max(0, min(2, n))
 
+def room(now):
+    """limit(), and one alone while five long films a week are made or once the month has SCENE_SHORTS_MONTH scene Shorts (K21, 29 Dec 2026: 20 films gave up to 40 Shorts, planned and paid for were 20). Every film keeps its first."""
+    n = limit()
+    if n < 2: return n
+    try:
+        from whatifs import comicfilm as CF
+        if CF.week_most(now) >= S("COMIC_WEEK_THEN", int) > S("COMIC_WEEK_FIRST", int): return 1
+        m = iso(now)[:7]
+        if sum(1 for i in {str(r.get("id")) for r in ST.rows(KIND)} for x in _state(i)["made"] if not x.get("failed") and str(x.get("at") or "").startswith(m)) >= S("SCENE_SHORTS_MONTH", int): return 1
+    except Exception as x: log(f"scene Shorts: the month could not be counted ({type(x).__name__}), one a film", "WARN"); return 1
+    return n
+
 def on(): return S("SCENE_ON", bool) and limit() > 0
 
 def _painted(script):
@@ -1300,7 +1312,7 @@ def due(now=None, but=()):
         lid = LC.scene_for()      # JOB K15 door 0, first change: a scene Short of the film nobody was shown, with its link, before the standing order
         if lid and lid not in but and lid in {str(r["id"]) for r in films(now)}: return lid
     except Exception: pass
-    cap = limit()
+    cap = room(now)
     all_ = {str(r.get("id")) for r in ST.rows(KIND)}; rows = [r for r in films(now) if str(r["id"]) not in but]
     got = [str(r["id"]) for r in rows]; by_id = {str(r["id"]): r for r in rows}
     begun = next((i for i in all_ if i not in but and _state(i)["now"]), "")
@@ -1315,6 +1327,10 @@ def due(now=None, but=()):
             pub = SHOWN.public_hour(by_id[lid], now)
             if (pub is not None and now >= pub + dt.timedelta(days=SECOND_AFTER_D)) or views(good[0]["ep"]) >= AGAIN_VIEWS:
                 return lid
+    from whatifs import follow7 as F7
+    for lid in got:      # 29 Dec 2026: the Shorts beyond the limit that a film that runs has earned, never more than one a day
+        st = _state(lid); good = sum(1 for x in st["made"] if not x.get("failed"))
+        if not st["no"] and good >= cap and not any(str(x.get("at") or "").startswith(iso(now)[:10]) for x in st["made"]) and good < cap + F7.extra(lid): return lid
     return ""
 
 
@@ -1350,9 +1366,10 @@ def _run(lid, now):
     long_ = next((r for r in films(now) if str(r["id"]) == lid), None)
     if not long_: return {"ok": False, "skipped": NOT_PUBLIC, "id": lid}
     if PUB.yt_status(long_["yt_id"]) != "public": return {"ok": False, "skipped": NOT_PUBLIC, "id": lid}
-    st = _state(lid); cap = limit()
+    st = _state(lid); cap = room(now)
     good = [x for x in st["made"] if not x.get("failed")]
-    if not st["now"] and len(good) >= cap: return {"ok": False, "skipped": "limit reached", "id": lid}
+    from whatifs import follow7 as F7
+    if not st["now"] and len(good) >= cap + F7.extra(lid): return {"ok": False, "skipped": "limit reached", "id": lid}
     film = {"id": lid}; wd = os.path.join(WORK, f"{lid}_scene"); src = os.path.join(wd, "film"); os.makedirs(src, exist_ok=True)
     have = SF._back(film, src, "script"); have.update(SF._back(film, src, "voice"))
     if not {"script", "voice"} <= set(have): st.update(no="its script and voices are not kept", now=None); _keep(lid, st, now); return {"ok": False, "why": st["no"], "id": lid}
@@ -1441,6 +1458,22 @@ def _shape(path):
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=60)
     return r.stdout.strip()
 
+def cover_second(silent, total, wd):
+    """The strongest moment of the first two seconds of a drawn file: the frame with the most edges and colour. Always inside the file."""
+    import numpy as np
+    from PIL import Image
+    best, at, f = -1.0, 0.0, os.path.join(wd, "cover_try.png")
+    for k in range(8):
+        t = 0.1 + 0.25 * k
+        if t >= float(total) - 0.1: break
+        if os.path.exists(f): os.remove(f)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{t:.3f}", "-i", silent, "-frames:v", "1", f], timeout=120)
+        if not os.path.exists(f): continue
+        with Image.open(f) as im: a = np.array(im.convert("RGB").resize((180, 320)), float)
+        v = np.abs(np.diff(a.mean(2), axis=0)).mean() + np.abs(np.diff(a.mean(2), axis=1)).mean() + 0.1 * a.std(2).mean()
+        if v > best: best, at = v, t
+    return at
+
 def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     """The sound, the words, the opening hook, the cover, the checks of the file, its row, the door."""
     from whatifs import comicfilm as CF, ladder as LAD, publicdoor as DOOR, shorts2 as SH, storyrun as STR
@@ -1461,6 +1494,7 @@ def _finish(lid, st, p, long_, script, voice, wd, src, silent, now):
     out = join(silent, mix, captions(said, os.path.join(wd, "captions.ass")), os.path.join(wd, f"{ep}.mp4"), total, hook_png=hook_png)
     title = title_of(long_["title"], p); shot = os.path.join(wd, "cover.png")
     sheet = paper(script, voice, p); k = next((k for k, r in enumerate(sheet["shots"]) if r["row"] == p["s"]), 0); mid = (sheet["shots"][k]["from"] + sheet["shots"][k]["to"]) / 2 / FPS      # the middle of the strongest shot
+    if _painted(script): mid = cover_second(silent, total, wd)      # the painted file is not timed by the stage paper
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{mid:.3f}", "-i", silent, "-frames:v", "1", shot], check=True, timeout=300)
     cov = cover(shot, p.get("hook") or long_["title"], os.path.join(wd, "cover.jpg"))
     text = "\n".join(u["text"] for u in said)

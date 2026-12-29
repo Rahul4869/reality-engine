@@ -1038,6 +1038,8 @@ def fake_reply(key, prompt):
         if "PAINTED SHEET POINTS" in prompt:      # paintbuy's points ask offline: mid-field points and the same being in every field, unless a test drives the eye (tests/test_paintbuy_27dec.py)
             _one = {"eyes": {"left": {"upper": [0.44, 0.34], "lower": [0.44, 0.40]}, "right": {"upper": [0.56, 0.34], "lower": [0.56, 0.40]}}, "mouth": {"x0": 0.44, "y0": 0.47, "x1": 0.56, "y1": 0.53}, "chest": [0.5, 0.72], "hair": [[0.40, 0.16], [0.60, 0.16], [0.62, 0.28], [0.38, 0.28]]}
             return json.dumps({"fields": [_one, _one, _one, _one], "same": True}) if '"fields"' in prompt else json.dumps({**_one, "same": True})
+        if "MOMENT SHEET CHECK" in prompt:
+            return json.dumps({"ok": True, "fault": ""})
         n = int(re.search(r"FRAMES: (\d+)", prompt).group(1)) if re.search(r"FRAMES: (\d+)", prompt) else 3
         return json.dumps({"frames": [{"i": i, "match": 9, "artifact": False, "note": ""} for i in range(n)]})
     if key == "memo2":
@@ -1138,6 +1140,9 @@ def fake_reply(key, prompt):
         try: items = json.loads(prompt)
         except Exception: items = []
         return json.dumps({"items": [{"i": it["i"], "draft": "Good question. The evidence says: watch the next case. — Vale"} for it in items]})
+    if key == "names_pick":                     # 29 Dec 2026: the offline comment judge picks the first genuine answer
+        ns = [int(n) for n in re.findall(r'(?m)^(\d+)\.\s+"', prompt)]
+        return json.dumps({"n": ns[0] if ns else 0, "why": "offline"})
     if key == "json_repair":                     # v8.11: syntax-only repair (trailing commas, missing closing brackets); words untouched
         t = re.sub(r"^```(?:json)?\s*|\s*```$", "", str(prompt).strip(), flags=re.S)
         t = t[t.find("{"):] if "{" in t else t

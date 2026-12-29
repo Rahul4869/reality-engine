@@ -28,25 +28,25 @@ def test_the_order_asks_for_the_feeling_in_five_sentences_and_the_cell_ships_tru
 
 
 def test_old_shots_without_feel_stay_readable_and_a_new_plan_takes_the_closed_list(setting):
-    old = {"shots": [{"n": 1, "secs": 3, "layers": [{"place": "night_as"}, {"alive": "a_stand", "size": "whole", "at": "centre"}], "camera": "push", "words": "keeper", "hits": []}]}
+    old = {"shots": [{"n": 1, "secs": 1.6, "layers": [{"place": "night_as"}, {"alive": "a_stand", "size": "whole", "at": "centre"}], "camera": "push", "words": "keeper", "hits": []}]}
     assert PP.shot_faults(old["shots"], [{"n": 1, "who": "keeper", "say": "I hold the light.", "seen": "keeper stands"}], SHEETS) == []
     bad = copy.deepcopy(old["shots"]); bad[0].update(feel="joy", whose="keeper")
     assert any("feel" in f for f in PP.shot_faults(bad, [{"n": 1, "who": "keeper", "say": "I hold the light.", "seen": "keeper stands"}], SHEETS))
-    ask = lambda *a, **k: {"shots": [{"n": 1, "secs": 3, "feel": "awe", "whose": "keeper", "layers": [{"place": "night_as"}, {"alive": "a_stand", "size": "whole", "at": "centre"}], "camera": "push", "words": "keeper", "hits": []}]}
+    ask = lambda *a, **k: {"shots": [{"n": 1, "secs": 1.6, "feel": "awe", "whose": "keeper", "layers": [{"place": "night_as"}, {"alive": "a_stand", "size": "whole", "at": "centre"}], "camera": "push", "words": "keeper", "hits": []}]}
     setting("PAINTED_ON", "TRUE")
     got = PP.shots([{"n": 1, "who": "keeper", "say": "I hold the light.", "seen": "keeper stands"}], SHEETS, None, ask)
     assert got and got[0]["feel"] in PP.FEELS and got[0]["whose"] == "keeper"
 
 
 def test_the_plain_contradictions_are_faults_of_the_mend_round(setting):
-    base = {"n": 1, "secs": 3, "feel": "dread", "whose": "keeper", "camera": "push", "words": "keeper", "hits": [],
+    base = {"n": 1, "secs": 1.6, "feel": "dread", "whose": "keeper", "camera": "push", "words": "keeper", "hits": [],
             "layers": [{"place": "clear_as"}, {"poses": ["a_stand", "a_calm"], "when": [0, 1.5]}]}
     rows = [{"n": 1, "who": "keeper", "say": "The storm is coming.", "seen": "keeper stands on the shore"}]
     F = PP.shot_faults([base], rows, SHEETS)
     assert any("smiling" in f or "calm" in f for f in F), F
     no_who = dict(base, whose="stranger")
     assert any("whose" in f for f in PP.shot_faults([no_who], rows, SHEETS))
-    piece = {"n": 1, "secs": 3, "feel": "playful", "whose": "keeper", "camera": "push", "words": "keeper", "hits": [],
+    piece = {"n": 1, "secs": 1.6, "feel": "playful", "whose": "keeper", "camera": "push", "words": "keeper", "hits": [],
              "layers": [{"place": "night_as"}, {"piece": "roar"}, {"alive": "a_stand", "size": "whole", "at": "centre"}]}
     assert any("roar" in f for f in PP.shot_faults([piece], rows, SHEETS))
     three = []

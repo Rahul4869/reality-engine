@@ -387,7 +387,7 @@ def test_the_law_keeps_its_seven_rules_and_adds_the_arc_and_the_ends_numbered():
 
 
 @pytest.mark.parametrize("step", [CW.SPINE, CW.MEND, CW.WORDS_ASK, CW.WEAK_ASK, CW.BORED])
-def test_every_writers_prompt_holds_the_new_section(step): s = CW._system(step); assert "THE ARC AND THE ENDS" in s and "17. The first 30 seconds" in s and SS._file("LONG_LAW.md") in s
+def test_every_writers_prompt_holds_the_new_section(step): s = CW._system(step); assert "THE ARC AND THE ENDS" in s and "17. The first 30 seconds" in s and CW.law() in s
 
 
 def _ends(lines=None, chapters=None, title="What if your kettle sang"):
@@ -782,7 +782,7 @@ def test_job82_e20_what_one_call_reads_is_at_most_2700_letters_longer_than_befor
     law = len(CW.law()) - JOB81_LETTERS["LAW"]
     grew = {k: len(getattr(CW, k)) - JOB81_LETTERS[k] + (law if k in ("SPINE", "MEND", "WORDS_ASK", "WEAK_ASK", "BORED") else 0) for k in JOB81_LETTERS if k not in ("LAW", "SEEN_NOTE")}
     grew["SHOTS"] += len(CW.SEEN_NOTE); print("letters more than before Job 82:", grew)
-    assert all(v <= 11100 for _k, v in grew.items()), grew      # 11100 counted on this head, the dare and the four lines together (SPINE 11036): the first deed by second 5, the law lines 12 to 15 and their order sentences; before: 9918 for BORED, 9800 with the eleventh law, the dare (28 Dec 2026); 7600 with point 33, the end (about 150 tokens a call); 4600 until job 90 (three steps, the find, the powers, the marks: about 200 tokens a call); 2700 until the film's nine laws stood in LONG_LAW.md (about 450 tokens a call); 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call); 7000 with the tenth law, tension (about 950 tokens a call); 9000 counted on 23 films, 27 Dec 2026 (the places, hush and ending words in the law)
+    assert all(v <= 11600 for _k, v in grew.items()), grew      # 11600 counted on this head, the dare and the four lines together plus the 29 Dec 2026 PLAIN order and the who-he-is exception (WORDS_ASK 11559): the first deed by second 5, the law lines 12 to 15 and their order sentences; before: 9918 for BORED, 9800 with the eleventh law, the dare (28 Dec 2026); 7600 with point 33, the end (about 150 tokens a call); 4600 until job 90 (three steps, the find, the powers, the marks: about 200 tokens a call); 2700 until the film's nine laws stood in LONG_LAW.md (about 450 tokens a call); 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call); 7000 with the tenth law, tension (about 950 tokens a call); 9000 counted on 23 films, 27 Dec 2026 (the places, hush and ending words in the law)
 
 
 # ------------------------------------------------------------------ Job 82 TESTS: a made-up paper of 12 scenes with seen, hold, still, felt passes whole; the price of a 600 s film

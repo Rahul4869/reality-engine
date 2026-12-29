@@ -102,7 +102,7 @@ def test_half_price_sheets_wait_for_the_same_beings_reference(painted, monkeypat
     monkeypatch.setattr(SL, "picture_later", order)
     monkeypatch.setattr(SL, "pic_known", orders.__contains__)
     monkeypatch.setattr(PB, "cut", cut)
-    monkeypatch.setattr(PB, "_points_sheet", lambda fields, *a: ([{} for _ in fields], True))
+    monkeypatch.setattr(PB, "_points_sheet", lambda fields, *a: ([{} for _ in fields], True, None))
     monkeypatch.setattr(CF, "_pays", lambda *a: None)
     v = {"clock": [(0, 3)], "seconds": 3}
     first, second = (f"{painted['id']}|sheet|{s['id']}|0" for s in sheets)

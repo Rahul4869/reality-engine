@@ -241,6 +241,7 @@ def _choose_place(pic, field_name, fields, folder):
     inf = _info(pic); need = _needed(inf["w"], inf["h"])
     if need <= ENLARGE_MAX:
         return _enlarge(pic, need) if need > 1.001 else pic
+    if _field(fields, field_name).get("moment"): return _enlarge(pic, ENLARGE_MAX)      # another field of a moment sheet is another moment
     stem = str(field_name or "").rsplit("_", 1)[0]
     pref = ("close", "near", "below", "front", "as")
     cands = []
@@ -277,6 +278,7 @@ def _descs(P, shot, fields, folder):
         for j in range(si, len(slayers)):
             cand = slayers[j]
             ok = (("piece" in L and "piece" in cand) or ("poses" in L and "poses" in cand) or ("change" in L and "change" in cand) or
+                  ("force" in L and "force" in cand) or
                   ("pic" in L and any(k in cand for k in ("place", "alive", "face", "thing"))))
             if ok: found, sl = j, cand; break
         if found is not None: si = found + 1
@@ -284,6 +286,21 @@ def _descs(P, shot, fields, folder):
             out.append({"plan": L, "shot": sl, "kind": "piece", "name": str(L.get("piece") or ""),
                         "pic": "", "info": None, "speaks": False, "whole": False})
             continue
+        if "force" in L:
+            nm = str((sl or {}).get("force") or L.get("force") or "")
+            raw_pics = L.get("pics") if isinstance(L.get("pics"), dict) else {}
+            pics = {}
+            for role in ("front", "body", "close", "word", "pieces"):
+                rp = raw_pics.get(role)
+                if not rp and role in (fields or {}): rp = _field(fields, role).get("pic")
+                if rp: pics[role] = _resolve(rp, folder)
+            if not pics.get("front") and isinstance(L.get("pic"), str) and L["pic"]:
+                pics["front"] = _resolve(L["pic"], folder)
+            if not pics.get("front") and nm in (fields or {}):
+                pics["front"] = _resolve(_field(fields, nm).get("pic", ""), folder)
+            pic = pics.get("front", "")
+            info = _info(pic, "green")
+            out.append(_enrich({"plan": L, "shot": sl, "kind": "force", "name": nm, "pic": pic, "pics": pics, "info": info}, fields, folder)); continue
         if "poses" in L:
             poses = [q for q in L.get("poses") or [] if isinstance(q, dict)]
             first_name = ""
@@ -354,15 +371,45 @@ def _cam(P, shot):
         cam = copy.deepcopy(_PP.CAMERAS[shot["camera"]][1])
     word = cam.get("word") if isinstance(cam.get("word"), str) else (shot.get("camera") if isinstance(shot, dict) else None)
     keys = cam.get("keys") if isinstance(cam.get("keys"), list) and cam.get("keys") else None
-    if keys and word in ("punch", "lean"):
-        out = []
-        for k in keys:
-            if not (isinstance(k, (list, tuple)) and len(k) >= 4): continue
-            roll = float(k[4]) if len(k) > 4 and _num(k[4], None) is not None else 0.0
-            cx, cy, z = _PP.PL.cam_clamp(float(k[1]), float(k[2]), float(k[3]), roll, W, H)
-            out.append([k[0], cx, cy, z, roll, k[5] if len(k) > 5 and isinstance(k[5], str) else "lin"])
-        cam["word"] = word; cam["keys"] = out
-        return cam
+    cuts = isinstance(shot, dict) and bool(shot.get("cuts"))
+    if word == "follow" and H > W and not cuts:
+        secs = _num(P.get("secs"), 3.0); pts = _PP._follow_path(shot if isinstance(shot, dict) else {}, secs) or [(0, .5, .5)]
+        d = _clamp(pts[-1][1] - pts[0][1], -.1, .1)
+        a, b = (_PP.PL.cam_clamp(.5, .5 + s * d / 2, 1.18, 0, W, H) for s in (-1, 1))
+        return {"word": "follow", "keys": [[0.0, a[0], a[1], a[2], 0.0, "io"], [secs, b[0], b[1], b[2], 0.0, "lin"]]}
+    if word in _PP.NEW_CAMERAS:
+        if not cuts:
+            try:
+                v = copy.deepcopy(shot) if isinstance(shot, dict) else {}
+                tgt = _pt(cam.get("look_at")) or _pt(v.get("look_at"))
+                if tgt: v["look_at"] = tgt
+                secs = _num(P.get("secs"), None)
+                if secs is None: secs = _num(v.get("secs"), 3.0)
+                start0 = _num(P.get("t0"), None)
+                if start0 is None: start0 = _num(v.get("t0"), 0.0)
+                hits = P.get("hits") if isinstance(P.get("hits"), list) else v.get("hits")
+                fresh = _PP._make_cam(v, word, secs, start0, hits, W, H)
+                if tgt and word != "punch" and _PP._look_at_of(fresh) is None: fresh["look_at"] = list(tgt)
+                return fresh
+            except Exception:
+                pass
+        if keys and word == "rise" and H > W:
+            try:
+                cx = float(keys[0][1]); secs = _num(P.get("secs"), 3.0)
+                fresh = _PP._make_cam({"look_at": [cx, .5]}, "rise", secs, 0.0, None, W, H)
+                if fresh.get("keys"): return fresh
+            except Exception:
+                pass
+        if keys:
+            out = []
+            for k in keys:
+                if not (isinstance(k, (list, tuple)) and len(k) >= 4): continue
+                roll = float(k[4]) if len(k) > 4 and _num(k[4], None) is not None else 0.0
+                cx, cy, z = _PP.PL.cam_clamp(float(k[1]), float(k[2]), float(k[3]), roll, W, H)
+                out.append([k[0], cx, cy, z, roll, k[5] if len(k) > 5 and isinstance(k[5], str) else "lin"])
+            if out:
+                cam["word"] = word; cam["keys"] = out
+                return cam
     if keys or word in _PP.NEW_CAMERAS:
         tgt = _pt(cam.get("look_at")) or (_pt(shot.get("look_at")) if isinstance(shot, dict) else None)
         if word in _PP.NEW_CAMERAS:
@@ -542,6 +589,40 @@ def _thing_set(L, d, ow, oh, at, zmid, actor_x=None):
     return (cx, cy, disp)
 
 
+def _force_set(L, d, fields, folder):
+    nm = d.get("name", "")
+    raw_pics = L.get("pics") if isinstance(L.get("pics"), dict) else {}
+    pics = {}
+    for role in ("front", "body", "close", "word", "pieces"):
+        rp = raw_pics.get(role) or (d.get("pics") or {}).get(role)
+        if not rp and role in (fields or {}): rp = _field(fields, role).get("pic")
+        if rp:
+            q = _resolve(rp, folder)
+            if q: pics[role] = q
+    if not pics.get("front"):
+        pic = _resolve(L.get("pic", ""), folder) or _resolve((_field(fields, nm).get("pic") if nm else ""), folder)
+        if pic: pics["front"] = pic
+    if not pics.get("front") and isinstance(L.get("pic"), str):
+        pics["front"] = _resolve(L["pic"], folder)
+    if pics:
+        L["pics"] = pics; L["pic"] = pics.get("front", L.get("pic", ""))
+    path = L.get("path")
+    if isinstance(path, list):
+        pts = []
+        for p in path:
+            if not (isinstance(p, (list, tuple)) and len(p) >= 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in p[:2])): continue
+            q = [float(p[0]), float(p[1])]
+            size = float(p[2]) if len(p) >= 3 and isinstance(p[2], (int, float)) and not isinstance(p[2], bool) and p[2] > 0 else .3
+            if str(L.get("end") or "") == "at us":
+                x, y = .5, .5
+            else:
+                x = _clamp(q[0], SIDE_S / W, 1 - SIDE_S / W)
+                y = _clamp(q[1], TOP_S / H, 1 - LOW_S / H)
+            pts.append([round(x, 5), round(y, 5), round(_clamp(size * .8, .01, 1.0), 5)])
+        if pts: L["path"] = pts
+    L.pop("width", None)
+
+
 def _transform(P0, shot, fields, folder):
     if not isinstance(P0, dict) or not isinstance(P0.get("layers"), list) or not P0["layers"]:
         raise ValueError("no plan to compose")
@@ -610,6 +691,7 @@ def _transform(P0, shot, fields, folder):
             _living_set(L, d, (t[1], t[2] if t[0] == "face" else t[4]), f, atp, zmid)
     for d in descs:
         if d["kind"] == "thing": _thing_set(d["plan"], d, ow, oh, atp, zmid, actor_x=prim_eye[0] if prim is not None else None)
+        if d["kind"] == "force": _force_set(d["plan"], d, fields, folder)
         if d["kind"] == "piece": _clamp_at(d["plan"], True)
     slots = [i for i, d in enumerate(descs) if d["kind"] in ("alive", "face", "poses")]
     if prim is not None and len(slots) > 1:
@@ -721,8 +803,10 @@ def _pp_files(shot, fields, folder):
     for L in (shot or {}).get("layers") or []:
         if not isinstance(L, dict): continue
         names = []
-        for k in ("place", "alive", "face", "thing"):
-            if isinstance(L.get(k), str): names.append(L[k])
+        for k in ("place", "alive", "face", "thing", "force"):
+            if isinstance(L.get(k), str):
+                names.append(L[k])
+                if k == "force": names += [r for r in ("front", "body", "close", "word", "pieces") if r in (fields or {})]
         if isinstance(L.get("poses"), list): names += [x for x in L["poses"] if isinstance(x, str)]
         if isinstance(L.get("change"), dict):
             for k in ("from", "to"):
@@ -806,7 +890,7 @@ def _safe_plan(shot, fields, folder):
     if not place_pic:
         for name in sorted(fields or {}):
             pic = _resolve(_field(fields, name).get("pic", ""), folder)
-            if pic and os.path.exists(pic):
+            if pic and os.path.exists(pic) and not _field(fields, name).get("moment"):
                 inf = _info(pic)
                 if inf["w"] >= inf["h"]: place_pic = pic; break
     if change_pair:

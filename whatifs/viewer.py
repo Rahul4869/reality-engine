@@ -88,9 +88,10 @@ def _asker(more=None):
     from whatifs import models as M
     def ask(system, prompt, images, episode):
         think = M.THINK_ROOM_BY_EFFORT["low"]
-        a = M.ask_vision(system, prompt, images, episode=episode, roles=M.VISION_ROLES[:1], think=think)
-        if a is None and more and M.VISION_ROLES[1:2] and more(look_inr(len(images), len(system) + len(prompt), M.VISION_ROLES[1])):
-            a = M.ask_vision(system, prompt, images, episode=episode, roles=M.VISION_ROLES[1:2], think=think)
+        with M.cost_as("viewer"):
+            a = M.ask_vision(system, prompt, images, episode=episode, roles=M.VISION_ROLES[:1], think=think)
+            if a is None and more and M.VISION_ROLES[1:2] and more(look_inr(len(images), len(system) + len(prompt), M.VISION_ROLES[1])):
+                a = M.ask_vision(system, prompt, images, episode=episode, roles=M.VISION_ROLES[1:2], think=think)
         return a
     return ask
 

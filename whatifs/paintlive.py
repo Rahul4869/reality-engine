@@ -6,6 +6,8 @@ import json, math, os, sys
 import cv2, numpy as np
 
 LOST = set()      # the pieces a machine had to leave out, each named once
+from whatifs import paintband as PB
+
 FAST = True        # the fast drawing: a warp only in the box where a layer can show (and, with fields, only where something moves), fixed-point maps (cv2.convertMaps) kept per layer and re-used on a redraw, a still layer drawn once while its places repeat, blurs at quarter size. False = the old full-frame drawing below, kept as its measure (tests/test_paintfast_28dec.py compares the two)
 _GRID = {}
 
@@ -230,6 +232,143 @@ class Layer:
         return im
 
 
+
+def _force_cell(name, default, kind):
+    """One Settings cell of the force, or its safe default when the sheet cannot be reached."""
+    try:
+        from whatifs.core import S
+        return kind(S(name, kind))
+    except Exception:
+        return default
+
+
+def _raw_picture(p, folder):
+    """One force picture as an unpremultiplied RGBA float array in 0..255."""
+    if isinstance(p, np.ndarray):
+        m = np.asarray(p, np.float32)
+        if m.ndim == 2: m = np.dstack([m, m, m, np.full(m.shape, 255, np.float32)])
+        elif m.shape[2] == 3: m = np.dstack([m, np.full(m.shape[:2], 255, np.float32)])
+        if m.size and float(np.nanmax(m)) <= 1.0: m = m * 255.0
+        return np.ascontiguousarray(np.clip(m, 0, 255).astype(np.float32))
+    q = str(p or "")
+    if not q: raise ValueError("a force picture has no path")
+    path = q if os.path.isabs(q) else os.path.join(folder, q)
+    m = cv2.imread(path, cv2.IMREAD_UNCHANGED)
+    if m is None: raise ValueError(f"no picture {p}")
+    m = m.astype(np.float32)
+    if m.ndim == 2: m = np.dstack([m, m, m, np.full(m.shape, 255, np.float32)])
+    elif m.shape[2] == 3: m = np.dstack([m, np.full(m.shape[:2], 255, np.float32)])
+    return np.ascontiguousarray(m)
+
+
+def _force_lit(raw):
+    """The same painted body, lit from inside so its middle burns brighter than its edge."""
+    out = raw.copy(); out[..., :3] = np.clip(out[..., :3] * 1.45 + 38.0, 0, 255); return out
+
+
+HIT_WIDER = 1.33
+
+
+class Force:
+    """An unseen force: its front, lit body, rushing close-up and shouted word along a path."""
+
+    def __init__(self, L, folder, w=1920, h=1080):
+        self.L = dict(L); self.folder = folder
+        num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+        pics = self.L.get("pics") if isinstance(self.L.get("pics"), dict) else {}
+        raw = {str(k): _raw_picture(v, folder) for k, v in pics.items() if v is not None}
+        if "front" not in raw and self.L.get("pic") is not None:
+            raw["front"] = _raw_picture(self.L["pic"], folder)
+        if "front" not in raw: raise ValueError("a force layer has no front picture")
+        if "body" not in raw: raw["body"] = raw["front"]
+        self.raw = raw
+        self.lit = _force_lit(raw["body"])
+        self.close = raw.get("close")
+        self.word = raw.get("word")
+        path = self.L.get("path") if isinstance(self.L.get("path"), list) else []
+        pts = []
+        for p in path:
+            if isinstance(p, (list, tuple)) and len(p) >= 2 and num(p[0]) and num(p[1]):
+                pts.append([float(p[0]), float(p[1]), float(p[2]) if len(p) >= 3 and num(p[2]) and float(p[2]) > 0 else .3])
+        self.path = pts if len(pts) >= 2 else [[.1, .5, .3], [.9, .5, .3]]
+        go = self.L.get("go")
+        if isinstance(go, (list, tuple)) and len(go) == 2 and num(go[0]) and num(go[1]):
+            self.start, self.hit = float(go[0]), float(go[1])
+        else:
+            self.start, self.hit = 0.0, 1.0
+        if self.hit <= self.start: self.hit = self.start + .01
+        self.end = str(self.L.get("end") or "hit")
+        self.say = bool(self.L.get("say"))
+        self.speed = max(.6, _force_cell("PAINT_FORCE_SPEED", .7, float))
+        self.amp = min(.08, max(0.0, _force_cell("PAINT_FORCE_BREATH", .05, float)))
+        self.hz = min(1.0, max(.01, _force_cell("PAINT_FORCE_BREATH_HZ", .6, float)))
+        self.wmin = max(.01, _force_cell("PAINT_FORCE_WIDTH_MIN", .12, float))
+        self.wmax = max(self.wmin, min(1.0, _force_cell("PAINT_FORCE_WIDTH_MAX", .6, float)))
+        self.seed = int(self.L.get("seed", 5)) if num(self.L.get("seed", 5)) else 5
+        self._scraps = self._cut_scraps()
+
+    def _cut_scraps(self):
+        """Torn pieces of the force's own matter for the blow and the torn end."""
+        base = self.raw.get("pieces")
+        if base is None: base = self.raw.get("body")
+        if base is None: base = self.raw["front"]
+        hh, ww = base.shape[:2]; out = []
+        if min(hh, ww) < 2: return out
+        g = np.random.RandomState(9100 + self.seed)
+        for _i in range(4):
+            pw = max(3, int(ww * (.09 + .08 * g.rand()))); x0 = int(g.rand() * max(1, ww - pw)); y0 = int(g.rand() * max(1, hh - max(3, hh // 3)))
+            piece = base[y0:min(hh, y0 + max(3, hh // 2)), x0:x0 + pw]
+            a = piece[..., 3] if piece.shape[2] == 4 else np.full(piece.shape[:2], 255.0)
+            ys, xs = np.nonzero(a > 5)
+            if len(ys): out.append(np.ascontiguousarray(piece[ys.min():ys.max() + 1, xs.min():xs.max() + 1]))
+        return out
+
+    def _screen_path(self, w, h, k, at, sl):
+        near = self.L.get("near", 0); shift = np.array(self.L.get("shift", [0, 0]), float)
+        ox, oy = sl * (near - .3) * w + shift * w
+        path = []
+        for p in self.path:
+            sx = (p[0] * w - at[0] * w) * k + at[0] * w + ox
+            sy = (p[1] * h - at[1] * h) * k + at[1] * h + oy
+            zpx = max(2.0, p[2] * h * k / 2.0)
+            path.append([sx / w, sy / h, zpx / w])
+        return path
+
+    def _at_us_path(self, path, w, h):
+        if self.end != "at us": return path
+        pts = [list(p) for p in path]; lx, ly = pts[-1][0] * w, pts[-1][1] * h
+        far = max(math.hypot(cx - lx, (cy - ly) * 1.12) for cx, cy in ((0, 0), (w, 0), (0, h), (w, h)))
+        rneed = far / .30
+        pts[-1][2] = max(pts[-1][2], rneed / w)
+        if len(pts) > 2: pts[-2][2] = max(pts[-2][2], .35 * rneed / w)
+        return pts
+
+    def paint(self, out, t, w, h, k, at, sl):
+        if t < self.start: return out
+        path = self._screen_path(w, h, k, at, sl)
+        if self.end == "at us": path = self._at_us_path(path, w, h)
+        go = [[self.start, 0.0], [self.hit, 1.0]]
+        end = self.end
+        q = {"path": path, "tex": self.raw["body"], "head": self.raw["front"], "lit": self.lit,
+             "go": go, "tail": [[self.start, 0.0]], "scraps": self._scraps, "n": 1,
+             "seed": self.seed, "flow": 2.0 * self.speed, "breath": (self.amp, self.hz), "dark": .42, "bolts": 1}
+        if end == "at us":
+            q.update({"ball": 1, "tex": self.raw["front"], "head": None, "lit": None,
+                      "close": self.close if (self.close is not None and t >= self.start + (self.hit - self.start) * 2 / 3) else None})
+            if self.say and self.word is not None:
+                q["no"] = self.word; q["noon"] = [self.start, self.hit + .18]; q["ball"] = 1; q["nobig"] = 1.25
+            return PB.band(out, q, t)
+        if end == "hit":
+            q["path"] = [[x, y, r * HIT_WIDER] for x, y, r in path]      # drawn with real paintings the hit was a little thin (29 Dec 2026)
+            say = self.word if (self.say and self.word is not None) else np.zeros((4, 4, 4), np.uint8)
+            q.update({"say": say, "glow": [[path[-1][0], path[-1][1], .32, .26]], "burn": .32,
+                      "stay": .16, "melt": .12, "big": 1.0 if self.word is not None and self.say else .0001,
+                      "grow": .22, "scraps": self._scraps})
+            return PB.said(out, q, t)
+        if self.say and self.word is not None:
+            q["no"] = self.word; q["noon"] = [self.start, self.hit + .18]
+        return PB.band(out, q, t)
+
 def shut_at(P, t):
     """How far the eyes are closed: keys [[second, share], ...]."""
     K = P.get("shut") or [[0, 0]]
@@ -285,7 +424,10 @@ def stage(P, folder, _fine=None):
     if _fine is None and _cam_keys(P.get("cam")):
         z = cam_zf(P.get("cam")); w, h = int(round(P["w"] * z)), int(round(P["h"] * z))
     else: w, h = P["w"], P["h"]
-    return [layer(x, folder, w, h) for x in P["layers"]]
+    layers = [layer(x, folder, w, h) for x in P["layers"]]
+    from whatifs import paintseat as _PS
+    _PS.prepare(P, layers, w, h)
+    return layers
 
 
 def held_of(P):
@@ -360,8 +502,17 @@ def _paint_one(out, L, j, P, t, w, h, z, at, sl, shut):
             if key not in LOST: LOST.add(key); print(f"[WARN] the piece '{L.get('piece')}' could not be drawn and is left out: {type(e).__name__} {str(e)[:120]}", flush=True)
             return out
     near = L.L.get("near", 0); k = (1 + (z - 1) * (.45 + near)) * L.L.get("size", 1)
-    if hasattr(L, "now"): return acted(out, L, t, P["fps"], k, at, sl * (near - .3) * w, shut)
-    if "path" in L.L: return placed(out, L, t, k, at, sl * (near - .3) * w, shut)
+    if isinstance(L, Force): return L.paint(out, t, w, h, k, at, sl)
+    _seat = getattr(L, "_seat", None); _off = sl * (near - .3) * w
+    if _seat:
+        from whatifs import paintseat as _PS
+        out = _PS.before(out, L, P, t, w, h, k, at, _off)
+    if hasattr(L, "now"):
+        out = acted(out, L, t, P["fps"], k, at, _off, shut)
+        return _PS.after(out, L, P, t, w, h, k, at, _off) if _seat and _seat.get("kind") == "water" else out
+    if "path" in L.L:
+        out = placed(out, L, t, k, at, _off, shut)
+        return _PS.after(out, L, P, t, w, h, k, at, _off) if _seat and _seat.get("kind") == "water" else out
     W, H = L.w, L.h; f = max(w / W, h / H) * k; cx, cy = at[0] * W, at[1] * H; ox, oy = sl * (near - .3) * w + np.array(L.L.get("shift", [0, 0])) * w
     if not FAST:
         X, Y = _grid2(w, h)
@@ -401,6 +552,7 @@ def _paint_one(out, L, j, P, t, w, h, z, at, sl, shut):
             else:
                 aib = ab[iy, ix]; o *= (1 - aib); o += rgbw[iy, ix] * aib
             for i, d in enumerate(dots): dot(out, ab, L, d, i, t, f, at, (ox, oy), (w, h), (cx, cy), (outer[1].start, outer[0].start))
+    if _seat and _seat.get("kind") == "water": out = _PS.after(out, L, P, t, w, h, k, at, _off)
     return out
 
 
@@ -437,6 +589,27 @@ def _cam_window(out, C, t, sw, sh, dw, dh):
     return cv2.warpAffine(src, M, (dw, dh), flags=interp | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
 
 
+def letters(img, words):
+    """Loud words drawn by code over a finished frame: no painted text and no sheet holds them."""
+    if not words: return img
+    try:
+        from whatifs.paintmove import letter, any_font
+        font = any_font(); u = img if img.dtype == np.uint8 else np.clip(img, 0, 255).astype(np.uint8)
+        for w in words:
+            if isinstance(w, dict) and w.get("text") and isinstance(w.get("quad"), list) and len(w["quad"]) == 4:
+                u = letter(u, w, font)
+        return u if img.dtype == np.uint8 else u.astype(img.dtype)
+    except BaseException:
+        try:
+            u = img if img.dtype == np.uint8 else np.clip(img, 0, 255).astype(np.uint8); h, w0 = u.shape[:2]
+            for x in words:
+                if isinstance(x, dict) and x.get("text"):
+                    cv2.putText(u, str(x["text"]), (int(w0 * .2), int(h * .25)), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (40, 40, 220), 6, cv2.LINE_AA)
+            return u if img.dtype == np.uint8 else u.astype(img.dtype)
+        except Exception:
+            return img
+
+
 def draw(P, layers, n, _fine=False, _out=None):
     raw = n / P["fps"]; held = max(0.0, held_of(P))
     t = 0.0 if raw < held else 2 * (raw - held) if raw < 2 * held else raw      # the picture stands, catches up, and is on its word again
@@ -446,7 +619,8 @@ def draw(P, layers, n, _fine=False, _out=None):
         Q["layers"] = []; q = Q.get("look"); zl = _look_z(Q)
         out = (int(round(P["w"] * zl)), int(round(P["h"] * zl))) if q else (P["w"], P["h"])
         im = draw(Q, layers[i], round(t * P["fps"]), _fine=True, _out=out)
-        return closer(im, keyed(q, t) if isinstance(q[0], list) else q, P["w"], P["h"]) if q else im
+        im = closer(im, keyed(q, t) if isinstance(q[0], list) else q, P["w"], P["h"]) if q else im
+        return letters(im, P.get("letters"))
     w, h = P["w"], P["h"]; T = P.get("span", [0, P["secs"]]); u = (t - T[0]) / max(1e-6, T[1] - T[0]); C = P.get("cam", {}); keyed_cam = _cam_keys(C) is not None; e = 1 - (1 - u) ** 2 if C.get("ease") == "out" else float(smooth(u)) if C.get("ease") == "io" else u; z = C.get("push", [1.03, 1.12]); z = z[0] + (z[1] - z[0]) * e; sl = np.array(C.get("slide", [0, 0]), float) * e; at = C.get("at", [.5, .5])
     if keyed_cam:
         if not _fine: zf = cam_zf(C); w, h = int(round(w * zf)), int(round(h * zf)); out_w, out_h = P["w"], P["h"]
@@ -464,7 +638,8 @@ def draw(P, layers, n, _fine=False, _out=None):
     if R: out = rain(out, R, t, 2, 0) if len(layers) == 1 else rain(rain(out, {**R, "n": R["n"] * .5}, t, 1, 0), R, t, 2, 0)
     if keyed_cam:
         out = _cam_window(out, C, t - T[0], w, h, out_w, out_h)
-    return np.clip(out, 0, 255).astype(np.uint8)
+    out = np.clip(out, 0, 255).astype(np.uint8)
+    return letters(out, [x for x in P.get("letters") or [] if x.get("t0", 0) <= t - T[0] <= x.get("t1", 1e9)])
 
 
 def placed(out, L, t, k, at, o, shut):
@@ -535,6 +710,7 @@ def acted(out, A, t, fps, k, at, o, shut):
 def layer(x, folder, w=1920, h=1080):
     """One layer of a plan: a piece of the sky, a being in poses, a painting, or one place changing into another."""
     if "piece" in x: return x
+    if "force" in x: return Force(x, folder, w, h)
     if "poses" in x: from whatifs.poses import Acts; return Acts(x, folder, h, w)
     if "change" in x: return Change(x, folder)
     return Layer({**x, "fit": 1.25 * h * max(k[3] for k in x["path"])} if "path" in x and "fit" not in x else x, folder)

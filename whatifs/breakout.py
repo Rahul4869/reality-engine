@@ -256,6 +256,8 @@ def monitor(now=None):
     vids = _recent_videos(now); views = _views([v[1] for v in vids]) if vids else {}
     try: from whatifs import longlearn as LL; LL.pushed(vids, views, now)      # a long film at 20,000 views, at any age
     except Exception as e: log(f"the long films were not looked at for a hit: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
+    try: from whatifs import follow7 as F7; F7.tick(vids, views, now)        # a long film that runs is followed for seven days, right after its push
+    except Exception as e: log(f"the running films were not followed: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     try: from whatifs import unwatched as UNW; UNW.hit_cards([(k, y) for k, y, _p, kind in vids if kind == "short" and views.get(y, 0) >= S("HIT_VIEWS", float) > 0])      # GAP_B 15 (24 Dec 2026)
     except Exception as e: log(f"the card that links a hit to a second film was not sent: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     if not vids: return []

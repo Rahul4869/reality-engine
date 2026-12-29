@@ -55,9 +55,11 @@ def shot_parts(lines=None):
 
 
 def ask_usual(step):
-    """One painter ask at its usual price."""
-    from whatifs import comicwrite as CW, paintplan as PP
-    return CW.inr(SHEETS_USUAL_INR if step == PP.SHEETS_STEP else PART_USUAL_INR)
+    """One painter ask at its usual price: the shots' real bill is a film's sum over its parts, so it is shared out over them."""
+    from whatifs import comicwrite as CW, paintplan as PP, realprice
+    n = shot_parts() if step == PP.SHOTS_STEP else 1
+    guess = CW.inr(PART_USUAL_INR if step == PP.SHOTS_STEP else SHEETS_USUAL_INR)
+    return realprice.usual(step, guess * n) / n
 
 
 def _paid_before(step):
@@ -283,10 +285,13 @@ def paper_shots(script, v=None, idxs=None):
         l, r = lines[i] if isinstance(lines[i], dict) else {}, _row_for_line(script, i)
         cam = r.get("camera") if isinstance(r.get("camera"), dict) else {}
         a, b = times[i] if i < len(times) else (0.0, 2.0)
-        out.append({"n": i + 1, "line": i, "who": str(l.get("who") or ""), "place": str(l.get("place") or r.get("place") or r.get("set") or ""),
+        row = {"n": i + 1, "line": i, "who": str(l.get("who") or ""), "place": str(l.get("place") or r.get("place") or r.get("set") or ""),
                     "say": str(l.get("say") or ""), "seen": str(l.get("seen") or r.get("wants") or l.get("say") or ""),
-                    "size": str(l.get("size") or cam.get("size") or "whole"), "secs": round(max(0.1, b - a), 3),
-                    **({"climax": True} if l.get("climax") or r.get("climax") else {})})
+                    "size": str(l.get("size") or cam.get("size") or "whole"), "secs": round(max(0.1, b - a), 3)}
+        for k in ("climax", "strike", "moment", "hush", "big"):
+            if l.get(k) or r.get(k): row[k] = True
+        if l.get("moment") or r.get("moment"): row["big"] = True
+        out.append(row)
     return out
 
 
@@ -315,8 +320,8 @@ def _never_falls(p, sec):
     The third loud cover and then the masters are what a dear painter ask may eat."""
     from whatifs import besidehit as BH, comicfilm as CF, comicwrite as CW, masters as MA, viewer as VW
     got = CF.look_inr(sec) + CF.door_inr(sec)
-    if MA.on(): got += CW.inr(CW.STEP_INR["master_sound"]) * (0.5 if CF._masters_wait(p) else 1.0)
-    if VW.on() and not p.get("viewer_done"): got += CF.VIEWER_USUAL_INR
+    if MA.on(): got += CW.inr(CW.usual("master_sound")) * (0.5 if CF._masters_wait(p) else 1.0)
+    if VW.on() and not p.get("viewer_done"): got += CF.viewer_usual()
     if BH.on(): got += BH.inr()
     return got
 
@@ -332,6 +337,8 @@ def _ask_purse(p):
     def keep_for(parts_left):
         purse.keep, purse.all_usual = never + parts_left * part, later + (parts_left + 1) * part
     purse.keep_for = keep_for
+    # a re-ask that only mends notes is bought only if the film could still pay one mend after its check (the look again and a shots part) beside all still to come
+    purse.note_room = lambda: float(purse.spent(purse.ep) or 0) + purse.all_usual + CF.look_inr(sec) + part <= float(getattr(purse, "stop", float("inf")) or float("inf"))
     keep_for(0)
     return purse
 
@@ -521,8 +528,9 @@ def _safe_plan(row, files, sheets, dur, fps):
         except Exception:
             shot = None
     if shot is None:
-        place = next((n for n, f in (files or {}).items() if isinstance(f, dict) and f.get("pic")), None)
-        alive = next((n for n, f in (files or {}).items() if isinstance(f, dict) and f.get("pic")), None)
+        whole = PP._moment_fields(sheets)
+        place = next((n for n, f in (files or {}).items() if isinstance(f, dict) and f.get("pic") and n not in whole), None)
+        alive = next((n for n, f in (files or {}).items() if isinstance(f, dict) and f.get("pic") and n not in whole), None)
         shot = {"n": row.get("n"), "secs": float(dur), "layers": ([{"place": place}] if place else []) + ([{"alive": alive, "size": "whole", "at": "centre"}] if alive else []),
                 "camera": "push", "words": row.get("who") or ""}
     try:
@@ -534,6 +542,8 @@ def _safe_plan(row, files, sheets, dur, fps):
 def _plan_for(row, shot, files, sheets, dur, fps):
     from whatifs import paintplan as PP
     try:
+        if PP.cause_on() and isinstance(shot, dict) and row.get("say") and "say" not in shot:
+            shot = dict(shot, say=row.get("say"))
         return _mark_mouth(_adjust(PP.plan(shot, files, list(sheets or ())), dur, fps, shot), files)
     except Exception as e:
         log(f"a painted shot could not be planned ({scrub(e)[:100]}): the safe shot is drawn", "WARN")
@@ -555,6 +565,7 @@ def _stand_in(script, paper, i):
     if i >= len(shots) or not isinstance(shots[i], dict):
         return None
     place = lambda k: str(_row_for_shot(script, paper, k).get("place") or "")
+    mfields = PP._moment_fields(painted.get("sheets"))
     for before, walk in ((True, range(i - 1, -1, -1)), (False, range(i + 1, len(shots)))):
         for j in walk:
             if place(j) != place(i):
@@ -564,7 +575,10 @@ def _stand_in(script, paper, i):
                 continue
             own = shots[i]
             shot = {k: x for k, x in copy.deepcopy(src).items() if k not in ("cuts", "safe")}
-            shot.update(copy.deepcopy(PP.views_of(src)[-1 if before else 0]))
+            views = [x for x in PP.views_of(src) if not PP._is_moment_view(x, mfields)]      # a moment's place alone would stand empty, and nothing may be laid over it
+            if not views:
+                continue
+            shot.update(copy.deepcopy(views[-1 if before else 0]))
             for layer in shot.get("layers") or ():
                 if any(k in layer for k in ("alive", "poses", "stride", "face")):
                     layer["size"] = round(PP._size_num(layer.get("size", shot.get("size"))) * STAND_NEARER, 3)
@@ -576,6 +590,21 @@ def _stand_in(script, paper, i):
                 if isinstance(when, list) and when and max(when) > secs:
                     layer["when"] = [round(x * 0.9 * secs / max(when), 3) for x in when]
             shot.update(secs=secs, hits=[])
+            if not PP._view_deed(shot) and secs > PP.QUIET_MAX_S:
+                sheets = [x for x in (painted.get("sheets") or []) if isinstance(x, dict)]
+                changed = False
+                for layer in shot.get("layers") or []:
+                    if not isinstance(layer, dict) or not isinstance(layer.get("alive"), str): continue
+                    fld = layer["alive"]
+                    sh = next((x for x in sheets if any(isinstance(f, dict) and f.get("name") == fld for f in x.get("fields") or [])), None)
+                    fs = [f.get("name") for f in (sh or {}).get("fields") or [] if isinstance(f, dict) and f.get("name")]
+                    if len(fs) >= 2:
+                        layer.pop("alive", None); layer.pop("at", None)
+                        layer["poses"] = fs[:2]; layer["when"] = [0, round(secs / 3, 3)]
+                        changed = True
+                        break
+                if not changed and not PP._view_deed(shot):
+                    shot["secs"] = PP.QUIET_MAX_S
             return shot
     return None
 
@@ -584,10 +613,19 @@ def _stand_ins(script, v):
     """Every unmade shot of the list is given its stand-in; it stays counted in painted["safe"]."""
     painted = script["painted"]
     paper = paper_shots(script, v)
-    for i in painted.get("safe") or ():
+    shots = painted.get("shots") or []
+    for i in list(painted.get("safe") or ()):
+        was = float((shots[i] or {}).get("secs") or 0) if i < len(shots) and isinstance(shots[i], dict) else 0.0
         stand = _stand_in(script, paper, i)
         if stand is not None:
             painted["shots"][i] = stand
+            cut = was - float(stand.get("secs") or 0)
+            if cut > 1e-6 and "t0" not in stand and "t1" not in stand:
+                for j in (i + 1, i - 1):
+                    nb = painted["shots"][j] if 0 <= j < len(painted["shots"]) else None
+                    if isinstance(nb, dict) and j not in set(painted.get("safe") or ()) and not nb.get("safe") and "t0" not in nb and "t1" not in nb:
+                        nb["secs"] = round(min(7.0, float(nb.get("secs") or 0) + cut), 3)
+                        break
 
 
 def _mark_safe(painted):
@@ -771,7 +809,8 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             from whatifs import comicwrite as CW, models as M
             with CW.half_price(p["id"], urgent=not CF._masters_wait(p)):
                 with _booked_as(PP.SHEETS_STEP):
-                    sheets = PP.sheets(paper, _sheet_purse(p), ask, book=CW.Book(str(p["id"])), notes=master_notes)
+                    spine = script.get("paper") if isinstance(script.get("paper"), dict) else {}      # the paper says once whether the film is about a power: only then is a power_look asked for and lettered
+                    sheets = PP.sheets(paper, _sheet_purse(p), ask, book=CW.Book(str(p["id"])), notes=master_notes, power=CW.is_power(spine) is True)
         except (CF.Waits, M.BatchLater):
             CF._back_in(p)
             raise
@@ -784,6 +823,12 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     sheets = painted["sheets"]
     if not sheets:
         return _fallback(p, script, wd, "no painter sheets were asked")
+    try:
+        if PP.cause_on():
+            pl = PP.film_power_look(sheets, paper, script)
+            if pl: painted["power_look"] = pl
+    except Exception:
+        pass
     lost = set(str(x) for x in (p.get("painted_lost") or ()))
 
     # A related order needs a field from the accepted front sheet, including on a fresh runner.
@@ -797,11 +842,33 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     for sh in sheets:      # a being with no living first sheet: the first of its others leads, ordered with the style picture alone
         if isinstance(sh, dict) and sh.get("kind") in PB.FIGURE_KINDS and PB._of(sh).casefold() in beings and not gone(sh):
             front.setdefault(PB._of(sh).casefold(), sh)
-    ordered = sorted(sheets, key=lambda sh: front.get(PB._of(sh).casefold()) is not sh)
+    ordered = sorted(sheets, key=lambda sh: 2 if PP._is_moment(sh) else (0 if front.get(PB._of(sh).casefold()) is sh else 1))
     fields_fetched = False
 
     def with_reference(sh, trial):
         nonlocal fields_fetched
+        if PP._is_moment(sh):
+            if batch_SL is not None:
+                for b in (sh.get("beings") or [])[:3]:
+                    first_b = front.get(str(b).strip().casefold())
+                    if first_b is not None and not first_b.get("ready") and not gone(first_b):
+                        return None
+            mrefs = []
+            for b in (sh.get("beings") or [])[:3]:
+                first_b = front.get(str(b).strip().casefold())
+                if first_b is None or not first_b.get("ready"):
+                    continue
+                for f in first_b.get("fields") or ():
+                    pic = (fields.get(f["name"]) or {}).get("pic")
+                    if not pic: continue
+                    ref = os.path.join(wd, pic)
+                    if not fields_fetched and not os.path.isfile(ref):
+                        fetch_fields(script, wd, p)
+                        fields_fetched = True
+                    if os.path.isfile(ref):
+                        mrefs.append((str(b).strip(), ref))
+                        break
+            return dict(trial, refs=mrefs) if mrefs else trial
         first = front.get(PB._of(sh).casefold())
         if sh.get("kind") not in PB.FIGURE_KINDS or first is None or first is sh:
             return trial
@@ -893,7 +960,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
                 to_order.append((sh, trial, 0, ""))
         if to_order:
             need = len(to_order) * PB.sheet_inr() * (0.5 if CF.half_picture_on(p) else 1.0)
-            figures = sum(1 for x in to_order if x[0].get("kind") in PB.FIGURE_KINDS)
+            figures = sum(1 for x in to_order if x[0].get("kind") in PB.FIGURE_KINDS or PP._is_moment(x[0]))      # the sheets that are looked at
             if figures:
                 try:
                     from whatifs import storyrun as STR
@@ -955,7 +1022,7 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
             if trial is None:
                 continue
             need = PB.sheet_inr()
-            if sh.get("kind") in PB.FIGURE_KINDS:
+            if sh.get("kind") in PB.FIGURE_KINDS or PP._is_moment(sh):
                 try:
                     from whatifs import storyrun as STR
                     need += float(STR.look_inr())
@@ -995,8 +1062,12 @@ def prepare(p, script, v, wd, ask=None, buy=None, look=None):
     main = _main_being(paper)
     if main and not any(str(s.get("kind") or "") == "figure" and str(s.get("of") or "").lower() == main.lower() for s in ready):
         return _fallback(p, script, wd, short + f"its main being {main} has no figure sheet")
-    if len(ready) * 4 < len(sheets) * 3:
-        return _fallback(p, script, wd, short + f"only {len(ready)} of {len(sheets)} painter sheets are usable")
+    counted = [s for s in sheets if not (PP._is_moment(s) and not s.get("ready"))]      # a moment that is not there costs the film nothing but itself
+    have = sum(1 for s in counted if isinstance(s, dict) and s.get("ready"))
+    if have * 4 < len(counted) * 3:
+        return _fallback(p, script, wd, short + f"only {have} of {len(counted)} painter sheets are usable")
+    for name in PP._moment_fields(ready):
+        if name in fields: fields[name]["moment"] = True      # the upright cut reads it (paintcut): never swapped for another field, never under a cutout
     fps = _fps(script)
     script["out_fps"] = fps
     files = _files(fields, sheets, wd)
@@ -1309,7 +1380,7 @@ def _pics_of(plan):
 
 def _drawer_fp():
     h = hashlib.md5()
-    for name in ("paintlive", "poses", "paintshot", "paintfilm"):
+    for name in ("paintlive", "paintband", "poses", "paintshot", "paintfilm"):
         try:
             with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py"), "rb") as f:
                 h.update(name.encode() + b"\0" + f.read() + b"\0")

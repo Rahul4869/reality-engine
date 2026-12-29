@@ -43,19 +43,29 @@ GOOD_SHEETS = {"sheets": [
             ("lamp", "one great lamp alone"), ("door", "one heavy door alone")]),
 ]}
 
-def _shot(n, secs, layers, camera, words=""):
-    return {"n": n, "secs": secs, "layers": layers, "camera": camera, "words": words}
+def _shot(n, secs, layers, camera, words="", hits=None, moment=None):
+    out = {"n": n, "secs": secs, "layers": layers, "camera": camera, "words": words, "hits": [] if hits is None else hits}
+    if moment is not None: out["moment"] = moment
+    return out
 
 GOOD_SHOTS = {"shots": [
-    _shot(1, 3, [{"place": "lighthouse_as"}, {"alive": "keeper_stand", "size": "whole", "at": "centre"}], "push"),
+    _shot(1, 1.6, [{"place": "lighthouse_as"}, {"alive": "keeper_stand", "size": "whole", "at": "centre"}], "push"),
     _shot(2, 3.5, [{"place": "shore_as"}, {"piece": "sky"}, {"poses": ["storm_rise", "storm_push"], "when": [0, 1.8]}], "still"),
-    _shot(3, 2.5, [{"place": "lighthouse_as"}, {"face": "keeper_speaking", "speaks": True}], "still"),
+    _shot(3, 1.6, [{"place": "lighthouse_as"}, {"face": "keeper_speaking", "speaks": True}], "still"),
     _shot(4, 5, [{"place": "shore_as"}, {"poses": ["storm_push", "storm_lean"], "when": [0, 2.5]}], "pull"),
     _shot(5, 3, [{"place": "lighthouse_as"}, {"poses": ["keeper_laughs", "keeper_resists"], "when": [0, 1.5]}], "push"),
-    _shot(6, 2, [{"place": "shore_as"}, {"alive": "storm_stand", "size": "whole", "at": "centre", "tremble": 0.5}], "still"),
-    _shot(7, 3, [{"place": "shore_as"}, {"face": "storm_speaking", "speaks": True}], "still"),
+    _shot(6, 1.8, [{"place": "shore_as"}, {"alive": "storm_stand", "size": "whole", "at": "centre", "tremble": 0.5}], "still"),
+    _shot(7, 1.6, [{"place": "shore_as"}, {"poses": ["storm_stand", "storm_rise"], "when": [0, 0.8]}], "still"),
     _shot(8, 4.5, [{"place": "lighthouse_as"}, {"thing": "lantern", "path": "across"}, {"alive": "keeper_down", "size": "whole", "at": "left"}], "slide"),
 ]}
+
+for _s in GOOD_SHOTS["shots"]:
+    _r = next(r for r in PAPER if r["n"] == _s["n"])
+    _s["feel"] = "awe"
+    _s["whose"] = str(_r.get("who") or "nobody")
+
+for _s in GOOD_SHEETS["sheets"]:
+    if _s.get("of") == "storm": _s["expects"] = ["body of dark cloud", "face of rain", "arms of wind", "voice of thunder"]
 
 class FakeAsk:
     """The shot writer's model, faked: queued replies per step, every call counted."""
@@ -194,14 +204,15 @@ def test_shot_still_wrong_becomes_safe(setting):
     fake = FakeAsk(shots=[{"shots": bad}, {"shots": bad}]); got = PP.shots(PAPER, sheets, _purse(), fake)
     assert fake.n("paint_shots") == 2
     safe = got[3]
-    assert safe["layers"] == [{"place": "shore_as"}, {"alive": "storm_stand", "size": "whole", "at": "centre"}]
+    assert safe["layers"][0] == {"place": "shore_as"}
+    assert any("poses" in l for l in safe["layers"]), safe["layers"]
     assert safe["camera"] == "push" and safe["light"] is True and safe["words"] == "storm" and safe["secs"] == 7
 
 def test_shots_unreadable_twice_all_safe(setting):
     sheets, _ = _good_sheets(setting)
     fake = FakeAsk(shots=[{"nope": 1}, {"nope": 2}]); got = PP.shots(PAPER, sheets, _purse(), fake)
     assert len(got) == 8 and all(s["camera"] == "push" and s["light"] is True for s in got)
-    assert all(any("place" in l for l in s["layers"]) and any("alive" in l for l in s["layers"]) for s in got)
+    assert all(any("place" in l for l in s["layers"]) and any(("alive" in l) or ("poses" in l) for l in s["layers"]) for s in got)
 
 # ---------------------------------------------------------------- plan: paintshot's own reader
 

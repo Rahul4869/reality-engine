@@ -473,13 +473,18 @@ def _see(page_path, prompt, episode=None):
     a = M.ask_vision(LOOK_SYSTEM, prompt, [("image/jpeg", img)], episode, think=FJ.THINK_TOK, **kw)
     return dict(STANDIN) if M.FAKE else a
 
-def _watch(small, prompt, seconds, episode=None):
-    """The default road of the whole film: models.ask_video, sent inline."""
+def _watch(small, prompt, seconds, episode=None, room=None):
+    """The default road of the whole film: models.ask_video, sent inline. room = the room (max output tokens) the call may be asked with."""
     from whatifs import models as M
     from whatifs import filmjudge as FJ
-    return M.ask_video(LOOK_SYSTEM, prompt, str(small), seconds=int(seconds), episode=episode, role=WATCH_ROLE, fake=dict(STANDIN), max_tokens=WATCH_TOK, think=FJ.THINK_TOK)
+    from whatifs.models import cost_as
+    room = WATCH_CAP if room is None else room
+    think = FJ.THINK_TOK if room is None else max(0, min(FJ.THINK_TOK, int(room) - WATCH_TOK))
+    with cost_as("watch"):
+        return M.ask_video(LOOK_SYSTEM, prompt, str(small), seconds=int(seconds), episode=episode, role=WATCH_ROLE, fake=dict(STANDIN), max_tokens=WATCH_TOK if room is None else int(room) - think, think=think)
 
 ROOM = None      # set by the film's maker round its own check: ROOM(rupees) = may a backup road of the stills be bought
+WATCH_CAP = None      # set by the film's maker: the most out room (answer and thinking) the watch may be asked with
 
 def road_inr(role):
     """The most one road of the page look can cost: the page in, its whole room out."""
@@ -497,12 +502,42 @@ def stills_inr(first=False):
 
 WATCH_USUAL_TOK = 3000      # what a look ahead writes: three times what was measured (filmjudge.LOOK_USD, proving run 3: 68 looks, about 1,000 tokens out each)
 
+WHOLE_ROOM_TOK = 2000 + 8000     # a look at its whole room: 2,000 + 8,000 tokens out
+ROOM_MIN_TOK = 5000            # a smaller room is only used when it is at least this
+
+
+def _watch_room_cost(room, seconds):
+    """The most the whole-film look can cost when its out room is `room` (total out tokens)."""
+    from whatifs import models as M
+    pin, pout = M._gem_prices(WATCH_ROLE, M.model(WATCH_ROLE))[:2]
+    tin = float(seconds) * S("STRANGER_VIDEO_TOK_S", float) + (len(LOOK_SYSTEM) + len(WATCH_Q)) // 3
+    return (tin * float(pin) + room * float(pout)) / 1e6 * S("USD_INR", float)
+
+
+def look_room(stop, seconds):
+    """(need, room): the most the whole-film look may cost under `stop`, and the room (total out tokens) to ask it with: its whole room when that fits, else the largest room that fits when that is at least ROOM_MIN_TOK, else (the whole room's need, None)."""
+    whole = WHOLE_ROOM_TOK
+    if _watch_room_cost(whole, seconds) <= stop:
+        return _watch_room_cost(whole, seconds), whole
+    room = whole
+    while room > 0 and _watch_room_cost(room, seconds) > stop:
+        room -= 1
+    if room < ROOM_MIN_TOK:
+        return _watch_room_cost(whole, seconds), None
+    return _watch_room_cost(room, seconds), room
+
 def watch_inr(seconds, usual=False):
     """The most the look at the whole film can cost: its seconds at LOW (STRANGER_VIDEO_TOK_S a second) and the words in, its whole room out.
     usual = the same words in and WATCH_USUAL_TOK out: what a sum that looks ahead reckons for a later look."""
     from whatifs import filmjudge as FJ, models as M
-    pin, pout = M._gem_prices(WATCH_ROLE, M.model(WATCH_ROLE))[:2]; tin = float(seconds) * S("STRANGER_VIDEO_TOK_S", float) + (len(LOOK_SYSTEM) + len(WATCH_Q)) // 3
-    return (tin * float(pin) + (WATCH_USUAL_TOK if usual else WATCH_TOK + FJ.THINK_TOK) * float(pout)) / 1e6 * S("USD_INR", float)
+    pin, pout = M._gem_prices(WATCH_ROLE, M.model(WATCH_ROLE))[:2]
+    tin = float(seconds) * S("STRANGER_VIDEO_TOK_S", float) + (len(LOOK_SYSTEM) + len(WATCH_Q)) // 3
+    out_tok = WATCH_USUAL_TOK if usual else WATCH_TOK + FJ.THINK_TOK
+    need = (tin * float(pin) + out_tok * float(pout)) / 1e6 * S("USD_INR", float)
+    if not usual:
+        return need
+    from whatifs import realprice
+    return realprice.usual("watch", need)
 
 def read_look(a, key, most):
     """[(number, what)] of what an answer names as broken; None = it cannot be read. Only "broken" is read: an answer that only praises adds nothing."""
@@ -612,8 +647,13 @@ def looks(p, rec, fid, seconds, see=None, watch=None, only=""):
             for k, what in broken: t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))
             misfits += _misfit_rows(rec, rows, clock, "still", read_misfit(a, "still", STILLS) or [], seconds)
         if out or only == "stills": return _Looked(out, misfits, watched=False)
-        room(watch_inr(seconds), "the look at the whole film"); small = SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4"))
-        a = (watch or _watch)(small, WATCH_Q, seconds, fid)
+        have = float(G.production_room_inr())
+        need, call_room = look_room(have, seconds)
+        if have < need: raise Void(f"the money door said no: Rs {need:.2f} at most for the look at the whole film, Rs {have:.0f} of production money left this month")
+        if WATCH_CAP is not None and call_room is not None: call_room = min(call_room, WATCH_CAP)
+        small = SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4"))
+        kw = {"room": call_room} if call_room is not None and call_room != WHOLE_ROOM_TOK else {}
+        a = (watch or _watch)(small, WATCH_Q, seconds, fid, **kw)
         broken = read_look(a, "second", seconds)
         if broken is None: raise Void("the look at the whole film could not be read")
         for t, what in broken: out.append((_at(t, f"{what} (a look)"), _mend(rec, rows, _row_at(rows, clock, t))))

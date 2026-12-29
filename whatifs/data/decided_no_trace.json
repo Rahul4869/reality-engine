@@ -364,7 +364,13 @@
  "YT_QUOTA_ON": "existing TRUE cell outside the story, look, sound, thumbnail, learning and repair laws this check watches",
   "POWER_MARK_ON": "a sound in the mix of a power film: nothing is written that a trace could read",
   "TYPED_WORDS_ON": "data shown to the idea writer from a free read: it buys nothing and marks no film",
+ "CLICK_KEPT_ON": "existing TRUE switch outside the laws this check watches",
   "PAINT_DEEDS_ON": "words of the painter's order: the bought sheet itself is looked at by the picture check, a cell leaves no mark of its own in a film",
   "PAINT_FACES_FILL": "words of the painter's order: the bought sheet itself is looked at by the picture check, a cell leaves no mark of its own in a film",
-  "PAINT_STYLE_PICTURE_ON": "our own picture sent along with the painter's order: tests/test_paintdeeds_28dec.py proves it leads every order, a film holds no mark of it"
+  "PAINT_STYLE_PICTURE_ON": "our own picture sent along with the painter's order: tests/test_paintdeeds_28dec.py proves it leads every order, a film holds no mark of it",
+  "CAUSE_SEEN_ON": "a law of the shot plan: its faults are asked about once in the plan itself (paintplan.shot_faults), a film holds no mark of it",
+  "FIRST_TRY_ON": "it only writes one row a film of what passed first time: the row is its own mark",
+  "RETELL_ON": "its answer stands in the film's story book (retell.save_result) and in its paper, before any picture is ordered",
+  "FOLLOW_SEVEN_ON": "it follows a running film's views after the upload: its day rows on tab Stories are its mark, the film itself holds none",
+  "PAINT_CONTACT_ON": "a drawing switch of paintlive/paintseat: figures are seated in light, ground and water while a frame is drawn, a film holds no mark of it"
 }

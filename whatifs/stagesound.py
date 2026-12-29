@@ -1,7 +1,7 @@
 """The sound of a stage film under its voices: the rooms, the music, what each shot does, its big moments and a power film's mark on a worked order. See docs/CURRENT/SYSTEM.md."""
 # A MOMENT is a row of the paper's "moments": {"line", "word", "at", "build": [{"from", "to", "sound", "cut"}], "out_from", "out_to", "hit_sound", "face_from", "face_to"}. line + word = the word on which it lands, "at" = seconds after that
 # word's start; no word = the END of the line; a line that is itself a silence = its start. from / to / out_from / out_to count from there, minus = before. The voices are never touched.
-import functools, os, re
+import os, re
 
 import numpy as np
 
@@ -80,9 +80,18 @@ def is_hand(name): return classify_sound(name) == "hand"
 POWER_MARK_DB, POWER_MARK_S = 6.0, 0.418      # the mark's peak under the shouted word, its length
 POWER_MARK = "power_mark"
 
-@functools.lru_cache(maxsize=None)
+_power_mark_cache = {}
+
 def power_mark(rate=None):
-    """The sound of a power that answers an order: ball_leaves cut and played backwards four semitones down at -10 dB, plop seven down at -6 dB 96 ms in; at `rate` samples a second, made once and kept."""
+    """The sound of a power that answers an order: ball_leaves cut and played backwards four semitones down at -10 dB, plop seven down at -6 dB 96 ms in; at `rate` samples a second, made once and kept. An empty result is not kept: the next call reads the recordings again."""
+    from whatifs import storysound as SS
+    r = int(rate or SS._SR)
+    if r in _power_mark_cache: return _power_mark_cache[r]
+    out = _power_mark(r)
+    if np.any(out): _power_mark_cache[r] = out      # both recordings gone gives zeros of 0.096 s, never a length of 0
+    return out
+
+def _power_mark(rate=None):
     from whatifs import storysound as SS
     r = int(rate or SS._SR)
     ball, plop = SS._rec("ball_leaves"), SS._rec("plop")
@@ -102,6 +111,12 @@ def power_mark(rate=None):
         out = np.interp(np.linspace(0, len(out) - 1, max(1, int(round(len(out) * r / SS._SR)))), np.arange(len(out)), out)
     return out
 
+
+def power_sound(rate=None):
+    """The power sound at `rate`, or None when it is missing or silent."""
+    z = np.asarray(power_mark(rate), np.float64)
+    if not len(z) or float(np.max(np.abs(z))) <= 0.0: return None
+    return z
 
 def _mark_on():
     try:
@@ -469,24 +484,31 @@ def lift(path):
     if not on.any(): return out
     v, on = (np.pad(q, (0, max(0, n - len(q))))[:n] for q in (v, on)); top = float(np.quantile(np.abs(y).max(1)[on], 0.999)); own = float(np.quantile(v[on], 0.999)); word, line = _talk(v, r, own, 0.0), _talk(v, r, own, 0.6)
     done, struck = np.zeros(n), np.zeros(n)
-    for e in LAST["blows"]:
+    spans = []      # filled by the marks really laid, which therefore go first
+    sv = sf.read(stem, dtype="float64", always_2d=True)[0].mean(1); sv = np.pad(sv, (0, max(0, n - len(sv))))[:n]
+    for e in sorted(LAST["blows"], key=lambda e: not e.get("mark")):
         if e.get("mark"):
             z = np.asarray(power_mark(r), np.float64); pk = float(np.max(np.abs(z))) if len(z) else 0.0
             a, b = e.get("word") or (0.0, 0.0); i0, i1 = max(0, int(round(float(a) * r))), min(n, max(int(round(float(a) * r)) + 1, int(round(float(b) * r))))
-            wp = float(np.max(np.abs(y[i0:i1]))) if i1 > i0 else 0.0
-            if wp <= 1e-9: wp = float(np.max(np.abs(v[i0:i1]))) if i1 > i0 else 0.0
+            wp = float(np.max(np.abs(v[i0:i1]))) if i1 > i0 else 0.0
+            if wp > 1e-9:      # the stem is before the mix's loudness gain: the gain is read from the word itself
+                g = float(y[i0:i1].mean(1) @ sv[i0:i1]) / max(float(sv[i0:i1] @ sv[i0:i1]), 1e-12); wp *= g if g > 0 else 1.0
             i = int(round(e["t"] * r))
             if pk <= 0 or wp <= 0 or i >= n: continue
             z = (z / pk * wp * 10 ** (-POWER_MARK_DB / 20.0))[:n - i]; j = i + len(z)
             if j <= i: continue
-            done[i:j] += z; out.append([round(e["t"], 2), POWER_MARK, -POWER_MARK_DB]); continue
+            done[i:j] += z; spans.append((i, j)); out.append([round(e["t"], 2), POWER_MARK, -POWER_MARK_DB]); continue
         if e["x"] is None: z = np.zeros(4 * SS._SR); blow(z, 0.0, {"hit_sound": e["name"]}, deep=e["deep"], pitch=e["pitch"])
         else: z = np.asarray(e["x"], np.float64)
         pk, i = float(np.max(np.abs(z), initial=0.0)), int(round(e["t"] * r))
         if pk <= 0 or i >= n: continue
+        end = next((s1 for s0, s1 in spans if s0 <= i < s1), None)
+        if end is not None and not e["build"]:      # inside a power sound: the greatest blow moves to its end, any other hit is left out
+            if not e["deep"] or end >= n: continue
+            i = end
         if r != SS._SR: z = np.interp(np.arange(int(len(z) * r / SS._SR)) * SS._SR / r, np.arange(len(z)), z)
         z = z[:n - i]; j = i + len(z); hit = e["x"] is None; db = -e["under"] - (LIFT_TALK_DB * word[i:j] if hit else max(0.0, LIFT_SAID_DB - e["under"]) * line[i:j])
-        (struck if hit or e["build"] else done)[i:j] += z / pk * top * e["gain"] * 10 ** (db / 20); out.append([round(e["t"], 2), e["name"], -round(e["under"], 1)])
+        (struck if hit or e["build"] else done)[i:j] += z / pk * top * e["gain"] * 10 ** (db / 20); out.append([round(i / r, 2), e["name"], -round(e["under"], 1)])
     if LAST.get("hush"): done *= np.interp(np.arange(n) / r, np.arange(int(n * SS._SR / r) + 1) / SS._SR, hush(LAST["hush"][0], int(n * SS._SR / r) + 1, *LAST["hush"][1:]))      # a big moment's hush falls on what is done, not on its own blow
     z = _give_way(done + struck, np.abs(y).max(1), r); sf.write(path, (y + z[:, None]).astype(np.float32), r); return out
 
@@ -551,6 +573,7 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
     LAST.update(notes=[], plan=[], laid=[], left_out=[], blows=[], hush=None)
     n = max(2, int(total * SS._SR)); rows = script["rows"]; sp = CS.spans(rows, clock, FPS); rng = SS._rng(fid, "stage")
     marks = _power_orders(script, clock) if _mark_on() else []
+    pz = power_sound(SS._SR) if marks else None
     from whatifs import score as SC
     hand_slap = _hand_slap(script) and 0 not in plain      # a plain mix leaves that moment (and its slap) out whole; counted on 23 films, 27 Dec 2026: no slap is laid on every film's first frame, only this hand-typed one keeps it
     every = moments(script); deep_all = deep_index(every, _lines_of(script))
@@ -592,6 +615,9 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
             for d in deeds:
                 if d["row"] == run["next"] and d["kept"]: d["t"] = run["ret"]; d["put_t"] = run["ret"]; d["pulled"] = True      # the next row's own sound is pulled forward to just after the hit, though its shot starts later
     notes = []
+    if pz is None:
+        for mk in marks:
+            if 0 <= mk["t"] < total: notes.append(f"power mark missing: the power sound is not there at {mk['t']:g}s")
     if left_out:
         msg = "still world: " + ", ".join(f"{n} at {t:g}s" for t, n in left_out) + " left out: only what the moving person does makes a sound"
         notes.append(msg)
@@ -688,15 +714,16 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
             except (TypeError, ValueError, AttributeError): continue
             if SS._rec(_eff_name(str(b.get("sound") or ""))) is None or int((e2 - a) * SS._SR) < SS._SR // 10 or a < 0: continue
             plan.append({"t": round(a, 3), "name": _eff_name(str(b.get("sound") or "")), "whence": "effect", "gain": BUILD_PEAK})
-    plan += [{"t": round(mk["t"], 3), "name": POWER_MARK, "whence": "power_mark", "gain": SOUND_PEAK * 10 ** (-POWER_MARK_DB / 20.0)} for mk in marks if 0 <= mk["t"] < total]
+    if pz is not None: plan += [{"t": round(mk["t"], 3), "name": POWER_MARK, "whence": "power_mark", "gain": SOUND_PEAK * 10 ** (-POWER_MARK_DB / 20.0)} for mk in marks if 0 <= mk["t"] < total]
     plan.sort(key=lambda e: e["t"]); LAST.update(notes=notes, plan=plan, laid=[], left_out=left_out)
     if opening is not None and opening["kept"]: laid.append([0.0, OPENING])
     for d in deeds:
         if d["kept"]: laid.append([round(d["t"], 2), d["actual"]])
     for e in hits:
         if e["kept"]: laid.append([round(e["t"], 2), e["actual"]])
-    for mk in marks:
-        if 0 <= mk["t"] < total: laid.append([round(mk["t"], 2), POWER_MARK])
+    if pz is not None:
+        for mk in marks:
+            if 0 <= mk["t"] < total: laid.append([round(mk["t"], 2), POWER_MARK])
     for d in deeds:
         if d["kept"] and not d["rescued"] and (not apart or in_bed(d["name"])): SS._put(y, d["put_t"], d["x"], d["gain"])
     room_gain = hush(at_adj, n, deep_at, short, room=True)
@@ -705,11 +732,10 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
             i0, i1 = int(round(run["start"] * SS._SR)), min(n, int(round(run["ret"] * SS._SR)))
             if i1 > i0: room_gain[i0:i1] = 1.0      # rooms() already laid the stopped world's own level there; no hush, breath or place change brings it back before the return
     y = y * hush(at_adj, n, deep_at, short) + room_wave * room_gain      # the room's own sound stays ROOM_UP_DB up from the hush
-    if marks and not apart:
-        z = power_mark(SS._SR); pk = float(np.max(np.abs(z))) if len(z) else 0.0
-        if pk > 0:
-            for mk in marks:
-                if 0 <= mk["t"] < total: SS._put(y, mk["t"], z / pk * SOUND_PEAK * 10 ** (-POWER_MARK_DB / 20.0))
+    if pz is not None and not apart:
+        z = pz; pk = float(np.max(np.abs(z)))
+        for mk in marks:
+            if 0 <= mk["t"] < total: SS._put(y, mk["t"], z / pk * SOUND_PEAK * 10 ** (-POWER_MARK_DB / 20.0))
     if opening is not None and opening["kept"] and not apart: _opening(y)
     hit_by_at = {e["at"]: e for e in hits if e["kept"]}
     if apart:
@@ -721,9 +747,10 @@ def bed(script, clock, total, fid, path, rate, music, plain=(), apart=False):
             for b in m.get("build") or []:
                 t = h + float(b.get("from") or 0); z = np.zeros(int(max(0.0, h - t) * SS._SR) + 1); build(z, h - t, {"build": [b]})
                 if t >= 0 and z.any(): LAST["blows"].append({"t": t, "name": _eff_name(str(b.get("sound") or "")), "deep": False, "pitch": 0, "under": LIFT_ROW_DB, "gain": 1.0, "x": z, "build": True})
-        for mk in marks:
-            if 0 <= mk["t"] < total:
-                LAST["blows"].append({"t": mk["t"], "name": POWER_MARK, "deep": False, "pitch": 0, "under": 0.0, "gain": 1.0, "x": None, "build": False, "mark": True, "word": mk["word"]})
+        if pz is not None:
+            for mk in marks:
+                if 0 <= mk["t"] < total:
+                    LAST["blows"].append({"t": mk["t"], "name": POWER_MARK, "deep": False, "pitch": 0, "under": 0.0, "gain": 1.0, "x": None, "build": False, "mark": True, "word": mk["word"]})
         LAST["hush"] = (at_adj, deep_at, short); at_adj = []      # nothing of it is laid below
     for k, (h, m) in enumerate(at_adj):
         ht = delayed.get(k, h)

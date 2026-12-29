@@ -548,8 +548,15 @@ class cost_as:
     governor.month_spend_of (a role or item prefix of GROWTH_ITEMS) sees the WHOLE spend of a growth extra whose calls run on production's routes (the optimizer's
     writes and judge calls, the craft cards' replay jury). The route, its chain, its caps (`_CALL.task`), its fakes and its batch rule stay the task's own."""
     def __init__(self, name): self.name = str(name or "")
-    def __enter__(self): self.was = getattr(COST_AS, "name", ""); COST_AS.name = self.name; return self
-    def __exit__(self, *exc): COST_AS.name = self.was; return False
+    def __enter__(self):
+        self.task = getattr(_CUR, "task", "")
+        self.was = getattr(COST_AS, "name", "")
+        COST_AS.name = self.name
+        return self
+    def __exit__(self, *exc):
+        COST_AS.name = self.was
+        _CUR.task = self.task
+        return False
 
 
 def _cost_role(task):
@@ -1695,6 +1702,7 @@ def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES, think=N
         return parse_json(fake_reply("vision", prompt))
     from whatifs.governor import monthly_cap_reached
     if monthly_cap_reached(maintenance=True): return None      # v8.3: the picture check of an episode that is already paid for may use the small reserve above the cap (about Rs 1)
+    if getattr(COST_AS, "name", ""): _CUR.task = _cost_role("vision")
     gone = set(); _CALL.down = ""                              # the models whose answer was lost: the same look is not bought of them twice (core.lost)
     for k, role in enumerate(roles):
         if role in gone: continue
@@ -1727,6 +1735,7 @@ def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_f
         return parse_json(fake_reply("outlier_video", prompt))
     from whatifs.governor import monthly_cap_reached
     if monthly_cap_reached(maintenance=False): return None
+    if getattr(COST_AS, "name", ""): _CUR.task = _cost_role(role)
     try:
         if os.path.isfile(str(youtube_url)):
             if os.path.getsize(youtube_url) + len(str(system)) + len(str(prompt)) > INLINE_MAX * 3 // 4:      # base64 grows the file by a third: the request stays under 20 MB

@@ -113,10 +113,13 @@ class FakePaintAsk:
     """paintplan's two asks, faked: sheets as written, shots built from the paper it is shown (a new salt each call, so a re-ask differs)."""
     def __init__(self):
         self.calls = []
+        self.mends = []
         self.salt = 0
 
     def __call__(self, role, prompt, system="", max_tokens=0, episode=None, step=""):
         self.calls.append(step)
+        if "\nMEND THESE SHOTS" in prompt:
+            self.mends.append(prompt.split("\nMEND THESE SHOTS")[1].split("\n")[1:])      # the faults it was sent back for
         if step == "paint_sheets":
             return copy.deepcopy(GOOD_SHEETS)
         if step == "paint_shots":
@@ -124,13 +127,13 @@ class FakePaintAsk:
             if head in prompt:
                 a = prompt.index(head) + len(head); b = prompt.index("\nTHE SHEETS\n", a)
                 rows = json.JSONDecoder().raw_decode(prompt, a)[0]      # a later part carries the last two shots too
-                sheets = json.loads(prompt[b + len("\nTHE SHEETS\n"):].split("\nMEND")[0])
+                sheets = json.loads(prompt[b + len("\nTHE SHEETS\n"):].split("\nYOUR SHOTS")[0].split("\nMEND")[0])
                 salt = self.salt; self.salt += 1
                 return _clock_shots(rows, sheets, salt)
             a = prompt.index("THE SCRIPT SHOTS\n") + len("THE SCRIPT SHOTS\n")
             b = prompt.index("\nTHE SHEETS\n", a)
             rows = json.loads(prompt[a:b])
-            sheets = json.loads(prompt[b + len("\nTHE SHEETS\n"):].split("\nMEND")[0]) if "\nTHE SHEETS\n" in prompt[b:] else []
+            sheets = json.loads(prompt[b + len("\nTHE SHEETS\n"):].split("\nYOUR SHOTS")[0].split("\nMEND")[0]) if "\nTHE SHEETS\n" in prompt[b:] else []
             figs, faces = {}, {}
             for s in sheets or []:
                 names = [f["name"] for f in s.get("fields") or []]
@@ -286,6 +289,7 @@ def road(monkeypatch, setting, tmp_path):
     setting("PAINTED_ON", "TRUE"); setting("STAGE_OUT_FPS", "30"); setting("STAGE_ROAD", "machines")
     setting("CLICK_RULES_ON", "FALSE"); setting("LOUD_COVER_ON", "FALSE"); setting("COVER_PAINTED_ON", "FALSE")
     setting("VIEWER_ON", "FALSE"); setting("OWN_SCENES_ON", "FALSE"); setting("COMIC_DRAWER", "stage")
+    import importlib; importlib.import_module("whatifs.comiccheck")      # its LENGTH_S is read from SECONDS at import: it must be read before this fixture makes the film short (test_job89 saw 13 to 32 s)
     monkeypatch.setattr(CF, "SECONDS", (15.0, 30.0))
     monkeypatch.setattr(CF, "WORK", str(tmp_path / "work"))
     ask, seller = FakePaintAsk(), FakeSeller()
@@ -307,6 +311,8 @@ def road(monkeypatch, setting, tmp_path):
     cc = types.ModuleType("whatifs.comiccheck")
     import importlib
     real = importlib.import_module("whatifs.comiccheck"); cc.stills_inr, cc.watch_inr = real.stills_inr, real.watch_inr      # the real prices: the stand-in judges, it does not price
+    cc.look_room, cc._watch_room_cost = real.look_room, real._watch_room_cost      # the real look-room rule: a look's room from what is left of the film
+    cc.WHOLE_ROOM_TOK, cc.ROOM_MIN_TOK = real.WHOLE_ROOM_TOK, real.ROOM_MIN_TOK
     cc.verdict = lambda rec, path=None: ("pass", {"why": "", "faults": [], "mend": [], "not_checked": []})
     cc.alike = lambda row, last: []
     monkeypatch.setitem(sys.modules, "whatifs.comiccheck", cc)
@@ -332,7 +338,8 @@ def test_painted_film_through_make(road):
     with pytest.raises(CF.Waits):
         CF.make(p, road.wd, NOW, have={"script": {}})          # the machines are asked for the shots
     assert road.dispatched and road.dispatched[0][0] == "stage.yml"
-    assert road.ask.n("paint_sheets") == 1 and road.ask.n("paint_shots") == 1
+    assert road.ask.n("paint_sheets") == 1 and road.ask.n("paint_shots") == 2      # the shots, and the one mend the cause law asks (29 Dec: asked once, then a note)
+    assert len(road.ask.mends) == 1 and all("(cause)" in f for f in road.ask.mends[0] if f.startswith("shot "))
     assert [road.seller.n(x) for x in ("figure of ana", "figure of ben", "faces of ana", "place of yard")] == [1, 1, 1, 1]
     row = CF.make(p, road.wd, NOW)                            # the next job joins what the machines kept
     assert row and row["id"] == "SCPFMAIN"
@@ -407,7 +414,8 @@ def test_killed_in_a_sheet_buy_is_not_bought_again(road, monkeypatch, tmp_path):
     assert got is script and script["painted"] and len(script["painted"]["plans"]) == len(script["painted"]["shots"])
     assert sorted(ln for s in script["painted"]["shots"] for ln in s["lines"]) == list(range(1, 10))
     assert seller.n("figure of ana") == 1 and seller.n("figure of ben") == 1  # neither sheet is paid twice
-    assert ask.n("paint_sheets") == 1 and ask.n("paint_shots") == 1
+    assert ask.n("paint_sheets") == 1 and ask.n("paint_shots") == 2      # one ask and the one cause mend: the killed job bought no shots, the next job buys them once
+    assert len(ask.mends) == 1 and all("(cause)" in f for f in ask.mends[0] if f.startswith("shot "))
 
 
 # ------------------------------------------------------------------ the way back

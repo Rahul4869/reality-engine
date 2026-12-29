@@ -202,6 +202,7 @@ def test_a_held_shot_takes_no_cut_pose_change_or_hit_in_its_first_two_breaths():
 
 
 def test_a_speaking_mouth_moves_and_the_shoulders_do_not(tmp_path):
+    from whatifs import core; core.set_setting("PAINT_CONTACT_ON", "FALSE")      # the light and the shadow of a place are proved in test_paintseat_29dec; this one reads which pixels of the figure itself move
     _pics(tmp_path)
     im = cv2.imread(str(tmp_path / "man.png")); cv2.rectangle(im, (70, 38), (90, 43), (20, 20, 60), -1)
     cv2.imwrite(str(tmp_path / "talk.png"), im)

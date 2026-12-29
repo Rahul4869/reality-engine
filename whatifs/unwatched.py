@@ -187,7 +187,7 @@ def paper_claude_inr():
         from whatifs import costguard as CG
         return float(sum(x["usual_inr"] for x in CG.paid_steps("long") if x["key"].startswith("writing_") and x.get("claude")))
     except Exception:
-        return float(sum(CW.inr(v) for k, v in CW.STEP_INR.items() if CW.answers(CW.ROLE[k][0])[0] == "c"))
+        return float(sum(CW.inr(CW.usual(k)) for k in CW.STEP_INR if CW.answers(CW.ROLE[k][0])[0] == "c"))
 
 def month_need_usd():
     """What a month asks of Claude: the long films planned times their writing, each planned Short's own Claude lines of the one cost model (a redrawn scene has none), and one repair. In whole five dollars."""

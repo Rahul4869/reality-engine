@@ -77,10 +77,10 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
     monkeypatch.setattr(CF, "_pays", booked)
     left = CF._left_out
 
-    def fell(p_, name):
+    def fell(p_, name, *a, **k):
         from whatifs import paintfilm as PF2
         events.append((visit[0], "note", f"FELL {name} spent={spent[0]:.1f} later={CF.drawn_later_inr(p_, sec):.1f} sheets={PF2._sheet_purse(p_).all_usual:.1f}"))
-        return left(p_, name)
+        return left(p_, name, *a, **k)
     monkeypatch.setattr(CF, "_left_out", fell)
     from whatifs import comicwrite as CW2
     Held_ = CW2.Held
@@ -110,12 +110,12 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
 
     def ask(role, prompt, system="", max_tokens=0, episode=None, step=""):
         called(step or role)
-        if "MEND THESE SHOTS:" in prompt:
-            f = prompt.split("MEND THESE SHOTS:", 1)[1].strip().splitlines()
+        if "MEND THESE SHOTS" in prompt:
+            f = prompt.split("MEND THESE SHOTS", 1)[1].split("\n", 1)[1].strip().splitlines()
             events.append((visit[0], "note", f"faults {len(f)}: " + " | ".join(x[:90] for x in f[:6])))
         if step.startswith("paint_"):
             top = at_most
-            if step == "paint_shots" and dear and "MEND THESE SHOTS:" not in prompt:
+            if step == "paint_shots" and dear and "MEND THESE SHOTS" not in prompt:
                 part_no[0] += 1
                 top = part_no[0] == (dear if dear > 0 else PF.shot_parts(n_lines))
             spent[0] += PF._ask_most(step) if top else PF.ask_usual(step)      # each ask at its measured size, or at its most
@@ -229,7 +229,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
     monkeypatch.setattr(PF, "film", lambda p, script, v, wd, *a, **k: called("render"))
     from whatifs import costguard as CG
     from whatifs import loudcover as LC, release as REL
-    monkeypatch.setattr(LC, "measure", lambda path: ([], {}))      # the fake seller's flat pictures are taken as good: a usual film's covers pass
+    monkeypatch.setattr(LC, "measure", lambda path, **k: ([], {}))      # the fake seller's flat pictures are taken as good: a usual film's covers pass
     from whatifs import comiccheck as cc
     checks = []
 
@@ -290,7 +290,7 @@ def _film_walk(road, setting, monkeypatch, sec, first=False, at_most=False, dear
         return
     assert ended and ended.startswith("film done"), (ended, spent[0], [e[2] for e in events if e[1] == "wait"][-2:])
     calls = {e[2] for e in events if e[1] == "call"}
-    assert set(p.get("left_out") or []) <= ({"third loud cover", "light master", "acting master"} if at_most else {"third loud cover"} if dear else set()), p.get("left_out")
+    assert set(p.get("left_out") or []) <= ({"third loud cover", "light master", "acting master"} if at_most else {"third loud cover"} if dear or mended else set()), p.get("left_out")      # 29 Dec 2026: a mended film that also bought the cause re-ask may lose the third loud cover (paintfilm._never_falls names it as what a dear painter ask may eat), never the two below
     assert spent[0] <= 450.0, spent[0]
     if mended: assert checks == [False, True], checks
     assert len(p.get("loud_paid") or []) >= (1 if at_most else 2) and door, (p.get("loud_paid"), door)

@@ -342,6 +342,6 @@ def prices():
     from whatifs import comicwrite as CW
     out = []
     for what, step, role in (("the blind reading", "readers", CW.ROLE["readers"][1]), ("the one mend", "mend", CW.ROLE["mend"][0])):
-        rs = CW.inr(CW.STEP_INR[step]) / CW.CALLS.get(step, 1)
+        rs = CW.inr(CW.usual(step)) / CW.CALLS.get(step, 1)
         out.append((what, round(rs, 2), round(CW.most(role, VIEWER, "", CW.sized(role, rs, VIEWER, "")), 2)))
     return out
