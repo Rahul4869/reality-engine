@@ -1,0 +1,437 @@
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index 194de4e..d86dcc4 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -812,6 +812,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | tools/sweep.py | Episode-id sweep: runs the whole fake pipeline once per FIXED episode id (the fake pipeline is seeded by the id) and writes one RESULT line per id; every hold, crash or warning class it shows is a fault to trace. |
+ | tools/tree_seen.py | Tree seen: answers whether a successful Checks run already tested this commit's exact tree, so a commit on main is not tested twice. |
+ | tools/ugly_film.py | The ugly film of a story as a silent film to watch. |
++| tools/yearlife.py | A coarse year of the pipeline with the real commands, a moved clock and stand-ins (WI_FAKE=1), a visit every six hours, no network. |
+ 
+ ## 10. Knowledge Palace (`whatifs/org/palace.py`)
+ - One repository every department reads and writes. Index: tab `Palace_Items` (one row per item; enough to build a playbook in one read). Full bodies:
+diff --git a/tests/test_m8_year.py b/tests/test_m8_year.py
+new file mode 100644
+index 0000000..e980d38
+--- /dev/null
++++ b/tests/test_m8_year.py
+@@ -0,0 +1,135 @@
++"""JOB M8: a whole year, and the year 2028. What a life of many months does that a week never shows. Offline; every film and title here is invented."""
++import datetime as dt
++import json
++
++import pytest
++
++from whatifs import core
++from whatifs import caretaker as CT, comicidea as CI, drift as DR
++
++UTC = dt.timezone.utc
++NOW = dt.datetime(2027, 6, 1, 6, 0, tzinfo=UTC)
++
++
++def _idea_row(n, state, wish):
++    d = {"title": f"What If You Kept Odd Thing {n}", "wish": wish, "state": state}
++    core.store().append("Stories", [{"ts": core.iso(NOW - dt.timedelta(days=100 - n)), "kind": CI.IDEA, "id": f"CI{n:03d}", "json": json.dumps(d)}])
++
++
++def _new(wish):
++    return {"title": "What If You Waved At Every Bus For Ten Years", "wish": wish, "engine": "grows", "palette": "warm", "opening": "thing", "ending": "gift",
++            "rule": "every wave is answered", "catch": "one wave a day is lost", "stakes": "your home"}
++
++
++# ------------------------------------------------------------------ 1. the long films' ideas do not run out
++def test_the_wish_of_a_film_made_long_ago_may_be_told_again():
++    """A wish is one of a few things people want. Held against every idea ever taken, each could be used once in the channel's life."""
++    _idea_row(0, "taken", "to get one lost day back")
++    for n in range(1, CI.PAST_FILMS + 1): _idea_row(n, "taken", f"to own thing{n} forever")
++    stand, out = CI.screen([_new("to get one lost day back")])
++    assert [i["wish"] for i in stand] == ["to get one lost day back"], out
++
++
++def test_the_wish_of_a_recent_film_or_a_waiting_idea_is_still_refused():
++    for n in range(1, CI.PAST_FILMS + 1): _idea_row(n, "taken", f"to own thing{n} forever")
++    _idea_row(0, "waiting", "to get one lost day back")      # the oldest row of all: it waits, so it still counts
++    for wish in ("to get one lost day back", f"to own thing{CI.PAST_FILMS} forever"):
++        stand, out = CI.screen([_new(wish)])
++        assert stand == [] and "wish" in out[0][1], (wish, stand, out)
++
++
++def test_the_title_of_an_idea_taken_long_ago_is_still_refused():
++    for n in range(0, CI.PAST_FILMS + 5): _idea_row(n, "taken", f"to own thing{n} forever")
++    stand, out = CI.screen([dict(_new("to be seen"), title="What If You Kept Odd Thing 0")])
++    assert stand == [] and "too like" in out[0][1], (stand, out)
++
++
++def test_sixty_films_later_the_offline_writer_still_fills_the_shelf(monkeypatch):
++    """The real round, day after day, one waiting idea taken for a film each day; no outside hit and no viewer: the pipeline's own wishes alone."""
++    from whatifs import governor as G, demand as DM, setplan as SPL
++    core.set_setting("COMIC_IDEAS_ON", "TRUE")
++    monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, "room")); monkeypatch.setattr(DM, "_views_for", lambda q: [])
++    films = 0
++    for day in range(90):
++        now = NOW + dt.timedelta(days=day)
++        CI.weekly([], now)
++        waiting = [(r, d) for r, d in CI.newest(CI.IDEA) if d.get("state") == "waiting"]
++        if not waiting: continue
++        r, d = waiting[-1]; films += 1
++        SPL._row(CI.IDEA, r["id"], now, json=SPL._js(dict(d, state="taken")))
++        SPL._row(CI.REC, f"SC{films:03d}", now, json=SPL._js({k: d.get(k) for k in ("title", "engine", "palette", "opening", "ending")}))
++        if films >= 60: break
++    assert films >= 60, f"the shelf ran dry after {films} films"
++
++
++def test_a_writer_at_double_the_price_still_fills_the_shelf_inside_the_same_rs_20(monkeypatch):
++    from whatifs import comicwrite as CW, governor as G, demand as DM
++    core.set_setting("COMIC_IDEAS_ON", "TRUE")
++    monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, "room")); monkeypatch.setattr(DM, "_views_for", lambda q: [])
++    real = CW.price; monkeypatch.setattr(CW, "price", lambda role, tokens=None: 2 * real(role, tokens))
++    out = CI.weekly([], NOW)
++    assert out and out["ideas"] >= 1, out
++    row = json.loads(next(r for r in core.store().rows("Stories") if r.get("kind") == CI.ROUND)["json"])
++    assert row["priced_inr"] <= CI.ROUND_INR == 20.0, row
++
++
++# ------------------------------------------------------------------ 2. the Graph version that ends on 18 Feb 2028
++FB = "Meta Graph v24.0 (Facebook / Instagram)"
++
++
++def _cards():
++    return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "expiry" and "Graph" in str(r.get("text"))]
++
++
++def _old_row():
++    """The row as a Sheet set up in 2026 holds it."""
++    core.store().append("Expiry_Calendar", [{"item": FB, "expires": "2028-02-18", "reminded": "",
++                                             "renew": "move the cell META_GRAPH_VERSION to a newer Graph version (a build reads Meta's changelog)"}])
++
++
++def test_the_graph_card_says_what_to_type_and_what_happens_without_him():
++    core.set_setting("META_GRAPH_VERSION", "v24.0"); _old_row()
++    CT.expiry_check(dt.datetime(2028, 2, 5, 6, 0, tzinfo=UTC))
++    text = _cards()[0]["text"]
++    assert "Settings" in text and "META_GRAPH_VERSION" in text and "type v27.0" in text and "type v24.0 back" in text, text
++    assert "If you do nothing, posts should go on" in text, text
++    assert "a build" not in text, text
++    assert _cards()[0]["default_action"] != "it stays broken until renewed"
++
++
++def test_no_graph_card_once_the_cell_holds_another_version():
++    core.set_setting("META_GRAPH_VERSION", "v27.0"); _old_row()
++    for day in (5, 16, 20): CT.expiry_check(dt.datetime(2028, 2, day, 6, 0, tzinfo=UTC))
++    assert _cards() == [], _cards()
++
++
++def test_the_month_card_does_not_send_him_to_a_page_that_does_not_exist(monkeypatch):
++    from whatifs import dash as DS
++    from whatifs.org import finance as FIN
++    core.set_setting("META_GRAPH_VERSION", "v24.0"); _old_row()
++    monkeypatch.setattr(DS, "_balance_rows", lambda: [])
++    said = " ".join(s for _n, s in FIN._month_needs(dt.datetime(2028, 2, 1, 6, 0, tzinfo=UTC)))
++    assert "type v27.0" in said and "its own page" not in said, said
++
++
++def test_the_graph_version_he_is_told_to_type_has_no_announced_end():
++    assert DR.GRAPH_VERSION_ENDS[DR.GRAPH_VERSION_NEXT] == ""
++
++
++# ------------------------------------------------------------------ 3. the plan that ends on 13 Mar 2028
++JIO = "Google AI Pro (Jio)"
++
++
++def _jio(renew):
++    core.store().append("Expiry_Calendar", [{"item": JIO, "expires": "2028-03-13", "reminded": "", "renew": renew}])
++    CT.expiry_check(dt.datetime(2028, 3, 1, 6, 0, tzinfo=UTC))
++    return next(r for r in core.store().rows("Owner_Actions") if r.get("kind") == "expiry" and JIO in str(r.get("text")))["text"]
++
++
++def test_the_plan_card_says_that_a_full_drive_stops_new_shorts_also_on_an_older_sheet():
++    text = _jio("Keep the Jio plan active; renew AI Pro or remove GEMINI_CREDIT_USD_MONTH")
++    assert "Drive" in text and "no new Short" in text, text
++
++
++def test_words_he_typed_himself_stay():
++    assert "ask my brother" in _jio("ask my brother")
+diff --git a/tools/yearlife.py b/tools/yearlife.py
+new file mode 100644
+index 0000000..9af705e
+--- /dev/null
++++ b/tools/yearlife.py
+@@ -0,0 +1,100 @@
++"""A coarse year of the pipeline with the real commands, a moved clock and stand-ins (WI_FAKE=1), a visit every six hours, no network. See docs/CURRENT/SYSTEM.md."""
++#   python tools/yearlife.py <first day> <last day> <out folder> [films a visit, default 0: no film is made]
++# The owner does nothing after Resume. Written to <out>: year.json (exceptions; the shapes of WARN/ERROR lines with the day first seen; tabs, cells and the longest cell
++# at each month's end) and sheet.json. About 2 minutes a lived month without films. tools/livesim.py is the detailed life: run it round a date with --start.
++import collections, datetime as dt, io, json, os, re, sys, time, traceback, contextlib, socket
++
++first, last, out = sys.argv[1:4]; repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); out = os.path.abspath(out); os.makedirs(out, exist_ok=True)
++FILMS = int(sys.argv[4]) if len(sys.argv) > 4 else 0
++for k in list(os.environ):
++    if k.startswith(("WI_", "GH_", "GITHUB_")): os.environ.pop(k)
++for k in ("FAL_KEY", "GEMINI_KEY", "ANTHROPIC_KEY", "PEXELS_KEY"): os.environ[k] = "stand-in-" + k.lower().replace("_", "-")
++os.environ.update(WI_FAKE="1", WI_SMALL="1", WI_WORK=os.path.join(out, "work"), TZ="UTC")
++sys.path.insert(0, repo); os.chdir(repo)
++def _no_net(*a, **k): raise OSError("yearlife: no network")
++socket.socket.connect = _no_net; socket.create_connection = _no_net
++import numpy, cv2, PIL.Image, requests      # bound before the clock moves
++import time_machine
++UTC = dt.timezone.utc
++d0 = dt.datetime.fromisoformat(first).replace(tzinfo=UTC); d1 = dt.datetime.fromisoformat(last).replace(tzinfo=UTC)
++trav = time_machine.travel(d0, tick=False); clock = trav.start()
++time.sleep = lambda s: None
++
++from whatifs import core, cli
++core.LocalStore.save = lambda self: None      # in memory; written once at the end
++ST = core.store(); core.store = lambda: ST
++for m in list(sys.modules.values()):
++    if getattr(m, "__name__", "").startswith("whatifs") and hasattr(m, "store"): m.store = lambda: ST
++import importlib, pkgutil, whatifs
++for info in pkgutil.walk_packages(whatifs.__path__, "whatifs."):
++    if info.name.endswith("__main__"): continue
++    try: mod = importlib.import_module(info.name)
++    except Exception as e: print("not loaded", info.name, e); continue
++    if hasattr(mod, "store") and callable(mod.store): mod.store = lambda: ST
++
++errors, lines, rows_by_month = {}, collections.Counter(), []
++def shape(s): return re.sub(r"\d+", "#", re.sub(r"[0-9a-f]{8,}", "H", s))[:220]
++def note(job, e):
++    tb = traceback.extract_tb(e.__traceback__); fr = [f for f in tb if "/whatifs/" in f.filename]
++    where = f"{fr[-1].filename.split('/whatifs/')[1]}:{fr[-1].lineno} {fr[-1].name}" if fr else "?"
++    k = (job, where, shape(f"{type(e).__name__}: {e}")); b = errors.get(k)
++    if b: b[0] += 1; b[2] = str(dt.datetime.now(UTC).date())
++    else: errors[k] = [1, str(dt.datetime.now(UTC).date()), str(dt.datetime.now(UTC).date())]
++
++first_seen = {}
++def run(*argv):
++    core._settings_cache = None; buf = io.StringIO(); sys.argv = ["whatifs.cli", *argv]; os.environ.pop("GITHUB_OUTPUT", None)
++    os.environ["GITHUB_OUTPUT"] = os.path.join(out, "gh_out")
++    open(os.environ["GITHUB_OUTPUT"], "w").close()
++    try:
++        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf): cli.main()
++    except SystemExit as e:
++        if e.code not in (0, None): lines[(argv[0], f"exit {e.code}")] += 1
++    except Exception as e: note(argv[0], e)
++    for x in buf.getvalue().splitlines():
++        if re.search(r"\[(WARN|ERROR)\]|Traceback|skipped|crashed|failed", x):
++            k = (argv[0], shape(re.sub(r"^\S+ ", "", x))); lines[k] += 1; first_seen.setdefault(k, str(dt.datetime.now(UTC).date()))
++    got = dict(x.split("=", 1) for x in open(os.environ["GITHUB_OUTPUT"]).read().splitlines() if "=" in x)
++    for m in re.finditer(r"FAKE dispatch special\.yml (\{.*\})", buf.getvalue()):
++        try: inp = json.loads(m.group(1))
++        except ValueError: inp = {"kind": "short"}
++        if inp.get("kind") in ("short", "special", "compilation", "set"): asked.append(inp["kind"])
++    return got
++asked = []
++def films(n=FILMS):
++    for kind in asked[:n]:
++        t = time.perf_counter(); run("special", "--kind", kind); made[kind] += 1; spent[kind] += time.perf_counter() - t
++    asked.clear()
++made, spent = collections.Counter(), collections.Counter()
++
++def measure(label):
++    tabs = {t: len(r) for t, r in ST.d.items() if r}
++    big = max(((len(str(v)), t, c) for t, rr in ST.d.items() for r in rr for c, v in r.items()), default=(0, "", ""))
++    cells = sum(n * len(core.TABS.get(t, [])) for t, n in tabs.items()); chars = sum(len(str(v)) for rr in ST.d.values() for r in rr for v in r.values())
++    rows_by_month.append({"at": label, "cells": cells, "chars": chars, "maxcell": big, "tabs": tabs,
++        "settings_big": sorted(((len(str(r.get("value"))), r.get("key")) for r in ST.rows("Settings")), reverse=True)[:6]})
++
++run("setup")
++run("learn")
++from tools import livesim as LS
++with contextlib.redirect_stdout(io.StringIO()): LS.seed_sheet("after", {"STORY_3D_ON": "TRUE", "MIX_LISTEN_ON": "FALSE"})
++core.set_setting("PAUSED", "FALSE"); core.set_setting("PAUSED_UNTIL", "")
++day = d0; t_real = time.perf_counter()
++while day <= d1:
++    for hour, jobs in ((1, ["tick"]), (7, ["tick"]), (10, ["tick", "learn"]), (13, ["tick"]), (19, ["tick"])):
++        at = day + dt.timedelta(hours=hour, minutes=7); clock.move_to(at)
++        if hour == 10 and day.weekday() == 0: run("trends")
++        if hour == 10 and day.day == 1: run("brief")
++        for j in jobs:
++            got = run(j)
++            if j == "tick" and str(got.get("action", "")).startswith("release"): run(got["action"], got.get("episode", ""))
++            if j == "tick" and got.get("slot"): lines[("tick", "a long film is asked for (produce): not made here")] += 1
++        films()
++    nx = day + dt.timedelta(days=1)
++    if nx.month != day.month or nx > d1:
++        measure(str(day.date())); r = rows_by_month[-1]
++        print(day.date(), f"{time.perf_counter() - t_real:.0f}s cells={r['cells']} chars={r['chars']} maxcell={r['maxcell']} errors={len(errors)} made={dict(made)} s={ {k: int(v) for k, v in spent.items()} }", flush=True)
++        json.dump({"errors": [[*k, *v] for k, v in errors.items()], "lines": [[*k, v, first_seen.get(k, "")] for k, v in lines.items()], "months": rows_by_month},
++                  open(os.path.join(out, "year.json"), "w"), indent=0, default=str)
++        json.dump(ST.d, open(os.path.join(out, "sheet.json"), "w"), default=str)
++    day = nx
+diff --git a/whatifs/caretaker.py b/whatifs/caretaker.py
+index 5bbec60..3de43a1 100644
+--- a/whatifs/caretaker.py
++++ b/whatifs/caretaker.py
+@@ -4,8 +4,12 @@ import base64, csv, datetime as dt, hashlib, html, io, json, os, re, statistics,
+ from whatifs import meta_keys as MK
+ from whatifs.core import S, env, log, store, iso, now_utc, parse_iso, TABS, FAKE, scrub, set_setting
+ 
++JIO, JIO_WAS = "Google AI Pro (Jio)", "Keep the Jio plan active; renew AI Pro or remove GEMINI_CREDIT_USD_MONTH"
++JIO_SAYS = ("renew the plan, or do nothing and Google's free credit leaves the count by itself (a number in your Sheet's Settings line GEMINI_CREDIT_USD_MONTH: set it to 0). "
++            "If your Google Drive space came with this plan, it shrinks with it, and while Drive is full no new Short is made: then keep the plan or delete large files.")
++
+ EXPIRY_SEED = [("Anthropic key balance check", "2026-12-10", "Check the pipeline's Anthropic key still has a prepaid balance"),      # item 630 (TOOLS I3): was a row named after a Claude plan
+-               ("Google AI Pro (Jio)", "2028-03-13", "Keep the Jio plan active; renew AI Pro or remove GEMINI_CREDIT_USD_MONTH"),
++               (JIO, "2028-03-13", JIO_SAYS),
+                ("GitHub merge key (GH_MERGE_TOKEN)", "", "GitHub -> Settings -> Developer settings -> Fine-grained tokens -> Regenerate; paste as the secret"),
+                ("Relay key (GH_DISPATCH_TOKEN, Cloudflare)", "", "Regenerate the fine-grained token; paste into the Cloudflare Worker secret"),
+                *((MK.ITEMS[k], "", MK.instructions(k)) for k in (MK.WA, MK.PAGE)),
+@@ -68,8 +72,15 @@ RETIRED_KEYS = ("CC_OAUTH_TOKEN",)
+ RETIRED_ITEMS = ("Claude Max plan (back to Pro)",)      # the old name of "Anthropic key balance check" (a filter, never shown)
+ 
+ def retired(item):
+-    """A calendar row of a key or a plan the pipeline no longer rests on (RETIRED_KEYS, RETIRED_ITEMS): it is skipped everywhere."""
+-    return str(item or "") in RETIRED_ITEMS or row_key(item) in RETIRED_KEYS
++    """A calendar row of a key or a plan the pipeline no longer rests on (RETIRED_KEYS, RETIRED_ITEMS, a Graph version no cell holds): it is skipped everywhere."""
++    from whatifs import drift as DR
++    return str(item or "") in RETIRED_ITEMS or row_key(item) in RETIRED_KEYS or DR.graph_stale(item)
++
++def plain_words(r):
++    """The code's own words of today for a row it wrote itself ("" = the row's words stand: his own, or another row)."""
++    from whatifs import drift as DR
++    if str(r.get("item") or "") == JIO: return JIO_SAYS if str(r.get("renew") or "") in (JIO_WAS, JIO_SAYS) else ""
++    return DR.graph_words(r.get("item"))
+ 
+ READ_BY_PROBE = ("GH_MERGE_TOKEN", "META_PAGE_KEY", "META_TOKEN", "WA_TOKEN", "G_REFRESH", "G_REFRESH_YT")   # v12 DRIFT S8 step 24: keys a probe dates (drift.probe_tokens; G_REFRESH by preflight.signin_dated)
+ _ROW_KEY = re.compile(r"\(([A-Z][A-Z0-9_]+)")
+@@ -111,7 +122,7 @@ def _undated_card(st, items, NT, now):
+ 
+ def expiry_check(now=None, meta_only=False):
+     """Send the reminders due today, once per date and threshold."""
+-    from whatifs import notify as NT
++    from whatifs import notify as NT, drift as DR
+     now = now or now_utc(); st = store(); sent = []; und = []
+     for r in st.rows("Expiry_Calendar"):
+         if retired(r.get("item")): continue                                  # item 630 (TOOLS I3): nothing asks him for a plan token again
+@@ -127,21 +138,22 @@ def expiry_check(now=None, meta_only=False):
+         if left < 0:
+             mark = f"expired:{d.isoformat()}"
+             if mark not in done.split(","):
+-                NT.send("expiry", f"{r['item']} expired on {d:%d %b %Y} ({-left} day(s) ago). How to renew: {r.get('renew', '')}", [("Done", "RENEWED")], tier="now", urgent=True,
+-                        default="it stays broken until renewed", expires_h=72, dedupe_key=f"expiry|{r['item']}|{mark}")
++                NT.send("expiry", f"{r['item']} expired on {d:%d %b %Y} ({-left} day(s) ago). How to renew: {plain_words(r) or r.get('renew', '')}", [("Done", "RENEWED")], tier="now", urgent=True,
++                        default=GRAPH_SILENCE if DR.graph_words(r["item"]) else "it stays broken until renewed", expires_h=72, dedupe_key=f"expiry|{r['item']}|{mark}")
+                 st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join([x for x in done.split(",") if x] + [mark])}); sent.append(f"{r['item']}:expired")
+             continue
+         for days, tier, tag in ((14, "week", "14"), (3, "now", "3")):
+             mark = f"{tag}:{d.isoformat()}"
+             if 0 <= left <= days and mark not in done.split(","):
+-                NT.send("expiry", f"{r['item']} expires on {d:%d %b %Y} ({left} days). How to renew: {r.get('renew', '')}", [("Done", "RENEWED")], tier=tier, urgent=tier == "now",
+-                        default="reminder again nearer the date" if tier == "week" else "it may stop working on that day", expires_h=72, dedupe_key=f"expiry|{r['item']}|{mark}")
++                NT.send("expiry", f"{r['item']} expires on {d:%d %b %Y} ({left} days). How to renew: {plain_words(r) or r.get('renew', '')}", [("Done", "RENEWED")], tier=tier, urgent=tier == "now",
++                        default="reminder again nearer the date" if tier == "week" else GRAPH_SILENCE if DR.graph_words(r["item"]) else "it may stop working on that day", expires_h=72, dedupe_key=f"expiry|{r['item']}|{mark}")
+                 st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join([x for x in done.split(",") if x] + [mark])}); sent.append(f"{r['item']}:{tag}")
+                 break
+     if meta_only: return sent
+     _undated_card(st, [x.rsplit(":", 1)[0] for x in und], NT, now)      # TOOLS PART B W3: ONE card for every key of this pass with no end date
+     return sent + und
+ 
++GRAPH_SILENCE = "Meta answers with its next version by itself"
+ RELAY = "Relay key (GH_DISPATCH_TOKEN, Cloudflare)"
+ CLOCK_SILENT_H = 1.0      # it looks every ten minutes
+ CALLS = {"refused": "Your pipeline stands still: GitHub does not take its starts, so no film is made or posted now. Often GitHub has a fault that passes by itself; the outside clock tries again every 10 minutes. "
+@@ -953,7 +965,7 @@ def expiring():
+             if r.get("expires"):
+                 out.append({"name": MK.NAMES[key], "date": r["expires"], "renew": MK.instructions(key)})
+             continue
+-        if r.get("expires") and not renewed(r) and not retired(r.get("item")): out.append({"name": r.get("item"), "date": r.get("expires")})      # FACE2 F6: a key he marked renewed is not "next to end"; item 630 (TOOLS I3): nor a retired plan row
++        if r.get("expires") and not renewed(r) and not retired(r.get("item")): out.append({"name": r.get("item"), "date": r.get("expires"), **({"renew": w, "plain": True} if (w := plain_words(r)) else {})})      # FACE2 F6: a key he marked renewed is not "next to end"; item 630 (TOOLS I3): nor a retired plan row
+     return sorted(out, key=lambda x: x["date"])[:6]
+ 
+ def register():
+diff --git a/whatifs/comicidea.py b/whatifs/comicidea.py
+index 6dd5b59..44d410e 100644
+--- a/whatifs/comicidea.py
++++ b/whatifs/comicidea.py
+@@ -309,11 +309,13 @@ def allowed(recs=None):
+ 
+ 
+ def _ours():
+-    """(titles, wishes) an idea may not be too like: our last PAST_FILMS films of each road and every idea waiting or taken."""
++    """(titles, wishes) an idea may not be too like: our last PAST_FILMS films of each road and every idea waiting or taken. A wish is one of a few things people want, so
++    of the ideas that wait no more, only the newest PAST_FILMS hold theirs: held for ever, each wish could be told once and the long films' shelf ran dry (24 of our own)."""
+     from whatifs import storyshort as SS
+     films = [d.get("title") for _r, d in newest(REC)][:PAST_FILMS] + [r.get("title") for r in SS.rows()][-PAST_FILMS:]
+     kept = ideas()
+-    return [t for t in films + [d.get("title") for d in kept] if t], [w for w in (d.get("wish") for d in kept) if w]
++    held = [d for d in kept if d.get("state") == "waiting"] + [d for d in kept if d.get("state") != "waiting"][:PAST_FILMS]
++    return [t for t in films + [d.get("title") for d in kept] if t], [w for w in (d.get("wish") for d in held) if w]
+ 
+ 
+ def screen(got, theirs=(), recs=None, later=None):
+@@ -442,7 +444,9 @@ def make(wishes, ask, theirs=(), episode=None):
+         hungry = W.line(ideas("taken"), ideas("waiting"))[:6]
+         if hungry: prompt += "\n\nTHE WORLDS:\n" + "\n\n".join(W.card_text(h) for h in hungry) + "\nJoin every world with an engine: a bare world flops."
+     prompt = CW._prompt(prompt, TK.lines(), CW.learned())
+-    try: d = CW._json(ask(IDEA_ROLE, prompt, system=_idea_system().replace("@@N@@", str(MAKE)), max_tokens=IDEA_TOKENS, episode=episode, step="ideas"))
++    n = MAKE
++    if isinstance(ask, Purse) and not ask.fits(IDEA_ROLE, prompt, _idea_system(), IDEA_TOKENS)[2]: n = MAKE // 2      # a dearer writer: half the ideas inside the same Rs 20, never none for ever
++    try: d = CW._json(ask(IDEA_ROLE, prompt, system=_idea_system().replace("@@N@@", str(n)), max_tokens=IDEA_TOKENS * n // MAKE, episode=episode, step="ideas"))
+     except ValueError: return [], [("", "the writer's reply could not be read")]
+     reply = (d or {}).get("ideas") if isinstance(d, dict) else []
+     if isinstance(reply, list):
+@@ -595,10 +599,16 @@ class Purse:
+     def __init__(self, ask, ep, spent=None, stop=ROUND_INR):
+         self.ask, self.ep, self.stop, self.spent = ask, ep, float(stop), spent or _spent; self.keep = self.priced = 0.0; self.calls = 0
+ 
+-    def __call__(self, role, prompt, system="", max_tokens=6000, episode=None, step=""):
++    def fits(self, role, prompt, system, max_tokens):
++        """(this call's price, what is spent already, whether both and the room kept stay inside the stop)."""
+         from whatifs import comicwrite as CW
+         need = CW.price(role, (CW._in(system, prompt), max_tokens)); had = max(float(self.spent(self.ep) or 0), self.priced)
+-        if had + need + self.keep > self.stop: raise Held(f"Rs {had:.1f} spent + Rs {need:.1f} for {step} + Rs {self.keep:.1f} kept is over Rs {self.stop:.0f}")
++        return need, had, had + need + self.keep <= self.stop
++
++    def __call__(self, role, prompt, system="", max_tokens=6000, episode=None, step=""):
++        from whatifs import comicwrite as CW
++        need, had, ok = self.fits(role, prompt, system, max_tokens)
++        if not ok: raise Held(f"Rs {had:.1f} spent + Rs {need:.1f} for {step} + Rs {self.keep:.1f} kept is over Rs {self.stop:.0f}")
+         self.priced += need; self.calls += 1
+         r = self.ask(role, prompt, system=system, max_tokens=max_tokens, episode=self.ep, step=step); CW._quiet(r); return r
+ 
+diff --git a/whatifs/drift.py b/whatifs/drift.py
+index 3823ae6..2f4883f 100644
+--- a/whatifs/drift.py
++++ b/whatifs/drift.py
+@@ -1814,6 +1814,20 @@ def probe_page_key(gh=None, meta=None):
+ 
+ GRAPH_VERSION_ENDS = {"v21.0": "2027-01-21", "v24.0": "2028-02-18", "v27.0": ""}   # step 25: Meta's Graph changelog "Updated: Oct 29, 2026" (memo source 3); "" = no end announced (TBD)
+ GRAPH_CELLS = (("META_GRAPH_VERSION", "Facebook / Instagram"), ("WA_GRAPH_VERSION", "WhatsApp"))      # both cells stay (the WhatsApp flip of manage.py was deliberate)
++GRAPH_VERSION_NEXT = "v27.0"      # the newer version a card names, for him to type if he likes
++_GRAPH_ROW = re.compile(r"Meta Graph (\S+) \((.+)\)")
++
++def graph_words(item):
++    """What he does about a Graph row whose version ends, in plain words ("" = no such row). Read at send time: a Sheet set up earlier holds older words."""
++    m = _GRAPH_ROW.fullmatch(str(item or "")); cell = {who: c for c, who in GRAPH_CELLS}.get(m.group(2)) if m else None
++    if not cell or not GRAPH_VERSION_ENDS.get(m.group(1)): return ""
++    return (f"If you do nothing, posts should go on: Meta's own rule is that its next version answers for an ended one. To choose a newer one yourself: your "
++            f"Sheet, tab Settings, line {cell}: type {GRAPH_VERSION_NEXT} (if posts then fail, type {m.group(1)} back).")
++
++def graph_stale(item):
++    """True for a Graph row of a version its cell no longer holds: he has moved on, so its end is no longer told."""
++    m = _GRAPH_ROW.fullmatch(str(item or "")); cell = {who: c for c, who in GRAPH_CELLS}.get(m.group(2)) if m else None
++    return bool(cell) and S(cell) != m.group(1)
+ 
+ def graph_rows():
+     """Step 25: one Expiry_Calendar row per Graph cell - "Meta Graph <version> (Facebook / Instagram)" and "... (WhatsApp)" with the end date of
+@@ -1821,7 +1835,7 @@ def graph_rows():
+     out = []
+     for cell, who in GRAPH_CELLS:
+         v = S(cell); end = GRAPH_VERSION_ENDS.get(v, "")
+-        renew = (f"move the cell {cell} to a newer Graph version (a build reads Meta's changelog)" if end else
++        renew = (graph_words(f"Meta Graph {v} ({who})") if end else
+                  f"no end date announced by Meta for {v} (changelog of 29 Oct 2026); the changelog page and the served-version probe watch it")
+         out.append({"item": f"Meta Graph {v} ({who})", "expires": end, "renew": renew, "reminded": "noend" if v in GRAPH_VERSION_ENDS and not end else ""})
+     return out
+diff --git a/whatifs/org/finance.py b/whatifs/org/finance.py
+index ed7d8bc..1f52c57 100644
+--- a/whatifs/org/finance.py
++++ b/whatifs/org/finance.py
+@@ -420,7 +420,7 @@ def _month_needs(now):
+             out.append((f"recharge {name}", f"{name}: " + ("the count says it is empty" if b["state"] == "EMPTY" else f"USD {b['v']:.0f} left" + (f", but its free credit ends on {day(ends)}" if ends else f", enough to about {day(until)}" if until else "")) + f"; add about USD {add}: {b['url']}"))
+     for k in CT.expiring() or []:
+         d = _day(k.get("date"))
+-        if d and now.date() <= d < end: out.append((f"renew {k['name']}", f"{k['name']} ends on {day(d)}: renew it on its own page before then."))
++        if d and now.date() <= d < end: out.append((f"{'look at' if k.get('plain') else 'renew'} {k['name']}", f"{k['name']} ends on {day(d)}: " + (k["renew"] if k.get("plain") else "renew it on its own page before then.")))
+     if S("GOOGLE_CREDIT_MONTH_INR", float) > 0 and not str(S("GOOGLE_CREDIT_PAUSED") or "").strip() and google_credit_inr(now) <= 0:
+         out.append(("look for your Google AI Pro credit", f"Google's billing page (AI Studio): does it show your Google AI Pro credit used last month? If yes, about Rs {S('GOOGLE_CREDIT_MONTH_INR', float):,.0f} more goes into this month's Shorts."))
+     return out
