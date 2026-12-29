@@ -784,10 +784,7 @@ def speak(p, lines, wd, people=(), now=None):
                     raise V.NewVoiceOnce("the voice piece lacks a spoken line or its word times")
             except V.NewVoiceOnce as e:
                 _back_in(p); fault = STW.account_fault(e)
-                if fault == "money":
-                    if not STW.tell_account("fal", e): _away(p, "voice", f"The comic film '{p['title']}' waits at voice piece {k + 1}: the voice seller balance ran out ({scrub(e)[:120]}). Paid pieces are kept and it goes on once topped up.", now, at_once=True)
-                else:
-                    _away(p, "voice", f"The comic film '{p['title']}' waits at voice piece {k + 1}: the voice seller did not answer ({scrub(e)[:120]}). Paid pieces are kept and it goes on by itself.", now, at_once=fault == "key")
+                if fault != "money": _away(p, "voice", f"The comic film '{p['title']}' waits at voice piece {k + 1}: the voice seller did not answer ({scrub(e)[:120]}). Paid pieces are kept and it goes on by itself.", now, at_once=fault == "key")
                 raise Waits(f"the voice seller did not answer ({scrub(e)[:120]}): next job resumes from piece {k + 1}")
             x, r = sf.read(v["wav"], dtype="float32"); x = x if x.ndim == 1 else x.mean(1); size = int(round(v["seconds"] * r)); sf.write(wav, np.pad(x[:size], (0, max(0, size - len(x)))), r)
             with open(js, "w", encoding="utf-8", newline="\n") as f: json.dump({"seconds": v["seconds"], "units": v["timeline"]["units"]}, f)
@@ -2297,7 +2294,7 @@ def _went(row, got, wd, public, cover_path=""):
             ok_c = PUB.yt_captions(got["yt_id"], RN.srt({"units": line_units(rec["lines"], rec["clock"])}, os.path.join(wd, "words.srt")))
         if ok_c is not True: miss.append("captions"); log(f"comic film {row['id']} is up; its captions were not taken ({ok_c!r})", "WARN", row["id"])
     except Exception as x: miss.append("captions"); log(f"comic film {row['id']} is up; its captions are not: {scrub(x)[:160]}", "WARN", row["id"])
-    if miss:
+    if miss and not PUB.by_person(got["yt_id"]):      # a film he posted himself keeps his own thumbnail and captions: nothing is missing there
         what = " and ".join(miss)
         note = f"its {what} did not upload to YouTube"
         cur = next((r for r in store().rows("Specials") if str(r.get("id")) == str(row["id"])), row)

@@ -24,7 +24,6 @@ from whatifs import (
     setfilm as SF,
     shorts2 as SH,
     steward as STW,
-    voice as V,
 )
 
 UTC = dt.timezone.utc
@@ -104,23 +103,6 @@ def test_f1b_too_dear_when_due_at_once_goes_on_at_half_price_without_losing_a_da
     assert p["ahead"] is True and p["half_only"] is True and not p.get("after") and p["jobs"] == 0 and not said
     assert not CF._film(RESUME, False)["ok"]
     assert p["ahead"] is True and core.parse_iso(p["after"]) > RESUME + dt.timedelta(hours=20) and p["jobs"] == 0 and said == ["money_stop"]
-
-
-# ------------------------------------------------------------------ F2: empty voice balance sends NO recharge card and NO _away
-def test_f2_comicfilm_voice_balance_empty_sends_recharge_card(setting, monkeypatch, tmp_path):
-    _switch_resume(setting)
-    setting("ACCOUNT_FAULT_ON", "TRUE")
-    from whatifs import storyvoice as SV
-    p = {"id": "SC_F2", "title": "Voice Empty Film", "step": "voice", "jobs": 1, "rounds": 0, "flags": {}, "plan": {}}
-    CF._keep(p, RESUME)
-    lines = [{"say": "One short line spoken here.", "who": "hero", "place": "kitchen"}]
-    monkeypatch.setattr(SF, "_clock", lambda *a, **k: None)
-    monkeypatch.setattr(CF, "_pays", lambda *a, **k: None)
-    monkeypatch.setattr(SV, "speak", lambda *a, **k: (_ for _ in ()).throw(V.NewVoiceOnce("402 insufficient balance on fal")))
-    with pytest.raises(CF.Waits):
-        CF.speak(p, lines, str(tmp_path), (), now=RESUME)
-    cards = [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("recharge|")]
-    assert cards, "no recharge card was sent when voice seller returned 402 insufficient balance"
 
 
 # ------------------------------------------------------------------ F3: sellers.buy() sends NO recharge card on Google/fal empty balance

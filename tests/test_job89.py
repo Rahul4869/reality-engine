@@ -204,7 +204,7 @@ def test_h_an_idea_whose_paper_broke_twice_is_not_tried_a_third_time(road, setti
 # ------------------------------------------------------------------ I: captions, the words under it, its tags
 def test_i_the_captions_go_up_after_the_film_from_its_clock(road, monkeypatch):
     from whatifs import publish as PUB
-    got = []; monkeypatch.setattr(PUB, "yt_captions", lambda vid, path: got.append((vid, open(path).read())))
+    got = []; monkeypatch.setattr(PUB, "yt_captions", lambda vid, path: got.append((vid, open(path).read())) or True)
     assert CF.run(NOW)["ok"] and got[0][0] == "vidPUB" and "00:00:00,000 --> " in got[0][1] and "the man puts the kettle down number" in got[0][1]
 
 def test_i_under_it_two_sentences_of_the_story_then_chapters_then_the_search_words_and_tags_of_its_own(road, monkeypatch):
