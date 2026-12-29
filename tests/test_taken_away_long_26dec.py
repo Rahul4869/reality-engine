@@ -102,7 +102,7 @@ def road(monkeypatch, setting, tmp_path):
 
     monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, kind="", tags=(), publish_at=None: R.up.append(("public", title, desc)) or {"yt_id": "vidPUB", "status": "POSTED"})
     monkeypatch.setattr(PUB, "yt_upload", lambda path, title, desc, tags, **k: R.up.append((k.get("privacy"), title, desc)) or "vidPRIV")
-    monkeypatch.setattr(PUB, "yt_thumbnail", lambda *a, **k: None)
+    monkeypatch.setattr(PUB, "yt_thumbnail", lambda *a, **k: True)
 
     def door(fid, kind, path):
         R.calls.append(("door", fid)); core.cost("look", "google", 1, 0.02, fid)

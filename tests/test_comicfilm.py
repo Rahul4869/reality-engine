@@ -73,7 +73,7 @@ def road(monkeypatch, setting, tmp_path):
     import whatifs; monkeypatch.setattr(whatifs, "comiccheck", cc, raising=False)      # also where another test file has imported the real one already
     monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, kind="", tags=(), publish_at=None: R.up.append(("public", title, desc)) or {"yt_id": "vidPUB", "status": "PUBLIC"})
     monkeypatch.setattr(PUB, "yt_upload", lambda path, title, desc, tags, **k: R.up.append((k.get("privacy"), title, desc)) or "vidPRIV")
-    monkeypatch.setattr(PUB, "yt_thumbnail", lambda *a, **k: None)
+    monkeypatch.setattr(PUB, "yt_thumbnail", lambda *a, **k: True)      # taken, as YouTube says it: a refused one is told to him since 29 Dec 2026
     from whatifs import publicdoor as DOOR, release as REL
     def door(fid, kind, path):      # the door's judge (for format comic, Job 73's branch of setjudge.verdict): it alone writes a pass
         R.calls.append(("door", fid)); core.cost("look", "google", 1, 0.02, fid); st, ev = R.door.pop(0) if R.door else ("pass", {})
