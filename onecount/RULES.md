@@ -1,7 +1,7 @@
 # THE ONE COUNT: how the patches in this folder become one tree
 
 Base: branch desk/update3b-28dec (63a675c9). First take the work branch try/last86-29dec (69602b3a) into it (both grew from 1f006da4): keep BOTH sides; where they say the same thing twice, the newer one (last86) stays, once.
-Then lay, in this order: M5, M5b, M2, M1, M3, M6, M9, M4, M8, last_story, last_dot, last86, first14_F9_only. All were cut against 69602b3a. Where two touch one place, join by meaning, never drop one silently.
+Then lay, in this order: M5, M5b, M2, M1, M3, M6, M9, M4, M8, M12, M15, last_story, last_dot, last86, first14_F9_only (and what arrives later: D1, M7, M9b, M11, M13, M14, M15b, M16, D2, sound, post). All were cut against 69602b3a. Where two touch one place, join by meaning, never drop one silently.
 
 ## Taken only in part
 - last_dot.patch: WITHOUT any second recharge message for the voice in comicfilm (media.fal_run tells an empty balance already), and without what desk/update3b-28dec already brought.
@@ -22,3 +22,5 @@ Then lay, in this order: M5, M5b, M2, M1, M3, M6, M9, M4, M8, last_story, last_d
 
 ## Reading for sham, before each patch is laid
 Does the mend sit on the LIVE path (who calls it, with which setting)? Is a test only true because of its stand-in? Is a refusal turned into silence? Is a test loosened? Is a setting switched on that costs money? What you find you mend, and say it.
+12. A film made of safe shots is a slideshow and never public: at most one shot in twelve is safe, none in the first 30 seconds, no two side by side; else the missing shots alone are asked once more the next day, then the film gives way to the next one (M15b brings it; where M15 says "goes out made entirely of safe shots", this rule stands).
+13. Seven laws of the eye (D2 brings them): the same being with the same move not twice in a film; a bridge between two places inside one deed; who acts is at least a quarter of the picture's height; a drawn word is exactly the word heard then; what crosses a face is known at a glance or goes behind it; eye colour, clothes and lost powers stay; a picture inside a picture moves with its wall.
