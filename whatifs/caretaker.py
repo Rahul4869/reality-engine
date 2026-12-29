@@ -4,8 +4,12 @@ import base64, csv, datetime as dt, hashlib, html, io, json, os, re, statistics,
 from whatifs import meta_keys as MK
 from whatifs.core import S, env, log, store, iso, now_utc, parse_iso, TABS, FAKE, scrub, set_setting
 
+JIO, JIO_WAS = "Google AI Pro (Jio)", "Keep the Jio plan active; renew AI Pro or remove GEMINI_CREDIT_USD_MONTH"
+JIO_SAYS = ("renew the plan, or do nothing and Google's free credit leaves the count by itself (a number in your Sheet's Settings line GEMINI_CREDIT_USD_MONTH: set it to 0). "
+            "If your Google Drive space came with this plan, it shrinks with it, and while Drive is full no new Short is made: then keep the plan or delete large files.")
+
 EXPIRY_SEED = [("Anthropic key balance check", "2026-12-10", "Check the pipeline's Anthropic key still has a prepaid balance"),      # item 630 (TOOLS I3): was a row named after a Claude plan
-               ("Google AI Pro (Jio)", "2028-03-13", "Keep the Jio plan active; renew AI Pro or remove GEMINI_CREDIT_USD_MONTH"),
+               (JIO, "2028-03-13", JIO_SAYS),
                ("GitHub merge key (GH_MERGE_TOKEN)", "", "GitHub -> Settings -> Developer settings -> Fine-grained tokens -> Regenerate; paste as the secret"),
                ("Relay key (GH_DISPATCH_TOKEN, Cloudflare)", "", "Regenerate the fine-grained token; paste into the Cloudflare Worker secret"),
                *((MK.ITEMS[k], "", MK.instructions(k)) for k in (MK.WA, MK.PAGE)),
@@ -68,8 +72,15 @@ RETIRED_KEYS = ("CC_OAUTH_TOKEN",)
 RETIRED_ITEMS = ("Claude Max plan (back to Pro)",)      # the old name of "Anthropic key balance check" (a filter, never shown)
 
 def retired(item):
-    """A calendar row of a key or a plan the pipeline no longer rests on (RETIRED_KEYS, RETIRED_ITEMS): it is skipped everywhere."""
-    return str(item or "") in RETIRED_ITEMS or row_key(item) in RETIRED_KEYS
+    """A calendar row of a key or a plan the pipeline no longer rests on (RETIRED_KEYS, RETIRED_ITEMS, a Graph version no cell holds): it is skipped everywhere."""
+    from whatifs import drift as DR
+    return str(item or "") in RETIRED_ITEMS or row_key(item) in RETIRED_KEYS or DR.graph_stale(item)
+
+def plain_words(r):
+    """The code's own words of today for a row it wrote itself ("" = the row's words stand: his own, or another row)."""
+    from whatifs import drift as DR
+    if str(r.get("item") or "") == JIO: return JIO_SAYS if str(r.get("renew") or "") in (JIO_WAS, JIO_SAYS) else ""
+    return DR.graph_words(r.get("item"))
 
 READ_BY_PROBE = ("GH_MERGE_TOKEN", "META_PAGE_KEY", "META_TOKEN", "WA_TOKEN", "G_REFRESH", "G_REFRESH_YT")   # v12 DRIFT S8 step 24: keys a probe dates (drift.probe_tokens; G_REFRESH by preflight.signin_dated)
 _ROW_KEY = re.compile(r"\(([A-Z][A-Z0-9_]+)")
@@ -98,20 +109,21 @@ def _undated(st, r, NT):
 UNDATED_KEY = "expiry|nodate|"      # TOOLS PART B W3: the one card of the keys with no end date
 
 def _undated_card(st, items, NT, now):
-    """TOOLS PART B W3 (item 638: nothing piles up): the keys a pass found with no end date, on ONE card that lists them (asked once, as each row's
-    tag nodate says); the card leaves by itself once no key it could list waits for a date (`expiry_check`)."""
-    if items:
-        NT.send("token_undated", "These keys have no end date on record, so no reminder can come before one stops: " + "; ".join(items) + ". Where each was made, "
-                "it shows its end date: type it in your Sheet's Expiry_Calendar tab, beside the key, under 'expires' (as 2027-01-31).", tier="week",
-                default="it is asked once, never again", expires_h=168, dedupe_key=UNDATED_KEY + now.strftime("%Y-%m-%d"))
-        return
+    """TOOLS PART B W3 (item 638: nothing piles up): the keys with no end date stand on ONE card, sent once a week until each is dated (29 Dec 2026:
+    asked once only, a key he never dated could stop without a word); it leaves by itself once no key it could list waits for a date."""
     waits = [r for r in st.rows("Expiry_Calendar") if not retired(r.get("item")) and not str(r.get("expires") or "").strip()
              and "nodate" in str(r.get("reminded") or "").split(",") and "noend" not in str(r.get("reminded") or "").split(",")]
-    if not waits: NT.close_key(UNDATED_KEY, "every key on it has its end date", prefix=True)
+    items = list(dict.fromkeys(list(items) + [str(r.get("item")) for r in waits]))
+    if not items: NT.close_key(UNDATED_KEY, "every key on it has its end date", prefix=True); return
+    key = f"{UNDATED_KEY}{now:%G-W%V}"
+    if any(str(r.get("dedupe_key") or "") == key for r in st.rows("Owner_Actions")): return      # this week's is out, answered or not
+    NT.send("token_undated", "We do not know when these passwords and keys end, so we cannot warn you before they stop: " + "; ".join(items) + ". Where you made each one, "
+            "its end date is shown: type it in your Google Sheet, tab Expiry_Calendar, under 'expires', beside the key (like 2027-01-31).", tier="week",
+            default="it is asked once a week until dated", expires_h=168, dedupe_key=key)
 
 def expiry_check(now=None, meta_only=False):
     """Send the reminders due today, once per date and threshold."""
-    from whatifs import notify as NT
+    from whatifs import notify as NT, drift as DR
     now = now or now_utc(); st = store(); sent = []; und = []
     for r in st.rows("Expiry_Calendar"):
         if retired(r.get("item")): continue                                  # item 630 (TOOLS I3): nothing asks him for a plan token again
@@ -127,21 +139,22 @@ def expiry_check(now=None, meta_only=False):
         if left < 0:
             mark = f"expired:{d.isoformat()}"
             if mark not in done.split(","):
-                NT.send("expiry", f"{r['item']} expired on {d:%d %b %Y} ({-left} day(s) ago). How to renew: {r.get('renew', '')}", [("Done", "RENEWED")], tier="now", urgent=True,
-                        default="it stays broken until renewed", expires_h=72, dedupe_key=f"expiry|{r['item']}|{mark}")
+                NT.send("expiry", f"{r['item']} expired on {d:%d %b %Y} ({-left} day(s) ago). How to renew: {plain_words(r) or r.get('renew', '')}", [("Done", "RENEWED")], tier="now", urgent=True,
+                        default=GRAPH_SILENCE if DR.graph_words(r["item"]) else "it stays broken until renewed", expires_h=72, dedupe_key=f"expiry|{r['item']}|{mark}")
                 st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join([x for x in done.split(",") if x] + [mark])}); sent.append(f"{r['item']}:expired")
             continue
         for days, tier, tag in ((14, "week", "14"), (3, "now", "3")):
             mark = f"{tag}:{d.isoformat()}"
             if 0 <= left <= days and mark not in done.split(","):
-                NT.send("expiry", f"{r['item']} expires on {d:%d %b %Y} ({left} days). How to renew: {r.get('renew', '')}", [("Done", "RENEWED")], tier=tier, urgent=tier == "now",
-                        default="reminder again nearer the date" if tier == "week" else "it may stop working on that day", expires_h=72, dedupe_key=f"expiry|{r['item']}|{mark}")
+                NT.send("expiry", f"{r['item']} expires on {d:%d %b %Y} ({left} days). How to renew: {plain_words(r) or r.get('renew', '')}", [("Done", "RENEWED")], tier=tier, urgent=tier == "now",
+                        default="reminder again nearer the date" if tier == "week" else GRAPH_SILENCE if DR.graph_words(r["item"]) else "it may stop working on that day", expires_h=72, dedupe_key=f"expiry|{r['item']}|{mark}")
                 st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join([x for x in done.split(",") if x] + [mark])}); sent.append(f"{r['item']}:{tag}")
                 break
     if meta_only: return sent
     _undated_card(st, [x.rsplit(":", 1)[0] for x in und], NT, now)      # TOOLS PART B W3: ONE card for every key of this pass with no end date
     return sent + und
 
+GRAPH_SILENCE = "Meta answers with its next version by itself"
 RELAY = "Relay key (GH_DISPATCH_TOKEN, Cloudflare)"
 CLOCK_SILENT_H = 1.0      # it looks every ten minutes
 CALLS = {"refused": "Your pipeline stands still: GitHub does not take its starts, so no film is made or posted now. Often GitHub has a fault that passes by itself; the outside clock tries again every 10 minutes. "
@@ -953,7 +966,7 @@ def expiring():
             if r.get("expires"):
                 out.append({"name": MK.NAMES[key], "date": r["expires"], "renew": MK.instructions(key)})
             continue
-        if r.get("expires") and not renewed(r) and not retired(r.get("item")): out.append({"name": r.get("item"), "date": r.get("expires")})      # FACE2 F6: a key he marked renewed is not "next to end"; item 630 (TOOLS I3): nor a retired plan row
+        if r.get("expires") and not renewed(r) and not retired(r.get("item")): out.append({"name": r.get("item"), "date": r.get("expires"), **({"renew": w, "plain": True} if (w := plain_words(r)) else {})})      # FACE2 F6: a key he marked renewed is not "next to end"; item 630 (TOOLS I3): nor a retired plan row
     return sorted(out, key=lambda x: x["date"])[:6]
 
 def register():

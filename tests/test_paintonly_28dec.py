@@ -73,7 +73,7 @@ def test_two_rest_counts_the_painted_sheets(setting):
     assert sheets > 0
     assert total >= sheets
 
-def test_a_film_that_waits_three_days_for_its_painting_is_told_once(setting, monkeypatch):
+def test_a_film_that_waits_for_its_painting_keeps_its_first_day_and_sends_no_card(setting, monkeypatch):
     from whatifs import paintfilm as PF, notify as NT
     from whatifs.core import iso, now_utc
     sent = []; monkeypatch.setattr(NT, "send", lambda kind, line, *a, **k: sent.append((kind, line, k.get("dedupe_key"))))
@@ -82,7 +82,7 @@ def test_a_film_that_waits_three_days_for_its_painting_is_told_once(setting, mon
     PF._waited(p, "no figure sheet", now); PF._waited(p, "no figure sheet", now + dt.timedelta(days=2, hours=23))
     assert sent == [] and p["away"]["painted"] == iso(now)
     PF._waited(p, "no figure sheet", now + dt.timedelta(days=3)); PF._waited(p, "no figure sheet", now + dt.timedelta(days=4))
-    assert len(sent) == 1 and "waited 3 days" in sent[0][1] and "If you do nothing" in sent[0][1], sent
+    assert sent == [], sent      # JOB M16: after 3 days the film is given up with one line (tests/test_nowait_29dec.py); no card says it keeps trying
 
 
 def test_the_painted_film_that_cannot_go_back_keeps_its_first_waiting_day(setting, tmp_path, monkeypatch):

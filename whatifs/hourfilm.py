@@ -163,7 +163,7 @@ The film starts with story 1 itself: no word stands before it.
 - bridge k, between story k and story k+1: %(bridge)s words; it carries one thing or thought out of story k into the first picture of story k+1, where the hero stands beside the thing named there. The FIRST bridge also promises something of story %(n)d, the LAST one, that one wants to wait for.
 - "end": %(end)s words; it keeps the first bridge's promise, and its last line asks the viewer one choice between two of the stories, "... this or that?"; "choice" names the two by number.
 - "names": stories %(one)d and %(two)d as a title would call them, at most %(name)d letters each.
-- Every line at most %(line)d words. No greeting; no request to subscribe, like, comment or share."""
+- Plain and clear. No greeting; no request to subscribe, like, comment or share."""
 
 def thing_of(rec):
     """One thing of a film's own pictures, the first that can stand somewhere else (no fixture of a room), else its carrier."""
@@ -195,7 +195,6 @@ def word_faults(w, n):
     names = w.get("names"); ch = w.get("choice")
     if not (isinstance(names, list) and len(names) == 2 and all(isinstance(x, str) and 0 < len(x.strip()) <= NAME_MOST for x in names) and names[0] != names[1]): F.append(f"\"names\" must be two different names of at most {NAME_MOST} letters")
     else: every += names
-    F += [f"a line of {len(x.split())} words, over {CW.LINE_MOST}: '{x[:40]}'" for x in every if len(x.split()) > CW.LINE_MOST]
     F += [f"slop: '{s}'" for x in every for s in ST.slop(x)]
     F += [f"unsafe: {kind}, {where}" for kind, where in WC.hard({"title": "", "beats": [{"line": x} for x in every]})]
     F += [f"a greeting or a request to the viewer: '{x[:40]}'" for x in every if FL.ASK.search(x) or CK.GREETING.search(x) or CK.REQUEST.search(x)]
@@ -209,7 +208,7 @@ def _write(p, films):
     """The new words. Each try is paid once and counted on the paper before it goes out; after TRIES the join is given up."""
     from whatifs import comicwrite as CW, drift as DR, models as M
     n = len(films); one, two = (i + 1 for i in p["best"]); role = CW.ROLE["words"][0]; prompt = _told(films)
-    system = CW._system(ASK % dict({k: "%d to %d" % v for k, v in WORDS.items()}, n=n, b=n - 1, one=one, two=two, name=NAME_MOST, line=CW.LINE_MOST))
+    system = CW._system(ASK % dict({k: "%d to %d" % v for k, v in WORDS.items()}, n=n, b=n - 1, one=one, two=two, name=NAME_MOST))
     w = None
     while int(p.get("tries") or 0) < TRIES:
         SF._clock(MINUTES["words"]); msg = prompt + (CW.AGAIN.format(why=p["why"]) if p.get("why") else "")
@@ -324,6 +323,8 @@ def join(seq, out):
     with sf.SoundFile(whole, "w", RATE, 2) as f:
         for x in seq: f.write(sf.read(x["sound"], dtype="float32", always_2d=True)[0])
     _ff("-f", "concat", "-safe", "0", "-i", lst, "-i", whole, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out); os.remove(whole)
+    from whatifs import shortab as AB
+    AB.level(out, ("-movflags", "+faststart"))      # RULES 7: the hour is measured on its own file, not on its films
 
 
 # ------------------------------------------------------------------ the title, the words under it, the cover
