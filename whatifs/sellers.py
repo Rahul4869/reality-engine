@@ -156,6 +156,9 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None, _half=
             time.sleep(s); r = ask()
         if heard[0].ended or (k["provider"] == "fal" and r["state"] == "unsettled" and "holds no file" in str(r.get("why"))): r = again(r, usd(kind), "unsettled")      # A4: a fal queue job finished as failed (COMPLETED with an error inside) or a result with no file: never "done" - tried once more as a new job
         if kind == "voice_google" and r["state"] == "paid" and _marked(kind, heard[0].said) == "unfinished": r = again(r, float(r["usd"]) * _today(kind), "")      # A2: a Google voice answer not finished is not a whole take: one more try
+        if r["state"] == "failed":
+            from whatifs import steward as STW
+            STW.tell_account("google" if k["provider"] == "google" else "fal", r.get("why"))
         if r["state"] == "failed" and SK.declined(r.get("why")): raise Declined(f"{kind}: {scrub(r['why'])[:200]} - nothing billed")
         if r["state"] == "failed": raise RuntimeError(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
         if heard[0].ended: r = dict(r, state="unsettled", why=f"fal: the job said COMPLETED with an error inside ({heard[0].ended}): a failed job, its result not fetched")

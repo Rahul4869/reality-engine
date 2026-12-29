@@ -302,11 +302,12 @@ def _hand_again(now, rows=None, hours=HAND_AGAIN_H, own=None, reopen=False):
 
 def hand_cards(now=None):
     """One card a film, once the film judge has said yes; its file in Drive gets the film's name. posted_by_hand closes it. Then the reminders (_hand_again). Returns how many cards were new. Asked by the tick, paused or not."""
-    from whatifs import notify as NT, publicdoor as DOOR, publish as PUB
-    n = 0; _hand_again(now or now_utc())
+    from whatifs import notify as NT, publicdoor as DOOR, publish as PUB, scenecut as SC
+    now = now or now_utc()
+    n = 0; _hand_again(now)
     for r in _rows():
         key = f"special|{r.get('id')}"
-        if r.get("status") != HAND_WAITS or DOOR.verdict(r["id"])[0] != "pass" or _hand_card(r): continue
+        if r.get("status") != HAND_WAITS or DOOR.verdict(r["id"])[0] != "pass" or _hand_card(r) or SC.post_wait(r, now): continue
         PUB.drive_rename(str(r.get("file")).replace("drive:", ""), file_name(_hand_title(r)))
         NT.send("post_film", hand_text(r), [("Done", "OK")], tier="now", episode=r["id"], default=hand_words(r, now), dedupe_key=key); n += 1
     return n
