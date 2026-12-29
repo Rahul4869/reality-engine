@@ -1,0 +1,50 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && git apply --whitespace=nowarn oc/u33.patch && cp -r oc/u33/new/. . && (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund >/dev/null 2>&1); python -m pytest -q -p no:cacheprovider -rf tests/test_coverstep_25dec.py tests/test_family_27dec.py tests/test_follow2_voices.py tests/test_life6_28dec.py tests/test_loudcover_27dec.py tests/test_newvoice_24dec.py tests/test_paintcam_28dec.py tests/test_paintedcover_27dec.py tests/test_paintplan_27dec.py tests/test_s1j_model_half.py tests/test_twodoors_28dec.py tests/test_v12_hdgate.py tests/test_voices_step_22dec.py  2>&1 | tail -n 40"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && git apply --whitespace=nowarn oc/u33.patch && cp -r oc/u33/new/. . && (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund >/dev/null 2>&1); python -m pytest -q -p no:cacheprovider -rf tests/test_clickrules_26dec.py tests/test_crowdlife_27dec.py tests/test_first14_30dec.py tests/test_halfprice_26dec.py tests/test_life_25dec.py tests/test_m5_voice_roads.py tests/test_ownvoices_27dec.py tests/test_paintcut_28dec.py tests/test_paintfast_28dec.py tests/test_paintstride_28dec.py tests/test_saidseen_27dec.py tests/test_v101_steward.py tests/test_v91_paidcalls.py  2>&1 | tail -n 40"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && git apply --whitespace=nowarn oc/u33.patch && cp -r oc/u33/new/. . && (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund >/dev/null 2>&1); python -m pytest -q -p no:cacheprovider -rf tests/test_comicfilm.py tests/test_decided_28dec.py tests/test_first_ten_days_27dec.py tests/test_job61_doors.py tests/test_lifetime.py tests/test_m9_public_door.py tests/test_paid_24dec.py tests/test_paintdeeds_28dec.py tests/test_paintfilm_28dec.py tests/test_partb_d_paid_again.py tests/test_scenecut_26dec.py tests/test_v12_b0b.py tests/test_v92_voice.py  2>&1 | tail -n 40"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && git apply --whitespace=nowarn oc/u33.patch && cp -r oc/u33/new/. . && (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund >/dev/null 2>&1); python -m pytest -q -p no:cacheprovider -rf tests/test_cover_field_25dec.py tests/test_deskvoices_27dec.py tests/test_flex_25dec.py tests/test_job67_handback.py tests/test_locked_voices_28dec.py tests/test_m_notify_truth.py tests/test_paidlost_29dec.py tests/test_painted85_28dec.py tests/test_paintmend_28dec.py tests/test_realwalk_28dec.py tests/test_split_suite.py tests/test_v12_drift.py tests/test_voice_act_23dec.py  2>&1 | tail -n 40"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && git apply --whitespace=nowarn oc/u33.patch && cp -r oc/u33/new/. . && (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund >/dev/null 2>&1); python -m pytest -q -p no:cacheprovider -rf tests/test_cover_middle_27dec.py tests/test_docs_current.py tests/test_flex_books_26dec.py tests/test_job8_flex_film_26dec.py tests/test_longbyhand.py tests/test_m_p5_voice_price.py tests/test_paidonce_29dec.py tests/test_painted_27dec.py tests/test_paintmove_27dec.py tests/test_s1d_captions.py tests/test_stage1_life.py tests/test_v12_floor.py tests/test_voice_ages_27dec.py  2>&1 | tail -n 40"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && git apply --whitespace=nowarn oc/u33.patch && cp -r oc/u33/new/. . && (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund >/dev/null 2>&1); python -m pytest -q -p no:cacheprovider -rf tests/test_coverpage_26dec.py tests/test_duet20_f18_short_revoice.py tests/test_flex_clock_26dec.py tests/test_k12_voice.py tests/test_longlife_26dec.py tests/test_m_pause_paid.py tests/test_paintact_28dec.py tests/test_painted_add_28dec.py tests/test_paintonly_28dec.py tests/test_s1d_sellers.py tests/test_stock_24dec.py tests/test_v12_floor_his_word.py tests/test_voiceheard_27dec.py  2>&1 | tail -n 40"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && git apply --whitespace=nowarn oc/u33.patch && cp -r oc/u33/new/. . && (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund >/dev/null 2>&1); python -m pytest -q -p no:cacheprovider -rf tests/test_coverreal_27dec.py tests/test_duet20_f1_clip_sound_paid.py tests/test_flex_tries_26dec.py tests/test_lasting_voices_22dec.py tests/test_look_ahead.py tests/test_m_voice_label.py tests/test_paintbuy2_28dec.py tests/test_painted_attack_28dec.py tests/test_paintpair_28dec.py tests/test_s1d_voice.py tests/test_story_voice.py tests/test_v12_floor_holds.py tests/test_voiceheard_accent_28dec.py  2>&1 | tail -n 40"
+          - "git fetch -q --depth 60 origin desk/onejoin73-27dec && git archive 1f006da4d173a6e9a6d95c6148d1459ca8b2791e | tar -x && git apply --whitespace=nowarn oc/u33.patch && cp -r oc/u33/new/. . && (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund >/dev/null 2>&1); python -m pytest -q -p no:cacheprovider -rf tests/test_covers_24dec.py tests/test_duet_outage_messages.py tests/test_flex_world_26dec.py tests/test_life4_24dec.py tests/test_lostpaid_24dec.py tests/test_moneygates_28dec.py tests/test_paintbuy_27dec.py tests/test_painted_audit_3.py tests/test_paintplan2_28dec.py tests/test_s1j_code_half.py tests/test_tendays_28dec.py tests/test_v12_floor_report.py tests/test_voicein_24dec.py  2>&1 | tail -n 40"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with:
+          extra: mesa-vulkan-drivers
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - run: |
+          mkdir -p fonts; get() { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://github.com/google/fonts/raw/main/ofl/$2" || curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o "$1" "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/$2"; }
+          get fonts/Anton-Regular.ttf anton/Anton-Regular.ttf; get fonts/Inter-Bold.ttf inter/Inter%5Bopsz,wght%5D.ttf
+          cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2
