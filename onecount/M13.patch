@@ -1,0 +1,484 @@
+diff --git a/tests/conftest.py b/tests/conftest.py
+index a8a7fba2..58b37504 100644
+--- a/tests/conftest.py
++++ b/tests/conftest.py
+@@ -78,6 +78,7 @@ OLD_ROADS = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON
+ OLD_SHOW = {k: "TRUE" for k in ("JURY_COMMENT_ON", "CTA_JURY_ON", "VIEWER_QUESTIONS_ON", "IG_TRIAL_REELS_ON", "VOICE_TRIAL_ON")} | {"CHANNEL_NAME": "Reality on " "Trial"}      # 24 Dec 2026 (GAP_B 13): the old show's name and what it switched on; the new channel ships its own name and FALSE (tests/test_b_years_24dec.py)
+ OLD_GAP = {"PUBLIC_GAP_H": "0", "POST_BY_HAND_ON": "FALSE"}      # FOLLOW2 row 1 (23 Dec 2026): the older tests send several Shorts at one minute; the hours between two public films have their own tests: tests/test_follow2_gap.py
+ OLD_LEARN22 = {"SHORT_TRIAL_ON": "FALSE", "SHORT_TRIAL_GAP_900": "0"}      # LEARN D (22 Dec 2026): the older tests run without the Shorts' one rule on trial; its own tests: tests/test_learn_trial.py
++OLD_SLOW = {"LOW_VIEWS_SLOW_ON": "TRUE"}      # 29 Dec 2026: the older tests rest and wait on few views as they were written; what ships has its own tests (tests/test_firstviewers_29dec.py)
+ 
+ class NetworkBlocked(OSError):
+     """T0 (F51): a test tried to connect to an address that is not this machine."""
+@@ -217,7 +218,7 @@ def fresh_store(tmp_path):
+     core.set_setting("FORMAT_FORCE", "F2")                      # v12 V2a: the older tests are the trial's tests; formats are tested on their own (test_v12_formats)
+     core.set_setting("STAGE_OUT_FPS", "25")                     # SMOOTH (27 Dec 2026): the older tests draw a stage film at 25 a second as they were written; the out rates have their own tests (test_smooth_27dec), which set the cell
+     core.set_setting("LADDER_ON", "FALSE")                      # v12 V2c-b: the older tests make long videos straight from the premise bench; the ladder has its own tests (test_v12_ladder), the rehearsal and the sweep walk it
+-    for _k, _v in list(OLD_ROADS.items()) + list(OLD_SHOW.items()) + list(OLD_GAP.items()) + list(OLD_RETELL.items()) + list(OLD_BILL.items()) + list(OLD_JANUARY.items()) + list(OLD_SHORTLEARN.items()) + list(OLD_ROLES_B.items()) + list(OLD_LEARN22.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_SAIDSEEN.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()) + list(OLD_WHOLELOOK.items()) + list(OLD_LONGCOLD.items()) + list(OLD_NEXTFILM.items()) + list(OLD_ENDING_GUESS.items()) + list(OLD_PROMISE.items()) + list(OLD_LOUD.items()) + list(OLD_MOVE.items()) + list(OLD_VIEWER.items()) + list(OLD_WORLDS.items()) + list(OLD_MASTERS.items()) + list(OLD_CLICK.items()):
++    for _k, _v in list(OLD_ROADS.items()) + list(OLD_SHOW.items()) + list(OLD_GAP.items()) + list(OLD_RETELL.items()) + list(OLD_BILL.items()) + list(OLD_JANUARY.items()) + list(OLD_SHORTLEARN.items()) + list(OLD_ROLES_B.items()) + list(OLD_LEARN22.items()) + list(OLD_SLOW.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_SAIDSEEN.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()) + list(OLD_WHOLELOOK.items()) + list(OLD_LONGCOLD.items()) + list(OLD_NEXTFILM.items()) + list(OLD_ENDING_GUESS.items()) + list(OLD_PROMISE.items()) + list(OLD_LOUD.items()) + list(OLD_MOVE.items()) + list(OLD_VIEWER.items()) + list(OLD_WORLDS.items()) + list(OLD_MASTERS.items()) + list(OLD_CLICK.items()):
+         if _k == "CLICK_KEPT_ON" and "clickkept" in _test_file(): continue      # law 16 and the timed loud covers are proved in tests/test_clickkept_29dec.py
+         if _k == "RETELL_ON" and _test_file() == "test_monthmoney_27dec.py": continue      # the month's one list and docs table ship today's retell cell
+         core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them
+diff --git a/tests/test_firstviewers_29dec.py b/tests/test_firstviewers_29dec.py
+new file mode 100644
+index 00000000..ee53c172
+--- /dev/null
++++ b/tests/test_firstviewers_29dec.py
+@@ -0,0 +1,175 @@
++"""The first viewers of a young channel (29 Dec 2026): few or no views slow nothing and turn nothing, and a film that is shown is answered within a day with more of its kind. Offline."""
++import datetime as dt, json
++
++import pytest
++
++from whatifs import breakout as BRK, comicfilm as CF, core, hdgate as HG, ladder as LAD, lifetime as LIFE, longcold as LC, longlearn as LL, manage as MG, notify as NT
++from whatifs import publish as PUB, seo as SEO, setplan as SPL, shown as SHOWN, storycold as COLD, turns as TURN, worlds as W
++from tests.test_longcold import NOW, cards, film, group
++
++H, D = dt.timedelta(hours=1), dt.timedelta(days=1)
++
++
++@pytest.fixture(autouse=True)
++def _shipped(setting, monkeypatch):
++    for k in ("LOW_VIEWS_SLOW_ON",):
++        setting(k, core.DEFAULTS.get(k, ("FALSE",))[0])
++    for k, v in (("PAUSED", "FALSE"), ("STORY_ON", "TRUE"), ("LONG_COLD_ON", "TRUE"), ("CLICK_RULES_ON", "TRUE"), ("WORLDS_ON", "TRUE"), ("JUDGE_FROM", "2026-01-01T00:00:00Z")):
++        setting(k, v)
++    monkeypatch.setattr(NT, "in_quiet_hours", lambda now=None: False)
++    monkeypatch.setattr(PUB, "email", lambda *a, **k: True)
++
++
++def _rows(tab, **kw): return [r for r in core.store().rows(tab) if all(r.get(k) == v for k, v in kw.items())]
++
++
++def _long(fid, at, title="What If You Waved At Every Bus", **kw):
++    core.store().append("Specials", [dict({"ts": core.iso(at), "id": fid, "kind": "setfilm", "format": "comic", "title": title, "status": "POSTED", "yt_id": "yt_" + fid, "premise": "to be noticed", "sec": 600}, **kw)])
++
++
++def _paper_of(fid, world, at):
++    core.store().append("Stories", [{"ts": core.iso(at), "kind": "comicfilm", "id": fid, "short_id": "made: " + fid,
++                                      "json": json.dumps({"id": fid, "plan": {"title": "T", "wish": "to be noticed", "engine": "practice", "world": world}})}])
++
++
++def _idea(iid, title, world, at, **kw):
++    SPL._row(CF.IDEA, iid, at, ts=core.iso(at), title=title, json=json.dumps(dict({"title": title, "wish": "to fly", "state": "waiting", "world": world}, **kw)))
++
++
++# ------------------------------------------------------------------ 1. an idea is never lost
++def test_the_idea_that_is_passed_over_for_its_world_still_waits(setting):
++    a, b = W.names()[:2]
++    _idea("CIdone", "What If One", a, NOW - 9 * D, state="taken")
++    _idea("CIfirst", "What If Two", a, NOW - 5 * D); _idea("CIother", "What If Three", b, NOW - 4 * D)
++    p = CF.begin(NOW)
++    assert p["idea"] == "CIother"
++    assert [r["id"] for r, _d in CF.ideas()] == ["CIfirst"], "the idea that was passed over is still waiting"
++
++
++# ------------------------------------------------------------------ 2. life B: within a day, more of the same kind
++def test_a_long_film_shown_to_5000_is_a_hit_the_first_day_and_its_sibling_is_next(monkeypatch):
++    a, b = W.names()[:2]
++    core.store().append("Monitor48", [{"yt_id": f"o{i}", "video_key": f"O{i}", "kind": "long", "published": core.iso(NOW - (9 + i) * D), "v24": 7, "v48": 12} for i in range(3)])
++    _long("SF4", NOW - 25 * H); _paper_of("SF4", a, NOW - 3 * D)
++    _idea("CIdone", "What If One", a, NOW - 9 * D, state="taken"); _idea("CIother", "What If Three", b, NOW - 4 * D)
++    monkeypatch.setattr(BRK, "_views", lambda ids: {y: 5000 if y == "yt_SF4" else 0 for y in ids})
++    BRK.monitor(NOW)
++    hit = [r for r in _rows("Stories", kind=CF.IDEA) if r["id"].startswith("CIH")]
++    assert len(hit) == 1, "noticed 25 hours after it went public"
++    assert json.loads(hit[0]["json"])["world"] == a
++    assert CF.begin(NOW)["idea"] == hit[0]["id"], "the next film is its sibling"
++    BRK.monitor(NOW + D); assert len([r for r in _rows("Stories", kind=CF.IDEA) if r["id"].startswith("CIH")]) == 1
++
++
++def test_a_sibling_written_ahead_is_filmed_before_the_older_papers(monkeypatch):
++    a, b = W.names()[:2]
++    CF._keep({"id": "SCold", "idea": "CIx", "title": "What If Old", "step": "ready", "plan": {}}, NOW - 3 * D)
++    _long("SF4", NOW - 2 * D); _paper_of("SF4", a, NOW - 3 * D)
++    LL.hit("SF4", "yt_SF4", 5000, NOW)
++    new = CF._paper(CF.ideas(), NOW, ahead=True); CF._keep(dict(new, step="ready"), NOW)
++    assert new["plan"]["hit"] == "SF4" and CF._ready()[0]["id"] == new["id"]
++
++
++# ------------------------------------------------------------------ 3. tiny numbers are no take-off
++@pytest.mark.parametrize("before, now_", [((0, 0), 0), ((3, 3), 15)])
++def test_a_film_nobody_saw_never_takes_off(before, now_):
++    for i, v in enumerate((*before, now_)): film(i, NOW - (50 - 5 * i) * D, views7=v)
++    st = LC.read(NOW)
++    assert st["winners"] == [] and not [r for r in _rows("Stories", kind=CF.IDEA)] and not cards("breakout")
++
++
++# ------------------------------------------------------------------ 4. few views never hold the posting up
++def _unshown_short(i):
++    sid = f"SH{i}"; at = NOW - (9 - i) * D
++    core.store().append("Specials", [{"ts": core.iso(at), "id": sid, "kind": "short", "status": "POSTED", "yt_id": "yt" + sid, "title": sid, "slate": f"story:SF1.{i}"}])
++    core.store().append(LIFE.TAB, [{"video_key": sid, "yt_id": "yt" + sid, "kind": "short", "published": core.iso(at), "covered": 3, "sources": json.dumps({"SHORTS": [[0, 4]]}), "marks": json.dumps({"2": [2.0, 4]}), "days": "[]"}])
++
++
++def test_three_shorts_nobody_saw_rest_nothing():
++    for i in range(3): _unshown_short(i)
++    assert not COLD.rest(NOW) and not core.S("POSTING_RESTS_UNTIL") and not cards("posting_rest")
++
++
++def test_a_rest_written_before_holds_nothing_back(setting):
++    setting("POSTING_RESTS_UNTIL", core.iso(NOW + 2 * D))
++    assert COLD.resting(NOW) is None
++
++
++def test_ten_long_films_nobody_saw_rest_nothing_and_ask_to_spend_no_less():
++    group(10, imp=30)
++    LC.read(NOW)
++    assert not core.S("POSTING_RESTS_UNTIL") and not cards("posting_rest") and not cards("half_year")
++
++
++def test_the_first_shorts_do_not_wait_for_each_other():
++    at = NOW - 5 * H
++    core.store().append("Specials", [{"id": "SHA", "kind": "short", "ts": core.iso(at), "made": core.iso(at), "title": "A", "yt_id": "ytSHA", "status": "POSTED"}])
++    core.store().append("Ladder", [{"id": "SHA", "topic": "SHA", "yt_id": "ytSHA", "posted": core.iso(at), "state": "POSTED"}])
++    assert SHOWN.may_follow(NOW) == (True, "")
++
++
++# ------------------------------------------------------------------ 5. few views turn nothing
++def test_long_films_nobody_saw_turn_no_topic():
++    for i in range(5):
++        _long(f"SF{i}", NOW - (30 - i) * D)
++        core.store().append(LIFE.TAB, [{"video_key": f"SF{i}", "yt_id": f"yt_SF{i}", "kind": "long", "published": core.iso(NOW - (30 - i) * D), "marks": json.dumps({"14": [14, 6]}), "days": "[]"}])
++    assert TURN._kind(NOW) == "" and not TURN._said().get("long_line")
++
++
++def test_long_films_nobody_saw_move_no_hour():
++    group(8, imp=30)
++    mets = LC.measured(NOW)
++    said = []
++    for k in range(2, len(mets) + 1):
++        st, _events = LC._judge(mets[:k]); said.append(st["change"])
++    assert "scene_short" in said and "other_hour" not in said
++
++
++def test_views_of_a_few_people_teach_no_hour(setting):
++    setting("PUBLISH_HOUR_ET", "10:00")
++    rows = []
++    for i in range(20):
++        hour = 11 if i % 3 == 0 else 10
++        at = dt.datetime(2026, 3, 7, hour, 0, tzinfo=MG.ET) + i * 7 * D
++        at += dt.timedelta(minutes=MG._jitter(at.date()))
++        rows.append({"yt_id": f"Y{i}", "video_key": f"V{i}", "kind": "long", "published": core.iso(at.astimezone(dt.timezone.utc)), "v24": "10" if hour == 10 else "15"})
++    core.store().append("Monitor48", rows)
++    assert MG._learn_hour(NOW) == 10 and not core.S("PUBLISH_HOUR_LEARNED")
++
++
++# ------------------------------------------------------------------ 6. what stands beside each film
++def test_a_public_long_film_stands_once_in_the_long_films_list(monkeypatch, setting):
++    setting("TWO_SCREENS_ON", "TRUE"); _long("SFA", NOW - D)
++    listed = []
++    monkeypatch.setattr(PUB, "yt_read", lambda v: {"privacy": "public"})
++    monkeypatch.setattr(PUB, "yt_playlist", lambda v, name, about="": listed.append((v, name)) or True)
++    HG.tick(NOW); HG.tick(NOW + H)
++    assert listed == [("yt_SFA", SEO.LONG_LIST[0])]
++
++
++def test_the_two_shorts_of_a_film_get_two_different_comments(setting, monkeypatch):
++    setting("SHORT_OWN_COMMENT_ON", "TRUE")
++    said = []
++    monkeypatch.setattr(PUB, "yt_comment", lambda v, t: said.append(t) or f"c{len(said)}")
++    for k, line in (("1", "Why is my dog reading the paper?"), ("2", '"Put the leash down," he says.')):
++        core.store().append("Specials", [{"ts": core.iso(NOW - 2 * H), "id": "SH" + k, "kind": "short", "status": "POSTED", "yt_id": "ytSH" + k, "title": "T" + k, "slate": "story:SF1." + k, "turns": "story_scene_of=SF1;story_scene=" + k}])
++        core.store().append("Ladder", [{"id": "SH" + k, "yt_id": "ytSH" + k, "posted": core.iso(NOW - 2 * H), "state": "POSTED", "hook": "story", "premise": "What If Your Dog Could Talk", "title": "T" + k, "hook_line": line}])
++    assert LAD.own_comment(NOW) == 2
++    assert said[0].split("\n")[0] != said[1].split("\n")[0]
++    assert said[0].startswith('"Why is my dog reading the paper?" ') and said[1].startswith('"\'Put the leash down,\' he says." ')
++    assert not any("Your Dog Could Talk" in t for t in said)
++
++
++def test_a_scene_shorts_hashtags_name_the_films_thing_not_a_stray_word_of_its_title(setting):
++    from whatifs import release as REL
++    setting("SHORT_HASHTAGS", core.DEFAULTS["SHORT_HASHTAGS"][0])
++    for title in ("Who Let The Dog Speak?", "The Dog Knows Your Secret"):
++        got = REL.texts({"id": "SH1", "kind": "short", "title": title, "premise": "What If Your Dog Could Talk", "script": "Sit.", "slate": "story:SF1.1", "turns": "story_scene_of=SF1;story_scene=1"})["youtube"]
++        marks = got["description"].split("\n")[-1].split()
++        assert "#dog" in marks and not {"#let", "#knows", "#speak", "#secret"} & set(marks), marks
++
++
++def test_the_two_shorts_of_a_film_stand_in_the_films_own_playlist():
++    for title in ("She Heard Everything", "Do Not Think That"):
++        row = {"id": "SH1", "title": title, "premise": "What If Your Girlfriend Could Read Minds", "slate": "story:SF1.1", "turns": "story_scene_of=SF1;story_scene=1"}
++        assert SEO.playlist(row)[0] == "What if your girlfriend ..."
+diff --git a/whatifs/breakout.py b/whatifs/breakout.py
+index 9e19dd72..0385af47 100644
+--- a/whatifs/breakout.py
++++ b/whatifs/breakout.py
+@@ -304,13 +304,13 @@ def monitor(now=None):
+                 LAD.order_followup(key, y, float(row[col]), base, 24 if col == "v24" else 48, now)
+             if why and why not in str((LAD.row(key) or {}).get("note") or ""): LAD._set(key, note=LAD._note(LAD.row(key) or {}, why))      # his dashboard reads the ladder row
+             continue
+-        if col != "v48": continue
+-        hist = [float(r["v48"]) for r in st.rows("Monitor48") if r.get("kind") == kind and r.get("v48") not in (None, "") and r.get("yt_id") != y]
++        from whatifs import lifetime as LIFE, longlearn as LL
++        film = kind == "long" and str(key) in LL.films()
++        if col != "v48" and not film: continue      # a long story film is judged at both marks: a film that is shown is answered the first day
++        hist = [float(r[col]) for r in st.rows("Monitor48") if r.get("kind") == kind and r.get(col) not in (None, "") and r.get("yt_id") != y]
+         base = statistics.median(hist) if len(hist) >= S("BREAKOUT_MIN_HISTORY", int) else None
+         v = float(row[col])
+         hit = (v >= S("BREAKOUT_MULT", float) * base) if base else (v >= S("BREAKOUT_MIN_VIEWS", float))
+-        from whatifs import lifetime as LIFE, longlearn as LL
+-        film = kind == "long" and str(key) in LL.films()
+         if film and v < LIFE.STEP_TESTED: hit = False      # under YouTube's first test nothing is called good
+         if hit:
+             found.append({"key": key, "yt_id": y, "views": v, "base": base, "kind": kind})
+diff --git a/whatifs/comicfilm.py b/whatifs/comicfilm.py
+index 9806f1cb..353c9216 100644
+--- a/whatifs/comicfilm.py
++++ b/whatifs/comicfilm.py
+@@ -76,7 +76,7 @@ def begin(now):
+     if r: r.update(step="script", begun=iso(now), stock=True); r.pop("picked", None); _keep(r, now); return r
+     while not _refused_row(now) and (w := ideas()):
+         p = _paper(w, now); _keep(p, now)
+-        if _first(p, now): _take(w[0], now, p["id"]); return p
++        if _first(p, now): _take(_its(w, p), now, p["id"]); return p
+     return None
+ 
+ def _first(p, now):
+@@ -84,6 +84,10 @@ def _first(p, now):
+     if next((d["id"] for r, d in papers() if d.get("idea") == p["idea"] and not str(r.get("short_id") or "").strip()), p["id"]) == p["id"]: return True
+     log(f"comic films: another job took the idea {p['idea']} first: this one leaves it"); _close(dict(p, idea=""), "broken: another job took its idea first", now); return False
+ 
++def _its(w, p):
++    """The idea the paper was written from: the pick (worlds, a sibling) need not be the oldest, and only the picked one is "taken"."""
++    return next((x for x in w if x[0]["id"] == p["idea"]), w[0])
++
+ def _take(idea, now, film=""):
+     SPL._row(IDEA, idea[0]["id"], now, json=SPL._js(dict(idea[1], state="taken")))
+     if idea[1].get("viewer"):
+@@ -130,6 +134,7 @@ def _paper(w, now, ahead=False):
+     except Exception as e: log(f"comic film {fid}: the market look trial was not assigned: {scrub(e)[:100]}", "WARN")
+     return {"id": fid, "idea": row["id"], "title": d["title"], "next": nxt, "step": "script", "jobs": 0, "rounds": 0,
+          **({"ahead": True} if ahead else {}),
++         **({"first": True} if d.get("first") else {}),      # written ahead, a hit's sibling still goes before the older papers (_ready)
+          **({"trial_lessons": trials} if trials else {}),
+           "plan": {k: d.get(k) for k in ("title", "wish", "engine", "palette", "opening", "ending") + (("pitch",) if d.get("pitch") else ()) + (("promise",) if d.get("promise") else ()) + (("hit",) if d.get("hit") else ()) + (("world", "form", "new_world") if d.get("world") else ()) + (("form",) if d.get("form") and not d.get("world") else ())}}
+ 
+@@ -1732,7 +1737,7 @@ def write_ahead(now=None):
+             why = go(p, urgent=_due_soon(now) if first else due and not half and p is waiting[0])
+         if not half and not (due and waiting):
+             why = _no_paper(now)
+-            if not why: w = ideas(); why = go(_paper(w, now, ahead=True), idea=w[0], urgent=due)
++            if not why: w = ideas(); new = _paper(w, now, ahead=True); why = go(new, idea=_its(w, new), urgent=due)
+             else:
+                 old = _old_law()
+                 if old:
+diff --git a/whatifs/core.py b/whatifs/core.py
+index afe77b27..36d83556 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -1822,6 +1822,7 @@ DEFAULTS = {
+  "POST_BY_HAND_STATE": ("{}", "auto - the way back to uploading by program (handback.daily, Job 67 part 5): after ten films a person put up have views from the Shorts feed, one film goes up by the pipeline; from its first two days it is decided whether every film goes up by the pipeline again. Holds no money. Empty it to ask anew"),
+  "LONG_BY_HAND": ("", "Who puts a long drawn film on the channel (JOB K16). Empty = the pipeline uploads it, as before. public = you put it up yourself from your phone as PUBLIC, at the hour its card names. private = you put it up as PRIVATE and the pipeline opens it at its hour. The card holds the steps; not put up after 96 hours, the pipeline uploads it itself. At most two films wait. Any other word counts as empty"),
+  "LONG_BY_HAND_STATE": ("{}", "auto - the way back to uploading long films by program (handback.long_daily, JOB K16): after four long films put up by hand have their first seven days of figures, one goes up by the pipeline; a third or more of their middle empties LONG_BY_HAND, less keeps it and asks again after 30 days. Holds no money. Empty it to ask anew"),
++ "LOW_VIEWS_SLOW_ON": ("FALSE", "29 Dec 2026: FALSE = few views never slow the channel. TRUE = as before: posting rests STORY_REST_DAYS days after films nobody was shown, the first Shorts wait for each other, and ten unshown long films bring the card that advises halving the spending"),
+  "STORY_REST_DAYS": ("3", "When posting rests (24 Dec 2026): how many days no Short goes out after three in a row that YouTube showed to almost nobody. The films are still made and wait, one card tells you, and posting goes on by itself. 0 = posting never rests"),
+  "POSTING_RESTS_UNTIL": ("", "auto - the day on which posting goes on by itself; empty = it does not rest. Your tap Post again now empties it"),
+  "FREE_MOTION_ON": ("FALSE", "The free machines (22 Dec 2026; ships FALSE since 24 Dec: one maker set a film, so every film looks the same): TRUE = a story's pictures and clips are made by two open models on Modal's monthly free credit, and what they do not bring home is bought from the stand-in makers. It works only when FREE_MOTION_PROOF says pass and the two keys are on GitHub: until then no key is read and no machine started. FALSE = every picture and clip is bought"),
+diff --git a/whatifs/hdgate.py b/whatifs/hdgate.py
+index 72227b75..fc3b09bd 100644
+--- a/whatifs/hdgate.py
++++ b/whatifs/hdgate.py
+@@ -310,7 +310,10 @@ def film_cards(now):
+                 text = f"'{r.get('title') or fid}' is public. Optional: its end screen with the next film, about 30 seconds in Studio, then tap Done: https://studio.youtube.com/video/{vid}/edit"
+                 buttons, default = [("Done", "DONE")], "it stays without an end screen"
+             NT.send("end_screen", text, buttons, episode=fid, default=default, expires_h=168, dedupe_key=key)
+-            if _told(key) and not PUB.yt_playlist(vid, *SEO.LONG_LIST): log(f"long film {fid}: it could not be put into the long films' list", "WARN", fid)      # only once the card is on record, so it is listed once
++            if _told(key) and not any(x.get("stage") == SEO.LONG_STAGE and str(x.get("episode_id")) == fid and x.get("status") == "added" for x in store().rows("Feature_Ledger")):      # only once the card is on record
++                ok = PUB.yt_playlist(vid, *SEO.LONG_LIST)      # written where seo.long_list reads it: a film stands once in the list, and a refused one is asked again
++                store().append("Feature_Ledger", [{"ts": iso(now), "episode_id": fid, "stage": SEO.LONG_STAGE, "feature": "playlist", "status": "added" if ok else "refused", "evidence": vid, "promise": ""}])
++                if not ok: log(f"long film {fid}: it could not be put into the long films' list", "WARN", fid)
+         except Exception as x: log(f"long film {fid}: its end-screen card was not looked at: {scrub(x)[:160]}", "WARN")
+ 
+ def long_tick(now=None):
+diff --git a/whatifs/ladder.py b/whatifs/ladder.py
+index 35a2dae4..ef9b7c70 100644
+--- a/whatifs/ladder.py
++++ b/whatifs/ladder.py
+@@ -690,6 +690,8 @@ def own_text(r, link="", word="Full story: "):
+         from whatifs import storyfind as FIND, storyshort as ST
+         find = FIND.ask(r.get("id")); more = (chr(10) + find if find else "") + (chr(10) + INVITE if S("STORY_3D_ON", bool) and '"from_comment"' in ST.form() else "") + more + _thanks(r.get("id")); q = ST.question_of(r.get("id"))
+         if q: return q + more
++        said = " ".join(str(r.get("hook_line") or "").split()).replace('"', "'")
++        if said: return f'"{said}" What would you do here?' + more      # a scene Short's premise is its long film's title: two Shorts would get one comment
+     p = " ".join(str(r.get("premise") or r.get("title") or "").split()).strip().rstrip("?.!").strip()
+     if p.lower().startswith("what if "): p = p[8:].strip()
+     if not p: return ""
+diff --git a/whatifs/longcold.py b/whatifs/longcold.py
+index 3056ba75..f152cf73 100644
+--- a/whatifs/longcold.py
++++ b/whatifs/longcold.py
+@@ -12,7 +12,7 @@ from whatifs import lifetime as LIFE
+ 
+ KIND = "longcold"
+ READ_AT = {0: 4, 1: 8, 2: 8, 3: 8, 4: 28, 5: 7}      # figures two to three days late: read at day 4, 8 and 28 (a winner is seen at day 7)
+-STEPS = {0: ("scene_short", "search_title", "other_hour"),
++STEPS = {0: ("scene_short", "search_title"),      # no other hour: showings a young channel does not have say nothing of the hour
+          1: ("other_kind", "other_cover", "other_title_form"),
+          2: ("steepest_line", "other_opening", "earlier_change"),
+          3: ("middle_lines",), 4: ("sibling_next",)}
+@@ -191,7 +191,7 @@ def measured(now=None):
+ 
+ def _winner(f, priors, mk):
+     """Three times our own middle (the median views at day 7 of the films before it), or LONG_COLD_TAKEOFF_VIEWS7 views in 7 days."""
+-    if f["views7"] is None: return False
++    if f["views7"] is None or LIFE.judged(f["views7"], f["pub"], "long") not in LIFE.COUNTS: return False      # tiny numbers: three times a middle of 0 or 3 views is no take-off
+     if f["views7"] >= mk["takeoff_v7"]: return True
+     return bool(priors) and f["views7"] >= mk["takeoff_x"] * statistics.median(priors)
+ 
+@@ -409,6 +409,7 @@ def read(now=None):
+     by_id = {f["id"]: f for f in mets}
+     for kind, fid, n in events:
+         if kind in fired or kind == "phone" and not _by_hand(): continue      # no card whose tap does nothing: it waits, unmarked, for the by-hand road
++        if kind in ("rest", "halve") and not S("LOW_VIEWS_SLOW_ON", bool): continue      # few showings slow nothing
+         f = by_id.get(fid) or {}
+         try:
+             if kind == "phone": _phone_card(st, now)
+diff --git a/whatifs/longlearn.py b/whatifs/longlearn.py
+index bb3512e9..1f6929e0 100644
+--- a/whatifs/longlearn.py
++++ b/whatifs/longlearn.py
+@@ -44,7 +44,7 @@ def hit(fid, yt, views, now=None):
+     if any(r.get("id") == iid for r in ideas): return None
+     paper = next((r for r in ST.rows("comicfilm") if r.get("id") == str(fid)), {}); plan = _load(paper).get("plan") or {}
+     title = " ".join(str(row.get("title") or "").split()) or "What If You Did It Again"; wish = str(plan.get("wish") or row.get("premise") or title)[:300]
+-    idea = {**{k: plan[k] for k in ("engine", "palette", "opening", "ending") if plan.get(k)}, "title": _next_title(title), "wish": wish, "state": "waiting", "hit": str(fid),
++    idea = {**{k: plan[k] for k in ("engine", "palette", "opening", "ending", "world", "form", "new_world") if plan.get(k)}, "title": _next_title(title), "wish": wish, "state": "waiting", "hit": str(fid), "first": True,
+             "pitch": (f"THE SAME KIND, BIGGER. Viewers took to our film '{title}'. Keep its kind: the same wish ('{wish}') and the same sort of power. Make what it costs and what can be lost bigger. "
+                       "Nothing that happened in it happens again, and whoever never saw it understands this one alone.")}
+     waiting = [t for t in (parse_iso(r.get("ts")) for r in ideas if _load(r).get("state") == "waiting") if t]
+diff --git a/whatifs/manage.py b/whatifs/manage.py
+index 80442bad..a98fa8d0 100644
+--- a/whatifs/manage.py
++++ b/whatifs/manage.py
+@@ -52,6 +52,11 @@ def _hour_rows(mm):
+         out.append({"hour": planned.hour, "at": pub, "v24": v})
+     return out
+ 
++def _seen_rows(mm):
++    """_hour_rows once the films are shown: while the middle one has under STORY_UNSHOWN_UNDER views the hours differ by chance alone, so none is tried and none learned."""
++    rows = _hour_rows(mm)
++    return rows if rows and GR._median([r["v24"] for r in rows]) >= S("STORY_UNSHOWN_UNDER", float) else []
++
+ def _learn_hour(now=None):
+     """PK2 (weekly, the Sunday block of learn): the long-video hour moves one hour at most, at most once in 7 days, only on the channel's own first-24-hour
+     counts (growth.best_hour). Writes PUBLISH_HOUR_LEARNED and PUBLISH_HOUR_MOVED_AT - never his PUBLISH_HOUR_ET. Returns the hour in use."""
+@@ -60,7 +65,7 @@ def _learn_hour(now=None):
+     except Exception: hh, mm = 10, 0
+     lh = _learned_hour(); cur = hh if lh is None else lh; moved = parse_iso(S("PUBLISH_HOUR_MOVED_AT"))
+     if moved is None or (now - moved).total_seconds() >= 7 * 86400:
+-        new = GR.best_hour(_hour_rows(mm), cur)
++        new = GR.best_hour(_seen_rows(mm), cur)
+         if new != cur:
+             set_setting("PUBLISH_HOUR_LEARNED", str(new)); set_setting("PUBLISH_HOUR_MOVED_AT", iso(now))
+             log(f"publish hour learned: {cur}:00 -> {new}:00 US Eastern (the channel's own first-24-hour counts)"); return new
+@@ -71,7 +76,7 @@ def next_slots(n=3, after=None, days=None):
+     try: hh, mm = [int(x) for x in (S("PUBLISH_HOUR_ET").strip() + ":0").split(":")[:2]]   # '10:00' or '10:00:00' (Sheets time)
+     except Exception: hh, mm = 10, 0
+     lh = _learned_hour(); hh = hh if lh is None else lh      # PK2: the hour the channel's own data chose (empty/bad cell = his PUBLISH_HOUR_ET)
+-    try: rows = _hour_rows(mm)                                # PK2: read once; a failed read = no trial
++    try: rows = _seen_rows(mm)                                # PK2: read once; a failed read = no trial
+     except Exception: rows = []
+     from whatifs.governor import publish_days                       # v9.4a: Runway mode publishes on RUNWAY_PUBLISH_DAYS
+     days = days or [DAYS[d.strip()[:3]] for d in publish_days().split(",") if d.strip()[:3] in DAYS]      # days given = the drawn story films: any day (comicfilm.publish_slot)
+diff --git a/whatifs/seo.py b/whatifs/seo.py
+index 08f24ef3..8f01120f 100644
+--- a/whatifs/seo.py
++++ b/whatifs/seo.py
+@@ -51,12 +51,17 @@ def twin(row):
+             return r["twin"], r["frames"][hashlib.sha1(str(row.get("id")).encode("utf-8")).digest()[0] % len(r["frames"])]
+     return "", ""
+ 
++def _named(row):
++    """The words that name what a Short is about: a scene's own title is a tease ("... Knows Your Secret"), its premise is its long film's title, which names the thing; else the title."""
++    from whatifs import scenecut as SC
++    return (SC.scene_of(row) and row.get("premise")) or row.get("title")
++
+ def story_words(row):
+     """Up to 3 words that name the story: its own topic words as people type them ("stop time"), else those of its TITLE (its premise is a private moment, not the thing)."""
+     from whatifs import release as REL, storyshort as ST
+     try: own = ST.topic_of(row.get("id"))
+     except Exception as e: log(f"the film's own topic words were not read: {scrub(e)[:100]}", "WARN"); own = []
+-    return [w for w in list(dict.fromkeys(_plain(x) for x in own)) or REL.topic_words({"title": row.get("title")}, 9) if w and w not in NO_TOPIC][:3]
++    return [w for w in list(dict.fromkeys(_plain(x) for x in own)) or REL.topic_words({"title": _named(row)}, 9) if w and w not in NO_TOPIC][:3]
+ 
+ def _term_words(t): return set(re.findall(r"[a-z0-9]+", _plain(t)))
+ 
+@@ -141,7 +146,7 @@ def under(row, text):
+ 
+ def playlist(row):
+     """(name, its two sentences) of a story's family."""
+-    title = _plain(row.get("title"))
++    title = _plain(_named(row))
+     return next((name, about) for name, rx, about in PLAYLISTS if re.search(rx, title))
+ 
+ LONG_LIST = ("Long what if stories", "The long stories of this channel, each one a single what if.")
+diff --git a/whatifs/shown.py b/whatifs/shown.py
+index 0bc757fa..93dd6935 100644
+--- a/whatifs/shown.py
++++ b/whatifs/shown.py
+@@ -251,7 +251,7 @@ def may_follow(now=None):
+     """(may the next film go out, why not). Asked by release._release for a story of which nothing is out yet: after each of the first FIRST_N films of this channel the next one waits until YouTube showed the one before to
+     SHOWN_N people, or WAIT_H hours are over. No call of its own: the count of look(), or a higher one that stands on another tab. What cannot be read holds nothing."""
+     try:
+-        if not on() or not S("STORY_ON", bool): return True, ""
++        if not on() or not S("STORY_ON", bool) or not S("LOW_VIEWS_SLOW_ON", bool): return True, ""
+         now = now or now_utc(); out = [f for f in films(now) if f[3] == "short" and not _held(f[1])]      # row 68: a long film with few views holds no reel back
+         if not out or len(out) > FIRST_N or now - out[-1][2] >= dt.timedelta(hours=WAIT_H): return True, ""
+         vid = out[-1][1]; n = int(max([LIFE._n((_told()["films"].get(vid) or {}).get("views"))] + [LIFE._n(r.get(k)) for r in safe_rows("Monitor48") if str(r.get("yt_id")) == vid for k in ("v24", "v48")]
+diff --git a/whatifs/storycold.py b/whatifs/storycold.py
+index 94073a5f..d6db0241 100644
+--- a/whatifs/storycold.py
++++ b/whatifs/storycold.py
+@@ -51,7 +51,7 @@ FRESH = ("Recommended: a fresh channel, about 20 minutes of yours. 1. Open youtu
+ 
+ def resting(now=None):
+     """Row 26 (T1): the day posting goes on, while it rests, else None. Asked where a Short is sent (release._release) and by the silent stop's alarm; the makers never ask it."""
+-    t = parse_iso(S("POSTING_RESTS_UNTIL")); return t if t and (now or now_utc()) < t else None
++    t = parse_iso(S("POSTING_RESTS_UNTIL")); return t if t and S("LOW_VIEWS_SLOW_ON", bool) and (now or now_utc()) < t else None
+ 
+ def _unshown():
+     """[(the Short's id, did the feed show it to fewer than STORY_UNSHOWN_UNDER?)] of our story Shorts whose first two days are read, in publishing order. One with views and no word from YouTube on where
+@@ -72,7 +72,7 @@ def rest(now=None):
+     from whatifs.manage import paused
+     now = now or now_utc(); days = S("STORY_REST_DAYS", float)
+     if S("POSTING_RESTS_UNTIL") and not resting(now): set_setting("POSTING_RESTS_UNTIL", ""); NT.close_key(REST_KEY, "posting goes on", prefix=True)
+-    if paused() or days <= 0 or resting(now): return ""
++    if paused() or days <= 0 or not S("LOW_VIEWS_SLOW_ON", bool) or resting(now): return ""
+     told = _told(); last = _unshown()[-REST_N:]; ids = [sid for sid, _u in last]; before = told.get("rest") or []
+     if len(last) < REST_N or not all(u for _s, u in last) or set(ids) & set(before): return ""
+     until = now + dt.timedelta(days=days); day = f"{until:%a} {until.day} {until:%b}"
+diff --git a/whatifs/turns.py b/whatifs/turns.py
+index 9dd1139f..aeb39342 100644
+--- a/whatifs/turns.py
++++ b/whatifs/turns.py
+@@ -48,6 +48,7 @@ def _kind(now):
+     best = max([n for _i, n in rs] or [0])
+     if best >= KIND_UNDER and _said().get("long_line"): _keep("long_line", "")
+     if len(rs) < KIND_N or best >= KIND_UNDER or {i for i, _n in rs} & set(_said().get("kind") or []): return ""
++    if best < S("STORY_UNSHOWN_UNDER", float): return ""      # all five shown to almost nobody: that says nothing about their openings or wishes
+     from whatifs import hitshape as HS
+     k = (int(_said().get("long_open", -1)) + 1) % len(HS.OPENS)      # each turn takes the next opening form
+     wishes = "; ".join(dict.fromkeys(w for i, _n in rs if (w := " ".join(str(mine[i].get("premise") or "").split())[:80])))
+diff --git a/whatifs/worlds.py b/whatifs/worlds.py
+index 38cd6833..4cf6c617 100644
+--- a/whatifs/worlds.py
++++ b/whatifs/worlds.py
+@@ -235,13 +235,16 @@ def _resting(now=None):
+ 
+ 
+ def take(waiting, taken):
+-    """The next waiting idea: his own first, whatever its world; else the first whose world is not among the last three taken; if every waiting world is among them, the one whose world lies longest back. Items keep their shape (a dict, or a (row, dict) pair)."""
++    """The next waiting idea: his own first, whatever its world; then one put "first" (a hit's sibling, follow7); else the first whose world is not among the last three taken; if every waiting world is among them, the one whose world lies longest back. Items keep their shape (a dict, or a (row, dict) pair)."""
+     items = list(waiting or [])
+     if not items:
+         return None
+     for it in items:
+         if str(_dict(it).get("source") or "") == "owner":
+             return it
++    for it in items:
++        if _dict(it).get("first"):      # a hit is answered with its own kind: the rotation of worlds does not pass it over
++            return it
+     taken_worlds = [of(x) for x in (taken or [])]
+     last = taken_worlds[:3]
+     mine = [of(x) for x in items]

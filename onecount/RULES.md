@@ -1,7 +1,7 @@
 # THE ONE COUNT: how the patches in this folder become one tree
 
 Base: branch desk/update3b-28dec (63a675c9). First take the work branch try/last86-29dec (69602b3a) into it (both grew from 1f006da4): keep BOTH sides; where they say the same thing twice, the newer one (last86) stays, once.
-Then lay, in this order: M5, M5b, M2, M1, M3, M6, M9, M4, M8, M12, M15, last_story, last_dot, last86, last_sound, first14_F9_only (and what arrives later: D1, M7, M9b, M11, M13, M14, M15b, M16, D2, V1, music29, gap29, post). All were cut against 69602b3a. Where two touch one place, join by meaning, never drop one silently.
+Then lay, in this order: M5, M5b, D1, M2, M1, M3, M6, M9, M9b, M4, M8, M12, M13, M15, last_story, last_dot, last86, last_sound, first14_F9_only (and what arrives later: M7, M9c, G29, M11, M14, M15b, M16, D2, V1, music29, gap29, post). All were cut against 69602b3a. Where two touch one place, join by meaning, never drop one silently.
 
 ## Taken only in part
 - last_dot.patch: WITHOUT any second recharge message for the voice in comicfilm (media.fal_run tells an empty balance already), and without what desk/update3b-28dec already brought.

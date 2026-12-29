@@ -1,0 +1,709 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index ea7871d8..0be24d4f 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -15,7 +15,7 @@ While the v12 "Organisation" build is running, progress and open issues are in `
+ ## Hard rules (never break, never "temporarily")
+ 1. **Hard enforcement or it does not exist.** Every rule has code that executes it AND a check or test that fails when it is not executed.
+    Prove both ways: the test passes when satisfied and fails when violated. No documentation-only features.
+-2. **Money: Rs 5,000 a month TOTAL**, everything included (retries, failures, repairs, research). Every new paid call is logged with `core.cost`,
++2. **Money.** The ceiling stands in the Sheet, cell `BUDGET_CEILING_INR` (AI and services in a month), everything included (retries, failures, repairs, research). Every new paid call is logged with `core.cost`,
+    gets its LINE in the one cost model (`costguard.lines`: the count, the price cell, the Cost_Log item and the paid calls it stands for - every
+    estimate reads that table), asks `governor.extras_allowed()` if it is an extra, and is shown in a cost table in the pull request.
+ 3. **Breakout first, money second, savings never the goal.** Never weaken or switch off a quality check to make something pass.
+diff --git a/docs/CURRENT/ENFORCEMENT_MATRIX.md b/docs/CURRENT/ENFORCEMENT_MATRIX.md
+index e4e940a0..24ff1a93 100644
+--- a/docs/CURRENT/ENFORCEMENT_MATRIX.md
++++ b/docs/CURRENT/ENFORCEMENT_MATRIX.md
+@@ -585,3 +585,4 @@ This file lives in docs/CURRENT (the only docs to follow); the list of retired c
+ | Painted cause seen in one shot, one film power_look with contrasting foe colour and code-drawn loud lettering, and expects for every non-ordinary being with a name-free bought-sheet look question (cell CAUSE_SEEN_ON) | `fn:whatifs.paintplan.shot_faults` `fn:whatifs.paintplan.clock_shot_faults` `fn:whatifs.paintplan.sheet_faults` `fn:whatifs.paintplan.plan` `fn:whatifs.paintbuy._points_sheet` | hard checks + switch |
+ | THE BEST DARE ANSWER NAMES THE NEXT FILM AND VIEWER WHAT-IFS BECOME WISHES (29 Dec 2026; OFF: NAMES_IN_FILM_ON): seven days after a public long film its comments are read once, the best cleanly named answer becomes "Best answer last time: NAME." in the next film's description and first comment, and viewers' own what-if comments become at most five waiting wishes with their name | `fn:whatifs.names.tick` `fn:whatifs.names.take` `fn:whatifs.names.for_film` `fn:whatifs.comicidea.file_comment_wishes` `fn:whatifs.ladder._long_question` `fn:whatifs.comicfilm.describe` | `tests/test_names_29dec.py` |
+ | A LONG FILM THAT RUNS IS FOLLOWED FOR SEVEN DAYS (cell FOLLOW_SEVEN_ON): the follow's day rows on tab Stories (kind "follow7"), the oldest waiting idea of the same world else form put first, the Shorts it may cut beyond the scene limit (limit() + extra), the one plain card when the follow ends (a gain under half of the best ends it early; day seven ends it) | `fn:whatifs.follow7.tick` `fn:whatifs.follow7.extra` `fn:whatifs.scenecut.due` | code + tests (`tests/test_follow7_29dec.py`) |
++| AN UPLOAD YOUTUBE REFUSES IS NEVER SILENT: refused on two days on which an upload was tried and none taken between (a proof of identity, a limit or a lock that nothing else tells) = one card with YouTube's own words; a record and a card only, it stops no film | `fn:whatifs.publish._yt_said_no` `fn:whatifs.publish._yt_took` | code + tests (`tests/test_m9b.py`) |
+diff --git a/docs/CURRENT/MANUAL.md b/docs/CURRENT/MANUAL.md
+index ea846dc5..89b678f8 100644
+--- a/docs/CURRENT/MANUAL.md
++++ b/docs/CURRENT/MANUAL.md
+@@ -30,7 +30,7 @@ Two more checks live in `tools/`: `tools/guide_check.py` reads a guide and names
+ 
+ ## Settings
+ 
+-The tab `Settings` is the one place you change behaviour: one cell a switch, each with a note. Code writes some cells itself; the note says so. The three you give at the start are `CHANNEL_NAME`, `OPERATOR_EMAIL` and `BUDGET_CEILING_INR`. `PAUSED` set to TRUE stops making and posting; a few jobs you start by hand still run. Change one cell at a time and read its note first.
++The tab `Settings` is the one place you change behaviour: one cell a switch, each with a note. Code writes some cells itself; the note says so. The three you give at the start are `CHANNEL_NAME`, `OPERATOR_EMAIL` and `BUDGET_CEILING_INR`. `PAUSED` set to TRUE stops making and sending; a drawn long film already dated on YouTube still goes public, and a few jobs you start by hand still run. Change one cell at a time and read its note first.
+ 
+ ## Money
+ 
+diff --git a/docs/CURRENT/OWNER_HELP.md b/docs/CURRENT/OWNER_HELP.md
+index 68ad82b0..54645442 100644
+--- a/docs/CURRENT/OWNER_HELP.md
++++ b/docs/CURRENT/OWNER_HELP.md
+@@ -1,49 +1,53 @@
+ # OWNER HELP
+-Heavy print is what you touch on your dashboard, in a mail or on GitHub. CAPITALS are cells on tab `Settings` of your Sheet, or keys.
+-"The controls" = dashboard tab **Settled**, part **Health and controls**. "Actions" = the Actions page of your project on GitHub.
++Heavy print is something to touch. Words like `PAUSED` are boxes on the page `Settings` of your Google Sheet, or names of keys.
++A key is a long password the program uses. GitHub is the website where the program lives; a job you start there is called a workflow.
++"The controls": on your dashboard open **Settled**, then **Health and controls**. A helper is anyone good with computers.
+ ## 1. My phone is lost
+-Takes 10 minutes. Meanwhile films are made and posted as before.
+-1. Set `WA_ANSWERS_ON` to FALSE. Or tap **My phone is lost: stop WhatsApp** (dashboard **Controls**, or the digest mail, then **Submit new issue**).
+-2. Sign the lost phone out of your Google and GitHub accounts, on their own security pages.
+-3. It can stay signed in to the dashboard for up to 30 days. No button ends that: a helper must delete `pin_hash` in Cloudflare.
+-4. Changed your Google password now? Do part 2. Lost the dashboard's address? The program keeps no copy: a helper sets a new `APP_PATH`.
++Takes 10 minutes. Meanwhile films go on as before.
++1. In your Sheet write FALSE in `WA_ANSWERS_ON`. WhatsApp on the lost phone can then order nothing.
++2. On another phone or computer, sign the lost phone out of Google and GitHub (look for "security" or "devices").
++3. Open your dashboard there. In the controls touch **New PIN**: old PIN, then the new one twice. Every phone is signed out within a minute.
++4. You do not have the dashboard's address? Ask a helper. Changed your Google password too? Do part 2.
+ ## 2. My Google password was changed
+-Takes 30 minutes. Meanwhile nothing new is made or posted; films YouTube already holds with a date still go public.
+-1. In Actions: workflow **Google Sign-in (one time)**, **Run workflow**, box empty. Open the run: link 1 is printed in two parts. Join them.
+-2. Open it, sign in, allow all. The last page fails: copy its address, run again with it in the box. Put the mailed key in GitHub's secrets as `G_REFRESH`.
+-3. Run it again with the word channel in the box. Open the second link in the mail the same way. Save that key as `G_REFRESH_MAIL`.
+-## 3. My bank card was changed or refused
+-Takes 10 minutes. Meanwhile films go on while money is left; then that work waits and is tried again by itself.
+-1. Dashboard tab **Money**, part **Balances**: take each service you pay with that card, the empty one first.
+-2. Tap **Recharge** (GitHub: **Raise budget**). Put the new card on that page and pay. Change it also at Meta and Cloudflare if they bill you.
+-3. Tap **I have recharged** and type the balance that page shows (GitHub: **I raised it**, the dollars added). Tap **Save**, **Yes, record it**.
++Takes 30 minutes. Meanwhile nothing new is made; films that already have a date on YouTube still go public.
++1. On GitHub, under Actions, open the workflow **Google Sign-in (one time)**. Touch **Run workflow** and leave its box empty.
++2. Open the finished job and read it. Link 1 stands there in two pieces: join them as it says. Too hard? Ask a helper.
++3. Open the link and allow all. The last page will not load: that is right. Copy its address, start the job again with it in the box. Save the key you get by mail on GitHub (Settings, then Secrets) as `G_REFRESH`.
++4. Start it again with the word channel in the box. Do the same with the second link in the mail. Save that key as `G_REFRESH_MAIL`.
++## 3. My bank card changed or was refused
++Takes 10 minutes. Meanwhile films go on while money is left; then they wait and try again by themselves.
++1. On your dashboard open **Money**, then look under **Balances**. Do the next two steps for each company that card pays, the empty one first.
++2. Touch **Recharge** (for GitHub: **Raise budget**). Put in the new card there and pay. If Meta bills you, change the card there too.
++3. Back on the dashboard touch **I have recharged**, type the money that company now shows, touch **Save**, then **Yes, record it**. (GitHub: **I raised it**, type the dollars you added.)
+ ## 4. I forgot the dashboard PIN
+-Takes 10 minutes with a helper. Meanwhile everything goes on, and the links in your mails still work.
+-1. If it says you are locked out, wait 15 minutes and try again.
+-2. There is no button for a new PIN. A helper must delete `pin_hash` in your Cloudflare account.
+-3. Open the dashboard, type a new PIN twice, tap **Save PIN**.
++Takes 10 minutes with a helper. Meanwhile everything goes on.
++1. It says locked for 15 minutes? Wait, then try again.
++2. Still forgotten? There is no button. A helper must remove `pin_hash` in Cloudflare, the website that holds your dashboard.
++3. Open the dashboard, type a new PIN twice, touch **Save PIN**. Every phone is signed out.
+ ## 5. A mail says a permission has ended
+-Takes 20 minutes. Meanwhile an ended Google sign-in stops making and posting; most other keys stop only their own part.
+-1. Google sign-in: do part 2. YouTube channel or mail key alone: do its step 3, and save the key under the name the new mail gives.
+-2. `GH_DISPATCH_TOKEN`: make a new token on GitHub and paste it in Cloudflare (a helper may be needed).
+-3. Any other key: do what the mail says; it names where to make it and the name to paste it under on GitHub.
+-4. Tap **Done** on the card, if it has that button.
+-## 6. The platform asks me to prove who I am
+-Takes as long as the platform takes. Meanwhile the program goes on; what that platform refuses does not go up there.
+-1. The program cannot do this for you. Open the platform's own app or site yourself and do the proof there.
+-2. Then read your dashboard for **Uploads locked**, **Uploads kept private** or **Replace a Meta key**, and do what the card says.
++Takes 20 minutes. Meanwhile: an ended Google sign-in stops new films; most other keys stop only one part.
++1. It is about the Google sign-in: do part 2.
++2. It names `GH_DISPATCH_TOKEN`: ask a helper (the new key goes into Cloudflare).
++3. Any other: the mail says where to get the new key and where on GitHub to save it. Do that.
++4. Then touch **Done** on the dashboard, if the card has it.
++## 6. YouTube or another site asks me to prove who I am
++Takes as long as they take. Meanwhile films are still made; what that site refuses is not posted there.
++1. Only you can do this. Open that site's own app (not a link in a mail) and do what it asks.
++2. If YouTube refuses our films on two days, your dashboard shows **A part stands still** with YouTube's words. Open YouTube Studio on your phone.
++3. Do the same for a card **Uploads locked**, **Uploads kept private** or **Replace a Meta key**: it says what.
+ ## 7. I want to stop everything
+-Takes 1 minute (films already dated: within the hour). Meanwhile it still reads and mails you, and public films stay up.
+-1. In the controls tap **Pause**, then **Pause** again. Or set `PAUSED` to TRUE.
+-2. A film due within the hour may still go public: set it to private in YouTube Studio.
+-3. To stop paying: switch off automatic recharge and paid plans on each service's own page.
++Takes 1 minute; the program needs up to an hour. Meanwhile it still reads and mails you; public films stay up.
++1. In the controls touch **Pause**, then **Pause** again. Or write TRUE in `PAUSED`.
++2. Open YouTube Studio and set every film marked Scheduled to private. The program cannot hold all of them.
++3. To stop paying: on each company's own page switch off automatic recharge and end paid plans.
+ ## 8. I want to start again
+-Takes 1 minute; making restarts within 30 minutes. Meanwhile held films get new dates by themselves.
+-1. In the controls tap **Resume**, then **Resume** again. Or set `PAUSED` to FALSE and empty `PAUSED_UNTIL`.
+-2. Tab **Money**: recharge what is empty (part 3).
+-3. Still paused and `CHANNEL_SHUT_AT` is filled? Open YouTube Studio and do what YouTube asks.
++Takes 1 minute; work starts within an hour. Meanwhile held films get new dates by themselves.
++1. In the controls touch **Resume**, then **Resume** again. Or write FALSE in `PAUSED` and empty `PAUSED_UNTIL`.
++2. Under **Money** pay in what is empty (part 3). Films you set to private in part 7 may be put out again now.
++3. Still stopped and something stands in `CHANNEL_SHUT_AT`? Open YouTube Studio and do what YouTube asks.
+ ## 9. Nothing has come for three days
+ Takes 10 minutes to look. Meanwhile the program tries again by itself.
+-1. Dashboard: read **Needs you**. The card **A part stands still** says why and what to do. Paused: part 8. Sign-in mail: part 2.
+-2. The dashboard says your pipeline stands still? In Actions: workflow **Pipeline**, **Run workflow**. Look at GitHub's billing page too.
+-3. No cure? Under **Write to the pipeline** copy in the card's words, tap **Send**, then **Build it** on the answer. Or give a helper `docs/CURRENT/START_HERE.md`.
++1. On your dashboard read **Needs you**, above all **A part stands still**. It says why and what to do.
++2. It says paused? Part 8. A mail about the Google sign-in? Part 2.
++3. It says your pipeline (the program) stands still? On GitHub, under Actions, open the workflow **Pipeline** and touch **Run workflow**. See too if GitHub wants money.
++4. No cure? At **Write to the pipeline** copy in the card's words, touch **Send**, then **Build it** on the answer. Or give a helper `docs/CURRENT/START_HERE.md`.
+diff --git a/docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md b/docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md
+index e994f305..99366b01 100644
+--- a/docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md
++++ b/docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md
+@@ -40,7 +40,7 @@ from the code), CONCEPT.md (the show). Anything in docs/ARCHIVE is history and i
+ - November 2026: Rs 4,000 approved for the rest of the month on top of ~Rs 1,226 spent -> cap 2026-11 = Rs 5,226 (MONTH_CAP_OVERRIDES, written once).
+ - 18 Dec 2026, IN FORCE: Rs 20,000 a month for everything, no raise is ever put to him (his items 814 and 830). From January 2027 Rs 6,500 of it are his own to place, never the pipeline's (`whatifs/allin.py` `MINE_LINE`; `OWN_PLANS_INR` holds no plan any more): they were for Google AI Ultra, which he dropped on 25 December 2026 (his item 1414), so nothing counts on Ultra; while the code is public the rest is Rs 13,250 for AI and services and at most Rs 250 for GitHub's machines. December 2026: Rs 15,203 and at most Rs 4,797. The cells hold these only after his tap Set Rs 20,000/month; every screen says the whole part by part (his item 1014, `whatifs/allin.py` `month_parts`).
+ - 6 Dec 2026 (replaced on 18 Dec): Rs 5,800 a month for AI and services (the cap cells); Rs 6,500 all-in allowed as a ceiling, the aim Rs 6,000 or less (his items 548 and 560, 6 Dec 2026); 4 long videos and 12 Shorts a month (his item 547). The Settings defaults now seed a new Sheet with 6370 (the cap cells) and 12 (Shorts a month).
+-- From 1 Dec 2026: Rs 5,000/month all-in; Rs 5,200 by his item 379; Rs 5,350 by his item 395 (2 Dec 2026). No new subscriptions. Stack: Claude API, Gemini (text/image/designed TTS), fal (the hero clip model is
++- From 1 Dec 2026 (replaced on 6 Dec, then 18 Dec): Rs 5,000/month all-in; Rs 5,200 by his item 379; Rs 5,350 by his item 395 (2 Dec 2026). No new subscriptions. Stack: Claude API, Gemini (text/image/designed TTS), fal (the hero clip model is
+   picked by value from the table `CLIP_MODELS` and bought by the second - batch V2d-a, section H; stills brought to life by a model of the same table, licensed for commercial use - batch V2d-b; FLUX stills), ffmpeg, GitHub Actions, Google Sheet + Drive,
+   Cloudflare Worker, WhatsApp, Meta.
+ - Breakout fund: last month's unspent carries over, capped Rs 1,000, ONLY for breakout follow-ups (ids starting BRK). Owner-approved.
+diff --git a/docs/CURRENT/START_HERE.md b/docs/CURRENT/START_HERE.md
+index bb3fb3b1..e89cb90e 100644
+--- a/docs/CURRENT/START_HERE.md
++++ b/docs/CURRENT/START_HERE.md
+@@ -15,8 +15,7 @@ Actions from the branch main; its memory is one Google Sheet. Go in order.
+ 5. Ask the program. Workflow **Floor kit**, **Run workflow**, **task** = **firstrun**: it ends FIRST RUN: GREEN or names the first red
+    row of the Sheet. It does not see a stopped clock; step 3 does.
+ 6. Check keys and money. Tab `Expiry_Calendar`; dashboard tab **Money**. A dead Google sign-in: workflow **Google Sign-in (one time)**.
+-   Keys are GitHub Actions secrets. The dashboard's are in Cloudflare: see `mission_control/MISSION_CONTROL_BUILD_AND_DEPLOY.md` (where it
+-   says relay/ or dashboard/, read mission_control/). Nobody can read a saved key back; make a new one.
++   Keys are GitHub Actions secrets. The dashboard's are in Cloudflare: see `mission_control/MISSION_CONTROL_BUILD_AND_DEPLOY.md`. Nobody can read a saved key back; make a new one.
+ 7. Set up to repair. Clone with --depth 1 (the full history is about 30 GB). A new branch. Python 3.11, node 22, ffmpeg; the pip line of `.github/workflows/checks.yml` (`requirements.txt` alone
+    cannot run the tests); its two fonts into fonts/ (same file, step "Tools"); npm ci in whatifs/stage. A lost Sheet page needs no code:
+    `python -m whatifs.cli restore` on your own machine with the Google secrets set (see `docs/CURRENT/MANUAL.md`; workflow **Restore code**
+diff --git a/docs/CURRENT/SYSTEM.md b/docs/CURRENT/SYSTEM.md
+index 194de4e2..701ff932 100644
+--- a/docs/CURRENT/SYSTEM.md
++++ b/docs/CURRENT/SYSTEM.md
+@@ -5,7 +5,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ 
+ ## 1. Facts (read from the code)
+ - Channel: its name is the cell `CHANNEL_NAME` (brand Reality Engine). Concept: `docs/CURRENT/CONCEPT.md`. Owner requirements: `docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md`.
+-- Money: Rs 20,000 a month for everything (his items 814 and 830, 18 Dec 2026), Rs 13,500 of it the pipeline's from January 2027 and the rest his (item 1414); every screen says it part by part from `whatifs/allin.py` `month_parts`. Until his tap Set Rs 20,000/month the cap cells for AI and services (`BUDGET_CEILING_INR`) stand lower (a new Sheet is seeded with Rs 6,370); extras pause at 90% of the cap; breakout fund carries over at most Rs 1,000. One month can be overridden in `MONTH_CAP_OVERRIDES`.
++- Money: The ceiling stands in the Sheet, cell `BUDGET_CEILING_INR` (AI and services in a month). Rs 20,000 a month for everything (his items 814 and 830, 18 Dec 2026), Rs 13,500 of it the pipeline's from January 2027 and the rest his (item 1414); every screen says it part by part from `whatifs/allin.py` `month_parts`. Until his tap Set Rs 20,000/month the cap cells for AI and services (`BUDGET_CEILING_INR`) stand lower (a new Sheet is seeded with Rs 6,370); extras pause at 90% of the cap; breakout fund carries over at most Rs 1,000. One month can be overridden in `MONTH_CAP_OVERRIDES`.
+ - Quality: 104 HARD contract checks (53 at the script stage and 29 on the final video of an episode, 8 at the short gate of a standalone Short and 1 at its release gate, after the uploads). A FAIL holds the episode and asks the owner (Rewrite / Approve anyway); a held Short is simply not made; a release row a platform did not keep is a problem memo to Publishing (the Short is public by then). No upload below Breakout Score 80.
+ - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
+ - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 10; Google's voice, engine `gemini`, is the long videos' whole stand-by; a Short waits for its own voice, `voice_el_v4|Darian`).
+@@ -202,7 +202,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
+ | CASEFILES_ON | FALSE | one Case Files countdown a month once enough episodes are archived. v12 V4: PAUSED, not built - it publishes a long video no gate has judged (a lever of D1 whose switching on waits for a tap, the desk's ruling) |
+ | DEEP_TRIAL_ON | FALSE | one long slot a month becomes a ~20-minute Deep Trial (three acts + a Jury Room segment). v12 V4: PAUSED, not built - it comes back only rebuilt (a lever of D1 whose switching on waits for a tap, the desk's ruling) |
+ | PREPROD_ON | TRUE | the writers' room for the next slot runs early (when nobody waits) through Message Batches at half price; production takes the result as written [FALSE = the room runs inside production] |
+-| PAUSED | FALSE | TRUE stops everything |
++| PAUSED | FALSE | TRUE = no new film is started on the schedule and no Short is sent. At the next run (within 30 minutes; about 55 if GitHub is late) long videos of tab Episodes still waiting for their hour are made private. A drawn long film already dated on YouTube still goes public: set it to private in YouTube Studio. Reading, mail and the dashboard go on |
+ | SCENE_FELT_OK | FALSE | The desk's rule of 22 Dec 2026 for the older Shorts, without effect while the stories run (STORY_ON); no program sets it: TRUE once a joined ten-second scene made you feel it. While it is not TRUE no Short of any kind is started or paid for, after your Resume too; Shorts already made are still checked and published |
+ 
+ **Writers' room and show**
+diff --git a/mission_control/MISSION_CONTROL_BUILD_AND_DEPLOY.md b/mission_control/MISSION_CONTROL_BUILD_AND_DEPLOY.md
+index dd792c45..738d390e 100644
+--- a/mission_control/MISSION_CONTROL_BUILD_AND_DEPLOY.md
++++ b/mission_control/MISSION_CONTROL_BUILD_AND_DEPLOY.md
+@@ -3,8 +3,8 @@
+ Prepared 2026-11-07. Companion to `REALITY_ENGINE_v10_LAUNCH_AND_HYPERGROWTH_BRIEF.md` §10. The build chat implements Part A, proves Part B, then babysits Part C with the owner on a phone. Cost: ₹0/month (Cloudflare free plan).
+ 
+ Files in this pack:
+-- `dashboard/mission_control.html` — the page (prototype with demo data; already uses relative API paths; ships unchanged into the repo as `dashboard/mission_control.html`).
+-- `relay/worker.js` — reference Cloudflare Worker: WhatsApp webhook (WP5) + Mission Control routes. Tested 2026-11-07 in Node with WebCrypto: encrypt/decrypt round-trip, tamper rejection, HMAC, PIN hash/verify, session sign/verify, verify handshake, bad-signature 401, owner-only forwarding, encrypted dispatch, PIN enrol/lockout, snapshot/action/thumb routes, wrong-path 404. Deploy it as it is unless the build chat finds a defect; describe any change in the pull request.
++- `mission_control/mission_control.html` — the page (prototype with demo data; already uses relative API paths; ships unchanged into the repo as `mission_control/mission_control.html`).
++- `mission_control/worker.js` — reference Cloudflare Worker: WhatsApp webhook (WP5) + Mission Control routes. Tested 2026-11-07 in Node with WebCrypto: encrypt/decrypt round-trip, tamper rejection, HMAC, PIN hash/verify, session sign/verify, verify handshake, bad-signature 401, owner-only forwarding, encrypted dispatch, PIN enrol/lockout, snapshot/action/thumb routes, wrong-path 404. Deploy it as it is unless the build chat finds a defect; describe any change in the pull request.
+ 
+ **One brain, three remotes.** WhatsApp (WP5), email links (existing) and Mission Control all send the same verbs to the same router (`cli wa_inbound`). Mission Control adds a rich screen: thumbnails side by side, meters, charts, settings.
+ 
+@@ -25,7 +25,7 @@ Files in this pack:
+   - `whatsapp`: the test-number link (`wa.me/<number>`) when WP5 is set up, else "".
+   - Never include secrets, premises not yet released, scripts or critic notes. Titles of **scheduled** episodes are fine (the owner must see them to pick).
+ - `push_snapshot()` → `PUT https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/storage/kv/namespaces/{CF_KV_NAMESPACE_ID}/values/snapshot` with `Authorization: Bearer {CF_KV_TOKEN}`; body = JSON. Then for each open pick: `PUT .../values/thumb:<episode>:<key>` with the 640-px JPEG (≤ 60 KB each; re-encode from Drive `thumb_A/B/C`). Skip thumbs already pushed (`Dash_Pushed` tab or a hash cell).
+-- `push_app()` → `PUT .../values/app_html` with `dashboard/mission_control.html` whenever its SHA-256 differs from Setting `DASH_APP_SHA` (so dashboard updates deploy from the repo, never from the Cloudflare editor).
++- `push_app()` → `PUT .../values/app_html` with `mission_control/mission_control.html` whenever its SHA-256 differs from Setting `DASH_APP_SHA` (so dashboard updates deploy from the repo, never from the Cloudflare editor).
+ - Called from: end of `cli tick` (every 30 min), end of produce/release/learn/preprod jobs, and from the verb router after every handled action (so "Queued" becomes "Done" quickly). Budget: ~70–120 KV writes/day. VERIFY Cloudflare KV free-tier write limit (expected 1,000/day) and keep a daily counter in Settings; above 800 writes, only the tick pushes.
+ - Settings: `DASH_ON` (TRUE), `DASH_PUSH_MIN_INTERVAL_MIN` (10), `DASH_APP_SHA` (auto), `DASH_WRITES_TODAY` (auto). Missing CF secrets → one Setup_Status ❌ row `dashboard_ready`, no crash, no retries every tick (back off 6 h).
+ 
+@@ -36,7 +36,7 @@ Files in this pack:
+ - Owner replies to the page are not possible (one-way GitHub dispatch); the page shows "Queued" and reads the result from the next snapshot. A verb that fails is shown on the card in the next snapshot (`Owner_Actions.answer`).
+ 
+ ### A3. Worker
+-- Commit `relay/worker.js` unchanged (or with recorded fixes). Add `relay/README.md` with the secrets table below. The owner pastes the file into the Cloudflare editor once (Part C); later Worker changes are rare and babysat the same way.
++- Commit `mission_control/worker.js` unchanged (or with recorded fixes). The secrets table is below. The owner pastes the file into the Cloudflare editor once (Part C); later Worker changes are rare and babysat the same way.
+ 
+ ### A4. Secrets and settings
+ | Where | Name | What |
+@@ -77,7 +77,7 @@ Use the §1.2 babysitting format from the master file. Cloudflare's dashboard wo
+ 
+ **C2. KV namespace (2 min).** Workers & Pages → KV → Create namespace → name `re-kv` → Create. Claude reads the namespace ID from the page (it is an ID, not a secret).
+ 
+-**C3. Worker (4 min).** Workers & Pages → Create → Start with Hello World → name `re-relay` → Deploy → Edit code → select all → paste `relay/worker.js` (Claude provides it as a copy-ready block; it is not a secret) → Deploy. Then Settings → Bindings → Add → KV namespace → variable name `RE_KV` → select `re-kv` → Save.
++**C3. Worker (4 min).** Workers & Pages → Create → Start with Hello World → name `re-relay` → Deploy → Edit code → select all → paste `mission_control/worker.js` (Claude provides it as a copy-ready block; it is not a secret) → Deploy. Then Settings → Bindings → Add → KV namespace → variable name `RE_KV` → select `re-kv` → Save.
+ 
+ **C4. Worker secrets (4 min).** Settings → Variables and Secrets → Add, type **Secret**, one at a time: `APP_PATH` and `SESSION_KEY` (Claude generates both and shows them in chat — they are not account credentials; the owner copies them in), `WA_RELAY_KEY` (Claude generates: 32 random bytes, base64), `GH_REPO`, `GH_DISPATCH_TOKEN` (owner generates on GitHub: Settings → Developer settings → Fine-grained tokens → this repo only → Contents: Read and write → 1 year; owner pastes it straight into Cloudflare, never into chat). WhatsApp secrets come later with WP5; leave them unset until then.
+ 
+@@ -104,7 +104,7 @@ Use the §1.2 babysitting format from the master file. Cloudflare's dashboard wo
+ 2. **First PIN:** the Worker answers any signed-out API call with `401 {setup:true}` while no `pin_hash` exists. The page then asks for the PIN twice and enrols it through `api/login`. The prototype called `/api/pin/setup`, a route that does not exist, with a leading slash, so a typo became the PIN.
+ 3. **PIN hashing at 30,000 PBKDF2 iterations** (`PIN_ITERATIONS`), measured at 6.5 ms vs 13.4 ms for 100,000 in Node. The Workers Free plan allows 10 ms CPU per request; going over returns Error 1102. Iterations are stored per hash, so they can be raised later. The secret path, the 5-try lockout and the session cookie carry the rest.
+ 4. **Never demo data when served:** a network error or a missing snapshot used to switch the live app into demo mode, where taps went nowhere. Now it keeps the last real data, shows "No connection / No data yet", and refuses taps ("Your tap was not sent"). Demo data is only used when the file is opened directly.
+-5. **Worker tests:** `relay/test_worker.mjs` (8 tests: handshake, bad signature, owner-only + encrypted forward, first-PIN setup flag, enrol + cookie, lockout, verb regex + encrypted dispatch, thumb route, wrong path, old-hash compatibility). Plus a Python AES-GCM decrypt of a real Worker payload (interop with the pipeline). Run them in Checks: `node --test relay/test_worker.mjs`.
++5. **Worker tests:** `mission_control/test_worker.mjs` (8 tests: handshake, bad signature, owner-only + encrypted forward, first-PIN setup flag, enrol + cookie, lockout, verb regex + encrypted dispatch, thumb route, wrong path, old-hash compatibility). Plus a Python AES-GCM decrypt of a real Worker payload (interop with the pipeline). Run them in Checks: `node --test mission_control/test_worker.mjs`.
+ 
+ ## Amendment v11 (9 Nov 2026): the watchdog clock (Stage A)
+ GitHub's scheduled runs can be hours late or dropped (documented by GitHub). The Worker now has a `scheduled()` handler: every 10 minutes it reads the newest
+diff --git a/mission_control/mission_control.html b/mission_control/mission_control.html
+index f13358e3..63eb4262 100644
+--- a/mission_control/mission_control.html
++++ b/mission_control/mission_control.html
+@@ -488,6 +488,7 @@ nav.tabs button[aria-current="true"] svg { color: var(--accent); }
+     <input class="pin" id="pin2" type="password" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="Repeat PIN" placeholder="Repeat" style="margin-top:8px" hidden>
+     <div class="err" id="pinErr"></div>
+     <button class="btn primary wide" id="pinGo" style="margin-top:8px">Open</button>
++    <p class="small muted" id="pinNote" style="margin-top:8px" hidden>Saving a PIN signs out every phone, this one too, within about a minute.</p>
+   </div>
+ </div>
+ 
+@@ -530,6 +531,15 @@ const API = {
+       return r.ok ? { ok: true, ...j } : { ok: false, error: j.error || ("The relay said " + r.status) };
+     } catch (e) { return { ok: false, error: "No connection. Your words were not sent." }; }
+   },
++  async newPin(pin) {
++    try {
++      const r = await fetch("api/pin", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ next: pin }) });
++      if (r.ok) return { ok: true };
++      const j = await r.json().catch(() => ({}));
++      if (r.status === 404) return { ok: false, error: "Not saved: the dashboard's server is older than this page. Ask your helper to update it." };
++      return { ok: false, again: r.status === 403 || r.status === 401, error: j.error || "The PIN could not be saved." };
++    } catch (e) { return { ok: false, error: "No connection." }; }
++  },
+   async setupPin(pin) { const r = await this.login(pin); return r.ok ? r : { ok: false, error: r.error || "The PIN could not be saved." }; },
+   async login(pin) {
+     try {
+@@ -649,7 +659,7 @@ function status() {           // ONE word for the whole business: PROBLEM, PAUSE
+   if (al.length) return { k: "bad", word: "PROBLEM", icon: "alert", line: (al[0].name ? al[0].name + (al.length > 1 ? " and " + (al.length - 1) + " more" : "") : plural(al.length, "alarm") + " open") + " - read " + (al.length > 1 ? "them" : "it") + " below." };
+   if (empty.length) return { k: "bad", word: "PROBLEM", icon: "alert", line: `${empty[0].name} has no money left: new videos wait until you recharge it.` };
+   if (hs.k === "bad") return { k: "bad", word: "PROBLEM", icon: "alert", line: "A run of the pipeline failed. Health, under More, says which." };
+-  if (e.status === "paused") return { k: "paused", word: "PAUSED", icon: "pause", line: "Nothing new is made or released until you resume." };
++  if (e.status === "paused") return { k: "paused", word: "PAUSED", icon: "pause", line: "No new film is started until you resume. A film already dated on YouTube may still go public." };
+   if (!S.engine) return { k: "none", word: "NO DATA", icon: "dash", line: "The pipeline has not sent its state yet." };
+   if (needs && needs.length) return { k: "needs", word: "NEEDS YOU", icon: "bell", line: "First: " + needs[0].title + (needs.length > 1 ? " (and " + (needs.length - 1) + " more below)" : "") };      // the same list as below, its first card by name
+   const n = needs ? 0 : open + low.length;
+@@ -958,7 +968,7 @@ function homeHealth() {      // JOB 23: Home shows health only when it is NOT a
+   if (hs.k === "ok" && !paused) return "";
+   return `<div class="blk"><div class="card status" id="home-health">
+     ${hs.k === "ok" ? "" : `<p class="fact"><i class="light ${hs.light}" aria-hidden="true"></i><span>${esc(hs.line)}</span> <span class="tag ${hs.cls}">${hs.tag}</span></p>`}
+-    ${paused ? `<p class="fact">Paused: nothing new is made or released until you resume.</p>` : ""}
++    ${paused ? `<p class="fact">Paused: no new film is started. A film already dated on YouTube may still go public.</p>` : ""}
+     <button class="lrow" data-go="settled" data-anchor="status"><span class="lt"><b>Health and controls</b><small>${paused ? "Resume is here" : "Which run, and what was read"}</small></span>${ICON.right}</button></div></div>`;
+ }
+ function partHome() {
+@@ -1135,10 +1145,12 @@ function controlsCard() {
+       <button class="toggle" role="switch" aria-checked="${!!(S.program || {})[key]}" data-toggle="${esc(key)}" data-box="program" aria-label="${esc(label)}"></button></div>`;      // his two Partner Program switches; their state is S.program
+   return `<div class="sec-head"><h2>Controls</h2><span>safe defaults always on</span></div>
+     <div class="card">
+-      <div class="switch-row"><p>${paused ? "The pipeline is paused" : "The pipeline is running"}<small>${paused ? "Scheduled videos are held until you resume." : "Pausing holds new videos and anything not yet released."}</small></p>
++      <div class="switch-row"><p>${paused ? "The pipeline is paused" : "The pipeline is running"}<small>${paused ? "No new film is started until you resume. A drawn long film already dated on YouTube still goes public." : "No new film is started. At the next run (within 30 minutes, 55 if GitHub is late) long videos waiting for their hour are made private. A drawn long film already dated on YouTube still goes public."}</small></p>
+         <button class="btn ${paused ? "good" : "bad"}" data-pause="${paused ? "RESUME" : "PAUSE"}">${paused ? "Resume" : "Pause"}</button></div>
+       <div class="switch-row"><p>${on("wa_answers") ? "WhatsApp answers are on" : "WhatsApp answers are stopped"}<small>${on("wa_answers") ? "Anyone holding your phone can tap WhatsApp buttons that spend money or post." : "Messages from WhatsApp are read but not obeyed. Only this tap, after your PIN, turns them back on."}</small></p>
+         <button class="btn ${on("wa_answers") ? "bad" : "good"}" data-waphone="${on("wa_answers") ? "WALOST" : "WABACK"}">${on("wa_answers") ? "My phone is lost: stop WhatsApp" : "Turn WhatsApp answers back on"}</button></div>
++      <div class="switch-row"><p>Dashboard PIN<small>Lost a phone? A new PIN signs out every phone.</small></p>
++        <button class="btn ghost" data-newpin="1">New PIN</button></div>
+       ${"localizations" in st ? tg("localizations", "Titles in 6 languages", "Spanish, Portuguese, Hindi, German, French, Indonesian.") : ""}
+       ${"visual_lab" in st ? tg("visual_lab", "Visual lab", "New picture styles are tried on a few videos and judged by the numbers.") : ""}
+       ${"facts_watch" in st ? tg("facts_watch", "Platform watch", "YouTube's and the providers' pages are read each week for changes.") : ""}
+@@ -1411,11 +1423,12 @@ document.addEventListener("click", async ev => {
+   }
+   if (t.dataset.pause) {
+     const p = t.dataset.pause === "PAUSE";
+-    const okc = await confirmSheet(p ? "Pause the pipeline?" : "Resume the pipeline?", p ? "New videos stop and anything not yet released is held. Nothing is deleted." : "Held videos are rescheduled and making restarts within 30 minutes.", p ? "Pause" : "Resume");
++    const okc = await confirmSheet(p ? "Pause the pipeline?" : "Resume the pipeline?", p ? "No new film is started. At the next run (within 30 minutes, 55 if GitHub is late) long videos waiting for their hour are made private. A drawn long film already dated on YouTube still goes public: make it private in YouTube Studio. Nothing is deleted." : "Held videos are rescheduled and making restarts within 30 minutes.", p ? "Pause" : "Resume");
+     if (!okc) return;
+     if (await send(t.dataset.pause, p ? "Paused" : "Resumed")) { S.engine.status = p ? "paused" : "running"; render(); }
+     return;
+   }
++  if (t.dataset.newpin) return askNewPin();
+   if (t.dataset.waphone) {
+     const p = t.dataset.waphone === "WALOST";
+     if (p && !(await confirmSheet("Stop WhatsApp answers?", "Messages from WhatsApp will be read but not obeyed, whatever they say or tap. Only a tap here, after your PIN, turns them back on. Videos, mail and this dashboard go on as before.", "Stop WhatsApp answers"))) return;
+@@ -1453,9 +1466,12 @@ $("#themeBtn").addEventListener("click", () => {
+ try { const t = localStorage.getItem("theme"); if (t === "dark" || t === "light") setTheme(t); } catch (e) {}
+ 
+ /* ------------------------------------------------------------------ lock screen */
+-let setupMode = false;
++let setupMode = false, newStep = "";
++function askNewPin() {      // his own change of the PIN: first the PIN in force, then the new one twice
++  showLock(); newStep = "old"; $("#lockTitle").textContent = "New PIN"; $("#lockText").textContent = "First type the PIN you use now. Changed your mind? Reload the page.";
++}
+ function showLock(setup) {
+-  setupMode = !!setup;
++  setupMode = !!setup; newStep = ""; $("#pinNote").hidden = !setupMode;
+   $("#lockTitle").textContent = setupMode ? "Create your PIN" : "Locked";
+   $("#lockText").textContent = setupMode ? "Choose 6 digits you will remember. The page asks for them again about once a month." : "Enter your 6-digit PIN to open your dashboard.";
+   $("#pin2").hidden = !setupMode; $("#pinGo").textContent = setupMode ? "Save PIN" : "Open";
+@@ -1466,8 +1482,14 @@ $("#pinGo").addEventListener("click", async () => {
+   if (pin.length !== 6) { $("#pinErr").textContent = "The PIN has 6 digits."; return; }
+   if (setupMode && pin !== pin2) { $("#pinErr").textContent = "The two PINs are different."; return; }
+   $("#pinErr").textContent = "";
+-  const r = setupMode ? await API.setupPin(pin) : await API.login(pin);
+-  if (r.ok) { $("#lock").classList.remove("on"); $("#pin").value = $("#pin2").value = ""; load(true); }
++  const step = newStep, r = step === "new" ? await API.newPin(pin) : setupMode ? await API.setupPin(pin) : await API.login(pin);
++  if (step && (r.ok || r.again)) {
++    $("#pin").value = $("#pin2").value = "";
++    if (step === "old") { showLock(true); newStep = "new"; $("#lockTitle").textContent = "New PIN"; $("#lockText").textContent = "Now type the new PIN twice."; }
++    else if (r.ok) { showLock(); $("#lockText").textContent = "Saved. Every phone is signed out. Type your new PIN."; }
++    else { askNewPin(); $("#pinErr").textContent = r.error; }
++  }
++  else if (r.ok) { $("#lock").classList.remove("on"); $("#pin").value = $("#pin2").value = ""; load(true); }
+   else $("#pinErr").textContent = r.error;
+ });
+ $("#pin").addEventListener("keydown", e => { if (e.key === "Enter") $("#pinGo").click(); });
+diff --git a/mission_control/test_worker.mjs b/mission_control/test_worker.mjs
+index d4754ada..6d03f717 100644
+--- a/mission_control/test_worker.mjs
++++ b/mission_control/test_worker.mjs
+@@ -316,3 +316,31 @@ test("a road that is shut hides no other; with every road shut the next look tri
+   c = await clockAt({ okH: 4, letter: false });
+   try { await c.look(); assert.equal(c.out.length, 0); assert.equal((await c.status()).ok, "2026-12-24T08:00:00.000Z"); } finally { c.done(); }
+ });
++// M9b: a lost phone - a new PIN ends every login at once, and only a phone where the PIN was just typed may set it
++test("M9b: a new PIN ends every login, this phone's too; the old PIN is dead and the new one opens", async () => {
++  const e = env(); await e.RE_KV.put("snapshot", JSON.stringify({ generated_at: "x", acks: [] }));
++  const stored = await pinHash("123456"); await e.RE_KV.put("pin_hash", stored);
++  const lost = "re_s=" + await signSession(e.SESSION_KEY, 29, await sessionK(e.SESSION_KEY, stored));     // a phone signed in a day ago
++  const snap = c => worker.fetch(req(root(e) + "/api/snapshot", { headers: { cookie: c } }), e);
++  let r = await worker.fetch(post(root(e) + "/api/pin", { next: "654321" }, { cookie: lost }), e);
++  assert.equal(r.status, 403); assert.equal(e.RE_KV.m.get("pin_hash"), stored);       // the old PIN was not typed just now: nothing changes
++  r = await worker.fetch(post(root(e) + "/api/login", { pin: "123456" }), e);
++  const mine = r.headers.get("set-cookie").split(";")[0];
++  r = await worker.fetch(post(root(e) + "/api/pin", { next: "654321" }, { cookie: mine }), e);
++  assert.equal(r.status, 200); assert.match(r.headers.get("set-cookie"), /re_s=;.*Max-Age=0/);
++  for (const c of [lost, mine]) { r = await snap(c); assert.equal(r.status, 401); assert.equal((await r.json()).setup, undefined); }
++  assert.equal((await worker.fetch(post(root(e) + "/api/login", { pin: "123456" }), e)).status, 401);
++  r = await worker.fetch(post(root(e) + "/api/login", { pin: "654321" }), e);
++  assert.equal(r.status, 200); assert.equal((await snap(r.headers.get("set-cookie").split(";")[0])).status, 200);
++});
++test("M9b: a new PIN needs a login and six digits", async () => {
++  const e = env();
++  const stored = await pinHash("123456"); await e.RE_KV.put("pin_hash", stored);
++  let r = await worker.fetch(post(root(e) + "/api/pin", { next: "654321" }), e);
++  assert.equal(r.status, 401);
++  const c = (await worker.fetch(post(root(e) + "/api/login", { pin: "123456" }), e)).headers.get("set-cookie").split(";")[0];
++  for (const next of ["12345", "1234567", "", "abcdef"]) {
++    r = await worker.fetch(post(root(e) + "/api/pin", { next }, { cookie: c }), e); assert.equal(r.status, 400, next);
++  }
++  assert.equal(e.RE_KV.m.get("pin_hash"), stored);
++});
+diff --git a/mission_control/worker.js b/mission_control/worker.js
+index 2eb9c83f..ab5afd26 100644
+--- a/mission_control/worker.js
++++ b/mission_control/worker.js
+@@ -10,6 +10,7 @@
+  *                                            (any signed-out API call answers 401 {setup:true} while no PIN exists, so the page asks for it twice)
+  *                                            20 misses from all addresses together lock every address for 15 minutes; the login cookie
+  *                                            is bound to the PIN hash: deleting KV key "pin_hash" ends every session, the next login sets a new PIN
++ *        POST /app/<APP_PATH>/api/pin       {next}  a new PIN, only within 5 minutes of typing the old one; every session ends with it, this one too
+  *        GET  /app/<APP_PATH>/api/snapshot  the latest snapshot JSON (KV key "snapshot")
+  *        GET  /app/<APP_PATH>/api/thumb/<episode>/<A|B|C>   a thumbnail preview (KV key "thumb:<episode>:<key>"; a long video's EP id, a draft, a Short's SH or BRK id)
+  *        POST /app/<APP_PATH>/api/action    {verb}  encrypted and forwarded to GitHub as repository_dispatch "dash_action"
+@@ -239,6 +240,7 @@ async function app(req, env, url, root) {
+     const enrolled = !!pinStored;                                 // fix 2026-11-07: tell the page to run the two-entry PIN setup
+     return json(enrolled ? { error: "Signed out" } : { error: "Create your PIN", setup: true }, 401);
+   }
++  if (rel === "/api/pin" && req.method === "POST") return newPin(req, env, root);
+   if (rel === "/api/snapshot" && req.method === "GET") {
+     const snap = await env.RE_KV.get("snapshot");
+     return snap ? new Response(snap, { headers: { ...secHeaders, "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } })
+@@ -295,6 +297,17 @@ async function login(req, env, root) {
+   return json({ ok: true }, 200, { "set-cookie": `re_s=${token}; Path=${root}; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000` });
+ }
+ 
++const FRESH_MS = 5 * 60e3;
++async function newPin(req, env, root) {      // the cookie is signed for 30 days, so its end says when the PIN was typed: a phone that is only still signed in cannot set one
++  let body; try { body = await req.json(); } catch (e) { return json({ error: "Bad request" }, 400); }
++  const next = String(body?.next || "").replace(/\D/g, "");
++  if (next.length !== 6) return json({ error: "The PIN has 6 digits." }, 400);
++  const signed = JSON.parse(td.decode(fromB64(cookieToken(req, "re_s").split(".")[0])));      // the session gate has verified it
++  if (!(signed.exp > Date.now() + 30 * 86400e3 - FRESH_MS)) return json({ error: "Type your old PIN again." }, 403);
++  await env.RE_KV.put("pin_hash", await pinHash(next));       // every token is bound to the hash in force (sessionK): all of them end here
++  return json({ ok: true }, 200, { "set-cookie": `re_s=; Path=${root}; HttpOnly; Secure; SameSite=Strict; Max-Age=0` });
++}
++
+ /* ---------------------------------------------------------------- router */
+ export default {
+   async scheduled(event, env, ctx) { ctx.waitUntil(watchdog(env)); },      // v11: Cloudflare Cron Trigger "*/10 * * * *"
+diff --git a/tests/test_docs_current.py b/tests/test_docs_current.py
+index 66032753..e90eb73d 100644
+--- a/tests/test_docs_current.py
++++ b/tests/test_docs_current.py
+@@ -169,7 +169,7 @@ def test_rehearsal_and_build_prompt_carry_the_check():
+ # ---------------------------------------------------------------- CLAUDE.md, concept, archive
+ def test_claude_md_points_only_at_current_docs():
+     t = open(os.path.join(ROOT, "CLAUDE.md"), encoding="utf-8").read()
+-    for must in ("docs/CURRENT/SYSTEM.md", "docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md", "docs/CURRENT/ENFORCEMENT_MATRIX.md", "Rs 5,000", "integration checklist",
++    for must in ("docs/CURRENT/SYSTEM.md", "docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md", "docs/CURRENT/ENFORCEMENT_MATRIX.md", "BUDGET_CEILING_INR", "integration checklist",
+                  "plan_guard", "gen_docs", "rehearsal", "Merge", "never follow"): assert must in t, must
+     assert len(t.splitlines()) <= TRU.CLAUDE_MD_MAX_LINES
+ 
+diff --git a/tests/test_help_pages.py b/tests/test_help_pages.py
+index 8f22d6e0..2567d49c 100644
+--- a/tests/test_help_pages.py
++++ b/tests/test_help_pages.py
+@@ -74,7 +74,7 @@ def _faults(text):
+         if (m := re.fullmatch(r"python -m whatifs\.cli (\w+)", name)) and m.group(1) in cli: continue
+         bad.append(f"`{name}` is no cell, tab, secret or file")
+     bad += [f"unmarked name after {m.group(1)!r}: {m.group(0) + prose[m.end():m.end() + 25]!r}"
+-            for m in re.finditer(r"\b([Tt]ap|[Pp]ress|[Cc]hoose|[Ww]orkflow|[Cc]ell|[Tt]ab)\s+(?!\s|\*\*|`)", prose)]
++            for m in re.finditer(r"\b([Tt]ap|[Tt]ouch|[Pp]ress|[Cc]hoose|[Ww]orkflow|[Cc]ell|[Tt]ab)\s+(?!\s|\*\*|`)", prose)]
+     for block in re.findall(r"(?s)```.*?```", text):
+         bad += [f"no command `cli {c}`" for c in re.findall(r"whatifs\.cli (\w+)", block) if c not in cli]
+         bad += [f"no file {p}" for p in re.findall(r"(?:tools|tests|mission_control|whatifs)/[\w./-]+\.\w+", block)
+diff --git a/tests/test_m9b.py b/tests/test_m9b.py
+new file mode 100644
+index 00000000..f1da4d2d
+--- /dev/null
++++ b/tests/test_m9b.py
+@@ -0,0 +1,141 @@
++"""M9b: a lost phone, what a pause really does, the true place of the money ceiling, the dashboard paper's paths, and one card for an upload
++YouTube refuses for a reason nothing else tells him. See docs/CURRENT/SYSTEM.md."""
++import datetime as dt, json, os, re
++import pytest
++from whatifs import core, cellmoves, manage, notify, publish as PUB
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++CEILING = "The ceiling stands in the Sheet, cell `BUDGET_CEILING_INR`"
++SAID = "Open YouTube Studio on your phone, it says what it needs."
++
++
++def _read(rel):
++    with open(os.path.join(ROOT, *rel.split("/")), encoding="utf-8") as f: return f.read()
++
++def _day(n, hour=6): return dt.datetime(2027, 1, n, hour, 0, tzinfo=dt.timezone.utc)
++
++
++# ---------------------------------------------------------------- 1. the lost phone, on the page
++def test_the_page_offers_a_new_pin_and_says_what_it_does():
++    page = _read("mission_control/mission_control.html")
++    assert ">New PIN</button>" in page and 'fetch("api/pin"' in page
++    note = re.search(r'id="pinNote"[^>]*>([^<]+)<', page)
++    assert note and "signs out every phone" in note.group(1)
++    owner = _read("docs/CURRENT/OWNER_HELP.md")
++    parts = re.split(r"(?m)^## ", owner)
++    assert "**New PIN**" in parts[1] and "every phone" in parts[1].lower() and "every phone" in parts[4].lower()
++
++
++# ---------------------------------------------------------------- 2. what a pause really does
++def test_a_pause_holds_the_long_videos_of_the_plan_and_not_a_film_youtube_already_has_a_date_for(monkeypatch):
++    """The words of the cell and of the page say this, so it is pinned: hold_scheduled reads tab Episodes; a drawn long film stands on tab Specials."""
++    asked = []
++    monkeypatch.setattr(PUB, "yt_set_privacy", lambda vid, p: asked.append(vid) or True)
++    soon = core.iso(core.now_utc() + dt.timedelta(hours=5))
++    core.store().append("Episodes", [{"episode_id": "EP1", "status": "SCHEDULED", "yt_id": "plan1", "slot_et": soon}])
++    core.store().append("Specials", [{"id": "SF1", "kind": "setfilm", "status": "POSTED", "yt_id": "drawn1"}])
++    assert manage.hold_scheduled("paused") == 1 and asked == ["plan1"]
++
++def test_the_cell_and_the_page_say_what_a_pause_does_and_when():
++    note = core.DEFAULTS["PAUSED"][1]
++    assert "stops everything" not in note
++    for word in ("next run", "30 minutes", "55", "already dated on YouTube"): assert word in note, word
++    worker = _read("mission_control/worker.js")
++    assert "env.WATCHDOG_STALE_MIN || 45" in worker and "7,37 * * * *" in _read(".github/workflows/pipeline.yml")      # the 30 and the 55 (45 + the outside clock's 10)
++    page = _read("mission_control/mission_control.html")
++    for old in ("anything not yet released", "Nothing new is made or released until you resume", "nothing new is made or released until you resume"):
++        assert old not in page, old
++    assert page.count("already dated on YouTube") >= 4 and "55 if GitHub is late" in page
++
++def test_the_true_note_reaches_his_sheet_and_leaves_his_own_words_alone():
++    st = core.store()
++    st.append("Settings", [{"key": "PAUSED", "value": "FALSE", "note": "TRUE stops everything"}])
++    cellmoves.true_notes(st)
++    row = next(r for r in st.rows("Settings") if r["key"] == "PAUSED")
++    assert row["note"] == core.DEFAULTS["PAUSED"][1] and row["value"] == "FALSE"
++    st.update("Settings", "key", "PAUSED", {"note": "my own note"})
++    cellmoves.true_notes(st)
++    assert next(r for r in st.rows("Settings") if r["key"] == "PAUSED")["note"] == "my own note"
++    assert "true_notes(st)" in _read("whatifs/cellmoves.py").split("def first_job")[1]
++
++
++# ---------------------------------------------------------------- 3. money, 4. paths
++def test_claude_md_and_system_md_say_where_the_ceiling_stands():
++    assert CEILING in _read("CLAUDE.md") and CEILING in _read("docs/CURRENT/SYSTEM.md")
++    assert "Rs 5,000" not in _read("CLAUDE.md")
++    line = next(ln for ln in _read("docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md").splitlines() if "Rs 5,000/month all-in" in ln)
++    assert "replaced" in line, line
++
++def test_the_dashboard_paper_names_only_paths_that_exist():
++    doc = _read("mission_control/MISSION_CONTROL_BUILD_AND_DEPLOY.md")
++    assert not re.findall(r"(?<![\w/])(?:relay|dashboard)/[\w.]*", doc)
++    named = re.findall(r"mission_control/[\w./-]+\.\w+", doc)
++    assert named and all(os.path.isfile(os.path.join(ROOT, *p.split("/"))) for p in named), named
++
++
++# ---------------------------------------------------------------- 5. an upload YouTube refuses
++class _Reply:
++    def __init__(self, code, body=None, headers=None):
++        self.status_code, self.body, self.headers = code, body or {}, headers or {}; self.text = json.dumps(self.body)
++    def json(self): return self.body
++
++def _no(code, reason, words): return _Reply(code, {"error": {"code": code, "message": words, "errors": [{"reason": reason, "message": words}]}})
++
++def _youtube(monkeypatch, start, put=None):
++    """The real upload road (not the offline stand-in) against a made-up YouTube. -> the list of requests sent."""
++    sent = []
++    monkeypatch.setattr(PUB, "FAKE", False)
++    monkeypatch.setattr(PUB, "gheaders", lambda *a, **k: {"Authorization": "none"})
++    monkeypatch.setattr(core.time, "sleep", lambda s: None)
++    monkeypatch.setattr(PUB.requests, "post", lambda *a, **k: sent.append("start") or start)
++    monkeypatch.setattr(PUB.requests, "put", lambda *a, **k: sent.append("chunk") or put)
++    return sent
++
++def _send(tmp_path, now):
++    path = tmp_path / "film.mp4"; path.write_bytes(b"0" * 10)
++    return PUB.yt_upload(str(path), "A title", "Words.", [], guard=False, ledger=False, verify=False, hd_gate=False, now=now)
++
++def _cards(): return [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == "pipeline_stop|yt_refused"]
++
++PROOF = "Verify your identity to keep uploading. <a href='https://example.invalid'>Learn more</a>"
++
++def test_a_refusal_on_two_upload_days_in_a_row_is_one_card_in_youtubes_words(monkeypatch, tmp_path, setting):
++    setting("TWO_SCREENS_ON", "TRUE")
++    sent = _youtube(monkeypatch, _no(403, "forbidden", PROOF))
++    for when in (_day(5, 6), _day(5, 9)):
++        with pytest.raises(RuntimeError): _send(tmp_path, when)
++    assert _cards() == []
++    for when in (_day(6), _day(6, 9), _day(8)):
++        before = len(sent)
++        with pytest.raises(RuntimeError): _send(tmp_path, when)
++        assert len(sent) > before      # the card stops nothing: the upload is still tried
++    card = _cards()
++    assert len(card) == 1 and card[0]["kind"] == "pipeline_stop"
++    text = card[0]["text"]
++    assert SAID in text and "Verify your identity to keep uploading." in text and "forbidden" in text and "<" not in text and len(text) <= 300, text
++    assert not manage.paused()
++
++def test_an_upload_youtube_takes_ends_the_count_and_closes_the_card(monkeypatch, tmp_path):
++    _youtube(monkeypatch, _no(401, "youtubeSignupRequired", "Unauthorized"))
++    for n in (5, 6):
++        with pytest.raises(RuntimeError): _send(tmp_path, _day(n))
++    assert [r["status"] for r in _cards()] == ["OPEN"]
++    _youtube(monkeypatch, _Reply(200, headers={"Location": "https://upload.invalid/1"}), put=_Reply(200, {"id": "vid1"}))
++    assert _send(tmp_path, _day(7)) == "vid1"
++    assert [r["status"] for r in _cards()] != ["OPEN"] and not core.S("YT_REFUSED_ON")
++
++@pytest.mark.parametrize("reply", [_no(403, "quotaExceeded", "The quota is used up."), _no(503, "backendError", "Try later."), _no(429, "rateLimitExceeded", "Slow down.")])
++def test_a_known_or_passing_answer_is_not_counted(monkeypatch, tmp_path, reply):
++    _youtube(monkeypatch, reply)
++    for n in (5, 6, 7):
++        with pytest.raises(RuntimeError): _send(tmp_path, _day(n))
++    assert _cards() == [] and not core.S("YT_REFUSED_ON")
++
++def test_the_upload_limit_and_a_refused_piece_of_the_file_are_counted(monkeypatch, tmp_path):
++    from whatifs import drift as DR
++    _youtube(monkeypatch, _no(400, "uploadLimitExceeded", "The user has exceeded the number of videos they may upload."))
++    with pytest.raises(DR.QuotaHeld): _send(tmp_path, _day(5))
++    assert core.S("YT_REFUSED_ON") == "2027-01-05"
++    _youtube(monkeypatch, _Reply(200, headers={"Location": "https://upload.invalid/1"}), put=_no(403, "forbidden", "This channel may not upload."))
++    with pytest.raises(RuntimeError): _send(tmp_path, _day(9))
++    assert len(_cards()) == 1 and "This channel may not upload." in _cards()[0]["text"]
+diff --git a/tools/gen_docs.py b/tools/gen_docs.py
+index c51f1c4d..a31cc471 100644
+--- a/tools/gen_docs.py
++++ b/tools/gen_docs.py
+@@ -291,7 +291,7 @@ def _render():
+     A("")
+     A("## 1. Facts (read from the code)")
+     A(f"- Channel: its name is the cell `CHANNEL_NAME` (brand Reality Engine). Concept: `docs/CURRENT/CONCEPT.md`. Owner requirements: `docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md`.")
+-    A(f"- Money: Rs 20,000 a month for everything (his items 814 and 830, 18 Dec 2026), Rs 13,500 of it the pipeline's from January 2027 and the rest his (item 1414); every screen says it part by part "
++    A(f"- Money: The ceiling stands in the Sheet, cell `BUDGET_CEILING_INR` (AI and services in a month). Rs 20,000 a month for everything (his items 814 and 830, 18 Dec 2026), Rs 13,500 of it the pipeline's from January 2027 and the rest his (item 1414); every screen says it part by part "
+       f"from `whatifs/allin.py` `month_parts`. Until his tap Set Rs 20,000/month the cap cells for AI and services (`BUDGET_CEILING_INR`) stand lower (a new Sheet is seeded with Rs {int(float(val('BUDGET_CEILING_INR'))):,}); extras pause at {val('BUDGET_GUARD_PCT')}% of the cap; "
+       f"breakout fund carries over at most Rs {int(float(val('BREAKOUT_FUND_CAP_INR'))):,}. One month can be overridden in `MONTH_CAP_OVERRIDES`.")
+     short = [f for f in CON.FEATURES if f[1] == "short"]; rel = [f for f in CON.FEATURES if f[1] == "release"]
+diff --git a/whatifs/cellmoves.py b/whatifs/cellmoves.py
+index 96768a40..3b7cbeac 100644
+--- a/whatifs/cellmoves.py
++++ b/whatifs/cellmoves.py
+@@ -24,6 +24,14 @@ def new_rows(st):
+     if new: st.append("Settings", new); settings(refresh=True); log(f"{len(new)} new setting(s) have their row in the Sheet, the first is {new[0]['key']}")
+     return len(new)
+ 
++OLD_NOTES = {"PAUSED": "TRUE stops everything"}      # M9b: a note of his Sheet that was never true
++
++def true_notes(st):
++    """A cell whose note still is the untrue one gets today's; its value and any note of his own stay."""
++    for r in st.rows("Settings"):
++        k = r.get("key")
++        if k in OLD_NOTES and str(r.get("note") or "") == OLD_NOTES[k]: st.update("Settings", "key", k, {"note": DEFAULTS[k][1]})
++
+ def first_job(cmd):
+     """Asked at the start of every job (cli.main), paused or not. Works once for one merged version of the code: CELLS_AT keeps "version|run", written before the work and read back, so two jobs that
+     start together do not both do it. Never raises: the daily job does the moves in any case."""
+@@ -36,5 +44,5 @@ def first_job(cmd):
+         try:      # the new tabs and columns first: every tab has to stand before a film, a row or a card is written into it (24 Dec 2026)
+             if did := st.fit_tabs(): log(f"{len(did)} tab(s) of the Sheet were made or widened: {', '.join(did)[:300]}")
+         except Exception as e: set_setting("CELLS_AT", ""); log(f"the new tabs did not reach the Sheet at this start, the next job tries again: {scrub(e)[:160]}", "WARN")
+-        moves(st); new_rows(st); return True
++        moves(st); new_rows(st); true_notes(st); return True
+     except Exception as e: log(f"the new settings did not reach the Sheet at this start: {scrub(e)[:160]}", "WARN"); return False
+diff --git a/whatifs/core.py b/whatifs/core.py
+index afe77b27..65830907 100644
+--- a/whatifs/core.py
++++ b/whatifs/core.py
+@@ -642,7 +642,7 @@ def store():
+ # ---------------- settings ----------------
+ DEFAULTS = {
+  # schedule
+- "PAUSED": ("FALSE", "TRUE stops everything"),
++ "PAUSED": ("FALSE", "TRUE = no new film is started on the schedule and no Short is sent. At the next run (within 30 minutes; about 55 if GitHub is late) long videos of tab Episodes still waiting for their hour are made private. A drawn long film already dated on YouTube still goes public: set it to private in YouTube Studio. Reading, mail and the dashboard go on"),
+  "PAUSED_UNTIL": ("", "auto-set by Guardian"),
+  "SCENE_FELT_OK": ("FALSE", "The desk's rule of 22 Dec 2026 for the older Shorts, without effect while the stories run (STORY_ON); no program sets it: TRUE once a joined ten-second scene made you feel it. While it is not TRUE no Short of any kind is started or paid for, after your Resume too; Shorts already made are still checked and published"),
+  "RESUMED_AT": ("", "auto - K2: when his last Resume ended a pause; Shorts held or crashed before it no longer count toward the 72-hour stop (shorts2.cadence)"),
+@@ -1469,6 +1469,7 @@ DEFAULTS = {
+  "SHOWN_LOOKED": ("{}", "auto - shown.look: when YouTube was asked last, the calls of the day, and what it said of each of our newest films"),
+  "OWN_FILMS_LOOK_ON": ("TRUE", "The open rows, row 11 (23 Dec 2026): TRUE = the daily job reads YouTube's own record of our public films and of the channel (free), paused or not: a film refused, gone, private, blocked or for adults only = one card; a closed channel = nothing paid is started and an alarm that needs no Google. A copyright claim that blocks nothing cannot be read by any free call. FALSE = only the strategy review looks, as before"),
+  "CHANNEL_SHUT_AT": ("", "auto - row 11: written by code when YouTube says that our channel is closed or suspended, 'when|what it said|the last alarm'; while it is set nothing paid is started. It empties by itself at the first daily look that finds the channel again"),
++ "YT_REFUSED_ON": ("", "auto - the day (India) of the first upload YouTube refused since the last one it took; a refusal on a later day sends one card with YouTube's words; an accepted upload empties it"),
+  "RISK_GONE_WAIT_H": ("12", "v12 V4 (platform_flag): a video gone from YouTube that he does not say he deleted closes the uploads after this many hours (silence is the safe thing)"),
+  "RISK_SIM_N": ("4", "v12 V4 (repetition): the newest scripts whose likeness to the ten before each is watched"),
+  "RISK_SIMILAR_PCT": ("80", "v12 V4 (repetition): fires when the median likeness reaches this percent of SCRIPT_SIMILARITY_MAX (the scripts converge before one is held)"),
+diff --git a/whatifs/publish.py b/whatifs/publish.py
+index af238dcc..f0f83d55 100644
+--- a/whatifs/publish.py
++++ b/whatifs/publish.py
+@@ -535,6 +535,34 @@ def story_waits():
+             "the word channel (that run mails you its links whole by e-mail), pick the new channel, save the key you get by mail as the secret G_REFRESH_YT, then run Setup. The Short goes out by itself after that.", default="the Shorts wait; nothing goes to the old channel", dedupe_key="pipeline_stop|channel_unmarked")
+     return "the key of our new channel is missing"
+ 
++REFUSED_KEY = "pipeline_stop|yt_refused"
++
++def _yt_said_no(r, now=None):
++    """M9b: YouTube said no to an upload and no other card tells why. Refused on two days on which an upload was tried, none taken between (cell YT_REFUSED_ON: the first day; an accepted upload empties it) = ONE card in YouTube's own words.
++    A record and a card only: it stops no film. Never raises."""
++    try:
++        if not 400 <= r.status_code < 500 or r.status_code in (408, 429) or "quotaExceeded" in r.text: return      # these pass by themselves; a used-up quota has its own card
++        from whatifs import notify as NT
++        from whatifs.core import set_setting
++        day = (now or now_utc()).astimezone(NT.IST).date().isoformat(); first = str(S("YT_REFUSED_ON") or "")
++        if not first: set_setting("YT_REFUSED_ON", day)
++        if not first or first >= day: return
++        try: err = r.json().get("error") or {}; one = (err.get("errors") or [{}])[0]; words, why = err.get("message") or one.get("message") or "", one.get("reason") or err.get("status") or ""
++        except Exception: words, why = r.text, ""
++        words = " ".join(re.sub(r"<[^>]*>|[<>]", " ", scrub(words)).split())[:120]
++        NT.send("pipeline_stop", f"YouTube refused our uploads on two days and took none between. Open YouTube Studio on your phone, it says what it needs. Its words: \"{words}\" ({str(why)[:30]} {r.status_code}).",
++                tier="now", urgent=True, default="each new upload is still tried", dedupe_key=REFUSED_KEY)
++    except Exception as e: log(f"the refused upload was not counted: {scrub(e)[:120]}", "WARN")
++
++def _yt_took():
++    """YouTube took an upload: the count of refused days ends and its card closes. Never raises."""
++    try:
++        if not S("YT_REFUSED_ON"): return
++        from whatifs import notify as NT
++        from whatifs.core import set_setting
++        set_setting("YT_REFUSED_ON", ""); NT.close_key(REFUSED_KEY, "YouTube takes our uploads again")
++    except Exception as e: log(f"the refused upload's count was not ended: {scrub(e)[:120]}", "WARN")
++
+ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True, category=None, guard=True):
+     """privacy: v9.3.1 explicit privacy (e.g. 'private' for the upload check); default = private when scheduled, else public.
+     verify: v9.3.1 (L2) read the upload back (lock detector + AI-label read-back).
+@@ -595,6 +623,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
+                 _yt_count("upload", "upload")
+                 r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body) + quiet, headers=h, json=body, timeout=60)
+             _yt_seen(r, "upload", now)      # v12 DRIFT S7 step 22
++            if r.status_code >= 400: _yt_said_no(r, now)
+             if "uploadLimitExceeded" in r.text: raise DR.QuotaHeld("YouTube takes no more uploads from this channel for now (a young channel may send fewer a day) - the upload waits")      # 24 Dec 2026
+             if r.status_code >= 400: raise RuntimeError(f"YouTube start {r.status_code}: {r.text[:400]}")
+             at = r.headers["Location"]; session.update(row=_ledger_open("short" if short else "long", fsha, script_sha, size, at, now) if led else "", loc=at)      # on record before the first byte
+@@ -615,6 +644,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
+                     try: return rr.json()["id"]
+                     except Exception: raise UploadIdLost("YouTube says the upload is complete but did not say the video's id")      # JOB 19 (3): done, id unknown - never a second upload
+                 if rr.status_code != 308:
++                    if rr.status_code not in (404, 410): _yt_said_no(rr, now)      # 404 / 410: the upload session ran out, no refusal
+                     if a == 0 and 400 <= rr.status_code < 500 and rr.status_code not in (401, 403, 408, 429): _ledger_drop(session.get("row")); session.clear()      # a plain no to these very bytes: no film came of them, the next try is a new session
+                     raise RuntimeError(f"YouTube chunk {rr.status_code}: {rr.text[:300]}")
+                 rng = rr.headers.get("Range"); sent = int(rng.split("-")[1]) + 1 if rng else 0; f.seek(sent)
+@@ -628,6 +658,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
+     except Exception:
+         if session.get("loc") and (session.get("asked") == "unknown" or session.get("whole")): _upload_unknown(path, session["loc"], "short" if short else "long", fsha, script_sha, led, now, body["status"], row=session.get("row") or "")      # PATCH2 P1: the question was lost on the last try - a row and ONE alarm, never a silent give-up
+         raise
++    _yt_took()
+     if led: _ledger_done(session.get("row"), vid, "short" if short else "long", fsha, script_sha, now)      # v12 V4b step 2: as soon as the id is known
+     if later.get("paid") and not (yt_set_paid(vid) and yt_read(vid).get("paid") is S("YT_PAID_PLACEMENT", bool)): _paid_unset(vid)      # RUL-U3B 3: a set is believed only on its read-back (as release.py:246) - one videos.list, only on this rare path
+     if later.get("label"):                                                                                    # AF-L6 (M8): set after a refused insert; videos.list often omits the field (verify_upload), so only a failed set or an explicit False is "did not hold"
